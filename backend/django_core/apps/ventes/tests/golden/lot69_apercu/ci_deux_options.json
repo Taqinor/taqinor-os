@@ -1,0 +1,6136 @@
+{
+ "blocs": {
+  "banque_recommandee": {
+   "nom": "Batterie Dyness 5 kWh",
+   "produit": "<masque>",
+   "quantite": 21
+  },
+  "etude_ci": {
+   "alertes": [
+    {
+     "champ": "contraintes",
+     "code": "longueurs_non_relevees",
+     "interne": true,
+     "message": "Longueurs de câble non relevées — à confirmer à la visite.",
+     "niveau": "alerte"
+    },
+    {
+     "champ": "toit.type_pose",
+     "code": "production_a_confirmer_calepinage",
+     "interne": false,
+     "message": "production à confirmer au calepinage",
+     "niveau": "info"
+    },
+    {
+     "champ": "feries",
+     "code": "feries_non_saisis",
+     "interne": true,
+     "message": "Aucun jour férié saisi par la société : les fériés sont ignorés.",
+     "niveau": "info"
+    },
+    {
+     "champ": "rythme.talon",
+     "code": "talon_estime",
+     "interne": false,
+     "message": "Talon non déclaré : niveau hors horaires de l’archétype sourcé (estimation).",
+     "niveau": "info"
+    },
+    {
+     "champ": "toit",
+     "code": "contenance_toit_inconnue",
+     "interne": true,
+     "message": "Contenance du toit non bornée : dimensions du module absentes de la fiche technique.",
+     "niveau": "alerte"
+    },
+    {
+     "champ": "toit.charge_admissible_kg_m2",
+     "code": "TOIT_CHARGE_NON_DECLAREE",
+     "interne": true,
+     "message": "charge admissible non déclarée — vérification structure requise avant le devis final",
+     "niveau": "alerte"
+    },
+    {
+     "champ": "toit.charge_admissible_kg_m2",
+     "code": "charge_toiture",
+     "interne": true,
+     "message": "charge admissible non déclarée — vérification structure requise avant le devis final",
+     "niveau": "info"
+    },
+    {
+     "champ": "puissance_souscrite_kva",
+     "code": "puissance_souscrite_inconnue",
+     "interne": true,
+     "message": "Puissance souscrite non déclarée : la borne réseau n’est pas vérifiée (à relever à la visite).",
+     "niveau": "alerte"
+    },
+    {
+     "champ": "composition.protection_dc",
+     "code": "POSTE_ABSENT_CATALOGUE",
+     "interne": true,
+     "message": "Protection DC par chaîne : aucun article de ce rôle au catalogue (poste non composé, à créer en Stock).",
+     "niveau": "alerte"
+    },
+    {
+     "champ": "composition.parafoudre_dc",
+     "code": "POSTE_ABSENT_CATALOGUE",
+     "interne": true,
+     "message": "Parafoudre DC par chaîne : aucun article de ce rôle au catalogue (poste non composé, à créer en Stock).",
+     "niveau": "alerte"
+    },
+    {
+     "champ": "composition.parafoudre_ac",
+     "code": "POSTE_ABSENT_CATALOGUE",
+     "interne": true,
+     "message": "Parafoudre AC 4P : aucun article de ce rôle au catalogue (poste non composé, à créer en Stock).",
+     "niveau": "alerte"
+    },
+    {
+     "champ": "composition.mise_a_la_terre",
+     "code": "CI_MISE_A_LA_TERRE_VISITE",
+     "interne": true,
+     "message": "mise à la terre : à vérifier à la visite technique, ajoutée au devis si nécessaire",
+     "niveau": "alerte"
+    },
+    {
+     "champ": "composition",
+     "code": "COMPTAGE_CALIBRE_A_CONFIRMER",
+     "interne": true,
+     "message": "Comptage / limitation d'injection : courant au point d'injection 72.2 A — aucun compteur tarifé de calibre suffisant au catalogue ; article sans calibre publié retenu (Smart Meter C&I), calibre à confirmer.",
+     "niveau": "alerte"
+    },
+    {
+     "champ": "composition",
+     "code": "CI_POINTS_RACCORDEMENT",
+     "interne": true,
+     "message": "nombre de points de raccordement non déclaré : un dispositif de comptage compté, à confirmer à la visite",
+     "niveau": "alerte"
+    }
+   ],
+   "bilan": {
+    "autoconso_kwh": 33125,
+    "horaire": [
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       2.965,
+       8.42,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.776,
+       3.083,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 1,
+      "nb_jours": 23,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.327,
+       7.766,
+       9.189,
+       8.833,
+       7.41,
+       4.208,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "ouvre"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       2.965,
+       8.42,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.776,
+       3.083,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 1,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.327,
+       7.766,
+       9.189,
+       8.833,
+       7.41,
+       4.208,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "samedi"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       2.965,
+       8.42,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.776,
+       3.083,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 1,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.327,
+       7.766,
+       9.189,
+       8.833,
+       7.41,
+       4.208,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "dimanche"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       3.354,
+       9.522,
+       9.916,
+       9.916,
+       9.916,
+       9.916,
+       9.916,
+       9.916,
+       9.916,
+       3.487,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 2,
+      "nb_jours": 20,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       5.106,
+       8.995,
+       10.604,
+       10.202,
+       8.592,
+       4.971,
+       0.009,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "ouvre"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       3.354,
+       9.522,
+       9.916,
+       9.916,
+       9.916,
+       9.916,
+       9.916,
+       9.916,
+       9.916,
+       3.487,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 2,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       5.106,
+       8.995,
+       10.604,
+       10.202,
+       8.592,
+       4.971,
+       0.009,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "samedi"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       3.354,
+       9.522,
+       9.916,
+       9.916,
+       9.916,
+       9.916,
+       9.916,
+       9.916,
+       9.916,
+       3.487,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 2,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       5.106,
+       8.995,
+       10.604,
+       10.202,
+       8.592,
+       4.971,
+       0.009,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "dimanche"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.152,
+       3.052,
+       7.477,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       6.561,
+       1.983,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 3,
+      "nb_jours": 21,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       2.945,
+       6.759,
+       9.811,
+       11.489,
+       11.337,
+       9.811,
+       6.912,
+       2.488,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "ouvre"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.152,
+       3.052,
+       7.477,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       6.561,
+       1.983,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 3,
+      "nb_jours": 5,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       2.945,
+       6.759,
+       9.811,
+       11.489,
+       11.337,
+       9.811,
+       6.912,
+       2.488,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "samedi"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.152,
+       3.052,
+       7.477,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       6.561,
+       1.983,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 3,
+      "nb_jours": 5,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       2.945,
+       6.759,
+       9.811,
+       11.489,
+       11.337,
+       9.811,
+       6.912,
+       2.488,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "dimanche"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.171,
+       3.428,
+       8.398,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       7.369,
+       2.228,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 4,
+      "nb_jours": 22,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.114,
+       8.397,
+       11.825,
+       13.71,
+       13.539,
+       11.825,
+       8.569,
+       3.6,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "ouvre"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.171,
+       3.428,
+       8.398,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       7.369,
+       2.228,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 4,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.114,
+       8.397,
+       11.825,
+       13.71,
+       13.539,
+       11.825,
+       8.569,
+       3.6,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "samedi"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.171,
+       3.428,
+       8.398,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       7.369,
+       2.228,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 4,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.114,
+       8.397,
+       11.825,
+       13.71,
+       13.539,
+       11.825,
+       8.569,
+       3.6,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "dimanche"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.176,
+       3.524,
+       8.635,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       7.577,
+       2.29,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 5,
+      "nb_jours": 22,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.789,
+       9.193,
+       12.717,
+       14.655,
+       14.479,
+       12.717,
+       9.369,
+       4.26,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "ouvre"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.176,
+       3.524,
+       8.635,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       7.577,
+       2.29,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 5,
+      "nb_jours": 5,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.789,
+       9.193,
+       12.717,
+       14.655,
+       14.479,
+       12.717,
+       9.369,
+       4.26,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "samedi"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.176,
+       3.524,
+       8.635,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       7.577,
+       2.29,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 5,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.789,
+       9.193,
+       12.717,
+       14.655,
+       14.479,
+       12.717,
+       9.369,
+       4.26,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "dimanche"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.898,
+       3.95,
+       8.616,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       8.438,
+       3.77,
+       0.718,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 6,
+      "nb_jours": 21,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.388,
+       8.876,
+       12.286,
+       14.081,
+       14.081,
+       12.286,
+       9.056,
+       4.388,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "ouvre"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.898,
+       3.95,
+       8.616,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       8.438,
+       3.77,
+       0.718,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 6,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.388,
+       8.876,
+       12.286,
+       14.081,
+       14.081,
+       12.286,
+       9.056,
+       4.388,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "samedi"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.898,
+       3.95,
+       8.616,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       8.438,
+       3.77,
+       0.718,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 6,
+      "nb_jours": 5,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.388,
+       8.876,
+       12.286,
+       14.081,
+       14.081,
+       12.286,
+       9.056,
+       4.388,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "dimanche"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.922,
+       4.058,
+       8.852,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.669,
+       3.873,
+       0.737,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 7,
+      "nb_jours": 23,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       5.061,
+       9.672,
+       13.176,
+       15.02,
+       15.02,
+       13.176,
+       9.857,
+       5.061,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "ouvre"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.922,
+       4.058,
+       8.852,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.669,
+       3.873,
+       0.737,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 7,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       5.061,
+       9.672,
+       13.176,
+       15.02,
+       15.02,
+       13.176,
+       9.857,
+       5.061,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "samedi"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.922,
+       4.058,
+       8.852,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.669,
+       3.873,
+       0.737,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 7,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       5.061,
+       9.672,
+       13.176,
+       15.02,
+       15.02,
+       13.176,
+       9.857,
+       5.061,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "dimanche"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.894,
+       3.935,
+       8.582,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.405,
+       3.755,
+       0.715,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 8,
+      "nb_jours": 21,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.634,
+       9.104,
+       12.501,
+       14.289,
+       14.289,
+       12.501,
+       9.283,
+       4.634,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "ouvre"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.894,
+       3.935,
+       8.582,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.405,
+       3.755,
+       0.715,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 8,
+      "nb_jours": 5,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.634,
+       9.104,
+       12.501,
+       14.289,
+       14.289,
+       12.501,
+       9.283,
+       4.634,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "samedi"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.894,
+       3.935,
+       8.582,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.405,
+       3.755,
+       0.715,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 8,
+      "nb_jours": 5,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.634,
+       9.104,
+       12.501,
+       14.289,
+       14.289,
+       12.501,
+       9.283,
+       4.634,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "dimanche"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.162,
+       3.252,
+       7.968,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       6.991,
+       2.113,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 9,
+      "nb_jours": 22,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       3.429,
+       7.493,
+       10.745,
+       12.533,
+       12.371,
+       10.745,
+       7.655,
+       2.941,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "ouvre"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.162,
+       3.252,
+       7.968,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       6.991,
+       2.113,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 9,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       3.429,
+       7.493,
+       10.745,
+       12.533,
+       12.371,
+       10.745,
+       7.655,
+       2.941,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "samedi"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.162,
+       3.252,
+       7.968,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       6.991,
+       2.113,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 9,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       3.429,
+       7.493,
+       10.745,
+       12.533,
+       12.371,
+       10.745,
+       7.655,
+       2.941,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "dimanche"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.142,
+       2.833,
+       6.942,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       6.091,
+       1.841,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 10,
+      "nb_jours": 23,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       2.094,
+       5.635,
+       8.468,
+       10.026,
+       9.884,
+       8.468,
+       5.776,
+       1.669,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "ouvre"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.142,
+       2.833,
+       6.942,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       6.091,
+       1.841,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 10,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       2.094,
+       5.635,
+       8.468,
+       10.026,
+       9.884,
+       8.468,
+       5.776,
+       1.669,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "samedi"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.142,
+       2.833,
+       6.942,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       6.091,
+       1.841,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 10,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       2.094,
+       5.635,
+       8.468,
+       10.026,
+       9.884,
+       8.468,
+       5.776,
+       1.669,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "dimanche"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.119,
+       2.385,
+       5.843,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       8.944,
+       5.127,
+       1.55,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 11,
+      "nb_jours": 20,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.047,
+       3.027,
+       5.412,
+       6.724,
+       6.604,
+       5.412,
+       3.146,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "ouvre"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.119,
+       2.385,
+       5.843,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       8.944,
+       5.127,
+       1.55,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 11,
+      "nb_jours": 5,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.047,
+       3.027,
+       5.412,
+       6.724,
+       6.604,
+       5.412,
+       3.146,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "samedi"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.119,
+       2.385,
+       5.843,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       9.255,
+       8.944,
+       5.127,
+       1.55,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 11,
+      "nb_jours": 5,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.047,
+       3.027,
+       5.412,
+       6.724,
+       6.604,
+       5.412,
+       3.146,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "dimanche"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       2.85,
+       8.092,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.434,
+       2.963,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 12,
+      "nb_jours": 23,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       3.808,
+       7.113,
+       8.481,
+       8.139,
+       6.771,
+       3.694,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "ouvre"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       2.85,
+       8.092,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.434,
+       2.963,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 12,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       3.808,
+       7.113,
+       8.481,
+       8.139,
+       6.771,
+       3.694,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "samedi"
+     },
+     {
+      "autoconso_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       2.85,
+       8.092,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.956,
+       8.434,
+       2.963,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "mois": 12,
+      "nb_jours": 4,
+      "surplus_kwh": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       3.808,
+       7.113,
+       8.481,
+       8.139,
+       6.771,
+       3.694,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "type_jour": "dimanche"
+     }
+    ],
+    "injecte_valorise_kwh": 0,
+    "non_valorise_kwh": 22682,
+    "par_mois": [
+     {
+      "autoconso_kwh": 2386,
+      "consommation_kwh": 6000,
+      "mois": 1,
+      "production_kwh": 3680,
+      "surplus_kwh": 1294
+     },
+     {
+      "autoconso_kwh": 2402,
+      "consommation_kwh": 6000,
+      "mois": 2,
+      "production_kwh": 3759,
+      "surplus_kwh": 1357
+     },
+     {
+      "autoconso_kwh": 2817,
+      "consommation_kwh": 6000,
+      "mois": 3,
+      "production_kwh": 4725,
+      "surplus_kwh": 1908
+     },
+     {
+      "autoconso_kwh": 2869,
+      "consommation_kwh": 6000,
+      "mois": 4,
+      "production_kwh": 5136,
+      "surplus_kwh": 2267
+     },
+     {
+      "autoconso_kwh": 2909,
+      "consommation_kwh": 6000,
+      "mois": 5,
+      "production_kwh": 5457,
+      "surplus_kwh": 2548
+     },
+     {
+      "autoconso_kwh": 3013,
+      "consommation_kwh": 6000,
+      "mois": 6,
+      "production_kwh": 5396,
+      "surplus_kwh": 2383
+     },
+     {
+      "autoconso_kwh": 3062,
+      "consommation_kwh": 6000,
+      "mois": 7,
+      "production_kwh": 5729,
+      "surplus_kwh": 2667
+     },
+     {
+      "autoconso_kwh": 3036,
+      "consommation_kwh": 6000,
+      "mois": 8,
+      "production_kwh": 5554,
+      "surplus_kwh": 2518
+     },
+     {
+      "autoconso_kwh": 2836,
+      "consommation_kwh": 6000,
+      "mois": 9,
+      "production_kwh": 4873,
+      "surplus_kwh": 2037
+     },
+     {
+      "autoconso_kwh": 2774,
+      "consommation_kwh": 6000,
+      "mois": 10,
+      "production_kwh": 4387,
+      "surplus_kwh": 1613
+     },
+     {
+      "autoconso_kwh": 2663,
+      "consommation_kwh": 6000,
+      "mois": 11,
+      "production_kwh": 3574,
+      "surplus_kwh": 911
+     },
+     {
+      "autoconso_kwh": 2358,
+      "consommation_kwh": 6000,
+      "mois": 12,
+      "production_kwh": 3537,
+      "surplus_kwh": 1178
+     }
+    ],
+    "production_kwh": 55807,
+    "surplus_kwh": 22682,
+    "taux_autoconso": 0.594,
+    "taux_couverture": 0.46
+   },
+   "composition": {
+    "a_chiffrer_visite": [],
+    "incomplet": false,
+    "lignes": [
+     {
+      "a_confirmer_visite": false,
+      "designation": "Panneau 710W",
+      "motif": null,
+      "prix_connu": true,
+      "prix_unitaire_ht": "1272.73",
+      "produit": "<masque>",
+      "quantite": 50,
+      "role": "panneau",
+      "unite": "u"
+     },
+     {
+      "a_confirmer_visite": false,
+      "designation": "Onduleur réseau Huawei 50kW Triphasé",
+      "motif": null,
+      "prix_connu": true,
+      "prix_unitaire_ht": "45833.33",
+      "produit": "<masque>",
+      "quantite": 1,
+      "role": "onduleur_string_tri",
+      "unite": "u"
+     },
+     {
+      "a_confirmer_visite": true,
+      "designation": "Câble solaire 6 mm² (au mètre)",
+      "motif": "estimation préliminaire (2 × 5 chaînes × 30 m) : ajustée après la visite",
+      "prix_connu": true,
+      "prix_unitaire_ht": "11.00",
+      "produit": "<masque>",
+      "quantite": 300.0,
+      "role": "cable_dc",
+      "unite": "m"
+     },
+     {
+      "a_confirmer_visite": false,
+      "designation": "Coffret DC C&I",
+      "motif": null,
+      "prix_connu": true,
+      "prix_unitaire_ht": "1500.00",
+      "produit": "<masque>",
+      "quantite": 1,
+      "role": "coffret_dc",
+      "unite": "u"
+     },
+     {
+      "a_confirmer_visite": false,
+      "designation": "Disjoncteur AC 80 A 4P — sortie Onduleur réseau Huawei 50kW Triphasé",
+      "motif": null,
+      "prix_connu": true,
+      "prix_unitaire_ht": "900.00",
+      "produit": "<masque>",
+      "quantite": 1,
+      "role": "protection_ac",
+      "unite": "u"
+     },
+     {
+      "a_confirmer_visite": true,
+      "designation": "Câble AC cuivre 5×16 mm² (au mètre)",
+      "motif": "estimation préliminaire (10 m par onduleur) : ajustée après la visite",
+      "prix_connu": true,
+      "prix_unitaire_ht": "190.00",
+      "produit": "<masque>",
+      "quantite": 10.0,
+      "role": "cable_ac",
+      "unite": "m"
+     },
+     {
+      "a_confirmer_visite": false,
+      "designation": "Structure bac acier C&I",
+      "motif": null,
+      "prix_connu": true,
+      "prix_unitaire_ht": "300.00",
+      "produit": "<masque>",
+      "quantite": 50,
+      "role": "structure_ci",
+      "unite": "module"
+     },
+     {
+      "a_confirmer_visite": true,
+      "designation": "Smart Meter C&I",
+      "motif": null,
+      "prix_connu": true,
+      "prix_unitaire_ht": "1800.00",
+      "produit": "<masque>",
+      "quantite": 1,
+      "role": "compteur_injection",
+      "unite": "u"
+     },
+     {
+      "a_confirmer_visite": false,
+      "designation": "Coffret AC C&I",
+      "motif": null,
+      "prix_connu": true,
+      "prix_unitaire_ht": "2500.00",
+      "produit": "<masque>",
+      "quantite": 1,
+      "role": "coffret_ac",
+      "unite": "u"
+     },
+     {
+      "a_confirmer_visite": false,
+      "designation": "Prestation etudes_ingenierie",
+      "motif": "forfait société (source : grille CIQ120 de test)",
+      "prix_connu": true,
+      "prix_unitaire_ht": "2275.00",
+      "produit": "<masque>",
+      "quantite": 1,
+      "role": "etudes_ingenierie",
+      "unite": "forfait"
+     },
+     {
+      "a_confirmer_visite": false,
+      "designation": "Prestation pose_structure",
+      "motif": "forfait société (source : grille CIQ120 de test)",
+      "prix_connu": true,
+      "prix_unitaire_ht": "2275.00",
+      "produit": "<masque>",
+      "quantite": 1,
+      "role": "pose_structure",
+      "unite": "forfait"
+     },
+     {
+      "a_confirmer_visite": false,
+      "designation": "Prestation pose_modules",
+      "motif": "forfait société (source : grille CIQ120 de test)",
+      "prix_connu": true,
+      "prix_unitaire_ht": "2275.00",
+      "produit": "<masque>",
+      "quantite": 1,
+      "role": "pose_modules",
+      "unite": "forfait"
+     },
+     {
+      "a_confirmer_visite": false,
+      "designation": "Prestation raccordement_ac",
+      "motif": "forfait société (source : grille CIQ120 de test)",
+      "prix_connu": true,
+      "prix_unitaire_ht": "2275.00",
+      "produit": "<masque>",
+      "quantite": 1,
+      "role": "raccordement_ac",
+      "unite": "forfait"
+     },
+     {
+      "a_confirmer_visite": false,
+      "designation": "Prestation mise_en_service",
+      "motif": "forfait société (source : grille CIQ120 de test)",
+      "prix_connu": true,
+      "prix_unitaire_ht": "2275.00",
+      "produit": "<masque>",
+      "quantite": 1,
+      "role": "mise_en_service",
+      "unite": "forfait"
+     },
+     {
+      "a_confirmer_visite": false,
+      "designation": "Prestation dossier_raccordement",
+      "motif": "forfait société (source : grille CIQ120 de test)",
+      "prix_connu": true,
+      "prix_unitaire_ht": "2275.00",
+      "produit": "<masque>",
+      "quantite": 1,
+      "role": "dossier_raccordement",
+      "unite": "forfait"
+     },
+     {
+      "a_confirmer_visite": false,
+      "designation": "Prestation levage_acces",
+      "motif": "forfait société (source : grille CIQ120 de test)",
+      "prix_connu": true,
+      "prix_unitaire_ht": "2275.00",
+      "produit": "<masque>",
+      "quantite": 1,
+      "role": "levage_acces",
+      "unite": "forfait"
+     },
+     {
+      "a_confirmer_visite": false,
+      "designation": "Prestation transport_ci",
+      "motif": "forfait société (source : grille CIQ120 de test)",
+      "prix_connu": true,
+      "prix_unitaire_ht": "2275.00",
+      "produit": "<masque>",
+      "quantite": 1,
+      "role": "transport_ci",
+      "unite": "forfait"
+     }
+    ],
+    "onduleurs": {
+     "chaines": null,
+     "combinaison": [
+      {
+       "kw_ac": "50.00",
+       "nom": "Onduleur réseau Huawei 50kW Triphasé",
+       "produit": "<masque>",
+       "quantite": 1,
+       "s_max_kva": null
+      }
+     ],
+     "ratio_dc_ac": {
+      "bornes": null,
+      "source": "onduleurs du devis (lignes facturées)",
+      "valeur": null
+     }
+    },
+    "options": [
+     {
+      "cle": "om",
+      "libelle": "Exploitation et maintenance (O&M)",
+      "prix_connu": false,
+      "valeur": "valeur non chiffrée"
+     }
+    ],
+    "prix_a_renseigner": []
+   },
+   "economie_ci": {
+    "economie_annee1": {
+     "par_poste": [
+      {
+       "kwh_evites": 33125,
+       "libelle": "Énergie tranche 2",
+       "mad": 47176.33,
+       "mad_ttc": 56610.27,
+       "poste": "tranche_2",
+       "tarif_kwh": 1.4242,
+       "tarif_kwh_ttc": 1.709
+      }
+     ],
+     "part_facture_energie_pct": 46.1,
+     "total_mad": 47176.33,
+     "total_mad_ttc": 56610.27
+    },
+    "facture_apres": {
+     "energie_par_poste": [
+      {
+       "libelle": "Énergie, toutes tranches",
+       "mad_ht": 55074.47,
+       "mad_ttc": 66087.81,
+       "poste": "tranche_1+tranche_2"
+      }
+     ],
+     "prime_fixe_mad": null
+    },
+    "facture_avant": {
+     "energie_par_poste": [
+      {
+       "libelle": "Énergie, toutes tranches",
+       "mad_ht": 102250.8,
+       "mad_ttc": 122698.08,
+       "poste": "tranche_1+tranche_2"
+      }
+     ],
+     "prime_fixe_mad": null
+    },
+    "hypotheses": [],
+    "motifs_omission": [],
+    "revente": {
+     "hypotheses": [
+      {
+       "cle": "surplus_non_valorise_kwh",
+       "source": "etude_ci.bilan",
+       "statut": "source",
+       "valeur": 22682
+      }
+     ],
+     "kwh_an": null,
+     "mentions": [
+      "Revente du surplus non ouverte en basse tension à ce jour — ANRE décision 04/26 ; installation dimensionnée pour l'autoconsommation",
+      "Contribution aux services système et de distribution prévue par l'art. 13 de la loi 82-21 : non encore fixée par l'ANRE, non incluse"
+     ],
+     "plafond_kwh": null,
+     "statut": "absente_bt",
+     "tarifs": [],
+     "valeur_mad_an": null
+    },
+    "statut": "calcule",
+    "tarif": {
+     "contrat": "bt_patente",
+     "mention": "Grille ONEE, repli : prix TTC tels que publiés sur one.org.ma (la page indique TVA 18 %, taux légal 2026 : 20 %) ; HT dérivé = TTC ÷ 1,20, estimation jusqu'à lecture d'une facture du client.",
+     "origine": "grille_officielle",
+     "prime_fixe_annuelle_mad": null,
+     "tarifs_par_poste": [
+      {
+       "base_publiee": "ttc",
+       "derive_ht_estimation": true,
+       "poste": "tranche_1",
+       "releve_le": "2025-02-16",
+       "source": "grille ONEE BT patenté 0-150 kWh — capture Wayback one.org.ma 20250216142859 (libellé de page « TVA 18 % »)",
+       "tarif_kwh_ht": 1.2622,
+       "tarif_kwh_ttc": 1.5146
+      },
+      {
+       "base_publiee": "ttc",
+       "derive_ht_estimation": true,
+       "poste": "tranche_2",
+       "releve_le": "2025-02-16",
+       "source": "grille ONEE BT patenté > 150 kWh — capture Wayback one.org.ma 20250216142859 (libellé de page « TVA 18 % »)",
+       "tarif_kwh_ht": 1.4242,
+       "tarif_kwh_ttc": 1.709
+      }
+     ],
+     "tva_energie_pct": 20,
+     "tva_millesime": 2026
+    }
+   },
+   "empreinte": "<empreinte>",
+   "entrees_resolues": {
+    "categorie_commerciale": {
+     "provenance": {
+      "date": "2026-10-01",
+      "detail": null,
+      "origine": "devis"
+     },
+     "valeur": "boulangerie"
+    },
+    "couverture": {
+     "provenance": {
+      "date": "2026-10-01",
+      "detail": null,
+      "origine": "devis"
+     },
+     "valeur": "bac_acier"
+    },
+    "jours_ouverts": {
+     "provenance": {
+      "date": "2026-10-01",
+      "detail": null,
+      "origine": "devis"
+     },
+     "valeur": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "kwh_mensuel_declare": {
+     "provenance": {
+      "date": "2026-10-01",
+      "detail": "client",
+      "origine": "lead"
+     },
+     "valeur": 6000
+    },
+    "mode": {
+     "provenance": {
+      "date": "2026-10-01",
+      "detail": "relu sur le devis",
+      "origine": "devis"
+     },
+     "valeur": "commercial"
+    },
+    "phases": {
+     "provenance": {
+      "date": "2026-10-01",
+      "detail": null,
+      "origine": "devis"
+     },
+     "valeur": "tri"
+    },
+    "plages": {
+     "provenance": {
+      "date": "2026-10-01",
+      "detail": null,
+      "origine": "devis"
+     },
+     "valeur": {
+      "ouvre": [
+       [
+        7,
+        21
+       ]
+      ]
+     }
+    },
+    "site": {
+     "provenance": {
+      "date": "2026-10-01",
+      "detail": null,
+      "origine": "devis"
+     },
+     "valeur": {
+      "lat": null,
+      "lon": null,
+      "ville": "Casablanca"
+     }
+    },
+    "surface_type": {
+     "provenance": {
+      "date": "2026-10-01",
+      "detail": null,
+      "origine": "devis"
+     },
+     "valeur": "declaree"
+    },
+    "surface_utile_m2": {
+     "provenance": {
+      "date": "2026-10-01",
+      "detail": null,
+      "origine": "devis"
+     },
+     "valeur": 200
+    },
+    "taille_explicite_kwc": {
+     "provenance": {
+      "date": "2026-10-01",
+      "detail": "relu sur le devis",
+      "origine": "devis"
+     },
+     "valeur": 35.5
+    },
+    "tension": {
+     "provenance": {
+      "date": "2026-10-01",
+      "detail": null,
+      "origine": "devis"
+     },
+     "valeur": "bt"
+    },
+    "type_pose": {
+     "provenance": {
+      "date": "2026-10-01",
+      "detail": null,
+      "origine": "devis"
+     },
+     "valeur": "bac_acier"
+    }
+   },
+   "feuille_consommation_retenue": "kwh_mensuel_declare",
+   "hypotheses": [
+    {
+     "cle": "inclinaison_deg",
+     "source": "pvgis_profils.PVGIS_ANGLE_DEG",
+     "statut": "estimation",
+     "valeur": 20
+    },
+    {
+     "cle": "azimut_deg",
+     "source": "pvgis_profils.PVGIS_ASPECT_DEG",
+     "statut": "estimation",
+     "valeur": 0
+    },
+    {
+     "cle": "source_production",
+     "source": "PVGIS",
+     "statut": "source",
+     "valeur": "pvgis_ville:casablanca"
+    },
+    {
+     "cle": "methode_autoconsommation",
+     "source": "série horaire PVGIS indisponible (coordonnées GPS absentes, PVGIS injoignable ou production figée sans série) : repli sur 12 journées moyennes PVGIS (20° plein sud) × types de jour",
+     "statut": "estimation",
+     "valeur": "journees_moyennes"
+    },
+    {
+     "cle": "base_taille",
+     "source": "coût de vente HT ÷ économie HT (la base HT/TTC du document suit celle de l'économie)",
+     "statut": "estimation",
+     "valeur": "HT"
+    },
+    {
+     "cle": "pas_kwc",
+     "source": "taille étudiée par tranches de 5 kWc",
+     "statut": "source",
+     "valeur": 5
+    },
+    {
+     "cle": "horizon_marginal_annees",
+     "source": "un ajout (une tranche de 5 kWc de panneaux, ou une batterie) n'est retenu que s'il se rembourse en 10 ans au plus par l'économie qu'il ajoute — même règle pour les panneaux et les batteries (décision fondateur du 25/08, confirmée le 30/10/2026)",
+     "statut": "source",
+     "valeur": 10
+    },
+    {
+     "cle": "taille_explicite_kwc",
+     "source": "taille calculée à la création (règle des 10 ans), relue sur les lignes du devis",
+     "statut": "calcule",
+     "valeur": 35.5
+    },
+    {
+     "cle": "section_ac_<id>",
+     "source": "échauffement (Iz) (Ib 72.2 A, In 80 A, chute 0.36 %)",
+     "statut": "source",
+     "valeur": 16.0
+    },
+    {
+     "cle": "comptage_courant_a",
+     "source": "Σ courant d'emploi AC des onduleurs",
+     "statut": "calculee",
+     "valeur": 72.2
+    },
+    {
+     "cle": "base_production",
+     "source": "production de la ville : devis non enregistré",
+     "statut": "estimation",
+     "valeur": null
+    }
+   ],
+   "option_avec": {
+    "batterie": {
+     "ajout_possible": 0,
+     "capacite_utile_kwh": 96.6,
+     "kwh_utile_unitaire": 4.6,
+     "mois_surplus_min": 11,
+     "nom": "Batterie Dyness 5 kWh",
+     "produit": "<masque>",
+     "puissance_charge_kw": 43.019999999999996,
+     "puissance_decharge_kw": null,
+     "quantite": 21,
+     "quantite_recommandee": 21,
+     "rendement": 0.98,
+     "se_remplit_tous_les_jours": true,
+     "surplus_jour_min_kwh": 97.01
+    },
+    "bilan": {
+     "autoconso_kwh": 69613,
+     "batterie": {
+      "capacite_utile_kwh": 96.6,
+      "charge_kwh_an": 34775,
+      "rendement": 0.98,
+      "restitue_kwh_an": 34080
+     },
+     "injecte_valorise_kwh": 0,
+     "non_valorise_kwh": 21215,
+     "par_mois": [
+      {
+       "autoconso_kwh": 5463,
+       "consommation_kwh": 6000,
+       "mois": 1,
+       "production_kwh": 5975,
+       "surplus_kwh": 512
+      },
+      {
+       "autoconso_kwh": 5186,
+       "consommation_kwh": 6000,
+       "mois": 2,
+       "production_kwh": 6111,
+       "surplus_kwh": 925
+      },
+      {
+       "autoconso_kwh": 5975,
+       "consommation_kwh": 6000,
+       "mois": 3,
+       "production_kwh": 7689,
+       "surplus_kwh": 1715
+      },
+      {
+       "autoconso_kwh": 5903,
+       "consommation_kwh": 6000,
+       "mois": 4,
+       "production_kwh": 8366,
+       "surplus_kwh": 2462
+      },
+      {
+       "autoconso_kwh": 6000,
+       "consommation_kwh": 6000,
+       "mois": 5,
+       "production_kwh": 8890,
+       "surplus_kwh": 2890
+      },
+      {
+       "autoconso_kwh": 6000,
+       "consommation_kwh": 6000,
+       "mois": 6,
+       "production_kwh": 8793,
+       "surplus_kwh": 2793
+      },
+      {
+       "autoconso_kwh": 6000,
+       "consommation_kwh": 6000,
+       "mois": 7,
+       "production_kwh": 9340,
+       "surplus_kwh": 3340
+      },
+      {
+       "autoconso_kwh": 6000,
+       "consommation_kwh": 6000,
+       "mois": 8,
+       "production_kwh": 9053,
+       "surplus_kwh": 3053
+      },
+      {
+       "autoconso_kwh": 5888,
+       "consommation_kwh": 6000,
+       "mois": 9,
+       "production_kwh": 7934,
+       "surplus_kwh": 2046
+      },
+      {
+       "autoconso_kwh": 5956,
+       "consommation_kwh": 6000,
+       "mois": 10,
+       "production_kwh": 7135,
+       "surplus_kwh": 1179
+      },
+      {
+       "autoconso_kwh": 5791,
+       "consommation_kwh": 6000,
+       "mois": 11,
+       "production_kwh": 5803,
+       "surplus_kwh": 12
+      },
+      {
+       "autoconso_kwh": 5451,
+       "consommation_kwh": 6000,
+       "mois": 12,
+       "production_kwh": 5740,
+       "surplus_kwh": 289
+      }
+     ],
+     "production_kwh": 90828,
+     "surplus_kwh": 21215,
+     "taux_autoconso": 0.766,
+     "taux_couverture": 0.967
+    },
+    "composition": null,
+    "cout_vente_ht": 509500.0,
+    "economie_annuelle_mad": 98992.71,
+    "economie_ci": {
+     "economie_annee1": {
+      "par_poste": [
+       {
+        "kwh_evites": 922,
+        "libelle": "Énergie tranche 1",
+        "mad": 1163.22,
+        "mad_ttc": 1395.83,
+        "poste": "tranche_1",
+        "tarif_kwh": 1.2622,
+        "tarif_kwh_ttc": 1.5146
+       },
+       {
+        "kwh_evites": 68691,
+        "libelle": "Énergie tranche 2",
+        "mad": 97829.49,
+        "mad_ttc": 117392.64,
+        "poste": "tranche_2",
+        "tarif_kwh": 1.4242,
+        "tarif_kwh_ttc": 1.709
+       }
+      ],
+      "part_facture_energie_pct": 96.8,
+      "total_mad": 98992.71,
+      "total_mad_ttc": 118788.47
+     },
+     "facture_apres": {
+      "energie_par_poste": [
+       {
+        "libelle": "Énergie, toutes tranches",
+        "mad_ht": 3258.09,
+        "mad_ttc": 3909.62,
+        "poste": "tranche_1+tranche_2"
+       }
+      ],
+      "prime_fixe_mad": null
+     },
+     "facture_avant": {
+      "energie_par_poste": [
+       {
+        "libelle": "Énergie, toutes tranches",
+        "mad_ht": 102250.8,
+        "mad_ttc": 122698.08,
+        "poste": "tranche_1+tranche_2"
+       }
+      ],
+      "prime_fixe_mad": null
+     },
+     "hypotheses": [],
+     "motifs_omission": [],
+     "revente": {
+      "hypotheses": [
+       {
+        "cle": "surplus_non_valorise_kwh",
+        "source": "etude_ci.bilan",
+        "statut": "source",
+        "valeur": 21215
+       }
+      ],
+      "kwh_an": null,
+      "mentions": [
+       "Revente du surplus non ouverte en basse tension à ce jour — ANRE décision 04/26 ; installation dimensionnée pour l'autoconsommation",
+       "Contribution aux services système et de distribution prévue par l'art. 13 de la loi 82-21 : non encore fixée par l'ANRE, non incluse"
+      ],
+      "plafond_kwh": null,
+      "statut": "absente_bt",
+      "tarifs": [],
+      "valeur_mad_an": null
+     },
+     "statut": "calcule",
+     "tarif": {
+      "contrat": "bt_patente",
+      "mention": "Grille ONEE, repli : prix TTC tels que publiés sur one.org.ma (la page indique TVA 18 %, taux légal 2026 : 20 %) ; HT dérivé = TTC ÷ 1,20, estimation jusqu'à lecture d'une facture du client.",
+      "origine": "grille_officielle",
+      "prime_fixe_annuelle_mad": null,
+      "tarifs_par_poste": [
+       {
+        "base_publiee": "ttc",
+        "derive_ht_estimation": true,
+        "poste": "tranche_1",
+        "releve_le": "2025-02-16",
+        "source": "grille ONEE BT patenté 0-150 kWh — capture Wayback one.org.ma 20250216142859 (libellé de page « TVA 18 % »)",
+        "tarif_kwh_ht": 1.2622,
+        "tarif_kwh_ttc": 1.5146
+       },
+       {
+        "base_publiee": "ttc",
+        "derive_ht_estimation": true,
+        "poste": "tranche_2",
+        "releve_le": "2025-02-16",
+        "source": "grille ONEE BT patenté > 150 kWh — capture Wayback one.org.ma 20250216142859 (libellé de page « TVA 18 % »)",
+        "tarif_kwh_ht": 1.4242,
+        "tarif_kwh_ttc": 1.709
+       }
+      ],
+      "tva_energie_pct": 20,
+      "tva_millesime": 2026
+     }
+    },
+    "economie_flux": {
+     "base": "deux",
+     "entretien": {
+      "montant_mad_an": null,
+      "source": "entretien non chiffré",
+      "statut": "non_chiffre"
+     },
+     "flux_ht": {
+      "flux": [
+       {
+        "annee": 0,
+        "cumul_mad": -509500.0,
+        "economie_mad": 0.0,
+        "flux_actualise_mad": null,
+        "flux_mad": -509500.0,
+        "production_kwh": null
+       },
+       {
+        "annee": 1,
+        "cumul_mad": -410507.29,
+        "economie_mad": 98992.71,
+        "flux_actualise_mad": null,
+        "flux_mad": 98992.71,
+        "production_kwh": 90828
+       },
+       {
+        "annee": 2,
+        "cumul_mad": -312009.54,
+        "economie_mad": 98497.75,
+        "flux_actualise_mad": null,
+        "flux_mad": 98497.75,
+        "production_kwh": 90374
+       },
+       {
+        "annee": 3,
+        "cumul_mad": -214004.29,
+        "economie_mad": 98005.26,
+        "flux_actualise_mad": null,
+        "flux_mad": 98005.26,
+        "production_kwh": 89922
+       },
+       {
+        "annee": 4,
+        "cumul_mad": -116489.05,
+        "economie_mad": 97515.23,
+        "flux_actualise_mad": null,
+        "flux_mad": 97515.23,
+        "production_kwh": 89472
+       },
+       {
+        "annee": 5,
+        "cumul_mad": -19461.4,
+        "economie_mad": 97027.66,
+        "flux_actualise_mad": null,
+        "flux_mad": 97027.66,
+        "production_kwh": 89025
+       },
+       {
+        "annee": 6,
+        "cumul_mad": 77081.12,
+        "economie_mad": 96542.52,
+        "flux_actualise_mad": null,
+        "flux_mad": 96542.52,
+        "production_kwh": 88580
+       },
+       {
+        "annee": 7,
+        "cumul_mad": 173140.92,
+        "economie_mad": 96059.8,
+        "flux_actualise_mad": null,
+        "flux_mad": 96059.8,
+        "production_kwh": 88137
+       },
+       {
+        "annee": 8,
+        "cumul_mad": 268720.43,
+        "economie_mad": 95579.51,
+        "flux_actualise_mad": null,
+        "flux_mad": 95579.51,
+        "production_kwh": 87696
+       },
+       {
+        "annee": 9,
+        "cumul_mad": 363822.04,
+        "economie_mad": 95101.61,
+        "flux_actualise_mad": null,
+        "flux_mad": 95101.61,
+        "production_kwh": 87258
+       },
+       {
+        "annee": 10,
+        "cumul_mad": 458448.14,
+        "economie_mad": 94626.1,
+        "flux_actualise_mad": null,
+        "flux_mad": 94626.1,
+        "production_kwh": 86822
+       },
+       {
+        "annee": 11,
+        "cumul_mad": 307601.03,
+        "economie_mad": 94152.97,
+        "flux_actualise_mad": null,
+        "flux_mad": -150847.1,
+        "production_kwh": 86387
+       },
+       {
+        "annee": 12,
+        "cumul_mad": 311283.24,
+        "economie_mad": 93682.2,
+        "flux_actualise_mad": null,
+        "flux_mad": 3682.2,
+        "production_kwh": 85955
+       },
+       {
+        "annee": 13,
+        "cumul_mad": 404497.03,
+        "economie_mad": 93213.79,
+        "flux_actualise_mad": null,
+        "flux_mad": 93213.79,
+        "production_kwh": 85526
+       },
+       {
+        "annee": 14,
+        "cumul_mad": 497244.76,
+        "economie_mad": 92747.72,
+        "flux_actualise_mad": null,
+        "flux_mad": 92747.72,
+        "production_kwh": 85098
+       },
+       {
+        "annee": 15,
+        "cumul_mad": 589528.74,
+        "economie_mad": 92283.99,
+        "flux_actualise_mad": null,
+        "flux_mad": 92283.99,
+        "production_kwh": 84673
+       },
+       {
+        "annee": 16,
+        "cumul_mad": 681351.31,
+        "economie_mad": 91822.57,
+        "flux_actualise_mad": null,
+        "flux_mad": 91822.57,
+        "production_kwh": 84249
+       },
+       {
+        "annee": 17,
+        "cumul_mad": 772714.76,
+        "economie_mad": 91363.45,
+        "flux_actualise_mad": null,
+        "flux_mad": 91363.45,
+        "production_kwh": 83828
+       },
+       {
+        "annee": 18,
+        "cumul_mad": 863621.4,
+        "economie_mad": 90906.64,
+        "flux_actualise_mad": null,
+        "flux_mad": 90906.64,
+        "production_kwh": 83409
+       },
+       {
+        "annee": 19,
+        "cumul_mad": 954073.5,
+        "economie_mad": 90452.1,
+        "flux_actualise_mad": null,
+        "flux_mad": 90452.1,
+        "production_kwh": 82992
+       },
+       {
+        "annee": 20,
+        "cumul_mad": 1044073.34,
+        "economie_mad": 89999.84,
+        "flux_actualise_mad": null,
+        "flux_mad": 89999.84,
+        "production_kwh": 82577
+       },
+       {
+        "annee": 21,
+        "cumul_mad": 1133623.19,
+        "economie_mad": 89549.84,
+        "flux_actualise_mad": null,
+        "flux_mad": 89549.84,
+        "production_kwh": 82164
+       },
+       {
+        "annee": 22,
+        "cumul_mad": 1222725.28,
+        "economie_mad": 89102.09,
+        "flux_actualise_mad": null,
+        "flux_mad": 89102.09,
+        "production_kwh": 81753
+       },
+       {
+        "annee": 23,
+        "cumul_mad": 1311381.86,
+        "economie_mad": 88656.58,
+        "flux_actualise_mad": null,
+        "flux_mad": 88656.58,
+        "production_kwh": 81344
+       },
+       {
+        "annee": 24,
+        "cumul_mad": 1399595.16,
+        "economie_mad": 88213.3,
+        "flux_actualise_mad": null,
+        "flux_mad": 88213.3,
+        "production_kwh": 80938
+       },
+       {
+        "annee": 25,
+        "cumul_mad": 1487367.4,
+        "economie_mad": 87772.23,
+        "flux_actualise_mad": null,
+        "flux_mad": 87772.23,
+        "production_kwh": 80533
+       }
+      ],
+      "horizon_ans": 25,
+      "hypotheses": [
+       {
+        "cle": "investissement_mad",
+        "saisie_le": null,
+        "source": "devis — total HT de l'option retenue",
+        "valeur": 509500.0
+       },
+       {
+        "cle": "economie_annee1_mad",
+        "saisie_le": null,
+        "source": "economie_ci.economie_annee1 (valorisation horaire au tarif du poste)",
+        "valeur": 98992.71
+       },
+       {
+        "cle": "production_annee1_kwh",
+        "saisie_le": null,
+        "source": "etude_ci.bilan (moteur C&I)",
+        "valeur": 90828.0
+       },
+       {
+        "cle": "horizon_ans",
+        "saisie_le": null,
+        "source": "horizon d'analyse : 25 ans",
+        "valeur": 25
+       },
+       {
+        "cle": "indexation_pct",
+        "saisie_le": null,
+        "source": "tarif de vente constant (hypothèse)",
+        "source_code": "indexation_constante",
+        "valeur": 0.0
+       },
+       {
+        "cle": "degradation_pct",
+        "saisie_le": null,
+        "source": "médiane Jordan & Kurtz, NREL/JA-5200-51664, 2012",
+        "source_code": "degradation_nrel_2012",
+        "valeur": 0.5
+       },
+       {
+        "cle": "remplacements[0]",
+        "saisie_le": null,
+        "source": "ligne onduleur du devis (Onduleur hybride Deye SUN-15K-SG05LP3) — onduleur : remplacer en année 12",
+        "valeur": 90000.0
+       },
+       {
+        "cle": "remplacements[1]",
+        "saisie_le": null,
+        "source": "défaut fondateur (à revoir) : garantie usuelle de 10 ans, aucune garantie ni nombre de cycles saisis sur la fiche batterie — batterie : remplacer en année 11",
+        "valeur": 245000.07
+       }
+      ],
+      "lcoe_mad_kwh": 0.394711,
+      "omissions": [
+       {
+        "cle": "taux_actualisation_pct",
+        "motif": "aucun taux d'actualisation saisi par la société"
+       },
+       {
+        "cle": "charges_annuelles_mad",
+        "motif": "aucune option O&M sur le devis — aucune charge annuelle"
+       },
+       {
+        "cle": "lcoe_actualise",
+        "motif": "coût moyen NON actualisé : coût total ÷ production totale sur 25 ans (aucun taux d'actualisation déclaré par le client)"
+       },
+       {
+        "cle": "van_mad",
+        "motif": "VAN omise : taux d'actualisation non déclaré par le client"
+       }
+      ],
+      "retour_actualise_ans": null,
+      "retour_ans": 6,
+      "tri_pct": 16.5577,
+      "van_mad": null
+     },
+     "flux_ttc": {
+      "flux": [
+       {
+        "annee": 0,
+        "cumul_mad": -611400.0,
+        "economie_mad": 0.0,
+        "flux_actualise_mad": null,
+        "flux_mad": -611400.0,
+        "production_kwh": null
+       },
+       {
+        "annee": 1,
+        "cumul_mad": -492611.53,
+        "economie_mad": 118788.47,
+        "flux_actualise_mad": null,
+        "flux_mad": 118788.47,
+        "production_kwh": 90828
+       },
+       {
+        "annee": 2,
+        "cumul_mad": -374417.0,
+        "economie_mad": 118194.53,
+        "flux_actualise_mad": null,
+        "flux_mad": 118194.53,
+        "production_kwh": 90374
+       },
+       {
+        "annee": 3,
+        "cumul_mad": -256813.45,
+        "economie_mad": 117603.56,
+        "flux_actualise_mad": null,
+        "flux_mad": 117603.56,
+        "production_kwh": 89922
+       },
+       {
+        "annee": 4,
+        "cumul_mad": -139797.91,
+        "economie_mad": 117015.54,
+        "flux_actualise_mad": null,
+        "flux_mad": 117015.54,
+        "production_kwh": 89472
+       },
+       {
+        "annee": 5,
+        "cumul_mad": -23367.45,
+        "economie_mad": 116430.46,
+        "flux_actualise_mad": null,
+        "flux_mad": 116430.46,
+        "production_kwh": 89025
+       },
+       {
+        "annee": 6,
+        "cumul_mad": 92480.86,
+        "economie_mad": 115848.31,
+        "flux_actualise_mad": null,
+        "flux_mad": 115848.31,
+        "production_kwh": 88580
+       },
+       {
+        "annee": 7,
+        "cumul_mad": 207749.92,
+        "economie_mad": 115269.07,
+        "flux_actualise_mad": null,
+        "flux_mad": 115269.07,
+        "production_kwh": 88137
+       },
+       {
+        "annee": 8,
+        "cumul_mad": 322442.64,
+        "economie_mad": 114692.72,
+        "flux_actualise_mad": null,
+        "flux_mad": 114692.72,
+        "production_kwh": 87696
+       },
+       {
+        "annee": 9,
+        "cumul_mad": 436561.9,
+        "economie_mad": 114119.26,
+        "flux_actualise_mad": null,
+        "flux_mad": 114119.26,
+        "production_kwh": 87258
+       },
+       {
+        "annee": 10,
+        "cumul_mad": 550110.56,
+        "economie_mad": 113548.66,
+        "flux_actualise_mad": null,
+        "flux_mad": 113548.66,
+        "production_kwh": 86822
+       },
+       {
+        "annee": 11,
+        "cumul_mad": 369091.4,
+        "economie_mad": 112980.92,
+        "flux_actualise_mad": null,
+        "flux_mad": -181019.16,
+        "production_kwh": 86387
+       },
+       {
+        "annee": 12,
+        "cumul_mad": 373507.41,
+        "economie_mad": 112416.01,
+        "flux_actualise_mad": null,
+        "flux_mad": 4416.01,
+        "production_kwh": 85955
+       },
+       {
+        "annee": 13,
+        "cumul_mad": 485361.34,
+        "economie_mad": 111853.93,
+        "flux_actualise_mad": null,
+        "flux_mad": 111853.93,
+        "production_kwh": 85526
+       },
+       {
+        "annee": 14,
+        "cumul_mad": 596656.01,
+        "economie_mad": 111294.66,
+        "flux_actualise_mad": null,
+        "flux_mad": 111294.66,
+        "production_kwh": 85098
+       },
+       {
+        "annee": 15,
+        "cumul_mad": 707394.19,
+        "economie_mad": 110738.19,
+        "flux_actualise_mad": null,
+        "flux_mad": 110738.19,
+        "production_kwh": 84673
+       },
+       {
+        "annee": 16,
+        "cumul_mad": 817578.69,
+        "economie_mad": 110184.5,
+        "flux_actualise_mad": null,
+        "flux_mad": 110184.5,
+        "production_kwh": 84249
+       },
+       {
+        "annee": 17,
+        "cumul_mad": 927212.27,
+        "economie_mad": 109633.58,
+        "flux_actualise_mad": null,
+        "flux_mad": 109633.58,
+        "production_kwh": 83828
+       },
+       {
+        "annee": 18,
+        "cumul_mad": 1036297.68,
+        "economie_mad": 109085.41,
+        "flux_actualise_mad": null,
+        "flux_mad": 109085.41,
+        "production_kwh": 83409
+       },
+       {
+        "annee": 19,
+        "cumul_mad": 1144837.66,
+        "economie_mad": 108539.98,
+        "flux_actualise_mad": null,
+        "flux_mad": 108539.98,
+        "production_kwh": 82992
+       },
+       {
+        "annee": 20,
+        "cumul_mad": 1252834.94,
+        "economie_mad": 107997.28,
+        "flux_actualise_mad": null,
+        "flux_mad": 107997.28,
+        "production_kwh": 82577
+       },
+       {
+        "annee": 21,
+        "cumul_mad": 1360292.24,
+        "economie_mad": 107457.29,
+        "flux_actualise_mad": null,
+        "flux_mad": 107457.29,
+        "production_kwh": 82164
+       },
+       {
+        "annee": 22,
+        "cumul_mad": 1467212.24,
+        "economie_mad": 106920.01,
+        "flux_actualise_mad": null,
+        "flux_mad": 106920.01,
+        "production_kwh": 81753
+       },
+       {
+        "annee": 23,
+        "cumul_mad": 1573597.65,
+        "economie_mad": 106385.41,
+        "flux_actualise_mad": null,
+        "flux_mad": 106385.41,
+        "production_kwh": 81344
+       },
+       {
+        "annee": 24,
+        "cumul_mad": 1679451.13,
+        "economie_mad": 105853.48,
+        "flux_actualise_mad": null,
+        "flux_mad": 105853.48,
+        "production_kwh": 80938
+       },
+       {
+        "annee": 25,
+        "cumul_mad": 1784775.35,
+        "economie_mad": 105324.21,
+        "flux_actualise_mad": null,
+        "flux_mad": 105324.21,
+        "production_kwh": 80533
+       }
+      ],
+      "horizon_ans": 25,
+      "hypotheses": [
+       {
+        "cle": "investissement_mad",
+        "saisie_le": null,
+        "source": "devis — total TTC de l'option retenue",
+        "valeur": 611400.0
+       },
+       {
+        "cle": "economie_annee1_mad",
+        "saisie_le": null,
+        "source": "economie_ci.economie_annee1 (valorisation horaire au tarif du poste)",
+        "valeur": 118788.47
+       },
+       {
+        "cle": "production_annee1_kwh",
+        "saisie_le": null,
+        "source": "etude_ci.bilan (moteur C&I)",
+        "valeur": 90828.0
+       },
+       {
+        "cle": "horizon_ans",
+        "saisie_le": null,
+        "source": "horizon d'analyse : 25 ans",
+        "valeur": 25
+       },
+       {
+        "cle": "indexation_pct",
+        "saisie_le": null,
+        "source": "tarif de vente constant (hypothèse)",
+        "source_code": "indexation_constante",
+        "valeur": 0.0
+       },
+       {
+        "cle": "degradation_pct",
+        "saisie_le": null,
+        "source": "médiane Jordan & Kurtz, NREL/JA-5200-51664, 2012",
+        "source_code": "degradation_nrel_2012",
+        "valeur": 0.5
+       },
+       {
+        "cle": "remplacements[0]",
+        "saisie_le": null,
+        "source": "ligne onduleur du devis (Onduleur hybride Deye SUN-15K-SG05LP3) — onduleur : remplacer en année 12",
+        "valeur": 108000.0
+       },
+       {
+        "cle": "remplacements[1]",
+        "saisie_le": null,
+        "source": "défaut fondateur (à revoir) : garantie usuelle de 10 ans, aucune garantie ni nombre de cycles saisis sur la fiche batterie — batterie : remplacer en année 11",
+        "valeur": 294000.08
+       }
+      ],
+      "lcoe_mad_kwh": 0.473653,
+      "omissions": [
+       {
+        "cle": "taux_actualisation_pct",
+        "motif": "aucun taux d'actualisation saisi par la société"
+       },
+       {
+        "cle": "charges_annuelles_mad",
+        "motif": "aucune option O&M sur le devis — aucune charge annuelle"
+       },
+       {
+        "cle": "lcoe_actualise",
+        "motif": "coût moyen NON actualisé : coût total ÷ production totale sur 25 ans (aucun taux d'actualisation déclaré par le client)"
+       },
+       {
+        "cle": "van_mad",
+        "motif": "VAN omise : taux d'actualisation non déclaré par le client"
+       }
+      ],
+      "retour_actualise_ans": null,
+      "retour_ans": 6,
+      "tri_pct": 16.5571,
+      "van_mad": null
+     },
+     "indicateurs": {
+      "lcoe_actualise": false,
+      "lcoe_mad_kwh": 0.394711,
+      "retour_ans": 6,
+      "retour_dixieme_ans": 5.2,
+      "tarif_kwh_evite_moyen": 1.422,
+      "tri_horizon_ans": 25,
+      "tri_pct": 16.5577,
+      "van_mad": null,
+      "van_motif": "VAN omise : taux d'actualisation non déclaré par le client"
+     },
+     "jalons": [
+      {
+       "annee": 5,
+       "cumul_mad": -19461.4
+      },
+      {
+       "annee": 10,
+       "cumul_mad": 458448.14
+      },
+      {
+       "annee": 15,
+       "cumul_mad": 589528.74
+      },
+      {
+       "annee": 20,
+       "cumul_mad": 1044073.34
+      },
+      {
+       "annee": 25,
+       "cumul_mad": 1487367.4
+      }
+     ],
+     "jalons_ttc": [
+      {
+       "annee": 5,
+       "cumul_mad": -23367.45
+      },
+      {
+       "annee": 10,
+       "cumul_mad": 550110.56
+      },
+      {
+       "annee": 15,
+       "cumul_mad": 707394.19
+      },
+      {
+       "annee": 20,
+       "cumul_mad": 1252834.94
+      },
+      {
+       "annee": 25,
+       "cumul_mad": 1784775.35
+      }
+     ],
+     "motif_base": "statut TVA non déclaré : les deux bases sont montrées (HT et TTC)",
+     "om": {
+      "montant_mad_an": null,
+      "source": "aucune option O&M sur le devis — aucune charge annuelle",
+      "statut": "absent"
+     },
+     "remplacements": [
+      {
+       "annee": 12,
+       "composant": "onduleur",
+       "montant_ht_mad": 90000.0,
+       "montant_ttc_mad": 108000.0,
+       "motif": "remplacement à mi-vie (principe IEA PVPS, décision Q1 du 20/08/2026), au montant réel de la ligne onduleur du devis",
+       "source": "ligne onduleur du devis (Onduleur hybride Deye SUN-15K-SG05LP3)"
+      },
+      {
+       "annee": 11,
+       "composant": "batterie",
+       "montant_ht_mad": 245000.07,
+       "montant_ttc_mad": 294000.08,
+       "source": "défaut fondateur (à revoir) : garantie usuelle de 10 ans, aucune garantie ni nombre de cycles saisis sur la fiche batterie"
+      }
+     ],
+     "sensibilites": [
+      {
+       "cle": "production",
+       "cumul_25_ans_mad": 1463419.24,
+       "ecart_retour_ans": 0,
+       "ecart_tri_pct": -0.232,
+       "economie_annee1_mad": 97976.06,
+       "retour_ans": 6,
+       "retour_dixieme_ans": 5.3,
+       "source": "P90 : P50 × (1 − 1,282 × σ), σ interannuel 6 % (variabilité météo typique 5 à 7 %, étude bancable du moteur)",
+       "tri_pct": 16.3257,
+       "variation_pct": -7.7
+      },
+      {
+       "cle": "degradation",
+       "cumul_25_ans_mad": 1419879.2,
+       "ecart_retour_ans": 0,
+       "ecart_tri_pct": -0.304,
+       "economie_annee1_mad": 98992.71,
+       "retour_ans": 6,
+       "retour_dixieme_ans": 5.2,
+       "source": "dégradation prudente 0,75 %/an (D-ACI-15) — médiane publiée 0,5 %/an (Jordan & Kurtz, NREL/JA-5200-51664, 2012)",
+       "tri_pct": 16.2537,
+       "variation_pct": 0.75
+      }
+     ]
+    },
+    "kwc": 58.22,
+    "nb_panneaux": null,
+    "onduleur_extension": null,
+    "onduleurs": {
+     "combinaison": [
+      {
+       "kw_ac": 15,
+       "nom": "Onduleur hybride Deye SUN-15K-SG05LP3",
+       "produit": "<masque>",
+       "quantite": 3,
+       "s_max_kva": null
+      }
+     ],
+     "ratio_dc_ac": null
+    },
+    "puissance_ac_kw": 45.0,
+    "retour_simple_ans": 5.2
+   },
+   "production": {
+    "azimut_deg": 0,
+    "coordonnees_figees": {
+     "date_appel": "2026-10-01",
+     "lat": 33.5883,
+     "lon": -7.6114
+    },
+    "inclinaison_deg": 20,
+    "inclinaison_source": null,
+    "inclinaison_supposee_deg": 20,
+    "jours_types": [
+     {
+      "mois": 1,
+      "production_kwh_kwc": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.08353401950487623,
+       0.23719247411852967,
+       0.3741641890472619,
+       0.4710409122280571,
+       0.5111359039759941,
+       0.5011037959489874,
+       0.46100880420105034,
+       0.3708201530382596,
+       0.2472245821455364,
+       0.08684461515378845,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "mois": 2,
+      "production_kwh_kwc": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.09446755481727576,
+       0.2682379368770765,
+       0.4231374983388705,
+       0.5326941461794021,
+       0.5780370598006646,
+       0.5666918770764121,
+       0.5213489634551496,
+       0.4193557707641197,
+       0.2795831196013289,
+       0.09821146511627908,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "mois": 3,
+      "production_kwh_kwc": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.00429377344336084,
+       0.08596134433608402,
+       0.21060958739684923,
+       0.3352578304576144,
+       0.4426880420105026,
+       0.5286493863465866,
+       0.5759238319579895,
+       0.5716300585146287,
+       0.5286493863465866,
+       0.44698181545386345,
+       0.3223765101275319,
+       0.18480400900225058,
+       0.055861992498124534,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "mois": 4,
+      "production_kwh_kwc": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.004822945736434109,
+       0.09655537364341087,
+       0.23656548837209307,
+       0.3765756031007752,
+       0.49724570542635665,
+       0.5938010790697674,
+       0.646901711627907,
+       0.642078765891473,
+       0.5938010790697674,
+       0.5020686511627908,
+       0.3621067658914729,
+       0.20757958449612407,
+       0.06274652403100776,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "mois": 5,
+      "production_kwh_kwc": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.00495873968492123,
+       0.09927396849212303,
+       0.24322618154538636,
+       0.38717839459864967,
+       0.5112460615153789,
+       0.6105200300075019,
+       0.6651157539384847,
+       0.6601570142535634,
+       0.6105200300075019,
+       0.5162048012003001,
+       0.37230217554388595,
+       0.21342415603900977,
+       0.06451320330082522,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "mois": 6,
+      "production_kwh_kwc": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.02528266666666667,
+       0.11126400000000002,
+       0.24269333333333334,
+       0.38430666666666674,
+       0.5107200000000001,
+       0.6067840000000001,
+       0.6573493333333333,
+       0.6573493333333333,
+       0.6067840000000001,
+       0.5157866666666667,
+       0.38430666666666674,
+       0.23767733333333338,
+       0.10619733333333334,
+       0.020216,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "mois": 7,
+      "production_kwh_kwc": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.025976450112528134,
+       0.11431720330082522,
+       0.24935309827456867,
+       0.3948524531132784,
+       0.524734703675919,
+       0.6234348027006753,
+       0.6753877029257315,
+       0.6753877029257315,
+       0.6234348027006753,
+       0.5299404051012754,
+       0.3948524531132784,
+       0.2441994538634659,
+       0.10911150187546888,
+       0.020770748687171794,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "mois": 8,
+      "production_kwh_kwc": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.025184339084771194,
+       0.110831279819955,
+       0.24174946736684172,
+       0.382812048012003,
+       0.508733743435859,
+       0.6044241380345087,
+       0.654792816204051,
+       0.654792816204051,
+       0.6044241380345087,
+       0.5137807051762942,
+       0.382812048012003,
+       0.23675297524381098,
+       0.10578431807951989,
+       0.020137377344336085,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "mois": 9,
+      "production_kwh_kwc": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.004575813953488373,
+       0.09160779534883723,
+       0.22444367441860472,
+       0.35727955348837215,
+       0.47176641860465124,
+       0.5633742139534884,
+       0.6137539255813954,
+       0.609178111627907,
+       0.5633742139534884,
+       0.4763422325581396,
+       0.343552111627907,
+       0.19694303255813958,
+       0.05953133953488374,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "mois": 10,
+      "production_kwh_kwc": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.003986496624156039,
+       0.0798096624156039,
+       0.19553765941485374,
+       0.31126565641410353,
+       0.41100780195048764,
+       0.4908174643660915,
+       0.5347087921980496,
+       0.5307222955738935,
+       0.4908174643660915,
+       0.41499429857464365,
+       0.2993061665416354,
+       0.17157881470367592,
+       0.05186432108027007,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "mois": 11,
+      "production_kwh_kwc": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0033556589147286826,
+       0.06718029147286822,
+       0.1645950697674419,
+       0.26200984806201555,
+       0.3459684341085272,
+       0.41314872558139537,
+       0.4500945302325582,
+       0.4467388713178295,
+       0.41314872558139537,
+       0.34932409302325584,
+       0.2519428713178295,
+       0.14442755968992252,
+       0.04365712248062016,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "mois": 12,
+      "production_kwh_kwc": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.08027331432858215,
+       0.22793379444861217,
+       0.3595588927231808,
+       0.4526540855213804,
+       0.4911839909977495,
+       0.4815434808702176,
+       0.4430135753938485,
+       0.35634538934733684,
+       0.23757430457614404,
+       0.08345468267066766,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "kwh_kwc_mensuel": [
+     103.66511627906978,
+     105.88837209302326,
+     133.10697674418606,
+     144.68837209302328,
+     153.72093023255815,
+     152.00000000000003,
+     161.37674418604652,
+     156.4558139534884,
+     137.27441860465117,
+     123.58139534883722,
+     100.66976744186047,
+     99.6186046511628
+    ],
+    "methode_autoconso": "journees_moyennes",
+    "pertes_pct": 14,
+    "serie_horaire": null,
+    "source": "pvgis"
+   },
+   "profil_charge": {
+    "archetype": null,
+    "jours_types": [
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 1,
+      "nb_jours": 23,
+      "type_jour": "ouvre"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 1,
+      "nb_jours": 4,
+      "type_jour": "samedi"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 1,
+      "nb_jours": 4,
+      "type_jour": "dimanche"
+     },
+     {
+      "charge_kwh": [
+       7.546360904677141,
+       7.546360904677141,
+       7.546360904677141,
+       7.546360904677141,
+       7.546360904677141,
+       7.546360904677141,
+       7.546360904677141,
+       9.915864659924491,
+       9.915864659924491,
+       9.915864659924491,
+       9.915864659924491,
+       9.915864659924491,
+       9.915864659924491,
+       9.915864659924491,
+       9.915864659924491,
+       9.915864659924491,
+       9.915864659924491,
+       9.915864659924491,
+       9.915864659924491,
+       9.915864659924491,
+       9.915864659924491,
+       7.546360904677141,
+       7.546360904677141,
+       7.546360904677141
+      ],
+      "mois": 2,
+      "nb_jours": 20,
+      "type_jour": "ouvre"
+     },
+     {
+      "charge_kwh": [
+       7.546360904677143,
+       7.546360904677143,
+       7.546360904677143,
+       7.546360904677143,
+       7.546360904677143,
+       7.546360904677143,
+       7.546360904677143,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       7.546360904677143,
+       7.546360904677143,
+       7.546360904677143
+      ],
+      "mois": 2,
+      "nb_jours": 4,
+      "type_jour": "samedi"
+     },
+     {
+      "charge_kwh": [
+       7.546360904677143,
+       7.546360904677143,
+       7.546360904677143,
+       7.546360904677143,
+       7.546360904677143,
+       7.546360904677143,
+       7.546360904677143,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       9.91586465992449,
+       7.546360904677143,
+       7.546360904677143,
+       7.546360904677143
+      ],
+      "mois": 2,
+      "nb_jours": 4,
+      "type_jour": "dimanche"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901934,
+       6.816067913901934,
+       6.816067913901934,
+       6.816067913901934,
+       6.816067913901934,
+       6.816067913901934,
+       6.816067913901934,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       6.816067913901934,
+       6.816067913901934,
+       6.816067913901934
+      ],
+      "mois": 3,
+      "nb_jours": 21,
+      "type_jour": "ouvre"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 3,
+      "nb_jours": 5,
+      "type_jour": "samedi"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 3,
+      "nb_jours": 5,
+      "type_jour": "dimanche"
+     },
+     {
+      "charge_kwh": [
+       7.04327017769867,
+       7.04327017769867,
+       7.04327017769867,
+       7.04327017769867,
+       7.04327017769867,
+       7.04327017769867,
+       7.04327017769867,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       7.04327017769867,
+       7.04327017769867,
+       7.04327017769867
+      ],
+      "mois": 4,
+      "nb_jours": 22,
+      "type_jour": "ouvre"
+     },
+     {
+      "charge_kwh": [
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666
+      ],
+      "mois": 4,
+      "nb_jours": 4,
+      "type_jour": "samedi"
+     },
+     {
+      "charge_kwh": [
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666
+      ],
+      "mois": 4,
+      "nb_jours": 4,
+      "type_jour": "dimanche"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 5,
+      "nb_jours": 22,
+      "type_jour": "ouvre"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 5,
+      "nb_jours": 5,
+      "type_jour": "samedi"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 5,
+      "nb_jours": 4,
+      "type_jour": "dimanche"
+     },
+     {
+      "charge_kwh": [
+       7.043270177698669,
+       7.043270177698669,
+       7.043270177698669,
+       7.043270177698669,
+       7.043270177698669,
+       7.043270177698669,
+       7.043270177698669,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       7.043270177698669,
+       7.043270177698669,
+       7.043270177698669
+      ],
+      "mois": 6,
+      "nb_jours": 21,
+      "type_jour": "ouvre"
+     },
+     {
+      "charge_kwh": [
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666
+      ],
+      "mois": 6,
+      "nb_jours": 4,
+      "type_jour": "samedi"
+     },
+     {
+      "charge_kwh": [
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666
+      ],
+      "mois": 6,
+      "nb_jours": 5,
+      "type_jour": "dimanche"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 7,
+      "nb_jours": 23,
+      "type_jour": "ouvre"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 7,
+      "nb_jours": 4,
+      "type_jour": "samedi"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 7,
+      "nb_jours": 4,
+      "type_jour": "dimanche"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901934,
+       6.816067913901934,
+       6.816067913901934,
+       6.816067913901934,
+       6.816067913901934,
+       6.816067913901934,
+       6.816067913901934,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       6.816067913901934,
+       6.816067913901934,
+       6.816067913901934
+      ],
+      "mois": 8,
+      "nb_jours": 21,
+      "type_jour": "ouvre"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 8,
+      "nb_jours": 5,
+      "type_jour": "samedi"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 8,
+      "nb_jours": 5,
+      "type_jour": "dimanche"
+     },
+     {
+      "charge_kwh": [
+       7.04327017769867,
+       7.04327017769867,
+       7.04327017769867,
+       7.04327017769867,
+       7.04327017769867,
+       7.04327017769867,
+       7.04327017769867,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       9.254807015929522,
+       7.04327017769867,
+       7.04327017769867,
+       7.04327017769867
+      ],
+      "mois": 9,
+      "nb_jours": 22,
+      "type_jour": "ouvre"
+     },
+     {
+      "charge_kwh": [
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666
+      ],
+      "mois": 9,
+      "nb_jours": 4,
+      "type_jour": "samedi"
+     },
+     {
+      "charge_kwh": [
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666
+      ],
+      "mois": 9,
+      "nb_jours": 4,
+      "type_jour": "dimanche"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 10,
+      "nb_jours": 23,
+      "type_jour": "ouvre"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 10,
+      "nb_jours": 4,
+      "type_jour": "samedi"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 10,
+      "nb_jours": 4,
+      "type_jour": "dimanche"
+     },
+     {
+      "charge_kwh": [
+       7.043270177698669,
+       7.043270177698669,
+       7.043270177698669,
+       7.043270177698669,
+       7.043270177698669,
+       7.043270177698669,
+       7.043270177698669,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       9.254807015929524,
+       7.043270177698669,
+       7.043270177698669,
+       7.043270177698669
+      ],
+      "mois": 11,
+      "nb_jours": 20,
+      "type_jour": "ouvre"
+     },
+     {
+      "charge_kwh": [
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666
+      ],
+      "mois": 11,
+      "nb_jours": 5,
+      "type_jour": "samedi"
+     },
+     {
+      "charge_kwh": [
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       9.254807015929526,
+       7.043270177698666,
+       7.043270177698666,
+       7.043270177698666
+      ],
+      "mois": 11,
+      "nb_jours": 5,
+      "type_jour": "dimanche"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       8.95626485412535,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 12,
+      "nb_jours": 23,
+      "type_jour": "ouvre"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 12,
+      "nb_jours": 4,
+      "type_jour": "samedi"
+     },
+     {
+      "charge_kwh": [
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       8.956264854125347,
+       6.816067913901935,
+       6.816067913901935,
+       6.816067913901935
+      ],
+      "mois": 12,
+      "nb_jours": 4,
+      "type_jour": "dimanche"
+     }
+    ],
+    "methode": "declare",
+    "talon": {
+     "source": "BDEW G5",
+     "statut": "estimation",
+     "valeur": {
+      "rapport_nuit_jour": 0.7610391189762981
+     }
+    }
+   },
+   "sous_reserve_visite": {
+    "motif": "puissance souscrite inconnue; type de surface inconnu",
+    "valeur": true
+   },
+   "taille": {
+    "bornes": {
+     "phase": {
+      "kwc": null,
+      "motif": "triphasé : aucune borne de phase"
+     },
+     "puissance_souscrite": {
+      "kva": null,
+      "motif": "puissance souscrite non déclarée — question de visite"
+     },
+     "regime_8221": {
+      "kwc_max": null,
+      "motif": "aucune revente choisie : la 82-21 ne borne pas la taille",
+      "regime": null
+     },
+     "toit": {
+      "kwc": null,
+      "source": "aucune surface déclarée ni calepinage"
+     }
+    },
+    "horizon_marginal_annees": 10,
+    "inclinaison_retenue_deg": null,
+    "nb_panneaux": 50,
+    "paliers": [
+     {
+      "admis": true,
+      "borne": null,
+      "cout_ht": 154569.83,
+      "economie_annuelle": 47176.33,
+      "kwc": 35.5,
+      "ratio_marginal_annees": 3.28
+     }
+    ],
+    "pas_kwc": 5,
+    "raison_arret": "taille_explicite",
+    "retenue_kwc": 35.5,
+    "statut": "calculee",
+    "taille_limitee_toit": null
+   },
+   "version": "ci-1"
+  },
+  "mode": "commercial",
+  "origine_conception": "rapide",
+  "phases": "tri",
+  "production_figee": {
+   "azimut_deg": 0,
+   "coordonnees_figees": {
+    "date_appel": "2026-10-01",
+    "lat": 33.5883,
+    "lon": -7.6114
+   },
+   "inclinaison_deg": 20,
+   "inclinaison_source": null,
+   "inclinaison_supposee_deg": 20,
+   "jours_types": [
+    {
+     "mois": 1,
+     "production_kwh_kwc": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.08353401950487623,
+      0.23719247411852967,
+      0.3741641890472619,
+      0.4710409122280571,
+      0.5111359039759941,
+      0.5011037959489874,
+      0.46100880420105034,
+      0.3708201530382596,
+      0.2472245821455364,
+      0.08684461515378845,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "mois": 2,
+     "production_kwh_kwc": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.09446755481727576,
+      0.2682379368770765,
+      0.4231374983388705,
+      0.5326941461794021,
+      0.5780370598006646,
+      0.5666918770764121,
+      0.5213489634551496,
+      0.4193557707641197,
+      0.2795831196013289,
+      0.09821146511627908,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "mois": 3,
+     "production_kwh_kwc": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.00429377344336084,
+      0.08596134433608402,
+      0.21060958739684923,
+      0.3352578304576144,
+      0.4426880420105026,
+      0.5286493863465866,
+      0.5759238319579895,
+      0.5716300585146287,
+      0.5286493863465866,
+      0.44698181545386345,
+      0.3223765101275319,
+      0.18480400900225058,
+      0.055861992498124534,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "mois": 4,
+     "production_kwh_kwc": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.004822945736434109,
+      0.09655537364341087,
+      0.23656548837209307,
+      0.3765756031007752,
+      0.49724570542635665,
+      0.5938010790697674,
+      0.646901711627907,
+      0.642078765891473,
+      0.5938010790697674,
+      0.5020686511627908,
+      0.3621067658914729,
+      0.20757958449612407,
+      0.06274652403100776,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "mois": 5,
+     "production_kwh_kwc": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.00495873968492123,
+      0.09927396849212303,
+      0.24322618154538636,
+      0.38717839459864967,
+      0.5112460615153789,
+      0.6105200300075019,
+      0.6651157539384847,
+      0.6601570142535634,
+      0.6105200300075019,
+      0.5162048012003001,
+      0.37230217554388595,
+      0.21342415603900977,
+      0.06451320330082522,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "mois": 6,
+     "production_kwh_kwc": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.02528266666666667,
+      0.11126400000000002,
+      0.24269333333333334,
+      0.38430666666666674,
+      0.5107200000000001,
+      0.6067840000000001,
+      0.6573493333333333,
+      0.6573493333333333,
+      0.6067840000000001,
+      0.5157866666666667,
+      0.38430666666666674,
+      0.23767733333333338,
+      0.10619733333333334,
+      0.020216,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "mois": 7,
+     "production_kwh_kwc": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.025976450112528134,
+      0.11431720330082522,
+      0.24935309827456867,
+      0.3948524531132784,
+      0.524734703675919,
+      0.6234348027006753,
+      0.6753877029257315,
+      0.6753877029257315,
+      0.6234348027006753,
+      0.5299404051012754,
+      0.3948524531132784,
+      0.2441994538634659,
+      0.10911150187546888,
+      0.020770748687171794,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "mois": 8,
+     "production_kwh_kwc": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.025184339084771194,
+      0.110831279819955,
+      0.24174946736684172,
+      0.382812048012003,
+      0.508733743435859,
+      0.6044241380345087,
+      0.654792816204051,
+      0.654792816204051,
+      0.6044241380345087,
+      0.5137807051762942,
+      0.382812048012003,
+      0.23675297524381098,
+      0.10578431807951989,
+      0.020137377344336085,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "mois": 9,
+     "production_kwh_kwc": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.004575813953488373,
+      0.09160779534883723,
+      0.22444367441860472,
+      0.35727955348837215,
+      0.47176641860465124,
+      0.5633742139534884,
+      0.6137539255813954,
+      0.609178111627907,
+      0.5633742139534884,
+      0.4763422325581396,
+      0.343552111627907,
+      0.19694303255813958,
+      0.05953133953488374,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "mois": 10,
+     "production_kwh_kwc": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.003986496624156039,
+      0.0798096624156039,
+      0.19553765941485374,
+      0.31126565641410353,
+      0.41100780195048764,
+      0.4908174643660915,
+      0.5347087921980496,
+      0.5307222955738935,
+      0.4908174643660915,
+      0.41499429857464365,
+      0.2993061665416354,
+      0.17157881470367592,
+      0.05186432108027007,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "mois": 11,
+     "production_kwh_kwc": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0033556589147286826,
+      0.06718029147286822,
+      0.1645950697674419,
+      0.26200984806201555,
+      0.3459684341085272,
+      0.41314872558139537,
+      0.4500945302325582,
+      0.4467388713178295,
+      0.41314872558139537,
+      0.34932409302325584,
+      0.2519428713178295,
+      0.14442755968992252,
+      0.04365712248062016,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "mois": 12,
+     "production_kwh_kwc": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.08027331432858215,
+      0.22793379444861217,
+      0.3595588927231808,
+      0.4526540855213804,
+      0.4911839909977495,
+      0.4815434808702176,
+      0.4430135753938485,
+      0.35634538934733684,
+      0.23757430457614404,
+      0.08345468267066766,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "kwh_kwc_mensuel": [
+    103.66511627906978,
+    105.88837209302326,
+    133.10697674418606,
+    144.68837209302328,
+    153.72093023255815,
+    152.00000000000003,
+    161.37674418604652,
+    156.4558139534884,
+    137.27441860465117,
+    123.58139534883722,
+    100.66976744186047,
+    99.6186046511628
+   ],
+   "methode_autoconso": "journees_moyennes",
+   "pertes_pct": 14,
+   "serie_horaire": null,
+   "source": "pvgis"
+  },
+  "provenance": {
+   "captured_at": "2026-10-01T09:00:00+00:00",
+   "source_lead_id": "<masque>",
+   "valeurs": {
+    "batterie_souhaitee": null,
+    "bill_kwh": null,
+    "categorie_commerciale": "boulangerie",
+    "compteur_puissance_kva": null,
+    "conso_mensuelle_kwh": "6000.00",
+    "contrat_electricite": null,
+    "equipements_hors_horaires": null,
+    "ete_differente": false,
+    "facture_ete": null,
+    "facture_hiver": null,
+    "fermeture_mois": null,
+    "gps_lat": null,
+    "gps_lng": null,
+    "heure_debut": 7,
+    "heure_fin": 21,
+    "inclinaison_deg": null,
+    "jours_ouverture": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "orientation": null,
+    "pompe_actuelle_cv": null,
+    "pompe_alim_actuelle": null,
+    "pompe_debit_m3h": null,
+    "pompe_hmt_m": null,
+    "raccordement": "triphase",
+    "regime_equipes": null,
+    "reponses_categorie": null,
+    "structure_pref": null,
+    "structure_produit": null,
+    "surface_toiture_m2": "200.00",
+    "taille_souhaitee_kwc": null,
+    "tva_recuperable": null,
+    "type_installation": "commercial",
+    "type_toiture": "bac_acier",
+    "ville": "Casablanca",
+    "ville_reference": ""
+   }
+  },
+  "puissance_kwc": 35.5,
+  "recommended_option": "Sans batterie",
+  "rythme": {
+   "categorie_commerciale": "boulangerie",
+   "jours_ouverts": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "plages": {
+    "ouvre": [
+     [
+      7,
+      21
+     ]
+    ]
+   }
+  },
+  "scenario": "Les deux (Sans + Avec)",
+  "site": {
+   "lat": null,
+   "lon": null,
+   "ville": "Casablanca"
+  },
+  "taille_creation_ci": {
+   "inclinaison_retenue_deg": null,
+   "nb_panneaux": 50,
+   "raison_arret": "horizon_marginal",
+   "retenue_kwc": 35.5,
+   "taille_limitee_toit": null,
+   "toit": {
+    "kwc": null,
+    "kwc_10": null,
+    "kwc_30": null,
+    "surface_m2": null
+   }
+  },
+  "tension": "bt",
+  "toit": {
+   "couverture": "bac_acier",
+   "surface_type": "declaree",
+   "surface_utile_m2": 200,
+   "type_pose": "bac_acier"
+  },
+  "ville_calcul": {
+   "reference": "Casablanca",
+   "ville": "Casablanca"
+  }
+ },
+ "empreinte": "<empreinte>",
+ "entrees_utilisees": {
+  "catalogue": {
+   "source": "reglage_societe",
+   "valeur": "<empreinte>"
+  },
+  "categorie_commerciale": {
+   "source": "lead",
+   "valeur": "boulangerie"
+  },
+  "couverture": {
+   "source": "lead",
+   "valeur": "bac_acier"
+  },
+  "jours_ouverts": {
+   "source": "lead",
+   "valeur": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  "kwh_mensuel_declare": {
+   "source": "lead",
+   "valeur": 6000
+  },
+  "mode": {
+   "source": "lead",
+   "valeur": "commercial"
+  },
+  "phases": {
+   "source": "lead",
+   "valeur": "tri"
+  },
+  "plages": {
+   "source": "lead",
+   "valeur": {
+    "ouvre": [
+     [
+      7,
+      21
+     ]
+    ]
+   }
+  },
+  "raccordement": {
+   "source": "lead",
+   "valeur": "triphase"
+  },
+  "site": {
+   "source": "lead",
+   "valeur": {
+    "lat": null,
+    "lon": null,
+    "ville": "Casablanca"
+   }
+  },
+  "surface_type": {
+   "source": "lead",
+   "valeur": "declaree"
+  },
+  "surface_utile_m2": {
+   "source": "lead",
+   "valeur": 200
+  },
+  "tension": {
+   "source": "lead",
+   "valeur": "bt"
+  },
+  "tva_panneaux": {
+   "source": "reglage_societe",
+   "valeur": 10.0
+  },
+  "tva_standard": {
+   "source": "reglage_societe",
+   "valeur": 20.0
+  },
+  "type_pose": {
+   "source": "lead",
+   "valeur": "bac_acier"
+  }
+ },
+ "etat": "complet",
+ "marche": "commercial",
+ "niveau_regles": 15,
+ "option_retenue": "sans",
+ "refus": null,
+ "suppositions": [
+  {
+   "champ": "surface_toiture_m2",
+   "code": "contenance_toit_inconnue",
+   "message": "Contenance du toit non bornée : dimensions du module absentes de la fiche technique.",
+   "source": "defaut",
+   "valeur": null
+  },
+  {
+   "champ": "compteur_puissance_kva",
+   "code": "puissance_souscrite_inconnue",
+   "message": "Puissance souscrite inconnue : rien ne vérifie que les onduleurs tiennent sous le contrat du client. Elle est écrite sur sa facture (en kVA).",
+   "source": "defaut",
+   "valeur": null
+  },
+  {
+   "champ": "gps_lat",
+   "code": "supposition_inclinaison_deg",
+   "message": "Inclinaison et orientation supposées à 20° plein sud : sans point GPS du chantier, la production suit 12 journées moyennes. Posez le point GPS pour la calculer heure par heure.",
+   "source": "defaut",
+   "valeur": 20
+  },
+  {
+   "champ": "gps_lat",
+   "code": "froid_suppose",
+   "message": "froid : -5,0 °C supposé — ni épingle ni année type du lieu (minimum de l'année type du lieu)",
+   "source": "defaut",
+   "valeur": -5.0
+  },
+  {
+   "champ": "calepinage",
+   "code": "plan_par_defaut_non_simule",
+   "message": "Production du toit supposé non simulée (plan par défaut refusé : Choisissez le mode météo : année type ou plusieurs années.) : la production standard de la ville est utilisée — relancer le calcul, ou tracer le toit au calepinage.",
+   "source": "defaut",
+   "valeur": null
+  }
+ ],
+ "valeurs": {
+  "avec": {
+   "autoconsommation": {
+    "source": "moteur",
+    "unite": "ratio",
+    "valeur": 0.766
+   },
+   "batterie_produit": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "<id>"
+   },
+   "chaines": {
+    "source": "moteur",
+    "unite": "panneaux",
+    "valeur": null
+   },
+   "consommation_annuelle": {
+    "source": "moteur",
+    "unite": "kWh/an",
+    "valeur": 72000
+   },
+   "couverture": {
+    "source": "moteur",
+    "unite": "ratio",
+    "valeur": 0.967
+   },
+   "economies_annuelles": {
+    "source": "moteur",
+    "unite": "MAD/an",
+    "valeur": 98992.71
+   },
+   "forme_horaire": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": null
+   },
+   "forme_horaire_24": {
+    "source": "moteur",
+    "unite": "part",
+    "valeur": null
+   },
+   "module": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "Panneau 710W"
+   },
+   "module_produit": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "<id>"
+   },
+   "nb_panneaux": {
+    "source": "moteur",
+    "unite": "panneaux",
+    "valeur": 82
+   },
+   "nombre_onduleurs": {
+    "source": "moteur",
+    "unite": "onduleurs",
+    "valeur": 6
+   },
+   "onduleur_produit": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "<id>"
+   },
+   "onduleurs": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": [
+     {
+      "designation": "Onduleur hybride Deye SUN-15K-SG05LP3",
+      "produit": "<masque>",
+      "quantite": 3
+     },
+     {
+      "designation": "Disjoncteur AC 25 A 4P — sortie Onduleur hybride Deye SUN-15K-SG05LP3",
+      "produit": "<masque>",
+      "quantite": 3
+     }
+    ]
+   },
+   "payback": {
+    "source": "moteur",
+    "unite": "ans",
+    "valeur": null
+   },
+   "production_annuelle": {
+    "source": "moteur",
+    "unite": "kWh/an",
+    "valeur": 90828
+   },
+   "production_mensuelle": {
+    "source": "moteur",
+    "unite": "kWh",
+    "valeur": [
+     5975,
+     6111,
+     7689,
+     8366,
+     8890,
+     8793,
+     9340,
+     9053,
+     7934,
+     7135,
+     5803,
+     5740
+    ]
+   },
+   "puissance_kwc": {
+    "source": "moteur",
+    "unite": "kWc",
+    "valeur": 58.22
+   },
+   "ratio_dc_ac": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": null
+   },
+   "temperature_froid": {
+    "source": "defaut",
+    "unite": "°C",
+    "valeur": -5.0
+   },
+   "tension_froid": {
+    "source": "moteur",
+    "unite": "V",
+    "valeur": null
+   },
+   "verdicts": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": {
+     "capacite_hybride": null,
+     "longueur_chaine": null,
+     "non_calcule": "« coefficient de température Voc (%/°C) » non renseigné(e) sur la fiche technique du panneau — complétez la fiche technique du produit (Stock → Catalogue). ; « coefficient de température Pmax (%/°C) » non renseigné(e) sur la fiche technique du panneau — complétez la fiche technique du produit (Stock → Catalogue).",
+     "ratio_dc_ac": null
+    }
+   }
+  },
+  "sans": {
+   "autoconsommation": {
+    "source": "moteur",
+    "unite": "ratio",
+    "valeur": 0.594
+   },
+   "batterie_produit": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": null
+   },
+   "chaines": {
+    "source": "moteur",
+    "unite": "panneaux",
+    "valeur": null
+   },
+   "consommation_annuelle": {
+    "source": "moteur",
+    "unite": "kWh/an",
+    "valeur": 72000
+   },
+   "couverture": {
+    "source": "moteur",
+    "unite": "ratio",
+    "valeur": 0.46
+   },
+   "economies_annuelles": {
+    "source": "moteur",
+    "unite": "MAD/an",
+    "valeur": 47176.33
+   },
+   "forme_horaire": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": null
+   },
+   "forme_horaire_24": {
+    "source": "moteur",
+    "unite": "part",
+    "valeur": null
+   },
+   "module": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "Panneau 710W"
+   },
+   "module_produit": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "<id>"
+   },
+   "nb_panneaux": {
+    "source": "moteur",
+    "unite": "panneaux",
+    "valeur": 50
+   },
+   "nombre_onduleurs": {
+    "source": "moteur",
+    "unite": "onduleurs",
+    "valeur": 2
+   },
+   "onduleur_produit": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "<id>"
+   },
+   "onduleurs": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": [
+     {
+      "designation": "Onduleur réseau Huawei 50kW Triphasé",
+      "produit": "<masque>",
+      "quantite": 1
+     },
+     {
+      "designation": "Disjoncteur AC 80 A 4P — sortie Onduleur réseau Huawei 50kW Triphasé",
+      "produit": "<masque>",
+      "quantite": 1
+     }
+    ]
+   },
+   "payback": {
+    "source": "moteur",
+    "unite": "ans",
+    "valeur": null
+   },
+   "production_annuelle": {
+    "source": "moteur",
+    "unite": "kWh/an",
+    "valeur": 55807
+   },
+   "production_mensuelle": {
+    "source": "moteur",
+    "unite": "kWh",
+    "valeur": [
+     3680,
+     3759,
+     4725,
+     5136,
+     5457,
+     5396,
+     5729,
+     5554,
+     4873,
+     4387,
+     3574,
+     3537
+    ]
+   },
+   "puissance_kwc": {
+    "source": "moteur",
+    "unite": "kWc",
+    "valeur": 35.5
+   },
+   "ratio_dc_ac": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": null
+   },
+   "temperature_froid": {
+    "source": "defaut",
+    "unite": "°C",
+    "valeur": -5.0
+   },
+   "tension_froid": {
+    "source": "moteur",
+    "unite": "V",
+    "valeur": null
+   },
+   "verdicts": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": {
+     "capacite_hybride": null,
+     "longueur_chaine": null,
+     "non_calcule": "« coefficient de température Voc (%/°C) » non renseigné(e) sur la fiche technique du panneau — complétez la fiche technique du produit (Stock → Catalogue). ; « coefficient de température Pmax (%/°C) » non renseigné(e) sur la fiche technique du panneau — complétez la fiche technique du produit (Stock → Catalogue).",
+     "ratio_dc_ac": null
+    }
+   }
+  }
+ },
+ "version_moteur": "moteur-unique-4"
+}

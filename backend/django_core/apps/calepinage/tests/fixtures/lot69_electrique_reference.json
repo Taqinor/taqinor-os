@@ -1,0 +1,3479 @@
+{
+ "conception : resultat/": {
+  "statut": 200,
+  "corps": {
+   "calepinage": 690001,
+   "variante": null,
+   "simule": false,
+   "calcule_le": null,
+   "schema_version": 1,
+   "hash_entree": "b91645c1786aea4afbc0080f43328d6b1800f1396334e3d1ba60245722823ede",
+   "version_moteur": "3.1.0",
+   "pose": {
+    "total_modules": 20,
+    "kwc": 14.2,
+    "puissance_module_wc": 710.0,
+    "pans": [
+     {
+      "pan": "Sud",
+      "modules": 12,
+      "kwc": 8.52,
+      "azimut_deg": 180.0,
+      "inclinaison_deg": 15.0,
+      "cle": "z1",
+      "module_id": null
+     },
+     {
+      "pan": "Est",
+      "modules": 8,
+      "kwc": 5.68,
+      "azimut_deg": 90.0,
+      "inclinaison_deg": 15.0,
+      "cle": "z2",
+      "module_id": null
+     }
+    ],
+    "zones": {
+     "aire_retiree_m2": 0.0,
+     "par_nature": {
+      "ENVELOPPE": {
+       "nombre": 0,
+       "aire_m2": 0.0,
+       "aire_retiree_m2": 0.0
+      },
+      "INTERDITE": {
+       "nombre": 0,
+       "aire_m2": 0.0,
+       "aire_retiree_m2": 0.0
+      },
+      "RESERVEE": {
+       "nombre": 0,
+       "aire_m2": 0.0,
+       "aire_retiree_m2": 0.0
+      },
+      "PREFEREE": {
+       "nombre": 0,
+       "aire_m2": 0.0,
+       "aire_retiree_m2": 0.0
+      }
+     }
+    }
+   },
+   "electrique": {
+    "chainage": {
+     "modules": 20,
+     "modules_par_chaine": null,
+     "chaines": 2,
+     "reste": 0,
+     "puissance_module_wc": 710.0
+    },
+    "onduleurs": [
+     {
+      "reference": "Onduleur 10 kW",
+      "taille_kw": 10.0,
+      "nombre": 1,
+      "puissance_dc_kwc": 14.2,
+      "ratio_dc_ac": 1.42,
+      "n_mppt": 2,
+      "conforme": true,
+      "motif": ""
+     }
+    ],
+    "affectation": [
+     {
+      "module": "z1#1",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#2",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#3",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#4",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#5",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#6",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#7",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#8",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#9",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#10",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#11",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#12",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z2#1",
+      "pan": "Est",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z2#2",
+      "pan": "Est",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z2#3",
+      "pan": "Est",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z2#4",
+      "pan": "Est",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z2#5",
+      "pan": "Est",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z2#6",
+      "pan": "Est",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z2#7",
+      "pan": "Est",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z2#8",
+      "pan": "Est",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     }
+    ],
+    "verdicts": [
+     {
+      "code": "voc_cold_under_vmax",
+      "libelle": "Voc à froid sous la tension maximale admissible de l'onduleur",
+      "conforme": true,
+      "bloquant": true,
+      "source": "fiche",
+      "detail": "Chaîne la plus longue par grand froid : 639,5 V, sous la tension maximale de l’onduleur (1100,0 V). Conforme.",
+      "raison": null,
+      "temperature_c": -5.0,
+      "temperature_source": "saisie",
+      "temperature_mention": ""
+     },
+     {
+      "code": "vmp_cold_under_mppt_max",
+      "libelle": "Vmp à froid dans le haut de la plage MPPT",
+      "conforme": true,
+      "bloquant": false,
+      "source": "fiche",
+      "detail": "Chaîne la plus longue par froid : 549,0 V, sous le haut de la plage MPPT de l’onduleur (950,0 V). Conforme.",
+      "raison": null,
+      "temperature_c": -5.0,
+      "temperature_source": "saisie",
+      "temperature_mention": ""
+     },
+     {
+      "code": "vmp_hot_over_mppt_min",
+      "libelle": "Vmp à chaud au-dessus du bas de la plage MPPT",
+      "conforme": true,
+      "bloquant": false,
+      "source": "fiche",
+      "detail": "Chaîne la plus courte par forte chaleur : 279,0 V, au-dessus du bas de la plage MPPT de l’onduleur (160,0 V). Conforme.",
+      "raison": null,
+      "temperature_c": 70.0,
+      "temperature_source": "saisie",
+      "temperature_mention": ""
+     },
+     {
+      "code": "courant_par_entree_mppt",
+      "libelle": "Courant par entrée MPPT sous le courant admissible",
+      "conforme": true,
+      "bloquant": false,
+      "source": "fiche",
+      "detail": "Courant de fonctionnement des panneaux dans une entrée de l’onduleur : 17,6 A, sous le courant admissible d’une entrée (40,0 A). Conforme.",
+      "raison": null,
+      "temperature_c": null,
+      "temperature_source": "saisie",
+      "temperature_mention": ""
+     },
+     {
+      "code": "ratio_dc_ac",
+      "libelle": "Ratio DC/AC face à la borne du devis ou de la société",
+      "conforme": false,
+      "bloquant": false,
+      "source": "fiche",
+      "detail": "Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 1,42 pour 1,35 au plus (règle du devis)",
+      "temperature_c": null,
+      "temperature_source": "saisie",
+      "temperature_mention": ""
+     }
+    ],
+    "affectation_obsolete": [],
+    "controle_affectation": {
+     "a_revoir": [],
+     "non_verifie": []
+    },
+    "onduleur_a_designer": false
+   },
+   "ratio_dc_ac": {
+    "valeur": 1.42,
+    "borne": 1.35,
+    "borne_source": "règle du devis",
+    "borne_reference": "borne du moteur de devis : 1,35 au plus",
+    "seuil_alerte": 1.5,
+    "dans_bornes": false,
+    "puissance_dc_kwc": 14.2,
+    "puissance_ac_kw": 10.0,
+    "dc_au_dessus_de_l_ac_kwc": 4.2,
+    "ecretage_pct": null,
+    "ecretage_methode": "non calculée : la perte d'écrêtage exige la série horaire (CAL135) — aucun forfait n'est appliqué à sa place"
+   },
+   "regle_chaine": {
+    "regle": "voc_module",
+    "libelle": "longueur de chaîne fermée par le Voc à froid du module sous la tension maximale absolue de l'onduleur",
+    "source": "fiches module et onduleur",
+    "verdicts_entree": [],
+    "bornes_non_verifiables": [],
+    "longueur_max_modules": null,
+    "longueur_source": "",
+    "longueur_reference": ""
+   },
+   "norme": {
+    "applicable": false,
+    "norme": null,
+    "reference": "",
+    "pays": "",
+    "coefficients": {},
+    "motif": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+    "avertissements": []
+   },
+   "cables": [],
+   "longueurs": {
+    "dc": null,
+    "ac": null,
+    "source_dc": "defaut"
+   },
+   "nomenclature": [],
+   "troncons": null,
+   "protections": [],
+   "justifications": [],
+   "terre": {
+    "lignes": [],
+    "justification_requise": false,
+    "justification_fournie": false,
+    "mesure": null,
+    "mesures_saisies": {},
+    "piece_jointe": null,
+    "omissions": [
+     "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+    ]
+   },
+   "longueur_chaine": {
+    "longueur": null,
+    "origine": "fiche",
+    "detail": "longueur calculée sur les fiches par le noyau de calcul électrique (Voc à froid, plage MPPT, démarrage)",
+    "longueur_dossier": null,
+    "ecart": null,
+    "hors_tolerance": false,
+    "par_pan": {
+     "Sud": 12,
+     "Est": 8
+    },
+    "plafond_modules": null
+   },
+   "suppose": [
+    {
+     "code": "allee_par_defaut",
+     "libelle": "allée technique de 0,60 m (valeur du moteur : rien n'est réglé)",
+     "valeur": 0.6,
+     "champ": "panneau Allées de l'atelier (largeur de l'allée technique)",
+     "cible": {
+      "onglet": "reglages",
+      "champ": "allees"
+     }
+    },
+    {
+     "code": "onduleur_propose",
+     "libelle": "Onduleur proposé par le calcul : Onduleur 10 kW — désignez-le à l'étape Électrique pour le fixer",
+     "valeur": "Onduleur 10 kW",
+     "champ": "étape Électrique de l'atelier (onduleur)",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "materiel-electrique",
+      "champ": ""
+     }
+    }
+   ],
+   "temperatures": {
+    "froid_c": -5.0,
+    "chaud_c": 70.0,
+    "source": "saisie",
+    "mention": "",
+    "detail": "températures saisies pour ce site"
+   },
+   "production": {
+    "base": {
+     "source": null,
+     "fenetre_annees": null,
+     "loss_passee_pct": null,
+     "commentaire": "Aucune simulation lancée : aucune perte n'a été passée à PVGIS."
+    },
+    "total": {
+     "kwc": 14.2,
+     "p50_kwh": null,
+     "p75_kwh": null,
+     "p90_kwh": null,
+     "performance_ratio": null,
+     "specific_yield_kwh_kwc": null,
+     "annual_variability": null,
+     "total_loss_pct": null
+    },
+    "mensuel": [],
+    "par_pan": [
+     {
+      "pan": "Sud",
+      "modules": 12,
+      "kwc": 8.52,
+      "p50_kwh": null,
+      "p75_kwh": null,
+      "p90_kwh": null,
+      "performance_ratio": null,
+      "specific_yield_kwh_kwc": null,
+      "shading_annual_loss_pct": null
+     },
+     {
+      "pan": "Est",
+      "modules": 8,
+      "kwc": 5.68,
+      "p50_kwh": null,
+      "p75_kwh": null,
+      "p90_kwh": null,
+      "performance_ratio": null,
+      "specific_yield_kwh_kwc": null,
+      "shading_annual_loss_pct": null
+     }
+    ]
+   },
+   "pertes": [],
+   "cascade": null,
+   "meteo": null,
+   "incertitude": null,
+   "performance": null,
+   "autoconsommation": null,
+   "batterie": null,
+   "hors_reseau": null,
+   "consommation": null,
+   "ombrage": null,
+   "validation": null,
+   "simulation_perimee": false,
+   "motif": "",
+   "ecart_devis": null,
+   "ecart_devis_motif": "",
+   "devis_lie_reference": "",
+   "production_devis": null,
+   "conception": {
+    "production_annuelle_kwh": 22720.0,
+    "option": "sans",
+    "puissance_kwc": 14.2,
+    "nb_panneaux": 20,
+    "version": 1,
+    "calcule_le": "<date>",
+    "designations": [],
+    "devis_envoye": null,
+    "devis_lie": null,
+    "en_recalcul": true
+   },
+   "simulation": {
+    "hash_entree": "b91645c1786aea4afbc0080f43328d6b1800f1396334e3d1ba60245722823ede",
+    "version_simulation": null,
+    "reglages_utilises": {},
+    "meteo_fichier": null,
+    "calcule_le": null,
+    "duree_s": null
+   },
+   "simulation_automatique": {
+    "en_cours": false,
+    "job_id": null,
+    "manquants": [],
+    "raison": null,
+    "dernier_echec": null
+   },
+   "panneaux_non_raccordes": null,
+   "avertissements": [
+    "Coefficients de température non sourcés sur la fiche de Module 710 (« Coefficient de température Voc (%/°C) » — coefficient de la tension à vide (β Voc) : -0,270 %/°C, « Coefficient de température Pmax (%/°C) » — coefficient de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des données constructeur : les bornes de tension de chaîne restent calculées, mais elles sont marquées tant que la fiche produit ne publie pas ces coefficients.",
+    "ratio DC/AC de 1,42 au-dessus de la borne 1,35 (règle du devis : borne du moteur de devis : 1,35 au plus) — écrêtage aux heures pleines",
+    "L'accès solaire de chaque panneau n'est pas calculé : lancez le calcul des ombres du toit, aucune ombre n'est supposée d'ici là.",
+    "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+    "La production n'est pas encore calculée : lancez la simulation à l'étape Résultats pour connaître ce que l'installation produira."
+   ],
+   "derogations": [],
+   "ecarts_longueur": [],
+   "production_nature": null,
+   "conception_refusee": null
+  }
+ },
+ "conception : entree-electrique/": {
+  "statut": 200,
+  "corps": {
+   "calepinage": 690001,
+   "entree": {
+    "module_produit": null,
+    "onduleur_produit": null,
+    "optimiseur_produit": null,
+    "temperature_min_c": -5.0,
+    "temperature_max_c": 70.0,
+    "dc_m": null,
+    "ac_m": null,
+    "cheminement": null,
+    "phases": null,
+    "zone_keraunique": null,
+    "inclure_prise_terre": null,
+    "plafond_kwc_par_onduleur": null,
+    "nombre_onduleurs": null,
+    "longueur_chaine_forcee": null,
+    "protections": null,
+    "terre": null,
+    "exigence_marche": null,
+    "affectation_manuelle": null,
+    "polystring": null,
+    "transformateur": {
+     "declare": false,
+     "perte_a_vide_kw": null,
+     "perte_en_charge_kw_nominale": null,
+     "puissance_nominale_kw": null
+    },
+    "regime": null,
+    "batterie": null,
+    "hors_reseau": null
+   },
+   "empreinte": "a1d2b6cc2b161b56d6fe8ffcf8dee685527f8861bd4943b8bdf1f1d5e3281c09",
+   "materiel": {
+    "module": {
+     "produit_id": 690001,
+     "designation": "Module 710",
+     "provenance": "moteur",
+     "fiche_complete": true,
+     "champs_manquants": []
+    },
+    "onduleur": {
+     "produit_id": 690004,
+     "designation": "Onduleur 10 kW",
+     "provenance": "moteur",
+     "fiche_complete": true,
+     "champs_manquants": [],
+     "hybride": false
+    },
+    "optimiseur": null,
+    "modules_par_pan": [
+     {
+      "pan": "Sud",
+      "module_id": null,
+      "designation": "Module 710",
+      "produit_id": 690001,
+      "fiche_resolue": true,
+      "fiche_complete": true
+     },
+     {
+      "pan": "Est",
+      "module_id": null,
+      "designation": "Module 710",
+      "produit_id": 690001,
+      "fiche_resolue": true,
+      "fiche_complete": true
+     }
+    ]
+   },
+   "absents": [
+    "optimiseur"
+   ],
+   "avertissements": [],
+   "candidats": {
+    "modules": [
+     {
+      "id": 690002,
+      "libelle": "Module 580",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "en_stock": true
+     },
+     {
+      "id": 690001,
+      "libelle": "Module 710",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "en_stock": true
+     }
+    ],
+    "onduleurs": [
+     {
+      "id": 690004,
+      "libelle": "Onduleur 10 kW",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "en_stock": true
+     },
+     {
+      "id": 690005,
+      "libelle": "Onduleur 12 kW",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "en_stock": true
+     },
+     {
+      "id": 690006,
+      "libelle": "Onduleur 20 kW",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "en_stock": true
+     },
+     {
+      "id": 690003,
+      "libelle": "Onduleur 8 kW",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "en_stock": true
+     }
+    ],
+    "optimiseurs": [
+     {
+      "id": 690008,
+      "libelle": "Optimiseur 700 W",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": false,
+      "champs_manquants": [
+       "v_in_max",
+       "i_in_max_a",
+       "pmax_in_w"
+      ],
+      "en_stock": true
+     }
+    ],
+    "batteries": [
+     {
+      "id": 690007,
+      "libelle": "Batterie 5 kWh",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "compatibilite": {
+       "statut": "inconnu",
+       "raisons": [
+        "fiche de l'ONDULEUR « Onduleur 10 kW » : plage de tension batterie (V) non déclarée — complétez la fiche de l'onduleur pour trancher"
+       ]
+      },
+      "en_stock": true
+     }
+    ],
+    "batterie_du_devis": null
+   },
+   "devis_retenu": null,
+   "onduleur_non_repris": [],
+   "onduleur_provenance": null,
+   "onduleur_raison": null
+  }
+ },
+ "conception : configurations-onduleur/": {
+  "statut": 200,
+  "corps": {
+   "retenue": {
+    "produit_id": 690004,
+    "libelle": "Onduleur 10 kW",
+    "provenance": "moteur"
+   },
+   "configurations": [
+    {
+     "produit_id": 690004,
+     "libelle": "Onduleur 10 kW",
+     "marque": "",
+     "role": "retenue",
+     "nombre_onduleurs": 1,
+     "puissance_ac_totale_kw": 10.0,
+     "puissance_dc_kwc": 14.2,
+     "ratio_dc_ac": 1.42,
+     "mppt_utilises": 2,
+     "mppt_disponibles": 2,
+     "verdict": "alerte",
+     "bloquants": [],
+     "alertes": [
+      "Coefficients de température non sourcés sur la fiche de Module 710 (« temp_coeff_voc_pct_c » — coefficient de la tension à vide (β Voc) : -0,270 %/°C, « temp_coeff_pmax_pct_c » — coefficient de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des données constructeur : les bornes de tension de chaîne restent calculées, mais elles sont marquées tant que la fiche produit ne publie pas ces coefficients.",
+      "Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 1,42 pour 1,35 au plus (règle du devis)"
+     ],
+     "manquantes": []
+    },
+    {
+     "produit_id": 690005,
+     "libelle": "Onduleur 12 kW",
+     "marque": "",
+     "role": "plus_puissant",
+     "nombre_onduleurs": 1,
+     "puissance_ac_totale_kw": 12.0,
+     "puissance_dc_kwc": 14.2,
+     "ratio_dc_ac": 1.18,
+     "mppt_utilises": 2,
+     "mppt_disponibles": 2,
+     "verdict": "alerte",
+     "bloquants": [],
+     "alertes": [
+      "Coefficients de température non sourcés sur la fiche de Module 710 (« temp_coeff_voc_pct_c » — coefficient de la tension à vide (β Voc) : -0,270 %/°C, « temp_coeff_pmax_pct_c » — coefficient de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des données constructeur : les bornes de tension de chaîne restent calculées, mais elles sont marquées tant que la fiche produit ne publie pas ces coefficients."
+     ],
+     "manquantes": []
+    },
+    {
+     "produit_id": 690003,
+     "libelle": "Onduleur 8 kW",
+     "marque": "",
+     "role": "moins_puissant",
+     "nombre_onduleurs": 1,
+     "puissance_ac_totale_kw": 8.0,
+     "puissance_dc_kwc": 14.2,
+     "ratio_dc_ac": 1.77,
+     "mppt_utilises": 2,
+     "mppt_disponibles": 2,
+     "verdict": "alerte",
+     "bloquants": [],
+     "alertes": [
+      "Coefficients de température non sourcés sur la fiche de Module 710 (« temp_coeff_voc_pct_c » — coefficient de la tension à vide (β Voc) : -0,270 %/°C, « temp_coeff_pmax_pct_c » — coefficient de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des données constructeur : les bornes de tension de chaîne restent calculées, mais elles sont marquées tant que la fiche produit ne publie pas ces coefficients.",
+      "Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 1,77 pour 1,35 au plus (règle du devis)"
+     ],
+     "manquantes": []
+    }
+   ],
+   "fiches_incompletes": [],
+   "motif_vide": null
+  }
+ },
+ "conception : raccordement/": {
+  "statut": 200,
+  "corps": {
+   "saisie": {
+    "puissance_souscrite_kva": null,
+    "phases": null,
+    "tension_nominale_v": null,
+    "limite_elevation_pct": null,
+    "source_limite": null,
+    "cos_phi_impose": null,
+    "source_cos_phi": null,
+    "plafond_injection_kw": null,
+    "plafond_injection_justification": null,
+    "plafond_injection_a": null,
+    "plages_plafond_injection": null,
+    "plafond_soutirage_kw": null,
+    "plafond_soutirage_justification": null,
+    "dispositif_limitation_injection": null
+   },
+   "calcul": {
+    "elevation_pct": null,
+    "ecart_limite_pct": null,
+    "puissance_injectee_kva": null,
+    "desequilibre_pct": null,
+    "plafond_injection_kw_converti": null,
+    "plafond_injection_conversion": null
+   },
+   "verdicts": [
+    {
+     "code": "elevation_tension",
+     "libelle": "Élévation de tension au point de raccordement",
+     "statut": "omis",
+     "detail": "aucune limite d'élévation n'est saisie pour ce site : l'élévation est publiée, mais aucun verdict n'est prononcé. Aucun barème marocain n'est intégré au module et aucune limite n'est supposée — saisissez la limite d'élévation (%) avec sa source (texte réglementaire ou contrat de raccordement) dans les réglages du calepinage.",
+     "source": null
+    },
+    {
+     "code": "puissance_souscrite",
+     "libelle": "Puissance injectée face à la puissance souscrite",
+     "statut": "omis",
+     "detail": "La puissance souscrite (kVA) n'est pas saisie : rien ne peut être comparé à la puissance injectée. Saisissez la puissance souscrite du contrat de raccordement.",
+     "source": null
+    },
+    {
+     "code": "regime_phases",
+     "libelle": "Régime de l'onduleur face au branchement",
+     "statut": "omis",
+     "detail": "Le nombre de phases du branchement n'est pas saisi : le régime du branchement est inconnu, et il n'est pas supposé. Saisissez 1 ou 3 phases.",
+     "source": null
+    },
+    {
+     "code": "tension_nominale",
+     "libelle": "Tension nominale employée par le calcul",
+     "statut": "omis",
+     "detail": "La tension nominale (V) n'est pas saisie : ni 230 V ni 400 V ne sont supposés. Saisissez la tension nominale du branchement.",
+     "source": null
+    },
+    {
+     "code": "desequilibre_phases",
+     "libelle": "Déséquilibre entre les phases",
+     "statut": "omis",
+     "detail": "le seuil de déséquilibre acceptable n'est pas réglé pour la société, et le déséquilibre n'est pas calculable (le nombre de phases du branchement n'est pas saisi) : aucun verdict n'est prononcé. Réglez « Seuil de déséquilibre entre phases » avec sa source dans les réglages du module.",
+     "source": null
+    },
+    {
+     "code": "limitation_injection",
+     "libelle": "Limitation de l'injection",
+     "statut": "omis",
+     "detail": "aucun plafond d'injection n'est saisi : il n'y a pas de limitation à contrôler.",
+     "source": null
+    }
+   ],
+   "proposition_lead": null,
+   "regime": {
+    "code": "declaration_bt",
+    "libelle": "Déclaration",
+    "base": "loi 82-21 art. 2-6 ; décret 2.25.100 art. 5",
+    "guichet": "distributeur",
+    "guichet_statut": "a_confirmer",
+    "puissance_retenue_kw": 10,
+    "base_puissance": "puissance_onduleur",
+    "a_qualifier": false
+   },
+   "injection": null,
+   "injection_motif": "Simulez d'abord pour comparer l'injection",
+   "avertissements": [],
+   "empreinte": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+  }
+ },
+ "conception : troncons/": {
+  "statut": 200,
+  "corps": {
+   "troncons": [],
+   "totaux": {
+    "dc_chute_pct": null,
+    "ac_chute_pct": null,
+    "metre_par_section": []
+   },
+   "omissions": [
+    {
+     "troncon": null,
+     "champ": "electrical.cheminements",
+     "motif": "aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a pas de chute calculable."
+    }
+   ],
+   "verdicts": []
+  }
+ },
+ "conception : equipements/": {
+  "statut": 200,
+  "corps": {
+   "calepinage": 690001,
+   "devis": null,
+   "panneau": null,
+   "onduleur": null,
+   "batterie": null,
+   "optimiseur": null
+  }
+ },
+ "conception : apercu-devis/": {
+  "statut": 200,
+  "corps": {
+   "options": [],
+   "ecarts": [],
+   "refus": "Aucun onduleur réseau disponible (ou sans prix) dans le catalogue. Ajoutez un onduleur réseau/injection tarifé avant de générer.",
+   "source": null,
+   "reference": null
+  }
+ },
+ "conception : pret-a-envoyer/?etape=electrique": {
+  "statut": 200,
+  "corps": {
+   "calepinage": 690001,
+   "etape": "electrique",
+   "pret": false,
+   "nombre_bloquants": 0,
+   "nombre_a_regler": 3,
+   "controles": [
+    {
+     "code": "verdict_electrique",
+     "libelle": "Dossier électrique",
+     "etat": "a_regler",
+     "valeur_texte": "À compléter",
+     "cause": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+     "geste": "Compléter le dossier électrique",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "verdict-electrique",
+      "champ": ""
+     },
+     "seuil_source": null,
+     "points": [
+      {
+       "code": "NORME_NON_APPLICABLE",
+       "phrase": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "puissance_souscrite",
+       "phrase": "La puissance souscrite (kVA) n'est pas saisie : rien ne peut être comparé à la puissance injectée. Saisissez la puissance souscrite du contrat de raccordement.",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "regime_phases",
+       "phrase": "Le nombre de phases du branchement n'est pas saisi : le régime du branchement est inconnu, et il n'est pas supposé. Saisissez 1 ou 3 phases.",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "tension_nominale",
+       "phrase": "La tension nominale (V) n'est pas saisie : ni 230 V ni 400 V ne sont supposés. Saisissez la tension nominale du branchement.",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "desequilibre_phases",
+       "phrase": "le seuil de déséquilibre acceptable n'est pas réglé pour la société : le déséquilibre est publié, aucun verdict n'est prononcé. Réglez « Seuil de déséquilibre entre phases » avec sa source dans les réglages du module.",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "REGIME_NEUTRE_NON_PRECISE",
+       "phrase": "régime de neutre non précisé : protection différentielle non décidée — saisissez TT, TN ou IT",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "TERRE_OMISE",
+       "phrase": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+       "geste": "Compléter la check-list de terre",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "decisions-electriques",
+        "champ": ""
+       }
+      },
+      {
+       "code": "TRONCON_NON_CALCULABLE",
+       "phrase": "champ « cheminements de câble » : aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a pas de chute calculable.",
+       "geste": "Revoir les sections de câble",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "cheminement-cables",
+        "champ": ""
+       }
+      },
+      {
+       "code": "DECLASSEMENT_THERMIQUE",
+       "phrase": "déclassement thermique non modélisé : la fiche ne publie ni début ni pente de réduction",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "ARCHITECTURE_ONDULEUR",
+       "phrase": "réglages non saisis : Nombre d'orientations à partir duquel étudier des micro-onduleurs ; Écart d'accès solaire dans une chaîne à partir duquel étudier des optimiseurs",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      }
+     ]
+    },
+    {
+     "code": "chutes_tension",
+     "libelle": "Chutes de tension des câbles",
+     "etat": "a_regler",
+     "valeur_texte": "1 point",
+     "cause": "aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a pas de chute calculable.",
+     "geste": "Renseigner la longueur de la liaison",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "saisies-electriques",
+      "champ": "acal153-champ-dc_m"
+     },
+     "seuil_source": null,
+     "points": []
+    },
+    {
+     "code": "terre_protections",
+     "libelle": "Terre et protections",
+     "etat": "a_regler",
+     "valeur_texte": "1 point",
+     "cause": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+     "geste": "Compléter la check-list de terre",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "decisions-electriques",
+      "champ": ""
+     },
+     "seuil_source": null,
+     "points": []
+    },
+    {
+     "code": "materiel_designe",
+     "libelle": "Matériel électrique désigné",
+     "etat": "info",
+     "valeur_texte": "Proposé par le calcul",
+     "cause": "L’onduleur vient du calcul, pas d’un choix de la commerciale. La conception se recalcule : il peut encore changer.",
+     "geste": "Désignez-le à l’étape Électrique pour le fixer",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "materiel-electrique",
+      "champ": ""
+     },
+     "seuil_source": null,
+     "points": []
+    },
+    {
+     "code": "ratio_dc_ac",
+     "libelle": "Puissance des panneaux face à l’onduleur",
+     "etat": "info",
+     "valeur_texte": "Non calculé : conception à recalculer",
+     "cause": "",
+     "geste": "",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "schema",
+      "champ": ""
+     },
+     "seuil_source": null,
+     "points": []
+    },
+    {
+     "code": "tension_froid",
+     "libelle": "Tension des chaînes par grand froid",
+     "etat": "ok",
+     "valeur_texte": "Chaîne la plus longue par grand froid (-5,0 °C) : 639,5 V, sous la tension maximale de l’onduleur (1100,0 V). Conforme.",
+     "cause": "",
+     "geste": "",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "schema",
+      "champ": ""
+     },
+     "seuil_source": "fiche",
+     "points": []
+    },
+    {
+     "code": "tension_chaud",
+     "libelle": "Tension des chaînes par forte chaleur",
+     "etat": "ok",
+     "valeur_texte": "Chaîne la plus courte par forte chaleur (70,0 °C) : 279,0 V, au-dessus du bas de la plage MPPT de l’onduleur (160,0 V). Conforme.",
+     "cause": "",
+     "geste": "",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "schema",
+      "champ": ""
+     },
+     "seuil_source": "fiche",
+     "points": []
+    },
+    {
+     "code": "courant_entree",
+     "libelle": "Courant des panneaux face à l’entrée de l’onduleur",
+     "etat": "ok",
+     "valeur_texte": "Courant de fonctionnement des panneaux dans une entrée de l’onduleur : 17,6 A, sous le courant admissible d’une entrée (40,0 A). Conforme.",
+     "cause": "",
+     "geste": "",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "schema",
+      "champ": ""
+     },
+     "seuil_source": "fiche",
+     "points": []
+    },
+    {
+     "code": "orientation_mppt",
+     "libelle": "Une seule orientation par entrée",
+     "etat": "ok",
+     "valeur_texte": "Aucun point relevé",
+     "cause": "",
+     "geste": "",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "schema",
+      "champ": ""
+     },
+     "seuil_source": null,
+     "points": []
+    },
+    {
+     "code": "compatibilite_equipements",
+     "libelle": "Compatibilité du matériel",
+     "etat": "ok",
+     "valeur_texte": "Compatible",
+     "cause": "",
+     "geste": "",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "materiel-electrique",
+      "champ": ""
+     },
+     "seuil_source": null,
+     "points": []
+    }
+   ]
+  }
+ },
+ "conception : evaluer-electrique/": {
+  "statut": 200,
+  "corps": {
+   "verdict": "alerte",
+   "publiable": true,
+   "etat": "a_completer",
+   "points": 3,
+   "bloquants": [],
+   "alertes": [
+    "Coefficients de température non sourcés sur la fiche de Module 710 (« temp_coeff_voc_pct_c » — coefficient de la tension à vide (β Voc) : -0,270 %/°C, « temp_coeff_pmax_pct_c » — coefficient de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des données constructeur : les bornes de tension de chaîne restent calculées, mais elles sont marquées tant que la fiche produit ne publie pas ces coefficients."
+   ],
+   "manquantes": [],
+   "regle_mppt": "un pan par entrée MPPT (2 pan(s) pour 2 entrée(s)) ; une chaîne ne porte qu'une seule orientation : deux azimuts en série suivraient le plus faible des deux toute la journée (règle PVsyst d'une orientation par sous-champ)",
+   "regle_chaine": {
+    "regle": "voc_module",
+    "libelle": "longueur de chaîne fermée par le Voc à froid du module sous la tension maximale absolue de l'onduleur",
+    "source": "fiches module et onduleur",
+    "verdicts_entree": [],
+    "bornes_non_verifiables": [],
+    "longueur_max_modules": null,
+    "longueur_source": "",
+    "longueur_reference": ""
+   },
+   "temperatures": {
+    "froid_c": -5.0,
+    "chaud_c": 70.0,
+    "source": "saisie",
+    "mention": "",
+    "detail": "températures saisies pour ce site"
+   },
+   "chaines": [
+    {
+     "chaine": 1,
+     "chaine_affichee": 1,
+     "pan": "Sud",
+     "mppt": 1,
+     "nombre_modules": 12,
+     "source": "automatique",
+     "voc_froid_v": 639.5,
+     "voc_froid_limite_v": 1000.0,
+     "voc_froid_conforme": true,
+     "temperature_froide_c": -5.0,
+     "vmp_chaud_v": 418.6,
+     "temperature_chaude_c": 70.0,
+     "demarrage_v": 160.0,
+     "demarrage_source": "bas_de_plage_mppt",
+     "vmp_chaud_conforme": true,
+     "isc_a": 18.59,
+     "temperature_source": "saisie",
+     "indetermine": []
+    },
+    {
+     "chaine": 2,
+     "chaine_affichee": 2,
+     "pan": "Est",
+     "mppt": 2,
+     "nombre_modules": 8,
+     "source": "automatique",
+     "voc_froid_v": 426.3,
+     "voc_froid_limite_v": 1000.0,
+     "voc_froid_conforme": true,
+     "temperature_froide_c": -5.0,
+     "vmp_chaud_v": 279.0,
+     "temperature_chaude_c": 70.0,
+     "demarrage_v": 160.0,
+     "demarrage_source": "bas_de_plage_mppt",
+     "vmp_chaud_conforme": true,
+     "isc_a": 18.59,
+     "temperature_source": "saisie",
+     "indetermine": []
+    }
+   ],
+   "onduleurs_suggeres": {
+    "nombre": 1,
+    "motif": "",
+    "signaux_avec_1": []
+   },
+   "boucles_dc": [
+    {
+     "chaine": 1,
+     "pan": "Sud",
+     "nombre_modules": 12,
+     "chaine_affichee": 1,
+     "surface_m2": null,
+     "base": "estimation géométrique : centres des modules dans l'ordre de l'affectation, puis un fil de chaque bout jusqu'au point de collecte ; l'écart réel entre les deux fils n'est pas mesuré",
+     "indetermine": [
+      "pan « Sud » : point de collecte non saisi",
+      "limite non saisie : réglage `boucle_dc_max_m2`"
+     ],
+     "limite_m2": null,
+     "limite_source": null,
+     "depasse": null
+    },
+    {
+     "chaine": 2,
+     "pan": "Est",
+     "nombre_modules": 8,
+     "chaine_affichee": 2,
+     "surface_m2": null,
+     "base": "estimation géométrique : centres des modules dans l'ordre de l'affectation, puis un fil de chaque bout jusqu'au point de collecte ; l'écart réel entre les deux fils n'est pas mesuré",
+     "indetermine": [
+      "pan « Est » : point de collecte non saisi",
+      "limite non saisie : réglage `boucle_dc_max_m2`"
+     ],
+     "limite_m2": null,
+     "limite_source": null,
+     "depasse": null
+    }
+   ],
+   "modules_sous_seuil": [],
+   "protections": {
+    "questions": [
+     {
+      "code": "ARRET_RAPIDE_NON_RENSEIGNE",
+      "libelle": "Coupure d'urgence DC / arrêt rapide exigé ? — non renseigné",
+      "statut": "non_renseigne",
+      "question": "Coupure d'urgence DC / arrêt rapide exigé ?",
+      "champ": "protections.exigences.arret_rapide"
+     }
+    ]
+   },
+   "publication": {
+    "publiable": true,
+    "motifs": [
+     {
+      "code": "NORME_NON_APPLICABLE",
+      "statut": "omis",
+      "libelle": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+      "source": "norme électrique choisie pour le pays"
+     },
+     {
+      "code": "puissance_souscrite",
+      "statut": "non_verifiable",
+      "libelle": "La puissance souscrite (kVA) n'est pas saisie : rien ne peut être comparé à la puissance injectée. Saisissez la puissance souscrite du contrat de raccordement.",
+      "source": ""
+     },
+     {
+      "code": "regime_phases",
+      "statut": "non_verifiable",
+      "libelle": "Le nombre de phases du branchement n'est pas saisi : le régime du branchement est inconnu, et il n'est pas supposé. Saisissez 1 ou 3 phases.",
+      "source": ""
+     },
+     {
+      "code": "tension_nominale",
+      "statut": "non_verifiable",
+      "libelle": "La tension nominale (V) n'est pas saisie : ni 230 V ni 400 V ne sont supposés. Saisissez la tension nominale du branchement.",
+      "source": ""
+     },
+     {
+      "code": "desequilibre_phases",
+      "statut": "non_verifiable",
+      "libelle": "le seuil de déséquilibre acceptable n'est pas réglé pour la société : le déséquilibre est publié, aucun verdict n'est prononcé. Réglez « Seuil de déséquilibre entre phases » avec sa source dans les réglages du module.",
+      "source": ""
+     },
+     {
+      "code": "REGIME_NEUTRE_NON_PRECISE",
+      "statut": "omis",
+      "libelle": "régime de neutre non précisé : protection différentielle non décidée — saisissez TT, TN ou IT",
+      "source": "NF C 15-100 §411 — régime de neutre"
+     },
+     {
+      "code": "TERRE_OMISE",
+      "statut": "omis",
+      "libelle": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+      "source": ""
+     },
+     {
+      "code": "TRONCON_NON_CALCULABLE",
+      "statut": "omis",
+      "libelle": "champ « cheminements de câble » : aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a pas de chute calculable.",
+      "source": "tronçons du calepinage"
+     },
+     {
+      "code": "DECLASSEMENT_THERMIQUE",
+      "statut": "non_verifiable",
+      "libelle": "déclassement thermique non modélisé : la fiche ne publie ni début ni pente de réduction",
+      "source": ""
+     },
+     {
+      "code": "ARCHITECTURE_ONDULEUR",
+      "statut": "non_verifiable",
+      "libelle": "réglages non saisis : Nombre d'orientations à partir duquel étudier des micro-onduleurs ; Écart d'accès solaire dans une chaîne à partir duquel étudier des optimiseurs",
+      "source": ""
+     }
+    ],
+    "etat": "a_completer",
+    "points": 3,
+    "titre": "À compléter : 3 points",
+    "phrase": "Aucun motif bloquant ; 3 points restent à compléter : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer. ; La puissance souscrite (kVA) n'est pas saisie : rien ne peut être comparé à la puissance injectée. Saisissez la puissance souscrite du contrat de raccordement.…"
+   }
+  }
+ },
+ "conception : evaluer-electrique/ essai": {
+  "statut": 200,
+  "corps": {
+   "verdict": "alerte",
+   "publiable": true,
+   "etat": "pret",
+   "points": null,
+   "bloquants": [],
+   "alertes": [
+    "Coefficients de température non sourcés sur la fiche de Module 710 (« temp_coeff_voc_pct_c » — coefficient de la tension à vide (β Voc) : -0,270 %/°C, « temp_coeff_pmax_pct_c » — coefficient de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des données constructeur : les bornes de tension de chaîne restent calculées, mais elles sont marquées tant que la fiche produit ne publie pas ces coefficients."
+   ],
+   "manquantes": [],
+   "regle_mppt": "un pan par entrée MPPT (2 pan(s) pour 2 entrée(s)) ; une chaîne ne porte qu'une seule orientation : deux azimuts en série suivraient le plus faible des deux toute la journée (règle PVsyst d'une orientation par sous-champ)",
+   "regle_chaine": {
+    "regle": "voc_module",
+    "libelle": "longueur de chaîne fermée par le Voc à froid du module sous la tension maximale absolue de l'onduleur",
+    "source": "fiches module et onduleur",
+    "verdicts_entree": [],
+    "bornes_non_verifiables": [],
+    "longueur_max_modules": null,
+    "longueur_source": "",
+    "longueur_reference": ""
+   },
+   "temperatures": {
+    "froid_c": -5.0,
+    "chaud_c": 70.0,
+    "source": "saisie",
+    "mention": "",
+    "detail": "températures saisies pour ce site"
+   },
+   "chaines": [
+    {
+     "chaine": 1,
+     "chaine_affichee": 1,
+     "pan": "Sud",
+     "mppt": 1,
+     "nombre_modules": 12,
+     "source": "automatique",
+     "voc_froid_v": 639.5,
+     "voc_froid_limite_v": 1000.0,
+     "voc_froid_conforme": true,
+     "temperature_froide_c": -5.0,
+     "vmp_chaud_v": 418.6,
+     "temperature_chaude_c": 70.0,
+     "demarrage_v": 160.0,
+     "demarrage_source": "bas_de_plage_mppt",
+     "vmp_chaud_conforme": true,
+     "isc_a": 18.59,
+     "temperature_source": "saisie",
+     "indetermine": []
+    },
+    {
+     "chaine": 2,
+     "chaine_affichee": 2,
+     "pan": "Est",
+     "mppt": 2,
+     "nombre_modules": 8,
+     "source": "automatique",
+     "voc_froid_v": 426.3,
+     "voc_froid_limite_v": 1000.0,
+     "voc_froid_conforme": true,
+     "temperature_froide_c": -5.0,
+     "vmp_chaud_v": 279.0,
+     "temperature_chaude_c": 70.0,
+     "demarrage_v": 160.0,
+     "demarrage_source": "bas_de_plage_mppt",
+     "vmp_chaud_conforme": true,
+     "isc_a": 18.59,
+     "temperature_source": "saisie",
+     "indetermine": []
+    }
+   ],
+   "onduleurs_suggeres": {
+    "nombre": 1,
+    "motif": "",
+    "signaux_avec_1": []
+   },
+   "boucles_dc": [
+    {
+     "chaine": 1,
+     "pan": "Sud",
+     "nombre_modules": 12,
+     "chaine_affichee": 1,
+     "surface_m2": null,
+     "base": "estimation géométrique : centres des modules dans l'ordre de l'affectation, puis un fil de chaque bout jusqu'au point de collecte ; l'écart réel entre les deux fils n'est pas mesuré",
+     "indetermine": [
+      "pan « Sud » : point de collecte non saisi",
+      "limite non saisie : réglage `boucle_dc_max_m2`"
+     ],
+     "limite_m2": null,
+     "limite_source": null,
+     "depasse": null
+    },
+    {
+     "chaine": 2,
+     "pan": "Est",
+     "nombre_modules": 8,
+     "chaine_affichee": 2,
+     "surface_m2": null,
+     "base": "estimation géométrique : centres des modules dans l'ordre de l'affectation, puis un fil de chaque bout jusqu'au point de collecte ; l'écart réel entre les deux fils n'est pas mesuré",
+     "indetermine": [
+      "pan « Est » : point de collecte non saisi",
+      "limite non saisie : réglage `boucle_dc_max_m2`"
+     ],
+     "limite_m2": null,
+     "limite_source": null,
+     "depasse": null
+    }
+   ],
+   "modules_sous_seuil": [],
+   "protections": {
+    "questions": [
+     {
+      "code": "ARRET_RAPIDE_NON_RENSEIGNE",
+      "libelle": "Coupure d'urgence DC / arrêt rapide exigé ? — non renseigné",
+      "statut": "non_renseigne",
+      "question": "Coupure d'urgence DC / arrêt rapide exigé ?",
+      "champ": "protections.exigences.arret_rapide"
+     }
+    ]
+   },
+   "publication": null
+  }
+ },
+ "saisi : resultat/": {
+  "statut": 200,
+  "corps": {
+   "calepinage": 690002,
+   "variante": null,
+   "simule": false,
+   "calcule_le": null,
+   "schema_version": 1,
+   "hash_entree": "374247e7f68486bb3f6443b8ee04ceb60ea99d7c444f3c8b230977ff05cb1475",
+   "version_moteur": "3.1.0",
+   "pose": {
+    "total_modules": 20,
+    "kwc": 14.2,
+    "puissance_module_wc": 710.0,
+    "pans": [
+     {
+      "pan": "Sud",
+      "modules": 20,
+      "kwc": 14.2,
+      "azimut_deg": 180.0,
+      "inclinaison_deg": 15.0,
+      "cle": "z1",
+      "module_id": null
+     }
+    ],
+    "zones": {
+     "aire_retiree_m2": 0.0,
+     "par_nature": {
+      "ENVELOPPE": {
+       "nombre": 0,
+       "aire_m2": 0.0,
+       "aire_retiree_m2": 0.0
+      },
+      "INTERDITE": {
+       "nombre": 0,
+       "aire_m2": 0.0,
+       "aire_retiree_m2": 0.0
+      },
+      "RESERVEE": {
+       "nombre": 0,
+       "aire_m2": 0.0,
+       "aire_retiree_m2": 0.0
+      },
+      "PREFEREE": {
+       "nombre": 0,
+       "aire_m2": 0.0,
+       "aire_retiree_m2": 0.0
+      }
+     }
+    }
+   },
+   "electrique": {
+    "chainage": {
+     "modules": 20,
+     "modules_par_chaine": 10,
+     "chaines": 2,
+     "reste": 0,
+     "puissance_module_wc": 710.0
+    },
+    "onduleurs": [
+     {
+      "reference": "Onduleur 12 kW",
+      "taille_kw": 12.0,
+      "nombre": 1,
+      "puissance_dc_kwc": 14.2,
+      "ratio_dc_ac": 1.183,
+      "n_mppt": 2,
+      "conforme": true,
+      "motif": ""
+     }
+    ],
+    "affectation": [
+     {
+      "module": "z1#1",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#2",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#3",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#4",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#5",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#6",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#7",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#8",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#9",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#10",
+      "pan": "Sud",
+      "chaine": 1,
+      "onduleur": 1,
+      "mppt": 1,
+      "source": "automatique",
+      "couleur_chaine": "rgb(36, 130, 214)",
+      "couleur_mppt": "rgb(36, 130, 214)",
+      "chaine_affichee": 1
+     },
+     {
+      "module": "z1#11",
+      "pan": "Sud",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z1#12",
+      "pan": "Sud",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z1#13",
+      "pan": "Sud",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z1#14",
+      "pan": "Sud",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z1#15",
+      "pan": "Sud",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z1#16",
+      "pan": "Sud",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z1#17",
+      "pan": "Sud",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z1#18",
+      "pan": "Sud",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z1#19",
+      "pan": "Sud",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     },
+     {
+      "module": "z1#20",
+      "pan": "Sud",
+      "chaine": 2,
+      "onduleur": 1,
+      "mppt": 2,
+      "source": "automatique",
+      "couleur_chaine": "rgb(232, 125, 33)",
+      "couleur_mppt": "rgb(232, 125, 33)",
+      "chaine_affichee": 2
+     }
+    ],
+    "verdicts": [
+     {
+      "code": "voc_cold_under_vmax",
+      "libelle": "Voc à froid sous la tension maximale admissible de l'onduleur",
+      "conforme": true,
+      "bloquant": true,
+      "source": "fiche",
+      "detail": "Chaîne la plus longue par grand froid : 532,9 V, sous la tension maximale de l’onduleur (1100,0 V). Conforme.",
+      "raison": null,
+      "temperature_c": -5.0,
+      "temperature_source": "saisie",
+      "temperature_mention": ""
+     },
+     {
+      "code": "vmp_cold_under_mppt_max",
+      "libelle": "Vmp à froid dans le haut de la plage MPPT",
+      "conforme": true,
+      "bloquant": false,
+      "source": "fiche",
+      "detail": "Chaîne la plus longue par froid : 457,5 V, sous le haut de la plage MPPT de l’onduleur (950,0 V). Conforme.",
+      "raison": null,
+      "temperature_c": -5.0,
+      "temperature_source": "saisie",
+      "temperature_mention": ""
+     },
+     {
+      "code": "vmp_hot_over_mppt_min",
+      "libelle": "Vmp à chaud au-dessus du bas de la plage MPPT",
+      "conforme": true,
+      "bloquant": false,
+      "source": "fiche",
+      "detail": "Chaîne la plus courte par forte chaleur : 348,8 V, au-dessus du bas de la plage MPPT de l’onduleur (160,0 V). Conforme.",
+      "raison": null,
+      "temperature_c": 70.0,
+      "temperature_source": "saisie",
+      "temperature_mention": ""
+     },
+     {
+      "code": "courant_par_entree_mppt",
+      "libelle": "Courant par entrée MPPT sous le courant admissible",
+      "conforme": true,
+      "bloquant": false,
+      "source": "fiche",
+      "detail": "Courant de fonctionnement des panneaux dans une entrée de l’onduleur : 17,6 A, sous le courant admissible d’une entrée (40,0 A). Conforme.",
+      "raison": null,
+      "temperature_c": null,
+      "temperature_source": "saisie",
+      "temperature_mention": ""
+     },
+     {
+      "code": "ratio_dc_ac",
+      "libelle": "Ratio DC/AC face à la borne du devis ou de la société",
+      "conforme": true,
+      "bloquant": false,
+      "source": "fiche",
+      "detail": "Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 1,18 pour 1,35 au plus (règle du devis)",
+      "temperature_c": null,
+      "temperature_source": "saisie",
+      "temperature_mention": ""
+     }
+    ],
+    "affectation_obsolete": [],
+    "controle_affectation": {
+     "a_revoir": [],
+     "non_verifie": []
+    },
+    "onduleur_a_designer": false
+   },
+   "ratio_dc_ac": {
+    "valeur": 1.183,
+    "borne": 1.35,
+    "borne_source": "règle du devis",
+    "borne_reference": "borne du moteur de devis : 1,35 au plus",
+    "seuil_alerte": 1.5,
+    "dans_bornes": true,
+    "puissance_dc_kwc": 14.2,
+    "puissance_ac_kw": 12.0,
+    "dc_au_dessus_de_l_ac_kwc": 2.2,
+    "ecretage_pct": null,
+    "ecretage_methode": "non calculée : la perte d'écrêtage exige la série horaire (CAL135) — aucun forfait n'est appliqué à sa place"
+   },
+   "regle_chaine": {
+    "regle": "voc_module",
+    "libelle": "longueur de chaîne fermée par le Voc à froid du module sous la tension maximale absolue de l'onduleur",
+    "source": "fiches module et onduleur",
+    "verdicts_entree": [],
+    "bornes_non_verifiables": [],
+    "longueur_max_modules": null,
+    "longueur_source": "",
+    "longueur_reference": ""
+   },
+   "norme": {
+    "applicable": false,
+    "norme": null,
+    "reference": "",
+    "pays": "",
+    "coefficients": {},
+    "motif": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+    "avertissements": []
+   },
+   "cables": [],
+   "longueurs": {
+    "dc": null,
+    "ac": null,
+    "source_dc": "defaut"
+   },
+   "nomenclature": [],
+   "troncons": {
+    "troncons": [
+     {
+      "id": "ch1",
+      "cote": "dc",
+      "de": "z1",
+      "vers": "eq2",
+      "longueur_m": 23.78,
+      "longueur_origine": "plan",
+      "nb_conducteurs": 2,
+      "section_mm2": null,
+      "ib_a": null,
+      "iz_a": null,
+      "chute_pct": null,
+      "chute_cumulee_pct": null,
+      "critere_dimensionnant": null,
+      "regle_source": null
+     },
+     {
+      "id": "ch2",
+      "cote": "dc",
+      "de": "eq2",
+      "vers": "eq1",
+      "longueur_m": 14.49,
+      "longueur_origine": "plan",
+      "nb_conducteurs": 2,
+      "section_mm2": null,
+      "ib_a": null,
+      "iz_a": null,
+      "chute_pct": null,
+      "chute_cumulee_pct": null,
+      "critere_dimensionnant": null,
+      "regle_source": null
+     },
+     {
+      "id": "ch3",
+      "cote": "ac",
+      "de": "eq1",
+      "vers": "eq4",
+      "longueur_m": 68.22,
+      "longueur_origine": "mixte",
+      "nb_conducteurs": 5,
+      "section_mm2": null,
+      "ib_a": null,
+      "iz_a": null,
+      "chute_pct": null,
+      "chute_cumulee_pct": null,
+      "critere_dimensionnant": null,
+      "regle_source": null
+     },
+     {
+      "id": "ch4",
+      "cote": "ac",
+      "de": "eq4",
+      "vers": "eq7",
+      "longueur_m": 12.0,
+      "longueur_origine": "saisie",
+      "nb_conducteurs": 5,
+      "section_mm2": null,
+      "ib_a": null,
+      "iz_a": null,
+      "chute_pct": null,
+      "chute_cumulee_pct": null,
+      "critere_dimensionnant": null,
+      "regle_source": null
+     },
+     {
+      "id": "ch5",
+      "cote": "terre",
+      "de": "eq2",
+      "vers": "eq7",
+      "longueur_m": 93.18,
+      "longueur_origine": "plan",
+      "nb_conducteurs": 1,
+      "section_mm2": null,
+      "ib_a": null,
+      "iz_a": null,
+      "chute_pct": null,
+      "chute_cumulee_pct": null,
+      "critere_dimensionnant": null,
+      "regle_source": null
+     }
+    ],
+    "totaux": {
+     "dc_chute_pct": null,
+     "ac_chute_pct": null,
+     "metre_par_section": [
+      {
+       "section_mm2": null,
+       "longueur_m": 211.67
+      }
+     ]
+    },
+    "omissions": [
+     {
+      "troncon": "ch1",
+      "champ": "section_mm2",
+      "motif": "La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+     },
+     {
+      "troncon": "ch2",
+      "champ": "section_mm2",
+      "motif": "La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+     },
+     {
+      "troncon": "ch3",
+      "champ": "section_mm2",
+      "motif": "La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+     },
+     {
+      "troncon": "ch4",
+      "champ": "section_mm2",
+      "motif": "La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+     },
+     {
+      "troncon": "ch5",
+      "champ": "section_mm2",
+      "motif": "La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+     }
+    ],
+    "verdicts": []
+   },
+   "protections": [],
+   "justifications": [],
+   "terre": {
+    "lignes": [],
+    "justification_requise": false,
+    "justification_fournie": false,
+    "mesure": null,
+    "mesures_saisies": {},
+    "piece_jointe": null,
+    "omissions": [
+     "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+    ]
+   },
+   "longueur_chaine": {
+    "longueur": 10,
+    "origine": "fiche",
+    "detail": "longueur calculée sur les fiches par le noyau de calcul électrique (Voc à froid, plage MPPT, démarrage)",
+    "longueur_dossier": null,
+    "ecart": null,
+    "hors_tolerance": false,
+    "par_pan": {
+     "Sud": 10
+    },
+    "plafond_modules": null
+   },
+   "suppose": [
+    {
+     "code": "allee_par_defaut",
+     "libelle": "allée technique de 0,60 m (valeur du moteur : rien n'est réglé)",
+     "valeur": 0.6,
+     "champ": "panneau Allées de l'atelier (largeur de l'allée technique)",
+     "cible": {
+      "onglet": "reglages",
+      "champ": "allees"
+     }
+    },
+    {
+     "code": "onduleur_de_l_atelier",
+     "libelle": "production calculée avec l'onduleur choisi dans l'atelier (« Onduleur 12 kW ») ; la conception calculée pour ce lead propose un autre onduleur pour l'option sans batterie (« Onduleur 10 kW »)",
+     "valeur": "Onduleur 12 kW",
+     "champ": "étape Électrique de l'atelier (onduleur)",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "materiel-electrique",
+      "champ": ""
+     }
+    }
+   ],
+   "temperatures": {
+    "froid_c": -5.0,
+    "chaud_c": 70.0,
+    "source": "saisie",
+    "mention": "",
+    "detail": "températures saisies pour ce site"
+   },
+   "production": {
+    "base": {
+     "source": null,
+     "fenetre_annees": null,
+     "loss_passee_pct": null,
+     "commentaire": "Aucune simulation lancée : aucune perte n'a été passée à PVGIS."
+    },
+    "total": {
+     "kwc": 14.2,
+     "p50_kwh": null,
+     "p75_kwh": null,
+     "p90_kwh": null,
+     "performance_ratio": null,
+     "specific_yield_kwh_kwc": null,
+     "annual_variability": null,
+     "total_loss_pct": null
+    },
+    "mensuel": [],
+    "par_pan": [
+     {
+      "pan": "Sud",
+      "modules": 20,
+      "kwc": 14.2,
+      "p50_kwh": null,
+      "p75_kwh": null,
+      "p90_kwh": null,
+      "performance_ratio": null,
+      "specific_yield_kwh_kwc": null,
+      "shading_annual_loss_pct": null
+     }
+    ]
+   },
+   "pertes": [],
+   "cascade": null,
+   "meteo": null,
+   "incertitude": null,
+   "performance": null,
+   "autoconsommation": null,
+   "batterie": null,
+   "hors_reseau": null,
+   "consommation": null,
+   "ombrage": null,
+   "validation": null,
+   "simulation_perimee": false,
+   "motif": "",
+   "ecart_devis": null,
+   "ecart_devis_motif": "Écart au devis non calculé : la pose n'a pas de simulation à jour. Lancez la simulation.",
+   "devis_lie_reference": "DEV-LOT69-1",
+   "production_devis": null,
+   "conception": {
+    "production_annuelle_kwh": 22720.0,
+    "option": "sans",
+    "puissance_kwc": 14.2,
+    "nb_panneaux": 20,
+    "version": 1,
+    "calcule_le": "<date>",
+    "designations": [],
+    "devis_envoye": null,
+    "devis_lie": {
+     "devis": 690000,
+     "reference": "DEV-LOT69-1",
+     "statut": "brouillon",
+     "a_jour": null
+    },
+    "en_recalcul": true
+   },
+   "simulation": {
+    "hash_entree": "374247e7f68486bb3f6443b8ee04ceb60ea99d7c444f3c8b230977ff05cb1475",
+    "version_simulation": null,
+    "reglages_utilises": {},
+    "meteo_fichier": null,
+    "calcule_le": null,
+    "duree_s": null
+   },
+   "simulation_automatique": {
+    "en_cours": false,
+    "job_id": null,
+    "manquants": [],
+    "raison": null,
+    "dernier_echec": null
+   },
+   "panneaux_non_raccordes": null,
+   "avertissements": [
+    "Coefficients de température non sourcés sur la fiche de Module 710 (« Coefficient de température Voc (%/°C) » — coefficient de la tension à vide (β Voc) : -0,270 %/°C, « Coefficient de température Pmax (%/°C) » — coefficient de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des données constructeur : les bornes de tension de chaîne restent calculées, mais elles sont marquées tant que la fiche produit ne publie pas ces coefficients.",
+    "L'accès solaire de chaque panneau n'est pas calculé : lancez le calcul des ombres du toit, aucune ombre n'est supposée d'ici là.",
+    "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+    "La production n'est pas encore calculée : lancez la simulation à l'étape Résultats pour connaître ce que l'installation produira."
+   ],
+   "derogations": [],
+   "ecarts_longueur": [],
+   "production_nature": null,
+   "conception_refusee": null
+  }
+ },
+ "saisi : entree-electrique/": {
+  "statut": 200,
+  "corps": {
+   "calepinage": 690002,
+   "entree": {
+    "module_produit": 690001,
+    "onduleur_produit": 690005,
+    "optimiseur_produit": null,
+    "temperature_min_c": -5.0,
+    "temperature_max_c": 70.0,
+    "dc_m": null,
+    "ac_m": null,
+    "cheminement": null,
+    "phases": null,
+    "zone_keraunique": null,
+    "inclure_prise_terre": null,
+    "plafond_kwc_par_onduleur": null,
+    "nombre_onduleurs": null,
+    "longueur_chaine_forcee": null,
+    "protections": null,
+    "terre": null,
+    "exigence_marche": null,
+    "affectation_manuelle": null,
+    "polystring": null,
+    "transformateur": {
+     "declare": false,
+     "perte_a_vide_kw": null,
+     "perte_en_charge_kw_nominale": null,
+     "puissance_nominale_kw": null
+    },
+    "regime": null,
+    "batterie": null,
+    "hors_reseau": null
+   },
+   "empreinte": "694279eb9ea777ed52df13c03ea9bea2e8ac9c299a9918c8341030dadb687c9e",
+   "materiel": {
+    "module": {
+     "produit_id": 690001,
+     "designation": "Module 710",
+     "provenance": "explicite",
+     "fiche_complete": true,
+     "champs_manquants": []
+    },
+    "onduleur": {
+     "produit_id": 690005,
+     "designation": "Onduleur 12 kW",
+     "provenance": "explicite",
+     "fiche_complete": true,
+     "champs_manquants": [],
+     "hybride": false
+    },
+    "optimiseur": null,
+    "modules_par_pan": [
+     {
+      "pan": "Sud",
+      "module_id": null,
+      "designation": "Module 710",
+      "produit_id": 690001,
+      "fiche_resolue": true,
+      "fiche_complete": true
+     }
+    ]
+   },
+   "absents": [
+    "optimiseur"
+   ],
+   "avertissements": [],
+   "candidats": {
+    "modules": [
+     {
+      "id": 690002,
+      "libelle": "Module 580",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "en_stock": true
+     },
+     {
+      "id": 690001,
+      "libelle": "Module 710",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "en_stock": true
+     }
+    ],
+    "onduleurs": [
+     {
+      "id": 690004,
+      "libelle": "Onduleur 10 kW",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "en_stock": true
+     },
+     {
+      "id": 690005,
+      "libelle": "Onduleur 12 kW",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "en_stock": true
+     },
+     {
+      "id": 690006,
+      "libelle": "Onduleur 20 kW",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "en_stock": true
+     },
+     {
+      "id": 690003,
+      "libelle": "Onduleur 8 kW",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "en_stock": true
+     }
+    ],
+    "optimiseurs": [
+     {
+      "id": 690008,
+      "libelle": "Optimiseur 700 W",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": false,
+      "champs_manquants": [
+       "v_in_max",
+       "i_in_max_a",
+       "pmax_in_w"
+      ],
+      "en_stock": true
+     }
+    ],
+    "batteries": [
+     {
+      "id": 690007,
+      "libelle": "Batterie 5 kWh",
+      "marque": "",
+      "favori": false,
+      "fiche_complete": true,
+      "champs_manquants": [],
+      "compatibilite": {
+       "statut": "inconnu",
+       "raisons": [
+        "fiche de l'ONDULEUR « Onduleur 12 kW » : plage de tension batterie (V) non déclarée — complétez la fiche de l'onduleur pour trancher"
+       ]
+      },
+      "en_stock": true
+     }
+    ],
+    "batterie_du_devis": null
+   },
+   "devis_retenu": {
+    "devis": 690000,
+    "reference": "DEV-LOT69-1",
+    "statut": "brouillon",
+    "option": "sans",
+    "provenance": "devis",
+    "onduleur": {
+     "produit_id": 690004,
+     "designation": "Onduleur 10 kW"
+    },
+    "nombre_onduleurs": 1,
+    "longueur_chaine": null,
+    "ecarts": [
+     "Onduleur : « Onduleur 12 kW » désigné, « Onduleur 10 kW » au devis DEV-LOT69-1."
+    ]
+   },
+   "onduleur_non_repris": [],
+   "onduleur_provenance": null,
+   "onduleur_raison": null
+  }
+ },
+ "saisi : configurations-onduleur/": {
+  "statut": 200,
+  "corps": {
+   "retenue": {
+    "produit_id": 690005,
+    "libelle": "Onduleur 12 kW",
+    "provenance": "explicite"
+   },
+   "configurations": [
+    {
+     "produit_id": 690005,
+     "libelle": "Onduleur 12 kW",
+     "marque": "",
+     "role": "retenue",
+     "nombre_onduleurs": 1,
+     "puissance_ac_totale_kw": 12.0,
+     "puissance_dc_kwc": 14.2,
+     "ratio_dc_ac": 1.18,
+     "mppt_utilises": 2,
+     "mppt_disponibles": 2,
+     "verdict": "alerte",
+     "bloquants": [],
+     "alertes": [
+      "Coefficients de température non sourcés sur la fiche de Module 710 (« temp_coeff_voc_pct_c » — coefficient de la tension à vide (β Voc) : -0,270 %/°C, « temp_coeff_pmax_pct_c » — coefficient de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des données constructeur : les bornes de tension de chaîne restent calculées, mais elles sont marquées tant que la fiche produit ne publie pas ces coefficients."
+     ],
+     "manquantes": []
+    },
+    {
+     "produit_id": 690006,
+     "libelle": "Onduleur 20 kW",
+     "marque": "",
+     "role": "plus_puissant",
+     "nombre_onduleurs": 1,
+     "puissance_ac_totale_kw": 20.0,
+     "puissance_dc_kwc": 14.2,
+     "ratio_dc_ac": 0.71,
+     "mppt_utilises": 2,
+     "mppt_disponibles": 2,
+     "verdict": "alerte",
+     "bloquants": [],
+     "alertes": [
+      "Coefficients de température non sourcés sur la fiche de Module 710 (« temp_coeff_voc_pct_c » — coefficient de la tension à vide (β Voc) : -0,270 %/°C, « temp_coeff_pmax_pct_c » — coefficient de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des données constructeur : les bornes de tension de chaîne restent calculées, mais elles sont marquées tant que la fiche produit ne publie pas ces coefficients."
+     ],
+     "manquantes": []
+    },
+    {
+     "produit_id": 690004,
+     "libelle": "Onduleur 10 kW",
+     "marque": "",
+     "role": "moins_puissant",
+     "nombre_onduleurs": 1,
+     "puissance_ac_totale_kw": 10.0,
+     "puissance_dc_kwc": 14.2,
+     "ratio_dc_ac": 1.42,
+     "mppt_utilises": 2,
+     "mppt_disponibles": 2,
+     "verdict": "alerte",
+     "bloquants": [],
+     "alertes": [
+      "Coefficients de température non sourcés sur la fiche de Module 710 (« temp_coeff_voc_pct_c » — coefficient de la tension à vide (β Voc) : -0,270 %/°C, « temp_coeff_pmax_pct_c » — coefficient de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des données constructeur : les bornes de tension de chaîne restent calculées, mais elles sont marquées tant que la fiche produit ne publie pas ces coefficients.",
+      "Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 1,42 pour 1,35 au plus (règle du devis)"
+     ],
+     "manquantes": []
+    }
+   ],
+   "fiches_incompletes": [],
+   "motif_vide": null
+  }
+ },
+ "saisi : raccordement/": {
+  "statut": 200,
+  "corps": {
+   "saisie": {
+    "puissance_souscrite_kva": null,
+    "phases": null,
+    "tension_nominale_v": null,
+    "limite_elevation_pct": null,
+    "source_limite": null,
+    "cos_phi_impose": null,
+    "source_cos_phi": null,
+    "plafond_injection_kw": null,
+    "plafond_injection_justification": null,
+    "plafond_injection_a": null,
+    "plages_plafond_injection": null,
+    "plafond_soutirage_kw": null,
+    "plafond_soutirage_justification": null,
+    "dispositif_limitation_injection": null
+   },
+   "calcul": {
+    "elevation_pct": null,
+    "ecart_limite_pct": null,
+    "puissance_injectee_kva": null,
+    "desequilibre_pct": null,
+    "plafond_injection_kw_converti": null,
+    "plafond_injection_conversion": null
+   },
+   "verdicts": [
+    {
+     "code": "elevation_tension",
+     "libelle": "Élévation de tension au point de raccordement",
+     "statut": "omis",
+     "detail": "aucune limite d'élévation n'est saisie pour ce site : l'élévation est publiée, mais aucun verdict n'est prononcé. Aucun barème marocain n'est intégré au module et aucune limite n'est supposée — saisissez la limite d'élévation (%) avec sa source (texte réglementaire ou contrat de raccordement) dans les réglages du calepinage.",
+     "source": null
+    },
+    {
+     "code": "puissance_souscrite",
+     "libelle": "Puissance injectée face à la puissance souscrite",
+     "statut": "omis",
+     "detail": "La puissance souscrite (kVA) n'est pas saisie : rien ne peut être comparé à la puissance injectée. Saisissez la puissance souscrite du contrat de raccordement.",
+     "source": null
+    },
+    {
+     "code": "regime_phases",
+     "libelle": "Régime de l'onduleur face au branchement",
+     "statut": "omis",
+     "detail": "Le nombre de phases du branchement n'est pas saisi : le régime du branchement est inconnu, et il n'est pas supposé. Saisissez 1 ou 3 phases.",
+     "source": null
+    },
+    {
+     "code": "tension_nominale",
+     "libelle": "Tension nominale employée par le calcul",
+     "statut": "omis",
+     "detail": "La tension nominale (V) n'est pas saisie : ni 230 V ni 400 V ne sont supposés. Saisissez la tension nominale du branchement.",
+     "source": null
+    },
+    {
+     "code": "desequilibre_phases",
+     "libelle": "Déséquilibre entre les phases",
+     "statut": "omis",
+     "detail": "le seuil de déséquilibre acceptable n'est pas réglé pour la société, et le déséquilibre n'est pas calculable (le nombre de phases du branchement n'est pas saisi) : aucun verdict n'est prononcé. Réglez « Seuil de déséquilibre entre phases » avec sa source dans les réglages du module.",
+     "source": null
+    },
+    {
+     "code": "limitation_injection",
+     "libelle": "Limitation de l'injection",
+     "statut": "omis",
+     "detail": "aucun plafond d'injection n'est saisi : il n'y a pas de limitation à contrôler.",
+     "source": null
+    }
+   ],
+   "proposition_lead": null,
+   "regime": {
+    "code": "accord_raccordement",
+    "libelle": "Accord de raccordement",
+    "base": "loi 82-21 art. 4 ; décret 2.25.100 art. 5, 11",
+    "guichet": "distributeur",
+    "guichet_statut": "a_confirmer",
+    "puissance_retenue_kw": 12,
+    "base_puissance": "puissance_onduleur",
+    "a_qualifier": false
+   },
+   "injection": null,
+   "injection_motif": "Simulez d'abord pour comparer l'injection",
+   "avertissements": [],
+   "empreinte": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+  }
+ },
+ "saisi : troncons/": {
+  "statut": 200,
+  "corps": {
+   "troncons": [
+    {
+     "id": "ch1",
+     "cote": "dc",
+     "de": "z1",
+     "vers": "eq2",
+     "longueur_m": 23.78,
+     "longueur_origine": "plan",
+     "nb_conducteurs": 2,
+     "section_mm2": null,
+     "ib_a": null,
+     "iz_a": null,
+     "chute_pct": null,
+     "chute_cumulee_pct": null,
+     "critere_dimensionnant": null,
+     "regle_source": null
+    },
+    {
+     "id": "ch2",
+     "cote": "dc",
+     "de": "eq2",
+     "vers": "eq1",
+     "longueur_m": 14.49,
+     "longueur_origine": "plan",
+     "nb_conducteurs": 2,
+     "section_mm2": null,
+     "ib_a": null,
+     "iz_a": null,
+     "chute_pct": null,
+     "chute_cumulee_pct": null,
+     "critere_dimensionnant": null,
+     "regle_source": null
+    },
+    {
+     "id": "ch3",
+     "cote": "ac",
+     "de": "eq1",
+     "vers": "eq4",
+     "longueur_m": 68.22,
+     "longueur_origine": "mixte",
+     "nb_conducteurs": 5,
+     "section_mm2": null,
+     "ib_a": null,
+     "iz_a": null,
+     "chute_pct": null,
+     "chute_cumulee_pct": null,
+     "critere_dimensionnant": null,
+     "regle_source": null
+    },
+    {
+     "id": "ch4",
+     "cote": "ac",
+     "de": "eq4",
+     "vers": "eq7",
+     "longueur_m": 12.0,
+     "longueur_origine": "saisie",
+     "nb_conducteurs": 5,
+     "section_mm2": null,
+     "ib_a": null,
+     "iz_a": null,
+     "chute_pct": null,
+     "chute_cumulee_pct": null,
+     "critere_dimensionnant": null,
+     "regle_source": null
+    },
+    {
+     "id": "ch5",
+     "cote": "terre",
+     "de": "eq2",
+     "vers": "eq7",
+     "longueur_m": 93.18,
+     "longueur_origine": "plan",
+     "nb_conducteurs": 1,
+     "section_mm2": null,
+     "ib_a": null,
+     "iz_a": null,
+     "chute_pct": null,
+     "chute_cumulee_pct": null,
+     "critere_dimensionnant": null,
+     "regle_source": null
+    }
+   ],
+   "totaux": {
+    "dc_chute_pct": null,
+    "ac_chute_pct": null,
+    "metre_par_section": [
+     {
+      "section_mm2": null,
+      "longueur_m": 211.67
+     }
+    ]
+   },
+   "omissions": [
+    {
+     "troncon": "ch1",
+     "champ": "section_mm2",
+     "motif": "La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+    },
+    {
+     "troncon": "ch2",
+     "champ": "section_mm2",
+     "motif": "La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+    },
+    {
+     "troncon": "ch3",
+     "champ": "section_mm2",
+     "motif": "La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+    },
+    {
+     "troncon": "ch4",
+     "champ": "section_mm2",
+     "motif": "La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+    },
+    {
+     "troncon": "ch5",
+     "champ": "section_mm2",
+     "motif": "La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+    }
+   ],
+   "verdicts": []
+  }
+ },
+ "saisi : equipements/": {
+  "statut": 200,
+  "corps": {
+   "calepinage": 690002,
+   "devis": 690000,
+   "panneau": {
+    "produit": 690001,
+    "designation": "Module 710",
+    "quantite": 20.0,
+    "specs": {
+     "vmp_v": 41.4,
+     "voc_v": 49.3,
+     "isc_a": 18.59,
+     "imp_a": 17.59,
+     "pmax_wc": 710.0,
+     "bifacial": false
+    },
+    "champs_renseignes": [
+     "vmp_v",
+     "voc_v",
+     "isc_a",
+     "imp_a",
+     "pmax_wc",
+     "bifacial"
+    ],
+    "champs_manquants": [
+     "temp_coeff_voc_pct_c",
+     "temp_coeff_pmax_pct_c",
+     "longueur_mm",
+     "largeur_mm",
+     "epaisseur_mm",
+     "poids_kg",
+     "rendement_pct",
+     "techno_cellule",
+     "noct_c",
+     "uc_w_m2k",
+     "uv_w_m3sk",
+     "bifacialite_pct",
+     "degradation_annuelle_pct",
+     "degradation_annee1_pct",
+     "garantie_pct_a_10_ans",
+     "garantie_pct_a_25_ans",
+     "rendement_par_irradiance",
+     "tolerance_pmax_min_pct",
+     "tolerance_pmax_max_pct"
+    ],
+    "sources": {
+     "quantite": "saisie",
+     "vmp_v": "fiche",
+     "voc_v": "fiche",
+     "isc_a": "fiche",
+     "imp_a": "fiche",
+     "pmax_wc": "fiche",
+     "bifacial": "fiche"
+    }
+   },
+   "onduleur": {
+    "produit": 690004,
+    "designation": "Onduleur 10 kW",
+    "quantite": 1.0,
+    "specs": {
+     "n_mppt": 2,
+     "mppt_v_min": 160.0,
+     "mppt_v_max": 950.0,
+     "v_max_abs": 1100.0,
+     "i_max_mppt_a": 40.0,
+     "ac_kw": 10.0,
+     "phases": 3
+    },
+    "champs_renseignes": [
+     "n_mppt",
+     "mppt_v_min",
+     "mppt_v_max",
+     "v_max_abs",
+     "i_max_mppt_a",
+     "ac_kw",
+     "phases"
+    ],
+    "champs_manquants": [
+     "rendement_euro_pct",
+     "v_demarrage_v",
+     "isc_max_mppt_a",
+     "bat_max_charge_kw",
+     "bat_max_decharge_kw",
+     "entrees_par_mppt",
+     "chaines_max_par_mppt",
+     "s_max_kva",
+     "dc_max_kwc",
+     "rendement_par_charge",
+     "rendement_max_pct",
+     "rendement_cec_pct",
+     "conso_nuit_w"
+    ],
+    "sources": {
+     "quantite": "saisie",
+     "n_mppt": "fiche",
+     "mppt_v_min": "fiche",
+     "mppt_v_max": "fiche",
+     "v_max_abs": "fiche",
+     "i_max_mppt_a": "fiche",
+     "ac_kw": "fiche",
+     "phases": "fiche"
+    }
+   },
+   "batterie": null,
+   "optimiseur": null
+  }
+ },
+ "saisi : apercu-devis/": {
+  "statut": 200,
+  "corps": {
+   "options": [],
+   "ecarts": [],
+   "refus": "Ce calepinage est déjà rattaché au devis DEV-LOT69-1 (Brouillon) : utilisez « Resynchroniser le devis ».",
+   "source": null,
+   "reference": null
+  }
+ },
+ "saisi : pret-a-envoyer/?etape=electrique": {
+  "statut": 200,
+  "corps": {
+   "calepinage": 690002,
+   "etape": "electrique",
+   "pret": false,
+   "nombre_bloquants": 0,
+   "nombre_a_regler": 3,
+   "controles": [
+    {
+     "code": "verdict_electrique",
+     "libelle": "Dossier électrique",
+     "etat": "a_regler",
+     "valeur_texte": "À compléter",
+     "cause": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+     "geste": "Compléter le dossier électrique",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "verdict-electrique",
+      "champ": ""
+     },
+     "seuil_source": null,
+     "points": [
+      {
+       "code": "NORME_NON_APPLICABLE",
+       "phrase": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "puissance_souscrite",
+       "phrase": "La puissance souscrite (kVA) n'est pas saisie : rien ne peut être comparé à la puissance injectée. Saisissez la puissance souscrite du contrat de raccordement.",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "regime_phases",
+       "phrase": "Le nombre de phases du branchement n'est pas saisi : le régime du branchement est inconnu, et il n'est pas supposé. Saisissez 1 ou 3 phases.",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "tension_nominale",
+       "phrase": "La tension nominale (V) n'est pas saisie : ni 230 V ni 400 V ne sont supposés. Saisissez la tension nominale du branchement.",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "desequilibre_phases",
+       "phrase": "le seuil de déséquilibre acceptable n'est pas réglé pour la société : le déséquilibre est publié, aucun verdict n'est prononcé. Réglez « Seuil de déséquilibre entre phases » avec sa source dans les réglages du module.",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "REGIME_NEUTRE_NON_PRECISE",
+       "phrase": "régime de neutre non précisé : protection différentielle non décidée — saisissez TT, TN ou IT",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "TERRE_OMISE",
+       "phrase": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+       "geste": "Compléter la check-list de terre",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "decisions-electriques",
+        "champ": ""
+       }
+      },
+      {
+       "code": "TRONCON_NON_CALCULABLE",
+       "phrase": "tronçon « ch1 », champ « section du câble (mm²) » : La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+       "geste": "Revoir les sections de câble",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "cheminement-cables",
+        "champ": ""
+       }
+      },
+      {
+       "code": "TRONCON_NON_CALCULABLE",
+       "phrase": "tronçon « ch2 », champ « section du câble (mm²) » : La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+       "geste": "Revoir les sections de câble",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "cheminement-cables",
+        "champ": ""
+       }
+      },
+      {
+       "code": "TRONCON_NON_CALCULABLE",
+       "phrase": "tronçon « ch3 », champ « section du câble (mm²) » : La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+       "geste": "Revoir les sections de câble",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "cheminement-cables",
+        "champ": ""
+       }
+      },
+      {
+       "code": "TRONCON_NON_CALCULABLE",
+       "phrase": "tronçon « ch4 », champ « section du câble (mm²) » : La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+       "geste": "Revoir les sections de câble",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "cheminement-cables",
+        "champ": ""
+       }
+      },
+      {
+       "code": "TRONCON_NON_CALCULABLE",
+       "phrase": "tronçon « ch5 », champ « section du câble (mm²) » : La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+       "geste": "Revoir les sections de câble",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "cheminement-cables",
+        "champ": ""
+       }
+      },
+      {
+       "code": "DECLASSEMENT_THERMIQUE",
+       "phrase": "déclassement thermique non modélisé : la fiche ne publie ni début ni pente de réduction",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      },
+      {
+       "code": "ARCHITECTURE_ONDULEUR",
+       "phrase": "réglages non saisis : Nombre d'orientations à partir duquel étudier des micro-onduleurs ; Écart d'accès solaire dans une chaîne à partir duquel étudier des optimiseurs",
+       "geste": "Compléter le dossier électrique",
+       "cible": {
+        "etape": "electrique",
+        "onglet": "verdict-electrique",
+        "champ": ""
+       }
+      }
+     ]
+    },
+    {
+     "code": "chutes_tension",
+     "libelle": "Chutes de tension des câbles",
+     "etat": "a_regler",
+     "valeur_texte": "5 points",
+     "cause": "La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+     "geste": "Revoir les sections de câble",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "cheminement-cables",
+      "champ": ""
+     },
+     "seuil_source": null,
+     "points": []
+    },
+    {
+     "code": "terre_protections",
+     "libelle": "Terre et protections",
+     "etat": "a_regler",
+     "valeur_texte": "1 point",
+     "cause": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+     "geste": "Compléter la check-list de terre",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "decisions-electriques",
+      "champ": ""
+     },
+     "seuil_source": null,
+     "points": []
+    },
+    {
+     "code": "materiel_designe",
+     "libelle": "Matériel électrique désigné",
+     "etat": "info",
+     "valeur_texte": "Désigné, conception en recalcul",
+     "cause": "La conception se recalcule : le matériel qu’elle retient peut encore changer.",
+     "geste": "",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "materiel-electrique",
+      "champ": ""
+     },
+     "seuil_source": null,
+     "points": []
+    },
+    {
+     "code": "ratio_dc_ac",
+     "libelle": "Puissance des panneaux face à l’onduleur",
+     "etat": "info",
+     "valeur_texte": "Non calculé : conception à recalculer",
+     "cause": "",
+     "geste": "",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "schema",
+      "champ": ""
+     },
+     "seuil_source": null,
+     "points": []
+    },
+    {
+     "code": "tension_froid",
+     "libelle": "Tension des chaînes par grand froid",
+     "etat": "ok",
+     "valeur_texte": "Chaîne la plus longue par grand froid (-5,0 °C) : 532,9 V, sous la tension maximale de l’onduleur (1100,0 V). Conforme.",
+     "cause": "",
+     "geste": "",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "schema",
+      "champ": ""
+     },
+     "seuil_source": "fiche",
+     "points": []
+    },
+    {
+     "code": "tension_chaud",
+     "libelle": "Tension des chaînes par forte chaleur",
+     "etat": "ok",
+     "valeur_texte": "Chaîne la plus courte par forte chaleur (70,0 °C) : 348,8 V, au-dessus du bas de la plage MPPT de l’onduleur (160,0 V). Conforme.",
+     "cause": "",
+     "geste": "",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "schema",
+      "champ": ""
+     },
+     "seuil_source": "fiche",
+     "points": []
+    },
+    {
+     "code": "courant_entree",
+     "libelle": "Courant des panneaux face à l’entrée de l’onduleur",
+     "etat": "ok",
+     "valeur_texte": "Courant de fonctionnement des panneaux dans une entrée de l’onduleur : 17,6 A, sous le courant admissible d’une entrée (40,0 A). Conforme.",
+     "cause": "",
+     "geste": "",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "schema",
+      "champ": ""
+     },
+     "seuil_source": "fiche",
+     "points": []
+    },
+    {
+     "code": "orientation_mppt",
+     "libelle": "Une seule orientation par entrée",
+     "etat": "ok",
+     "valeur_texte": "Aucun point relevé",
+     "cause": "",
+     "geste": "",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "schema",
+      "champ": ""
+     },
+     "seuil_source": null,
+     "points": []
+    },
+    {
+     "code": "compatibilite_equipements",
+     "libelle": "Compatibilité du matériel",
+     "etat": "ok",
+     "valeur_texte": "Compatible",
+     "cause": "",
+     "geste": "",
+     "cible": {
+      "etape": "electrique",
+      "onglet": "materiel-electrique",
+      "champ": ""
+     },
+     "seuil_source": null,
+     "points": []
+    }
+   ]
+  }
+ },
+ "saisi : evaluer-electrique/": {
+  "statut": 200,
+  "corps": {
+   "verdict": "alerte",
+   "publiable": true,
+   "etat": "a_completer",
+   "points": 3,
+   "bloquants": [],
+   "alertes": [
+    "Coefficients de température non sourcés sur la fiche de Module 710 (« temp_coeff_voc_pct_c » — coefficient de la tension à vide (β Voc) : -0,270 %/°C, « temp_coeff_pmax_pct_c » — coefficient de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des données constructeur : les bornes de tension de chaîne restent calculées, mais elles sont marquées tant que la fiche produit ne publie pas ces coefficients.",
+    "Ce contrôle juge les éléments du calepinage (Onduleur 12 kW, panneaux, aucune batterie) ; ils diffèrent de ceux du devis en brouillon. Choisissez lequel garder."
+   ],
+   "manquantes": [],
+   "regle_mppt": "un pan par entrée MPPT (1 pan(s) pour 2 entrée(s)) ; une chaîne ne porte qu'une seule orientation : deux azimuts en série suivraient le plus faible des deux toute la journée (règle PVsyst d'une orientation par sous-champ)",
+   "regle_chaine": {
+    "regle": "voc_module",
+    "libelle": "longueur de chaîne fermée par le Voc à froid du module sous la tension maximale absolue de l'onduleur",
+    "source": "fiches module et onduleur",
+    "verdicts_entree": [],
+    "bornes_non_verifiables": [],
+    "longueur_max_modules": null,
+    "longueur_source": "",
+    "longueur_reference": ""
+   },
+   "temperatures": {
+    "froid_c": -5.0,
+    "chaud_c": 70.0,
+    "source": "saisie",
+    "mention": "",
+    "detail": "températures saisies pour ce site"
+   },
+   "chaines": [
+    {
+     "chaine": 1,
+     "chaine_affichee": 1,
+     "pan": "Sud",
+     "mppt": 1,
+     "nombre_modules": 10,
+     "source": "automatique",
+     "voc_froid_v": 532.9,
+     "voc_froid_limite_v": 1000.0,
+     "voc_froid_conforme": true,
+     "temperature_froide_c": -5.0,
+     "vmp_chaud_v": 348.8,
+     "temperature_chaude_c": 70.0,
+     "demarrage_v": 160.0,
+     "demarrage_source": "bas_de_plage_mppt",
+     "vmp_chaud_conforme": true,
+     "isc_a": 18.59,
+     "temperature_source": "saisie",
+     "indetermine": []
+    },
+    {
+     "chaine": 2,
+     "chaine_affichee": 2,
+     "pan": "Sud",
+     "mppt": 2,
+     "nombre_modules": 10,
+     "source": "automatique",
+     "voc_froid_v": 532.9,
+     "voc_froid_limite_v": 1000.0,
+     "voc_froid_conforme": true,
+     "temperature_froide_c": -5.0,
+     "vmp_chaud_v": 348.8,
+     "temperature_chaude_c": 70.0,
+     "demarrage_v": 160.0,
+     "demarrage_source": "bas_de_plage_mppt",
+     "vmp_chaud_conforme": true,
+     "isc_a": 18.59,
+     "temperature_source": "saisie",
+     "indetermine": []
+    }
+   ],
+   "onduleurs_suggeres": {
+    "nombre": 1,
+    "motif": "",
+    "signaux_avec_1": []
+   },
+   "boucles_dc": [
+    {
+     "chaine": 1,
+     "pan": "Sud",
+     "nombre_modules": 10,
+     "chaine_affichee": 1,
+     "surface_m2": null,
+     "base": "estimation géométrique : centres des modules dans l'ordre de l'affectation, puis un fil de chaque bout jusqu'au point de collecte ; l'écart réel entre les deux fils n'est pas mesuré",
+     "indetermine": [
+      "pan « Sud » : point de collecte non saisi",
+      "limite non saisie : réglage `boucle_dc_max_m2`"
+     ],
+     "limite_m2": null,
+     "limite_source": null,
+     "depasse": null
+    },
+    {
+     "chaine": 2,
+     "pan": "Sud",
+     "nombre_modules": 10,
+     "chaine_affichee": 2,
+     "surface_m2": null,
+     "base": "estimation géométrique : centres des modules dans l'ordre de l'affectation, puis un fil de chaque bout jusqu'au point de collecte ; l'écart réel entre les deux fils n'est pas mesuré",
+     "indetermine": [
+      "pan « Sud » : point de collecte non saisi",
+      "limite non saisie : réglage `boucle_dc_max_m2`"
+     ],
+     "limite_m2": null,
+     "limite_source": null,
+     "depasse": null
+    }
+   ],
+   "modules_sous_seuil": [],
+   "protections": {
+    "questions": [
+     {
+      "code": "ARRET_RAPIDE_NON_RENSEIGNE",
+      "libelle": "Coupure d'urgence DC / arrêt rapide exigé ? — non renseigné",
+      "statut": "non_renseigne",
+      "question": "Coupure d'urgence DC / arrêt rapide exigé ?",
+      "champ": "protections.exigences.arret_rapide"
+     }
+    ]
+   },
+   "publication": {
+    "publiable": true,
+    "motifs": [
+     {
+      "code": "NORME_NON_APPLICABLE",
+      "statut": "omis",
+      "libelle": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+      "source": "norme électrique choisie pour le pays"
+     },
+     {
+      "code": "puissance_souscrite",
+      "statut": "non_verifiable",
+      "libelle": "La puissance souscrite (kVA) n'est pas saisie : rien ne peut être comparé à la puissance injectée. Saisissez la puissance souscrite du contrat de raccordement.",
+      "source": ""
+     },
+     {
+      "code": "regime_phases",
+      "statut": "non_verifiable",
+      "libelle": "Le nombre de phases du branchement n'est pas saisi : le régime du branchement est inconnu, et il n'est pas supposé. Saisissez 1 ou 3 phases.",
+      "source": ""
+     },
+     {
+      "code": "tension_nominale",
+      "statut": "non_verifiable",
+      "libelle": "La tension nominale (V) n'est pas saisie : ni 230 V ni 400 V ne sont supposés. Saisissez la tension nominale du branchement.",
+      "source": ""
+     },
+     {
+      "code": "desequilibre_phases",
+      "statut": "non_verifiable",
+      "libelle": "le seuil de déséquilibre acceptable n'est pas réglé pour la société : le déséquilibre est publié, aucun verdict n'est prononcé. Réglez « Seuil de déséquilibre entre phases » avec sa source dans les réglages du module.",
+      "source": ""
+     },
+     {
+      "code": "REGIME_NEUTRE_NON_PRECISE",
+      "statut": "omis",
+      "libelle": "régime de neutre non précisé : protection différentielle non décidée — saisissez TT, TN ou IT",
+      "source": "NF C 15-100 §411 — régime de neutre"
+     },
+     {
+      "code": "TERRE_OMISE",
+      "statut": "omis",
+      "libelle": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+      "source": ""
+     },
+     {
+      "code": "TRONCON_NON_CALCULABLE",
+      "statut": "omis",
+      "libelle": "tronçon « ch1 », champ « section du câble (mm²) » : La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+      "source": "tronçons du calepinage"
+     },
+     {
+      "code": "TRONCON_NON_CALCULABLE",
+      "statut": "omis",
+      "libelle": "tronçon « ch2 », champ « section du câble (mm²) » : La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+      "source": "tronçons du calepinage"
+     },
+     {
+      "code": "TRONCON_NON_CALCULABLE",
+      "statut": "omis",
+      "libelle": "tronçon « ch3 », champ « section du câble (mm²) » : La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+      "source": "tronçons du calepinage"
+     },
+     {
+      "code": "TRONCON_NON_CALCULABLE",
+      "statut": "omis",
+      "libelle": "tronçon « ch4 », champ « section du câble (mm²) » : La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+      "source": "tronçons du calepinage"
+     },
+     {
+      "code": "TRONCON_NON_CALCULABLE",
+      "statut": "omis",
+      "libelle": "tronçon « ch5 », champ « section du câble (mm²) » : La section et la chute de tension ne sont pas calculées : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+      "source": "tronçons du calepinage"
+     },
+     {
+      "code": "DECLASSEMENT_THERMIQUE",
+      "statut": "non_verifiable",
+      "libelle": "déclassement thermique non modélisé : la fiche ne publie ni début ni pente de réduction",
+      "source": ""
+     },
+     {
+      "code": "ARCHITECTURE_ONDULEUR",
+      "statut": "non_verifiable",
+      "libelle": "réglages non saisis : Nombre d'orientations à partir duquel étudier des micro-onduleurs ; Écart d'accès solaire dans une chaîne à partir duquel étudier des optimiseurs",
+      "source": ""
+     }
+    ],
+    "etat": "a_completer",
+    "points": 3,
+    "titre": "À compléter : 3 points",
+    "phrase": "Aucun motif bloquant ; 3 points restent à compléter : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer. ; La puissance souscrite (kVA) n'est pas saisie : rien ne peut être comparé à la puissance injectée. Saisissez la puissance souscrite du contrat de raccordement.…"
+   }
+  }
+ },
+ "saisi : evaluer-electrique/ essai": {
+  "statut": 200,
+  "corps": {
+   "verdict": "alerte",
+   "publiable": true,
+   "etat": "pret",
+   "points": null,
+   "bloquants": [],
+   "alertes": [
+    "Coefficients de température non sourcés sur la fiche de Module 710 (« temp_coeff_voc_pct_c » — coefficient de la tension à vide (β Voc) : -0,270 %/°C, « temp_coeff_pmax_pct_c » — coefficient de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des données constructeur : les bornes de tension de chaîne restent calculées, mais elles sont marquées tant que la fiche produit ne publie pas ces coefficients.",
+    "Ce contrôle juge les éléments du calepinage (Onduleur 20 kW, panneaux, aucune batterie) ; ils diffèrent de ceux du devis en brouillon. Choisissez lequel garder."
+   ],
+   "manquantes": [],
+   "regle_mppt": "un pan par entrée MPPT (1 pan(s) pour 2 entrée(s)) ; une chaîne ne porte qu'une seule orientation : deux azimuts en série suivraient le plus faible des deux toute la journée (règle PVsyst d'une orientation par sous-champ)",
+   "regle_chaine": {
+    "regle": "voc_module",
+    "libelle": "longueur de chaîne fermée par le Voc à froid du module sous la tension maximale absolue de l'onduleur",
+    "source": "fiches module et onduleur",
+    "verdicts_entree": [],
+    "bornes_non_verifiables": [],
+    "longueur_max_modules": null,
+    "longueur_source": "",
+    "longueur_reference": ""
+   },
+   "temperatures": {
+    "froid_c": -5.0,
+    "chaud_c": 70.0,
+    "source": "saisie",
+    "mention": "",
+    "detail": "températures saisies pour ce site"
+   },
+   "chaines": [
+    {
+     "chaine": 1,
+     "chaine_affichee": 1,
+     "pan": "Sud",
+     "mppt": 1,
+     "nombre_modules": 10,
+     "source": "automatique",
+     "voc_froid_v": 532.9,
+     "voc_froid_limite_v": 1000.0,
+     "voc_froid_conforme": true,
+     "temperature_froide_c": -5.0,
+     "vmp_chaud_v": 348.8,
+     "temperature_chaude_c": 70.0,
+     "demarrage_v": 160.0,
+     "demarrage_source": "bas_de_plage_mppt",
+     "vmp_chaud_conforme": true,
+     "isc_a": 18.59,
+     "temperature_source": "saisie",
+     "indetermine": []
+    },
+    {
+     "chaine": 2,
+     "chaine_affichee": 2,
+     "pan": "Sud",
+     "mppt": 2,
+     "nombre_modules": 10,
+     "source": "automatique",
+     "voc_froid_v": 532.9,
+     "voc_froid_limite_v": 1000.0,
+     "voc_froid_conforme": true,
+     "temperature_froide_c": -5.0,
+     "vmp_chaud_v": 348.8,
+     "temperature_chaude_c": 70.0,
+     "demarrage_v": 160.0,
+     "demarrage_source": "bas_de_plage_mppt",
+     "vmp_chaud_conforme": true,
+     "isc_a": 18.59,
+     "temperature_source": "saisie",
+     "indetermine": []
+    }
+   ],
+   "onduleurs_suggeres": {
+    "nombre": 1,
+    "motif": "",
+    "signaux_avec_1": []
+   },
+   "boucles_dc": [
+    {
+     "chaine": 1,
+     "pan": "Sud",
+     "nombre_modules": 10,
+     "chaine_affichee": 1,
+     "surface_m2": null,
+     "base": "estimation géométrique : centres des modules dans l'ordre de l'affectation, puis un fil de chaque bout jusqu'au point de collecte ; l'écart réel entre les deux fils n'est pas mesuré",
+     "indetermine": [
+      "pan « Sud » : point de collecte non saisi",
+      "limite non saisie : réglage `boucle_dc_max_m2`"
+     ],
+     "limite_m2": null,
+     "limite_source": null,
+     "depasse": null
+    },
+    {
+     "chaine": 2,
+     "pan": "Sud",
+     "nombre_modules": 10,
+     "chaine_affichee": 2,
+     "surface_m2": null,
+     "base": "estimation géométrique : centres des modules dans l'ordre de l'affectation, puis un fil de chaque bout jusqu'au point de collecte ; l'écart réel entre les deux fils n'est pas mesuré",
+     "indetermine": [
+      "pan « Sud » : point de collecte non saisi",
+      "limite non saisie : réglage `boucle_dc_max_m2`"
+     ],
+     "limite_m2": null,
+     "limite_source": null,
+     "depasse": null
+    }
+   ],
+   "modules_sous_seuil": [],
+   "protections": {
+    "questions": [
+     {
+      "code": "ARRET_RAPIDE_NON_RENSEIGNE",
+      "libelle": "Coupure d'urgence DC / arrêt rapide exigé ? — non renseigné",
+      "statut": "non_renseigne",
+      "question": "Coupure d'urgence DC / arrêt rapide exigé ?",
+      "champ": "protections.exigences.arret_rapide"
+     }
+    ]
+   },
+   "publication": null
+  }
+ },
+ "saisi : conception-electrique/": {
+  "statut": 200,
+  "corps": {
+   "chaines": [],
+   "conformite": {
+    "conforme": true,
+    "bloquants": [],
+    "alertes": [
+     "borne(s) de tension non vérifiable(s), aucune limite n'est supposée à leur place — borne haute Voc à froid (tension circuit ouvert du module ou tension maximale de l'onduleur non renseignée) ; borne haute plage MPPT (Vmp du module ou haut de plage MPPT de l'onduleur non renseigné) ; la chaîne est posée d'un seul tenant (pratique d'installation) tant qu'aucune borne publiée ne la ferme : compléter la fiche technique pour un calcul opposable",
+     "aucun module à répartir",
+     "aucun module — pas de nomenclature à générer"
+    ]
+   },
+   "ratio_dc_ac": null,
+   "ratio_ac_dc": null,
+   "protections": [],
+   "cables": [],
+   "bom": [],
+   "note": [
+    "0 modules × 0 Wc = 0,00 kWc crête installés",
+    "fenêtre de tension entre -5 °C et 70 °C : 1 modules par chaîne au moins, borne haute non vérifiable",
+    "borne haute — Voc à froid 0,00 V par module, tension maximale onduleur 0,0 V : borne non vérifiable, tension absente de la fiche",
+    "borne haute — Vmp à froid 0,00 V par module, haut de plage MPPT 0,0 V : borne non vérifiable, tension absente de la fiche",
+    "borne basse — Vmp à chaud 0,00 V par module, bas de plage MPPT 0,0 V : borne non vérifiable, tension absente de la fiche",
+    "borne basse — tension de démarrage onduleur 0,0 V : borne non vérifiable, tension absente de la fiche",
+    "Alerte — borne(s) de tension non vérifiable(s), aucune limite n'est supposée à leur place — borne haute Voc à froid (tension circuit ouvert du module ou tension maximale de l'onduleur non renseignée) ; borne haute plage MPPT (Vmp du module ou haut de plage MPPT de l'onduleur non renseigné) ; la chaîne est posée d'un seul tenant (pratique d'installation) tant qu'aucune borne publiée ne la ferme : compléter la fiche technique pour un calcul opposable",
+    "Alerte — aucun module à répartir"
+   ],
+   "parametres": {
+    "dc_m": 30.0,
+    "ac_m": 15.0,
+    "phases": 1,
+    "regime": "TT"
+   },
+   "materiel": {
+    "nb_modules": 0,
+    "module": {
+     "designation": "",
+     "pmax_wc": 0.0
+    },
+    "onduleur": {
+     "designation": "",
+     "ac_kw": 0.0,
+     "n_mppt": 0,
+     "rendement_euro_pct": null
+    },
+    "batterie": {
+     "presente": true,
+     "designation": "Batterie 5 kWh",
+     "kwh": 0.0,
+     "v_nominal": 0.0
+    }
+   },
+   "version_moteur": "3.1.0",
+   "schema_version": 2,
+   "source_entree": {
+    "temperatures": "calepinage",
+    "longueurs": "defaut",
+    "regime": "defaut"
+   }
+  }
+ }
+}

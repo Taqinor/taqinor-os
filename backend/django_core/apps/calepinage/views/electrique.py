@@ -42,6 +42,7 @@ from ..serializers import forme_du_contrat, forme_reponse
 from ..services.arbitrage_devis import signaler_ecart_devis
 from ..services.archivage import est_archive
 from ..services.autoconsommation import sans_code_de_regle
+from ..services.comparaison import en_une_lecture
 from ..services.ecart_devis import avec_batterie_du_devis
 from ..services.electrique import (
     CLE_PUBLICATION, EntreeInvalide, TemperaturesInvalides, enregistrer_entree,
@@ -161,6 +162,7 @@ class ElectriqueActionsMixin:
             description='La variante demandée n\'a pas de conception.')})
     @action(detail=True, methods=['get'], url_path='resultat',
             permission_classes=[PeutVoirCalepinage])
+    @en_une_lecture
     def resultat(self, request, pk=None):
         """CAL125 — le ``resultat`` du calepinage, affectation comprise.
 
@@ -276,7 +278,7 @@ class ElectriqueActionsMixin:
 
         calepinage = self.get_object()
         if request.method.lower() == 'get':
-            return Response(entree_electrique_servie(
+            return Response(en_une_lecture(entree_electrique_servie)(
                 calepinage, entree_stockee(calepinage)))
         corps = request.data if isinstance(request.data, dict) else {}
         if corps.get('derogations') and not PeutApprouverCalepinage() \
@@ -310,6 +312,7 @@ class ElectriqueActionsMixin:
         'calepinage_configurations_onduleur.json'))
     @action(detail=True, methods=['get'], url_path='configurations-onduleur',
             permission_classes=[PeutVoirCalepinage])
+    @en_une_lecture
     def configurations_onduleur(self, request, pk=None):
         """ACAL616 — l'onduleur retenu et ses deux voisins, évalués à chaud.
 
@@ -396,6 +399,7 @@ class ElectriqueActionsMixin:
             permission_classes=[PeutVoirCalepinage],
             PERMISSIONS_ECRITURE_PAR_ACTION={'evaluer_electrique': CAL_VOIR},
             ACTIONS_ADMISES_SUR_ARCHIVE=frozenset({'evaluer_electrique'}))
+    @en_une_lecture
     def evaluer_electrique(self, request, pk=None):
         """CAL128 — le verdict onduleur À CHAUD, pendant la conception.
 

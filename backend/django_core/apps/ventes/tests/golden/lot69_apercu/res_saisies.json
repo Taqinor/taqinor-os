@@ -1,0 +1,5818 @@
+{
+ "blocs": {
+  "dimensionnement": {
+   "_empreinte": "<empreinte>",
+   "critere": "meilleur_payback",
+   "criteres_disponibles": [
+    "meilleur_payback",
+    "meilleure_couverture",
+    "economie_max"
+   ],
+   "falaise": {
+    "cible_kwh_mois": 500.0,
+    "tranche_actuelle": {
+     "borne_basse_kwh": 510.0,
+     "borne_haute_kwh": null,
+     "libelle": "> 510 kWh/mois",
+     "prix_mad_kwh": 1.622856,
+     "rang": 6,
+     "regime": "selectif"
+    },
+    "tranche_visee": {
+     "borne_basse_kwh": 310.0,
+     "borne_haute_kwh": 510.0,
+     "libelle": "310-510 kWh/mois",
+     "prix_mad_kwh": 1.381704,
+     "rang": 5,
+     "regime": "selectif"
+    }
+   },
+   "horizon_marginal_batterie_annees": 7,
+   "horizon_marginal_pv_annees": 10,
+   "max_paliers_stockage": 16,
+   "meilleure_falaise": {
+    "batterie_kwh": 15.0,
+    "cible_kwh_mois": 500.0,
+    "cout_ttc": 147810.0,
+    "couverture": 0.7531,
+    "economie_mad": 25203.54,
+    "kwc": 11.55,
+    "lignes_batterie": [
+     {
+      "designation": "Batterie Dyness 5 kWh",
+      "prix_unitaire_ht": 17000.0,
+      "quantite": 3,
+      "role": "batterie"
+     }
+    ],
+    "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+    "panneaux": 21,
+    "payback_annees": 5.86,
+    "remplissage": {
+     "moyen": 1.0,
+     "pire_mois": {
+      "charge_jour_kwh": 15.0,
+      "mois": 1,
+      "ratio": 1.0,
+      "surplus_jour_kwh": 18.63
+     }
+    },
+    "residuel_kwh_mois": 397.03,
+    "tranche_apres": {
+     "borne_basse_kwh": 310.0,
+     "borne_haute_kwh": 510.0,
+     "libelle": "310-510 kWh/mois",
+     "prix_mad_kwh": 1.381704,
+     "rang": 5,
+     "regime": "selectif"
+    }
+   },
+   "motivation": "meilleur payback (2.2 ans, 4 tailles à égalité à moins de 0.25 an près) puis meilleure couverture (44 %) ; aucun panneau de plus ne se rembourse dans l'horizon de 10 ans — critère « meilleur_payback »",
+   "motivation_avec": "réduction de facture maximale à ROI raisonnable AVEC batterie : départ au meilleur payback (4.5 ans), puis 1 pas marginaux (6.1 an pour un horizon de 7 ans) — 18 panneaux + 10 kWh de stockage, payback global 4.9 ans, résiduel 551.82 kWh/mois (> 510 kWh/mois)",
+   "recommandation": {
+    "avertissements": [],
+    "avertissements_avec": [],
+    "avertissements_sans": [],
+    "balayage_stockage": [],
+    "batterie_disponible": false,
+    "batterie_kwh": 0.0,
+    "composable": true,
+    "consommation_annuelle_kwh": 19299.6,
+    "cout_avec_ttc": null,
+    "cout_sans_ttc": 30110.0,
+    "couverture_avec": null,
+    "couverture_sans": 0.4362,
+    "economie_avec_mad": null,
+    "economie_sans_mad": 13661.26,
+    "kwc": 6.05,
+    "lignes_avec": [],
+    "lignes_sans": [
+     {
+      "designation": "Onduleur réseau Huawei 5kW Monophasé",
+      "prix_unitaire_ht": 14000.0,
+      "quantite": 1,
+      "role": "onduleur_reseau"
+     },
+     {
+      "designation": "Panneau Jinko 550W",
+      "prix_unitaire_ht": 1100.0,
+      "quantite": 11,
+      "role": "panneau"
+     }
+    ],
+    "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+    "onduleur_kw": 5.0,
+    "onduleur_kw_unitaire": 5.0,
+    "onduleur_quantite": 1,
+    "onduleur_triphase": false,
+    "panel_watt": 550.0,
+    "panneaux": 11,
+    "payback_avec_annees": null,
+    "payback_sans_annees": 2.2,
+    "production_annuelle_kwh": 9510.88,
+    "ratio_onduleur_kwc": 0.826,
+    "regle_80_pct_respectee": true,
+    "remplissage": null,
+    "residuel_avec_kwh_mois": null,
+    "residuel_kwh_mois": 906.8,
+    "residuel_sans_kwh_mois": 906.8,
+    "stockage_plafond_kwh": 0.16,
+    "stockage_plafond_motif": "remplissage_quotidien",
+    "stockage_refuse": {
+     "capacite_cible_kwh": 5.0,
+     "capacite_kwh": 5.0,
+     "cout_ttc": 54110.0,
+     "couverture": 0.4817,
+     "economie_mad": 15085.64,
+     "economie_marginale_mad": 1424.38,
+     "lignes": [
+      {
+       "designation": "Onduleur hybride Deye 5kW Monophasé",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 1,
+       "role": "onduleur_hybride"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 11,
+       "role": "panneau"
+      },
+      {
+       "designation": "Batterie Dyness 5 kWh",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 1,
+       "role": "batterie"
+      }
+     ],
+     "lignes_batterie": [
+      {
+       "designation": "Batterie Dyness 5 kWh",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 1,
+       "role": "batterie"
+      }
+     ],
+     "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 0.16 kWh (le surplus quotidien du mois 10, le plus faible de l'année) — la batterie n'y serait chargée qu'à 3.2 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+     "payback_annees": 3.59,
+     "remplissage": {
+      "moyen": 0.5371,
+      "pire_mois": {
+       "charge_jour_kwh": 0.16,
+       "mois": 10,
+       "ratio": 0.0323,
+       "surplus_jour_kwh": 0.16
+      }
+     },
+     "residuel_kwh_mois": 833.66,
+     "taux_autoconso": 0.9774,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     }
+    },
+    "stockage_surplus_jour_min_kwh": 0.16,
+    "stockage_surplus_jour_min_mois": 10,
+    "stockage_tronque": false,
+    "taux_autoconso_avec": null,
+    "taux_autoconso_sans": 0.8851,
+    "tranche_apres": {
+     "borne_basse_kwh": 510.0,
+     "borne_haute_kwh": null,
+     "libelle": "> 510 kWh/mois",
+     "prix_mad_kwh": 1.622856,
+     "rang": 6,
+     "regime": "selectif"
+    },
+    "tranche_apres_avec": null,
+    "tranche_apres_sans": {
+     "borne_basse_kwh": 510.0,
+     "borne_haute_kwh": null,
+     "libelle": "> 510 kWh/mois",
+     "prix_mad_kwh": 1.622856,
+     "rang": 6,
+     "regime": "selectif"
+    },
+    "verdicts_bloquants_avec": [],
+    "verdicts_bloquants_sans": []
+   },
+   "recommandation_avec": {
+    "avertissements": [],
+    "avertissements_avec": [],
+    "avertissements_sans": [],
+    "balayage_stockage": [
+     {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 82980.0,
+      "couverture": 0.5718,
+      "economie_mad": 17918.14,
+      "economie_marginale_mad": 2675.09,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 18,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "payback_annees": 4.63,
+      "remplissage": {
+       "moyen": 1.0,
+       "pire_mois": {
+        "charge_jour_kwh": 5.0,
+        "mois": 1,
+        "ratio": 1.0,
+        "surplus_jour_kwh": 13.39
+       }
+      },
+      "residuel_kwh_mois": 688.7,
+      "taux_autoconso": 0.7091,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     {
+      "capacite_cible_kwh": 10.0,
+      "capacite_kwh": 10.0,
+      "cout_ttc": 103380.0,
+      "couverture": 0.6569,
+      "economie_mad": 21244.35,
+      "economie_marginale_mad": 3326.21,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 18,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "batterie"
+       }
+      ],
+      "payback_annees": 4.87,
+      "remplissage": {
+       "moyen": 1.0,
+       "pire_mois": {
+        "charge_jour_kwh": 10.0,
+        "mois": 1,
+        "ratio": 1.0,
+        "surplus_jour_kwh": 13.39
+       }
+      },
+      "residuel_kwh_mois": 551.82,
+      "taux_autoconso": 0.8146,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     }
+    ],
+    "batterie_disponible": true,
+    "batterie_kwh": 10.0,
+    "composable": true,
+    "consommation_annuelle_kwh": 19299.6,
+    "cout_avec_ttc": 103380.0,
+    "cout_sans_ttc": 55380.0,
+    "couverture_avec": 0.6569,
+    "couverture_sans": 0.4867,
+    "economie_avec_mad": 21244.35,
+    "economie_sans_mad": 15243.05,
+    "kwc": 9.9,
+    "lignes_avec": [
+     {
+      "designation": "Onduleur hybride Deye 5kW Monophasé",
+      "prix_unitaire_ht": 17000.0,
+      "quantite": 2,
+      "role": "onduleur_hybride"
+     },
+     {
+      "designation": "Panneau Jinko 550W",
+      "prix_unitaire_ht": 1100.0,
+      "quantite": 18,
+      "role": "panneau"
+     },
+     {
+      "designation": "Batterie Dyness 5 kWh",
+      "prix_unitaire_ht": 17000.0,
+      "quantite": 2,
+      "role": "batterie"
+     }
+    ],
+    "lignes_sans": [
+     {
+      "designation": "Onduleur réseau Huawei 5kW Monophasé",
+      "prix_unitaire_ht": 14000.0,
+      "quantite": 2,
+      "role": "onduleur_reseau"
+     },
+     {
+      "designation": "Panneau Jinko 550W",
+      "prix_unitaire_ht": 1100.0,
+      "quantite": 18,
+      "role": "panneau"
+     }
+    ],
+    "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+    "onduleur_kw": 10.0,
+    "onduleur_kw_unitaire": 5.0,
+    "onduleur_quantite": 2,
+    "onduleur_triphase": false,
+    "panel_watt": 550.0,
+    "panneaux": 18,
+    "payback_avec_annees": 4.87,
+    "payback_sans_annees": 3.63,
+    "production_annuelle_kwh": 15563.26,
+    "ratio_onduleur_kwc": 1.01,
+    "regle_80_pct_respectee": true,
+    "remplissage": {
+     "moyen": 1.0,
+     "pire_mois": {
+      "charge_jour_kwh": 10.0,
+      "mois": 1,
+      "ratio": 1.0,
+      "surplus_jour_kwh": 13.39
+     }
+    },
+    "residuel_avec_kwh_mois": 551.82,
+    "residuel_kwh_mois": 551.82,
+    "residuel_sans_kwh_mois": 825.57,
+    "stockage_plafond_kwh": 10.4,
+    "stockage_plafond_motif": "remplissage_quotidien",
+    "stockage_refuse": {
+     "capacite_cible_kwh": 15.0,
+     "capacite_kwh": 15.0,
+     "cout_ttc": 123780.0,
+     "couverture": 0.7232,
+     "economie_mad": 23969.21,
+     "economie_marginale_mad": 2724.86,
+     "lignes": [
+      {
+       "designation": "Onduleur hybride Deye 5kW Monophasé",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 2,
+       "role": "onduleur_hybride"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 18,
+       "role": "panneau"
+      },
+      {
+       "designation": "Batterie Dyness 5 kWh",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 3,
+       "role": "batterie"
+      }
+     ],
+     "lignes_batterie": [
+      {
+       "designation": "Batterie Dyness 5 kWh",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 3,
+       "role": "batterie"
+      }
+     ],
+     "motif_refus": "15 kWh refusé : capacité utile 15.00 kWh au-dessus du plafond de remplissage 10.40 kWh (le surplus quotidien du mois 11, le plus faible de l'année) — la batterie n'y serait chargée qu'à 69.3 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+     "payback_annees": 5.16,
+     "remplissage": {
+      "moyen": 0.9269,
+      "pire_mois": {
+       "charge_jour_kwh": 10.4,
+       "mois": 11,
+       "ratio": 0.6935,
+       "surplus_jour_kwh": 10.4
+      }
+     },
+     "residuel_kwh_mois": 445.21,
+     "taux_autoconso": 0.8968,
+     "tranche_apres": {
+      "borne_basse_kwh": 310.0,
+      "borne_haute_kwh": 510.0,
+      "libelle": "310-510 kWh/mois",
+      "prix_mad_kwh": 1.381704,
+      "rang": 5,
+      "regime": "selectif"
+     }
+    },
+    "stockage_surplus_jour_min_kwh": 10.4,
+    "stockage_surplus_jour_min_mois": 11,
+    "stockage_tronque": false,
+    "taux_autoconso_avec": 0.8146,
+    "taux_autoconso_sans": 0.6035,
+    "tranche_apres": {
+     "borne_basse_kwh": 510.0,
+     "borne_haute_kwh": null,
+     "libelle": "> 510 kWh/mois",
+     "prix_mad_kwh": 1.622856,
+     "rang": 6,
+     "regime": "selectif"
+    },
+    "tranche_apres_avec": {
+     "borne_basse_kwh": 510.0,
+     "borne_haute_kwh": null,
+     "libelle": "> 510 kWh/mois",
+     "prix_mad_kwh": 1.622856,
+     "rang": 6,
+     "regime": "selectif"
+    },
+    "tranche_apres_sans": {
+     "borne_basse_kwh": 510.0,
+     "borne_haute_kwh": null,
+     "libelle": "> 510 kWh/mois",
+     "prix_mad_kwh": 1.622856,
+     "rang": 6,
+     "regime": "selectif"
+    },
+    "verdicts_bloquants_avec": [],
+    "verdicts_bloquants_sans": []
+   },
+   "regle_onduleur_min": 0.8,
+   "regle_optimum": "l'optimum est la PLUS GRANDE taille atteignable depuis celle du meilleur payback par des pas dont chaque dirham ajouté se rembourse dans la vie de ce qu'il achète — 10 ans pour des panneaux, 7 ans pour du stockage : la facture baisse le plus possible, le ROI reste raisonnable, et la montée s'arrête d'elle-même quand un panneau (ou une batterie) de plus n'apporte plus assez (doctrine du 25/08/2026)",
+   "regle_stockage": "un palier de stockage n'est candidat que si la batterie se remplit TOUS LES JOURS : capacité utile ≤ surplus quotidien du mois le plus faible (ordre fondateur du 24/08/2026)",
+   "tableau": [
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 18010.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.0448,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 1403.11,
+     "kwc": 0.55,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 1,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 1,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 5.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 1,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 1,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 12.84,
+     "production_annuelle_kwh": 864.63,
+     "ratio_onduleur_kwc": 9.091,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 1536.25,
+     "residuel_sans_kwh_mois": 1536.25,
+     "stockage_plafond_kwh": 0.0,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 42010.0,
+      "couverture": 0.0448,
+      "economie_mad": 1403.11,
+      "economie_marginale_mad": 0.0,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 1,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 0.00 kWh (le surplus quotidien du mois 2, le plus faible de l'année) — la batterie n'y serait chargée qu'à 0.0 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 29.94,
+      "remplissage": {
+       "moyen": 0.0,
+       "pire_mois": {
+        "charge_jour_kwh": 0.0,
+        "mois": 1,
+        "ratio": 0.0,
+        "surplus_jour_kwh": 0.0
+       }
+      },
+      "residuel_kwh_mois": 1536.25,
+      "taux_autoconso": 1.0,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 0.0,
+     "stockage_surplus_jour_min_mois": 2,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 1.0,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 19220.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.0896,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 2806.22,
+     "kwc": 1.1,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 1,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 2,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 5.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 1,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 2,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 6.85,
+     "production_annuelle_kwh": 1729.25,
+     "ratio_onduleur_kwc": 4.545,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 1464.2,
+     "residuel_sans_kwh_mois": 1464.2,
+     "stockage_plafond_kwh": 0.0,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 43220.0,
+      "couverture": 0.0896,
+      "economie_mad": 2806.22,
+      "economie_marginale_mad": 0.0,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 2,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 0.00 kWh (le surplus quotidien du mois 2, le plus faible de l'année) — la batterie n'y serait chargée qu'à 0.0 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 15.4,
+      "remplissage": {
+       "moyen": 0.0,
+       "pire_mois": {
+        "charge_jour_kwh": 0.0,
+        "mois": 1,
+        "ratio": 0.0,
+        "surplus_jour_kwh": 0.0
+       }
+      },
+      "residuel_kwh_mois": 1464.2,
+      "taux_autoconso": 1.0,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 0.0,
+     "stockage_surplus_jour_min_mois": 2,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 1.0,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 20430.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.1344,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 4209.45,
+     "kwc": 1.65,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 1,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 3,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 5.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 1,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 3,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 4.85,
+     "production_annuelle_kwh": 2593.88,
+     "ratio_onduleur_kwc": 3.03,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 1392.15,
+     "residuel_sans_kwh_mois": 1392.15,
+     "stockage_plafond_kwh": 0.0,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 44430.0,
+      "couverture": 0.1344,
+      "economie_mad": 4209.45,
+      "economie_marginale_mad": 0.0,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 3,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 0.00 kWh (le surplus quotidien du mois 1, le plus faible de l'année) — la batterie n'y serait chargée qu'à 0.0 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 10.55,
+      "remplissage": {
+       "moyen": 0.0,
+       "pire_mois": {
+        "charge_jour_kwh": 0.0,
+        "mois": 1,
+        "ratio": 0.0,
+        "surplus_jour_kwh": 0.0
+       }
+      },
+      "residuel_kwh_mois": 1392.15,
+      "taux_autoconso": 1.0,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 0.0,
+     "stockage_surplus_jour_min_mois": 1,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 1.0,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 21640.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.1792,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 5612.55,
+     "kwc": 2.2,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 1,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 4,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 5.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 1,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 4,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 3.86,
+     "production_annuelle_kwh": 3458.5,
+     "ratio_onduleur_kwc": 2.273,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 1320.1,
+     "residuel_sans_kwh_mois": 1320.1,
+     "stockage_plafond_kwh": 0.0,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 45640.0,
+      "couverture": 0.1792,
+      "economie_mad": 5612.55,
+      "economie_marginale_mad": 0.0,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 4,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 0.00 kWh (le surplus quotidien du mois 1, le plus faible de l'année) — la batterie n'y serait chargée qu'à 0.0 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 8.13,
+      "remplissage": {
+       "moyen": 0.0,
+       "pire_mois": {
+        "charge_jour_kwh": 0.0,
+        "mois": 1,
+        "ratio": 0.0,
+        "surplus_jour_kwh": 0.0
+       }
+      },
+      "residuel_kwh_mois": 1320.1,
+      "taux_autoconso": 1.0,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 0.0,
+     "stockage_surplus_jour_min_mois": 1,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 1.0,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 22850.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.224,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 7015.72,
+     "kwc": 2.75,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 1,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 5,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 5.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 1,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 5,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 3.26,
+     "production_annuelle_kwh": 4323.13,
+     "ratio_onduleur_kwc": 1.818,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 1248.04,
+     "residuel_sans_kwh_mois": 1248.04,
+     "stockage_plafond_kwh": 0.0,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 46850.0,
+      "couverture": 0.224,
+      "economie_mad": 7015.72,
+      "economie_marginale_mad": 0.0,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 5,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 0.00 kWh (le surplus quotidien du mois 2, le plus faible de l'année) — la batterie n'y serait chargée qu'à 0.0 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 6.68,
+      "remplissage": {
+       "moyen": 0.0,
+       "pire_mois": {
+        "charge_jour_kwh": 0.0,
+        "mois": 1,
+        "ratio": 0.0,
+        "surplus_jour_kwh": 0.0
+       }
+      },
+      "residuel_kwh_mois": 1248.04,
+      "taux_autoconso": 1.0,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 0.0,
+     "stockage_surplus_jour_min_mois": 2,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 1.0,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 24060.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.2688,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 8418.84,
+     "kwc": 3.3,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 1,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 6,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 5.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 1,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 6,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 2.86,
+     "production_annuelle_kwh": 5187.75,
+     "ratio_onduleur_kwc": 1.515,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 1175.99,
+     "residuel_sans_kwh_mois": 1175.99,
+     "stockage_plafond_kwh": 0.0,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 48060.0,
+      "couverture": 0.2688,
+      "economie_mad": 8418.84,
+      "economie_marginale_mad": 0.0,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 6,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 0.00 kWh (le surplus quotidien du mois 2, le plus faible de l'année) — la batterie n'y serait chargée qu'à 0.0 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 5.71,
+      "remplissage": {
+       "moyen": 0.0,
+       "pire_mois": {
+        "charge_jour_kwh": 0.0,
+        "mois": 1,
+        "ratio": 0.0,
+        "surplus_jour_kwh": 0.0
+       }
+      },
+      "residuel_kwh_mois": 1175.99,
+      "taux_autoconso": 1.0,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 0.0,
+     "stockage_surplus_jour_min_mois": 2,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 1.0,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 25270.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.3131,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 9807.8,
+     "kwc": 3.85,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 1,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 7,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 5.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 1,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 7,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 2.58,
+     "production_annuelle_kwh": 6052.38,
+     "ratio_onduleur_kwc": 1.299,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 1104.67,
+     "residuel_sans_kwh_mois": 1104.67,
+     "stockage_plafond_kwh": 0.0,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 49270.0,
+      "couverture": 0.3136,
+      "economie_mad": 9820.65,
+      "economie_marginale_mad": 12.85,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 7,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 0.00 kWh (le surplus quotidien du mois 1, le plus faible de l'année) — la batterie n'y serait chargée qu'à 0.0 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 5.02,
+      "remplissage": {
+       "moyen": 0.0051,
+       "pire_mois": {
+        "charge_jour_kwh": 0.0,
+        "mois": 1,
+        "ratio": 0.0,
+        "surplus_jour_kwh": 0.0
+       }
+      },
+      "residuel_kwh_mois": 1104.01,
+      "taux_autoconso": 0.9998,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 0.0,
+     "stockage_surplus_jour_min_mois": 1,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 0.9985,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 26480.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.3545,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 11101.65,
+     "kwc": 4.4,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 1,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 8,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 5.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 1,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 8,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 2.39,
+     "production_annuelle_kwh": 6917.0,
+     "ratio_onduleur_kwc": 1.136,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 1038.23,
+     "residuel_sans_kwh_mois": 1038.23,
+     "stockage_plafond_kwh": 0.0,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 50480.0,
+      "couverture": 0.358,
+      "economie_mad": 11212.81,
+      "economie_marginale_mad": 111.16,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 8,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 0.00 kWh (le surplus quotidien du mois 1, le plus faible de l'année) — la batterie n'y serait chargée qu'à 0.0 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 4.5,
+      "remplissage": {
+       "moyen": 0.0431,
+       "pire_mois": {
+        "charge_jour_kwh": 0.0,
+        "mois": 1,
+        "ratio": 0.0,
+        "surplus_jour_kwh": 0.0
+       }
+      },
+      "residuel_kwh_mois": 1032.52,
+      "taux_autoconso": 0.9989,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 0.0,
+     "stockage_surplus_jour_min_mois": 1,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 0.989,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 27690.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.3898,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 12207.62,
+     "kwc": 4.95,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 1,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 9,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 5.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 1,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 9,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 2.27,
+     "production_annuelle_kwh": 7781.63,
+     "ratio_onduleur_kwc": 1.01,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 981.44,
+     "residuel_sans_kwh_mois": 981.44,
+     "stockage_plafond_kwh": 0.0,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 51690.0,
+      "couverture": 0.4019,
+      "economie_mad": 12586.32,
+      "economie_marginale_mad": 378.7,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 9,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 0.00 kWh (le surplus quotidien du mois 10, le plus faible de l'année) — la batterie n'y serait chargée qu'à 0.0 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 4.11,
+      "remplissage": {
+       "moyen": 0.1453,
+       "pire_mois": {
+        "charge_jour_kwh": 0.0,
+        "mois": 9,
+        "ratio": 0.0,
+        "surplus_jour_kwh": 0.0
+       }
+      },
+      "residuel_kwh_mois": 962.0,
+      "taux_autoconso": 0.9967,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 0.0,
+     "stockage_surplus_jour_min_mois": 10,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 0.9667,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 28900.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.4182,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 13097.06,
+     "kwc": 5.5,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 1,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 10,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 5.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 1,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 10,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 2.21,
+     "production_annuelle_kwh": 8646.26,
+     "ratio_onduleur_kwc": 0.909,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 935.77,
+     "residuel_sans_kwh_mois": 935.77,
+     "stockage_plafond_kwh": 0.0,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 52900.0,
+      "couverture": 0.445,
+      "economie_mad": 13938.05,
+      "economie_marginale_mad": 840.99,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 10,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 0.00 kWh (le surplus quotidien du mois 10, le plus faible de l'année) — la batterie n'y serait chargée qu'à 0.0 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 3.8,
+      "remplissage": {
+       "moyen": 0.3197,
+       "pire_mois": {
+        "charge_jour_kwh": 0.0,
+        "mois": 10,
+        "ratio": 0.0,
+        "surplus_jour_kwh": 0.0
+       }
+      },
+      "residuel_kwh_mois": 892.58,
+      "taux_autoconso": 0.9933,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 0.0,
+     "stockage_surplus_jour_min_mois": 10,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 0.9334,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 30110.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.4362,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 13661.26,
+     "kwc": 6.05,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 1,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 11,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 5.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 1,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 11,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 2.2,
+     "production_annuelle_kwh": 9510.88,
+     "ratio_onduleur_kwc": 0.826,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 906.8,
+     "residuel_sans_kwh_mois": 906.8,
+     "stockage_plafond_kwh": 0.16,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 54110.0,
+      "couverture": 0.4817,
+      "economie_mad": 15085.64,
+      "economie_marginale_mad": 1424.38,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 11,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 0.16 kWh (le surplus quotidien du mois 10, le plus faible de l'année) — la batterie n'y serait chargée qu'à 3.2 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 3.59,
+      "remplissage": {
+       "moyen": 0.5371,
+       "pire_mois": {
+        "charge_jour_kwh": 0.16,
+        "mois": 10,
+        "ratio": 0.0323,
+        "surplus_jour_kwh": 0.16
+       }
+      },
+      "residuel_kwh_mois": 833.66,
+      "taux_autoconso": 0.9774,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 0.16,
+     "stockage_surplus_jour_min_mois": 10,
+     "stockage_tronque": false,
+     "taille_du_devis": [
+      "sans"
+     ],
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 0.8851,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 48120.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.4489,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 14061.09,
+     "kwc": 6.6,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 2,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 12,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 10.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 2,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 12,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 3.42,
+     "production_annuelle_kwh": 10375.51,
+     "ratio_onduleur_kwc": 1.515,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 886.27,
+     "residuel_sans_kwh_mois": 886.27,
+     "stockage_plafond_kwh": 0.76,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 75720.0,
+      "couverture": 0.5134,
+      "economie_mad": 16080.19,
+      "economie_marginale_mad": 2019.1,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 12,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 0.76 kWh (le surplus quotidien du mois 10, le plus faible de l'année) — la batterie n'y serait chargée qu'à 15.2 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 4.71,
+      "remplissage": {
+       "moyen": 0.7585,
+       "pire_mois": {
+        "charge_jour_kwh": 0.76,
+        "mois": 10,
+        "ratio": 0.1515,
+        "surplus_jour_kwh": 0.76
+       }
+      },
+      "residuel_kwh_mois": 782.59,
+      "taux_autoconso": 0.955,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 0.76,
+     "stockage_surplus_jour_min_mois": 10,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 0.8351,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 49330.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.4577,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 14334.11,
+     "kwc": 7.15,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 2,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 13,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 10.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 2,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 13,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 3.44,
+     "production_annuelle_kwh": 11240.13,
+     "ratio_onduleur_kwc": 1.399,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 872.25,
+     "residuel_sans_kwh_mois": 872.25,
+     "stockage_plafond_kwh": 2.04,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 76930.0,
+      "couverture": 0.5335,
+      "economie_mad": 16712.24,
+      "economie_marginale_mad": 2378.13,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 13,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 2.04 kWh (le surplus quotidien du mois 10, le plus faible de l'année) — la batterie n'y serait chargée qu'à 40.7 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 4.6,
+      "remplissage": {
+       "moyen": 0.8922,
+       "pire_mois": {
+        "charge_jour_kwh": 2.04,
+        "mois": 10,
+        "ratio": 0.4071,
+        "surplus_jour_kwh": 2.04
+       }
+      },
+      "residuel_kwh_mois": 750.2,
+      "taux_autoconso": 0.9161,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 2.04,
+     "stockage_surplus_jour_min_mois": 10,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 0.7858,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [],
+     "batterie_disponible": false,
+     "batterie_kwh": 0.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": null,
+     "cout_sans_ttc": 50540.0,
+     "couverture_avec": null,
+     "couverture_sans": 0.4651,
+     "economie_avec_mad": null,
+     "economie_sans_mad": 14568.68,
+     "kwc": 7.7,
+     "lignes_avec": [],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 2,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 14,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 10.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 2,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 14,
+     "payback_avec_annees": null,
+     "payback_sans_annees": 3.47,
+     "production_annuelle_kwh": 12104.76,
+     "ratio_onduleur_kwc": 1.299,
+     "regle_80_pct_respectee": true,
+     "remplissage": null,
+     "residuel_avec_kwh_mois": null,
+     "residuel_kwh_mois": 860.2,
+     "residuel_sans_kwh_mois": 860.2,
+     "stockage_plafond_kwh": 3.62,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 5.0,
+      "capacite_kwh": 5.0,
+      "cout_ttc": 78140.0,
+      "couverture": 0.5469,
+      "economie_mad": 17132.17,
+      "economie_marginale_mad": 2563.49,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 14,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 1,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 3.62 kWh (le surplus quotidien du mois 10, le plus faible de l'année) — la batterie n'y serait chargée qu'à 72.3 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 4.56,
+      "remplissage": {
+       "moyen": 0.9607,
+       "pire_mois": {
+        "charge_jour_kwh": 3.62,
+        "mois": 10,
+        "ratio": 0.7232,
+        "surplus_jour_kwh": 3.62
+       }
+      },
+      "residuel_kwh_mois": 728.74,
+      "taux_autoconso": 0.8719,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 3.62,
+     "stockage_surplus_jour_min_mois": 10,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": null,
+     "taux_autoconso_sans": 0.7416,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": null,
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [
+      {
+       "capacite_cible_kwh": 5.0,
+       "capacite_kwh": 5.0,
+       "cout_ttc": 79350.0,
+       "couverture": 0.5568,
+       "economie_mad": 17444.97,
+       "economie_marginale_mad": 2670.9,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 15,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 4.55,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 5.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 8.16
+        }
+       },
+       "residuel_kwh_mois": 712.78,
+       "taux_autoconso": 0.8286,
+       "tranche_apres": {
+        "borne_basse_kwh": 510.0,
+        "borne_haute_kwh": null,
+        "libelle": "> 510 kWh/mois",
+        "prix_mad_kwh": 1.622856,
+        "rang": 6,
+        "regime": "selectif"
+       }
+      }
+     ],
+     "batterie_disponible": true,
+     "batterie_kwh": 5.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": 79350.0,
+     "cout_sans_ttc": 51750.0,
+     "couverture_avec": 0.5568,
+     "couverture_sans": 0.4717,
+     "economie_avec_mad": 17444.97,
+     "economie_sans_mad": 14774.07,
+     "kwc": 8.25,
+     "lignes_avec": [
+      {
+       "designation": "Onduleur hybride Deye 5kW Monophasé",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 2,
+       "role": "onduleur_hybride"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 15,
+       "role": "panneau"
+      },
+      {
+       "designation": "Batterie Dyness 5 kWh",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 1,
+       "role": "batterie"
+      }
+     ],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 2,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 15,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 10.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 2,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 15,
+     "payback_avec_annees": 4.55,
+     "payback_sans_annees": 3.5,
+     "production_annuelle_kwh": 12969.38,
+     "ratio_onduleur_kwc": 1.212,
+     "regle_80_pct_respectee": true,
+     "remplissage": {
+      "moyen": 1.0,
+      "pire_mois": {
+       "charge_jour_kwh": 5.0,
+       "mois": 1,
+       "ratio": 1.0,
+       "surplus_jour_kwh": 8.16
+      }
+     },
+     "residuel_avec_kwh_mois": 712.78,
+     "residuel_kwh_mois": 712.78,
+     "residuel_sans_kwh_mois": 849.66,
+     "stockage_plafond_kwh": 5.21,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 10.0,
+      "capacite_kwh": 10.0,
+      "cout_ttc": 99750.0,
+      "couverture": 0.6201,
+      "economie_mad": 19691.2,
+      "economie_marginale_mad": 2246.23,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 15,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "10 kWh refusé : capacité utile 10.00 kWh au-dessus du plafond de remplissage 5.21 kWh (le surplus quotidien du mois 10, le plus faible de l'année) — la batterie n'y serait chargée qu'à 52.1 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 5.07,
+      "remplissage": {
+       "moyen": 0.8727,
+       "pire_mois": {
+        "charge_jour_kwh": 5.21,
+        "mois": 10,
+        "ratio": 0.5211,
+        "surplus_jour_kwh": 5.21
+       }
+      },
+      "residuel_kwh_mois": 610.99,
+      "taux_autoconso": 0.9228,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 5.21,
+     "stockage_surplus_jour_min_mois": 10,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": 0.8286,
+     "taux_autoconso_sans": 0.7019,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [
+      {
+       "capacite_cible_kwh": 5.0,
+       "capacite_kwh": 5.0,
+       "cout_ttc": 80560.0,
+       "couverture": 0.5621,
+       "economie_mad": 17613.45,
+       "economie_marginale_mad": 2672.5,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 16,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 4.57,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 5.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 9.9
+        }
+       },
+       "residuel_kwh_mois": 704.21,
+       "taux_autoconso": 0.7842,
+       "tranche_apres": {
+        "borne_basse_kwh": 510.0,
+        "borne_haute_kwh": null,
+        "libelle": "> 510 kWh/mois",
+        "prix_mad_kwh": 1.622856,
+        "rang": 6,
+        "regime": "selectif"
+       }
+      }
+     ],
+     "batterie_disponible": true,
+     "batterie_kwh": 5.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": 80560.0,
+     "cout_sans_ttc": 52960.0,
+     "couverture_avec": 0.5621,
+     "couverture_sans": 0.477,
+     "economie_avec_mad": 17613.45,
+     "economie_sans_mad": 14940.95,
+     "kwc": 8.8,
+     "lignes_avec": [
+      {
+       "designation": "Onduleur hybride Deye 5kW Monophasé",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 2,
+       "role": "onduleur_hybride"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 16,
+       "role": "panneau"
+      },
+      {
+       "designation": "Batterie Dyness 5 kWh",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 1,
+       "role": "batterie"
+      }
+     ],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 2,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 16,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 10.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 2,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 16,
+     "payback_avec_annees": 4.57,
+     "payback_sans_annees": 3.54,
+     "production_annuelle_kwh": 13834.01,
+     "ratio_onduleur_kwc": 1.136,
+     "regle_80_pct_respectee": true,
+     "remplissage": {
+      "moyen": 1.0,
+      "pire_mois": {
+       "charge_jour_kwh": 5.0,
+       "mois": 1,
+       "ratio": 1.0,
+       "surplus_jour_kwh": 9.9
+      }
+     },
+     "residuel_avec_kwh_mois": 704.21,
+     "residuel_kwh_mois": 704.21,
+     "residuel_sans_kwh_mois": 841.09,
+     "stockage_plafond_kwh": 7.04,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 10.0,
+      "capacite_kwh": 10.0,
+      "cout_ttc": 100960.0,
+      "couverture": 0.6372,
+      "economie_mad": 20251.28,
+      "economie_marginale_mad": 2637.83,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 16,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "10 kWh refusé : capacité utile 10.00 kWh au-dessus du plafond de remplissage 7.04 kWh (le surplus quotidien du mois 10, le plus faible de l'année) — la batterie n'y serait chargée qu'à 70.4 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 4.99,
+      "remplissage": {
+       "moyen": 0.9411,
+       "pire_mois": {
+        "charge_jour_kwh": 7.04,
+        "mois": 10,
+        "ratio": 0.7044,
+        "surplus_jour_kwh": 7.04
+       }
+      },
+      "residuel_kwh_mois": 583.56,
+      "taux_autoconso": 0.8889,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 7.04,
+     "stockage_surplus_jour_min_mois": 10,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": 0.7842,
+     "taux_autoconso_sans": 0.6655,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [
+      {
+       "capacite_cible_kwh": 5.0,
+       "capacite_kwh": 5.0,
+       "cout_ttc": 81770.0,
+       "couverture": 0.567,
+       "economie_mad": 17767.33,
+       "economie_marginale_mad": 2673.73,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 17,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 4.6,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 5.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 11.65
+        }
+       },
+       "residuel_kwh_mois": 696.37,
+       "taux_autoconso": 0.7445,
+       "tranche_apres": {
+        "borne_basse_kwh": 510.0,
+        "borne_haute_kwh": null,
+        "libelle": "> 510 kWh/mois",
+        "prix_mad_kwh": 1.622856,
+        "rang": 6,
+        "regime": "selectif"
+       }
+      }
+     ],
+     "batterie_disponible": true,
+     "batterie_kwh": 5.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": 81770.0,
+     "cout_sans_ttc": 54170.0,
+     "couverture_avec": 0.567,
+     "couverture_sans": 0.4819,
+     "economie_avec_mad": 17767.33,
+     "economie_sans_mad": 15093.6,
+     "kwc": 9.35,
+     "lignes_avec": [
+      {
+       "designation": "Onduleur hybride Deye 5kW Monophasé",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 2,
+       "role": "onduleur_hybride"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 17,
+       "role": "panneau"
+      },
+      {
+       "designation": "Batterie Dyness 5 kWh",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 1,
+       "role": "batterie"
+      }
+     ],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 2,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 17,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 10.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 2,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 17,
+     "payback_avec_annees": 4.6,
+     "payback_sans_annees": 3.59,
+     "production_annuelle_kwh": 14698.63,
+     "ratio_onduleur_kwc": 1.07,
+     "regle_80_pct_respectee": true,
+     "remplissage": {
+      "moyen": 1.0,
+      "pire_mois": {
+       "charge_jour_kwh": 5.0,
+       "mois": 1,
+       "ratio": 1.0,
+       "surplus_jour_kwh": 11.65
+      }
+     },
+     "residuel_avec_kwh_mois": 696.37,
+     "residuel_kwh_mois": 696.37,
+     "residuel_sans_kwh_mois": 833.25,
+     "stockage_plafond_kwh": 8.79,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 10.0,
+      "capacite_kwh": 10.0,
+      "cout_ttc": 102170.0,
+      "couverture": 0.6489,
+      "economie_mad": 20997.03,
+      "economie_marginale_mad": 3229.7,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 17,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "10 kWh refusé : capacité utile 10.00 kWh au-dessus du plafond de remplissage 8.79 kWh (le surplus quotidien du mois 11, le plus faible de l'année) — la batterie n'y serait chargée qu'à 87.9 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 4.87,
+      "remplissage": {
+       "moyen": 0.9812,
+       "pire_mois": {
+        "charge_jour_kwh": 8.79,
+        "mois": 11,
+        "ratio": 0.8789,
+        "surplus_jour_kwh": 8.79
+       }
+      },
+      "residuel_kwh_mois": 564.64,
+      "taux_autoconso": 0.852,
+      "tranche_apres": {
+       "borne_basse_kwh": 510.0,
+       "borne_haute_kwh": null,
+       "libelle": "> 510 kWh/mois",
+       "prix_mad_kwh": 1.622856,
+       "rang": 6,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 8.79,
+     "stockage_surplus_jour_min_mois": 11,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": 0.7445,
+     "taux_autoconso_sans": 0.6328,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [
+      {
+       "capacite_cible_kwh": 5.0,
+       "capacite_kwh": 5.0,
+       "cout_ttc": 82980.0,
+       "couverture": 0.5718,
+       "economie_mad": 17918.14,
+       "economie_marginale_mad": 2675.09,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 18,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 4.63,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 5.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 13.39
+        }
+       },
+       "residuel_kwh_mois": 688.7,
+       "taux_autoconso": 0.7091,
+       "tranche_apres": {
+        "borne_basse_kwh": 510.0,
+        "borne_haute_kwh": null,
+        "libelle": "> 510 kWh/mois",
+        "prix_mad_kwh": 1.622856,
+        "rang": 6,
+        "regime": "selectif"
+       }
+      },
+      {
+       "capacite_cible_kwh": 10.0,
+       "capacite_kwh": 10.0,
+       "cout_ttc": 103380.0,
+       "couverture": 0.6569,
+       "economie_mad": 21244.35,
+       "economie_marginale_mad": 3326.21,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 18,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 4.87,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 10.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 13.39
+        }
+       },
+       "residuel_kwh_mois": 551.82,
+       "taux_autoconso": 0.8146,
+       "tranche_apres": {
+        "borne_basse_kwh": 510.0,
+        "borne_haute_kwh": null,
+        "libelle": "> 510 kWh/mois",
+        "prix_mad_kwh": 1.622856,
+        "rang": 6,
+        "regime": "selectif"
+       }
+      }
+     ],
+     "batterie_disponible": true,
+     "batterie_kwh": 10.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": 103380.0,
+     "cout_sans_ttc": 55380.0,
+     "couverture_avec": 0.6569,
+     "couverture_sans": 0.4867,
+     "economie_avec_mad": 21244.35,
+     "economie_sans_mad": 15243.05,
+     "kwc": 9.9,
+     "lignes_avec": [
+      {
+       "designation": "Onduleur hybride Deye 5kW Monophasé",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 2,
+       "role": "onduleur_hybride"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 18,
+       "role": "panneau"
+      },
+      {
+       "designation": "Batterie Dyness 5 kWh",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 2,
+       "role": "batterie"
+      }
+     ],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 2,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 18,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 10.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 2,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 18,
+     "payback_avec_annees": 4.87,
+     "payback_sans_annees": 3.63,
+     "production_annuelle_kwh": 15563.26,
+     "ratio_onduleur_kwc": 1.01,
+     "regle_80_pct_respectee": true,
+     "remplissage": {
+      "moyen": 1.0,
+      "pire_mois": {
+       "charge_jour_kwh": 10.0,
+       "mois": 1,
+       "ratio": 1.0,
+       "surplus_jour_kwh": 13.39
+      }
+     },
+     "residuel_avec_kwh_mois": 551.82,
+     "residuel_kwh_mois": 551.82,
+     "residuel_sans_kwh_mois": 825.57,
+     "stockage_plafond_kwh": 10.4,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 15.0,
+      "capacite_kwh": 15.0,
+      "cout_ttc": 123780.0,
+      "couverture": 0.7232,
+      "economie_mad": 23969.21,
+      "economie_marginale_mad": 2724.86,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 2,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 18,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 3,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 3,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "15 kWh refusé : capacité utile 15.00 kWh au-dessus du plafond de remplissage 10.40 kWh (le surplus quotidien du mois 11, le plus faible de l'année) — la batterie n'y serait chargée qu'à 69.3 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 5.16,
+      "remplissage": {
+       "moyen": 0.9269,
+       "pire_mois": {
+        "charge_jour_kwh": 10.4,
+        "mois": 11,
+        "ratio": 0.6935,
+        "surplus_jour_kwh": 10.4
+       }
+      },
+      "residuel_kwh_mois": 445.21,
+      "taux_autoconso": 0.8968,
+      "tranche_apres": {
+       "borne_basse_kwh": 310.0,
+       "borne_haute_kwh": 510.0,
+       "libelle": "310-510 kWh/mois",
+       "prix_mad_kwh": 1.381704,
+       "rang": 5,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 10.4,
+     "stockage_surplus_jour_min_mois": 11,
+     "stockage_tronque": false,
+     "taille_du_devis": [
+      "avec"
+     ],
+     "taux_autoconso_avec": 0.8146,
+     "taux_autoconso_sans": 0.6035,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [
+      {
+       "capacite_cible_kwh": 5.0,
+       "capacite_kwh": 5.0,
+       "cout_ttc": 104590.0,
+       "couverture": 0.5762,
+       "economie_mad": 18059.93,
+       "economie_marginale_mad": 2677.48,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 19,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 5.79,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 5.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 15.14
+        }
+       },
+       "residuel_kwh_mois": 681.54,
+       "taux_autoconso": 0.677,
+       "tranche_apres": {
+        "borne_basse_kwh": 510.0,
+        "borne_haute_kwh": null,
+        "libelle": "> 510 kWh/mois",
+        "prix_mad_kwh": 1.622856,
+        "rang": 6,
+        "regime": "selectif"
+       }
+      },
+      {
+       "capacite_cible_kwh": 10.0,
+       "capacite_kwh": 10.0,
+       "cout_ttc": 124990.0,
+       "couverture": 0.6613,
+       "economie_mad": 21385.93,
+       "economie_marginale_mad": 3326.0,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 19,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 5.84,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 10.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 15.14
+        }
+       },
+       "residuel_kwh_mois": 544.66,
+       "taux_autoconso": 0.7769,
+       "tranche_apres": {
+        "borne_basse_kwh": 510.0,
+        "borne_haute_kwh": null,
+        "libelle": "> 510 kWh/mois",
+        "prix_mad_kwh": 1.622856,
+        "rang": 6,
+        "regime": "selectif"
+       }
+      }
+     ],
+     "batterie_disponible": true,
+     "batterie_kwh": 10.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": 124990.0,
+     "cout_sans_ttc": 73390.0,
+     "couverture_avec": 0.6613,
+     "couverture_sans": 0.4911,
+     "economie_avec_mad": 21385.93,
+     "economie_sans_mad": 15382.45,
+     "kwc": 10.45,
+     "lignes_avec": [
+      {
+       "designation": "Onduleur hybride Deye 5kW Monophasé",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 3,
+       "role": "onduleur_hybride"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 19,
+       "role": "panneau"
+      },
+      {
+       "designation": "Batterie Dyness 5 kWh",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 2,
+       "role": "batterie"
+      }
+     ],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 3,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 19,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 15.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 3,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 19,
+     "payback_avec_annees": 5.84,
+     "payback_sans_annees": 4.77,
+     "production_annuelle_kwh": 16427.89,
+     "ratio_onduleur_kwc": 1.435,
+     "regle_80_pct_respectee": true,
+     "remplissage": {
+      "moyen": 1.0,
+      "pire_mois": {
+       "charge_jour_kwh": 10.0,
+       "mois": 1,
+       "ratio": 1.0,
+       "surplus_jour_kwh": 15.14
+      }
+     },
+     "residuel_avec_kwh_mois": 544.66,
+     "residuel_kwh_mois": 544.66,
+     "residuel_sans_kwh_mois": 818.41,
+     "stockage_plafond_kwh": 12.02,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 15.0,
+      "capacite_kwh": 15.0,
+      "cout_ttc": 145390.0,
+      "couverture": 0.7374,
+      "economie_mad": 24531.14,
+      "economie_marginale_mad": 3145.21,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 3,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 19,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 3,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 3,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "15 kWh refusé : capacité utile 15.00 kWh au-dessus du plafond de remplissage 12.02 kWh (le surplus quotidien du mois 11, le plus faible de l'année) — la batterie n'y serait chargée qu'à 80.1 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 5.93,
+      "remplissage": {
+       "moyen": 0.9647,
+       "pire_mois": {
+        "charge_jour_kwh": 12.01,
+        "mois": 11,
+        "ratio": 0.801,
+        "surplus_jour_kwh": 12.02
+       }
+      },
+      "residuel_kwh_mois": 422.33,
+      "taux_autoconso": 0.8663,
+      "tranche_apres": {
+       "borne_basse_kwh": 310.0,
+       "borne_haute_kwh": 510.0,
+       "libelle": "310-510 kWh/mois",
+       "prix_mad_kwh": 1.381704,
+       "rang": 5,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 12.02,
+     "stockage_surplus_jour_min_mois": 11,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": 0.7769,
+     "taux_autoconso_sans": 0.577,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [
+      {
+       "capacite_cible_kwh": 5.0,
+       "capacite_kwh": 5.0,
+       "cout_ttc": 105800.0,
+       "couverture": 0.5798,
+       "economie_mad": 18175.26,
+       "economie_marginale_mad": 2679.93,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 20,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 5.82,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 5.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 16.88
+        }
+       },
+       "residuel_kwh_mois": 675.74,
+       "taux_autoconso": 0.6471,
+       "tranche_apres": {
+        "borne_basse_kwh": 510.0,
+        "borne_haute_kwh": null,
+        "libelle": "> 510 kWh/mois",
+        "prix_mad_kwh": 1.622856,
+        "rang": 6,
+        "regime": "selectif"
+       }
+      },
+      {
+       "capacite_cible_kwh": 10.0,
+       "capacite_kwh": 10.0,
+       "cout_ttc": 126200.0,
+       "couverture": 0.6649,
+       "economie_mad": 21500.55,
+       "economie_marginale_mad": 3325.29,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 20,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 5.87,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 10.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 16.88
+        }
+       },
+       "residuel_kwh_mois": 538.87,
+       "taux_autoconso": 0.7421,
+       "tranche_apres": {
+        "borne_basse_kwh": 510.0,
+        "borne_haute_kwh": null,
+        "libelle": "> 510 kWh/mois",
+        "prix_mad_kwh": 1.622856,
+        "rang": 6,
+        "regime": "selectif"
+       }
+      }
+     ],
+     "batterie_disponible": true,
+     "batterie_kwh": 10.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": 126200.0,
+     "cout_sans_ttc": 74600.0,
+     "couverture_avec": 0.6649,
+     "couverture_sans": 0.4947,
+     "economie_avec_mad": 21500.55,
+     "economie_sans_mad": 15495.33,
+     "kwc": 11.0,
+     "lignes_avec": [
+      {
+       "designation": "Onduleur hybride Deye 5kW Monophasé",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 3,
+       "role": "onduleur_hybride"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 20,
+       "role": "panneau"
+      },
+      {
+       "designation": "Batterie Dyness 5 kWh",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 2,
+       "role": "batterie"
+      }
+     ],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 3,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 20,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 15.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 3,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 20,
+     "payback_avec_annees": 5.87,
+     "payback_sans_annees": 4.81,
+     "production_annuelle_kwh": 17292.51,
+     "ratio_onduleur_kwc": 1.364,
+     "regle_80_pct_respectee": true,
+     "remplissage": {
+      "moyen": 1.0,
+      "pire_mois": {
+       "charge_jour_kwh": 10.0,
+       "mois": 1,
+       "ratio": 1.0,
+       "surplus_jour_kwh": 16.88
+      }
+     },
+     "residuel_avec_kwh_mois": 538.87,
+     "residuel_kwh_mois": 538.87,
+     "residuel_sans_kwh_mois": 812.62,
+     "stockage_plafond_kwh": 13.63,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 15.0,
+      "capacite_kwh": 15.0,
+      "cout_ttc": 146600.0,
+      "couverture": 0.7477,
+      "economie_mad": 24860.31,
+      "economie_marginale_mad": 3359.76,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 3,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 20,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 3,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 3,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "15 kWh refusé : capacité utile 15.00 kWh au-dessus du plafond de remplissage 13.63 kWh (le surplus quotidien du mois 11, le plus faible de l'année) — la batterie n'y serait chargée qu'à 90.8 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 5.9,
+      "remplissage": {
+       "moyen": 0.9908,
+       "pire_mois": {
+        "charge_jour_kwh": 13.63,
+        "mois": 11,
+        "ratio": 0.9085,
+        "surplus_jour_kwh": 13.63
+       }
+      },
+      "residuel_kwh_mois": 405.76,
+      "taux_autoconso": 0.8345,
+      "tranche_apres": {
+       "borne_basse_kwh": 310.0,
+       "borne_haute_kwh": 510.0,
+       "libelle": "310-510 kWh/mois",
+       "prix_mad_kwh": 1.381704,
+       "rang": 5,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 13.63,
+     "stockage_surplus_jour_min_mois": 11,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": 0.7421,
+     "taux_autoconso_sans": 0.5522,
+     "tranche_apres": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [
+      {
+       "capacite_cible_kwh": 5.0,
+       "capacite_kwh": 5.0,
+       "cout_ttc": 107010.0,
+       "couverture": 0.5829,
+       "economie_mad": 18274.32,
+       "economie_marginale_mad": 2682.36,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 21,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 5.86,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 5.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 18.63
+        }
+       },
+       "residuel_kwh_mois": 670.78,
+       "taux_autoconso": 0.6196,
+       "tranche_apres": {
+        "borne_basse_kwh": 510.0,
+        "borne_haute_kwh": null,
+        "libelle": "> 510 kWh/mois",
+        "prix_mad_kwh": 1.622856,
+        "rang": 6,
+        "regime": "selectif"
+       }
+      },
+      {
+       "capacite_cible_kwh": 10.0,
+       "capacite_kwh": 10.0,
+       "cout_ttc": 127410.0,
+       "couverture": 0.668,
+       "economie_mad": 21598.73,
+       "economie_marginale_mad": 3324.41,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 21,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 5.9,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 10.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 18.63
+        }
+       },
+       "residuel_kwh_mois": 533.91,
+       "taux_autoconso": 0.7101,
+       "tranche_apres": {
+        "borne_basse_kwh": 510.0,
+        "borne_haute_kwh": null,
+        "libelle": "> 510 kWh/mois",
+        "prix_mad_kwh": 1.622856,
+        "rang": 6,
+        "regime": "selectif"
+       }
+      },
+      {
+       "capacite_cible_kwh": 15.0,
+       "capacite_kwh": 15.0,
+       "cout_ttc": 147810.0,
+       "couverture": 0.7531,
+       "economie_mad": 25203.54,
+       "economie_marginale_mad": 3604.81,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 21,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 5.86,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 15.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 18.63
+        }
+       },
+       "residuel_kwh_mois": 397.03,
+       "taux_autoconso": 0.8005,
+       "tranche_apres": {
+        "borne_basse_kwh": 310.0,
+        "borne_haute_kwh": 510.0,
+        "libelle": "310-510 kWh/mois",
+        "prix_mad_kwh": 1.381704,
+        "rang": 5,
+        "regime": "selectif"
+       }
+      }
+     ],
+     "batterie_disponible": true,
+     "batterie_kwh": 15.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": 147810.0,
+     "cout_sans_ttc": 75810.0,
+     "couverture_avec": 0.7531,
+     "couverture_sans": 0.4978,
+     "economie_avec_mad": 25203.54,
+     "economie_sans_mad": 15591.96,
+     "kwc": 11.55,
+     "lignes_avec": [
+      {
+       "designation": "Onduleur hybride Deye 5kW Monophasé",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 3,
+       "role": "onduleur_hybride"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 21,
+       "role": "panneau"
+      },
+      {
+       "designation": "Batterie Dyness 5 kWh",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 3,
+       "role": "batterie"
+      }
+     ],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 3,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 21,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 15.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 3,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 21,
+     "payback_avec_annees": 5.86,
+     "payback_sans_annees": 4.86,
+     "production_annuelle_kwh": 18157.14,
+     "ratio_onduleur_kwc": 1.299,
+     "regle_80_pct_respectee": true,
+     "remplissage": {
+      "moyen": 1.0,
+      "pire_mois": {
+       "charge_jour_kwh": 15.0,
+       "mois": 1,
+       "ratio": 1.0,
+       "surplus_jour_kwh": 18.63
+      }
+     },
+     "residuel_avec_kwh_mois": 397.03,
+     "residuel_kwh_mois": 397.03,
+     "residuel_sans_kwh_mois": 807.66,
+     "stockage_plafond_kwh": 15.24,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 20.0,
+      "capacite_kwh": 20.0,
+      "cout_ttc": 168210.0,
+      "couverture": 0.8207,
+      "economie_mad": 27644.91,
+      "economie_marginale_mad": 2441.37,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 3,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 21,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 4,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 4,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "20 kWh refusé : capacité utile 20.00 kWh au-dessus du plafond de remplissage 15.24 kWh (le surplus quotidien du mois 11, le plus faible de l'année) — la batterie n'y serait chargée qu'à 76.2 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 6.08,
+      "remplissage": {
+       "moyen": 0.9487,
+       "pire_mois": {
+        "charge_jour_kwh": 15.24,
+        "mois": 11,
+        "ratio": 0.762,
+        "surplus_jour_kwh": 15.24
+       }
+      },
+      "residuel_kwh_mois": 288.42,
+      "taux_autoconso": 0.8723,
+      "tranche_apres": {
+       "borne_basse_kwh": 210.0,
+       "borne_haute_kwh": 310.0,
+       "libelle": "210-310 kWh/mois",
+       "prix_mad_kwh": 1.187388,
+       "rang": 4,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 15.24,
+     "stockage_surplus_jour_min_mois": 11,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": 0.8005,
+     "taux_autoconso_sans": 0.5291,
+     "tranche_apres": {
+      "borne_basse_kwh": 310.0,
+      "borne_haute_kwh": 510.0,
+      "libelle": "310-510 kWh/mois",
+      "prix_mad_kwh": 1.381704,
+      "rang": 5,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": {
+      "borne_basse_kwh": 310.0,
+      "borne_haute_kwh": 510.0,
+      "libelle": "310-510 kWh/mois",
+      "prix_mad_kwh": 1.381704,
+      "rang": 5,
+      "regime": "selectif"
+     },
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    },
+    {
+     "avertissements": [],
+     "avertissements_avec": [],
+     "avertissements_sans": [],
+     "balayage_stockage": [
+      {
+       "capacite_cible_kwh": 5.0,
+       "capacite_kwh": 5.0,
+       "cout_ttc": 108220.0,
+       "couverture": 0.5858,
+       "economie_mad": 18366.9,
+       "economie_marginale_mad": 2684.79,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 22,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 1,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 5.89,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 5.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 20.37
+        }
+       },
+       "residuel_kwh_mois": 666.15,
+       "taux_autoconso": 0.5944,
+       "tranche_apres": {
+        "borne_basse_kwh": 510.0,
+        "borne_haute_kwh": null,
+        "libelle": "> 510 kWh/mois",
+        "prix_mad_kwh": 1.622856,
+        "rang": 6,
+        "regime": "selectif"
+       }
+      },
+      {
+       "capacite_cible_kwh": 10.0,
+       "capacite_kwh": 10.0,
+       "cout_ttc": 128620.0,
+       "couverture": 0.6709,
+       "economie_mad": 21690.83,
+       "economie_marginale_mad": 3323.93,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 22,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 2,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 5.93,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 10.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 20.37
+        }
+       },
+       "residuel_kwh_mois": 529.28,
+       "taux_autoconso": 0.6807,
+       "tranche_apres": {
+        "borne_basse_kwh": 510.0,
+        "borne_haute_kwh": null,
+        "libelle": "> 510 kWh/mois",
+        "prix_mad_kwh": 1.622856,
+        "rang": 6,
+        "regime": "selectif"
+       }
+      },
+      {
+       "capacite_cible_kwh": 15.0,
+       "capacite_kwh": 15.0,
+       "cout_ttc": 149020.0,
+       "couverture": 0.756,
+       "economie_mad": 25289.76,
+       "economie_marginale_mad": 3598.93,
+       "lignes": [
+        {
+         "designation": "Onduleur hybride Deye 5kW Monophasé",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "onduleur_hybride"
+        },
+        {
+         "designation": "Panneau Jinko 550W",
+         "prix_unitaire_ht": 1100.0,
+         "quantite": 22,
+         "role": "panneau"
+        },
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "batterie"
+        }
+       ],
+       "lignes_batterie": [
+        {
+         "designation": "Batterie Dyness 5 kWh",
+         "prix_unitaire_ht": 17000.0,
+         "quantite": 3,
+         "role": "batterie"
+        }
+       ],
+       "payback_annees": 5.89,
+       "remplissage": {
+        "moyen": 1.0,
+        "pire_mois": {
+         "charge_jour_kwh": 15.0,
+         "mois": 1,
+         "ratio": 1.0,
+         "surplus_jour_kwh": 20.37
+        }
+       },
+       "residuel_kwh_mois": 392.4,
+       "taux_autoconso": 0.7671,
+       "tranche_apres": {
+        "borne_basse_kwh": 310.0,
+        "borne_haute_kwh": 510.0,
+        "libelle": "310-510 kWh/mois",
+        "prix_mad_kwh": 1.381704,
+        "rang": 5,
+        "regime": "selectif"
+       }
+      }
+     ],
+     "batterie_disponible": true,
+     "batterie_kwh": 15.0,
+     "composable": true,
+     "consommation_annuelle_kwh": 19299.6,
+     "cout_avec_ttc": 149020.0,
+     "cout_sans_ttc": 77020.0,
+     "couverture_avec": 0.756,
+     "couverture_sans": 0.5007,
+     "economie_avec_mad": 25289.76,
+     "economie_sans_mad": 15682.11,
+     "kwc": 12.1,
+     "lignes_avec": [
+      {
+       "designation": "Onduleur hybride Deye 5kW Monophasé",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 3,
+       "role": "onduleur_hybride"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 22,
+       "role": "panneau"
+      },
+      {
+       "designation": "Batterie Dyness 5 kWh",
+       "prix_unitaire_ht": 17000.0,
+       "quantite": 3,
+       "role": "batterie"
+      }
+     ],
+     "lignes_sans": [
+      {
+       "designation": "Onduleur réseau Huawei 5kW Monophasé",
+       "prix_unitaire_ht": 14000.0,
+       "quantite": 3,
+       "role": "onduleur_reseau"
+      },
+      {
+       "designation": "Panneau Jinko 550W",
+       "prix_unitaire_ht": 1100.0,
+       "quantite": 22,
+       "role": "panneau"
+      }
+     ],
+     "onduleur": "Onduleur réseau Huawei 5kW Monophasé",
+     "onduleur_kw": 15.0,
+     "onduleur_kw_unitaire": 5.0,
+     "onduleur_quantite": 3,
+     "onduleur_triphase": false,
+     "panel_watt": 550.0,
+     "panneaux": 22,
+     "payback_avec_annees": 5.89,
+     "payback_sans_annees": 4.91,
+     "production_annuelle_kwh": 19021.76,
+     "ratio_onduleur_kwc": 1.24,
+     "regle_80_pct_respectee": true,
+     "remplissage": {
+      "moyen": 1.0,
+      "pire_mois": {
+       "charge_jour_kwh": 15.0,
+       "mois": 1,
+       "ratio": 1.0,
+       "surplus_jour_kwh": 20.37
+      }
+     },
+     "residuel_avec_kwh_mois": 392.4,
+     "residuel_kwh_mois": 392.4,
+     "residuel_sans_kwh_mois": 803.03,
+     "stockage_plafond_kwh": 16.85,
+     "stockage_plafond_motif": "remplissage_quotidien",
+     "stockage_refuse": {
+      "capacite_cible_kwh": 20.0,
+      "capacite_kwh": 20.0,
+      "cout_ttc": 169420.0,
+      "couverture": 0.833,
+      "economie_mad": 28006.44,
+      "economie_marginale_mad": 2716.68,
+      "lignes": [
+       {
+        "designation": "Onduleur hybride Deye 5kW Monophasé",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 3,
+        "role": "onduleur_hybride"
+       },
+       {
+        "designation": "Panneau Jinko 550W",
+        "prix_unitaire_ht": 1100.0,
+        "quantite": 22,
+        "role": "panneau"
+       },
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 4,
+        "role": "batterie"
+       }
+      ],
+      "lignes_batterie": [
+       {
+        "designation": "Batterie Dyness 5 kWh",
+        "prix_unitaire_ht": 17000.0,
+        "quantite": 4,
+        "role": "batterie"
+       }
+      ],
+      "motif_refus": "20 kWh refusé : capacité utile 20.00 kWh au-dessus du plafond de remplissage 16.85 kWh (le surplus quotidien du mois 11, le plus faible de l'année) — la batterie n'y serait chargée qu'à 84.3 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+      "payback_annees": 6.05,
+      "remplissage": {
+       "moyen": 0.9761,
+       "pire_mois": {
+        "charge_jour_kwh": 16.85,
+        "mois": 11,
+        "ratio": 0.8427,
+        "surplus_jour_kwh": 16.85
+       }
+      },
+      "residuel_kwh_mois": 268.62,
+      "taux_autoconso": 0.8451,
+      "tranche_apres": {
+       "borne_basse_kwh": 210.0,
+       "borne_haute_kwh": 310.0,
+       "libelle": "210-310 kWh/mois",
+       "prix_mad_kwh": 1.187388,
+       "rang": 4,
+       "regime": "selectif"
+      }
+     },
+     "stockage_surplus_jour_min_kwh": 16.85,
+     "stockage_surplus_jour_min_mois": 11,
+     "stockage_tronque": false,
+     "taux_autoconso_avec": 0.7671,
+     "taux_autoconso_sans": 0.508,
+     "tranche_apres": {
+      "borne_basse_kwh": 310.0,
+      "borne_haute_kwh": 510.0,
+      "libelle": "310-510 kWh/mois",
+      "prix_mad_kwh": 1.381704,
+      "rang": 5,
+      "regime": "selectif"
+     },
+     "tranche_apres_avec": {
+      "borne_basse_kwh": 310.0,
+      "borne_haute_kwh": 510.0,
+      "libelle": "310-510 kWh/mois",
+      "prix_mad_kwh": 1.381704,
+      "rang": 5,
+      "regime": "selectif"
+     },
+     "tranche_apres_sans": {
+      "borne_basse_kwh": 510.0,
+      "borne_haute_kwh": null,
+      "libelle": "> 510 kWh/mois",
+      "prix_mad_kwh": 1.622856,
+      "rang": 6,
+      "regime": "selectif"
+     },
+     "verdicts_bloquants_avec": [],
+     "verdicts_bloquants_sans": []
+    }
+   ]
+  },
+  "etude_horaire": {
+   "_empreinte_entrees": "<empreinte>",
+   "annuel": {
+    "autoconsomme_avec_kwh": 12677.73,
+    "autoconsomme_sans_kwh": 9392.73,
+    "consommation_kwh": 19299.6,
+    "couverture_avec": 0.6569,
+    "couverture_sans": 0.4867,
+    "economie_avec_mad": 21244.35,
+    "economie_sans_mad": 15243.05,
+    "facture_apres_avec_mad": 11755.35,
+    "facture_apres_sans_mad": 17756.66,
+    "facture_avant_mad": 32999.7,
+    "import_sans_kwh": 9906.87,
+    "production_kwh": 15563.26,
+    "surplus_sans_kwh": 6170.53,
+    "taux_autoconso_avec": 0.8146,
+    "taux_autoconso_sans": 0.6035
+   },
+   "avertissements": [],
+   "bandeau_profil": "Profil supposé, à confirmer",
+   "batterie_kwh_utile": 10.0,
+   "detail_consommation": {
+    "charges_fixes_mad": 39.94,
+    "charges_fixes_source": "factures SRM Casablanca-Settat du fondateur (08/05/2026, 20/12/2025, 20/01/2026) — location du compteur 18,28 HT + entretien du branchement 15,00 HT ; montants identiques sur les trois relevés",
+    "distributeur": "srm_casablanca",
+    "methode": "inversion_bareme_tranches",
+    "millesime": 2027,
+    "tppan_source": "art. 16 dahir 1-96-77 (BO 4391 bis, relayé HACA) ; barème progressif, bornes proratisées aux jours et montant TTC VÉRIFIÉS sur la facture SRM du 08/05/2026 (56,80 MAD à 359 kWh sur 30 jours) ; seuil d'exonération retenu à 50 kWh/mois (celui du texte de 1996) — une page de régie annonce 200 kWh sans texte modificatif localisable, et aucune facture disponible ne départage : on retient la lecture prouvée, qui est aussi celle qui MINORE l'économie annoncée"
+   },
+   "equipements_actifs": [],
+   "inclinaison_deg": 20,
+   "inclinaison_source": "supposee",
+   "kwc": 9.9,
+   "mois": [
+    {
+     "autoconsomme_avec_kwh": 890.13,
+     "autoconsomme_sans_kwh": 611.13,
+     "consommation_kwh": 1392.6,
+     "couverture_avec": 0.6392,
+     "couverture_sans": 0.4388,
+     "economie_avec_mad": 1580.74,
+     "economie_sans_mad": 991.78,
+     "facture_apres_avec_mad": 819.19,
+     "facture_apres_sans_mad": 1408.14,
+     "facture_avant_mad": 2399.93,
+     "import_sans_kwh": 781.47,
+     "jours": 31,
+     "mois": 1,
+     "production_kwh": 1026.28,
+     "saison": "hiver",
+     "surplus_sans_kwh": 415.15,
+     "taux_autoconso_avec": 0.8673,
+     "taux_autoconso_sans": 0.5955
+    },
+    {
+     "autoconsomme_avec_kwh": 744.32,
+     "autoconsomme_sans_kwh": 492.32,
+     "consommation_kwh": 1392.6,
+     "couverture_avec": 0.5345,
+     "couverture_sans": 0.3535,
+     "economie_avec_mad": 1207.93,
+     "economie_sans_mad": 798.97,
+     "facture_apres_avec_mad": 1191.99,
+     "facture_apres_sans_mad": 1600.95,
+     "facture_avant_mad": 2399.93,
+     "import_sans_kwh": 900.28,
+     "jours": 28,
+     "mois": 2,
+     "production_kwh": 1048.29,
+     "saison": "hiver",
+     "surplus_sans_kwh": 555.97,
+     "taux_autoconso_avec": 0.71,
+     "taux_autoconso_sans": 0.4696
+    },
+    {
+     "autoconsomme_avec_kwh": 954.37,
+     "autoconsomme_sans_kwh": 675.37,
+     "consommation_kwh": 1392.6,
+     "couverture_avec": 0.6853,
+     "couverture_sans": 0.485,
+     "economie_avec_mad": 1682.33,
+     "economie_sans_mad": 1096.02,
+     "facture_apres_avec_mad": 717.59,
+     "facture_apres_sans_mad": 1303.9,
+     "facture_avant_mad": 2399.93,
+     "import_sans_kwh": 717.23,
+     "jours": 31,
+     "mois": 3,
+     "production_kwh": 1317.76,
+     "saison": "mi_saison",
+     "surplus_sans_kwh": 642.39,
+     "taux_autoconso_avec": 0.7242,
+     "taux_autoconso_sans": 0.5125
+    },
+    {
+     "autoconsomme_avec_kwh": 998.43,
+     "autoconsomme_sans_kwh": 728.43,
+     "consommation_kwh": 1392.6,
+     "couverture_avec": 0.717,
+     "couverture_sans": 0.5231,
+     "economie_avec_mad": 1751.53,
+     "economie_sans_mad": 1182.14,
+     "facture_apres_avec_mad": 648.4,
+     "facture_apres_sans_mad": 1217.79,
+     "facture_avant_mad": 2399.93,
+     "import_sans_kwh": 664.17,
+     "jours": 30,
+     "mois": 4,
+     "production_kwh": 1432.41,
+     "saison": "mi_saison",
+     "surplus_sans_kwh": 703.98,
+     "taux_autoconso_avec": 0.697,
+     "taux_autoconso_sans": 0.5085
+    },
+    {
+     "autoconsomme_avec_kwh": 1202.89,
+     "autoconsomme_sans_kwh": 923.89,
+     "consommation_kwh": 1824.0,
+     "couverture_avec": 0.6595,
+     "couverture_sans": 0.5065,
+     "economie_avec_mad": 1952.12,
+     "economie_sans_mad": 1499.35,
+     "facture_apres_avec_mad": 1147.9,
+     "facture_apres_sans_mad": 1600.68,
+     "facture_avant_mad": 3100.03,
+     "import_sans_kwh": 900.11,
+     "jours": 31,
+     "mois": 5,
+     "production_kwh": 1521.84,
+     "saison": "mi_saison",
+     "surplus_sans_kwh": 597.94,
+     "taux_autoconso_avec": 0.7904,
+     "taux_autoconso_sans": 0.6071
+    },
+    {
+     "autoconsomme_avec_kwh": 1222.74,
+     "autoconsomme_sans_kwh": 952.74,
+     "consommation_kwh": 1824.0,
+     "couverture_avec": 0.6704,
+     "couverture_sans": 0.5223,
+     "economie_avec_mad": 1984.33,
+     "economie_sans_mad": 1546.16,
+     "facture_apres_avec_mad": 1115.69,
+     "facture_apres_sans_mad": 1553.87,
+     "facture_avant_mad": 3100.03,
+     "import_sans_kwh": 871.26,
+     "jours": 30,
+     "mois": 6,
+     "production_kwh": 1504.8,
+     "saison": "ete",
+     "surplus_sans_kwh": 552.06,
+     "taux_autoconso_avec": 0.8126,
+     "taux_autoconso_sans": 0.6331
+    },
+    {
+     "autoconsomme_avec_kwh": 1245.36,
+     "autoconsomme_sans_kwh": 966.36,
+     "consommation_kwh": 1824.0,
+     "couverture_avec": 0.6828,
+     "couverture_sans": 0.5298,
+     "economie_avec_mad": 2021.04,
+     "economie_sans_mad": 1568.27,
+     "facture_apres_avec_mad": 1078.98,
+     "facture_apres_sans_mad": 1531.76,
+     "facture_avant_mad": 3100.03,
+     "import_sans_kwh": 857.64,
+     "jours": 31,
+     "mois": 7,
+     "production_kwh": 1597.63,
+     "saison": "ete",
+     "surplus_sans_kwh": 631.27,
+     "taux_autoconso_avec": 0.7795,
+     "taux_autoconso_sans": 0.6049
+    },
+    {
+     "autoconsomme_avec_kwh": 1238.2,
+     "autoconsomme_sans_kwh": 959.2,
+     "consommation_kwh": 1824.0,
+     "couverture_avec": 0.6788,
+     "couverture_sans": 0.5259,
+     "economie_avec_mad": 2009.42,
+     "economie_sans_mad": 1556.65,
+     "facture_apres_avec_mad": 1090.6,
+     "facture_apres_sans_mad": 1543.38,
+     "facture_avant_mad": 3100.03,
+     "import_sans_kwh": 864.8,
+     "jours": 31,
+     "mois": 8,
+     "production_kwh": 1548.91,
+     "saison": "ete",
+     "surplus_sans_kwh": 589.71,
+     "taux_autoconso_avec": 0.7994,
+     "taux_autoconso_sans": 0.6193
+    },
+    {
+     "autoconsomme_avec_kwh": 1173.36,
+     "autoconsomme_sans_kwh": 903.36,
+     "consommation_kwh": 1824.0,
+     "couverture_avec": 0.6433,
+     "couverture_sans": 0.4953,
+     "economie_avec_mad": 1904.19,
+     "economie_sans_mad": 1466.02,
+     "facture_apres_avec_mad": 1195.83,
+     "facture_apres_sans_mad": 1634.0,
+     "facture_avant_mad": 3100.03,
+     "import_sans_kwh": 920.64,
+     "jours": 30,
+     "mois": 9,
+     "production_kwh": 1359.02,
+     "saison": "mi_saison",
+     "surplus_sans_kwh": 455.66,
+     "taux_autoconso_avec": 0.8634,
+     "taux_autoconso_sans": 0.6647
+    },
+    {
+     "autoconsomme_avec_kwh": 1165.29,
+     "autoconsomme_sans_kwh": 886.29,
+     "consommation_kwh": 1824.0,
+     "couverture_avec": 0.6389,
+     "couverture_sans": 0.4859,
+     "economie_avec_mad": 1891.1,
+     "economie_sans_mad": 1438.32,
+     "facture_apres_avec_mad": 1208.93,
+     "facture_apres_sans_mad": 1661.7,
+     "facture_avant_mad": 3100.03,
+     "import_sans_kwh": 937.71,
+     "jours": 31,
+     "mois": 10,
+     "production_kwh": 1223.46,
+     "saison": "mi_saison",
+     "surplus_sans_kwh": 337.17,
+     "taux_autoconso_avec": 0.9525,
+     "taux_autoconso_sans": 0.7244
+    },
+    {
+     "autoconsomme_avec_kwh": 954.54,
+     "autoconsomme_sans_kwh": 684.54,
+     "consommation_kwh": 1392.6,
+     "couverture_avec": 0.6854,
+     "couverture_sans": 0.4916,
+     "economie_avec_mad": 1682.11,
+     "economie_sans_mad": 1110.91,
+     "facture_apres_avec_mad": 717.82,
+     "facture_apres_sans_mad": 1289.02,
+     "facture_avant_mad": 2399.93,
+     "import_sans_kwh": 708.06,
+     "jours": 30,
+     "mois": 11,
+     "production_kwh": 996.63,
+     "saison": "mi_saison",
+     "surplus_sans_kwh": 312.09,
+     "taux_autoconso_avec": 0.9578,
+     "taux_autoconso_sans": 0.6869
+    },
+    {
+     "autoconsomme_avec_kwh": 888.09,
+     "autoconsomme_sans_kwh": 609.09,
+     "consommation_kwh": 1392.6,
+     "couverture_avec": 0.6377,
+     "couverture_sans": 0.4374,
+     "economie_avec_mad": 1577.5,
+     "economie_sans_mad": 988.46,
+     "facture_apres_avec_mad": 822.42,
+     "facture_apres_sans_mad": 1411.46,
+     "facture_avant_mad": 2399.93,
+     "import_sans_kwh": 783.51,
+     "jours": 31,
+     "mois": 12,
+     "production_kwh": 986.22,
+     "saison": "hiver",
+     "surplus_sans_kwh": 377.14,
+     "taux_autoconso_avec": 0.9005,
+     "taux_autoconso_sans": 0.6176
+    }
+   ],
+   "occupation": "presence_jour",
+   "occupation_source": "defaut_residentiel_fondateur",
+   "part_non_solarisable": {
+    "libelle": "Location du compteur et entretien du branchement : non solarisables, ils restent sur chaque facture, avant comme après les panneaux.",
+    "montant_mad_mois": 39.94,
+    "source": "factures SRM Casablanca-Settat du fondateur (08/05/2026, 20/12/2025, 20/01/2026) — location du compteur 18,28 HT + entretien du branchement 15,00 HT ; montants identiques sur les trois relevés"
+   },
+   "profil_suppose": true,
+   "saisons": {
+    "ete": {
+     "autoconsomme_avec_kwh": 3706.31,
+     "autoconsomme_sans_kwh": 2878.31,
+     "consommation_kwh": 5472.0,
+     "couverture_avec": 0.6773,
+     "couverture_sans": 0.526,
+     "economie_avec_mad": 6014.8,
+     "economie_sans_mad": 4671.07,
+     "facture_apres_avec_mad": 3285.28,
+     "facture_apres_sans_mad": 4629.0,
+     "facture_avant_mad": 9300.08,
+     "import_sans_kwh": 2593.69,
+     "production_kwh": 4651.34,
+     "surplus_sans_kwh": 1773.04,
+     "taux_autoconso_avec": 0.7968,
+     "taux_autoconso_sans": 0.6188
+    },
+    "hiver": {
+     "autoconsomme_avec_kwh": 2522.55,
+     "autoconsomme_sans_kwh": 1712.55,
+     "consommation_kwh": 4177.8,
+     "couverture_avec": 0.6038,
+     "couverture_sans": 0.4099,
+     "economie_avec_mad": 4366.17,
+     "economie_sans_mad": 2779.22,
+     "facture_apres_avec_mad": 2833.61,
+     "facture_apres_sans_mad": 4420.56,
+     "facture_avant_mad": 7199.78,
+     "import_sans_kwh": 2465.25,
+     "production_kwh": 3060.8,
+     "surplus_sans_kwh": 1348.26,
+     "taux_autoconso_avec": 0.8241,
+     "taux_autoconso_sans": 0.5595
+    },
+    "mi_saison": {
+     "autoconsomme_avec_kwh": 6448.88,
+     "autoconsomme_sans_kwh": 4801.88,
+     "consommation_kwh": 9649.8,
+     "couverture_avec": 0.6683,
+     "couverture_sans": 0.4976,
+     "economie_avec_mad": 10863.38,
+     "economie_sans_mad": 7792.76,
+     "facture_apres_avec_mad": 5636.47,
+     "facture_apres_sans_mad": 8707.09,
+     "facture_avant_mad": 16499.85,
+     "import_sans_kwh": 4847.92,
+     "production_kwh": 7851.11,
+     "surplus_sans_kwh": 3049.24,
+     "taux_autoconso_avec": 0.8214,
+     "taux_autoconso_sans": 0.6116
+    }
+   },
+   "source_consommation": "facture_hiver_ete",
+   "source_productible": "pvgis_ville:casablanca",
+   "source_production": "pvgis_ville:casablanca",
+   "version": 1
+  },
+  "etude_horaire_sans": {
+   "_empreinte_entrees": "<empreinte>",
+   "annuel": {
+    "autoconsomme_avec_kwh": 9401.53,
+    "autoconsomme_sans_kwh": 8418.04,
+    "consommation_kwh": 19299.6,
+    "couverture_avec": 0.4871,
+    "couverture_sans": 0.4362,
+    "economie_avec_mad": 15264.75,
+    "economie_sans_mad": 13661.26,
+    "facture_apres_avec_mad": 17734.95,
+    "facture_apres_sans_mad": 19338.44,
+    "facture_avant_mad": 32999.7,
+    "import_sans_kwh": 10881.56,
+    "production_kwh": 9510.88,
+    "surplus_sans_kwh": 1092.84,
+    "taux_autoconso_avec": 0.9885,
+    "taux_autoconso_sans": 0.8851
+   },
+   "avertissements": [],
+   "bandeau_profil": "Profil supposé, à confirmer",
+   "batterie_kwh_utile": 10.0,
+   "detail_consommation": {
+    "charges_fixes_mad": 39.94,
+    "charges_fixes_source": "factures SRM Casablanca-Settat du fondateur (08/05/2026, 20/12/2025, 20/01/2026) — location du compteur 18,28 HT + entretien du branchement 15,00 HT ; montants identiques sur les trois relevés",
+    "distributeur": "srm_casablanca",
+    "methode": "inversion_bareme_tranches",
+    "millesime": 2027,
+    "tppan_source": "art. 16 dahir 1-96-77 (BO 4391 bis, relayé HACA) ; barème progressif, bornes proratisées aux jours et montant TTC VÉRIFIÉS sur la facture SRM du 08/05/2026 (56,80 MAD à 359 kWh sur 30 jours) ; seuil d'exonération retenu à 50 kWh/mois (celui du texte de 1996) — une page de régie annonce 200 kWh sans texte modificatif localisable, et aucune facture disponible ne départage : on retient la lecture prouvée, qui est aussi celle qui MINORE l'économie annoncée"
+   },
+   "equipements_actifs": [],
+   "inclinaison_deg": 20,
+   "inclinaison_source": "supposee",
+   "kwc": 6.05,
+   "mois": [
+    {
+     "autoconsomme_avec_kwh": 620.54,
+     "autoconsomme_sans_kwh": 560.82,
+     "consommation_kwh": 1392.6,
+     "couverture_avec": 0.4456,
+     "couverture_sans": 0.4027,
+     "economie_avec_mad": 1007.05,
+     "economie_sans_mad": 910.13,
+     "facture_apres_avec_mad": 1392.88,
+     "facture_apres_sans_mad": 1489.79,
+     "facture_avant_mad": 2399.93,
+     "import_sans_kwh": 831.78,
+     "jours": 31,
+     "mois": 1,
+     "production_kwh": 627.17,
+     "saison": "hiver",
+     "surplus_sans_kwh": 66.35,
+     "taux_autoconso_avec": 0.9894,
+     "taux_autoconso_sans": 0.8942
+    },
+    {
+     "autoconsomme_avec_kwh": 623.53,
+     "autoconsomme_sans_kwh": 469.48,
+     "consommation_kwh": 1392.6,
+     "couverture_avec": 0.4477,
+     "couverture_sans": 0.3371,
+     "economie_avec_mad": 1011.89,
+     "economie_sans_mad": 761.89,
+     "facture_apres_avec_mad": 1388.03,
+     "facture_apres_sans_mad": 1638.03,
+     "facture_avant_mad": 2399.93,
+     "import_sans_kwh": 923.12,
+     "jours": 28,
+     "mois": 2,
+     "production_kwh": 640.62,
+     "saison": "hiver",
+     "surplus_sans_kwh": 171.15,
+     "taux_autoconso_avec": 0.9733,
+     "taux_autoconso_sans": 0.7328
+    },
+    {
+     "autoconsomme_avec_kwh": 786.76,
+     "autoconsomme_sans_kwh": 620.0,
+     "consommation_kwh": 1392.6,
+     "couverture_avec": 0.565,
+     "couverture_sans": 0.4452,
+     "economie_avec_mad": 1276.8,
+     "economie_sans_mad": 1006.17,
+     "facture_apres_avec_mad": 1123.13,
+     "facture_apres_sans_mad": 1393.75,
+     "facture_avant_mad": 2399.93,
+     "import_sans_kwh": 772.6,
+     "jours": 31,
+     "mois": 3,
+     "production_kwh": 805.3,
+     "saison": "mi_saison",
+     "surplus_sans_kwh": 185.3,
+     "taux_autoconso_avec": 0.977,
+     "taux_autoconso_sans": 0.7699
+    },
+    {
+     "autoconsomme_avec_kwh": 854.72,
+     "autoconsomme_sans_kwh": 669.24,
+     "consommation_kwh": 1392.6,
+     "couverture_avec": 0.6138,
+     "couverture_sans": 0.4806,
+     "economie_avec_mad": 1394.52,
+     "economie_sans_mad": 1086.08,
+     "facture_apres_avec_mad": 1005.41,
+     "facture_apres_sans_mad": 1313.85,
+     "facture_avant_mad": 2399.93,
+     "import_sans_kwh": 723.36,
+     "jours": 30,
+     "mois": 4,
+     "production_kwh": 875.36,
+     "saison": "mi_saison",
+     "surplus_sans_kwh": 206.12,
+     "taux_autoconso_avec": 0.9764,
+     "taux_autoconso_sans": 0.7645
+    },
+    {
+     "autoconsomme_avec_kwh": 920.33,
+     "autoconsomme_sans_kwh": 833.44,
+     "consommation_kwh": 1824.0,
+     "couverture_avec": 0.5046,
+     "couverture_sans": 0.4569,
+     "economie_avec_mad": 1493.56,
+     "economie_sans_mad": 1352.54,
+     "facture_apres_avec_mad": 1606.46,
+     "facture_apres_sans_mad": 1747.48,
+     "facture_avant_mad": 3100.03,
+     "import_sans_kwh": 990.56,
+     "jours": 31,
+     "mois": 5,
+     "production_kwh": 930.01,
+     "saison": "mi_saison",
+     "surplus_sans_kwh": 96.58,
+     "taux_autoconso_avec": 0.9896,
+     "taux_autoconso_sans": 0.8962
+    },
+    {
+     "autoconsomme_avec_kwh": 912.46,
+     "autoconsomme_sans_kwh": 848.13,
+     "consommation_kwh": 1824.0,
+     "couverture_avec": 0.5003,
+     "couverture_sans": 0.465,
+     "economie_avec_mad": 1480.8,
+     "economie_sans_mad": 1376.39,
+     "facture_apres_avec_mad": 1619.23,
+     "facture_apres_sans_mad": 1723.63,
+     "facture_avant_mad": 3100.03,
+     "import_sans_kwh": 975.87,
+     "jours": 30,
+     "mois": 6,
+     "production_kwh": 919.6,
+     "saison": "ete",
+     "surplus_sans_kwh": 71.47,
+     "taux_autoconso_avec": 0.9922,
+     "taux_autoconso_sans": 0.9223
+    },
+    {
+     "autoconsomme_avec_kwh": 965.21,
+     "autoconsomme_sans_kwh": 865.06,
+     "consommation_kwh": 1824.0,
+     "couverture_avec": 0.5292,
+     "couverture_sans": 0.4743,
+     "economie_avec_mad": 1566.4,
+     "economie_sans_mad": 1403.86,
+     "facture_apres_avec_mad": 1533.63,
+     "facture_apres_sans_mad": 1696.17,
+     "facture_avant_mad": 3100.03,
+     "import_sans_kwh": 958.94,
+     "jours": 31,
+     "mois": 7,
+     "production_kwh": 976.33,
+     "saison": "ete",
+     "surplus_sans_kwh": 111.27,
+     "taux_autoconso_avec": 0.9886,
+     "taux_autoconso_sans": 0.886
+    },
+    {
+     "autoconsomme_avec_kwh": 937.51,
+     "autoconsomme_sans_kwh": 856.16,
+     "consommation_kwh": 1824.0,
+     "couverture_avec": 0.514,
+     "couverture_sans": 0.4694,
+     "economie_avec_mad": 1521.45,
+     "economie_sans_mad": 1389.42,
+     "facture_apres_avec_mad": 1578.58,
+     "facture_apres_sans_mad": 1710.6,
+     "facture_avant_mad": 3100.03,
+     "import_sans_kwh": 967.84,
+     "jours": 31,
+     "mois": 8,
+     "production_kwh": 946.56,
+     "saison": "ete",
+     "surplus_sans_kwh": 90.4,
+     "taux_autoconso_avec": 0.9904,
+     "taux_autoconso_sans": 0.9045
+    },
+    {
+     "autoconsomme_avec_kwh": 827.4,
+     "autoconsomme_sans_kwh": 799.65,
+     "consommation_kwh": 1824.0,
+     "couverture_avec": 0.4536,
+     "couverture_sans": 0.4384,
+     "economie_avec_mad": 1342.75,
+     "economie_sans_mad": 1297.72,
+     "facture_apres_avec_mad": 1757.27,
+     "facture_apres_sans_mad": 1802.31,
+     "facture_avant_mad": 3100.03,
+     "import_sans_kwh": 1024.35,
+     "jours": 30,
+     "mois": 9,
+     "production_kwh": 830.51,
+     "saison": "mi_saison",
+     "surplus_sans_kwh": 30.86,
+     "taux_autoconso_avec": 0.9963,
+     "taux_autoconso_sans": 0.9628
+    },
+    {
+     "autoconsomme_avec_kwh": 747.14,
+     "autoconsomme_sans_kwh": 742.64,
+     "consommation_kwh": 1824.0,
+     "couverture_avec": 0.4096,
+     "couverture_sans": 0.4071,
+     "economie_avec_mad": 1212.5,
+     "economie_sans_mad": 1205.19,
+     "facture_apres_avec_mad": 1887.52,
+     "facture_apres_sans_mad": 1894.83,
+     "facture_avant_mad": 3100.03,
+     "import_sans_kwh": 1081.36,
+     "jours": 31,
+     "mois": 10,
+     "production_kwh": 747.67,
+     "saison": "mi_saison",
+     "surplus_sans_kwh": 5.03,
+     "taux_autoconso_avec": 0.9993,
+     "taux_autoconso_sans": 0.9933
+    },
+    {
+     "autoconsomme_avec_kwh": 607.87,
+     "autoconsomme_sans_kwh": 597.39,
+     "consommation_kwh": 1392.6,
+     "couverture_avec": 0.4365,
+     "couverture_sans": 0.429,
+     "economie_avec_mad": 986.48,
+     "economie_sans_mad": 969.48,
+     "facture_apres_avec_mad": 1413.44,
+     "facture_apres_sans_mad": 1430.45,
+     "facture_avant_mad": 2399.93,
+     "import_sans_kwh": 795.21,
+     "jours": 30,
+     "mois": 11,
+     "production_kwh": 609.05,
+     "saison": "mi_saison",
+     "surplus_sans_kwh": 11.66,
+     "taux_autoconso_avec": 0.9981,
+     "taux_autoconso_sans": 0.9809
+    },
+    {
+     "autoconsomme_avec_kwh": 598.05,
+     "autoconsomme_sans_kwh": 556.05,
+     "consommation_kwh": 1392.6,
+     "couverture_avec": 0.4294,
+     "couverture_sans": 0.3993,
+     "economie_avec_mad": 970.54,
+     "economie_sans_mad": 902.38,
+     "facture_apres_avec_mad": 1429.38,
+     "facture_apres_sans_mad": 1497.54,
+     "facture_avant_mad": 2399.93,
+     "import_sans_kwh": 836.55,
+     "jours": 31,
+     "mois": 12,
+     "production_kwh": 602.69,
+     "saison": "hiver",
+     "surplus_sans_kwh": 46.65,
+     "taux_autoconso_avec": 0.9923,
+     "taux_autoconso_sans": 0.9226
+    }
+   ],
+   "occupation": "presence_jour",
+   "occupation_source": "defaut_residentiel_fondateur",
+   "part_non_solarisable": {
+    "libelle": "Location du compteur et entretien du branchement : non solarisables, ils restent sur chaque facture, avant comme après les panneaux.",
+    "montant_mad_mois": 39.94,
+    "source": "factures SRM Casablanca-Settat du fondateur (08/05/2026, 20/12/2025, 20/01/2026) — location du compteur 18,28 HT + entretien du branchement 15,00 HT ; montants identiques sur les trois relevés"
+   },
+   "profil_suppose": true,
+   "saisons": {
+    "ete": {
+     "autoconsomme_avec_kwh": 2815.19,
+     "autoconsomme_sans_kwh": 2569.34,
+     "consommation_kwh": 5472.0,
+     "couverture_avec": 0.5145,
+     "couverture_sans": 0.4695,
+     "economie_avec_mad": 4568.64,
+     "economie_sans_mad": 4169.67,
+     "facture_apres_avec_mad": 4731.43,
+     "facture_apres_sans_mad": 5130.4,
+     "facture_avant_mad": 9300.08,
+     "import_sans_kwh": 2902.66,
+     "production_kwh": 2842.49,
+     "surplus_sans_kwh": 273.14,
+     "taux_autoconso_avec": 0.9904,
+     "taux_autoconso_sans": 0.9039
+    },
+    "hiver": {
+     "autoconsomme_avec_kwh": 1842.11,
+     "autoconsomme_sans_kwh": 1586.34,
+     "consommation_kwh": 4177.8,
+     "couverture_avec": 0.4409,
+     "couverture_sans": 0.3797,
+     "economie_avec_mad": 2989.48,
+     "economie_sans_mad": 2574.41,
+     "facture_apres_avec_mad": 4210.29,
+     "facture_apres_sans_mad": 4625.37,
+     "facture_avant_mad": 7199.78,
+     "import_sans_kwh": 2591.46,
+     "production_kwh": 1870.49,
+     "surplus_sans_kwh": 284.15,
+     "taux_autoconso_avec": 0.9848,
+     "taux_autoconso_sans": 0.8481
+    },
+    "mi_saison": {
+     "autoconsomme_avec_kwh": 4744.23,
+     "autoconsomme_sans_kwh": 4262.35,
+     "consommation_kwh": 9649.8,
+     "couverture_avec": 0.4916,
+     "couverture_sans": 0.4417,
+     "economie_avec_mad": 7706.62,
+     "economie_sans_mad": 6917.18,
+     "facture_apres_avec_mad": 8793.23,
+     "facture_apres_sans_mad": 9582.67,
+     "facture_avant_mad": 16499.85,
+     "import_sans_kwh": 5387.45,
+     "production_kwh": 4797.9,
+     "surplus_sans_kwh": 535.55,
+     "taux_autoconso_avec": 0.9888,
+     "taux_autoconso_sans": 0.8884
+    }
+   },
+   "source_consommation": "facture_hiver_ete",
+   "source_productible": "pvgis_ville:casablanca",
+   "source_production": "pvgis_ville:casablanca",
+   "version": 1
+  },
+  "origine_conception": "rapide",
+  "profils_comparatifs": {
+   "_empreinte": "<empreinte>",
+   "avec_batterie": true,
+   "batterie_kwh_devis": 10.0,
+   "kwc_devis": 9.9,
+   "profil_reel": "presence_jour",
+   "profil_reel_source": "defaut_residentiel_fondateur",
+   "profils": [
+    {
+     "couverture_avec": 0.6569,
+     "couverture_sans": 0.4867,
+     "economie_avec_mad": 21244.35,
+     "economie_sans_mad": 15243.05,
+     "economies_mois_avec": [
+      1580.74,
+      1207.93,
+      1682.33,
+      1751.53,
+      1952.12,
+      1984.33,
+      2021.04,
+      2009.42,
+      1904.19,
+      1891.1,
+      1682.11,
+      1577.5
+     ],
+     "economies_mois_sans": [
+      991.78,
+      798.97,
+      1096.02,
+      1182.14,
+      1499.35,
+      1546.16,
+      1568.27,
+      1556.65,
+      1466.02,
+      1438.32,
+      1110.91,
+      988.46
+     ],
+     "est_profil_reel": true,
+     "occupation": "presence_jour",
+     "optimal": {
+      "avec_batterie": true,
+      "batterie_kwh": 10.0,
+      "economie_mad": 21244.35,
+      "identique_au_devis": true,
+      "kwc": 9.9,
+      "motivation": "réduction de facture maximale à ROI raisonnable AVEC batterie : départ au meilleur payback (4.5 ans), puis 1 pas marginaux (6.1 an pour un horizon de 7 ans) — 18 panneaux + 10 kWh de stockage, payback global 4.9 ans, résiduel 551.82 kWh/mois (> 510 kWh/mois)",
+      "panneaux": 18
+     },
+     "taux_autoconso_avec": 0.8146,
+     "taux_autoconso_sans": 0.6035
+    },
+    {
+     "couverture_avec": 0.435,
+     "couverture_sans": 0.2648,
+     "economie_avec_mad": 13623.49,
+     "economie_sans_mad": 8292.41,
+     "economies_mois_avec": [
+      932.57,
+      788.66,
+      1076.5,
+      1120.7,
+      1281.56,
+      1313.73,
+      1350.43,
+      1338.86,
+      1233.65,
+      1220.49,
+      1037.1,
+      929.25
+     ],
+     "economies_mois_sans": [
+      479.79,
+      379.7,
+      623.73,
+      682.52,
+      828.78,
+      875.56,
+      897.66,
+      886.08,
+      795.48,
+      767.71,
+      598.93,
+      476.47
+     ],
+     "est_profil_reel": false,
+     "occupation": "absence_jour",
+     "optimal": {
+      "avec_batterie": true,
+      "batterie_kwh": 5.0,
+      "economie_mad": 9816.11,
+      "identique_au_devis": false,
+      "kwc": 6.05,
+      "motivation": "meilleur payback AVEC batterie (5.5 ans) : 11 panneaux + 5 kWh de stockage, résiduel 1104.24 kWh/mois (> 510 kWh/mois) ; aucun pas de plus ne se rembourse dans son horizon (10 ans pour des panneaux, 7 ans pour du stockage)",
+      "panneaux": 11
+     },
+     "taux_autoconso_avec": 0.5394,
+     "taux_autoconso_sans": 0.3283
+    },
+    {
+     "couverture_avec": 0.5884,
+     "couverture_sans": 0.4182,
+     "economie_avec_mad": 18580.34,
+     "economie_sans_mad": 13096.75,
+     "economies_mois_avec": [
+      1287.75,
+      1071.43,
+      1407.3,
+      1599.4,
+      1746.71,
+      1778.93,
+      1815.64,
+      1804.01,
+      1698.79,
+      1685.64,
+      1400.33,
+      1284.43
+     ],
+     "economies_mois_sans": [
+      834.97,
+      662.47,
+      945.25,
+      1026.05,
+      1293.94,
+      1340.75,
+      1362.86,
+      1351.24,
+      1260.62,
+      1232.86,
+      954.09,
+      831.65
+     ],
+     "est_profil_reel": false,
+     "occupation": "presence_partielle",
+     "optimal": {
+      "avec_batterie": true,
+      "batterie_kwh": 5.0,
+      "economie_mad": 15762.29,
+      "identique_au_devis": false,
+      "kwc": 9.9,
+      "motivation": "meilleur payback AVEC batterie (5.3 ans) : 18 panneaux + 5 kWh de stockage, résiduel 798.91 kWh/mois (> 510 kWh/mois) ; aucun pas de plus ne se rembourse dans son horizon (10 ans pour des panneaux, 7 ans pour du stockage)",
+      "panneaux": 18
+     },
+     "taux_autoconso_avec": 0.7296,
+     "taux_autoconso_sans": 0.5185
+    }
+   ],
+   "source": "moteur_horaire_dimensionnement"
+  },
+  "provenance": {
+   "captured_at": "2026-10-01T09:00:00+00:00",
+   "source_lead_id": "<masque>",
+   "valeurs": {
+    "batterie_souhaitee": null,
+    "bill_kwh": null,
+    "categorie_commerciale": null,
+    "compteur_puissance_kva": null,
+    "conso_mensuelle_kwh": null,
+    "contrat_electricite": null,
+    "equipements_hors_horaires": null,
+    "ete_differente": true,
+    "facture_ete": "3100",
+    "facture_hiver": "2400",
+    "fermeture_mois": null,
+    "gps_lat": null,
+    "gps_lng": null,
+    "heure_debut": null,
+    "heure_fin": null,
+    "inclinaison_deg": null,
+    "jours_ouverture": null,
+    "orientation": null,
+    "pompe_actuelle_cv": null,
+    "pompe_alim_actuelle": null,
+    "pompe_debit_m3h": null,
+    "pompe_hmt_m": null,
+    "raccordement": null,
+    "regime_equipes": null,
+    "reponses_categorie": null,
+    "structure_pref": null,
+    "structure_produit": null,
+    "surface_toiture_m2": null,
+    "taille_souhaitee_kwc": null,
+    "tva_recuperable": null,
+    "type_installation": null,
+    "type_toiture": null,
+    "ville": "Casablanca",
+    "ville_reference": ""
+   }
+  },
+  "puissance_kwc": 9.9,
+  "scenario": "Les deux (Sans + Avec)",
+  "ville_calcul": {
+   "reference": "Casablanca",
+   "ville": "Casablanca"
+  }
+ },
+ "empreinte": "<empreinte>",
+ "entrees_utilisees": {
+  "catalogue": {
+   "source": "reglage_societe",
+   "valeur": "<empreinte>"
+  },
+  "ete_differente": {
+   "source": "saisie",
+   "valeur": true
+  },
+  "facture_ete": {
+   "source": "saisie",
+   "valeur": 3100
+  },
+  "facture_hiver": {
+   "source": "saisie",
+   "valeur": 2400
+  },
+  "occupation_jour": {
+   "source": "defaut",
+   "valeur": "presence_jour"
+  },
+  "tva_panneaux": {
+   "source": "reglage_societe",
+   "valeur": 10.0
+  },
+  "tva_standard": {
+   "source": "reglage_societe",
+   "valeur": 20.0
+  },
+  "ville": {
+   "source": "lead",
+   "valeur": "Casablanca"
+  }
+ },
+ "etat": "complet",
+ "marche": "residentiel",
+ "niveau_regles": 15,
+ "option_retenue": "avec",
+ "refus": null,
+ "suppositions": [
+  {
+   "champ": "occupation_jour",
+   "code": "suppose_presence",
+   "message": "Présence en journée supposée (profil « présent ») : renseignez « Présence en journée » sur la fiche.",
+   "source": "defaut",
+   "valeur": "presence_jour"
+  },
+  {
+   "champ": "conso_mensuelle_kwh",
+   "code": "suppose_kwh_depuis_facture",
+   "message": "Consommation estimée à partir de la facture en dirhams (barème ONEE) : renseignez « Consommation mensuelle (kWh) » sur la fiche.",
+   "source": "defaut",
+   "valeur": [
+    1392.6,
+    1392.6,
+    1392.6,
+    1392.6,
+    1824.0,
+    1824.0,
+    1824.0,
+    1824.0,
+    1824.0,
+    1824.0,
+    1392.6,
+    1392.6
+   ]
+  },
+  {
+   "champ": "inclinaison_deg",
+   "code": "suppose_30_plein_sud",
+   "message": "Production calculée à 20° plein sud (supposé) : l'inclinaison et l'orientation de la fiche ne sont pas prises en compte par ce calcul.",
+   "source": "defaut",
+   "valeur": {
+    "azimut_deg": 0,
+    "inclinaison_deg": 20
+   }
+  },
+  {
+   "champ": "gps_lat",
+   "code": "froid_suppose",
+   "message": "froid : -5,0 °C supposé — ni épingle ni année type du lieu (minimum de l'année type du lieu)",
+   "source": "defaut",
+   "valeur": -5.0
+  },
+  {
+   "champ": "calepinage",
+   "code": "plan_par_defaut_non_simule",
+   "message": "Production du toit supposé non simulée (plan par défaut refusé : Choisissez le mode météo : année type ou plusieurs années.) : la production standard de la ville est utilisée — relancer le calcul, ou tracer le toit au calepinage.",
+   "source": "defaut",
+   "valeur": null
+  }
+ ],
+ "valeurs": {
+  "avec": {
+   "autoconsommation": {
+    "source": "moteur",
+    "unite": "ratio",
+    "valeur": 0.8146
+   },
+   "batterie_produit": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "<id>"
+   },
+   "chaines": {
+    "source": "moteur",
+    "unite": "panneaux",
+    "valeur": {
+     "longueur": 9,
+     "longueurs": [
+      9,
+      9
+     ],
+     "nombre": 2
+    }
+   },
+   "consommation_annuelle": {
+    "source": "moteur",
+    "unite": "kWh/an",
+    "valeur": 19299.6
+   },
+   "couverture": {
+    "source": "moteur",
+    "unite": "ratio",
+    "valeur": 0.6569
+   },
+   "economies_annuelles": {
+    "source": "moteur",
+    "unite": "MAD/an",
+    "valeur": 21244.35
+   },
+   "forme_horaire": {
+    "source": "defaut",
+    "unite": null,
+    "valeur": "presence_jour"
+   },
+   "forme_horaire_24": {
+    "source": "defaut",
+    "unite": "part",
+    "valeur": [
+     0.017481,
+     0.017481,
+     0.017481,
+     0.019564,
+     0.019564,
+     0.017481,
+     0.021243,
+     0.033989,
+     0.042486,
+     0.042486,
+     0.046734,
+     0.046734,
+     0.057356,
+     0.057356,
+     0.057356,
+     0.042486,
+     0.042486,
+     0.04423,
+     0.059281,
+     0.068439,
+     0.0777,
+     0.069481,
+     0.050517,
+     0.030591
+    ]
+   },
+   "module": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "Panneau Jinko 550W"
+   },
+   "module_produit": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "<id>"
+   },
+   "nb_panneaux": {
+    "source": "moteur",
+    "unite": "panneaux",
+    "valeur": 18
+   },
+   "nombre_onduleurs": {
+    "source": "moteur",
+    "unite": "onduleurs",
+    "valeur": 2
+   },
+   "onduleur_produit": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "<id>"
+   },
+   "onduleurs": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": [
+     {
+      "designation": "Onduleur hybride Deye 5kW Monophasé",
+      "produit": "<masque>",
+      "quantite": 2
+     }
+    ]
+   },
+   "payback": {
+    "source": "moteur",
+    "unite": "ans",
+    "valeur": null
+   },
+   "production_annuelle": {
+    "source": "moteur",
+    "unite": "kWh/an",
+    "valeur": 15563.26
+   },
+   "production_mensuelle": {
+    "source": "moteur",
+    "unite": "kWh",
+    "valeur": [
+     1026.28,
+     1048.29,
+     1317.76,
+     1432.41,
+     1521.84,
+     1504.8,
+     1597.63,
+     1548.91,
+     1359.02,
+     1223.46,
+     996.63,
+     986.22
+    ]
+   },
+   "puissance_kwc": {
+    "source": "moteur",
+    "unite": "kWc",
+    "valeur": 9.9
+   },
+   "ratio_dc_ac": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": 1.98
+   },
+   "temperature_froid": {
+    "source": "defaut",
+    "unite": "°C",
+    "valeur": -5.0
+   },
+   "tension_froid": {
+    "source": "moteur",
+    "unite": "V",
+    "valeur": 485.5
+   },
+   "verdicts": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": {
+     "capacite_hybride": null,
+     "longueur_chaine": {
+      "conforme": true,
+      "detail": "chaînes de 9 modules toutes dans la fenêtre de tension de l'onduleur",
+      "longueur": 9,
+      "longueurs": [
+       9,
+       9
+      ]
+     },
+     "non_calcule": null,
+     "ratio_dc_ac": {
+      "borne": 1.35,
+      "borne_source": "règle du devis",
+      "conforme": false,
+      "detail": "Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 1,98 pour 1,35 au plus (règle du devis) — la fiche de l'onduleur hybride ne publie pas sa puissance PV maximale : compléter « Puissance PV maximale raccordable (kWc) » dans sa fiche technique (Stock)",
+      "valeur": 1.98
+     }
+    }
+   }
+  },
+  "sans": {
+   "autoconsommation": {
+    "source": "moteur",
+    "unite": "ratio",
+    "valeur": 0.8851
+   },
+   "batterie_produit": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": null
+   },
+   "chaines": {
+    "source": "moteur",
+    "unite": "panneaux",
+    "valeur": null
+   },
+   "consommation_annuelle": {
+    "source": "moteur",
+    "unite": "kWh/an",
+    "valeur": 19299.6
+   },
+   "couverture": {
+    "source": "moteur",
+    "unite": "ratio",
+    "valeur": 0.4362
+   },
+   "economies_annuelles": {
+    "source": "moteur",
+    "unite": "MAD/an",
+    "valeur": 13661.26
+   },
+   "forme_horaire": {
+    "source": "defaut",
+    "unite": null,
+    "valeur": "presence_jour"
+   },
+   "forme_horaire_24": {
+    "source": "defaut",
+    "unite": "part",
+    "valeur": [
+     0.017481,
+     0.017481,
+     0.017481,
+     0.019564,
+     0.019564,
+     0.017481,
+     0.021243,
+     0.033989,
+     0.042486,
+     0.042486,
+     0.046734,
+     0.046734,
+     0.057356,
+     0.057356,
+     0.057356,
+     0.042486,
+     0.042486,
+     0.04423,
+     0.059281,
+     0.068439,
+     0.0777,
+     0.069481,
+     0.050517,
+     0.030591
+    ]
+   },
+   "module": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "Panneau Jinko 550W"
+   },
+   "module_produit": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "<id>"
+   },
+   "nb_panneaux": {
+    "source": "moteur",
+    "unite": "panneaux",
+    "valeur": 11
+   },
+   "nombre_onduleurs": {
+    "source": "moteur",
+    "unite": "onduleurs",
+    "valeur": 1
+   },
+   "onduleur_produit": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": "<id>"
+   },
+   "onduleurs": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": [
+     {
+      "designation": "Onduleur réseau Huawei 5kW Monophasé",
+      "produit": "<masque>",
+      "quantite": 1
+     }
+    ]
+   },
+   "payback": {
+    "source": "moteur",
+    "unite": "ans",
+    "valeur": null
+   },
+   "production_annuelle": {
+    "source": "moteur",
+    "unite": "kWh/an",
+    "valeur": 9510.88
+   },
+   "production_mensuelle": {
+    "source": "moteur",
+    "unite": "kWh",
+    "valeur": [
+     627.17,
+     640.62,
+     805.3,
+     875.36,
+     930.01,
+     919.6,
+     976.33,
+     946.56,
+     830.51,
+     747.67,
+     609.05,
+     602.69
+    ]
+   },
+   "puissance_kwc": {
+    "source": "moteur",
+    "unite": "kWc",
+    "valeur": 6.05
+   },
+   "ratio_dc_ac": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": null
+   },
+   "temperature_froid": {
+    "source": "defaut",
+    "unite": "°C",
+    "valeur": -5.0
+   },
+   "tension_froid": {
+    "source": "moteur",
+    "unite": "V",
+    "valeur": null
+   },
+   "verdicts": {
+    "source": "moteur",
+    "unite": null,
+    "valeur": {
+     "capacite_hybride": null,
+     "longueur_chaine": null,
+     "non_calcule": "Conception électrique calculée pour l'autre option seulement (onduleur différent).",
+     "ratio_dc_ac": null
+    }
+   }
+  }
+ },
+ "version_moteur": "moteur-unique-4"
+}

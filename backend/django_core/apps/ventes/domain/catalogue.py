@@ -36,6 +36,7 @@ import unicodedata
 # ``solar_classification`` (SPL261) est du stdlib pur : cet import ne tire
 # ni Django, ni modèle, ni I/O, et ne peut donc pas boucler.
 from apps.ventes import solar_classification as _sc
+from apps.ventes.domain.memo_calcul import une_fois
 from core.product_roles import ROLES_CI_BAREME_COFFRET, est_panneau as _est_panneau
 import logging
 
@@ -79,13 +80,27 @@ def marque_preferee(company, gamme_nom, role):
       alors la marque en silence, l'exact inverse de l'ordre fondateur #5
       (jamais de substitution silencieuse).
     """
+    from ..models import ROLES_AUTO_COMPOSITION
+
+    if str(role or '').strip() not in ROLES_AUTO_COMPOSITION:
+        return None
+    return _marque_du_reglage(_reglage_gammes(company), gamme_nom, role)
+
+
+def _reglage_gammes(company):
+    """Le ``ParametresGammes`` de la société ou ``None`` ; lu une fois dans le carnet d'un calcul (lot 69)."""
+    from ..models import ParametresGammes
+
+    return une_fois(('parametres_gammes', getattr(company, 'pk', None)),
+                    lambda: ParametresGammes.objects.filter(company=company).first())
+
+
+def _marque_du_reglage(params, gamme_nom, role):
+    """La règle de :func:`marque_preferee` sur un réglage DÉJÀ LU (``None`` : aucun réglage)."""
     from ..models import ParametresGammes, ROLES_AUTO_COMPOSITION
 
     role = str(role or '').strip()
-    if role not in ROLES_AUTO_COMPOSITION:
-        return None
-    params = ParametresGammes.objects.filter(company=company).first()
-    if params is None:
+    if role not in ROLES_AUTO_COMPOSITION or params is None:
         return None
     nom = str(gamme_nom or '').strip()
     if not params.deux_gammes:
@@ -185,15 +200,17 @@ def carte_marques_composition(company, gamme_nom_devis=None):
     """U3 — la carte ``{rôle: marque}`` à donner à ``composition_residentielle``.
 
     ``composition_residentielle`` est PURE (elle ne requête rien) : c'est ici
-    que le réglage société est lu, et UNIQUEMENT via ``marque_preferee``, la
+    que le réglage société est lu, et UNIQUEMENT par la règle de ``marque_preferee``, la
     seule voie de lecture de ``ParametresGammes.marques``. Société sans réglage
     ⇒ carte vide ⇒ composition byte-identique à l'historique.
+
+    Lot 69 — le réglage est lu UNE fois pour tous les rôles (une requête par rôle avant).
     """
     from ..models import ROLES_AUTO_COMPOSITION
 
-    carte = {}
+    params, carte = _reglage_gammes(company), {}
     for role in ROLES_AUTO_COMPOSITION:
-        marque = marque_preferee(company, gamme_nom_devis, role)
+        marque = _marque_du_reglage(params, gamme_nom_devis, role)
         if marque:
             carte[role] = marque
     return carte
@@ -205,9 +222,7 @@ def ordre_lignes_societe(company):
     Même contrat que ``carte_marques_composition`` : lecture unique du réglage,
     absence de réglage ⇒ ``None`` ⇒ ordre canonique du simulateur.
     """
-    from ..models import ParametresGammes
-
-    params = ParametresGammes.objects.filter(company=company).first()
+    params = _reglage_gammes(company)
     if params is None:
         return None
     ordre = params.ordre_lignes
@@ -685,6 +700,21 @@ def _marque_correspond(produit, marque):
     return cible in str(getattr(produit, 'nom', '') or '').casefold()
 
 
+def _produits_a_choisir(company):
+    """Les produits actifs de la société et du catalogue global, fiche jointe ; lus une fois dans
+    le carnet d'un calcul (lot 69 : chaque rôle vérifié relisait tout le catalogue)."""
+    from apps.stock.selectors import produits_qs  # ADEV56
+    from django.db.models import Q
+
+    # ``select_related`` inconditionnel : le verrou de complétude de ``_pick_product`` lit
+    # la fiche technique de CHAQUE candidat onduleur — sans lui, une requête par
+    # produit. Pour un panneau la fiche est simplement ignorée.
+    return une_fois(('produits_a_choisir', getattr(company, 'pk', None)), lambda: list(
+        produits_qs()
+        .filter(Q(company=company) | Q(company__isnull=True), is_archived=False)
+        .select_related('fiche_technique')))
+
+
 def _pick_product(company, predicate, *, watt=None, produit_predicate=None,
                   role=None, gamme=None):
     """Smallest-suitable quotable catalogue product matching ``predicate``.
@@ -709,17 +739,7 @@ def _pick_product(company, predicate, *, watt=None, produit_predicate=None,
     « aucun produit disponible »). ``role=None`` (défaut) laisse la sélection
     strictement inchangée — aucun appelant non migré ne régresse.
     """
-    from apps.stock.selectors import produits_qs  # ADEV56
-    from django.db.models import Q
-
-    # ``select_related`` inconditionnel : le verrou de complétude ci-dessous lit
-    # la fiche technique de CHAQUE candidat onduleur — sans lui, une requête par
-    # produit. Pour un panneau la fiche est simplement ignorée.
-    qs = (produits_qs()
-          .filter(Q(company=company) | Q(company__isnull=True),
-                  is_archived=False)
-          .select_related('fiche_technique'))
-    candidates = [p for p in qs
+    candidates = [p for p in _produits_a_choisir(company)
                   if predicate(p.nom) and _has_price(p)
                   and _pas_micro_onduleur(p)
                   and (produit_predicate is None or produit_predicate(p))]
@@ -1075,7 +1095,9 @@ def catalogue_de_la_societe(company):
     # requête PAR PRODUIT du catalogue. C'est LA source unique de la liste
     # composée : tous les appelants (dry-run, création, balayages de tailles,
     # réparation de kit) passent par ici.
-    return list(produits_qs().filter(
-        Q(company=company) | Q(company__isnull=True),
-        is_archived=False).select_related(
-            'fiche_technique', 'categorie').order_by('id'))
+    # Lot 69 — lue une fois dans le carnet d'un calcul ; chaque appelant reçoit SA liste.
+    return list(une_fois(('catalogue_de_la_societe', getattr(company, 'pk', None)), lambda: list(
+        produits_qs().filter(
+            Q(company=company) | Q(company__isnull=True),
+            is_archived=False).select_related(
+                'fiche_technique', 'categorie').order_by('id'))))

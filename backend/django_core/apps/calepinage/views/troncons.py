@@ -42,6 +42,7 @@ from rest_framework.response import Response
 
 from ..permissions import PeutVoirCalepinage
 from ..serializers import forme_du_contrat
+from ..services.comparaison import en_une_lecture
 from .calepinages import CalepinageViewSet
 
 __all__ = ['troncons']
@@ -51,6 +52,7 @@ __all__ = ['troncons']
     'CalepinageTroncons', 'calepinage_troncons.json'))
 @action(detail=True, methods=['get'], url_path='troncons',
         permission_classes=[PeutVoirCalepinage])
+@en_une_lecture
 def troncons(self, request, pk=None):
     """CALX224-228 — le métré et la chute, tronçon par tronçon.
 

@@ -496,17 +496,30 @@ def _designations(company, calepinage_id, lu=None):
         if rc.resoudre_par_id(company, genre, produit_id, entrees=vivier).statut == rc.STATUT_UNIQUE:
             imposes[cle] = produit_id
         else:
-            ecartees.append({'champ': role, 'nom': _nom_produit(company, produit_id)})
-    return imposes, ecartees
+            ecartees.append({'champ': role, 'produit_id': produit_id})
+    noms = _noms_produits(company, [e['produit_id'] for e in ecartees])
+    return imposes, [{'champ': e['champ'], 'nom': nom} for e, nom in zip(ecartees, noms)]
 
 
 def _nom_produit(company, produit_id):
-    from apps.stock.selectors import get_produit_scoped
-    try:
-        produit = get_produit_scoped(company, int(produit_id)) if company is not None else None
-    except (TypeError, ValueError):
-        produit = None
-    return getattr(produit, 'nom', None) or None
+    return _noms_produits(company, [produit_id])[0]
+
+
+def _noms_produits(company, produit_ids):
+    """Les noms (ou ``None``) des produits de la société, dans l'ordre des identifiants reçus, lus en UNE requête."""
+    from apps.stock.selectors import produits_qs
+
+    ids = []
+    for produit_id in produit_ids:
+        try:
+            ids.append(int(produit_id))
+        except (TypeError, ValueError):
+            ids.append(None)
+    cherches = {pk for pk in ids if pk is not None}
+    if company is None or not cherches:
+        return [None] * len(ids)
+    noms = dict(produits_qs(company).filter(pk__in=cherches).values_list('pk', 'nom'))
+    return [noms.get(pk) or None for pk in ids]
 
 
 def calepinage_du_lead(company, lead, calepinage_id=None, toit=None):
