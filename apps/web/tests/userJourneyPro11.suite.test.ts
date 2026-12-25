@@ -1789,7 +1789,7 @@ describe('suite pro-11 — la ligne choisie de « Comparer les poses » est la p
       { ...catalogue, rendementPvgis: null, jugerLaPose: productionHorsPose, chiffrage: hote('calepinage_enregistre') }) as () => ApiErp;
     await flush();
     sequence('rouvert', Math.round(doc(api).annualKwh));
-  }, 180000);
+  }, 420000); // deux sessions complètes : ≈ 30 s seul, > 200 s en fin de fichier sur une machine chargée
 
   it('le besoin change (saisie, +, −) — le tableau est recalculé : la ligne annonce ce que le clic pose', async () => {
     const api = await monter([16, 16], '8', bloc(5.76, PS));
