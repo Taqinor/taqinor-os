@@ -964,3 +964,31 @@ describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé'
     })
   })
 })
+
+describe('Signature du client — droit servi par le serveur', () => {
+  const monter = async (extra) => {
+    const { SignatureClientPanel } = await import('./SignatureClientPanel')
+    render(<SignatureClientPanel intervention={{ id: 12, signe_le: null, ...extra }} />)
+  }
+  const signee = { signe_le: '2026-12-20T10:00:00Z', signataire_nom: 'M. Alami' }
+
+  it('refusé, pas encore signé : ni cadre ni bouton, l’état est dit', async () => {
+    await monter({ ecritures: { signer_client: false } })
+    expect(screen.getByText('Le client n’a pas encore signé.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Enregistrer la signature/ })).toBeNull()
+  })
+
+  it('refusé, déjà signé : la signature reste lisible, sans « Re-signer »', async () => {
+    await monter({ ...signee, ecritures: { signer_client: false } })
+    expect(screen.getByText('M. Alami')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Re-signer/ })).toBeNull()
+  })
+
+  it('permis ou clé absente : les boutons sont là', async () => {
+    await monter({ ecritures: { signer_client: true } })
+    expect(screen.getByRole('button', { name: /Enregistrer la signature/ })).toBeInTheDocument()
+    cleanup()
+    await monter(signee)
+    expect(screen.getByRole('button', { name: /Re-signer/ })).toBeInTheDocument()
+  })
+})
