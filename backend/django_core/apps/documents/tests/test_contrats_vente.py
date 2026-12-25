@@ -1599,6 +1599,35 @@ class StatutChantierPurTests(SimpleTestCase):
                                       lambda *a: []):
                 self.assertIn(ETAPE_PV, K.avertissements(acte, lecture=lecture))
 
+    def _servis(self, type_acte, voit, statut=T.BROUILLON, etape='signe'):
+        acte = acte_pur(type_acte)
+        acte.chantier = Installation(statut=etape)
+        vars(acte).update(
+            pk=11, statut=statut, contenu={}, contenu_ar={}, surcharges_ar={},
+            reference='', version=1, emis_le=None, signe_le=None,
+            signataire_nom='', mode_signature='', sans_montant=False)
+        with mock.patch.object(Sel, '_drapeaux', lambda *a: mock.MagicMock()), \
+                mock.patch.object(K, 'avertissements',
+                                  lambda *a: ['Reste 12 000 DH']):
+            return Sel.resume_acte(
+                acte, lecture_de(acte, vente_pure()), [acte], documents={},
+                droits=dict(Sel.DROITS_COMPLETS, voir_montants=voit)
+            )['avertissements']
+
+    def test_dit_aussi_a_qui_ne_voit_pas_les_prix(self):
+        """ACTR63 — l'étape ne porte aucun montant : elle seule est servie
+        sans le droit des prix ; le quitus, illisible alors, reste muet."""
+        for statut in (T.BROUILLON, T.EMIS):
+            with self.subTest(statut):
+                dits = self._servis(T.RECEPTION, False, statut)
+                self.assertEqual([d for d in dits if 'PDF' not in d],
+                                 [ETAPE_PV])
+        self.assertEqual(
+            self._servis(T.RECEPTION, False, etape='installe'), [])
+        for type_acte in (T.CONTRAT, T.CLOTURE):
+            self.assertEqual(self._servis(type_acte, False), [], type_acte)
+        self.assertEqual(self._servis(T.RECEPTION, True), ['Reste 12 000 DH'])
+
 
 class StatutChantierTests(TestCase):
 

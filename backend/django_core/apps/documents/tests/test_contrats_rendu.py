@@ -1365,7 +1365,11 @@ class PorteeContratsParRoleTests(TestCase):
         for cle in montants:
             self.assertIsNone(r.data[cle], cle)
         self.assertFalse(any(a[g] for a in r.data['actes'] for g in gestes))
-        self.assertFalse(any(a['avertissements'] for a in r.data['actes']))
+        # ACTR63 : le seul avertissement servi est l'étape, sans montant.
+        dits = [(a['type'], d) for a in r.data['actes']
+                for d in a['avertissements']]
+        self.assertEqual([t for t, _d in dits], ['pv_reception'])
+        self.assertIn('pas encore « Installé »', dits[0][1])
         self.assertNotIn('DH', json.dumps(r.data, ensure_ascii=False))
         brouillon = next(a for a in r.data['actes']
                          if a['statut'] == T.BROUILLON)
