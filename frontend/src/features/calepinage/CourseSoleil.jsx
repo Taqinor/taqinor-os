@@ -7,6 +7,7 @@ import { sunDirection as sunPosition, WINTER_SOLSTICE_DAY as JOUR_SOLSTICE_HIVER
 import { HAUTEUR_TOIT_HYPOTHESE_M, centroideDuContour, obstructionsDuPan } from './obstructionMath'
 import { idBatimentDuPan } from '@roofpro/batiment'
 import RetourAtelier from './atelier/RetourAtelier'
+import AvisLectureEnEchec from './commun/AvisLectureEnEchec'
 import { PhraseHeureIndisponible, anneeEnCours, dateDuJourDeScene, formaterHeureLegale, useAnneeSoleil, useHeureLegale } from './HeureLegale'
 
 /* ============================================================================
@@ -87,7 +88,7 @@ export default function CourseSoleil({ calepinageId: idPropose } = {}) {
   // un document vide.
   const doc = useDocumentCalepinage(calepinageId)
   const layout = doc.document
-  const chargement = doc.etat === 'chargement'
+  const chargement = doc.etat === 'chargement' && !doc.perime // Lot 69 — le diagramme lu reste pendant « Réessayer »
   const erreur = doc.etat === 'erreur' ? 'Impossible de charger la conception.' : null
   // Le pan CHOISI par l'utilisateur ; sinon le pan actif du document, sinon le premier.
   const [panChoisi, setPanChoisi] = useState(null)
@@ -167,7 +168,12 @@ export default function CourseSoleil({ calepinageId: idPropose } = {}) {
         les obstructions proches à hauteur saisie sont surimprimés à leur position réelle.
       </p>
 
-      {erreur && <p className="mt-2 text-sm text-[color:var(--cal-refus)]" role="alert">{erreur}</p>}
+      {erreur && (
+        <div className="mt-2">
+          <AvisLectureEnEchec message={erreur} perimee={doc.perime}
+            onReessayer={doc.recharger} testId="cal-course-soleil-lecture" />
+        </div>
+      )}
 
       {zones.length > 1 && (
         <div className="mt-3">
