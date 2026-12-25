@@ -2103,3 +2103,26 @@ De 600 à 639 px en scène courte le lien prend trois rangées au lieu d'une.
 **Hérités de 85, hors de cette branche, à traiter à part** : à 820 × 1 180 le bandeau du directeur fait **516 px** (motif à un mot par ligne, sous « Réviser ») ; en scène courte « Dossier archivé » n'affiche pas son motif et le conflit 409 est coupé (« il ne peut p… ») alors que la feuille 50 le veut entier.
 
 **Reste propre à `restes-87`** : `56-coque-responsive.css` 2 193 (85) → 2 226 lignes — le fichier de plus de 2 000 lignes grossit ; à trancher ou à déplacer. Non vérifié : WebKit, appareil réel, carte réelle, e2e.
+
+## CONTRE-VÉRIFIÉE (Opus) : `lot69/cloud-restes-89-corrige` @ `fec3e3db85` — **PEUT ÊTRE REPRISE** (= `restes-89` + assemblage 85, conflits résolus, `optimizer.ts` ramené sous sa taille)
+
+- **Fusion** : auto-fusion rejouée — seuls les 5 fichiers en conflit diffèrent ; sur les 12 fichiers touchés des deux côtés, rien de perdu ni doublé ; dans `kwcSimulation` seul l'import `Ctx` en double est retiré.
+- **Déplacement** de `rejugerChiffrage` : équivalent (reçoit `ctx` et `e` en paramètres, corps identique, 3 appelants à jour, pas de cycle direct).
+- **Tailles** (`main` | 85 | tête) : `optimizer.ts` 2 046 | 2 030 | 2 029 ; `roof-tool-pro11.ts` 4 409 partout ; `scene3d.ts` 3 165 | 3 162 | 3 162 ; `prefill.ts` 2 040 ; `layoutEditor.ts` 3 030. Aucun fichier ≥ 2 000 lignes ne grossit de 85 à la tête.
+- **Fond, par sonde** : pose = plan chiffré → chiffre ; Est-Ouest avec ses pans servis → chiffre ; pose contre un autre plan → phrase ; ancien dossier sans plan → « estimation sans plan de pose connu… ». Bandeau, Résultats et vue client concordent ; pas de contradiction avec la « pose non enregistrée » de 85.
+- **Comptes** : `npm run check` 0, build 0, eslint 0, 4 gardes 0 ; vitest ciblés 420/423, `roofPro11` 2 709/2 714, tests lisant les sources 683/684, frontend 2 299/2 305 ; Django 554/557. **Aucun rouge n'est apporté par la branche.**
+
+**Rouges, tous hérités de l'assemblage 85 (verts sur `main`) — à solder avant `main`**
+
+| Rouge | Cause |
+|---|---|
+| `estimatorPreviewPro11` (1) | assertion PÉRIMÉE : le test cherche un texte de `scene3d.ts` que `2ab96b32ed` (ACAL1839, voulu) a changé |
+| `cadrageToit` « masque les calques » (1) | `2ab96b32ed` masque aussi `rp9-obs`, le test attend l'inverse |
+| `setbacksPV63` (2) | marge du L (corrigé par `cloud-pose-en-l-corrige`) |
+| `Rail.usage` (6) | lecture seule, étapes Résultats et Documents (corrigé par `cloud-banc84`) |
+| Django `test_conception_lead` (3) | goldens `ci_fiches_completes` (idem) |
+| `allerRetourDocument` (4) | délai de 30 s sous charge — propre au banc |
+
+**CORRECTION restante (héritée, ne bloque pas la reprise ; lane du banc lancée sur cette branche)** : « Comparer les poses » — `matrix.ts::renderMatrixRow` (l. 275) → `optimizer.ts::renderConfig` (l. 702) n'appelle jamais `rejugerChiffrage`. Conception sud 20°, clic sur la ligne Est-Ouest 10° : l'Est-Ouest est dessiné mais la carte et le Total gardent « 8 919 kWh/an » et 12 599 MAD du plein sud. Vu par le commercial (la vue client juge les pans enregistrés).
+
+Optionnel : dans Résultats la phrase dit « votre pose » même quand une autre pose est à l'écran. Contre `integration-86` : 2 conflits (`empreinte_livrable.py`, CODEMAP), les mêmes qu'avec 85 seul. Non vérifié : navigateur, toit en pente.
