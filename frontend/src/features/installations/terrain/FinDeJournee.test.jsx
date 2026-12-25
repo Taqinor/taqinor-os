@@ -680,7 +680,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(screen.getByText(`Pas d’envoi au client. ${refuse.motif}.`)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Envoyer le compte rendu/ })).not.toBeInTheDocument()
     // Sans droit d'envoi, rien n'est proposé : rien n'est à expliquer.
-    rerender(<FinDeJournee stop={{ ...stop, contact_site: refuse, ecritures: {} }} date={DATE} onRetour={() => {}} />)
+    rerender(<FinDeJournee stop={{ ...avecEcritures(stop, { lien_rapport: false }), contact_site: refuse }} date={DATE} onRetour={() => {}} />)
     expect(screen.queryByText(/Pas d’envoi au client/)).not.toBeInTheDocument()
   })
 
