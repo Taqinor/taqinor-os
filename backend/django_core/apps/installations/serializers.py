@@ -23,7 +23,7 @@ from core.unicite import UniciteEn409Mixin
 from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
 from .carte_chantier import carte_de_la_fiche, champ_de_carte
-from .champs_detail import ComplementDetail, PeutSupprimerTexteLu, SonDuMemoSerializer
+from .champs_detail import ComplementDetail, PeutSupprimerSerie, PeutSupprimerTexteLu, SonDuMemoSerializer
 from .serializers_droits import DroitsDuDetailMixin
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
@@ -999,6 +999,7 @@ class ComponentSerialSerializer(SameCompanyFKSerializerMixin,
     produit_nom = TexteLie(
         source='produit.nom', read_only=True, default=None, allow_null=True)
     plaque_url = serializers.SerializerMethodField()
+    peut_supprimer = PeutSupprimerSerie()
     # Revue chantier 26/10/2026 — caractéristiques de plaque (dict plat
     # ≤ 10 clés, valeurs texte/nombre) et source de la capture.
     caracteristiques = serializers.JSONField(required=False)
@@ -1008,7 +1009,7 @@ class ComponentSerialSerializer(SameCompanyFKSerializerMixin,
         fields = ['id', 'intervention', 'produit', 'produit_nom', 'designation',
                   'slot_cle', 'numero_serie', 'plaque_attachment', 'plaque_url',
                   'serie_ocr', 'caracteristiques', 'capture_source',
-                  'pousse_parc', 'date_creation']
+                  'pousse_parc', 'date_creation', 'peut_supprimer']
         read_only_fields = ['intervention', 'serie_ocr', 'pousse_parc',
                             'date_creation']
 
@@ -1023,8 +1024,9 @@ class ComponentSerialSerializer(SameCompanyFKSerializerMixin,
     def get_plaque_url(self, obj):
         if not obj.plaque_attachment_id:
             return None
-        return (f'/api/django/records/attachments/'
-                f'{obj.plaque_attachment_id}/download/')
+        # Portée de l'intervention (``views.fichiers_reserves.PlaqueSerieView``).
+        return (f'/api/django/installations/interventions/{obj.intervention_id}'
+                f'/serials/{obj.pk}/plaque/fichier/')
 
 
 # ── F10 — annotation de photo ────────────────────────────────────────────────
@@ -1127,7 +1129,10 @@ class ReserveSerializer(SansMontantMixin, SameCompanyFKSerializerMixin, serializ
     def get_photo_url(self, obj):
         if not obj.photo_id:
             return None
-        return f'/api/django/records/attachments/{obj.photo_id}/download/'
+        # Portée de la fiche qui la montre (``views.fichiers_reserves``).
+        fiche = (f'interventions/{obj.intervention_id}' if obj.intervention_id
+                 else f'chantiers/{obj.installation_id}')
+        return f'/api/django/installations/{fiche}/reserves/{obj.pk}/photo/fichier/'
 
     @extend_schema_field(serializers.DictField(allow_null=True))
     def get_retrait(self, obj):

@@ -119,6 +119,7 @@ def _prochain_jalon_pour_chantier(company, client_id, chantier_id):
     déjà en place ailleurs dans ce module : un chantier d'un autre client — ou
     inexistant — renvoie ``None``, jamais une fuite) + le sélecteur PORTAIL
     ``jalons_du_chantier`` (même app, aucune donnée nouvelle)."""
+    from apps.installations.jours_reels import jalon_dit
     from apps.installations.selectors import chantier_du_client_portail_obj
 
     from .selectors import jalons_du_chantier
@@ -133,8 +134,7 @@ def _prochain_jalon_pour_chantier(company, client_id, chantier_id):
     return {
         'chantier_id': chantier.id,
         'chantier_reference': chantier.reference,
-        'libelle': jalon.libelle,
-        'date_jalon': jalon.date_jalon,
+        **jalon_dit(company, chantier.id, jalon),
     }
 
 
@@ -1327,14 +1327,17 @@ class MesChantiersPortailViewSet(viewsets.ViewSet):
 
     @staticmethod
     def _jalons(company, chantier_id):
+        from apps.installations.jours_reels import jalons_dits_au_client
+
         from .selectors import jalons_du_chantier
         return [{
             'id': j.id,
-            'libelle': j.libelle,
+            'libelle': libelle,
             'ordre': j.ordre,
             'atteint': j.atteint,
-            'date_jalon': j.date_jalon,
-        } for j in jalons_du_chantier(company, chantier_id)]
+            'date_jalon': jour,
+        } for j, libelle, jour in jalons_dits_au_client(
+            company, chantier_id, jalons_du_chantier(company, chantier_id))]
 
     @extend_schema(
         parameters=[_ID_CHANTIER],

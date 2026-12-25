@@ -6,6 +6,9 @@ from .views.commissioning import (
     RemiseClientView, RetirerReserveView)
 from .views.confirmation_pose import ConfirmationDatePoseView, ConfirmationsDatePoseView  # ACHT1902
 from .views.chantier_synthese import NouvelleDonneeView  # ACHT1904 (S7)
+from .views.fichiers_reserves import (
+    PhotoReserveChantierView, PhotoReserveInterventionView, PlaqueSerieView, SonReserveChantierView,
+)
 from .views.gps_tracking import InterventionPresenceView
 from .views.photos_client import (  # ACHT1903
     PhotoApercuClientView, PhotoInterventionView, PhotosClientChantierView, PhotosClientInterventionView,
@@ -192,6 +195,16 @@ urlpatterns = [
     # Lot 4 — cocher une pièce remise au client (contrat chantier_remise_client.json).
     path('chantiers/<int:pk>/remise-client/', RemiseClientView.as_view(),
          name='installations-remise-client'),
+    # Les fichiers d'une réserve et d'un relevé, dans la portée de leur fiche.
+    path('chantiers/<int:pk>/reserves/<int:rid>/photo/fichier/',
+         PhotoReserveChantierView.as_view(), name='installations-reserve-photo-fichier'),
+    path('chantiers/<int:pk>/reserves/<int:rid>/memos/<int:memo_id>/fichier/',
+         SonReserveChantierView.as_view(), name='installations-reserve-memo-fichier'),
+    path('interventions/<int:pk>/reserves/<int:rid>/photo/fichier/',
+         PhotoReserveInterventionView.as_view(),
+         name='installations-intervention-reserve-photo-fichier'),
+    path('interventions/<int:pk>/serials/<int:sid>/plaque/fichier/',
+         PlaqueSerieView.as_view(), name='installations-intervention-plaque-fichier'),
     # ACHT1902 — confirmation de la date de pose par le client (contrat
     # contract_samples/chantier_confirmation_date_pose.json). Avant le routeur.
     path('chantiers/confirmations-date-pose/', ConfirmationsDatePoseView.as_view(),

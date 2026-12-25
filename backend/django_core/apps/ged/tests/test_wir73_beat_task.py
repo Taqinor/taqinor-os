@@ -87,3 +87,41 @@ class Wir73MigrerPiecesJointesTaskTests(TestCase):
         result = migrer_pieces_jointes_task()
         self.assertGreaterEqual(result['documents'], 2)
         self.assertFalse(Document.objects.filter(company=co_c).exists())
+
+    def test_le_son_d_un_memo_reserve_n_est_pas_importe(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        from apps.installations.models import Installation, Intervention, VoiceMemo
+        from apps.ged.models import DocumentVersion
+        chantier = Installation.objects.create(
+            company=self.co_a, reference='CH-WIR73', created_by=self.admin_a)
+        intervention = Intervention.objects.create(
+            company=self.co_a, installation=chantier,
+            type_intervention='controle', created_by=self.admin_a)
+        ct = ContentType.objects.get_for_model(Intervention)
+
+        def memo(cle, texte):
+            return VoiceMemo.objects.create(
+                company=self.co_a, intervention=intervention, transcript=texte,
+                created_by=self.admin_a, audio=Attachment.objects.create(
+                    company=self.co_a, content_type=ct, object_id=intervention.id,
+                    file_key=cle, filename=cle, size=3, mime='audio/webm',
+                    uploaded_by=self.admin_a))
+        reserve = memo('wir73-a/reserve.webm', 'Retenue de 98765 DH sur le solde.')
+        memo('wir73-a/libre.webm', 'Goulotte à refixer.')
+
+        def importees():
+            return set(DocumentVersion.objects.filter(
+                company=self.co_a).values_list('file_key', flat=True))
+        for dry_run in (True, False):
+            sortie = StringIO()
+            call_command('migrate_attachments_to_ged', company='wir73-a', dry_run=dry_run, stdout=sortie)
+            self.assertIn('Documents importés : 2 ;', sortie.getvalue())
+            self.assertIn('réservés au bureau, non importés : 1.', sortie.getvalue())
+        self.assertEqual(importees(), {'wir73-a/keyA.pdf', 'wir73-a/libre.webm'})
+        # Le mémo cesse d'être réservé : la pièce s'importe au passage suivant.
+        VoiceMemo.objects.filter(pk=reserve.pk).update(transcript='Solde fait.')
+        call_command('migrate_attachments_to_ged', company='wir73-a')
+        self.assertIn('wir73-a/reserve.webm', importees())

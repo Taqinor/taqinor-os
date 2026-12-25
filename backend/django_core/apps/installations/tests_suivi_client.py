@@ -15,6 +15,7 @@ import json
 from datetime import date, time, timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
@@ -1774,3 +1775,57 @@ class ContratLot3FormeTests(SimpleTestCase):
                          {'reponse', 'date', 'date_proposee'})
         self.assertEqual(set(contrat['exemple_requete_publique_confirmer']), {'reponse', 'date'})
         self.assertEqual(set(contrat['exemple_requete_telephone']), {'date'})
+
+
+class SaisieDuJourDuClicTests(SimpleTestCase):
+    """Une date réelle saisie le jour même du clic est retenue ; la date que le
+    clic remplit seul ne l'est pas (journal : l'estampille suit le statut)."""
+
+    CHAMPS = {'Installé': 'date_pose_reelle', 'Réceptionné': 'date_reception'}
+
+    def _clics(self, *lignes):
+        from apps.installations.jours_reels import _jours_estampilles
+        quand = timezone.now()
+        return _jours_estampilles(
+            [(1, champ, valeur, quand) for champ, valeur in lignes], self.CHAMPS)
+
+    def test_date_remplie_par_le_clic_n_est_pas_une_saisie(self):
+        jour = timezone.localdate()
+        clics = self._clics(('statut', 'Installé'), ('date_pose_reelle', jour.isoformat()))
+        self.assertEqual(clics, {(1, 'date_pose_reelle', jour)})
+
+    def test_date_saisie_avant_le_clic_du_meme_jour_est_retenue(self):
+        jour = timezone.localdate()
+        clics = self._clics(('date_pose_reelle', jour.isoformat()), ('statut', 'Installé'))
+        self.assertEqual(clics, set())
+
+    def test_saisie_d_un_autre_champ_ne_prouve_rien(self):
+        jour = timezone.localdate()
+        clics = self._clics(('date_reception', jour.isoformat()), ('statut', 'Installé'))
+        self.assertEqual(clics, {(1, 'date_pose_reelle', jour)})
+
+    def _compte_rendu(self, lignes, **champs):
+        from unittest.mock import patch
+
+        from apps.installations.jours_reels import jour_du_compte_rendu
+        interv = SimpleNamespace(pk=7, company_id=1, **{
+            'arrivee_site_le': None, 'date_realisee': None, **champs})
+        cible = 'apps.installations.jours_reels.InterventionActivity.objects'
+        with patch(cible) as objets:
+            objets.filter.return_value.order_by.return_value.values_list.return_value = [
+                (7, champ, valeur, timezone.now()) for champ, valeur in lignes]
+            return jour_du_compte_rendu(interv)
+
+    def test_compte_rendu_clic_arrivee_saisie(self):
+        jour = timezone.localdate()
+        valide = str(Intervention.Statut.VALIDEE.label)
+        saisie = ('date_realisee', jour.isoformat())
+        self.assertIsNone(self._compte_rendu(
+            [('statut', valide), saisie], date_realisee=jour))
+        self.assertEqual(self._compte_rendu(
+            [saisie, ('statut', valide)], date_realisee=jour), jour.isoformat())
+        arrivee = timezone.now() - timedelta(days=8)
+        self.assertEqual(
+            self._compte_rendu([], date_realisee=jour, arrivee_site_le=arrivee),
+            timezone.localtime(arrivee).date().isoformat())
+        self.assertIsNone(self._compte_rendu([]))

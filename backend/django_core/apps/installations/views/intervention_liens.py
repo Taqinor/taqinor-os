@@ -231,6 +231,22 @@ def texte_garde(objet, champ, nouveau, request):
 MESSAGE_MEMO_RESERVE = (
     "Ce mémo contient un montant réservé au bureau : vous ne pouvez ni le "
     "modifier ni le supprimer. Demandez au bureau de le supprimer.")
+# Qui voit les montants (``core.texte_libre.masque``) ET écrit l'intervention :
+# le Responsable et le Directeur.
+MESSAGE_MEMO_RETOUCHE = (
+    "Le bureau a écrit dans votre mémo un montant réservé au bureau : vous ne "
+    "pouvez plus le supprimer. Demandez au Responsable ou au Directeur de le supprimer.")
+
+
+def refus_memo(memo, user):
+    """Le refus de supprimer ``memo`` : l'exception à lever, ou ``None``. La
+    règle est celle de ``core.texte_libre.reserve`` ; qui l'a enregistré et
+    l'entend encore apprend pourquoi il ne peut plus, et qui le peut."""
+    from core import texte_libre
+    if not texte_libre.reserve(memo, 'transcript', user):
+        return None
+    sien = memo.created_by_id is not None and memo.created_by_id == user.pk
+    return PermissionDenied(refus_de_role(MESSAGE_MEMO_RETOUCHE if sien else MESSAGE_MEMO_RESERVE))
 
 
 def memo_a_supprimer(interv, request):
@@ -238,10 +254,10 @@ def memo_a_supprimer(interv, request):
     modifier un texte peut le supprimer, et personne d'autre : un mémo réservé
     pour ce compte (``core.texte_libre.reserve``, la règle de ``modifier-memo``)
     → 403 en clair, rien n'est touché."""
-    from core import texte_libre
     memo = interv.voice_memos.filter(id=oa.id_ou_none(request.data.get('memo'))).first()
-    if memo is not None and texte_libre.reserve(memo, 'transcript', request.user):
-        raise PermissionDenied(refus_de_role(MESSAGE_MEMO_RESERVE))
+    refus = refus_memo(memo, request.user) if memo is not None else None
+    if refus is not None:
+        raise refus
     return memo
 
 
@@ -285,65 +301,92 @@ MESSAGE_SERIE_RESERVEE = (
     "pouvez pas le supprimer. Demandez au bureau de le supprimer.")
 
 
-def refus_de_suppression_photo(piece, memos, user):
-    """P411-01 — LA règle unique (refus de ``supprimer-photo`` ET drapeau servi
-    ``peut_supprimer`` de la galerie) : la phrase du refus quand un texte
-    attaché à ``piece`` est réservé pour ``user``, sinon ``None``. ``memos`` :
-    les mémos vocaux de l'intervention."""
+def refus_photo(piece, memos, user):
+    """LE verdict de la corbeille d'une photo : l'exception à lever, ou
+    ``None``. Même règle que ``memo_a_supprimer``, sur les textes attachés à la
+    pièce : le son d'un mémo réservé (``memos`` : ceux dont elle est le son) ne
+    s'efface pas par ce chemin, ni une photo dont la légende est réservée. Lu
+    par la route (``photo_a_supprimer``) ET par la réponse
+    (``photos_supprimables``)."""
     from core import texte_libre
-    if any(texte_libre.reserve(memo, 'transcript', user)
-           for memo in memos if memo.audio_id == piece.pk):
-        return MESSAGE_MEMO_RESERVE
+    for memo in memos:
+        refus = refus_memo(memo, user)
+        if refus is not None:
+            return refus
     if texte_libre.reserve(getattr(piece, 'annotation', None), 'caption', user):
-        return MESSAGE_PHOTO_RESERVEE
+        return PermissionDenied(refus_de_role(MESSAGE_PHOTO_RESERVEE))
     return None
 
 
+def refus_serie(serie, user):
+    """LE verdict de la corbeille d'un relevé de n° de série : l'exception à
+    lever, ou ``None``. Déjà au parc : supprimable par personne (409, ACHT37) ;
+    désignation réservée pour ce compte : 403. Lu par la route
+    (``serie_a_supprimer``) ET par la réponse (``serie_supprimable``)."""
+    from core import texte_libre
+    from core.conflit_etat import ConflitEtat
+    from ..field_capture import MESSAGE_SERIE_AU_PARC
+    if serie.pousse_parc:
+        return ConflitEtat({'detail': MESSAGE_SERIE_AU_PARC})
+    if texte_libre.reserve(serie, 'designation', user):
+        return PermissionDenied(refus_de_role(MESSAGE_SERIE_RESERVEE))
+    return None
+
+
+def photo_a_supprimer(interv, request):
+    """La pièce de l'intervention désignée par le corps (``None`` : inconnue) ;
+    refusée par ``refus_photo``, rien n'est touché."""
+    from ..field_services import intervention_photos
+    piece = intervention_photos(interv).filter(id=oa.id_ou_none(request.data.get('photo'))).first()
+    if piece is not None:
+        refus = refus_photo(piece, interv.voice_memos.filter(audio_id=piece.pk), request.user)
+        if refus is not None:
+            raise refus
+    return piece
+
+
+def serie_a_supprimer(interv, request):
+    """Le relevé de n° de série désigné par le corps (``None`` : inconnu) ;
+    refusé par ``refus_serie``, rien n'est touché."""
+    serie = interv.serials.filter(id=oa.id_ou_none(request.data.get('serial'))).first()
+    refus = refus_serie(serie, request.user) if serie is not None else None
+    if refus is not None:
+        raise refus
+    return serie
+
+
 def photos_supprimables(vue, interv, pieces):
-    """P411-01 — les ``pk`` des ``pieces`` que la route ``supprimer-photo``
-    acceptera de CE compte : ses gardes, puis ``refus_de_suppression_photo``.
-    Deux requêtes au plus, quel que soit le nombre de photos ; aucune pour le
-    bureau, à qui aucun texte n'est réservé."""
+    """Les identifiants des ``pieces`` de l'intervention dont ``supprimer-photo``
+    acceptera la suppression (``peut_supprimer``) : l'entrée de la route, puis
+    ``refus_photo``. Mémos et légendes lus en une requête chacun."""
     from django.db.models import prefetch_related_objects
 
     from core import texte_libre
     user = vue.request.user
     if not la_route_accepte(vue, 'supprimer_photo', user):
-        return set()
-    if not texte_libre.masque(user):
-        return {piece.pk for piece in pieces}
+        return frozenset()
+    pieces = list(pieces)
+    if not texte_libre.masque(user):   # rien n'est réservé au bureau : aucune requête
+        return frozenset(piece.pk for piece in pieces)
     prefetch_related_objects(pieces, 'annotation')
-    memos = list(interv.voice_memos.all())
-    return {piece.pk for piece in pieces
-            if refus_de_suppression_photo(piece, memos, user) is None}
+    memos = {}
+    for memo in interv.voice_memos.filter(audio__isnull=False):
+        memos.setdefault(memo.audio_id, []).append(memo)
+    return frozenset(
+        piece.pk for piece in pieces
+        if refus_photo(piece, memos.get(piece.pk, ()), user) is None)
 
 
-def photo_a_supprimer(interv, request):
-    """La pièce de l'intervention désignée par le corps (``None`` : inconnue).
-    Même règle que ``memo_a_supprimer``, sur les textes attachés à la pièce :
-    le son d'un mémo réservé ne s'efface pas par ce chemin, ni une photo dont
-    la légende est réservée → 403 en clair, rien n'est touché."""
-    from ..field_services import intervention_photos
-    piece = intervention_photos(interv).filter(id=oa.id_ou_none(request.data.get('photo'))).first()
-    if piece is None:
-        return None
-    refus = refus_de_suppression_photo(
-        piece, interv.voice_memos.filter(audio_id=piece.pk), request.user)
-    if refus is not None:
-        raise PermissionDenied(refus_de_role(refus))
-    return piece
-
-
-def serie_a_supprimer(interv, request):
-    """Le relevé de n° de série désigné par le corps (``None`` : inconnu).
-    Même règle : une désignation réservée pour ce compte → 403. Un relevé déjà
-    au parc n'est supprimable par personne : son 409 reste le sien."""
-    from core import texte_libre
-    serie = interv.serials.filter(id=oa.id_ou_none(request.data.get('serial'))).first()
-    if (serie is not None and not serie.pousse_parc
-            and texte_libre.reserve(serie, 'designation', request.user)):
-        raise PermissionDenied(refus_de_role(MESSAGE_SERIE_RESERVEE))
-    return serie
+def serie_supprimable(serie, contexte):
+    """``peut_supprimer`` d'un relevé : l'entrée de ``supprimer-serial`` (jugée
+    une fois par réponse, gardée dans le ``contexte`` du sérialiseur), puis
+    ``refus_serie``. Hors requête : personne à qui montrer la corbeille."""
+    vue = (getattr(contexte.get('request'), 'parser_context', None) or {}).get('view')
+    if vue is None:
+        return False
+    if 'role_supprime_serie' not in contexte:
+        contexte['role_supprime_serie'] = la_route_accepte(vue, 'supprimer_serial', vue.request.user)
+    return contexte['role_supprime_serie'] and refus_serie(serie, vue.request.user) is None
 
 
 def reserve_en_vigueur(interv, pk, geste):

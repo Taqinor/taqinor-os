@@ -398,7 +398,7 @@ class PhotoReserveView(ReserveDuChantierMixin, APIView):
             reserve.save(update_fields=['photo', 'date_modification'])
             activity.log_note(chantier, request.user,
                               f'Photo jointe à la réserve : {reserve.description}')
-        return Response(ligne_reserve(reserve))
+        return Response(ligne_reserve(reserve, chantier.pk))
 
 
 class RetirerReserveView(ReserveDuChantierMixin, APIView):
@@ -444,7 +444,7 @@ class RetirerReserveView(ReserveDuChantierMixin, APIView):
             activity.log_note(
                 chantier, request.user,
                 f'Réserve retirée (saisie par erreur) : {reserve.description} — motif : {motif}', cite='reserve')
-        return Response(ligne_reserve(reserve))
+        return Response(ligne_reserve(reserve, chantier.pk))
 
 
 class ModifierReserveRequete(serializers.Serializer):
@@ -524,7 +524,7 @@ class ModifierReserveView(ReserveDuChantierMixin, APIView):
                     chantier, request.user,
                     f"Réserve modifiée : {'' if reecrite else avant + ' '}{', '.join(faits)}",
                     cite=citer_la_retouche(reserve, 'description', request.user) if reecrite else 'reserve')
-        return Response(ligne_reserve(reserve))
+        return Response(ligne_reserve(reserve, chantier.pk))
 
 
 class RemiseClientRequete(serializers.Serializer):

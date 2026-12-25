@@ -614,7 +614,6 @@ export default function ReceptionChantier() {
                   {r.memo?.url
                     ? <audio className="ch-reception__ecoute" controls preload="none" src={r.memo.url} aria-label={`Écouter la note dictée de la réserve : ${r.description}`} />
                     : r.memo?.audio_reserve ? <small className="ch-reception__memo">Enregistrement réservé au bureau</small>
-                    : r.memo?.audio_hors_portee ? <small className="ch-reception__memo">Enregistrement réservé à l'équipe du chantier</small>
                     : (r.memo && !r.memo.transcription ? <small className="ch-reception__memo">Note dictée, sans texte ni enregistrement à écouter</small> : null)}
                   {r.responsable ? <small>Responsable : <b>{r.responsable}</b></small> : null}
                   <small className="ch-reception__statut">

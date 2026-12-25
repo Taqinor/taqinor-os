@@ -918,7 +918,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         by_slot = field_services.pieces_lisibles_par_creneau(interv, request.user)
         metas = field_services.metas_photos_intervention(interv)
         supprimables = intervention_liens.photos_supprimables(
-            self, interv, [a for atts in by_slot.values() for a in atts])
+            self, interv, [att for pieces in by_slot.values() for att in pieces])
 
         def photo_payload(att):
             return {
@@ -928,9 +928,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 'mime': att.mime,
                 'created_at': att.created_at,
                 'uploaded_by_nom': nom_client.nom_personne(att.uploaded_by),
+                'peut_supprimer': att.id in supprimables,
                 # Revue chantier 26/10/2026 — géoloc + horodatages (additif).
                 **field_services.meta_photo_payload(metas.get(att.id)),
-                'peut_supprimer': att.pk in supprimables,  # P411-01 : la règle de la route
             }
 
         groups = {'avant': [], 'pendant': [], 'apres': []}
@@ -1028,10 +1028,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             'filename': field_services.display_filename(att),
             'url': f'/api/django/installations/interventions/{interv.pk}/photos/{att.id}/fichier/',
             'slot': slot_cle, 'phase': phase,
-            'lat': geo['lat'], 'lng': geo['lng'],
-            'accuracy_m': geo['accuracy_m'],
-            'horodatage_serveur': geo['horodatage_serveur'],
-            'client_ts': geo['client_ts'],
+            'peut_supprimer': att.id in intervention_liens.photos_supprimables(self, interv, [att]),
+            'lat': geo['lat'], 'lng': geo['lng'], 'accuracy_m': geo['accuracy_m'],
+            'horodatage_serveur': geo['horodatage_serveur'], 'client_ts': geo['client_ts'],
         }, status=status.HTTP_201_CREATED)
 
     def _motif_suppression(self, interv):
@@ -1285,9 +1284,6 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if serial is None:  # api-fuzz-full 27/10 (ENF11) : id entier absent → 404
             return Response({'detail': 'Relevé inconnu.'},
                             status=oa.statut_inconnu(request.data.get('serial')))
-        if serial.pousse_parc:  # ACHT37
-            return Response({'detail': field_capture.MESSAGE_SERIE_AU_PARC},
-                            status=status.HTTP_409_CONFLICT)
         motif, refus = self._motif_suppression(interv)  # ACHT41
         if refus is not None:
             return refus

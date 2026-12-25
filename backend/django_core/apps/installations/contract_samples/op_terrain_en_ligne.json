@@ -25,6 +25,7 @@
     "capture_source": "saisie",
     "pousse_parc": false,
     "date_creation": "2026-10-08T09:30:00Z",
+    "peut_supprimer": true,
     "replayed": false
   },
   "exemple_rejeu": {
@@ -42,6 +43,7 @@
     "capture_source": "saisie",
     "pousse_parc": false,
     "date_creation": "2026-10-08T09:30:00Z",
+    "peut_supprimer": true,
     "replayed": true
   },
   "ajouter_reserve": {
