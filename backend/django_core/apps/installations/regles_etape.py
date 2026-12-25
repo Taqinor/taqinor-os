@@ -207,8 +207,7 @@ def _sauter(installation, etapes, nouveau_statut, request, etat_avant, motifs,
             changes=[{'field': 'statut', 'old': depart, 'new': nouveau_statut}],
             motif=motif)
         activity.log_note(installation, request.user,
-                          f'{passe_outre.PREFIXE_JOURNAL} : {geste}'
-                          + (f' — motif : {motif}.' if motif else '.'))
+                          _note_du_geste(geste, motif))
     return recu
 
 
@@ -259,6 +258,16 @@ def _tracer_passage_sans_bon(installation, request):
     passe_outre.tracer(installation, geste, request=request)
     activity.log_note(installation, request.user,
                       f'{passe_outre.PREFIXE_JOURNAL} : {geste}.')
+
+
+def _note_du_geste(geste, motif):
+    """La ligne du fil d'un saut ou d'un recul : UN seul point final, que le
+    motif écrit en porte déjà un ou non (ACHT1982)."""
+    from core import passe_outre
+
+    from .carte_chantier import phrase_finie
+    return phrase_finie(f'{passe_outre.PREFIXE_JOURNAL} : {geste}'
+                        + (f' — motif : {motif}' if motif else ''))
 
 
 def changer_ou_sauter(installation, nouveau_statut, request, *, etat_avant,

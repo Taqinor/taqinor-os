@@ -350,3 +350,16 @@ def debuts_reels_de_pose(company, installation_ids):
     """``{installation_id: premier jour réel}`` : la règle de ``jours_reels``."""
     from .jours_reels import jours_reels_de_pose
     return {pk: jours[0] for pk, jours in jours_reels_de_pose(company, installation_ids).items()}
+
+
+def dates_dites_des_jalons(company, chantier_id, jalons):
+    """ACHT1924 — ``{phase: date dite au client ou None}`` des jalons portail
+    ATTEINTS d'un chantier, par LA règle du portail
+    (``jours_reels.jalons_dits_au_client``) : jamais la date brute du jalon, qui
+    peut être le jour d'un clic. Lue par le suivi public du devis (ventes)."""
+    from .jours_reels import jalons_dits_au_client
+    dites = {}
+    for jalon, _libelle, jour in jalons_dits_au_client(company, chantier_id, jalons):
+        if jalon.atteint and jalon.cle_phase:
+            dites.setdefault(jalon.cle_phase, jour)
+    return dites

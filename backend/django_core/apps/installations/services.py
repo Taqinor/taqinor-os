@@ -2692,10 +2692,8 @@ def _gate_check_dossier(installation, stage=None):
     statut, refuse, _resume = etat_dossier_8221(installation)
     if refuse:
         return RAISON_DOSSIER_REFUSE
-    if statut in _STATUTS_CHANTIER_APPROUVES:
-        return None
-    return ("Dossier loi 82-21 requis non approuvé "
-            f"({Installation.DossierStatut(statut).label}).")
+    from .carte_chantier import raison_du_dossier
+    return raison_du_dossier(statut)
 
 
 #: CIQ623 — documents de sécurité chantier exigés (QHSE reste parqué).

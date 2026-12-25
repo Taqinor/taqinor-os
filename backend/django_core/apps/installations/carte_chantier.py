@@ -213,6 +213,17 @@ def _sans_prestations(chantiers, quantites):
     return restantes
 
 
+def prestations_parmi(chantier, produit_ids):
+    """ACHT1982 — ceux de ``produit_ids`` que ``comptes_materiel`` ne compte pas
+    parce que ce sont des prestations (la règle de ``_sans_prestations``) ; une
+    requête, aucune sans produit."""
+    from apps.stock.selectors_prestation import sans_prestations
+
+    from .materiel_chantiers import _produits
+    connus = _produits(chantier.company_id, set(produit_ids))
+    return set(connus) - set(sans_prestations(connus, chantier.bom))
+
+
 def comptes_materiel(chantiers):
     """MAT-1 — LA source de l'état du matériel d'un chantier, en lot :
     ``{pk: {total, prets, en_route, manques, etat} ou None}``, en nombre
@@ -537,6 +548,16 @@ def verdict_du_dossier(statut, refuse=False, non_concerne=False):
     if statut in _STATUTS_CHANTIER_APPROUVES:
         return True, str(Dossier(statut).label)
     return False, 'déposé, pas encore approuvé' if statut == Dossier.DEPOSE else 'à déposer'
+
+
+def raison_du_dossier(statut):
+    """ACHT1982 — le refus d'étape quand le dossier 82-21 n'est pas en règle
+    (``None`` s'il l'est) :
+    la tournure de la fiche et de l'écran Matériel (« Dossier réseau
+    (loi 82-21) à déposer. »), jamais une seconde."""
+    from .selectors_lot import DOSSIER_RESEAU
+    ok, detail = verdict_du_dossier(statut)
+    return None if ok else phrase_finie(f'{DOSSIER_RESEAU} {detail}')
 
 
 def dossiers_en_lot(chantiers):

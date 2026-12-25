@@ -56,15 +56,11 @@ def _equipe_payload(intervention, prenoms=False):
 
 
 def _public_url(path, request=None):
-    """AFAC94 — lien client ABSOLU : ``request.build_absolute_uri`` quand la
-    requête est connue (schéma relayé par ``SECURE_PROXY_SSL_HEADER``), sinon
-    ``settings.PUBLIC_BASE_URL`` (même repli que ``ventes`` : sans réglage, le
-    chemin reste relatif au domaine qui sert la page)."""
-    if request is not None:
-        return request.build_absolute_uri(path)
-    from django.conf import settings
-    base = getattr(settings, 'PUBLIC_BASE_URL', '') or ''
-    return base.rstrip('/') + path if base else path
+    """AFAC94 / ACHT1971 — lien client ABSOLU, par LA règle des liens publics
+    (``ventes.services.public_url``) : ``PUBLIC_BASE_URL`` dès qu'elle est
+    réglée, sinon l'hôte de la requête, sinon le chemin seul."""
+    from apps.ventes.services import public_url
+    return public_url(path, request)
 
 
 def _photos_payload(intervention, *, public_token=None, request=None):

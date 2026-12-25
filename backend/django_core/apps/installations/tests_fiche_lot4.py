@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from django.db import connection
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -112,6 +112,26 @@ class FicheLot4Tests(TestCase):
         self.assertEqual(compter(6), avec_2)
 
 
+class CaseFigeeParLePvTests(SimpleTestCase):
+    """ACHT1973 — ce que la signature du PV de réception fige : décocher une
+    pièce cochée, rien d'autre."""
+
+    def _fige(self, remis, cochee=True, signe=True):
+        from apps.installations import remise_client
+        with mock.patch.object(remise_client, 'coches',
+                               return_value={'notice': {}} if cochee else {}), \
+                mock.patch('apps.installations.selectors_recette.pv_reception_signe',
+                           return_value=signe):
+            return remise_client.fige_par_le_pv(object(), 'notice', remis)
+
+    def test_seul_decocher_une_piece_cochee_est_fige(self):
+        self.assertTrue(self._fige(remis=False))
+        self.assertFalse(self._fige(remis=False, signe=False))
+        self.assertFalse(self._fige(remis=False, cochee=False))
+        self.assertFalse(self._fige(remis=True))
+        self.assertFalse(self._fige(remis=True, cochee=False))
+
+
 class RemiseClientTests(TestCase):
     """Point 7 — « Remis au client aujourd'hui » : les cases de la maquette se
     cochent, et le journal du chantier les garde."""
@@ -161,8 +181,32 @@ class RemiseClientTests(TestCase):
         r = self._noter(self.directeur)
         self.assertIs(r.data['compte_presentes'], False)
         self.assertEqual(list(self._remise()['remis']), ['garantie-pose'])
-        self._noter(self.directeur, remis=False)  # décochée : un geste a eu lieu
+        # Décochée (PV signé : par le passe-outre, ACHT1973) : un geste a eu lieu.
+        r = self._noter(self.directeur, remis=False, HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertEqual(r.status_code, 200, r.data)
         self.assertIs(self._remise()['compte_presentes'], False)
+
+    def test_pv_signe_une_case_cochee_ne_se_decoche_plus(self):
+        """ACHT1973 — le client a signé avec ces pièces remises : décocher est
+        refusé (409) à l'équipe et passe outre pour le Directeur, tracé ; noter
+        une pièce remise APRÈS la signature reste permis."""
+        self._garantie_de_pose()
+        Installation.objects.filter(pk=self.inst.pk).update(signe_le=timezone.now())
+        self.assertEqual(self._noter(self.technicien).status_code, 200)  # après la signature
+        lignes = self.inst.activites.filter(field='remise_client:garantie-pose')
+        r = self._noter(self.technicien, remis=False)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        r = self._noter(self.technicien, remis=False, HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertEqual(r.status_code, 409, r.data)
+        r = self._noter(self.directeur, remis=False)
+        self.assertEqual((r.status_code, r.data['passe_outre']), (409, 'directeur'))
+        self.assertTrue(r.data['passe_outre_effet'])
+        self.assertEqual((lignes.count(), list(self._remise()['remis'])), (1, ['garantie-pose']))
+        r = self._noter(self.directeur, remis=False, HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertEqual((r.status_code, r.data['remis']), (200, {}))
+        # Déjà décochée : redemander le même état ne change rien, donc ne refuse rien.
+        self.assertEqual(self._noter(self.technicien, remis=False).status_code, 200)
 
     def test_une_piece_absente_du_dossier_ne_se_remet_pas(self):
         for piece in ('garantie-pose', 'notice', 'numeros_serie'):

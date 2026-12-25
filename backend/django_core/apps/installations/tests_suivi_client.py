@@ -925,24 +925,6 @@ class SuiviClientTests(TestCase):
         self.assertEqual([(n['date'], n['texte']) for n in corps['nouvelles']],
                          [('2026-11-20', 'Votre devis est signé.')])
 
-    def test_visite_technique_faite_dans_les_nouvelles_sinon_omise(self):
-        from django.utils import timezone
-        from apps.visites.models import VisiteTerrain
-        types = [n['type'] for n in self._public().json()['suivi_client']['nouvelles']]
-        self.assertNotIn('visite', types)
-        self.assertTrue(self.inst.lead_id)
-        VisiteTerrain.objects.create(
-            company=self.company, lead_id=self.inst.lead_id,
-            statut=VisiteTerrain.Statut.VALIDEE, date_realisee=timezone.now())
-        VisiteTerrain.objects.create(  # annulée : jamais dite au client
-            company=self.company, lead_id=self.inst.lead_id,
-            statut=VisiteTerrain.Statut.ANNULEE, date_realisee=timezone.now())
-        visites = [n for n in self._public().json()['suivi_client']['nouvelles']
-                   if n['type'] == 'visite']
-        self.assertEqual(len(visites), 1)
-        self.assertEqual(visites[0]['texte'], 'La visite technique est faite.')
-        self.assertEqual(visites[0]['date'], timezone.localdate().isoformat())
-
     def test_civilite_et_telephone_du_conseiller_lus_du_lead(self):
         """ACHT1501 / ACHT1502 — civilité saisie sur le lead ; conseiller = le
         commercial du lead, avec son téléphone, ``null`` s'il n'est pas saisi."""

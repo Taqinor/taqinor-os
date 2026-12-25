@@ -565,5 +565,11 @@ class RemiseClientView(ReserveDuChantierMixin, APIView):
                     request=request, objet=chantier,
                     effet='La remise est notée sur un chantier annulé.',
                     geste=f'Remise au client notée sur le chantier annulé {chantier.reference}')
+            if remise_client.fige_par_le_pv(chantier, corps['piece'], corps['remis']):
+                passe_outre.franchir(
+                    {'detail': f"Le PV de réception est signé : « {libelle} » reste notée remise au client."},
+                    request=request, objet=chantier,
+                    effet="La pièce ne sera plus notée remise, alors que le client a signé le PV de réception.",
+                    geste=f'« {libelle} » décochée après la signature du PV du chantier {chantier.reference}')
             remise_client.noter(chantier, corps['piece'], libelle, corps['remis'], request.user)
         return Response(remise_client.bloc_remise(chantier, True))
