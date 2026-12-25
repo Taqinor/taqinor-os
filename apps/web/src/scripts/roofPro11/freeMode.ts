@@ -153,7 +153,8 @@ export function freeGeomFrom(plan: LayoutPlan | null, obstacles: readonly Obstac
   // Lot 69 — le module tourné d'un quart : largeur et longueur échangées, même cos β.
   const long = grid.slopeLenM;
   const autrePose = long > 0 ? { orient: long >= widthM ? ('landscape' as const) : ('portrait' as const), widthM: long, depthM: widthM * (depthM / long) } : undefined;
-  return { u, s, widthM, depthM, ringENU, obstacles: obs, ...(autrePose ? { autrePose } : {}) };
+  const cosPente = long > 0 ? Math.min(1, depthM / long) : Math.cos((plan.tiltDeg || 0) * DEG2RAD);
+  return { u, s, widthM, depthM, cosPente, ringENU, obstacles: obs, ...(autrePose ? { autrePose } : {}) };
 }
 
 /**

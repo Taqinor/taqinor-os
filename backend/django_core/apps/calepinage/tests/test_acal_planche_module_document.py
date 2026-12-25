@@ -12,7 +12,7 @@ import re
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.documents.plan_cablage import _plan_de_cablage
-from apps.calepinage.services.export_dxf import _document_dxf
+from apps.calepinage.services.export_dxf import _document_dxf, _modules_numerotes
 from apps.calepinage.services.io_layout import module_du_pan
 from apps.calepinage.services.planche import (
     VERT_MODULE_FOND, _dimensions_module, coins_du_module, geometrie_de_planche, svg_de_planche,
@@ -215,20 +215,75 @@ class ModuleTourneALaMainTest(SimpleTestCase):
         return ' '.join(re.sub(r'<[^>]*>', ' ', feuille).split())  # les phrases sont repliées
 
     def test_un_quart_de_tour_echange_les_cotes(self):
-        court = 1.303 * math.cos(math.radians(15.0))
+        # Tourné DANS LE PAN : le petit côté passe le long de la rangée (vraie
+        # longueur), le grand dans la pente, raccourci par cos(15°).
+        long = 2.384 * math.cos(math.radians(15.0))
         for angle in (90.0, 270.0, -90.0):
             with self.subTest(angle):
                 _, coins = self._emprise(angle)
-                self.assertAlmostEqual(max(x for x, _ in coins), court / 2, places=6)
-                self.assertAlmostEqual(max(y for _, y in coins), 2.384 / 2, places=6)
+                self.assertAlmostEqual(max(x for x, _ in coins), 1.303 / 2, places=6)
+                self.assertAlmostEqual(max(y for _, y in coins), long / 2, places=6)
 
     def test_a_30_degres_le_sens_est_celui_de_l_atelier(self):
         # Pan plein sud : la rangée va vers l'Est, l'aval vers le Sud. L'atelier
         # tourne de la rangée vers l'aval : le bout EST du grand côté DESCEND.
+        # Le grand côté est tourné dans le pan (15°), puis vu du dessus.
         _, coins = self._emprise(30.0)
         (x0, y0), (x1, y1) = coins[0], coins[1]
-        self.assertAlmostEqual(math.hypot(x1 - x0, y1 - y0), 2.384, places=6)
-        self.assertAlmostEqual(math.degrees(math.atan2(y1 - y0, x1 - x0)), -30.0, places=6)
+        self.assertAlmostEqual(x1 - x0, 2.384 * math.cos(math.radians(30.0)), places=6)
+        self.assertAlmostEqual(y1 - y0, -2.384 * math.sin(math.radians(30.0))
+                               * math.cos(math.radians(15.0)), places=6)
+
+    #: Lot 69 (C1) — pan plein sud à 30°, module 1,134 × 2,278 m en portrait :
+    #: coins (Est, Nord) calculés à la main, rotation dans le pan PUIS
+    #: projection (cos 30° sur l'axe de pente). Même table, en (u, v = -Nord),
+    #: dans ``apps/web/tests/freeLayout.test.ts`` (parité serveur / atelier).
+    COINS_PAN_30 = {
+        0.0: ((-0.567000, 0.986403), (0.567000, 0.986403),
+              (0.567000, -0.986403), (-0.567000, -0.986403)),
+        90.0: ((1.139000, 0.491036), (1.139000, -0.491036),
+               (-1.139000, -0.491036), (-1.139000, 0.491036)),
+        37.0: ((0.232641, 1.083289), (1.138294, 0.492263),
+               (-0.232641, -1.083289), (-1.138294, -0.492263)),
+    }
+
+    def _coins_au_pan(self, angle, pente):
+        pan = {'module_m': (2.278, 1.134), 'azimut_deg': 180.0, 'pente_deg': pente,
+               'orientation_modules': 'portrait', 'angles_des_modules': {}}
+        if angle:
+            pan['angles_des_modules'][(0.0, 0.0)] = angle
+        return coins_du_module(pan, (0.0, 0.0))
+
+    def test_un_module_tourne_sur_un_pan_incline_l_est_dans_le_pan(self):
+        for angle, attendus in self.COINS_PAN_30.items():
+            for coin, attendu in zip(self._coins_au_pan(angle, 30.0), attendus):
+                with self.subTest(angle=angle, attendu=attendu):
+                    self.assertAlmostEqual(coin[0], attendu[0], delta=0.001)
+                    self.assertAlmostEqual(coin[1], attendu[1], delta=0.001)
+
+    def test_sur_un_pan_plat_la_rotation_est_celle_du_plan(self):
+        attendus = ((0.232641, 1.250875), (1.138294, 0.568417),
+                    (-0.232641, -1.250875), (-1.138294, -0.568417))
+        for coin, attendu in zip(self._coins_au_pan(37.0, 0.0), attendus):
+            self.assertAlmostEqual(coin[0], attendu[0], delta=0.001)
+            self.assertAlmostEqual(coin[1], attendu[1], delta=0.001)
+
+    def test_le_bloc_dxf_d_un_module_tourne_epouse_son_contour(self):
+        # Tourné de 37° sur un pan incliné, le module vu du dessus n'est plus un
+        # rectangle : le bloc inséré doit suivre les MÊMES coins que le contour.
+        layout = self._layout(37.0)
+        geometrie = geometrie_de_planche(layout)
+        espace = _document_dxf(geometrie, modules=_modules_numerotes(layout, geometrie)).modelspace()
+        contours = [[(p[0], p[1]) for p in e.get_points()]
+                    for e in espace.query('LWPOLYLINE[layer=="MODULES"]')]
+        inserts = [e for e in espace.query('INSERT') if e.dxf.name.startswith('MODULE')]
+        self.assertEqual((len(contours), len(inserts)), (3, 3))
+        for insert in inserts:
+            (bloc,) = [e for e in insert.virtual_entities() if e.dxftype() == 'LWPOLYLINE']
+            sommets = [(p[0], p[1]) for p in bloc.get_points()]
+            ecart = min(max(min(math.dist(s, c) for c in contour) for s in sommets)
+                        for contour in contours)
+            self.assertLess(ecart, 0.001)
 
     def test_un_module_tourne_est_dessine_et_cote(self):
         for angle in (90.0, 30.0):
@@ -243,8 +298,8 @@ class ModuleTourneALaMainTest(SimpleTestCase):
                 espace = _document_dxf(geometrie).modelspace()
                 self.assertEqual(len(espace.query('LWPOLYLINE[layer=="MODULES"]')), 3)
                 self.assertEqual(len(espace.query('POINT[layer=="MODULES"]')), 0)
-        # Quart de tour : 5 - 3,8 - 1,303·cos 15°/2 = 0,57 m (droit : 0,01 m).
-        self.assertIn('Est : 0,57 m', self._texte(_svgs_de_pans(self._layout(90.0), [])[0]))
+        # Quart de tour : 5 - 3,8 - 1,303/2 = 0,55 m (droit : 0,01 m).
+        self.assertIn('Est : 0,55 m', self._texte(_svgs_de_pans(self._layout(90.0), [])[0]))
 
     def test_la_zone_interdite_ne_recouvre_que_l_emprise_tournee(self):
         pan, _ = self._emprise(90.0)
