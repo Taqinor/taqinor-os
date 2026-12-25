@@ -546,7 +546,7 @@ class DureeEtDocumentsTests(SimpleTestCase):
 class MessagesDeReceptionTests(SimpleTestCase):
     """D-CHL5-43 — sans base : les messages que la Réception tient prêts."""
 
-    CONTACT = {'numero': '0661234567', 'motif': None}
+    NUMERO = '0661234567'
     RESERVES = [
         {'id': 1, 'statut': 'ouverte', 'retrait': None, 'description': 'Goulotte à refixer'},
         {'id': 2, 'statut': 'resolue', 'retrait': None,
@@ -554,10 +554,11 @@ class MessagesDeReceptionTests(SimpleTestCase):
         {'id': 3, 'statut': 'resolue', 'retrait': {'motif': 'doublon'}, 'description': 'Doublon'},
     ]
 
-    def _lire(self, contact=None, ecrit=True, appel='Mme Alaoui', annule=False,
+    def _lire(self, numero=NUMERO, joignable=True, ecrit=True, appel='Mme Alaoui', annule=False,
               signe=False, pieces=(), lien=None):
-        with mock.patch.object(whatsapp_client, 'contact_du_chantier',
-                               return_value=contact or self.CONTACT) as garde, \
+        with mock.patch('apps.crm.selectors.peut_contacter',
+                        return_value=joignable) as garde, \
+                mock.patch.object(whatsapp_client, 'numero_du_chantier', return_value=numero), \
                 mock.patch('apps.installations.permissions.peut_ecrire_au_client',
                            return_value=ecrit), \
                 mock.patch('apps.installations.suivi_client._salutation',
@@ -585,10 +586,12 @@ class MessagesDeReceptionTests(SimpleTestCase):
         self.assertIn('?text=Bonjour, le point', sans_nom)
 
     def test_sans_contact_possible_un_motif_et_aucun_lien(self):
-        for contact, motif in (
-                ({'numero': None, 'motif': 'Client opposé'}, 'Client opposé'),
-                ({'numero': '12', 'motif': None}, whatsapp_client.MOTIF_NUMERO_INUTILISABLE)):
-            self.assertEqual(self._lire(contact), {
+        from apps.crm.selectors import MOTIF_CONTACT_REFUSE
+        for numero, joignable, motif in (
+                (self.NUMERO, False, MOTIF_CONTACT_REFUSE),
+                (None, True, whatsapp_client.MOTIF_SANS_NUMERO),
+                ('12', True, whatsapp_client.MOTIF_NUMERO_INUTILISABLE)):
+            self.assertEqual(self._lire(numero, joignable), {
                 'motif': motif, 'reserves_levees': [], 'dossier': None})
 
     def test_rien_sans_le_droit_d_ecrire_ni_sur_un_chantier_annule(self):
