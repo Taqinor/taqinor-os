@@ -1835,7 +1835,7 @@ def lignes_du_devis_ci(composition):
         lignes.append({'produit_id': produit,
                        'designation': nom_client(ligne.get('designation') or ''),
                        'quantite': Decimal(str(quantite)),
-                       'prix_unitaire': Decimal(str(prix))})
+                       'prix_unitaire': Decimal(str(prix)), **{k: ligne[k] for k in ['role_devis'] if k in ligne}})
     return lignes
 
 

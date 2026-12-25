@@ -719,9 +719,12 @@ def _fusion_variantee(sans, avec):
             SimpleNamespace(pk=ligne['produit_id']), ligne['designation'],
             ligne['quantite'], ligne['prix_unitaire'])) for ligne in lignes]
 
+    # La fusion ne porte pas le rôle dit par le moteur : repris par article.
+    roles = {ligne['produit_id']: ligne['role_devis'] for ligne in sans + avec if 'role_devis' in ligne}
     return [{'produit_id': ligne.produit.pk, 'designation': ligne.designation,
              'quantite': ligne.quantite, 'prix_unitaire': ligne.prix_unitaire,
-             'variante': ligne.variante}
+             'variante': ligne.variante,
+             **({'role_devis': roles[ligne.produit.pk]} if ligne.produit.pk in roles else {})}
             for _role, ligne in fusionner_kits(kit(sans), kit(avec))]
 
 
