@@ -271,6 +271,25 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     expect(document.querySelectorAll('.pl-legende__alerte')).toHaveLength(1)
   })
 
+  it('« Proposé ici » s’étend sur les jours de la pose, et la charge les compte une fois validés', async () => {
+    const d = lot3()
+    Object.assign(d.conflits[0].remede, { date: '2026-12-24', equipe_id: 7, equipe_nom: 'Équipe Hamza' })
+    servir(d)
+    const jourDePose = (id, date) => ({ id, type_intervention: 'pose', statut: 'a_preparer', date_prevue: date })
+    api.getInterventions.mockResolvedValue({ data: [jourDePose(302, '2026-12-21'), jourDePose(390, '2026-12-22')] })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    await waitFor(() => expect(document.querySelector('.pl-propose')).toHaveAttribute('data-au', '2026-12-25'))
+    const propose = document.querySelector('.pl-propose')
+    expect(propose).toHaveAttribute('data-du', '2026-12-24')
+    expect(propose.style.gridColumn).toBe('5 / 7')
+    const hamza = screen.getByRole('img', { name: /^Équipe Hamza : / })
+    expect(hamza.querySelector('.pl-charge__ligne')).toHaveTextContent(/^Équipe Hamza2jours · 4 avec Riad Fassi$/)
+    expect(hamza).toHaveAccessibleName(/lun\. 21|lundi 21/)
+    expect(hamza).toHaveAccessibleName(/4 avec Riad Fassi/)
+    expect([...hamza.querySelectorAll('.pl-charge__barre > span')].map((x) => x.dataset.etat).slice(3, 5)).toEqual(['propose', 'propose'])
+  })
+
   it('tour 4 (M6) · un remède posé après le raccordement déjà fixé le dit, au panneau et dans la fenêtre', async () => {
     const d = lot3()
     const c = d.equipes[0].jours[0].cartes.find((x) => x.intervention_id === 302)
@@ -279,7 +298,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     api.getInterventions.mockResolvedValue({ data: [{ id: 390, type_intervention: 'raccordement', type_intervention_display: 'Raccordement', statut: 'a_preparer', date_prevue: '2026-12-22' }] })
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
-    expect(document.querySelector('.pl-conflit')).toHaveTextContent('Déplace aussi son raccordement du mardi 22 décembre, prévu avant cette pose.')
+    expect(document.querySelector('.pl-conflit')).toHaveTextContent('Déplace aussi son raccordement du mar. 22.')
     // Une seule phrase continue : un paragraphe de plus repoussait la dernière carte d'« À placer ».
     expect(document.querySelectorAll('.pl-conflit__action ~ .pl-conflit__texte, .pl-conflit__texte + .pl-conflit__texte')).toHaveLength(0)
     await ouvrirRemede()
@@ -327,7 +346,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     api.getLienWhatsappChantier.mockResolvedValue({ data: {} })
     renderPage('responsable', droits)
     // Le raccordement n'est sur aucune carte servie : la proposition le lit comme la fenêtre.
-    await waitFor(() => expect(document.querySelector('.pl-conflit')).toHaveTextContent('Déplace aussi son raccordement du mardi 22 décembre'))
+    await waitFor(() => expect(document.querySelector('.pl-conflit')).toHaveTextContent('Déplace aussi son raccordement du mar. 22'))
     await ouvrirRemede()
     expect(await screen.findByLabelText('Déplacer aussi son raccordement au vendredi 25 décembre')).toBeChecked()
     await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
