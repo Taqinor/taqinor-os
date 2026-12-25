@@ -193,8 +193,8 @@ class CycleDeVieTests(TestCase):
         self.assertEqual(statuts[T.CONTRAT], T.SIGNE)
         self.assertEqual(statuts[T.CLOTURE], T.ANNULE)
         recep = v.acte(T.RECEPTION)
-        self.assertEqual(recep.statut, T.ANNULE)
-        self.assertEqual(recep.statut_avant_annulation, T.EMIS)
+        self.assertEqual((recep.statut, recep.statut_avant_annulation),
+                         (T.ANNULE, T.EMIS))
         self.assertEqual(v.actes().count(), 5)  # jamais supprimés
         v.accepter()
         self.assertEqual(v.acte(T.CONTRAT).statut, T.SIGNE)
