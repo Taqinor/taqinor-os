@@ -74,7 +74,9 @@ class TestLiensPublicsPointentVersDesPages(TestCase):
         self.interv = Intervention.objects.create(
             company=self.company, installation=self.inst,
             type_intervention='pose', created_by=self.user,
-            technicien=self.user, date_prevue=date.today())
+            technicien=self.user, date_prevue=date.today(),
+            # P48-02 — le lien du compte-rendu demande une intervention terminée.
+            statut=Intervention.Statut.TERMINEE)
 
     def test_lien_client_renvoie_le_chemin_de_la_page(self):
         resp = self.api.get(

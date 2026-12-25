@@ -11,8 +11,9 @@ from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 
 from ..droits_intervention import (
-    MESSAGE_RESERVE_AU_BUREAU, droits_intervention, refus_de_role,
+    droits_intervention, message_du_refus, refus_de_role,
 )
+from ..partage_rapport import rapport_partageable
 from ..permissions import la_route_accepte, peut_modifier_la_fiche
 from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
@@ -75,16 +76,22 @@ class InterventionReserveeAuBureauMixin(RequeteLisibleMixin):
         return (set(corps.keys()) != {'statut'}
                 or corps.get('statut') not in STATUTS_DU_TERRAIN)
 
+    def _refuser_au_terrain(self, request):
+        # P48-04 — un PATCH est refusé avec la phrase des champs envoyés.
+        ecriture = getattr(self, 'action', None) in ('update', 'partial_update')
+        corps = request.data if ecriture and hasattr(request.data, 'keys') else {}
+        self.permission_denied(request, message=refus_de_role(message_du_refus(corps)))
+
     def check_permissions(self, request):
         refuse = (not peut_modifier_la_fiche(request.user)
                   and self._geste_du_bureau(request))
         # À la création, la grille des rôles parle d'abord : son refus nomme
         # le droit manquant (``technicien_assign``, ASEC50).
         if refuse and getattr(self, 'action', None) != 'create':
-            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
+            self._refuser_au_terrain(request)
         super().check_permissions(request)
         if refuse:
-            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
+            self._refuser_au_terrain(request)
 
 
 class CreationAtomiqueMixin:
@@ -178,20 +185,31 @@ class JourChantierMixin:
         data['jour_chantier'] = jour_sur_total(interv, jours_de_pose_par_chantier(
             interv.company, {interv.installation_id}))
         data.update(droits_intervention(request.user))  # ACHT1529
+        data['rapport_partageable'] = rapport_partageable(interv)  # P48-02
         return Response(data)
+
+    def get_serializer(self, *args, **kwargs):
+        serializer = super().get_serializer(*args, **kwargs)
+        if kwargs.get('many') and getattr(self, 'action', None) == 'list':
+            # P48-02 — jugé sur les lignes déjà chargées (chantier joint) :
+            # ``list`` pose la valeur sur chacune, aucune requête de plus.
+            self._partageables = {i.pk: rapport_partageable(i) for i in serializer.instance}
+        return serializer
 
     def list(self, request, *args, **kwargs):
         """ACHT1529 — chaque ligne de la liste porte ``peut_valider``,
         ``peut_annuler``, ``peut_redater``, ``peut_partager_rapport`` (une
-        valeur par compte, aucune requête) : l'écran retire les boutons sans deviner."""
+        valeur par compte, aucune requête) : l'écran retire les boutons sans
+        deviner ; et ``rapport_partageable`` (P48-02, une valeur par ligne)."""
         reponse = super().list(request, *args, **kwargs)
         corps = getattr(reponse, 'data', None)
         lignes = corps.get('results') if isinstance(corps, dict) else corps
         if isinstance(lignes, list):
             droits = droits_intervention(request.user)
+            partageables = getattr(self, '_partageables', {})
             for ligne in lignes:
                 if isinstance(ligne, dict):
-                    ligne.update(droits)
+                    ligne.update(droits, rapport_partageable=partageables.get(ligne.get('id'), False))
         return reponse
 
 

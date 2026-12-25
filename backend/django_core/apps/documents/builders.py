@@ -25,6 +25,7 @@ from django.template.loader import get_template
 from django.utils import timezone
 from django.utils.html import escape
 
+from apps.installations.nom_client import nom_affiche_client
 from apps.ventes.utils.pdf import _company_context
 # XSTK18 — réutilise (lecture seule, aucune écriture) les utilitaires AR déjà
 # vendored pour la facture legacy (XSAL13, `apps/ventes/utils/libelles_ar.py`) :
@@ -34,6 +35,7 @@ from apps.ventes.utils.pdf import _company_context
 # `_company_context` ci-dessus (déjà cross-app) — jamais un import de
 # `apps.ventes.models`/`views`.
 from apps.ventes.utils.libelles_ar import document_langue
+from core.affichage_chantier import adresse_et_ville, nombre_compact
 from core.pdf import render_pdf
 
 logger = logging.getLogger(__name__)
@@ -220,6 +222,9 @@ def _client_block(client):
     return {
         'nom': client.nom,
         'prenom': getattr(client, 'prenom', '') or '',
+        # Le même ordre que les écrans : prénom puis nom.
+        'nom_complet': nom_affiche_client(
+            getattr(client, 'prenom', ''), client.nom),
         'email': getattr(client, 'email', '') or '',
         'telephone': getattr(client, 'telephone', '') or '',
         'adresse': getattr(client, 'adresse', '') or '',
@@ -1181,17 +1186,13 @@ def generate_attestation(chantier, attestation_type, date_emission=None):
     ctx = _base_context(chantier)
 
     puissance = (
-        f"de {chantier.puissance_installee_kwc} kWc"
+        f"de {nombre_compact(chantier.puissance_installee_kwc)} kWc"
         if chantier.puissance_installee_kwc is not None else ""
     )
     client = chantier.client
-    client_nom = (
-        f"{client.nom} {getattr(client, 'prenom', '') or ''}".strip()
-        if client else ""
-    )
-    site = ", ".join(
-        p for p in (chantier.site_adresse, chantier.site_ville) if p
-    ) or (getattr(client, 'adresse', '') or "")
+    client_nom = ctx['client'].get('nom_complet', '')
+    site = (adresse_et_ville(chantier.site_adresse, chantier.site_ville)
+            or getattr(client, 'adresse', '') or "")
 
     corps = cfg['corps'].format(
         entreprise_nom=ctx['entreprise_nom'],

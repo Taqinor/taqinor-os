@@ -170,17 +170,21 @@ class LienWhatsappTests(TestCase):
         self.assertNotIn('wa_url', r.json())
 
     # ── interventions/{id}/lien-rapport/ ────────────────────────────────────
-    def _intervention(self):
-        return Intervention.objects.create(
+    def _intervention(self, **champs):
+        return Intervention.objects.create(**{**dict(
             company=self.company, installation=self.inst,
             type_intervention=Intervention.Type.POSE, technicien=self.technicien,
             date_prevue=date.today() + timedelta(days=2),
-            fenetre_debut=time(9, 0), fenetre_fin=time(12, 0))
+            fenetre_debut=time(9, 0), fenetre_fin=time(12, 0)), **champs})
+
+    def _terminee(self):
+        """P48-02 — seul un compte rendu que la page publique ouvre a un lien."""
+        return self._intervention(statut=Intervention.Statut.TERMINEE)
 
     def test_lien_rapport_rend_wa_url_vers_la_page_du_rapport(self):
         Installation.objects.filter(pk=self.inst.pk).update(
             contact_site_telephone='0612345678')
-        iv = self._intervention()
+        iv = self._terminee()
         r = _auth(self.directeur).get(f'{INTERVENTIONS}{iv.pk}/lien-rapport/')
         self.assertEqual(r.status_code, 200, r.content)
         corps = r.json()
@@ -194,7 +198,7 @@ class LienWhatsappTests(TestCase):
     def test_lien_rapport_sans_numero_garde_la_page_sans_lien_whatsapp(self):
         """Sans numéro, l'adresse du compte rendu reste à copier : ``wa_url``
         nul et motif. Échoue sans la correction : lien sans destinataire."""
-        iv = self._intervention()
+        iv = self._terminee()
         r = _auth(self.directeur).get(f'{INTERVENTIONS}{iv.pk}/lien-rapport/')
         self.assertEqual(r.status_code, 200, r.content)
         corps = r.json()
@@ -355,8 +359,9 @@ class LienWhatsappTests(TestCase):
         self.assertNotEqual(r.status_code, 403, r.content)
 
     def test_lien_rapport_client_oppose_409(self):
-        iv = self._intervention()
+        iv = self._terminee()
         self._opposer()
         r = _auth(self.directeur).get(f'{INTERVENTIONS}{iv.pk}/lien-rapport/')
         self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn(MOTIF_CONTACT_REFUSE, r.content.decode())
         self.assertNotIn('wa_url', r.json())

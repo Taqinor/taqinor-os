@@ -194,14 +194,17 @@ MESSAGE_JOURNEE_TERMINEE = (
 def journee_terminee_le(company, user, intervention=None, jour=None):
     """Instant où ``user`` a terminé sa journée (« Terminer la journée » =
     retour au dépôt), ou ``None`` : le dernier retour au dépôt du jour sur ses
-    interventions (et sur ``intervention``). Seul un NOUVEAU départ rouvre le
+    interventions, technicien désigné OU membre de l'équipe (les arrêts mêmes
+    de « Ma journée »), et sur ``intervention``. Seul un NOUVEAU départ rouvre le
     suivi : un départ postérieur sur une intervention PAS ENCORE revenue. Une
     intervention déjà revenue ne rouvre rien, même si son heure de départ est
     postérieure au retour (heures saisies dans le désordre, tour 3 : le suivi
     restait ouvert). Décision du lot 3 : le suivi s'arrête là."""
     from django.db.models import Q
     jour = jour or timezone.localdate()
-    siennes = Q(technicien=user)
+    from .selectors_portee import interventions_de_la_personne
+    siennes = Q(pk__in=interventions_de_la_personne(
+        Intervention.objects.filter(company=company), user).order_by().values('pk'))
     if intervention is not None:
         siennes |= Q(pk=intervention.pk)
     base = Intervention.objects.filter(siennes, company=company)

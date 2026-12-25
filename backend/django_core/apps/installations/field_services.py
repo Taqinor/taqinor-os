@@ -574,17 +574,27 @@ def precharger_photos(interventions, shotlists=None):
             getattr(interv, PHOTOS_PRECHARGEES_ATTR).append(att)
 
 
+def est_un_son(att):
+    """La pièce jointe est un enregistrement (mémo vocal), pas une photo."""
+    return (att.mime or '').lower().startswith('audio/')
+
+
 def photos_by_slot(intervention):
     """Map {slot_cle: [attachment, ...]} pour l'intervention (le créneau est
     porté par le `filename` préfixé `slot:<cle>|`, voir la vue photos).
 
     APRF37 — lit la liste déposée par `precharger_photos` quand elle existe
-    (aucune requête) ; sinon la requête unitaire d'origine, inchangée."""
+    (aucune requête) ; sinon la requête unitaire d'origine, inchangée.
+
+    P410-03 — le son d'un mémo vocal n'est jamais une photo : ni dans la
+    galerie, ni pour un créneau obligatoire. Il se lit par ``memos/``."""
     precharges = getattr(intervention, PHOTOS_PRECHARGEES_ATTR, None)
     photos = (precharges if precharges is not None
               else intervention_photos(intervention))
     out = {}
     for att in photos:
+        if est_un_son(att):
+            continue
         cle = _slot_of_attachment(att)
         out.setdefault(cle, []).append(att)
     return out

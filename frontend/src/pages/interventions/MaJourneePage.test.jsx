@@ -449,6 +449,20 @@ describe('MaJourneePage (AERR36)', () => {
     await waitFor(() => expect(installationsApi.getMaTournee).toHaveBeenCalledTimes(2))
     expect(await screen.findByText("Aucune intervention aujourd'hui")).toBeInTheDocument()
   })
+
+  it('journée vide : dit quoi faire, sans geste que le serveur refuserait', async () => {
+    installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [], demain: null } })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+
+    expect(await screen.findByText('Si vous attendiez un chantier, prévenez votre responsable.')).toBeInTheDocument()
+    expect(screen.getByText('Aucune intervention prévue demain')).toBeInTheDocument()
+    for (const nom of [/fin de journée/i, /terminer/i, /itinéraire/i, /chantier$/i, /il me manque/i, /photo rapide/i]) {
+      expect(screen.queryByRole('button', { name: nom })).toBeNull()
+      expect(screen.queryByRole('link', { name: nom })).toBeNull()
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+    expect(screen.getByText("Aucun arrêt aujourd'hui : ni carte ni liste à afficher.")).toBeInTheDocument()
+  })
 })
 
 // ADRG151 — `ma-tournee/` relève de la lecture du module (`installation_voir`).

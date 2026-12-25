@@ -15,6 +15,8 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from html import escape, unescape
 
+from core.affichage_chantier import nombre_compact
+
 from . import style
 from .libelles import libelle
 
@@ -535,7 +537,7 @@ def tableau_materiel(lignes, *, avec_series=False, langue='fr'):
         corps.append(
             f'<tr><td><b>{esc(lg.get("designation"))}</b></td>'
             f'<td>{esc(lg.get("marque") or "")}</td>{serie}'
-            f'<td class="n">{esc(lg.get("quantite"))}</td></tr>')
+            f'<td class="n">{esc(nombre_compact(lg.get("quantite")))}</td></tr>')
     return (f'<table><thead><tr>{tete}</tr></thead><tbody>{"".join(corps)}'
             f'</tbody></table>')
 

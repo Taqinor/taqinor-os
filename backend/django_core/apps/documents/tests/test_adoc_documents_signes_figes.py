@@ -252,7 +252,7 @@ class DocumentsSignesFigesTests(TestCase):
         texte = _texte(servi)
         self.assertIn('7 avenue Ancienne', texte)
         self.assertNotIn('99 boulevard Nouveau', texte)
-        self.assertNotIn('9.50', texte)
+        self.assertNotIn('9,5 kWc', texte)
         self.assertIn('Signé le', texte)
         self.assertEqual(document.versions.count(), 1)
 
@@ -327,7 +327,7 @@ class DocumentsSignesFigesTests(TestCase):
         second = self._get('bon-livraison')
 
         self.assertEqual(_sha(second), _sha(premier))
-        self.assertNotIn('9.50', _texte(second))
+        self.assertNotIn('9,5 kWc', _texte(second))
         self.assertEqual(document.versions.count(), 1)
 
     def test_resignature_cree_une_nouvelle_version(self):

@@ -24,6 +24,8 @@ from html import escape
 from io import BytesIO
 from pathlib import Path
 
+from core.affichage_chantier import adresse_et_ville, nombre_compact
+
 # Helpers visuels RÉUTILISÉS depuis le moteur premium (jamais modifié ici).
 from .generate_devis_premium import (
     CA, CAL, CG1, CG2, CG4, CG7, CGR, CN,
@@ -714,7 +716,7 @@ def _chantier_composants(chantier):
     VRAI devis à deux options est filtré, comme l'échéancier et la nomenclature
     du bon de commande.
     """
-    from apps.documents.builders import _equipements_poses
+    from apps.documents.builders import _equipements_poses, _est_service
     parc = _equipements_poses(chantier)
     if parc:
         return _composants_du_parc(parc)
@@ -726,6 +728,10 @@ def _chantier_composants(chantier):
     out = []
     for ligne, quantite in lignes_vendues(devis):
         produit = ligne.produit
+        # Une prestation (pose, transport) n'est pas un équipement : ni ligne
+        # ici, ni garantie constructeur (même règle que le PV et le BL).
+        if _est_service(produit, None, ligne.designation):
+            continue
         marque = ((getattr(produit, "marque", None) or "").strip()
                   if produit else "")
         out.append({
@@ -739,6 +745,10 @@ def _chantier_composants(chantier):
 
 def build_fiche_remise_html(ctx, client, chantier_info, composants):
     """HTML de la fiche de remise / garantie après-vente (une page)."""
+    from apps.installations.nom_client import nom_affiche_client
+    # Prénom puis nom, comme les écrans et les autres documents du chantier.
+    client = {**client, "prenom": "", "nom": nom_affiche_client(
+        client.get("prenom", ""), client.get("nom", "")) or ""}
     ref = chantier_info.get("reference", "")
     # ACSV37 — datée de la réception (jamais du jour d'impression) quand elle existe.
     date_remise = chantier_info.get("date_reception") or _fr_date(date.today())
@@ -749,13 +759,13 @@ def build_fiche_remise_html(ctx, client, chantier_info, composants):
     sys_rows = []
     if chantier_info.get("puissance_kwc") is not None:
         sys_rows.append(("Puissance installée",
-                         f"{chantier_info['puissance_kwc']} kWc"))
+                         f"{nombre_compact(chantier_info['puissance_kwc'])} kWc"))
     if chantier_info.get("type_installation"):
         sys_rows.append(("Type", chantier_info["type_installation"]))
     if chantier_info.get("raccordement"):
         sys_rows.append(("Raccordement", chantier_info["raccordement"]))
-    site = ", ".join(p for p in (chantier_info.get("site_adresse"),
-                                 chantier_info.get("site_ville")) if p)
+    site = adresse_et_ville(chantier_info.get("site_adresse"),
+                            chantier_info.get("site_ville"))
     if site:
         sys_rows.append(("Site", site))
     if chantier_info.get("date_mise_en_service"):
@@ -774,7 +784,7 @@ def build_fiche_remise_html(ctx, client, chantier_info, composants):
         rows = "".join(
             f'<tr><td>{escape(str(c["designation"]))}'
             f'{(" — " + escape(str(c["marque"]))) if c.get("marque") else ""}'
-            f'</td><td class="c">{escape(str(c["quantite"]))}</td>'
+            f'</td><td class="c">{escape(nombre_compact(c["quantite"]))}</td>'
             f'<td class="g">{escape(str(c["garantie"]))}</td></tr>'
             for c in composants)
         table = (

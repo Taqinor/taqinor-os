@@ -402,4 +402,17 @@ describe('MesPositionsDuJour (droit d\'accès)', () => {
     expect(await screen.findByText(/^08:12 — 1 km/)).toBeInTheDocument()
     expect(screen.getByText(/^09:12 — 2 km/)).toBeInTheDocument()
   })
+
+  it('lecture en échec : le volet dit quoi faire, et le rouvrir relit', async () => {
+    getMesPositions.mockRejectedValueOnce(new Error('hors ligne')).mockResolvedValue({ data: [] })
+    render(<MesPositionsDuJour />)
+    const user = userEvent.setup()
+    const volet = screen.getByText('Mes positions du jour')
+    await user.click(volet)
+    expect(await screen.findByText(/Fermez puis rouvrez « Mes positions du jour »/)).toBeInTheDocument()
+    await user.click(volet)
+    await user.click(volet)
+    expect(await screen.findByText(/Aucune position relevée/)).toBeInTheDocument()
+    expect(screen.queryByText(/Chargement impossible/)).toBeNull()
+  })
 })

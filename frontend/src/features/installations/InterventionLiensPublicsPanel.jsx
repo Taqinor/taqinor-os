@@ -15,10 +15,12 @@ import { Button, Input, toast } from '../../ui'
    `intervention_public_payload` / `intervention_rapport_public_payload`).
 
    P47-07 — le lien du compte-rendu est un geste du bureau : le bloc entier ne
-   s'affiche que si le serveur sert `peut_partager_rapport` vrai. */
+   s'affiche que si le serveur sert `peut_partager_rapport` vrai.
+   P48-02 — `rapport_partageable` faux : pas de lien à générer tant que
+   l'intervention n'est pas terminée (clé absente : comme avant). */
 
 function LienPublic({
-  titre, aide, icone, libelleBouton, charger, couper, testId,
+  titre, aide, icone, libelleBouton, charger, couper, testId, bloque,
 }) {
   const [lien, setLien] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -81,9 +83,13 @@ function LienPublic({
       ) : (
         <div>
           <Button type="button" size="sm" variant="outline"
-                  loading={busy} onClick={generer}>
+                  loading={busy} disabled={!!bloque} onClick={generer}
+                  aria-describedby={bloque ? `${testId}-raison` : undefined}>
             <Link2 /> {libelleBouton}
           </Button>
+          {bloque && (
+            <p id={`${testId}-raison`} className="mt-1 text-xs text-muted-foreground">{bloque}</p>
+          )}
         </div>
       )}
       {couper && (
@@ -97,6 +103,11 @@ function LienPublic({
     </div>
   )
 }
+
+// Terminée mais pas partageable : annulée, ou close depuis plus de 90 jours (règle du serveur).
+const raisonDuBlocage = ({ statut }) => (['terminee', 'validee'].includes(statut)
+  ? 'Le client ne peut plus ouvrir ce compte-rendu : intervention ou chantier annulé, ou terminé depuis plus de 90 jours.'
+  : 'Disponible quand l’intervention est terminée.')
 
 export default function InterventionLiensPublicsPanel({ intervention }) {
   const id = intervention?.id
@@ -120,6 +131,7 @@ export default function InterventionLiensPublicsPanel({ intervention }) {
                 signature) avec son PDF. Jeton distinct du suivi."
           icone={<FileText className="size-4 text-muted-foreground" aria-hidden="true" />}
           libelleBouton="Générer le lien du compte-rendu"
+          bloque={intervention.rapport_partageable === false ? raisonDuBlocage(intervention) : null}
           charger={() => installationsApi.getLienRapportIntervention(id)}
           couper={() => installationsApi.couperLienRapportIntervention(id)}
         />

@@ -376,10 +376,8 @@ def equipe_pose(inst, periode=None):
 
 
 def _adresse(inst):
-    rue, ville = _texte(inst.site_adresse), _texte(inst.site_ville)
-    if rue and ville and ville.lower() in [p.strip().lower() for p in rue.split(',')]:
-        return rue
-    return ', '.join(filter(None, [rue, ville])) or None
+    from core.affichage_chantier import adresse_et_ville
+    return adresse_et_ville(_texte(inst.site_adresse), _texte(inst.site_ville)) or None
 
 
 def client_site(inst, user):

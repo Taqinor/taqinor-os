@@ -1235,7 +1235,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     const [sansTexte, nue, reservee] = document.querySelectorAll('.ch-reception__reserve')
     expect(sansTexte.querySelector('audio')).toHaveAttribute('src', servie.memo.url)
     expect(sansTexte.querySelector('.ch-reception__memo')).toBeNull()
-    // Son réservé au bureau : la phrase, jamais un lecteur mort.
+    // Son que ce compte n’entend pas (montant dicté, ou Admin Ventes) : la phrase, jamais un lecteur mort.
     expect(reservee.querySelector('audio')).toBeNull()
     expect(within(reservee).getByText('Enregistrement réservé au bureau')).toBeInTheDocument()
     expect(within(sansTexte).queryByText('Enregistrement réservé au bureau')).toBeNull()

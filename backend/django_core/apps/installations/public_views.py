@@ -1,7 +1,5 @@
 """Vues publiques tokenisées de l'app Installations (SANS LOGIN)."""
-import datetime
 
-from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -14,6 +12,7 @@ from rest_framework.views import APIView
 from core.champs_stricts import date_ou_400
 
 from .models import Intervention
+from .partage_rapport import rapport_partageable as _rapport_publiable
 
 
 class PublicTokenThrottle(SimpleRateThrottle):
@@ -234,10 +233,6 @@ class DatePosePubliqueView(_EntetesPublicsMixin, APIView):
                          confirmation_pose.confirmation_client(interv.installation)})
 
 
-#: APUB7 (D-APUB-4) — durée de vie du lien public après la clôture.
-DUREE_LIEN_RAPPORT_JOURS = 90
-
-
 class PhotoClientPubliqueView(_EntetesPublicsMixin, APIView):
     """ACHT1903 (D-CHL5-4) — une photo du chantier ACCEPTÉE par le bureau,
     servie au client par un jeton propre à la photo. Jeton inconnu, photo non
@@ -260,22 +255,6 @@ class PhotoClientPubliqueView(_EntetesPublicsMixin, APIView):
             return Response({'detail': 'Lien invalide ou expiré.'},
                             status=status.HTTP_404_NOT_FOUND)
         return HttpResponse(data, content_type=att.mime or 'image/jpeg')
-
-
-def _rapport_publiable(interv):
-    """ACHT36 — le compte-rendu public n'est servi qu'en terminée/validée ;
-    APUB7 — et au plus 90 jours après la clôture (``cloturee_notifiee_le``,
-    repli ``date_realisee`` puis ``date_creation``), relu à chaque GET ;
-    jamais pour une intervention ou un chantier ANNULÉ."""
-    if interv.statut not in (
-            Intervention.Statut.TERMINEE, Intervention.Statut.VALIDEE):
-        return False
-    if interv.annulee or getattr(interv.installation, 'annule', False):
-        return False  # critique tour 3 (M1) — coupé dès l'annulation
-    ref = interv.cloturee_notifiee_le or interv.date_realisee or interv.date_creation
-    if isinstance(ref, datetime.datetime):
-        ref = timezone.localdate(ref)
-    return (timezone.localdate() - ref).days <= DUREE_LIEN_RAPPORT_JOURS
 
 
 class InterventionRapportPublicView(_EntetesPublicsMixin, APIView):

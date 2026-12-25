@@ -56,18 +56,23 @@ def _ecrit_au_bureau(request, view):
             and DroitDeLaGrille('installation_gerer')().has_permission(request, view))
 
 
+def _interventions_ouvertes(request):
+    """Les interventions dont CE compte lit les fichiers (hors : 404)."""
+    from ..models import Intervention
+    from ..selectors_portee import interventions_de_terrain
+    return interventions_de_terrain(
+        Intervention.objects.filter(company=request.user.company), request.user)
+
+
 class PhotosClientInterventionView(oa.JsonOnlyMixin, APIView):
     permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
 
     def _intervention(self, request, pk):
-        from ..models import Intervention
-        from ..selectors_portee import interventions_de_terrain
         if lit_seulement_l_etat(request.user):
             raise PermissionDenied(REFUS_VUE_ETAT)
         if not 1 <= int(pk) <= oa.ID_MAX:  # id hors borne : 404, jamais un 500 ORM
             raise NotFound('Intervention introuvable.')
-        intervention = interventions_de_terrain(Intervention.objects.filter(
-            company=request.user.company), request.user).filter(pk=pk).first()
+        intervention = _interventions_ouvertes(request).filter(pk=pk).first()
         if intervention is None:
             raise NotFound('Intervention introuvable.')
         return intervention

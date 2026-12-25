@@ -27,4 +27,5 @@ export const pourAnnulation = (iv) => iv && ({
 
 /* ACHT1503 — un collègue dans une liste de choix : le `nom` servi (contrat
    crm/assignable_users), jamais l'identifiant de connexion ; le repli neutre est celui du serveur. */
-export const nomDuCollegue = (u) => u?.nom || "un membre de l'équipe"
+export const nomDuCollegue = (u) => u?.nom?.trim() || [u?.first_name, u?.last_name].filter(Boolean).join(' ').trim()
+  || u?.email?.trim() || "un membre de l'équipe"

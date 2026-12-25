@@ -310,8 +310,12 @@ class TestLienRapportToken(TestCase):
                     self.assertEqual(rep.status_code, attendu, (champs, chemin))
         interv, jeton = jetons[0]
         r = self.api.get(f'{BASE}/interventions/{interv.id}/lien-rapport/')
-        self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual(r.data['token'], jeton)
+        # P48-02 — la page publique répond 404 : aucun lien rendu, jeton intact.
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('90 jours', str(r.data))
+        self.assertNotIn('token', r.data)
+        interv.refresh_from_db()
+        self.assertEqual(interv.lien_rapport_token, jeton)
 
     def test_public_page_unknown_token_404(self):
         pub = APIClient()
