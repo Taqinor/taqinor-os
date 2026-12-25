@@ -13,6 +13,7 @@ import { messageRefus } from '../commun/refusServeur'
 import Pourquoi from '../commun/Pourquoi'
 import { dateHeureMaroc, formatNumber } from '../../../lib/format'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
+import { phraseACompleter, useCompteACompleter } from '../atelier/parcoursGuide'
 import { estIndeterminee, phraseChaine, sousPlageMppt, volts } from './tensionsChaines'
 import { libelleEtat } from './etatVerdict'
 import { motifFermeture } from '../conflitEcriture'
@@ -358,6 +359,7 @@ export default function VerdictElectrique({ calepinageId, lectureSeule = false, 
     { select: (r) => r.data, errorMessage: raisonIndisponible },
   )
 
+  const aCompleter = useCompteACompleter(id) // ELEC-EXPERT — le compte unique (ACAL935)
   const publication = data?.publication ?? null
   const motifs = Array.isArray(publication?.motifs) ? publication.motifs : []
   const groupes = grouperMotifs(motifs)
@@ -367,6 +369,8 @@ export default function VerdictElectrique({ calepinageId, lectureSeule = false, 
   const manquantes = Array.isArray(data?.manquantes) ? data.manquantes : []
   // ACAL613 — le ton vient de l'état servi (ACAL935) ; sans `etat`, repli d'avant.
   const etatServi = publication ? libelleEtat(publication.etat, publication.points) : null
+  const libelleDossier = publication?.etat === 'a_completer' && aCompleter?.etape > 0
+    ? phraseACompleter(aCompleter) : etatServi?.libelle
 
   if (loading) {
     return (
@@ -431,7 +435,7 @@ export default function VerdictElectrique({ calepinageId, lectureSeule = false, 
                     data-testid="calx249-publiable"
                   >
                     {etatServi
-                      ? etatServi.libelle
+                      ? libelleDossier
                       : (publication.publiable ? 'Publiable' : 'Non publiable')}
                   </Badge>
                 </div>

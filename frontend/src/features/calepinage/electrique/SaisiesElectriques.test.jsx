@@ -26,6 +26,7 @@ import { toastError } from '../../../lib/toast'
 import SaisiesElectriques from './SaisiesElectriques'
 import VerdictElectrique from './VerdictElectrique'
 import { phraseChaine } from './tensionsChaines'
+import { publierLecturePret } from '../commun/lecturePretAEnvoyer'
 import { corpsDeSaisie, corpsModifie, depuisEntree } from './SaisiesElectriques.helpers'
 import { motifFermeture } from '../conflitEcriture'
 
@@ -604,5 +605,21 @@ describe('ELEC-EXPERT — Vmp à chaud : jamais « A < B » quand A ≥ B', () =
   it('sous le démarrage : le démarrage reste le seuil nommé', () => {
     expect(phraseChaine({ ...chaine, vmp_chaud_v: 150, demarrage_conforme: false }))
       .toContain('Vmp à chaud 150 V < démarrage 160 V')
+  })
+})
+
+// ELEC-EXPERT — le badge du dossier lit la même phrase que la carte du devis.
+describe('ELEC-EXPERT — « À compléter » du verdict : le compte de l’étape est nommé', () => {
+  it('les deux nombres, chacun sous son nom', async () => {
+    const point = (code) => ({ code, etat: 'a_regler' })
+    publierLecturePret(9301, null, [point('chutes_tension'), point('terre_protections'), point('ombrage_chiffre')])
+    const publication = {
+      ...exempleContrat('calepinage', 'calepinage_evaluation_electrique').publication,
+      etat: 'a_completer', points: 2, publiable: false,
+    }
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { publication, manquantes: [] } })
+    render(<MemoryRouter><VerdictElectrique calepinageId={9301} /></MemoryRouter>)
+    expect(await screen.findByTestId('calx249-panneau'))
+      .toHaveTextContent('À compléter : 3 points au total · 2 à l’étape Électrique')
   })
 })
