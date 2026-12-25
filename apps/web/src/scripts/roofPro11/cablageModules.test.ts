@@ -749,6 +749,18 @@ describe('un enregistrement ne change jamais le panneau d’un pan qu’on n’a
     expect(ecrit.panelWatt).toBe(450);
   });
 
+  it.each([
+    ['dossier à 450 W sans fiche', undefined, 450],
+    ['dossier à 550 W passé au 450 W', m550, 550],
+  ])('%s avec 5 panneaux existants de 330 W : la fiche 450 W choisie laisse la racine à 450', (_nom, vendu, watt) => {
+    const existants = { ...pan('b', 5, 330, rectRing(12, 6, -7.5995, 33.5004)), existant: true };
+    const { ctx, enregistrer } = ouvrir(document450({ modules: vendu ? [vendu] : undefined, panelWatt: watt, zones: [pan('a', 8, watt, rectRing(14, 8), vendu?.id), existants] }));
+    expect(createZones(ctx, { setStatus: vi.fn(), recalc: vi.fn() }).choisirModuleDuPanActif('produit-9')).toBe(true);
+    const ecrit = enregistrer();
+    expect(poses(ecrit)).toEqual([[8, 3.6, 'produit-9'], [5, 1.65, null]]);
+    expect(ecrit.panelWatt).toBe(450);
+  });
+
   it('le module par défaut choisi à l’écran s’écrit aussi : 720 W sur le pan regardé', () => {
     const { ctx, enregistrer } = ouvrir(document450(), 'b');
     createZones(ctx, { setStatus: vi.fn(), recalc: vi.fn() }).choisirModuleDuPanActif('');

@@ -595,7 +595,7 @@ export interface GeometriePanDocument {
 
 /** Le document, vu d'ici. */
 export interface DocumentAvecModules {
-  zones: Array<{ id: string; geometry?: GeometriePanDocument }>;
+  zones: Array<{ id: string; existant?: boolean; geometry?: GeometriePanDocument }>;
   result?: { panels: number; kwc: number; annualKwh: number; savings: number | null };
   panelWatt?: number;
   modules?: ModuleDocument[];
@@ -674,7 +674,7 @@ export function garderPanneauDesPans<T extends DocumentAvecModules>(
   layout: T,
   relu: { modules?: unknown; panelWatt?: unknown } | null | undefined,
 ): T {
-  const sansModule = layout.zones.flatMap((z) => (z.geometry && z.geometry.count > 0 && !z.geometry.moduleId ? [z.geometry] : []));
+  const sansModule = layout.zones.flatMap((z) => (!z.existant && z.geometry && z.geometry.count > 0 && !z.geometry.moduleId ? [z.geometry] : []));
   if (!relu || !sansModule.length) return layout;
   if (positif(relu.panelWatt)) layout.panelWatt = relu.panelWatt as number;
   const prete = moduleDeclare(layout);
