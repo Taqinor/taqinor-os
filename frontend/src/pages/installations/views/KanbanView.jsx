@@ -102,6 +102,8 @@ const libelleRetard = (retard) => {
 }
 
 function ChantierCard({ inst, isNew }) {
+  const kwc = inst.puissance_installee_kwc
+  const puissance = inst.type_installation === 'agricole' ? puissanceDe(inst) : kwc && `${kwc} kWc`
   // rejeu C1 — la date de pose servie par la liste (date_de_pose.py), lue par
   // la même fonction que la liste, la fiche et le calendrier (ACHT1522).
   const datePose = datePoseDe(inst)
@@ -118,8 +120,8 @@ function ChantierCard({ inst, isNew }) {
         {inst.site_ville && (
           <span className="kc-chip"><MapPin className="kc-chip-icon" aria-hidden="true" />{inst.site_ville}</span>
         )}
-        {inst.puissance_installee_kwc && (
-          <span className="kc-chip"><Zap className="kc-chip-icon" aria-hidden="true" />{inst.puissance_installee_kwc} kWc</span>
+        {puissance && (
+          <span className="kc-chip"><Zap className="kc-chip-icon" aria-hidden="true" />{puissance}</span>
         )}
         {formatDate(datePose) !== '—' && (
           <span className="kc-chip"><CalendarDays className="kc-chip-icon" aria-hidden="true" />{formatDate(datePose)}</span>
@@ -504,7 +506,9 @@ export const sansEquipe = (inst) => (poseFaite(inst) ? 'Équipe non renseignée'
 
 // « type · puissance » servis ; rien de servi ⇒ omis. Tour 6 (C5-8) — les mots du type sont ceux de la
 // fiche (même libellé servi), jamais abrégés ici.
+// ACHT1949 — un pompage se dit en CV, celui de sa pompe ; CV inconnu ⇒ aucun chiffre, jamais les kWc des panneaux.
 const puissanceDe = (inst) => {
+  if (inst.type_installation === 'agricole') return inst.pompe_cv > 0 ? `${nombreFr(inst.pompe_cv)}\u00a0CV` : null
   const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
   // ACHT1400 écart 3 — le nombre et « kWc » ne se séparent jamais à la coupure de ligne.
   return kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
