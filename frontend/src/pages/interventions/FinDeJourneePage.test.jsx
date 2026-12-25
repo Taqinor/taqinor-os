@@ -1,5 +1,5 @@
 // La page ouverte par son adresse, avec le VRAI client HTTP et son message commun.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -125,6 +125,26 @@ describe('Page gardée quand le réseau tombe', () => {
 
   beforeEach(() => { doublure.active = true })
   afterEach(() => { doublure.active = false })
+
+  // Le retour noté fait passer à « Terminée » : ce second envoi ne part pas s'il sera refusé.
+  it.each([
+    ['refusé', { statut: false }, 0, false],
+    ['accepté', { statut: true }, 1, true],
+    ['clé non servie', undefined, 1, true],
+  ])('changement de statut %s après le retour', async (_nom, ecritures, envois, applique) => {
+    const changer = vi.spyOn(installationsApi, 'updateIntervention').mockResolvedValue({ data: { id: ARRET.id, statut: 'terminee' } })
+    onTestFinished(() => changer.mockRestore())
+    const normal = api.defaults.adapter
+    api.defaults.adapter = async (config) => (config.url.includes('ma-tournee')
+      ? { status: 200, data: { ...TOURNEE, stops: [{ ...ARRET, ecritures, retour_depot_le: '2026-12-18T17:30:00Z' }] }, headers: {}, config, statusText: '' }
+      : normal(config))
+    ouvrir()
+    await screen.findByText(TITRE)
+    let issue
+    await act(async () => { issue = await doublure.terminee({ ...ARRET, ecritures }) })
+    expect(issue).toMatchObject({ cible: 'terminee', applique })
+    expect(changer).toHaveBeenCalledTimes(envois)
+  })
 
   describe('Fin de journée ouverte par son adresse', () => {
     it('terminer sans réseau ne vide pas l’écran, et la rouvrir sans réseau la montre', async () => {

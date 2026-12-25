@@ -94,6 +94,7 @@ import OfflineSyncIndicator from '../../features/installations/offline/OfflineSy
 import { arretAvecSaisies, useSaisiesEnAttente } from '../../features/installations/terrain/saisiesEnAttente'
 import { useOnlineStatus } from '../../ui/OfflineState'
 import FinDeJournee from '../../features/installations/terrain/FinDeJournee'
+import { ecritureOuverte } from '../../features/installations/ecritures'
 // fix-tel S2 — écran plein (sans la mise en page de l'ERP) : le verrou d'écran local reste monté.
 import AppLockGate from '../../features/pwa/AppLockGate'
 
@@ -692,6 +693,12 @@ function useStatutAuto(load) {
     const apres = (stops ?? []).find((s) => String(s.id) === String(avant.id))
     const cible = statutDerive(avant, apres)
     if (!cible) return null
+    const nonApplique = `Statut « ${interventionStatusLabel(cible)} » non appliqué automatiquement.`
+    // Le serveur refusera ce changement à ce compte : rien ne part, l'écran le dit.
+    if (!ecritureOuverte(apres, 'statut')) {
+      setIndiceStatut(nonApplique)
+      return { cible, applique: false, raison: nonApplique }
+    }
     const ancien = apres.statut
     try {
       await installationsApi.updateIntervention(
@@ -711,8 +718,7 @@ function useStatutAuto(load) {
     } catch (err) {
       // NO-OP silencieux : le statut reste ce qu'il est, l'horodatage est gardé.
       // ACHT61 — la raison est lue dans sa forme réelle (liste sous « statut »).
-      const raison = raisonRefusStatut(err)
-        ?? `Statut « ${interventionStatusLabel(cible)} » non appliqué automatiquement.`
+      const raison = raisonRefusStatut(err) ?? nonApplique
       setIndiceStatut(raison)
       return { cible, applique: false, raison }
     }
@@ -1453,6 +1459,14 @@ const NEXT_ACTION = {
  */
 // eslint-disable-next-line react-refresh/only-export-components -- helper pur co-localisé (D-ENF22)
 export function prochaineAction(interv) {
+  const suite = suiteDuStatut(interv)
+  // Le bandeau n'envoie pas vers un départ, une arrivée ou un retour que le serveur refusera.
+  return suite?.tab === 'trajet' && !ecritureOuverte(interv, GESTE_DE_TRAJET[interv.statut]) ? null : suite
+}
+
+const GESTE_DE_TRAJET = { prete: 'depart_depot', en_route: 'checkin', sur_site: 'retour' }
+
+function suiteDuStatut(interv) {
   if (!interv) return null
   if (interv.statut === 'sur_site' && interv.photos_obligatoires_manquantes === 0) {
     if (!interv.signe_le) {
@@ -1461,6 +1475,27 @@ export function prochaineAction(interv) {
     return { tab: 'trajet', text: 'enregistrer le retour dépôt.' }
   }
   return NEXT_ACTION[interv.statut] ?? null
+}
+
+// Changement refusé à ce compte : le statut se lit seulement, dans la pastille de l'en-tête.
+function ChoixStatut({ interv, onChoisir, busy }) {
+  const valider = ecritureOuverte(interv, 'valider')
+  if (!ecritureOuverte(interv, 'statut') || (interv.statut === 'validee' && !valider)) return null
+  return (
+    <>
+      <span className="text-[12px] text-muted-foreground">Statut</span>
+      <Select value={interv.statut} onValueChange={onChoisir} disabled={busy}>
+        <SelectTrigger aria-label="Statut de l'intervention" className="h-9">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {statutsProposables(interv.statut).map((s) => (s !== 'validee' || valider) && (
+            <SelectItem key={s} value={s}>{INTERVENTION_STATUS_LABELS[s]}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </>
+  )
 }
 
 function InterventionFlowSheet({
@@ -1540,17 +1575,7 @@ function InterventionFlowSheet({
               le statut) : il reste pour les cas manuels, réduit aux voisins
               immédiats de la liste d'états (rang ±1). */}
           <div className="flex flex-col gap-1 pt-1">
-            <span className="text-[12px] text-muted-foreground">Statut</span>
-            <Select value={interv.statut} onValueChange={changeStatut} disabled={busy}>
-              <SelectTrigger aria-label="Statut de l'intervention" className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {statutsProposables(interv.statut).map((s) => (
-                  <SelectItem key={s} value={s}>{INTERVENTION_STATUS_LABELS[s]}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ChoixStatut interv={interv} onChoisir={changeStatut} busy={busy} />
             {/* EZ6 — refus serveur d'une transition AUTOMATIQUE : indice inline,
                 jamais un toast rouge (le technicien n'a pas demandé ce
                 changement, il a horodaté). */}

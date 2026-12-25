@@ -1180,6 +1180,45 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
     })
   })
 
+  describe('fin de journée que le serveur refusera à ce compte', () => {
+    const bouton = (name) => screen.queryByRole('button', { name })
+    it.each([
+      ['accepté', { retour: true }, true],
+      ['clé non servie', undefined, true],
+      ['refusé', { retour: false }, false],
+    ])('retour %s : « Terminer la journée » et sa phrase', (_nom, ecritures, ouvert) => {
+      ouvrir(arret({ ecritures }))
+      expect(!!bouton(/Terminer la journée/)).toBe(ouvert)
+      expect(!!screen.queryByText(/Enregistre votre retour au dépôt/)).toBe(ouvert)
+    })
+
+    it('retour refusé, mot accepté : le mot part par son propre bouton', async () => {
+      ouvrir(arret({ ecritures: { retour: false, chantier_noter: true } }))
+      await userEvent.type(champ(), 'Rangée nord')
+      expect(screen.queryByText(/partira avec « Terminer la journée »/)).toBeNull()
+      await appuyer('Envoyer le mot')
+      await waitFor(() => expect(installationsApi.noterMuet).toHaveBeenCalledTimes(1))
+      expect(installationsApi.retourDepotMuet).not.toHaveBeenCalled()
+    })
+
+    it('retour déjà noté puis refusé : la journée finie reste dite', () => {
+      ouvrir(arret({ statut: 'terminee', retour_depot_le: `${JOUR}T17:30:00Z`, ecritures: { retour: false } }))
+      expect(bouton(/Journée terminée/)).toBeDisabled()
+      expect(screen.getByText(/Retour au dépôt enregistré à/)).toBeInTheDocument()
+    })
+
+    it.each([
+      ['accepté', { statut: true }, true],
+      ['clé non servie', undefined, true],
+      ['refusé', { statut: false }, false],
+    ])('statut %s : « Terminer l’intervention »', (_nom, ecritures, ouvert) => {
+      ouvrir(arret({ jour_chantier: { n: 4, total: 4 }, retour_depot_le: `${JOUR}T17:30:00Z`, ecritures }))
+      expect(screen.getByRole('alert')).toHaveTextContent('L’intervention n’est pas passée à « Terminée »')
+      expect(!!bouton('Terminer l’intervention')).toBe(ouvert)
+      expect(!!screen.queryByText(/le statut part quand le serveur/)).toBe(ouvert)
+    })
+  })
+
   describe('Tour 5 — Fin de journée', () => {
     it('T4-FIN-5 — la place de « Pour le client » est tenue pendant la lecture', async () => {
       let repondre

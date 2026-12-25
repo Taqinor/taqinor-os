@@ -405,6 +405,20 @@ function CarteMot({
   )
 }
 
+// Le geste qui clôt la journée ; absent quand le serveur le refusera à ce compte.
+function GesteFin({ stop, enSuspens, fini, busy, onRetour, onStatut }) {
+  if (enSuspens) {
+    return ecritureOuverte(stop, 'statut') && (
+      <button type="button" className="ch-fin__or" disabled={busy} onClick={onStatut}>
+        Terminer l’intervention
+      </button>)
+  }
+  return (fini || ecritureOuverte(stop, 'retour')) && (
+    <button type="button" className="ch-fin__or" disabled={busy || fini} onClick={onRetour}>
+      <Check className="size-5" aria-hidden="true" /> {fini ? 'Journée terminée' : 'Terminer la journée'}
+    </button>)
+}
+
 export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter }) {
   // Brouillon par arrêt et par jour : Retour ou rechargement ne le perd pas.
   const cleMot = `taqinor.fin-mot.${stop.id}`
@@ -499,7 +513,10 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const motLaisse = useMotLaisse(stop, date, fini && !motGarde)
   const motConnu = motEnFile?.meta.corps.slice(PREFIXE_MOT.length) || motLaisse || ici?.mot
   // Un mot refusé par le serveur reste dans le champ : journée close, il garde son geste d'envoi.
-  const motAEnvoyer = (fini || enSuspens) && !!note.trim()
+  // Sans « Terminer la journée » (retour refusé à ce compte), le mot a aussi son propre envoi.
+  const retourOuvert = ecritureOuverte(stop, 'retour')
+  const motSeul = fini || enSuspens || !retourOuvert
+  const motAEnvoyer = motSeul && !!note.trim()
   const retourEnFile = saisies.ops.find((o) => o.op_type === FIELD_OPS.RETOUR
     && String(o.payload?.intervention) === String(stop.id))
   const enAttente = !!retourEnFile || (enFile && !retourLe)
@@ -728,20 +745,13 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
       <div ref={bas} className="ch-fin__bas">
       <div className="ch-fin__messages">
         {refus && <p role="alert" className="ch-fin__refus">{refus}</p>}
-        <EtatEnvoi choixEnFile={choixGarde?.length} motNonParti={!!note.trim()} finie={fini || enSuspens} />
+        <EtatEnvoi choixEnFile={choixGarde?.length} motNonParti={!!note.trim()} finie={motSeul} />
       </div>
       <footer className="ch-fin__pied">
-        {enSuspens ? (
-          <button type="button" className="ch-fin__or" disabled={busy} onClick={terminerIntervention}>
-            Terminer l’intervention
-          </button>
-        ) : (
-          <button type="button" className="ch-fin__or" disabled={busy || fini} onClick={terminer}>
-            <Check className="size-5" aria-hidden="true" /> {fini ? 'Journée terminée' : 'Terminer la journée'}
-          </button>)}
+        <GesteFin stop={stop} enSuspens={enSuspens} fini={fini} busy={busy} onRetour={terminer} onStatut={terminerIntervention} />
         {/* fix-tel S2 — confirmation visible après l'appui (envoyée ou en file). */}
         {enSuspens ? (
-          <p className="ch-fin__aide">{retourEnFile ? 'Le retour est en attente d’envoi' : 'Le retour est gardé'} ; le statut part quand le serveur l’accepte.</p>
+          <p className="ch-fin__aide">{retourEnFile ? 'Le retour est en attente d’envoi' : 'Le retour est gardé'}{ecritureOuverte(stop, 'statut') ? ' ; le statut part quand le serveur l’accepte.' : '.'}</p>
         ) : termine || (fini && ici) ? (
           <p role="status" className="ch-fin__confirme" data-en-file={enAttente || undefined}>
             {/* fin-tel — un constat, pas un bouton : icône + texte, sans cadre. */}
@@ -752,11 +762,11 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
               : enAttente ? `Journée terminée${ici?.fin ? ` à ${heure(ici.fin)}` : ''}. Gardé sur le téléphone, envoyé au retour du réseau.`
                 : 'Journée terminée, envoyée.') + (jourIntermediaire ? ' L’intervention reste ouverte.' : '')}
           </p>
-        ) : (
+        ) : (retourOuvert || retourLe || photosRetenues) && (
           /* Une seule phrase sous le bouton or. Rien ne part seul au client. */
           <p className="ch-fin__aide">
             {retourLe ? `Retour au dépôt enregistré à ${retourLe}.`
-              : photosRetenues ? `Le client verra les photos relues par le bureau.${note.trim() ? ' Le mot part aussi.' : ''}`
+              : photosRetenues ? `Le client verra les photos relues par le bureau.${retourOuvert && note.trim() ? ' Le mot part aussi.' : ''}`
                 : `Enregistre votre retour au dépôt${motOuvert ? ' et le mot pour demain' : ''}.`}
           </p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}
