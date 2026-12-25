@@ -16,6 +16,10 @@ que la case correspondante soit administrable dans l'éditeur de rôles.
 """
 from __future__ import annotations
 
+import copy
+from types import SimpleNamespace
+
+from rest_framework.exceptions import NotAuthenticated, PermissionDenied
 from rest_framework.permissions import BasePermission
 
 from core.permissions import _user_has_or_legacy
@@ -59,7 +63,16 @@ ACTIONS_FICHE_DU_BUREAU = frozenset({
     'create', 'update', 'partial_update', 'creer_depuis_devis',
     'annuler', 'reactiver', 'avancer_etape', 'mise_en_service',
     'reception_definitive', 'planifier_pose',
+    # Écrire au client du chantier est un geste du bureau (``peut_ecrire_au_client``).
+    'lien_whatsapp',
 })
+
+
+#: Critique tour 3 — gestes du bureau gardés AVANT toute permission d'action
+#: (leur permission déclarée, propre à chacun, reste telle quelle) : créer la
+#: chaîne d'interventions standard, commander le besoin, supprimer le chantier.
+ACTIONS_DU_BUREAU_AVANT_TOUT = frozenset({
+    'creer_interventions_standard', 'commander_besoin', 'destroy'})
 
 
 def peut_modifier_la_fiche(user):
@@ -72,6 +85,17 @@ def peut_modifier_la_fiche(user):
     return getattr(role, 'nom', None) != ROLE_TECHNICIEN
 
 
+def peut_ecrire_au_client(user):
+    """Le compte peut-il écrire au client depuis la fiche (geste « Envoyer le
+    rappel par WhatsApp ») ? La règle de la route ``lien-whatsapp`` : palier
+    Responsable, ``installation_gerer``, et le bureau (jamais le Technicien).
+    Un bouton n'est donc servi qu'à qui la route répond. Sans compte : non."""
+    if not getattr(user, 'is_authenticated', False):
+        return False
+    return bool(getattr(user, 'is_responsable', False) and peut_modifier_la_fiche(user)
+                and _user_has_or_legacy(user, 'installation_gerer'))
+
+
 class FicheReserveeAuBureau(BasePermission):
     """Refuse au rôle Technicien les écritures de la fiche du chantier.
 
@@ -79,7 +103,9 @@ class FicheReserveeAuBureau(BasePermission):
     hérité sans rôle fin, ni superutilisateur n'est touché — le Directeur
     n'est donc jamais bloqué (``core/passe_outre.py`` inchangé)."""
 
-    message = 'Seul le bureau modifie la fiche du chantier.'
+    # Le code machine que la grille des rôles attend de tout refus de droit.
+    message = {'detail': 'Seul le bureau modifie la fiche du chantier.',
+               'code': 'droit_manquant'}
 
     def has_permission(self, request, view):
         return peut_modifier_la_fiche(getattr(request, 'user', None))
@@ -97,6 +123,9 @@ class FicheReserveeAuBureau(BasePermission):
 #: La phrase de l'écran et du refus : une seule source.
 PHRASE_VUE_ETAT = "Vous voyez l'état du chantier. Le détail est suivi par le bureau."
 
+#: Le corps du 403 servi au lecteur de l'état, partout (code machine compris).
+REFUS_VUE_ETAT = {'detail': PHRASE_VUE_ETAT, 'code': 'droit_manquant'}
+
 #: Seules lectures ouvertes au lecteur de l'état (actions de ``InstallationViewSet``).
 ACTIONS_DE_L_ETAT = frozenset({'list', 'retrieve'})
 
@@ -106,7 +135,9 @@ ACTIONS_DE_L_ETAT = frozenset({'list', 'retrieve'})
 ECRITURES_DE_L_ETAT = frozenset({'creer_depuis_devis'})
 
 #: Outil de facturation des ventes, servi avant ACHT1427 : même réponse, même portée.
-LECTURES_VENTES_CONSERVEES = frozenset({'a_facturer'})
+#: ``materiel`` — D-CHL5-10 (décision du 23/12/2026) : « à charger » seulement,
+#: sur les chantiers de SES ventes (``materiel_chantiers.materiel_tous_chantiers``).
+LECTURES_VENTES_CONSERVEES = frozenset({'a_facturer', 'materiel'})
 
 
 def lit_seulement_l_etat(user):
@@ -142,7 +173,7 @@ class LectureDeLEtatSeulement(BasePermission):
     ``ecritures_de_l_etat``) passent ; tout le reste (autres lectures,
     écritures, autres routes du module) → 403. Tout autre compte : sans effet."""
 
-    message = PHRASE_VUE_ETAT
+    message = REFUS_VUE_ETAT
 
     def has_permission(self, request, view):
         if not lit_seulement_l_etat(getattr(request, 'user', None)):
@@ -153,3 +184,39 @@ class LectureDeLEtatSeulement(BasePermission):
         return (request.method in ('GET', 'HEAD', 'OPTIONS')
                 and action in (tuple(getattr(view, 'actions_de_l_etat', ()))
                                + tuple(getattr(view, 'lectures_ventes_conservees', ()))))
+
+
+class GardesDEntree(BasePermission):
+    """Les refus servis AVANT toute permission d'action de la vue chantier :
+    le lecteur de l'état (``LectureDeLEtatSeulement``), puis le rôle
+    Technicien sur ``ACTIONS_DU_BUREAU_AVANT_TOUT`` (403 ``droit_manquant``).
+    ``message`` porte le refus de la garde qui a parlé."""
+
+    def has_permission(self, request, view):
+        etat = LectureDeLEtatSeulement()
+        if not etat.has_permission(request, view):
+            self.message = etat.message
+            return False
+        if (getattr(view, 'action', None) in ACTIONS_DU_BUREAU_AVANT_TOUT
+                and not peut_modifier_la_fiche(getattr(request, 'user', None))):
+            self.message = FicheReserveeAuBureau.message
+            return False
+        return True
+
+
+def la_route_accepte(vue, action, user):
+    """P411 — ``user`` passe-t-il les gardes de l'ÉCRITURE ``action`` (POST) de
+    ``vue`` ? Les gardes de la route elle-même (son ``check_permissions``),
+    jamais une copie de leur liste : le drapeau qu'un écran lit pour offrir un
+    bouton et le 403 de la route ne peuvent pas diverger. Jugé comme un POST :
+    la lecture en cours (GET) passerait pour tout lecteur du module. Ne dit
+    rien de l'objet ni de son état."""
+    route = copy.copy(vue)
+    route.action = action
+    route.request = SimpleNamespace(
+        user=user, method='POST', data={}, query_params={}, authenticators=())
+    try:
+        route.check_permissions(route.request)
+    except (PermissionDenied, NotAuthenticated):
+        return False
+    return True

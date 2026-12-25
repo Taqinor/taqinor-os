@@ -1,0 +1,70 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S16-directeur",
+ "debut": "2026-12-25T02:24:43.884Z",
+ "connexion_ms": 2745,
+ "gestes": [
+  {
+   "nom": "retrait par passe-outre",
+   "vu": {
+    "ouvrir": "clic",
+    "confirmer": "clic",
+    "refus": [],
+    "po": {
+     "pas": [
+      "motif",
+      "confirme:clic"
+     ],
+     "dialogue": "Passer outre en tant que directeur ? | Le PV de réception est signé : seul le Directeur peut encore retirer un…"
+    },
+    "retrait": {
+     "le": "2026-12-25T02:24:54+00:00",
+     "par": "Directeur",
+     "motif": "Réserve saisie en double, retirée à l’essai"
+    }
+   },
+   "ms": 14726,
+   "url": "/chantiers/reception?id=77",
+   "texte": "Réception avec le client | Réception — École Al Manar, Kénitra | 42 panneaux · 23 kWc · 2 onduleurs · pose le lundi 30 nov. · équipe : à renseigner | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | aucune notée | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | Réceptionné sans PV | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | Aucune réserve notée | 1 retirée | Une réserve n'empêche pas de signer. | Réserve retirée. | Photo | Ajouter | Rien d'autre à noter ? Passez aux documents remis. | Aucune autre réserve | Remis au client aujourd'hui | 0 sur 5 | — | Garantie des panneaux | à renseigner | — | Garantie de l'onduleur | à renseigner | — | Garantie de pose | à renseigner | — | Schéma de l'installati",
+   "dh": [
+    "000 DH"
+   ],
+   "capture": "S16-directeur-01-retrait-par-passe-outre.png",
+   "reponses_api_lues": 19,
+   "http": [
+    "409 POST /api/django/installations/chantiers/77/reserves/3/retirer/ :: Le PV de réception est signé : seul le Directeur peut encore retirer une réserve."
+   ],
+   "console": [
+    "Failed to load resource: the server responded with a status of 409 (Conflict)"
+   ],
+   "ecrit": [
+    "POST /api/django/installations/chantiers/77/reserves/3/retirer/ 409 {\"motif\":\"Réserve saisie en double, retirée à l’essai\"}",
+    "POST /api/django/installations/chantiers/77/reserves/3/retirer/ 200 {\"motif\":\"Réserve saisie en double, retirée à l’essai\"}"
+   ]
+  },
+  {
+   "nom": "reste à l’historique",
+   "vu": {
+    "ligne": "Retirée le 25 déc. par Directeur · motif : Réserve saisie en double, retirée à l’essai | Photo | Ajouter | Rien d'autre à noter ? Passez aux",
+    "s": 200,
+    "lignes": [
+     "Directeur · 2026-12-25T02:24 · Réserve retirée (saisie par erreur) : Joint d'étanchéité de la souche de toit à reprendre — motif : Réserve saisie en double, retirée à l’essai"
+    ]
+   },
+   "ms": 7251,
+   "url": "/chantiers/reception?id=77",
+   "texte": "Réception avec le client | Réception — École Al Manar, Kénitra | 42 panneaux · 23 kWc · 2 onduleurs · pose le lundi 30 nov. · équipe : à renseigner | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | aucune notée | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | Réceptionné sans PV | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | Aucune réserve notée | 1 retirée | Une réserve n'empêche pas de signer. | Joint d'étanchéité de la souche de toit à reprendre | Responsable : Équipe Karim | Retirée le 25 déc. par Directeur · motif : Réserve saisie en double, retirée à l’essai | Photo | Ajouter | Rien d'autre à noter ? Passez aux documents remis. | Aucune autre réserve | Remis au client aujourd'hui | 0 sur 5 ",
+   "dh": [
+    "000 DH"
+   ],
+   "capture": "S16-directeur-02-reste-à-l-historique.png",
+   "reponses_api_lues": 10,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "montant @ /installations/chantiers/77/argent/"
+ ],
+ "fin": "2026-12-25T02:25:06.048Z"
+}

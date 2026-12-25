@@ -10,7 +10,11 @@
   "ACAL1296",
   "ACAL1298",
   "ACAL1301",
-  "ACAL1310"
+  "ACAL1310",
+  "ACAL1348",
+  "ACAL1518",
+  "ACAL1721",
+  "ACAL1905"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
@@ -150,6 +154,94 @@
    "id": "L79.LISTE",
    "taches": [
     "ACAL1310"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/2026-12-24-a7553a71e.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L81.TELEPHONE",
+   "taches": [
+    "ACAL1348"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/2026-12-24-a7553a71e.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L81.ATTENTE",
+   "taches": [
+    "ACAL1905"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/2026-12-24-a7553a71e.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L81.FIXATION",
+   "taches": [
+    "ACAL1518"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/2026-12-24-a7553a71e.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L81.DXF",
+   "taches": [
+    "ACAL1721"
    ],
    "verdict": "PASS",
    "base_verdict": null,

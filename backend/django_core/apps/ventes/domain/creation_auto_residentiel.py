@@ -22,12 +22,16 @@ def composer_devis_residentiel(*, company, kwc=None, nb_panneaux=0,
                                dimensionnement_avec=None,
                                hors_reseau=False, ville='', modeles=None,
                                onduleur_impose=None, batterie_imposee=None,
-                               panneau_prefere_id=None):
+                               panneau_prefere_id=None, pose_cablee=None):
     """U3 — LE DRY-RUN : compose sans RIEN créer, et rend le résultat en clair.
 
     ``panneau_prefere_id`` (D-ACAL-169) — le panneau par défaut de la société
     quand ``panel_watt`` est SA puissance (posé par l'appelant, jamais lu ici) ;
     ``None`` (LE DÉFAUT) ⇒ dry-run strictement inchangé.
+
+    ``pose_cablee`` — la longueur de liaison DC du calepinage lié au devis que
+    l'écran modifie (``cable_dc.pose_du_cable``, résolue par l'appelant) : le
+    câble du dry-run est celui du calepinage. ``None`` ⇒ la règle de départ.
 
     ``modeles`` / ``onduleur_impose`` / ``batterie_imposee`` (COP2-V3) — la
     composition IMPOSÉE, déjà résolue par
@@ -150,6 +154,7 @@ def composer_devis_residentiel(*, company, kwc=None, nb_panneaux=0,
         onduleur_impose=onduleur_impose,
         batterie_imposee=batterie_imposee,
         panneau_prefere_id=panneau_prefere_id,  # D-ACAL-169
+        pose_cablee=pose_cablee,
     ))
 
     roles = list(getattr(lignes, 'roles', ()) or ())
@@ -341,6 +346,11 @@ TEXTES_INCLINAISON_FICHE = {
 }
 
 
+#: ADEV123 — l'orientation supposée a SA ligne, avec SON champ : la ligne d'inclinaison n'en porte qu'un.
+SUPPOSITION_ORIENTATION = ('suppose_orientation', "Orientation supposée plein sud : l'orientation de la fiche "
+                           "n'est pas prise en compte par ce calcul.")
+
+
 #: Pose orientée franchement hors du sud, chiffrée par le repli plein sud : dit au vendeur seul.
 TEXTE_ORIENTATION_ECARTEE = ("La pose est orientée {cote} : cette production, calculée plein sud, est "
                              "surestimée. Relancez la simulation du calepinage puis mettez le devis à jour "
@@ -384,6 +394,10 @@ def _alerter_suppositions(journal_auto, lead, company, devis):
             if ligne:
                 _ajouter_alerte(journal_auto, ligne['code'], ligne['message'], champ_lead=ligne['champ_lead'],
                                 **{cle: ligne[cle] for cle in ('niveau', 'interne') if cle in ligne})
+            orientation = alerte_orientation(plan_de_la_ligne(devis))
+            if orientation:
+                _ajouter_alerte(journal_auto, orientation['code'], orientation['message'],
+                                champ_lead=orientation['champ_lead'])
             continue
         code, texte = SUPPOSITIONS_RESIDENTIEL[champ]
         _ajouter_alerte(journal_auto, code, texte, champ_lead=champ)
@@ -434,11 +448,21 @@ def alerte_inclinaison(plan):
     return ligne
 
 
+def alerte_orientation(plan):
+    """ADEV123 — la ligne d'orientation, seulement quand l'inclinaison ET l'orientation sont toutes deux
+    supposées (les autres sources disent déjà l'orientation sur la ligne d'inclinaison, ou rien n'est supposé)."""
+    from apps.ventes.domain.inclinaison_residentielle import SOURCE_REPLI_PVGIS, SOURCE_SUPPOSEE
+    if plan['source'] not in (SOURCE_SUPPOSEE, SOURCE_REPLI_PVGIS):
+        return None
+    code, message = SUPPOSITION_ORIENTATION
+    return {'code': code, 'champ_lead': 'orientation', 'message': message}
+
+
 def journal_a_jour(journal, plan):
     """``journal_auto`` rangé dont la ligne d'inclinaison (code de
     ``SUPPOSITIONS_RESIDENTIEL['inclinaison_deg']``) décrit ``plan`` — remplacée
-    à sa place, retirée quand la pose réelle sert ; ``None`` sans ligne à suivre
-    ou déjà à jour (aucune écriture)."""
+    à sa place, retirée quand la pose réelle sert, la ligne d'orientation à sa
+    suite ; ``None`` sans ligne à suivre ou déjà à jour (aucune écriture)."""
     code = SUPPOSITIONS_RESIDENTIEL['inclinaison_deg'][0]
     alertes = list((journal or {}).get('alertes') or [])
     index = next((i for i, a in enumerate(alertes) if isinstance(a, dict) and a.get('code') == code), None)
@@ -450,7 +474,11 @@ def journal_a_jour(journal, plan):
     # ne serait jamais égale et le journal serait réécrit à chaque relecture.
     ligne = {cle: v for cle, v in ligne.items() if cle != 'niveau'} if ligne else ligne
     ancienne = {cle: v for cle, v in alertes[index].items() if cle not in ('niveau', 'interne')}
-    neuves = alertes[:index] + ([dict(ancienne, **ligne)] if ligne else []) + alertes[index + 1:]
+    suivantes = [a for a in alertes[index + 1:]
+                 if not (isinstance(a, dict) and a.get('code') == SUPPOSITION_ORIENTATION[0])]
+    orientation = alerte_orientation(plan)
+    neuves = (alertes[:index] + ([dict(ancienne, **ligne)] if ligne else [])
+              + ([orientation] if orientation else []) + suivantes)
     return None if neuves == alertes else dict(journal, alertes=neuves)
 
 

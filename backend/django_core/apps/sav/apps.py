@@ -39,3 +39,5 @@ class SavConfig(AppConfig):
         register_email_ticket_handler()
         from . import dsr_provider  # ASOC67 — fournisseur DSR (export)
         dsr_provider.register()
+        from . import auteurs_textes  # qui a écrit chaque texte libre
+        auteurs_textes.declarer()

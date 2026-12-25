@@ -99,6 +99,11 @@ import re
 from pathlib import Path
 
 import check_api_contract as contract
+from api_shapes_lecture import (  # ACHT1993 — lecture AST d'UNE vue
+    FormeDeListe, FormeDeVue, element_de_liste, elements_modifies,
+    _est_un_refus, _fonction_locale, _local_assignments, _parcours_propre,
+    _js_kind, _nature_json, _object_body, _sans_response, echantillons_importes,
+    BOOLEEN, INCONNU, LISTE, NOMBRE, OBJET, TEXTE)
 import check_choices_declares as declares
 from check_api_contract import (HOLE, ROOT, FRONT_SRC, RouteTrie, scan_js,
                                 resolve_template, normalise_call)
@@ -106,10 +111,6 @@ TYPE_DE_CLE = "par_symbole"  # AMET100 — cle de contenu `fichier::symbole` (ja
 
 BASELINE_PATH = ROOT / "scripts" / "api_shapes_allow.txt"
 CONTRACT_PATH = ROOT / "docs" / "api-contracts.md"
-
-# Natures comparables entre un dictionnaire Python et un litteral JS.
-OBJET, LISTE, NOMBRE, TEXTE, BOOLEEN, INCONNU = (
-    "objet", "liste", "nombre", "texte", "booleen", "inconnu")
 
 MAX_DEPTH = 4
 
@@ -131,20 +132,6 @@ MUTATIONS_OPAQUES = ("update", "pop", "popitem", "clear", "setdefault")
 # ===========================================================================
 # 1. Forme renvoyee par une vue (lecture du code serveur)
 # ===========================================================================
-
-def _sans_response(expression):
-    """`Response(x, status=…)` -> `x`. Toute autre expression, inchangee.
-
-    Le deballage existait deja pour un `return Response(...)` de premier
-    niveau ; QJR228 en a besoin AUSSI a l'interieur d'une enveloppe
-    (`return _noindex(Response(payload))`).
-    """
-    if isinstance(expression, ast.Call) \
-            and contract._call_name(expression) == "Response" \
-            and expression.args:
-        return expression.args[0]
-    return expression
-
 
 class ShapeReader:
     """Lecteur AST d'une vue.
@@ -237,7 +224,7 @@ class ShapeReader:
             if isinstance(node.func, ast.Name) and depth < MAX_DEPTH:
                 shape = self.shape_of_function(module, node.func.id, depth + 1)
                 if shape is not None:
-                    return OBJET
+                    return LISTE if isinstance(shape, FormeDeListe) else OBJET
         if isinstance(node, ast.IfExp) and depth < MAX_DEPTH:
             left = self.kind_of(node.body, module, depth + 1)
             right = self.kind_of(node.orelse, module, depth + 1)
@@ -316,12 +303,15 @@ class ShapeReader:
         """
         module, node = found
         assignments = _local_assignments(node)
-        merged: dict[str, str] = {}
+        merged: dict[str, str] = FormeDeVue()
         seen = False
-        for statement in ast.walk(node):
+        listes = set()            # ACHT1993 — nature (liste ?) des succes lus
+        de_succes, de_refus = set(), set()
+        for statement in _parcours_propre(node):
             if not isinstance(statement, ast.Return) or statement.value is None:
                 continue
             expression = statement.value
+            refus = _est_un_refus(expression)
             if isinstance(expression, ast.Call) and contract._call_name(expression) == "Response":
                 if not expression.args:
                     continue                       # Response(status=204)
@@ -331,17 +321,38 @@ class ShapeReader:
             if shape is None:
                 return None
             seen = True
+            if not refus:
+                listes.add(isinstance(shape, FormeDeListe))
+                if len(listes) > 1:
+                    return None    # tantot une liste, tantot un objet
+            (de_refus if refus else de_succes).update(shape)
             for field, kind in shape.items():
                 if field in merged and merged[field] != kind:
                     merged[field] = INCONNU
                 else:
                     merged.setdefault(field, kind)
+        if listes == {True}:
+            merged = FormeDeListe(merged)
+        merged.cles_de_refus = frozenset(de_refus - de_succes)
         return merged if seen and merged else None
 
     def _shape_of_expression(self, expression, module, assignments, depth,
                              fonction=None):
         if isinstance(expression, ast.Dict):
             return self.dict_shape(expression, module, depth)
+        element = element_de_liste(expression)
+        if element is not None:
+            # ACHT1993 — `Response([carte(x) for x in qs])` : liste de la forme
+            # de l'element. Un element lui-meme en liste reste incertain.
+            if depth >= MAX_DEPTH:
+                return None
+            valeur, lies = element
+            visibles = {k: v for k, v in assignments.items() if k not in lies}
+            forme = self._shape_of_expression(valeur, module, visibles,
+                                              depth + 1, fonction)
+            if not forme or isinstance(forme, FormeDeListe):
+                return None
+            return FormeDeListe(forme)
         if isinstance(expression, ast.Name) and expression.id in assignments:
             # PACT175 (b) — `data = selectors.foo(…)` puis `return
             # Response(data)` est la convention de TOUT le depot ; seul
@@ -350,7 +361,7 @@ class ShapeReader:
                 return None
             reste = {k: v for k, v in assignments.items() if k != expression.id}
             shape = self._shape_of_expression(
-                assignments[expression.id], module, reste, depth + 1)
+                assignments[expression.id], module, reste, depth + 1, fonction)
             if shape is None:
                 return None
             if fonction is None:
@@ -360,6 +371,11 @@ class ShapeReader:
             return self._appliquer_mutations(fonction, expression.id, shape,
                                              module, depth)
         if isinstance(expression, ast.Call) and depth < MAX_DEPTH:
+            locale = _fonction_locale(fonction, expression)
+            if locale is not None:
+                # ACHT1993 — `return Response(corps())` ou `corps` est definie
+                # DANS la vue : on lit la fonction locale elle-meme.
+                return self._shape_of_node((module, locale), depth + 1)
             cible = self._fonction_appelee(expression, module)
             if cible is not None:
                 # QJR228 (a) — ENVELOPPE TRANSPARENTE. `return
@@ -397,7 +413,7 @@ class ShapeReader:
             parametres = node.args.args
             if parametres:
                 premier = parametres[0].arg
-                retours = [s for s in ast.walk(node)
+                retours = [s for s in _parcours_propre(node)
                            if isinstance(s, ast.Return) and s.value is not None]
                 verdict = bool(retours) and all(
                     isinstance(r.value, ast.Name) and r.value.id == premier
@@ -440,8 +456,10 @@ class ShapeReader:
         cle n'est pas litterale, ou un `.update(…)`, rend la forme incertaine :
         l'endpoint sort du contrat (un doute ne rougit jamais).
         """
-        enrichie = dict(shape)
-        for statement in ast.walk(fonction):
+        if isinstance(shape, FormeDeListe) and elements_modifies(fonction, nom):
+            return None
+        enrichie = type(shape)(shape)
+        for statement in _parcours_propre(fonction):
             if isinstance(statement, (ast.Assign, ast.AugAssign)):
                 cibles = (statement.targets if isinstance(statement, ast.Assign)
                           else [statement.target])
@@ -464,25 +482,6 @@ class ShapeReader:
                     and statement.func.attr in MUTATIONS_OPAQUES:
                 return None
         return enrichie
-
-
-def _local_assignments(node):
-    """nom -> expression affectee UNE SEULE fois (`resultat = {...}`, `d = f()`).
-
-    PACT175 (b) — la version d'origine ne retenait que les Dict litteraux et
-    BANNISSAIT tout le reste : `data = selectors.stats(…)` puis
-    `return Response(data)` — la convention de TOUT le depot — etait illisible.
-    Un nom reaffecte reste banni : sa forme finale n'est pas certaine.
-    """
-    out, banned = {}, set()
-    for statement in ast.walk(node):
-        if isinstance(statement, ast.Assign) and len(statement.targets) == 1 \
-                and isinstance(statement.targets[0], ast.Name):
-            name = statement.targets[0].id
-            if name in out:
-                banned.add(name)               # reaffecte : trop incertain
-            out[name] = statement.value
-    return {k: v for k, v in out.items() if k not in banned}
 
 
 # ===========================================================================
@@ -555,20 +554,6 @@ def test_files():
             yield path
 
 
-def _object_body(code: str, brace: int):
-    """Texte entre l'accolade ouvrante et sa fermante."""
-    depth = 0
-    for index in range(brace, len(code)):
-        char = code[index]
-        if char in "{[(":
-            depth += 1
-        elif char in "}])":
-            depth -= 1
-            if depth == 0:
-                return code[brace + 1:index]
-    return None
-
-
 def js_object_shape(code: str, masked: str, brace: int):
     """{cle: nature} d'un litteral objet JS (niveau 1 uniquement)."""
     body_masked = _object_body(masked, brace)
@@ -594,23 +579,6 @@ def js_object_shape(code: str, masked: str, brace: int):
         value = piece[match.end():].strip()
         shape[name] = _js_kind(value)
     return shape
-
-
-def _js_kind(value: str) -> str:
-    if not value:
-        return INCONNU
-    head = value[0]
-    if head == "{":
-        return OBJET
-    if head == "[":
-        return LISTE
-    if head in "'\"`":
-        return TEXTE
-    if head.isdigit() or (head == "-" and value[1:2].isdigit()):
-        return NOMBRE
-    if value.startswith(("true", "false")):
-        return BOOLEEN
-    return INCONNU
 
 
 _VI_MOCK = re.compile(r"\bvi\s*\.\s*mock\s*\(\s*")
@@ -1005,8 +973,9 @@ def champs_fantomes(shapes):
                 continue
             route, forme = contrat
             for champ, ligne in sorted(_champs_lus(code, prefixe).items()):
-                if champ in forme:
-                    continue
+                if champ in forme or (isinstance(forme, FormeDeListe)
+                                      and champ in ENVELOPPE_PAGINATION):
+                    continue            # `r.data.results ?? r.data` : liste nue toleree
                 constats.append((
                     relatif, ligne, fonction, route, champ,
                     f"l'ecran lit '{champ}' sur la reponse de {fonction}() "
@@ -1083,7 +1052,8 @@ _ENDPOINT = re.compile(r"^(?P<verbe>[A-Z]+)\s+(?P<chemin>/\S*)$")
 FORME_SERVEUR = "forme_serveur"
 FORME_COMPLETE = "complete"
 FORME_PARTIELLE = "partielle"
-FORMES_DECLARABLES = (FORME_COMPLETE, FORME_PARTIELLE)
+FORME_ELEMENT = "element"
+FORMES_DECLARABLES = (FORME_COMPLETE, FORME_PARTIELLE, FORME_ELEMENT)
 
 #: `<str:token>`, `<int:pk>`, `{id}` : les parametres de chemin cote SERVEUR.
 #: `normalise_call` ne connait que le trou du frontend (`${...}`), il refusait
@@ -1107,20 +1077,6 @@ def lecteur_serveur_des_echantillons(backend):
         return lecteur.shape_of_route(route, verbe.lower())
 
     return lire
-
-
-def _nature_json(valeur) -> str:
-    if isinstance(valeur, bool):
-        return BOOLEEN
-    if isinstance(valeur, dict):
-        return OBJET
-    if isinstance(valeur, list):
-        return LISTE
-    if isinstance(valeur, (int, float)):
-        return NOMBRE
-    if isinstance(valeur, str):
-        return TEXTE
-    return INCONNU          # `null` : le serveur peut le rendre en toute nature
 
 
 def fichiers_echantillons(racine: Path = None):
@@ -1173,6 +1129,12 @@ def echantillons_de_contrat(shapes, racine: Path = None, lecteur_serveur=None):
                 f"`{FORME_SERVEUR}` vaut {declaration!r} : les seules valeurs "
                 f"declarables sont {' et '.join(repr(v) for v in FORMES_DECLARABLES)}"))
             continue
+        if declaration == FORME_ELEMENT:
+            # ACHT1993 — l'exemple decrit UN element d'un tableau de la reponse
+            # (`visites/calendrier_visite.json` : une ligne de `events`) : ses
+            # cles ne sont pas a la racine. Un exemple `partielle`, lui, reste
+            # compare des que sa route est lisible, comme avant.
+            continue
         forme = par_route.get(chemin)
         if forme is None and declaration == FORME_COMPLETE \
                 and lecteur_serveur is not None:
@@ -1197,7 +1159,8 @@ def echantillons_de_contrat(shapes, racine: Path = None, lecteur_serveur=None):
                 relatif, 1, fichier.stem, chemin, champ,
                 f"l'exemple declare '{champ}', que le serveur ne renvoie PAS "
                 f"(il renvoie : {', '.join(sorted(forme))})"))
-        for champ in sorted(set(forme) - set(exemple)):
+        refus = getattr(forme, "cles_de_refus", frozenset())
+        for champ in sorted(set(forme) - set(exemple) - refus):
             constats.append((
                 relatif, 1, fichier.stem, chemin, champ,
                 f"le serveur renvoie '{champ}' et l'exemple l'OMET : un "
@@ -1405,6 +1368,9 @@ def _routes_sous_exemple(racine: Path = None) -> dict:
         entete = _ENDPOINT.match(str((document or {}).get("endpoint", "")).strip())
         if not entete:
             continue
+        if (document or {}).get(FORME_SERVEUR) == FORME_ELEMENT:
+            # ACHT1993 — un element ne s'importe pas a la place de la reponse.
+            continue
         route = normalise_call(entete.group("chemin"), "api/django")
         if route:
             out["/" + "/".join(route)] = fichier
@@ -1432,6 +1398,7 @@ def mocks_litteraux_sous_contrat(shapes, racine: Path = None):
             continue
         if _IMPORTE_FIXTURE.search(source):
             continue        # le test lit deja le document partage
+        importes = echantillons_importes(source)
         relatif = path.relative_to(ROOT).as_posix()
         vus = set()
         for ligne, modules, nom, _forme in charges:
@@ -1442,6 +1409,12 @@ def mocks_litteraux_sous_contrat(shapes, racine: Path = None):
             vus.add(nom)
             route, fichier = candidats[0]
             app = fichier.parent.parent.name
+            if (app, fichier.name) in importes:
+                # ACHT1993 — `import DELAIS from '…/apps/visites/
+                # contract_samples/delais.json'` : le test lit le MEME document
+                # committe, sans passer par l'assistant de fixture. Ce n'est
+                # pas une deuxieme source de verite (VisitesDelaisPage.test).
+                continue
             constats.append((
                 relatif, ligne, nom, route, "<charge utile>",
                 f"charge utile ECRITE A LA MAIN pour {nom}() ({route}), alors "
@@ -1976,6 +1949,12 @@ def analyse(shapes=None):
             if len(candidates) != 1:
                 continue
             route, real = candidates[0]
+            if isinstance(real, FormeDeListe):
+                if not set(mock) <= ENVELOPPE_PAGINATION:
+                    findings.append((relative, line, name, route, "<racine>",
+                                     "le serveur renvoie une LISTE, le mock "
+                                     "declare un objet"))
+                continue
             for field, kind in sorted(mock.items()):
                 if field not in real:
                     findings.append((relative, line, name, route, field,
@@ -2050,6 +2029,8 @@ def render_contract(shapes, serialiseurs=None) -> str:
     rows = []
     for (module, name), (route, shape) in shapes.items():
         champs = ", ".join(f"{field}:{kind}" for field, kind in sorted(shape.items()))
+        if isinstance(shape, FormeDeListe):
+            champs = f"[liste] {champs}"
         rows.append((Path(module).relative_to(ROOT).as_posix(), name, route, champs))
     for source, name, route, champs in sorted(rows):
         lines.append(f"- {source} :: {name} -> {route}")

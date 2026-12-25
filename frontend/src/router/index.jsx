@@ -26,6 +26,7 @@ import { useEntiteActive } from '../lib/entiteActive'
 import { buildModuleRoutes } from './moduleRoutes'
 // ODX6 — source unique des modules désactivés (état /auth/me/ → store).
 import { isModuleDisabled, estAutoriseEntree, REPLI_ROLES } from './moduleGating'
+import { LECTURE_RECEPTION } from '../features/installations/gardesLecture'
 // ODY3 — résolution de l'atterrissage (préférence VX46 → dernier module VX11 →
 // mono-app → Menu d'accueil `/apps`), partagée avec Login.jsx.
 import { resolveLandingFromAuth } from '../lib/apps/landing'
@@ -325,9 +326,9 @@ const roleLoader = (roles, perm, permRepliPalier, permModule) => async ({ reques
   if (versPortail) return versPortail
   const versMotDePasse = redirectSiMotDePasseInterne(user, request) // APFS102
   if (versMotDePasse) return versMotDePasse
-  const { role, permissions } = store.getState().auth
+  const { role, permissions, role_nom: roleNom } = store.getState().auth
   const tier = role || 'normal'
-  const allowed = estAutoriseEntree({ roles, perm, permRepliPalier, permModule }, tier, permissions)
+  const allowed = estAutoriseEntree({ roles, perm, permRepliPalier, permModule }, tier, permissions, roleNom)
   return allowed ? null : redirect('/403')
 }
 
@@ -698,7 +699,7 @@ const router = createBrowserRouter([
   // frontend/src/features/installations/module.config.jsx (ARC54).
   // ACHT1380 — `/chantiers/reception?id=` : écran contextuel plein écran (tablette),
   // ouvert par un lien de l'onglet Jalons ; jamais une entrée de menu.
-  { path: '/chantiers/reception', loader: moduleLoader('installations', authLoader), errorElement: <RouteErrorBoundary />, element: <WithAtelier><ReceptionChantier /></WithAtelier> },
+  { path: '/chantiers/reception', loader: moduleLoader('installations', roleLoader(LECTURE_RECEPTION.roles, LECTURE_RECEPTION.perm, LECTURE_RECEPTION.permRepliPalier)), errorElement: <RouteErrorBoundary />, element: <WithAtelier><ReceptionChantier /></WithAtelier> },
 
   // GED — gestion documentaire (navigateur arborescent)
   { path: '/ged', loader: authLoader, element: <WithLayout><DocumentsPage /></WithLayout> },

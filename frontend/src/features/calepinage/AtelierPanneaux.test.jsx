@@ -83,6 +83,7 @@ import BoutonDevis, {
 import { publierLecturePret } from './commun/lecturePretAEnvoyer'
 import { avertissementsDuContexte, oublierIssuesDevis } from './atelier/contexteAtelier'
 import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
+import { INTERVALLE_RELECTURE_VERSION_MS } from './useVersion2AConfirmer'
 import { brancherDemandePasseOutre, demanderPasseOutre } from '../../lib/passeOutre'
 import userEvent from '@testing-library/user-event'
 import { phraseSuccesDevis, redireSuccesDevis } from './commun/succesDevis'
@@ -95,6 +96,9 @@ const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
   'exemple_vide')
 const DETAIL = exempleContrat('calepinage', 'calepinage_detail')
+// Sans devis lié, mais un pan posé : sans aucun panneau, « Générer le devis » est inactif.
+const DETAIL_AVEC_UN_PAN = { ...exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide'),
+  surfaces_chiffrables: [{ ...DETAIL.surfaces_chiffrables[0], chiffree: null }] }
 
 const rendre = (props = {}) => render(
   <MemoryRouter>
@@ -991,7 +995,7 @@ describe('ACAL1807 — le tiroir réduit du téléphone garde la poignée, la po
    « non enregistrée » quand l'enregistrement a RÉUSSI ; une phrase et « Réessayer » (la même demande). Le 409 et la coupure
    réseau gardent leur phrase. (Hébergé ici : BoutonDevis.test.jsx est au plafond de 2 000 lignes.) */
 describe('R42-10 / R42-13 — erreur serveur à la génération du devis', () => {
-  const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const DETAIL_VIDE = DETAIL_AVEC_UN_PAN
   const generer = async (refus) => {
     calepinageApi.calepinages.genererDevis.mockRejectedValue(refus)
     const enregistrerAvant = vi.fn(async () => true)
@@ -1037,7 +1041,7 @@ describe('R42-10 / R42-13 — erreur serveur à la génération du devis', () =>
    (l'`enregistrerAvant` de l'atelier) avant generer-devis ; retouchée, elle est enregistrée puis le devis part.
    (Hébergé ici : BoutonDevis.test.jsx est au plafond de 2 000 lignes.) */
 describe('Lot 69 — enregistrer avant le devis seulement si la scène est modifiée', () => {
-  const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const DETAIL_VIDE = DETAIL_AVEC_UN_PAN
   const generer = async (modifiee) => {
     const ordre = []
     const enregistrerAvant = vi.fn(async () => { ordre.push('enregistrer'); return true })
@@ -1118,6 +1122,33 @@ describe('ACAL2146 — l’aperçu de resynchronisation survit au remontage de l
     render(<MemoryRouter><BoutonDevis calepinageId={retouche.id} detail={retouche} /></MemoryRouter>)
     expect(await screen.findByTestId('cal-devis-resync-ferme')).toBeInTheDocument()
     expect(screen.queryByTestId('cal-devis-resync-apercu')).not.toBeInTheDocument()
+  })
+
+  it('atelier quitté pendant la relecture d’une création sans réponse : le serveur n’est plus relu ; portail remonté : si', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => vi.useRealTimers())
+    mocks.hasPermission.mockReturnValue(true)
+    oublierIssuesDevis()
+    const envoye = { ...DETAIL, id: 2148, devis: { ...DETAIL.devis, statut: 'envoye', signe: false } }
+    const { apercuResync, syncDevis } = calepinageApi.calepinages
+    const apercu = { data: exempleContrat('calepinage', 'calepinage_apercu_resync') }
+    apercuResync.mockResolvedValueOnce(apercu).mockResolvedValueOnce(apercu).mockResolvedValueOnce(apercu)
+    syncDevis.mockRejectedValueOnce(Object.assign(new Error('timeout of 120000ms exceeded'), { code: 'ECONNABORTED' }))
+    const ecran = <MemoryRouter><BoutonDevis calepinageId={envoye.id} detail={envoye} /></MemoryRouter>
+    const premier = render(ecran)
+    fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    fireEvent.click(await screen.findByTestId('cal-devis-resync-confirmer'))
+    await waitFor(() => expect(apercuResync).toHaveBeenCalledTimes(2)) // l'aperçu, puis la relecture immédiate
+    // Le portail de Documents se remonte : l'atelier est toujours ouvert, la création est encore suivie.
+    premier.unmount()
+    render(ecran)
+    await vi.advanceTimersByTimeAsync(INTERVALLE_RELECTURE_VERSION_MS)
+    expect(apercuResync).toHaveBeenCalledTimes(3)
+    // L'atelier se ferme (`useAtelierBoot` oublie les issues du calepinage) : plus aucun appel.
+    cleanup()
+    oublierIssuesDevis(envoye.id)
+    await vi.advanceTimersByTimeAsync(3 * INTERVALLE_RELECTURE_VERSION_MS)
+    expect(apercuResync).toHaveBeenCalledTimes(3)
   })
 })
 
@@ -1290,7 +1321,7 @@ describe('Lot 64 — liste des suggestions d’adresse ancrée sous le champ « 
    (Hébergé ici : BoutonDevis.test.jsx est au plafond de 2 000 lignes.) */
 describe('BoutonDevis — attente et succès', () => {
   const APERCU = exempleContrat('calepinage', 'calepinage_apercu_resync')
-  const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const DETAIL_VIDE = DETAIL_AVEC_UN_PAN
   const monter = (props = {}) => render(<MemoryRouter><BoutonDevis calepinageId={DETAIL.id} detail={DETAIL} {...props} /></MemoryRouter>)
   beforeEach(() => { oublierIssuesDevis(); sessionStorage.clear(); mocks.hasPermission.mockReturnValue(true) })
   afterEach(() => { cleanup(); vi.useRealTimers() })

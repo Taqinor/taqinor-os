@@ -51,3 +51,212 @@ def valeurs_attendues_du_chantier(installation, *, temperature_c=None,
             'isc_corrige_motif': ligne.get('isc_corrige_motif'),
         })
     return reponse
+
+
+def equipe_nom_du_chantier(installation):
+    """ACHT1507 — le nom à écrire après la date de pose : la lecture unique de
+    la fiche (``entete_chantier.equipe_du_chantier``) ; ``None`` sinon."""
+    from .entete_chantier import equipe_du_chantier
+    return equipe_du_chantier(installation)
+
+
+def acte_de_reception_signe(installation):
+    """L'acte « Réception des travaux » SIGNÉ du dossier contractuel, le plus
+    récemment signé ; ``None`` sinon (relation inverse de
+    ``documents.ActeContractuel``, FK chaîne vers le chantier)."""
+    return (installation.actes_contractuels
+            .filter(type='pv_reception', statut='signe')
+            .order_by('-signe_le', '-id').first())
+
+
+def signature_de_reception(installation):
+    """ACHT1508 — ``{image, signataire_nom, signe_le, mode}`` une fois la
+    réception signée : l'acte signé fait foi, à défaut la signature posée sur
+    le chantier (``signer-client``) ; ``None`` avant. ``image`` ``None`` pour
+    une signature sur papier : il n'y a pas de tracé à montrer."""
+    from django.utils import timezone
+    acte = acte_de_reception_signe(installation)
+    if acte is not None:
+        source, mode = acte, acte.mode_signature or None
+    elif installation.signe_le and installation.signature_client:
+        source, mode = installation, 'sur_place'
+    else:
+        return None
+    return {
+        'image': source.signature_client or None,
+        'signataire_nom': (source.signataire_nom or '').strip() or None,
+        'signe_le': (timezone.localtime(source.signe_le).isoformat(timespec='seconds')
+                     if source.signe_le else None),
+        'mode': mode,
+    }
+
+
+def _piece(piece):
+    """``{id, url, nom}`` d'une pièce jointe ; l'URL est celle que sert
+    ``records``, jamais une adresse fabriquée ici. ``None`` sans pièce."""
+    from apps.records.serializers import AttachmentSerializer
+    if piece is None:
+        return None
+    return {'id': piece.pk, 'url': AttachmentSerializer().get_url(piece),
+            'nom': piece.filename}
+
+
+def _memo(memo):
+    """La note dictée d'une réserve ; ``transcription`` ``None`` tant qu'il
+    n'y a aucun texte (le libellé « Non transcrit… » n'en est pas un).
+    ``audio_reserve`` : un son existe, réservé au bureau (``url`` ``None``)."""
+    from .field_services import son_reserve, url_son_memo
+    from .swappable import TRANSCRIPTION_NON_CONFIGUREE
+    from core.texte_libre import sans_montant
+    if memo is None:
+        return None
+    texte = (memo.transcript or '').strip()
+    return {'id': memo.pk, 'url': url_son_memo(memo),
+            'audio_reserve': son_reserve(memo),
+            'transcription': (sans_montant(texte)
+                              if texte != TRANSCRIPTION_NON_CONFIGUREE and texte else None)}
+
+
+def filtre_reserves_ouvertes():
+    """ACHT1528 — LA définition d'une réserve ouverte, partout : statut
+    « ouverte » ET non retirée (le retrait ne change pas le statut). Tout
+    lecteur (remise, réception, PV, portail, carte, compteur) passe par ici."""
+    from django.db.models import Q
+    from .models import Reserve
+    return Q(statut=Reserve.Statut.OUVERTE, retiree_le__isnull=True)
+
+
+def date_de_pose_pour_acte(installation):
+    """``(date, commencee)`` — la date de pose qu'un acte imprime, celle de la
+    fiche et de la page du client : le DÉBUT RÉEL d'une pose commencée
+    (``carte_chantier.pose_commencee``), sinon la date fixée
+    (``date_de_pose``) ; ``(None, False)`` quand aucune pose n'est fixée —
+    jamais l'estampille du passage à « Planifié »."""
+    from .carte_chantier import pose_commencee
+    from .date_de_pose import date_de_pose
+    debut = pose_commencee(installation).get('debut_pose')
+    return (debut, True) if debut else (date_de_pose(installation), False)
+
+
+def pose_lancee_pour_acte(installation):
+    """P45-04 — la pose du chantier est-elle commencée OU faite ? Vrai dès un
+    premier jour de pose réel (``carte_chantier.pose_commencee``) ou dès que
+    le chantier est « en cours » ou au-delà (installé, réceptionné, clôturé).
+    Un acte ne dit alors plus qu'elle « sera programmée » ni « à convenir »."""
+    from .carte_chantier import pose_commencee
+    from .models import Installation
+    ordre = Installation.STATUT_ORDER
+    statut = Installation.canonical_statut(installation.statut)
+    return bool(pose_commencee(installation).get('debut_pose')) or (
+        statut in ordre and ordre.index(statut) >= ordre.index(Installation.Statut.EN_COURS))
+
+
+def reserves_pour_acte(installation):
+    """``(lignes, datees)`` — les réserves OUVERTES du chantier telles qu'un
+    acte les imprime (procès-verbal de réception), de la plus ancienne à la
+    plus récente (``filtre_reserves_ouvertes`` : ni levées ni retirées). Une
+    ligne = le libellé, puis entre parenthèses le jour du signalement et,
+    quand ils sont saisis, l'échéance de levée et le responsable (ce que
+    l'écran affiche). ``datees`` : AU MOINS UNE porte une échéance — l'acte
+    ne dit alors aucun autre délai (une seule échéance dite), et une réserve
+    sans échéance le dit sur sa ligne. Ni photo, ni montant."""
+    from django.utils import timezone
+
+    from .services import reserves_ouvertes
+    reserves = sorted(reserves_ouvertes(installation), key=lambda r: (r.date_creation, r.pk))
+    datees = any(r.date_echeance for r in reserves)
+    lignes = []
+    for reserve in reserves:
+        # N° 40 — l'acte part du texte d'ORIGINE : jamais le texte masqué pour
+        # l'émetteur ; l'acte en retire le montant pour TOUT émetteur (``contrats``).
+        libelle = ' '.join((reserve.description or '').split()) or 'Réserve'
+        jour = timezone.localtime(reserve.date_creation).strftime('%d/%m/%Y')
+        if reserve.date_echeance:
+            jour += f' ; à lever avant le {reserve.date_echeance:%d/%m/%Y}'
+        elif datees:
+            jour += ' ; délai de levée à convenir'
+        responsable = ' '.join((reserve.responsable or '').replace('(', ' ').replace(')', ' ').split())
+        if responsable:
+            jour += f' ; responsable : {responsable}'
+        lignes.append(f'{libelle} (signalée le {jour})')
+    return lignes, datees
+
+
+def refuser_reserve_retiree(reserve, geste):
+    """ACHT1528 — une réserve RETIRÉE n'est plus un travail en cours : 409 en
+    clair sur tout geste. Rend la réserve sinon."""
+    from django.utils import timezone
+    from core.conflit_etat import ConflitEtat
+    if reserve is not None and reserve.retiree_le:
+        raise ConflitEtat(
+            f'Réserve retirée le {timezone.localtime(reserve.retiree_le):%d/%m/%Y} '
+            f'(saisie par erreur) : {geste} impossible.')
+    return reserve
+
+
+def retrait_disponible():
+    """ACHT1528 — ``Reserve`` porte-t-elle les trois champs du retrait
+    (``retiree_le``, ``retiree_par``, ``motif_retrait``) ? Leur migration est
+    au lot srv-terrain ; sans eux, rien n'est retiré ni prétendu retiré."""
+    from .models import Reserve
+    champs = {f.name for f in Reserve._meta.get_fields()}
+    return {'retiree_le', 'retiree_par', 'motif_retrait'} <= champs
+
+
+def retrait_reserve(reserve):
+    """ACHT1528 — ``{le, par, motif}`` d'une réserve retirée, ``None`` pour
+    une réserve en vigueur."""
+    from django.utils import timezone
+    from .nom_client import nom_personne
+    from core.texte_libre import sans_montant
+    le = getattr(reserve, 'retiree_le', None)
+    if le is None:
+        return None
+    return {'le': timezone.localtime(le).isoformat(timespec='seconds'),
+            'par': nom_personne(reserve.retiree_par),
+            'motif': sans_montant(reserve.motif_retrait) or ''}
+
+
+def pv_reception_signe(installation):
+    """Le PV de réception est-il signé (acte du dossier contractuel, ou
+    signature posée sur le chantier) ?"""
+    return bool(installation.signe_le) or acte_de_reception_signe(installation) is not None
+
+
+def ligne_reserve(reserve):
+    """ACHT1509 — une réserve telle que l'écran Réception la lit : le bloc
+    ``reserves`` de ``recette_ci.json`` plus l'intervention d'où elle vient
+    (``None`` : posée sur le chantier), sa photo et sa note dictée."""
+    from .services import reserve_contrat
+    return {**reserve_contrat(reserve), 'intervention': reserve.intervention_id,
+            'photo': _piece(reserve.photo),
+            'memo': _memo(reserve.memo)}
+
+
+def reserves_de_reception(installation):
+    """Toutes les réserves du chantier (les siennes et celles de ses
+    interventions), pièces chargées : une seule requête."""
+    from .services import reserves_chantier_qs
+    pieces = ['photo', 'memo'] + (['retiree_par'] if retrait_disponible() else [])
+    return [ligne_reserve(r) for r in reserves_chantier_qs(installation)
+            .select_related(*pieces)]
+
+
+def reception_du_chantier(installation):
+    """Lot 3 — ``GET chantiers/{id}/reception/`` (contrat
+    ``contract_samples/chantier_reception.json``). Lecture seule, aucun prix.
+
+    ACHT1507 : ``date_pose`` et ``date_pose_fin`` = la règle unique de
+    ``periode_pose`` (celle de l'en-tête de la fiche et de la page du client) ;
+    ``None`` sans source, jamais une date supposée."""
+    from .periode_pose import periode_de_pose
+    periode = periode_de_pose(installation)
+    debut, fin = periode['debut'], periode['fin']
+    return {
+        'installation': installation.pk,
+        'date_pose': debut.isoformat() if debut else None,
+        'date_pose_fin': fin.isoformat() if fin else None,
+        'equipe_nom': equipe_nom_du_chantier(installation),
+        'signature': signature_de_reception(installation),
+        'reserves': reserves_de_reception(installation),
+    }

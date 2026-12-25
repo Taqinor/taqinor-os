@@ -5,6 +5,7 @@ import useResource from '../../../hooks/useResource'
 import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/Popover'
 import { Icone as Picto } from '../atelier/coque/primitives'
 import { ETAPES, etapeDeOnglet } from '../atelier/parcoursGuide'
+import { amenerDansLaVue } from '../atelier/ouvrirChamp'
 import {
   CIBLE_AFFECTATION, cibleDuReglage, estNonJoue, inviteAAffecter, etatPret, phraseDesBons, pointsServis, rangerControles, sansCleInterne, valeurAffichee,
 } from './PretAEnvoyer.helpers'
@@ -451,6 +452,12 @@ function LigneCourte({ c, premierARegler, onRegler }) {
    régler est EN TÊTE de la carte, jamais sous le pli. */
 function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis = null, compte = null, unSeulPoint = false }) {
   const [deplie, setDeplie] = useState(true)
+  const sectionRef = useRef(null) // « et N autres » : déplie ET amène la liste à l'écran (elle est souvent déjà dépliée, sous le pli)
+  const montrerLesAutres = () => {
+    setDeplie(true)
+    amenerDansLaVue(sectionRef.current, 'start')
+    sectionRef.current?.querySelector('summary')?.focus({ preventScroll: true })
+  }
   // Critique O (K1) — l'état de la carte (fond, pastille) : la formule unique `etatPret` (jamais « Prêt » sur un non joué).
   const etat = etatPret(controles)
   const lignes = rangerControles(controles)
@@ -491,7 +498,7 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
         )}
         {!premiere && reportes.length > 0 && (
           <button type="button" data-testid="cal-pret-autres" className="cel-pret-autres" aria-expanded={deplie}
-            onClick={() => setDeplie(true)}>
+            onClick={montrerLesAutres}>
             {reportes.length > 1 ? `et ${reportes.length} autres` : 'et 1 autre'}
           </button>
         )}
@@ -499,7 +506,7 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
       </div>
       {!premiere && dansSection.length > 0 && (
         // Maquette : TOUTES les lignes sont à l'écran, les bonnes comprises — la section est dépliée (un tap la replie).
-        <details className="cel-pret-bons" data-testid="cal-pret-bons" open={deplie}
+        <details ref={sectionRef} className="cel-pret-bons" data-testid="cal-pret-bons" open={deplie}
           onToggle={(e) => setDeplie(e.currentTarget.open)}>
           <summary>{/* Décision 15/12 : un seul compte visible (la pastille « N à régler ») ; ici, aucun second chiffre. */}
           {nbBons > 0 || reportes.length > 0 ? 'Contrôles' : 'Autres contrôles'}</summary>

@@ -1,10 +1,24 @@
 """ACHT1310 — ``GET chantiers/synthese/`` et ``GET chantiers/aujourdhui/``,
 greffés sur ``InstallationViewSet`` (même ``get_queryset`` : société +
-portée). Lecture seule ; calcul dans ``synthese_chantiers``."""
+portée). Lecture seule ; calcul dans ``synthese_chantiers``.
+
+S7 (ACHT1904) — ``POST chantiers/<pk>/nouvelle-donnee/`` : « Donner des
+nouvelles » enregistre le geste dans le journal du chantier ; la ligne
+« client sans nouvelle » disparaît. Qui tient la fiche (bureau), jamais le
+rôle Technicien ; société et portée du chantier, ailleurs 404."""
+from django.http import Http404
+from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from authentication.permissions import HasPermissionOrLegacy, LectureDuModule
+from authentication.permissions import (
+    HasPermissionOrLegacy, IsResponsableOrAdmin, LectureDuModule,
+)
+from apps.roles.permissions import DroitDeLaGrille
+
+from ..models import Installation
+from ..permissions import FicheReserveeAuBureau
 
 from .. import synthese_chantiers
 from . import _openapi as oa
@@ -32,3 +46,26 @@ class ChantierSyntheseMixin:
         peut = HasPermissionOrLegacy('achats_commander')().has_permission(request, self)
         return Response(synthese_chantiers.aujourdhui(
             self.get_queryset(), request.user, request.user.company, peut))
+
+
+class NouvelleDonneeView(oa.JsonOnlyMixin, APIView):
+    """S7 (ACHT1904) — ``POST chantiers/<pk>/nouvelle-donnee/`` (sans corps) :
+    note au journal du chantier que des nouvelles ont été données au client.
+    201 ``{installation_id, derniere_nouvelle}``. Même garde que les écritures
+    de la fiche (bureau, grille « Gérer »), jamais le Technicien."""
+    permission_classes = [IsResponsableOrAdmin, DroitDeLaGrille('installation_gerer'),
+                          FicheReserveeAuBureau]
+
+    @oa.extend_schema(request=None, responses={201: oa.OBJ, 403: oa.OBJ, 404: oa.OBJ})
+    def post(self, request, pk):
+        from ..selectors import scoper_chantiers
+        chantier = scoper_chantiers(
+            Installation.objects.filter(company=request.user.company, annule=False),
+            request.user).filter(pk=pk).first() if pk <= oa.ID_MAX else None
+        if chantier is None:
+            raise Http404
+        trace = synthese_chantiers.noter_nouvelle_donnee(chantier, request.user)
+        return Response(
+            {'installation_id': chantier.pk,
+             'derniere_nouvelle': synthese_chantiers._jour_local(trace.created_at).isoformat()},
+            status=status.HTTP_201_CREATED)

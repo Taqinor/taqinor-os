@@ -18,7 +18,7 @@ export const fetchTickets = createAsyncThunk(
       )
       return all
     } catch (err) {
-      return rejectWithValue(err.response?.data ?? err.message)
+      return rejectWithValue(err.response?.data ?? err.message, { statut: err.response?.status })
     }
   },
 )
@@ -37,7 +37,8 @@ export const updateTicket = createAsyncThunk(
 
 const slice = createSlice({
   name: 'tickets',
-  initialState: { items: [], loading: false, error: null },
+  // P49-03 — `refuse` : la dernière lecture a été refusée (403), ce n'est pas une panne.
+  initialState: { items: [], loading: false, error: null, refuse: false },
   reducers: {
     upsertTicket(state, action) {
       const i = state.items.findIndex((x) => x.id === action.payload.id)
@@ -53,11 +54,13 @@ const slice = createSlice({
       })
       .addCase(fetchTickets.fulfilled, (state, action) => {
         state.loading = false
+        state.refuse = false
         state.items = action.payload?.results ?? action.payload ?? []
       })
       .addCase(fetchTickets.rejected, (state, action) => {
         state.loading = false
         state.error = action.payload
+        state.refuse = action.meta?.statut === 403
       })
       .addCase(updateTicket.fulfilled, (state, action) => {
         const i = state.items.findIndex((x) => x.id === action.payload.id)

@@ -1607,15 +1607,17 @@ class UnSeulCompteDePanneauxTest(SimpleTestCase):
     def test_mettre_a_jour_le_brouillon_relit_la_pose_du_calepinage(self):
         """Lot 49 (ACAL2136) — ``brouillons._recomposer_residentiel`` (« Mettre à jour », « Réviser »,
         suivi de la conception) : un brouillon lié à un calepinage compose avec SA pose ; sans
-        calepinage lié, ou à un autre compte que la pose, le câblage supposé reste dit."""
+        calepinage lié, ou à un autre compte que la pose, le câblage supposé reste dit ;
+        la longueur de liaison DC connue reste seule."""
         from apps.ventes.conception import brouillons as B, decisions, porte_calepinage as porte
-        from apps.ventes.domain import creation_auto_residentiel as R
+        from apps.ventes.domain import cable_dc, creation_auto_residentiel as R
         from apps.ventes.domain import pipeline as pl
 
-        def recomposer(calepinage, pose, compte=15):
+        def recomposer(calepinage, pose, compte=15, liaison=None):
             intention = pl.IntentionDevis(origine=pl.ORIGINE_AUTO, company=None,
                                           cible=pl.CibleDevis(nb_panneaux=compte))
-            devis = SimpleNamespace(pk=5, company='societe', lead=None, taux_tva=None, remise_globale=None)
+            devis = SimpleNamespace(pk=5, company='societe', lead=None, taux_tva=None, remise_globale=None,
+                                    statut='brouillon')
             with mock.patch.object(B, '_imposition_de_la_version', return_value=None), \
                     mock.patch.object(R, 'dimensionneur_de_la_conception', return_value=None), \
                     mock.patch.object(decisions, 'decider_taille_residentielle', return_value=None), \
@@ -1624,7 +1626,8 @@ class UnSeulCompteDePanneauxTest(SimpleTestCase):
                     mock.patch.object(R, '_poser_marqueur_impose'), \
                     mock.patch.object(porte, 'calepinage_lie_au_devis', return_value=calepinage) as lie, \
                     mock.patch.object(porte, 'cablage_de_la_pose', return_value=pose) as lue, \
-                    mock.patch.object(pl, 'appliquer', return_value={}) as appliquer:
+                    mock.patch.object(pl, 'appliquer', return_value={}) as appliquer, \
+                    mock.patch.object(cable_dc, 'liaison_a_porter', return_value=liaison):
                 B._recomposer_residentiel(devis, SimpleNamespace(), None)
             self.assertEqual(lie.call_args.args, (5, 'societe'))
             if calepinage is not None:
@@ -1635,6 +1638,8 @@ class UnSeulCompteDePanneauxTest(SimpleTestCase):
         self.assertIs(recomposer(SimpleNamespace(pk=7), pose), pose)
         self.assertIsNone(recomposer(None, pose))  # aucun calepinage lié : configuration supposée
         self.assertIsNone(recomposer(SimpleNamespace(pk=7), pose, compte=12))  # jamais le compte d'une autre pose
+        self.assertEqual(recomposer(SimpleNamespace(pk=7), pose, compte=12, liaison={'dc_m': 40}),
+                         {'longueur_dc_m': 40})  # à un autre compte, la longueur seule reste
 
 
 class DetailChainesSansCapitalesTest(SimpleTestCase):

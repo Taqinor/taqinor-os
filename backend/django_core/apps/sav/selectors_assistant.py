@@ -18,11 +18,13 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from core.scoping import scope_client_queryset, scope_queryset, visible_user_ids
+from core.texte_libre import TexteLu, sans_montant
 
 from . import machine_etats
 from .models import ContratMaintenance, Ticket, TicketActivity
 from .selectors import pieces_unifiees, ticket_en_retard_sla
 from .selectors_libelles import _equipements_visibles as equipements_visibles
+from .textes_reserves import valeur_historique
 
 #: Parc : 5 clients par défaut, 10 au plus ; au plus 20 équipements par client.
 LIMITE_PARC_DEFAUT = 5
@@ -397,21 +399,23 @@ def nom_du_technicien(ticket):
     return (technicien.get_full_name() or '').strip() or None
 
 
-def _texte_activite(activite):
+def _texte_activite(activite, user=None):
     """Une ligne de chatter en une phrase bornée : la note ou le message tels
     qu'écrits ; un champ modifié « Priorité : Normale → Haute » (le CONTENU de
     la description n'est pas recopié)."""
     if activite.kind != TicketActivity.Kind.MODIFICATION:
-        texte = activite.body or ''
+        texte = sans_montant(activite.body or '', user, activite, 'body')
     elif activite.field == 'description':
         texte = 'Description modifiée'
     else:
-        texte = (f'{activite.field_label or activite.field} : '
-                 f'{activite.old_value or "—"} → {activite.new_value or "—"}')
-    return texte[:TEXTE_ACTIVITE_MAX]
+        avant = valeur_historique(activite, 'old_value', user) or '—'
+        apres = valeur_historique(activite, 'new_value', user) or '—'
+        texte = f'{activite.field_label or activite.field} : {avant} → {apres}'
+    # Masqué AVANT la coupe ; ligne jugée, le passage ne la remasque pas.
+    return TexteLu(texte[:TEXTE_ACTIVITE_MAX])
 
 
-def dernieres_activites(ticket):
+def dernieres_activites(ticket, user=None):
     """Les ``NB_ACTIVITES`` dernières entrées du chatter, plus récente d'abord.
     Sont écartées : les lignes du COÛT (interne) et les notes VISIBLES du
     client (écrites pour lui, pas pour l'équipe)."""
@@ -421,7 +425,7 @@ def dernieres_activites(ticket):
         'type': a.kind,
         'le': a.created_at.isoformat(),
         'par': (a.user.get_full_name() or '').strip() if a.user_id else '',
-        'texte': _texte_activite(a),
+        'texte': _texte_activite(a, user),
     } for a in activites]
 
 

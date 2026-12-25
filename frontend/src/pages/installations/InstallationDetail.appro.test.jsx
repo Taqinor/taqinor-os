@@ -49,7 +49,7 @@ vi.mock('../../features/installations/offline/OfflineSyncIndicator', async () =>
 const nouveauStore = () => configureStore({
   reducer: {
     stock: (state = { produits: [{ id: 1, nom: 'Panneau' }] }) => state,
-    auth: (state = { permissions: ['installation_gerer', 'intervention_gerer', 'achats_commander'], role_nom: 'admin' }) => state, // ADRG21
+    auth: (state = { permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer', 'achats_commander'], role_nom: 'admin' }) => state, // ADRG21
   },
 })
 const arbre = (installation, store) => (
@@ -220,7 +220,7 @@ describe('InstallationDetail — AERR91 changement de chantier', () => {
     const B = { ...CHANTIER, id: 2, reference: 'CH-002' }
     const store = nouveauStore()
     const { rerender } = render(arbre(A, store))
-    await userEvent.setup().click(await screen.findByRole('tab', { name: /Jalons & gates/ }))
+    await userEvent.setup().click(await screen.findByRole('tab', { name: /Jalons/ }))
     fireEvent.change(await screen.findByLabelText('Date de mise en service'), { target: { value: '2026-11-01' } })
     expect(document.getElementById('mes-date')).toHaveValue('2026-11-01')
     rerender(arbre(B, store))

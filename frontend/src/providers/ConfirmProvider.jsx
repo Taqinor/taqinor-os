@@ -2,11 +2,13 @@
 // `useConfirm()` qui renvoie une fonction `confirm(options) => Promise<boolean>`.
 // Bâti sur la primitive AlertDialog de `@/ui` (pas de fermeture au clic
 // extérieur, choix explicite Annuler / Confirmer). Défauts en français.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogFooter,
   AlertDialogTitle, AlertDialogDescription, AlertDialogCancel, AlertDialogAction,
 } from '../ui/AlertDialog'
+import { Label } from '../ui/Label'
+import { Textarea } from '../ui/Textarea'
 import { ConfirmContext } from './confirm-context'
 import { brancherDemandePasseOutre, texteDuDialogue } from '../lib/passeOutre'
 import { brancherConfirmation } from '../lib/demandeConfirmation'
@@ -22,6 +24,9 @@ const DEFAULTS = {
 export function ConfirmProvider({ children }) {
   const [open, setOpen] = useState(false)
   const [opts, setOpts] = useState(DEFAULTS)
+  // `motif: true` : champ obligatoire, la promesse rend alors `{motif}`.
+  const [motif, setMotif] = useState('')
+  const idMotif = useId()
   // Conserve le resolver de la promesse en cours entre deux rendus.
   const resolverRef = useRef(null)
 
@@ -37,6 +42,7 @@ export function ConfirmProvider({ children }) {
     // démarrer la nouvelle (évite une promesse orpheline).
     if (resolverRef.current) settle(false)
     setOpts({ ...DEFAULTS, ...options })
+    setMotif('')
     setOpen(true)
     return new Promise((resolve) => { resolverRef.current = resolve })
   }, [settle])
@@ -70,6 +76,12 @@ export function ConfirmProvider({ children }) {
               <AlertDialogDescription>{opts.description}</AlertDialogDescription>
             )}
           </AlertDialogHeader>
+          {opts.motif && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={idMotif}>Motif (obligatoire)</Label>
+              <Textarea id={idMotif} rows={2} required value={motif} onChange={(e) => setMotif(e.target.value)} />
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => settle(false)}>
               {opts.cancelLabel}
@@ -82,7 +94,8 @@ export function ConfirmProvider({ children }) {
             )}
             <AlertDialogAction
               variant={opts.destructive ? 'destructive' : 'default'}
-              onClick={() => settle(true)}
+              disabled={Boolean(opts.motif) && !motif.trim()}
+              onClick={() => settle(opts.motif ? { motif: motif.trim() } : true)}
             >
               {opts.confirmLabel}
             </AlertDialogAction>

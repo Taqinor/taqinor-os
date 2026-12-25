@@ -26,6 +26,7 @@ d'achat / marge exposé.
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
+from apps.installations.selectors_lot import chantiers_poses_entre
 from authentication.permissions import IsAnyRole
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -267,9 +268,8 @@ def geo_points(request):
 
         # Pose prévue d'un chantier avec GPS.
         poses = (chantiers_vus
-                 .exclude(date_pose_prevue__isnull=True)
                  .exclude(gps_lat__isnull=True).exclude(gps_lng__isnull=True))
-        for inst in poses:
+        for inst, pose_le in chantiers_poses_entre(poses):
             points.append({
                 'id': f'visite-pose-{inst.id}',
                 'type': TYPE_VISITE,
@@ -279,7 +279,7 @@ def geo_points(request):
                 'label': f"Pose — {inst.reference}",
                 'lat': _point(inst.gps_lat),
                 'lng': _point(inst.gps_lng),
-                'date': inst.date_pose_prevue.isoformat(),
+                'date': pose_le.isoformat(),
                 'detail_path': f'/chantiers?chantier={inst.id}',
             })
 

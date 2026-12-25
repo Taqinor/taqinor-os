@@ -1,0 +1,98 @@
+{
+ "statut": "prete",
+ "statut_display": "Prête",
+ "technicien_nom": "Hamza",
+ "technicien_avatar_url": null,
+ "fenetre_debut": null,
+ "fenetre_fin": null,
+ "date_prevue": "2026-12-27",
+ "distance_km": null,
+ "eta_minutes": null,
+ "site_ville": "Fès",
+ "suivi_client": {
+  "societe": {
+   "nom": "TAQINOR Démo",
+   "telephone": "+212 5 22 00 00 00"
+  },
+  "client_nom": "Fassi",
+  "salutation_client": {
+   "civilite": null,
+   "prenom": "Riad",
+   "nom": "Fassi",
+   "appel": "Riad"
+  },
+  "etape_courante": 3,
+  "etapes": [
+   {
+    "cle": "signe",
+    "libelle": "Devis signé",
+    "etat": "fait",
+    "date": null
+   },
+   {
+    "cle": "materiel_commande",
+    "libelle": "Matériel commandé",
+    "etat": "fait",
+    "date": null
+   },
+   {
+    "cle": "planifie",
+    "libelle": "Pose planifiée",
+    "etat": "en_cours",
+    "date": null
+   },
+   {
+    "cle": "en_cours",
+    "libelle": "Pose",
+    "etat": "a_venir",
+    "date": null
+   },
+   {
+    "cle": "installe",
+    "libelle": "Mise en service",
+    "etat": "a_venir",
+    "date": null
+   },
+   {
+    "cle": "receptionne",
+    "libelle": "Réception avec vous",
+    "etat": "a_venir",
+    "date": null
+   },
+   {
+    "cle": "cloture",
+    "libelle": "Dossier complet et garanties",
+    "etat": "a_venir",
+    "date": null
+   }
+  ],
+  "pose": {
+   "date_debut": "2026-12-27",
+   "date_fin": "2026-12-28",
+   "periode": null,
+   "duree_jours": 2,
+   "fenetre_debut": null,
+   "fenetre_fin": null,
+   "a_venir": true,
+   "commencee": false,
+   "jour": null,
+   "prochain_jour": null,
+   "confirmation_client": {
+    "etat": "a_confirmer",
+    "date": "2026-12-27",
+    "confirmee_le": null,
+    "canal": null,
+    "date_proposee": null
+   },
+   "equipe_sur_place": false
+  },
+  "equipe": {
+   "chef_prenom": "Hamza",
+   "effectif": 3
+  },
+  "nouvelles": [],
+  "garanties": [],
+  "documents": [],
+  "conseiller": null
+ }
+}

@@ -144,6 +144,16 @@ def cablage_de_la_pose_du_devis(devis, layout=None):
     return cablage_de_la_pose(company, calepinage.pk, layout or None) if calepinage is not None else None
 
 
+def longueurs_de_cable_du_devis(devis, layout=None):
+    """Les longueurs de liaison du calepinage LIÉ au devis (``selectors_devis.longueurs_de_cable_du_calepinage``) :
+    ``{'dc_m', 'ac_m'}``, ``{}`` quand il n'en porte aucune, ``None`` sans calepinage lié."""
+    from apps.calepinage.selectors_devis import longueurs_de_cable_du_calepinage
+
+    company, devis_id = getattr(devis, 'company', None), getattr(devis, 'pk', None)
+    calepinage = calepinage_lie_au_devis(devis_id, company) if devis_id and company is not None else None
+    return None if calepinage is None else longueurs_de_cable_du_calepinage(calepinage, layout) or {}
+
+
 def refus_du_couple_sur_la_pose(company, calepinage_id, panneau_id, onduleur_id):
     """ACAL2095 — les refus bloquants du couple sur les chaînes RÉELLES de la pose (façade du
     calepinage), ``None`` quand la pose ne peut pas le juger."""
@@ -207,6 +217,28 @@ def contexte_de_la_relance(auteur):
     return nullcontext() if _CONTEXTE_POSE.get() is not None else contexte_de_pose(auteur=auteur)
 
 
+#: Lot 69 — clé de l'état du contexte de pose : la relance de la conception (``receivers.executer_relance``) sert la
+#: simulation rangée d'un dossier figé ou archivé, sans la refaire. Un calcul demandé sur le dossier ne la pose pas.
+CLE_GARDE_LE_GEL = 'garde_le_gel'
+
+
+#: Lot 69 — clé du contexte de pose : l'identifiant du calepinage figé que le directeur vient de modifier en
+#: passe-outre (geste d'écriture voulu) ; lui seul est re-simulé par cette relance.
+CLE_PASSE_OUTRE = 'passe_outre'
+
+
+def _pose_non_modifiable(calepinage):
+    """Lot 69 — calepinage archivé, ou figé par son devis (accepté, refusé, expiré, remplacé) sauf passe-outre
+    du directeur porté par cette relance (:data:`CLE_PASSE_OUTRE`)."""
+    from apps.calepinage.services.archivage import est_archive
+    from apps.calepinage.services.verrou import est_verrouille
+
+    if est_archive(calepinage):
+        return True
+    franchi = (_CONTEXTE_POSE.get() or {}).get(CLE_PASSE_OUTRE)
+    return franchi != calepinage.pk and est_verrouille(calepinage)
+
+
 def productible_de_la_pose(company, calepinage_id, materiel):
     """Relecture E6 M1 — le productible posé SERVI du calepinage (contrat
     ``calepinage_productible_pose.json``, ``selectors_devis.productible_pose_du_calepinage``)
@@ -214,7 +246,8 @@ def productible_de_la_pose(company, calepinage_id, materiel):
     simulation est périmée est simulée pour ``materiel`` dans une tâche
     (:func:`contexte_de_pose` ``simuler``), mise en file et dite
     (:class:`SimulationEnCours`) dans une requête. ``None`` sans calepinage. P94-02 — ``forcer_pose``
-    dans l'état du contexte : la tâche re-simule UNE fois la pose, même à jour."""
+    dans l'état du contexte : la tâche re-simule UNE fois la pose, même à jour. Lot 69 —
+    :data:`CLE_GARDE_LE_GEL` : dossier figé ou archivé, le résultat rangé est servi tel quel, rien n'est écrit."""
     from apps.calepinage.selectors_devis import productible_pose_du_calepinage, seule_la_batterie_a_change
     from apps.ventes.coherence.registre import TOLERANCES
     from apps.ventes.selectors_calepinage import calepinage_de_societe
@@ -232,6 +265,8 @@ def productible_de_la_pose(company, calepinage_id, materiel):
     a_refaire = servi is None or (servi.get('perime') and (
         servi.get('kwc_simule') is None or seule_la_batterie_a_change(servi)))
     if not forcer and not a_refaire:
+        return servi
+    if contexte.get(CLE_GARDE_LE_GEL) and _pose_non_modifiable(calepinage):
         return servi
     if contexte.get('simuler'):
         # Lot 22 (simulation 534) — l'issue dite est celle de la DERNIÈRE simulation de la
@@ -281,7 +316,8 @@ def resimuler_si_la_conso_a_change(company, calepinage_id):
     la pose a été re-simulée. Ne lève jamais : la version rangée reste rangée. Lot 69 : la pose simulée
     SANS conception (lead neuf, calcul de repli en file) est re-simulée FORCÉE (l'empreinte d'entrée
     ne compte pas la consommation de la conception), une fois par consommation, jamais sur un devis
-    envoyé ou accepté (``simulation_auto.pose_a_resimuler_pour_la_conso``) ; R27-5 inchangé."""
+    envoyé ou accepté (``simulation_auto.pose_a_resimuler_pour_la_conso``). R27-5 re-simule encore sous un
+    devis envoyé, jamais sur un dossier archivé ou figé par son devis : son résultat ne change plus."""
     if not calepinage_id or not (_CONTEXTE_POSE.get() or {}).get('simuler'):
         return False
     from apps.calepinage.services.etapes.autoconsommation import motif_conso_de_la_conception_changee
@@ -289,7 +325,7 @@ def resimuler_si_la_conso_a_change(company, calepinage_id):
     from apps.ventes.selectors_calepinage import calepinage_de_societe
 
     calepinage = calepinage_de_societe(calepinage_id, company)
-    if calepinage is None:
+    if calepinage is None or _pose_non_modifiable(calepinage):
         return False
     r27_5 = motif_conso_de_la_conception_changee(calepinage.resultat, calepinage.roof_layout, calepinage)
     cle = '' if r27_5 else pose_a_resimuler_pour_la_conso(calepinage)
@@ -393,6 +429,8 @@ def productible_du_plan_par_defaut(company, lead, kwc, produits):
     return {'perime': False, 'motif': '', 'source': SOURCE_PLAN_PAR_DEFAUT, 'kwc_simule': None,
             'kwh_kwc_annuel': rendement,
             'kwh_kwc_mensuel': par_mois,
+            # P08-1 — le plan simulé (boussole), dit avec le chiffre qu'il a produit.
+            'plan_pose': {'inclinaison_deg': plan.get('pente_deg'), 'azimut_deg': azimut},
             'complete': True, 'pertes_et_ombrage_inclus': True}, suppositions, ''
 
 

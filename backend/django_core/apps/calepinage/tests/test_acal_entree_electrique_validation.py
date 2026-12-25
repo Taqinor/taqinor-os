@@ -13,23 +13,46 @@ source mockée.
 """
 from __future__ import annotations
 
+import functools
 import json
 import pathlib
 import re
 from decimal import Decimal
+from unittest import mock
 
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
+from django.core.cache import cache
+from django.db import connection
 from django.test import SimpleTestCase
+from django.test.utils import CaptureQueriesContext
+from django.urls import URLResolver, reverse
+from django.utils import timezone
 
-from apps.calepinage.models import Calepinage, ParametresCalepinage
+from rest_framework.test import APIClient
+
+from apps.calepinage.models import (
+    Calepinage, CalepinageVariante, CalepinageVersion, GabaritDossierReglementaire, ParametresCalepinage, PhotoSite,
+    ReleveTerrain, SystemeFixation,
+)
 from apps.calepinage.permissions import CAL_VOIR
+from apps.calepinage.services.horizon import ClientHorizon
 from apps.calepinage.services.electrique import (
     CLE_ENTREE, EntreeInvalide, enregistrer_entree,
 )
+from apps.crm.models import Client, Lead
+from apps.records.models import Attachment
 from apps.roles.models import Role
 from apps.stock.models import FicheTechnique, Produit
+from apps.ventes.models import ConceptionLead, Devis
+from apps.ventes.tests.test_conception_lead import _champs_version
+from apps.ventes.tests.test_ydocf2_devis_freeze import ENTETE_PASSE_OUTRE, make_directeur
+from authentication.models import Company
+from core.models import BackgroundJob
 
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import LAYOUT_PLANCHE_SIMULABLE, calepinage_simule_reel
 from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 LAYOUT = {
@@ -41,7 +64,7 @@ LAYOUT = {
     }],
 }
 
-#: Les huit saisies refusées, et le champ que le refus doit NOMMER.
+#: Les dix saisies refusées, et le champ que le refus doit NOMMER.
 SAISIES_REFUSEES = (
     ({'temperature_min_c': -10}, 'temperature_max_c'),
     ({'terre': {'continuite_structure_barrette_ohm': 0.2}},
@@ -51,6 +74,8 @@ SAISIES_REFUSEES = (
     ({'phases': 7}, 'phases'),
     ({'dc_m': -5}, 'dc_m'),
     ({'dc_m': 'NaN'}, 'dc_m'),
+    ({'dc_m': 1001}, 'dc_m'),
+    ({'ac_m': 1000.5}, 'ac_m'),
     ({'protections': {'ecartes': [{'repere': 'ZZ9', 'motif': 'm'}]}},
      'protections.ecartes.repere'),
 )
@@ -157,6 +182,14 @@ class Ecriture(BaseValidation):
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.resultat[CLE_ENTREE],
                          self.entree_initiale)
+
+    def test_liaison_de_plus_de_1000_m_refusee_en_disant_la_borne(self):
+        self.assertEqual(self.api.post(url_entree(self.calepinage.pk), {'dc_m': 1000}, format='json').status_code, 200)
+        reponse = self.api.post(url_entree(self.calepinage.pk), {'dc_m': 1001}, format='json')
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn('Longueur de liaison DC (m) : 1 000 m au plus', str(reponse.data['dc_m']))
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_ENTREE]['dc_m'], 1000)
 
     def test_un_accord_se_relit_a_l_identique(self):
         reponse = self.api.post(url_entree(self.calepinage.pk),
@@ -600,3 +633,381 @@ class EcritureSansDroit(BaseValidation):
         self.assertEqual(reponse.status_code, 403, reponse.data)
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.resultat[CLE_ENTREE], self.entree_initiale)
+
+
+class EvaluationEnLectureSeule(BaseValidation):
+    """Lot 69 — ``evaluer-electrique`` calcule et n'écrit RIEN : l'écran en lecture seule
+    peut l'appeler. Aucune requête d'écriture, quelle que soit la cause de la lecture seule."""
+
+    def setUp(self):
+        super().setUp()
+        self.url = f'{url_detail(self.calepinage.pk)}evaluer-electrique/'
+        # Un écart de longueur HORS TOLÉRANCE : le cas où CAL170 journalise (à
+        # l'enregistrement du plan, jamais ici).
+        ecart = mock.patch(
+            'apps.calepinage.services.electrique._longueur_chaine_retenue',
+            return_value={'hors_tolerance': True, 'longueur': 12,
+                          'longueur_dossier': 9, 'ecart': 3})
+        ecart.start()
+        self.addCleanup(ecart.stop)
+
+    def _poster(self, api, corps=None, **entetes):
+        with CaptureQueriesContext(connection) as requetes:
+            reponse = api.post(self.url, corps or {}, format='json', **entetes)
+        ecritures = [r['sql'] for r in requetes.captured_queries
+                     if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
+        return reponse, ecritures
+
+    def test_modifiable_puis_devis_accepte_aucune_ecriture(self):
+        reponse, ecritures = self._poster(self.api)
+        self.assertEqual((reponse.status_code, ecritures), (200, []), reponse.data)
+        client = Client.objects.create(company=self.company, nom='Client lot 69')
+        devis = Devis.objects.create(company=self.company, client=client,
+                                     reference='DEV-LOT69-1', statut='accepte')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=devis)
+        reponse, ecritures = self._poster(self.api)
+        self.assertEqual((reponse.status_code, ecritures), (200, []), reponse.data)
+
+    def _compte(self, nom, permissions, company=None):
+        company = company or self.company
+        role = Role.objects.create(company=company, nom=nom, permissions=permissions)
+        return self._client(get_user_model().objects.create_user(
+            username=nom, password='x', company=company, role=role))
+
+    def _archiver(self):
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(archive_le=timezone.now())
+
+    def test_un_lecteur_evalue_sans_ecrire_meme_archive(self):
+        lecteur = self._compte('eval_lecteur', [CAL_VOIR])
+        reponse, ecritures = self._poster(lecteur)
+        self.assertEqual((reponse.status_code, ecritures), (200, []), reponse.data)
+        self._archiver()
+        for api in (lecteur, self.api):
+            reponse, ecritures = self._poster(api)
+            self.assertEqual((reponse.status_code, ecritures), (200, []), reponse.data)
+
+    def _evaluer_en_espionnant(self, api, corps):
+        """``(réponse, tâches mises en file, clés de cache posées)`` — cache vidé : aucun dédoublonnage ne masque."""
+        cache.clear()
+        with mock.patch('celery.app.task.Task.apply_async', autospec=True) as tache, \
+                mock.patch.object(cache, 'set', wraps=cache.set) as pose, \
+                mock.patch.object(cache, 'add', wraps=cache.add) as ajout:
+            reponse, ecritures = self._poster(api, corps)
+        self.assertEqual((reponse.status_code, ecritures), (200, []), reponse.data)
+        return (reponse, [a.args[0].name for a in tache.call_args_list],
+                [str(a.args[0]) for a in pose.call_args_list + ajout.call_args_list])
+
+    def test_lecture_seule_ni_tache_en_file_ni_cache_du_dossier(self):
+        """Lead SANS conception rangée : la lecture de qui peut modifier met son premier calcul en file ; en
+        lecture seule, rien ne part, pour les trois formes du corps — et le verdict servi est le même."""
+        corps_possibles = ({}, {'layout': self.calepinage.roof_layout or {}},
+                           {'entree_electrique': self.entree_initiale})
+        attendus = []
+        for corps in corps_possibles:
+            reponse, taches, _cles = self._evaluer_en_espionnant(self.api, corps)
+            self.assertEqual(taches, ['ventes.relancer_conception'])
+            attendus.append(reponse.data)
+        lecteur = self._compte('eval_file', [CAL_VOIR])
+        avant = Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
+        for archive in (False, True):
+            if archive:
+                self._archiver()
+                avant = Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
+            for api in (lecteur, self.api) if archive else (lecteur,):
+                for corps, attendu in zip(corps_possibles, attendus):
+                    with self.subTest(archive=archive, corps=list(corps), lecteur=api is lecteur):
+                        reponse, taches, cles = self._evaluer_en_espionnant(api, corps)
+                        self.assertEqual(taches, [])
+                        self.assertEqual([c for c in cles if 'conception' in c or 'calepinage' in c], [])
+                        self.assertEqual(reponse.data, attendu)
+            self.assertEqual(Calepinage.objects.filter(pk=self.calepinage.pk).values().get(), avant)
+
+    def test_lecture_seule_conception_rangee_perimee_sans_relance(self):
+        """L'autre chemin de relance : une version rangée périmée, sans verdicts."""
+        ConceptionLead.ranger(lead=Lead.objects.get(pk=self.calepinage.lead_id), **_champs_version())
+        attendu, _taches, _cles = self._evaluer_en_espionnant(self.api, {})
+        self._archiver()
+        for api in (self._compte('eval_perimee', [CAL_VOIR]), self.api):
+            reponse, taches, _cles = self._evaluer_en_espionnant(api, {})
+            self.assertEqual(taches, [])
+            self.assertEqual(reponse.data, attendu.data)
+
+    def test_passe_outre_du_directeur_ne_laisse_aucune_trace(self):
+        directeur = self._client(make_directeur(self.company, 'eval_directeur'))
+        client = Client.objects.create(company=self.company, nom='Client passe-outre')
+        devis = Devis.objects.create(company=self.company, client=client,
+                                     reference='DEV-LOT69-2', statut='accepte')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=devis)
+        reponse, ecritures = self._poster(directeur, **ENTETE_PASSE_OUTRE)
+        self.assertEqual((reponse.status_code, ecritures), (200, []), reponse.data)
+
+    def test_autre_societe_404_et_sans_droit_de_lecture_403(self):
+        ailleurs = Company.objects.create(nom='Autre société éval', slug='autre-societe-eval')
+        self.assertEqual(self._poster(self._compte('eval_ailleurs', [CAL_VOIR], ailleurs))[0].status_code, 404)
+        self.assertEqual(self._poster(self._compte('eval_sans_droit', []))[0].status_code, 403)
+        self._archiver()
+        self.assertEqual(self._poster(self._compte('eval_ailleurs_2', [CAL_VOIR], ailleurs))[0].status_code, 404)
+        self.assertEqual(self._poster(self._compte('eval_sans_droit_2', []))[0].status_code, 403)
+
+    def test_controle_rapide_d_une_chaine_meme_garde(self):
+        """Même règle que l'évaluation : lire suffit ; corps vide = 400 nommé, donc la garde est passée."""
+        self.url = url_detail(self.calepinage.pk).replace(f'{self.calepinage.pk}/', 'controle-chaine/')
+        lecteur = self._compte('chaine_lecteur', [CAL_VOIR])
+        with mock.patch('celery.app.task.Task.apply_async') as tache:
+            reponse, ecritures = self._poster(lecteur)
+        tache.assert_not_called()
+        self.assertEqual((reponse.status_code, ecritures), (400, []), reponse.data)
+        self.assertIn('temperature_min_c', reponse.data)
+        self.assertEqual(self._poster(self._compte('chaine_sans_droit', []))[0].status_code, 403)
+
+    def test_les_ecritures_voisines_gardent_leur_refus(self):
+        lecteur = self._compte('voisin_lecteur', [CAL_VOIR])
+        self.assertEqual(lecteur.post(url_entree(self.calepinage.pk), {'dc_m': 33}, format='json').status_code, 403)
+        self._archiver()
+        self.assertEqual(self.api.post(url_entree(self.calepinage.pk), {'dc_m': 33}, format='json').status_code, 409)
+
+
+PNG_1PX = b'\x89PNG\r\n\x1a\n' + b'\x00' * 16
+
+
+class LecturesEnLectureSeule(BaseValidation):
+    """Lot 69 — une LECTURE (GET) ne lance ni n'écrit rien pour qui ne peut que lire : lecteur, dossier
+    archivé, dossier figé par un devis accepté. L'éditeur d'un dossier libre garde tout."""
+
+    _compte = EvaluationEnLectureSeule._compte
+    _archiver = EvaluationEnLectureSeule._archiver
+
+    def _figer(self, statut='accepte'):
+        client = Client.objects.create(company=self.company, nom='Client gel')
+        devis = Devis.objects.create(company=self.company, client=client, reference='DEV-LOT69-GEL', statut=statut)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=devis)
+
+    def _ligne(self):
+        return Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
+
+    def _lire_en_espionnant(self, api, chemin, vider=True):
+        """``(données, tâches mises en file, écritures en base)`` d'un GET du dossier, cache vidé."""
+        if vider:
+            cache.clear()
+        with mock.patch('celery.app.task.Task.apply_async', autospec=True) as tache, \
+                CaptureQueriesContext(connection) as requetes:
+            reponse = api.get(url_detail(self.calepinage.pk) + chemin)
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        return (reponse.data, [a.args[0].name for a in tache.call_args_list],
+                [r['sql'] for r in requetes.captured_queries
+                 if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))])
+
+    def _routes_get(self):
+        """``{url_name: adresse}`` de CHAQUE route GET du calepinage, lue du routeur : une route ajoutée demain y entre
+        seule, et son paramètre inconnu fait échouer le balayage en le nommant (``KeyError``)."""
+        from apps.calepinage import urls
+
+        dossier = {'company': self.company, 'calepinage': self.calepinage}
+        jour = timezone.localdate()
+        photo = PhotoSite.objects.create(attachment=Attachment.objects.create(
+            company=self.company, content_type=ContentType.objects.get_for_model(Calepinage),
+            object_id=self.calepinage.pk, file_key='attachments/lot69/photo.jpg', filename='photo.jpg'),
+            prise_le=jour, **dossier)
+        rangs = {
+            'pk': self.calepinage.pk, 'photo_id': photo.pk, 'zone_id': 'z1',
+            'version_id': CalepinageVersion.objects.create(roof_layout=LAYOUT, **dossier).pk,
+            'variante_id': CalepinageVariante.objects.create(nom='Variante', roof_layout=LAYOUT, **dossier).pk,
+            'releve_id': ReleveTerrain.objects.create(releve_le=jour, **dossier).pk,
+            'systeme_id': SystemeFixation.objects.create(
+                company=self.company, code='lot69', libelle='Système', provenance='fiche').pk,
+            'job_id': BackgroundJob.objects.create(company=self.company, user=self.user, kind='calepinage').pk}
+        gabarit = GabaritDossierReglementaire.objects.create(
+            company=self.company, pays='ma', code='lot69', intitule='Dossier').pk
+
+        def a_plat(motifs):
+            for motif in motifs:
+                if isinstance(motif, URLResolver):
+                    yield from a_plat(motif.url_patterns)
+                else:
+                    yield motif
+        routes = {}
+        for motif in a_plat(urls.urlpatterns):
+            actions = getattr(motif.callback, 'actions', None)
+            if 'get' not in actions if actions else not hasattr(getattr(motif.callback, 'cls', None), 'get'):
+                continue
+            noms = motif.pattern.regex.groupindex
+            valeurs = dict(rangs, pk=gabarit) if 'gabarit' in motif.name else rangs
+            routes[motif.name] = reverse(motif.name, kwargs={nom: valeurs[nom] for nom in noms})
+        return routes
+
+    #: Les paramètres sans lesquels la route refuse avant de lire le dossier.
+    PARAMETRES = {'calepinage-contenance': {'lead': 'lead', 'origine': 'visite'},
+                  'calepinage-du-lead': {'lead': 'lead'}, 'calepinage-apercu-document': {'code': 'plan_cablage'},
+                  'calepinage-couverture-servie': {'kwc': '8'}, 'calepinage-soleil-legal': {'date': '2026-02-11'},
+                  'calepinage-pente-terrain': {'surface': 'z1'}}
+    #: Le téléchargement mis en page hors requête : son suivi (``BackgroundJob``) et sa tâche, qui n'écrivent rien
+    #: sur le dossier (le lecteur reçoit le PDF d'un devis accepté).
+    #: Servies par les bouchons (fichiers, PVGIS) : un refus ne prouverait rien sur leur lecture.
+    SERVIES = {'calepinage-photo-fichier', 'calepinage-roof-image-fichier', 'calepinage-plan-importe-fichier',
+               'calepinage-horizon'}
+    PDF_PREPARES = {'calepinage-rapport-etude-pdf', 'calepinage-document-asbuilt-pdf'}
+
+    def test_aucune_route_get_ne_lance_ni_n_ecrit_en_lecture_seule(self):
+        """CHAQUE route GET du calepinage, dossier simulé et dessiné : le lecteur (libre, archivé, figé) et l'éditeur
+        d'un dossier archivé ou figé ne mettent aucun calcul en file et n'écrivent rien."""
+        simule = calepinage_simule_reel(LAYOUT_PLANCHE_SIMULABLE)
+        routes, lecteur = self._routes_get(), self._compte('balayage', [CAL_VOIR])
+        self.assertGreater(len(routes), 80)
+        self.assertLessEqual(self.SERVIES, set(routes))
+        fond = Attachment.objects.create(
+            company=self.company, content_type=ContentType.objects.get_for_model(Calepinage),
+            object_id=self.calepinage.pk, file_key='attachments/lot69/plan.png', filename='plan.png', mime='image/png')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            roof_image='attachments/lot69/toit.png',
+            resultat=dict(simule.resultat, **{CLE_ENTREE: self.entree_initiale}),
+            roof_layout=dict(simule.roof_layout, underlay={'kind': 'plan', 'attachmentId': fond.pk}))
+        # Le magasin de fichiers et PVGIS sont absents : bouchonnés à la frontière, la route répond 200 et vite.
+        for bouchon in (mock.patch('apps.records.storage.fetch_attachment', return_value=(PNG_1PX, None)),
+                        mock.patch.object(ClientHorizon, '_appeler',
+                                          return_value=({'outputs': {'horizon_profile': [{'A': 0, 'H_hor': 5}]}},
+                                                        False))):
+            bouchon.start()
+            self.addCleanup(bouchon.stop)
+        ranger = functools.partial(ConceptionLead.ranger, lead=Lead.objects.get(pk=self.calepinage.lead_id))
+        fautives = {}
+        for dossier, api, poser in (
+                ('lecteur, libre, lead sans conception', lecteur, self._liberer),
+                ('lecteur, archivé', lecteur, self._archiver),
+                ('éditeur, archivé', self.api, lambda: None),
+                ('lecteur, figé, conception périmée', lecteur,
+                 lambda: (self._liberer(), self._figer(), ranger(**_champs_version()))),
+                ('éditeur, figé', self.api, lambda: None)):
+            poser()
+            avant = self._ligne()
+            for nom, chemin in routes.items():
+                parametres = {cle: self.calepinage.lead_id if valeur == 'lead' else valeur
+                              for cle, valeur in self.PARAMETRES.get(nom, {}).items()}
+                cache.clear()
+                with mock.patch('celery.app.task.Task.apply_async', autospec=True) as tache, \
+                        mock.patch('weasyprint.HTML') as page, CaptureQueriesContext(connection) as requetes:
+                    page.return_value.write_pdf.return_value = b'%PDF-1.4'
+                    reponse = api.get(chemin, parametres)
+                lances = [a.args[0].name for a in tache.call_args_list]
+                lances += [r['sql'][:60] for r in requetes.captured_queries
+                           if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
+                if nom in self.PDF_PREPARES:
+                    lances = [x for x in lances if x != 'calepinage.preparer_rapport' and 'core_backgroundjob' not in x]
+                if nom in self.SERVIES and reponse.status_code != 200:
+                    lances.append('erreur %s' % reponse.status_code)
+                if reponse.status_code >= 500 and (nom, connection.vendor) != ('calepinage-list', 'sqlite'):
+                    lances.append('erreur %s' % reponse.status_code)  # une route tombée ne prouve rien
+                if self._ligne() != avant:
+                    lances.append('dossier modifié')
+                if lances:
+                    fautives.setdefault(nom, {})[dossier] = lances
+        self.assertEqual(fautives, {})
+
+    def test_aucune_route_get_publique_ne_lance_ni_n_ecrit(self):
+        """La page publique (clé en lecture seule) est un LECTEUR, dossier libre compris : chaque route GET du
+        calepinage de l'API publique, lue de son routeur, ne met aucune tâche en file et n'écrit rien."""
+        from apps.publicapi import public_urls
+
+        simule = calepinage_simule_reel(LAYOUT_PLANCHE_SIMULABLE)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            roof_layout=simule.roof_layout, resultat=dict(simule.resultat, **{CLE_ENTREE: self.entree_initiale}))
+        _cle, brute = django_apps.get_model('publicapi', 'ApiKey').issue(
+            company=self.company, label='balayage', scopes=['read:calepinages'])
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Api-Key {brute}')
+        routes = {
+            motif.name: '/api/public/v1' + reverse(
+                motif.name, urlconf=public_urls.__name__,
+                kwargs={nom: self.calepinage.pk for nom in motif.pattern.regex.groupindex if nom != 'format'})
+            for motif in public_urls.router.urls if motif.name.startswith('public-calepinage')}
+        self.assertIn('public-calepinage-resultat', routes)
+        for nom, chemin in routes.items():
+            with self.subTest(route=nom):
+                cache.clear()
+                avant = self._ligne()
+                with mock.patch('celery.app.task.Task.apply_async', autospec=True) as tache, \
+                        CaptureQueriesContext(connection) as requetes:
+                    reponse = api.get(chemin)
+                self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+                self.assertEqual([a.args[0].name for a in tache.call_args_list], [])
+                # La clé et le compteur d'appels notent leur propre usage : ce n'est pas le dossier.
+                self.assertEqual([r['sql'][:60] for r in requetes.captured_queries
+                                  if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))
+                                  and not re.match(r'(UPDATE|INSERT INTO) "(publicapi_|core_apiusagerecord)',
+                                                   r['sql'])], [])
+                self.assertEqual(self._ligne(), avant)
+
+    LECTURES = ('resultat/', 'entree-electrique/', 'pret-a-envoyer/')
+
+    def _aucune_lecture_ne_lance_rien(self, lecteur, cas):
+        """``cas`` : les états du dossier à parcourir, chacun posé par une fonction (``None`` : tel quel)."""
+        for nom, poser in cas:
+            if poser:
+                poser()
+            for api in (self.api, lecteur) if poser else (lecteur,):
+                for chemin in self.LECTURES:
+                    with self.subTest(dossier=nom, lecteur=api is lecteur, chemin=chemin):
+                        avant = self._ligne()
+                        _lu, taches, ecritures = self._lire_en_espionnant(api, chemin)
+                        self.assertEqual((taches, ecritures), ([], []))
+                        self.assertEqual(self._ligne(), avant)
+
+    def _liberer(self):
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(archive_le=None, devis=None)
+
+    def test_les_trois_lectures_ne_lancent_ni_n_ecrivent_rien_en_lecture_seule(self):
+        """Lecteur, dossier archivé, dossier figé par un devis accepté : une lecture ne met aucun calcul en
+        file et n'écrit rien — lead sans conception rangée, puis version rangée périmée et sans verdicts."""
+        lecteur = self._compte('trois_lectures', [CAL_VOIR])
+        cas = (('libre', None), ('archivé', self._archiver), ('figé', lambda: (self._liberer(), self._figer())))
+        self._aucune_lecture_ne_lance_rien(lecteur, cas)
+        self._liberer()
+        Devis.objects.filter(reference='DEV-LOT69-GEL').delete()
+        ConceptionLead.ranger(lead=Lead.objects.get(pk=self.calepinage.lead_id), **_champs_version())
+        self._aucune_lecture_ne_lance_rien(lecteur, cas)
+
+    def test_dossier_libre_l_editeur_garde_la_relance_et_le_lecteur_lit_la_meme_chose(self):
+        lecteur = self._compte('meme_lecture', [CAL_VOIR])
+        ConceptionLead.ranger(lead=Lead.objects.get(pk=self.calepinage.lead_id), **_champs_version())
+        for chemin in self.LECTURES:
+            with self.subTest(chemin=chemin):
+                servi, taches, _ecritures = self._lire_en_espionnant(self.api, chemin)
+                self.assertEqual(taches, ['ventes.relancer_conception'])
+                # La relance de l'éditeur est en file : le lecteur la voit, sans en lancer une autre.
+                self.assertEqual(self._lire_en_espionnant(lecteur, chemin, vider=False), (servi, [], []))
+
+    def test_pret_a_envoyer_range_son_verdict_pour_l_editeur_seul(self):
+        lecteur = self._compte('verdict_lecteur', [CAL_VOIR])
+        servi, _taches, ecritures = self._lire_en_espionnant(lecteur, 'pret-a-envoyer/')
+        self.assertEqual((ecritures, self._ligne()['dernier_verdict']), ([], None))
+        self.assertIn('controles', servi)
+        _servi, _taches, ecritures = self._lire_en_espionnant(self.api, 'pret-a-envoyer/')
+        self.assertEqual(len(ecritures), 1, ecritures)
+        self.assertEqual(self._ligne()['dernier_verdict']['a_regler'], servi['nombre_a_regler'])
+
+    def test_voie_pvgis_du_lecteur_un_seul_appel_au_point_enregistre_rien_en_base(self):
+        """Aucune température saisie : l'année type du POINT du dossier est demandée à PVGIS (client bouchonné, aucun
+        réseau), la même pour le lecteur que pour l'éditeur ; ni écriture, ni tâche, et le second lecteur ne rappelle
+        pas PVGIS (cache partagé par point)."""
+        sans = {cle: valeur for cle, valeur in self.entree_initiale.items() if not cle.startswith('temperature_')}
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={CLE_ENTREE: sans})
+        lecteur, avant = self._compte('pvgis_lecteur', [CAL_VOIR]), self._ligne()
+        cache.clear()
+        with mock.patch('apps.calepinage.services.temperatures_tmy.ClientPvgis') as client, \
+                mock.patch('celery.app.task.Task.apply_async', autospec=True) as tache, \
+                CaptureQueriesContext(connection) as requetes:
+            client.return_value.tmy.return_value = {
+                'temperature_min_c': 2.5, 'temperature_max_c': 41.0, 'base': 'PVGIS-SARAH3',
+                'fenetre_annees': [2005, 2023]}
+            url = url_detail(self.calepinage.pk) + 'evaluer-electrique/'
+            reponse = lecteur.post(url, {}, format='json')
+            self._archiver()
+            relue = lecteur.post(url, {}, format='json')
+        self.assertEqual((reponse.status_code, relue.status_code), (200, 200), reponse.content[:300])
+        self.assertEqual([(a.kwargs['lat'], a.kwargs['lon']) for a in client.return_value.tmy.call_args_list],
+                         [(LAYOUT['pin']['lat'], LAYOUT['pin']['lng'])])
+        self.assertIn('PVGIS-SARAH3', json.dumps(reponse.data, default=str))
+        self.assertEqual(tache.call_args_list, [])
+        ecrites = [r['sql'] for r in requetes.captured_queries
+                   if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
+        self.assertEqual(len(ecrites), 1, ecrites)  # la seule est ``_archiver`` du test
+        self.assertEqual(dict(self._ligne(), archive_le=None), avant)

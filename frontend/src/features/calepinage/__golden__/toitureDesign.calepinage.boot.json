@@ -118,8 +118,10 @@
           "etat": "servi"
         },
         "omissions": [],
+        "plan_conception": null,
         "recalcul_en_cours": false
       },
+      "jugerLaPose": "[fn]",
       "onApiReady": "[fn]",
       "onHydrationTerminee": "[fn]"
     }

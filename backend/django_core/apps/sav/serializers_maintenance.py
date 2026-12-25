@@ -8,6 +8,7 @@ from core.champs_stricts import (
     ListesStrictesMixin)
 from core.conflit_etat import ConflitEtat
 from core.mixins import SameCompanyFKSerializerMixin
+from core.texte_libre import SansMontantMixin
 
 from .models import ContratMaintenance, PrestationContrat
 
@@ -45,7 +46,7 @@ _MAPPING_CONTRAT = {
 }
 
 
-class PrestationContratSerializer(serializers.ModelSerializer):
+class PrestationContratSerializer(SansMontantMixin, serializers.ModelSerializer):
     """CIQ640 — prestation nommée (forme ``contract_samples/contrat_om.json``).
 
     Éditable (CIQ648) par le PATCH du contrat : ``incluse``, ``frequence_an``
@@ -63,7 +64,34 @@ class PrestationContratSerializer(serializers.ModelSerializer):
         read_only_fields = ['type', 'libelle']
 
 
-class ContratMaintenanceSerializer(ListesStrictesMixin,
+class _PrixVidesIgnores:
+    """D-ACAL-165 — placé APRÈS ``SansMontantMixin``, qui écarte d'abord
+    les champs réservés."""
+
+    def _prix_caches(self):
+        user = getattr(self.context.get('request'), 'user', None)
+        return user is not None and not getattr(user, 'can_view_sale_prices', True)
+
+    def to_internal_value(self, data):
+        """D-ACAL-165 — l'écran d'un lecteur qui n'a pas reçu le prix renvoie un
+        prix VIDE (édition en ligne ``prix: null``, prestations ``prix_ht: null``) :
+        en MISE À JOUR, une valeur vide est lue « pas de changement » et n'efface
+        jamais le prix enregistré. Toute valeur non vide suit la permission
+        d'écriture existante de la vue ; à la création, rien ne change."""
+        if self.instance is not None and isinstance(data, dict) and self._prix_caches():
+            data = dict(data)
+            if data.get('prix', 0) in ('', None):
+                data.pop('prix')
+            if isinstance(data.get('prestations'), list):
+                data['prestations'] = [
+                    {c: v for c, v in p.items() if not (c == 'prix_ht' and v in ('', None))}
+                    if isinstance(p, dict) else p for p in data['prestations']]
+        return super().to_internal_value(data)
+
+
+class ContratMaintenanceSerializer(SansMontantMixin,
+                                   _PrixVidesIgnores,
+                                   ListesStrictesMixin,
                                    SameCompanyFKSerializerMixin,
                                    serializers.ModelSerializer):
     serializer_field_mapping = _MAPPING_CONTRAT
@@ -132,26 +160,6 @@ class ContratMaintenanceSerializer(ListesStrictesMixin,
     def get_origine(self, obj) -> dict:
         return {'devis_id': obj.origine_devis_id,
                 'ligne_om': obj.origine_ligne_om_id}
-
-    def _prix_caches(self):
-        user = getattr(self.context.get('request'), 'user', None)
-        return user is not None and not getattr(user, 'can_view_sale_prices', True)
-
-    def to_internal_value(self, data):
-        """D-ACAL-165 — l'écran d'un lecteur qui n'a pas reçu le prix renvoie un
-        prix VIDE (édition en ligne ``prix: null``, prestations ``prix_ht: null``) :
-        en MISE À JOUR, une valeur vide est lue « pas de changement » et n'efface
-        jamais le prix enregistré. Toute valeur non vide suit la permission
-        d'écriture existante de la vue ; à la création, rien ne change."""
-        if self.instance is not None and isinstance(data, dict) and self._prix_caches():
-            data = dict(data)
-            if data.get('prix', 0) in ('', None):
-                data.pop('prix')
-            if isinstance(data.get('prestations'), list):
-                data['prestations'] = [
-                    {c: v for c, v in p.items() if not (c == 'prix_ht' and v in ('', None))}
-                    if isinstance(p, dict) else p for p in data['prestations']]
-        return super().to_internal_value(data)
 
     def to_representation(self, instance):
         """D-ACAL-165 (fondateur, 26/11/2026) — le prix du contrat (TTC par

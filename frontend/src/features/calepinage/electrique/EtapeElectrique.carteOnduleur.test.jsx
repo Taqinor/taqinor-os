@@ -1,5 +1,6 @@
 // Lot 25 (D6, R86 1944_c_apres_pose) — l'en-tête dit « 1 onduleur 5 kW » (résultat servi) ; la carte de l'étape Électrique ne dit
 // plus « Onduleur à désigner » sans rien d'autre : elle dit que le calcul compte cet onduleur et qu'aucun modèle n'est désigné.
+import { MESSAGE_DELAI_DEPASSE } from '../../../lib/apiError'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,6 +21,7 @@ import { ligneCalculSansModele } from './entreeElectrique'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 import calepinageApi from '../../../api/calepinageApi'
+import { PAS_RETROUVE, RETROUVE, SANS_REPONSE } from './ecritureElectrique'
 import { toastSuccess } from '../../../lib/toast'
 
 // Les sections sont chargées à la demande depuis UN module : sous vitest, sa première transformation se paie ici, une fois.
@@ -37,6 +39,18 @@ describe('CarteOnduleur sans modèle désigné', () => {
       resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
     expect(screen.getByText('Onduleur à désigner')).toBeTruthy()
     expect(screen.getByText(/Le calcul compte 1 onduleur 5 kW ; aucun modèle n’est encore désigné ici\./)).toBeTruthy()
+  })
+
+  it('liste relue hors délai : la liste lue reste, « pas à jour » avec l’heure de la dernière lecture et « Réessayer »', () => {
+    const relire = vi.fn()
+    render(<CarteOnduleur id={1} entree={{ materiel: {}, candidats: { onduleurs: [{ id: 7, libelle: 'Onduleur 5 kW', champs_manquants: [] }] } }}
+      entreeEtat={{ enCours: false, erreur: MESSAGE_DELAI_DEPASSE, lueA: new Date(2026, 0, 5, 14, 32), relire }}
+      configs={{ configurations: [] }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('plus de temps que prévu')
+    expect(screen.getByRole('alert')).toHaveTextContent('Pas à jour : dernière lecture réussie à 14:32.')
+    expect(screen.getByRole('option', { name: 'Onduleur 5 kW' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(relire).toHaveBeenCalled()
   })
 
   it('ne dit rien quand le résultat ne sert aucun onduleur', () => {
@@ -668,10 +682,10 @@ describe('P100-07 — le nombre d’onduleurs se saisit dans la carte de l’ond
     expect(screen.getByTestId('cal-elec-nombre-onduleurs').value).toBe('3')
     saisir('4')
     await waitFor(() => expect(apres).toHaveBeenCalled())
-    expect(poste).toHaveBeenCalledWith(1, { nombre_onduleurs: 4 })
+    expect(poste).toHaveBeenCalledWith(1, { nombre_onduleurs: 4 }, expect.anything())
     await waitFor(() => expect(screen.getByTestId('cal-elec-nombre-onduleurs').disabled).toBe(false))
     saisir('')
-    await waitFor(() => expect(poste).toHaveBeenLastCalledWith(1, { nombre_onduleurs: null }))
+    await waitFor(() => expect(poste).toHaveBeenLastCalledWith(1, { nombre_onduleurs: null }, expect.anything()))
   })
 
   it('rien n’est rejeté à l’écran : le refus du serveur est dit sous la case', async () => {
@@ -679,9 +693,38 @@ describe('P100-07 — le nombre d’onduleurs se saisit dans la carte de l’ond
     carte(0)
     saisir('2.5')
     expect((await screen.findByRole('alert')).textContent).toBe('Le nombre d’onduleurs doit être un entier.')
-    expect(poste).toHaveBeenCalledWith(1, { nombre_onduleurs: 2.5 })
+    expect(poste).toHaveBeenCalledWith(1, { nombre_onduleurs: 2.5 }, expect.anything())
     expect(screen.getByTestId('cal-elec-nombre-onduleurs').value).toBe('2.5')
     expect(apres).not.toHaveBeenCalled()
+  })
+
+  // Lot 80 — un délai dépassé n'est pas un refus : la carte relit le serveur et dit UNE fois ce qui est enregistré.
+  it.each([
+    ['le serveur a enregistré', true, false, null],
+    ['le serveur n’a pas enregistré', false, false, PAS_RETROUVE],
+    ['la relecture échoue aussi', true, true, SANS_REPONSE],
+  ])('délai dépassé, %s : un seul message, jamais « refusé »', async (_cas, enregistre, coupee, phrase) => {
+    toastSuccess.mockClear()
+    poste.mockRejectedValue(Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' }))
+    const lire = vi.fn()
+    if (coupee) lire.mockRejectedValue(new Error('coupé'))
+    else lire.mockResolvedValue({ data: entree(enregistre ? 3 : 1) })
+    calepinageApi.calepinages.entreeElectrique = lire
+    carte(1)
+    saisir('3')
+    await waitFor(() => expect(screen.getByTestId('cal-elec-nombre-onduleurs').disabled).toBe(false))
+    expect(lire).toHaveBeenCalledTimes(1)
+    expect(poste.mock.calls[0][2]).toMatchObject({ suppressErrorToast: true, silencieuxExpiration: true })
+    if (phrase) {
+      expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual([phrase])
+      expect(toastSuccess).not.toHaveBeenCalled()
+      expect(apres).not.toHaveBeenCalled()
+    } else {
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(toastSuccess.mock.calls).toEqual([[RETROUVE]])
+      expect(apres).toHaveBeenCalledTimes(1)
+    }
+    delete calepinageApi.calepinages.entreeElectrique
   })
 })
 
@@ -773,4 +816,17 @@ describe('Lot 69 — étape Électrique en lecture seule', () => {
     render(<MemoryRouter><VerdictElectrique calepinageId={7} lectureSeule /></MemoryRouter>)
     expect(await screen.findByTestId('acal284-passer-outre-ratio_dc_ac')).toBeDisabled()
   })
+
+  /* « Réglages avancés » relit `evaluer-electrique` : refusée (409 archivé, 403 sans droit de modifier), la section
+     Verdict tombait en échec ; servie, elle montre le verdict du dossier. */
+  it.each([['409, dossier archivé', 409], ['403, droit de lire seul', 403], ['servie', 200]])(
+    'lecture seule, évaluation %s', async (_cas, status) => {
+      await rendreEtape({ contexte: { archive: true, permissions: DROIT }, lectureSeule: true })
+      if (status !== 200) calepinageApi.calepinages.evaluerElectrique = vi.fn().mockRejectedValue({ response: { status, data: {} } })
+      fireEvent.click(await screen.findByRole('button', { name: 'Réglages avancés' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Verdict' }))
+      const [vu, absent] = status === 200 ? ['calx249-panneau', 'calx249-erreur'] : ['calx249-erreur', 'calx249-panneau']
+      expect(await screen.findByTestId(vu)).toHaveTextContent(status === 200 ? 'Verdict électrique' : 'Verdict électrique indisponible.')
+      expect(screen.queryByTestId(absent)).toBeNull()
+    })
 })

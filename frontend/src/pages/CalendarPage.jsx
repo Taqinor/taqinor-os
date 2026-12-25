@@ -2,8 +2,9 @@ import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import reportingApi from '../api/reportingApi'
 import crmApi from '../api/crmApi'
-import { useCanListAssignableUsers } from '../hooks/useHasPermission'
+import { useCanListAssignableUsers, useEstTechnicien } from '../hooks/useHasPermission'
 import MonthGrid from '../components/MonthGrid'
+import { apiErrorMessage } from '../lib/apiError'
 import { useConfirmDialog } from '../ui/confirm'
 import {
   Button, Spinner, Input, EmptyState,
@@ -34,6 +35,10 @@ const ROUTE = {
 }
 
 const MAX_PAR_CASE = 3
+
+// P42-07 — `TYPES_AGENDA_DU_BUREAU` (apps/installations/droits_intervention.py) : le
+// Technicien lit ces dates, il ne les change pas (403) ; le glisser ne lui est pas offert.
+const TYPES_DU_BUREAU = ['pose', 'mise_en_service', 'intervention']
 
 // AVIS336 — « HH:MM » lu tel quel de `debut` (ISO du fuseau Africa/Casablanca
 // servi par le calendrier) ; rien pour une journée entière ou une simple date.
@@ -69,6 +74,8 @@ export default function CalendarPage() {
   const [subOpen, setSubOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const { confirm } = useConfirmDialog()
+  const technicien = useEstTechnicien()
+  const deplacable = (ev) => Boolean(ev.editable) && !(technicien && TYPES_DU_BUREAU.includes(ev.type))
   const peutAssignables = useCanListAssignableUsers() // ADRG113 — sinon 403 (Viewer, Technicien)
 
   // Bornes du mois affiché (semaines complètes, comme MonthGrid les calcule).
@@ -171,7 +178,7 @@ export default function CalendarPage() {
   const onDrop = async (cellDate) => {
     const ev = events.find(e => e.id === dragId)
     setDragId(null)
-    if (!ev || !ev.editable) return
+    if (!ev || !deplacable(ev)) return
     const target = ymd(cellDate)
     if (target === ev.date) return
     // AERR110 — une confirmation NOMMÉE (titre + les deux dates) avant de replanifier.
@@ -188,8 +195,9 @@ export default function CalendarPage() {
       await reportingApi.rescheduleCalendar(
         { type: ev.type, id: ev.obj_id, date: target })
       load()
-    } catch {
-      setErr('Replanification impossible.')
+    } catch (e) {
+      // Le serveur dit pourquoi (chantier clôturé, déjà posé, annulé…) : sa phrase, telle quelle.
+      setErr(apiErrorMessage(e, 'Replanification impossible.'))
     }
   }
 
@@ -219,7 +227,7 @@ export default function CalendarPage() {
             return (
               <div
                 key={ev.id}
-                draggable={ev.editable}
+                draggable={deplacable(ev)}
                 onDragStart={() => setDragId(ev.id)}
                 onClick={() => openEvent(ev)}
                 title={heure
@@ -230,7 +238,7 @@ export default function CalendarPage() {
                 className={`cp-event cp-t-${ev.type}${isPast ? ' cp-event-past' : ''}`}
                 style={{
                   background: COLOR_VAR[ev.type] || 'var(--muted-foreground)',
-                  cursor: ev.editable ? 'grab' : 'pointer',
+                  cursor: deplacable(ev) ? 'grab' : 'pointer',
                 }}
               >
                 {heure && <b className="cp-event-heure">{heure}</b>}

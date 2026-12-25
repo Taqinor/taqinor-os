@@ -10,10 +10,10 @@ import { DEG2M, DEG2RAD } from './constants';
 import { type Ctx } from './context';
 import { freeGeomFrom } from './freeMode';
 import { resnapEnMasse, type CentreASnapper } from './layoutResnap';
-import { phrasePartieVide, superpositions } from './recouvrementPans';
+import { partiesAVider, phrasePartieVide } from './recouvrementPans';
 import { type LayoutPlan } from './types';
 
-type CtxPose = Pick<Ctx, 'areas' | 'activeAreaId' | 'vertices' | 'surfacesPose' | 'layoutPlan' | 'layoutState'>;
+type CtxPose = Pick<Ctx, 'areas' | 'batiments' | 'activeAreaId' | 'vertices' | 'surfacesPose' | 'layoutPlan' | 'layoutState'>;
 
 /** Un panneau posé BORD CONTRE BORD avec l'autre pan est accepté : la partie commune est rentrée de 2 mm. */
 const RENTREE_M = 0.002;
@@ -38,8 +38,6 @@ function rentrer(morceau: readonly Vec2[]): Vec2[] {
   return sortie.length >= 3 ? sortie : [];
 }
 
-const duPanActif = (ctx: CtxPose) => superpositions(ctx).filter((s) => s.a.actif);
-
 /** Des morceaux `[lng, lat]` dans le repère (ENU, mètres) du pavage, rentrés de 2 mm. */
 function dansLeRepere(morceaux: readonly LngLat[][], [lng0, lat0]: readonly [number, number]): Vec2[][] {
   const cosLat = Math.cos(lat0 * DEG2RAD);
@@ -48,7 +46,7 @@ function dansLeRepere(morceaux: readonly LngLat[][], [lng0, lat0]: readonly [num
 
 /** La géométrie du placement libre, avec ce que le pan ouvert partage avec un autre : refusé comme un obstacle, nommé `pan`. */
 export function avecAutresPans(g: FreeGeom | null, ctx: CtxPose): FreeGeom | null {
-  const communes = g && ctx.layoutPlan ? duPanActif(ctx) : [];
+  const communes = g && ctx.layoutPlan ? partiesAVider(ctx) : [];
   if (!g || !ctx.layoutPlan || !communes.length) return g;
   const rings = dansLeRepere(communes.flatMap((s) => s.morceaux), ctx.layoutPlan.pack.origin);
   return { ...g, obstacles: [...g.obstacles, ...rings.map((ring) => ({ ring, clearanceM: 0, autrePan: true as const }))] };
@@ -84,7 +82,7 @@ export function empreintes(plan: LayoutPlan, centres: readonly { cx: number; cy:
 
 /** Des positions sans celles qui tombent dans ce que le pan ouvert partage avec un autre. */
 export function horsPartieCommune<C extends { cx: number; cy: number; angleDeg?: number }>(ctx: CtxPose, centres: C[]): C[] {
-  const communes = new Set(rangsDansLesMorceaux(ctx, centres, duPanActif(ctx).flatMap((s) => s.morceaux)));
+  const communes = new Set(rangsDansLesMorceaux(ctx, centres, partiesAVider(ctx).flatMap((s) => s.morceaux)));
   return communes.size ? centres.filter((_, i) => !communes.has(i)) : centres;
 }
 
@@ -93,14 +91,13 @@ const memoire = new WeakMap<object, { paires: unknown; plan: unknown; somme: num
 
 /** Les cases du pavage qui tombent dans la partie commune (relues seulement si un contour, le plan ou les cases ont bougé). */
 function casesCommunes(ctx: CtxPose, etat: LayoutState): ReadonlySet<number> {
-  const paires = superpositions(ctx);
-  const communes = paires.filter((s) => s.a.actif);
+  const communes = partiesAVider(ctx);
   if (!communes.length || !ctx.layoutPlan) return AUCUNE;
   const somme = etat.cells.reduce((s, c, i) => s + c.cx * (i + 1) + c.cy * (i + 0.5), etat.cells.length); // les cases sont translatées sur place
   const deja = memoire.get(etat);
-  if (deja && deja.paires === paires && deja.plan === ctx.layoutPlan && deja.somme === somme) return deja.cases;
+  if (deja && deja.paires === communes && deja.plan === ctx.layoutPlan && deja.somme === somme) return deja.cases;
   const cases = new Set(rangsDansLesMorceaux(ctx, etat.cells, communes.flatMap((s) => s.morceaux)));
-  memoire.set(etat, { paires, plan: ctx.layoutPlan, somme, cases });
+  memoire.set(etat, { paires: communes, plan: ctx.layoutPlan, somme, cases });
   return cases;
 }
 
@@ -131,7 +128,7 @@ export function rapporterAuPavage(etat: LayoutState, centres: readonly CentreASn
 export function direPartage(ctx: CtxPose, texte: string): string {
   const etat = ctx.layoutState;
   if (!etat || ![...(etat.interdites ?? [])].some((i) => !etat.occupied.has(i))) return texte;
-  return `${texte} ${phrasePartieVide(duPanActif(ctx).map((s) => s.b.nom))}`;
+  return `${texte} ${phrasePartieVide(partiesAVider(ctx).map((s) => s.b.nom))}`;
 }
 
 /** Un panneau lâché sur une case interdite est posé au plus près : la note dit alors pourquoi il n'est pas sous le curseur. */

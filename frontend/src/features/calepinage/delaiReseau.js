@@ -77,11 +77,13 @@ export async function relireEmpreinteApresDelai(calepinageId, empreinteEnvoyee, 
 /**
  * Rejeu 24 — après une écriture dont la réponse manque ou échoue, relit l'état servi (`lire()`) jusqu'à ce qu'il dise
  * l'écriture faite (`estFaite(valeur)`) : la valeur relue, sinon `null`. Le serveur va au bout de la requête même quand le
- * navigateur a cessé d'attendre ; une réponse SERVIE en échec n'est relue qu'une fois (`essais: 1`).
+ * navigateur a cessé d'attendre ; une réponse SERVIE en échec n'est relue qu'une fois (`essais: 1`). `poursuivre()` faux
+ * (l'écran est quitté) : plus aucune lecture.
  */
-export async function relireApresEcriture(lire, estFaite, { essais = ESSAIS_RELECTURE, attendre = pause } = {}) {
+export async function relireApresEcriture(lire, estFaite, { essais = ESSAIS_RELECTURE, attendre = pause, poursuivre = () => true } = {}) {
   for (let essai = 0; essai < essais; essai += 1) {
     if (essai > 0) await attendre(ATTENTE_RELECTURE_MS)
+    if (!poursuivre()) return null
     const valeur = await lire()
     if (estFaite(valeur)) return valeur
   }

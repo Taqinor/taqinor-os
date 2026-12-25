@@ -760,11 +760,11 @@ def ecart_devis(devis, *, retenue=None):
 
 
 def _mise_a_jour_proposee(devis, version):
-    from .conception.brouillons import est_retouche
+    from .conception.brouillons import motif_de_garde
     from .models import Devis
     nee_de = (devis.conception_source or {}).get('version')
     return bool(devis.statut == Devis.Statut.BROUILLON and devis.is_active and nee_de is not None
-                and nee_de < version.version and est_retouche(devis))
+                and nee_de < version.version and motif_de_garde(devis))
 
 
 def _nombre(valeur):

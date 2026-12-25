@@ -140,6 +140,46 @@ class TestNotificationTransit(TestCase):
         self.assertIn('في الطريق LIV-XSTK22-2', mail.outbox[-1].body)
         self.assertIn('واتساب LIV-XSTK22-2', unquote(result['wa_draft_url']))
 
+    def _expedier_oppose_puis_temoin(self):
+        """Expédie ``self.liv`` chez un client opposé, puis une seconde
+        livraison du même chantier une fois l'opposition levée."""
+        from apps.crm.models import Lead
+        lead = Lead.objects.create(
+            company=self.company, nom='Client Test', ne_plus_contacter=True)
+        Installation.objects.filter(pk=self.inst.pk).update(lead=lead)
+        r = self.api.post(f'{BASE}/livraisons/{self.liv.id}/expedier/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.liv.refresh_from_db()
+        self.assertIsNone(self.liv.notifie_transit_le)
+        self.assertEqual(len(mail.outbox), 0)
+        traces = self.inst.activites.filter(
+            body__contains='non envoyé : client opposé au contact')
+        self.assertEqual([t.user_id for t in traces], [self.user.pk])
+        self.assertIn('LIV-XSTK22-2', traces[0].body)
+        Lead.objects.filter(pk=lead.pk).update(ne_plus_contacter=False)
+        temoin = Livraison.objects.create(
+            company=self.company, installation=self.inst, reference='LIV-XSTK22-3')
+        r = self.api.post(f'{BASE}/livraisons/{temoin.id}/expedier/')
+        self.assertEqual(r.status_code, 200, r.data)
+        temoin.refresh_from_db()
+        self.assertIsNotNone(temoin.notifie_transit_le)
+        return temoin
+
+    @AVEC_CLE
+    def test_client_oppose_aucun_email_de_livraison(self):
+        """Client opposé au contact : la livraison est expédiée, aucun e-mail
+        ne part, le fil du chantier le dit ; opposition levée : il part."""
+        self._expedier_oppose_puis_temoin()
+        self.assertEqual([m.to for m in mail.outbox], [['client@example.com']])
+
+    def test_client_oppose_aucun_brouillon_de_livraison(self):
+        """Sans e-mail configuré : aucun brouillon WhatsApp non plus."""
+        from apps.records.models import Activity
+        temoin = self._expedier_oppose_puis_temoin()
+        self.assertEqual(
+            list(Activity.objects.filter(summary='Envoyer ce WhatsApp')
+                 .values_list('object_id', flat=True)), [temoin.pk])
+
     def test_sans_email_configure_brouillon_remis(self):
         """AMSG56 — état de la prod (``locmem`` sans clé) : rien ne part,
         ``email_sent`` faux, le brouillon WhatsApp devient une tâche

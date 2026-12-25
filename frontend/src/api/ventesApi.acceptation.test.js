@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('./axios', () => ({ default: { post: vi.fn(() => Promise.resolve({ data: {} })), get: vi.fn(() => Promise.resolve({ data: {} })) } }))
 
+vi.mock('./calepinage/simulation', () => ({ LECTURE_LENTE: { timeout: 123456 } }))
+
 import api from './axios'
 import ventesApi, { acceptationDejaFaite } from './ventesApi'
 
@@ -86,5 +88,13 @@ describe('R44-7 — etatPdfDevis', () => {
       '/ventes/devis/47/etat-pdf/',
       expect.objectContaining({ suppressErrorToast: true, timeout: 15000, params: { demande: 'abc' } }),
     )
+  })
+})
+
+// La lecture de l'aperçu de conception porte la constante `LECTURE_LENTE`, jamais un nombre en dur.
+describe('ventesApi.apercuConception', () => {
+  it('prend son délai de LECTURE_LENTE', () => {
+    ventesApi.apercuConception({ lead: 1 })
+    expect(api.post.mock.lastCall[2].timeout).toBe(123456)
   })
 })
