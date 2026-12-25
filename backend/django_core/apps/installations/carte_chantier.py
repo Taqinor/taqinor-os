@@ -923,12 +923,24 @@ def etat_de_la_fiche(chantier, user=None):
     return cartes_de_la_page([chantier], user)[chantier.pk]['etat_carte']
 
 
+def carte_de_la_fiche(serialiseur, chantier):
+    """LA carte du chantier (``cartes_de_la_page``), calculée une fois par
+    réponse d'UN chantier : la fiche y lit son état, ses réserves ouvertes et
+    « sans nouvelle depuis N jours », donc jamais autre chose que le tableau."""
+    cache = serialiseur.__dict__.setdefault('_cartes_fiche', {})
+    if chantier.pk not in cache:
+        user = getattr(serialiseur.context.get('request'), 'user', None)
+        cache[chantier.pk] = cartes_de_la_page([chantier], user)[chantier.pk]
+    return cache[chantier.pk]
+
+
 def champ_de_carte(schema):
     """Champ de sérialiseur en lecture seule qui sert, sous son propre nom, la
-    clé de la carte du chantier (``context['cartes_chantier']``, rempli par
-    ``cartes_de_la_page``) ; ``None`` hors liste. ``schema`` : le champ DRF qui
-    le décrit au schéma. Une clé de plus sur la carte = une ligne au
-    sérialiseur, sans méthode."""
+    clé de la carte du chantier : dans la liste, ``context['cartes_chantier']``
+    (rempli par ``cartes_de_la_page``) ; sur la fiche, ``carte_de_la_fiche``
+    (``get_fields`` n'y laisse que les clés du détail) ; ``None`` sans vue.
+    ``schema`` : le champ DRF qui le décrit au schéma. Une clé de plus sur la
+    carte = une ligne au sérialiseur, sans méthode."""
     from drf_spectacular.utils import extend_schema_field
     from rest_framework import serializers
 
@@ -938,6 +950,9 @@ def champ_de_carte(schema):
             super().__init__(source='*', read_only=True)
 
         def to_representation(self, obj):
+            vue = self.parent.context.get('view')
+            if getattr(vue, 'action', 'list') != 'list':
+                return carte_de_la_fiche(self.parent, obj).get(self.field_name)
             cartes = self.parent.context.get('cartes_chantier') or {}
             return (cartes.get(obj.pk) or {}).get(self.field_name)
 

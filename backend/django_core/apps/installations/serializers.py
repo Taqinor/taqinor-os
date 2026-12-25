@@ -22,7 +22,7 @@ from core.unicite import UniciteEn409Mixin
 
 from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
-from .carte_chantier import champ_de_carte
+from .carte_chantier import carte_de_la_fiche, champ_de_carte
 from .champs_detail import ComplementDetail, PeutSupprimerTexteLu, SonDuMemoSerializer
 from .serializers_droits import DroitsDuDetailMixin
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
@@ -572,10 +572,9 @@ _CLES_COMPLEMENTS_DETAIL = ('entete', 'frise', 'etape_rang', 'etape_total',
 #: toute autre réponse que ``list``.
 _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
                          'livraison_prevue', 'etat_carte', 'action',
-                         'materiel_manquant', 'reserves_ouvertes', 'series_onduleur',
-                         'sans_nouvelle_jours')
+                         'materiel_manquant', 'series_onduleur')
 #: Clés du détail ET de la liste, d'aucune autre action.
-_CLES_DETAIL_ET_LISTE = ('peut_modifier', 'date_pose')
+_CLES_DETAIL_ET_LISTE = ('peut_modifier', 'date_pose', 'reserves_ouvertes', 'sans_nouvelle_jours')
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
 _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action',
                           'peut_remplir', 'peut_lire_confirmation', 'etat_fiche', *_CLES_COMPLEMENTS_DETAIL)
@@ -856,8 +855,7 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
 
     @extend_schema_field(serializers.DictField(allow_null=True))  # {niveau, libelle}
     def get_etat_fiche(self, obj):
-        from .carte_chantier import etat_de_la_fiche
-        return etat_de_la_fiche(obj, getattr(self.context.get('request'), 'user', None))
+        return carte_de_la_fiche(self, obj)['etat_carte']
 
     @extend_schema_field(serializers.BooleanField())
     def get_peut_modifier(self, obj):
