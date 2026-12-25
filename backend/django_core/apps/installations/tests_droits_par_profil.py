@@ -90,6 +90,17 @@ class RefusNommeLeGesteTests(SimpleTestCase):
             self.assertEqual(champ.to_representation(ecrit), lu)
         self.assertIsNone(InterventionActivitySerializer().fields['user_nom'].to_representation(None))
 
+    def test_une_ligne_sans_texte_est_declaree_au_schema(self):
+        """Une modification de champ n'a pas de texte libre : ``body`` sort nul,
+        le schéma doit le dire (constat d'api-fuzz sur ``historique/``)."""
+        from drf_spectacular.drainage import get_override
+        from apps.installations.models import InterventionActivity
+        from apps.installations.serializers import InterventionActivitySerializer
+        ligne = InterventionActivity(kind='modification', field='equipe', old_value='A', new_value='B')
+        serialiseur = InterventionActivitySerializer(ligne)
+        self.assertIsNone(serialiseur.data['body'])
+        self.assertTrue(get_override(serialiseur.fields['body'], 'field').allow_null)
+
     def test_la_synchro_hors_ligne_nomme_le_geste_refuse(self):
         from apps.installations import droits_intervention, field_sync
         with mock.patch.object(field_sync, '_intervention'), mock.patch.object(

@@ -15,7 +15,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 
-@extend_schema_field(serializers.CharField(allow_blank=True))
+@extend_schema_field(serializers.CharField(allow_null=True))
 class CorpsDHistorique(serializers.ReadOnlyField):
     """Une ligne d'historique en clair : jamais la clé d'un créneau de photo."""
 
