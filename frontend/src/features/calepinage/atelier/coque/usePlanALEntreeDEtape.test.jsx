@@ -391,13 +391,16 @@ describe('Lot 69 — téléphone : carte de chiffres et bandeau de brouillon ren
     for (const [repli, colonnes] of [['', ['1', '2', '3']], ['brouillon', ['2', '3', '4']]]) {
       document.body.innerHTML = `<div class="cal-coque" data-pl="1"><div class="cal-coque-alertes" data-deplie="0" ${repli ? `data-repli="${repli}"` : ''}>
         <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau"><p class="cal-brouillon-titre">Brouillon</p>
-        <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le détail</button>
+        <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le <span class="cal-brouillon-court">détail</span></button>
         <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton" id="a">Reprendre</button>
         <button class="cal-brouillon-bouton" id="b">Effacer</button></div></div></div></div></div>`
       const pose = (s, p) => getComputedStyle(document.querySelector(s)).getPropertyValue(p)
       const gestes = ["[data-testid='cal-brouillon-detail-toggle']", '#a', '#b']
       expect([pose(gestes[0], 'grid-area').split('/')[0].trim(), pose('#a', 'grid-row'), pose('#b', 'grid-row')]).toEqual(['3', '3', '3'])
       expect([pose(gestes[0], 'grid-column') || pose(gestes[0], 'grid-area').split('/')[1].trim(), pose('#a', 'grid-column'), pose('#b', 'grid-column')]).toEqual(colonnes)
+      // Alertes dépliées, le mot seul « Détail » ne faisait que 32 px de large : la cible garde 44 px dans les deux états.
+      document.querySelector('.cal-coque-alertes').setAttribute('data-deplie', '1')
+      expect(pose('.cal-brouillon-court', 'min-width')).toBe('44px')
     }
   })
 

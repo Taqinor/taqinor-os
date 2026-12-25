@@ -2198,5 +2198,5 @@
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] .cal-brouillon-actions > .cal-brouillon-bouton:first-child { grid-column: 3 !important; }
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-column: 4 !important; }
   .cal-coque .cal-brouillon-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .cal-coque .cal-brouillon-court { display: inline-block; text-transform: capitalize; }
+  .cal-coque .cal-brouillon-court { display: inline-block; min-width: 44px; text-align: center; text-transform: capitalize; }
 }
