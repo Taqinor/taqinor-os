@@ -226,6 +226,26 @@ def preparer_dossier(chantier, user=None):
         company=chantier.company, chantier=chantier).order_by('id'))
 
 
+def rouvrir_quitus_non_solde(chantier):
+    """Le quitus ÉMIS atteste un paiement intégral : il redevient un
+    brouillon dès que la vente n'est plus soldée (même règle qu'à son
+    émission, ``motif_refus_emission``). Un quitus signé ne bouge pas. Rend
+    l'acte rouvert, ou None."""
+    if chantier is None or chantier.annule:
+        return None
+    with transaction.atomic():
+        acte = _modele_acte().objects.filter(
+            company=chantier.company, chantier=chantier, type=T.CLOTURE,
+            statut=T.EMIS).first()
+        acte = _verrouiller(acte) if acte is not None else None
+        if acte is None or acte.statut != T.EMIS:
+            return None
+        refus = motif_refus_emission(acte, K.Lecture(acte.chantier))
+        if refus is None or refus[0] != T.CODE_SOLDE_NON_REGLE:
+            return None
+        return _remettre_en_brouillon(acte)
+
+
 def annuler_dossier(chantier, motif=''):
     """Les actes non signés du chantier passent « annulé » (jamais
     supprimés, statut d'avant gardé) ; un acte signé reste signé. Rend le

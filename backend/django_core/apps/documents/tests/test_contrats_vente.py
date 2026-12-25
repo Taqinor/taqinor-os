@@ -14,6 +14,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
@@ -29,8 +30,11 @@ from apps.documents.tests.test_contrats_dossier import (
     CINQ_ACTES, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
 )
 from apps.installations.models import Installation
-from apps.ventes.models import Devis, LigneDevis
-from core.events import devis_accepted, echeancier_vente_modifie
+from apps.ventes.models import Avoir, Devis, LigneDevis, Paiement
+from core.events import (
+    avoir_annule, devis_accepted, echeancier_vente_modifie, facture_annulee,
+    paiement_rejete,
+)
 
 
 # ── Sans base : le comparateur et la préparation du dossier ─────────────────
@@ -205,6 +209,46 @@ class PreparerDossierPurTests(SimpleTestCase):
         self.assertEqual(acte.statut, T.EMIS)
 
 
+class QuitusNonSoldePurTests(SimpleTestCase):
+
+    def _rouvrir(self, chantier, acte, reste):
+        """Les actes remis en brouillon, ``reste`` dû sur la vente."""
+        vente = vente_pure(paiements=((None, Decimal('100000') - reste),))
+        gestes = []
+        with mock.patch('apps.documents.models.ActeContractuel') as Acte, \
+                mock.patch.object(S.transaction, 'atomic', nullcontext), \
+                mock.patch.object(K, 'Lecture',
+                                  lambda c: LecturePure(c, vente)), \
+                mock.patch.object(S, '_verrouiller', lambda a: a), \
+                mock.patch.object(S, 'jumelle_emise', lambda a: False), \
+                mock.patch.object(S, '_remettre_en_brouillon',
+                                  lambda a, user=None: gestes.append(a)):
+            Acte.objects.filter.return_value.first.return_value = acte
+            S.rouvrir_quitus_non_solde(chantier)
+            for appel in Acte.objects.filter.call_args_list:
+                self.assertEqual(appel.kwargs, {
+                    'company': chantier.company, 'chantier': chantier,
+                    'type': T.CLOTURE, 'statut': T.EMIS})
+        return gestes
+
+    def test_rouvert_seulement_s_il_reste_du(self):
+        acte = acte_fige(T.CLOTURE)
+        acte.chantier.company = SimpleNamespace(pk=1)
+        self.assertEqual(
+            self._rouvrir(acte.chantier, acte, Decimal('11040')), [acte])
+        self.assertEqual(
+            self._rouvrir(acte.chantier, acte, Decimal('0')), [])
+
+    def test_sans_quitus_emis_signe_entre_temps_ou_chantier_annule(self):
+        acte = acte_fige(T.CLOTURE, statut=T.SIGNE)
+        chantier = acte.chantier
+        chantier.company, reste = SimpleNamespace(pk=1), Decimal('11040')
+        self.assertEqual(self._rouvrir(chantier, None, reste), [])
+        self.assertEqual(self._rouvrir(chantier, acte, reste), [])
+        acte.statut, chantier.annule = T.EMIS, True
+        self.assertEqual(self._rouvrir(chantier, acte, reste), [])
+
+
 class AbonnesDeLaVentePursTests(SimpleTestCase):
     """Un abonné ne travaille qu'APRÈS le commit, et ne casse jamais la
     vente."""
@@ -227,10 +271,66 @@ class AbonnesDeLaVentePursTests(SimpleTestCase):
                 geste()
         preparer.assert_called_once_with(devis, user)
 
+    def _facture(self, devis=None, bon_commande=None, sources=()):
+        relation = mock.Mock()
+        relation.select_related.return_value = [
+            SimpleNamespace(devis=d) for d in sources]
+        return SimpleNamespace(devis=devis, bon_commande=bon_commande,
+                               sources=relation)
+
+    def test_vente_plus_soldee_relit_le_quitus_apres_le_commit(self):
+        direct, du_bc, source = (SimpleNamespace(pk=n) for n in (3, 4, 5))
+        facture = self._facture(
+            devis=direct, bon_commande=SimpleNamespace(devis=du_bc),
+            sources=(source, direct))
+        avance = SimpleNamespace(affectations=mock.Mock())
+        avance.affectations.select_related.return_value = [
+            SimpleNamespace(facture=facture)]
+        for abonne, envoi in (
+                (R._rouvrir_quitus_on_paiement_rejete,
+                 {'paiement': None, 'facture': facture}),
+                (R._rouvrir_quitus_on_paiement_rejete,
+                 {'paiement': avance, 'facture': None}),
+                (R._rouvrir_quitus_on_facture_annulee, {'instance': facture}),
+                (R._rouvrir_quitus_on_avoir_annule,
+                 {'instance': SimpleNamespace(facture=facture)})):
+            with self.subTest(abonne.__name__, **envoi), \
+                    mock.patch.object(R, 'rouvrir_quitus_du_devis') as rouvrir:
+                apres = self._envoyer(abonne, **envoi)
+                rouvrir.assert_not_called()
+                for geste in apres:
+                    geste()
+                self.assertEqual([a.args for a in rouvrir.call_args_list],
+                                 [(direct,), (du_bc,), (source,)])
+
+    def test_facture_sans_vente_ne_demande_rien(self):
+        self.assertEqual(self._envoyer(
+            R._rouvrir_quitus_on_facture_annulee,
+            instance=self._facture()), [])
+
+    def test_quitus_cherche_sur_toute_la_chaine_sans_jamais_lever(self):
+        v1, v2 = SimpleNamespace(pk=3), SimpleNamespace(pk=4)
+        chantier = SimpleNamespace(pk=7)
+        with mock.patch('apps.ventes.vente_facturation.chaine_vente',
+                        return_value=[v1, v2]), \
+                mock.patch.object(R, '_chantier_du_devis',
+                                  lambda d: chantier if d is v2 else None), \
+                mock.patch.object(S, 'rouvrir_quitus_non_solde') as rouvrir:
+            R.rouvrir_quitus_du_devis(v1)
+            rouvrir.assert_called_once_with(chantier)
+            rouvrir.side_effect = RuntimeError('panne')
+            with self.assertLogs(R.logger, 'ERROR'):
+                self.assertIsNone(R.rouvrir_quitus_du_devis(v1))
+
     def test_abonnes_poses_une_fois(self):
         for signal, uid in (
                 (echeancier_vente_modifie,
                  'documents_rouvrir_actes_on_echeancier_vente_modifie'),
+                (paiement_rejete,
+                 'documents_rouvrir_quitus_on_paiement_rejete'),
+                (facture_annulee,
+                 'documents_rouvrir_quitus_on_facture_annulee'),
+                (avoir_annule, 'documents_rouvrir_quitus_on_avoir_annule'),
         ):
             self.assertEqual(
                 [cle[0] for cle, *_ in signal.receivers].count(uid), 1, uid)
@@ -497,3 +597,103 @@ class VenteChangeeTests(TestCase):
         acte = voisine.acte(T.CONTRAT)
         self.assertEqual((acte.statut, acte.version, acte.contenu),
                          (T.EMIS, contrat.version, contrat.contenu))
+
+
+class QuitusNonSoldeTests(TestCase):
+    """Le quitus atteste un paiement intégral : émis, il ne survit pas à une
+    vente qui n'est plus soldée."""
+
+    def setUp(self):
+        self.v = Vente(self)
+
+    def _quitus(self):
+        self.assertEqual(self.v.solde()['restant'], Decimal('0'))
+        return figer(self.v.acte(T.CLOTURE), T.EMIS)
+
+    def _rouvert(self, avant):
+        acte = self.v.acte(T.CLOTURE)
+        self.assertEqual((acte.statut, acte.version, acte.contenu),
+                         (T.BROUILLON, avant.version + 1, None))
+        self.assertFalse(L.envoyable(acte))
+
+    def _rejeter(self, paiement):
+        from apps.ventes.domain.recouvrement import rejeter_paiement
+        with self.captureOnCommitCallbacks(execute=True):
+            rejeter_paiement(paiement=paiement, motif='Chèque impayé',
+                             user=self.v.user)
+
+    def test_cheque_du_solde_rejete_rouvre_le_quitus(self):
+        for type_acte, variante in ((T.CONTRAT, ''),
+                                    (T.LIVRAISON, T.RESTE_A_REGLER),
+                                    (T.RECEPTION, '')):
+            figer(self.v.acte(type_acte, variante), T.SIGNE)
+        self.v.payer('49680.00')
+        solde = self.v.payer('5520.00')
+        quitus = self._quitus()
+        with mock.patch.object(S, 'retirer_du_portail') as retrait:
+            self._rejeter(solde.paiements.get())
+        retrait.assert_called_once()
+        self._rouvert(quitus)
+        r = api(self.v.user).get(DOSSIER.format(self.v.chantier.pk))
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+        self.assertEqual(r.data['prochaine_action'], {
+            'acte_id': quitus.pk, 'type': T.CLOTURE,
+            'libelle': 'Solde non réglé : enregistrez le paiement avant de '
+                       'remettre le quitus'})
+
+    def test_rejet_couvert_par_un_autre_paiement_ne_rouvre_rien(self):
+        facture = self.v.payer('55200.00')
+        en_trop = Paiement.objects.create(
+            company=self.v.company, facture=facture, montant=Decimal('1000'),
+            date_paiement=timezone.localdate(), mode=Paiement.Mode.CHEQUE)
+        quitus = self._quitus()
+        self._rejeter(en_trop)
+        self.assertEqual(self.v.solde()['restant'], Decimal('0'))
+        acte = self.v.acte(T.CLOTURE)
+        self.assertEqual((acte.statut, acte.version, acte.contenu),
+                         (T.EMIS, quitus.version, quitus.contenu))
+
+    def test_facture_annulee_rouvre_le_quitus(self):
+        from apps.ventes.domain.annulation_facture import annuler_facture
+        self.v.payer('49680.00')
+        solde = self.v.payer('5520.00')
+        quitus = self._quitus()
+        with self.captureOnCommitCallbacks(execute=True):
+            annuler_facture(solde, user=self.v.user,
+                            directive={'action': 'garder_en_avance'})
+        self._rouvert(quitus)
+
+    def _solder_par_avoir(self):
+        """55 200 facturés, 54 000 payés, 1 200 de geste commercial."""
+        facture = self.v.payer('55200.00')
+        facture.paiements.update(montant=Decimal('54000.00'))
+        return Avoir.objects.create(
+            company=self.v.company, facture=facture, client=self.v.client,
+            reference=f'AV-{facture.reference}',
+            type=Avoir.Type.GESTE_COMMERCIAL, statut=Avoir.Statut.EMISE,
+            montant_ht=Decimal('1000.00'), montant_tva=Decimal('200.00'),
+            montant_ttc=Decimal('1200.00'))
+
+    def test_avoir_annule_rouvre_le_quitus(self):
+        avoir = self._solder_par_avoir()
+        quitus = self._quitus()
+        admin = get_user_model().objects.create_user(
+            username=f'ctr-vente-adm-{self.v.company.pk}', password='x',
+            company=self.v.company, role_legacy='admin')
+        with mock.patch('apps.ventes.utils.pdf.generate_avoir_pdf'), \
+                self.captureOnCommitCallbacks(execute=True):
+            r = api(admin).post(
+                f'/api/django/ventes/avoirs/{avoir.pk}/annuler/')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+        self._rouvert(quitus)
+
+    def test_avoir_supprime_rouvre_le_quitus(self):
+        """La suppression envoie ``avoir_annule`` AVANT d'effacer la ligne :
+        le solde se relit après le commit."""
+        avoir = self._solder_par_avoir()
+        quitus = self._quitus()
+        with self.captureOnCommitCallbacks(execute=True):
+            avoir_annule.send(sender=Avoir, instance=avoir,
+                              company=avoir.company)
+            avoir.delete()
+        self._rouvert(quitus)

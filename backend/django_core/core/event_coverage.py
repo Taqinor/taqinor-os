@@ -136,9 +136,9 @@ ALLOWED_UNCONSUMED = {
     # ASTK263 — ``facture_annulee`` RETIRÉ : abonné vivant (installations,
     # réouverture de la réservation soldée par la vente).
     "avoir_cree",                       # compta (ecriture d'avoir)
-    "avoir_annule",                     # compta (extourne d'avoir)
+    # ACTR7 — ``avoir_annule`` et ``paiement_rejete`` RETIRÉS : abonnés vivants
+    # (documents, réouverture du quitus d'une vente qui n'est plus soldée).
     "paiement_enregistre",              # compta (ecriture d'encaissement)
-    "paiement_rejete",                  # compta (delettrage)
     "paiement_fournisseur_enregistre",  # compta (ecriture de decaissement)
     "mouvement_stock_enregistre",       # compta (valorisation des mouvements)
     "contrat_resilie",                  # sav (deprovision du contrat resilie)
