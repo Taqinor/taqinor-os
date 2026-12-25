@@ -164,7 +164,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     // Les essais se lisent en grille, mesure et verdict EN MOTS (jamais la seule couleur).
     const grille = screen.getByRole('heading', { name: /Ce que nous avons vérifié ensemble/ }).closest('section') ?? document.body
     // ACHT1405 « vocabulaire de technicien » — le client lit des mots de tous les jours ; la valeur et son unité restent à côté.
-    expect(grille.textContent).toMatch(/Mise à la terre de l'installation/)
+    expect(grille.textContent).toMatch(/Mise à la terre mesurée/)
     expect(grille.textContent).toMatch(/8,4 Ω/)
     expect(grille.textContent).toMatch(/Mesure relevée/)
     expect(grille.textContent).not.toMatch(/mesurés|sans verdict|Courbes I-V|Polarité|isolement|Thermographie|Découplage/i)
@@ -1402,12 +1402,68 @@ describe('ACHT1380 — Réception avec le client', () => {
     preparer()
     installationsApi.getRecette.mockResolvedValue(recetteNorme(plus))
     const { unmount } = monter()
-    await screen.findByText('Mise à la terre vérifiée')
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir les essais' }))
     const lu = [...document.querySelectorAll('.ch-reception__grille li')].map((li) => li.textContent)
     const bilan = document.querySelector('.ch-reception__bilan').textContent
     unmount()
     return { lu, bilan, cables: lu.find((t) => t.includes('des câbles')) }
   }
+
+  describe('ce que nous avons vérifié ensemble · les constats dits au client', () => {
+    const lire = async (plus, nettoye, inst = {}) => {
+      preparer({ inst: chantier(inst) })
+      installationsApi.getRecette.mockResolvedValue(recetteNorme(plus))
+      const { data } = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature')
+      installationsApi.getChantierReception.mockResolvedValue({ data: { ...data, chantier_nettoye: nettoye } })
+      monter()
+      await screen.findByText('Ce que nous avons vérifié ensemble')
+      return () => [...document.querySelectorAll('.ch-reception__grille li')].map((li) => [li.dataset.etat, li.textContent.slice(1).replace(/\s+/g, ' ')])
+    }
+    const photo = reponseContrat('installations', 'chantier_reception').data.chantier_nettoye
+
+    it('viennent en premier, chacun avec sa preuve ; sans champ, « À renseigner »', async () => {
+      const lignes = await lire({}, photo)
+      expect(lignes()).toEqual([
+        ['oui', 'Panneaux bien fixésStructure contrôlée'],
+        ['vide', 'Étanchéité des passages de toitÀ renseigner'],
+        ['oui', 'Mise à la terre mesurée12 Ω · Conforme'],
+        ['oui', 'Onduleur en service6,2 kW relevés · Il produit'],
+        ['vide', 'Production visible par le clientÀ renseigner'],
+        ['oui', 'Chantier nettoyéPhoto ajoutée le 23 déc.'],
+      ])
+      expect(screen.getByRole('img', { name: 'Le chantier nettoyé' })).toHaveAttribute('src', photo.url)
+      // Un constat à renseigner n'entre pas dans le compte des essais ; ceux-ci restent à un geste.
+      expect(document.querySelector('.ch-reception__bilan').textContent).toBe('6 sur 6 · essais du 25 déc.')
+      fireEvent.click(screen.getByRole('button', { name: 'Voir les essais' }))
+      expect(lignes()).toHaveLength(6)
+      expect(screen.getByText('Branchement et isolation des câbles')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Revenir aux constats' }))
+      expect(screen.getByText('Panneaux bien fixés')).toBeInTheDocument()
+    })
+
+    it('un essai refusé reste nommé pendant que les essais sont repliés ; sans photo rien n\'est affirmé', async () => {
+      const lignes = await lire({ isolement_ok: false, performance_ok: false, visuel_structure_ok: null, continuite_terre_ok: null }, null)
+      expect(document.querySelector('.ch-reception__refuses').textContent).toBe("Non conformes : Branchement et isolation des câbles, Production d'essai")
+      expect(lignes().map(([etat]) => etat)).toEqual(['vide', 'vide', 'info', 'non', 'vide', 'vide'])
+      expect(screen.queryByRole('img', { name: 'Le chantier nettoyé' })).toBeNull()
+    })
+
+    it('une photo que ce compte ne peut pas ouvrir se dit, sans coche verte', async () => {
+      const lignes = await lire({}, photo)
+      fireEvent.error(screen.getByRole('img', { name: 'Le chantier nettoyé' }))
+      expect(lignes().at(-1)).toEqual(['info', "Chantier nettoyéLa photo ne s'ouvre pas ici"])
+    })
+
+    it('pompage : les essais de la pompe restent à l\'écran, suivis de la photo du chantier nettoyé', async () => {
+      const recette = reponseContrat('installations', 'recette_pompage')
+      installationsApi.getRecettePompage.mockResolvedValue(recette)
+      const lignes = await lire({}, photo, { type_installation: 'agricole' })
+      await waitFor(() => expect(lignes().at(-1)).toEqual(['oui', 'Chantier nettoyéPhoto ajoutée le 23 déc.']))
+      expect(screen.getByText("Débit d'eau")).toBeInTheDocument()
+      expect(screen.queryByText('Étanchéité des passages de toit')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Voir les essais' })).toBeNull()
+    })
+  })
 
   it('essais de la norme · six lignes sur trois rangs ; la ligne des câbles porte ses deux essais et nomme celui qui manque', async () => {
     const tout = await lignesDesEssais()
@@ -1435,7 +1491,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     preparer()
     installationsApi.getRecette.mockResolvedValue(recetteNorme(plus))
     monter()
-    const carte = (await screen.findByText('Mise à la terre vérifiée')).closest('section')
+    const carte = (await screen.findByText('Mise à la terre mesurée')).closest('section')
     const etape = document.querySelector('[data-etape="verifier"]')
     expect(etape).toHaveAttribute('data-fait', vert)
     expect(etape.querySelector('small').textContent).toBe(`${vert === 'oui' ? 'Fait' : 'En cours'} · ${compte}`)

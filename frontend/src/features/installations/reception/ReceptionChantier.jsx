@@ -17,6 +17,8 @@ import ListePieces from './ListePieces'
 import ModifierReserve from './ModifierReserve'
 import lireReception from './lireReception'
 import pointsRecette, { bilanRecette } from './pointsRecette'
+import { Coche, Svg } from './pictos'
+import Verifications from './Verifications'
 import useBrouillonsReserve from './useBrouillonsReserve'
 import { STATUS_LABELS, canonicalRank, canonicalStatus, peutAjouterReserve, peutLeverReserve } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
@@ -41,13 +43,6 @@ const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 const jourFr = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' }) : null)
 const dateFr = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null)
 
-const PUCE = { oui: '✓', non: '✕', vide: '…', info: 'i' }
-// Pictos de la maquette (traits, couleur du texte courant).
-const Svg = ({ children, taille = 16, trait = 2 }) => (
-  <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={trait}
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{children}</svg>
-)
-const Coche = () => <Svg trait={2.6}><path d="M20 6L9 17l-5-5" /></Svg>
 const PictoPhoto = () => <Svg taille={18}><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10.5H4z" /><circle cx="12" cy="13.2" r="3.3" /></Svg>
 
 // ACHT1405 écart 6 — durée d'une garantie servie en mois, en mots (« 3 ans », « 18 mois »).
@@ -529,37 +524,8 @@ export default function ReceptionChantier() {
         {/* ACHT1405 écart 1 — les deux cartes de gauche sont des éléments de la
             colonne (plus d'enveloppe) : la colonne ne défile plus, seules la grille
             des essais et la liste des réserves défilent si elles débordent. */}
-        <section id="reception-verifier" className="ch-carte ch-reception__verifs" data-courant={marque('verifier')}
-          data-dense={points.length > 6 ? 'oui' : 'non'} aria-label="Ce que nous avons vérifié ensemble">
-          <div className="ch-reception__tete">
-            <h2 className="ch-reception__titre">Ce que nous avons vérifié ensemble</h2>
-            {bilan.compte || resultat || dateEssai ? (
-              <span className="ch-reception__bilan" data-fait={bilan.complet ? 'oui' : 'non'}>
-                {bilan.complet ? <Coche /> : null}
-                {[bilan.compte ?? resultat, dateEssai ? `essais du ${dateEssai}` : null].filter(Boolean).join(' · ')}
-              </span>
-            ) : null}
-          </div>
-          {bilan.refuses ? <p className="ch-reception__note ch-reception__refuses">{bilan.refuses}</p> : null}
-          {points.length ? (
-            <ul className="ch-reception__grille">
-              {points.map((p) => (
-                <li key={p.cle} data-etat={p.etat}>
-                  <span className="ch-reception__puce" aria-hidden="true">{PUCE[p.etat]}</span>
-                  <span><strong>{p.titre}</strong>
-                    <small className="ch-reception__mesure">{[p.mesure, p.attendu].filter(Boolean).map((t) => `${t} · `).join('')}<span className="ch-reception__mot">{p.mot}</span></small></span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="ch-reception__vide" role="status">
-              <p className="ch-reception__note">{fiche
-                ? "La fiche de recette est ouverte, mais aucun résultat d'essai n'y est encore saisi. Les essais se saisissent dans la fiche du chantier, onglet Jalons."
-                : "Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons."}</p>
-              <a className="ch-reception__bouton ch-reception__bouton--lien" href={`/chantiers?id=${id}&onglet=jalons`}>Ouvrir la fiche du chantier</a>
-            </div>
-          )}
-        </section>
+        <Verifications id={id} courant={marque('verifier')} lecture={{ fiche, points }} bilan={bilan} resultat={resultat}
+          dateEssai={dateEssai} reception={d.reception} agricole={inst.type_installation === 'agricole'} />
         <section id="reception-reserves" className="ch-carte ch-reception__reserves" data-courant={marque('reserves')} aria-label="Réserves">
           {reservesInconnues ? (
             /* Rejeu G2 — réserves refusées par le serveur (profil ou portée) : ni liste, ni compte,

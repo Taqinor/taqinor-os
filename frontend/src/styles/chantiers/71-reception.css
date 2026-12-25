@@ -164,6 +164,9 @@
 .chantiers-v2 .ch-reception__grille li[data-etat='non'] .ch-reception__mot { color: var(--ch-refus); font-weight: 600; }
 .chantiers-v2 .ch-reception__grille li[data-etat='vide'] .ch-reception__puce { border-style: dashed; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-reception__grille li[data-etat='info'] .ch-reception__puce { border-color: var(--ch-navy); color: var(--ch-navy); font-style: italic; }
+/* La photo du chantier nettoyé, au bout de sa ligne ; « Voir les essais » garde 44 px sans grandir l'en-tête. */
+.chantiers-v2 .ch-reception__preuve { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--ch-surface-2); }
+.chantiers-v2 .ch-reception__bascule { flex: none; margin: -11px 0; padding: 0; border: 0; background: none; cursor: pointer; font-family: inherit; }
 .chantiers-v2 .ch-reception__vide { margin-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .chantiers-v2 .ch-reception__bouton--lien { display: inline-flex; align-items: center; text-decoration: none; }
 /* ACHT1405 écart 5 — réserves à la forme de la maquette : une carte bordée par

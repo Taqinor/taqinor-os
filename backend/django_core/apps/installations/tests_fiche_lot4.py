@@ -163,6 +163,34 @@ class GarantiesDeReceptionTests(SimpleTestCase):
         lecteur.assert_not_called()
 
 
+class PhotoChantierNettoyeTests(SimpleTestCase):
+    """« Chantier nettoyé » n'est prouvé que par la photo de ce créneau."""
+
+    def _lire(self, piece):
+        from apps.installations.selectors_recette import photo_chantier_nettoye
+        chantier = mock.Mock(company=object())
+        with mock.patch('django.contrib.contenttypes.models.ContentType.objects'), \
+                mock.patch('apps.records.models.Attachment.objects') as pieces:
+            requete = pieces.filter
+            requete.return_value.order_by.return_value.first.return_value = piece
+            return photo_chantier_nettoye(chantier), requete.call_args.kwargs, chantier
+
+    def test_la_photo_du_creneau_sert_son_adresse_protegee_et_son_jour(self):
+        envoi = datetime.datetime(2026, 12, 23, 10, 50, tzinfo=datetime.timezone.utc)
+        lue, filtre, chantier = self._lire(mock.Mock(pk=63, object_id=88, created_at=envoi))
+        self.assertEqual(set(lue), {'id', 'url', 'ajoutee_le'})
+        self.assertEqual(lue['url'], '/api/django/installations/interventions/88/photos/63/fichier/')
+        self.assertEqual(datetime.datetime.fromisoformat(lue['ajoutee_le']), envoi)
+        # La société du chantier, ce créneau et lui seul, une image, une intervention non annulée.
+        self.assertIs(filtre['company'], chantier.company)
+        self.assertEqual(filtre['filename__startswith'], 'slot:chantier_nettoye|')
+        self.assertEqual(filtre['mime__startswith'], 'image/')
+        chantier.interventions.actives.assert_called_once_with()
+
+    def test_sans_photo_rien_n_est_affirme(self):
+        self.assertIsNone(self._lire(None)[0])
+
+
 class RemiseClientTests(TestCase):
     """Point 7 — « Remis au client aujourd'hui » : les cases de la maquette se
     cochent, et le journal du chantier les garde."""
