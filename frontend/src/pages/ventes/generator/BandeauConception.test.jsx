@@ -4,7 +4,8 @@
 //
 // Run : npx vitest run src/pages/ventes/generator/BandeauConception.test.jsx
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
 import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -15,7 +16,9 @@ vi.mock('../../../api/ventesApi', () => ({
 
 import ventesApi from '../../../api/ventesApi'
 import BandeauConception from './BandeauConception'
-import { conceptionRangee } from './hooks/useConceptionEcran'
+import { conceptionRangee, corpsApercuConception } from './hooks/useConceptionEcran'
+import { useSaisiesSansLead } from './hooks/useVilleSansLead'
+import ChampVilleSansLead from './ChampVilleSansLead'
 import BandeauxEdition from './BandeauxEdition'
 
 const CONCEPTION = exempleContrat('ventes', 'conception_lead')
@@ -245,5 +248,59 @@ describe('R28-2 — écart d’inclinaison d’une version révisée', () => {
   it('phrase vide : rien', () => {
     rendreV2('')
     expect(screen.queryByTestId('devis-ecart-inclinaison-revision')).toBeNull()
+  })
+})
+
+const refusVille = {
+  champ: 'ville', villes: ['Casablanca', 'Rabat'],
+  message: 'Ville inconnue du moteur : choisissez la ville dans le champ « Ville » du devis.',
+}
+
+describe('R11-20 — la ville d’un devis sans lead', () => {
+  it('le refus de ville fait apparaître le champ « Ville », qu’il nomme ; la saisie reste affichée ensuite', async () => {
+    const onChange = vi.fn()
+    const { rerender } = render(<ChampVilleSansLead refus={refusVille} value="" onChange={onChange} />)
+    expect(screen.getByText(refusVille.message)).toBeInTheDocument()
+    await userEvent.click(screen.getByLabelText('Ville'))
+    await userEvent.click(await screen.findByRole('option', { name: 'Rabat' }))
+    expect(onChange).toHaveBeenCalledWith('Rabat')
+    rerender(<ChampVilleSansLead refus={null} value="Rabat" onChange={onChange} />)
+    expect(screen.getByLabelText('Ville')).toHaveTextContent('Rabat')
+    expect(screen.queryByText(refusVille.message)).toBeNull()
+  })
+
+  it('sans refus de ville, aucun champ', () => {
+    render(<ChampVilleSansLead refus={{ champ: 'facture_hiver' }} value="" onChange={() => {}} />)
+    expect(screen.queryByLabelText('Ville')).toBeNull()
+  })
+
+  it('l’aperçu sans lead part avec le client choisi et la ville saisie ; avec un lead, ni l’un ni l’autre', () => {
+    const base = { modeInstallation: 'residentiel', fHiver: '1234.5', clientId: '12', ville: 'Rabat' }
+    expect(corpsApercuConception(base)).toMatchObject({
+      client: 12, entrees: { facture_hiver: '1234.5', ville: 'Rabat', type_installation: 'residentiel' },
+    })
+    const avecLead = corpsApercuConception({ ...base, leadId: '7' })
+    expect(avecLead.client).toBeUndefined()
+    expect(avecLead.entrees.ville).toBeUndefined()
+    expect(corpsApercuConception({ modeInstallation: 'residentiel', clientId: '12', ville: 'Rabat' })).toBeNull()
+  })
+
+  it('la ville et les phases saisies ne suivent pas un autre client ; un devis rouvert les rend', () => {
+    const enregistrees = { client: '1', ville: 'Agadir', phase: 'monophase' }
+    const { result, rerender } = renderHook((id) => useSaisiesSansLead(id, enregistrees), { initialProps: '1' })
+    expect([result.current.ville, result.current.phase]).toEqual(['Agadir', 'monophase'])
+    act(() => result.current.setVille('Rabat'))
+    act(() => result.current.setPhase(''))
+    expect([result.current.ville, result.current.phase]).toEqual(['Rabat', ''])
+    rerender('2')
+    expect([result.current.ville, result.current.phase]).toEqual(['', ''])
+  })
+
+  it('devis rouvert : la ville enregistrée s’affiche sans refus ; « Phases du compteur » en résidentiel', () => {
+    const { rerender } = render(<ChampVilleSansLead refus={null} value="Agadir" onChange={() => {}} />)
+    expect(screen.getByText('Agadir')).toBeTruthy()
+    expect(screen.queryByText('Phases du compteur')).toBeNull()
+    rerender(<ChampVilleSansLead refus={null} value="" onChange={() => {}} phase="" onPhase={() => {}} />)
+    expect(screen.getByText('Phases du compteur')).toBeTruthy()
   })
 })

@@ -9,11 +9,12 @@ import { Plus, User } from 'lucide-react'
 import { Combobox } from '../../../ui/Combobox'
 import AlertesDevisAuto from '../../crm/leads/AlertesDevisAuto'
 import { formatNumber, toNumber } from '../../../lib/format'
+import ChampVilleSansLead from './ChampVilleSansLead'
 
 export default function CarteLeadClient({
   clients, saving, errors, editId, editDevis, leadId, clientId, setClientQuickCreateOpen,
   leadsListe, selectedLead, resolvedClientLabel, applyLead, applyClient, selectedClient,
-  onSearchClient, ouvrirConception3D, fHiver,
+  onSearchClient, ouvrirConception3D, fHiver, champVille,
 }) {
   // ACAL1324 (rejeu 22) — la facture tapée sur le devis prime : le bandeau ne dit plus « remplies depuis le lead » quand elle en diffère.
   const factureDuDevisDiffere = toNumber(selectedLead?.facture_hiver) != null && toNumber(fHiver) != null
@@ -162,6 +163,7 @@ export default function CarteLeadClient({
                 <Label htmlFor="gen-adresse">Adresse</Label>
                 <Input id="gen-adresse" value={selectedClient?.adresse ?? ''} disabled placeholder="—" />
               </div>
+              {!leadId && <ChampVilleSansLead {...champVille} />}
             </div>
           )}
         </CardContent>

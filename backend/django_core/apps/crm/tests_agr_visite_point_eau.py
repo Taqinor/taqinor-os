@@ -173,3 +173,35 @@ class SuiteApresAppel(_Base):
         cles = self._cles_ouvertes(lead)
         self.assertIn(CLE_DEVIS, cles)
         self.assertNotIn(CLE_PLANIFIER, cles)
+
+
+class FicheEtConceptionMemeSource(_Base):
+    """R11-30 — l'état servi à la fiche (et à la carte de liste) et le refus de
+    la carte « Conception » sortent de la même règle D-AGR-4."""
+    slug = 'r1130-source'
+
+    def _fiche_et_conception(self, lead):
+        bloc = self.api.get(f'/api/django/crm/leads/{lead.pk}/').data[
+            'devis_auto']['visite_point_eau_avant_devis']
+        resp = self.api.post('/api/django/ventes/conception/apercu/',
+                             {'lead': lead.pk}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return bloc, str(resp.data)
+
+    def _pompage(self, **champs):
+        return Lead.objects.create(
+            company=self.company, nom='Fellah R11-30', type_installation='agricole',
+            ville='Casablanca', pompe_hmt_m='60', pompe_debit_m3h='12',
+            raccordement='triphase', **champs)
+
+    def test_releve_requis_la_fiche_et_la_conception_disent_pareil(self):
+        bloc, conception = self._fiche_et_conception(self._pompage())
+        self.assertTrue(bloc['requise'])
+        self.assertIn("Relevé du point d'eau à faire avant le devis", conception)
+        self.assertIn(bloc['motifs_detail'][0]['champ'], conception)
+
+    def test_releve_fait_ni_l_une_ni_l_autre(self):
+        bloc, conception = self._fiche_et_conception(
+            self._pompage(niveau_statique_m='32', debit_forage_m3h='20'))
+        self.assertFalse(bloc['requise'])
+        self.assertNotIn("Relevé du point d'eau", conception)

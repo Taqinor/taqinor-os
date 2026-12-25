@@ -129,6 +129,49 @@ class VilleFigeeAuChiffrage(TestCase):
         self.assertEqual(data['client_ville_libelle'],
                          'Douar X, près de Settat')
 
+    # ── R11-20 — devis SANS lead : la ville tapée sur le générateur reste avec le devis ──
+    def _sans_lead(self, client, etude):
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
+        lignes = []
+        for ordre, (nom, qte, prix) in enumerate((
+                ('Panneau Jinko 550W', 10, '1100'), ('Onduleur réseau Huawei 5kW', 1, '14000'))):
+            produit = Produit.objects.create(
+                company=self.company, nom=nom, sku='R1120-%s-%d' % (client.pk, ordre),
+                prix_vente=Decimal(prix), prix_achat=Decimal('1'), quantite_stock=10)
+            lignes.append({'produit': produit.id, 'designation': nom,
+                           'quantite': str(qte), 'prix_unitaire': prix})
+        cree = api.post('/api/django/ventes/devis/atomic/', {
+            'client': client.id, 'taux_tva': '20', 'mode_installation': 'residentiel',
+            'lignes': lignes, 'etude_params': etude}, format='json')
+        self.assertEqual(cree.status_code, 201, cree.content)
+        rouvert = api.get('/api/django/ventes/devis/%s/' % cree.data['id']).data
+        return rouvert, Devis.objects.get(pk=cree.data['id'])
+
+    def test_sans_lead_la_ville_tapee_est_rouverte_et_chiffree(self):
+        from apps.ventes.quote_engine.builder import build_quote_data
+        client = Client.objects.create(company=self.company, nom='R11-20')
+        rouvert, devis = self._sans_lead(client, {
+            'site': {'ville': 'Agadir'},
+            'factures_hiver_ete': {'hiver_mad': 900, 'ete_mad': 900, 'ete_differente': False}})
+        self.assertEqual(rouvert['etude_params']['site'], {'ville': 'Agadir'})
+        self.assertEqual(rouvert['etude_params'].get('ville_calcul'),
+                         {'ville': 'Agadir', 'reference': 'Agadir'})
+        _lead, temoin = self._devis('Agadir', '', statut='brouillon')
+        attendu = build_quote_data(self._chiffrer(temoin))
+        rendu = build_quote_data(devis)
+        self.assertEqual(rendu['client_city'], 'Agadir')
+        self.assertEqual(rendu['prod_kwh'], attendu['prod_kwh'])
+
+    def test_sans_lead_ni_saisie_la_ville_vient_de_l_adresse_du_client(self):
+        client = Client.objects.create(company=self.company, nom='R11-20 b',
+                                       adresse='12 rue des Orangers, Agadir')
+        rouvert, _devis = self._sans_lead(client, {})
+        self.assertEqual(rouvert['etude_params'].get('ville_calcul'),
+                         {'ville': 'Agadir', 'reference': 'Agadir'})
+
     def _chiffres(self, devis):
         from apps.ventes.quote_engine.builder import build_quote_data
         data = build_quote_data(Devis.objects.get(pk=devis.pk))

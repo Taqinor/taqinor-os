@@ -346,6 +346,7 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
         # société ne portant que les valeurs tapées (comme ``lead_du_calepinage``).
         from django.apps import apps as registre
         lead = registre.get_model('crm', 'Lead')(company=company)
+        lead.devis_sans_lead = True  # R11-20 : un refus de lieu nomme le champ « Ville » du devis
     lead, _filtre, refus = _porteur(lead, company, calepinage_id, calepinage)
     if refus is not None:
         return None, refus

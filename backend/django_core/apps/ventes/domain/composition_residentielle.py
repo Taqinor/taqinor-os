@@ -122,7 +122,7 @@ def _replier_panneau(panneau, statut, coince, exacts, tries, watt,
     return panneau, statut, coince, None
 
 
-def _juger_panneau_au_wattage(panneau, onduleurs_vendus, exacts, tries, watt, froid, prefere_id, pose_cablee):
+def _juger_panneau_au_wattage(panneau, onduleurs_vendus, exacts, tries, watt, froid, prefere_id, pose_cablee, nb):
     """PVCOMPAT — le couple du panneau CHOISI AU WATTAGE face aux onduleurs vendus : repli ORDONNÉ
     (:func:`_replier_panneau`) puis phrase de couple. Rend ``(panneau, panneau_prefere_refuse, phrases)``.
 
@@ -132,7 +132,7 @@ def _juger_panneau_au_wattage(panneau, onduleurs_vendus, exacts, tries, watt, fr
     phrases = []
     if panneau is None or not onduleurs_vendus:
         return panneau, None, phrases
-    from apps.ventes.compatibilites import STATUT_INCOMPATIBLE, STATUT_RESERVE, avertissement_panneau_onduleur
+    from apps.ventes.compatibilites import STATUT_INCOMPATIBLE, STATUT_RESERVE, avertissement_au_compte
     refuse = None
     statut, coince = _statut_couple_panneau(panneau, onduleurs_vendus, froid, pose_cablee)
     if statut == STATUT_INCOMPATIBLE:
@@ -140,7 +140,8 @@ def _juger_panneau_au_wattage(panneau, onduleurs_vendus, exacts, tries, watt, fr
             panneau, statut, coince, exacts, tries, watt, onduleurs_vendus, froid, phrases.append, prefere_id,
             pose_cablee)
     if statut in (STATUT_INCOMPATIBLE, STATUT_RESERVE) and coince:
-        phrases.append(avertissement_panneau_onduleur(panneau, coince[0], coince[1]))
+        phrase = avertissement_au_compte(panneau, *coince, None if pose_cablee else nb, froid)
+        phrases += [phrase] if phrase else []
     return panneau, refuse, phrases
 
 
@@ -423,7 +424,7 @@ def _onduleurs_suivent_le_couple(etat, *, categories, actuels, viviers, panneau,
     n'est jamais remplacé. Aucun ne va : on le dit UNE fois, et le couple reste annoncé (jamais une
     composition morte). Puis (PVCOMPAT) chaque module DÉSIGNÉ est jugé face aux onduleurs vendus : jamais
     remplacé, le problème est DIT. ``etat`` : les valeurs de :data:`_ETAT_ONDULEURS`, rendues dans cet ordre."""
-    from apps.ventes.compatibilites import STATUT_INCOMPATIBLE, STATUT_RESERVE, avertissement_panneau_onduleur
+    from apps.ventes.compatibilites import STATUT_INCOMPATIBLE, STATUT_RESERVE, avertissement_au_compte
     e = dict(etat)
     vendus_panneaux = [p for p, _ in panneaux_designes] if panneaux_designes else [panneau]
     repris = {}
@@ -454,10 +455,13 @@ def _onduleurs_suivent_le_couple(etat, *, categories, actuels, viviers, panneau,
                                              else (e['onduleur'],)) if o is not None]
         if not panneaux_designes:  # le panneau gardé, rejugé face aux onduleurs repris
             e['dites_si_vendu'] = rejuger(e['onduleurs_vendus'])
+    total = None if pose_cablee else sum(n for _, n in panneaux_designes or [])  # R11-22
     for choisi, _n in (panneaux_designes or []) if e['onduleurs_vendus'] else []:
         statut_m, coince_m = _statut_couple_panneau(choisi, e['onduleurs_vendus'], froid, pose_cablee)
         if statut_m in (STATUT_INCOMPATIBLE, STATUT_RESERVE) and coince_m:
-            avertir(avertissement_panneau_onduleur(choisi, coince_m[0], coince_m[1]))
+            phrase = avertissement_au_compte(choisi, *coince_m, total, froid)
+            if phrase:
+                avertir(phrase)
     return tuple(e[k] for k in _ETAT_ONDULEURS)
 
 
@@ -956,7 +960,7 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
         (onduleur_reseau, onduleur_hybride) if deux_options else (onduleur,))
         if o is not None]
     panneau, panneau_prefere_refuse, dites_si_vendu = _juger_panneau_au_wattage(
-        panneau, onduleurs_vendus, exacts, tries, watt, froid, panneau_prefere_id, pose_cablee)
+        panneau, onduleurs_vendus, exacts, tries, watt, froid, panneau_prefere_id, pose_cablee, nb)
 
     # ── ACAL63 — UNE LIGNE PANNEAU PAR MODÈLE DÉSIGNÉ ─────────────────────
     # Le calepinage a posé des modules PRÉCIS (``modules[].produitId``) : le
@@ -1010,7 +1014,7 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
         froid=froid, pose_cablee=pose_cablee, sous_seuil=sous_seuil, avertir=_avertir,
         hors_reseau=hors_reseau, avec_batterie=avec_batterie, deux_options=deux_options,
         rejuger=lambda vendus: _juger_panneau_au_wattage(
-            panneau, vendus, exacts, tries, watt, froid, panneau_prefere_id, pose_cablee)[2])
+            panneau, vendus, exacts, tries, watt, froid, panneau_prefere_id, pose_cablee, nb)[2])
     for message in ([] if panneaux_designes else dites_si_vendu):  # le panneau au wattage est vendu
         _avertir(message)
 

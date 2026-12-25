@@ -96,7 +96,7 @@ export function usePersistanceDevis(ctx) {
     setOverridesReg, setOverridesErreur, messageErreurOverrides, leadId, setLeadId, clientId,
     setClientId, dateValidite, note, echeancierSaisie, echeancierAEnvoyer, conditions,
     conditionsServies, monthly, distributeur, realBillMode, realBillSaisi, distributeurChoisi,
-    consoStockee, nbPanneaux, scenario, modeInstallation, pompeAlim, lines, setLines, tauxTva,
+    consoStockee, nbPanneaux, sansLead, scenario, modeInstallation, pompeAlim, lines, setLines, tauxTva,
     discountPct, setDiscountPct, multiMode, nombreProprietes, profilCi, tarifSaisie, ecoCi,
     setMultiMode, setNombreProprietes,
     categorieCommerciale, commercialAnswers, prixCible, accessoiresOnly, pompeCv, pompeType,
@@ -385,6 +385,9 @@ export function usePersistanceDevis(ctx) {
     if (recommended) choix.recommended_option = recommended
     const n = multiMode === 'multiplier' ? parseInt(nombreProprietes, 10) : 1
     choix.nombre_proprietes = (Number.isFinite(n) && n > 1) ? n : null
+    // R11-20 — sans lead, la ville et les phases saisies restent avec le devis.
+    if (!leadId && sansLead.ville) choix.site = { ville: sansLead.ville }
+    if (!leadId && modeInstallation === 'residentiel' && sansLead.phase) choix.phases = sansLead.phase
     return choix
   }
 
