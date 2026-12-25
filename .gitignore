@@ -90,3 +90,6 @@ backend/fastapi_ia/tests/eval/rapports/*
 
 # Paquets Python construits : jamais dans le dépôt (13 fichiers, 80 Mo, étaient entrés par ACAL454).
 *.whl
+
+# Copie locale du Redis : jamais dans un dépôt public.
+dump.rdb
