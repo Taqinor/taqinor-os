@@ -545,11 +545,11 @@ export default function ReceptionChantier() {
                     </button>
                   ) : null)}
                 <span><strong>{r.description}</strong>
-                  {/* ACHT1509 — la note dictée se CONSULTE : son texte quand il existe, et l'écoute (`memo.url`) — sauf son réservé au bureau (`audio_reserve`), dit tel quel. */}
+                  {/* ACHT1509 — la note dictée se CONSULTE : son texte quand il existe, et l'écoute (`memo.url`) — sauf son que ce compte n’entend pas (`audio_reserve` : montant dicté, ou compte sans accès aux interventions), dit tel quel. */}
                   {r.memo?.transcription ? <small className="ch-reception__memo">{`« ${r.memo.transcription} »`}</small> : null}
                   {r.memo?.url
                     ? <InterventionLecteurSon className="ch-reception__ecoute" classeRepli="ch-reception__memo" src={r.memo.url} aria-label={`Écouter la note dictée de la réserve : ${r.description}`} />
-                    : r.memo?.audio_reserve ? <small className="ch-reception__memo">Enregistrement réservé au bureau</small>
+                    : r.memo?.audio_reserve ? <small className="ch-reception__memo">Votre compte ne peut pas écouter cet enregistrement</small>
                     : (r.memo && !r.memo.transcription ? <small className="ch-reception__memo">Note dictée, sans texte ni enregistrement à écouter</small> : null)}
                   {r.responsable ? <small>Responsable : <b>{r.responsable}</b></small> : null}
                   <small className="ch-reception__statut">
