@@ -100,6 +100,20 @@ def bloc_remise(installation, peut_cocher):
             'notice': notice(installation)}
 
 
+def acces_du_client(installation, user):
+    """D-CHL5-46 — la clé ``acces_client`` de ``chantier_reception.json`` :
+    l'accès du client à son espace, dit au bureau seul (``None`` sinon).
+    ``peut_creer`` : la garde de la route de création (administrateur)."""
+    from apps.portail.selectors import acces_portail_client
+
+    from .permissions import peut_ecrire_au_client
+    if not installation.client_id or not (user.is_admin_role or peut_ecrire_au_client(user)):
+        return None
+    acces = acces_portail_client(installation.company_id, installation.client_id)
+    etat = {None: 'absent', True: 'actif', False: 'retire'}[acces]
+    return {'etat': etat, 'peut_creer': bool(etat == 'absent' and user.is_admin_role)}
+
+
 def fige_par_le_pv(installation, cle, remis):
     """ACHT1973 — le client a signé le PV de réception avec cette pièce cochée :
     la décocher réécrirait ce qu'il a reçu. Cocher reste libre (le PV signé est

@@ -62,6 +62,22 @@ def compte_portail_client_actif(company_id, client_id):
     return None if etat is None else etat[1]
 
 
+def acces_portail_client(company_id, client_id):
+    """D-CHL5-44 — l'accès de CONNEXION d'un client à son espace : ``True`` (un
+    compte utilisateur actif), ``False`` (accès retiré), ``None`` (jamais créé).
+    Le seul lien magique ne compte pas : sans compte utilisateur, la page de
+    connexion ne laisse pas entrer. Lecture seule."""
+    if not company_id or not client_id:
+        return None
+    from authentication.models import CustomUser
+    actifs = set(CustomUser.objects.filter(
+        company_id=company_id, portee=CustomUser.PORTEE_PORTAIL_CLIENT,
+        portail_client_id=client_id).values_list('is_active', flat=True))
+    if compte_portail_client_actif(company_id, client_id) is False:
+        return False
+    return (True in actifs) if actifs else None
+
+
 # ── XSAV22 — Déflection KB sur le portail client ────────────────────────────
 
 def client_par_token_acces(token):

@@ -191,15 +191,8 @@ class ComptePortailClientViewSet(_PortailBaseViewSet):
             'email': user.email,
             'actif': user.is_active,
             'cree': cree,
-            # AMSG58 — « envoyé » seulement si l'e-mail est réellement parti.
             'email_envoye': envoye,
-            'detail': (
-                'Un accès portail existe déjà pour ce client.' if not cree
-                else 'Accès portail créé — mot de passe temporaire envoyé '
-                'par email.' if envoye
-                else 'Accès portail créé — e-mail non opérationnel : '
-                'identifiants non envoyés.'
-            ),
+            'detail': services.phrase_du_provisionnement(cree, envoye),
         })
 
     # ── AUD141 — le jeton d'accès quitte le payload de liste ────────────────

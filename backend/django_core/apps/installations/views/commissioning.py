@@ -21,7 +21,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
+from authentication.permissions import IsAdminRole, LectureDuModule, IsResponsableOrAdmin
 from core import passe_outre, texte_libre
 from core.conflit_etat import ConflitEtat
 from core.viewsets import CompanyScopedModelViewSet
@@ -596,3 +596,39 @@ class RemiseClientView(ReserveDuChantierMixin, APIView):
                     geste=f'« {libelle} » décochée après la signature du PV du chantier {chantier.reference}')
             remise_client.noter(chantier, corps['piece'], libelle, corps['remis'], request.user)
         return Response(remise_client.bloc_remise(chantier, True))
+
+
+class CreerAccesClientView(ReserveDuChantierMixin, APIView):
+    """D-CHL5-46 — ``POST chantiers/<pk>/acces-client/`` (sans corps ; contrat
+    ``contract_samples/chantier_acces_client.json``) : ouvre au client du
+    chantier son accès à l'espace client, par le service du portail. Réservé à
+    l'administrateur, la garde de ``comptes-portail/<id>/provisionner-acces/``. Un accès
+    RETIRÉ ne se rouvre pas ici : c'est une décision, prise à l'écran des comptes."""
+    permission_classes = [IsAdminRole]
+
+    @oa.extend_schema(
+        request=None,
+        responses={200: oa.OBJ, 403: oa.OBJ, 404: oa.OBJ, 409: oa.OBJ})
+    def post(self, request, pk):
+        from apps.portail import services as portail
+
+        from ..remise_client import acces_du_client
+        chantier = self._chantier(request, pk)
+        lu = acces_du_client(chantier, request.user)
+        if lu is None:
+            raise NotFound("Ce chantier n'a pas de client.")
+        if lu['etat'] == 'retire':
+            raise ConflitEtat({'detail': (
+                "L'accès de ce client a été retiré : il se rouvre "
+                "dans « Portail client », « Comptes d'accès ».")})
+        try:
+            user, cree, envoye = portail.provisionner_compte_portail_client(
+                chantier.company, chantier.client_id, avec_envoi=True)
+        except portail.ProvisionnementSansEmail as exc:
+            raise ConflitEtat({'detail': str(exc)}) from exc
+        if user is None:
+            raise NotFound('Client inconnu pour cette société.')
+        return Response({
+            'cree': cree, 'email_envoye': envoye,
+            'detail': portail.phrase_du_provisionnement(cree, envoye),
+            'acces_client': acces_du_client(chantier, request.user)})

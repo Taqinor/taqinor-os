@@ -1,0 +1,15 @@
+{
+  "endpoint": "POST /api/django/installations/chantiers/<int:pk>/acces-client/",
+  "forme_serveur": "partielle",
+  "pourquoi": "D-CHL5-46 (Réception, « Créer l'accès du client ») : ouvre au client du chantier son accès à l'espace client. CORPS : aucun. DROITS : l'administrateur interne, la garde de `comptes-portail/<id>/provisionner-acces/` ; sinon 403 ; autre société ou hors portée : 404. RÉPONSE 200 : `detail` = la phrase à dire, `cree` faux si l'accès existait déjà, `email_envoye` vrai seulement si l'e-mail est parti, `acces_client` = le bloc de `chantier_reception.json` à jour. Le mot de passe temporaire part par e-mail au client et n'est jamais dans la réponse. REFUS : 409 {detail} quand le client n'a pas d'e-mail (rien n'est créé) ou quand son accès a été retiré ; 404 sur un chantier sans client.",
+  "corps": {},
+  "exemple": {
+    "cree": true,
+    "email_envoye": true,
+    "detail": "Accès portail créé — mot de passe temporaire envoyé par email.",
+    "acces_client": {
+      "etat": "actif",
+      "peut_creer": false
+    }
+  }
+}
