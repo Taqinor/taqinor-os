@@ -259,6 +259,39 @@ describe('InstallationDetail — APOD12 Annuler du passe-outre', () => {
       823, { statut: 'receptionne', motif_reouverture: 'Erreur de clôture' }, { suppressErrorToast: true })
   })
 
+  it('« Marquer réceptionné », 409 marqué : le refus précédent s’efface quand le Directeur annule', async () => {
+    const user = userEvent.setup()
+    installationsApi.updateInstallation.mockRejectedValueOnce(refus({ statut: [RAISON] })).mockRejectedValueOnce(refus({ ...MARQUE, statut: ['Étape sautée.'] }))
+    renderInstallationDetail({ id: 825, reference: 'CH-825', statut: 'installe', annule: false }, directeur)
+    await user.click(await screen.findByRole('button', { name: 'Marquer réceptionné' }))
+    expect(await screen.findByText(RAISON)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Marquer réceptionné' }))
+    await waitFor(() => expect(screen.queryByText(RAISON)).toBeNull())
+    expect(screen.queryByText('Étape sautée.')).toBeNull()
+  })
+
+  it.each([
+    ['43 400 DH dus', () => Promise.resolve({ data: exempleContrat('installations', 'chantier_argent', 'exemple') }), 'Il reste 43 400 DH à encaisser sur ce chantier.'],
+    ['montants refusés (403)', () => Promise.reject({ response: { status: 403 } }), null],
+    ['aucune vente liée', () => Promise.resolve({ data: exempleContrat('installations', 'chantier_argent', 'exemple_sans_devis') }), null],
+    ['lecture en panne', () => Promise.reject(new Error('panne')), 'Le reste à encaisser sur ce chantier n’a pas pu être lu.'],
+  ])('clôturer, %s : prévenir sans bloquer', async (_cas, argent, phrase) => {
+    const user = userEvent.setup()
+    installationsApi.getChantierArgent = vi.fn(argent)
+    installationsApi.updateInstallation.mockResolvedValue({ data: { id: 826, statut: 'cloture' } })
+    renderInstallationDetail({ id: 826, reference: 'CH-826', statut: 'receptionne', annule: false }, { ...directeur, permissions: [...directeur.permissions, 'ventes_voir'] })
+    await user.selectOptions(await screen.findByLabelText('Statut'), 'cloture')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    if (phrase) {
+      const boite = await screen.findByRole('alertdialog')
+      expect(boite.textContent.replaceAll('\u00a0', ' ')).toContain(phrase)
+      expect(installationsApi.updateInstallation).not.toHaveBeenCalled()
+      await user.click(within(boite).getByRole('button', { name: 'Clôturer' }))
+    }
+    await waitFor(() => expect(installationsApi.updateInstallation).toHaveBeenCalledWith(826, { statut: 'cloture' }, { suppressErrorToast: true }))
+    delete installationsApi.getChantierArgent
+  })
+
   it('409 marqué sans clé `statut` (champ gelé) : aucun message ; non marqué : message comme avant', async () => {
     const user = userEvent.setup()
     installationsApi.updateInstallation.mockRejectedValueOnce(refus(MARQUE))

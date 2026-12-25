@@ -47,7 +47,7 @@ import { toastWithUndo } from '../../lib/toast'
 import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
-  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
+  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonCourte, direJours, phraseConflit, bandeMeteo,
   refusServeur, auLarge, direArret, direPrets, direRelus, direSansMessage, joursPerimes,
 } from './PlanningSemaine.helpers'
 import { Alerte, AutresVues, BandeEquipe, BandeMeteo, Coche, GesteIndisponibilite, PiedAPlacer, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
@@ -1774,9 +1774,9 @@ export function PlanningSemaine({ placeGeste }) {
               : remede?.empeche
               ? `Aucun créneau sûr à proposer pour ${remede.client} : ${remede.empeche}`
               : remede
-              ? `Décaler ${remede.client} au ${dateLongue(remede.date)} avec ${[remede.nom_personne?.trim() || remede.technicien_nom, remede.equipe_nom && `(${remede.equipe_nom})`].filter(Boolean).join(' ')}. ${raisonRemede(remede)}`
-              : 'Aucun créneau libre trouvé dans les jours qui suivent : choisissez une date sur la fiche du chantier.'}</p>
-            {remede?.jalon && !remede.empeche && <p className="pl-conflit__texte">{`Déplace aussi ${nomJalon(remede.jalon)} du ${dateLongue(remede.jalon.date)}, prévu${remede.jalon.type === 'raccordement' ? '' : 'e'} avant cette pose.`}</p>}
+              ? `Décaler ${remede.client} au ${dateLongue(remede.date)} avec ${[remede.nom_personne?.trim() || remede.technicien_nom, remede.equipe_nom && `(${remede.equipe_nom})`].filter(Boolean).join(' ')}. ${raisonCourte(remede)}`
+              : 'Aucun créneau libre trouvé dans les jours qui suivent : choisissez une date sur la fiche du chantier.'}
+              {remede?.jalon && !remede.empeche && ` Déplace aussi ${nomJalon(remede.jalon)} du ${dateLongue(remede.jalon.date)}, prévu${remede.jalon.type === 'raccordement' ? '' : 'e'} avant cette pose.`}</p>
             {conflit.genre === 'absence' && peutPlanifier && conflit.poses[0].peut_modifier !== false && (
               <button type="button" className="pl-conflit__action" onClick={() => (conflit.poses[0].intervention_id == null ? viser(conflit.poses[0], conflit.date) : redater(conflit.poses[0], conflit.date, conflit.eq))}>
                 <Coche taille={18} />{`Régler le conflit de ${jourFr(conflit.date)}`}
@@ -1854,7 +1854,7 @@ export function PlanningSemaine({ placeGeste }) {
             const servi = ch.premier_jour !== undefined && !troue
             const [du, au] = [ch.premier_jour, ch.dernier_jour]
             const plageCartes = dates.length === 0 ? null : dates.length === 1 ? court(dates[0])
-              : suivis ? `${court(dates[0])} au ${court(dates[dates.length - 1])}` : dates.map(court).join(', ')
+              : suivis ? `${court(dates[0])} au ${court(dates[dates.length - 1])}` : direJours(dates, jours.map((j) => j.date), court)
             const longCartes = dates.length > 1 && suivis ? `du ${jourFr(dates[0])} ${quantieme(dates[0])} au ${jourFr(dates[dates.length - 1])} ${quantieme(dates[dates.length - 1])}` : dates.map((d) => `${jourFr(d)} ${quantieme(d)}`).join(', ')
             const plageServie = !du ? null : !au || au === du ? court(du) : `${court(du)} au ${court(au)}`
             const longServi = !du ? '' : !au || au === du ? `${jourFr(du)} ${quantieme(du)}` : `du ${jourFr(du)} ${quantieme(du)} au ${jourFr(au)} ${quantieme(au)}`

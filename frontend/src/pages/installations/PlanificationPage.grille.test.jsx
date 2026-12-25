@@ -3,6 +3,7 @@ import { screen, cleanup, fireEvent, within, waitFor } from '@testing-library/re
 import { api, preparer, appliquerFeuille, style, surLaCase, carteDe, renderPage, droits, lot3, avantLot3, cartesDe, poseLongue, servir, surDeuxLignes, lignePersonne, bandeDe, ouvrirRemede, deuxSemaines, poseSurAbsence, kasbah, sansConflit } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
 import PlanificationPage from './PlanificationPage'
+import { direJours } from './PlanningSemaine.helpers'
 import { ContexteCoque } from '../../features/installations/coque/contexteCoque'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
 
@@ -193,6 +194,14 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     const ligne = await screen.findByRole('img', { name: /^Hamza Chef : 2 jours/ })
     expect(ligne).toHaveTextContent('jours · jeu. 24, sam. 26')
     expect(ligne).not.toHaveTextContent('24 au')
+  })
+
+  it('charge coupée par un jour libre : trois jours de suite se disent en plage, la ligne tient', () => {
+    const jours = [21, 22, 23, 24, 25, 26, 27].map((n) => `2026-12-${n}`)
+    const dire = (...rangs) => direJours(rangs.map((n) => `2026-12-${n}`), jours, (d) => d.slice(-2))
+    expect(dire(21, 22, 25, 26, 27)).toBe('21, 22, 25 au 27')
+    expect(dire(24, 26)).toBe('24, 26')
+    expect(dire(21, 22, 23, 25)).toBe('21 au 23, 25')
   })
 
   it('forme · bandes à la hauteur du contenu, barre sur une ligne, plan et note de la carte séparés', async () => {

@@ -16,7 +16,7 @@ import GestesReserve from './GestesReserve'
 import ListePieces from './ListePieces'
 import ModifierReserve from './ModifierReserve'
 import lireReception from './lireReception'
-import pointsRecette, { bilanRecette } from './pointsRecette'
+import pointsRecette, { bilanConstats, bilanRecette, constatNettoye, constatsClient } from './pointsRecette'
 import { Coche, Svg } from './pictos'
 import Verifications from './Verifications'
 import useBrouillonsReserve from './useBrouillonsReserve'
@@ -319,6 +319,11 @@ export default function ReceptionChantier() {
   const { fiche, points } = pointsRecette(d.recette, { agricole: inst.type_installation === 'agricole' })
   const resultat = fiche ? (RESULTAT[fiche.resultat] ?? 'Fiche de recette ouverte') : null
   const bilan = bilanRecette(points, fiche)
+  // Le premier temps suit les constats affichés : un constat à renseigner n'est jamais couvert par « Fait ». Les essais
+  // conformes suffisent en revanche à passer au temps suivant.
+  const constats = points.length && inst.type_installation !== 'agricole' ? bilanConstats([...constatsClient(fiche), constatNettoye(reception)]) : null
+  const verifie = bilan.fait && (constats?.complet ?? true)
+  const compteVerifie = constats && [constats.court, bilan.fait && constats.aRenseigner ? `${constats.aRenseigner} à renseigner` : null].filter(Boolean).join(' · ')
   const dateEssai = dateFr(fiche?.date_essai ?? fiche?.date_recette)
   const ouvertes = reserves.filter((r) => r.statut === 'ouverte')
   const levees = reserves.filter((r) => r.statut !== 'ouverte')
@@ -435,7 +440,7 @@ export default function ReceptionChantier() {
     pieces.length && absentes ? `${absentes} pièce${absentes > 1 ? 's' : ''} obligatoire${absentes > 1 ? 's' : ''} du dossier ${absentes > 1 ? 'manquent' : 'manque'} encore.` : null,
   ].filter(Boolean)
   const etapes = [
-    ['verifier', 'Vérifier ensemble', bilan.compte ?? resultat ?? 'aucun essai', bilan.fait],
+    ['verifier', 'Vérifier ensemble', compteVerifie ?? bilan.compte ?? resultat ?? 'aucun essai', verifie],
     ['reserves', 'Réserves', reservesInconnues ? 'non disponibles' : ouvertes.length ? pluriel(ouvertes.length, 'ouverte') : (reserves.length ? 'toutes levées' : (versRemise ? 'aucune' : 'aucune notée')), !reservesInconnues && ouvertes.length === 0 && (reserves.length > 0 || versRemise)],
     ['documents', 'Documents remis', pieces.length ? `${remises} sur ${totalLignes}${absentes ? ` · ${absentes} manque${absentes > 1 ? 'nt' : ''}` : ''}` : 'pack à préparer', pieces.length > 0 && manquantes === 0],
     ['signature', 'Signature', annule ? 'Chantier annulé' : receptionneSansPv ? 'Réceptionné sans PV' : (ETAT_ACTE[acte?.statut] ?? 'Acte à préparer'), acte?.statut === 'signe'],
@@ -444,7 +449,7 @@ export default function ReceptionChantier() {
   const partDocuments = pieces.length && manquantes ? Math.round((remises / totalLignes) * 100) : null
   // Le temps EN COURS : le premier qui n'est pas fait. Lui seul porte l'anneau.
   // « Aucune autre réserve » fait passer à la suite : le temps en cours devient les documents ou la signature.
-  const courant = etapes.find(([cle, , , fait]) => !fait && !(cle === 'reserves' && reservesInconnues) && !(versRemise && (cle === 'verifier' || cle === 'reserves')))?.[0] ?? null
+  const courant = etapes.find(([cle, , , fait]) => !fait && !(cle === 'verifier' && bilan.fait) && !(cle === 'reserves' && reservesInconnues) && !(versRemise && (cle === 'verifier' || cle === 'reserves')))?.[0] ?? null
   const marque = (cle) => (courant === cle ? 'oui' : 'non')
   const versDocuments = () => {
     const cible = document.getElementById('reception-documents')

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { constatNettoye, constatsClient } from './pointsRecette'
+import { bilanConstats, constatNettoye, constatsClient } from './pointsRecette'
 import { Coche } from './pictos'
 
 const PUCE = { oui: '✓', non: '✕', vide: '…', info: 'i' }
@@ -23,8 +23,8 @@ function Ligne({ p }) {
 }
 
 /* « Ce que nous avons vérifié ensemble » : les constats dits au client, chacun prouvé par une donnée du chantier, puis,
-   derrière « Voir les essais », les essais de la fiche. Le compte et la phrase des refusés restent ceux des essais,
-   toujours visibles. Chantier de pompage : ses essais SONT les constats, suivis de la photo du chantier nettoyé. */
+   derrière « Voir les essais », les essais de la fiche. Le compte est celui des lignes affichées ; la phrase des essais
+   refusés reste toujours visible. Chantier de pompage : ses essais SONT les constats, suivis de la photo du chantier nettoyé. */
 export default function Verifications({ id, courant, lecture, bilan, resultat, dateEssai, reception, agricole }) {
   const { fiche, points } = lecture
   const [essais, setEssais] = useState(false)
@@ -33,15 +33,18 @@ export default function Verifications({ id, courant, lecture, bilan, resultat, d
   const lignes = parConstats
     ? (essais ? points : [...constatsClient(fiche), nettoye])
     : [...points, ...(nettoye.photo ? [nettoye] : [])]
+  // Le jour des essais se lit avec les essais.
+  const montre = parConstats && !essais ? bilanConstats(lignes) : bilan
+  const jour = dateEssai && !(parConstats && !essais) ? `essais du ${dateEssai}` : null
   return (
     <section id="reception-verifier" className="ch-carte ch-reception__verifs" data-courant={courant}
       data-dense={lignes.length > 6 ? 'oui' : 'non'} aria-label="Ce que nous avons vérifié ensemble">
       <div className="ch-reception__tete">
         <h2 className="ch-reception__titre">Ce que nous avons vérifié ensemble</h2>
-        {bilan.compte || resultat || dateEssai ? (
-          <span className="ch-reception__bilan" data-fait={bilan.complet ? 'oui' : 'non'}>
-            {bilan.complet ? <Coche /> : null}
-            {[bilan.compte ?? resultat, dateEssai ? `essais du ${dateEssai}` : null].filter(Boolean).join(' · ')}
+        {montre.compte || resultat || jour ? (
+          <span className="ch-reception__bilan" data-fait={montre.complet ? 'oui' : 'non'}>
+            {montre.complet ? <Coche /> : null}
+            {[montre.compte ?? resultat, jour].filter(Boolean).join(' · ')}
           </span>
         ) : null}
         {parConstats ? (

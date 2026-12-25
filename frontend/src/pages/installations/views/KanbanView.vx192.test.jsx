@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act, render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -5,7 +6,9 @@ import useEstTelephone from '../../../hooks/useEstTelephone'
 import KanbanView, { StatusMover, VueParEtape, refusDuDepot } from './KanbanView'
 import { ListeChantiers } from './ListView'
 import { INSTALLATION_STATUSES, refusDuGlisser } from '../../../features/installations/statuses'
-import { documentContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { Select, SelectContent, SelectTrigger, SelectValue } from '../../../ui/Select'
+import { ItemsUtilisateurs, SelectReaffectation } from '../../../ui/kanbanAffectation'
 import {
   buildKanbanAnnouncements,
 } from '../../../features/kanban/kanbanA11y'
@@ -575,6 +578,13 @@ describe('Tous les chantiers · verdict 1', () => {
     expect(container.querySelector('.cte-pied > span')).toHaveTextContent(new RegExp(`^${attendu}$`))
   })
 
+  it('« Matériel à commander » et la pastille tiennent sur une ligne dans une carte de 153 px', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/63-tous-les-chantiers.css`, 'utf8')
+    const pied = css.slice(css.indexOf('.cte-pied {')).split('}')[0]
+    // Mesuré au navigateur : 122 px de texte, 24 px de pastille ; il reste 7 px pour l'écart.
+    expect(Number(/gap: (\d+)px/.exec(pied)[1])).toBeLessThanOrEqual(153 - 122 - 24)
+  })
+
   it.each(['Industriel / Commercial', 'Agricole (pompage)', 'Résidentiel'])('C5-8 (tour 6) — « %s » : les mots servis, comme la fiche', (type) => {
     const { container } = etape([c(1, 'signe', { type_installation_display: type, puissance_kwc: 16 })])
     expect(container.querySelector('.cte-type').textContent.split(' · ')[0]).toBe(type)
@@ -772,5 +782,40 @@ describe('VueParEtape au téléphone', () => {
     monter({ items: [], aucun: texte, restreint: true })
     expect(screen.getAllByRole('status').filter((e) => e.textContent.startsWith('Aucun chantier'))).toHaveLength(1)
     expect(screen.getByText(texte)).toBeInTheDocument()
+  })
+})
+
+const choix = (users, value) => render(
+  <Select value={value}>
+    <SelectTrigger aria-label="Technicien"><SelectValue /></SelectTrigger>
+    <SelectContent><ItemsUtilisateurs users={users} /></SelectContent>
+  </Select>,
+)
+
+/* « rev_solo » — les listes de choix montrent la personne (`nom` servi par
+   crm/assignable-users), jamais son identifiant de connexion. */
+describe('ItemsUtilisateurs — nom de la personne, jamais l’identifiant', () => {
+  it('le nom servi est affiché', () => {
+    choix([{ id: 7, username: 'rev_solo', nom: 'Salma Idrissi' }], '7')
+    expect(screen.getByRole('combobox')).toHaveTextContent('Salma Idrissi')
+    expect(screen.getByRole('combobox')).not.toHaveTextContent('rev_solo')
+  })
+
+  it('sans nom servi : libellé neutre, toujours pas l’identifiant', () => {
+    choix([{ id: 7, username: 'rev_solo' }], '7')
+    expect(screen.getByRole('combobox')).toHaveTextContent('un membre de l\'équipe')
+  })
+
+  it('contrat : chaque ligne servie porte `nom`', () => {
+    for (const u of [exempleContrat('crm', 'assignable_users')].flat()) expect(u.nom).toBeTruthy()
+  })
+})
+
+describe('réaffectation d’un technicien : le nom, jamais l’identifiant de connexion (D-CHL5-25)', () => {
+  const sami = reponseContrat('crm', 'assignable_users').data
+  it.each([['nom servi', sami, sami.nom], ['aucun nom servi', { id: 7, username: 'compte.sept' }, 'un membre de l\'équipe']])('%s', (_, user, attendu) => {
+    render(<SelectReaffectation valeur={user.id} users={[user]} label="Technicien" onChange={vi.fn()} />)
+    expect(screen.getByRole('combobox', { name: 'Technicien' })).toHaveTextContent(attendu)
+    expect(document.body).not.toHaveTextContent(user.username)
   })
 })

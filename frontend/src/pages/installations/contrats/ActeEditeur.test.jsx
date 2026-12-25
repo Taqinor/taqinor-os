@@ -347,6 +347,9 @@ describe('Éditeur d’un acte', () => {
     await salir(user)
     expect(apercu).toBeDisabled()
     expect(apercu).toHaveAttribute('title', 'Enregistrez d’abord vos modifications.')
+    // Un bouton désactivé ignore la souris par défaut : sa raison ne paraîtrait jamais au survol.
+    expect(apercu.className).toContain('disabled:pointer-events-auto')
+    expect(apercu.className).not.toContain('disabled:pointer-events-none')
     await user.click(apercu)
     expect(onApercu).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))

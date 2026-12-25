@@ -36,6 +36,7 @@ import { MESSAGE_ECRITURE_EXPIREE, estEcritureExpiree } from '../../lib/apiError
 import { estRefusFranchissable } from '../../lib/passeOutre'
 import InstallationDetail from './InstallationDetail'
 import FicheChantier from '../../features/installations/fiche/FicheChantier'
+import { resteAEncaisser } from '../../features/installations/fiche/useReservesOuvertes'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
@@ -489,9 +490,10 @@ export default function InstallationsPage() {
   const onChangeStatus = async (inst, statut, { auGlisser = false } = {}) => {
     const nom = inst.reference || `#${inst.id}`
     const effet = EFFETS_STATUT[canonicalStatus(statut)]
+    const reste = canonicalStatus(statut) === 'cloture' ? await resteAEncaisser(inst.id) : ''
     if (effet && !(await confirm({
       title: `Passer ${nom} à « ${statusLabel(statut)} » ?`,
-      description: `${nom} passera à « ${statusLabel(statut)} » : ${effet}.`,
+      description: `${nom} passera à « ${statusLabel(statut)} » : ${effet}.${reste && ` ${reste}`}`,
       confirmLabel: 'Confirmer', cancelLabel: 'Annuler', destructive: false,
     }))) return
     const avant = inst.statut

@@ -193,6 +193,7 @@
 .chantiers-v2 .ch-journee__ligne--charge > .ch-journee__hors-charge { flex: 0 0 100%; padding-left: 52px; padding-right: 10px; }
 .chantiers-v2 .ch-journee__hors-charge strong { font-weight: 600; color: var(--ch-refus); }
 .chantiers-v2 .ch-journee__h2-rang .ch-journee__voir { margin: -12px 0; }
+.chantiers-v2 .ch-journee__suite { flex: none; min-height: 44px; margin: -12px 0 -12px auto; padding: 0 10px; font-size: 14px; font-weight: 600; color: var(--ch-lien); }
 /* `:not` : plus précis que les 48 px de la forme serrée, plus bas dans la feuille. */
 .chantiers-v2.ch-journee .ch-journee__ligne.ch-journee__ligne--depart:not(.ch-journee__ligne--demain) {
   flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 28px; padding: 4px 14px 4px 64px;
@@ -467,6 +468,9 @@ body:has(> .ch-barre-ecran) .layout-content { padding-bottom: calc(80px + env(sa
   .chantiers-v2.ch-journee[data-serre] :is(.ch-journee__liens a, .ch-journee__liens-vide) { min-height: 44px; }
   .chantiers-v2.ch-journee[data-serre] .ch-journee__ligne { min-height: 48px; }
   .chantiers-v2.ch-journee[data-serre] :is(.ch-journee__ligne--demain, .ch-journee__ligne--charge) { min-height: 44px; }
+  /* La place libre au-dessus du pied, partagée entre les lignes (`useLignesEntieres`). */
+  .chantiers-v2.ch-journee[style*='--mj-aere'] .ch-journee__ligne { box-sizing: content-box; width: auto; padding-block: calc(var(--mj-aere) / 2); }
+  .chantiers-v2.ch-journee[style*='--mj-aere'] .ch-journee__ligne.ch-journee__ligne--depart:not(.ch-journee__ligne--demain) { min-height: 20px; padding-block: calc(4px + var(--mj-aere) / 2); }
 }
 /* La même sur un écran plus court que la maquette (844 px), même à un arrêt : le pied, plus haut du
    bouton, y cachait « À charger ». */

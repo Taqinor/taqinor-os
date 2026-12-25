@@ -552,14 +552,14 @@ export default function ActeEditeur({
           avant={(
             <>
               {acte && onApercu && (
-                <Button variant="ghost" className="contrats-acte__bouton" disabled={modifie}
+                <Button variant="ghost" className="contrats-acte__bouton disabled:pointer-events-auto" disabled={modifie}
                         title={modifie ? 'Enregistrez d’abord vos modifications.' : undefined}
                         onClick={() => onApercu(langue)}>
                   Aperçu (PDF)
                 </Button>
               )}
               {acte && acte.peut_enregistrer_modele && (
-                <Button variant="outline" className="contrats-acte__bouton" disabled={occupe || modifie}
+                <Button variant="outline" className="contrats-acte__bouton disabled:pointer-events-auto" disabled={occupe || modifie}
                         title={modifie ? 'Enregistrez d’abord vos modifications.' : undefined}
                         onClick={enregistrerModele}>
                   Enregistrer comme modèle de la société
