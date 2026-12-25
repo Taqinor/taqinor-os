@@ -1536,8 +1536,9 @@ def serie_horaire_annee_type(lat, lon, *, angle_deg, aspect_deg, montage):
         'angle': angle_deg, 'aspect': aspect_deg, 'startyear': SERIE_ANNEE_DEBUT,
         'endyear': SERIE_ANNEE_FIN, 'outputformat': 'json',
     }
-    verrou = _verrou_serie(cle)
-    if not verrou:
+    hors_reseau = _RESEAU_INTERDIT.get() is not None  # sans_reseau() : ni verrou (écrit le cache) ni attente
+    verrou = not hors_reseau and _verrou_serie(cle)
+    if not verrou and not hors_reseau:
         en_cache = _attendre_serie_en_vol(cle)
         if en_cache is not None:
             return en_cache or None

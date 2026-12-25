@@ -1637,6 +1637,34 @@ class KwcVenduDeLaResynchroTest(SimpleTestCase):
                     'result': {'panels': 21, 'kwc': 12.495}}
         self.assertEqual(kwc_vendu_du_layout(document), 12.495)
 
+    def test_un_seul_kwc_a_la_creation_et_a_la_resynchro(self):
+        """D-ACAL — une pose, un chiffre : la resynchro lit le kWc que lit la composition (nombre x fiche du
+        module posé), jamais le ``result`` racine quand une fiche le contredit."""
+        from apps.ventes.domain.geometrie import lire_layout
+        from apps.ventes.domain.resynchronisation import kwc_vendu_du_layout
+
+        m715, m550 = ({'id': i, 'produitId': n, 'pmaxWc': w} for n, (i, w) in enumerate((('a', 715), ('b', 550))))
+
+        def pan(nom, nb, watt, module=None, pose=None):
+            geo = {'count': nb, 'kwc': nb * watt / 1000.0, 'azimuthDeg': 180, 'tiltDeg': 15, 'panelOrientation': pose}
+            return {'id': nom, 'label': nom, 'geometry': dict(geo, moduleId=module) if module else geo}
+
+        poses = {  # nom : (modules, zones, kWc racine écrit par l'atelier, kWc juste calculé à la main)
+            'un pan': ([m715], [pan('z1', 8, 715, 'a')], 5.72, 5.72),
+            'deux pans': ([m715], [pan('z1', 7, 715, 'a'), pan('z2', 5, 715, 'a')], 8.58, 8.58),
+            'portrait + paysage': ([m715], [pan('z1', 7, 715, 'a', 'portrait'), pan('z2', 5, 720, None, 'landscape')],
+                                   8.605, 8.58),  # 12 x 715 Wc vendus
+            'deux puissances': ([m715, m550], [pan('z1', 6, 715, 'a'), pan('z2', 4, 550, 'b')], 6.49, 6.49),
+            'sans moduleId': ([m715], [pan('z1', 8, 720)], 5.76, 5.72),
+            'racine périmée': ([m550], [pan('z1', 10, 550, 'b')], 6.0, 5.5),
+        }
+        for nom, (modules, zones, racine, juste) in poses.items():
+            with self.subTest(pose=nom):
+                document = {'modules': modules, 'panelWatt': modules[0]['pmaxWc'], 'zones': zones,
+                            'result': {'panels': sum(z['geometry']['count'] for z in zones), 'kwc': racine}}
+                self.assertEqual(lire_layout(document).kwc, juste)
+                self.assertEqual(kwc_vendu_du_layout(document), juste)
+
     def test_toit_seul_sans_pan_existant_lit_exactement_comme_avant(self):
         from apps.ventes.domain.resynchronisation import kwc_vendu_du_layout
 

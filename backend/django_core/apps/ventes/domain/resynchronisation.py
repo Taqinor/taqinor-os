@@ -52,10 +52,10 @@ def kwc_vendu_du_layout(layout, toiture=None):
     """Lot 69 (critique, point 7) — le kWc des panneaux VENDUS que lit la resynchronisation (onduleur
     proposé, complément de kit, câbles). Pure.
 
-    * toit seul sans pan « existant » : EXACTEMENT la lecture d'avant ACAL968 (:func:`kwc_avant_acal968`,
-      même arrondi : aucun palier ne bascule) ;
-    * un pan « existant » : jamais compté (critique D1, ``geometrie.lire_layout`` ; le ``result`` racine,
-      qui compte ses modules, n'est pas lu) ;
+    * un pan de toit à fiche module, ou un pan « existant » (jamais compté, critique D1) : LA lecture de
+      la composition (``geometrie.lire_layout``, nombre x fiche) — un seul chiffre par pose (D-ACAL) ;
+    * sinon, toit seul : EXACTEMENT la lecture d'avant ACAL968 (:func:`kwc_avant_acal968`, même arrondi :
+      aucun palier ne bascule) ;
     * surfaces de pose pavées : ce toit + leurs kWc (``pans_du_document``), au millième comme la
       création ; une surface pavée sans puissance module ⇒ 0.0 (aucun kWc inventé : l'appelant retombe
       sur panneaux × Wc)."""
@@ -66,7 +66,8 @@ def kwc_vendu_du_layout(layout, toiture=None):
         toiture = extract_roof_config(layout) or {}
     tous = pans_du_document(layout)
     vendus = pans_vendus(tous)
-    if len(vendus) != len(tous):
+    fiche = any(p['kind'] == 'toit' and p['modules'] > 0 and p.get('module_wc') for p in vendus)
+    if fiche or len(vendus) != len(tous):
         return float(lire_layout(layout, toiture=toiture).kwc or 0.0)
     toit = kwc_avant_acal968(layout, toiture)
     surfaces = [p for p in vendus if p['kind'] != 'toit' and p['modules'] > 0]

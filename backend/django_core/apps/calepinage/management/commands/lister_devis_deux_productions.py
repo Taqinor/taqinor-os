@@ -41,13 +41,20 @@ du devis lit le kWc INSTALLÉ (``geometrie.lire_layout`` : pans + surfaces au so
 * ``ecart_prix_ttc`` reste VIDE, motif dit : aucune fonction existante ne chiffre ce devis corrigé
   sans écrire (``ventes.services.apercu_de_resynchronisation`` joue la synchro en base puis l'annule,
   et ne recalcule les câbles que si le nombre de panneaux change) ;
-* listé quand le document porte des surfaces de pose hors toit et que les deux kWc diffèrent.
+* listé quand les deux kWc diffèrent après arrondi à 0,001 kWc (``DECIMALES_KWC_CAS_C``), sous l'un de trois
+  motifs : surfaces de pose hors toit portant des modules, ou pans « existant » que la racine comptait
+  (l'écart dépasse la moitié de leur puissance) (``MOTIF_C``) ; sinon la racine ``result.kwc`` ne vaut pas
+  nombre × puissance de la fiche des modules posés (``MOTIF_C_RACINE``) ; sinon, sans racine, c'est le kWc
+  écrit sur les pans qui ne le vaut pas ou qui manque (``MOTIF_C_PANS``).
 
 Rien n'est écrit : toute requête d'écriture est REFUSÉE pendant la lecture et le devis concerné est
 listé avec ce motif ; aucune tâche n'est lancée, aucun rendu n'est rangé. Aucun nom de client dans
 la sortie. Un devis en erreur est listé avec son motif, la commande continue.
 ``effet_economies`` reste vide : aucune fonction ne recalcule les économies pour une autre production
 sans refaire l'étude horaire du devis (un rendu).
+
+Sur une base de production : PVGIS n'est lu que de ses caches, jamais appelé (une température absente des
+caches le reste : la liste compare des chiffres rangés) et le cache n'est pas écrit.
 
 ACAL2147 (D-ACAL-310 construite le 21/12/2026, double contrôle) — ``change_au_rendu`` dit, pour chaque
 ligne du cas A, si le devis imprimera la production du rapport à son prochain rendu : « oui » pour un
@@ -70,12 +77,16 @@ from django.core.management.base import BaseCommand
 from django.db import connection
 from django.utils.timezone import localtime
 
+from core.calepinage.pans_poses import lire_pans
+
 logger = logging.getLogger(__name__)
 
 COLONNES = ('devis', 'reference', 'statut', 'date_envoi', 'cas', 'option', 'valeur_actuelle_kwh',
             'valeur_future_kwh', 'ecart_kwh', 'ecart_pct', 'effet_economies', 'motif',
             'kwc_actuel', 'kwc_juste', 'ecart_prix_ttc', 'change_au_rendu')
 _ECRITURES = ('INSERT', 'UPDATE', 'DELETE', 'CREATE', 'ALTER', 'DROP', 'TRUNCATE', 'COPY')
+#: Cas C : les deux kWc sont comparés arrondis à ces décimales (0,001 kWc) ; un écart plus petit n'est pas listé.
+DECIMALES_KWC_CAS_C = 3
 MOTIF_ECRITURE_REFUSEE = 'écriture en base refusée pendant la lecture (%s)'
 MOTIF_B_NON_SIMULE = ("simulation de la pose à refaire avec l'onduleur que lit le calepinage, non lancée "
                       '(lecture seule)')
@@ -83,6 +94,13 @@ MOTIF_C = ("câbles DC et de terre dimensionnés à la resynchronisation sur le 
            "au sol non comptées, ou modules des pans existants comptés) ; l'onduleur proposé et le complément "
            "de kit lisent aussi ce kWc ; un devis créé depuis le calepinage et jamais resynchronisé a déjà "
            "les bonnes lignes")
+MOTIF_C_RACINE = ("puissance écrite à la racine du document différente de la puissance des modules posés "
+                  "(nombre × puissance de la fiche), sans qu'une surface au sol ou un pan existant l'explique : "
+                  "document à rafraîchir ; une resynchronisation antérieure a pu dimensionner les câbles sur "
+                  "la racine")
+MOTIF_C_PANS = ("aucune puissance écrite à la racine du document : la puissance écrite sur les pans est absente "
+                "ou différente de celle des modules posés (nombre × puissance de la fiche) : document à rafraîchir ; "
+                "une resynchronisation antérieure a pu dimensionner les câbles sur la puissance écrite")
 MOTIF_C_SANS_PRIX = ("écart de prix TTC non calculé : aucune fonction ne chiffre le devis corrigé sans "
                      "écrire en base")
 MOTIF_C_KWC_INCONNU = "kWc installé inconnu : une surface au sol pavée n'a pas de puissance module"
@@ -197,14 +215,27 @@ def _onduleur_lu_par_le_calepinage(calepinage):
 
 
 def _kwc(valeur):
-    return round(float(valeur), 3) + 0.0 if isinstance(valeur, (Real, str)) and str(valeur).strip() else None
+    lisible = isinstance(valeur, (Real, str)) and str(valeur).strip()
+    return round(float(valeur), DECIMALES_KWC_CAS_C) + 0.0 if lisible else None
+
+
+def _surfaces_ou_pans_existants(layout, actuel, juste):
+    """Une surface de pose qui porte des modules, ou des pans « existants » que la racine ``result.kwc``
+    comptait : l'écart ``actuel`` - ``juste`` dépasse la moitié de leur puissance. Pure."""
+    pans = lire_pans(layout)
+    if any(p['kind'] != 'toit' and p['modules'] > 0 for p in pans):
+        return True
+    existants = sum(p['kwc'] or 0 for p in pans if p.get('existant') and p['modules'] > 0)
+    racine = (layout.get('result') or {}).get('kwc')
+    return bool(racine and existants and actuel and actuel - (juste or 0) > existants / 2)
 
 
 def ligne_c(entete, layout):
-    """(C) La ligne du devis dont le kWc que lisait la resynchronisation (``result`` racine, sinon le
-    toit : surfaces au sol oubliées, ou modules des pans « existant » comptés) diffère du kWc des
-    panneaux VENDUS qu'elle lit aujourd'hui (lot 69, critique point 7) ; ``None`` sinon (un toit seul
-    sans pan existant : la même lecture). Pure : aucune requête."""
+    """(C) La ligne du devis dont le kWc que lisait la resynchronisation (``result`` racine, sinon le kWc
+    des pans) diffère du kWc des panneaux VENDUS qu'elle lit aujourd'hui (lot 69, critique point 7) ;
+    ``None`` sinon. Le motif dit la cause : surfaces au sol, ou pans « existant » comptés par la racine ; sinon
+    la racine du document, ou sans elle les pans, portent un autre chiffre que les modules posés.
+    Pure : aucune requête."""
     from apps.calepinage.selectors_devis import kwc_de_la_resynchro
 
     if not isinstance(layout, dict):
@@ -213,7 +244,11 @@ def ligne_c(entete, layout):
     actuel, juste = _kwc(lu['avant']) or None, _kwc(lu['vendu']) or None
     if actuel == juste:
         return None
-    motif = '; '.join(m for m in (MOTIF_C, MOTIF_C_SANS_PRIX, '' if juste else MOTIF_C_KWC_INCONNU) if m)
+    if _surfaces_ou_pans_existants(layout, actuel, juste):
+        cause = MOTIF_C
+    else:
+        cause = MOTIF_C_RACINE if (layout.get('result') or {}).get('kwc') else MOTIF_C_PANS
+    motif = '; '.join(m for m in (cause, MOTIF_C_SANS_PRIX, '' if juste else MOTIF_C_KWC_INCONNU) if m)
     return dict(entete, cas='C', valeur_actuelle_kwh='', valeur_future_kwh='', ecart_kwh='', ecart_pct='',
                 effet_economies='', kwc_actuel=_cellule(actuel), kwc_juste=_cellule(juste), ecart_prix_ttc='',
                 motif=motif)
@@ -233,8 +268,12 @@ def lignes_du_devis(devis_id, calepinage):
     dont la porte met le premier calcul du lead en file. En liste : la version rangée telle quelle, sans relance."""
     from apps.calepinage.selectors_devis import productible_seul
     from apps.calepinage.services.devis_retenu import lecture_de_liste
+    from apps.calepinage.services.temperatures_tmy import temperatures_sans_reseau
+    from apps.parametres.pvgis_profils import sans_reseau
 
-    with productible_seul(), lecture_de_liste():
+    # Lecture de production : PVGIS n'est lu que de ses caches (les deux clients), sans appel ni écriture. Les
+    # températures de repli n'entrent ni dans le P50 rangé ni dans son empreinte : la liste n'en dépend pas.
+    with productible_seul(), lecture_de_liste(), temperatures_sans_reseau(sans_ecriture=True), sans_reseau():
         return _lignes_du_devis(devis_id, calepinage)
 
 
@@ -284,8 +323,9 @@ def _lignes_du_devis(devis_id, calepinage):
 
 class Command(BaseCommand):
     help = ('Lot 69 — liste en CSV (lecture seule) les devis dont la production changerait avec les '
-            'décisions A et B du 21/12/2026, et (C) les devis resynchronisés dont les câbles ont été '
-            'dimensionnés sur le kWc du toit seul.')
+            'décisions A et B du 21/12/2026, et (C) ceux dont le kWc que lisait la resynchronisation (câbles) '
+            'diffère du kWc des panneaux vendus. N\'écrit ni en base ni dans le cache, ne met aucune tâche en file, '
+            'n\'appelle pas PVGIS.')
 
     def add_arguments(self, parser):
         parser.add_argument('--company-id', type=int, required=True, help='Identifiant de la société.')

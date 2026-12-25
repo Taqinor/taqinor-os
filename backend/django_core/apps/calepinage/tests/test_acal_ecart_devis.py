@@ -29,6 +29,7 @@ from html import escape
 from types import SimpleNamespace
 from unittest import mock
 
+from django.core.cache import caches
 from django.core.management import call_command
 from django.db import connection
 from django.test import SimpleTestCase
@@ -211,6 +212,43 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertNotIn(self.client_a.nom, sortie.getvalue() + fin.getvalue())
         self.devis.refresh_from_db()
         self.assertEqual(self.devis.etude_params['production_annuelle'], PRODUCTION_DEVIS)
+
+    def test_lot69_la_liste_n_appelle_aucun_reseau_et_n_ecrit_pas_le_cache(self):
+        """Lot 69 (lecture seule stricte) — sur une base de production, la commande n'ouvre aucune connexion sortante
+        (PVGIS compris), n'écrit rien dans le cache (ni drapeau de panne, ni année type), rien en base et ne met
+        aucune tâche en file. Caches vides : une année type absente reste absente, elle n'est pas demandée."""
+        calepinage = self._calepinage()
+        depose = calepinage.resultat
+        depose['production']['total']['complete'] = False
+        Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
+
+        def avec_le_materiel_de_l_essai(calepinage, **options):
+            return resultat_calepinage(calepinage, **dict(options, materiel=options.get('materiel') or MATERIEL))
+
+        appels, sortie = [], io.StringIO()
+
+        def reseau_interdit(requete, *args, **kwargs):
+            appels.append(getattr(requete, 'full_url', requete))
+            raise OSError('réseau interdit pendant la commande')
+
+        cache = caches['default']
+        cache.clear()
+        with mock.patch('apps.calepinage.services.electrique.resultat_calepinage',
+                        side_effect=avec_le_materiel_de_l_essai), \
+                mock.patch('urllib.request.urlopen', side_effect=reseau_interdit), \
+                mock.patch.object(cache, 'set', wraps=cache.set) as pose, \
+                mock.patch.object(cache, 'add', wraps=cache.add) as ajout, \
+                mock.patch('celery.app.task.Task.apply_async') as tache, \
+                CaptureQueriesContext(connection) as requetes:
+            call_command('lister_devis_deux_productions', company_id=self.company.pk, stdout=sortie,
+                         stderr=io.StringIO())
+        lignes = list(csv.DictReader(io.StringIO(sortie.getvalue())))
+        self.assertEqual([(ligne['cas'], float(ligne['valeur_future_kwh'])) for ligne in lignes], [('A', P50)])
+        # (appels sortants, clés écrites dans le cache)
+        self.assertEqual((appels, [a.args[0] for a in pose.call_args_list + ajout.call_args_list]), ([], []))
+        self.assertEqual([q['sql'] for q in requetes.captured_queries
+                          if q['sql'].split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')], [])
+        tache.assert_not_called()
 
     def test_lot69_liste_des_tables_ombrage_perimees_lecture_seule(self):
         """Lot 69 (ombrage-perime) — ``lister_tables_ombrage_perimees`` liste le calepinage dont un pan porte une table
@@ -1048,13 +1086,14 @@ class ListeDesDevisCasCTest(SimpleTestCase):
 
     def test_toit_et_sol_liste_les_deux_kwc_sans_prix_invente(self):
         from apps.calepinage.management.commands.lister_devis_deux_productions import (
-            COLONNES, MOTIF_C_SANS_PRIX, ligne_c,
+            COLONNES, MOTIF_C, MOTIF_C_SANS_PRIX, ligne_c,
         )
 
         ligne = ligne_c({'devis': 7, 'reference': 'DEV-7'}, copy.deepcopy(self.TOIT_ET_SOL))
         self.assertEqual((ligne['cas'], ligne['kwc_actuel'], ligne['kwc_juste'], ligne['ecart_prix_ttc']),
                          ('C', 6.6, 16.5, ''))
         self.assertIn(MOTIF_C_SANS_PRIX, ligne['motif'])
+        self.assertIn(MOTIF_C, ligne['motif'])
         self.assertTrue(set(ligne) <= set(COLONNES), set(ligne) - set(COLONNES))
 
     def test_acal2147_change_au_rendu_et_resume(self):
@@ -1123,7 +1162,7 @@ class ListeDesDevisCasCTest(SimpleTestCase):
     def test_pan_existant_compte_par_la_racine_est_liste(self):
         """Lot 69 (critique, point 7) — 6,6 kWc vendus + un pan « existant » de 5,5 kWc : la resynchronisation
         lisait 12,1 (``result`` racine), elle lit 6,6 ; le devis est listé, sans surface au sol."""
-        from apps.calepinage.management.commands.lister_devis_deux_productions import ligne_c
+        from apps.calepinage.management.commands.lister_devis_deux_productions import MOTIF_C, ligne_c
 
         existant = {'id': 'z2', 'label': 'Pan est', 'existant': True,
                     'geometry': {'count': 10, 'kwc': 5.5, 'azimuthDeg': 90, 'tiltDeg': 30}}
@@ -1132,6 +1171,59 @@ class ListeDesDevisCasCTest(SimpleTestCase):
                   'result': {'panels': 22, 'kwc': 12.1}}
         ligne = ligne_c({'devis': 7}, layout)
         self.assertEqual((ligne['cas'], ligne['kwc_actuel'], ligne['kwc_juste']), ('C', 12.1, 6.6))
+        self.assertIn(MOTIF_C, ligne['motif'])
+
+    def test_residu_de_la_racine_sans_surface_ni_pan_existant_a_son_motif(self):
+        """La racine ``result.kwc`` porte un autre chiffre que les modules posés (nombre × fiche) sur un toit seul :
+        le devis reste listé, sous SON motif, jamais sous « surfaces au sol non comptées »."""
+        from apps.calepinage.management.commands import lister_devis_deux_productions as commande
+
+        def pan(nom, nb, watt, module=None):
+            geo = {'count': nb, 'kwc': nb * watt / 1000.0, 'azimuthDeg': 180, 'tiltDeg': 15}
+            return {'id': nom, 'label': nom, 'geometry': dict(geo, moduleId=module) if module else geo}
+
+        poses = {  # nom : (zones, kWc racine écrit par l'atelier, kWc vendu calculé à la main)
+            'un pan sans moduleId': ([pan('z1', 8, 720)], 5.76, 5.72),
+            'deux pans dont un sans moduleId': ([pan('z1', 7, 715, 'a'), pan('z2', 5, 720)], 8.605, 8.58),
+        }
+        for nom, (zones, racine, vendu) in poses.items():
+            with self.subTest(pose=nom):
+                layout = {'modules': [{'id': 'a', 'produitId': 1, 'pmaxWc': 715}], 'panelWatt': 715, 'zones': zones,
+                          'result': {'panels': sum(z['geometry']['count'] for z in zones), 'kwc': racine}}
+                ligne = commande.ligne_c({'devis': 7}, layout)
+                self.assertEqual((ligne['cas'], ligne['kwc_actuel'], ligne['kwc_juste']), ('C', racine, vendu))
+                self.assertNotIn('surfaces au sol non comptées', ligne['motif'])
+                self.assertEqual(ligne['motif'], '; '.join((commande.MOTIF_C_RACINE, commande.MOTIF_C_SANS_PRIX)))
+
+    def test_pan_existant_vide_ou_hors_de_la_racine_ne_fait_pas_le_motif_surfaces_ou_existants(self):
+        """Un pan « existant » sans module, ou dont la racine ne compte pas les modules, n'explique aucun écart :
+        le résidu de la racine garde SON motif."""
+        from apps.calepinage.management.commands import lister_devis_deux_productions as commande
+
+        toit = {'id': 'z', 'label': 'z', 'geometry': {'count': 8, 'kwc': 5.76, 'azimuthDeg': 180, 'tiltDeg': 15}}
+        for cas, modules in (('existant vide', 0), ('existant hors de la racine', 10)):
+            with self.subTest(cas=cas):
+                existant = {'id': 'e', 'label': 'e', 'existant': True,
+                            'geometry': {'count': modules, 'kwc': modules * 0.55, 'azimuthDeg': 90, 'tiltDeg': 15}}
+                layout = {'modules': [{'id': 'a', 'produitId': 1, 'pmaxWc': 715}], 'panelWatt': 715,
+                          'zones': [copy.deepcopy(toit), existant], 'result': {'panels': 8, 'kwc': 5.76}}
+                ligne = commande.ligne_c({'devis': 7}, layout)
+                self.assertEqual((ligne['kwc_actuel'], ligne['kwc_juste']), (5.76, 5.72))
+                self.assertEqual(ligne['motif'], '; '.join((commande.MOTIF_C_RACINE, commande.MOTIF_C_SANS_PRIX)))
+
+    def test_sans_puissance_a_la_racine_le_motif_parle_des_pans(self):
+        """Sans ``result.kwc``, ce que lisait la resynchronisation est le kWc écrit sur les pans : le motif ne
+        parle pas d'une racine que le document ne porte pas."""
+        from apps.calepinage.management.commands import lister_devis_deux_productions as commande
+
+        layout = {'modules': [{'id': 'a', 'produitId': 1, 'pmaxWc': 715}], 'panelWatt': 715,
+                  'zones': [{'id': 'z', 'label': 'z',
+                             'geometry': {'count': 8, 'kwc': 5.76, 'azimuthDeg': 180, 'tiltDeg': 15}}],
+                  'result': {'panels': 8}}
+        ligne = commande.ligne_c({'devis': 7}, layout)
+        self.assertEqual((ligne['cas'], ligne['kwc_actuel'], ligne['kwc_juste']), ('C', 5.76, 5.72))
+        self.assertNotIn('puissance écrite à la racine du document différente', ligne['motif'])
+        self.assertEqual(ligne['motif'], '; '.join((commande.MOTIF_C_PANS, commande.MOTIF_C_SANS_PRIX)))
 
 
 class GardeProductionNulleTest(SimpleTestCase):
@@ -1311,6 +1403,44 @@ class GardeProductionNulleTest(SimpleTestCase):
                 tache.delay.assert_not_called()
                 cache.add.assert_not_called()
                 cache.set.assert_not_called()
+
+
+class ListeDesDevisSansReseauTest(SimpleTestCase):
+    """Lot 69 (lecture seule stricte) — tout ce que ``lignes_du_devis`` traverse lit PVGIS du cache SEUL et n'écrit
+    pas le cache : année type, même déjà dans le cache du processus, profils et série horaire. Pur : aucune base."""
+
+    def test_sous_lignes_du_devis_aucun_client_pvgis_n_appelle_ni_n_ecrit(self):
+        from apps.calepinage.management.commands import lister_devis_deux_productions as commande
+        from apps.calepinage.services.temperatures_tmy import temperatures_tmy
+        from apps.calepinage.tests.test_pvgis_serie import TransportEnregistre, charger, client
+        from apps.parametres import pvgis_profils
+
+        transport = TransportEnregistre(charger('tmy_casablanca.json'))
+        pvgis = client(transport)
+        cache = caches['default']
+        cache.clear()
+        self.addCleanup(cache.clear)
+        attendu = temperatures_tmy(33.5, -7.6, client=pvgis)  # année type au cache du processus
+        cache.clear()  # et absente du cache partagé
+        lu = []
+
+        def lecture(devis_id, calepinage):
+            lu.append(temperatures_tmy(33.5, -7.6, client=pvgis))
+            lu.append(temperatures_tmy(31.6, -8.0, client=pvgis))  # point absent
+            lu.append(pvgis_profils.productible_mensuel_live(33.5, -7.6))
+            lu.append(pvgis_profils.serie_horaire_annee_type(33.5, -7.6, angle_deg=20, aspect_deg=0,
+                                                             montage='free'))
+            return []
+
+        with mock.patch.object(commande, '_lignes_du_devis', side_effect=lecture), \
+                mock.patch('urllib.request.urlopen', side_effect=OSError('réseau interdit')) as reseau, \
+                mock.patch.object(cache, 'set', wraps=cache.set) as pose, \
+                mock.patch.object(cache, 'add', wraps=cache.add) as ajout:
+            commande.lignes_du_devis(5, SimpleNamespace(pk=7))
+        # (appels PVGIS du client TMY au-delà de la mise au cache d'avant, urlopen, clés écrites dans le cache)
+        self.assertEqual((len(transport.appels) - 1, reseau.call_count,
+                          [a.args[0] for a in pose.call_args_list + ajout.call_args_list]), (0, 0, []))
+        self.assertEqual(lu, [attendu, None, None, None])
 
 
 class TablesOmbragePerimeesVarianteTest(SimpleTestCase):
