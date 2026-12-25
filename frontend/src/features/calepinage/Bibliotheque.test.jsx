@@ -909,3 +909,20 @@ describe('Lot 69 — lectures en échec de la bibliothèque', () => {
     expect(mocks.marquerModele).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('Lot 69 — catalogue illisible en lecture seule', () => {
+  it('dit l’échec, « Réessayer » relit le catalogue', async () => {
+    mocks.hasPermission.mockReturnValue(false)
+    mocks.getParametres.mockResolvedValue({ data: REGLAGES })
+    mocks.getModeles.mockResolvedValue({ data: MODELES })
+    mocks.getCatalogue.mockReset()
+    mocks.getCatalogue.mockRejectedValueOnce(new Error('500'))
+    mocks.getCatalogue.mockResolvedValue({ data: CATALOGUE })
+    render(<Bibliotheque />)
+    const avis = await screen.findByTestId('acal960-catalogue-erreur')
+    expect(screen.getByTestId('cal-biblio-favoris-liste')).toBeInTheDocument()
+    await userEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('acal960-catalogue-erreur')).toBeNull())
+    expect(mocks.getCatalogue).toHaveBeenCalledTimes(2)
+  })
+})

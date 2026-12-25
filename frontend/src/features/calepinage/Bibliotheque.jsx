@@ -1015,6 +1015,14 @@ export default function Bibliotheque() {
 
         <Section titre="Favoris matériel"
           sousTitre="Modules et onduleurs favoris du catalogue">
+          {/* Lot 69 — le catalogue illisible se dit à tous, lecture seule comprise : sans lui, les favoris n'ont pas de nom. */}
+          {catalogueIndisponible && (peutReglerSociete || clesFavoris.length > 0) && (
+            <AvisLectureEnEchec testId="acal960-catalogue-erreur"
+              message={peutReglerSociete
+                ? 'Le catalogue du matériel n’a pas pu être chargé : les cases ne sont pas proposées.'
+                : 'Le catalogue du matériel n’a pas pu être chargé : les noms des produits ne sont pas affichés.'}
+              onReessayer={() => { setCatalogueIndisponible(false); setEssaiCatalogue((n) => n + 1) }} />
+          )}
           {clesFavoris.length === 0
             ? <ListeVide enfant="Aucun matériel favori réglé pour votre société." />
             : (
@@ -1039,11 +1047,6 @@ export default function Bibliotheque() {
           {/* CALX43 — L'ÉDITION des favoris, même porte `parametres`. */}
           {peutReglerSociete ? (
             <div className="mt-3 space-y-3" data-testid="cal-biblio-favoris-edition">
-              {catalogueIndisponible && (
-                <AvisLectureEnEchec testId="acal960-catalogue-erreur"
-                  message="Le catalogue du matériel n’a pas pu être chargé : les cases ne sont pas proposées."
-                  onReessayer={() => { setCatalogueIndisponible(false); setEssaiCatalogue((n) => n + 1) }} />
-              )}
               {catalogue && CATEGORIES_FAVORIS.map(({ cle, titre, cochable }) => {
                 const lignes = Array.isArray(catalogue[cle]) ? catalogue[cle] : []
                 const connus = new Set(lignes.map((ligne) => ligne.id))
