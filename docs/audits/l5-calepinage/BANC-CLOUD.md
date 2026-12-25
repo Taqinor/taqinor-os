@@ -2181,3 +2181,30 @@ Optionnel : dans Résultats la phrase dit « votre pose » même quand une autre
 - « Générer le devis » inactif quand aucun panneau n'est posé : raison en texte visible et en `title` ; **le serveur refuse aussi** — sur 36 cas, chaque blocage de l'écran correspond à un 409 et aucun 201 n'est bloqué ; un pan vide + un pan plein n'est pas bloqué. Vitest 1 381/1 381, test probant. Deux commits intermédiaires rouges sur le garde de forme (corrigés à la tête, sans contournement) ; titres de tests 502 → 504, aucun perdu.
 
 **Têtes neuves vues à 00 h 55 UTC, juges lancés** : `ci-81` `d850f6ab75`, `cloud9-lenteurs` `0fb06a85ff`, `cloud11-fin-de-liste` `0bcf4d3f6e`, `cloud4b-suite` `4ccbd3c342`, `cloud5b-suite` `930854586f` ; `cloud7b-suite` (`6b1e13cec0`) et `preuves-05-defauts` (`e0c97285aa`) ont encore bougé pendant leur jugement.
+
+## CONTRE-VÉRIFIÉE (Opus) : `lot69/cloud-pose-en-l-corrige` @ `53e3422502` — **NE PEUT PAS être reprise en l'état : deux corrections courtes d'abord** (lane relancée) ; le reste tient, aucun conflit avec `integration-86`
+
+**VU D'UN CLIENT** : sur un toit en L la page 3D dessine chaque panneau dans son sens, sans chevauchement. Il reste des toits en T ou en U dont les panneaux se chevauchent au plan 2D (11 documents sur 192) ou dans la visionneuse de repli (2 sur 192) — deux vues qui ne servent que si la 3D ne démarre pas.
+
+| Mesure | Avant (`fcf16610c8`) | Tête |
+|---|---|---|
+| Page 3D, 192 documents mixtes (0 / 15 / 30°) | 167 documents, 3 145 paires, 139 avec panneaux hors pan | **0 / 0 / 0** |
+| Plan 2D, mêmes 192 | 184 documents, 4 140 paires | 0 si écrit par l'ancien code ; **11 documents, 392 paires** si écrit par la tête |
+| Visionneuse de repli | 167 documents, 3 145 paires | 0 ; **2 documents, 63 paires** si écrit par la tête |
+| Mode libre après gestes (114 documents, 35 mixtes) | mixtes : 35/35 en chevauchement | 0 |
+| Sélecteur en mode libre | écran ≠ document 7/7 | écran = document = relu 25/25, 0 paire |
+
+- **Documents anciens : 584 sur 584 identiques entre `main` et la tête.** Serveur réel : 266 documents libres + ceux du sélecteur, 0 erreur de schéma, comptes égaux. 7 190 tests verts ; contrat 75/75 ; `allerRetourDocument` 58/58 ; gros fichiers inchangés.
+
+**À CORRIGER avant reprise**
+1. **Apporté par `53e3422502`** : en mode libre, après un clic « portrait », la puce « Auto » ne rend plus la pose optimale — 20 toits sur 25 perdent 1 à 10 panneaux (L 20 × 12 à 15° : 58 / 41,76 kWc → 48 / 34,56). Sur `main` et avant, l'écran revenait à l'optimum.
+2. **Trou laissé par `a6d872031d`** : quand toutes les ailes d'un T ou d'un U ont le même sens, le document n'écrit plus `panels[].orient` (17 sur 266) et `modulesGeo.ts::modulesDuDocument` / `proposition.ts::realZonePanels` ne lisent pas `panelOrientation` → mêmes chevauchements qu'avant.
+
+**ARBITRAGE du sélecteur — changement de comportement, à faire entériner par le fondateur (le vérificateur recommande de l'accepter)** : le texte « Vous avez placé N panneaux à la main. Cette action recalcule la disposition et remplacera votre placement. Continuer ? » est le même que sur `main`. Sur `main` la confirmation existait mais les positions étaient GARDÉES sous une étiquette de sens changée (5 documents sur 7 en chevauchement après « paysage », 154 paires) et le compte annoncé était faux 28/28 (51 annoncés pour 43 posés). La tête fait ce que le texte dit : compte juste 100/100, refus = document identique à l'octet (75/75), annuler rend le placement (25/25).
+
+**HÉRITÉS de `main`, trouvés en passant**
+3. **Le plan 2D dessine en PAYSAGE tout document PORTRAIT — 189 documents sur 189 faux et en chevauchement, depuis `89e5b1d3b5` (21/11/2026).** Vues : page client de l'ERP sans 3D, relevé de visite, calage photo. 3D et repli justes. Le remède du point 2 le règle aussi : confié à la lane (mesuré avant / après).
+4. À trancher : inclinaison, est-ouest et marge affichent la même confirmation mais GARDENT les positions → écran ≠ document, chevauchements jusque sur la planche (est-ouest : 12 documents sur 13 ; `main` : 4/4).
+5. 2 documents libres sur 25 changent d'azimut et de famille à la réouverture (36 et 19 paires), identique sur `main`.
+
+Non vérifié : navigateur et WebGL réels, PDF rendu.
