@@ -34,11 +34,11 @@ def _avec_ses_lignes(devis):
 def _batterie_choisie(devis):
     """MAJEUR1f — la batterie est-elle choisie dans la pose, sinon sur la fiche ? Le calepinage du devis, sinon celui
     du lead : ce que lit l'aperçu de l'écran (``service.apercu_conception``)."""
-    from apps.calepinage.selectors import calepinage_du_devis
+    from apps.ventes.conception.porte_calepinage import calepinage_lie_au_devis
     from apps.ventes.conception.pose_de_l_apercu import calepinage_lu
     from apps.ventes.domain.geometrie import batterie_choisie
 
-    lu = calepinage_lu(devis.lead, devis.company, calepinage_du_devis(devis.pk, devis.company))
+    lu = calepinage_lu(devis.lead, devis.company, calepinage_lie_au_devis(devis.pk, devis.company))
     return batterie_choisie(getattr(lu, 'roof_layout', None), devis.lead)
 
 
