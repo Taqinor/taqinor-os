@@ -16,13 +16,14 @@ import math
 from core.electrique.types import fr
 
 #: Tension assignée de l'appareillage DC courant — celle que le moteur a
-#: toujours écrite sur F1, PDC1 et QDC1.
+#: toujours écrite sur F1, PDC1 et QDC1 (convention du moteur).
 TENSION_ORGANE_DC_V = 1000.0
 #: Tension assignée DC du câble H1Z2Z2-K (EN 50618 : 1,5 kV DC entre pôles).
 TENSION_CABLE_DC_V = 1500.0
 
 SECTIONNEUR, PARAFOUDRE, FUSIBLE = "sectionneur", "parafoudre", "fusible"
 CABLE = "câble solaire"
+#: Convention de calcul : marge d'arrondi flottant, pas un seuil électrique.
 _TOLERANCE = 1e-6
 
 
