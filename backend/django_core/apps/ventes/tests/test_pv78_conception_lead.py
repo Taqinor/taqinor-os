@@ -12,6 +12,9 @@ Run :
     DB_NAME=erp_ventes python manage.py test \
         apps.ventes.tests.test_pv78_conception_lead -v 2
 """
+import json
+import os
+import re
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
