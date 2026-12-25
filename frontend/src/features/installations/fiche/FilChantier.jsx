@@ -178,9 +178,9 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
         <Puces style={styles.puces} aria-label={onPastille ? 'Aller au détail du chantier' : undefined}>
           <Puce code="materiel" libelle="Matériel" couleur={recu === attendu ? 'var(--ch-ok)' : 'var(--ch-or-texte)'} {...puce}
                 nombre={materiel} />
-          {/* Le compteur servi ne compte que les photos du chantier, pas celles des interventions
-              (« Photos pour le client », juste dessous) : « 0 » au-dessus d'elles serait faux. */}
-          <Puce code="photos" libelle="Photos" couleur="var(--ch-texte-3)" nombre={compteurs.photos > 0 ? compteurs.photos : null} {...puce} />
+          {/* Le compteur servi compte aussi les photos des interventions (« Photos pour le client »,
+              juste dessous) : « 0 » veut dire aucune, comme pour les documents. */}
+          <Puce code="photos" libelle="Photos" couleur="var(--ch-texte-3)" nombre={Number.isInteger(compteurs.photos) ? compteurs.photos : null} {...puce} />
           <Puce code="documents" libelle="Documents" couleur="var(--ch-texte-3)" nombre={Number.isInteger(compteurs.documents) ? compteurs.documents : null} {...puce} />
           <Puce code="plan" libelle="Plan de pose" {...puce} />
           <Puce code="detail" libelle="Tout le détail" {...puce} />
