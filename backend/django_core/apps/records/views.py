@@ -10,7 +10,6 @@ from datetime import timedelta
 
 from django.db import models
 from django.http import Http404, HttpResponse
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -1264,7 +1263,7 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
         from apps.installations.selectors_sons import piece_est_un_son_reserve
         att = self.get_object()  # déjà borné à la société par get_queryset
         if piece_est_un_son_reserve(att.pk, request.user):
-            get_object_or_404(Attachment.objects.none())
+            raise Http404
         data, err = fetch_attachment(att.file_key)
         if err:
             return Response({'detail': err}, status=status.HTTP_404_NOT_FOUND)

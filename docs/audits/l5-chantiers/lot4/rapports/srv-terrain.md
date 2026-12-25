@@ -13,6 +13,13 @@ Branche `lane/l5ch4-srv-terrain`, tirée de `origin/dev-l5-chantiers-lot3` (e6b4
 - Conflit de fusion dans `installations/tests_montants_reserves.py` (deux séries de tests ajoutées au même endroit) : résolu en gardant les deux côtés ; `py_compile` et `flake8` verts.
 - Constat DÉJÀ PRÉSENT sur la base reçue, pas de ce lot : `check_forme_code` rouge sur `documents/tests/test_contrats_api.py` (2 001 lignes, +17 lignes logiques nettes). Non corrigé ici.
 
-## Points 1 à 6
+## Point 2 — le son d'un mémo réservé : route générique et import dans la GED — FAIT (tests en base non lancés ici)
+
+- **Route `records/attachments/<id>/download/`** : elle lit la règle unique `installations/field_services.py::son_reserve` par le module neuf `installations/selectors_sons.py::piece_est_un_son_reserve` (import local, `lint-imports` 22 gardés, 0 cassé). Son réservé pour ce compte → le 404 d'une pièce inexistante, avant toute lecture du stockage. Qui voit les montants, et l'auteur du mémo, l'obtiennent toujours ; aucune requête de plus pour le bureau.
+- **CHOIX (import GED)** : `migrate_attachments_to_ged` SAUTE le son d'un mémo réservé et l'annonce à part (« sons de mémos réservés au bureau, non importés : N »). Raison : la commande n'a qu'un dossier d'arrivée ordinaire ; un dossier réservé aurait demandé d'en créer un et d'en régler les droits. Aucun marqueur posé : la pièce s'importe si le mémo cesse d'être réservé.
+- Tests par la route : `tests_montants_reserves…test_telechargement_generique_du_son_reserve_404_sans_le_droit_des_prix` ; test de la commande dans `ged/tests/test_wir73_beat_task.py` (`ged/tests/test_ged.py` est un mur).
+- **RESTES, non traités (hors de la demande) :** (a) un son réservé DÉJÀ importé dans la GED y reste, de même qu'un son importé avant que son texte ne reçoive un montant ; (b) dans `records`, la liste, la fiche et la SUPPRESSION d'une pièce ne lisent pas la règle : un compte `roles_gerer` sans les prix voit encore le nom et la taille du fichier et, d'après le code, peut le supprimer ; (c) le journal de la tâche planifiée `ged/tasks.py` n'affiche pas le nouveau compteur.
+
+## Points 1, 3, 4, 5, 6
 
 En cours — sections ajoutées au fil des commits.
