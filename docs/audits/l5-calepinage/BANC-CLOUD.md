@@ -2979,3 +2979,22 @@ Non vérifié : ce qui est déployé ; justesse du golden C&I réécrit ; vrai t
 - Fixation → devis : non (la structure se compte au nombre de panneaux, `ventes/domain/composition.py:360-377` ; lecture du code).
 - `planche.py` 1 991 → 1 995. vitest 1 748/1 748 (82 fichiers), 75/75, 58/58 ; Django 639 dont 3 rouges dus à une assertion de la lane, corrigée (37/37 rejoués) ; flake8, imports 22, 4 gardes.
 - **Connexions vers PVGIS élucidées** : la lane a lancé une suite Django SANS la coupure du proxy ; 2 tentatives refusées (403), rien n'est passé. Les tests Django tentent donc PVGIS quand le réseau n'est pas coupé : consigne ajoutée aux deux briefs du banc (coupure avant `manage.py test` aussi). Même cause probable pour les deux signalements précédents.
+
+## CONTRE-VÉRIFIÉE (Opus) : `lot69/cloud-comparer-poses` @ `453d92d413` — **PEUT ÊTRE REPRISE** (aucun constat bloquant ; aucun conflit avec `main` `29793b5c2c` ni `integration-86`)
+
+**CHIFFRE ENREGISTRÉ / VU D'UN CLIENT** : sur 300 clics de ligne de « Comparer les poses » rejoués par version, **aucun chiffre d'une autre pose, ni à l'écran ni dans le document** (`result.annualKwh`). À la base `92d178035f`, **89 clics sur 100 écrivaient au document le kWh d'une autre pose**.
+
+| Faux, avant → après (7 toits × 3 sources) | Document kWh | Total production et économie | Total kWc et nombre |
+|---|---|---|---|
+| autre plan, même nombre (34 clics) | 34 → 0 | 34 → 0 | 0 → 0 |
+| autre plan, autre nombre (41) | 41 → 0 | 41 → 0 (« — ») | 41 → 0 |
+| même plan, autre nombre (14) | 14 → 0 | 14 → 0 (« — ») | 14 → 0 |
+| sa propre ligne (11) | 0 → 0 | 0 → 0 | 0 → 0 |
+
+- Fuites d'état (2 pans, annuler / rétablir, besoin, facture, réouverture ; 93 états) : kWh de pan étranger à sa géométrie **58 → 0** ; **`main` `29793b5c2c` en a 58 aussi**.
+- Sans clic : document identique 360 états sur 360 (36 toits). 14 écrans changent, à raison (toits tournés à 8° ou 340° avec Est-Ouest servi : la base refusait sa propre pose).
+- Ce chiffre va loin (lu, non exécuté) : `production_annuelle` de l'étude, le suivi de production, `totaux_publics` montré au client.
+- ACAL1418 : le test n'est pas modifié ; c'est le produit qui porte un cas spécial (`affichageErp.ts:252`), inatteignable en vrai d'après lecture.
+- Tests neufs : 5 rouges sur 6 à la base ; 3 mutations rouges ; 0 `expect(` retiré. vitest 848/848, `check`, `build`, 4 gardes. Fichiers ≥ 2 000 lignes inchangés.
+- **À trancher, hérités de `main` et non aggravés** : (1) après un nouveau chiffrage servi, le document garde le chiffre local jusqu'au rendu suivant (8 701 au document, 8 919 à l'écran ; 14 cas sur 14) ; (2) la ligne Est-Ouest du tableau dit 7 745, la carte et le document 7 347 — le tableau omet l'écrêtage DC/AC (`estimatorBrainCommun.ts:170`).
+- Non vérifié : Django non exécuté ; navigateur réel (jsdom seulement). La branche part de `cloud-restes-89-propre` `92d178035f`, elle-même non contre-vérifiée.
