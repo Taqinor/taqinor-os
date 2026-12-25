@@ -257,9 +257,12 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     expect(panneaux()).toBe('6')
     await retaper('5000')
     await solder(echoue(DELAI))
+    // Après fusion de main : « Recalculer » sur un DÉLAI dépassé relit d'abord (clic retenu) ; un nouveau délai est dit.
     await clic(recalculer())
     expect(compose).not.toHaveBeenCalled()
-    expect(texte()).toContain("Le moteur n'a pas pu chiffrer de recommandation")
+    await solder(echoue(DELAI))
+    expect(compose).not.toHaveBeenCalled()
+    expect(recalculer().parentElement.textContent).toContain('plus de temps que prévu')
     expect(pasAJour()).not.toBeNull()
     await clic(boutons().find((b) => /Appliquer cette taille/.test(b.textContent)))
     expect(compose).not.toHaveBeenCalled()
@@ -268,8 +271,8 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     await clic(carte())
     await clic(recalculer())
     expect(compose).not.toHaveBeenCalled()
+    // La réponse fraîche applique le clic retenu, une seule fois, à la nouvelle taille.
     await solder(rend(10, 12))
-    await clic(recalculer())
     expect(compose).toHaveBeenCalledTimes(1)
     expect(compose.mock.calls[0][0].dimensionnement_avec.nb_panneaux).toBe(12)
   }, 90000)
