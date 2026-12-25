@@ -5105,3 +5105,52 @@ Points que le banc fait casser :
 5. Historique : la lane a refait sa dernière fusion (non poussée) parce qu'elle manquait des lignes de signature : vérifier
    que la branche distante n'a subi aucune réécriture.
 Non vérifié par la lane : l'écran (champ « Ville »), la CI.
+
+## Contre-vérification Opus : `lot69/cloud-lien-suivi-client` @ `a475c8d499`
+
+**Verdict : PEUT ENTRER dans `main` `c53c5a64fc` (fusion sans conflit, aucun défaut bloquant).** La fuite est reproduite
+avec les fichiers de `main` (page du nouveau client B en 200, devis et reçu de l'ancien client A en 200 / 200, avec nom et
+montants) ; avec la branche : 404 / 404. Une lane corrige deux restes sur `lot69/cloud-lien-suivi-client-2` (pas encore
+rendue) : l'orchestrateur peut prendre la tête jugée maintenant, ou attendre la -2.
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| Périmètre et règles | VRAI | 6 fichiers, +105 / −17 ; flake8 0 ; lint-imports 22 / 0 ; 3 gardes OK ; aucune migration ; les deux tests modifiés ajoutent seulement `client_id=None` à de faux chantiers |
+| La fuite | VRAI pour le devis et le reçu | A → B : page 200, documents vides, 404 / 404 ; retour à A : 200 / 200 ; V2 au nom de B acceptée : devis de B 200, reçu 404 puis 200 après son propre acompte ; fusion de fiches : 200 / 200 ; client d'une autre société : refusé (409) |
+| Autres chemins | VRAI | trois appels en tout, tous passent le client du chantier |
+| Client légitime | VRAI, sauf un cas | 30 chantiers sur 30 : page, devis et reçu en 200 |
+| Tests | VRAI | 171 / 171 ; sondes 11 / 11 ; 13 autres modules : 247 verts ; deux mutations rouges (la liste des « 104 » de la lane n'a pas pu être reproduite : elle n'est écrite nulle part) |
+| `main` | inchangé | `c53c5a64fc` |
+| Défaut 2 (technicien et prix) | toujours là | un Technicien sans droit de voir les prix obtient le lien (200), qui ouvre le devis chiffré (200) |
+
+**Ce qui sort encore de A sous B (aucun ne bloque ; tous déjà présents sur `main`, sauf le n° 5)**
+
+1. Le compte rendu d'intervention signé par A : la page de B le liste et l'ouvre ; le PDF porte B en tête et la signature
+   de A (`installations/suivi_client.py::_comptes_rendus`, `installations/selectors.py::intervention_rapport_public_payload`).
+   → lane en cours.
+2. Le reçu de B affiche un « reste dû » qui déduit l'acompte versé par A (33 640 DH au lieu de 50 200) : B peut donc en
+   déduire ce que A a payé. → à trancher (ci-dessous).
+3. Une V2 acceptée le 24/12 s'affiche « Devis accepté » au 20/11, date de signature de A.
+4. B est salué avec la civilité de A ; si B n'a pas de téléphone, le bouton WhatsApp du bureau vise le numéro de A.
+5. **Introduit par la branche** : quand l'acompte est facturé à un organisme payeur (échéancier personnalisé, cas rare),
+   le client légitime garde son devis mais perd son reçu (`ventes/selectors_portail.py::_premier_acompte`). → lane en cours.
+
+**Pour l'orchestrateur, à la fusion suivante** : `lane/l5ch4b-page-client` (`0e846235b3`) entre en conflit sur
+`_premier_acompte` : il faudra y garder la comparaison du client de la facture à celui du devis, sinon le reçu de A peut
+ressortir.
+
+**À trancher par le fondateur**
+
+1. **Le lien ne change pas avec le client** : l'ancien client, qui a gardé son lien, voit le nom du nouveau puis, après
+   réémission, son devis et son reçu avec les prix. Aucun moyen de couper ou de renouveler un lien n'existe. Le
+   vérificateur recommande de renouveler le lien à chaque changement de client : c'est la même fuite dans l'autre sens.
+2. L'acompte de l'ancien client est-il acquis au nouveau ? Sinon le « reste dû » du nouveau est faux.
+3. Technicien et prix : aucune des cinq options n'est à moitié construite ; une brique existe (le droit
+   `voit_montants_vente` masque déjà ces adresses dans l'aperçu du bureau, pas dans `views/intervention.py::lien_client`).
+4. Une V2 acceptée au nom de B sans changer le client du chantier : la page reste au nom de A, sans document ; rien ne
+   fuit, mais B n'a rien, et seul le Directeur peut corriger sur un chantier clôturé.
+
+Optionnel : un chantier vidé de son client (par l'API seulement, Administrateur ou Directeur) laisse encore ouvrir le
+devis et le reçu de A ; dès que B est posé : 404 / 404.
+Non vérifié : la suite complète, la CI, le rendu dans un navigateur ; pour le devis signé en ligne, la copie figée a été
+posée par la sonde.
