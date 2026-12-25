@@ -1552,9 +1552,10 @@ def _bandeau_svg(titre, sous_titre, lignes, geometrie,
                         '</text>' % (_n(x), _n(y), NOIR))
         y += 5.0
         for ligne in orientations:  # P1 — repliée aux mots : les deux versants d'une pose est-ouest sortaient
-            for rang, morceau in enumerate(_lignes_du_bandeau(ligne)):
+            for rang, morceau in enumerate(_lignes_du_bandeau(ligne.replace('inclinaison ', 'inclinaison\xa0'))):
                 morceaux.append('<text x="%s" y="%s" font-size="3.2" fill="%s">%s'
-                                '</text>' % (_n(x + (2.0 if rang else 0.0)), _n(y), NOIR, escape(morceau)))
+                                '</text>' % (_n(x + (2.0 if rang else 0.0)), _n(y), NOIR,
+                                             escape(morceau.replace('\xa0', ' '))))
                 y += 4.4
         y += 3.0
 
