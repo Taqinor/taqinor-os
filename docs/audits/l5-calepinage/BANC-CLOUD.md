@@ -3877,3 +3877,35 @@ agricole à simulation incomplète sort en A « aucune production lisible » ; u
 
 **Non vérifié** : validité cryptographique de la signature du commit ; comportement avec PVGIS joignable ou un vrai Redis ;
 justesse du cas B (hors delta) ; données réelles. Sondes : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv41-out/`.
+
+## Lane rendue : `lot69/cloud-chiffres-lecture-seule` @ `bdf2e44c7f` (commande de liste strictement en lecture)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS. Ne pas reprendre, et ne pas jouer la commande en
+production, avant le verdict.** 5 commits posés sur `94bba4bb74` (`lot69/cloud-chiffres-sur-main`, PEUT ENTRER) :
+`7ba0fb53b6`, `f0a697d89d`, `12eab62e1a`, `c355fdabea`, `bdf2e44c7f`.
+
+Ce que la lane annonce (pas encore revérifié par le banc) :
+
+- Jouer `lister_devis_deux_productions` n'appelle plus PVGIS (elle ne lit que ses caches), n'écrit ni en base ni dans le
+  cache, ne met aucune tâche en file. Remède : les contextes hors ligne qui existaient déjà
+  (`temperatures_sans_reseau(sans_ecriture=True)`, `pvgis_profils.sans_reseau()`) ; aucun fichier interdit touché.
+- Chemin par lequel la commande arrivait à PVGIS (lignes sur `94bba4bb74`) : commande `:253/:274` →
+  `selectors_devis.py:207/:231/:146/:188` → `services/electrique.py:2105/:4117/:1744` → `pret_a_envoyer.py:94` →
+  `electrique.py:1376/:368/:325/:255` → `temperatures_tmy.py:153/:196` → `pvgis_serie.py:905/:651/:668/:530` (urllib) ;
+  écriture de cache `pvgis_serie.py:911/:504` → `core/cache.py:66`.
+- Tests rouges avant correction (URL `…/api/v5_3/tmy?…` appelée, clé de panne écrite), verts après.
+- CSV sur 76 devis : identique octet pour octet avant et après la coupure de PVGIS ; après correction des deux causes de
+  motif faux, seule la colonne `motif` change (16 lignes par mode). Aucun chiffre ne change.
+- Seuil du cas C nommé : `DECIMALES_KWC_CAS_C = 3`, valeur inchangée.
+- Tests : `test_acal_ecart_devis` 63 OK (59 avant) ; `test_pvuni…` + `test_pv18_sync_layout` 106 OK ; température / PVGIS
+  (6 modules) 123 OK ; `acal_dryrun*` 86 OK ; flake8, lint-imports 22/0, forme, placement : OK.
+
+Ce que la lane avoue, donné à casser :
+
+1. Le cache n'est verrouillé que sur les chemins traversés ; aucun garde global ne l'impose.
+2. Les autres services de `pvgis_serie` (seriescalc) et `pvgis.py::fetch_productible` n'ont pas d'interrupteur hors ligne
+   (non atteints dans sa trace).
+3. Un verdict électrique `production_nulle` pourrait en théorie différer sans températures (pas observé).
+4. « Pan existant compté » repose sur une heuristique (plus de la moitié de la puissance des pans existants).
+5. Hors de ses fichiers : `docs/audits/l5-calepinage/CLOUD7-LEVEES.md` l. 51-52 est périmé pour cette commande ;
+   `lister_tables_ombrage_perimees` a probablement le même défaut (non vérifié).
