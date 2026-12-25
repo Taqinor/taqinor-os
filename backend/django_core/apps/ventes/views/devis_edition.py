@@ -191,8 +191,8 @@ def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True,
         raise ConflitEtat({'is_active': 'Devis accepté : il ne se désactive '
                                         'pas — révisez-le.'})
     from ..domain.modifiabilite import (
-        ENTETE, marquer_refus_edition, passe_outre_edition, phrase_du_refus,
-        verdict)
+        ENTETE, effet_edition_passe_outre, marquer_refus_edition,
+        passe_outre_edition, phrase_du_refus, verdict)
     if not verdict(instance, ENTETE)['modifiable']:
         nouveau_is_active = validated_data.get(
             'is_active', instance.is_active)
@@ -208,8 +208,20 @@ def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True,
             corps = {'statut': phrase_du_refus(instance, (
                 'Devis figé — révisez-le (reviser) pour le modifier.'))}
             if request is not None:
-                corps = marquer_refus_edition(corps, instance, request)
+                corps = marquer_refus_edition(
+                    corps, instance, request,
+                    effet=effet_edition_passe_outre(instance, validated_data))
             raise ConflitEtat(corps)
+    if (instance.statut == 'accepte' and 'echeancier' in validated_data
+            and (validated_data['echeancier'] or []) != (instance.echeancier or [])):
+        # APOD33 — l'en-tête ne contourne pas la règle des tranches facturées.
+        from ..domain.modifiabilite import EcheancierRefuse, controler_echeancier_vente
+        try:
+            controler_echeancier_vente(
+                instance, validated_data['echeancier'], passe_outre=True)
+        except EcheancierRefuse as exc:
+            erreur = ConflitEtat if exc.status == 409 else ValidationError
+            raise erreur(exc.corps())
     company = getattr(user, 'company', None)
     if company is not None:
         lead = validated_data.get('lead')
@@ -749,7 +761,10 @@ class DevisEditionActionsMixin:
         # seulement) ; trace posée en fin de geste si l'en-tête ou la note
         # visibles ont changé.
         from ..domain.modifiabilite import (
-            debut_de_geste_devis, fin_de_geste_devis)
+            debut_de_geste_devis, fin_de_geste_devis,
+            noter_geste_sans_changement)
+        noter_geste_sans_changement(serializer.instance, serializer.instance,
+                                    serializer.validated_data, self.request)
         avant_geste = debut_de_geste_devis(
             serializer.instance, self.request.user)
         # ADEV26 — décidé AVANT l'écriture (l'instance porte encore la base).

@@ -145,6 +145,58 @@ class RejeuDroitsTour7Tests(TestCase):
                              (False, MOTIF_CONTACT_REFUSE), nom)
         self.assertIsNone(self._fiche('Technicien')['client_site']['telephone'])
 
+    # ── ACHT1923 — l'opposition suit la personne, pas la fiche du chantier ─
+    def _refus(self, **champs):
+        """``(peut_appeler, motif, téléphone)`` servis au Technicien, après
+        ``champs`` posés sur le chantier."""
+        Installation.objects.filter(pk=self.inst.pk).update(**champs)
+        site = self._fiche('Technicien')['client_site']
+        return site['peut_appeler'], site['motif'], site['telephone']
+
+    def test_opposition_d_un_autre_lead_du_meme_client_suivie(self):
+        """ROUGE sans la correction : seul le lead du chantier était lu. Ni
+        numéro ni lien, le motif est dit, chantier né d'un autre lead ou sans
+        lead. Mutant : lire les oppositions sans la société ⇒ échec."""
+        from apps.crm.selectors import MOTIF_CONTACT_REFUSE
+        from apps.installations.whatsapp_client import _lien_ou_motif
+        ailleurs = Company.objects.create(slug='rejeu-t7-opp', nom='Ailleurs')
+        Lead.objects.create(company=ailleurs, nom='Voisine', telephone='0612345678',
+                            ne_plus_contacter=True)
+        self.assertEqual(self._refus(), (True, None, '0612345678'))
+        self.assertEqual(self._refus(lead=None), (True, None, '0612345678'))
+        autre = Lead.objects.create(company=self.company, nom='Opposée bis', telephone='0699999999',
+                                    client=self.client_fiche)
+        Lead.objects.filter(pk=autre.pk).update(ne_plus_contacter=True)
+        for lead in (self.lead, None):
+            self.assertEqual(self._refus(lead=lead), (False, MOTIF_CONTACT_REFUSE, None))
+            inst = Installation.objects.get(pk=self.inst.pk)
+            self.assertEqual(_lien_ou_motif(inst, 'Bonjour'), (None, MOTIF_CONTACT_REFUSE))
+
+    def test_opposition_du_meme_numero_ecrit_autrement_suivie(self):
+        """Un lead opposé SANS lien avec le client, au même numéro (celui du
+        client, puis celui du contact sur site) écrit en international.
+        Mutant : comparer les numéros tels quels ⇒ échec."""
+        from apps.crm.selectors import MOTIF_CONTACT_REFUSE
+        refus = (False, MOTIF_CONTACT_REFUSE, None)
+        Lead.objects.create(company=self.company, nom='Inconnue', telephone='+212 6 12 34 56 78',
+                            ne_plus_contacter=True)
+        self.assertEqual(self._refus(lead=None), refus)
+        Client.objects.filter(pk=self.client_fiche.pk).update(telephone='0611111111')
+        self.assertEqual(self._refus(), (True, None, '0611111111'))
+        self.assertEqual(self._refus(contact_site_telephone='06 12 34 56 78'), refus)
+
+    def test_liste_de_chantiers_juges_en_deux_requetes(self):
+        """Mutant : une lecture des oppositions par chantier ⇒ échec."""
+        from apps.crm.selectors import partager_oppositions, peut_contacter
+        for n in range(4):
+            Installation.objects.create(
+                company=self.company, reference=f'CHT-T7-{n}', client=self.client_fiche)
+        chantiers = list(Installation.objects.filter(
+            company=self.company).select_related('client', 'lead'))
+        partager_oppositions(chantiers)
+        with self.assertNumQueries(2):
+            self.assertEqual([peut_contacter(c) for c in chantiers], [True] * 5)
+
     # ── RF-4 — le droit servi est celui de la route de la confirmation ────
     def test_droit_de_lire_la_confirmation_egal_a_la_route(self):
         """Mutant : servir ``True`` à tous ⇒ échec pour l'Admin Ventes."""

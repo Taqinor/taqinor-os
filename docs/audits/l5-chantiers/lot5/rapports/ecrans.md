@@ -63,3 +63,41 @@ Les autres tâches APOD et ACHT19xx ouvertes sont déjà construites (preuve en 
 ## Question au fondateur, sans réponse
 
 « Appeler » et « WhatsApp » doivent-ils être désactivés aussi sur les fiches prospects des clients opposés ? (D-CHL5-61, ACHT1969 : rien n'est construit.)
+
+## Tâches jamais construites, serveur compris (seconde partie du 25/12/2026)
+
+Tests Django : écrits, **non joués** ici (aucune base de test permise), la CI les joue. Les seuls joués sont dits.
+
+| Tâche | Commit | Ce qui change | Tests | Reste |
+|---|---|---|---|---|
+| APOD61 | d5b7e9d388 | Une facture dont un avoir a remis du matériel en stock ne se supprime plus, pour personne | 1 écrit | preuve en direct |
+| APOD65 | 555f8b7e22 | Facture transmise à la DGI ou société aux factures immuables : suppression fermée à tous | 1 écrit | preuve en direct |
+| APOD62 | de5d0598f4 | Paiement par lien en ligne ou débit de mandat : suppression de la facture fermée | 1 écrit | preuve en direct |
+| APOD66 | 3231ee3dfc | L'annonce et le journal disent tout ce qui part avec la facture (68 lignes nettes, plafond 40) | 1 écrit | preuve en direct |
+| APOD68 | 20e9d55776 | Remise clôturée : le refus dit ce qui reste possible | 1 écrit | preuve en direct |
+| APOD63 | 301c0d1fd8 | « Émettre » refuse un total passé sous le déjà payé, avec les deux montants | 3 joués sans base, 1 écrit | preuve en direct |
+| APOD64 | aeae748157 | Le stock d'une facture émise puis remise en brouillon est rendu | 2 écrits | preuve en direct |
+| APOD67 | 8655453993 | Supprimer une facture gelée exige le droit d'encaissement | 2 écrits | preuve en direct |
+| APOD69 | dbf7c4a4bc | Copie figée de la facture envoyée avant la remise en brouillon ; stockage en panne : 409, rien n'est modifié | 3 joués sans base, 2 écrits | aucun écran ne télécharge encore la copie |
+| APOD31 | d9a00709f2, 93cc13f340 | Version acceptée gardée avant la première modification, modification datée ; la reprise du lead la date aussi, une copie n'en hérite pas | 2 écrits | golden `split_dm_hist` recapturé (Python 3.11), un seul symbole changé |
+| APOD37 | e08dda37f6 | Trace du passe-outre d'échéancier dans la transaction du geste | 1 écrit | preuve en direct |
+| APOD35 | d6adfe4a37 | Un passe-outre qui ne change rien ne laisse aucune trace | 1 écrit | preuve en direct |
+| APOD34 | 8825d6c36b | L'effet nomme le bon de commande et les factures qui gardent l'ancien client | 1 écrit | preuve en direct |
+| APOD40 | 73c9cd8781 | Supprimer un devis accepté annonce la commission restant due | 1 écrit | preuve en direct |
+| APOD30 | 9105e354bc | Les livraisons partielles suivent leur ligne ; retirer une ligne livrée : 409 | 1 écrit | `resynchronisation.reconcilier` supprime des lignes sans ce contrôle |
+| APOD33 | aca52d129a | Un PATCH d'en-tête ne change plus une tranche facturée | 1 écrit | `somme_invalide` rend 400 ici, 409 sur la route dédiée |
+| APOD36 | d2c0e7e707 | Un numéro de facture supprimé n'est jamais redonné | 1 écrit | les numéros supprimés avant ne sont pas connus |
+| APOD39 | de9d45b939 | /admin refuse la suppression que l'API refuse | 1 écrit | preuve en direct |
+| APOD38 | 7d567a40b0 | `gel_par_statut` servi par le devis et lu par l'écran | 5 fichiers d'écran verts | **`docs/openapi-schema.yml` à régénérer** |
+| APOD75 | 94866c37c0 | L'annonce dit « laissera un trou », plus jamais « repris », pour une facture | 1 réécrit | preuve en direct |
+| ACHT1923 | 0a0e4e9f4c | L'opposition au contact suit la personne, pas la seule fiche du chantier ; une lecture par liste | 3 écrits | l'automatisation fait jusqu'à 2 lectures de plus par action |
+| ACHT1928 | 43776cd86a | Export et recherche des tickets ne révèlent plus un montant | 2 joués sans base, 2 écrits | la recherche globale (`apps/reporting/search.py`) lit encore le texte brut |
+| ACHT1934 | 5fe08fff85, 8dcfe7163e | La note du lead né d'un ticket ne porte plus de montant | 1 écrit | preuve en direct |
+| ACHT1921 | 03b7743aee | Jetons des pages publiques de chantier masqués dans les journaux nginx | rouge puis vert, 36 joués | `backend/caddy/Caddyfile` et `frontend/nginx.conf` les écrivent encore en clair ; `nginx -t` non joué |
+
+Décisions du 25/12 « inchangé » : ACHT1941, 1942, 1948, 1954, 1962 et 1975 sont sorties de GATED avec la réponse.
+
+**ACHT1947 / D-CHL5-47, contradiction à trancher.** La réponse au registre est « Non : au portail avec compte (aujourd'hui) ». Or
+le code sert déjà, depuis e9f6cc0b61 (25/12, 00 h 33, « Décision du fondateur : le lien suffit, sans code »), le devis
+accepté et le reçu d'acompte sur le lien de suivi, sans compte (`tests_suivi_client.py::test_devis_signe_et_recu_ouverts_par_le_jeton_de_la_page`).
+Rien n'est changé tant que Reda n'a pas dit laquelle des deux réponses vaut ; la tâche reste ouverte.

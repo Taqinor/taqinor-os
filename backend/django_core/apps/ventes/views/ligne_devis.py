@@ -280,10 +280,14 @@ class LigneDevisViewSet(SansMontantsVenteMixin, CompanyScopedModelViewSet):
 
     def perform_update(self, serializer):
         from ..domain.modifiabilite import (
-            debut_de_geste_devis, fin_de_geste_devis)
+            debut_de_geste_devis, fin_de_geste_devis,
+            noter_geste_sans_changement)
         self._check_tenant(serializer)
         self._check_devis_inchange(serializer)
         self._check_devis_not_frozen(serializer.instance.devis)
+        noter_geste_sans_changement(
+            serializer.instance.devis, serializer.instance,
+            serializer.validated_data, self.request)
         avant_geste = debut_de_geste_devis(
             serializer.instance.devis, self.request.user)
         comptes_avant = _comptes_avant(serializer.instance.devis)

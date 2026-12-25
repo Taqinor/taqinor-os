@@ -568,7 +568,7 @@ describe('QJR548 — « Appliquer au devis » recharge l\'écran, et dit avant l
     const onDevisRecompose = vi.fn()
     renderSection({
       modifiable: false, raisonNonModifiable: 'Devis accepté : révisez-le',
-      devis: { statut: 'accepte', is_active: true }, estDirecteur: true, onDevisRecompose,
+      devis: { statut: 'accepte', is_active: true, gel_par_statut: true }, estDirecteur: true, onDevisRecompose,
     })
     await waitFor(() => screen.getByTestId('offres-tailles-cartes'))
     const carte = await plusUnPanneau(user)

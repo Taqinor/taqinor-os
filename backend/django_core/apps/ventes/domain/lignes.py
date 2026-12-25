@@ -1145,6 +1145,43 @@ def _borner_ligne(qte, pu, remise):
         raise ValidationError({'remise': [erreur['remise']]})
 
 
+def _refus_ligne_livree(ligne):
+    """APOD30 — 409 ``livraison_enregistree``, fermé à tous."""
+    from core.conflit_etat import ConflitEtat
+    return ConflitEtat({'code': 'livraison_enregistree', 'detail': (
+        '« %s » a déjà été livré au moins en partie : cette ligne ne peut pas '
+        'être retirée du devis.') % ligne.designation})
+
+
+def _livraisons_a_garder(devis, lignes_in):
+    """APOD30 — ``[(livraison_id, quantité, rang)]`` des livraisons partielles
+    du devis ; ``rang`` = la ligne vendue reçue qui les porte (même produit, à
+    défaut même désignation). Aucune : 409, rien n'est écrit."""
+    from ..models import LigneLivraisonBC
+    recues = [li for li in lignes_in if isinstance(li, dict)]
+    vendues = [(rang, li) for rang, li in enumerate(recues)
+               if str(li.get('type_ligne') or 'produit') not in ('section', 'note')
+               and not li.get('optionnelle')]
+    livrees = list(LigneLivraisonBC.objects.filter(
+        ligne_devis__devis_id=devis.pk).select_related('ligne_devis')
+        .order_by('ligne_devis__ordre', 'ligne_devis_id', 'pk'))
+    rangs = {}
+    for ligne in {v.ligne_devis_id: v.ligne_devis for v in livrees}.values():
+        def meme_nom(li):
+            return li.get('designation') == ligne.designation
+        cibles = [c for c in vendues if ligne.produit_id
+                  and str(c[1].get('produit')) == str(ligne.produit_id)]
+        cibles = cibles or [c for c in vendues if meme_nom(c[1])]
+        if not cibles:
+            raise _refus_ligne_livree(ligne)
+        # Doublons : même variante, puis ligne encore libre, puis même nom.
+        rangs[ligne.pk] = min(cibles, key=lambda c: (
+            str(c[1].get('variante') or '') != ligne.variante,
+            c[0] in rangs.values(), not meme_nom(c[1]), c[0]))[0]
+    return [(v.livraison_id, v.quantite_livree, rangs[v.ligne_devis_id])
+            for v in livrees]
+
+
 def remplacer_lignes(devis, lignes_in, company, *, avertissements=None,
                      autoriser_vidage=False):
     """QX21be — supprime puis recrée les lignes du devis (appelé SOUS une
@@ -1186,7 +1223,7 @@ def remplacer_lignes(devis, lignes_in, company, *, avertissements=None,
     chemins d'écriture, ``ecrire_lignes(composition=None)`` compris. Un futur
     flux de vidage devra le DÉCLARER (``autoriser_vidage=True``), jamais
     l'obtenir par une liste vide."""
-    from ..models import LigneDevis
+    from ..models import LigneDevis, LigneLivraisonBC
     if not lignes_in and not autoriser_vidage:
         raise ValueError(MSG_REMPLACEMENT_VIDE)
     # AGR217 — un 0 % sans base légale est refusé AVANT la suppression.
@@ -1209,9 +1246,15 @@ def remplacer_lignes(devis, lignes_in, company, *, avertissements=None,
             return lots_du_devis.get(int(valeur))
         except (TypeError, ValueError):
             return None
+    # APOD30 — les livraisons partielles suivent leur ligne (CASCADE sinon).
+    livraisons = _livraisons_a_garder(devis, lignes_in)
     devis.lignes.all().delete()
-    for champs in _champs_des_lignes(lignes_in, company, _lot_emis):
-        creer_ligne(devis, **champs)
+    neuves = [creer_ligne(devis, **champs) for champs in
+              _champs_des_lignes(lignes_in, company, _lot_emis)]
+    LigneLivraisonBC.objects.bulk_create(
+        LigneLivraisonBC(livraison_id=livraison_id, ligne_devis=neuves[rang],
+                         quantite_livree=quantite)
+        for livraison_id, quantite, rang in livraisons)
     # ACAL90 — le marqueur suit le geste de l'écran : retirées = avant −
     # après ; toute classe présente après en sort.
     classes_apres = {c for c in (
@@ -1436,7 +1479,10 @@ def supprimer_ligne(ligne):
     """Le point de SUPPRESSION À LA MAIN d'une ligne de devis
     (``LigneDevisViewSet.perform_destroy``) : supprime la ligne et, si elle
     appartient à une classe de kit complétable, l'inscrit dans le marqueur
-    ``kit_retire`` — la resynchro ne la recréera plus (D-ACAL-22)."""
+    ``kit_retire`` — la resynchro ne la recréera plus (D-ACAL-22).
+    APOD30 — une ligne déjà livrée, même en partie, ne se supprime pas."""
+    if ligne.lignes_livraison_bc.exists():
+        raise _refus_ligne_livree(ligne)
     devis = ligne.devis
     classe = _classe_completable(ligne)
     ligne.delete()

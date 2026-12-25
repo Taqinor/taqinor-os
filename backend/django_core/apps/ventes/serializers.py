@@ -765,6 +765,7 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
     modifiable = serializers.SerializerMethodField()
     raison_non_modifiable = serializers.SerializerMethodField()
     revision_possible = serializers.SerializerMethodField()
+    gel_par_statut = serializers.SerializerMethodField()  # APOD38
 
     @staticmethod
     def _verdict_modifiabilite(obj):
@@ -779,6 +780,10 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
 
     def get_revision_possible(self, obj) -> bool:
         return self._verdict_modifiabilite(obj)['revision_possible']
+
+    def get_gel_par_statut(self, obj) -> bool:
+        from .domain.modifiabilite import gel_par_statut
+        return gel_par_statut(obj)
 
     # Lecteurs aval (suite 4, contrat ``devis_classe_par_role.json``) — l'écran lit la coupure.
     classe_par_role = serializers.SerializerMethodField()

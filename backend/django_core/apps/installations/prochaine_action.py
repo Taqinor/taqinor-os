@@ -42,6 +42,7 @@ def preparations_chantiers(installations, user, fiche=False):
     (phrase, ou ``None``). Les faits sont ceux de la carte
     (``carte_chantier.faits_des_chantiers``), lus EN LOT : le nombre de
     requêtes ne grandit pas avec la liste."""
+    from apps.crm.selectors import partager_oppositions
     from apps.ventes.selectors import acomptes_des_ventes, etat_vente_map
     from core.dates import aujourd_hui_local
     from .carte_chantier import (
@@ -52,6 +53,7 @@ def preparations_chantiers(installations, user, fiche=False):
     from .permissions import peut_ecrire_au_client
 
     installations = list(installations)
+    partager_oppositions(installations)  # ACHT1923 : une lecture pour la liste
     jour = aujourd_hui_local()
     montants, ecrire = voit_montants_vente(user), peut_ecrire_au_client(user)
     resumes = resumes_materiel(installations)
