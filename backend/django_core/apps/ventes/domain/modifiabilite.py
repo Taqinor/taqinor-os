@@ -1245,10 +1245,12 @@ def _debut_sur_accepte(frais, user):
     return empreinte
 
 
-def _dater_modification_acceptee(devis, instantane):
+def _dater_modification_acceptee(devis, instantane, user=None):
     """APOD31 — date la modification d'un ACCEPTÉ, écrite sur une RELECTURE ;
-    l'instance de l'appelant ne suit que pour cette clé."""
+    l'instance de l'appelant ne suit que pour cette clé. APOD80 : l'annonce."""
     from django.utils import timezone
+
+    from core.events import devis_modifie_apres_acceptation
 
     from apps.ventes.domain.etude_schema import ENVOI, appliquer, ecrire
     from apps.ventes.models import Devis
@@ -1257,6 +1259,7 @@ def _dater_modification_acceptee(devis, instantane):
         marque = {'date': timezone.now().isoformat(), 'instantane': instantane}
         ecrire(frais, proprietaire=ENVOI, modifie_apres_acceptation=marque)
         appliquer(devis, proprietaire=ENVOI, modifie_apres_acceptation=marque)
+        devis_modifie_apres_acceptation.send(sender=Devis, devis=frais, user=user)
 
 
 def debut_de_geste_devis(devis, user=None):
@@ -1315,7 +1318,8 @@ def fin_de_geste_devis(devis, user=None, *, avant=None, objet=''):
         if not changes:
             return None
         if accepte:
-            return _dater_modification_acceptee(devis, avant.instantane_accepte)
+            return _dater_modification_acceptee(
+                devis, avant.instantane_accepte, user)
         resume = ', '.join(_LIBELLES[c] for c in changes)
         if objet in _OBJETS_NOMMES:
             resume = '%s (%s)' % (_OBJETS_NOMMES[objet], resume)

@@ -81,6 +81,9 @@ CATALOG = {
         'Un devis est révisé : sa V+1 est créée et l\'ancienne version est '
         'remplacée (émis après commit, best-effort) — aucun statut ne bouge.',
         ['ancien', 'nouveau', 'user']),
+    'devis_modifie_apres_acceptation': _e(
+        'Un devis accepté est modifié par le Directeur — aucun statut ne bouge.',
+        ['devis', 'user']),
     'revision_abandonnee': _e(
         'La révision d\'un devis est abandonnée (V2 supprimée, archivée, '
         'refusée ou expirée) et les versions précédentes sont réactivées '
