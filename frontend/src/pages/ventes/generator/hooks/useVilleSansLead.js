@@ -16,3 +16,14 @@ export function useSaisiesSansLead(clientId, enregistrees) {
     setPhase: poser('phase'),
   }
 }
+
+// Le client d'un devis sans lead, pré-rempli par ?client= (plein écran, sans lead :
+// un lead résout le client côté serveur), et ses saisies propres.
+export function useClientDuDevis(embedded, searchParams, enregistrees) {
+  const [clientId, setClientId] = useState(
+    () => (!embedded && searchParams.get('client') && !searchParams.get('lead'))
+      ? String(searchParams.get('client'))
+      : '',
+  )
+  return { clientId, setClientId, sansLead: useSaisiesSansLead(clientId, enregistrees) }
+}

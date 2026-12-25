@@ -196,7 +196,7 @@ import { useLignesEcran } from './generator/hooks/useLignesEcran'
 import { useCompositionEcran } from './generator/hooks/useCompositionEcran'
 import { useLeadClientEcran } from './generator/hooks/useLeadClientEcran'
 import { useApercuEtude } from './generator/hooks/useApercuEtude'
-import { useSaisiesSansLead } from './generator/hooks/useVilleSansLead'
+import { useClientDuDevis } from './generator/hooks/useVilleSansLead'
 import { useBrouillonEcran } from './generator/hooks/useBrouillonEcran'
 // SPL43 — aides de module déplacées (fabrique de lignes, défauts d'écran).
 import {
@@ -457,13 +457,8 @@ export default function DevisGenerator({
   // Pré-sélection d'un client passé en query (?client=<id>) depuis « Nouveau
   // devis » de la liste clients — plein écran et sans lead (un lead résout le
   // client côté serveur). Calculé à l'init : aucun setState dans un effet.
-  const [clientId, setClientId] = useState(
-    () => (!embedded && searchParams.get('client') && !searchParams.get('lead'))
-      ? String(searchParams.get('client'))
-      : '',
-  )
-  // R11-20 — ville et phases saisies quand le devis n'a pas de lead.
-  const sansLead = useSaisiesSansLead(clientId, editDevis?.saisiesSansLead)
+  // R11-20 — avec lui, la ville et les phases saisies quand le devis n'a pas de lead.
+  const { clientId, setClientId, sansLead } = useClientDuDevis(embedded, searchParams, editDevis?.saisiesSansLead)
   // QG3 — création rapide de client sans quitter le devis (chemin sans lead).
   const [clientQuickCreateOpen, setClientQuickCreateOpen] = useState(false)
   const [dateValidite, setDateValidite] = useState('')
