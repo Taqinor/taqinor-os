@@ -785,10 +785,9 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
         if data.get('date_pose_prevue') and date_saisie(instance) is None:
             data['date_pose_prevue'] = None
         if data.get('contact_site_telephone'):  # ACHT1516 — client opposé : rien au terrain
-            from .journee_terrain import telephone_servi_au_terrain
-            data['contact_site_telephone'] = telephone_servi_au_terrain(
-                instance, getattr(self.context.get('request'), 'user', None),
-                data['contact_site_telephone'])
+            from .journee_terrain import telephone_de_la_liste
+            data['contact_site_telephone'] = telephone_de_la_liste(
+                instance, self.context, data['contact_site_telephone'])
         return data
 
     @extend_schema_field(serializers.DateField(allow_null=True))

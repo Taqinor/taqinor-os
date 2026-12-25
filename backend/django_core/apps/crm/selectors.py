@@ -7,7 +7,7 @@ d'origine.
 """
 import datetime  # façade : `datetime` reste exposé (golden SPL70)
 from .portee_selectors import (
-    MOTIF_CONTACT_REFUSE, peut_contacter, portee_leads, leads_visibles,
+    MOTIF_CONTACT_REFUSE, partager_oppositions, peut_contacter, portee_leads, leads_visibles,
     leads_en_portee, lead_signe_q, est_lead_signe, cles_numeros_lead,
     lead_ids_du_responsable, lead_ids_anonymises, client_ids_anonymises,
 )
@@ -162,7 +162,7 @@ __all__ = [
     'ma_file_commercial_items', 'mesure_cadence', 'meta_lead_match_coverage',
     'metrique_pipeline_pondere', 'nb_devis_envoyes_periode', 'new_leads_by_mode_meta',
     'normalize_email_key', 'normalize_name_key', 'normalize_phone_key', 'objection_mining_rows',
-    'occupation_jour_pour_devis', 'organic_referral_lead_series', 'partenaire_peut_soumettre',
+    'occupation_jour_pour_devis', 'organic_referral_lead_series', 'partager_oppositions', 'partenaire_peut_soumettre',
     'partenaire_pour_certification', 'partenaires_certifies_qs', 'peut_contacter',
     'pipeline_pondere_par_entite', 'pipeline_stage_order', 'portee_leads',
     'portefeuille_commercial', 'prochaine_touche_par_lead', 'profil_activite_pour_devis',

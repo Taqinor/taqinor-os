@@ -153,7 +153,7 @@ def contact_site(installation, user):
     la fiche (``whatsapp_client.numero_du_chantier``), et le téléphone
     seulement pour un compte qui voit les coordonnées client. DERRIÈRE la règle de contact du CRM : une personne qui
     a demandé à ne plus être contactée n'a ni numéro ni appel, et le motif est
-    dit. Aucune requête si ``installation.lead`` / ``.client`` sont chargés."""
+    dit. Une liste partage la lecture des oppositions (``partager_oppositions``)."""
     from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
 
     from .whatsapp_client import numero_du_chantier
@@ -197,14 +197,22 @@ def masquer_contact_refuse(data, intervention, contexte):
     tel = data.get('contact_site_telephone')
     if not tel:
         return
-    user = getattr(contexte.get('request'), 'user', None)
     vus = contexte.setdefault('_telephone_terrain', {})
     cle = intervention.installation_id
     if cle not in vus:
-        vus[cle] = telephone_servi_au_terrain(intervention.installation, user, tel) is not None
+        vus[cle] = telephone_de_la_liste(intervention.installation, contexte, tel) is not None
     if not vus[cle]:
         data['contact_site_telephone'] = None
         data['contact_site_nom'] = None
+
+
+def telephone_de_la_liste(installation, contexte, telephone):
+    """``telephone_servi_au_terrain`` pour UN chantier sérialisé : toute la
+    réponse partage la lecture des oppositions."""
+    from apps.crm.selectors import partager_oppositions
+    partager_oppositions([installation], contexte.setdefault('_oppositions', {}))
+    return telephone_servi_au_terrain(
+        installation, getattr(contexte.get('request'), 'user', None), telephone)
 
 
 def demandes_du_compte(company, user, installation_ids):
@@ -237,12 +245,15 @@ def demandes_du_compte(company, user, installation_ids):
 def calculer_arrets(company, interventions, user=None):
     """``{intervention_id: {photos_demandees, checklist, series, bilan_du_jour,
     contact_site}}`` ; ``user`` : le compte qui lit (coordonnées client)."""
+    from apps.crm.selectors import partager_oppositions
+
     from .field_services import active_shotlist
     from .droits_intervention import droits_intervention
     from .ecritures_ouvertes import ecritures_des_interventions
     from .photos_client import compteurs_par_intervention
     if not interventions:
         return {}
+    partager_oppositions(i.installation for i in interventions)  # ACHT1923
     obligatoires = [s.cle for s in active_shotlist(company) if s.obligatoire]
     checklists, faits_du_jour = _checklists(
         company, {i.installation_id for i in interventions})
