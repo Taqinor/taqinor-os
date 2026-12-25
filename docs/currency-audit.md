@@ -102,15 +102,15 @@ with no rate column at all — mono-MAD in practice.
 | ventes | LignePrixListe | `apps/ventes/models.py:2104` | prix_unitaire |
 | ventes | PalierRemiseVolume | `apps/ventes/models.py:2193` | remise_pct |
 | ventes | PlanCommission | `apps/ventes/models.py:2253` | montant_par_kwc |
-| ventes | FactureSource | `apps/ventes/models_facturation.py:98` | sous_total_ht |
-| ventes | AffectationPaiement | `apps/ventes/models_facturation.py:418` | montant |
-| ventes | NoteDebit | `apps/ventes/models_facturation.py:452` | montant_ht, montant_ttc, montant_tva, remise_globale, taux_tva, ventilation_tva |
-| ventes | LigneNoteDebit | `apps/ventes/models_facturation.py:522` | prix_unitaire, remise, taux_tva |
-| ventes | RetenueSubie | `apps/ventes/models_facturation.py:554` | montant |
-| ventes | AbandonCreance | `apps/ventes/models_facturation.py:607` | montant |
-| ventes | PromessePaiement | `apps/ventes/models_facturation.py:646` | montant_promis |
-| ventes | PaymentLink | `apps/ventes/models_facturation.py:715` | montant |
-| ventes | RemiseEncaissement | `apps/ventes/models_facturation.py:814` | montant_declare |
+| ventes | FactureSource | `apps/ventes/models_facturation.py:99` | sous_total_ht |
+| ventes | AffectationPaiement | `apps/ventes/models_facturation.py:420` | montant |
+| ventes | NoteDebit | `apps/ventes/models_facturation.py:454` | montant_ht, montant_ttc, montant_tva, remise_globale, taux_tva, ventilation_tva |
+| ventes | LigneNoteDebit | `apps/ventes/models_facturation.py:524` | prix_unitaire, remise, taux_tva |
+| ventes | RetenueSubie | `apps/ventes/models_facturation.py:556` | montant |
+| ventes | AbandonCreance | `apps/ventes/models_facturation.py:609` | montant |
+| ventes | PromessePaiement | `apps/ventes/models_facturation.py:648` | montant_promis |
+| ventes | PaymentLink | `apps/ventes/models_facturation.py:717` | montant |
+| ventes | RemiseEncaissement | `apps/ventes/models_facturation.py:816` | montant_declare |
 | ventes | SubventionDossier | `apps/ventes/models_regulatory.py:306` | montant_accorde, montant_demande |
 
 ## Models WITH an explicit devise/currency field
