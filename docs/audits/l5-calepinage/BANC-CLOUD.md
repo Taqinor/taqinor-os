@@ -3025,3 +3025,13 @@ Non vérifié : ce qui est déployé ; justesse du golden C&I réécrit ; vrai t
 3. Supprimer ces branches / purger l'historique (surtout pour le poids : 70,9 Mo).
 
 Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier fetch, forks et caches ; captures d'écran contenues dans les archives.
+
+## `lot69/cloud-banc86` @ `540e6c8663` — rejeu hors Django de la tête de l'assemblage corrigé : **4 rouges, 0 apporté par le banc, 4 hérités de l'assemblage `e364843d26`, 0 instable** (lane du banc)
+
+- `540e6c8663` = cherry-pick de `9a70a5a8c9` (de `main`) : les 2 tests ACAL1839 d'apps/web passent (134/136 → 136/136) ; légitime, il suit `2ab96b32ed` sans rien affaiblir.
+- **Les 4 rouges, chacun rejoué isolé 2 fois et rouge aussi sur `e364843d26` :**
+  - 2 × `runtime ACAL31 — l'exemple du contrat ressort identique des deux boots` (**chiffre client : ouvrir puis re-sérialiser l'exemple change `annualKwh` 18 771 → 19 603**, `moduleId "mod-1"` injecté) — corrigé sur `main` par `8d5716e0f7` (`moduleSelect.ts`) ; appliqué sur une copie jetable : 2/2.
+  - 2 × golden `ToitureDesign` (mode devis, mode calepinage) : la référence n'a pas `data-alerte-nom="toiture déclarée"` — réglé sur `main` par `353c67dc83` ; appliqué sur copie jetable : 3/3.
+- Verts sur la tête : eslint ; `node --test` 4 752 / 0 échec ; builds frontend et web, budget (4 383,5 / 6 000 Ko), check-hex, `check` ; 4 gardes racine ; vitest atelier 1 715/1 715 (41 fichiers) ; apps/web 3 050/3 052 (79 fichiers).
+- Non joué : suites vitest complètes, Django.
+- **Portée** : `main` `29793b5c2c` contient désormais l'assemblage 86 d'origine ; les corrections de cette branche utiles à `main` sont portées par `cloud-telephone-sur-main` `53745bc8c8` (en contre-vérification). `cloud-banc86` reste la référence de mesure, pas une branche à fusionner (6 conflits avec `main`).
