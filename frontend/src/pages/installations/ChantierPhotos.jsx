@@ -46,6 +46,9 @@ const PHASES = [
   { key: 'apres', label: 'Après' },
 ]
 
+// Photos d'intervention sans phase (hors shot list, ou créneau retiré) : la pastille « Photos » les compte.
+const SANS_PHASE = { key: '', label: 'Autres photos des interventions', lecture: true }
+
 const isImage = (a) => (a.mime ?? '').startsWith('image/')
 
 // Garde côté client : taille max 20 Mo, types image/PDF acceptés.
@@ -156,12 +159,16 @@ export default function ChantierPhotos({ installationId, installation }) {
       .then((rows) => {
         const list = Array.isArray(rows) ? rows : (rows?.results ?? [])
         return Promise.all(list.map((interv) => installationsApi.getPhotos(interv.id)
-          .then((pr) => ({ interv, groupes: pr.data?.groupes ?? {} }))
-          .catch(() => ({ interv, groupes: {} }))))
+          .then((pr) => ({
+            interv,
+            groupes: pr.data?.groupes ?? {},
+            sansPhase: [...(pr.data?.autres ?? []).flatMap((c) => c.photos ?? []), ...(pr.data?.sans_creneau ?? [])],
+          }))
+          .catch(() => ({ interv, groupes: {}, sansPhase: [] }))))
       })
       .then((entries) => {
         const flat = []
-        entries.forEach(({ interv, groupes }) => {
+        entries.forEach(({ interv, groupes, sansPhase }) => {
           const when = interv.date_realisee || interv.date_prevue
           const originLabel = [interv.type_intervention_display, when ? formatDate(when) : null]
             .filter(Boolean).join(' — ') || 'Intervention'
@@ -182,6 +189,9 @@ export default function ChantierPhotos({ installationId, installation }) {
               })
             })
           })
+          sansPhase.filter(isImage).forEach((photo) => flat.push({
+            ...photo, phase: SANS_PHASE.key, origin: 'intervention', interventionId: interv.id, originLabel,
+          }))
         })
         setInterventionPhotos(flat)
       })
@@ -254,6 +264,8 @@ export default function ChantierPhotos({ installationId, installation }) {
   // (sa propre obligation documentaire) — les photos d'intervention ne sont
   // pas SA documentation, seulement visibles en galerie unifiée à côté.
   const totalPhotos = items.filter(isImage).length
+  const photosInterventions = interventionPhotos.filter(isImage).length
+  const groupes = interventionPhotos.some((p) => p.phase === SANS_PHASE.key) ? [...PHASES, SANS_PHASE] : PHASES
   const phasesCouvertes = PHASES.filter((p) => byPhase(p.key).length > 0).length
 
   // N4/APX27 — visionneuse : images de la phase, chantier + interventions
@@ -313,7 +325,9 @@ export default function ChantierPhotos({ installationId, installation }) {
       <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
         <Images className="size-3.5" aria-hidden="true" />
         <span>
-          {totalPhotos} photo{totalPhotos > 1 ? 's' : ''} · {phasesCouvertes}/{PHASES.length} phase
+          {totalPhotos} photo{totalPhotos > 1 ? 's' : ''}
+          {photosInterventions > 0 && ` du chantier · ${photosInterventions} photo${photosInterventions > 1 ? 's' : ''} des interventions`}
+          {' · '}{phasesCouvertes}/{PHASES.length} phase
           {phasesCouvertes > 1 ? 's' : ''} couverte{phasesCouvertes > 1 ? 's' : ''}
         </span>
       </div>
@@ -347,13 +361,13 @@ export default function ChantierPhotos({ installationId, installation }) {
 
       {view === 'galerie' && (
         <div className="flex flex-wrap gap-4">
-          {PHASES.map((p) => {
+          {groupes.map((p) => {
             const atts = byPhaseAll(p.key)
             // VX44 — le nudge « À compléter » reste l'obligation PROPRE du
             // chantier (comme le compteur d'en-tête ci-dessus) : une phase
             // documentée uniquement par une intervention liée n'éteint pas
             // l'incitation, sinon la galerie unifiée masquerait un vrai trou.
-            const chantierManquant = byPhase(p.key).length === 0
+            const chantierManquant = !p.lecture && byPhase(p.key).length === 0
             return (
               <div key={p.key} className="min-w-[220px] flex-1">
                 <div className="mb-1.5 flex items-center justify-between">
@@ -367,7 +381,7 @@ export default function ChantierPhotos({ installationId, installation }) {
                       </span>
                     )}
                   </strong>
-                  {peutJoindre && (
+                  {peutJoindre && !p.lecture && (
                     <>
                       <input ref={fileRefs[p.key]} type="file" className="sr-only"
                              accept="application/pdf,image/png,image/jpeg,image/webp"
