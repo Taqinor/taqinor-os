@@ -392,7 +392,13 @@ def _pv_livraison(ctx, options, variante):
             "تبقى المعدات في ملكية {societe} إلى حين الأداء الكامل للثمن، "
             "كما ينص على ذلك {piece_vente}.",
         ]))
-    if variante == 'tranche_reglee':
+    if options.get('_rien_a_la_livraison'):
+        arts.append(('paiement', 'الأداء', [
+            "يقرّ الزبون بأنه توصّل بالمعدات المبيَّنة أعلاه. ولا شيء "
+            "يُؤدّى عند التسليم.",
+            _reste_apres_livraison(options),
+        ]))
+    elif variante == 'tranche_reglee':
         arts.append(('paiement', 'الأداء', [
             "تؤكد {societe} أنها حصّلت إلى غاية اليوم {total_regle}، أي "
             "{pourcentage_regle} من الثمن. ولا شيء يُؤدّى عند التسليم.",

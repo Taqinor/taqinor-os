@@ -1735,7 +1735,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
 
     @oa.extend_schema(
         request=oa.AjouterReserveRequete,  # ERR-ENF11 : déclaration = validation
-        responses={200: ReserveSerializer, 201: ReserveSerializer},
+        responses={200: ReserveSerializer, 201: ReserveSerializer, 403: oa.OBJ, 409: oa.OBJ},
     )
     @action(detail=True, methods=['post'], url_path='ajouter-reserve',
             permission_classes=[IsResponsableOrAdmin])
@@ -1763,11 +1763,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 data['replayed'] = True
                 return Response(data, status=status.HTTP_200_OK)
         from authentication.models import CustomUser
-        from apps.records.models import Attachment
         assignee = CustomUser.objects.filter(
             id=corps.get('assignee'), company=company).first()
-        photo = Attachment.objects.filter(
-            id=corps.get('photo'), company=company).first()
+        photo = intervention_liens.photo_de_la_reserve(interv, corps.get('photo'), request.user)
         memo = interv.voice_memos.filter(id=corps.get('memo')).first()
         from django.db import IntegrityError, transaction
         try:
@@ -1867,7 +1865,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     def modifier_reserve(self, request, pk=None):
         """F16 — édite une réserve (description, assignee). Corps : reserve, ..."""
         interv = self.get_object()
-        reserve = intervention_liens.reserve_en_vigueur(interv, request.data.get('reserve'), 'modification')
+        reserve = interv.reserves.filter(id=oa.id_ou_none(request.data.get('reserve'))).first()
         if reserve is None:
             return Response({'detail': 'Réserve inconnue.'},
                             status=oa.statut_inconnu(request.data.get('reserve')))
@@ -1895,9 +1893,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if statut == Reserve.Statut.RESOLUE:  # ACSV40 — une seule porte de levée (auteur, chatter, 409)
             lever_reserve_chantier(reserve, request.user, resolution=resolution)
         else:
-            reserve.statut, reserve.resolue_le = statut, None
-            reserve.resolution = intervention_liens.texte_garde(reserve, 'resolution', resolution, request)
-            reserve.save(update_fields=['statut', 'resolution', 'resolue_le'])
+            intervention_liens.rouvrir_la_reserve(reserve, interv, statut, resolution, request)
         return Response(ReserveSerializer(
             reserve, context={'request': request}).data)
 

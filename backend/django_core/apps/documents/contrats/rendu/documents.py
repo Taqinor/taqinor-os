@@ -175,7 +175,10 @@ def _encadre_paiement_livraison(contenu):
     langue = c.langue_de(contenu)
     paiement = contenu.get('paiement') or {}
     regle = paiement.get('total_regle')
-    if contenu.get('variante') == 'tranche_reglee':
+    # Rien d'encaissé (la première tranche est celle de l'organisme
+    # financeur) : jamais « Vous avez réglé 0 % du prix ».
+    if (contenu.get('variante') == 'tranche_reglee'
+            and c._decimal(regle) != 0):
         part = c.pourcent(paiement.get('pourcentage_regle'))
         quoi = (libelle('part_du_prix', langue, part=c.esc(part)) if part
                 else libelle('sommes_dues', langue))

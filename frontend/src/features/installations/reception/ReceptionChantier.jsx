@@ -628,7 +628,7 @@ export default function ReceptionChantier() {
                 )}
                 {/* RC7-3 — mêmes droits que la création (`peut_remplir` servi). Levée ou retirée : au Directeur seul,
                     par le dialogue « Passer outre » que le refus du serveur ouvre (E7). Procès-verbal signé : de même. */}
-                {((!r.retrait && r.statut === 'ouverte' && !(reception.pv_signe ?? signee)) || estDirecteur) && inst.peut_remplir === true && (
+                {((!r.retrait && r.statut === 'ouverte' && !annule && !(reception.pv_signe ?? signee)) || estDirecteur) && inst.peut_remplir === true && (
                   <button type="button" className="ch-reception__bouton" disabled={occupe}
                     aria-label={`Modifier la réserve : ${r.description}`} onClick={() => setAModifier(r)}>Modifier</button>
                 )}

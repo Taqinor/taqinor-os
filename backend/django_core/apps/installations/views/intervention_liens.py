@@ -343,6 +343,38 @@ def refus_photo(piece, memos, user):
     return None
 
 
+MESSAGE_PHOTO_RESERVEE_A_JOINDRE = (
+    "La légende de cette photo contient un montant réservé au bureau : vous ne "
+    "pouvez pas la joindre à une réserve. Demandez au bureau de la joindre.")
+
+
+def photo_a_joindre(photos, pk, user):
+    """La photo ``pk`` à joindre à une réserve, prise dans ``photos`` (celles
+    que le chantier porte) : ailleurs, 409 en clair ; légende réservée pour ce
+    compte, 403. Lu par l'intervention (``ajouter-reserve``) ET par la fiche du
+    chantier (``reserves/<id>/photo/``)."""
+    from core import texte_libre
+    from core.conflit_etat import ConflitEtat
+    piece = photos.filter(pk=pk).first()
+    if piece is None:
+        raise ConflitEtat({'detail': 'Photo introuvable sur ce chantier.'})
+    if texte_libre.reserve(getattr(piece, 'annotation', None), 'caption', user):
+        raise PermissionDenied(refus_de_role(MESSAGE_PHOTO_RESERVEE_A_JOINDRE))
+    return piece
+
+
+def photo_de_la_reserve(interv, pk, user):
+    """La photo donnée à la création d'une réserve de l'intervention (``None`` :
+    aucune) : une image de son chantier, ou d'elle seule sans chantier."""
+    from .. import field_services
+    if pk is None:
+        return None
+    photos = (field_services.images_du_chantier(interv.installation)
+              if interv.installation is not None else
+              field_services.intervention_photos(interv).filter(mime__startswith='image/'))
+    return photo_a_joindre(photos, pk, user)
+
+
 def refus_serie(serie, user):
     """LE verdict de la corbeille d'un relevé de n° de série : l'exception à
     lever, ou ``None``. Déjà au parc : supprimable par personne (409, ACHT37) ;
@@ -403,16 +435,28 @@ def photos_supprimables(vue, interv, pieces):
         if refus_photo(piece, memos.get(piece.pk, ()), user) is None)
 
 
-def serie_supprimable(serie, contexte):
-    """``peut_supprimer`` d'un relevé : l'entrée de ``supprimer-serial`` (jugée
-    une fois par réponse, gardée dans le ``contexte`` du sérialiseur), puis
-    ``refus_serie``. Hors requête : personne à qui montrer la corbeille."""
+def _supprimable(objet, contexte, action, refus):
+    """``peut_supprimer`` d'une ligne : l'entrée de la route ``action`` (jugée
+    une fois par réponse, gardée dans le ``contexte`` du sérialiseur), puis son
+    ``refus``. Hors requête : personne à qui montrer la corbeille."""
     vue = (getattr(contexte.get('request'), 'parser_context', None) or {}).get('view')
     if vue is None:
         return False
-    if 'role_supprime_serie' not in contexte:
-        contexte['role_supprime_serie'] = la_route_accepte(vue, 'supprimer_serial', vue.request.user)
-    return contexte['role_supprime_serie'] and refus_serie(serie, vue.request.user) is None
+    cle = f'role_{action}'
+    if cle not in contexte:
+        contexte[cle] = la_route_accepte(vue, action, vue.request.user)
+    return contexte[cle] and refus(objet, vue.request.user) is None
+
+
+def serie_supprimable(serie, contexte):
+    """``peut_supprimer`` d'un relevé : ce que fera ``supprimer-serial``."""
+    return _supprimable(serie, contexte, 'supprimer_serial', refus_serie)
+
+
+def memo_supprimable(memo, contexte):
+    """``peut_supprimer`` d'un mémo : ce que fera ``supprimer-memo`` (l'état de
+    l'intervention, 409, reste dit par la route, comme pour les photos)."""
+    return _supprimable(memo, contexte, 'supprimer_memo', refus_memo)
 
 
 def reserve_en_vigueur(interv, pk, geste):
@@ -425,19 +469,19 @@ def reserve_en_vigueur(interv, pk, geste):
 
 def modifier_la_reserve(reserve, interv, request):
     """F16 — écrit la description et l'``assignee`` envoyés, sur la réserve
-    relue SOUS VERROU ; PV de réception signé : la règle de la fiche du
-    chantier (``refuser_modification_pv_signe``). Renvoie la réserve relue."""
+    relue SOUS VERROU. Réserve levée ou retirée, chantier annulé, PV de
+    réception signé : les règles de la fiche du chantier
+    (``refuser_reserve_close``, ``refuser_modification_pv_signe``), que le
+    Directeur passe outre. Renvoie la réserve relue."""
     from django.db import transaction
     from authentication.models import CustomUser
-    from ..selectors_recette import refuser_reserve_retiree
-    from .commissioning import refuser_modification_pv_signe
+    from .commissioning import refuser_modification_pv_signe, refuser_reserve_close
     champs = [c for c in ('description', 'assignee') if c in request.data]
     if not champs:
         return reserve
     with transaction.atomic():
-        reserve = refuser_reserve_retiree(
-            type(reserve).objects.select_for_update().get(pk=reserve.pk, intervention=interv),
-            'modification')
+        reserve = type(reserve).objects.select_for_update().get(pk=reserve.pk, intervention=interv)
+        refuser_reserve_close(reserve, request, interv.installation)
         if interv.installation is not None:
             refuser_modification_pv_signe(reserve, request, interv.installation)
         if 'description' in champs:
@@ -447,6 +491,23 @@ def modifier_la_reserve(reserve, interv, request):
                 id=oa.id_ou_none(request.data.get('assignee')), company=interv.company).first()
         reserve.save(update_fields=champs)
     return reserve
+
+
+def rouvrir_la_reserve(reserve, interv, statut, resolution, request):
+    """F16 — la réserve n'est plus levée ; une ligne au fil du chantier, comme
+    pour la levée (``services.lever_reserve_chantier``). Déjà ouverte : son
+    texte seul est écrit, sans ligne."""
+    from django.db import transaction
+    from .. import activity
+    from ..models import Reserve
+    chantier, etait_levee = interv.installation, reserve.statut == Reserve.Statut.RESOLUE
+    with transaction.atomic():
+        reserve.statut, reserve.resolue_le = statut, None
+        reserve.resolution = texte_garde(reserve, 'resolution', resolution, request)
+        reserve.save(update_fields=['statut', 'resolution', 'resolue_le'])
+        if etait_levee and chantier is not None:
+            activity.log_note(chantier, request.user,
+                              f'Réserve rouverte : {reserve.description}', cite='reserve')
 
 
 def devis_de_reserve(reserve, interv, user):

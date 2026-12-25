@@ -1556,7 +1556,7 @@ describe('Réception — réserve gardée par le serveur, chaîne réelle du pas
   afterEach(() => { cleanup(); api.defaults.adapter = adapterAvant })
 
   // `signeAvant` / `signeApres` : ce que la réception sert avant et après la première écriture.
-  const ouvrir = async (compte, refus, signeAvant, signeApres = signeAvant) => {
+  const ouvrir = async (compte, refus, signeAvant, signeApres = signeAvant, annule = false) => {
     const directeur = compte === DIRECTEUR
     let servie = avant
     api.defaults.adapter = async (config) => {
@@ -1572,7 +1572,7 @@ describe('Réception — réserve gardée par le serveur, chaîne réelle du pas
     }
     const reel = (await vi.importActual('../../../api/installationsApi')).default
     installationsApi.modifierReserveChantier.mockImplementation(reel.modifierReserveChantier)
-    preparer({ inst: chantier({ peut_remplir: true }) })
+    preparer({ inst: chantier({ peut_remplir: true, annule }) })
     const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
     installationsApi.getChantierReception.mockImplementation(async () => ({ data: {
       ...recu, pv_signe: ecritures.length ? signeApres : signeAvant, reserves: [servie] } }))
@@ -1595,6 +1595,12 @@ describe('Réception — réserve gardée par le serveur, chaîne réelle du pas
       cleanup()
       await ouvrir(compte, PV_SIGNE, false)
       expect(bouton()).not.toBeNull()
+    })
+
+  it.each([['Directeur', DIRECTEUR, true], ['Responsable', EQUIPE, false]])(
+    'chantier annulé, compte %s : « Modifier » offert au Directeur seul', async (_, compte, offert) => {
+      await ouvrir(compte, PV_SIGNE, false, false, true)
+      expect(bouton() !== null).toBe(offert)
     })
 
   it("procès-verbal signé entre-temps, équipe : la phrase du serveur, l'ancien texte revient, le texte tapé reste lisible", async () => {

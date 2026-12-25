@@ -862,6 +862,37 @@ class ReceptionChantierTests(TestCase):
         reserve.refresh_from_db()
         self.assertEqual(reserve.description, 'Autre')
 
+    def test_rc7_3_chantier_annule_ou_reserve_levee_par_les_deux_portes(self):
+        """Le même refus par la fiche et par l'intervention ; Directeur : passe-outre."""
+        from django.utils import timezone
+        from .models import Intervention, Reserve
+        bureau = User.objects.create_user(
+            username='bureau-annule', password='x', company=self.company, role_legacy=User.ROLE_RESPONSABLE)
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose', created_by=bureau)
+        entete = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+        def par_l_equipe(user, reserve, **entetes):
+            return _auth(user).post(f'/api/django/installations/interventions/{iv.id}/modifier-reserve/',
+                                    {'reserve': reserve.id, 'description': 'Autre'}, format='json', **entetes)
+
+        def par_la_fiche(user, reserve, **entetes):
+            return self._modifier(user, reserve, {'description': 'Autre'}, **entetes)
+        for annule, etat, mot in ((False, {'statut': 'resolue', 'resolue_le': timezone.now()}, 'Réserve levée le '),
+                                  (True, {}, 'Chantier annulé : une réserve ne se modifie plus.')):
+            type(self.inst).objects.filter(pk=self.inst.pk).update(annule=annule)
+            for porte in (par_la_fiche, par_l_equipe):
+                reserve = Reserve.objects.create(
+                    company=self.company, intervention=iv, description='Rayure', **etat)
+                with self.subTest(annule=annule, porte=porte.__name__):
+                    for user, entetes in ((bureau, {}), (bureau, entete), (self.directeur, {})):
+                        r = porte(user, reserve, **entetes)
+                        self.assertEqual(r.status_code, 409, getattr(r, 'data', None))
+                        self.assertIn(mot, r.data['detail'])
+                    reserve.refresh_from_db()
+                    self.assertEqual(reserve.description, 'Rayure')
+                    self.assertEqual(porte(self.directeur, reserve, **entete).status_code, 200)
+
     def test_rc7_3_bloquante_apres_definitive_409(self):
         import datetime
         type(self.inst).objects.filter(pk=self.inst.pk).update(

@@ -196,10 +196,7 @@ faut garder l'identifiant du client à l'émission (dans le contenu figé), puis
 d'APOD21 qui exigent que l'acte suive B seraient à réécrire. Estimation à la lecture, rien n'a été essayé.
 
 **Vu en route, non corrigé** :
-- Le PV de LIVRAISON dit que tout le reste est dû « à la réception des travaux », même quand un jalon est dû à la réception
-  définitive (`rendu/documents.py`, `textes.py`) : même famille que A, à décider.
 - E : un document GED rangé avant cette correction n'a pas d'identifiant de client ; un numéro repris peut encore s'y verser.
-- S1 : `views/intervention.py::modifier_reserve` (réserve d'un passage) ne regarde toujours pas si le PV est signé.
 
 ## Fichiers de test neufs, pour la garde de placement
 
@@ -222,15 +219,10 @@ d'APOD21 qui exigent que l'acte suive B seraient à réécrire. Estimation à la
 - ACTR60 : un article personnalisé qui contient `{contrat_reference}` cite encore le contrat.
 - ACTR41 : nom en arabe et fiche en latin, l'avertissement « autre nom » sort toujours.
 - ACTR12 : le montant facturé ne compte que pour une facture émise portant la clé de la tranche (écart voulu).
-- ACTR63 : l'avertissement passe derrière le droit des prix, un Technicien ne le voit pas.
-- Annuler une facture d'acompte au montant tapé rouvre le contrat émis ; `annule_saisie` et une note de débit tardive ne
-  déclenchent pas la relecture du quitus.
+- Annuler une facture d'acompte au montant tapé rouvre le contrat émis.
 - APOD77 reste vide jusqu'à APOD31 et 32.
 - À relire : les textes arabes neufs, et « Le reste à régler a changé depuis l'émission… » (ACTR6), écrit sans modèle.
-- Vus ailleurs, non traités : `generer_facture_intervention` facture des consommations non validées ; `date_pose_prevue` ne suit
-  pas une intervention reportée ; heures de l'appareil au lieu du Maroc dans `MaterielChantiers.jsx` et `InstallationsPage.jsx` ;
-  ACHT1935, les jalons suivants se déplacent par appels séparés ; ACHT1982, RF-7 et « Photos 3 » ; `plan_code_for_company`
-  indéfini sur `main`.
+- Vu ailleurs, non traité : `plan_code_for_company` indéfini sur `main`.
 
 **Non vérifié** : aucun test avec base ni route n'a été joué ici ; `propositionPayload.test.ts` (site) modifié, non lancé.
 
@@ -282,10 +274,10 @@ APOD81 l'est maintenant. Les trois sont à relire.
 | ACHT1925 | CONSTRUIT | `ed9d3cdd72` | `SuiviGpsPage.test.jsx` |
 | ACHT1926 | CONSTRUIT | `c4a4db5f84` | `tests_journee_terrain.py` |
 | ACHT1927 | CONSTRUIT | `d6afdb7fd5`, `2a0b027b93` | `tests_materiel_chantiers.py` |
-| ACHT1929 | CONSTRUIT | `f724dcdf16` | `InstallationsPage.cht28.test.jsx` |
+| ACHT1929 | CONSTRUIT | `f724dcdf16`, `ca0fda3eee` | `InstallationsPage.cht28.test.jsx`, `tests_acht_machine_etats.py`, `ChantierGateTimeline.test.jsx` |
 | ACHT1931 | CONSTRUIT | `dfeaece79a` | `CalendarPage.test.jsx` |
 | ACHT1932 | CONSTRUIT | `ce2439c499` | `test_nginx_cache_control.py` |
-| ACHT1935 | CONSTRUIT | `3a047cad83`, `3adebafbb9` | `tests_acht79_balai_permissions.py`, `tests_garde_absence.py`, `PlanificationPage.aPlacer.test.jsx` |
+| ACHT1935 | CONSTRUIT | `3a047cad83`, `3adebafbb9`, `ed9d0483df` | `tests_acht79_balai_permissions.py`, `tests_garde_absence.py`, `PlanificationPage.aPlacer.test.jsx` |
 | ACHT1940 | ATTEND REDA | | D-CHL5-40 |
 | ACHT1941 | ATTEND REDA | | D-CHL5-41 |
 | ACHT1942 | ATTEND REDA | | D-CHL5-42 |
@@ -413,7 +405,29 @@ APOD81 l'est maintenant. Les trois sont à relire.
 | « Onduleur 12K » sur une ligne libre sans marque : lu comme un prix, « 12K » est retiré (BL, PV, remise) | ATTEND REDA | Modèle ou prix ? `core/montants_ecrits.py` |
 | Comptage des visites « faites » du tableau : compte aussi les annulées qui ont une date | ATTEND REDA | `visites/selectors_tableau.py` |
 
-Troisième série en cours : réserves et mémos, réaffectation d'un paiement, vignettes de photos, pose d'un seul jour en une transaction.
+## Points ouverts repris le 25/12 (troisième série)
+
+| Point | État | Preuve |
+|---|---|---|
+| Déplacer une pose d'un seul jour déjà datée : un seul appel, tout bouge ou rien. La première date garde `planifier-pose` (gelé) | CONSTRUIT `ed9d0483df` | Écran : rouge avant, vert après ; route sur une vraie base : non jouée |
+| Le mot « gate » dans les refus et dans Paramètres | CONSTRUIT `ca0fda3eee` ; texte retenu au pli : « Cette étape est bloquée. » | Sans base et écran |
+| Quitus relu : paiement réaffecté, abandon de créance repris | CONSTRUIT `fa12ecbe74`, `d8f3e47134` | Sans base : rouge avant, vert après |
+| Quitus relu : paiement supprimé, facture remise en brouillon | CONSTRUIT `d6c2609537` | Suppression jouée sans base ; remise en brouillon : test avec base, non joué |
+| PV de livraison quand la première tranche est celle du financeur : ne réclame plus le prix au client | CONSTRUIT `73b1427521` | Avant : « À régler à la livraison 100 000,00 DH ». Sans base, fr et ar. Les PV déjà émis avec l'erreur ne sont ni corrigés ni signalés |
+| Suppression d'un mémo : le bouton suit la règle de la route | CONSTRUIT `6e10e5d8b1` | Sans base |
+| Photo d'une réserve : seulement une image de ce chantier | CONSTRUIT `60377d9b2b` | Sans base ; route : non jouée |
+| Réserve levée ou chantier annulé : ne se modifie plus, des deux côtés, bouton compris ; le Directeur passe outre | CONSTRUIT `86533e14a4`, `65b6de3937` | Sans base et écran |
+| Réserve rouverte : une ligne au fil du chantier | CONSTRUIT `48c881ce5f` | Sans base |
+| Chantier « Installé » : la note ne compte que ce qui sort du stock | CONSTRUIT `f199526015` | Sans base ; mouvements inchangés |
+| Vignettes du compte rendu et du fil pour le Technicien | DÉJÀ JUSTE | Règles jouées sans base |
+| Matériel, « Donner une équipe » : encore deux écritures (`MaterielChantiers.jsx`) | OUVERT | Même risque de pose à moitié écrite ; l'écran n'a pas le numéro de l'intervention |
+| Fil du chantier : le Commercial voit des vignettes qui répondent 404 | ATTEND REDA | Lui montrer les photos, ou seulement leur nombre |
+| Six contrôles faits avec le client et heure de fin à la Réception | ATTEND REDA | Aucune donnée en base : demande une migration |
+| Rouvrir une réserve après le PV signé | ATTEND REDA | Permis aujourd'hui ; refuser à l'équipe ? |
+| PV de livraison, étape déjà payée, version « reste à régler » : imprime « 0,00 DH … devoir cette somme » | ATTEND REDA | Remplacer par « Rien n'est à payer à la livraison. » ? |
+
+**Hors du lot, à noter** : la route générique des pièces vérifie la société et le module, pas la portée du chantier (lu, non joué).
+**Textes à relire** : PV de livraison et quitus, français et arabe (`db3554f3bb`, `1303a2c8dc`, `73b1427521`) ; formules existantes réassemblées.
 
 ## Les deux rouges de la CI 51740138644 (tête `443d980ed8`)
 
