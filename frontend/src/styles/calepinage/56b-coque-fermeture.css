@@ -1,0 +1,25 @@
+/* Atelier fermé et vue client en retard : ses règles, hors de 56 (plus de 2 000 lignes). Importé juste après lui. */
+
+/* UN-CHIFFRE-CLIENT — la panne de lecture dans la vue client : la notice existante, dans le flux du bloc des chiffres. */
+.cal-client-marine-bloc > .cal-client-repli-retard { position: static; }
+
+/* FERMETURE — le bandeau qui dit pourquoi l'atelier est fermé, avec ses sorties : titre court, motif entier, boutons à la
+   suite (à la ligne s'il manque de la place), jamais coupés ni collés. */
+/* Au téléphone, la colonne d'ACAL1745 s'applique telle quelle : `flex-wrap` sur une colonne bornée jetait les boutons hors écran. */
+@media (min-width: 640px) {
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; padding-block: 6px; }
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > p:first-child { flex: none; }
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > :is(button, a) { margin: 0; }
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > div { flex-wrap: wrap; }
+}
+
+/* Le motif n'est jamais coupé, même en scène courte (ACAL1807 le mettrait sur une ligne) ; au téléphone (colonne), `flex: 1 1 0`
+   le réduisait à 0 px de haut : chaque paragraphe y prend sa hauteur. */
+.cal-coque.cal-coque.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture.cal-bandeau-fermeture > p { white-space: normal; overflow: visible; }
+@media all and (max-width: 639px) {
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture.cal-bandeau-fermeture > p { flex: none; }
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > :is(button, a) { margin: 0; }
+}
+
+/* FERMETURE — « … — enregistré : 21 panneaux · 14,91 kWc » : le chiffre enregistré passe à la ligne, jamais « … ». */
+.cal-coque .cal-barre-projet .cal-projet-sous-titre[data-enregistre] { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }

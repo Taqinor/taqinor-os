@@ -1893,7 +1893,6 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
     calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: { ...APERCU_RESYNC, etude: { ...APERCU_RESYNC.etude, avant: { sans: { production_kwh: 12600.4, economies_annuelles: 7420.5 } } } } })
     rendre({ onRecharger })
     await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
-
     const carte = await screen.findByTestId('cal-devis-resync-apercu')
     expect(carte.textContent.replace(/\s/g, ' ')).toMatch(/12 600 kWh\/an → .*7 421 MAD\/an → /)
     expect(screen.getByTestId('cal-devis-resync-statut')).toHaveTextContent(`Devis ${APERCU_RESYNC.reference} — ${MESSAGE_ENVOYE_VERSION_2}`)

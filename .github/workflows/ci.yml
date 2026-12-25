@@ -332,8 +332,7 @@ jobs:
             #  - baselines de gardes docs/* : lues par check_on_delete / check_openapi_schema.
             grep -qE '^apps/web/(src|worker)/' <<< "$changed" && frontend=true || true
             grep -qE '^backend/nginx/' <<< "$changed" && frontend=true || true
-            grep -qE '^backend/django_core/apps/[^/]+/contract_samples/' <<< "$changed" && frontend=true || true
-            grep -qE '^backend/django_core/apps/calepinage/data/explications\.json$' <<< "$changed" && frontend=true || true
+            grep -qE '^backend/django_core/apps/([^/]+/contract_samples/|calepinage/data/explications\.json$)' <<< "$changed" && frontend=true || true
             grep -qE '^docs/(on-delete-financial-audit\.md|openapi-schema\.yml|money-fields-audit\.md|currency-audit\.md)' <<< "$changed" && backend=true || true
             # ADEP13 — lectures croisees RELEVEES par scripts/check_filtre_chemins_ci.py
             # (fichiers hors frontend/ ouverts par un test frontend) + docs lu par une
