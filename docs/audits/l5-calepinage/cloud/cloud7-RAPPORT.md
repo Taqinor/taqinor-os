@@ -1,4 +1,4 @@
-PRÊT À JUGER a937598468 (tête du code ; ce rapport est le commit suivant) — branche `lot69/cloud7b-suite`, origin/main f0d34ca399 fusionné
+PRÊT À JUGER 6cdc6b8621 (tête du code ; ce rapport est le commit suivant) — branche `lot69/cloud7b-suite`, origin/main f0d34ca399 fusionné
 
 ## Les trois points du vérificateur (verdict sur c4a6d71cc6) — faits
 
@@ -23,6 +23,22 @@ Choix à confirmer, fait pendant la fusion : le test du lot 83
 « Affiner ma consommation » ; MAJEUR1b fait lire à l'ERP l'économie SERVIE au kWc du Total. J'ai gardé MAJEUR1b
 (`consumption.ts::peindreSynthese` appelle `peindreEconomieEtBatterie` quand la pose est simulée, « — » et la phrase
 P08-1 sinon) et complété la préparation du test (une ligne : la taille du Total est servie). 36/36.
+
+## MAJEUR1m — fait après le contrôle complet (commit `6cdc6b8621`, lane opus, À JUGER)
+
+Défaut antérieur relevé plus bas, maintenant corrigé : un brouillon à deux options dont SEUL le module est désigné
+perdait l'option « avec batterie » en suivant la version suivante de la conception
+(`apps/ventes/conception/brouillons.py::_recomposer_residentiel` prenait l'option de l'imposition, « sans »).
+- EXÉCUTÉ : test rouge chez la lane (`'Sans batterie' != 'Les deux (Sans + Avec)'`) puis vert ; par l'orchestrateur
+  après reprise : `test_pv78_conception_lead` + `test_conception_lead`, `Ran 290 tests`, `OK` ; la classe
+  `RecommandationSuivieOuChoisieTests` rejouée après le repli de deux lignes, `Ran 19 tests`, `OK` ; flake8 rc 0 ;
+  `check_forme_code` rc 0 ; `lint-imports` 22 tenus, 0 cassé.
+- À RELIRE : l'attendu du test `test_majeur1h_le_materiel_designe_ne_rend_pas_l_ancienne_etude` a changé,
+  `(None, SANS)` devient `(None, AVEC)` (il figeait le défaut).
+- NON couvert : onduleur ou batterie désignés (le brouillon reste recomposé à une option,
+  `domain/etape_composer.py` refuse certaines formes à deux options) ; tailles différentes entre options testées
+  seulement avec une version modifiée à la main.
+- NON rejoué après ce commit : les deux lots de gardes de CI, la suite Django des autres modules touchés.
 
 ## Contrôle unique sur l'arbre fusionné (un seul script en fond, tête c68b119a25, base origin/main 29793b5c2c)
 
