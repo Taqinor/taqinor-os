@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: 5d7e26374deca1820d903954ae80eead759d71acbe9234cb247bfe8683ce2b70
+Structure fingerprint: dce01e73aea2bb90f61775486acc7fbd14f08d423e69bb394ff882c322578708
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -464,6 +464,7 @@ commercial section above). Both JWT-protected, both no-op without their key.
 - Front : coque du module sous `frontend/src/features/installations/coque/` (`CoqueChantiers`, `RailChantiers`, `Carte`, `BandeauChantier`, `FriseEtapes`, `ProchaineAction`) et fiche sous `frontend/src/features/installations/fiche/` (`FicheChantier`, `FilChantier`, `PretAPoser`, `ArgentChantier`, `ClientChantier`), montées par `pages/installations/InstallationDetail.jsx` ; jetons `--ch-*` dans `frontend/src/styles/chantiers/60-jetons-v2.css`.
 - Front, écrans neufs : `features/installations/ecrans/` (`AujourdhuiChantiers`, `MaterielChantiers`), `client/` (`SuiviClient`), `reception/` (`ReceptionChantier`) et `terrain/` (`FinDeJournee`, plus `SurLeToitPage` dans `InterventionFieldExecution.jsx`) ; routes d'écran `/chantiers/aujourdhui`, `/chantiers/materiel`, `/chantiers/reception`, `/ma-journee/sur-le-toit/:id`, `/ma-journee/fin-de-journee/:id`.
 - Serveur, routes neuves de `/api/django/installations/chantiers/` : `synthese/`, `aujourdhui/`, `materiel/`, `planning-semaine/` (niveau liste), `{id}/argent/`, `{id}/fil/`, `{id}/suivi-client/` (`views/chantier_synthese.py`, `views/chantier_fiche.py`) et `{id}/lien-whatsapp/` ; `interventions/{id}/lien-rapport/` rend aussi `wa_url`. Les liens WhatsApp vers le client passent par `whatsapp_client.py`, derrière `peut_contacter` (409 si le client est opposé).
+- Serveur, fichiers joints servis dans la portée de leur fiche (`views/fichiers_reserves.py`, `views/photos_client.py`) : photo et note dictée d'une réserve, plaque d'un relevé de n° de série, photo proposée au client. Un son dont le texte porte un montant est réservé au bureau et à son auteur (`selectors_sons.py`), y compris sa copie dans la GED (`apps/ged/selectors.py`).
 - Serveur : les réponses neuves (fil, argent, prêt à poser, ma tournée enrichie) ont leurs exemples sous `apps/installations/contract_samples/` ; les mocks de test les importent via `reponseContrat('installations', ...)`.
 
 ## 5. Frontend

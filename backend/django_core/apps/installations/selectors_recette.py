@@ -91,6 +91,16 @@ def signature_de_reception(installation):
     }
 
 
+def url_photo_reserve(reserve):
+    """L'adresse de la photo d'une réserve, dans la portée de la fiche qui la
+    montre (``views.fichiers_reserves``) ; ``None`` sans photo."""
+    if not reserve.photo_id:
+        return None
+    fiche = (f'interventions/{reserve.intervention_id}' if reserve.intervention_id
+             else f'chantiers/{reserve.installation_id}')
+    return f'/api/django/installations/{fiche}/reserves/{reserve.pk}/photo/fichier/'
+
+
 def _photo(piece, base):
     """``{id, url, nom}`` de la photo d'une réserve, servie sous ``base``
     (l'adresse de la réserve sur le chantier) dans la portée de la réception

@@ -2992,12 +2992,11 @@ def prochain_jalon_client_portail(company, client_id):
     plus récent (non annulé) en premier."""
     from apps.portail.selectors import jalons_du_chantier
 
-    from .jours_reels import jalon_dit
-    from .models import Installation
+    from . import jours_reels, models
 
     if company is None or not client_id:
         return None
-    chantiers = (Installation.objects
+    chantiers = (models.Installation.objects
                  .filter(company=company, client_id=client_id, annule=False)
                  .order_by('-date_creation')
                  .values_list('id', 'reference'))
@@ -3008,7 +3007,7 @@ def prochain_jalon_client_portail(company, client_id):
             return {
                 'chantier_id': chantier_id,
                 'chantier_reference': reference,
-                **jalon_dit(company, chantier_id, jalon),
+                **jours_reels.jalon_dit(company, chantier_id, jalon),
             }
     return None
 
@@ -3145,8 +3144,8 @@ def recette_ci_portail(company, client_id, chantier_id):
     chantier = chantier_du_client_portail_obj(company, client_id, chantier_id)
     if chantier is None:
         return None
-    from .models import CommissioningRecord
-    record = CommissioningRecord.objects.filter(
+    from . import jours_reels, models
+    record = models.CommissioningRecord.objects.filter(
         installation=chantier).first()
     if record is None:
         return None
@@ -3156,7 +3155,6 @@ def recette_ci_portail(company, client_id, chantier_id):
     # Lu par le CLIENT, comme le PV (``pv_recette_ci``) : ``sans_montant`` ne
     # retire rien à un compte portail.
     from core.texte_libre import reserve_pour_document
-    from .jours_reels import jour_de_reception_provisoire
     reception = reception_contrat(chantier)
     return {
         'date': (record.date_essai.isoformat()
@@ -3169,7 +3167,7 @@ def recette_ci_portail(company, client_id, chantier_id):
              'date_echeance': (r.date_echeance.isoformat()
                                if r.date_echeance else None)}
             for rang, r in enumerate(reserves_ouvertes(chantier), start=1)],
-        'date_reception_provisoire': jour_de_reception_provisoire(chantier),
+        'date_reception_provisoire': jours_reels.jour_de_reception_provisoire(chantier),
         'date_reception_definitive': reception['date_reception_definitive'],
     }
 
