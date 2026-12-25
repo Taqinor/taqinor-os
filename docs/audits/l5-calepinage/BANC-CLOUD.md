@@ -2346,3 +2346,9 @@ Toutes ont avancé depuis (têtes vues au 25/12 01:30 : `0260d7537d`, `7a6533b1e
 - Les autres commits et les 3 fusions : bons, aucune intention perdue.
 
 Non joué (arrêté à ma demande) : vitest `frontend` et `web`, `node --test`, eslint, builds.
+
+## `cloud9-lenteurs` et `cloud11-fin-de-liste` : gardes de forme (lane du banc ; juge Opus lancé sur les têtes neuves)
+
+- **`lot69/cloud9-lenteurs` @ `0260d7537d`** : le garde `check_test_placement` y est **déjà vert** (le fichier neuf a été supprimé par `e7e90e0225`, « les preuves du lot 69 rejoignent des modules existants »). Le banc n'a rien modifié ni poussé. Reste à vérifier que ce déplacement n'a perdu aucun test (demandé au juge).
+- **`lot69/cloud-fin-de-liste-corrige` @ `03327e6ad2`** (= `cloud11-fin-de-liste` `7a6533b1e1` + un commit du banc) : `check_forme_code` rc 1 (`optimizer.test.ts` +22, `optimizer.ts` +1) → **rc 0**. Les 4 cas ACAL2164 passent dans `motifPanVide.test.ts`, assertions inchangées ; `motPanneaux` part dans `phrasesRecommandation.ts`. Vitest 186/186 avant et après (155 + 31 → 151 + 35) ; mutation : 4 échecs ; `npm run check` rc 0 ; aucun conflit avec 86.
+- `287bdededa` (ACAL2178) laissé tel quel, **à trancher** ; un `git revert` de ce seul commit s'applique sans conflit (il retire aussi ses 30 lignes de test).
