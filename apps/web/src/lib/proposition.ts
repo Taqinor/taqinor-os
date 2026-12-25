@@ -3337,14 +3337,14 @@ const VIEWER_POSE_PITCH_TOL_M = 0.15;
  * pour TOUTES les rangées. Le plus petit écart NON NUL entre deux projections
  * `u` distinctes vaut donc exactement ce pas (deux colonnes voisines occupées
  * suffisent), et il n'est jamais plus PETIT que lui. On le compare aux deux pas
- * théoriques et on tranche.
+ * théoriques (`cotes` du module posé, repli 720 W) et on tranche. Les modules tournés (`angleDeg`) sont ignorés.
  *
  * Renvoie `null` (l'appelant garde alors la pose de repli) dès que la mesure
  * n'est pas concluante : une seule colonne occupée, ou un pas qui ne tombe sur
  * aucun des deux (pavage MIXTE PV62, où la pose change de rangée en rangée et
  * n'est de toute façon pas exportée). Pur, ne jette jamais.
  */
-export function inferPanelPose(g: RoofLayoutZoneGeometry): ViewerPanelPose | null {
+export function inferPanelPose(g: RoofLayoutZoneGeometry, cotes?: { longM: number; courtM: number } | null): ViewerPanelPose | null {
   if (g.panels.length < 2) return null;
   const az = g.azimuthDeg * VIEWER_DEG2RAD;
   // Axe des rangées, MÊME convention que packCells : f = [sin az, cos az]
@@ -3353,7 +3353,7 @@ export function inferPanelPose(g: RoofLayoutZoneGeometry): ViewerPanelPose | nul
   const uy = Math.sin(az);
   const us: number[] = [];
   for (const p of g.panels) {
-    const u = p.cx * ux + p.cy * uy;
+    const u = p.angleDeg ? NaN : p.cx * ux + p.cy * uy;
     if (Number.isFinite(u)) us.push(u);
   }
   if (us.length < 2) return null;
@@ -3366,8 +3366,8 @@ export function inferPanelPose(g: RoofLayoutZoneGeometry): ViewerPanelPose | nul
     if (gap > 1e-3 && gap < minGap) minGap = gap;
   }
   if (!Number.isFinite(minGap)) return null;
-  const portraitPitch = VIEWER_PANEL_SHORT_M + VIEWER_PANEL_SIDE_GAP_M;
-  const landscapePitch = VIEWER_PANEL_LONG_M + VIEWER_PANEL_SIDE_GAP_M;
+  const portraitPitch = (cotes?.courtM ?? VIEWER_PANEL_SHORT_M) + VIEWER_PANEL_SIDE_GAP_M;
+  const landscapePitch = (cotes?.longM ?? VIEWER_PANEL_LONG_M) + VIEWER_PANEL_SIDE_GAP_M;
   const dP = Math.abs(minGap - portraitPitch);
   const dL = Math.abs(minGap - landscapePitch);
   if (dP <= VIEWER_POSE_PITCH_TOL_M && dP <= dL) return 'portrait';

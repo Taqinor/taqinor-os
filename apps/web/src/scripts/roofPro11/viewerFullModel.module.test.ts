@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2';
-import { buildViewerModel, parseRoofLayout, type RoofLayoutZoneGeometry } from '../../lib/proposition';
+import { buildViewerModel, inferPanelPose, parseRoofLayout, type RoofLayoutZoneGeometry } from '../../lib/proposition';
 import { buildViewerFullPlan, gridFromGeometry } from './viewerFullModel';
 import { orientationEmise } from './orientationDocument';
 import { PLAN_DEG2M, modulesDuDocument, panelQuadsLngLat } from './modulesGeo';
@@ -271,6 +271,7 @@ describe('pose portrait écrite au pan seulement - plan 2D et repli dessinent co
 
 // Un module du catalogue de 1,134 m de large, quatre colonnes sur deux rangées ; le dernier module est tourné à la main.
 const M580 = { id: 'm580', longueurMm: 2278, largeurMm: 1134, pmaxWc: 580 };
+const COTES_580 = { longM: 2.278, courtM: 1.134 };
 const poseeAvecUnTourne = (pas: number, rang: number, extra: Partial<RoofLayoutZoneGeometry> = {}) => {
   const droits = [0, 1].flatMap((r) => [0, 1, 2, 3].map((c) => ({ cx: c * pas, cy: -r * rang })));
   const panels = [...droits, { cx: 4 * pas + 0.4, cy: -rang, angleDeg: 90 }];
@@ -294,6 +295,13 @@ describe('un module tourné à la main n’efface pas le sens des autres', () =>
     expect(largeurs(rects)).toEqual(['1.134']);
     expect(pairesEnChevauchement(rects)).toBe(0);
     expect(g.panels.at(-1)!.angleDeg).toBe(90);
+  });
+
+  it('ancien document sans sens écrit : la 3D le retrouve aux cotes du module posé', () => {
+    const portrait = poseeAvecUnTourne(1.154, 2.3);
+    expect(inferPanelPose(portrait, COTES_580)).toBe('portrait');
+    expect(inferPanelPose(poseeAvecUnTourne(2.298, 1.2), COTES_580)).toBe('landscape');
+    expect(gridFromGeometry(portrait, [M580]).rowWidthM).toBeCloseTo(1.134, 6);
   });
 
   it('ancien document sans sens écrit : le plan 2D suit les positions qui prouvent le sens', () => {
