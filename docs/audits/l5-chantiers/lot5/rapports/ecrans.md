@@ -16,6 +16,7 @@ Les sous-agents ont tourné en sonnet et non en opus : le garde du dépôt refus
 | ACHT1405 Réception | 9573cdaabe | Écart 1 : « 6 essais sur 6 » | 2 à 9 gardés ; deux lignes sans donnée (migration) |
 | ACHT1406 Page client | aucun | 3 déjà corrigé par 64cd43ba8b, remesuré (44 et 45 px) | 5 demande le serveur, voir plus bas |
 | ACHT1408 Fin de journée | 7d912a6bb7 | Écarts 2 et 3 | 1, 4 et l'heure de retour gardés |
+| CI de la PR #1743 | 3571c510e2 | Trois rouges corrigés, voir « Tests » | Rien |
 | c21 / ACHT1908 | aab66df814 | Voir ci-dessous | Rejouer c21 en lisant le bon endroit |
 | ACHT1933 | 7c0820dd2f | Réaffectation offerte seulement avec le droit `technicien_assign` et `peut_redater` servi ; le refus se lit | Preuve en direct |
 | APOD71 | eab5b86cf2 | Le Directeur change le client d'un bon de commande confirmé depuis le formulaire | Preuve en direct |
@@ -32,7 +33,16 @@ Un manque réel existait à côté : la raison pour laquelle le chantier reste �
 
 ## Tests
 
-TESTS_ICI
+- Suite vitest complète, avant les corrections de CI : 17 014 verts, 1 rouge (`ToitureDesign.acalResyncRefus`, le même que la CI). Elle n'a pas été rejouée en entier après.
+- Après les corrections : ce test, `src/lib` et `src/features/offlinesync`, 207 sur 207 ; `axiosRefreshRace.test.mjs` 28 sur 28 ; eslint sans erreur sur les fichiers touchés.
+- Rouge avant, vert après : D1 (3 tests), D2 (2), et les nouveaux tests des tâches ACHT1401, 1402, 1404, 1405, 1408, 1933, APOD70, 71 et 3. Les deux tests de la raison « reste à Signé » n'ont été joués que verts.
+- Gardes vertes : `check_liste_page1` (et ses 29 tests), `check_frontend_query_params`, forme du code, erreurs d'écran, propriété, doublons, tests par regex, contrat d'API, CODEMAP. `check_stages` dépasse 90 s ici, sans verdict ; en CI il n'était pas parmi les rouges de `ea38ba669e`.
+
+### Les trois rouges de CI de la PR #1743 (3571c510e2)
+
+1. `ToitureDesign.acalResyncRefus` : c'était le produit. `avecPasseOutre` ajoutait `_retry: false` à toutes les configurations ; il ne remet le drapeau à faux que s'il était armé. `_passeOutre` n'a jamais disparu.
+2. `check_liste_page1` : l'entrée du registre n'était pas morte. La lecture signalée est celle des conflits d'affectation, que le serveur sert sans pagination ; une petite fonction ajoutée au-dessus lui avait changé de nom. La fonction est descendue, l'entrée est gardée et sert de nouveau.
+3. `check_frontend_query_params` : les trois appels portent `// parametres-requete:` (aucun paramètre, un en-tête seul).
 
 ## Point 5 : pourquoi quatre tâches et pas dix
 
