@@ -2753,3 +2753,17 @@ Non vérifié : la page de proposition dans un navigateur (sonde au niveau des f
 - Comptes de la lane : apps/web 44, 24, 27, 112, 19, 83, 52, 75 verts ; Django 219, 10, 72, 5, 12 ; build, check, OpenAPI strict, `lint-imports`, flake8, gardes OK ; `optimizer.ts` 2 039. `layoutHistoryCAL100` : 462 s (à comparer à `main`).
 - `a73d9a5f88` garde le co-auteur d'origine « Claude Opus 5.6 » (cherry-pick).
 - Fusion à blanc avec `main` `aa975e1b81` : sans conflit, non testée. Non vérifié : navigateur, CI.
+
+## CONTRE-VÉRIFIÉE (Opus) : `lot69/cloud-restes-90-corrige` @ `e62d02dbf0` — **PEUT ÊTRE REPRISE** (aucune correction à faire sur le delta) ; deux défauts HÉRITÉS trouvés, vus d'un client (lane lancée)
+
+Écran réel du générateur monté, réponses moteur simulées, minuteries réelles.
+
+- **Quand l'étude répond, rien ne change** : 7 instantanés sur 7 identiques à l'octet à `a76a5ee587`, 1 clic (4,26 kWc / 6 panneaux).
+- **Ce que la garde apporte** : en création, plus de lignes posées sur une étude périmée, échouée ou en cours (4 trous rejoués : 3 fermés, le 4e fermé en création). En édition avec l'étude en panne à l'ouverture, « Auto-remplir » **refuse** au lieu de recomposer 5,72 kWc / 8 panneaux (sur `a76a5ee587` et sur l'assemblage : TTC 21 300 → 50 800) ; enregistrer et changer un prix marchent toujours ; sorties : « Réessayer » ou taper la taille.
+- Suites : 347/347 (60 fichiers) ; `9940e3420b` seul 346/346 ; 7 tests neufs rouges avant, verts après ; 4 mutations toutes rouges ; aucun test affaibli. `node --test` 1 391/1 391 ; eslint, build, 4 gardes rc 0. Sans conflit avec `integration-86` `6c28719792`.
+1. **CORRECTION, héritée (assemblage et tête identiques)** : lead dont seule la « Facture réelle » est saisie (5 000), sans panne — l'écran affiche « Conseillé 10 / 12 », le champ reste à 6, et **le devis est créé à 6 panneaux** (4,26 kWc, `dimensionnement_avec` 12). Avec facture hiver ou été seule : passe bien à 10. Cause non localisée.
+2. **CORRECTION, héritée** : lead A calculé (6), puis lead B sans facture dont l'étude répond 3/3 — « Auto-remplir » compose 6 et **le devis de B est créé à 6 panneaux**, sans message. Variante : après A → B et un délai, « Créer » enregistre pour B les lignes de A encore affichées.
+4. **À TRANCHER (apporté)** : en édition, « Auto-remplir » reprend toujours la taille du devis (8), même si l'étude dit 6.
+5. À trancher : la phrase « rien n'a été rempli » est figée par `DevisGenerator.agnrFacturesLead.test.jsx` l. 200-210 (`8bd5598b33`), par accident d'après le but du test.
+6. Optionnel (apporté) : pour un lead sans facture, le message utile est perdu en panne ; après un réaperçu en 504, « Auto-remplir » refuse alors que la taille n'a pas changé.
+- Non vérifié : navigateur et moteur réels ; suites sur l'arbre fusionné. Conflit avec `restes-91` : `useCompositionEcran.js` l. 367-373 (deux ajouts indépendants, garder les deux).
