@@ -197,7 +197,7 @@ export function gridFromGeometry(
   const slopeLenM = pose === 'portrait' ? longM : courtM;
   const rowWidthM = pose === 'portrait' ? courtM : longM;
   const panels: PackedPanel[] = g.panels.map((p) =>
-    withAngle(p.face ? { cx: p.cx, cy: p.cy, face: p.face } : { cx: p.cx, cy: p.cy }, p.angleDeg),
+    withAngle({ cx: p.cx, cy: p.cy, ...(p.face && { face: p.face }), ...(p.orient && { orient: p.orient }) }, p.angleDeg), // pose mixte : SON sens
   );
   const tilt = g.tiltDeg * DEG2RAD;
   return {

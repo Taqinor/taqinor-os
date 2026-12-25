@@ -38,7 +38,7 @@ import { obstructionOverlapM2 } from './recouvrementObstacles';
 import { makeClearanceAt, makeHitsObstruction, makeCellInside } from './estimatorBrainGeom';
 import { paverUniforme, type CelluleDePavage as CellParams } from './phasePavage';
 import { mieuxQueLeMixte } from './pavageMixte';
-import { PANEL2_WATT, PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, extremityTotalM, type Panel2Module, type PerimeterSetbacks } from './roofPro2'; import { panneauxMixtes } from './remplissageAiles';
+import { PANEL2_WATT, PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, extremityTotalM, type Panel2Module, type PerimeterSetbacks } from './roofPro2'; import { grillesMixtes } from './remplissageAiles';
 import { projectRingENU, ringUVBounds } from './roofGrid';
 import { chassisApplicable, dimensionsChassis, developperChassis, panVide, type ChassisPose, type OptionChassis } from './estimatorBrainV2Blocs'; // ACAL583
 import { YIELD_TABLE } from './yieldTable';
@@ -956,6 +956,8 @@ export interface PackResult {
    * uniforme (repli explicite). Absent sur les packs adaptés depuis la pose affleurante.
    */
   mixed?: PanelGrid;
+  /** Lot 69 — L / T : la pose par ailes seule, si elle loge plus que `best` (`mixed` peut être l'ancien mélange). */
+  ailes?: PanelGrid;
   /** ACAL583 — pourquoi l'option `chassis` n'a pas joué (famille Est-Ouest) ; absent sinon. `mixed` ignore l'option. */
   chassisMotif?: string;
 }
@@ -1329,36 +1331,21 @@ export function packConfig(ring: LngLat[], latitudeDeg: number, opts: PackOption
   // Garantie : le mixte ne fait JAMAIS pire que la meilleure pose uniforme — s'il perd,
   // on renvoie le meilleur uniforme (panneaux compris), donc verrouiller « Mixte » ne
   // peut pas coûter de panneaux.
-  let mixedMemo: PanelGrid | null = null;
-  const buildMixed = (): PanelGrid => {
-    if (mixedMemo) return mixedMemo;
-    // Est-Ouest : le chevron dos à dos impose sa géométrie → le mixte n'a pas de sens.
-    if (eastWest) return (mixedMemo = best);
-    const cP = cellFor(moduleLongM, moduleCourtM);
-    const cL = cellFor(moduleCourtM, moduleLongM);
-    const { panels, parAiles } = panneauxMixtes<PackedPanel, PanelLayoutOrient>(best.panels, { anneau: ringENU, azimutDeg: azimuthDeg, obstructions: obstructionsENU, degagementsM: opts.obstructionClearancesM, degagementM: clearanceM, retraits: setbacks, debordM: overhangM, tolM: EDGE_EPS_M, jeuColonneM: colGapM }, [{ orient: 'portrait' as const, largeurM: cP.rowWidthM, profondeurM: cP.cellDepthM, pasRangeeM: cP.pitchM }, { orient: 'landscape' as const, largeurM: cL.rowWidthM, profondeurM: cL.cellDepthM, pasRangeeM: cL.pitchM }], () => mieuxQueLeMixte(packMixedCells(ringENU, obstructionsENU, azimuthDeg, setbacks, cP, cL, clearanceM, overhangM, opts.obstructionClearancesM), { ringENU, obstructionsENU, azimuthDeg, setbacks, portrait: cP, landscape: cL, clearanceM, clearancesM: opts.obstructionClearancesM, overhangM, epsM: EDGE_EPS_M }, best.count)); // O106-3 ; lot 69 : L / T par ailes
-    if (panels.length <= best.count) return (mixedMemo = best);
+  // Est-Ouest : le chevron dos à dos impose sa géométrie → le mixte n'a pas de sens.
+  const cP = cellFor(moduleLongM, moduleCourtM);
+  const cL = cellFor(moduleCourtM, moduleLongM);
+  const melange = eastWest ? { mixte: best, ailes: undefined } : grillesMixtes<PackedPanel, PanelGrid, PanelLayoutOrient>(
+    best,
+    { anneau: ringENU, azimutDeg: azimuthDeg, obstructions: obstructionsENU, degagementsM: opts.obstructionClearancesM, degagementM: clearanceM, retraits: setbacks, debordM: overhangM, tolM: EDGE_EPS_M, jeuColonneM: colGapM },
+    [{ orient: 'portrait', largeurM: cP.rowWidthM, profondeurM: cP.cellDepthM, pasRangeeM: cP.pitchM }, { orient: 'landscape', largeurM: cL.rowWidthM, profondeurM: cL.cellDepthM, pasRangeeM: cL.pitchM }],
     // Pose DOMINANTE (la plus nombreuse) : elle porte les cotes de la grille ; chacun garde SON `orient`.
-    let nPortrait = 0;
-    for (const p of panels) if (p.orient === 'portrait') nPortrait++;
-    const dominant: PanelLayoutOrient = nPortrait * 2 >= panels.length ? 'portrait' : 'landscape';
-    const slopeLenM = dominant === 'portrait' ? moduleLongM : moduleCourtM;
-    const rowWidthM = dominant === 'portrait' ? moduleCourtM : moduleLongM;
-    mixedMemo = {
-      panelOrientation: 'mixed',
-      count: panels.length, ...(parAiles && { parAiles }),
-      kwc: (panels.length * moduleWatt) / 1000,
-      rowPitchM: cellFor(slopeLenM, rowWidthM).pitchM,
-      panels,
-      slopeLenM,
-      rowWidthM,
-      // Les deux poses ont la MÊME empreinte au sol (L·cos β × l = l·cos β × L n'est pas
-      // vrai en général, mais ici la profondeur suit la pose) : on prend celle de la pose
-      // dominante, cohérente avec slopeLenM/rowWidthM ci-dessus.
-      footprintPerPanelM2: slopeLenM * Math.cos(beta) * rowWidthM,
-    };
-    return mixedMemo;
-  };
+    (panels, parAiles) => {
+      const portraits = panels.filter((p) => p.orient === 'portrait').length;
+      const [cell, slopeLenM] = portraits * 2 >= panels.length ? [cP, moduleLongM] : [cL, moduleCourtM];
+      return { panelOrientation: 'mixed', count: panels.length, ...(parAiles && { parAiles }), kwc: (panels.length * moduleWatt) / 1000, rowPitchM: cell.pitchM, panels, slopeLenM, rowWidthM: cell.rowWidthM, footprintPerPanelM2: slopeLenM * Math.cos(beta) * cell.rowWidthM };
+    },
+    () => mieuxQueLeMixte(packMixedCells(ringENU, obstructionsENU, azimuthDeg, setbacks, cP, cL, clearanceM, overhangM, opts.obstructionClearancesM), { ringENU, obstructionsENU, azimuthDeg, setbacks, portrait: cP, landscape: cL, clearanceM, clearancesM: opts.obstructionClearancesM, overhangM, epsM: EDGE_EPS_M }, best.count), // O106-3
+  );
 
   return {
     origin: [olng, olat],
@@ -1372,8 +1359,9 @@ export function packConfig(ring: LngLat[], latitudeDeg: number, opts: PackOption
     landscape,
     best,
     get mixed(): PanelGrid {
-      return buildMixed();
+      return melange.mixte;
     },
+    get ailes() { return melange.ailes; },
     ...(chassisDemande && eastWest ? { chassisMotif: `châssis ${chassisDemande.rangs} × ${chassisDemande.modulesParRang} : poses au sud seulement` } : {}), // ACAL583
   };
 }
