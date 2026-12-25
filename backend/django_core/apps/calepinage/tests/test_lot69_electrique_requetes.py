@@ -58,7 +58,7 @@ REQUETES_MAX = {
     'configurations-onduleur/': (74, 34),
     'raccordement/': (69, 32),
     'troncons/': (64, 24),
-    'equipements/': (5, 14),
+    'equipements/': (5, 12),
     'apercu-devis/': (57, 9),
     'pret-a-envoyer/?etape=electrique': (71, 52),
     'evaluer-electrique/': (71, 55),
