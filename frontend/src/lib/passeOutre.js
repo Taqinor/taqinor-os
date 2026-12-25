@@ -39,7 +39,8 @@ export function messageDuRefus(error) {
   // nomme déjà ce qui manque, l'effet et la trace ; plusieurs phrases ⇒ le refus reste dit.
   const effet = effetDuPasseOutre(error)
   if (error?.config?.passeOutreCourt && effet && !/[.!?…]\s/.test(effet)) return ''
-  const detail = error?.response?.data?.detail
+  // Un gel de document clos répond sous `verrouillee`, les autres sous `detail`.
+  const detail = error?.response?.data?.detail ?? error?.response?.data?.verrouillee
   return typeof detail === 'string' && detail.trim()
     ? detail.trim()
     : 'Ce document est figé.'

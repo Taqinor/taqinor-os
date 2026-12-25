@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { api, preparer, appliquerFeuille, style, renderPage, droits, lot3, servir, carteDe, bandeDe, sansConflit, sansPhrase } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
@@ -105,6 +105,51 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     const panneau = document.querySelector('.pl-conflit')
     expect(within(panneau).getAllByText(/^Aussi : /)).toHaveLength(2)
     expect(panneau).toHaveTextContent('Et 2 autres, encadrés en rouge dans la grille.')
+  })
+
+  it('cartes sous le bord de « À placer » : leur nombre se lit, un appui les montre, le signe s’en va quand tout est vu', async () => {
+    const d = lot3()
+    const attend = d.a_placer.find((p) => !p.prete)
+    d.a_placer = [1, 2, 3, 4, 5].map((n) => ({ ...attend, installation_id: 990 + n, client: `Client ${n}` }))
+    servir(d)
+    // Cadre de 100 à 300 ; cinq cartes de 60 px ; le défilement les remonte.
+    const mesure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      const cadre = this.closest('.pl-placer')
+      const rang = cadre ? [...cadre.querySelectorAll('.pl-placer__item')].indexOf(this) : -1
+      const bottom = this === cadre ? 300 : rang < 0 ? 0 : 160 + rang * 60 - cadre.scrollTop
+      return { top: 0, left: 0, right: 0, width: 0, height: 0, bottom, x: 0, y: 0 }
+    })
+    try {
+      renderPage('responsable', droits)
+      const cadre = await screen.findByRole('region', { name: 'À placer' })
+      const signe = await within(cadre).findByRole('button', { name: '+ 3 autres à voir plus bas' })
+      fireEvent.click(signe)
+      expect(cadre.scrollTop).toBeGreaterThan(0)
+      fireEvent.scroll(cadre)
+      expect(within(cadre).getByRole('button', { name: '+ 2 autres à voir plus bas' })).toBeInTheDocument()
+      cadre.scrollTop = 200
+      fireEvent.scroll(cadre)
+      expect(within(cadre).queryByRole('button', { name: /plus bas/ })).toBeNull()
+    } finally { mesure.mockRestore() }
+  })
+
+  it('cinq équipes sous un conflit : une équipe sans jour pris tient sur une ligne, la place va à « À placer » ; à quatre, rien ne bouge', async () => {
+    const d = lot3()
+    const libre = (n) => ({ ...d.charge[0], equipe_id: 90 + n, nom: `Équipe N${n}`, nb_cartes: 0, jours_occupes: 0, jours_en_double: [], premier_jour: null, dernier_jour: null, jours_indisponibles: [], raisons_indisponibles: [] })
+    const sens = (nom) => style(screen.getByRole('img', { name: new RegExp(`^${nom} : `) })).flexDirection
+    d.charge = [...d.charge, libre(1)].slice(-4)
+    servir(d)
+    const { unmount } = renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
+    expect(sens('Équipe N1')).toBe('column')
+    unmount()
+    d.charge = [...d.charge, libre(2), libre(3)].slice(-5)
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(sens('Équipe N1')).toBe('row')
+    expect(sens(d.charge[0].nom)).toBe('column')
   })
 
   it('tour 3 · « À placer » : les panneaux non servis se lisent sur la fiche du chantier', async () => {

@@ -1,6 +1,6 @@
 # Lot 4, écrans : tâches ouvertes et écarts du verdict 1
 
-Branche `lane/l5ch4c-ecrans`, partie de `42a4922390`, lot `dev-l5-chantiers-lot4-final` replié quatre fois (la dernière à `74cd2fce16`). Aucune PR, aucune case cochée, aucune migration.
+Branche `lane/l5ch4c-ecrans`, partie de `42a4922390`, lot `dev-l5-chantiers-lot4-final` replié cinq fois (la dernière à `443d980ed8`). Aucune PR, aucune case cochée, aucune migration.
 
 Mesures faites en rendu local avec des données d'essai, jamais sur la pile réelle. Les tests serveur qui demandent une base sont écrits mais **non joués** : `tests_journee_terrain`, `tests_prochaine_action`.
 
@@ -14,6 +14,27 @@ Mesures faites en rendu local avec des données d'essai, jamais sur la pile rée
 
 Le fil commun et `dateHeureSociete` servent aussi au CRM : même correction, visible seulement sur un navigateur à base ancienne. Les autres écrans du CRM qui nomment « Africa/Casablanca » en dur ne sont pas touchés.
 
+## Suite : tableau à jour
+
+| Tâche ou point | CONSTRUIT (SHA, test) | OUVERT | ATTEND REDA |
+|---|---|---|---|
+| S1, réserve modifiée après le PV signé | `fac1ba6164`, `ReceptionChantier.test.jsx` avec le vrai intercepteur : « Modifier » au Directeur seul (clé servie `pv_signe`), refus lisible, texte tapé gardé, « Annuler » sans message. Le dialogue du Directeur dit la phrase du serveur : `395a42acaa`, `axiosRefreshRace.test.mjs` | | |
+| M2, réserve bloquante après la réception définitive | Déjà construit ; tests `98b31ab831`. Un refus à la création n'est plus dit deux fois | | |
+| M1, déplacement partiel refusé | `19eefbf12f`, `PlanificationPage.report.test.jsx` : la raison est dite, la fenêtre relit les jours, le second envoi les porte tous | Une pose que l'écran croit d'UN jour passe par `planifier-pose`, qui ne refuse pas un jour ajouté par un collègue (serveur) | |
+| F, « client opposé » dans l'historique d'un acte | Déjà lisible en entier dans l'historique et le fil ; le masque des montants laisse la phrase (48 variantes) | | |
+| Contrôle « 5 sur 6 » vert avec un essai refusé | `3aee4846e3` : plus vert, l'essai refusé est nommé | | |
+| « À placer » à 5 équipes | `1ea1a95a50`, `PlanificationPage.aPlacer.test.jsx` | | |
+| Photo après « Fin de journée » | Gardée : le serveur l'accepte et le bilan s'en sert. Test `d88b5e2c7c` | | |
+| Réception, « fini à HH:MM » | | | Aucune heure n'est enregistrée : il faut un champ, donc une migration |
+| Réception, sujets du contrôle | | « Chantier nettoyé » servable depuis la photo de fin de journée | Étanchéité et production visible par le client : aucun champ, donc une migration |
+| ACHT1932 | `59432ae003`, `9e2b04a6b0`, `InterventionPublicPages.test.jsx`, `test_nginx_cache_control.py` : aucun lien public ne montre « ERP » ; l'aperçu d'un suivi dit « Suivi de votre installation » | Le nom de la société dans l'aperçu WhatsApp : la page doit être produite par le serveur. Règle nginx lue par les tests, jamais jouée sur un vrai nginx | Question déjà posée, sans réponse |
+| ACTR30, 45 à 49, 70 à 77 | Relues clause par clause, complètes : `f7834f7df2`, `ba9fa3a104`, `93d882e858`, `e96f5b6198`, `efe092301f`, `6b68d3c656`, `2774935c8c`, `6c72bcd4d7`, `01d834b589`, `8f17806f00`, `dea8bf5485`, `0ffaa58b29`, `d945eff4e2`, `58b9026537`. Ajout `9e2b04a6b0` : un acte modifié ailleurs se relit derrière la fenêtre de signature (`ContratsChantier.test.jsx`) | | |
+| ACTR31 à 44, 60 à 66, 90 ; APOD14, 21, 22 | Serveur ; aucune donnée servie n'est ignorée par l'écran | | |
+| APOD11, 12, 13 (écran), 77 | Complètes : `46b8da99f1`, `f27a01bcf0`, `46b4b0ade6`, `c06166e73c` | APOD76 (montrer « modifié le… » au client) est citée par D-APOD-3 mais n'a aucune ligne dans les plans | |
+| APOD17 | Partiel `60486e976e` | Ne pas cocher : les bancs portent encore l'ancien droit, à retirer après APOD1 et APOD2 | |
+| ACHT1508 | Complète `673e49e967` | Preuve en direct : signer puis rouvrir la Réception | |
+| ACHT1980, 1981 | Complètes, rejeu à faire | | |
+
 ## Verdicts du tour 1
 
 | Point | État | SHA |
@@ -23,18 +44,18 @@ Le fil commun et `dateHeureSociete` servent aussi au CRM : même correction, vis
 | L4-PLA-2 « Proposé… » | RÉGLÉ : sous le nom de l'équipe | `1da10ebe6c` |
 | L4-PLA-3, PLA6-M1 ville de la météo | RÉGLÉ : lue en entier, même à 7 colonnes | `1da10ebe6c` |
 | Hauteurs des cartes du Planning | RÉGLÉ à 1440 × 900, 3 équipes : tout à 4 px au plus de la maquette | `5bce908ae9` |
-| F1 « À placer » coupé | RÉGLÉ à 3 équipes. OUVERT à 5 équipes avec un conflit : la liste défile encore (3 cartes entières, contre 2 avant) ; la hauteur de l'écran n'y suffit pas | `1da10ebe6c` |
+| F1 « À placer » coupé | RÉGLÉ à 3 équipes. RÉGLÉ à 5 équipes avec un conflit : 5 cartes entières. Avec deux conflits, 3 cartes et un bouton « + 2 autres à voir plus bas » ; tout montrer demanderait 74 px que l'écran n'a pas | `1da10ebe6c`, `1ea1a95a50` |
 | L4-X-1 une seule heure | RÉGLÉ | `c082029c27`, `3b6d6c7a83` |
 | L4-FIC-1 409 du client opposé | RÉGLÉ : l'écran lit le refus servi avant de proposer WhatsApp, sans message d'erreur en arrière-plan. Origine déduite du code (Aujourd'hui), à revoir au rejeu | `35c9062c14`, `acdf0fcfcc` |
 | Phrase sous l'action de la fiche | RÉGLÉ (serveur : `prochaine_action.py`) | `a8ba185fed` |
 | T12-AU-4 | RÉGLÉ : lignes entières, « 1 ligne plus bas » | `0b1ecfacdd` |
 | PC5-05 titre de la page client avant le chargement | RÉGLÉ sur la page du suivi | `2d62397240` |
 | Réception, 7 lignes au lieu de 6 | RÉGLÉ : 6 lignes de 57 px | `deb91c4e80`, `33ac3416d6` |
-| Réception, « 12,000 Ω » et en-tête | RÉGLÉ, sauf « fini à HH:MM » : OUVERT, l'heure de fin n'est pas servie (clé à créer : `record.fini_le`) | `e9e2e2b6c8`, `10ce28e253` |
-| Réception, sujets du contrôle | OUVERT : le serveur ne les sert pas (clé à créer : `record.controles_client`) | |
+| Réception, « 12,000 Ω » et en-tête | RÉGLÉ, sauf « fini à HH:MM » : ATTEND REDA, aucune heure de fin n'est enregistrée (voir le tableau de suite) | `e9e2e2b6c8`, `10ce28e253` |
+| Réception, sujets du contrôle | ATTEND REDA (voir le tableau de suite) | |
 | Page du client, 360 px | RÉGLÉ : pastille entière à 390, 360 et 320 px pour les 7 étapes ; trait continu, date jamais coupée ; page type 755 → 740 px. Une page plus remplie défile encore | `148bb12057`, `1438f03699`, `823dcebaed`, `1247215582`, `cc329efe7b` |
 
-Deux choix antérieurs du Planning changent à cause du verdict, à regarder au prochain tour : la carte étirée se coupe au jour du conflit, et le créneau proposé est passé sous le nom de l'équipe.
+Deux choix du Planning relus contre la maquette, gardés : la carte étirée se coupe au jour du conflit (la maquette isole ce jour dans son cadre rouge) ; « Proposé… » passe sous le nom de l'équipe seulement pour une date hors de la semaine, cas que la maquette ne dessine pas.
 
 ## Tâches du plan
 
@@ -48,9 +69,9 @@ Deux choix antérieurs du Planning changent à cause du verdict, à regarder au 
 | ACHT1918 | RÉGLÉ, sauf : renvoi automatique (une saisie sortie de la file a pu être abandonnée, la dire faite serait faux) ; T5-TOIT-4 attend Reda | `37b19f1163`, `1e3c42abcc`, `c36b8faf4e`, `52a45a288e` |
 | ACHT1925 | RÉGLÉ | `ed9d3cdd72`, `e95f8d3df8`, `7d32fc4640`, `47465032ab`, `fac140e0a2` |
 | ACHT1926 | Écran déjà construit | |
-| ACHT1929 | RÉGLÉ : « Cette étape est bloquée ». Relevé sur mon départ : le mot « gate » reste dans `EtapesChantierSection.jsx:128` et `views/installation.py` (728, 1938, 1964) | `f724dcdf16` |
+| ACHT1929 | RÉGLÉ : « Cette étape est bloquée ». Les trois messages du serveur qui disaient encore « gate » aussi | `f724dcdf16`, `59432ae003` |
 | ACHT1931 | RÉGLÉ. Raison du refus déjà construite ; titre dégagé. **Effet dans tout l'ERP** : 20 px de marge en haut des fenêtres et volets qui gardent la marge du kit | `dfeaece79a`, `38294da4bc` |
-| ACHT1932 | Déjà construite | `ce2439c499`, `a5e0c80908` |
+| ACHT1932 | Voir le tableau de suite | `ce2439c499`, `a5e0c80908` |
 | ACHT1935 | RÉGLÉ : le lot a livré le déplacement en une fois (`3a047cad83`). Un jour refusé laisse tout en place et la raison se lit. Mon texte « jours restés » n'a plus d'objet, retiré à la fusion ; reste ce qui sert encore : si l'équipe ou le raccordement n'a pas suivi, le bandeau le redit une fois la fenêtre fermée | `dd961fc99f` |
 | ACHT1964 | Déjà construite | `ac989b52f5`, `bf6c0e1146` |
 | ACHT1968 | RÉGLÉ | `ea2b403d00`, `97f4e738bf`, `d4533b705a` |
@@ -90,15 +111,11 @@ Deux choix antérieurs du Planning changent à cause du verdict, à regarder au 
 ## Vu, laissé hors de cette demande
 
 - Rejeu 1, défauts 1, 3 et 4 : traités par le lot (`7d340377c0`, `4336d07b54`), non refaits ici.
-- Une réserve ouverte reste modifiable après la signature du PV et sur un chantier annulé (serveur).
-- Contrôle « 5 sur 6 » affiché en vert même avec un essai non conforme.
-- Journée finie : « prendre la photo » est encore proposé.
-- Les autres liens publics (`/pre-visite`, `/suivi`, `/e`, `/rdv`, `/payer`, `/acte`, `/depot-tiers`) montrent « ERP Agentique » le temps du chargement.
 - Aujourd'hui lit la fiche entière d'un chantier pour savoir si son client accepte le contact, une lecture par bouton « message ». Le servir dans la ligne serait plus léger.
 
 ## Contrôles
 
-- `npx vitest run`, écran entier, après la dernière fusion : 16 744 sur 16 744 (1 172 fichiers). Le dossier des écrans rejoué à l'heure de Tokyo : 208 sur 208.
+- `npx vitest run`, écran entier, après la dernière fusion : 16 768 sur 16 768 (1 172 fichiers). Le dossier des écrans rejoué à l'heure de Tokyo : 208 sur 208.
 - `node --test` : 4 768 réussis sur 4 771, 0 échec, 3 non exécutés. `eslint src` : aucun refus.
 - `lint-imports` 22 sur 22, `compileall`, `flake8` à 120, `check_forme_code` et 16 autres gardes : OK.
 - `demandes_du_compte` : requête compilée et résultat vérifié sans base ; son test avec base reste à jouer en CI.

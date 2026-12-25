@@ -161,3 +161,18 @@ export default function pointsRecette(recette, { agricole = false } = {}) {
   // `comparaison` est servie dans la fiche ; le contrat la range aussi à côté.
   return { fiche, points: [...pointsIec(fiche), ...pointsCi(fiche, fiche.comparaison ?? recette.comparaison)] }
 }
+
+/** Le bilan des essais jugés : « N sur M », vert seulement quand AUCUN n'est refusé ni à renseigner, les refusés nommés.
+ *  Sans point jugé, l'étape suit le résultat servi par la fiche. */
+export function bilanRecette(points, fiche) {
+  const juges = points.filter((p) => p.etat !== 'info')
+  const conformes = juges.filter((p) => p.etat === 'oui').length
+  const refuses = juges.filter((p) => p.etat === 'non').map((p) => p.titre)
+  const passe = fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)
+  return {
+    compte: juges.length ? `${conformes} sur ${juges.length}` : null,
+    complet: juges.length > 0 && conformes === juges.length,
+    fait: passe && conformes === juges.length,
+    refuses: refuses.length ? `Non conforme${refuses.length > 1 ? 's' : ''} : ${refuses.join(', ')}` : null,
+  }
+}
