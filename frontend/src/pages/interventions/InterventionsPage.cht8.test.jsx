@@ -442,6 +442,34 @@ describe('InterventionsPage — ACHT1529', () => {
     })
   })
 
+  describe('gestes que le serveur refusera à ce compte', () => {
+    it.each([
+      ['refusé', { ecritures: { statut: false } }, false],
+      ['accepté', { ecritures: { statut: true } }, true],
+      ['clé non servie', {}, true],
+    ])('changer le statut, %s : carte, menu et fiche', async (_nom, servi, ouvert) => {
+      rendre(interv({ ...BUREAU, ...servi }))
+      fireEvent.click(await screen.findByText('Client Quarante'))
+      const fiche = await screen.findByRole('dialog')
+      expect(dnd.cartes[42].disabled).toBe(!ouvert)
+      expect(screen.queryAllByLabelText(NOM_CARTE)).toHaveLength(ouvert ? 1 : 0)
+      expect(within(fiche).queryAllByLabelText('Statut')).toHaveLength(ouvert ? 1 : 0)
+      expect(within(fiche).getAllByText('Sur site').length).toBeGreaterThan(0)
+    })
+
+    // La réponse d'une écriture ne porte pas `ecritures` : les droits déjà lus restent.
+    it('après un changement de statut, les droits déjà lus sont gardés', async () => {
+      rendre(interv({ ...BUREAU, ecritures: { statut: false } }), 'liste')
+      const fiche = await screen.findByRole('dialog')
+      installationsApi.getInterventions.mockReturnValue(new Promise(() => {}))
+      installationsApi.updateIntervention.mockResolvedValue({ data: { id: 42, statut: 'sur_site', technicien: 5 } })
+      fireEvent.change(within(fiche).getByLabelText('Technicien'), { target: { value: '5' } })
+      await waitFor(() => expect(installationsApi.getInterventions).toHaveBeenCalledTimes(2))
+      expect(within(fiche).queryByLabelText('Statut')).toBeNull()
+      expect(within(fiche).getByText('Sur site')).toBeInTheDocument()
+    })
+  })
+
   describe('refus du serveur affiché en clair', () => {
     beforeEach(() => {
       installationsApi.updateIntervention.mockRejectedValue({ response: { status: 403, data: { detail: REFUS } } })

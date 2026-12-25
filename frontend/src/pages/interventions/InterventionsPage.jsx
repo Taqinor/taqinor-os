@@ -65,6 +65,7 @@ import {
 // WIR264 — boutons « Partager » des deux liens publics (suivi + compte-rendu).
 import InterventionLiensPublicsPanel from '../../features/installations/InterventionLiensPublicsPanel'
 import { SignatureClientPanel } from '../../features/installations/SignatureClientPanel'
+import { ecritureOuverte } from '../../features/installations/ecritures'
 import OfflineSyncIndicator from '../../features/installations/offline/OfflineSyncIndicator'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { errorMessageFrom, toastWithUndo } from '../../lib/toast'
@@ -91,7 +92,8 @@ const typeLabel = (k) => TYPE_LABELS[k] ?? k ?? '—'
 // `peut_valider` vrai. Sans lui, « Validée » n'est pas proposée et une intervention déjà
 // validée se lit sans se changer. La date et l'annulation ne se changent pas sur cet écran.
 const peutValider = (it) => it?.peut_valider === true
-const statutFige = (it) => it?.statut === 'validee' && !peutValider(it)
+// Le statut se lit sans se changer aussi quand le serveur refusera l'écriture à ce compte.
+const statutFige = (it) => !ecritureOuverte(it, 'statut') || (it?.statut === 'validee' && !peutValider(it))
 const statutsOfferts = (it) => INTERVENTION_STATUSES.filter((s) => s !== 'validee' || peutValider(it))
 
 function InterventionCard({ it, users, onReassign, onChangeStatus }) {
