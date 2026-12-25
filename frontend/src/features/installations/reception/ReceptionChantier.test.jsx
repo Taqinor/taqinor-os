@@ -1237,6 +1237,14 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(telephone).toMatch(/__etapes small \{ white-space: normal; overflow: visible/)
   })
 
+  it('tablette · avec des essais saisis, une réserve se lit en entier : la carte garde 352 px et la grille des essais défile', () => {
+    // Le sélecteur porte le parent : sans lui, « min-height: 0 » des cartes de gauche l'emportait et la liste tombait à 54 px.
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__gauche > .ch-reception__reserves:has(.ch-reception__reserve)')).toMatch(/min-height: 352px/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__liste li')).toMatch(/flex: none/)
+    const basse = tablette.slice(tablette.indexOf('@media (max-height: 759px)'))
+    expect(regle(basse, '.chantiers-v2 .ch-reception__gauche')).toMatch(/overflow-y: auto/)
+  })
+
   it('ACHT1405 temps B · date de pose et équipe dans l\'en-tête, photo et note dictée de la réserve, tracé de la signature', async () => {
     const recu = reponseContrat('installations', 'chantier_reception')
     const [servie] = recu.data.reserves
