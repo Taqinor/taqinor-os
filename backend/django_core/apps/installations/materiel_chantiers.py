@@ -1,8 +1,8 @@
 """ACHT1320 — « Matériel » de tous les chantiers (contrat
 ``contract_samples/chantiers_materiel.json``).
 
-Lecture seule. Réutilise ``selectors.approvisionnement_chantier`` (jamais
-recopié) sur une fenêtre BORNÉE : chantiers non annulés ni clôturés, en
+Lecture seule. ``approvisionnement_lot`` lit en lot les valeurs de
+``selectors.approvisionnement_chantier``, sur une fenêtre BORNÉE : chantiers non annulés ni clôturés, en
 « à venir » (signé → planifié) plafonnés à ``PLAFOND_A_VENIR``, en pose
 plafonnés à ``PLAFOND_EN_POSE``. AUCUN prix, ni d'achat ni de vente :
 seules les clés nommées ci-dessous sortent des lignes d'approvisionnement.
@@ -44,6 +44,7 @@ from .models import (
     DemandeAchat, Installation, Intervention, Livraison, PreparationMaterielLigne,
 )
 from .permissions import lit_seulement_l_etat
+from .approvisionnement_lot import approvisionnements, series_relevees
 from .prochaine_action import EQUIPE_A_CHOISIR, _jour, preparations_chantiers
 from .carte_chantier import (
     _ajouter_jours_de_pose, _anterieures, _deja_sorties_en_lot,
@@ -53,10 +54,7 @@ from .carte_chantier import (
 from .date_de_pose import dans_les_7_jours, date_retenue, poses_par_chantier, poses_retenues
 from .entete_chantier import equipes_des_chantiers
 from .nom_client import nom_personne
-from .selectors import (
-    approvisionnement_chantier, scoper_chantiers_etat,
-    serials_attendus_intervention,
-)
+from .selectors import scoper_chantiers_etat
 from .selectors_lot import DOSSIER_RESEAU, jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose
 from .selectors_portee import chantiers_du_compte
 from .whatsapp_client import refus_de_contact
@@ -107,10 +105,11 @@ def _ville(inst):
     return (inst.site_ville or '').strip() or None
 
 
-def _unites():
-    """Unité de stock par produit, lue une fois par produit (``stock.selectors``)."""
+def _unites(produits):
+    """Unité de stock par produit : ``produits`` déjà lus en lot (``_produits``),
+    à défaut lue une fois par produit (``stock.selectors``)."""
     from apps.stock.selectors import get_produit_scoped
-    cache = {}
+    cache = {pid: p.unite_stock or 'u' for pid, p in produits.items()}
 
     def unite(company, produit_id):
         if produit_id not in cache:
@@ -511,19 +510,15 @@ def _a_charger(company, user, jour, base):
     return {'jour': jour.isoformat(), 'equipes': equipes}
 
 
-def _en_pose(inst, interv, equipe, pose_du_jour, jours_pose, date_pose, demande=None,
+def _en_pose(inst, series, equipe, pose_du_jour, jours_pose, date_pose, demande=None,
              prochaine=None, produits=None):
     """Lot 2, cohérence 7 — « jour N sur M » = ``selectors_lot.jour_sur_total``
     (LA règle) sur la pose du jour ; ``None`` sans pose datée aujourd'hui.
     NEUF-5 — ``date_pose`` = la date de la carte (``date_de_pose_dite``) ;
     ``prochaine`` = la journée de pose qui vient : sans pose ce jour-là, l'écran
     la dit au lieu de « à dater »."""
-    series = pct = None
-    if interv is not None:
-        s = serials_attendus_intervention(interv)
-        if s['nb_attendus']:
-            series = {'releves': s['nb_releves'], 'attendues': s['nb_attendus']}
-            pct = int(round(100 * s['nb_releves'] / s['nb_attendus']))
+    series = series if series and series['attendues'] else None
+    pct = int(round(100 * series['releves'] / series['attendues'])) if series else None
     rang = jour_sur_total(pose_du_jour, jours_pose) if pose_du_jour is not None else None
     jour, total = (rang['n'], rang['total']) if rang else (None, None)
     return {'installation_id': inst.pk, 'reference': inst.reference,
@@ -620,7 +615,6 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     # S4 / M1 — « qui pose » se lit à UNE source, celle de la carte et de la
     # fiche ; jamais l'équipe d'une intervention d'un autre type prise au hasard.
     equipes_pose = equipes_des_chantiers(a_venir + en_pose, retenues)
-    unite = _unites()
     dates = {i.pk: date_retenue(i, retenues[i.pk]) for i in a_venir + en_pose}
     # S3 — la date DITE est celle de la carte, par ses fonctions mêmes.
     faits = {pk: {'date': d} for pk, d in dates.items()}
@@ -640,11 +634,12 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     notes = _notes_de_livraison(company, [i.pk for i in a_venir])
     demandes = _demandes_en_attente(company, ids)
     jours_pose = jours_de_pose_par_chantier(company, ids)  # une requête
-    appros = {i.pk: approvisionnement_chantier(i, preparations[i.pk]) for i in a_venir}
+    appros, series = approvisionnements(company, a_venir, preparations), series_relevees(company, en_pose, interventions)
     tout_sorti = _lignes_nomenclature(company, a_venir)[1]  # la règle de « À charger »
     # T6-3 — les produits des nomenclatures, en une requête : trier les prestations.
     produits = _produits(company, {li['produit_id'] for i in a_venir + en_pose
                                    for li in _bom_lines(i) if li['produit_id']})
+    unite = _unites(produits)
     for inst in a_venir:
         ligne, manques = _evaluer(
             inst, appros[inst.pk], equipes_pose.get(inst.pk), unite, dites[inst.pk],
@@ -703,7 +698,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         'manques_a_commander': {'articles': sum(m['articles'] for m in manques_par),
                                 'chantiers': len(manques_par), 'par_chantier': manques_par},
         'chantiers': lignes_ch,
-        'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk),
+        'deja_sur_chantier': [_en_pose(i, series.get(i.pk),
                                        equipes_pose.get(i.pk),
                                        poses_du_jour.get(i.pk), jours_pose, dites[i.pk],
                                        _demande_servie(demandes.get(i.pk)), prochaines[i.pk],

@@ -405,17 +405,98 @@ class MaterielChantiersTests(TestCase):
         self.assertEqual(self._get()['chantiers'], [])
 
     def test_fenetre_bornee_requetes(self):
-        for i in range(5):
-            self._chantier(f'CH-B-{i}', self._bom(), pose=self.demain)
-        with mock.patch.object(materiel_chantiers, 'PLAFOND_A_VENIR', 2):
-            with CaptureQueriesContext(connection) as borne:
+        """ACHT1927 — autant de requêtes pour 2 chantiers à venir et 1 en pose que
+        pour 5 et 3, produits et bons distincts (ROUGE avant : jusqu'à 25 de plus
+        par chantier était admis). La fenêtre plafonnée reste servie."""
+        from apps.installations.models import ComponentSerial, Intervention
+
+        def ajoute(a_venir, en_pose):
+            for i in a_venir:
+                self._cinq_lignes(f'CH-B-{i}', en_route=i % 3)
+                self._chantier(f'CH-M-{i}', self._bom(coffret=1 + i), pose=self.demain)
+            for i in en_pose:
+                iv = Intervention.objects.create(
+                    company=self.company, type_intervention='controle',
+                    date_prevue=date.today() - timedelta(days=9),
+                    installation=self._chantier(
+                        f'CH-P-{i}', self._bom(), statut=Installation.Statut.EN_COURS))
+                ComponentSerial.objects.create(
+                    company=self.company, intervention=iv, produit=self.coffret,
+                    designation='Coffret AC', numero_serie=f'SN-{i}')
+
+        def mesure():
+            with CaptureQueriesContext(connection) as ctx:
                 data = self._get()
-        self.assertEqual(len(data['chantiers']), 2)
-        with CaptureQueriesContext(connection) as plein:
-            self.assertEqual(len(self._get()['chantiers']), 5)
-        par_chantier = (len(plein) - len(borne)) / 3
-        self.assertLessEqual(par_chantier, 25)
-        self.assertLess(len(borne), len(plein))
+            return len(ctx), len(data['chantiers']), len(data['deja_sur_chantier'])
+
+        ajoute((0, 1), (0,))
+        self._get()  # caches de rôle et de type
+        peu = mesure()
+        ajoute((2, 3, 4), (1, 2))
+        beaucoup = mesure()
+        self.assertEqual((peu[1:], beaucoup[1:]), ((4, 1), (10, 3)))
+        self.assertEqual(beaucoup[0], peu[0])
+        with mock.patch.object(materiel_chantiers, 'PLAFOND_A_VENIR', 2):
+            self.assertEqual(len(self._get()['chantiers']), 2)
+
+    def test_lot_memes_valeurs_que_chantier_par_chantier(self):
+        """ACHT1927 — les lectures en lot rendent, chantier par chantier, ce que
+        rendent ``approvisionnement_chantier`` et ``serials_attendus_intervention``."""
+        from apps.installations.approvisionnement_lot import (
+            approvisionnements, series_relevees,
+        )
+        from apps.installations.models import (
+            ComponentSerial, Intervention, StockReservation,
+        )
+        from apps.installations.prochaine_action import preparations_chantiers
+        from apps.installations.selectors import (
+            approvisionnement_chantier, serials_attendus_intervention,
+        )
+        from apps.installations.services import _note_consommation_n14
+        from apps.stock.models import MouvementStock, PrixFournisseur
+        cher = Fournisseur.objects.create(company=self.company, nom='Cher')
+        archive = Fournisseur.objects.create(company=self.company, nom='Archivé', is_archived=True)
+        moins_cher = Fournisseur.objects.create(company=self.company, nom='Moins cher')
+        for four, prix, fin in ((cher, 450, None), (moins_cher, 400, None), (archive, 10, None),
+                                (self.four, 20, date.today() - timedelta(days=1))):
+            PrixFournisseur.objects.create(
+                company=self.company, produit=self.coffret, fournisseur=four,
+                prix_achat=Decimal(prix), date_fin=fin)
+        reserve = self._chantier('CH-L-1', self._bom(cable=60))
+        apres = self._chantier('CH-L-2', self._bom(coffret=3, cable=70))
+        revenu = self._chantier('CH-L-3', self._bom(coffret=2))
+        for inst in (reserve, apres):
+            StockReservation.objects.create(
+                company=self.company, installation=inst, produit=self.cable, quantite=60)
+        MouvementStock.objects.create(
+            company=self.company, produit=self.coffret, quantite=1, quantite_avant=1,
+            quantite_apres=0, type_mouvement=MouvementStock.TypeMouvement.SORTIE,
+            reference=revenu.reference, note=_note_consommation_n14(revenu))
+        chantiers = [reserve, apres, revenu, self._cinq_lignes('CH-L-4'), self._chantier('CH-L-5', [])]
+        prep = preparations_chantiers(chantiers, self.admin)
+        lot = approvisionnements(self.company, chantiers, prep)
+        for inst in chantiers:
+            seul = approvisionnement_chantier(inst, prep[inst.pk])
+            du_lot = lot[inst.pk]
+            self.assertEqual(len(du_lot['lignes']), len(seul['lignes']))
+            for lue, attendue in zip(du_lot['lignes'], seul['lignes']):
+                self.assertEqual(lue, {k: attendue[k] for k in lue})
+            self.assertEqual(du_lot['resume'], {k: seul['resume'][k] for k in du_lot['resume']})
+            self.assertEqual(materiel_chantiers._livraison(du_lot['bons_commande']),
+                             materiel_chantiers._livraison(seul['bons_commande']))
+        self.assertEqual(lot[apres.pk]['lignes'][1]['fournisseur_nom'], 'Moins cher')
+        self.assertEqual([li['deja_sorti'] for li in lot[revenu.pk]['lignes']], [0, 1])
+        poses = {c.pk: Intervention.objects.create(
+            company=self.company, installation=c, type_intervention='pose',
+            date_prevue=date.today()) for c in chantiers}
+        ComponentSerial.objects.create(
+            company=self.company, intervention=poses[apres.pk], produit=self.coffret,
+            designation='Coffret AC', numero_serie='SN-L')
+        series = series_relevees(self.company, chantiers, poses)
+        for pk, iv in poses.items():
+            s = serials_attendus_intervention(iv)
+            self.assertEqual(series.get(pk), {'releves': s['nb_releves'], 'attendues': s['nb_attendus']}
+                             if s['nb_attendus'] else None)
 
     def test_plafond_dit_par_tronque_et_a_charger_hors_plafond(self):
         """CRITIQUE I6 — quand un plafond coupe, ``tronque`` dit combien de
@@ -1353,6 +1434,20 @@ class AChargerSansPreparationTests(TestCase):
 
 class SansBaseTests(SimpleTestCase):
     """Verdict 10 — règles pures, sans base."""
+
+    def test_acht1927_lignes_du_besoin(self):
+        from types import SimpleNamespace as N
+        from apps.installations.approvisionnement_lot import lignes_du_besoin
+        produits = {
+            1: N(nom='Onduleur', fournisseur_id=7, fournisseur=N(nom='Atlas'), quantite_stock=4),
+            2: N(nom='câble', fournisseur_id=7, fournisseur=N(nom='Atlas'), quantite_stock=0),
+            3: N(nom='Rail', fournisseur_id=None, fournisseur=None, quantite_stock=0)}
+        lignes = lignes_du_besoin(
+            {1: (10, 2, 3, 1), 2: (5, 0, 0, 9), 3: (1, 4, 0, 0)}, produits, {2: 'Moins cher'})
+        self.assertEqual(
+            [(li['designation'], li['manque'], li['fournisseur_nom'], li['stock_total'])
+             for li in lignes],
+            [('câble', 0, 'Moins cher', 0), ('Onduleur', 4, 'Atlas', 4), ('Rail', 0, None, 0)])
 
     def test_t63_designations_sans_prestation(self):
         from types import SimpleNamespace as N
