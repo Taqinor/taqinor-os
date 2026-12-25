@@ -1086,3 +1086,15 @@ def conso_mensuelle_kwh_pour_devis(devis):
     if getattr(lead, 'type_installation', None) in SEGMENTS_REPLI_KWH_SITE:
         return _kwh_positif(getattr(lead, 'bill_kwh', None))
     return None
+
+
+def commission_a_payer_du_lead(lead_id, company_id):
+    """APOD40 — montant (MAD) de la commission d'apporteur À PAYER du lead, dans
+    cette société, ou ``None`` (aucun deal à payer, ou montant absent)."""
+    from .models import DealEnregistre
+    if not lead_id or not company_id:
+        return None
+    return (DealEnregistre.objects
+            .filter(lead_id=lead_id, company_id=company_id,
+                    statut=DealEnregistre.Statut.A_PAYER)
+            .values_list('montant_commission_du', flat=True).first())

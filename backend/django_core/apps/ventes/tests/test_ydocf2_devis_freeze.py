@@ -644,6 +644,35 @@ class PasseOutreSuppressionDevisTests(TestCase):
         self.assertNotIn('passe_outre', r.data)
         self.assertTrue(Devis.objects.filter(pk=devis.pk).exists())
 
+    def test_accepte_commission_apporteur_annoncee(self):
+        """APOD40 — la commission à payer du lead est nommée avant le oui, et
+        reste à payer après la suppression."""
+        from apps.crm.models import Apporteur, DealEnregistre, Lead
+        lead = Lead.objects.create(company=self.company, nom='Lead SUP')
+        devis = self._devis(5, Devis.Statut.ACCEPTE, lead=lead)
+        url = f'/api/django/ventes/devis/{devis.id}/'
+        api = auth(self.directeur)
+        r = api.delete(url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('commission', r.data['passe_outre_effet'])
+        deal = DealEnregistre.objects.create(
+            company=self.company, lead=lead,
+            apporteur=Apporteur.objects.create(
+                company=self.company, nom='Apporteur SUP'),
+            statut=DealEnregistre.Statut.A_PAYER,
+            montant_commission_du=Decimal('10000'))
+        r = api.delete(url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn("commission d'apporteur de 10 000,00 MAD à payer",
+                      r.data['passe_outre_effet'])
+        self.assertIn('reste due', r.data['passe_outre_effet'])
+        r = api.delete(url, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        deal.refresh_from_db()
+        self.assertEqual(deal.statut, DealEnregistre.Statut.A_PAYER)
+        self.assertEqual(deal.montant_commission_du, Decimal('10000'))
+
 
 # ── Passe-outre du directeur, vague 2 : appliquer une taille d'offre ────────
 # La route ``offres-tailles/appliquer`` sur un devis figé par son statut. Ces

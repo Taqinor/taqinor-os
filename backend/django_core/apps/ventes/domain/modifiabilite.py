@@ -665,6 +665,15 @@ def effet_suppression_devis(dependances, devis=None):
         effet += ' ' + detaches[:1].upper() + detaches[1:] + '.'
     if getattr(devis, 'lead_id', None):
         effet += ' Le lead reste à son étape actuelle.'
+        if devis.statut == _ACCEPTE:
+            from apps.crm.selectors import commission_a_payer_du_lead
+            commission = commission_a_payer_du_lead(
+                devis.lead_id, devis.company_id)
+            if commission:
+                montant = f'{commission:,.2f}'.replace(',', ' ').replace(
+                    '.', ',')
+                effet += (f" La commission d'apporteur de {montant} MAD à "
+                          'payer reste due.')
     return effet
 
 
