@@ -582,3 +582,19 @@ describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a
     expect(screen.queryByText('Aucun ticket SAV ouvert.')).toBeNull()
   })
 })
+
+describe('Infos client — P49-04 : la ligne du ticket passe à la ligne, jamais hors du cadre', () => {
+  it('une longue description est rendue entière, sans coupe sur une seule ligne', async () => {
+    const longue = 'Onduleur en défaut depuis la coupure de courant du quartier, à vérifier sur place'
+    const { default: savApi } = await import('../../api/savApi')
+    savApi.getTickets.mockResolvedValueOnce({ data: [
+      { id: 4, reference: 'SAV-202612-0004', statut: 'nouveau', description: longue },
+    ] })
+    api.getInstallation.mockResolvedValue({ data: {} })
+    render(<MemoryRouter><TrajetPanel intervention={{ id: 11, installation: 73 }} /></MemoryRouter>)
+    const texte = await screen.findByText((_, el) => el.tagName === 'SPAN' && el.textContent === `— ${longue}`)
+    expect(texte.className).toContain('min-w-0')
+    expect(texte.className).not.toContain('truncate')
+    expect(texte.parentElement.className).toContain('flex-wrap')
+  })
+})

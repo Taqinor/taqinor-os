@@ -434,7 +434,7 @@ function ClientInfoPanel({ intervention }) {
       <div className="flex items-center gap-1.5">
         <ShieldCheck className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         {mainEq ? (
-          <span className="flex flex-wrap items-center gap-1">
+          <span className="flex min-w-0 flex-wrap items-center gap-1 [overflow-wrap:anywhere]">
             <span className="text-muted-foreground">{mainEq.designation || mainEq.produit_nom || 'Matériel'} :</span>
             <span style={{ color: garantieColor(mainEq) }} className="font-medium">
               {garantieLabel(mainEq)}
@@ -451,11 +451,12 @@ function ClientInfoPanel({ intervention }) {
       <div className="flex items-center gap-1.5">
         <Wrench className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         {lastOpen ? (
-          <span className="flex flex-wrap items-center gap-1">
+          // P49-04 — la description passe à la ligne : en une seule ligne, elle sortait du cadre.
+          <span className="flex min-w-0 flex-wrap items-center gap-1 [overflow-wrap:anywhere]">
             <span className="font-medium">{lastOpen.reference}</span>
             <Badge tone="warning">{TICKET_STATUS_LABELS[lastOpen.statut] ?? lastOpen.statut}</Badge>
             {lastOpen.description && (
-              <span className="truncate text-muted-foreground">— {lastOpen.description}</span>
+              <span className="min-w-0 text-muted-foreground">— {lastOpen.description}</span>
             )}
           </span>
         ) : (
