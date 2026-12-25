@@ -347,7 +347,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # ACHT1426 — décision fondateur 19/12/2026 : le Technicien remplit les
         # cases, la fiche (champs, dates, statut, annulation) reste au bureau.
         bureau = [FicheReserveeAuBureau()] if self.action in ACTIONS_FICHE_DU_BUREAU else []
-        if self.action == 'planifier_pose':  # CHTA5 — date + technicien + intervention de pose.
+        if self.action in ('planifier_pose', 'deplacer_pose'):  # CHTA5 — date + technicien + intervention de pose.
             return [IsResponsableOrAdmin(), DroitDeLaGrille('installation_gerer')(),
                     DroitDeLaGrille('intervention_gerer')(),
                     DroitDeLaGrille('technicien_assign', champ='technicien')()] + bureau

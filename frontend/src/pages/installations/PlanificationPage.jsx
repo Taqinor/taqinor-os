@@ -1236,24 +1236,17 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
     // responsable du chantier, à la place de celui qui l'est (relecture du tour 5).
     const aNommer = (x) => Number(tech) > 0 && Number(tech) !== (x?.technicien ?? null)
     let datee = false
-    let enCours = null
     let jalonEnCours = null
     try {
-      const { data } = await installationsApi.planifierPose(cible.installation_id,
-        { date_pose_prevue: date, ...(plusieurs ? { date_pose_fin_prevue: jours[jours.length - 1] } : {}), ...(aNommer(lue) ? { technicien: Number(tech) } : {}) }) ?? {}
+      // Plusieurs jours : UN appel, tous bougent ou aucun, avec leur équipe (`deplacer-pose`).
+      const { data } = await (plusieurs
+        ? installationsApi.deplacerPose(cible.installation_id, { jours: ouvertes.map((x, i) => ({ intervention: x.id, date: jours[i] })), ...(ouvertes.some(aNommer) ? { technicien: Number(tech) } : {}), ...(equipeVisee !== undefined ? { equipe: equipeVisee } : {}) })
+        : installationsApi.planifierPose(cible.installation_id, { date_pose_prevue: date, ...(aNommer(lue) ? { technicien: Number(tech) } : {}) })) ?? {}
       datee = true
-      const pose = data?.planning?.intervention_pose?.id ?? (plusieurs ? ouvertes[0].id : cible.intervention_id)
-      if (pose != null && equipeVisee !== undefined && equipeVisee !== (lue?.equipe_ref ?? null)) {
+      const pose = data?.planning?.intervention_pose?.id ?? cible.intervention_id
+      if (!plusieurs && pose != null && equipeVisee !== undefined && equipeVisee !== (lue?.equipe_ref ?? null)) {
         await installationsApi.updateIntervention(pose, { equipe_ref: equipeVisee }, { suppressErrorToast: true })
       }
-      // `planifier-pose` n'a déplacé qu'un jour : les autres suivent un à un, avec la même équipe.
-      for (const [i, x] of (plusieurs ? ouvertes : []).entries()) {
-        if (x.id === pose && jours[i] === date) continue
-        enCours = jours[i]
-        const equipe = equipeVisee !== undefined ? { equipe_ref: equipeVisee } : Number(tech) && Number(tech) !== x.technicien ? { equipe_ref: null } : {}
-        await installationsApi.updateIntervention(x.id, { date_prevue: jours[i], ...(aNommer(x) ? { technicien: Number(tech) } : {}), ...equipe }, { suppressErrorToast: true })
-      }
-      enCours = null
       for (const x of [...aSuivre, ...rendus.map((r) => ({ ...r, vers: r.date }))]) {
         jalonEnCours = x
         await installationsApi.updateIntervention(x.id, { date_prevue: x.vers }, { suppressErrorToast: true })
@@ -1274,7 +1267,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
     } catch (err) {
       const dit = refusServeur(err, '', CHAMPS_REFUS)
       if (datee) setAMoitie(fait)
-      setRefus(jalonEnCours ? { texte: `La pose est déplacée, mais pas ${nomJalon(jalonEnCours)} (${dateLongue(jalonEnCours.date)}) : ${dit.texte || 'réessayez.'}` } : enCours ? { texte: `La pose est déplacée en partie : elle commence le ${dateLongue(date)}, mais le jour du ${dateLongue(enCours)} n’a pas suivi : ${dit.texte || 'réessayez.'}` } : datee ? { texte: `La date du ${dateLongue(date)} est enregistrée, mais pas l’équipe${nomEquipe ? ` (${nomEquipe})` : ''} : ${dit.texte || 'réessayez.'}` }
+      setRefus(jalonEnCours ? { texte: `La pose est déplacée, mais pas ${nomJalon(jalonEnCours)} (${dateLongue(jalonEnCours.date)}) : ${dit.texte || 'réessayez.'}` } : datee ? { texte: `La date du ${dateLongue(date)} est enregistrée, mais pas l’équipe${nomEquipe ? ` (${nomEquipe})` : ''} : ${dit.texte || 'réessayez.'}` }
         : dit.texte ? dit : { texte: 'la planification n’a pas abouti, réessayez.' })
     } finally { setEnvoi(false) }
   }

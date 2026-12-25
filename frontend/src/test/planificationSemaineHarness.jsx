@@ -9,7 +9,7 @@ import process from 'node:process'
    doublures réseau, le montage de l'écran, l'état d'avant chaque test (`preparer()`) et
    les semaines servies que plusieurs suites réutilisent. Toute la logique réseau est mockée. */
 
-const api = await vi.hoisted(async () => (await import('./planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation', 'getLienWhatsappChantier', 'saisirIndisponibiliteEquipe', 'retirerIndisponibilitesEquipe', 'getConfirmationsDatePose', 'getIntervention', 'getInterventions', 'getEquipesTerrain', 'retirerDatePose', 'lirePositionSansAvis', 'enregistrerPosition']))
+const api = await vi.hoisted(async () => (await import('./planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'deplacerPose', 'getInstallation', 'getLienWhatsappChantier', 'saisirIndisponibiliteEquipe', 'retirerIndisponibilitesEquipe', 'getConfirmationsDatePose', 'getIntervention', 'getInterventions', 'getEquipesTerrain', 'retirerDatePose', 'lirePositionSansAvis', 'enregistrerPosition']))
 const crm = vi.hoisted(() => ({ getAssignableUsers: vi.fn() }))
 
 vi.mock('../api/installationsApi', () => ({ default: api }))

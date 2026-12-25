@@ -1,0 +1,43 @@
+{
+  "endpoint": "POST /api/django/installations/chantiers/<int:pk>/deplacer-pose/",
+  "pourquoi": "ACHT1935 — déplacer d'un seul coup une pose de plusieurs jours : tous les jours bougent dans UNE transaction, ou aucun, et le refus est dit une fois. Corps : `jours` (chaque journée de pose ouverte et sa nouvelle date, une intervention une seule fois), `technicien` (facultatif, compte actif de la société), `equipe` (facultatif ; null = sans équipe ; absent = l'équipe ne change pas, ou suit le technicien donné) — RIEN d'autre. Mêmes gardes que `planifier-pose` (`installation_gerer`, `intervention_gerer`, `technicien_assign` sur le champ technicien) ; la date et la fin de pose du chantier suivent, son statut ne change pas, la confirmation du client est remise à zéro sur chaque jour déplacé. Refus 409, rien n'est écrit : jour introuvable ou commencé, chantier annulé, clôturé ou déjà posé, date passée, technicien ou équipe inconnus, acompte exigé non encaissé, équipe ou personne absente (`date_prevue` ; `passe_outre` est ajouté pour un Directeur). La réponse a EXACTEMENT la forme de `assistant_chantier_etat.json`. Aucun prix, aucun coût.",
+  "corps_exemple": {"jours": [{"intervention": 57, "date": "2026-11-26"}, {"intervention": 58, "date": "2026-11-27"}], "technicien": 9, "equipe": 4},
+  "exemple": {
+    "id": 12,
+    "reference": "CHT-202611-0012",
+    "client_nom": "Driss Lahlou",
+    "statut": "materiel_commande",
+    "statut_libelle": "Matériel commandé",
+    "annule": false,
+    "etape_courante": {"cle": "approvisionnement", "libelle": "Approvisionnement"},
+    "planning": {
+      "date_pose_prevue": "2026-11-26",
+      "date_pose_fin_prevue": "2026-11-27",
+      "technicien": {"id": 9, "nom": "Hamza Idrissi"},
+      "intervention_pose": {"id": 57, "date_prevue": "2026-11-26", "technicien_nom": "Hamza Idrissi", "statut": "a_preparer"}
+    },
+    "pret_a_poser": false,
+    "raisons": ["1 article en manque"],
+    "materiel": {
+      "nb_lignes": 6,
+      "nb_manques": 1,
+      "nb_en_commande": 1,
+      "nb_recues": 4,
+      "bcf_brouillons": 0,
+      "manques": [{"produit_id": 60, "designation": "Tableau de protection AC/DC", "manque": 1}]
+    },
+    "acompte": {"exige": true, "encaisse": true},
+    "prochaine_etape": {"cle": "pose", "bloquante": true, "raisons": ["Matériel incomplet"]},
+    "a_faire": "commander_materiel",
+    "lien": "/chantiers?id=12",
+    "liens": {"chantier": "/chantiers?id=12", "approvisionnement": "/chantiers/approvisionnement", "intervention_pose": "/interventions?id=57"}
+  },
+  "exemple_409_absence": {
+    "date_prevue": ["Pose refusée le 27/11/2026 : Équipe Youssef indisponible : véhicule au garage. Choisissez une autre date ou une autre équipe."]
+  },
+  "exemple_409_jour_introuvable": {
+    "detail": "Un des jours n'est plus une journée de pose de ce chantier : rien n'a été déplacé. Rechargez le planning.",
+    "field": "jours",
+    "code": "jour_introuvable"
+  }
+}

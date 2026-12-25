@@ -4,7 +4,8 @@
 Chemins : création d'une intervention, PATCH d'une intervention (date, puis
 équipe : c'est le déplacement du Planning et le créneau proposé accepté),
 ``confirmer-rdv``, replanification en masse, « planifie la pose » de
-l'assistant. Refus : 409 sous ``date_prevue`` qui nomme l'équipe, la date et
+l'assistant, ``deplacer-pose`` (tous les jours d'une pose, ou aucun).
+Refus : 409 sous ``date_prevue`` qui nomme l'équipe, la date et
 le motif ; le Directeur passe outre (409 marqué, puis ligne au journal).
 
 Run :
@@ -173,6 +174,44 @@ class RemedesDistinctsTests(SimpleTestCase):
         # Plus aucun créneau libre : aucun remède plutôt qu'un doublon.
         troisieme, _ = self._remede(pris, props)
         self.assertIsNone(troisieme)
+
+
+class JoursAEcrireSansBaseTests(SimpleTestCase):
+    """ACHT1935 — quels jours bougent, avant toute écriture."""
+
+    LUNDI, MARDI = datetime.date(2099, 1, 5), datetime.date(2099, 1, 6)
+
+    def _pose(self, pk, statut='a_preparer'):
+        return Intervention(pk=pk, statut=statut, type_intervention='pose')
+
+    def test_chaque_jour_retrouve_sa_date_le_premier_en_tete(self):
+        from apps.installations.planification_pose import jours_a_ecrire
+        poses = [self._pose(1), self._pose(2), self._pose(3, 'terminee')]
+        self.assertEqual(
+            [(p.pk, d) for p, d in jours_a_ecrire(
+                poses, [(1, self.MARDI), (2, self.LUNDI)])],
+            [(2, self.LUNDI), (1, self.MARDI)])
+
+    def test_le_corps_du_contrat_est_accepte_un_jour_en_double_refuse(self):
+        import json
+        from pathlib import Path
+
+        from apps.installations.views.assistant import DeplacerPoseRequete
+        corps = json.loads((Path(__file__).parent / 'contract_samples'
+                            / 'chantier_deplacer_pose.json').read_text('utf-8'))['corps_exemple']
+        self.assertTrue(DeplacerPoseRequete(data=corps).is_valid())
+        self.assertEqual(set(corps), set(DeplacerPoseRequete().fields))
+        double = DeplacerPoseRequete(data={'jours': corps['jours'][:1] * 2})
+        self.assertFalse(double.is_valid())
+
+    def test_un_jour_commence_ou_inconnu_refuse_le_tout(self):
+        from apps.installations.planification_pose import PoseRefusee, jours_a_ecrire
+        poses = [self._pose(1), self._pose(3, 'terminee')]
+        for pk, code in ((3, 'pose_commencee'), (99, 'jour_introuvable')):
+            with self.subTest(pk=pk), self.assertRaises(PoseRefusee) as levee:
+                jours_a_ecrire(poses, [(1, self.LUNDI), (pk, self.MARDI)])
+            self.assertEqual((levee.exception.statut_http, levee.exception.code),
+                             (409, code))
 
 
 class PoseSurEquipeAbsenteTests(TestCase):
@@ -375,6 +414,73 @@ class PoseSurEquipeAbsenteTests(TestCase):
         # G3 — la pose va sur l'équipe de la personne choisie.
         self.assertEqual((self.pose.technicien_id, self.pose.equipe_ref_id),
                          (karim.id, self.autre.id))
+
+    # ── ACHT1935 : tous les jours d'une pose, ou aucun ──────────────────────
+
+    def _trois_jours(self):
+        jour = datetime.timedelta(days=1)
+        poses = [self.pose] + [Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            created_by=self.resp, equipe_ref=self.equipe,
+            date_prevue=self.LIBRE + i * jour) for i in (1, 2)]
+        poses[1].rdv_confirme = True
+        poses[1].save(update_fields=['rdv_confirme'])
+        corps = {'jours': [{'intervention': p.pk, 'date': (self.JOUR + i * jour).isoformat()}
+                           for p, i in zip(poses, (-1, 0, 1))]}
+        return poses, corps, (
+            f'/api/django/installations/chantiers/{self.inst.id}/deplacer-pose/')
+
+    def _dates(self, poses):
+        return list(Intervention.objects.filter(pk__in=[p.pk for p in poses])
+                    .order_by('pk').values_list('date_prevue', flat=True))
+
+    def test_refus_au_deuxieme_jour_laisse_les_trois_jours_en_place(self):
+        poses, corps, url = self._trois_jours()
+        avant = self._dates(poses)
+        r = self.api.post(url, corps, format='json')
+        self._refus(r)
+        self.assertEqual(len(r.data['date_prevue']), 1)
+        self.assertEqual(self._dates(poses), avant)
+        self.inst.refresh_from_db()
+        self.assertIsNone(self.inst.date_pose_prevue)
+        poses[1].refresh_from_db()
+        self.assertTrue(poses[1].rdv_confirme)
+        # Le Directeur passe outre : les trois jours bougent, l'absence est inscrite.
+        self._refus(self.api_dir.post(url, corps, format='json'), marque=True)
+        r = self.api_dir.post(url, corps, format='json', **OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual([d.isoformat() for d in self._dates(poses)],
+                         [j['date'] for j in corps['jours']])
+        self.assertEqual(self._journal().count(), 1)
+
+    def test_les_trois_jours_bougent_ensemble_sur_une_equipe_presente(self):
+        poses, corps, url = self._trois_jours()
+        r = self.api.post(url, dict(corps, equipe=self.autre.pk), format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual([d.isoformat() for d in self._dates(poses)],
+                         [j['date'] for j in corps['jours']])
+        for pose in poses:
+            pose.refresh_from_db()
+            self.assertEqual((pose.equipe_ref_id, pose.rdv_confirme,
+                              pose.rdv_reschedule_count), (self.autre.pk, False, 1))
+        self.inst.refresh_from_db()
+        self.assertEqual(
+            [self.inst.date_pose_prevue.isoformat(), self.inst.date_pose_fin_prevue.isoformat()],
+            [corps['jours'][0]['date'], corps['jours'][2]['date']])
+        # Même jour, équipe absente : la garde juge aussi un simple changement d'équipe.
+        r = self.api.post(url, dict(corps, equipe=self.equipe.pk), format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+
+    def test_deplacer_pose_corps_faux_400_et_jour_d_un_autre_chantier_409(self):
+        poses, corps, url = self._trois_jours()
+        double = [corps['jours'][0], dict(corps['jours'][1], intervention=poses[0].pk)]
+        for faux in ({}, {'jours': []}, {'jours': double}, dict(corps, motif='x')):
+            with self.subTest(corps=faux):
+                self.assertEqual(self.api.post(url, faux, format='json').status_code, 400)
+        ailleurs = Installation.objects.create(company=self.company, reference='CH-AILLEURS')
+        Intervention.objects.filter(pk=poses[2].pk).update(installation=ailleurs)
+        r = self.api.post(url, corps, format='json')
+        self.assertEqual((r.status_code, r.data['code']), (409, 'jour_introuvable'))
 
     def test_g3_pose_creee_sur_l_equipe_du_technicien_choisi(self):
         karim = User.objects.create_user(

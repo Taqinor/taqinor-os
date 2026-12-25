@@ -11,7 +11,9 @@ mêmes gardes : chaque action est rangée dans la liste qui convient de
   hors borne → 400 ``{detail, field, code}`` ;
 * ``POST chantiers/{id}/planifier-pose/`` — date + technicien + intervention
   de pose en un geste (``contract_samples/chantier_planifier_pose.json``),
-  service :mod:`apps.installations.planification_pose` ; rend la fiche relue.
+  service :mod:`apps.installations.planification_pose` ; rend la fiche relue ;
+* ``POST chantiers/{id}/deplacer-pose/`` — tous les jours d'une pose en une
+  transaction (``contract_samples/chantier_deplacer_pose.json``).
 
 Les dictionnaires renvoyés sont construits par
 :mod:`apps.installations.selectors_assistant` (littéraux, clés de
@@ -56,7 +58,7 @@ PARAMETRES_LISTE = [
          desc='Nombre de lignes, 1 à 25 (défaut 10).'),
 ]
 
-#: Corps publié de ``planifier-pose`` : tel que ``_corps_planifier`` le lit
+#: Corps publié de ``planifier-pose`` : tel que ``_corps_strict`` le lit
 #: (un champ hors liste est refusé 400 qui le nomme — publié ``additionalProperties: false``).
 CORPS_PLANIFIER_SCHEMA = {
     'type': 'object', 'additionalProperties': False,
@@ -120,19 +122,41 @@ class PlanifierPoseRequete(serializers.Serializer):
     creer_intervention = BooleenStrict(required=False, default=True)
 
 
-CHAMPS_PLANIFIER = ('date_pose_prevue', 'date_pose_fin_prevue', 'technicien',
-                    'creer_intervention')
+class JourDeplace(serializers.Serializer):
+    intervention = EntierStrict(min_value=1, max_value=oa.ID_MAX)
+    date = DateStricte()
 
 
-def _corps_planifier(request):
+class DeplacerPoseRequete(serializers.Serializer):
+    """ACHT1935 — corps de ``deplacer-pose`` ; ``equipe`` null = sans équipe."""
+    jours = JourDeplace(many=True, allow_empty=False, max_length=60)
+    technicien = EntierStrict(min_value=1, max_value=oa.ID_MAX, required=False,
+                              allow_null=True)
+    equipe = EntierStrict(min_value=1, max_value=oa.ID_MAX, required=False,
+                          allow_null=True)
+
+    def validate_jours(self, jours):
+        if len({j['intervention'] for j in jours}) < len(jours):
+            raise serializers.ValidationError('Un même jour de pose est donné deux fois.')
+        return jours
+
+
+def _corps_strict(request, classe):
     """Corps validé ; un champ hors liste → 400 qui le nomme (un motif de
     passe-outre envoyé ici n'est jamais lu en silence)."""
+    champs = tuple(classe().fields)
     donnees = request.data if hasattr(request.data, 'keys') else {}
-    inconnus = sorted(set(donnees) - set(CHAMPS_PLANIFIER))
+    inconnus = sorted(set(donnees) - set(champs))
     if inconnus:
         raise _refus(inconnus[0], 'champ_refuse', f'{inconnus[0]} : champ non accepté '
-                     f'(seulement {", ".join(CHAMPS_PLANIFIER)}).')
-    return oa.corps_valide(PlanifierPoseRequete, request)
+                     f'(seulement {", ".join(champs)}).')
+    return oa.corps_valide(classe, request)
+
+
+def _refus_de_pose(refus, request):
+    """L'erreur HTTP d'une ``PoseRefusee`` (gel de statut : marqué pour le Directeur)."""
+    motif = refus.corps(request)
+    return ConflitEtat(motif) if refus.statut_http == 409 else ValidationError(motif)
 
 
 class ChantierAssistantMixin:
@@ -194,7 +218,7 @@ class ChantierAssistantMixin:
         """CHTA5 — pose la date et le technicien du chantier ET l'intervention
         de pose ; le statut ne change pas ; refus nommés (409 / 400)."""
         inst = self._chantier_assistant()  # 404 AVANT le corps : un autre id = 404
-        corps = _corps_planifier(request)
+        corps = _corps_strict(request, PlanifierPoseRequete)
         try:
             inst = planification_pose.planifier_pose(
                 inst, request.user, date_pose=corps['date_pose_prevue'],
@@ -203,8 +227,28 @@ class ChantierAssistantMixin:
                 creer_intervention=corps['creer_intervention'],
                 aujourdhui=timezone.localdate())
         except planification_pose.PoseRefusee as refus:
-            motif = refus.corps(request)  # gel de statut : marqué pour le Directeur
-            raise (ConflitEtat(motif) if refus.statut_http == 409
-                   else ValidationError(motif)) from refus
+            raise _refus_de_pose(refus, request) from refus
+        return Response(selectors_assistant.etat_chantier(
+            inst, aujourdhui=timezone.localdate()))
+
+    @oa.extend_schema(request=DeplacerPoseRequete,
+                      responses={200: oa.OBJ, 400: oa.OBJ, 404: oa.OBJ, 409: oa.OBJ})
+    @action(detail=True, methods=['post'], url_path='deplacer-pose',
+            permission_classes=[IsResponsableOrAdmin,
+                                DroitDeLaGrille('installation_gerer'),
+                                DroitDeLaGrille('intervention_gerer'),
+                                DroitDeLaGrille('technicien_assign', champ='technicien')])
+    def deplacer_pose(self, request, pk=None):
+        """ACHT1935 — tous les jours d'une pose bougent ensemble, ou aucun."""
+        inst = self._chantier_assistant()  # 404 AVANT le corps
+        corps = _corps_strict(request, DeplacerPoseRequete)
+        try:
+            inst = planification_pose.deplacer_jours(
+                inst, request.user, [(j['intervention'], j['date']) for j in corps['jours']],
+                technicien_id=corps.get('technicien'),
+                equipe_id=corps.get('equipe', planification_pose.EQUIPE_NON_DITE),
+                aujourdhui=timezone.localdate())
+        except planification_pose.PoseRefusee as refus:
+            raise _refus_de_pose(refus, request) from refus
         return Response(selectors_assistant.etat_chantier(
             inst, aujourdhui=timezone.localdate()))
