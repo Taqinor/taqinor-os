@@ -4403,3 +4403,50 @@ ville vide.
 propre (identiques) ; 9 devis créés par `52fc1fdb58` relus par la branche : 0 / 9 changé.
 **Non vérifié** : aucun test frontend ni écran ; PDF comparés par leur HTML, pas en pixels ; sur le port, seul
 `test_pdf_ville_figee` joué. Sondes : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv46-out/` (banc seulement).
+
+## Contre-vérification Opus : `lot69/cloud-toit-en-l-complet` @ `f2db473178` (les trois branches du moteur de pose réunies)
+
+**Verdict : PEUT ENTRER DANS MAIN, aucun défaut bloquant, à UNE condition mécanique : reprendre le numéro de cran de
+rendu.** Contre `7c806cd318` : 0 fichier en conflit. Mais **`main` a encore bougé : `8ae6cd6c0d` (PR #1740)** (tête
+relevée par le banc à l'écriture : `8ae6cd6c0d`) : 2 fichiers en conflit, `empreinte_livrable.py` et son test, uniquement sur le
+numéro de version (`main` est au cran 12, la branche au cran 9 ; le 13 est déjà pris par la branche `cloud10`).
+Résolu à blanc au cran 13 par le vérificateur : suites vertes. **Une lane fait ce port maintenant, au cran 14 →
+`lot69/cloud-toit-en-l-sur-main`** (pas encore rendue). Cette branche remplace `cloud-sur-main-2`,
+`cloud-pose-en-l-sur-main` et `cloud-pose-en-l-cotes`.
+
+Ce que voit un client ou un poseur : sur un toit en L, les modules ne se chevauchent plus ; un module tourné à la main est
+coté juste ; les toits en L, T ou U portent souvent plus de panneaux. En échange, le calcul d'un grand toit en L à plat est
+environ 1,6 fois plus long.
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| Assemblage fidèle | VRAI, une réserve | les deux fichiers de remplissage sont ceux de la bonne branche (les deux autres ne les touchaient pas) ; un seul cran 9, crans 7 et 8 identiques à `main` ; un espace ajouté dans `planche.py` fait rougir la garde. Réserve : optionnel 1 |
+| Périmètre | VRAI | 42 fichiers, +1 863 / −362, aucun interdit, aucun test neuf ; gros fichiers 2 038 → 2 038, 5 352 → 5 351, 4 409 → 4 409, 1 991 → 1 990 |
+| Pose automatique | VRAI | 1 254 cas : 60 717 → 61 929 modules ; 2 perdants (−2) : 18 → 17 (17 577 → 18 348 kWh) et 34 → 33 (33 202 → 33 463 kWh) ; aucun kWh en baisse |
+| Pose directe | VRAI | 5 290 cas : 0 perdant, +4 929 modules, 0 chevauchement |
+| Toit en L, vraie scène 3D | VRAI | 24 toits : 0 paire (`main` : 179) ; **les 18 modules « dehors » sont un artefact de la sonde** (15,529 mm = 60 mm × sin 15°) ; en 2D : 0 dehors |
+| Cotes | VRAI | 0 cote fausse de plus de 1 cm sur 416 (`main` : 81) |
+| Interactions | VRAI | pans inclinés : 57 cas, 114 modules tournés, 0 chevauchement, 0 retiré à la réouverture ni au premier recalcul ; châssis 10° et 20° : 88 cas, 3 649 modules, 0 chevauchement, retrait ≥ 0,499 m ; serveur contre éditeur : 0,0000 mm sur 6 648 modules |
+| Vitesse | plus lent que `main` | aucun test ne borne le temps ; GL38x32 1,75 → 2,82 s ; L 36×30 1,71 → 2,81 s ; rectangle inchangé ; planche 8,4 → 8,5 ms |
+| Tests | VRAI | front tout vert (setbacks 44, layoutEditor 112, viewerFull 117, tracé 166, proposition 1 341, prefill 127, aller-retour 58) ; CAL100 22 / 27, 5 délais de 60 s qui dépassent aussi sur `main` (70 à 79 s) ; Django planche 121, DXF 64, empreinte et garde 40, golden 28, ventes 136, conception_lead 219 ; lint-imports 22/0, migrations OK |
+
+**Compatibilité des documents** : la branche relit les 264 documents de `main` sans perte (1 cas 37 → 35 dû à la sonde,
+`main` y perd aussi). Dans l'autre sens (retour arrière seulement) : la visionneuse client et le serveur de `main` gardent
+le bon nombre, mais l'ATELIER de `main` perd 63 modules sur 34 des 89 poses automatiques faites par la branche.
+
+**Optionnel**
+
+1. La garde de rendu ne voit plus le dessin des modules : il est passé de `planche.py` à
+   `planche_mentions.py::rectangle_du_module`, absent de `garde_rendu.py::FICHIERS` (largeur doublée : empreinte
+   inchangée). Demandé à la lane de port, en commit séparé (cela renforce la garde).
+2. Déjà sur `main` : `layoutEditor.ts::hydrateLayout` écrit « reposés à l'identique » même quand il repose moins de modules.
+3. Hors du sujet annoncé, à citer dans la PR : la branche modifie aussi l'étude électrique de `ventes`
+   (`organes_dc.py::etude_d_avant`) : l'étude déjà enregistrée d'un devis non brouillon reste telle quelle.
+
+**À trancher par le fondateur** : accepter environ 1,6 fois plus de calcul sur les grands toits en L à plat ; accepter un
+module de moins sur 2 toits pour plus de kWh.
+
+**Refait après le redémarrage du banc** : arbre recréé, puis build, vitest, Django, scène 3D (fichiers identiques),
+relectures croisées, vitesse. Faits avant et non refaits : pose automatique, pose directe, cotes, pans inclinés.
+**Non vérifié** : sur `8ae6cd6c0d`, les mesures de pose, de scène 3D et de cotes n'ont pas été refaites (ni le moteur ni
+la planche n'y changent) : la lane de port les refait ; rien n'a été vu dans un vrai navigateur.
