@@ -1,3 +1,5 @@
+PAS PRÊT : deux lanes encore en cours (ADEV46 + ADEV116, ADEV163) ; le contrôle complet (gardes, lint, tests des modules touchés comparés à main) n'est pas encore lancé sur la branche assemblée.
+
 # Cloud 11 « fin de liste » — rapport (branche `lot69/cloud11-fin-de-liste`, partie de main 235d6c3b2a)
 
 État au 24/12/2026, premier tour : sept lanes de construction et un vérificateur lancés ; deux lanes ont rendu (ACAL2060 ; défauts d'écran). Rien n'est coché par cette session.
