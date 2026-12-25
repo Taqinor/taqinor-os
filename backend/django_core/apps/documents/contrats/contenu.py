@@ -884,10 +884,11 @@ def _garanties_ar(defauts_ar, lignes_fr, traductions):
 
 
 def _dater_garanties(garanties, depart):
+    """La fin suit la durée : sans mois (ou sans réception), aucune date."""
     for g in garanties:
         mois = g.get('duree_mois')
         g['fin'] = (_iso(ajouter_mois(depart, mois))
-                    if depart and mois else g.get('fin') or None)
+                    if depart and mois else None)
     return garanties
 
 

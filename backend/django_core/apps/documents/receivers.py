@@ -15,9 +15,10 @@ app métier au chargement : le chantier d'un devis est lu par
 - ``devis_acceptation_annulee`` et ``chantier_annule`` → les actes non signés
   passent « annulé » (best-effort, point de sauvegarde) ; une ré-acceptation
   les rétablit (``preparer_dossier``).
-- ``paiement_rejete``, ``facture_annulee`` et ``avoir_annule`` → après le
-  commit, le quitus émis d'une vente qui n'est plus soldée redevient un
-  brouillon.
+- ``paiement_rejete``, ``facture_annulee``, ``avoir_annule`` et
+  ``reste_du_facture_augmente`` (saisie de paiement annulée, note de débit) →
+  après le commit, le quitus émis d'une vente qui n'est plus soldée redevient
+  un brouillon.
 """
 import logging
 
@@ -27,7 +28,7 @@ from django.dispatch import receiver
 from core.events import (
     abonne_best_effort, avoir_annule, chantier_annule,
     devis_acceptation_annulee, devis_accepted, echeancier_vente_modifie,
-    facture_annulee, paiement_rejete,
+    facture_annulee, paiement_rejete, reste_du_facture_augmente,
 )
 
 logger = logging.getLogger(__name__)
@@ -163,3 +164,10 @@ def _rouvrir_quitus_on_facture_annulee(sender, instance, **kwargs):
 @abonne_best_effort
 def _rouvrir_quitus_on_avoir_annule(sender, instance, **kwargs):
     _relire_quitus_apres_commit(instance.facture)
+
+
+@receiver(reste_du_facture_augmente,
+          dispatch_uid='documents_rouvrir_quitus_on_reste_du_facture_augmente')
+@abonne_best_effort
+def _rouvrir_quitus_on_reste_du_facture_augmente(sender, facture, **kwargs):
+    _relire_quitus_apres_commit(facture)

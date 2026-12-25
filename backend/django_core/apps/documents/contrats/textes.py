@@ -268,6 +268,32 @@ def _contrat_installation(ctx, options):
 
 # ── Acte 2 — Procès-verbal de livraison ─────────────────────────────────────
 
+#: La part que l'organisme financeur règle (livraison et réception).
+_PART_DU_FINANCEUR = (
+    "La somme de {part_financeur} est réglée par l'organisme financeur à la "
+    "réception signée, comme le prévoit le {piece_vente}.")
+
+
+def _reste_apres_livraison(options):
+    """Ce qui reste dû après la livraison : à la réception des travaux, puis
+    aux échéances suivantes, puis par l'organisme financeur. Drapeaux :
+    ``etapes_paiement.restes_de_reception`` ; sans eux, tout le reste est dû
+    à la réception."""
+    if not options.get('_reste_partage'):
+        return ("Le reste du prix, soit {reste_a_regler}, sera exigible à la "
+                "réception des travaux.")
+    phrases = []
+    if options.get('_du_a_la_reception'):
+        phrases.append("La somme de {reste_a_la_reception} sera exigible à "
+                       "la réception des travaux.")
+    if options.get('_du_plus_tard'):
+        phrases.append("Le reste du prix dû par le Client, {reste_client}, "
+                       "est payable aux échéances du {piece_vente}.")
+    if options.get('_part_financeur'):
+        phrases.append(_PART_DU_FINANCEUR)
+    return ' '.join(phrases)
+
+
 def _pv_livraison(ctx, options, variante):
     arts = [
         ('constat', 'Ce que constate ce procès-verbal', [
@@ -291,8 +317,7 @@ def _pv_livraison(ctx, options, variante):
             "{societe} confirme avoir encaissé à ce jour {total_regle}, soit "
             "{pourcentage_regle} du prix. Rien n'est à payer à la "
             "livraison.",
-            "Le reste du prix, soit {reste_a_regler}, sera exigible à la "
-            "réception des travaux.",
+            _reste_apres_livraison(options),
         ]))
     else:
         arts.append(('paiement', 'Paiement de cette étape', [
@@ -328,9 +353,7 @@ def _solde_du_prix(options):
               "{piece_vente} encore dû à ce jour, payable à la "
               "signature du présent procès-verbal.")
     if options.get('_part_financeur'):
-        du += (" La somme de {part_financeur} est réglée par l'organisme "
-               "financeur à la réception signée, comme le prévoit le "
-               "{piece_vente}.")
+        du += ' ' + _PART_DU_FINANCEUR
     paragraphes = [du]
     if not (options.get('_prix_regle') or options.get('_rien_a_la_signature')):
         # Une part ne se retient que sur une somme due à la signature.

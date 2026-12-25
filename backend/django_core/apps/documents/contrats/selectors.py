@@ -150,10 +150,14 @@ def resume_acte(acte, lecture, actes_du_chantier, *, documents,
         'signataire_nom': acte.signataire_nom or '',
         'mode_signature': acte.mode_signature or '',
         # Rejeu N1 : les avertissements chiffrent la vente (« … DH restent à
-        # encaisser ») — aucun pour qui ne voit pas les prix de vente.
+        # encaisser ») — aucun pour qui ne voit pas les prix de vente, sauf
+        # l'étape du chantier (ACTR63), qui ne porte aucun montant et retient
+        # celui qui fait signer un procès-verbal trop tôt.
         # ACTR62 : un PDF non rangé se dit à qui peut télécharger CET acte.
         'avertissements': (
-            (K.avertissements(acte, contenu_fr, lecture) if voit else [])
+            (K.avertissements(acte, contenu_fr, lecture) if voit
+             else faits_chantier.avertissements_etape(acte) if ouvert
+             else [])
             + (pdfs_non_ranges(acte, documents) if pdf_dit else [])),
         'peut_modifier': drapeaux['peut_modifier'],
         'peut_emettre': drapeaux['peut_emettre'],
