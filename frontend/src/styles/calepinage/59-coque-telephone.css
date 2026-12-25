@@ -5,8 +5,9 @@
   .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce .cal-pan-puce-garde:not(.cal-pan-puce-ligne) { display: none; }
   .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce:not(:has(.cal-pan-puce-phrase, .cal-pan-puce-ligne)) { display: none; }
 
-  /* N4 — la rangée de gestes du brouillon est posée par la SEULE feuille 56 : deux grilles sur les mêmes boutons les
-     superposaient au doigt. */
+  /* N4 — la GRILLE des gestes du brouillon est posée par la seule feuille 56 : aucune seconde grille ici (deux grilles sur les
+     mêmes boutons les superposaient au doigt). Cette feuille en règle les écarts (8 px) ; sous un bandeau de fermeture, elle la
+     remplace par une rangée `flex` (plus bas). */
   /* Brouillon présent : « En savoir plus » garde sa propre rangée (remonté de 48 px, il couvrait « Voir le détail »). */
   .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-brouillon-bandeau) > .cal-coque-alertes-plus { margin: 0 0 0 auto; }
   /* ACAL1807 — avec un brouillon, les marges du bandeau sont rendues au toit. */
