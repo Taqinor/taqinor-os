@@ -24,6 +24,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.utils import timezone
 
 from . import ecarts_vente as E
+from . import etapes_paiement as EP
 from . import faits_chantier as F
 from . import types as T
 # Les textes personnalisés (gabarits, alignement, validation) vivent dans
@@ -436,6 +437,8 @@ def _horizon(type_acte, tranches):
         return 0
     if type_acte == T.LIVRAISON:
         return index_livraison(tranches)
+    if type_acte == T.RECEPTION:
+        return EP.index_reception(tranches)
     return len(tranches) - 1
 
 

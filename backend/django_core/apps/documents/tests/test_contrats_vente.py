@@ -27,7 +27,7 @@ from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
 from apps.documents.tests.test_contrats_api import DOSSIER, api, figer
 from apps.documents.tests.test_contrats_dossier import (
-    CINQ_ACTES, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
+    CINQ_ACTES, Ecran, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
 )
 from apps.installations.models import Installation
 from apps.ventes.models import Avoir, Devis, LigneDevis, Paiement
@@ -812,3 +812,85 @@ class DureeDePoseTests(TestCase):
         self.assertEqual((r.status_code, r.data['code']),
                          (409, T.CODE_MONTANT_FIGE))
         self.assertIsNone(self._mois())
+
+
+# ── Les jalons tardifs ne sont pas dus à la réception ───────────────────────
+
+JALONS = ('commande', 'livraison_materiel', 'mise_en_service',
+          'reception_definitive', 'liberation_retenue')
+
+
+def vente_a_jalons(prix, pcts, paye):
+    """Une vente aux jalons d'une installation industrielle."""
+    return vente_pure(prix=prix, pcts=pcts, cles_=JALONS[:len(pcts)],
+                      paiements=[('2026-12-02', paye)])
+
+
+class ExigibleReceptionTests(SimpleTestCase):
+
+    def _lire(self, vente, langue='fr', type_acte=T.RECEPTION, variante=''):
+        c = Ecran(type_acte, variante, vente=vente).lire(langue)
+        return ([t['statut'] for t in c['echeancier']], c['paiement'], c)
+
+    def test_jalons_tardifs_hors_de_l_exigible(self):
+        """Défaut attrapé : le PV de réception faisait reconnaître
+        « 100 000,00 DH … payable à la signature » d'un jalon que le contrat
+        dit dû à la réception définitive."""
+        for prix, pcts, paye, tardif in (
+                ('1000000', (30, 40, 20, 10), '900000', '100000.00'),
+                ('500000', (30, 40, 20, 5, 5), '450000', '50000.00')):
+            for langue in T.LANGUES:
+                with self.subTest(pcts=pcts, langue=langue):
+                    statuts, p, c = self._lire(
+                        vente_a_jalons(prix, pcts, paye), langue)
+                    self.assertEqual(statuts, ['regle'] * 3
+                                     + ['a_venir'] * (len(pcts) - 3))
+                    self.assertEqual(
+                        (p['exigible_maintenant'], p['restera_ensuite'],
+                         p['reste_a_regler']), ('0.00', tardif, tardif))
+                    solde = next(a for a in c['articles']
+                                 if a['cle'] == 'solde')
+                    self.assertNotIn(K.C.montant(tardif, langue=langue),
+                                     '\n'.join(solde['paragraphes']))
+
+    def test_mise_en_service_impayee_seule_exigible(self):
+        statuts, p, _c = self._lire(
+            vente_a_jalons('500000', (30, 40, 20, 5, 5), '350000'))
+        self.assertEqual(statuts, ['regle', 'regle', 'exigible',
+                                   'a_venir', 'a_venir'])
+        self.assertEqual((p['exigible_maintenant'], p['restera_ensuite']),
+                         ('100000.00', '50000.00'))
+
+    def test_residentiel_et_quitus_inchanges(self):
+        statuts, p, _c = self._lire(
+            vente_pure(paiements=[('2026-12-02', '90000')]))
+        self.assertEqual(statuts, ['regle', 'regle', 'exigible'])
+        self.assertEqual((p['exigible_maintenant'], p['restera_ensuite']),
+                         ('10000.00', '0.00'))
+        # Le quitus compte tout le prix, jalons tardifs compris.
+        statuts, p, _c = self._lire(
+            vente_a_jalons('1000000', (30, 40, 20, 10), '900000'),
+            type_acte=T.CLOTURE)
+        self.assertEqual(statuts[-1], 'exigible')
+        self.assertEqual(p['exigible_maintenant'], '100000.00')
+
+    def test_seuls_des_jalons_tardifs_le_dernier_reste_exigible(self):
+        vente = vente_pure(pcts=(50, 50), cles_=JALONS[3:])
+        statuts, p, _c = self._lire(vente)
+        self.assertEqual(statuts, ['exigible', 'exigible'])
+        self.assertEqual(p['exigible_maintenant'], '100000.00')
+
+    def test_un_acte_emis_hier_n_est_pas_rouvert(self):
+        """Un PV émis quand le jalon tardif s'imprimait « À régler » : ni sa
+        somme exigible ni ses statuts ne sont comparés à la vente."""
+        vente = vente_a_jalons('1000000', (30, 40, 20, 10), '900000')
+        for type_acte, variante in CINQ_ACTES:
+            for statut in (T.EMIS, T.SIGNE):
+                with self.subTest(type_acte, variante=variante, statut=statut):
+                    acte = acte_fige(type_acte, variante, statut, vente=vente)
+                    for tranche in acte.contenu['echeancier']:
+                        tranche['statut'] = 'exigible'
+                    acte.contenu['paiement'].update(
+                        exigible_maintenant='100000.00', restera_ensuite='0.00')
+                    self.assertEqual(E.ecarts_de_vente(
+                        acte, lecture_de(acte, vente)), set())
