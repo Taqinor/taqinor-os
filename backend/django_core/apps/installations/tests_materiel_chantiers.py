@@ -15,7 +15,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -914,8 +914,8 @@ class CompteUniqueMaterielTests(TestCase):
         self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
         cartes = [c for ligne in r.data['equipes'] for j in ligne['jours']
                   if j['date'] == j3 for c in j['cartes']]
-        self.assertEqual([(c['installation_id'], c['materiel_manques']) for c in cartes],
-                         [(fassi.pk, 2)])
+        self.assertEqual([(c['installation_id'], c['materiel_manques'], c['materiel_en_route'])
+                          for c in cartes], [(fassi.pk, 2, None)])
 
     def test_bandeau_pose_et_raccordement_comptes_et_distingues(self):
         """``poses_7_jours`` compte toute intervention qui sort, sous un nom qui
@@ -980,6 +980,22 @@ class CompteUniqueMaterielTests(TestCase):
         self.assertIsNone(lignes[libre.pk]['avertissement'])
         self.assertEqual(lignes[vide.pk]['avertissement'],
                          'Dossier réseau (loi 82-21) à renseigner')
+
+    def test_t63_recherche_sans_prestations(self):
+        """ROUGE sans la correction : « installation » rendait tous les
+        chantiers, « transport » Omar Tazi, sans qu'aucune liste ne le montre."""
+        pose = Produit.objects.create(
+            company=self.company, nom='Installation', sku='T63-INS',
+            prix_vente=Decimal('1'), quantite_stock=0, role_devis='installation')
+        bom = [{'produit_id': self.cable.id, 'designation': 'Câble', 'quantite': 1.0},
+               {'produit_id': pose.id, 'designation': 'Installation', 'quantite': 1.0},
+               {'produit_id': self.coffret.id, 'designation': 'Forfait', 'quantite': 1.0, 'nature': 'service'},
+               {'produit_id': None, 'designation': 'Transport', 'quantite': 1.0}]
+        self._chantier('CH-T63-V', bom)
+        self._chantier('CH-T63-P', bom, statut=Installation.Statut.EN_COURS)
+        data = self._get()
+        self.assertEqual(data['deja_sur_chantier'][0]['designations'], ['Câble'])
+        self.assertEqual(data['chantiers'][0]['designations'], ['Câble', 'Câble 6'])
 
     def test_n14_designations_cle_de_recherche(self):
         """ROUGE sans la correction : pas de clé ``designations`` ; chercher
@@ -1307,3 +1323,35 @@ class AChargerSansPreparationTests(TestCase):
             {'produit_id': self.cable.id, 'designation': 'Câble', 'quantite': 2.0}], {})
         lignes = self._get()['a_charger']['equipes'][0]['lignes']
         self.assertEqual([li['designation'] for li in lignes], ['Câble'])
+
+
+class SansBaseTests(SimpleTestCase):
+    """Verdict 10 — règles pures, sans base."""
+
+    def test_t63_designations_sans_prestation(self):
+        from types import SimpleNamespace as N
+        from apps.stock import selectors_prestation as source
+        cable = N(nom='Câble 6', role_devis='accessoires', categorie=None)
+        pose = N(nom='Pose', role_devis='installation', categorie=None)
+        inst = N(bom=[{'produit_id': 1, 'designation': 'Câble', 'quantite': 1},
+                      {'produit_id': 2, 'designation': 'Installation', 'quantite': 1},
+                      {'produit_id': 3, 'designation': 'Forfait', 'quantite': 1, 'nature': 'service'},
+                      {'produit_id': None, 'designation': 'Transport', 'quantite': 1},
+                      {'produit_id': None, 'designation': 'Rails', 'quantite': 1}])
+        with mock.patch.object(source, 'est_prestation', wraps=source.est_prestation) as regle:
+            lues = materiel_chantiers._designations(
+                inst, [{'designation': 'Câble 6'}], {1: cable, 2: pose})
+        self.assertEqual(lues, ['Câble', 'Rails', 'Câble 6'])
+        self.assertEqual(regle.call_count, 5)  # LA règle du stock, pas une copie
+
+    def test_t10_2_une_seule_tournure(self):
+        def phrase(valeur, ok=False):
+            return materiel_chantiers._avertissement_dossier({'pret_a_poser': {'points': [
+                {'cle': 'dossier_82_21', 'ok': ok, 'valeur': valeur}]}})
+        debut = 'Dossier réseau (loi 82-21) '
+        self.assertEqual(
+            [phrase(v) for v in ('à renseigner', 'Dossier requis non approuvé (À déposer).',
+                                 'Dossier requis non approuvé (Déposé).',
+                                 'Dossier requis non approuvé (Dossier refusé.).', None)],
+            [debut + s for s in ('à renseigner', 'à déposer', 'non approuvé', 'refusé', 'non approuvé')])
+        self.assertIsNone(phrase('Non concerné', ok=True))

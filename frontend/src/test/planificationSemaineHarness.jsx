@@ -91,7 +91,7 @@ export const avantLot3 = () => {
   delete d.peut_saisir_indisponibilite
   delete d.legende
   for (const ch of d.charge) for (const cle of ['nb_chantiers', 'premier_jour', 'dernier_jour', 'jours_indisponibles', 'raisons_indisponibles']) delete ch[cle]
-  for (const c of d.equipes.flatMap((e) => e.jours.flatMap((x) => x.cartes))) { for (const cle of ['latitude', 'longitude', 'confirmation_client', 'nb_panneaux', 'materiel_manques', 'retard_jours']) delete c[cle] }
+  for (const c of d.equipes.flatMap((e) => e.jours.flatMap((x) => x.cartes))) { for (const cle of ['latitude', 'longitude', 'confirmation_client', 'nb_panneaux', 'materiel_manques', 'materiel_en_route', 'retard_jours']) delete c[cle] }
   return d
 }
 

@@ -13,9 +13,10 @@ Run :
 """
 import itertools
 from decimal import Decimal
+from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -110,3 +111,25 @@ class TestBonLivraisonPdf(TestCase):
         other_liv = make_livraison(self.other_company, other_inst)
         r = self.api.get(f'{BASE}/livraisons/{other_liv.id}/bon-livraison/')
         self.assertEqual(r.status_code, 404)
+
+
+class DesignationSansMontantTests(SimpleTestCase):
+    """La désignation tapée à la main passe par le filtre du compte rendu ;
+    celle du catalogue sort mot pour mot. ROUGE sans la correction :
+    « Location nacelle 900 DH » s'imprimait sur le bon remis au client."""
+
+    def test_designation_tapee_sans_montant_catalogue_mot_pour_mot(self):
+        coffret = SimpleNamespace(nom='Coffret DH 63')
+
+        def ligne(designation, produit=None):
+            return SimpleNamespace(designation=designation, produit=produit,
+                                   produit_id=1 if produit else None, quantite=1)
+        lignes = [ligne('Location nacelle 900 DH'), ligne('Coffret DH 63', coffret),
+                  ligne(None, coffret), ligne('Pose de nuit 900 DH', coffret), ligne('900 DH'),
+                  ligne('Onduleur Deye 12K'), ligne(None)]
+        livraison = SimpleNamespace(lignes=SimpleNamespace(
+            select_related=lambda *_: SimpleNamespace(all=lambda: lignes)))
+        self.assertEqual(
+            [li['designation'] for li in livraison_pdf._lignes_payload(livraison)],
+            ['Location nacelle', 'Coffret DH 63', 'Coffret DH 63', 'Pose de nuit', '—',
+             'Onduleur Deye 12K', '—'])

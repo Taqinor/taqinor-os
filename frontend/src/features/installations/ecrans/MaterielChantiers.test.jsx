@@ -950,6 +950,16 @@ describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
     expect([...container.querySelectorAll('.mat-avertissement')].map((p) => p.textContent)).toEqual(servi.map((c) => c.avertissement))
   })
 
+  it.each(['a_commander', 'en_route', 'sans_nomenclature'])('T10-1 : l’avertissement se lit aussi sur une ligne « %s », après son état', async (etat) => {
+    const phrase = 'Dossier réseau (loi 82-21) à renseigner'
+    const servi = reponse((d) => { Object.assign(d.chantiers.find((c) => c.etat === etat) ?? d.chantiers[0], { etat, avertissement: phrase }) })
+    const { client } = servi.data.chantiers.find((c) => c.avertissement === phrase)
+    await rendre(servi)
+    const lignes = [...screen.getByRole('link', { name: new RegExp(`^${client}`) }).closest('li').querySelectorAll('.mat-ligne__texte > p')]
+    expect(lignes).toHaveLength(2)
+    expect(lignes[1].textContent).toBe(phrase)
+  })
+
   it('T7-2 : l’acompte manque, la ligne garde la phrase servie et n’offre pas de date', async () => {
     await rendre(avecDossier('Dossier réseau (loi 82-21) à renseigner', { geste: null, ligne_etat: "Complet, attend l'acompte" }))
     expect(within(ligneIdrissi()).queryByRole('button', { name: 'Fixer la date' })).toBeNull()

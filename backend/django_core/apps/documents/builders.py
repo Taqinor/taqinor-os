@@ -256,12 +256,16 @@ def _ligne_composant(designation, quantite, produit, marque='', devis=None):
     D-ACAL-356 — la garantie est celle que ``devis`` imprime, comme sur la fiche
     de remise (``ventes.selectors_sorties_vente.garantie_vendue_du_devis``)."""
     from apps.ventes.selectors_sorties_vente import garantie_vendue_du_devis
+    from core.texte_libre import designation_pour_document
     garantie = garantie_vendue_du_devis(devis, produit)
     marque = (marque or '').strip() or (
         (getattr(produit, 'marque', None) or '').strip() if produit else '')
     return {
-        'designation': designation or (
-            getattr(produit, 'nom', '') if produit else ''),
+        # Une ligne libre tapée avec son prix s'imprime sans le montant ; celle
+        # d'un produit du catalogue, mot pour mot.
+        'designation': designation_pour_document(
+            designation, getattr(produit, 'nom', '') if produit else '', du_devis=True)
+        or ('—' if designation else ''),
         'quantite': quantite,
         'marque': marque,
         'garantie': garantie or DEFAULT_GARANTIE,

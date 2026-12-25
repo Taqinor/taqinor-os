@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { screen, cleanup, fireEvent, within } from '@testing-library/react'
-import { api, preparer, appliquerFeuille, style, surLaCase, carteDe, renderPage, droits, lot3, avantLot3, poseLongue, servir, surDeuxLignes, lignePersonne, bandeDe, ouvrirRemede, deuxSemaines, poseSurAbsence, kasbah, sansConflit } from '../../test/planificationSemaineHarness'
+import { api, preparer, appliquerFeuille, style, surLaCase, carteDe, renderPage, droits, lot3, avantLot3, cartesDe, poseLongue, servir, surDeuxLignes, lignePersonne, bandeDe, ouvrirRemede, deuxSemaines, poseSurAbsence, kasbah, sansConflit } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
 import PlanificationPage from './PlanificationPage'
 import { ContexteCoque } from '../../features/installations/coque/contexteCoque'
@@ -25,6 +25,22 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(vides.length).toBeGreaterThan(0)
     for (const c of vides) expect(c.querySelector('.pl-case__vide')).toHaveTextContent(/^Libre$/)
     expect(screen.queryByText('Aucun chantier')).toBeNull()
+  })
+
+  it('T8-2 · la carte dit la livraison attendue servie, jamais à côté d’un manque', async () => {
+    const d = lot3()
+    expect(cartesDe(d, 101)[0].materiel_en_route).toEqual({ livraison_prevue: '2026-12-22' })
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(carteDe('Villa Bennani')).toHaveTextContent('Livraison mar. 22')
+    expect(carteDe('Riad Fassi')).not.toHaveTextContent(/Livraison|en route/)
+    cleanup()
+    cartesDe(d, 101)[0].materiel_en_route = { livraison_prevue: null }
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(carteDe('Villa Bennani')).toHaveTextContent('Matériel en route')
   })
 
   it('ACHT1404 écart 2 · le détail d’une carte ne commence jamais une ligne par « · » ; le nom n’est pas coupé', async () => {
