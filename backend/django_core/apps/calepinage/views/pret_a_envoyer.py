@@ -20,6 +20,7 @@ from rest_framework.response import Response
 from ..permissions import PeutGererCalepinage, PeutVoirCalepinage
 from ..serializers import forme_du_contrat
 from ..services import pret_a_envoyer as controles
+from ..services.comparaison import en_une_lecture
 from ..services.lecture_liste import ranger_verdict
 from .calepinages import CalepinageViewSet
 
@@ -78,6 +79,7 @@ _ETAPE = OpenApiParameter(
                                          "inconnue).")})
 @action(detail=True, methods=['get'], url_path='pret-a-envoyer',
         permission_classes=[PeutVoirCalepinage])
+@en_une_lecture
 def pret_a_envoyer(self, request, pk=None):
     """Les contrôles d'envoi, rouge en tête ; ``pret`` sans rouge ni orange."""
     etape = request.query_params.get('etape') or None
@@ -110,6 +112,7 @@ _SURFACES = OpenApiParameter(
 @extend_schema(parameters=[_SURFACES],
                responses=forme_du_contrat('CalepinageApercuDevis', 'calepinage_apercu_devis.json'))
 @action(detail=True, methods=['get'], url_path='apercu-devis', permission_classes=[PeutVoirCalepinage])
+@en_une_lecture
 def apercu_devis(self, request, pk=None):
     """Le matériel que « Générer le devis » portera, par option, et les écarts aux désignations."""
     from ..services.devis import lit_les_devis
