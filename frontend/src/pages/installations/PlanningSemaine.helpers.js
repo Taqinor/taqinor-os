@@ -93,7 +93,7 @@ export function jugerRemede(x, lignes, semaines, terrains) {
   const dates = lignes ? joursOuverts(lignes).map((l) => l.date_prevue) : []
   const jours = dates.length > 1 ? joursDeplaces(dates, x.date) : [x.date]
   const pris = dejaPris(semaines, jours, { equipe: x.equipe_id, technicien: x.technicien_id, terrains }, x.installation_id)
-  return { ...x, jalon: lignes ? jalonsLus(lignes, jours[jours.length - 1])[0] : x.jalon, empeche: pris.length ? direPris(pris) : null }
+  return { ...x, jours: lignes ? jours : undefined, jalon: lignes ? jalonsLus(lignes, jours[jours.length - 1])[0] : x.jalon, empeche: pris.length ? direPris(pris) : null }
 }
 // Où va un jalon quand la pose bouge : même écart après la fin de la pose, au plus tôt le lendemain.
 export function jalonDeplace(date, ancienneFin, fin) {
@@ -153,7 +153,11 @@ export function rangerBande(eq, jours, absences, proposes) {
   })
   for (const p of proposes) {
     const i = jours.findIndex((j) => j.date === p.date)
-    if (i >= 0) segments.push({ propose: p, debut: i, fin: i })
+    if (i < 0) continue
+    // La proposition couvre les jours de la pose, tant qu'ils se suivent dans la semaine.
+    let fin = i
+    while (p.jours?.includes(jours[fin + 1]?.date)) fin += 1
+    segments.push({ propose: p, debut: i, fin })
   }
   const etires = segments.filter((g) => g.fin > g.debut)
   const pris = jours.map(() => new Set())
@@ -307,6 +311,49 @@ export function direAbsences(jours, absents, motifDe) {
     else l.push({ motif, du: d, au: d })
     return l
   }, []).map((x) => `${x.motif} ${x.au === x.du ? court(x.du) : x.du === jours[0].date ? `jusqu’au ${court(x.au)}` : `${court(x.du)} au ${court(x.au)}`}`)
+}
+
+// Ce que la ligne portera une fois ses propositions validées : les jours proposés et « 4 avec Riad
+// Fassi ». Rien sans les jours de la pose (non lus), ni si le compte ne monte pas.
+export function avecPropositions(eq, proposes, semaine, occupes) {
+  const connus = proposes.filter((x) => x.jours)
+  const deplaces = new Set(connus.map((x) => x.installation_id))
+  const dates = new Set(semaine.map((j) => j.date))
+  const proposees = new Set(connus.flatMap((x) => x.jours).filter((d) => dates.has(d)))
+  const autres = (eq?.jours ?? []).filter((j) => (j.cartes ?? []).some((c) => !deplaces.has(c.installation_id))).map((j) => j.date)
+  const total = new Set([...autres, ...proposees]).size
+  return proposees.size > 0 && total > occupes
+    ? { jours: proposees, total, texte: `avec ${[...new Set(connus.map((x) => x.client))].join(' et ')}` }
+    : { jours: new Set(), total: 0, texte: null }
+}
+
+// L'absence que la colonne de l'équipe dit déjà (« motif jusqu’au lun. 28 ») : même motif, même fin,
+// et un début qu'on ne perd pas (le premier jour affiché, ou une phrase identique).
+export function absenceRedite(absences, semaine, raisons) {
+  if (absences.length !== 1) return false
+  const premier = `${abrege(semaine[0].date)} ${quantieme(semaine[0].date)}`
+  const [dite] = absences
+  return raisons.includes(dite.endsWith(` ${premier}`) ? dite.replace(premier, `jusqu’au ${premier}`) : dite)
+}
+
+// Une plage de jours, à l'écran (« lun. 21 au jeu. 24 ») et en toutes lettres. `premier_jour` /
+// `dernier_jour` SERVIS font foi ; sans eux la plage se lit sur les cartes de la grille. Des jours
+// qui enjambent un jour libre (jeudi et samedi) s'écrivent un par un : « jeu. 24 au sam. 26 »
+// compterait le vendredi.
+export function plagesDeCharge(ch, dates, semaine) {
+  const toutes = semaine.map((j) => j.date)
+  const court = (d) => `${abrege(d)} ${quantieme(d)}`
+  const lu = (d) => `${jourFr(d)} ${quantieme(d)}`
+  const suivis = dates.every((d, i) => i === 0 || toutes.indexOf(d) === toutes.indexOf(dates[i - 1]) + 1)
+  if (ch.premier_jour !== undefined && !(!suivis && dates.length === ch.jours_occupes)) {
+    const [du, au] = [ch.premier_jour, ch.dernier_jour]
+    if (!du) return { court: null, long: '' }
+    return !au || au === du ? { court: court(du), long: lu(du) } : { court: `${court(du)} au ${court(au)}`, long: `du ${lu(du)} au ${lu(au)}` }
+  }
+  const long = dates.length > 1 && suivis ? `du ${lu(dates[0])} au ${lu(dates[dates.length - 1])}` : dates.map(lu).join(', ')
+  if (dates.length === 0) return { court: null, long }
+  if (dates.length === 1) return { court: court(dates[0]), long }
+  return { court: suivis ? `${court(dates[0])} au ${court(dates[dates.length - 1])}` : direJours(dates, toutes, court), long }
 }
 
 // La phrase des chantiers déjà placés les jours d'une absence.
