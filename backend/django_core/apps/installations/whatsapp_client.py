@@ -179,7 +179,8 @@ def messages_de_reception(installation, reserves, user, request=None):
     """D-CHL5-43, D-CHL5-44 — les messages au client que la Réception tient
     prêts, UN toucher chacun, rien ne part seul : ``{motif, reserves_levees:
     [{reserve, wa_url}], dossier: {wa_url, motif} | None}``. ``reserves`` :
-    celles que sert ``reserves_de_reception`` ; une réserve retirée n'a pas de message. ``motif`` : pourquoi aucun lien n'est
+    celles que sert ``reserves_de_reception`` ; une réserve retirée n'a pas de
+    message. ``motif`` : pourquoi aucun lien n'est
     possible. ``None`` sur un chantier annulé ou pour qui n'écrit pas au client."""
     from apps.ventes.utils.whatsapp import build_wa_url
 
