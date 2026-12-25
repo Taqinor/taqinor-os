@@ -40,13 +40,28 @@ def une_fois(cle, producteur):
     return carnet[cle]
 
 
+def empreinte(valeur):
+    """Une clé de ``valeur`` qui dit TOUT ce qui la distingue : pour une liste, un tuple ou un dict, son
+    type, son contenu et ses attributs (un barème est une liste qui porte son seuil HORS de son ``repr``) ;
+    pour le reste, son ``repr``."""
+    if isinstance(valeur, dict):
+        contenu = tuple((repr(cle), empreinte(v)) for cle, v in valeur.items())
+    elif isinstance(valeur, (list, tuple)):
+        contenu = tuple(empreinte(v) for v in valeur)
+    else:
+        return repr(valeur)
+    attributs = getattr(valeur, '__dict__', None)
+    return (type(valeur).__qualname__, contenu, empreinte(attributs) if attributs else None)
+
+
 def copie_une_fois(fonction, **arguments):
     """``fonction(**arguments)``, calculée une fois pour les mêmes arguments dans le carnet ouvert ;
-    chaque appelant reçoit SA copie. Les arguments sont gardés avec le résultat : une identité
-    ``id()`` lue dans leur ``repr`` reste celle du même objet."""
+    chaque appelant reçoit SA copie. La clé est l':func:`empreinte` des arguments, gardés avec le
+    résultat : une identité ``id()`` lue dans un ``repr`` reste celle du même objet."""
     if not carnet_ouvert():
         return fonction(**arguments)
     resultat, _gardes = une_fois(
-        (fonction.__module__, fonction.__qualname__, repr(sorted(arguments.items(), key=lambda paire: paire[0]))),
+        (fonction.__module__, fonction.__qualname__,
+         tuple((nom, empreinte(arguments[nom])) for nom in sorted(arguments))),
         lambda: (fonction(**arguments), arguments))
     return deepcopy(resultat)

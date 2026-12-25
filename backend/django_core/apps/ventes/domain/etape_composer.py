@@ -476,13 +476,18 @@ def composer_sonde(contexte, nb_panneaux, *, avec_batterie, cible_kwh=None,
 
     def composee():
         dits = []
-        # ``contexte`` est gardé avec le résultat : ses identités ``id()`` restent uniques.
-        return _composer_sonde(contexte, nb_panneaux, avertissements=dits, **arguments), tuple(dits), contexte
+        try:
+            # ``contexte`` est gardé avec le résultat : ses identités ``id()`` restent uniques.
+            return _composer_sonde(contexte, nb_panneaux, avertissements=dits, **arguments), tuple(dits), contexte
+        except Exception:
+            if avertissements is not None:  # un refus garde ce qui a été dit avant lui, comme hors carnet
+                avertissements.extend(dits)
+            raise
 
     lignes, dits, _contexte = une_fois((
         'composer_sonde', getattr(contexte.company, 'pk', None), id(contexte.reglages), repr(nb_panneaux),
-        *(repr(valeur) for valeur in arguments.values()),
-        *(repr(getattr(contexte, champ.name)) for champ in dataclasses.fields(contexte)
+        *(empreinte(valeur) for valeur in arguments.values()),
+        *(empreinte(getattr(contexte, champ.name)) for champ in dataclasses.fields(contexte)
           if champ.name not in ('company', 'reglages'))), composee)
     if avertissements is not None:
         avertissements.extend(dits)
@@ -858,7 +863,7 @@ from apps.ventes.domain.composition import (  # noqa: E402 — fin de module (an
     composition_deux_optimiseurs,
     composition_residentielle,
 )
-from apps.ventes.domain.memo_calcul import carnet_ouvert, une_fois  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+from apps.ventes.domain.memo_calcul import carnet_ouvert, empreinte, une_fois  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.taille import _AUTO_PANEL_WATT  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.transport import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     appliquer_bareme_transport,
