@@ -131,6 +131,21 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.getByRole('button', { name: 'Revenir en arrière' })).toBeInTheDocument()
   })
 
+  it.each([
+    ['délai dépassé', { code: 'ECONNABORTED' }],
+    ['serveur en panne', { response: { status: 503 } }],
+  ])('première lecture sans réponse utile (%s) : jamais « introuvable », « Réessayer » ouvre la réception', async (_, panne) => {
+    preparer()
+    installationsApi.getInstallation.mockRejectedValueOnce(panne)
+    monter()
+    expect(await screen.findByText(/Le serveur n'a pas répondu/)).toBeInTheDocument()
+    expect(screen.queryByText(/introuvable/)).toBeNull()
+    expect(screen.getByRole('link', { name: 'Retour aux chantiers' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByRole('button', { name: 'Faire signer la réception' })).toBeInTheDocument()
+    expect(screen.queryByText(/n'a pas répondu/)).toBeNull()
+  })
+
   it('affiche le reste à régler SERVI par argent, tel quel', async () => {
     preparer()
     monter()
