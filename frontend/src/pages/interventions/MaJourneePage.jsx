@@ -1210,7 +1210,7 @@ export default function MaJourneePage() {
         <EmptyState
           icon={ClipboardList}
           title="Aucune intervention aujourd'hui"
-          description="Vos interventions du jour apparaîtront ici." />
+          description="Si vous attendiez un chantier, prévenez votre responsable." />
       ) : null}
 
       {/* ACHT1341 — la journée complète (carte + autres arrêts, aide, météo,
@@ -1259,6 +1259,9 @@ export default function MaJourneePage() {
           interventions sont EXCLUES ici : cet écran en est déjà la vue
           complète (pas de doublon, ni de second appel à `ma-tournee`). */}
       <AFaireAujourdhui exclure={['intervention']} />
+
+      {!loading && !erreur && rows.length === 0 && (
+        <p className="text-[14px] text-muted-foreground">Aucun arrêt aujourd&apos;hui : ni carte ni liste à afficher.</p>)}
 
       {!loading && rows.length > 0 && (
         <>
