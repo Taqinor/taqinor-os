@@ -104,7 +104,7 @@ import {
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
 import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; import { rendreBesoinAuto } from './roofPro11/besoinRouvert'; // O106-6
-import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; import { phraseBesoinRefuse, rafraichirResultatActif } from './roofPro11/affichageErp'; // ACAL1966 ; lot 69
+import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; import { phraseBesoinRefuse, rafraichirResultatActif, chiffresDeLaLigne } from './roofPro11/affichageErp'; // ACAL1966 ; lot 69
 
 import {
   type InitOptions,
@@ -232,7 +232,7 @@ import {
   type PrioriteRemplissage,
   type EntreeDepartage,
   clampNeeded, // ACAL79 — la borne unique
-  besoinVendu, poseDessineeDuPanActif, // ACAL79 ; pan ouest — la pose tenue du pan actif
+  besoinVendu, poseDessineeDuPanActif, facteurDerateAnnuel, // ACAL79 ; pan ouest — la pose tenue du pan actif
 } from './roofPro11/optimizer';
 import { creerCoucheElectrique } from './roofPro11/electrique3d';
 import { bootCaptureOnly, type CaptureOptions } from './roofPro11/captureBoot';
@@ -1540,7 +1540,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   const shadingUi = createShadingUi(ctx, {
     map,
     setStatus,
-    recalcDisplays: () => redessinerEnTenant(ctx, renderActive), renderPoseTenue: () => layoutEditor.renderCustomLayout(), // ACAL1900 — l'ombrage redessine une pose tenue, sans la re-poser
+    recalcDisplays: () => { redessinerEnTenant(ctx, renderActive); if (matrix.repeindreTableau()) { renderMatrixOptimumCard(); optimizer.renderVariantCards(); } }, renderPoseTenue: () => layoutEditor.renderCustomLayout(), // ACAL1900 — l'ombrage redessine une pose tenue, sans la re-poser
     // WJ21 — wrapper paresseux : scene3d est construit plus bas ; cette closure n'est
     // appelée qu'après le boot (jamais pendant la TDZ du const scene3d).
     applyHeatmap: (colorFor) => scene3d.setSolarAccessHeatmap(colorFor),
@@ -2404,7 +2404,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   /** Carte « Optimum calculé » alimentée par le VRAI maximum de la matrice. */
   function renderMatrixOptimumCard() {
     if (!optimumCard || !matrixResult) return;
-    const w = matrixResult.winner;
+    const w = chiffresDeLaLigne(matrixResult.winner, facteurDerateAnnuel(ctx), matrixResult.targetAnnualKwh);
     optimumCard.hidden = !estLigneRecommandee(ctx, w.placedCount); // lot 69 (D4)
     if (optimumLabelEl) optimumLabelEl.textContent = matrixResult.optimumRow.label;
     if (optimumSourceEl) optimumSourceEl.textContent = matrixResult.yieldSource === 'pvgis' ? 'PVGIS · GPS exact' : 'estimé · table committée';

@@ -1637,6 +1637,7 @@ describe('suite pro-11 — la ligne choisie de « Comparer les poses » est la p
     expect([d.panels, Math.round(d.kwc * 100) / 100, d.geo.family, d.geo.tiltDeg]).toEqual([8, 5.76, 'eastwest', 10]);
     // 7 347 = le chiffre de la CARTE de cette pose (tente Est-Ouest écrêtée), celui que la puce « Est-Ouest » enregistre aussi.
     expect(Math.round(d.annualKwh), 'le document porte la production de la ligne dessinée').toBe(7347);
+    expect(lignes().find((l) => l.id === eo.id)!.kwh, 'le tableau annonce ce chiffre (tente écrêtée par l’onduleur)').toBe(7347);
   }, 120000);
 
   it('C1 — Est-Ouest enregistrée et chiffrée, clic sur SA ligne : ses chiffres restent', async () => {
@@ -1730,10 +1731,26 @@ describe('suite pro-11 — la ligne choisie de « Comparer les poses » est la p
       const d = doc(api);
       expect([d.panels, Math.round(d.kwc * 100) / 100], l.id).toEqual([8, (8 * watt) / 1000]);
       expect(Math.round(d.annualKwh), `document, ${l.id}`).toBe(attendu);
+      expect(lignes().find((x) => x.id === l.id)!.kwh, `tableau, ${l.id}`).toBe(attendu);
       for (const v of [vu('reco'), vu('areas-total')]) {
         expect([v.n, v.kwc], l.id).toEqual([8, (8 * watt) / 1000]);
         expect(v.prod.replace(/ /g, ''), `écran, ${l.id}`).toContain(`${attendu}kWh`);
       }
+    }
+  }, 180000);
+
+  it('horizon lointain à 25° — le tableau annonce la production que le document reçoit', async () => {
+    const api = await monter([16, 16], '8', bloc(5.76, PS), { chiffrage: undefined, jugerLaPose: undefined });
+    const sud = () => ligne((x) => x.fam === 'south' && x.incl === 35 && x.az === 180 && x.n === 8);
+    const eo = () => ligne((x) => x.fam === 'eastwest' && x.incl === 10 && x.n === 8);
+    const sansHorizon = [sud().kwh, eo().kwh];
+    (api() as unknown as { appliquerSection: (c: string, v: unknown) => void }).appliquerSection('horizonProfile', { source: 'saisie', points: [0, 60, 120, 180, 240, 300].map((azimuthDeg) => ({ azimuthDeg, heightDeg: 25 })) });
+    await flush();
+    for (const [i, l] of [sud, eo].entries()) {
+      cliquer(l().id);
+      const d = Math.round(doc(api).annualKwh);
+      expect(d, `l’horizon retire de la production, ${l().id}`).toBeLessThan(sansHorizon[i]);
+      expect(l().kwh, `tableau, ${l().id}`).toBe(d);
     }
   }, 180000);
 });

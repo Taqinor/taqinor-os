@@ -26,7 +26,9 @@ import {
   cibleOptimisationSaisie,
   poserCibleOptimisation,
   type VariantCardId,
+  facteurDerateAnnuel,
 } from './optimizer';
+import { chiffresDeLaLigne } from './affichageErp';
 import { catalogueAvecModulesDuDocument, estRefus, lireModulesDisponibles, resoudreModuleDuPan } from './moduleSelect'; // ACAL1514
 import { PERIMETER_SETBACK_M, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { type LngLat } from '../../lib/roof';
@@ -61,6 +63,8 @@ export interface MatrixDeps {
 
 export interface Matrix {
   paintComparison: () => void;
+  /** Repeint un tableau déjà peint sans déplacer le surlignage (ombrage, horizon). */
+  repeindreTableau: () => boolean;
   renderMatrixRow: (r: MatrixEvalV6) => void;
   highlightRow: (id: string | null) => void;
   recomputeMatrix: () => void;
@@ -118,12 +122,15 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     return !!w && matrixRowKey(r) === matrixRowKey(w);
   }
 
+  /** La ligne telle qu'elle s'affiche : la production que sa pose recevra (écrêtage et ombrage compris). */
+  const affichee = (r: MatrixEvalV6): MatrixEvalV6 => chiffresDeLaLigne(r, facteurDerateAnnuel(ctx), ctx.matrixResult?.targetAnnualKwh ?? 0);
+
   /** Lignes ordonnées selon le tri + filtre courants (vrai regroupement, lisible). */
   function matrixOrderedRows(): MatrixEvalV6[] {
     const matrixResult = ctx.matrixResult;
     if (!matrixResult) return [];
     const rows = ctx.matrixFilter === 'all' ? matrixResult.rows : matrixResult.rows.filter((r) => matrixGroupKey(r) === ctx.matrixFilter);
-    return sortMatrix(rows, ctx.matrixSort.key, ctx.matrixSort.dir);
+    return sortMatrix(rows.map(affichee), ctx.matrixSort.key, ctx.matrixSort.dir);
   }
 
   /** (Re)peuple le menu de filtre par orientation/pose à partir de la matrice. */
@@ -235,7 +242,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     syncMatrixSortHeaders();
     renderCibleChips(); // CALX114 — l'objectif est saisissable, et il est affiché
     const target = matrixResult.targetAnnualKwh;
-    const winner = matrixResult.winner;
+    const winner = affichee(matrixResult.winner);
     // Optimum réel ÉPINGLÉ en tête, puis le reste de la matrice (triée/filtrée).
     const rest = matrixOrderedRows().filter((r) => !isMatrixWinner(r));
     // ACAL1918 — deux lignes qui s'affichent à l'identique (marge gardée / retirée sans effet sur le nombre posé)
@@ -266,6 +273,17 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     }
     if (wrap) wrap.hidden = false;
     highlightRow(isMatrixWinner(winner) ? matrixRowKey(winner) : null);
+  }
+
+  /** Un ombrage ou un horizon change la production de CHAQUE ligne : le tableau déjà peint est repeint, la ligne
+   *  surlignée le reste. `false` : rien n'était peint, rien n'est fait. */
+  function repeindreTableau(): boolean {
+    const tbody = $('rp9-compare');
+    if (!tbody?.querySelector('tr[data-id]')) return false;
+    const active = tbody.querySelector<HTMLElement>('tr[data-active="true"]')?.dataset.id ?? null;
+    paintComparison();
+    highlightRow(active);
+    return true;
   }
 
   /** Rend EXACTEMENT cette ligne de la matrice en 3D (azimut span quelconque géré) :
@@ -347,7 +365,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     paintComparison();
   }
 
-  return { paintComparison, renderMatrixRow, highlightRow, recomputeMatrix, setMatrixSort };
+  return { paintComparison, repeindreTableau, renderMatrixRow, highlightRow, recomputeMatrix, setMatrixSort };
 }
 
 /** Lot 69 (D4) — un seul chiffre : « Recommandé » seulement sur un nombre égal à la pose automatique. Tant qu'elle n'est

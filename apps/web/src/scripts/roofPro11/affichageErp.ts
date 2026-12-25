@@ -1,7 +1,7 @@
 // R2-16/17 — textes de l'atelier ERP qui lisent le bloc `chiffrage` SERVI. Fonctions pures (aucun DOM, aucun calcul d'argent :
 // on affiche ce que le serveur a servi, ou l'estimation prudente déjà calculée par l'appelant). Site public : jamais appelées.
 import { fmt, fmtMad } from './dom';
-import { annualSavingsMad, degradationFactor, ANNUAL_DEGRADATION, LIFETIME_YEARS } from '../../lib/estimatorBrainV2';
+import { annualSavingsMad, clipDcAcKwh, degradationFactor, effectiveDcAcRatio, ANNUAL_DEGRADATION, LIFETIME_YEARS } from '../../lib/estimatorBrainV2';
 import { type CardData, type ChiffrageAtelier } from './types';
 import { type Ctx } from './context';
 import { memeTaille, phraseTailles, tailleDifferente } from './tailleConception'; // T4-X9 — LE prédicat de taille
@@ -259,6 +259,20 @@ export function kwcPose(grid: { count: number; kwc: number }, placed: number, mo
 export function rafraichirResultatActif<R extends { panels: number; kwc: number }>(a: { result?: R | null } | undefined, vivant: () => R | null | undefined): void {
   const r = a?.result ? vivant() : null;
   if (a?.result && r && r.panels === a.result.panels && Math.abs(r.kwc - a.result.kwc) < 1e-6) a.result = r;
+}
+
+/** Une ligne de « Comparer les poses » annonce la production que sa pose recevra (carte, document) : le balayage la rend
+ *  sans écrêtage d'onduleur ni ombrage. Couverture et économies suivent ; `derate` = `facteurDerateAnnuel`. */
+export function chiffresDeLaLigne<R extends { family: Parameters<typeof effectiveDcAcRatio>[0]; annualKwh: number; pctOfTarget: number; savingsLow: number; savingsHigh: number }>(r: R, derate: number, target: number): R {
+  const kwh = clipDcAcKwh(r.annualKwh, effectiveDcAcRatio(r.family)) * derate;
+  const eco = annualSavingsMad(kwh, target);
+  return { ...r, annualKwh: kwh, pctOfTarget: target > 0 ? (kwh / target) * 100 : 0, savingsLow: eco.low, savingsHigh: eco.high };
+}
+
+/** Une carte de variante (mêmes axes qu'une ligne, au nombre `count`) annonce la production de sa ligne corrigée de même. */
+export function varianteAuChiffreDeLaPose<C extends { annualKwh: number; row: Parameters<typeof chiffresDeLaLigne>[0] }>(c: C, derate: number): C {
+  const brut = c.row.annualKwh;
+  return brut > 0 ? { ...c, annualKwh: (c.annualKwh * chiffresDeLaLigne(c.row, derate, 0).annualKwh) / brut } : c;
 }
 
 /** La ligne de « Comparer les poses » choisie (toujours identifiée par son `rowId`), sinon `null` : aucune ligne choisie. */
