@@ -1,6 +1,9 @@
 // Onglet « Contrats » : les charges utiles viennent TOUTES des exemples du
 // contrat (apps/documents/contract_samples/*.json) via contractSamples.js —
 // jamais un mock écrit à la main (garde CI check_api_shapes.py).
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -638,6 +641,26 @@ describe('Onglet Contrats', () => {
       expect(screen.getAllByRole('button', { name: 'Envoyer par WhatsApp' })).toHaveLength(1)
       expect(within(carte('Réception des travaux')).queryByRole('button', { name: 'Envoyer par WhatsApp' })).toBeNull()
     })
+
+    // D-CHL5-66 — les phrases viennent du code du serveur : reformulées là-bas, ce test rougit ici.
+    const python = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../../../backend/django_core/apps/documents/contrats/identite_client.py'), 'utf8')
+    const phraseServeur = (cle) => [...python.split(`T.${cle}: `)[1].split(/",\n/)[0].matchAll(/"([^"]*)(?:"|$)/g)].map((m) => m[1]).join('')
+    it.each([['emis', 'EMIS', /^Établi au nom de l'ancien client : à réémettre/], ['signe', 'SIGNE', /^Établi et signé au nom de l'ancien client/]])(
+      'acte %s au nom de l’ancien client : envoi éteint avec la raison, aucune requête', async (statut, cle, attendu) => {
+        const raison = phraseServeur(cle)
+        expect(raison).toMatch(attendu)
+        const d = dossier()
+        d.actes = [{ ...d.actes[0], statut, avertissements: [raison], peut_envoyer: false, peut_signer: false }]
+        documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+        monter()
+        await screen.findByText(d.actes[0].titre)
+        const bouton = within(carte(d.actes[0].titre)).getByRole('button', { name: 'Envoyer par WhatsApp' })
+        expect(bouton).toBeDisabled()
+        expect(bouton).toHaveAttribute('title', raison)
+        expect(within(carte(d.actes[0].titre)).getByText(raison)).toBeInTheDocument()
+        await userEvent.setup().click(bouton)
+        expect(documentsApiMock.whatsappActe).not.toHaveBeenCalled()
+      })
 
     it('montre le message du serveur, puis n’ouvre WhatsApp qu’au clic « Ouvrir WhatsApp »', async () => {
       const user = userEvent.setup()

@@ -277,3 +277,14 @@ Tous les SHA sont dans `5a71bb799a`. Les « preuves en direct » écrites dans l
 - `demandes_du_compte` : requête compilée et résultat vérifié sans base ; son test avec base reste à jouer en CI.
 
 Les deux rouges du lot vus au premier passage (gel de `acte_public.json`, ancre d'ACTR40) ont disparu à la fusion. Reste `check_test_placement` : treize fichiers de test neufs, les cinq ci-dessus et huit du serveur, à citer au cochage.
+
+## Décisions du 25/12 (D-CHL5-63 à 66) : l'écran suit le serveur
+
+| Décision | Lu | Résultat |
+|---|---|---|
+| D-CHL5-64 « Consommé » | `InterventionCapturePanels.jsx` : l'écran affiche `quantite_utilisee` servie, il ne préremplit rien lui-même | Phrase d'aide corrigée : panneaux et onduleurs se comptent, le reste est prérempli avec le prévu |
+| D-CHL5-66 ancien client | `ActeEtape.jsx`, `ReceptionChantier.jsx` | Contrats : bouton d'envoi éteint, raison du serveur dans la carte et au survol. Réception : la même raison. Aucune clé dédiée n'est servie : la phrase est reconnue dans `avertissements`, un test la compare au code du serveur |
+| D-CHL5-63 échéancier | `ActeEditeur.jsx`, `ArgentChantier.jsx`, `AujourdhuiChantiers.jsx`, `ReceptionChantier.jsx`, `ActePublicPage.jsx` | Aucun recalcul d'une tranche à l'écran. Phrase d'aide de l'éditeur complétée : une tranche facturée porte le montant de sa facture |
+| D-CHL5-65 coût et marge | `PlanificationPage.jsx` (Outils chantier), `ArgentChantier.jsx` | La synthèse coût/marge s'affichait à tout compte admin, qui recevait un refus : elle suit maintenant `voit_le_cout` (Directeur et prix d'achat). « L'argent » était déjà juste |
+
+Reste, non touché : « Reprendre N » n'est proposé que si moins de numéros sont relevés que d'appareils saisis. Les panneaux partant de zéro, deux numéros relevés et « Utilisé 0 » ne sont signalés ni dans la ligne ni à la validation.

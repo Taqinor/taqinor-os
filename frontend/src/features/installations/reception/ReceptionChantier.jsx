@@ -10,7 +10,7 @@ import SignatureActeDialog from '../../../pages/installations/contrats/Signature
 import { champsMontantReserve, TEXTE_MONTANT_RESERVE } from '../../../lib/champsIgnores'
 import { estRefusFranchissable } from '../../../lib/passeOutre'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
-import { actionPrincipale, detailErreur, libelleStatut } from '../../../pages/installations/contrats/outils'
+import { actionPrincipale, detailErreur, libelleStatut, raisonAncienClient } from '../../../pages/installations/contrats/outils'
 import LiensProcesVerbal from './LiensProcesVerbal'
 import GestesReserve from './GestesReserve'
 import ListePieces from './ListePieces'
@@ -687,7 +687,7 @@ export default function ReceptionChantier() {
             </p>
           ) : null}
           {!annule && !acte ? <p className="ch-reception__note" role="status">{d.erreurDossier ?? "L'acte de réception n'est pas encore préparé : ouvrez l'onglet Contrats du chantier."}</p> : null}
-          {acte && !annule && !action && !signee ? <p className="ch-reception__note" role="status">{acte.statut === 'brouillon' ? "Le procès-verbal n'est pas encore prêt à signer : le bureau le prépare." : `${acte.titre} · ${libelleStatut(acte)}`}</p> : null}
+          {acte && !annule && !action && !signee ? <p className="ch-reception__note" role="status">{acte.statut === 'brouillon' ? "Le procès-verbal n'est pas encore prêt à signer : le bureau le prépare." : raisonAncienClient(acte) || `${acte.titre} · ${libelleStatut(acte)}`}</p> : null}
           {signee ? (
             <div className="ch-reception__signee" role="status">
               <span className="ch-reception__puce" aria-hidden="true">✓</span>
@@ -698,7 +698,7 @@ export default function ReceptionChantier() {
                 {signeeLe || acte.signataire_nom
                   ? <span className="ch-reception__signee-qui">{['Signée', signeeLe ? `le ${signeeLe}` : null, acte.signataire_nom ? `par ${acte.signataire_nom}` : null].filter(Boolean).join(' ')}</span>
                   : null}
-                <small>Le procès-verbal signé est conservé dans le dossier du chantier.</small>
+                <small>{raisonAncienClient(acte) || 'Le procès-verbal signé est conservé dans le dossier du chantier.'}</small>
                 {liensPv}</span>
             </div>
           ) : (

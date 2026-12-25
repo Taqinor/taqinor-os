@@ -126,7 +126,7 @@ function ChampsSection({
         <>
           <p className="contrats-editeur__aide">
             Les montants et les pourcentages se changent sur la vente (l’échéancier du devis),
-            pas ici : un contrat ne doit jamais contredire les factures.
+            pas ici : une tranche facturée porte le montant de sa facture, l’écart va au solde.
           </p>
           {(contenu.echeancier ?? []).map((t) => (
             <div key={t.cle} className="contrats-editeur__tranche">

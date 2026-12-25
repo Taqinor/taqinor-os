@@ -4,8 +4,8 @@
 // le plan de charge / conflits / nivellement (FG299-301), le planning
 // camionnettes (FG303) et deux outils par chantier (suggestion de régime
 // loi 82-21 N43 + génération des interventions standard FG79). La synthèse
-// coût/marge (FG71, INTERNE admin-only) vit dans un onglet séparé, jamais
-// exposée hors du rôle admin. SOLMVP41 — le Gantt multi-chantier (FG74) est
+// coût/marge (FG71, INTERNE, Directeur seul) vit dans un onglet séparé, jamais
+// exposée à un autre profil. SOLMVP41 — le Gantt multi-chantier (FG74) est
 // parti : il dépendait de `features/gestion_projet/gantt` (Groupe SOLMVP).
 //
 // Ne touche PAS à InstallationDetail.jsx / InstallationsPage.jsx (Group CH
@@ -16,7 +16,7 @@ import {
   DndContext, DragOverlay, PointerSensor, TouchSensor,
   useDraggable, useDroppable, useSensor, useSensors,
 } from '@dnd-kit/core'
-import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanListAssignableUsers, useEstTechnicien } from '../../hooks/useHasPermission'
+import { useEstDirecteur, useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanListAssignableUsers, useEstTechnicien } from '../../hooks/useHasPermission'
 import { Link } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import useDroitMetier from '../../features/sav/useDroitMetier'
@@ -807,9 +807,10 @@ function CamionnettesTab() {
 }
 
 // ── Outils par chantier — N43 (régime 82-21) + FG79 (interventions standard) +
-// FG71 (coût/marge, admin-only) ──────────────────────────────────────────────
+// FG71 (coût/marge, Directeur) ───────────────────────────────────────────────
 export function OutilsChantierTab() {
-  const isAdmin = useIsAdmin()
+  // D-CHL5-65 — coût et marge : la règle du serveur (`voit_le_cout`), Directeur ET prix d'achat.
+  const [estDirecteur, prixAchat] = [useEstDirecteur(), useHasPermission('prix_achat_voir')]
   // « Générer » est un geste du bureau : le serveur le refuse aussi au Technicien.
   const technicien = useEstTechnicien()
   const ecrit = useEcritChantiers() && !technicien
@@ -854,7 +855,7 @@ export function OutilsChantierTab() {
     setCoutError(null)
     installationsApi.getChantierCout(chantierId, tarifJour || undefined)
       .then((r) => setCout(r.data))
-      .catch(() => setCoutError('Synthèse coût indisponible (réservé admin).'))
+      .catch(() => setCoutError('Synthèse coût indisponible (réservée au Directeur).'))
   }
 
   return (
@@ -918,13 +919,13 @@ export function OutilsChantierTab() {
         </Button>
       </CarteContenu>}
 
-      {/* FG71 — coût/marge (INTERNE, admin-only) */}
-      {isAdmin && (
+      {/* FG71 — coût/marge (INTERNE, Directeur seul) */}
+      {estDirecteur && prixAchat && (
         <CarteContenu contenu="flex flex-col gap-3 pt-0"
           entete={(
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Synthèse coût / marge (interne)</CardTitle>
-            <CardDescription>Réservé admin — jamais affiché ni exporté sur un document client.</CardDescription>
+            <CardDescription>Réservé au Directeur — jamais affiché ni exporté sur un document client.</CardDescription>
           </CardHeader>
           )}>
           <div className="flex flex-wrap items-center gap-2">

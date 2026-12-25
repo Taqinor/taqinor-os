@@ -639,8 +639,8 @@ export function ConsommationPanel({ intervention, onChanged }) {
       {data.valide && <Badge tone="success">{`Validée${effetSurLeStock(data)}`}</Badge>}
       {!data.valide && peutCorriger && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
         <p role="note" className="rounded border border-border p-2 text-[13px]">
-          Les quantités « Utilisé » sont pré-remplies avec le prévu : corrigez-les avec ce qui a
-          réellement été posé avant de valider.
+          Comptez les panneaux et les onduleurs réellement posés et saisissez-les dans « Utilisé ». Les
+          autres articles sont pré-remplis avec le prévu : corrigez-les avant de valider.
         </p>
       )}
       {(data.lignes || []).map((li) => (
