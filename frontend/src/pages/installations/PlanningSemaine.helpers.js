@@ -99,21 +99,6 @@ export function jalonDeplace(date, ancienneFin, fin) {
   return vers > fin ? vers : decaler(fin, utc(fin).getUTCDay() === 6 ? 2 : 1)
 }
 
-// Pour l'écran Matériel SEUL : ancienne forme (`dossier_82_21` dans `manques`), que le serveur n'émet
-// plus. Le Planning lit `prete` et `avertissement_dossier`, servis. À retirer avec son dernier lecteur.
-const DOSSIER = 'dossier_82_21'
-const attendAvantDate = (p) => (p.manques ?? []).filter((m) => m !== DOSSIER)
-export const posable = (p) => Boolean(p.prete) || ((p.manques ?? []).includes(DOSSIER) && attendAvantDate(p).length === 0)
-// Ce que Matériel dit du dossier, lu sur le point « Prêt à poser » du chantier : rien s'il est en
-// règle ; « Non concerné » sans état n'est pas une réponse. `null` = lecture en échec, à vérifier.
-export function direDossier(chantier) {
-  if (!chantier) return 'Dossier réseau à vérifier'
-  const point = (chantier.pret_a_poser?.points ?? []).find((x) => x.cle === DOSSIER)
-  if (point?.ok) return null
-  const etat = /\(([^)]+)\)/.exec(point?.valeur ?? '')?.[1]
-  return etat ? `Faire avancer le dossier réseau : ${minuscule(etat)}` : 'Renseigner le dossier réseau'
-}
-
 // « Proposé ici » : les remèdes servis, dans l'ordre des dates de leurs conflits. Un créneau (qui,
 // quel jour) ne se propose qu'UNE fois : le remède suivant qui le vise est `pris` (G4).
 export function remedesDe(semaines) {
