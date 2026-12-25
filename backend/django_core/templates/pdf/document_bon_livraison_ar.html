@@ -91,6 +91,8 @@
     {% endif %}
     {% if systeme.puissance_kwc is not none %}
     <div class="meta-item"><strong>{{ L('puissance') }}</strong><span>{{ systeme.puissance_kwc|nombre_compact }} kWc</span></div>
+    {% elif systeme.puissance_a_renseigner %}
+    <div class="meta-item"><strong>{{ L('puissance') }}</strong><span>{{ L('a_renseigner') }}</span></div>
     {% endif %}
   </div>
 

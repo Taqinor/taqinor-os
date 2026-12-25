@@ -1203,6 +1203,9 @@ class LecturePure(K.Lecture):
                 {'designation': 'Onduleur hybride Deye 6 kW',
                  'marque': 'Deye', 'quantite': 1}]
 
+    def puissance(self):
+        return Decimal('5.90'), False
+
     def garanties_vente(self, langue):
         return self._garanties
 

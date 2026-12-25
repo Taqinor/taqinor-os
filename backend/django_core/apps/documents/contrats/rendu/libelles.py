@@ -82,6 +82,7 @@ LIBELLES = {
         # Mots communs des actes.
         'kwc': 'kWc',
         'installation_solaire': 'Installation solaire',
+        'puissance_a_renseigner': 'Puissance à renseigner',
         'conditions_particulieres': 'Conditions particulières',
         'conditions_particulieres_intro': (
             'Ce qui a été convenu en plus pour votre chantier ; ces lignes '
@@ -310,6 +311,7 @@ LIBELLES = {
             'يتم التوقيع عبر الرابط المتوصَّل به، أو بعين المكان.'),
         'kwc': 'kWc',
         'installation_solaire': 'منظومة شمسية',
+        'puissance_a_renseigner': 'القدرة: تُحدَّد لاحقًا',
         'conditions_particulieres': 'الشروط الخاصة',
         'conditions_particulieres_intro': (
             'ما اتُّفق عليه زيادةً لورشكم؛ وتُقدَّم هذه السطور على البنود '

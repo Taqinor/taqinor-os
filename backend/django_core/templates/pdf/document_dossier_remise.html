@@ -54,6 +54,8 @@
   <div class="meta-row">
     {% if systeme.puissance_kwc is not none %}
     <div class="meta-item"><strong>Puissance</strong><span>{{ systeme.puissance_kwc|nombre_compact }} kWc</span></div>
+    {% elif systeme.puissance_a_renseigner %}
+    <div class="meta-item"><strong>Puissance</strong><span>à renseigner</span></div>
     {% endif %}
     {% if systeme.type_installation %}
     <div class="meta-item"><strong>Type</strong><span>{{ systeme.type_installation }}</span></div>
