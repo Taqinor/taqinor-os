@@ -989,7 +989,7 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
 
         Le pourcentage vit sur ``CompanyProfile.variante_pct`` (défaut 20),
         scopé à la société de l'utilisateur (jamais lu du corps). La LECTURE est
-        ouverte à tous les rôles ; l'ÉCRITURE exige ``parametres_modifier``
+        ouverte à tous les rôles (clé absente sans les montants de vente) ; l'ÉCRITURE exige ``parametres_modifier``
         (ADRG11, 403 sinon). Corps PUT : ``variante_pct`` (0–100,
         exclusif). Le générateur applique alors les échelles [1−p, 1, 1+p]
         (override par requête toujours possible sur ``dupliquer-variante``)."""
@@ -1005,7 +1005,10 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
                    else CompanyProfile.get(company=company))
 
         if request.method == 'GET':
-            return Response({'variante_pct': str(profile.variante_pct)})
+            # D-CHL5-69 — même règle que les réglages : la clé est absente
+            # pour qui ne voit pas les montants de vente.
+            from apps.parametres.montants_reglages import retirer
+            return Response(retirer({'variante_pct': str(profile.variante_pct)}, request))
 
         # PUT — ADRG11 (D-ADRG-5) : réglage société, droit ``parametres_modifier``
         # (jamais un nom de rôle codé en dur).
