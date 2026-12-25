@@ -1368,7 +1368,7 @@ describe('MaJourneePage — verdict P4 n°1', () => {
     }
     ;(await reseau()).publierEtatReseau(false)
     const { container } = rendre()
-    expect(await screen.findByRole('button', { name: '3 à envoyer' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '3 à envoyer' })).toHaveAttribute('data-etat', 'attente')
     expect(container.querySelector('.ch-journee__date')).toHaveTextContent(/^Hors ligne · \S+ \d+ \S+$/)
     expect(css).toMatch(/\.layout:has\(\.ch-journee\) > \.layout-main > \[role="status"\]\.bg-warning \{ display: none; \}/)
   })
@@ -1417,7 +1417,10 @@ describe('MaJourneePage — verdict P4 n°1', () => {
   it('(G5) toucher « Tout est envoyé » dit ce qu’il en est', async () => {
     await chantier()
     rendre()
-    await userEvent.click(await screen.findByRole('button', { name: 'Tout est envoyé' }))
+    const puce = await screen.findByRole('button', { name: 'Tout est envoyé' })
+    expect(puce).toHaveAttribute('data-etat', 'tout')
+    expect(puce.querySelector('svg')).toHaveClass('lucide-check')
+    await userEvent.click(puce)
     const feuille = await screen.findByRole('dialog', { name: 'Envoi au bureau' })
     expect(within(feuille).getByText(/rien n’attend sur ce téléphone/)).toBeInTheDocument()
   })

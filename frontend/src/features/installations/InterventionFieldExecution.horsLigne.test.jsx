@@ -368,8 +368,21 @@ describe('Envois, images et gestes refusés', () => {
       const { container } = toit()
       await screen.findByText('Rails')
       expect(pastille(container)).toHaveAttribute('data-etat', 'tout')
-      expect(CSS).toMatch(/\.ch-toit__envoi\[data-etat='tout'\] \{ border-color: var\(--ch-filet\); background: var\(--ch-surface\)/)
-      expect(CSS).toMatch(/\.ch-toit__envoi\[data-etat='tout'\] svg \{ color: var\(--ch-ok\)/)
+      expect(pastille(container).querySelector('svg')).toHaveClass('lucide-check')
+      expect(CSS).toMatch(/\.ch-envoi\[data-etat='tout'\], [^{]+\{ border-color: var\(--ch-filet\); background: var\(--ch-surface\)/)
+      expect(CSS).toMatch(/\.ch-envoi\[data-etat='tout'\] svg \{ color: var\(--ch-ok\)/)
+    })
+
+    it('pastille sans réseau et rien à envoyer : « Hors ligne », sans coche verte', async () => {
+      const { container } = toit()
+      await screen.findByText('Rails')
+      reseau.mockReturnValue(false)
+      await act(async () => { window.dispatchEvent(new Event('offline')) })
+      expect(pastille(container)).toHaveTextContent(/^Hors ligne$/)
+      expect(pastille(container)).toHaveAttribute('data-etat', 'hors-ligne')
+      reseau.mockReturnValue(true)
+      await act(async () => { window.dispatchEvent(new Event('online')) })
+      expect(pastille(container)).toHaveAttribute('data-etat', 'tout')
     })
 
     it('M2 — image vue : vignette gardée ; illisible : la vignette ; au retour du réseau, l’original', async () => {
@@ -658,7 +671,7 @@ describe('Envois, images et gestes refusés', () => {
       await userEvent.click(await screen.findByRole('checkbox', { name: 'Serrage' }))
       const reessayer = await screen.findByRole('button', { name: '1 en échec. Réessayer maintenant' })
       expect(screen.getByRole('checkbox', { name: 'Serrage' })).not.toBeChecked()
-      expect(pastille(container)).not.toHaveTextContent('Tout est envoyé')
+      expect(pastille(container)).toHaveAttribute('data-etat', 'echec')
       expect(await screen.findByText(/Serrage — Le serveur a refusé/)).toBeInTheDocument()
       api.syncField.mockImplementation(async (ops) => ({ data: { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) } }))
       await waitFor(() => expect(reessayer).toBeEnabled())

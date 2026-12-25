@@ -242,10 +242,10 @@ export const direArret = ({ jour, jalon, equipe, raison }) => `${jalon ? `La pos
 // Un refus qui parle des JOURS de la pose : ceux que l'écran a lus ne sont plus les bons.
 export const joursPerimes = (err) => ['jours_manquants', 'jour_introuvable', 'pose_commencee'].includes(err?.response?.data?.code)
 export const direRelus = (lignes, envoyees) => {
-  if (!lignes) return ' Les jours de la pose n’ont pas pu être relus ici : fermez cette fenêtre, puis rouvrez-la.'
+  if (!lignes) return 'Les jours de la pose n’ont pas pu être relus ici : fermez cette fenêtre, puis rouvrez-la.'
   const jours = joursOuverts(lignes)
   if (jours.length === 0) return ''
-  const dits = ` Les jours de la pose viennent d’être relus : ${jours.map((x) => dateLongue(x.date_prevue)).join(', ')}.`
+  const dits = `Les jours de la pose viennent d’être relus : ${jours.map((x) => dateLongue(x.date_prevue)).join(', ')}.`
   const memes = jours.length === envoyees.length && jours.every((x) => envoyees.some((y) => y.id === x.id))
   return `${dits} ${memes ? 'Ce sont ceux déjà envoyés : demandez à un responsable de replanifier cette pose.' : 'Vérifiez les nouvelles dates, puis validez de nouveau.'}`
 }
