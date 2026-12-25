@@ -516,7 +516,7 @@ class TestControleBranche(unittest.TestCase):
         self.assertIn('INSTABLES, rouges puis verts rejoués seuls (1) : frontend/x.test.js', texte)
         self.ecrire('frontend/x.test.js', 'bon')
         with self.assertRaisesRegex(cb.NonJuge, 'aucun changement'):
-            self.controler(base='branche')
+            self.controler(base='HEAD')
 
     def test_garde_et_test_casses_par_la_branche_rouges_et_nommes(self):
         self.ecrire('b.txt', 'mauvais')
