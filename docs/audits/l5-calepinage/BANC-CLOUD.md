@@ -3035,3 +3035,23 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 - Verts sur la tête : eslint ; `node --test` 4 752 / 0 échec ; builds frontend et web, budget (4 383,5 / 6 000 Ko), check-hex, `check` ; 4 gardes racine ; vitest atelier 1 715/1 715 (41 fichiers) ; apps/web 3 050/3 052 (79 fichiers).
 - Non joué : suites vitest complètes, Django.
 - **Portée** : `main` `29793b5c2c` contient désormais l'assemblage 86 d'origine ; les corrections de cette branche utiles à `main` sont portées par `cloud-telephone-sur-main` `53745bc8c8` (en contre-vérification). `cloud-banc86` reste la référence de mesure, pas une branche à fusionner (6 conflits avec `main`).
+
+## CONTRE-VÉRIFIÉE (Opus) : `lot69/cloud-pose-en-l-corrige` @ `7da0aa1a3e` — **reprenable seulement après 2 corrections et une renumérotation (lane lancée)** ; d'ici là le seul arrêt sain est `eae7e793ec`. **Ne pas s'arrêter entre `91933d58f0` et `f085909fbe`** (86 documents sur 104 y portent une cote fausse).
+
+**VU D'UN CLIENT (apporté par le banc, `7da0aa1a3e`)** : dès qu'un module est tourné à la main, **la planche jointe au PDF client imprime « Module posé — orientation non enregistrée (figuré par son centre) ; ouvrir et enregistrer le calepinage »** — 15 devis sur 15, 104 planches sur 104 (0 avant). Consigne interne, et fausse (sens et angle sont dans le document). Sur l'image : un trou avec un point minuscule, qui se lit « panneau manquant ».
+
+**ARGENT : 15 devis (brouillon, envoyé, accepté) : lignes, HT, TTC, 0 écart.** Modules comptés 2 754, câblés 2 754, lestage et fixation : 0 écart.
+
+| 104 documents, 2 754 modules dont 199 tournés | `eae7e793ec` | `f085909fbe` | tête |
+|---|---|---|---|
+| Dessin | 2 754 points | 2 754 rectangles, 199 faux | 2 555 rectangles + 199 points |
+| Cotes aux bords | aucune | 416 dont 133 fausses | aucune (« distances non calculées ») |
+| Légende | phrase interne | « Module posé » | phrase interne |
+| Avertissement « recouvre un module » | 0 | 104 (faux) | 0 |
+
+- **C-1 (CORRECTION)** `planche_mentions.py:411,441`, `planche_pan.py:276` : phrase interne montrée au client ; un seul module tourné ôte toutes les cotes du pan. Remède de fond : dessiner le module à son angle, qui est connu.
+- **C-2 (CORRECTION)** `proposition.ts::inferPanelPose` — pans dans le mauvais sens dans la 3D client (`main` | `eae` | `f085` | tête) : 152 pans à 180° : 27 | 27 | 76 | **0** ; un seul droit (608) : 152 | 152 | 304 | **0** ; à 30° / 45° : 152 | 152 | 304 | **0** ; **mais** moitié à 90° au pas de l'autre sens (474) : 208 | 208 | 0 | **183** ; tout à 90° sur la trame de l'autre sens (478) : 366 | 366 | 239 | **478** — atteignable par le vrai geste « Symétrie » : 105 | 105 | 60 | **116** sur 118, pire que `main`.
+- **T-1** : `VERSION_RENDU` 8 est déjà pris sur `main` avec un autre sens (conflit `empreinte_livrable.py`). Ce cran rend « périmée » toute version déjà remise, tous dossiers (lu), re-rendue à la prochaine remise.
+- **Hérité de `main`, à trancher** : sur le plan 2D de l'ERP, les panneaux portrait d'un ancien document sans sens écrit sont dessinés couchés et se chevauchent (304 sur 608).
+- Tests probants (4 mutations rouges) ; 1 assertion retirée (7 → 8), légitime. vitest 70 + 192 + 1 341 + 145 ; Django 30 + 259 + 132 + 26 ; flake8, imports 22, 4 gardes. `planche.py` 1 995 lignes.
+- Non vérifié : rendu WeasyPrint final (HTML et SVG seulement).
