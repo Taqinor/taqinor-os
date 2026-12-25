@@ -65,6 +65,7 @@ import ChantierChecklist from '../installations/ChantierChecklist'
 import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
 import { direDemande } from '../../features/installations/terrain/direDemande'
 import BarreJournee from '../../features/installations/terrain/BarreJournee'
+import PastilleEnvoi from '../../features/installations/terrain/PastilleEnvoi'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import { cleOnboarding } from '../../features/offlinesync/aideTerrain'
 // APX29 — carte des arrêts, partagée avec l'onglet « Ma tournée » (planification).
@@ -275,10 +276,6 @@ function PictoMaquette({ children, className = 'size-5', trait = 2 }) {
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
   )
 }
-const PictoEnvoi = () => (
-  <PictoMaquette>
-    <path d="M7 18.5a4.5 4.5 0 01-.6-8.96A6 6 0 0118 9.5a4.5 4.5 0 01-.5 9H7z" /><path d="M12 16v-5M9.5 13.5L12 11l2.5 2.5" />
-  </PictoMaquette>)
 const PictoManque = () => (
   <PictoMaquette><path d="M12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z" /><path d="M12 9v4M12 16.2v.1" /></PictoMaquette>)
 
@@ -298,18 +295,13 @@ function PuceEnvoi({ horsLigne }) {
   const { pending, pendingPhotos, failed, flushing, flush } = useFieldOutbox()
   const [ouvert, setOuvert] = useState(false)
   const n = pending + pendingPhotos
-  const texte = failed.length > 0 ? `${failed.length} en échec` : flushing ? 'Envoi en cours…'
-    : n > 0 ? `${n} à envoyer` : horsLigne ? 'Hors ligne' : 'Tout est envoyé'
   const envoyer = () => { if (!horsLigne && n > 0 && !flushing) flush().catch(() => {}) }
   const attente = [pending > 0 && pluriel(pending, 'saisie'), pendingPhotos > 0 && pluriel(pendingPhotos, 'photo')]
     .filter(Boolean).join(' et ')
   return (
     <>
-      <button type="button" className="ch-journee__envoi" data-echec={failed.length > 0 || undefined}
-        aria-haspopup="dialog" onClick={() => { setOuvert(true); envoyer() }}>
-        <PictoEnvoi />
-        <span aria-live="polite">{texte}</span>
-      </button>
+      <PastilleEnvoi className="ch-journee__envoi" echecs={failed.length} attente={n} enCours={flushing} horsLigne={horsLigne}
+        aria-haspopup="dialog" onClick={() => { setOuvert(true); envoyer() }} />
       <VoletSurPlace titre="Envoi au bureau" ouvert={ouvert} onFermer={() => setOuvert(false)}
         description="Ce que vous saisissez sans réseau est gardé sur ce téléphone, puis envoyé.">
         <div className="ch-journee__envoi-detail">
