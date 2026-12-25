@@ -221,7 +221,7 @@
 
 /* Sur le terrain. */
 .chantiers-v2 .ch-auj__equipe { padding: 16px; border-radius: 16px; background: var(--ch-fond); }
-.chantiers-v2 .ch-auj__equipe--libre { background: transparent; border: 1px dashed var(--ch-filet-fort); }
+.chantiers-v2 .ch-auj__equipe--libre { background: transparent; border: 1px dashed color-mix(in srgb, var(--ch-texte-1) 20%, transparent); } /* maquette : rgba(12, 19, 53, .2) */
 .chantiers-v2 .ch-auj__equipe-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .chantiers-v2 .ch-auj__equipe-tete > .ch-auj__ligne-texte { flex: 1 1 160px; }
 .chantiers-v2 .ch-auj__initiale {

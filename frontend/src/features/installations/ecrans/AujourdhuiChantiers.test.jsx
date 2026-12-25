@@ -902,6 +902,10 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(dit('pas_parti', 2)).toBe('Pas encore partie')
   })
 
+  it('tour 12 (8) — carte pointillée d\'une équipe sans chantier : le trait de la maquette, 20 % du texte', () => {
+    expect(regle('.chantiers-v2 .ch-auj__equipe--libre')).toContain('border: 1px dashed color-mix(in srgb, var(--ch-texte-1) 20%, transparent)')
+  })
+
   it('tour 12 (1) — une pose d\'un seul jour se dit « pose », sans « jour 1 sur 1 »', () => {
     const d = exemple()
     Object.assign(d.sur_le_terrain[0], { jour: 1, jours_total: 1, libelle: 'Pose' })
