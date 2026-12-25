@@ -2969,3 +2969,13 @@ Non vérifié : ce qui est déployé ; justesse du golden C&I réécrit ; vrai t
 - vitest 34 fichiers / 1 157 ; node 10, 125, 73 ; eslint, build, check-hex, budget, 4 gardes : verts. 0 secret.
 - À noter : règle `--cal-fermeture-retrait` morte mais gardée (un test l'exige) ; le proxy a refusé 2 connexions vers PVGIS pendant une attente de la lane, origine non identifiée (aucun appel abouti) — troisième signalement de ce genre, à élucider.
 - Non vérifié : appareil réel, Safari / iOS ; hauteur de la carte dans les états combinés.
+
+## `lot69/cloud-pose-en-l-corrige` @ `7da0aa1a3e` — les deux corrections demandées sont poussées (lane du banc ; **contre-vérification Opus lancée — le delta après `eae7e793ec` n'est pas reprenable avant son verdict**)
+
+- `aeb3abf92e` (C1, 3D client) — `proposition.ts::inferPanelPose` (5 352 lignes, inchangé) : 152 pans « tout tourné à 180° » faux 27 → 76 → **0** ; « un seul module droit » 152/304 × 2 → 0 ; 104 poses sans recouvrement ; identité sans module tourné 532/532, 308/308, 308/308. Reste, en 2D seulement : « portrait à un seul module droit » faux 304/304 (dit hérité, à vérifier).
+- `7da0aa1a3e` (C2, feuille du poseur) — `planche.py::coins_du_module` rend `None` pour un module tourné (angle % 180 ≠ 0) : documents à cote fausse **86 → 0 sur 104** ; le pan dit « distances non calculées ». **Contrepartie : 199 modules tournés sur 2 754 redeviennent un point** (planche, plan A4, DXF, KML) ; lestage et câblage sans emprise pour eux, distances aux zones interdites et recouvrement non calculés pour ces pans (comme avant `91933d58f0`) — non mesurés par la lane.
+- **`VERSION_RENDU` 7 → 8** (`empreinte_livrable.py`), monté par la lane sans consigne : collision probable avec d'autres branches déjà à 8 ou 9 ; à l'intégration prendre le cran suivant et refiger. Effet sur les livrables déjà émis : à établir par le vérificateur.
+- La légende du point dit « orientation non enregistrée ; ouvrir et enregistrer », inexacte pour un module tourné (le vérificateur regarde si elle arrive dans le PDF client).
+- Fixation → devis : non (la structure se compte au nombre de panneaux, `ventes/domain/composition.py:360-377` ; lecture du code).
+- `planche.py` 1 991 → 1 995. vitest 1 748/1 748 (82 fichiers), 75/75, 58/58 ; Django 639 dont 3 rouges dus à une assertion de la lane, corrigée (37/37 rejoués) ; flake8, imports 22, 4 gardes.
+- **Connexions vers PVGIS élucidées** : la lane a lancé une suite Django SANS la coupure du proxy ; 2 tentatives refusées (403), rien n'est passé. Les tests Django tentent donc PVGIS quand le réseau n'est pas coupé : consigne ajoutée aux deux briefs du banc (coupure avant `manage.py test` aussi). Même cause probable pour les deux signalements précédents.
