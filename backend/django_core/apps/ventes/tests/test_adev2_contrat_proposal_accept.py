@@ -126,16 +126,16 @@ class ContratProposalAcceptTests(SimpleTestCase):
     def test_date_de_modification_apres_acceptation_sans_l_instantane(self):
         """APOD77 — seule la date part chez le client, jamais l'instantané ni
         son identifiant ; ``null`` sans modification ou marqueur illisible."""
-        from apps.ventes.public_views import _modification_publique
+        from apps.ventes.public.payload_visite import modification_publique
         self.assertEqual(
-            _modification_publique({'modifie_apres_acceptation': {
+            modification_publique({'modifie_apres_acceptation': {
                 'date': '2026-12-05', 'instantane': 42}}),
             {'date': '2026-12-05'})
         for etude in (None, {}, {'modifie_apres_acceptation': None},
                       {'modifie_apres_acceptation': True},
                       {'modifie_apres_acceptation': {'instantane': 42}}):
             with self.subTest(etude=etude):
-                self.assertIsNone(_modification_publique(etude))
+                self.assertIsNone(modification_publique(etude))
         self.assertIsNone(self.data['exemple']['modifie_apres_acceptation'])
 
     def test_avenant_vnt2(self):

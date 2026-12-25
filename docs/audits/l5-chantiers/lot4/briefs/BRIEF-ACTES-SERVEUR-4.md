@@ -40,3 +40,11 @@
 
 « Before reporting progress, audit each claim against a tool result from this session. Only report work you can point to
 evidence for; if something is not yet verified, say so explicitly. If tests fail, say so with the output. »
+
+## Ajouts après le premier tour
+- **Contrats gelés** : `test_gel_l5_chantiers.py` fige le texte exact de cinq échantillons : `chantier_approvisionnement.json`,
+  `calepinage_retenu.json`, `chantier_planifier_pose.json`, `etapes_chantier.json` et `documents/.../acte_public.json`. N'en
+  change pas un caractère. Besoin d'une clé ou d'un corps de plus : un échantillon voisin neuf, ou dis-le.
+- `apps/ventes/public_views.py` et les autres murs n'ont aucune ligne de budget.
+- Un corps bien formé que l'état refuse répond 404 ou 409, jamais 400 : le contrôle api-fuzz échoue sinon. Le schéma déclare
+  chaque statut rendu.

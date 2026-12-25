@@ -59,7 +59,7 @@ from .public.payload_variantes import (
     _gammes_public, _remplace_par_public, _variant_summaries,
 )
 from .public.payload_onduleur import onduleur_ecretage_public
-from .public.payload_visite import visite_client as visite_client_public
+from .public.payload_visite import modification_publique, visite_client as visite_client_public
 from .public.payload_comparaison_pose import comparaison_pose_publique
 from .public.pose_modules import pose_du_module, pose_du_pan
 from .public.visionneuse_soleil import visionneuse_soleil_publique
@@ -1156,13 +1156,6 @@ def _economies_cumul_25_ans_publique(data, devis=None):
     return out or None, net or None
 
 
-def _modification_publique(etude_params):
-    """APOD77 — ``{"date": iso}`` ou ``None`` ; jamais l'instantané ni son id."""
-    marque = (etude_params or {}).get('modifie_apres_acceptation')
-    date = marque.get('date') if isinstance(marque, dict) else None
-    return {'date': date} if date else None
-
-
 def _emetteur_public(devis):
     """APDF110/ASOC42 — identité légale de l'ÉMETTRICE, figée à l'envoi sinon le profil ; jamais RIB/adresse/CNSS."""
     from apps.ventes.domain.reglages_figes_lecture import reglages_figes
@@ -1562,7 +1555,7 @@ def proposal_data(request, token):
             # PVSYNC / APOD77 — le devis a changé APRÈS l'envoi, ou après
             # l'acceptation : le client tient un ancien PDF. ``None`` = rien.
             'resync_apres_envoi': (devis.etude_params or {}).get('resync_apres_envoi'),
-            'modifie_apres_acceptation': _modification_publique(devis.etude_params),
+            'modifie_apres_acceptation': modification_publique(devis.etude_params),
             # XSAL5 — options proposées (add-ons hors total) que le client peut
             # activer AVANT signature (POST proposal/<token>/activer-option/).
             # Absent quand le devis n'a aucune option → rendu inchangé. Jamais de
