@@ -81,6 +81,7 @@ def raison_pose_equipe_absente(company, type_intervention, equipe, jour,
     de date, ni équipe ni personne absente). La CIBLE est jugée : l'équipe
     d'ARRIVÉE (``equipe``) et chaque personne affectée (``personnes`` : son
     absence propre, ou celle d'une équipe dont elle est membre)."""
+    from .carte_chantier import phrase_finie
     from .models import Intervention
     if type_intervention != Intervention.Type.POSE:
         return None
@@ -89,16 +90,17 @@ def raison_pose_equipe_absente(company, type_intervention, equipe, jour,
         jusquau = absence.get('jusquau')
         duree = (f" (jusqu'au {jusquau:%d/%m/%Y} inclus)"
                  if jusquau and jusquau != jour else '')
-        return (f"Pose refusée le {jour:%d/%m/%Y} : {absence['phrase']}{duree}. "
-                f"{CONSEIL}équipe.")
+        refus = phrase_finie(f"Pose refusée le {jour:%d/%m/%Y} : {absence['phrase']}{duree}")
+        return f"{refus} {CONSEIL}équipe."
     trouve = absence_d_une_personne(company, personnes, jour)
     if trouve is None:
         return None
     personne, ligne = trouve
     duree = (f" (jusqu'au {ligne.date_fin:%d/%m/%Y} inclus)"
              if ligne.date_fin != jour else '')
-    return (f"Pose refusée le {jour:%d/%m/%Y} : "
-            f"{_phrase_personne(personne, ligne)}{duree}. {CONSEIL}personne.")
+    refus = phrase_finie(f"Pose refusée le {jour:%d/%m/%Y} : "
+                         f"{_phrase_personne(personne, ligne)}{duree}")
+    return f"{refus} {CONSEIL}personne."
 
 
 def garder_pose(company, type_intervention, equipe, jour, request=None,

@@ -54,6 +54,11 @@ class RaisonSansBaseTests(SimpleTestCase):
             "véhicule au garage (jusqu'au 31/12/2026 inclus). Choisissez une "
             "autre date ou une autre équipe.")
 
+    def test_un_motif_fini_par_un_point_n_en_a_pas_deux(self):
+        """ACHT1982 — absence d'un seul jour, motif saisi avec son point."""
+        raison = self._raison({'phrase': f"{self.ABSENCE['phrase']}.", 'jusquau': self.JOUR})
+        self.assertIn('véhicule au garage. Choisissez', raison)
+
     def test_rien_sans_absence_ni_hors_pose(self):
         self.assertIsNone(self._raison(None))
         self.assertIsNone(self._raison(self.ABSENCE, 'controle'))
@@ -144,6 +149,25 @@ class DossierReseauMemesMotsTests(SimpleTestCase):
                 self.assertEqual((ok, detail), (False, fiche))
                 self.assertEqual(avertissement_dossier(
                     {'dossier_ok': ok, 'dossier_detail': detail}), planning)
+
+
+class DossierReseauRefusDEtapeTests(SimpleTestCase):
+    """ACHT1982 (RF-9) — le refus de l'étape, la fiche et l'écran Matériel
+    disent l'état du dossier 82-21 avec une seule tournure."""
+
+    def test_une_seule_formulation(self):
+        from apps.installations.carte_chantier import verdict_du_dossier
+        from apps.installations.materiel_chantiers import _avertissement_dossier
+        for statut, attendu in (
+                ('a_deposer', 'Dossier réseau (loi 82-21) à déposer'),
+                ('depose', 'Dossier réseau (loi 82-21) déposé, pas encore approuvé')):
+            with self.subTest(statut=statut), mock.patch.object(
+                    services, 'etat_dossier_8221', return_value=(statut, False, {})):
+                ok, detail = verdict_du_dossier(statut)
+                self.assertEqual(_avertissement_dossier({'pret_a_poser': {'points': [
+                    {'cle': 'dossier_82_21', 'ok': ok, 'valeur': detail}]}}), attendu)
+                self.assertEqual(services._gate_check_dossier(Installation(
+                    regime_8221=Installation.Regime8221.ACCORD_RACCORDEMENT)), f'{attendu}.')
 
 
 class RemedesDistinctsTests(SimpleTestCase):
