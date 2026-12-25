@@ -841,7 +841,7 @@ export default function ReceptionChantier() {
         <ModifierReserve key={aModifier.id} reserve={aModifier} brouillon={saisies.brouillons[aModifier.id]} onFermer={(abandon) => { setAModifier(null); if (abandon) saisies.oublier(aModifier.id) }}
           onEnregistrer={(corps) => {
             setNotee(null)
-            gesteReserve(aModifier, corps, 'Réserve modifiée.', () => saisies.envoyer(aModifier.id, corps, () => installationsApi.modifierReserveChantier(id, aModifier.id, corps)))
+            gesteReserve(aModifier, corps, 'Réserve modifiée.', () => saisies.envoyer(aModifier, corps, () => installationsApi.modifierReserveChantier(id, aModifier.id, corps)))
           }} />
       ) : null}
       <ApercuWhatsAppDialog apercu={wa} titre={<>{wa?.signable ? 'Faire signer' : 'Envoyer'} par WhatsApp — {wa?.reference}</>}

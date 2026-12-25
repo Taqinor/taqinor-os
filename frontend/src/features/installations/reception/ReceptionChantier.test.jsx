@@ -1614,4 +1614,39 @@ describe('Réception — réserve gardée par le serveur, chaîne réelle du pas
     expect(await screen.findByText('Réserve modifiée.')).toBeInTheDocument()
     expect(await screen.findByText('Rayure au panneau 4')).toBeInTheDocument()
   })
+
+  const DEFINITIVE = {
+    corps: { detail: 'Réception définitive prononcée le 24/12/2026 : ouvrez un ticket SAV.' },
+    effet: 'La réserve devient bloquante alors que la réception définitive est prononcée.',
+  }
+
+  it('réserve rendue bloquante après la réception définitive, équipe : la phrase du serveur, la réserve reste non bloquante', async () => {
+    await ouvrir(EQUIPE, DEFINITIVE, false)
+    await corriger(avant.description, { bloquante: true })
+    expect(await screen.findByText(DEFINITIVE.corps.detail)).toHaveAttribute('role', 'alert')
+    expect(ecritures).toEqual([{ corps: { description: avant.description, bloquante: true }, marque: null }])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(document.querySelector('.ch-reception__reserve').textContent).not.toMatch(/bloquante/)
+    // Le texte n'a pas changé : l'écran ne dit pas qu'il est perdu.
+    expect(screen.queryByText(/Votre texte n'est pas enregistré/)).toBeNull()
+  })
+
+  it('réserve rendue bloquante après la réception définitive, Directeur : le dialogue dit la phrase ; « Annuler » ne laisse rien, « Passer outre » enregistre', async () => {
+    await ouvrir(DIRECTEUR, DEFINITIVE, false)
+    await corriger(avant.description, { bloquante: true })
+    expect(await dialogue()).toHaveTextContent(DEFINITIVE.corps.detail)
+    expect(await dialogue()).toHaveTextContent(DEFINITIVE.effet)
+    fireEvent.click(within(await dialogue()).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(bouton()).toBeEnabled())
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(document.querySelector('.ch-reception__reserve').textContent).not.toMatch(/bloquante/)
+
+    fireEvent.click(bouton())
+    expect(await screen.findByRole('checkbox', { name: /Bloquante/ })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    fireEvent.click(within(await dialogue()).getByRole('button', { name: 'Passer outre' }))
+    await waitFor(() => expect(ecritures.at(-1)).toMatchObject({ corps: { bloquante: true }, marque: 'directeur' }))
+    expect(await screen.findByText('Réserve modifiée.')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('.ch-reception__reserve').textContent).toMatch(/Ouverte · bloquante/))
+  })
 })
