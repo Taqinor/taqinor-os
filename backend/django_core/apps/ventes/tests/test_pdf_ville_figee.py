@@ -235,6 +235,52 @@ class VilleFigeeAuChiffrage(TestCase):
         self.assertEqual(build_quote_data(apres)['client_city'], '')
         self.assertEqual(self._chiffres(apres), self._chiffres(temoin))
 
+    def _parti_sans_ville_figee(self, statut, nom, **site):
+        """Un devis parti d'AVANT R11-20 : fait à la main, sans lead, C&I, sans ``ville_calcul`` ; son
+        profil (``site``) peut déjà porter une ville, que le document n'a jamais lue."""
+        client = Client.objects.create(company=self.company, nom=nom, adresse='12 rue X, Casablanca')
+        _rouvert, devis = self._sans_lead(client, dict(self.FACTURES))
+        etude = dict(devis.etude_params, **site)
+        for cle in ('ville_calcul', 'etude_horaire', 'etude_horaire_sans', 'dimensionnement'):
+            etude.pop(cle, None)
+        Devis.objects.filter(pk=devis.pk).update(etude_params=etude, mode_installation='industriel', statut=statut)
+        return Devis.objects.get(pk=devis.pk)
+
+    def _imprime_ville(self, devis):
+        from apps.ventes.quote_engine.builder import build_quote_data
+        data = build_quote_data(Devis.objects.get(pk=devis.pk))
+        return {cle: data.get(cle) for cle in (
+            'client_city', 'client_ville_libelle', 'client_address', 'prod_kwh', 'prod_kwh_sans')}
+
+    def test_parti_sans_ville_figee_ne_recoit_pas_la_ville_du_profil(self):
+        """Un devis parti ne change pas de ville : réenregistré à l'identique, ni titre ni production."""
+        from apps.ventes.domain.pipeline import rafraichir_etudes
+        site = {'ville': 'Agadir'}
+        for statut in ('envoye', 'accepte'):
+            with self.subTest(statut=statut):
+                devis = self._parti_sans_ville_figee(statut, 'main ' + statut, site=site)
+                avant = self._imprime_ville(devis)
+                if statut == 'envoye':
+                    self._reenregistrer(devis, site=site)
+                else:  # ses lignes sont figées : seul un recalcul des études l'atteint
+                    rafraichir_etudes(devis)
+                devis = Devis.objects.get(pk=devis.pk)
+                self.assertNotIn('ville_calcul', devis.etude_params)
+                self.assertEqual(self._imprime_ville(devis), avant)
+
+    def test_parti_sans_ville_figee_le_vendeur_choisit_une_ville(self):
+        devis = self._parti_sans_ville_figee('envoye', 'choix')
+        apres = self._reenregistrer(devis, site={'ville': 'Agadir'})
+        self.assertEqual(apres.etude_params.get('ville_calcul'), {'ville': 'Agadir', 'reference': 'Agadir'})
+        self.assertEqual(self._imprime_ville(apres)['client_city'], 'Agadir')
+        apres = self._reenregistrer(apres, site={'ville': 'Casablanca'})  # puis il la corrige
+        self.assertEqual(self._imprime_ville(apres)['client_city'], 'Casablanca')
+
+    def test_brouillon_sans_ville_figee_consigne_la_ville_du_profil(self):
+        devis = self._parti_sans_ville_figee('brouillon', 'brouillon', site={'ville': 'Agadir'})
+        apres = self._reenregistrer(devis, site={'ville': 'Agadir'})
+        self.assertEqual(apres.etude_params.get('ville_calcul'), {'ville': 'Agadir', 'reference': 'Agadir'})
+
     def _chiffres(self, devis):
         from apps.ventes.quote_engine.builder import build_quote_data
         data = build_quote_data(Devis.objects.get(pk=devis.pk))

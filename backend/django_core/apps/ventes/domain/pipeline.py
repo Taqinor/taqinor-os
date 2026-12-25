@@ -1057,11 +1057,14 @@ def rafraichir_etudes(verrou, *, force=False):
     return resultat
 
 
-def consigner_ville_calcul(devis):
+def consigner_ville_calcul(devis, *, choisie=False):
     """QJR591 — consigne dans ``etude_params['ville_calcul']`` la ville sur
     laquelle les études viennent d'être chiffrées (``ville_effective`` du lead
     du devis) et la ville tapée qui l'accompagne. N'écrit que si elle a
-    changé ; best-effort, jamais le statut (règle #4)."""
+    changé ; best-effort, jamais le statut (règle #4). ``choisie`` : le vendeur
+    vient de CHOISIR cette ville — sans ce choix, un devis parti sans lead qui
+    n'avait pas de ville figée n'en reçoit pas (R11-20)."""
+    from apps.crm.selectors import lead_du_devis
     try:
         valeur = ville_calcul_du_devis(devis)
         if valeur is None:
@@ -1069,9 +1072,11 @@ def consigner_ville_calcul(devis):
             if devis.statut == 'brouillon' and (devis.etude_params or {}).get('ville_calcul'):
                 ecrire_etude(devis, proprietaire=PIPELINE, ville_calcul=None)
             return None
-        if (getattr(devis, 'etude_params', None) or {}).get(
-                'ville_calcul') == valeur:
+        figee = (getattr(devis, 'etude_params', None) or {}).get('ville_calcul')
+        if figee == valeur:
             return valeur
+        if not figee and not choisie and devis.statut != 'brouillon' and lead_du_devis(devis) is None:
+            return None
         ecrire_etude(devis, proprietaire=PIPELINE, ville_calcul=valeur)
         return valeur
     except Exception:  # noqa: BLE001 — la consignation ne bloque rien (D-ENF22-BLE001)
