@@ -100,3 +100,29 @@ describe('ChantierChecklist — droit de cocher servi par le serveur', () => {
     expect(screen.getByPlaceholderText('N° de série (optionnel)')).toBeInTheDocument()
   })
 })
+
+describe('ChantierChecklist — droit de photographier une étape servi par le serveur', () => {
+  const afficher = async (ecritures) => {
+    installationsApiMock.getChecklist.mockResolvedValue({
+      data: { items: [item({ photos_count: 2 })], completion: 0 },
+    })
+    render(<ChantierChecklist installationId={42} installation={{ id: 42, ecritures }} produits={[]} />)
+    await screen.findByText('Pose des panneaux')
+    return screen.queryByRole('button', { name: 'Photos — Pose des panneaux' })
+  }
+
+  it.each([
+    ['rattacher la photo à l’étape', { checklist_photo: false, joindre: true }],
+    ['déposer le fichier', { checklist_photo: true, joindre: false }],
+  ])('sans le droit de %s : aucun bouton photo, le nombre de photos reste lisible', async (_cas, ecritures) => {
+    expect(await afficher(ecritures)).toBeNull()
+    expect(screen.getByText('2 photos')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['ouverts', { checklist_photo: true, joindre: true }],
+    ['non servis', undefined],
+  ])('droits %s : bouton photo présent', async (_cas, ecritures) => {
+    expect(await afficher(ecritures)).toBeInTheDocument()
+  })
+})

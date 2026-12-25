@@ -62,6 +62,8 @@ export default function ChantierChecklist({
   // Droit servi par le serveur : sans lui, l'étape et son état se lisent, sans case ni saisie de série.
   const peutCocher = ecritureOuverte(installation, 'cocher_checklist')
   const Ligne = peutCocher ? 'label' : 'div'
+  // La photo est déposée PUIS rattachée à l'étape : il faut les deux droits, sinon un fichier resterait orphelin.
+  const peutPhotographier = ecritureOuverte(installation, 'checklist_photo') && ecritureOuverte(installation, 'joindre')
   const [items, setItems] = useState([])
   const [completion, setCompletion] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -271,15 +273,21 @@ export default function ChantierChecklist({
                 </Ligne>
                 {/* NTMOB11 — capture multi-photos horodatées géotaguées pour
                     cette étape précise (indépendant du cochage). */}
-                <Button
-                  type="button" size="sm" variant="ghost"
-                  className="min-w-12 shrink-0 gap-1"
-                  aria-label={`Photos — ${item.libelle}`}
-                  onClick={() => setPhotoCle((prev) => prev === item.cle ? null : item.cle)}
-                >
-                  <Camera className="size-4" aria-hidden="true" />
-                  {item.photos_count > 0 ? item.photos_count : ''}
-                </Button>
+                {peutPhotographier ? (
+                  <Button
+                    type="button" size="sm" variant="ghost"
+                    className="min-w-12 shrink-0 gap-1"
+                    aria-label={`Photos — ${item.libelle}`}
+                    onClick={() => setPhotoCle((prev) => prev === item.cle ? null : item.cle)}
+                  >
+                    <Camera className="size-4" aria-hidden="true" />
+                    {item.photos_count > 0 ? item.photos_count : ''}
+                  </Button>
+                ) : item.photos_count > 0 && (
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {item.photos_count} photo{item.photos_count > 1 ? 's' : ''}
+                  </span>
+                )}
               </div>
               {erreurs[item.cle] && (
                 <p role="alert" className="ml-9 text-xs text-destructive">
@@ -304,7 +312,7 @@ export default function ChantierChecklist({
                 </div>
               )}
               {/* NTMOB11 — panneau de capture multi-photos, fermé par défaut. */}
-              {photoCle === item.cle && (
+              {peutPhotographier && photoCle === item.cle && (
                 <div className="ml-7 mt-1.5">
                   <CameraCapture
                     multiple
