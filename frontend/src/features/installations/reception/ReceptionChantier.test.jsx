@@ -1067,6 +1067,17 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.queryAllByRole('button', { name: 'Ajouter' })).toHaveLength(nombre)
   })
 
+  it.each([[false, 0], [true, 1], [undefined, 1]])('ecritures.joindre %s : la photo d’une réserve suit le serveur', async (droit, nombre) => {
+    preparer({ inst: chantier({ peut_remplir: true, ...(droit === undefined ? {} : { ecritures: { joindre: droit } }) }) })
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const ouverte = { ...reponseContrat('installations', 'chantier_reception').data.reserves[0], id: 92, description: 'Goulotte fendue', photo: null }
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [ouverte], peut_ajouter_reserve: true } })
+    monter()
+    expect(await screen.findByText('Goulotte fendue')).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: 'Ajouter une photo à la réserve : Goulotte fendue' })).toHaveLength(nombre)
+    expect(screen.queryAllByRole('button', { name: 'Photo' })).toHaveLength(nombre)
+  })
+
   it.each([[false, 0], [true, 1], [undefined, 1]])('ecritures.pack_remise %s : « Générer le pack de remise » suit le serveur, les pièces restent lisibles', async (droit, nombre) => {
     preparer({ inst: chantier(droit === undefined ? {} : { ecritures: { pack_remise: droit } }) })
     installationsApi.getPackRemise.mockResolvedValue({ data: { reference: null, complet: false, persiste: false, pieces: [

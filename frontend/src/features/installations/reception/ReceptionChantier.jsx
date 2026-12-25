@@ -274,8 +274,8 @@ export default function ReceptionChantier() {
   // P411-02 — ni champ ni « Ajouter » quand le serveur dit qu'il refusera l'ajout à ce compte.
   const peutAjouter = reception.peut_ajouter_reserve !== false
   const reservesInconnues = d.reservesRefusees === true
-  // Qui remplit les cases du chantier joint une photo (`peut_remplir` servi par la fiche).
-  const peutPhoto = inst.peut_remplir === true && !annule
+  // Qui remplit les cases du chantier joint une photo (`peut_remplir` et `ecritures.joindre` servis par la fiche).
+  const peutPhoto = inst.peut_remplir === true && ecritureOuverte(inst, 'joindre') && !annule
   const envoyerPhoto = async (reserveId, fichier) => {
     const piece = (await recordsApi.uploadAttachment('installations.installation', id, fichier)).data
     await installationsApi.joindrePhotoReserveChantier(id, reserveId, piece.id)
