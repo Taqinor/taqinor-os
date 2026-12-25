@@ -98,6 +98,11 @@ function MiniTable({ head, children, className = '' }) {
 // saisit. Clé absente d'ici : la fiche s'ouvre comme d'habitude.
 const COURBE_IRRADIANCE = 'pf-courbe-rendement_par_irradiance' // une courbe (data-testid), pas un champ unique
 const CHAMPS_FICHE_DEMANDABLES = {
+  pmax_wc: 'pf-ft-pmax',
+  voc_v: 'pf-ft-voc',
+  isc_a: 'pf-ft-isc',
+  imp_a: 'pf-ft-imp',
+  temp_coeff_voc_pct_c: 'pf-ft-tcvoc',
   vmp_v: 'pf-ft-vmp',
   temp_coeff_pmax_pct_c: 'pf-ft-tcpmax',
   noct_c: 'pf-ft-noct',

@@ -646,8 +646,21 @@ class FicheIncompleteNommeeTest(unittest.TestCase):
                           'module « Autre » : puissance crête (Pmax)']
         lignes = regrouper_manque(avertissements, controles_electriques=[], materiel=materiel)
         vers_la_fiche = {'onglet': 'materiel-electrique', 'champ': '', 'produit_id': 7, 'produit_nom': 'Marque P550'}
-        self.assertEqual([m['cible'] for m in lignes], [vers_la_fiche, _CIBLE_MATERIEL, vers_la_fiche, _CIBLE_MATERIEL])
+        self.assertEqual([m['cible'] for m in lignes], [
+            {**vers_la_fiche, 'champ': 'voc_v'}, _CIBLE_MATERIEL,  # ACAL700 — la clé de la valeur, avec le produit
+            {**vers_la_fiche, 'champ': 'pmax_wc'}, _CIBLE_MATERIEL])
         self.assertEqual([m['cible'] for m in regrouper_manque(avertissements[:1])], [_CIBLE_MATERIEL])
+
+    def test_ACAL700_la_ligne_du_panneau_sert_la_cle_de_fiche_qui_manque(self):
+        materiel = {'produits': {'module': 7, 'onduleur': 9}, 'designations': {}}
+        coefficients = ('Coefficients de température non sourcés sur la fiche de ce module (« temp_coeff_voc_pct_c » '
+                        '— coefficient de la tension à vide (β Voc) : -0,25 %/°C). Le reste.')
+        lignes = regrouper_manque([coefficients, 'module : courant de court-circuit (Isc)',
+                                   'onduleur : haut de plage MPPT'], controles_electriques=[], materiel=materiel)
+        self.assertEqual([(m['code'], m['cible']['champ']) for m in lignes], [
+            ('fiche_panneau', 'temp_coeff_voc_pct_c'), ('fiche_panneau', 'isc_a'), ('fiche_onduleur', '')])
+        for ligne in lignes:
+            self.assertEqual(set(ligne), {'code', 'message', 'etape', 'cible', 'gravite', 'nombre'})
 
     def test_R42_11_le_parcours_sert_le_materiel_du_rapport_des_controles(self):
         from unittest import mock
@@ -731,8 +744,10 @@ class MaterielSansFicheTest(unittest.TestCase):
                     avertissements, controles, materiel = self._entrees(role, pose)
                     manque = regrouper_manque(avertissements, controles_electriques=controles, materiel=materiel)
                     ligne, = [m for m in manque if m['code'] in ('fiche_panneau', 'fiche_onduleur')]
+                    # ACAL700 — plusieurs valeurs du panneau manquent : la première dans l'ordre de la fiche.
+                    champ = 'pmax_wc' if role == 'module' else ''
                     self.assertEqual(ligne, {'code': code, 'message': message, 'etape': 'electrique',
-                                             'cible': {'onglet': 'materiel-electrique', 'champ': '',
+                                             'cible': {'onglet': 'materiel-electrique', 'champ': champ,
                                                        'produit_id': produit, 'produit_nom': nom},
                                              'gravite': 'a_regler', 'nombre': 2})
                     textes = ' | '.join(m['message'] for m in manque)

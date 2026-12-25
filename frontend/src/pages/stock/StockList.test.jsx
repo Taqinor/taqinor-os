@@ -470,6 +470,12 @@ describe('ACAL700 — `/stock?produit=<id>&champ=<clé servie>` : la fiche s’o
     ['tolerance_pmax_min_pct', 'pf-ft-tolmin'],
     ['tolerance_pmax_max_pct', 'pf-ft-tolmax'],
     ['techno_cellule', 'pf-ft-techno_cellule'],
+    // Les clés d'une ligne `fiche_panneau` du parcours (`parcours_guide._ORDRE_FICHE_PANNEAU`).
+    ['pmax_wc', 'pf-ft-pmax'],
+    ['voc_v', 'pf-ft-voc'],
+    ['isc_a', 'pf-ft-isc'],
+    ['imp_a', 'pf-ft-imp'],
+    ['temp_coeff_voc_pct_c', 'pf-ft-tcvoc'],
   ])('%s : le focus est sur son champ, défilé à l’écran, pas sur « Nom »', async (champ, id) => {
     const defile = vi.fn()
     Element.prototype.scrollIntoView = defile
