@@ -136,7 +136,7 @@ export function avecPasseOutre(config = {}, motif = '') {
     config.headers = { ...(entetes || {}), [ENTETE_PASSE_OUTRE]: VALEUR_PASSE_OUTRE }
   }
   config._passeOutre = true
-  config._retry = false // le rejeu garde son droit au refresh du 401
+  if (config._retry) config._retry = false // le rejeu garde son droit au refresh du 401
   if (motifEcrit(motif)) {
     if (ecrireDansCorps(config, CHAMP_MOTIF_PASSE_OUTRE, motifEcrit(motif))) config._motifDansCorps = true
   }

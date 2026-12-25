@@ -44,7 +44,6 @@ export default function EquipeTerrainHome() {
   // ACHT1933 — la route exige aussi ce droit ; `peut_redater` (servi par ligne)
   // porte le reste : jamais le Technicien, il faut écrire dans les interventions.
   const assigner = useDroitMetier('technicien_assign')
-  const peutReaffecter = (iv) => assigner && iv.peut_redater === true
 
   const charger = useCallback(() => {
     const jour = todayIso()
@@ -77,6 +76,7 @@ export default function EquipeTerrainHome() {
   const membreIds = new Set((equipe || []).map((u) => u.id))
   const duJour = (interventions || []).filter((iv) => membreIds.has(iv.technicien))
   const nomMembre = (id) => (equipe || []).find((u) => u.id === id)?.username || '—'
+  const peutReaffecter = (iv) => assigner && iv.peut_redater === true
 
   const reaffecter = async (intervention, technicienId) => {
     setBusyId(intervention.id)
