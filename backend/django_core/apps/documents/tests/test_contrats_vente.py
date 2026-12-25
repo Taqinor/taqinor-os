@@ -1777,13 +1777,13 @@ class DureeDeGarantieTapeeTests(SimpleTestCase):
 
     LIBELLE = "10 ans + 5 ans d'extension"
 
-    def _onduleur(self, mois, langue):
+    def _onduleur(self, mois, langue, fin=None):
         e = Ecran(T.CLOTURE, reception_signee=date(2026, 12, 5))
         ligne = next(g for g in e.lire()['garanties']
                      if g['cle'] == 'onduleur')
         e.enregistrer({'garanties': [
             {**ligne, 'duree_mois': mois, 'duree_libelle': self.LIBELLE,
-             'fin': None}]})
+             'fin': fin}]})
         contenu = e.lire(langue)
         return contenu, next(g for g in contenu['garanties']
                              if g['cle'] == 'onduleur')
@@ -1811,6 +1811,17 @@ class DureeDeGarantieTapeeTests(SimpleTestCase):
                 self.assertEqual((ligne['duree_libelle'], ligne['fin']),
                                  (self.LIBELLE, None))
                 self.assertIn(self.LIBELLE, self._imprime(contenu))
+
+    def test_mois_vides_la_fin_part_avec_eux(self):
+        """L'écran renvoie la ligne entière, avec la fin de l'ancienne
+        durée."""
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                contenu, ligne = self._onduleur(None, langue, '2036-12-05')
+                self.assertIsNone(ligne['fin'])
+                autres = [g['fin'] for g in contenu['garanties']
+                          if g['duree_mois']]
+                self.assertTrue(all(autres), autres)
 
 
 class GarantiesVenteArabeTests(SimpleTestCase):

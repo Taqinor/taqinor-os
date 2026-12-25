@@ -233,6 +233,13 @@ LIBELLES = {
             'Ce document deviendra votre quitus et votre certificat de '
             'garantie dès que le prix sera réglé en totalité. Il reste '
             "aujourd'hui <b>{reste}</b> à régler."),
+        # Clôture en brouillon d'un chantier sans devis : aucun montant connu.
+        'chapeau_cloture_sans_vente': (
+            'Ce document deviendra votre quitus et votre certificat de '
+            'garantie dès que le prix sera réglé en totalité.'),
+        'quitus_sans_vente': (
+            'Le quitus sera établi lorsque le prix aura été payé en '
+            'totalité.'),
         'attestation_du': 'Le paiement du prix',
         'certificat_intro_du': (
             'Garanties prévues au contrat, à compter de la réception des '
@@ -432,6 +439,10 @@ LIBELLES = {
         'chapeau_cloture_du': (
             'ستصبح هذه الوثيقة إبراءً للذمة وشهادةً للضمان فور أداء الثمن '
             'بكامله. ويبقى إلى غاية اليوم <b>{reste}</b> للأداء.'),
+        'chapeau_cloture_sans_vente': (
+            'ستصبح هذه الوثيقة إبراءً للذمة وشهادةً للضمان فور أداء الثمن '
+            'بكامله.'),
+        'quitus_sans_vente': 'سيُحرَّر إبراء الذمة عند أداء الثمن بكامله.',
         'attestation_du': 'أداء الثمن',
         'certificat_intro_du': (
             'الضمانات المنصوص عليها في العقد، ابتداءً من تسلُّم الأشغال '

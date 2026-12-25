@@ -1197,6 +1197,16 @@ class BrouillonEtClotureHtmlTests(unittest.TestCase):
                 self.assertIn(libelle('attestation_du', langue), texte)
                 self.assertNotIn('class="signatures"', html_de(
                     cloture_non_soldee(langue)))
+        # Sans vente (ni prix ni paiement connus) : pas davantage affirmé.
+        for langue in ('fr', 'ar'):
+            contenu = cloture_non_soldee(langue)
+            contenu.update(paiement={}, prix={'total_ttc': None}, paiements=[])
+            with self.subTest('sans vente', langue=langue):
+                html = html_de(contenu)
+                for phrase in PAIEMENT_AFFIRME[langue]:
+                    self.assertNotIn(phrase, texte_html(html))
+                self.assertIn(libelle('quitus_sans_vente', langue), html)
+                self.assertNotIn('class="signatures"', html)
         payee = exemple('cloture_garanties')
         html = html_de(payee)
         self.assertIn(libelle('chapeau_cloture'), html)
