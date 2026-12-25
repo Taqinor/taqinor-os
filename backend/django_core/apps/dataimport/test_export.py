@@ -9,6 +9,7 @@ Distinct du module d'import : ne touche pas ``tests.py`` (import) ni son code.
 import io
 import json
 import zipfile
+from datetime import date
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -381,3 +382,26 @@ class TestCorpsPublies(ExportBase):
                            {'objects': ['clients'], 'format': 'json'},
                            format='json')
         self.assertEqual(ok.status_code, 200)
+
+
+class TestExportChantiersDateDePose(ExportBase):
+    def test_pose_prevue_dit_la_date_de_pose(self):
+        """Échouerait sans la correction : la colonne « Pose prévue » recopiait
+        ``date_pose_prevue``, estampille comprise."""
+        from apps.installations.models import Installation, Intervention
+        from .exports_view import _chantiers_rows
+
+        colonne, pose = date(2027, 3, 20), date(2027, 3, 9)
+        inst = Installation.objects.create(
+            company=self.company, reference='CH-EXP-IV',
+            date_pose_prevue=colonne)
+        Intervention.objects.create(
+            company=self.company, installation=inst,
+            type_intervention='pose', date_prevue=pose)
+        Installation.objects.create(
+            company=self.company, reference='CH-EXP-EST',
+            date_pose_prevue=colonne,
+            custom_data={'date_pose_estampillee': str(colonne)})
+        _nom, _entetes, lignes, _titre = _chantiers_rows(self.admin, [])
+        self.assertEqual({li[0]: li[3] for li in lignes},
+                         {'CH-EXP-IV': pose.isoformat(), 'CH-EXP-EST': ''})

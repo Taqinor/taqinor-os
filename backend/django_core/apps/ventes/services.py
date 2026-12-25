@@ -407,6 +407,21 @@ def jeton_de_la_relance(company_id, *, lead_id=None, calepinage_id=None):
     return lire(company_id, lead_id=lead_id, calepinage_id=calepinage_id)
 
 
+def lecture_sans_relance(quand=None):
+    """Lot 69 — le bloc d'une lecture en lecture seule : aucune relance de la conception n'en part,
+    ``quand`` jugeant chaque porteur (``conception/receivers.lecture_sans_relance``)."""
+    from apps.ventes.conception.receivers import lecture_sans_relance as bloc
+
+    return bloc(quand)
+
+
+def relance_permise(*, lead_id=None, calepinage_id=None):
+    """Lot 69 — faux dans une :func:`lecture_sans_relance`."""
+    from apps.ventes.conception.receivers import relance_permise as lire
+
+    return lire(lead_id=lead_id, calepinage_id=calepinage_id)
+
+
 def remettre_la_relance_en_file(company_id, *, lead_id):
     """R28-1 — la simulation rangée de la pose a lu la consommation d'une AUTRE conception du lead et
     aucune relance n'est vivante : UNE relance (origine ``filet``, dédupliquée par porteur) part en file ;
@@ -516,12 +531,13 @@ sync_devis_from_layout = _resynchronisation.sync_devis_from_layout
 resynchroniser_conception = _resynchronisation.resynchroniser_conception
 
 
-def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
+def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None, version_suivante=None):
     """ACAL1320 (D-ACAL-73) — ce que :func:`sync_devis_from_layout` changerait au devis, la
     resynchronisation réelle jouée puis annulée (``domain/apercu_resynchro.py``) ; rien d'écrit."""
     from apps.ventes.domain import apercu_resynchro
 
-    return apercu_resynchro.apercu_de_resynchronisation(devis, layout, user, designations=designations)
+    return apercu_resynchro.apercu_de_resynchronisation(devis, layout, user, designations=designations,
+                                                        version_suivante=version_suivante)
 
 
 def suivre_le_calepinage(devis, elements):

@@ -1,0 +1,170 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S04",
+ "debut": "2026-12-25T02:04:48.804Z",
+ "connexion_ms": 2767,
+ "gestes": [
+  {
+   "nom": "JSON synthèse et fiche 70 71",
+   "vu": {
+    "s": 200,
+    "attendu_pose_70": "2026-12-27",
+    "pas": "2026-12-29",
+    "positions": {
+     "69": [
+      33.57,
+      -7.59
+     ],
+     "70": [
+      34.03,
+      -5
+     ],
+     "71": [
+      null,
+      null
+     ],
+     "73": [
+      33.69,
+      -7.38
+     ]
+    },
+    "fiche70": {
+     "date_pose_prevue": "2026-12-29",
+     "date_pose": "2026-12-27"
+    }
+   },
+   "ms": 7195,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "reponses_api_lues": 8,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "calendrier situer 70",
+   "vu": {
+    "vue": "absent",
+    "jour_affiche": [
+     "case non lue"
+    ],
+    "attendu": "2026-12-27"
+   },
+   "ms": 11457,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S04-02-calendrier-situer-70.png",
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "liste ligne de 70",
+   "vu": {
+    "vue": "clic",
+    "ligne": "ériel complet | Équipe à choisir | Riad Fassi | Fès | CHT-202612-0003 | Résidentiel · 6,6 kWc | Planifié | à régler : | Pose prévue, acompte non reçu, 2 articles manquent | Pose | dim. 27 déc. | Manque 2 | Équipe Hamza | Youssef Bennani | Casablanca | CHT-2026"
+   },
+   "ms": 7789,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Client | Type et puissance | Étape | État | Pose | Matériel | Équipe | Villa Opposée — test | Rabat | CHT-202612-0014 | Résidentiel | Signé | à surveiller : | Acompte attendu | Pose à fixer | Matériel à renseigner | Équipe à choisir | Boulangerie Nour | Salé | CHT-202612-0012 | Industriel / Commercial · 16 kWc | Signé | à surveiller : | Acompte attendu | Pose à fixer | Matériel en stock | Équipe à choisir | Villa El Amrani | Témara | CHT-202612-0011 | Résidentiel · 4,6 kWc | Signé | à surveiller : | Acompte attendu | Pose à fixer | Matériel en stock | Équipe à choisir | Omar Tazi | Casa",
+   "dh": [],
+   "capture": "S04-03-liste-ligne-de-70.png",
+   "reponses_api_lues": 8,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fiche de 70",
+   "vu": {
+    "pose": "c un manque | Parc posé | Plus | Planifié | étape 3 sur 7 · pose le dimanche 27 décembre, Équipe Hamza | Signé | — étape faite | à renseigner | Matériel commandé | — étape faite | 25 déc. | Planifié | — étape en cours | Vous êtes ici | En cours | — étape à venir | prévu 27 déc. | Installé | — étape ",
+    "dit_26": false,
+    "dit_28": true
+   },
+   "ms": 7072,
+   "url": "/chantiers?id=70",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Client | Type et puissance | Étape | État | Pose | Matériel | Équipe | Villa Opposée — test | Rabat | CHT-202612-0014 | Résidentiel | Signé | à surveiller : | Acompte attendu | Pose à fixer | Matériel à renseigner | Équipe à choisir | Boulangerie Nour | Salé | CHT-202612-0012 | Industriel / Commercial · 16 kWc | Signé | à surveiller : | Acompte attendu | Pose à fixer | Matériel en stock | Équipe à choisir | Villa El Amrani | Témara | CHT-202612-0011 | Résidentiel · 4,6 kWc | Signé | à surveiller : | Acompte attendu | Pose à fixer | Matériel en stock | Équipe à choisir | Omar Tazi | Casa",
+   "dh": [
+    "000 DH",
+    " 0 DH",
+    "000 DH",
+    "160 DH"
+   ],
+   "capture": "S04-04-fiche-de-70.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "carte marqueurs",
+   "vu": {
+    "vue": "clic",
+    "marqueurs": 4,
+    "liste": [
+     "Omar Tazi · à régler",
+     "Youssef Bennani · à surveiller",
+     "Riad Fassi · à régler",
+     "Usine Atlas Plast · tout va bien"
+    ],
+    "idrissi_absent": true,
+    "sans": "11 chantiers sans position : renseignez la position du site "
+   },
+   "ms": 10909,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | + | − | Leaflet | © OpenStreetMap | Liste des points de la carte (accès clavier) | 11 chantiers sans position : renseignez la position du site dans la fiche. | Tableau complet | à régler | à surveiller | tout va bien",
+   "dh": [],
+   "capture": "S04-05-carte-marqueurs.png",
+   "reponses_api_lues": 8,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "ouvrir le marqueur de 69",
+   "vu": {
+    "par": "liste au clavier : absent",
+    "url": "/chantiers?id=69",
+    "fiche": "2612-0002 | Youssef Bennani — Casablanca | CHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur | à surveiller : | Pose mar. 29 déc., client à co",
+    "D": "2026-12-25"
+   },
+   "ms": 44559,
+   "url": "/chantiers?id=69",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | + | − | Leaflet | © OpenStreetMap | Liste des points de la carte (accès clavier) | 11 chantiers sans position : renseignez la position du site dans la fiche. | Tableau complet | à régler | à surveiller | tout va bien | Chantier — CHT-202612-0002 | Youssef Bennani — Casablanca | CHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur | à surveiller : | Pose mar. 29 déc., client à confirmer | à surveiller : | Dossier réseau à renseigner | Ce que voit le client | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planifié | étape 3 ",
+   "dh": [
+    " 18 600 DH",
+    "600 DH",
+    "000 DH",
+    "600 DH",
+    "400 DH",
+    "540 DH",
+    "540 DH"
+   ],
+   "capture": "S04-06-ouvrir-le-marqueur-de-69.png",
+   "reponses_api_lues": 16,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/70/argent/",
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/",
+  "montant @ /installations/chantiers/69/argent/"
+ ],
+ "fin": "2026-12-25T02:06:18.340Z"
+}

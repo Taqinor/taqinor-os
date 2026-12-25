@@ -3,15 +3,33 @@
 from django.urls import path
 
 from .public_views import (
-    InterventionLienClientPublicView, InterventionRapportPdfPublicView,
+    DatePosePubliqueView, InterventionLienClientPublicView, PhotoClientPubliqueView, InterventionRapportPdfPublicView,
     InterventionRapportPhotoPublicView, InterventionRapportPublicView,
 )
+
+#: Secrets d'adresse déclarés à ``core.chemins_sensibles`` (``apps.ready``) :
+#: le jeton des liens publics du chantier, côté API (``…/public/installations/
+#: intervention/<jeton>/``) comme côté écran (``/intervention/<jeton>``, lu
+#: dans un ``Referer``). Un identifiant numérique court n'est pas touché.
+CHEMINS_SENSIBLES = ((
+    'installations.liens_publics',
+    r'((?:/|%2[Ff])(?:intervention-rapport|intervention|photo-client)'
+    r'(?:/|%2[Ff]))[A-Za-z0-9_.:-]{16,}',
+    r'\1<masqué>'),)
 
 urlpatterns = [
     # XFSM7 — suivi public « technicien en route » d'une intervention.
     path('intervention/<str:token>/',
          InterventionLienClientPublicView.as_view(),
          name='installations-public-intervention'),
+    # ACHT1902 — le client confirme sa date de pose ou en propose une autre.
+    path('intervention/<str:token>/date-de-pose/',
+         DatePosePubliqueView.as_view(),
+         name='installations-public-date-de-pose'),
+    # ACHT1903 — photo du chantier acceptée par le bureau, jeton de la photo.
+    path('photo-client/<str:token>/',
+         PhotoClientPubliqueView.as_view(),
+         name='installations-public-photo-client'),
     # ZFSM2 — compte-rendu d'intervention signé (page + PDF), token distinct.
     path('intervention-rapport/<str:token>/',
          InterventionRapportPublicView.as_view(),

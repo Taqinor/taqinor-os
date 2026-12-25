@@ -1,0 +1,63 @@
+{
+ "profil": "rev_technicien",
+ "parcours": "S03-rev_technicien",
+ "debut": "2026-12-25T02:00:46.615Z",
+ "connexion_ms": 2728,
+ "gestes": [
+  {
+   "nom": "fiche JSON 69",
+   "vu": {
+    "s": 200,
+    "cles": [
+     "etape_rang=3",
+     "etape_total=7",
+     "etape=null"
+    ],
+    "prix_achat": false
+   },
+   "ms": 2031,
+   "url": "/apps",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TE",
+   "dh": [],
+   "reponses_api_lues": 5,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fiche JSON 71",
+   "vu": {
+    "s": 404,
+    "cles": [],
+    "prix_achat": false
+   },
+   "ms": 1092,
+   "url": "/apps",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TE",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fil 69",
+   "vu": {
+    "fil": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | Parc posé | Plus | 4 chantiers en cours | Tous | 4 | En retard | 0 | Matériel manquant | 1 | Prêts à poser | 0 | Mes chantiers | Par étape | Liste | Carte | Signé | 1 | Acompte, puis commande | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 0 | En attente de livraison | Planifié | 2 | Pose",
+    "journal": {
+     "s": 200,
+     "n": 10,
+     "soldes": 6
+    }
+   },
+   "ms": 8085,
+   "url": "/chantiers?id=69",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Plan",
+   "dh": [],
+   "capture": "S03-rev_technicien-03-fil-69.png",
+   "reponses_api_lues": 19,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [],
+ "fin": "2026-12-25T02:00:57.911Z"
+}

@@ -1161,6 +1161,7 @@ retiré plus un hook ajouté.
 | `cal-docs-colonne-feuille-reelle` | étape Documents : la première page RÉELLE (aperçu HTML servi, cadre isolé) ; absente quand seul le modèle de page est montré. |
 | `cal-docs-colonne-legende` | étape Documents : la légende de la feuille d’aperçu (« Aperçu de la première page » ou « Modèle de page de ce document »). |
 | `cal-docs-colonne-motif` | étape Documents : le motif SERVI, en entier, d’un document indisponible choisi (la carte le coupe à deux lignes). |
+| `cal-docs-colonne-sans-apercu` | étape Documents : la phrase qui dit pourquoi la pièce choisie n’a pas d’aperçu et quoi ouvrir à la place (fichier DXF, ACAL1307). |
 | `cal-docs-colonne-telecharger` | étape Documents : « Télécharger » de la colonne d’aperçu (suffixe = clé du document choisi). |
 | `cal-docs-plan-cablage` | étape Documents : bouton du plan de câblage d'une carte (suffixe = clé de la carte, ACAL1723). |
 | `cal-docs-pastille` | étape Documents : pastille d’état d’une carte, « Prêt · PDF » ou « Il manque : … » (suffixe = clé). |
@@ -1235,6 +1236,7 @@ retiré plus un hook ajouté.
 | `cal-toit-plat-confirme` | étape Toit — tag « · confirmé » d'un toit plat dont la confirmation est enregistrée (ACAL1922). |
 | `cal-doc-sorties-apercu` | documents — bouton « Aperçu » d'une sortie technique (préfixe, suffixé du code de la sortie). |
 | `cal-catalogue-illisible` | bandeau de coque : « Catalogue des modules illisible » (motif servi, bouton « Réessayer » si réessayable). |
+| `cal-ecart-module` | bandeau de coque : module posé d’un pan différent du module déclaré au dossier (ou dossier muet) ; bouton « Reposer avec le panneau du dossier » quand la repose est possible. |
 | `cal-etape-panneaux` | bouton de l’étape Panneaux du rail (l’exemplaire de `cal-etape-<clé>` que le bandeau « à régler » vise pour y mener). |
 | `cal-refus-sans-toit` | bandeau de coque : refus d’ouvrir une étape après le Toit tant qu’aucun toit n’est tracé (« Tracez d’abord le toit ou la surface de pose : … »). |
 | `cal-a-regler-module` | bandeau de coque : ligne du module de panneau à régler ou retiré du catalogue (motif servi ; `data-ton` = `a-regler` ou `info`). |

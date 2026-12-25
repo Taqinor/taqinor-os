@@ -5,7 +5,8 @@ date de pose ne met rien dans la journée de personne : « Ma journée » ne lit
 que les interventions.
 
 Route : ``POST chantiers/{id}/planifier-pose/`` (contrat
-``contract_samples/chantier_planifier_pose.json``). Règles :
+``contract_samples/chantier_planifier_pose.json``) ; le glisser de l'agenda
+passe par :func:`deplacer_pose_par_l_agenda`. Règles :
 
 * le STATUT du chantier ne change JAMAIS ici (son seul écrivain reste
   ``services.changer_statut_chantier`` ; la date est posée d'abord, le
@@ -23,19 +24,35 @@ import datetime
 
 from django.db import transaction
 
+from core import audit_registry
+from core.dates import aujourd_hui_local
+
 from . import activity, intervention_activity
+from .date_de_pose import _choisir, date_fixee
 
 MOTIF_ASSISTANT = "Planifiée par l'assistant"
+MOTIF_AGENDA = 'Agenda — glisser-déposer'
 
 
 class PoseRefusee(Exception):
     """Refus nommé : ``statut_http`` (400 ou 409), ``champ``, ``code``,
     ``detail`` (phrase française qui dit quoi faire)."""
 
-    def __init__(self, statut_http, champ, code, detail):
+    def __init__(self, statut_http, champ, code, detail, gel=False):
         super().__init__(detail)
         self.statut_http, self.champ, self.code, self.detail = (
             statut_http, champ, code, detail)
+        #: Refus d'un GEL PAR STATUT : jamais une impasse pour le Directeur.
+        self.gel = gel
+
+    def corps(self, request=None):
+        """Le corps servi ; un gel est marqué pour un Directeur (l'écran lui
+        propose « Passer outre », comme sur la fiche)."""
+        motif = {'detail': self.detail, 'field': self.champ, 'code': self.code}
+        if self.gel:
+            from core import passe_outre
+            motif = passe_outre.marquer(motif, request)
+        return motif
 
 
 def peut_assigner(user):
@@ -48,18 +65,36 @@ def peut_assigner(user):
     return bool(getattr(user, 'is_responsable', False))
 
 
-def _verifier_chantier(inst, date_pose, date_fin, aujourdhui):
+def _gel_de_statut(inst):
+    """``(code, phrase)`` du gel par statut qui ferme la planification, ou
+    ``None``."""
     from .models import Installation
     canon = Installation.canonical_statut(inst.statut)
     if inst.annule:
-        raise PoseRefusee(409, 'chantier', 'chantier_annule',
-                          'Ce chantier est annulé : sa pose ne se planifie plus.')
+        return 'chantier_annule', 'Ce chantier est annulé : sa pose ne se planifie plus.'
     if canon == Installation.Statut.CLOTURE:
-        raise PoseRefusee(409, 'chantier', 'chantier_cloture',
-                          'Ce chantier est clôturé : sa pose ne se planifie plus.')
+        return 'chantier_cloture', 'Ce chantier est clôturé : sa pose ne se planifie plus.'
     if canon in (Installation.Statut.INSTALLE, Installation.Statut.RECEPTIONNE):
-        raise PoseRefusee(409, 'chantier', 'chantier_deja_pose',
-                          'Ce chantier est déjà posé : rien à planifier.')
+        return 'chantier_deja_pose', 'Ce chantier est déjà posé : rien à planifier.'
+    return None
+
+
+def _verifier_chantier(inst, date_pose, date_fin, aujourdhui, user=None):
+    gel = _gel_de_statut(inst)
+    if gel is not None:
+        # Le directeur peut tout (03/12/2026) : un gel par statut reste la
+        # règle de l'équipe, jamais une impasse pour lui — même passe-outre
+        # (en-tête), même trace au journal, même motif que sur la fiche.
+        from core import passe_outre
+
+        from .garde_acompte import motif_passe_outre
+        if not passe_outre.accorde(user=user):
+            raise PoseRefusee(409, 'chantier', gel[0], gel[1], gel=True)
+        passe_outre.tracer(
+            inst, f'Pose planifiée au {date_pose:%d/%m/%Y} malgré le gel ({gel[1]})',
+            user=user, motif=motif_passe_outre(),
+            changes=[{'field': 'date_pose_prevue',
+                      'old': str(inst.date_pose_prevue or ''), 'new': str(date_pose)}])
     if date_pose < aujourdhui:
         raise PoseRefusee(409, 'date_pose_prevue', 'date_passee',
                           "date_pose_prevue : la date est passée ; choisissez "
@@ -81,26 +116,58 @@ def _technicien(company_id, technicien_id):
     return tech
 
 
-def _pose_ouverte(inst):
-    """La pose ouverte (à préparer / prête) la plus tôt datée, verrouillée, ou
-    ``None`` s'il n'y a aucune pose ; 409 si les poses existantes ont toutes
-    commencé (elles se replanifient à l'écran, jamais par l'assistant)."""
+def _poses_actives(inst):
+    """Les poses non annulées du chantier, verrouillées, la plus tôt datée
+    d'abord (sans date : à la fin)."""
     from django.db.models import F
 
     from .models import Intervention
-    poses = list(Intervention.objects.select_for_update()
-                 .filter(company_id=inst.company_id, installation_id=inst.pk,
-                         type_intervention=Intervention.Type.POSE, annulee=False)
-                 .order_by(F('date_prevue').asc(nulls_last=True), 'pk'))
-    ouvertes = [p for p in poses if p.statut in (
-        Intervention.Statut.A_PREPARER, Intervention.Statut.PRETE)]
+    return list(Intervention.objects.select_for_update()
+                .filter(company_id=inst.company_id, installation_id=inst.pk,
+                        type_intervention=Intervention.Type.POSE, annulee=False)
+                .order_by(F('date_prevue').asc(nulls_last=True), 'pk'))
+
+
+def _est_ouverte(pose):
+    return pose.statut in (pose.Statut.A_PREPARER, pose.Statut.PRETE)
+
+
+def _pose_commencee():
+    return PoseRefusee(409, 'intervention_pose', 'pose_commencee',
+                       "La pose de ce chantier a déjà commencé : elle se "
+                       "replanifie depuis l'intervention, à l'écran.")
+
+
+def _pose_ouverte(poses):
+    """Parmi ``poses`` (:func:`_poses_actives`), la pose ouverte (à préparer /
+    prête) la plus tôt datée, ou ``None`` s'il n'y a aucune pose ; 409 si les poses existantes ont toutes
+    commencé (elles se replanifient à l'écran, jamais par l'assistant)."""
+    ouvertes = [p for p in poses if _est_ouverte(p)]
     if ouvertes:
         return ouvertes[0]
     if poses:
-        raise PoseRefusee(409, 'intervention_pose', 'pose_commencee',
-                          "La pose de ce chantier a déjà commencé : elle se "
-                          "replanifie depuis l'intervention, à l'écran.")
+        raise _pose_commencee()
     return None
+
+
+def _pose_de_l_agenda(poses, date_pose, jour):
+    """La pose que l'agenda AFFICHE (règle ``date_de_pose``) : c'est elle qu'on
+    glisse. Sans pose datée : la pose ouverte à dater, ou ``None``. 409 si elle
+    a commencé, ou si une AUTRE journée de pose tombe avant ``date_pose`` :
+    l'agenda montrerait celle-là, pas la date choisie."""
+    affichee = _choisir(poses, jour)
+    if affichee is None:
+        return _pose_ouverte(poses)
+    if not _est_ouverte(affichee):
+        raise _pose_commencee()
+    autre = _choisir([p for p in poses if p.pk != affichee.pk], jour)
+    if autre is not None and jour <= autre.date_prevue < date_pose:
+        raise PoseRefusee(
+            409, 'intervention_pose', 'autre_journee_de_pose',
+            'Ce chantier a une autre journée de pose le '
+            f'{activity._jour_dit(autre.date_prevue)}, avant la date choisie : '
+            "déplacez d'abord cette intervention.")
+    return affichee
 
 
 def _garde_acompte(inst, pose):
@@ -116,15 +183,84 @@ def _garde_acompte(inst, pose):
                           "depuis la fiche du chantier.")
 
 
+def effacer_fin_caduque(inst, date_pose, user):
+    """D-CHL5-6 — LA règle : une pose DÉPLACÉE au-delà de la fin de pose saisie
+    rend cette fin caduque ; elle est effacée, et le fil du chantier garde la
+    date retirée. Pose l'attribut sans l'enregistrer (l'appelant enregistre) ;
+    ``True`` si une fin a été effacée."""
+    fin = inst.date_pose_fin_prevue
+    if fin is None or fin >= date_pose:
+        return False
+    inst.date_pose_fin_prevue = None
+    activity.log_note(
+        inst, user,
+        f'Fin de pose prévue le {activity._jour_dit(fin)} effacée : la pose est '
+        f'déplacée au {activity._jour_dit(date_pose)}.')
+    return True
+
+
+def deplacement_a_suivre(intervention, champs):
+    """À lire AVANT l'enregistrement : la nouvelle date si celui-ci déplace une
+    pose active au-delà de la fin saisie de son chantier, sinon ``None``. Une
+    pose créée, ou datée pour la première fois, ne déplace rien. Une journée
+    AJOUTÉE après la fin peut encore glisser : tant qu'une autre pose du
+    chantier reste avant la fin, la fin saisie tient (Kasbah)."""
+    if intervention._state.adding or (champs is not None and 'date_prevue' not in champs):
+        return None
+    modele = type(intervention)
+    nouvelle = modele._meta.get_field('date_prevue').to_python(intervention.date_prevue)
+    if nouvelle is None:
+        return None
+    poses = modele.objects.filter(
+        company_id=intervention.company_id, type_intervention=modele.Type.POSE,
+        annulee=False, date_prevue__isnull=False)
+    avant = (poses.filter(pk=intervention.pk, installation__date_pose_fin_prevue__lt=nouvelle)
+             .exclude(date_prevue=nouvelle)
+             .values('date_prevue', 'installation_id',
+                     'installation__date_pose_fin_prevue').first())
+    if avant is None:
+        return None
+    fin = avant['installation__date_pose_fin_prevue']
+    if avant['date_prevue'] > fin and poses.filter(
+            installation_id=avant['installation_id'],
+            date_prevue__lte=fin).exclude(pk=intervention.pk).exists():
+        return None
+    return nouvelle
+
+
+def suivre_deplacement(intervention, nouvelle):
+    """La pose vient d'être déplacée à la date ``nouvelle`` : la fin caduque du
+    chantier est effacée. L'auteur est celui de la requête (aucun hors
+    requête)."""
+    from .models import Installation
+    user = getattr(audit_registry.current_request(), 'user', None)
+    if not getattr(user, 'is_authenticated', False):
+        user = None
+    with transaction.atomic():
+        inst = Installation.objects.select_for_update().filter(
+            pk=intervention.installation_id, company_id=intervention.company_id).first()
+        if inst is None:
+            return
+        if effacer_fin_caduque(inst, nouvelle, user):
+            inst.save(update_fields=['date_pose_fin_prevue'])
+    # L'exemplaire tenu par l'intervention ne réécrira pas l'ancienne fin.
+    tenu = intervention._state.fields_cache.get('installation')
+    if tenu is not None:
+        tenu.date_pose_fin_prevue = inst.date_pose_fin_prevue
+
+
 def _ecrire_chantier(inst, user, date_pose, date_fin, tech):
     """Date(s) et technicien du chantier, tracés au chatter ; le nouveau
     technicien responsable est notifié. Une fin devenue antérieure au début
-    est effacée."""
+    est effacée (:func:`effacer_fin_caduque`)."""
     avant = copy.copy(inst)
     inst.date_pose_prevue = date_pose
-    if date_fin is not None or (inst.date_pose_fin_prevue or date_pose) < date_pose:
+    if date_fin is not None:
         inst.date_pose_fin_prevue = date_fin
-    champs = ['date_pose_prevue', 'date_pose_fin_prevue']
+    else:
+        effacer_fin_caduque(inst, date_pose, user)
+    inst.custom_data = date_fixee(inst.custom_data)
+    champs = ['date_pose_prevue', 'date_pose_fin_prevue', 'custom_data']
     nouveau = tech is not None and tech.pk != inst.technicien_responsable_id
     if nouveau:
         inst.technicien_responsable = tech
@@ -136,31 +272,47 @@ def _ecrire_chantier(inst, user, date_pose, date_fin, tech):
         _notifier_chantier_assigne(inst, tech)
 
 
-def _ecrire_pose(inst, user, pose, date_pose, tech):
+def _ecrire_pose(inst, user, pose, date_pose, tech, *, motif=MOTIF_ASSISTANT,
+                 trace_chantier=False):
     """Déplace la pose ouverte (service unique ``replanifier`` : compteur de
     reports, confirmation du rendez-vous remise à zéro, trace) ou crée la pose
     (même effets que la création à l'écran). Le technicien affecté est
-    notifié."""
+    notifié. ``trace_chantier`` : seulement si :func:`_ecrire_chantier` n'a pas
+    déjà dit ce déplacement au fil."""
+    from . import garde_absence
     from .models import Intervention
     from .services import _notifier_intervention_assignee, replanifier
+    # Tour 3 du Planning (G3) — la pose confiée à quelqu'un va sur SON équipe
+    # (quand il n'en a qu'une), plus sur une ligne personnelle ; la garde
+    # d'absence juge cette cible (G1), jamais l'équipe quittée (G2).
+    equipe = garde_absence.equipe_du_technicien(inst.company, tech)
     if pose is not None:
-        ancien = pose.technicien_id
-        replanifier(pose, date_pose, MOTIF_ASSISTANT, user,
-                    technicien_id=tech.pk if tech is not None else None)
+        ancien, ancienne_equipe = pose.technicien_id, pose.equipe_ref_id
+        if tech is not None and tech.pk != ancien:
+            pose.equipe_ref = equipe
+        replanifier(pose, date_pose, motif, user,
+                    technicien_id=tech.pk if tech is not None else None,
+                    trace_chantier=trace_chantier)
+        if pose.equipe_ref_id != ancienne_equipe:
+            pose.save(update_fields=['equipe_ref'])
         if tech is not None and tech.pk != ancien:
             _notifier_intervention_assignee(pose, user)
         return pose
+    installateur = None if tech is not None else inst.technicien_responsable
+    franchi = garde_absence.garder_pose(
+        inst.company, Intervention.Type.POSE, equipe, date_pose,
+        personnes=[p for p in (tech, installateur) if p is not None])
     pose = Intervention.objects.create(
         company_id=inst.company_id, installation=inst,
         type_intervention=Intervention.Type.POSE, date_prevue=date_pose,
-        technicien=tech, created_by=user)
+        technicien=tech, equipe_ref=equipe, created_by=user)
+    garde_absence.tracer(pose, franchi)
     if tech is not None:
         _notifier_intervention_assignee(pose, user)
     elif inst.technicien_responsable_id:
         pose.equipe.add(inst.technicien_responsable_id)
     intervention_activity.log_creation(pose, user)
-    activity.log_note(inst, user, f'Intervention ajoutée : '
-                                  f'{pose.get_type_intervention_display()} ({MOTIF_ASSISTANT.lower()})')
+    activity.log_intervention_ajoutee(pose, user, f' ({MOTIF_ASSISTANT.lower()})')
     return pose
 
 
@@ -177,9 +329,9 @@ def planifier_pose(inst, user, *, date_pose, date_fin=None, technicien_id=None,
     aujourdhui = aujourdhui or datetime.date.today()
     with transaction.atomic():
         inst = Installation.objects.select_for_update().get(pk=inst.pk)
-        _verifier_chantier(inst, date_pose, date_fin, aujourdhui)
+        _verifier_chantier(inst, date_pose, date_fin, aujourdhui, user)
         tech = _technicien(inst.company_id, technicien_id)
-        pose = _pose_ouverte(inst) if creer_intervention else None
+        pose = _pose_ouverte(_poses_actives(inst)) if creer_intervention else None
         if creer_intervention:
             _garde_acompte(inst, pose)
         _ecrire_chantier(inst, user, date_pose, date_fin, tech)
@@ -187,4 +339,33 @@ def planifier_pose(inst, user, *, date_pose, date_fin=None, technicien_id=None,
             if pose is None and tech is None and peut_assigner(user):
                 tech = inst.technicien_responsable
             _ecrire_pose(inst, user, pose, date_pose, tech)
+    return inst
+
+
+def deplacer_pose_par_l_agenda(inst, user, date_pose, aujourdhui=None):
+    """Glisser de l'évènement « pose » (``inst`` déjà lu dans la portée de
+    ``user``) ; rend le chantier relu, ou lève sans rien écrire.
+
+    * une pose : celle que l'agenda affiche est REPORTÉE par ``replanifier``
+      (compteur ``rdv_reschedule_count``, confirmation remise à zéro, trace),
+      et la date du chantier suit ;
+    * aucune pose : la date saisie seule bouge, aucune intervention n'est créée.
+
+    Refus : :class:`PoseRefusee`, et le 409 ``date_prevue`` des gardes
+    d'acompte (première date) et d'absence de ``replanifier``, que le Directeur
+    passe outre."""
+    from .models import Installation
+    aujourdhui = aujourdhui or aujourd_hui_local()
+    with transaction.atomic():
+        inst = Installation.objects.select_for_update().get(pk=inst.pk)
+        _verifier_chantier(inst, date_pose, None, aujourdhui, user)
+        pose = _pose_de_l_agenda(_poses_actives(inst), date_pose, aujourdhui)
+        # Date du chantier déjà différente de celle de la pose : le diff du
+        # chantier ne dirait pas d'où part la pose, le fil le dit en plus.
+        divergent = (pose is not None and pose.date_prevue is not None
+                     and inst.date_pose_prevue != pose.date_prevue)
+        _ecrire_chantier(inst, user, date_pose, None, None)
+        if pose is not None:
+            _ecrire_pose(inst, user, pose, date_pose, None, motif=MOTIF_AGENDA,
+                         trace_chantier=divergent)
     return inst

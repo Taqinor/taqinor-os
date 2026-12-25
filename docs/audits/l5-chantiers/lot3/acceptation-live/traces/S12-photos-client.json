@@ -1,0 +1,49 @@
+{
+ "intervention": 4,
+ "max": 3,
+ "peut_choisir": true,
+ "photos": [
+  {
+   "id": 155,
+   "url": "/api/django/installations/interventions/4/photos/155/fichier/",
+   "creneau": "chantier_nettoye",
+   "etat": "choisie"
+  },
+  {
+   "id": 150,
+   "url": "/api/django/installations/interventions/4/photos/150/fichier/",
+   "creneau": "",
+   "etat": "choisie"
+  },
+  {
+   "id": 149,
+   "url": "/api/django/installations/interventions/4/photos/149/fichier/",
+   "creneau": "",
+   "etat": "choisie"
+  },
+  {
+   "id": 148,
+   "url": "/api/django/installations/interventions/4/photos/148/fichier/",
+   "creneau": "",
+   "etat": null
+  },
+  {
+   "id": 147,
+   "url": "/api/django/installations/interventions/4/photos/147/fichier/",
+   "creneau": "",
+   "etat": null
+  },
+  {
+   "id": 146,
+   "url": "/api/django/installations/interventions/4/photos/146/fichier/",
+   "creneau": "",
+   "etat": null
+  },
+  {
+   "id": 145,
+   "url": "/api/django/installations/interventions/4/photos/145/fichier/",
+   "creneau": "",
+   "etat": null
+  }
+ ]
+}

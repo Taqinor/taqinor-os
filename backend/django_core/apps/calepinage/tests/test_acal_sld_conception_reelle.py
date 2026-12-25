@@ -244,6 +244,33 @@ class ConceptionReelle(BaseConceptionReelle):
             couleurs = sld._couleurs_des_chaines(None, {})
         self.assertEqual(couleurs, (('Chaîne 1', '#1d4ed8'), ('Chaîne 2', '#c2410c')))
 
+    def test_les_sections_du_schema_sont_celles_de_la_nomenclature(self):
+        """Une seule source : la liaison du schéma (écran et PDF) porte la section du
+        câble imprimé à la nomenclature, sans cheminement tracé ; longueur non inventée."""
+        self._norme_francaise()
+        reponse = self.api.get(url_schema(self.calepinage.pk)).data
+        liaisons = reponse['schema_electrique']['liaisons']
+        for cote in ('dc', 'ac'):
+            section = liaisons[cote]['section_mm2']
+            self.assertIsNotNone(section, cote)
+            self.assertIn(('%s mm²' % ('%g' % section).replace('.', ',')), reponse['svg'])
+            self.assertIsNone(liaisons[cote]['longueur_m'], cote)
+
+    def test_un_trace_partiel_garde_les_sections_des_deux_cotes(self):
+        """Seul le continu tracé : le dessin dit aussi la section alternative de
+        la nomenclature (même câble, même section des deux côtés du document)."""
+        self._norme_francaise()
+        sans_trace = self.api.get(url_schema(self.calepinage.pk)).data
+        attendues = {cote: sans_trace['schema_electrique']['liaisons'][cote]['section_mm2']
+                     for cote in ('dc', 'ac')}
+        for troncon in ({'longueurSaisieM': 28}, {}):
+            self.calepinage.roof_layout = dict(LAYOUT, electrical={'cheminements': [
+                dict(troncon, id='liaison DC', cote='dc', points=[])]})
+            self.calepinage.save(update_fields=['roof_layout'])
+            liaisons = self.api.get(url_schema(self.calepinage.pk)).data['schema_electrique']['liaisons']
+            self.assertEqual({cote: liaisons[cote]['section_mm2'] for cote in ('dc', 'ac')},
+                             attendues, troncon)
+
     def test_schema_electrique_chaines_reelles_sans_ecriture(self):
         """SCHEL-B2 — la 7e clé : les chaînes de l'affectation SERVIE, colorées
         par la palette du noyau ; la lecture n'écrit rien (empreinte rangée et
@@ -312,6 +339,147 @@ class ConceptionReelle(BaseConceptionReelle):
                             cartouche=cartouche)['svg'],
             schema_unifilaire_svg(entree=conception.entree, resultat=complet,
                                   cartouche=cartouche))
+
+
+class TensionDuMaterielDcTest(BaseConceptionReelle):
+    """Une chaîne au-dessus de la tension du matériel DC (sectionneur, parafoudre)
+    mais sous le maximum de l'onduleur (1100 V) : l'étape Électrique, « Prêt à
+    envoyer ? » et le schéma disent le même bloquant ; le catalogue de la société
+    le lève quand il porte un matériel de tension suffisante."""
+
+    CODE = 'CH_VOC_FROID_AU_DESSUS_ORGANES_DC'
+
+    def setUp(self):
+        super().setUp()
+        self._norme_francaise()
+        zone = dict(LAYOUT['zones'][0], neededPanels=20, result={'count': 20})
+        self.calepinage.roof_layout = dict(LAYOUT, zones=[zone])
+        self.calepinage.save(update_fields=['roof_layout'])
+        enregistrer_entree(self.calepinage, {
+            'module_produit': self.module.pk, 'onduleur_produit': self.onduleur.pk,
+            'temperature_min_c': -5.0, 'temperature_max_c': 70.0, 'phases': 3,
+            'affectation_manuelle': [
+                {'module': 'z1#%d' % n, 'chaine': 1, 'mppt': 1, 'onduleur': 1}
+                for n in range(1, 21)]})
+
+    def _organe(self, type_, tension, company=None):
+        produit = Produit.objects.create(
+            company=company or self.company, nom=f'{type_} {tension}', sku=f'DC-{type_}-{tension}',
+            prix_achat=Decimal('99'), prix_vente=Decimal('150'), quantite_stock=1)
+        FicheTechnique.objects.create(
+            company=company or self.company, produit=produit, type_fiche='protection',
+            prot_type=type_, prot_cote='dc', prot_tension_v=tension)
+
+    def _evaluation(self):
+        reponse = self.api.post(f'{url_detail(self.calepinage.pk)}evaluer-electrique/', {}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def _motif(self, evaluation):
+        return next((m for m in evaluation['publication']['motifs'] if m['code'] == self.CODE), None)
+
+    def test_le_meme_bloquant_a_l_etape_au_controle_et_au_schema(self):
+        evaluation = self._evaluation()
+        motif = self._motif(evaluation)
+        self.assertIsNotNone(motif, evaluation['publication'])
+        self.assertEqual(motif['statut'], 'bloquant')
+        self.assertFalse(evaluation['publiable'])
+        ligne = evaluation['chaines'][0]
+        self.assertGreater(ligne['voc_froid_v'], 1000.0)
+        self.assertLess(ligne['voc_froid_v'], 1100.0)
+        self.assertEqual(ligne['voc_froid_limite_v'], 1000.0)
+        self.assertIs(ligne['voc_froid_conforme'], False)
+        from core.electrique.types import fr
+        self.assertIn(fr(ligne['voc_froid_v'], 1), motif['libelle'])
+        self.assertIn('panneaux par chaîne', motif['libelle'])
+
+        controle = self.api.get(f'{url_detail(self.calepinage.pk)}pret-a-envoyer/',
+                                {'etape': 'electrique'}).data
+        dossier = next(c for c in controle['controles'] if c['code'] == 'verdict_electrique')
+        self.assertEqual(dossier['etat'], 'bloquant')
+        point = next(p for p in dossier['points'] if p['code'] == self.CODE)
+        self.assertEqual(point['phrase'], motif['libelle'])
+        self.assertEqual(point['geste'], 'Revoir les chaînes')
+
+        schema = self.api.get(url_schema(self.calepinage.pk)).data
+        self.assertFalse(schema['svg'])
+        self.assertIn(motif['libelle'], schema['bloquants'])
+
+    def test_le_materiel_du_catalogue_leve_le_bloquant_et_le_schema_le_designe(self):
+        for type_ in ('sectionneur', 'parafoudre'):
+            self._organe(type_, 1500.0)
+        evaluation = self._evaluation()
+        self.assertIsNone(self._motif(evaluation), evaluation['publication'])
+        self.assertIs(evaluation['chaines'][0]['voc_froid_conforme'], True)
+        svg = self.api.get(url_schema(self.calepinage.pk)).data['svg']
+        self.assertIn('1500 V DC', svg)
+        self.assertNotIn('1000 V DC', svg)
+
+    def test_le_materiel_d_une_autre_societe_ne_compte_pas(self):
+        for type_ in ('sectionneur', 'parafoudre'):
+            self._organe(type_, 1500.0, company=self.autre)
+        self.assertIsNotNone(self._motif(self._evaluation()))
+
+
+class PanSansModuleDunDossierAUnModuleTest(BaseConceptionReelle):
+    """Un pan sans ``moduleId``, dans un dossier qui ne déclare qu'UN module, prend sa fiche : 853 dit
+    7 × 715 + 5 × 715 = 8,58 kWc à la lecture du devis, dans les documents et dans la conception."""
+
+    def test_853_dit_8_58_partout(self):
+        from apps.calepinage.services.electrique import (
+            enregistrer_entree, resultat_calepinage)
+        from apps.calepinage.services.mesures import mesures_du_document
+        from apps.ventes.domain.geometrie import lire_layout
+        from apps.ventes.selectors_calepinage import kwc_lu_du_layout
+
+        produit = self._produit(
+            nom='Module 715', type_fiche='module', vmp_v=41.6, voc_v=49.5,
+            isc_a=18.6, imp_a=17.6, pmax_wc=715.0)
+        module_id = 'produit-%d' % produit.pk
+
+        def pan(cle, nombre, watt, avec_module):
+            geo = {'count': nombre, 'kwc': nombre * watt / 1000,
+                   'azimuthDeg': 180, 'tiltDeg': 15,
+                   'panels': [{'cx': k, 'cy': 0} for k in range(nombre)]}
+            if avec_module:
+                geo['moduleId'] = module_id
+            return {'id': cle, 'label': cle, 'neededPanels': nombre,
+                    'facingAzimuthDeg': 180.0, 'pitchDeg': 15.0,
+                    'geometry': geo}
+
+        document = {
+            'version': 2, 'pin': {'lat': 33.57, 'lng': -7.58},
+            'zones': [pan('a', 7, 715, True), pan('b', 5, 720, False)],
+            'modules': [{
+                'id': module_id, 'produitId': produit.pk,
+                'libelle': 'Module 715', 'longueurMm': 2384,
+                'largeurMm': 1303, 'pmaxWc': 715, 'source': 'fiche'}],
+            'panelWatt': 715, 'result': {'panels': 12, 'kwc': 8.605}}
+
+        self.assertEqual(kwc_lu_du_layout(document), 8.58)
+        self.assertEqual(lire_layout(document).modeles, [
+            {'produit_id': produit.pk, 'watt': 715, 'count': 12}])
+        self.assertEqual(mesures_du_document(document)['kwc'], 8.58)
+        # Sans entrée électrique au module 715 (celle d'un autre module,
+        # ou aucune), les documents ne disent pas 8,555 non plus.
+        self.calepinage.roof_layout = document
+        self.calepinage.save()
+        autre = self._produit(
+            nom='Module 710 bis', type_fiche='module', vmp_v=41.0, voc_v=49.0,
+            isc_a=18.4, imp_a=17.4, pmax_wc=710.0)
+        for module_de_l_entree in (autre, produit):
+            enregistrer_entree(self.calepinage, {
+                'module_produit': module_de_l_entree.pk,
+                'onduleur_produit': self.onduleur.pk,
+                'temperature_min_c': -5.0, 'temperature_max_c': 70.0,
+                'phases': 3})
+            self.calepinage.refresh_from_db()
+            resultat = resultat_calepinage(self.calepinage)
+            self.assertEqual(resultat['pose']['kwc'], 8.58)
+            self.assertEqual(
+                [p['kwc'] for p in resultat['pose']['pans']], [5.005, 3.575])
+            self.assertEqual(
+                mesures_du_document(document, resultat)['kwc'], 8.58)
 
 
 class CoupureUrgenceDcDessineeTest(SimpleTestCase):

@@ -1,0 +1,109 @@
+{
+ "texte": "TAQINOR DÉMO | Votre installation solaire | Bonjour Omar | Votre installation : Mise en service | Étape suivante : Réception avec vous. | Passage prévu dimanche 27 décembre. | Les étapes | étape 5 sur 7 | Devis signé | Matériel commandé | Pose planifiée | Pose · 17 déc. | Mise en service | Vous êtes ici | Réception avec vous | Dossier complet et garanties | Dernières nouvelles | 17 déc. | La pose a commencé. | Vos documents | Aucun document à consulter pour le moment. | TAQINOR Démo | votre installateur | WhatsApp | Appeler",
+ "json": {
+  "statut": "prete",
+  "statut_display": "Prête",
+  "technicien_nom": "Hamza",
+  "technicien_avatar_url": null,
+  "fenetre_debut": null,
+  "fenetre_fin": null,
+  "date_prevue": "2026-12-27",
+  "distance_km": null,
+  "eta_minutes": null,
+  "site_ville": "Rabat",
+  "suivi_client": {
+   "societe": {
+    "nom": "TAQINOR Démo",
+    "telephone": "+212 5 22 00 00 00"
+   },
+   "client_nom": "Chraibi",
+   "salutation_client": {
+    "civilite": null,
+    "prenom": "Omar",
+    "nom": "Chraibi",
+    "appel": "Omar"
+   },
+   "etape_courante": 5,
+   "etapes": [
+    {
+     "cle": "signe",
+     "libelle": "Devis signé",
+     "etat": "fait",
+     "date": null
+    },
+    {
+     "cle": "materiel_commande",
+     "libelle": "Matériel commandé",
+     "etat": "fait",
+     "date": null
+    },
+    {
+     "cle": "planifie",
+     "libelle": "Pose planifiée",
+     "etat": "fait",
+     "date": null
+    },
+    {
+     "cle": "en_cours",
+     "libelle": "Pose",
+     "etat": "fait",
+     "date": "2026-12-17"
+    },
+    {
+     "cle": "installe",
+     "libelle": "Mise en service",
+     "etat": "en_cours",
+     "date": null
+    },
+    {
+     "cle": "receptionne",
+     "libelle": "Réception avec vous",
+     "etat": "a_venir",
+     "date": null
+    },
+    {
+     "cle": "cloture",
+     "libelle": "Dossier complet et garanties",
+     "etat": "a_venir",
+     "date": null
+    }
+   ],
+   "pose": {
+    "date_debut": "2026-12-17",
+    "date_fin": null,
+    "periode": "pose le 17 déc.",
+    "duree_jours": null,
+    "fenetre_debut": null,
+    "fenetre_fin": null,
+    "a_venir": false,
+    "commencee": false,
+    "jour": null,
+    "prochain_jour": null,
+    "confirmation_client": null,
+    "equipe_sur_place": false
+   },
+   "equipe": {
+    "chef_prenom": "Hamza",
+    "effectif": 2
+   },
+   "nouvelles": [
+    {
+     "type": "etape",
+     "date": "2026-12-17",
+     "texte": "La pose a commencé.",
+     "photo_url": null
+    }
+   ],
+   "garanties": [],
+   "documents": [],
+   "conseiller": null
+  }
+ },
+ "images": [],
+ "http": [],
+ "console": [],
+ "intervention": {
+  "id": 15,
+  "date": "2026-12-27"
+ }
+}

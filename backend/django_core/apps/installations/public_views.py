@@ -5,10 +5,13 @@ from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
+
+from core.champs_stricts import date_ou_400
 
 from .models import Intervention
 
@@ -102,35 +105,173 @@ class InterventionLienClientPublicView(_EntetesPublicsMixin, APIView):
 
     @extend_schema(responses=_SuiviInterventionPublic)  # selectors.intervention_public_payload
     def get(self, request, token):
-        interv = (
-            Intervention.objects
-            .select_related('installation', 'technicien')
-            .filter(lien_client_token=token).first())
         # ACHT51 — une intervention annulée est servie comme un lien expiré ;
         # ACHT1370 — un chantier annulé aussi (même réponse neutre).
-        if (interv is None or interv.annulee or interv.lien_client_expire
-                or interv.installation.annule):
+        interv = _intervention_du_lien_client(token)
+        if interv is None:
             return Response(
                 {'detail': 'Lien invalide ou expiré.'},
                 status=status.HTTP_404_NOT_FOUND)
         from .selectors import intervention_public_payload
-        from .suivi_client import suivi_client
+        from .suivi_client import arrivee_a_venir, nom_public, suivi_client
         payload = intervention_public_payload(interv)
+        # ACHT1519 — le client ne lit jamais un identifiant ni un courriel de
+        # compte ; aucune arrivée « prévue » dans le passé (date passée ou
+        # arrivée déjà enregistrée : fenêtre, distance et délai omis).
+        payload['technicien_nom'] = nom_public(interv.technicien)
+        if not arrivee_a_venir(interv):
+            # Clés écrites une à une : la garde de forme d'API lit la vue.
+            payload['fenetre_debut'] = None
+            payload['fenetre_fin'] = None
+            payload['distance_km'] = None
+            payload['eta_minutes'] = None
         payload['suivi_client'] = suivi_client(interv.installation, request)
         return Response(payload)
+
+
+#: ACHT1902 — corps de la réponse du client à sa date de pose (rien d'autre).
+_ReponseDatePosePublique = inline_serializer('ReponseDatePosePublique', {
+    'reponse': serializers.ChoiceField(choices=['confirmer', 'autre_date']),
+    'date': serializers.DateField(),
+    'date_proposee': serializers.DateField(required=False, allow_null=True),
+})
+
+
+#: Réponse de la même route : la forme réduite servie au client, ou ``null``.
+_ConfirmationClientPublique = inline_serializer('ConfirmationClientPublique', {
+    'etat': serializers.ChoiceField(
+        choices=['a_confirmer', 'confirmee', 'autre_date_proposee']),
+    'date': serializers.DateField(),
+    'confirmee_le': serializers.DateTimeField(allow_null=True),
+    'canal': serializers.CharField(allow_null=True),
+    'date_proposee': serializers.DateField(allow_null=True),
+})
+_ReponseDatePoseEnregistree = inline_serializer('ReponseDatePoseEnregistree', {
+    'confirmation_client': _ConfirmationClientPublique,
+})
+_ErreurPublique = inline_serializer('ErreurReponseDatePose', {
+    'detail': serializers.CharField(required=False),
+})
+
+
+class PublicReponseThrottle(PublicTokenThrottle):
+    """ACHT1902 (D-CHL5-16) — la RÉPONSE du client à sa date de pose est une
+    écriture sans compte : plafond propre et bas, même clé (IP, jeton)."""
+    scope = 'installations_public_reponse'
+
+    def get_rate(self):
+        return '10/min'
+
+
+def _intervention_du_lien_client(token):
+    """L'intervention d'un lien « technicien en route » SERVI aujourd'hui, ou
+    ``None`` : jeton inconnu, coupé, expiré, intervention ou chantier annulé
+    (ACHT51, ACHT1370) — une seule réponse neutre pour tous ces cas."""
+    interv = (Intervention.objects
+              .select_related('installation', 'technicien')
+              .filter(lien_client_token=token).first())
+    if (interv is None or interv.annulee or interv.lien_client_expire
+            or interv.installation.annule):
+        return None
+    return interv
+
+
+class DatePosePubliqueView(_EntetesPublicsMixin, APIView):
+    """ACHT1902 — ``POST intervention/<token>/date-de-pose/`` : le client
+    confirme sa date de pose ou en propose une autre, depuis son lien de
+    suivi. Corps ``{reponse, date, date_proposee}`` et RIEN d'autre (aucun
+    champ libre). Idempotente ; ne change jamais le planning ; mauvais jeton
+    ⇒ le 404 neutre des autres pages publiques."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PublicReponseThrottle]
+    CLES = frozenset({'reponse', 'date', 'date_proposee'})
+
+    def _lire(self, request):
+        """``(date, date_proposee)`` validées, ou ``(None, {champ: message})``."""
+        corps = request.data
+        if not isinstance(corps, dict) or set(corps) - self.CLES:
+            return None, {'detail': 'Seuls reponse, date et date_proposee sont acceptés.'}
+        reponse = corps.get('reponse')
+        if not isinstance(reponse, str) or reponse not in ('confirmer', 'autre_date'):
+            return None, {'reponse': 'Réponse attendue : confirmer ou autre_date.'}
+        try:
+            date = date_ou_400(corps.get('date'), 'date')
+            proposee = date_ou_400(corps.get('date_proposee'), 'date_proposee')
+        except ValidationError as exc:
+            return None, exc.detail
+        if date is None:
+            return None, {'date': 'La date de pose lue est obligatoire.'}
+        if reponse == 'confirmer' and proposee is not None:
+            return None, {'date_proposee': 'Aucune date à proposer avec « confirmer ».'}
+        if reponse == 'autre_date' and proposee is None:
+            return None, {'date_proposee': 'Indiquez la date que vous proposez.'}
+        return (date, proposee), None
+
+    @extend_schema(request=_ReponseDatePosePublique,
+                   responses={200: _ReponseDatePoseEnregistree, 400: _ErreurPublique,
+                              409: _ErreurPublique})
+    def post(self, request, token):
+        from . import confirmation_pose
+        from .models import ReponseDatePose
+        interv = _intervention_du_lien_client(token)
+        if interv is None:
+            return Response({'detail': 'Lien invalide ou expiré.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        lu, erreur = self._lire(request)
+        if erreur is None and lu[1] is not None:
+            message = confirmation_pose.date_proposee_valide(lu[1], lu[0])
+            erreur = {'date_proposee': message} if message else None
+        if erreur is not None:
+            return Response(erreur, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            confirmation_pose.enregistrer_reponse(
+                interv.installation, lu[0], canal=ReponseDatePose.Canal.LIEN_CLIENT,
+                date_proposee=lu[1])
+        except confirmation_pose.DatePoseChangee as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
+        return Response({'confirmation_client':
+                         confirmation_pose.confirmation_client(interv.installation)})
 
 
 #: APUB7 (D-APUB-4) — durée de vie du lien public après la clôture.
 DUREE_LIEN_RAPPORT_JOURS = 90
 
 
+class PhotoClientPubliqueView(_EntetesPublicsMixin, APIView):
+    """ACHT1903 (D-CHL5-4) — une photo du chantier ACCEPTÉE par le bureau,
+    servie au client par un jeton propre à la photo. Jeton inconnu, photo non
+    relue ou retirée, chantier annulé, fichier absent ⇒ le même 404 neutre."""
+    nosniff = True
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [PublicPhotoThrottle]
+
+    @extend_schema(responses={(200, 'image/*'): OpenApiTypes.BINARY})
+    def get(self, request, token):
+        from django.http import HttpResponse
+
+        from apps.records.storage import fetch_attachment
+
+        from .photos_client import photo_publique
+        att = photo_publique(token)
+        data = fetch_attachment(att.file_key)[0] if att is not None else None
+        if not data:
+            return Response({'detail': 'Lien invalide ou expiré.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        return HttpResponse(data, content_type=att.mime or 'image/jpeg')
+
+
 def _rapport_publiable(interv):
     """ACHT36 — le compte-rendu public n'est servi qu'en terminée/validée ;
     APUB7 — et au plus 90 jours après la clôture (``cloturee_notifiee_le``,
-    repli ``date_realisee`` puis ``date_creation``), relu à chaque GET."""
+    repli ``date_realisee`` puis ``date_creation``), relu à chaque GET ;
+    jamais pour une intervention ou un chantier ANNULÉ."""
     if interv.statut not in (
             Intervention.Statut.TERMINEE, Intervention.Statut.VALIDEE):
         return False
+    if interv.annulee or getattr(interv.installation, 'annule', False):
+        return False  # critique tour 3 (M1) — coupé dès l'annulation
     ref = interv.cloturee_notifiee_le or interv.date_realisee or interv.date_creation
     if isinstance(ref, datetime.datetime):
         ref = timezone.localdate(ref)
@@ -159,8 +300,14 @@ class InterventionRapportPublicView(_EntetesPublicsMixin, APIView):
             return Response(
                 {'detail': 'Lien invalide ou expiré.'},
                 status=status.HTTP_404_NOT_FOUND)
+        from . import intervention_pdf
         from .selectors import intervention_rapport_public_payload
-        return Response(intervention_rapport_public_payload(interv, request))
+        payload = intervention_rapport_public_payload(interv, request)
+        # Critique M1 (choix du lot 3, 24/12) — par la porte publique du
+        # client, les intervenants sont nommés par leur PRÉNOM seul.
+        payload['equipe'] = intervention_pdf._equipe_payload(interv, prenoms=True)
+        payload['reserves'] = intervention_pdf._reserves_payload(interv, prenoms=True)
+        return Response(payload)
 
 
 class InterventionRapportPhotoPublicView(_EntetesPublicsMixin, APIView):
@@ -226,7 +373,7 @@ class InterventionRapportPdfPublicView(_EntetesPublicsMixin, APIView):
         from django.http import HttpResponse
 
         from . import intervention_pdf
-        pdf_bytes = intervention_pdf.compte_rendu_pdf(interv)
+        pdf_bytes = intervention_pdf.compte_rendu_pdf(interv, prenoms=True)
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')
         resp['Content-Disposition'] = (
             f'inline; filename="compte-rendu-intervention-{interv.id}.pdf"')

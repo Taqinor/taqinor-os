@@ -191,7 +191,8 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
     messages de la société — sinon reprise à son ouverture) non confirmées (``rdv_confirme=False``), génère
     le brouillon WhatsApp responsable + envoie l'email client. Ne pose que le
     marqueur ``rappel_j1_traite_le`` (AMSG76 — jamais deux rappels le même
-    jour ; le brouillon WhatsApp n'est jamais auto-envoyé). Renvoie un
+    jour ; le brouillon WhatsApp n'est jamais auto-envoyé). Client opposé au
+    contact : ni e-mail ni brouillon, une ligne au fil du chantier. Renvoie un
     compte {cibles, wa_generes, emails_envoyes} pour observabilité/tests."""
     from datetime import timedelta
     from django.conf import settings
@@ -199,6 +200,8 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
     from authentication.selectors import active_companies
     from apps.notifications.selectors import fenetre_notifications
     from .models import Intervention
+    from .whatsapp_client import (
+        CODE_CLIENT_OPPOSE, refus_de_contact, tracer_non_envoye)
 
     aujourdhui = casablanca_today()
     demain = aujourdhui + timedelta(days=1)
@@ -206,6 +209,7 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
     cibles = 0
     wa_generes = 0
     emails_envoyes = 0
+    traces = set()  # une seule trace par chantier et par balayage
     societes = active_companies()  # ACHT51 — pas les suspendus
     for company in (societes if company_id is None else societes.filter(pk=company_id)):
         jours = jours_cibles  # AMSG72 — reprise à l'ouverture : jours figés par le balayage
@@ -225,12 +229,20 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
         qs = (Intervention.objects.actives()
               .filter(company=company, date_prevue__in=jours,
                       rdv_confirme=False)
-              .select_related('installation', 'installation__client',
+              .select_related('installation', 'installation__client', 'installation__lead',
                               'installation__technicien_responsable'))
         for interv in qs:
             if _rappel_deja_traite_aujourdhui(interv):  # AMSG76 — rejoué
                 continue
             cibles += 1
+            refus = refus_de_contact(interv.installation)  # avant tout message
+            if refus:
+                if refus == CODE_CLIENT_OPPOSE:
+                    if interv.installation_id not in traces:
+                        traces.add(interv.installation_id)
+                        tracer_non_envoye(interv.installation, None, 'Rappel de rendez-vous')
+                    _marquer_rappel_traite(interv)  # rejoué : pas de seconde trace
+                continue
             url = None
             try:
                 url = _wa_draft_for_intervention(interv)
@@ -253,6 +265,65 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
     }
 
 
+#: ACHT1901 — le cache météo est alimenté d'aujourd'hui à J+7 compris.
+FENETRE_PREVISIONS_JOURS = 8
+
+
+def _sites_exposes(company, debut, fin):
+    """ACHT1901 — positions des chantiers de ``company`` qui portent, entre
+    ``debut`` et ``fin``, un travail exposé à la météo : intervention non
+    annulée (pose ou électricité), ou ``date_pose_prevue`` d'un chantier non
+    annulé avant « En cours » (pose datée sans intervention). Deux requêtes,
+    un couple ``(lat, lng)`` par travail (doublons compris)."""
+    from . import weather
+    from .models import Installation, Intervention
+    from .selectors_lot import statuts_avant_pose
+
+    yield from (
+        Intervention.objects.actives()
+        .filter(company=company, date_prevue__range=(debut, fin),
+                type_intervention__in=(weather.NATURE_POSE, *weather.TYPES_ELECTRIQUES),
+                installation__gps_lat__isnull=False,
+                installation__gps_lng__isnull=False)
+        .values_list('installation__gps_lat', 'installation__gps_lng'))
+    yield from (
+        Installation.objects
+        .filter(company=company, annule=False, statut__in=statuts_avant_pose(),
+                date_pose_prevue__range=(debut, fin),
+                gps_lat__isnull=False, gps_lng__isnull=False)
+        .values_list('gps_lat', 'gps_lng'))
+
+
+def _alimenter_previsions(aujourdhui):
+    """ACHT1901 — remplit le cache lu par le Planning et « Aujourd'hui » : UN
+    appel de plage par site distinct (arrondi de ``weather.cle_prevision``),
+    jamais un appel par intervention. Panne = silencieuse. Renvoie le nombre de
+    sites dont au moins un jour a été rangé."""
+    from datetime import timedelta
+
+    from authentication.selectors import active_companies
+
+    from . import weather
+
+    fin = aujourdhui + timedelta(days=FENETRE_PREVISIONS_JOURS - 1)
+    sites = {}
+    for company in active_companies():  # ACHT51 — pas les suspendus
+        for lat, lng in _sites_exposes(company, aujourdhui, fin):
+            cle = (round(float(lat), weather.COORD_PRECISION),
+                   round(float(lng), weather.COORD_PRECISION))
+            sites.setdefault(cle, (lat, lng))
+
+    prevus = 0
+    for lat, lng in sites.values():
+        try:
+            if weather.memoriser_previsions(
+                    lat, lng, aujourdhui, FENETRE_PREVISIONS_JOURS):
+                prevus += 1
+        except Exception as exc:  # pragma: no cover - réponse inattendue
+            logger.warning('ACHT1901 : prévisions non mémorisées : %s', exc)
+    return prevus
+
+
 @shared_task(name='installations.meteo_planning_j3')
 def meteo_planning_j3():
     """XFSM21 — sweep quotidien : récupère la prévision J+3 (Open-Meteo,
@@ -260,8 +331,12 @@ def meteo_planning_j3():
     jour-là, et positionne `meteo_risque` selon les seuils (pluie/vent).
     Panne API → SILENCIEUSE (le champ reste inchangé pour cette intervention,
     le sweep continue sur les suivantes). Notifie le responsable du chantier
-    quand un risque est détecté (best-effort, jamais bloquant). Renvoie un
-    compte {cibles, evaluees, a_risque} pour observabilité/tests."""
+    quand un risque est détecté (best-effort, jamais bloquant).
+
+    ACHT1901 — alimente d'abord le cache des prévisions à 7 jours des travaux
+    exposés (``_alimenter_previsions``), seule source du risque servi au bureau.
+    Renvoie un compte {jour_cible, cibles, evaluees, a_risque, sites_prevus}
+    pour observabilité/tests."""
     from datetime import timedelta
 
     from authentication.selectors import active_companies
@@ -269,7 +344,9 @@ def meteo_planning_j3():
     from . import weather
     from .models import Intervention
 
-    jour_cible = casablanca_today() + timedelta(days=3)
+    aujourdhui = casablanca_today()
+    jour_cible = aujourdhui + timedelta(days=3)
+    sites_prevus = _alimenter_previsions(aujourdhui)  # ACHT1901
 
     cibles = 0
     evaluees = 0
@@ -311,6 +388,7 @@ def meteo_planning_j3():
     return {
         'jour_cible': str(jour_cible), 'cibles': cibles,
         'evaluees': evaluees, 'a_risque': a_risque,
+        'sites_prevus': sites_prevus,
     }
 
 

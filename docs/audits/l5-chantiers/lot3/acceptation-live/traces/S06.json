@@ -1,0 +1,98 @@
+{
+ "profil": "rev_responsable",
+ "parcours": "S06",
+ "debut": "2026-12-25T02:06:56.566Z",
+ "connexion_ms": 2786,
+ "gestes": [
+  {
+   "nom": "planning risque",
+   "vu": {
+    "risque": "n à renseigner | Aucun risque annoncé | Pluie · Fès | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chan",
+    "bulles": [
+     "Pluie annoncée dimanche 27 à Fès : pose à revoir (Riad Fassi)."
+    ]
+   },
+   "ms": 8270,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | Météo sur les sites | Position à renseigner | Aucun risque annoncé | Pluie · Fès | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | Pluie annoncée | 2 manquent | Client à confirmer | Changer la date | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | Libre | Libre | Libre | Libre | Libre | Libre | Hôtel Al Kasbah | Marrakech · Pose | Jour 2 sur 4 |",
+   "dh": [],
+   "capture": "S06-01-planning-risque.png",
+   "reponses_api_lues": 13,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "aujourdhui risque",
+   "vu": {
+    "risque": "pe Karim | Pas de chantier aujourd'hui | Voir le planning | Pluie annoncée dimanche 27 à Fès : pose à revoir (Riad Fassi). | Les 7 prochains jours | Sam. 26 | Usine Atlas Plast, jour 3 | Dim. 27 | Usine Atlas Plast, jour 4 · Riad Fassi, pose (à dépla"
+   },
+   "ms": 7063,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Chantiers | Chantiers en cours | 15 | dont 11 à l'heure, 3 à régler et 1 en retard | 4 | Signé | 2 | Matériel commandé | 3 | Planifié | 2 | En cours | 2 | Installé | 2 | Réceptionné | 0 | Clôturé | Équipes sorties | 2 | équipes sur 3 | Karim : sans chantier | Prêts à poser | 1 | chantier | Villa Idrissi : prêt, dossier réseau à renseigner | À encaisser | 1 384 420 | DH | 18 étapes atteintes, pas encore payées | À régler maintenant | 10, du plus urgent au moins urgent | Usine Atlas Plast — Mohammedia | Conflit aujourd'hui : Hamza Chef aussi sur Omar Tazi — Casablanca. | Ouvrir le planning | Riad Fassi — Fès | Conflit dimanche : Équipe Hamza aussi sur Usine Atlas Plast — Mohammedia. | Ouvrir le planning | Omar Tazi — Casablan",
+   "dh": [
+    " DH",
+    "420 DH"
+   ],
+   "capture": "S06-02-aujourdhui-risque.png",
+   "reponses_api_lues": 14,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "JSON à risque et sans prévision",
+   "vu": {
+    "risques": [
+     "70 2026-12-27 pose Pluie annoncée dimanche 27 à Fès : pose à revoir (Riad Fassi)."
+    ],
+    "aujourdhui": [
+     "70 2026-12-27 pose"
+    ],
+    "attendu": "70 2026-12-27",
+    "cles_carte_70": [],
+    "cles_autre": []
+   },
+   "ms": 2740,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Chantiers | Chantiers en cours | 15 | dont 11 à l'heure, 3 à régler et 1 en retard | 4 | Signé | 2 | Matériel commandé | 3 | Planifié | 2 | En cours | 2 | Installé | 2 | Réceptionné | 0 | Clôturé | Équipes sorties | 2 | équipes sur 3 | Karim : sans chantier | Prêts à poser | 1 | chantier | Villa Idrissi : prêt, dossier réseau à renseigner | À encaisser | 1 384 420 | DH | 18 étapes atteintes, pas encore payées | À régler maintenant | 10, du plus urgent au moins urgent | Usine Atlas Plast — Mohammedia | Conflit aujourd'hui : Hamza Chef aussi sur Omar Tazi — Casablanca. | Ouvrir le planning | Riad Fassi — Fès | Conflit dimanche : Équipe Hamza aussi sur Usine Atlas Plast — Mohammedia. | Ouvrir le planning | Omar Tazi — Casablan",
+   "dh": [
+    " DH",
+    "420 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "page publique de 70 muette",
+   "vu": {
+    "json": 200,
+    "meteo_ecran": null,
+    "meteo_json": null,
+    "prix": null,
+    "ident": [],
+    "courriel": [],
+    "interne": [],
+    "http": [],
+    "console": 0
+   },
+   "ms": 4338,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Chantiers | Chantiers en cours | 15 | dont 11 à l'heure, 3 à régler et 1 en retard | 4 | Signé | 2 | Matériel commandé | 3 | Planifié | 2 | En cours | 2 | Installé | 2 | Réceptionné | 0 | Clôturé | Équipes sorties | 2 | équipes sur 3 | Karim : sans chantier | Prêts à poser | 1 | chantier | Villa Idrissi : prêt, dossier réseau à renseigner | À encaisser | 1 384 420 | DH | 18 étapes atteintes, pas encore payées | À régler maintenant | 10, du plus urgent au moins urgent | Usine Atlas Plast — Mohammedia | Conflit aujourd'hui : Hamza Chef aussi sur Omar Tazi — Casablanca. | Ouvrir le planning | Riad Fassi — Fès | Conflit dimanche : Équipe Hamza aussi sur Usine Atlas Plast — Mohammedia. | Ouvrir le planning | Omar Tazi — Casablan",
+   "dh": [
+    " DH",
+    "420 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "total_ttc @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/70/argent/",
+  "montant @ /installations/chantiers/68/argent/",
+  "montant @ /installations/chantiers/80/argent/"
+ ],
+ "fin": "2026-12-25T02:07:19.286Z"
+}

@@ -118,6 +118,8 @@ def base_depuis_servi(servi, *, kwc=None, produits=None):
             'pertes_incluses': True, 'source': servi.get('source') or SOURCE_POSE}
     if servi.get('meteo_source'):  # L67-METEO — la base d'irradiance lue par la pose, dite au PDF
         base['meteo_source'] = servi['meteo_source']
+    if servi.get('plan_pose'):  # P08-1 — le plan par défaut simulé
+        base['plan_pose'] = dict(servi['plan_pose'])
     if incomplet:  # ACAL2147 — la production du rapport d'étude, dite incomplète
         base['complete'] = False
         return base, MOTIF_INCOMPLET_RETENU % (servi.get('motif') or 'résultat incomplet')
@@ -164,8 +166,9 @@ def _base_du_plan_rangee(devis):
             or not any(isinstance(h, dict) and h.get('source') == SOURCE_PLAN_PAR_DEFAUT
                        for h in ci.get('hypotheses') or ())):
         return None
-    return {'kwh_kwc_annuel': round(sum(float(m) for m in mensuel), 1), 'kwh_kwc_mensuel': list(mensuel),
-            'pertes_incluses': True, 'source': SOURCE_PLAN_PAR_DEFAUT}
+    return dict({'kwh_kwc_annuel': round(sum(float(m) for m in mensuel), 1), 'kwh_kwc_mensuel': list(mensuel),
+                 'pertes_incluses': True, 'source': SOURCE_PLAN_PAR_DEFAUT},
+                **({'plan_pose': production['plan_pose']} if production.get('plan_pose') else {}))
 
 
 #: Bascule 15 — le servi d'un brouillon, lu UNE fois par construction (:func:`servi_lu_une_fois`) ;

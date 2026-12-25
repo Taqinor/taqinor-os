@@ -1,0 +1,183 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S23-directeur-lit",
+ "debut": "2026-12-25T02:39:39.616Z",
+ "connexion_ms": 2846,
+ "gestes": [
+  {
+   "nom": "Directeur : la note (fiche 73)",
+   "vu": {
+    "ecran": {
+     "montants": [
+      "12 000 DH"
+     ],
+     "lu": "Essai montant : solde de 12 000 DH à la réception du 24/12/2026, réf. DEV-2026-0042, 8 crochets, tél. 06000001…"
+    },
+    "historique": {
+     "montants": [
+      "12 000 DH"
+     ],
+     "lu": "Essai montant : solde de 12 000 DH à la réception du 24/12/2026, réf. DEV-2026-0042, 8 crochets, tél. 06000001…"
+    },
+    "fil": [
+     "12 000 DH"
+    ]
+   },
+   "ms": 8305,
+   "url": "/chantiers?id=73",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 3 | 61 200 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu |",
+   "dh": [
+    "200 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 12 000 DH",
+    " 294 000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S23-directeur-lit-01-Directeur-la-note-fiche-73-.png",
+   "reponses_api_lues": 28,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Directeur : la réserve (75)",
+   "vu": {
+    "s": 200,
+    "json": {
+     "montants": [
+      "4 500 DH"
+     ],
+     "lu": "Essai montant : retenue 4 500 DH tant que la goulotte est à refixer\",\"origine\":\"recette\",\"bloquante\":false,\"da…"
+    },
+    "fiche": [
+     "4 500 DH"
+    ],
+    "reception": {
+     "montants": [
+      "4 500 DH"
+     ],
+     "lu": "Essai montant : retenue 4 500 DH tant que la goulotte est à refixer | Ouverte | Lever | Retirer | Photo | Ajou…"
+    }
+   },
+   "ms": 13020,
+   "url": "/chantiers/reception?id=75",
+   "texte": "Réception avec le client | Réception — Omar Chraibi, Rabat | 14 panneaux · 8,1 kWc · 1 onduleur · pose le jeudi 17 déc. · Équipe Youssef | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 3 ouvertes | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | À faire avec le client | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 3 réserves notées | 2 retirées | Une réserve n'empêche pas de signer. | Ajouter une photo | Goulotte du garage à refixer | Responsable : Équipe Karim | Ouverte · à lever avant le 29 déc. | Lever | Retirer | Ajouter une photo | Étiquetage du tableau AC à compléter | Responsable : Équipe Hamza | Ouverte · à lever avant le 31 déc. | Lever | Retirer | Ajouter une photo | Essai montant : re",
+   "dh": [
+    " 4 500 DH",
+    "300 DH"
+   ],
+   "capture": "S23-directeur-lit-02-Directeur-la-réserve-75-.png",
+   "reponses_api_lues": 35,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Directeur : la consommation (intervention 4)",
+   "vu": {
+    "s": 200,
+    "json": {
+     "montants": [
+      "900 DH"
+     ],
+     "lu": "Location nacelle 900 DH\",\"quantite_prevue\":\"0.00\",\"quantite_utilisee\":\"1.00\",\"hors_nomenclature\":true,\"justifi…"
+    },
+    "ecran": {
+     "montants": [
+      "900 DH"
+     ],
+     "lu": "Location nacelle 900 DHhors devis | Prévu : 0 | Utilisé | Ligne hors devis (câble, vis, MC4…) | Ajouter la lig…"
+    },
+    "historique": []
+   },
+   "ms": 11953,
+   "url": "/interventions?installation=73",
+   "texte": "Chantiers | Vendredi 25 décembre | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Interventions | 4 | Plein soleil | Tous les statuts | Tous les types | Liste | Kanban | À préparer | 0 | Aucune intervention | Prête | 2 | CHT-202612-0006 | Prête | Usine Atlas Plast | Pose | Mohammedia | 27/12/2026 | Anas Poseur, Mehdi Poseur, Hamza Chef | Hamza Chef | CHT-202612-0006 | Prête | Usine Atlas Plast | Pose | Mohammedia | 26/12/2026 | Anas Poseur, Mehdi Poseur, Hamza Chef | Hamza Chef | En route | 0 | Aucune intervention | Sur site | 1 | CHT-202612-0006 | Sur site | Usine Atlas Plast | Pose | Mohammedia | 25/12/2026 | Anas Poseur, Mehdi Poseur, Hamza Chef | Hamza Chef | Terminée | 1 | CHT-202612-0006 | Terminée | Usine Atlas Plast | Pose | Mohammedia | 24/12/2026 | Anas Poseur, Mehdi Poseur, Hamza Chef | Hamza Chef | Validée | 0 | Aucune interve",
+   "dh": [],
+   "capture": "S23-directeur-lit-03-Directeur-la-consommation-intervention-4-.png",
+   "reponses_api_lues": 9,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Directeur : recherche globale",
+   "vu": {
+    "solde": [
+     200,
+     "aucun montant",
+     29
+    ],
+    "retenue": [
+     200,
+     "aucun montant",
+     31
+    ],
+    "nacelle": [
+     200,
+     "aucun montant",
+     31
+    ],
+    "Atlas": [
+     200,
+     "aucun montant",
+     364
+    ],
+    "champ": 1,
+    "ecran": []
+   },
+   "ms": 13029,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 0 affiché sur 15 | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 0 | 61 200 DH dus sur l’étape | Matériel commandé | 0 | 256 860 DH dus sur l’étape | Planifié | 0 | 114 600 DH dus sur l’étape | En cours | 0 | 774 000 DH dus sur l’étape | Installé | 0 | 90 000 DH dus sur l’étape | Réceptionné | 0 | 154 000 DH dus sur l’étape | Clôturé | 0 | Aucun chantier en cours ne correspond à ces filtres ou à cette recherche. « Tous » les retire. | Tableau complet | à régler | à surveiller | tout va bien",
+   "dh": [
+    "200 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S23-directeur-lit-04-Directeur-recherche-globale.png",
+   "reponses_api_lues": 8,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Directeur : PDF du compte rendu",
+   "vu": {
+    "s": 200,
+    "pdf": true,
+    "taille": 26388,
+    "fichier": "S23-compte-rendu-directeur.pdf",
+    "texte": "à extraire : python resume.py --pdf S23-compte-rendu-directeur.pdf"
+   },
+   "ms": 1650,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 0 affiché sur 15 | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 0 | 61 200 DH dus sur l’étape | Matériel commandé | 0 | 256 860 DH dus sur l’étape | Planifié | 0 | 114 600 DH dus sur l’étape | En cours | 0 | 774 000 DH dus sur l’étape | Installé | 0 | 90 000 DH dus sur l’étape | Réceptionné | 0 | 154 000 DH dus sur l’étape | Clôturé | 0 | Aucun chantier en cours ne correspond à ces filtres ou à cette recherche. « Tous » les retire. | Tableau complet | à régler | à surveiller | tout va bien",
+   "dh": [
+    "200 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "montant @ /installations/chantiers/73/argent/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/",
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/",
+  "montant @ /installations/chantiers/75/argent/"
+ ],
+ "fin": "2026-12-25T02:40:28.143Z"
+}

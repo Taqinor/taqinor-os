@@ -113,3 +113,14 @@ def valider_affectation_ecrite(calepinage, fusionnee, brut):
     if par_champ:
         premier = next(iter(par_champ))
         raise EntreeInvalide(par_champ[premier], champ=premier, refus=par_champ)
+
+
+def causes_materiel_dc(fenetre, nombre):
+    """La phrase d'une chaîne imposée trop longue pour la tension du matériel DC, ``[]`` sinon."""
+    from core.electrique.types import fr, fr_v
+
+    if fenetre.max_par_organe is None or nombre <= fenetre.max_par_organe:
+        return []
+    return ["la tension à froid de la chaîne (Voc %s à %s °C) dépasse les %s du matériel DC disponible "
+            "(%d modules au plus)" % (fr_v(fenetre.voc_froid_unitaire_v * nombre), fr(fenetre.temp_froid_c, 0),
+                                      fr_v(fenetre.limite_organes_v), fenetre.max_par_organe)]

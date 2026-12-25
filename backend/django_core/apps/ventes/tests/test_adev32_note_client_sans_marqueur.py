@@ -146,6 +146,41 @@ class NoteClientSansMarqueurTests(TestCase):
         for m in MARQUEURS:
             self.assertNotIn(m, devis.note)
 
+    def _intervention(self, reference):
+        from apps.installations.models import Installation, Intervention
+        installation = Installation.objects.create(
+            company=self.company, reference=reference, client=self.client_obj,
+            type_installation='residentiel')
+        return Intervention.objects.create(
+            company=self.company, installation=installation,
+            type_intervention='depannage', created_by=self.user)
+
+    def test_reserve_montant_interne_jamais_au_client(self):
+        """Lot 3 L5, G2 — le montant écrit dans la réserve (texte INTERNE) ne
+        passe pas dans le devis ; le défaut constaté reste écrit."""
+        from apps.ventes.domain.gammes import create_devis_from_reserve
+        reserve = SimpleNamespace(
+            id=3202, company=self.company, photo_id=None,
+            intervention=self._intervention('CHT-ADEV32-2'),
+            description='Goulotte fendue, retenue de 4 500 DH sur le sous-traitant')
+        devis = create_devis_from_reserve(reserve=reserve, user=self.user)
+        devis.refresh_from_db()
+        # Aucun champ du devis (note comprise), quel qu'il soit, ne le porte.
+        for champ in Devis._meta.concrete_fields:
+            self.assertNotIn(
+                '4 500', str(getattr(devis, champ.attname)), champ.name)
+        self.assertFalse(devis.lignes.exists())
+        self.assertIn('Goulotte fendue', devis.note)
+        # Le payload client réel (même champ que le PDF ``/proposal``).
+        for produit in (self.panneau, self.onduleur):
+            LigneDevis.objects.create(
+                devis=devis, produit=produit, designation=produit.nom,
+                quantite=Decimal('1'), prix_unitaire=Decimal('1000'),
+                remise=Decimal('0'))
+        note_client = self._note_client_publique(devis)
+        self.assertNotIn('4 500', note_client)
+        self.assertIn('Goulotte fendue', note_client)
+
     def test_upsell(self):
         """ADEV118 (C-ADEV-VER4-020) — l'origine d'un upsell va au chatter :
         la page publique ne montre plus « Chantier : CHT-… »."""

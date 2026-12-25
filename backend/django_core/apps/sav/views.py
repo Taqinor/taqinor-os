@@ -35,12 +35,13 @@ from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from core.parametres_requete import choix_ou_400
 from core.parseurs import PARSEURS_JSON, JsonSeulementMixin
 from core.permissions import declared_action_permissions
+from core.texte_libre import EcritureSansMentionMixin, sans_montant
 from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 
 from apps.records.champs_stricts import RegexStricte
 
-from . import activity, services as sav_services, suppression_ticket
+from . import activity, services as sav_services, suppression_ticket, textes_reserves
 from .champs_corps import (
     CORPS_PIECE_RETIREE, QuantitePositive, TexteSansSubstitut, erreurs_nombres_lignes,
     refus_stock_en_conflit,
@@ -314,7 +315,8 @@ _GARANTIES = (
         OpenApiParameter('categorie', ENTIER_ID, required=False),
         OpenApiParameter('rebut', OpenApiTypes.STR, required=False, enum=['only', 'tous']),
     ]))
-class EquipementViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
+class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
+                        CompanyScopedModelViewSet):
     """Parc d'équipements (n° de série + horloges de garantie). Tout est scopé
     à la société ; les dates de fin de garantie sont CALCULÉES côté serveur."""
     queryset = Equipement.objects.select_related(
@@ -334,7 +336,6 @@ class EquipementViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
         # APRF30 — compteurs de tickets annotés (une seule requête pour la
         # page) ; le serializer les lit et retombe sur ``.count()`` hors liste.
         if self.action == 'list':
-            from datetime import timedelta
             depuis = timezone.localdate() - timedelta(days=365)
             qs = qs.annotate(
                 nb_tickets_ouverts_annote=Count(
@@ -968,7 +969,7 @@ class TicketEnDoubleError(APIException):
         OpenApiParameter('ouvert', OpenApiTypes.STR, required=False, enum=['tous']),
         OpenApiParameter('annule', OpenApiTypes.STR, required=False, enum=['only', 'sans']),
     ]))
-class TicketViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC26
+class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC26
     """Tickets SAV + historique « chatter ». Cycle de vie propre (liste fermée
     en ordre d'entonnoir), indépendant des étapes lead / statuts de document.
     Tout est scopé à la société ; acteur et société posés côté serveur."""
@@ -1932,7 +1933,7 @@ class TicketViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC26
         if issue != 'non_joint':
             sav_services.poser_premiere_reponse(ticket)
         return Response({
-            'id': entree.pk, 'kind': entree.kind, 'body': entree.body,
+            'id': entree.pk, 'kind': entree.kind, 'body': sans_montant(entree.body, None, entree, 'body'),
             'issue': entree.outcome, 'duree_minutes': entree.duree_minutes,
             'created_at': entree.created_at,
         }, status=201)
@@ -2014,7 +2015,8 @@ class TicketViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC26
             'id': ligne.pk, 'direction': ligne.direction,
             'message_id': ligne.message_id, 'thread_root': ligne.thread_root,
             'expediteur': ligne.expediteur, 'destinataire': ligne.destinataire,
-            'sujet': ligne.sujet, 'corps': ligne.corps_brut,
+            'sujet': sans_montant(ligne.sujet, None, ligne, 'sujet'),
+            'corps': sans_montant(ligne.corps_brut, None, ligne, 'corps_brut'),
             'date_reception': ligne.date_reception,
         } for ligne in lignes])
 
@@ -2627,7 +2629,7 @@ class TicketViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC26
                 item.coche_par = None
                 item.date_coche = None
         if 'note' in corps:
-            item.note = corps['note'] or ''
+            textes_reserves.ecrire_note(item, corps['note'] or '', request)
         item.save()
         return Response(TicketChecklistItemSerializer(item).data)
 
@@ -2695,10 +2697,7 @@ class TicketViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC26
         if worksheet is None:
             return Response({'detail': 'Aucune feuille sur ce ticket.'}, status=404)
         if 'valeurs' in request.data:
-            valeurs = dict(worksheet.valeurs or {})
-            valeurs.update(request.data['valeurs'] or {})
-            worksheet.valeurs = valeurs
-            worksheet.save(update_fields=['valeurs'])
+            textes_reserves.ecrire_valeurs(worksheet, request.data['valeurs'] or {}, request)
         if request.data.get('complete'):
             try:
                 worksheet.marquer_complete(request.user)
@@ -2993,7 +2992,7 @@ class SavSlaSettingsViewSet(SettingsAuditedMixin, JsonSeulementMixin, CompanySco
 
 # ── FG82 — Checklist templates ────────────────────────────────────────────────
 
-class MaintenanceChecklistTemplateViewSet(CompanyScopedModelViewSet):
+class MaintenanceChecklistTemplateViewSet(EcritureSansMentionMixin, CompanyScopedModelViewSet):
     """Templates de checklist de maintenance (FG82). Lecture tout rôle."""
     parser_classes = PARSEURS_JSON  # ENF11 (D2) — aucun upload sur ce viewset
     queryset = MaintenanceChecklistTemplate.objects.prefetch_related('items').all()
@@ -3031,7 +3030,7 @@ class MaintenanceChecklistTemplateViewSet(CompanyScopedModelViewSet):
         OpenApiParameter('ticket', ENTIER_ID, required=False),
         OpenApiParameter('statut', OpenApiTypes.STR, required=False),
     ]))
-class WarrantyClaimViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
+class WarrantyClaimViewSet(EcritureSansMentionMixin, JsonSeulementMixin, CompanyScopedModelViewSet):
     """Réclamations garantie fournisseur / flux RMA (FG83).
     Lecture tout rôle ; écriture responsable/admin."""
     queryset = WarrantyClaim.objects.select_related(
@@ -3124,7 +3123,7 @@ class WarrantyClaimViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
         OpenApiParameter('produit', ENTIER_ID, required=False),
         OpenApiParameter('categorie', OpenApiTypes.STR, required=False),
     ]))
-class KbArticleViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
+class KbArticleViewSet(EcritureSansMentionMixin, JsonSeulementMixin, CompanyScopedModelViewSet):
     """Articles de la base de connaissances SAV (FG87).
     Cherchables par texte libre + filtrables par produit/catégorie."""
     queryset = KbArticle.objects.select_related('produit').all()
@@ -3163,7 +3162,8 @@ class KbArticleViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
         OpenApiParameter('statut', OpenApiTypes.STR, required=False),
         OpenApiParameter('equipement', ENTIER_ID, required=False),
     ]))
-class AlarmeOnduleurViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
+class AlarmeOnduleurViewSet(EcritureSansMentionMixin,
+                            JsonSeulementMixin, CompanyScopedModelViewSet):
     """Alarmes / défauts onduleur (FG280) — DISTINCTES du ticket SAV.
 
     Cycle de vie propre (active → acquittée → escaladée/résolue) avec
@@ -3307,7 +3307,8 @@ class AlarmeOnduleurViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
     parameters=[
         OpenApiParameter('archived', OpenApiTypes.STR, required=False, enum=['1']),
     ]))
-class CauseDefaillanceViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
+class CauseDefaillanceViewSet(EcritureSansMentionMixin,
+                              JsonSeulementMixin, CompanyScopedModelViewSet):
     """Référentiel des causes de panne (XSAV14). Lecture tout rôle, écriture
     responsable/admin (édité dans Paramètres).
 
@@ -3336,7 +3337,8 @@ class CauseDefaillanceViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
     parameters=[
         OpenApiParameter('archived', OpenApiTypes.STR, required=False, enum=['1']),
     ]))
-class RemedeDefaillanceViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
+class RemedeDefaillanceViewSet(EcritureSansMentionMixin,
+                               JsonSeulementMixin, CompanyScopedModelViewSet):
     """Référentiel des remèdes de panne (XSAV14). Lecture tout rôle, écriture
     responsable/admin (édité dans Paramètres)."""
     queryset = RemedeDefaillance.objects.all()
@@ -3362,7 +3364,8 @@ class RemedeDefaillanceViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
     parameters=[
         OpenApiParameter('actif', OpenApiTypes.STR, required=False, enum=['0']),
     ]))
-class CategorieTicketViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
+class CategorieTicketViewSet(EcritureSansMentionMixin,
+                             JsonSeulementMixin, CompanyScopedModelViewSet):
     """ZSAV2 — Référentiel de catégorie de ticket (au-delà de correctif/
     préventif). Lecture tout rôle, écriture responsable/admin (édité dans
     Paramètres). Même patron que CauseDefaillance/RemedeDefaillance."""
@@ -3393,7 +3396,8 @@ class CategorieTicketViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
     parameters=[
         OpenApiParameter('actif', OpenApiTypes.STR, required=False, enum=['0']),
     ]))
-class EquipeMaintenanceViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
+class EquipeMaintenanceViewSet(EcritureSansMentionMixin,
+                               JsonSeulementMixin, CompanyScopedModelViewSet):
     """ZMFG1 — CRUD équipe de maintenance, company-scopé. Lecture tout rôle,
     écriture responsable/admin (édité dans Paramètres SAV)."""
     queryset = EquipeMaintenance.objects.prefetch_related('membres').all()
@@ -3419,7 +3423,8 @@ class EquipeMaintenanceViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
 
 # ── ZMFG2 — Catégories d'équipement ───────────────────────────────────────────
 
-class CategorieEquipementViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
+class CategorieEquipementViewSet(EcritureSansMentionMixin,
+                                 JsonSeulementMixin, CompanyScopedModelViewSet):
     """ZMFG2 — CRUD catégorie d'équipement, company-scopé. Lecture tout rôle,
     écriture responsable/admin (édité dans Paramètres SAV)."""
     queryset = CategorieEquipement.objects.select_related(
@@ -3438,7 +3443,7 @@ class CategorieEquipementViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
 
 # ── ZMFG6 — Feuilles de maintenance (worksheets) ──────────────────────────────
 
-class WorksheetMaintenanceModeleViewSet(CompanyScopedModelViewSet):
+class WorksheetMaintenanceModeleViewSet(EcritureSansMentionMixin, CompanyScopedModelViewSet):
     """ZMFG6 — CRUD modèle de feuille de maintenance, company-scopé (édité
     dans Paramètres SAV). Lecture tout rôle, écriture responsable/admin."""
     queryset = WorksheetMaintenanceModele.objects.all()
@@ -3465,7 +3470,7 @@ class WorksheetMaintenanceModeleViewSet(CompanyScopedModelViewSet):
         OpenApiParameter('canal', OpenApiTypes.STR, required=False),
         OpenApiParameter('ticket', ENTIER_ID, required=False),
     ]))
-class ReponseTypeViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
+class ReponseTypeViewSet(EcritureSansMentionMixin, JsonSeulementMixin, CompanyScopedModelViewSet):
     """CRUD des réponses types (macros) SAV, company-scoped (Paramètres)."""
     queryset = ReponseType.objects.all()
     serializer_class = ReponseTypeSerializer
@@ -3524,7 +3529,8 @@ class ReponseTypeViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
     parameters=[
         OpenApiParameter('produit_equipement', ENTIER_ID, required=False),
     ]))
-class CompatibilitePieceViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
+class CompatibilitePieceViewSet(EcritureSansMentionMixin,
+                                JsonSeulementMixin, CompanyScopedModelViewSet):
     """CRUD du mapping pièce compatible <-> modèle d'équipement (XSAV25)."""
     queryset = CompatibilitePiece.objects.select_related(
         'produit_equipement', 'piece', 'remplace_par').all()
@@ -3565,7 +3571,8 @@ class CompatibilitePieceViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
         OpenApiParameter('statut', OpenApiTypes.STR, required=False),
         OpenApiParameter('ordering', ORDRES_PROBLEME_SCHEMA, required=False),
     ]))
-class ProblemeViewSet(JsonSeulementMixin, CompanyScopedModelViewSet):
+class ProblemeViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
+                      CompanyScopedModelViewSet):
     """NTSRV16 — CRUD des problèmes + rattachement/détachement des incidents.
 
     Un « problème » regroupe N tickets qui partagent UNE cause racine. Les

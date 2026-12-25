@@ -8,6 +8,7 @@ import datetime
 import itertools
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
@@ -15,14 +16,17 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from core.dates import aujourd_hui_local
-from apps.installations.date_de_pose import fin_de_pose
-from apps.installations.models import Installation, Intervention
+from apps.installations.date_de_pose import fin_de_pose, marquer_estampille
+from apps.installations.models import Installation, InstallationActivity, Intervention
+from apps.installations.planification_pose import _ecrire_chantier, planifier_pose
 from apps.installations.retard_chantier import retard_du_chantier
 from apps.installations.selectors_lot import chantiers_en_retard_qs
+from apps.installations.services import appliquer_replanification_masse, replanifier
 
 User = get_user_model()
 _seq = itertools.count(1)
 BASE = '/api/django/installations/chantiers/'
+INTERVENTIONS = '/api/django/installations/interventions/'
 CONTRATS = Path(__file__).resolve().parent / 'contract_samples'
 J = datetime.date(2026, 12, 18)
 
@@ -88,12 +92,12 @@ class RetardServiTests(TestCase):
         n = next(_seq)
         self.company, _ = Company.objects.get_or_create(
             slug=f'acht1000-co-{n}', defaults={'nom': f'ACHT1000 Co {n}'})
-        user = User.objects.create_user(
+        self.user = User.objects.create_user(
             username=f'acht1000-{n}', password='x', company=self.company,
             role_legacy='responsable')
         self.api = APIClient()
         self.api.credentials(
-            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
         self.inst = Installation.objects.create(
             company=self.company, reference=f'CHT-ACHT1000-{n}',
             statut=Installation.Statut.PLANIFIE,
@@ -137,22 +141,138 @@ class RetardServiTests(TestCase):
             date_pose_prevue=jour + datetime.timedelta(days=debut),
             date_pose_fin_prevue=None if fin is None else jour + datetime.timedelta(days=fin))
 
-    def test_pose_replanifiee_plus_tard_pas_en_retard(self):
-        """N3 (Kasbah) — ROUGE sur 78e4f5c : prévue J−6..J−3, une pose faite à
-        J−5 puis replanifiée à J+2 et J+3 ⇒ « en retard de 3 jours » alors
-        que la pose qui fait foi est à venir. Attendu : pas en retard, et la
-        fin de pose (frise « Installé prévu », NEUF-6) est le DERNIER jour."""
-        inst = self._cree(-6, -3)
-        self._pose(inst, -5, 2, 3)
-        self._pose(inst, 9, annulee=True)
+    def _retards_requete(self):
+        """``{pk: jours}`` lu par la requête du cockpit."""
         jour = aujourd_hui_local()
+        return {i.pk: (jour - i.fin_prevue_retard).days
+                for i in chantiers_en_retard_qs(self.company, jour)}
+
+    def test_fin_saisie_depassee_en_retard_malgre_une_pose_a_venir(self):
+        """D-CHL5-6 (Kasbah) — fin prévue saisie à J−2, poses à J−4, J−3 et
+        une journée encore à venir (J+3, ou aujourd'hui même) : en retard de 2
+        jours, par la règle, la requête et la fiche. Échoue sans la
+        correction : la pose à venir effaçait le retard. La fin de pose de la
+        frise (« Installé prévu », NEUF-6) reste le DERNIER jour planifié."""
+        jour = aujourd_hui_local()
+        attendu = {'en_retard': True, 'jours': 2}
+        for reste in (3, 0):
+            with self.subTest(pose_a_venir=reste):
+                inst = self._cree(-4, -2)
+                self._pose(inst, -4, -3, reste)
+                self._pose(inst, 9, annulee=True)
+                self.assertEqual(retard_du_chantier(inst, jour), attendu)
+                self.assertEqual(self._retards_requete().get(inst.pk), 2)
+                r = self.api.get(f'{BASE}{inst.id}/')
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual(r.data['retard'], attendu)
+                derniere = jour + datetime.timedelta(days=reste)
+                self.assertEqual(fin_de_pose(inst, derniere), derniere)
+
+    def test_pose_reportee_fin_effacee_pas_en_retard(self):
+        """Le cas inverse : un vrai report (``planification_pose``) efface la
+        fin devenue antérieure au nouveau début ; plus de fin dépassée, donc
+        aucun retard, même après une journée de pose passée. Échoue si la
+        fin n'est plus effacée ou si la règle lit la première pose."""
+        jour = aujourd_hui_local()
+        inst = self._cree(-6, -3)
+        self._pose(inst, -5)
+        self.assertEqual(retard_du_chantier(inst, jour), {'en_retard': True, 'jours': 3})
+        _ecrire_chantier(inst, self.user, jour + datetime.timedelta(days=2), None, None)
+        self._pose(inst, 2)
+        inst.refresh_from_db()
+        self.assertIsNone(inst.date_pose_fin_prevue)
         self.assertEqual(retard_du_chantier(inst, jour), {'en_retard': False, 'jours': None})
-        self.assertEqual(fin_de_pose(inst, jour + datetime.timedelta(days=2)),
-                         jour + datetime.timedelta(days=3))
-        self.assertNotIn(inst.pk, set(chantiers_en_retard_qs(self.company, jour)
-                                      .values_list('pk', flat=True)))
-        r = self.api.get(f'{BASE}{inst.id}/')
-        self.assertEqual(r.data['retard'], {'en_retard': False, 'jours': None})
+        self.assertNotIn(inst.pk, self._retards_requete())
+
+    def _par_service(self, iv, cible):
+        self.assertTrue(replanifier(iv, cible, 'Client absent', self.user))
+
+    def _par_rendez_vous(self, iv, cible):
+        r = self.api.post(f'{INTERVENTIONS}{iv.pk}/confirmer-rdv/',
+                          {'date_prevue': str(cible), 'confirme': True}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
+    def _par_masse(self, iv, cible):
+        """Le créneau proposé dépend des jours ouvrés : il est fixé ici, tout
+        le reste (application, service de report) est le vrai chemin."""
+        propositions = {'propositions': [{
+            'intervention_id': iv.pk,
+            'proposition': {'technicien_id': self.user.pk, 'date': str(cible)}}]}
+        with patch('apps.installations.services.previsualiser_replanification_masse',
+                   return_value=propositions):
+            r = appliquer_replanification_masse(
+                self.company, jour=iv.date_prevue, motif='Pluie', user=self.user)
+        self.assertEqual([d['intervention_id'] for d in r['deplacees']], [iv.pk])
+
+    def _par_fiche(self, iv, cible):
+        r = self.api.patch(f'{INTERVENTIONS}{iv.pk}/', {'date_prevue': str(cible)}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
+    def _par_agenda(self, iv, cible):
+        r = self.api.post('/api/django/reporting/calendar/reschedule/',
+                          {'type': 'intervention', 'id': iv.pk, 'date': str(cible)}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
+    def _par_planifier_la_pose(self, iv, cible):
+        planifier_pose(iv.installation, self.user, date_pose=cible)
+
+    def test_pose_deplacee_par_tout_chemin_efface_la_fin_depassee(self):
+        """D-CHL5-6 — fin saisie à J−3, pose de J−4 déplacée à J+2 : plus aucun
+        retard, quel que soit le chemin, et le fil du chantier dit une seule
+        fois la fin retirée. Sans la correction, les cinq premiers chemins
+        échouent (la fin restait à J−3 : « 3 jours de retard ») ; « planifier
+        la pose » effaçait déjà la fin, mais sans rien écrire au fil."""
+        jour = aujourd_hui_local()
+        cible = jour + datetime.timedelta(days=2)
+        chemins = {
+            'service de report': self._par_service,
+            'rendez-vous': self._par_rendez_vous,
+            'masse': self._par_masse,
+            'fiche (PATCH)': self._par_fiche,
+            'agenda': self._par_agenda,
+            'planifier la pose': self._par_planifier_la_pose,
+        }
+        for nom, deplacer in chemins.items():
+            with self.subTest(chemin=nom):
+                inst = self._cree(-5, -3)
+                self._pose(inst, -4)
+                iv = Intervention.objects.get(installation=inst)
+                self.assertEqual(retard_du_chantier(inst, jour), {'en_retard': True, 'jours': 3})
+                deplacer(iv, cible)
+                iv.refresh_from_db()
+                self.assertEqual(iv.date_prevue, cible)
+                inst = Installation.objects.get(pk=inst.pk)
+                self.assertIsNone(inst.date_pose_fin_prevue)
+                self.assertEqual(retard_du_chantier(inst, jour),
+                                 {'en_retard': False, 'jours': None})
+                self.assertNotIn(inst.pk, self._retards_requete())
+                self.assertEqual(InstallationActivity.objects.filter(
+                    installation=inst, body__startswith='Fin de pose prévue le').count(), 1)
+
+    def test_journee_ajoutee_ou_datee_apres_la_fin_garde_le_retard(self):
+        """Kasbah — une journée AJOUTÉE à J+3 après une fin saisie à J−2, puis
+        glissée à J+4, ou une pose sans date datée à J+3, ne reporte rien : 2
+        jours de retard. Vert avant la correction ; échoue si toute écriture
+        d'une pose future effaçait la fin."""
+        jour = aujourd_hui_local()
+        attendu = {'en_retard': True, 'jours': 2}
+        inst = self._cree(-4, -2)
+        self._pose(inst, -4, -3, 3)
+        ajoutee = Intervention.objects.get(installation=inst, date_prevue__gt=jour)
+        sans_date = Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose')
+
+        def verifie(etape):
+            with self.subTest(etape=etape):
+                relu = Installation.objects.get(pk=inst.pk)
+                self.assertEqual(retard_du_chantier(relu, jour), attendu)
+                self.assertEqual(self._retards_requete().get(inst.pk), 2)
+
+        verifie('journée ajoutée')
+        self._par_service(ajoutee, jour + datetime.timedelta(days=4))
+        verifie('journée ajoutée puis glissée')
+        self._par_service(sans_date, jour + datetime.timedelta(days=3))
+        verifie('pose datée pour la première fois')
 
     def test_requete_et_regle_disent_le_meme_retard(self):
         """ACHT1992 — la requête du cockpit et la règle ligne à ligne donnent
@@ -163,17 +283,29 @@ class RetardServiTests(TestCase):
         sans_pose = self._cree(-8, -2)        # sans pose : fin prévue, 2 jours
         fin_avant = self._cree(-6, -9)        # fin prévue avant la date : 6 jours
         a_venir = self._cree(-6, -3)
-        self._pose(a_venir, -5, 1)            # une pose à venir : pas en retard
+        self._pose(a_venir, -5, 1)            # fin saisie dépassée : 3 jours
+        kasbah = self._cree(-4, -2)
+        self._pose(kasbah, -4, -3, 3)         # fin saisie dépassée : 2 jours
+        debordee = self._cree(-6, -4)
+        self._pose(debordee, -6, -1)          # pose après la fin saisie : 4 jours
+        sans_fin = self._cree(-6)
+        self._pose(sans_fin, -5, 1)           # sans fin, pose à venir : pas en retard
         tardive = self._cree(-6, 4)
         self._pose(tardive, -5)               # fin prévue à venir : pas en retard
-        chantiers = [self.inst, passee, sans_pose, fin_avant, a_venir, tardive]
-        qs = {i.pk: (jour - i.fin_prevue_retard).days
-              for i in chantiers_en_retard_qs(self.company, jour)}
+        estampille = self._cree(-1, -3)       # date du clic, pas une saisie : 3 jours
+        marquer_estampille(estampille)
+        estampille.save(update_fields=['custom_data'])
+        sans_date = self._cree(-1, -5)        # fin seule : 5 jours
+        sans_date.date_pose_prevue = None
+        sans_date.save(update_fields=['date_pose_prevue'])
         regle = {}
-        for inst in chantiers:
+        for inst in (self.inst, passee, sans_pose, fin_avant, a_venir, kasbah, debordee,
+                     sans_fin, tardive, estampille, sans_date):
             r = retard_du_chantier(inst, jour)
             if r['en_retard']:
                 regle[inst.pk] = r['jours']
-        self.assertEqual(qs, regle)
-        self.assertEqual(regle, {self.inst.pk: 3, passee.pk: 4, sans_pose.pk: 2,
-                                 fin_avant.pk: 6})
+        self.assertEqual(self._retards_requete(), regle)
+        self.assertEqual(regle, {
+            self.inst.pk: 3, passee.pk: 4, sans_pose.pk: 2, fin_avant.pk: 6,
+            a_venir.pk: 3, kasbah.pk: 2, debordee.pk: 4, estampille.pk: 3,
+            sans_date.pk: 5})

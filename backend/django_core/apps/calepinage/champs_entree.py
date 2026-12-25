@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL, MOTIF_SANS_NUL
 
-__all__ = ['corps_entree_resserre', 'refuser_caractere_interdit',
+__all__ = ['corps_entree_resserre', 'refuser_caractere_interdit', 'valider_nombres_saisis',
            'REGLE_TEMPERATURES']
 
 #: Identifiant de produit : entier de clé primaire, ou ``null`` (efface la
@@ -38,6 +38,33 @@ REGLE_TEMPERATURES = {'anyOf': [
 
 _VIDE_OBJET = {'type': 'object', 'maxProperties': 0}
 _VIDE_LISTE = {'type': 'array', 'maxItems': 0}
+
+
+#: Une liaison saisie (``dc_m`` / ``ac_m``) au-delà est refusée ; lue aussi par le devis.
+LONGUEUR_LIAISON_MAX_M = 1000
+
+
+def valider_nombres_saisis(postee, nombres):
+    """ACAL150 — chaque nombre POSTÉ de l'entrée Électrique est lisible et dans sa plage, sinon le champ est nommé.
+    ``nombres`` : ``(clé, libellé, strictement positif, entier)``. Une liaison (``dc_m`` / ``ac_m``) au-delà de
+    :data:`LONGUEUR_LIAISON_MAX_M` est refusée : rangée, elle ne serait comptée nulle part."""
+    from .services.electrique import EntreeInvalide, _fini, _nombre
+
+    for cle, libelle, strict, entiere in nombres:
+        brut = postee.get(cle)
+        if brut in (None, ''):
+            continue
+        valeur = _nombre(brut)
+        if (not _fini(valeur) or valeur < 0 or (strict and valeur <= 0)
+                or (entiere and valeur != int(valeur))):
+            raise EntreeInvalide(
+                "%s illisible ou hors plage (« %s ») : saisissez un nombre %s%s, ou laissez le champ vide." % (
+                    libelle, brut, 'strictement positif' if strict else 'positif ou nul',
+                    ' entier' if entiere else ''), champ=cle)
+        if cle in ('dc_m', 'ac_m') and valeur > LONGUEUR_LIAISON_MAX_M:
+            raise EntreeInvalide(
+                '%s : 1 000 m au plus (« %s »). Vérifiez la longueur saisie, ou laissez le champ vide.' % (
+                    libelle, ('%.2f' % valeur).rstrip('0').rstrip('.').replace('.', ',')), champ=cle)
 
 
 def _positif(maximum, *, strict=False):
@@ -168,8 +195,8 @@ def corps_entree_resserre():
         'optimiseur_produit': _ID_PRODUIT,
         'temperature_min_c': _TEMP_MIN,
         'temperature_max_c': _TEMP_MAX,
-        'dc_m': _positif(1000),
-        'ac_m': _positif(1000),
+        'dc_m': _positif(LONGUEUR_LIAISON_MAX_M),
+        'ac_m': _positif(LONGUEUR_LIAISON_MAX_M),
         # Le cheminement par pan se juge sur le document : le schéma n'annonce
         # que l'objet vide (aucun pan à vérifier).
         'cheminement': _VIDE_OBJET,

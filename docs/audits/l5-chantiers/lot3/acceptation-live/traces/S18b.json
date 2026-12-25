@@ -1,0 +1,44 @@
+{
+ "profil": "rev_responsable",
+ "parcours": "S18b",
+ "debut": "2026-12-25T02:42:22.424Z",
+ "connexion_ms": 3261,
+ "gestes": [
+  {
+   "nom": "pose de 70 : 27 vers 28, réponse périmée",
+   "vu": {
+    "iv": 8,
+    "patch": 200,
+    "avant": "{\"installation\":70,\"etat\":\"confirmee\",\"date\":\"2026-12-27\",\"confirmee_le\":\"2026-12-25T02:32:11.560160+00:00\",\"canal\":\"lien_client\",\"par\":\"le client\",\"date_proposee\":null,\"proposee_le\":null,\"tache\":null,\"peut_confirmer\":true}",
+    "apres": "{\"installation\":70,\"etat\":\"a_confirmer\",\"date\":\"2026-12-28\",\"confirmee_le\":null,\"canal\":null,\"par\":null,\"date_proposee\":null,\"proposee_le\":null,\"tache\":null,\"peut_confirmer\":true}",
+    "fiche": "iel · 6,96 kWc | CHT-202612-0002 | à surveiller : | Pose mar. 29 déc., client à confirmer | à surveiller : | Dossier réseau à renseigner | Matériel complet | H | En cours | 2 | 774 000 DH à encaisser | Usine Atlas Plast | Mohammedia · 120 kWc | Industriel / Commercial | CHT-202612-0006 | tout va bien : | Pose jour 2 sur 4 · Équipe Hamza |",
+    "remise": 200,
+    "apres_remise": "{\"installation\":70,\"etat\":\"a_confirmer\",\"date\":\"2026-12-27\",\"confirmee_le\":null,\"canal\":null,\"par\":null,\"date_proposee\":null,\"proposee_le\":null,\"tache\":null,\"peut_confirmer\":true}"
+   },
+   "ms": 9740,
+   "url": "/chantiers?id=70",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Plan",
+   "dh": [
+    "200 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH"
+   ],
+   "capture": "S18b-01-pose-de-70-27-vers-28-réponse-périmée.png",
+   "reponses_api_lues": 44,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "montant @ /installations/chantiers/70/argent/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/"
+ ],
+ "fin": "2026-12-25T02:42:32.265Z"
+}

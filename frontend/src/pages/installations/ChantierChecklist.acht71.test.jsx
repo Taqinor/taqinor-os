@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { documentContrat } from '../../test/fixtures/contractSamples'
 
 const { apiChecklist } = vi.hoisted(() => ({
-  apiChecklist: { cocherChecklist: vi.fn(), getChecklist: vi.fn() },
+  apiChecklist: { cocherChecklistMuet: vi.fn(), getChecklist: vi.fn() },
 }))
 vi.mock('../preferences/prefs', () => ({
   compressPhotoForUpload: vi.fn((f) => Promise.resolve(f)),
@@ -30,6 +30,7 @@ vi.mock('../../ui', async (importActual) => {
 
 import ChantierChecklist from './ChantierChecklist'
 import { fieldOutbox } from '../../features/installations/offline/fieldOutbox'
+import { readCache } from '../../features/offlinesync/readCache'
 
 const CONTRAT = documentContrat('installations', 'field_sync_cocher_checklist')
 const [OP_SERIE, OP_SANS_SERIE] = CONTRAT.requete.ops
@@ -46,8 +47,9 @@ const rendre = () => render(
 beforeEach(async () => {
   vi.clearAllMocks()
   await fieldOutbox.clear()
+  await readCache.vider()
   // Coupure réseau : pas de `response` sur l'erreur.
-  apiChecklist.cocherChecklist.mockRejectedValue(new Error('Network Error'))
+  apiChecklist.cocherChecklistMuet.mockRejectedValue(new Error('Network Error'))
 })
 afterEach(() => cleanup())
 
@@ -97,3 +99,33 @@ function installationsApi_item(cle, libelle) {
     data: { items: [item(cle, libelle, false)], completion: 0 },
   })
 }
+
+describe('ChantierChecklist — verdict P4 n°1 (G2)', () => {
+  it('sans réseau, la copie gardée s’ouvre avec les coches en attente', async () => {
+    const items = ['a', 'b', 'c', 'd'].map((c, i) => ({ ...item(c, `Point ${c}`, false), id: i, fait: i === 0 }))
+    apiChecklist.getChecklist.mockResolvedValueOnce({ data: { items, completion: 25 } })
+    const user = userEvent.setup()
+    const { unmount } = rendre()
+    await user.click(await screen.findByRole('checkbox', { name: 'Point b' }))
+    await waitFor(async () => expect(await fieldOutbox.count()).toBe(1))
+    expect(await screen.findByText(/50\s?%/)).toBeInTheDocument()
+    unmount()
+
+    apiChecklist.getChecklist.mockRejectedValue(new Error('Network Error'))
+    rendre()
+    expect(await screen.findByRole('checkbox', { name: 'Point b' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Point a' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Point c' })).not.toBeChecked()
+    expect(screen.getByText(/50\s?%/)).toBeInTheDocument()
+    expect(screen.getByText(/Copie gardée sur ce téléphone à \d\d:\d\d/)).toBeInTheDocument()
+    expect(screen.queryByText(/Checklist indisponible/)).not.toBeInTheDocument()
+  })
+
+  it('un refus du serveur n’ouvre pas la copie', async () => {
+    await readCache.put('checklist', 88, { items: [item('a', 'Point a', false)], completion: 0 })
+    apiChecklist.getChecklist.mockRejectedValue({ response: { status: 403 } })
+    rendre()
+    expect(await screen.findByText(/Checklist indisponible/)).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+})

@@ -23,6 +23,10 @@ import { createScene3d, GAIN_TEINTE_PANNEAU, srgbVersLineaire } from './scene3d'
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
+import { JSDOM } from 'jsdom'; // ACAL1839
+import { DEG2M } from './constants'; // ACAL1839
+import { TEINTES_PRESENTATION } from './jeuPresentation'; // ACAL1839
+import { poserPresentation, CALQUES_EDITION } from './presentationCarte'; // ACAL1839
 import type { LngLat } from '../../lib/roof'; // ACAL1944
 import {
   ID_CALQUE_ELECTRIQUE,
@@ -47,7 +51,9 @@ import { serialiserDocumentAtelier, appliquerHydratationAuCtx, type EtatSerialis
 import { hydrateFromDevis, type SerializedLayout } from './prefill'; // ACAL26
 import { uniformSetbacks } from '../../lib/roofPro2'; // ACAL26
 import { type Ctx } from './context'; // ACAL26
-import { racineDepot } from './harnaisAtelier';
+import { racineDepot, accrocherScene } from './harnaisAtelier';
+import { buildAffectationColoring, lireCouleurServie } from './scene3d'; // lot 69
+import { registreAtelier } from './numerotation'; // lot 69
 
 // ───────────────────────────────────────────── l'échantillon de contrat committé
 
@@ -1235,7 +1241,7 @@ describe('ACAL1984 — « chaque panneau » : la carte d’accès teinte aussi l
     const verre = () => (groupe.parent!.children
       .find((m) => (m as THREE.InstancedMesh).isInstancedMesh === true && !!(m as THREE.InstancedMesh).instanceColor) as THREE.InstancedMesh)
       .material as THREE.MeshStandardMaterial[];
-    return { scene, teintes, o, verre: () => verre()[4].color.getHex() };
+    return { scene, ctx, groupe, teintes, o, verre: () => verre()[4].color.getHex() };
   }
   const gris = { r: 0.5, g: 0.5, b: 0.5 };
   const carte = Object.assign(() => ({ r: 1, g: 0, b: 0 }), { pan: (id: string) => (id === 'B' ? () => gris : null) });
@@ -1267,5 +1273,92 @@ describe('ACAL1984 — « chaque panneau » : la carte d’accès teinte aussi l
     scene.appendOtherZones(o);
     scene.setSolarAccessHeatmap(carte);
     teintes().forEach((v) => expect(v).toBe(1));
+  });
+
+  // Lot 69 (ACAL1516) — toit à 2 pans (l'exemple du contrat) : les modules du 2e pan restaient noirs et sans étiquette alors
+  // que la légende disait leur chaîne bleue.
+  it('toit à 2 pans : les modules du pan voisin portent la couleur et l’étiquette de leur chaîne', () => {
+    const { exemple } = JSON.parse(readFileSync(join(racineDepot(), 'backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json'), 'utf8'));
+    registreAtelier.absorberDocument(exemple);
+    const [bleu, orange] = ['rgb(30, 144, 255)', 'rgb(255, 127, 14)'];
+    const { scene, ctx, groupe, teintes, o } = monter();
+    const [z1, z2] = exemple.zones;
+    const plan = ctx.areas[1].renderPlan!;
+    const grille = { ...plan.grid, panels: z2.geometry.panels };
+    Object.assign(ctx, {
+      activeAreaId: z1.id, activePanelCellIndex: [0, 1],
+      activePanelMesh: new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 2),
+      areas: [{ ...z1 }, { ...z2, renderPlan: { ...plan, grid: grille, pack: { ...plan.pack, best: grille } } }],
+      affectationColoration: buildAffectationColoring([
+        { module: 'z1#1', chaine: 1, mppt: 1, couleur_chaine: bleu }, { module: 'z1#2', chaine: 1, mppt: 1, couleur_chaine: bleu },
+        { module: 'z2#1', chaine: 1, mppt: 1, couleur_chaine: bleu }, { module: 'z2#2', chaine: 2, mppt: 2, couleur_chaine: orange },
+      ], 'chaine'),
+    });
+    const servies = [bleu, orange].flatMap((c) => { const { r, g, b } = lireCouleurServie(c)!; return [r, g, b].map((v) => srgbVersLineaire(v) * GAIN_TEINTE_PANNEAU); });
+    const etiquettes = () => groupe.parent!.children.flatMap((g) => g.children).map((e) => e.userData.texte).filter((t) => String(t).startsWith('Chaîne')).sort();
+    scene.appendOtherZones(o);
+    scene.rafraichirAffectation();
+    expect(teintes()).toHaveLength(6);
+    teintes().forEach((v, i) => expect(v).toBeCloseTo(servies[i], 5));
+    expect(etiquettes()).toEqual(['Chaîne 1', 'Chaîne 2']);
+    scene.setSolarAccessHeatmap(carte); // la carte d'accès allumée passe avant, éteinte les chaînes reviennent
+    scene.setSolarAccessHeatmap(null);
+    teintes().forEach((v, i) => expect(v).toBeCloseTo(servies[i], 5));
+  });
+});
+
+// ACAL1839 (preuves 76) — page « Montrer au client » : sur un 2e pan les panneaux flottaient, les obstacles restaient en
+// boîtes rouges et les zones/empreintes d'édition restaient dessinées.
+describe('ACAL1839 — vue client : le 2e pan est posé sur son plan, sans rouge ni calque d’édition', () => {
+  const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const oA: [number, number] = [-7.6, 33.5];
+  const oB: [number, number] = [-7.6, 33.5 + 12 / DEG2M]; // 12 m au nord : le décalage suit la ligne de pente
+  const carre = (o: [number, number]): [number, number][] => [o, [o[0] + 1e-4, o[1]], [o[0] + 1e-4, o[1] + 8e-5], [o[0], o[1] + 8e-5]];
+  const vide = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.7, rowWidthM: 1.1, footprintPerPanelM2: 1.9 };
+  const posee = { ...vide, count: 1, panels: [{ cx: 4, cy: 4 }] };
+  const packDe = (o: [number, number], tiltDeg: number, grille: unknown) => ({ origin: o, ringENU: [[0, 0], [8, 0], [8, 8], [0, 8]], azimuthDeg: 180, tiltDeg, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille });
+  const planB = { pack: packDe(oB, 30, posee), grid: posee, tiltDeg: 30, family: 'south', flush: true, count: 1, obstacles: [{ id: 'ch', centerLng: oB[0] + 2e-5, centerLat: oB[1] + 2e-5, widthM: 0.6, lengthM: 0.6, heightM: 1.2 }] };
+
+  function rendre(actif: 'A' | 'B', client: boolean) {
+    const dom = new JSDOM('<!doctype html><html class=""><body></body></html>');
+    vi.stubGlobal('document', { createElement: () => faux(), documentElement: dom.window.document.documentElement, getElementById: () => null });
+    const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const zoneA = { id: 'A', roofType: 'flat', vertices: carre(oA) };
+    const zoneB = { id: 'B', roofType: 'pitched', pitchDeg: 30, facingAzimuthDeg: 180, vertices: carre(oB), renderPlan: actif === 'A' ? planB : undefined };
+    const zones = actif === 'A' ? [zoneA, zoneB] : [zoneB];
+    const ctx = {
+      opts: { productionAtelier: {} }, activeAreaId: actif, areas: zones, activeArea: () => zones[0], vertices: zones[0].vertices,
+      obstacles: [], batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [],
+    } as unknown as Ctx;
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
+    const groupe = accrocherScene(scene, map as never);
+    if (client) poserPresentation(map as never, true);
+    if (actif === 'A') scene.renderScene(packDe(oA, 0, vide) as never, vide as never, 0, 'south', 0, false);
+    else scene.renderScene(planB.pack as never, posee as never, 30, 'south', 1, true);
+    const racine = groupe.parent!;
+    const objets: THREE.Mesh[] = [];
+    racine.traverse((o) => { if ((o as THREE.Mesh).isMesh) objets.push(o as THREE.Mesh); });
+    const panneaux = objets.find((m) => (m as THREE.InstancedMesh).isInstancedMesh && Array.isArray(m.material) && m.material.length === 6) as THREE.InstancedMesh;
+    const m4 = new THREE.Matrix4();
+    panneaux.getMatrixAt(0, m4);
+    const boites = objets.filter((m) => m.geometry.type === 'BoxGeometry' && !(m as THREE.InstancedMesh).isInstancedMesh && (m.geometry as THREE.BoxGeometry).parameters.depth === 1.2);
+    return { panneau: new THREE.Vector3().setFromMatrixPosition(m4), boites };
+  }
+
+  it('le panneau d’un 2e pan en pente est à la même hauteur que lorsque ce pan est seul (posé sur son plan)', () => {
+    const seul = rendre('B', false).panneau;
+    const second = rendre('A', false).panneau;
+    expect(second.y - seul.y).toBeCloseTo(12, 3);
+    expect(second.z).toBeCloseTo(seul.z, 6);
+  });
+
+  it('vue client : l’obstacle d’un 2e pan prend sa teinte de présentation, pas le rouge de travail', () => {
+    const teintes = rendre('A', true).boites.map((b) => [(b.material as THREE.MeshStandardMaterial).color.getHex(), (b.material as THREE.MeshStandardMaterial).opacity]);
+    expect(teintes).toEqual([[TEINTES_PRESENTATION.cheminee, 1]]);
+  });
+
+  it('vue client : zones d’exclusion (trait violet) et empreintes d’obstacles sont des calques d’édition', () => {
+    for (const id of ['rp9-zones', 'rp9-zones-outline', 'rp9-obs', 'rp9-obs-outline']) expect(CALQUES_EDITION).toContain(id);
   });
 });

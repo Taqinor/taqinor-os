@@ -28,7 +28,7 @@ vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, 
 import '../../test/toitureDesignHarnessCalepinage'
 import {
   installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, rendreDevis, reinitialiserBoot, reinitialiserBootMinimal,
-  LAYOUT, snapshot, apiBuilder, serializeLayout,
+  LAYOUT, snapshot, apiBuilder, serializeLayout, detailAvecUnPan,
 } from '../../test/toitureDesignHarness'
 import ventesApi from '../../api/ventesApi'
 import calepinageApi from '../../api/calepinageApi'
@@ -210,7 +210,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       { data: { inchange: true, version: null } })
     calepinageApi.calepinages.genererDevis.mockResolvedValue(
       { data: { devis: 43, reference: 'DEV-2611-0043', deduplique: false } })
-    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    calepinageApi.calepinages.get.mockResolvedValue(detailAvecUnPan())
     rendreCalepinage(CTX.calepinage.id, '?onglet=documents')
     await screen.findByTestId('cal-generer-devis', {}, { timeout: 15_000 })
     await waitFor(() => expect(screen.getByTestId('cal-generer-devis')).toBeEnabled())
@@ -256,7 +256,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       { data: { inchange: true, version: null } })
     calepinageApi.calepinages.genererDevis.mockResolvedValue(
       { data: { devis: 43, reference: 'DEV-2611-0043', deduplique: false } })
-    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    calepinageApi.calepinages.get.mockResolvedValue(detailAvecUnPan())
 
     rendreCalepinage(CTX.calepinage.id, '?onglet=documents')
     await screen.findByTestId('cal-generer-devis', {}, { timeout: 15_000 })
@@ -274,7 +274,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       { data: { inchange: true, version: null } })
     let terminer
     calepinageApi.calepinages.genererDevis.mockImplementation(() => new Promise((r) => { terminer = r })) // ~22 s en vrai
-    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    calepinageApi.calepinages.get.mockResolvedValue(detailAvecUnPan())
 
     rendreCalepinage(CTX.calepinage.id, '?onglet=panneaux')
     const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })
@@ -302,7 +302,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
       { data: { inchange: true, version: null } })
     calepinageApi.calepinages.genererDevis.mockResolvedValue({ data: { devis: 43, reference: 'DEV-2611-0043', deduplique: false } })
-    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    calepinageApi.calepinages.get.mockResolvedValue(detailAvecUnPan())
 
     rendreCalepinage(CTX.calepinage.id, '?onglet=panneaux')
     const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })

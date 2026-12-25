@@ -103,6 +103,50 @@ class NTSRV28FicheTicketPdfTest(TestCase):
     def _url(self, pk=None):
         return f'/api/django/sav/tickets/{pk or self.ticket.pk}/fiche-pdf/'
 
+    def _html_par_la_route(self, chemin, user):
+        """HTML du PDF servi à ``user`` par la route ``chemin`` du ticket."""
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        with patch('apps.sav.pdf._html_to_pdf') as mock_pdf:
+            mock_pdf.return_value = b'%PDF-fake'
+            rep = api.get(f'/api/django/sav/tickets/{self.ticket.pk}/{chemin}/')
+            self.assertEqual(rep.status_code, 200, chemin)
+            return mock_pdf.call_args[0][0]
+
+    def test_p47_01_pdf_du_ticket_sans_montant_pour_le_technicien(self, _dl):
+        """P47-01 — « Rapport d'intervention » et ``fiche-pdf`` téléchargés par
+        un profil sans le droit des montants : description, compte rendu et
+        journal passent par le point de masque de l'écran (l'expression part,
+        la phrase reste) ; le responsable lit tout."""
+        from apps.roles.models import Role
+        from core import texte_libre
+        texte = 'Onduleur à refixer.\n900 DH facturés, reste 4 500 à encaisser.'
+        tech = User.objects.create_user(
+            username='ntsrv28_tech', password='x', company=self.company,
+            role=Role.objects.create(company=self.company, nom='Technicien',
+                                     permissions=['sav_voir']))
+        Ticket.objects.filter(pk=self.ticket.pk).update(
+            description=texte, technicien_responsable=tech)
+        type(self.intervention).objects.filter(pk=self.intervention.pk).update(
+            compte_rendu=texte)
+        TicketActivity.objects.create(
+            company=self.company, ticket=self.ticket,
+            kind=TicketActivity.Kind.NOTE, user=self.user, body=texte)
+        for chemin in ('rapport-pdf', 'fiche-pdf'):
+            lu = self._html_par_la_route(chemin, tech)
+            self.assertNotIn('900 DH', lu, chemin)
+            self.assertNotIn('4 500', lu, chemin)
+            self.assertIn('Onduleur à refixer', lu, chemin)
+            # Rapport remis au client : jamais la mention interne ; fiche
+            # interne : la mention, comme à l'écran.
+            self.assertEqual(texte_libre.MENTION in lu, chemin == 'fiche-pdf', chemin)
+            # CHOIX (24/12) : le rapport remis au CLIENT ne porte aucun montant
+            # écrit, quel que soit le profil qui l'imprime ; la fiche interne
+            # reste entière pour qui a le droit.
+            entier = self._html_par_la_route(chemin, self.user)
+            self.assertEqual('900 DH' in entier, chemin == 'fiche-pdf', chemin)
+            self.assertEqual('4 500' in entier, chemin == 'fiche-pdf', chemin)
+
     def _html(self):
         """Rend la fiche en interceptant la conversion PDF → HTML brut."""
         with patch('apps.sav.pdf._html_to_pdf') as mock_pdf:

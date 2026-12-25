@@ -176,6 +176,46 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
       expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
     })
 
+    it('rien d’écrit et le devis relu n’est toujours pas à jour : l’aperçu s’ouvre, jamais « déjà cette conception »', async () => {
+      servirContrat('exemple_a_rejouer')
+      calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: true } })
+      calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: exempleContrat(APP, 'calepinage_apercu_resync') })
+      const onResynchronise = vi.fn()
+
+      rendreStatut('brouillon', { onResynchronise })
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Resynchroniser' }))
+      expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument()
+      expect(screen.queryByText(/Rien n’a été réécrit/)).toBeNull()
+      expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
+      expect(onResynchronise).not.toHaveBeenCalled()
+    })
+
+    it('rien d’écrit, pas à jour, et rien à montrer à l’aperçu : l’écran ne dit pas que le devis est à jour', async () => {
+      servirContrat('exemple_a_rejouer')
+      calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: true } })
+      calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { inchange: true } })
+
+      rendreStatut('brouillon')
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Resynchroniser' }))
+      expect(await screen.findByText(/La resynchronisation n’a pas abouti/)).toBeInTheDocument()
+      expect(screen.queryByText(/Rien n’a été réécrit/)).toBeNull()
+    })
+
+    it('rien d’écrit et le devis relu est à jour : l’écran le dit, sans aperçu', async () => {
+      ventesApi.getDevisById
+        .mockResolvedValueOnce(reponseContrat(APP, NOM, 'exemple_a_rejouer'))
+        .mockResolvedValue(reponseContrat(APP, NOM, 'exemple'))
+      calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: true } })
+
+      rendreStatut('brouillon')
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Resynchroniser' }))
+      expect(await screen.findByText(/Rien n’a été réécrit/)).toBeInTheDocument()
+      expect(calepinageApi.calepinages.apercuResync).not.toHaveBeenCalled()
+    })
+
     it('lot53_bandeau_garde_la_selection_de_surfaces_du_devis', async () => {
       const attendu = bloc('exemple_a_rejouer')
       ventesApi.getDevisById.mockResolvedValue({
@@ -404,6 +444,19 @@ describe('useVersion2AConfirmer — délai dépassé à la création de la versi
       1 + 1 + DUREE_RELECTURE_VERSION_MS / INTERVALLE_RELECTURE_VERSION_MS)
     expect(result.current.etat.creee).toBeUndefined()
     expect(result.current.etat.refus).toBe(MESSAGE_VERSION_NON_CONFIRMEE)
+  })
+
+  it('écran quitté pendant la relecture : le serveur n’est plus relu', async () => {
+    const vue = await hookAnnonce(vi.fn())
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(delaiDepasse())
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: contratResync('exemple') })
+    let envoi
+    await act(async () => { envoi = vue.result.current.confirmer(); await vi.advanceTimersByTimeAsync(0) })
+    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(2) // l'annonce, puis la relecture immédiate
+    vue.unmount()
+    await vi.runAllTimersAsync()
+    await envoi
+    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(2)
   })
 
   it('ACAL2146 — version 3 restée sans réponse : le message et l’attente nomment la version 3', async () => {
