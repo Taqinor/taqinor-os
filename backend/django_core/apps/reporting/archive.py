@@ -23,11 +23,13 @@ from authentication.permissions import IsResponsableOrAdmin
 from .gardes_lecture import lecture_source  # ADRG70
 from .services import borner_portee  # ALEC22 — portée du rôle
 from core.scoping import scope_client_queryset
-from apps.roles.permissions import DroitDeLaGrille  # ASEC50
+from apps.roles.permissions import DroitDeLaGrille, IsInternalWriterOrPortalClientOwner  # ASEC50
 from apps.crm.models import Client
 from apps.documents.selectors import motif_du_refus
+from apps.ventes.gardes_lecture import LectureVentesHorsPortail
 from apps.ventes.models import Devis, Facture, Avoir, BonCommande
 from apps.installations.models import Installation
+from apps.installations.selectors_portee import chantiers_du_compte
 from apps.records.xlsx import build_xlsx_response
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -47,6 +49,15 @@ TYPE_LABELS = {
 }
 
 
+# D4 — les gardes de la route qui OUVRE chaque document de vente ; un test sans
+# base les compare à celles que la route applique vraiment.
+GARDES_OUVERTURE = {
+    'devis': (IsInternalWriterOrPortalClientOwner, LectureVentesHorsPortail),
+    'facture': (IsResponsableOrAdmin, DroitDeLaGrille('ventes_pdf')),
+    'avoir': (IsResponsableOrAdmin, DroitDeLaGrille('ventes_pdf')),
+}
+
+
 def _co(user):
     """Kwargs de filtre société, ou None si accès refusé."""
     if user.company_id:
@@ -56,11 +67,13 @@ def _co(user):
     return None
 
 
-def _doc(type_, label, reference, dt, url):
+def _doc(type_, label, reference, dt, url, peut_ouvrir=True):
     """Forme une entrée de document typée pour l'archive.
 
     ``has_pdf`` (L863) indique explicitement si un PDF téléchargeable existe —
     le front affiche « Pas de PDF » plutôt qu'une affordance morte quand non.
+    ``peut_ouvrir`` (D4) dit si CE compte peut l'ouvrir : « Aperçu » n'est
+    offert que sur un document que sa route rendrait.
     """
     return {
         'type': type_,
@@ -69,6 +82,7 @@ def _doc(type_, label, reference, dt, url):
         'date': dt.isoformat() if dt else None,
         'download_url': url,
         'has_pdf': bool(url),
+        'peut_ouvrir': bool(url) and peut_ouvrir,
     }
 
 
@@ -103,29 +117,41 @@ def _xlsx_export(docs, filename):
         filename, headers, rows, sheet_title='Documents')
 
 
-def _devis_docs(devis_qs):
+def _ouvrables(request, type_, qs):
+    """Ids de ``qs`` que la route du document rendrait à ce compte : ses gardes,
+    puis sa portée (auteur ; pour un devis, aussi le responsable du lead)."""
+    if not all(garde().has_permission(request, None) for garde in GARDES_OUVERTURE[type_]):
+        return frozenset()
+    sorte = 'devis' if type_ == 'devis' else 'factures'
+    return frozenset(borner_portee(qs, request.user, sorte).values_list('id', flat=True))
+
+
+def _devis_docs(devis_qs, request):
+    ouvrables = _ouvrables(request, 'devis', devis_qs)
     return [
         _doc('devis', 'Devis', d.reference,
              getattr(d, 'date_creation', None),
-             f'/api/django/ventes/devis/{d.id}/proposal/')
+             f'/api/django/ventes/devis/{d.id}/proposal/', d.id in ouvrables)
         for d in devis_qs
     ]
 
 
-def _facture_docs(facture_qs):
+def _facture_docs(facture_qs, request):
+    ouvrables = _ouvrables(request, 'facture', facture_qs)
     return [
         _doc('facture', 'Facture', f.reference,
              getattr(f, 'date_emission', None),
-             f'/api/django/ventes/factures/{f.id}/telecharger-pdf/')
+             f'/api/django/ventes/factures/{f.id}/telecharger-pdf/', f.id in ouvrables)
         for f in facture_qs
     ]
 
 
-def _avoir_docs(avoir_qs):
+def _avoir_docs(avoir_qs, request):
+    ouvrables = _ouvrables(request, 'avoir', avoir_qs)
     return [
         _doc('avoir', 'Avoir', a.reference,
              getattr(a, 'date_emission', None),
-             f'/api/django/ventes/avoirs/{a.id}/telecharger-pdf/')
+             f'/api/django/ventes/avoirs/{a.id}/telecharger-pdf/', a.id in ouvrables)
         for a in avoir_qs
     ]
 
@@ -190,12 +216,12 @@ def archive_client(request, pk):
         return Response({'detail': 'Client introuvable.'}, status=404)
 
     docs = []
-    docs += _devis_docs(borner_portee(Devis.objects.filter(**co, client_id=client.id), request.user, 'devis'))
-    docs += _facture_docs(borner_portee(Facture.objects.filter(**co, client_id=client.id), request.user, 'factures'))
-    docs += _avoir_docs(Avoir.objects.filter(**co, client_id=client.id))
+    docs += _devis_docs(borner_portee(Devis.objects.filter(**co, client_id=client.id), request.user, 'devis'), request)
+    docs += _facture_docs(borner_portee(Facture.objects.filter(**co, client_id=client.id), request.user, 'factures'), request)
+    docs += _avoir_docs(Avoir.objects.filter(**co, client_id=client.id), request)
     docs += _bon_commande_docs(
         BonCommande.objects.filter(**co, client_id=client.id))
-    for inst in borner_portee(Installation.objects.filter(**co, client_id=client.id), request.user, 'chantiers'):
+    for inst in chantiers_du_compte(Installation.objects.filter(**co, client_id=client.id), request.user):
         docs += _chantier_post_sale_docs(inst)
 
     docs = _apply_filters(docs, request)
@@ -231,15 +257,17 @@ def archive_chantier(request, pk):
         return Response({'detail': 'Accès refusé.'}, status=403)
 
     try:
-        inst = borner_portee(Installation.objects.select_related('client'), request.user, 'chantiers').get(pk=pk, **co)
+        # D3 — la portée de la fiche du chantier : qui l'ouvre lit son archive.
+        inst = chantiers_du_compte(
+            Installation.objects.filter(**co).select_related('client'), request.user).get(pk=pk)
     except Installation.DoesNotExist:
         return Response({'detail': 'Chantier introuvable.'}, status=404)
 
     docs = []
     if inst.devis_id:
-        docs += _devis_docs(Devis.objects.filter(**co, id=inst.devis_id))
+        docs += _devis_docs(Devis.objects.filter(**co, id=inst.devis_id), request)
         docs += _facture_docs(
-            Facture.objects.filter(**co, devis_id=inst.devis_id))
+            Facture.objects.filter(**co, devis_id=inst.devis_id), request)
     if inst.bon_commande_id:
         docs += _bon_commande_docs(
             BonCommande.objects.filter(**co, id=inst.bon_commande_id))
@@ -249,7 +277,7 @@ def archive_chantier(request, pk):
             .values_list('id', flat=True))
         if facture_ids:
             docs += _avoir_docs(
-                Avoir.objects.filter(**co, facture_id__in=facture_ids))
+                Avoir.objects.filter(**co, facture_id__in=facture_ids), request)
     docs += _chantier_post_sale_docs(inst)
 
     docs = _apply_filters(docs, request)

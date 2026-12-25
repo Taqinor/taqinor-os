@@ -299,7 +299,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     installationsApi.genererPackRemise.mockResolvedValue({ data: { pieces: [{ present: false }, { present: true }, { present: false }] } })
     fireEvent.click(screen.getByText('Générer le pack de remise'))
     await vi.waitFor(() => expect(installationsApi.genererPackRemise).toHaveBeenCalledWith(101))
-    expect(await screen.findByText(/^Pack de remise généré : 2 pièces manquent encore/)).toHaveAttribute('role', 'status')
+    expect(await screen.findByText(/^Pack de remise généré : aucune pièce obligatoire ne manque\. Il s'ouvre dans la fiche du chantier, onglet Documents, bouton « Dossier de remise »/)).toHaveAttribute('role', 'status')
     unmount()
 
     // Sans durée servie : « à renseigner », case vide (jamais un chiffre inventé) ; accès présent : une ligne cochée.
@@ -308,7 +308,7 @@ describe('ACHT1380 — Réception avec le client', () => {
       { type: 'garanties', libelle: 'Garanties matériel & production', reference: null, present: false, obligatoire: true, detail: 'Garantie non renseignée : Panneau mono 550W' },
       { type: 'monitoring', libelle: 'Accès monitoring / application', reference: 'Compte créé', present: true, obligatoire: false },
     ] } })
-    monter()
+    const { unmount: fermer } = monter()
     const seconde = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
     const lignes = [...seconde.querySelectorAll('.ch-reception__piece')]
     expect(lignes.map(sansCase)).toEqual(['Garantie des panneauxà renseigner', "Garantie de l'onduleurà renseigner", 'Garantie de poseà renseigner', "Identifiants de l'applicationfacultatifCompte créé"])
@@ -316,6 +316,17 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(seconde.querySelector('.ch-reception__detail').textContent).toBe('Garantie non renseignée : Panneau mono 550W')
     expect(seconde.querySelector('.ch-reception__identifiants')).toBeNull()
     expect(seconde.querySelector('details')).toBeNull()
+    // D5 — le message compte ce que la liste marque : trois garanties obligatoires, la même absence dans l'étape.
+    fermer()
+    preparer()
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: false, pieces: [
+      { type: 'garanties', libelle: 'Garanties matériel & production', reference: null, present: false, obligatoire: true, detail: '' },
+    ] } })
+    installationsApi.genererPackRemise.mockResolvedValue({ data: { pieces: [] } })
+    monter()
+    fireEvent.click(await screen.findByText('Générer le pack de remise'))
+    expect(await screen.findByText(/^Pack de remise généré : 3 pièces obligatoires manquent encore, marquées dans la liste ci-dessus\./)).toHaveAttribute('role', 'status')
+    expect(document.querySelector('[data-etape="documents"]').textContent).toMatch(/0 sur 3 · 3 manquent/)
   })
 
   it("réserves : celle qu'on ajoute s'affiche (relue du serveur), et « Aucune autre réserve » n'écrit rien", async () => {
