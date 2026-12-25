@@ -34,8 +34,6 @@ import hashlib
 import json
 import logging
 
-from apps.ventes.domain.compte_onduleurs import lignes_du_devis
-
 logger = logging.getLogger(__name__)
 
 __all__ = ["build_electrical_design", "conception_electrique_stockee",
@@ -308,6 +306,7 @@ def _paniers_du_devis(devis):
     """``(toutes, sans, avec, sans_servable, avec_servable)`` — le découpage
     de :func:`_option_choisie`, partagé avec le schéma électrique par option."""
     from apps.ventes import solar_classification as sc
+    from apps.ventes.domain.compte_onduleurs import lignes_du_devis
 
     toutes = lignes_du_devis(devis)
     sans, avec = [], []
@@ -1622,6 +1621,7 @@ def _lignes_de_l_option(devis, variante):
     """Les lignes de l'option par LA règle des paniers (variante, puis rôle
     stocké, puis mots-clés — ADVS5, ``utils.options.filter_lines_for_option``) :
     celle de l'argent, du PDF et de la page."""
+    from apps.ventes.domain.compte_onduleurs import lignes_du_devis
     from apps.ventes.utils.options import filter_lines_for_option
     return filter_lines_for_option(lignes_du_devis(devis), _cle_option(variante), devis=devis)
 
