@@ -81,7 +81,7 @@ describe('ChantierGateTimeline (CH6)', () => {
 
   it("appelle avancer-etape et affiche les raisons d'un 400 bloqué", async () => {
     api.avancerEtape.mockRejectedValue({
-      response: { data: { detail: 'Étape bloquée par un gate.', raisons: ['Checklist incomplète.'] } },
+      response: { data: { detail: 'Cette étape est bloquée.', raisons: ['Checklist incomplète.'] } },
     })
     render(<ChantierGateTimeline installationId={1} />)
     await waitFor(() => expect(api.getEtapesChantier).toHaveBeenCalled())
