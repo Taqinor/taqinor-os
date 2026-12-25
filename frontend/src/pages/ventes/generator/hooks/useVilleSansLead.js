@@ -77,6 +77,7 @@ export function useChampDeLaVille({
     villes: lieu?.villes,
     duClient: !editId || editDevis?.statut === 'brouillon' ? lieu?.ville_du_client : '',
     enregistree: editDevis?.saisiesSansLead?.ville,
+    figee: estParti(editId, editDevis) ? editDevis.saisiesSansLead?.villeFigee : '',
     reouverture,
     value: sansLead.ville,
     onChange: sansLead.setVille,

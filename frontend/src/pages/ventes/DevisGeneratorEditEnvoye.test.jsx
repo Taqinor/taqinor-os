@@ -152,6 +152,15 @@ describe('R11-20 — devis sans lead rouvert : « Ville » et « Phases du compt
     expect(corps.client).toBe(7)
   })
 
+  it('envoyé, ville effacée : la ville du document reste, et elle est dite', async () => {
+    ventesApi.apercuConception.mockClear()
+    ouvrir('exemple_envoye', { ...FACTURES, ...FIGEE, site: { ville: 'Agadir' } })
+    await waitFor(async () => expect(await screen.findByLabelText('Ville')).toHaveTextContent('Agadir'))
+    await userEvent.click(screen.getByRole('button', { name: 'Effacer la sélection' }))
+    expect(screen.getByText('Ville retenue pour le calcul : Agadir')).toBeTruthy()
+    expect((await apercuChiffre()).entrees.ville).toBe('Agadir')
+  })
+
   it('devis avec lead : aucun des deux champs', async () => {
     ventesApi.getDevisById.mockResolvedValue(devisRouvert('exemple_brouillon'))
     renderEdition(devisRouvert('exemple_brouillon').data.id)
