@@ -2657,3 +2657,13 @@ Non vérifié : Safari / iOS, suites complètes, réponse serveur réelle de « 
 **Suite du banc** : lane lancée sur `lot69/cloud-sur-main` = `main` + `cloud-trace-main` + `cloud-pose-en-l-corrige` (conflit à résoudre en gardant les deux comportements) + `2267b23402` (étude d'un devis envoyé non réécrite).
 
 Non vérifié : la page de proposition dans un navigateur (sonde au niveau des fonctions) ; les autres appelants du rafraîchissement (`offres_tailles`, `taille_assistant`, `resynchronisation`, `pipeline`) ; suites complètes.
+
+## CONTRE-VÉRIFIÉE AU NAVIGATEUR (Opus) : `lot69/cloud-brouillon-telephone` @ `2ff344f7a2` — **NE PEUT PAS être reprise telle quelle : un cas bloquant** (lane lancée) ; le reste tient
+
+- **Tient** : brouillon ordinaire × 0 / 1 / 2 / 3 avertissements aux 3 tailles — « Détail », « Reprendre », « Effacer », « +N alertes » ouvrent chacun leur cible, 27/27, ≥ 44 px ; lecture seule, archivé, figé, périmé, envoyé, erreur, écart de module : sains. Styles calculés : 0 différence à 820 et 1280 ; au téléphone seuls les éléments du brouillon changent. Vitest coque 250/250, `langageVisuel` **10/10** (ACAL1312 rouge sur l'assemblage : levé ici), feuille 56 inchangée à 2 202 lignes. Aucun conflit avec `cloud-banc86`.
+- **1. BLOQUANT** (`56-coque-responsive.css:2185-2196`, `BandeauBrouillon.jsx:30`) : état **« reprise écartée »** (conception enregistrée entre-temps), sans autre alerte : la phrase n'a pas de place dans la grille, « Reprendre » tombe à **22 × 146 px**, lettres empilées, recouvert par « Effacer » ; **toucher « Reprendre » ouvre « Effacer »** aux 3 tailles (une confirmation précède l'effacement). Sur l'assemblage `e364843d26` ce bouton marchait (c'est « Détail » qui était faux) : **pour ce bouton, la branche régresse**. Correctif essayé : `grid-column: 1 / -1` sur la phrase → 27/27.
+- **2. Le test changé est légitime** bandeau replié (`f635c47f60` et `066e4d4213` veulent « une rangée de gestes » : tenu partout ; carte à 360 × 640 : 238 px contre 166 à 210 sur `preuves-03`). **À TRANCHER** : une fois « +N alertes » touché, « Détail » passe sur une 2e rangée (bandeau 84 → 128 px, carte 432 → 388 à 390 × 844) ; `preuves-03` seule garde une rangée.
+- 3. Le test structurel a deux trous (reste vert avec un `grid-row` seul dans la feuille 58, ou un sélecteur sans « cal-brouillon ») et ne voit pas le cas 1. Même lane.
+- 6. Effet de bord mineur à 600 px pile (bandeau 81 → 97 px ; boutons sains).
+- Hérités de l'assemblage, hors lane, à régler : `ToitureDesign.golden` 2 rouges (`data-alerte-nom` absent de la référence) ; `Rail.usage` 6/69.
+- Non vérifié : vrai téléphone, arbre fusionné avec `cloud-banc86` au navigateur, 12 des 15 fichiers `ToitureDesign*`.
