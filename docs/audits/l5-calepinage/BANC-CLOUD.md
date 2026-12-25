@@ -2767,3 +2767,14 @@ Non vérifié : la page de proposition dans un navigateur (sonde au niveau des f
 5. À trancher : la phrase « rien n'a été rempli » est figée par `DevisGenerator.agnrFacturesLead.test.jsx` l. 200-210 (`8bd5598b33`), par accident d'après le but du test.
 6. Optionnel (apporté) : pour un lead sans facture, le message utile est perdu en panne ; après un réaperçu en 504, « Auto-remplir » refuse alors que la taille n'a pas changé.
 - Non vérifié : navigateur et moteur réels ; suites sur l'arbre fusionné. Conflit avec `restes-91` : `useCompositionEcran.js` l. 367-373 (deux ajouts indépendants, garder les deux).
+
+## `lot69/cloud-pose-en-l-corrige` @ `f085909fbe` — le panneau tourné à la main ne couche plus le plan (lane du banc ; **contre-vérification Opus lancée — le delta `eae7e793ec..f085909fbe` n'est pas reprenable avant son verdict : un test existant a été modifié et un calcul serveur de fixation change d'entrée**)
+
+**VU D'UN CLIENT** : pan portrait avec un panneau tourné à la main — plan 2D faux **40/40 → 0/40** (541 paires → 0) ; auto 8/31 → 0 ; paysage 0/33 → 0. 3D client : portrait 15 → 0, auto 4 → 0, paysage 7 → 0. **Limite inchangée : aucun lecteur ne dessine `angleDeg` — le panneau tourné apparaît droit.**
+
+- `91933d58f0` — écriture : `orientationDocument.ts::orientationEmise` écrit `panelOrientation` même avec un `angleDeg`. **Le test ACAL608 de `prefill.test.ts` figeait l'omission : adapté** (dit dans le commit) — légitimité à établir.
+- `8d2886b03c` — lecture des documents anciens : `modulesGeo.ts::positionsProuventPortrait` (portrait déduit si les modules non tournés se chevauchent en paysage et pas en portrait ; sinon repli paysage inchangé). Faux positifs à sonder.
+- `f085909fbe` — 3D client : `inferPanelPose` reçoit les cotes réelles du module.
+- Témoins sans module tourné : 124 poses libres 0 faux ; 308/308 pans portrait et 308/308 paysage identiques. Serveur (schéma + planche) 228/228 sans erreur ; **les 104 documents tournés passent, sur la planche, de croix (0 rectangle) à des rectangles**.
+- **Avoué, non exécuté** : `fixation.py` calculera désormais ces pans, modules tournés comptés dans le sens du pan — effet sur les quantités et sur un devis à mesurer.
+- Fichiers ≥ 2 000 lignes inchangés (`proposition.ts` 5 352) ; `modulesGeo.ts` 110 → 130. Verts : build, check, 118, 1 217, 145, 218, 75, 58, 12 + 80 + 89, 4 gardes.
