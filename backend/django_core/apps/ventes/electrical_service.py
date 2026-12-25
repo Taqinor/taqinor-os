@@ -34,6 +34,8 @@ import hashlib
 import json
 import logging
 
+from apps.ventes.domain.compte_onduleurs import lignes_du_devis
+
 logger = logging.getLogger(__name__)
 
 __all__ = ["build_electrical_design", "conception_electrique_stockee",
@@ -185,14 +187,6 @@ def _entier(valeur, defaut):
         return defaut
 
 
-def _lignes_du_devis(devis):
-    try:
-        return list(devis.lignes.all())
-    except Exception:      # pragma: no cover - devis non persisté
-        logger.warning("electrical_service._lignes_du_devis : erreur ignorée (mode dégradé)", exc_info=True)
-        return []
-
-
 def _blob_ligne(ligne):
     """Texte classifiable d'une ligne — désignation ET nom du produit lié.
 
@@ -315,7 +309,7 @@ def _paniers_du_devis(devis):
     de :func:`_option_choisie`, partagé avec le schéma électrique par option."""
     from apps.ventes import solar_classification as sc
 
-    toutes = _lignes_du_devis(devis)
+    toutes = lignes_du_devis(devis)
     sans, avec = [], []
     for ligne in toutes:
         variante = str(getattr(ligne, "variante", "") or "").strip().lower()
@@ -1629,7 +1623,7 @@ def _lignes_de_l_option(devis, variante):
     stocké, puis mots-clés — ADVS5, ``utils.options.filter_lines_for_option``) :
     celle de l'argent, du PDF et de la page."""
     from apps.ventes.utils.options import filter_lines_for_option
-    return filter_lines_for_option(_lignes_du_devis(devis), _cle_option(variante), devis=devis)
+    return filter_lines_for_option(lignes_du_devis(devis), _cle_option(variante), devis=devis)
 
 
 def _est_onduleur(ligne):

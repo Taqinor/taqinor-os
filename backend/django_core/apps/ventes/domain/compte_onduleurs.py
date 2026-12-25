@@ -7,7 +7,21 @@ annexe, page du client).
 """
 from __future__ import annotations
 
+import logging
+
 from apps.ventes.domain import classe_ligne
+
+# Le journal d'``electrical_service``, d'où vient la lecture des lignes.
+logger = logging.getLogger('apps.ventes.electrical_service')
+
+
+def lignes_du_devis(devis):
+    """Les lignes du devis ; ``[]`` quand il n'est pas persisté."""
+    try:
+        return list(devis.lignes.all())
+    except Exception:      # pragma: no cover - devis non persisté
+        logger.warning("electrical_service._lignes_du_devis : erreur ignorée (mode dégradé)", exc_info=True)
+        return []
 
 
 def role_au_compte(ligne):
