@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { Shield, Plus, Trash2, Network, Smartphone, Activity, KeyRound, ServerCog, FileText } from 'lucide-react'
 import identityApi from '../../api/identityApi'
 import { fetchAllPages } from '../../utils/fetchAllPages'
@@ -182,6 +183,7 @@ function PostureTab() {
 
 // ── Break-glass ───────────────────────────────────────────────────────────────
 function BreakGlassTab() {
+  const monId = useSelector((s) => s.auth?.user?.id)
   const [grants, setGrants] = useState([])
   const [userId, setUserId] = useState('')
   const [motif, setMotif] = useState('')
@@ -193,7 +195,11 @@ function BreakGlassTab() {
     .then((r) => { setGrants(asList(r.data)); setEchec(false) }).catch(() => setEchec(true)).finally(() => setLoading(false))
   useEffect(() => { load() }, [])
 
+  // D-CHL5-73 — règle serveur : `apps/identity/breakglass.py` (403 `acces_urgence_soi_meme`).
+  const pourSoi = monId != null && Number(userId) === Number(monId)
+
   const grant = async () => {
+    if (pourSoi) return
     if (!userId || !motif.trim()) { toast.error('Utilisateur et motif requis.'); return }
     try {
       await identityApi.breakGlass.grant({ user_id: userId, motif: motif.trim(), duree_minutes: Number(duree) || 60 })
@@ -230,8 +236,13 @@ function BreakGlassTab() {
             onChange={(e) => setMotif(e.target.value)} className="max-w-[220px]" />
           <Input placeholder="Durée (min)" value={duree} aria-label="Durée minutes"
             onChange={(e) => setDuree(e.target.value)} className="max-w-[110px]" />
-          <Button onClick={grant}>Octroyer</Button>
+          <Button onClick={grant} disabled={pourSoi} aria-describedby={pourSoi ? 'octroi-soi-meme' : undefined}>Octroyer</Button>
         </div>
+        {pourSoi && (
+          <p id="octroi-soi-meme" role="status" className="text-sm text-foreground">
+            Personne ne s&apos;accorde l&apos;accès d&apos;urgence à soi-même : demandez à un autre Directeur ou Administrateur de vous l&apos;accorder.
+          </p>
+        )}
       </CardContent>
     </Card>
   )

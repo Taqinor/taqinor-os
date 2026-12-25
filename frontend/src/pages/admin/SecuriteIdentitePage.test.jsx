@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { confirmerSuppression } from './confirmation.testHelpers.js'
@@ -43,7 +45,9 @@ vi.mock('../../api/parametresApi', () => ({
 import SecuriteIdentitePage from './SecuriteIdentitePage'
 
 const renderPage = () => render(
-  <ThemeProvider><ConfirmProvider><SecuriteIdentitePage /></ConfirmProvider></ThemeProvider>,
+  <Provider store={configureStore({ reducer: { auth: () => ({ user: { id: 5, username: 'admin' } }) } })}>
+    <ThemeProvider><ConfirmProvider><SecuriteIdentitePage /></ConfirmProvider></ThemeProvider>
+  </Provider>,
 )
 
 beforeEach(() => { Object.values(H).forEach((f) => f.mockClear && f.mockClear()) })
@@ -150,5 +154,23 @@ describe('WIR134 SecuriteIdentitePage', () => {
     await confirmerSuppression(user)
     await waitFor(() => expect(H.ipRemove).toHaveBeenCalledWith(4))
     H.ipList.mockImplementation(() => Promise.resolve({ data: [] }))
+  })
+
+  it('D-CHL5-73 — accès d’urgence à soi-même : bouton éteint et raison dite ; à un autre : accordé', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('tab', { name: /Break-glass/ }))
+    const cible = await screen.findByLabelText('ID utilisateur cible')
+    await user.type(screen.getByLabelText('Motif'), 'panne')
+    await user.type(cible, '5')
+    const octroyer = screen.getByRole('button', { name: 'Octroyer' })
+    expect(octroyer).toBeDisabled()
+    expect(octroyer).toHaveAccessibleDescription(/demandez à un autre Directeur ou Administrateur/)
+    await user.clear(cible)
+    await user.type(cible, '6')
+    expect(octroyer).toBeEnabled()
+    expect(screen.queryByText(/à soi-même/)).toBeNull()
+    await user.click(octroyer)
+    await waitFor(() => expect(H.bgGrant).toHaveBeenCalledWith({ user_id: '6', motif: 'panne', duree_minutes: 60 }))
   })
 })

@@ -253,6 +253,37 @@ describe('UsersManagement — DataTable (J145)', () => {
     compteMock.actuel = {}
   })
 
+  // D-CHL5-73 — le mot de passe d'un Directeur ne se réinitialise que par un Directeur.
+  it.each([
+    ['Administrateur', ['roles_gerer'], true],
+    ['Directeur', ['roles_gerer', 'passe_outre_directeur'], false],
+  ])('%s : mot de passe d’un Directeur éteint, raison dite = %s', async (roleNom, permissions, eteint) => {
+    compteMock.actuel = { role: 'admin', role_nom: roleNom, permissions }
+    apiMock.get.mockResolvedValue({ data: [USERS[1], { ...USERS[1], id: 12, username: 'patron', role: 3,
+      role_nom: 'Directeur', permissions: ['roles_gerer', 'passe_outre_directeur'] }] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('patron')
+    const ouvrir = async (nom) => {
+      const ligne = [...container.querySelectorAll('table tbody tr')].find((tr) => tr.textContent.includes(nom))
+      await user.click(within(ligne).getByRole('button', { name: 'Modifier' }))
+      return screen.findByRole('dialog')
+    }
+    const fiche = await ouvrir('patron')
+    const champ = fiche.querySelector('#edit-password')
+    if (eteint) {
+      expect(champ).toBeDisabled()
+      expect(fiche.querySelector('#edit-password2')).toBeDisabled()
+      expect(champ).toHaveAccessibleDescription(/demandez à un autre Directeur/)
+    } else {
+      expect(champ).toBeEnabled()
+      expect(within(fiche).queryByText(/Seul un Directeur réinitialise/)).toBeNull()
+    }
+    await user.click(within(fiche).getByRole('button', { name: 'Annuler' }))
+    expect((await ouvrir('sami')).querySelector('#edit-password')).toBeEnabled()
+    compteMock.actuel = {}
+  })
+
   // VX104 — le superviseur se règle dès la création (mêmes options que
   // EquipeSection.jsx) ; sans lien, la hiérarchie était oubliée en silence.
   it('VX104 — règle le superviseur dès la création (POST /users/ avec supervisor)', async () => {

@@ -167,12 +167,15 @@ def reinitialiser_mot_de_passe(acteur, cible, nouveau):
     Applique la politique (``validate_new_password``), pose le hash, force la
     rotation à la prochaine connexion, révoque TOUTES les sessions de la cible
     et journalise (acteur, cible — jamais la valeur). La garde de rang
-    (``role_tiers.peut_gerer``) est appliquée par l'appelant.
+    (``role_tiers.peut_gerer``) est appliquée par l'appelant ; celle du
+    Directeur (D-CHL5-73) l'est ici, pour tout appelant.
 
     Retourne la liste des erreurs de politique (vide = réinitialisé)."""
     from authentication.password_policy import validate_new_password
+    from authentication.role_tiers import exiger_reinitialisation
     from authentication.selectors import revoke_user_sessions
 
+    exiger_reinitialisation(acteur, cible)
     errors = validate_new_password(
         nouveau, getattr(cible, 'company', None), user=cible)
     if errors:

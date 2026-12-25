@@ -24,7 +24,7 @@ import { useConfirmDialog, toast } from '../../ui/confirm'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { frenchError } from '../../lib/frenchError'
 import { useEstDirecteur } from '../../hooks/useHasPermission'
-import { roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
+import { motDePasseReserve, RAISON_MOT_DE_PASSE_RESERVE, roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
 
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
 // qu'il tait, est dit ici (jamais deux toasts pour une erreur).
@@ -362,6 +362,8 @@ export default function UsersManagement() {
         : <StatusPill label="Inactif" tone="neutral" />),
     },
   ], [])
+
+  const mdpReserve = editUser?.username !== currentUsername && motDePasseReserve(editUser, estDirecteur) // D-CHL5-73
 
   // Actions de ligne : Modifier (toujours) + activer/désactiver + Supprimer
   // (selon les gardes propriétaire / dernier admin / soi-même).
@@ -756,6 +758,9 @@ export default function UsersManagement() {
                     Laissez vide pour ne pas le changer, sinon saisissez un nouveau mot de passe.
                   </span>
                 </p>
+                {mdpReserve && (
+                  <p id="edit-password-reserve" className="mt-2 text-sm text-foreground">{RAISON_MOT_DE_PASSE_RESERVE}</p>
+                )}
                 <div className="mt-3 grid gap-4 sm:grid-cols-2">
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="edit-password">Nouveau mot de passe</Label>
@@ -763,9 +768,10 @@ export default function UsersManagement() {
                       id="edit-password"
                       type="password"
                       autoComplete="new-password"
+                      disabled={mdpReserve}
                       value={editForm.password}
                       aria-invalid={editPasswordError ? true : undefined}
-                      aria-describedby={editPasswordError ? 'edit-password-error' : undefined}
+                      aria-describedby={mdpReserve ? 'edit-password-reserve' : (editPasswordError ? 'edit-password-error' : undefined)}
                       onChange={e => setEditForm(f => ({ ...f, password: e.target.value }))}
                     />
                     {editPasswordError && (
@@ -780,6 +786,7 @@ export default function UsersManagement() {
                       id="edit-password2"
                       type="password"
                       autoComplete="new-password"
+                      disabled={mdpReserve}
                       value={editForm.password2}
                       onChange={e => setEditForm(f => ({ ...f, password2: e.target.value }))}
                     />
