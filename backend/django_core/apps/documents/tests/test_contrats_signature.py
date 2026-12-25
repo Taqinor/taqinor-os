@@ -1559,6 +1559,7 @@ class HistoriqueDesGestesPurTests(SimpleTestCase):
 
     def test_quitus_non_solde_dit_son_motif(self):
         acte = _ActeDuFil()
+        acte.type = T.CLOTURE
         with mock.patch.object(S, '_remettre_en_brouillon') as remis, \
                 mock.patch.object(S, '_modele_acte') as modele, \
                 mock.patch.object(S.K, 'Lecture'), \

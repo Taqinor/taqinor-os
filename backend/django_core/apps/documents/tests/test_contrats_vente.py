@@ -216,6 +216,18 @@ class PreparerDossierPurTests(SimpleTestCase):
                          [('partage', 11)])
         self.assertEqual(acte.statut, T.EMIS)
 
+    def test_quitus_retabli_jamais_sur_une_vente_non_soldee(self):
+        """Défaut attrapé : chantier annulé, chèque du solde rejeté, chantier
+        réactivé : le quitus revenait « émis » au portail du client."""
+        def paye(montant):
+            return vente_pure(paiements=((None, Decimal(montant)),))
+        for montant, geste in (('90000', 'brouillon'), ('100000', 'partage')):
+            with self.subTest(paye=montant):
+                acte = acte_fige(T.CLOTURE, statut=T.ANNULE)
+                acte.statut_avant_annulation = T.EMIS
+                self.assertEqual(self._preparer(acte, paye(montant)),
+                                 [(geste, 11)])
+
 
 class QuitusNonSoldePurTests(SimpleTestCase):
 
@@ -915,6 +927,11 @@ def article_de(contenu, cle):
                  if a['cle'] == cle), None)
 
 
+def sans_balises(html):
+    """Le texte lu : ni balises ni marques de sens d'écriture (arabe)."""
+    return re.sub(r'<[^>]+>|[\u200e\u200f\u2066-\u2069]', '', html)
+
+
 class ExigibleReceptionTests(SimpleTestCase):
 
     def _lire(self, vente, langue='fr', type_acte=T.RECEPTION, variante=''):
@@ -944,6 +961,49 @@ class ExigibleReceptionTests(SimpleTestCase):
                         PHRASE_ECHEANCES[langue].format(
                             montant=K.C.montant(tardif, langue=langue)))
                     self.assertIsNotNone(article_de(c, 'retard'))
+
+    def test_encadre_paye_integralement_seulement_sans_reste(self):
+        """Défaut attrapé : 100 000 DH dus plus tard, l'encadré disait « Vous
+        avez réglé la totalité du prix. Il ne reste rien à payer. »"""
+        from apps.documents.contrats.rendu.libelles import libelle
+        for paye, du, reste in (('900000', None, '100000'),
+                                ('700000', '200000', '100000'),
+                                ('1000000', None, None)):
+            for langue in T.LANGUES:
+                with self.subTest(paye=paye, langue=langue):
+                    _s, _p, c = self._lire(vente_a_jalons(
+                        '1000000', (30, 40, 20, 10), paye), langue)
+                    html = sans_balises(html_de(c))
+
+                    def dit(cle, **valeurs):
+                        return sans_balises(
+                            libelle(cle, langue, **valeurs)) in html
+
+                    def montant(valeur):
+                        return K.C.montant(valeur, langue=langue)
+                    solde = reste is None
+                    self.assertEqual((dit('paye_integralement'),
+                                      dit('regle_totalite')), (solde, solde))
+                    self.assertEqual(
+                        (dit('reste_plus_tard'), dit('rien_a_la_signature')),
+                        (not solde and du is None,) * 2)
+                    self.assertEqual(dit('solde_a_regler'), du is not None)
+                    if du:
+                        self.assertIn(montant(du), html)
+                        self.assertTrue(dit('restera_plus_tard',
+                                            montant=montant(reste)))
+                    elif reste:
+                        # Le chiffre suit le titre de l'encadré.
+                        apres = html.split(sans_balises(
+                            libelle('reste_plus_tard', langue)))[1]
+                        self.assertTrue(apres.startswith(montant(reste)))
+
+    def test_encadre_part_du_financeur_ou_vente_absente(self):
+        from apps.documents.contrats.rendu.libelles import libelle
+        for vente in (vente_financeur('20000'), vente_financeur(None, 0), None):
+            html = html_de(self._lire(vente)[2])
+            self.assertNotIn(libelle('regle_totalite', 'fr'), html)
+            self.assertNotRegex(html, r'(?<!\d)0,00')
 
     def test_mise_en_service_impayee_seule_exigible(self):
         statuts, p, _c = self._lire(
