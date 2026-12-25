@@ -99,6 +99,24 @@ describe('PlanificationPage — Planning de la semaine : absences', () => {
     const propose = screen.getByText('Proposé ici : Riad Fassi').closest('.pl-rang')
     expect(propose).toHaveAttribute('data-du', d.conflits[0].remede.date)
     expect(propose.closest('.pl-bande')).toHaveTextContent('Équipe Karim')
+    expect(propose).toHaveTextContent('2 manquent')
+    expect(propose.title).toContain('2 articles à commander avant.')
+  })
+
+  it.each([
+    ['tout est arrivé', 0, null, 'Matériel arrivé'],
+    ['rien ne manque mais tout n’est pas arrivé', 0, { livraison_prevue: null }, 'Matériel en route'],
+    ['état inconnu', null, null, null],
+  ])('la proposition dit l’état du matériel de son chantier : %s', async (_, manques, enRoute, attendu) => {
+    const d = lot3()
+    for (const c of cartesDe(d, d.conflits[0].remede.installation_id)) Object.assign(c, { materiel_manques: manques, materiel_en_route: enRoute })
+    d.equipes.push({ ...d.equipes[1], equipe_id: d.conflits[0].remede.equipe_id, nom: 'Équipe Karim' })
+    servir(d)
+    renderPage('responsable', droits)
+    const propose = (await screen.findByText('Proposé ici : Riad Fassi')).closest('.pl-rang')
+    if (attendu) expect(propose).toHaveTextContent(attendu)
+    else expect(propose).not.toHaveTextContent(/matériel|commander/i)
+    expect(propose.title.endsWith(attendu ? `${attendu}.` : 'moins chargés.')).toBe(true)
   })
 
   it('G9 · retirer le congé d’UNE personne ne dit pas que l’équipe redevient disponible', async () => {

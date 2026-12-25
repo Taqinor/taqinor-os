@@ -20,7 +20,7 @@ Le fil commun et `dateHeureSociete` servent aussi au CRM : même correction, vis
 |---|---|---|---|
 | S1, réserve modifiée après le PV signé | `fac1ba6164`, `ReceptionChantier.test.jsx` avec le vrai intercepteur : « Modifier » au Directeur seul (clé servie `pv_signe`), refus lisible, texte tapé gardé, « Annuler » sans message. Le dialogue du Directeur dit la phrase du serveur : `395a42acaa`, `axiosRefreshRace.test.mjs` | | |
 | M2, réserve bloquante après la réception définitive | Déjà construit ; tests `98b31ab831`. Un refus à la création n'est plus dit deux fois | | |
-| M1, déplacement partiel refusé | `19eefbf12f`, `PlanificationPage.report.test.jsx` : la raison est dite, la fenêtre relit les jours, le second envoi les porte tous | Une pose que l'écran croit d'UN jour passe par `planifier-pose`, qui ne refuse pas un jour ajouté par un collègue (serveur) | |
+| M1, déplacement partiel refusé | `19eefbf12f`, `PlanificationPage.report.test.jsx` : la raison est dite, la fenêtre relit les jours, le second envoi les porte tous | | |
 | F, « client opposé » dans l'historique d'un acte | Déjà lisible en entier dans l'historique et le fil ; le masque des montants laisse la phrase (48 variantes) | | |
 | Contrôle « 5 sur 6 » vert avec un essai refusé | `3aee4846e3` : plus vert, l'essai refusé est nommé | | |
 | « À placer » à 5 équipes | `1ea1a95a50`, `PlanificationPage.aPlacer.test.jsx` | | |
@@ -39,7 +39,32 @@ Le fil commun et `dateHeureSociete` servent aussi au CRM : même correction, vis
 
 | Point | État | SHA |
 |---|---|---|
-| L4-FIN-1 pied de Fin de journée | RÉGLÉ : ligne 44 → 26 px, page 861 → 844 px, le pied ne couvre plus rien | `0440fad283` |
+| L4-FIN-1 pied de Fin de journée | RÉGLÉ : ligne 44 → 26 px, p
+### Tour 2, fidélité
+
+| Point | CONSTRUIT (SHA, test) | OUVERT | ATTEND REDA |
+|---|---|---|---|
+| Rouge de la CI, « refus du déplacement (jours_manquants) » | `722ae14540` : l'alerte dit la phrase du serveur telle quelle, les jours relus sont dits à part ; attente du test inchangée | | |
+| Pastille d'envoi | `0c80fa8692`, `PastilleEnvoi.jsx` : une seule pour Ma journée et Sur le toit | | |
+| Tous les chantiers, vert | `cc237f0c28` : graisse 700 | | |
+| Fin de journée, libellés et pied | `e15741c1b0` : pied sur une ligne à 390 et 360 px | « 148 sur 216 posés » s'écrit « 148 séries relevées sur 216 » : aucun total de panneaux posés n'est servi à cet écran | |
+| Page du client, « Bonjour, » sans nom | `78001b289a` : « Riad » était pris pour un mot de société | Tests avec base non joués | |
+| Page du client, « votre conseillère » | `ef1f9f4d4d` : lu dans le poste du compte, sinon « votre contact » | Semis : le poste du commercial du chantier 70 doit dire « Conseillère… » | |
+| Réception, garanties | `29c5272e5c` : même source que le procès-verbal | | |
+| Réception, liste des remis | `c87644fb37` : la place libre est prise, « Encore 3 pièces plus bas » | À 1180 × 820, 6 lignes entières sur 9 | |
+| Réception, un seul compte et « facultatif » | `3fa175a127` | | |
+| Réception, points vus avec le client | `80e209ea6b` : quatre constats prouvés, essais derrière « Voir les essais » | | Étanchéité, alignement, production visible par le client : aucun champ, donc une migration |
+| Réception, « fini à 11:52 » | | | Aucune heure de fin d'essai : migration |
+| Réception, un bouton par réserve, deux liens en trop | `cb84919f98`, `2d3338e06e` | | |
+| Planning, une seule barre par pose | `db01080fe4` : la barre au-dessus, le cadre rouge dessous nomme les deux chantiers ; 5 équipes entières à 1440 × 900 | | |
+| Planning, « À placer » | `4c9d8615b9` : 4 cartes entières sur la semaine du 21 | Semaine d'essai plus chargée : il manque 12 px à la phrase d'aide | |
+| Planning, hauteurs des cartes | `14843ac055` : 86, 86, 92, 86 sans conflit | Avec un conflit à 5 équipes, les cartes restent serrées (71,6 et 75,9) pour garder la 5e équipe | |
+| Planning, lignes de la Charge | `64b4e2f3e4` : toutes au bord droit | | |
+| Planning, sous-titre et boutons en trop | `6c06360310` : « Saisir une indisponibilité » est dans « Autres vues » | | |
+| Planning, raison de la proposition | `4bf8fade3f` : « Matériel arrivé », « Matériel en route » ou « 2 manquent » | « Sec à Fès » : la prévision du jour proposé n'est pas servie, et le balayage ne lit que les jours déjà planifiés | |
+
+Mesures du Planning faites sur un banc local avec les chiffres du verdict, pas sur la vraie pile.
+age 861 → 844 px, le pied ne couvre plus rien | `0440fad283` |
 | L4-PLA-1 cadre rouge couvert | RÉGLÉ : le cadre nomme les deux chantiers | `1da10ebe6c` |
 | L4-PLA-2 « Proposé… » | RÉGLÉ : sous le nom de l'équipe | `1da10ebe6c` |
 | L4-PLA-3, PLA6-M1 ville de la météo | RÉGLÉ : lue en entier, même à 7 colonnes | `1da10ebe6c` |

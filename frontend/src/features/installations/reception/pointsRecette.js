@@ -15,6 +15,9 @@
    servent qu'à PRÉ-REMPLIR la saisie I-V : l'écart lu ici est celui que le
    serveur a calculé (`comparaison`), jamais recalculé.
 
+   Les constats dits au client (`constatsClient`, `constatNettoye`) relisent la même
+   fiche, plus la photo `chantier_nettoye` de la route de la réception.
+
    Chaque point : { cle, titre, mesure, attendu, etat, mot }.
    etat : 'oui' (conforme) | 'non' (non conforme) | 'vide' (à renseigner) |
    'info' (relevé sans seuil : aucun verdict, jamais inventé). */
@@ -160,6 +163,35 @@ export default function pointsRecette(recette, { agricole = false } = {}) {
   if (agricole) return { fiche, points: pointsPompage(fiche) }
   // `comparaison` est servie dans la fiche ; le contrat la range aussi à côté.
   return { fiche, points: [...pointsIec(fiche), ...pointsCi(fiche, fiche.comparaison ?? recette.comparaison)] }
+}
+
+/** Les constats dits au client, chacun prouvé par un champ de la fiche. Un constat sans champ aujourd'hui (étanchéité,
+ *  production vue par le client) se dit « À renseigner » : ni vérifié, ni refusé, et hors du compte des essais. */
+export function constatsClient(f) {
+  const terre = f.continuite_terre_ohm ?? f.terre_installation_ohm
+  const kw = f.production_test_kw
+  const kwh = f.energie?.energie_mesuree_kwh ?? f.energie_mesuree_kwh
+  // Une production relevée prouve la marche ; un essai de production refusé l'emporte.
+  const marche = f.performance_ok === false ? 'non'
+    : f.performance_ok === true || Number(kw) > 0 || Number(kwh) > 0 ? 'oui' : 'vide'
+  const etatTerre = etatVerdict(f.continuite_terre_ok)
+  return [
+    point('panneaux', 'Panneaux bien fixés', etatVerdict(f.visuel_structure_ok), null, null,
+      f.visuel_structure_ok === true ? 'Structure contrôlée' : null),
+    point('etancheite', 'Étanchéité des passages de toit', 'vide'),
+    point('terre_client', 'Mise à la terre mesurée', etatTerre === 'vide' && !vide(terre) ? 'info' : etatTerre, avecUnite(terre, 'Ω')),
+    point('onduleur', 'Onduleur en service', marche,
+      avecUnite(kw, 'kW relevés') ?? avecUnite(kwh, 'kWh pendant les essais'), null, marche === 'oui' ? 'Il produit' : null),
+    point('production_client', 'Production visible par le client', 'vide'),
+  ]
+}
+
+/** « Chantier nettoyé » : prouvé par sa photo, et par elle seule. `reception` absente = la route n'a pas répondu. */
+export function constatNettoye(reception) {
+  const photo = reception?.chantier_nettoye
+  if (!photo?.url) return point('nettoye', 'Chantier nettoyé', 'vide', null, null, reception ? null : 'Photo non lue')
+  const jour = new Date(photo.ajoutee_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Africa/Casablanca' })
+  return { ...point('nettoye', 'Chantier nettoyé', 'oui', null, null, `Photo ajoutée le ${jour}`), photo: photo.url }
 }
 
 /** Le bilan des essais jugés : « N sur M », vert seulement quand AUCUN n'est refusé ni à renseigner, les refusés nommés.
