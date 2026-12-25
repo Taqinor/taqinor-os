@@ -30,7 +30,8 @@ const enCours = (a) => ({ ...a, chargement: true, erreur: null, delai: false })
  *  un prix modifié redemande l'aperçu sans périmer la taille. */
 const entreesDeTaille = (cle) => {
   const [c] = [].concat(JSON.parse(cle))
-  return JSON.stringify([c.lead, c.entrees, c.imposes?.consommation ?? null])
+  // Sans lead, le client donne la ville (R11-20) : en changer périme la taille.
+  return JSON.stringify([c.lead, c.client ?? null, c.entrees, c.imposes?.consommation ?? null])
 }
 
 const tape = (v) => (v === null || v === undefined ? '' : String(v).trim())

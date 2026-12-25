@@ -45,3 +45,18 @@ describe('useConceptionEcran — délai après un changement de lead', () => {
     expect(result.current.perimee).toBeNull()
   })
 })
+
+describe('useConceptionEcran — sans lead, changement de client', () => {
+  it('l’étude du client précédent (autre ville) n’est plus « à jour »', async () => {
+    const apercu = documentContrat('ventes', 'conception_lead').apercu.reponse
+    ventesApi.apercuConception.mockResolvedValue({ data: apercu })
+    const corps = (client) => ({ lead: null, client, entrees: { type_installation: 'residentiel', facture_hiver: 900 }, imposes: {} })
+    const { result, rerender } = renderHook(({ client }) => useConceptionEcran({ leadId: null, corps: corps(client) }),
+      { initialProps: { client: 1 } })
+    await waitFor(() => expect(result.current.conception).not.toBeNull(), { timeout: 3000 })
+    expect(result.current.aJour).toBe(true)
+    ventesApi.apercuConception.mockImplementation(() => new Promise(() => {}))
+    rerender({ client: 2 })
+    expect(result.current.aJour).toBe(false)
+  })
+})
