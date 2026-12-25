@@ -28,6 +28,7 @@ from apps.documents.contrats import piece_vente as PV
 from apps.documents.contrats import selectors as Sel
 from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
+from apps.documents.contrats.rendu import html_de
 from apps.documents.tests.test_contrats_api import DOSSIER, api, figer
 from apps.documents.tests.test_contrats_dossier import (
     CINQ_ACTES, Ecran, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
@@ -861,6 +862,21 @@ PHRASE_FINANCEUR = {
           'كما ينصّ على ذلك عرض الأثمان DEV-202611-0042.'}
 
 
+#: Le Client n'a plus rien à payer ; ou rien à la signature seulement.
+PHRASE_QUITTE = {
+    'fr': 'Le Client ne doit plus rien à {societe} au titre du prix du devis '
+          'DEV-202611-0042.',
+    'ar': 'لم يعد الزبون مدينًا بأي مبلغ لفائدة {societe} برسم ثمن '
+          'عرض الأثمان DEV-202611-0042.'}
+PHRASE_ECHEANCES = {
+    'fr': "Aucune somme n'est due à la signature du présent procès-verbal ; "
+          'le reste du prix dû par le Client, {montant}, est payable aux '
+          'échéances du devis DEV-202611-0042.',
+    'ar': 'لا يُستحق أي مبلغ عند توقيع هذا المحضر؛ أما باقي الثمن الواجب على '
+          'الزبون، وقدره {montant}، فيُؤدّى في الآجال المبيَّنة في '
+          'عرض الأثمان DEV-202611-0042.'}
+
+
 def article_de(contenu, cle):
     """Le texte d'un article du contenu, None s'il n'y est pas."""
     return next(('\n'.join(a['paragraphes']) for a in contenu['articles']
@@ -889,10 +905,13 @@ class ExigibleReceptionTests(SimpleTestCase):
                     self.assertEqual(
                         (p['exigible_maintenant'], p['restera_ensuite'],
                          p['reste_a_regler']), ('0.00', tardif, tardif))
-                    solde = next(a for a in c['articles']
-                                 if a['cle'] == 'solde')
-                    self.assertNotIn(K.C.montant(tardif, langue=langue),
-                                     '\n'.join(solde['paragraphes']))
+                    # Le jalon tardif est dit payable à son échéance, jamais
+                    # reconnu ni payable à la signature.
+                    self.assertEqual(
+                        article_de(c, 'solde').split('\n')[0],
+                        PHRASE_ECHEANCES[langue].format(
+                            montant=K.C.montant(tardif, langue=langue)))
+                    self.assertIsNotNone(article_de(c, 'retard'))
 
     def test_mise_en_service_impayee_seule_exigible(self):
         statuts, p, _c = self._lire(
@@ -984,6 +1003,81 @@ class ExigibleReceptionTests(SimpleTestCase):
                         exigible_maintenant='100000.00', restera_ensuite='0.00')
                     self.assertEqual(E.ecarts_de_vente(
                         acte, lecture_de(acte, vente)), set())
+
+
+class ReceptionSansDevoirZeroTests(SimpleTestCase):
+    """Le PV de réception ne fait jamais reconnaître « devoir 0,00 DH () »."""
+
+    def _solde(self, contenu, phrase, *suite):
+        """L'article « Solde du prix » commence par ``phrase``."""
+        nom = contenu['societe'].get('nom_court') or contenu['societe']['nom']
+        texte = article_de(contenu, 'solde')
+        self.assertEqual(texte.split('\n')[0],
+                         ' '.join((phrase.format(societe=nom), *suite)))
+        self.assertNotRegex(texte, r'(?<!\d)0,00')
+        for mot in ('reconnaît devoir', 'في ذمته', 'à la signature ;',
+                    'retenue', 'المحتجز'):
+            self.assertNotIn(mot, texte)
+
+    def test_reception_soldee_sans_devoir_zero(self):
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                c = Ecran(T.RECEPTION, vente=vente_pure(
+                    prix='110400', paiements=[('2026-12-02', '110400')])
+                    ).lire(langue)
+                self.assertEqual([a['cle'] for a in c['articles']],
+                                 ['portee', 'solde'])
+                self._solde(c, PHRASE_QUITTE[langue])
+                self.assertNotRegex(html_de(c), r'(?<!\d)0,00')
+                self.assertFalse([k for k in c['options'] if k[0] == '_'])
+
+    def test_client_quitte_et_financeur_encore_debiteur(self):
+        """Mutant attrapé : compter la part du financeur dans le reste du
+        Client imprimait « payable aux échéances »."""
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                c = Ecran(T.RECEPTION,
+                          vente=vente_financeur('20000')).lire(langue)
+                self.assertEqual([a['cle'] for a in c['articles']],
+                                 ['portee', 'solde'])
+                self._solde(c, PHRASE_QUITTE[langue],
+                            PHRASE_FINANCEUR[langue].format(
+                                montant=K.C.montant('80000', langue=langue)))
+                # La propriété tient jusqu'au paiement de l'organisme.
+                self.assertEqual(len(article_de(c, 'solde').split('\n')), 2)
+
+    def test_jalon_tardif_du_client_a_cote_du_financeur(self):
+        """20 % réglés, 70 % financeur, 10 % de retenue : le Client ne doit
+        que ses 10 000 DH, à l'échéance."""
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                c = Ecran(T.RECEPTION, vente=vente_financeur(
+                    '20000', retenue=10)).lire(langue)
+                self._solde(c, PHRASE_ECHEANCES[langue].format(
+                    montant=K.C.montant('10000', langue=langue)),
+                    PHRASE_FINANCEUR[langue].format(
+                        montant=K.C.montant('70000', langue=langue)))
+                self.assertIsNotNone(article_de(c, 'retard'))
+
+    def test_somme_due_texte_inchange(self):
+        c = Ecran(T.RECEPTION).lire()
+        self.assertIn('reconnaît devoir', article_de(c, 'solde'))
+        self.assertIsNotNone(article_de(c, 'retard'))
+
+    def test_article_retard_personnalise_puis_client_quitte(self):
+        """Le texte écrit par la société n'est pas perdu, et l'avertissement
+        nomme l'article par son titre."""
+        e = Ecran(T.RECEPTION)
+        c = e.lire()
+        e.enregistrer({'articles': [
+            {**a, 'paragraphes': a['paragraphes'] + ['Texte de la société.']}
+            if a['cle'] == 'retard' else a for a in c['articles']]})
+        e.vente = vente_pure(paiements=[('2026-12-02', '100000')])
+        self.assertIsNone(article_de(e.lire(), 'retard'))
+        self.assertIn('« Retard de paiement »', '\n'.join(
+            K.avertissements(e.acte, lecture=e.lecture())))
+        e.vente = vente_pure()
+        self.assertIn('Texte de la société.', article_de(e.lire(), 'retard'))
 
 
 class FriseExigibleTests(SimpleTestCase):

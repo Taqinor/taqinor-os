@@ -43,15 +43,23 @@ def part_reclamee(etats, tranches, exigible):
 
 def restes_de_reception(contenu, tranches):
     """``{part_financeur}`` : ce que l'organisme financeur doit encore (somme
-    non réglée de ses tranches). Pose le drapeau interne qui imprime sa
-    phrase au procès-verbal de réception (``contenu._finaliser`` le retire)."""
+    non réglée de ses tranches) ; ``{reste_client}`` : ce que le Client doit
+    encore (le reste à régler moins cette part). Pose les drapeaux internes
+    qui choisissent les phrases du procès-verbal de réception : le Client ne
+    doit plus rien (``_prix_regle``), ou rien à la signature mais plus tard
+    (``_rien_a_la_signature``). ``contenu._finaliser`` les retire."""
     if contenu['type'] != T.RECEPTION:
         return {}
     part = sum((Decimal(str(ligne.get('reste_ttc') or 0)) for ligne, tranche
                 in zip(contenu.get('echeancier') or [], tranches)
                 if est_tiers(tranche)), Decimal('0'))
-    contenu['options']['_part_financeur'] = part > 0
-    return {'part_financeur': part}
+    paiement = contenu['paiement']
+    reste = Decimal(str(paiement.get('reste_a_regler') or 0)) - part
+    exigible = Decimal(str(paiement.get('exigible_maintenant') or 0))
+    contenu['options'].update(
+        _part_financeur=part > 0, _prix_regle=reste <= 0,
+        _rien_a_la_signature=reste > 0 and exigible <= 0)
+    return {'part_financeur': part, 'reste_client': reste}
 
 
 def poser_cibles_facturees(tranches, plan):

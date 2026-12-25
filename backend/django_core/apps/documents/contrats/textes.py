@@ -310,6 +310,44 @@ def _pv_livraison(ctx, options, variante):
 
 # ── Acte 3 — Procès-verbal de réception ─────────────────────────────────────
 
+def _solde_du_prix(options):
+    """Les paragraphes de « Solde du prix » : ce que le Client doit à la
+    signature, plus tard, ou plus rien (jamais « devoir 0,00 DH »), puis la
+    part de l'organisme financeur. Drapeaux :
+    ``etapes_paiement.restes_de_reception``."""
+    if options.get('_prix_regle'):
+        du = ("Le Client ne doit plus rien à {societe} au titre du prix du "
+              "{piece_vente}.")
+    elif options.get('_rien_a_la_signature'):
+        du = ("Aucune somme n'est due à la signature du présent "
+              "procès-verbal ; le reste du prix dû par le Client, "
+              "{reste_client}, est payable aux échéances du {piece_vente}.")
+    else:
+        du = ("Le Client reconnaît devoir à {societe} la somme de "
+              "{exigible_maintenant} ({exigible_lettres}), reste du prix du "
+              "{piece_vente} encore dû à ce jour, payable à la "
+              "signature du présent procès-verbal.")
+    if options.get('_part_financeur'):
+        du += (" La somme de {part_financeur} est réglée par l'organisme "
+               "financeur à la réception signée, comme le prévoit le "
+               "{piece_vente}.")
+    paragraphes = [du]
+    if not (options.get('_prix_regle') or options.get('_rien_a_la_signature')):
+        # Une part ne se retient que sur une somme due à la signature.
+        paragraphes.append(
+            "Si des réserves sont inscrites, les parties chiffrent "
+            "ci-dessus, d'un commun accord, la part du solde retenue jusqu'à "
+            "leur levée ; elle ne peut dépasser la valeur des travaux qui "
+            "restent à faire. Le reste est payable à la signature ; la part "
+            "retenue est payable dans les huit jours qui suivent le constat "
+            "écrit de la levée. Sans montant chiffré, aucune retenue ne "
+            "s'applique.")
+    if options.get('reserve_propriete', True):
+        paragraphes.append("Jusqu'au paiement complet, le matériel reste la "
+                           "propriété de {societe}.")
+    return paragraphes
+
+
 def _pv_reception(ctx, options):
     arts = [
         ('portee', 'Ce que vaut la réception', [
@@ -333,25 +371,7 @@ def _pv_reception(ctx, options):
                else "Le certificat de garantie récapitulatif est remis au "
                     "Client avec l'acte de clôture."),
         ]),
-        ('solde', 'Solde du prix', [
-            "Le Client reconnaît devoir à {societe} la somme de "
-            "{exigible_maintenant} ({exigible_lettres}), reste du prix du "
-            "{piece_vente} encore dû à ce jour, payable à la "
-            "signature du présent procès-verbal."
-            # La part de l'organisme financeur n'est pas due par le Client.
-            + (" La somme de {part_financeur} est réglée par l'organisme "
-               "financeur à la réception signée, comme le prévoit le "
-               "{piece_vente}." if options.get('_part_financeur') else ""),
-            "Si des réserves sont inscrites, les parties chiffrent "
-            "ci-dessus, d'un commun accord, la part du solde retenue jusqu'à "
-            "leur levée ; elle ne peut dépasser la valeur des travaux qui "
-            "restent à faire. Le reste est payable à la signature ; la part "
-            "retenue est payable dans les huit jours qui suivent le constat "
-            "écrit de la levée. Sans montant chiffré, aucune retenue ne "
-            "s'applique.",
-        ] + (["Jusqu'au paiement complet, le matériel reste la propriété "
-              "de {societe}."]
-             if options.get('reserve_propriete', True) else [])),
+        ('solde', 'Solde du prix', _solde_du_prix(options)),
         ('retard', 'Retard de paiement', [
             "Si le solde n'est pas réglé, {societe} adresse au Client une "
             "mise en demeure écrite. Si elle reste sans effet pendant "
@@ -364,7 +384,8 @@ def _pv_reception(ctx, options):
               "une seule fois."]
              if options.get('penalite_retard_pct') else [])),
     ]
-    return [_article(cle, titre, par, ctx) for cle, titre, par in arts]
+    return [_article(cle, titre, par, ctx) for cle, titre, par in arts
+            if cle != 'retard' or not options.get('_prix_regle')]
 
 
 # ── Acte 4 — Quitus, certificat de garantie, conseils ───────────────────────

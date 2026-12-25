@@ -119,6 +119,8 @@ FORMES_CTX = {
     'exigible_maintenant': '59 100,00 درهم',
     # Ce que l'organisme financeur doit encore, jamais dû par le Client.
     'part_financeur': '80 000,00 درهم',
+    # Ce que le Client doit encore, sans la part de l'organisme financeur.
+    'reste_client': '9 850,00 درهم',
 }
 
 
@@ -385,6 +387,39 @@ def _pv_livraison(ctx, options, variante):
 
 # ── Acte 3 — Procès-verbal de réception ─────────────────────────────────────
 
+def _solde_du_prix(options):
+    """Jumeau arabe de ``textes._solde_du_prix`` (mêmes cas, même ordre)."""
+    if options.get('_prix_regle'):
+        du = ("لم يعد الزبون مدينًا بأي مبلغ لفائدة {societe} برسم ثمن "
+              "{piece_vente}.")
+    elif options.get('_rien_a_la_signature'):
+        du = ("لا يُستحق أي مبلغ عند توقيع هذا المحضر؛ أما باقي الثمن "
+              "الواجب على الزبون، وقدره {reste_client}، فيُؤدّى في الآجال "
+              "المبيَّنة في {piece_vente}.")
+    else:
+        du = ("يقرّ الزبون بأن في ذمته لفائدة {societe} مبلغ "
+              "{exigible_maintenant}، وهو باقي ثمن {piece_vente} "
+              "الذي لا يزال مستحقًا إلى غاية اليوم، يُؤدّى عند توقيع هذا "
+              "المحضر.")
+    if options.get('_part_financeur'):
+        du += (" يُؤدّى مبلغ {part_financeur} من طرف الجهة المموِّلة عند "
+               "التسلُّم الموقَّع، كما ينصّ على ذلك {piece_vente}.")
+    paragraphes = [du]
+    if not (options.get('_prix_regle') or options.get('_rien_a_la_signature')):
+        # Une part ne se retient que sur une somme due à la signature.
+        paragraphes.append(
+            "إذا دُوِّنت تحفظات، يحدّد الطرفان أعلاه، باتفاق بينهما، مبلغ "
+            "الجزء من باقي الثمن المحتجز إلى حين رفعها؛ ولا يجوز أن يتجاوز "
+            "هذا الجزء قيمة الأشغال المتبقية. ويُؤدّى ما سوى هذا الجزء عند "
+            "التوقيع؛ ويُؤدّى الجزء المحتجز داخل أجل الثمانية أيام الموالية "
+            "للمعاينة الكتابية لرفع التحفظات. وإذا لم يُحدَّد أي مبلغ، فلا "
+            "يُحتجز أي جزء.")
+    if options.get('reserve_propriete', True):
+        paragraphes.append(
+            "إلى حين الأداء الكامل، تبقى المعدات في ملكية {societe}.")
+    return paragraphes
+
+
 def _pv_reception(ctx, options):
     arts = [
         ('portee', 'ما يعنيه التسلُّم', [
@@ -404,23 +439,7 @@ def _pv_reception(ctx, options):
                if options.get('notices_remises', True)
                else "وتُسلَّم إلى الزبون شهادة الضمان الجامعة مع وثيقة الاختتام."),
         ]),
-        ('solde', 'باقي الثمن', [
-            "يقرّ الزبون بأن في ذمته لفائدة {societe} مبلغ "
-            "{exigible_maintenant}، وهو باقي ثمن {piece_vente} "
-            "الذي لا يزال مستحقًا إلى غاية اليوم، يُؤدّى عند توقيع هذا "
-            "المحضر."
-            # La part de l'organisme financeur n'est pas due par le Client.
-            + (" يُؤدّى مبلغ {part_financeur} من طرف الجهة المموِّلة عند "
-               "التسلُّم الموقَّع، كما ينصّ على ذلك {piece_vente}."
-               if options.get('_part_financeur') else ""),
-            "إذا دُوِّنت تحفظات، يحدّد الطرفان أعلاه، باتفاق بينهما، مبلغ "
-            "الجزء من باقي الثمن المحتجز إلى حين رفعها؛ ولا يجوز أن يتجاوز "
-            "هذا الجزء قيمة الأشغال المتبقية. ويُؤدّى ما سوى هذا الجزء عند "
-            "التوقيع؛ ويُؤدّى الجزء المحتجز داخل أجل الثمانية أيام الموالية "
-            "للمعاينة الكتابية لرفع التحفظات. وإذا لم يُحدَّد أي مبلغ، فلا "
-            "يُحتجز أي جزء.",
-        ] + (["إلى حين الأداء الكامل، تبقى المعدات في ملكية {societe}."]
-             if options.get('reserve_propriete', True) else [])),
+        ('solde', 'باقي الثمن', _solde_du_prix(options)),
         ('retard', 'التأخر في الأداء', [
             "إذا لم يُؤدَّ باقي الثمن، توجّه {societe} إلى الزبون إنذارًا "
             "كتابيًا. وإذا انقضى أجل {delai_mise_en_demeure} دون أن يُحدث "
@@ -431,7 +450,8 @@ def _pv_reception(ctx, options):
               "{penalite_retard} من المبالغ غير المؤداة، مرة واحدة فقط."]
              if options.get('penalite_retard_pct') else [])),
     ]
-    return [_article(cle, titre, par, ctx) for cle, titre, par in arts]
+    return [_article(cle, titre, par, ctx) for cle, titre, par in arts
+            if cle != 'retard' or not options.get('_prix_regle')]
 
 
 # ── Acte 4 — Quitus, certificat de garantie, conseils ───────────────────────
