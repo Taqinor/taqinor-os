@@ -195,6 +195,8 @@ class RegisterSerializer(UniciteEn409Mixin, ChampsStrictsMixin,
         une autre erreur reste un 400, la politique ne répond que sur un corps
         conforme."""
         attrs = super().validate(attrs)
+        passe_outre.exiger_attribution(  # D-CHL5-71
+            getattr(self.context.get('request'), 'user', None), self.context.get('role'))
         from .password_policy import validate_new_password
         candidate = CustomUser(
             username=(attrs.get('username') or '').strip(),

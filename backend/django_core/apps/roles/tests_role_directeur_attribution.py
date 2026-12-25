@@ -58,6 +58,13 @@ class ReglePureTests(SimpleTestCase):
         self.assertIs(self._serialiseur(
             UserSerializer, self.admin, self.directeur).validate_role(self.r_dir), self.r_dir)
 
+    def test_inscription_d_un_collegue(self):
+        from authentication.serializers import RegisterSerializer
+        ecran = RegisterSerializer(context={
+            'request': SimpleNamespace(user=self.admin), 'role': self.r_dir})
+        with self.assertRaises(PermissionDenied):
+            ecran.validate({'username': 'n', 'password': MDP})
+
     def test_role_par_defaut_d_une_fonction(self):
         from apps.roles.serializers_organisation import PosteSerializer
         with self.assertRaises(PermissionDenied):

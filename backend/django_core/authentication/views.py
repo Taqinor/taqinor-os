@@ -43,7 +43,6 @@ from .throttles import (
 )
 from authentication.permissions import IsAdminRole, IsAdminOrResponsableTier, est_operateur_plateforme  # noqa: E501
 from core.throttling import CookieRefreshThrottle
-from core import passe_outre
 
 # ── Stratégie CSRF des cookies d'authentification (ERR45) ────────────────────
 # Les jetons JWT sont posés en cookies ``httpOnly`` (jamais lisibles par JS, ce
@@ -725,7 +724,6 @@ class RegisterView(APIView):  # ENF15 : création pure, ni queryset ni liste —
                 )
             except (Role.DoesNotExist, ValueError, TypeError):  # 400 via sérialiseur
                 ctx['role'] = None
-        passe_outre.exiger_attribution(request.user, ctx.get('role'))  # D-CHL5-71
         serializer = RegisterSerializer(data=request.data, context=ctx)
         serializer.is_valid(raise_exception=True)
         serializer.save()
