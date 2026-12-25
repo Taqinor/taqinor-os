@@ -1696,7 +1696,8 @@ describe('suite pro-11 — la ligne choisie de « Comparer les poses » est la p
     const g = doc(api).geo;
     const o = ligne((l) => l.fam === g.family && l.incl === g.tiltDeg && l.az === Math.round(g.azimuthDeg) && l.n === 8);
     servir(api, o);
-    cliquer(o.id); // le document prend le chiffre servi au rendu suivant, pas à la poussée de l'hôte
+    expect(Math.round(doc(api).annualKwh), 'le document prend le chiffre servi dès la poussée de l’hôte').toBe(8919);
+    cliquer(o.id);
     const photo = () => ({ carte: vu('reco'), total: vu('areas-total'), doc: doc(api) });
     const origine = photo();
     expect(origine.doc.annualKwh).toBe(8919);

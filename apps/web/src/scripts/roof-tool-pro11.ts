@@ -104,7 +104,7 @@ import {
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
 import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; import { rendreBesoinAuto } from './roofPro11/besoinRouvert'; // O106-6
-import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; import { phraseBesoinRefuse } from './roofPro11/affichageErp'; // ACAL1966 ; lot 69
+import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; import { phraseBesoinRefuse, rafraichirResultatActif } from './roofPro11/affichageErp'; // ACAL1966 ; lot 69
 
 import {
   type InitOptions,
@@ -4366,7 +4366,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     // avant map.on('load') (map.getLayer(...) renvoie undefined tant que
     // les layers n'existent pas encore).
     setReferenceContourVisible: (visible: boolean) => setReferenceContourVisible(visible),
-    majChiffrage: (chiffrage, panneauxDevis) => { optimizer.majChiffrage(chiffrage, panneauxDevis); renderAreasPanel(); shadingUi.rafraichirOmbres(); consumption.renderConsumptionSummaryOnly(); consumption.renderConsGraph(); }, // ACAL994, R2-13 ; le Total relit le bloc ; ACAL2034 — l'ombre aussi
+    majChiffrage: (chiffrage, panneauxDevis) => { optimizer.majChiffrage(chiffrage, panneauxDevis); rafraichirResultatActif(activeArea(), liveActiveResult); renderAreasPanel(); shadingUi.rafraichirOmbres(); consumption.renderConsumptionSummaryOnly(); consumption.renderConsGraph(); }, // ACAL994, R2-13 ; le Total relit le bloc ; ACAL2034 — l'ombre aussi
     // AP-F2 — « Recommencer depuis le tracé client », posée par ToitureDesign.jsx à
     // côté de la note « Calepinage automatique depuis le tracé client — à vérifier ».
     recommencerDepuisTraceClient: () => recommencerDepuisTraceClient(),

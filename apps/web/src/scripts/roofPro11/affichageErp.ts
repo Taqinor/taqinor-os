@@ -254,6 +254,13 @@ export function kwcPose(grid: { count: number; kwc: number }, placed: number, mo
   return (module ? kwcDuPan(placed, module) : null) ?? (grid.count > 0 ? (grid.kwc * placed) / grid.count : 0);
 }
 
+/** L'hôte vient de pousser le chiffrage : l'instantané du pan actif (celui que le document écrit) prend les chiffres de la
+ *  pose qu'il décrit DÉJÀ (même nombre, même kWc), sans attendre le geste suivant. Jamais de résultat créé. */
+export function rafraichirResultatActif<R extends { panels: number; kwc: number }>(a: { result?: R | null } | undefined, vivant: () => R | null | undefined): void {
+  const r = a?.result ? vivant() : null;
+  if (a?.result && r && r.panels === a.result.panels && Math.abs(r.kwc - a.result.kwc) < 1e-6) a.result = r;
+}
+
 /** La ligne de « Comparer les poses » choisie (toujours identifiée par son `rowId`), sinon `null` : aucune ligne choisie. */
 const ligneChoisie = (ctx: Pick<Ctx, 'configAffichee'>) => (ctx.configAffichee?.rowId != null ? ctx.configAffichee : null);
 
