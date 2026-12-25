@@ -1448,6 +1448,8 @@ def generer_facture_intervention(*, intervention, user):
     lignes = []  # ENF47 — bornées AVANT toute écriture (bornes.ecrire_facture_generee)
     consommation = getattr(intervention, 'consommation', None)
     if consommation is not None:
+        # D-CHL5-56 : un texte saisi au chantier sort sans son montant écrit.
+        from core.texte_libre import designation_pour_document
         for ligne in consommation.lignes.all():
             produit = ligne.produit
             quantite = ligne.quantite_utilisee
@@ -1455,7 +1457,9 @@ def generer_facture_intervention(*, intervention, user):
                 continue
             lignes.append(dict(
                 produit=produit,
-                designation=ligne.designation or produit.nom,
+                designation=designation_pour_document(
+                    ligne.designation, produit.nom,
+                    not ligne.hors_nomenclature) or produit.nom,
                 quantite=quantite,
                 prix_unitaire=Decimal(str(produit.prix_vente or 0)),
                 taux_tva=(produit.tva if produit.tva is not None
