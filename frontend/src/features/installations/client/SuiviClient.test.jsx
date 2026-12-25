@@ -130,7 +130,19 @@ describe('SuiviClient — ACHT1371', () => {
     const pastille = /\.chantiers-v2 \.ch-suivi__ici\s*\{([^}]*)\}/.exec(css)[1]
     expect(pastille).toMatch(/flex:\s*none/)
     expect(pastille).toMatch(/white-space:\s*nowrap/)
-    expect(css).toMatch(/\.chantiers-v2 \.ch-suivi__libelle\s*\{\s*min-width:\s*0;\s*\}/)
+    expect(/\.chantiers-v2 \.ch-suivi__libelle\s*\{([^}]*)\}/.exec(css)[1]).toMatch(/min-width:\s*0/)
+    // Le trait suit la hauteur de la ligne, d'une puce à la suivante : aucun trou sous un libellé de deux ou trois lignes.
+    expect(/\.chantiers-v2 \.ch-suivi__etape\s*\{([^}]*)\}/.exec(css)[1]).toMatch(/align-items:\s*flex-start/)
+    const trait = /\.chantiers-v2 \.ch-suivi__etape:not\(:last-child\)::before\s*\{([^}]*)\}/.exec(css)[1]
+    expect(trait).toMatch(/top:\s*10px;\s*bottom:\s*-10px/)
+    expect(trait).not.toMatch(/height:/)
+  })
+
+  it('PC12-01 — date dans un libellé : le jour et le mois restent sur la même ligne', () => {
+    const etapes = EXEMPLE.etapes.map((e, i) => (i === 5 ? { ...e, libelle: 'Mise en service, prévue le 28 septembre' } : e))
+    render(<SuiviClient suivi={{ ...EXEMPLE, etapes }} />)
+    const liste = screen.getByRole('region', { name: 'Les étapes de votre installation' })
+    expect(liste.textContent).toContain('Mise en service, prévue le 28\u00a0septembre')
   })
 
   it('relecture 2, T2-4 — la plage horaire est insécable', () => {

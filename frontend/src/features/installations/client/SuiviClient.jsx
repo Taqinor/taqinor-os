@@ -43,6 +43,8 @@ function heure(hhmm) {
   if (!m) return null
   return `${Number(m[1])}${NB}h${m[2] === '00' ? '' : `${NB}${m[2]}`}`
 }
+// PC12-01 — « prévue le 28 septembre » à la fin d'un libellé servi : le jour ne quitte pas le mois.
+const dateInsecable = (texte) => (typeof texte === 'string' ? texte.replace(/(\d(?:er)?) (\p{L}+)$/u, `$1${NB}$2`) : texte)
 // Relecture 2, T2-4 — « entre 9 h et 10 h » ne se coupe jamais en fin de ligne.
 const plage = (debut, fin) => `entre${NB}${debut}${NB}et${NB}${fin}`
 // fid-tel-2 — un « prénom » qui est un rôle (« Responsable », « Admin »…) n'est
@@ -521,7 +523,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                 aria-current={e.etat === 'en_cours' ? 'step' : undefined}>
                 <Puce etat={e.etat} />
                 <span className="ch-suivi__libelle">
-                  {e.libelle}
+                  {dateInsecable(e.libelle)}
                   {/* PC3-12 — « Matériel reçu le 15 déc. » */}
                   {date && <span className="ch-suivi__quand">{e.libelle === 'Matériel reçu' ? ' le ' : ' · '}{date}</span>}
                 </span>
