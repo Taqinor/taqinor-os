@@ -413,6 +413,15 @@ export function sizingReducer(etat = ETAT_INITIAL, action = {}) {
       return s
     }
 
+    // ── La dernière facture tapée est EFFACÉE (carte factures) ──────────────
+    // La taille d'une étude périmée ne reste pas : champ vide, comme un lead sans facture ;
+    // l'attente prend la réponse suivante du moteur. Frappe et taille de la fiche tiennent.
+    case 'CONSO_EFFACEE': {
+      if (base.modeInstallation !== 'residentiel' || base.touche.nbPanneaux
+          || tailleDemandeeParLead(base) != null) return base
+      return { ...base, nbPanneaux: '', kwcCible: '', sizingInfo: null, motifMoteur: null, attenteMoteur: true }
+    }
+
     // ── Le moteur SERVEUR a répondu ────────────────────────────────────────
     // INVARIANT 1 : une frappe manuelle gagne TOUJOURS — la réponse est
     // abandonnée, jamais appliquée par-dessus.
