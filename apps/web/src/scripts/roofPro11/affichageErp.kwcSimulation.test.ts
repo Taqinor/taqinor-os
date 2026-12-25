@@ -7,7 +7,7 @@ import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
 import type { Ctx } from './context';
-import { createOptimizer } from './optimizer';
+import { createOptimizer, economieAffichee } from './optimizer';
 import { createConsumption, type ConsumptionDom } from './consumption';
 import { CONS_WINDOW_HTML } from './consumptionMarkup';
 import { phraseVerdictOmbrage } from './verdictOmbrage';
@@ -402,6 +402,7 @@ describe('P08-1 — « Affiner ma consommation » : ni kWh, ni MAD, ni taux pour
         prodScaled: { annualKwh: 8919, monthlyKwh: new Array(12).fill(743), dailyKwhByMonth: new Array(12).fill(24), typicalDayByMonth: new Array(12).fill(jour) },
       } as unknown as Ctx;
       ctx.opts.chiffrage = chiffrageDeLaPose({ brut: conception, horsLigne: '' }, null, true, (c) => productionHorsPose({ chiffrage: c, plans: plansPoses(ctx) }));
+      economieAffichee(ctx, 'total', '', 5.76); // MAJEUR1b — dans l'ERP la synthèse lit l'économie SERVIE, au kWc du Total
       const $ = (id: string) => doc.getElementById(id) as never;
       createConsumption(ctx, { consWindowEl: $('rp9-cons-window'), consSelfEl: $('rp9-cons-self'), consSavingsEl: $('rp9-cons-savings'),
         consBattEl: $('rp9-cons-batt'), consPaybackEl: $('rp9-cons-payback'), consMonthlyChartEl: $('rp9-cons-month-chart'), consGraphEl: $('rp9-cons-graph') } as unknown as ConsumptionDom,

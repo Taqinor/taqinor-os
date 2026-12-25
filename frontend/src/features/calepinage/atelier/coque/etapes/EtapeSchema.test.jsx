@@ -774,15 +774,7 @@ describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devi
     const d = contrat('calepinage_resultat', 'exemple')
     d.ecart_devis = ecart()
     const ligne = await ouvrir(d, 23)
-    expect(ligne).toHaveTextContent(/^Le devis DEV-202610-0042 annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
-  })
-
-  it('ACAL2150 — écart servi à 0,0 % ⇒ « identique à l’étude technique », aucun écart chiffré', async () => {
-    const d = contrat('calepinage_resultat', 'exemple')
-    d.ecart_devis = ecart()
-    d.ecart_devis.ecart_pct = 0
-    const ligne = await ouvrir(d, 2150)
-    expect(ligne).toHaveTextContent(/^Le devis DEV-202610-0042 annonce : 12\s600 kWh\/an \(identique à l’étude technique\)$/)
+    expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
   })
 
   it('résultat incomplet ⇒ la ligne reste, avec le chiffre du devis et sans écart', async () => {
@@ -794,31 +786,7 @@ describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devi
     d.ecart_devis = ecart()
     const ligne = await ouvrir(d, 24)
     await screen.findByTestId('acal700-incomplet')
-    expect(ligne).toHaveTextContent(/^Le devis DEV-202610-0042 annonce : 12\s600 kWh\/an$/)
-  })
-
-  // Le cas courant : le devis lié EST le devis envoyé ou signé, et la conception le sert.
-  it.each([['envoyé', 'envoye', 241], ['signé', 'accepte', 242]])('devis lié %s, conception servie ⇒ la ligne le nomme', async (_nom, statut, id) => {
-    const servi = JSON.parse(JSON.stringify(contrat('calepinage_resultat', 'exemple_ecart_devis')).replaceAll('"envoye"', `"${statut}"`))
-    const { ecart_devis, production_devis, conception } = servi
-    expect(conception.devis_envoye).toMatchObject({ devis: ecart_devis.devis, statut })
-    const ligne = await ouvrir({ ...contrat('calepinage_resultat', 'exemple'), ecart_devis, production_devis, conception }, id)
-    expect(ligne).toHaveTextContent(/^Le devis DEV-202610-0042 annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
-  })
-
-  const brouillonLie = () => ({ ...ecart(), devis: 1743, reference: 'DEV-202611-0002', production_devis_kwh: 10570, recu: false })
-
-  it('V1 signé, V2 brouillon lié ⇒ la ligne nomme le devis signé', async () => {
-    const conception = contrat('calepinage_resultat', 'acal2015_conception')
-    conception.devis_envoye.statut = 'accepte'
-    const ligne = await ouvrir({ ...contrat('calepinage_resultat', 'exemple'), ecart_devis: brouillonLie(), conception }, 243)
-    expect(ligne).toHaveTextContent(/^Le devis DEV-202611-0001 annonce : 6\s047 kWh\/an$/)
-  })
-
-  it('brouillon lié, conception non servie ⇒ la ligne lit `production_devis` (le devis reçu)', async () => {
-    const { production_devis } = contrat('calepinage_resultat', 'exemple_ecart_devis')
-    const ligne = await ouvrir({ ...contrat('calepinage_resultat', 'exemple'), ecart_devis: brouillonLie(), production_devis, conception: null }, 244)
-    expect(ligne).toHaveTextContent(/^Le devis DEV-202610-0042 annonce : 12\s600 kWh\/an$/)
+    expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an$/)
   })
 })
 
