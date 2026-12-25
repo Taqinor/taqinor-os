@@ -3489,7 +3489,7 @@ export function realZonePanels(
   // c'est ce qui faisait dessiner au site des rectangles tournés de 90° par
   // rapport à l'ERP. Mesure non concluante (colonne unique, pavage mixte) →
   // pose de repli historique, positions toujours exactes.
-  const pose = inferPanelPose(g) ?? defaultViewerPose(zone.roofType);
+  const pose = (g.panelOrientation === 'mixed' ? undefined : g.panelOrientation) ?? inferPanelPose(g) ?? defaultViewerPose(zone.roofType); // écrite d'abord, comme la 3D
   const tilt = g.tiltDeg * VIEWER_DEG2RAD;
   const alongM = pose === 'portrait' ? VIEWER_PANEL_SHORT_M : VIEWER_PANEL_LONG_M;
   const slopeM = pose === 'portrait' ? VIEWER_PANEL_LONG_M : VIEWER_PANEL_SHORT_M;

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2';
 import { buildViewerModel, parseRoofLayout, type RoofLayoutZoneGeometry } from '../../lib/proposition';
 import { buildViewerFullPlan, gridFromGeometry } from './viewerFullModel';
-import { PLAN_DEG2M, panelQuadsLngLat } from './modulesGeo';
+import { PLAN_DEG2M, modulesDuDocument, panelQuadsLngLat } from './modulesGeo';
 import { buildZone } from './viewerOnly';
 
 const M550 = { id: 'm550', longueurMm: 2279, largeurMm: 1134, pmaxWc: 550 };
@@ -216,6 +216,53 @@ describe('pose mixte - la visionneuse simplifiée (repli de la proposition) suit
       const grand = Math.max(zone.panelAlongM, zone.panelSlopeM);
       expect(coins[0].distanceTo(coins[1])).toBeCloseTo(p.orient === 'portrait' ? petit : grand, 3);
       return coins.map((c) => [c.x, c.y] as Pt);
+    });
+    expect(pairesEnChevauchement(rects)).toBe(0);
+  });
+});
+
+// Documents PORTRAIT réels sans `panels[].orient` : le sens n'est écrit qu'au pan (`panelOrientation`). Un toit en T
+// dont les ailes ont toutes le même sens, et un ancien devis en L (écrit avant la pose par ailes).
+const PORTRAITS = [
+  { nom: 'T16-11-3-9-5, ailes de même sens', tiltDeg: 0, origin: [-7.5999246, 33.5000517] as [number, number],
+    pts: '-6.3495,4.058 -5.0265,4.058 -3.7035,4.058 -2.3805,4.058 -1.0575,4.058 0.2655,4.058 1.5885,4.058 2.9115,4.058 4.2345,4.058 5.5575,4.058 6.8805,4.058 8.2035,4.058 -6.3495,1.624 -5.0265,1.624 -3.7035,1.624 -2.3805,1.624 -1.0575,1.624 0.2655,1.624 1.5885,1.624 2.9115,1.624 4.2345,1.624 5.5575,1.624 6.8805,1.624 8.2035,1.624 -3.3495,-2.124 -2.0265,-2.124 -0.7035,-2.124 0.6195,-2.124 -3.3495,-4.558 -2.0265,-4.558 -0.7035,-4.558 0.6195,-4.558' },
+  { nom: 'ancien L13x12-7x6', tiltDeg: 10, origin: [-7.5999318, 33.5000539] as [number, number],
+    pts: '-5.6818,4.8261 -4.3588,4.8261 -3.0358,4.8261 -1.7128,4.8261 -5.6818,1.7086 -4.3588,1.7086 -3.0358,1.7086 -1.7128,1.7086 -5.6818,-1.409 -4.3588,-1.409 -3.0358,-1.409 -1.7128,-1.409 -0.3898,-1.409 0.9332,-1.409 2.2562,-1.409 3.5792,-1.409 4.9022,-1.409 -5.6818,-4.5265 -4.3588,-4.5265 -3.0358,-4.5265 -1.7128,-4.5265 -0.3898,-4.5265 0.9332,-4.5265 2.2562,-4.5265 3.5792,-4.5265 4.9022,-4.5265' },
+];
+const docPortrait = (c: (typeof PORTRAITS)[number]) => {
+  const panels = c.pts.split(' ').map((s) => ({ cx: Number(s.split(',')[0]), cy: Number(s.split(',')[1]) }));
+  return geo({ tiltDeg: c.tiltDeg, origin: c.origin, flush: false, panelOrientation: 'portrait', count: panels.length, panels });
+};
+
+describe('pose portrait écrite au pan seulement - plan 2D et repli dessinent comme la 3D', () => {
+  it.each(PORTRAITS)('$nom : plan 2D aux rectangles de la 3D, zéro chevauchement', (cas) => {
+    const g = docPortrait(cas);
+    const kx = PLAN_DEG2M * Math.cos((g.origin[1] * Math.PI) / 180);
+    const [pan] = modulesDuDocument(layoutBrut({ ...g }));
+    const rects: Rect[] = pan.quads.map((q) => q.map(([lng, lat]) => [(lng - g.origin[0]) * kx, (lat - g.origin[1]) * PLAN_DEG2M] as Pt));
+    expect(rects).toHaveLength(g.panels.length);
+    expect(pairesEnChevauchement(rects)).toBe(0);
+    rectsDeLaGrille(g, gridFromGeometry(g)).forEach((r, i) => r.forEach((coin, k) => {
+      expect(rects[i][k][0]).toBeCloseTo(coin[0], 3);
+      expect(rects[i][k][1]).toBeCloseTo(coin[1], 3);
+    }));
+  });
+
+  it.each(PORTRAITS)('$nom : visionneuse de repli en portrait, zéro chevauchement', (cas) => {
+    const g = docPortrait(cas);
+    const zone = buildViewerModel(parseRoofLayout(layoutBrut({ ...g })))!.zones[0];
+    expect([zone.panelPose, zone.panelAlongM, zone.panelSlopeM]).toEqual(['portrait', PANEL2_SHORT_M, PANEL2_LONG_M]);
+    const racine = new THREE.Group();
+    buildZone(racine, zone, [], null, false);
+    const im = racine.children.find((o) => (o as THREE.InstancedMesh).isInstancedMesh) as THREE.InstancedMesh;
+    const boite = (im.geometry as THREE.BoxGeometry).parameters;
+    const m = new THREE.Matrix4();
+    const rects: Rect[] = g.panels.map((_p, i) => {
+      im.getMatrixAt(i, m);
+      return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]) => {
+        const c = new THREE.Vector3((x * boite.width) / 2, (y * boite.height) / 2, 0).applyMatrix4(m);
+        return [c.x, c.y] as Pt;
+      });
     });
     expect(pairesEnChevauchement(rects)).toBe(0);
   });

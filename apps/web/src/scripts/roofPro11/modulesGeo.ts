@@ -100,6 +100,8 @@ export function modulesDuDocument(document: unknown): ModulesDuPan[] {
       slopeLenM = Math.min(m.longueurMm, m.largeurMm) / 1000;
       moduleNomme = String(m.libelle ?? moduleId);
     }
+    // Portrait écrit au pan = grand côté DANS LA PENTE, comme la 3D (`poseEcrite`) ; `orient` par panneau prime ensuite.
+    if (g.panelOrientation === 'portrait') [rowWidthM, slopeLenM] = [slopeLenM, rowWidthM];
     const centres = (g.panels as unknown[]).filter(estObj).filter((p) => Number.isFinite(p.cx) && Number.isFinite(p.cy)) as unknown as { cx: number; cy: number }[];
     const quads = panelQuadsLngLat(g.origin as unknown as LngLat, centres, slopeLenM, rowWidthM, Number(g.tiltDeg) || 0, Number(g.azimuthDeg) || 0);
     resultat.push({ panId, quads, moduleNomme });
