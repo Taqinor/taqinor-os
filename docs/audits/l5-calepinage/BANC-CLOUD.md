@@ -3505,3 +3505,67 @@ Ce que la lane avoue, donné à casser au contre-vérificateur :
 4. Le test jsdom ne charge que la feuille 59 : il ne verrait pas un `!important` de la 56 qui l'écraserait.
 5. Le commentaire de la feuille 59 dit encore « SEULE feuille 56 » alors que la 59 place maintenant des gestes.
 6. Non vérifié : un vrai téléphone.
+
+## Contre-vérification Opus : `lot69/cloud-restes-91-sur-main` @ `7ca1e2fd47`
+
+**Verdict : NE PEUT PAS ENTRER DANS MAIN en l'état.** Un seul bloquant, dans une seule fonction : des devis DÉJÀ ENVOYÉS
+changent de chiffres chez le client. Tout le reste tient. Une lane corrige sur `lot69/cloud-restes-91-ville`.
+
+**Le bloquant : `backend/django_core/apps/crm/devis_selectors.py::_ville_sans_lead` (l. 856)**
+
+- Cause : la fonction rend `etude_params.site.ville` AVANT de regarder le statut, alors que sa docstring dit qu'un devis
+  parti « garde celle FIGÉE à son chiffrage ». `main` rendait `site_ville: None` sans lead.
+- Qui : un devis envoyé, sans lead, résidentiel ou agricole, qui porte `site.ville` sans `ville_calcul`.
+- Atteignable avec le code de `main` : devis industriel sans lead avec ville créé par l'API, repassé en résidentiel par
+  `replace-lines`, puis envoyé. L'écran permet ce changement de marché (`DevisGenerator.jsx::onModeChangeUi`). Parcours non
+  rejoué dans un navigateur ; nombre de cas en production inconnu.
+- Effet, devis réenregistré sans rien changer (3 formats PDF et page client) :
+
+| | `main` | tête |
+|---|---|---|
+| production | 8 447 kWh | 8 344 kWh |
+| économie annuelle sans batterie | 8 225 | 9 983 |
+| autoconsommation | 0,60 | 0,69 |
+
+  Sur 3 autres résidentiels la production passe de 8 447 à 9 235 ou 9 454 kWh. `main` ne bouge sur aucun.
+- Effet à la simple lecture : PDF intacts ; la page client change (courbe de production qui apparaît, paliers batterie,
+  `production_annuelle_kwh` des options de None à 8 344 / 9 235 / 9 454). Le chiffre de tête reste 8 447.
+- Trou de test : `test_pdf_ville_figee.py::test_parti_sans_ville_figee_ne_recoit_pas_la_ville_du_profil` ne couvre que
+  l'industriel.
+- Correctif essayé en mémoire par le vérificateur (aucun fichier modifié) : hors brouillon, ne lire que
+  `ville_calcul.reference` → 7 cas sur 7 redeviennent identiques à `main`. Suite non rejouée avec ce correctif.
+
+**Devis envoyés, 23 sondés (13 avec lead, 10 sans)** : à la lecture, PDF 23/23 identiques, page client changée sur 5/23 ;
+après réenregistrement, PDF changés sur 4/23, page sur 5/23. Avec lead : 0/13. Lead supprimé après envoi : 0/4.
+
+**Les autres points**
+
+| Point | Verdict |
+|---|---|
+| Fusion | VRAI : 12 commits absents de `main` ; un seul fichier en conflit (`useCompositionEcran.js`), les deux côtés gardés ; 14 fichiers communs relus, aucun conflit de sens |
+| Fichiers interdits | VRAI : 50 fichiers, +1 389 / −281, aucun chemin interdit |
+| Tests après retrait de R11-22 | VRAI, rien d'affaibli : diff `main` → tête nul sur `compatibilites.py` et ses 2 tests |
+| Phrase R11-20 reconstruite | VRAI : 75 combinaisons sur 75 identiques à `2f7cbbf25e` |
+| « 16 panneaux pour 15 tapés » | VRAI, et DÉJÀ dans `main` ; un test de `main` fige ce « 16 » (`test_sans_pose_le_cablage_suppose_reste_dit`) |
+| Patch R11-22 | **NE PAS l'utiliser tel quel** : il retire du travail de `main` (`composition_residentielle.py::_metre_cable_dc_dit`, `0f9e6183c6`) ; avec ses tests : 142, 1 erreur |
+| `184496589d` (test agricole) | VRAI, corrigé et non affaibli : 2 → 4 champs, conforme à `devis_auto_pret.json` et D-AGR-4 |
+| `2f7cbbf25e` (ville non figée) | VRAI. AVEC lead, comme sur `main` : un envoyé prend la ville du lead corrigé (12 969 → 14 181 kWh) : défaut déjà dans `main` |
+| Tests et gardes | VERT : Django 14 modules, 461 tests ; `node --test` 4 767 dont 4 764 verts, 3 sautés ; vitest générateur 79 fichiers, 714 ; forme, placement, flake8, lint-imports 22/0 ; `makemigrations --check` sur vraie base : aucun changement |
+
+**Rectification du banc** : j'avais proposé à l'orchestrateur d'appliquer le patch R11-22 si l'interdit ne visait pas la
+branche. Ne pas le faire : il efface le métré du câble DC de `main`. R11-22 est à réécrire par-dessus `main`, par qui a le
+droit de toucher `composition*.py`.
+
+**Optionnel**
+
+- Sans lead, ville figée mais sans bloc horaire : le réenregistrement passe de 8 631 à 9 235 kWh (`main` : inchangé). État
+  fabriqué à la main, existence non prouvée ; donné à la lane de correction pour vérifier s'il est atteignable.
+- `phase` vide ou « inconnu » avec lead est refusé en 400, `main` l'ignorait ; d'après le code l'écran ne l'envoie pas.
+- `ville_sans_lead.py::nommer_le_champ_de_l_ecran` construit sa phrase par `.replace(...)` : fragile.
+
+**À trancher par le fondateur** (déjà dans `main`) : un devis envoyé AVEC lead suit la ville du lead corrigé après l'envoi.
+
+**Signatures** : sur 24 commits, 7 co-signés « Claude Fable 5.2 », 17 « Claude Sonnet 5.6 ». Rien réécrit.
+
+**Non vérifié** : suite Django complète, rendu en navigateur, données de production ; PDF comparés sur leur HTML, pas sur le
+fichier final. Sorties : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv38-out/` (banc seulement).
