@@ -20,8 +20,9 @@ BROUILLONS d'un lead nés d'une version de conception plus ancienne.
 Chaque brouillon est réaligné sous UNE transaction, devis VERROUILLÉ puis RELU :
 devenu envoyé, inactif (ou retouché, pour le suivi) entre la sélection et
 l'écriture ⇒ rien n'est écrit (tâche) / 409 (route). Jamais un devis envoyé,
-accepté, refusé ou expiré ; aucun statut n'est écrit (règle #4). Seuls les devis
-nés d'une conception (``Devis.conception_source``, ADEV143) sont concernés.
+accepté, refusé ou expiré ; aucun statut n'est écrit (règle #4). Le suivi seul ne
+concerne que les devis nés d'une conception (``Devis.conception_source``, ADEV143) ;
+« Mettre à jour » est aussi proposé au brouillon retouché né sans elle (lot 69).
 """
 import logging
 import re
@@ -43,16 +44,20 @@ def _lignes_retouchees():
             | Q(type_ligne__in=('section', 'note')) | Q(remise__gt=0) | Q(remise__lt=0))
 
 
-def _brouillons_nes_avant(company_id, lead_id, version):
+def _brouillons_nes_avant(company_id, lead_id, version, sans_pointeur=()):
     """Les brouillons actifs du lead nés d'une version < ``version``, annotés
-    ``_lignes_manuelles`` (une ligne retouchée, :func:`_lignes_retouchees`)."""
-    from django.db.models import Exists, OuterRef
+    ``_lignes_manuelles`` (une ligne retouchée, :func:`_lignes_retouchees`).
+    ``sans_pointeur`` : les ids de brouillons nés d'AUCUNE conception à joindre."""
+    from django.db.models import Exists, OuterRef, Q
 
     from apps.ventes.models import Devis, LigneDevis
 
+    nes_avant = Q(conception_source__version__lt=version)
+    if sans_pointeur:
+        nes_avant |= Q(conception_source__isnull=True, pk__in=list(sans_pointeur))
     manuelles = LigneDevis.objects.filter(devis=OuterRef('pk')).filter(_lignes_retouchees())
     return (Devis.objects.filter(company_id=company_id, lead_id=lead_id, statut=Devis.Statut.BROUILLON,
-                                 is_active=True, conception_source__version__lt=version)
+                                 is_active=True).filter(nes_avant)
             .annotate(_lignes_manuelles=Exists(manuelles)).order_by('pk'))
 
 
@@ -125,10 +130,13 @@ def motif_de_garde(devis):
     return None if longueur_a_montrer(devis) is None else MOTIF_TOTAL_A_CONFIRMER
 
 
-def brouillons_a_mettre_a_jour(company_id, lead_id, version):
+def brouillons_a_mettre_a_jour(company_id, lead_id, version, en_ecart=()):
     """ADEV148 — ``[{devis, reference, motif}]`` du contrat : les brouillons nés d'une version plus ancienne que
-    ``version`` (numéro) qui ne la suivent pas seuls (:func:`motif_de_garde`)."""
-    motifs = [(devis, motif_de_garde(devis)) for devis in _brouillons_nes_avant(company_id, lead_id, version)]
+    ``version`` (numéro) qui ne la suivent pas seuls (:func:`motif_de_garde`). Lot 69 (AGEN12) — ``en_ecart`` : les
+    ids des brouillons d'une autre taille que la conception ; ceux qu'aucune conception n'a fait naître
+    (générateur, simulation) n'ont pas de version à comparer, leur taille en décide."""
+    nes = _brouillons_nes_avant(company_id, lead_id, version, en_ecart)
+    motifs = [(devis, motif_de_garde(devis)) for devis in nes]
     return [{'devis': devis.pk, 'reference': devis.reference, 'motif': motif} for devis, motif in motifs if motif]
 
 
@@ -170,9 +178,12 @@ def _ce_qui_a_change(version):
     du devis survit à l'effacement du lead), sinon le motif de l'origine. Relecture E5
     (c) — accord en français simple, sans « (s) » : « champ modifié : Facture hiver »,
     « champs modifiés : Facture hiver, Ville » (le genre des libellés n'est pas connu)."""
+    from apps.ventes.conception.batterie_dite import CHAMP_BATTERIE
     from apps.ventes.conception.service import MOTIFS_ORIGINE, libelle_champ
 
-    champs = [c.get('champ') for c in (version.declencheur or {}).get('champs') or []]
+    # Lot 69 : la batterie est un effet du recalcul, pas un champ que quelqu'un a modifié.
+    champs = [c.get('champ') for c in (version.declencheur or {}).get('champs') or []
+              if c.get('champ') != CHAMP_BATTERIE]
     if champs:
         libelles = ', '.join(libelle_champ(version.lead, c) for c in champs)
         return ('champ modifié : %s' if len(champs) == 1 else 'champs modifiés : %s') % libelles
@@ -377,7 +388,8 @@ def _recomposer_residentiel(devis, version, user):
     imposition = _imposition_de_la_version(version, lead, company, devis, option=option)
     decision = decider_taille_residentielle(
         lead=lead, company=company, scenario=option or getattr(imposition, 'scenario', None), imposition=imposition,
-        plafond_toit=None, dimensionner=R.dimensionneur_de_la_conception(version))
+        plafond_toit=None, dimensionner=R.dimensionneur_de_la_conception(version),
+        batterie_a_taille=R.batterie_de_la_conception(version))
     structure_produit_id, structure_type = verifier_composition_residentielle(
         decision, lead=lead, company=company, taux_tva=devis.taux_tva, imposition=imposition)
     intention = R.intention_auto_residentielle(
