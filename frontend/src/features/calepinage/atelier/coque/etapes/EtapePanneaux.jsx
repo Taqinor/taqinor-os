@@ -1051,7 +1051,7 @@ const degrade = (bas = 0, haut = 1) => `linear-gradient(90deg, ${[bas, ...[0.3, 
   return `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}) ${Math.round(position * 100)}%`
 }).join(', ')})`
 
-/** ACAL1829 — l'accès solaire le plus faible des panneaux POSÉS (0–1), lus sur l'accès par module déjà
+/** ACAL1829 — l'accès solaire le plus faible et le plus fort des panneaux POSÉS (0–1), lus sur l'accès par module déjà
     calculé et enregistré (`zones[].geometry.solarAccess.values`, aligné sur `geometry.panels`, sur l'année) ; une liste
     non alignée sur la pose est ignorée. */
 function accesServisPose(builderApi) {
@@ -1061,22 +1061,24 @@ function accesServisPose(builderApi) {
     const acces = geometry?.solarAccess?.values
     return Array.isArray(geometry?.panels) && Array.isArray(acces) && acces.length === geometry.panels.length ? acces : []
   }).filter((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1)
-  return valeurs.length ? { min: Math.min(...valeurs) } : null
+  return valeurs.length ? { min: Math.min(...valeurs), max: Math.max(...valeurs) } : null
 }
 
 const ETENDUE_MIN_RAMPE = 0.3 // premier arrêt de la rampe : en dessous, les couleurs ne se distinguent plus
+
+/** La borne chiffrée : l'accès solaire (0,6 = 60 % du soleil reçu), le mot de la carte d'accès solaire. */
+const borneAcces = (a) => <>{Math.round(a * 100) >= 100 ? 'plein soleil ' : 'accès solaire '}<b>{`${Math.min(100, Math.round(a * 100))} %`}</b></>
 
 /** La légende de la maquette ; son titre est LE bouton de la carte d'accès solaire. Éteinte, le bouton reste là (sans
     dégradé ni bornes : ils ne décrivent que des panneaux teintés), pour la rallumer sans connaître « Avancé ». */
 function LegendeSoleil({ carte, g, builderApi = null }) {
   const active = !!carte?.active
-  // Bornes chiffrées dès que l'accès par module est servi (maquette v2 : l'accès le plus bas des panneaux posés, puis 100 %) ;
-  // sinon, ou quand tous sont en plein soleil, les mots seuls.
+  // Bornes chiffrées dès que l'accès par module est servi (le plus bas et le plus fort réellement servis) ; sinon, ou quand
+  // tous sont en plein soleil, les mots seuls.
   const servis = active ? accesServisPose(builderApi) : null
-  const bas = servis ? Math.round(servis.min * 100) : null
-  const chiffree = bas != null && bas < 100
+  const chiffree = servis != null && Math.round(servis.min * 100) < 100
   // Une étendue étroite (98 % → 100 %) rééchelonnée donnerait une barre unie orange : la rampe entière (bleu → or) reste alors.
-  const rampe = chiffree && 1 - servis.min >= ETENDUE_MIN_RAMPE ? degrade(servis.min, 1) : degrade()
+  const rampe = chiffree && servis.max - servis.min >= ETENDUE_MIN_RAMPE ? degrade(servis.min, servis.max) : degrade()
   return (
     <CarteFlottante className="cal-pan-legende" data-active={active ? 'oui' : 'non'}>
       <button type="button" className="cal-pan-legende-titre" aria-pressed={active}
@@ -1087,8 +1089,8 @@ function LegendeSoleil({ carte, g, builderApi = null }) {
       {active && <div className="cal-pan-degrade" style={{ background: rampe }} />}
       {active && (
         <div className="cal-pan-legende-bornes">
-          <span>{chiffree ? <><b>{`${bas} %`}</b> ombragé</> : 'Ombragé'}</span>
-          <span>{chiffree ? <>plein soleil <b>100 %</b></> : 'Plein soleil'}</span>
+          <span>{chiffree ? borneAcces(servis.min) : 'Ombragé'}</span>
+          <span>{chiffree ? borneAcces(servis.max) : 'Plein soleil'}</span>
         </div>
       )}
     </CarteFlottante>
