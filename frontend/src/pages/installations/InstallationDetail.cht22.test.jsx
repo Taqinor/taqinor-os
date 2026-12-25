@@ -71,6 +71,33 @@ describe('InstallationDetail — statut bloqué : raisons visibles (CHT22)', () 
   })
 })
 
+describe('InstallationDetail — T10-3 refus d’enregistrer, dit une fois et en clair', () => {
+  const enregistrer = async (corps, onglet) => {
+    const user = userEvent.setup()
+    installationsApi.updateInstallation.mockRejectedValueOnce(corps)
+    renderInstallationDetail({ id: 803, reference: 'CH-T103', statut: 'signe', annule: false })
+    await user.type(await screen.findByLabelText('Horaires d\'accès'), 'long')
+    if (onglet) await user.click(screen.getByRole('tab', { name: onglet }))
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+  }
+
+  it.each([
+    ['texte trop long', { response: { status: 400, data: { horaires_acces: ['Assurez-vous que ce champ comporte au plus 200 caractères.'] } } },
+      'Horaires d’accès : 200 caractères au plus, raccourcissez le texte.'],
+    ['deux champs', { response: { status: 400, data: { site_ville: ['Refus un.'], notes: ['Refus deux.'] } } }, 'Ville : Refus un. Notes : Refus deux.'],
+    ['réponse jamais arrivée', { message: 'timeout of 20000ms exceeded' }, /l'action a peut-être abouti/],
+  ])('%s', async (_cas, corps, phrase) => {
+    await enregistrer(corps)
+    expect(await screen.findAllByText(phrase)).toHaveLength(1)
+    expect(installationsApi.updateInstallation.mock.lastCall[2]).toEqual({ suppressErrorToast: true })
+  })
+
+  it('étape refusée, vue depuis un autre onglet : le renvoi vers « Aperçu » est dit', async () => {
+    await enregistrer({ response: { status: 400, data: { statut: ['Acompte non reçu.'] } } }, /Matériel/)
+    expect(await screen.findByText(/les raisons sont dans l’onglet « Aperçu »/)).toBeInTheDocument()
+  })
+})
+
 /* ACHT1500 — refus du serveur côté fiche ; exemples du contrat chantier_changer_statut.json. */
 describe('InstallationDetail — ACHT1500 saut d’étapes', () => {
   const directeur = { role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }
@@ -83,7 +110,7 @@ describe('InstallationDetail — ACHT1500 saut d’étapes', () => {
     renderInstallationDetail({ id: 811, reference: 'CH-811', statut: 'signe', annule: false }, directeur)
     await user.selectOptions(await screen.findByLabelText('Statut'), 'installe')
     await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
-    await waitFor(() => expect(installationsApi.updateInstallation).toHaveBeenCalledWith(811, { statut: 'installe' }))
+    await waitFor(() => expect(installationsApi.updateInstallation).toHaveBeenCalledWith(811, { statut: 'installe' }, { suppressErrorToast: true }))
   })
 
   it('autre profil : un pas à la fois ; Directeur : toutes les étapes, recul compris', async () => {
@@ -201,7 +228,7 @@ describe('InstallationDetail — APOD12 Annuler du passe-outre', () => {
     await repondre(user, corps, 'Passer outre')
     aucunRefus(corps)
     expect(installationsApi.updateInstallation).toHaveBeenCalledTimes(2)
-    expect(installationsApi.updateInstallation).toHaveBeenLastCalledWith(821, { statut: 'installe' })
+    expect(installationsApi.updateInstallation).toHaveBeenLastCalledWith(821, { statut: 'installe' }, { suppressErrorToast: true })
   })
 
   it('réouverture d’un chantier clôturé : Annuler ne dit pas au Directeur « seul un Directeur… », le motif reste en vue', async () => {
@@ -229,7 +256,7 @@ describe('InstallationDetail — APOD12 Annuler du passe-outre', () => {
     aucunRefus(corps)
     expect(installationsApi.updateInstallation).toHaveBeenCalledTimes(3)
     expect(installationsApi.updateInstallation).toHaveBeenLastCalledWith(
-      823, { statut: 'receptionne', motif_reouverture: 'Erreur de clôture' })
+      823, { statut: 'receptionne', motif_reouverture: 'Erreur de clôture' }, { suppressErrorToast: true })
   })
 
   it('409 marqué sans clé `statut` (champ gelé) : aucun message ; non marqué : message comme avant', async () => {

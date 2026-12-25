@@ -15,6 +15,7 @@ import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../featur
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
 import ChoixTechnicien from '../../features/installations/fiche/ChoixTechnicien'
 import TableInterventions from '../../features/installations/fiche/TableInterventions'
+import { refusDeSaisie } from '../../features/installations/fiche/refusDeSaisie'
 import { valeurDossier } from '../../features/installations/fiche/dossierReseau'
 import { ANCRES_APERCU } from '../../features/installations/fiche/ancresApercu'
 import { pourAnnulation } from '../../features/installations/fiche/interventions'
@@ -655,7 +656,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       if (motifDerogation.trim()) data.motif_derogation_8221 = motifDerogation.trim()
       if (motifAcompte.trim()) data.motif_override_acompte = motifAcompte.trim()
       if (motifReouverture.trim()) data.motif_reouverture = motifReouverture.trim()
-      const maj = await dispatch(updateInstallation({ id, data })).unwrap()
+      // T10-3 — le refus est dit UNE fois, à côté du bouton : pas de message global en plus.
+      const maj = await dispatch(updateInstallation({ id, data, config: { suppressErrorToast: true } })).unwrap()
       setMotifDerogation('')
       setMotifAcompte('')
       setMotifReouverture('')
@@ -685,10 +687,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       if (raisons && raisons.length > 0) {
         setStatutBlockedReasons(raisons)
       } else {
-        // ERR61 — message FR lisible plutôt qu'un objet d'erreur brut sérialisé.
-        // Le thunk rejette avec `err.response.data ?? err.message` ; on reconstruit
-        // la forme attendue par `errorMessageFrom` (qui lit `error.response.data`).
-        setSaveError(sansAnglaisBrut(errorMessageFrom({ response: { data: err } }, 'Enregistrement impossible.'), HORS_PORTEE))
+        // ERR61 — message FR lisible, jamais l'objet d'erreur brut.
+        setSaveError(sansAnglaisBrut(refusDeSaisie(err, 'Enregistrement impossible.'), HORS_PORTEE))
       }
     } finally {
       setSaving(false)
@@ -1143,6 +1143,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // action). « Mettre à jour » n'est or que s'il y a des modifications non
   // enregistrées ; « Annuler le chantier » est un contour discret (même nom,
   // même confirmation). Hors fiche v2, rendu inchangé.
+  // Les raisons d'une étape refusée vivent sous « Statut » (Aperçu) : depuis un autre onglet, on y renvoie.
+  const refusDit = statutBlockedReasons && tab !== 'apercu'
+    ? 'Rien n’a été enregistré : le changement d’étape est refusé, les raisons sont dans l’onglet « Aperçu ».' : saveError
   const gestesDuChantier = (<>
       <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
       {peutGerer && !current.annule && (
@@ -1162,6 +1165,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   const actions = (<>
     {fiche && isMobile && <div className="ch-fiche__gestes">{gestesDuChantier}</div>}
     <FormActions className={fiche ? 'ch-fiche__actions' : undefined}>
+      {refusDit && (
+        <p role="alert" className="min-w-0 flex-1 basis-full text-sm text-destructive [overflow-wrap:anywhere] sm:basis-0">{refusDit}</p>
+      )}
       {!(fiche && isMobile) && gestesDuChantier}
       <Button variant="outline" onClick={fermer}>Fermer</Button>
       {enregistre && !dirty && !saving && (
@@ -1445,11 +1451,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   {(canonicalStatus(current.statut) === 'cloture'
                     || statutBlockedReasons.some((r) => /r[ée]ouverture/i.test(r))) && champMotifReouverture}
                 </RaisonsBlocageGate>
-              ) : saveError && (
-                <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
-                  {saveError}
-                </div>
-              )}
+              ) : null}
             </Section>
             {/* ── Dossier réglementaire loi 82-21 / Article 33 (N40/N42) ── */}
             <Section icon={ScrollText} title="Dossier réglementaire (loi 82-21)">
