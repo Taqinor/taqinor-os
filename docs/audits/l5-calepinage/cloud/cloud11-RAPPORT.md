@@ -1,6 +1,6 @@
 # Cloud 11 « fin de liste » — rapport (branche `lot69/cloud11-fin-de-liste`, partie de main 235d6c3b2a)
 
-État au 24/12/2026, premier tour : sept lanes de construction et un vérificateur lancés ; une lane a rendu (ACAL2060). Rien n'est coché par cette session.
+État au 24/12/2026, premier tour : sept lanes de construction et un vérificateur lancés ; deux lanes ont rendu (ACAL2060 ; défauts d'écran). Rien n'est coché par cette session.
 Ce fichier est réécrit à chaque fin de tour.
 
 ## Résultats rendus
@@ -14,12 +14,20 @@ Ce fichier est réécrit à chaque fin de tour.
 - RESTE pour cocher : (1) la preuve en direct PA2.3 (PDF avant / après la pose de l'instant) ; (2) question à l'orchestrateur : « Reporter dans `docs/audits/decisions.yml` la réponse du 06/12 "Ne rien changer" pour `RETRAIT_COUPURES_LE`, en la liant à ACAL2060 ? » (aujourd'hui `decisions.yml` cite ACAL2060 une fois, sans cette réponse ; c'est ce qui a bloqué la coche au lot 46).
 - NON vérifié : la clé réellement posée en production.
 
+### Défauts d'écran relevés par cloud8 (lane sonnet, fusionnée ici)
+- ACAL2158 (reste) — FAITE, 34b60c050f : « Pompe retenue · 1,1 kW » (`PompagePanel.jsx`, `formatNumber`). EXÉCUTÉ : `PompagePanel.test.jsx` rouge 1/74 chez la lane puis vert 74/74 ; rejoué vert 74/74 par l'orchestrateur après fusion.
+- ACAL2146 (b) — FAITE, a3300cc9cc : `agent_actions.py::PUBLIER_DEVIS.confirm_summary` dit qu'un devis envoyé reste intact et qu'une version en brouillon porte la mise à jour. EXÉCUTÉ par la lane : `test_api_liste.ActionsDeclareesTest` rouge 1/4 puis vert 4/4 (non rejoué par l'orchestrateur). Vu sans être traité : le libellé de la même action dit encore « version 2 » en dur.
+- ACAL2146 (c) — DÉJÀ FAITE sur main : `BoutonDevis.jsx:207 messageEnvoyeVersion(version)` ; `vitest BoutonDevis.test.jsx -t version` 10 passés (lane). Aucun test d'écran ne joue une version 3.
+- ACAL2146 (a) (l'aperçu annonce « Câble solaire 60 → 120 » et 83 800 MAD, la version 2 créée garde 60 et 82 900) : NON TRAITÉE ce tour.
+- ACAL2164 (accords) — FAITE EN PARTIE, 7f7339452d : « 1 posé », « 1 panneau », « 1 couvre » dans `apps/web/src/scripts/roofPro11/affichageErp.ts` et `optimizer.ts`. EXÉCUTÉ : rouge 5 puis vert chez la lane ; `optimizer.test.ts` + `motifPanVide.test.ts` rejoués verts 186/186 par l'orchestrateur. RESTE : « 1 panneaux » dans `chiffresVariante.ts` (l. ~134-138) et `zones.ts` (l. ~635, 700, 717), fichiers modifiés en vol (integration-85, cloud5b, cloud6b) : à corriger après leur fusion. ATTENTION à l'assemblage : `optimizer.ts` est aussi modifié par cloud4b-suite et integration-85 (conflit possible, lignes de phrases seulement).
+- ACAL2166 (consigne du tracé à 390 px) — NON CONSTRUITE : le bandeau est refait en vol (bloc « T109-6 » de `56-coque-responsive.css` sur integration-85 et cloud4b à 7b) et la preuve est une mesure à l'écran. RAISONNÉ, non mesuré : l'état « Modifications non enregistrées » en colonne hausse la 2e rangée d'environ 44 à 60 px ; correctif proposé après fusion : `.cal-barre-enregistrement { min-height: 60px; justify-content: flex-end; }` dans ce bloc, à mesurer à 390 × 844.
+- Gardes de la lane : `lint-imports` 22 contrats tenus ; `ci_guards` backend-lint-fast 58/59 (seul échec : `lint-imports` hors PATH, rejoué à part) ; `forme_code` et `test_placement` inopérantes sur clone superficiel : NON vérifiées ; eslint / tsc non lancés sur les `.ts` d'`apps/web`.
+
 ## Lanes en cours (aucun résultat encore : rien ci-dessous n'est prouvé)
 | Lane | Tâches | Modèle |
 |---|---|---|
 | 1 | ADEV46 (test nommé absent sur main, sélecteur présent), ADEV116 | sonnet |
 | 2 | ADEV163 (neuf lecteurs des lignes d'une option) | sonnet |
-| 4 | Défauts d'écran relevés par cloud8 : ACAL2158, ACAL2146 (b, c), ACAL2164, ACAL2166 | sonnet |
 | 5 | ACAL2159 (champ au sol à 25° lu 20° par l'étude), ACAL2150 (vérification) | sonnet |
 | 6 | ACAL2178 (restes : « Resynchroniser » sans issue, question encore posée, pompe non comparée) | opus |
 | 7 | ACAL2167 (recul), ACAL1917, ACAL1641 (reste) | sonnet |
