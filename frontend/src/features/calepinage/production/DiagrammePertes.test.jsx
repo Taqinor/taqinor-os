@@ -1272,3 +1272,28 @@ describe('ResultatAvantSimulation — un même geste ne se liste qu’une fois (
     expect(within(screen.getByTestId('cal-avant-liste')).getAllByTestId('cal-avant-ligne')).toHaveLength(2)
   })
 })
+
+// ACAL700 — la ligne regroupée d'une fiche ouvre le produit SUR la première valeur dans l'ordre de la fiche, pas dans
+// l'ordre du calcul (même règle que `parcours_guide._cle_du_panneau`).
+describe('ResultatAvantSimulation — la fiche s’ouvre sur la valeur qui manque (ACAL700)', () => {
+  const valeur = (champ) => {
+    const l = ligne41('fiche_panneau', 'a_regler', `valeur absente : ${champ}`, 'materiel-electrique', champ)
+    return { ...l, cible: { ...l.cible, produit_id: 12 } }
+  }
+  const lienDe = (...champs) => {
+    rendreAvant41(champs.map(valeur))
+    return screen.getByRole('link', { name: 'Compléter la fiche du panneau dans le catalogue' }).getAttribute('href')
+  }
+
+  it('deux valeurs manquantes : le champ qui vient en premier dans la fiche', () => {
+    expect(lienDe('temp_coeff_pmax_pct_c', 'voc_v')).toBe('/stock?produit=12&champ=voc_v')
+  })
+
+  it('une seule valeur : ce champ', () => {
+    expect(lienDe('isc_a')).toBe('/stock?produit=12&champ=isc_a')
+  })
+
+  it('clé inconnue ou absente : le lien sans champ', () => {
+    expect(lienDe('inconnue', '')).toBe('/stock?produit=12')
+  })
+})

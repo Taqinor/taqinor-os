@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { destinationManque, estOnduleurNonDesigne, lienEtape, sansDoublon } from './lienManque'
+import { destinationManque, estOnduleurNonDesigne, lienEtape, lienFicheProduit, sansDoublon } from './lienManque'
 import { manqueClair } from './nomsPertes'
 import { ongletParCle } from '../atelier/onglets'
 import { CeQuiEstSur } from './ResultatIncomplet'
 import { BoutonCalculer } from './PanneauProduction'
 import { natureSimulation } from './chiffresServis'
+import { champsFichePourType } from '../../../pages/stock/pvondFicheTechnique'
 
 /* L'ÉTAT « PAS ENCORE SIMULÉ » (jamais lancé, ou calcul périmé) — même langage visuel que le résultat
    incomplet (ResultatsIncomplet.dc.html) : à gauche la carte sombre et le bouton de calcul (LE bouton
@@ -58,13 +59,21 @@ function regrouper(manque, code, minimum = 2) {
    (stock/module.config.jsx, seule route du catalogue — aucune `/stock/produits/:id`, cf. FichesIncompletes.jsx), où
    ProduitForm porte chaque valeur. UN lien par fiche, qui dit où il mène ; jamais « Paramètres > Données ».
    R42-11 (reste c) — le produit DÉSIGNÉ servi dans la cible (`produit_id`, `produit_nom`, parcours_guide._vers_la_fiche) :
-   le lien ouvre SA fiche (`/stock?produit=<id>`, lu par StockList) et la nomme ; inconnu, le catalogue. */
+   le lien ouvre SA fiche (`lienFicheProduit`, lu par StockList) et la nomme ; inconnu, le catalogue. */
 const FICHES = { fiche_panneau: 'du panneau', fiche_onduleur: 'de l’onduleur' }
 const CATALOGUE = '/stock'
+/* Les clés de la fiche panneau dans l'ordre du formulaire du catalogue, lues là où il les déclare (même ordre que
+   `parcours_guide._ORDRE_FICHE_PANNEAU`). Le serveur ne nomme aucun champ d'une fiche onduleur. */
+const ORDRE_FICHE_PANNEAU = Object.keys(champsFichePourType('panneau', {}))
 function versLaFiche(membres) {
   const cible = membres.map((x) => x?.cible).find((c) => c?.produit_id != null)
   if (!cible) return { to: CATALOGUE, nom: '' }
-  return { to: `${CATALOGUE}?produit=${encodeURIComponent(cible.produit_id)}`, nom: cible.produit_nom ? ` ${cible.produit_nom}` : '' }
+  // ACAL700 — plusieurs valeurs sur la même fiche : la première dans l'ordre de la FICHE, pas celui du calcul.
+  const manquantes = new Set(membres.filter((x) => x?.cible?.produit_id === cible.produit_id).map((x) => x.cible.champ))
+  return {
+    to: lienFicheProduit(cible.produit_id, ORDRE_FICHE_PANNEAU.find((cle) => manquantes.has(cle))),
+    nom: cible.produit_nom ? ` ${cible.produit_nom}` : '',
+  }
 }
 
 /* Phrases servies identiques : UNE ligne, la somme des `nombre`. */
