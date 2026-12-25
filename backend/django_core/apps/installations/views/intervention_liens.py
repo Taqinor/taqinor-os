@@ -469,19 +469,19 @@ def reserve_en_vigueur(interv, pk, geste):
 
 def modifier_la_reserve(reserve, interv, request):
     """F16 — écrit la description et l'``assignee`` envoyés, sur la réserve
-    relue SOUS VERROU ; PV de réception signé : la règle de la fiche du
-    chantier (``refuser_modification_pv_signe``). Renvoie la réserve relue."""
+    relue SOUS VERROU. Réserve levée ou retirée, chantier annulé, PV de
+    réception signé : les règles de la fiche du chantier
+    (``refuser_reserve_close``, ``refuser_modification_pv_signe``), que le
+    Directeur passe outre. Renvoie la réserve relue."""
     from django.db import transaction
     from authentication.models import CustomUser
-    from ..selectors_recette import refuser_reserve_retiree
-    from .commissioning import refuser_modification_pv_signe
+    from .commissioning import refuser_modification_pv_signe, refuser_reserve_close
     champs = [c for c in ('description', 'assignee') if c in request.data]
     if not champs:
         return reserve
     with transaction.atomic():
-        reserve = refuser_reserve_retiree(
-            type(reserve).objects.select_for_update().get(pk=reserve.pk, intervention=interv),
-            'modification')
+        reserve = type(reserve).objects.select_for_update().get(pk=reserve.pk, intervention=interv)
+        refuser_reserve_close(reserve, request, interv.installation)
         if interv.installation is not None:
             refuser_modification_pv_signe(reserve, request, interv.installation)
         if 'description' in champs:
