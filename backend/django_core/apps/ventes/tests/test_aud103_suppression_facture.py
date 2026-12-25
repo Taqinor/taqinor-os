@@ -617,3 +617,60 @@ class TestPasseOutreSuppressionFacture(TestCase):
         for relu, paiement in ((lien, p_lien), (tentative, p_mandat)):
             relu.refresh_from_db()
             self.assertEqual(relu.paiement_id, paiement.pk)
+
+    def test_effet_nomme_tout_ce_qui_part(self):
+        """APOD66 — l'annonce et le journal disent tout ce qui part."""
+        from apps.ventes.models import (
+            AbandonCreance, EmailLog, PromessePaiement, RelanceLog,
+            RetenueSubie, ShareLink,
+        )
+        facture = self._facture(statut=Facture.Statut.EN_RETARD)
+        lie = {'company': self.company, 'facture': facture}
+        # Deux quittances partent ensemble : la plus basse est reprise aussi.
+        for numero in ('REC-0006', 'REC-0007'):
+            paiement = self._paiement(facture, '1000')
+            Paiement.objects.filter(pk=paiement.pk).update(numero_recu=numero)
+        RetenueSubie.objects.create(
+            taux=Decimal('24'), base=Decimal('5000'), montant=Decimal('1200'),
+            **lie)
+        AbandonCreance.objects.create(montant=Decimal('500'), **lie)
+        PromessePaiement.objects.create(
+            montant_promis=Decimal('800'), date_promise=date(2026, 12, 1),
+            **lie)
+        envoye = EmailLog.objects.create(client=self.client_obj, **lie)
+        EmailLog.objects.create(statut=EmailLog.Statut.ECHEC, **lie)
+        lien = ShareLink.objects.create(**lie)
+        relance = RelanceLog.objects.create(niveau=1, **lie)
+        pk = facture.pk
+
+        r = self.api_dir.delete(self._url(facture))
+        self.assertEqual(r.status_code, 409, r.data)
+        effet = r.data['passe_outre_effet'].replace('\u202f', ' ').replace(
+            '\xa0', ' ')
+        for fragment in (
+                '1 retenue à la source (1 200,00 MAD)',
+                '1 abandon de créance (500,00 MAD)',
+                '1 promesse de paiement', '1 e-mail envoyé',
+                '1 lien de partage (le lien du client cessera de répondre)',
+                '1 relance seront supprimés avec elle.'):
+            self.assertIn(fragment, effet)
+        for numero in ('REC-0006', 'REC-0007'):
+            self.assertIn(
+                f'Sa quittance {numero} déjà émise ne correspondra plus à '
+                'aucun paiement, et son numéro sera repris', effet)
+
+        r = self.api_dir.delete(self._url(facture), **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        ligne = self._journal(pk).get()
+        champs = {c['field']: c['old'] for c in ligne.changes}
+        for cle, ancien in {
+                'paiements': '2 (2000.00 MAD)',
+                'retenues_subies': '1 (1200.00 MAD)',
+                'abandons_creance': '1 (500.00 MAD)',
+                'promesses_paiement': '800.00 MAD (2026-12-01)',
+                'quittances': 'REC-0006, REC-0007',
+                'email_logs': f'#{envoye.pk}',
+                'share_links': f'#{lien.pk}',
+                'relances': f'#{relance.pk}'}.items():
+            self.assertEqual(champs.get(cle), ancien, cle)
+        self.assertNotIn(lien.token, str(ligne.changes))

@@ -151,10 +151,27 @@ def phrase_numero(facture, cle='facture'):
             'il laissera un trou dans la numérotation.')
 
 
+#: Ce qui part avec la facture : (clé, singulier, pluriel, féminin).
+_PARTIS = (
+    ('paiements', 'paiement', 'paiements', False),
+    ('avoirs', 'avoir', 'avoirs', False),
+    ('notes_debit', 'note de débit', 'notes de débit', True),
+    ('avances_nees', 'avance de trop-perçu née de ses avoirs',
+     'avances de trop-perçu nées de ses avoirs', True),
+    ('retenues_subies', 'retenue à la source', 'retenues à la source', True),
+    ('abandons_creance', 'abandon de créance', 'abandons de créance', False),
+    ('promesses_paiement', 'promesse de paiement', 'promesses de paiement', True),
+    ('email_logs', 'e-mail envoyé', 'e-mails envoyés', False),
+    ('share_links', 'lien de partage', 'liens de partage', False),
+    ('relances', 'relance', 'relances', True),
+)
+
+
 def inventaire(facture):
     """Ce qui part avec la facture, ce qui est détaché, ce qui est rendu."""
     from apps.facturation.models import Paiement
     from apps.ventes.domain.annulation_facture import stock_a_rendre_de_la_vente
+    from apps.ventes.models import EmailLog
     paiements = list(facture.paiements.all())
     comptes = [p for p in paiements
                if p.statut not in Paiement.STATUTS_NON_COMPTES]
@@ -167,12 +184,28 @@ def inventaire(facture):
             note__startswith=f'Trop-perçu après avoir {avoir.reference}'))
     affectations = [a for a in facture.affectations_paiement.select_related(
         'paiement') if a.paiement.statut not in Paiement.STATUTS_NON_COMPTES]
+    retenues = list(facture.retenues_subies.all())
+    abandons = list(facture.abandons_creance.all())
     return {
         'paiements': paiements,
         'montant_paiements': sum((p.montant for p in comptes), Decimal('0')),
         'avoirs': avoirs,
         'notes_debit': list(facture.notes_debit.all()),
         'avances_nees': avances_nees,
+        # Tout part ; les totaux ne comptent que ce qui est encore actif.
+        'retenues_subies': retenues,
+        'montant_retenues_subies': sum(
+            (r.montant for r in retenues if not r.annulee), Decimal('0')),
+        'abandons_creance': abandons,
+        'montant_abandons_creance': sum(
+            (a.montant for a in abandons if a.annule_le is None), Decimal('0')),
+        'promesses_paiement': list(facture.promesses_paiement.all()),
+        'email_logs': list(facture.email_logs.filter(
+            direction=EmailLog.Direction.SORTANT, statut=EmailLog.Statut.ENVOYE)),
+        'share_links': list(facture.share_links.all()),
+        'relances': list(facture.relances.all()),
+        'quittances': sorted((p for p in paiements + avances_nees if p.numero_recu),
+                             key=lambda p: p.numero_recu),
         'affectations': affectations,
         'penalites_conservees': [
             liaison.facture_penalite for liaison in
@@ -234,33 +267,25 @@ def blocage(facture, inv):
 
 def effet(facture, inv):
     """La conséquence du passe-outre, annoncée au Directeur avant son oui."""
+    presents = [ligne for ligne in _PARTIS if inv[ligne[0]]]
     partis = []
-    if inv['paiements']:
-        partis.append(_compte(len(inv['paiements']), 'paiement', 'paiements')
-                      + f" ({_mad(inv['montant_paiements'])})")
-    if inv['avoirs']:
-        partis.append(_compte(len(inv['avoirs']), 'avoir', 'avoirs'))
-    if inv['notes_debit']:
-        partis.append(_compte(len(inv['notes_debit']), 'note de débit',
-                              'notes de débit'))
-    if inv['avances_nees']:
-        partis.append(_compte(len(inv['avances_nees']),
-                              'avance de trop-perçu née de ses avoirs',
-                              'avances de trop-perçu nées de ses avoirs'))
+    for cle, singulier, pluriel, _ in presents:
+        texte = _compte(len(inv[cle]), singulier, pluriel)
+        if f'montant_{cle}' in inv:
+            texte += f" ({_mad(inv[f'montant_{cle}'])})"
+        if cle == 'share_links' and any(li.is_valid for li in inv[cle]):
+            texte += ' (le lien du client cessera de répondre)'
+        partis.append(texte)
     phrases = []
     if partis:
         liste = (partis[0] if len(partis) == 1
                  else ', '.join(partis[:-1]) + ' et ' + partis[-1])
-        seul = len(partis) == 1 and liste.startswith('1 ')
-        if seul and inv['notes_debit']:
-            verbe = 'sera supprimée'
-        elif seul:
-            verbe = 'sera supprimé'
-        elif len(partis) == 1 and inv['notes_debit']:
-            verbe = 'seront supprimées'
-        else:
-            verbe = 'seront supprimés'
+        e = 'e' if all(ligne[3] for ligne in presents) else ''
+        verbe = (f'sera supprimé{e}' if len(partis) == 1 and liste.startswith('1 ')
+                 else f'seront supprimé{e}s')
         phrases.append(f'{liste} {verbe} avec elle.')
+    phrases += [_phrase_quittance(p, partants=inv['quittances'])
+                for p in inv['quittances']]
     if inv['affectations']:
         total = sum((a.montant for a in inv['affectations']), Decimal('0'))
         phrases.append(f'Les avances du client ventilées sur elle '
@@ -283,13 +308,19 @@ def changements(facture, inv):
         {'field': 'total_ttc', 'old': f'{Decimal(str(facture.total_ttc)):.2f}',
          'new': None},
     ]
-    if inv['paiements']:
-        lignes.append({'field': 'paiements', 'new': 'supprimés', 'old': (
-            f"{len(inv['paiements'])} ({inv['montant_paiements']:.2f} MAD)")})
+    partis = {cle: f"{len(inv[cle])} ({inv[f'montant_{cle}']:.2f} MAD)"
+              for cle in ('paiements', 'retenues_subies', 'abandons_creance')
+              if inv[cle]}
     for cle in ('avoirs', 'notes_debit', 'avances_nees'):
-        if inv[cle]:
-            lignes.append({'field': cle, 'new': 'supprimés', 'old': ', '.join(
-                str(d.reference or d.pk) for d in inv[cle])})
+        partis[cle] = ', '.join(str(d.reference or d.pk) for d in inv[cle])
+    partis['promesses_paiement'] = ', '.join(
+        f'{p.montant_promis:.2f} MAD ({p.date_promise})' for p in inv['promesses_paiement'])
+    partis['quittances'] = ', '.join(p.numero_recu for p in inv['quittances'])
+    # Le numéro de ligne seul : jamais le jeton d'un lien ni une adresse.
+    for cle in ('email_logs', 'share_links', 'relances'):
+        partis[cle] = ', '.join(f'#{d.pk}' for d in inv[cle])
+    lignes += [{'field': cle, 'new': 'supprimés', 'old': ancien}
+               for cle, ancien in partis.items() if ancien]
     if inv['affectations']:
         lignes.append({'field': 'affectations', 'new': 'détachées', 'old': ', '.join(
             f'{a.paiement_id}:{a.montant:.2f}' for a in inv['affectations'])})
@@ -440,21 +471,22 @@ def effet_paiement(paiement):
     return ' '.join(phrases)
 
 
-def _phrase_quittance(paiement):
+def _phrase_quittance(paiement, partants=()):
     """Ce que devient la quittance déjà émise du paiement supprimé — la vérité
     d'``assurer_numero_recu`` : le prochain numéro est le PLUS HAUT UTILISÉ + 1
-    de la société, sans compteur persistant. Le plus haut numéro émis sera
-    donc REPRIS (par la prochaine quittance, ou plus tard si un numéro plus bas
-    est déjà libre) ; tout autre laisse un trou."""
-    from apps.ventes.utils.references import next_reference
+    de la société, sans compteur persistant. Un numéro au-dessus de tous ceux
+    qui RESTENT (``partants`` : les paiements supprimés du même geste) sera donc
+    REPRIS, tôt ou tard ; tout autre laisse un trou."""
     numero = paiement.numero_recu
     phrase = (f'Sa quittance {numero} déjà émise ne correspondra plus à aucun '
               'paiement')
     sien = _SUFFIXE.search(numero or '')
-    prochain = _SUFFIXE.search(next_reference(
-        type(paiement), 'REC', paiement.company, period='none',
-        field='numero_recu') or '')
-    if sien and prochain and int(prochain.group(1)) == int(sien.group(1)) + 1:
+    restants = [_SUFFIXE.search(n) for n in type(paiement).objects.filter(
+        company=paiement.company, numero_recu__startswith='REC-').exclude(
+        pk__in=[paiement.pk, *(p.pk for p in partants)]).values_list(
+        'numero_recu', flat=True)]
+    if sien and int(sien.group(1)) > max(
+            (int(r.group(1)) for r in restants if r), default=0):
         return (f'{phrase}, et son numéro sera repris par une prochaine '
                 'quittance : deux quittances porteront ce numéro.')
     return f'{phrase} ; son numéro ne sera pas réattribué.'
