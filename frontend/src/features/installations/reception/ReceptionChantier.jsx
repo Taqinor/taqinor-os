@@ -13,6 +13,7 @@ import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '..
 import pointsRecette from './pointsRecette'
 import { STATUS_LABELS, canonicalRank, canonicalStatus } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
+import { ecritureOuverte } from '../ecritures'
 import useEstDirecteurSansStore from '../../calepinage/useEstDirecteurSansStore'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
 
@@ -652,7 +653,8 @@ export default function ReceptionChantier() {
               {identifiantsManquants}
             </>
           ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
-          {pack && !pack.persiste && (
+          {/* Absent quand le serveur dit qu'il refusera ce geste à ce compte ; la liste des pièces reste lisible. */}
+          {pack && !pack.persiste && ecritureOuverte(inst, 'pack_remise') && (
             <button type="button" className="ch-reception__bouton" disabled={occupe}
               onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
           )}
