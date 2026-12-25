@@ -559,4 +559,19 @@ describe('InterventionsPage — ACHT1529', () => {
       expect(erreur).toHaveBeenCalledTimes(1)
     })
   })
+
+  it('historique : le nom du créneau de photo, jamais sa clé ; les noms ne se lisent que s’il en faut', async () => {
+    const lignes = ['Photo ajoutée — chantier_nettoye.', 'Photo supprimée — zone_onduleur_avant — motif : floue — par Hamza Chef',
+      'Photo supprimée — vieux_creneau — par Hamza Chef', 'Photo ajoutée.', 'Photo ajoutée — Toiture après pose.']
+    installationsApi.getPhotos = vi.fn().mockResolvedValue({ data: { groupes: { avant: [
+      { cle: 'zone_onduleur_avant', libelle: 'Emplacement onduleur (avant)', photos: [] }] }, autres: [] } })
+    installationsApi.getInterventionHistorique.mockResolvedValue({ data: lignes.map((body, id) => ({ id, body, kind: 'note' })) })
+    rendre(interv(TECHNICIEN), 'liste')
+    expect(await screen.findByText('Photo supprimée — Emplacement onduleur (avant) — motif : floue — par Hamza Chef')).toBeInTheDocument()
+    expect(screen.getByText('Photo ajoutée — Chantier nettoyé.')).toBeInTheDocument()
+    expect(screen.getByText('Photo supprimée — Vieux creneau — par Hamza Chef')).toBeInTheDocument()
+    expect(screen.getByText('Photo ajoutée — Toiture après pose.')).toBeInTheDocument()
+    expect(screen.queryByText(/[a-z]+_[a-z]+/)).toBeNull()
+    expect(installationsApi.getPhotos).toHaveBeenCalledTimes(1)
+  })
 })

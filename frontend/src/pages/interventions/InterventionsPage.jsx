@@ -70,6 +70,7 @@ import OfflineSyncIndicator from '../../features/installations/offline/OfflineSy
 import { dateHeureMaroc, formatDate } from '../../lib/format'
 import { errorMessageFrom, toastWithUndo } from '../../lib/toast'
 import { useConfirmDialog } from '../../ui/confirm'
+import { direLigne, nomsDesCreneaux, porteUneCle } from '../../features/installations/nomsCreneaux'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import { ColonneStatut, ItemsUtilisateurs, SelectReaffectation } from '../../ui/kanbanAffectation'
@@ -306,6 +307,7 @@ function AjoutNote({ interventionId, note, setNote, onAjoutee }) {
 function DetailSheet({ intervention, users, onClose, onChanged }) {
   const { confirm } = useConfirmDialog()
   const [hist, setHist] = useState([])
+  const [creneaux, setCreneaux] = useState(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   // VX225 — raison de blocage EXACTE renvoyée par le backend
@@ -325,6 +327,17 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
       .catch(() => { if (alive) setHist([]) })
     return () => { alive = false }
   }, [intervention.id])
+
+  // Les noms des créneaux ne sont lus que si une ligne en porte encore la clé.
+  const aNommer = creneaux === null && hist.some((e) => porteUneCle(e.body))
+  useEffect(() => {
+    if (!aNommer) return undefined
+    let alive = true
+    Promise.resolve().then(() => installationsApi.getPhotos(intervention.id))
+      .then((r) => { if (alive) setCreneaux(nomsDesCreneaux(r?.data)) })
+      .catch(() => { if (alive) setCreneaux({}) })
+    return () => { alive = false }
+  }, [aNommer, intervention.id])
 
   const reloadHist = () =>
     installationsApi.getInterventionHistorique(intervention.id)
@@ -533,7 +546,7 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
                       <div>
                         {e.kind === 'modification'
                           ? `${e.field_label} : ${e.old_value} → ${e.new_value}`
-                          : e.body}
+                          : direLigne(e.body, creneaux)}
                       </div>
                     </li>
                   ))}
