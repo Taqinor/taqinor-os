@@ -557,6 +557,19 @@ describe('PhotosPanel — verdict P4 n°1 (G4)', () => {
       expect(screen.getAllByRole('button', { name: `Supprimer la photo ${n}` })).toHaveLength(1)
     }
   })
+
+  it('P411-01 — pas de corbeille sur la photo que le serveur refusera de supprimer', async () => {
+    const photo = (id, droit) => ({ id, filename: `p${id}.jpg`, url: `/api/django/installations/interventions/11/photos/${id}/fichier/`, ...droit })
+    api.getPhotos.mockResolvedValue({ data: {
+      groupes: { avant: [{ cle: 'toit', libelle: 'Toit', phase: 'avant', obligatoire: true, photos: [photo(1, { peut_supprimer: false })] }], pendant: [], apres: [] },
+      autres: [], sans_creneau: [photo(2, { peut_supprimer: false }), photo(3, { peut_supprimer: true }), photo(4)], obligatoires_manquants: [] } })
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    // Toutes se voient ; seules la permise et celle sans drapeau (ancienne réponse) se suppriment.
+    for (const [n, corbeilles] of [['p1.jpg', 0], ['p2.jpg', 0], ['p3.jpg', 1], ['p4.jpg', 1]]) {
+      expect(await screen.findAllByRole('button', { name: `Voir la photo ${n}` })).toHaveLength(1)
+      expect(screen.queryAllByRole('button', { name: `Supprimer la photo ${n}` })).toHaveLength(corbeilles)
+    }
+  })
 })
 
 describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a compté zéro', () => {

@@ -1055,4 +1055,15 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(await screen.findByText('Goulotte fendue')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Lever' })).toBeNull()
   })
+
+  it.each([[false, 0], [true, 1], [undefined, 1]])('P411-02 — peut_ajouter_reserve %s : le champ et « Ajouter » suivent le serveur', async (droit, nombre) => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const ouverte = { ...reponseContrat('installations', 'chantier_reception').data.reserves[0], id: 92, description: 'Goulotte fendue' }
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [ouverte], peut_ajouter_reserve: droit } })
+    monter()
+    // La liste se lit toujours, avec ou sans le droit d'ajouter.
+    expect(await screen.findByText('Goulotte fendue')).toBeInTheDocument()
+    expect(screen.queryAllByLabelText('Ajouter une réserve')).toHaveLength(nombre)
+    expect(screen.queryAllByRole('button', { name: 'Ajouter' })).toHaveLength(nombre)
+  })
 })

@@ -19,13 +19,14 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
+from authentication.permissions import LectureDuModule
 
 from core.champs_stricts import date_ou_400
 
 import datetime
 
 from .. import argent_chantier, fil_chantier, materiel_chantiers, planning_semaine
+from ..permissions import la_route_accepte
 from ..prochaine_action import voit_montants_vente
 from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
@@ -125,18 +126,10 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
             retrait_disponible() and self.peut_modifier_le_chantier(installation)
             and (passe_outre.est_directeur(request.user)
                  or not pv_reception_signe(installation)))
-        # P410-04 — la permission même de ``lever_reserve`` : l'écran n'offre
-        # « Lever » qu'à qui le serveur l'acceptera.
-        # Jugée comme une ÉCRITURE : la lecture en cours (GET) passerait la
-        # permission pour tout compte qui lit le module.
-        from types import SimpleNamespace
-        ecriture = SimpleNamespace(user=request.user, method='POST')
-        # Les DEUX gardes de la route (``get_permissions`` : palier + grille).
-        from apps.roles.permissions import DroitDeLaGrille
-        peut_lever = (
-            IsResponsableOrAdmin().has_permission(ecriture, self)
-            and DroitDeLaGrille('installation_gerer')().has_permission(
-                ecriture, self))
-        return Response({**reception_du_chantier(installation),
-                         'peut_retirer_reserve': bool(peut_retirer),
-                         'peut_lever_reserve': bool(peut_lever)})
+        # P410-04 / P411-02 — les gardes mêmes des routes d'écriture : l'écran
+        # n'offre « Lever » et « Ajouter » qu'à qui le serveur les acceptera.
+        return Response({
+            **reception_du_chantier(installation),
+            'peut_retirer_reserve': bool(peut_retirer),
+            'peut_lever_reserve': la_route_accepte(self, 'lever_reserve', request.user),
+            'peut_ajouter_reserve': la_route_accepte(self, 'reserves', request.user)})
