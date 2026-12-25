@@ -3941,3 +3941,41 @@ Ce que la lane avoue, donné à casser :
 4. Coût du refus entier : tant qu'il est affiché, la carte passe de 244 à 190 px (ar0) et de 172 à 118 px (br-ar-0) à
    360×640 ; à 320×568 de 100 à 80 px, la bande défilant de 21 px.
 5. Non vérifié : appareil réel et Safari ; message 409 réel du serveur (simulé) ; largeurs 599 / 600 / 601 px à l'écran.
+
+## Lane rendue : `lot69/cloud-taille-sur-main` @ `e437dd9f74` (carte de taille de cloud6b portée sur `main` f0d34ca399)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS. Ne pas reprendre avant le verdict.**
+Fusion `30aa972d6d` de `lot69/cloud6b-suite` (`4cff5dfb11`), puis 7 correctifs : `f015c2dad3`, `e2c6371a15`, `6ad9501ed2`,
+`b21d88db17`, `a5789e2824`, `10aa3a332a`, `e437dd9f74`.
+
+Ce que la lane annonce (pas encore revérifié par le banc) :
+
+- Chiffre vu d'un client : la carte de taille affiche ce que « Appliquer » écrit dans 63 cas sur 63 (21 sans batterie,
+  21 avec, 21 les deux). Sur `main` : 12 sur 63.
+- Les 4 corrections demandées par le verdict sur cloud6b sont faites : (1) l'ajout dans `composition.py` (Transport recréé
+  à la resynchro) est retiré : le fichier est identique à `main` ; (2) le rouge `test_api_generer_devis.py:1568` est corrigé
+  dans `plan_taille.py` et `offres_tailles.py` ; (3) « Règle du fondateur » remplacé par « Invariant » (aucune décision ne
+  dit carte = écrit) ; (4) fins de ligne.
+- Fichiers interdits (`composition*`, `geometrie`, `ToitureDesign.jsx`) : diff vide contre `main`.
+- Tests : Django 432 + 428 + 51 OK ; `node --test` 4 764 OK, 3 sautés ; vitest frontend 49 fichiers touchés, 2 736 ; eslint,
+  build, flake8, lint-imports 22/22, makemigrations, OpenAPI strict, gardes : OK. apps/web : 4 fichiers 193/193.
+
+Points que le banc fait casser avant tout verdict :
+
+1. **Un test retiré** : `test_transport_recree_par_la_resynchro_suit_la_ville` (`e2c6371a15`). Acceptable seulement s'il
+   n'existait que sur cloud6b pour le comportement retiré, pas sur `main`.
+2. **Tests « ajustés »** (`e437dd9f74`) : 4 rouges apportés par la fusion (2 lisaient la feuille 56 au lieu de la 56b ;
+   2 « ACAL935 sans pose » face au refus ACAL2112 de `main`). À vérifier : aucune attente de `main` desserrée.
+3. **`.github/workflows/ci.yml` modifié** (une ligne de filtre « fondue dans la ligne voisine ») : aucun garde ne doit être
+   relevé ni contourné.
+4. **Feuille CSS 56** annoncée « reste à 2 202 lignes » alors que le banc l'a comptée à 2 201 sur une autre tête : si elle
+   a grossi d'une ligne, c'est interdit. Le code neuf est dans une feuille 56b (25 lignes).
+5. **La resynchro Dakhla (53 800 sur `main`) n'a PAS été rejouée** par la lane, ni les devis envoyés.
+6. Fenêtre avouée : sans « instant de mise en service » posé, un devis déjà parti s'écrit comme sur `main` et « carte =
+   écrit » n'est pas garanti ; instant posé, un 409 vise la carte périmée. Où se pose cet instant, et que se passe-t-il au
+   déploiement si personne ne le pose : à établir.
+7. Non vérifié par la lane : suite apps/web complète (coupée à 1 h), CI, rendu visuel de la feuille 56b.
+
+Restent à trancher par le fondateur (inchangés depuis cloud6b) : a) +34 800 écrit sur un brouillon à batterie ; b) 409 pour
+un envoyé d'avant la mise en service ; c) « Recalculer » change la carte du client ; d) la carte ne montre plus le prix
+« sans batterie ».
