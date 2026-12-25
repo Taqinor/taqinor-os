@@ -194,24 +194,22 @@ class SyntheseChantiersTests(TestCase):
         self.assertEqual(data['filtres']['materiel_manquant'], 1)
         self.assertEqual(data['badge_materiel'], 1)
 
-    def test_badge_materiel_ne_compte_que_les_chantiers_a_venir(self):
+    def test_badge_et_filtre_materiel_comptent_aussi_la_pose_en_cours(self):
         """Le badge et le filtre lisent ``chantiers_en_manque``, la source de
-        l'écran Matériel. Échoue sans la correction : un chantier « En cours »
-        avec un manque comptait 1 au badge, et l'écran ouvert était vide. Son
-        manque reste dit dans « À régler »."""
+        l'écran Matériel. Échoue sans la correction : la carte d'un « En
+        cours » disait « 1 article manque », le badge et le filtre 0."""
         bom = [{'produit_id': self.produit.id, 'designation': 'P', 'quantite': 500}]
         en_pose = self._chantier(Installation.Statut.EN_COURS, bom=bom)
         data = self._get('aujourdhui')
         self.assertEqual((data['synthese']['badge_materiel'],
-                          data['synthese']['filtres']['materiel_manquant']), (0, 0))
+                          data['synthese']['filtres']['materiel_manquant']), (1, 1))
         self.assertIn(('manque', en_pose.pk),
                       [(x['genre'], x['installation_id']) for x in data['a_regler']])
         self._chantier(bom=bom)
         data = self._get('synthese')
-        self.assertEqual((data['badge_materiel'], data['filtres']['materiel_manquant']), (1, 1))
+        self.assertEqual((data['badge_materiel'], data['filtres']['materiel_manquant']), (2, 2))
         # S5 — la clé que le filtre de l'écran lit, carte par carte : le même
-        # compte. Échoue sans la correction : la clé n'existait pas, l'écran
-        # comptait ``materiel_resume.manques`` et montrait deux chantiers.
+        # compte que ``materiel_resume.manques``.
         from apps.installations.carte_chantier import cartes_de_la_page
         cartes = cartes_de_la_page(
             list(Installation.objects.filter(company=self.company)), self.user)
@@ -219,7 +217,7 @@ class SyntheseChantiersTests(TestCase):
                          [True, True])
         self.assertEqual(sum(c['materiel_manquant'] for c in cartes.values()),
                          data['filtres']['materiel_manquant'])
-        self.assertIs(cartes[en_pose.pk]['materiel_manquant'], False)
+        self.assertIs(cartes[en_pose.pk]['materiel_manquant'], True)
 
     def test_a_encaisser_absent_sans_ventes_voir(self):
         from apps.roles.models import Role

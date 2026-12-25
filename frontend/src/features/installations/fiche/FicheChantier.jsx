@@ -41,7 +41,10 @@ import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 // Un chantier fini n'a plus de prochaine action : le bloc dit qu'il l'est.
 const finDuChantier = (inst) => {
   if (inst.annule) return 'Chantier annulé'
-  return canonicalStatus(inst.statut) === 'cloture' ? 'Chantier clôturé' : null
+  if (canonicalStatus(inst.statut) !== 'cloture') return null
+  // Clôturé avec un reste dû : l'état servi le dit (« Clôturé, 4 800 DH dus »), jamais « rien à faire ».
+  const etat = inst.etat_fiche ?? inst.etat_carte
+  return etat?.niveau === 'a_surveiller' && etat.libelle ? etat.libelle : 'Chantier clôturé'
 }
 const GESTES_CONTACT = ['confirmer_pose', 'envoyer_rappel_whatsapp', 'donner_nouvelles']
 

@@ -194,6 +194,14 @@ describe('Vue par étape (ACHT1301)', () => {
     expect(screen.queryByText(/ne correspond à ces filtres/)).toBeNull()
   })
 
+  it('une recherche qui ne trouve qu’un chantier clôturé le montre et le dit, sans « Aucun chantier »', () => {
+    render(<VueParEtape items={[carte(9, 'cloture', 'exemple', 'Ferme Alaoui')]} synthese={synthese} restreint
+      onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 trouvé (clôturé)')
+    expect(screen.queryByText(/ne correspond à ces filtres/)).toBeNull()
+    expect(screen.getByText('Ferme Alaoui')).toBeInTheDocument()
+  })
+
   // lot 2 — téléphone : le tableau défile de côté ; un raccourci nomme les colonnes
   // qui ont des cartes, et aucune colonne vide ne disparaît.
   it('« Aller à une étape » nomme les colonnes non vides ; les vides restent', () => {

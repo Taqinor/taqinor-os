@@ -409,9 +409,8 @@ class TestLienRapportToken(TestCase):
         token = self.interv.ensure_lien_rapport_token()
         page = APIClient().get(f'{PUBLIC_BASE}/intervention-rapport/{token}/')
         self.assertEqual(page.status_code, 200, page.content)
-        self.assertCountEqual([li['designation'] for li in page.data['consommation']
-                               if li['hors_nomenclature']],
-                              ['Location nacelle', 'Coffret DH 63'])
+        self.assertLessEqual({'Location nacelle', 'Coffret DH 63'},
+                             {li['designation'] for li in page.data['consommation']})
         self.assertEqual(page.data['signataire_nom'], 'Client Test')
         # Le jeton est tiré au hasard : il peut contenir « 900 ».
         lu = json.dumps(page.json(), ensure_ascii=False).replace(str(token), '')

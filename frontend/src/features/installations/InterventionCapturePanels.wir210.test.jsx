@@ -175,6 +175,60 @@ describe('ConsommationPanel — WIR210 hors-ligne (F11)', () => {
   })
 })
 
+describe('ConsommationPanel — chaque quantité tapée est gardée', () => {
+  const DEUX = { ...CONSOMMATION, lignes: [CONSOMMATION.lignes[0], { ...CONSOMMATION.lignes[0], id: 6, designation: 'Kit fixation toiture', quantite_prevue: 6, quantite_utilisee: 6 }] }
+  const taper = (champ, valeur) => { fireEvent.focus(champ); fireEvent.change(champ, { target: { value: valeur } }); fireEvent.blur(champ) }
+
+  // Le serveur garde ce qu'il a reçu ; sa réponse ne part que quand le test la libère.
+  const serveurLent = () => {
+    const lignes = new Map(DEUX.lignes.map((l) => [l.id, l]))
+    const attente = []
+    api.getConsommation.mockImplementation(() => Promise.resolve({ data: { ...DEUX, lignes: [...lignes.values()] } }))
+    api.modifierLigneConsommation.mockImplementation((_, { ligne, ...patch }) => new Promise((rendre) => {
+      attente.push(() => { lignes.set(ligne, { ...lignes.get(ligne), ...patch }); rendre({ data: lignes.get(ligne) }) })
+    }))
+    return attente
+  }
+  const envoyees = () => api.modifierLigneConsommation.mock.calls.map(([, p]) => [p.ligne, p.quantite_utilisee])
+
+  it('deux lignes à 300 ms d’écart, réponse lente : les deux partent, dans l’ordre, et restent affichées', async () => {
+    const attente = serveurLent()
+    render(<ConsommationPanel intervention={INTERVENTION} />)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const premier = await screen.findByDisplayValue('10')
+      const second = screen.getByDisplayValue('6')
+      taper(premier, '60')
+      await act(() => vi.advanceTimersByTimeAsync(300))
+      expect(second).toBeEnabled()
+      fireEvent.focus(second)
+      fireEvent.change(second, { target: { value: '5' } })
+      await act(async () => { attente[0]() }) // la réponse de 60 arrive pendant la frappe du 5
+      expect(second).toHaveValue(5)
+      fireEvent.blur(second)
+      await waitFor(() => expect(envoyees()).toEqual([[5, '60'], [6, '5']]))
+      await act(async () => { attente[1]() })
+      await waitFor(() => expect(screen.getByDisplayValue('60')).toBeInTheDocument())
+      expect(screen.getByDisplayValue('5')).toBeInTheDocument()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('un échec se dit sur sa ligne, « Réessayer » le rejoue, et la validation attend', async () => {
+    api.getConsommation.mockResolvedValue({ data: DEUX })
+    api.modifierLigneConsommation.mockRejectedValueOnce(erreur400())
+    render(<ConsommationPanel intervention={INTERVENTION} />)
+    taper(await screen.findByDisplayValue('10'), '60')
+    const dit = await screen.findByRole('alert')
+    expect(dit).toHaveTextContent('Quantité invalide.')
+    fireEvent.click(screen.getByRole('button', { name: /^Valider/ }))
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith(expect.stringMatching(/^Pas encore enregistré/)))
+    expect(api.validerConsommation).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Réessayer/ }))
+    await waitFor(() => expect(envoyees()).toEqual([[5, '60'], [5, '60']]))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+})
+
 describe('SerialsPanel — WIR210 hors-ligne (F9)', () => {
   it('échec réseau → op enfilée en `intervention.serial`', async () => {
     const user = userEvent.setup()

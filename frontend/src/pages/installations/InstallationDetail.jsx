@@ -62,6 +62,7 @@ import {
 } from '../../features/installations/statuses'
 import ProduitPicker from '../../components/ProduitPicker'
 import OwnerChain from '../../components/OwnerChain'
+import DocumentsDuChantier from '../../features/installations/fiche/DocumentsDuChantier'
 import ChantierChecklist from './ChantierChecklist'
 // Revue chantier 26/10/2026 — onglet « Matériel & BC » : besoin, commandes,
 // réceptions et verdict « prêt à poser » d'UNE seule réponse serveur.
@@ -1920,6 +1921,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             </TabsContent>
 
             <TabsContent value="documents" className="flex flex-col gap-4">
+            <DocumentsDuChantier id={current.id} />
             {/* ── Documents après-vente (PDF régénérés à la demande) ── */}
             <Section icon={FileText} title="Documents après-vente">
               <div className="flex flex-wrap gap-2">
@@ -1958,10 +1960,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                         onClick={() => openDocument('attestation', `attestation-fin-travaux-${current.reference}.pdf`, 'Attestation de fin de travaux', 'fin_travaux')}>
                   Attestation de fin de travaux
                 </Button>
-                <Button size="sm" variant="outline"
-                        onClick={() => navigate(`/reporting/archive/chantier/${current.id}`)}>
-                  Archive documentaire
-                </Button>
+                <Button size="sm" variant="outline" onClick={() => navigate(`/reporting/archive/chantier/${current.id}`)}>Archive documentaire</Button>
               </div>
             </Section>
             {/* ── Historique (chatter) ── */}

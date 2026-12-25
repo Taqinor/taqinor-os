@@ -35,6 +35,7 @@ import { useConfirm } from '../../providers/confirm-context'
 import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import { lireSecurite, lireSeries, lireSeriesAttendues } from './terrain/copieTerrain'
 import { useSaisiesEnAttente } from './terrain/saisiesEnAttente'
+import { useSaisiesConsommees } from './terrain/useSaisiesConsommees'
 
 // N91/F21 — message commun quand une action a été MISE EN FILE (hors-ligne).
 // Le serveur remplace un montant par cette mention pour un profil qui ne voit pas les prix (`texte_libre.py`).
@@ -519,11 +520,22 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
 }
 
 // ── F11/F12 — Réconciliation du matériel consommé ───────────────────────────
+// Ce qui n'a pas pu être enregistré reste tapé dans le champ, et la ligne le dit.
+function EchecsDeLaLigne({ echecs, ligne, onReessayer }) {
+  return ['quantite', 'justification'].map((champ) => echecs[`${ligne.id}:${champ}`]).filter(Boolean).map((e) => (
+    <div key={e.champ} role="alert" className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-destructive">
+      <span>{`${e.champ === 'quantite' ? `Quantité ${e.payload.quantite_utilisee || 'vide'} non enregistrée` : 'Justification non enregistrée'} : ${e.phrase}`}</span>
+      <Button type="button" variant="outline" className="min-h-[44px]" onClick={() => onReessayer(ligne, e.payload)}>Réessayer</Button>
+    </div>
+  ))
+}
+
 export function ConsommationPanel({ intervention, onChanged }) {
   const id = intervention.id
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(false) // ajout ou validation : jamais l'enregistrement d'une ligne
+  const [validation, setValidation] = useState(false)
   const [extra, setExtra] = useState({ designation: '', quantite_utilisee: '' })
   // VX94 — refocus sur le premier champ « hors devis » après un ajout réussi.
   const extraFirstRef = useRef(null)
@@ -538,40 +550,30 @@ export function ConsommationPanel({ intervention, onChanged }) {
     lireSeriesAttendues(id).then((r) => setAttendus(r.data || null)).catch(() => setAttendus(null))
   }, [id])
 
+  // La liste telle que servie en dernier, lisible après une attente.
+  const dernier = useRef(null)
+  const poser = useCallback((d) => { dernier.current = d; setData(d) }, [])
   const load = useCallback(() => installationsApi.getConsommation(id)
-    .then((r) => setData(r.data))
-    .catch(() => setData(null))
-    .finally(() => setLoading(false)), [id])
+    .then((r) => poser(r.data))
+    .catch(() => poser(null))
+    .finally(() => setLoading(false)), [id, poser])
   useEffect(() => { load() }, [load])
 
   // WIR210 — la quantité utilisée était PERDUE sans réseau : le handler
   // `intervention.consommation_ligne` existait côté serveur depuis N91, mais
   // cet appel partait en direct. Un 4xx APPLICATIF reste visible (il n'est
   // jamais enfilé) — seule une panne réseau met l'op en file.
-  const patchLigne = async (li, payload) => {
-    setBusy(true)
-    try {
-      const r = await withOfflineFallback(
-        () => installationsApi.modifierLigneConsommation(id, payload),
-        FIELD_OPS.CONSOMMATION_LIGNE, { intervention: id, ...payload },
-        { baseUpdatedAt: li.date_modification, refus: {
-          cible: `conso:${id}:${li.id}:${'justification' in payload ? 'justification' : 'quantite'}`,
-          libelle: `${'justification' in payload ? 'Justification' : 'Quantité utilisée'}, ${li.designation}` } })
-      if (r.queued) toast.success(QUEUED_MSG)
-      else await load()
-      return r
-    } catch (err) {
-      if (err?.response?.status !== 401) toast.error(phraseDuRefus(err, 'Mise à jour impossible.'))
-      return null
-    } finally { setBusy(false) }
-  }
+  const { echecs, enregistrer, enchainer, terminer } = useSaisiesConsommees(id, dernier, poser, QUEUED_MSG)
   // Quitter le champ sans changer la valeur n'envoie rien (« 216 » = « 216.00 »).
-  const saisirUtilisee = async (li, valeur) => {
+  const saisirUtilisee = async (ligne, valeur) => {
+    const li = dernier.current?.lignes?.find((l) => l.id === ligne.id) ?? ligne
     const avant = li.id in envoyees.current ? envoyees.current[li.id] : li.quantite_utilisee
     setAffichees((a) => ({ ...a, [li.id]: valeur }))
     if (toNumber(valeur) === toNumber(avant)) return
     envoyees.current[li.id] = valeur
-    const r = await patchLigne(li, { ligne: li.id, quantite_utilisee: valeur })
+    const r = await enregistrer(li, { ligne: li.id, quantite_utilisee: valeur })
+    // Une saisie plus récente de la même ligne garde la main.
+    if (envoyees.current[li.id] !== valeur) return
     if (!r) envoyees.current[li.id] = avant
     else if (!r.queued) delete envoyees.current[li.id]
   }
@@ -579,13 +581,17 @@ export function ConsommationPanel({ intervention, onChanged }) {
     if (!extra.designation.trim()) return
     setBusy(true)
     try {
-      await suivreEnvoi(() => installationsApi.ajouterLigneConsommation(id, extra))
-      setExtra({ designation: '', quantite_utilisee: '' })
+      await enchainer(() => suivreEnvoi(() => installationsApi.ajouterLigneConsommation(id, extra)))
+      setExtra((e) => (e === extra ? { designation: '', quantite_utilisee: '' } : e))
       extraFirstRef.current?.focus()
-      await load()
     } catch (err) { toastErreurNonAffichee(err, 'Ajout impossible.') } finally { setBusy(false) }
   }
   const valider = async () => {
+    // Définitif : toute quantité tapée est d'abord enregistrée, ou la validation s'arrête et dit laquelle.
+    const perdues = await terminer()
+    if (perdues.length) return toast.error(`Pas encore enregistré : ${[...new Set(perdues.map((e) => e.ligne.designation))].join(', ')}. Réessayez avant de valider.`)
+    if (enFile(ops, FIELD_OPS.CONSOMMATION_LIGNE, id).length) return toast.error('Des quantités attendent encore le réseau : validez après leur envoi.')
+    const data = dernier.current
     // AERR77 — sortie de stock définitive (aucune dé-validation) : boîte nommée.
     const nom = intervention.reference ?? intervention.installation_reference ?? `#${id}`
     // Le serveur dit ce qui sort vraiment : ni prestation, ni article déjà sorti par la vente.
@@ -601,14 +607,14 @@ export function ConsommationPanel({ intervention, onChanged }) {
       description: `${ecarts ? `Moins de numéros relevés que d'appareils utilisés : ${ecarts}. ` : ''}Sortiront du stock : ${articles || 'aucun article'}. Validation définitive : la consommation ne sera plus modifiable.`,
       confirmLabel: 'Valider', cancelLabel: 'Annuler', destructive: false,
     }))) return
-    setBusy(true)
+    setBusy(true); setValidation(true)
     try {
       const r = await suivreEnvoi(() => installationsApi.validerConsommation(id))
       toast.success(`Consommation validée${effetSurLeStock(r?.data)}.`)
       await load(); onChanged?.()
     } catch (err) {
       toast.error(err?.response?.data?.detail ?? 'Validation impossible.')
-    } finally { setBusy(false) }
+    } finally { setBusy(false); setValidation(false) }
   }
 
   // Numéros relevés sur CETTE intervention (le « releve » servi couvre tout le chantier), file comprise.
@@ -624,7 +630,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
     ].map((s) => numeroNormalise(s.numero_serie)).filter(Boolean)).size
   }
   const reprendre = (li, n) => {
-    setReprises((r) => ({ ...r, [li.id]: n }))
+    setReprises((r) => ({ ...r, [li.id]: { n, fois: (r[li.id]?.fois ?? 0) + 1 } }))
     saisirUtilisee(li, String(n))
   }
 
@@ -653,10 +659,10 @@ export function ConsommationPanel({ intervention, onChanged }) {
           <div className="mt-1 flex items-center gap-2">
             {peutCorriger ? (<>
               <label className="text-[12px] text-muted-foreground">Utilisé</label>
-              <Input key={reprises[li.id] ?? 'servie'} className="w-24" type="number" step="any"
+              <Input key={reprises[li.id]?.fois ?? 'servie'} className="w-24" type="number" step="any"
                 aria-label={`Utilisé : ${li.designation}`}
-                defaultValue={reprises[li.id] ?? toNumber(li.quantite_utilisee) ?? ''}
-                disabled={data.valide || busy}
+                defaultValue={reprises[li.id]?.n ?? toNumber(li.quantite_utilisee) ?? ''}
+                disabled={data.valide || validation}
                 onBlur={(e) => saisirUtilisee(li, e.target.value)} />
             </>) : (
               <span className="text-[13px]">Utilisé : {toNumber(li.quantite_utilisee) === null ? 'à renseigner' : formatNumber(li.quantite_utilisee)}</span>
@@ -681,9 +687,10 @@ export function ConsommationPanel({ intervention, onChanged }) {
           )}
           {li.variance !== 0 && (
             <TexteLibre className="mt-1.5" rows={2} placeholder="Justification de l'écart"
-              valeur={li.justification} disabled={data.valide || busy} ouvert={peutCorriger}
-              onEnregistrer={async (texte) => !!(await patchLigne(li, { ligne: li.id, justification: texte }))} />
+              valeur={li.justification} disabled={data.valide || validation} ouvert={peutCorriger}
+              onEnregistrer={async (texte) => !!(await enregistrer(li, { ligne: li.id, justification: texte }))} />
           )}
+          <EchecsDeLaLigne echecs={echecs} ligne={li} onReessayer={enregistrer} />
         </div>
       ))}
 

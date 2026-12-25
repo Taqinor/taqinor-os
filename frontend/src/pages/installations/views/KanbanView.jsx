@@ -626,12 +626,14 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   const enCours = synthese?.en_cours
   const actif = filtre !== 'tous' || restreint
   const affiches = INSTALLATION_STATUSES.filter((s) => s !== 'cloture').reduce((n, s) => n + colonnes[s].length, 0)
+  // Rien en cours ne correspond, mais un chantier clôturé si : il est trouvé, et dit clôturé.
+  const clos = actif && affiches === 0 ? colonnes.cloture.length : 0
   let titre = 'Tous les chantiers'
   // Verdict 1 (G3) — le titre garde la largeur du titre plein (`data-gabarit`) : les
   // pastilles ne bougent pas quand un filtre s'active.
   const plein = Number.isInteger(enCours) ? `${pluriel(enCours)} en cours` : titre
   if (attente) titre = 'Chargement…'
-  else if (Number.isInteger(enCours)) titre = actif ? `${affiches} affiché${affiches > 1 ? 's' : ''} sur ${enCours}` : plein
+  else if (Number.isInteger(enCours)) titre = clos ? `${clos} trouvé${clos > 1 ? 's' : ''} (clôturé${clos > 1 ? 's' : ''})` : actif ? `${affiches} affiché${affiches > 1 ? 's' : ''} sur ${enCours}` : plein
   // lot 2 (G1) — « Tous » retire TOUT : le filtre de la vue et, via la page,
   // « Mes chantiers » et la recherche. Il n'est pressé que si rien ne restreint.
   const choisir = (cle) => { setFiltre(cle); if (cle === 'tous') onTous?.() }
@@ -670,7 +672,7 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
         {aucun && !attente && (
           <p className="cte-vide cte-vide--filtre cte-vide--aucun" role="status">{aucun}</p>
         )}
-        {!aucun && actif && !attente && affiches === 0 && (
+        {!aucun && actif && !attente && affiches === 0 && !clos && (
           <p className="cte-vide cte-vide--filtre" role="status">
             Aucun chantier en cours ne correspond à ces filtres ou à cette recherche.{onTous ? ' « Tous » les retire.' : ''}
           </p>
@@ -732,7 +734,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
             <div className="cte-board" ref={boardRef}>
               {INSTALLATION_STATUSES.map((cle) => (
                 <ColonneEtape key={cle} cle={cle} sautDirecteur={sautDirecteur} ligne={comptes ? comptes[cle] : synthese?.par_etape?.find((l) => l.cle === cle)}
-                  replie={cle === 'cloture' && !clotureOuverte} sansCarte={colonnes[cle].length === 0}
+                  replie={cle === 'cloture' && !clotureOuverte && !(actif && remplies.length === 1 && remplies[0] === 'cloture')} sansCarte={colonnes[cle].length === 0}
                   onBasculer={cle === 'cloture' ? () => setClotureOuverte((o) => !o) : undefined}
                   vide={cle === 'cloture' && colonnes[cle].length === 0 ? (
                     // Fin de lot L5 — Clôturé déplié sans carte chargée : jamais muet.

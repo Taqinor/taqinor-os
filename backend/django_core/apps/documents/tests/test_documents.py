@@ -292,6 +292,7 @@ class NombresTest(SimpleTestCase):
                         'quantite': Decimal('14.00')}]})
         self.assertIn('<td class="text-right">14</td>', bl)
         cr = get_template('compte_rendu_intervention.html').render({
+            'consommation_du_bureau': True,
             'consommation': [{
                 'designation': 'Câble', 'quantite_prevue': Decimal('0.00'),
                 'quantite_utilisee': Decimal('2.50'), 'variance': 0}],

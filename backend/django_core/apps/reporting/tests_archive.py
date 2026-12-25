@@ -5,7 +5,7 @@ multi-tenant (404 inter-société), et la présence des URLs de téléchargement
 """
 from decimal import Decimal
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -31,6 +31,20 @@ def _user(company, username):
     )
 
 
+class PapiersDuChantierSansBaseTest(SimpleTestCase):
+    def test_seuls_les_papiers_que_la_route_rendrait(self):
+        from apps.reporting.archive import _chantier_post_sale_docs, _date_lue
+        statuts = Installation.Statut
+        for statut, annule, nombre in ((statuts.SIGNE, False, 0), (statuts.EN_COURS, False, 0),
+                                       (statuts.INSTALLE, False, 4), (statuts.CLOTURE, False, 4),
+                                       (statuts.INSTALLE, True, 0)):
+            chantier = Installation(pk=1, reference='CH-1', statut=statut, annule=annule)
+            self.assertEqual(len(_chantier_post_sale_docs(chantier)), nombre, (statut, annule))
+        self.assertEqual(
+            [_date_lue(d) for d in ('2026-12-24T09:15:00+00:00', '2026-12-24', None)],
+            ['24/12/2026', '24/12/2026', ''])
+
+
 class ArchiveDocumentsTest(TestCase):
     def setUp(self):
         self.company = _company()
@@ -53,7 +67,8 @@ class ArchiveDocumentsTest(TestCase):
             remise=Decimal('0'))
         self.chantier = Installation.objects.create(
             company=self.company, reference='CH-ARCH-0001',
-            client=self.client_obj, devis=self.devis)
+            client=self.client_obj, devis=self.devis,
+            statut=Installation.Statut.INSTALLE)
 
         self.other_company = _company(slug='arch-other', nom='Other')
         self.other_user = _user(self.other_company, 'arch_other')
@@ -80,6 +95,19 @@ class ArchiveDocumentsTest(TestCase):
         types = {d['type'] for d in r.data['documents']}
         self.assertIn('devis', types)
         self.assertIn('attestation', types)
+
+    def test_aucun_papier_de_pose_avant_la_pose_ni_apres_annulation(self):
+        """ROUGE sans la correction : un chantier « Signé » listait PV, bon de
+        livraison, dossier et attestation, que leur route refuse (409)."""
+        for etat in ({'statut': Installation.Statut.SIGNE},
+                     {'statut': Installation.Statut.INSTALLE, 'annule': True}):
+            Installation.objects.filter(pk=self.chantier.pk).update(**etat)
+            for url in (f'chantier/{self.chantier.id}', f'client/{self.client_obj.id}'):
+                r = self.api.get(f'/api/django/reporting/archive/{url}/')
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual({d['type'] for d in r.data['documents']}, {'devis'})
+            pdf = self.api.get(f'/api/django/documents/chantiers/{self.chantier.id}/pv-reception/')
+            self.assertEqual(pdf.status_code, 409)
 
     def test_archive_client_foreign_404(self):
         token = str(AccessToken.for_user(self.other_user))

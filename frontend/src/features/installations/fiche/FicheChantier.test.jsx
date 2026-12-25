@@ -179,6 +179,14 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     expect(detail.equipe_pose.date_debut).not.toBe('2026-12-24')
   })
 
+  it('clôturé avec un reste dû : la fiche avertit, jamais « Chantier clôturé » tout court', async () => {
+    const etat = { niveau: 'a_surveiller', libelle: 'Clôturé, 4 800 DH dus' }
+    ouvrir({ servi: { ...detail, statut: 'cloture', prochaine_action: null, etat_fiche: etat, etat_carte: etat } })
+    const bloc = await screen.findByRole('region', { name: 'Prochaine action' })
+    expect(await within(bloc).findByText('Clôturé, 4 800 DH dus')).toBeInTheDocument()
+    expect(screen.queryByText('Chantier clôturé')).toBeNull()
+  })
+
   it('rejeu lot 2 R6 — ni avant la pose, ni pour un technicien : aucun « Replanifier la pose »', async () => {
     ouvrir({ servi: { ...detail, statut: 'planifie' }, auth: { role: 'responsable', permissions: [] } })
     await vi.waitFor(() => expect(document.querySelector('.ch-fiche__haut')).not.toBeNull())

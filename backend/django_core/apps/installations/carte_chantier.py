@@ -353,7 +353,8 @@ def etape_utile(chantier, faits):
     de pose, confirmation de la date par le client, pose (le dossier 82-21
     avertit en plus, sans bloquer), réception, argent, réserves, clôture.
     ``cle`` est celle de ``prochaine_action`` (``None`` : clôturé, rien à
-    faire). Aucun montant, aucun chiffre sans source."""
+    faire). Aucun chiffre sans source ; un seul montant, celui que doit encore
+    un chantier clôturé, pour qui voit les ventes (``_cloture_due``)."""
     from .entete_chantier import _jour
     S = Installation.Statut
     statut = Installation.canonical_statut(chantier.statut)
@@ -391,7 +392,17 @@ def etape_utile(chantier, faits):
             return ('cloturer', 'a_surveiller',
                     _pluriel(reserves, 'réserve ouverte', 'réserves ouvertes'))
         return 'cloturer', 'tout_va_bien', 'Réceptionné, chantier à clôturer'
+    if faits.get('reste_a_payer'):
+        # Clôturer n'efface aucune dette : jamais de vert tant qu'il reste dû.
+        return None, 'a_surveiller', _cloture_due(chantier, faits)
     return None, 'tout_va_bien', chantier.get_statut_display()
+
+
+def _cloture_due(chantier, faits):
+    """« Clôturé, 4 800 DH dus » pour qui voit les montants de vente ; sinon
+    « Clôturé, reste dû »."""
+    montant = faits.get('reste_du')
+    return f"{chantier.get_statut_display()}, {f'{montant} dus' if montant else 'reste dû'}"
 
 
 def _articles_manquants(n):
@@ -678,14 +689,34 @@ def _devis_de_la_societe(chantiers):
             if c.devis_id and c.devis.company_id == c.company_id]
 
 
+def _solde_du_cloture(etat, voit_montants):
+    """``{reste_a_payer, reste_du}`` d'un chantier clôturé : le montant en
+    mots (« 4 800 DH »), ``None`` pour qui ne voit pas les ventes."""
+    from decimal import Decimal
+
+    from .fil_chantier import _en_dh
+    reste = Decimal((etat or {}).get('reste_a_payer_ttc') or 0)
+    du = reste >= Decimal('0.01')
+    return {'reste_a_payer': du, 'reste_du': _en_dh(reste) if du and voit_montants else None}
+
+
+def _clotures_vendus(chantiers):
+    """Les chantiers clôturés d'un devis accepté : la règle d'« À encaisser »
+    (``synthese_chantiers._reste_sans_tranche``)."""
+    return [c for c in chantiers if not c.annule and c.devis_id
+            and c.devis.company_id == c.company_id and c.devis.statut == 'accepte'
+            and Installation.canonical_statut(c.statut) == Installation.Statut.CLOTURE]
+
+
 def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
                         reserves=None):
     """ACHT1512 — ``{pk: faits}`` : LE jeu de faits d'``etape_utile``, lu EN LOT
     pour la page de cartes comme pour la fiche. ``materiel`` :
     ``resumes_materiel`` ; ``poses`` : ``poses_retenues`` ; ``etats`` :
     ``etat_vente_map`` déjà lu par l'appelant, sinon lu ici en un appel pour
-    les seuls chantiers réceptionnés. Le reste à payer n'est gardé qu'en oui /
-    non : aucun montant ne sort d'ici. ``confirmation`` : la réponse du client
+    les seuls chantiers réceptionnés ou clôturés d'un devis accepté. Le reste à
+    payer n'est gardé qu'en oui / non ; son montant (``reste_du``) seulement
+    pour un chantier clôturé et qui voit les ventes. ``confirmation`` : la réponse du client
     à la date de pose (ACHT1902), ``None`` quand rien n'est à confirmer.
     ``user`` : qui regarde, pour nommer la tranche due (``tranche_due``) à qui
     voit les ventes, et sa clé d'échéancier (``tranche_due_cle``), comparée
@@ -697,15 +728,16 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
     from .confirmation_pose import confirmations_date_pose
     from .date_de_pose import date_retenue
     from .entete_chantier import equipes_des_chantiers
-    from .synthese_chantiers import _etats_des_ventes
+    from .synthese_chantiers import _etats_des_ventes, voit_montants_vente
     chantiers = list(chantiers)
     devis = _devis_de_la_societe(chantiers)
     acomptes = acomptes_payes_par_devis(devis) if devis else {}
     dossiers = dossiers_en_lot(chantiers)
     recus = [c for c in chantiers if not c.annule
              and Installation.canonical_statut(c.statut) == Installation.Statut.RECEPTIONNE]
+    clos = _clotures_vendus(chantiers)
     if etats is None:
-        dus = _devis_de_la_societe(recus)
+        dus = _devis_de_la_societe(recus + clos)
         etats = _etats_des_ventes(dus, None) if dus else {}
     if reserves is None:
         reserves = _reserves_ouvertes(recus) if recus else {}
@@ -735,6 +767,9 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
             {'cle': e.get('cle'), 'libelle': e['libelle']}
             for e in etat.get('prochaines_echeances') or ()]
         faits[c.pk]['reserves_ouvertes'] = reserves.get(c.pk, 0)
+    voit = voit_montants_vente(user)
+    for c in clos:
+        faits[c.pk].update(_solde_du_cloture(etats.get(c.devis_id), voit))
     tranches = _tranches_dues_en_lot(
         [c for c in recus if faits[c.pk]['reste_a_payer']], user)
     for pk, tranche in tranches.items():
