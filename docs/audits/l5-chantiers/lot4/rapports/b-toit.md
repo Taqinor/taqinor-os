@@ -36,6 +36,8 @@ Cause, lue dans le journal de la CI : ni minuterie ni lenteur. L'écran et le pa
 
 À savoir pour B : si la transcription est éteinte ou échoue, le mémo reste réservé au bureau.
 
+**Réponse du fondateur (25/12/2026) : A, toute l'équipe.** Le comportement actuel est donc le bon : aucun code à changer.
+
 ## Point 4 — corbeille selon le droit servi : bcb753d663
 
 Photo et relevé de série : `peut_supprimer: false` cache la corbeille ; `true` ou clé absente l'affiche.
@@ -62,6 +64,6 @@ Photo et relevé de série : `peut_supprimer: false` cache la corbeille ; `true`
 ## Reste à faire (session arrêtée ici, le travail continue en local)
 
 1. Servir `peut_supprimer` pour les photos et les relevés de série (session « serveur terrain et client ») : sans lui, le point 4 ne se voit pas.
-2. Faire répondre le fondateur à la question du point 3.
+2. (Fait : le fondateur a répondu à la question du point 3.)
 3. Faire tourner la CI (tests serveur du conflit de fusion compris) et rejouer les deux écrans sur la vraie pile.
 4. Faire relire 12c532a7fd, 8acadda7aa et 307af4c670.
