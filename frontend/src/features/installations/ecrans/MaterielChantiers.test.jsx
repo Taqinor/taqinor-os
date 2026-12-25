@@ -655,7 +655,7 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     const lien = () => screen.getByRole('link', { name: 'Voir la demande' }).getAttribute('href')
 
     it('dit la chose, la quantité et le moment ; le bouton ouvre CETTE demande ; aucun numéro interne ni prix', async () => {
-      mocks.demandes.mockResolvedValue(page([da({ id: 40, chantier: 999 }), da({ date_creation: '2026-12-18T08:10:00' })]))
+      mocks.demandes.mockResolvedValue(page([da({ id: 40, chantier: 999 }), da({ date_creation: '2026-12-18T08:10:00Z' })]))
       const { container } = await rendre(avec())
       expect(await screen.findByText('3 crochets de toit, demande de l’équipe ce matin')).toBeTruthy()
       expect(lien()).toBe('/chantiers/demandes-achat?da=31')

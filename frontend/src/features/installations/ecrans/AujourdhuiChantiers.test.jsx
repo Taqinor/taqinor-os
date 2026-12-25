@@ -754,7 +754,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     const acompte = within(lignes[0])
     expect(acompte.getByRole('button', { name: 'Vérification…' })).toBeDisabled()
     expect(within(lignes[1]).getByRole('button', { name: 'Vérification…' })).toBeDisabled()
-    await waitFor(() => expect(installationsApi.getInstallation).toHaveBeenCalledWith(103))
+    await waitFor(() => expect(installationsApi.getInstallation).toHaveBeenCalledWith(103, { suppressErrorToast: true }))
     dire({ data: { client_site: { telephone: '+212600000000', peut_appeler: true, motif: null } } })
     await Promise.resolve()
     expect(acompte.queryByText(/l’acompte/)).toBeNull() // facturation encore inconnue
