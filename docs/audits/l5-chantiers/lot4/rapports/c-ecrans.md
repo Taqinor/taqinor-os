@@ -172,6 +172,75 @@ Deux choix du Planning relus contre la maquette, gardés : la carte étirée se 
 
 `check_test_placement` les refuse tant qu'aucune tâche cochée ne cite leur chemin avec « Nouveau fichier car : ».
 
+## Pour le cochage : fichiers de test neufs du front
+
+Diff `origin/main` → `5a71bb799a` : six fichiers. `check_test_placement` n'accepte la phrase que sur une tâche **cochée par cette PR** : ACHT1503, nommée plus haut pour deux fichiers, est déjà cochée sur `main` et ne peut pas servir. Cochage simulé dans une copie jetable : les trois premiers passent, les trois autres restent refusés.
+
+| Fichier | Tâche | À coller en fin de ligne de la tâche |
+|---|---|---|
+| `InterventionLiensPublicsPanel.test.jsx` | ACHT1978 | Nouveau fichier car : `frontend/src/features/installations/InterventionLiensPublicsPanel.test.jsx` : ce panneau du bureau n'avait aucun test et simule sa propre API ; `InterventionPublicPages.test.jsx` ne rend que les pages ouvertes par le client. |
+| `ReplanifierTelephone.test.jsx` | ACHT1982 | Nouveau fichier car : `frontend/src/features/installations/fiche/ReplanifierTelephone.test.jsx` : la feuille « Replanifier » du téléphone n'avait aucun test ; il y vérifie qu'une date passée se refuse sans nom de champ. |
+| `InstallationDetail.passeOutreMotif.test.jsx` | APOD16 | Nouveau fichier car : `frontend/src/pages/installations/InstallationDetail.passeOutreMotif.test.jsx` : il garde le vrai client HTTP, son intercepteur et le vrai dialogue commun, que les autres tests de la fiche remplacent par des doubles. |
+| `InterventionLecteurSon.test.jsx` | Aucune (P410-01) | Replier dans `InterventionCapturePanels.wir210.test.jsx` (16 lignes) |
+| `nomsAffiches.test.jsx` | Aucune ouverte | Replier dans `InterventionsPage.cht8.test.jsx` (33 lignes) |
+| `kanbanAffectation.test.jsx` | Aucune ouverte | Replier dans `InterventionsPage.cht8.test.jsx` (16 lignes) |
+
+Les trois replis déplacent des tests, sans toucher au produit : à faire sur demande, la tête étant gelée. Les dix autres fichiers refusés par la garde sont côté serveur.
+
+## Pour le cochage : tâches d'écran construites sur la tête
+
+Tous les SHA sont dans `5a71bb799a`. Les « preuves en direct » écrites dans les tâches ne sont pas faites ici : elles reviennent au rejeu final.
+
+| Tâche | SHA | Test | Note |
+|---|---|---|---|
+| ACHT1429 | `fa06cbc39c` | `OnboardingCoachmarks.test.jsx` |  |
+| ACHT1508 | `673e49e967` | `ReceptionChantier.test.jsx` |  |
+| ACHT1916 | `e9cb381fa0`, `96ab4913c8`, `08ac2efca6`, `97a2d2ab0f` | `KanbanView.vx192.test.jsx`, `EcranHorsLigne.test.jsx`, `InstallationsPage.cht28.test.jsx` |  |
+| ACHT1917 | `f35f0a420e`, `573be353e0`, `5a40f97b10` | `MaterielChantiers.test.jsx`, `PlanificationPage.grille.test.jsx` |  |
+| ACHT1918 | `37b19f1163`, `1e3c42abcc`, `c36b8faf4e`, `52a45a288e` | `MaJourneePage.tour4.test.jsx`, `InterventionFieldExecution.horsLigne.test.jsx` | Les deux écarts nommés par la tâche sont fermés |
+| ACHT1925 | `ed9d3cdd72`, `e95f8d3df8`, `7d32fc4640`, `47465032ab`, `fac140e0a2` | `SuiviGpsPage.test.jsx`, `ClientChantier.test.jsx`, `FicheChantier.test.jsx` |  |
+| ACHT1929 | `f724dcdf16`, `59432ae003`, `ca0fda3eee` | `InstallationsPage.cht28.test.jsx` |  |
+| ACHT1931 | `dfeaece79a`, `38294da4bc` | `CalendarPage.test.jsx` | Marge haute ajoutée à toutes les fenêtres de l'ERP |
+| ACHT1935 | `3a047cad83`, `3adebafbb9`, `ed9d0483df`, `dd961fc99f` | `PlanificationPage.report.test.jsx` |  |
+| ACHT1964 | `6210b42208`, `bf6c0e1146` | `FicheChantier.test.jsx`, `KanbanView.vx192.test.jsx` |  |
+| ACHT1968 | `ea2b403d00`, `97f4e738bf`, `d4533b705a` | `InterventionFieldExecution.materiel.test.jsx`, `InstallationDetail.cht20.test.jsx` |  |
+| ACHT1970 | `e62ba77d72` | `statuses.acht60.test.js`, `InstallationDetail.acht.test.jsx`, `KanbanView.vx192.test.jsx` | Le motif est facultatif depuis la décision du 25/12, le texte de la tâche dit encore « demande son motif » |
+| ACHT1972 | `2bac699f49`, `e1c8c8feab`, `fac1ba6164` | `ReceptionChantier.test.jsx` |  |
+| ACHT1973 | `9b24ccaf66`, `6bafc87a1f`, `699701156d` | `ReceptionChantier.test.jsx` |  |
+| ACHT1974 | `dad3261237`, `d253cbb142`, `c61e2029ed`, `b0c23c6874`, `85fb168e5f`, `712365584f` | `ReceptionChantier.test.jsx` |  |
+| ACHT1977 | `1943df97d9` | `ClientChantier.test.jsx` |  |
+| ACHT1978 | `21764aea56`, `05f1e22aa5`, `c8c89a6951` | `InterventionLiensPublicsPanel.test.jsx`, `InterventionPublicPages.test.jsx` |  |
+| ACHT1980 | `76f4d2e955`, `18d1d96c99`, `8347583938`, `20dc6c73b7` | `PretAPoser.test.jsx`, `InstallationDetail.cht22.test.jsx` |  |
+| ACHT1981 | `e546980363`, `2bf78cb4e1`, `e4733bf0c4` | `InterventionPublicPages.test.jsx`, `tests_suivi_client.py` | « Dernières nouvelles » : côté serveur |
+| ACHT1982 | `06d8e88ce9`, `abdf723165`, `861d6d6ee6`, `ac4d16636b` | `InterventionCapturePanels.serials.test.jsx`, `FinDeJourneePage.test.jsx`, `ChantierPhotos.test.jsx` |  |
+| ACTR30 | `f7834f7df2` | `SignatureActe.test.jsx` |  |
+| ACTR45 | `ba9fa3a104` | `SignatureActe.test.jsx` |  |
+| ACTR46 | `93d882e858` | `ContratsChantier.test.jsx` |  |
+| ACTR47 | `e96f5b6198` | `ContratsChantier.test.jsx` |  |
+| ACTR48 | `efe092301f` | `SignatureActe.test.jsx` |  |
+| ACTR49 | `6b68d3c656` | `SignatureActe.test.jsx` |  |
+| ACTR70 | `2774935c8c` | `SignatureActe.test.jsx` |  |
+| ACTR71 | `6c72bcd4d7` | `ContratsChantier.test.jsx` |  |
+| ACTR72 | `01d834b589` | `ContratsChantier.test.jsx` |  |
+| ACTR73 | `8f17806f00` | `ContratsChantier.test.jsx` |  |
+| ACTR74 | `dea8bf5485` | `ContratsChantier.test.jsx` |  |
+| ACTR75 | `0ffaa58b29` | `SignatureActe.test.jsx` |  |
+| ACTR76 | `d945eff4e2` | `ActeEditeur.test.jsx` |  |
+| ACTR77 | `58b9026537` | `ContratsChantier.test.jsx` |  |
+| APOD11 | `46b8da99f1`, `953b5563cb` | `InstallationDetail.acht57.test.jsx` |  |
+| APOD12 | `57f58617d0`, `f27a01bcf0` | `InstallationDetail.cht22.test.jsx`, `ContratsChantier.test.jsx`, `ActeEditeur.test.jsx` |  |
+| APOD13 | `46b4b0ade6`, `3c2bcf25af` | `InstallationDetail.acht57.test.jsx` |  |
+
+**À ne pas cocher**
+
+| Tâche | Raison |
+|---|---|
+| ACHT1932 | La tâche veut le nom de la société dans l'aperçu WhatsApp : il n'y est pas, il faut une page produite par le serveur. `integration.md` la dit construite |
+| APOD17 | La tâche veut le nouveau droit « à la place » de l'ancien ; les bancs portent les deux tant qu'APOD1 et APOD2 ne sont pas faites. `integration.md` la dit construite |
+| ACHT1933 | Rien n'est fait : l'accueil mobile de l'équipe offre toujours la réaffectation à tous et ne dit pas le refus |
+| ACHT1401, 1402, 1404, 1405, 1406, 1408 | Demandent le verdict d'un relecteur neuf |
+| APOD2, 3, 41, 42, 70, 71 | Autres plans, hors de cette lane, non faites ici |
+
 ## Vu, laissé hors de cette demande
 
 - Rejeu 1, défauts 1, 3 et 4 : traités par le lot (`7d340377c0`, `4336d07b54`), non refaits ici.
