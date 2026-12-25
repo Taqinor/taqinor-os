@@ -1007,8 +1007,10 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
         if request.method == 'GET':
             # D-CHL5-69 — même règle que les réglages : la clé est absente
             # pour qui ne voit pas les montants de vente.
-            from apps.parametres.montants_reglages import retirer
-            return Response(retirer({'variante_pct': str(profile.variante_pct)}, request))
+            from apps.parametres.montants_reglages import montants_visibles
+            if not montants_visibles(request):
+                return Response({})
+            return Response({'variante_pct': str(profile.variante_pct)})
 
         # PUT — ADRG11 (D-ADRG-5) : réglage société, droit ``parametres_modifier``
         # (jamais un nom de rôle codé en dur).
