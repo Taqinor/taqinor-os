@@ -1732,6 +1732,13 @@
 @media (max-width: 639px), (orientation: landscape) and (max-height: 520px) and (max-width: 1023px) {
   .cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { display: flex; -webkit-mask-image: none; mask-image: none; }
 }
+/* ACAL1807 (390 × 664) — couchée en travers, la barre Annuler / Rétablir prenait une bande entière de la carte : debout, elle se
+   tient en colonne contre le bord droit, sous la pile de zoom (52 px de large, moins de 20 % de la carte). */
+@media (max-width: 639px) {
+  .cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique {
+    flex-direction: column; left: auto; right: 12px; width: auto; height: auto; margin: 0; padding: 0 4px; gap: 0; overflow: visible; transform: none;
+  }
+}
 /* Couché : la paire et le lecteur du soleil partagent la même bande basse, côte à côte. */
 @media (max-height: 520px) and (orientation: landscape) and (min-width: 640px) and (max-width: 1023px) {
   .cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { left: 16px; right: auto; margin: 0; transform: none; }
