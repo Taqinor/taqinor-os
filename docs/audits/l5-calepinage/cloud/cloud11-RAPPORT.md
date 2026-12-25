@@ -1,8 +1,8 @@
-PAS PRÊT : deux lanes encore en cours (ADEV46 + ADEV116, ADEV163) ; le contrôle complet (gardes, lint, tests des modules touchés comparés à main) n'est pas encore lancé sur la branche assemblée.
+PAS PRÊT : les huit lanes ont rendu et sont assemblées (tête de code 1f045dc236) ; le contrôle complet (gardes, lint, garde de rendu, tests des modules touchés comparés à main) tourne, son résumé n'est pas encore lu.
 
 # Cloud 11 « fin de liste » — rapport (branche `lot69/cloud11-fin-de-liste`, partie de main 235d6c3b2a)
 
-État au 24/12/2026, premier tour : sept lanes de construction et un vérificateur lancés ; deux lanes ont rendu (ACAL2060 ; défauts d'écran). Rien n'est coché par cette session.
+État au 25/12/2026 : huit lanes de construction et un vérificateur ont rendu. Rien n'est coché par cette session, aucune PR, aucune fusion vers main.
 Ce fichier est réécrit à chaque fin de tour.
 
 ## Résultats rendus
@@ -64,11 +64,17 @@ EXÉCUTÉ sur main 235d6c3b2a : backend 311 + 60 tests sans base, 235 avec base 
 - `apps/web` : `optimizer`, `allerRetourDocument`, `motifPanVide` = 245 verts, 1 rouge (`allerRetourDocument.test.ts`, « inclinaison après réouverture », arrêté à 32,9 s machine chargée) ; relancé seul : vert. Tenu pour un dépassement de délai sous charge, non comparé à main sous la même charge.
 - Aucun test Django rejoué par l'orchestrateur : le gabarit de base migrée n'était toujours pas prêt après 1 h 30 ; les lanes ont utilisé des bases sans migrations.
 
-## Lanes en cours (aucun résultat encore : rien ci-dessous n'est prouvé)
-| Lane | Tâches | Modèle |
-|---|---|---|
-| 1 | ADEV46 (test nommé absent sur main, sélecteur présent), ADEV116 | sonnet |
-| 2 | ADEV163 (neuf lecteurs des lignes d'une option) | sonnet |
+### ADEV46 et ADEV116 — lane sonnet, fusionnée ici
+- ADEV46 — DÉJÀ FAITE dans le code de main (`apps/ventes/selectors.py::devis_signes_en_vigueur`, délégation par `reporting/pipeline.py::_devis_signes`). Test de parcours ajouté, 83dd1f74e2 puis 1055f67399 : 3 verts ; mutant local non commité (sélecteur réduit à `is_active=True`) : 2 rouges sur 3. ÉCART À JUGER : le fichier nommé par la tâche, `test_adev46_signes_en_vigueur.py`, n'existe pas ; la garde de placement des tests refuse un fichier neuf nommé par identifiant de tâche, donc la classe `SignesEnVigueurParcoursTests` est dans `tests/test_adev9_devis_en_jeu.py`. Le cas « V2 refusée » reste vert sous le mutant (l'abandon de la révision réactive V1).
+- ADEV116 — FAITE, 9db4200544 (`dashboard_view.py`, `reports.py` : acceptés, facturés, payés et kWc signés lisent `devis_signes_en_vigueur`). EXÉCUTÉ par la lane : `test_v1_acceptee_revisee_compte_une_fois` rouge (`0 != 1`) puis vert ; 52 tests verts avec `test_dashboard` et `test_pv82_kpi_concu_vendu`. VISIBLE, conforme au texte : « facturés » et « cycle moyen » sont désormais bornés par la période, comme les acceptés. NON vérifié : `frontend/e2e/acceptation/aana2.spec.js`, preuve en direct. RAISONNÉ : le « taux de conversion des devis conçus » pourrait dépasser 100 % si une V2 perdait son plan de toit alors que la V1 signée en a un.
+
+### ADEV163 — lane sonnet, fusionnée ici
+- FAITE, quatre commits. Lecteurs FAUTIFS corrigés (rouge vu puis vert) : `offres_tailles::_carte_du_devis` d5e35e352a (provision d'onduleur 46 000 au lieu de 28 000) ; `horaire/batterie_lignes.py` côté « sans » baa2c7fb98 (10,0 kWh au lieu de rien ; aucun appelant de production ne passe « sans ») ; `selectors_calepinage.py` 5a7d5c42c0 (`lignes_produits_calepinage` : batterie et hybride côté « sans » ; `conception_retenue_du_devis` : deux onduleurs).
+- Lecteurs SAINS, tenus par un test gardé (708a7af969) : `comptes_panneaux_valides`, `_compter_panneaux_du_devis` (panneaux communs aux deux options), `_compter_modules_du_devis` (lit « avec », où sont toutes les batteries), `domain/overrides.py` (champ PV commun), `domain/etude_ci_batterie.py` (ne retient que hybrides et batteries du catalogue). `_porter_modules_batterie` : sain, et NON modifiable ici (déplacé vers `domain/application_taille.py` par cloud6b-suite et integration-85).
+- ÉCART : les 11 cas sont dans `tests/test_taille_detail.py` (classe `ADEV163LecteursSansEtiquetteTests`), `test_offres_tailles.py` dépassant déjà 2 000 lignes. Net hors test : +11 lignes, `offres_tailles.py` +0.
+- EXÉCUTÉ par la lane : 257 tests (`taille_detail`, `offres_tailles`, `role_range`, `amot29`, `amot31`) et 322 tests du calepinage à budgets de requêtes, verts, sur une base MIGRÉE.
+- RAISONNÉ seulement : sur un devis à deux options non étiquetées déjà lié à un calepinage, l'équipement lu change, donc `services/empreinte_livrable.py` peut dire le livrable périmé ; `lignes_produits_calepinage` fait des requêtes en plus.
+- Hors liste, non modifiés, mériteraient une tâche : `dimensionnement_devis.py::facteur_remise_du_devis` lit « avec » sur la seule étiquette ; `puissance_batterie_du_devis` n'est filtrée par aucune option.
 
 ## Constats de l'orchestrateur (lus sur le dépôt, exécutés par git grep, pas par test)
 - `origin/lot69/integration-85` est 303 commits devant main et corrige déjà ACAL2150 (`rapport/production.py` : `if pct != 0`) et ACAL2160 (phrase du mode Expert) : non refaits ici.
