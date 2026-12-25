@@ -18,6 +18,7 @@ from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient, APIRequestFactory
 
+from apps.documents import public_views as V
 from apps.documents.contrats import liens as L
 from apps.documents.contrats import selectors
 from apps.documents.contrats import services as S
@@ -1020,3 +1021,72 @@ class PortailApresCorbeilleTests(TestCase):
         self.assertEqual(self._vus(), [])
         self.v.accepter()
         self.assertEqual(sorted(self._vus()), sorted(vus))
+
+
+class NomDuSignataireTests(SimpleTestCase):
+    """ACTR41 — un autre nom que celui du client : l'historique avertit, la
+    signature n'est jamais bloquée."""
+
+    def _notes(self, tape, client, type_client='particulier'):
+        acte = mock.Mock(
+            type=T.CONTRAT, reference='CTR-1', version=1, signataire_nom=tape,
+            contenu={'client': {'type': type_client, 'nom_complet': client}})
+        with mock.patch.object(V, 'transaction', mock.MagicMock()), \
+                mock.patch('apps.installations.activity.log_note') as note:
+            V._tracer_au_chantier(acte)
+        return [a.args[2] for a in note.call_args_list]
+
+    def test_nom_different_averti_une_seule_fois(self):
+        for tape, client in (('Mickey Mouse', 'Ahmed Alaoui'),
+                             ('Michel Dupont', 'Hassan El Fassi'),
+                             ('محمد بناني', 'أحمد العلوي')):
+            with self.subTest(tape=tape):
+                notes = self._notes(tape, client)
+                self.assertEqual(len(notes), 2)
+                self.assertIn('signé à distance', notes[0])
+                self.assertEqual(
+                    notes[1], f"Signé sous le nom {tape} : le client de "
+                              f"l'acte est {client}, vérifiez")
+
+    def test_meme_nom_autrement_ecrit_sans_avertissement(self):
+        for tape, client in (('ahmed ALAOUI', 'Ahmed Alaoui'),
+                             ('A. Alaoui', 'Ahmed Alaoui'),
+                             ('ALAOUI Meryem', 'Méryem Alaoui'),
+                             ('Benali-Idrissi', 'Sara Idrissi'),
+                             # Hamza, voyelles, allongement, ta marbouta.
+                             ('احمد', 'أَحْمَد العلوي'),
+                             ('فاطمه', 'فـاطمة بناني')):
+            with self.subTest(tape=tape):
+                self.assertEqual(len(self._notes(tape, client)), 1)
+
+    def test_societe_ou_client_sans_nom_jamais_averti(self):
+        self.assertEqual(
+            len(self._notes('Mickey Mouse', 'SOLAIRE SARL', 'entreprise')), 1)
+        self.assertEqual(len(self._notes('Mickey Mouse', '')), 1)
+
+
+class NomDuSignataireParLeLienTests(TestCase):
+    """ACTR41 — par la route publique."""
+
+    def test_nom_different_du_client_averti_sans_bloquer(self):
+        v = Vente(self)
+        for type_acte, nom, averti in ((T.CONTRAT, 'Mickey Mouse', 1),
+                                       (T.RECEPTION, 'y. exemple', 1)):
+            acte = figer(v.acte(type_acte), T.EMIS)
+            base = L.CHEMIN_PUBLIC.format(jeton=L.jeton_public(acte))
+            lu = APIClient().get(base + 'etat/').data['empreinte']
+            with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                            return_value=b'%PDF-1.4 acte temoin'), \
+                    mock.patch.object(S, '_deposer_langue', return_value=[]):
+                r = APIClient().post(base + 'signer/', {
+                    'signataire_nom': nom, 'signature_client': SIG,
+                    'consentement': True, 'empreinte': lu}, format='json')
+            self.assertEqual((r.status_code, r.data['statut']),
+                             (200, T.SIGNE), r.data)
+            # Le second acte, signé du nom du client, n'ajoute rien.
+            self.assertEqual(v.chantier.activites.filter(
+                body__contains='Signé sous le nom').count(), averti)
+        self.assertEqual(
+            v.chantier.activites.get(body__contains='Signé sous').body,
+            "Signé sous le nom Mickey Mouse : le client de l'acte est "
+            'Youssef EXEMPLE, vérifiez')

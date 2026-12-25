@@ -13,6 +13,8 @@ Les deux GET sont des lectures pures : rien n'est écrit
 fonction que la signature sur place (``services._poser_signature``).
 """
 import logging
+import re
+import unicodedata
 
 from django.db import transaction
 from django.http import HttpResponse
@@ -149,9 +151,29 @@ class ActePublicSignerView(_VueDuLienPublic):
                                               sans_montant=sans_montant))
 
 
+def _mots(nom):
+    """Les mots d'un nom, sans casse, accents ni variantes d'écriture arabe."""
+    nu = ''.join(c for c in unicodedata.normalize('NFKD', nom.casefold())
+                 if not unicodedata.combining(c))
+    nu = nu.translate({ord('ـ'): None, ord('ة'): 'ه', ord('ى'): 'ي'})
+    return {m for m in re.findall(r'[^\W\d_]+', nu) if len(m) > 1}
+
+
+def _autre_nom(acte):
+    """ACTR41 (D-ACTR-8) — la phrase si le nom tapé n'a aucun mot entier du nom
+    du client figé dans l'acte, sinon ''. Société : signée par son gérant."""
+    client = (acte.contenu or {}).get('client') or {}
+    nom = client.get('nom_complet') or ''
+    if (client.get('type') == 'entreprise' or not _mots(nom)
+            or _mots(nom) & _mots(acte.signataire_nom)):
+        return ''
+    return (f"Signé sous le nom {acte.signataire_nom} : le client de l'acte "
+            f'est {nom}, vérifiez')
+
+
 def _tracer_au_chantier(acte):
-    """Une ligne à l'historique du chantier : quel acte, signé par qui. Sans
-    auteur : le client n'a pas de compte."""
+    """Une ligne à l'historique du chantier : quel acte, signé par qui (et une
+    seconde si ce n'est pas le nom du client). Sans auteur : pas de compte."""
     from apps.installations import activity
     try:
         with transaction.atomic():
@@ -161,6 +183,8 @@ def _tracer_au_chantier(acte):
                 f'({T.TITRES[acte.type]}, version {acte.version}) signé à '
                 f'distance par {acte.signataire_nom}, depuis le lien envoyé '
                 f'par WhatsApp.')
+            if averti := _autre_nom(acte):
+                activity.log_note(acte.chantier, None, averti)
     except Exception:  # noqa: BLE001 — la signature est déjà enregistrée
         # Le client ne reçoit pas une erreur pour un document bien signé.
         logger.warning("contrats : ligne d'historique non posée (acte %s)",
