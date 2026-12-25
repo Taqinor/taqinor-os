@@ -2908,3 +2908,16 @@ Non vérifié : ce qui est déployé ; justesse du golden C&I réécrit ; vrai t
 - `apps/web` se déploie seul à chaque fusion : M1 et M3 concernent le site public. Déploiement de l'ERP non vérifié.
 
 **Corrections du banc pour ce `main`** : (a) + (b) → lane `cloud-telephone-sur-main` (en cours) ; M1 + M3 + M2 partiel → `cloud-sur-main` `a73d9a5f88` (contre-vérification en cours) ; M4 → `cloud-onduleurs-annexe-2` (lane des doublures en cours) ; (f) + (e) → lane lancée sur `cloud-chiffres-sur-main`.
+
+## `lot69/cloud-restes-90-corrige` @ `10eb98aadf` — le devis n'est plus créé sur une taille périmée (lane du banc ; **contre-vérification Opus lancée — le delta `e62d02dbf0..10eb98aadf` n'est pas reprenable avant son verdict : il change la taille et le prix d'un devis créé, et le vendeur peut perdre une saisie**)
+
+**CE QUI CHANGE DANS UN DEVIS CRÉÉ** (sondes sur l'écran monté, moteur simulé)
+- « Facture réelle » seule : **6 → 10 panneaux, 4,26 → 7,1 kWc, TTC 66 500 → 73 500** (l'écran conseillait déjà 10 / 12).
+- Lead A puis lead B sans facture : B était créé avec la taille de A — **6 → 3 panneaux, TTC 66 500 → 61 300**.
+
+- `8400d6339d` — facture réelle, kWh, distributeur, mois, « Estimer » ne rouvraient pas l'attente du moteur (`DevisGenerator.jsx:1410`). `9ed0cb935d` — `LEAD_APPLIQUE` gardait la taille (`sizingReducer.js:195,303`). `18e717c36d` — après A → B, « Créer » enregistrait pour B les lignes de A : la table repart du modèle sans prix. `10eb98aadf` — un appel rendu optionnel pour un test au contexte partiel (à regarder).
+- 10 tests neufs (6 rouges avant, 2 gardes déjà vertes) ; « 13 tapés puis l'étude répond 10 » : reste 13.
+- **À SAVOIR, avoué par la lane** : au changement de lead, **une quantité ou un prix retouché sur une ligne composée est perdu, sans confirmation** ; une taille tapée suit le vendeur vers le lead B ; lignes ajoutées à la main et produit échangé : gardés, sans test.
+- 55 sondes de la contre-vérification précédente : 46 identiques, 2 sans référence, 7 écarts (5 voulus, 2 « compteur d'appels » à vérifier).
+- vitest 357/357 (60 fichiers) ; `node --test` 1 391 ; eslint, build, 4 gardes rc 0. `DevisGenerator.jsx` 2 266 → 2 265.
+- Non vérifié : navigateur et moteur réels.
