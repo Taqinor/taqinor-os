@@ -260,6 +260,12 @@ def _signataire_imprime(intervention):
     return pour_document((intervention.signataire_nom or '').strip())
 
 
+def _heure_locale(instant):
+    """Un instant tel qu'il s'imprime : à l'heure du Maroc, jamais en UTC."""
+    from django.utils import timezone
+    return timezone.localtime(instant) if instant else None
+
+
 def _signature_payload(intervention):
     """ACHT29 (C-ACHT-027) — signature client recueillie sur l'intervention
     (image data-URL validée ADOC78, signataire, date/heure locale), ou None.
@@ -332,9 +338,9 @@ def compte_rendu_pdf(intervention, prenoms=False):
         **_acces_au_site(inst, public=prenoms),
         'date_prevue': intervention.date_prevue,
         'date_realisee': intervention.date_realisee,
-        'arrivee_site_le': intervention.arrivee_site_le,
-        'depart_depot_le': intervention.depart_depot_le,
-        'retour_depot_le': intervention.retour_depot_le,
+        'arrivee_site_le': _heure_locale(intervention.arrivee_site_le),
+        'depart_depot_le': _heure_locale(intervention.depart_depot_le),
+        'retour_depot_le': _heure_locale(intervention.retour_depot_le),
         'equipe': _equipe_payload(intervention, prenoms),
         'photos': _photos_payload(intervention),
         'serials': _serials_payload(intervention),

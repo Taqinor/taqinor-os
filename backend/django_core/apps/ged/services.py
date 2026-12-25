@@ -2187,7 +2187,7 @@ def watermark_label(*, company=None, user=None):
                  or getattr(user, 'email', None))
     if actor:
         parts.append(str(actor))
-    parts.append(timezone.now().strftime('%Y-%m-%d'))
+    parts.append(timezone.localdate().isoformat())
     return ' — '.join(parts)
 
 
@@ -4423,8 +4423,8 @@ def _certificat_html(demande):
     NTDOC10 — le pied de page imprime LISIBLEMENT le hash SHA-256 du document
     signé ET l'empreinte du certificat lui-même, plus un QR code renvoyant vers
     l'endpoint public de vérification."""
-    document = demande.document
-    signataires = list(demande.signataires.all())
+    from django.utils import timezone
+    document, signataires = demande.document, list(demande.signataires.all())
 
     # ADOC65 — UNE ligne de preuve par signataire (IP, user-agent, méthode,
     # hash de la version signée) ; le mono garde sa ligne unique.
@@ -4454,7 +4454,7 @@ def _certificat_html(demande):
             f"<p><strong>Méthode :</strong> "
             f"{'Tracée' if demande.signature_tracee else 'Nom tapé'}</p>")
     evenements_html = ''.join(
-        f"<li>{libelle} — {quand:%Y-%m-%d %H:%M}</li>"
+        f"<li>{libelle} — {timezone.localtime(quand):%Y-%m-%d %H:%M}</li>"
         for libelle, quand in _evenements_cerentonie(demande)
     )
     geoloc = getattr(demande, 'geolocalisation', '') or 'Non transmise'
@@ -5836,7 +5836,7 @@ def notifier_planifications_echues(company, *, today=None):
     des `PlanificationDocument` notifiées."""
     from django.utils import timezone as _tz
     from .models import PlanificationDocument
-    today = today or _tz.now().date()
+    today = today or _tz.localdate()
     qs = PlanificationDocument.objects.filter(
         company=company, faite=False, notifiee=False, echeance__lte=today)
     notifiees = []

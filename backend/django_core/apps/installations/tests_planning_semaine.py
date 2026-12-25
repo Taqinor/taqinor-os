@@ -1215,3 +1215,24 @@ class UneSourceMesChantiersTests(TestCase):
                 self.assertEqual(vus & attendus, attendus)
                 vus = {e['id'] for e in self._lire(self._api(etranger), self.CALENDRIER)['events']}
                 self.assertEqual(vus & attendus, set())
+
+
+class SemaineParDefautTests(TestCase):
+    """Sans ``debut`` : la semaine du jour LOCAL, pas celle de l'horloge du système."""
+
+    def test_dimanche_23h30_puis_lundi_00h30(self):
+        company = _company()
+        call_command('init_roles', verbosity=0)
+        api = APIClient()
+        api.force_authenticate(User.objects.create_user(
+            username=f'l5-semaine-{next(_seq)}', password='x', company=company,
+            role=Role.objects.get(company=company, nom='Directeur')))
+        utc = datetime.timezone.utc
+        for instant, lundi in (
+                (datetime.datetime(2026, 7, 12, 22, 30, tzinfo=utc), '2026-07-06'),
+                (datetime.datetime(2026, 7, 12, 23, 30, tzinfo=utc), '2026-07-13')):
+            with self.subTest(lundi=lundi), \
+                    mock.patch('django.utils.timezone.now', return_value=instant):
+                r = api.get(URL)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(r.data['debut'], lundi)

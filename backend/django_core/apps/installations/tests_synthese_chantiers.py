@@ -4,9 +4,10 @@ page), le retard est la règle unique, ``a_encaisser`` suit le droit sur les
 ventes, une autre société n'est jamais servie, requêtes en nombre constant."""
 import itertools
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as fuseau
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -299,6 +300,27 @@ class SyntheseChantiersTests(TestCase):
                                         type_intervention='pose', date_prevue=jour, statut=statut)
         terrain = self._get('aujourdhui')['sur_le_terrain'][0]
         self.assertEqual((terrain['jour'], terrain['jours_total']), (2, 3))
+
+    def test_accueil_et_fiche_disent_le_meme_jour_de_pose_autour_de_minuit(self):
+        """Pose du 13 au 15 juillet. À 23 h 30 au Maroc le 14, « Aujourd'hui »
+        et la fiche disent tous deux « jour 2 sur 3 » ; à 00 h 30 le 15, tous
+        deux « jour 3 sur 3 »."""
+        inst = self._chantier(Installation.Statut.EN_COURS, duree_pose_jours=3,
+                              date_pose_prevue=datetime(2026, 7, 13).date())
+        for jour in (13, 14, 15):
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=datetime(2026, 7, jour).date(), statut='sur_site')
+        api = APIClient()
+        api.force_authenticate(self.user)
+        for heure_utc, rang in ((22, 2), (23, 3)):
+            instant = datetime(2026, 7, 14, heure_utc, 30, tzinfo=fuseau.utc)
+            with self.subTest(rang=rang), \
+                    mock.patch('django.utils.timezone.now', return_value=instant):
+                terrain = self._get('aujourdhui', api)['sur_le_terrain']
+                fiche = self._get(inst.pk, api)['equipe_pose']['jour']
+                self.assertEqual([(t['jour'], t['jours_total']) for t in terrain], [(rang, 3)])
+                self.assertEqual(fiche, {'n': rang, 'total': 3})
 
     def test_initiale_d_equipe_premiere_lettre_du_dernier_mot(self):
         """CRITIQUE I2 — « Équipe Hamza » → « H » (contrat
