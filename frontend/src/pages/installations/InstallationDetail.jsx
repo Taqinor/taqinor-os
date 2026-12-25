@@ -1578,7 +1578,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 </>
               )}
               </ChampsDeLaFiche>
-              <Hint>Joignez les pièces du dossier dans « Photos &amp; fichiers » ci-dessous.</Hint>
+              <Hint>Joignez les pièces du dossier dans l’onglet « Photos ».</Hint>
             </Section>
             </TabsContent>
 
