@@ -122,3 +122,19 @@ Lancé dans chaque lane avant l'intégration, rapporté par elle : rejeu sans ba
 `check_test_placement` demande une ligne sur une tâche cochée du plan pour chaque fichier neuf. À poser par l'orchestrateur :
 - Nouveau fichier car : les tests de réglages existants ne jouent aucune route par profil — `backend/django_core/apps/parametres/tests_montants_reglages.py`
 - Nouveau fichier car : `test_visite_terrain.py` dépasse 2000 lignes — `backend/django_core/apps/visites/tests/test_montants_reserves.py`
+
+## Reprise par la session locale (arrêt de la session cloud)
+
+Les trois points demandés sont finis ; aucun travail n'est resté hors de la branche. Reste à faire :
+1. Lancer avec la base les tests de la liste « N'a PAS tourné ».
+2. Fusionner `lane/l5ch4b-reglages` dans le lot et poser les deux lignes « Nouveau fichier car : » ci-dessus.
+3. Ramener `apps/documents/tests/test_contrats_api.py` sous 2000 lignes (hors de cette lane).
+4. Régénérer `docs/openapi-schema.yml` si `champs_ignores` doit y être décrit.
+
+Questions fermées pour le fondateur, sans réponse à ce jour :
+1. Lead opposé, « Appeler » et « WhatsApp » : (a) éteints avec la raison (recommandé), (b) avertissement puis permis, (c) inchangés ?
+2. Variantes de devis, seuil d'approbation des automatisations et escompte, encore lus par le Technicien : (a) même règle
+   que les réglages (recommandé), (b) laissés ouverts ?
+3. Total TTC du devis dans une visite, lu par le Technicien responsable et le Commercial terrain : (a) laissé (D-ACAL-106),
+   (b) retiré au Technicien responsable seul, (c) retiré aux deux ?
+4. Réglages d'argent vides à l'écran pour le Technicien responsable : (a) afficher « réservé » (recommandé), (b) laisser vides ?
