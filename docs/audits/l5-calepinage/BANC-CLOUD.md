@@ -2230,3 +2230,11 @@ Rien de trop fermé : taille tapée à la main (13) composée même en panne ; t
 4. Hérité : refus du moteur après facture retapée → compose l'ancienne taille ; « Facture réelle » seule ne met pas le champ à jour.
 
 Tests : 8 neufs, rouges avant, verts à la tête, assertions réelles ; `DevisGenerator*` + hooks 340/340 (332/332 avant), 0 régression ; gardes `noValidate` / `step="any"` verts ; eslint et gardes racine 0 ; aucun conflit avec `integration-86` ni `restes-90`. Non vérifié : navigateur réel, vrai moteur.
+
+## `lot69/cloud-restes-89-corrige` @ `2f9ca54628` — « Comparer les poses » jugée comme toute pose, deux attentes périmées mises à jour (lane du banc ; contre-vérification Opus lancée — **`fec3e3db85` reste la tête vérifiée**)
+
+- **Défaut corrigé (vu du commercial)** : conception sud 20°, clic « Est-Ouest 10° » dans « Comparer les poses » — avant : « 8 919 kWh/an · estimation » et 12 599 MAD sur la carte et le Total ; après : « …votre pose Est-Ouest 10° n'est pas encore simulée… », « économie non calculée pour votre pose Est-Ouest 10° ». `affichageErp.ts::poseALecran` (~l. 272), `optimizer.ts` ~l. 705, `roof-tool-pro11.ts` ~l. 1294 (`d93a7127bb`, `2f9ca54628`). Test rouge 1/57 → 57/57 + un test de parcours.
+- **Deux attentes de tests changées (`c5e1f0db97`), justifiées par le commit produit `2ab96b32ed` (ACAL1839)** — à valider par la contre-vérification, règle « un test ne change que s'il fige un comportement voulu » : `estimatorPreviewPro11` (pose affleurante : attente sur les coordonnées translatées ; mutations « structure regagnée » tuées) ; `cadrageToit` (le calque `rp9-obs` attendu masqué puis rendu ; mutation tuée).
+- Tailles : `optimizer.ts` 2 029, `roof-tool-pro11.ts` 4 409, `scene3d.ts` 3 162, `prefill.ts` 2 040, `layoutEditor.ts` 3 030.
+- Vitest 605/607 (les 2 rouges = `setbacksPV63` connus) ; `npm run check` vert ; gardes verts ; contre `integration-86` : seuls `empreinte_livrable.py` et CODEMAP en conflit.
+- **Avoué, lu dans le code, non testé** : le kWc du Total et la fenêtre de production lisent encore le gagnant, pas la ligne choisie. Demandé à la contre-vérification.
