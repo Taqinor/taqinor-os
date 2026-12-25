@@ -26,7 +26,7 @@ import { dateHeureMaroc, formatDate, formatNumber } from '../../lib/format'
 import { telHref } from '../../lib/contactLinks'
 import { downloadVCard } from '../../lib/vcard'
 import {
-  withOfflineFallback, FIELD_OPS, BINARY_OPS, queuePhoto, OutboxQuotaError, binaryOutbox, fieldOutbox, remettreRefus,
+  withOfflineFallback, FIELD_OPS, BINARY_OPS, queuePhoto, OutboxQuotaError, binaryOutbox, fieldOutbox,
 } from './offline/fieldOutbox'
 import { estConflit } from './offline/outbox'
 import { makeOpId, notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
@@ -58,7 +58,7 @@ import { phraseEquipements, phraseTicketsSav } from './fiche/phrases'
 import { brouillonDuMot, etatJournee, finDeJourneeLe } from './terrain/etatJournee'
 import { garderDepuisImage, lireVignette } from './terrain/vignettes'
 import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
-import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
+import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, renvoyerRefus, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { raisonEchec } from './terrain/raisonEchec'
 import { ecritureOuverte } from './ecritures'
 import { readCache } from '../offlinesync/readCache'
@@ -1468,7 +1468,10 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     finally { setBusy(false); setCoche(null) }
   }
   // Pastille « N en échec » : tout ce qui a été refusé repart, puis l'écran relit ce que le serveur a pris.
-  const reessayer = async () => { await remettreRefus(); await flush(); recharger() }
+  const reessayer = async () => {
+    const prises = await renvoyerRefus(saisies.ops, flush, stop.installation)
+    setItems((l) => pointsAvecCoches(l, prises)); recharger()
+  }
 
   const arrivee = heureDe(stop.arrivee_site_le)
   const consignes = safety?.items ?? []

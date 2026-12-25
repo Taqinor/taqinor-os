@@ -884,7 +884,7 @@ export default function MaJourneePage() {
     // NTMOB27 — réseau indisponible : on sert la dernière tournée mise en
     // cache (LECTURE SEULE) avec son bandeau d'ancienneté, au lieu d'un écran
     // vide « aucune intervention » qui ferait croire à une journée libre.
-    .catch((e) => Promise.all([readCache.get('tournee', today), readCache.get('demain', today)])
+    .catch((e) => Promise.all(['tournee', 'demain'].map((cle) => readCache.get(cle, today).catch(() => null))) // copie illisible = sans copie
       .then(([entree, garde]) => {
         setARelire(!(e?.response?.status < 500))
         if (!e?.response) premiereErreurDeLaCoupure() // dite par l'écran

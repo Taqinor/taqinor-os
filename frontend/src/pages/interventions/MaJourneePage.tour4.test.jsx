@@ -522,6 +522,12 @@ describe('Ma journée — tour 4', () => {
     rendre()
     expect(await zone()).toHaveTextContent('Demain : indisponible pour l’instant')
     cleanup()
+    // La copie du téléphone elle-même ne se lit pas : toujours pas « à renseigner ».
+    const copie = vi.spyOn(readCache, 'get').mockRejectedValue(new Error('stockage'))
+    rendre()
+    expect(await zone()).toHaveTextContent('Demain : indisponible pour l’instant')
+    copie.mockRestore()
+    cleanup()
     installationsApi.getMaTournee.mockResolvedValue({ data: { date: data.date, stops: data.stops } })
     rendre()
     expect(await zone()).toHaveTextContent('Demain : à renseigner')
