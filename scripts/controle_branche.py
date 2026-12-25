@@ -634,10 +634,25 @@ def rouges_de_la_base(controle, seulement, options, changes, cache):
     return set(connu['rouges']), []
 
 
+def ecarter_instables(controle, changes, options, neufs):
+    """Rejoue seuls, sur la branche, les tests rouges nouveaux. Rend (rouges confirmés, instables, non jugés)."""
+    seulement = a_rejouer({f: n for f, n in neufs.items() if f not in ('gardes', 'serveur')})
+    if not any(seulement.values()):
+        return neufs, [], []
+    encore, rates, _ = jouer(controle, changes, options, seulement)
+    if rates:  # rejeu en panne : le premier rouge reste rouge
+        return neufs, [], [f'rejeu sur la branche : {n}' for n in rates]
+    confirmes = {f: noms if f in ('gardes', 'serveur', 'eslint') else
+                 {n: m for n, m in noms.items() if n in encore.get(f, {})} for f, noms in neufs.items()}
+    return confirmes, [n for f, noms in neufs.items() for n in noms if n not in confirmes[f]], []
+
+
 def controler(copie, tete, options, sorties, principal, outils):
     """Joue la branche, compare ses rouges à la base commune. Rend (état, lignes, tous les rouges)."""
     ancetre = git(copie, 'merge-base', options.base, tete)
     changes = git(copie, '-c', 'core.quotePath=false', 'diff', '--name-only', ancetre, tete).splitlines()
+    if not changes:
+        raise NonJuge(f'aucun changement par rapport à {options.base} (déjà fusionnée ?) : donner --base')
     controle = Controle(copie, sorties, principal, outils, options.jobs, options.base)
     rouges, non_juges, joue = jouer(controle, changes, options)
     seulement, deja = a_rejouer(rouges), set()
@@ -648,6 +663,10 @@ def controler(copie, tete, options, sorties, principal, outils):
         deja, rates = rouges_de_la_base(base, seulement, options, changes, outils / 'bases' / f'{ancetre}.json')
         non_juges += rates
     neufs = {f: {n: m for n, m in noms.items() if n not in deja} for f, noms in rouges.items()}
+    placer(copie, tete)
+    neufs, instables, rates = ecarter_instables(
+        Controle(copie, sorties / 'rejeu', principal, outils, 1, options.base), changes, options, neufs)
+    non_juges += rates
     anciens = [n for noms in rouges.values() for n in noms if n in deja]
     gardes = [f'{n} — {m}' for f in ('gardes', 'serveur') for n, m in neufs.get(f, {}).items()]
     tests = [f'{n} — {m}' for f, noms in neufs.items() if f not in ('gardes', 'serveur') for n, m in noms.items()]
@@ -655,11 +674,12 @@ def controler(copie, tete, options, sorties, principal, outils):
     for titre, noms, limite in ((f'Gardes rouges ({len(gardes)})', gardes, 4),
                                 (f'Tests rouges NOUVEAUX ({len(tests)})', tests, 5),
                                 (f'Rouges aussi sur la base, hors de cause ({len(anciens)})', anciens, 2),
+                                (f'INSTABLES, rouges puis verts rejoués seuls ({len(instables)})', instables, 3),
                                 (f'NON JUGÉ ({len(non_juges)})', non_juges, 3)):
         if noms:
             lignes.append(f'{titre} : {abreger(noms, limite)}')
     detail = [f'NOUVEAU  {n}' for n in gardes + tests] + [f'base     {n}' for n in anciens] + [
-        f'non jugé {n}' for n in non_juges]
+        f'instable {n}' for n in instables] + [f'non jugé {n}' for n in non_juges]
     return ROUGE if gardes or tests else NON_JUGE if non_juges else VERT, lignes, detail
 
 

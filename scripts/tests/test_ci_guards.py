@@ -448,7 +448,7 @@ import fs from 'node:fs'; import path from 'node:path';
 const a = process.argv.slice(2), sortie = a.find((x) => x.startsWith('--outputFile=')).slice(13);
 const r = fs.readdirSync('.').filter((f) => f.endsWith('.test.js')).map((f) => {
   const t = fs.readFileSync(f, 'utf8'); if (t.includes('panne')) process.exit(3);
-  const rouge = t.includes('mauvais');
+  const rouge = t.includes('mauvais') || (t.includes('instable') && !sortie.includes('rejeu'));
   return { name: path.resolve(f), status: rouge ? 'failed' : 'passed',
     assertionResults: [{ status: rouge ? 'failed' : 'passed', fullName: 'compte',
       failureMessages: ['attendu 1'] }] }; });
@@ -508,6 +508,15 @@ class TestControleBranche(unittest.TestCase):
         self.assertEqual(etat, cb.VERT, texte)
         self.assertIn('2 gardes', texte)
         self.assertIn('2 fichiers de test frontend', texte)
+
+    def test_rouge_passager_dit_instable_et_branche_vide_non_jugee(self):
+        self.ecrire('frontend/x.test.js', 'instable')
+        etat, texte = self.controler()
+        self.assertEqual(etat, cb.VERT, texte)
+        self.assertIn('INSTABLES, rouges puis verts rejoués seuls (1) : frontend/x.test.js', texte)
+        self.ecrire('frontend/x.test.js', 'bon')
+        with self.assertRaisesRegex(cb.NonJuge, 'aucun changement'):
+            self.controler(base='branche')
 
     def test_garde_et_test_casses_par_la_branche_rouges_et_nommes(self):
         self.ecrire('b.txt', 'mauvais')
