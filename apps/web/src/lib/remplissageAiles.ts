@@ -31,6 +31,8 @@ export interface EntreeAiles<O extends string> {
   /** Recul du départ du balayage : bouts de rangée, puis bas/haut. */
   lateralM: number;
   extremiteM: number;
+  /** Débord autorisé au bout des rangées (0 sinon). */
+  debordM?: number;
   /** La règle du moteur (rive, obstacles) : les 4 coins puis le centre. */
   cellulePosable: (coins: Pt[], centre: Pt) => boolean;
 }
@@ -45,6 +47,7 @@ interface Rect {
 
 const EPS = 1e-6;
 const MAX_CELLULES = 4000;
+const CRANS_MARGE_M = [0.5, 1, 1.5];
 
 /** Borne DURE du temps de calcul (lot 69) : au-delà de ce nombre de panneaux en pose unique, les ailes ne sont pas
  *  tentées (le balayage des départs coûte trop cher devant le moteur, et l'écran se fige). */
@@ -88,12 +91,8 @@ export function remplirParAiles<O extends string>(e: EntreeAiles<O>): PanneauAil
   const uDe = (p: Pt) => p[0] * u[0] + p[1] * u[1];
   const vDe = (p: Pt) => p[0] * s[0] + p[1] * s[1];
   const borne = (a: number[]) => [Math.min(...a), Math.max(...a)] as const;
-  const [uMin] = borne(e.anneau.map(uDe));
+  const [uMin, uMax] = borne(e.anneau.map(uDe));
   const [vMin, vMax] = borne(e.anneau.map(vDe));
-  const uBas = uMin + e.lateralM;
-  const vBas = vMin + e.extremiteM;
-  const vHaut = vMax - e.extremiteM;
-
   const juges = new Map<string, boolean>(); // le verdict d'une cellule ne dépend que de sa place et de sa pose
   const posable = (u0: number, v0: number, pose: PoseAile<O>, centre: Pt) => {
     const cle = `${pose.orient} ${Math.round(u0 * 1000)} ${Math.round(v0 * 1000)}`;
@@ -107,75 +106,94 @@ export function remplirParAiles<O extends string>(e: EntreeAiles<O>): PanneauAil
     return ok;
   };
 
-  const poserAile = (aile: Pt[], pose: PoseAile<O>, deja: AilePosee[]) => {
-    const [a0, a1] = borne(aile.map(uDe));
-    const [b0, b1] = borne(aile.map(vDe));
-    const pasU = pose.largeurM + e.jeuColonneM;
-    const pasV = pose.pasRangeeM;
-    const jeuV = pasV - pose.profondeurM;
-    const basU = Math.max(uBas, a0 - pose.largeurM / 2);
-    const basV = Math.max(vBas, b0 - pose.profondeurM / 2);
-    // Ancres : les deux bords de l'aile, puis contre les panneaux des ailes déjà posées.
-    const us = departs(
-      [Math.max(uBas, a0 + e.lateralM), a1 - e.lateralM - pose.largeurM,
-        ...deja.flatMap(({ env: r }) => [r.u1 + e.jeuColonneM, r.u0 - e.jeuColonneM - pose.largeurM])],
-      pasU, basU,
-    );
-    const vs = departs(
-      [Math.max(vBas, b0 + e.extremiteM), b1 - e.extremiteM - pose.profondeurM,
-        ...deja.flatMap(({ env: r }) => [r.v1 + Math.max(jeuV, r.jeuV), r.v0 - Math.max(jeuV, r.jeuV) - pose.profondeurM])],
-      pasV, basV,
-    );
-    let mieux: { rects: Rect[]; panneaux: PanneauAile<O>[] } = { rects: [], panneaux: [] };
-    if (((a1 - basU) / pasU + 1) * ((b1 - basV) / pasV + 1) > MAX_CELLULES) return mieux;
-    for (const v of vs) {
-      for (const du of us) {
-        const rects: Rect[] = [];
-        const panneaux: PanneauAile<O>[] = [];
-        for (let v0 = v; v0 <= b1 && v0 + pose.profondeurM <= vHaut + 1e-3; v0 += pasV) {
-          const v1 = v0 + pose.profondeurM;
-          for (let u0 = du; u0 <= a1; u0 += pasU) {
-            const u1 = u0 + pose.largeurM;
-            const centre = enu(u0 + pose.largeurM / 2, v0 + pose.profondeurM / 2);
-            if (!pointInPolygon(centre, aile)) continue;
-            const h = e.jeuColonneM - EPS;
-            const touche = (r: Rect) => {
-              const g = Math.max(jeuV, r.jeuV) - EPS;
-              return u0 < r.u1 + h && r.u0 < u1 + h && v0 < r.v1 + g && r.v0 < v1 + g;
-            };
-            if (deja.some((a) => touche(a.env) && a.rects.some(touche))) continue;
-            if (!posable(u0, v0, pose, centre)) continue;
-            rects.push({ u0, u1, v0, v1, jeuV });
-            panneaux.push({ cx: centre[0], cy: centre[1], orient: pose.orient });
+  const passe = (lateralM: number, extremiteM: number) => {
+    const uBas = uMin + lateralM;
+    const uHaut = uMax - lateralM + (e.debordM ?? 0);
+    const vBas = vMin + extremiteM;
+    const vHaut = vMax - extremiteM;
+
+    const poserAile = (aile: Pt[], pose: PoseAile<O>, deja: AilePosee[]) => {
+      const [a0, a1] = borne(aile.map(uDe));
+      const [b0, b1] = borne(aile.map(vDe));
+      const pasU = pose.largeurM + e.jeuColonneM;
+      const pasV = pose.pasRangeeM;
+      const jeuV = pasV - pose.profondeurM;
+      const basU = Math.max(uBas, a0 - pose.largeurM / 2);
+      const basV = Math.max(vBas, b0 - pose.profondeurM / 2);
+      // Ancres : les deux bords de l'aile, puis contre les panneaux des ailes déjà posées.
+      const us = departs(
+        [Math.max(uBas, a0 + lateralM), a1 - lateralM - pose.largeurM,
+          ...deja.flatMap(({ env: r }) => [r.u1 + e.jeuColonneM, r.u0 - e.jeuColonneM - pose.largeurM])],
+        pasU, basU,
+      );
+      const vs = departs(
+        [Math.max(vBas, b0 + extremiteM), b1 - extremiteM - pose.profondeurM,
+          ...deja.flatMap(({ env: r }) => [r.v1 + Math.max(jeuV, r.jeuV), r.v0 - Math.max(jeuV, r.jeuV) - pose.profondeurM])],
+        pasV, basV,
+      );
+      let mieux: { rects: Rect[]; panneaux: PanneauAile<O>[] } = { rects: [], panneaux: [] };
+      if (((a1 - basU) / pasU + 1) * ((b1 - basV) / pasV + 1) > MAX_CELLULES) return mieux;
+      for (const v of vs) {
+        for (const du of us) {
+          const rects: Rect[] = [];
+          const panneaux: PanneauAile<O>[] = [];
+          for (let v0 = v; v0 <= b1 && v0 + pose.profondeurM <= vHaut + 1e-3; v0 += pasV) {
+            const v1 = v0 + pose.profondeurM;
+            for (let u0 = du; u0 <= a1; u0 += pasU) {
+              const u1 = u0 + pose.largeurM;
+              if (u1 > uHaut + 1e-3) break;
+              const centre = enu(u0 + pose.largeurM / 2, v0 + pose.profondeurM / 2);
+              if (!pointInPolygon(centre, aile)) continue;
+              const h = e.jeuColonneM - EPS;
+              const touche = (r: Rect) => {
+                const g = Math.max(jeuV, r.jeuV) - EPS;
+                return u0 < r.u1 + h && r.u0 < u1 + h && v0 < r.v1 + g && r.v0 < v1 + g;
+              };
+              if (deja.some((a) => touche(a.env) && a.rects.some(touche))) continue;
+              if (!posable(u0, v0, pose, centre)) continue;
+              rects.push({ u0, u1, v0, v1, jeuV });
+              panneaux.push({ cx: centre[0], cy: centre[1], orient: pose.orient });
+            }
           }
+          if (panneaux.length > mieux.panneaux.length) mieux = { rects, panneaux };
         }
-        if (panneaux.length > mieux.panneaux.length) mieux = { rects, panneaux };
+      }
+      return mieux;
+    };
+
+    let meilleur: PanneauAile<O>[] = [];
+    // Les deux découpes possibles d'un coin rentrant : le contour lu dans un sens, puis dans l'autre.
+    for (const sens of [e.anneau, [...e.anneau].reverse()]) {
+      const ailes = splitIntoConvexWings(sens);
+      if (ailes.length < 2 || ailes.length > 3) continue;
+      for (const ordre of permutations(ailes)) {
+        const deja: AilePosee[] = [];
+        const panneaux: PanneauAile<O>[] = [];
+        for (const aile of ordre) {
+          let mieux = poserAile(aile, e.poses[0], deja);
+          for (const pose of e.poses.slice(1)) {
+            const essai = poserAile(aile, pose, deja);
+            if (essai.panneaux.length > mieux.panneaux.length) mieux = essai;
+          }
+          if (mieux.rects.length) deja.push({ rects: mieux.rects, env: enveloppe(mieux.rects) });
+          panneaux.push(...mieux.panneaux);
+        }
+        if (panneaux.length > meilleur.length) meilleur = panneaux;
       }
     }
-    return mieux;
+    return meilleur;
   };
 
-  let meilleur: PanneauAile<O>[] = [];
-  // Les deux découpes possibles d'un coin rentrant : le contour lu dans un sens, puis dans l'autre.
-  for (const sens of [e.anneau, [...e.anneau].reverse()]) {
-    const ailes = splitIntoConvexWings(sens);
-    if (ailes.length < 2 || ailes.length > 3) continue;
-    for (const ordre of permutations(ailes)) {
-      const deja: AilePosee[] = [];
-      const panneaux: PanneauAile<O>[] = [];
-      for (const aile of ordre) {
-        let mieux = poserAile(aile, e.poses[0], deja);
-        for (const pose of e.poses.slice(1)) {
-          const essai = poserAile(aile, pose, deja);
-          if (essai.panneaux.length > mieux.panneaux.length) mieux = essai;
-        }
-        if (mieux.rects.length) deja.push({ rects: mieux.rects, env: enveloppe(mieux.rects) });
-        panneaux.push(...mieux.panneaux);
-      }
-      if (panneaux.length > meilleur.length) meilleur = panneaux;
-    }
+  // Une pose tenable avec une marge plus grande le reste avec une plus petite : on essaie aussi les marges
+  // supérieures (crans de 0,5 m), pour qu'en réduire une ne fasse pas perdre de panneaux (O106-3). Les verdicts de cellule
+  // sont mémorisés ci-dessus, seuls les nouveaux départs coûtent.
+  const auDessus = (m: number) => CRANS_MARGE_M.filter((x) => x > m + EPS);
+  let choix = passe(e.lateralM, e.extremiteM);
+  for (const [l, x] of [...auDessus(e.lateralM).map((l) => [l, e.extremiteM]), ...auDessus(e.extremiteM).map((x) => [e.lateralM, x])]) {
+    const essai = passe(l, x);
+    if (essai.length > choix.length) choix = essai;
   }
-  return meilleur;
+  return choix;
 }
 
 function permutations<T>(a: T[]): T[][] {
@@ -244,6 +262,7 @@ export function auMieuxDesAiles<T extends { cx: number; cy: number }, O extends 
     jeuColonneM: pan.jeuColonneM,
     lateralM: pan.retraits.lateralM,
     extremiteM: extremityTotalM(pan.retraits),
+    debordM: pan.debordM,
     // Un débord autorisé fait dépasser le panneau du contour : le contrôle des sommets ne s'applique qu'à un toit sans débord.
     cellulePosable: (coins, centre) => t.cellInside(coins) && !t.hitsObstruction([...coins, centre])
       && (pan.debordM > 0 || degageDuContour(pan.anneau, coins, pan.retraits.parapetM - pan.tolM)),

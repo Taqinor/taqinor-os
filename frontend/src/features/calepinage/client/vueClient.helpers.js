@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 import { formatNumber } from '../../../lib/format'
+import { plansDesPans, productionHorsPose } from '../productionDeLaPose' // P08-1 — LA fonction « la production affichée est-elle celle de cette pose ? »
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
 import { etatSimulation, partDAutreTaille, partDeLaConceptionDite, partServie, productionComptee, simulationPartielle } from '../production/chiffresServis'
 
@@ -133,6 +134,9 @@ const calculEnCours = (chiffrage) => (chiffrage?.omissions ?? [])
 /** B1 — la phrase quand la conception n'a pas la taille de la pose : aucun chiffre d'une autre taille, jamais un zéro. */
 export const PRODUCTION_A_LA_MISE_A_JOUR = 'Production : calculée à la mise à jour de la conception.'
 
+/** P08-1 — la production servie n'est pas celle de la pose : la phrase du CLIENT. La consigne (et son geste) reste à l'atelier. */
+export const PRODUCTION_EN_CALCUL = 'Production en cours de calcul pour votre toiture'
+
 /** Lot 23 — le mot de l'atelier pour chaque production montrée (la pilule de la carte bleu nuit) : « Simulation à jour »
     (`CoqueAtelier`, P50 de l'étape Résultats) ; avant un résultat complet (jamais simulé, périmé, en cours, incomplet),
     « Estimation de la pose » — D-ACAL-88 (réponse `estimation_pose` : « l'estimation de la pose, dite « estimation de la
@@ -255,6 +259,12 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
     return tuileKwc()
   }
   const kwh = panneaux === null || pompage ? null : servi(chiffrage?.production_annuelle_kwh) // aucun toit enregistré : rien à chiffrer devant le client
+  // P08-1 — la conception n'est pas calculée pour l'orientation ou l'inclinaison de la pose : ni kWh ni part devant le client.
+  const horsPose = kwh > 0 ? productionHorsPose({ chiffrage, plans: plansDesPans(resultat?.pose?.pans) }) : null
+  if (horsPose) {
+    tuiles.push({ cle: 'miseajour', valeur: '', libelle: PRODUCTION_EN_CALCUL })
+    return tuileKwc()
+  }
   if (kwh > 0 && !moteur) return tuileKwc() // ACAL1353 — taille invérifiable sans le prédicat de l'atelier : ni production ni part, la puissance seule
   if (kwh > 0 && !moteur.memeTaille(kwcConception, kwcPose)) { // T4-X9 — LE prédicat de taille de l'atelier
     tuiles.push({ cle: 'miseajour', valeur: '', libelle: PRODUCTION_A_LA_MISE_A_JOUR })

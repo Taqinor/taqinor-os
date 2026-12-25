@@ -257,6 +257,145 @@ export function moduleDeDepart(catalogue: CatalogueModules, wattDuDevis?: number
   return duDevis ?? catalogue.choisissables[0] ?? null;
 }
 
+/** L'écart (W) à partir duquel une pose enregistrée n'est pas celle d'une fiche. */
+const ECART_WATT = 2.5;
+
+/** LE panneau du dossier : son seul `modules[]`, quel que soit le `panelWatt` de la racine — `null` s'il en porte zéro ou
+ *  plusieurs. C'est celui d'une pose NEUVE et du geste « Reposer avec le panneau du dossier ». */
+export function moduleUnique(doc: { modules?: unknown } | null | undefined): ModuleDocument | null {
+  const m = Array.isArray(doc?.modules) && doc.modules.length === 1 ? doc.modules[0] as Partial<ModuleDocument> : null;
+  return m?.id ? m as ModuleDocument : null;
+}
+
+/** Le module que le DOCUMENT déclare pour ses pans sans module : son module unique, au watt de son `panelWatt` (lu en
+ *  nombre, comme le serveur) — sinon aucun. */
+export function moduleDeclare(doc: { modules?: unknown; panelWatt?: unknown } | null | undefined): ModuleDocument | null {
+  const m = moduleUnique(doc);
+  return m && doc?.panelWatt != null && doc.panelWatt !== '' && Number(m.pmaxWc) === Number(doc.panelWatt) ? m : null;
+}
+
+/**
+ * La puissance ENREGISTRÉE d'un pan posé dont aucune fiche ne dit le panneau (`kwc / count`), quand ce n'est pas celle du
+ * module de l'atelier : regarder ce pan, ou y ajouter un panneau, garde SA puissance. `null` dès que le pan a un module (le
+ * sien ou celui que le dossier lui prête) ou que l'utilisateur a choisi le module par défaut (`moduleParDefaut`).
+ */
+export function wattEnregistreDuPan(
+  pan: { moduleId?: string | null; existant?: boolean; geometrieEnregistree?: { moduleId?: unknown; count?: number; kwc?: number } | null } | null | undefined,
+  modulesDuDocument: readonly unknown[] | null | undefined,
+  panelWatt: unknown,
+): number | null {
+  const geo = pan?.geometrieEnregistree;
+  if (!geo || geo.moduleId || (pan as { moduleParDefaut?: boolean }).moduleParDefaut || moduleIdDuPan(pan, modulesDuDocument, panelWatt)) return null;
+  const watt = (Number(geo.kwc) * 1000) / Number(geo.count);
+  return Number.isFinite(watt) && watt > 0 && Math.abs(watt - (MODULE_PAR_DEFAUT_ATELIER.pmaxWc as number)) >= ECART_WATT ? watt : null;
+}
+
+/** Le panneau d'un pan pour ses chiffres : `moduleEffectifDuPan`, à la puissance ENREGISTRÉE quand aucune fiche ne la dit. */
+export function panneauDuPan(
+  ctx: { opts?: { modulesDisponibles?: unknown } | null; modulesDuDocument?: readonly unknown[] | null; documentRelu?: { panelWatt?: unknown } | null },
+  pan: Parameters<typeof wattEnregistreDuPan>[0],
+): ModuleDocument | RefusModule {
+  const watt = wattEnregistreDuPan(pan, ctx.modulesDuDocument, ctx.documentRelu?.panelWatt);
+  if (watt !== null) return { ...MODULE_PAR_DEFAUT_ATELIER, libelle: `Panneau de ${Math.round(watt)} W`, pmaxWc: watt };
+  return moduleEffectifDuPan(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument,
+    moduleIdDuPan(pan, ctx.modulesDuDocument, ctx.documentRelu?.panelWatt));
+}
+
+/**
+ * Le module d'un pan pour sa PUISSANCE : le sien ; un pan sans `moduleId`, dans un document qui ne déclare qu'UN module,
+ * prend celui-là s'il est à la puissance `panelWatt` du document (rien sans `panelWatt`) (la règle du lecteur serveur `core/calepinage/pans_poses.py`). Jamais pour une installation existante.
+ * N'écrit rien sur le pan.
+ */
+export function moduleIdDuPan(
+  pan: { moduleId?: string | null; existant?: boolean } | null | undefined,
+  modulesDuDocument: readonly unknown[] | null | undefined,
+  panelWatt: unknown,
+): string | undefined {
+  if (pan?.moduleId) return pan.moduleId;
+  const seul = pan?.existant ? null : moduleDeclare({ modules: modulesDuDocument, panelWatt });
+  return seul && positif(seul.pmaxWc) ? seul.id : undefined;
+}
+
+/** ACAL1273 — document relu SANS aucun module : le module de départ sur chaque pan (hors installation
+ *  existante), donc écrit au premier enregistrement ; un document qui en désigne un reste tel quel.
+ *  Quand le document porte UN module (`moduleUnique`), il vaut pour tout pan non choisi et PAS ENCORE posé. Un pan déjà
+ *  posé ne change pas à l'ouverture (son chiffre est peut-être au devis) : un pan posé SANS module reste sans (rien n'est écrit dessus) ; un
+ *  `moduleId` enregistré n'est ramené au module déclaré que si son kWc enregistré est déjà celui de ce module ; sinon l'écran le dit et propose de reposer (`avisModuleDesPans`).
+ *  Sans module déclaré ni désigné, le module de départ ne va pas non plus à un pan posé à une autre puissance. */
+export function poserModuleDeDepart(
+  pans: { id: string; moduleId?: string; existant?: boolean; moduleChoisi?: boolean }[],
+  zonesDuDocument: readonly { id?: unknown; geometry?: { moduleId?: unknown; count?: unknown } }[] | null | undefined,
+  depart: ModuleDocument | null,
+  documentRelu?: { modules?: unknown; panelWatt?: unknown } | null,
+): void {
+  const declare = moduleUnique(documentRelu);
+  if (declare && positif(declare.pmaxWc)) {
+    const enregistre = new Map((zonesDuDocument ?? []).map((z) => [z.id, z.geometry as { count?: unknown; kwc?: unknown } | undefined]));
+    for (const p of pans) {
+      const geo = enregistre.get(p.id);
+      const n = Number(geo?.count);
+      const autrePose = n > 0 && !(Math.abs((Number(geo?.kwc) * 1000) / n - declare.pmaxWc) < 2.5);
+      // ACAL31 — un pan posé SANS module reste sans : `moduleIdDuPan` le lit à la fiche du dossier sans rien écrire.
+      if (!p.existant && !p.moduleChoisi && !autrePose && !(n > 0 && !p.moduleId)) p.moduleId = declare.id;
+    }
+    return;
+  }
+  if ((zonesDuDocument ?? []).some((z) => z?.geometry?.moduleId)) {
+    // Lot 73 (e) — un document à UN module : le pan VIDE qui n'en porte pas prend le sien, jamais le 720 W. Un pan déjà posé
+    // garde ce qui est enregistré : son kWc (peut-être déjà au devis) ne change pas à l'ouverture.
+    const ids = new Set(pans.filter((p) => !p.existant && p.moduleId).map((p) => p.moduleId));
+    const dejaPose = new Set((zonesDuDocument ?? []).filter((z) => Number(z?.geometry?.count) > 0).map((z) => z.id));
+    if (ids.size === 1) for (const p of pans) if (!p.existant && !p.moduleId && !p.geometrieEnregistree?.panels?.length && !dejaPose.has(p.id)) p.moduleId = [...ids][0];
+    return;
+  }
+  if (!depart) return;
+  const enregistre = new Map((zonesDuDocument ?? []).map((z) => [z.id, z.geometry as { count?: unknown; kwc?: unknown } | undefined]));
+  for (const p of pans) {
+    const geo = enregistre.get(p.id);
+    const watt = (Number(geo?.kwc) * 1000) / Number(geo?.count);
+    // Sans kWc ni compte enregistrés, rien ne contredit le module de départ.
+    const autrePose = Number.isFinite(watt) && watt > 0 && Math.abs(watt - (depart.pmaxWc ?? 0)) >= 2.5;
+    if (!p.existant && !autrePose) p.moduleId = depart.id;
+  }
+}
+
+/**
+ * Ce que l'écran doit DIRE des pans DÉJÀ posés, qu'on n'a pas touchés à l'ouverture : un panneau autre que celui que le
+ * dossier déclare (`ids` = ceux qu'un geste peut reposer), ou un panneau supposé quand le dossier n'en déclare aucun.
+ * La puissance « enregistrée » est celle de la pose (`kwc / count`) ; `panneauDe` rend le panneau à la fiche duquel
+ * l'écran AFFICHE le pan, et quand les deux diffèrent l'avis dit les deux. PURE.
+ */
+export function avisModuleDesPans(
+  pans: readonly { id: string; label?: string; moduleId?: string; moduleChoisi?: boolean; existant?: boolean;
+    geometrieEnregistree?: { count?: number; kwc?: number } | null }[],
+  doc: { modules?: unknown; panelWatt?: unknown; zones?: unknown } | null | undefined,
+  panneauDe: (pan: { id: string }) => ModuleDocument,
+): { texte: string; ids: string[] } {
+  const declare = moduleUnique(doc);
+  const lignes: string[] = [];
+  const ids: string[] = [];
+  const zones = (Array.isArray(doc?.zones) ? doc.zones : []) as { id?: unknown; geometry?: { moduleId?: unknown } }[];
+  if (doc) pans.forEach((p, i) => {
+    if (p.existant || p.moduleChoisi || !(Number(p.geometrieEnregistree?.count) > 0)) return;
+    const kwc = Number(p.geometrieEnregistree?.kwc);
+    const watt = kwc > 0 ? Math.round((kwc * 1000) / Number(p.geometrieEnregistree?.count)) : panneauDe(p).pmaxWc ?? 0;
+    const nom = p.label || `Pan ${i + 1}`;
+    const affiche = panneauDe(p);
+    const autre = affiche.id !== ID_MODULE_PAR_DEFAUT && positif(affiche.pmaxWc) && !(Math.abs(watt - (affiche.pmaxWc as number)) < 2.5);
+    const dit = `${nom} : enregistré à ${watt} W, affiché selon le panneau du dossier, ${affiche.pmaxWc} W.`;
+    if (declare && !(Math.abs(watt - (declare.pmaxWc ?? 0)) < 2.5)) {
+      ids.push(p.id);
+      lignes.push(autre ? dit : `${nom} est posé en ${watt} W, le dossier déclare ${declare.pmaxWc} W.`);
+    } else if (autre) {
+      lignes.push(dit);
+    } else if (!declare && !(zones.some((z) => z.id === p.id) ? zones.find((z) => z.id === p.id)?.geometry?.moduleId : p.moduleId)) {
+      lignes.push(`${nom} : le dossier ne précise pas le panneau, ${watt} W supposé.`);
+    }
+  });
+  if (ids.length) lignes.push('Pour effacer l’écart : « Reposer avec le panneau du dossier ».'); // le geste, nommé
+  return { texte: lignes.join(' '), ids };
+}
+
 /**
  * CALX109 — les cotes de pavage d'un module, ou un REFUS qui nomme le champ.
  *
@@ -362,6 +501,24 @@ export function cotesPourPan(
 }
 
 /**
+ * CALX109 — les cotes à paver pour CE pan, ou `undefined` (l'option reste alors ABSENTE du solve). Un pan posé sans fiche,
+ * à une autre puissance que l'atelier : cotes de l'atelier, SA puissance enregistrée. ACAL30 — un module archivé (repris du
+ * document) se pave avec SES cotes, jamais le défaut.
+ */
+export function cotesDuPan(
+  pan: Parameters<typeof wattEnregistreDuPan>[0],
+  catalogue: Parameters<typeof catalogueAvecModulesDuDocument>[0],
+  modulesDuDocument: readonly unknown[] | null | undefined,
+  panelWatt: unknown,
+): Panel2Module | undefined {
+  const watt = wattEnregistreDuPan(pan, modulesDuDocument, panelWatt);
+  if (watt !== null) return { ...MODULE_ATELIER_PAR_DEFAUT, watt };
+  if (!pan?.moduleId) return undefined;
+  const cotes = cotesPourPan(catalogueAvecModulesDuDocument(catalogue, modulesDuDocument).catalogue, pan.moduleId);
+  return estRefus(cotes) ? undefined : cotes;
+}
+
+/**
  * CALX110 — le kWc d'UN pan : son nombre de modules × la puissance de SON module.
  * `null` quand la puissance n'est pas renseignée — jamais 0, qui se lirait « rien posé ».
  */
@@ -456,7 +613,7 @@ export interface GeometriePanDocument {
 
 /** Le document, vu d'ici. */
 export interface DocumentAvecModules {
-  zones: Array<{ id: string; geometry?: GeometriePanDocument }>;
+  zones: Array<{ id: string; existant?: boolean; geometry?: GeometriePanDocument }>;
   result?: { panels: number; kwc: number; annualKwh: number; savings: number | null };
   panelWatt?: number;
   modules?: ModuleDocument[];
@@ -478,7 +635,8 @@ export interface DocumentAvecModules {
  *   • `result.kwc` — la SOMME des kWc de pan, donc cohérente avec ce que le document dit ;
  *   • `panelWatt` — la puissance du module MAJORITAIRE, laissée à la racine pour les
  *     lecteurs existants ; le document ne dit plus qu'elle vaut pour tous les pans, c'est
- *     `modules[]` + `moduleId` qui font foi.
+ *     `modules[]` + `moduleId` qui font foi. SAUF quand un pan posé reste sans `moduleId` : la
+ *     racine est alors la seule à dire son panneau, et `garderPanneauDesPans` la rétablit.
  *
  * Un pan dont le module est introuvable au catalogue, ou dont la fiche n'a pas de cotes,
  * est LAISSÉ TEL QUEL (aucun `moduleId` écrit, aucun kWc retouché) : on n'inscrit jamais
@@ -520,5 +678,26 @@ export function ecrireModulesDansDocument<T extends DocumentAvecModules>(
   }
   const synthese = syntheseModules({ catalogue, parPan }, pans);
   if (synthese.watt !== null) layout.panelWatt = synthese.watt;
+  return layout;
+}
+
+/**
+ * Un enregistrement ne change JAMAIS le panneau d'un pan que l'utilisateur n'a pas changé. Un pan posé SANS `moduleId` n'a
+ * que son kWc et le `panelWatt` de la racine pour dire son panneau : le lecteur (`moduleDeclare`, `pans_poses.py`) lui prête
+ * le module unique du document dès que la racine est à sa puissance. Tant qu'il reste un tel pan, la racine relue est donc
+ * gardée ; et si le document émis prêtait quand même une fiche que le document relu ne prêtait pas, la racine dit la
+ * puissance de la pose. Sans pan de cette sorte, rien n'est touché.
+ */
+export function garderPanneauDesPans<T extends DocumentAvecModules>(
+  layout: T,
+  relu: { modules?: unknown; panelWatt?: unknown } | null | undefined,
+): T {
+  const sansModule = layout.zones.flatMap((z) => (!z.existant && z.geometry && z.geometry.count > 0 && !z.geometry.moduleId ? [z.geometry] : []));
+  if (!relu || !sansModule.length) return layout;
+  if (positif(relu.panelWatt)) layout.panelWatt = relu.panelWatt as number;
+  const prete = moduleDeclare(layout);
+  if (!prete || moduleDeclare(relu)?.id === prete.id) return layout;
+  const autre = sansModule.map((g) => (g.kwc * 1000) / g.count).find((w) => w > 0 && Math.abs(w - Number(prete.pmaxWc)) >= ECART_WATT);
+  if (autre !== undefined) layout.panelWatt = Math.round(autre * 100) / 100;
   return layout;
 }

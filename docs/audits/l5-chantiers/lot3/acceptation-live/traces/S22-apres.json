@@ -1,0 +1,284 @@
+{
+ "date": "2026-12-25",
+ "stops": [
+  {
+   "id": 2,
+   "gps_tracking_required": false,
+   "gps_consentement": "actif",
+   "gps_suivi_interrompu_depuis_min": null,
+   "type_intervention_display": "Pose",
+   "statut_display": "À préparer",
+   "statut_ordre": 0,
+   "technicien_nom": "Hamza Chef",
+   "equipe_noms": [
+    "Youssef Technicien"
+   ],
+   "camionnette_nom": null,
+   "installation_reference": "CHT-202612-0001",
+   "client_nom": "Omar Tazi",
+   "devis_reference": "DEV-DEMO-0003",
+   "site_ville": "Casablanca",
+   "gps_lat": "33.573100",
+   "gps_lng": "-7.589800",
+   "contact_site_nom": null,
+   "contact_site_telephone": null,
+   "acces_instructions": null,
+   "horaires_acces": null,
+   "distance_site_km": null,
+   "preparation_completion": null,
+   "preparation_confirmee": false,
+   "photos_obligatoires_manquantes": 6,
+   "crew_time": {
+    "depart_depot_le": null,
+    "arrivee_site_le": null,
+    "retour_depot_le": null,
+    "duree_sur_site_min": null,
+    "trajet_aller_min": null
+   },
+   "reserves_ouvertes": 0,
+   "series_manquantes": null,
+   "lock_version": 1,
+   "type_intervention": "pose",
+   "statut": "a_preparer",
+   "priorite": "normale",
+   "date_prevue": "2026-12-25",
+   "date_realisee": null,
+   "compte_rendu": null,
+   "depart_depot_le": null,
+   "arrivee_site_le": null,
+   "arrivee_gps_lat": null,
+   "arrivee_gps_lng": null,
+   "retour_depot_le": null,
+   "depart_gps_lat": null,
+   "depart_gps_lng": null,
+   "signature_client": null,
+   "signataire_nom": null,
+   "signe_le": null,
+   "rdv_confirme": false,
+   "rdv_confirme_le": null,
+   "rdv_reschedule_count": 0,
+   "rappel_j1_traite_le": null,
+   "fenetre_debut": null,
+   "fenetre_fin": null,
+   "arrivee_dans_fenetre": null,
+   "cloturee_notifiee_le": null,
+   "meteo_risque": null,
+   "meteo_verifie_le": null,
+   "annulee": false,
+   "motif_annulation": null,
+   "facture_id": null,
+   "devis_upsell_id": null,
+   "date_creation": "2026-12-25T01:56:22.739687Z",
+   "company": 7480,
+   "installation": 68,
+   "ticket": null,
+   "technicien": 6166,
+   "equipe_ref": null,
+   "camionnette": null,
+   "created_by": null,
+   "equipe": [
+    6162
+   ],
+   "itineraire_url": "https://www.google.com/maps/dir/?api=1&destination=33.573100,-7.589800",
+   "site_lat": 33.5731,
+   "site_lng": -7.5898,
+   "jour_chantier": {
+    "n": 1,
+    "total": 1
+   },
+   "contact_site": {
+    "nom": "Omar Tazi",
+    "telephone": "+212600000613",
+    "peut_appeler": true,
+    "motif": null
+   },
+   "photos_client": {
+    "choisies": 0,
+    "acceptees": 0,
+    "max": 3
+   },
+   "peut_valider": false,
+   "peut_annuler": false,
+   "peut_redater": false,
+   "photos_demandees": {
+    "faits": 0,
+    "total": 6
+   },
+   "checklist": {
+    "faits": 0,
+    "total": 8
+   },
+   "series": {
+    "jour": 0,
+    "faits": 0,
+    "total": 17
+   },
+   "bilan_du_jour": {
+    "panneaux_poses": null,
+    "chantier_nettoye": false,
+    "photos": 0,
+    "checklist": {
+     "faits": 0,
+     "total": 8
+    },
+    "checklist_jour": {
+     "faits": 0,
+     "total": 8
+    },
+    "series_jour": 0,
+    "series_total": 0,
+    "duree_sur_site_min": null
+   }
+  },
+  {
+   "id": 4,
+   "gps_tracking_required": true,
+   "gps_consentement": "actif",
+   "gps_suivi_interrompu_depuis_min": null,
+   "type_intervention_display": "Pose",
+   "statut_display": "Sur site",
+   "statut_ordre": 3,
+   "technicien_nom": "Hamza Chef",
+   "equipe_noms": [
+    "Anas Poseur",
+    "Mehdi Poseur",
+    "Hamza Chef"
+   ],
+   "camionnette_nom": null,
+   "installation_reference": "CHT-202612-0006",
+   "client_nom": "Usine Atlas Plast",
+   "devis_reference": "DEV-L5-05",
+   "site_ville": "Mohammedia",
+   "gps_lat": "33.690000",
+   "gps_lng": "-7.380000",
+   "contact_site_nom": null,
+   "contact_site_telephone": null,
+   "acces_instructions": null,
+   "horaires_acces": null,
+   "distance_site_km": null,
+   "preparation_completion": null,
+   "preparation_confirmee": false,
+   "photos_obligatoires_manquantes": 6,
+   "crew_time": {
+    "depart_depot_le": "2026-12-25T07:30:00Z",
+    "arrivee_site_le": "2026-12-25T08:12:00Z",
+    "retour_depot_le": "2026-12-25T02:37:33.331725Z",
+    "duree_sur_site_min": null,
+    "trajet_aller_min": 42
+   },
+   "reserves_ouvertes": 0,
+   "series_manquantes": null,
+   "lock_version": 3,
+   "type_intervention": "pose",
+   "statut": "sur_site",
+   "priorite": "normale",
+   "date_prevue": "2026-12-25",
+   "date_realisee": null,
+   "compte_rendu": null,
+   "depart_depot_le": "2026-12-25T07:30:00Z",
+   "arrivee_site_le": "2026-12-25T08:12:00Z",
+   "arrivee_gps_lat": null,
+   "arrivee_gps_lng": null,
+   "retour_depot_le": "2026-12-25T02:37:33.331725Z",
+   "depart_gps_lat": null,
+   "depart_gps_lng": null,
+   "signature_client": null,
+   "signataire_nom": null,
+   "signe_le": null,
+   "rdv_confirme": false,
+   "rdv_confirme_le": null,
+   "rdv_reschedule_count": 0,
+   "rappel_j1_traite_le": null,
+   "fenetre_debut": null,
+   "fenetre_fin": null,
+   "arrivee_dans_fenetre": null,
+   "cloturee_notifiee_le": null,
+   "meteo_risque": null,
+   "meteo_verifie_le": null,
+   "annulee": false,
+   "motif_annulation": null,
+   "facture_id": null,
+   "devis_upsell_id": null,
+   "date_creation": "2026-12-25T01:57:36.176656Z",
+   "company": 7480,
+   "installation": 73,
+   "ticket": null,
+   "technicien": 6166,
+   "equipe_ref": 1,
+   "camionnette": null,
+   "created_by": null,
+   "equipe": [
+    6169,
+    6170,
+    6166
+   ],
+   "itineraire_url": "https://www.google.com/maps/dir/?api=1&destination=33.690000,-7.380000",
+   "site_lat": 33.69,
+   "site_lng": -7.38,
+   "jour_chantier": {
+    "n": 2,
+    "total": 4
+   },
+   "contact_site": {
+    "nom": "Usine Atlas Plast",
+    "telephone": "+212600000704",
+    "peut_appeler": true,
+    "motif": null
+   },
+   "photos_client": {
+    "choisies": 1,
+    "acceptees": 2,
+    "max": 3
+   },
+   "peut_valider": false,
+   "peut_annuler": false,
+   "peut_redater": false,
+   "photos_demandees": {
+    "faits": 0,
+    "total": 6
+   },
+   "checklist": {
+    "faits": 6,
+    "total": 11
+   },
+   "series": {
+    "jour": 97,
+    "faits": 97,
+    "total": 222
+   },
+   "bilan_du_jour": {
+    "panneaux_poses": 97,
+    "chantier_nettoye": true,
+    "photos": 7,
+    "checklist": {
+     "faits": 6,
+     "total": 11
+    },
+    "checklist_jour": {
+     "faits": 6,
+     "total": 11
+    },
+    "series_jour": 97,
+    "series_total": 97,
+    "duree_sur_site_min": null
+   }
+  }
+ ],
+ "fuseau": "Africa/Casablanca",
+ "demain": {
+  "date": "2026-12-26",
+  "installation": 73,
+  "installations": [
+   73
+  ],
+  "installation_reference": "CHT-202612-0006",
+  "client_nom": "Usine Atlas Plast",
+  "jour_chantier": {
+   "n": 3,
+   "total": 4
+  },
+  "heure_depart_depot": null,
+  "a_charger": null
+ },
+ "journee_terminee_le": "2026-12-25T02:37:33.331725+00:00"
+}

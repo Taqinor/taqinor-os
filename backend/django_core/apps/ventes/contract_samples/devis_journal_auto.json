@@ -25,6 +25,11 @@
             "champ_lead": "inclinaison_deg"
           },
           {
+            "code": "suppose_orientation",
+            "message": "Orientation supposée plein sud : l'orientation de la fiche n'est pas prise en compte par ce calcul.",
+            "champ_lead": "orientation"
+          },
+          {
             "code": "suppose_30_plein_sud",
             "message": "La pose est orientée est : cette production, calculée plein sud, est surestimée. Relancez la simulation du calepinage puis mettez le devis à jour depuis l'atelier.",
             "champ_lead": null,

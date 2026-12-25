@@ -141,6 +141,41 @@ class LigneParModele(TestCase):
                 'modules': [_module('m550', self.p550, 550)],
                 'zones': pans[::-1] if inverse else pans}
 
+    def test_creation_pan_sans_fiche_a_un_autre_watt_garde_son_panneau(self):
+        # 8 × 550 désigné + 5 × 450 annoncés sans ``moduleId`` : la seule
+        # fiche déclarée (550 W) n'est pas celle des 5.
+        r = self._from_layout(self._mixte(5))
+        self.assertEqual(r.status_code, 201, r.data)
+        lignes, ttc = self._lignes_panneau(r.data['id'])
+        self.assertEqual(lignes, sorted([(self.p550.pk, 8),
+                                         (self.p450.pk, 5)]))
+        self.assertEqual(ttc, Decimal('50100.00'))
+
+    def test_ouvert_puis_enregistre_dans_l_atelier_le_devis_ne_bouge_pas(self):
+        # Le document que l'atelier rend quand on ouvre et enregistre sans
+        # rien toucher (``cablageModules.test.ts``, 8 × 550 + 5 × 450) : pans
+        # avec leur compte et leur kWc, racine restée à 450 W.
+        r = self._from_layout(self._mixte(5, True))
+        self.assertEqual(r.status_code, 201, r.data)
+        devis_id = r.data['id']
+        avant = self._lignes_panneau(devis_id)
+        enregistre = self._mixte(5, True)
+        for pan, watt in zip(enregistre['zones'], (550, 450)):
+            nombre = len(pan['geometry']['panels'])
+            pan['geometry'].update(count=nombre, kwc=nombre * watt / 1000)
+        enregistre['result'] = {'panels': 13, 'kwc': 6.65}
+        sync = self.api.post(
+            f'/api/django/ventes/devis/{devis_id}/sync-layout/',
+            enregistre, format='json', **en_tete_jeton(devis_id))
+        self.assertEqual(sync.status_code, 200, sync.data)
+        self.assertEqual(self._lignes_panneau(devis_id), avant)
+        neuf = self._from_layout(enregistre)
+        self.assertEqual(neuf.status_code, 201, neuf.data)
+        lignes, ttc = self._lignes_panneau(neuf.data['id'])
+        self.assertEqual(lignes, sorted([(self.p550.pk, 8),
+                                         (self.p450.pk, 5)]))
+        self.assertEqual(ttc, Decimal('50100.00'))
+
     def _lignes_panneau(self, devis_id):
         devis = Devis.objects.get(pk=devis_id)
         return sorted((li.produit_id, int(li.quantite))

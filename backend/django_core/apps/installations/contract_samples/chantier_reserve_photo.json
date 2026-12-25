@@ -1,0 +1,26 @@
+{
+  "endpoint": "POST /api/django/installations/chantiers/<int:pk>/reserves/<int:rid>/photo/",
+  "forme_serveur": "partielle",
+  "pourquoi": "ACHT1509 — joindre une photo à une réserve du chantier (la sienne ou celle d'une de ses interventions). DEUX TEMPS, comme `checklist-photo/` : 1) la photo est envoyée par l'envoi générique des pièces jointes (`records`, cible `installations.installation`, ce chantier) ; 2) cette route la rattache. CORPS : {photo} = l'identifiant de la pièce jointe. RÉPONSE 200 : la ligne de la réserve, mêmes clés qu'une ligne `reserves` de `chantier_reception.json`, `photo` remplie ; une photo déjà jointe est remplacée sur la réserve et reste dans les photos du chantier. DROITS : qui remplit les cases du chantier (`peut_remplir` : le bureau et le Technicien dans sa portée, D-CHL5-19) ; lecteur de l'état : 403 ; autre société, hors portée ou réserve d'un autre chantier : 404. REFUS : 400 {photo: …} si l'identifiant est absent ou invalide ; 409 {detail: …} si la pièce n'est pas une image de CE chantier, ou si la réserve est retirée. Une ligne est écrite au journal du chantier.",
+  "corps": {
+    "photo": 51
+  },
+  "exemple": {
+    "id": 16,
+    "description": "Goulotte du garage à refixer",
+    "origine": "reception",
+    "bloquante": false,
+    "date_echeance": null,
+    "responsable": "",
+    "statut": "ouverte",
+    "levee_le": null,
+    "photo": {
+      "id": 51,
+      "url": "/api/django/records/attachments/51/download/",
+      "nom": "goulotte.jpg"
+    },
+    "memo": null,
+    "retrait": null,
+    "intervention": null
+  }
+}

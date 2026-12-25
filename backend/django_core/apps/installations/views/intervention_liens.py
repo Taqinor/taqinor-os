@@ -1,15 +1,211 @@
 """APUB6 — coupure du lien public du compte-rendu d'intervention, sortie de
-``intervention.py`` (fichier ≥ 2 000 lignes, C20)."""
+``intervention.py`` (fichier ≥ 2 000 lignes, C20). Porte aussi deux compléments
+de la même vue posés hors du fichier-mur : la garde « le lien du rapport reste
+au bureau » (ACHT1906) et le « jour N sur M » de la fiche d'une intervention
+(ACHT1518)."""
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 
+from ..droits_intervention import (
+    MESSAGE_RESERVE_AU_BUREAU, droits_intervention, refus_de_role,
+)
+from ..permissions import la_route_accepte, peut_modifier_la_fiche
+from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
 
+# ACHT1906 / D-CHL5-15 — le technicien écrit ses notes (``noter``) ; envoyer ou
+# couper le lien du compte-rendu au client reste un geste du bureau.
+ACTIONS_DU_LIEN_RAPPORT = ('lien_rapport', 'couper_lien_rapport')
+MESSAGE_LIEN_RAPPORT_AU_BUREAU = (
+    "Le lien du compte-rendu est envoyé au client par le bureau. "
+    "Écrivez une note sur l'intervention : le bureau la lit.")
 
-class CouperLienRapportMixin:
+
+class LienRapportAuBureauMixin:
+    """ACHT1906 — refuse au rôle Technicien les deux gestes du lien du
+    compte-rendu, avant toute permission d'action (``check_permissions`` et
+    non ``get_permissions`` : la permission déclarée de chaque ``@action``
+    reste lisible par ``check_action_permission_override``). Même règle que la
+    fiche du chantier (``peut_modifier_la_fiche``) : seul ce rôle est visé."""
+
+    def check_permissions(self, request):
+        if (getattr(self, 'action', None) in ACTIONS_DU_LIEN_RAPPORT
+                and not peut_modifier_la_fiche(request.user)):
+            self.permission_denied(request, message=refus_de_role(MESSAGE_LIEN_RAPPORT_AU_BUREAU))
+        super().check_permissions(request)
+
+
+# Rejeu P4 n° 1 (D-CHL5-19 : le technicien coche et relève, il ne modifie,
+# n'annule ni ne valide). Sur une intervention, le rôle Technicien ne change
+# que le statut, et jamais vers « Validée ».
+STATUTS_DU_TERRAIN = frozenset({'a_preparer', 'prete', 'en_route', 'sur_site', 'terminee'})
+
+
+class RequeteLisibleMixin(EcritureSansMentionMixin):
+    """Critique tour 5 — le motif du passe-outre reste lisible par les gardes
+    appelées depuis un service (``garde_acompte.motif_passe_outre``)."""
+
+    def initial(self, request, *args, **kwargs):
+        from ..garde_acompte import memoriser_requete
+        memoriser_requete(request)
+        super().initial(request, *args, **kwargs)
+
+
+class InterventionReserveeAuBureauMixin(RequeteLisibleMixin):
+    """Refuse au rôle Technicien (``peut_modifier_la_fiche``, la règle de la
+    fiche du chantier) : annuler, supprimer, et toute modification autre que
+    le seul ``statut`` vers un statut du terrain. Garde posée dans
+    ``check_permissions`` : les permissions déclarées restent lisibles."""
+
+    def _geste_du_bureau(self, request):
+        action = getattr(self, 'action', None)
+        # Critique du serveur (tour 2) : créer une intervention, c'est planifier.
+        if action in ('annuler', 'destroy', 'replanifier_en_masse', 'create'):
+            return True
+        if action == 'confirmer_rdv':  # ACHT1529 — une date dans le corps = redater
+            corps = request.data if hasattr(request.data, 'get') else {}
+            return corps.get('date_prevue') is not None
+        if action not in ('update', 'partial_update'):
+            return False
+        corps = request.data if hasattr(request.data, 'keys') else {}
+        return (set(corps.keys()) != {'statut'}
+                or corps.get('statut') not in STATUTS_DU_TERRAIN)
+
+    def check_permissions(self, request):
+        refuse = (not peut_modifier_la_fiche(request.user)
+                  and self._geste_du_bureau(request))
+        # À la création, la grille des rôles parle d'abord : son refus nomme
+        # le droit manquant (``technicien_assign``, ASEC50).
+        if refuse and getattr(self, 'action', None) != 'create':
+            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
+        super().check_permissions(request)
+        if refuse:
+            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
+
+
+class CreationAtomiqueMixin:
+    """Critique du serveur (tour 2) — ``POST interventions/`` dans UNE
+    transaction : un statut refusé après l'enregistrement (409) ne laisse plus
+    la ligne créée."""
+
+    def create(self, request, *args, **kwargs):
+        from django.db import transaction
+        with transaction.atomic():
+            return super().create(request, *args, **kwargs)
+
+
+EFFET_SUPPRESSION = ("L'intervention et son compte-rendu seront supprimés "
+                     "définitivement ; ce passe-outre sera inscrit au journal.")
+RAISON_MOTIF_SUPPRESSION = (
+    "Suppression refusée : écrivez le motif de ce passe-outre. Il sera "
+    "inscrit à l'historique du chantier avec votre nom.")
+
+
+MESSAGE_SUPPRESSION_AU_DIRECTEUR = (
+    "Supprimer une intervention est réservé au Directeur : demandez au "
+    "Directeur. Pour l'écarter sans la supprimer, annulez-la.")
+
+
+def garder_suppression(interv, message, request):
+    """Critique tour 4 — une intervention signée ou validée ne se supprime
+    pas (409, phrase de l'équipe inchangée) ; le Directeur passe outre avec
+    l'en-tête ET un motif (``motif_passe_outre``, corps), inscrits au journal
+    du chantier. Sans ``message`` : rien."""
+    from core import passe_outre
+    from core.conflit_etat import ConflitEtat
+
+    from ..regles_etape import CHAMP_MOTIF_SAUT, CLE_MOTIF_REQUIS, motif_du_saut
+    # Règle du 03/12, au SERVEUR (l'écran seul la tenait) : supprimer une
+    # intervention est le geste du Directeur ; tout autre profil lit 403.
+    if not passe_outre.est_directeur(request.user):
+        raise PermissionDenied(refus_de_role(MESSAGE_SUPPRESSION_AU_DIRECTEUR))
+    if not message:
+        return
+    if not passe_outre.accorde(request):
+        raise passe_outre.refus({'detail': message}, request, effet=EFFET_SUPPRESSION)
+    motif = motif_du_saut(request)
+    if not motif:
+        raise ConflitEtat(dict(passe_outre.marquer(
+            {'detail': RAISON_MOTIF_SUPPRESSION}, request, effet=EFFET_SUPPRESSION),
+            **{CLE_MOTIF_REQUIS: CHAMP_MOTIF_SAUT}))
+    passe_outre.tracer(
+        interv.installation or interv,
+        f"Suppression d'une intervention signée ou validée "
+        f"({interv.get_type_intervention_display()} n° {interv.pk})",
+        request=request, motif=motif)
+
+
+def installateur_par_defaut(intervention, installateur, request):
+    """Critique tour 3 — affecte l'installateur du chantier puis le juge
+    (``garde_absence.affecter_installateur``)."""
+    from .. import garde_absence
+    garde_absence.affecter_installateur(intervention, installateur, request)
+
+
+def motif_override_acompte(request):
+    """Le motif qui lève la garde d'acompte d'une pose n'est lu que d'un
+    compte qui fait les gestes du bureau sur une intervention
+    (``gere_les_interventions``) ; de tout autre, il est ignoré."""
+    from ..droits_intervention import gere_les_interventions
+    if not gere_les_interventions(request.user):
+        return ''
+    return (request.data.get('motif_override_acompte') or '').strip()
+
+
+MESSAGE_NOTE_HORS_EQUIPE = (
+    "Vous n'êtes pas affecté à cette intervention : seule son équipe y écrit une note.")
+
+
+class NoteDeSonInterventionMixin:
+    """Critique du lot 3 (ACHT1906) — le rôle Technicien n'écrit une note que
+    sur une intervention dont il est le technicien ou un membre de l'équipe
+    (un technicien d'un autre chantier, même sous le même superviseur, est
+    refusé). Le bureau n'est pas visé."""
+
+    def check_object_permissions(self, request, obj):
+        super().check_object_permissions(request, obj)
+        if getattr(self, 'action', None) == 'noter' and not peut_modifier_la_fiche(request.user):
+            from ..gps_tracking_service import membre_de_l_intervention
+            if not membre_de_l_intervention(obj, request.user):
+                self.permission_denied(request, message=refus_de_role(MESSAGE_NOTE_HORS_EQUIPE))
+
+
+class JourChantierMixin:
+    """ACHT1518 — ``GET interventions/<id>/`` sert ``jour_chantier`` : la même
+    valeur que « Ma journée » et le planning (``selectors_lot.jour_sur_total``,
+    la règle unique), ``null`` hors pose. Une requête de plus, sur la fiche
+    seulement (jamais sur la liste)."""
+
+    def retrieve(self, request, *args, **kwargs):
+        from ..selectors_lot import jour_sur_total, jours_de_pose_par_chantier
+        interv = self.get_object()
+        data = dict(self.get_serializer(interv).data)
+        data['jour_chantier'] = jour_sur_total(interv, jours_de_pose_par_chantier(
+            interv.company, {interv.installation_id}))
+        data.update(droits_intervention(request.user))  # ACHT1529
+        return Response(data)
+
+    def list(self, request, *args, **kwargs):
+        """ACHT1529 — chaque ligne de la liste porte ``peut_valider``,
+        ``peut_annuler``, ``peut_redater``, ``peut_partager_rapport`` (une
+        valeur par compte, aucune requête) : l'écran retire les boutons sans deviner."""
+        reponse = super().list(request, *args, **kwargs)
+        corps = getattr(reponse, 'data', None)
+        lignes = corps.get('results') if isinstance(corps, dict) else corps
+        if isinstance(lignes, list):
+            droits = droits_intervention(request.user)
+            for ligne in lignes:
+                if isinstance(ligne, dict):
+                    ligne.update(droits)
+        return reponse
+
+
+class CouperLienRapportMixin(LienRapportAuBureauMixin, InterventionReserveeAuBureauMixin,
+                             CreationAtomiqueMixin, NoteDeSonInterventionMixin, JourChantierMixin):
     @oa.extend_schema(request=None, responses=oa.OBJ)
     @action(detail=True, methods=['post'], url_path='couper-lien-rapport',
             permission_classes=[IsResponsableOrAdmin, DroitDeLaGrille('intervention_gerer')])  # ADRG79
@@ -21,6 +217,151 @@ class CouperLienRapportMixin:
         return Response({'coupe': True})
 
 
+def description_ecrite(reserve, request):
+    """La description d'une réserve telle qu'elle sera enregistrée : celle du
+    corps, ou l'originale quand elle porte un montant réservé au bureau pour
+    ce profil (champ ignoré, noté dans la réponse — jamais un refus)."""
+    return texte_garde(reserve, 'description', (request.data.get('description') or '').strip(), request)
+
+
+def texte_garde(objet, champ, nouveau, request):
+    """LA règle d'écriture d'un texte existant par une action de la vue
+    (``core.texte_libre.garder``) : la valeur à poser, ou celle en base quand
+    le champ est ignoré (noté dans la réponse, tracé)."""
+    from core import texte_libre
+    from ..auteurs_textes import noter_retouche
+    garde = texte_libre.garder(objet, champ, nouveau, request.user, request)
+    if garde != getattr(objet, champ, None):
+        noter_retouche(objet, champ, request.user)   # qui écrit devient l'auteur
+    return garde
+
+
+MESSAGE_MEMO_RESERVE = (
+    "Ce mémo contient un montant réservé au bureau : vous ne pouvez ni le "
+    "modifier ni le supprimer. Demandez au bureau de le supprimer.")
+
+
+def memo_a_supprimer(interv, request):
+    """P48-01 — le mémo désigné par le corps (``None`` : inconnu). Qui peut
+    modifier un texte peut le supprimer, et personne d'autre : un mémo réservé
+    pour ce compte (``core.texte_libre.reserve``, la règle de ``modifier-memo``)
+    → 403 en clair, rien n'est touché."""
+    from core import texte_libre
+    memo = interv.voice_memos.filter(id=oa.id_ou_none(request.data.get('memo'))).first()
+    if memo is not None and texte_libre.reserve(memo, 'transcript', request.user):
+        raise PermissionDenied(refus_de_role(MESSAGE_MEMO_RESERVE))
+    return memo
+
+
+MESSAGE_LIGNE_RESERVEE = (
+    "Cette ligne contient un montant réservé au bureau : vous ne pouvez pas la "
+    "supprimer. Demandez au bureau de la supprimer.")
+
+
+def _champs_reserves(ligne, user):
+    from core import texte_libre
+    return [champ for champ in ('designation', 'justification')
+            if texte_libre.reserve(ligne, champ, user)]
+
+
+def ligne_ajoutee(ligne, user):
+    """P49-02 — la ligne n'a pas de créateur en base : qui vient d'y écrire un
+    montant qu'il n'a pas le droit de lire en est noté l'auteur (sinon il ne
+    pourrait ni relire ni supprimer sa propre ligne). Renvoie la ligne."""
+    from ..auteurs_textes import noter_retouche
+    for champ in _champs_reserves(ligne, user):
+        noter_retouche(ligne, champ, user)
+    return ligne
+
+
+def ligne_a_supprimer(cons, request):
+    """P49-02 — la ligne de consommation désignée par le corps (``None`` :
+    inconnue). Même règle que ``memo_a_supprimer`` : un texte réservé pour ce
+    compte → 403 en clair, rien n'est touché. Une ligne de la nomenclature
+    n'est supprimable par personne : son refus d'état (409) reste le sien."""
+    ligne = cons.lignes.filter(id=oa.id_ou_none(request.data.get('ligne'))).first()
+    if ligne is not None and ligne.hors_nomenclature and _champs_reserves(ligne, request.user):
+        raise PermissionDenied(refus_de_role(MESSAGE_LIGNE_RESERVEE))
+    return ligne
+
+
+MESSAGE_PHOTO_RESERVEE = (
+    "La légende de cette photo contient un montant réservé au bureau : vous ne "
+    "pouvez pas supprimer la photo. Demandez au bureau de la supprimer.")
+MESSAGE_SERIE_RESERVEE = (
+    "La désignation de ce relevé contient un montant réservé au bureau : vous ne "
+    "pouvez pas le supprimer. Demandez au bureau de le supprimer.")
+
+
+def refus_de_suppression_photo(piece, memos, user):
+    """P411-01 — LA règle unique (refus de ``supprimer-photo`` ET drapeau servi
+    ``peut_supprimer`` de la galerie) : la phrase du refus quand un texte
+    attaché à ``piece`` est réservé pour ``user``, sinon ``None``. ``memos`` :
+    les mémos vocaux de l'intervention."""
+    from core import texte_libre
+    if any(texte_libre.reserve(memo, 'transcript', user)
+           for memo in memos if memo.audio_id == piece.pk):
+        return MESSAGE_MEMO_RESERVE
+    if texte_libre.reserve(getattr(piece, 'annotation', None), 'caption', user):
+        return MESSAGE_PHOTO_RESERVEE
+    return None
+
+
+def photos_supprimables(vue, interv, pieces):
+    """P411-01 — les ``pk`` des ``pieces`` que la route ``supprimer-photo``
+    acceptera de CE compte : ses gardes, puis ``refus_de_suppression_photo``.
+    Deux requêtes au plus, quel que soit le nombre de photos ; aucune pour le
+    bureau, à qui aucun texte n'est réservé."""
+    from django.db.models import prefetch_related_objects
+
+    from core import texte_libre
+    user = vue.request.user
+    if not la_route_accepte(vue, 'supprimer_photo', user):
+        return set()
+    if not texte_libre.masque(user):
+        return {piece.pk for piece in pieces}
+    prefetch_related_objects(pieces, 'annotation')
+    memos = list(interv.voice_memos.all())
+    return {piece.pk for piece in pieces
+            if refus_de_suppression_photo(piece, memos, user) is None}
+
+
+def photo_a_supprimer(interv, request):
+    """La pièce de l'intervention désignée par le corps (``None`` : inconnue).
+    Même règle que ``memo_a_supprimer``, sur les textes attachés à la pièce :
+    le son d'un mémo réservé ne s'efface pas par ce chemin, ni une photo dont
+    la légende est réservée → 403 en clair, rien n'est touché."""
+    from ..field_services import intervention_photos
+    piece = intervention_photos(interv).filter(id=oa.id_ou_none(request.data.get('photo'))).first()
+    if piece is None:
+        return None
+    refus = refus_de_suppression_photo(
+        piece, interv.voice_memos.filter(audio_id=piece.pk), request.user)
+    if refus is not None:
+        raise PermissionDenied(refus_de_role(refus))
+    return piece
+
+
+def serie_a_supprimer(interv, request):
+    """Le relevé de n° de série désigné par le corps (``None`` : inconnu).
+    Même règle : une désignation réservée pour ce compte → 403. Un relevé déjà
+    au parc n'est supprimable par personne : son 409 reste le sien."""
+    from core import texte_libre
+    serie = interv.serials.filter(id=oa.id_ou_none(request.data.get('serial'))).first()
+    if (serie is not None and not serie.pousse_parc
+            and texte_libre.reserve(serie, 'designation', request.user)):
+        raise PermissionDenied(refus_de_role(MESSAGE_SERIE_RESERVEE))
+    return serie
+
+
+def reserve_en_vigueur(interv, pk, geste):
+    """La réserve ``pk`` de l'intervention (``None`` : inconnue) ; retirée,
+    409 en clair (ACHT1528)."""
+    from ..selectors_recette import refuser_reserve_retiree
+    return refuser_reserve_retiree(
+        interv.reserves.filter(id=oa.id_ou_none(pk)).first(), geste)
+
+
 def devis_de_reserve(reserve, interv, user):
     """XFSM18/ACNC34 — devis de réparation d'une réserve, garde jugée sur la
     réserve relue SOUS VERROU (deux clics croisés : un seul devis). Renvoie
@@ -28,8 +369,11 @@ def devis_de_reserve(reserve, interv, user):
     déjà son devis ; le ``ValueError`` du service ventes remonte."""
     from django.db import transaction
     from apps.ventes.services import create_devis_from_reserve
+    from ..selectors_recette import refuser_reserve_retiree
     with transaction.atomic():
-        reserve = type(reserve).objects.select_for_update().get(pk=reserve.pk, intervention=interv)
+        reserve = refuser_reserve_retiree(
+            type(reserve).objects.select_for_update().get(pk=reserve.pk, intervention=interv),
+            'devis de réparation')
         if reserve.devis_repare_id:
             return reserve, None
         devis = create_devis_from_reserve(reserve=reserve, user=user)

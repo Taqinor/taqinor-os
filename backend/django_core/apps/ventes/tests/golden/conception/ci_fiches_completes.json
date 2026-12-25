@@ -2,7 +2,7 @@
  "champs_devis": {
   "devise": "MAD",
   "echeancier": null,
-  "electrical_design_hash": "940376ba62e29912b3bbba2c2d1a82c4f20587200867fd684680518a0dd21f54",
+  "electrical_design_hash": "848a937a251f0873be70b11e1cf699b3ea5e302fd8995501f6efeeaf275924d8",
   "is_active": true,
   "layout_hash": null,
   "mode_installation": "commercial",
@@ -184,8 +184,9 @@
   },
   "note": [
    "78 modules × 710 Wc = 55,38 kWc crête installés",
-   "fenêtre de tension entre -5 °C et 70 °C : 6 à 21 modules par chaîne",
+   "fenêtre de tension entre -5 °C et 70 °C : 6 à 19 modules par chaîne",
    "borne haute — Voc à froid 51,60 V par module, tension maximale onduleur 1100,0 V : 21 modules au plus",
+   "borne haute — tension assignée du matériel DC 1000,0 V : 19 modules au plus",
    "borne haute — Vmp à froid 43,60 V par module, haut de plage MPPT 1000,0 V : 22 modules au plus",
    "borne basse — Vmp à chaud 34,60 V par module, bas de plage MPPT 200,0 V : 6 modules au moins",
    "borne basse — tension de démarrage onduleur 200,0 V : 6 modules au moins",

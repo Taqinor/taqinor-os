@@ -1495,9 +1495,7 @@ def bloc_pose(conception):
         commune = None
     if commune:
         kwc = round(total * commune / 1000.0, 3)
-    elif not conception.pans:
-        kwc = None
-    elif all(puissances):
+    elif conception.pans and all(puissances):
         kwc = round(sum(ligne['kwc'] for ligne in pans), 3)
     else:
         kwc = None

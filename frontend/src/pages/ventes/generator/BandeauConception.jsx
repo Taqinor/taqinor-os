@@ -15,19 +15,24 @@ import { useNavigate } from 'react-router-dom'
 import ventesApi from '../../../api/ventesApi'
 import { Button } from '../../../ui'
 import { useConfirmDialog } from '../../../ui/confirm'
-import { comptePanneauxOption } from '../../../features/ventes/solar'
 import { reviserEtOuvrir } from '../../../features/ventes/reviserDevis'
 import { avecTotalConfirme } from '../../../features/ventes/totalAConfirmer'
 import { conceptionRangee } from './hooks/useConceptionEcran'
 
 const PARTIS = ['envoye', 'accepte']
 
-/** « panneaux 40 → 48 » quand le compte du devis diffère de la conception, sinon ''. */
+const NOMS_OPTION = { sans: 'sans batterie', avec: 'avec batterie' }
+
+/** « panneaux 40 → 48 », ou « panneaux 12 → 15 sans batterie, 12 → 17 avec batterie » quand la
+ *  conception porte deux options ; '' sans écart. Lot 69 : l'écart SERVI (`ecart_devis`), le même que
+ *  celui des phrases du serveur, jamais recompté ici. */
 function ecartPanneaux(devis, conception) {
-  const option = conception?.option_retenue || 'sans'
-  const cible = conception?.valeurs?.[option]?.nb_panneaux?.valeur
-  const actuel = comptePanneauxOption(devis?.lignes || [], option)
-  return cible != null && actuel !== cible ? `panneaux ${actuel} → ${cible}` : ''
+  const deux = Object.keys(conception?.valeurs || {}).length > 1
+  const ecarts = (conception?.ecart_devis || []).filter((e) => e.valeur === 'nb_panneaux'
+    && e.mise_a_jour_proposee && e.devis_ref === devis.reference)
+  if (!ecarts.length) return ''
+  return `panneaux ${ecarts.map((e) => `${e.devis} → ${e.conception}${
+    deux && NOMS_OPTION[e.option] ? ` ${NOMS_OPTION[e.option]}` : ''}`).join(', ')}`
 }
 
 // T4-X6-012 — la conception est RELUE quand la fenêtre revient au premier plan (fiche du

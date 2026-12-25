@@ -109,8 +109,10 @@ test('CAL221: /calepinage → créer depuis un lead → variante → retenir →
   // calepinage, exactement comme le geste « Enregistrer la variante » de
   // VariantesCompare.jsx ; `zones` garantit un document non vide sur un
   // calepinage tout juste créé.
-  const lu = await page.request.get(`${API}/calepinages/${calepinageId}/`)
-  expect(lu.ok(), `GET calepinage (${lu.status()})`).toBeTruthy()
+  // La conception se lit sur `layout/` : le détail du calepinage ne la sert pas, et une variante vide, retenue,
+  // effaçait la pose (sans aucun panneau, « Générer le devis » est inactif).
+  const lu = await page.request.get(`${API}/calepinages/${calepinageId}/layout/`)
+  expect(lu.ok(), `GET layout (${lu.status()})`).toBeTruthy()
   const courant = (await lu.json())?.roof_layout
   const conception = {
     ...(courant && typeof courant === 'object' ? courant : {}),
@@ -157,12 +159,12 @@ test('CAL221: /calepinage → créer depuis un lead → variante → retenir →
 
   if (await generer.count() > 0) {
     await generer.click()
-    // Le geste aboutit : soit le devis est créé (l'écran bascule sur la
-    // resynchronisation et affiche la référence liée), soit le SERVEUR refuse
-    // en NOMMANT le champ fautif — jamais un bouton muet.
-    await expect(
-      resynchroniser.or(page.getByTestId('cal-devis-refus')),
-    ).toBeVisible()
+    // Le geste aboutit : soit le devis est créé (l'écran navigue vers sa conception,
+    // ou bascule sur la resynchronisation), soit le SERVEUR refuse en NOMMANT le champ
+    // fautif — jamais un bouton muet.
+    await expect.poll(async () => /\/ventes\/devis\/\d+\/design/.test(page.url())
+      || await resynchroniser.or(page.getByTestId('cal-devis-refus')).first().isVisible(),
+    { timeout: 30_000 }).toBe(true)
   } else {
     // Déjà lié : le parcours s'achève sur la resynchronisation, qui est la
     // MÊME sortie CAL24/CAL25 côté serveur.
@@ -229,6 +231,8 @@ test('CALX1: l’atelier ouvre trois onglets de suite, sans quitter l’écran',
 
   // La route profonde historique reste servie : le lien envoyé hier s'ouvre
   // encore aujourd'hui, sur le même écran que l'onglet.
+  // Un toit avec ses panneaux : sans pose, le motif du devis inactif remplit la barre du haut et Guidé | Expert passe dans « Plus ».
+  await poserToitParApi(page.request, calepinageId)
   await page.goto(`/calepinage/${calepinageId}/pente`)
   await expect(page).toHaveURL(/onglet=pente/)
   // Coque (22/11) : le formulaire de pente vit dans le rail d'onglets du mode expert (l'étape Toit guidée a sa carte).
@@ -918,10 +922,13 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
     const pied = el.querySelector('.cdoc-pret > .cdoc-pied')
     const lignes = [...el.querySelectorAll('.cdoc-pret [data-testid^="cal-pret-ligne-"]')].filter((l) => l.offsetParent)
     const derniere = lignes[lignes.length - 1]
+    // Écran en cours de remplacement (détaché de son cadre entre la résolution et la lecture) : « pas prêt », le poll relit.
+    if (!cadre || !pied || !derniere) return { pret: false, scroll: Number.POSITIVE_INFINITY, devisLie: false }
     const plis = [...el.querySelectorAll('.cdoc-groupe-replie > summary')]
     const dernierPli = plis[plis.length - 1]
     const bas = Math.max(derniere?.getBoundingClientRect().bottom ?? 0, dernierPli?.getBoundingClientRect().bottom ?? 0)
     return {
+      pret: true,
       scroll: cadre.scrollHeight - cadre.clientHeight,
       cadre: cadre.clientHeight,
       jeuAuPied: pied.getBoundingClientRect().top - bas,
@@ -959,12 +966,16 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
     ['bandeau « Carte indisponible » compris (cadre de 728 px)', await context.newPage(), false],
   ]) {
     await ouvrir(p, { fondDeRepli })
-    await expect.poll(async () => (await mesure(p)).scroll, { message: `défilement interne, ${nom} (px)` }).toBeLessThanOrEqual(0)
-    const m = await mesure(p)
+    let m // la lecture qui satisfait le poll est celle qu'on vérifie : une relecture pourrait tomber sur un écran « pas prêt »
+    await expect.poll(async () => (m = await mesure(p)).scroll, { message: `défilement interne, ${nom} (px)` }).toBeLessThanOrEqual(0)
+    expect(m.pret, `${nom} : écran mesuré dans son cadre`).toBe(true)
     expect(m.jeuAuPied, `${nom} : la dernière ligne est entièrement au-dessus du pied (px entre les deux)`).toBeGreaterThanOrEqual(0)
     expect(m.tronques, `${nom} : titre(s) ou note tronqués`).toEqual([])
     expect(m.detailsTronques, `${nom} : aucun détail tronqué`).toEqual([])
   }
+  // Une lecture relayée (`route.fetch`) encore en vol à la fermeture ne doit pas rougir le test.
+  for (const p of context.pages()) await p.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 // Lot 52 (ACAL1725, téléphone court) — « Prêt à envoyer ? » avec QUINZE contrôles dont DOUZE à régler (≥ 9) : à 1440 × 900 la carte

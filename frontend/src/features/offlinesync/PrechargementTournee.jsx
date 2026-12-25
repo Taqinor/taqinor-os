@@ -37,7 +37,7 @@ export default function PrechargementTournee() {
     prechargerTournee({
       // Lecture d'arrière-plan : jamais de toast si le réseau retombe.
       chargerTournee: (d) => installationsApi.getMaTournee(
-        d, { suppressErrorToast: true }),
+        d, { suppressErrorToast: true, sansRepli: true }),
       cache: readCache,
       jour,
     })

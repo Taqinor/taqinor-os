@@ -1748,3 +1748,27 @@ describe('ColonneDocuments — péremption de la simulation (ACAL2155)', () => {
     expect(screen.queryByTestId('cal-docs-regler-chaines')).toBeNull()
   })
 })
+
+/* ACAL437 (D-ACAL-197) — Production et Pertes : le panneau du rail ne dépasse jamais la hauteur réservée ; le contenu plus
+   haut défile DEDANS. Chargement et contenu chargé occupent donc la même boîte : la page ne saute pas (relevé : 720 → 2 671 px). */
+describe('ACAL437 — un contenu plus haut que la réserve défile dans le rail', () => {
+  it.each([
+    ['production', HAUTEUR_RESERVEE, 'auto'], ['pertes', HAUTEUR_RESERVEE, 'auto'],
+    ['pente', '', ''], ['schema', '', ''], ['dossiers', '', ''],
+  ])('onglet %s : plafond « %s » pendant le chargement comme une fois chargé', async (cle, plafond, defile) => {
+    const entree = ongletParCle(cle)
+    const original = entree.composant
+    let arrivee
+    entree.composant = lazy(() => new Promise((ok) => { arrivee = ok }))
+    try {
+      rendreRail(`?mode=expert&onglet=${cle}`)
+      const panneau = await screen.findByTestId('cal-onglet-panneau')
+      expect([panneau.style.maxHeight, panneau.style.overflowY]).toEqual([plafond, defile])
+      arrivee({ default: () => <p data-testid="acal437-haut" style={{ height: '2671px' }}>Contenu haut</p> })
+      await within(panneau).findByTestId('acal437-haut')
+      expect([panneau.style.maxHeight, panneau.style.overflowY]).toEqual([plafond, defile])
+    } finally {
+      entree.composant = original
+    }
+  })
+})

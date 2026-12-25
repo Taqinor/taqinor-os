@@ -7,6 +7,7 @@ ré-exporte ces noms. NOM DU LOGGER FIGÉ sur ``apps.ventes.services``.
 """
 from decimal import Decimal, ROUND_HALF_UP
 import logging
+import math
 
 from apps.ventes.domain.taille import _AUTO_PANEL_WATT
 
@@ -346,6 +347,11 @@ TEXTES_INCLINAISON_FICHE = {
 }
 
 
+#: ADEV123 — l'orientation supposée a SA ligne, avec SON champ : la ligne d'inclinaison n'en porte qu'un.
+SUPPOSITION_ORIENTATION = ('suppose_orientation', "Orientation supposée plein sud : l'orientation de la fiche "
+                           "n'est pas prise en compte par ce calcul.")
+
+
 #: Pose orientée franchement hors du sud, chiffrée par le repli plein sud : dit au vendeur seul.
 TEXTE_ORIENTATION_ECARTEE = ("La pose est orientée {cote} : cette production, calculée plein sud, est "
                              "surestimée. Relancez la simulation du calepinage puis mettez le devis à jour "
@@ -389,6 +395,10 @@ def _alerter_suppositions(journal_auto, lead, company, devis):
             if ligne:
                 _ajouter_alerte(journal_auto, ligne['code'], ligne['message'], champ_lead=ligne['champ_lead'],
                                 **{cle: ligne[cle] for cle in ('niveau', 'interne') if cle in ligne})
+            orientation = alerte_orientation(plan_de_la_ligne(devis))
+            if orientation:
+                _ajouter_alerte(journal_auto, orientation['code'], orientation['message'],
+                                champ_lead=orientation['champ_lead'])
             continue
         code, texte = SUPPOSITIONS_RESIDENTIEL[champ]
         _ajouter_alerte(journal_auto, code, texte, champ_lead=champ)
@@ -439,11 +449,21 @@ def alerte_inclinaison(plan):
     return ligne
 
 
+def alerte_orientation(plan):
+    """ADEV123 — la ligne d'orientation, seulement quand l'inclinaison ET l'orientation sont toutes deux
+    supposées (les autres sources disent déjà l'orientation sur la ligne d'inclinaison, ou rien n'est supposé)."""
+    from apps.ventes.domain.inclinaison_residentielle import SOURCE_REPLI_PVGIS, SOURCE_SUPPOSEE
+    if plan['source'] not in (SOURCE_SUPPOSEE, SOURCE_REPLI_PVGIS):
+        return None
+    code, message = SUPPOSITION_ORIENTATION
+    return {'code': code, 'champ_lead': 'orientation', 'message': message}
+
+
 def journal_a_jour(journal, plan):
     """``journal_auto`` rangé dont la ligne d'inclinaison (code de
     ``SUPPOSITIONS_RESIDENTIEL['inclinaison_deg']``) décrit ``plan`` — remplacée
-    à sa place, retirée quand la pose réelle sert ; ``None`` sans ligne à suivre
-    ou déjà à jour (aucune écriture)."""
+    à sa place, retirée quand la pose réelle sert, la ligne d'orientation à sa
+    suite ; ``None`` sans ligne à suivre ou déjà à jour (aucune écriture)."""
     code = SUPPOSITIONS_RESIDENTIEL['inclinaison_deg'][0]
     alertes = list((journal or {}).get('alertes') or [])
     index = next((i for i, a in enumerate(alertes) if isinstance(a, dict) and a.get('code') == code), None)
@@ -455,7 +475,11 @@ def journal_a_jour(journal, plan):
     # ne serait jamais égale et le journal serait réécrit à chaque relecture.
     ligne = {cle: v for cle, v in ligne.items() if cle != 'niveau'} if ligne else ligne
     ancienne = {cle: v for cle, v in alertes[index].items() if cle not in ('niveau', 'interne')}
-    neuves = alertes[:index] + ([dict(ancienne, **ligne)] if ligne else []) + alertes[index + 1:]
+    suivantes = [a for a in alertes[index + 1:]
+                 if not (isinstance(a, dict) and a.get('code') == SUPPOSITION_ORIENTATION[0])]
+    orientation = alerte_orientation(plan)
+    neuves = (alertes[:index] + ([dict(ancienne, **ligne)] if ligne else [])
+              + ([orientation] if orientation else []) + suivantes)
     return None if neuves == alertes else dict(journal, alertes=neuves)
 
 
@@ -582,7 +606,8 @@ def _build_devis_auto_residentiel(*, lead, user, company, taux_tva=None,
         # Le moteur horaire lu dans CE module (cible des ``patch`` des tests) ;
         # ADEV142 — sa recommandation RANGÉE quand la conception est à jour.
         dimensionner=(_panneaux_dimensionnement_horaire if conception is None
-                      else dimensionneur_de_la_conception(conception, resultat_moteur)))
+                      else dimensionneur_de_la_conception(conception, resultat_moteur)),
+        batterie_a_taille=batterie_de_la_conception(conception))
     _verser_au_journal(journal_auto, decision.journal)
     structure_produit_id, structure_type = verifier_composition_residentielle(
         decision, lead=lead, company=company, taux_tva=taux_tva,
@@ -718,6 +743,24 @@ def dimensionneur_de_la_conception(conception, resultat_moteur=None):
              _recommandation_avec_rendue(avec)),
             hors_residentiel=any((ligne or {}).get('hors_residentiel') for ligne in (recommandation, avec)))
     return dimensionner
+
+
+def batterie_de_la_conception(conception):
+    """Lot 69 — le ``batterie_a_taille`` de ``decider_taille_residentielle`` d'un devis né de ``conception``
+    (ou qui la suit) : la batterie que la version a COMPOSÉE à cette taille, relue sans rappeler le moteur ;
+    une autre taille, ou aucune version : ``taille.optimum_avec_a_taille``. La capacité rangée est UTILE :
+    ramenée au multiple de 5 kWh au-dessus, l'unité de cible de la composition, elle rend le même nombre de
+    batteries."""
+    from apps.ventes.domain.taille import optimum_avec_a_taille
+
+    def batterie_a_taille(*, nb_panneaux, **contexte):
+        valeurs = (getattr(conception, 'valeurs', None) or {}).get('avec') or {}
+        bloc = (getattr(conception, 'blocs', None) or {}).get('etude_horaire') or {}
+        utile = float(bloc.get('batterie_kwh_utile') or 0)
+        if utile > 0 and (valeurs.get('nb_panneaux') or {}).get('valeur') == nb_panneaux:
+            return {'nb_panneaux': nb_panneaux, 'batterie_kwh': 5 * math.ceil(round(utile / 5, 6))}
+        return optimum_avec_a_taille(nb_panneaux=nb_panneaux, **contexte)
+    return batterie_a_taille
 
 
 def intention_auto_residentielle(decision, *, lead, company, taux_tva, user=None,

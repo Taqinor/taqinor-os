@@ -53,13 +53,27 @@ test("E-INSTALL-2: transition bloquée par un gate -> les raisons s'affichent", 
   // legacy, au lieu d'un message brut.
   // ACHT2 — un chantier naît « Signé » quel que soit le corps, puis avance pas
   // à pas (machine d'états serveur) jusqu'à « Clôturé ».
+  // ACHT1531 — « Matériel commandé » à la main exige un bon de commande
+  // envoyé : le refus est vérifié, puis demo_admin (Directeur) passe outre
+  // avec l'en-tête que pose l'écran (src/lib/passeOutre.js). Les pas suivants
+  // n'ont pas de garde neuve : ACHT1532 ne vise que l'émission du PV.
   const res = await page.request.post('/api/django/installations/chantiers/', { data: {} })
   expect(res.ok()).toBeTruthy()
   const { id } = await res.json()
   createdChantiers.push(id)
-  for (const statut of ['materiel_commande', 'planifie', 'en_cours', 'installe', 'receptionne', 'cloture']) {
-    const pas = await page.request.patch(`/api/django/installations/chantiers/${id}/`, { data: { statut } })
-    expect(pas.ok(), `passage « ${statut} »`).toBeTruthy()
+  const url = `/api/django/installations/chantiers/${id}/`
+  const sansBon = await page.request.patch(url, { data: { statut: 'materiel_commande' } })
+  expect(sansBon.status(), 'sans bon de commande envoyé').toBe(409)
+  const refus = await sansBon.json()
+  expect(refus.statut.join(' ')).toContain('aucun bon de commande')
+  expect(refus.passe_outre, 'refus marqué passable pour le Directeur').toBe('directeur')
+  const outre = await page.request.patch(url, {
+    data: { statut: 'materiel_commande' }, headers: { 'X-Taqinor-Passe-Outre': 'directeur' },
+  })
+  expect(outre.ok(), `passe-outre « materiel_commande » (${await outre.text()})`).toBeTruthy()
+  for (const statut of ['planifie', 'en_cours', 'installe', 'receptionne', 'cloture']) {
+    const pas = await page.request.patch(url, { data: { statut } })
+    expect(pas.ok(), `passage « ${statut} » (${await pas.text()})`).toBeTruthy()
   }
 
   await page.goto(`/chantiers?id=${id}`)

@@ -65,3 +65,45 @@ def bcf_du_chantier(installation):
             'lignes': lignes,
         })
     return out
+
+
+def date_de_commande_du_chantier(installation):
+    """Date de commande PORTÉE par le premier bon de commande parti pour ce
+    chantier (envoyé ou reçu ; ni brouillon ni annulé), jamais un jour futur ;
+    ``None`` sans date. L'envoi lui-même n'est pas horodaté en base : la date du
+    bon est la seule enregistrée. Lue par la page publique du chantier : une
+    date, AUCUN prix, aucun nom de fournisseur."""
+    from core.dates import aujourd_hui_local
+
+    from .models import BonCommandeFournisseur
+    if installation is None or getattr(installation, 'pk', None) is None:
+        return None
+    Statut = BonCommandeFournisseur.Statut
+    return (BonCommandeFournisseur.objects
+            .filter(company_id=installation.company_id,
+                    chantier_origine_id=installation.pk,
+                    statut__in=[Statut.ENVOYE, Statut.RECU],
+                    date_commande__lte=aujourd_hui_local())
+            .order_by('date_commande').values_list('date_commande', flat=True).first())
+
+
+def date_materiel_recu_du_chantier(installation):
+    """Jour où le matériel commandé pour ce chantier a été ENTIÈREMENT reçu :
+    la date de la dernière réception confirmée, seulement si chaque ligne de
+    chaque BCF du chantier (annulés exclus) est reçue en totalité ; ``None``
+    sinon (aucun BCF, réception partielle ou sans date). Lue par la page
+    publique du chantier : une date, AUCUN prix, aucun nom de fournisseur."""
+    from .models import BonCommandeFournisseur
+    if installation is None or getattr(installation, 'pk', None) is None:
+        return None
+    bons = list(BonCommandeFournisseur.objects
+                .filter(company_id=installation.company_id,
+                        chantier_origine_id=installation.pk)
+                .exclude(statut=BonCommandeFournisseur.Statut.ANNULE)
+                .prefetch_related('lignes', 'receptions'))
+    lignes = [ligne for bon in bons for ligne in bon.lignes.all()]
+    if not lignes or any(ligne.quantite_recue < ligne.quantite for ligne in lignes):
+        return None
+    dates = [rec.date_reception for bon in bons for rec in bon.receptions.all()
+             if rec.statut == 'confirme' and rec.date_reception]
+    return max(dates) if dates else None

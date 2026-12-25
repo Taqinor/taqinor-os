@@ -46,7 +46,7 @@ _ControleBudgetaireSerializer = inline_serializer(
     })
 
 
-class ControleBudgetaireCommandeView(APIView):
+class ControleBudgetaireCommandeView(oa.JsonOnlyMixin, APIView):
     """FG313 — contrôle budgétaire consultatif avant commande. Aucune
     écriture. Société posée serveur. ALEC9 (D-ASTK-2) : le reste d'un budget
     d'ACHAT se déduit des réponses → réservé à ``prix_achat_voir``."""

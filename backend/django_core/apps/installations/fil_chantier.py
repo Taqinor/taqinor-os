@@ -6,7 +6,7 @@ Lecture seule. Droits : un ``paiement`` n'existe que pour qui voit les ventes
 (omis, jamais masqué) ; aucun ``message_client`` ni ``visite`` n'est servi tant
 qu'aucune source vérifiée n'existe. Aucun prix d'achat, aucune position GPS.
 Nombre de requêtes constant quel que soit le nombre d'entrées."""
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from django.utils import timezone
@@ -14,7 +14,9 @@ from django.utils import timezone
 from apps.achats.selectors import bcf_du_chantier
 from apps.ventes.selectors import factures_de_la_vente, paiements_des_factures
 
+from .carte_chantier import comptes_materiel
 from .nom_client import nom_personne as _nom_personne
+from .photos_client import nombre_de_photos
 from .prochaine_action import voit_montants_vente
 from .selectors import chantier_photos
 
@@ -55,17 +57,81 @@ def _auteur_hors_corps(corps, user):
     return None if ' par ' in f' {corps or ""}' else _nom(user)
 
 
-def _journal(installation):
-    for a in installation.activites.select_related('user').order_by('-created_at'):
+def _sorties_par_la_vente(lignes):
+    """ACHT1505 — le journal garde une ligne par article (« Réservation
+    INST-STD soldée par DEV-… (1 déjà sorti(s) par la vente). ») ; le fil en
+    sert UNE par jour et par cause (vente, sens), en mots de tous les jours.
+    ``lignes`` du plus récent au plus ancien : la tête date l'entrée."""
+    groupes = {}
+    for a in lignes:
+        rendu = (a.new_value or '').partition(':')[2].startswith('-')
+        cle = (timezone.localdate(a.created_at), a.old_value or '', rendu)
+        groupes.setdefault(cle, []).append(a)
+    for (_, vente, rendu), lot in groupes.items():
+        n = len(lot)
+        pluriel = 's' if n > 1 else ''
+        par = f' par la vente {vente}' if vente else ' par la vente'
+        if rendu:
+            titre = f'Matériel rendu au stock : {n} ligne{pluriel}'
+            detail = f'Sortie faite{par} annulée : ces articles sont de nouveau réservés au chantier'
+        else:
+            titre = f'Matériel sorti du stock : {n} ligne{pluriel}'
+            reste = any(', reste ' in (a.body or '') for a in lot)
+            detail = f'Sortie faite{par} : ' + (
+                'le reste est encore réservé' if reste
+                else "rien d'autre à sortir du stock pour ces articles")
+        auteurs = {a.user_id for a in lot}
+        yield _entree(f'sortie-{lot[0].id}', 'materiel', lot[0].created_at, titre, detail,
+                      _nom(lot[0].user) if len(auteurs) == 1 else None)
+
+
+def _passages_a_planifie(activites):
+    """``({id du changement de statut: précision}, {ids des notes fondues})`` —
+    avant le 24/12/2026, ce passage écrivait deux lignes au journal (le changement, puis
+    « Chantier passé à Planifié, <date> ») : le fil n'en sert qu'UNE, le
+    changement, avec la date en détail. Même auteur, même geste (moins d'une
+    minute) ; une note seule reste servie. Rien n'est réécrit au journal."""
+    from .activity import PASSAGE_A_PLANIFIE
+    from .models import Installation
+    planifie = str(Installation.Statut.PLANIFIE.label)
+    changements = [a for a in activites if a.field == 'statut' and a.new_value == planifie]
+    precisions, fondues = {}, set()
+    for note in activites:
+        if note.kind != 'note' or not (note.body or '').startswith(PASSAGE_A_PLANIFIE):
+            continue
+        for a in changements:
+            if (a.id not in precisions and a.user_id == note.user_id
+                    and abs(note.created_at - a.created_at) < timedelta(minutes=1)):
+                suite = note.body.removeprefix(PASSAGE_A_PLANIFIE)
+                precisions[a.id] = suite[:1].upper() + suite[1:]
+                fondues.add(note.id)
+                break
+    return precisions, fondues
+
+
+def _journal(installation, user=None):
+    from .services import _MARQUEUR_SOLDE_VENTE
+    from core.texte_libre import sans_montant
+
+    def lu(texte):  # P45-01 : aucun montant écrit sans le droit
+        return sans_montant(texte, user)
+    activites = list(installation.activites.select_related('user').order_by('-created_at', '-id'))
+    yield from _sorties_par_la_vente(
+        [a for a in activites if a.field == _MARQUEUR_SOLDE_VENTE])
+    precisions, fondues = _passages_a_planifie(activites)
+    for a in activites:
+        if a.field == _MARQUEUR_SOLDE_VENTE or a.id in fondues:
+            continue
         if a.kind == 'note':
-            yield _entree(f'note-{a.id}', 'note', a.created_at, a.body or 'Note',
+            yield _entree(f'note-{a.id}', 'note', a.created_at, lu(a.body) or 'Note',
                           auteur=_nom(a.user))
         elif a.kind == 'creation':
             yield _entree(f'creation-{a.id}', 'creation', a.created_at,
-                          'Chantier créé', a.body, _auteur_hors_corps(a.body, a.user))
+                          'Chantier créé', lu(a.body), _auteur_hors_corps(a.body, a.user))
         else:
-            titre = f"{a.field_label or a.field} : {a.old_value or '—'} → {a.new_value or '—'}"
-            yield _entree(f'stat-{a.id}', 'statut', a.created_at, titre, auteur=_nom(a.user))
+            titre = f"{a.field_label or a.field} : {lu(a.old_value) or '—'} → {lu(a.new_value) or '—'}"
+            yield _entree(f'stat-{a.id}', 'statut', a.created_at, titre,
+                          precisions.get(a.id) or lu(a.body) or None, auteur=_nom(a.user))
 
 
 def _photos(photos):
@@ -114,12 +180,13 @@ def _paiements(installation):
                       ' · '.join(x for x in (p['mode_libelle'], ref) if x), lien=ref)
 
 
-def _compteur_materiel(bons):
-    lignes = [ligne for b in bons for ligne in b['lignes']]
-    if not lignes:
+def _compteur_materiel(installation):
+    """La pastille « matériel » = LA source de l'écran Matériel et de la carte
+    (``carte_chantier.comptes_materiel``), jamais les lignes de bon."""
+    compte = comptes_materiel([installation])[installation.pk]
+    if not compte:
         return None
-    recu = sum(1 for ligne in lignes if ligne['quantite_recue'] >= ligne['quantite'])
-    return {'recu': recu, 'total': len(lignes)}
+    return {'recu': compte['prets'], 'total': compte['total']}
 
 
 def _nombre_documents(installation):
@@ -137,7 +204,7 @@ def fil_du_chantier(installation, user, page=1, taille=TAILLE_PAGE):
     photos = list(chantier_photos(installation.company, installation.id)
                   .select_related('uploaded_by'))
     bons = bcf_du_chantier(installation)
-    entrees = [*_journal(installation), *_photos(photos), *_materiel(bons)]
+    entrees = [*_journal(installation, user), *_photos(photos), *_materiel(bons)]
     if installation.devis_id and voit_montants_vente(user):
         entrees += _paiements(installation)
     entrees.sort(key=lambda e: e['date_heure'], reverse=True)
@@ -148,7 +215,8 @@ def fil_du_chantier(installation, user, page=1, taille=TAILLE_PAGE):
         e['date_heure'] = timezone.localtime(e['date_heure']).isoformat(timespec='seconds')
     return {
         'installation': installation.id,
-        'compteurs': {'materiel': _compteur_materiel(bons), 'photos': len(photos),
+        'compteurs': {'materiel': _compteur_materiel(installation),
+                      'photos': len(photos) + nombre_de_photos(installation),
                       'documents': _nombre_documents(installation)},
         'entrees': servies,
         'suite': max(0, len(entrees) - debut - len(servies)),

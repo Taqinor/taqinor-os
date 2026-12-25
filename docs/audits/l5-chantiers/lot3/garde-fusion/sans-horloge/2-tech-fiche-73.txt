@@ -1,0 +1,195 @@
+http://127.0.0.1:5261/chantiers?id=73
+Aller au contenu
+TAQINOR Démo
+ERP SOLAIRE
+CHANTIERS
+TECHNICIEN
+Ma journée
+Chantiers
+Demandes d'achat
+Interventions
+Planification
+Parc installé
+Atelier
+Production
+Outillage
+Aujourd'hui
+Matériel
+Toutes les apps
+Déconnexion
+Chantiers
+R
+4 chantiers en cours
+Tous
+4
+En retard
+0
+Matériel manquant
+1
+Prêts à poser
+0
+Mes chantiers
+Par étape
+Liste
+Carte
+Chantiers dans :
+Signé · 1
+Planifié · 2
+En cours · 1
+Signé
+1
+Acompte, puis commande
+Omar Tazi
+Casablanca
+CHT-202612-0001
+à régler :
+Pose jeu. 24 déc., acompte non reçu
+Matériel en stock
+H
+Matériel commandé
+0
+En attente de livraison
+Planifié
+2
+Pose à venir
+Riad Fassi
+Fès
+Résidentiel · 6,6 kWc
+CHT-202612-0003
+à régler :
+2 articles manquent, acompte non reçu, pose sam. 26 déc.
+Manque 2
+H
+Youssef Bennani
+Casablanca
+Résidentiel · 6,96 kWc
+CHT-202612-0002
+à surveiller :
+Pose lun. 28 déc., client à confirmer
+à surveiller :
+Dossier réseau à renseigner
+Matériel complet
+H
+En cours
+1
+Sur le toit cette semaine
+Usine Atlas Plast
+Mohammedia · 120 kWc
+Industriel / Commercial
+CHT-202612-0006
+tout va bien :
+Pose jour 2 sur 4 · Équipe Hamza
+à surveiller :
+1 réserve ouverte
+Matériel complet
+H
+Installé
+0
+Réception à faire
+Réceptionné
+0
+Solde, puis clôture
+Clôturé
+0
+Tableau complet
+à régler
+à surveiller
+tout va bien
+Ma journée
+Mes chantiers
+Plus
+Chantier — CHT-202612-0006
+Usine Atlas Plast — Mohammedia
+CHT-202612-0006 · Industriel / Commercial · 216 panneaux · 120 kWc · 6 onduleurs
+tout va bien :
+Pose jour 2 sur 4 · Équipe Hamza
+Ce que voit le client
+En cours
+étape 4 sur 7 · pose depuis le 23 déc. · jour 2 sur 4, Équipe Hamza
+Signé
+— étape faite
+à renseigner
+Matériel commandé
+— étape faite
+24 déc.
+Planifié
+— étape faite
+24 déc.
+En cours
+— étape en cours
+Vous êtes ici
+Installé
+— étape à venir
+prévu 26 déc.
+Réceptionné
+— étape à venir
+avec le client
+Clôturé
+— étape à venir
+tout est payé
+PROCHAINE ACTION
+
+Terminer la pose
+
+À faire sur place, par l’équipe de pose.
+
+Le fil du chantier
+Matériel
+6 / 6
+Photos
+Documents
+0
+Plan de pose
+Tout le détail
+Noter
+Jeu. 24
+23:15
+Réserve levée : T13 essai : joint à reprendre
+par Responsable
+Jeu. 24
+23:15
+Intervention modifiée : Pose
+par Responsable
+Jeu. 24
+23:08
+Trois crochets supplémentaires demandés au dépôt pour demain matin.
+par Nadia Berrada
+Jeu. 24
+23:08
+Le chantier passe de « Planifié » à « En cours »
+par Nadia Berrada
+Jeu. 24
+23:08
+Le chantier passe de « Matériel commandé » à « Planifié »
+Date de pose à fixer · par Nadia Berrada
+Jeu. 24
+23:08
+Le chantier passe de « Signé » à « Matériel commandé »
+par Nadia Berrada
+Jeu. 24
+23:08
+Matériel sorti du stock : 7 lignes
+Sortie faite par la vente DEV-L5-05 : rien d'autre à sortir du stock pour ces articles · par Nadia Berrada
+Jeu. 24
+23:08
+Chantier créé
+Chantier créé à l'acceptation du devis DEV-L5-05 par Nadia Berrada
+Prêt à poser ?
+3 sur 4
+Acompte reçu
+Matériel complet
+6 / 6
+Dossier réseau (loi 82-21)
+à renseigner
+Date et équipe
+23 déc. · Hamza
+Usine Atlas Plast
+
+Zone industrielle, Mohammedia
+T13 : On a donné [montant réservé au bureau] au gardien Il manque 1 800 [montant réservé au bureau] à encaisser Vendu à [montant réservé au bureau] retenue de [montant réservé au bureau] Prendre 1 clé Récupérer 1 échelle Reste 150 ml Facture de 2025 Pose du 28 déc. · T13 : 8 h à 17 h, badge [montant réservé au bureau] au gardien, sauf le 28 décembre
+
+Appeler
+WhatsApp
+Itinéraire
+Tout le détail
+Ouvrir tout le détail

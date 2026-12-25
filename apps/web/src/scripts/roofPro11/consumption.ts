@@ -44,6 +44,7 @@ import { fmt as fmtInt, esc } from './dom';
 import { type Ctx } from './context';
 import { poseTenue } from './panExistant'; // R56 n° 3 — une pose éditée dans la session est elle aussi « déjà faite »
 import { productionDeLaPage } from './prodWindow'; // revue 18 — la production de la fenêtre, dérate compris
+import { poseNonSimuleeDe } from './affichageErp'; // P08-1
 import { appliquerHydratationAuCtx, type HydratationAtelier } from './hydratation'; // ACAL311
 import { deserializeConsumptionFromLayout, lireCouchesDocument } from './prefill'; // ACAL311
 import { monterChargesAvenir, poserVisibiliteCharges, releireCharges } from './chargesAvenir'; // ACAL780
@@ -206,11 +207,15 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
     return facture > 0 ? billToAnnualKwh(facture) / 365 : 0;
   }
 
+  /** P08-1 — la production de la conception n'est pas celle de la pose : rien ici n'en est dérivé. */
+  const nonSimulee = () => poseNonSimuleeDe(ctx.opts?.chiffrage);
+  const productionDeLaPose = () => (nonSimulee() ? { prod: null, date: null } : productionDeLaPage(ctx));
+
   /** Profil horaire de PUISSANCE (kW) du jour-type courant (production), aligné 24 h.
    *  Source = la même production PVGIS que la fenêtre (jour-type du mois sélectionné,
    *  ou la date précise). Vide si aucun plan n'est calculé. */
   function productionHourly(): HourlyCurve {
-    const { prod: prodScaled, date: prodSpecificDate } = productionDeLaPage(ctx); // revue 18 — celle de la fenêtre
+    const { prod: prodScaled, date: prodSpecificDate } = productionDeLaPose(); // revue 18 — celle de la fenêtre
     if (!prodScaled) return emptyCurve();
     if (prodSpecificDate && Array.isArray(prodSpecificDate.hourlyKw) && prodSpecificDate.hourlyKw.length === HOURS_PER_DAY) {
       return prodSpecificDate.hourlyKw.map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
@@ -224,7 +229,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
    *  source de l'INTÉGRALE ANNUELLE (W82) : économies/autoconso/batterie qui ne dépendent
    *  PAS du mois affiché. Vide (12 × 0) tant qu'aucun plan de production n'existe. */
   function typicalDayByMonth(): HourlyCurve[] {
-    const prodScaled = productionDeLaPage(ctx).prod; // revue 18 — celle de la fenêtre
+    const prodScaled = productionDeLaPose().prod; // revue 18 — celle de la fenêtre
     if (!prodScaled || !Array.isArray(prodScaled.typicalDayByMonth)) {
       return Array.from({ length: MONTHS_PER_YEAR }, () => emptyCurve());
     }
@@ -629,13 +634,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
     // 12 mois, donc INVARIANTE au mois de production affiché (le graphe reste mois-aware).
     const summary = annualSummary();
 
-    if (consTotalEl) consTotalEl.textContent = `${fmt1(dailyTotal)} kWh`;
-    if (consSelfEl) consSelfEl.textContent = `${fmt1(summary.selfDailyAvgKwh)} kWh/j`;
-    if (consSavingsEl) consSavingsEl.textContent = texteEconomies(summary.annualConsKwh, summary.savings);
-    if (consBattEl) consBattEl.textContent = summary.batteries > 0 ? `${summary.batteries} × 6 kWh` : 'aucune';
-
-    renderBatteryPayback(summary.batteries, summary.savings);
-    renderMonthlyChart(summary.perMonthSelfKwh);
+    peindreSynthese(dailyTotal, summary);
     renderSeasonalControls();
     renderConsGraph();
     renderConsInputs();
@@ -669,16 +668,26 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
   /** Recompute UNIQUEMENT la synthèse (total/autoconso/économies/batterie) sans
    *  retoucher la saisie ni la liste — pour ne pas casser le focus pendant l'édition. */
   function renderConsumptionSummaryOnly() {
-    const { consTotalEl, consSelfEl, consSavingsEl, consBattEl } = dom;
     if (!ctx.prodScaled || !ctx.consMode) return;
-    const dailyTotal = curveTotal(ctx.consCurve);
-    const summary = annualSummary(); // W82 — intégrale annuelle, invariante au mois affiché
+    peindreSynthese(curveTotal(ctx.consCurve), annualSummary()); // W82 — intégrale annuelle, invariante au mois affiché
+  }
+
+  /** Les quatre cases, le retour batterie et les 12 barres. P08-1 — pose non simulée : « — » partout sauf la
+   *  consommation, et la phrase du reste de l'étape, une fois, sous les cases. */
+  function peindreSynthese(dailyTotal: number, summary: ReturnType<typeof annualSummary>) {
+    const { consTotalEl, consSelfEl, consSavingsEl, consBattEl, consPaybackEl, consMonthlyChartEl } = dom;
+    const non = nonSimulee();
     if (consTotalEl) consTotalEl.textContent = `${fmt1(dailyTotal)} kWh`;
-    if (consSelfEl) consSelfEl.textContent = `${fmt1(summary.selfDailyAvgKwh)} kWh/j`;
-    if (consSavingsEl) consSavingsEl.textContent = texteEconomies(summary.annualConsKwh, summary.savings);
-    if (consBattEl) consBattEl.textContent = summary.batteries > 0 ? `${summary.batteries} × 6 kWh` : 'aucune';
-    renderBatteryPayback(summary.batteries, summary.savings);
-    renderMonthlyChart(summary.perMonthSelfKwh);
+    if (consSelfEl) consSelfEl.textContent = non ? '—' : `${fmt1(summary.selfDailyAvgKwh)} kWh/j`;
+    if (consSavingsEl) consSavingsEl.textContent = non ? '—' : texteEconomies(summary.annualConsKwh, summary.savings);
+    if (consBattEl) consBattEl.textContent = non ? '—' : summary.batteries > 0 ? `${summary.batteries} × 6 kWh` : 'aucune';
+    if (!non) {
+      renderBatteryPayback(summary.batteries, summary.savings);
+      renderMonthlyChart(summary.perMonthSelfKwh);
+      return;
+    }
+    if (consPaybackEl) { consPaybackEl.hidden = false; consPaybackEl.textContent = non.phrase; }
+    if (consMonthlyChartEl) consMonthlyChartEl.innerHTML = '';
   }
 
   function populateConsSelects() {

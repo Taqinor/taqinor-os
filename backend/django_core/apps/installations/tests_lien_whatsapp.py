@@ -4,7 +4,8 @@ de ``GET interventions/{id}/lien-rapport/`` (module ``whatsapp_client.py``).
 
 Client opposé (``ne_plus_contacter``) ⇒ 409 et aucun lien ; chantier d'une
 autre société ⇒ 404 ; technicien sans droit de gestion ⇒ 403 ; message vide ⇒
-lien sans texte ; numéro exploitable ⇒ ``wa.me/<e164>``.
+lien sans texte ; numéro exploitable ⇒ ``wa.me/<e164>`` ; aucun numéro ⇒ aucun
+lien, motif en clair (409).
 
 Nouveau fichier car : module neuf ``whatsapp_client.py`` sans test serveur.
 
@@ -26,7 +27,7 @@ from apps.crm.models import Client, Lead
 from apps.crm.selectors import MOTIF_CONTACT_REFUSE
 from apps.installations.models import Installation, Intervention
 from apps.installations.services import create_installation_from_devis
-from apps.installations.whatsapp_client import LONGUEUR_MAX_MESSAGE
+from apps.installations.whatsapp_client import LONGUEUR_MAX_MESSAGE, MOTIF_SANS_NUMERO
 from apps.roles.models import Role
 from apps.ventes.models import Devis
 
@@ -87,17 +88,50 @@ class LienWhatsappTests(TestCase):
         Lead.objects.filter(pk=self.lead.pk).update(ne_plus_contacter=True)
 
     # ── chantiers/{id}/lien-whatsapp/ ───────────────────────────────────────
-    def test_sans_numero_lien_sans_destinataire_avec_le_message(self):
-        r = self._lien(self.directeur, self.inst, 'Bonjour, la pose est lundi')
+    def _telephone_de_la_fiche(self, inst):
+        """Le numéro que la fiche du chantier affiche au bureau."""
+        r = _auth(self.directeur).get(f'{BASE}{inst.pk}/')
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual(r.json(), {
-            'wa_url': f"https://wa.me/?text={quote('Bonjour, la pose est lundi')}"})
+        return (r.json()['client_site'] or {}).get('telephone')
+
+    def test_numero_du_client_le_meme_que_la_fiche(self):
+        """« Demander l'acompte » (Omar Tazi) ouvrait WhatsApp sans
+        destinataire alors que la fiche affichait le numéro du client. Échoue
+        sans la correction : seul ``contact_site_telephone`` était lu, le lien
+        servi était ``https://wa.me/?text=…``."""
+        Client.objects.filter(pk=self.inst.client_id).update(telephone='0661234567')
+        r = self._lien(self.directeur, self.inst, 'Bonjour')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json(), {'wa_url': 'https://wa.me/212661234567?text=Bonjour'})
+        self.assertEqual(self._telephone_de_la_fiche(self.inst), '0661234567')
+
+    def test_numero_sur_le_lead_seulement_whatsapp_puis_telephone(self):
+        """Ni contact de site ni téléphone du client : le numéro du lead sert,
+        au lien comme à la fiche. Échoue sans la correction : lien sans
+        destinataire, fiche sans numéro."""
+        for attendu, champs in (('0662000001', {}), ('0663000002', {'whatsapp': '0663000002'})):
+            Lead.objects.filter(pk=self.lead.pk).update(telephone='0662000001', **champs)
+            r = self._lien(self.directeur, self.inst, 'Bonjour')
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertEqual(r.json()['wa_url'],
+                             f'https://wa.me/212{attendu[1:]}?text=Bonjour')
+            self.assertEqual(self._telephone_de_la_fiche(self.inst), attendu)
+
+    def test_aucun_numero_aucun_lien_et_le_motif(self):
+        """Échoue sans la correction : 200 avec ``https://wa.me/?text=…``."""
+        r = self._lien(self.directeur, self.inst, 'Bonjour, la pose est lundi')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertNotIn('wa_url', r.json())
+        self.assertNotIn('wa.me', r.content.decode())
+        self.assertIn(MOTIF_SANS_NUMERO, str(r.json()))
+        self.assertIsNone(self._telephone_de_la_fiche(self.inst))
 
     def test_message_vide_ou_absent_rend_un_lien_sans_texte(self):
+        inst, _ = self._chantier(self.company, self.directeur, telephone='0612345678')
         for message in ('', None):
-            r = self._lien(self.directeur, self.inst, message)
+            r = self._lien(self.directeur, inst, message)
             self.assertEqual(r.status_code, 200, (message, r.content))
-            self.assertEqual(r.json(), {'wa_url': 'https://wa.me/?text='}, message)
+            self.assertEqual(r.json(), {'wa_url': 'https://wa.me/212612345678?text='}, message)
 
     def test_numero_du_contact_site_mene_au_destinataire_e164(self):
         inst, _ = self._chantier(self.company, self.directeur, telephone='0612345678')
@@ -106,12 +140,15 @@ class LienWhatsappTests(TestCase):
         self.assertEqual(r.json(), {'wa_url': 'https://wa.me/212612345678?text=Salut'})
 
     def test_message_trop_long_tronque(self):
-        r = self._lien(self.directeur, self.inst, 'a' * (LONGUEUR_MAX_MESSAGE + 50))
+        inst, _ = self._chantier(self.company, self.directeur, telephone='0612345678')
+        r = self._lien(self.directeur, inst, 'a' * (LONGUEUR_MAX_MESSAGE + 50))
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.json()['wa_url'],
-                         'https://wa.me/?text=' + 'a' * LONGUEUR_MAX_MESSAGE)
+                         'https://wa.me/212612345678?text=' + 'a' * LONGUEUR_MAX_MESSAGE)
 
     def test_client_oppose_409_et_aucun_lien(self):
+        """Même avec un numéro sur la fiche : le motif du refus, aucun lien."""
+        Client.objects.filter(pk=self.inst.client_id).update(telephone='0661234567')
         self._opposer()
         r = self._lien(self.directeur, self.inst, 'Bonjour')
         self.assertEqual(r.status_code, 409, r.content)
@@ -153,6 +190,169 @@ class LienWhatsappTests(TestCase):
         self.assertTrue(corps['url'].endswith(corps['path']), corps)
         attendu = 'Bonjour, voici le compte rendu de notre intervention : ' + corps['url']
         self.assertEqual(corps['wa_url'], f'https://wa.me/212612345678?text={quote(attendu)}')
+
+    def test_lien_rapport_sans_numero_garde_la_page_sans_lien_whatsapp(self):
+        """Sans numéro, l'adresse du compte rendu reste à copier : ``wa_url``
+        nul et motif. Échoue sans la correction : lien sans destinataire."""
+        iv = self._intervention()
+        r = _auth(self.directeur).get(f'{INTERVENTIONS}{iv.pk}/lien-rapport/')
+        self.assertEqual(r.status_code, 200, r.content)
+        corps = r.json()
+        self.assertTrue(corps['url'].endswith(corps['path']), corps)
+        self.assertIsNone(corps['wa_url'])
+        self.assertEqual(corps['motif'], MOTIF_SANS_NUMERO)
+
+    # ── ACHT1906 / D-CHL5-15 — le technicien note, le lien reste au bureau ──
+    def test_technicien_de_l_intervention_ecrit_une_note(self):
+        iv = self._intervention()
+        r = _auth(self.technicien).post(
+            f'{INTERVENTIONS}{iv.pk}/noter/', {'body': 'Tuile fêlée côté nord.'},
+            format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()['body'], 'Tuile fêlée côté nord.')
+
+    def test_technicien_d_un_autre_chantier_ne_note_pas_cette_intervention(self):
+        """Critique du lot 3 : seul le technicien de l'intervention (ou son
+        équipe) y écrit ; un autre technicien de la société est refusé."""
+        from apps.installations.models import InterventionActivity
+        iv = self._intervention()
+        autre = self._user(self.company, 'Technicien')
+        avant = InterventionActivity.objects.filter(intervention=iv).count()
+        r = _auth(autre).post(
+            f'{INTERVENTIONS}{iv.pk}/noter/', {'body': 'Note hors équipe.'}, format='json')
+        self.assertIn(r.status_code, (403, 404), r.content)
+        self.assertEqual(InterventionActivity.objects.filter(intervention=iv).count(), avant)
+
+    def test_lien_rapport_refuse_au_technicien_403_en_clair(self):
+        from apps.installations.views.intervention_liens import (
+            MESSAGE_LIEN_RAPPORT_AU_BUREAU)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            contact_site_telephone='0612345678')
+        iv = self._intervention()
+        r = _auth(self.technicien).get(f'{INTERVENTIONS}{iv.pk}/lien-rapport/')
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertEqual(r.json()['detail'], MESSAGE_LIEN_RAPPORT_AU_BUREAU)
+        self.assertNotIn('wa_url', r.json())
+        self.assertNotIn('token', r.json())
+
+    def test_couper_le_lien_rapport_refuse_au_technicien_403(self):
+        iv = self._intervention()
+        iv.ensure_lien_rapport_token()
+        iv.refresh_from_db()
+        jeton = iv.lien_rapport_token
+        r = _auth(self.technicien).post(f'{INTERVENTIONS}{iv.pk}/couper-lien-rapport/')
+        self.assertEqual(r.status_code, 403, r.content)
+        iv.refresh_from_db()
+        self.assertEqual(iv.lien_rapport_token, jeton)  # rien de coupé
+
+    # ── Rejeu P4 n° 1 / D-CHL5-19 — le technicien coche et relève, il ne
+    #    modifie, ne valide, n'annule ni ne supprime une intervention ──────
+    def _refus_bureau(self, reponse):
+        from apps.installations.droits_intervention import MESSAGE_RESERVE_AU_BUREAU
+        self.assertEqual(reponse.status_code, 403, reponse.content)
+        self.assertEqual(reponse.json()['detail'], MESSAGE_RESERVE_AU_BUREAU)
+
+    def test_technicien_ne_valide_pas_une_intervention_403(self):
+        iv = self._intervention()
+        avant = iv.statut
+        self._refus_bureau(_auth(self.technicien).patch(
+            f'{INTERVENTIONS}{iv.pk}/', {'statut': 'validee'}, format='json'))
+        iv.refresh_from_db()
+        self.assertEqual(iv.statut, avant)
+
+    def test_technicien_ne_modifie_pas_une_intervention_403(self):
+        iv = self._intervention()
+        avant = iv.date_prevue
+        self._refus_bureau(_auth(self.technicien).patch(
+            f'{INTERVENTIONS}{iv.pk}/',
+            {'statut': 'en_route', 'date_prevue': '2031-01-15'}, format='json'))
+        iv.refresh_from_db()
+        self.assertEqual(iv.date_prevue, avant)
+
+    def test_technicien_n_annule_pas_une_intervention_403(self):
+        iv = self._intervention()
+        self._refus_bureau(_auth(self.technicien).post(
+            f'{INTERVENTIONS}{iv.pk}/annuler/', {'motif': 'Erreur'}, format='json'))
+        iv.refresh_from_db()
+        self.assertFalse(iv.annulee)
+
+    def test_technicien_ne_supprime_pas_une_intervention_403(self):
+        iv = self._intervention()
+        self._refus_bureau(_auth(self.technicien).delete(f'{INTERVENTIONS}{iv.pk}/'))
+        self.assertTrue(type(iv).objects.filter(pk=iv.pk).exists())
+
+    # ── ACHT1529 — valider, annuler, redater : réservés au bureau ─────────
+    def test_technicien_ne_redate_pas_par_confirmer_rdv_403(self):
+        iv = self._intervention()
+        avant = iv.date_prevue
+        self._refus_bureau(_auth(self.technicien).post(
+            f'{INTERVENTIONS}{iv.pk}/confirmer-rdv/',
+            {'confirme': True, 'date_prevue': '2031-01-15'}, format='json'))
+        iv.refresh_from_db()
+        self.assertEqual(iv.date_prevue, avant)
+
+    def test_technicien_ne_replanifie_pas_en_masse_403(self):
+        iv = self._intervention()
+        avant = iv.date_prevue
+        self._refus_bureau(_auth(self.technicien).post(
+            f'{INTERVENTIONS}replanifier-en-masse/',
+            {'jour': str(avant), 'intervention_ids': [iv.pk]}, format='json'))
+        iv.refresh_from_db()
+        self.assertEqual(iv.date_prevue, avant)
+
+    def test_technicien_ne_valide_pas_par_la_synchro_hors_ligne(self):
+        import uuid
+
+        from apps.installations.droits_intervention import MESSAGE_RESERVE_AU_BUREAU
+        iv = self._intervention()
+        Intervention.objects.filter(pk=iv.pk).update(statut=Intervention.Statut.TERMINEE)
+        r = _auth(self.technicien).post(
+            '/api/django/installations/sync/',
+            {'ops': [{'client_op_id': str(uuid.uuid4()), 'op_type': 'intervention.terminer',
+                      'payload': {'intervention': iv.pk, 'statut': 'validee'}}]}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertIn(MESSAGE_RESERVE_AU_BUREAU, r.content.decode())
+        iv.refresh_from_db()
+        self.assertEqual(iv.statut, Intervention.Statut.TERMINEE)
+
+    def test_le_bureau_n_est_pas_refuse_sur_ces_gestes(self):
+        """Profil bureau (Directeur) : aucun de ces chemins ne rend le refus
+        réservé au Technicien (la machine à états peut répondre autre chose)."""
+        from apps.installations.droits_intervention import MESSAGE_RESERVE_AU_BUREAU
+        iv = self._intervention()
+        api = _auth(self.directeur)
+        reponses = [
+            api.patch(f'{INTERVENTIONS}{iv.pk}/', {'statut': 'validee'}, format='json'),
+            api.post(f'{INTERVENTIONS}{iv.pk}/confirmer-rdv/',
+                     {'confirme': True, 'date_prevue': '2031-01-15'}, format='json'),
+            api.post(f'{INTERVENTIONS}{iv.pk}/annuler/', {'motif': 'Client absent'}, format='json'),
+        ]
+        for r in reponses:
+            self.assertNotIn(MESSAGE_RESERVE_AU_BUREAU, r.content.decode())
+        self.assertEqual(reponses[1].status_code, 200, reponses[1].content)
+        self.assertEqual(reponses[2].status_code, 200, reponses[2].content)
+
+    def test_cles_de_droit_servies_par_profil(self):
+        """``peut_valider``, ``peut_annuler``, ``peut_redater`` et (P47-07)
+        ``peut_partager_rapport`` : faux pour le Technicien, vrais pour le
+        bureau, sur la fiche et sur la liste."""
+        iv = self._intervention()
+        for user, attendu in ((self.technicien, False), (self.directeur, True)):
+            fiche = _auth(user).get(f'{INTERVENTIONS}{iv.pk}/').json()
+            liste = _auth(user).get(INTERVENTIONS).json()
+            lignes = liste['results'] if isinstance(liste, dict) else liste
+            ligne = next(x for x in lignes if x['id'] == iv.pk)
+            for cle in ('peut_valider', 'peut_annuler', 'peut_redater', 'peut_partager_rapport'):
+                self.assertIs(fiche[cle], attendu, (user.username, cle))
+                self.assertIs(ligne[cle], attendu, (user.username, cle))
+
+    def test_technicien_change_le_statut_du_terrain(self):
+        """Le geste du terrain reste ouvert : la garde ne le refuse pas (la
+        machine à états peut encore répondre autre chose qu'un 403)."""
+        iv = self._intervention()
+        r = _auth(self.technicien).patch(
+            f'{INTERVENTIONS}{iv.pk}/', {'statut': 'en_route'}, format='json')
+        self.assertNotEqual(r.status_code, 403, r.content)
 
     def test_lien_rapport_client_oppose_409(self):
         iv = self._intervention()

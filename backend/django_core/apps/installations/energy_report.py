@@ -463,6 +463,8 @@ def render_energy_report_pdf(installation, params):
     from apps.parametres.selectors import facteur_co2_reseau, tariff_for
     from apps.ventes.utils.pdf import _company_context, _html_to_pdf
 
+    from .journee_terrain import telephone_servi_au_terrain
+
     # APDF39 — sans surcharge explicite, le rendement et le tarif sont ceux de
     # Paramètres (``tariff_for``, repères du devis de la MÊME société) ; les
     # constantes DEFAULT_* ne servent plus que de repli de ``compute_energy_
@@ -496,7 +498,9 @@ def render_energy_report_pdf(installation, params):
         'nom': getattr(client_obj, 'nom', '') or '' if client_obj else '',
         'prenom': (getattr(client_obj, 'prenom', '') or '') if client_obj else '',
         'email': (getattr(client_obj, 'email', '') or '') if client_obj else '',
-        'telephone': (getattr(client_obj, 'telephone', '') or '') if client_obj else '',
+        # ACHT1516 — document imprimé : client opposé au contact, aucun numéro.
+        'telephone': telephone_servi_au_terrain(
+            installation, None, getattr(client_obj, 'telephone', '')) or '',
         'adresse': (getattr(client_obj, 'adresse', '') or '') if client_obj else '',
     }
 

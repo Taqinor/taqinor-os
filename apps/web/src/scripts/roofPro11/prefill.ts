@@ -46,9 +46,8 @@ import {
   ecrireModulesDansDocument,
   estRefus,
   kwcDuPan,
-  lireModulesDisponibles,
   MODULE_PAR_DEFAUT_ATELIER,
-  moduleEffectifDuPan,
+  garderPanneauDesPans, moduleIdDuPan, panneauDuPan, wattEnregistreDuPan,
   type AffectationModules,
   type ModuleDocument,
 } from './moduleSelect';
@@ -932,12 +931,12 @@ export class ErreurDocumentAtelier extends Error {
 }
 
 /** Lot 22 (critique A-3) — le kWc d'une pose de `posed` modules sur le pan `a`, au module DU PAN : la même résolution
- *  que l'écran (`moduleEffectifDuPan` — catalogue choisissable + modules du document, un module archivé reste le sien —
+ *  que l'écran (`panneauDuPan` — catalogue choisissable + modules du document, un module archivé reste le sien —
  *  puis `kwcDuPan`, comme `zones.ts` pour la ligne du pan et le total du site). Sans choix, ou un module qui ne se pave
  *  pas, c'est le module par défaut : celui avec lequel l'optimiseur pave alors (`optimizer.ts::cotesDuPanActif`).
  *  Jamais le watt du devis ni le watt majoritaire du site, qui ne sont pas forcément celui de ce pan. */
 function kwcDeLaPoseDuPan(ctx: Ctx, a: AreaRecord, posed: number): number {
-  const resolu = moduleEffectifDuPan(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument, a.moduleId);
+  const resolu = panneauDuPan(ctx, a);
   const module = estRefus(resolu) || estRefus(cotesDeModule(resolu)) ? MODULE_PAR_DEFAUT_ATELIER : resolu;
   return kwcDuPan(posed, module) ?? 0;
 }
@@ -1092,7 +1091,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
         // Reprise lot 22 — grille vide : la puissance de `posed` modules ; 0 panneau → 0. Critique A-3 : au module DU PAN
         // (`kwcDeLaPoseDuPan`, la résolution de l'écran), comme la grille pleine (`roofPro2.ts`, `panels × moduleP.watt`),
         // jamais au `panelWatt` racine (watt du devis ou watt majoritaire du site).
-        kwc: g.grid.panels.length > 0 ? (g.grid.kwc * posed) / g.grid.panels.length : kwcDeLaPoseDuPan(ctx, a, posed),
+        kwc: g.grid.panels.length > 0 && moduleIdDuPan(a, ctx.modulesDuDocument, ctx.documentRelu?.panelWatt) === a.moduleId && wattEnregistreDuPan(a, ctx.modulesDuDocument, ctx.documentRelu?.panelWatt) === null ? (g.grid.kwc * posed) / g.grid.panels.length : kwcDeLaPoseDuPan(ctx, a, posed),
         count: posed,
         // Relecture E6 M2 — la marque « ajustée à la main » (placement libre, ou occupation vivante
         // ≠ les `count` premières cellules) ; un pan figé exporte les `count` premières : false.
@@ -1272,7 +1271,8 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // ACAL31 — ce que l'atelier n'a pas changé repart tel qu'il a été LU.
   // ACAL193 — puis la provenance de l'épingle (après le repère relu : un déplacement à la
   // main l'emporte sur l'épingle du document).
-  return emettreProvenanceEpingle(reconcilierAvecDocumentRelu(ecrit, ctx), ctx);
+  // `garderPanneauDesPans` en dernier : `modules[]` émis est connu.
+  return garderPanneauDesPans(emettreProvenanceEpingle(reconcilierAvecDocumentRelu(ecrit, ctx), ctx), ctx.documentRelu as Parameters<typeof garderPanneauDesPans>[1]);
 }
 
 /** ACAL1415 — `geometry.moduleChoisi: true` seulement pour un pan CHOISI dont le `moduleId` émis est le sien ;

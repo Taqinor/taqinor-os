@@ -9,12 +9,13 @@
 // Comme `Sidebar.ody4.test.jsx`, l'ensemble autorisé n'est jamais écrit à la
 // main : il est reconstruit depuis `moduleConfigs` via `appNavItems` — la
 // source que la coquille consomme réellement.
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
+import useEstTelephone from '../../hooks/useEstTelephone'
 import BottomTabBar, { splitAppTabs } from './BottomTabBar'
 import { moduleConfigs } from '../../router/moduleRoutes'
 import { appNavItems, HOME_MENU_PATH } from '../../lib/apps/ActiveAppContext'
@@ -26,6 +27,8 @@ import * as tachesApi from '../../api/tachesApi'
 vi.mock('../../api/tachesApi', async (importOriginal) => ({
   ...(await importOriginal()), lireBadge: vi.fn(), lireAujourdhui: vi.fn(),
 }))
+
+vi.mock('../../hooks/useEstTelephone', () => ({ default: vi.fn(() => false) }))
 
 // Store minimal, comme Sidebar.ody4.test.jsx : `modulesDesactives` est LU par
 // `useInstalledApps` (ODX6) — l'omettre ferait retomber le sélecteur sur [],
@@ -236,5 +239,27 @@ describe('TCH124 — pastille « À trier » de l’app Tâches (masquée à 0)'
     await Promise.resolve()
     expect(tachesApi.lireBadge).not.toHaveBeenCalled()
     expect(screen.queryByTestId('pastille-a-trier')).toBeNull()
+  })
+})
+
+// Tour 4 (T4-J8) — l'ancienne barre reparaissait le temps qu'un écran du terrain se charge.
+describe('écrans qui portent la barre de « Ma journée »', () => {
+  const barre = () => screen.queryByRole('navigation')
+  const droits = { role: 'normal', permissions: ['installation_voir'] }
+  afterEach(() => { useEstTelephone.mockReturnValue(false) })
+
+  it.each(['/ma-journee', '/ma-journee/sur-le-toit/3', '/chantiers', '/chantiers/materiel',
+    '/interventions', '/planification', '/parc', '/production/parc'])('téléphone, %s : jamais cette barre', (chemin) => {
+    useEstTelephone.mockReturnValue(true)
+    renderBar(chemin, droits)
+    expect(barre()).not.toBeInTheDocument()
+  })
+  it('une autre app, ou un profil sans « Ma journée » : la barre reste', () => {
+    useEstTelephone.mockReturnValue(true)
+    const { unmount } = renderBar('/crm/leads', { role: 'normal', permissions: ['installation_voir', 'crm_voir'] })
+    expect(barre()).toBeInTheDocument()
+    unmount()
+    renderBar('/chantiers', { role: 'normal', permissions: [] })
+    expect(barre()).toBeInTheDocument()
   })
 })

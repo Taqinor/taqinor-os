@@ -12,26 +12,43 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   de catégorie, puis mots-clés — ``core.product_roles.role_effectif``, la
   règle du devis ; rôle muet ⇒ ``stock.selectors.est_onduleur``), jamais par
   la seule catégorie (rejeu C5 : « Batterie 5 kWh » rangée dans « Onduleurs »).
-  La puissance d'un onduleur n'est stockée nulle part : elle n'est jamais
-  écrite.
+  ``onduleur_kw`` (ACHT1510) = puissance AC totale des onduleurs, lue sur leur
+  fiche technique (``ac_kw``) ; ``None`` dès qu'un onduleur n'en a pas.
 - ``frise`` : les sept statuts de ``STATUT_ORDER`` ; date réelle d'un passage
   = champ jalon du modèle (``date_signature``, ``date_materiel_commande``,
-  ``date_pose_reelle``, ``date_reception``, ``date_cloture``), à défaut la date
-  du changement de statut au journal (``InstallationActivity``) ; date PRÉVUE
-  des étapes à venir = la date de pose du chantier (``date_de_pose``, règle
-  unique) / ``date_pose_fin_prevue``.
-- ``equipe_pose`` : l'intervention de pose retenue par ``date_de_pose``
-  (préchargée).
+  ``date_pose_reelle``, ``date_reception``, ``date_cloture``), à défaut pour
+  « Signé » l'acceptation du devis lié, à défaut la date du changement de
+  statut au journal (``InstallationActivity``) ; « En cours » : le début RÉEL
+  de la pose (``jours_reels``, jamais le journal) ; sans source, ``None`` (ACHT1520 : la
+  création du chantier ne date jamais « Signé ») ; date
+  PRÉVUE des étapes à venir = la date de pose du chantier (``date_de_pose``,
+  règle unique) / ``date_pose_fin_prevue``.
+- ``equipe_pose`` : la date PRÉVUE de ``date_de_pose`` (pose commencée : son
+  début réel et le jour courant, ``carte_chantier.pose_commencee`` ;
+  ``commencee`` faux sans fait réel) et l'équipe de
+  ``equipes_des_chantiers`` (la même que « Date et équipe ») ; pose finie :
+  premier et dernier jour réels, ``periode`` (``periode_pose``).
 - ``client_site`` : client, adresse et accès du site ; ``telephone`` seulement
-  avec ``client_pii_voir`` ; ``suivi_par`` = le commercial du lead lié
-  (``crm.selectors.commercial_du_lead``, ``Lead.owner``), ``None`` sans lead ou
-  sans commercial. Aucun montant, aucun GPS.
+  avec ``client_pii_voir`` ; ``civilite`` (ACHT1501) = celle du lead lié,
+  portée aussi devant ``nom`` ; ``suivi_par`` = le commercial du lead lié
+  (``crm.selectors.suivi_du_lead``, ``Lead.owner``), ``None`` sans lead ou
+  sans commercial, et ``suivi_par_telephone`` (ACHT1502) le numéro de son
+  compte ; ``peut_appeler`` et ``motif`` (P46-01), même sens que
+  ``journee_terrain.contact_site``. Aucun montant, aucun GPS.
+- ``tickets_sav`` (P47-05) : ``sav.selectors_chantier.tickets_du_chantier``,
+  le nombre des tickets du chantier pour tous les profils ; un refus de droit
+  est dit (``code``, ``motif``), jamais servi comme une liste vide.
+- Page publique : ``salutation_client`` (ACHT1501) et
+  ``conseiller_du_chantier`` (ACHT1502) sont appelées par ``suivi_client.py``
+  (lot srv-terrain), qui ne lit pas le CRM lui-même.
 """
 from django.utils import timezone
 from django.apps import apps as django_apps
 
-from .date_de_pose import date_de_pose, fin_de_pose, intervention_de_pose
+from .date_de_pose import date_de_pose, equipe_de_pose, fin_de_pose, intervention_de_pose
+from .periode_pose import periode_de_pose
 from .models import Installation
+from .nom_client import nom_personne
 
 _MOIS = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
          'sept.', 'oct.', 'nov.', 'déc.')
@@ -67,6 +84,52 @@ def _nom_client(inst):
     return _texte(inst.contact_site_nom)
 
 
+def _suivi(inst):
+    """Civilité du client et commercial du lead lié : UNE lecture du CRM."""
+    from apps.crm.selectors import suivi_du_lead
+    return suivi_du_lead(inst.company, inst.lead_id)
+
+
+def _avec_civilite(inst, civilite):
+    """« M. Youssef Bennani » : la civilité du lead devant le nom du CLIENT ;
+    jamais devant un simple contact du site (ce n'est pas la même personne)."""
+    nom = _nom_client(inst)
+    c = inst.client
+    du_client = c is not None and bool(f"{c.prenom or ''}{c.nom or ''}".strip())
+    return f'{civilite} {nom}' if civilite and nom and du_client else nom
+
+
+def salutation_client(inst):
+    """ACHT1501 — comment saluer le client sur la page publique :
+    ``{civilite, prenom, nom, appel}``. ``appel`` = « M. Bennani » quand la
+    civilité est saisie sur le lead, à défaut le prénom, à défaut le nom ;
+    ``None`` si rien n'est connu (la page écrit « Bonjour » seul). Aucune
+    donnée de contact, aucun montant."""
+    c = inst.client
+    prenom, nom = _texte(getattr(c, 'prenom', None)), _texte(getattr(c, 'nom', None))
+    civilite = _suivi(inst)['civilite'] if (prenom or nom) else None
+    appel = f'{civilite} {nom}' if civilite and nom else (prenom or nom)
+    return {'civilite': civilite, 'prenom': prenom, 'nom': nom, 'appel': appel}
+
+
+def _conseiller(commercial):
+    """``{prenom, nom, telephone}`` du compte du commercial, ``None`` sans
+    compte. ``nom`` suit D-CHL5-25 (``nom_personne`` : jamais l'identifiant) ;
+    ``telephone`` = le numéro du compte, ``None`` s'il n'est pas saisi."""
+    if commercial is None:
+        return None
+    return {'prenom': _texte(commercial.first_name), 'nom': nom_personne(commercial),
+            'telephone': _texte(commercial.phone_number)}
+
+
+def conseiller_du_chantier(inst):
+    """ACHT1502 — le conseiller du client (le commercial du lead lié) pour le
+    pied de la page publique : ``{prenom, nom, telephone}`` ou ``None`` sans
+    lead ou sans commercial. Appelée par ``suivi_client.py`` (lot
+    srv-terrain) ; la fiche lit la même source (``client_site``)."""
+    return _conseiller(_suivi(inst)['commercial'])
+
+
 def _nombre_fr(valeur):
     texte = f'{float(valeur):.2f}'.rstrip('0').rstrip('.')
     return texte.replace('.', ',')
@@ -93,41 +156,74 @@ def _genre(produit):
     return None
 
 
-def resume_materiel(inst):
-    """« 12 panneaux · 6,96 kWc · 1 onduleur » ou ``None`` si la nomenclature
-    est vide (jamais « 0 panneau ») ; chaque morceau sans source est omis."""
+def _kw_ac(produit):
+    """Puissance AC (kW) de la fiche technique, ``None`` si elle manque."""
+    from apps.stock.selectors_fiche_technique import specs_for_produit
+    try:
+        kw = float((specs_for_produit(produit) or {}).get('ac_kw') or 0)
+    except (TypeError, ValueError):
+        return None
+    return kw if kw > 0 else None
+
+
+def _materiel(inst):
+    """``({'panneau': n, 'onduleur': n}, puissance AC totale | None)`` de la
+    nomenclature gelée, en une lecture du catalogue ; ``None`` si elle est vide."""
     bom = [ligne for ligne in (inst.bom or []) if isinstance(ligne, dict)]
     if not bom:
         return None
     ids = {ligne.get('produit_id') for ligne in bom if ligne.get('produit_id')}
-    types = {}
+    produits = {}
     if ids:
-        produit = django_apps.get_model('stock', 'Produit')
-        types = {p.pk: _genre(p) for p in produit.objects.filter(
+        modele = django_apps.get_model('stock', 'Produit')
+        produits = {p.pk: (_genre(p), p) for p in modele.objects.filter(
             company_id=inst.company_id, id__in=ids,
         ).select_related('categorie', 'fiche_technique')}
-    totaux = {'panneau': 0, 'onduleur': 0}
+    totaux, puissances = {'panneau': 0, 'onduleur': 0}, []
     for ligne in bom:
-        genre = types.get(ligne.get('produit_id'))
-        if genre in totaux:
-            try:
-                totaux[genre] += float(ligne.get('quantite') or 0)
-            except (TypeError, ValueError):
-                continue
+        genre, produit = produits.get(ligne.get('produit_id'), (None, None))
+        if genre not in totaux:
+            continue
+        try:
+            quantite = float(ligne.get('quantite') or 0)
+        except (TypeError, ValueError):
+            continue
+        totaux[genre] += quantite
+        if genre == 'onduleur' and quantite > 0:
+            kw = _kw_ac(produit)
+            puissances.append(None if kw is None else kw * quantite)
+    # Un seul onduleur sans puissance connue : aucun total (jamais partiel).
+    connue = bool(puissances) and None not in puissances
+    return totaux, (round(sum(puissances), 2) if connue else None)
+
+
+def resume_materiel(inst, materiel=None):
+    """« 12 panneaux · 6,96 kWc · 1 onduleur 6 kW » ou ``None`` si la
+    nomenclature est vide (jamais « 0 panneau ») ; chaque morceau sans source
+    est omis. ``materiel`` : ``_materiel(inst)`` déjà lu."""
+    materiel = materiel or _materiel(inst)
+    if materiel is None:
+        return None
+    totaux, kw = materiel
     morceaux = []
     if totaux['panneau'] > 0:
         morceaux.append(_pluriel(totaux['panneau'], 'panneau', 'panneaux'))
     if inst.puissance_installee_kwc:
         morceaux.append(f'{_nombre_fr(inst.puissance_installee_kwc)} kWc')
     if totaux['onduleur'] > 0:
-        morceaux.append(_pluriel(totaux['onduleur'], 'onduleur', 'onduleurs'))
+        onduleurs = _pluriel(totaux['onduleur'], 'onduleur', 'onduleurs')
+        if kw is not None:
+            onduleurs += f' {_nombre_fr(kw)} kW' + (' au total' if totaux['onduleur'] > 1 else '')
+        morceaux.append(onduleurs)
     return ' · '.join(morceaux) or None
 
 
 def entete(inst):
+    materiel = _materiel(inst)
     return {'client': _nom_client(inst), 'ville': _texte(inst.site_ville),
             'type_libelle': inst.get_type_installation_display() or None,
-            'resume_materiel': resume_materiel(inst)}
+            'resume_materiel': resume_materiel(inst, materiel) if materiel else None,
+            'onduleur_kw': materiel[1] if materiel else None}
 
 
 def _passages_au_journal(inst):
@@ -145,6 +241,30 @@ def _passages_au_journal(inst):
     return passages
 
 
+#: ACHT1510 — ce qui fera franchir les deux dernières étapes : elles n'ont pas
+#: de date prévue, la maquette dit la condition.
+_MENTION_A_VENIR = {
+    Installation.Statut.RECEPTIONNE: 'avec le client',
+    Installation.Statut.CLOTURE: 'tout est payé',
+}
+
+
+def _date_atteinte(inst, statut, journal):
+    """La date ENREGISTRÉE du passage, ``None`` sans source. ACHT1520 : la
+    création du chantier n'est pas une date de signature, jamais un repli."""
+    champ = _DATE_PASSAGE.get(statut)
+    date = getattr(inst, champ) if champ else None
+    if date is None and statut == Installation.Statut.SIGNE:
+        # Chantier créé avant ou sans la date : l'acceptation du devis signé.
+        date = getattr(inst.devis, 'date_acceptation', None)
+    if statut == Installation.Statut.EN_COURS:
+        # M3 — le début RÉEL de la pose, comme ``equipe_pose`` et la page du
+        # client ; jamais le jour du passage noté au journal.
+        from .carte_chantier import premier_jour_de_pose
+        return premier_jour_de_pose(inst)
+    return date or journal.get(statut)
+
+
 def _date_prevue(inst, statut, pose):
     if statut == Installation.Statut.EN_COURS:
         return pose
@@ -153,9 +273,11 @@ def _date_prevue(inst, statut, pose):
     return None
 
 
-def frise(inst):
+def frise(inst, periode=None):
     """``(frise, rang)`` : sept étapes ``{cle, libelle, etat, date, mention}``,
-    exactement une ``ici`` ; ``rang`` 1-indexé de l'étape ``ici``."""
+    exactement une ``ici`` ; ``rang`` 1-indexé de l'étape ``ici``. Pose finie
+    sur plusieurs jours : l'étape porte le premier et dit « jusqu'au 12 déc. »."""
+    periode = periode or periode_de_pose(inst)
     ordre = list(Installation.STATUT_ORDER)
     courant = Installation.canonical_statut(inst.statut)
     ici = ordre.index(courant) if courant in ordre else 0
@@ -164,14 +286,19 @@ def frise(inst):
     etapes = []
     for i, statut in enumerate(ordre):
         if i <= ici:
-            champ = _DATE_PASSAGE.get(statut)
-            date = (getattr(inst, champ) if champ else None) or journal.get(statut)
+            date = _date_atteinte(inst, statut, journal)
             etat = 'ici' if i == ici else 'fait'
             mention = 'Vous êtes ici' if i == ici else None
+            if (statut == Installation.Statut.EN_COURS and periode['faite']
+                    and periode['fin'] not in (None, periode['debut'])):
+                mention = f"jusqu'au {_jour(periode['fin'])}"
+            elif (statut == Installation.Statut.EN_COURS and etat == 'fait'
+                    and date is None):  # aucun fait réel : prévu, ou à renseigner
+                mention = f'prévu {_jour(pose)}' if pose else 'à renseigner'
         else:
             date = _date_prevue(inst, statut, pose)
             etat = 'a_venir'
-            mention = f'prévu {_jour(date)}' if date else None
+            mention = f'prévu {_jour(date)}' if date else _MENTION_A_VENIR.get(statut)
         etapes.append({'cle': str(statut), 'libelle': str(statut.label),
                        'etat': etat, 'date': _iso(date), 'mention': mention})
     return etapes, ici + 1
@@ -182,33 +309,70 @@ def _plus_recente(interventions):
                                              i.date_prevue or 0, i.pk))
 
 
+def _avec_equipe(chantiers):
+    """``{pk: [interventions non annulées portant une équipe]}`` : le
+    préchargement ``interventions`` s'il existe, sinon UNE requête."""
+    par, a_lire = {}, []
+    for c in chantiers:
+        if 'interventions' in (getattr(c, '_prefetched_objects_cache', None) or {}):
+            par[c.pk] = [i for i in c.interventions.all() if i.equipe_ref_id and not i.annulee]
+        else:
+            par[c.pk] = []
+            a_lire.append(c)
+    if a_lire:
+        from .models import Intervention
+        for i in (Intervention.objects.filter(
+                installation_id__in=[c.pk for c in a_lire],
+                company_id__in={c.company_id for c in a_lire},
+                equipe_ref__isnull=False, annulee=False).select_related('equipe_ref')):
+            par[i.installation_id].append(i)
+    return par
+
+
+def equipes_des_chantiers(chantiers, poses):
+    """ACHT1423 / G3 — LA lecture de « qui pose », ``{pk: nom | None}``, lue
+    par la carte, l'en-tête de la fiche, « Date et équipe » et la Réception :
+    l'équipe de la pose retenue (``poses`` = ``{pk: intervention | None}``), à
+    défaut son technicien par son nom ; à défaut l'équipe de la dernière pose
+    qui en porte une ; à défaut, une fois la pose FAITE seulement, celle de la
+    dernière intervention. Avant la pose, l'équipe d'une visite n'est pas une
+    équipe choisie pour poser : « équipe à choisir » reste dit partout."""
+    noms = {c.pk: _texte(equipe_de_pose(poses.get(c.pk))) for c in chantiers}
+    sans = [c for c in chantiers if noms[c.pk] is None]
+    ordre = Installation.STATUT_ORDER
+    pose_faite = ordre.index(Installation.Statut.INSTALLE)
+    avec = _avec_equipe(sans) if sans else {}
+    for c in sans:
+        retenues = [i for i in avec[c.pk] if i.type_intervention == 'pose']
+        statut = Installation.canonical_statut(c.statut)
+        if not retenues and statut in ordre and ordre.index(statut) >= pose_faite:
+            retenues = avec[c.pk]
+        if retenues:
+            noms[c.pk] = _texte(_plus_recente(retenues).equipe_ref.nom)
+    return noms
+
+
 def equipe_du_chantier(inst):
-    """ACHT1423 — LA définition de l'équipe de pose d'un chantier (carte de la
-    liste et entête de la fiche la lisent toutes deux) : l'équipe de
-    l'intervention de pose retenue par ``date_de_pose`` ; à défaut, de la
-    dernière intervention de pose portant une équipe ; à défaut, de la
-    dernière intervention (tout type) portant une équipe. Objet ``Equipe`` ou
-    ``None``. Lit les interventions préchargées (aucune requête de plus)."""
-    pose = intervention_de_pose(inst)
-    if pose is not None and pose.equipe_ref_id:
-        return pose.equipe_ref
-    avec = [i for i in inst.interventions.all()
-            if i.equipe_ref_id and not getattr(i, 'annulee', False)]
-    poses = [i for i in avec if i.type_intervention == 'pose']
-    retenues = poses or avec
-    return _plus_recente(retenues).equipe_ref if retenues else None
+    """Le nom de l'équipe d'UN chantier (``equipes_des_chantiers``)."""
+    return equipes_des_chantiers([inst], {inst.pk: intervention_de_pose(inst)})[inst.pk]
 
 
-def equipe_pose(inst):
-    """``{equipe_nom, date_debut, date_fin}`` de la pose planifiée, ``None``
-    tant que ni intervention de pose ni date de pose n'existe."""
-    debut = date_de_pose(inst)
-    equipe = equipe_du_chantier(inst)
-    nom = _texte(equipe.nom) if equipe is not None else None
+def equipe_pose(inst, periode=None):
+    """``{equipe_nom, date_debut, date_fin, commencee, jour, periode}`` de la pose,
+    ``None`` tant que ni intervention de pose ni date de pose n'existe. Pose
+    commencée (« En cours » avec un fait réel) : ``date_debut`` = son début
+    réel, jamais la prochaine journée ; sans fait réel, ``date_debut`` reste la
+    date prévue et ``commencee`` est faux. ``jour`` = ``{n, total}`` de la
+    carte (jours prévus), ``None`` sans pose aujourd'hui. Pose finie : premier
+    et dernier jour réels, dits par ``periode`` (``periode_pose``)."""
+    lue = periode or periode_de_pose(inst)
+    en_cours, debut = lue['en_cours'], lue['debut']
+    nom = equipe_du_chantier(inst)
     if debut is None and nom is None:
         return None
     return {'equipe_nom': nom, 'date_debut': _iso(debut),
-            'date_fin': _iso(fin_de_pose(inst, debut))}
+            'date_fin': _iso(lue['fin']), 'commencee': bool(en_cours.get('debut_pose')),
+            'jour': en_cours.get('pose_du_jour'), 'periode': lue['periode']}
 
 
 def _adresse(inst):
@@ -219,21 +383,38 @@ def _adresse(inst):
 
 
 def client_site(inst, user):
+    from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
     adresse = _adresse(inst)
     acces = ' · '.join(filter(None, [_texte(inst.acces_instructions),
                                      _texte(inst.horaires_acces)])) or None
     pii = bool(user is not None and getattr(user, 'can_view_client_pii', False))
-    tel = _texte(inst.contact_site_telephone) or _texte(getattr(inst.client, 'telephone', None))
-    from apps.crm.selectors import commercial_du_lead
-    suivi_par = commercial_du_lead(inst.company, inst.lead_id)
-    return {'nom': _nom_client(inst), 'suivi_par': suivi_par, 'adresse': adresse,
-            'acces': acces, 'telephone': tel if pii else None,
+    from .journee_terrain import telephone_servi_au_terrain  # ACHT1516
+    from .whatsapp_client import numero_du_chantier
+    tel = telephone_servi_au_terrain(inst, user, numero_du_chantier(inst))
+    suivi = _suivi(inst)
+    civilite = suivi['civilite']
+    conseiller = _conseiller(suivi['commercial'])
+    # P46-01 — l'opposition au contact, lue par le selector du CRM et servie
+    # à TOUS les profils : elle ne dépend d'aucun droit. Le numéro peut rester
+    # affiché au bureau ; ``peut_appeler`` seul autorise le geste.
+    joignable = peut_contacter(inst)
+    tel = tel if pii else None
+    return {'civilite': civilite, 'nom': _avec_civilite(inst, civilite),
+            'suivi_par': conseiller and conseiller['nom'],
+            'suivi_par_telephone': conseiller and conseiller['telephone'],
+            'adresse': adresse,
+            'acces': acces, 'telephone': tel,
+            'peut_appeler': joignable and tel is not None,
+            'motif': None if joignable else MOTIF_CONTACT_REFUSE,
             'itineraire_possible': bool(adresse or (
                 inst.gps_lat is not None and inst.gps_lng is not None))}
 
 
 def complements_detail(inst, user):
-    etapes, rang = frise(inst)
+    from apps.sav.selectors_chantier import tickets_du_chantier  # P47-05
+    periode = periode_de_pose(inst)
+    etapes, rang = frise(inst, periode)
     return {'entete': entete(inst), 'frise': etapes, 'etape_rang': rang,
-            'etape_total': len(etapes), 'equipe_pose': equipe_pose(inst),
-            'client_site': client_site(inst, user)}
+            'etape_total': len(etapes), 'equipe_pose': equipe_pose(inst, periode),
+            'client_site': client_site(inst, user),
+            'tickets_sav': tickets_du_chantier(inst, user)}

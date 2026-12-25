@@ -23,6 +23,11 @@
    "champ_lead": "inclinaison_deg",
    "code": "suppose_30_plein_sud",
    "message": "Production calculée à 20° plein sud (supposé) : l'inclinaison et l'orientation de la fiche ne sont pas prises en compte par ce calcul."
+  },
+  {
+   "champ_lead": "orientation",
+   "code": "suppose_orientation",
+   "message": "Orientation supposée plein sud : l'orientation de la fiche n'est pas prise en compte par ce calcul."
   }
  ],
  "champs_devis": {
@@ -3289,6 +3294,11 @@
      "champ_lead": "inclinaison_deg",
      "code": "suppose_30_plein_sud",
      "message": "Production calculée à 20° plein sud (supposé) : l'inclinaison et l'orientation de la fiche ne sont pas prises en compte par ce calcul."
+    },
+    {
+     "champ_lead": "orientation",
+     "code": "suppose_orientation",
+     "message": "Orientation supposée plein sud : l'orientation de la fiche n'est pas prise en compte par ce calcul."
     }
    ]
   },
@@ -3517,6 +3527,11 @@
     "champ_lead": "inclinaison_deg",
     "code": "suppose_30_plein_sud",
     "message": "Production calculée à 20° plein sud (supposé) : l'inclinaison et l'orientation de la fiche ne sont pas prises en compte par ce calcul."
+   },
+   {
+    "champ_lead": "orientation",
+    "code": "suppose_orientation",
+    "message": "Orientation supposée plein sud : l'orientation de la fiche n'est pas prise en compte par ce calcul."
    }
   ]
  },

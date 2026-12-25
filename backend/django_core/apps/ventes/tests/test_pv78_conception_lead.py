@@ -12,6 +12,8 @@ Run :
     DB_NAME=erp_ventes python manage.py test \
         apps.ventes.tests.test_pv78_conception_lead -v 2
 """
+import json
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
 
@@ -1181,3 +1183,92 @@ class PoseAuSolDonneLeCompteTests(*_fabriques_de_la_pose(), TestCase):
         self.assertEqual(set(_comptes(Devis.objects.get(pk=intact.pk)).values()), {408})
         for pk, photo in figes.items():
             self.assertEqual(_photo_devis(pk), photo)
+
+
+def _fabriques_des_brouillons():
+    from apps.ventes.tests import test_conception_lead as c
+    return (c._emprunt(c.BrouillonsSuiventLaConceptionTests, 'setUp', '_trois_devis', '_nouvelle_version'),
+            c._emprunt(c.MoteurUniqueTests, '_calculer'), *_bases_de_la_fiche())
+
+
+class UnSeulChiffreParValeurTests(*_fabriques_des_brouillons(), TestCase):
+    """Une même taille donne une même batterie, quel que soit le chemin de calcul ; un même écart entre un
+    devis et la conception est listé et écrit depuis la même source."""
+
+    def test_lot69_batterie_la_meme_a_taille_libre_ou_imposee(self):
+        """Lot 69 — 20 fiches : le calcul libre donne N panneaux ; N imposé (la pose enregistrée au
+        calepinage) garde la MÊME batterie et la même économie au dirham. Mutant « batterie de kWc/5
+        sur une taille imposée » : rouge."""
+        from apps.crm.models import Lead
+        from apps.stock.models import Produit
+
+        company, modele = self._residentiel(facture_hiver=Decimal('900'))
+        panneau = Produit.objects.get(company=company, nom='Panneau Jinko 550W').pk
+        capacites = set()
+        for i in range(20):
+            lead = Lead.objects.create(company=company, nom='F%d' % i, prenom='L', ville=modele.ville,
+                                       facture_hiver=Decimal(500 + 130 * i),
+                                       batterie_souhaitee='avec' if i % 2 else '')
+            libre = self._calculer(company, lead)
+            nombre = libre.valeurs['avec']['nb_panneaux']['valeur']
+            impose = self._calculer(company, lead, imposes={'nb_panneaux': nombre, 'panneau_produit_id': panneau})
+            lus = [(r.valeurs['avec']['nb_panneaux']['valeur'], r.blocs['etude_horaire']['batterie_kwh_utile'],
+                    round(r.valeurs['avec']['economies_annuelles']['valeur'])) for r in (libre, impose)]
+            with self.subTest(facture=lead.facture_hiver):
+                self.assertEqual(lus[1], lus[0])
+            capacites.add(lus[0][1])
+        self.assertEqual(capacites, {5.0, 10.0})  # la gamme de fiches traverse les deux capacités
+
+    def test_lot69_une_batterie_qui_change_est_dite_avec_sa_taille(self):
+        """Lot 69 — la batterie d'une conception change parce que la taille imposée change : la phrase du
+        recalcul dit l'ancienne et la nouvelle, le motif d'abord ; même batterie, rien n'est ajouté."""
+        from apps.stock.models import Produit
+        from apps.ventes.tests.test_conception_lead import _declencheur
+
+        company, lead = self._residentiel(facture_hiver=Decimal('1800'))
+        panneau = Produit.objects.get(company=company, nom='Panneau Jinko 550W').pk
+
+        def ranger(nombre):
+            return self._relancer(lead, company, _declencheur('pose_enregistree'),
+                                  imposes={'nb_panneaux': nombre, 'panneau_produit_id': panneau}).conception
+
+        versions = [ranger(n) for n in (6, 7, 16)]
+        utiles = [v.blocs['etude_horaire']['batterie_kwh_utile'] for v in versions]
+        self.assertEqual(utiles, [5.0, 5.0, 10.0])
+        self.assertNotIn('Batterie', versions[1].declencheur['raison'])
+        self.assertTrue(versions[2].declencheur['raison'].endswith(
+            ' ; Batterie 5 kWh utiles pour 7 panneaux → 10 kWh utiles pour 16 panneaux'),
+            versions[2].declencheur['raison'])
+        self.assertIn(' : pose enregistrée sur le calepinage', versions[2].declencheur['raison'])
+
+    def test_lot69_brouillon_du_generateur_son_ecart_est_liste_et_mis_a_jour_propose(self):
+        """AGEN12 (lot 69) — un brouillon né du générateur (aucune conception ne l'a fait naître), porté à la
+        main à une autre taille : ``ecart_devis`` liste chaque option qui diffère, avec les nombres que cite
+        la phrase du retour sur investissement ; « Mettre à jour » est proposé, puis ne l'est plus. Intact :
+        l'écart est listé, sans bandeau."""
+        from apps.ventes.selectors import conception_courante
+        from apps.ventes.tests.test_conception_lead import URL_CONCEPTION, URL_MISE_A_JOUR
+
+        company, lead, user, intact, retouche, envoye = self._trois_devis()
+        Devis.objects.filter(pk=envoye.pk).delete()
+        Devis.objects.filter(pk__in=(intact.pk, retouche.pk)).update(conception_source=None)
+        for devis in (intact, retouche):  # une ligne de panneaux par option
+            devis.lignes.filter(designation__icontains='panneau').update(quantite=12)
+        self._nouvelle_version(company, lead)
+        lue = self._api(user).get(URL_CONCEPTION % lead.pk).json()
+        cibles = {option: valeurs['nb_panneaux']['valeur'] for option, valeurs in lue['valeurs'].items()}
+        self.assertNotIn(12, cibles.values())
+        self.assertEqual(
+            {(e['devis_ref'], e['option'], e['devis'], e['conception'], e['mise_a_jour_proposee'])
+             for e in lue['ecart_devis'] if e['valeur'] == 'nb_panneaux'},
+            {(d.reference, option, 12, cible, d.pk == retouche.pk)
+             for d in (intact, retouche) for option, cible in cibles.items()})
+        self.assertEqual([b['devis'] for b in lue['brouillons_a_mettre_a_jour']], [retouche.pk])
+        texte = json.dumps(lue, ensure_ascii=False)
+        for cible in cibles.values():
+            self.assertIn('porte 12 panneaux, la conception %d' % cible, texte)
+
+        self.assertEqual(self._api(user).post(URL_MISE_A_JOUR % retouche.pk).status_code, 200)
+        apres = conception_courante(company, lead.pk)
+        self.assertEqual(apres['brouillons_a_mettre_a_jour'], [])
+        self.assertFalse(any(e['mise_a_jour_proposee'] for e in apres['ecart_devis']))

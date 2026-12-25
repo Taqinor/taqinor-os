@@ -91,6 +91,99 @@ class ChiffrerConceptionTest(SimpleTestCase):
         self.assertEqual(bloc['economie_annee1_mad']['option'], 'avec_batterie')
         self.assertEqual(bloc['production_annuelle_kwh']['source'], cc.SOURCE_VILLE)
 
+    def test_p08_1_le_plan_de_la_conception_ville_est_servi(self):
+        """P08-1 — une production « ville » résidentielle dit sur quel plan l'étude l'a calculée
+        (inclinaison RANGÉE, plein sud = 180° boussole) ; l'atelier la compare à la pose. Lecture seule."""
+        conception = _conception(sur_la_pose=False)
+        conception['blocs'] = {'etude_horaire': {'inclinaison_deg': 30}}
+        bloc, noyaux = self._chiffrer(conception)
+        self.assertEqual(bloc['plan_conception'], {'inclinaison_deg': 30, 'azimut_deg': 180})
+        self.assertEqual(bloc['plan_conception'].keys(), CONTRAT['exemple_ville']['plan_conception'].keys())
+        self.assertEqual([n.call_count for n in noyaux], [0, 0, 0])
+        # la pose réelle, ou une étude sans inclinaison rangée : rien n'est affirmé
+        sur_la_pose = dict(_conception(), blocs=conception['blocs'])
+        self.assertIsNone(self._chiffrer(sur_la_pose)[0]['plan_conception'])
+        self.assertIsNone(self._chiffrer(_conception(sur_la_pose=False))[0]['plan_conception'])
+
+    def _plan_servi(self, marche, blocs, *, option='sans', source='moteur'):
+        conception = _conception(marche=marche, option=option, sur_la_pose=False)
+        conception['valeurs'][option]['production_annuelle']['source'] = source
+        conception['blocs'] = blocs
+        return self._chiffrer(conception)[0]['plan_conception']
+
+    def test_p08_1_le_plan_reellement_calcule_est_servi_en_residentiel(self):
+        """P08-1 — le plan est celui que le calcul a lu : la pose dessinée (liste si plusieurs
+        pans), le plan par défaut (inclinaison de la fiche comprise), sinon la ville ; rien
+        d'inventé sur une base qui ne dit pas son plan."""
+        from apps.ventes.horaire.base import bloc_base_production
+        from apps.ventes.horaire.productible_pose import base_depuis_servi
+
+        def bloc(base):
+            return {'etude_horaire': {'inclinaison_deg': 20, 'base_production': base}}
+
+        dessinee = {'source': 'pose_dessinee', 'plans': [
+            {'angle_deg': 10.0, 'aspect_deg': -90.0, 'part': 0.5},
+            {'angle_deg': 10.0, 'aspect_deg': 90.0, 'part': 0.5}]}
+        self.assertEqual(self._plan_servi('residentiel', bloc(dessinee)), [
+            {'inclinaison_deg': 10.0, 'azimut_deg': 90.0}, {'inclinaison_deg': 10.0, 'azimut_deg': 270.0}])
+        # du productible servi par le plan par défaut jusqu'au bloc horaire rangé : le plan voyage
+        servi = {'source': 'plan_par_defaut', 'kwh_kwc_annuel': 1500.0, 'kwh_kwc_mensuel': [125.0] * 12,
+                 'pertes_et_ombrage_inclus': True, 'plan_pose': {'inclinaison_deg': 32.0, 'azimut_deg': 180.0}}
+        rangee = bloc_base_production(base_depuis_servi(servi)[0])
+        self.assertEqual(self._plan_servi('residentiel', bloc(rangee), source='plan_par_defaut'),
+                         {'inclinaison_deg': 32.0, 'azimut_deg': 180.0})
+        # une base ancienne sans son plan : rien n'est affirmé
+        self.assertIsNone(self._plan_servi('residentiel', bloc({'source': 'plan_par_defaut'}),
+                                           source='plan_par_defaut'))
+
+    def test_p08_1_le_plan_reellement_calcule_est_servi_en_commercial_et_industriel(self):
+        """P08-1 — C&I : la série 8 760 h dit son plan (ou ses pans), le repli en journées
+        moyennes est plein sud à l'angle des tables, la pose rasante de l'option « avec » est la
+        sienne ; agricole : rien."""
+        from apps.ventes.moteur_ci.production import METHODE_8760, METHODE_JOURNEES_MOYENNES
+
+        def production(methode=METHODE_8760, **cles):
+            return dict({'source': 'pvgis', 'methode_autoconso': methode, 'inclinaison_deg': 15.0,
+                         'azimut_deg': 45.0, 'inclinaison_supposee_deg': 20.0}, **cles)
+
+        pans = [{'angle_deg': 10.0, 'aspect_deg': -90.0, 'part': 0.5},
+                {'angle_deg': 10.0, 'aspect_deg': 90.0, 'part': 0.5}]
+        plan_defaut = {'source': 'calepinage', 'plan_pose': {'inclinaison_deg': 32.0, 'azimut_deg': 180.0}}
+        for marche in ('commercial', 'industriel'):
+            with self.subTest(marche=marche):
+                def servi(bloc, **kw):
+                    return self._plan_servi(marche, {'etude_ci': {'production': bloc}}, **kw)
+
+                self.assertEqual(servi(production()), {'inclinaison_deg': 15.0, 'azimut_deg': 225.0})
+                self.assertEqual(servi(production(azimut_deg=None, plans=pans)), [
+                    {'inclinaison_deg': 10.0, 'azimut_deg': 90.0}, {'inclinaison_deg': 10.0, 'azimut_deg': 270.0}])
+                self.assertIsNone(servi(production(azimut_deg=None)))
+                self.assertEqual(servi(production(METHODE_JOURNEES_MOYENNES)),
+                                 {'inclinaison_deg': 20.0, 'azimut_deg': 180.0})
+                self.assertEqual(servi(plan_defaut, source='plan_par_defaut'),
+                                 {'inclinaison_deg': 32.0, 'azimut_deg': 180.0})
+                rasante = self._plan_servi(marche, {
+                    'etude_ci': {'production': production(), 'option_avec': {'inclinaison_retenue_deg': 10.0}},
+                    'production_figee_rasante': production(inclinaison_deg=10.0, azimut_deg=0.0)}, option='avec')
+                self.assertEqual(rasante, {'inclinaison_deg': 10.0, 'azimut_deg': 180.0})
+        self.assertIsNone(self._plan_servi('agricole', {'etude_ci': {'production': production()}}))
+
+    def test_p08_1_la_production_ci_range_ses_pans(self):
+        """P08-1 — une étude C&I sur plusieurs pans les range (aucun azimut unique) ; sur la base
+        du plan par défaut, elle range le plan de cette base."""
+        from apps.parametres.pvgis_profils import SAISONS
+        from apps.ventes.moteur_ci.production import HEURES_AN, bloc_production_ci
+
+        pans = [{'angle_deg': 10.0, 'aspect_deg': a, 'part': 0.5} for a in (-90.0, 90.0)]
+        communs = {'productible_mensuel': [120.0] * 12, 'derate': 1.0, 'coordonnees_figees': None,
+                   'formes_saison': {s: [1 / 24] * 24 for s in SAISONS}}
+        plan = {'angle_deg': 10.0, 'aspect_deg': None, 'montage': 'free', 'source_angle': 'x', 'plans': pans}
+        serie = {'kwh_kwc': [0.1] * HEURES_AN, 'annees': []}
+        self.assertEqual(bloc_production_ci(serie=serie, plan=plan, **communs)[0]['plans'], pans)
+        plan_pose = {'inclinaison_deg': 32.0, 'azimut_deg': 180.0}
+        calepinage = {'id': 'plan_par_defaut', 'kwh_kwc_mensuel': [125.0] * 12, 'plan_pose': plan_pose}
+        self.assertEqual(bloc_production_ci(calepinage=calepinage, **communs)[0]['plan_pose'], plan_pose)
+
     def test_adev155_production_du_plan_par_defaut_jamais_dite_de_la_ville(self):
         """ADEV155 (niveau 15) — la conception rangée d'un lead sans toit tracé reste servie quand
         un calepinage SANS pose est ouvert (empreinte inchangée : ``calepinage_du_lead`` ne pose
@@ -433,3 +526,49 @@ class R27FactureCorrigeeApresLaSimulationTest(
         for o in options:
             self.assertIn('%s MAD par an, contre %s' % (_mad(apres[o]), _mad(avant[o])), notes[0])
         self.assertIn('lignes, onduleur et total du devis inchangés', notes[0])
+
+
+class VilleSansLeadTests(_tcl._emprunt(_tcl.FigeageDevisAutoTests, 'setUp', '_patcher', '_utilisateur',
+                                       '_residentiel', '_ci', '_agricole', '_fiches_residentielles',
+                                       '_site_isole', '_structures', '_fiches_ci', '_cas'),
+                         _tcl._emprunt(_tcl.ServirConceptionTests, '_api', '_autre_societe'), TestCase):
+    """R11-20 — l'aperçu d'un devis sans lead."""
+
+    def test_apercu_sans_lead_la_ville_vient_du_client_ou_du_champ_ville(self):
+        """R11-20 — sans lead, la ville est celle du client choisi (adresse) ; sans
+        elle, le refus nomme le champ « Ville » du devis et sert la liste des
+        villes du moteur ; la ville saisie chiffre. Jamais le client d'une autre
+        société."""
+        from apps.crm.models import Client
+        from apps.parametres.pvgis_profils import ancre_de_reference
+
+        company, _lead = self._cas('res_facture_dirhams')
+        _tcl._reglages_de_la_societe(company)
+        api = self._api(self._utilisateur(company))
+        base = {'type_installation': 'residentiel', 'facture_hiver': 1800}
+
+        situe = Client.objects.create(company=company, nom='Client situe', adresse='12 rue X, Casablanca')
+        reponse = api.post(_tcl.URL_APERCU, {'client': situe.pk, 'entrees': base}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        self.assertEqual(reponse.json()['etat'], 'complet')
+
+        muet = Client.objects.create(company=company, nom='Client sans ville')
+        refus = api.post(_tcl.URL_APERCU, {'client': muet.pk, 'entrees': base}, format='json')
+        self.assertEqual(refus.status_code, 200, refus.content[:300])
+        dit = refus.json()['refus']
+        self.assertEqual(dit['champ'], 'ville')
+        self.assertIn('champ « Ville » du devis', dit['message'])
+        self.assertNotIn('du lead', dit['message'])
+        villes = dit['villes']
+        self.assertIn('Casablanca', villes)
+        self.assertEqual([v for v in villes if ancre_de_reference(v) is None], [])
+
+        saisie = api.post(_tcl.URL_APERCU, {'client': muet.pk, 'entrees': dict(base, ville='Casablanca')},
+                          format='json')
+        self.assertEqual(saisie.status_code, 200, saisie.content[:300])
+        self.assertEqual(saisie.json()['valeurs'], reponse.json()['valeurs'])
+
+        _autre, lead_b = self._autre_societe()
+        etranger = Client.objects.create(company=lead_b.company, nom='Ailleurs', adresse='Casablanca')
+        self.assertEqual(api.post(_tcl.URL_APERCU, {'client': etranger.pk, 'entrees': base},
+                                  format='json').status_code, 404)
