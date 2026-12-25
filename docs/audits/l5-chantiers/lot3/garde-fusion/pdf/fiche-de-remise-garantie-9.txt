@@ -1,0 +1,48 @@
+TAQINOR Démo                                                                       Fiche de remise / garantie
+
+ ÉMETTEUR                                                                                          Chantier CHT-202612-0008
+                                                                                                                       Le 25/12/2026
+TAQINOR Démo
+ 12 Boulevard Zerktouni, Casablanca                                                                                             DESTINATAIRE
+ +212 5 22 00 00 00 · demo@taqinor.local
+                                                                                                           Chraibi Omar
+                                                                                               Villa Chraibi, Souissi, Rabat
+
+                                                                                                            +212600000706
+                                                                                                  chraibi@example.invalid
+
+Fiche de remise & garantie après-vente
+
+Nous vous remettons votre installation photovoltaïque, mise en service et contrôlée. Ce document récapitule votre
+système, les garanties applicables et les bonnes pratiques d'exploitation.
+
+Puissance installée                                                                      8.10 kWc
+Type                                                                                 Résidentiel
+Site                                                Villa Chraibi, Souissi, Rabat, Rabat
+
+ÉQUIPEMENTS INSTALLÉS & GARANTIES         QTÉ       GARANTIE
+
+  DÉSIGNATION                                14.00  Garantie selon conditions constructeur.
+                                              1.00  Garantie selon conditions constructeur.
+  Panneau mono 550W                           1.00  Garantie selon conditions constructeur.
+  Onduleur hybride 5kW                       14.00  Garantie selon conditions constructeur.
+  Kit fixation toiture                        1.00  Garantie selon conditions constructeur.
+  Structures acier                            1.00  Garantie selon conditions constructeur.
+  Tableau De Protection AC/DC
+  Installation et mise en service
+
+EXPLOITATION & ENTRETIEN
+  • Vérifiez chaque mois que les modules ne sont pas ombragés ni encrassés (poussière, feuilles, fientes).
+  • Nettoyez les panneaux à l'eau claire avec une raclette douce, tôt le matin ou en fin de journée — jamais sur verre chaud en plein soleil.
+  • Surveillez la production via l'onduleur / l'application : signalez toute baisse anormale.
+  • Ne couvrez jamais les grilles de ventilation de l'onduleur ; gardez le local technique propre et sec.
+  • Faites contrôler l'installation par un technicien qualifié au moins une fois par an (serrages, protections, mise à la terre).
+  • En cas d'anomalie (coupure, fumée, odeur, bruit), coupez au sectionneur et contactez le service après-vente.
+
+Remis au client le 25/12/2026                                                                TAQINOR Démo
+
+Signature du client                                                                          Le technicien responsable
+
+TAQINOR Démo                              demo@taqinor.local · +212 5 22 00 00 00
+                                            TAQINOR Démo
+

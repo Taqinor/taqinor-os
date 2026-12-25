@@ -127,7 +127,16 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
                  or not pv_reception_signe(installation)))
         # P410-04 — la permission même de ``lever_reserve`` : l'écran n'offre
         # « Lever » qu'à qui le serveur l'acceptera.
-        peut_lever = IsResponsableOrAdmin().has_permission(request, self)
+        # Jugée comme une ÉCRITURE : la lecture en cours (GET) passerait la
+        # permission pour tout compte qui lit le module.
+        from types import SimpleNamespace
+        ecriture = SimpleNamespace(user=request.user, method='POST')
+        # Les DEUX gardes de la route (``get_permissions`` : palier + grille).
+        from apps.roles.permissions import DroitDeLaGrille
+        peut_lever = (
+            IsResponsableOrAdmin().has_permission(ecriture, self)
+            and DroitDeLaGrille('installation_gerer')().has_permission(
+                ecriture, self))
         return Response({**reception_du_chantier(installation),
                          'peut_retirer_reserve': bool(peut_retirer),
                          'peut_lever_reserve': bool(peut_lever)})
