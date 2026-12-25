@@ -2317,3 +2317,32 @@ Toutes ont avancé depuis (têtes vues au 25/12 01:30 : `0260d7537d`, `7a6533b1e
 - **Piège de fusion prouvé** : dans le conflit d'`ecritureConception.js`, garder la version de 86 rend la relecture des variantes inopérante (2 échecs / 48 : variante écrite, réponse perdue, dite non enregistrée) ; garder celle de la branche casse ACAL317. Remède : garder la fonction dans l'atelier et y mettre la relecture. *(C'est le conflit que `cloud-banc86` a résolu « version de 86 » pour `cloud-banc84` — à revérifier par la relecture en cours.)*
 - Fichier interdit : `composition.py` +6/−2 (le transport suit la ville du lead, venu de `cloud6b`). 31 fichiers `.zip` / `.pdf.tmp` (23,9 Mo) sous `docs/audits/acceptation`.
 - Bon : aucun échec réel dit succès trouvé à la lecture ; rien n'est renvoyé tout seul. Fenêtre étroite sur « Passer outre » : deux dérogations rangées si la première écriture aboutit après le « Réessayez » (lu, non joué).
+
+## CI Django complète + relecture adverse (Opus) de `lot69/cloud-banc85` @ `ff0c5c8d1c` — **0 rouge apporté par le banc, 6 hérités de l'assemblage 85, 0 hérité de `main`, 1 propre au banc** (branche sans objet depuis 86, mais ses constats valent pour 86)
+
+| Commande | rc | Comptes |
+|---|---|---|
+| Django fragments 1 / 2 / 3 / 5 | 0 | 7 388 / 7 464 / 7 272 / 7 073 |
+| fragment 0 | 1 | 7 363, 3 échecs |
+| fragment 4 | 1 | 994, 1 échec |
+| fragment 6 | 1 | 7 829, 1 erreur |
+| fragment 7 | 1 | 7 767, 1 échec |
+| OpenAPI `--strict`, settings-prod, `lint-imports` (22), `makemigrations`, garde-rendu, 10 gardes racine | 0 | |
+| `check_seuils_electriques` | 1 | 2 constantes |
+
+**Total Django : 53 150 tests, 6 rouges** (hors `pdf` et `slow`), chacun rejoué sur 85 (`f78e8e23f9`) et sur `main` (`235d6c3b2a`) :
+1. 3 goldens `ci_fiches_completes` de `test_conception_lead` — hérités de 85, verts sur `main` ; **verts sur `cloud-banc86`**.
+2. `test_pvcompat_verdicts…test_mettre_a_jour_le_brouillon_relit_la_pose_du_calepinage` — hérité de 85, vert sur `main` : `cable_dc.py:83` lit `devis.statut` (venu de `7bed1151c0`), absent de la doublure du test. **Encore rouge sur 86.**
+3. `test_services_surface…test_la_surface_publique_est_exacte` — hérité, vert sur `main` : `lecture_sans_relance` et `relance_permise` (`7b3e214383`) non déclarés. **Encore rouge sur 86.**
+4. `check_seuils_electriques` — `tensions_dc.py:20,26`, fichier absent de `main`. **Encore rouge sur 86** ; décision du fondateur.
+5. Propre au banc : `test_split_devis_solar…test_empreintes_html_identiques` (mêmes empreintes sur la branche, 85 et `main`).
+
+→ **Les deux rouges de 86 que je devais qualifier sont donc APPORTÉS PAR LE LOT 69, pas hérités de `main`.** Lane du banc lancée sur `cloud-banc86` pour 2 et 3.
+
+**Relecture adverse des corrections du banc** (ne vaut que si ce code revient : `plan_taille.py` n'est pas dans 86)
+- `e5c98a8466` `poser_quantite` : bon, mêmes valeurs écrites (arbre syntaxique comparé), même forme que `main` ; **limite prouvée par mutation** : tout futur appel à `poser_quantite` est invisible au garde. Sa docstring est fausse pour `plan_taille.batteries()` (écrase une quantité de batterie tapée à la main, comme `main`).
+- `ff0c5c8d1c` annotation `parametres-requete` : vraie aujourd'hui, mais rend ce point aveugle ; **variante plus sûre testée, sans annotation** : `(id, corps, config) => api.patch(pivot(id), corps, config)`.
+- Empreinte 8 : une valeur figée réécrite, cause unique une ligne de `planche.py` venue de `main` ; 61 plans / 272 obstacles identiques.
+- Les autres commits et les 3 fusions : bons, aucune intention perdue.
+
+Non joué (arrêté à ma demande) : vitest `frontend` et `web`, `node --test`, eslint, builds.
