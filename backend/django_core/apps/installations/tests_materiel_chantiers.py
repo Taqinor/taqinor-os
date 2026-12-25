@@ -502,7 +502,8 @@ class MaterielChantiersTests(TestCase):
             self.assertEqual(du_lot['resume'], {k: seul['resume'][k] for k in du_lot['resume']})
             self.assertEqual(materiel_chantiers._livraison(du_lot['bons_commande']),
                              materiel_chantiers._livraison(seul['bons_commande']))
-        self.assertEqual(lot[apres.pk]['lignes'][1]['fournisseur_nom'], 'Moins cher')
+        proposes = {li['produit_id']: li['fournisseur_nom'] for li in lot[apres.pk]['lignes']}
+        self.assertEqual(proposes, {self.coffret.id: 'Moins cher', self.cable.id: None})
         self.assertEqual([li['deja_sorti'] for li in lot[revenu.pk]['lignes']], [0, 1])
         poses = {c.pk: Intervention.objects.create(
             company=self.company, installation=c, type_intervention='pose',
