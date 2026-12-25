@@ -21,7 +21,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020';
 import { racineDepot } from './harnaisAtelier';
-import { poseLibreEnregistree } from './freeMode';
+import { freeGeomFrom, poseLibreEnregistree } from './freeMode';
+import { hardViolationsFor, panelCornersFor, toUV } from '../../lib/freeLayout'; // ACAL2032
+import type { Obstacle } from '../../lib/obstacles';
+import type { LayoutPlan } from './types';
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
 import { FakeMap, fakeMaps, loadTool, setBill, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
 
@@ -377,6 +380,19 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     return enregistrer(api);
   };
 
+  /** Les fautes DURES de la pose enregistrée d'un pan (module par défaut 2,384 × 1,303 m, en portrait). */
+  const fautes = (zone: Record<string, unknown>) => {
+    const geo = zone.geometry as { azimuthDeg: number; tiltDeg: number; origin: [number, number]; panels: { cx: number; cy: number }[] };
+    const [oLng, oLat] = geo.origin, k = 111320, kx = k * Math.cos((oLat * Math.PI) / 180);
+    const ringENU = (zone.vertices as [number, number][]).map(([lng, lat]) => [(lng - oLng) * kx, (lat - oLat) * k]);
+    const profondeur = 2.384 * Math.cos((geo.tiltDeg * Math.PI) / 180);
+    const plan = { grid: { rowWidthM: 1.303, footprintPerPanelM2: 1.303 * profondeur }, tiltDeg: geo.tiltDeg, pack: { azimuthDeg: geo.azimuthDeg, origin: geo.origin, ringENU } };
+    const g = freeGeomFrom(plan as unknown as LayoutPlan, zone.obstacles as Obstacle[])!;
+    const ringUV = g.ringENU.map(([x, y]) => toUV(g, x, y));
+    const coins = geo.panels.map((p) => panelCornersFor(g, p));
+    return coins.flatMap((c, i) => hardViolationsFor(g, ringUV, c, coins.filter((_, j) => j !== i), []));
+  };
+
   it('toit plat 9 × 7 m, besoin 20, placement libre : rouvert puis relu sous un horizon, le document reste le même', async () => {
     const enregistre = await poserEnLibre();
     const g = enregistre.zones[0].geometry;
@@ -399,6 +415,7 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     const coin = (dx: number, dy: number) => [oLng + (cx + dx) / (k * Math.cos((oLat * Math.PI) / 180)), oLat + (cy + dy) / k] as [number, number];
     api.ajouterObstacleDepuisContour([coin(-0.2, -0.2), coin(0.2, -0.2), coin(0.2, 0.2), coin(-0.2, 0.2)], 'chimney');
     expect(enregistrer(api).zones[0].geometry).toMatchObject({ family: 'south', azimuthDeg: 180, mode: 'free' });
+    expect(fautes(enregistrer(api).zones[0]).filter((v) => v !== 'outline')).toEqual([]);
     // Un document d'avant sans famille ni azimut : relus de ses panneaux, jamais d'un défaut.
     expect(poseLibreEnregistree({ ...g, mode: 'free', family: undefined, azimuthDeg: undefined }, 'z1')).toMatchObject({ family: 'south', azimuthDeg: 180 });
   });
