@@ -46,21 +46,10 @@ def _servir(piece):
 
 def _servir_image(piece_id, chantier):
     """La pièce ``piece_id`` si c'est une IMAGE de ce chantier ou d'une de ses
-    interventions ; 404 sinon. Une réserve peut désigner n'importe quelle pièce
-    de la société : cette route n'en sert pas une que la fiche ne porte pas
-    (document d'un autre dossier, son d'un mémo réservé)."""
-    from django.contrib.contenttypes.models import ContentType
-    from django.db.models import Q
-
-    from apps.records.models import Attachment
-
-    from ..models import Installation, Intervention
-    types = ContentType.objects.get_for_models(Installation, Intervention)
-    return _servir(Attachment.objects.filter(
-        Q(content_type=types[Installation], object_id=chantier.pk)
-        | Q(content_type=types[Intervention],
-            object_id__in=chantier.interventions.values('pk')),
-        pk=piece_id, company_id=chantier.company_id, mime__startswith='image/').first())
+    interventions ; 404 sinon. D'anciennes réserves peuvent désigner une autre
+    pièce de la société : cette route n'en sert pas une que la fiche ne porte
+    pas (document d'un autre dossier, son d'un mémo réservé)."""
+    return _servir(field_services.images_du_chantier(chantier).filter(pk=piece_id).first())
 
 
 class _ReserveDuChantierLue(ReserveDuChantierMixin):

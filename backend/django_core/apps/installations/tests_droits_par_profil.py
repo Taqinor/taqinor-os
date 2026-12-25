@@ -141,6 +141,51 @@ class ReservesEtMemosTests(SimpleTestCase):
                 self.assertIs(champ.to_representation(memo), attendu)
                 route.assert_called_once_with(requete.parser_context['view'], 'supprimer_memo', requete.user)
 
+    def _joindre_en_creant(self, piece, reservee=False):
+        """``ajouter-reserve`` avec une photo ; ``piece`` : ce que rend la
+        recherche parmi les images du chantier (``None`` : pas une des siennes)."""
+        import contextlib
+        from types import SimpleNamespace as N
+        from apps.installations.views import intervention as vues
+        vue = vues.InterventionViewSet()
+        vue.get_object = lambda: N(
+            pk=3, id=3, company=None, installation=N(pk=1), voice_memos=mock.Mock(), reserves=mock.Mock())
+        images = mock.MagicMock()
+        images.filter.return_value.first.return_value = piece
+        with mock.patch('apps.installations.field_services.images_du_chantier', create=True,
+                        return_value=images), mock.patch(
+                'apps.records.models.Attachment.objects'), mock.patch(
+                'authentication.models.CustomUser.objects'), mock.patch(
+                'django.db.transaction.atomic', contextlib.nullcontext), mock.patch.object(
+                vues, 'field_sync', mock.Mock(
+                    FieldOpError=RuntimeError, rejeu_op_en_ligne=mock.Mock(return_value=None))), mock.patch(
+                'core.texte_libre.reserve', return_value=reservee), mock.patch.object(
+                vues, 'ReserveSerializer', return_value=N(data={})), mock.patch.object(
+                vues.Reserve.objects, 'create') as cree:
+            try:
+                reponse = vue.ajouter_reserve(self._requete(description='Rayure', photo=51), pk=3)
+            except Exception as refus:   # le refus est ce que le test regarde
+                return refus, cree
+        return reponse, cree
+
+    def test_une_photo_d_un_autre_dossier_ne_se_joint_pas(self):
+        refus, cree = self._joindre_en_creant(None)
+        self.assertEqual(refus.status_code, 409, refus)
+        self.assertEqual(str(refus.detail['detail']), 'Photo introuvable sur ce chantier.')
+        cree.assert_not_called()
+
+    def test_une_photo_reservee_au_bureau_ne_se_joint_pas(self):
+        from types import SimpleNamespace as N
+        piece = N(pk=51, annotation=N(caption='Refacturé 900 DH'))
+        refus, cree = self._joindre_en_creant(piece, reservee=True)
+        self.assertEqual(refus.status_code, 403, refus)
+        self.assertEqual(refus.detail['code'], 'droit_manquant')
+        self.assertIn('joindre à une réserve', str(refus.detail['detail']))
+        cree.assert_not_called()
+        reponse, cree = self._joindre_en_creant(piece)
+        self.assertEqual(reponse.status_code, 201)
+        self.assertIs(cree.call_args.kwargs['photo'], piece)
+
 
 class RoutesSoeursParProfilTests(TestCase):
     JOUR = datetime.date.today() + datetime.timedelta(days=12)

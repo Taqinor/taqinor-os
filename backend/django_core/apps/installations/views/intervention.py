@@ -1735,7 +1735,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
 
     @oa.extend_schema(
         request=oa.AjouterReserveRequete,  # ERR-ENF11 : déclaration = validation
-        responses={200: ReserveSerializer, 201: ReserveSerializer},
+        responses={200: ReserveSerializer, 201: ReserveSerializer, 403: oa.OBJ, 409: oa.OBJ},
     )
     @action(detail=True, methods=['post'], url_path='ajouter-reserve',
             permission_classes=[IsResponsableOrAdmin])
@@ -1763,11 +1763,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 data['replayed'] = True
                 return Response(data, status=status.HTTP_200_OK)
         from authentication.models import CustomUser
-        from apps.records.models import Attachment
         assignee = CustomUser.objects.filter(
             id=corps.get('assignee'), company=company).first()
-        photo = Attachment.objects.filter(
-            id=corps.get('photo'), company=company).first()
+        photo = intervention_liens.photo_de_la_reserve(interv, corps.get('photo'), request.user)
         memo = interv.voice_memos.filter(id=corps.get('memo')).first()
         from django.db import IntegrityError, transaction
         try:

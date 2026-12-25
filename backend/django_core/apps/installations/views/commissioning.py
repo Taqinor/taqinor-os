@@ -384,6 +384,7 @@ class PhotoReserveView(ReserveDuChantierMixin, APIView):
         from apps.records.serializers import resolve_target
         from .. import activity
         from ..selectors_recette import ligne_reserve
+        from .intervention_liens import photo_a_joindre
         chantier = self._chantier(request, pk)
         photo_id = oa.corps_valide(PhotoReserveRequete, request)['photo']
         ct, _obj = resolve_target('installations.installation', chantier.id, chantier.company)
@@ -391,12 +392,9 @@ class PhotoReserveView(ReserveDuChantierMixin, APIView):
             reserve = self._reserve_verrouillee(chantier, rid)
             if getattr(reserve, 'retiree_le', None):  # champ du lot srv-terrain
                 raise ConflitEtat({'detail': 'Réserve retirée : elle ne reçoit plus de photo.'})
-            photo = Attachment.objects.filter(
-                pk=photo_id, company=chantier.company, content_type=ct,
-                object_id=chantier.id, mime__startswith='image/').first()
-            if photo is None:
-                raise ConflitEtat({'detail': 'Photo introuvable sur ce chantier.'})
-            reserve.photo = photo
+            reserve.photo = photo_a_joindre(Attachment.objects.filter(
+                company=chantier.company, content_type=ct,
+                object_id=chantier.id, mime__startswith='image/'), photo_id, request.user)
             reserve.save(update_fields=['photo', 'date_modification'])
             activity.log_note(chantier, request.user,
                               f'Photo jointe à la réserve : {reserve.description}')

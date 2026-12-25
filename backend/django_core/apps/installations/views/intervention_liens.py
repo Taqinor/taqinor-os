@@ -343,6 +343,38 @@ def refus_photo(piece, memos, user):
     return None
 
 
+MESSAGE_PHOTO_RESERVEE_A_JOINDRE = (
+    "La légende de cette photo contient un montant réservé au bureau : vous ne "
+    "pouvez pas la joindre à une réserve. Demandez au bureau de la joindre.")
+
+
+def photo_a_joindre(photos, pk, user):
+    """La photo ``pk`` à joindre à une réserve, prise dans ``photos`` (celles
+    que le chantier porte) : ailleurs, 409 en clair ; légende réservée pour ce
+    compte, 403. Lu par l'intervention (``ajouter-reserve``) ET par la fiche du
+    chantier (``reserves/<id>/photo/``)."""
+    from core import texte_libre
+    from core.conflit_etat import ConflitEtat
+    piece = photos.filter(pk=pk).first()
+    if piece is None:
+        raise ConflitEtat({'detail': 'Photo introuvable sur ce chantier.'})
+    if texte_libre.reserve(getattr(piece, 'annotation', None), 'caption', user):
+        raise PermissionDenied(refus_de_role(MESSAGE_PHOTO_RESERVEE_A_JOINDRE))
+    return piece
+
+
+def photo_de_la_reserve(interv, pk, user):
+    """La photo donnée à la création d'une réserve de l'intervention (``None`` :
+    aucune) : une image de son chantier, ou d'elle seule sans chantier."""
+    from .. import field_services
+    if pk is None:
+        return None
+    photos = (field_services.images_du_chantier(interv.installation)
+              if interv.installation is not None else
+              field_services.intervention_photos(interv).filter(mime__startswith='image/'))
+    return photo_a_joindre(photos, pk, user)
+
+
 def refus_serie(serie, user):
     """LE verdict de la corbeille d'un relevé de n° de série : l'exception à
     lever, ou ``None``. Déjà au parc : supprimable par personne (409, ACHT37) ;

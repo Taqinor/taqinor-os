@@ -682,6 +682,48 @@ class AutresLecteursTests(_Socle, TestCase):
         self._verdicts(self.resp, 'supprimer-serial', 'serial', {reserve: 204, au_parc: 409})
         self._verdicts(self._lecture_seule(), 'supprimer-serial', 'serial', {au_parc: 403})
 
+    def test_photo_d_une_reserve_du_chantier_et_non_reservee(self):
+        """Par l'intervention et par la fiche : une pièce d'ailleurs ou qui
+        n'est pas une image, 409 ; une légende réservée, 403 ; rien n'est écrit."""
+        from django.contrib.contenttypes.models import ContentType
+        from apps.installations.models import PhotoAnnotation
+        from apps.records.models import Attachment
+        autre = Installation.objects.create(company=self.company, reference='CH-P45-B', created_by=self.resp)
+
+        def sur(chantier, nom):
+            piece = self._piece(nom, 'image/jpeg')
+            Attachment.objects.filter(pk=piece.pk).update(
+                content_type=ContentType.objects.get_for_model(Installation), object_id=chantier.pk)
+            return piece
+        ailleurs, ici = sur(autre, 'voisin.jpg'), sur(self.inst, 'toit.jpg')
+        notice, sienne = self._piece('notice.pdf', 'application/pdf'), self._piece('pose.jpg', 'image/jpeg')
+        reservee = sur(self.inst, 'cher.jpg')
+        PhotoAnnotation.objects.create(
+            company=self.company, attachment=reservee, caption=TEXTE, created_by=self.resp)
+        reserve = Reserve.objects.create(company=self.company, installation=self.inst, description='Rayure')
+        avant = Reserve.objects.count()
+
+        def creer(user, piece):
+            return _api(user).post(f'{BASE}/interventions/{self.iv.id}/ajouter-reserve/',
+                                   {'description': 'Rayure', 'photo': piece.pk}, format='json')
+
+        def joindre(user, piece):
+            return _api(user).post(f'{BASE}/chantiers/{self.inst.id}/reserves/{reserve.pk}/photo/',
+                                   {'photo': piece.pk}, format='json')
+        for geste in (creer, joindre):
+            for piece, statut in ((ailleurs, 409), (notice, 409), (reservee, 403)):
+                with self.subTest(geste=geste.__name__, piece=piece.filename):
+                    r = geste(self.tech, piece)
+                    self.assertEqual(r.status_code, statut, r.data)
+                    self.assertNotIn(CHIFFRE, str(r.data))
+        self.assertEqual(Reserve.objects.count(), avant)
+        reserve.refresh_from_db()
+        self.assertIsNone(reserve.photo_id)
+        for user, piece in ((self.tech, ici), (self.tech, sienne), (self.resp, reservee)):
+            r = creer(user, piece)
+            self.assertEqual((r.status_code, r.data['photo']), (201, piece.pk), r.data)
+        self.assertEqual(joindre(self.resp, reservee).status_code, 200)
+
     def test_peut_supprimer_d_un_memo_suit_le_droit_d_ecrire(self):
         memo = self._memo('Rail coupé au bon repère.', self.resp)
         lecteur = self._lecture_seule()
