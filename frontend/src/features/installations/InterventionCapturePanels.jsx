@@ -616,12 +616,14 @@ export function ConsommationPanel({ intervention, onChanged }) {
 
   if (loading) return <PanelLoading label="du matériel consommé" />
   if (!data) return <PanelUnavailable label="Réconciliation indisponible." />
+  const peutCorriger = ecritureOuverte(intervention, 'modifier_ligne_consommation')
+  const peutValider = intervention.peut_valider !== false && ecritureOuverte(intervention, 'valider_consommation')
 
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-3 py-2 text-sm">
       {data.valide && <Badge tone="success">Validée — stock mis à jour</Badge>}
-      {!data.valide && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
+      {!data.valide && peutCorriger && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
         <p role="note" className="rounded border border-border p-2 text-[13px]">
           Les quantités « Utilisé » sont pré-remplies avec le prévu : corrigez-les avec ce qui a
           réellement été posé avant de valider.
@@ -635,12 +637,16 @@ export function ConsommationPanel({ intervention, onChanged }) {
             <span className="text-[12px] text-muted-foreground">Prévu : {toNumber(li.quantite_prevue) === null ? 'à renseigner' : formatNumber(li.quantite_prevue)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2">
-            <label className="text-[12px] text-muted-foreground">Utilisé</label>
-            <Input key={reprises[li.id] ?? 'servie'} className="w-24" type="number" step="any"
-              aria-label={`Utilisé : ${li.designation}`}
-              defaultValue={reprises[li.id] ?? toNumber(li.quantite_utilisee) ?? ''}
-              disabled={data.valide || busy}
-              onBlur={(e) => saisirUtilisee(li, e.target.value)} />
+            {peutCorriger ? (<>
+              <label className="text-[12px] text-muted-foreground">Utilisé</label>
+              <Input key={reprises[li.id] ?? 'servie'} className="w-24" type="number" step="any"
+                aria-label={`Utilisé : ${li.designation}`}
+                defaultValue={reprises[li.id] ?? toNumber(li.quantite_utilisee) ?? ''}
+                disabled={data.valide || busy}
+                onBlur={(e) => saisirUtilisee(li, e.target.value)} />
+            </>) : (
+              <span className="text-[13px]">Utilisé : {toNumber(li.quantite_utilisee) === null ? 'à renseigner' : formatNumber(li.quantite_utilisee)}</span>
+            )}
             {li.justification_requise && (
               <Badge tone="danger" className="flex items-center gap-1">
                 <AlertTriangle className="size-3" aria-hidden="true" /> Justifier l'écart
@@ -650,22 +656,24 @@ export function ConsommationPanel({ intervention, onChanged }) {
             && releves(li) < toNumber(affichees[li.id] ?? li.quantite_utilisee) && (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px]">
               <span>{formatNumber(releves(li))} {releves(li) > 1 ? 'numéros relevés' : 'numéro relevé'}</span>
-              <Button type="button" variant="outline" className="min-h-[44px]" disabled={busy}
-                aria-label={`Reprendre ${releves(li)} pour ${li.designation}`}
-                onClick={() => reprendre(li, releves(li))}>
-                Reprendre {formatNumber(releves(li))}
-              </Button>
+              {peutCorriger && (
+                <Button type="button" variant="outline" className="min-h-[44px]" disabled={busy}
+                  aria-label={`Reprendre ${releves(li)} pour ${li.designation}`}
+                  onClick={() => reprendre(li, releves(li))}>
+                  Reprendre {formatNumber(releves(li))}
+                </Button>
+              )}
             </div>
           )}
           {li.variance !== 0 && (
             <TexteLibre className="mt-1.5" rows={2} placeholder="Justification de l'écart"
-              valeur={li.justification} disabled={data.valide || busy}
+              valeur={li.justification} disabled={data.valide || busy} ouvert={peutCorriger}
               onEnregistrer={async (texte) => !!(await patchLigne(li, { ligne: li.id, justification: texte }))} />
           )}
         </div>
       ))}
 
-      {!data.valide && (
+      {!data.valide && ecritureOuverte(intervention, 'ajouter_ligne_consommation') && (
         <div className="flex flex-col gap-2 rounded border border-dashed border-border p-2">
           <span className="text-[12px] font-medium text-muted-foreground">Ligne hors devis (câble, vis, MC4…)</span>
           <Input ref={extraFirstRef} placeholder="Désignation" value={extra.designation}
@@ -680,7 +688,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
       )}
 
       {/* ACHT1529 — sans le droit servi, le geste est retiré ; clé absente : comme avant. */}
-      {!data.valide && (intervention.peut_valider === false
+      {!data.valide && (!peutValider
         ? <p className="text-[13px] text-muted-foreground">
             La validation, qui sort le matériel du stock, se fait au bureau.
           </p>

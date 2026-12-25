@@ -639,6 +639,50 @@ describe('Gestes des panneaux — absents quand le serveur les refusera', () => 
       expect(screen.getByRole('textbox')).toBeInTheDocument()
     })
   })
+
+  describe('ConsommationPanel', () => {
+    const LIGNE = {
+      id: 5, produit: 34, designation: 'Panneau', quantite_prevue: '10', quantite_utilisee: '7.50',
+      variance: '-2.50', justification: 'Deux cassés', hors_nomenclature: false,
+    }
+    const monter = async (intervention) => {
+      api.getConsommation.mockResolvedValue({ data: { valide: false, lignes: [LIGNE] } })
+      api.getSerialsAttendus.mockResolvedValue({ data: CONTRAT.exemple })
+      render(<ConsommationPanel intervention={{ id: 12, ...intervention }} />)
+      await screen.findByText('2 numéros relevés')
+    }
+
+    it('quantité refusée : lue en texte avec sa justification, sans champ ni « Reprendre »', async () => {
+      await monter({ ecritures: { modifier_ligne_consommation: false, ajouter_ligne_consommation: false } })
+      expect(screen.getByText('Utilisé : 7,5')).toBeInTheDocument()
+      expect(screen.getByText('Deux cassés')).toBeInTheDocument()
+      expect(document.querySelector('input, textarea')).toBeNull()
+      expect(bouton(/Reprendre/)).toBeNull()
+      expect(screen.queryByRole('note')).toBeNull()
+      expect(bouton('Ajouter la ligne')).toBeNull()
+      expect(bouton(/Valider la consommation/)).toBeInTheDocument()
+    })
+
+    it.each([
+      ['la route refuse, peut_valider vrai', { peut_valider: true, ecritures: { valider_consommation: false } }],
+      ['peut_valider faux, la route accepte', { peut_valider: false, ecritures: { valider_consommation: true } }],
+    ])('valider, %s : absent', async (_cas, intervention) => {
+      await monter(intervention)
+      expect(bouton(/Valider la consommation/)).toBeNull()
+      expect(screen.getByText(/se fait au bureau/)).toBeInTheDocument()
+      expect(screen.getByLabelText('Utilisé : Panneau')).toHaveValue(7.5)
+    })
+
+    it.each([
+      [{ modifier_ligne_consommation: true, ajouter_ligne_consommation: true, valider_consommation: true }], [{}], [undefined],
+    ])('%o : comme avant', async (ecritures) => {
+      await monter({ ecritures })
+      expect(screen.getByLabelText('Utilisé : Panneau')).toHaveValue(7.5)
+      expect(bouton('Reprendre 2 pour Panneau')).toBeInTheDocument()
+      expect(bouton('Ajouter la ligne')).toBeInTheDocument()
+      expect(bouton(/Valider la consommation/)).toBeInTheDocument()
+    })
+  })
 })
 
 // Dernier bloc du fichier : il fait tomber le réseau pour TOUTES les doublures.
