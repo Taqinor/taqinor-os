@@ -1200,6 +1200,11 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(document.querySelector('[data-etape="documents"] small').textContent).toBe('1 sur 4 · 1 manque')
     expect(screen.getByRole('checkbox', { name: 'Garantie des panneaux : remis au client' })).toBeChecked()
     expect(pose).not.toBeChecked()
+    // Qui a coché, et quand, lus du serveur ; rien sous une case vide.
+    const geste = 'cochée le 23/12/2026 par Youssef Alami'
+    const ligne = (nom) => screen.getByRole('checkbox', { name: `${nom} : remis au client` }).closest('li')
+    expect(within(ligne('Garantie des panneaux')).getByText(geste)).toBeInTheDocument()
+    expect(ligne('Garantie de pose').textContent).not.toMatch(/cochée/)
     expect(screen.queryByRole('checkbox', { name: /Schéma/ })).toBeNull()
     expect(carte.textContent).toContain('Numéros de sériefacultatif15 sur 15 relevés')
     expect(screen.getByRole('checkbox', { name: "Notice simple d'utilisation : remis au client" })).toBeEnabled()
@@ -1216,6 +1221,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     installationsApi.getChantierReception.mockResolvedValue({ data: { ...lue, remise: { ...remise, remis: { ...remise.remis, 'garantie-pose': remise.remis['garantie-panneaux'] } } } })
     fireEvent.click(screen.getByRole('checkbox', { name: 'Garantie de pose : remis au client' }))
     await waitFor(() => expect(compte()).toBe('2 sur 4'))
+    expect(await within(ligne('Garantie de pose')).findByText(geste)).toBeInTheDocument()
     cleanup()
 
     // Sans le droit : les cases se lisent, éteintes ; sans notice ni série servies : « à joindre », aucune ligne de séries.

@@ -340,7 +340,7 @@ export default function ReceptionChantier() {
   const avecCases = !!remise && !auDossier
   const lignes = [...remis.principales, ...(remise ? lignesDeRemise(remise) : [])].sort((a, b) => rangLigne(a) - rangLigne(b)).concat(remis.autres).map((l) => {
     const note = coches[l.cle] ?? !!remise?.remis?.[l.cle]
-    return { ...l, cochable: avecCases && !l.sans && (l.coche || note), remis: note }
+    return { ...l, cochable: avecCases && !l.sans && (l.coche || note), remis: note, geste: note ? remise?.remis?.[l.cle] : null }
   })
   const estRemise = (l) => (avecCases ? l.remis : l.coche)
   const cocherPiece = remise?.peut_cocher === true && !occupe ? (l, valeur) => {

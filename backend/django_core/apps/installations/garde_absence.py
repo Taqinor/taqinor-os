@@ -17,7 +17,7 @@ Un Directeur passe outre par le mécanisme commun (``core/passe_outre.py``) ;
 son passe-outre est inscrit au journal APRÈS l'écriture réussie
 (``tracer``)."""
 EFFET = ("La pose sera placée ce jour-là malgré cette absence ; ce sera "
-         "inscrit à l'historique.")
+         "inscrit au journal.")
 CONSEIL = 'Choisissez une autre date ou une autre '
 
 

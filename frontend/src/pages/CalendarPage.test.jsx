@@ -227,7 +227,7 @@ describe('CalendarPage : glisser refusé par le serveur', () => {
   // l'intercepteur de `api/axios.js` avec les vraies fonctions de `lib/passeOutre.js` et le dialogue commun.
   it.each([
     ['absence', { detail: 'Pose refusée le 14/12/2026 : Équipe Nord, congé.', date_prevue: ['Pose refusée le 14/12/2026 : Équipe Nord, congé.'],
-      passe_outre: 'directeur', passe_outre_effet: "La pose sera placée ce jour-là malgré cette absence ; ce sera inscrit à l'historique." }],
+      passe_outre: 'directeur', passe_outre_effet: "La pose sera placée ce jour-là malgré cette absence ; ce sera inscrit au journal." }],
     ['chantier clôturé', { detail: 'Ce chantier est clôturé : sa pose ne se planifie plus.', field: 'chantier', code: 'chantier_cloture', passe_outre: 'directeur' }],
   ])('Directeur, %s : « Annuler » ne laisse aucun refus, « Passer outre » déplace la pose', async (_cas, corps) => {
     const mois = new Date().toISOString().slice(0, 8)

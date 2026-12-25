@@ -308,3 +308,20 @@ Défaut corrigé au passage dans le même geste : la fenêtre « Variante » env
 Limites : la fiche d'intervention ne reçoit pas le motif d'opposition (le serveur retire seulement le numéro), donc aucun bouton et aucune raison n'y sont affichés. « Relancer » une facture en retard par WhatsApp, sur la fiche client, est laissé tel quel (messages contractuels, D-ACVI-10).
 
 Essais : 13 rouges sur l'ancien code, verts après, dans des fichiers existants. Cinq jeux de données de tests complétés avec les vrais droits du rôle (`ventes_voir`, `prix_vente_voir`, `portee`). Aucun test Django joué ici.
+
+## Gardes de la CI et défauts sortis de l'acceptation (25/12)
+
+- ADEP13 : l'essai des contrats ne lit plus `identite_client.py`. Les deux phrases « ancien client » sont dans le contrat partagé `dossier_contractuel.json` (`phrases_autre_client`), lu par l'essai d'écran et affirmé par `test_contrats_client_oppose.py`.
+- QJR239 / ATST53 : la lecture de texte fautive de `KanbanView.vx192.test.jsx` était celle de la feuille de style (écart de la carte de 153 px). Elle s'applique maintenant à l'écran rendu et se lit par `getComputedStyle`. Aucune liste d'exception.
+
+| Point | Correction |
+|---|---|
+| P1 (ACHT1973) | « cochée le 23/12/2026 par Youssef Alami » sous chaque pièce cochée, lu de `remise.remis`, donc aussi après rechargement ; rien sous une case vide |
+| P2 | « Motif de dérogation (Directeur) » seulement avec `passe_outre_directeur`, au refus d'une étape et à celui de la réception définitive |
+| P3 | Journal central, historique d'un objet et journal des réglages : `dateHeureMaroc`. `formatDate` et `formatDateTime` passent le fuseau de la société par `fuseauSociete`. Écrans qui formataient l'heure à la main repris : relances, frise, journal et historique du CRM, carte lead, contrôle du suivi, placement, attribution, visites, mouvements de stock, brouillon et simulation du devis, conception électrique, veille publicitaire |
+| P4 | L'avis jaune se retire quand le refus rouge dit la même absence (même date, même équipe ou personne) ; un autre refus le laisse |
+| P5 | Une seule phrase était fausse, `garde_absence.EFFET` : « ce sera inscrit au journal ». Celles de `regles_etape.py` disent vrai (elles écrivent bien une note au fil du chantier) et restent |
+
+Reste sur P3 : les écrans hors Chantiers qui appellent `formatDateTime` sans fuseau (GED, portail, paramètres, SAV, visiteurs…) suivent encore le fuseau du poste ; de même les créneaux de quai, l'agenda des tâches et la date de synchronisation publicitaire, où l'heure est aussi saisie ou annoncée comme locale. Non repris : le changement toucherait la saisie.
+
+« Motif (facultatif) » du passe-outre (ACHT1970) : inchangé.

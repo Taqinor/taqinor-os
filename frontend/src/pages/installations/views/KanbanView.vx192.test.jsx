@@ -579,10 +579,16 @@ describe('Tous les chantiers · verdict 1', () => {
   })
 
   it('« Matériel à commander » et la pastille tiennent sur une ligne dans une carte de 153 px', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/63-tous-les-chantiers.css`, 'utf8')
-    const pied = css.slice(css.indexOf('.cte-pied {')).split('}')[0]
-    // Mesuré au navigateur : 122 px de texte, 24 px de pastille ; il reste 7 px pour l'écart.
-    expect(Number(/gap: (\d+)px/.exec(pied)[1])).toBeLessThanOrEqual(153 - 122 - 24)
+    const feuille = document.head.appendChild(document.createElement('style'))
+    try {
+      feuille.textContent = readFileSync('src/styles/chantiers/63-tous-les-chantiers.css', 'utf8')
+      const { container } = etape([c(1, 'signe', { materiel_resume: { etat: 'a_commander', manques: 2, libelle: '3 / 5' } })])
+      container.classList.add('chantiers-v2')
+      // Mesuré au navigateur : 122 px de texte, 24 px de pastille ; il reste 7 px pour l'écart.
+      const { gap } = getComputedStyle(container.querySelector('.cte-pied'))
+      expect(gap.endsWith('px')).toBe(true)
+      expect(parseFloat(gap)).toBeLessThanOrEqual(153 - 122 - 24)
+    } finally { feuille.remove() }
   })
 
   it.each(['Industriel / Commercial', 'Agricole (pompage)', 'Résidentiel'])('C5-8 (tour 6) — « %s » : les mots servis, comme la fiche', (type) => {
@@ -654,9 +660,9 @@ describe('Tous les chantiers · verdict 1', () => {
       .toEqual(['Client', 'Type et puissance', 'Étape', 'État', 'Pose', 'Matériel', 'Équipe'])
     const lignes = [...container.querySelectorAll('.cte-ligne')].map((l) => l.textContent)
     expect(lignes[0]).toContain('Pose prévue, équipe à choisir')
-    expect(lignes[0].match(/12 mars/g)).toHaveLength(1)
+    expect(lignes[0].split('12 mars')).toHaveLength(2)
     expect(lignes[1]).toContain('2 articles manquent pour la pose')
-    expect(lignes[1].match(/13 mars/g)).toHaveLength(1)
+    expect(lignes[1].split('13 mars')).toHaveLength(2)
     expect(lignes[2]).toContain('prochaine journée le 15\u00a0mars')
   })
 })

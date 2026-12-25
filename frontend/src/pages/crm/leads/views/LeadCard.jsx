@@ -41,6 +41,7 @@ import AssigneePicker from '../../../../components/AssigneePicker'
 import { telHref, waHref } from '../../../../lib/contactLinks'
 // VX122 — finesse française : espace fine insécable devant « : » du tooltip.
 import { nbsp } from '../../../../lib/format'
+import { fuseauMaroc } from '../../../../lib/dateLocale'
 import ExternalLink from '../../../../ui/ExternalLink'
 // VX24 — score de qualité visible sur la carte (ex Liste seule).
 // VX221 — tooltip top-3 facteurs.
@@ -82,7 +83,7 @@ const formatDateFr = (iso) =>
 const estAujourdhuiCasa = (iso) => {
   const t = new Date(iso)
   if (Number.isNaN(t.getTime())) return false
-  const jour = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(d)
+  const jour = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: fuseauMaroc(d) }).format(d)
   return jour(t) === jour(new Date())
 }
 
@@ -99,11 +100,11 @@ const heureToucheFr = (iso) => {
   const t = new Date(iso).getTime()
   if (Number.isNaN(t)) return null
   const heure = new Intl.DateTimeFormat('fr-FR', {
-    hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca',
+    hour: '2-digit', minute: '2-digit', timeZone: fuseauMaroc(t),
   }).format(t)
   if (estAujourdhuiCasa(iso)) return heure
   const jourCourt = new Intl.DateTimeFormat('fr-FR', {
-    weekday: 'short', timeZone: 'Africa/Casablanca',
+    weekday: 'short', timeZone: fuseauMaroc(t),
   }).format(t)
   return `${jourCourt} ${heure}`
 }

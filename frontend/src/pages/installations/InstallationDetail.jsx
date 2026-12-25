@@ -1420,11 +1420,11 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <RaisonsBlocageGate raisons={statutBlockedReasons}>
                   {/* CIQ621/CIQ630 — un Directeur peut passer outre avec un
                       motif, journalisé ; il part au prochain enregistrement. */}
-                  <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-derogation">
+                  {estDirecteur && <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-derogation">
                     Motif de dérogation (Directeur)
                     <Input id="ch-derogation" value={motifDerogation}
                            onChange={(e) => setMotifDerogation(e.target.value)} />
-                  </label>
+                  </label>}
                   {statutBlockedReasons.some((r) => /acompte/i.test(r)) && (
                     <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-acompte">
                       Motif (acompte non reçu)
@@ -1635,7 +1635,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                       {receptionRefus}
                     </div>
                   )}
-                  {receptionRefus && !current.annule && (
+                  {receptionRefus && !current.annule && estDirecteur && (
                     <Input aria-label="Motif de dérogation (Directeur)" placeholder="Motif de dérogation (Directeur)"
                            value={motifDefinitive} onChange={(e) => setMotifDefinitive(e.target.value)} />
                   )}

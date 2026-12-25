@@ -84,6 +84,10 @@ class IdentiteFigeeTests(SimpleTestCase):
                              statut == base.T.EMIS and not autre)
         return autre
 
+    def test_les_phrases_sont_celles_du_contrat_partage(self):
+        self.assertEqual(IC.PHRASES_AUTRE_CLIENT, base.charger_echantillon(
+            'dossier_contractuel.json')['phrases_autre_client'])
+
     def test_un_autre_client_ne_recoit_rien(self):
         for statut in (base.T.EMIS, base.T.SIGNE):
             for note in (1, None):

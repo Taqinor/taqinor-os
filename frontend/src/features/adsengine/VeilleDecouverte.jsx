@@ -3,6 +3,7 @@ import { Plus, Play, RefreshCw } from 'lucide-react'
 import adsengineApi from './adsengineApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import { NOMS_PAYS } from './VeilleLibelles'
+import { heureMaroc } from '../../lib/dateLocale'
 
 /* ============================================================================
    VEIL30 — Onglet « Découverte » : mots-clés × pays → lancement → état SERVI.
@@ -35,9 +36,7 @@ const MODES = [
 ]
 const LIGNE_VIDE = { texte: '', pays: [] }
 
-const heure = (iso) => (iso
-  ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-  : '')
+const heure = (iso) => (iso ? heureMaroc(iso) : '')
 
 function libelleStatut(dec) {
   if (!dec) return ''
