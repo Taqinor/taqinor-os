@@ -1056,6 +1056,13 @@ class ToutesTranchesExigiblesTests(TestCase):
             Decimal(e['a_encaisser_ttc'] or 0) for e in bloc['par_etape']))
         self.assertEqual([x['installation_id'] for x in self._get('aujourdhui')['a_regler']
                           if x['genre'] == 'a_encaisser'], [self.inst.pk])
+        # Sa ligne et sa fiche le disent aussi, au même montant, sans vert.
+        from apps.installations.carte_chantier import cartes_de_la_page
+        from apps.installations.fil_chantier import _en_dh
+        inst = Installation.objects.select_related('devis').get(pk=self.inst.pk)
+        self.assertEqual(cartes_de_la_page([inst], self.user)[inst.pk]['etat_carte'], {
+            'niveau': 'a_surveiller',
+            'libelle': f"Clôturé, {_en_dh(bloc['a_encaisser']['montant_ttc'])} dus"})
 
     def test_statut_atteint_sans_jalon_rend_la_tranche_exigible(self):
         """Un chantier « à l'ancienne » (statut posé directement, aucun jalon)

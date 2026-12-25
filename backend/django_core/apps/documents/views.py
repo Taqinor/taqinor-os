@@ -15,7 +15,7 @@ from apps.installations.models import Installation
 from core.selectors import get_company_object
 
 from . import builders
-from .selectors import MSG_CHANTIER_ANNULE, motif_du_refus  # noqa: F401 — message lu par installations
+from .selectors import motif_du_refus
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, inline_serializer)
