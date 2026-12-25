@@ -2208,3 +2208,25 @@ Optionnel : dans Résultats la phrase dit « votre pose » même quand une autre
 5. 2 documents libres sur 25 changent d'azimut et de famille à la réouverture (36 et 19 paires), identique sur `main`.
 
 Non vérifié : navigateur et WebGL réels, PDF rendu.
+
+## CONTRE-VÉRIFIÉE (Opus) : `lot69/cloud-restes-90-corrige` @ `a76a5ee587` — **PEUT ÊTRE REPRISE à la place de `restes-90`** (aucune composition pire, aucun test perdu) ; **deux corrections avant mise en service** (lane relancée)
+
+**Chiffres** : étude à jour → aucun changement (6 jeux + agricole identiques au caractère près sur la tête, `2adaf39a40` et 85).
+
+| Cas (facture retapée 2 000 → 5 000) | Assemblage 85 | Avant (`2adaf39a40`) | Tête |
+|---|---|---|---|
+| A1 délai puis « Recalculer » / « Appliquer » | rien composé | 4,26 kWc / 6 panneaux en silence | rien composé, message, « Pas à jour » reste |
+| A2 quatre pannes puis « Auto-remplir » | 4,26 / 6 en silence | idem | **partiel** : refus + « Réessayer », puis 7,1 / 12 — trou ci-dessous |
+| A3 lead sans taille | « Aucune taille… » (faux) | idem | phrase juste, puis 7,1 / 12 |
+| A4 lead A → B, panne | taille de A composée | idem | rien composé, puis taille de B |
+| Clic pendant le calcul | 4,26 / 6 si échec | idem | « en cours », puis 7,1 / 12 |
+
+Rien de trop fermé : taille tapée à la main (13) composée même en panne ; taille de la fiche, « Appliquer » une offre à jour, moteur lent, devis en modification : identiques.
+
+**À CORRIGER**
+1. **A2 incomplet** : après la panne, taper « Facture réelle » ou modifier un prix de ligne → « Auto-remplir » compose 4,26 / 6 sans message alors que l'étude affiche 10 / 12 ; avec « Créer », le devis part avec 6 panneaux. Hérité de 85, **sauf une variante pire apportée par `restes-90`** (après un délai : « avec batterie » 7 panneaux / 4,97 kWc au lieu de 12 / 8,52). Cause lue : `useCompositionEcran.js::tailleMuette` exige `roi?.reessayer`, qui retombe dès que le corps de l'aperçu change.
+2. **Apporté par les corrections du banc** : panne + « Auto-remplir », puis le « Réessayer » de la carte réussit → la phrase « rien n'a été rempli » reste, et son lien affiche « Dimensionnement en cours… » sans fin. Message faux, aucun chiffre faux ; un nouveau clic compose.
+3. Hérité de 85, sans panne : « Recalculer » ou « Appliquer » pendant le calcul → ancienne taille en silence ; avec changement de lead, devis de B enregistré à 6 panneaux (étude de B : 3 / 4).
+4. Hérité : refus du moteur après facture retapée → compose l'ancienne taille ; « Facture réelle » seule ne met pas le champ à jour.
+
+Tests : 8 neufs, rouges avant, verts à la tête, assertions réelles ; `DevisGenerator*` + hooks 340/340 (332/332 avant), 0 régression ; gardes `noValidate` / `step="any"` verts ; eslint et gardes racine 0 ; aucun conflit avec `integration-86` ni `restes-90`. Non vérifié : navigateur réel, vrai moteur.
