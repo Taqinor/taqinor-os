@@ -298,6 +298,7 @@ class TestConsommation(_Base):
             type_mouvement=MouvementStock.TypeMouvement.SORTIE).exists())
 
     def test_une_prestation_n_est_pas_une_sortie_de_stock(self):
+        from apps.stock.models import MouvementStock
         transport = make_produit(self.company, nom='Transport', stock=3)
         cons = field_capture.ensure_consommation(self.interv)
         cons.lignes.create(company=self.company, produit=transport, designation='Transport',

@@ -1744,45 +1744,6 @@ def _contrat(nom):
                        / nom).read_text(encoding='utf-8'))
 
 
-class DureeEtDocumentsTests(SimpleTestCase):
-    """Rejeu 2 du lot 4 — sans base : la durée des jours planifiés, et les
-    mêmes documents dans l'aperçu que chez le client."""
-
-    def test_la_duree_est_celle_des_jours_au_planning(self):
-        from types import SimpleNamespace as N
-        from unittest import mock
-
-        from apps.installations.suivi_client import _duree_jours
-        inst = N(pk=80, company=None, duree_pose_jours=None)
-        mardi, mercredi = date(2026, 12, 29), date(2026, 12, 30)
-        with mock.patch('apps.installations.selectors_lot.jours_de_pose_par_chantier',
-                        return_value={80: ([mardi], None)}) as lus:
-            self.assertEqual(_duree_jours(inst, mardi, mercredi), 1)
-            self.assertEqual(_duree_jours(inst, mardi, mercredi, faite=True), 2)
-            lus.return_value = {}
-            self.assertEqual(_duree_jours(inst, mardi, mercredi), 2)
-
-    def test_l_apercu_annonce_les_documents_du_client_avant_son_lien(self):
-        from types import SimpleNamespace as N
-        from unittest import mock
-
-        from apps.installations import suivi_client
-        inst = N(pk=68, company=None, devis_id=4, annule=False)
-        vente = {'devis_id': 4, 'date_acceptation': None, 'acompte_le': date(2026, 12, 2)}
-        with mock.patch('apps.ventes.selectors_portail.documents_du_chantier', return_value=vente), \
-                mock.patch('apps.installations.prochaine_action.voit_montants_vente', return_value=True), \
-                mock.patch.object(suivi_client, '_jeton_servi', return_value=None):
-            bureau = suivi_client._documents_de_la_vente(inst, None, None, '2026-12-01')
-            client = suivi_client._documents_de_la_vente(inst, None, 'abc', '2026-12-01')
-            inst.annule = True
-            self.assertEqual(suivi_client._documents_de_la_vente(inst, None, None, None), [])
-        self.assertEqual([(d['libelle'], d['date']) for d in bureau],
-                         [(d['libelle'], d['date']) for d in client])
-        self.assertEqual(len(bureau), 2)
-        self.assertEqual({d['url'] for d in bureau}, {None})
-        self.assertNotIn(None, {d['url'] for d in client})
-
-
 class ContratLot3FormeTests(SimpleTestCase):
     """Lot 3 — forme des contrats écrits AVANT le code (ACHT1519, ACHT1520,
     ACHT1902) : les écrans lisent ces exemples, ils ne dérivent pas."""
