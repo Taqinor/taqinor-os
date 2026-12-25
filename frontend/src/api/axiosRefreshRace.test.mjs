@@ -21,6 +21,7 @@ import {
   ENTETE_PASSE_OUTRE, avecPasseOutre, brancherDemandePasseOutre,
   demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, messageDuRefus,
   texteDuDialogue, rejeuAvecMotif,
+  CHAMP_MOTIF_PASSE_OUTRE, rejeuSansMotif,
 } from '../lib/passeOutre.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -227,9 +228,10 @@ test('axios.js : le refus de gel marqué est proposé puis rejoué avec l’en-t
   assert.match(src, /await demanderPasseOutre\(messageDuRefus\(error\), effetDuPasseOutre\(error\)\)/)
   assert.match(src, /return api\(avecPasseOutre\(originalRequest, motif\)\)/)
   assert.match(src, /if \(motifDemande\(error\)\) \{/)
+  assert.match(src, /const sansMotif = rejeuSansMotif\(error\)\n\s+if \(sansMotif\) return api\(sansMotif\)/)
 })
 
-test('P42-05 : le motif écrit entre dans le corps au seul endroit où le serveur le nomme, une fois', async () => {
+test('P42-05 puis décision du 25/12/2026 : le motif écrit part TOUJOURS dans le corps rejoué, et où le serveur le nomme', async () => {
   const debrancher = brancherDemandePasseOutre(() => ({ motif: '  Pose en avance ' }))
   const motif = await demanderPasseOutre('Une étape à la fois.')
   debrancher()
@@ -242,8 +244,21 @@ test('P42-05 : le motif écrit entre dans le corps au seul endroit où le serveu
   assert.equal(await demanderPasseOutre('Figé.', '', true), false)
   vide()
 
+  // Décision du 25/12/2026 : écrit, le motif part dès le premier rejeu, sans attendre `motif_requis`.
   const config = avecPasseOutre({ data: '{"statut":"installe"}' }, motif)
-  assert.equal(config.data, '{"statut":"installe"}') // premier rejeu : corps intact (routes strictes)
+  assert.deepEqual(config.data, { statut: 'installe', [CHAMP_MOTIF_PASSE_OUTRE]: 'Pose en avance' })
+  assert.equal(CHAMP_MOTIF_PASSE_OUTRE, 'motif_passe_outre')
+  // Sans corps (DELETE) : le motif fait le corps. Motif vide : corps intact, rien d'ajouté.
+  assert.deepEqual(avecPasseOutre({}, 'x').data, { motif_passe_outre: 'x' })
+  assert.equal(avecPasseOutre({ data: '{"statut":"installe"}' }, '  ').data, '{"statut":"installe"}')
+  assert.equal(avecPasseOutre({ data: '{"statut":"installe"}' }).data, '{"statut":"installe"}')
+  // Route qui refuse la clé (400 qui la nomme) : UN rejeu sans elle, jamais deux ; tout autre 400 reste un refus.
+  const strict = (data, cfg) => ({ config: cfg, response: { status: 400, data } })
+  const cfgStrict = avecPasseOutre({ data: '{"toit":1}' }, 'x')
+  assert.equal(rejeuSansMotif(strict({ detail: 'Quantité invalide.' }, cfgStrict)), null)
+  assert.deepEqual(rejeuSansMotif(strict({ motif_passe_outre: ["Champ inconnu : il ne s'écrit pas ici."] }, cfgStrict)).data, { toit: 1 })
+  assert.equal(rejeuSansMotif(strict({ motif_passe_outre: ['Champ inconnu.'] }, cfgStrict)), null)
+  assert.equal(rejeuSansMotif(strict({ motif_passe_outre: ['Champ inconnu.'] }, avecPasseOutre({ data: '{"toit":1}' }))), null)
   const second = refusDeGel({ passe_outre: 'directeur', motif_requis: 'motif_passe_outre' }, config)
   assert.deepEqual(rejeuAvecMotif(second).data, { statut: 'installe', motif_passe_outre: 'Pose en avance' })
   assert.equal(rejeuAvecMotif(second), null) // jamais deux fois

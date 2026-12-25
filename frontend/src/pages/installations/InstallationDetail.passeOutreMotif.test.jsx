@@ -3,18 +3,16 @@ import { screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import api from '../../api/axios'
-import { ENTETE_PASSE_OUTRE } from '../../lib/passeOutre'
+import { CHAMP_MOTIF_PASSE_OUTRE, ENTETE_PASSE_OUTRE } from '../../lib/passeOutre'
 import { renderInstallationDetail } from '../../test/installationDetailHarness'
 import { polyfillResizeObserver } from '../../test/selectNatif'
-import { exempleContrat } from '../../test/fixtures/contractSamples'
 
-/* Critique du lot 4 — le motif écrit dans « Passer outre » arrive-t-il au serveur ?
+/* Décision du fondateur (25/12/2026) — le motif du passe-outre est FACULTATIF, tracé s'il est
+   écrit, jamais exigé ; écrit, il part TOUJOURS avec le geste (`motif_passe_outre`, corps).
    CHAÎNE RÉELLE : la fiche rendue, le vrai `installationsApi`, le vrai intercepteur de
-   `api/axios.js`, le vrai dialogue commun ; seul le transport est simulé. Le serveur simulé
-   suit le protocole du contrat `chantier_changer_statut.json::saut_motive` : 409 marqué sans
-   l'en-tête, puis 409 `motif_requis` (le nom du champ) tant que le motif manque, puis 200.
-   Pour chaque geste du Directeur : la requête finale porte le motif saisi, après UNE question,
-   et le second 409 ne le perd pas. */
+   `api/axios.js`, le vrai dialogue commun ; seul le transport est simulé. Le serveur simulé :
+   409 marqué sans l'en-tête, 200 avec (motif ou non). Pour chaque geste du Directeur : la
+   requête rejouée porte le motif saisi, après UNE fenêtre, jamais une seconde. */
 
 beforeAll(polyfillResizeObserver)
 
@@ -36,13 +34,13 @@ const DIRECTEUR = {
   permissions: ['installation_gerer', 'intervention_gerer', 'equipement_gerer', 'passe_outre_directeur', 'journal_activite_voir'],
 }
 const MOTIF = 'Erreur de saisie à la clôture'
-const SANS_MOTIF = exempleContrat('installations', 'chantier_changer_statut', 'saut_motive').exemple_409_sans_motif
 const MARQUE = { detail: 'Ce chantier est clôturé.', passe_outre: 'directeur', passe_outre_effet: 'Le changement sera inscrit au journal.' }
 const SANS_MOTIF_REOUVERTURE = { statut: ['Réouverture refusée : un motif de réouverture est obligatoire.'] }
 
 let chantier
 let ecritures
 let adapterAvant
+let cleRefusee // route stricte simulée : 400 tant que le corps porte le motif
 
 const repondre = (config, status, data) => {
   const response = { status, data, headers: {}, config, statusText: '' }
@@ -58,12 +56,13 @@ const transport = async (config) => {
   ecritures.push({ methode: config.method, url: config.url, marque, corps })
   if (corps.statut && chantier.statut === 'cloture' && !corps.motif_reouverture) return repondre(config, 409, SANS_MOTIF_REOUVERTURE)
   if (!marque) return repondre(config, 409, MARQUE)
-  if (!corps.motif_passe_outre) return repondre(config, 409, SANS_MOTIF)
+  if (cleRefusee && CHAMP_MOTIF_PASSE_OUTRE in corps) return repondre(config, 400, { [CHAMP_MOTIF_PASSE_OUTRE]: ["Champ inconnu : il ne s'écrit pas ici."] })
   return repondre(config, 200, { ...chantier })
 }
 
 beforeEach(() => {
   ecritures = []
+  cleRefusee = false
   chantier = {
     id: 3, reference: 'CH-3', statut: 'cloture', annule: false, notes: '',
     puissance_installee_kwc: 6.5, cloture_verrouillee: true, client: 12, client_nom: 'Client A',
@@ -73,27 +72,28 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); api.defaults.adapter = adapterAvant })
 
-// Le dialogue commun, UNE fois : motif écrit, « Passer outre ».
-const passerOutre = async (user) => {
+// Le dialogue commun, UNE fois : motif proposé « (facultatif) », « Passer outre » offert sans lui.
+const passerOutre = async (user, motif = MOTIF) => {
   const boite = await screen.findByRole('alertdialog', { name: /Passer outre/ })
   expect(boite).toHaveTextContent(MARQUE.detail)
-  await user.type(within(boite).getByRole('textbox', { name: /Motif/ }), MOTIF)
+  const champ = within(boite).getByRole('textbox', { name: 'Motif (facultatif)' })
+  expect(within(boite).getByRole('button', { name: 'Passer outre' })).toBeEnabled()
+  if (motif) await user.type(champ, motif)
   await user.click(within(boite).getByRole('button', { name: 'Passer outre' }))
 }
-// Trois écritures : refus marqué, refus `motif_requis`, puis la bonne, AVEC le motif — sans seconde question.
-const motifArrive = async (methode, corpsAttendu) => {
+// Deux écritures : le refus marqué, puis LA MÊME avec l'en-tête ET le motif écrit. Aucune seconde fenêtre.
+const motifArrive = async (methode, corpsAttendu, motif = MOTIF) => {
+  const attendu = motif ? { ...corpsAttendu, [CHAMP_MOTIF_PASSE_OUTRE]: motif } : corpsAttendu
   await waitFor(() => expect(ecritures.at(-1)).toEqual({
-    methode, url: expect.any(String), marque: 'directeur', corps: { ...corpsAttendu, motif_passe_outre: MOTIF },
+    methode, url: expect.any(String), marque: 'directeur', corps: attendu,
   }))
-  const [premiere, seconde] = ecritures.slice(-3)
-  expect(premiere.marque).toBeNull()
-  expect(seconde).toMatchObject({ marque: 'directeur', corps: corpsAttendu })
-  expect(seconde.corps).not.toHaveProperty('motif_passe_outre')
+  if (!motif) expect(ecritures.at(-1).corps).not.toHaveProperty(CHAMP_MOTIF_PASSE_OUTRE)
+  expect(ecritures.at(-2)).toMatchObject({ methode, marque: null, corps: corpsAttendu })
   await waitFor(() => expect(screen.queryByRole('alertdialog', { name: /Passer outre/ })).toBeNull())
-  expect(screen.queryByText(SANS_MOTIF.detail)).toBeNull()
+  expect(screen.queryByText('Motif (obligatoire)')).toBeNull()
 }
 
-describe('Fiche chantier, Directeur — le motif du passe-outre arrive au serveur (chaîne réelle)', () => {
+describe('Fiche chantier, Directeur — le motif écrit du passe-outre part toujours avec le geste (chaîne réelle)', () => {
   it('client d’un chantier clôturé', async () => {
     const user = userEvent.setup()
     renderInstallationDetail({ ...chantier }, DIRECTEUR)
@@ -101,7 +101,7 @@ describe('Fiche chantier, Directeur — le motif du passe-outre arrive au serveu
     await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
     await passerOutre(user)
     await motifArrive('patch', { client: 13 })
-    expect(ecritures).toHaveLength(3)
+    expect(ecritures).toHaveLength(2)
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -114,7 +114,7 @@ describe('Fiche chantier, Directeur — le motif du passe-outre arrive au serveu
     await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     await passerOutre(user)
     await motifArrive('patch', { puissance_installee_kwc: expect.anything() })
-    expect(ecritures).toHaveLength(3)
+    expect(ecritures).toHaveLength(2)
   })
 
   it('suppression au-delà de « Planifié »', async () => {
@@ -124,7 +124,7 @@ describe('Fiche chantier, Directeur — le motif du passe-outre arrive au serveu
     await user.click(await screen.findByRole('button', { name: 'Supprimer le chantier' }))
     await passerOutre(user)
     await motifArrive('delete', {})
-    expect(ecritures).toHaveLength(3)
+    expect(ecritures).toHaveLength(2)
   })
 
   it('réouverture : le motif de réouverture ET le motif du passe-outre partent ensemble', async () => {
@@ -136,7 +136,7 @@ describe('Fiche chantier, Directeur — le motif du passe-outre arrive au serveu
     await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     await passerOutre(user)
     await motifArrive('patch', { statut: 'receptionne', motif_reouverture: 'Clôture par erreur' })
-    expect(ecritures).toHaveLength(4)
+    expect(ecritures).toHaveLength(3)
   })
 
   it('annulation d’un chantier clôturé', async () => {
@@ -148,6 +148,31 @@ describe('Fiche chantier, Directeur — le motif du passe-outre arrive au serveu
     await user.click(within(boite).getByRole('button', { name: 'Annuler le chantier' }))
     await passerOutre(user)
     await motifArrive('post', { motif: 'Doublon' })
-    expect(ecritures).toHaveLength(3)
+    expect(ecritures).toHaveLength(2)
+  })
+
+  it('motif laissé vide : le geste passe, sans motif dans le corps et sans seconde fenêtre', async () => {
+    const user = userEvent.setup()
+    renderInstallationDetail({ ...chantier }, DIRECTEUR)
+    await user.selectOptions(await screen.findByLabelText('Client'), await screen.findByRole('option', { name: 'Client B' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    await passerOutre(user, '')
+    await motifArrive('patch', { client: 13 }, '')
+    expect(ecritures).toHaveLength(2)
+  })
+
+  it('route qui refuse la clé du motif (400 qui la nomme) : le geste repart une fois sans elle et passe', async () => {
+    const user = userEvent.setup()
+    cleRefusee = true
+    renderInstallationDetail({ ...chantier }, DIRECTEUR)
+    await user.selectOptions(await screen.findByLabelText('Client'), await screen.findByRole('option', { name: 'Client B' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    await passerOutre(user)
+    await waitFor(() => expect(ecritures).toHaveLength(3))
+    expect(ecritures[1].corps).toEqual({ client: 13, [CHAMP_MOTIF_PASSE_OUTRE]: MOTIF })
+    expect(ecritures[2]).toMatchObject({ marque: 'directeur', corps: { client: 13 } })
+    expect(ecritures[2].corps).not.toHaveProperty(CHAMP_MOTIF_PASSE_OUTRE)
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

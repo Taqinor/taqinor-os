@@ -30,7 +30,7 @@ import { noterRequete } from '../lib/tamponDiagnostic'
 import { noterEcritureAcceptee } from '../features/offlinesync/lectureRapide'
 // Passe-outre du directeur (03/12/2026) — module pur, branché par ConfirmProvider.
 import {
-  avecPasseOutre, demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, motifDemande, rejeuAvecMotif,
+  avecPasseOutre, demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, motifDemande, rejeuAvecMotif, rejeuSansMotif,
   messageDuRefus,
 } from '../lib/passeOutre'
 
@@ -187,6 +187,10 @@ api.interceptors.response.use(
     // il part dans le champ qu'il nomme, sans seconde question. Laissé vide (il est
     // facultatif), ou requête partie avec l'en-tête sans dialogue : le dialogue s'ouvre
     // avec la phrase du serveur, et là le motif est exigé.
+    // Décision du 25/12/2026 — le motif écrit part toujours ; une route qui refuse la clé
+    // (400 qui la nomme) est rejouée une fois sans lui : son passe-outre ne se ferme pas.
+    const sansMotif = rejeuSansMotif(error)
+    if (sansMotif) return api(sansMotif)
     if (motifDemande(error)) {
       const motif = originalRequest._motifPasseOutre
         || await demanderPasseOutre(messageDuRefus(error), effetDuPasseOutre(error), true)
