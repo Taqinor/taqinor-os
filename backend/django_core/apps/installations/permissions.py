@@ -204,19 +204,52 @@ class GardesDEntree(BasePermission):
         return True
 
 
-def la_route_accepte(vue, action, user):
+def _route_d_ecriture(vue, action, user, methode, corps):
+    """La vue d'écriture telle que ``user`` l'appellerait. ``vue`` : la vue en
+    cours, ou la CLASSE de celle qui porte la route."""
+    route = vue() if isinstance(vue, type) else copy.copy(vue)
+    route.action = action
+    route.request = SimpleNamespace(
+        user=user, method=methode, data=corps or {}, query_params={}, authenticators=())
+    return route
+
+
+def _gardes_passees(garde, *args):
+    try:
+        garde(*args)
+    except (PermissionDenied, NotAuthenticated):
+        return False
+    return True
+
+
+def la_route_accepte(vue, action, user, *, methode='POST', corps=None):
     """P411 — ``user`` passe-t-il les gardes de l'ÉCRITURE ``action`` (POST) de
     ``vue`` ? Les gardes de la route elle-même (son ``check_permissions``),
     jamais une copie de leur liste : le drapeau qu'un écran lit pour offrir un
     bouton et le 403 de la route ne peuvent pas diverger. Jugé comme un POST :
     la lecture en cours (GET) passerait pour tout lecteur du module. Ne dit
-    rien de l'objet ni de son état."""
-    route = copy.copy(vue)
-    route.action = action
-    route.request = SimpleNamespace(
-        user=user, method='POST', data={}, query_params={}, authenticators=())
-    try:
-        route.check_permissions(route.request)
-    except (PermissionDenied, NotAuthenticated):
+    rien de l'objet ni de son état : voir ``la_route_ouvre``."""
+    route = _route_d_ecriture(vue, action, user, methode, corps)
+    return _gardes_passees(route.check_permissions, route.request)
+
+
+def les_objets_ouverts(vue, action, user, pks, *, methode='POST', corps=None):
+    """Parmi ``pks``, ceux que l'écriture ``action`` de ``vue`` accepte de
+    ``user`` : ses gardes (403) ET sa portée (404), lue dans le
+    ``get_queryset`` de la route. UNE requête de portée pour toute une page,
+    aucune si les gardes refusent. L'état de l'objet (409) n'est pas jugé."""
+    pks = {pk for pk in pks if pk is not None}
+    route = _route_d_ecriture(vue, action, user, methode, corps)
+    if not pks or not _gardes_passees(route.check_permissions, route.request):
+        return set()
+    return set(route.get_queryset().prefetch_related(None).order_by()
+               .filter(pk__in=pks).values_list('pk', flat=True))
+
+
+def la_route_ouvre(vue, action, user, objet, *, methode='POST', corps=None):
+    """Le même jugement pour UN objet, garde d'objet de la route comprise
+    (``check_object_permissions``) : faux ⇔ la route répond 403 ou 404."""
+    if not les_objets_ouverts(vue, action, user, [objet.pk], methode=methode, corps=corps):
         return False
-    return True
+    route = _route_d_ecriture(vue, action, user, methode, corps)
+    return _gardes_passees(route.check_object_permissions, route.request, objet)
