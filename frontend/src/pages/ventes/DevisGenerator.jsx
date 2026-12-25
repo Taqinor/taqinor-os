@@ -103,6 +103,7 @@ import {
   COMMERCIAL_CATEGORY_QUESTIONS} from '../../features/ventes/solar'
 import { _hasPrix } from '../../features/ventes/calc/lignesDefaut.js' // QJR546 — garde « produit tarifé »
 import { useGabaritMarche } from './generator/hooks/useGabaritMarche' // T4-U3-006 — table par marché
+import { gestesTailleFactures } from './generator/gestesTailleFactures'
 import {
   optionTotalsTTC, prixParKwc, discountForTarget, coutAchatOption, avecBatterieAvailability,
   multiPropertyPreviewTTC, lignesRemiseesParPanier,
@@ -1362,12 +1363,7 @@ export default function DevisGenerator({
   // AGNR17 — frappe / collage du VENDEUR sur hiver / été : saisie protégée.
   const saisirFHiver = (v) => { setFHiver(v); setFacturesTapees(true); setAvisFactures(null) }
   const saisirFEte = (v) => { setFEte(v); setFacturesTapees(true); setAvisFactures(null) }
-  // Facture d’hiver EFFACÉE (création) : ses mois dérivés repartent avec elle, la taille d’étude aussi.
-  const oublierFactureHiver = () => {
-    if (editId || !(parseFloat(fHiver) > 0)) return
-    if (!provenanceMois.includes('tapee')) { setMonthly(DEFAULT_MONTHLY_BILLS); setProvenanceMois(Array(12).fill('exemple')) }
-    dispatchSizing({ type: 'CONSO_EFFACEE' })
-  }
+  const { oublierFactureHiver, rouvrirTaille } = gestesTailleFactures({ editId, fHiver, provenanceMois, setMonthly, setProvenanceMois, dispatchSizing })
   const syncBillEstimator = (hiverVal, eteVal) => {
     const hiver = parseFloat(hiverVal) || 0
     const ete = parseFloat(eteVal) || 0
@@ -1399,8 +1395,6 @@ export default function DevisGenerator({
   const onEtePaste = usePasteClean(parsePastedAmount,
     (clean) => { saisirFEte(clean); syncBillEstimator(fHiver, clean) })
   // COUV-HOR — gestes du VENDEUR sur la carte factures (`?edit=` / brouillon : setters bruts, jamais une saisie).
-  // Une consommation TAPÉE (réelle, un mois) rouvre comme hiver/été l’attente moteur de la taille non tapée.
-  const rouvrirTaille = (v) => (v || !editId) && dispatchSizing({ type: v || fHiver ? 'PROFIL_SITE_APPLIQUE' : 'CONSO_EFFACEE', profil: { facture_hiver: v || fHiver } })
   const saisirRealBillMad = (v) => { setRealBillMad(v); setRealBillSaisi(true); rouvrirTaille(v) }
   const saisirRealBillKwh = (v) => { setRealBillKwh(v); setRealBillSaisi(true); rouvrirTaille(v) }
   const choisirDistributeur = (v) => { setDistributeur(v); setDistributeurChoisi(true) }
