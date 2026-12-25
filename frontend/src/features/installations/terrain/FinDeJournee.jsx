@@ -14,6 +14,8 @@ import { suivreEnvoi } from '../offline/envoisEnCours'
 import { readCache } from '../../offlinesync/readCache'
 import { copieDeTournee, surTourneeTardive } from '../../offlinesync/lectureRapide'
 import { lireAvecCopie, lirePhotos, lirePhotosClient } from './copieTerrain'
+import { usePhotoSecurite } from './photoSecurite'
+import AvisPhotoSecurite from './AvisPhotoSecurite'
 import { ImageChantier, PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
 import { interventionStatusLabel } from '../statuses'
 import { ecritureOuverte } from '../ecritures'
@@ -69,6 +71,27 @@ function Ligne({ fait, vide = 'rien aujourd’hui', children }) {
       <Icone className="size-[18px] shrink-0" role="img" aria-label={fait ? 'fait' : vide} />
       <span>{children}</span>
     </li>
+  )
+}
+
+// La photo EST la preuve ; comme toute photo du chantier, elle attend la sécurité signée.
+function LigneNettoye({ fait, busy, securite, onPhoto }) {
+  const champ = useRef(null)
+  return (
+    <Ligne fait={fait}>
+      {fait ? 'Chantier nettoyé, photo prise' : (<>
+        <span className="ch-fin__nettoye">
+          Chantier nettoyé :{' '}
+          <button type="button" className="ch-fin__photo-nettoye" disabled={busy || securite.ferme}
+            onClick={() => champ.current?.click()}>
+            <Camera className="size-4" aria-hidden="true" /> prendre la photo
+          </button>
+          <input ref={champ} type="file" accept="image/*" capture="environment" hidden
+            aria-label="Photo du chantier nettoyé" onChange={onPhoto} />
+        </span>
+        <AvisPhotoSecurite photo={securite} />
+      </>)}
+    </Ligne>
   )
 }
 
@@ -487,7 +510,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   // lot 3 (ACHT1517) — « Chantier nettoyé, photo prise » : la photo EST la preuve
   // (créneau `chantier_nettoye`). Clé absente = ligne omise ; faux = la photo se
   // prend ICI, par le geste photo existant (file hors ligne comprise).
-  const photoNettoye = useRef(null)
+  const securite = usePhotoSecurite(stop.id)
   const [nettoyeIci, setNettoyeIci] = useState(false)
   const nettoyeEnFile = saisies.photos.filter((o) => String(o.meta?.intervention) === String(stop.id)
     && o.meta?.slot === 'chantier_nettoye')
@@ -716,18 +739,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
                 : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries} · total <strong>{A_RENSEIGNER}</strong></>}
             </Ligne>
             {b.chantier_nettoye != null && (nettoye || ecritureOuverte(stop, 'ajouter_photo')) && (
-              <Ligne fait={nettoye}>
-                {nettoye ? 'Chantier nettoyé, photo prise' : (
-                  <span className="ch-fin__nettoye">
-                    Chantier nettoyé :{' '}
-                    <button type="button" className="ch-fin__photo-nettoye" disabled={busy}
-                      onClick={() => photoNettoye.current?.click()}>
-                      <Camera className="size-4" aria-hidden="true" /> prendre la photo
-                    </button>
-                    <input ref={photoNettoye} type="file" accept="image/*" capture="environment" hidden
-                      aria-label="Photo du chantier nettoyé" onChange={prendreNettoye} />
-                  </span>)}
-              </Ligne>)}
+              <LigneNettoye fait={nettoye} busy={busy} securite={securite} onPhoto={prendreNettoye} />)}
           </ul>
         </section>
 
