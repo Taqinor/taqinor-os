@@ -324,7 +324,11 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     await ouvrirRemede()
     expect(await screen.findByLabelText('Déplacer aussi son raccordement au vendredi 25 décembre')).toBeChecked()
     await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
-    await waitFor(() => expect(api.updateIntervention).toHaveBeenCalledWith(390, { date_prevue: '2026-12-25' }, { suppressErrorToast: true }))
+    // ACHT1935 — la pose et ce qui la suit partent dans le même appel : tout bouge, ou rien.
+    await waitFor(() => expect(api.deplacerPose).toHaveBeenCalledTimes(1))
+    expect(api.deplacerPose.mock.calls[0][1]).toMatchObject({ jours: [{ intervention: 302, date: '2026-12-24' }], jalons: [{ intervention: 390, date: '2026-12-25' }] })
+    expect(api.planifierPose).not.toHaveBeenCalled()
+    expect(api.updateIntervention).not.toHaveBeenCalled()
   })
 
   it('tour 6 (M3) · case décochée : le raccordement ne bouge pas ; refusé, c’est dit', async () => {
@@ -335,8 +339,28 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     await userEvent.click(await screen.findByLabelText(/^Déplacer aussi son raccordement/))
     await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(api.updateIntervention.mock.calls.filter(([id]) => id === 390)).toEqual([])
+    expect(api.deplacerPose.mock.calls[0][1]).not.toHaveProperty('jalons')
+    expect(api.updateIntervention).not.toHaveBeenCalled()
     un.unmount()
+    api.deplacerPose.mockRejectedValue(sansPhrase)
+    renderPage('responsable', droits)
+    await ouvrirRemede()
+    await screen.findByLabelText(/^Déplacer aussi son raccordement/)
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    // ACHT1935 — le refus vaut pour l'ensemble : jamais « la pose est déplacée, mais pas… ».
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Vous n’avez pas ce droit.')
+    expect(alerte).not.toHaveTextContent(/mais pas/)
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(document.querySelector('.pl-placee')).toBeNull()
+  })
+
+  it('tour 6 (M3) · journées non visibles avec ce compte : ce qui n’a pas suivi est dit, et redit', async () => {
+    const d = lot3()
+    servir(d)
+    // La proposition a lu le raccordement ; la pose, elle, n'est pas dans la liste lue.
+    api.getInterventions.mockResolvedValue({ data: [{ id: 390, type_intervention: 'raccordement', type_intervention_display: 'Raccordement', statut: 'a_preparer', date_prevue: '2026-12-22' }] })
+    api.planifierPose.mockResolvedValue({ data: { planning: { intervention_pose: { id: 302 } } } })
     api.updateIntervention.mockImplementation((id) => (id === 390 ? Promise.reject(sansPhrase) : Promise.resolve({ data: {} })))
     renderPage('responsable', droits)
     await ouvrirRemede()
