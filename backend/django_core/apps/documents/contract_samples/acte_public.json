@@ -3,7 +3,7 @@
   "endpoints": {
     "PAGE /acte/<jeton>": "page publique de l'ERP, sans compte ni menu : le client y lit l'acte que nomme le jeton du lien reçu par WhatsApp et, si l'acte est signable, le signe. C'est l'adresse que porte le message préparé par POST /api/django/documents/actes/<int:pk>/whatsapp/ (clé url).",
     "GET /api/django/public/documents/acte/<str:token>/etat/": "sans compte : l'exemple ci-dessous — ce que la page affiche autour du PDF ; lecture pure, rien n'est écrit",
-    "GET /api/django/public/documents/acte/<str:token>/": "sans compte : le PDF (application/pdf) en vigueur de l'acte — émis, puis signé une fois la signature posée ; lecture pure, rien n'est écrit",
+    "GET /api/django/public/documents/acte/<str:token>/": "sans compte : le PDF (application/pdf) en vigueur de l'acte — émis, puis signé une fois la signature posée ; lecture pure, rien n'est écrit ; 503 {detail} « Le document n'a pas pu être préparé : réessayez dans un instant. » quand le PDF ne peut pas être produit (la cause reste au journal du serveur)",
     "POST /api/django/public/documents/acte/<str:token>/signer/": "sans compte : corps_signer ; pose la signature du client sur un acte émis ; rend l'état (exemple_signe) ; 400 contenu_invalide, 409 deja_signe | document_modifie | etat_invalide"
   },
   "pourquoi": "Le fondateur (04/12/2026) : le client signe depuis le lien reçu par WhatsApp, sur son téléphone, sans compte. Ses trois décisions : nom tapé + signature tracée au doigt + case « j'ai lu » (pas de code par SMS) ; le contrat, la livraison et la réception se signent ainsi, jamais le quitus ; un seul lien de 30 jours pour lire et signer.",

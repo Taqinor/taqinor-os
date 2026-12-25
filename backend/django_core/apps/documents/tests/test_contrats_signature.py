@@ -6,13 +6,14 @@ Module à part : ``test_contrats_api.py`` et ``test_contrats_dossier.py`` sont
 au plafond des 2 000 lignes.
 """
 import hashlib
+import json
 from datetime import datetime, time, timedelta
 from unittest import mock
 
 from django.core import signing
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
-from rest_framework.test import APIClient
+from rest_framework.test import APIClient, APIRequestFactory
 
 from apps.documents.contrats import liens as L
 from apps.documents.contrats import selectors
@@ -258,6 +259,62 @@ class DateDuLienTests(SimpleTestCase):
             'langue_lue': 'fr', 'empreinte_lue': 'e' * 64,
             'consentement': True,
             'lien_prepare_le': '2026-12-01T09:00:00+00:00'})
+
+
+class PdfPublicEnPanneTests(SimpleTestCase):
+    """ACTR39 — sans base : un rendu qui casse ne sort jamais en 500."""
+
+    DETAIL = ("Le document n'a pas pu être préparé : réessayez dans un "
+              "instant.")
+
+    def _lire(self, acte):
+        """Le GET du PDF public quand le lien mène à ``acte`` et que le rendu
+        lève une erreur qui en dit trop."""
+        from apps.documents import public_views as P
+        with mock.patch.object(P.ActePublicPdfView, 'throttle_classes', []), \
+                mock.patch.object(P, '_acte_du_jeton', return_value=(
+                    acte, 'fr' if acte else None)), \
+                mock.patch.object(S, 'pdf_de_l_acte', side_effect=RuntimeError(
+                    'chemin interne /srv/secret')):
+            return P.ActePublicPdfView.as_view()(
+                APIRequestFactory().get('/'), token='jeton').render()
+
+    def test_pdf_public_rendu_en_panne_503(self):
+        import types
+
+        from django.urls import include, path
+        from drf_spectacular.generators import SchemaGenerator
+        from jsonschema import Draft4Validator
+
+        from apps.documents.tests.test_contrats_api_suite import _schema_json
+        with self.assertLogs('apps.documents.public_views', 'ERROR') as notes:
+            r = self._lire(mock.Mock(pk=7, reference='CTR-1'))
+        self.assertIn('RuntimeError', notes.output[0])
+        self.assertIn('acte 7', notes.output[0])
+        self.assertEqual((r.status_code, r.data),
+                         (503, {'detail': self.DETAIL}))
+        self.assertNotIn('secret', r.content.decode())
+        self.assertEqual(
+            (r['X-Robots-Tag'], r['Cache-Control'],
+             r['X-Content-Type-Options']),
+            ('noindex, nofollow, noarchive', 'private, no-store', 'nosniff'))
+        urls = types.ModuleType('urlconf_pdf_public_acte')
+        urls.urlpatterns = [path('api/django/public/documents/',
+                                 include('apps.documents.public_urls'))]
+        schema = SchemaGenerator(urlconf=urls).get_schema(
+            request=None, public=True)
+        declare = schema['paths'][L.CHEMIN_PUBLIC.format(jeton='{token}')][
+            'get']['responses']
+        self.assertIn('application/pdf', declare['200']['content'])
+        self.assertEqual(list(Draft4Validator(_schema_json(
+            declare['503']['content']['application/json']['schema'],
+            schema['components']['schemas'])).iter_errors(
+                json.loads(r.content))), [])
+
+    def test_un_lien_mort_reste_404(self):
+        r = self._lire(None)
+        self.assertEqual((r.status_code, r.data), (404, charger_echantillon(
+            'acte_public.json')['exemple_404']))
 
 
 class LienWhatsappDitToutTests(TestCase):

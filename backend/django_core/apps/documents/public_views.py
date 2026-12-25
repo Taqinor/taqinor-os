@@ -76,14 +76,22 @@ class _VueDuLienPublic(APIView):
 class ActePublicPdfView(_VueDuLienPublic):
     """Le PDF en vigueur d'un acte émis ou signé, derrière son jeton."""
 
-    @extend_schema(responses={(200, 'application/pdf'): OpenApiTypes.BINARY})
+    @extend_schema(responses={(200, 'application/pdf'): OpenApiTypes.BINARY,
+                              503: ErreurActeSerializer})
     def get(self, request, token):
         acte, langue = _acte_du_jeton(token)
         if acte is None:
             return _lien_mort()
-        pdf = services.pdf_de_l_acte(
-            acte, langue, deposer=False,
-            sans_montant=liens.jeton_sans_montant(token))
+        try:
+            pdf = services.pdf_de_l_acte(
+                acte, langue, deposer=False,
+                sans_montant=liens.jeton_sans_montant(token))
+        except Exception:  # noqa: BLE001 — la cause va au journal, pas au client
+            logger.exception('contrats : PDF public impossible (acte %s, %s)',
+                             acte.pk, langue)
+            return Response({'detail': "Le document n'a pas pu être préparé : "
+                                       'réessayez dans un instant.'},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
         nom = (acte.reference or f'acte-{acte.pk}') + (
             '-ar' if langue == 'ar' else '')
         reponse = HttpResponse(pdf, content_type='application/pdf')

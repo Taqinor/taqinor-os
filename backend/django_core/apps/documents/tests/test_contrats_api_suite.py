@@ -233,6 +233,9 @@ class LienPublicConformeAuSchemaTests(TestCase):
                         return_value=b'%PDF-1.4 acte temoin'), \
                 mock.patch.object(S, '_deposer_langue', return_value=[]):
             self._conforme(200, 'get', jeton)
+            with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                            side_effect=RuntimeError('rendu en panne')):
+                self._conforme(503, 'get', jeton)
             lu = self._conforme(200, 'get', jeton, 'etat/').data
             self._conforme(200, 'get', jeton_ar, 'etat/')
             corps = {'signataire_nom': 'Youssef EXEMPLE',
