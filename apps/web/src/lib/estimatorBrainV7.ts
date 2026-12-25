@@ -130,6 +130,8 @@ export const ALIGNED_MIN_OFFSET_DEG = 2;
  */
 export interface AxisLocks {
   orientation?: OrientationAxis;
+  /** Azimut tenu (pose libre rouverte) : parmi les azimuts de l'orientation (l'est-ouest en a deux), le plus proche. */
+  azimuthDeg?: number;
   tiltDeg?: number;
   layout?: LayoutAxis;
   margin?: MarginAxis;
@@ -345,9 +347,15 @@ function bestForOrientation(
   tiltDeg: number,
   layout: LayoutAxis,
   margin: MarginAxis,
+  azimutTenu?: number,
 ): LiveConfigEval {
   let best: LiveConfigEval | null = null;
-  for (const { family, azimuthDeg } of familyAzes(orientation, ctx.roofAz)) {
+  let azes = familyAzes(orientation, ctx.roofAz);
+  if (azimutTenu !== undefined) {
+    const ecart = (a: number) => Math.abs(((a - azimutTenu + 540) % 360) - 180);
+    azes = [azes.reduce((p, q) => (ecart(q.azimuthDeg) < ecart(p.azimuthDeg) ? q : p))];
+  }
+  for (const { family, azimuthDeg } of azes) {
     const e = evalOne(ctx, orientation, family, azimuthDeg, tiltDeg, layout, margin);
     if (!best || betterLive(e, best)) best = e;
   }
@@ -398,7 +406,7 @@ function solveConstrained(ctx: SolveCtx, locks: AxisLocks, turned: boolean): Liv
     for (const tiltDeg of tiltCandidates(ctx, locks.tiltDeg, orientation)) {
       for (const layout of layoutCandidates(locks.layout)) {
         for (const margin of marginCandidates(locks.margin, ctx.setbacksM)) {
-          const e = bestForOrientation(ctx, orientation, tiltDeg, layout, margin);
+          const e = bestForOrientation(ctx, orientation, tiltDeg, layout, margin, locks.azimuthDeg);
           if (!winner || betterLive(e, winner)) winner = e;
         }
       }
@@ -505,7 +513,7 @@ export function solveLive(
 
   // Verrous géométriques courants (sans le besoin, porté par effectiveNeed).
   const geomLocks: AxisLocks = {
-    orientation: locks.orientation,
+    orientation: locks.orientation, azimuthDeg: locks.azimuthDeg,
     tiltDeg: locks.tiltDeg,
     layout: locks.layout,
     margin: locks.margin,

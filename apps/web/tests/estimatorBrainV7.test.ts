@@ -389,3 +389,23 @@ describe('V7 — ACAL928 : Est-Ouest libre limité aux inclinaisons constructibl
     expect(matrixTiltGrid(LAT_MARRAKECH)).toContain(sud.tiltDeg);
   });
 });
+
+// ACAL1528 — sur un toit tourné l'Est-Ouest a DEUX azimuts (90° et alignement du toit − 90°) : le re-pavage d'une pose
+// libre doit pouvoir tenir celui qu'elle a, sinon un obstacle ajouté la fait tourner au profit de l'autre.
+describe('V7 — verrou d’azimut Est-Ouest (pose libre rejouée)', () => {
+  const M720 = { longM: 2.384, courtM: 1.303, epaisM: 0.03, watt: 720 };
+  const k = 111320 * Math.cos((LAT * Math.PI) / 180);
+  const enLL = (x: number, y: number): LngLat => [-7.62 + x / k, LAT + y / 111320];
+  const tourne = (x: number, y: number) => enLL(x * Math.cos(0.2) - y * Math.sin(0.2), x * Math.sin(0.2) + y * Math.cos(0.2));
+  const toit = [tourne(-4.5, -3.5), tourne(4.5, -3.5), tourne(4.5, 3.5), tourne(-4.5, 3.5)];
+  const obstacle = [enLL(-1, -1), enLL(1, -1), enLL(1, 1), enLL(-1, 1)];
+  const verrous: AxisLocks = { need: 20, layout: 'landscape', tiltDeg: 20, orientation: 'eastwest' };
+  const resoudre = (locks: AxisLocks, obstacles: LngLat[][]) => solveLive(toit, LAT, 2500, obstacles, locks, { module: M720 }).winner;
+
+  it('l’azimut tenu survit à un obstacle de 2 m ; sans verrou, l’autre Est-Ouest l’emporterait', () => {
+    const pose = resoudre(verrous, []);
+    expect(pose.azimuthDeg).toBeCloseTo(78.5, 0);
+    expect(resoudre(verrous, [obstacle]).azimuthDeg).toBe(90);
+    expect(resoudre({ ...verrous, azimuthDeg: pose.azimuthDeg }, [obstacle]).azimuthDeg).toBeCloseTo(pose.azimuthDeg, 6);
+  });
+});
