@@ -548,9 +548,10 @@ class TestControleBranche(unittest.TestCase):
         self.assertEqual(etat, cb.NON_JUGE, texte)
         self.assertIn('aucun rapport', texte)
 
-    def test_dependances_d_une_autre_version_non_jugees(self):
+    def test_autre_version_demandee_et_installation_impossible_non_juge(self):
         self.ecrire('frontend/package-lock.json',
                     json.dumps({'packages': {'node_modules/z': {'version': '2.0.0'}}}))
+        self.ecrire('frontend/package.json', '{}')
         etat, texte = self.controler()
         self.assertEqual(etat, cb.NON_JUGE, texte)
         self.assertIn('npm ci', texte)
@@ -596,7 +597,7 @@ class TestControleBranche(unittest.TestCase):
         (cible / 'apps/web/node_modules/garder.txt').write_text('x', encoding='utf-8')
         copie = self.racine / 'copie'
         (copie / 'apps/web').mkdir(parents=True)
-        cb.lier(copie, 'apps/web', cible)
+        cb.lier(copie, 'apps/web', cible / 'apps/web/node_modules')
         self.assertTrue((copie / 'apps/web/node_modules/garder.txt').exists())
         cb.retirer_liens(copie)
         self.assertFalse((copie / 'apps/web/node_modules').exists())
