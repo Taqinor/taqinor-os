@@ -48,7 +48,7 @@ import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
   jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
-  refusServeur, auLarge, direArret,
+  refusServeur, auLarge, direArret, direRelus, direSansMessage, joursPerimes,
 } from './PlanningSemaine.helpers'
 import { Alerte, BandeEquipe, BandeMeteo, Coche, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
 import RechercheAilleurs from './PlanningRecherche'
@@ -952,7 +952,7 @@ export function OutilsChantierTab() {
 // la langue du navigateur. Indisponibilités, météo et « à confirmer par le
 // client » sont servies null (ACHT1900-1902) : rien n'est dessiné pour elles.
 const MANQUES = { acompte: "l'acompte", materiel: 'le matériel' }
-const CHAMPS_REFUS = { date_prevue: 'Date de pose', date_pose_prevue: 'Date de pose', date_pose_fin_prevue: 'Fin de pose', technicien: 'Technicien' }
+const CHAMPS_REFUS = { date_prevue: 'Date de pose', date_pose_prevue: 'Date de pose', date_pose_fin_prevue: 'Fin de pose', technicien: 'Technicien', equipe: 'Équipe' }
 
 // Planifier = la route EXISTANTE planifier-pose (garde d'acompte serveur). Le refus
 // est dit tel que le serveur l'écrit ; le passe-outre du Directeur reste celui de
@@ -1081,6 +1081,20 @@ function DialogueRetirer({ cible, onFerme, onFait }) {
   )
 }
 
+// Les interventions d'un chantier, et de quoi les relire. Une relecture en échec garde la lecture d'avant.
+function useSuite(chantier) {
+  const [suite, setSuite] = useState(null)
+  const lire = useCallback(async () => {
+    try { const l = await toutesLesPages((params) => installationsApi.getInterventions(params, { suppressErrorToast: true }), { installation: chantier }); return Array.isArray(l) ? l : null } catch { return null }
+  }, [chantier])
+  useEffect(() => {
+    let vivant = true
+    lire().then((lignes) => { if (vivant) setSuite({ lignes }) })
+    return () => { vivant = false }
+  }, [lire])
+  return [suite, async () => { const lignes = await lire(); if (lignes) setSuite({ lignes }); return lignes }]
+}
+
 // `onPret` (tour 9) : rien ne s'affiche tant que les premières lectures n'ont pas répondu, en échec
 // compris ; la fenêtre s'ouvre alors une fois, avec tout son contenu.
 function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret = null }) {
@@ -1119,13 +1133,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
   // G10 — qui est absent le jour choisi : dit dans la liste et sous elle, le serveur décide.
   // Et ce que la ligne visée porte déjà (M2). `suite` = les interventions du chantier : les
   // jours de sa pose (M5) et ce qui la suit (M6). Une lecture en échec ne dit rien.
-  const [suite, setSuite] = useState(null)
-  useEffect(() => {
-    let vivant = true
-    const lire = async () => toutesLesPages((params) => installationsApi.getInterventions(params, { suppressErrorToast: true }), { installation: cible.installation_id })
-    lire().then((l) => (Array.isArray(l) ? l : null)).catch(() => null).then((lignes) => { if (vivant) setSuite({ lignes }) })
-    return () => { vivant = false }
-  }, [cible.installation_id])
+  const [suite, relireSuite] = useSuite(cible.installation_id)
   const poses = (suite?.lignes ?? []).filter((x) => x.type_intervention === 'pose' && x.date_prevue)
   // Les jours qui bougent : pas commencés, dans l'ordre où `planifier-pose` les prend.
   const datees = joursOuverts(suite?.lignes ?? [])
@@ -1261,14 +1269,14 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
       // ACRM50 : le lien WhatsApp est bâti par le serveur, qui refuse un client opposé (409).
       const message = messagePose(jours)
       const lien = await installationsApi.getLienWhatsappChantier(cible.installation_id, message)
-        .then((r) => r?.data?.wa_url ?? null).catch(() => null)
+        .then((r) => r?.data?.wa_url ?? null).catch((err) => { fait.sans_message = direSansMessage(err); if (fait.sans_message && !onEcrit) toast.info(fait.sans_message); return null })
       if (!lien) { rendre(fait, Boolean(onEcrit)); return }
       setApercu({ fait, reference: cible.reference, message, url: null, tel: Boolean(lien && !lien.includes('wa.me/?')), wa_url: lien ?? '' })
     } catch (err) {
       const dit = refusServeur(err, '', CHAMPS_REFUS)
       const arret = datee ? direArret({ jour: date, jalon: jalonEnCours, equipe: nomEquipe, raison: dit.texte || 'réessayez.' }) : null
       if (arret) setAMoitie({ ...fait, partie: arret })
-      setRefus(arret ? { texte: arret } : dit.texte ? dit : { texte: 'la planification n’a pas abouti, réessayez.' })
+      setRefus(arret ? { texte: arret } : dit.texte ? { ...dit, texte: dit.texte + (joursPerimes(err) ? direRelus(await relireSuite(), ouvertes) : '') } : { texte: 'la planification n’a pas abouti, réessayez.' })
     } finally { setEnvoi(false) }
   }
   if (apercu) {
@@ -1712,7 +1720,7 @@ export function PlanningSemaine() {
         )}
         {placee && !placee.retiree && (
           <div className="pl-placee" role="status">
-            <span>{placee.partie ? `${placee.client} : ${minuscule(placee.partie)}` : `${placee.client} : pose ${placee.avant && placee.avant.date === placee.date ? 'gardée le' : placee.avant ? `déplacée du ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)} au` : 'placée le'} ${abrege(placee.date)} ${quantieme(placee.date)} ${moisFr(placee.date)}.`}{!placee.partie && placee.avant && placee.avant.date !== placee.date && placee.avant.date < todayISO() ? ' L’ancien jour est passé.' : ''}{!placee.partie && placee.jours?.length > 1 ? ` La pose finit le ${dateLongue(placee.jours[placee.jours.length - 1])}.` : ''}</span>
+            <span>{placee.partie ? `${placee.client} : ${minuscule(placee.partie)}` : `${placee.client} : pose ${placee.avant && placee.avant.date === placee.date ? 'gardée le' : placee.avant ? `déplacée du ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)} au` : 'placée le'} ${abrege(placee.date)} ${quantieme(placee.date)} ${moisFr(placee.date)}.`}{!placee.partie && placee.avant && placee.avant.date !== placee.date && placee.avant.date < todayISO() ? ' L’ancien jour est passé.' : ''}{!placee.partie && placee.jours?.length > 1 ? ` La pose finit le ${dateLongue(placee.jours[placee.jours.length - 1])}.` : ''}{placee.sans_message ? ` ${placee.sans_message}` : ''}</span>
             {placee.avant && placee.avant.date >= todayISO()
               ? <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, replanifier: true, date: placee.avant.date, technicien_id: placee.avant.technicien_id, nom_personne: placee.avant.nom_personne, equipe_id: placee.avant.equipe_id, ancienne_date: placee.date })}>{placee.avant.date === placee.date ? 'Remettre comme avant' : `Remettre au ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)}`}</button>
               : <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, jours_avant: undefined, replanifier: true, ancienne_date: placee.date })}>Changer la date</button>}
