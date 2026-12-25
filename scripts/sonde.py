@@ -13,6 +13,8 @@ Le lanceur envoie un programme AUTONOME (source de la sonde en ligne, jamais par
 `docker exec -i <conteneur> python -u manage.py shell` : transaction annulee (`set_rollback(True)`), mail
 en memoire, Celery coupe, HTTP sortant bloque, `signal.alarm`, comptes avant / apres. Sortie 0 seulement
 si verdict REPRO ou STATIQUE ET base inchangee. Jamais contre la prod.
+`--local` (tirages longs) : meme programme sans docker, sur SQLite en memoire et le code de `--racine` ou
+de `--branche`.
 ADCG20 : avant toute sonde, l'empreinte des *.py de `/app` du conteneur est comparee a celle de
 `backend/django_core` local ; un autre code monte = sortie 3, rien de joue (`--sans-fraicheur` pour passer outre).
 """
@@ -241,20 +243,77 @@ def jouer(chemin, conteneur, timeout, executer, dry_run=False, note=''):
     return (0 if inchangee and verdict in ('REPRO', 'STATIQUE') else 1), verdict
 
 
+# Mode --local : base SQLite jetable en mémoire, aucun conteneur ; mêmes réglages que controle_branche.py.
+PRELUDE_LOCAL = r'''
+import sys
+sys.path.insert(0, '.')
+sys.stdout.reconfigure(encoding='utf-8')
+import django
+django.setup()
+from django.test.utils import setup_databases, setup_test_environment
+setup_test_environment()
+setup_databases(verbosity=0, interactive=False)
+'''
+
+
+def executeur_local(racine):
+    """Remplaçant de executer_docker : le même programme, dans un Python de ce poste."""
+    sys.path.insert(0, RACINE)
+    from pathlib import Path
+
+    from scripts import controle_branche as cb
+    principal, outils = cb.emplacements()
+    try:
+        python, env = cb.Controle(racine, Path(outils) / 'sondes', principal, outils).preparer_django()
+    except cb.NonJuge as e:
+        raise ErreurSonde(str(e))
+    env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1', **env)
+    env['DJANGO_SETTINGS_MODULE'] = 'controle_sqlite_settings'
+
+    def executer(_cmd, prog, timeout):
+        r = subprocess.run([python, '-W', 'ignore', '-'], input=(PRELUDE_LOCAL + prog).encode('utf-8'), env=env,
+                           cwd=os.path.join(racine, 'backend', 'django_core'), capture_output=True, timeout=timeout)
+        return r.returncode, r.stdout.decode('utf-8', 'replace'), r.stderr.decode('utf-8', 'replace')
+    return executer
+
+
+def extraire(branche):
+    """Le code serveur d'une branche, posé dans un dossier jetable à part : aucun dossier de travail touché."""
+    import tempfile
+    sha = subprocess.run(['git', '-C', RACINE, 'rev-parse', '--verify', branche + '^{commit}'],
+                         capture_output=True, text=True).stdout.strip()
+    if not sha:
+        raise ErreurSonde('branche introuvable ici : %s' % branche)
+    dossier = tempfile.mkdtemp(prefix='sonde-%s-' % sha[:9])
+    archive = subprocess.run(['git', '-C', RACINE, 'archive', sha, 'backend/django_core', 'STAGES.py', 'scripts'],
+                             capture_output=True, check=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        tar.extractall(dossier, filter='data')
+    print('code : %s @ %s' % (branche, sha[:9]))
+    return dossier
+
+
 def main(argv=None, executer=executer_docker, monter=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('sonde', nargs='?', help='ex. AMET/C-AMET-001')
     p.add_argument('--toutes', metavar='GROUPE', help='rejoue toutes les sondes du groupe, en série')
     p.add_argument('--conteneur', default=CONTENEUR)
-    p.add_argument('--timeout', type=int, default=120)
+    p.add_argument('--timeout', type=int, help='secondes (défaut 120, 3600 avec --local)')
+    p.add_argument('--local', action='store_true',
+                   help='sans docker : SQLite en mémoire sur ce poste, code de --racine')
     p.add_argument('--dry-run', action='store_true', help='imprime le programme généré, sans docker')
     p.add_argument('--racine', default=RACINE)
+    p.add_argument('--branche', help='avec --local : joue la sonde sur le code de cette branche')
     p.add_argument('--sans-fraicheur', action='store_true',
                    help='ne compare pas le code monté dans le conteneur à backend/django_core local')
     a = p.parse_args(argv)
+    a.timeout = a.timeout or (3600 if a.local else 120)
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
-    base = os.path.join(a.racine, 'docs', 'audits', 'sondes')
+    if a.branche and not a.local:
+        p.error('--branche demande --local')
+    # En local, la sonde vient de CE dépôt et le code de --racine ou de --branche, qui peut ne pas la porter.
+    base = os.path.join(RACINE if a.local else a.racine, 'docs', 'audits', 'sondes')
     if bool(a.sonde) == bool(a.toutes):
         p.error('indiquer une sonde OU --toutes GROUPE')
     chemins = (sorted(glob.glob(os.path.join(base, a.toutes, 'C-*.py'))) if a.toutes
@@ -262,8 +321,17 @@ def main(argv=None, executer=executer_docker, monter=None):
     if not chemins:
         print('aucune sonde dans %s' % a.toutes)
         return 1
+    jetable = None
+    if a.local:
+        try:
+            if a.branche:
+                a.racine = jetable = extraire(a.branche)
+            executer = executeur_local(a.racine)
+        except ErreurSonde as e:
+            print('REFUSÉE : %s' % e)
+            return 1
     note = ' (fraîcheur non vérifiée)' if a.sans_fraicheur else ''
-    if not (a.dry_run or a.sans_fraicheur):
+    if not (a.dry_run or a.sans_fraicheur or a.local):
         ecarts = fraicheur(a.conteneur, a.racine, executer, a.timeout)
         if ecarts:
             print('REFUSÉE : le conteneur %s sert un autre code que %s (fichiers : %s) — relancer la pile '
@@ -275,6 +343,10 @@ def main(argv=None, executer=executer_docker, monter=None):
         except ErreurSonde as e:
             print('REFUSÉE : %s' % e)
             return 1
+    if jetable:
+        import atexit
+        import shutil
+        atexit.register(shutil.rmtree, jetable, ignore_errors=True)
     bilan = []
     for chemin in chemins:
         try:
