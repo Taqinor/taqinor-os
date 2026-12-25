@@ -11,6 +11,24 @@ import { reponseContrat } from '../../test/fixtures/contractSamples'
 preparer()
 
 describe('PlanificationPage — Planning de la semaine : à placer', () => {
+  it('T12 (F1) · au-delà de deux cartes, « Se place dès que… » cède sa ligne ; jusqu’à deux, la colonne garde les espaces de la maquette', async () => {
+    const d = lot3()
+    const attend = d.a_placer.find((p) => !p.prete)
+    servir(d)
+    const { unmount } = renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(screen.getAllByText(/^Se place dès que/)).toHaveLength(1)
+    expect(document.querySelector('.pl-cote')).toHaveAttribute('data-aise', 'oui')
+    unmount()
+    d.a_placer = [...d.a_placer, { ...attend, installation_id: 990, client: 'Riad Zitoun' }]
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(screen.queryByText(/^Se place dès que/)).toBeNull()
+    expect(screen.getAllByText(/^Attend /)).toHaveLength(2)
+    expect(document.querySelector('.pl-cote')).not.toHaveAttribute('data-aise')
+  })
+
   it('ACHT1404 écart 5 · « À placer » : poignée sur la carte prête, cadenas sur celle qui attend, phrase « Glissez… » quand une carte se glisse', async () => {
     const { data } = reponseContrat('installations', 'chantiers_planning_semaine')
     const sansPrete = JSON.parse(JSON.stringify(data))

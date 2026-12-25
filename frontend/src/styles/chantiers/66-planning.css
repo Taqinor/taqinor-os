@@ -395,9 +395,16 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-placer__item[data-prete='non'] :is(.pl-placer__titre, .pl-placer__suite, .pl-placer__dossier) { flex: 1 0 100%; }
   .ch-coque[data-cadre='plein'] .pl-placer__ok,
   .ch-coque[data-cadre='plein'] .pl-placer__manque { margin-top: 1px; }
-  .ch-coque[data-cadre='plein'] .pl-charge { flex: 0 0 auto; padding: 12px 18px 6px; }
-  .ch-coque[data-cadre='plein'] .pl-cote__titre { margin-bottom: 5px; }
-  .ch-coque[data-cadre='plein'] .pl-charge__equipe { gap: 2px; margin-bottom: 6px; }
+  .ch-coque[data-cadre='plein'] .pl-charge { flex: 0 0 auto; }
+  .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-charge { padding: 12px 18px 6px; }
+  .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-cote__titre { margin-bottom: 5px; }
+  /* Quatre équipes et deux cartes au plus (`data-aise`) : la place ne manque pas, les cartes de droite
+     gardent les espaces de la maquette. */
+  .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer { padding: 16px 20px 12px; }
+  .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer__item { padding: 9px 14px 9px 10px; margin-bottom: 8px; }
+  .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-charge { padding: 16px 20px 8px; }
+  .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-charge__equipe { gap: 5px; margin-bottom: 8px; }
+  .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-charge__equipe { gap: 2px; margin-bottom: 6px; }
   /* Des bandes plus serrées : toutes les lignes de la semaine à l'écran. Les lignes du haut (barre,
      jours, météo) et la légende gardent, elles, les hauteurs de la maquette (T12-PLA-1). */
   .ch-coque[data-cadre='plein'] .pl-equipe { gap: 4px; padding: 8px 8px 6px 0; }
