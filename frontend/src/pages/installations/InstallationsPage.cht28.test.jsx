@@ -7,6 +7,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { toast } from '../../ui'
+import RaisonsBlocageGate from '../../ui/RaisonsBlocageGate'
 import crmApi from '../../api/crmApi'
 import installationsReducer from '../../features/installations/store/installationsSlice'
 import { STATUS_COLORS } from '../../features/installations/statuses'
@@ -1107,4 +1108,10 @@ describe('InstallationsPage · ACHT1400 : filtre et badge partagés par les vues
     expect(within(screen.getByText('Villa Neuve').closest('button')).getByText('Nouveau')).toBeInTheDocument()
     expect(within(screen.getByText('Villa Tard').closest('button')).queryByText('Nouveau')).toBeNull()
   })
+})
+
+it('étape refusée : le bandeau dit « Cette étape est bloquée » et les raisons, sans mot de code', () => {
+  render(<RaisonsBlocageGate raisons={['Acompte non reçu']} />)
+  expect(screen.getByRole('alert')).toHaveTextContent(/^Cette étape est bloquée\s:• Acompte non reçu$/)
+  expect(screen.getByRole('alert')).not.toHaveTextContent(/gate/i)
 })
