@@ -1425,6 +1425,19 @@ describe('ACAL1807 — la puce de Panneaux quitte la carte du téléphone sans r
     expect(t.container.querySelector('.cal-tiroir-avis')).toBeNull()
   })
 
+  it('ACAL1807 — au téléphone debout : un avis déjà dit par les valeurs ne fait pas une 2e ligne ; Annuler / Rétablir en colonne', async () => {
+    const { default: PanneauEtape } = await import('./PanneauEtape')
+    const { container } = render(<PanneauEtape titre="Les panneaux" tiroir refCorps={() => {}} refPied={() => {}} resume={[
+      { libelle: 'Panneaux', valeur: '4', court: '4 panneaux' }, { libelle: 'Production', valeur: 'simulation en cours', court: 'simulation en cours' },
+      { libelle: 'Avis', valeur: 'La simulation est en cours.', court: 'Simulation en cours', avis: true },
+    ]}>corps</PanneauEtape>)
+    expect(container.querySelector('.cal-tiroir-avis')).toBeNull()
+    expect(screen.getByTestId('cal-tiroir-resume')).toHaveTextContent('La simulation est en cours.')
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    expect(css).toMatch(/@media \(max-width: 639px\) \{\s*\.cal-coque [^{]+\.cal-barre-historique\.cal-barre-historique \{\s*flex-direction: column;/)
+  })
+
   it('bureau et tablette : la puce reste sur la carte', async () => {
     const t = await ouvrir({ resultat: PERIMEE, tiroir: false })
     expect(t.calque.contains(t.puce)).toBe(true)
