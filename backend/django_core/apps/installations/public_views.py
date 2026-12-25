@@ -1,5 +1,6 @@
 """Vues publiques tokenisées de l'app Installations (SANS LOGIN)."""
 import datetime
+import logging
 
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
@@ -14,6 +15,8 @@ from rest_framework.views import APIView
 from core.champs_stricts import date_ou_400
 
 from .models import Intervention
+
+logger = logging.getLogger(__name__)
 
 
 class PublicTokenThrottle(SimpleRateThrottle):
@@ -125,7 +128,7 @@ class InterventionLienClientPublicView(_EntetesPublicsMixin, APIView):
             payload['fenetre_fin'] = None
             payload['distance_km'] = None
             payload['eta_minutes'] = None
-        payload['suivi_client'] = suivi_client(interv.installation, request)
+        payload['suivi_client'] = suivi_client(interv.installation, request, jeton=token)
         return Response(payload)
 
 
@@ -174,6 +177,58 @@ def _intervention_du_lien_client(token):
             or interv.installation.annule):
         return None
     return interv
+
+
+class _DocumentDeLaVentePublicView(_EntetesPublicsMixin, APIView):
+    """Décision du fondateur (25/12/2026) — un PDF de la vente du chantier,
+    ouvert par le MÊME jeton que la page de suivi, sans code. L'adresse ne
+    porte aucun identifiant : le jeton donne le chantier, le chantier donne sa
+    vente. Lien coupé ou expiré, document absent ⇒ le 404 neutre."""
+    nosniff = True
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PublicTokenThrottle]
+
+    def _lire(self, installation):
+        """``(octets, nom de fichier)`` du document, ou ``None``."""
+        raise NotImplementedError
+
+    @extend_schema(responses={(200, 'application/pdf'): OpenApiTypes.BINARY})
+    def get(self, request, token):
+        interv = _intervention_du_lien_client(token)
+        try:
+            document = None if interv is None else self._lire(interv.installation)
+        except Exception:  # noqa: BLE001 — journalisé, jamais un 500 au client (D-ENF22-BLE001)
+            logger.warning('%s : rendu impossible (chantier %s)', type(self).__name__,
+                           interv.installation_id, exc_info=True)
+            return Response(
+                {'detail': 'Document indisponible pour le moment.'},
+                status=status.HTTP_404_NOT_FOUND)
+        if document is None:
+            return Response(
+                {'detail': 'Lien invalide ou expiré.'},
+                status=status.HTTP_404_NOT_FOUND)
+        from django.http import HttpResponse
+        octets, nom = document
+        resp = HttpResponse(octets, content_type='application/pdf')
+        resp['Content-Disposition'] = f'inline; filename="{nom}"'
+        return resp
+
+
+class DevisSignePublicView(_DocumentDeLaVentePublicView):
+    """``GET intervention/<token>/devis-signe/`` — le devis accepté."""
+
+    def _lire(self, installation):
+        from apps.ventes.selectors_portail import pdf_devis_signe
+        return pdf_devis_signe(installation.devis_id, installation.company)
+
+
+class RecuAcomptePublicView(_DocumentDeLaVentePublicView):
+    """``GET intervention/<token>/recu-acompte/`` — le reçu du premier acompte."""
+
+    def _lire(self, installation):
+        from apps.ventes.selectors_portail import pdf_recu_acompte
+        return pdf_recu_acompte(installation.devis_id, installation.company)
 
 
 class DatePosePubliqueView(_EntetesPublicsMixin, APIView):
