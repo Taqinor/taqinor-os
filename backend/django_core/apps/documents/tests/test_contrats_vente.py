@@ -559,6 +559,12 @@ class VenteChangeeTests(TestCase):
     def _resume(self, avant, dossier):
         return next(a for a in dossier['actes'] if a['id'] == avant.pk)
 
+    def _dits(self, avant, dossier):
+        """Les avertissements sur la vente : ``figer`` ne range aucun PDF en
+        GED, ce que le dossier dit aussi depuis ACTR62."""
+        return [a for a in self._resume(avant, dossier)['avertissements']
+                if "n'est pas rangé dans les documents" not in a]
+
     def test_v2_acceptee_contrat_signe_demande_un_avenant(self):
         contrat = figer(self.v.acte(T.CONTRAT), T.SIGNE)
         livraison = figer(self.v.acte(T.LIVRAISON, T.RESTE_A_REGLER), T.SIGNE)
@@ -569,9 +575,8 @@ class VenteChangeeTests(TestCase):
                                     K.C.montant('49680'))
         for acte in (contrat, livraison):
             self._intact(acte)
-            self.assertEqual(self._resume(acte, avant)['avertissements'], [])
-            self.assertEqual(self._resume(acte, dossier)['avertissements'],
-                             [phrase])
+            self.assertEqual(self._dits(acte, avant), [])
+            self.assertEqual(self._dits(acte, dossier), [phrase])
         self.assertEqual(dossier['prochaine_action'], {
             'acte_id': contrat.pk, 'type': T.CONTRAT, 'libelle': AVENANT})
 
@@ -579,7 +584,7 @@ class VenteChangeeTests(TestCase):
         contrat = figer(self.v.acte(T.CONTRAT), T.SIGNE)
         self._v2(parts=(50, 40, 10))
         dossier = self._dossier()
-        self.assertEqual(self._resume(contrat, dossier)['avertissements'],
+        self.assertEqual(self._dits(contrat, dossier),
                          [PHRASE_ECHEANCIER])
         self.assertEqual(dossier['prochaine_action']['libelle'], AVENANT)
 
@@ -587,7 +592,7 @@ class VenteChangeeTests(TestCase):
         contrat = figer(self.v.acte(T.CONTRAT), T.SIGNE)
         v2 = self._v2()
         self.assertEqual(
-            self._resume(contrat, self._dossier())['avertissements'],
+            self._dits(contrat, self._dossier()),
             [PHRASE_DEVIS.format(self.v.devis.reference, v2.reference)])
 
     def test_autre_societe_intacte(self):

@@ -1197,3 +1197,109 @@ class DebitParJetonTests(SimpleTestCase):
         cle = V.JetonActePublicThrottle().get_cache_key(
             None, mock.Mock(kwargs={'token': 'jeton-secret'}))
         self.assertNotIn('jeton-secret', cle)
+
+
+NON_RANGE = ("Le PDF {} n'est pas rangé dans les documents du chantier : "
+             "téléchargez l'acte pour le ranger de nouveau.")
+
+
+class PdfNonRangeTests(SimpleTestCase):
+    """ACTR62 — un PDF absent de la GED reste dit au rechargement."""
+
+    def _acte(self, **champs):
+        return mock.Mock(**{
+            'pk': 7, 'type': T.CONTRAT, 'statut': T.EMIS, 'version': 2,
+            'signe_le': None, 'sans_montant': False,
+            'contenu': {'langue': 'fr'}, 'contenu_ar': {'langue': 'ar'},
+            **champs})
+
+    def _document(self, acte, contenu, **marque):
+        return mock.Mock(custom_data={
+            'empreinte_sha256': S.empreinte(contenu), 'niveau_rendu': 1,
+            'acte_version': acte.version, 'acte_statut': acte.statut,
+            **marque})
+
+    def test_une_phrase_par_langue_non_rangee(self):
+        acte = self._acte()
+        fr = self._document(acte, acte.contenu)
+        ar = self._document(acte, acte.contenu_ar)
+        for documents, attendues in (
+                # Rendu d'un niveau dépassé (1) : rangé quand même.
+                ({(7, 'fr'): fr, (7, 'ar'): ar}, []),
+                ({(7, 'ar'): ar}, ['français']),
+                ({(7, 'fr'): fr}, ['arabe']),
+                ({}, ['français', 'arabe']),
+                # La GED n'a pas répondu : rien d'affirmé.
+                (None, [])):
+            with self.subTest(attendues=attendues):
+                self.assertEqual(selectors.pdfs_non_ranges(acte, documents),
+                                 [NON_RANGE.format(x) for x in attendues])
+
+    def test_ancienne_marque_ou_acte_sans_arabe(self):
+        acte = self._acte(contenu_ar=None)
+        for marque in ({'acte_version': 1}, {'acte_statut': T.SIGNE},
+                       {'empreinte_sha256': 'b' * 64}):
+            with self.subTest(marque=marque):
+                document = self._document(acte, acte.contenu, **marque)
+                self.assertEqual(
+                    selectors.pdfs_non_ranges(acte, {(7, 'fr'): document}),
+                    [NON_RANGE.format('français')])
+        self.assertEqual(selectors.pdfs_non_ranges(
+            self._acte(statut=T.BROUILLON), {}), [])
+
+    def test_une_seule_lecture_de_la_ged_pour_tout_le_dossier(self):
+        actes = [self._acte(pk=pk, statut=statut) for pk, statut in (
+            (1, T.SIGNE), (2, T.EMIS), (3, T.BROUILLON))]
+        source = S.source_ged(actes[0], 'ar')
+        ancien, recent, autre = (
+            mock.Mock(custom_data={'source_type': type_, 'source_id': pk})
+            for type_, pk in ((source, 1), (source, 1), ('autre', 2)))
+        with mock.patch('apps.ged.selectors.documents_for_company') as lire:
+            lignes = lire.return_value.filter.return_value.only.return_value
+            lignes.order_by.return_value = [ancien, recent, autre]
+            self.assertEqual(S.documents_ged_des_actes(actes),
+                             {(1, 'ar'): ancien})
+            lire.assert_called_once_with(actes[0].company)
+            self.assertEqual(S.documents_ged_des_actes(actes[2:]), {})
+            lire.assert_called_once()
+            lire.side_effect = RuntimeError('GED en panne')
+            with self.assertLogs(S.logger, 'WARNING'):
+                self.assertIsNone(S.documents_ged_des_actes(actes))
+
+
+class PdfNonRangeParLaRouteTests(TestCase):
+    def test_depot_ged_rate_reste_dit_au_rechargement(self):
+        from apps.documents.tests.test_contrats_api import DOSSIER
+        v = Vente(self)
+        client, vrai = api(v.user), S._deposer_langue
+        acte = v.acte(T.CONTRAT)
+
+        def lu():
+            """Les phrases du dossier ; le détail dit les mêmes."""
+            r = client.get(DOSSIER.format(v.chantier.pk))
+            resume = next(a for a in r.data['actes'] if a['id'] == acte.pk)
+            detail = client.get(ACTE.format(acte.pk)).data
+            for servi in (resume, detail):
+                self.assertEqual(servi['avertissements'],
+                                 resume['avertissements'])
+            return resume['avertissements']
+
+        for langue, dite in (('fr', 'français'), ('ar', 'arabe')):
+            def rater(acte_, langue_, *reste, _ratee=langue, **options):
+                return ([DEPOT_RATE] if langue_ == _ratee
+                        else vrai(acte_, langue_, *reste, **options))
+            with self.subTest(langue=langue), mock.patch(
+                    'apps.documents.contrats.rendu.pdf_de',
+                    side_effect=lambda contenu: b'%PDF-1.4 '
+                    + S.empreinte(contenu).encode()):
+                with mock.patch.object(S, '_deposer_langue',
+                                       side_effect=rater):
+                    r = client.post(ACTE.format(acte.pk) + 'emettre/')
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(lu(), [NON_RANGE.format(dite)])
+                r = client.get(ACTE.format(acte.pk) + 'pdf/',
+                               {'langue': langue})
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual(lu(), [])
+                r = client.post(ACTE.format(acte.pk) + 'rouvrir/')
+                self.assertEqual(r.status_code, 200, r.data)
