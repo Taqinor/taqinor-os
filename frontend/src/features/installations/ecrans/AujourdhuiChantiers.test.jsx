@@ -788,7 +788,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     d.a_regler.splice(3, 0, sansAcompte(301, 'Ferme Aït Lahcen — Berrechid', 'Pose prévue le 28 déc., acompte non reçu'),
       sansAcompte(aujourdhui.installation_id, 'Omar Tazi — Casablanca', 'Pose prévue le 18 déc.'),
       { ...sansAcompte(302, 'École — Kénitra', 'Solde à encaisser'), etat: { niveau: 'a_surveiller', libelle: 'Solde à encaisser' } })
-    d.a_regler.unshift(LIGNE('conflit'))
+    d.a_regler.unshift({ ...LIGNE('conflit'), installation_id: 999 }) // un autre chantier : rien à joindre
     rendre(d)
     expect(genres()).toEqual(['conflit', 'acompte', 'retard', 'manque', 'acompte', 'reception', 'a_encaisser', 'client_sans_nouvelle'])
     expect(titres()[1]).toBe('Omar Tazi — Casablanca')
@@ -810,6 +810,23 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     await Promise.resolve()
     expect(within(regler()).getByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
     expect(regler().textContent).not.toMatch(/\d\s*DH/)
+  })
+
+  it('tour 12 (7) — conflit, acompte et matériel d\'un même chantier : une ligne, le geste du conflit, les autres à un clic', async () => {
+    argentServi(null)
+    const d = exemple()
+    const conflit = LIGNE('conflit')
+    const manque = { ...LIGNE('manque_a_regler'), installation_id: conflit.installation_id, titre: conflit.titre }
+    d.a_regler = [conflit, sansAcompte(conflit.installation_id, conflit.titre, 'Pose prévue le 21 déc., acompte non reçu'), manque]
+    rendre(d)
+    expect(titres().filter((x) => x === conflit.titre)).toHaveLength(1)
+    const ligne = within(regler()).getByText(conflit.titre).closest('li')
+    expect(ligne.querySelector('.ch-auj__detail').textContent).toContain(conflit.detail)
+    expect(ligne.querySelector('.ch-auj__detail').textContent).toMatch(/acompte non reçu.*articles manquent/)
+    expect(within(ligne).queryByRole('button', { name: 'Commander les manques' })).toBeNull()
+    await userEvent.setup().click(within(ligne).getByRole('button', { name: 'Acompte et matériel' }))
+    expect(await within(ligne).findByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
+    expect(within(ligne).getByRole('button', { name: 'Commander les manques' })).toBeInTheDocument()
   })
 
   it('AU5-3 — acompte et matériel d\'un même chantier : une ligne, deux gestes, « 2 articles manquent » une fois', () => {

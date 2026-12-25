@@ -459,10 +459,25 @@ function lignesARegler(donnees, conflits, argent) {
 function regrouper(lignes) {
   const manqueDe = new Map(lignes.filter((l) => l.genre === 'manque').map((l) => [l.installation_id, l]))
   const jointes = new Set(lignes.filter((l) => l.genre === 'acompte').map((l) => manqueDe.get(l.installation_id)).filter(Boolean))
-  return lignes.filter((l) => !jointes.has(l)).map((l) => {
+  return joindreAuConflit(lignes.filter((l) => !jointes.has(l)).map((l) => {
     const manque = l.genre === 'acompte' ? manqueDe.get(l.installation_id) : null
     if (!manque) return l
     return { ...l, aussi: manque, detail: /articles? manque/.test(l.detail) ? l.detail : `${l.detail} ${manque.detail}` }
+  }))
+}
+
+/* Tour 12 (7) — le chantier que nomme une ligne de conflit et qui attend aussi son acompte ou du
+   matériel : UNE ligne, les deux faits, le geste du conflit ; les autres gestes à un clic. */
+function joindreAuConflit(lignes) {
+  const pris = new Map()
+  for (const l of lignes) if (l.genre === 'conflit' && l.installation_id && !pris.has(l.installation_id)) pris.set(l.installation_id, null)
+  for (const l of lignes) if (['acompte', 'manque'].includes(l.genre) && pris.get(l.installation_id) === null) pris.set(l.installation_id, l)
+  const jointes = new Set(pris.values())
+  const servies = new Set()
+  return lignes.filter((l) => !jointes.has(l)).map((l) => {
+    const reste = l.genre === 'conflit' && !servies.has(l.installation_id) ? pris.get(l.installation_id) : null
+    servies.add(l.genre === 'conflit' ? l.installation_id : null)
+    return reste ? { ...l, reste, detail: `${l.detail} ${reste.detail}` } : l
   })
 }
 
@@ -492,8 +507,18 @@ function toutEstDit(donnees, planning, argent, lignes) {
     && autresARegler(donnees, lignes) === 0
 }
 
+const motDuReste = (l) => (l.genre === 'manque' ? 'Matériel' : l.aussi ? 'Acompte et matériel' : 'Acompte')
+
 function Gestes({ l, vers, cible, ...reste }) {
+  const [ouvert, setOuvert] = useState(false)
   const bouton = vers ? <BoutonRegler l={l} vers={vers} {...reste} /> : null
+  if (l.reste) return (
+    <div className="ch-auj__gestes" data-joints="oui">
+      {bouton}
+      <button type="button" className="ch-auj__bouton" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}>{motDuReste(l.reste)}</button>
+      {ouvert ? <Gestes l={l.reste} vers={cible(l.reste.geste, l.reste.installation_id)} cible={cible} {...reste} or={false} /> : null}
+    </div>
+  )
   const versAussi = l.aussi ? cible(l.aussi.geste, l.aussi.installation_id) : null
   if (!versAussi) return bouton
   return <div className="ch-auj__gestes">{bouton}<BoutonRegler l={l.aussi} vers={versAussi} {...reste} or={false} /></div>

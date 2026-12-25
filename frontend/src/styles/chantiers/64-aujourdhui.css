@@ -161,6 +161,8 @@
 .chantiers-v2 .ch-auj__tranches { flex: 1 1 100%; list-style: none; margin: 0; padding: 0 0 0 24px; }
 .chantiers-v2 .ch-auj__tranche { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-auj__liste[data-serre='oui'] .ch-auj__ligne { padding: 6px 0; }
+/* Un chantier, une ligne : le geste du conflit, puis les autres à un clic, côte à côte. */
+.chantiers-v2 .ch-auj__gestes[data-joints='oui'] { flex: 0 1 auto; flex-flow: row wrap; justify-content: flex-end; max-width: 60%; }
 .chantiers-v2 .ch-auj__point { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--auj-ambre); }
 .chantiers-v2 .ch-auj__point[data-genre='pose_sans_equipe'],
 .chantiers-v2 .ch-auj__point[data-genre='pose_a_deplacer'],
@@ -324,6 +326,7 @@ body:has(.ch-auj) [role='dialog'].safe-top { padding-top: max(20px, env(safe-are
   .chantiers-v2 .ch-auj__date { font-size: 13px; }
   .chantiers-v2 .ch-auj__ligne { flex-wrap: wrap; }
   .chantiers-v2 .ch-auj__gestes,
+  .chantiers-v2 .ch-auj__gestes[data-joints='oui'],
   .chantiers-v2 .ch-auj__refus { flex: 1 1 100%; max-width: none; }
   /* Au doigt, pas d'infobulle : le motif se lit en entier. */
   .chantiers-v2 .ch-auj__refus { height: auto; gap: 4px; }
