@@ -1,7 +1,7 @@
 """PRIX-CARTE (24/12/2026) — LE PLAN D'UNE TAILLE : les lignes que le devis AURA.
 
-Règle du fondateur : UN SEUL chiffre par valeur. Le prix d'une carte d'offre est
-EXACTEMENT celui du devis si le client la choisit. Deux machineries répondaient
+Invariant : le prix qu'affiche une carte est celui qu'« Appliquer » écrit. Deux
+machineries répondaient
 à la question : la carte RECOMPOSAIT un kit neuf (onduleur et batterie compris),
 l'application ne portait que des QUANTITÉS (l'onduleur d'hier restait) et la carte
 ignorait les lignes tapées par le vendeur. :func:`plan_de_taille` est désormais
