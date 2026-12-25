@@ -182,3 +182,11 @@ test('getApiError: calepinage — aucun crochet, aucun point entre deux mots, au
     assert.equal(texte, data.detail ?? Object.values(data)[0][0])
   }
 })
+
+test('getApiError: une phrase servie avec la clé technique en tête porte le libellé, ou la phrase seule', () => {
+  const dire = (detail) => getApiError({ response: { status: 409, data: { detail } } }).message
+  assert.equal(dire('date_pose_prevue : la date est passée ; choisissez aujourd’hui.'), 'Date de pose : la date est passée ; choisissez aujourd’hui.')
+  assert.equal(dire('intervention_pose : introuvable.'), 'Introuvable.')
+  assert.equal(dire('Date de pose : la date est passée.'), 'Date de pose : la date est passée.')
+  assert.equal(dire('technicien : compte inconnu.'), 'technicien : compte inconnu.')
+})
