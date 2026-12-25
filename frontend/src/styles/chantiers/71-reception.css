@@ -305,6 +305,17 @@
 .chantiers-v2 .ch-reception__liens .ch-reception__lien {
   display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; font-family: inherit;
 }
+/* Le cadre pointillé porte la zone « Signer ici » ET la lecture du procès-verbal que le client va signer. Avec les liens,
+   l'ensemble garde les 96 px de la zone ; la cible de 44 px mord sur le blanc du dessous, jamais sur la zone. */
+.chantiers-v2 .ch-reception__cadre {
+  display: flex; flex-direction: column; box-sizing: border-box; min-height: 96px;
+  border: 2px dashed var(--ch-filet-fort); border-radius: var(--ch-rayon-tuile); background: var(--ch-fond);
+}
+.chantiers-v2 .ch-reception__cadre .ch-reception__zone { flex: 1 1 auto; min-height: 92px; border: 0; background: none; }
+.chantiers-v2 .ch-reception__cadre[data-liens='oui'] .ch-reception__zone { min-height: 60px; padding: 8px 14px 0; gap: 4px 8px; }
+.chantiers-v2 .ch-reception__cadre[data-liens='oui'] .ch-reception__zone span { margin-bottom: 0; padding-bottom: 4px; }
+.chantiers-v2 .ch-reception__cadre .ch-reception__liens-pv { justify-content: center; margin: -6px 14px -10px; }
+@media (hover: hover) { .chantiers-v2 .ch-reception__cadre:has(.ch-reception__zone:not(:disabled):hover) { border-color: var(--ch-navy); } }
 /* fin-ecrans — fenêtres ouvertes depuis la réception (émettre, lever, signer) :
    le `.safe-top` global écrase leur marge haute (titre collé au bord) ; la
    marge de la maquette revient, l'encoche reste respectée. */
@@ -313,7 +324,6 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
 @media (hover: hover) {
   .chantiers-v2 .ch-reception__etapes a:hover,
   .chantiers-v2 .ch-reception__bouton:not(:disabled):hover { background: var(--ch-surface-2); }
-  .chantiers-v2 .ch-reception__zone:not(:disabled):hover { border-color: var(--ch-navy); }
 }
 /* ACHT1405 écart 3 — tablette 1180 × 820 : la page EST la fenêtre (maquette :
    un cadre de 1180 × 820, rien ne défile). Posée en `fixed` sur toute la

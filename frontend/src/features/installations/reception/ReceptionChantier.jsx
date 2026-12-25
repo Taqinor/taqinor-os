@@ -11,6 +11,7 @@ import { champsMontantReserve, TEXTE_MONTANT_RESERVE } from '../../../lib/champs
 import { estRefusFranchissable } from '../../../lib/passeOutre'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '../../../pages/installations/contrats/outils'
+import LiensProcesVerbal from './LiensProcesVerbal'
 import ModifierReserve from './ModifierReserve'
 import lireReception from './lireReception'
 import pointsRecette, { bilanRecette } from './pointsRecette'
@@ -470,6 +471,11 @@ export default function ReceptionChantier() {
     setVersRemise(true)
   }
 
+  const genererPack = packAGenerer ? (
+    <button type="button" className="ch-reception__lien" disabled={occupe}
+      onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
+  ) : null
+  const liensPv = lisible && !annule ? <LiensProcesVerbal acte={acte} occupe={occupe} onVoir={apercuActe} onEnvoyer={envoyer} /> : null
   const identifiantsManquants = remis.identifiants && !remis.identifiants.present ? (
             <div className="ch-reception__identifiants">
               <div><span className="ch-reception__rond" role="img" aria-label="manque" /><strong>Identifiants de l'application</strong></div>
@@ -718,25 +724,8 @@ export default function ReceptionChantier() {
             </>
           ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
           {refusDe('pack')}
-          {/* Tour 4 — l'aperçu et l'envoi du procès-verbal sont des DOCUMENTS : rangés ici, ils ne
-              poussent plus la zone de signature 48 px au-dessus de sa place dans la maquette. */}
-          {/* RC10-2 — un seul rang de liens (pack, procès-verbal, envoi) : la place gagnée va aux pièces. */}
           {/* Absent quand le serveur dit qu'il refusera ce geste à ce compte ; la liste des pièces reste lisible. */}
-          {packAGenerer || (lisible && !annule) ? (
-            <p className="ch-reception__note ch-reception__liens">
-              {packAGenerer ? (
-                <button type="button" className="ch-reception__lien" disabled={occupe}
-                  onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
-              ) : null}
-              {lisible && !annule ? (
-                <>
-                  <button type="button" className="ch-reception__lien" disabled={occupe} onClick={apercuActe}>Voir le procès-verbal</button>
-                  {acte.sans_montant ? <strong data-sans-montant="">Version sans montant</strong> : null}
-                  {acte.peut_envoyer ? <button type="button" className="ch-reception__lien" disabled={occupe} onClick={envoyer}>{libelleAction('whatsapp', acte)}</button> : null}
-                </>
-              ) : null}
-            </p>
-          ) : null}
+          {genererPack ? <p className="ch-reception__note ch-reception__liens">{genererPack}</p> : null}
         </section>
         <hr className="ch-reception__separateur" />
         <section id="reception-signature" className="ch-reception__signature" aria-labelledby="reception-signature-titre">
@@ -771,13 +760,17 @@ export default function ReceptionChantier() {
                 {signeeLe || acte.signataire_nom
                   ? <span className="ch-reception__signee-qui">{['Signée', signeeLe ? `le ${signeeLe}` : null, acte.signataire_nom ? `par ${acte.signataire_nom}` : null].filter(Boolean).join(' ')}</span>
                   : null}
-                <small>Le procès-verbal signé est conservé dans le dossier du chantier.</small></span>
+                <small>Le procès-verbal signé est conservé dans le dossier du chantier.</small>
+                {liensPv}</span>
             </div>
           ) : (
             <>
+              <div className="ch-reception__cadre" data-liens={liensPv ? 'oui' : 'non'}>
               <button type="button" className="ch-reception__zone" disabled={!peutSigner} aria-describedby={tropTot ? 'reception-trop-tot' : undefined} onClick={faireSigner}>
                 <strong>{inst.client_site?.nom || dossier?.client || 'Le client'}</strong><small>le client</small><span><Svg taille={18}><path d="M4 20c3-1 4-4 6-4s1 3 3 3 3-3 5-3M14.5 4.5l3 3L9 16H6v-3z" /></Svg>Signer ici</span>
               </button>
+              {liensPv}
+              </div>
               <button type="button" className="ch-reception__or" disabled={!peutSigner} aria-describedby={tropTot ? 'reception-trop-tot' : undefined} onClick={faireSigner}>
                 <Svg taille={20} trait={2.2}><path d="M14.5 4.5l3 3L9 16H6v-3z" /><path d="M4 20h16" /></Svg>Faire signer la réception</button>
             </>

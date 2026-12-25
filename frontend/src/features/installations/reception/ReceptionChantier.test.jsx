@@ -629,14 +629,23 @@ describe('ACHT1380 — Réception avec le client', () => {
       { description: 'Goulotte à refixer', origine: 'recette', bloquante: false, date_echeance: '2027-01-08', responsable: 'Équipe Youssef' }))
   })
 
-  // Tour 4 — l'aperçu et l'envoi du procès-verbal sont rangés avec les documents : la zone de signature retrouve sa place.
-  it('tour 4 · aperçu et envoi du procès-verbal sont dans « Remis au client », hors du bloc de signature', async () => {
-    preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
-    monter()
+  // Le procès-verbal se lit là où le client le signe : dans le cadre de signature, puis sous « Réception signée ».
+  it('« Voir le procès-verbal » est dans le cadre de signature ; « Générer le pack de remise » reste avec les documents', async () => {
+    const dos = reponseContrat('documents', 'dossier_contractuel')
+    preparer({ dos })
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: false, pieces: [] } })
+    const vue = monter()
     const apercu = await screen.findByRole('button', { name: 'Voir le procès-verbal' })
-    expect(apercu.closest('.ch-reception__docs')).not.toBeNull()
-    expect(apercu.closest('.ch-reception__signature')).toBeNull()
-    expect(apercu.closest('.ch-reception__defile')).toBeNull()
+    expect(apercu.closest('.ch-reception__cadre')).toBe(document.querySelector('.ch-reception__zone').parentElement)
+    expect(apercu.closest('button.ch-reception__zone')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Générer le pack de remise' }).closest('#reception-documents')).not.toBeNull()
+    fireEvent.click(apercu)
+    await waitFor(() => expect(documentsApi.pdfActe).toHaveBeenCalledTimes(1))
+    vue.unmount()
+    const signe = { data: { ...dos.data, actes: dos.data.actes.map((a) => (a.type === 'pv_reception' ? { ...a, statut: 'signe', lisible: true } : a)) } }
+    preparer({ dos: signe })
+    monter()
+    expect((await screen.findByRole('button', { name: 'Voir le procès-verbal' })).closest('.ch-reception__signee')).not.toBeNull()
   })
 
   // Tour 5, RC5-1 — « Lever » répond tout de suite (avant la réponse du serveur) ; un refus remet la réserve et dit pourquoi.
