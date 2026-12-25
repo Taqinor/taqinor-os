@@ -431,7 +431,7 @@ export function MesPositionsDuJour() {
     const appel = installationsApi.getMesPositions?.()
     if (!appel) return undefined
     appel
-      .then((r) => { if (vivant) setPositions(Array.isArray(r?.data) ? r.data : []) })
+      .then((r) => { if (vivant) { setErreur(false); setPositions(Array.isArray(r?.data) ? r.data : []) } })
       .catch(() => { if (vivant) setErreur(true) })
     return () => { vivant = false }
   }, [ouvert, positions])
@@ -441,7 +441,7 @@ export function MesPositionsDuJour() {
       onToggle={(e) => setOuvert(e.currentTarget.open)}>
       <summary className="cursor-pointer font-medium">Mes positions du jour</summary>
       <div className="pt-2">
-        {erreur && <p className="text-warning">Chargement impossible.</p>}
+        {erreur && <p className="text-warning">Chargement impossible. Fermez puis rouvrez « Mes positions du jour » quand le réseau est revenu.</p>}
         {!erreur && positions === null && ouvert && <p className="text-muted-foreground">Chargement…</p>}
         {positions?.length === 0 && (
           <p className="text-muted-foreground">Aucune position relevée aujourd&apos;hui.</p>
