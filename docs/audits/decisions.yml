@@ -9971,9 +9971,11 @@ decisions:
         texte: "Ils restent, avec un avertissement à confirmer"
       - cle: c
         texte: "Ils disparaissent, comme dans les Chantiers"
-    reponse: ouverte
-    date: "2026-12-24"
-    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+      - cle: d
+        texte: "L'appel reste, WhatsApp disparaît (comme dans les Chantiers pour le message)"
+    reponse: d
+    date: "2026-12-25"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 25/12/2026 (« Appeler oui, WhatsApp non »)"
     taches: [ACHT1969]
   - id: D-CHL5-62
     question: "Numéro d'un client opposé sur les documents hors terrain : Sur quels documents hors terrain (PV de réception, bon de livraison, documents SAV, documents de vente, export CRM) le numéro doit-il disparaître ?"
@@ -10082,3 +10084,40 @@ decisions:
     date: "2026-12-24"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 24/12/2026 (« Facultatif, tracé »), inscrite au registre le 25/12/2026"
     taches: [ACHT1970]
+  - id: D-CHL5-74
+    question: "Replanifier une visite alors qu'une visite existe déjà pour ce client : que fait l'écran ? (constat R2-13 du rejeu final du lot 4)"
+    options:
+      - cle: avertir
+        texte: "Avertir qu'une visite existe à telle date, puis remplacer après confirmation"
+      - cle: silence
+        texte: "Remplacer sans rien dire (avant)"
+      - cle: refuser
+        texte: "Refuser : annuler d'abord la visite existante"
+    reponse: avertir
+    date: "2026-12-25"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 25/12/2026 (« Avertir puis remplacer »)"
+    taches: []
+  - id: D-CHL5-75
+    question: "Sur le toit, une photo peut-elle être prise avant la signature de la consigne de sécurité ? (constat R2-16 : deux écrans se contredisaient)"
+    options:
+      - cle: signature
+        texte: "Non : aucune photo de chantier avant la signature de sécurité, partout"
+      - cle: photo
+        texte: "Oui : la photo n'attend pas la signature"
+    reponse: signature
+    date: "2026-12-25"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 25/12/2026 (« Non, signature d'abord »)"
+    taches: []
+  - id: D-CHL5-76
+    question: "« Terminer la journée » alors que la sécurité d'un chantier du jour n'est pas signée : que dit l'écran ? (constat R2-17)"
+    options:
+      - cle: avertir
+        texte: "Avertir et laisser terminer ; le bureau le voit"
+      - cle: bloquer
+        texte: "Bloquer tant que la sécurité n'est pas signée"
+      - cle: silence
+        texte: "Ne rien dire (avant)"
+    reponse: avertir
+    date: "2026-12-25"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 25/12/2026 (« Avertir, laisser terminer »)"
+    taches: []
