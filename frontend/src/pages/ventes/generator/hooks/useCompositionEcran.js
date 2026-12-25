@@ -70,7 +70,8 @@ function gardeTaille({ modeInstallation, sizing, roi, chargement, kwp }) {
   const libre = residentiel && !toucheNbPanneauxPourComposition(sizing)
   const perimee = libre && roi?.aJour === false
   return {
-    attente: residentiel && (!!sizing?.attenteMoteur || (perimee && !!chargement)),
+    // Sans `roi`, aucun appel moteur ne part : attendre serait sans fin — le clic dit ce qui manque.
+    attente: residentiel && ((!!sizing?.attenteMoteur && !!roi) || (perimee && !!chargement)),
     muette: perimee || (libre && !!sizing?.motifMoteur && (!!roi?.reessayer || kwp > 0)),
   }
 }

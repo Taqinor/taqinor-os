@@ -618,4 +618,19 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     await solder(rend(3, 3))
     expect(panneauxEnvoyes(await creer(clic, vue))).toEqual([3])
   }, 90000)
+
+  it.each([
+    ['un seul des 12 mois tapé', () => taper(document.querySelector('.gen-monthly-grid input'), '5000')],
+    ['« Facture réelle » tapée puis effacée', async () => { await reel('5'); await reel('') }],
+  ])('sans lead, %s : aucun appel moteur, « Auto-remplir » dit « Aucune taille »', async (_nom, geste) => {
+    const vue = await monter('/ventes/devis/nouveau')
+    await attendreStable(vue.container, act)
+    await geste()
+    await attendreStable(vue.container, act)
+    await act(async () => { fireEvent.click(auto()) })
+    await attendreStable(vue.container, act)
+    expect(vue.ventesApi.apercuConception).not.toHaveBeenCalled()
+    expect(texte()).not.toContain('Dimensionnement en cours')
+    expect(texte()).toContain('Aucune taille')
+  }, 90000)
 })
