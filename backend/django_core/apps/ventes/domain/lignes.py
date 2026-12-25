@@ -820,6 +820,17 @@ def porter_quantite(ligne, quantite):
     ligne.save(update_fields=['quantite'])
 
 
+def poser_quantite(ligne, quantite):
+    """PRIX-CARTE — l'ÉCRIVAIN SANCTIONNÉ d'une quantité posée SANS persister (plan d'une taille :
+    l'appelant enregistre la ligne avec ses autres colonnes). Le verrou est ICI : une quantité
+    TAPÉE (QJR60 / D12, ``quantite_manuelle``) n'est jamais changée. ``False`` : refusé.
+    """
+    if getattr(ligne, 'quantite_manuelle', False) and ligne.quantite != quantite:
+        return False
+    ligne.quantite = quantite
+    return True
+
+
 def poser_prix_unitaire(ligne, prix):
     """QJR6 — l'ÉCRIVAIN SANCTIONNÉ d'un prix unitaire qui suit le catalogue.
 

@@ -406,6 +406,62 @@ class CarteEgaleDevisTests(_BasePrixCarte):
             lignes, list(devis.lignes.values_list('pk', 'designation', 'quantite', 'prix_unitaire')))
 
 
+class PlanEtVerrousTests(_BasePrixCarte):
+    """Aucun chemin du plan n'écrase une quantité ou un prix tapés : la taille les garde, ou
+    elle est refusée sans rien écrire."""
+
+    FAMILLES = ('Panneau', 'Onduleur', 'Batterie', 'Structures', 'Socles', 'Câble DC', 'Câble de terre',
+                'Smart Meter', 'Tableau', 'Transport')
+
+    def test_chaque_famille_verrouillee(self):
+        issues = Counter()
+        for scenario, villas in (('sans', False), ('les_deux', False), ('avec', True)):
+            for debut in self.FAMILLES:
+                with self.subTest(scenario=scenario, villas=villas, ligne=debut):
+                    devis = self.dossier(12, scenario)
+                    devis = self.villas(devis) if villas else devis
+                    lignes = devis.lignes.filter(designation__startswith=debut)
+                    for ligne in lignes:
+                        lignes.filter(pk=ligne.pk).update(
+                            quantite=ligne.quantite + 1, quantite_manuelle=True,
+                            prix_unitaire=ligne.prix_unitaire + 7, prix_manuel=True)
+                    tapees = list(lignes.order_by('pk').values('pk', 'quantite', 'prix_unitaire', 'produit_id'))
+                    avant = list(devis.lignes.order_by('pk').values())
+                    devis = self.regler(devis, 38 if villas else 20,
+                                        **({} if scenario == 'sans' else {'batterie_nb_modules': 5}))
+                    try:
+                        self.appliquer(devis)
+                        issues['prix'] += 1
+                    except ot.ApplicationImpossible:
+                        self.assertEqual(list(devis.lignes.order_by('pk').values()), avant)
+                        issues['refus'] += 1
+                    self.assertEqual(list(lignes.order_by('pk').values(
+                        'pk', 'quantite', 'prix_unitaire', 'produit_id')), tapees)
+        self.assertGreater(issues['prix'], 0, issues)
+        self.assertGreater(issues['refus'], 0, issues)
+
+    def test_l_ecriture_refuse_un_plan_bloque_ou_un_verrou_change(self):
+        """La dernière barrière lit les verrous EN BASE, pas ceux des copies du plan."""
+        for champs, change in (({}, {}), ({'quantite_manuelle': True}, {'quantite': Decimal(3)}),
+                               ({'prix_manuel': True}, {'prix_unitaire': Decimal(3)}),
+                               ({'quantite_manuelle': True}, None)):
+            with self.subTest(champs=champs, change=change):
+                devis = self.dossier(12)
+                verrou = self.ligne(devis, 'Socles')
+                devis.lignes.filter(pk=verrou.pk).update(**champs)
+                lignes = [li for li in devis.lignes.all() if change is not None or li.pk != verrou.pk]
+                for ligne in lignes:
+                    if ligne.pk == verrou.pk:
+                        for champ, valeur in (change or {}).items():
+                            setattr(ligne, champ, valeur)
+                plan = plan_taille.PlanTaille(nb_panneaux=12, lignes=lignes, blocage='' if champs else 'Refusée.')
+                avant = list(devis.lignes.order_by('pk').values())
+                with self.assertRaises(ot.ApplicationImpossible) as refus:
+                    plan_taille.ecrire_plan(devis, plan, {li['id'] for li in avant})
+                self.assertIn('Socles' if champs else 'Refusée.', str(refus.exception))
+                self.assertEqual(list(devis.lignes.order_by('pk').values()), avant)
+
+
 class CatalogueQuiABougeTests(_BasePrixCarte):
     """Un prix qui diffère du catalogue parce que LE CATALOGUE a bougé n'a pas été négocié."""
 
@@ -680,6 +736,24 @@ class CarteSansPrixTests(_BasePrixCarte):
                 devis = self.poser_tailles(self.dossier(12, scenario), 10, 12)
                 devis.lignes.filter(designation__startswith='Panneau').update(quantite_manuelle=True)
                 self._refus(devis, 20, 'a été saisie à la main')
+
+    def test_quantite_de_batterie_verrouillee(self):
+        """Régler une autre banque n'écrase pas la quantité que le vendeur a tapée ; la même passe."""
+        for scenario in ('avec', 'les_deux'):
+            for villas in (False, True):
+                with self.subTest(scenario=scenario, villas=villas):
+                    devis = self.poser_tailles(self.dossier(12, scenario), 10, 12)
+                    if villas:
+                        devis = self.poser_tailles(self.villas(devis), 20, 28)
+                    batteries = devis.lignes.filter(designation__startswith='Batterie')
+                    batteries.update(quantite_manuelle=True)
+                    nb, tapee = 24 if villas else 12, int(batteries.first().quantite)
+                    avant = list(devis.lignes.order_by('pk').values())
+                    self._refus(devis, nb, 'a été saisie à la main', batterie_nb_modules=tapee + 1)
+                    self.assertEqual(list(devis.lignes.order_by('pk').values()), avant)
+                    carte, total = self.carte_puis_devis(devis, nb, batterie_nb_modules=tapee)
+                    self.assertEqual(carte, total)
+                    self.assertEqual({int(li.quantite) for li in batteries.all()}, {tapee})
 
     def test_substitution_sur_un_onduleur_remise(self):
         devis = self.poser_tailles(self.dossier(12), 10, 16)

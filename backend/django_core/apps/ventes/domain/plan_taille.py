@@ -40,6 +40,12 @@ MSG_PANNEAUX_VERROUILLES = (
     'La quantité de la ligne « %s » a été saisie à la main : elle ne suit pas une '
     'taille de %s panneaux. Corrigez cette quantité sur le devis, ou revenez à une '
     'taille qui la respecte.')
+MSG_BATTERIE_VERROUILLEE = (
+    'La quantité de la ligne « %s » a été saisie à la main : elle ne suit pas une banque de '
+    '%s modules. Corrigez cette quantité sur le devis, ou revenez à une taille qui la respecte.')
+MSG_LIGNE_VERROUILLEE = (
+    'La ligne « %s » porte une valeur saisie à la main que cette taille changerait : rien '
+    "n'a été écrit. Rouvrez le devis, puis recalculez la taille.")
 MSG_ONDULEUR_GARDE = (
     "L'onduleur « %s » %s : il est gardé, alors que %s panneaux appellent « %s ».")
 RAISON_PRIX_TAPE = 'porte un prix saisi à la main'
@@ -313,7 +319,8 @@ class _Atelier:
 
     @staticmethod
     def _poser(ligne, kit, variante):
-        ligne.quantite = _decimal(kit.quantite)
+        from apps.ventes.domain.lignes import poser_quantite
+        poser_quantite(ligne, _decimal(kit.quantite))
         if variante is not None:
             ligne.variante = variante
 
@@ -326,9 +333,17 @@ class _Atelier:
             return [(kit, '') for kit in sans]
         return [(kit, 'sans') for kit in sans] + [(kit, 'avec') for kit in avec]
 
-    def _ajuster(self, groupe, total, forcer):
+    def _bloquer(self, message, lignes):
+        """La taille est REFUSÉE : ni prix, ni écriture (:func:`ecrire_plan`). Les copies de
+        ``lignes`` ne servent plus qu'à décrire la taille demandée, leur verrou reste au devis."""
+        self.plan.blocage = self.plan.blocage or message
+        for ligne in lignes:
+            ligne.quantite_manuelle = False
+
+    def _ajuster(self, groupe, total):
         """Porte la somme de ``groupe`` à ``total`` par ses lignes libres, la plus grosse d'abord."""
-        libres = sorted((li for li in groupe if forcer or not getattr(li, 'quantite_manuelle', False)),
+        from apps.ventes.domain.lignes import poser_quantite
+        libres = sorted((li for li in groupe if not getattr(li, 'quantite_manuelle', False)),
                         key=_qte, reverse=True)
         ecart = _decimal(total) - _somme(groupe)
         for ligne in libres:
@@ -336,12 +351,12 @@ class _Atelier:
                 break
             nouvelle = max(Decimal(0), _qte(ligne) + ecart)
             ecart -= nouvelle - _qte(ligne)
-            ligne.quantite = nouvelle
+            poser_quantite(ligne, nouvelle)
             if nouvelle == 0:
                 self._retirer(ligne)
         return ecart == 0
 
-    def porter(self, famille, cibles, forcer=False, parmi=None):
+    def porter(self, famille, cibles, parmi=None):
         """Porte chaque option à ``cibles[option]`` : la ligne commune pour qui n'a pas la
         sienne, puis les lignes propres. ``False`` si une quantité verrouillée l'interdit.
         ``parmi(ligne)`` : les seules lignes de la famille que ce compte concerne."""
@@ -349,18 +364,18 @@ class _Atelier:
                    for v in self.options}
         if not self.deux:
             v = self.options[0]
-            return self._ajuster(groupes[v], cibles[v], forcer)
+            return self._ajuster(groupes[v], cibles[v])
         ids = {v: {id(li) for li in groupes[v]} for v in self.options}
         commun = [li for li in groupes['sans'] if id(li) in ids['avec']]
         propres = {v: [li for li in groupes[v] if id(li) not in {id(c) for c in commun}]
                    for v in self.options}
         sans_la_sienne = [v for v in self.options if not propres[v] and groupes[v]]
         if commun and sans_la_sienne:
-            self._ajuster(commun, max(cibles[v] for v in sans_la_sienne), forcer)
+            self._ajuster(commun, max(cibles[v] for v in sans_la_sienne))
         partage = _somme(commun)
         for v in self.options:
             if propres[v]:
-                self._ajuster(propres[v], max(Decimal(0), _decimal(cibles[v]) - partage), forcer)
+                self._ajuster(propres[v], max(Decimal(0), _decimal(cibles[v]) - partage))
         return all(_somme(self.famille(famille, v)) == _decimal(cibles[v]) for v in self.options)
 
     # ── Les étapes ──────────────────────────────────────────────────────────
@@ -371,8 +386,8 @@ class _Atelier:
         if self.porter('panneau', cibles):
             return
         if verrou is not None:
-            self.plan.blocage = MSG_PANNEAUX_VERROUILLES % (verrou.designation, self.nb)
-        self.porter('panneau', cibles, forcer=True)
+            self._bloquer(MSG_PANNEAUX_VERROUILLES % (verrou.designation, self.nb), self.famille('panneau'))
+        self.porter('panneau', cibles)
 
     def onduleurs(self):
         for v in self.options:
@@ -437,9 +452,17 @@ class _Atelier:
                 (kit, None if any(li.variante == '' for li in actuelles) or not self.deux else 'avec')
                 for kit in voulues])
         elif modules:
-            max(actuelles, key=_qte).quantite = Decimal(modules)
+            self._porter_la_banque(actuelles, modules)
         if modules:
             self.plan.batterie_modules = modules
+
+    def _porter_la_banque(self, actuelles, modules):
+        """La plus grosse ligne batterie vend ``modules`` ; une quantité tapée refuse la taille."""
+        from apps.ventes.domain.lignes import poser_quantite
+        dominante = max(actuelles, key=_qte)
+        if not poser_quantite(dominante, Decimal(modules)):
+            self._bloquer(MSG_BATTERIE_VERROUILLEE % (dominante.designation, modules), [dominante])
+            poser_quantite(dominante, Decimal(modules))
 
     def substitutions(self, produits):
         for role, produit in produits.items():
@@ -573,6 +596,7 @@ class _AtelierVillas(_Atelier):
         return rendu
 
     def panneaux(self):
+        from apps.ventes.domain.lignes import poser_quantite
         verrou = None
         for option in self.options:
             vue = self.famille('panneau', option)
@@ -587,7 +611,7 @@ class _AtelierVillas(_Atelier):
             if libres:
                 dominante = max(libres, key=_qte)
                 if _qte(dominante) + ecart > 0:  # jamais une villa à 0 panneau : refus ci-dessous
-                    dominante.quantite = _qte(dominante) + ecart
+                    poser_quantite(dominante, _qte(dominante) + ecart)
             elif propres:
                 verrou = verrou or propres[0]
         if any(_somme(self.famille('panneau', v)) != self.nb for v in self.options):
@@ -605,7 +629,7 @@ class _AtelierVillas(_Atelier):
         modules = int(self.config.get('batterie_nb_modules') or 0)
         actuelles = [li for li in self.famille('batterie', 'avec') if li.produit is not None]
         if modules and actuelles:
-            max(actuelles, key=_qte).quantite = Decimal(modules)
+            self._porter_la_banque(actuelles, modules)
             self.plan.batterie_modules = modules
 
     def quantites_au_compte(self):
@@ -646,12 +670,13 @@ class _AtelierVillas(_Atelier):
 
     def _porter_la_plus_grosse(self, famille, cible, variante):
         from apps.ventes.domain.catalogue import _est_au_metre
+        from apps.ventes.domain.lignes import poser_quantite
         libres = [li for li in self.famille(famille)
                   if li.produit is not None and not getattr(li, 'quantite_manuelle', False)
                   and (variante is None or (li.variante or '') == variante)
                   and (not famille.startswith('cable') or _est_au_metre(li.designation or ''))]
         if libres:
-            max(libres, key=_qte).quantite = _decimal(cible)
+            poser_quantite(max(libres, key=_qte), _decimal(cible))
 
     def reste_du_kit(self):
         """Rien : aucune composition ne dit ce qui manque à une villa."""
@@ -808,12 +833,31 @@ _CHAMPS_PORTES = ('produit_id', 'designation', 'quantite', 'prix_unitaire', 'tau
                   'role_devis', 'variante')
 
 
+def _refuser_ce_que_le_devis_interdit(plan, en_base, vendues):
+    """La dernière barrière : un plan bloqué, ou qui change une valeur VERROUILLÉE EN BASE (quantité
+    ou prix tapés, lus au moment d'écrire), n'écrit rien."""
+    from apps.ventes.offres_tailles import ApplicationImpossible
+    if plan.blocage:
+        raise ApplicationImpossible(plan.blocage)
+    voulues = {ligne.pk: ligne for ligne in plan.lignes}
+    for pk, actuelle in en_base.items():
+        voulue = voulues.get(pk)
+        if voulue is None:
+            touche = actuelle.quantite_manuelle and pk in vendues
+        else:
+            touche = (actuelle.quantite_manuelle and voulue.quantite != actuelle.quantite
+                      or actuelle.prix_manuel and voulue.prix_unitaire != actuelle.prix_unitaire)
+        if touche:
+            raise ApplicationImpossible(MSG_LIGNE_VERROUILLEE % (actuelle.designation or 'sans nom'))
+
+
 def ecrire_plan(devis, plan, pks_avant):
     """Porte les lignes du devis à celles du plan. Rend ``(modifiées, ajoutées)``.
 
     Idempotent : rejoué après la resynchronisation (qui suit le calepinage, l'étude et les
     gardes), il remet les lignes au plan que la carte a chiffré. ``pks_avant`` : les lignes
     d'avant le geste ; une ligne optionnelle ou une note, hors du plan, n'est jamais touchée.
+    ``ApplicationImpossible`` avant toute écriture si le devis l'interdit.
     """
     from apps.ventes.domain.dimensionnement_devis import lignes_vendues
     from apps.ventes.domain.lignes import CHAMPS_LIGNE, creer_ligne
@@ -823,6 +867,7 @@ def ecrire_plan(devis, plan, pks_avant):
     en_base = {ligne.pk: ligne for ligne in LigneDevis.objects.filter(devis=devis)}
     gardees = {ligne.pk for ligne in plan.lignes}
     vendues = {ligne.pk for ligne in lignes_vendues(devis)}
+    _refuser_ce_que_le_devis_interdit(plan, en_base, vendues)
     for pk, ligne in en_base.items():
         if pk not in gardees and (pk in vendues or pk not in pks_avant):
             ligne.delete()
