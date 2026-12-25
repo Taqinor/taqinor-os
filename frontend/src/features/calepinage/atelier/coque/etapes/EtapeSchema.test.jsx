@@ -1305,7 +1305,7 @@ describe('Étape Résultats — hors ligne, les valeurs du dernier calcul resten
 describe('ACAL1831 — la tension par temps froid de chaque chaîne', () => {
   const tensions = (...lignes) => {
     const reponse = contrat('calepinage_evaluation_electrique')
-    reponse.chaines = lignes.map((l) => ({ ...reponse.chaines[0], ...l, chaine_affichee: l.chaine }))
+    reponse.chaines = lignes.map((l) => ({ ...reponse.chaines[0], chaine_affichee: l.chaine, ...l }))
     calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: reponse })
   }
   const bloc = (n) => screen.getByTestId(`csch-chaine-${n}`)
@@ -1332,6 +1332,52 @@ describe('ACAL1831 — la tension par temps froid de chaque chaîne', () => {
     rendre()
     await waitFor(() => expect(bloc(1).textContent).toContain(attendue(108)))
     expect(bloc(2).textContent).not.toContain('temps froid')
+  })
+
+  it('numéros à trous, comptes égaux (document servi) : chaque bloc porte la tension de SA chaîne', async () => {
+    servir()
+    tensions({ chaine: 2, chaine_affichee: 1, nombre_modules: 12, voc_froid_v: 111 },
+      { chaine: 7, chaine_affichee: 2, nombre_modules: 12, voc_froid_v: 777 })
+    rendre()
+    await waitFor(() => expect(bloc(1).textContent).toContain(attendue(111)))
+    expect(bloc(2).textContent).toContain(attendue(777))
+  })
+
+  it('numéros à trous, comptes égaux (serveur sans document) : chaque bloc porte la tension de SA chaîne', async () => {
+    servir({ document: false })
+    const resultat = contrat('calepinage_resultat')
+    const trous = { 1: [3, 1], 2: [7, 2] }
+    resultat.electrique.affectation = resultat.electrique.affectation.map((l) => (trous[l.chaine]
+      ? { ...l, chaine: trous[l.chaine][0], chaine_affichee: trous[l.chaine][1] }
+      : l))
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: resultat })
+    const n = resultat.electrique.affectation.filter((l) => l.chaine === 3).length
+    tensions({ chaine: 3, chaine_affichee: 1, nombre_modules: n, voc_froid_v: 333 },
+      { chaine: 7, chaine_affichee: 2, nombre_modules: n, voc_froid_v: 777 })
+    rendre()
+    await waitFor(() => expect(bloc(3).textContent).toContain(attendue(333)))
+    expect(bloc(7).textContent).toContain(attendue(777))
+  })
+
+  it('un seul appel par ouverture, même après des bascules et un zoom', async () => {
+    servir()
+    tensions({ chaine: 1, nombre_modules: 12, voc_froid_v: 500 })
+    rendre()
+    await waitFor(() => expect(bloc(1).textContent).toContain(attendue(500)))
+    fireEvent.click(screen.getByTestId('csch-detaille'))
+    fireEvent.click(screen.getByRole('button', { name: 'Zoomer' }))
+    fireEvent.click(screen.getByTestId('csch-detaille'))
+    expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledTimes(1)
+  })
+
+  it('liste de chaînes d’une forme inattendue : le schéma reste dessiné, sans tension', async () => {
+    servir()
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { chaines: {} } })
+    rendre()
+    await screen.findByTestId('csch-chaine-1')
+    await act(async () => { await Promise.resolve() })
+    expect(bloc(1).textContent).toContain('12 × 550 Wc')
+    expect(bloc(1).textContent).not.toContain('temps froid')
   })
 
   it('évaluation refusée : le schéma reste dessiné, sans tension', async () => {
