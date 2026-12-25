@@ -3337,14 +3337,14 @@ const VIEWER_POSE_PITCH_TOL_M = 0.15;
  * pour TOUTES les rangées. Le plus petit écart NON NUL entre deux projections
  * `u` distinctes vaut donc exactement ce pas (deux colonnes voisines occupées
  * suffisent), et il n'est jamais plus PETIT que lui. On le compare aux deux pas
- * théoriques (`cotes` du module posé, repli 720 W) et on tranche. Les modules tournés (`angleDeg`) sont ignorés.
+ * théoriques (`cotes` du module posé, repli 720 W) et on tranche. Sans conclusion, on remesure sur les seuls modules droits (0° ou 180°).
  *
  * Renvoie `null` (l'appelant garde alors la pose de repli) dès que la mesure
  * n'est pas concluante : une seule colonne occupée, ou un pas qui ne tombe sur
  * aucun des deux (pavage MIXTE PV62, où la pose change de rangée en rangée et
  * n'est de toute façon pas exportée). Pur, ne jette jamais.
  */
-export function inferPanelPose(g: RoofLayoutZoneGeometry, cotes?: { longM: number; courtM: number } | null): ViewerPanelPose | null {
+export function inferPanelPose(g: RoofLayoutZoneGeometry, cotes?: { longM: number; courtM: number } | null, droits = false): ViewerPanelPose | null {
   if (g.panels.length < 2) return null;
   const az = g.azimuthDeg * VIEWER_DEG2RAD;
   // Axe des rangées, MÊME convention que packCells : f = [sin az, cos az]
@@ -3353,7 +3353,7 @@ export function inferPanelPose(g: RoofLayoutZoneGeometry, cotes?: { longM: numbe
   const uy = Math.sin(az);
   const us: number[] = [];
   for (const p of g.panels) {
-    const u = p.angleDeg ? NaN : p.cx * ux + p.cy * uy;
+    const u = droits && p.angleDeg! % 180 ? NaN : p.cx * ux + p.cy * uy;
     if (Number.isFinite(u)) us.push(u);
   }
   if (us.length < 2) return null;
@@ -3372,7 +3372,7 @@ export function inferPanelPose(g: RoofLayoutZoneGeometry, cotes?: { longM: numbe
   const dL = Math.abs(minGap - landscapePitch);
   if (dP <= VIEWER_POSE_PITCH_TOL_M && dP <= dL) return 'portrait';
   if (dL <= VIEWER_POSE_PITCH_TOL_M) return 'landscape';
-  return null;
+  return droits ? null : inferPanelPose(g, cotes, true);
 }
 
 /**

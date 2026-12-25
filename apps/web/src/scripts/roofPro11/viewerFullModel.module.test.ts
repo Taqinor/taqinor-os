@@ -304,6 +304,29 @@ describe('un module tourné à la main n’efface pas le sens des autres', () =>
     expect(gridFromGeometry(portrait, [M580]).rowWidthM).toBeCloseTo(1.134, 6);
   });
 
+  const SENS = [['portrait', 1.154, 2.3, 1.134], ['landscape', 2.298, 1.2, 2.278]] as const;
+  const tourner = (g: RoofLayoutZoneGeometry, angle: (i: number) => number) => ({ ...g, panels: g.panels.map((p, i) => ({ ...p, angleDeg: angle(i) })) });
+
+  it('ancien document : un pan entièrement tourné à 180° garde son sens', () => {
+    for (const [sens, pas, rang, largeur] of SENS) {
+      const g = tourner(poseeAvecUnTourne(pas, rang), () => 180);
+      expect(inferPanelPose(g, COTES_580)).toBe(sens);
+      expect(gridFromGeometry(g, [M580]).rowWidthM).toBeCloseTo(largeur, 6);
+    }
+  });
+
+  it('ancien document : un seul module droit ne suffit pas, les autres centres mesurent le pas', () => {
+    for (const [sens, pas, rang] of SENS) expect(inferPanelPose(tourner(poseeAvecUnTourne(pas, rang), (i) => (i ? 90 : 0)), COTES_580)).toBe(sens);
+  });
+
+  it('ancien document : un module tourné hors trame ne brouille pas la mesure des droits', () => {
+    for (const [sens, pas, rang] of SENS) {
+      const g = poseeAvecUnTourne(pas, rang);
+      const panels = [...g.panels.slice(0, -1), { cx: pas + 0.4, cy: -2 * rang, angleDeg: 90 }];
+      expect(inferPanelPose({ ...g, panels }, COTES_580)).toBe(sens);
+    }
+  });
+
   it('ancien document sans sens écrit : le plan 2D suit les positions qui prouvent le sens', () => {
     for (const [pas, rang, largeur] of [[1.154, 2.3, '1.134'], [2.298, 1.2, '2.278']] as const) {
       const g = poseeAvecUnTourne(pas, rang);
