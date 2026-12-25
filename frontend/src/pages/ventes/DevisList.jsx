@@ -30,6 +30,7 @@ import { useEquipeMembreIds } from '../../hooks/useEquipeMembreIds'
 import { useServerSavedViews } from '../../features/uxviews/useServerSavedViews'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
+import useAccesMontant from '../../features/parametres/useAccesMontant'
 import { useHasPermission, useCanValiderVente, useIsAdminOrResponsable, useEstDirecteur } from '../../hooks/useHasPermission'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 // VX248 — raccourci d'ACTION sur le devis focalisé (le deep-link ?devis=,
@@ -144,6 +145,7 @@ export default function DevisList({ ficheId = null } = {}) {
   // `parametres_modifier` (le backend variante-config renvoie 403 sinon).
   // Les autres rôles voient la valeur par défaut en lecture seule.
   const canEditVariantePct = useHasPermission('parametres_modifier')
+  const accesVariantePct = useAccesMontant()
   // VX199 — accepter/refuser un devis exige la permission ERP fine
   // `ventes_valider` (garde backend HasPermissionOrLegacy) : on cache
   // l'affordance pour les rôles « lecture + une écriture » (ex. Commercial)
@@ -539,7 +541,7 @@ export default function DevisList({ ficheId = null } = {}) {
     setVarianteBusy(true)
     try {
       const pct = parseFloat(variantePct)
-      const payload = (Number.isFinite(pct) && pct > 0 && pct < 100)
+      const payload = (accesVariantePct === 'visible' && Number.isFinite(pct) && pct > 0 && pct < 100)
         ? { variante_pct: pct } : {}
       await ventesApi.dupliquerVariante(d.id, { ...payload, idempotency_key: cleVarianteRef.current })
       cleVarianteRef.current = null
@@ -1332,6 +1334,10 @@ export default function DevisList({ ficheId = null } = {}) {
         )}
       >
         <div className="flex flex-col gap-3">
+          {accesVariantePct === 'reserve' && (
+            <p className="text-sm">Pourcentage de variation : réservé</p>
+          )}
+          {accesVariantePct === 'visible' && (
           <div className="grid gap-1.5">
             <Label htmlFor="variante-pct">Pourcentage de variation (%)</Label>
             <Input
@@ -1362,6 +1368,7 @@ export default function DevisList({ ficheId = null } = {}) {
               )
             })()}
           </div>
+          )}
         </div>
       </ResponsiveDialog>
 

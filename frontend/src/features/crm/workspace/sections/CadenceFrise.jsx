@@ -11,7 +11,7 @@ import {
 import crmApi from '../../../../api/crmApi'
 import { Spinner, Badge } from '../../../../ui'
 import { formatDate } from '../../../../lib/format'
-import { jourEcheanceSociete } from '../../../../lib/dateLocale'
+import { fuseauMaroc, jourEcheanceSociete } from '../../../../lib/dateLocale'
 import { toastError } from '../../../../lib/toast'
 import RelanceEtapeRow from '../../relances/RelanceEtapeRow'
 import ToucheMessageDialog from '../../relances/ToucheMessageDialog'
@@ -55,7 +55,7 @@ function heureDueAt(dueAt) {
   const t = new Date(dueAt).getTime()
   if (Number.isNaN(t)) return null
   return new Intl.DateTimeFormat('fr-FR', {
-    hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca',
+    hour: '2-digit', minute: '2-digit', timeZone: fuseauMaroc(t),
   }).format(t)
 }
 

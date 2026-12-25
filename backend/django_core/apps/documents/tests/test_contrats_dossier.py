@@ -89,8 +89,7 @@ class Vente:
         self.company = Company.objects.create(
             slug=slug or f'ctr-co-{n}', nom=f'Contrats Co {n}')
         self.user = User.objects.create_user(
-            username=f'ctr-resp-{n}', password='x', company=self.company,
-            role_legacy='responsable')
+            username=f'ctr-resp-{n}', password='x', company=self.company, role_legacy='responsable')
         self.client = Client.objects.create(
             company=self.company, nom='EXEMPLE', prenom='Youssef',
             telephone='+212611223344', email=f'client{n}@exemple.ma',
@@ -122,6 +121,9 @@ class Vente:
         self.accepter()
         self.chantier = Installation.objects.get(devis=self.devis)
 
+    def __getstate__(self):  # sans ``test`` (cycle) : voir VenteSerialisableTests
+        return {**self.__dict__, 'test': None}
+
     def accepter(self):
         with self.test.captureOnCommitCallbacks(execute=True):
             devis_accepted.send(sender=None, devis=self.devis, user=self.user,
@@ -135,8 +137,7 @@ class Vente:
 
     def payer(self, montant, jour=date(2026, 12, 2)):
         """Une facture émise + un paiement encaissé de ``montant``."""
-        n = next(_seq)
-        montant = Decimal(montant)
+        n, montant = next(_seq), Decimal(montant)
         ht = (montant / Decimal('1.2')).quantize(Decimal('0.01'))
         facture = Facture.objects.create(
             company=self.company, reference=f'FAC-CTR-{n}', devis=self.devis,
@@ -185,15 +186,15 @@ class CycleDeVieTests(TestCase):
         v = Vente(self)
         ActeContractuel.objects.filter(pk=v.acte(T.CONTRAT).pk).update(
             statut=T.SIGNE, signataire_nom='Youssef EXEMPLE')
-        ActeContractuel.objects.filter(
-            pk=v.acte(T.RECEPTION).pk).update(statut=T.EMIS)
+        ActeContractuel.objects.filter(pk=v.acte(T.RECEPTION).pk).update(
+            statut=T.EMIS, contenu=K.contenu_de(v.acte(T.RECEPTION), 'fr'))
         v.desaccepter()
         statuts = dict(v.actes().values_list('type', 'statut'))
         self.assertEqual(statuts[T.CONTRAT], T.SIGNE)
         self.assertEqual(statuts[T.CLOTURE], T.ANNULE)
         recep = v.acte(T.RECEPTION)
-        self.assertEqual(recep.statut, T.ANNULE)
-        self.assertEqual(recep.statut_avant_annulation, T.EMIS)
+        self.assertEqual((recep.statut, recep.statut_avant_annulation),
+                         (T.ANNULE, T.EMIS))
         self.assertEqual(v.actes().count(), 5)  # jamais supprimés
         v.accepter()
         self.assertEqual(v.acte(T.CONTRAT).statut, T.SIGNE)
@@ -1167,7 +1168,7 @@ class LecturePure(K.Lecture):
                  reserve_contrat=None):
         super().__init__(chantier)
         self._memo.update(reserves_ouvertes=([], False), date_de_pose=(  # lues sans base
-            getattr(chantier, 'date_pose_prevue', None), False), pose_lancee=False)
+            getattr(chantier, 'date_pose_prevue', None), False), pose_lancee=False, puissance=(Decimal('5.90'), False))
         self._reserve_contrat = reserve_contrat
         self._societe = societe
         self._garanties_contrat = garanties_contrat or {}
@@ -1221,7 +1222,7 @@ class LecturePure(K.Lecture):
 def chantier_pur(**champs):
     from types import SimpleNamespace
     client = SimpleNamespace(
-        nom='EXEMPLE', prenom='Youssef', email='client@exemple.ma',
+        pk=3, nom='EXEMPLE', prenom='Youssef', email='client@exemple.ma',
         telephone='+212611223344', adresse='Villa 7, Bouskoura',
         type_client='particulier', cin='BK000000', ice='', rc='',
         if_fiscal='', contact_nom='', adresse_siege='')

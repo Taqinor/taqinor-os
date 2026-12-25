@@ -132,3 +132,26 @@ class FG24ConfigTest(TestCase):
         api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(viewer)}')
         r = api.post('/api/django/parametres/config-import/', {}, format='json')
         self.assertEqual(r.status_code, 403)
+
+    def test_import_passe_outre_reserve_au_directeur(self):
+        """APOD79 — même règle par l'import de configuration : un rôle qui
+        gagne le passe-outre est refusé à tout autre qu'un Directeur."""
+        from django.core.management import call_command
+        dst = _company('fg24-apod79', 'Dest5')
+        call_command('init_roles', verbosity=0)
+        bundle = {'roles': [
+            {'nom': 'X', 'permissions': ['crm_voir', 'passe_outre_directeur']}]}
+        for nom, statut in (('Administrateur', 400), ('Directeur', 200)):
+            with self.subTest(profil=nom):
+                user = User.objects.create_user(
+                    username=f'fg24-{nom}', password='pw', company=dst,
+                    role=Role.objects.get(company=dst, nom=nom))
+                api = APIClient()
+                api.force_authenticate(user)
+                r = api.post('/api/django/parametres/config-import/', bundle, format='json')
+                self.assertEqual(r.status_code, statut, r.content)
+                if statut == 400:
+                    self.assertIn('Seul le Directeur octroie le passe-outre.',
+                                  r.content.decode())
+                self.assertEqual(
+                    Role.objects.filter(company=dst, nom='X').exists(), statut == 200)

@@ -1,0 +1,67 @@
+{
+ "etape": "c02",
+ "taches": [
+  "ACHT1429"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:14:55.435Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_commercial",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "date de création du compte lue",
+   "attendu": "une date",
+   "lu": "2026-12-25T16:51:11.874033Z",
+   "ok": true
+  },
+  {
+   "quoi": "à l’arrivée : une seule fenêtre, l’accueil",
+   "attendu": "1 fenêtre, l’accueil ; guide non marqué vu",
+   "lu": "{\"fenetres\":[\"Bienvenue chez Taqinor\"],\"guide_vu\":[]}",
+   "ok": true
+  },
+  {
+   "quoi": "« Commencer »",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "l’accueil fermé : le guide, seul",
+   "attendu": "1 fenêtre, « Guide d’accueil », non marqué vu",
+   "lu": "{\"fenetres\":[\"Guide d'accueil\"],\"guide_vu\":[]}",
+   "ok": true
+  },
+  {
+   "quoi": "rechargé sans finir le guide : il revient, seul",
+   "attendu": "1 fenêtre, « Guide d’accueil »",
+   "lu": "{\"fenetres\":[\"Guide d'accueil\"],\"guide_vu\":[]}",
+   "ok": true
+  },
+  {
+   "quoi": "Échap ferme le guide, marqué vu après avoir été montré",
+   "attendu": "0 fenêtre, guide_vu rempli",
+   "lu": "{\"fenetres\":[],\"guide_vu\":[\"taqinor.onboarding.coachmarks.seen=1\"]}",
+   "ok": true
+  },
+  {
+   "quoi": "rechargé ensuite : plus aucune fenêtre",
+   "attendu": "0",
+   "lu": "{\"fenetres\":[],\"guide_vu\":[\"taqinor.onboarding.coachmarks.seen=1\"]}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c02-….png",
+  "c02-….png",
+  "c02-….png",
+  "c02-….png"
+ ],
+ "notes": [
+  "horloge du navigateur posée à 2026-12-25T18:51:11.874Z"
+ ],
+ "verdict": "PASS"
+}

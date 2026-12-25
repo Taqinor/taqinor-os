@@ -173,7 +173,7 @@ class ReplanifierTests(TestCase):
         clic = timezone.localdate()
         nu = self._planifie('CH-ACHT38-A')
         self.assertEqual(nu.date_pose_prevue, clic)  # gelé
-        a_fixer = ['Date de pose à fixer']
+        a_fixer = ['Date à fixer']
         self.assertEqual(self._dit(nu), (None, None, a_fixer, 0))
         pose = datetime.date(2030, 11, 28)
         self.assertEqual(self._dit(self._planifie('CH-ACHT38-B', pose=pose)), (

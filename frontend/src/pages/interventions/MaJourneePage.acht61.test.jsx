@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { raisonRefusStatut } from '../../features/installations/statuses'
@@ -34,7 +34,7 @@ vi.mock('../../ui', async (importActual) => (
 import installationsApi from '../../api/installationsApi'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 import { toastMock } from '../../test/mocksMaJournee'
-import MaJourneePage from './MaJourneePage'
+import MaJourneePage, { prochaineAction } from './MaJourneePage'
 import { ouvrirFiche } from './ouvrirFiche.aide'
 
 const todayISO = () => {
@@ -82,5 +82,40 @@ describe('MaJourneePage — ACHT61 raison exacte, un seul toast', () => {
     expect(toastMock.error).toHaveBeenCalledWith(RAISON)
     expect(installationsApi.updateIntervention).toHaveBeenCalledWith(
       7, { statut: 'prete' }, { suppressErrorToast: true })
+  })
+})
+
+describe('MaJourneePage — statut que le serveur refusera à ce compte', () => {
+  const servir = async (plus) => {
+    const { data } = await installationsApi.getMaTournee()
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...data, stops: [{ ...data.stops[0], ...plus }] } })
+    const user = userEvent.setup()
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    await ouvrirFiche(user)
+    return within(await screen.findByRole('dialog'))
+  }
+  const offerts = (fiche) => [...(fiche.queryByLabelText("Statut de l'intervention")?.options ?? [])].map((o) => o.value).filter(Boolean)
+
+  it.each([
+    ['accepté', { statut: 'en_route', ecritures: { statut: true } }, ['prete', 'en_route', 'sur_site'], 'En route'],
+    ['clé non servie', { statut: 'en_route', ecritures: undefined }, ['prete', 'en_route', 'sur_site'], 'En route'],
+    ['refusé', { statut: 'en_route', ecritures: { statut: false } }, [], 'En route'],
+    ['terminée, validation refusée', { statut: 'terminee', ecritures: { valider: false } }, ['sur_site', 'terminee'], 'Terminée'],
+    ['terminée, validation acceptée', { statut: 'terminee', ecritures: { valider: true } }, ['sur_site', 'terminee', 'validee'], 'Terminée'],
+    ['validée, validation refusée', { statut: 'validee', ecritures: { valider: false } }, [], 'Validée'],
+  ])('%s : les choix, et le statut toujours lisible', async (_nom, plus, attendus, libelle) => {
+    const fiche = await servir(plus)
+    expect(offerts(fiche)).toEqual(attendus)
+    expect(fiche.getAllByText(libelle).length).toBeGreaterThan(0)
+  })
+
+  it.each([
+    ['départ', { statut: 'prete' }, 'depart_depot'],
+    ['arrivée', { statut: 'en_route' }, 'checkin'],
+    ['retour', { statut: 'sur_site', photos_obligatoires_manquantes: 0, signe_le: '2026-08-01T16:00:00Z' }, 'retour'],
+  ])('« Prochaine action », %s : absente seulement si ce geste est refusé', (_nom, interv, cle) => {
+    expect(prochaineAction({ ...interv, ecritures: { [cle]: false } })).toBeNull()
+    expect(prochaineAction({ ...interv, ecritures: { [cle]: true, position: false } }).tab).toBe('trajet')
+    expect(prochaineAction(interv).tab).toBe('trajet')
   })
 })

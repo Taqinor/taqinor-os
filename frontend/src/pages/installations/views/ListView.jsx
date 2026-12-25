@@ -74,7 +74,8 @@ function BulkActionDialog({ kind, rows, users, onApply, onDone, onClose }) {
         bilan.modifies += 1
       } catch (err) {
         bilan.refuses.push({
-          ref: r.reference ?? `#${r.id}`,
+          id: r.id,
+          ref: r.reference || ['Chantier sans référence', r.client_nom].filter(Boolean).join(' · '),
           raison: err?.message || 'Refusé par le serveur.',
         })
       }
@@ -135,7 +136,7 @@ function BulkActionDialog({ kind, rows, users, onApply, onDone, onClose }) {
             </p>
             {result.refuses.length > 0 && (
               <ul className="flex flex-col gap-1 text-xs text-destructive">
-                {result.refuses.map((x) => <li key={x.ref}>{x.ref} : {x.raison}</li>)}
+                {result.refuses.map((x) => <li key={x.id}>{x.ref} : {x.raison}</li>)}
               </ul>
             )}
           </div>

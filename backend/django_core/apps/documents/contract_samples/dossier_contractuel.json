@@ -448,6 +448,10 @@
       }
     ]
   },
+  "phrases_autre_client": {
+    "emis": "Établi au nom de l'ancien client : à réémettre. Il n'est ni montré ni envoyé au client d'aujourd'hui.",
+    "signe": "Établi et signé au nom de l'ancien client : il reste dans l'historique du chantier, le client d'aujourd'hui ne le reçoit pas."
+  },
   "regles": [
     "statut ∈ brouillon | emis | signe | annule ; l'acte 4 (cloture_garanties) s'arrête à « emis » (remis au client).",
     "ecarte = vrai pour la variante de livraison dont la jumelle est émise ou signée.",

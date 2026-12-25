@@ -1,0 +1,15 @@
+{
+ "etape": "k23",
+ "taches": [
+  "ACTR71"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T17:11:20.587Z",
+ "gestes": [],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [],
+ "verdict": "FAIL",
+ "erreur": "onglet Contrats : aucune carte d’acte (onglet : clic)"
+}

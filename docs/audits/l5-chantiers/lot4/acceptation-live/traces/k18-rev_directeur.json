@@ -1,0 +1,215 @@
+{
+ "etape": "k18",
+ "taches": [
+  "ACTR5",
+  "ACTR2",
+  "ACTR44"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T17:04:14.816Z",
+ "gestes": [
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Contrat d'installation » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "CTR-202612-0020",
+    "version": 1
+   },
+   "ok": true
+  },
+  {
+   "quoi": "lien préparé",
+   "attendu": 200,
+   "lu": 200,
+   "ok": true
+  },
+  {
+   "quoi": "échéancier avant",
+   "attendu": null,
+   "lu": [
+    {
+     "type": "acompte",
+     "unite": "pct",
+     "fige_le": "2026-12-25T16:52:40.314257+00:00",
+     "libelle": "Acompte",
+     "pct_or_montant": 30
+    },
+    {
+     "type": "materiel",
+     "unite": "pct",
+     "fige_le": "2026-12-25T16:52:40.314257+00:00",
+     "libelle": "Livraison du matériel",
+     "pct_or_montant": 60
+    },
+    {
+     "type": "solde",
+     "unite": "pct",
+     "fige_le": "2026-12-25T16:52:40.314257+00:00",
+     "libelle": "Solde",
+     "pct_or_montant": 10
+    }
+   ],
+   "ok": null
+  },
+  {
+   "quoi": "échéancier 50/40/10",
+   "attendu": 200,
+   "lu": {
+    "s": 200
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR5 : le lien ne sert plus l’ancien échéancier",
+   "attendu": "Ce lien a expiré ou n'est plus valide. Demandez un nouveau lien à votre installateur. ; SANS /\\d ?DH/ ; SANS /Signer le document/ ; SANS /CTR-/",
+   "lu": {
+    "trouve": [
+     "…Ce lien a expiré ou n'est plus valide. Demandez un nouveau lien à votre installateur. انتهت صلاحية هذا الرابط أو لم يعد صالحاً. المرجو طلب رابط جديد من الشركة.…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR5 : le contrat redevient brouillon",
+   "attendu": "brouillon",
+   "lu": "brouillon",
+   "ok": true
+  },
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Contrat d'installation » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "CTR-202612-0020",
+    "version": 2
+   },
+   "ok": true
+  },
+  {
+   "quoi": "V2 créée et acceptée",
+   "attendu": "200/201",
+   "lu": {
+    "s": 201
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR2 : le lien ne sert plus l’ancien prix",
+   "attendu": "Ce lien a expiré ou n'est plus valide. Demandez un nouveau lien à votre installateur. ; SANS /\\d ?DH/ ; SANS /Signer le document/ ; SANS /CTR-/",
+   "lu": {
+    "trouve": [
+     "…Ce lien a expiré ou n'est plus valide. Demandez un nouveau lien à votre installateur. انتهت صلاحية هذا الرابط أو لم يعد صالحاً. المرجو طلب رابط جديد من الشركة.…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR2 : le contrat redevient brouillon",
+   "attendu": "brouillon",
+   "lu": "brouillon",
+   "ok": true
+  },
+  {
+   "quoi": "le contrat dit le nouveau prix",
+   "attendu": "/48 ?000,00 DH/ ; SANS /50 ?000,00 DH/",
+   "lu": {
+    "trouve": [
+     "…tallation solaire P R I X C O N V E N U 48 000,00 DH TTC · soit 40 000,00 DH hors taxes et 8 000,00 DH de TVA T E R M I N É AU P LU S TA R D L E 24 janvier 2027 Livraison, pose et mise en service comp…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR44 : réouvertures automatiques, sans auteur",
+   "attendu": "2 lignes, auteur vide",
+   "lu": [
+    {
+     "qui": "",
+     "quand": "2026-12-25T17:04:57.292584Z",
+     "texte": "CTR-202612-0020 (version 2) rouvert automatiquement : la vente a changé, émis par Directeur le 25 décembre 2026."
+    },
+    {
+     "qui": "",
+     "quand": "2026-12-25T17:04:37.676796Z",
+     "texte": "CTR-202612-0020 (version 1) rouvert automatiquement : la vente a changé, émis par Directeur le 25 décembre 2026."
+    }
+   ],
+   "ok": true
+  },
+  {
+   "quoi": "onglet de l’historique",
+   "attendu": null,
+   "lu": "clic",
+   "ok": null
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "404 GET /api/django/public/documents/acte/eyJh……/etat/ (page publique)",
+  "404 GET /api/django/public/documents/acte/eyJh……/etat/ (page publique)"
+ ],
+ "console_erreurs": [],
+ "captures": [
+  "k18-01-emission-dialogue.png",
+  "k18-02-emission-apres.png",
+  "k18-03-ACTR5-page-client.png",
+  "k18-04-ACTR5-brouillon.png",
+  "k18-05-reemission-dialogue.png",
+  "k18-06-reemission-apres.png",
+  "k18-07-ACTR2-page-client.png",
+  "k18-08-ACTR2-brouillon.png",
+  "k18-contrat-V2.pdf",
+  "k18-contrat-V2-p1.png",
+  "k18-11-historique.png"
+ ],
+ "verdict": "PASS"
+}

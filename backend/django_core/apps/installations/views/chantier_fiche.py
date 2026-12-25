@@ -22,11 +22,12 @@ from rest_framework.response import Response
 from authentication.permissions import LectureDuModule
 
 from core.champs_stricts import date_ou_400
+from core.dates import aujourd_hui_local
 
 import datetime
 
 from .. import argent_chantier, fil_chantier, materiel_chantiers, planning_semaine
-from ..permissions import la_route_accepte
+from ..permissions import la_route_ouvre
 from ..prochaine_action import voit_montants_vente
 from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
@@ -95,7 +96,7 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
         seule (planifier reste ``planifier-pose``). Défaut : le lundi courant."""
         debut = date_ou_400(request.query_params.get('debut'), 'debut')
         if debut is None:
-            aujourd_hui = datetime.date.today()
+            aujourd_hui = aujourd_hui_local()
             debut = aujourd_hui - datetime.timedelta(days=aujourd_hui.weekday())
         return Response(planning_semaine.planning_semaine(
             request.user.company, self.get_queryset(), request.user, debut))
@@ -105,10 +106,12 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
             permission_classes=[LectureDuModule])
     def suivi_client(self, request, pk=None):
         """ACHT1370 — ce que voit le client (contrat ``chantier_suivi_client.json``),
-        IDENTIQUE à la clé ``suivi_client`` du lien public ; autre société ou
-        hors portée ⇒ 404."""
+        IDENTIQUE à la clé ``suivi_client`` du lien public, sauf l'adresse des
+        photos (lues par la session) ; autre société ou hors portée ⇒ 404."""
+        from ..photos_client import apercu_du_bureau
         from ..suivi_client import suivi_client
-        return Response(suivi_client(self.get_object(), request))
+        chantier = self.get_object()
+        return Response(apercu_du_bureau(chantier, suivi_client(chantier, request)))
 
     @oa.extend_schema(responses=oa.OBJ)
     @action(detail=True, methods=['get'], url_path='reception',
@@ -116,8 +119,9 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
     def reception(self, request, pk=None):
         """Lot 3 — ce que lit l'écran « Réception avec le client » : date de
         pose et équipe, signature, réserves (contrat
-        ``chantier_reception.json``) ; autre société ou hors portée ⇒ 404."""
+        ``chantier_reception.json``), pièces remises ; autre société ou hors portée ⇒ 404."""
         from core import passe_outre
+        from ..remise_client import bloc_remise
         from ..selectors_recette import (
             pv_reception_signe, reception_du_chantier, retrait_disponible)
         installation = self.get_object()
@@ -126,10 +130,17 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
             retrait_disponible() and self.peut_modifier_le_chantier(installation)
             and (passe_outre.est_directeur(request.user)
                  or not pv_reception_signe(installation)))
-        # P410-04 / P411-02 — les gardes mêmes des routes d'écriture : l'écran
-        # n'offre « Lever » et « Ajouter » qu'à qui le serveur les acceptera.
+        # P410-04 / P411-02 — les gardes ET la portée des routes d'écriture (plus
+        # étroite que la lecture : un équipier lit la fiche sans pouvoir l'écrire) :
+        # l'écran n'offre « Lever » et « Ajouter » qu'à qui le serveur les acceptera.
+        lues = {}
+        peut_cocher = self.peut_remplir_le_chantier(installation) and (
+            not installation.annule or passe_outre.est_directeur(request.user))
         return Response({
             **reception_du_chantier(installation),
+            'remise': bloc_remise(installation, peut_cocher),
             'peut_retirer_reserve': bool(peut_retirer),
-            'peut_lever_reserve': la_route_accepte(self, 'lever_reserve', request.user),
-            'peut_ajouter_reserve': la_route_accepte(self, 'reserves', request.user)})
+            'peut_lever_reserve': la_route_ouvre(
+                self, 'lever_reserve', request.user, installation, lues=lues),
+            'peut_ajouter_reserve': la_route_ouvre(
+                self, 'reserves', request.user, installation, lues=lues)})

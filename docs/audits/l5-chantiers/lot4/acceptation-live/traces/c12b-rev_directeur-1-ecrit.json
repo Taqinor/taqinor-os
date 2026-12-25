@@ -1,0 +1,24 @@
+{
+ "etape": "c12b",
+ "taches": [
+  "ACHT1956"
+ ],
+ "sha_servi": "6e13a39126",
+ "date": "2026-12-25T13:29:30.956Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "le Directeur écrit un montant dans « Retour terrain »",
+   "attendu": "200",
+   "lu": "{\"vid\":48,\"http\":200}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [],
+ "notes": [],
+ "verdict": "PASS"
+}

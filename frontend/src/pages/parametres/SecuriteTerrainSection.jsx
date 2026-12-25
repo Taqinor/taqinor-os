@@ -47,7 +47,7 @@ export default function SecuriteTerrainSection() {
     setSlots(consignes)
     setProfile(pr.data)
     setLoadError(false)
-  }).catch(() => setLoadError(true)).finally(() => setLoading(false))
+  }).catch((e) => setLoadError(e?.response?.status === 403 ? 'refus' : true)).finally(() => setLoading(false))
   useEffect(() => { load() }, [])
 
   const add = async () => {
@@ -97,6 +97,10 @@ export default function SecuriteTerrainSection() {
     } catch (e) { toast.error(frenchError(e, 'Enregistrement impossible.')) }
   }
 
+  // Un refus de droit n'est pas une panne : ni « serveur ? », ni « Réessayer ».
+  if (loadError === 'refus') {
+    return <p role="status" className="text-sm text-muted-foreground">Ces réglages sont réservés aux profils autorisés à les modifier. Demandez à un administrateur.</p>
+  }
   if (loading || loadError) {
     return <EtatChargementSection loading={loading} loadError={loadError} message="Réglages sécurité & terrain indisponibles (serveur ?)." onRetry={load} />
   }

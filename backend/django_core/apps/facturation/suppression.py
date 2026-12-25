@@ -453,6 +453,7 @@ def supprimer_paiement(paiement, *, user):
     (``recalculer_statut_paiement``, celui du rejet et de l'annulation de
     saisie). Lève ``ConflitEtat`` si une dépendance protégée est apparue."""
     from apps.ventes.domain.encaissements import recalculer_statut_paiement
+    from core.events import reste_du_facture_augmente
     facture = paiement.facture
     try:
         paiement.delete()
@@ -461,6 +462,10 @@ def supprimer_paiement(paiement, *, user):
     if facture is not None:
         recalculer_statut_paiement(facture, user=user,
                                    source='suppression_paiement')
+        # Le reste dû remonte : un quitus émis se relit.
+        reste_du_facture_augmente.send(
+            sender=type(paiement), facture=facture, company=facture.company,
+            source='suppression_paiement')
 
 
 # ── Supprimer un AVOIR seul (passe-outre du directeur, vague 2) ─────────────

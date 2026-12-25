@@ -12,11 +12,14 @@ Run :
 """
 from datetime import date
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
+
+from core.events import reste_du_facture_augmente
 
 User = get_user_model()
 _CTR = [0]
@@ -212,8 +215,14 @@ class PasseOutreRemettreBrouillonTests(TestCase):
 
     def test_entete_directeur_remet_en_brouillon_puis_reemet_payee(self):
         reference = self.facture.reference
-        r = self._remettre(self.directeur, **ENTETE)
+        with mock.patch.object(reste_du_facture_augmente, 'send') as hausse:
+            r = self._remettre(self.directeur, **ENTETE)
         self.assertEqual(r.status_code, 200, r.data)
+        # Le quitus émis se relit : un brouillon ne compte plus.
+        self.assertEqual(
+            [(a.kwargs['facture'].pk, a.kwargs['source'])
+             for a in hausse.call_args_list],
+            [(self.facture.pk, 'remise_brouillon')])
         self.facture.refresh_from_db()
         self.assertEqual(self.facture.statut, 'brouillon')
         self.assertEqual(self.facture.reference, reference)
@@ -321,3 +330,26 @@ class ProfilLuSansCreationTests(TestCase):
         r = self._joue_sans_creer(lambda: self._api(self.responsable).get(
             f'/api/django/ventes/factures/{self.facture.id}/ubl/'))
         self.assertEqual(r.status_code, 200)
+
+
+class SuppressionPaiementAnnonceeTests(SimpleTestCase):
+    """Supprimer un paiement fait remonter le reste dû : l'événement part, le
+    quitus émis est relu (``apps/documents/receivers.py``)."""
+
+    def _supprimer(self, facture):
+        from apps.facturation.suppression import supprimer_paiement
+        with mock.patch('apps.ventes.domain.encaissements'
+                        '.recalculer_statut_paiement') as recalcul, \
+                mock.patch.object(reste_du_facture_augmente, 'send') as hausse:
+            supprimer_paiement(mock.Mock(facture=facture), user=None)
+        self.assertEqual(recalcul.called, facture is not None)
+        return [(a.kwargs['facture'], a.kwargs['company'], a.kwargs['source'])
+                for a in hausse.call_args_list]
+
+    def test_suppression_annonce_la_hausse_du_reste_du(self):
+        facture = mock.Mock()
+        self.assertEqual(self._supprimer(facture),
+                         [(facture, facture.company, 'suppression_paiement')])
+
+    def test_avance_sans_facture_n_annonce_rien(self):
+        self.assertEqual(self._supprimer(None), [])

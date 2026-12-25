@@ -1,0 +1,73 @@
+{
+ "etape": "c01",
+ "taches": [
+  "ACHT1999"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:13:08.358Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_commercial",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "Commercial : la liste montre ses chantiers",
+   "attendu": "au moins une carte, dont ZC Commercial — test",
+   "lu": "2 carte(s) ; Chantiers | 2 chantiers | Vous voyez l'état du chantier. Le détail est suivi par le bureau. | ZC Commercial — test | CHT-202612-0034 | Planifié | Pose le 03/01/2027 | Coopérative Agdal | CHT-202612-00",
+   "ok": true
+  },
+  {
+   "quoi": "Commercial : la liste dit que la vue est restreinte à l’état",
+   "attendu": "/Vous voyez l'état du chantier\\. Le détail est suivi par le bureau\\./",
+   "lu": "Chantiers | 2 chantiers | Vous voyez l'état du chantier. Le détail est suivi par le bureau. | ZC Commercial — test | CHT-202612-0034 | Planifié | Pose le 03/01/2027 | Coopérative Agdal | CHT-202612-0007 | Installé | Pose le 22",
+   "ok": true
+  },
+  {
+   "quoi": "Commercial : la carte ouvre l’état du chantier",
+   "attendu": "clic ; client, référence, frise des étapes",
+   "lu": "{\"g\":\"clic\",\"f\":\"Retour aux chantiers | CHT-202612-0034 · ZC-ACC4-01 | ZC Commercial — test | Casablanca | Pose le 03/01/2027 | Planifié | étape 3 sur 7 | Signé | — étape faite | à renseigner | Matériel commandé | — étape faite | 25 déc. | Planifié | — étape en cours | Vous êtes ici | En cours | — étape à venir | pr\"}",
+   "ok": true
+  },
+  {
+   "quoi": "Commercial : la fiche dit que le détail est au bureau",
+   "attendu": "/Vous voyez l'état du chantier\\. Le détail est suivi par le bureau\\./",
+   "lu": "vec le client | Clôturé | — étape à venir | tout est payé | Vous voyez l'état du chantier. Le détail est suivi par le bureau.",
+   "ok": true
+  },
+  {
+   "quoi": "Commercial : aucun montant, ni sur la liste ni sur la fiche",
+   "attendu": "aucun « … DH »",
+   "lu": "{\"liste\":[],\"fiche\":[]}",
+   "ok": true
+  },
+  {
+   "quoi": "Commercial : ni coût, ni marge, ni prix d'achat",
+   "attendu": "jamais /co[ûu]t pr[ée]vu|d[ée]pens[ée] à ce jour|marge|prix d'achat/i",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "Commercial : rien d’offert qui serait refusé",
+   "attendu": "aucune pastille, aucun onglet, aucun champ ; seul « Retour aux chantiers »",
+   "lu": "{\"pastilles\":0,\"onglets\":0,\"ch_ville\":0,\"boutons\":[\"Retour aux chantiers\"]}",
+   "ok": true
+  },
+  {
+   "quoi": "Commercial : aucun refus réseau",
+   "attendu": "aucun 4xx/5xx",
+   "lu": "[]",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c01-rev_commercial-1440-liste.png",
+  "c01-rev_commercial-1440-fiche.png"
+ ],
+ "notes": [],
+ "verdict": "PASS",
+ "argent_mot_pour_mot": {
+  "liste": [],
+  "fiche": []
+ }
+}

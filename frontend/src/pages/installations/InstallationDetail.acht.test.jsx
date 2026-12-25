@@ -55,6 +55,19 @@ describe('InstallationDetail — ACHT3 gestes refusés masqués', () => {
     expect(screen.queryByText('Date de mise en service')).toBeNull()
   })
 
+  // Contrat `chantier_etapes_offertes` : la fiche propose la liste servie, jamais la sienne.
+  it.each([
+    ['équipe, bon pas envoyé', 'signe', 'exemple_signe_sans_bon_envoye_equipe', ['signe'], /Aucune autre étape/],
+    ['équipe', 'materiel_commande', 'exemple_equipe', ['signe', 'materiel_commande', 'planifie'], /que d’une étape à la fois/],
+    ['Directeur, clôturé', 'cloture', 'exemple_cloture_directeur',
+      ['signe', 'materiel_commande', 'planifie', 'en_cours', 'installe', 'receptionne', 'cloture'], /Vous pouvez en sauter/],
+  ])('étapes servies, %s : le champ « Statut » ne propose qu’elles', async (_, statut, variante, attendues, aide) => {
+    rendre({ id: 6, reference: 'CH-6', statut, annule: false, ...exempleContrat('installations', 'chantier_etapes_offertes', variante) })
+    const champ = await screen.findByLabelText('Statut')
+    expect([...champ.options].map((o) => o.value).filter(Boolean)).toEqual(attendues)
+    expect(screen.getByText(aide)).toBeInTheDocument()
+  })
+
   it('garde actif sur installé', async () => {
     const user = userEvent.setup()
     rendre({ id: 3, reference: 'CH-3', statut: 'installe', annule: false })
@@ -188,6 +201,37 @@ describe('InstallationDetail — ACHT3 gestes refusés masqués', () => {
     expect(screen.getByText('412')).toBeInTheDocument()
   })
 
+  it.each([
+    ['refusée', 'residentiel', { recette: false, recette_pompage: true }, false],
+    ['de pompage refusée', 'agricole', { recette: true, recette_pompage: false }, false],
+    ['permise', 'residentiel', { recette: true, recette_pompage: false }, true],
+    ['de pompage permise', 'agricole', { recette: false, recette_pompage: true }, true],
+  ])('Technicien, fiche de recette %s : « Noter mes relevés » suit le droit servi', async (_cas, type_installation, ecritures, offert) => {
+    const user = userEvent.setup()
+    rendre({ id: 25, reference: 'CH-25', statut: 'installe', annule: false, mes_tension: '412', peut_modifier: false, peut_remplir: true, type_installation, ecritures },
+      { role: 'normal', role_nom: 'Technicien', permissions: ['chantiers_voir', 'installation_gerer', 'intervention_gerer'] })
+    await ouvrirJalons(user)
+    expect(await screen.findByText('412')).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: 'Noter mes relevés' })).toHaveLength(offert ? 1 : 0)
+  })
+
+  it('équipements : « Supprimer » suit le droit servi sur la ligne, « Éditer » reste', async () => {
+    const user = userEvent.setup()
+    const lire = vi.spyOn(savApi, 'getEquipements').mockResolvedValue({ data: [
+      { id: 1, produit_nom: 'Onduleur refusé', statut: 'en_service', peut_supprimer: false },
+      { id: 2, produit_nom: 'Onduleur permis', statut: 'en_service', peut_supprimer: true },
+      { id: 3, produit_nom: 'Onduleur sans clé', statut: 'en_service' },
+    ] })
+    rendre({ id: 26, reference: 'CH-26', statut: 'installe', annule: false },
+      { role: 'admin', permissions: ['installation_gerer', 'equipement_voir', 'equipement_gerer'] })
+    await user.click(await screen.findByRole('tab', { name: /Matériel/ }))
+    const gestes = async (nom) => within((await screen.findByText(nom)).closest('tr')).getAllByRole('button').map((b) => b.textContent.trim())
+    expect(await gestes('Onduleur refusé')).toEqual(['Éditer'])
+    expect(await gestes('Onduleur permis')).toEqual(['Éditer', 'Supprimer'])
+    expect(await gestes('Onduleur sans clé')).toEqual(['Éditer', 'Supprimer'])
+    lire.mockRestore()
+  })
+
   // G2 (ACHT1529) — redater ou annuler une intervention : bureau seul.
   it('interventions : « Éditer » et « Annuler l\'intervention » suivent les clés de droit servies', async () => {
     const user = userEvent.setup()
@@ -301,7 +345,7 @@ describe('InstallationDetail — ACHT3 gestes refusés masqués', () => {
       { id: 73, type_intervention: 'controle', type_intervention_display: 'Contrôle', statut: 'prete', statut_display: 'Prête', annulee: true },
     ]
     const CODES = ['installation_voir', 'installation_gerer', 'intervention_gerer']
-    const directeur = { role: 'admin', role_nom: 'Directeur', permissions: [...CODES, 'journal_activite_voir'] }
+    const directeur = { role: 'admin', role_nom: 'Directeur', permissions: [...CODES, 'passe_outre_directeur', 'journal_activite_voir'] }
     const responsable = { role: 'responsable', role_nom: 'Technicien responsable', permissions: CODES }
     const ouvrir = async (user, auth) => {
       rendre({ id: 70, reference: 'CH-70', statut: 'en_cours', annule: false, peut_modifier: true, interventions: INTERVENTIONS }, auth)

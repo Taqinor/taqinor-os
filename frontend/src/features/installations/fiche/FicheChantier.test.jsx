@@ -1,14 +1,14 @@
 // Nouveau fichier car : composant neuf
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { act, render, screen, cleanup, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
-import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 /* ACHT1200 — la fiche v2 se rend DANS le dialogue gardé, au-dessus de « Tout le
    détail » : les 7 onglets restent rendus (mutant « fiche à la place des
@@ -177,6 +177,14 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     // Rejeu 2 N3 — la date de l'en-tête (equipe_pose.date_debut), jamais le champ figé date_pose_prevue.
     expect(screen.getByLabelText('Date de pose')).toHaveValue(detail.equipe_pose.date_debut)
     expect(detail.equipe_pose.date_debut).not.toBe('2026-12-24')
+  })
+
+  it('clôturé avec un reste dû : la fiche avertit, jamais « Chantier clôturé » tout court', async () => {
+    const etat = { niveau: 'a_surveiller', libelle: 'Clôturé, 4 800 DH dus' }
+    ouvrir({ servi: { ...detail, statut: 'cloture', prochaine_action: null, etat_fiche: etat, etat_carte: etat } })
+    const bloc = await screen.findByRole('region', { name: 'Prochaine action' })
+    expect(await within(bloc).findByText('Clôturé, 4 800 DH dus')).toBeInTheDocument()
+    expect(screen.queryByText('Chantier clôturé')).toBeNull()
   })
 
   it('rejeu lot 2 R6 — ni avant la pose, ni pour un technicien : aucun « Replanifier la pose »', async () => {
@@ -453,6 +461,18 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
   })
 
+  it('conflit d’équipe du jour : la fiche dit la phrase d’Aujourd’hui en tête et sous « Régler le conflit au planning »', async () => {
+    const { detail: phrase } = documentContrat('installations', 'chantiers_aujourdhui').exemple_ligne_conflit
+    ouvrir({ servi: { ...detail, retard: null, etat_fiche: { niveau: 'a_regler', libelle: phrase.replace(/\.$/, '') },
+      prochaine_action: { cle: 'regler_conflit', libelle: 'Régler le conflit au planning', detail: phrase, geste: 'ouvrir_planning' } } })
+    await screen.findByTestId('bloc-fil')
+    const etat = document.querySelector('.ch-bandeau .cte-etat')
+    expect(etat.textContent).toBe(`à régler : ${phrase.replace(/\.$/, '')}`)
+    expect(etat).toHaveClass('cte-etat--a_regler')
+    expect(screen.getByText('Régler le conflit au planning')).toBeInTheDocument()
+    expect(screen.getByText(phrase)).toBeInTheDocument()
+  })
+
   it('un geste SERVI a toujours son bouton, même quand la fiche ne se modifie pas', async () => {
     api.getLienWhatsappChantier = vi.fn(() => Promise.resolve({ data: { wa_url: 'https://wa.me/212600000000?text=' } }))
     ouvrir({ servi: { ...detail, peut_modifier: false, prochaine_action: { ...ACTION, geste: 'envoyer_rappel_whatsapp' } } })
@@ -649,6 +669,14 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       expect(screen.queryByRole('button', { name: 'Replanifier la pose' })).toBeNull()
     })
 
+    // Le drapeau du CHANTIER : c'est la route `planifier-pose` que ce geste appelle, pas celle de la journée.
+    it.each([[false, 0], [true, 1], [undefined, 1]])('« … » suit `ecritures.planifier_pose` (%s)', async (planifier_pose, n) => {
+      ouvrir({ servi: { ...EN_POSE, ecritures: { planifier_pose } }, auth: { role: 'responsable', permissions: ['installation_gerer', 'intervention_gerer'] } })
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: /^Autres actions/ }))
+      expect(screen.queryAllByRole('button', { name: 'Replanifier la pose' })).toHaveLength(n)
+    })
+
     it('F-7 — le pied collé ne porte que « Fermer » et « Mettre à jour » ; les autres gestes restent au-dessus', async () => {
       ouvrir()
       await screen.findByTestId('bloc-fil')
@@ -747,14 +775,62 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       api.getLienWhatsappChantier = vi.fn()
       ouvrir({ servi: servi({ peut_appeler: true, motif: null }), auth: { role: 'normal', role_nom: nom, permissions: codes } })
       await vi.waitFor(() => expect(contact()?.appeler).toBe(`tel:${telephone}`))
-      expect(contact()).toMatchObject({ whatsapp: 'https://wa.me/212600000000', motif: null, refus: null })
+      expect(contact()).toMatchObject({ whatsapp: expect.any(Function), motif: null, refus: null })
       expect(api.getLienWhatsappChantier).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['Maison Opposée', OPPOSE, { appeler: null, whatsapp: null, refus: MOTIF }],
+      ['Maison Sans Nouvelle', { peut_appeler: true, motif: null }, { appeler: `tel:${telephone}`, whatsapp: expect.any(Function), refus: null }],
+    ])('D-CHL5-5 — fiche de « %s », neuf jours sans nouvelle : seul le refus ferme le contact, jamais le silence', async (client_nom, site, attendu) => {
+      ouvrir({ servi: { ...servi(site), client_nom, sans_nouvelle_jours: 9 }, auth: DIRECTEUR })
+      await vi.waitFor(() => expect(contact()).toMatchObject(attendu))
     })
 
     it('numéro sans WhatsApp possible : l’appel reste, WhatsApp est fermé avec son motif', async () => {
       ouvrir({ servi: servi({ telephone: '1234', peut_appeler: true, motif: null }), auth: DIRECTEUR })
       await vi.waitFor(() => expect(contact()?.appeler).toBe('tel:1234'))
       expect(contact()).toMatchObject({ whatsapp: null, refus: null, motif: expect.stringContaining('WhatsApp') })
+    })
+
+    const appuyer = async (lien) => {
+      const onglet = { opener: window, location: { href: '' }, close: vi.fn() }
+      const open = vi.spyOn(window, 'open').mockReturnValue(onglet)
+      api.getLienWhatsappChantier = vi.fn(lien)
+      ouvrir({ servi: servi({ peut_appeler: true, motif: null }), auth: DIRECTEUR })
+      await userEvent.click(await screen.findByRole('button', { name: 'Écrire sur WhatsApp' }))
+      expect(api.getLienWhatsappChantier).toHaveBeenCalledWith(101, '')
+      open.mockRestore()
+      return onglet
+    }
+
+    it('« Écrire sur WhatsApp » ouvre le lien rendu par le serveur', async () => {
+      const onglet = await appuyer(() => Promise.resolve({ data: { wa_url: 'https://wa.me/212699999999' } }))
+      await vi.waitFor(() => expect(onglet.location.href).toBe('https://wa.me/212699999999'))
+      expect(contact()).toMatchObject({ motif: null, refus: null })
+    })
+
+    it('client opposé depuis l’ouverture de la fiche : le serveur refuse à l’appui, tous les gestes se ferment', async () => {
+      const onglet = await appuyer(() => Promise.reject({ response: { status: 409, data: { detail: MOTIF } } }))
+      await vi.waitFor(() => expect(contact()).toMatchObject({ appeler: null, whatsapp: null, motif: MOTIF, refus: MOTIF }))
+      expect(onglet.close).toHaveBeenCalledTimes(1)
+      expect(onglet.location.href).toBe('')
+      expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
+      expect(liensDeContact()).toHaveLength(0)
+    })
+
+    it('panne à l’appui : c’est dit, le geste reste possible', async () => {
+      const onglet = await appuyer(() => Promise.reject({ response: { status: 500, data: {} } }))
+      await vi.waitFor(() => expect(contact().motif).toBeTruthy())
+      expect(onglet.close).toHaveBeenCalledTimes(1)
+      expect(contact()).toMatchObject({ appeler: `tel:${telephone}`, whatsapp: expect.any(Function), refus: null })
+    })
+
+    it('`ecritures.lien_whatsapp` servi faux : l’appel reste, aucun geste WhatsApp', async () => {
+      ouvrir({ servi: { ...servi({ peut_appeler: true, motif: null }), ecritures: { lien_whatsapp: false } }, auth: { ...DIRECTEUR, role: 'normal', role_nom: 'Technicien' } })
+      await vi.waitFor(() => expect(contact()?.appeler).toBe(`tel:${telephone}`))
+      expect(contact()).toMatchObject({ ecrire: false, whatsapp: null, motif: null, refus: null })
+      expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
     })
 
     it.each([[undefined], [false], [null]])('garde absente ou muette (peut_appeler : %s) : gestes fermés, et c’est dit', async (peut_appeler) => {
@@ -776,6 +852,11 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       try {
         const points = detail.pret_a_poser.points.map((p) => (p.cle === 'dossier_82_21' ? { ...p, ok: false, valeur: 'à renseigner' } : p))
         ouvrir({ servi: { ...detail, dossier_statut: 'non_concerne', pret_a_poser: { ...detail.pret_a_poser, points }, prochaine_action: DOSSIER }, auth: { role: 'responsable', permissions: CODES } })
+        // PLA6-M2 — la ligne « Prêt à poser ? » mène au même endroit.
+        expect(await screen.findByRole('button', { name: 'Ouvrir le dossier réseau' })).toBeEnabled()
+        act(() => vus.pret.onDossier())
+        await vi.waitFor(() => expect(document.activeElement?.id).toBe('ch-dstatut'))
+        document.activeElement.blur()
         await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir le dossier réseau' }))
         await vi.waitFor(() => expect(document.activeElement?.id).toBe('ch-dstatut'))
         expect(document.activeElement).toBeEnabled()
@@ -789,6 +870,7 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       ouvrir({ servi: { ...detail, prochaine_action: DOSSIER, peut_modifier: false }, auth: { role: 'normal', role_nom: 'Technicien', permissions: CODES } })
       expect(await screen.findByText('Renseigner le dossier réseau')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Ouvrir le dossier réseau' })).toBeNull()
+      expect(vus.pret.onDossier).toBeUndefined()
       expect(screen.getByText('À faire par le responsable du chantier.')).toBeInTheDocument()
     })
   })
@@ -829,6 +911,26 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
   it('T6-3 — « sans nouvelle » : la phrase de la carte dans l’en-tête dès que le détail sert le nombre de jours', async () => {
     ouvrir({ servi: { ...detail, etat_fiche: { niveau: 'a_surveiller', libelle: 'Acompte reçu' }, sans_nouvelle_jours: 9 } })
     await vi.waitFor(() => expect(document.querySelector('.ch-bandeau__etat')).toHaveTextContent(/Client sans nouvelle depuis 9\sjours/))
+    // Verdict 12, chantier 75 : la carte dit aussi ses réserves ouvertes, la fiche les dit au même endroit.
+    cleanup()
+    ouvrir({ servi: { ...detail, etat_fiche: { niveau: 'a_surveiller', libelle: 'Installé, réception pas encore faite' }, reserves_ouvertes: 2 } })
+    await vi.waitFor(() => expect(document.querySelector('.ch-bandeau__etat')).toHaveTextContent(/Réception à faire.*2\sréserves ouvertes/))
+  })
+
+  it('T10-3 et F12-1 — horaires trop longs : une seule phrase, rien n’est envoyé ; les pièces du dossier renvoient à leur onglet', async () => {
+    api.updateInstallation = vi.fn()
+    ouvrir({ servi: detail })
+    await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir tout le détail' }))
+    fireEvent.change(screen.getByLabelText("Horaires d'accès"), { target: { value: 'x'.repeat(230) } })
+    await userEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    expect(await screen.findAllByText(/^Horaires d'accès : 230 signes, 200 au plus\./)).toHaveLength(1)
+    expect(api.updateInstallation).not.toHaveBeenCalled()
+    expect(screen.getByText('Joignez les pièces du dossier dans l’onglet « Photos ».')).toBeInTheDocument()
+  })
+
+  it('T6-3 — réserves ouvertes : la seconde ligne de la carte est aussi dans l’en-tête dès que le détail la sert', async () => {
+    ouvrir({ servi: { ...detail, etat_fiche: { niveau: 'a_surveiller', libelle: 'Réception à faire' }, reserves_ouvertes: 2 } })
+    await vi.waitFor(() => expect(document.querySelector('.ch-bandeau__etat')).toHaveTextContent(/Réception à faire.*2\sréserves ouvertes/))
   })
 
   it('Admin Ventes (P46-05, P45-07) : aucun lien vers un planning où il ne place rien ; l’onglet Photos dit à qui les demander', async () => {
@@ -840,5 +942,39 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
     await userEvent.click(screen.getByRole('tab', { name: 'Photos' }))
     expect(await screen.findByText(/réservées à l’équipe du chantier et au Directeur : demandez-les au responsable/)).toBeInTheDocument()
+  })
+
+  // `ecritures` : la réponse de la route pour CE compte. Faux = refus certain ; clé absente = serveur d'avant.
+  describe('un geste que le serveur refusera n’est pas offert', () => {
+    const DROITS = [['faux', { X: false }, false], ['vrai', { X: true }, true], ['clé absente', {}, true], ['sans réponse', undefined, true]]
+    const cas = (cle) => DROITS.map(([nom, e, offert]) => [nom, e && ('X' in e ? { [cle]: e.X } : e), offert])
+
+    it.each(cas('noter'))('note du fil (%s)', async (_nom, ecritures, offert) => {
+      ouvrir({ servi: { ...detail, ecritures } })
+      await screen.findByTestId('bloc-fil')
+      expect(Boolean(vus.fil.onNoter)).toBe(offert)
+      expect(vus.fil.onDeposer).toBeTypeOf('function')
+    })
+
+    it.each(cas('joindre'))('dépôt de fichier dans le fil (%s)', async (_nom, ecritures, offert) => {
+      ouvrir({ servi: { ...detail, ecritures } })
+      await screen.findByTestId('bloc-fil')
+      expect(Boolean(vus.fil.onDeposer)).toBe(offert)
+      expect(vus.fil.onNoter).toBeTypeOf('function')
+    })
+
+    it.each(cas('planifier_pose'))('« Replanifier la pose », à l’ordinateur (%s)', async (_nom, ecritures, offert) => {
+      ouvrir({ servi: { ...detail, statut: 'en_cours', ecritures }, auth: { role: 'responsable', permissions: [] } })
+      await screen.findByTestId('bloc-fil')
+      expect(screen.queryAllByRole('button', { name: 'Replanifier la pose' })).toHaveLength(offert ? 1 : 0)
+    })
+
+    it.each(cas('lien_whatsapp'))('rappel par WhatsApp (%s) : sans le bouton, la phrase dit qui agit', async (_nom, ecritures, offert) => {
+      ouvrir({ servi: { ...detail, ecritures, prochaine_action: ACTION } })
+      expect(await screen.findByText(ACTION.libelle)).toBeInTheDocument()
+      expect(screen.getByText(ACTION.detail)).toBeInTheDocument()
+      expect(screen.queryAllByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toHaveLength(offert ? 1 : 0)
+      expect(screen.queryAllByText('À faire par le bureau : il appelle ou écrit au client.')).toHaveLength(offert ? 0 : 1)
+    })
   })
 })

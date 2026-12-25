@@ -15,6 +15,8 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from html import escape, unescape
 
+from core.affichage_chantier import nombre_compact
+
 from . import style
 from .libelles import libelle
 
@@ -441,11 +443,29 @@ def partie_societe(societe, role=None, langue='fr'):
             f'</div></div>')
 
 
-def _cin(client, langue):
-    """« CIN BK000000 », ou la ligne à remplir au stylo (texte brut)."""
+def signe_electroniquement(contenu):
+    """Le client a signé à l'écran (lien ou sur place) : sa signature porte
+    son image. Plus personne ne prendra le stylo : aucune ligne à remplir.
+    Signé sur papier (image nulle) : les lignes restent, on y a écrit."""
+    client = (contenu.get('signatures') or {}).get('client') or {}
+    return bool(client.get('image'))
+
+
+def date_ou_mention(valeur, contenu):
+    """La date en toutes lettres ; sans date, « Date à porter », ou « Non
+    renseignée » une fois l'acte signé électroniquement (texte brut)."""
+    langue = langue_de(contenu)
+    return date_longue(valeur, langue) or libelle(
+        'non_renseignee' if signe_electroniquement(contenu)
+        else 'date_a_porter', langue)
+
+
+def _cin(client, langue, signe=False):
+    """« CIN BK000000 », ou la ligne à remplir au stylo (texte brut) ; rien
+    si l'acte est ``signe`` électroniquement."""
     if client.get('cin'):
         return f'{libelle("id_cin", langue)}{INSECABLE}{client["cin"]}'
-    return libelle('cin_a_remplir', langue)
+    return '' if signe else libelle('cin_a_remplir', langue)
 
 
 def _ice(client, langue):
@@ -455,16 +475,17 @@ def _ice(client, langue):
     return libelle('ice_a_remplir', langue)
 
 
-def _represente(client, langue):
+def _represente(client, langue, signe=False):
     """Qui signe pour la société cliente (« nom, qualité »), ou la ligne à
-    remplir au stylo. Seul endroit d'un acte où une personne est nommée pour
-    un client société : le cadre de signature (fondateur, 24/11/2026)."""
+    remplir au stylo (rien si l'acte est ``signe`` électroniquement). Seul
+    endroit d'un acte où une personne est nommée pour un client société : le
+    cadre de signature (fondateur, 24/11/2026)."""
     if client.get('representant'):
         return libelle('representee_par', langue, nom=client['representant'])
-    return libelle('representee_par_a_remplir', langue)
+    return '' if signe else libelle('representee_par_a_remplir', langue)
 
 
-def partie_client(client, role=None, langue='fr'):
+def partie_client(client, role=None, langue='fr', signe=False):
     role = role or libelle('le_client', langue)
     entreprise = client.get('type') == 'entreprise'
     if entreprise:
@@ -477,7 +498,7 @@ def partie_client(client, role=None, langue='fr'):
             (f'{libelle("id_if", langue)}{INSECABLE}{client["if_fiscal"]}'
              if client.get('if_fiscal') else '')) if x)
     else:
-        ident = _cin(client, langue)
+        ident = _cin(client, langue, signe)
     contact = ' · '.join(x for x in (client.get('telephone'),
                                      client.get('email')) if x)
     ci_apres = 'ci_apres_client_societe' if entreprise else 'ci_apres_client'
@@ -491,7 +512,8 @@ def partie_client(client, role=None, langue='fr'):
 def parties(contenu):
     langue = langue_de(contenu)
     societe = partie_societe(contenu.get('societe') or {}, langue=langue)
-    client = partie_client(contenu.get('client') or {}, langue=langue)
+    client = partie_client(contenu.get('client') or {}, langue=langue,
+                           signe=signe_electroniquement(contenu))
     return f'<div class="parties">{societe}{client}</div>'
 
 
@@ -515,7 +537,7 @@ def tableau_materiel(lignes, *, avec_series=False, langue='fr'):
         corps.append(
             f'<tr><td><b>{esc(lg.get("designation"))}</b></td>'
             f'<td>{esc(lg.get("marque") or "")}</td>{serie}'
-            f'<td class="n">{esc(lg.get("quantite"))}</td></tr>')
+            f'<td class="n">{esc(nombre_compact(lg.get("quantite")))}</td></tr>')
     return (f'<table><thead><tr>{tete}</tr></thead><tbody>{"".join(corps)}'
             f'</tbody></table>')
 
@@ -681,8 +703,9 @@ def _boite_societe(contenu, langue):
     (fondateur, 04/12/2026 : « un document qui n'a besoin de rien »). Il se
     remplit seul, AU RENDU, depuis ce que le contenu figé porte déjà — un acte
     émis ou signé avant ce changement sort donc complet sans être ré-émis :
-    le signataire nommé, la date du document, la phrase d'émission
-    électronique. Brouillon : « document non émis », aucune validation.
+    le signataire nommé, le jour de l'émission (``emis_le``, ACTR65 ; sans
+    cette clé, la date du document), la phrase d'émission électronique.
+    Brouillon : « document non émis », aucune validation.
     Deux blocs (qui, puis l'émission) : empilés à côté du cadre du client,
     côte à côte dans le cadre seul du quitus."""
     societe = contenu.get('societe') or {}
@@ -696,7 +719,8 @@ def _boite_societe(contenu, langue):
         emission = (f'<div class="mention">'
                     f'{esc(libelle("filigrane_projet", langue))}</div>')
     else:
-        quand = date_longue(contenu.get('date_document'), langue)
+        quand = date_longue(
+            contenu.get('emis_le') or contenu.get('date_document'), langue)
         sceau = (libelle('emis_le', langue, date=esc(quand)) if quand
                  else libelle('emis', langue))
         emission = (f'<div class="sceau">{sceau}</div><div class="preuve">'
@@ -711,7 +735,9 @@ def signatures(contenu, *, mention_client, client_signe=True,
     langue = langue_de(contenu)
     client = contenu.get('client') or {}
     sig = contenu.get('signatures') or {}
-    lieu = esc(contenu.get('lieu')) or '<span class="trou">&nbsp;</span>'
+    # ACTR42 : le lieu tapé à la signature passe avant celui du contenu lu.
+    lieu = (esc((sig.get('client') or {}).get('lieu') or contenu.get('lieu'))
+            or '<span class="trou">&nbsp;</span>')
     quand = (esc(date_longue(contenu.get('date_document'), langue))
              or '<span class="trou">&nbsp;</span>')
     fait = libelle('fait_a', langue, lieu=lieu, quand=quand)
@@ -725,8 +751,9 @@ def signatures(contenu, *, mention_client, client_signe=True,
         # sociale et son ICE — sur chacun des actes — puis la personne qui
         # signe pour elle, nommée ici et nulle part ailleurs.
         entreprise = client.get('type') == 'entreprise'
-        ident = ((_ice(client, langue), _represente(client, langue))
-                 if entreprise else _cin(client, langue))
+        signe = signe_electroniquement(contenu)
+        ident = ((_ice(client, langue), _represente(client, langue, signe))
+                 if entreprise else _cin(client, langue, signe))
         # Avant la signature, le cadre dit ce que vaut la signature et
         # comment elle se donne (en ligne ou sur place) : plus aucune mention
         # à écrire à la main.

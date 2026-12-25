@@ -17,6 +17,9 @@ _PORTE_PAR = {
     'componentserial': {'designation': 'created_by_id'},
 }
 
+#: Décision du 24/12/2026 : le journal garde les DEUX textes d'une retouche.
+_TEXTES_GARDES = {'voicememo'}
+
 
 def _marque(objet, champ):
     return f'{objet._meta.model_name}:{objet.pk}:{champ}'[:100]
@@ -34,17 +37,50 @@ def _journal_de(objet):
     return ('InstallationActivity', 'installation_id', chantier) if chantier else None
 
 
-def noter_retouche(objet, champ, user):
+def noter_retouche(objet, champ, user, textes=None, corps=None):
     """Trace QUI vient d'écrire ``objet.champ`` : c'est ce qui le désigne
-    auteur (il relit son texte en clair). Sans journal où l'écrire : rien."""
+    auteur (il relit son texte en clair). Sans journal où l'écrire : rien.
+    ``textes`` = ``(ancien, nouveau)`` : un mémo garde les deux dans sa ligne
+    d'historique (montants masqués à la lecture, comme toute ligne marquée).
+    ``corps`` : la phrase du journal, à la place de « Texte modifié »."""
     from django.apps import apps
     journal = _journal_de(objet)
     if journal is None or getattr(user, 'pk', None) is None or objet.pk is None:
         return
     modele, cle, cible = journal
+    ligne = {'kind': 'note', 'body': corps or f'Texte modifié : {objet._meta.verbose_name} ({champ}).'}
+    if textes and objet._meta.model_name in _TEXTES_GARDES:
+        ancien, nouveau = (texte or '—' for texte in textes)
+        ligne = {'kind': 'modification', 'field_label': str(objet._meta.verbose_name),
+                 'old_value': ancien, 'new_value': nouveau}
     apps.get_model('installations', modele).objects.create(
-        company_id=objet.company_id, user=user, kind='note', field=_marque(objet, champ),
-        body=f'Texte modifié : {objet._meta.verbose_name} ({champ}).', **{cle: cible})
+        company_id=objet.company_id, user=user, field=_marque(objet, champ),
+        **ligne, **{cle: cible})
+
+
+def auteur_note(objet, champ):
+    """L'id de qui a écrit ``objet.champ``, ``None`` s'il est inconnu."""
+    return _par_retouche(objet, champ)
+
+
+def texte_efface(objet, champ):
+    """À lire AVANT la suppression : ``(suite, marque)`` de sa ligne
+    d'historique. ``suite`` cite le texte effacé ; ``marque`` la dit recopiée,
+    donc sans montant pour quiconque n'a pas le droit de les lire."""
+    texte = (getattr(objet, champ, None) or '').strip()
+    return (f' — texte effacé : « {texte} »' if texte else ' — sans texte'), _marque(objet, champ)
+
+
+def citer_la_retouche(objet, champ, user):
+    """Le ``cite`` (``activity.log_note``) de la note de CHANTIER qui raconte
+    la réécriture de ``objet.champ`` : elle désigne elle-même l'auteur, sans
+    seconde ligne au journal. Texte d'une intervention : la retouche se trace
+    dans le journal de l'intervention, où elle est relue."""
+    journal = _journal_de(objet)
+    if journal is not None and journal[0] == 'InstallationActivity':
+        return _marque(objet, champ)
+    noter_retouche(objet, champ, user)
+    return objet._meta.model_name
 
 
 def _par_retouche(objet, champ):

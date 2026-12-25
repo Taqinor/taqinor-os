@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom'
 import { BarChart3 } from 'lucide-react'
 import { Button, Card, CardContent, BarreDefilementCollante } from '../../../ui'
 import { formatNumber, formatMAD } from '../../../lib/format'
+import { heureMaroc } from '../../../lib/dateLocale'
 import {
   balayageStockageAffichable, LIBELLES_MOIS,
 } from '../../../features/ventes/etudeHorairePreview'
@@ -24,7 +25,6 @@ import CarteMetrique, { GenCardHeader } from './CarteMetrique'
 //: Revue de l'écran (25/11) — UNE règle pour tout retour en années de l'aperçu (cartes,
 //: tableau, falaise) : au dixième, virgule française (celle des cellules C&I voisines).
 const ansFr = (v) => formatNumber(v, { decimals: 1 })
-const heureFr = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 import { APERCU_INDISPONIBLE } from './hooks/useConceptionEcran'
 
 export default function ApercuSimulation({
@@ -427,7 +427,7 @@ export default function ApercuSimulation({
                    data-testid="apercu-pas-a-jour">
                 Pas à jour. {roi.message}{' '}
                 {roi.perimee.heure
-                  ? `Chiffres du dernier calcul réussi à ${heureFr(roi.perimee.heure)}.`
+                  ? `Chiffres du dernier calcul réussi à ${heureMaroc(roi.perimee.heure)}.`
                   : 'Chiffres de la dernière conception calculée pour ce lead.'}{' '}
                 <Button type="button" size="sm" variant="outline" className="min-h-11 min-w-11"
                         onClick={roi.reessayer}>Réessayer</Button>

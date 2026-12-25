@@ -785,6 +785,7 @@ def modifier_echeancier_vente(devis, tranches, *, user, passe_outre=False):
     tranches couvertes restent pour tous.
     """
     from apps.ventes.models import Devis
+    from core.events import echeancier_vente_modifie
     from .modifiabilite import (
         DevisNonModifiable, EcheancierRefuse,
         consigner_correction_apres_envoi, controler_echeancier_vente)
@@ -809,6 +810,9 @@ def modifier_echeancier_vente(devis, tranches, *, user, passe_outre=False):
                 devis, user=user, objet='echeancier',
                 resume='échéancier modifié',
                 apres_acceptation=devis.statut == 'accepte')
+            if devis.statut == 'accepte':  # ACTR1 — la vente a changé
+                echeancier_vente_modifie.send_robust(
+                    sender=Devis, devis=devis, user=user)
     return devis
 
 

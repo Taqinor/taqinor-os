@@ -2177,7 +2177,7 @@ describe('ACAL2056 — le Directeur garde son chemin « Passer outre » sur un d
     )
   }
   it('Directeur : le bouton reste, la phrase « il ne sera pas modifié » est absente', async () => {
-    await rendreAvecRole({ role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'calepinage_gerer'] })
+    await rendreAvecRole({ role: 'normal', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir', 'calepinage_gerer'] })
     expect(await screen.findByTestId('cal-resynchroniser-devis')).toBeTruthy()
     expect(screen.queryByTestId('cal-devis-signe')).toBeNull()
   })

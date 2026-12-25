@@ -1,0 +1,132 @@
+{
+  "endpoint": "GET /api/django/installations/chantiers/<int:pk>/",
+  "cle": "etapes_offertes (clé additive du détail d'un chantier)",
+  "forme_serveur": "partielle",
+  "pourquoi": "Le serveur dit quelles étapes CE compte peut demander ; l'écran affiche la liste et ne la recalcule pas. `statut` = clé de `Installation.Statut` à envoyer au PATCH, dans l'ordre canonique, sans l'étape actuelle. `passe_outre` = vrai quand le PATCH répondra 409 marqué (`chantier_changer_statut.json`) que le Directeur confirme par le dialogue commun ; l'équipe ne reçoit jamais une telle étape. `motif_reouverture` = vrai quand l'écran doit d'abord demander le motif de réouverture (corps `motif_reouverture`, obligatoire). Liste vide : chantier annulé, compte qui ne peut pas modifier le chantier, ou clôturé vu par l'équipe. Une étape offerte peut encore être refusée par une condition qui porte son propre motif (acompte à encaisser, étape bloquante, site professionnel) : le refus dit quoi faire. Servie au DÉTAIL seulement, absente de la liste et de la forme « état » du Commercial. Valeurs fictives.",
+  "exemple": {
+    "etapes_offertes": [
+      {
+        "statut": "signe",
+        "passe_outre": false,
+        "motif_reouverture": false
+      },
+      {
+        "statut": "planifie",
+        "passe_outre": false,
+        "motif_reouverture": false
+      },
+      {
+        "statut": "en_cours",
+        "passe_outre": true,
+        "motif_reouverture": false
+      },
+      {
+        "statut": "installe",
+        "passe_outre": true,
+        "motif_reouverture": false
+      },
+      {
+        "statut": "receptionne",
+        "passe_outre": true,
+        "motif_reouverture": false
+      },
+      {
+        "statut": "cloture",
+        "passe_outre": true,
+        "motif_reouverture": false
+      }
+    ]
+  },
+  "exemple_equipe": {
+    "etapes_offertes": [
+      {
+        "statut": "signe",
+        "passe_outre": false,
+        "motif_reouverture": false
+      },
+      {
+        "statut": "planifie",
+        "passe_outre": false,
+        "motif_reouverture": false
+      }
+    ]
+  },
+  "exemple_signe_sans_bon_envoye_equipe": {
+    "etapes_offertes": []
+  },
+  "exemple_signe_sans_bon_envoye_directeur": {
+    "etapes_offertes": [
+      {
+        "statut": "materiel_commande",
+        "passe_outre": true,
+        "motif_reouverture": false
+      },
+      {
+        "statut": "planifie",
+        "passe_outre": true,
+        "motif_reouverture": false
+      },
+      {
+        "statut": "en_cours",
+        "passe_outre": true,
+        "motif_reouverture": false
+      },
+      {
+        "statut": "installe",
+        "passe_outre": true,
+        "motif_reouverture": false
+      },
+      {
+        "statut": "receptionne",
+        "passe_outre": true,
+        "motif_reouverture": false
+      },
+      {
+        "statut": "cloture",
+        "passe_outre": true,
+        "motif_reouverture": false
+      }
+    ]
+  },
+  "exemple_cloture_directeur": {
+    "etapes_offertes": [
+      {
+        "statut": "signe",
+        "passe_outre": true,
+        "motif_reouverture": true
+      },
+      {
+        "statut": "materiel_commande",
+        "passe_outre": true,
+        "motif_reouverture": true
+      },
+      {
+        "statut": "planifie",
+        "passe_outre": true,
+        "motif_reouverture": true
+      },
+      {
+        "statut": "en_cours",
+        "passe_outre": true,
+        "motif_reouverture": true
+      },
+      {
+        "statut": "installe",
+        "passe_outre": true,
+        "motif_reouverture": true
+      },
+      {
+        "statut": "receptionne",
+        "passe_outre": true,
+        "motif_reouverture": true
+      }
+    ]
+  },
+  "exemple_cloture_equipe": {
+    "etapes_offertes": []
+  },
+  "exemple_annule": {
+    "etapes_offertes": []
+  },
+  "contexte": "`exemple` et `exemple_equipe` : chantier à « Matériel commandé », société sans étapes configurées, vu par le Directeur puis par l'équipe."
+}

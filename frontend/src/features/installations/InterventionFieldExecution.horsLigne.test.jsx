@@ -10,7 +10,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 const api = vi.hoisted(() => Object.fromEntries([
   'getPhotos', 'getSafety', 'getChecklist', 'ajouterPhotoMuet', 'getSerials', 'getSerialsAttendus',
   'cocherChecklistMuet', 'getMemos', 'getInstallation', 'cocherSafety', 'signerSafety', 'supprimerSerial', 'getPreparation', 'syncField', 'departDepot', 'retourDepot',
-  'getMaTournee', 'getMonConsentementGps', 'ajouterPhoto',
+  'getMaTournee', 'getMonConsentementGps', 'accepterConsentementGps', 'ajouterPhoto',
 ].map((nom) => [nom, vi.fn()])))
 const vignettes = vi.hoisted(() => ({ garderDepuisImage: vi.fn(), lireVignette: vi.fn() }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
@@ -114,12 +114,44 @@ describe('Réseau tombé, puis revenu', () => {
       expect(api.getMaTournee).toHaveBeenLastCalledWith(todayLocalIso(), { suppressErrorToast: true })
     })
 
+    it('pendant le chargement : « Retour à Ma journée » est déjà là', () => {
+      api.getMaTournee.mockReturnValue(new Promise(() => {}))
+      page()
+      expect(screen.getByText(/Chargement…/)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Retour à Ma journée' })).toHaveAttribute('href', '/ma-journee')
+    })
+
     it('ouverture hors réseau : la copie de la journée est montrée', async () => {
       await readCache.put('tournee', todayLocalIso(), [ARRET])
       coupure()
       page()
       expect(await screen.findByText('Ferme Essai')).toBeInTheDocument()
       expect(screen.queryByText(/pas dans votre journée/)).not.toBeInTheDocument()
+    })
+
+    it('arrêt gardé avant que le serveur ne dise les écritures : tous les gestes restent', async () => {
+      await readCache.put('tournee', todayLocalIso(), [{ ...ARRET, ecritures: undefined, arrivee_site_le: null }])
+      coupure()
+      page()
+      for (const name of ['Départ dépôt', 'Check-in (arrivée)', 'Retour dépôt']) {
+        expect(await screen.findByRole('button', { name })).toBeInTheDocument()
+      }
+      expect(screen.queryByText(/la notice de position/)).not.toBeInTheDocument()
+    })
+
+    it('notice de position acceptée ici : l’arrêt est relu, « Check-in » revient sans recharger la page', async () => {
+      const arret = (position) => ({ data: { stops: [
+        { ...ARRET, arrivee_site_le: null, ecritures: { ...ARRET.ecritures, position } }] } })
+      api.getMonConsentementGps.mockResolvedValue({ data: { statut: 'a_accepter' } })
+      api.getMaTournee.mockResolvedValue(arret(false))
+      api.accepterConsentementGps.mockImplementation(async () => {
+        api.getMaTournee.mockResolvedValue(arret(true))
+        return { data: { statut: 'actif' } }
+      })
+      page()
+      await userEvent.click(await screen.findByRole('button', { name: "J'ai lu et j'accepte" }))
+      expect(await screen.findByRole('button', { name: 'Check-in (arrivée)' })).toBeInTheDocument()
+      expect(screen.queryByText(/la notice de position/)).not.toBeInTheDocument()
     })
 
     it('ouverture hors réseau sans copie : la raison et « Réessayer », jamais « pas dans votre journée »', async () => {
@@ -336,8 +368,21 @@ describe('Envois, images et gestes refusés', () => {
       const { container } = toit()
       await screen.findByText('Rails')
       expect(pastille(container)).toHaveAttribute('data-etat', 'tout')
-      expect(CSS).toMatch(/\.ch-toit__envoi\[data-etat='tout'\] \{ border-color: var\(--ch-filet\); background: var\(--ch-surface\)/)
-      expect(CSS).toMatch(/\.ch-toit__envoi\[data-etat='tout'\] svg \{ color: var\(--ch-ok\)/)
+      expect(pastille(container).querySelector('svg')).toHaveClass('lucide-check')
+      expect(CSS).toMatch(/\.ch-envoi\[data-etat='tout'\], [^{]+\{ border-color: var\(--ch-filet\); background: var\(--ch-surface\)/)
+      expect(CSS).toMatch(/\.ch-envoi\[data-etat='tout'\] svg \{ color: var\(--ch-ok\)/)
+    })
+
+    it('pastille sans réseau et rien à envoyer : « Hors ligne », sans coche verte', async () => {
+      const { container } = toit()
+      await screen.findByText('Rails')
+      reseau.mockReturnValue(false)
+      await act(async () => { window.dispatchEvent(new Event('offline')) })
+      expect(pastille(container)).toHaveTextContent(/^Hors ligne$/)
+      expect(pastille(container)).toHaveAttribute('data-etat', 'hors-ligne')
+      reseau.mockReturnValue(true)
+      await act(async () => { window.dispatchEvent(new Event('online')) })
+      expect(pastille(container)).toHaveAttribute('data-etat', 'tout')
     })
 
     it('M2 — image vue : vignette gardée ; illisible : la vignette ; au retour du réseau, l’original', async () => {
@@ -489,9 +534,32 @@ describe('Envois, images et gestes refusés', () => {
       toit()
       await waitFor(() => expect(dore()).toHaveAccessibleDescription('Photo possible une fois les consignes lues.'))
       expect(dore()).toBeDisabled()
+      // Le panneau lit les consignes APRÈS l'écran : le serveur ne se rétablit qu'une fois son échec affiché.
+      const reessayer = await screen.findByRole('button', { name: 'Réessayer' })
       api.getSafety.mockResolvedValue({ data: { signe: true, items: [] } })
-      await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+      await userEvent.click(reessayer)
       await waitFor(() => expect(dore()).toBeEnabled())
+    })
+    it('consignes ratées par l’écran, lues par le panneau juste après : le bouton s’ouvre sans « Réessayer »', async () => {
+      api.getSafety.mockRejectedValueOnce({ response: { status: 500, data: {} } })
+      toit()
+      await waitFor(() => expect(dore()).toBeEnabled())
+      expect(api.getSafety).toHaveBeenCalledTimes(2)
+      expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+    })
+    it('corbeille d’un relevé et d’une photo : cachée si le serveur la refuserait, offerte sinon', async () => {
+      const lignes = [{ peut_supprimer: false }, { peut_supprimer: true }, {}]
+      api.getSerials.mockResolvedValue({ data: lignes.map((l, i) => ({ id: i, numero_serie: `SN-${i}`, ...l })) })
+      const vue = render(<SerialsPanel intervention={ARRET} />)
+      expect(await screen.findByText('SN-0')).toBeInTheDocument()
+      expect(screen.getAllByTitle('Supprimer').map((b) => b.getAttribute('aria-label')))
+        .toEqual(['Supprimer le numéro SN-1', 'Supprimer le numéro SN-2'])
+      vue.unmount()
+      api.getPhotos.mockResolvedValue(PHOTOS([slot('rails', 'Rails', lignes.map((l, i) => ({ ...PRISE, id: i, filename: `p${i}.jpg`, ...l })))]))
+      render(<MemoryRouter><PhotosPanel intervention={ARRET} /></MemoryRouter>)
+      expect(await screen.findByRole('button', { name: 'Voir la photo p0.jpg' })).toBeInTheDocument()
+      expect(screen.getAllByTitle('Supprimer la photo').map((b) => b.getAttribute('aria-label')))
+        .toEqual(['Supprimer la photo p1.jpg', 'Supprimer la photo p2.jpg'])
     })
     it('T4-TOIT-6 et G8 — chevron dans « Check-list » ; « Arrivée » s’ouvre sur place et mène au détail', async () => {
       const { container } = toit()
@@ -603,7 +671,7 @@ describe('Envois, images et gestes refusés', () => {
       await userEvent.click(await screen.findByRole('checkbox', { name: 'Serrage' }))
       const reessayer = await screen.findByRole('button', { name: '1 en échec. Réessayer maintenant' })
       expect(screen.getByRole('checkbox', { name: 'Serrage' })).not.toBeChecked()
-      expect(pastille(container)).not.toHaveTextContent('Tout est envoyé')
+      expect(pastille(container)).toHaveAttribute('data-etat', 'echec')
       expect(await screen.findByText(/Serrage — Le serveur a refusé/)).toBeInTheDocument()
       api.syncField.mockImplementation(async (ops) => ({ data: { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) } }))
       await waitFor(() => expect(reessayer).toBeEnabled())
@@ -614,6 +682,24 @@ describe('Envois, images et gestes refusés', () => {
       const [op] = api.syncField.mock.calls.at(-1)[0]
       expect(op).toMatchObject({ op_type: FIELD_OPS.COCHER_CHECKLIST, payload: { cle: 'a', fait: true } })
       expect(op).not.toHaveProperty('libelle')
+    })
+
+    it('coche refusée puis acceptée au renvoi : le point est fait dès l’accord, le texte du refus part avec lui', async () => {
+      api.getChecklist.mockResolvedValue({ data: { items: [{ cle: 'a', libelle: 'Serrage', fait: false }] } })
+      const refus = { response: { status: 500, data: { detail: 'Le serveur a refusé.' } } }
+      api.cocherChecklistMuet.mockRejectedValue(refus)
+      api.syncField.mockRejectedValue(refus)
+      const { container } = toit()
+      await userEvent.click(await screen.findByRole('checkbox', { name: 'Serrage' }))
+      const reessayer = await screen.findByRole('button', { name: '1 en échec. Réessayer maintenant' })
+      await waitFor(() => expect(reessayer).toBeEnabled())
+      api.syncField.mockImplementation(async (ops) => ({ data: { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) } }))
+      api.getChecklist.mockReturnValue(new Promise(() => {})) // la relecture tarde
+      await userEvent.click(reessayer)
+      await waitFor(() => expect(pastille(container)).toHaveTextContent('Tout est envoyé'))
+      expect(screen.queryByText(/Le serveur a refusé/)).toBeNull()
+      // La carte ne montre que les points à faire : le point accepté en sort.
+      await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Serrage' })).toBeNull())
     })
 
     it('photo refusée par le serveur : la tuile redevient à prendre, l’envoi est dit en échec', async () => {

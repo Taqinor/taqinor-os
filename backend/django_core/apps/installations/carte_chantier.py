@@ -17,8 +17,6 @@ soldée, consommation terrain) est retranché comme l'écran Matériel
 """
 from datetime import date as date_iso
 
-from django.apps import apps as django_apps
-
 from .models import Installation, StockReservation
 
 
@@ -83,19 +81,9 @@ def _lectures_groupees(chantiers, produit_ids):
             active=True, consomme=False, company_id__in=societes,
             produit_id__in=produit_ids).values_list('produit_id', 'quantite'):
         assemblage[pid] = assemblage.get(pid, 0) + (qte or 0)
-    bcf = django_apps.get_model('achats', 'BonCommandeFournisseur')
-    ligne = django_apps.get_model('achats', 'LigneBonCommandeFournisseur')
-    en_commande = {}
-    for cid, pid, qte, recue in ligne.objects.filter(
-            bon_commande__company_id__in=societes,
-            bon_commande__statut=bcf.Statut.ENVOYE,
-            bon_commande__chantier_origine_id__in=ids_chantiers,
-            produit_id__in=produit_ids,
-    ).values_list('bon_commande__chantier_origine_id', 'produit_id',
-                  'quantite', 'quantite_recue'):
-        cle = (cid, pid)
-        en_commande[cle] = en_commande.get(cle, 0) + max((qte or 0) - (recue or 0), 0)
-    return stock, reservations, assemblage, en_commande
+    from apps.achats.selectors import quantites_en_route_des_chantiers
+    return (stock, reservations, assemblage,
+            quantites_en_route_des_chantiers(societes, ids_chantiers, produit_ids))
 
 
 def _deja_sorties_en_lot(chantiers, quantites):
@@ -213,6 +201,17 @@ def _sans_prestations(chantiers, quantites):
     return restantes
 
 
+def prestations_parmi(chantier, produit_ids):
+    """ACHT1982 — ceux de ``produit_ids`` que ``comptes_materiel`` ne compte pas
+    parce que ce sont des prestations (la règle de ``_sans_prestations``) ; une
+    requête, aucune sans produit."""
+    from apps.stock.selectors_prestation import sans_prestations
+
+    from .materiel_chantiers import _produits
+    connus = _produits(chantier.company_id, set(produit_ids))
+    return set(connus) - set(sans_prestations(connus, chantier.bom))
+
+
 def comptes_materiel(chantiers):
     """MAT-1 — LA source de l'état du matériel d'un chantier, en lot :
     ``{pk: {total, prets, en_route, manques, etat} ou None}``, en nombre
@@ -268,17 +267,11 @@ def resumes_materiel(chantiers):
 def _livraisons_prevues(chantiers):
     """``{pk: date}`` : plus proche date de livraison prévue des BCF ENVOYÉS
     dont le chantier est l'origine du besoin (une requête groupée)."""
-    from django.db.models import Min
+    from apps.achats.selectors import livraisons_prevues_des_chantiers
     if not chantiers:
         return {}
-    bcf = django_apps.get_model('achats', 'BonCommandeFournisseur')
-    return dict(bcf.objects.filter(
-        company_id__in={c.company_id for c in chantiers},
-        statut=bcf.Statut.ENVOYE,
-        chantier_origine_id__in=[c.pk for c in chantiers],
-        date_livraison_prevue__isnull=False,
-    ).values('chantier_origine_id').annotate(
-        d=Min('date_livraison_prevue')).values_list('chantier_origine_id', 'd'))
+    return livraisons_prevues_des_chantiers(
+        {c.company_id for c in chantiers}, [c.pk for c in chantiers])
 
 
 def _pluriel(n, singulier, pluriel):
@@ -355,14 +348,18 @@ def etape_utile(chantier, faits):
     """ACHT1512 — ``(cle, niveau, libelle)`` : LA seule décision de l'étape
     utile d'un chantier, appelée par la carte (``etat_et_action``) ET par la
     fiche (``prochaine_action``). Même jeu de ``faits`` des deux côtés
-    (``faits_des_chantiers``), même ordre : acompte, matériel, date et équipe
+    (``faits_des_chantiers``), même ordre : conflit d'équipe du jour à J+7
+    (``conflits_chantier``, avant toute étape), acompte, matériel, date et équipe
     de pose, confirmation de la date par le client, pose (le dossier 82-21
     avertit en plus, sans bloquer), réception, argent, réserves, clôture.
     ``cle`` est celle de ``prochaine_action`` (``None`` : clôturé, rien à
-    faire). Aucun montant, aucun chiffre sans source."""
+    faire). Aucun chiffre sans source ; un seul montant, celui que doit encore
+    un chantier clôturé, pour qui voit les ventes (``_cloture_due``)."""
     from .entete_chantier import _jour
     S = Installation.Statut
     statut = Installation.canonical_statut(chantier.statut)
+    if faits.get('conflit') and statut != S.CLOTURE:
+        return 'regler_conflit', 'a_regler', faits['conflit']['phrase']
     if statut in (S.SIGNE, S.MATERIEL_COMMANDE, S.PLANIFIE):
         return _etape_avant_pose(chantier, faits)
     if statut == S.EN_COURS:
@@ -395,7 +392,17 @@ def etape_utile(chantier, faits):
             return ('cloturer', 'a_surveiller',
                     _pluriel(reserves, 'réserve ouverte', 'réserves ouvertes'))
         return 'cloturer', 'tout_va_bien', 'Réceptionné, chantier à clôturer'
+    if faits.get('reste_a_payer'):
+        # Clôturer n'efface aucune dette : jamais de vert tant qu'il reste dû.
+        return None, 'a_surveiller', _cloture_due(chantier, faits)
     return None, 'tout_va_bien', chantier.get_statut_display()
+
+
+def _cloture_due(chantier, faits):
+    """« Clôturé, 4 800 DH dus » pour qui voit les montants de vente ; sinon
+    « Clôturé, reste dû »."""
+    montant = faits.get('reste_du')
+    return f"{chantier.get_statut_display()}, {f'{montant} dus' if montant else 'reste dû'}"
 
 
 def _articles_manquants(n):
@@ -419,14 +426,15 @@ def cle_de_pose(confirmation):
 
 
 def avertissement_dossier(faits):
-    """« dossier réseau à renseigner » / « dossier réseau non approuvé », ``None``
+    """« dossier réseau à renseigner » / « refusé » / « non approuvé », ``None``
     quand il est en règle. Le dossier 82-21 AVERTIT, il n'empêche jamais
     « prêt » et ne met jamais un chantier « à régler » : ces mots suivent la
     phrase de l'étape (carte, fiche) et sont servis à part (synthèse, Planning)."""
     if faits['dossier_ok']:
         return None
-    vide = faits.get('dossier_detail') == DOSSIER_A_RENSEIGNER
-    return f"dossier réseau {'à renseigner' if vide else 'non approuvé'}"
+    detail = faits.get('dossier_detail')
+    court = detail if detail in (DOSSIER_A_RENSEIGNER, DOSSIER_REFUSE) else 'non approuvé'
+    return f'dossier réseau {court}'
 
 
 def _etape_avant_pose(chantier, faits):
@@ -510,6 +518,7 @@ def _ajouter_pose_passee(faits, chantiers, par, jour):
 
 #: Tour 5, N-1 — ni dossier réglementaire, ni statut saisi sur le chantier.
 DOSSIER_A_RENSEIGNER = 'à renseigner'
+DOSSIER_REFUSE = 'refusé'
 
 
 def verdict_du_dossier(statut, refuse=False, non_concerne=False):
@@ -520,15 +529,28 @@ def verdict_du_dossier(statut, refuse=False, non_concerne=False):
     « Non concerné » dit par quelqu'un (``non_concerne`` :
     ``dossier_reseau.dit_non_concerne``) n'est jamais un manque ; la même
     valeur restée PAR DÉFAUT est l'absence de donnée, « à renseigner », jamais
-    un vert."""
-    from .services import _STATUTS_CHANTIER_APPROUVES, RAISON_DOSSIER_REFUSE
+    un vert. Le détail est court et sans point, comme la maquette
+    (« déclaration déposée ») : il suit toujours « Dossier réseau », comme
+    dans ``avertissement_dossier``."""
+    from .services import _STATUTS_CHANTIER_APPROUVES
     Dossier = Installation.DossierStatut
     if statut == Dossier.NON_CONCERNE and not refuse:
         return (True, str(Dossier.NON_CONCERNE.label)) if non_concerne else (False, DOSSIER_A_RENSEIGNER)
-    mot = RAISON_DOSSIER_REFUSE if refuse else str(Dossier(statut).label)
-    if not refuse and statut in _STATUTS_CHANTIER_APPROUVES:
-        return True, mot
-    return False, f'Dossier requis non approuvé ({mot}).'
+    if refuse:
+        return False, DOSSIER_REFUSE
+    if statut in _STATUTS_CHANTIER_APPROUVES:
+        return True, str(Dossier(statut).label)
+    return False, 'déposé, pas encore approuvé' if statut == Dossier.DEPOSE else 'à déposer'
+
+
+def raison_du_dossier(statut):
+    """ACHT1982 — le refus d'étape quand le dossier 82-21 n'est pas en règle
+    (``None`` s'il l'est) :
+    la tournure de la fiche et de l'écran Matériel (« Dossier réseau
+    (loi 82-21) à déposer. »), jamais une seconde."""
+    from .selectors_lot import DOSSIER_RESEAU
+    ok, detail = verdict_du_dossier(statut)
+    return None if ok else phrase_finie(f'{DOSSIER_RESEAU} {detail}')
 
 
 def dossiers_en_lot(chantiers):
@@ -542,14 +564,9 @@ def dossiers_en_lot(chantiers):
     statuts = {}
     avec_devis = [c for c in chantiers if c.devis_id and c.company_id]
     if avec_devis:
-        # Du plus ancien au plus récent : le dernier écrit l'emporte.
-        for societe, devis_id, statut in (
-                django_apps.get_model('ventes', 'RegulatoryDossier').objects
-                .filter(company_id__in={c.company_id for c in avec_devis},
-                        devis_id__in={c.devis_id for c in avec_devis})
-                .order_by('created_at', 'id')
-                .values_list('company_id', 'devis_id', 'statut')):
-            statuts[(societe, devis_id)] = statut
+        from apps.ventes.selectors_reglementaire import statuts_des_dossiers_8221
+        statuts = statuts_des_dossiers_8221(
+            {c.company_id for c in avec_devis}, {c.devis_id for c in avec_devis})
     out = {}
     for c in chantiers:
         reglementaire = statuts.get((c.company_id, c.devis_id))
@@ -592,24 +609,19 @@ def _series_onduleur(chantiers, user=None):
     ``serie`` de la liste). Un numéro que le parc de CE chantier connaît suit le
     parc : l'onduleur remplacé ne revient pas par son relevé. « Onduleur » = le
     rôle du produit (``entete_chantier._genre``) ; relevé sans produit : omis."""
+    from apps.sav.selectors_chantier import equipements_a_numero_de_serie
     from .entete_chantier import _genre
     from .recherche_serie import lit_les_series, series_relevees
     societe = {c.pk: c.company_id for c in chantiers}
     if not societe:
         return {}
-    Equipement = django_apps.get_model('sav', 'Equipement')
     series, connus = {}, set()
     produit = ('produit__categorie', 'produit__fiche_technique')
-    for e in (Equipement.objects
-              .filter(installation_id__in=societe, company_id__in=set(societe.values()),
-                      produit__isnull=False)
-              .exclude(numero_serie__isnull=True).exclude(numero_serie='')
-              .select_related(*produit).order_by('id')):
+    for e, en_service in equipements_a_numero_de_serie(set(societe.values()), societe):
         if e.company_id != societe[e.installation_id]:
             continue
         connus.add((e.installation_id, e.numero_serie.strip().upper()))
-        if (e.statut != Equipement.Statut.REMPLACE and not e.mis_au_rebut
-                and _genre(e.produit) == 'onduleur'):
+        if en_service and _genre(e.produit) == 'onduleur':
             series.setdefault(e.installation_id, []).append(e.numero_serie)
     if not lit_les_series(user):
         return series
@@ -677,14 +689,34 @@ def _devis_de_la_societe(chantiers):
             if c.devis_id and c.devis.company_id == c.company_id]
 
 
+def _solde_du_cloture(etat, voit_montants):
+    """``{reste_a_payer, reste_du}`` d'un chantier clôturé : le montant en
+    mots (« 4 800 DH »), ``None`` pour qui ne voit pas les ventes."""
+    from decimal import Decimal
+
+    from .fil_chantier import _en_dh
+    reste = Decimal((etat or {}).get('reste_a_payer_ttc') or 0)
+    du = reste >= Decimal('0.01')
+    return {'reste_a_payer': du, 'reste_du': _en_dh(reste) if du and voit_montants else None}
+
+
+def _clotures_vendus(chantiers):
+    """Les chantiers clôturés d'un devis accepté : la règle d'« À encaisser »
+    (``synthese_chantiers._reste_sans_tranche``)."""
+    return [c for c in chantiers if not c.annule and c.devis_id
+            and c.devis.company_id == c.company_id and c.devis.statut == 'accepte'
+            and Installation.canonical_statut(c.statut) == Installation.Statut.CLOTURE]
+
+
 def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
                         reserves=None):
     """ACHT1512 — ``{pk: faits}`` : LE jeu de faits d'``etape_utile``, lu EN LOT
     pour la page de cartes comme pour la fiche. ``materiel`` :
     ``resumes_materiel`` ; ``poses`` : ``poses_retenues`` ; ``etats`` :
     ``etat_vente_map`` déjà lu par l'appelant, sinon lu ici en un appel pour
-    les seuls chantiers réceptionnés. Le reste à payer n'est gardé qu'en oui /
-    non : aucun montant ne sort d'ici. ``confirmation`` : la réponse du client
+    les seuls chantiers réceptionnés ou clôturés d'un devis accepté. Le reste à
+    payer n'est gardé qu'en oui / non ; son montant (``reste_du``) seulement
+    pour un chantier clôturé et qui voit les ventes. ``confirmation`` : la réponse du client
     à la date de pose (ACHT1902), ``None`` quand rien n'est à confirmer.
     ``user`` : qui regarde, pour nommer la tranche due (``tranche_due``) à qui
     voit les ventes, et sa clé d'échéancier (``tranche_due_cle``), comparée
@@ -696,15 +728,16 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
     from .confirmation_pose import confirmations_date_pose
     from .date_de_pose import date_retenue
     from .entete_chantier import equipes_des_chantiers
-    from .synthese_chantiers import _etats_des_ventes
+    from .synthese_chantiers import _etats_des_ventes, voit_montants_vente
     chantiers = list(chantiers)
     devis = _devis_de_la_societe(chantiers)
     acomptes = acomptes_payes_par_devis(devis) if devis else {}
     dossiers = dossiers_en_lot(chantiers)
     recus = [c for c in chantiers if not c.annule
              and Installation.canonical_statut(c.statut) == Installation.Statut.RECEPTIONNE]
+    clos = _clotures_vendus(chantiers)
     if etats is None:
-        dus = _devis_de_la_societe(recus)
+        dus = _devis_de_la_societe(recus + clos)
         etats = _etats_des_ventes(dus, None) if dus else {}
     if reserves is None:
         reserves = _reserves_ouvertes(recus) if recus else {}
@@ -734,6 +767,9 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
             {'cle': e.get('cle'), 'libelle': e['libelle']}
             for e in etat.get('prochaines_echeances') or ()]
         faits[c.pk]['reserves_ouvertes'] = reserves.get(c.pk, 0)
+    voit = voit_montants_vente(user)
+    for c in clos:
+        faits[c.pk].update(_solde_du_cloture(etats.get(c.devis_id), voit))
     tranches = _tranches_dues_en_lot(
         [c for c in recus if faits[c.pk]['reste_a_payer']], user)
     for pk, tranche in tranches.items():
@@ -801,43 +837,53 @@ def etat_et_action(chantier, retard, faits):
     serveur) passe devant la phrase de l'étape ; sinon la carte dit l'étape
     utile (``etape_utile``), la même que la fiche. Le petit bouton « Matériel
     à commander » suit les manques, quelle que soit l'étape."""
+    from .entete_chantier import _jour
     if chantier.annule:
         return None, None
     action = ({'libelle': 'Matériel à commander', 'geste': 'commander_manques'}
               if faits['manques'] else None)
     if retard and retard.get('en_retard'):
         jours = _pluriel(retard['jours'], 'jour', 'jours')
-        return {'niveau': 'a_regler', 'libelle': f'En retard de {jours}'}, action
+        # C5-4 : la prochaine journée planifiée d'une pose en cours, sauf si l'équipe y est aujourd'hui.
+        suite = faits.get('prochaine_pose') if not faits.get('pose_du_jour') else None
+        reprise = f', reprise le {_jour(suite)}' if suite else ''
+        return {'niveau': 'a_regler', 'libelle': f'En retard de {jours}{reprise}'}, action
     _cle, niveau, libelle = etape_utile(chantier, faits)
     return {'niveau': niveau, 'libelle': libelle}, action
 
 
-def _faits_et_etats(chantiers, jour, materiel, par, livraisons=None, user=None, reserves=None):
+def _faits_et_etats(chantiers, jour, materiel, par, livraisons=None, user=None, reserves=None,
+                    compte=None):
     """``(faits, {pk: (etat_carte, action)})`` : LE calcul de l'état d'un lot de
     chantiers. La carte, la fiche (``etat_de_la_fiche``) et « à l'heure »
-    d'Aujourd'hui (``niveaux_des_chantiers``) en partent toutes les trois."""
+    d'Aujourd'hui (``niveaux_des_chantiers``) en partent toutes les trois.
+    ``compte`` : qui regarde, pour ne nommer dans un conflit que les chantiers
+    qu'il lit (à défaut ``user``, qui nomme en plus la tranche due)."""
+    from .conflits_chantier import conflits_par_chantier
     from .date_de_pose import poses_retenues
     from .retard_chantier import retard_du_chantier
     faits = faits_des_chantiers(chantiers, materiel, poses_retenues(chantiers, jour, par), jour,
                                 user=user, reserves=reserves)
     _ajouter_jours_de_pose(faits, chantiers, par, jour)
     _ajouter_pose_passee(faits, chantiers, par, jour)
-    etats = {}
+    conflits, etats = conflits_par_chantier(chantiers, jour, compte or user), {}
     for c in chantiers:
+        faits[c.pk]['conflit'] = conflits.get(c.pk)
         faits[c.pk]['livraison'] = (livraisons or {}).get(c.pk)
         etats[c.pk] = etat_et_action(c, retard_du_chantier(c, jour, par[c.pk]), faits[c.pk])
     return faits, etats
 
 
-def niveaux_des_chantiers(chantiers, jour, materiel, par):
+def niveaux_des_chantiers(chantiers, jour, materiel, par, compte=None):
     """``(faits, {pk: {'niveau', 'libelle'}})`` : l'état de la carte (niveau
     ``a_regler``, ``a_surveiller``, ``tout_va_bien`` et sa phrase) pour un lot,
     sans carte à construire, et les faits lus pour lui, que les lignes
     d'Aujourd'hui redisent (``phrase_du_fait``) sans rien relire : requêtes en
     nombre constant.
     ``materiel`` : ``resumes_materiel`` ; ``par`` :
-    ``poses_par_chantier``. Un chantier annulé n'a pas de niveau."""
-    faits, etats = _faits_et_etats(chantiers, jour, materiel, par)
+    ``poses_par_chantier`` ; ``compte`` : qui regarde (conflits). Un chantier
+    annulé n'a pas de niveau."""
+    faits, etats = _faits_et_etats(chantiers, jour, materiel, par, compte=compte)
     return faits, {pk: etat for pk, (etat, _action) in etats.items() if etat}
 
 
@@ -905,6 +951,21 @@ def cartes_de_la_page(chantiers, user=None):
     return cartes
 
 
+def cartes_de_la_liste(page, user):
+    """Les cartes de la LISTE, avec ``peut_modifier`` : le verdict du PATCH de
+    CHAQUE chantier (droits du compte ET portée d'écriture), en une requête pour
+    la page. L'équipe se lit plus large qu'elle ne s'écrit : un Technicien
+    responsable voit ses collègues, et leur chantier lui répond 404."""
+    from .ecritures_ouvertes import _vue_de_la_route
+    from .permissions import les_objets_ouverts
+    cartes = cartes_de_la_page(page, user)
+    ouverts = les_objets_ouverts(
+        _vue_de_la_route('installation-detail'), 'partial_update', user, list(cartes), methode='PATCH')
+    for pk, carte in cartes.items():
+        carte['peut_modifier'] = pk in ouverts
+    return cartes
+
+
 def etat_de_la_fiche(chantier, user=None):
     """L'état de la CARTE (``{'niveau', 'libelle'}``, ``None`` si annulé) pour
     l'entête de la fiche : même calcul, donc même couleur des deux côtés. Le
@@ -914,12 +975,24 @@ def etat_de_la_fiche(chantier, user=None):
     return cartes_de_la_page([chantier], user)[chantier.pk]['etat_carte']
 
 
+def carte_de_la_fiche(serialiseur, chantier):
+    """LA carte du chantier (``cartes_de_la_page``), calculée une fois par
+    réponse d'UN chantier : la fiche y lit son état, ses réserves ouvertes et
+    « sans nouvelle depuis N jours », donc jamais autre chose que le tableau."""
+    cache = serialiseur.__dict__.setdefault('_cartes_fiche', {})
+    if chantier.pk not in cache:
+        user = getattr(serialiseur.context.get('request'), 'user', None)
+        cache[chantier.pk] = cartes_de_la_page([chantier], user)[chantier.pk]
+    return cache[chantier.pk]
+
+
 def champ_de_carte(schema):
     """Champ de sérialiseur en lecture seule qui sert, sous son propre nom, la
-    clé de la carte du chantier (``context['cartes_chantier']``, rempli par
-    ``cartes_de_la_page``) ; ``None`` hors liste. ``schema`` : le champ DRF qui
-    le décrit au schéma. Une clé de plus sur la carte = une ligne au
-    sérialiseur, sans méthode."""
+    clé de la carte du chantier : dans la liste, ``context['cartes_chantier']``
+    (rempli par ``cartes_de_la_page``) ; sur la fiche, ``carte_de_la_fiche``
+    (``get_fields`` n'y laisse que les clés du détail) ; ``None`` sans vue.
+    ``schema`` : le champ DRF qui le décrit au schéma. Une clé de plus sur la
+    carte = une ligne au sérialiseur, sans méthode."""
     from drf_spectacular.utils import extend_schema_field
     from rest_framework import serializers
 
@@ -929,6 +1002,9 @@ def champ_de_carte(schema):
             super().__init__(source='*', read_only=True)
 
         def to_representation(self, obj):
+            vue = self.parent.context.get('view')
+            if getattr(vue, 'action', 'list') != 'list':
+                return carte_de_la_fiche(self.parent, obj).get(self.field_name)
             cartes = self.parent.context.get('cartes_chantier') or {}
             return (cartes.get(obj.pk) or {}).get(self.field_name)
 

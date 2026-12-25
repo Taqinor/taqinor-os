@@ -344,6 +344,9 @@ class ClientSerializer(UniciteEn409Mixin, IdInconnu404Mixin,
     # manque à l'identité légale d'un client entreprise et ce que chaque
     # étape exige (rien ne bloque un devis). Pur, sans requête.
     identite_entreprise = serializers.SerializerMethodField()
+    # D-CHL5-69 — la fiche client éteint « Appeler » et « WhatsApp » d'une
+    # personne opposée et dit pourquoi : même nom de clé que la fiche lead.
+    ne_plus_contacter = serializers.SerializerMethodField()
 
     # FG20 — coordonnées personnelles masquées quand le rôle n'a pas
     # ``client_pii_voir``. Source unique des champs PII partagée avec le Lead.
@@ -466,6 +469,15 @@ class ClientSerializer(UniciteEn409Mixin, IdInconnu404Mixin,
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_created_by_nom(self, obj):
         return getattr(obj.created_by, 'username', None)
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_ne_plus_contacter(self, obj):
+        """Lu une fois par société pour toute la liste (jamais par ligne)."""
+        from .leads_doublons import lecteur_des_clients_opposes
+        lecteurs = self.context.setdefault('_clients_opposes', {})
+        if obj.company_id not in lecteurs:
+            lecteurs[obj.company_id] = lecteur_des_clients_opposes(obj.company_id)
+        return lecteurs[obj.company_id](obj)
 
     @extend_schema_field(serializers.DictField())
     def get_identite_entreprise(self, obj):

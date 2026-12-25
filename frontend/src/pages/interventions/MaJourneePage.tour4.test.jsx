@@ -112,6 +112,16 @@ describe('Ma journée — tour 4', () => {
       rendre()
       await waitFor(async () => expect(await charge()).toHaveTextContent('Tout est chargé'))
     })
+    it('rejeu final — préparation vide : la raison servie, jamais « Tout est chargé » d’office', async () => {
+      for (const [a_charger_source, dit] of [['deja_sorti', 'Rien, tout est déjà sorti'], ['a_renseigner', 'à renseigner'], ['charge', 'Tout est chargé']]) {
+        await readCache.vider()
+        const d = preparer({}, { a_charger: [], a_charger_source })
+        materiel(d.date, { source: a_charger_source, lignes: [] })
+        rendre()
+        await waitFor(async () => expect(await charge()).toHaveTextContent(dit))
+        cleanup()
+      }
+    })
   })
 
   describe('Tours 5 et 6 — À charger demain matin, chantier par chantier (T5-J1, T6-J1)', () => {
@@ -278,6 +288,58 @@ describe('Ma journée — tour 4', () => {
           cleanup()
         }
       } finally { useEstTelephone.mockReturnValue(false) }
+    })
+    // Lignes de 48 px mesurées comme au navigateur, à partir de 300 px ; le pied collant à `pied`, l'écart de l'écran à 8 px.
+    const auTelephone = async (pied, verifier, autres = [{ client_nom: 'Omar Tazi' }]) => {
+      useEstTelephone.mockReturnValue(true)
+      const zone = { scrollTop: 0 }
+      const espions = [
+        vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ rowGap: '8px', getPropertyValue: () => '' })),
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function lire() {
+          if (this.classList.contains('ch-journee__zone-or')) return { top: pied, bottom: pied + 191 }
+          const racine = this.closest('.ch-journee')
+          const rang = this.classList.contains('ch-journee__ligne') ? [...racine.querySelectorAll('.ch-journee__ligne')].indexOf(this) : -1
+          const h = (racine?.hasAttribute('data-serre') ? 48 : 60) + (Number.parseFloat(racine?.style.getPropertyValue('--mj-aere')) || 0)
+          return rang < 0 ? { top: 0, bottom: 0 } : { top: 300 + rang * h - zone.scrollTop, bottom: 300 + (rang + 1) * h - zone.scrollTop }
+        }),
+      ]
+      try {
+        stops(...autres)
+        const store = configureStore({ reducer: { auth: (e = { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }) => e } })
+        const { container } = render(<Provider store={store}><div className="layout-content"><MemoryRouter><MaJourneePage /></MemoryRouter></div></Provider>)
+        await screen.findByRole('region', { name: 'Ensuite' })
+        await waitFor(() => expect(container.querySelector('.ch-journee__zone-or')).not.toBeNull())
+        const defile = container.querySelector('.layout-content')
+        await verifier({ container, n: container.querySelectorAll('.ch-journee__ligne').length, aere: () => container.querySelector('.ch-journee').style.getPropertyValue('--mj-aere'),
+          defiler: (y) => act(() => { zone.scrollTop = y; defile.scrollTop = y; fireEvent.scroll(defile) }) })
+      } finally { espions.forEach((e) => e.mockRestore()); useEstTelephone.mockReturnValue(false) }
+    }
+    it('téléphone, forme serrée : la place libre se partage entre les lignes, sans bande blanche au-dessus du pied', async () => {
+      let n = 0
+      await auTelephone(5000, ({ n: lues, aere }) => { n = lues; expect(aere()).toBe('12px') })
+      cleanup()
+      await auTelephone(300 + n * 48 + 8 + n * 5, ({ aere }) => {
+        expect(aere()).toBe('5px')
+        expect(screen.queryByRole('button', { name: /plus bas/ })).toBeNull()
+      })
+    })
+    it('téléphone, forme serrée : la dernière ligne visible finit au pied, et l’écran dit combien suivent', async () => {
+      let n = 0
+      await auTelephone(5000, ({ n: lues }) => { n = lues })
+      cleanup()
+      await auTelephone(300 + (n - 1) * 48 + 2 * (n - 1), async ({ aere, defiler }) => {
+        expect(aere()).toBe('2px')
+        expect(await screen.findByRole('button', { name: '↓ 1 ligne plus bas' })).toBeInTheDocument()
+        defiler(200)
+        expect(screen.queryByRole('button', { name: /plus bas/ })).toBeNull()
+      })
+    })
+    it('téléphone, un seul arrêt : la forme de la maquette tant qu’elle tient, resserrée si une ligne passerait sous le pied', async () => {
+      let n = 0
+      const forme = (container) => container.querySelector('.ch-journee').hasAttribute('data-serre')
+      await auTelephone(5000, ({ container, n: lues, aere }) => { n = lues; expect([forme(container), aere()]).toEqual([false, '']) }, [])
+      cleanup()
+      await auTelephone(300 + n * 60 - 20, ({ container }) => expect(forme(container)).toBe(true), [])
     })
     it('un seul arrêt : la ligne « Demain » seule, comme la maquette', async () => {
       stops()
@@ -521,6 +583,12 @@ describe('Ma journée — tour 4', () => {
     installationsApi.getMaTournee.mockRejectedValue({ response: { status: 502 } })
     rendre()
     expect(await zone()).toHaveTextContent('Demain : indisponible pour l’instant')
+    cleanup()
+    // La copie du téléphone elle-même ne se lit pas : toujours pas « à renseigner ».
+    const copie = vi.spyOn(readCache, 'get').mockRejectedValue(new Error('stockage'))
+    rendre()
+    expect(await zone()).toHaveTextContent('Demain : indisponible pour l’instant')
+    copie.mockRestore()
     cleanup()
     installationsApi.getMaTournee.mockResolvedValue({ data: { date: data.date, stops: data.stops } })
     rendre()

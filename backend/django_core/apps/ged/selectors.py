@@ -98,6 +98,33 @@ def _voit_montants_vente(user):
     return user.can_view_sale_prices and 'ventes_voir' in (user.role.permissions or [])
 
 
+def _sans_les_sons_reserves(qs, user):
+    """``qs`` sans les sons de mémos réservés au bureau pour ``user``, importés
+    des pièces jointes. Mémo ou pièce supprimés depuis : plus rien ne dit si le
+    son portait un montant, seul qui l'a déposé le garde. Le fichier fait foi,
+    donc une copie du document est écartée aussi."""
+    from apps.installations.selectors_sons import cles_des_sons_reserves
+    from apps.records.models import Attachment
+    from core.texte_libre import masque
+
+    from .models import PieceJointeImportee
+    if not user.company_id or not masque(user):
+        return qs
+    versions = DocumentVersion.objects.filter(company_id=user.company_id)
+    cles = cles_des_sons_reserves(user)
+    cles.update(versions.filter(
+        mime__startswith='audio/',
+        document_id__in=PieceJointeImportee.objects.filter(
+            company_id=user.company_id, document__isnull=False).exclude(
+            attachment_id__in=Attachment.objects.filter(
+                company_id=user.company_id).values('pk')).values('document_id'),
+    ).exclude(uploaded_by_id=user.pk, uploaded_by__isnull=False).values_list('file_key', flat=True))
+    cles.discard('')
+    if not cles:
+        return qs
+    return qs.exclude(pk__in=versions.filter(file_key__in=cles).values('document_id'))
+
+
 def documents_visible_to_user(user):
     """GED8 + GED19 — Documents d'une société filtrés par l'ACL coffre-fort + GED19.
 
@@ -119,6 +146,7 @@ def documents_visible_to_user(user):
     qs = Document.objects.filter(supprime_le__isnull=True)
     if user.company_id:
         qs = qs.filter(company_id=user.company_id)
+    qs = _sans_les_sons_reserves(qs, user)
     if getattr(user, 'is_admin_role', False) or user.is_superuser:
         return qs
     # Couche 1 — ACL coffre-fort (GED8).
@@ -372,6 +400,7 @@ def documents_corbeille(user):
     qs = Document.objects.filter(supprime_le__isnull=False)
     if user.company_id:
         qs = qs.filter(company_id=user.company_id)
+    qs = _sans_les_sons_reserves(qs, user)
     if getattr(user, 'is_admin_role', False) or user.is_superuser:
         return qs
     # Couche 1 — ACL coffre-fort (GED8), comme `documents_visible_to_user`.
@@ -419,6 +448,36 @@ def cle_stockage_referencee(cle):
 # (``AclGed.herite``/``folder``), qui resterait un canal invisible pour ce
 # critère (hors périmètre de cette tâche — l'héritage sert la GED interne).
 
+def documents_par_source(company, *, source_type, source_id, vivants=True):
+    """TOUS les documents déposés pour cet objet métier source (liste, plus
+    ancien d'abord), bornés à la société. ``services.find_document_by_source``
+    n'en rend qu'un, le plus ancien, corbeille comprise : après une mise en
+    corbeille suivie d'un nouveau dépôt, c'est l'ancien. ``vivants=True``
+    (défaut) écarte la corbeille — le premier de la liste est alors le
+    document que ``deposit_document(versionner_si_modifie=True)`` versionne ;
+    ``vivants=False`` les rend tous (retirer un partage partout, y compris
+    sur un document qu'on restaurerait de la corbeille). Lecture pure."""
+    from .services import SOURCE_ID_KEY, SOURCE_TYPE_KEY
+    if company is None or source_type is None or source_id is None:
+        return []
+    qs = Document.objects.filter(
+        company=company,
+        custom_data__contains={SOURCE_TYPE_KEY: source_type,
+                               SOURCE_ID_KEY: source_id})
+    if vivants:
+        qs = qs.filter(supprime_le__isnull=True)
+    return list(qs.order_by('id'))
+
+
+def clients_du_portail(document):
+    """Les clients qui lisent ``document`` au portail (``AclGed.client``)."""
+    if document is None:
+        return []
+    return list(AclGed.objects.filter(
+        company=document.company, document=document,
+        client__isnull=False).values_list('client_id', flat=True).distinct())
+
+
 def documents_partages_client_portail(company, client_id):
     """Documents GED partagés EXPLICITEMENT avec ``client_id`` (QuerySet, plus
     récent d'abord). ``company``/``client_id`` absents → queryset vide."""
@@ -437,6 +496,26 @@ def documents_partages_client_portail(company, client_id):
                     supprime_le__isnull=True)
             .exclude(statut=LIFECYCLE_OBSOLETE)
             .order_by('-created_at', '-id'))
+
+
+def noms_documents_partages_par_sources(company, client_id, sources):
+    """Noms des documents partagés avec ``client_id`` (vivants, non obsolètes :
+    ``documents_partages_client_portail``) dont la trace de dépôt est l'une des
+    ``sources`` — ``[(source_type, source_id)]`` —, dans l'ordre des sources.
+    Un document à la corbeille n'est jamais nommé ; son redépôt partagé l'est."""
+    voulues = {(str(source_type), str(source_id)): rang
+               for rang, (source_type, source_id) in enumerate(sources)}
+    if not voulues:
+        return []
+    trouves = []
+    for doc_id, nom, trace in documents_partages_client_portail(
+            company, client_id).values_list('id', 'nom', 'custom_data'):
+        trace = trace if isinstance(trace, dict) else {}
+        rang = voulues.get((str(trace.get('source_type')),
+                            str(trace.get('source_id'))))
+        if rang is not None:
+            trouves.append((rang, doc_id, nom))
+    return [nom for _rang, _id, nom in sorted(trouves)]
 
 
 def document_partage_client_portail(company, client_id, document_id):

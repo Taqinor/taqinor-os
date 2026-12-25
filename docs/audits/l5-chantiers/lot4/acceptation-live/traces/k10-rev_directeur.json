@@ -1,0 +1,131 @@
+{
+ "etape": "k10",
+ "taches": [
+  "ACTR47"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T17:01:41.458Z",
+ "gestes": [
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Contrat d'installation » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "CTR-202612-0017",
+    "version": 1
+   },
+   "ok": true
+  },
+  {
+   "quoi": "bouton prêt : préparer le lien WhatsApp contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE préparer le lien WhatsApp contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "ACTR47 : avertissement à 1440 px",
+   "attendu": "Ce client a demandé à ne plus être contacté : n'envoyez que ce document contractuel.",
+   "lu": {
+    "trouve": [
+     "…montre plus rien si l'acte est rouvert. Ce client a demandé à ne plus être contacté : n'envoyez que ce document contractuel. Bonjour ZK Opposé — test, Voici votre document « Contrat d'installation » (…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "« Ouvrir WhatsApp » reste offert (jamais cliqué)",
+   "attendu": true,
+   "lu": {
+    "actif": true,
+    "s": 200,
+    "client_oppose": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "déjà émis, non rejoué",
+   "attendu": null,
+   "lu": "CTR-202612-0017",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : préparer le lien WhatsApp contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE préparer le lien WhatsApp contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "ACTR47 : avertissement à 390 px",
+   "attendu": "Ce client a demandé à ne plus être contacté : n'envoyez que ce document contractuel.",
+   "lu": {
+    "trouve": [
+     "…montre plus rien si l'acte est rouvert. Ce client a demandé à ne plus être contacté : n'envoyez que ce document contractuel. Bonjour ZK Opposé — test, Voici votre document « Contrat d'installation » (…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "« Ouvrir WhatsApp » reste offert (jamais cliqué)",
+   "attendu": true,
+   "lu": {
+    "actif": true,
+    "s": 200,
+    "client_oppose": true
+   },
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k10-01-emission-dialogue.png",
+  "k10-02-emission-apres.png",
+  "k10-03-client-oppose-1440.png",
+  "k10-04-client-oppose-390.png"
+ ],
+ "verdict": "PASS"
+}

@@ -1,0 +1,59 @@
+{
+ "etape": "c24",
+ "taches": [
+  "APOD15"
+ ],
+ "sha_servi": "ac6e6096bd",
+ "date": "2026-12-25T18:10:31.034Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "au départ : un abonnement de supervision actif",
+   "attendu": "actif",
+   "lu": "actif",
+   "ok": true
+  },
+  {
+   "quoi": "« Supprimer le chantier »",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "première question : le chantier est nommé",
+   "attendu": "/Supprimer définitivement le chantier CHT-202612-0036/",
+   "lu": "Supprimer définitivement le chantier CHT-202612-0036 ? | Ses interventions, jalons et documents sont supprimés avec lui. | Annuler | Supprimer",
+   "ok": true
+  },
+  {
+   "quoi": "prêt : « Supprimer »",
+   "attendu": "bouton actif",
+   "lu": "true",
+   "ok": true
+  },
+  {
+   "quoi": "le dialogue dit l’effet sur l’abonnement",
+   "attendu": "/abonnement de supervision actif sera résilié/i",
+   "lu": "ABSENT ; texte : Chantier — CHT-202612-0036 | ZC Jetable — test — Casablanca | CHT-202612-0036 · Résidentiel · 4,4 kWc | à régler : | Pose sam. 2 janv., acompte non reçu | Ce que voit le client | Aujourd'hui | Chantiers | Planning | Matériel | 4 | chantiers avec un manque | Pa",
+   "ok": false
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [
+  "Failed to load resource: net::ERR_FAILED"
+ ],
+ "captures": [
+  "c24-….png",
+  "c24-rev_directeur-1440-effet.png"
+ ],
+ "notes": [
+  "chantier après ce geste : HTTP 200"
+ ],
+ "verdict": "FAIL",
+ "abonnement": {
+  "id": 1,
+  "statut": "actif"
+ }
+}

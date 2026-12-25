@@ -9,6 +9,7 @@ import itertools
 import json
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -260,6 +261,44 @@ class ArgentChantierTests(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         self.assertNotIn('cout', r.data)
 
+    def test_cout_prix_d_achat_et_marge_au_directeur_seul(self):
+        """Décision du fondateur (25/12/2026) : le Directeur garde le coût, les
+        prix d'achat et la marge du chantier ; aucun autre profil ne les lit,
+        ni sur la fiche ni par la synthèse. Défaut attrapé : l'Administrateur
+        lisait prix d'achat et marge par ``cout/``."""
+        fiche = f'{BASE}{self.inst.id}/'
+        r = _auth(self.directeur).get(f'{fiche}cout/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['materiel']['lignes_prevu'][0]['prix_achat'], 1000.0)
+        self.assertIn('marge', r.data)
+        self.assertEqual(self._argent(self.directeur).data['cout']['prevu'], '3000.00')
+        for nom in ('Administrateur', 'Responsable', 'Commercial responsable',
+                    'Commercial', 'Technicien responsable', 'Technicien'):
+            compte = _auth(self._user(nom))
+            with self.subTest(role=nom, route='cout/'):
+                self.assertIn(compte.get(f'{fiche}cout/').status_code, (403, 404))
+            for route in ('', 'argent/', 'materiel/', 'fil/'):
+                lu = json.dumps(getattr(compte.get(f'{fiche}{route}'), 'data', None), default=str)
+                with self.subTest(role=nom, route=route):
+                    for interdit in ('prix_achat', '"marge', '"cout"', '"cout_', '3000.00'):
+                        self.assertNotIn(interdit, lu)
+
+    def test_aucun_pdf_du_chantier_ne_porte_le_cout(self):
+        """Même tiré par le Directeur : ni coût, ni prix d'achat, ni marge."""
+        from apps.documents import builders
+        rendus = []
+
+        def capter(html, *a, **k):
+            rendus.append(html if isinstance(html, str) else str(html))
+            return b'%PDF-test'
+        with mock.patch.object(builders, '_html_to_pdf', side_effect=capter):
+            for generer in (builders.generate_pv_reception, builders.generate_bon_livraison):
+                generer(self.inst)
+        self.assertEqual(len(rendus), 2)
+        for html in rendus:
+            for interdit in ('prix_achat', 'arge brute', 'oût prévu', 'dépensé', '3000.00', '3 000,00', '1 000,00'):
+                self.assertNotIn(interdit, html)
+
     def test_administrateur_sans_cout(self):
         r = self._argent(self.admin)
         self.assertEqual(r.status_code, 200, r.data)
@@ -316,6 +355,8 @@ _RECEPTION = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                          / 'chantier_reception.json').read_text(encoding='utf-8'))
 _RETIRER = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                        / 'chantier_reserve_retirer.json').read_text(encoding='utf-8'))
+_MODIFIER = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                        / 'chantier_reserve_modifier.json').read_text(encoding='utf-8'))
 _MATERIEL = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                         / 'chantiers_materiel.json').read_text(encoding='utf-8'))
 
@@ -533,16 +574,17 @@ class ReceptionChantierTests(TestCase):
             audio=self._piece('note.webm', 'audio/webm'),
             transcript='Non transcrit — service non configuré')
         photo = self._piece('goulotte.jpg', 'image/jpeg')
-        Reserve.objects.create(company=self.company, intervention=pose,
-                               description='Goulotte à refixer', photo=photo, memo=memo)
+        reserve = Reserve.objects.create(company=self.company, intervention=pose,
+                                         description='Goulotte à refixer', photo=photo, memo=memo)
+        base = f'/api/django/installations/chantiers/{self.inst.id}/reserves/{reserve.id}'
         ligne = self._reception()['reserves'][0]
         self.assertEqual(ligne['intervention'], pose.id)
         self.assertEqual(ligne['photo'], {
             'id': photo.id, 'nom': 'goulotte.jpg',
-            'url': f'/api/django/records/attachments/{photo.id}/download/'})
+            'url': f'{base}/photo/fichier/'})
         self.assertEqual(ligne['memo'], {
             'id': memo.id, 'transcription': None, 'audio_reserve': False,
-            'url': f'/api/django/installations/interventions/{pose.id}/memos/{memo.id}/fichier/'})
+            'url': f'{base}/memos/{memo.id}/fichier/'})
         VoiceMemo.objects.filter(pk=memo.pk).update(audio=None, transcript='La goulotte se décolle.')
         ligne = self._reception()['reserves'][0]
         self.assertEqual(ligne['memo'], {
@@ -641,6 +683,19 @@ class ReceptionChantierTests(TestCase):
                 self.assertEqual(r.status_code, 400)
                 self.assertIn('motif', r.data)
 
+    def test_pv_signe_servi_est_celui_que_lit_le_refus_de_modifier(self):
+        """Faux ⇔ l'équipe modifie encore ; vrai ⇔ la route lui répond 409."""
+        reserve = self._reserve()
+        for signe, statut in ((False, 200), (True, 409)):
+            with self.subTest(signe=signe):
+                if signe:
+                    self._signer_le_pv()
+                self.assertIs(self._reception(self.directeur)['pv_signe'], signe)
+                r = _auth(self._user('Responsable')).post(
+                    f'{BASE}{self.inst.id}/reserves/{reserve.id}/modifier/',
+                    {'description': f'Rayure au panneau {statut}'}, format='json')
+                self.assertEqual(r.status_code, statut, getattr(r, 'data', None))
+
     def test_acht1528_technicien_et_commercial_ne_retirent_pas(self):
         reserve = self._reserve()
         self.inst.technicien_responsable = self.technicien
@@ -657,7 +712,7 @@ class ReceptionChantierTests(TestCase):
     def test_p411_02_ajouter_et_lever_servis_sont_ceux_que_les_routes_acceptent(self):
         """Drapeau faux ⇔ la route répond 403 ; vrai ⇔ elle accepte."""
         from .models import Installation
-        for nom, attendu in (('Directeur', True), ('Technicien', True), ('Admin Ventes', False)):
+        for nom, attendu in (('Directeur', True), ('Responsable', True), ('Technicien', True), ('Admin Ventes', False)):
             with self.subTest(role=nom):
                 user = self._user(nom)
                 reserve = self._reserve()
@@ -671,6 +726,38 @@ class ReceptionChantierTests(TestCase):
                 self.assertEqual(r.status_code, 201 if attendu else 403, getattr(r, 'data', None))
                 r = _auth(user).post(f'{routes}{reserve.id}/lever/', {}, format='json')
                 self.assertEqual(r.status_code, 200 if attendu else 403, getattr(r, 'data', None))
+
+    def test_ajouter_et_lever_faux_pour_l_equipier_qui_lit_sans_ecrire(self):
+        """L'équipier lit la réception par son équipe ; les deux routes lui
+        répondent 404 (portée d'écriture) : les deux droits servis sont faux.
+        Échoue si seule la garde (403) est jugée. Le responsable du chantier,
+        même rôle, garde les deux."""
+        import datetime
+        from .models import Equipe, Installation
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Réception')
+        self._pose(date_prevue=datetime.date.today(), equipe_ref=equipe)
+        reserve = self._reserve()
+        routes = f'{BASE}{self.inst.id}/reserves/'
+        corps = {'description': 'Goulotte à refixer', 'origine': 'reception'}
+        for nom in ('Technicien', 'Technicien responsable'):
+            with self.subTest(role=nom):
+                user = self._user(nom)
+                equipe.membres.add(user)
+                lu = self._reception(user)
+                self.assertIs(lu['peut_ajouter_reserve'], False)
+                self.assertIs(lu['peut_lever_reserve'], False)
+                api = _auth(user)
+                # Rejeu du lot 4 : il lit aussi la liste des réserves elle-même.
+                self.assertEqual(api.get(routes).status_code, 200)
+                self.assertEqual(api.post(routes, corps, format='json').status_code, 404)
+                self.assertEqual(api.post(
+                    f'{routes}{reserve.id}/lever/', {}, format='json').status_code, 404)
+                Installation.objects.filter(pk=self.inst.pk).update(technicien_responsable=user)
+                lu = self._reception(user)
+                self.assertIs(lu['peut_ajouter_reserve'], True)
+                self.assertIs(lu['peut_lever_reserve'], True)
+                self.assertEqual(api.post(routes, corps, format='json').status_code, 201)
+                Installation.objects.filter(pk=self.inst.pk).update(technicien_responsable=None)
 
     def test_acht1528_apres_signature_le_directeur_seul_en_passe_outre(self):
         """ROUGE sans les champs du lot srv-terrain (voir plus haut)."""
@@ -686,6 +773,187 @@ class ReceptionChantierTests(TestCase):
             self.assertIn('verrouillee', r.data)
         r = self._retirer(self.directeur, reserve, **entete)
         self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+
+    def _modifier(self, user, reserve, corps=None, **entetes):
+        return _auth(user).post(f'{BASE}{self.inst.id}/reserves/{reserve.id}/modifier/',
+                                _MODIFIER['corps'] if corps is None else corps, format='json', **entetes)
+
+    def _notes_modifiees(self):
+        return list(self.inst.activites.filter(body__startswith='Réserve modifiée')
+                    .order_by('id').values_list('body', flat=True))
+
+    def test_rc7_3_modifier_la_reserve_avec_trace(self):
+        import datetime
+        reserve = self._reserve()
+        type(reserve).objects.filter(pk=reserve.pk).update(responsable='Équipe pose')
+        r = self._modifier(self.directeur, reserve)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertEqual(set(r.data), set(_MODIFIER['exemple']))
+        reserve.refresh_from_db()
+        self.assertEqual((reserve.description, reserve.bloquante, reserve.responsable, reserve.date_echeance),
+                         ('Rayure sur le cadre du panneau 4', True, 'Karim', datetime.date(2027, 1, 8)))
+        self.assertEqual((r.data['responsable'], r.data['date_echeance']), ('Karim', '2027-01-08'))
+        attendu = ['Réserve modifiée : « Rayure sur le cadre » → « Rayure sur le cadre du panneau 4 », '
+                   'devient bloquante, à lever avant le : sans date → 08/01/2027, '
+                   'responsable : Équipe pose → Karim']
+        self.assertEqual(self._notes_modifiees(), attendu)
+        self.assertFalse(self.inst.activites.filter(body__startswith='Texte modifié').exists())
+        # La même demande une deuxième fois ne change rien et n'écrit rien.
+        self.assertEqual(self._modifier(self.directeur, reserve).status_code, 200)
+        self.assertEqual(self._notes_modifiees(), attendu)
+        # La gravité seule : la ligne dit de quelle réserve il s'agit, le reste ne bouge pas.
+        self._modifier(self.directeur, reserve, {'description': reserve.description, 'bloquante': False})
+        self.assertEqual(self._notes_modifiees()[1:],
+                         ["Réserve modifiée : Rayure sur le cadre du panneau 4 n'est plus bloquante"])
+        reserve.refresh_from_db()
+        self.assertEqual((reserve.responsable, reserve.date_echeance), ('Karim', datetime.date(2027, 1, 8)))
+        r = self._modifier(self.directeur, reserve, {
+            'description': reserve.description, 'responsable': '', 'date_echeance': None})
+        self.assertEqual((r.data['responsable'], r.data['date_echeance']), ('', None))
+
+    def test_rc7_3_corps_refuse_400(self):
+        reserve = self._reserve()
+        for corps in ({}, {'description': '   '}, {'description': 12}, {'description': 'a\x00b'},
+                      {'description': 'x', 'bloquante': 'true'}, {'description': 'x', 'date_echeance': '08/01/2027'},
+                      {'description': 'x', 'responsable': 'a' * 121}):
+            with self.subTest(corps=corps):
+                self.assertEqual(self._modifier(self.directeur, reserve, corps).status_code, 400)
+
+    def test_rc7_3_memes_droits_que_la_creation(self):
+        from .models import Installation, Reserve
+        self.inst.technicien_responsable = self.technicien
+        self.inst.save(update_fields=['technicien_responsable'])
+        for user in (self.directeur, self.technicien, self.commercial):
+            with self.subTest(role=user.role.nom):
+                creation = _auth(user).post(f'{BASE}{self.inst.id}/reserves/', {'description': 'Neuve'},
+                                            format='json').status_code
+                r = self._modifier(user, self._reserve())
+                self.assertEqual(r.status_code, 200 if creation == 201 else creation)
+        autre = Installation.objects.create(company=self.company, reference='CH-RC73-AUTRE',
+                                            client=self.inst.client)
+        ailleurs = Reserve.objects.create(company=self.company, installation=autre, description='Autre chantier')
+        self.assertEqual(self._modifier(self.directeur, ailleurs).status_code, 404)
+
+    def test_rc7_3_levee_ou_retiree_409_sauf_le_directeur(self):
+        from django.utils import timezone
+        from .models import Reserve
+        bureau = User.objects.create_user(
+            username='bureau-rc73', password='x', company=self.company, role_legacy=User.ROLE_RESPONSABLE)
+        entete = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+        for etat, mot in (({'statut': Reserve.Statut.RESOLUE, 'resolue_le': timezone.now()}, 'levée'),
+                          ({'retiree_le': timezone.now()}, 'retirée')):
+            reserve = self._reserve()
+            Reserve.objects.filter(pk=reserve.pk).update(**etat)
+            with self.subTest(etat=mot):
+                for user, entetes in ((bureau, {}), (bureau, entete), (self.directeur, {})):
+                    r = self._modifier(user, reserve, **entetes)
+                    self.assertEqual(r.status_code, 409, getattr(r, 'data', None))
+                    self.assertIn(f'Réserve {mot} le ', r.data['detail'])
+                    self.assertIn('elle ne se modifie plus', r.data['detail'])
+                reserve.refresh_from_db()
+                self.assertEqual(reserve.description, 'Rayure sur le cadre')
+                r = self._modifier(self.directeur, reserve, **entete)
+                self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+                self.assertEqual(r.data['description'], _MODIFIER['corps']['description'])
+
+    def test_rc7_3_pv_signe_seul_le_directeur_modifie(self):
+        from core import passe_outre
+        self.inst.technicien_responsable = self.technicien
+        self.inst.save(update_fields=['technicien_responsable'])
+        reserve = self._reserve()
+        self.assertEqual(self._modifier(self.technicien, reserve).status_code, 200)
+        self._signer_le_pv()
+        corps, entete = {'description': 'Rayure légère', 'bloquante': False}, {
+            'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+        for user, entetes in ((self.technicien, {}), (self.technicien, entete), (self.directeur, {})):
+            r = self._modifier(user, reserve, corps, **entetes)
+            self.assertEqual(r.status_code, 409, getattr(r, 'data', None))
+            self.assertIn('Le PV de réception est signé', str(r.data['verrouillee']))
+            self.assertEqual(passe_outre.CLE in r.data, user == self.directeur)
+        reserve.refresh_from_db()
+        self.assertEqual((reserve.description, reserve.bloquante), (_MODIFIER['corps']['description'], True))
+        r = self._modifier(self.directeur, reserve, corps, **entete)
+        self.assertEqual((r.status_code, r.data.get('description')), (200, 'Rayure légère'))
+
+    def test_rc7_3_pv_signe_meme_regle_depuis_l_intervention(self):
+        from core import passe_outre
+        from .models import Intervention, Reserve
+        bureau = User.objects.create_user(
+            username='bureau-rc73-iv', password='x', company=self.company, role_legacy=User.ROLE_RESPONSABLE)
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose', created_by=bureau)
+        reserve = Reserve.objects.create(company=self.company, intervention=iv, description='Rayure')
+        entete = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+        def envoi(user, texte, **entetes):
+            return _auth(user).post(f'/api/django/installations/interventions/{iv.id}/modifier-reserve/',
+                                    {'reserve': reserve.id, 'description': texte}, format='json', **entetes)
+        self.assertEqual(envoi(bureau, 'Rayure légère').status_code, 200)
+        self._signer_le_pv()
+        for user, entetes in ((bureau, {}), (bureau, entete), (self.directeur, {})):
+            r = envoi(user, 'Autre', **entetes)
+            self.assertEqual(r.status_code, 409, getattr(r, 'data', None))
+            self.assertIn('Le PV de réception est signé', str(r.data['verrouillee']))
+            self.assertEqual(passe_outre.CLE in r.data, user == self.directeur)
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.description, 'Rayure légère')
+        self.assertEqual(envoi(self.directeur, 'Autre', **entete).status_code, 200)
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.description, 'Autre')
+
+    def test_rc7_3_chantier_annule_ou_reserve_levee_par_les_deux_portes(self):
+        """Le même refus par la fiche et par l'intervention ; Directeur : passe-outre."""
+        from django.utils import timezone
+        from .models import Intervention, Reserve
+        bureau = User.objects.create_user(
+            username='bureau-annule', password='x', company=self.company, role_legacy=User.ROLE_RESPONSABLE)
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose', created_by=bureau)
+        entete = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+        def par_l_equipe(user, reserve, **entetes):
+            return _auth(user).post(f'/api/django/installations/interventions/{iv.id}/modifier-reserve/',
+                                    {'reserve': reserve.id, 'description': 'Autre'}, format='json', **entetes)
+
+        def par_la_fiche(user, reserve, **entetes):
+            return self._modifier(user, reserve, {'description': 'Autre'}, **entetes)
+        for annule, etat, mot in ((False, {'statut': 'resolue', 'resolue_le': timezone.now()}, 'Réserve levée le '),
+                                  (True, {}, 'Chantier annulé : une réserve ne se modifie plus.')):
+            type(self.inst).objects.filter(pk=self.inst.pk).update(annule=annule)
+            for porte in (par_la_fiche, par_l_equipe):
+                reserve = Reserve.objects.create(
+                    company=self.company, intervention=iv, description='Rayure', **etat)
+                with self.subTest(annule=annule, porte=porte.__name__):
+                    for user, entetes in ((bureau, {}), (bureau, entete), (self.directeur, {})):
+                        r = porte(user, reserve, **entetes)
+                        self.assertEqual(r.status_code, 409, getattr(r, 'data', None))
+                        self.assertIn(mot, r.data['detail'])
+                    reserve.refresh_from_db()
+                    self.assertEqual(reserve.description, 'Rayure')
+                    self.assertEqual(porte(self.directeur, reserve, **entete).status_code, 200)
+
+    def test_rc7_3_bloquante_apres_definitive_409(self):
+        import datetime
+        type(self.inst).objects.filter(pk=self.inst.pk).update(
+            date_reception_definitive=datetime.date(2026, 11, 6))
+        reserve = self._reserve()
+        r = self._modifier(self.directeur, reserve)
+        self.assertEqual(r.status_code, 409, getattr(r, 'data', None))
+        self.assertIn('ouvrez un ticket SAV', r.data['detail'])
+        self.assertEqual(self._modifier(self.directeur, reserve, {'description': 'Autre texte'}).status_code, 200)
+
+    def test_rc7_3_un_montant_reserve_n_est_pas_ecrase(self):
+        """La règle de la création et de l'intervention (``core.texte_libre``) :
+        le texte à montant du bureau reste, le champ est cité."""
+        self.inst.technicien_responsable = self.technicien
+        self.inst.save(update_fields=['technicien_responsable'])
+        reserve = self._reserve('Câble abîmé, refacturé 900 DH')
+        r = self._modifier(self.technicien, reserve, {'description': 'Câble abîmé'})
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertNotIn('900', str(r.data))
+        self.assertEqual([c['champ'] for c in r.data['champs_ignores']], ['description'])
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.description, 'Câble abîmé, refacturé 900 DH')
 
     def test_acht1528_reserve_d_ailleurs_404(self):
         from .models import Installation, Reserve

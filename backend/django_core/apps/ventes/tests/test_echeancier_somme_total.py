@@ -395,3 +395,45 @@ class PlanFacturationVenteTest(TestCase):
         self.assertEqual(plan['tranches'][0]['statut'], 'brouillon')
         self.assertEqual(plan['prochaine']['cle'], 'materiel')
         self.assertEqual(plan['prochaine']['montant_ttc'], Decimal('29400.00'))
+
+    def test_echeancier_convenu_reecrit_emet_l_evenement_jamais_l_acompte_tape(
+            self):
+        """ACTR1 — 30/60/10 → 50/40/10 d'un accepté émet UNE fois ; rejoué,
+        sur un envoyé ou par un acompte tapé (D-ACTR-14) : rien."""
+        from apps.ventes.domain.facturation_vente import (
+            facturer_vente, modifier_echeancier_vente)
+        from core.events import echeancier_vente_modifie
+
+        def plan(*pcts):
+            return [{'type': cle, 'libelle': cle.capitalize(), 'unite': 'pct',
+                     'pct_or_montant': pct}
+                    for cle, pct in zip(('acompte', 'materiel', 'solde'), pcts)]
+        recus = []
+
+        def abonne(sender, devis, user, **_kwargs):
+            recus.append((devis.pk, devis.statut, devis.echeancier, user))
+        echeancier_vente_modifie.connect(abonne)
+        self.addCleanup(echeancier_vente_modifie.disconnect, abonne)
+
+        devis = self._devis('DEV-ACTR1-ACC', plan(30, 60, 10))
+        modifier_echeancier_vente(devis, plan(50, 40, 10), user=self.user)
+        attendu = [(devis.pk, 'accepte', plan(50, 40, 10), self.user)]
+        self.assertEqual(recus, attendu)
+
+        modifier_echeancier_vente(devis, plan(50, 40, 10), user=self.user)
+        self.assertEqual(recus, attendu)
+
+        envoye = self._devis('DEV-ACTR1-ENV', plan(30, 60, 10),
+                             statut='envoye')
+        modifier_echeancier_vente(envoye, plan(50, 40, 10), user=self.user)
+        envoye.refresh_from_db()
+        self.assertEqual(envoye.echeancier, plan(50, 40, 10))
+        self.assertEqual(recus, attendu)
+
+        # Convenu 24 500,00 ; l'acompte tapé réécrit la frise, pas la vente.
+        facture, _paiements = facturer_vente(
+            devis, nature='acompte', user=self.user, montant_ttc='15000.00')
+        self.assertEqual(facture.montant_ttc, Decimal('15000.00'))
+        devis.refresh_from_db()
+        self.assertNotEqual(devis.echeancier, plan(50, 40, 10))
+        self.assertEqual(recus, attendu)

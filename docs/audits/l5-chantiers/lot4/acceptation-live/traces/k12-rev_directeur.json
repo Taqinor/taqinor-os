@@ -1,0 +1,150 @@
+{
+ "etape": "k12",
+ "taches": [
+  "ACTR65",
+  "ACTR73",
+  "ACTR74",
+  "ACTR75"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T17:03:18.525Z",
+ "gestes": [
+  {
+   "quoi": "date du document au 01/01/2030",
+   "attendu": "Enregistré.",
+   "lu": {
+    "trouve": [
+     "…Enregistré.…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Contrat d'installation » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "CTR-202612-0027",
+    "version": 1
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR65 : date d’émission et date du document",
+   "attendu": "Émis électroniquement le 25/12/2026 ; /le 1er janvier 2030/ ; SANS /Émis électroniquement le 01\\/01\\/2030/",
+   "lu": {
+    "trouve": [
+     "…12-0027 page 5 sur 6 Fait à Casablanca, le 1er janvier 2030, chaque partie en conservant un exemplaire. L E C L I E N T ZK Date document — test CIN : …………………… Lu et approuvé, bon pour accord. Signatur…"
+    ],
+    "manque": [
+     "Émis électroniquement le 25/12/2026"
+    ],
+    "en_trop": [],
+    "texte": "CTR-202612-0027 Chantier CHT-202612-0027 1er janvier 2030 1 Contrat à la signature 2 Livraison le matériel chez vous 3 Réception à la fin des travaux 4 Clôture garanties et conseils A C T E 1 S U R 4 · C O N T R AT Contrat d'installation photovoltaïque Ce contrat fixe ce que TAQINOR Démo installe chez vous, à quel prix, en combien de paiements, dans quels délais et avec quelles garanties. L'essentiel tient sur cette page ; le détail suit. Dans ce contrat, « vous » et « le Client » désignent la même personne. L'essentiel VOT R E I N S TA L L AT I O N Installation solaire P R I X C O N V E N U 58 000,00 DH TTC · soit 48 333,33 DH hors taxes et 9 666,67 DH de TVA T E R M I N É AU P LU S TA R D "
+   },
+   "ok": false
+  },
+  {
+   "quoi": "bouton prêt : Émettre dans l’onglet périmé",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre dans l’onglet périmé",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "ACTR73 : message ET carte à jour sans recharger",
+   "attendu": "une erreur lue, carte « emis »",
+   "lu": {
+    "etat": "emis",
+    "msg": "Cet acte est émis : rouvrez-le pour le modifier. | Cet acte est émis : rouvrez-le pour le modifier. | Cet acte est émis : rouvrez-le pour le modifier."
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR75 : signature papier",
+   "attendu": "Une fois marqué signé, l'acte ne se rouvre plus, sauf par le Directeur",
+   "lu": {
+    "trouve": [
+     "…pier Indiquez qui a signé et quel jour. Une fois marqué signé, l'acte ne se rouvre plus, sauf par le Directeur : gardez l'exemplaire papier signé. Nom du signataire Date de signature Annuler Marquer s…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR75 : signature sur place",
+   "attendu": "Une fois signé, l'acte ne se rouvre plus, sauf par le Directeur",
+   "lu": {
+    "trouve": [
+     "…e client signe du doigt ou à la souris. Une fois signé, l'acte ne se rouvre plus, sauf par le Directeur : la signature, le nom, la date et l'empreinte du texte sont conservés comme preuve. Nom du sign…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR74 : aucun dialogue de l’ancien chantier",
+   "attendu": "dialogue fermé, page non rechargée, fiche du nouveau chantier",
+   "lu": {
+    "dialogue": 0,
+    "page_non_rechargee": true,
+    "nouveau": true,
+    "actes": [
+     "CTR-202612-0011",
+     "LIV-202612-0011",
+     "LIV-202612-0011",
+     "REC-202612-0011",
+     "CLO-202612-0011"
+    ]
+   },
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k12-….png",
+  "k12-02-emission-date-2030-apres.png",
+  "k12-contrat-date-2030.pdf",
+  "k12-contrat-date-2030-p1.png",
+  "k12-05-onglet-B-erreur.png",
+  "k12-06-dialogue-papier.png",
+  "k12-07-dialogue-sur-place.png",
+  "k12-08-autre-chantier.png"
+ ],
+ "verdict": "FAIL"
+}
