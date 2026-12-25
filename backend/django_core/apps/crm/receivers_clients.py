@@ -73,6 +73,25 @@ def _calculer_commission_deal_on_devis_accepted(sender, devis, user,
     deal.save(update_fields=['montant_commission_du', 'statut'])
 
 
+def _recalculer_commission_deal_on_devis_modifie(devis, **kwargs):
+    """APOD25 — un devis accepté est modifié : la commission encore À PAYER
+    suit le prix, si ce devis est la dernière vente en vigueur du lead."""
+    from apps.ventes.selectors import devis_acceptes_actifs, is_devis_accepte
+    from apps.ventes.utils.options import option_totaux
+
+    from .models import DealEnregistre
+    if devis.lead_id is None or not is_devis_accepte(devis):
+        return
+    deal = DealEnregistre.objects.filter(
+        company_id=devis.company_id, lead_id=devis.lead_id,
+        statut=DealEnregistre.Statut.A_PAYER).select_related('apporteur').first()
+    taux = deal.apporteur.taux_commission_pct if deal else None
+    ventes = devis_acceptes_actifs(devis.company, lead_id=devis.lead_id) if taux else []
+    if ventes and ventes[-1].pk == devis.pk:
+        deal.montant_commission_du = option_totaux(devis)['ht'] * taux / 100
+        deal.save(update_fields=['montant_commission_du'])
+
+
 def _flip_parrainage_converti_on_devis_accepted(sender, devis, user, ancien_statut,
                                                 **kwargs):
     """QX35 — Quand le devis d'un FILLEUL est accepté, le parrainage passe

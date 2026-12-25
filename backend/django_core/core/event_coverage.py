@@ -93,8 +93,6 @@ ALLOWED_UNCONSUMED = {
     # lui a donné un abonné réel (``apps/crm/receivers.py`` : notification au
     # responsable du lead).
     "deal_commission_due",
-    # APOD80 — réservation retirée par APOD25 (commission, apps/crm).
-    "devis_modifie_apres_acceptation",
     # NTMKT34 — ``lead_maturite_changee`` : seam émis par
     # ``apps/marketing/services.recalculer_scores_maturite_inactivite`` (beat
     # quotidien) quand le score de maturité NTMKT18 d'un lead change. Destiné
