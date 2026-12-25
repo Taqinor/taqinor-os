@@ -2730,3 +2730,13 @@ Non vérifié : la page de proposition dans un navigateur (sonde au niveau des f
 2. **CORRECTION (filet affaibli, hérité de `cloud9`)** : `_composer_sonde` a le même corps que l'ancien `composer_sonde` (texte et arbre syntaxique), mais plus aucun golden ne le fige. À ajouter à `split_dm_comp.json` (65 → 66 symboles).
 - Comptes : 44 + 85 OK ; 296 joués avec les 5 rouges connus de l'assemblage ; flake8 0, `lint-imports` 22, migrations rien. Sans conflit avec `728c389e12` ni `6c28719792`.
 - **`origin/main` a encore avancé pendant la mission : `aa975e1b81`** (1 conflit, `docs/CODEMAP.md`).
+
+## `lot69/cloud-lenteurs-sur-86` @ `f69ee07545` — les deux corrections de tests de la contre-vérification sont faites (lane du banc ; aucun fichier produit touché) → **reprenable, par écrasement (squash)**
+
+- `63b0d041cf` — `RequetesDesLecturesTest` ne dépend plus de l'ordre : le ContentType de `Devis` est préchargé dans `DossiersElectriques.setUp`. Rouge reproduit (classe seule et `--reverse` : 41 ≤ 40), puis vert : classe seule × 3, module 44 OK, `--reverse` 44 OK ; chaque classe de `test_calx390_budgets_requetes` et de `test_cal224_perf` lancée seule : verte (aucune autre classe rouge seule). **Aucune borne changée.**
+- `f69ee07545` — `_composer_sonde` figé par le filet (`NB_SYMBOLES` 65 → 66 ; une seule ligne ajoutée au JSON, les 21 autres empreintes inchangées). Mutation `or 0` → `or 1` : rouge ; remise : vert. Corps identique à `composer_sonde` de l'assemblage hors docstring et valeurs par défaut de la signature.
+- 44 + 7 + 6 + 12 OK ; flake8 et 4 gardes racine rc 0.
+- Non vérifié : `--parallel 4` réel, `lint-imports` sur ces deux commits (22/22 juste avant).
+
+## Têtes neuves vues à 05:00 UTC
+`main` `aa975e1b81` (PR #1725, chantiers lot 3) ; **`ci-82` = `dev-lot82` `8d5716e0f7` — juge Opus lancé** (les 4 défauts mesurés sur `main` y sont-ils levés ?) ; `cloud8-preuves` `21359ce871` ; `integration-85` `b8df659299`.
