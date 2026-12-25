@@ -48,7 +48,7 @@ import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
   jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
-  refusServeur,
+  refusServeur, auLarge,
 } from './PlanningSemaine.helpers'
 import { Alerte, BandeEquipe, BandeMeteo, Coche, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
 import RechercheAilleurs from './PlanningRecherche'
@@ -1697,7 +1697,7 @@ export function PlanningSemaine() {
   return (
     <div className="pl-planning" ref={cadre}>
       {plein ? <DansEnteteModule>{outils}</DansEnteteModule> : null}
-      <section className="pl-semaine" aria-label={mois ? 'Planning du mois' : 'Planning de la semaine'}>
+      <section className="pl-semaine" data-large={auLarge([...equipes, ...ajoutees])} aria-label={mois ? 'Planning du mois' : 'Planning de la semaine'}>
         {!plein && <div className="pl-outils">{outils}</div>}
         <div className="pl-barre">
           <button type="button" className="pl-nav" aria-label={mois ? 'Mois précédent' : 'Semaine précédente'} aria-disabled={(!mois && enRoute) ? true : undefined} onClick={() => tourner(-1)}><Fleche d="M15 18l-6-6 6-6" /></button>
@@ -1762,7 +1762,7 @@ export function PlanningSemaine() {
             )}
         </div>
       </section>
-      <div className="pl-cote" data-aise={equipes.length <= 4 && (data.a_placer ?? []).length <= 2 ? 'oui' : undefined}>
+      <div className="pl-cote" data-large={auLarge(equipes, data.a_placer, conflits)} data-aise={equipes.length <= 4 && (data.a_placer ?? []).length <= 2 ? 'oui' : undefined}>
         {conflit && (
           <section className="pl-conflit" aria-label="Conflit à régler">
             <span className="pl-conflit__sur"><Alerte />{conflits.length === 1 ? `Un conflit ${jourFr(conflit.date)} ${quantieme(conflit.date)}` : `${conflits.length} conflits, le premier ${jourFr(conflit.date)} ${quantieme(conflit.date)}`}</span>

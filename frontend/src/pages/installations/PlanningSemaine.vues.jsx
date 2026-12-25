@@ -189,7 +189,8 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   // Maquette : une carte d'un jour dit « Fès · Pose » ; les panneaux et la puissance s'écrivent
   // sur une carte étirée, et restent dans l'infobulle des autres.
   const taille = [c.nb_panneaux > 0 && `${c.nb_panneaux} ${c.nb_panneaux > 1 ? 'panneaux' : 'panneau'}`, kwc(c.puissance_kwc)]
-  const morceaux = [!etiree && c.ville, c.type_libelle, ...(etiree ? [...taille, rangs] : [])].filter(Boolean)
+  // La suite d'une pose déjà commencée ne dit que son rang (« Jour 4 sur 4 ») : le reste est dans l'infobulle.
+  const morceaux = (!etiree && rangs && c.jour_rang > 1 ? [] : [!etiree && c.ville, c.type_libelle, ...(etiree ? [...taille, rangs] : [])]).filter(Boolean)
   // ACHT1404 écart 2 — UNE phrase qui passe à la ligne comme un texte : l'espace
   // AVANT chaque « · » est insécable (et celle de « 6,96 kWc »), donc une ligne ne
   // commence jamais par le point ; le nom du client s'écrit en entier.
