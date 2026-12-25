@@ -836,6 +836,7 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
   })
 
   it('T10-3 et F12-1 — horaires trop longs : une seule phrase, rien n’est envoyé ; les pièces du dossier renvoient à leur onglet', async () => {
+    api.updateInstallation = vi.fn()
     ouvrir({ servi: detail })
     await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir tout le détail' }))
     fireEvent.change(screen.getByLabelText("Horaires d'accès"), { target: { value: 'x'.repeat(230) } })
