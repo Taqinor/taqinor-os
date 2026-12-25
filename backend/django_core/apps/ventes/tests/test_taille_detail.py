@@ -792,6 +792,30 @@ class ADEV163LecteursSansEtiquetteTests(_BaseDeuxOptions):
             {li.designation: int(li.quantite) for li in self.devis.lignes.all()},
             {self.PANNEAU: 14, self.RESEAU: 1, self.HYBRIDE: 1, self.BATTERIE: 3})
 
+    def test_carte_du_devis_provision_onduleur_du_repli(self):
+        from apps.ventes import offres_tailles as ot
+        contexte = SimpleNamespace(
+            devis=self.devis, entrees={'company': self.devis.company}, facteur_remise=1.0,
+            corrige=True, toit_max=None, capacite_toit=None, module_batterie_kwh=None)
+        data = {cle % s: v for s in ('sans', 'avec') for cle, v in (
+            ('totaux_%s', {'ttc': 90000.0}), ('nb_panneaux_%s', 14), ('puissance_kwc_%s', 9.94))}
+        data.update(eco_s_ann=12000.0, eco_a_ann=15000.0)
+        roles = {'sans': 'onduleur_reseau', 'avec': 'onduleur_hybride'}
+        attendu = {
+            option: ot._cout_onduleur_ttc(
+                self._lignes(option),
+                [roles[option] if 'Onduleur' in li.designation else None
+                 for li in self._lignes(option)],
+                1.0, self.devis.taux_tva, self.devis.company, self.devis)
+            for option in ('sans', 'avec')}
+        with mock.patch.object(ot, '_annuel_frais', return_value={}), \
+                mock.patch.object(ot, '_banque_du_devis', return_value=None), \
+                mock.patch.object(ot, '_payback_publie', return_value=5.0) as paye:
+            ot._carte_du_devis(contexte, data, 'sans')
+            self.assertNotIn('cout_onduleur_ttc', paye.call_args.kwargs)
+            ot._carte_du_devis(contexte, data, 'avec')
+        self.assertEqual(paye.call_args.kwargs['cout_onduleur_ttc'], attendu['avec'])
+
     def test_etude_ci_batterie_option_avec(self):
         from apps.ventes.domain.etude_ci_batterie import option_imposee_des_lignes
         par_nom = {li.designation: li.produit_id for li in self.devis.lignes.all()}
