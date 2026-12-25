@@ -37,11 +37,12 @@ import InterventionLecteurSon from '../InterventionLecteurSon'
 
 // Le résultat de la recette dit les ESSAIS ; les réserves ont leur propre
 // temps, lu de la seule liste des réserves (jamais deux sources).
-// Ce que « Générer le pack de remise » vient de faire, avec ce qui manque encore.
-const bilanDuPack = (pack) => {
-  const n = (pack?.pieces ?? []).filter((p) => p.present === false).length
-  if (!n) return 'Pack de remise généré : ses pièces sont dans la liste ci-dessus.'
-  return `Pack de remise généré : ${n} pièce${n > 1 ? 's' : ''} manque${n > 1 ? 'nt' : ''} encore, marquée${n > 1 ? 's' : ''} dans la liste ci-dessus.`
+// D5 — ce que « Générer le pack de remise » vient de faire : le compte est celui de la LISTE affichée (`absentes`), jamais un second.
+const bilanDuPack = (listees, absentes, facultativesAbsentes) => {
+  if (!listees) return 'Pack de remise généré.'
+  const s = absentes > 1 ? 's' : ''
+  const manque = absentes ? `${absentes} pièce${s} obligatoire${s} manque${s ? 'nt' : ''} encore, dans la liste ci-dessus.` : 'aucune pièce obligatoire ne manque.'
+  return `Pack de remise généré : ${manque}${facultativesAbsentes ? ' Les pièces facultatives ne sont pas comptées.' : ''}`
 }
 const RESULTAT = { en_cours: 'Essais en cours', conforme: 'Essais conformes', reserves: 'Essais conformes', non_conforme: 'Essais non conformes' }
 const ETAT_ACTE = { brouillon: 'À faire avec le client', emis: 'À faire avec le client', signe: 'Signée', annule: 'Annulée' }
@@ -222,7 +223,7 @@ export default function ReceptionChantier() {
   const champPhoto = useRef(null)
   const ciblePhoto = useRef(null)
   const [photoNouvelle, setPhotoNouvelle] = useState(null)
-  const [packDit, setPackDit] = useState(null)
+  const [packGenere, setPackGenere] = useState(false)
   const [wa, setWa] = useState(null) // message WhatsApp prêt à partir
   const peutLireVentes = usePeutLireVentes()
   const estDirecteur = useEstDirecteurSansStore()
@@ -468,7 +469,7 @@ export default function ReceptionChantier() {
   // Absent quand le serveur dit qu'il refusera ce geste à ce compte ; la liste des pièces reste lisible.
   const genererPack = packAGenerer ? (
     <button type="button" className="ch-reception__lien" disabled={occupe}
-      onClick={() => { setPackDit(null); geste('pack', () => installationsApi.genererPackRemise(id).then((r) => setPackDit(bilanDuPack(r?.data)))) }}>Générer le pack de remise</button>
+      onClick={() => { setPackGenere(false); geste('pack', () => installationsApi.genererPackRemise(id).then(() => setPackGenere(true))) }}>Générer le pack de remise</button>
   ) : null
   const liensPv = lisible && !annule ? <LiensProcesVerbal acte={acte} occupe={occupe} onVoir={apercuActe} onEnvoyer={envoyer} /> : null
   const identifiantsManquants = remis.identifiants && !remis.identifiants.present ? (
@@ -670,7 +671,7 @@ export default function ReceptionChantier() {
             </>
           ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
           {!pieces.length && genererPack ? <p className="ch-reception__note ch-reception__liens">{genererPack}</p> : null}
-          {packDit ? <p className="ch-reception__note" role="status">{packDit}</p> : null}
+          {packGenere ? <p className="ch-reception__note" role="status">{bilanDuPack(pieces.length, absentes, pieces.some((p) => !p.present && p.obligatoire === false && !horsCompte(p)))}</p> : null}
           {refusDe('pack')}
         </section>
         <hr className="ch-reception__separateur" />

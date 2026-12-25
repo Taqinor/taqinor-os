@@ -296,10 +296,11 @@ describe('ACHT1380 — Réception avec le client', () => {
     // Rejeu G1 — plus de tiroir qui pousse le bouton doré hors de la fenêtre.
     expect(carte.querySelector('details')).toBeNull()
     expect(screen.queryByText('Autres pièces du dossier')).toBeNull()
-    installationsApi.genererPackRemise.mockResolvedValue({ data: { pieces: [{ present: false }, { present: true }, { present: false }] } })
+    installationsApi.genererPackRemise.mockResolvedValue({ data: {} })
     fireEvent.click(screen.getByText('Générer le pack de remise'))
     await vi.waitFor(() => expect(installationsApi.genererPackRemise).toHaveBeenCalledWith(101))
-    expect(await screen.findByText(/^Pack de remise généré : 2 pièces manquent encore/)).toHaveAttribute('role', 'status')
+    // D5 — le compte de la liste (« 4 sur 4 »), pas un second : les facultatives absentes sont dites à part.
+    expect(await screen.findByText(/^Pack de remise généré : aucune pièce obligatoire ne manque/)).toHaveAttribute('role', 'status')
     unmount()
 
     // Sans durée servie : « à renseigner », case vide (jamais un chiffre inventé) ; accès présent : une ligne cochée.
