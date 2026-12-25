@@ -2840,3 +2840,25 @@ Base réelle : l'ancien `main` `235d6c3b2a` (84 commits, 173 fichiers, +3 579 / 
 - **Instables (28)**, aucune assertion fausse, verts isolés : `allerRetourDocument` 11, `obstaclesUi` 7, `estimatorRuntimePro10Pro11` 4, `matrix` 1, `layoutHistoryCAL100` 5 (délai de 60 s écrit dans le test ; temps CPU égal à celui de l'assemblage, 86 s contre 89 s : pas de ralentissement apporté).
 - **Fusion à blanc de `db5489f070` avec `main` `aa975e1b81` : 3 conflits** — `remplissageAiles.ts` (deux correctifs concurrents de la marge de la pose par ailes), `docs/openapi-schema.yml`, `Rail.usage.test.jsx`. Non recalculé contre `29793b5c2c`.
 - Écarts avec la vraie CI : Python 3.13 au lieu de 3.11, vitest en 1 voie au lieu de 4, réseau coupé.
+
+## ALERTE — `integration-86` @ `6c28719792` jugé (Opus) : **PAS PRÊT, 19 points** — et **cette tête est DÉJÀ DANS `main`** (`29793b5c2c`, PR #1734). Rejoués sur ce `main` : 9 points levés, **9 ENCORE PRÉSENTS, vus par aucun test ni garde de `main`**
+
+**Présents dans `main` `29793b5c2c` (mesurés dessus)**
+1. **L'étude électrique d'un devis ENVOYÉ est réécrite** : 2 chaînes de 20 → 4 de 10 (`electrical_service::rafraichir_conception_electrique_devis`) ; devis lié à un calepinage : câble DC 30 → 22 m.
+2. `chaines_ci._fenetre` rend toujours `(6, 20, '')`.
+3-4. Code des organes DC absent de `CODES_BLOQUANTS_DU_COUPLE`.
+5. **Deux kWc pour un même toit** : 8,58 (`pans_du_document`) et 8,61 (`kwc_vendu_du_layout`).
+6. 3,6 → 3,575 kWc : le pan sort toujours à 3,575.
+7. **Au téléphone, « Réviser » et « Restaurer » : 0/27** aux 3 tailles (bandeaux de fermeture repliés derrière « N alertes »).
+8. **Au téléphone, brouillon + 1 avertissement : « Détail » déclenche « Effacer » ; « Reprendre » 0/27.**
+9. `56-coque-responsive.css` grossie (2 202 sur l'assemblage).
+
+**Levés sur `main`** : goldens (golden réécrit), OpenAPI, `setbacksPV63` (produit), seuils (commentaire), `Rail.usage` (test modifié), `pvcompat` / `surface` (tests modifiés), ACAL31 et ACAL1312 (produit).
+
+**Sur la tête de l'assemblage elle-même** : aucun des 18 points levé ; 18 tests rouges + 2 gardes. Delta `e364843d26..6c28719792` : `restes-86` à la tête jugée bonne ; **`restes-88` à `8d6e3533e3`, la tête REFUSÉE par le banc, fusionnée sans correction** — attentes de tests assouplies sans décision (`len(pas)` 17 → ≥ 12, tracés `==` → `>=`), non levé ; `VERSION_RENDU` 8, levé. Visible : la flèche des plans de câblage suit 1-2-3-4-5-6 (avant 4-1-2-5-6-3) ; alerte interne « Orientation supposée plein sud » ; un GET public ne relance plus de calcul. **ARGENT : 27 devis relus, 0 différence.** 0 secret.
+
+**Fusions à blanc contre `main` `29793b5c2c`** : `cloud-banc86` **6 conflits** (`remplissageAiles.ts`, `test_services_surface.py`, `openapi-schema.yml`, `Rail.usage.test.jsx`, `usePlanALEntreeDEtape.test.jsx`, `telephone.css` — renommée `59-coque-telephone.css` sur `main`) ; `cloud-pose-en-l-corrige` 1 ; `cloud-restes-91-corrige` 1 ; `cloud-brouillon-telephone` 2 ; `cloud-restes-87-propre`, `cloud-lenteurs-sur-86`, `cloud-restes-90-corrige`, `cloud-fin-de-liste-corrige`, `cloud-onduleurs-annexe-2`, `cloud-comparer-poses`, `cloud-sur-main` : 0.
+
+**Suite du banc** : lane lancée sur `lot69/cloud-telephone-sur-main` = `main` `29793b5c2c` + les seules corrections du téléphone (points 7 et 8), mesurées au navigateur avant / après. Le point 1 est traité par `cloud-sur-main` `a73d9a5f88` (contre-vérification en cours).
+
+Non vérifié : ce qui est déployé ; justesse du golden C&I réécrit ; vrai téléphone.
