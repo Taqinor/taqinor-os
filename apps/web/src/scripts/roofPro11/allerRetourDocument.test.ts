@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020';
 import { racineDepot } from './harnaisAtelier';
-import { freeGeomFrom, poseLibreEnregistree } from './freeMode';
+import { completerVerrousPoseLibre, freeGeomFrom, poseLibreEnregistree } from './freeMode';
 import { hardViolationsFor, panelCornersFor, toUV } from '../../lib/freeLayout'; // ACAL2032
 import type { Obstacle } from '../../lib/obstacles';
 import type { LayoutPlan } from './types';
@@ -418,6 +418,17 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     expect(fautes(enregistrer(api).zones[0]).filter((v) => v !== 'outline')).toEqual([]);
     // Un document d'avant sans famille ni azimut : relus de ses panneaux, jamais d'un défaut.
     expect(poseLibreEnregistree({ ...g, mode: 'free', family: undefined, azimuthDeg: undefined }, 'z1')).toMatchObject({ family: 'south', azimuthDeg: 180 });
+  });
+
+  it('pose libre est-ouest figée : l’azimut de la pose complète les verrous, sauf si l’utilisateur tient le plein sud', () => {
+    // Un toit tourné laisse deux azimuts à l'est-ouest : seul celui de la pose redonne les mêmes modules.
+    const ctx = { activeAreaId: 'z1', poseLibreFigee: { areaId: 'z1', family: 'eastwest' as const, azimuthDeg: 112 } };
+    const verrous = {};
+    completerVerrousPoseLibre(verrous, ctx);
+    expect(verrous).toEqual({ orientation: 'eastwest', azimuthDeg: 112 });
+    const epingle = { orientation: 'south' as const };
+    completerVerrousPoseLibre(epingle, ctx);
+    expect(epingle).toEqual({ orientation: 'south' });
   });
 
   it('clic sur la puce Est-Ouest en placement libre : la famille change bien', async () => {
