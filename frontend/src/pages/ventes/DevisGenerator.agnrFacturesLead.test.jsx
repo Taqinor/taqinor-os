@@ -8,7 +8,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { cycleEcran } from '../../test/cycleEcran'
 import { act, fireEvent, waitFor } from '@testing-library/react'
 
-import { DATE_FIGEE, LEAD, CLIENT, monter, attendreStable, autoRemplirAvecPanneaux, DEVIS_ENVOYE_LES_DEUX, DEVIS_REGISTRE } from './DevisGeneratorGoldenHarnais'
+import { DATE_FIGEE, LEAD, CLIENT, monter, attendreStable, autoRemplirAvecPanneaux, DEVIS_ENVOYE_LES_DEUX, DEVIS_REGISTRE, DEVIS_ETUDE_HORAIRE } from './DevisGeneratorGoldenHarnais'
 import { DEFAULT_MONTHLY_BILLS } from '../../features/ventes/solar'
 import { exempleContrat, documentContrat } from '../../test/fixtures/contractSamples'
 
@@ -632,5 +632,22 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     expect(vue.ventesApi.apercuConception).not.toHaveBeenCalled()
     expect(texte()).not.toContain('Dimensionnement en cours')
     expect(texte()).toContain('Aucune taille')
+  }, 90000)
+
+  it.each([
+    ['changer le distributeur', () => taper(document.getElementById('gen-distributeur').parentElement.querySelector('select'), 'lydec')],
+    ['cliquer « Estimer 12 mois »', async () => {
+      await act(async () => { fireEvent.click(boutons().find((b) => b.textContent.includes('Estimer 12 mois'))) })
+    }],
+  ])('édition d’un devis à 8 panneaux : %s laisse le champ à 8', async (_nom, geste) => {
+    const vue = await monter(`/ventes/devis/nouveau?edit=${DEVIS_ETUDE_HORAIRE.id}`, { devis: DEVIS_ETUDE_HORAIRE, avant: ({ ventesApi }) => {
+      // Le moteur servirait 6 panneaux : l'édition en tient 8.
+      ventesApi.apercuConception.mockResolvedValue(reponse(6, 7))
+    } })
+    await attendreStable(vue.container, act)
+    expect(champPanneaux().value).toBe('8')
+    await geste()
+    await attendreStable(vue.container, act)
+    expect(champPanneaux().value).toBe('8')
   }, 90000)
 })

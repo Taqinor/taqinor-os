@@ -1406,11 +1406,11 @@ export default function DevisGenerator({
   const onEtePaste = usePasteClean(parsePastedAmount,
     (clean) => { saisirFEte(clean); syncBillEstimator(fHiver, clean) })
   // COUV-HOR — gestes du VENDEUR sur la carte factures (`?edit=` / brouillon : setters bruts, jamais une saisie).
-  // Ils changent la consommation imposée : comme hiver/été, la taille (non tapée) attend de nouveau le moteur.
+  // Une consommation TAPÉE (réelle, un mois) rouvre comme hiver/été l’attente moteur de la taille non tapée.
   const rouvrirTaille = (v) => dispatchSizing({ type: v || fHiver ? 'PROFIL_SITE_APPLIQUE' : 'CONSO_EFFACEE', profil: { facture_hiver: v || fHiver } })
   const saisirRealBillMad = (v) => { setRealBillMad(v); setRealBillSaisi(true); rouvrirTaille(v) }
   const saisirRealBillKwh = (v) => { setRealBillKwh(v); setRealBillSaisi(true); rouvrirTaille(v) }
-  const choisirDistributeur = (v) => { setDistributeur(v); setDistributeurChoisi(true); rouvrirTaille(realBillMad) }
+  const choisirDistributeur = (v) => { setDistributeur(v); setDistributeurChoisi(true) }
   const onRealBillPaste = usePasteClean(parsePastedAmount,
     (clean) => (realBillMode === 'mad' ? saisirRealBillMad(clean) : saisirRealBillKwh(clean)))
 
@@ -1422,7 +1422,7 @@ export default function DevisGenerator({
       return
     }
     setErrors(e => ({ ...e, bills: null }))
-    poserMoisDerives(estimerMois(hiver, ete)); rouvrirTaille(hiver || ete)
+    poserMoisDerives(estimerMois(hiver, ete))
   }
 
   const setMonth = (i, v) => {
