@@ -149,11 +149,46 @@ class DocumentDuClientSansBaseTests(SimpleTestCase):
         lignes = [ligne('Panneau 550 W', 1, 'panneau'),
                   ligne('Installation et mise en service', 2),
                   ligne('Forfait équipe', 3), ligne('Serre-câbles')]
-        servi = intervention_pdf._consommation_payload(SimpleNamespace(
-            installation=SimpleNamespace(bom=[{'produit_id': 3, 'nature': 'service'}]),
-            consommation=SimpleNamespace(
-                valide=True, lignes=SimpleNamespace(select_related=lambda *a: lignes))))
+        with mock.patch('apps.installations.selectors_lot.poses_au_plus', return_value={}):
+            servi = intervention_pdf._consommation_payload(SimpleNamespace(
+                installation=SimpleNamespace(bom=[{'produit_id': 3, 'nature': 'service'}]),
+                consommation=SimpleNamespace(
+                    valide=True, lignes=SimpleNamespace(select_related=lambda *a: lignes))))
         self.assertEqual([li['designation'] for li in servi], ['Panneau 550 W', 'Serre-câbles'])
+
+    def test_le_pose_dit_au_client_ne_depasse_pas_les_series(self):
+        """Décision du fondateur (25/12/2026) : 216 panneaux validés, 120
+        séries relevées ⇒ le client lit 120. Sans série : la saisie."""
+        from apps.installations.selectors_lot import poses_au_plus
+        roles = {1: ('Panneau 550 W', 'panneau'), 2: ('Onduleur 100 kW', 'onduleur_reseau'),
+                 3: ('Câble solaire 6 mm²', ''), 4: ('Panneau 450 W', 'panneau')}
+        produits = {pk: SimpleNamespace(pk=pk, nom=nom, role_devis=role, categorie=None)
+                    for pk, (nom, role) in roles.items()}
+
+        def ligne(pk, qte):
+            return SimpleNamespace(
+                produit_id=pk, produit=produits[pk], designation=produits[pk].nom,
+                hors_nomenclature=False, quantite_prevue=qte, quantite_utilisee=qte,
+                variance=0, justification='')
+        for cas, series, attendu in (
+                ('aucune série', {}, [100, 116, 2, 50, 3]),
+                ('panneaux relevés, onduleurs non', {1: 120}, [100, 20, 2, 50, 0]),
+                ('tout relevé', {1: 216, 2: 2, 4: 3}, [100, 116, 2, 50, 3])):
+            lignes = [ligne(1, 100), ligne(1, 116), ligne(2, 2), ligne(3, 50), ligne(4, 3)]
+            iv = SimpleNamespace(
+                installation=SimpleNamespace(bom=[], company=None, pk=7),
+                consommation=SimpleNamespace(
+                    valide=True, lignes=SimpleNamespace(select_related=lambda *a, x=lignes: x)))
+            numeros = {pk: ['SN'] * n for pk, n in series.items()}
+            with self.subTest(cas), mock.patch(
+                    'apps.installations.selectors_lot._numeros_du_chantier', return_value=numeros), \
+                    mock.patch('apps.installations.models.ComponentSerial.objects'), \
+                    mock.patch('apps.sav.selectors.equipements_series_du_chantier', return_value=[]):
+                servi = intervention_pdf._consommation_payload(iv)
+                self.assertEqual([li['quantite_utilisee'] for li in servi], attendu)
+                self.assertEqual([li['variance'] for li in servi],
+                                 [a - li['quantite_prevue'] for a, li in zip(attendu, servi)])
+                self.assertNotIn(3, poses_au_plus(iv.installation, produits.values()))
 
     def test_rentree_au_depot_suit_la_regle_de_ma_journee(self):
         """Rejeu du lot 4 : journée finie, intervention encore « Sur site »."""
@@ -591,23 +626,6 @@ class ClotureNonSoldeeTests(SimpleTestCase):
             pk=82, annule=annule, company_id=1, devis_id=4, statut=statut, Statut=Installation.Statut,
             canonical_statut=Installation.canonical_statut,
             devis=SimpleNamespace(company_id=1, statut=devis, factures=SimpleNamespace(all=list)))
-
-    def test_l_avertissement_dit_le_montant_a_qui_peut_le_lire(self):
-        from apps.installations.argent_chantier import reste_a_la_cloture
-        with mock.patch('apps.ventes.selectors.etat_vente') as etat, \
-                mock.patch('core.texte_libre.voit_montants_vente', return_value=True) as voit:
-            etat.return_value = {'reste_a_payer_ttc': '45000.00'}
-            lu = reste_a_la_cloture(self._chantier(), None)
-            self.assertEqual(lu['montant_ttc'], '45000.00')
-            self.assertIn('Ce chantier doit encore 45', lu['message'])
-            self.assertIn('Clôturé, ce chantier', reste_a_la_cloture(self._chantier('cloture'), None)['message'])
-            self.assertIsNone(reste_a_la_cloture(self._chantier(devis='refuse'), None))
-            self.assertIsNone(reste_a_la_cloture(self._chantier(annule=True), None))
-            etat.return_value = {'reste_a_payer_ttc': '0.00'}
-            self.assertIsNone(reste_a_la_cloture(self._chantier(), None))
-            etat.return_value = {'reste_a_payer_ttc': '45000.00'}
-            voit.return_value = False
-            self.assertIsNone(reste_a_la_cloture(self._chantier(), None))
 
     def test_le_chantier_cloture_garde_tout_son_reste(self):
         from decimal import Decimal

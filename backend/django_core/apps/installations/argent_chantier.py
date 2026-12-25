@@ -113,31 +113,6 @@ def _acompte(installation):
             acompte_paye_pour_devis(installation.devis_id, installation.company))
 
 
-def reste_a_la_cloture(installation, user):
-    """``{montant_ttc, message}`` : ce qui reste à encaisser sur la vente au
-    moment de clôturer, pour AVERTIR (la clôture n'est jamais refusée pour
-    cela). ``None`` sans devis accepté, chantier annulé, vente soldée, ou
-    compte qui ne voit pas les montants. Le montant est celui d'« À
-    encaisser » une fois le chantier clôturé (``synthese_chantiers``)."""
-    from core.texte_libre import voit_montants_vente
-    if installation.annule or not installation.devis_id or not voit_montants_vente(user):
-        return None
-    devis = installation.devis
-    if devis.company_id != installation.company_id or devis.statut != 'accepte':
-        return None
-    from apps.ventes.selectors import etat_vente
-    from .fil_chantier import _en_dh
-    reste = Decimal(str(etat_vente(devis, user).get('reste_a_payer_ttc') or 0))
-    if reste < Decimal('0.01'):
-        return None
-    verbe = 'Clôturé, ce chantier doit encore' if (
-        installation.canonical_statut(installation.statut) == installation.Statut.CLOTURE
-    ) else 'Ce chantier doit encore'
-    return {'montant_ttc': _texte(reste),
-            'message': f"{verbe} {_en_dh(_texte(reste))}. La clôture n'efface pas cette somme : "
-                       'elle reste dans « À encaisser ».'}
-
-
 def argent_du_chantier(installation, user):
     """Le bloc argent ; l'appelant a déjà vérifié les droits de vente."""
     from apps.ventes.selectors import etat_vente

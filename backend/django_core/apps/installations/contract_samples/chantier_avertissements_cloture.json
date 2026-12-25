@@ -3,7 +3,7 @@
   "cle": "avertissements_cloture (cle additive du detail d'un chantier)",
   "forme_serveur": "partielle",
   "forme_serveur_provisoire": "SERVIE par InstallationSerializer.avertissements_cloture (detail d'un chantier) — mais le detail est servi par un ModelViewSet dont la forme n'est pas lisible statiquement : `forme_serveur: complete` serait refuse par check_api_shapes.py.",
-  "pourquoi": "Revue chantier 26/10/2026 (fondateur : « la cloture est permissive, rien ne dit ce qui reste a faire »). La cle `avertissements_cloture` est CALCULEE PAR LE SERVEUR (`services.avertissements_cloture`) : une LISTE de phrases francaises CONSULTATIVES a afficher dans la confirmation « Cloturer » — jamais un blocage, la cloture reste un changement de statut ordinaire. Phrases possibles, dans cet ordre : « Solde non facture », « Solde non encaisse » (etat de la vente du devis), « Reception definitive non prononcee » (site professionnel seulement), « N serie(s) manquante(s) au parc » (produits porteurs de serie de la nomenclature gelee vs equipements du parc deja serialises), « Pack de remise incomplet : <pieces obligatoires manquantes> ». La cle vaut `null` en LISTE et pour tout statut autre que `receptionne` (la liste ne paie jamais ce calcul) ; une liste VIDE = rien a signaler. Aucun montant n'est imprime. Valeurs illustratives. REJEU FINAL DU LOT 4 — clé additive `reste_a_la_cloture` du détail et de la réponse du PATCH, à tout statut (un Directeur peut sauter des étapes) : {montant_ttc, message} quand la vente n'est pas soldée, `null` sinon ou pour un compte qui ne voit pas les montants. L'écran avertit avant de confirmer « Clôturé » ; la clôture n'est jamais refusée pour cela.",
+  "pourquoi": "Revue chantier 26/10/2026 (fondateur : « la cloture est permissive, rien ne dit ce qui reste a faire »). La cle `avertissements_cloture` est CALCULEE PAR LE SERVEUR (`services.avertissements_cloture`) : une LISTE de phrases francaises CONSULTATIVES a afficher dans la confirmation « Cloturer » — jamais un blocage, la cloture reste un changement de statut ordinaire. Phrases possibles, dans cet ordre : « Solde non facture », « Solde non encaisse » (etat de la vente du devis), « Reception definitive non prononcee » (site professionnel seulement), « N serie(s) manquante(s) au parc » (produits porteurs de serie de la nomenclature gelee vs equipements du parc deja serialises), « Pack de remise incomplet : <pieces obligatoires manquantes> ». La cle vaut `null` en LISTE et pour tout statut autre que `receptionne` (la liste ne paie jamais ce calcul) ; une liste VIDE = rien a signaler. Aucun montant n'est imprime. Valeurs illustratives.",
   "exemple": {
     "avertissements_cloture": [
       "Solde non encaissé",
@@ -16,11 +16,5 @@
   },
   "exemple_hors_receptionne": {
     "avertissements_cloture": null
-  },
-  "exemple_non_solde": {
-    "reste_a_la_cloture": {
-      "montant_ttc": "45000.00",
-      "message": "Ce chantier doit encore 45 000 DH. La clôture n'efface pas cette somme : elle reste dans « À encaisser »."
-    }
   }
 }
