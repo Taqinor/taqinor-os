@@ -12,6 +12,7 @@ import { estRefusFranchissable } from '../../../lib/passeOutre'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleStatut } from '../../../pages/installations/contrats/outils'
 import LiensProcesVerbal from './LiensProcesVerbal'
+import GestesReserve from './GestesReserve'
 import ListePieces from './ListePieces'
 import ModifierReserve from './ModifierReserve'
 import lireReception from './lireReception'
@@ -289,6 +290,13 @@ export default function ReceptionChantier() {
   const peutRetirer = reception.peut_retirer_reserve === true
   // P410-04 — « Lever » absent quand le serveur dit qu'il le refusera à ce compte.
   const peutLever = peutLeverReserve(reception)
+  /* Ce que CE compte peut faire de cette réserve. RC7-3 — modifier : mêmes droits que la création (`peut_remplir` servi).
+     Levée ou retirée : au Directeur seul, par le dialogue « Passer outre » que le refus du serveur ouvre (E7). Procès-verbal signé : de même. */
+  const gestesDe = (r) => ({
+    lever: !r.retrait && r.statut === 'ouverte' && peutLever ? () => setALever(r) : null,
+    retirer: !r.retrait && peutRetirer ? () => { setMotif(''); setMotifRefuse(false); setARetirer(r) } : null,
+    modifier: ((!r.retrait && r.statut === 'ouverte' && !(reception.pv_signe ?? signee)) || estDirecteur) && inst.peut_remplir === true ? () => setAModifier(r) : null,
+  })
   // P411-02 — ni champ ni « Ajouter » quand le serveur dit qu'il refusera l'ajout à ce compte.
   const peutAjouter = peutAjouterReserve(reception)
   const reservesInconnues = d.reservesRefusees === true
@@ -607,23 +615,7 @@ export default function ReceptionChantier() {
                         ? <><Svg><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Svg>{`Ouverte${r.bloquante ? ' · bloquante' : ''}${r.date_echeance ? ` · à lever avant le ${dateFr(r.date_echeance)}` : ''}`}</>
                         : <><Coche />Levée</>}
                   </small></span>
-                {/* Gardé (E4) : « Lever » et « Retirer » (ACHT1528) avant le « Modifier » de la maquette, à droite de la carte (RC7-3). */}
-                {!r.retrait && r.statut === 'ouverte' && peutLever && (
-                  <button type="button" className="ch-reception__bouton" disabled={occupe}
-                    onClick={() => setALever(r)}>Lever</button>
-                )}
-                {/* ACHT1528 — offert seulement si le serveur l'acceptera de ce compte. */}
-                {!r.retrait && peutRetirer && (
-                  <button type="button" className="ch-reception__bouton ch-reception__bouton--discret" disabled={occupe}
-                    aria-label={`Retirer la réserve : ${r.description}`}
-                    onClick={() => { setMotif(''); setMotifRefuse(false); setARetirer(r) }}>Retirer</button>
-                )}
-                {/* RC7-3 — mêmes droits que la création (`peut_remplir` servi). Levée ou retirée : au Directeur seul,
-                    par le dialogue « Passer outre » que le refus du serveur ouvre (E7). Procès-verbal signé : de même. */}
-                {((!r.retrait && r.statut === 'ouverte' && !(reception.pv_signe ?? signee)) || estDirecteur) && inst.peut_remplir === true && (
-                  <button type="button" className="ch-reception__bouton" disabled={occupe}
-                    aria-label={`Modifier la réserve : ${r.description}`} onClick={() => setAModifier(r)}>Modifier</button>
-                )}
+                <GestesReserve reserve={r} gestes={gestesDe(r)} occupe={occupe} />
               </li>
             ))}
           </ul>
@@ -811,7 +803,7 @@ export default function ReceptionChantier() {
           if (r) gesteReserve(r, 'retiree', 'Réserve retirée.', () => installationsApi.retirerReserveChantier(id, r.id, raison))
         }} />
       {aModifier ? (
-        <ModifierReserve key={aModifier.id} reserve={aModifier} brouillon={saisies.brouillons[aModifier.id]} onFermer={(abandon) => { setAModifier(null); if (abandon) saisies.oublier(aModifier.id) }}
+        <ModifierReserve key={aModifier.id} reserve={aModifier} brouillon={saisies.brouillons[aModifier.id]} gestes={gestesDe(aModifier)} onFermer={(abandon) => { setAModifier(null); if (abandon) saisies.oublier(aModifier.id) }}
           onEnregistrer={(corps) => {
             setNotee(null)
             gesteReserve(aModifier, corps, 'Réserve modifiée.', () => saisies.envoyer(aModifier, corps, () => installationsApi.modifierReserveChantier(id, aModifier.id, corps)))

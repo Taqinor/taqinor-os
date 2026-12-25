@@ -65,6 +65,11 @@ function preparer({ argent = reponseContrat('installations', 'chantier_argent'),
   if (argent instanceof Error) installationsApi.getChantierArgent.mockRejectedValue(argent)
   else installationsApi.getChantierArgent.mockResolvedValue(argent)
 }
+// « Lever » et « Retirer » sont dans la fenêtre « Modifier » de la réserve.
+const gesteDansModifier = async (reserve, geste) => {
+  fireEvent.click(await screen.findByRole('button', { name: `Modifier la réserve : ${reserve.description}` }))
+  fireEvent.click(within(await screen.findByRole('group', { name: 'Autres gestes sur cette réserve' })).getByRole('button', { name: geste }))
+}
 const monter = (auth = null) => {
   const ecran = <MemoryRouter initialEntries={['/chantiers/reception?id=101']}><ConfirmProvider><ReceptionChantier /></ConfirmProvider></MemoryRouter>
   if (!auth) return render(ecran)
@@ -227,15 +232,14 @@ describe('ACHT1380 — Réception avec le client', () => {
     fireEvent.change(screen.getByLabelText('Ajouter une réserve'), { target: { value: ajoutee.description } })
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
     expect(await screen.findByText(/Réserve notée : « Goulotte du garage à refixer »/)).toBeInTheDocument()
-    const lever = () => screen.getAllByRole('button', { name: 'Lever' }).at(-1)
-    fireEvent.click(lever())
+    await gesteDansModifier(ajoutee, 'Lever')
     expect(await screen.findByRole('alertdialog', { name: 'Lever cette réserve ?' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(installationsApi.leverReserveChantier).not.toHaveBeenCalled()
     installationsApi.leverReserveChantier.mockResolvedValue({ data: { ...ajoutee, statut: 'levee' } })
     installationsApi.getReservesChantier.mockResolvedValue({ data: [existante, { ...ajoutee, statut: 'levee' }] })
-    fireEvent.click(lever())
+    await gesteDansModifier(ajoutee, 'Lever')
     fireEvent.click(await screen.findByRole('button', { name: 'Lever la réserve' }))
     await vi.waitFor(() => expect(installationsApi.leverReserveChantier).toHaveBeenCalledWith(101, ajoutee.id))
     // écart 5 — une réserve levée reste lisible derrière « N levée(s) » (rien n'est retiré).
@@ -695,16 +699,45 @@ describe('ACHT1380 — Réception avec le client', () => {
     let refuser
     installationsApi.leverReserveChantier.mockReturnValue(new Promise((_, non) => { refuser = non }))
     monter()
-    fireEvent.click(await screen.findByRole('button', { name: 'Lever' }))
+    await gesteDansModifier(existante, 'Lever')
     fireEvent.click(await screen.findByRole('button', { name: 'Lever la réserve' }))
     // Le serveur n'a PAS encore répondu : l'écran a déjà bougé.
     expect(await screen.findByText('Réserve levée.')).toHaveAttribute('role', 'status')
-    expect(screen.queryByRole('button', { name: 'Lever' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Modifier la réserve/ })).toBeNull()
     expect(document.querySelector('[data-etape="reserves"] small').textContent).toMatch(/toutes levées/)
     refuser({ response: { status: 409, data: { detail: 'Cette réserve ne peut pas être levée : le procès-verbal est signé.' } }, config: {} })
     expect(await screen.findByText(/Cette réserve ne peut pas être levée : le procès-verbal est signé\./)).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Lever' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: `Modifier la réserve : ${existante.description}` })).toBeInTheDocument()
     expect(screen.queryByText('Réserve levée.')).toBeNull()
+  })
+
+  it('une réserve porte un seul bouton, « Modifier » ; sans ce droit, « Lever » reste visible ; un droit refusé ne paraît nulle part', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const ouverte = { id: 7, description: 'Goulotte à refixer', statut: 'ouverte', bloquante: false, retrait: null }
+    const boutons = () => [...document.querySelectorAll('.ch-reception__reserve .ch-reception__bouton')].map((b) => b.textContent)
+    const ouvrir = (droits, fiche) => {
+      preparer({ inst: chantier(fiche) })
+      installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, ...droits, reserves: [ouverte] } })
+      return monter()
+    }
+    const complet = ouvrir({ peut_retirer_reserve: true }, { peut_remplir: true })
+    await screen.findByText(ouverte.description)
+    expect(boutons()).toEqual(['Modifier'])
+    fireEvent.click(screen.getByRole('button', { name: `Modifier la réserve : ${ouverte.description}` }))
+    const gestes = await screen.findByRole('group', { name: 'Autres gestes sur cette réserve' })
+    expect(within(gestes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Lever', 'Retirer'])
+    fireEvent.click(within(gestes).getByRole('button', { name: 'Lever' }))
+    expect(await screen.findByRole('alertdialog', { name: 'Lever cette réserve ?' })).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog', { name: 'Modifier cette réserve' })).toBeNull()
+    expect(installationsApi.modifierReserveChantier).not.toHaveBeenCalled()
+    complet.unmount()
+    const sansRetrait = ouvrir({ peut_retirer_reserve: false }, { peut_remplir: true })
+    fireEvent.click(await screen.findByRole('button', { name: `Modifier la réserve : ${ouverte.description}` }))
+    expect(within(await screen.findByRole('group', { name: 'Autres gestes sur cette réserve' })).queryByRole('button', { name: 'Retirer' })).toBeNull()
+    sansRetrait.unmount()
+    ouvrir({ peut_retirer_reserve: false }, { peut_remplir: false })
+    await screen.findByText(ouverte.description)
+    expect(boutons()).toEqual(['Lever'])
   })
 
   it('tour 5 RC5-1 · « Retirer » : la réserve sort de la liste et « Réserve retirée. » s\'affiche sans attendre le serveur', async () => {
@@ -714,7 +747,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, peut_retirer_reserve: true, reserves: [ouverte] } })
     installationsApi.retirerReserveChantier.mockReturnValue(new Promise(() => {}))
     monter()
-    fireEvent.click(await screen.findByRole('button', { name: `Retirer la réserve : ${ouverte.description}` }))
+    await gesteDansModifier(ouverte, 'Retirer')
     fireEvent.change(await screen.findByLabelText('Motif du retrait'), { target: { value: 'saisie en double' } })
     const dialogue = screen.getByRole('alertdialog')
     fireEvent.click(within(dialogue).getAllByRole('button').at(-1))
@@ -1503,7 +1536,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     preparer()
     installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [servie, enVigueur] } })
     const { unmount } = monter()
-    fireEvent.click(await screen.findByRole('button', { name: `Retirer la réserve : ${enVigueur.description}` }))
+    await gesteDansModifier(enVigueur, 'Retirer')
     const boite = await screen.findByRole('alertdialog', { name: 'Retirer cette réserve ?' })
     expect(boite.textContent).toMatch(/rien n'est effacé/)
     // Motif vide : refus dit en clair, avec le champ ; rien ne part.

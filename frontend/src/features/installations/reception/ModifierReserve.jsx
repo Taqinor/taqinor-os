@@ -4,8 +4,10 @@ import Confirmation from '../../../pages/installations/contrats/Confirmation'
 /* RC7-3 — corriger une réserve (close : le Directeur seul) : son texte, sa gravité, son responsable et sa date
    (seuls ceux qui changent partent). La trace « ancien → nouveau » est écrite par le serveur. Sans changement, rien ne part.
    `brouillon` : ce qui avait été tapé et que le serveur n'a pas enregistré ; les champs le reprennent.
+   `gestes` : « Lever » et « Retirer » quand ce compte les a ; ils ferment cette fenêtre et ouvrent leur confirmation,
+   sans oublier un texte que le serveur a refusé.
    `onFermer(abandon)` : vrai quand rien n'est parti (« Annuler », Échap, aucun changement). */
-export default function ModifierReserve({ reserve, brouillon, onFermer, onEnregistrer }) {
+export default function ModifierReserve({ reserve, brouillon, gestes = {}, onFermer, onEnregistrer }) {
   const depart = { ...reserve, ...brouillon }
   const [description, setDescription] = useState(depart.description ?? '')
   const [bloquante, setBloquante] = useState(depart.bloquante === true)
@@ -24,6 +26,7 @@ export default function ModifierReserve({ reserve, brouillon, onFermer, onEnregi
     onFermer(!parti.current)
     if (parti.current) onEnregistrer({ description: texte, bloquante, ...precisions })
   }
+  const passerA = (geste) => { onFermer(false); geste() }
   return (
     <Confirmation open titre="Modifier cette réserve"
       description="Corrigez ce qui a changé. L'ancien texte reste lisible dans l'historique du chantier."
@@ -44,6 +47,12 @@ export default function ModifierReserve({ reserve, brouillon, onFermer, onEnregi
             <input type="checkbox" checked={bloquante} onChange={(e) => setBloquante(e.target.checked)} />
             Bloquante : à lever avant la remise au client
           </label>
+          {gestes.lever || gestes.retirer ? (
+            <div className="ch-reception__gestes" role="group" aria-label="Autres gestes sur cette réserve">
+              {gestes.lever ? <button type="button" className="contrats-acte__bouton" onClick={() => passerA(gestes.lever)}>Lever</button> : null}
+              {gestes.retirer ? <button type="button" className="contrats-acte__bouton" onClick={() => passerA(gestes.retirer)}>Retirer</button> : null}
+            </div>
+          ) : null}
         </>
       )}
       libelleConfirmer="Enregistrer" destructif={false} onRester={() => onFermer(!parti.current)} onConfirmer={enregistrer} />
