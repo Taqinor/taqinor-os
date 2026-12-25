@@ -17,6 +17,7 @@ import {
   lireFichierHorizon, nombreDeColonnes, CONVENTION_NORD, CONVENTION_SUD,
 } from './horizonFichier'
 import ZoneEcriture from './commun/ZoneEcriture'
+import AvisLectureEnEchec from './commun/AvisLectureEnEchec'
 
 /* ============================================================================
    CAL93 — L'HORIZON LOINTAIN, tracé en fond de la course du soleil, et appliqué
@@ -109,7 +110,8 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
   const [convention, setConvention] = useState(null) // ACAL458 : jamais présélectionnée
   const [telephone, setTelephone] = useState(false) // ACAL518 : capteurs démarrés
   const [precision, setPrecision] = useState('') // ACAL518 : précision de la boussole, DÉCLARÉE
-  const chargement = doc.etat === 'chargement'
+  // Lot 69 — le « Réessayer » d'un profil déjà lu ne le remplace pas par « Chargement… ».
+  const chargement = doc.etat === 'chargement' && !doc.perime
   const illisible = doc.etat === 'erreur'
 
   // Hydratation de la saisie : UNE fois par lecture serveur (jamais à une
@@ -126,7 +128,7 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
   }
 
   // ACAL251 — latitude de l'épingle du document, sinon du repère servi (détail).
-  const latitudeDeg = useLatitudeDuSite(calepinageId, doc.etat === 'ok' ? doc.document : null)
+  const latitudeDeg = useLatitudeDuSite(calepinageId, doc.document)
   const hauteurMaxDeg = horizonMaxHeightDeg(points)
   // ACAL254 — le MÊME compte que l'atelier : heures (mois × heure) de la matrice de
   // dérate réellement appliquée à la production, en heures — plus de pas de 0,5 h.
@@ -260,6 +262,14 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
         Saisissez au moins 8 directions réparties sur tout le tour (azimut, hauteur
         angulaire) : le calcul exige un tour complet ; sans profil, rien ne change.
       </p>
+
+      {/* Lot 69 — hors ZoneEcriture : relire reste permis sur un dossier archivé. */}
+      {illisible && (
+        <div className="mt-3">
+          <AvisLectureEnEchec message={MESSAGE_ILLISIBLE} perimee={doc.perime}
+            onReessayer={doc.recharger} testId="cal-horizon-lecture" />
+        </div>
+      )}
 
       <ZoneEcriture>
       <div className="mt-3">
@@ -437,11 +447,6 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
         {tourIncomplet && !illisible && (
           <p className="text-sm text-amber-300">
             {MESSAGE_TOUR_INCOMPLET} ({directionsDistinctes(points)} relevée(s)).
-          </p>
-        )}
-        {illisible && (
-          <p className="text-sm text-[color:var(--cal-refus)]" role="alert">
-            {MESSAGE_ILLISIBLE}
           </p>
         )}
         {message && <p ref={messageRef} className="w-full text-sm text-muted-foreground" role="status">{message}</p>}

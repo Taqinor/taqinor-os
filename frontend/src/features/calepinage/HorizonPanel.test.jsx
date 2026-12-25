@@ -211,3 +211,26 @@ describe('Horizon lointain — degrés en français et message amené à la vue'
     }
   })
 })
+
+describe('HorizonPanel — Lot 69, relecture en échec', () => {
+  it('profil gardé, « pas à jour », « Réessayer » relit', async () => {
+    const points = [0, 45, 90, 135, 180, 225, 270, 315].map((azimuthDeg) => ({ azimuthDeg, heightDeg: 5 }))
+    const lecture = { data: { roof_layout: { pin: { lat: 33.5, lng: -7.6 }, horizonProfile: { source: 'saisie', points } }, empreinte_document: 'E0' } }
+    espions.layout.mockResolvedValue(lecture)
+    // Conflit à l'enregistrement : l'écran relit, et la relecture échoue.
+    espions.enregistrerSectionLayout.mockRejectedValue({ response: { status: 409, data: { code: 'document_modifie' } } })
+    rendre()
+    const liste = await screen.findByTestId('cal-horizon-points')
+    await vi.waitFor(() => expect(liste.querySelectorAll('li')).toHaveLength(8))
+    espions.layout.mockRejectedValue(new Error('500'))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
+    expect(await screen.findByText(/pas à jour/)).toBeInTheDocument()
+    expect(screen.getByTestId('cal-horizon-points').querySelectorAll('li')).toHaveLength(8)
+    expect(screen.queryByText(/Latitude du site inconnue/)).not.toBeInTheDocument()
+    espions.layout.mockResolvedValue(lecture)
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(screen.getByTestId('cal-horizon-points').querySelectorAll('li')).toHaveLength(8)
+    await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(espions.layout).toHaveBeenCalledTimes(3)
+  })
+})
