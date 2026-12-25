@@ -3130,3 +3130,18 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 - Le `?.` de `10eb98aadf` est sans danger (seul appelant en production : `DevisGenerator.jsx:1205`).
 - Tests : 10 neufs, **8 rouges + 2 gardes** sur `e62d02dbf0` ; 3 mutations rouges, 1 verte (« Estimer » + distributeur) ; 0 `expect(` retiré. vitest 357/357, node 1 391, build, eslint, 4 gardes ; `DevisGenerator.jsx` 2 265 lignes. Aucun conflit avec `main`.
 - Non vérifié : vrai moteur et vrai navigateur (jsdom, réponses simulées).
+
+## CONTRE-VÉRIFIÉE (Opus, Chromium) : `lot69/cloud-telephone-sur-main` @ `53745bc8c8` — **PEUT ENTRER DANS `main` pour les deux défauts visés** (boutons cachés, « Détail » qui ouvre « Effacer ») ; **réserve à trancher d'abord : la carte devient très petite au téléphone** (lane lancée sur une branche à part, `cloud-telephone-carte`)
+
+**VU AU TÉLÉPHONE** — boutons présents, visibles d'emblée, ≥ 44 px, vrai toucher juste (390×844 + 360×740 + 360×640), `main` → tête : **états simples 24/84 → 84/84 ; états combinés (brouillon + fermeture) 30/114 → 114/114.** Plus aucun bouton n'exige de toucher « N alertes ». « Détail » n'atteint jamais « Effacer » ; « Effacer » demande toujours confirmation.
+
+**LA CONTREPARTIE** : **à 360×640, la carte tombe sous 120 px à l'ouverture dans 15 états sur 34 (`main` : 0 sur 34) ; minimum 80 px, dont 24 px non couverts par la barre d'outils** (directeur sur devis figé + brouillon ; `main` : 238 px). Minimum par taille, `main` → tête : 390×844 426 → 224 ; 360×740 276 → 98 ; 360×640 176 → 80 ; états simples à 360×640 : archivé avec droit 324 → 89, directeur + 1 alerte 278 → 96. Cause : `50-coque-atelier.css:450` (`max-height: 45dvh`), les bandeaux ne se replient plus et « Réduire » ne les range pas.
+
+- **N° 1 — à trancher** : plancher de carte ou bandeaux de fermeture plus courts.
+- **N° 2 — correction (non bloquante), même cause** : à 360×640, brouillon + directeur, la barre des 5 étapes est poussée de 40 px : 6 onglets sur 6 non touchables avant un glissement (`main` : 0) ; à 320×568 : 14 états sur 23 (`main` : 1).
+- **N° 3 — à trancher** : alertes dépliées, « Détail » collé (0 px) sous « Reprendre », qui agit sans confirmation ; replié, l'écart est de 6 px (à 6 px pile on touche le voisin).
+- Grand écran, 241 paires : 149 identiques au pixel, 8 à ±1/255 (bruit), **84 différentes, toutes « archivé »** (titre, motif et « Restaurer » sur une rangée : voulu, plus lisible ; 5 paires regardées). « Lecture seule » et devis figé : 63/63 identiques.
+- Mutations : 6 familles rouges ; **3 survivent** (`flex: none` des paragraphes, portée « archivé » du grand écran, 44 px d'« En savoir plus » : sans test). Règle `--cal-fermeture-retrait` morte.
+- **Signatures : `f8d3da2bc0` et `6ea19b1216` signés « Claude Sonnet 5.6 »** (erreur de la lane, rien réécrit) ; les 9 autres corrects.
+- Feuilles : 56 : 2 202 → 2 201 ; aucune ≥ 2 000 ne grossit ; `ToitureDesign.jsx` 0 ligne. vitest atelier 40 fichiers / 1 672 + 259 voisins ; node 161 ; eslint, build, check-hex, budget, 4 gardes. 0 secret.
+- Non vérifié : Safari / iOS réels, vraie carte Google (banc à carte vide), étapes autres que « Le toit ».
