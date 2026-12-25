@@ -671,7 +671,7 @@ export function PhotosPanel({ intervention, onChanged }) {
   const emplacements = [...new Set(rafale.map((p) => p.slot?.libelle).filter(Boolean))]
 
   const load = useCallback(() => lirePhotos(id)
-    .then((r) => { setData(r.data); setCopieDu(r.copieDu); setEchec(null) })
+    .then((r) => { setData(sansMemos(r.data)); setCopieDu(r.copieDu); setEchec(null) })
     .catch((err) => {
       if (estRefus(err)) setData(null)
       setEchec({ refus: estRefus(err), raison: raisonEchec(err, 'réponse illisible') })
@@ -776,7 +776,11 @@ export function PhotosPanel({ intervention, onChanged }) {
   const suppression = useSuppressionAvecMotif(
     (photoId, motif) => installationsApi.supprimerPhoto(id, photoId, motif),
     async () => { await load(); onChanged?.() })
-  const remove = suppression.remove
+  const confirmer = useConfirm()
+  // P410-02 — effacer se confirme : la corbeille est petite, et rien ne se récupère.
+  const remove = async (photoId) => {
+    if (await confirmer({ title: 'Supprimer cette photo ?', description: 'Elle sera effacée de l’intervention. Ce geste ne s’annule pas.', confirmLabel: 'Supprimer', destructive: true })) await suppression.remove(photoId)
+  }
 
   if (loading) return (
     <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
@@ -966,6 +970,19 @@ export function PhotosPanel({ intervention, onChanged }) {
       )}
     </div>
   )
+}
+
+// P410-03 — le son d'un mémo est une pièce jointe de l'intervention : il s'écoute et s'efface dans
+// l'onglet « Mémos », jamais parmi les photos (il s'y lisait « Image non affichée »).
+function sansMemos(data) {
+  const images = (photos = []) => photos.filter((p) => !String(p.mime ?? '').startsWith('audio/'))
+  const creneaux = (liste = []) => liste.map((s) => ({ ...s, photos: images(s.photos) }))
+  return data && {
+    ...data,
+    groupes: Object.fromEntries(Object.entries(data.groupes ?? {}).map(([phase, liste]) => [phase, creneaux(liste)])),
+    autres: creneaux(data.autres).filter((s) => s.photos.length > 0),
+    sans_creneau: images(data.sans_creneau),
+  }
 }
 
 // Photos d'un créneau retiré (`autres`) et photos prises sans créneau (`sans_creneau`).

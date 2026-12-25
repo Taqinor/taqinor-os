@@ -158,7 +158,11 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
         detail: 'Intervention terminée : indiquez le motif de la suppression.' } } })
       .mockResolvedValueOnce({ data: null })
     render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    const question = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
     await user.click(await screen.findByTitle('Supprimer la photo'))
+    expect(question).toHaveBeenCalledTimes(1)
+    expect(api.supprimerPhoto).not.toHaveBeenCalled()
+    await user.click(screen.getByTitle('Supprimer la photo'))
     expect(await screen.findByText(
       'Intervention terminée : indiquez le motif de la suppression.')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Motif de la suppression'), 'Doublon')
@@ -166,6 +170,16 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
     await waitFor(() => expect(api.supprimerPhoto).toHaveBeenCalledTimes(2))
     expect(api.supprimerPhoto.mock.calls[0]).toEqual([11, 9, ''])
     expect(api.supprimerPhoto.mock.calls[1]).toEqual([11, 9, 'Doublon'])
+    question.mockRestore()
+  })
+
+  it('P410-03 — le son d’un mémo n’est pas une photo : ni vignette, ni corbeille', async () => {
+    const son = { id: 21, url: 'http://x/m.wav', filename: 'm.wav', mime: 'audio/wav', created_at: null }
+    const image = { id: 22, url: 'http://x/t.jpg', filename: 't.jpg', mime: 'image/jpeg', created_at: null }
+    api.getPhotos.mockResolvedValue({ data: { groupes: {}, autres: [{ cle: 'vieux', photos: [son] }], sans_creneau: [son, image], obligatoires_manquants: [] } })
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Supprimer la photo t.jpg' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /m\.wav/ })).toBeNull()
   })
 })
 
