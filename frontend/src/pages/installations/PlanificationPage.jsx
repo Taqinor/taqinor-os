@@ -1011,9 +1011,8 @@ const lireEquipes = async () => {
   try { const l = await toutesLesPages((params) => installationsApi.getEquipesTerrain(params, { suppressErrorToast: true }), { actif: true }); return Array.isArray(l) ? l : [] } catch { return [] }
 }
 
-// `cible.equipe_id` : l'équipe ANNONCÉE (remède, ligne où la carte est déposée). `planifier-pose`
-// ne pose pas l'équipe : elle s'écrit ensuite sur l'intervention, comme dans Matériel, sinon la
-// pose s'afficherait sur la ligne de la personne (relecture du 24/12, tour 3, G3).
+// `cible.equipe_id` : l'équipe ANNONCÉE (remède, ligne où la carte est déposée). `deplacer-pose` l'écrit avec
+// la date ; `planifier-pose` (première date) non : elle s'écrit ensuite, sinon la pose irait à la personne (G3).
 // `cible.replanifier` : le chantier a déjà une date (en cours, en retard, conflit) —
 // le dialogue dit « Replanifier la pose », le geste est le même.
 // `onEcrit` : appelé dès que la pose est écrite, avant le message au client, pour relire la grille
@@ -1243,20 +1242,22 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
     // Redonner sa pose à la même personne ne s'écrit pas : le serveur en ferait aussi le
     // responsable du chantier, à la place de celui qui l'est (relecture du tour 5).
     const aNommer = (x) => Number(tech) > 0 && Number(tech) !== (x?.technicien ?? null)
-    let datee = false
-    let jalonEnCours = null
+    // ACHT1935 — les jours DÉJÀ datés que l'on déplace ; liste non lue : le jour de la carte.
+    const aBouger = datees.length || plusieurs ? ouvertes : !suite?.lignes && cible.ancienne_date && cible.intervention_id != null ? [{ ...lue, id: cible.intervention_id }] : []
+    const enUnAppel = aBouger.length > 0
+    let [datee, jalonEnCours] = [false, null]
     const jalonsVers = [...aSuivre.filter((x) => !rendus.some((r) => r.id === x.id)), ...rendus.map((r) => ({ ...r, vers: r.date }))]
     try {
-      // Plusieurs jours : UN appel, tous bougent ou aucun, avec leur équipe et ce qui suit la pose (`deplacer-pose`).
-      const { data } = await (plusieurs
-        ? installationsApi.deplacerPose(cible.installation_id, { jours: ouvertes.map((x, i) => ({ intervention: x.id, date: jours[i] })), ...(ouvertes.some(aNommer) ? { technicien: Number(tech) } : {}), ...(equipeVisee !== undefined ? { equipe: equipeVisee } : {}), ...(jalonsVers.length ? { jalons: jalonsVers.map((x) => ({ intervention: x.id, date: x.vers })) } : {}) })
+      // Pose déjà datée : UN appel, tout bouge ou rien, avec son équipe et ce qui la suit (`deplacer-pose`).
+      const { data } = await (enUnAppel
+        ? installationsApi.deplacerPose(cible.installation_id, { jours: aBouger.map((x, i) => ({ intervention: x.id, date: jours[i] })), ...(aBouger.some(aNommer) ? { technicien: Number(tech) } : {}), ...(equipeVisee !== undefined ? { equipe: equipeVisee } : {}), ...(jalonsVers.length ? { jalons: jalonsVers.map((x) => ({ intervention: x.id, date: x.vers })) } : {}) })
         : installationsApi.planifierPose(cible.installation_id, { date_pose_prevue: date, ...(aNommer(lue) ? { technicien: Number(tech) } : {}) })) ?? {}
       datee = true
       const pose = data?.planning?.intervention_pose?.id ?? cible.intervention_id
-      if (!plusieurs && pose != null && equipeVisee !== undefined && equipeVisee !== (lue?.equipe_ref ?? null)) {
+      if (!enUnAppel && pose != null && equipeVisee !== undefined && equipeVisee !== (lue?.equipe_ref ?? null)) {
         await installationsApi.updateIntervention(pose, { equipe_ref: equipeVisee }, { suppressErrorToast: true })
       }
-      for (const x of plusieurs ? [] : jalonsVers) {
+      for (const x of enUnAppel ? [] : jalonsVers) {
         jalonEnCours = x
         await installationsApi.updateIntervention(x.id, { date_prevue: x.vers }, { suppressErrorToast: true })
       }
@@ -1264,7 +1265,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
       setEcrit(fait)
       const ligneEcrite = equipeVisee != null ? { equipe_id: equipeVisee } : Number(tech) ? { technicien_id: Number(tech) } : cible.ligne
       onEcrit?.({ installation_id: cible.installation_id, ligne: ligneEcrite,
-        places: [...(plusieurs ? ouvertes.map((x, i) => ({ id: x.id, date: jours[i] })) : [{ id: pose, date }]), ...aSuivre.map((x) => ({ id: x.id, date: x.vers, suit: true })), ...rendus.map((x) => ({ id: x.id, date: x.date, suit: true }))] })
+        places: [...(enUnAppel ? aBouger.map((x, i) => ({ id: x.id, date: jours[i] })) : [{ id: pose, date }]), ...aSuivre.map((x) => ({ id: x.id, date: x.vers, suit: true })), ...rendus.map((x) => ({ id: x.id, date: x.date, suit: true }))] })
       // Sur le Planning le bandeau au-dessus de la grille le dit : l'avis du coin couvrait la charge.
       if (!onEcrit) toast.success(`Pose planifiée ${duAu(jours)}.`)
       // ACRM50 : le lien WhatsApp est bâti par le serveur, qui refuse un client opposé (409).

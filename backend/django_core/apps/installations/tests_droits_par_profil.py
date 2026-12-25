@@ -95,21 +95,185 @@ class RefusNommeLeGesteTests(SimpleTestCase):
         reserve = mock.MagicMock(description='Rayure', pk=7)
         type(reserve).objects = mock.Mock()
         type(reserve).objects.select_for_update().get.return_value = reserve
-        lue = mock.patch('apps.installations.views.intervention_liens.reserve_en_vigueur', return_value=reserve)
+        reserve.retiree_le, reserve.statut = None, 'ouverte'
+        reserves = mock.MagicMock()
+        reserves.filter.return_value.first.return_value = reserve
         vue = InterventionViewSet()
-        vue.get_object = lambda: N(pk=3, company=None, installation=N(pk=1, reference='CH-1'))
+        vue.get_object = lambda: N(
+            pk=3, company=None, reserves=reserves, installation=N(pk=1, reference='CH-1', annule=False))
         requete = N(data={'reserve': 7, 'description': 'Autre texte'}, META={}, headers={},
                     user=N(is_authenticated=True, is_superuser=False, role_id=None, pk=2, role_legacy='responsable'))
-        with lue, mock.patch('django.db.transaction.atomic', contextlib.nullcontext), mock.patch(
+        with mock.patch('django.db.transaction.atomic', contextlib.nullcontext), mock.patch(
                 'apps.installations.selectors_recette.pv_reception_signe', return_value=True), mock.patch(
                 'core.passe_outre.accorde', return_value=False), mock.patch(
                 'apps.installations.views.intervention.ReserveSerializer'), mock.patch(
-                'apps.installations.selectors_recette.refuser_reserve_retiree', side_effect=lambda r, _: r), mock.patch(
                 'apps.installations.views.intervention_liens.description_ecrite', return_value='Autre texte'):
             with self.assertRaises(ConflitEtat) as refus:
                 vue.modifier_reserve(requete, pk=3)
         self.assertIn('Le PV de réception est signé', str(refus.exception.detail))
         reserve.save.assert_not_called()
+
+
+class ReservesEtMemosTests(SimpleTestCase):
+    """Ce que l'écran annonce est ce que la route fera ; une réserve suit la
+    même règle par la fiche du chantier et par l'intervention. Sans base."""
+
+    @staticmethod
+    def _requete(**data):
+        from types import SimpleNamespace as N
+        user = N(is_authenticated=True, is_superuser=False, role_id=None, pk=2, role_legacy='responsable')
+        return N(data=data, META={}, headers={}, user=user)
+
+    def test_la_corbeille_d_un_memo_suit_la_route(self):
+        """Sans le droit d'écrire l'intervention : pas de corbeille, même sur
+        un texte libre de tout montant ; la route n'est jugée qu'une fois."""
+        from types import SimpleNamespace as N
+        from apps.installations.models import VoiceMemo
+        from apps.installations.serializers import VoiceMemoSerializer
+        requete = self._requete()
+        requete.parser_context = {'view': N(request=requete)}
+        for ouverte, reserve, attendu in ((False, False, False), (True, False, True), (True, True, False)):
+            memo = VoiceMemo(pk=1, transcript='Rail coupé au bon repère.')
+            with self.subTest(ouverte=ouverte, reserve=reserve), mock.patch(
+                    'apps.installations.views.intervention_liens.la_route_accepte',
+                    return_value=ouverte) as route, mock.patch(
+                    'core.texte_libre.reserve', return_value=reserve):
+                champ = VoiceMemoSerializer(context={'request': requete}).fields['peut_supprimer']
+                self.assertIs(champ.to_representation(memo), attendu)
+                self.assertIs(champ.to_representation(memo), attendu)
+                route.assert_called_once_with(requete.parser_context['view'], 'supprimer_memo', requete.user)
+
+    def _joindre_en_creant(self, piece, reservee=False):
+        """``ajouter-reserve`` avec une photo ; ``piece`` : ce que rend la
+        recherche parmi les images du chantier (``None`` : pas une des siennes)."""
+        import contextlib
+        from types import SimpleNamespace as N
+        from apps.installations.views import intervention as vues
+        vue = vues.InterventionViewSet()
+        vue.get_object = lambda: N(
+            pk=3, id=3, company=None, installation=N(pk=1), voice_memos=mock.Mock(), reserves=mock.Mock())
+        images = mock.MagicMock()
+        images.filter.return_value.first.return_value = piece
+        with mock.patch('apps.installations.field_services.images_du_chantier', create=True,
+                        return_value=images), mock.patch(
+                'apps.records.models.Attachment.objects'), mock.patch(
+                'authentication.models.CustomUser.objects'), mock.patch(
+                'django.db.transaction.atomic', contextlib.nullcontext), mock.patch.object(
+                vues, 'field_sync', mock.Mock(
+                    FieldOpError=RuntimeError, rejeu_op_en_ligne=mock.Mock(return_value=None))), mock.patch(
+                'core.texte_libre.reserve', return_value=reservee), mock.patch.object(
+                vues, 'ReserveSerializer', return_value=N(data={})), mock.patch.object(
+                vues.Reserve.objects, 'create') as cree:
+            try:
+                reponse = vue.ajouter_reserve(self._requete(description='Rayure', photo=51), pk=3)
+            except Exception as refus:   # le refus est ce que le test regarde
+                return refus, cree
+        return reponse, cree
+
+    def test_une_photo_d_un_autre_dossier_ne_se_joint_pas(self):
+        refus, cree = self._joindre_en_creant(None)
+        self.assertEqual(refus.status_code, 409, refus)
+        self.assertEqual(str(refus.detail['detail']), 'Photo introuvable sur ce chantier.')
+        cree.assert_not_called()
+
+    def test_une_photo_reservee_au_bureau_ne_se_joint_pas(self):
+        from types import SimpleNamespace as N
+        piece = N(pk=51, annotation=N(caption='Refacturé 900 DH'))
+        refus, cree = self._joindre_en_creant(piece, reservee=True)
+        self.assertEqual(refus.status_code, 403, refus)
+        self.assertEqual(refus.detail['code'], 'droit_manquant')
+        self.assertIn('joindre à une réserve', str(refus.detail['detail']))
+        cree.assert_not_called()
+        reponse, cree = self._joindre_en_creant(piece)
+        self.assertEqual(reponse.status_code, 201)
+        self.assertIs(cree.call_args.kwargs['photo'], piece)
+
+    def test_une_reserve_close_ou_d_un_chantier_annule_ne_se_modifie_plus(self):
+        """Fiche du chantier et passage de l'équipe : le même 409 ; le Directeur
+        passe outre, tracé une fois."""
+        import contextlib
+        import datetime
+        from types import SimpleNamespace as N
+        from apps.installations.views import commissioning, intervention
+        from core.conflit_etat import ConflitEtat
+        jour = datetime.datetime(2026, 11, 6, 12, tzinfo=datetime.timezone.utc)
+
+        def par_la_fiche(chantier, reserve):
+            vue = commissioning.ModifierReserveView()
+            vue._chantier = lambda *_a: chantier
+            vue._reserve_verrouillee = lambda *_a: reserve
+            return vue.post(self._requete(description='Autre'), 1, 7)
+
+        def par_l_equipe(chantier, reserve):
+            vue = intervention.InterventionViewSet()
+            reserves = mock.MagicMock()
+            reserves.filter.return_value.first.return_value = reserve
+            type(reserve).objects = mock.Mock()
+            type(reserve).objects.select_for_update().get.return_value = reserve
+            vue.get_object = lambda: N(pk=3, company=None, reserves=reserves, installation=chantier)
+            return vue.modifier_reserve(self._requete(reserve=7, description='Autre'), pk=3)
+
+        def reserve(**etat):
+            return mock.MagicMock(**{
+                'description': 'Rayure', 'pk': 7, 'retiree_le': None, 'resolue_le': None, 'statut': 'ouverte',
+                'bloquante': False, 'date_echeance': None, 'responsable': '', **etat})
+        close = 'elle ne se modifie plus.'
+        cas = (('annulé', True, {}, 'Chantier annulé : une réserve ne se modifie plus.'),
+               ('levée', False, {'statut': 'resolue', 'resolue_le': jour}, f'Réserve levée le 06/11/2026 : {close}'),
+               ('retirée', False, {'retiree_le': jour}, f'Réserve retirée le 06/11/2026 : {close}'),
+               ('ouverte', False, {}, None))
+        for porte in (par_la_fiche, par_l_equipe):
+            for nom, annule, etat, phrase in cas:
+                for directeur in (False, True):
+                    chantier = N(pk=1, reference='CH-1', annule=annule, date_reception_definitive=None)
+                    ligne = reserve(**etat)
+                    with self.subTest(porte=porte.__name__, cas=nom, directeur=directeur), mock.patch(
+                            'django.db.transaction.atomic', contextlib.nullcontext), mock.patch(
+                            'apps.installations.selectors_recette.pv_reception_signe', return_value=False), mock.patch(
+                            'core.passe_outre.accorde', return_value=directeur), mock.patch(
+                            'core.passe_outre.tracer') as trace, mock.patch(
+                            'core.texte_libre.garder', side_effect=lambda _o, _c, texte, *_a: texte), mock.patch(
+                            'apps.installations.auteurs_textes.noter_retouche'), mock.patch(
+                            'apps.installations.auteurs_textes.citer_la_retouche', return_value=''), mock.patch(
+                            'apps.installations.activity.log_note'), mock.patch(
+                            'apps.installations.selectors_recette.ligne_reserve', return_value={}), mock.patch.object(
+                            intervention, 'ReserveSerializer', return_value=N(data={})):
+                        if phrase and not directeur:
+                            with self.assertRaises(ConflitEtat) as refus:
+                                porte(chantier, ligne)
+                            self.assertEqual(str(refus.exception.detail['detail']), phrase)
+                            ligne.save.assert_not_called()
+                            continue
+                        self.assertEqual(porte(chantier, ligne).status_code, 200)
+                        self.assertEqual((ligne.description, trace.call_count), ('Autre', 1 if phrase else 0))
+        # Une intervention sans chantier : sa réserve levée est close aussi.
+        with mock.patch('django.db.transaction.atomic', contextlib.nullcontext), mock.patch(
+                'core.passe_outre.accorde', return_value=False), self.assertRaises(ConflitEtat):
+            par_l_equipe(None, reserve(statut='resolue', resolue_le=jour))
+
+    def test_rouvrir_une_reserve_laisse_une_ligne_au_fil_du_chantier(self):
+        import contextlib
+        from types import SimpleNamespace as N
+        from apps.installations.views import intervention
+        chantier = N(pk=1, reference='CH-1')
+        for avant, installation, lignes in (
+                ('resolue', chantier, 1), ('ouverte', chantier, 0), ('resolue', None, 0)):
+            reserve = mock.MagicMock(description='Rayure', pk=7, statut=avant, installation=None)
+            vue = intervention.InterventionViewSet()
+            vue.get_object = lambda chantier=installation: N(pk=3, company=None, installation=chantier)
+            requete = self._requete(reserve=7, statut='ouverte')
+            with self.subTest(avant=avant, chantier=installation is not None), mock.patch(
+                    'apps.installations.views.intervention_liens.reserve_en_vigueur', return_value=reserve), mock.patch(
+                    'django.db.transaction.atomic', contextlib.nullcontext), mock.patch(
+                    'apps.installations.views.intervention_liens.texte_garde', return_value=''), mock.patch(
+                    'apps.installations.activity.log_note') as note, mock.patch.object(
+                    intervention, 'ReserveSerializer', return_value=N(data={})):
+                self.assertEqual(vue.resoudre_reserve(requete, pk=3).status_code, 200)
+            self.assertEqual((reserve.statut, reserve.resolue_le), ('ouverte', None))
+            reserve.save.assert_called_once_with(update_fields=['statut', 'resolution', 'resolue_le'])
+            self.assertEqual(note.call_count, lignes)
+            if lignes:
+                note.assert_called_once_with(chantier, requete.user, 'Réserve rouverte : Rayure', cite='reserve')
 
 
 class RoutesSoeursParProfilTests(TestCase):

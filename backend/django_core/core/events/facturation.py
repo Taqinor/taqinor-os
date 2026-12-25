@@ -211,11 +211,14 @@ avoir_annule = django.dispatch.Signal()
 echeancier_vente_modifie = django.dispatch.Signal()
 
 # ── Le reste dû d'une facture remonte sans rejet ni annulation d'avoir ──
-# Émis dans la transaction par deux gestes qui n'avaient aucun signal : la
-# saisie d'un paiement annulée pour erreur (AFAC17 : ce n'est PAS un rejet
-# bancaire, ``paiement_rejete`` compterait un impayé) et la note de débit créée
-# après coup (AFAC29). Un envoi par facture touchée. Arguments : facture
-# (ventes.Facture), company, source ('annulation_saisie_paiement' ou
+# Émis dans la transaction par les gestes qui n'avaient aucun signal : saisie
+# d'un paiement annulée pour erreur (AFAC17 : ce n'est PAS un rejet bancaire,
+# ``paiement_rejete`` compterait un impayé), paiement réaffecté (la facture
+# quittée) ou supprimé, abandon de créance repris, facture remise en brouillon
+# et note de débit créée après coup (AFAC29). Un envoi par facture touchée.
+# Arguments : facture (ventes.Facture), company, source
+# ('annulation_saisie_paiement', 'reaffectation_paiement',
+# 'suppression_paiement', 'reprise_abandon', 'remise_brouillon' ou
 # 'note_debit'). Abonné : documents (le quitus émis est relu).
 reste_du_facture_augmente = django.dispatch.Signal()
 

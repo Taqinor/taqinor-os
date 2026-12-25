@@ -437,6 +437,23 @@ class SautDEtapesReglesTests(SimpleTestCase):
             passe_outre.PREFIXE_JOURNAL))
 
 
+class RefusDEtapeEnFrancaisTests(SimpleTestCase):
+    """ACHT1929 — le refus d'une étape se lit en français, sans « gate »."""
+
+    def test_aucun_refus_servi_ne_dit_gate(self):
+        import ast
+        arbre = ast.parse((Path(__file__).parent / 'views' / 'installation.py')
+                          .read_text(encoding='utf-8'))
+        details = [
+            valeur.value for noeud in ast.walk(arbre) if isinstance(noeud, ast.Dict)
+            for cle, valeur in zip(noeud.keys, noeud.values)
+            if isinstance(cle, ast.Constant) and cle.value == 'detail'
+            and isinstance(valeur, ast.Constant) and isinstance(valeur.value, str)]
+        self.assertEqual(
+            sum(d == 'Cette étape est bloquée.' for d in details), 3)
+        self.assertEqual([d for d in details if 'gate' in d.lower()], [])
+
+
 class PvReceptionAvantInstalleTests(SimpleTestCase):
     """ACHT1428 — la règle et la garde du PV de réception, sans base."""
 

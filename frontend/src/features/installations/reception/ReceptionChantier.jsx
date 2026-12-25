@@ -290,7 +290,7 @@ export default function ReceptionChantier() {
   const gestesDe = (r) => ({
     lever: !r.retrait && r.statut === 'ouverte' && peutLever ? () => setALever(r) : null,
     retirer: !r.retrait && peutRetirer ? () => { setMotif(''); setMotifRefuse(false); setARetirer(r) } : null,
-    modifier: ((!r.retrait && r.statut === 'ouverte' && !(reception.pv_signe ?? signee)) || estDirecteur) && inst.peut_remplir === true ? () => setAModifier(r) : null,
+    modifier: ((!r.retrait && r.statut === 'ouverte' && !annule && !(reception.pv_signe ?? signee)) || estDirecteur) && inst.peut_remplir === true ? () => setAModifier(r) : null,
   })
   // P411-02 — ni champ ni « Ajouter » quand le serveur dit qu'il refusera l'ajout à ce compte.
   const peutAjouter = peutAjouterReserve(reception)

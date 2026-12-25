@@ -1490,6 +1490,35 @@ class SansBaseTests(SimpleTestCase):
             cons.valide = True
             self.assertEqual(field_capture.sorties_prevues(cons), [])
 
+    def test_l_installation_ne_compte_que_ce_qui_sort_du_stock(self):
+        """« N référence(s) sortie(s) du stock » : ni stock vide, ni prestation ;
+        deux réservations d'un produit : une référence. Les mouvements, eux,
+        s'écrivent tous, inchangés."""
+        import contextlib
+        from types import SimpleNamespace as N
+        from apps.installations import services
+        chantier = N(pk=1, company=None, company_id=1, reference='CH-1', bom=[])
+        stock = {1: 50, 2: 0, 3: 9}
+
+        def resa(pid, qte):
+            return mock.Mock(produit_id=pid, quantite=Decimal(qte), consomme=False)
+        lignes = [resa(1, 12), resa(1, 3), resa(2, 5), resa(3, 1), resa(1, 0)]
+        with mock.patch('django.db.transaction.atomic', contextlib.nullcontext), mock.patch.object(
+                services.StockReservation, 'objects') as resas, mock.patch(
+                'apps.stock.selectors.lock_produit',
+                side_effect=lambda pid: N(sku=f'P{pid}', nom='', quantite_stock=Decimal(stock[pid]))), mock.patch(
+                'apps.stock.services.record_stock_movement') as sortie, mock.patch(
+                'apps.installations.sortie_quarantaine.sortie_hors_quarantaine',
+                side_effect=lambda _c, _p, main, voulu: (min(main, voulu), 0)), mock.patch(
+                'apps.installations.activity.log_note') as note, mock.patch(
+                'apps.installations.carte_chantier.prestations_parmi', return_value={3}):
+            resas.select_for_update.return_value.filter.return_value.select_related.return_value = lignes
+            self.assertEqual(services.consume_reservations(chantier, None), 1)
+        self.assertEqual([a.kwargs['quantite'] for a in sortie.call_args_list],
+                         [Decimal(12), Decimal(3), Decimal(0), Decimal(1)])
+        self.assertTrue(all(ligne.consomme for ligne in lignes))
+        note.assert_called_once()   # le manque du produit 2, dit à part
+
     def test_t10_2_une_seule_tournure(self):
         def phrase(valeur, ok=False):
             return materiel_chantiers._avertissement_dossier({'pret_a_poser': {'points': [

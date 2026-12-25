@@ -353,6 +353,35 @@ class AbonnesDeLaVentePursTests(SimpleTestCase):
              for a in hausse.call_args_list],
             [(f, self, 'annulation_saisie_paiement') for f in (f1, f2)])
 
+    def test_paiement_reaffecte_annonce_la_facture_quittee(self):
+        """Le dû de la facture quittée remonte ; celui de la cible baisse."""
+        from apps.ventes.domain import encaissements
+        quittee, cible = (SimpleNamespace(
+            pk=n, company=self, company_id=1, client_id=2, montant_du=500,
+            reference=f'F{n}', refresh_from_db=mock.Mock()) for n in (8, 9))
+        paiement = mock.MagicMock(statut=Paiement.Statut.ENCAISSE,
+                                  facture_id=8, montant=500,
+                                  escompte_montant=None)
+        with mock.patch('django.db.transaction.atomic', nullcontext), \
+                mock.patch.object(Paiement, 'objects') as objets, \
+                mock.patch.object(Facture, 'objects') as factures, \
+                mock.patch.multiple(
+                    encaissements, _refus_si_remis=mock.DEFAULT,
+                    _note_facture=mock.DEFAULT,
+                    recalculer_statut_paiement=mock.DEFAULT,
+                    motif_non_encaissable=lambda *_: None), \
+                mock.patch.object(reste_du_facture_augmente,
+                                  'send') as hausse:
+            objets.select_for_update.return_value.get.return_value = paiement
+            (factures.select_for_update.return_value.filter.return_value
+             .order_by.return_value) = [quittee, cible]
+            encaissements.reaffecter_paiement(
+                paiement=paiement, facture_cible=cible)
+        self.assertEqual(
+            [(a.kwargs['facture'], a.kwargs['company'], a.kwargs['source'])
+             for a in hausse.call_args_list],
+            [(quittee, self, 'reaffectation_paiement')])
+
     def test_facture_sans_vente_ne_demande_rien(self):
         self.assertEqual(self._envoyer(
             R._rouvrir_quitus_on_facture_annulee,
@@ -793,6 +822,21 @@ class QuitusNonSoldeTests(TestCase):
                 user=self.v.user)
         self._rouvert(quitus)
 
+    def test_paiement_reaffecte_rouvre_le_quitus_de_la_facture_quittee(self):
+        from apps.ventes.domain.encaissements import reaffecter_paiement
+        self.v.payer('49680.00')
+        solde = self.v.payer('5520.00')
+        ailleurs = Facture.objects.create(
+            company=self.v.company, client=solde.client,
+            reference='FAC-AUTRE-VENTE', statut=Facture.Statut.EMISE,
+            taux_tva=Decimal('20'), montant_ht=Decimal('4600.00'),
+            montant_tva=Decimal('920.00'), montant_ttc=Decimal('5520.00'))
+        quitus = self._quitus()
+        with self.captureOnCommitCallbacks(execute=True):
+            reaffecter_paiement(paiement=solde.paiements.get(),
+                                facture_cible=ailleurs, user=self.v.user)
+        self._rouvert(quitus)
+
     def test_note_de_debit_rouvre_le_quitus(self):
         facture = self.v.payer('55200.00')
         quitus = self._quitus()
@@ -1218,6 +1262,38 @@ class ResteApresLivraisonTests(SimpleTestCase):
         self._verifier(vente_financeur('20000'), None, None, '80000')
         self._verifier(vente_financeur('20000', retenue=10), None, '10000',
                        '70000')
+
+    def test_financeur_sans_acompte_rien_du_par_le_client(self):
+        """Défaut attrapé : acompte 0, le PV faisait reconnaître au Client
+        qu'il devait à la livraison la part de l'organisme financeur."""
+        RIEN = {'fr': "Rien n'est à payer à la livraison.",
+                'ar': 'لا شيء يُؤدّى عند التسليم.'}
+        for retenue, part, tard in ((0, '100000', None),
+                                    (10, '90000', '10000')):
+            vente = vente_financeur(None, 0, retenue=retenue)
+            self._verifier(vente, None, tard, part)
+            for variante, langue, c, _html in self._cas(vente):
+                with self.subTest(variante, langue=langue, retenue=retenue):
+                    p, texte = c['paiement'], article_de(c, 'paiement')
+                    self.assertEqual(
+                        (p['total_regle'], p['exigible_maintenant'],
+                         p['restera_ensuite']), ('0.00', '0.00', '100000.00'))
+                    self.assertEqual({t['statut'] for t in c['echeancier']},
+                                     {'a_venir'})
+                    self.assertIn(RIEN[langue], texte)
+                    self.assertIn(PHRASE_FINANCEUR[langue].format(
+                        montant=K.C.montant(part, langue=langue)), texte)
+                    self.assertNotRegex(texte, r'(?<!\d)0,00')
+                    for mot in ('devoir', 'دين', 'encaissé', 'encaissement',
+                                'حصّلت', 'تحصيل'):
+                        self.assertNotIn(mot, texte)
+            acte = acte_fige(T.LIVRAISON, T.TRANCHE_REGLEE, T.BROUILLON,
+                             vente=vente)
+            self.assertIsNone(K.paiement_suppose(acte, vente))
+            self.assertEqual(K.titre_acte(T.LIVRAISON, T.TRANCHE_REGLEE,
+                                          vente), T.TITRE_RESTE_A_REGLER)
+        self.assertIn('100', K.titre_acte(
+            T.LIVRAISON, T.TRANCHE_REGLEE, vente_financeur('100000', 0)))
 
     def test_echeancier_ordinaire_inchange(self):
         for vente in (vente_pure(paiements=[('2026-12-02', '90000')]),

@@ -312,7 +312,13 @@ def _pv_livraison(ctx, options, variante):
             "Le matériel reste la propriété de {societe} jusqu'au paiement "
             "complet du prix, comme prévu au {piece_vente}.",
         ]))
-    if variante == 'tranche_reglee':
+    if options.get('_rien_a_la_livraison'):
+        arts.append(('paiement', 'Paiement', [
+            "Le Client reconnaît avoir reçu le matériel listé ci-dessus. "
+            "Rien n'est à payer à la livraison.",
+            _reste_apres_livraison(options),
+        ]))
+    elif variante == 'tranche_reglee':
         arts.append(('paiement', 'Paiement', [
             "{societe} confirme avoir encaissé à ce jour {total_regle}, soit "
             "{pourcentage_regle} du prix. Rien n'est à payer à la "

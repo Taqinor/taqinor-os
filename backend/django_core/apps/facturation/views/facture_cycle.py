@@ -127,6 +127,7 @@ class FactureCycleActionsMixin:
         from apps.ventes.domain.encaissements import (
             argent_rattache, decrire_argent_rattache, revoquer_lien_paiement,
         )
+        from core.events import reste_du_facture_augmente
         facture = self.get_object()
         with transaction.atomic():
             facture = Facture.objects.select_for_update().get(pk=facture.pk)
@@ -206,6 +207,11 @@ class FactureCycleActionsMixin:
             facture.identite_acheteur = None
             facture.save(update_fields=['statut', 'identite_acheteur'])
             revoquer_lien_paiement(facture=facture, user=request.user)
+            # Un brouillon ne compte plus dans le facturé : le reste de la
+            # vente peut remonter, un quitus émis se relit.
+            reste_du_facture_augmente.send(
+                sender=Facture, facture=facture, company=facture.company,
+                source='remise_brouillon')
         from apps.ventes import activity
         activity.log_facture_remise_brouillon(facture, request.user, ancien)
         return Response(FactureSerializer(facture, context={'request': request}).data)

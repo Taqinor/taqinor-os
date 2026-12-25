@@ -16,8 +16,9 @@ app métier au chargement : le chantier d'un devis est lu par
   passent « annulé » (best-effort, point de sauvegarde) ; une ré-acceptation
   les rétablit (``preparer_dossier``).
 - ``paiement_rejete``, ``facture_annulee``, ``avoir_annule`` et
-  ``reste_du_facture_augmente`` (saisie de paiement annulée, note de débit) →
-  après le commit, le quitus émis d'une vente qui n'est plus soldée redevient
+  ``reste_du_facture_augmente`` (saisie de paiement annulée, paiement
+  réaffecté ou supprimé, abandon repris, facture remise en brouillon, note de
+  débit) → après le commit, le quitus émis d'une vente qui n'est plus soldée redevient
   un brouillon.
 """
 import logging
