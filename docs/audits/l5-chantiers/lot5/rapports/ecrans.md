@@ -109,3 +109,14 @@ Rien n'est changé tant que Reda n'a pas dit laquelle des deux réponses vaut ; 
 | D-CHL5-73 | 386ef66346, a899d11edd | Seul un Directeur réinitialise le mot de passe ou change l'e-mail d'un Directeur ; personne ne s'accorde l'accès d'urgence | 6 sans base et 27 d'écran joués, 5 écrits non joués | deux comptes peuvent encore se l'accorder l'un à l'autre ; un Administrateur peut désactiver ou rétrograder un Directeur non protégé |
 | APOD4 | 07b0b171fe | Seul un Directeur consent à une session support sur un compte Directeur | 1 écrit non joué | un Directeur dont le rôle est suspendu par un accès d'urgence n'est pas couvert |
 | Journal des réglages | f33999a36e | Commission, parrainage et prix cible : le changement se lit, les valeurs vont au Directeur seul | 1 joué sans base, 1 écrit non joué | /admin (superutilisateur) montre encore les valeurs brutes |
+
+### Stock, trop-perçu, désignations, archive
+
+| Tâche | Commit | Ce qui change | Tests | Reste |
+|---|---|---|---|---|
+| APOD72 | 2242814e51 | Le matériel déjà rendu par un retour de chantier n'est plus rendu deux fois au stock | 1 joué sans base, 2 écrits | preuve en direct |
+| APOD73 | 7d07d0aaa9 | Le Directeur réémet une facture sous son payé : le trop-perçu devient une avance du client | 4 joués sans base, 3 écrits | 67 lignes nettes au lieu de 55 |
+| ACHT1957 (D-CHL5-56) | d92dcfd613 | La désignation saisie au chantier sort sur la facture sans montant écrit | joués sans base, 1 écrit | une tournure peut rester maladroite après retrait |
+| ACHT1958 (D-CHL5-57) | 9fda5db450, dbcdfec779 | Avant émission, l'acte nomme les textes où un montant est tapé à la main | 4 joués sans base | un montant dans un article, le quitus ou les réserves du PV reste REFUSÉ (règle `montant_fige` antérieure) |
+| D3, D4, D5 | 8247022b92, 1b2b8de2a4 | Archive : même portée que la fiche ; « Aperçu » seulement si le compte peut ouvrir ; le pack compte ce que la liste marque | 112 d'écran et 3 sans base joués, 2 écrits | preuve en direct |
+| ACHT1922 | 4d0894ac55, b6a9363b9b | Quatre tournures de plus masquées ; « Coffret DH 63 » reste lisible | 17 joués | « Il manque 1 800 » reste lisible : la règle P46-03 du dépôt (« une quantité n'est jamais réservée ») contredit la tâche ; rien n'est changé |
