@@ -1,12 +1,16 @@
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844) : page
    publique à jeton et aperçu interne. Jetons --ch- seulement (mélanges par
-   color-mix) ; aucune couleur ni z-index en dur ; le bas « à qui parler » colle
-   au bas de l'écran sans défiler. Texte ≥ 13 px, cibles ≥ 48 px. */
+   color-mix) ; aucune couleur ni z-index en dur ; le bas « à qui parler » est
+   collé au bas de l'écran, que la page soit courte ou longue. Texte ≥ 13 px, cibles ≥ 48 px. */
 .chantiers-v2.ch-suivi {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* Relecture 2, T2-1 (GRAVE) — `#root` est une rangée flex bloquée à la hauteur de
+     l'écran : étirée par elle, la page écrasait la carte du haut au lieu de défiler.
+     Elle prend la hauteur de son contenu, et le document défile. */
+  align-self: flex-start;
   /* toute la largeur du téléphone même quand le contenu est court (page de panne) */
   width: 100%;
   max-width: 430px;
@@ -19,11 +23,21 @@
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
+/* ACHT1406 écart 1 — dans l'aperçu « Ce que voit le client » (dialogue de la
+   fiche), la page prend la hauteur de son contenu : pas de vide sous le pied. */
+.chantiers-v2.ch-apercu .chantiers-v2.ch-suivi { min-height: 0; }
+/* PC4-07 — un seul fond : celui de la page couvre aussi les côtés d'un écran large (ombre
+   pleine, coupée en haut et en bas, sans défilement horizontal) ; jamais dans l'aperçu. */
+.chantiers-v2.ch-suivi { box-shadow: 0 0 0 100vmax var(--ch-fond); clip-path: inset(0 -100vmax); }
+.chantiers-v2.ch-apercu .chantiers-v2.ch-suivi { box-shadow: none; clip-path: none; }
+/* … et aucun bloc ne rétrécit pour tenir dans l'écran */
+.chantiers-v2.ch-suivi > * { flex-shrink: 0; }
 .chantiers-v2 .ch-suivi__entete {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 44px;
+  gap: 8px;
+  min-height: 44px;
   margin-bottom: -10px;
   padding: 0 4px;
 }
@@ -38,7 +52,7 @@
 .chantiers-v2 .ch-suivi__une {
   position: relative;
   overflow: hidden;
-  padding: 16px 18px 18px;
+  padding: 16px 18px;
   border-radius: var(--ch-rayon-carte);
   background:
     radial-gradient(circle at 96% 0%, color-mix(in srgb, var(--ch-or) 34%, transparent) 0,
@@ -55,7 +69,8 @@
   font: 600 26px/1.12 var(--ch-police-titre);
   letter-spacing: -0.02em;
 }
-.chantiers-v2 .ch-suivi__date { color: color-mix(in srgb, var(--ch-or) 60%, var(--ch-navy-texte)); }
+/* la date passe ENTIÈRE à la ligne suivante, jamais coupée après le jour */
+.chantiers-v2 .ch-suivi__date { display: inline-block; color: color-mix(in srgb, var(--ch-or) 60%, var(--ch-navy-texte)); }
 .chantiers-v2 .ch-suivi__detail {
   margin: 6px 0 0;
   font-size: 14px;
@@ -63,6 +78,72 @@
   color: color-mix(in srgb, var(--ch-navy-texte) 88%, var(--ch-navy));
 }
 .chantiers-v2 .ch-suivi__detail > span { display: block; }
+
+/* ACHT1902 — la réponse en un geste (maquette : bouton or de 52 px, lien
+   souligné « Proposer une autre date » sur deux lignes) */
+.chantiers-v2 .ch-suivi__reponse { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.chantiers-v2 .ch-suivi__reponse-etat,
+.chantiers-v2 .ch-suivi__reponse-refus { margin: 0; font-size: 14px; line-height: 19px; }
+.chantiers-v2 .ch-suivi__reponse-etat { font-weight: 600; }
+.chantiers-v2 .ch-suivi__reponse-refus {
+  padding: 8px 10px;
+  border-radius: var(--ch-rayon-puce);
+  background: var(--ch-refus);
+  color: var(--ch-refus-texte);
+}
+.chantiers-v2 .ch-suivi__gestes { display: flex; align-items: center; gap: 14px; }
+.chantiers-v2 .ch-suivi__confirmer {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ch-or);
+  color: var(--ch-action-texte);
+  font: 700 16px 'Hanken Grotesk', system-ui, sans-serif;
+  box-shadow: var(--ch-action-ombre);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chantiers-v2 .ch-suivi__autre {
+  flex: none;
+  /* juste la largeur de « Proposer une » : le reste va au bouton or */
+  width: min-content;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 13px/17px 'Hanken Grotesk', system-ui, sans-serif;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.chantiers-v2 .ch-suivi__autre > span { white-space: nowrap; }
+/* PC3-14 — date confirmée : le lien seul garde 48 px au doigt ; son air est repris sur les
+   marges pour que la carte garde la hauteur de la maquette */
+.chantiers-v2 .ch-suivi__gestes > .ch-suivi__autre:only-child { width: auto; min-height: 48px; margin: -10px 0 -13px; }
+.chantiers-v2 .ch-suivi__confirmer:disabled,
+.chantiers-v2 .ch-suivi__autre:disabled { cursor: default; opacity: 0.6; }
+.chantiers-v2 .ch-suivi__proposer { display: flex; flex-direction: column; gap: 10px; }
+.chantiers-v2 .ch-suivi__proposer-champ { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+.chantiers-v2 .ch-suivi__proposer-champ > input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 52px;
+  padding: 0 12px;
+  border: 1px solid var(--ch-filet-fort);
+  border-radius: 14px;
+  background: var(--ch-surface);
+  color: var(--ch-texte-1);
+  font: 600 16px 'Hanken Grotesk', system-ui, sans-serif;
+}
 
 /* Cartes posées */
 .chantiers-v2 .ch-suivi__carte {
@@ -146,6 +227,38 @@
   font-weight: 600;
 }
 
+/* Dernières nouvelles (ACHT1406, ACHT1903) : date, phrase, vignettes de 44 px */
+.chantiers-v2 .ch-suivi__nouvelles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chantiers-v2 .ch-suivi__nouvelle { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+.chantiers-v2 .ch-suivi__nouvelle-date { flex: none; width: 48px; font-size: 13px; font-weight: 600; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-suivi__nouvelle-texte { flex: 1; min-width: 0; font-size: 13px; line-height: 18px; }
+.chantiers-v2 .ch-suivi__vignette {
+  flex: none;
+  display: block;
+  overflow: hidden;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--ch-fond);
+}
+.chantiers-v2 .ch-suivi__vignette > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.chantiers-v2 .ch-suivi__filet { height: 1px; margin: 9px 0; background: var(--ch-filet); }
+.chantiers-v2 .ch-suivi__carte > .ch-suivi__garanties {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px 0 0;
+  color: var(--ch-texte-3);
+}
+.chantiers-v2 .ch-suivi__garanties > svg { flex: none; margin-top: 1px; }
+
 /* Vos documents */
 .chantiers-v2 .ch-suivi__documents { margin: 2px 0 0; padding: 0; list-style: none; }
 .chantiers-v2 .ch-suivi__documents > li + li { border-top: 1px solid var(--ch-filet); }
@@ -168,12 +281,10 @@
   background: var(--ch-fond);
 }
 .chantiers-v2 .ch-suivi__doc-nom { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
-.chantiers-v2 .ch-suivi__ouvrir {
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+/* ACHT1406 — l'action d'un document : couleur de lien de la maquette, sans
+   soulignement au repos. Le mot reste « Ouvrir » : le lien servi ouvre une page
+   (compte rendu), il ne télécharge pas un fichier. */
+.chantiers-v2 .ch-suivi__ouvrir { font-size: 13px; font-weight: 600; color: var(--ch-lien); }
 .chantiers-v2 .ch-suivi__vide { color: var(--ch-texte-3); }
 
 /* Bas : une personne à qui parler */
@@ -184,9 +295,9 @@
   align-items: flex-start;
   gap: 8px;
   box-sizing: border-box;
-  /* fin-ecrans T2-1 — la bande garde sa hauteur (68 px) et se pose EN BAS de
-     l'écran (margin-top: auto) : plus de bande blanche étirée sous le contenu
-     sur une page courte ; sur une page longue elle reste collée en bas */
+  /* Relecture 1 — le pied est EN BAS de l'écran (maquette : 776 à 844) : la marge
+     automatique l'y pose sur une page courte, sticky l'y garde sur une page
+     longue. Il garde sa hauteur (68 px). */
   flex: none;
   min-height: 68px;
   margin: auto -16px 0;
@@ -230,6 +341,29 @@
 }
 @media (hover: hover) {
   .chantiers-v2 .ch-suivi__reessayer:hover { background: color-mix(in srgb, var(--ch-navy) 88%, var(--ch-surface)); }
-  .chantiers-v2 .ch-suivi__document:hover .ch-suivi__ouvrir { text-decoration-thickness: 2px; }
+  .chantiers-v2 .ch-suivi__document:hover .ch-suivi__ouvrir { text-decoration: underline; text-underline-offset: 3px; }
   .chantiers-v2 .ch-suivi__appel:hover { background: var(--ch-surface-2); }
+}
+/* Relecture 3, PC3-04 — page publique du compte rendu : lignes « nom … valeur », lien-bouton */
+.chantiers-v2 .ch-suivi__lignes { margin: 4px 0 0; padding: 0; list-style: none; }
+.chantiers-v2 .ch-suivi__lignes > li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; line-height: 19px; }
+.chantiers-v2 .ch-suivi__lignes > li + li { border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-suivi__lignes > li > span { min-width: 0; overflow-wrap: anywhere; }
+.chantiers-v2 .ch-suivi__lignes b { flex: none; font-weight: 600; }
+.chantiers-v2 a.ch-suivi__confirmer { flex: none; text-decoration: none; }
+/* Relecture 2, T2-5 — téléphones étroits : le bouton et le pied restent sur leurs lignes */
+@media (max-width: 379px) {
+  .chantiers-v2 .ch-suivi__confirmer { gap: 6px; padding: 0 6px; }
+  .chantiers-v2 .ch-suivi__appel { gap: 5px; padding: 0 9px; }
+}
+@media (max-width: 349px) {
+  .chantiers-v2 .ch-suivi__entete { align-items: baseline; padding-top: 12px; }
+  .chantiers-v2 .ch-suivi__marque { font-size: 14px; letter-spacing: 0.06em; }
+  .chantiers-v2 .ch-suivi__titre { font-size: 24px; }
+  /* le bouton prend la ligne, « Proposer une autre date » passe dessous */
+  .chantiers-v2 .ch-suivi__gestes { flex-direction: column; align-items: stretch; gap: 4px; }
+  .chantiers-v2 .ch-suivi__confirmer { flex: none; }
+  .chantiers-v2 .ch-suivi__autre { width: auto; min-height: 44px; text-align: center; }
+  /* pictogramme au-dessus du mot : la place revient au nom */
+  .chantiers-v2 .ch-suivi__appel { flex-direction: column; justify-content: center; gap: 1px; font-size: 13px; line-height: 16px; }
 }

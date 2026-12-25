@@ -28,6 +28,7 @@ from core.champs_stricts import (
     MOTIF_SANS_NUL, BooleenStrict, ChaineStricte, DateStricte, EntierStrict,
     date_ou_400)
 from core.conflit_etat import ConflitEtat
+from core.texte_libre import EcritureSansMentionMixin
 
 from ..signature_validation import (
     SignatureDataUrl,
@@ -44,8 +45,11 @@ JSON_AND_UPLOAD_PARSERS = [JSONParser, MultiPartParser, FormParser]
 JSON_ET_MULTIPART_PARSERS = [JSONParser, MultiPartParser]
 
 
-class JsonOnlyMixin:
-    """D2 — JSON seulement (les actions d'upload surchargent ``parser_classes``)."""
+class JsonOnlyMixin(EcritureSansMentionMixin):
+    """D2 — JSON seulement (les actions d'upload surchargent ``parser_classes``).
+
+    Porte aussi LE point de passage « aucun montant visible sans le droit »
+    (``core.texte_libre``) : toute vue de l'app le reçoit par ce mixin."""
     parser_classes = [JSONParser]
 
 

@@ -114,7 +114,7 @@ class ApprobationBCFViewSet(oa.JsonOnlyMixin, TenantMixin, viewsets.ReadOnlyMode
         if palier == PALIER_ADMIN and not user.is_admin_role:
             return Response(
                 {'detail': "Ce montant dépasse le seuil : seul un "
-                           "Administrateur peut approuver ce BCF."},
+                           "Administrateur peut approuver ce BCF.", 'code': 'droit_manquant'},
                 status=status.HTTP_403_FORBIDDEN)
         # ACHT55 — palier « responsable » : le code fin `achats_commander`
         # (repli légacy pour les comptes sans rôle fin), plus `is_responsable`
@@ -123,7 +123,7 @@ class ApprobationBCFViewSet(oa.JsonOnlyMixin, TenantMixin, viewsets.ReadOnlyMode
                 user, 'achats_commander'):
             return Response(
                 {'detail': "Approbation réservée aux Responsables/"
-                           "Administrateurs."},
+                           "Administrateurs.", 'code': 'droit_manquant'},
                 status=status.HTTP_403_FORBIDDEN)
 
         approbation, _ = ApprobationBCF.objects.update_or_create(

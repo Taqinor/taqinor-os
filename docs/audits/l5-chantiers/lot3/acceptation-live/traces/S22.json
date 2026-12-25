@@ -1,0 +1,93 @@
+{
+ "profil": "rev_technicien",
+ "parcours": "S22",
+ "debut": "2026-12-25T02:37:23.807Z",
+ "connexion_ms": 2809,
+ "gestes": [
+  {
+   "nom": "avant : panneaux et nettoyage",
+   "vu": {
+    "panneaux": "25 déc. | Aujourd'hui | rempli par l'appli | 97 | panneaux posés | 7 | photos | 1 h 18 | sur site | ",
+    "appareils": "11 · 6 cochés aujourd'hui | Au total : 97 sur 222 appareils relevés | Chantier nettoyé, ph",
+    "nettoyage": "| Chantier nettoyé, photo prise | Pour le clien",
+    "json": {
+     "pp": 97,
+     "net": true,
+     "jour": 97,
+     "total": 97
+    },
+    "series_api": 97,
+    "statut": "sur_site"
+   },
+   "ms": 8304,
+   "url": "/ma-journee/fin-de-journee/4",
+   "texte": "Fin de journée | Usine Atlas Plast · jour 2 sur 4 | Ven. 25 déc. | Aujourd'hui | rempli par l'appli | 97 | panneaux posés | 7 | photos | 1 h 18 | sur site | Check-list : 6 sur 11 · 6 cochés aujourd'hui | Au total : 97 sur 222 appareils relevés | Chantier nettoyé, photo prise | Pour le client | 3 sur 3 choisies | Choisissez 3 photos. Le bureau les relit avant de les montrer au client. | 1 | Chantier | Voir les 2 autres | Un mot pour demain | Dicter | Tout est envoyé. | Terminer la journée | Le client verra les photos relues par le bureau.",
+   "dh": [],
+   "capture": "S22-01-avant-panneaux-et-nettoyage.png",
+   "reponses_api_lues": 13,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "TERMINER LA JOURNÉE",
+   "vu": {
+    "a": "clic",
+    "dialogue": "Terminer la journée ? | Votre retour au dépôt est noté et votre position n’est plus relevée. | Annuler | Terminer",
+    "confirmer": "clic",
+    "bouton": "Journée terminée | Journée ter",
+    "suspens": null,
+    "avis": []
+   },
+   "ms": 7968,
+   "url": "/ma-journee/fin-de-journee/4",
+   "texte": "Fin de journée | Usine Atlas Plast · jour 2 sur 4 | Ven. 25 déc. | Aujourd'hui | rempli par l'appli | 97 | panneaux posés | 7 | photos | Check-list : 6 sur 11 · 6 cochés aujourd'hui | Au total : 97 sur 222 appareils relevés | Chantier nettoyé, photo prise | Pour le client | 3 sur 3 choisies | Choisissez 3 photos. Le bureau les relit avant de les montrer au client. | 1 | Chantier | Voir les 2 autres | Un mot pour demain | Aucun mot laissé pour demain. | Tout est envoyé. | Journée terminée | Journée terminée, envoyée. L’intervention reste ouverte.",
+   "dh": [],
+   "capture": "S22-02-TERMINER-LA-JOURNÉE.png",
+   "reponses_api_lues": 4,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/installations/interventions/4/retour/ 200 {}"
+   ]
+  },
+  {
+   "nom": "ma journée après",
+   "vu": {
+    "terminee": " envoyé | Usine Atlas Plast | : journée terminée | Prochaine intervention | Omar Tazi | Ca",
+    "continuer": false,
+    "statut": "sur_site",
+    "finie": "2026-12-25T02:37:33.331725+00:00",
+    "json": {
+     "pp": 97,
+     "net": true
+    }
+   },
+   "ms": 7713,
+   "url": "/ma-journee",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Bonjour Hamza | Données gardées de 09:30 | , vendredi 25 décembre | Tout est envoyé | Usine Atlas Plast | : journée terminée | Prochaine intervention | Omar Tazi | Casablanca · pose | Check-list du jour | 0 / 8 | Itinéraire | Appeler le client | À faire sur ce chantier | Photos du jour | 0 | prise | Check-list | 8 | points restants | Numéros de série | 0 | sur 17 | Ensuite | Demain : indisponible pour l’instant | Il me manque du matériel | Commencer le chantier | Ma journée | Mes chantiers | Plus",
+   "dh": [],
+   "capture": "S22-03-ma-journée-après.png",
+   "reponses_api_lues": 22,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "sur le toit après",
+   "vu": {
+    "fin": "Fin de journée\n09:30\nJournée terminée, retour au dépôt noté",
+    "bilan": 1,
+    "courante": null
+   },
+   "ms": 9077,
+   "url": "/ma-journee/sur-le-toit/4",
+   "texte": "Usine Atlas Plast | Pose · jour 2 sur 4 | Tout est envoyé | Journée terminée | Arrivée | 08:12 | Arrivée déclarée, sans position | 2 | Sécurité | non signée | EPI portés et 11 autres | 3 | Pose et photos | 0 sur 6 demandées | Photos demandées, check-list, numéros de série | Fin de journée | 09:30 | Journée terminée, retour au dépôt noté | 5 | Signature du client | à venir | Le dernier jour seulement | Tout est gardé sur le téléphone, même sans réseau. | Voir le bilan du jour",
+   "dh": [],
+   "capture": "S22-04-sur-le-toit-après.png",
+   "reponses_api_lues": 8,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [],
+ "fin": "2026-12-25T02:37:57.118Z"
+}

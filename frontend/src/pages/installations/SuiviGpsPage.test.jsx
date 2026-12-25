@@ -73,7 +73,7 @@ const inst = vi.hoisted(() => ({
 }))
 vi.mock('../../api/installationsApi', () => ({ default: inst }))
 const crm = vi.hoisted(() => ({
-  getAssignableUsers: vi.fn(() => Promise.resolve({ data: [{ id: 10, username: 'ahmed' }] })),
+  getAssignableUsers: vi.fn(),
 }))
 vi.mock('../../api/crmApi', () => ({ default: crm }))
 // Leaflet n'est pas rendu en test (jsdom sans canvas de tuiles) : la carte est
@@ -86,7 +86,7 @@ vi.mock('../../components/MapView', () => ({
 import SuiviGpsPage from './SuiviGpsPage'
 import { mockMatchMedia } from '../../test/matchMedia'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
-import { reponseContrat } from '../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
 // ADRG148 — rendu sous un store `auth` (le crochet `useCanListAssignableUsers`
 // lit le store) ; par défaut un responsable portant un code crm.
@@ -96,6 +96,7 @@ const STORE_RESPONSABLE_CRM = {
 const monter = (auth = STORE_RESPONSABLE_CRM) => renderAvecAuth(<SuiviGpsPage />, auth)
 
 beforeEach(() => {
+  crm.getAssignableUsers.mockResolvedValue({ data: exempleContrat('crm', 'assignable_users', 'exemple_homonymes') })
   inst.getPresenceIntervention.mockResolvedValue(
     reponseContrat('installations', 'intervention_presence'))
 })
@@ -140,7 +141,7 @@ describe('SuiviGpsPage (WIR113)', () => {
     await screen.findByTestId('consentement-1')
     await user.click(screen.getByRole('button', { name: /Enregistrer un consentement/i }))
     const select = await screen.findByLabelText('Technicien')
-    await user.selectOptions(select, '10')
+    await user.selectOptions(select, '12')
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/i }))
     expect(inst.createGpsConsentement).not.toHaveBeenCalled()
     expect(screen.getByRole('alert').textContent).toMatch(/accord explicite/i)
@@ -151,11 +152,11 @@ describe('SuiviGpsPage (WIR113)', () => {
     monter()
     await screen.findByTestId('consentement-1')
     await user.click(screen.getByRole('button', { name: /Enregistrer un consentement/i }))
-    await user.selectOptions(await screen.findByLabelText('Technicien'), '10')
+    await user.selectOptions(await screen.findByLabelText('Technicien'), '12')
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/i }))
     await waitFor(() => expect(inst.createGpsConsentement).toHaveBeenCalledWith(
-      expect.objectContaining({ technicien: 10 })))
+      expect.objectContaining({ technicien: 12 })))
   })
 
   it('charge la carte live et les alertes de géofence sur leurs onglets', async () => {
@@ -226,13 +227,13 @@ describe('SuiviGpsPage (WIR113)', () => {
     monter()
     await screen.findByTestId('consentement-1')
     await user.click(screen.getByRole('button', { name: /Enregistrer un consentement/i }))
-    await user.selectOptions(await screen.findByLabelText('Technicien'), '10')
+    await user.selectOptions(await screen.findByLabelText('Technicien'), '12')
     await user.type(screen.getByLabelText(/récépissé de la déclaration CNDP/i), 'D-123/2026')
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/i }))
     await waitFor(() => expect(inst.createGpsConsentement).toHaveBeenCalledWith(
       expect.objectContaining({
-        technicien: 10, notice_version: 'v2', recepisse_cndp: 'D-123/2026',
+        technicien: 12, notice_version: 'v2', recepisse_cndp: 'D-123/2026',
       })))
   })
 
@@ -281,9 +282,9 @@ describe('SuiviGpsPage (WIR113)', () => {
       expect(ages.textContent).toContain('ahmed · il y a 3 min')
       expect(screen.getByText(/plus de 15 min/)).toBeInTheDocument()
 
-      await user.selectOptions(screen.getByLabelText('Tracé du technicien'), '10')
+      await user.selectOptions(screen.getByLabelText('Tracé du technicien'), '12')
       await waitFor(() => expect(inst.getPositionsTechniciens).toHaveBeenCalledWith(
-        expect.objectContaining({ technicien: '10', date: expect.any(String) })))
+        expect.objectContaining({ technicien: '12', date: expect.any(String) })))
       expect((await screen.findByTestId('trace-compte')).textContent).toContain('2 relevé(s)')
     } finally {
       inst.getCarteLivePositions.mockResolvedValue({ data: [] })
@@ -312,5 +313,18 @@ describe('SuiviGpsPage (WIR113)', () => {
     expect(ligne.textContent).toContain('6 h 44')
     expect(ligne.textContent).toContain('positions GPS')
     expect(ligne.textContent).toContain('CH-2026-012')
+  })
+
+  it('ACHT1503 — les deux choix du technicien montrent son nom, jamais son identifiant', async () => {
+    const user = userEvent.setup()
+    monter()
+    await user.click(await screen.findByRole('button', { name: /Enregistrer un consentement/ }))
+    const lire = (liste) => [...liste.options].slice(1).map((o) => o.textContent)
+    const noms = ['Youssef Technicien', 'Youssef Ouazzani']
+    expect(lire(await screen.findByLabelText('Technicien'))).toEqual(noms)
+    await user.click(screen.getByRole('button', { name: '✕' }))
+    await user.click(screen.getByRole('tab', { name: /Carte live/i }))
+    expect(lire(await screen.findByLabelText('Tracé du technicien'))).toEqual(noms)
+    expect(document.body.textContent).not.toMatch(/demo_|rev_/)
   })
 })

@@ -147,21 +147,46 @@ export const formatDateFR = (iso) => {
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('fr-FR')
 }
 
-// Relecture B1 — la charge du bouton « Mettre à jour » de la fiche. La
-// description n'est envoyée que si elle a CHANGÉ, et jamais null : un ancien
-// ticket sans description s'enregistre sans elle ; vider une description
-// existante reste refusé par le serveur. `instructions` (WIR233, TextField
-// blank=True) n'est jamais nullifiée.
+/** Les champs éditables de la fiche, tels que le ticket servi les porte. */
+export const champsDeLaFiche = (ticket) => ({
+  statut: ticket.statut ?? 'nouveau',
+  type: ticket.type ?? 'correctif',
+  priorite: ticket.priorite ?? 'normale',
+  description: ticket.description ?? '',
+  sous_garantie: ticket.sous_garantie ?? 'a_determiner',
+  equipement: ticket.equipement ?? '',
+  technicien_responsable: ticket.technicien_responsable ?? '',
+  // WIR233 — instructions D'INTERVENTION, distinctes de `description` (motif
+  // signalé) et du chatter (notes).
+  instructions: ticket.instructions ?? '',
+  // ASAV54 — cause / remède de la panne (XSAV14).
+  cause: ticket.cause ? String(ticket.cause) : '',
+  remede: ticket.remede ? String(ticket.remede) : '',
+})
+
+const memeValeur = (a, b) => String(a ?? '') === String(b ?? '')
+
+/** Après relecture du ticket : un champ non touché prend la valeur relue. */
+export const champsRelus = (fields, avant, apres) => Object.fromEntries(
+  Object.entries(fields).map(([k, v]) => [k, memeValeur(v, avant[k]) && k in apres ? apres[k] : v]))
+
+const TEXTES_FICHE = ['description', 'instructions'] // jamais null (blank=True côté serveur)
+
+/**
+ * La charge du bouton « Mettre à jour » : SEULEMENT les champs qui diffèrent du
+ * ticket chargé. Un texte servi masqué (montant réservé au bureau) et renvoyé tel
+ * quel était refusé par le serveur, et tout l'enregistrement avec lui. Le statut
+ * passe par son action dédiée.
+ */
 export function chargeFicheTicket(fields, current) {
-  const ouNull = (v) => (v === '' ? null : v)
-  const data = {
-    type: fields.type, priorite: fields.priorite, sous_garantie: fields.sous_garantie,
-    equipement: ouNull(fields.equipement), technicien_responsable: ouNull(fields.technicien_responsable),
-    instructions: fields.instructions ?? '',
-    cause: fields.cause === '' ? null : Number(fields.cause),
-    remede: fields.remede === '' ? null : Number(fields.remede),
+  const chargees = champsDeLaFiche(current)
+  const data = {}
+  for (const k of Object.keys(chargees)) {
+    if (k === 'statut' || memeValeur(fields[k], chargees[k])) continue
+    if (TEXTES_FICHE.includes(k)) data[k] = fields[k] ?? ''
+    else if (fields[k] === '') data[k] = null
+    else data[k] = ['cause', 'remede'].includes(k) ? Number(fields[k]) : fields[k]
   }
-  if ((fields.description ?? '') !== (current.description ?? '')) data.description = fields.description ?? ''
   return data
 }
 

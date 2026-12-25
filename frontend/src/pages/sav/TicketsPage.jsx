@@ -96,7 +96,8 @@ import {
   parseBulkResult, ticketSlaEcheance, ticketSlaTri,
 } from './ticketsLogique'
 import { TicketCalendarView } from './TicketCalendarView'
-import { BandeauListePasAJour, BoutonExportExcel, ChampTypeTicket, CollapsibleSection, ErreurChargement, OptionsEquipement, SqueletteListe, ScannerQrPleinEcran, SupprimerTicketDirecteur } from './SavCommun'
+import useChampsFiche from './useChampsFiche'
+import { AvisMontantReserve, BandeauListePasAJour, BoutonExportExcel, ChampTypeTicket, CollapsibleSection, ErreurChargement, OptionsEquipement, SqueletteListe, ScannerQrPleinEcran, SupprimerTicketDirecteur, TicketsReserves } from './SavCommun'
 import { useServerSavedViews } from '../../features/uxviews/useServerSavedViews'
 import ViewsManagerPopover from '../../features/uxviews/ViewsManagerPopover'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
@@ -282,28 +283,13 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       (!latest || iv.date_realisee > latest.date_realisee ? iv : latest), null)
   }, [current.interventions])
 
-  const initialFields = useMemo(() => ({
-    statut: current.statut ?? 'nouveau',
-    type: current.type ?? 'correctif',
-    priorite: current.priorite ?? 'normale',
-    description: current.description ?? '',
-    sous_garantie: current.sous_garantie ?? 'a_determiner',
-    equipement: current.equipement ?? '',
-    technicien_responsable: current.technicien_responsable ?? '',
-    // WIR233 — distinct de `description` (motif signalé) et du chatter
-    // (notes) : instructions D'INTERVENTION, éditables.
-    instructions: current.instructions ?? '',
-    // ASAV54 — cause / remède de la panne (XSAV14), saisissables à la fiche.
-    cause: current.cause ? String(current.cause) : '',
-    remede: current.remede ? String(current.remede) : '',
-  }), [current])
+  const { initialFields, fields, set, remettreReserves } = useChampsFiche(current)
 
   // ASAV54 — référentiels cause / remède + assistant de résolution/clôture.
   const [causes, setCauses] = useState([])
   const [remedes, setRemedes] = useState([])
   const [clotureCible, setClotureCible] = useState(null)
-  const [fields, setFields] = useState(initialFields)
-  const set = (k, v) => setFields((f) => ({ ...f, [k]: v }))
+  const [enregistree, setEnregistree] = useState(null) // réponse du dernier enregistrement (`champs_ignores`)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
   // ACSV60 — clôture d'un ticket facturable non facturé : forçage motivé.
@@ -529,13 +515,17 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     setSaving(true)
     setSaveError(null)
     setForcerSansFacture(false)
+    setEnregistree(null)
     let champsEnregistres = false
     try {
-      // Relecture B1 — les champs d'abord (description seulement si changée,
-      // `chargeFicheTicket`), l'action de statut ensuite : un refus des champs
-      // ne change PAS le statut. ASAV14 — date_resolution posée par le serveur.
-      setCurrent(await dispatch(updateTicket({ id, data: chargeFicheTicket(fields, current) })).unwrap())
+      // Relecture B1 — les champs CHANGÉS d'abord (`chargeFicheTicket`), l'action de
+      // statut ensuite : un refus des champs ne change PAS le statut. ASAV14 —
+      // date_resolution posée par le serveur.
+      const servi = await dispatch(updateTicket({ id, data: chargeFicheTicket(fields, current) })).unwrap()
+      setCurrent(servi)
       champsEnregistres = true
+      remettreReserves(servi)
+      setEnregistree(servi)
       const action = fields.statut && fields.statut !== current.statut ? STATUT_ACTION[fields.statut] : null
       const r = action ? await action(id) : null
       if (r?.data) setCurrent(r.data)
@@ -933,6 +923,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
                 />
                 <HelpTip label="Confidentialité de la dictée">{DICTATION_PRIVACY_FR}</HelpTip>
               </div>
+              <AvisMontantReserve reponse={enregistree} champ="description" />
             </FormField>
           </FormSection>
 
@@ -1341,6 +1332,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
           <FormField label="Instructions d'intervention" htmlFor="ticket-instructions">
             <Textarea id="ticket-instructions" rows={4} value={fields.instructions}
                       onChange={(e) => set('instructions', e.target.value)} />
+            <AvisMontantReserve reponse={enregistree} champ="instructions" />
           </FormField>
         </CollapsibleSection>
 
@@ -1587,7 +1579,7 @@ export default function TicketsPage() {
   // APAR54 — libellés de statuts réglés dans Paramètres › Statuts.
   useStatutConfig('sav')
   const dispatch = useDispatch()
-  const { items, loading, error } = useSelector((s) => s.tickets)
+  const { items, loading, error, refuse } = useSelector((s) => s.tickets)
   const [filters, setFilters] = useState(EMPTY_TICKET_FILTERS)
   const [selected, setSelected] = useState(null)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -1599,7 +1591,7 @@ export default function TicketsPage() {
   const { createView: createTicketView } = useServerSavedViews(TP_ECRAN)
   // PACT174 — l'assistant ne propose « Partagée à l'équipe » qu'aux rôles qui
   // ont réellement ce droit (SavedViewViewSet répond 403 sinon).
-  const peutPartagerVue = useIsAdminOrResponsable(), peutGerer = useDroitMetier('sav_gerer'), peutReassigner = useDroitMetier('sav_reassign'), peutLireChantiersListe = useDroitMetier('installation_voir') // ADRG22 ; T4-U2-016
+  const peutPartagerVue = useIsAdminOrResponsable(), peutLire = useDroitMetier('sav_voir'), peutGerer = useDroitMetier('sav_gerer'), peutReassigner = useDroitMetier('sav_reassign'), peutLireChantiersListe = useDroitMetier('installation_voir') // ADRG22 ; T4-U2-016
   const saveCurrentTicketView = () => {
     const name = window.prompt('Nom de la vue enregistrée :')
     const trimmed = (name || '').trim()
@@ -1911,7 +1903,7 @@ export default function TicketsPage() {
     { id: 'technicien_nom', header: 'Technicien', width: 140, accessor: (r) => r.technicien_nom ?? '—' },
   ], [])
 
-  return (
+  return refuse && !peutLire ? <TicketsReserves /> : ( // P49-03 — un refus de droit n'est pas une panne
     <TooltipProvider delayDuration={200}>
       <div ref={racineRef} className="ui-root flex flex-col gap-5 p-1">
         <header className="flex flex-wrap items-end justify-between gap-3">

@@ -11,7 +11,8 @@ ce qui manque, l'acheter, voir ce qui arrive ») :
       (manque net de l'ENVOYÉ seulement, brouillon à part, reçu) ;
   (b) `serie_attendue` : faux pour un câble, vrai pour un panneau ;
   (c) `commander-besoin` : un BCF PAR FOURNISSEUR, surcharges honorées,
-      chantier « Signé » → « Matériel commandé », second appel = 409 ;
+      second appel = 409 ; ACHT1908 : le chantier « Signé » ne passe à
+      « Matériel commandé » que si un bon du chantier est ENVOYÉ ;
   (d) gate matériel : un BCF brouillon ne lève pas le manque, un envoyé oui ;
   (e) isolation société : chantier d'une autre société → 404 ;
   (f) préparation F5 : un produit commandé (BCF envoyé) n'est plus
@@ -37,6 +38,9 @@ from apps.installations import field_services
 from apps.installations.models import (
     DemandeAchat, DemandeAchatLigne, Installation, Intervention,
     StockReservation,
+)
+from apps.installations.regles_etape import (
+    RAISON_BON_AU_BROUILLON, bon_envoye_existe,
 )
 from apps.installations.services import (
     _gate_check_materiel, consume_reservations, seed_stages,
@@ -251,6 +255,45 @@ class ApprovisionnementEndpointTests(ApproBase):
 
 
 class CommanderBesoinTests(ApproBase):
+    def test_prestation_ni_commandee_ni_bloquante_ni_a_preparer(self):
+        """ROUGE sans la correction : deux prestations à stock nul (rôle déclaré
+        dans une catégorie matérielle, nom seul) étaient en manque, bloquaient
+        la pose, revenaient dans « sans fournisseur » et figuraient dans la
+        liste de préparation du terrain."""
+        accessoires = Categorie.objects.create(
+            company=self.company, nom='Accessoires', type_equipement='accessoire')
+        prestations = [Produit.objects.create(
+            company=self.company, nom=nom, sku=f'PRS-{nom[:3]}', quantite_stock=0,
+            prix_vente=Decimal('500'), **champs) for nom, champs in (
+                ('Forfait chantier', {'categorie': accessoires,
+                                      'role_devis': 'installation'}),
+                ('Transport', {}))]
+        services = [{'produit_id': p.id, 'designation': p.nom, 'quantite': 1.0}
+                    for p in prestations]
+        panneau, _batterie, cable = self.chantier.bom
+        self.chantier.bom = [cable, *services]
+        self.chantier.save(update_fields=['bom'])
+        r = self.api.get(f'{BASE}/{self.chantier.id}/approvisionnement/')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual([li['produit_id'] for li in r.data['lignes']], [self.cable.id])
+        self.assertEqual(r.data['resume']['nb_manques'], 0)
+        self.assertIsNone(_gate_check_materiel(self.chantier))
+        intervention = Intervention.objects.create(
+            company=self.company, installation=self.chantier, type_intervention='pose',
+            date_prevue=date.today() + timedelta(days=1))
+        preparation = field_services.ensure_preparation(intervention)
+        self.assertEqual([li.produit_id for li in preparation.materiel.all()],
+                         [self.cable.id])
+        # Un vrai manque : lui seul est commandé.
+        self.chantier.bom = [panneau, cable, *services]
+        self.chantier.save(update_fields=['bom'])
+        r = self.api.post(f'{BASE}/{self.chantier.id}/commander-besoin/',
+                          {}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual([li['produit'] for b in r.data['bons_commande']
+                          for li in b['lignes']], [self.panneau.id])
+        self.assertEqual(r.data['sans_fournisseur'], [])
+
     def test_un_bcf_par_fournisseur_et_avance_statut(self):
         r = self.api.post(f'{BASE}/{self.chantier.id}/commander-besoin/',
                           {}, format='json')
@@ -271,18 +314,64 @@ class CommanderBesoinTests(ApproBase):
             self.assertEqual(b['chantier_origine'], self.chantier.id)
             self.assertEqual(b['chantier_origine_reference'], 'CH-APPRO-1')
         self.assertEqual(r.data['sans_fournisseur'], [])
+        # ACHT1908 (D-CHL5-17) — des bons au BROUILLON ne font plus avancer
+        # le chantier : il reste « Signé » et la réponse dit pourquoi.
         self.chantier.refresh_from_db()
-        self.assertEqual(self.chantier.statut,
-                         Installation.Statut.MATERIEL_COMMANDE)
-        self.assertEqual(r.data['statut_chantier'],
-                         Installation.Statut.MATERIEL_COMMANDE)
-        self.assertIsNone(r.data['statut_raison'])
+        self.assertEqual(self.chantier.statut, Installation.Statut.SIGNE)
+        self.assertEqual(r.data['statut_chantier'], Installation.Statut.SIGNE)
+        self.assertEqual(r.data['statut_raison'], RAISON_BON_AU_BROUILLON)
+        self.assertIsNone(self.chantier.date_materiel_commande)
         # Idempotent : les brouillons couvrent déjà tout → 409, rien de neuf.
         r2 = self.api.post(f'{BASE}/{self.chantier.id}/commander-besoin/',
                            {}, format='json')
         self.assertEqual(r2.status_code, 409, r2.content)
         self.assertEqual(BonCommandeFournisseur.objects.filter(
             company=self.company, chantier_origine=self.chantier).count(), 2)
+
+    def test_acht1908_bon_envoye_fait_avancer_brouillon_non(self):
+        """ACHT1908 (D-CHL5-17) — ROUGE AVANT : le chantier passait à
+        « Matériel commandé » dès le brouillon. Un bon ENVOYÉ du chantier
+        existe (panneaux) : commander le reste (batterie, brouillon) fait
+        alors avancer ; un bon ANNULÉ ne compte pas."""
+        annule = self._bcf(self.four_a, BonCommandeFournisseur.Statut.ANNULE,
+                           [(self.panneau, 10, 0)])
+        self.assertFalse(bon_envoye_existe(self.chantier))
+        annule.delete()
+        self._bcf(self.four_a, BonCommandeFournisseur.Statut.ENVOYE,
+                  [(self.panneau, 10, 0)])
+        self.assertTrue(bon_envoye_existe(self.chantier))
+        r = self.api.post(f'{BASE}/{self.chantier.id}/commander-besoin/',
+                          {}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual([b['statut'] for b in r.data['bons_commande']],
+                         ['brouillon'])
+        self.assertEqual(r.data['statut_chantier'],
+                         Installation.Statut.MATERIEL_COMMANDE)
+        self.assertIsNone(r.data['statut_raison'])
+        self.chantier.refresh_from_db()
+        self.assertEqual(self.chantier.statut,
+                         Installation.Statut.MATERIEL_COMMANDE)
+
+    def test_acht1908_deux_fournisseurs_un_seul_bon_envoye_fait_avancer(self):
+        """D-CHL5-17 — « UN bon de commande envoyé » : deux fournisseurs, le
+        seul bon du fournisseur A est envoyé (la batterie du fournisseur B
+        manque encore) → « Matériel commandé ». ROUGE AVANT : le chantier
+        restait « Signé » (« 1 article encore en manque. »), sans message."""
+        r = self.api.post(f'{BASE}/{self.chantier.id}/commander-besoin/',
+                          {}, format='json')
+        self.assertEqual(r.data['statut_chantier'], Installation.Statut.SIGNE)
+        bons = {b['fournisseur']: b['id'] for b in r.data['bons_commande']}
+        self.assertEqual(len(bons), 2)
+        url = '/api/django/stock/bons-commande-fournisseur/{}/envoyer/'
+        self.assertEqual(
+            self.api.post(url.format(bons[self.four_a.id])).status_code, 200)
+        self.chantier.refresh_from_db()
+        self.assertEqual(self.chantier.statut,
+                         Installation.Statut.MATERIEL_COMMANDE)
+        self.assertIsNotNone(self.chantier.date_materiel_commande)
+        self.assertEqual(BonCommandeFournisseur.objects.get(
+            pk=bons[self.four_b.id]).statut,
+            BonCommandeFournisseur.Statut.BROUILLON)
 
     def test_surcharge_fournisseur_et_sous_ensemble(self):
         r = self.api.post(

@@ -1,15 +1,20 @@
-import { normalizePhoneE164 } from '../../../lib/format'
+import { useState } from 'react'
+import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
+import PiedContact, { Icone } from './PiedContact'
 
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844).
    Composant de PRÉSENTATION pur : `suivi` = réponse du contrat
    chantier_suivi_client.json (clé `suivi_client` de la page publique à jeton,
    ou GET chantiers/<id>/suivi-client/ pour l'aperçu interne). Aucun appel
    réseau. Rien que la liste blanche du contrat : les étapes avec les mots du
-   client tels que servis, aucun prix, aucun identifiant. Décisions attendues :
-   confirmation de la date (ACHT1902) → aucun bouton « Je confirme » ; nouvelles
-   et photos (ACHT1903) → zone omise. `children` : bloc libre de la page hôte
-   (ex. l'intervention du jour sur la page publique), rendu sous les étapes. */
+   client tels que servis, aucun prix, aucun identifiant.
+   ACHT1902 (D-CHL5-3) — `pose.confirmation_client` servi : le client confirme sa
+   date de pose ou en propose une autre. Le composant n'appelle pas le réseau :
+   la page hôte passe `onRepondre(corps)` (rend le nouvel état servi) ; sans lui
+   (aperçu interne), les gestes sont montrés mais inertes.
+   `children` : bloc libre d'une page hôte, rendu sous les étapes (la page
+   publique n'en pose plus : ACHT1406 écart 2). */
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre',
@@ -37,6 +42,8 @@ function heure(hhmm) {
   if (!m) return null
   return `${Number(m[1])}${NB}h${m[2] === '00' ? '' : `${NB}${m[2]}`}`
 }
+// Relecture 2, T2-4 — « entre 9 h et 10 h » ne se coupe jamais en fin de ligne.
+const plage = (debut, fin) => `entre${NB}${debut}${NB}et${NB}${fin}`
 // fid-tel-2 — un « prénom » qui est un rôle (« Responsable », « Admin »…) n'est
 // pas une personne : le pied retombe sur le nom de l'installateur.
 const ROLES = new Set(['responsable', 'admin', 'administrateur', 'administratrice', 'commercial', 'commerciale',
@@ -44,32 +51,107 @@ const ROLES = new Set(['responsable', 'admin', 'administrateur', 'administratric
   'conseiller', 'conseillère', 'utilisateur', 'utilisatrice', 'support', 'equipe', 'équipe'])
 const estPrenom = (p) => typeof p === 'string' && p.trim() !== '' && !ROLES.has(p.trim().toLowerCase())
 
+// ACHT1406 écart 3 / ACHT1501 — `salutation_client` = { civilite, prenom, nom, appel }
+// (entete_chantier.salutation_client) : « M. Bennani », à défaut le prénom. Rejeu C12
+// tient : un nom de famille seul (ni civilité ni prénom) → « Bonjour » seul, et
+// `client_nom` n'est jamais lu pour saluer.
+// Relecture 3, PC3-07 — le « prénom » d'une société est le début de sa raison sociale
+// (« Hôtel », « Ferme »…) et le contrat ne sert pas le type du client : ces mots ne
+// sont jamais salués, la page dit « Bonjour, » seul.
+const SOCIETES = new Set(['hotel', 'usine', 'ferme', 'cooperative', 'societe', 'ste', 'sarl', 'sa', 'entreprise', 'ets',
+  'etablissement', 'etablissements', 'groupe', 'domaine', 'ecole', 'clinique', 'pharmacie', 'boulangerie', 'restaurant',
+  'cafe', 'riad', 'villa', 'residence', 'syndic', 'association', 'atelier', 'station', 'garage', 'centre', 'complexe',
+  // PC6-02 — noms de lieu
+  'maison', 'immeuble', 'appartement', 'bureau', 'bureaux', 'magasin', 'dar', 'palais', 'mosquee', 'hammam', 'lotissement',
+  'chantier', 'depot', 'hangar'])
+const estSociete = (p) => SOCIETES.has(p.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[\s.'’-]/)[0])
+function appelClient(salutation) {
+  const texte = (v) => (typeof v === 'string' ? v.trim() : '')
+  if (!texte(salutation?.civilite) && !texte(salutation?.prenom)) return null
+  if (!texte(salutation.civilite) && estSociete(texte(salutation.prenom))) return null
+  return texte(salutation.appel) || null
+}
+
 // fid-tel-2 — l'intervention du lien (racine de la page publique) porte sa
 // fenêtre d'arrivée : dite quand la pose ne la sert pas déjà. Rien sans heure.
+// ACHT1406 écart 5 — une arrivée « prévue » un jour déjà passé n'est jamais dite
+// (le lien vit jusqu'au lendemain de la date prévue) : la ligne est omise.
+function isoLocal(decalageJours = 0) {
+  const n = new Date()
+  n.setDate(n.getDate() + decalageJours)
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`
+}
+const aujourdhuiIso = () => isoLocal(0)
+// Relecture 3, PC3-09 — ce qui est déjà arrivé ne porte jamais un jour futur : date tue.
+const datePassee = (iso) => (lireDate(iso) && iso.slice(0, 10) <= aujourdhuiIso() ? iso : null)
+// PC3-10 — le jour même, une fois l'heure de fin du créneau passée, le créneau n'est
+// plus annoncé : « ce matin », « cet après-midi », sinon « aujourd'hui ». `null` avant.
+function momentAttendu(jourIso, debut, fin) {
+  const n = new Date()
+  const hhmm = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
+  if (!heure(fin) || (jourIso || '').slice(0, 10) !== aujourdhuiIso() || hhmm < fin.slice(0, 5)) return null
+  if (n.getHours() < 12) return 'ce matin'
+  return (debut || fin) >= '12' && n.getHours() < 18 ? 'cet après-midi' : "aujourd'hui"
+}
 function ligneFenetre(intervention) {
   const debut = heure(intervention?.fenetre_debut)
-  if (!debut) return null
+  const prevue = /^\d{4}-\d{2}-\d{2}/.exec(intervention?.date_prevue || '')
+  if (prevue && prevue[0] < aujourdhuiIso()) return null
+  if (!debut) {
+    // PC4-04 — passage prévu sans heure saisie (un contrôle, par exemple) : le jour seul.
+    if (!prevue) return null
+    return `Passage prévu ${prevue[0] === aujourdhuiIso() ? "aujourd'hui" : dateLongue(prevue[0])}.`
+  }
   const fin = heure(intervention?.fenetre_fin)
+  const moment = momentAttendu(intervention?.date_prevue, intervention.fenetre_debut, intervention.fenetre_fin)
+  if (moment) return `L'équipe est attendue ${moment}.`
   const jour = dateLongue(intervention?.date_prevue)
   const quand = jour ? ` ${jour},` : ''
-  return fin ? `Arrivée prévue${quand} entre ${debut} et ${fin}.` : `Arrivée prévue${quand} à partir de ${debut}.`
+  return fin ? `Arrivée prévue${quand} ${plage(debut, fin)}.` : `Arrivée prévue${quand} à partir de ${debut}.`
+}
+// Distance à la française (« 4,2 km ») ; rien sans valeur servie.
+function lignesArrivee(arrivee, enRoute) {
+  if (!arrivee) return []
+  const km = arrivee.distance_km != null ? `${formatNumber(arrivee.distance_km, { maxDecimals: 1 })}${NB}km` : null
+  return [
+    !enRoute && arrivee.eta_minutes != null ? `Arrivée estimée dans environ ${arrivee.eta_minutes} minutes.` : null,
+    km ? `Votre équipe est à environ ${km}.` : null,
+  ].filter(Boolean)
 }
 const enLettres = (n) => (n >= 0 && n <= 10 ? NOMBRES[n] : String(n))
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const entierPositif = (n) => Number.isInteger(n) && n > 0
 
+// Relecture 1 — durée de la pose : celle servie, sinon le nombre de jours du premier au
+// dernier jour servis, compris. Un dimanche au milieu rend ce compte douteux : rien n'est dit.
+function dureeDePose(pose) {
+  // PC4-03 — pose commencée : les jours de travail servis (`jour.total`), jamais l'interruption comptée.
+  if (pose?.commencee) return pose.jour?.total ?? null
+  if (entierPositif(pose?.duree_jours)) return pose.duree_jours
+  const a = lireDate(pose?.date_debut)
+  const b = lireDate(pose?.date_fin)
+  if (!a || !b) return null
+  const debut = Date.UTC(a.a, a.m - 1, a.j)
+  const jours = Math.round((Date.UTC(b.a, b.m - 1, b.j) - debut) / 86400000) + 1
+  if (jours < 1 || new Date(debut).getUTCDay() + jours > 7) return null
+  return jours
+}
+
 function lignesEquipe(pose, equipe) {
-  const chef = equipe?.chef_prenom
+  // prénom absent, vide ou qui n'est pas une personne (un rôle) → « Notre équipe »
+  const chef = estPrenom(equipe?.chef_prenom) ? equipe.chef_prenom.trim() : null
   const debut = heure(pose?.fenetre_debut)
   const fin = heure(pose?.fenetre_fin)
-  const qui = chef ? `L'équipe de ${chef}` : "L'équipe"
+  const qui = chef ? `L'équipe de ${chef}` : 'Notre équipe'
+  const moment = momentAttendu(pose?.date_debut, pose?.fenetre_debut, pose?.fenetre_fin)
   let arrivee = null
-  if (debut && fin) arrivee = `${qui} arrive entre ${debut} et ${fin}.`
+  if (moment) arrivee = `${qui} est attendue ${moment}.`
+  else if (debut && fin) arrivee = `${qui} arrive ${plage(debut, fin)}.`
   else if (debut) arrivee = `${qui} arrive à partir de ${debut}.`
-  else if (chef) arrivee = `${qui} s'occupe de votre pose.`
+  else if (equipe) arrivee = `${qui} s'occupe de votre pose.`
   const n = equipe?.effectif
   const personnes = entierPositif(n) ? (n === 1 ? 'Une personne' : `${majuscule(enLettres(n))} personnes`) : null
-  const d = pose?.duree_jours
+  const d = lireDate(pose?.date_debut) ? dureeDePose(pose) : null // sans date, « pendant deux jours » ne dit rien
   const duree = entierPositif(d) ? (d === 1 ? 'une journée' : `${enLettres(d)} jours`) : null
   let combien = null
   if (personnes && duree) combien = `${personnes}, pendant ${duree}.`
@@ -93,57 +175,310 @@ function Puce({ etat }) {
   return <span className="ch-suivi__puce" data-etat="a_venir" role="img" aria-label="à venir"><span /></span>
 }
 
-const Icone = ({ d }) => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={d} /></svg>
-)
+/* ACHT1406 / ACHT1903 — « Dernières nouvelles » (clé `nouvelles`, au plus 8 lignes
+   servies, de la plus récente à la plus ancienne). Une ligne `etape` porte les
+   mots du serveur ; une ligne `photo` est une photo choisie par le technicien ET
+   relue par le bureau (D-CHL5-4), servie par un jeton propre à la photo. Les
+   photos d'un même jour tiennent sur UNE ligne, comme la maquette. Rien n'est
+   inventé : sans ligne servie, le bloc n'existe pas. */
+const urlSure = (u) => (typeof u === 'string' && (/^\/(?!\/)/.test(u) || /^https:\/\//.test(u)) ? u : null)
+function lignesNouvelles(nouvelles) {
+  const lignes = []
+  for (const n of Array.isArray(nouvelles) ? nouvelles : []) {
+    const texte = typeof n?.texte === 'string' ? n.texte.trim() : ''
+    const photo = n?.type === 'photo' ? urlSure(n.photo_url) : null
+    if (n?.type === 'photo' && !photo) continue
+    if (!texte && !photo) continue
+    const avant = lignes[lignes.length - 1]
+    const date = datePassee(n.date)
+    if (photo && avant?.photos.length > 0 && avant.date === date) { avant.photos.push(photo); continue }
+    lignes.push({ date, texte, photos: photo ? [photo] : [] })
+  }
+  // PC6-01 — sans une seule nouvelle datée (ni photo), le bloc n'existe pas
+  if (!lignes.some((l) => l.date || l.photos.length > 0)) return []
+  return lignes.map((l) => (l.photos.length > 1 && l.texte === 'Photo de votre chantier'
+    ? { ...l, texte: 'Photos de votre chantier' } : l))
+}
 
-/* fin-ecrans T2-5 — `arrivee` (facultatif) : l'équipe du jour est EN ROUTE.
-   La carte du haut le dit d'abord ; les minutes ne viennent que du serveur
-   (`eta_minutes`), jamais d'une estimation de la page. */
+/* ACHT1406 — ligne des garanties : seulement celles RÉELLEMENT saisies sur le
+   chantier (clé `garanties`, libellé du serveur + durée) ; liste vide = ligne omise. */
+function dureeEnMots(mois) {
+  if (!entierPositif(mois)) return null
+  if (mois % 12 !== 0) return `${mois}${NB}mois`
+  return mois === 12 ? `1${NB}an` : `${mois / 12}${NB}ans`
+}
+function ligneGaranties(garanties) {
+  const morceaux = (Array.isArray(garanties) ? garanties : [])
+    .map((g) => (typeof g?.libelle === 'string' && g.libelle.trim() && dureeEnMots(g.duree_mois)
+      ? `${g.libelle.trim()}${NB}: ${dureeEnMots(g.duree_mois)}` : null))
+    .filter(Boolean)
+  return morceaux.length > 0 ? morceaux.join(' · ') : null
+}
+
+/* ACHT1902 — la réponse du client à sa date de pose. États servis :
+   a_confirmer / confirmee / autre_date_proposee (rien à confirmer = `null`, le
+   bloc n'existe pas). Le serveur écrit tout : la confirmation, ou la tâche du
+   responsable quand une autre date est proposée (le planning ne bouge pas).
+   Un refus est dit avec les mots du serveur quand il en donne. */
+const ETATS_CONFIRMATION = new Set(['a_confirmer', 'confirmee', 'autre_date_proposee'])
+const DELAI_MAX_JOURS = 180
+
+function motsDuRefus(e) {
+  const statut = e?.response?.status
+  const corps = e?.response?.data
+  if (!statut) return "Aucune réponse reçue. Vérifiez votre connexion internet, puis réessayez."
+  if (statut >= 500) return 'Un souci de notre côté, réessayez dans un instant.'
+  if (statut === 404) return "Ce lien n'est plus valide. Répondez au message qui vous l'a transmis pour en recevoir un nouveau."
+  if (statut === 429) return "Trop d'essais à la suite. Réessayez dans une minute."
+  if (typeof corps?.detail === 'string' && corps.detail.trim()) return corps.detail
+  const champ = corps && typeof corps === 'object'
+    ? Object.values(corps).map((v) => (Array.isArray(v) ? v[0] : v)).find((v) => typeof v === 'string' && v.trim())
+    : null
+  if (champ) return champ
+  return statut === 409
+    ? "Cette date n'est plus à confirmer. Rechargez la page."
+    : "Votre réponse n'a pas pu être enregistrée. Rechargez la page et réessayez."
+}
+
+function ConfirmationDate({ confirmation, onRepondre }) {
+  const [reponse, setReponse] = useState(null)
+  const [ouvert, setOuvert] = useState(false)
+  const [proposee, setProposee] = useState('')
+  const [envoi, setEnvoi] = useState(false)
+  const [refus, setRefus] = useState(null)
+  const c = reponse && ETATS_CONFIRMATION.has(reponse.etat) ? reponse : confirmation
+  const inerte = typeof onRepondre !== 'function'
+  const jourPose = dateLongue(c.date)
+
+  const envoyer = async (corps) => {
+    if (inerte || envoi) return
+    setEnvoi(true)
+    setRefus(null)
+    try {
+      const suite = await onRepondre(corps)
+      if (suite && ETATS_CONFIRMATION.has(suite.etat)) { setReponse(suite); setOuvert(false); setProposee('') }
+    } catch (e) {
+      setRefus(motsDuRefus(e))
+    } finally {
+      setEnvoi(false)
+    }
+  }
+  const proposer = (ev) => {
+    ev.preventDefault()
+    if (!proposee) { setRefus('Choisissez le jour qui vous conviendrait.'); return }
+    if (proposee === c.date) { setRefus('Choisissez un jour différent de la date prévue.'); return }
+    envoyer({ reponse: 'autre_date', date: c.date, date_proposee: proposee })
+  }
+
+  let etat = null
+  if (c.etat === 'confirmee') {
+    etat = c.canal === 'telephone' ? 'Date confirmée avec vous par téléphone.' : 'Vous avez confirmé cette date. Merci.'
+  } else if (c.etat === 'autre_date_proposee') {
+    const jour = dateLongue(c.date_proposee)
+    etat = `${jour ? `Vous avez proposé ${jour}. ` : ''}Votre demande est transmise à la personne qui suit votre dossier.`
+      + ` Tant qu'une nouvelle date n'est pas fixée avec vous, la pose reste prévue${jourPose ? ` ${jourPose}` : ''}.`
+  }
+
+  return (
+    <div className="ch-suivi__reponse" data-etat={c.etat}>
+      {etat && <p className="ch-suivi__reponse-etat" role="status">{etat}</p>}
+      {ouvert ? (
+        <form className="ch-suivi__proposer" onSubmit={proposer} noValidate>
+          <label className="ch-suivi__proposer-champ">
+            <span>Quel jour vous conviendrait ?</span>
+            <input type="date" value={proposee} min={isoLocal(1)} max={isoLocal(DELAI_MAX_JOURS)}
+              onChange={(ev) => { setProposee(ev.target.value); setRefus(null) }} />
+          </label>
+          <div className="ch-suivi__gestes">
+            <button type="submit" className="ch-suivi__confirmer" disabled={envoi}>
+              {envoi ? 'Envoi…' : 'Envoyer cette date'}
+            </button>
+            <button type="button" className="ch-suivi__autre" disabled={envoi}
+              onClick={() => { setOuvert(false); setRefus(null) }}>Annuler</button>
+          </div>
+        </form>
+      ) : (
+        <div className="ch-suivi__gestes">
+          {c.etat !== 'confirmee' && (
+            <button type="button" className="ch-suivi__confirmer" disabled={inerte || envoi}
+              onClick={() => envoyer({ reponse: 'confirmer', date: c.date })}>
+              <Icone taille={18} trait={2.4} d="M20 6L9 17l-5-5" />
+              {envoi ? 'Envoi…' : c.etat === 'autre_date_proposee' ? 'Garder la date prévue' : 'Confirmer cette date'}
+            </button>
+          )}
+          <button type="button" className="ch-suivi__autre" disabled={inerte || envoi}
+            onClick={() => { setOuvert(true); setRefus(null) }}>
+            <span>Proposer une</span> <span>autre date</span>
+          </button>
+        </div>
+      )}
+      {refus && <p className="ch-suivi__reponse-refus" role="alert">{refus}</p>}
+    </div>
+  )
+}
+
+/* Relecture 3, PC3-05 — le titre dit la MÊME étape que « Vous êtes ici » (même clé) :
+   avant l'étape « Pose planifiée », la date de pose est une ligne, plus le titre. */
+const Fort = ({ children }) => <span className="ch-suivi__date">{children}</span>
+function titreDeLEtape(etape, datePose, passee) {
+  switch (etape?.cle) {
+    case 'signe': return <>Votre devis est <Fort>signé</Fort></>
+    case 'materiel_commande':
+      return <>Votre matériel est <Fort>{etape.libelle === 'Matériel reçu' ? 'reçu' : 'commandé'}</Fort></>
+    case 'planifie':
+      return datePose
+        ? <>Votre pose {passee ? 'était' : 'est'} prévue <Fort>{datePose}</Fort></>
+        : <>Votre pose est <Fort>planifiée</Fort></>
+    case 'en_cours': return 'Votre pose est en cours'
+    default: return etape?.libelle ? <>Votre installation : <Fort>{etape.libelle}</Fort></> : 'Votre installation solaire'
+  }
+}
+/* PC4-01 — dès l'étape « Pose », son jour est `pose.date_debut` (date servie, celle de la
+   fiche) : la date portée par l'étape peut être celle du changement de statut, elle n'est lue
+   ni dans la liste ni dans les nouvelles. Une étape d'AVANT datée après ce jour a le même
+   défaut : sa date est tue. Une nouvelle d'étape restée sans date n'est pas montrée. */
+const ETAPE_DE_LA_NOUVELLE = {
+  'Votre devis est signé.': 'signe',
+  'Votre matériel est commandé.': 'materiel_commande',
+  'Votre matériel est reçu.': 'materiel_commande',
+  'La pose a commencé.': 'en_cours',
+}
+function avecLeJourDeLaPose(etapes, nouvelles, pose) {
+  const rangPose = etapes.findIndex((e) => e.cle === 'en_cours')
+  if (rangPose < 0 || etapes[rangPose].etat === 'a_venir') return { etapes, nouvelles }
+  const servi = datePassee(pose?.date_debut)?.slice(0, 10) ?? null
+  // PC8-01 — sans début RÉEL, `date_debut` n'est que la date prévue et le serveur ne date pas
+  // l'étape : rien n'est dit. Il la tait aussi quand une étape d'avant est datée après ce jour.
+  const reel = etapes[rangPose].date || pose?.commencee
+    || etapes.slice(0, rangPose).some((e) => (e.date || '').slice(0, 10) > (servi ?? '9'))
+  const jour = reel ? servi : null
+  const dater = (cle, date) => {
+    if (cle === 'en_cours') return jour
+    const i = etapes.findIndex((e) => e.cle === cle)
+    return jour && i >= 0 && i < rangPose && (date || '').slice(0, 10) > jour ? null : date
+  }
+  return {
+    etapes: etapes.map((e) => ({ ...e, date: dater(e.cle, e.date) })),
+    nouvelles: nouvelles
+      .map((n) => (n?.type === 'etape' ? { ...n, date: dater(ETAPE_DE_LA_NOUVELLE[n.texte], n.date) } : n))
+      .filter((n) => n?.type !== 'etape' || n.date)
+      .sort((a, b) => (b?.date || '').localeCompare(a?.date || '')),
+  }
+}
+/* PC5-02, PC5-04 — le retour de l'équipe est `pose.prochain_jour`, valeur du CHANTIER servie à
+   tous ses liens et à l'aperçu de la fiche ; jamais la date de l'intervention du lien ouvert. */
+const jourFutur = (iso) => (lireDate(iso) && iso.slice(0, 10) > aujourdhuiIso() ? iso.slice(0, 10) : null)
+function retourDeLEquipe(pose) {
+  const jour = pose?.commencee ? jourFutur(pose.prochain_jour) : null
+  // PC7-02 — la fin prévue reste dite ; tombant ce même jour, elle tient dans la même phrase.
+  const dernier = jour && jourFutur(pose.date_fin) === jour ? ', dernier jour prévu de la pose' : ''
+  return jour ? `Votre équipe revient ${dateLongue(jour)}${dernier}.` : null
+}
+/* PC4-02 — pose commencée : le jour en cours sur le total, son premier jour, puis la suite. */
+function lignesDePoseEnCours(pose, datePose, retour) {
+  if (!pose?.commencee) return datePose ? [`Date de votre pose${NB}: ${datePose}.`] : []
+  const { n, total } = pose.jour || {}
+  const fin = jourFutur(pose.date_fin)
+  return [
+    entierPositif(n) && entierPositif(total) && total > 1 && n <= total ? `Aujourd'hui, jour ${n} sur ${total}.` : null,
+    datePose ? `Pose commencée ${datePose}.` : null,
+    retour,
+    fin && !(retour && fin === jourFutur(pose.prochain_jour)) ? `Fin de la pose prévue ${dateLongue(fin)}.` : null,
+  ].filter(Boolean)
+}
+/* PC3-06 — hors pose, la carte dit la date de l'étape si elle est servie, et l'étape suivante. */
+function lignesDeLEtape(etapes, rang, datePose) {
+  const etape = etapes[rang - 1]
+  if (!etape) return []
+  const suivante = etapes[rang]
+  const date = rang > 4 ? dateLongue(etape.date) : null
+  return [
+    date ? `${etape.libelle}${NB}: ${date}.` : null,
+    rang > 4 && !suivante ? 'Toutes les étapes sont faites.' : null,
+    suivante && (rang > 4 || (rang < 3 && !datePose)) ? `Étape suivante${NB}: ${suivante.libelle}.` : null,
+    rang < 4 && !datePose ? `Date de votre pose${NB}: à fixer avec vous.` : null,
+  ].filter(Boolean)
+}
+
+/* fin-ecrans T2-5 — `arrivee` (facultatif) : { en_route, eta_minutes, distance_km }
+   de l'intervention du jour. En route (défaut quand `en_route` n'est pas dit), la
+   carte du haut le dit d'abord ; minutes et distance ne viennent que du serveur,
+   jamais d'une estimation de la page. ACHT1406 écart 2 : ces lignes vivaient dans
+   un bloc « Votre intervention » ajouté, avec le nom d'un compte : bloc retiré. */
 /* fid-tel-2 — `intervention` (facultatif) : { date_prevue, fenetre_debut,
    fenetre_fin } de l'intervention du lien, servis à la racine de la page publique. */
-export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, intervention = null }) {
+export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, intervention = null,
+  onRepondre = null }) {
   const s = suivi || {}
-  const etapes = Array.isArray(s.etapes) ? s.etapes : []
+  const { etapes, nouvelles: servies } = avecLeJourDeLaPose(Array.isArray(s.etapes) ? s.etapes : [],
+    Array.isArray(s.nouvelles) ? s.nouvelles : [], s.pose)
   const documents = Array.isArray(s.documents) ? s.documents : []
+  const nouvelles = lignesNouvelles(servies)
+  const garanties = ligneGaranties(s.garanties)
   const idx = etapes.findIndex((e) => e.etat === 'en_cours')
-  const rang = Number.isInteger(s.etape_courante) ? s.etape_courante : idx >= 0 ? idx + 1 : null
-  const courante = idx >= 0 ? etapes[idx] : rang ? etapes[rang - 1] : null
+  // PC3-05 — une seule clé : l'étape marquée « Vous êtes ici », à défaut le rang servi.
+  const rang = idx >= 0 ? idx + 1 : Number.isInteger(s.etape_courante) ? s.etape_courante : null
+  const courante = rang ? etapes[rang - 1] : null
   const datePose = dateLongue(s.pose?.date_debut)
   const avantPose = rang != null && rang <= 4
+  const appel = appelClient(s.salutation_client)
   const Titre = `h${niveauTitre}`
   const Sous = `h${Math.min(niveauTitre + 1, 6)}`
   // ACHT1406 — onglet nommé sur la page publique seulement (niveau 1) ; l'aperçu
   // interne (niveau 3, fiche) laisse l'onglet de l'ERP tel quel. Marque = nom servi.
-  // Phrase « Nous vous écrivons à chaque étape… » et ligne des garanties de la
-  // maquette OMISES : aucun envoi WhatsApp automatique ni avis de date changée
-  // n'existe (services.py::_notifier_client_jalon_atteint), aucune garantie servie.
+  // Phrase « Nous vous écrivons à chaque étape… » de la maquette OMISE (D-CHL5-24,
+  // Reda 23/12/2026) : aucun envoi automatique ni avis de date changée n'existe.
   useDocumentTitle(niveauTitre === 1
     ? `Suivi de votre installation${s.societe?.nom ? ` · ${s.societe.nom}` : ''}` : null)
 
+  const enRoute = !!arrivee && arrivee.en_route !== false
+  const surPlace = !enRoute && s.pose?.equipe_sur_place === true
+  // ACHT1519 — `pose.a_venir` faux : le premier jour prévu est passé et le chantier n'en est
+  // pas à la pose. Jamais « est prévue » ni une heure. « À fixer » n'est dit que si le DERNIER
+  // jour prévu est passé aussi (une pose de deux jours peut être en cours).
+  const passee = rang != null && rang < 4 && !!datePose && s.pose?.a_venir === false
+  const finPassee = !(lireDate(s.pose?.date_fin) && s.pose.date_fin.slice(0, 10) >= aujourdhuiIso())
   let titre
-  if (arrivee) {
+  if (enRoute) {
     titre = arrivee.eta_minutes != null
       ? `Votre équipe arrive, dans environ ${arrivee.eta_minutes} minutes`
       : 'Votre équipe est en route'
-  } else if (rang === 4) titre = 'Votre pose est en cours'
-  else if (avantPose && datePose) titre = <>Votre pose est prévue <span className="ch-suivi__date">{datePose}</span></>
-  else if (avantPose) titre = <>Date de votre pose : <span className="ch-suivi__date">à fixer</span></>
-  else if (courante?.libelle) titre = <>Votre installation : <span className="ch-suivi__date">{courante.libelle}</span></>
-  else titre = 'Votre installation solaire'
+  } else titre = titreDeLEtape(courante, datePose, passee)
   // Rejeu N3 — l'étape est celle du statut ; une arrivée du jour ajoute seulement
   // cette ligne, et la date de pose reste dite jusqu'à la fin de la pose.
-  const surPlace = !arrivee && s.pose?.equipe_sur_place === true
+  // PC4-04 — le passage du lien est déjà dit par l'heure de la pose, le retour de l'équipe, le
+  // jour de pose en cours, « en route », ou parce que c'est le jour même de la pose.
+  const retour = rang === 4 ? retourDeLEquipe(s.pose) : null
+  const jourDuLien = (intervention?.date_prevue || '').slice(0, 10)
+  // Pose commencée : un lien daté jusqu'à la fin de pose est un jour de cette pose, déjà dite.
+  const finDePose = (rang === 4 && s.pose?.commencee && s.pose.date_fin) || s.pose?.date_debut || ''
+  const jourDejaDit = enRoute || (rang === 4 && !!s.pose?.jour && jourDuLien === aujourdhuiIso())
+    || (avantPose && !!jourDuLien && (jourDuLien === finDePose.slice(0, 10)
+      || (rang === 4 && !!s.pose?.commencee && jourDuLien <= finDePose.slice(0, 10))))
+  const dejaDit = (avantPose && !!heure(s.pose?.fenetre_debut))
+    || (jourDejaDit && !heure(intervention?.fenetre_debut))
   const lignes = [
+    ...lignesArrivee(arrivee, enRoute),
     surPlace ? "Votre équipe est sur place aujourd'hui." : null,
-    rang === 4 && datePose ? `Date de votre pose : ${datePose}.` : null,
-    ...(avantPose ? lignesEquipe(s.pose, s.equipe) : []),
-    !surPlace && !(avantPose && heure(s.pose?.fenetre_debut)) ? ligneFenetre(intervention) : null,
+    rang < 3 && datePose ? `Votre pose ${passee ? 'était' : 'est'} prévue ${datePose}.` : null,
+    ...(enRoute || surPlace ? [] : lignesDeLEtape(etapes, rang, datePose)),
+    ...(rang === 4 ? lignesDePoseEnCours(s.pose, datePose, retour) : []),
+    passee && !enRoute && !surPlace && finPassee ? 'La nouvelle date est à fixer avec vous.' : null,
+    ...(avantPose && !passee ? lignesEquipe(s.pose, s.equipe) : []),
+    !surPlace && !passee && !dejaDit ? ligneFenetre(intervention) : null,
   ].filter(Boolean)
 
-  const e164 = normalizePhoneE164(s.societe?.telephone)
+  // ACHT1902 — la question n'est posée que si le serveur la sert, avant la pose,
+  // et jamais par-dessus « votre équipe arrive » ou « est sur place ».
+  const confirmation = rang != null && rang < 4 && !enRoute && !surPlace && !passee
+    && ETATS_CONFIRMATION.has(s.pose?.confirmation_client?.etat)
+    ? s.pose.confirmation_client : null
+
   const prenom = estPrenom(s.conseiller?.prenom) ? s.conseiller.prenom.trim() : null
+  // ACHT1406 écart 4 / ACHT1502 — quand le pied nomme le conseiller, WhatsApp et
+  // Appeler vont à SON numéro s'il est servi (`conseiller.telephone`, forme publiée
+  // par entete_chantier.conseiller_du_chantier) ; sinon le numéro de la société.
+  const e164 = (prenom ? normalizePhoneE164(s.conseiller?.telephone) : null) || normalizePhoneE164(s.societe?.telephone)
   const nomContact = prenom ? `${prenom},` : s.societe?.nom || null
   const roleContact = prenom ? 'suit votre dossier' : 'votre installateur'
 
@@ -160,12 +495,13 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
           <circle cx="172" cy="24" r="86" fill="none" stroke="currentColor" strokeOpacity="0.08" />
         </svg>
         <div className="ch-suivi__une-corps">
-          {/* Rejeu C12 — `client_nom` est un nom de famille et aucune civilité n'est
-              servie : « Bonjour, Tazi » sonnait faux, M./Mme serait inventé → « Bonjour ». */}
-          <span className="ch-suivi__bonjour">Bonjour</span>
+          <span className="ch-suivi__bonjour">{appel ? `Bonjour ${appel}` : 'Bonjour,'}</span>
           <Titre className="ch-suivi__titre">{titre}</Titre>
           {lignes.length > 0 && (
             <p className="ch-suivi__detail">{lignes.map((l) => <span key={l}>{l}</span>)}</p>
+          )}
+          {confirmation && (
+            <ConfirmationDate key={confirmation.date} confirmation={confirmation} onRepondre={onRepondre} />
           )}
         </div>
       </section>
@@ -179,14 +515,15 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         </div>
         <ol className="ch-suivi__etapes">
           {etapes.map((e) => {
-            const date = e.etat === 'fait' ? dateCourte(e.date) : null
+            const date = e.etat === 'fait' ? dateCourte(datePassee(e.date)) : null
             return (
               <li key={e.cle} className="ch-suivi__etape" data-etat={e.etat}
                 aria-current={e.etat === 'en_cours' ? 'step' : undefined}>
                 <Puce etat={e.etat} />
                 <span className="ch-suivi__libelle">
                   {e.libelle}
-                  {date && <span className="ch-suivi__quand"> · {date}</span>}
+                  {/* PC3-12 — « Matériel reçu le 15 déc. » */}
+                  {date && <span className="ch-suivi__quand">{e.libelle === 'Matériel reçu' ? ' le ' : ' · '}{date}</span>}
                 </span>
                 {e.etat === 'en_cours' && <span className="ch-suivi__ici">Vous êtes ici</span>}
               </li>
@@ -197,7 +534,27 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
 
       {children}
 
-      <section className="ch-suivi__carte" aria-label="Vos documents">
+      <section className="ch-suivi__carte" aria-label={nouvelles.length > 0 ? 'Nouvelles et documents' : 'Vos documents'}>
+        {nouvelles.length > 0 && (
+          <>
+            <Sous className="ch-suivi__h2">Dernières nouvelles</Sous>
+            <ol className="ch-suivi__nouvelles">
+              {nouvelles.map((n) => (
+                <li key={`${n.date}|${n.texte}|${n.photos[0] || ''}`} className="ch-suivi__nouvelle">
+                  {n.date && <span className="ch-suivi__nouvelle-date">{dateCourte(n.date)}</span>}
+                  <span className="ch-suivi__nouvelle-texte">{n.texte}</span>
+                  {n.photos.map((url, i) => (
+                    <a key={url} className="ch-suivi__vignette" href={url} target="_blank" rel="noopener noreferrer"
+                      aria-label={`Voir la photo${n.photos.length > 1 ? ` ${i + 1}` : ''}${dateLongue(n.date) ? ` du ${dateLongue(n.date)}` : ''}`}>
+                      <img src={url} alt="" width="44" height="44" loading="lazy" />
+                    </a>
+                  ))}
+                </li>
+              ))}
+            </ol>
+            <div className="ch-suivi__filet" aria-hidden="true" />
+          </>
+        )}
         <Sous className="ch-suivi__h2">Vos documents</Sous>
         {documents.length > 0 ? (
           <ul className="ch-suivi__documents">
@@ -205,11 +562,12 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
               <li key={doc.url}>
                 <a className="ch-suivi__document" href={doc.url} target="_blank" rel="noopener noreferrer">
                   <span className="ch-suivi__doc-picto">
-                    <Icone d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4" />
+                    <Icone taille={16} trait={1.9} d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4" />
                   </span>
                   <span className="ch-suivi__doc-nom">
                     {doc.libelle}
-                    {dateCourte(doc.date) && <span className="ch-suivi__quand"> · {dateCourte(doc.date)}</span>}
+                    {/* PC3-13 — le point médian passe à la ligne AVEC sa date */}
+                    {dateCourte(doc.date) && <span className="ch-suivi__quand"> ·{NB}{dateCourte(doc.date)}</span>}
                   </span>
                   <span className="ch-suivi__ouvrir">Ouvrir</span>
                 </a>
@@ -219,28 +577,15 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         ) : (
           <p className="ch-suivi__vide">Aucun document à consulter pour le moment.</p>
         )}
+        {garanties && (
+          <p className="ch-suivi__garanties">
+            <Icone taille={16} trait={1.9} d="M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17zM12 7.5V12l3 2" />
+            <span>{garanties}</span>
+          </p>
+        )}
       </section>
 
-      {(nomContact || e164) && (
-        <footer className="ch-suivi__contact">
-          <span className="ch-suivi__qui">
-            {nomContact && <span className="ch-suivi__qui-nom">{nomContact}</span>}
-            {nomContact && <span className="ch-suivi__qui-role">{roleContact}</span>}
-          </span>
-          {e164 && (
-            <>
-              <a className="ch-suivi__appel" href={`https://wa.me/${e164}`} target="_blank" rel="noopener noreferrer">
-                <Icone d="M4 20l1.4-4.2A8 8 0 1112 20a8 8 0 01-3.6-.9z" />
-                WhatsApp
-              </a>
-              <a className="ch-suivi__appel" href={`tel:+${e164}`}>
-                <Icone d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2" />
-                Appeler
-              </a>
-            </>
-          )}
-        </footer>
-      )}
+      <PiedContact nom={nomContact} role={roleContact} e164={e164} />
     </div>
   )
 }

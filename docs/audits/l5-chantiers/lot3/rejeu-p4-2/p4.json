@@ -1,0 +1,535 @@
+{
+ "profil": "rev_technicien",
+ "taille": "390x844",
+ "partie1": {
+  "console": [],
+  "echecs": [],
+  "ecritures": [
+   {
+    "ecran": "coche",
+    "m": "POST",
+    "url": "/api/django/installations/chantiers/73/cocher-checklist/",
+    "s": 200,
+    "corps": "{\"cle\":\"l5_09\",\"fait\":true}"
+   },
+   {
+    "ecran": "coche",
+    "m": "POST",
+    "url": "/api/django/installations/chantiers/73/cocher-checklist/",
+    "s": 200,
+    "corps": "{\"cle\":\"l5_09\",\"fait\":false}"
+   },
+   {
+    "ecran": "photo",
+    "m": "POST",
+    "url": "/api/django/installations/interventions/4/ajouter-photo/",
+    "s": 201,
+    "corps": ""
+   },
+   {
+    "ecran": "serie",
+    "m": "POST",
+    "url": "/api/django/installations/interventions/4/ajouter-serial/",
+    "s": 201,
+    "corps": "<jeton>\r\nContent-Disposition: form-data; name=\"client_op_id\"\r\n\r\n<jeton>\r\n<jeton>\r\nContent-Disposition: form-data; name=\"produit\"\r\n\r\n22789\r\n<jeton>\r\nContent-Disposition: form-data; name=\"designation\"\r\n\r\nPanneau mono 550W\r\n<jeton>\r\nContent-D"
+   },
+   {
+    "ecran": "serie",
+    "m": "POST",
+    "url": "/api/django/installations/interventions/4/supprimer-serial/",
+    "s": 204,
+    "corps": "{\"serial\":99}",
+    "n": 0
+   },
+   {
+    "ecran": "manque",
+    "m": "POST",
+    "url": "/api/django/installations/demandes-achat/",
+    "s": 201,
+    "corps": "{\"objet\":\"Besoin non prévu — intervention #4\",\"chantier\":73,\"priorite\":\"normale\",\"note\":\"Essai de relecture, à ignorer\\nDemandé depuis « Ma journée ».\"}"
+   },
+   {
+    "ecran": "manque",
+    "m": "POST",
+    "url": "/api/django/installations/demandes-achat-lignes/",
+    "s": 201,
+    "corps": "{\"demande\":30,\"designation\":\"Vis inox M8 (essai rejeu P4-2)\",\"quantite\":2}"
+   },
+   {
+    "ecran": "manque",
+    "m": "POST",
+    "url": "/api/django/installations/demandes-achat/30/soumettre/",
+    "s": 200,
+    "corps": "{}"
+   }
+  ],
+  "journal": [
+   [
+    "intervention",
+    {
+     "statut_display": "Sur site",
+     "statut_ordre": 3,
+     "statut": "sur_site",
+     "depart_depot_le": "2026-12-24T07:30:00Z",
+     "arrivee_site_le": "2026-12-24T08:12:00Z",
+     "retour_depot_le": null,
+     "signe_le": null,
+     "rdv_confirme_le": null,
+     "rappel_j1_traite_le": null,
+     "cloturee_notifiee_le": null,
+     "meteo_verifie_le": null
+    }
+   ],
+   [
+    "##",
+    "3_toit",
+    "/ma-journee/sur-le-toit/4",
+    "2 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | 2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Échelle / échafaudage stable et vérifié | Protections collectives ou harnais, et formation au travail en hauteur | Levage (nacelle, grue) : périmètre balisé | Toiture fragile (fibrociment, lanterneaux) : cheminements protégés | Plan de prévention et coactivité avec l'exploitant | Habilitation électrique du personnel (référentiel à confirmer) | Coupure et consignation coordonnées avec l'exploitant | Permis de feu en cas de point chaud | Extincteur à portée | Signé par Hamza Chef le 24/12/2026 04:53 | 3 | Pose et photos | à venir | Photos demandées, check-list, numéros de série | 4 | Fin de journée | à venir | Chantier nettoyé, photo, note pour demain ",
+    "MSG",
+    [
+     "Tout est envoyé"
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/adminops/tracker-usage/",
+    201,
+    "{\"module\":\"apps\",\"ecran\":\"/apps\"}",
+    ""
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/crm/appareils-equipe/ce-navigateur/",
+    200,
+    "{\"appareil_id\":\"\",\"navigateur\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)\"}",
+    ""
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/adminops/tracker-usage/",
+    201,
+    "{\"module\":\"ma-journee\",\"ecran\":\"/ma-journee\"}",
+    ""
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/crm/appareils-equipe/ce-navigateur/",
+    200,
+    "{\"appareil_id\":\"<jeton>\",\"navigateur\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)\"}",
+    ""
+   ],
+   [
+    "##",
+    "4_coche",
+    "/ma-journee/sur-le-toit/4",
+    "3 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | Sécurité | 12 sur 12 | EPI portés et 11 autres | 3 | Pose et photos | En cours | Photos demandées | 18 prises | 6 sur 6 | Toiture avant pose | Tableau électrique (avant) | Toiture après pose | Onduleur installé et raccordé | Tableau électrique (après) | Vue d'ensemble de l'installation | Check-list | les deux suivants | 8 / 11 | Onduleur | Tests de mise en tension | Numéros de série | 98 / 222 appareils | Scanner | 4 | Fin de journée | à venir | Chantier nettoyé, photo, note pour demain | 5 | Signature du client | à venir | Le dernier jour seulement",
+    "MSG",
+    [
+     "Tout est envoyé"
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "après rechargement",
+    "3 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | Sécurité | 12 sur 12 | EPI portés et 11 autres | 3 | Pose et photos | En cours | Photos demandées | 18 prises | 6 sur 6 | Toiture avant pose | Tableau électrique (avant) | Toiture après pose | Onduleur installé et raccordé | Tableau électrique (après) | Vue d'ensemble de l'installation | Check-list | les deux suivants | 8 / 11 | Onduleur | Tests de mise en tension | Numéros de série | 98 / 222 appareils | Scanner | 4 | Fin de journée | à venir | Chantier nettoyé, photo, note pour demain | 5 | Signature du client | à venir | Le dernier jour seulement"
+   ],
+   [
+    "##",
+    "4_decoche",
+    "/ma-journee/sur-le-toit/4",
+    "3 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | Sécurité | 12 sur 12 | EPI portés et 11 autres | 3 | Pose et photos | En cours | Photos demandées | 18 prises | 6 sur 6 | Toiture avant pose | Tableau électrique (avant) | Toiture après pose | Onduleur installé et raccordé | T",
+    "MSG",
+    [
+     "Tout est envoyé"
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "volet",
+    "Check-list Cochez chaque point fait. Un point coché par erreur se décoche ici. 64% Repérage du toit par Hamza Chef le 24/12/2026 Pose des rails par Hamza Chef le 24/12/2026 Pose des crochets par Hamza Chef le 24/12/2026 Pose des panneaux par Hamza Chef le 24/12/2026 Câblage DC par Hamza Chef le 24/12/2026 Mise à la terre par Hamza Chef le 24/12/2026 Coffret DC par Hamza Chef le 24/12/2026 Onduleur Câblage AC Tests de mise en tension Nettoyage du site"
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/installations/chantiers/73/cocher-checklist/",
+    200,
+    "{\"cle\":\"l5_09\",\"fait\":true}",
+    ""
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/installations/chantiers/73/cocher-checklist/",
+    200,
+    "{\"cle\":\"l5_09\",\"fait\":false}",
+    ""
+   ],
+   [
+    "##",
+    "5_photo",
+    "/ma-journee/sur-le-toit/4",
+    "3 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | Sécurité | 12 sur 12 | EPI portés et 11 autres | 3 | Pose et photos | En cours | Photos demandées | 19 prises | 6 sur 6 | Toiture avant pose | Tableau électrique (avant) | Toiture après pose | Onduleur installé et raccordé | Tableau électrique (après) | Vue d'ensemble de l'installation | Check-list | les deux suivants | 7 / 11 | Onduleur | Câblage AC | Numéros de série | 98 / 222 appareils | Scanner | 4 | Fin de journée | à venir | Chantier nettoyé, photo, note pour demain | 5 | Signature du client | à venir | Le dernier jour seulement",
+    "MSG",
+    [
+     "Tout est envoyé",
+     "Photo ajoutée."
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/installations/interventions/4/ajouter-photo/",
+    201,
+    "",
+    ""
+   ],
+   [
+    "##",
+    "6_serie",
+    "/ma-journee/sur-le-toit/4",
+    "3 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée dé",
+    "MSG",
+    [
+     "Tout est envoyé",
+     "N° de série enregistré."
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "volet",
+    "Numéros de série Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau. N° de série : 99/222 relevés Panneau mono 550W 98/216 Onduleur réseau 10kW 1/6 Choisissez le composant, scannez ou saisissez son numéro de série et photographiez",
+    "présent",
+    true
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/installations/interventions/4/ajouter-serial/",
+    201,
+    "<jeton>\r\nContent-Disposition: form-data; name=\"client_op_id\"\r\n\r\n<jeton>\r\n<jeton>\r\nContent-Disposition: form-data; name=\"produit\"\r\n\r\n22789\r\n<jeton>\r\nContent-Disposition: form-data; name=\"designation\"\r\n\r\nPanneau mono 550W\r\n<jeton>\r\nContent-D",
+    ""
+   ],
+   [
+    "après rechargement",
+    "Numéros de série | 99 / 222 appareils "
+   ],
+   [
+    "##",
+    "6_serie_retrait",
+    "/ma-journee/sur-le-toit/4",
+    "3 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée dé",
+    "MSG",
+    [
+     "Tout est envoyé"
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "volet2",
+    false,
+    ""
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/installations/interventions/4/supprimer-serial/",
+    204,
+    "{\"serial\":99}",
+    ""
+   ],
+   [
+    "##",
+    "7_manque_vide",
+    "/ma-journee",
+    "Bonjour Hamza | Jeudi 24 décembre | Tout est envoy",
+    "MSG",
+    [
+     "GPS à autoriser Suivi interrompu — autorisez la géolocalisation Pourquoi ?",
+     "Désignation : dites quel matériel manque."
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "##",
+    "7_manque_rempli",
+    "/ma-journee",
+    "Bonjour Hamza | Jeudi 24 décembre | Tout est envoy",
+    "MSG",
+    [
+     "GPS à autoriser Suivi interrompu — autorisez la géolocalisation Pourquoi ?",
+     "Désignation : dites quel matériel manque."
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "##",
+    "7_manque_envoye",
+    "/ma-journee",
+    "Bonjour Hamza | Jeudi 24 décembre | Tout est envoyé | Maintenant | Sur site depuis 08:12 | Usine Atlas Plast | Mohammedia · pose, jour 2 sur 4 | Check-list du jour | (7 cochés aujourd’hui) | 7 / 11 | Itinéraire | Appeler le client | À faire sur ce chantier | GPS à autoriser | Suivi interrompu — autorisez la géolocalisation | Pourquoi ? | Photos du jour | 19 | prises | Check-list | 4 | points restants | Numéros de série | 98 | sur 222 | Ensuite | Demain vendredi 25 · Usine Atlas Plast, jour 3 | À charger demain matin | à renseigner | Voir la liste | Demande de matériel envoyée : 2 × Vis inox M8 (essai rejeu P4-2) | Autre demande | Continuer le chantier | Ma journée | Mes chantiers | Plus",
+    "MSG",
+    [
+     "GPS à autoriser Suivi interrompu — autorisez la géolocalisation Pourquoi ?",
+     "Demande de matériel envoyée : 2 × Vis inox M8 (essai rejeu P4-2)"
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/adminops/tracker-usage/",
+    201,
+    "{\"module\":\"ma-journee\",\"ecran\":\"/ma-journee\"}",
+    ""
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/installations/demandes-achat/",
+    201,
+    "{\"objet\":\"Besoin non prévu — intervention #4\",\"chantier\":73,\"priorite\":\"normale\",\"note\":\"Essai de relecture, à ignorer\\nDemandé depuis « Ma journée ».\"}",
+    ""
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/installations/demandes-achat-lignes/",
+    201,
+    "{\"demande\":30,\"designation\":\"Vis inox M8 (essai rejeu P4-2)\",\"quantite\":2}",
+    ""
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/installations/demandes-achat/30/soumettre/",
+    200,
+    "{}",
+    ""
+   ],
+   [
+    "console",
+    []
+   ]
+  ]
+ },
+ "fin_de_journee": {
+  "console": [],
+  "echecs": [],
+  "ecritures": [
+   {
+    "ecran": "connexion",
+    "m": "POST",
+    "url": "/api/django/installations/chantiers/73/noter/",
+    "s": 201,
+    "corps": "{\"body\":\"Un mot pour demain : Essai rejeu P4-2 : finir la rangée du bas.\"}"
+   },
+   {
+    "ecran": "connexion",
+    "m": "POST",
+    "url": "/api/django/installations/interventions/4/retour/",
+    "s": 200,
+    "corps": "{}"
+   }
+  ],
+  "journal": [
+   [
+    "##",
+    "8_fin_avant",
+    "/ma-journee/fin-de-journee/4",
+    "Fin de journée | Usine Atlas Plast · jour 2 sur 4 | Jeu. 24 déc. | Aujourd'hui | rempli par l'appli | 97 | panneaux posés | 19 | photos | 1 h 18 | sur site | Check-list : 7 sur 11 · 7 cochés aujourd'hui | Au total : 98 sur 222 séries relevées · 98 aujourd'hui | Chantier nettoyé, photo prise | Pour le client | 3 sur 3 choisies | Choisissez 3 photos. Le bureau les relit avant de les montrer au client. | 1 | Vue d'ensemble de l'installation | Toiture | avant | 2 | Vue d'ensemble de l'installation | 3 | Onduleur installé et raccordé | Voir les 14 autres | Un mot pour demain | Dicter | Tout est envoyé. | Terminer la journée | Le client verra les photos relues par le bureau.",
+    "DIALOGUE",
+    [],
+    "MSG",
+    [
+     ""
+    ],
+    "BOUTONS",
+    [
+     "Retour à Ma journée",
+     "Photo, pas choisie",
+     "Photo Vue d'ensemble de l'installation, choisie en",
+     "Photo Toiture avant pose, pas choisie",
+     "Photo Vue d'ensemble de l'installation, choisie en",
+     "Photo Onduleur installé et raccordé, choisie en tr",
+     "Voir les 14 autres photos",
+     "Dicter",
+     "Terminer la journée"
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "iv",
+    {
+     "statut": "sur_site",
+     "retour": null,
+     "arr": "2026-12-24T08:12:00Z"
+    }
+   ],
+   [
+    "##",
+    "9_confirmation",
+    "/ma-journee/fin-de-journee/4",
+    "Fin de journée | Usine Atlas Plast · jour 2 sur 4 | Jeu. 24 déc. | Aujourd'hui | rempli par l'appli | 97 | panneaux posés | 19 | photos | 1 h 18 | sur site | Check-list : 7 sur 11 · 7 cochés aujourd'hui | Au total : 98 sur 222 séries relevées · 98 aujourd'hui | Chantier nettoyé, photo prise | Pour le client | 3 sur 3 choisies | Choisissez 3 photos. Le bureau les relit avant de les montrer au client. | 1 | Vue d'ensemble de l'installation | Toiture | avant | 2 | Vue d'ensemble de l'installation | 3 | Onduleur installé et raccordé | Voir les 14 autres | Un mot pour demain | Dicter | Tout est envoyé. | Terminer la journée | Le client verra les photos relues par le bureau.",
+    "DIALOGUE",
+    [
+     "Terminer la journée ? Votre retour au dépôt est noté et votre position n’est plus relevée. Le mot pour demain est envoyé. Annuler Terminer"
+    ],
+    "MSG",
+    [
+     ""
+    ],
+    "BOUTONS",
+    [
+     "Retour à Ma journée",
+     "Photo, pas choisie",
+     "Photo Vue d'ensemble de l'installation, choisie en",
+     "Photo Toiture avant pose, pas choisie",
+     "Photo Vue d'ensemble de l'installation, choisie en",
+     "Photo Onduleur installé et raccordé, choisie en tr",
+     "Voir les 14 autres photos",
+     "Dicter",
+     "Terminer la journée"
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "##",
+    "10_terminee",
+    "/ma-journee/fin-de-journee/4",
+    "Fin de journée | Usine Atlas Plast · jour 2 sur 4 | Jeu. 24 déc. | Aujourd'hui | rempli par l'appli | 97 | panneaux posés | 19 | photos | Check-list : 7 sur 11 · 7 cochés aujourd'hui | Au total : 98 sur 222 séries relevées · 98 aujourd'hui | Chantier nettoyé, photo prise | Pour le client | 3 sur 3 choisies | Choisissez 3 photos. Le bureau les relit avant de les montrer au client. | 1 | Vue d'ensemble de l'installation | Toiture | avant | 2 | Vue d'ensemble de l'installation | 3 | Onduleur installé et raccordé | Voir les 14 autres | Un mot pour demain | Votre mot pour demain : « Essai rejeu P4-2 : finir la rangée du bas. » | Tout est envoyé. | Journée terminée | Journée terminée, envoyée. L’intervention reste ouverte.",
+    "DIALOGUE",
+    [],
+    "MSG",
+    [
+     ""
+    ],
+    "BOUTONS",
+    [
+     "Retour à Ma journée",
+     "Photo, pas choisie",
+     "Photo Vue d'ensemble de l'installation, choisie en",
+     "Photo Toiture avant pose, pas choisie",
+     "Photo Vue d'ensemble de l'installation, choisie en",
+     "Photo Onduleur installé et raccordé, choisie en tr",
+     "Voir les 14 autres photos",
+     "Journée terminée x"
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/installations/chantiers/73/noter/",
+    201,
+    "{\"body\":\"Un mot pour demain : Essai rejeu P4-2 : finir la rangée du bas.\"}",
+    ""
+   ],
+   [
+    "   ",
+    "POST",
+    "/api/django/installations/interventions/4/retour/",
+    200,
+    "{}",
+    ""
+   ],
+   [
+    "iv",
+    {
+     "statut": "sur_site",
+     "retour": "2026-12-24T05:17:49.901934Z",
+     "arr": "2026-12-24T08:12:00Z"
+    }
+   ],
+   [
+    "##",
+    "11_fin_recharge",
+    "/ma-journee/fin-de-journee/4",
+    "Fin de journée | Usine Atlas Plast · jour 2 sur 4 | Jeu. 24 déc. | Aujourd'hui | rempli par l'appli | 97 | panneaux posés | 19 | photos | Check-list : 7 sur 11 · 7 cochés aujourd'hui | Au total : 98 sur 222 séries relevées · 98 aujourd'hui | Chantier nettoyé, photo prise | Pour le client | 3 sur 3 choisies | Choisissez 3 photos. Le bureau les relit avant de les montrer au client. | 1 | Vue d'ensemble de l'installation | Toiture | avant | 2 | Vue d'ensemble de l'installation | 3 | Onduleur installé et raccordé | Voir les 14 autres | Un mot pour demain | Mot laissé pour demain : « Essai rejeu P4-2 : finir la rangée du bas. » | Tout est envoyé. | Journée terminée | Journée terminée, envoyée. L’intervention reste ouverte.",
+    "DIALOGUE",
+    [],
+    "MSG",
+    [
+     ""
+    ],
+    "BOUTONS",
+    [
+     "Retour à Ma journée",
+     "Photo, pas choisie",
+     "Photo Vue d'ensemble de l'installation, choisie en",
+     "Photo Toiture avant pose, pas choisie",
+     "Photo Vue d'ensemble de l'installation, choisie en",
+     "Photo Onduleur installé et raccordé, choisie en tr",
+     "Voir les 14 autres photos",
+     "Journée terminée x"
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "##",
+    "12_ma_journee_apres",
+    "/ma-journee",
+    "Bonjour Hamza | Jeudi 24 décembre | Tout est envoyé | Usine Atlas Plast | : journée terminée | Prochaine intervention | Omar Tazi | Casablanca · pose, jour 1 sur 1 | Check-list du jour | 0 / 8 | Itinéraire | Appeler le client | À faire sur ce chantier | Suivi arrêté | Suivi arrêté · journée terminée | Pourquoi ? | Photos du jour | 0 | prise | Check-list | 8 | points restants | Numéros de série | 0 | sur 17 | Ensuite | Demain vendredi 25 · Usine Atlas Plast, jour 3 | À charger demain matin | à renseigner | Voir la liste | Il me manque du matériel | Commencer le chantier | Ma journée | Mes chantiers | Plus",
+    "DIALOGUE",
+    [],
+    "MSG",
+    [
+     ""
+    ],
+    "BOUTONS",
+    [
+     "Tout est envoyé",
+     "Omar Tazi",
+     "Pourquoi ?",
+     "Photos du jour 0 prise",
+     "Check-list 8 points restants",
+     "Numéros de série 0 sur 17",
+     "Il me manque du matériel",
+     "Commencer le chantier",
+     "Plus"
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "##",
+    "13_toit_apres",
+    "/ma-journee/sur-le-toit/4",
+    "Journée terminée | Arrivée | 08:12 | Arrivée déclarée, sans position | Sécurité | 12 sur 12 | EPI portés et 11 autres | Pose et photos | 6 sur 6 demandées | Photos demandées, check-list, numéros de série | Fin de journée | 05:17 | Journée terminée, retour au dépôt noté | 5 | Signature du client | à venir | Le dernier jour seulement",
+    "DIALOGUE",
+    [],
+    "MSG",
+    [
+     ""
+    ],
+    "BOUTONS",
+    [
+     "Voir le bilan du jour"
+    ],
+    "DH?",
+    false
+   ],
+   [
+    "console",
+    []
+   ]
+  ]
+ }
+}

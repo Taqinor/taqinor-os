@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useLocation } from 'react-router-dom'
 import { estAutoriseEntree } from '../../../router/moduleGating'
+import { peutOuvrirVue, useCadrePlein } from './contexteCoque'
 
 /* ACHT1101 — rail du module Chantiers : cinq vues et « Plus ». Aucune liste
    d'entrées n'est recopiée ici : chaque vue pointe un chemin, prend les droits
@@ -33,20 +34,14 @@ const VUES_RAIL = [
 const couvre = (to, chemin) => chemin === to || chemin.startsWith(`${to}/`)
 
 /* Vues visibles + entrées de « Plus », PURE (testable sans React). */
-function repartirRail(config, role, permissions) {
+function repartirRail(config, role, permissions, roleNom) {
   const declares = config?.nav?.items ?? []
-  const menu = declares.filter((it) => estAutoriseEntree(it, role, permissions))
-  const routes = config?.routes ?? []
+  const menu = declares.filter((it) => estAutoriseEntree(it, role, permissions, roleNom))
   // L5 coque-cadre — une vue s'affiche dès que l'utilisateur a le DROIT de l'ouvrir :
   // la garde de SA route (celle du routeur), jamais plus large. Une route sans rôle
   // (/chantiers, /parc) s'ouvre pour tout connecté : la vue reste visible pour un
   // commercial ou un technicien même si l'entrée de menu restreint son palier.
-  const vues = VUES_RAIL.filter((vue) => {
-    const route = routes.find((r) => r.path === vue.to)
-    // Sans route déclarée (config partielle) : la garde de l'entrée de menu, comme avant.
-    if (!route) return menu.some((it) => it.to === vue.to)
-    return !route.roles || estAutoriseEntree(route, role, permissions)
-  })
+  const vues = VUES_RAIL.filter((vue) => peutOuvrirVue(config, vue.to, role, permissions, roleNom))
   const plus = menu.filter((it) => !vues.some((vue) => vue.to === it.to))
   return { vues, plus }
 }
@@ -61,12 +56,15 @@ function entreeCourante(chemin, entrees) {
 export default function RailChantiers({ config, badgeMateriel = null }) {
   const role = useSelector((s) => s.auth?.role) || 'normal'
   const permissions = useSelector((s) => s.auth?.permissions)
+  const roleNom = useSelector((s) => s.auth?.role_nom)
   const { pathname } = useLocation()
   const [ouvert, setOuvert] = useState(false)
   const idListe = useId()
   const zone = useRef(null)
-  const { vues, plus } = repartirRail(config, role, permissions)
+  const { vues, plus } = repartirRail(config, role, permissions, roleNom)
   const courante = entreeCourante(pathname, [...vues, ...plus])
+  // ACHT1525 — plein cadre : plus de barre latérale de l'ERP, la sortie vit donc dans « Plus ».
+  const plein = useCadrePlein()
   const plusCourant = plus.some((it) => it.to === courante)
 
   useEffect(() => {
@@ -99,7 +97,7 @@ export default function RailChantiers({ config, badgeMateriel = null }) {
           </Link>
         )
       })}
-      {plus.length > 0 && (
+      {(plus.length > 0 || plein) && (
         <div className="ch-rail__plus" ref={zone}>
           <button
             type="button"
@@ -116,6 +114,11 @@ export default function RailChantiers({ config, badgeMateriel = null }) {
           </button>
           {ouvert && (
             <ul id={idListe} className="ch-rail__liste" aria-label="Autres écrans du module">
+              {plein && (
+                <li className="ch-rail__sortie">
+                  <Link to="/apps" className="ch-rail__lien" onClick={() => setOuvert(false)}>Toutes les applications</Link>
+                </li>
+              )}
               {plus.map((it) => (
                 <li key={it.to}>
                   <Link

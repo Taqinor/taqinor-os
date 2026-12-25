@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import CONTRAT from '../../../../backend/django_core/apps/installations/contract_samples/intervention_serials_attendus.json'
 
 /* WIR210 — hors-ligne terrain : la consommation matériel (F11) et les n° de
    série (F9) partaient en direct et étaient PERDUS sans réseau, alors que les
@@ -15,9 +16,11 @@ const outbox = vi.hoisted(() => {
   const enqueue = vi.fn(() => Promise.resolve('op-1'))
   return {
     enqueue,
+    pending: vi.fn(() => Promise.resolve([])),
     queuePhoto: vi.fn(() => Promise.resolve('photo-1')),
     FIELD_OPS: {
       SERIAL: 'intervention.serial',
+      COCHER_SAFETY: 'intervention.cocher_safety',
       CONSOMMATION_LIGNE: 'intervention.consommation_ligne',
     },
     // Reproduit fidèlement la règle du vrai helper : pas de `response` axios
@@ -37,7 +40,10 @@ const outbox = vi.hoisted(() => {
 })
 
 vi.mock('./offline/fieldOutbox', () => (
-  import('./InterventionCapturePanels.testkit.js').then((m) => m.fieldOutboxMock(outbox))
+  import('./InterventionCapturePanels.testkit.js').then((m) => ({
+    ...m.fieldOutboxMock(outbox), BINARY_OPS: {},
+    fieldOutbox: { pending: outbox.pending }, binaryOutbox: { pending: () => Promise.resolve([]) },
+  }))
 ))
 
 const api = vi.hoisted(() => ({
@@ -52,6 +58,8 @@ const api = vi.hoisted(() => ({
   renseignerFiche: vi.fn(),
   getReserves: vi.fn(),
   ajouterReserve: vi.fn(),
+  getMemos: vi.fn(), modifierMemo: vi.fn(), supprimerMemo: vi.fn(), getToolReturn: vi.fn(), getSerialsAttendus: vi.fn(),
+  getSafety: vi.fn(), cocherSafety: vi.fn(), signerSafety: vi.fn(),
 }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
 
@@ -60,12 +68,19 @@ vi.mock('../../pages/preferences/prefs', () => (
 ))
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
-vi.mock('../../ui', async (importOriginal) => {
-  const actual = await importOriginal()
-  return { ...actual, toast: { ...actual.toast, success: toasts.success, error: toasts.error } }
-})
+vi.mock('../../ui', (importOriginal) => (
+  import('./InterventionCapturePanels.testkit.js').then((m) => m.uiMock(importOriginal, toasts))
+))
 
-import { SerialsPanel, ConsommationPanel, FichePanel, ReservesPanel } from './InterventionCapturePanels'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
+import {
+  SerialsPanel, ConsommationPanel, FichePanel, MemosPanel, ReservesPanel, SafetyPanel, ToolReturnPanel,
+} from './InterventionCapturePanels'
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
+import { notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
+import { readCache } from '../offlinesync/readCache'
+
+beforeEach(() => readCache.vider())
 
 const INTERVENTION = { id: 42 }
 
@@ -106,7 +121,7 @@ describe('ConsommationPanel — WIR210 hors-ligne (F11)', () => {
     await waitFor(() => expect(outbox.enqueue).toHaveBeenCalledWith(
       'intervention.consommation_ligne',
       { intervention: 42, ligne: 5, quantite_utilisee: '12' },
-      { baseUpdatedAt: undefined },
+      { baseUpdatedAt: undefined, refus: { cible: 'conso:42:5:quantite', libelle: expect.stringMatching(/^Quantité utilisée, /) } },
     ))
     expect(toasts.success).toHaveBeenCalledWith(
       'Hors ligne — enregistré, synchro au retour du réseau.')
@@ -129,7 +144,7 @@ describe('ConsommationPanel — WIR210 hors-ligne (F11)', () => {
     await waitFor(() => expect(outbox.enqueue).toHaveBeenCalledWith(
       'intervention.consommation_ligne',
       { intervention: 42, ligne: 5, quantite_utilisee: '8' },
-      { baseUpdatedAt: '2026-09-30T16:00:00Z' },
+      expect.objectContaining({ baseUpdatedAt: '2026-09-30T16:00:00Z' }),
     ))
   })
 
@@ -166,6 +181,7 @@ describe('SerialsPanel — WIR210 hors-ligne (F9)', () => {
       // Revue chantier 26/10/2026 — la source de capture voyage aussi.
       { intervention: 42, designation: 'Onduleur', numero_serie: 'SN-1234',
         capture_source: 'saisie' },
+      { refus: { cible: 'serie:42:SN-1234', libelle: 'Numéro de série SN-1234', saisie: true } },
     ))
     expect(toasts.success).toHaveBeenCalledWith(
       'Hors ligne — enregistré, synchro au retour du réseau.')
@@ -220,11 +236,11 @@ describe('FichePanel', () => {
     expect(await screen.findByRole('alert')).toBeTruthy()
   })
 
-  it('aucun gabarit : panneau masqué', async () => {
+  // Comportement voulu changé (tour 2) : l'onglet vide dit désormais pourquoi.
+  it('aucun gabarit : la phrase le dit', async () => {
     api.getFiche.mockResolvedValue({ data: null })
-    const { container } = render(<FichePanel intervention={INTERVENTION} />)
-    await waitFor(() => expect(api.getFiche).toHaveBeenCalled())
-    expect(container.textContent).toBe('')
+    render(<FichePanel intervention={INTERVENTION} />)
+    expect(await screen.findByText('Aucune fiche à remplir pour ce type d\'intervention.')).toBeInTheDocument()
   })
 })
 
@@ -303,5 +319,445 @@ describe('ReservesPanel — AERR86 pas de toast local en double', () => {
     expect(toasts.error).not.toHaveBeenCalled()
     expect(outbox.enqueue).not.toHaveBeenCalled()
     expect(saisie).toHaveValue('Câble manquant')
+  })
+})
+
+describe('ReservesPanel — ACHT1528 réserve retirée', () => {
+  it('reste lisible « Retirée » (qui, quand, motif), sans « Résoudre » ; la réserve en vigueur garde le geste', async () => {
+    const retiree = { ...exempleContrat('installations', 'chantier_reserve_retirer'), statut_display: 'Ouverte' }
+    api.getReserves.mockResolvedValue({ data: [
+      retiree, { id: 16, description: 'Câble manquant', statut: 'ouverte', statut_display: 'Ouverte', retrait: null },
+    ] })
+    const { unmount } = render(<ReservesPanel intervention={INTERVENTION} />)
+    expect(await screen.findByText('Retirée le 23/12/2026 par Nadia Berrada · motif : Saisie en double')).toBeInTheDocument()
+    expect(screen.getByText(retiree.description)).toBeInTheDocument()
+    expect(screen.getAllByText('Ouverte')).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Résoudre' })).toHaveLength(1)
+    unmount()
+    api.getReserves.mockResolvedValue({ data: [retiree] })
+    render(<ReservesPanel intervention={INTERVENTION} />)
+    expect(await screen.findByText('Aucune réserve.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Résoudre' })).toBeNull()
+  })
+})
+
+describe('Panneaux de saisie — droits, quantités et phrases dites', () => {
+  const INTERVENTION = { id: 7 }
+  const PHRASE_BUREAU = 'La validation, qui sort le matériel du stock, se fait au bureau.'
+  const LIGNE = {
+    variance: 0, justification: '', justification_requise: false, hors_nomenclature: false,
+  }
+  const CONSOMMATION = {
+    valide: false,
+    lignes: [
+      { ...LIGNE, id: 1, designation: 'Panneau', quantite_prevue: '216.00', quantite_utilisee: '216.00' },
+      { ...LIGNE, id: 2, designation: 'Rail', quantite_prevue: '2.50', quantite_utilisee: '2.50' },
+    ],
+  }
+  const erreurReseau = () => Object.assign(new Error('Network Error'), { response: undefined })
+  const refus = (status, detail) => ({ response: { status, data: { detail } } })
+
+  beforeEach(() => {
+    api.getConsommation.mockResolvedValue({ data: CONSOMMATION })
+    api.modifierLigneConsommation.mockResolvedValue({ data: {} })
+  })
+
+  const bouton = () => screen.queryByRole('button', { name: /Valider la consommation/ })
+
+  describe('ConsommationPanel — droit de valider (ACHT1529)', () => {
+    it('peut_valider faux : pas de bouton, la phrase à la place, la saisie reste ouverte', async () => {
+      render(<ConsommationPanel intervention={{ id: 7, peut_valider: false }} />)
+      expect(await screen.findByText(PHRASE_BUREAU)).toBeInTheDocument()
+      expect(bouton()).toBeNull()
+      expect(screen.getByDisplayValue('216')).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Ajouter la ligne' })).toBeEnabled()
+    })
+
+    it.each([[{ id: 7 }], [{ id: 7, peut_valider: true }]])('%o : bouton comme avant', async (intervention) => {
+      render(<ConsommationPanel intervention={intervention} />)
+      await screen.findByDisplayValue('216')
+      expect(bouton()).toBeInTheDocument()
+      expect(screen.queryByText(PHRASE_BUREAU)).toBeNull()
+    })
+  })
+
+  describe('ConsommationPanel — quantités', () => {
+    it('« Prévu », champ et confirmation sans zéros inutiles', async () => {
+      const user = userEvent.setup()
+      render(<ConfirmProvider><ConsommationPanel intervention={INTERVENTION} /></ConfirmProvider>)
+      expect(await screen.findByText('Prévu : 216')).toBeInTheDocument()
+      expect(screen.getByText('Prévu : 2,5')).toBeInTheDocument()
+      expect(screen.getByDisplayValue('2.5')).toBeInTheDocument()
+      await user.click(bouton())
+      const boite = await screen.findByRole('alertdialog')
+      expect(boite).toHaveTextContent('216 × Panneau, 2,5 × Rail')
+    })
+
+    it('quitter le champ sans changer la valeur n’envoie rien ; la changer envoie', async () => {
+      const user = userEvent.setup()
+      render(<ConsommationPanel intervention={INTERVENTION} />)
+      const champ = await screen.findByDisplayValue('216')
+      await user.click(champ)
+      await user.tab()
+      expect(api.modifierLigneConsommation).not.toHaveBeenCalled()
+      await user.clear(champ)
+      await user.type(champ, '210')
+      await user.tab()
+      await waitFor(() => expect(api.modifierLigneConsommation).toHaveBeenCalledWith(
+        7, { ligne: 1, quantite_utilisee: '210' }))
+    })
+
+    it('hors ligne, revenir à la valeur d’origine est bien mis en file', async () => {
+      const user = userEvent.setup()
+      api.modifierLigneConsommation.mockRejectedValue(erreurReseau())
+      render(<ConsommationPanel intervention={INTERVENTION} />)
+      const champ = await screen.findByDisplayValue('216')
+      for (const [saisie, envois] of [['210', 1], ['216', 2]]) {
+        await user.clear(champ)
+        await user.type(champ, saisie)
+        await user.tab()
+        await waitFor(() => expect(outbox.enqueue).toHaveBeenCalledTimes(envois))
+      }
+      expect(outbox.enqueue.mock.calls[1][1]).toEqual({ intervention: 7, ligne: 1, quantite_utilisee: '216' })
+    })
+  })
+
+  describe('Phrases d’attente', () => {
+    it.each([
+      [SerialsPanel, 'getSerials', 'Chargement des numéros de série…'],
+      [ConsommationPanel, 'getConsommation', 'Chargement du matériel consommé…'],
+      [MemosPanel, 'getMemos', 'Chargement des mémos vocaux…'],
+      [ReservesPanel, 'getReserves', 'Chargement des réserves…'],
+      [ToolReturnPanel, 'getToolReturn', 'Chargement du retour d\'outillage…'],
+      [SafetyPanel, 'getSafety', 'Chargement des consignes de sécurité…'],
+      [FichePanel, 'getFiche', 'Chargement de la fiche…'],
+    ])('%#. %s', (Panneau, lecture, phrase) => {
+      api[lecture].mockReturnValue(new Promise(() => {}))
+      const { container } = render(<Panneau intervention={INTERVENTION} />)
+      expect(container.textContent.trim()).toBe(phrase)
+    })
+  })
+
+  describe('Corbeilles et lien « plaque » — cibles tactiles', () => {
+    const CIBLE = ['min-h-[44px]', 'min-w-[44px]', 'shrink-0']
+
+    it('relevés : bouton de 44 px qui nomme le numéro, lien plaque en 13 px', async () => {
+      api.getSerials.mockResolvedValue({ data: [
+        { id: 1, numero_serie: 'XYZ-1', designation: 'Onduleur', plaque_url: '/p.jpg' },
+        { id: 2, numero_serie: '', designation: 'Batterie' },
+      ] })
+      render(<SerialsPanel intervention={INTERVENTION} />)
+      expect(await screen.findByRole('button', { name: 'Supprimer le numéro XYZ-1' })).toHaveClass(...CIBLE)
+      expect(screen.getByRole('button', { name: 'Supprimer le relevé Batterie' })).toHaveClass(...CIBLE)
+      expect(screen.getByRole('link', { name: 'plaque' })).toHaveClass('min-h-[44px]', 'text-[13px]')
+    })
+
+    it('mémos : même corbeille', async () => {
+      api.getMemos.mockResolvedValue({ data: [{ id: 3, transcript: '', transcrit: false }] })
+      render(<MemosPanel intervention={INTERVENTION} />)
+      expect(await screen.findByRole('button', { name: 'Supprimer le mémo 1' })).toHaveClass(...CIBLE)
+    })
+  })
+
+  describe('Gestes sans file hors ligne', () => {
+    const signer = async () => {
+      const user = userEvent.setup()
+      api.getSafety.mockResolvedValue({ data: { signe: false, items: [{ cle: 'a', libelle: 'Harnais', coche: true }] } })
+      render(<SafetyPanel intervention={INTERVENTION} />)
+      await user.click(await screen.findByRole('button', { name: 'Signer les consignes' }))
+      await waitFor(() => expect(api.signerSafety).toHaveBeenCalled())
+    }
+
+    it('signature sans réseau : ne promet pas que la saisie repartira', async () => {
+      api.signerSafety.mockRejectedValue(erreurReseau())
+      await signer()
+      await waitFor(() => expect(toasts.error).toHaveBeenCalledWith(
+        'Consignes non signées : pas de réseau, ou serveur injoignable.'))
+    })
+
+    it('signature refusée : le toast global le dit seul, pas de doublon local', async () => {
+      api.signerSafety.mockRejectedValue(refus(400, 'Déjà signées.'))
+      await signer()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Signer les consignes' })).toBeEnabled())
+      expect(toasts.error).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      [erreurReseau(), 'Valeur non enregistrée : pas de réseau, ou serveur injoignable.'],
+      [refus(400, 'Attend un nombre.'), 'Attend un nombre.'],
+    ])('fiche, échec %#', async (erreur, phrase) => {
+      const user = userEvent.setup()
+      api.getFiche.mockResolvedValue({ data: { id: 1, valeurs: [
+        { id: 11, champ_libelle: 'Tension', champ_type: 'mesure', valeur: '' },
+      ] } })
+      api.renseignerFiche.mockRejectedValue(erreur)
+      render(<FichePanel intervention={INTERVENTION} />)
+      await user.type(await screen.findByLabelText('Tension'), '230')
+      await user.tab()
+      expect((await screen.findByRole('alert')).textContent).toBe(phrase)
+      expect(screen.getByLabelText('Tension')).toHaveValue('230')
+    })
+
+    it('suppression d’un relevé sans réseau : phrase complète', async () => {
+      const user = userEvent.setup()
+      api.getSerials.mockResolvedValue({ data: [{ id: 1, numero_serie: 'XYZ-1' }] })
+      api.supprimerSerial.mockRejectedValue(erreurReseau())
+      render(<SerialsPanel intervention={INTERVENTION} />)
+      await user.click(await screen.findByTitle('Supprimer'))
+      await user.click(screen.getByRole('button', { name: 'Supprimer' }))
+      await waitFor(() => expect(toasts.error).toHaveBeenCalledWith(
+        'Suppression non effectuée : pas de réseau, ou serveur injoignable.'))
+    })
+  })
+})
+
+describe('Textes libres — rien ne part sans changement, un montant masqué ne se réécrit pas', () => {
+  const PHRASE = 'Ce texte contient un montant réservé au bureau : demandez au bureau de le modifier.'
+  const MASQUE = 'Remise [montant réservé au bureau] vue'
+  const CHAMPS = [
+    ['justification de consommation', ConsommationPanel, 'modifierLigneConsommation', () => screen.findByPlaceholderText("Justification de l'écart"),
+      (texte) => api.getConsommation.mockResolvedValue({ data: { valide: false, lignes: [
+        { id: 5, designation: 'Câble', quantite_prevue: '10', quantite_utilisee: '12', ecart: '2', hors_tolerance: true, justification: texte }] } })],
+    ['transcription de mémo', MemosPanel, 'modifierMemo', () => screen.findByPlaceholderText('Transcription (éditable)'),
+      (texte) => api.getMemos.mockResolvedValue({ data: [{ id: 3, transcript: texte }] })],
+    ['texte de la fiche', FichePanel, 'renseignerFiche', () => screen.findByLabelText(/Observation/),
+      (texte) => api.getFiche.mockResolvedValue({ data: { id: 1, valeurs: [{ id: 11, champ_libelle: 'Observation', champ_type: 'texte', valeur: texte }] } })],
+  ]
+
+  beforeEach(() => {
+    for (const nom of ['modifierLigneConsommation', 'modifierMemo', 'renseignerFiche']) api[nom].mockResolvedValue({ data: {} })
+  })
+
+  describe.each(CHAMPS)('%s', (_nom, Panneau, envoi, champ, servir) => {
+    it('quitté sans changement : aucun envoi ; modifié : un seul', async () => {
+      servir('Rail coupé')
+      render(<Panneau intervention={{ id: 42 }} />)
+      const c = await champ()
+      await userEvent.click(c)
+      await userEvent.tab()
+      expect(api[envoi]).not.toHaveBeenCalled()
+      await userEvent.type(c, ' net')
+      fireEvent.blur(c)
+      await waitFor(() => expect(api[envoi]).toHaveBeenCalledTimes(1))
+      expect(JSON.stringify(api[envoi].mock.calls[0])).toContain('Rail coupé net')
+    })
+    it('montant masqué : lecture seule, la phrase dite, aucun envoi', async () => {
+      servir(MASQUE)
+      render(<Panneau intervention={{ id: 42 }} />)
+      const c = await champ()
+      expect(c).toHaveAttribute('readonly')
+      expect(c).toHaveValue(MASQUE)
+      expect(screen.getByText(PHRASE)).toBeInTheDocument()
+      await userEvent.type(c, ' x')
+      fireEvent.blur(c)
+      expect(api[envoi]).not.toHaveBeenCalled()
+    })
+  })
+})
+
+describe('Mémos — corbeille selon le droit servi, jamais sans confirmation (P48-01)', () => {
+  const MEMO = {
+    id: 3, transcript: 'Rail coupé au repère B', transcrit: true, peut_supprimer: true,
+    created_by_nom: 'Yassine Amrani', date_creation: '2026-12-22T09:00:00Z',
+  }
+  const ouvrir = (memos) => {
+    api.getMemos.mockResolvedValue({ data: memos })
+    api.supprimerMemo.mockResolvedValue({ data: null })
+    render(<ConfirmProvider><MemosPanel intervention={INTERVENTION} /></ConfirmProvider>)
+    return userEvent.setup()
+  }
+
+  it('mémo réservé au bureau : aucune corbeille ; les autres gardent la leur', async () => {
+    ouvrir([{ ...MEMO, transcript: 'Retenue de [montant réservé au bureau]', peut_supprimer: false }, { ...MEMO, id: 4 }])
+    expect(await screen.findByRole('button', { name: 'Supprimer le mémo 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Supprimer le mémo 1' })).toBeNull()
+  })
+
+  it('son réservé au bureau : la phrase à la place du lecteur ; les autres s\'écoutent', async () => {
+    ouvrir([{ ...MEMO, audio_url: null, audio_reserve: true }, { ...MEMO, id: 4, audio_url: '/memos/4/fichier/', audio_reserve: false }])
+    expect(await screen.findAllByText('Enregistrement réservé au bureau')).toHaveLength(1)
+    const lecteurs = document.querySelectorAll('audio')
+    expect(lecteurs).toHaveLength(1)
+    expect(lecteurs[0]).toHaveAttribute('src', '/memos/4/fichier/')
+  })
+
+  it('la question cite le mémo ; annuler ne supprime rien, confirmer supprime', async () => {
+    const user = ouvrir([MEMO])
+    const corbeille = await screen.findByRole('button', { name: 'Supprimer le mémo 1' })
+    await user.click(corbeille)
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent('« Rail coupé au repère B »')
+    expect(boite).toHaveTextContent('Yassine Amrani')
+    expect(api.supprimerMemo).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(api.supprimerMemo).not.toHaveBeenCalled()
+
+    await user.click(corbeille)
+    await screen.findByRole('alertdialog')
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(api.supprimerMemo).toHaveBeenCalledWith(42, 3, ''))
+  })
+
+  it('mémo sans transcription : la question le dit', async () => {
+    const user = ouvrir([{ ...MEMO, transcript: '' }])
+    await user.click(await screen.findByRole('button', { name: 'Supprimer le mémo 1' }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('enregistrement sans transcription')
+  })
+})
+
+// Dernier bloc du fichier : il fait tomber le réseau pour TOUTES les doublures.
+describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé', () => {
+  // Ce que le téléphone garde : rempli par une saisie, vidé au retour du réseau.
+  const file = { ops: [] }
+  const INTERVENTION = { id: 12 }
+  const reseau = () => Promise.reject(new Error('Network Error'))
+  const refus = (status) => Promise.reject(Object.assign(new Error('refus'), { response: { status, data: {} } }))
+  const viderLaFile = () => act(async () => { file.ops = []; notifyOfflineOutboxChange() })
+  const saisirNumero = async (numero) => {
+    const user = userEvent.setup()
+    await user.type(await screen.findByPlaceholderText('Composant (onduleur, panneau…)'), 'Onduleur')
+    await user.type(screen.getByLabelText('N° de série'), numero)
+    return user
+  }
+
+  beforeEach(() => {
+    file.ops = []
+    outbox.pending.mockImplementation(() => Promise.resolve([...file.ops]))
+    outbox.enqueue.mockImplementation((opType, payload) => {
+      file.ops.push({ op_type: opType, payload })
+      notifyOfflineOutboxChange()
+      return Promise.resolve('op-1')
+    })
+    for (const f of Object.values(api)) f.mockImplementation(reseau)
+  })
+
+  describe('FichePanel — jamais un onglet vide', () => {
+    const PHRASE = 'Aucune fiche à remplir pour ce type d\'intervention.'
+
+    it.each([['aucun gabarit', null], ['gabarit sans champ', { id: 1, valeurs: [] }]])('%s', async (_, data) => {
+      api.getFiche.mockResolvedValue({ data })
+      render(<FichePanel intervention={INTERVENTION} />)
+      expect(await screen.findByText(PHRASE)).toBeInTheDocument()
+    })
+
+    it('lecture ratée : le dit, avec Réessayer', async () => {
+      render(<FichePanel intervention={INTERVENTION} />)
+      expect(await screen.findByText('Fiche non chargée.')).toBeInTheDocument()
+      expect(screen.queryByText(PHRASE)).toBeNull()
+      api.getFiche.mockResolvedValue({ data: null })
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Réessayer' }))
+      expect(await screen.findByText(PHRASE)).toBeInTheDocument()
+    })
+  })
+
+  describe('SerialsPanel — sans réseau', () => {
+    // Une première ouverture avec réseau garde la copie, comme sur le téléphone ; puis le réseau tombe.
+    const garderPuisCouper = async (lignes, attendus) => {
+      api.getSerials.mockResolvedValue({ data: lignes })
+      api.getSerialsAttendus.mockResolvedValue({ data: attendus })
+      const { unmount } = render(<SerialsPanel intervention={INTERVENTION} />)
+      await screen.findByText(lignes[0].numero_serie)
+      await waitFor(async () => expect((await readCache.get('series', 12))?.data?.attendus).toEqual(attendus))
+      unmount()
+      api.getSerials.mockImplementation(reseau)
+      api.getSerialsAttendus.mockImplementation(reseau)
+    }
+
+    it('sans copie : le formulaire reste, la saisie est « à envoyer » puis devient un relevé', async () => {
+      render(<SerialsPanel intervention={INTERVENTION} />)
+      const user = await saisirNumero('SN-9')
+      expect(screen.getByText('Numéros de série non chargés.')).toBeInTheDocument()
+      expect(screen.queryByText('Aucun relevé.')).toBeNull()
+      await user.click(screen.getByRole('button', { name: /Ajouter le relevé/ }))
+      expect(await screen.findByTestId('serie-a-envoyer')).toHaveTextContent('SN-9')
+      expect(screen.getByTestId('serie-a-envoyer')).toHaveTextContent('à envoyer')
+
+      await user.type(screen.getByLabelText('N° de série'), 'sn-9')
+      expect(screen.getByText(/existe déjà sur ce chantier/)).toBeInTheDocument()
+
+      api.getSerials.mockResolvedValue({ data: [{ id: 1, numero_serie: 'SN-9', designation: 'Onduleur' }] })
+      await viderLaFile()
+      expect(await screen.findByRole('button', { name: 'Supprimer le numéro SN-9' })).toBeInTheDocument()
+      expect(screen.queryByTestId('serie-a-envoyer')).toBeNull()
+      expect(screen.queryByText('Numéros de série non chargés.')).toBeNull()
+    })
+
+    it('avec copie : la liste gardée et la liste des composants servent', async () => {
+      await garderPuisCouper([{ id: 3, numero_serie: 'GARDE-1', designation: 'Onduleur' }], CONTRAT.exemple)
+      render(<SerialsPanel intervention={INTERVENTION} />)
+      expect(await screen.findByText('GARDE-1')).toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: 'Composant' })).toBeInTheDocument()
+      expect(screen.getByText(/liste gardée sur le téléphone le/)).toBeInTheDocument()
+    })
+
+    it.each([403, 404])('refus %i : pas de formulaire, même avec une copie', async (status) => {
+      await garderPuisCouper([{ id: 3, numero_serie: 'GARDE-1' }], CONTRAT.exemple)
+      api.getSerials.mockImplementation(() => refus(status))
+      render(<SerialsPanel intervention={INTERVENTION} />)
+      expect(await screen.findByText('Numéros de série non chargés.')).toBeInTheDocument()
+      expect(screen.queryByLabelText('N° de série')).toBeNull()
+      expect(screen.queryByText('GARDE-1')).toBeNull()
+    })
+  })
+
+  describe('SafetyPanel — sans réseau', () => {
+    const CONSIGNES = { signe: false, items: [{ cle: 'a', libelle: 'Harnais', coche: false }] }
+
+    it('la copie s’affiche, la coche gardée reste visible, la signature est dite non gardée', async () => {
+      await readCache.put('securite', 12, CONSIGNES)
+      render(<SafetyPanel intervention={INTERVENTION} />)
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('checkbox'))
+      await waitFor(() => expect(screen.getByRole('checkbox')).toBeChecked())
+      expect(screen.getByRole('status')).toHaveTextContent('La signature, elle, n\'est pas gardée')
+      expect(screen.getByRole('button', { name: 'Signer les consignes' })).toBeDisabled()
+
+      api.getSafety.mockResolvedValue({ data: { ...CONSIGNES, items: [{ ...CONSIGNES.items[0], coche: true }] } })
+      await viderLaFile()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Signer les consignes' })).toBeEnabled())
+      expect(screen.queryByRole('status')).toBeNull()
+    })
+
+    it('refus 403 : la copie ne le couvre pas', async () => {
+      await readCache.put('securite', 12, CONSIGNES)
+      api.getSafety.mockImplementation(() => refus(403))
+      render(<SafetyPanel intervention={INTERVENTION} />)
+      expect(await screen.findByText('Consignes indisponibles.')).toBeInTheDocument()
+      expect(screen.queryByRole('checkbox')).toBeNull()
+    })
+  })
+
+  describe('ConsommationPanel — quantités pré-remplies', () => {
+    const ligne = (extra) => ({
+      id: 5, produit: 34, designation: 'Panneau', quantite_prevue: '10', quantite_utilisee: '10',
+      variance: 0, justification: '', justification_requise: false, hors_nomenclature: false, ...extra,
+    })
+    // Le contrat : 2 numéros du produit 34 relevés sur l'intervention 12.
+    const monter = (valide = false) => {
+      api.getConsommation.mockResolvedValue({ data: { valide, lignes: [ligne()] } })
+      api.getSerialsAttendus.mockResolvedValue({ data: CONTRAT.exemple })
+      api.modifierLigneConsommation.mockResolvedValue({ data: {} })
+      render(<ConsommationPanel intervention={INTERVENTION} />)
+    }
+
+    it('le dit, propose le nombre relevé, et n’envoie rien sans le geste', async () => {
+      monter()
+      expect(await screen.findByRole('note')).toHaveTextContent('pré-remplies avec le prévu')
+      expect(await screen.findByText('2 numéros relevés')).toBeInTheDocument()
+      expect(api.modifierLigneConsommation).not.toHaveBeenCalled()
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Reprendre 2 pour Panneau' }))
+      await waitFor(() => expect(api.modifierLigneConsommation).toHaveBeenCalledWith(
+        12, { ligne: 5, quantite_utilisee: '2' }))
+      expect(screen.getByLabelText('Utilisé : Panneau')).toHaveValue(2)
+      expect(screen.queryByText('2 numéros relevés')).toBeNull()
+    })
+
+    it('consommation validée : ni avertissement ni proposition', async () => {
+      monter(true)
+      expect(await screen.findByText('Validée — stock mis à jour')).toBeInTheDocument()
+      expect(screen.queryByRole('note')).toBeNull()
+      expect(screen.queryByText(/relevés/)).toBeNull()
+    })
   })
 })

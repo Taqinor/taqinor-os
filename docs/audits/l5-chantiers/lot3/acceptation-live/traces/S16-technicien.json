@@ -1,0 +1,24 @@
+{
+ "profil": "rev_technicien",
+ "parcours": "S16-technicien",
+ "debut": "2026-12-25T02:24:35.385Z",
+ "connexion_ms": 2906,
+ "gestes": [
+  {
+   "nom": "retrait interdit au technicien",
+   "vu": {
+    "s": 403,
+    "d": "Seul le bureau modifie la fiche du chantier."
+   },
+   "ms": 1080,
+   "url": "/ma-journee",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Conditions d'utilisation — géolocalisation pendant vos missions | L'accès aux missions nécessite votre accord. | Pendant vos missions, votre position est relevée automatiquement par l'application, uniquement lorsque l'intervention est « en route » ou « sur site ». Elle n'est jamais relevée en dehors de ces périodes. Un indicateur dans l'application vous le signale pendant le suivi. L'acceptation de ces conditions est nécessaire pour utiliser l'application de terrain. | Responsable : La société qui vous confie la mission (celle qui a créé votre compte), responsable du traitement au sens de la loi 09-08. | Pourquoi | Organiser les interv",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [],
+ "fin": "2026-12-25T02:24:41.073Z"
+}

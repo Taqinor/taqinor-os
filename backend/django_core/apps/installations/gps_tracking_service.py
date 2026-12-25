@@ -40,6 +40,7 @@ from .models_gps_tracking import (
     PositionTechnicien,
 )
 from .models_intervention import Intervention
+from .nom_client import nom_personne
 
 logger = logging.getLogger(__name__)
 
@@ -185,6 +186,32 @@ def membre_de_l_intervention(intervention, user):
     return user.id in membres_intervention(intervention)
 
 
+MESSAGE_JOURNEE_TERMINEE = (
+    "Votre journée est terminée : votre position n'est plus relevée. "
+    "Elle le sera de nouveau au prochain départ du dépôt.")
+
+
+def journee_terminee_le(company, user, intervention=None, jour=None):
+    """Instant où ``user`` a terminé sa journée (« Terminer la journée » =
+    retour au dépôt), ou ``None`` : le dernier retour au dépôt du jour sur ses
+    interventions (et sur ``intervention``). Seul un NOUVEAU départ rouvre le
+    suivi : un départ postérieur sur une intervention PAS ENCORE revenue. Une
+    intervention déjà revenue ne rouvre rien, même si son heure de départ est
+    postérieure au retour (heures saisies dans le désordre, tour 3 : le suivi
+    restait ouvert). Décision du lot 3 : le suivi s'arrête là."""
+    from django.db.models import Q
+    jour = jour or timezone.localdate()
+    siennes = Q(technicien=user)
+    if intervention is not None:
+        siennes |= Q(pk=intervention.pk)
+    base = Intervention.objects.filter(siennes, company=company)
+    fin = (base.filter(retour_depot_le__date=jour)
+           .order_by('-retour_depot_le').values_list('retour_depot_le', flat=True).first())
+    if fin is None or base.filter(depart_depot_le__gt=fin, retour_depot_le__isnull=True).exists():
+        return None
+    return fin
+
+
 def _sortie_deja_ouverte(intervention):
     """Une sortie est « ouverte » tant qu'aucune entrée ne l'a suivie : la
     dernière ligne entrée/sortie du journal de l'intervention est une sortie
@@ -223,7 +250,7 @@ def _notifier_sortie_perimetre(alert):
     interv = alert.intervention
     site = getattr(interv, 'installation', None)
     ref = getattr(site, 'reference', None) or f'intervention #{interv.id}'
-    qui = getattr(alert.technicien, 'username', '') or 'Le technicien'
+    qui = nom_personne(alert.technicien) or 'Le technicien'  # ACHT1503
     _notifier_responsables(
         alert, f"Sortie du périmètre — {ref}",
         f"{qui} est à {alert.distance_site_km} km du chantier "
@@ -653,7 +680,7 @@ def signaler_interruptions(company, seuil_min=SEUIL_INTERRUPTION_MIN, maintenant
             captured_at=info['dernier_releve'])
         site = getattr(interv, 'installation', None)
         ref = getattr(site, 'reference', None) or f'intervention #{interv.id}'
-        qui = getattr(interv.technicien, 'username', '') or 'Le technicien'
+        qui = nom_personne(interv.technicien) or 'Le technicien'  # ACHT1503
         _notifier_responsables(
             alert, f"Suivi interrompu — {ref}",
             f"Aucune position de {qui} depuis {info['depuis_min']} min alors que "

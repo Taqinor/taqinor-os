@@ -82,8 +82,9 @@ class HandoverAssemblyTests(TestCase):
         self.assertFalse(by_type['as_built']['present'])
         self.assertFalse(by_type['commissioning']['present'])
         self.assertFalse(resume['complet'])
-        # Dossier 82-21 non concerné → présent (non obligatoire).
-        self.assertTrue(by_type['dossier_8221']['present'])
+        # T7-4 — dossier 82-21 jamais renseigné : dit, sans être exigé.
+        self.assertEqual(by_type['dossier_8221']['reference'], 'à renseigner')
+        self.assertFalse(by_type['dossier_8221']['present'])
         self.assertFalse(by_type['dossier_8221']['obligatoire'])
 
     def test_pack_complet_quand_pieces_reunies(self):

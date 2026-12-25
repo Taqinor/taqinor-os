@@ -1,0 +1,76 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S03b-rev_directeur",
+ "debut": "2026-12-25T02:04:29.542Z",
+ "connexion_ms": 2872,
+ "gestes": [
+  {
+   "nom": "cles",
+   "vu": {
+    "n": 106,
+    "p69": {
+     "prochaine_action": "{\"cle\":\"confirmer_pose\",\"libelle\":\"Confirmer la pose avec Youssef Bennani\",\"deta",
+     "date_pose": "\"2026-12-29\"",
+     "dossier_date_depot": "null",
+     "dossier_date_approbation": "null",
+     "date_signature": "null",
+     "date_materiel_commande": "\"2026-12-25\"",
+     "date_pose_prevue": "\"2026-12-29\"",
+     "date_pose_fin_prevue": "\"2026-12-30\"",
+     "duree_pose_jours": "null",
+     "date_pose_reelle": "null",
+     "date_mise_en_service": "null",
+     "date_reception": "null",
+     "date_reception_definitive": "null",
+     "date_cloture": "null",
+     "mes_production_test": "null",
+     "date_creation": "\"2026-12-25T01:57:15.165795Z\"",
+     "date_modification": "\"2026-12-25T01:57:30.686270Z\""
+    },
+    "p71": {
+     "prochaine_action": "{\"cle\":\"fixer_date_pose\",\"libelle\":\"Fixer la date de pose\",\"detail\":\"Attention :",
+     "date_pose": "null",
+     "dossier_date_depot": "null",
+     "dossier_date_approbation": "null",
+     "date_signature": "null",
+     "date_materiel_commande": "\"2026-12-25\"",
+     "date_pose_prevue": "null",
+     "date_pose_fin_prevue": "null",
+     "duree_pose_jours": "null",
+     "date_pose_reelle": "null",
+     "date_mise_en_service": "null",
+     "date_reception": "null",
+     "date_reception_definitive": "null",
+     "date_cloture": "null",
+     "mes_production_test": "null",
+     "date_creation": "\"2026-12-25T01:57:16.192919Z\"",
+     "date_modification": "\"2026-12-25T01:57:31.557220Z\""
+    }
+   },
+   "ms": 2373,
+   "url": "/apps",
+   "texte": "Aller au c",
+   "dh": [],
+   "reponses_api_lues": 22,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "interventions 73",
+   "vu": "Chantiers | Vendredi 25 décembre | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc p",
+   "ms": 8803,
+   "url": "/interventions?installation=73",
+   "texte": "Chantiers ",
+   "dh": [],
+   "capture": "S03b-rev_directeur-02-interventions-73.png",
+   "reponses_api_lues": 6,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/"
+ ],
+ "fin": "2026-12-25T02:04:40.814Z"
+}

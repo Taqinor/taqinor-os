@@ -8,6 +8,9 @@ Comportement strictement identique aux requêtes inline d'origine.
 import logging
 from django.db.models import Sum
 
+from .indisponibilites import absences_des_personnes, indisponibilites_actives, jours_d_absence, jours_ouvres_presents
+from .nom_client import nom_personne
+
 
 def installation_for_devis(devis, company=None):
     """Le chantier lié à un devis (ou None). Lecture seule.
@@ -900,11 +903,7 @@ def plan_de_charge_equipes(company, debut, fin, heures_par_jour=8):
     def _nom(user, uid):
         if user is None:
             return str(uid)
-        nom = ''
-        getter = getattr(user, 'get_full_name', None)
-        if callable(getter):
-            nom = (getter() or '').strip()
-        return nom or getattr(user, 'username', str(uid))
+        return nom_personne(user)  # ACHT1503
 
     techniciens = []
     total_affecte = 0
@@ -970,13 +969,13 @@ def nivellement_charge(company, debut, fin, heures_par_jour=8):
 
     Réutilise la logique de charge de FG299 : pour chaque technicien (principal
     OU membre d'équipe) on compte ses interventions distinctes prévues dans la
-    fenêtre, comparé à la capacité = jours ouvrés (proxy 1 intervention ≈ 1 jour).
+    fenêtre, comparé à SA capacité = jours ouvrés hors absences (ACHT1900).
     Un technicien dont la charge dépasse la capacité est SUR-CHARGÉ ; en dessous,
     SOUS-CHARGÉ (marge = capacité − charge).
 
     Pour chaque intervention en excès d'un technicien sur-chargé, on propose de la
     déplacer vers le technicien sous-chargé qui a LE PLUS de marge restante, sans
-    recréer un conflit FG300 (jamais un destinataire déjà affecté ce jour-là, ni
+    recréer un conflit FG300 (jamais un destinataire absent ou affecté ce jour, ni
     déjà ciblé par une proposition le même jour). Les interventions déplacées
     « en premier » sont celles dont la date est la plus tardive (on garde le début
     de fenêtre stable). Une intervention sans date prévue n'est jamais proposée
@@ -986,7 +985,7 @@ def nivellement_charge(company, debut, fin, heures_par_jour=8):
       ``debut`` / ``fin`` (ISO ou None) ; ``heures_par_jour`` ; ``jours_ouvres`` ;
       ``capacite_jours`` (= jours ouvrés, identique pour tous) ;
       ``surcharges`` (techniciens sur-chargés : {technicien_id, nom, charge,
-        capacite, exces}) ; ``propositions`` (liste de déplacements suggérés,
+        capacite, exces, jours_absents}) ; ``propositions`` (liste de déplacements suggérés,
         triée par date puis nom source) — chaque entrée =
         {intervention_id, installation_id, type_intervention, date, de_id,
          de_nom, vers_id, vers_nom} ; ``totaux`` (nb_surcharges,
@@ -1030,7 +1029,6 @@ def nivellement_charge(company, debut, fin, heures_par_jour=8):
     qs = (Intervention.objects
           .filter(company=company)
           .filter(date_prevue__gte=debut, date_prevue__lte=fin)
-          .filter(date_prevue__isnull=False)
           .prefetch_related('equipe', 'equipe_ref__membres')
           .only('id', 'installation_id', 'type_intervention',
                 'technicien_id', 'date_prevue', 'equipe_ref_id'))
@@ -1052,7 +1050,7 @@ def nivellement_charge(company, debut, fin, heures_par_jour=8):
     if not affecte:
         return base
 
-    capacite = jours_ouvres  # jours ouvrés ; proxy 1 intervention ≈ 1 jour
+    absents = jours_d_absence(absences_des_personnes(company, affecte, debut, fin), debut, fin)  # 1 requête
 
     # Noms des techniciens (un seul accès DB).
     User = get_user_model()
@@ -1062,22 +1060,19 @@ def nivellement_charge(company, debut, fin, heures_par_jour=8):
         user = users.get(uid)
         if user is None:
             return str(uid)
-        getter = getattr(user, 'get_full_name', None)
-        nom = ''
-        if callable(getter):
-            nom = (getter() or '').strip()
-        return nom or getattr(user, 'username', str(uid))
+        return nom_personne(user)  # ACHT1503
 
+    capacites = {uid: jours_ouvres_presents(jours_ouvres, absents.get(uid, ())) for uid in affecte}
     # Marge restante par technicien sous-chargé (capacité − charge), mutée au fil
     # des propositions pour répartir équitablement.
     marge = {}
     surcharges = []
     for uid, intervs in affecte.items():
         charge = len(intervs)
-        if charge > capacite:
+        if charge > capacites[uid]:
             surcharges.append((uid, charge))
-        elif charge < capacite:
-            marge[uid] = capacite - charge
+        elif charge < capacites[uid]:
+            marge[uid] = capacites[uid] - charge
 
     surcharges.sort(key=lambda s: (-(s[1]), _nom(s[0]).lower(), s[0]))
 
@@ -1085,9 +1080,7 @@ def nivellement_charge(company, debut, fin, heures_par_jour=8):
     nb_non_resolues = 0
 
     for uid, charge in surcharges:
-        exces = charge - capacite
-        if exces <= 0:
-            continue
+        exces = charge - capacites[uid]
         intervs = affecte[uid]
         # On déplace en priorité les interventions les plus TARDIVES (garde le
         # début de fenêtre stable) ; tri déterministe par date puis id.
@@ -1108,7 +1101,7 @@ def nivellement_charge(company, debut, fin, heures_par_jour=8):
             for dest_id, m in marge.items():
                 if m <= 0 or dest_id == uid or dest_id in deja:
                     continue
-                if jour in jours_occupes.get(dest_id, set()):
+                if jour in jours_occupes.get(dest_id, set()) | absents.get(dest_id, set()):
                     continue
                 if m > meilleure_marge:
                     meilleure_marge = m
@@ -1136,8 +1129,9 @@ def nivellement_charge(company, debut, fin, heures_par_jour=8):
         'technicien_id': uid,
         'nom': _nom(uid),
         'charge': charge,
-        'capacite': capacite,
-        'exces': charge - capacite,
+        'capacite': capacites[uid],
+        'exces': charge - capacites[uid],
+        'jours_absents': jours_ouvres - capacites[uid],
     } for uid, charge in surcharges]
 
     propositions.sort(key=lambda p: (p['date'], p['de_nom'].lower(),
@@ -1179,9 +1173,10 @@ def reserve_resume(reserve):
     # CIQ628 — une réserve peut être posée directement sur le chantier.
     chantier_id = (getattr(intervention, 'installation_id', None)
                    or getattr(reserve, 'installation_id', None))
+    from core.texte_libre import sans_montant
     return {
         'id': reserve.id,
-        'description': reserve.description or '',
+        'description': sans_montant(reserve.description) or '',
         'statut': reserve.statut,
         'intervention_id': reserve.intervention_id,
         'chantier_id': chantier_id,
@@ -1285,11 +1280,7 @@ def conflits_affectation(company, debut, fin):
         user = users.get(uid)
         if user is None:
             return str(uid)
-        getter = getattr(user, 'get_full_name', None)
-        nom = ''
-        if callable(getter):
-            nom = (getter() or '').strip()
-        return nom or getattr(user, 'username', str(uid))
+        return nom_personne(user)  # ACHT1503
 
     def _nom_camion(eid):
         # Nom déjà capté sur l'instance FK chargée ; sinon repli sur l'id.
@@ -1339,7 +1330,6 @@ def conflits_affectation(company, debut, fin):
 # [date_debut, date_fin] inclusive. Le plan de charge (FG299), la détection de
 # conflits (FG300) et le nivellement (FG301) peuvent appeler ``ressource_indisponible``
 # pour EXCLURE une ressource absente. Pure lecture, scopée société.
-
 def ressource_indisponible(company, user_or_vehicle, debut, fin):
     """FG302 — ``True`` si la ressource ``user_or_vehicle`` est marquée
     indisponible (congé/formation/arrêt/autre) à un quelconque moment de la
@@ -1353,14 +1343,14 @@ def ressource_indisponible(company, user_or_vehicle, debut, fin):
 
     Garde les fenêtres None/inversées : renvoie ``False`` (aucune contrainte) si
     la fenêtre est absente ou inversée, ou si la ressource est ``None``. Lecture
-    seule, scopée société (jamais d'indisponibilité d'une autre société)."""
-    from django.db.models import Q
-    from .models import IndisponibiliteRessource
+    seule, scopée société (jamais d'indisponibilité d'une autre société).
 
+    ACHT1900 — un technicien est aussi indisponible quand une ÉQUIPE dont il est
+    membre l'est (``absences_des_personnes``) ; une ligne retirée ne compte pas."""
     if user_or_vehicle is None or debut is None or fin is None or fin < debut:
         return False
 
-    # Résout la ressource en filtre technicien OU camionnette.
+    # Résout la ressource : technicien OU camionnette.
     tech_id = None
     camion_id = None
     if isinstance(user_or_vehicle, int):
@@ -1374,15 +1364,13 @@ def ressource_indisponible(company, user_or_vehicle, debut, fin):
             # Utilisateur (ou tout autre objet porteur d'un pk) → technicien.
             tech_id = getattr(user_or_vehicle, 'pk', None)
 
-    if tech_id is None and camion_id is None:
+    if tech_id is not None:
+        return bool(absences_des_personnes(company, [tech_id], debut, fin))
+    if camion_id is None:
         return False
 
-    cible = Q(technicien_id=tech_id) if tech_id is not None \
-        else Q(camionnette_id=camion_id)
-
-    return (IndisponibiliteRessource.objects
-            .filter(company=company)
-            .filter(cible)
+    return (indisponibilites_actives()
+            .filter(company=company, camionnette_id=camion_id)
             .filter(date_debut__lte=fin, date_fin__gte=debut)
             .exists())
 
@@ -1490,11 +1478,7 @@ def planning_camionnettes(company, debut, fin, capacite_jour=1):
         user = users.get(uid)
         if user is None:
             return str(uid)
-        getter = getattr(user, 'get_full_name', None)
-        nom = ''
-        if callable(getter):
-            nom = (getter() or '').strip()
-        return nom or getattr(user, 'username', str(uid))
+        return nom_personne(user)  # ACHT1503
 
     # Jours d'indisponibilité par camionnette (FG302) recoupant la fenêtre.
     indispo_jours = _camionnette_indispo_jours(
@@ -1573,13 +1557,12 @@ def _camionnette_indispo_jours(company, camion_ids, debut, fin):
     {camionnette_id: set(date)}. Lecture seule, scopée société. Une
     indisponibilité [d, f] est tronquée à la fenêtre demandée."""
     import datetime
-    from .models import IndisponibiliteRessource
 
     out = {}
     if not camion_ids or debut is None or fin is None or fin < debut:
         return out
 
-    rows = (IndisponibiliteRessource.objects
+    rows = (indisponibilites_actives()
             .filter(company=company)
             .filter(camionnette_id__in=list(camion_ids))
             .filter(date_debut__lte=fin, date_fin__gte=debut)
@@ -2606,7 +2589,7 @@ def intervention_rapport_public_payload(interv, request=None):
         'serials': intervention_pdf._serials_payload(interv),
         'consommation': intervention_pdf._consommation_payload(interv),
         'reserves': intervention_pdf._reserves_payload(interv),
-        'signataire_nom': interv.signataire_nom or None,
+        'signataire_nom': intervention_pdf._signataire_imprime(interv) or None,
         'signe_le': interv.signe_le.isoformat() if interv.signe_le else None,
         # AFAC94 — lien client ABSOLU (même constructeur que les photos).
         'pdf_url': intervention_pdf._public_url(
@@ -2771,7 +2754,7 @@ def intervention_export_row(interv):
         client_nom = f'{client_nom} {getattr(client, "nom", "") or ""}'.strip()
     duree = field_capture.crew_time(interv).get('duree_sur_site_min')
     equipe_noms = ', '.join(
-        u.username for u in interv.equipe.all()) if interv.pk else ''
+        nom_personne(u) for u in interv.equipe.all()) if interv.pk else ''
     return [
         inst.reference if inst else '',
         client_nom,
@@ -2781,7 +2764,7 @@ def intervention_export_row(interv):
         interv.get_priorite_display(),
         interv.date_prevue,
         interv.date_realisee,
-        getattr(interv.technicien, 'username', '') or '',
+        nom_personne(interv.technicien) or '',
         equipe_noms,
         duree if duree is not None else '',
     ]
@@ -2830,10 +2813,12 @@ def affectations_pour(user):
     """
     if user is None or not getattr(user, 'company_id', None):
         return []
+    from django.utils import timezone
+    from .date_de_pose import dates_de_pose
     from .models import DemandeAchat, Installation, Intervention
 
     company = user.company
-    today = None
+    today = timezone.localdate()
     items = []
 
     actifs = [
@@ -2845,11 +2830,9 @@ def affectations_pour(user):
                          statut__in=actifs)
                  .select_related('client')
                  .order_by('date_pose_prevue'))
+    dues = dates_de_pose(chantiers, today)  # la règle commune, une requête
     for inst in chantiers:
-        if today is None:
-            from django.utils import timezone
-            today = timezone.localdate()
-        due = inst.date_pose_prevue
+        due = dues[inst.pk]
         if due is None:
             urgency = 'today'
         elif due < today:
@@ -2878,9 +2861,6 @@ def affectations_pour(user):
                      .select_related('installation', 'installation__client')
                      .order_by('date_prevue'))
     for interv in interventions:
-        if today is None:
-            from django.utils import timezone
-            today = timezone.localdate()
         due = interv.date_prevue
         if due is None:
             urgency = 'today'
@@ -3129,12 +3109,13 @@ def pv_recette_ci(chantier):
             'essais': [{'libelle': libelle, 'ok': getattr(record, champ)}
                        for champ, libelle in _ESSAIS_PV_CI],
         }
+    from core.texte_libre import reserve_pour_document  # N° 40 : document du client
     return {
         'recette': recette,
-        'reserves': [{'description': r.description or '',
+        'reserves': [{'description': reserve_pour_document(r.description, rang) or '',
                       'date_echeance': r.date_echeance,
                       'responsable': r.responsable or ''}
-                     for r in reserves_ouvertes(chantier)],
+                     for rang, r in enumerate(reserves_ouvertes(chantier), start=1)],
     }
 
 
@@ -3173,6 +3154,9 @@ def recette_ci_portail(company, client_id, chantier_id):
     from .services import (
         LIBELLE_PR, pr_mesure_recette, reception_contrat, reserves_ouvertes,
     )
+    # Lu par le CLIENT, comme le PV (``pv_recette_ci``) : ``sans_montant`` ne
+    # retire rien à un compte portail.
+    from core.texte_libre import reserve_pour_document
     reception = reception_contrat(chantier)
     return {
         'date': (record.date_essai.isoformat()
@@ -3181,10 +3165,10 @@ def recette_ci_portail(company, client_id, chantier_id):
         'pr': pr_mesure_recette(record),
         'pr_libelle': LIBELLE_PR,
         'reserves_ouvertes': [
-            {'description': r.description or '',
+            {'description': reserve_pour_document(r.description, rang) or '',
              'date_echeance': (r.date_echeance.isoformat()
                                if r.date_echeance else None)}
-            for r in reserves_ouvertes(chantier)],
+            for rang, r in enumerate(reserves_ouvertes(chantier), start=1)],
         'date_reception_provisoire': reception['date_reception_provisoire'],
         'date_reception_definitive': reception['date_reception_definitive'],
     }
@@ -3701,22 +3685,9 @@ def scoper_chantiers_etat(qs, user):
 
 
 def scoper_chantiers_du_technicien(qs, user):
-    """Rejeu C7 — la portée de ``scoper_chantiers`` PLUS les chantiers où
-    ``user`` est le technicien d'une intervention NON annulée de SA société :
-    le technicien affecté coche la check-list de son chantier (en ligne et par
-    la synchro terrain) sans en être le responsable. Rien d'autre ne
-    s'élargit : un technicien non affecté ou d'une autre société reste dehors.
-    Portée 'all' → inchangé."""
-    from django.db.models import Exists, OuterRef, Q
-    from core.scoping import visible_user_ids
-    from .models import Intervention
-    portee = scoper_chantiers(qs, user)
-    if visible_user_ids(user) is None:
-        return portee
-    affecte = Intervention.objects.filter(
-        installation=OuterRef('pk'), technicien=user,
-        company_id=user.company_id, annulee=False)
-    return qs.filter(Q(pk__in=portee.values('pk')) | Q(Exists(affecte)))
+    """Rejeu C7 — ``selectors_portee.chantiers_du_technicien_affecte``."""
+    from .selectors_portee import chantiers_du_technicien_affecte
+    return chantiers_du_technicien_affecte(qs, user)
 
 
 def interventions_visibles(user):

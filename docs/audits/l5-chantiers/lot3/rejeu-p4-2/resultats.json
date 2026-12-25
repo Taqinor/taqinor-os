@@ -1,0 +1,133 @@
+{
+ "sha": "efd8759f37",
+ "date": "2026-12-24",
+ "groupe": "ACHT",
+ "etapes": [
+  {
+   "id": "P4",
+   "verdict": "PASS",
+   "trace": "p4.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Parcours complet a 390x844, journee terminee comprise ; aucun 4xx/5xx, aucune erreur de console, aucun montant. Mineurs P42-09, P42-10."
+  },
+  {
+   "id": "DROITS-1",
+   "verdict": "PASS",
+   "trace": "RAPPORT.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Technicien et Commercial sans montant ; fiche et reception du Commercial non essayees."
+  },
+  {
+   "id": "DROITS-2",
+   "verdict": "FAIL",
+   "trace": "RAPPORT.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Directeur : prix_achat, marge_pct et cout servis (P42-06, a trancher). Quatre autres profils : rien."
+  },
+  {
+   "id": "DROITS-3",
+   "verdict": "FAIL",
+   "trace": "RAPPORT.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Commercial : /chantiers/materiel vers /403 ; /chantiers sans rail ni en-tete (P42-01, P42-02)."
+  },
+  {
+   "id": "DROITS-4",
+   "verdict": "PASS",
+   "trace": "RAPPORT.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Technicien : tous les gestes refuses en 403 clair, donnees inchangees. Mineur P42-07."
+  },
+  {
+   "id": "DROITS-5",
+   "verdict": "FAIL",
+   "trace": "p7.json",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Directeur : recul de plus d une etape sans Passer outre (P42-04) ; aucun champ de motif (P42-05). Un passe-outre confirme sur 80, statut remis."
+  },
+  {
+   "id": "DROITS-6",
+   "verdict": "FAIL",
+   "trace": "RAPPORT.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Responsable : refus clair sans Passer outre, mais affiche deux fois au glisser 78 (P42-08)."
+  }
+ ]
+}
