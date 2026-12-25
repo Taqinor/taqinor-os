@@ -14,7 +14,7 @@ import Pourquoi from '../commun/Pourquoi'
 import { dateHeureMaroc, formatNumber } from '../../../lib/format'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
 import { phraseACompleter, useCompteACompleter } from '../atelier/parcoursGuide'
-import { estIndeterminee, phraseChaine, sousPlageMppt, volts } from './tensionsChaines'
+import { estIndeterminee, paireTensions, phraseChaine, sousPlageMppt, volts } from './tensionsChaines'
 import { libelleEtat } from './etatVerdict'
 import { motifFermeture } from '../conflitEcriture'
 import {
@@ -321,12 +321,16 @@ function TableauTensions({ chaines }) {
       <ul className="flex flex-col gap-2">
         {chaines.map((c) => {
           const indeterminee = estIndeterminee(c)
+          const sousPlage = sousPlageMppt(c)
+          const voc = paireTensions(c.voc_froid_v, c.voc_froid_limite_v, c.voc_froid_conforme)
+          const vmp = paireTensions(c.vmp_chaud_v, sousPlage ? c.mppt_min_v : c.demarrage_v, c.vmp_chaud_conforme)
+          const juge = (p, ok) => `${p.valeur} / ${p.seuil} — ${etat(ok)}${p.precision ? ` (${p.precision})` : ''}`
           const lignes = [
-            ['Voc à froid / limite', indeterminee ? phraseChaine(c).replace(/^Chaîne \d+ : /, '') : `${volts(c.voc_froid_v)} / ${volts(c.voc_froid_limite_v)} — ${etat(c.voc_froid_conforme)}`],
+            ['Voc à froid / limite', indeterminee ? phraseChaine(c).replace(/^Chaîne \d+ : /, '') : juge(voc, c.voc_froid_conforme)],
             ['Température', c.temperature_froide_c == null ? '—' : `${formatNumber(c.temperature_froide_c, { maxDecimals: 2 })} °C`],
-            sousPlageMppt(c)
-              ? ['Vmp à chaud / bas de plage MPPT', `${volts(c.vmp_chaud_v)} / ${volts(c.mppt_min_v)} — hors limite (démarrage ${volts(c.demarrage_v)} atteint)`]
-              : ['Vmp à chaud / démarrage', indeterminee ? '—' : `${volts(c.vmp_chaud_v)} / ${volts(c.demarrage_v)} — ${etat(c.vmp_chaud_conforme)}`],
+            sousPlage
+              ? ['Vmp à chaud / bas de plage MPPT', `${juge(vmp, false)} (démarrage ${volts(c.demarrage_v)} atteint)`]
+              : ['Vmp à chaud / démarrage', indeterminee ? '—' : juge(vmp, c.vmp_chaud_conforme)],
             ['Isc', c.isc_a == null ? '—' : `${formatNumber(c.isc_a, { maxDecimals: 2 })} A`],
           ]
           return (
