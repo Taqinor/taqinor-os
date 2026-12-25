@@ -1681,6 +1681,17 @@ describe('Au téléphone, la carte d’abord — bande repliée avec un bandeau 
     expect(css(rangee, 'display', 'gap')).toEqual(['flex', '8px'])
     expect(css(screen.getByTestId('cal-passer-outre-bandeau'), 'min-height')).toEqual(['44px'])
     expect(css(document.querySelector('.cal-coque-alertes-plus'), 'position', 'top')).toEqual(['absolute', '0px'])
+    expect(css(screen.getByTestId('cal-brouillon-bandeau'), 'column-gap')).toEqual(['8px'])
+    style.remove()
+  })
+
+  it('dépliée : le motif revient entier et les gestes gardent 8 px', () => {
+    const style = poserTelephone('1')
+    const bandeau = screen.getByTestId('cal-devis-fige-directeur')
+    expect(css(bandeau.querySelector('p'), 'white-space')).not.toEqual(['nowrap'])
+    expect(css(screen.getByTestId('cal-passer-outre-bandeau').parentElement, 'display', 'gap')).toEqual(['flex', '8px'])
+    expect(css(document.querySelector('.cal-coque-alertes-plus'), 'margin-top')).toEqual(['8px'])
+    expect(css(screen.getByTestId('cal-brouillon-bandeau'), 'row-gap', 'column-gap')).toEqual(['8px', '8px'])
     style.remove()
   })
 })

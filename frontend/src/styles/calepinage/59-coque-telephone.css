@@ -42,4 +42,12 @@
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { flex: 0 0 auto; min-width: 44px; min-height: 44px; margin: 0; }
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton { flex: 0 0 auto; min-height: 44px; margin: 0; }
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child { flex: 1 1 auto; justify-content: center; }
+  /* Le brouillon, quel que soit l'état de la bande : jamais deux gestes à moins de 8 px. */
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='1'] .cal-coque-alertes-contenu > .cal-bandeau-fermeture.cal-bandeau-fermeture > div { display: flex; flex-flow: row wrap; gap: 8px; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='1'] > :is(.cal-coque-alertes-plus, .cal-coque-alertes-resume) { margin-top: 8px; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie] .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau { column-gap: 8px !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau { row-gap: 8px !important; }
+  /* 320 px : « Reprendre » garde 44 px de large malgré les 8 px d'écart. */
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie] .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau { padding-inline: 8px !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes:not(:has(.cal-bandeau-fermeture)) > .cal-coque-alertes-resume { position: relative; left: -4px; }
 }
