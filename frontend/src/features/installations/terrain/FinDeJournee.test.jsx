@@ -795,6 +795,24 @@ describe('Fin de journée — terminer, rouvrir et recharger, file qui se vide',
       expect(journeeTermineeIci(stop)).toMatchObject({ mot: 'Manque un connecteur.' })
     })
 
+    it('un mot envoyé d’ici remplace la copie du mot relu avant lui : rouverte sans réseau, c’est lui qui s’affiche', async () => {
+      const stop = arret()
+      await readCache.put('mot-demain', 'chantier-12', [{ id: 1, body: 'Un mot pour demain : Ancien mot.', created_at: `${DATE}T08:00:00Z` }])
+      installationsApi.noterMuet.mockResolvedValue({ data: {} })
+      withOfflineFallback.mockImplementation(enFile(stop))
+      const premier = ouvrir(stop)
+      await userEvent.type(champ(), 'Mot récent.')
+      await terminer()
+      await waitFor(async () => expect((await readCache.get('mot-demain', 'chantier-12')).data).toEqual([]))
+      premier.unmount()
+      installationsApi.getHistoriqueMuet.mockRejectedValueOnce(new Error('réseau'))
+      ouvrir(stop)
+      expect(await screen.findByText('Mot laissé pour demain : « Mot récent. »')).toBeInTheDocument()
+      await waitFor(() => expect(installationsApi.getHistoriqueMuet).toHaveBeenCalled())
+      await act(async () => {})
+      expect(screen.queryByText(/Ancien mot/)).not.toBeInTheDocument()
+    })
+
     it('l’ordre des photos choisies survit au rechargement, sans rappeler une photo retirée du choix', async () => {
       const lot = (choisies) => ({ data: {
         max: 3, peut_choisir: true,

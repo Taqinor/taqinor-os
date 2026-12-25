@@ -291,6 +291,7 @@ const MENTION_MONTANT = '[montant réservé au bureau]'
 const MASQUE = Symbol('mot masqué')
 const jourLocal = (d) => (d ? todayLocalIso(new Date(d), fuseauMaroc(d)) : null)
 const estUnMot = (a) => a.body?.startsWith(PREFIXE_MOT) || a.body?.trim() === MENTION_MONTANT
+const cleCopieMot = ({ id, installation }) => (installation ? `chantier-${installation}` : id)
 function useMotLaisse(stop, date, actif) {
   const [mot, setMot] = useState(undefined)
   const { id, installation, retour_depot_le: retour } = stop
@@ -316,7 +317,7 @@ function useMotLaisse(stop, date, actif) {
       else setMot(String(dernier.id) === envoye ? MASQUE : false)
     }
     // T12-FIN-1 — réseau muet ou coupé : le mot déjà relu sur ce téléphone reste lisible, la réponse le remplace.
-    const lire = () => lireAvecCopie('mot-demain', installation ? `chantier-${installation}` : id, appel, (data) => poser({ data, copieDu: null }))
+    const lire = () => lireAvecCopie('mot-demain', cleCopieMot({ id, installation }), appel, (data) => poser({ data, copieDu: null }))
       .then(poser).catch(() => { if (vivant) setMot((m) => m || false) })
     lire()
     // Réseau revenu : le mot est relu sans recharger l'écran.
@@ -499,6 +500,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
         return filerMot(mot)
       }))
       essaiMot.current = null
+      // Le mot relu avant celui-ci n'est plus le dernier : sa copie ne doit pas le remplacer à la réouverture.
+      Promise.resolve(readCache.put('mot-demain', cleCopieMot(stop), [])).catch(() => undefined)
       setMotGarde(texte)
       setNote('')
       return texte
