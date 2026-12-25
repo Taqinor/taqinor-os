@@ -365,6 +365,10 @@ def bloc_production_ci(*, productible_mensuel, formes_saison, derate, coordonnee
     if depuis_serie:
         (production['serie_horaire'], production['kwh_kwc_mensuel'],
          production['jours_types']) = depuis_serie
+        if len(plan.get('plans') or ()) > 1:  # P08-1 — aucun azimut unique : les pans calculés
+            production['plans'] = list(plan['plans'])
+    if origine == 'calepinage' and calepinage.get('plan_pose'):  # P08-1 — le plan de cette base
+        production['plan_pose'] = dict(calepinage['plan_pose'])
 
     hyp_prod, al_prod = traces_production(production, source=source, toit=toit)
     hypotheses.extend(hyp_prod)

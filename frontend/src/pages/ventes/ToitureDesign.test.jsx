@@ -52,6 +52,7 @@ import calepinageApi from '../../api/calepinageApi'
 import { toastInfo } from '../../lib/toast'
 import { emitSessionRestored } from '../../providers/session-bridge'
 import ToitureDesign from './ToitureDesign'
+import { detailAvecUnPan } from '../../test/detailAvecUnPan'
 import { MESSAGE_DEVIS_ERREUR_SERVEUR } from '../../features/calepinage/BoutonDevis' // ACAL2078
 import { publierPoseModifiee } from '../../features/calepinage/atelier/simulationFraiche' // ACAL2112
 
@@ -1901,7 +1902,7 @@ describe('ACAL2078 — erreur de génération en français depuis le bouton du h
       { data: { inchange: true, version: null } })
     calepinageApi.calepinages.genererDevis.mockRejectedValue(
       { response: { status: 500, data: '<html><body>Internal Server Error</body></html>' } })
-    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    calepinageApi.calepinages.get.mockResolvedValue(detailAvecUnPan())
 
     rendreCalepinage(CTX_CAL.calepinage.id, recherche)
     const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })
@@ -1928,7 +1929,7 @@ describe('ACAL2137 — « Générer le devis » reste occupé jusqu’à la rele
       { ...lie, data: { ...lie.data, calepinage: { ...lie.data.calepinage, devis_lie: null } } })
     calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
       { data: { inchange: true, version: null } })
-    const vide = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+    const vide = detailAvecUnPan()
     calepinageApi.calepinages.get.mockResolvedValue(vide)
     let rendreRelecture
     calepinageApi.calepinages.genererDevis.mockImplementation(async () => {

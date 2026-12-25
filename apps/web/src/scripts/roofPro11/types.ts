@@ -160,6 +160,8 @@ export interface InitOptions {
   /** ACAL994 — bloc `chiffrage` SERVI par design-context (ERP seul ; `null` = rien de servi / hors ligne ⇒ la carte dit « estimation »).
    *  Absent (site public) ⇒ aucune étiquette, rendu inchangé. */
   chiffrage?: ChiffrageAtelier | null;
+  /** P08-1 — LA fonction de la page hôte qui dit si la production servie est celle de la pose à l'écran (absente : rien n'est jugé). */
+  jugerLaPose?: import('./affichageErp').JugeDeLaPose;
   /** ACAL80 — point de rendement PVGIS (URL) ; `null` = aucune requête (l'ERP n'a pas la
    *  route `/api/roof-yield` d'apps/web : repli sur la table committée). Absent = le défaut
    *  `/api/roof-yield` des pages publiques. */
