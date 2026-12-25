@@ -372,6 +372,10 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     });
   }
 
+  // Délai PROPRE aux cas lents (les autres gardent 30 s) : plusieurs ouvertures de l'atelier réel et des gestes, chacun
+  // re-balayant le toit plat. Aussi longs sur `main` (jusqu'à 90 s sur un poste chargé) ; réduire le toit ne gagne rien.
+  const DELAI_REBALAYAGES = 120_000;
+
   // Toit plat 9 × 7 m, 20 modules demandés : le plein sud en loge 12, l'est-ouest 20. La pose libre plein sud se
   // rouvrait, sans un geste, en est-ouest : chaque module tournait d'un quart sur son centre.
   const poserEnLibre = async () => {
@@ -404,7 +408,7 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     const apres = enregistrer(api).zones[0].geometry;
     expect(apres).toMatchObject({ family: 'south', azimuthDeg: 180, tiltDeg: (g as unknown as { tiltDeg: number }).tiltDeg });
     expect(apres.panels).toEqual(g.panels);
-  });
+  }, DELAI_REBALAYAGES);
 
   it('toit plat 9 × 7 m en placement libre : un obstacle posé ne change ni la famille ni l’azimut', async () => {
     const enregistre = await poserEnLibre();
@@ -418,7 +422,7 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     expect(fautes(enregistrer(api).zones[0]).filter((v) => v !== 'outline')).toEqual([]);
     // Un document d'avant sans famille ni azimut : relus de ses panneaux, jamais d'un défaut.
     expect(poseLibreEnregistree({ ...g, mode: 'free', family: undefined, azimuthDeg: undefined }, 'z1')).toMatchObject({ family: 'south', azimuthDeg: 180 });
-  });
+  }, DELAI_REBALAYAGES);
 
   it('pose libre est-ouest figée : l’azimut de la pose complète les verrous, sauf si l’utilisateur tient le plein sud', () => {
     // Un toit tourné laisse deux azimuts à l'est-ouest : seul celui de la pose redonne les mêmes modules.
@@ -439,7 +443,7 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     expect(enregistrer(api).zones[0].geometry).toMatchObject({ family: 'eastwest', azimuthDeg: 90, mode: 'free' });
     cliquer('[data-azimuth="south"]');
     expect(enregistrer(api).zones[0].geometry).toMatchObject({ family: 'south', azimuthDeg: 180 });
-  });
+  }, DELAI_REBALAYAGES);
 
   /* Reprise — un geste qui re-pave après la réouverture vaut le même geste sur un dossier jamais enregistré : le compte de
      la pose rouverte n'est ni un besoin, ni un plafond. */
@@ -467,9 +471,6 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     pitched: { 'pente': () => cliquer('[data-pitch="30"]') },
     flat: { 'inclinaison': () => saisir('rp9-tilt-range', '20') },
   };
-  // Délai PROPRE à ces cas (les autres gardent 30 s) : trois ouvertures de l'atelier réel et deux gestes, chacun
-  // re-balayant le toit plat. Aussi longs sur `main` (jusqu'à 90 s sur un poste chargé) ; réduire le toit ne gagne rien.
-  const DELAI_REBALAYAGES = 120_000;
   for (const toit of ['pitched', 'flat']) {
     for (const [nom, geste] of Object.entries({ ...lesGestes, ...gestesDuToit[toit] })) {
       // Avec une facture, le besoin vient d'elle : deux gestes suffisent à le vérifier.
