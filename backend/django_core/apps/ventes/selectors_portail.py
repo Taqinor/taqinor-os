@@ -400,18 +400,30 @@ def _devis_signe_du_chantier(devis_id, company):
 
 def _premier_acompte(devis):
     """Le premier paiement d'acompte COMPTÉ de la vente, ou ``None`` : réglé
-    directement sur une facture d'acompte non annulée de ce devis. Un paiement
-    rejeté ou annulé, et un remboursement (montant négatif), ne comptent pas."""
+    directement sur une facture d'acompte non annulée de ce devis, ou avance
+    répartie sur elle. Un paiement rejeté ou annulé, et un remboursement
+    (montant négatif), ne comptent pas.
+
+    Décision du fondateur (25/12/2026) : le reçu d'une avance n'est montré que
+    si elle a servi EN ENTIER à cette vente. Il liste toutes les factures
+    réglées : il montrerait sinon celles d'un autre chantier du client."""
     from .models import Facture, Paiement
     from .selectors import factures_de_la_vente
-    factures = [f.pk for f in factures_de_la_vente(devis)
-                if f.devis_id and f.type_facture == Facture.TypeFacture.ACOMPTE]
+    # Une facture consolidée (sans devis) règle plusieurs ventes : jamais elle.
+    de_la_vente = [f for f in factures_de_la_vente(devis) if f.devis_id]
+    factures = [f.pk for f in de_la_vente if f.type_facture == Facture.TypeFacture.ACOMPTE]
     if not factures:
         return None
-    return (Paiement.objects
-            .filter(company_id=devis.company_id, facture_id__in=factures, montant__gt=0)
-            .exclude(statut__in=Paiement.STATUTS_NON_COMPTES)
-            .order_by('date_paiement', 'id').first())
+    comptes = (Paiement.objects.filter(company_id=devis.company_id, montant__gt=0)
+               .exclude(statut__in=Paiement.STATUTS_NON_COMPTES))
+    direct = comptes.filter(facture_id__in=factures).order_by('date_paiement', 'id').first()
+    ids = {f.pk for f in de_la_vente}
+    avances = (comptes.filter(facture__isnull=True, affectations__facture_id__in=factures)
+               .distinct().order_by('date_paiement', 'id').prefetch_related('affectations'))
+    avance = next((p for p in avances if p.montant_disponible == 0
+                   and all(a.facture_id in ids for a in p.affectations.all())), None)
+    return min((p for p in (direct, avance) if p is not None),
+               key=lambda p: (p.date_paiement, p.pk), default=None)
 
 
 def documents_du_chantier(devis_id, company):

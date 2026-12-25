@@ -135,7 +135,7 @@
     <tbody>
       {% for a in affectations %}
       <tr>
-        <td>{{ a.facture_reference }}</td>
+        <td>{{ a.facture.reference }}</td>
         <td class="text-right">{{ "%.2f"|format(a.montant) }} MAD</td>
       </tr>
       {% endfor %}

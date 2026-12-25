@@ -9,7 +9,9 @@ Run :
     docker compose exec django_core python manage.py test \
         apps.ventes.tests.test_xfac1_avances -v 2
 """
+from datetime import date
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
@@ -306,3 +308,75 @@ class VentilerEntreeTests(SimpleTestCase):
         self.assertIn('facture', self._erreurs({'facture': '2', 'montant': '5'}))
         self.assertIsNone(self._erreurs({'facture': 2, 'montant': '10.50'}))
         self.assertIsNone(self._erreurs({'facture': 2, 'montant': 10}))
+
+
+class RecuDAvanceSurLaPageDuClientTests(TestCase):
+    """Décision du fondateur (25/12/2026) : la page de suivi propose le reçu
+    d'une avance seulement si elle a servi EN ENTIER à la vente du chantier."""
+
+    def setUp(self):
+        self.company = make_company('xfac1-recu', 'XFAC1 Reçu')
+        self.client_obj = make_client(self.company, 'xfac1-recu@example.invalid')
+        self.devis, self.autre = self._devis('A'), self._devis('B')
+
+    def _devis(self, suffixe):
+        from apps.ventes.models import Devis
+        return Devis.objects.create(
+            company=self.company, client=self.client_obj, reference=f'DEV-XFAC1-{suffixe}',
+            statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20'))
+
+    def _facture(self, devis, type_facture, numero):
+        return Facture.objects.create(
+            company=self.company, client=self.client_obj, devis=devis, type_facture=type_facture,
+            statut=Facture.Statut.EMISE, reference=f'FAC-XFAC1-{numero}', montant_ttc=Decimal('18600'))
+
+    def _avance(self, montant, *parts, jour=3, **champs):
+        avance = Paiement.objects.create(
+            company=self.company, client=self.client_obj, montant=Decimal(montant),
+            date_paiement=date(2026, 12, jour), mode='virement', **champs)
+        for facture, part in parts:
+            AffectationPaiement.objects.create(
+                company=self.company, paiement=avance, facture=facture, montant=Decimal(part))
+        return avance
+
+    def _recu(self, devis=None):
+        """``(date annoncée, paiement dont le PDF est rendu)``."""
+        from apps.ventes.selectors_portail import documents_du_chantier, pdf_recu_acompte
+        pk = (devis or self.devis).pk
+        with mock.patch('apps.ventes.utils.pdf.generate_recu_pdf', return_value=b'%PDF') as rendu:
+            servi = pdf_recu_acompte(pk, self.company)
+        self.assertEqual(servi is None, not rendu.called)
+        paiement = rendu.call_args.args[0].pk if rendu.called else None
+        return documents_du_chantier(pk, self.company)['acompte_le'], paiement
+
+    def test_avance_servie_en_entier_a_la_vente(self):
+        acompte = self._facture(self.devis, 'acompte', 1)
+        solde = self._facture(self.devis, 'solde', 2)
+        avance = self._avance('20000', (acompte, '18600'), (solde, '1400'))
+        self.assertEqual(self._recu(), (date(2026, 12, 3), avance.pk))
+        self.assertEqual(self._recu(self.autre), (None, None))
+        # Le reçu nomme les factures réglées (la colonne était vide).
+        from apps.ventes.utils.pdf import generate_recu_pdf
+        with mock.patch('apps.ventes.utils.pdf._html_to_pdf', side_effect=lambda html: html):
+            html = generate_recu_pdf(avance)
+        self.assertIn(acompte.reference, html)
+        self.assertIn(solde.reference, html)
+
+    def test_avance_partagee_entamee_ou_rejetee_sans_recu(self):
+        acompte = self._facture(self.devis, 'acompte', 1)
+        ailleurs = self._facture(self.autre, 'acompte', 2)
+        self._avance('10000', (acompte, '5000'), (ailleurs, '5000'))
+        self._avance('9000', (acompte, '8600'))
+        self._avance('1000', (acompte, '1000'), statut=Paiement.Statut.REJETE)
+        self.assertEqual(self._recu(), (None, None))
+        self.assertEqual(self._recu(self.autre), (None, None))
+
+    def test_le_premier_en_date_l_emporte(self):
+        acompte = self._facture(self.devis, 'acompte', 1)
+        self._avance('5000', (acompte, '5000'), jour=5)
+        direct = Paiement.objects.create(
+            company=self.company, facture=acompte, montant=Decimal('5000'),
+            date_paiement=date(2026, 12, 4), mode='virement')
+        self.assertEqual(self._recu(), (date(2026, 12, 4), direct.pk))
+        premiere = self._avance('2000', (acompte, '2000'), jour=2)
+        self.assertEqual(self._recu(), (date(2026, 12, 2), premiere.pk))

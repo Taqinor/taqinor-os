@@ -70,3 +70,13 @@ Travail de la lane terminé ; aucun point commencé et laissé en plan, aucun so
 **Questions fermées pour Reda, sans réponse à ce jour**
 1. Quand une avance du client a servi en entier à cette vente, son reçu doit-il apparaître sur la page du chantier ? (oui / non, point 3)
 2. PC4-08, D-CHL5-48 : faut-il la ligne « Garanties et notices : remises le jour de la réception » ? (oui / non)
+
+## 6. Réponse de Reda (25/12/2026) : « Montrer ce reçu »
+
+La question 1 est close : oui. Construit au-dessus de `dev-l5-chantiers-lot4-final` (6e13a39126), sur cette même branche.
+
+- Règle (`ventes/selectors_portail._premier_acompte`) : le reçu d'une avance encaissée est proposé si elle règle une facture d'acompte de la vente, si toutes ses répartitions portent sur des factures de cette vente et s'il n'en reste rien. Avance partagée avec une autre vente, entamée, rejetée, ou répartie sur une facture consolidée : aucune ligne, 404 neutre. Entre un paiement direct et une avance, le premier en date l'emporte.
+- Défaut trouvé et corrigé (`templates/pdf/recu.html`) : le reçu d'une avance laissait vide la colonne « Facture réglée ».
+- Tests dans `ventes/tests/test_xfac1_avances.py` (`tests_suivi_client.py` est à deux lignes du plafond de 2 000) : chargés, **non exécutés**, faute de base ici. La règle a seulement été jouée avec des requêtes simulées.
+
+Reste ouverte : la question 2 (ligne des garanties, D-CHL5-48).
