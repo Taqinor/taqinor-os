@@ -446,7 +446,8 @@ class JourneeTerrainTests(TestCase):
         court depuis l'arrivée (calculée par ``_duree_sur_site``)."""
         from apps.installations.journee_terrain import _duree_sur_site
         iv = self._iv()
-        maintenant = timezone.now()
+        # Midi du jour : juste après minuit, « il y a 45 minutes » serait hier.
+        maintenant = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0)
         iv.arrivee_site_le, iv.retour_depot_le = maintenant - timedelta(minutes=45), None
         self.assertEqual(_duree_sur_site(iv, maintenant), 45)
         iv.arrivee_site_le = maintenant - timedelta(days=2)  # arrivée d'un autre jour
