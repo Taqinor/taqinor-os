@@ -2,6 +2,8 @@
 // reçu par le client : français, ou arabe quand l'acte a été envoyé dans sa
 // traduction. L'arabe est à faire relire par un arabophone, comme les actes.
 
+import { fuseauMaroc } from '../../../lib/dateLocale'
+
 export const TEXTES = {
   fr: {
     chargement: 'Chargement du document…',
@@ -98,7 +100,7 @@ export function dateEtHeure(iso, langue) {
   const d = new Date(iso)
   if (!iso || Number.isNaN(d.getTime())) return ''
   return new Intl.DateTimeFormat(langue === 'ar' ? 'ar-MA' : 'fr-FR', {
-    dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Casablanca',
+    dateStyle: 'long', timeStyle: 'short', timeZone: fuseauMaroc(d),
   }).format(d)
 }
 

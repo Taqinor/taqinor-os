@@ -111,6 +111,35 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual(set(stop['series']),
                          set(exemple['stops'][0]['series']))
 
+    def test_demande_de_materiel_envoyee_relue_sur_l_arret(self):
+        """Envoyée depuis « Ma journée », elle se relit au rechargement ; celle
+        d'un collègue, un brouillon ou une demande décidée ne s'y lit pas."""
+        from apps.installations.models import DemandeAchat, DemandeAchatLigne
+        autre = User.objects.create_user(
+            username=f'jt-autre-{next(_seq)}', password='x', company=self.company,
+            role_legacy='technicien')
+
+        def demander(designation, quantite, auteur=self.user, statut='soumise'):
+            n = next(_seq)
+            da = DemandeAchat.objects.create(
+                company=self.company, reference=f'DA-JT-{n}', objet='Besoin non prévu',
+                chantier=self.inst, created_by=auteur, statut=statut)
+            DemandeAchatLigne.objects.create(
+                demande=da, designation=designation, quantite=quantite)
+            return da
+
+        self._iv()
+        lue = lambda: self._lire()['stops'][0]['demande_materiel']  # noqa: E731
+        demander('Câble du collègue', 5, auteur=autre)
+        demander('Brouillon', 1, statut='brouillon')
+        self.assertIsNone(lue())
+        da = demander('Crochet de toit', 3)
+        self.assertEqual(lue(), CONTRAT['exemple_demande_materiel'])
+        demander('Connecteur MC4', 1)
+        self.assertEqual(lue(), {'designation': 'Connecteur MC4', 'quantite': 1, 'autres': 1})
+        DemandeAchat.objects.filter(company=self.company).exclude(pk=da.pk).update(statut='refusee')
+        self.assertEqual(lue()['designation'], 'Crochet de toit')
+
     # ── état servi par arrêt : la journée finie, sans recalcul à l'écran ───
     def _a(self, heure, minute=0, jours=0):
         midi = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0)

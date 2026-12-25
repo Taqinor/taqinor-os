@@ -67,7 +67,7 @@ import InterventionLiensPublicsPanel from '../../features/installations/Interven
 import { SignatureClientPanel } from '../../features/installations/SignatureClientPanel'
 import { ecritureOuverte } from '../../features/installations/ecritures'
 import OfflineSyncIndicator from '../../features/installations/offline/OfflineSyncIndicator'
-import { formatDate, formatDateTime } from '../../lib/format'
+import { dateHeureMaroc, formatDate } from '../../lib/format'
 import { errorMessageFrom, toastWithUndo } from '../../lib/toast'
 import { useConfirmDialog } from '../../ui/confirm'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
@@ -517,7 +517,7 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
                   {hist.map((e) => (
                     <li key={e.id} className="rounded border border-border p-2">
                       <div className="text-xs text-muted-foreground">
-                        {e.user_nom ?? '—'} · {formatDateTime(e.created_at)}
+                        {e.user_nom ?? '—'} · {dateHeureMaroc(e.created_at)}
                       </div>
                       <div>
                         {e.kind === 'modification'

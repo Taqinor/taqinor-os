@@ -90,12 +90,9 @@ describe('SuiviClient — ACHT1371', () => {
     expect(screen.getByText('Bonjour,')).toBeInTheDocument()
   })
 
-  it('ACHT1406 — titre d’onglet : la page publique se nomme ; l’aperçu interne ne touche pas l’onglet', () => {
+  it('ACHT1406 — le suivi affiché ne touche jamais l’onglet : seule la page publique le nomme', () => {
     document.title = 'Onglet ERP'
-    const { unmount } = render(<SuiviClient suivi={SUIVI} />)
-    const attendu = SUIVI.societe?.nom ? `Suivi de votre installation · ${SUIVI.societe.nom}` : 'Suivi de votre installation'
-    expect(document.title).toBe(attendu)
-    unmount()
+    render(<SuiviClient suivi={SUIVI} />)
     expect(document.title).toBe('Onglet ERP')
     render(<SuiviClient suivi={SUIVI} niveauTitre={3} />)
     expect(document.title).toBe('Onglet ERP')

@@ -12,7 +12,7 @@ import { useState } from 'react'
 import { PenLine, CheckCircle2 } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import { Button, Input, toast } from '../../ui'
-import { formatDateTime } from '../../lib/format'
+import { dateHeureMaroc } from '../../lib/format'
 import { withOfflineFallback, FIELD_OPS } from './offline/fieldOutbox'
 import SignaturePad from './SignaturePad'
 import { ecritureOuverte } from './ecritures'
@@ -62,7 +62,7 @@ export function SignatureClientPanel({ intervention, onChanged }) {
           <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
           <span>
             Signé par <strong>{intervention.signataire_nom || 'le client'}</strong>{' '}
-            le {formatDateTime(intervention.signe_le)}
+            le {dateHeureMaroc(intervention.signe_le)}
           </span>
         </div>
       )}

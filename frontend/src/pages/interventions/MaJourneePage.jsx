@@ -63,6 +63,7 @@ import {
 import { SignatureClientPanel } from '../../features/installations/SignatureClientPanel'
 import ChantierChecklist from '../installations/ChantierChecklist'
 import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
+import { direDemande } from '../../features/installations/terrain/direDemande'
 import BarreJournee from '../../features/installations/terrain/BarreJournee'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import { cleOnboarding } from '../../features/offlinesync/aideTerrain'
@@ -1094,9 +1095,11 @@ export default function MaJourneePage() {
   const demainPlusieurs = (materielDemain?.chantiers?.length ?? demain?.installations?.length ?? 0) > 1
   // Rejeu P4 n°1 (6) — la réponse (envoyée, ou refus en clair) prend la PLACE du bouton, à la même
   // hauteur : l'écran tient toujours en 844 px.
-  const besoin = courant && (manqueInfo ? (
+  // La demande envoyée se relit sur l'arrêt servi : elle reste dite après un rechargement.
+  const manqueDit = manqueInfo ?? direDemande(courant?.demande_materiel)
+  const besoin = courant && (manqueDit ? (
     <div className="ch-journee__manque-rang">
-      <p role="status" className="ch-journee__info" title={manqueInfo}><span>{manqueInfo}</span></p>
+      <p role="status" className="ch-journee__info" title={manqueDit}><span>{manqueDit}</span></p>
       <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}
         aria-label="Il me manque du matériel : autre demande">Autre demande</button>
     </div>

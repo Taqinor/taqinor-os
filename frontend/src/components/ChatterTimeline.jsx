@@ -17,7 +17,7 @@ import Avatar from './Avatar'
 import { Pencil, Paperclip, Megaphone, Pin, PinOff } from 'lucide-react'
 import { useContext } from 'react'
 import { ReactReduxContext } from 'react-redux'
-import { dateHeureSociete, todayLocalIso } from '../lib/dateLocale'
+import { dateHeureSociete, fuseauSociete, todayLocalIso } from '../lib/dateLocale'
 
 // CAD14 — `visite_acceptee` s'AJOUTE (aucune clé retirée, aucun libellé
 // réécrit) : l'issue existe côté serveur depuis VISITE-CADENCE, mais la table
@@ -95,10 +95,10 @@ const titreInstant = (iso, fuseau) => (estDateNue(iso) ? undefined : dateHeureSo
 export function dayLabel(iso, fuseau = FUSEAU_DEFAUT) {
   const instant = new Date(iso)
   if (!estDateNue(iso) && Number.isNaN(instant.getTime())) return 'Date inconnue'
-  const d = lireDate(estDateNue(iso) ? iso : todayLocalIso(instant, fuseau))
+  const d = lireDate(estDateNue(iso) ? iso : todayLocalIso(instant, fuseauSociete(instant, fuseau)))
   if (Number.isNaN(d.getTime())) return 'Date inconnue'
   const day = d
-  const today = lireDate(todayLocalIso(new Date(), fuseau))
+  const today = lireDate(todayLocalIso(new Date(), fuseauSociete(Date.now(), fuseau)))
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
   if (day.getTime() === today.getTime()) return "Aujourd'hui"
   if (day.getTime() === yesterday.getTime()) return 'Hier'

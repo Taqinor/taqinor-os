@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Check, FileText, Package, Printer, Search, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
+import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import { useCadrePlein } from '../coque/contexteCoque'
 import { AJourModule, ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
 import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
@@ -365,9 +366,10 @@ const OBJET_TERRAIN = /^Besoin non prévu — intervention #\d+$/
 function quandDemandee(iso, aujourdhui) {
   const t = new Date(iso ?? NaN)
   if (Number.isNaN(t.getTime())) return ''
-  if (t.toLocaleDateString('en-CA') !== aujourdhui) return ` le ${t.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}`
-  if (t.getHours() < 12) return ' ce matin'
-  return t.getHours() < 18 ? ' cet après-midi' : ' ce soir'
+  if (todayLocalIso(t, fuseauMaroc(t)) !== aujourdhui) return ` le ${t.toLocaleDateString('fr-FR', { timeZone: fuseauMaroc(t), weekday: 'short', day: 'numeric', month: 'short' })}`
+  const heure = Number(heureMaroc(t).slice(0, 2))
+  if (heure < 12) return ' ce matin'
+  return heure < 18 ? ' cet après-midi' : ' ce soir'
 }
 function texteDemande(demande, da, aujourdhui) {
   const lignes = da?.lignes?.length > 0 ? da.lignes : (demande.designation ? [demande] : [])

@@ -20,6 +20,13 @@ test('P94-08 — heure du Maroc : GMT depuis le 20/09/2026, UTC+1 avant, quelle 
   assert.equal(todayLocalIso(new Date('2026-12-21T23:30:00Z'), fuseauMaroc('2026-12-21T23:30:00Z')), '2026-12-21')
 })
 
+test('fuseau de la société : le Maroc suit sa règle datée, un autre fuseau reste tel quel', async () => {
+  const { dateHeureSociete, fuseauSociete } = await import('./dateLocale.js')
+  assert.equal(dateHeureSociete('2026-12-21T05:01:00Z'), '21/12/2026 à 05:01')
+  assert.equal(fuseauSociete('2026-12-21T05:01:00Z', 'Africa/Casablanca'), 'UTC')
+  assert.equal(fuseauSociete('2026-12-21T05:01:00Z', 'Africa/Dakar'), 'Africa/Dakar')
+})
+
 test('milieu de journée : même date', () => {
   assert.equal(todayLocalIso(new Date('2026-10-08T12:00:00Z')), '2026-10-08')
 })

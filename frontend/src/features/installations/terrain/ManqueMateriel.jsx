@@ -3,6 +3,7 @@ import { Send } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import { useEnLigne } from '../../taches/lib/enLigne'
 import { VoletSurPlace } from '../InterventionFieldExecution'
+import { direDemande } from './direDemande'
 import { phraseDuRefus } from './raisonEchec'
 
 /* fin-tel (TelJournee A, comportement gelé n° 12/13 : le technicien ne voit
@@ -86,7 +87,7 @@ export default function ManqueMateriel({ stop, libelleIntervention, ouvert, onFe
       await installationsApi.soumettreDemandeAchat(id)
       reprise.current = { id: null, ligne: false }
       setDesignation(''); setQuantite('1'); setNote('')
-      onEnvoyee?.(`Demande de matériel envoyée : ${q} × ${texte}`)
+      onEnvoyee?.(direDemande({ designation: texte, quantite: q }))
       onFermer()
     } catch (err) {
       setRefus(refusEnClair(err))

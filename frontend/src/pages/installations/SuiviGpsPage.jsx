@@ -9,8 +9,8 @@ import {
   Tabs, TabsList, TabsTrigger, TabsContent,
 } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
-import { formatDate } from '../../lib/format'
-import { todayLocalIso } from '../../lib/dateLocale'
+import { dateHeureMaroc } from '../../lib/format'
+import { heureMaroc, todayLocalIso } from '../../lib/dateLocale'
 // VX186 — `MapView` (leaflet) en `lazy` : `escapeHtml` (fonction pure) reste
 // importée normalement pour construire les popups.
 import { escapeHtml } from '../../components/MapView'
@@ -65,13 +65,6 @@ const nommerChantiers = (lignes, { id, nom }) => nommerSansNumero(lignes, {
   id, nom, repli: (c) => ['Chantier sans référence', c.client_nom, c.site_ville].filter(Boolean).join(' · '),
 })
 
-function formatDateTime(value) {
-  if (!value) return '—'
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return formatDate(value)
-  return `${formatDate(value)} ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
-}
-
 // ── Consentements ───────────────────────────────────────────────────────────
 function ConsentementsTab({ techniciens }) {
   const { rows, loading, error, reload } = useFilteredList(installationsApi.getGpsConsentements)
@@ -112,13 +105,13 @@ function ConsentementsTab({ techniciens }) {
               {r.is_active ? 'Actif' : 'Révoqué'}
             </Badge>
             <span className="text-sm text-muted-foreground">
-              Recueilli le {formatDateTime(r.consent_recorded_at)}
+              Recueilli le {dateHeureMaroc(r.consent_recorded_at)}
             </span>
             {/* Revue chantier 26/10/2026 — l'accusé de réception de la notice
                 vient du TECHNICIEN lui-même (« Ma journée ») ; tant qu'il
                 manque, aucune position n'est relevée. */}
             {r.is_active && (r.accepte_le
-              ? <Badge tone="success">Accord donné le {formatDateTime(r.accepte_le)}</Badge>
+              ? <Badge tone="success">Accord donné le {dateHeureMaroc(r.accepte_le)}</Badge>
               : <Badge tone="warning">En attente d&apos;accord du technicien</Badge>)}
             <span className="text-sm text-muted-foreground">
               Notice {r.notice_version || 'v2'} · récépissé CNDP {r.recepisse_cndp || 'non encore déclaré'}
@@ -246,7 +239,7 @@ function ageRelatif(iso, maintenant) {
 function popupPosition(p, maintenant) {
   // ERR26 — échapper chaque valeur serveur avant de l'injecter dans le HTML.
   return '<div style="margin-top:4px;color:#475569;font-size:0.8rem">'
-    + `Relevé ${escapeHtml(formatDateTime(p.captured_at))}`
+    + `Relevé ${escapeHtml(dateHeureMaroc(p.captured_at))}`
     + (maintenant ? ` (${escapeHtml(ageRelatif(p.captured_at, maintenant))})` : '')
     + (p.distance_site_km != null
       ? `<br/>${escapeHtml(String(p.distance_site_km))} km du site` : '')
@@ -321,10 +314,10 @@ function CarteLiveTab({ techniciens }) {
     const dernier = traceAffichee[traceAffichee.length - 1]
     return live.concat([
       { id: `debut-${premier.id}`, lat: Number(premier.lat), lng: Number(premier.lng),
-        label: `Début ${formatDateTime(premier.captured_at)}`, color: '#2563eb',
+        label: `Début ${dateHeureMaroc(premier.captured_at)}`, color: '#2563eb',
         popupHtml: popupPosition(premier, null) },
       { id: `fin-${dernier.id}`, lat: Number(dernier.lat), lng: Number(dernier.lng),
-        label: `Dernier relevé ${formatDateTime(dernier.captured_at)}`, color: '#2563eb',
+        label: `Dernier relevé ${dateHeureMaroc(dernier.captured_at)}`, color: '#2563eb',
         popupHtml: popupPosition(dernier, null) },
     ])
   }, [located, maintenant, traceAffichee, nomDe])
@@ -440,7 +433,7 @@ function AlertesTab() {
                   </span>
                 )}
                 <span className="text-sm text-muted-foreground">
-                  Dernière position connue : {formatDateTime(a.captured_at || a.created_at)}
+                  Dernière position connue : {dateHeureMaroc(a.captured_at || a.created_at)}
                 </span>
               </>
             ) : (
@@ -449,7 +442,7 @@ function AlertesTab() {
                   {a.distance_site_km} km (rayon attendu {a.rayon_attendu_km} km)
                 </span>
                 <span className="text-sm text-muted-foreground">
-                  {formatDateTime(a.created_at)}
+                  {dateHeureMaroc(a.created_at)}
                 </span>
               </>
             )}
@@ -496,10 +489,7 @@ const SOURCE_DEBUT = {
 }
 const PRESENCE_MAX_INTERVENTIONS = 50
 
-function heure(iso) {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-}
+const heure = (iso) => (iso ? heureMaroc(iso) || '—' : '—')
 
 function dureeLisible(minutes) {
   if (minutes == null) return '—'
@@ -656,7 +646,7 @@ function HistoriquePresenceTab() {
                   ? <><TriangleAlert className="size-3.5" aria-hidden="true" /> Suivi interrompu</>
                   : <><LogOut className="size-3.5" aria-hidden="true" /> Sortie</>}
             </Badge>
-            <span className="text-sm text-muted-foreground">{formatDateTime(e.created_at)}</span>
+            <span className="text-sm text-muted-foreground">{dateHeureMaroc(e.created_at)}</span>
           </div>
         ))}
       </ListShell>

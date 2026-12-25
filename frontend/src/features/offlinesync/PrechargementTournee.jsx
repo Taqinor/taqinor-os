@@ -15,7 +15,7 @@ import { readCache } from './readCache'
 import {
   doitPrecharger, prechargerTournee, dernierPrechargement,
 } from './prechargeMatinale'
-import { todayLocalIso } from '../../lib/dateLocale'
+import { heureMaroc, todayLocalIso } from '../../lib/dateLocale'
 
 export default function PrechargementTournee() {
   // Session ouverte ET droit lu sur le profil servi par `/auth/me/` (le crochet
@@ -29,7 +29,7 @@ export default function PrechargementTournee() {
     const jour = todayLocalIso()
     const decision = doitPrecharger({
       enLigne: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
-      heure: maintenant.getHours(),
+      heure: Number(heureMaroc(maintenant).slice(0, 2)),
       jour,
       dejaFait: dernierPrechargement(),
     })
