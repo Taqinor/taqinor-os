@@ -30,11 +30,13 @@ dépôt). Le PDF client reste l'affaire exclusive de ``/proposal`` (règle #4).
 """
 import contextlib
 import contextvars
+import dataclasses
 import hashlib
 import json
 import logging
 
 from apps.ventes import organes_dc as _organes_dc
+from apps.ventes.domain import chaines_schema_ci, onduleurs_du_schema
 
 logger = logging.getLogger(__name__)
 
@@ -801,8 +803,6 @@ def construire_entree_et_source(devis, overrides=None, *,
     désormais la même option que l'onduleur et que la batterie. Il retombait
     auparavant sur la vue SANS par le défaut de ``cible_depuis_lignes``.
     """
-    import dataclasses
-
     from core.electrique.types import (
         EntreeElectrique, REGIME_TT, REGIMES_CONNUS,
         TEMP_CHAUD_DEFAUT_C, TEMP_FROID_DEFAUT_C)
@@ -902,7 +902,9 @@ def construire_entree_et_source(devis, overrides=None, *,
               "longueurs": source_longueurs, "regime": source_regime}
     if sur_surfaces:  # ACAL2159 — la marque rangée avec l'étude (absente : empreintes d'avant inchangées)
         source["groupes"] = GROUPES_SURFACES
-    return dataclasses.replace(entree, dc_m=dc_m), source, bool(site)
+    # Devis C&I : les chaînes VENDUES (nombre, longueur, onduleur), jamais une seconde découpe.
+    return (*chaines_schema_ci.imposer_les_chaines(
+        devis, dataclasses.replace(entree, dc_m=dc_m), source, variante), bool(site))
 
 
 # ── Empreinte des ENTRÉES (idempotence QJ17) ─────────────────────────────────
@@ -916,8 +918,6 @@ def empreinte_entree(devis, entree, source=None):
     PAS : rien de monétaire, rien d'horodaté — deux calculs identiques à des
     dates différentes doivent donner la MÊME empreinte.
     """
-    import dataclasses
-
     from core.electrique.types import spec_onduleur_pour_empreinte
 
     charge = {
@@ -943,6 +943,7 @@ def empreinte_entree(devis, entree, source=None):
         "zone_keraunique": entree.zone_keraunique,
         "inclure_prise_terre": entree.inclure_prise_terre,
         **_organes_dc.pour_empreinte(entree),
+        **chaines_schema_ci.empreinte_des_chaines(entree),  # vide hors C&I : empreinte d'avant
     }
     if source is not None:
         # ACAL165 — devis LIÉ à un calepinage : la provenance entre dans
@@ -1024,7 +1025,8 @@ def projeter_contrat(entree, resultat, source_entree=None):
         "vmp_froid_v": _arrondi(chaine.vmp_froid_v),
         "voc_froid_v": _arrondi(chaine.voc_froid_v),
         "vmp_chaud_v": _arrondi(chaine.vmp_chaud_v),
-        "conforme": _chaine_conforme(chaine, entree.onduleur),
+        "conforme": _chaine_conforme(
+            chaine, onduleurs_du_schema.onduleur_de_la_chaine(entree, chaine)),
     } for chaine in resultat.chaines]
 
     return {
@@ -1075,6 +1077,9 @@ def projeter_contrat(entree, resultat, source_entree=None):
                 "designation": entree.onduleur.designation or "",
                 "ac_kw": _arrondi(entree.onduleur.ac_kw, 2),
                 "n_mppt": int(entree.onduleur.n_mppt or 0),
+                # Plusieurs onduleurs vendus : les entrées d'UN appareil (« Ond. 2 · MPPT 1 »).
+                **({"mppt_par_onduleur": entree.onduleur.mppt_par_onduleur}
+                   if entree.onduleur.mppt_par_onduleur else {}),
                 # Reste ``None`` tant qu'aucune fiche ne le donne : le schéma ne
                 # publie un rendement que lorsqu'il en connaît un (cf. PVFCH).
                 "rendement_euro_pct": _arrondi(
@@ -1082,6 +1087,7 @@ def projeter_contrat(entree, resultat, source_entree=None):
                 if entree.onduleur.rendement_euro_pct else None,
             },
             "batterie": bloc_batterie_du_contrat(entree),
+            **onduleurs_du_schema.modeles_du_contrat(entree),
         },
         "version_moteur": resultat.version_moteur or "",
         "schema_version": int(resultat.schema_version or 0),
@@ -1194,6 +1200,7 @@ def objets_moteur_depuis_contrat(design):
             rendement_euro_pct=(
                 _flottant(onduleur_src.get("rendement_euro_pct"), 0.0) or None),
             designation=str(onduleur_src.get("designation") or ""),
+            mppt_par_onduleur=_entier(onduleur_src.get("mppt_par_onduleur"), 0) or None,
         ),
         groupes=(GroupePan(label="Toiture", nb_modules=nb_modules,
                            azimut_deg=0.0, inclinaison_deg=0.0),),
@@ -1441,6 +1448,7 @@ def rendre_schema_du_devis(devis, *, standard=False):
     if objets is None:
         return None
     entree, resultat = objets
+    entree = onduleurs_du_schema.entree_de_la_planche(entree, design)
 
     date_creation = getattr(devis, "date_creation", None)
     cartouche = {
@@ -1635,21 +1643,6 @@ def _lignes_de_l_option(devis, variante):
     return filter_lines_for_option(_lignes_du_devis(devis), _cle_option(variante), devis=devis)
 
 
-def _est_onduleur(ligne):
-    from apps.ventes import solar_classification as sc
-    from core.product_roles import est_onduleur_devis
-
-    role = getattr(ligne, "role_devis", None)
-    if role:
-        return est_onduleur_devis(role)
-    produit = getattr(ligne, "produit", None)
-    if produit is not None and _flottant(_specs_produit(produit).get("ac_kw"), 0.0) > 0:
-        return True
-    # Sans rôle ni fiche : les mots-clés partagés (un câble n'est jamais un onduleur).
-    return (sc.is_any_inverter(ligne.designation or "")
-            or sc.is_any_inverter(getattr(produit, "nom", "") or ""))
-
-
 def _est_unite_de_batterie(ligne):
     """Une UNITÉ de batterie : le rôle stocké, sinon un produit dont la fiche
     publie une capacité — jamais le mot « batterie » d'un texte (« Câble
@@ -1666,7 +1659,7 @@ def _quantites_de_l_option(lignes):
     """``(unités de batterie, onduleurs)`` lues sur les lignes de l'option —
     ``None`` quand aucune ligne ne les porte (jamais un 1 supposé)."""
     unites = sum(_quantite_ligne(li) for li in lignes if _est_unite_de_batterie(li))
-    onduleurs = sum(_quantite_ligne(li) for li in lignes if _est_onduleur(li))
+    onduleurs = sum(_quantite_ligne(li) for li in lignes if onduleurs_du_schema.est_onduleur(li))
     return (int(round(unites)) or None), (int(round(onduleurs)) or None)
 
 
@@ -1675,7 +1668,8 @@ def _variantes_du_schema(devis):
     onduleur ; l'étude rangée va à l'option que ``_option_choisie`` retient (à
     défaut, l'unique option), l'autre est IMPOSÉE. Pompage : aucune."""
     dessinables = [v for v in ("sans", "avec")
-                   if any(_est_onduleur(li) for li in _lignes_de_l_option(devis, v))]
+                   if any(onduleurs_du_schema.est_onduleur(li)
+                          for li in _lignes_de_l_option(devis, v))]
     if not dessinables:
         return ()
     choisie = _option_choisie(devis)[1]
@@ -1767,10 +1761,11 @@ def _document_de_l_option(devis, variante, imposee, standard):
             return (_document_des_lignes(devis, cle, unites, nombre, standard,
                                          _motif_sans_etude(devis, calculee)), _ORIGINE_LIGNES)
     entree, resultat = objets
-    return document_schema_electrique(
+    return onduleurs_du_schema.dessiner_les_departs(document_schema_electrique(
         entree, resultat, option=cle, source=SOURCE_CONCEPTION_DEVIS,
+        chaines=chaines_schema_ci.chaines_par_onduleur(entree, resultat),
         standard=standard, unites_batterie=unites, nombre_onduleurs=nombre,
-        **_options_de_dessin(devis)), origine
+        **_options_de_dessin(devis)), design, standard), origine
 
 
 #: Fondateur 02/12/2026 — le titre du bloc réseau du schéma électrique d'un
@@ -1792,11 +1787,6 @@ def _options_de_dessin(devis):
     if not schema_ats_srm_ouvert(devis):
         return {}
     return {"avec_ats": True, "titre_reseau": TITRE_COMPTEUR_RESEAU}
-
-
-def _identite_onduleurs(document):
-    return [tuple((o or {}).get(k) for k in ("designation", "puissance_kw", "nb_entrees", "nombre"))
-            for o in (document or {}).get("onduleurs") or ()]
 
 
 def _chaines_du_calepinage(devis, documents):
@@ -1822,7 +1812,7 @@ def _chaines_du_calepinage(devis, documents):
     candidates = [_cle_option(v) for v in ("sans", "avec")
                   if (documents.get(_cle_option(v)) or {}).get("source") not in (None, SOURCE_LIGNES_DEVIS)
                   and comptes_panneaux_valides(devis, v) == {nombre}
-                  and _identite_onduleurs(documents[_cle_option(v)]) == _identite_onduleurs(plan)]
+                  and onduleurs_du_schema.meme_parc(documents[_cle_option(v)], plan)]
     if not candidates:
         return
     choisie = _cle_option(_option_choisie(devis)[1])

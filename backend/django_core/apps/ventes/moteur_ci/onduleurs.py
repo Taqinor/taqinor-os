@@ -643,6 +643,22 @@ def combiner_onduleurs(kwc, candidats, *, phase, bornes_dc_ac=None,
     }
 
 
+def chaines_des_appareils(nb_modules, module, appareils, temp_froid_c=None):
+    """La découpe des ``appareils`` VENDUS (candidats + ``quantite``), un couple ``(appareil,
+    chaînes)`` par onduleur : LA conception de la composition (:func:`_essayer_chaines`), rejouée
+    pour le schéma. ``[]`` quand une fiche ne permet pas de concevoir."""
+    retenus = sorted(appareils, key=lambda c: c.get('produit') or 0)     # l'ordre de ``_vivier``
+    if temp_froid_c is not None:
+        retenus = [dict(c, _temp_froid_c=temp_froid_c) for c in retenus]
+    # ``_essayer_chaines`` arrondit les kWc au panneau supérieur : un demi-panneau de moins
+    # redonne exactement ``nb_modules``.
+    kwc = (nb_modules - 0.5) * float(module.pmax_wc) / 1000.0
+    combinaison = {i: int(c['quantite']) for i, c in enumerate(retenus)}
+    sorties, _alertes, _ko = _essayer_chaines(kwc, module, combinaison, retenus)
+    vendus = [c for c in retenus for _ in range(int(c['quantite']))]
+    return list(zip(vendus, sorties or []))
+
+
 def combiner_impose(kwc, candidats, produit, quantite, **kw):
     """D-HYB-4 (fondateur 17/11/2026) — LA combinaison FORCÉE à ``quantite``
     appareils du modèle ``produit`` (l'onduleur gardé pour la banque

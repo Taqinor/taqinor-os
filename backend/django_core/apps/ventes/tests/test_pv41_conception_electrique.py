@@ -16,6 +16,7 @@ Run :
 """
 import copy
 import json
+from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
@@ -818,6 +819,254 @@ class ConceptionElectriqueEndpointTest(TestCase):
                 PRIX_ONDULEUR_VENTE, PRIX_ONDULEUR_ACHAT)]
         for interdit in interdits:
             self.assertNotIn(interdit, blob)
+
+
+from apps.ventes.tests import test_conception_lead as fabriques  # noqa: E402
+
+#: Fabriques d'un vrai devis automatique (C&I et résidentiel), empruntées sans rejouer leurs tests.
+_FabriquesDevis = fabriques._emprunt(
+    fabriques.FigeageDevisAutoTests, "setUp", "_patcher", "_utilisateur", "_ci", "_fiches_ci",
+    "_residentiel", "_fiches_residentielles")
+
+
+class ChainesDuDevisCITest(_FabriquesDevis, TestCase):
+    """D-CMP-1 — le schéma d'un devis C&I dessine les chaînes que le devis VEND. À 200 kWc il en
+    dessinait 47 de 6 modules (204 A sur une entrée de 30 A) pour 16 vendues."""
+
+    def _parc(self, company, *puissances):
+        """Le catalogue ne propose plus que ces onduleurs (kW), fiches comprises : le 150 kW a
+        9 entrées, le 100 kW en a 8, les autres 2 — trois modèles qu'aucun chiffre ne confond."""
+        modele = Produit.objects.get(company=company, nom="Onduleur réseau Huawei 50kW Triphasé")
+        fiche = modele.fiche_technique
+        Produit.objects.filter(pk=modele.pk).update(is_archived=True)
+        for kw in puissances:
+            produit = Produit.objects.create(
+                company=company, nom="Onduleur réseau Huawei %dkW Triphasé" % kw,
+                prix_vente=Decimal(kw * 900), prix_achat=Decimal(kw * 600),
+                role_devis="onduleur_reseau", garantie="10 ans constructeur")
+            FicheTechnique.objects.create(
+                company=company, produit=produit, type_fiche="onduleur", ond_ac_kw=Decimal(kw),
+                ond_phases=3, ond_n_mppt={150: 9, 100: 8}.get(kw, 2),
+                **{champ: getattr(fiche, champ) for champ in (
+                    "ond_mppt_v_min", "ond_mppt_v_max", "ond_v_max_abs", "ond_i_max_mppt_a",
+                    "ond_rendement_euro_pct")})
+        for calibre in (40, 160, 250):
+            disjoncteur = Produit.objects.create(
+                company=company, nom="Disjoncteur AC %d A 4P" % calibre, role_ci="protection_ac",
+                prix_vente=Decimal(calibre * 10), prix_achat=Decimal(calibre * 5))
+            FicheTechnique.objects.create(
+                company=company, produit=disjoncteur, type_fiche="protection", prot_cote="ac",
+                prot_type="disjoncteur", prot_calibre_a=calibre, prot_poles=4)
+
+    def _devis_ci(self, kwc, parc=()):
+        """``(devis, découpes)`` : le devis automatique et ce que la composition a conçu en route
+        (par nombre de modules et d'onduleurs)."""
+        from unittest import mock
+
+        from apps.ventes.moteur_ci import onduleurs
+        from apps.ventes.services import build_devis_auto
+
+        company, lead = self._ci(
+            conso_mensuelle_kwh=Decimal(kwc) * 200, taille_souhaitee_kwc=Decimal(kwc),
+            type_installation="industriel", categorie_commerciale=None,
+            jours_ouverture=[1, 2, 3, 4, 5, 6], heure_debut=7, heure_fin=19)
+        self._fiches_ci(company)
+        if parc:
+            self._parc(company, *parc)
+        protection = Produit.objects.create(
+            company=company, nom="Protection DC C&I", prix_vente=Decimal("500"),
+            prix_achat=Decimal("100"), role_ci="protection_dc")
+        FicheTechnique.objects.create(
+            company=company, produit=protection, type_fiche="protection", prot_cote="dc")
+        decoupes, concevoir = {}, onduleurs._combinaison_cablable
+
+        def temoin(*args, **kwargs):
+            quantites, sorties, alertes = concevoir(*args, **kwargs)
+            if sorties:
+                decoupes[sum(c["nb_modules"] for c in sorties), len(sorties)] = sorties
+            return quantites, sorties, alertes
+
+        with mock.patch.object(onduleurs, "_combinaison_cablable", temoin):
+            devis = build_devis_auto(lead=lead, user=self._utilisateur(company), company=company)
+        devis.refresh_from_db()
+        return devis, decoupes
+
+    def _quantite(self, devis, **filtre):
+        return sum(int(li.quantite) for li in devis.lignes.filter(**filtre))
+
+    def _verifier(self, kwc):
+        devis, decoupes = self._devis_ci(kwc)
+        design = devis.electrical_design
+        chaines = design["chaines"]
+        self.assertEqual(len(chaines), self._quantite(devis, designation="Protection DC par chaîne"))
+        onduleurs = self._quantite(devis, designation__startswith="Onduleur")
+        vendues = [longueur for c in decoupes[design["materiel"]["nb_modules"], onduleurs]
+                   for e in c["entrees"] for longueur in [e["longueur"]] * e["nb_chaines"]]
+        self.assertEqual(sorted(c["nb_modules"] for c in chaines), sorted(vendues))
+        self.assertEqual(design["source_entree"]["chaines"], "devis")
+        # Aucune entrée au-dessus de la limite de l'onduleur, aucun refus nouveau.
+        limite = devis.lignes.filter(designation__startswith="Onduleur").first(
+        ).produit.fiche_technique.ond_i_max_mppt_a
+        imp = devis.lignes.filter(designation__startswith="Panneau").first(
+        ).produit.fiche_technique.imp_a
+        par_entree = Counter(c["mppt"] for c in chaines)
+        self.assertLessEqual(max(par_entree.values()) * imp, limite)
+        self.assertEqual(design["conformite"]["bloquants"], [])
+        self.assertFalse([a for a in design["conformite"]["alertes"] if "écrêtage permanent" in a])
+        # Un départ AC par onduleur, comme les disjoncteurs vendus.
+        depart = next(p for p in design["protections"] if p["repere"] == "QAC1")
+        self.assertEqual((depart["quantite"], depart["calibre"]), (onduleurs, "80 A / 400 V"))
+        # Le document nomme l'onduleur et l'entrée de chaque chaîne.
+        lues = es.schema_electrique_du_devis(devis)["options"]["sans_batterie"]["chaines"]
+        self.assertEqual(len(lues), len(chaines))
+        if onduleurs > 1:
+            self.assertEqual({c["onduleur"] for c in lues}, set(range(1, onduleurs + 1)))
+        return devis
+
+    def test_60_kwc(self):
+        self._verifier(60)
+
+    def test_100_kwc(self):
+        self._verifier(100)
+
+    def test_200_kwc_seize_chaines_et_le_bordereau_ne_baisse_pas_le_total(self):
+        devis = self._verifier(200)
+        self.assertEqual(len(devis.electrical_design["chaines"]), 16)
+        avant = devis.total_ht
+        cables = list(devis.lignes.filter(designation__startswith="Câble").values_list("pk", flat=True))
+        self.assertTrue(cables)
+        from apps.ventes.domain.bordereau import ajouter_lignes_boq_electrique
+        ajouter_lignes_boq_electrique(devis)
+        self.assertGreaterEqual(Devis.objects.get(pk=devis.pk).total_ht, avant)
+        self.assertEqual(devis.lignes.filter(pk__in=cables).count(), len(cables))
+
+    def test_300_kwc(self):
+        self._verifier(300)
+
+    def test_500_kwc(self):
+        self._verifier(500)
+
+    def _document(self, devis):
+        return es.schema_electrique_du_devis(devis)["options"]["sans_batterie"]
+
+    def _departs(self, document):
+        return [(o["clef"], o["repere"], o["calibre"], o["quantite"])
+                for o in document["coffret_ac"]["organes"] if o["repere"].startswith("QAC")]
+
+    def test_deux_modeles_chacun_son_onduleur_ses_entrees_son_depart(self):
+        """1 × 150 kW + 1 × 100 kW, 17 entrées : le schéma disait « 4 × 150 kW », « 20 entrées »."""
+        devis, _decoupes = self._devis_ci(240, parc=(100, 150))
+        vendus = {li.designation: int(li.quantite)
+                  for li in devis.lignes.filter(designation__startswith="Onduleur")}
+        self.assertEqual(sorted(vendus.values()), [1, 1], vendus)
+        document = self._document(devis)
+        self.assertEqual(
+            sorted((o["designation"], o["puissance_kw"], o["nombre"], o["nb_entrees"])
+                   for o in document["onduleurs"]),
+            [("Onduleur réseau Huawei 100kW Triphasé", 100, 1, 8),
+             ("Onduleur réseau Huawei 150kW Triphasé", 150, 1, 9)])
+        entrees = {o + 1: g["nb_entrees"] for o, g in enumerate(document["onduleurs"])}
+        for chaine in document["chaines"]:
+            self.assertLessEqual(chaine["entree"], entrees[chaine["onduleur"]])
+        self.assertEqual(set(devis.electrical_design["materiel"]["onduleurs"][0]),
+                         set(CONTRAT["materiel_facultatif"]["onduleurs"][0]))
+        # Ib 216,5 A et 144,3 A : deux calibres, un disjoncteur chacun.
+        self.assertEqual(self._departs(document), [
+            ("disjoncteur_ac", "QAC1", "250 A / 400 V", 1),
+            ("disjoncteur_ac#2", "QAC2", "160 A / 400 V", 1)])
+        # Niveau « standard » : aucun calibre, organe ajouté compris.
+        masque = es.schema_electrique_du_devis(devis, standard=True)["options"]["sans_batterie"]
+        self.assertEqual({o["calibre"] for o in masque["coffret_ac"]["organes"]}, {None})
+        self.assertTrue(all(c["conforme"] for c in devis.electrical_design["chaines"]))
+
+    def test_un_seul_modele_un_seul_groupe(self):
+        """N × 25 kW : un groupe, les 2 entrées de SA fiche, un disjoncteur par onduleur."""
+        devis, _decoupes = self._devis_ci(100, parc=(25,))
+        vendus = self._quantite(devis, designation__startswith="Onduleur")
+        self.assertGreater(vendus, 2)
+        document = self._document(devis)
+        self.assertEqual([(o["puissance_kw"], o["nombre"], o["nb_entrees"])
+                          for o in document["onduleurs"]], [(25, vendus, 2)])
+        self.assertEqual([(calibre, nombre) for _c, _r, calibre, nombre in self._departs(document)],
+                         [("40 A / 400 V", vendus)])
+
+    def test_calepinage_lie_ses_chaines_sinon_celles_du_devis(self):
+        """D-ACAL-131 / D-ACAL-141 — le calepinage lié EST la conception : même toiture, même
+        onduleur, le schéma lit SES chaînes ; sans calepinage lié, celles que le devis vend."""
+        from unittest import mock
+
+        from core.electrique.schema_electrique import chaines_colorees
+        devis, _decoupes = self._devis_ci(60)
+        seul = self._document(devis)
+        self.assertEqual(seul["source"], "conception_devis")
+        groupe = seul["onduleurs"][0]
+        self.assertEqual(groupe["nombre"], 2)
+        # Le calepinage sert N × les entrées de l'appareil (``services/chaines.py``).
+        plan = dict(seul, source="calepinage", onduleurs=[
+            dict(groupe, nb_entrees=groupe["nb_entrees"] * groupe["nombre"])],
+            chaines=chaines_colorees([{"numero": 7, "nb_panneaux": 11, "entree": 1}]))
+        autre = dict(plan, onduleurs=[dict(plan["onduleurs"][0], designation="Autre")])
+        for lie, source in ((plan, "calepinage"), (autre, "conception_devis")):
+            with mock.patch("apps.calepinage.selectors.calepinage_du_devis",
+                            return_value=object()), \
+                    mock.patch("apps.ventes.selectors_calepinage._conception_a_jour",
+                               return_value=True), \
+                    mock.patch("apps.calepinage.selectors.schema_electrique_du_calepinage",
+                               return_value=lie):
+                document = self._document(devis)
+            self.assertEqual(document["source"], source)
+            self.assertEqual(document["chaines"],
+                             plan["chaines"] if lie is plan else seul["chaines"])
+
+    def test_ond_1_est_le_premier_onduleur_du_devis(self):
+        """« Ond. 1 » suit l'ordre des lignes, jamais l'identifiant du produit au catalogue."""
+        devis, _decoupes = self._devis_ci(240, parc=(100, 150))
+        for premier, second in ((150, 100), (100, 150)):
+            for rang, kw in enumerate((premier, second)):
+                devis.lignes.filter(designation="Onduleur réseau Huawei %dkW Triphasé" % kw).update(
+                    ordre=rang)
+            devis.lignes.exclude(designation__startswith="Onduleur").update(ordre=9)
+            devis = Devis.objects.get(pk=devis.pk)
+            es.build_electrical_design(devis)
+            document = self._document(devis)
+            self.assertEqual([o["puissance_kw"] for o in document["onduleurs"]], [premier, second])
+            entrees = {c["entree"] for c in document["chaines"] if c["onduleur"] == 1}
+            self.assertEqual(max(entrees), {150: 9, 100: 8}[premier])
+
+    def test_le_disjoncteur_de_sortie_n_est_pas_un_onduleur(self):
+        """« Disjoncteur AC … — sortie Onduleur … » porte le mot, jamais la fiche."""
+        devis, _decoupes = self._devis_ci(60)
+        sorties = devis.lignes.filter(designation__contains="sortie Onduleur")
+        self.assertTrue(sorties.exists())
+        vendus = self._quantite(devis, designation__startswith="Onduleur")
+        self.assertEqual([o["nombre"] for o in self._document(devis)["onduleurs"]], [vendus])
+        # Le rôle figé par les mots-clés, sans article au catalogue : toujours un organe.
+        sorties.update(produit=None, role_devis="onduleur_reseau")
+        devis = Devis.objects.get(pk=devis.pk)
+        self.assertEqual([o["nombre"] for o in self._document(devis)["onduleurs"]], [vendus])
+
+    def test_signe_avant_la_date_et_saisie_gardent_le_calcul_d_avant(self):
+        """D-ACAL-194 : signé électroniquement avant la règle ⇒ l'étude d'hier ; une longueur de
+        chaîne SAISIE gagne sur la découpe du devis."""
+        from unittest import mock
+
+        devis, _decoupes = self._devis_ci(60)
+        self.assertTrue(es.construire_entree(devis).onduleurs_imposes)
+        self.assertFalse(es.construire_entree(devis, {"longueur_chaine_forcee": 17}).onduleurs_imposes)
+        with mock.patch("apps.ventes.domain.regles_calcul.chaines_inegales_ouvertes",
+                        return_value=False):
+            self.assertFalse(es.construire_entree(devis).onduleurs_imposes)
+
+    def test_residentiel_ni_chaines_imposees_ni_cle_nouvelle(self):
+        from apps.ventes.services import build_devis_auto
+
+        company, lead = self._residentiel(facture_hiver=Decimal("1800"))
+        self._fiches_residentielles(company)
+        devis = build_devis_auto(lead=lead, user=self._utilisateur(company), company=company)
+        devis.refresh_from_db()
+        self.assertEqual(es.construire_entree(devis).onduleurs_imposes, ())
+        self.assertNotIn("chaines", devis.electrical_design["source_entree"])
+        self.assertNotIn("mppt_par_onduleur", devis.electrical_design["materiel"]["onduleur"])
 
 
 #: D-HYB-1 — aides du test du ratio côté calepinage, lues par le MODULE (jamais ses classes
