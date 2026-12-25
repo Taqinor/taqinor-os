@@ -1606,7 +1606,7 @@ class HistoriqueDesGestesTests(TestCase):
 
     def test_chaque_geste_trace_au_chantier(self):
         signature = {'signature_client': SIG,
-                     'signataire_nom': 'Youssef EXEMPLE'}
+                     'signataire_nom': 'Youssef EXEMPLE', 'version': 3}
         for geste, corps in (('emettre/', None), ('rouvrir/', None),
                              ('emettre/', None), ('regenerer/', None),
                              ('signer/', signature)):
@@ -1627,7 +1627,8 @@ class HistoriqueDesGestesTests(TestCase):
         with mock.patch('apps.installations.activity.log_note',
                         side_effect=RuntimeError('panne')):
             self._geste('regenerer/')
-        self._geste('marquer-signe/', {'signataire_nom': 'Youssef EXEMPLE'})
+        self._geste('marquer-signe/', {
+            'signataire_nom': 'Youssef EXEMPLE', 'version': 2})
         self.assertEqual(
             [x.body.split(') ', 1)[1] for x in self._nouvelles()],
             ['émis.', 'signé sur papier par Youssef EXEMPLE.'])

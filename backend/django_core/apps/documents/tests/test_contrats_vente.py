@@ -1320,7 +1320,8 @@ class SignatureVenteDuJourTests(TestCase):
             K.C.montant('49680'), K.C.montant('16560'))])
         self.assertTrue(self._resume(acte)['peut_signer'])
         r = api(self.v.user).post(ACTE.format(acte.pk) + 'signer/', {
-            'signature_client': SIG, 'signataire_nom': 'Youssef EXEMPLE'},
+            'signature_client': SIG, 'signataire_nom': 'Youssef EXEMPLE',
+            'version': acte.version},
             format='json')
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data['statut'], T.SIGNE)
