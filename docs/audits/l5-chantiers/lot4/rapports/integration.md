@@ -491,8 +491,8 @@ viennent du test, pas du produit ; alignés dans `3eef9793d6`, non joués ici (b
 
 | Test | Cause |
 |---|---|
-| `test_un_champ_reserve_est_ignore_le_reste_est_enregistre` | Il modifiait une réserve levée, ce que la règle refuse désormais. Il lit une réserve ouverte |
-| `test_lot_memes_valeurs_que_chantier_par_chantier` | « Câble » se range après « Coffret » (accent) : il lisait le fournisseur du câble. Il cherche par article |
+| `test_un_champ_reserve_est_ignore_le_reste_est_enregistre` | Il modifiait une réserve levée, ce que la règle refuse désormais. Il lit une réserve ouverte. Le Directeur garde son passe-outre, tracé, sur une réserve levée : `ReservesEtMemosTests`, 5 verts sans base |
+| `test_lot_memes_valeurs_que_chantier_par_chantier` | « Câble » se range après « Coffret » (accent) : il lisait le fournisseur du câble. Il cherche par article. Les deux lectures ne divergent pas : la comparaison ligne à ligne, chantier par chantier, fournisseur compris, passe avant l'échec (ligne 501, échec ligne 505). Joué sans base sur `lignes_du_besoin` : `Coffret AC` → « Moins cher », `Câble 6` → aucun |
 | `test_son_reserve_absent_et_introuvable_sans_le_droit_des_prix` | Chaque réponse porte un numéro de requête unique : retiré de la comparaison |
 
 `stage-names` : toujours AMET84, quinze fichiers de test neufs à citer par des tâches cochées (geste du pli).
@@ -502,3 +502,187 @@ viennent du test, pas du produit ; alignés dans `3eef9793d6`, non joués ici (b
 - Le Planning (« Jour N sur M ») prend toujours le plus grand de la durée saisie et des jours planifiés, et la fiche montre la fin
   prévue saisie. Si une durée saisie dépasse les jours planifiés, ces écrans et la page du client peuvent encore différer : non changé.
 - `duree_jours` compte des jours planifiés ; `url` d'un document peut être `null` dans l'aperçu : écrit dans `chantier_suivi_client.json`.
+
+## Listes pour l'acceptation (tête gelée `5a71bb799a`)
+
+### 1. Fichiers de test neufs : phrase à coller en fin de ligne de la tâche
+
+Essayé sur une copie jetable de la tête gelée, tâches cochées et phrases collées (`check_test_placement.py --base origin/main`) :
+les 16 fichiers passent si les dix tâches sont cochées. **Sans ACHT1920, à moitié tenue (liste 2), un seul est refusé :
+`tests_montants_reglages.py`.** La tâche doit être cochée dans la même PR, et chaque chemin garder ses accents graves.
+
+| Tâche | À coller |
+|---|---|
+| ACHT1920 | Nouveau fichier car : `backend/django_core/apps/parametres/tests_montants_reglages.py`, il joue chaque route des réglages profil par profil et classe tout champ du modèle. |
+| ACHT1956 | Nouveau fichier car : `backend/django_core/apps/visites/tests/test_montants_reserves.py`, `test_visite_terrain.py` dépasse 2 000 lignes. |
+| ACHT1970 | Nouveau fichier car : `backend/django_core/apps/installations/tests_etapes_offertes.py`, il couvre le module neuf `etapes_offertes.py` ; `frontend/src/pages/installations/InstallationDetail.passeOutreMotif.test.jsx`, il joue la chaîne réelle, sans les doublures des autres bancs de la fiche. |
+| ACHT1978 | Nouveau fichier car : `backend/django_core/apps/installations/tests_rejeu_lot4b.py`, défauts d'un même rejeu répartis sur plusieurs modules ; `frontend/src/features/installations/InterventionLiensPublicsPanel.test.jsx`, le banc existant joue les pages publiques, pas ce panneau du bureau. |
+| ACHT1980 | Nouveau fichier car : `backend/django_core/apps/installations/tests_fiche_lot4.py`, `tests_carte_chantier.py` et `tests_prochaine_action.py` dépassent 1 000 lignes. |
+| ACHT1981 | Nouveau fichier car : `backend/django_core/apps/installations/tests_nouvelles_client.py`, `tests_suivi_client.py` est au plafond de 2 000 lignes. |
+| ACHT1982 | Nouveau fichier car : `backend/django_core/apps/documents/tests/test_affichage_chantier.py`, règle d'écriture commune à plusieurs documents (nombres, ville, nom de personne), jouée sans base ; `frontend/src/features/installations/InterventionLecteurSon.test.jsx`, composant neuf, le lecteur de son ; `frontend/src/features/installations/fiche/ReplanifierTelephone.test.jsx`, ce composant n'avait aucun test ; `frontend/src/pages/interventions/nomsAffiches.test.jsx`, une même règle vérifiée sur plusieurs listes de choix ; `frontend/src/ui/kanbanAffectation.test.jsx`, composant partagé par plusieurs tableaux. |
+| ACTR2 | Nouveau fichier car : `backend/django_core/apps/documents/tests/test_contrats_vente.py`, `test_contrats_dossier.py` est au plafond de 2 000 lignes. |
+| ACTR31 | Nouveau fichier car : `backend/django_core/apps/documents/tests/test_contrats_signature.py`, ajouté à `test_contrats_api.py` ou à `test_contrats_dossier.py`, il leur ferait dépasser 2 000 lignes. |
+| ACTR34 | Nouveau fichier car : `backend/django_core/apps/documents/tests/test_contrats_api_suite.py`, ses classes sortent de `test_contrats_api.py`, qui dépassait 2 000 lignes. |
+
+- Les dix fichiers serveur y sont, plus les six d'écran, que la même garde refuse aussi.
+- Rattachement le plus proche, aucune tâche ne les demande par leur nom : `test_affichage_chantier.py`, `InterventionLecteurSon`,
+  `nomsAffiches` et `kanbanAffectation`, mis sous ACHT1982 (« phrases fausses ou techniques »).
+- Deux fichiers sans numéro ont trouvé leur tâche : ACHT1956 (visites, plan LEAD) et ACHT1920 (réglages, plan PARAMETRES).
+
+### 2. Tâches serveur
+
+**Jugées construites (79).** Chaque commit est dans la tête gelée. Condition commune : les tests avec base n'ont pas tourné ici ;
+ne cocher qu'après une CI serveur verte sur cette tête. Relues contre leur texte pour cette liste : ACTR6, ACTR10, APOD81,
+ACHT1533, ACHT1956. Les autres reposent sur leurs rapports et sur la présence des commits et des tests.
+
+| Tâche | Commit | Test |
+|---|---|---|
+| ACHT1508 | `673e49e967` | `tests_argent_chantier.py` |
+| ACHT1533 | `8a6c295fb5`, `d78e8b49d2` | `tests_adoc172_jalons_statut.py` |
+| ACHT1908 | `d61f026cd9` | `tests_revue_chantier_appro.py` |
+| ACHT1910 | `5fd23e454f` | `tests_montants_reserves.py`, `tests_rejeu_lot4b.py`, `tests_zfsm2_lien_rapport.py` |
+| ACHT1911 | `5fd23e454f` | `tests_montants_reserves.py`, `tests_rejeu_lot4b.py`, `tests_zfsm2_lien_rapport.py` |
+| ACHT1916 | `97a2d2ab0f` | `tests_acht_sync_portee.py` |
+| ACHT1917 | `f35f0a420e` | `tests_materiel_chantiers.py`, `MaterielChantiers.test.jsx` |
+| ACHT1924 | `7d7a7b5d8b` | `tests_suivi_client.py`, `test_adoc_suivi_jalons.py` |
+| ACHT1926 | `c4a4db5f84` | `tests_journee_terrain.py` |
+| ACHT1927 | `d6afdb7fd5`, `2a0b027b93` | `tests_materiel_chantiers.py` |
+| ACHT1929 | `f724dcdf16`, `ca0fda3eee` | `InstallationsPage.cht28.test.jsx`, `tests_acht_machine_etats.py`, `ChantierGateTimeline.test.jsx` |
+| ACHT1932 | `ce2439c499` | `test_nginx_cache_control.py` |
+| ACHT1935 | `3a047cad83`, `3adebafbb9`, `ed9d0483df` | `tests_acht79_balai_permissions.py`, `tests_garde_absence.py`, `PlanificationPage.aPlacer.test.jsx` |
+| ACHT1956 | `fe13365799` | `visites/tests/test_montants_reserves.py` |
+| ACHT1961 | `96056c8a4a` | `tests_suivi_client.py`, `tests_zfsm2_lien_rapport.py`, `test_ntprt14_mes_chantiers.py` |
+| ACHT1964 | `6210b42208` | `tests_carte_chantier.py`, `AujourdhuiChantiers.test.jsx` |
+| ACHT1966 | `036eb5caad` | `tests_montants_reserves.py` |
+| ACHT1967 | `e844673db9` | `tests_montants_reserves.py` |
+| ACHT1970 | `e62ba77d72`, `907593eb3a` | `statuses.acht60.test.js`, `InstallationDetail.acht.test.jsx`, `tests_etapes_offertes.py` |
+| ACHT1971 | `d62fde7e72` | `tests_apdf_photos_page_publique.py` |
+| ACHT1972 | `e1c8c8feab` | `tests_argent_chantier.py`, `ReceptionChantier.test.jsx` |
+| ACHT1973 | `699701156d` | `tests_fiche_lot4.py` |
+| ACHT1974 | `c61e2029ed` | `tests_acht_replanifier.py`, `tests_fiche_lot4.py`, `tests_materiel_chantiers.py` |
+| ACHT1976 | `d0cdf931bc` | `test_seed_demo.py`, `test_anonymise.py` |
+| ACHT1978 | `c8c89a6951` | `tests_lien_whatsapp.py`, `tests_rejeu_lot4b.py`, `tests_wir264_liens_page.py` |
+| ACHT1979 | `db86be8d3b` | `tests_droits_par_profil.py`, `tests_lien_whatsapp.py`, `tests_rejeu_lot4b.py` |
+| ACHT1980 | `76f4d2e955` | `tests_fiche_lot4.py` |
+| ACHT1981 | `e4733bf0c4` | `tests_nouvelles_client.py`, `tests_suivi_client.py` |
+| ACHT1982 | `abdf723165`, `861d6d6ee6`, `ac4d16636b` | `tests_acht_machine_etats.py`, `tests_fil_chantier.py`, `tests_garde_absence.py` |
+| ACHT1983 | `9f2d197fed`, `1735d9ba92` | `tests_carte_chantier.py`, `test_prix_fournisseur.py` |
+| ACTR1 | `7c01a8f63b` | `test_echeancier_somme_total.py` |
+| ACTR2 | `e177365ae4` | `test_contrats_dossier.py`, `test_contrats_vente.py` |
+| ACTR3 | `af03b099cf` | `test_contrats_vente.py` |
+| ACTR4 | `fab1562622` | `test_contrats_vente.py` |
+| ACTR5 | `b6e22f0fb5` | `test_contrats_vente.py` |
+| ACTR6 | `e0689a29a3` | `test_contrats_vente.py` |
+| ACTR7 | `b1bcf97da8` | `test_contrats_vente.py` |
+| ACTR8 | `a3b0766cf9` | `test_contrats_vente.py` |
+| ACTR9 | `ecf9c83ba1` | `test_contrats_vente.py` |
+| ACTR10 | `66dbcdf4e0` | `test_contrats_vente.py` |
+| ACTR11 | `bea2a734ac`, `1b5ebea3bc` | `test_contrats_dossier.py`, `test_contrats_rendu.py`, `test_contrats_vente.py` |
+| ACTR12 | `a0a71ff7e9` | `test_contrats_vente.py` |
+| ACTR13 | `2a2586693b`, `12acc0d42a` | `test_contrats_vente.py` |
+| ACTR14 | `ab94867384` | `test_contrats_vente.py` |
+| ACTR31 | `b0c0fa587b` | `test_contrats_signature.py` |
+| ACTR32 | `97042ddc82` | `test_contrats_client_oppose.py` |
+| ACTR33 | `f8f76e9a40` | `test_contrats_api.py`, `test_contrats_signature.py` |
+| ACTR34 | `1272a12179` | `test_contrats_api.py`, `test_contrats_api_suite.py`, `test_contrats_rendu.py` |
+| ACTR35 | `9007c7f879` | `test_contrats_signature.py` |
+| ACTR36 | `9007c7f879` | `test_contrats_signature.py` |
+| ACTR37 | `40eef53151` | `test_contrats_api.py`, `test_contrats_signature.py` |
+| ACTR38 | `9007c7f879` | `test_contrats_signature.py` |
+| ACTR39 | `de4421faca` | `test_contrats_api_suite.py`, `test_contrats_signature.py` |
+| ACTR40 | `f809d7c9a4` | `test_contrats_api.py`, `test_contrats_signature.py` |
+| ACTR41 | `1083a99a13` | `test_contrats_signature.py` |
+| ACTR42 | `b1dd9c6526` | `test_contrats_signature.py` |
+| ACTR43 | `d7475964ad` | `test_contrats_signature.py` |
+| ACTR44 | `82d7c280b4` | `test_contrats_signature.py`, `test_contrats_vente.py` |
+| ACTR46 | `0d526ba311`, `b0c0fa587b` | `test_contrats_signature.py` |
+| ACTR47 | `0d526ba311`, `b0c0fa587b` | `test_contrats_signature.py` |
+| ACTR60 | `a13827245e` | `test_contrats_rendu.py`, `test_contrats_vente.py` |
+| ACTR61 | `b85de80a3a` | `test_contrats_vente.py` |
+| ACTR62 | `9086d8fc3c` | `test_contrats_signature.py`, `test_contrats_vente.py` |
+| ACTR63 | `99cb115cab` | `test_contrats_vente.py` |
+| ACTR64 | `90fb27ffba` | `test_contrats_vente.py` |
+| ACTR65 | `e952a60947`, `7d340377c0` | `test_contrats_rendu.py`, `test_contrats_dossier.py`, `tests_argent_chantier.py` |
+| ACTR66 | `ca661a8e1f` | `test_contrats_rendu.py` |
+| ACTR67 | `4ae1913d32` | `test_contrats_signature.py` |
+| ACTR71 | `0d526ba311`, `b0c0fa587b` | `test_contrats_signature.py` |
+| ACTR90 | `b0c0fa587b` | `test_contrats_signature.py` |
+| APOD13 | `3c2bcf25af` | `tests_aud304_suppression_chantier.py` |
+| APOD14 | `ba3761e210` | `tests_aud326_cloture_gelee.py` |
+| APOD15 | `6d2edd75bd` | `tests_aud304_suppression_chantier.py` |
+| APOD16 | `0b412259a8` | `tests_aud326_cloture_gelee.py` |
+| APOD21 | `317e930257` | `test_adoc_documents_signes_figes.py` |
+| APOD22 | `a752518e91` | `test_contrats_api.py` |
+| APOD23 | `ce7be78d03`, `dce783fb05` | `test_zged6_routage_documentaire.py`, `test_facture_adoc_document_produit.py` |
+| APOD77 | `c06166e73c` | `propositionPayload.test.ts`, `test_adev2_contrat_proposal_accept.py`, `test_split_devis_public.py` |
+| APOD81 | `4525da6f04` | `test_facture_adoc_document_produit.py` |
+
+- ACTR6 et ACTR10 : notées « non construites » dans `critique-serveur-actes.md` ; elles l'ont été depuis.
+- ACHT1508, 1533 et 1908 : laissées ouvertes au lot 3 faute de preuve en direct. À rejouer avant de cocher.
+- ACHT1956 : le Technicien lit la visite sans montant. L'onglet Visites de la fiche lead (`selectors.ligne_visite_pour_lead`)
+  sert encore le texte brut ; le Technicien n'a pas le droit CRM, seul un rôle sur mesure serait concerné.
+- Tâches d'écran, hors de cette liste : ACHT1429, ACHT1918, ACHT1925, ACHT1931, ACHT1968, ACHT1977, ACTR30, ACTR45, ACTR48, ACTR49, ACTR70, ACTR72, ACTR73, ACTR74, ACTR75, ACTR76, ACTR77, APOD11, APOD12, APOD17. APOD17 attend APOD2 et APOD1 : ne pas cocher.
+
+**À ne pas cocher**
+
+| Tâche | Raison |
+|---|---|
+| ACHT1920 | **À moitié tenue** (`98e04a956e`). Le Technicien ne reçoit plus rien ; le Commercial reçoit encore commission, remise maximale, seuil d'accord et prix cible, et `test_lecture_du_profil` l'attend ainsi. La tâche réserve la commission à l'administrateur. Reste : retirer la commission au Commercial (seul l'écran Paramètres la lit). Le générateur de devis lit la remise maximale et le prix cible : les retirer au Commercial le toucherait, et la tâche se contredit sur ce point |
+| ACHT1922 | Non construite. Joué : les cinq phrases passent toujours (« Montant 1 250 », « Laisser 300 au gardien », « Il manque 1 800 »…) et « Coffret DH 63 » perd toujours son modèle |
+| ACHT1959 | En partie (`0d90c7a075`) : les deux phrases citées donnent une phrase entière. Elle vient après ACHT1922, et aucun document interne n'est vérifié |
+| ACHT1921, 1928, 1933, 1934, 1960 | Aucun commit du lot ne les cite, leurs fichiers n'ont pas changé pour elles. 1960 demande une migration |
+| APOD10, APOD20 | Attendent APOD1 (droit dédié, migration) |
+| ACHT1923 | Gelée, règle du client opposé |
+| ACHT1401, 1402, 1404, 1405, 1406, 1408 | Verdict d'un relecteur neuf sur capture |
+| ACHT1999 | Acceptation en direct par l'orchestrateur |
+| ACHT1940 à 1955, 1957, 1958, 1962, 1963, 1965, 1969, 1975 | Décisions ; quatre ont déjà une réponse et une cinquième à moitié, voir la liste 3 |
+
+### 3. Décisions du fondateur
+
+**Déjà répondues, à consigner au registre plutôt qu'à reposer** (`lot3/DECISIONS-2312.md`, réponses des 24 et 25/12) :
+
+| Décision | Réponse donnée |
+|---|---|
+| D-CHL5-40, moitié « sans position » | Météo de la ville. Reste ouvert : afficher ciel et température |
+| D-CHL5-41 | (a) dossier 82-21 manquant : prévenir, sans bloquer |
+| D-CHL5-59 | Photo de l'aperçu servie par la session du bureau, jamais par un lien public : aucune des trois options écrites |
+| D-CHL5-60 | (a) le Technicien peut supprimer un mémo sans montant, avec trace |
+| D-CHL5-62 | (a) « rien à faire de plus » ; à confirmer que la réponse visait ces documents |
+| Motif pour annuler un chantier clôturé | Facultatif, toujours tracé |
+
+**A. À poser : vrais choix (sept)**
+
+| # | Question | Recommandation |
+|---|---|---|
+| 1 | « Consommé » se préremplit au prévu, et le client peut lire 216 panneaux posés quand 96 sont relevés. Suivre les numéros de série pour panneaux et onduleurs ? | Oui. Demande sans doute une migration, et d'alléger la justification des poses de plusieurs jours |
+| 2 | Facturer une intervention dont les quantités ne sont pas validées : le refuser ? | Oui, le Directeur passe outre |
+| 3 | Créer un droit réservé au Directeur, pour qu'un Administrateur qui voit le journal ne passe plus pour lui (APOD1) ? | Oui. Migration ; débloque APOD2, 10, 17 et 20 |
+| 4 | Enregistrer à la Réception les six contrôles faits avec le client et l'heure de fin ? | Oui. Migration |
+| 5 | Client « ne plus contacter » : envoyer quand même livraison, étape et lien de suivi de son propre chantier, avec un avertissement (ACHT1923) ? | Oui, comme pour ses actes |
+| 6 | Proposer un message WhatsApp prêt, envoyé d'un toucher, quand une réserve est levée et après la signature (D-CHL5-43 et 44) ? | Oui, jamais d'envoi automatique |
+| 7 | Donner le devis signé et le reçu d'acompte sur le lien ouvert sans compte (D-CHL5-47) ? | Non, ils restent au portail |
+
+**B. Réponse par défaut proposée, à lui montrer en une liste, sans question une par une**
+
+| Question | Défaut proposé |
+|---|---|
+| « Onduleur 12K » sans marque : modèle ou prix ? | Modèle ; un prix porte DH ou MAD |
+| Compter une visite annulée parmi les visites « faites » ? | Non |
+| Montrer au Commercial les photos du fil ? | Non, leur nombre seulement |
+| PV de livraison sans reste : écrire « Rien n'est à payer à la livraison. » ? | Oui |
+| Laisser l'équipe rouvrir une réserve après le PV signé ? | Non, le Directeur passe outre |
+| Montrer au Directeur le coût total du chantier ? | Oui, avec le droit de voir les prix d'achat |
+| Le client d'un chantier change : ses actes signés restent-ils à l'ancien client ? | Oui ; un acte non signé se refait pour le nouveau |
+| Écrire « [montant retiré] » dans un compte rendu remis au client ? | Non, jamais de mention interne |
+| « Remis au client » sans PV signé : compter les seules cases cochées ? | Oui, comme aujourd'hui |
+| D-CHL5-40, reste : ciel et température au Planning ? | Non, les jours à risque suffisent |
+| D-CHL5-42, 45, 46, 48 : dictée à la Réception, notice et séries, accès client, promesse « Garanties et notices » | Comme aujourd'hui : non |
+| D-CHL5-49, 50, 51 : type de client et CV, « Tableau complet », heure de départ | Comme aujourd'hui |
+| D-CHL5-52 : tout report efface-t-il l'ancienne fin prévue ? | Oui, partout : sinon un faux retard reste affiché |
+| D-CHL5-53 : positions GPS d'un autre technicien sur le même téléphone | Les garder, envoyées sous leur auteur seulement |
+| D-CHL5-54, 55, 58, 61 : arrêt du GPS, responsable après une nouvelle date, « pose planifiée », CRM d'un client opposé | Comme aujourd'hui ; pour 61, avec un avertissement |
+| D-CHL5-56 : désignation d'une facture née au chantier | La désignation, sans montant écrit dedans |
+| D-CHL5-57 : montant tapé à la main sur un acte | Avertir le bureau avant l'émission, sans toucher aux actes émis |
+
+**C. Relectures humaines** : phrases neuves en français et en arabe du PV de livraison et du quitus ; neuf choix de l'orchestrateur
+encore « à confirmer » dans `docs/claude-memory/chantiers-decisions-l5.md`.
