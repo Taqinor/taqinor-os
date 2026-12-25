@@ -92,9 +92,9 @@ export function installerHooksCalepinage() {
   })
   afterEach(() => {
     cleanup(); vi.clearAllMocks()
-    // ACAL1731 — l'étape où l'on s'arrête est mémorisée par calepinage : aucune fuite d'un cas au suivant.
+    // ACAL1731 — ni l'étape mémorisée ni un brouillon (clé, copie à part, marque du poste) ne fuit d'un cas au suivant.
     try {
-      Object.keys(window.localStorage).filter((k) => k.startsWith('calepinage.etape.'))
+      Object.keys(window.localStorage).filter((k) => /^calepinage(\.etape\.|_brouillon)/.test(k))
         .forEach((k) => window.localStorage.removeItem(k))
     } catch { /* stockage refusé : rien à nettoyer */ }
   })
