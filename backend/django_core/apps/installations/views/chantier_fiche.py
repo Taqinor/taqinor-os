@@ -131,7 +131,12 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
         # permission pour tout compte qui lit le module.
         from types import SimpleNamespace
         ecriture = SimpleNamespace(user=request.user, method='POST')
-        peut_lever = IsResponsableOrAdmin().has_permission(ecriture, self)
+        # Les DEUX gardes de la route (``get_permissions`` : palier + grille).
+        from apps.roles.permissions import DroitDeLaGrille
+        peut_lever = (
+            IsResponsableOrAdmin().has_permission(ecriture, self)
+            and DroitDeLaGrille('installation_gerer')().has_permission(
+                ecriture, self))
         return Response({**reception_du_chantier(installation),
                          'peut_retirer_reserve': bool(peut_retirer),
                          'peut_lever_reserve': bool(peut_lever)})
