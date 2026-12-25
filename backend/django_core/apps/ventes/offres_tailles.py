@@ -1980,6 +1980,58 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
     }
 
 
+def _layout_de_la_taille(devis, contexte, nb_panneaux, modules,
+                         extract_roof_config):
+    """LE CALEPINAGE DU DEVIS, avec la seule CIBLE réécrite.
+
+    La géométrie (zones, pans, tracé du client) est conservée telle quelle :
+    on ne redessine pas un toit, on change ce qu'on y pose. Seul ``result``
+    est réécrit — le compte visé et son kWc, calculés au wattage RÉEL du
+    catalogue (:attr:`_Contexte.panel_watt`), c'est-à-dire celui-là même dont
+    les trois cartes tirent leurs chiffres.
+
+    ``annualKwh``/``savings`` sont RETIRÉS plutôt que recopiés : ce sont les
+    projections de l'ANCIENNE taille, et ``sync_devis_from_layout`` les
+    recopierait telles quelles dans ``etude_params``. Les vraies études sont
+    recalculées juste après par ``rafraichir_etudes_du_devis``.
+
+    ``battery`` suit la demande, mais ne RETIRE jamais une batterie que le
+    devis vend déjà : une configuration de taille ne porte que des modules
+    strictement positifs (le sérialiseur refuse le zéro), elle n'exprime donc
+    jamais « enlevez la batterie ».
+    """
+    layout = dict(getattr(devis, 'roof_layout', None) or {})
+    toiture = extract_roof_config(layout)
+    watt = _num(getattr(contexte, 'panel_watt', 0)) or _num(
+        (toiture or {}).get('panel_watt'), 0)
+
+    result = dict(layout.get('result') or {})
+    result.pop('annualKwh', None)
+    result.pop('savings', None)
+    result['panels'] = int(nb_panneaux)
+    result['count'] = int(nb_panneaux)
+    if watt > 0:
+        result['kwc'] = round(nb_panneaux * watt / 1000.0, 3)
+        layout['panelWatt'] = int(round(watt))
+    layout['result'] = result
+
+    # ACAL86 (C-ACAL-100) — ``battery`` au format du CONTRAT roof_layout_v2 :
+    # objet non vide ou ``None``, jamais un booléen. La capacité est celle
+    # des modules de la taille (ou, à défaut, de ceux que le devis vend déjà)
+    # quand le module est connu ; sinon une batterie DÉCLARÉE, sans kWh
+    # inventé.
+    from apps.ventes.domain.dimensionnement_devis import _compter_modules_du_devis
+    nb_modules = int(modules or 0) or int(_compter_modules_du_devis(devis) or 0)
+    if nb_modules > 0:
+        module_kwh = _num(getattr(contexte, 'module_batterie_kwh', None), 0.0)
+        layout['battery'] = ({'kwh': round(nb_modules * module_kwh, 2)}
+                             if module_kwh > 0 else {'declaree': True})
+    else:
+        layout['battery'] = None
+    layout.update(scenario='avec_batterie' if layout['battery'] else 'reseau', scenarioSource='choix')  # lot 73, D1
+    return layout
+
+
 def _compter_panneaux_du_devis(devis):
     """Le nombre de panneaux RÉELLEMENT posés (option « sans » d'abord).
 
@@ -2034,7 +2086,7 @@ from apps.ventes.domain.composition_imposee import (  # noqa: E402 — fin de mo
     cles_tailles_servies,
 )
 from apps.ventes.domain.application_taille import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
-    _layout_de_la_taille, _porter_modules_batterie, _resume_applique, _substituer_sur_le_devis,
+    _porter_modules_batterie, _resume_applique, _substituer_sur_le_devis,
 )
 from apps.ventes.domain.plan_taille import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     avec_la_raison, cartes_sans_composition, compositions_de_la_carte, ecrire_plan, plan_de_la_carte, plan_de_taille,
