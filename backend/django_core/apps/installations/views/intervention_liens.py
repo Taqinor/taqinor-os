@@ -291,6 +291,24 @@ MESSAGE_LIGNE_RESERVEE = (
     "supprimer. Demandez au bureau de la supprimer.")
 
 
+MESSAGE_LIGNE_D_UN_AUTRE = (
+    "Vous n'avez pas saisi cette ligne : seuls son auteur et le bureau peuvent "
+    "la supprimer. Demandez au bureau de la supprimer.")
+
+
+def _refus_ligne(ligne, user):
+    """ACHT1966 — la phrase du refus de supprimer une ligne ajoutée, ou
+    ``None``. Le rôle Technicien ne supprime que la ligne qu'il a saisie ; sans
+    auteur au journal (ligne d'avant), le bureau s'en charge."""
+    from ..auteurs_textes import auteur_note
+    from ..permissions import peut_modifier_la_fiche
+    if _champs_reserves(ligne, user):
+        return MESSAGE_LIGNE_RESERVEE
+    if not peut_modifier_la_fiche(user) and auteur_note(ligne, 'designation') != user.pk:
+        return MESSAGE_LIGNE_D_UN_AUTRE
+    return None
+
+
 def _champs_reserves(ligne, user):
     from core import texte_libre
     return [champ for champ in ('designation', 'justification')
@@ -298,10 +316,12 @@ def _champs_reserves(ligne, user):
 
 
 def ligne_ajoutee(ligne, user):
-    """P49-02 — la ligne n'a pas de créateur en base : qui vient d'y écrire un
-    montant qu'il n'a pas le droit de lire en est noté l'auteur (sinon il ne
-    pourrait ni relire ni supprimer sa propre ligne). Renvoie la ligne."""
+    """P49-02, ACHT1966 — la ligne n'a pas de créateur en base : le journal
+    dit qui l'a ajoutée (c'est ce qui l'autorise à la supprimer), et le note
+    auteur d'un montant qu'il n'a pas le droit de lire (sinon il ne pourrait
+    pas relire sa propre ligne). Renvoie la ligne."""
     from ..auteurs_textes import noter_retouche
+    noter_retouche(ligne, 'designation', user, corps=f'Ligne de consommation {ligne.designation} ajoutée.')
     for champ in _champs_reserves(ligne, user):
         noter_retouche(ligne, champ, user)
     return ligne
@@ -310,11 +330,13 @@ def ligne_ajoutee(ligne, user):
 def ligne_a_supprimer(cons, request):
     """P49-02 — la ligne de consommation désignée par le corps (``None`` :
     inconnue). Même règle que ``memo_a_supprimer`` : un texte réservé pour ce
-    compte → 403 en clair, rien n'est touché. Une ligne de la nomenclature
+    compte, ou une ligne qu'il n'a pas saisie (``_refus_ligne``) → 403 en
+    clair, rien n'est touché. Une ligne de la nomenclature
     n'est supprimable par personne : son refus d'état (409) reste le sien."""
     ligne = cons.lignes.filter(id=oa.id_ou_none(request.data.get('ligne'))).first()
-    if ligne is not None and ligne.hors_nomenclature and _champs_reserves(ligne, request.user):
-        raise PermissionDenied(refus_de_role(MESSAGE_LIGNE_RESERVEE))
+    refus = _refus_ligne(ligne, request.user) if ligne is not None and ligne.hors_nomenclature else None
+    if refus is not None:
+        raise PermissionDenied(refus_de_role(refus))
     return ligne
 
 
