@@ -1237,9 +1237,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const enPrep = useRef(new Set())
   const rang = useRef(0)
 
+  // Lues par cet écran ou par le panneau des consignes : une lecture réussie de l'un débloque l'autre.
+  const consignesLues = useCallback((data) => { setSafety(data); setSecuriteEnPanne(false) }, [])
   // Un échec ne vide jamais ce qui est affiché : dernières valeurs, sinon la copie du téléphone.
   const load = useCallback(() => Promise.all([
-    lireSecurite(id, (data) => { setSafety(data); setSecuriteEnPanne(false) }).then((r) => { setSafety(r.data); setSecuriteEnPanne(false) })
+    lireSecurite(id, consignesLues).then((r) => consignesLues(r.data))
       .catch((err) => setSecuriteEnPanne(!!err?.response)).finally(() => setSecuriteLue(true)),
     (async () => {
       // Ce qui avait déjà quitté le téléphone AVANT cette lecture y figure : seul cela sort de la liste.
@@ -1268,7 +1270,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           ? 'Check-list du chantier non accessible avec votre profil : prévenez votre responsable.'
           : 'Check-list du chantier non chargée (réseau) : elle reviendra au prochain rechargement.')
       }),
-  ]), [id, stop.installation])
+  ]), [id, stop.installation, consignesLues])
   useEffect(() => { load() }, [load])
   const recharger = useCallback(() => { load(); onChanged?.() }, [load, onChanged])
   // L'écran se relit seul : au retour du réseau, puis quand la file diminue.
@@ -1539,7 +1541,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           <h1><span className="ch-toit__puce">{courant + 1}</span>{ETAPES_TOIT[courant][0]}
             {(courant !== 1 || safety) && <small>En cours</small>}</h1>
           {courant === 0 && <TrajetPanel intervention={stop} onChanged={recharger} />}
-          {courant === 1 && <SafetyPanel intervention={stop} onChanged={recharger} />}
+          {courant === 1 && <SafetyPanel intervention={stop} onChanged={recharger} onLu={consignesLues} />}
           {courant === 2 && pose}
         </section>
         {/* fin-tel A — le détail s'ouvre ICI, en plein écran, avec un retour.

@@ -935,7 +935,8 @@ export function ToolReturnPanel({ intervention, onChanged }) {
 }
 
 // ── F18 — Consignes de sécurité (sign-off) ───────────────────────────────────
-export function SafetyPanel({ intervention, onChanged }) {
+// `onLu` : l'écran hôte lit les mêmes consignes de son côté ; ce que ce panneau a pu lire vaut aussi pour lui.
+export function SafetyPanel({ intervention, onChanged, onLu }) {
   const id = intervention.id
   const [data, setData] = useState(null)
   const [copieDu, setCopieDu] = useState(null)
@@ -943,10 +944,10 @@ export function SafetyPanel({ intervention, onChanged }) {
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(() => lireSecurite(id)
-    .then((r) => { setData(r.data); setCopieDu(r.copieDu) })
+    .then((r) => { setData(r.data); setCopieDu(r.copieDu); onLu?.(r.data) })
     // Lecture ratée sans copie : on garde ce qui est à l'écran ; un refus, lui, le retire.
     .catch((err) => { if (estRefus(err)) setData(null) })
-    .finally(() => setLoading(false)), [id])
+    .finally(() => setLoading(false)), [id, onLu])
   useEffect(() => { load() }, [load])
   const { ops } = useSaisiesEnAttente(load)
   const coches = new Map(enFile(ops, FIELD_OPS.COCHER_SAFETY, id).map((p) => [p.cle, !!p.coche]))

@@ -489,9 +489,18 @@ describe('Envois, images et gestes refusés', () => {
       toit()
       await waitFor(() => expect(dore()).toHaveAccessibleDescription('Photo possible une fois les consignes lues.'))
       expect(dore()).toBeDisabled()
+      // Le panneau lit les consignes APRÈS l'écran : le serveur ne se rétablit qu'une fois son échec affiché.
+      const reessayer = await screen.findByRole('button', { name: 'Réessayer' })
       api.getSafety.mockResolvedValue({ data: { signe: true, items: [] } })
-      await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+      await userEvent.click(reessayer)
       await waitFor(() => expect(dore()).toBeEnabled())
+    })
+    it('consignes ratées par l’écran, lues par le panneau juste après : le bouton s’ouvre sans « Réessayer »', async () => {
+      api.getSafety.mockRejectedValueOnce({ response: { status: 500, data: {} } })
+      toit()
+      await waitFor(() => expect(dore()).toBeEnabled())
+      expect(api.getSafety).toHaveBeenCalledTimes(2)
+      expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
     })
     it('corbeille d’un relevé et d’une photo : cachée si le serveur la refuserait, offerte sinon', async () => {
       const lignes = [{ peut_supprimer: false }, { peut_supprimer: true }, {}]
@@ -622,7 +631,7 @@ describe('Envois, images et gestes refusés', () => {
       api.syncField.mockImplementation(async (ops) => ({ data: { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) } }))
       await waitFor(() => expect(reessayer).toBeEnabled())
       const retirer = vi.spyOn(toast, 'dismiss')
-      await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+      await userEvent.click(reessayer)
       await waitFor(() => expect(pastille(container)).toHaveTextContent('Tout est envoyé'))
       expect(retirer).toHaveBeenCalledWith('checklist:40:a') // tour 8 — le message « refusé » part avec le refus
       const [op] = api.syncField.mock.calls.at(-1)[0]
