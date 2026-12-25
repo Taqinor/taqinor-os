@@ -138,7 +138,7 @@ describe('PanneauActivite — échecs (lot 69)', () => {
     rendre()
     await screen.findByText(/Calepinage créé/)
     ecrire()
-    expect(await screen.findByTestId('cal-activite-erreur-note')).toHaveTextContent('La note est trop longue.')
+    expect(await screen.findByTestId('activite-erreur-note')).toHaveTextContent('La note est trop longue.')
     expect(screen.getByText(/Calepinage créé/)).toBeInTheDocument()
   })
 })

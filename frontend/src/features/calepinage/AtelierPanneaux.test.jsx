@@ -178,12 +178,12 @@ describe('AtelierPanneaux (CAL37)', () => {
         <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={apres} />
       </MemoryRouter>,
     )
-    const alerte = await screen.findByTestId('cal-fiche-pas-a-jour')
+    const alerte = await screen.findByTestId('fiche-pas-a-jour')
     expect(alerte).toHaveTextContent('pas à jour')
     expect(screen.getByTestId('cal-fiche-layout_present')).toHaveTextContent('Oui')
 
     fireEvent.click(within(alerte).getByRole('button', { name: 'Réessayer' }))
-    await waitFor(() => expect(screen.queryByTestId('cal-fiche-pas-a-jour')).toBeNull())
+    await waitFor(() => expect(screen.queryByTestId('fiche-pas-a-jour')).toBeNull())
     expect(calepinageApi.calepinages.get).toHaveBeenCalledTimes(3)
   })
 

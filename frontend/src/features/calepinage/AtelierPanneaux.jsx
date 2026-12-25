@@ -357,7 +357,7 @@ export default function AtelierPanneaux({
           tirets qui aurait l'air de dire « rien à afficher ». */}
       {echecDetail && (
         <div role="alert" className="mt-2 flex flex-wrap items-center gap-3 text-xs text-destructive"
-          data-testid="cal-fiche-pas-a-jour">
+          data-testid="fiche-pas-a-jour">
           <span>{detail
             ? 'La fiche affichée n’est pas à jour : la relecture a échoué.'
             : 'La fiche du calepinage n’a pas pu être lue.'}</span>

@@ -95,7 +95,7 @@ export default function PanneauActivite({ calepinageId: idPropose } = {}) {
       </Card>
 
       {erreurNote && (
-        <p role="alert" className="mt-3 text-sm text-destructive" data-testid="cal-activite-erreur-note">
+        <p role="alert" className="mt-3 text-sm text-destructive" data-testid="activite-erreur-note">
           {erreurNote}
         </p>
       )}
