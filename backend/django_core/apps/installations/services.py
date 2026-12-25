@@ -22,7 +22,7 @@ from core import texte_libre
 from . import garde_absence
 from .jalon_reception import (
     CLE_RECEPTION_DEFAITE, cle_du_jalon, jalons_non_factures,
-    publier_jalon_statut,
+    publier_jalon_statut, solde_deja_rappele,
 )
 from .models import (
     Installation, ChecklistTemplate, ChecklistEtapeModele,
@@ -6487,7 +6487,7 @@ def notifier_jalon_a_facturer(jalon, user=None):
     if devis is None:
         return False
     from apps.ventes.selectors import tranche_facturee
-    if tranche_facturee(devis, jalon.tranche_echeancier, cle_du_jalon(jalon)):
+    if tranche_facturee(devis, jalon.tranche_echeancier, cle_du_jalon(jalon)) or solde_deja_rappele(jalon):
         return False
     try:
         from apps.notifications.services import notify_many, resolve_recipients
