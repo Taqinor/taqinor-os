@@ -35,7 +35,7 @@ Branche `lane/l5ch4-srv-terrain`, tirée de `origin/dev-l5-chantiers-lot3` (e6b4
 
 - Preuve lue : `achats.BonCommandeFournisseur` porte `statut` (« envoyé », non daté), `date_commande`, `date_livraison_prevue`, `date_confirmee_fournisseur`, `date_creation`, `date_mise_a_jour` — aucune date d'envoi ; `achats/selectors.py` l'écrit lui-même (« L'envoi lui-même n'est pas horodaté en base »). La page du client lit donc `date_commande` (la date saisie sur le chantier prime).
 - **Migration additive à faire (par la session propriétaire d'`achats`)** : `BonCommandeFournisseur.date_envoi = DateTimeField(null=True, blank=True, editable=False)`, sans reprise de l'existant. Écrite UNE fois par `_mark_bcf_envoye` (`stock/views/bon_commande_fournisseur.py` : envoyer, envoyer par e-mail, WhatsApp), jamais par la réception ni les recalculs de statut. Lue par `achats.selectors.date_de_commande_du_chantier` (plus ancien jour local d'envoi, au plus aujourd'hui).
-- **À trancher par Reda** : pour les bons déjà envoyés (sans date d'envoi), la page garde-t-elle la date de commande, ou ne dit-elle aucune date ?
+- **Tranché par Reda (25/12/2026)** : pour les bons déjà envoyés (sans date d'envoi), la page GARDE la date de commande.
 
 ## Point 1 — `peut_supprimer` sur chaque photo et chaque relevé de numéro de série — FAIT (tests par les routes non lancés ici)
 
@@ -82,4 +82,4 @@ Rien n'est en cours : aucun sous-agent ne tourne, aucun fichier non commité. Le
 
 **Reste à faire, non commencé** : champ `date_envoi` du bon de commande (point 5) ; son réservé déjà importé dans la GED ; liste, fiche et suppression d'une pièce dans `records` sans la règle du son réservé ; compteur absent du journal de `ged/tasks.py` ; vignettes du fil et `intervention_pdf.py:99` encore à l'adresse générique ; `peut_supprimer` des mémos sans le droit d'écriture ; `ajouter-reserve` accepte toute pièce de la société comme photo ; `docs/openapi-schema.yml` à régénérer ; `installations/whatsapp_client.py` contraire à la décision confirmée « garder les messages » ; lot 3 : ligne « Départ du dépôt : à renseigner » de `MaJourneePage.jsx`, équipe en nom complet sur la page publique du compte rendu.
 
-**Questions** : FERMÉE — messages de chantier vers un client opposé : Reda a répondu « garder les messages » (25/12). OUVERTE, sans réponse — pour les bons déjà envoyés sans date d'envoi, la page du client garde-t-elle la date de commande ou ne dit-elle aucune date ?
+**Questions** : FERMÉE — messages de chantier vers un client opposé : Reda a répondu « garder les messages » (25/12). FERMÉE — bons déjà envoyés sans date d'envoi : Reda a répondu « garder la date de commande » (25/12, tapé dans la session srv-terrain). Donc, quand le champ `date_envoi` existera : la page du client lit la date d'envoi si elle existe, sinon elle garde la date de commande (repli), jamais « aucune date ».
