@@ -566,7 +566,8 @@ function etatEquipe(t, lueA) {
 }
 
 function Equipe({ t, lueA }) {
-  const rang = entier(t.jour) && entier(t.jours_total) ? `jour ${t.jour} sur ${t.jours_total}` : null
+  // Une pose d'un seul jour ne se compte pas : « pose », pas « pose, jour 1 sur 1 ».
+  const rang = entier(t.jour) && entier(t.jours_total) && t.jours_total > 1 ? `jour ${t.jour} sur ${t.jours_total}` : null
   const quoi = [t.chantier || A_RENSEIGNER, minuscule(t.libelle)].filter(Boolean).join(' · ')
   const etat = etatEquipe(t, lueA)
   const ck = t.checklist && entier(t.checklist.faits) && entier(t.checklist.total) && t.checklist.total > 0 ? t.checklist : null
