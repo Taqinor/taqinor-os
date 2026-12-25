@@ -172,6 +172,7 @@ def balayer_tailles(*, company, conso_kwh_mensuelles, tranches,
         balayer_stockage_horaire,
         calculer_etude_horaire,
     )
+    from apps.ventes.domain.memo_calcul import copie_une_fois
     from apps.ventes.horaire.ve_nocturne import (
         equipements_sans_recharge_ve_nocturne,
         plancher_batterie_recharge_ve,
@@ -478,8 +479,8 @@ def balayer_tailles(*, company, conso_kwh_mensuelles, tranches,
         if not compositions:
             return [], None, None, False, [], None
 
-        energie = balayer_stockage_horaire(
-            kwc=kwc, capacites_kwh=compositions,
+        energie = copie_une_fois(  # lot 69 : même taille, mêmes capacités, même étude ⇒ un seul passage
+            balayer_stockage_horaire, kwc=kwc, capacites_kwh=compositions,
             puissances_par_capacite=bornes_par_capacite, **etude_kwargs)
         if energie is None:
             return [], None, None, False, [], None

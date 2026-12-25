@@ -136,13 +136,15 @@ def calculer_conception(lead, company, *, entrees=None, toit=None, imposes=None,
     le catalogue de vente). Sans compte de panneaux, la taille est celle que le moteur
     décide ; une désignation que la composition refuse n'est JAMAIS un refus de la
     conception : le matériel du moteur reste et une supposition le dit."""
+    from apps.ventes.domain.memo_calcul import carnet_du_calcul
+
     if getattr(lead, 'company_id', None) != getattr(company, 'pk', None):
         raise ValueError('Lead hors de la société : aucune conception.')
     porte, _conso = consommation_imposee(lead, company, calepinage_id, imposes)
     imposes = separer_consommation(imposes)[0]
     if porte is not lead:  # une consommation imposée : les entrées se relisent sur la copie
         lead, entrees = porte, None
-    with reglages_lus_sans_creer(company):
+    with carnet_du_calcul(), reglages_lus_sans_creer(company):
         return _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_id, souple)
 
 

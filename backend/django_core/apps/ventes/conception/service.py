@@ -338,6 +338,7 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
     from apps.ventes.conception.entrees import marche_du_lead
     from apps.ventes.conception.moteur import calculer_conception, reglages_lus_sans_creer, sans_cles_interdites
     from apps.ventes.domain.composition_imposee import imposition_du_corps
+    from apps.ventes.domain.memo_calcul import carnet_du_calcul
 
     if lead is None and calepinage is None and calepinage_id is None:
         # ADEV152 — devis SANS lead ni calepinage : un lead NON ENREGISTRÉ de la
@@ -363,7 +364,7 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
             raise SaisieRefusee('Valeur illisible pour « %s ».' % champ, champ)
     copie = _avec_la_consommation_de_l_apercu(copie, company, imposes)
     prix = _investissement_valide(investissement)
-    with reglages_lus_sans_creer(company):
+    with carnet_du_calcul(), reglages_lus_sans_creer(company):
         # Rejeu 25 — le calepinage nommé : la pose simulée (comme la version rangée), jamais l'aperçu sans elle.
         resultat = calculer_conception(copie, company, imposes=imposition_du_corps(imposes or {}) or None,
                                        investissement=prix,
