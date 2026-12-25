@@ -3466,3 +3466,42 @@ build web. Rouges : `astro check` 782 erreurs avant et après = hérité ; `test
 **Non vérifié** : téléphone 320×568 ; suites Django et vitest complètes ; e2e ; site public à l'écran ; cloisonnement entre
 sociétés et fuite de `prix_achat` (pas de sonde dédiée) ; les rouges des branches sont comptés sur la tête, non rejoués sur
 l'ancien `main`. Journaux : `/tmp/claude-0/s/435173082571/scratchpad/juges/m83-out/` (banc seulement).
+
+## Lane rendue : `lot69/cloud-telephone-carte` @ `309a4327fd` (hauteur de la carte au téléphone)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS. Ne pas reprendre avant le verdict.**
+4 commits (`e322825e94`, `8e138e8db2`, `bf4e800354`, `309a4327fd`) posés sur `53745bc8c8`, tête de
+`lot69/cloud-telephone-sur-main` (déjà jugée PEUT ENTRER DANS MAIN). Elle vise la réserve du banc : carte de moins de
+120 px de haut dans 15 états sur 34 à 360×640.
+
+Ce que la lane annonce (ses mesures, pas encore revérifiées par le banc) :
+
+- Remède dans UNE feuille, `59-coque-telephone.css` (14 → 56 lignes), sous 600 px : bande repliée, motif et phrases
+  tronqués avec ellipse, gestes côte à côte, « En savoir plus » à hauteur du titre. Les autres feuilles ne changent pas
+  (la 56 reste à 2 201 lignes).
+
+| Hauteur minimale de la carte (34 états) | `main` | base `53745bc8c8` | tête `309a4327fd` |
+|---|---|---|---|
+| 320×568 | 80 px | 80 px | 80 px |
+| 360×640 | 176 px | 80 px | 162 px (160 sur 43 états) |
+| 360×740 | 276 px | 98 px | 262 px |
+| 390×844 | 426 px | 224 px | 392 px |
+| États sous 120 px à 360×640 | 0 | 15 / 34 | **0 / 34** |
+| États sous 120 px à 320×568 | 7 | 26 | **10** (pas tenu) |
+
+- Barre des étapes entièrement touchable à 360×640 : base 4 états fautifs, tête 0. À 320×568 : 5 onglets sur 6, le 6e hors
+  écran, « comme sur `main` ».
+- Boutons, vrai toucher, 4 tailles : 396/396 ; « Détail » n'atteint jamais « Effacer » (92 touchers) ; « Effacer » demande
+  toujours confirmation ; écart minimal entre deux cibles 0 px (base) → 8 px (tête).
+- Grand écran : 238 captures sur 241 identiques à la base ; les 3 autres diffèrent d'un niveau sur 255 par intermittence.
+- Tests : vitest atelier 1 675 verts sur 40 fichiers ; gardes CSS, eslint, build, budget, gardes Python : verts.
+  2 mutations font chacune rougir 1 test.
+
+Ce que la lane avoue, donné à casser au contre-vérificateur :
+
+1. À 320×568 la cible n'est pas tenue (10 états sous 120 px, contre 7 sur `main`).
+2. À 360×640 la carte reste un peu plus basse que sur `main` (160-162 px contre 176).
+3. Les boutons de la bande DÉPLIÉE n'ont pas été touchés réellement (écarts mesurés seulement).
+4. Le test jsdom ne charge que la feuille 59 : il ne verrait pas un `!important` de la 56 qui l'écraserait.
+5. Le commentaire de la feuille 59 dit encore « SEULE feuille 56 » alors que la 59 place maintenant des gestes.
+6. Non vérifié : un vrai téléphone.
