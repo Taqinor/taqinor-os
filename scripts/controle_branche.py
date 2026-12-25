@@ -133,8 +133,8 @@ class NonJuge(Exception):
 # ── Outils ───────────────────────────────────────────────────────────────────
 
 def lancer(commande, dossier, journal, delai, shell=False, ajouts=None):
-    """Lance une commande ; toute la sortie va au journal. Rend le code de sortie."""
-    env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1', CI='1', **(ajouts or {}))
+    """Lance une commande, à l'heure UTC comme la CI ; la sortie va au journal. Rend le code de sortie."""
+    env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1', CI='1', TZ='UTC', **(ajouts or {}))
     env['PATH'] = os.pathsep.join([os.path.dirname(sys.executable), sysconfig.get_path('scripts'),
                                    env.get('PATH', '')])
     with open(journal, 'ab') as sortie:
@@ -289,8 +289,11 @@ def paquets_differents(copie, ecran, installes):
 
 def dependances(copie, ecran, principal, outils, journal):
     """Un node_modules aux versions exactes de la branche : celui du dépôt principal, sinon le nôtre."""
+    Path(outils).mkdir(parents=True, exist_ok=True)
+    # Vite ne sert un fichier que sous la racine de l'espace de travail : elle couvre la copie ET nos paquets.
+    (Path(outils) / 'pnpm-workspace.yaml').touch()
     cible = Path(principal) / ecran / 'node_modules'
-    if not paquets_differents(copie, ecran, cible):
+    if ecran == 'frontend' and not paquets_differents(copie, ecran, cible):  # apps/web : hors racine, refusé
         return cible
     verrou = Path(copie) / ecran / 'package-lock.json'
     marque_ecran = marque(ecran)
