@@ -4955,3 +4955,45 @@ trace des ouvertures ? (4) fusionner la fermeture des deux détours du Directeur
 **Non vérifié** : les autres portes de passe-outre (mise en service, absence, avoir, ticket SAV, calepinage) par rôle ;
 les tests d'écran ; la vraie production. Écarts du vérificateur : base clonée du modèle du banc plus les 9 migrations
 (pas reconstruite de zéro) ; un lot de 8 min 45. Sondes : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv53-out/`.
+
+## Contre-vérification Opus : `lot69/cloud-toit-en-l-sur-main` @ `57b0cde1c7` (le port du toit en L)
+
+**Verdict : le PORT EST BON (aucun défaut de code ; il pouvait entrer sur `3eab225eb4`), mais il NE PEUT PAS ENTRER TEL
+QUEL dans le `main` du jour, `c53c5a64fc` (PR #1741) : `main` a encore bougé, 3 fichiers en conflit.** Une lane courte
+fait cette fusion sur la même branche (pas encore rendue).
+
+Ce qui manque, d'après la fusion d'essai du vérificateur (136 tests de planche verts dessus) :
+- `empreinte_livrable.py` et son test : `main` est maintenant au cran **13** (qui réunit 10, 11 et 12) : garder le 14 de la
+  branche ; refiger l'empreinte ; corriger la phrase « 13 est prise par une autre branche en attente ».
+- `test_acal_planche_module_document.py` : garder les tests des deux côtés (46).
+
+Ce que voit un client ou un poseur : sur un toit en L, plus de panneaux qui se chevauchent ou dépassent ; sur le plan de
+pose, un module tourné à la main est dessiné à son angle, avec des distances aux bords justes.
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| Fidélité du port | VRAI | diffs comparés ligne à ligne sur 920 fichiers : 917 identiques à la branche jugée ; les 3 autres sont les 2 fichiers du cran et `garde_rendu.py` (+1 ligne) ; les 7 fichiers touchés des deux côtés relus : ni appel à une ancienne fonction, ni accord de `main` écrasé |
+| Cran | VRAI | un seul 14, entrées de `main` inchangées ; garde verte ; largeur doublée → rouge ; espace dans `planche.py` → rouge ; espace hors rendu → vert ; la garde gagne un fichier, n'en perd aucun |
+| Perdants en automatique, 426 cas | VRAI | 21 425 → 21 848 panneaux ; 2 toits à −1 (34 → 33, 18 → 17) ; 0 chevauchement, 0 dépassement (rejoué sur la tête) |
+| Toit en L, 24 cas | VRAI | 0 paire (`main` : 179) |
+| Cotes fausses de plus de 1 cm | VRAI | 0 / 416 (`main` : 133 / 416) |
+| Serveur contre éditeur | VRAI | 264 documents, 5 535 modules, écart 0 (serveur de `main` : jusqu'à 862 mm) |
+| Documents de `main` relus par la branche | VRAI, sauf 1 sur 264 | un toit en pose mixte automatique 37 → 35 à la réouverture ; `main` fait pire (37 → 34, et un second 33 → 32) ; la page client en montre toujours 37 |
+| Tests | aucun rouge | Django : planche 121, mentions et DXF 64, empreinte et garde 40, golden 28, pvcompat / étude / surfaces / pv78 140, conception_lead 219 ; front : proposition 1 341, capture 166, prefill + freeLayout 127, viewerFull 117, layoutEditor 112, allerRetour 60, setbacks 44, packMixed 26 ; `npm run check` 0 dépassement ; lint-imports 22 ; flake8, migrations, forme, placement, codemap, stages : OK |
+| Gros fichiers | aucun ne grossit | `proposition.ts` 5 352 → 5 351, `roof-tool-pro11.ts` 4 409, `layoutEditor.ts` 3 030, `optimizer.ts` 2 034, `prefill.ts` 2 040, `electrical_service.py` 2 001 → 1 999 |
+
+**Rectification du banc : `main` n'a PAS aggravé les cotes.** Les « 133 cotes fausses » sont aussi celles de l'ancien
+`main` f0d34ca399 (les 660 documents sont identiques entre les deux). Le « 81 » écrit plus haut dans ce rapport venait
+d'un relevé fait sur une version qui dessinait déjà l'angle à plat. Le bon nombre de départ est 133 sur 416.
+
+**Le test lent : risque faible.** Seul, 3 fois, sous charge 11 à 13 : 27,3 / 31,4 / 28,7 s pour un délai de 60 s ; les cas
+voisins de `main` prennent 36 à 41 s ici et 12 à 20 s sur la vraie CI (estimation pour le nouveau cas : environ 11 s). La
+lane de fusion aligne quand même son délai sur les 120 s du cas voisin.
+
+**À dire au fondateur, documents déjà livrés** : un PDF déjà remis ou envoyé ne change jamais ; après l'entrée, toutes les
+versions remises s'affichent « périmée », même sans module tourné, et la prochaine génération crée une nouvelle version
+en gardant l'ancienne en historique. `main` fait déjà cela à chaque cran (12, puis 13 aujourd'hui).
+
+**Optionnel** : le document 37 → 35 à la réouverture, défaut déjà présent (et pire) sur `main`.
+**Non vérifié** : la fusion réelle sur `c53c5a64fc` (la lane la fait) ; `layoutHistoryCAL100` en entier (le cas lent et 8
+voisins joués, verts) ; la vraie CI. Écarts du vérificateur : deux lots de plus de 4 minutes, des lots lancés en même temps.
