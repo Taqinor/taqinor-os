@@ -1,0 +1,39 @@
+{
+ "etape": "c19",
+ "taches": [
+  "ACHT1976"
+ ],
+ "sha_servi": "ac6e6096bd",
+ "date": "2026-12-25T18:05:09.287Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "liste des comptes lisible",
+   "attendu": "HTTP 200 et au moins un compte",
+   "lu": "{\"http\":200,\"comptes\":18,\"cles\":[\"username\",\"first_name\",\"last_name\",\"role_nom\",\"departement_nom\",\"supervisor_nom\",\"company_nom\"]}",
+   "ok": true
+  },
+  {
+   "quoi": "comptes sans prénom ni nom",
+   "attendu": "0",
+   "lu": "{\"nombre\":0,\"comptes\":[]}",
+   "ok": true
+  },
+  {
+   "quoi": "après le second semis : même liste, mêmes noms",
+   "attendu": "aucun changement",
+   "lu": "{\"avant\":18,\"apres\":18,\"differences\":[]}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c19-….png"
+ ],
+ "notes": [],
+ "verdict": "PASS",
+ "comptes": 18
+}

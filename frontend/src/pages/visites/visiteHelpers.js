@@ -8,7 +8,7 @@
 // aucun chiffre métier : ce sont les clés déjà présentes dans le contrat
 // `apps/crm/contract_samples/visite_terrain.json` (PACT10).
 
-import { todayLocalIso } from '../../lib/dateLocale.js'
+import { heureMaroc, todayLocalIso } from '../../lib/dateLocale.js'
 
 // Schéma d'affichage des mesures par catégorie — clé → {label, unite, type}.
 // `type` pilote le rendu du champ : 'number' | 'text' | 'bool' | 'select'.
@@ -279,10 +279,7 @@ export function geoUrl(lat, lng, libelle) {
 // AVIS47 (T2) — l'heure sort dans le fuseau MÉTIER (Africa/Casablanca, comme
 // `formatDateTime(…, { timeZone })`), jamais dans celui du poste qui consulte.
 export function heureServeur(iso) {
-  if (!iso) return ''
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' })
+  return iso ? heureMaroc(iso) : ''
 }
 
 // AVIS22 — créneau D-VIS-1 (`heure_debut` "HH:MM" + `duree_minutes`) : fin

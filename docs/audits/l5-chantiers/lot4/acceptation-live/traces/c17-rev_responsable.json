@@ -1,0 +1,145 @@
+{
+ "etape": "c17",
+ "taches": [
+  "ACHT1910"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:38:43.676Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "73 : une intervention terminée",
+   "attendu": "au moins une",
+   "lu": "[[3,\"terminee\"]]",
+   "ok": true
+  },
+  {
+   "quoi": "consommation pas encore validée (pile fraîchement semée)",
+   "attendu": "valide=false",
+   "lu": "{\"valide\":false}",
+   "ok": true
+  },
+  {
+   "quoi": "lien du compte rendu",
+   "attendu": "un chemin",
+   "lu": "oui",
+   "ok": true
+  },
+  {
+   "quoi": "onglet « Consommé » ouvert, rien saisi",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "page et PDF du client lisibles sans compte",
+   "attendu": "200, 200",
+   "lu": "[200,200]",
+   "ok": true
+  },
+  {
+   "quoi": "avant validation : aucune ligne de matériel sur la page",
+   "attendu": "aucune",
+   "lu": "{\"lignes\":[],\"pose\":false}",
+   "ok": true
+  },
+  {
+   "quoi": "avant validation : aucune ligne de matériel au PDF",
+   "attendu": "aucune",
+   "lu": "[]",
+   "ok": true
+  },
+  {
+   "quoi": "prêt : « Valider la consommation » de l’intervention 3 (définitif, sort le stock)",
+   "attendu": "bouton visible et actif",
+   "lu": "{\"vu\":true,\"actif\":true}",
+   "ok": true
+  },
+  {
+   "quoi": "le dialogue dit ce qui sortira du stock",
+   "attendu": "/Sortiront du stock|définitive/i",
+   "lu": "Valider la consommation de CHT-202612-0006 ? | Sortiront du stock : aucun article. Validation définitive : la consommation ne sera plus modifiable. | Annuler | Valider",
+   "ok": true
+  },
+  {
+   "quoi": "validée au serveur",
+   "attendu": "valide=true",
+   "lu": "true",
+   "ok": true
+  },
+  {
+   "quoi": "après validation : les quantités validées sur la page",
+   "attendu": "96 Panneau mono 550W + 6 Onduleur réseau 10kW + 20 Kit fixation toiture + 60 Crochets de toit inox + 216 Structures acier + 2 Tableau De Protection AC/DC + 1 Installation et mise en service",
+   "lu": "[\"96 Panneau mono 550W\",\"6 Onduleur réseau 10kW\",\"20 Kit fixation toiture\",\"60 Crochets de toit inox\",\"216 Structures acier\",\"2 Tableau De Protection AC/DC\"]",
+   "ok": false
+  },
+  {
+   "quoi": "après validation : les quantités validées au PDF",
+   "attendu": "les mêmes",
+   "lu": "[\"96 Panneau mono 550W\",\"6 Onduleur réseau 10kW\",\"20 Kit fixation toiture\",\"60 Crochets de toit inox\",\"216 Structures acier\",\"2 Tableau De Protection AC/DC\"]",
+   "ok": false
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c17-….png",
+  "c17-….png",
+  "c17-….png",
+  "c17-….png",
+  "c17-….png",
+  "c17-….png"
+ ],
+ "notes": [
+  "D-CHL5-64 : lignes à zéro à l’ouverture : Panneau mono 550W, Onduleur réseau 10kW",
+  "GESTE joué : « Valider la consommation » de l’intervention 3 (définitif, sort le stock)",
+  "Panneaux et onduleurs : comparer aux numéros de série relevés (réponse de Reda : les numéros font foi)."
+ ],
+ "verdict": "FAIL",
+ "lignes": [
+  [
+   "Kit fixation toiture",
+   "20.00"
+  ],
+  [
+   "Crochets de toit inox",
+   "60.00"
+  ],
+  [
+   "Structures acier",
+   "216.00"
+  ],
+  [
+   "Tableau De Protection AC/DC",
+   "2.00"
+  ],
+  [
+   "Installation et mise en service",
+   "1.00"
+  ]
+ ],
+ "series": {
+  "22789": 96
+ },
+ "apres": {
+  "page": [
+   "96 Panneau mono 550W",
+   "6 Onduleur réseau 10kW",
+   "20 Kit fixation toiture",
+   "60 Crochets de toit inox",
+   "216 Structures acier",
+   "2 Tableau De Protection AC/DC"
+  ],
+  "pdf": [
+   "96 Panneau mono 550W",
+   "6 Onduleur réseau 10kW",
+   "20 Kit fixation toiture",
+   "60 Crochets de toit inox",
+   "216 Structures acier",
+   "2 Tableau De Protection AC/DC"
+  ],
+  "extrait": "TAQINOR DÉMO | Compte rendu d'intervention | CHT-202612-0006 · Mohammedia | Pose | Réalisée le 24/12/2026 | Télécharger le compte rendu (PDF) | Équipe | Hamza, Anas, Mehdi | Matériel posé | Panneau mono 550W | 96 | Onduleur réseau 10kW | 6 | Kit fixation toiture | 20 | Crochets de toit inox | 60 | Structures acier | 216 | Tableau De Protection AC/DC | 2 | TAQINOR Démo | votre installateur | WhatsApp | Appeler"
+ }
+}

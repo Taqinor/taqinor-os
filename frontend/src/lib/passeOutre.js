@@ -19,6 +19,9 @@
 
 export const ENTETE_PASSE_OUTRE = 'X-Taqinor-Passe-Outre'
 export const VALEUR_PASSE_OUTRE = 'directeur'
+/** Le champ du CORPS où part le motif écrit dans le dialogue — la clé que lit le serveur
+ *  (`core/passe_outre.py::CHAMP_MOTIF`). Seule constante côté écran. */
+export const CHAMP_MOTIF_PASSE_OUTRE = 'motif_passe_outre'
 
 /** Le serveur dit-il que CE refus peut être passé outre par celui qui le
  *  reçoit ? Jamais deux fois pour la même requête : un rejeu refusé à son tour
@@ -36,7 +39,8 @@ export function messageDuRefus(error) {
   // nomme déjà ce qui manque, l'effet et la trace ; plusieurs phrases ⇒ le refus reste dit.
   const effet = effetDuPasseOutre(error)
   if (error?.config?.passeOutreCourt && effet && !/[.!?…]\s/.test(effet)) return ''
-  const detail = error?.response?.data?.detail
+  // Un gel de document clos répond sous `verrouillee`, les autres sous `detail`.
+  const detail = error?.response?.data?.detail ?? error?.response?.data?.verrouillee
   return typeof detail === 'string' && detail.trim()
     ? detail.trim()
     : 'Ce document est figé.'
@@ -61,8 +65,8 @@ export function texteDuDialogue(message, effet = '') {
     title: 'Passer outre en tant que directeur ?',
     description: [message && enPhrase(message), effet && enPhrase(effet),
       !/\binscrite?s?\b/i.test(effet) && "Le geste sera inscrit au journal d'activité."].filter(Boolean).join(' '),
-    // P42-05 — un passe-outre se motive : « Passer outre » reste inactif tant que le motif est vide.
-    motif: true,
+    // Décision du fondateur (25/12/2026) — le motif est proposé, jamais obligatoire : tracé s'il est écrit.
+    motif: 'facultatif',
     confirmLabel: 'Passer outre',
     cancelLabel: 'Annuler',
     destructive: true,
@@ -73,9 +77,8 @@ const motifEcrit = (v) => (typeof v === 'string' ? v.trim() : '')
 
 let demander = null
 
-/** Branche la question (appelé par `ConfirmProvider`). `poser(message, effet)`
- *  rend une promesse — `{motif}` (ou vrai) si le Directeur a confirmé. Rend
- *  la fonction qui débranche. */
+/** Branche la question (appelé par `ConfirmProvider`). `poser(message, effet)` rend une
+ *  promesse — `{motif}` (vide permis) ou vrai si le Directeur a confirmé. Rend la fonction qui débranche. */
 export function brancherDemandePasseOutre(poser) {
   demander = typeof poser === 'function' ? poser : null
   return () => { if (demander === poser) demander = null }
@@ -87,12 +90,13 @@ let file = Promise.resolve()
 
 /** Pose la question au Directeur, après celles déjà en attente. Sans dialogue
  *  branché, ou s'il échoue : « non » (le refus du serveur tient). Rend le motif
- *  écrit, ou vrai si le dialogue n'en a pas rendu ; faux sinon. */
+ *  écrit, ou vrai si le Directeur a confirmé sans en écrire ; faux sinon. */
 export function demanderPasseOutre(message, effet = '') {
   const poser = () => {
     if (!demander) return false
     try {
-      return Promise.resolve(demander(message, effet)).then((v) => motifEcrit(v?.motif) || v === true, () => false)
+      return Promise.resolve(demander(message, effet))
+        .then((v) => motifEcrit(v?.motif) || v === true || typeof v?.motif === 'string', () => false)
     } catch {
       return false
     }
@@ -102,8 +106,28 @@ export function demanderPasseOutre(message, effet = '') {
   return reponse
 }
 
+/** Écrit (ou retire, `valeur` absente) une clé dans le corps d'une config axios à rejouer :
+ *  objet, JSON déjà sérialisé ou FormData. Rend faux quand le corps ne s'y prête pas. */
+function ecrireDansCorps(config, champ, valeur) {
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    if (valeur === undefined) config.data.delete(champ)
+    else config.data.set(champ, valeur)
+    return true
+  }
+  let corps = config.data ?? {}
+  if (typeof corps === 'string') {
+    try { corps = JSON.parse(corps) } catch { return false }
+  }
+  if (!corps || typeof corps !== 'object' || Array.isArray(corps)) return false
+  const { [champ]: _ancien, ...reste } = corps
+  config.data = valeur === undefined ? reste : { ...reste, [champ]: valeur }
+  return true
+}
+
 /** Pose l'en-tête sur une config axios (rejeu de l'intercepteur, ou écran qui
- *  l'envoie d'emblée après sa propre confirmation). Rend la config. */
+ *  l'envoie d'emblée après sa propre confirmation). Rend la config.
+ *  Décision du fondateur (25/12/2026) — le motif est facultatif, mais ÉCRIT il part
+ *  TOUJOURS avec le geste, dans `motif_passe_outre` : le serveur l'inscrit au journal. */
 export function avecPasseOutre(config = {}, motif = '') {
   const entetes = config.headers
   if (entetes && typeof entetes.set === 'function') {
@@ -112,36 +136,21 @@ export function avecPasseOutre(config = {}, motif = '') {
     config.headers = { ...(entetes || {}), [ENTETE_PASSE_OUTRE]: VALEUR_PASSE_OUTRE }
   }
   config._passeOutre = true
-  if (motifEcrit(motif)) config._motifPasseOutre = motifEcrit(motif)
+  if (motifEcrit(motif)) {
+    if (ecrireDansCorps(config, CHAMP_MOTIF_PASSE_OUTRE, motifEcrit(motif))) config._motifDansCorps = true
+  }
   return config
 }
 
-/** Le serveur demande-t-il le motif d'un passe-outre déjà confirmé, pas encore envoyé ? */
-export function motifDemande(error) {
-  const champ = error?.response?.data?.motif_requis
-  return error?.response?.status === 409 && typeof champ === 'string' && Boolean(champ)
-    && Boolean(error.config?._passeOutre) && !error.config._motifEnvoye
-}
-
-/** Le motif n'entre dans le corps QUE si le serveur le demande : son second 409
- *  nomme le champ (`motif_requis: "motif_passe_outre"`, regles_etape.py). Plusieurs
- *  routes refusent une clé inconnue (calepinage) : l'envoyer partout fermerait
- *  leur passe-outre. Rend la config à rejouer, ou `null` (rien à compléter). */
-export function rejeuAvecMotif(error) {
+/** Une route qui refuse toute clé inconnue (calepinage : 400 nommant la clé) ne doit pas
+ *  voir son passe-outre fermé par le motif : le geste repart UNE fois sans lui. Rend la
+ *  config à rejouer, ou `null`. Le motif n'est alors pas tracé pour cette route. */
+export function rejeuSansMotif(error) {
   const config = error?.config
-  const champ = error?.response?.data?.motif_requis
-  if (!motifDemande(error) || !config._motifPasseOutre) return null
-  const motif = config._motifPasseOutre
-  config._motifEnvoye = true // une seule fois : un second refus est un vrai refus
-  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
-    config.data.set(champ, motif)
-    return config
-  }
-  let corps = config.data ?? {}
-  if (typeof corps === 'string') {
-    try { corps = JSON.parse(corps) } catch { return null }
-  }
-  if (!corps || typeof corps !== 'object' || Array.isArray(corps)) return null
-  config.data = { ...corps, [champ]: motif }
-  return config
+  if (error?.response?.status !== 400 || !config?._motifDansCorps || config._motifRetire) return null
+  let dit = ''
+  try { dit = JSON.stringify(error.response.data ?? '') } catch { return null }
+  if (!dit.includes(CHAMP_MOTIF_PASSE_OUTRE)) return null
+  config._motifRetire = true
+  return ecrireDansCorps(config, CHAMP_MOTIF_PASSE_OUTRE, undefined) ? config : null
 }

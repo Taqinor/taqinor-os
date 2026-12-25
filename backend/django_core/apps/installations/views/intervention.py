@@ -12,7 +12,7 @@ from core.conflit_etat import ConflitEtat
 from core.viewsets import CompanyScopedModelViewSet
 from django.utils import timezone
 
-from .. import activity, intervention_activity
+from .. import activity, auteurs_textes, intervention_activity
 from ..listes_prechargees import PhotosPrechargeesListeMixin  # APRF40
 from ..models import (
     Installation,
@@ -918,7 +918,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         by_slot = field_services.pieces_lisibles_par_creneau(interv, request.user)
         metas = field_services.metas_photos_intervention(interv)
         supprimables = intervention_liens.photos_supprimables(
-            self, interv, [a for atts in by_slot.values() for a in atts])
+            self, interv, [att for pieces in by_slot.values() for att in pieces])
 
         def photo_payload(att):
             return {
@@ -928,9 +928,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 'mime': att.mime,
                 'created_at': att.created_at,
                 'uploaded_by_nom': nom_client.nom_personne(att.uploaded_by),
+                'peut_supprimer': att.id in supprimables,
                 # Revue chantier 26/10/2026 — géoloc + horodatages (additif).
                 **field_services.meta_photo_payload(metas.get(att.id)),
-                'peut_supprimer': att.pk in supprimables,  # P411-01 : la règle de la route
             }
 
         groups = {'avant': [], 'pendant': [], 'apres': []}
@@ -1022,16 +1022,15 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 interv, att, request.data))
         intervention_activity.log_note(
             interv, request.user,
-            f"Photo ajoutée{(' — ' + slot_cle) if slot_cle else ''}.")
+            f"Photo ajoutée{(' — ' + field_services.libelle_creneau(slot_cle, interv.company)) if slot_cle else ''}.")
         return Response({
             'id': att.id,
             'filename': field_services.display_filename(att),
             'url': f'/api/django/installations/interventions/{interv.pk}/photos/{att.id}/fichier/',
             'slot': slot_cle, 'phase': phase,
-            'lat': geo['lat'], 'lng': geo['lng'],
-            'accuracy_m': geo['accuracy_m'],
-            'horodatage_serveur': geo['horodatage_serveur'],
-            'client_ts': geo['client_ts'],
+            'peut_supprimer': att.id in intervention_liens.photos_supprimables(self, interv, [att]),
+            'lat': geo['lat'], 'lng': geo['lng'], 'accuracy_m': geo['accuracy_m'],
+            'horodatage_serveur': geo['horodatage_serveur'], 'client_ts': geo['client_ts'],
         }, status=status.HTTP_201_CREATED)
 
     def _motif_suppression(self, interv):
@@ -1047,15 +1046,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 status=status.HTTP_409_CONFLICT)
         return motif, None
 
-    def _tracer_suppression(self, interv, libelle, motif):
-        """ACHT41 — ligne d'historique « <libellé> — motif : … — par <nom> »
-        (aucune suppression de preuve ne laisse l'historique muet)."""
+    def _tracer_suppression(self, interv, libelle, motif, efface=('', None)):
+        """ACHT41 — « <libellé> — motif : … — par <nom> », puis ``efface`` (``texte_efface``)."""
         user = self.request.user
         nom = nom_client.nom_personne_trace(user) or '?'
-        corps = libelle
-        if motif:
-            corps += f" — motif : {motif}"
-        intervention_activity.log_note(interv, user, f"{corps} — par {nom}")
+        corps = libelle + (f" — motif : {motif}" if motif else '')
+        intervention_activity.log_note(interv, user, f"{corps} — par {nom}{efface[0]}", field=efface[1])
 
     @oa.extend_schema(request=oa.body('SupprimerPhotoRequete', photo=oa.i(True)), responses={204: None})
     @action(detail=True, methods=['post'], url_path='supprimer-photo',
@@ -1072,7 +1068,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         motif, refus = self._motif_suppression(interv)  # ACHT41
         if refus is not None:
             return refus
-        slot = field_services._slot_of_attachment(att)
+        slot = field_services.libelle_creneau(field_services._slot_of_attachment(att), interv.company)
         delete_attachment(att.file_key, liberee_par=(att,))  # ADOC200
         att.delete()
         self._tracer_suppression(
@@ -1288,9 +1284,6 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if serial is None:  # api-fuzz-full 27/10 (ENF11) : id entier absent → 404
             return Response({'detail': 'Relevé inconnu.'},
                             status=oa.statut_inconnu(request.data.get('serial')))
-        if serial.pousse_parc:  # ACHT37
-            return Response({'detail': field_capture.MESSAGE_SERIE_AU_PARC},
-                            status=status.HTTP_409_CONFLICT)
         motif, refus = self._motif_suppression(interv)  # ACHT41
         if refus is not None:
             return refus
@@ -1664,8 +1657,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if memo.audio_id:
             delete_attachment(memo.audio.file_key, liberee_par=(memo.audio,))  # ADOC200
             memo.audio.delete()
+        efface = auteurs_textes.texte_efface(memo, 'transcript')
         memo.delete()
-        self._tracer_suppression(interv, 'Mémo vocal supprimé', motif)
+        self._tracer_suppression(interv, 'Mémo vocal supprimé', motif, efface)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # ── F15 — temps d'équipe ─────────────────────────────────────────────────
@@ -1741,7 +1735,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
 
     @oa.extend_schema(
         request=oa.AjouterReserveRequete,  # ERR-ENF11 : déclaration = validation
-        responses={200: ReserveSerializer, 201: ReserveSerializer},
+        responses={200: ReserveSerializer, 201: ReserveSerializer, 403: oa.OBJ, 409: oa.OBJ},
     )
     @action(detail=True, methods=['post'], url_path='ajouter-reserve',
             permission_classes=[IsResponsableOrAdmin])
@@ -1769,11 +1763,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 data['replayed'] = True
                 return Response(data, status=status.HTTP_200_OK)
         from authentication.models import CustomUser
-        from apps.records.models import Attachment
         assignee = CustomUser.objects.filter(
             id=corps.get('assignee'), company=company).first()
-        photo = Attachment.objects.filter(
-            id=corps.get('photo'), company=company).first()
+        photo = intervention_liens.photo_de_la_reserve(interv, corps.get('photo'), request.user)
         memo = interv.voice_memos.filter(id=corps.get('memo')).first()
         from django.db import IntegrityError, transaction
         try:
@@ -1863,29 +1855,21 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         return Response(ReverificationMesureSerializer(qs, many=True).data)
 
     @oa.extend_schema(
-        request=oa.body('ModifierReserveRequete', reserve=oa.i(True), description=oa.s(), assignee=oa.i(null=True)),
-        responses=ReserveSerializer,
+        request=oa.body(
+            'ModifierReserveInterventionRequete',
+            reserve=oa.i(True), description=oa.s(), assignee=oa.i(null=True)),
+        responses={200: ReserveSerializer, 409: oa.OBJ},
     )
     @action(detail=True, methods=['post'], url_path='modifier-reserve',
             permission_classes=[IsResponsableOrAdmin])
     def modifier_reserve(self, request, pk=None):
         """F16 — édite une réserve (description, assignee). Corps : reserve, ..."""
         interv = self.get_object()
-        reserve = intervention_liens.reserve_en_vigueur(interv, request.data.get('reserve'), 'modification')
+        reserve = interv.reserves.filter(id=oa.id_ou_none(request.data.get('reserve'))).first()
         if reserve is None:
             return Response({'detail': 'Réserve inconnue.'},
                             status=oa.statut_inconnu(request.data.get('reserve')))
-        fields = []
-        if 'description' in request.data:
-            reserve.description = intervention_liens.description_ecrite(reserve, request)
-            fields.append('description')
-        if 'assignee' in request.data:
-            from authentication.models import CustomUser
-            reserve.assignee = CustomUser.objects.filter(
-                id=oa.id_ou_none(request.data.get('assignee')), company=interv.company).first()
-            fields.append('assignee')
-        if fields:
-            reserve.save(update_fields=fields)
+        reserve = intervention_liens.modifier_la_reserve(reserve, interv, request)
         return Response(ReserveSerializer(
             reserve, context={'request': request}).data)
 
@@ -1909,9 +1893,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if statut == Reserve.Statut.RESOLUE:  # ACSV40 — une seule porte de levée (auteur, chatter, 409)
             lever_reserve_chantier(reserve, request.user, resolution=resolution)
         else:
-            reserve.statut, reserve.resolue_le = statut, None
-            reserve.resolution = intervention_liens.texte_garde(reserve, 'resolution', resolution, request)
-            reserve.save(update_fields=['statut', 'resolution', 'resolue_le'])
+            intervention_liens.rouvrir_la_reserve(reserve, interv, statut, resolution, request)
         return Response(ReserveSerializer(
             reserve, context={'request': request}).data)
 
@@ -2392,10 +2374,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         result = []
         # Techniciens assignés
         tech_ids = [k for k in by_tech if k != 'non_assigne']
-        if tech_ids:
-            techs = {u.id: u for u in User.objects.filter(id__in=tech_ids)}
-        else:
-            techs = {}
+        techs = {u.id: u for u in User.objects.filter(id__in=tech_ids)}  # vide : aucune requête
+        # ``ecritures`` par carte, comme la liste : une carte que la route refuserait ne se glisse pas.
+        ecritures = intervention_liens.ecritures_des_interventions(
+            [iv for intervs in by_tech.values() for iv in intervs], request.user)
         for tech_id, intervs in by_tech.items():
             if tech_id == 'non_assigne':
                 tech_data = {'id': None, 'nom': 'Non assigné'}
@@ -2407,8 +2389,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 }
             result.append({
                 'technicien': tech_data,
-                'interventions': InterventionSerializer(
-                    intervs, many=True, context={'request': request}).data,
+                'interventions': [{**ligne, 'ecritures': ecritures[ligne['id']]} for ligne in InterventionSerializer(
+                    intervs, many=True, context={'request': request}).data],
             })
         # Trier : techniciens assignés d'abord (par nom), puis non assigné
         result.sort(key=lambda x: (x['technicien']['id'] is None,
@@ -2471,10 +2453,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         ordonnées géographiquement (plus proche voisin depuis le dépôt /
         position actuelle). Chaque arrêt inclut un lien « Itinéraire » Google Maps.
         Param optionnel : date (YYYY-MM-DD, défaut=aujourd'hui)."""
-        from django.utils.timezone import localdate
+        from core.dates import aujourd_hui_local
         company = request.user.company
         jour = str(date_ou_400(request.query_params.get('date'), 'date')
-                   or localdate())
+                   or aujourd_hui_local())
         from ..selectors_portee import interventions_de_la_personne
         qs = (interventions_de_la_personne(  # ACHT51 — hors annulées
             Intervention.objects.actives().filter(company=company, date_prevue=jour),

@@ -10,6 +10,7 @@ from datetime import timedelta
 
 from django.db import models
 from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -39,6 +40,7 @@ from .openapi import (
     CibleModelField, CibleQuerySerializer, ParsersParActionMixin,
     SourceApprobationField, cible_corps_ou_400, cible_requete_ou_400, paginee,
 )
+from .selectors import document_reserve_au_bureau, nom_lu
 from .serializers import (
     ActivitySerializer, ActivityTypeSerializer, AttachmentSerializer,
     ChatterActivitySerializer, CommentSerializer, FollowerSerializer,
@@ -284,6 +286,15 @@ def pieces_visibles(qs, user, garder=None):
             declarees |= models.Q(content_type__app_label=app_label, content_type__model=model)
         hors |= ~declarees
     return qs.exclude(hors & ~garder if garder is not None else hors)
+
+
+def sans_sons_reserves(qs, user):
+    """Pièces jointes sans le son des mémos réservés au bureau pour ``user``
+    (règle de ``installations``) : lue une fois pour toute la liste."""
+    from apps.installations.selectors_sons import cles_des_sons_reserves
+
+    cles = cles_des_sons_reserves(user)
+    return qs.exclude(file_key__in=cles) if cles else qs
 
 
 def sans_cibles_archivees(qs):
@@ -1195,7 +1206,19 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
             qs = qs.filter(content_type=ct, object_id=oid)
         else:
             qs = pieces_visibles(qs, self.request.user)
+        if self.action == 'list':
+            qs = sans_sons_reserves(qs, self.request.user)
         return qs
+
+    def get_object(self):
+        """Le son d'un mémo réservé au bureau pour ce compte : le 404 d'une
+        pièce inexistante, mot pour mot, quel que soit le geste (fiche,
+        téléchargement, phase, retouche, suppression)."""
+        from apps.installations.selectors_sons import piece_est_un_son_reserve
+        att = super().get_object()  # déjà borné à la société par get_queryset
+        if piece_est_un_son_reserve(att.pk, self.request.user):
+            get_object_or_404(Attachment.objects.none())
+        return att
 
     def create(self, request, *args, **kwargs):
         company = _company(request)
@@ -1226,7 +1249,7 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
         att = Attachment.objects.create(
             company=company, content_type=ct, object_id=oid,
             uploaded_by=request.user, phase=phase, **meta)
-        return Response(AttachmentSerializer(att).data,
+        return Response(AttachmentSerializer(att, context={'request': request}).data,
                         status=status.HTTP_201_CREATED)
 
     @extend_schema(request=_PHASE_CORPS, responses=AttachmentSerializer)
@@ -1249,7 +1272,7 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
                             status=status.HTTP_400_BAD_REQUEST)
         att.phase = phase
         att.save(update_fields=['phase'])
-        return Response(AttachmentSerializer(att).data)
+        return Response(AttachmentSerializer(att, context={'request': request}).data)
 
     @extend_schema(responses={(200, '*/*'): OpenApiTypes.BINARY})
     @action(detail=True, methods=['get'], url_path='download')
@@ -1257,14 +1280,21 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
         """B1 — relaie le fichier via Django (MÊME ORIGINE), authentifié par le
         cookie, au lieu d'une URL présignée pointant vers l'hôte interne MinIO
         (injoignable depuis le navigateur → icône fichier cassé). Sert en
-        ligne (inline) pour que PDF et images s'ouvrent dans le navigateur."""
-        att = self.get_object()  # déjà borné à la société par get_queryset
+        ligne (inline) pour que PDF et images s'ouvrent dans le navigateur.
+        Le son d'un mémo réservé au bureau pour ce compte : le 404 d'une pièce
+        inexistante."""
+        att = self.get_object()  # borné à la société, son réservé déjà refusé
+        # Même refus pour un document dont le NOM porte un montant réservé.
+        if document_reserve_au_bureau(att, request.user):
+            # Le refus même d'un numéro inconnu, mot pour mot.
+            get_object_or_404(Attachment.objects.none())
         data, err = fetch_attachment(att.file_key)
         if err:
             return Response({'detail': err}, status=status.HTTP_404_NOT_FOUND)
         resp = HttpResponse(
             data, content_type=att.mime or 'application/octet-stream')
-        safe_name = (att.filename or 'fichier').replace('"', '')
+        nom = nom_lu(att, request.user)
+        safe_name = (nom or 'fichier').replace('"', '')
         resp['Content-Disposition'] = f'inline; filename="{safe_name}"'
         resp['X-Content-Type-Options'] = 'nosniff'
         return resp
@@ -1500,6 +1530,7 @@ def attachments_all(request):
         request.user
     ).order_by('-created_at', '-id')
     qs = pieces_visibles(qs, request.user)  # APFS21 — même filtre que la liste
+    qs = sans_sons_reserves(qs, request.user)
 
     p = request.query_params
     # Un octet NUL dans un filtre texte fait lever ValueError côté base (500) :
@@ -1547,7 +1578,7 @@ def attachments_all(request):
     paginator = PageNumberPagination()
     paginator.page_size = 50
     page = paginator.paginate_queryset(qs, request)
-    ser = AttachmentSerializer(page, many=True)
+    ser = AttachmentSerializer(page, many=True, context={'request': request})
     return paginator.get_paginated_response(ser.data)
 
 
@@ -1563,6 +1594,7 @@ def attachments_count(request):
         ct, _ = resolve_target(model, oid, _company(request), user=request.user)
     except ValueError:
         return Response({'count': 0})
-    n = _scoped(Attachment.objects.all(), request.user).filter(
-        content_type=ct, object_id=oid).count()
+    n = sans_sons_reserves(
+        _scoped(Attachment.objects.all(), request.user), request.user,
+    ).filter(content_type=ct, object_id=oid).count()
     return Response({'count': n})

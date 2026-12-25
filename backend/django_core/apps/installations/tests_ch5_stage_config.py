@@ -43,7 +43,7 @@ def auth(user):
 
 def make_directeur(company):
     """Compte Directeur : rôle système « Directeur » (porte le signal
-    `journal_activite_voir`)."""
+    `passe_outre_directeur`)."""
     from apps.roles.models import Role
     from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
     role = Role.objects.create(
@@ -92,6 +92,20 @@ class StageConfigRoleGateTests(TestCase):
         rows2 = r2.data['results'] if isinstance(r2.data, dict) else r2.data
         self.assertEqual(len(rows2), 10)  # cycle PV international amorcé
 
+    def test_administrateur_avec_le_journal_refuse(self):
+        """APOD10 — « Voir le journal » ne fait plus le Directeur : un
+        Administrateur qui le porte ne configure pas les étapes."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import ADMIN_PERMISSIONS
+        role = Role.objects.create(
+            company=self.company, nom='Administrateur', est_systeme=True,
+            permissions=[*ADMIN_PERMISSIONS, 'journal_activite_voir'])
+        admin = User.objects.create_user(
+            username=f'ch5-adm-{next(_seq)}', password='x', company=self.company, role=role)
+        r = auth(admin).post(f'{BASE}/amorcer/', {}, format='json')
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertFalse(StageModele.objects.filter(company=self.company).exists())
+
     def test_directeur_ajoute_une_etape(self):
         api = auth(self.directeur)
         api.post(f'{BASE}/amorcer/', {}, format='json')  # AUD313 — amorce
@@ -128,6 +142,31 @@ class StageConfigRoleGateTests(TestCase):
         r2 = api.post(f'{BASE}/', {
             'cle': 'x', 'libelle': 'X', 'ordre': 1}, format='json')
         self.assertEqual(r2.status_code, 403)
+
+    def test_la_regle_directeur_est_celle_de_passe_outre(self):
+        # APOD10 — plus aucune copie de « qui est Directeur » côté chantier :
+        # la garde de configuration et le service lisent
+        # `core.passe_outre.est_directeur`. Dès que cette règle dit non (ce que
+        # fera APOD1 pour un Administrateur qui ne porte que « Voir le
+        # journal »), l'écriture est refusée et rien n'est écrit.
+        from unittest import mock
+
+        from core import passe_outre
+        from apps.installations import services
+        self.assertIs(services.est_directeur, passe_outre.est_directeur)
+        api = auth(self.directeur)
+        with mock.patch('core.passe_outre.est_directeur',
+                        return_value=False) as regle:
+            r = api.post(f'{BASE}/', {
+                'cle': 'x', 'libelle': 'X', 'ordre': 1}, format='json')
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertIn('Configuration réservée au Directeur.', str(r.data))
+        self.assertTrue(regle.called)
+        self.assertFalse(StageModele.objects.filter(
+            company=self.company, cle='x').exists())
+        r2 = api.post(f'{BASE}/', {
+            'cle': 'x', 'libelle': 'X', 'ordre': 1}, format='json')
+        self.assertEqual(r2.status_code, 201, r2.data)
 
     def test_etape_protegee_ne_se_supprime_pas(self):
         api = auth(self.directeur)

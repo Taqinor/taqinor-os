@@ -23,7 +23,12 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from django.utils import timezone
 
+from . import ecarts_vente as E
+from . import etapes_paiement as EP
 from . import faits_chantier as F
+from . import identite_client as IC
+from . import modele_livraison as ML
+from . import piece_vente as PV
 from . import types as T
 # Les textes personnalisés (gabarits, alignement, validation) vivent dans
 # ``gabarits`` : services, sélecteurs et tests les importent de là.
@@ -279,6 +284,12 @@ class Lecture:
             return _composants(self.chantier)
         return self._une_fois('composants', lire)
 
+    def puissance(self):
+        """``(kwc, à renseigner)`` : la puissance VENDUE, jamais la taille
+        souhaitée du prospect."""
+        from apps.documents.puissance_acte import puissance_de_l_acte
+        return self._une_fois('puissance', lambda: puissance_de_l_acte(self.chantier))
+
     def garanties_vente(self, langue):
         def lire():
             from apps.ventes.utils.garanties import garanties_de_la_vente
@@ -310,8 +321,8 @@ class Lecture:
             'montant': _s(p['montant']),
             '_key': (libelles.get(p['facture_id']) or ('', ''))[1],
         } for p in paiements_des_factures([f.pk for f in factures])]
-        tranches = tranches_convenues(plan['tranches'],
-                                      plan['prix_convenu_ttc'])
+        tranches = EP.poser_montants_factures(tranches_convenues(
+            plan['tranches'], plan['prix_convenu_ttc']), plan)
         paye = _q(solde['paye'])
         return {
             'prix_ttc': _q(plan['prix_convenu_ttc']),
@@ -337,7 +348,10 @@ def tranches_convenues(tranches_plan, prix):
     une facture d'acompte de 33 024 DH pour 33 120 DH convenus laissait
     « Acompte 96,00 DH · 0,1 % » dans tous les actes) ni ``cible_cumul_ttc``
     (le TTC déjà facturé s'y substitue au convenu : une facture d'acompte
-    d'un autre montant ou un acompte réglé déplaçait toutes les tranches)."""
+    d'un autre montant ou un acompte réglé déplaçait toutes les tranches).
+    Le montant facturé d'une tranche se pose ensuite :
+    ``etapes_paiement.poser_montants_factures``.
+    ``couverte`` : une facture porte déjà la tranche (D-ACTR-14)."""
     from apps.ventes.utils.echeancier import UNITE_MONTANT
     prix = max(ZERO, _q(prix or ZERO))
     sortie, cumul = [], ZERO
@@ -356,6 +370,8 @@ def tranches_convenues(tranches_plan, prix):
             'cle': t['cle'], 'key': t['key'], 'libelle': t['libelle'],
             'montant': montant, 'cible': cumul,
             'pourcentage': _q(montant / prix * 100) if prix > 0 else ZERO,
+            'couverte': t.get('statut') in ('brouillon', 'emise'),
+            'payeur': t.get('payeur'),
         })
     return sortie
 
@@ -420,7 +436,13 @@ def titre_acte(type_acte, variante, vente):
     if not vente or not vente['tranches'] or not vente['prix_ttc']:
         return T.TITRE_TRANCHE_REGLEE_SANS_DEVIS
     i = index_livraison(vente['tranches'])
-    part = vente['tranches'][i]['cible'] / vente['prix_ttc'] * 100
+    cible = vente['tranches'][i]['cible']
+    if EP.cible_client(vente['tranches'], i) <= 0:
+        # Rien n'est dû par le Client : le titre dit le payé, s'il y en a.
+        cible = vente['paye']
+        if cible <= 0:
+            return T.TITRE_RESTE_A_REGLER
+    part = cible / vente['prix_ttc'] * 100
     return T.TITRE_TRANCHE_REGLEE.format(pourcentage=C.pourcent(part))
 
 
@@ -433,6 +455,8 @@ def _horizon(type_acte, tranches):
         return 0
     if type_acte == T.LIVRAISON:
         return index_livraison(tranches)
+    if type_acte == T.RECEPTION:
+        return EP.index_reception(tranches)
     return len(tranches) - 1
 
 
@@ -457,7 +481,8 @@ def situation(type_acte, variante, vente):
         ZERO, prix - paye - max(ZERO, restant))
     effectif = paye
     if variante == T.TRANCHE_REGLEE and tranches:
-        effectif = max(paye, tranches[index_livraison(tranches)]['cible'])
+        effectif = max(paye, EP.cible_client(
+            tranches, index_livraison(tranches)))
     horizon = _horizon(type_acte, tranches)
     # Date à laquelle le cumul ENREGISTRÉ a couvert chaque cible.
     cumul, datés = ZERO, []
@@ -471,7 +496,8 @@ def situation(type_acte, variante, vente):
     # (``AvoirsPursTests`` : le dû d'une étape = cible − payé, borné au
     # reste). Somme des restes = reste ; somme des « à régler » = exigible.
     reste = max(ZERO, prix - effectif - deduit)
-    restes = [max(ZERO, min(t['montant'], t['cible'] - effectif)) for t in tranches]
+    restes = [max(ZERO, min(t['montant'], t['cible'] - effectif))
+              for t in tranches]
     en_trop = sum(restes, ZERO) - reste
     for i in reversed(range(len(restes))):
         retire = min(restes[i], max(ZERO, en_trop))
@@ -485,8 +511,11 @@ def situation(type_acte, variante, vente):
         else:
             etats.append({'statut': 'exigible' if horizon is not None and i <= horizon else 'a_venir',
                           'regle_le': None, 'reste': restes[i]})
-    cible = tranches[horizon]['cible'] if tranches else prix
+    cible = prix if not tranches else (
+        ZERO if horizon is None else tranches[horizon]['cible'])
     exigible = du_a_l_etape({**vente, 'paye': effectif}, cible, reste)
+    if type_acte in (T.LIVRAISON, T.RECEPTION):
+        exigible = EP.part_reclamee(etats, tranches, exigible)
     # Ce qui restera après cette étape : le reste moins l'exigible (encadré
     # « reste à régler » = exigible + restera, toujours).
     restera = max(ZERO, reste - exigible)
@@ -593,9 +622,10 @@ def _bloc_systeme(chantier, lecture):
         f'{lg["quantite"]} × {lg["designation"]}' for lg in lignes[:3])
     batterie = any('batter' in (lg['designation'] or '').lower()
                    for lg in lignes)
-    kwc = chantier.puissance_installee_kwc
+    kwc, a_renseigner = lecture.puissance()
     return {
         'puissance_kwc': None if kwc is None else f'{_q(kwc):f}',
+        **({'puissance_a_renseigner': True} if a_renseigner else {}),
         'resume': resume,
         'avec_batterie': batterie,
         'lignes': lignes,
@@ -804,6 +834,8 @@ def _garanties_vente(lecture, langue):
             autre = loc[i] if i < len(loc) else {}
             designation = autre.get('designation') or designation
             detail = _DETAILS_AR.get(cle, '')
+            if autre.get('detail') and detail:
+                detail = f'{detail.rstrip(".")} ({autre["detail"]}).'
         mois = _duree_en_mois(g.get('duree'))
         sortie.append({
             'cle': cle, 'designation': designation, 'duree_mois': mois,
@@ -866,10 +898,11 @@ def _garanties_ar(defauts_ar, lignes_fr, traductions):
 
 
 def _dater_garanties(garanties, depart):
+    """La fin suit la durée : sans mois (ou sans réception), aucune date."""
     for g in garanties:
         mois = g.get('duree_mois')
         g['fin'] = (_iso(ajouter_mois(depart, mois))
-                    if depart and mois else g.get('fin') or None)
+                    if depart and mois else None)
     return garanties
 
 
@@ -883,9 +916,9 @@ def montants_du_texte(texte):
 
 
 def montants_figes(acte, lecture=None):
-    """Les textes personnalisés de l'acte (articles, quitus ; français et
-    arabe) IMPRIMÉS qui écrivent un montant en dirhams dans leur texte
-    LITTÉRAL : ``[(nom du texte, [montants])]``, vide sinon.
+    """Les textes personnalisés de l'acte (articles, quitus, réserves écrites
+    à la main sur le PV de réception ; français et arabe) IMPRIMÉS qui
+    écrivent un montant en dirhams dans leur texte LITTÉRAL : ``[(nom du texte, [montants])]``, vide sinon.
 
     Règle du filet (revue 1, S1 ; contre-vérification M2) : avec
     l'alignement, une valeur que l'utilisateur n'a pas touchée redevient son
@@ -900,12 +933,20 @@ def montants_figes(acte, lecture=None):
     sortie = []
     for langue in T.LANGUES:
         surcharges = _surcharges_texte(acte, langue)
+        suffixe = ' (traduction arabe)' if langue == 'ar' else ''
+        if acte.type == T.RECEPTION:
+            # La ligne d'une réserve du chantier perd son montant au rendu.
+            montants = [m for ligne in surcharges.get('reserves') or []
+                        if not F.ligne_du_systeme(ligne)
+                        for m in montants_du_texte(ligne)]
+            if montants:
+                sortie.append((f'La liste des réserves{suffixe}',
+                               list(dict.fromkeys(montants))))
         quitus = isinstance(surcharges.get('quitus'), list)
         if not isinstance(surcharges.get('articles'), list) and not quitus:
             continue
         contenu, _ctx, interne = _construire(acte, langue, lecture,
                                              interne=True)
-        suffixe = ' (traduction arabe)' if langue == 'ar' else ''
         textes = [(f'L\'article « {rendu["titre"]} »{suffixe}',
                    [a['src_titre']] + list(a['src']))
                   for a, rendu in zip(interne['articles'], contenu['articles'])
@@ -1151,6 +1192,8 @@ def _contexte(contenu, vente, langue, refs, lecture=None):
     ctx['contrat_du'] = (_CONTRAT_DU[langue].format(
         date=C.date_longue(date_contrat, langue=langue)) if date_contrat
         else '')
+    ctx.update(PV.reperes(refs[T.CONTRAT], date_contrat,
+                          chantier.get('devis_reference'), langue))
     accepte = C.date_longue(chantier.get('devis_accepte_le'), langue=langue)
     if langue == 'ar':
         ctx['devis_accepte_le'] = (f'، الذي قبله الزبون بتاريخ {accepte}'
@@ -1195,6 +1238,8 @@ def _contexte(contenu, vente, langue, refs, lecture=None):
             paiement.get('exigible_maintenant'), langue)
         ctx['exigible_lettres'] = _lettres(
             paiement.get('exigible_maintenant'), langue)
+        ctx.update((k, _montant(v, langue)) for k, v in
+                   EP.restes_de_reception(contenu, vente['tranches']).items())
         i = index_livraison(vente['tranches'])
         if echeancier:
             ctx['libelle_tranche_livraison'] = echeancier[i]['libelle']
@@ -1326,11 +1371,17 @@ def _finaliser(contenu):
         _completer_cles_garanties(contenu['garanties'])
         depart = ((contenu.get('reception') or {}).get('date')
                   if contenu['type'] == T.CLOTURE else None)
+        for g in contenu['garanties']:
+            if (g.get('duree_mois') or 0) > 0:
+                # Une seule durée par ligne : celle qui donne la date de fin.
+                g['duree_libelle'] = ''
         _dater_garanties(contenu['garanties'], depart)
     if 'delais' in contenu:
         contenu['delais'].pop('_resume', None)
         contenu['delais'].pop('_detail', None)
     contenu.pop('_garanties_du_contrat', None)
+    contenu['options'] = {k: v for k, v in contenu['options'].items()
+                          if not k.startswith('_')}
     return contenu
 
 
@@ -1385,7 +1436,7 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
             for t in T.TYPES}
     contenu = _contenu_vivant(acte, langue, lecture, vente, refs)
     modele_contrat = lecture.modele(T.CONTRAT) if avec_modele else None
-    modele = lecture.modele(acte.type) if avec_modele else None
+    modele = ML.lu(lecture.modele(acte.type) if avec_modele else None, acte.type)
     date_fixee = _appliquer_modeles_communs(contenu, acte, modele_contrat,
                                             modele)
     if acte.type != T.CONTRAT:
@@ -1550,7 +1601,7 @@ def contenu_de(acte, langue='fr', lecture=None):
     marqué ``brouillon: True`` (le PDF d'un brouillon porte « PROJET —
     document non émis » sur chaque page ; un acte émis ou signé jamais)."""
     if acte.statut != T.BROUILLON:
-        fige = acte.contenu_ar if langue == 'ar' else acte.contenu
+        fige = F.contenu_fige(acte, langue)
         if fige:
             return fige
     contenu = construire_contenu(acte, langue, lecture)
@@ -1759,23 +1810,28 @@ def garanties_portees_au_contrat(contrat, lignes, lecture=None):
 # ── Avertissements ──────────────────────────────────────────────────────────
 
 def avertissements(acte, contenu=None, lecture=None):
-    """Ce que l'écran doit dire avant l'émission (brouillon seulement) :
+    """Ce que l'écran doit dire avant l'émission (brouillon) :
     vente absente, paiements non enregistrés, date limite à préciser,
     montant écrit à la main, article personnalisé masqué par une option,
-    traduction arabe en retard sur le français."""
-    if acte.statut != T.BROUILLON:
-        return []
+    traduction arabe en retard sur le français. Un acte SIGNÉ que la vente
+    d'aujourd'hui dément demande un avenant ; un acte ÉMIS dit
+    l'étape du chantier et des paiements qui ne le suivent plus."""
     lecture = lecture or Lecture(acte.chantier)
+    if acte.statut == T.SIGNE:
+        return E.avertissements_signe(acte, lecture)
+    sortie = F.avertissements_etape(acte)
+    if acte.statut != T.BROUILLON:
+        return sortie + (E.avertissements_emis(acte, lecture)
+                         if acte.statut == T.EMIS else [])
     vente = lecture.vente()
     if vente is None:
-        return ["Ce chantier n'a pas de devis accepté : le prix et "
-                "l'échéancier sont à préciser."]
-    sortie = []
+        return sortie + ["Ce chantier n'a pas de devis accepté : le prix et "
+                         "l'échéancier sont à préciser."]
     tranches = vente['tranches']
     if acte.type == T.LIVRAISON and tranches:
         i = index_livraison(tranches)
-        cible = tranches[i]['cible']
-        if livraison_sans_etape(tranches):
+        cible = EP.cible_client(tranches, i)
+        if livraison_sans_etape(tranches) and cible > 0:
             sortie.append(
                 "Aucune étape de l'échéancier ne correspond à la commande ni "
                 "à la livraison : la somme due à la livraison est la seule "
@@ -1807,6 +1863,7 @@ def avertissements(acte, contenu=None, lecture=None):
     if not (acte.chantier.client_id):
         sortie.append("Ce chantier n'a pas de client : l'identité du Client "
                       "est à préciser.")
+    sortie += IC.avertissements(acte.chantier.client)
     figes = montants_figes(acte, lecture)
     if figes:
         sortie.append(message_montants_figes(figes))
@@ -1902,7 +1959,8 @@ def paiement_suppose(acte, vente):
     if (acte.type != T.LIVRAISON or acte.variante != T.TRANCHE_REGLEE
             or not vente or not vente['tranches']):
         return None
-    cible = vente['tranches'][index_livraison(vente['tranches'])]['cible']
+    cible = EP.cible_client(vente['tranches'],
+                            index_livraison(vente['tranches']))
     if vente['paye'] >= cible:
         return None
     return {'cible': cible, 'paye': vente['paye']}

@@ -266,8 +266,14 @@ class GardesPingTests(Base):
         """Décision du lot 3 des chantiers : après « Terminer la journée »
         (retour au dépôt), toute position postérieure est refusée en clair,
         rien n'est écrit ; un nouveau départ du dépôt rouvre le suivi."""
+        # Horloge figée à midi : juste après minuit, « il y a 10 minutes »
+        # serait la veille, et une journée finie hier ne bloque plus rien.
+        midi = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0)
+        horloge = mock.patch('django.utils.timezone.now', return_value=midi)
+        horloge.start()
+        self.addCleanup(horloge.stop)
         self.assertEqual(self.ping(DEDANS).status_code, 201)
-        fin = timezone.now() - timedelta(minutes=10)
+        fin = midi - timedelta(minutes=10)
         Intervention.objects.filter(pk=self.interv.pk).update(retour_depot_le=fin)
         for _ in range(3):
             resp = self.ping(DEDANS)

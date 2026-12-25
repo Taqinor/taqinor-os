@@ -69,6 +69,68 @@ class RejeuDroitsTour7Tests(TestCase):
         self.assertEqual(servi['Directeur'], CONTRAT['exemple']['tickets_sav'])
         self.assertNotIn('SECRET', json.dumps(servi).upper())
 
+    # ── lot 4 — le parc du chantier, sur le même modèle ──────────────────
+    def test_equipements_du_parc_comptes_pour_tous_et_refus_dit(self):
+        """ROUGE sans la correction : la clé était absente et l'écran disait
+        « Aucun équipement ». Mutants : ``nombre`` = ``visibles`` ; le rebut
+        compté ; l'autre société comptée ⇒ échec."""
+        from apps.sav.models import Equipement
+        from apps.stock.models import Produit
+        for nom in PROFILS:
+            self.assertEqual(self._fiche(nom)['equipements_parc'],
+                             CONTRAT['exemple_vide']['equipements_parc'], nom)
+        produit = Produit.objects.create(
+            company=self.company, nom='Onduleur', sku='T7-PARC', prix_vente=1)
+        ailleurs = Company.objects.create(slug='rejeu-t7-b', nom='Ailleurs')
+        for n, (societe, rebut) in enumerate((
+                (self.company, False), (self.company, False), (self.company, False),
+                (self.company, True), (ailleurs, False))):
+            Equipement.objects.create(
+                company=societe, produit=produit, installation=self.inst,
+                numero_serie=f'SECRET-{n}', mis_au_rebut=rebut,
+                created_by=self.comptes['Directeur'])
+        servi = {nom: self._fiche(nom)['equipements_parc'] for nom in PROFILS}
+        self.assertEqual(servi['Admin Ventes'], {
+            'nombre': 3, 'visibles': 0, 'code': 'droit_manquant',
+            'motif': '3 équipements — réservés au SAV'})
+        for nom in ('Directeur', 'Responsable', 'Technicien'):
+            self.assertEqual(servi[nom], CONTRAT['exemple']['equipements_parc'], nom)
+        self.assertNotIn('SECRET', json.dumps(servi).upper())
+
+    # ── Séries relevées : le même compte pour ceux qui les lisent ────────
+    def test_series_du_chantier_servies_a_chaque_profil(self):
+        """Le Technicien ne modifie pas la fiche mais lit le même compte que
+        le bureau, sans structure ni prestation. L'Admin Ventes n'a aucun code
+        du module (``lit_les_series``) : ``None``, jamais un zéro. Mutants :
+        servir le compte derrière le droit de modifier, ou à tous ⇒ échec."""
+        from apps.installations.models import ComponentSerial, Intervention
+        from apps.stock.models import Categorie, Produit
+        bom = []
+        for nom, genre, quantite in (('Panneau', 'panneau', 12), ('Onduleur', 'onduleur', 1),
+                                     ('Crochets', 'structure', 24), ('Mise en service', 'service', 1)):
+            produit = Produit.objects.create(
+                company=self.company, nom=nom, sku=f'T7-{genre}', prix_vente=100,
+                categorie=Categorie.objects.create(
+                    company=self.company, nom=nom, type_equipement=genre))
+            bom.append({'produit_id': produit.pk, 'designation': nom, 'quantite': quantite})
+        Installation.objects.filter(pk=self.inst.pk).update(bom=bom)
+        pose = Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            created_by=self.comptes['Directeur'])
+        for n in range(3):
+            ComponentSerial.objects.create(
+                company=self.company, intervention=pose, numero_serie=f'T7-{n}',
+                produit_id=bom[0]['produit_id'])
+        for nom in PROFILS:
+            servi = self._fiche(nom)['series_chantier']
+            if nom == 'Admin Ventes':
+                self.assertIsNone(servi)
+                continue
+            self.assertEqual((servi['nb_releves'], servi['nb_attendus']), (3, 13), nom)
+            self.assertEqual(
+                [(li['designation'], li['releve'], li['attendu']) for li in servi['lignes']],
+                [('Panneau', 3, 12), ('Onduleur', 0, 1)], nom)
+
     # ── P46-01 — l'opposition au contact, servie à tous les profils ───────
     def test_opposition_au_contact_servie_a_tous(self):
         """Mutant : lire l'opposition derrière un droit du CRM ⇒ échec."""
@@ -94,6 +156,24 @@ class RejeuDroitsTour7Tests(TestCase):
             self.assertIs(servi, nom != 'Admin Ventes', nom)
             self.assertEqual(r.status_code, 200 if servi else 403, (nom, r.data))
 
+    # ── P410-04 — « Lever » n'est offert qu'à qui la route l'accepte ──────
+    def test_droit_de_lever_egal_a_la_route_sur_la_fiche_et_la_reception(self):
+        """Mutant : servir ``True`` à tous, ou juger la lecture en cours ⇒ échec
+        pour l'Admin Ventes."""
+        from apps.installations.models import Reserve
+        for nom in PROFILS:
+            with self.subTest(profil=nom):
+                reserve = Reserve.objects.create(
+                    company=self.company, installation=self.inst, description=f'Trappe {nom}')
+                fiche = self._fiche(nom)['peut_lever_reserve']
+                self.assertIs(self._fiche(nom, 'reception/')['peut_lever_reserve'], fiche)
+                self.assertIs(fiche, nom != 'Admin Ventes')
+                self.assertIs(self._fiche(nom)['peut_ajouter_reserve'], fiche)
+                api = APIClient()
+                api.force_authenticate(self.comptes[nom])
+                r = api.post(f'{BASE}{self.inst.pk}/reserves/{reserve.pk}/lever/', {}, format='json')
+                self.assertEqual(r.status_code, 200 if fiche else 403, r.data)
+
     # ── « Planifié » dit une seule fois au fil ────────────────────────────
     def test_passage_a_planifie_une_seule_ligne_au_fil(self):
         """Un geste, UNE ligne : au journal (``historique/``) comme au fil.
@@ -109,12 +189,12 @@ class RejeuDroitsTour7Tests(TestCase):
         lignes = [e for e in self._fiche('Directeur', 'fil/')['entrees']
                   if 'Planifié' in e['titre']]
         self.assertEqual([(e['genre'], e['detail']) for e in lignes],
-                         [('statut', 'Date de pose à fixer')])
+                         [('statut', 'Date à fixer')])
         historique = self._fiche('Directeur', 'historique/')
         dites = [a for a in historique
                  if 'Planifié' in f'{a["new_value"] or ""}{a["body"] or ""}']
         self.assertEqual([(a['kind'], a['body']) for a in dites],
-                         [('modification', 'Date de pose à fixer')])
+                         [('modification', 'Date à fixer')])
         # Ancien couple de lignes (changement nu, puis note du même geste).
         self.inst.activites.filter(field='statut').update(
             body=None, user=self.comptes['Directeur'])
@@ -124,6 +204,13 @@ class RejeuDroitsTour7Tests(TestCase):
             [(e['genre'], e['detail'])
              for e in self._fiche('Directeur', 'fil/')['entrees'] if 'Planifié' in e['titre']],
             [('statut', 'Date de pose à fixer')])
+        # La pose reçoit sa date : la précision, périmée, se tait ; le changement reste.
+        r = api.patch(f'{BASE}{self.inst.pk}/', {'date_pose_prevue': '2027-01-08'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(
+            [(e['genre'], e['detail'])
+             for e in self._fiche('Directeur', 'fil/')['entrees'] if 'Planifié' in e['titre']],
+            [('statut', None)])
         # Une note seule, sans changement de statut du même geste, reste.
         self.inst.activites.filter(field='statut').delete()
         log_note(self.inst, self.comptes['Directeur'], f'{PASSAGE_A_PLANIFIE}seule')
@@ -186,7 +273,7 @@ class RejeuDroitsTour7Tests(TestCase):
         envoyer(custom_data={})  # la réponse n'est pas effaçable par ce champ
         self.assertEqual(lire()[:2], (True, 'Non concerné'))
         envoyer(dossier_statut='a_deposer')
-        self.assertEqual(lire()[:2], (False, 'Dossier requis non approuvé (À déposer).'))
+        self.assertEqual(lire()[:2], (False, 'à déposer'))
 
     def test_sans_numero_pas_d_appel_et_pas_de_motif(self):
         Client.objects.filter(pk=self.client_fiche.pk).update(telephone=None)

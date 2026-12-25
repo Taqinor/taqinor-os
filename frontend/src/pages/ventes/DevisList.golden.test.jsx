@@ -89,7 +89,7 @@ function renderList(devis = jeuDeDevis()) {
     devis,
     // ADRG11 — le Directeur livré porte `parametres_modifier` : le % de variante
     // reste modifiable dans la modale, comme avant le gating par code.
-    auth: { role: 'admin', role_nom: 'Directeur', permissions: ['ventes_valider', 'parametres_modifier'] },
+    auth: { role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir', 'prix_vente_voir', 'ventes_valider', 'parametres_modifier'] },
   })
 }
 

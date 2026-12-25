@@ -1,0 +1,96 @@
+{
+ "etape": "k21",
+ "taches": [
+  "ACTR7"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T17:06:28.115Z",
+ "gestes": [
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Quitus et certificat de garantie » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte cloture",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte cloture",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "CLO-202612-0030",
+    "version": 1
+   },
+   "ok": true
+  },
+  {
+   "quoi": "avant : quitus au portail",
+   "attendu": 2660,
+   "lu": {
+    "s": 200,
+    "clients": [
+     2660
+    ]
+   },
+   "ok": true
+  },
+  {
+   "quoi": "solde de 6 000 rejeté",
+   "attendu": 200,
+   "lu": {
+    "s": 200
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR7 : quitus retiré du portail",
+   "attendu": "client absent",
+   "lu": {
+    "s": 200,
+    "clients": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR7 : quitus « Brouillon »",
+   "attendu": "brouillon",
+   "lu": "brouillon",
+   "ok": true
+  },
+  {
+   "quoi": "historique",
+   "attendu": null,
+   "lu": [
+    {
+     "qui": "",
+     "quand": "2026-12-25T17:06:51.985956Z",
+     "texte": "CLO-202612-0030 (version 1) rouvert automatiquement : la vente n'est plus soldée, émis par Directeur le 25 décembre 2026."
+    }
+   ],
+   "ok": null
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k21-01-emission-quitus-dialogue.png",
+  "k21-02-emission-quitus-apres.png",
+  "k21-03-quitus-brouillon.png"
+ ],
+ "verdict": "PASS"
+}

@@ -124,10 +124,12 @@ export default function EtapesChantierSection() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle
-        title="Étapes du chantier (gates)"
-        subtitle="Le cycle de vie configurable des chantiers. Une étape bloquante ne se franchit que si ses éléments requis sont réunis et les points d'arrêt QHSE levés."
-      />
+      <div>
+        <SectionTitle label="Étapes du chantier" />
+        <p className="text-sm text-muted-foreground">
+          Le cycle de vie configurable des chantiers. Une étape bloquante ne se franchit que si ses éléments requis sont réunis et les points d&apos;arrêt QHSE levés.
+        </p>
+      </div>
 
       {!canEdit && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">

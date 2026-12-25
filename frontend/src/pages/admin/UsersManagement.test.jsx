@@ -15,16 +15,17 @@ import userEvent from '@testing-library/user-event'
 // ── Mocks réseau : l'API axios + l'API rôles (aucun appel réel) ──
 // `vi.hoisted` : les définitions sont remontées avec les `vi.mock`, donc les
 // fabriques peuvent y accéder sans erreur d'initialisation.
-const { apiMock, rolesApiMock } = vi.hoisted(() => ({
+const { apiMock, rolesApiMock, compteMock } = vi.hoisted(() => ({
   apiMock: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
   rolesApiMock: { getRoles: vi.fn(), getPostes: vi.fn() },
+  compteMock: { actuel: {} },
 }))
 vi.mock('../../api/axios', () => ({ default: apiMock }))
 vi.mock('../../api/rolesApi', () => ({ default: rolesApiMock }))
 
 // useSelector → username courant (sert à masquer la suppression de soi-même).
 vi.mock('react-redux', () => ({
-  useSelector: (sel) => sel({ auth: { user: { username: 'demo_admin' } } }),
+  useSelector: (sel) => sel({ auth: { user: { username: 'demo_admin' }, ...compteMock.actuel } }),
 }))
 
 // jsdom n'implémente ni ResizeObserver (utilisé par Radix Dialog/Sheet) ni
@@ -225,6 +226,31 @@ describe('UsersManagement — DataTable (J145)', () => {
     await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/users/', expect.objectContaining({
       username: 'nouvelle', fonction: 20, role: 1,
     })))
+  })
+
+  // D-CHL5-71 — le rôle du Directeur ne se donne que par un Directeur.
+  it.each([
+    ['Administrateur', ['roles_gerer'], true],
+    ['Directeur', ['roles_gerer', 'passe_outre_directeur'], false],
+  ])('%s : le rôle « Directeur » est grisé = %s', async (roleNom, permissions, grise) => {
+    compteMock.actuel = { role: 'admin', role_nom: roleNom, permissions }
+    rolesApiMock.getRoles.mockResolvedValue({ data: [...ROLES,
+      { id: 3, nom: 'Directeur', est_systeme: true, permissions: ['roles_gerer', 'passe_outre_directeur'] }] })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findAllByText('sami')
+    await user.click(screen.getByRole('button', { name: '+ Nouvel utilisateur' }))
+    const form = screen.getByRole('button', { name: 'Créer' }).closest('form')
+    await user.click(within(form).getByRole('combobox', { name: /^Rôle/ }))
+    const option = await screen.findByRole('option', { name: /^Directeur/ })
+    if (grise) {
+      expect(option).toHaveAttribute('aria-disabled', 'true')
+      expect(option).toHaveTextContent('donné par un Directeur seulement')
+    } else {
+      expect(option).not.toHaveAttribute('aria-disabled')
+      expect(option).toHaveTextContent(/^Directeur \(Système\)$/)
+    }
+    compteMock.actuel = {}
   })
 
   // VX104 — le superviseur se règle dès la création (mêmes options que

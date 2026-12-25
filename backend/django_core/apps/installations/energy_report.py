@@ -21,6 +21,8 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from html import escape
 
+from core.dates import aujourd_hui_local
+
 # ── Hypothèses PAR DÉFAUT (toutes surchargeables, toutes « estimations ») ─────
 # Rendement spécifique marocain typique (irradiation + pertes système) : on
 # retient une valeur centrale prudente dans la fourchette 1500–1700.
@@ -321,7 +323,7 @@ def _logo_html(ctx):
 
 def build_energy_report_html(ctx, system, client, est, period):
     """HTML auto-suffisant du rapport de production estimée (une page)."""
-    today = _fr_date(date.today())
+    today = _fr_date(aujourd_hui_local())
 
     # En-tête société.
     meta_lines = []

@@ -24,7 +24,7 @@ const DEFAULTS = {
 export function ConfirmProvider({ children }) {
   const [open, setOpen] = useState(false)
   const [opts, setOpts] = useState(DEFAULTS)
-  // `motif: true` : champ obligatoire, la promesse rend alors `{motif}`.
+  // `motif: 'facultatif'` : un champ motif proposé, qui peut rester vide ; la promesse rend `{motif}`.
   const [motif, setMotif] = useState('')
   const idMotif = useId()
   // Conserve le resolver de la promesse en cours entre deux rendus.
@@ -78,8 +78,8 @@ export function ConfirmProvider({ children }) {
           </AlertDialogHeader>
           {opts.motif && (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={idMotif}>Motif (obligatoire)</Label>
-              <Textarea id={idMotif} rows={2} required value={motif} onChange={(e) => setMotif(e.target.value)} />
+              <Label htmlFor={idMotif}>Motif (facultatif)</Label>
+              <Textarea id={idMotif} rows={2} value={motif} onChange={(e) => setMotif(e.target.value)} />
             </div>
           )}
           <AlertDialogFooter>
@@ -94,7 +94,6 @@ export function ConfirmProvider({ children }) {
             )}
             <AlertDialogAction
               variant={opts.destructive ? 'destructive' : 'default'}
-              disabled={Boolean(opts.motif) && !motif.trim()}
               onClick={() => settle(opts.motif ? { motif: motif.trim() } : true)}
             >
               {opts.confirmLabel}

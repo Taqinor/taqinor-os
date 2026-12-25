@@ -1,0 +1,24 @@
+{
+ "etape": "c06",
+ "taches": [
+  "ACHT1968"
+ ],
+ "sha_servi": "6e13a39126",
+ "date": "2026-12-25T12:55:15.022Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_commercial",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "droit du parc de ce compte",
+   "attendu": "réponse lue (403 = profil retenu ; 200 = on passe au suivant)",
+   "lu": "HTTP 200",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [],
+ "notes": [],
+ "verdict": "PASS"
+}

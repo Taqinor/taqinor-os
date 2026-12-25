@@ -1,0 +1,92 @@
+{
+ "etape": "k09",
+ "taches": [
+  "ACTR34"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T17:00:53.218Z",
+ "gestes": [
+  {
+   "quoi": "déjà émis, non rejoué",
+   "attendu": null,
+   "lu": "CTR-202612-0016",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Régénérer l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Régénérer l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte régénéré",
+   "attendu": "statut emis, version 5 dépassée",
+   "lu": {
+    "statut": "emis",
+    "version": 6
+   },
+   "ok": true
+  },
+  {
+   "quoi": "bouton prêt : signer dans l’onglet périmé",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE signer dans l’onglet périmé",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "ACTR34 : refus",
+   "attendu": "409, version envoyée = ancienne (5)",
+   "lu": {
+    "code": 409,
+    "version": 5
+   },
+   "ok": true
+  },
+  {
+   "quoi": "message lu dans l’onglet A",
+   "attendu": null,
+   "lu": "Ce document a été mis à jour depuis votre lecture : rechargez la page, relisez-le, puis signez. | Ce document a été mis à jour depuis votre lecture : rechargez la page, relisez-le, puis signez. | Ce document a été mis à jour depuis votre lecture : rechargez la page, relisez-le, puis signez.",
+   "ok": null
+  },
+  {
+   "quoi": "l’acte reste émis",
+   "attendu": "emis",
+   "lu": {
+    "statut": "emis",
+    "version": 6
+   },
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 POST /api/django/documents/actes/51/signer/"
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "k09-01-onglet-A-dialogue.png",
+  "k09-02-onglet-B-regenere.png",
+  "k09-03-onglet-A-refus.png"
+ ],
+ "verdict": "PASS"
+}

@@ -207,7 +207,8 @@ def _activity_summary(act, user=None):
     ``user`` le lit (montants réservés au bureau)."""
     kind = getattr(act, 'kind', '')
     if kind == 'note':
-        return (sans_montant(act.body, user, act, 'body') or 'Note').strip()
+        from apps.installations.activity import corps_lu
+        return (sans_montant(corps_lu(act, user), user, act, 'body') or 'Note').strip()
     if kind == 'creation':
         return 'Création'
     return _field_change(

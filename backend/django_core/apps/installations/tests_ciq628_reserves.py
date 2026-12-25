@@ -3,6 +3,7 @@
 """
 import json
 from pathlib import Path
+from unittest import mock
 
 from django.test import TestCase
 
@@ -171,6 +172,13 @@ class ReservesChantierTests(TestCase):
         self.assertFalse(Reserve.objects.filter(installation=self.inst).exists())
         r = self._ajouter(bloquante=False, origine='reception')
         self.assertEqual(r.status_code, 201, r.data)
+        # Le Directeur n'est jamais dans une impasse : son passe-outre crée.
+        from core import passe_outre
+        with mock.patch.object(passe_outre, 'accorde', return_value=True), \
+                mock.patch.object(passe_outre, 'tracer') as tracer:
+            r = self._ajouter(bloquante=True, origine='reception')
+        self.assertEqual((r.status_code, r.data['bloquante']), (201, True))
+        tracer.assert_called_once()
 
     def test_company_jamais_prise_du_corps(self):
         autre = make_company()

@@ -1,0 +1,54 @@
+{
+ "etape": "c23",
+ "taches": [
+  "APOD14",
+  "APOD21",
+  "APOD22"
+ ],
+ "sha_servi": "ac6e6096bd",
+ "date": "2026-12-25T18:09:20.066Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "client B présent",
+   "attendu": "ZC Actes B — test",
+   "lu": "ZC Actes B — test",
+   "ok": true
+  },
+  {
+   "quoi": "« ZC Actes — test » : le passage va au bout",
+   "attendu": "aucune exception",
+   "lu": "préparation refusée : réception définitive prononcée (HTTP 409) {\"detail\":\"Réception définitive impossible : la réception provisoire n'est pas prononcée.\"}",
+   "ok": false
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c23-….png",
+  "c23-….png"
+ ],
+ "notes": [
+  "passe-outre hors écran : GESTE joué : contrat émis → HTTP 200",
+  "passe-outre hors écran : GESTE joué : contrat signé sur place → HTTP 200",
+  "passe-outre hors écran : GESTE joué : réception et bon de livraison signés → HTTP 200",
+  "passe-outre hors écran : GESTE joué : réception définitive prononcée → HTTP 409 {\"detail\":\"Réception définitive impossible : la réception provisoire n'est pas prononcée.\"}"
+ ],
+ "verdict": "FAIL",
+ "clients": {
+  "A": {
+   "id": 2679,
+   "nom": "ZC Actes — test"
+  },
+  "B": {
+   "id": 2680,
+   "nom": "ZC Actes B — test"
+  },
+  "regle": "reemission"
+ },
+ "contrat_depart": {
+  "statut": "brouillon"
+ }
+}

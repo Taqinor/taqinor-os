@@ -257,7 +257,7 @@ describe('ADRG12 — % de variante réglé par le droit parametres_modifier', ()
 
   it('un compte qui porte parametres_modifier modifie et enregistre', async () => {
     ventesApi.setVarianteConfig.mockClear()
-    rendreAvec({ role: 'responsable', role_nom: 'Commercial responsable', permissions: ['parametres_modifier'] })
+    rendreAvec({ role: 'responsable', role_nom: 'Commercial responsable', permissions: ['ventes_voir', 'prix_vente_voir', 'parametres_modifier'] })
     const champ = await screen.findByLabelText('% de variation par défaut des variantes')
     await waitFor(() => expect(champ).toHaveValue(20))
     expect(champ).not.toHaveAttribute('readonly')

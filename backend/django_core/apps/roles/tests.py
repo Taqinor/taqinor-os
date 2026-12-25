@@ -13,8 +13,9 @@ Couvre :
 """
 import json
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -22,7 +23,9 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.parametres.models import SettingsAuditLog
 from apps.roles.models import Role
-from apps.roles.permissions_registre import ALL_PERMISSIONS
+from apps.roles.permissions_registre import (
+    ADMIN_PERMISSIONS, ALL_PERMISSIONS, DIRECTEUR_PERMISSIONS,
+)
 
 User = get_user_model()
 
@@ -1765,3 +1768,116 @@ class DAcal152PrixVenteVoirTests(TestCase):
         self.assertTrue(u_avec.can_view_sale_prices)
         self.assertFalse(u_sans.can_view_sale_prices)
         self.assertTrue(u_legacy.can_view_sale_prices)  # repli historique (aucun rôle fin)
+
+
+class Apod1PasseOutreDirecteurTests(TestCase):
+    """APOD1 / D-APOD-1 — ``passe_outre_directeur`` : le Directeur seul le
+    porte, l'octroie et le retire ; ``0017_apod1_passe_outre_directeur`` le
+    donne au Directeur de chaque société déjà en base."""
+
+    CODE = 'passe_outre_directeur'
+    REFUS = 'Seul le Directeur octroie le passe-outre.'
+
+    def setUp(self):
+        self.societe = Company.objects.create(nom='APOD1', slug='apod1')
+        call_command('init_roles', verbosity=0)
+        self.perso = Role.objects.create(
+            company=self.societe, nom='Chef', permissions=['crm_voir'])
+        self.apis = {nom: self._api(nom) for nom in ('Directeur', 'Administrateur')}
+
+    def _api(self, nom):
+        user = User.objects.create_user(
+            username=f'apod1-{nom.lower()}', password='x', company=self.societe,
+            role=Role.objects.get(company=self.societe, nom=nom))
+        api = APIClient()
+        api.force_authenticate(user)
+        return api
+
+    def _patch(self, nom, permissions):
+        return self.apis[nom].patch(
+            f'/api/django/roles/{self.perso.pk}/', {'permissions': permissions}, format='json')
+
+    def test_seul_le_directeur_octroie_et_retire(self):
+        avec = ['crm_voir', self.CODE]
+        r = self._patch('Administrateur', avec)
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn(self.REFUS, r.content.decode())
+        r = self.apis['Administrateur'].post(
+            '/api/django/roles/', {'nom': 'Neuf', 'permissions': avec}, format='json')
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertFalse(Role.objects.filter(company=self.societe, nom='Neuf').exists())
+        self.assertEqual(self._patch('Directeur', avec).status_code, 200)
+        r = self._patch('Administrateur', ['crm_voir'])
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn(self.REFUS, r.content.decode())
+        # Changer autre chose en gardant le code reste permis.
+        self.assertEqual(self._patch('Administrateur', ['crm_voir', 'stock_voir', self.CODE])
+                         .status_code, 200)
+        self.assertEqual(self._patch('Directeur', ['crm_voir']).status_code, 200)
+
+    def _migration(self):
+        import importlib
+        return importlib.import_module(
+            'apps.roles.migrations.0017_apod1_passe_outre_directeur')
+
+    def test_migration_aucun_directeur_bloque(self):
+        from core import passe_outre
+        from django.apps import apps as django_apps
+
+        # L'état d'avant : aucun rôle ne porte le code ; une seconde société
+        # dont la ligne « Directeur » n'est pas marquée système.
+        ancien = [c for c in DIRECTEUR_PERMISSIONS if c != self.CODE]
+        Role.objects.filter(nom='Directeur').update(permissions=ancien)
+        autre = Company.objects.create(nom='APOD1 b', slug='apod1-b')
+        derive = Role.objects.create(
+            company=autre, nom='Directeur', est_systeme=False, permissions=ancien)
+        Role.objects.filter(pk=self.perso.pk).update(permissions=['journal_activite_voir'])
+        directeurs = [
+            User.objects.get(username='apod1-directeur'),
+            User.objects.create_user(username='apod1-b', password='x', company=autre, role=derive)]
+        for user in directeurs:
+            self.assertFalse(passe_outre.est_directeur(user))
+        mig = self._migration()
+        for _ in range(2):  # idempotente
+            mig.ajouter(django_apps, None)
+        self.assertEqual(
+            sorted(Role.objects.filter(nom='Directeur', permissions__contains=[self.CODE])
+                   .values_list('company_id', flat=True)),
+            sorted([self.societe.pk, autre.pk]))
+        for role in Role.objects.exclude(nom='Directeur'):
+            self.assertNotIn(self.CODE, role.permissions or [], role.nom)
+        for user in directeurs:
+            user = User.objects.get(pk=user.pk)
+            self.assertTrue(passe_outre.est_directeur(user), user.username)
+            self.assertEqual(user.role.permissions, [*ancien, self.CODE])
+        mig.retirer(django_apps, None)
+        self.assertFalse(any(self.CODE in (r.permissions or []) for r in Role.objects.all()))
+
+
+class Apod1RegistreTests(SimpleTestCase):
+    CODE = 'passe_outre_directeur'
+
+    def test_le_directeur_seul_le_porte(self):
+        from apps.roles.permissions_registre import (
+            CANONICAL_SYSTEM_ROLES, CODES_NON_OCTROYABLES,
+        )
+        self.assertEqual(
+            [nom for nom, codes in CANONICAL_SYSTEM_ROLES if self.CODE in codes], ['Directeur'])
+        self.assertNotIn('Directeur', CODES_NON_OCTROYABLES[self.CODE])
+        self.assertIn('Administrateur', CODES_NON_OCTROYABLES[self.CODE])
+
+    def test_octroi_refuse(self):
+        from core import passe_outre
+
+        def compte(nom, codes):
+            role = Role(pk=1, nom=nom, permissions=list(codes))
+            return User(username=nom, role=role)
+        admin = compte('Administrateur', [*ADMIN_PERMISSIONS, 'journal_activite_voir'])
+        directeur = compte('Directeur', DIRECTEUR_PERMISSIONS)
+        for avant, apres, refuse in (
+                ([], [self.CODE], True), ([self.CODE], [], True), ([self.CODE], None, True),
+                ([self.CODE], [self.CODE, 'crm_voir'], False), (None, ['crm_voir'], False)):
+            with self.subTest(avant=avant, apres=apres):
+                self.assertIs(passe_outre.octroi_refuse(admin, avant, apres), refuse)
+                self.assertFalse(passe_outre.octroi_refuse(directeur, avant, apres))
+                self.assertFalse(passe_outre.octroi_refuse(None, avant, apres))

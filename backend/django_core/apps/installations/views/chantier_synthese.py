@@ -56,12 +56,17 @@ class NouvelleDonneeView(oa.JsonOnlyMixin, APIView):
     permission_classes = [IsResponsableOrAdmin, DroitDeLaGrille('installation_gerer'),
                           FicheReserveeAuBureau]
 
+    def get_queryset(self):
+        """Les chantiers où ce compte note une nouvelle ; Aujourd'hui y lit
+        aussi s'il offre le geste (``permissions.les_objets_ouverts``)."""
+        from ..selectors import scoper_chantiers
+        user = self.request.user
+        return scoper_chantiers(
+            Installation.objects.filter(company=user.company, annule=False), user)
+
     @oa.extend_schema(request=None, responses={201: oa.OBJ, 403: oa.OBJ, 404: oa.OBJ})
     def post(self, request, pk):
-        from ..selectors import scoper_chantiers
-        chantier = scoper_chantiers(
-            Installation.objects.filter(company=request.user.company, annule=False),
-            request.user).filter(pk=pk).first() if pk <= oa.ID_MAX else None
+        chantier = self.get_queryset().filter(pk=pk).first() if pk <= oa.ID_MAX else None
         if chantier is None:
             raise Http404
         trace = synthese_chantiers.noter_nouvelle_donnee(chantier, request.user)

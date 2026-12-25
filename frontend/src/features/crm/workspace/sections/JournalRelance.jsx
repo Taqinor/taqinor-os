@@ -29,6 +29,7 @@ import {
 } from 'lucide-react'
 import crmApi from '../../../../api/crmApi'
 import { Spinner } from '../../../../ui'
+import { fuseauMaroc } from '../../../../lib/dateLocale'
 
 // Icône + libellé par NATURE de ligne (les clés sont celles du serveur —
 // `selectors.JOURNAL_TYPES` — jamais un vocabulaire inventé ici).
@@ -56,7 +57,7 @@ function quandCourt(iso) {
   if (Number.isNaN(t)) return ''
   return new Intl.DateTimeFormat('fr-FR', {
     day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
-    timeZone: 'Africa/Casablanca',
+    timeZone: fuseauMaroc(t),
   }).format(t).replace(', ', ' à ')
 }
 

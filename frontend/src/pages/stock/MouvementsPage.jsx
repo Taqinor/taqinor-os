@@ -27,6 +27,8 @@ import { frenchError } from '../../lib/frenchError'
 import { creerSoumission } from '../../lib/soumission'
 import { AlerteErreurStock } from './BandeauxListeStock'
 import OptionsTypeMouvement from './OptionsTypeMouvement'
+import { fuseauMaroc, heureMaroc } from '../../lib/dateLocale'
+import { formatDate } from '../../lib/format'
 
 // ZSTK7 — options du regroupement pivot (« Vue groupée »).
 const AGREGATION_GROUP_BY = [
@@ -202,9 +204,9 @@ export default function MouvementsPage() {
       accessor: (m) => m.date,
       cell: (v) => (
         <span className="whitespace-nowrap">
-          {new Date(v).toLocaleDateString('fr-FR')}{' '}
+          {formatDate(v, { timeZone: fuseauMaroc(v) })}{' '}
           <span className="text-xs text-muted-foreground">
-            {new Date(v).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+            {heureMaroc(v)}
           </span>
         </span>
       ),
@@ -262,9 +264,9 @@ export default function MouvementsPage() {
       accessor: (t) => t.date,
       cell: (v) => (
         <span className="whitespace-nowrap">
-          {new Date(v).toLocaleDateString('fr-FR')}{' '}
+          {formatDate(v, { timeZone: fuseauMaroc(v) })}{' '}
           <span className="text-xs text-muted-foreground">
-            {new Date(v).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+            {heureMaroc(v)}
           </span>
         </span>
       ),

@@ -13,6 +13,9 @@ trie par date (récent d'abord par défaut) — le compte reflète le filtre.
 Export (L864) : ?export=xlsx renvoie la liste filtrée (type/référence/date) en
 .xlsx, scopé société, sans aucun prix d'achat / marge.
 """
+from datetime import datetime
+
+from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
@@ -22,6 +25,7 @@ from .services import borner_portee  # ALEC22 — portée du rôle
 from core.scoping import scope_client_queryset
 from apps.roles.permissions import DroitDeLaGrille  # ASEC50
 from apps.crm.models import Client
+from apps.documents.selectors import motif_du_refus
 from apps.ventes.models import Devis, Facture, Avoir, BonCommande
 from apps.installations.models import Installation
 from apps.records.xlsx import build_xlsx_response
@@ -79,12 +83,20 @@ def _apply_filters(docs, request):
     return docs
 
 
+def _date_lue(iso):
+    """« 24/12/2026 » : le jour au Maroc, le format de l'écran ; vide sans date."""
+    if not iso:
+        return ''
+    lu = datetime.fromisoformat(iso)
+    return (timezone.localtime(lu) if timezone.is_aware(lu) else lu).strftime('%d/%m/%Y')
+
+
 def _xlsx_export(docs, filename):
     """Export .xlsx de la liste (type/référence/date) — sans prix d'achat."""
     headers = ['Type', 'Référence', 'Date']
     rows = [
         [TYPE_LABELS.get(d['type'], d['label'] or d['type']),
-         d['reference'] or '', d['date'] or '']
+         d['reference'] or '', _date_lue(d['date'])]
         for d in docs
     ]
     return build_xlsx_response(
@@ -130,7 +142,10 @@ def _bon_commande_docs(bc_qs):
 
 
 def _chantier_post_sale_docs(installation):
-    """Documents post-vente d'un chantier (régénérés à la demande)."""
+    """Documents post-vente d'un chantier (régénérés à la demande) ; aucun tant
+    que la route du document le refuserait (pas installé, annulé)."""
+    if motif_du_refus(installation) is not None:
+        return []
     iid = installation.id
     ref = installation.reference
     dt = getattr(installation, 'date_creation', None)

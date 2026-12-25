@@ -6,7 +6,7 @@
 // `apps/crm/contract_samples/visite_terrain.json` (PACT10).
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { binaryOutbox } from '../../features/installations/offline/fieldOutbox'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
@@ -1498,6 +1498,48 @@ describe('VisiteWizardPage — AVIS58 (page Vérifier : signature visible, retou
     expect(ligne).not.toHaveTextContent('Nouveau texte tapé')
     expect(within(ligne).getByText(/Échec/)).toBeInTheDocument()
     expect(within(ligne).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+  })
+})
+
+describe('VisiteWizardPage — P-1 (retour terrain ignoré par le serveur)', () => {
+  const EXEMPLE = documentContrat('visites', 'visite_terrain').exemple
+  const LU = 'Portail bleu, forfait [montant réservé au bureau]'
+  const IGNORE = [{ champ: 'retour_terrain', motif: 'montant_reserve_au_bureau' }]
+  beforeEach(() => {
+    localStorage.clear()
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, retour_terrain: LU } })
+  })
+  const saisir = async (texte) => {
+    withProviders()
+    const champ = await screen.findByLabelText('Retour terrain')
+    fireEvent.change(champ, { target: { value: texte } })
+    fireEvent.blur(champ)
+    return champ
+  }
+
+  it('saisie ignorée : « Échec », jamais « Envoyé », et le texte tapé revient à la réouverture', async () => {
+    updateVisite.mockResolvedValue({ data: { ...EXEMPLE, retour_terrain: LU, champs_ignores: IGNORE } })
+    const champ = await saisir('Toit propre')
+    expect(await screen.findByText(/Retour terrain : Échec/)).toBeInTheDocument()
+    expect(screen.queryByText(/Retour terrain : Envoyé/)).not.toBeInTheDocument()
+    expect(champ).toHaveValue('Toit propre')
+    cleanup()
+    withProviders()
+    expect(await screen.findByLabelText('Retour terrain')).toHaveValue('Toit propre')
+  })
+
+  it('texte du bureau effacé : il revient dans le champ, sans « Envoyé »', async () => {
+    updateVisite.mockResolvedValue({ data: { ...EXEMPLE, retour_terrain: LU, champs_ignores: IGNORE } })
+    const champ = await saisir('')
+    await waitFor(() => expect(champ).toHaveValue(LU))
+    expect(screen.queryByText(/Retour terrain : Envoyé/)).not.toBeInTheDocument()
+  })
+
+  it('retour ajouté : « Envoyé », et le champ montre le texte enregistré', async () => {
+    updateVisite.mockResolvedValue({ data: { ...EXEMPLE, retour_terrain: `${LU}\nToit propre` } })
+    const champ = await saisir('Toit propre')
+    expect(await screen.findByText(/Retour terrain : Envoyé/)).toBeInTheDocument()
+    expect(champ).toHaveValue(`${LU}\nToit propre`)
   })
 })
 

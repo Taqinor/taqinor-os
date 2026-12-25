@@ -1,0 +1,38 @@
+{
+ "etape": "c06",
+ "taches": [
+  "ACHT1968"
+ ],
+ "sha_servi": "6e13a39126",
+ "date": "2026-12-25T12:55:21.371Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_adminventes",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "droit du parc de ce compte",
+   "attendu": "réponse lue (403 = profil retenu ; 200 = on passe au suivant)",
+   "lu": "HTTP 403",
+   "ok": true
+  },
+  {
+   "quoi": "« Sur le toit » 4 : la réserve est dite",
+   "attendu": "/réservés : votre profil ne permet pas de les lire/",
+   "lu": "ABSENT ; texte : Aller au contenu | TAQINOR Démo | ERP SOLAIRE | ADMIN VENTES | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | 38 | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si",
+   "ok": false
+  },
+  {
+   "quoi": "« Sur le toit » : jamais « aucun équipement »",
+   "attendu": "jamais /Aucun équipement enregistré/",
+   "lu": "absent",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c06-….png"
+ ],
+ "notes": [],
+ "verdict": "FAIL"
+}

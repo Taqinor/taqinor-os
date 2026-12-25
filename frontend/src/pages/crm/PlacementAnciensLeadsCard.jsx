@@ -8,6 +8,7 @@ import {
 import { useConfirmDialog, toast } from '../../ui/confirm'
 import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { TableauLignes } from '../../ui/TableauDefilant'
+import { fuseauMaroc } from '../../lib/dateLocale'
 
 /* ============================================================================
    MRY33 — Cockpit (rôles responsable/admin) : « Anciens leads à placer dans
@@ -58,7 +59,7 @@ function heureCasa(iso) {
   if (Number.isNaN(t)) return null
   return new Intl.DateTimeFormat('fr-FR', {
     day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
-    timeZone: 'Africa/Casablanca',
+    timeZone: fuseauMaroc(t),
   }).format(t)
 }
 

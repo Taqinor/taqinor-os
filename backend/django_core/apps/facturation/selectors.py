@@ -4,7 +4,7 @@ Point d'entrée des LECTURES cross-app du domaine Facturation (CLAUDE.md : les
 autres apps lisent ``facturation`` via ``apps.facturation.selectors`` ou par
 string-FK, jamais via ``apps.facturation.models``).
 
-Volontairement vide pour l'instant : les lectures cross-app existantes du solde
+Les lectures cross-app plus anciennes du solde
 facture passent par ``apps.ventes.services``/``selectors`` (shims transitoires
 ODX17). Ajouter ici une fonction de lecture fine dès qu'une autre app en aura
 besoin — jamais un import direct de ``apps.facturation.models`` depuis
@@ -33,3 +33,12 @@ def factures_avec_montant_du(qs):
     ``montant_du`` : le reste dû de N factures coûte le même nombre de
     requêtes que celui de 3 (jamais une requête par facture)."""
     return qs.prefetch_related(*RELATIONS_MONTANT_DU)
+
+
+def factures_non_annulees_des_devis(company, devis_ids):
+    """ACHT1983 — les factures CLIENT de ``company`` émises sur ces devis, les
+    annulées exclues (elles ne sont pas un revenu). Une requête, lue par le
+    résultat d'un programme de chantiers (``installations``)."""
+    from .models import Facture
+    return (Facture.objects.filter(devis_id__in=devis_ids, company=company)
+            .exclude(statut=Facture.Statut.ANNULEE))

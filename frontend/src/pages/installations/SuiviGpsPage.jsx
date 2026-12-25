@@ -9,16 +9,18 @@ import {
   Tabs, TabsList, TabsTrigger, TabsContent,
 } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
-import { formatDate } from '../../lib/format'
+import { dateHeureMaroc } from '../../lib/format'
+import { heureMaroc, todayLocalIso } from '../../lib/dateLocale'
 // VX186 — `MapView` (leaflet) en `lazy` : `escapeHtml` (fonction pure) reste
 // importée normalement pour construire les popups.
 import { escapeHtml } from '../../components/MapView'
 import installationsApi from '../../api/installationsApi'
 import fetchAllPages, { lireToutesLesPages } from '../../utils/fetchAllPages'
 import crmApi from '../../api/crmApi'
-import { useCanListAssignableUsers } from '../../hooks/useHasPermission'
+import { useCanLireInterventions, useCanListAssignableUsers, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { useFilteredList } from '../../features/installations/chargementListe'
 import ListShell from '../../features/installations/ListeEtat'
+import { nomDuCollegue } from '../../features/installations/fiche/interventions'
 
 /* ============================================================================
    WIR113 — Suivi GPS terrain (XFSM23). `/planification/suivi-gps`.
@@ -42,17 +44,45 @@ const MapView = lazy(() => import('../../components/MapView'))
 const MARKER_OK = '#16a34a'
 const MARKER_HORS = '#dc2626'
 
-function formatDateTime(value) {
-  if (!value) return '—'
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return formatDate(value)
-  return `${formatDate(value)} ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+/* Libellé d'une ligne dont le serveur ne sert pas le nom : un repli lisible, jamais le
+   numéro interne. Deux objets différents au même repli sont numérotés (1), (2) dans la
+   liste affichée ; le même objet garde le même libellé d'une ligne à l'autre. */
+function nommerSansNumero(lignes, { id, nom, repli }) {
+  const groupes = new Map()
+  for (const l of lignes) {
+    if (!nom(l)) groupes.set(repli(l), (groupes.get(repli(l)) ?? new Set()).add(id(l)))
+  }
+  return (l) => {
+    if (nom(l)) return nom(l)
+    const freres = [...(groupes.get(repli(l)) ?? [])].sort((a, b) => a - b)
+    return freres.length > 1 ? `${repli(l)} (${freres.indexOf(id(l)) + 1})` : repli(l)
+  }
 }
+const nommerTechniciens = (lignes) => nommerSansNumero(lignes, {
+  id: (l) => l.technicien, nom: (l) => l.technicien_nom, repli: () => nomDuCollegue(null),
+})
+const nommerChantiers = (lignes, { id, nom }) => nommerSansNumero(lignes, {
+  id, nom, repli: (c) => ['Chantier sans référence', c.client_nom, c.site_ville].filter(Boolean).join(' · '),
+})
 
 // ── Consentements ───────────────────────────────────────────────────────────
+/* D-CHL5-68 — la garde du serveur (`GpsConsentRecordViewSet`) : le palier responsable ou
+   administrateur ET un code du module Chantiers. Sans elle, rien n'est demandé. Un technicien
+   lit et donne le sien dans « Ma journée ». */
 function ConsentementsTab({ techniciens }) {
+  const palier = useIsAdminOrResponsable()
+  const litLeModule = useCanLireInterventions()
+  if (palier && litLeModule) return <ConsentementsListe techniciens={techniciens} />
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      Accords réservés aux responsables, aux administrateurs et au Directeur.
+    </p>
+  )
+}
+function ConsentementsListe({ techniciens }) {
   const { rows, loading, error, reload } = useFilteredList(installationsApi.getGpsConsentements)
   const [showCreate, setShowCreate] = useState(false)
+  const nomDe = nommerTechniciens(rows)
 
   const revoquer = async (id) => {
     const reason = window.prompt('Motif de la révocation (optionnel) :')
@@ -83,18 +113,18 @@ function ConsentementsTab({ techniciens }) {
           <div key={r.id}
             className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3"
             data-testid={`consentement-${r.id}`}>
-            <span className="font-medium text-sm">{r.technicien_nom || `#${r.technicien}`}</span>
+            <span className="font-medium text-sm">{nomDe(r)}</span>
             <Badge tone={r.is_active ? 'success' : 'neutral'}>
               {r.is_active ? 'Actif' : 'Révoqué'}
             </Badge>
             <span className="text-sm text-muted-foreground">
-              Recueilli le {formatDateTime(r.consent_recorded_at)}
+              Recueilli le {dateHeureMaroc(r.consent_recorded_at)}
             </span>
             {/* Revue chantier 26/10/2026 — l'accusé de réception de la notice
                 vient du TECHNICIEN lui-même (« Ma journée ») ; tant qu'il
                 manque, aucune position n'est relevée. */}
             {r.is_active && (r.accepte_le
-              ? <Badge tone="success">Accord donné le {formatDateTime(r.accepte_le)}</Badge>
+              ? <Badge tone="success">Accord donné le {dateHeureMaroc(r.accepte_le)}</Badge>
               : <Badge tone="warning">En attente d&apos;accord du technicien</Badge>)}
             <span className="text-sm text-muted-foreground">
               Notice {r.notice_version || 'v2'} · récépissé CNDP {r.recepisse_cndp || 'non encore déclaré'}
@@ -222,17 +252,12 @@ function ageRelatif(iso, maintenant) {
 function popupPosition(p, maintenant) {
   // ERR26 — échapper chaque valeur serveur avant de l'injecter dans le HTML.
   return '<div style="margin-top:4px;color:#475569;font-size:0.8rem">'
-    + `Relevé ${escapeHtml(formatDateTime(p.captured_at))}`
+    + `Relevé ${escapeHtml(dateHeureMaroc(p.captured_at))}`
     + (maintenant ? ` (${escapeHtml(ageRelatif(p.captured_at, maintenant))})` : '')
     + (p.distance_site_km != null
       ? `<br/>${escapeHtml(String(p.distance_site_km))} km du site` : '')
     + (p.hors_perimetre ? '<br/>Hors périmètre' : '')
     + '</div>'
-}
-
-function todayIso() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 function CarteLiveTab({ techniciens }) {
@@ -243,7 +268,7 @@ function CarteLiveTab({ techniciens }) {
   // `Date.now()` pendant le rendu).
   const [maintenant, setMaintenant] = useState(null)
   const [technicien, setTechnicien] = useState('')
-  const [jour, setJour] = useState(todayIso)
+  const [jour, setJour] = useState(todayLocalIso)
   const [trace, setTrace] = useState([])
 
   // Rafraîchissement silencieux : la carte n'est jamais démontée entre deux
@@ -285,6 +310,7 @@ function CarteLiveTab({ techniciens }) {
 
   const located = useMemo(
     () => rows.filter((p) => p.lat != null && p.lng != null), [rows])
+  const nomDe = useMemo(() => nommerTechniciens(located), [located])
   const traceAffichee = useMemo(() => (technicien ? trace : []), [technicien, trace])
 
   const markers = useMemo(() => {
@@ -292,7 +318,7 @@ function CarteLiveTab({ techniciens }) {
       id: p.id,
       lat: Number(p.lat),
       lng: Number(p.lng),
-      label: `${p.technicien_nom || `#${p.technicien}`} · ${ageRelatif(p.captured_at, maintenant)}`,
+      label: `${nomDe(p)} · ${ageRelatif(p.captured_at, maintenant)}`,
       color: p.hors_perimetre ? MARKER_HORS : MARKER_OK,
       popupHtml: popupPosition(p, maintenant),
     }))
@@ -301,13 +327,13 @@ function CarteLiveTab({ techniciens }) {
     const dernier = traceAffichee[traceAffichee.length - 1]
     return live.concat([
       { id: `debut-${premier.id}`, lat: Number(premier.lat), lng: Number(premier.lng),
-        label: `Début ${formatDateTime(premier.captured_at)}`, color: '#2563eb',
+        label: `Début ${dateHeureMaroc(premier.captured_at)}`, color: '#2563eb',
         popupHtml: popupPosition(premier, null) },
       { id: `fin-${dernier.id}`, lat: Number(dernier.lat), lng: Number(dernier.lng),
-        label: `Dernier relevé ${formatDateTime(dernier.captured_at)}`, color: '#2563eb',
+        label: `Dernier relevé ${dateHeureMaroc(dernier.captured_at)}`, color: '#2563eb',
         popupHtml: popupPosition(dernier, null) },
     ])
-  }, [located, maintenant, traceAffichee])
+  }, [located, maintenant, traceAffichee, nomDe])
 
   const path = useMemo(
     () => traceAffichee.map((p) => [Number(p.lat), Number(p.lng)]), [traceAffichee])
@@ -341,7 +367,7 @@ function CarteLiveTab({ techniciens }) {
           {located.map((p) => (
             <li key={p.id}>
               <Badge tone={p.hors_perimetre ? 'danger' : 'success'}>
-                {p.technicien_nom || `#${p.technicien}`} · {ageRelatif(p.captured_at, maintenant)}
+                {nomDe(p)} · {ageRelatif(p.captured_at, maintenant)}
               </Badge>
             </li>
           ))}
@@ -379,6 +405,7 @@ function AlertesTab() {
 
   // Revue chantier 26/10/2026 — ouvertes d'abord (une seule par
   // intervention jusqu'à une ré-entrée), acquittées consultables.
+  const nomDe = nommerTechniciens(rows)
   const visibles = rows.filter((a) => (
     filtre === 'toutes' ? true : filtre === 'ouvertes' ? !a.acquittee : a.acquittee))
   const nbOuvertes = rows.filter((a) => !a.acquittee).length
@@ -406,7 +433,7 @@ function AlertesTab() {
           <div key={a.id}
             className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3"
             data-testid={`alerte-${a.id}`}>
-            <span className="font-medium text-sm">{a.technicien_nom || `#${a.technicien}`}</span>
+            <span className="font-medium text-sm">{nomDe(a)}</span>
             <Badge tone={a.acquittee ? 'neutral' : 'danger'}>
               {a.acquittee ? 'Acquittée' : 'À traiter'}
             </Badge>
@@ -419,7 +446,7 @@ function AlertesTab() {
                   </span>
                 )}
                 <span className="text-sm text-muted-foreground">
-                  Dernière position connue : {formatDateTime(a.captured_at || a.created_at)}
+                  Dernière position connue : {dateHeureMaroc(a.captured_at || a.created_at)}
                 </span>
               </>
             ) : (
@@ -428,13 +455,13 @@ function AlertesTab() {
                   {a.distance_site_km} km (rayon attendu {a.rayon_attendu_km} km)
                 </span>
                 <span className="text-sm text-muted-foreground">
-                  {formatDateTime(a.created_at)}
+                  {dateHeureMaroc(a.created_at)}
                 </span>
               </>
             )}
             <a className="text-sm text-primary underline"
               href={`/interventions?id=${a.intervention}`}>
-              Voir l&apos;intervention #{a.intervention}
+              Voir l&apos;intervention
             </a>
             {!a.acquittee && (
               <Button size="sm" variant="outline" className="ml-auto"
@@ -475,10 +502,7 @@ const SOURCE_DEBUT = {
 }
 const PRESENCE_MAX_INTERVENTIONS = 50
 
-function heure(iso) {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-}
+const heure = (iso) => (iso ? heureMaroc(iso) || '—' : '—')
 
 function dureeLisible(minutes) {
   if (minutes == null) return '—'
@@ -487,9 +511,10 @@ function dureeLisible(minutes) {
 }
 
 function PresenceDuJour() {
-  const [jour, setJour] = useState(todayIso)
+  const [jour, setJour] = useState(todayLocalIso)
   const [lignes, setLignes] = useState(null)
   const [error, setError] = useState(null)
+  const chantierDe = nommerChantiers((lignes ?? []).map((l) => l.interv), { id: (iv) => iv.installation, nom: (iv) => iv.installation_reference })
 
   useEffect(() => {
     if (!jour) return undefined
@@ -533,7 +558,7 @@ function PresenceDuJour() {
                 {lignes.map(({ interv, presence }) => (
                   <tr key={interv.id} className="border-t border-border"
                     data-testid={`presence-interv-${interv.id}`}>
-                    <td className="p-2">{interv.installation_reference || `#${interv.id}`}</td>
+                    <td className="p-2">{chantierDe(interv)}</td>
                     <td className="p-2">{interv.technicien_nom || '—'}</td>
                     <td className="p-2">{heure(presence?.premiere_entree)}</td>
                     <td className="p-2">{heure(presence?.derniere_sortie)}</td>
@@ -557,6 +582,8 @@ function HistoriquePresenceTab() {
   const [chantierId, setChantierId] = useState('')
   const [typeFiltre, setTypeFiltre] = useState('tous')
   const [evenements, setEvenements] = useState([])
+  const nomDe = nommerTechniciens(evenements)
+  const chantierDe = nommerChantiers(chantiers, { id: (c) => c.id, nom: (c) => c.reference })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
@@ -604,7 +631,7 @@ function HistoriquePresenceTab() {
         >
           <option value="">— Choisir un chantier —</option>
           {chantiers.map((c) => (
-            <option key={c.id} value={c.id}>{c.reference || `Chantier #${c.id}`}</option>
+            <option key={c.id} value={c.id}>{chantierDe(c)}</option>
           ))}
         </select>
         <select
@@ -623,7 +650,7 @@ function HistoriquePresenceTab() {
         {!!chantierId && evenements.length > 0 && evenements.map((e) => (
           <div key={e.id} data-testid={`presence-${e.id}-${e.type_franchissement}`}
             className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3">
-            <span className="font-medium text-sm">{e.technicien_nom || `#${e.technicien}`}</span>
+            <span className="font-medium text-sm">{nomDe(e)}</span>
             <Badge tone={e.type_franchissement === 'entree' ? 'success'
               : e.type_franchissement === 'interruption' ? 'warning' : 'neutral'}>
               {e.type_franchissement === 'entree'
@@ -632,7 +659,7 @@ function HistoriquePresenceTab() {
                   ? <><TriangleAlert className="size-3.5" aria-hidden="true" /> Suivi interrompu</>
                   : <><LogOut className="size-3.5" aria-hidden="true" /> Sortie</>}
             </Badge>
-            <span className="text-sm text-muted-foreground">{formatDateTime(e.created_at)}</span>
+            <span className="text-sm text-muted-foreground">{dateHeureMaroc(e.created_at)}</span>
           </div>
         ))}
       </ListShell>

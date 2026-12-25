@@ -71,7 +71,7 @@ export function useCanLireFiabilite() {
 
 // Passe-outre du directeur (règle fondateur du 03/12/2026) — règle serveur :
 // `core/passe_outre.py::est_directeur` : rôle fin portant
-// `journal_activite_voir` (réservé au Directeur) ; compte hérité sans rôle fin
+// `passe_outre_directeur` (APOD2 : octroyé par le seul Directeur) ; compte hérité sans rôle fin
 // → palier admin. Un écran s'en sert pour NE PLUS masquer ni désactiver, pour
 // le Directeur, un geste que le statut du document gèle pour l'équipe : la
 // requête part, le serveur répond par un refus marqué, et le dialogue commun
@@ -82,7 +82,7 @@ export function useEstDirecteur() {
   const permissions = useSelector((s) => s.auth?.permissions) || []
   const roleNom = useSelector((s) => s.auth?.role_nom)
   const role = useSelector((s) => s.auth?.role)
-  if (roleNom) return permissions.includes('journal_activite_voir')
+  if (roleNom) return permissions.includes('passe_outre_directeur')
   return role === 'admin'
 }
 

@@ -136,9 +136,9 @@ ALLOWED_UNCONSUMED = {
     # ASTK263 — ``facture_annulee`` RETIRÉ : abonné vivant (installations,
     # réouverture de la réservation soldée par la vente).
     "avoir_cree",                       # compta (ecriture d'avoir)
-    "avoir_annule",                     # compta (extourne d'avoir)
+    # ACTR7 — ``avoir_annule`` et ``paiement_rejete`` RETIRÉS : abonnés vivants
+    # (documents, réouverture du quitus d'une vente qui n'est plus soldée).
     "paiement_enregistre",              # compta (ecriture d'encaissement)
-    "paiement_rejete",                  # compta (delettrage)
     "paiement_fournisseur_enregistre",  # compta (ecriture de decaissement)
     "mouvement_stock_enregistre",       # compta (valorisation des mouvements)
     "contrat_resilie",                  # sav (deprovision du contrat resilie)
@@ -166,6 +166,8 @@ ALLOWED_UNCONSUMED = {
     # ACAL2010 (D-ACAL-97) — les signaux du moteur unique étaient réservés ici
     # avant leurs abonnés : ``lead_entrees_modifiees`` et ``pose_enregistree``
     # sont RETIRÉS par ADEV139 (abonné vivant ``apps/ventes/conception/receivers.py``).
+    # ACTR5 — ``echeancier_vente_modifie`` RETIRÉ : abonné vivant (documents,
+    # un acte émis qui ne porte plus l'échéancier redevient un brouillon).
 }
 
 # APAR43 — signaux qui ont un abonné VIVANT mais AUCUN émetteur statique dans

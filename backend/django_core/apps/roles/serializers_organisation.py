@@ -3,6 +3,7 @@ fonctions (postes) et des équipes génériques. Société posée côté serveur
 (jamais lue du corps) ; toute FK écrite est bornée à la société (AUD601)."""
 from rest_framework import serializers
 
+from core import passe_outre
 from core.champs_stricts import (
     ChampsStrictsEntiersMixin, IdInconnu404Mixin)
 from core.conflit_etat import ConflitEtat
@@ -89,6 +90,14 @@ class PosteSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     def validate_intitule(self, value):
         return _unique_societe(
             self, 'intitule', value, 'Une fonction porte déjà cet intitulé.')
+
+    def validate(self, attrs):
+        # D-CHL5-71 — ce rôle passe aux titulaires de la fonction.
+        attrs = super().validate(attrs)
+        passe_outre.exiger_attribution(
+            getattr(self.context.get('request'), 'user', None), attrs.get('role'),
+            getattr(self.instance, 'role_id', None))
+        return attrs
 
 
 class EquipeOrgSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,

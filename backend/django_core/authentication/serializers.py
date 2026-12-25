@@ -3,6 +3,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from core import passe_outre
 from core.champs_stricts import (
     ChaineStricte, ChampsStrictsMixin, IdInconnu404Mixin)
 from core.unicite import UniciteEn409Mixin
@@ -194,6 +195,8 @@ class RegisterSerializer(UniciteEn409Mixin, ChampsStrictsMixin,
         une autre erreur reste un 400, la politique ne répond que sur un corps
         conforme."""
         attrs = super().validate(attrs)
+        passe_outre.exiger_attribution(  # D-CHL5-71
+            getattr(self.context.get('request'), 'user', None), self.context.get('role'))
         from .password_policy import validate_new_password
         candidate = CustomUser(
             username=(attrs.get('username') or '').strip(),
@@ -464,6 +467,10 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                 and not getattr(actor, 'is_admin_role', False):
             raise serializers.ValidationError(
                 "Seul un administrateur peut assigner un rôle administrateur.")
+        # D-CHL5-71 — le rôle du Directeur ne se donne que par un Directeur.
+        if actor is not None:
+            passe_outre.exiger_attribution(
+                actor, value, getattr(self.instance, 'role_id', None))
         # NTADM21 — garde-fou de délégation : un acteur dont le rôle porte un
         # PÉRIMÈTRE (Admin RH / Admin Ventes) ne peut assigner qu'un rôle dont
         # les permissions restent DANS ce périmètre. Périmètre nul (Directeur,
