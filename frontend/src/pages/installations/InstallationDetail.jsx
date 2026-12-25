@@ -1812,7 +1812,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             <TabsContent value="photos" className="flex flex-col gap-4">
             {/* ── Photos & fichiers avant/pendant/après (N5) ── */}
             <Section icon={Camera} title="Photos & fichiers">
-              <PhotosReservees><ChantierPhotos installationId={id} /></PhotosReservees>
+              <PhotosReservees><ChantierPhotos installationId={id} installation={current} /></PhotosReservees>
             </Section>
             </TabsContent>
 
