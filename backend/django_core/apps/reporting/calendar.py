@@ -118,6 +118,54 @@ def _activites_visibles(user, co):
     return sans_cibles_archivees(pieces_visibles(qs, user, Q(assigned_to=user) | Q(created_by=user)))  # ASUP45
 
 
+def _portee_d_ecriture(type_key, user, co):
+    """Les objets dont ``user`` change la date par l'agenda : lue par la route
+    ``calendar_reschedule`` (hors portée = 404) ET par le drapeau ``editable``.
+    Plus étroite que la lecture : un équipier voit le chantier de son équipe
+    sans pouvoir le redater."""
+    from apps.installations.models import Installation, Intervention
+    # ACHT137 — même portée que les listes : hors portée = 404.
+    from apps.installations.selectors import scoper_chantiers, scoper_interventions
+    if type_key in ('pose', 'mise_en_service'):
+        return scoper_chantiers(Installation.objects.filter(**co), user)
+    if type_key == 'intervention':
+        return scoper_interventions(Intervention.objects.filter(**co), user)
+    return _activites_visibles(user, co)  # ACHT139 : hors de la vue des activités = 404
+
+
+def _refuse_au_role(type_key, user):
+    """ACHT1529 — planifier est un geste du bureau : le Technicien lit l'agenda
+    mais n'y redate ni pose, ni mise en service, ni intervention (règle lue
+    chez ``installations``, jamais recopiée)."""
+    from apps.installations.droits_intervention import (
+        TYPES_AGENDA_DU_BUREAU, peut_redater_par_l_agenda,
+    )
+    return type_key in TYPES_AGENDA_DU_BUREAU and not peut_redater_par_l_agenda(user)
+
+
+def _dire_les_deplacables(events, user, co):
+    """``editable`` de chaque évènement à date stockée : faux ⇔
+    ``calendar_reschedule`` répondrait 403 ou 404 à ``user``. Une requête par
+    type affiché, aucune quand le rôle est refusé ; l'état de l'objet (409) se
+    juge au dépôt. Les types calculés et les visites gardent leur ``False``."""
+    from apps.installations.permissions import la_route_accepte
+    from core.scoping import portee_memorisee
+    ids = {}
+    for e in events:
+        if e['type'] in EDITABLE_TYPES:
+            ids.setdefault(e['type'], set()).add(e['obj_id'])
+    accepte = bool(ids) and la_route_accepte(calendar_reschedule.cls, 'post', user)
+    with portee_memorisee():
+        ouverts = {
+            t: set(_portee_d_ecriture(t, user, co).order_by()
+                   .filter(pk__in=pks).values_list('pk', flat=True))
+            for t, pks in ids.items() if accepte and not _refuse_au_role(t, user)}
+    for e in events:
+        if e['type'] in EDITABLE_TYPES:
+            e['editable'] = e['obj_id'] in ouverts.get(e['type'], ())
+    return events
+
+
 def _parse_date(value, fallback):
     try:
         return date.fromisoformat((value or '').strip())
@@ -239,7 +287,7 @@ def calendar_events(request):
                 'date': pose_le.isoformat(),
                 'assignee_id': i.technicien_responsable_id,
                 'assignee_nom': _user_label(i.technicien_responsable),
-                'editable': True, 'obj_id': i.id,
+                'obj_id': i.id,
                 'link_type': 'chantier', 'link_id': i.id,
             })
     if want('mise_en_service'):
@@ -255,7 +303,7 @@ def calendar_events(request):
                 'date': i.date_mise_en_service.isoformat(),
                 'assignee_id': i.technicien_responsable_id,
                 'assignee_nom': _user_label(i.technicien_responsable),
-                'editable': True, 'obj_id': i.id,
+                'obj_id': i.id,
                 'link_type': 'chantier', 'link_id': i.id,
             })
 
@@ -274,7 +322,7 @@ def calendar_events(request):
                 'date': iv.date_prevue.isoformat(),
                 'assignee_id': iv.technicien_id,
                 'assignee_nom': _user_label(iv.technicien),
-                'editable': True, 'obj_id': iv.id,
+                'obj_id': iv.id,
                 'link_type': 'chantier', 'link_id': iv.installation_id,
             })
 
@@ -322,14 +370,14 @@ def calendar_events(request):
                 'date': a.due_date.isoformat(),
                 'assignee_id': a.assigned_to_id,
                 'assignee_nom': _user_label(a.assigned_to),
-                'editable': True, 'obj_id': a.id,
+                'obj_id': a.id,
                 'link_type': 'activite', 'link_id': a.id,
             })
 
     events.sort(key=lambda e: e['date'])
     return Response({
         'from': start.isoformat(), 'to': end.isoformat(),
-        'events': events,
+        'events': _dire_les_deplacables(events, request.user, co),
     })
 
 
@@ -391,45 +439,35 @@ def calendar_reschedule(request):
     type_key = entree.validated_data['type']
     obj_id = entree.validated_data['id']
     new_date = entree.validated_data['date']
-    # ACHT1529 — planifier est un geste du bureau : le Technicien lit l'agenda
-    # mais n'y redate ni pose, ni mise en service, ni intervention (règle lue
-    # chez ``installations``, jamais recopiée).
     from apps.installations.droits_intervention import (
-        MESSAGE_AGENDA_RESERVE_AU_BUREAU, TYPES_AGENDA_DU_BUREAU,
-        peut_redater_par_l_agenda, refus_de_role,
+        MESSAGE_AGENDA_RESERVE_AU_BUREAU, refus_de_role,
     )
-    if type_key in TYPES_AGENDA_DU_BUREAU and not peut_redater_par_l_agenda(request.user):
+    if _refuse_au_role(type_key, request.user):
         return Response(refus_de_role(MESSAGE_AGENDA_RESERVE_AU_BUREAU), status=403)
 
     from apps.installations.models import Installation, Intervention
-    # ACHT137 — même portée que les listes : hors portée = 404.
-    from apps.installations.selectors import scoper_chantiers, scoper_interventions
     from apps.records.models import Activity
 
     try:
+        objet = _portee_d_ecriture(type_key, request.user, co).get(pk=obj_id)
         if type_key in ('pose', 'mise_en_service'):
-            inst = scoper_chantiers(
-                Installation.objects.filter(**co), request.user).get(pk=obj_id)
             if type_key == 'pose':
                 # L'agenda affiche la date de l'intervention de pose : le
                 # glisser la déplace par le service du module Chantiers.
-                _deplacer_pose(request, inst, new_date)
+                _deplacer_pose(request, objet, new_date)
             else:
-                inst.date_mise_en_service = new_date
-                inst.save(update_fields=['date_mise_en_service'])
+                objet.date_mise_en_service = new_date
+                objet.save(update_fields=['date_mise_en_service'])
         elif type_key == 'intervention':
             # ACHT135 — un report d'agenda est un report (déconfirmé, compté,
             # tracé), par le service unique comme le PATCH de la fiche.
             from apps.installations.services import replanifier
-            iv = scoper_interventions(
-                Intervention.objects.filter(**co), request.user).get(pk=obj_id)
             from apps.installations.garde_acompte import memoriser_requete
             memoriser_requete(request)  # motif du passe-outre lisible par la garde
-            replanifier(iv, new_date, 'Agenda — glisser-déposer', request.user)
-        else:  # activite — ACHT139 : hors de la vue des activités = 404
-            act = _activites_visibles(request.user, co).get(pk=obj_id)
-            act.due_date = new_date
-            act.save(update_fields=['due_date'])
+            replanifier(objet, new_date, 'Agenda — glisser-déposer', request.user)
+        else:  # activite
+            objet.due_date = new_date
+            objet.save(update_fields=['due_date'])
     except (Installation.DoesNotExist, Intervention.DoesNotExist,
             Activity.DoesNotExist):
         return Response({'detail': 'Introuvable.'}, status=404)

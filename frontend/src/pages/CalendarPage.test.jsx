@@ -267,6 +267,30 @@ describe('P42-07 — CalendarPage : glisser offert à qui peut changer la date',
   })
 })
 
+describe('CalendarPage : le glisser suit le droit servi pour chaque évènement', () => {
+  const mois = new Date().toISOString().slice(0, 8)
+  const ev = (n, title, editable) => ({ id: `pose-${n}`, type: 'pose', type_label: 'Pose', title, date: `${mois}12`, editable, obj_id: n })
+
+  it('editable faux : lisible, pas à glisser, un dépôt ne demande rien et n’écrit rien ; vrai : à glisser', async () => {
+    reportingApi.getCalendar.mockResolvedValue({ data: { events: [ev(1, 'Pose — lue seule', false), ev(2, 'Pose — à moi', true)] } })
+    reportingApi.rescheduleCalendar.mockClear()
+    const { container } = rendre({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer'] })
+    const lue = await screen.findByText('Pose — lue seule')
+    const carte = (n) => screen.getByText(n).closest('.cp-event')
+    expect(carte('Pose — lue seule')).toHaveAttribute('draggable', 'false')
+    expect(carte('Pose — lue seule').style.cursor).toBe('pointer')
+    expect(carte('Pose — à moi')).toHaveAttribute('draggable', 'true')
+    const caseDu14 = [...container.querySelectorAll('.cal-cell')].find((c) => c.querySelector('.cal-day-number')?.textContent === '14' && !c.className.includes('cal-cell-out'))
+    fireEvent.dragStart(lue)
+    fireEvent.drop(caseDu14)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(reportingApi.rescheduleCalendar).not.toHaveBeenCalled()
+    fireEvent.dragStart(screen.getByText('Pose — à moi'))
+    fireEvent.drop(caseDu14)
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+  })
+})
+
 describe('ADRG113 — CalendarPage : employés assignables selon les droits', () => {
   it('Technicien : aucune lecture des employés assignables', async () => {
     rendre({ role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir', 'installation_gerer', 'sav_gerer'] })
