@@ -82,3 +82,41 @@ class DevisEnJeuTests(TestCase):
         self.assertEqual(
             list(devis_en_jeu(Devis.objects.filter(company=self.company))
                  .values_list('pk', flat=True)), [self.v2.pk])
+
+    def test_v1_acceptee_revisee_compte_une_fois(self):
+        """ADEV116 — « Réviser » une vente acceptée la laisse comptée une fois."""
+        from apps.ventes.domain.revision import reviser_devis
+        from apps.ventes.models import Facture
+        from apps.ventes.reports import kpi_ventes
+
+        def kwc_signes():
+            return {t['id']: t['valeur'] for t in kpi_ventes(self.company)}[
+                'ventes_kwc_signes']
+
+        v1 = make_devis(self.company, self.user, self.client_obj,
+                        'DEV-ADEV116-01', roof_layout={'result': {'kwc': 6.5}})
+        v1.lignes.exclude(designation__startswith='Onduleur').delete()
+        v1.lignes.update(quantite=Decimal('2'), prix_unitaire=Decimal('5000'))
+        Devis.objects.filter(pk=v1.pk).update(
+            statut='accepte', date_envoi=timezone.now())
+        Facture.objects.create(
+            company=self.company, reference='FAC-ADEV116-01', devis=v1,
+            client=self.client_obj, statut='emise')
+        v1.refresh_from_db()
+        avant = self._dashboard()
+
+        v2 = reviser_devis(v1, user=self.user)
+
+        devis = self._dashboard()
+        self.assertEqual(devis['acceptes'], 1)
+        self.assertEqual(kwc_signes(), 6.5)
+        self.assertEqual(devis['envoyes'], avant['envoyes'])
+        self.assertEqual(devis['valeur_pipeline'], avant['valeur_pipeline'])
+        self.assertEqual(devis['total'], avant['total'])
+        self.assertEqual(self.api.get(URL).data['conversion'][
+            'devis_accepte_vers_facture_pct'], 100.0)
+
+        Devis.objects.filter(pk=v2.pk).update(
+            statut='accepte', roof_layout={'result': {'kwc': 7.0}})
+        self.assertEqual(self._dashboard()['acceptes'], 1)
+        self.assertEqual(kwc_signes(), 7.0)

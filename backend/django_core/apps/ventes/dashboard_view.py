@@ -188,7 +188,9 @@ def dashboard_quote_to_cash(request):
     }
     """
     from .models import Devis, Facture
-    from .selectors import devis_en_jeu, devis_envoyes_periode, taux_acceptation_periode
+    from .selectors import (
+        devis_en_jeu, devis_envoyes_periode, devis_signes_en_vigueur,
+        taux_acceptation_periode)
     # ENF11 — une période mal formée répond 400 (elle finissait en 500 :
     # ``date_creation__date__range=['abc', …]``).
     invalide = _periode_invalide(request.query_params)
@@ -205,10 +207,13 @@ def dashboard_quote_to_cash(request):
     agg_devis = devis_qs.aggregate(
         total=Count('id'),
         envoyes=Count('id', filter=Q(statut='envoye')),
-        acceptes=Count('id', filter=Q(statut='accepte')),
         refuses=Count('id', filter=Q(statut='refuse')),
         expires=Count('id', filter=Q(statut='expire')),
     )
+
+    # ADEV116 — « Réviser » une vente acceptée ne la retire pas des acceptés.
+    signes = devis_signes_en_vigueur(company).filter(
+        periode, pk__in=devis_base.values('pk'))
 
     # ── Pipeline : UN SEUL LOT, LA CHAÎNE CANONIQUE (QJR203 / décision DV2) ──
     #
@@ -288,13 +293,9 @@ def dashboard_quote_to_cash(request):
 
     # ── Taux de conversion ───────────────────────────────────────────────────
     n_envoyes = agg_devis['envoyes']
-    n_acceptes = agg_devis['acceptes']
+    n_acceptes = signes.count()
     # Devis acceptés avec au moins une facture.
-    devis_avec_facture = (
-        devis_en_jeu(devis_base.filter(statut='accepte'))
-        .filter(factures__isnull=False)
-        .distinct().count()
-    )
+    devis_avec_facture = signes.filter(factures__isnull=False).distinct().count()
 
     def _pct(num, den):
         if den and den > 0:
@@ -325,8 +326,7 @@ def dashboard_quote_to_cash(request):
     # Calcul approximatif côté Python (pas de DeltaField SQL).
     cycle_list = []
     accepted_with_pmt = (
-        devis_en_jeu(devis_base.filter(statut='accepte'))
-        .prefetch_related('factures__paiements')
+        signes.prefetch_related('factures__paiements')
         .select_related('created_by')
     )[:200]  # cap pour éviter un scan complet
     for d in accepted_with_pmt:
