@@ -1,11 +1,51 @@
 # Chantiers L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 25/12/2026, fin du lot 3 (branche `dev-l5-chantiers-lot3`, PR #1725, une seule fusion par la file ;
-NON déployé : le déploiement est le geste de Reda). Les lots 1 et 2 sont sur `main`.
+Dernière écriture : 25/12/2026, fin du lot 4 (branche `dev-l5-chantiers-lot4-final`, PR #1735, une seule fusion par la file ;
+NON déployé : le déploiement est le geste de Reda). Les lots 1 à 3 sont sur `main`.
 
-**Prochaine action unique** : le lot 4. Reprendre `dev-l5-chantiers-lot4` (reconstruite par la session cloud « serveur
-fiche » : tête du lot 3 + toutes les branches `lane/l5ch4*`), lire sa CI, rebâtir la pile de revue, faire rejuger par des
-relecteurs neufs, une seule PR. En tête du lot 4 : le défaut B1 ci-dessous.
+**Prochaine action unique** : le lot 5, dans une session NEUVE. Rejouer d'abord les étapes en échec du lot 4 (scripts à
+réparer, section ci-dessous), puis les constats D1 à D5, la fermeture des deux détours du rôle « Directeur », APOD80,
+ACHT1984 et les six tâches de fidélité.
+
+## Lot 4 : état final (25/12/2026, PR #1735, branche `dev-l5-chantiers-lot4-final`)
+- Périmètre GELÉ par Reda le 25/12 (« Gèle le périmètre ») : plus aucune correction sauf défaut bloquant ou rouge de CI.
+- 81 tâches cochées par la PR, 33 laissées OUVERTES avec leur raison (table : `docs/plans/`, journaux du 25/12) :
+  - fidélité : ACHT1401, ACHT1404, ACHT1405, ACHT1406, ACHT1408.
+  - étape en direct en échec : ACHT1402, ACHT1908, ACHT1911, ACHT1924, ACHT1961, ACHT1971, ACHT1978, ACHT1981, APOD14, APOD15, APOD21, APOD22.
+  - aucune étape jouée (données ou comptes absents de la pile) : ACHT1533, ACHT1920, ACHT1927, ACHT1932, ACHT1966, APOD1, APOD10, APOD2, APOD20, APOD79.
+  - autre : ACHT1968, ACHT1983, ACHT1984, ACTR4, ACTR71, APOD77.
+  - Détail des étapes en échec : c09 (aucun PDF d'essai ne porte de lien public), c18 et c23 (préparation du script
+    refusée par une règle du produit), c21 (le bandeau de la fiche ne nomme pas l'étape cherchée ; le serveur passe bien
+    à « Matériel commandé »), c24 (le dialogue d'annulation ne dit pas l'effet sur l'abonnement ; abonnement actif du
+    chantier d'essai non établi), c06 (parc SAV fermé prouvé sur la fiche, pas sur « Sur le toit »), k19 (ACTR4) et
+    k23 (ACTR71). ACHT1927 (vitesse) : aucune mesure de comparaison sur `main`.
+- Acceptation en direct jouée par l'orchestrateur : `docs/audits/acceptation/ACHT/2026-12-25-faf2e59ff.md` et
+  `-ac6e6096b.md`, `ACTR/2026-12-25-faf2e59ff.md`, `APOD/2026-12-25-faf2e59ff.md`. Trois étapes arbitrées sur pièce
+  (k07, k12, c17 : le script attendait un autre libellé ; l'arbitrage est écrit sur chaque étape).
+- Contrat de sortie : P1 à P7 et les cinq profils PASS en UN rejeu d'un relecteur neuf (`lot4/rejeu-final-2/`), joué sur
+  `f5133b0378`, donc AVANT les dernières corrections ; celles-ci ont été revues à part par un relecteur neuf sur
+  `ac6e6096bd` (`lot4/verif-ciblee/RAPPORT.md`) : 7 corrigées, aucune régression, 1 non jouable (justification d'un
+  écart au PDF du bureau : aucune consommation validée au semis ; tenue par un test). Garde d'avant fusion
+  (`lot4/garde-fusion-2/`) : bon pour fusion. Écrans : 4 FIDÈLE, 6 PROCHE ; contrat NON tenu sur les dix écrans FIDÈLE.
+- Constats de la vérification ciblée, NON corrigés (gel), pour le lot 5 : D1 quantité de « Consommé » tapée sans quitter
+  le champ puis Échap, F5 ou retour : perdue sans avertissement ; D2 « Aperçu » de l'archive documentaire dans une
+  bande de 24 px, illisible ; D3 Technicien : « Archive indisponible » (404) sur 70 et 68 ; D4 Technicien : « Aperçu »
+  offert puis refusé (403) sur 73 ; D5 pack de remise de 74, « 6 pièces manquent » contre « 3 manquent ».
+- Restes du second rejeu pour Reda : R2-13 (replanifier une visite écrase l'existante), R2-16 (photo avant la signature
+  de sécurité : deux règles contraires), R2-17 (« Terminer la journée » muet sur une sécurité non signée), R2-12 (auteur
+  d'une pièce cochée : fait à la Réception, vu en direct le 25/12).
+- Décidé par Reda, PAS construit dans ce lot : fermer les deux détours du rôle « Directeur » (D-CHL5-73 à écrire) ;
+  brouillon non relu, non testé sur la branche `lane/l5ch5-detours-directeur` (commit `d2046fbf31`).
+- Autres ouverts : APOD80 (devis accepté modifié par passe-outre, contrat encore signable à l'ancien prix), ACHT1984
+  (numéros de série), D-CHL5-61, D-CHL5-40 à 62, champs de la Réception qui demandent une migration ; le journal des
+  réglages montre commission et prix cible à qui reçoit « Voir le journal » (Directeur seul par défaut) ; la migration
+  du droit de passe-outre sert tout rôle NOMMÉ « Directeur ».
+- Coût au tarif API (`cout_session.py`, 25/12, lots 3 et 4 de cette session) : 864 $ (orchestrateur 285 $, 212 agents
+  579 $, dont opus 569 $) ; 702 $ à la fin du lot 3 ; 0 % au-dessus de 200k ; sessions cloud non comptées.
+- CI de la branche : 13 passages en échec, 32 annulés avant la tête finale.
+- Scripts d'économie de tokens (PR #1738) servis en fin de lot : `scripts/controle_branche.py` annonce sur ce poste
+  5 rouges d'heure de Casablanca que la CI n'a pas (écart de fuseau probable, non vérifié).
+- Seize sessions cloud arrêtées restent à fermer par Reda ; les deux gardées (« serveur fiche », « transverse ») aussi.
 
 ## Lot 3 : état final (25/12/2026)
 - Acceptation en direct jouée par l'orchestrateur sur la pile re-semée (code `5ed2daa95e`) : 42 tâches couvertes,
