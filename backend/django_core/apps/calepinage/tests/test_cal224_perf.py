@@ -37,10 +37,12 @@ ACON51 (C-ACON-063) — la MÊME composition bornée aussi à 2 000 modules (4 p
 géométrie + SVG ≈ 10 ms, ``octets_dxf`` 320-380 ms ; bornes = 3 × la mesure
 (3 × 10 ms ; 3 × 380 ms). Le layout de 2 modules garde ses bornes.
 
-24/12/2026 — la composition à 2 000 modules a été allégée (modules projetés une
-seule fois par feuille, sortie identique à l'octet) et se juge de nouveau sur la
-MOYENNE, borne inchangée. Mesure locale (moyenne de 20 appels, poste chargé,
-trois tours) : 15,6-17,9 ms avant, 6,6-10,2 ms après.
+24/12/2026 — la planche à 2 000 modules se juge sur le MEILLEUR de 20 appels et
+non plus sur la moyenne de 5 (borne inchangée) : la CI lance les tests en
+parallèle, et un appel interrompu par un voisin gonfle la moyenne (36,4 puis
+32,8 ms en CI). Une régression de complexité ralentit TOUS les appels, donc
+aussi le meilleur. Le même jour, la composition a été allégée (noms des pans,
+modules sans emprise), sortie identique à l'octet.
 
 Run :
     python manage.py test apps.calepinage.tests.test_cal224_perf -v2
@@ -90,6 +92,8 @@ BORNE_DXF_2000_S = 1.14
 #: Nombre de répétitions pour amortir le bruit d'une seule mesure (la première
 #: exécution paye l'import/JIT-like warmup de certains modules).
 REPETITIONS = 5
+#: Répétitions de la mesure au meilleur temps (borne serrée, voir en-tête).
+REPETITIONS_MEILLEUR = 20
 
 
 def _layout_synthetique(pans, par_pan):
@@ -128,6 +132,18 @@ def _chronometre(fonction, repetitions=REPETITIONS):
     return (time.perf_counter() - debut) / repetitions
 
 
+def _meilleur_temps(fonction, repetitions=REPETITIONS_MEILLEUR):
+    """Le temps du MEILLEUR appel, après un tour de chauffe ignoré : ce que
+    coûte le code, sans les interruptions de la machine."""
+    fonction()  # chauffe — hors mesure.
+    durees = []
+    for _ in range(repetitions):
+        debut = time.perf_counter()
+        fonction()
+        durees.append(time.perf_counter() - debut)
+    return min(durees)
+
+
 class PerfPlancheTest(SimpleTestCase):
     """La composition SVG de la planche — jamais le rendu WeasyPrint."""
 
@@ -150,10 +166,10 @@ class PerfPlancheTest(SimpleTestCase):
 
     def test_composition_a_2000_modules_reste_sous_la_borne(self):
         """ACON51 — géométrie + SVG d'un 4 × 500 (une boucle O(n²) échoue ici, pas à 2)."""
-        moyenne = _chronometre(lambda: svg_de_planche(
+        meilleur = _meilleur_temps(lambda: svg_de_planche(
             geometrie_de_planche(LAYOUT_2000), titre='ACON51', pied='ACON51'))
-        self.assertLess(moyenne, BORNE_PLANCHE_2000_S,
-                        f'planche 2 000 modules : {moyenne * 1000:.1f} ms (mesure 24/12/2026 : 6,6-10,2 ms).')
+        self.assertLess(meilleur, BORNE_PLANCHE_2000_S,
+                        f'planche 2 000 modules : {meilleur * 1000:.1f} ms (mesure 08/11/2026 : ~10 ms).')
 
 
 class PerfDxfTest(SimpleTestCase):
