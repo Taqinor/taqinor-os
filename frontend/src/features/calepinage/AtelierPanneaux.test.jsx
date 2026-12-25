@@ -96,6 +96,9 @@ const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
   'exemple_vide')
 const DETAIL = exempleContrat('calepinage', 'calepinage_detail')
+// Sans devis lié, mais un pan posé : sans aucun panneau, « Générer le devis » est inactif.
+const DETAIL_AVEC_UN_PAN = { ...exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide'),
+  surfaces_chiffrables: [{ ...DETAIL.surfaces_chiffrables[0], chiffree: null }] }
 
 const rendre = (props = {}) => render(
   <MemoryRouter>
@@ -992,7 +995,7 @@ describe('ACAL1807 — le tiroir réduit du téléphone garde la poignée, la po
    « non enregistrée » quand l'enregistrement a RÉUSSI ; une phrase et « Réessayer » (la même demande). Le 409 et la coupure
    réseau gardent leur phrase. (Hébergé ici : BoutonDevis.test.jsx est au plafond de 2 000 lignes.) */
 describe('R42-10 / R42-13 — erreur serveur à la génération du devis', () => {
-  const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const DETAIL_VIDE = DETAIL_AVEC_UN_PAN
   const generer = async (refus) => {
     calepinageApi.calepinages.genererDevis.mockRejectedValue(refus)
     const enregistrerAvant = vi.fn(async () => true)
@@ -1038,7 +1041,7 @@ describe('R42-10 / R42-13 — erreur serveur à la génération du devis', () =>
    (l'`enregistrerAvant` de l'atelier) avant generer-devis ; retouchée, elle est enregistrée puis le devis part.
    (Hébergé ici : BoutonDevis.test.jsx est au plafond de 2 000 lignes.) */
 describe('Lot 69 — enregistrer avant le devis seulement si la scène est modifiée', () => {
-  const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const DETAIL_VIDE = DETAIL_AVEC_UN_PAN
   const generer = async (modifiee) => {
     const ordre = []
     const enregistrerAvant = vi.fn(async () => { ordre.push('enregistrer'); return true })
@@ -1297,7 +1300,7 @@ describe('Lot 64 — liste des suggestions d’adresse ancrée sous le champ « 
    (Hébergé ici : BoutonDevis.test.jsx est au plafond de 2 000 lignes.) */
 describe('BoutonDevis — attente et succès', () => {
   const APERCU = exempleContrat('calepinage', 'calepinage_apercu_resync')
-  const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const DETAIL_VIDE = DETAIL_AVEC_UN_PAN
   const monter = (props = {}) => render(<MemoryRouter><BoutonDevis calepinageId={DETAIL.id} detail={DETAIL} {...props} /></MemoryRouter>)
   beforeEach(() => { oublierIssuesDevis(); sessionStorage.clear(); mocks.hasPermission.mockReturnValue(true) })
   afterEach(() => { cleanup(); vi.useRealTimers() })

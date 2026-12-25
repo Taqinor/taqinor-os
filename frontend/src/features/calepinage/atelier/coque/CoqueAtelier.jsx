@@ -28,6 +28,7 @@ import { mentionSimulation } from '../../production/chiffresServis'
 import { BandeauAlertes } from './BandeauxCoque'
 import { LienDevisAgricole } from '../../commun/OutilPosePompage'
 import BarreProjet from './BarreProjet'
+import { refusConnuDuDetail } from '../../refusDevis'
 import { usePoseVivante } from './etapes/panneaux/constructeur'
 import { documentServiVide, estObjet, useCalepinageAuSol, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
 import { sousTitrePose } from './projet'
@@ -221,7 +222,7 @@ function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
         if (vivant) {
           const le = rep?.data?.versions?.derniere_le ?? null
           setDetail({ le, enteteLe: plusRecente(le, rep?.data?.saisie_electrique_le), panneaux: Number.isInteger(n) ? n : null,
-            refusDevis: rep?.data?.devis_refus_connu || null, lu: Boolean(rep?.data), relecture })
+            refusDevis: refusConnuDuDetail(rep?.data), lu: Boolean(rep?.data), relecture })
         }
       })
       .catch(() => {

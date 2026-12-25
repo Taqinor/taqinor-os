@@ -329,7 +329,8 @@ def production_calculee(lecture, *, site, toit, toit_serie, base):
         # R1 (P4) — le plan du toit, série OU repli (pose estimée comprise).
         source=source, toit=toit, serie=None if base else serie,
         # ACAL1195 (D-ACAL-44) — la pose réelle passe devant PVGIS (12 valeurs, sans derate).
-        calepinage=base and {'id': base['source'], 'kwh_kwc_mensuel': base['kwh_kwc_mensuel']},
+        calepinage=base and dict({'id': base['source'], 'kwh_kwc_mensuel': base['kwh_kwc_mensuel']},
+                                 **({'plan_pose': base['plan_pose']} if base.get('plan_pose') else {})),
         plan=(serie or {}).get('plan') or plan_de_production(toit_serie))
     code = 'orientation_non_prise_en_compte'
     if toit_serie.get('plan_dessine') and serie is None and not any(a['code'] == code for a in alertes):
