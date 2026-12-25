@@ -70,6 +70,13 @@ _RESERVES = (
     # vide = réserve omise. En tête de table : un nom de fiche ne doit pas
     # pouvoir déclencher le repère d'une autre phrase.
     ('n’ont pas de prix renseigné', '', ''),
+    # D-ACAL-322 — la pompe du devis, gardée par l'équipe : pourquoi elle ne convient pas (français servi tel quel).
+    ('la pompe du devis « ', None,
+     'The pump sold in the quote does not suit this calculation: no water volume is published.'),
+    # Note de l'équipe (aucune pompe au devis à garder) : à l'écran, jamais dans la pièce du client.
+    ('aucun devis de pompage de ce lead', '', ''),
+    # Note de l'équipe sur les DROITS du compte (D-ACAL-106) : à l'écran, jamais dans la pièce du client.
+    ('demande le droit de lire les devis', '', ''),
     ('agricole_pump_hours',
      "Irradiation du site indisponible : le volume journalier est estimé à "
      "partir du débit et des heures de pompage habituelles de la société.",
@@ -273,6 +280,16 @@ def _bloc_materiel(pompe, variateur, langue='fr', debit_souhaite=None):
             if paires else '')
 
 
+def _bloc_pompe_du_devis(vendue, pompe, langue='fr'):
+    """D-ACAL-322 — le devis vend une AUTRE pompe que celle du calcul : le dire,
+    et dire avec laquelle les volumes sont calculés. ``''`` sans écart."""
+    if not vendue or not pompe:
+        return ''
+    return _table([(libelle('pmp_pompe_du_devis', langue), escape(vendue))]) + '<p class="note">%s</p>' % (
+        libelle('pmp_autre_pompe_au_devis', langue)
+        % (escape(vendue), escape(str(pompe.get('nom') or '—'))))
+
+
 def cause_sans_volumes(volumes, langue='fr'):
     """Pourquoi les volumes mensuels ne sont pas calculés, en mots du client
     (``''`` quand la série physique est servie, ou sans cause connue). Lue par
@@ -327,6 +344,7 @@ def html_de_section(contexte):
              _bloc_hmt(bloc.get('hmt') or {}, langue),
              _bloc_materiel(bloc.get('pompe'), bloc.get('variateur'), langue,
                             debit_souhaite=entrees.get('debit_souhaite_m3h')),
+             _bloc_pompe_du_devis(contexte.get('pompe_du_devis'), bloc.get('pompe'), langue),
              _bloc_volumes(bloc.get('volumes'), bloc.get('besoin'), langue)]
     autonomie = (bloc.get('besoin') or {}).get('autonomie_jours')
     if autonomie is not None:

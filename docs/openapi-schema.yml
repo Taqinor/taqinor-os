@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5427, operations: 8305, components: 4177}
+counts: {paths: 5427, operations: 8305, components: 4178}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -12873,6 +12873,7 @@ components:
 - PompeActuellePhasesEnum
 - PompeActuelleTypeEnum
 - PompeAlimActuelleEnum
+- PompeGardeeEnum
 - PompeHmtSourceEnum
 - PompeSurVariateurRequest
 - PortailClientConsommationPoint

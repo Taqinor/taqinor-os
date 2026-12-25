@@ -311,6 +311,16 @@ def est_pompage(calepinage):
     return marche == 'agricole'
 
 
+def _pompe_du_devis(calepinage, resultat_stocke, lignes):
+    """D-ACAL-322 — la pompe que vend le devis quand elle n'est pas celle du
+    dimensionnement imprimé, sinon ``''`` ; rien n'est lu sans section pompage."""
+    if not any(ligne['code'] == 'pompage' for ligne in lignes):
+        return ''
+    from ..ecart_devis import autre_pompe_au_devis
+
+    return autre_pompe_au_devis(calepinage, resultat_stocke)
+
+
 def _marche_sans_pompe(calepinage, pompage):
     """P102-14 — vrai quand la conception CONNAÎT un marché et que ce n'est pas le
     pompage. Sans marché connu (dimensionnement saisi sans conception), faux."""
@@ -754,7 +764,7 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         'motif_schema': str(motif_schema or ''),
         'photos': list(photos or ()),
         'company_id': getattr(calepinage, 'company_id', None),
-        'pompage': pompage,
+        'pompage': pompage, 'pompe_du_devis': _pompe_du_devis(calepinage, resultat_stocke, lignes),
         # ACAL765 — le facteur CO₂ réglé par la société, ou ``None``.
         'facteur_co2': facteur_co2_reseau(getattr(calepinage, 'company', None)),
         'sans_simulation': bool(pompage and sans_sim),
@@ -781,6 +791,7 @@ def contexte_de_section(rapport, section):
         'company_id': rapport.get('company_id'),
         'pompage': bool(rapport.get('pompage')),
         'facteur_co2': rapport.get('facteur_co2'),
+        'pompe_du_devis': rapport.get('pompe_du_devis') or '',
         'sans_simulation': bool(rapport.get('sans_simulation')),
         'controles_bloquants': rapport.get('controles_bloquants') or [],
         'libelle': functools.partial(libelle, langue=rapport['langue']),

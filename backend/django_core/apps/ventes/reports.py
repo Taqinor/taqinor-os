@@ -90,24 +90,21 @@ def kpi_ventes(company):
     AUCUN modèle d'``apps.ventes`` avant l'appel.
     """
     from .models import Devis
-    from .selectors import devis_en_jeu
+    from .selectors import devis_en_jeu, devis_signes_en_vigueur
 
-    kwc_concus = []
-    kwc_signes = []
     # PVUNI — ``prefetch_related`` évite un aller-retour DB par devis pour
     # ``kwc_concu_devis`` (lignes-d'abord) : la fiche technique du produit est
     # jointe dès ici, comme ``build_quote_data`` (PV11).
-    # ADEV9 — la V1 d'une révision ne compte pas ses kWc une seconde fois.
-    for devis in devis_en_jeu(Devis.objects.filter(
-            company=company, roof_layout__isnull=False)).only(
-                'etude_params', 'roof_layout', 'statut').prefetch_related(
-                    'lignes__produit__fiche_technique'):
-        kwc = kwc_concu_devis(devis)
-        if kwc is None:
-            continue
-        kwc_concus.append(kwc)
-        if devis.statut == Devis.Statut.ACCEPTE:
-            kwc_signes.append(kwc)
+    def _liste_kwc(qs):
+        lus = qs.filter(roof_layout__isnull=False).only(
+            'etude_params', 'roof_layout').prefetch_related(
+                'lignes__produit__fiche_technique')
+        return [k for k in map(kwc_concu_devis, lus) if k is not None]
+
+    # ADEV9 — la V1 d'une révision ne compte pas ses kWc conçus deux fois.
+    kwc_concus = _liste_kwc(devis_en_jeu(Devis.objects.filter(company=company)))
+    # ADEV116 — signés : la vente en vigueur (V1 tant que V2 n'est pas acceptée).
+    kwc_signes = _liste_kwc(devis_signes_en_vigueur(company))
 
     nb_concus = len(kwc_concus)
     nb_signes = len(kwc_signes)
