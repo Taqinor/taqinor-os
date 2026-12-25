@@ -50,6 +50,7 @@ FICHIERS = (
     _S + 'note_calcul.py',
     _S + 'periode_meteo.py',
     _S + 'planche.py',
+    _S + 'planche_mentions.py',
     _S + 'provenance_document.py',
     _S + 'rapport_ombrage.py',
     _S + 'sld.py',
