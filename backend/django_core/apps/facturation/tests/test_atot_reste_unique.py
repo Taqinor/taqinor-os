@@ -424,6 +424,43 @@ class EtatVenteVNT23Tests(TestCase):
         self.assertFalse(sans['peut']['confirmer_avoir_revision'])
         self.assertNotIn('MAD TTC', sans['raison_bloquee'])
 
+    def test_modification_sur_place_sous_le_facture_le_dit(self):
+        """APOD60 — accepté ramené 20 000 TTC sous sa facture émise : la vente
+        le dit et nomme la facture ; le geste suit l'instantané ; l'avoir de
+        correction efface la phrase. Mutant : garder la seule condition
+        ``predecesseurs_acceptes`` ⇒ échec."""
+        from apps.ventes.domain.facturation_ops import creer_avoir_facture
+        from apps.ventes.models import Avoir, Devis
+        from apps.ventes.vente_facturation import etat_vente
+        devis = self._devis()
+        prix = Decimal(etat_vente(devis, self.user)['prix_convenu_ttc'])
+        facture = self._facture(devis, 'solde', str(prix + 20000), statut='payee')
+        phrase = ('Facturé au-delà du prix convenu de 20000.00 MAD TTC : faites '
+                  f'un avoir de correction sur la facture {facture.reference}.')
+
+        def _etat():
+            return etat_vente(Devis.objects.get(pk=devis.pk), self.user)
+        etat = _etat()
+        self.assertIn(phrase, etat['raison_bloquee'])
+        self.assertFalse(etat['peut']['confirmer_avoir_revision'])
+        Devis.objects.filter(pk=devis.pk).update(etude_params={
+            'modifie_apres_acceptation': {
+                'date': '2026-12-01T10:00:00+00:00', 'instantane': 1}})
+        for _lecture in range(2):  # relue : même phrase tant que rien n'est crédité
+            etat = _etat()
+            self.assertIn(phrase, etat['raison_bloquee'])
+            self.assertTrue(etat['peut']['confirmer_avoir_revision'])
+        creer_avoir_facture(
+            facture=facture, user=self.user, motif='Correction',
+            type_avoir=Avoir.Type.CORRECTION, montant_ventile={
+                'ht': Decimal('16666.67'), 'tva': Decimal('3333.33'),
+                'ttc': Decimal('20000.00'), 'ventilation': [
+                    {'taux': '20.00', 'base_ht': '16666.67',
+                     'montant': '3333.33'}]})
+        etat = _etat()
+        self.assertNotIn('Facturé au-delà', etat['raison_bloquee'])
+        self.assertFalse(etat['peut']['confirmer_avoir_revision'])
+
     def test_avoir_de_revision_sans_encaisser_non_propose(self):
         """ASEC91 (C-ASEC-VER6-091) — ``peut.confirmer_avoir_revision`` suit
         le prédicat de la route (palier ET ``encaisser``, ASEC85) : le VRAI

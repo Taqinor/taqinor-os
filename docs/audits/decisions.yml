@@ -10084,6 +10084,19 @@ decisions:
     date: "2026-12-24"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 24/12/2026 (« Facultatif, tracé »), inscrite au registre le 25/12/2026"
     taches: [ACHT1970]
+  - id: D-CHL5-73
+    question: "Fermer les deux détours par lesquels un Administrateur obtient les pouvoirs du Directeur (réinitialiser son mot de passe, s'accorder l'accès d'urgence) ?"
+    options:
+      - cle: fermer_les_deux
+        texte: "Seul un Directeur réinitialise le mot de passe d'un Directeur, et personne ne s'accorde l'accès d'urgence à soi-même ; risque accepté : si le seul Directeur perd son mot de passe, il faudra passer par le serveur"
+      - cle: mot_de_passe_seulement
+        texte: "Seul un Directeur réinitialise le mot de passe d'un Directeur ; l'accès d'urgence reste comme avant"
+      - cle: laisser
+        texte: "Ne rien changer : les deux détours restent ouverts"
+    reponse: fermer_les_deux
+    date: "2026-12-25"
+    source: "fondateur, réponse au questionnaire de la session de construction du 25/12/2026 (« Fermer les deux »)"
+    taches: [ACHT2003]
   - id: D-CHL5-74
     question: "Replanifier une visite alors qu'une visite existe déjà pour ce client : que fait l'écran ? (constat R2-13 du rejeu final du lot 4)"
     options:
@@ -10096,7 +10109,7 @@ decisions:
     reponse: avertir
     date: "2026-12-25"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 25/12/2026 (« Avertir puis remplacer »)"
-    taches: []
+    taches: [ACHT2002]
   - id: D-CHL5-75
     question: "Sur le toit, une photo peut-elle être prise avant la signature de la consigne de sécurité ? (constat R2-16 : deux écrans se contredisaient)"
     options:
@@ -10107,7 +10120,7 @@ decisions:
     reponse: signature
     date: "2026-12-25"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 25/12/2026 (« Non, signature d'abord »)"
-    taches: []
+    taches: [ACHT2000]
   - id: D-CHL5-76
     question: "« Terminer la journée » alors que la sécurité d'un chantier du jour n'est pas signée : que dit l'écran ? (constat R2-17)"
     options:
@@ -10120,4 +10133,4 @@ decisions:
     reponse: avertir
     date: "2026-12-25"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 25/12/2026 (« Avertir, laisser terminer »)"
-    taches: []
+    taches: [ACHT2001]

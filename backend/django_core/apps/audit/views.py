@@ -29,7 +29,8 @@ from core.champs_stricts import entier_ou_400
 
 from .models import AuditLog
 from .selectors import reconstruct_as_of
-from .serializers import AuditLogSerializer, ligne_entierement_cachee
+from .serializers import (
+    AuditLogSerializer, VALEUR_RESERVEE, ligne_entierement_cachee, valeur_masquee)
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema_view
 from rest_framework import serializers as drf_serializers
@@ -502,7 +503,8 @@ def object_as_of(request, content_type, object_id):
         'content_type': content_type,
         'object_id': str(object_id),
         'as_of': result['as_of'],
-        'fields': result['fields'],
+        'fields': {champ: VALEUR_RESERVEE if valeur_masquee(ct, champ, user) else valeur
+                   for champ, valeur in result['fields'].items()},
         'covered_changes': result['covered_changes'],
     })
 

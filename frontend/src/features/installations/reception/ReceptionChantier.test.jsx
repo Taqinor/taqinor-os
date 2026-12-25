@@ -23,7 +23,7 @@ vi.mock('../../../api/installationsApi', () => ({
   default: {
     getInstallation: vi.fn(), getRecette: vi.fn(), getRecettePompage: vi.fn(),
     getReservesChantier: vi.fn(), ajouterReserveChantier: vi.fn(), leverReserveChantier: vi.fn(),
-    retirerReserveChantier: vi.fn(), modifierReserveChantier: vi.fn(), noterRemiseClient: vi.fn(), joindrePhotoReserveChantier: vi.fn(),
+    retirerReserveChantier: vi.fn(), modifierReserveChantier: vi.fn(), noterRemiseClient: vi.fn(), creerAccesClient: vi.fn(), joindrePhotoReserveChantier: vi.fn(),
     getPackRemise: vi.fn(), genererPackRemise: vi.fn(), getChantierArgent: vi.fn(), getChantierReception: vi.fn(),
   },
 }))
@@ -299,7 +299,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     installationsApi.genererPackRemise.mockResolvedValue({ data: { pieces: [{ present: false }, { present: true }, { present: false }] } })
     fireEvent.click(screen.getByText('Générer le pack de remise'))
     await vi.waitFor(() => expect(installationsApi.genererPackRemise).toHaveBeenCalledWith(101))
-    expect(await screen.findByText(/^Pack de remise généré : 2 pièces manquent encore/)).toHaveAttribute('role', 'status')
+    expect(await screen.findByText(/^Pack de remise généré : aucune pièce obligatoire ne manque\. Il s'ouvre dans la fiche du chantier, onglet Documents, bouton « Dossier de remise »/)).toHaveAttribute('role', 'status')
     unmount()
 
     // Sans durée servie : « à renseigner », case vide (jamais un chiffre inventé) ; accès présent : une ligne cochée.
@@ -308,7 +308,7 @@ describe('ACHT1380 — Réception avec le client', () => {
       { type: 'garanties', libelle: 'Garanties matériel & production', reference: null, present: false, obligatoire: true, detail: 'Garantie non renseignée : Panneau mono 550W' },
       { type: 'monitoring', libelle: 'Accès monitoring / application', reference: 'Compte créé', present: true, obligatoire: false },
     ] } })
-    monter()
+    const { unmount: fermer } = monter()
     const seconde = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
     const lignes = [...seconde.querySelectorAll('.ch-reception__piece')]
     expect(lignes.map(sansCase)).toEqual(['Garantie des panneauxà renseigner', "Garantie de l'onduleurà renseigner", 'Garantie de poseà renseigner', "Identifiants de l'applicationfacultatifCompte créé"])
@@ -316,6 +316,17 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(seconde.querySelector('.ch-reception__detail').textContent).toBe('Garantie non renseignée : Panneau mono 550W')
     expect(seconde.querySelector('.ch-reception__identifiants')).toBeNull()
     expect(seconde.querySelector('details')).toBeNull()
+    // D5 — le message compte ce que la liste marque : trois garanties obligatoires, la même absence dans l'étape.
+    fermer()
+    preparer()
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: false, pieces: [
+      { type: 'garanties', libelle: 'Garanties matériel & production', reference: null, present: false, obligatoire: true, detail: '' },
+    ] } })
+    installationsApi.genererPackRemise.mockResolvedValue({ data: { pieces: [] } })
+    monter()
+    fireEvent.click(await screen.findByText('Générer le pack de remise'))
+    expect(await screen.findByText(/^Pack de remise généré : 3 pièces obligatoires manquent encore, marquées dans la liste ci-dessus\./)).toHaveAttribute('role', 'status')
+    expect(document.querySelector('[data-etape="documents"]').textContent).toMatch(/0 sur 3 · 3 manquent/)
   })
 
   it("réserves : celle qu'on ajoute s'affiche (relue du serveur), et « Aucune autre réserve » n'écrit rien", async () => {
@@ -1569,7 +1580,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     // ACHT1509 — la note dictée s'ÉCOUTE : lecteur audio sur l'adresse servie.
     expect(lignes[0].querySelector('audio')).toHaveAttribute('src', servie.memo.url)
     expect(lignes[0].querySelector('audio')).toHaveAttribute('controls')
-    expect(document.querySelector('.ch-reception__compte-reserves').textContent).toBe('1 réserve notée')
+    expect(document.querySelector('.ch-reception__compte-reserves').textContent).toBe('2 réserves notées')
     expect(screen.getByRole('img', { name: 'Signature de Omar Chraibi' })).toHaveAttribute('src', recu.data.signature.image)
     // Le contrat le dit : une note dictée ne se joint pas à une réserve posée sur le chantier.
     expect(screen.queryByRole('button', { name: /Dicter/ })).toBeNull()
@@ -1876,5 +1887,93 @@ describe('Réception — réserve gardée par le serveur, chaîne réelle du pas
     await waitFor(() => expect(ecritures.at(-1)).toMatchObject({ corps: { bloquante: true }, marque: 'directeur' }))
     expect(await screen.findByText('Réserve modifiée.')).toBeInTheDocument()
     await waitFor(() => expect(document.querySelector('.ch-reception__reserve').textContent).toMatch(/Ouverte · bloquante/))
+  })
+  it('D-CHL5-43 · réserve levée : le message au client s’ouvre en un toucher, ou le motif se dit', async () => {
+    preparer()
+    const reception = reponseContrat('installations', 'chantier_reception').data
+    const levee = reception.reserves.find((r) => r.id === 16)
+    const { wa_url: lien } = reception.messages_client.reserves_levees[0]
+    const avant = { ...reception, reserves: [{ ...levee, statut: 'ouverte', levee_le: null }], messages_client: { motif: null, reserves_levees: [] } }
+    installationsApi.getChantierReception.mockResolvedValue({ data: avant })
+    installationsApi.leverReserveChantier.mockImplementation(async () => {
+      installationsApi.getChantierReception.mockResolvedValue({ data: { ...reception, reserves: [levee] } })
+      return { data: levee }
+    })
+    const { unmount } = monter()
+    const bouton = await screen.findByRole('button', { name: 'Lever' })
+    expect(screen.queryByRole('link', { name: /Prévenir le client/ })).toBeNull()
+    fireEvent.click(bouton)
+    fireEvent.click(await screen.findByRole('button', { name: 'Lever la réserve' }))
+    expect(await screen.findByText('Réserve levée.')).toBeInTheDocument()
+    const pret = (await screen.findAllByRole('link', { name: 'Prévenir le client par WhatsApp' })).at(-1)
+    expect(pret).toHaveAttribute('href', lien)
+    unmount()
+
+    const motif = 'Aucun numéro de contact sur la fiche'
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...reception, reserves: [levee], messages_client: { motif, reserves_levees: [] } } })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: '1 levée' }))
+    expect(await screen.findByText(`Pas de message au client : ${motif}`)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Prévenir le client/ })).toBeNull()
+  })
+  it('D-CHL5-44 · réception signée : « votre dossier est prêt » en un toucher, ou ce qui manque se dit', async () => {
+    const base = dossier().data
+    preparer({ dos: { data: { ...base, actes: base.actes.map((a) => (a.type === 'pv_reception' ? { ...a, statut: 'signe' } : a)) } } })
+    const reception = reponseContrat('installations', 'chantier_reception').data
+    const nom = 'Dire au client que son dossier est prêt'
+    installationsApi.getChantierReception.mockResolvedValue({ data: reception })
+    monter()
+    await screen.findByText('Réception signée')
+    expect(screen.getByRole('link', { name: nom })).toHaveAttribute('href', reception.messages_client.dossier.wa_url)
+    cleanup()
+
+    const motif = 'il manque au dossier : Garanties matériel & production'
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...reception, messages_client: { ...reception.messages_client, dossier: { wa_url: null, motif } } } })
+    monter()
+    expect(await screen.findByText(`Pas de message au client : ${motif}`)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: nom })).toBeNull()
+    cleanup()
+
+    // Pour qui n'écrit pas au client (`messages_client` null) : ni lien ni phrase.
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...reception, messages_client: null } })
+    monter()
+    await screen.findByText('Réception signée')
+    expect(screen.queryByRole('link', { name: nom })).toBeNull()
+    expect(screen.queryByText(/Pas de message au client/)).toBeNull()
+  })
+  it('D-CHL5-46 · « Créer l’accès du client » : un geste, le résultat dit ; accès existant ou droit absent, pas de bouton', async () => {
+    preparer()
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const { data: cree } = reponseContrat('installations', 'chantier_acces_client')
+    const servir = (acces_client) => installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, acces_client } })
+    const bouton = () => screen.queryByRole('button', { name: "Créer l'accès du client" })
+    servir(recu.acces_client)
+    monter()
+    await screen.findByRole('button', { name: "Créer l'accès du client" })
+
+    // Refusé (client sans e-mail) : la phrase du serveur, et le bouton reste.
+    installationsApi.creerAccesClient.mockRejectedValueOnce({ response: { status: 409, data: { detail: "Ajoutez l'e-mail du client." } } })
+    fireEvent.click(bouton())
+    expect(await screen.findByText("Ajoutez l'e-mail du client.")).toBeInTheDocument()
+    await waitFor(() => expect(bouton()).toBeEnabled())
+
+    installationsApi.creerAccesClient.mockImplementation(async () => { servir(cree.acces_client); return { data: cree } })
+    fireEvent.click(bouton())
+    expect(await screen.findByText(cree.detail)).toBeInTheDocument()
+    expect(installationsApi.creerAccesClient).toHaveBeenLastCalledWith(101)
+    expect(bouton()).toBeNull()
+    cleanup()
+
+    for (const [acces, phrase] of [
+      [{ etat: 'actif', peut_creer: false }, 'Le client a déjà un accès à son espace.'],
+      [{ etat: 'absent', peut_creer: false }, /un administrateur peut le créer/],
+      [{ etat: 'retire', peut_creer: false }, /il se rouvre dans « Portail client »/],
+    ]) {
+      servir(acces)
+      monter()
+      expect(await screen.findByText(phrase)).toBeInTheDocument()
+      expect(bouton()).toBeNull()
+      cleanup()
+    }
   })
 })

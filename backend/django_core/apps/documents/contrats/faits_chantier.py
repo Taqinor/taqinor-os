@@ -70,6 +70,38 @@ def avertissements_etape(acte):
     return [phrase]
 
 
+def _textes_de(valeur):
+    """Chaque texte d'une personnalisation, listes et blocs compris."""
+    if isinstance(valeur, str):
+        yield valeur
+    elif isinstance(valeur, (list, dict)):
+        for v in (valeur.values() if isinstance(valeur, dict) else valeur):
+            yield from _textes_de(v)
+
+
+def avertissement_montant_tape(acte):
+    """D-CHL5-57 — brouillon : les textes de l'acte où un montant est tapé à
+    la main et qui s'émettent quand même. Dit, jamais imposé. Se tait sur ce
+    que l'émission refuse déjà (articles, quitus, réserves du PV de réception :
+    ``contenu.montants_figes``) et sur les réserves du chantier, imprimées sans
+    leur montant."""
+    refuses = {'articles', 'quitus'} | (
+        {'reserves'} if acte.type == T.RECEPTION else set())
+    noms = []
+    for surcharges, suffixe in ((acte.surcharges, ''),
+                                (acte.surcharges_ar, ' (traduction arabe)')):
+        for section in T.SECTIONS_MODIFIABLES[acte.type]:
+            for texte in _textes_de((surcharges or {}).get(section)):
+                if porte_un_montant(texte) and not (section in refuses and (
+                        M.montants_en_dirhams(texte) or ligne_du_systeme(texte))):
+                    noms.append(T.LIBELLES_SECTIONS[section] + suffixe)
+    if not noms:
+        return []
+    return ['Un montant est tapé à la main dans : '
+            + ', '.join(dict.fromkeys(noms)) + ". Il s'imprimera tel quel et ne "
+            "suivra pas la vente : vérifiez-le avant d'émettre."]
+
+
 #: Le constat « j'ai reçu les notices » se reconnaît à ce mot (fr, ar).
 _NOTICES = ('notices', 'دلائل الاستعمال')
 

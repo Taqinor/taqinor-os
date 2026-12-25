@@ -5,6 +5,8 @@ from zoneinfo import ZoneInfo
 from django.core.exceptions import FieldDoesNotExist
 from rest_framework import serializers
 
+from apps.parametres.montants_reglages import VALEUR_RESERVEE, valeur_de_journal_reservee
+
 from .models import AuditLog
 
 CASABLANCA = ZoneInfo('Africa/Casablanca')
@@ -30,6 +32,13 @@ def ligne_entierement_cachee(entree, user):
     caches, ch = champs_caches(entree, user), entree.changes
     return bool(caches and isinstance(ch, list) and ch) and all(
         isinstance(c, dict) and c.get('field') in caches for c in ch)
+
+
+def valeur_masquee(content_type, champ, user):
+    """Réglage de la société dont seul le Directeur lit les valeurs : la ligne
+    reste au journal, sans l'ancienne ni la nouvelle."""
+    return bool(content_type) and (content_type.app_label, content_type.model) == (
+        'parametres', 'companyprofile') and valeur_de_journal_reservee(champ, user)
 
 
 class AuditLogSerializer(serializers.ModelSerializer):
@@ -67,7 +76,8 @@ class AuditLogSerializer(serializers.ModelSerializer):
         rend « Champ : ancien → nouveau » au lieu de « — »."""
         if obj.detail or not isinstance(obj.changes, list):
             return obj.detail or ''
-        caches = champs_caches(obj, getattr(self.context.get('request'), 'user', None))  # ALEC14
+        lecteur = getattr(self.context.get('request'), 'user', None)
+        caches = champs_caches(obj, lecteur)  # ALEC14
         changes = [c for c in obj.changes if not (isinstance(c, dict) and c.get('field') in caches)]
         modele = obj.content_type.model_class() if obj.content_type_id else None
         morceaux = []
@@ -79,6 +89,9 @@ class AuditLogSerializer(serializers.ModelSerializer):
                 nom = str(modele._meta.get_field(nom).verbose_name).capitalize()
             except (AttributeError, FieldDoesNotExist):  # modèle ou champ disparu : nom brut
                 pass
+            if valeur_masquee(obj.content_type, c.get('field'), lecteur):
+                morceaux.append(f'{nom} : modifié ({VALEUR_RESERVEE})')
+                continue
             ancien, nouveau = c.get('old'), c.get('new')
             morceaux.append(f'{nom} : {"—" if ancien in (None, "") else ancien} → '
                             f'{"—" if nouveau in (None, "") else nouveau}')

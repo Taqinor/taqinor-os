@@ -42,7 +42,7 @@ const installationsApi = {
     api.get(`/installations/chantiers/${id}/fil/`, { params: { page }, suppressErrorToast: true }),
   // « Ce que voit le client » (contrat chantier_suivi_client) : lecture seule, refus dit dans l'aperçu.
   getSuiviClient: (id) => api.get(`/installations/chantiers/${id}/suivi-client/`, { suppressErrorToast: true }),
-  // Photo de l'aperçu : l'adresse est servie par `suivi-client/`, lue par la session (blob).
+  // Photo de l'aperçu : l'adresse signée (dix minutes) est servie par `suivi-client/` ; lue en blob.
   getPhotoApercuClient: (url) => api.get(url, { responseType: 'blob', suppressErrorToast: true }),
   miseEnService: (id, data) =>
     api.post(`/installations/chantiers/${id}/mise-en-service/`, data),
@@ -917,6 +917,9 @@ const installationsApi = {
   // refus est dit par l'écran.
   noterRemiseClient: (id, piece, remis) =>
     api.post(`/installations/chantiers/${id}/remise-client/`, { piece, remis }, { suppressErrorToast: true }),
+  // D-CHL5-46 — créer l'accès du client à son espace (contrat chantier_acces_client.json) ; le refus est dit par l'écran.
+  creerAccesClient: (id) =>
+    api.post(`/installations/chantiers/${id}/acces-client/`, {}, { suppressErrorToast: true }),
   // ACHT1509 — rattacher une photo déjà envoyée (pièce jointe du chantier) à une réserve
   // (contrat chantier_reserve_photo.json).
   joindrePhotoReserveChantier: (id, reserveId, photo) =>

@@ -204,3 +204,12 @@ describe('ListView : marqueurs de la cellule Stade à travers l’undo', () => {
     expect(toastWithUndo).not.toHaveBeenCalled()
   })
 })
+
+describe('D-CHL5-61 — client qui ne veut plus être contacté : la liste', () => {
+  it('le lien WhatsApp laisse place à sa raison, « Appeler » reste', async () => {
+    rendre({ lead: { ...LEAD, telephone: '0612345678', whatsapp: '0612345678', ne_plus_contacter: true } })
+    expect(await screen.findByRole('img', { name: 'Ce client ne veut plus être contacté : pas de message WhatsApp.' })).toBeInTheDocument()
+    expect(document.querySelector('a[href*="wa.me"]')).toBeNull()
+    expect(document.querySelector('.lv-lead-contact a[href^="tel:"]')).not.toBeNull()
+  })
+})

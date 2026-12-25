@@ -573,7 +573,7 @@ _CLES_COMPLEMENTS_DETAIL = ('entete', 'frise', 'etape_rang', 'etape_total',
 #: toute autre réponse que ``list``.
 _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
                          'livraison_prevue', 'etat_carte', 'action',
-                         'materiel_manquant', 'series_onduleur')
+                         'materiel_manquant', 'series_onduleur', 'pompe_cv')
 #: Clés du détail ET de la liste, d'aucune autre action.
 _CLES_DETAIL_ET_LISTE = ('peut_modifier', 'date_pose', 'reserves_ouvertes', 'sans_nouvelle_jours')
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
@@ -663,7 +663,8 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
     equipe_initiale = champ_de_carte(serializers.CharField(allow_null=True))
     materiel_resume = champ_de_carte(serializers.DictField(allow_null=True))
     # srv-complements — clés de la carte (liste seulement), même contexte.
-    livraison_prevue = serializers.SerializerMethodField()
+    livraison_prevue = champ_de_carte(serializers.DateField(allow_null=True))
+    pompe_cv = champ_de_carte(serializers.FloatField(allow_null=True))  # ACHT1949
     etat_carte = serializers.SerializerMethodField()
     date_pose = serializers.SerializerMethodField()  # rejeu C1 — liste seulement
     action = serializers.SerializerMethodField()
@@ -772,10 +773,6 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
 
     def _carte(self, obj):
         return (self.context.get('cartes_chantier') or {}).get(obj.pk) or {}
-
-    @extend_schema_field(serializers.DateField(allow_null=True))
-    def get_livraison_prevue(self, obj):
-        return self._carte(obj).get('livraison_prevue')
 
     def to_representation(self, instance):
         """L'estampille de « Planifié » (jour du clic) n'est jamais servie comme

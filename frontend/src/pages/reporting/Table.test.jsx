@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { axe } from 'vitest-axe'
 import { Table } from './Table.jsx'
 import DocumentsArchive from './DocumentsArchive'
@@ -76,6 +76,20 @@ describe('Archive documentaire — aperçu d’un document', () => {
     expect(screen.getByRole('dialog', { name: 'DEV-202612-0079' })).toBeInTheDocument()
     fireEvent.keyDown(document.activeElement, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('« Aperçu » seulement sur ce que le compte peut ouvrir', async () => {
+    archive.mockResolvedValue({ data: { count: 3, documents: [
+      { type: 'devis', reference: 'DEV-1', has_pdf: true, peut_ouvrir: false, download_url: '/api/django/ventes/devis/1/proposal/' },
+      { type: 'bon_commande', reference: 'BC-1', has_pdf: false, peut_ouvrir: false, download_url: null },
+      { type: 'pv_reception', reference: 'CH-1', has_pdf: true, peut_ouvrir: true, download_url: '/api/django/documents/chantiers/1/pv-reception/' },
+    ] } })
+    render(<DocumentsArchive kind="chantier" id={1} />)
+    const ligne = async (ref) => (await screen.findByText(ref)).closest('tr')
+    expect(within(await ligne('DEV-1')).queryByRole('button')).toBeNull()
+    expect(await ligne('DEV-1')).toHaveTextContent('Pas accessible avec votre compte')
+    expect(await ligne('BC-1')).toHaveTextContent('Pas de PDF')
+    expect(within(await ligne('CH-1')).getByRole('button', { name: /Aperçu/ })).toBeInTheDocument()
   })
 
   it('un refus se lit, avec la raison du serveur', async () => {

@@ -60,9 +60,12 @@ Les autres tâches APOD et ACHT19xx ouvertes sont déjà construites (preuve en 
 - Planning, « Attend le matériel » : le serveur devrait distinguer « pas encore commandé » de « en route ».
 - `updateBonCommande` (`ventesSlice.js`) semble n'avoir plus d'appelant à l'écran après APOD71.
 
-## Question au fondateur, sans réponse
+## Questions au fondateur, sans réponse
 
-« Appeler » et « WhatsApp » doivent-ils être désactivés aussi sur les fiches prospects des clients opposés ? (D-CHL5-61, ACHT1969 : rien n'est construit.)
+1. Accord pour quatre ajouts en base, tous additifs et réversibles : date d'envoi d'une commande fournisseur (ACHT1960) ; deux lignes de la Réception, « Étanchéité des passages de toit » et « Production visible par le client » (ACHT1405) ; origine du nombre de panneaux posés (ACHT1984, dont dépend ACHT1945, D-CHL5-45) ; heure de départ du dépôt de la société (ACHT1951, D-CHL5-51). Rien n'est construit : une migration demande son accord à lui.
+2. D-CHL5-47 : sa réponse dit que les documents avec prix restent au portail avec compte ; le code (e9f6cc0b61, « le lien suffit, sans code ») sert déjà le devis accepté et le reçu d'acompte, prix compris, sur le lien de suivi. Rien n'est changé.
+
+D-CHL5-61 est répondue (d) et construite (ACHT1969).
 
 ## Tâches jamais construites, serveur compris (seconde partie du 25/12/2026)
 
@@ -101,3 +104,81 @@ Décisions du 25/12 « inchangé » : ACHT1941, 1942, 1948, 1954, 1962 et 1975 s
 le code sert déjà, depuis e9f6cc0b61 (25/12, 00 h 33, « Décision du fondateur : le lien suffit, sans code »), le devis
 accepté et le reçu d'acompte sur le lien de suivi, sans compte (`tests_suivi_client.py::test_devis_signe_et_recu_ouverts_par_le_jeton_de_la_page`).
 Rien n'est changé tant que Reda n'a pas dit laquelle des deux réponses vaut ; la tâche reste ouverte.
+
+### Rôle Directeur (D-CHL5-73, APOD4, journal des réglages)
+
+| Point | Commit | Ce qui change | Tests | Reste |
+|---|---|---|---|---|
+| D-CHL5-73 | 386ef66346, a899d11edd | Seul un Directeur réinitialise le mot de passe ou change l'e-mail d'un Directeur ; personne ne s'accorde l'accès d'urgence | 6 sans base et 27 d'écran joués, 5 écrits non joués | deux comptes peuvent encore se l'accorder l'un à l'autre ; un Administrateur peut désactiver ou rétrograder un Directeur non protégé |
+| APOD4 | 07b0b171fe | Seul un Directeur consent à une session support sur un compte Directeur | 1 écrit non joué | un Directeur dont le rôle est suspendu par un accès d'urgence n'est pas couvert |
+| Journal des réglages | f33999a36e | Commission, parrainage et prix cible : le changement se lit, les valeurs vont au Directeur seul | 1 joué sans base, 1 écrit non joué | /admin (superutilisateur) montre encore les valeurs brutes |
+
+### Stock, trop-perçu, désignations, archive
+
+| Tâche | Commit | Ce qui change | Tests | Reste |
+|---|---|---|---|---|
+| APOD72 | 2242814e51 | Le matériel déjà rendu par un retour de chantier n'est plus rendu deux fois au stock | 1 joué sans base, 2 écrits | preuve en direct |
+| APOD73 | 7d07d0aaa9 | Le Directeur réémet une facture sous son payé : le trop-perçu devient une avance du client | 4 joués sans base, 3 écrits | 67 lignes nettes au lieu de 55 |
+| ACHT1957 (D-CHL5-56) | d92dcfd613 | La désignation saisie au chantier sort sur la facture sans montant écrit | joués sans base, 1 écrit | une tournure peut rester maladroite après retrait |
+| ACHT1958 (D-CHL5-57) | 9fda5db450, dbcdfec779 | Avant émission, l'acte nomme les textes où un montant est tapé à la main | 4 joués sans base | un montant dans un article, le quitus ou les réserves du PV reste REFUSÉ (règle `montant_fige` antérieure) |
+| D3, D4, D5 | 8247022b92, 1b2b8de2a4 | Archive : même portée que la fiche ; « Aperçu » seulement si le compte peut ouvrir ; le pack compte ce que la liste marque | 112 d'écran et 3 sans base joués, 2 écrits | preuve en direct |
+| ACHT1922 | 4d0894ac55, b6a9363b9b | Quatre tournures de plus masquées ; « Coffret DH 63 » reste lisible | 17 joués | « Il manque 1 800 » reste lisible : la règle P46-03 du dépôt (« une quantité n'est jamais réservée ») contredit la tâche ; rien n'est changé |
+
+### Suites d'un devis accepté modifié par le Directeur
+
+| Tâche | Commit | Ce qui change | Tests | Reste |
+|---|---|---|---|---|
+| APOD80 | 3fa414bc2b | La modification est annoncée aux autres modules (`devis_modifie_apres_acceptation`) | 1 écrit non joué | preuve en direct |
+| APOD25 | 6b37a55f03 | La commission encore à payer suit le nouveau prix | 4 écrits non joués | l'état « PAYÉ » de la tâche n'existe pas dans le modèle |
+| APOD41 | bb498e359e | L'avoir de correction se calcule depuis la version acceptée, par taux de TVA | 2 écrits non joués | 65 lignes au lieu de 45 |
+| APOD60 | f1eed85e40 | La vente facturée au-delà du prix convenu nomme la facture à corriger | 1 écrit non joué | une lecture de plus par devis surfacturé dans les listes |
+| Contrat à l'ancien prix | db418754f0 | Un acte émis redevient brouillon et son lien client ne vaut plus ; un acte signé ne bouge pas | 7 joués sans base | un matériel changé SANS changement de prix laisse l'acte émis signable avec l'ancien matériel |
+
+### Client opposé au contact, visite déjà prévue
+
+| Tâche | Commit | Ce qui change | Tests | Reste |
+|---|---|---|---|---|
+| ACHT1969 (D-CHL5-61) | 7dfd1fae74, 12a27c98ef | Côté CRM, WhatsApp disparaît pour un client opposé et l'écran dit pourquoi ; « Appeler » reste | 428 d'écran joués, 1 écrit non joué | l'écran Visites, « Mes activités » et la liste des factures de Ventes ne sont pas couverts ; la fiche client coupe aussi l'appel (plus strict) |
+| D-CHL5-74 | abbda44c43 | Poser une visite alors qu'une autre est à venir avertit d'abord, puis remplace après confirmation | 6 sans base et 40 d'écran joués, 4 écrits non joués | le manuel de l'assistant ne dit pas encore la confirmation ; l'outil de rejeu `crm/parcours_suivi_outils.py` peut recevoir ce refus |
+
+Schéma OpenAPI à régénérer : `replanifier`, refus 409, `lead_ne_plus_contacter`.
+
+### Sécurité signée : photo et fin de journée
+
+| Tâche | Commit | Ce qui change | Tests | Reste |
+|---|---|---|---|---|
+| D-CHL5-75 | 707f0097c8 | Aucune photo d'intervention avant la signature de la sécurité, une seule règle pour tous les écrans du terrain ; cocher un point et taper un numéro restent libres | 2463 d'écran joués (suites entières chantiers et interventions) | aucun refus du serveur : hors ligne, une fiche de sécurité jamais lue laisse encore prendre la photo ; Réception et photos du dossier ne sont pas concernées |
+| D-CHL5-76 | c91ce7d0df | « Terminer la journée » nomme les clients dont la sécurité n'est pas signée et laisse terminer ; le bureau voit une ligne par chantier sur « Aujourd'hui », pendant 7 jours | mêmes suites, 1 écrit non joué | la durée de 7 jours est un choix de construction ; au premier affichage, des journées récentes jamais signées peuvent apparaître |
+
+## Décisions du 25/12/2026 : Planning, cartes, Réception, PDF
+
+Mêmes règles de test : base de test interdite, donc tests en base écrits et **non joués**.
+
+| Tâche | Commits | Ce qui change | Joué | Reste |
+|---|---|---|---|---|
+| ACHT1940 | ed7f58a407, 878ddde4a0 | Ciel et température la plus haute au Planning, lus au chantier ou à sa ville | 4 sans base, 286 écran | visible après le balayage du jour ; seuls les jours avec une pose ou un travail électrique à venir ; aucune vraie réponse de la météo essayée |
+| ACHT1952 | 772bd18829 | Tout report efface l'ancienne fin prévue | règle sans base, écran | déplacer un jour d'une pose de plusieurs jours efface aussi la fin |
+| ACHT1955 | ebf6702f84 | Dater une pose ne change plus le responsable | 1 sans base | rappels, alerte météo et flux « Pose » de l'agenda restent adressés au responsable, pas au technicien de la pose |
+| ACHT1949 | 5347bcd819 | Carte de pompage en CV, jamais en kWc | écran | cartes du Planning non couvertes |
+| ACHT1950 | 5a01de9062 | « Tableau complet » dans « Plus » | écran | preuve en direct |
+| ACHT1953 | 1e0ecadc7c | Positions GPS envoyées sous leur auteur | écran | une ancienne position sans auteur est effacée sans envoi |
+| ACHT1963 | ff24e0dc06 | Photos acceptées visibles dans l'aperçu, adresse de dix minutes | écran | preuve en direct |
+| ACHT1965 | ebd7622502 | Mémo supprimé par son auteur ou le bureau | écran | preuve en direct |
+| ACHT1943 | cd7fe2d052 | Message au client prêt après une réserve levée | écran | preuve en direct |
+| ACHT1944 | 64d6f9a16c, 95fb775cb4 | Message « dossier prêt » si aucune pièce ne manque | écran | preuve en direct |
+| ACHT1946 | f2fe8d167c | Accès du client créé depuis la Réception, administrateur seul | écran | un accès retiré se rouvre dans « Portail client » |
+| APOD32 | e3ae35bc4b | Le PDF d'un devis accepté modifié dit « Modifié le … après acceptation » | rendu sans base | voir le défaut de couverture ci-dessous |
+
+Plans : chaque décision construite est sortie de sa section GATED, non cochée ; tâches créées ACHT2000 (D-CHL5-75), ACHT2001 (76), ACHT2002 (74), ACHT2003 (73). ACHT1944, 1946, 1949, 1957 et 1969 touchent plusieurs propriétaires : elles sont au plan transverse.
+
+### Notes pour l'assemblage
+
+- `docs/openapi-schema.yml` et `docs/api-contracts.md` à régénérer (routes `acces-client/`, `replanifier/` et son 409, clés `gel_par_statut`, `lead_ne_plus_contacter`, `pompe_cv`, `meteo.ciels` ; route `photos-client/<id>/fichier/` retirée).
+- Couverture résidentielle : une ligne d'en-tête de plus (« Document mis à jour le … », « Modifié le … ») pousse la pastille « Validité » sur le nom du client (`quote_engine/residential/cover.py`). Défaut antérieur, non corrigé.
+- `test_moteur_golden_legacy::test_render_html_for_identique_au_golden` était déjà rouge dans cet environnement avant APOD32 : à lire en CI.
+- `Caddyfile` et `frontend/nginx.conf` écrivent les jetons des liens chantier dans les journaux.
+- Deux comptes peuvent s'accorder l'un l'autre l'accès d'urgence ; un Administrateur peut encore désactiver un Directeur non protégé.
+- `support_bundle_view` trie sur `created_at`, qui n'existe pas, et tait l'erreur.
+- `resynchronisation.reconcilier` supprime des lignes sans le contrôle d'APOD30.
+- D-CHL5-61 ne couvre pas Visites, « Mes activités » ni la liste des factures.
+- `docs/audits/l5-chantiers/lot3/DECISIONS-2312.md` (l. 59-60) contredit D-CHL5-59 et 60 : le registre a été suivi.

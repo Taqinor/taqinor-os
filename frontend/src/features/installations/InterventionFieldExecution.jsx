@@ -59,6 +59,8 @@ import { phraseEquipements, phraseTicketsSav } from './fiche/phrases'
 import { brouillonDuMot, etatJournee, finDeJourneeLe } from './terrain/etatJournee'
 import { garderDepuisImage, lireVignette } from './terrain/vignettes'
 import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
+import { motifPhotoSecurite, usePhotoSecurite } from './terrain/photoSecurite'
+import AvisPhotoSecurite from './terrain/AvisPhotoSecurite'
 import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, renvoyerRefus, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import PastilleEnvoi from './terrain/PastilleEnvoi'
@@ -760,7 +762,55 @@ function GestesCreneau({ slot, busy, camera, onPhoto, onRafale, onCamera }) {
     </div>
   )
 }
-export function PhotosPanel({ intervention, onChanged }) {
+// VX44 — file de rafale : plusieurs photos prises « de suite » sont revues (tourner/retirer) puis envoyées d'un coup.
+function RafaleAVerifier({ rafale, busy, onPivoter, onRetirer, onEnvoyer, onEffacer }) {
+  const emplacements = [...new Set(rafale.map((p) => p.slot?.libelle).filter(Boolean))]
+  return (
+    <div className="flex flex-col gap-2 rounded border border-primary/40 bg-primary/5 p-2">
+      {/* T4-J7 — « à envoyer » se dit de la file d'envoi ; ici rien n'est parti : à vérifier d'abord. */}
+      <span className="text-[13px] font-medium">
+        {rafale.length} photo{rafale.length > 1 ? 's' : ''} à vérifier
+        {emplacements.length ? ` — ${emplacements.join(', ')}` : ''}
+      </span>
+      <span className="text-[13px] text-muted-foreground">
+        {busy ? 'Envoi en cours…' : 'Touchez « Envoyer » ; si vous fermez, elles sont gardées et partent seules.'}
+      </span>
+      <div className="flex flex-wrap gap-2">
+        {rafale.map((p) => (
+          <div key={p.id} className="flex w-24 flex-col items-center gap-1">
+            <img src={URL.createObjectURL(p.file)} alt=""
+              style={{ transform: `rotate(${p.rotation}deg)` }}
+              className="size-20 rounded border border-border object-cover" />
+            {emplacements.length > 1 && <span className="w-full truncate text-center text-[12px]">{p.slot?.libelle}</span>}
+            <div className="flex gap-1">
+              <button type="button" disabled={busy} onClick={() => onPivoter(p.id)}
+                title="Pivoter" aria-label="Pivoter la photo"
+                className="flex size-11 items-center justify-center rounded border border-border bg-card disabled:opacity-50">
+                <RotateCw className="size-5" aria-hidden="true" />
+              </button>
+              <button type="button" disabled={busy} onClick={() => onRetirer(p.id)}
+                title="Retirer" aria-label="Retirer la photo"
+                className="flex size-11 items-center justify-center rounded border border-destructive/40 bg-card text-destructive disabled:opacity-50">
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-2">
+        <Button size="sm" className="min-h-11" onClick={onEnvoyer} disabled={busy}>
+          <Upload className="size-4" aria-hidden="true" />
+          Envoyer {rafale.length} photo{rafale.length > 1 ? 's' : ''}
+        </Button>
+        <Button size="sm" className="min-h-11" variant="ghost" onClick={onEffacer} disabled={busy}>
+          Tout effacer
+        </Button>
+      </div>
+    </div>
+  )
+}
+// `terrain` : l'écran de l'équipe sur place, où la photo attend la signature de la sécurité ; le bureau n'est pas concerné.
+export function PhotosPanel({ intervention, onChanged, terrain = false }) {
   const id = intervention.id
   // Ajout refusé par le serveur : les photos se voient, sans aucun geste de prise. La corbeille suit `peut_supprimer`.
   const ajoutOuvert = ecritureOuverte(intervention, 'ajouter_photo')
@@ -778,12 +828,12 @@ export function PhotosPanel({ intervention, onChanged }) {
   const nextPageId = useRef(1)
   // FG385 — créneau dont la caméra en direct est ouverte (null = aucune).
   const [camSlot, setCamSlot] = useState(null)
+  const securite = usePhotoSecurite(terrain && ajoutOuvert ? id : null)
   // VX44 — rafale : file d'attente de photos {id, file, rotation} prises « de
   // suite » (le pattern multi-pages de NumeriserPage), revues (retirer/tourner)
   // avant l'envoi groupé vers le MÊME créneau. `pendingSlot` = le créneau ciblé.
   // T4-J7 — chaque photo porte SON emplacement : ouvrir « Rafale » sur un second ne déplace rien.
   const [rafale, setRafale] = useState([]) // [{id, file, rotation, slot: {cle, libelle}}]
-  const emplacements = [...new Set(rafale.map((p) => p.slot?.libelle).filter(Boolean))]
 
   const load = useCallback(() => lirePhotos(id)
     .then((r) => { setData(sansSons(r.data)); setCopieDu(r.copieDu); setEchec(null) })
@@ -916,11 +966,12 @@ export function PhotosPanel({ intervention, onChanged }) {
       <Button variant="outline" className="min-h-12" onClick={load}>
         <RotateCw className="size-4" aria-hidden="true" /> Réessayer
       </Button>
-      {!echec?.refus && ajoutOuvert && (
-        <Button variant="outline" className="min-h-12" disabled={busy} onClick={() => pick(undefined)}>
+      {!echec?.refus && ajoutOuvert && (<>
+        <AvisPhotoSecurite photo={securite} />
+        <Button variant="outline" className="min-h-12" disabled={busy || securite.ferme} onClick={() => pick(undefined)}>
           <Camera className="size-4" aria-hidden="true" /> Prendre une photo sans emplacement
         </Button>
-      )}
+      </>)}
       <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp"
         className="hidden" onChange={onFile} />
     </div>
@@ -936,57 +987,16 @@ export function PhotosPanel({ intervention, onChanged }) {
       <OfflineSyncIndicator />
       {copieDu && <p role="status" className="text-[13px] text-muted-foreground">Copie gardée sur ce téléphone à {heureMaroc(copieDu)}</p>}
       {ajoutOuvert && (<>
+        <AvisPhotoSecurite photo={securite} />
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp"
           className="hidden" onChange={onFile} />
         <input ref={burstRef} type="file" accept="image/png,image/jpeg,image/webp"
           multiple capture="environment" className="hidden" onChange={onBurstFiles} />
       </>)}
 
-      {/* VX44 — file de rafale : plusieurs photos prises « de suite » sont
-          revues (tourner/retirer) puis envoyées d'un coup vers le créneau. */}
       {rafale.length > 0 && (
-        <div className="flex flex-col gap-2 rounded border border-primary/40 bg-primary/5 p-2">
-          {/* T4-J7 — « à envoyer » se dit de la file d'envoi ; ici rien n'est parti : à vérifier d'abord. */}
-          <span className="text-[13px] font-medium">
-            {rafale.length} photo{rafale.length > 1 ? 's' : ''} à vérifier
-            {emplacements.length ? ` — ${emplacements.join(', ')}` : ''}
-          </span>
-          <span className="text-[13px] text-muted-foreground">
-            {busy ? 'Envoi en cours…' : 'Touchez « Envoyer » ; si vous fermez, elles sont gardées et partent seules.'}
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {rafale.map((p) => (
-              <div key={p.id} className="flex w-24 flex-col items-center gap-1">
-                <img src={URL.createObjectURL(p.file)} alt=""
-                  style={{ transform: `rotate(${p.rotation}deg)` }}
-                  className="size-20 rounded border border-border object-cover" />
-                {emplacements.length > 1 && <span className="w-full truncate text-center text-[12px]">{p.slot?.libelle}</span>}
-                <div className="flex gap-1">
-                  <button type="button" disabled={busy} onClick={() => rotateRafale(p.id)}
-                    title="Pivoter" aria-label="Pivoter la photo"
-                    className="flex size-11 items-center justify-center rounded border border-border bg-card disabled:opacity-50">
-                    <RotateCw className="size-5" aria-hidden="true" />
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => removeRafale(p.id)}
-                    title="Retirer" aria-label="Retirer la photo"
-                    className="flex size-11 items-center justify-center rounded border border-destructive/40 bg-card text-destructive disabled:opacity-50">
-                    <X className="size-5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            <Button size="sm" className="min-h-11" onClick={sendRafale} disabled={busy}>
-              <Upload className="size-4" aria-hidden="true" />
-              Envoyer {rafale.length} photo{rafale.length > 1 ? 's' : ''}
-            </Button>
-            <Button size="sm" className="min-h-11" variant="ghost" onClick={clearRafale} disabled={busy}>
-              Tout effacer
-            </Button>
-          </div>
-        </div>
-      )}
+        <RafaleAVerifier rafale={rafale} busy={busy} onPivoter={rotateRafale} onRetirer={removeRafale}
+          onEnvoyer={sendRafale} onEffacer={clearRafale} />)}
 
       {suppression.champ}
 
@@ -1032,11 +1042,11 @@ export function PhotosPanel({ intervention, onChanged }) {
                     {slot.obligatoire && <Badge tone="danger">Obligatoire</Badge>}
                   </span>
                   {ajoutOuvert && (
-                    <GestesCreneau slot={slot} busy={busy} camera={camSlot === slot.cle} onPhoto={pick} onRafale={pickRafale}
+                    <GestesCreneau slot={slot} busy={busy || securite.ferme} camera={camSlot === slot.cle} onPhoto={pick} onRafale={pickRafale}
                       onCamera={(cle) => setCamSlot((s) => (s === cle ? null : cle))} />
                   )}
                 </div>
-                {ajoutOuvert && camSlot === slot.cle && (
+                {ajoutOuvert && !securite.ferme && camSlot === slot.cle && (
                   <div className="mb-2 max-w-sm">
                     <CameraCapture
                       onCapture={(file) => uploadPhoto(file, slot.cle)}
@@ -1285,8 +1295,8 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitia
         {onglet === 'safety' && <SafetyPanel {...p} />}
         {onglet === 'fiche' && <FichePanel {...p} />}
         {onglet === 'plan' && <PlanPoseTerrain installationId={stop.installation} />}
-        {onglet === 'photos' && <PhotosPanel {...p} />}
-        {onglet === 'serials' && <SerialsPanel {...p} />}
+        {onglet === 'photos' && <PhotosPanel {...p} terrain />}
+        {onglet === 'serials' && <SerialsPanel {...p} terrain />}
         {onglet === 'conso' && <ConsommationPanel {...p} />}
         {onglet === 'memos' && <MemosPanel {...p} />}
         {onglet === 'reserves' && <ReservesPanel {...p} />}
@@ -1364,7 +1374,7 @@ function VoletChecklist({ stop, items, ouvert, onFermer, onChanged }) {
   return (
     <VoletSurPlace ouvert={ouvert} onFermer={onFermer} titre="Check-list"
       description={cochable ? 'Cochez chaque point fait. Un point coché par erreur se décoche ici.' : 'Les points du chantier et leur état.'}>
-      {cochable ? <ChantierChecklist installationId={stop.installation} onChanged={onChanged} /> : (
+      {cochable ? <ChantierChecklist installationId={stop.installation} intervention={stop} onChanged={onChanged} /> : (
         <ul className="flex flex-col gap-2 py-2 text-sm">
           {items.map((it) => (
             <li key={it.cle} className="flex min-h-11 items-center justify-between gap-2 rounded border border-border p-2">
@@ -1650,8 +1660,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   // débloquerait sur le toit), une réponse en erreur du serveur si : « Réessayer » est sous le doigt.
   const motifPhoto = journeeFinie || enLecture || !ajoutOuvert ? null
     : !arrivee ? 'Photo possible une fois l’arrivée notée.'
-      : safety && !safety.signe ? 'Photo possible une fois la sécurité signée.'
-        : !safety && securiteEnPanne ? 'Photo possible une fois les consignes lues.' : null
+      : motifPhotoSecurite({ safety, enPanne: securiteEnPanne })
 
   if (detail) {
     return <DetailSurLeToit intervention={stop} onChanged={recharger} ongletInitial={detail} onRetour={fermerDetail} />
@@ -1738,7 +1747,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       </VoletSurPlace>
       <VoletSurPlace ouvert={volet === 'serials'} onFermer={() => setVolet(null)}
         titre="Numéros de série" description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.">
-        <SerialsPanel intervention={stop} onChanged={recharger} />
+        <SerialsPanel intervention={stop} onChanged={recharger} terrain />
       </VoletSurPlace>
       <VoletChecklist stop={stop} items={items} ouvert={volet === 'checklist'} onFermer={() => setVolet(null)} onChanged={recharger} />
       <VoletSurPlace ouvert={volet === 'memos'} onFermer={() => setVolet(null)}

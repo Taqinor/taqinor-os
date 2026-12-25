@@ -1027,6 +1027,23 @@ describe('CIQ420 — script d’appel pro', () => {
     }
   })
 
+  it('client qui ne veut plus être contacté : la raison remplace la proposition par message', async () => {
+    armer({ panneau: COMMERCIAL })
+    crmApi.getLead = vi.fn(() => Promise.resolve({ data: DEVIS_AUTO_COMMERCIAL }))
+    try {
+      render(
+        <PanneauScriptAppel
+          mode="fiche" leadId={COMMERCIAL.lead_id} etape={{ lead_ne_plus_contacter: true }}
+        />,
+      )
+      const bloc = await screen.findByTestId('visite-avant-devis-pro')
+      expect(bloc).toHaveTextContent('Ce client ne veut plus être contacté : pas de message WhatsApp.')
+      expect(within(bloc).queryByRole('button', { name: /Proposer la visite/ })).toBeNull()
+    } finally {
+      delete crmApi.getLead
+    }
+  })
+
   it('visite non requise : aucune proposition', async () => {
     armer({ panneau: COMMERCIAL })
     crmApi.getLead = vi.fn(() => Promise.resolve({

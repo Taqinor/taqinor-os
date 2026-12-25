@@ -353,5 +353,18 @@
         "lead_nom": "Salma Berrada"
       }
     ]
+  },
+  "exemple_visite_existante": {
+    "detail": "Une visite existe le 24/09/2026 à 9h30, avec Youssef Alami.",
+    "code": "visite_existante",
+    "visite_existante": {
+      "id": 13,
+      "date_prevue": "2026-09-24",
+      "heure_debut": "09:30",
+      "technicien": "Youssef Alami"
+    }
+  },
+  "notes": {
+    "visite_existante": "D-CHL5-74 : sans `replanifier: true`, quand une visite est deja a venir sur ce lead (brouillon, jamais commencee, datee d'aujourd'hui ou plus tard) : 409 portant `code: visite_existante`, le message a afficher (`detail`) et la visite (`visite_existante` : heure et technicien null quand ils manquent). Rien n'est ecrit. L'ecran demande la confirmation puis renvoie le meme corps avec `replanifier: true`, qui la deplace. Une planification sans date n'est jamais refusee."
   }
 }

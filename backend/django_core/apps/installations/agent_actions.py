@@ -319,17 +319,18 @@ SUGGERER_CRENEAU = AgentAction(
 _PERM_PLANIFIER = 'installation_gerer'
 
 
-# CHTA5 (B-18, D-W2-CHT-1) — UNE confirmation qui pose la date et le technicien
-# du chantier ET l'intervention de pose (sans elle, la pose n'est dans la
-# journée de personne). Jamais le statut, jamais un passe-outre d'acompte.
+# CHTA5 (B-18, D-W2-CHT-1) — UNE confirmation qui pose la date du chantier ET
+# l'intervention de pose avec son technicien (sans elle, la pose n'est dans la
+# journée de personne). Le responsable du chantier ne change pas. Jamais le statut, jamais un passe-outre d'acompte.
 PLANIFIER_POSE = AgentAction(
     key='installations.chantier.planifier',
-    label='Pose : date et technicien du chantier + intervention dans sa journée, notifié',
+    label='Pose : date du chantier + intervention dans la journée du technicien, notifié',
     description=(
         "Sert à : planifier la POSE d'un chantier en un "
-        "geste : date de pose (et de fin), technicien du chantier, ET "
+        "geste : date de pose (et de fin) du chantier ET "
         "l'intervention de pose créée ou déplacée — c'est elle qui entre dans "
-        "la journée du technicien (notifié). Le statut ne change pas. Ne pas "
+        "la journée du technicien (notifié). Ni le statut ni le responsable "
+        "du chantier ne changent. Ne pas "
         "utiliser pour : une visite de maintenance ni changer le statut. "
         "Exemple : « pose du chantier 12 le 2026-11-24 avec le technicien 9 "
         "» → id=12, date_pose_prevue, technicien=9. Résultat : la fiche du "
@@ -350,8 +351,8 @@ PLANIFIER_POSE = AgentAction(
                                      'title': 'Fin de pose prévue',
                                      'description': 'Facultative, pas avant la date de pose.'},
             'technicien': {'type': 'integer', 'title': 'Technicien (id)',
-                           'description': ('Qui pose (demande-le) ; absent : celui '
-                                           "du chantier. L'affecter exige le droit "
+                           'description': ('Qui pose (demande-le) ; absent : le '
+                                           "responsable du chantier. L'affecter exige le droit "
                                            'technicien_assign.')},
             'creer_intervention': {'type': 'boolean',
                                    'title': 'Intervention de pose',
@@ -363,9 +364,9 @@ PLANIFIER_POSE = AgentAction(
     required_permission=_PERM_PLANIFIER,
     risk=RISK_OUTWARD,
     confirm_summary=(
-        "Planifier la pose du chantier à cette date : date et technicien du "
-        "chantier, intervention de pose créée ou déplacée dans la journée du "
-        "technicien (notifié) ; le statut du chantier ne change pas."),
+        "Planifier la pose du chantier à cette date : date du chantier, "
+        "intervention de pose créée ou déplacée dans la journée du technicien "
+        "(notifié) ; ne change pas le statut ni le responsable du chantier."),
     carte='fiche_chantier',
     lot=LOT_COPILOTE,
     objets={'id': 'chantier', 'technicien': 'utilisateur'},

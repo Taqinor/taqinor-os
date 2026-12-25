@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useLocation } from 'react-router-dom'
 import { estAutoriseEntree } from '../../../router/moduleGating'
-import { peutOuvrirVue, useCadrePlein } from './contexteCoque'
+import { peutOuvrirVue, useCadrePlein, useCoqueChantiers } from './contexteCoque'
 
 /* ACHT1101 — rail du module Chantiers : cinq vues et « Plus ». Aucune liste
    d'entrées n'est recopiée ici : chaque vue pointe un chemin, prend les droits
@@ -65,6 +65,7 @@ export default function RailChantiers({ config, badgeMateriel = null }) {
   const courante = entreeCourante(pathname, [...vues, ...plus])
   // ACHT1525 — plein cadre : plus de barre latérale de l'ERP, la sortie vit donc dans « Plus ».
   const plein = useCadrePlein()
+  const geste = useCoqueChantiers()?.geste
   const plusCourant = plus.some((it) => it.to === courante)
 
   useEffect(() => {
@@ -117,6 +118,11 @@ export default function RailChantiers({ config, badgeMateriel = null }) {
               {plein && (
                 <li className="ch-rail__sortie">
                   <Link to="/apps" className="ch-rail__lien" onClick={() => setOuvert(false)}>Toutes les applications</Link>
+                </li>
+              )}
+              {geste && (
+                <li>
+                  <button type="button" className="ch-rail__lien" onClick={() => { setOuvert(false); geste.onClick() }}>{geste.label}</button>
                 </li>
               )}
               {plus.map((it) => (

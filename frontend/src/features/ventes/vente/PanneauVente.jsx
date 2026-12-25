@@ -32,7 +32,7 @@ function useVenteMemorisee(devis) {
   return presente ? devis.vente : memo
 }
 
-export default function PanneauVente({ devis, onRafraichir, avecFacturer = true }) {
+export default function PanneauVente({ devis, onRafraichir, avecFacturer = true, oppose = false }) {
   const vente = useVenteMemorisee(devis)
   const [facturer, setFacturer] = useState(false)
   const [prixOuvert, setPrixOuvert] = useState(false)
@@ -82,7 +82,7 @@ export default function PanneauVente({ devis, onRafraichir, avecFacturer = true 
           {factures.map((f) => (
             <LigneFactureVente
               key={f.id} facture={f} facturesVente={factures}
-              onRafraichir={onRafraichir} lectureSeule={remplacee}
+              onRafraichir={onRafraichir} lectureSeule={remplacee} oppose={oppose}
             />
           ))}
         </ul>

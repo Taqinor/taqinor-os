@@ -3,6 +3,7 @@ serveur (P48-02, P48-04, P410-01, P410-03)."""
 from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest import mock
+from urllib.parse import unquote
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
@@ -540,6 +541,141 @@ class DureeEtDocumentsTests(SimpleTestCase):
         self.assertEqual(len(bureau), 2)
         self.assertEqual({d['url'] for d in bureau}, {None})
         self.assertNotIn(None, {d['url'] for d in client})
+
+
+class MessagesDeReceptionTests(SimpleTestCase):
+    """D-CHL5-43 — sans base : les messages que la Réception tient prêts."""
+
+    CONTACT = {'numero': '0661234567', 'motif': None}
+    RESERVES = [
+        {'id': 1, 'statut': 'ouverte', 'retrait': None, 'description': 'Goulotte à refixer'},
+        {'id': 2, 'statut': 'resolue', 'retrait': None,
+         'description': 'Coffret rayé, remise de 500 DH accordée'},
+        {'id': 3, 'statut': 'resolue', 'retrait': {'motif': 'doublon'}, 'description': 'Doublon'},
+    ]
+
+    def _lire(self, contact=None, ecrit=True, appel='Mme Alaoui', annule=False,
+              signe=False, pieces=(), lien=None):
+        with mock.patch.object(whatsapp_client, 'contact_du_chantier',
+                               return_value=contact or self.CONTACT) as garde, \
+                mock.patch('apps.installations.permissions.peut_ecrire_au_client',
+                           return_value=ecrit), \
+                mock.patch('apps.installations.suivi_client._salutation',
+                           return_value={'appel': appel}), \
+                mock.patch('apps.installations.selectors_recette.pv_reception_signe',
+                           return_value=signe), \
+                mock.patch('apps.installations.services.assemble_handover_pieces',
+                           return_value={'pieces': pieces}), \
+                mock.patch.object(whatsapp_client, '_lien_du_dossier', return_value=lien):
+            lu = whatsapp_client.messages_de_reception(
+                SimpleNamespace(annule=annule), self.RESERVES, None)
+        self.assertLessEqual(garde.call_count, 1)
+        return lu
+
+    def test_seule_la_reserve_levee_a_un_message_sans_montant(self):
+        lu = self._lire()
+        self.assertIsNone(lu['motif'])
+        self.assertEqual([m['reserve'] for m in lu['reserves_levees']], [2])
+        adresse, texte = unquote(lu['reserves_levees'][0]['wa_url']).split('?text=')
+        self.assertEqual(adresse, 'https://wa.me/212661234567')
+        self.assertTrue(texte.startswith('Bonjour Mme Alaoui, le point noté'), texte)
+        self.assertIn('Coffret rayé', texte)
+        self.assertNotIn('500', texte)
+        sans_nom = unquote(self._lire(appel=None)['reserves_levees'][0]['wa_url'])
+        self.assertIn('?text=Bonjour, le point', sans_nom)
+
+    def test_sans_contact_possible_un_motif_et_aucun_lien(self):
+        for contact, motif in (
+                ({'numero': None, 'motif': 'Client opposé'}, 'Client opposé'),
+                ({'numero': '12', 'motif': None}, whatsapp_client.MOTIF_NUMERO_INUTILISABLE)):
+            self.assertEqual(self._lire(contact), {
+                'motif': motif, 'reserves_levees': [], 'dossier': None})
+
+    def test_rien_sans_le_droit_d_ecrire_ni_sur_un_chantier_annule(self):
+        self.assertIsNone(self._lire(ecrit=False))
+        self.assertIsNone(self._lire(annule=True))
+
+    def test_dossier_pret_apres_la_signature_et_complet_seulement(self):
+        """D-CHL5-44."""
+        self.assertIsNone(self._lire()['dossier'])
+        absente = {'libelle': 'Garanties', 'obligatoire': True, 'present': False}
+        manque = self._lire(signe=True, pieces=[
+            absente, {**absente, 'libelle': 'Accès', 'obligatoire': False}])['dossier']
+        self.assertEqual(manque, {'wa_url': None, 'motif': 'il manque au dossier : Garanties'})
+        for lien, fin in ((None, 'souhaitez le recevoir.'),
+                          ('https://erp.example/portail/client', 'example/portail/client')):
+            pret = self._lire(signe=True, pieces=[{**absente, 'present': True}], lien=lien)
+            texte = unquote(pret['dossier']['wa_url'])
+            self.assertIn('votre dossier est prêt', texte)
+            self.assertTrue(texte.endswith(fin), texte)
+
+    def test_le_lien_du_dossier_est_un_lien_que_le_client_ouvre_deja(self):
+        """D-CHL5-47 — jamais un document à montants sur un lien sans compte."""
+        inst = SimpleNamespace(company_id=1, client_id=2)
+        a_montants, muet = [{'url': '/devis-signe/'}], [{'url': None}]
+        for acces, jeton, docs, attendu in (
+                (True, 'abc', a_montants, '/portail/client'),
+                (None, 'abc', a_montants, None),
+                (False, 'abc', muet, '/intervention/abc'),
+                (None, 'abc', [], '/intervention/abc'),
+                (None, None, [], None)):
+            with mock.patch('apps.portail.selectors.acces_portail_client', return_value=acces), \
+                    mock.patch('apps.installations.suivi_client._jeton_servi',
+                               return_value=jeton), \
+                    mock.patch('apps.installations.suivi_client._documents_de_la_vente',
+                               return_value=docs), \
+                    mock.patch('apps.installations.field_services.url_page_client',
+                               side_effect=lambda chemin, _: chemin):
+                self.assertEqual(whatsapp_client._lien_du_dossier(inst, None), attendu)
+
+
+class AccesClientDepuisLaReceptionTests(SimpleTestCase):
+    """D-CHL5-46 — sans base : l'état dit au bureau, et le geste."""
+
+    def _bloc(self, acces, admin=True, bureau=True, client_id=2):
+        from apps.installations.remise_client import acces_du_client
+        with mock.patch('apps.portail.selectors.acces_portail_client', return_value=acces), \
+                mock.patch('apps.installations.permissions.peut_ecrire_au_client',
+                           return_value=bureau):
+            return acces_du_client(SimpleNamespace(company_id=1, client_id=client_id),
+                                   SimpleNamespace(is_admin_role=admin))
+
+    def test_le_bouton_seulement_pour_l_administrateur_et_sans_acces(self):
+        self.assertEqual(self._bloc(None), {'etat': 'absent', 'peut_creer': True})
+        self.assertEqual(self._bloc(None, admin=False), {'etat': 'absent', 'peut_creer': False})
+        self.assertEqual(self._bloc(True), {'etat': 'actif', 'peut_creer': False})
+        self.assertEqual(self._bloc(False), {'etat': 'retire', 'peut_creer': False})
+        self.assertIsNone(self._bloc(None, admin=False, bureau=False))
+        self.assertIsNone(self._bloc(None, client_id=None))
+
+    def _creer(self, etat, admin=True, **service):
+        from rest_framework.test import APIRequestFactory, force_authenticate
+
+        from apps.installations.views.commissioning import CreerAccesClientView
+        requete = APIRequestFactory().post('/', {}, format='json')
+        force_authenticate(requete, SimpleNamespace(is_authenticated=True, is_admin_role=admin))
+        chantier = SimpleNamespace(company='societe', client_id=2)
+        with mock.patch.object(CreerAccesClientView, '_chantier', return_value=chantier), \
+                mock.patch('apps.installations.remise_client.acces_du_client',
+                           return_value={'etat': etat}), \
+                mock.patch('apps.portail.services.provisionner_compte_portail_client',
+                           **service) as cree:
+            return CreerAccesClientView.as_view()(requete, pk=1), cree
+
+    def test_la_creation_passe_par_le_service_du_portail(self):
+        r, cree = self._creer('absent', return_value=(object(), True, False))
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIn('identifiants non envoyés', r.data['detail'])
+        cree.assert_called_once_with('societe', 2, avec_envoi=True)
+
+    def test_refus_droit_sans_email_et_acces_retire(self):
+        from apps.portail.services import ProvisionnementSansEmail
+        r, cree = self._creer('absent', admin=False)
+        self.assertEqual((r.status_code, cree.call_count), (403, 0))
+        r, cree = self._creer('retire')
+        self.assertEqual((r.status_code, cree.call_count), (409, 0))
+        r, _ = self._creer('absent', side_effect=ProvisionnementSansEmail('Sans e-mail'))
+        self.assertEqual((r.status_code, str(r.data['detail'])), (409, 'Sans e-mail'))
 
 
 class DevisSigneSansOnduleurTests(SimpleTestCase):

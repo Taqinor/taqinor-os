@@ -23,6 +23,7 @@ vi.mock('../../../api/installationsApi', () => ({
     getHistoriqueMuet: vi.fn(() => Promise.resolve({ data: [] })),
     getInterventionHistoriqueMuet: vi.fn(() => Promise.resolve({ data: [] })),
     getPhotos: vi.fn(() => Promise.reject(new Error('non servi'))),
+    getSafety: vi.fn(() => Promise.reject(new Error('non servi'))),
   },
 }))
 vi.mock('../offline/fieldOutbox', () => ({
@@ -571,6 +572,12 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(envoyerPhoto).toHaveBeenCalledWith(stop.id, photo, 'chantier_nettoye', { apresEnvoi: expect.any(Function) })
       expect(await within(auj).findByText('Chantier nettoyé, photo prise')).toBeInTheDocument()
     })
+    it('D-CHL5-75 — sécurité non signée : la photo du nettoyage attend et dit pourquoi', async () => {
+      installationsApi.getSafety.mockResolvedValueOnce({ data: { signe: false, items: [] } })
+      render(<FinDeJournee stop={avecBilan({ chantier_nettoye: false })} date={DATE} onRetour={() => {}} />)
+      expect(await screen.findByText('Photo possible une fois la sécurité signée.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'prendre la photo' })).toBeDisabled()
+    })
     it('photo ni envoyée ni mise en file : la ligne ne se coche pas, la photo reste à prendre', async () => {
       envoyerPhoto.mockResolvedValueOnce(false)
       render(<FinDeJournee stop={avecBilan({ chantier_nettoye: false })} date={DATE} onRetour={() => {}} />)
@@ -903,10 +910,32 @@ describe('Fin de journée — terminer, rouvrir et recharger, file qui se vide',
       await waitFor(() => expect(onTerminee).toHaveBeenCalledWith(null))
     })
 
+    it('D-CHL5-76 — « Terminer la journée ? » nomme les chantiers du jour sans signature, et laisse terminer', async () => {
+      const ici = arret({ client_nom: 'Usine Atlas Plast' })
+      const autres = [
+        { id: 901, client_nom: 'Villa Idrissi', arrivee_site_le: '2026-03-10T08:00:00Z' },
+        { id: 902, client_nom: 'Riad Fassi', arrivee_site_le: '2026-03-10T10:00:00Z' },
+        { id: 903, client_nom: 'Jamais visité', arrivee_site_le: null },
+      ]
+      installationsApi.getSafety.mockImplementation((id) => Promise.resolve({ data: { signe: id === 902, items: [] } }))
+      const confirmer = vi.fn(() => Promise.resolve(true))
+      installationsApi.retourDepotMuet.mockClear()
+      rendreSeul(
+        <ConfirmContext.Provider value={confirmer}>
+          <FinDeJournee stop={ici} arretsDuJour={[ici, ...autres]} date={DATE} onRetour={() => {}} />
+        </ConfirmContext.Provider>)
+      await waitFor(() => expect(installationsApi.getSafety).toHaveBeenCalledWith(902, expect.anything()))
+      await act(async () => {})
+      await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
+      expect(confirmer.mock.calls[0][0].description).toMatch(/^Sécurité non signée : Usine Atlas Plast, Villa Idrissi\. /)
+      await waitFor(() => expect(installationsApi.retourDepotMuet).toHaveBeenCalledWith(ici.id))
+      installationsApi.getSafety.mockImplementation(() => Promise.reject(new Error('non servi')))
+    })
+
     it('journée terminée sans la photo du nettoyage : elle se prend encore, le serveur l’accepte et la compte', async () => {
       const stop = arret({ statut: 'terminee', retour_depot_le: '2026-03-10T13:30:00Z' })
       ouvrir({ ...stop, bilan_du_jour: { ...stop.bilan_du_jour, chantier_nettoye: false } })
-      expect(screen.getByRole('button', { name: 'prendre la photo' })).toBeEnabled()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'prendre la photo' })).toBeEnabled())
       fireEvent.change(screen.getByLabelText('Photo du chantier nettoyé'), { target: { files: [new File(['x'], 'p.jpg')] } })
       expect(await screen.findByText('Chantier nettoyé, photo prise')).toBeInTheDocument()
     })

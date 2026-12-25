@@ -263,22 +263,30 @@ MESSAGE_MEMO_RETOUCHE = (
     "pouvez plus le supprimer. Demandez au Responsable ou au Directeur de le supprimer.")
 
 
+MESSAGE_MEMO_D_UN_AUTRE = (
+    "Vous n'avez pas enregistré ce mémo : seuls son auteur et le bureau peuvent "
+    "le supprimer. Demandez au bureau de le supprimer.")
+
+
 def refus_memo(memo, user):
-    """Le refus de supprimer ``memo`` : l'exception à lever, ou ``None``. La
-    règle est celle de ``core.texte_libre.reserve`` ; qui l'a enregistré et
-    l'entend encore apprend pourquoi il ne peut plus, et qui le peut."""
+    """Le refus de supprimer ``memo`` : l'exception à lever, ou ``None``. Un
+    texte réservé (``core.texte_libre.reserve``) d'abord : qui l'a enregistré et
+    l'entend encore apprend pourquoi il ne peut plus, et qui le peut. Puis
+    ACHT1965 / D-CHL5-60 : chacun ne supprime que les siens, le bureau tous ;
+    sans auteur connu, le bureau s'en charge."""
     from core import texte_libre
-    if not texte_libre.reserve(memo, 'transcript', user):
-        return None
     sien = memo.created_by_id is not None and memo.created_by_id == user.pk
-    return PermissionDenied(refus_de_role(MESSAGE_MEMO_RETOUCHE if sien else MESSAGE_MEMO_RESERVE))
+    if texte_libre.reserve(memo, 'transcript', user):
+        return PermissionDenied(refus_de_role(MESSAGE_MEMO_RETOUCHE if sien else MESSAGE_MEMO_RESERVE))
+    if not sien and not peut_modifier_la_fiche(user):
+        return PermissionDenied(refus_de_role(MESSAGE_MEMO_D_UN_AUTRE))
+    return None
 
 
 def memo_a_supprimer(interv, request):
-    """P48-01 — le mémo désigné par le corps (``None`` : inconnu). Qui peut
-    modifier un texte peut le supprimer, et personne d'autre : un mémo réservé
-    pour ce compte (``core.texte_libre.reserve``, la règle de ``modifier-memo``)
-    → 403 en clair, rien n'est touché."""
+    """P48-01 — le mémo désigné par le corps (``None`` : inconnu). Un mémo que
+    ce compte ne peut pas supprimer (``refus_memo``) → 403 en clair, rien n'est
+    touché."""
     memo = interv.voice_memos.filter(id=oa.id_ou_none(request.data.get('memo'))).first()
     refus = refus_memo(memo, request.user) if memo is not None else None
     if refus is not None:
@@ -438,7 +446,7 @@ def photos_supprimables(vue, interv, pieces):
     """Les identifiants des ``pieces`` de l'intervention dont ``supprimer-photo``
     acceptera la suppression (``peut_supprimer``) : les gardes de la route
     (``permissions.la_route_accepte``), puis ``refus_photo``. Mémos et légendes
-    lus en une requête chacun ; aucune pour qui voit les montants."""
+    lus en une requête chacun ; aucune pour le bureau qui voit les montants."""
     from django.db.models import prefetch_related_objects
 
     from core import texte_libre
@@ -446,7 +454,7 @@ def photos_supprimables(vue, interv, pieces):
     if not la_route_accepte(vue, 'supprimer_photo', user):
         return frozenset()
     pieces = list(pieces)
-    if not texte_libre.masque(user):   # rien n'est réservé au bureau : aucune requête
+    if not texte_libre.masque(user) and peut_modifier_la_fiche(user):   # tout lui est ouvert : aucune requête
         return frozenset(piece.pk for piece in pieces)
     prefetch_related_objects(pieces, 'annotation')
     memos = {}

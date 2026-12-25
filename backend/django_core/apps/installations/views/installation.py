@@ -518,6 +518,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             self.request.data.get('motif_derogation_8221') or '').strip()
         from ..date_de_pose import regler_patch
         from ..dossier_reseau import regler_patch_dossier
+        from ..planification_pose import effacer_fin_au_patch
         regler_patch(serializer.validated_data, old)  # ACSV113 + estampille
         regler_patch_dossier(serializer.validated_data, old)  # T7-4
         with transaction.atomic():
@@ -528,6 +529,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             serializer.instance.refresh_from_db()
             super().perform_update(serializer)
             inst = serializer.instance
+            effacer_fin_au_patch(  # D-CHL5-52
+                inst, old, serializer.validated_data, self.request.user)
             # Le directeur peut tout (03/12/2026) — champs gelés d'un chantier
             # clôturé modifiés sur passe-outre (le sérialiseur l'a
             # accordé) : UNE ligne au journal, dans cette transaction, écrite

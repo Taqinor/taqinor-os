@@ -499,26 +499,27 @@ def abandonner_revision(v2, user=None, *, retrait=False):
     return reactivees
 
 
-def _paniers_ecart_par_taux(precedent, devis):
+def _paniers_ecart_par_taux(precedent, devis, lignes_precedent=None):
     """ATOT22 / ATOT44 — l'écart SIGNÉ des bases (et de la TVA) PAR TAUX entre
     la version facturée ``precedent`` et la V2 ``devis`` (option effective,
     chaîne canonique ``argent.totaux`` vue NET), pour TOUS les taux dont la
     base bouge (un taux à écart nul n'a pas de panier). Rend
-    ``[{taux, base_ht, montant}]`` (Decimal signés), triés par taux."""
+    ``[{taux, base_ht, montant}]`` (Decimal signés), triés par taux.
+    ``lignes_precedent`` : lignes déjà filtrées de ``precedent`` (APOD41)."""
     from decimal import Decimal
 
     from apps.ventes.domain.argent import Vue, totaux
 
-    def _paniers(d):
+    def _paniers(d, lignes=None):
         out = {}
-        for e in totaux(d, vue=Vue.NET).tva_par_taux:
+        for e in totaux(d, vue=Vue.NET, lignes=lignes).tva_par_taux:
             t = Decimal(str(e['taux']))
             base, tva = out.get(t, (Decimal('0'), Decimal('0')))
             out[t] = (base + Decimal(str(e['base'])),
                       tva + Decimal(str(e['montant'])))
         return out
 
-    avant, apres = _paniers(precedent), _paniers(devis)
+    avant, apres = _paniers(precedent, lignes_precedent), _paniers(devis)
     zero = (Decimal('0'), Decimal('0'))
     paniers = []
     for t in sorted(set(avant) | set(apres)):
@@ -529,7 +530,7 @@ def _paniers_ecart_par_taux(precedent, devis):
     return paniers
 
 
-def _documents_ecart(precedent, devis, reste):
+def _documents_ecart(precedent, devis, reste, lignes_precedent=None):
     """ATOT44 (D-ATOT-VER-2 = ``separes``) — les documents d'écart
     ``[(signe, ttc, paniers positifs)]``. Taux de sens opposés ⇒ DEUX
     documents, chacun ventilé par ses seuls taux : un complément (Σ TTC des
@@ -542,7 +543,7 @@ def _documents_ecart(precedent, devis, reste):
     from apps.ventes.models import Facture
     from core.money import quantize_mad
 
-    paniers = _paniers_ecart_par_taux(precedent, devis)
+    paniers = _paniers_ecart_par_taux(precedent, devis, lignes_precedent)
     hausse = [p for p in paniers if p['base_ht'] > 0]
     baisse = [{'taux': p['taux'], 'base_ht': -p['base_ht'],
                'montant': -p['montant']} for p in paniers if p['base_ht'] < 0]
@@ -593,6 +594,88 @@ def _ventiler_document(devis, paniers, montant_ttc):
     return montant_ht, montant_ttc - montant_ht, taux, ventilation
 
 
+def _reprendre_aval(devis, ids, user):
+    """Étape (1) de :func:`rattacher_aval_financier_revision` : BC, factures et
+    sources des versions ``ids`` passent à ``devis``. Rend ``(bc, références
+    des factures, nombre de sources)``."""
+    from apps.ventes import activity
+    from apps.ventes.models import BonCommande, Facture, FactureSource
+
+    # (1) BC — un seul non annulé, rattaché à la V2 si elle n'en a pas.
+    bc = None
+    if not BonCommande.objects.filter(devis=devis).exists():
+        bc = (BonCommande.objects.filter(devis_id__in=ids)
+              .exclude(statut=BonCommande.Statut.ANNULE)
+              .order_by('-pk').first())
+        if bc is not None:
+            ancien = bc.devis.reference if bc.devis_id else '?'
+            bc.devis = devis
+            bc.save(update_fields=['devis'])
+            activity.log_devis_note(
+                devis, user,
+                f'Bon de commande {bc.reference} repris de {ancien} '
+                f'(révision acceptée) — document émis inchangé.')
+    # (1) Factures d'échéancier et sources de facture consolidée.
+    factures = list(Facture.objects.filter(devis_id__in=ids)
+                    .values_list('reference', flat=True))
+    Facture.objects.filter(devis_id__in=ids).update(devis=devis)
+    sources = 0
+    for src in FactureSource.objects.filter(devis_id__in=ids):
+        if FactureSource.objects.filter(
+                facture_id=src.facture_id, devis=devis).exists():
+            continue
+        src.devis = devis
+        src.save(update_fields=['devis'])
+        sources += 1
+    if factures:
+        activity.log_devis_note(
+            devis, user,
+            'Factures reprises de la version remplacée (révision) : '
+            + ', '.join(factures) + '.')
+    return bc, factures, sources
+
+
+def _version_acceptee_modifiee(devis):
+    """APOD41 — la version ACCEPTÉE d'un devis modifié sur place, lue dans
+    l'instantané que nomme ``etude_params.modifie_apres_acceptation`` : ``(copie
+    jamais enregistrée, ses lignes de l'option acceptée, « jj/mm/aaaa »)``, ou
+    ``None`` sans instantané de CE devis."""
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+
+    from apps.ventes.models import ConfigurationDevisSnapshot, Devis, LigneDevis
+    from apps.ventes.utils.options import (
+        deux_options_declarees, filter_lines_for_option)
+
+    marque = (devis.etude_params or {}).get('modifie_apres_acceptation')
+    if not isinstance(marque, dict) or not marque.get('instantane'):
+        return None
+    instantane = ConfigurationDevisSnapshot.objects.filter(
+        pk=marque['instantane'], devis_id=devis.pk,
+        company_id=devis.company_id).first()
+    if instantane is None:
+        return None
+
+    def _champs(modele, valeurs):
+        champs = (modele._meta.get_field(nom) for nom in valeurs)
+        return {c.attname: c.to_python(valeurs[c.name]) for c in champs}
+
+    contenu = instantane.contenu
+    copie = Devis.objects.get(pk=devis.pk)
+    copie.etude_params = {**(copie.etude_params or {}), **(contenu.get('etude') or {})}
+    entete = contenu.get('entete') or {}
+    for nom, valeur in _champs(Devis, {
+            'remise_globale': contenu['remise_globale'],
+            'taux_tva': entete.get('taux_tva', copie.taux_tva)}).items():
+        setattr(copie, nom, valeur)
+    lignes = [LigneDevis(devis=copie, **_champs(LigneDevis, ligne))
+              for ligne in contenu['lignes']]
+    if devis.option_acceptee and deux_options_declarees(copie, lignes=lignes):
+        lignes = filter_lines_for_option(lignes, devis.option_acceptee, devis=copie)
+    date = timezone.localtime(parse_datetime(marque['date']))
+    return copie, lignes, f'{date:%d/%m/%Y}'
+
+
 def rattacher_aval_financier_revision(devis, *, user=None,
                                       confirmer_avoir=False):
     """QJR560 / D-QJR5-11 — V2 d'un devis signé acceptée : l'aval FINANCIER
@@ -628,13 +711,16 @@ def rattacher_aval_financier_revision(devis, *, user=None,
     (``confirmer_avoir``, aperçu « Prix négocié » ``avoir_a_confirmer``) ;
     sinon une note le dit et le résultat porte ``avoir_a_confirmer``.
 
+    APOD41 — sans prédécesseur accepté, un ACCEPTÉ modifié sur place se compare
+    à l'instantané de sa version acceptée : même devis, donc étape (2) seule.
+
     Rend un dict ``{bc, factures, sources, ecart_ttc, document}`` ou ``None``
-    quand aucun prédécesseur accepté n'existe."""
+    sans prédécesseur accepté ni instantané."""
     from decimal import Decimal
 
     from apps.ventes import activity
-    from apps.ventes.models import (
-        Avoir, BonCommande, Devis, Facture, FactureSource)
+    from apps.ventes.domain.argent import Vue, totaux
+    from apps.ventes.models import Avoir, Devis, Facture
     from apps.ventes.selectors import predecesseurs_acceptes
     from apps.ventes.utils.company_settings import create_provisoire
     from apps.ventes.utils.options import option_totaux
@@ -642,46 +728,27 @@ def rattacher_aval_financier_revision(devis, *, user=None,
 
     # VNT51 — LA lecture partagée avec ``devis_accepted(avenant_de=…)``.
     acceptes = predecesseurs_acceptes(devis)  # le plus proche d'abord
-    if not acceptes:
-        return None
-    precedent = acceptes[0]
-    ids = [d.pk for d in acceptes]
-
-    # (1) BC — un seul non annulé, rattaché à la V2 si elle n'en a pas.
-    bc = None
-    if not BonCommande.objects.filter(devis=devis).exists():
-        bc = (BonCommande.objects.filter(devis_id__in=ids)
-              .exclude(statut=BonCommande.Statut.ANNULE)
-              .order_by('-pk').first())
-        if bc is not None:
-            ancien = bc.devis.reference if bc.devis_id else '?'
-            bc.devis = devis
-            bc.save(update_fields=['devis'])
-            activity.log_devis_note(
-                devis, user,
-                f'Bon de commande {bc.reference} repris de {ancien} '
-                f'(révision acceptée) — document émis inchangé.')
-    # (1) Factures d'échéancier et sources de facture consolidée.
-    factures = list(Facture.objects.filter(devis_id__in=ids)
-                    .values_list('reference', flat=True))
-    Facture.objects.filter(devis_id__in=ids).update(devis=devis)
-    sources = 0
-    for src in FactureSource.objects.filter(devis_id__in=ids):
-        if FactureSource.objects.filter(
-                facture_id=src.facture_id, devis=devis).exists():
-            continue
-        src.devis = devis
-        src.save(update_fields=['devis'])
-        sources += 1
-    if factures:
-        activity.log_devis_note(
-            devis, user,
-            'Factures reprises de la version remplacée (révision) : '
-            + ', '.join(factures) + '.')
+    bc, factures, sources, lignes_avant = None, [], 0, None
+    if acceptes:
+        precedent = acceptes[0]
+        bc, factures, sources = _reprendre_aval(
+            devis, [d.pk for d in acceptes], user)
+        origine = f'remplace {precedent.reference}'
+        nom, suite = 'Écart de révision', 'écart de révision'
+        motif = f'Révision {devis.reference} ({origine}) — {suite}.'
+    else:
+        version = _version_acceptee_modifiee(devis)
+        if version is None:
+            return None
+        precedent, lignes_avant, date = version
+        origine = suite = f'modification après acceptation du {date}'
+        motif = f'Modification après acceptation du {date}'
+        nom = f'{motif} : écart de'
 
     # (2) L'écart, au centime.
     ecart = (Decimal(str(option_totaux(devis)['ttc']))
-             - Decimal(str(option_totaux(precedent)['ttc'])))
+             - Decimal(str(totaux(precedent, vue=Vue.NET,
+                                  lignes=lignes_avant).ttc)))
     # Relecture sur une instance FRAÎCHE (celle de l'appelant garde ses caches).
     devis = Devis.objects.select_related('client', 'lead', 'company').get(
         pk=devis.pk)
@@ -701,7 +768,7 @@ def rattacher_aval_financier_revision(devis, *, user=None,
     if reste == 0 or (encore_une_tranche and reste > 0):
         activity.log_devis_note(
             devis, user,
-            f'Écart de révision {ecart:.2f} MAD TTC porté par la suite de '
+            f'{nom} {ecart:.2f} MAD TTC porté par la suite de '
             f"l'échéancier (reste à facturer {reste:.2f} MAD).")
         return {'bc': bc, 'factures': factures, 'sources': sources,
                 'ecart_ttc': ecart, 'document': None}
@@ -712,12 +779,12 @@ def rattacher_aval_financier_revision(devis, *, user=None,
     company = devis.company
     # ATOT44 (D-ATOT-VER-2) — taux de sens opposés : complément ET avoir.
     for signe, montant_ttc, paniers in _documents_ecart(
-            precedent, devis, reste):
+            precedent, devis, reste, lignes_avant):
         if signe < 0 and (not confirmer_avoir or not emises):
             # VNT64 — jamais un avoir d'écart sans confirmation (D-VNT-2).
             activity.log_devis_note(
                 devis, user,
-                f'Écart de révision {ecart:.2f} MAD TTC : avoir de '
+                f'{nom} {ecart:.2f} MAD TTC : avoir de '
                 f'{montant_ttc:.2f} MAD à confirmer (aucun avoir émis '
                 'automatiquement).')
             resultat['avoir_a_confirmer'] = montant_ttc
@@ -732,7 +799,7 @@ def rattacher_aval_financier_revision(devis, *, user=None,
                     statut=Facture.Statut.BROUILLON,
                     type_facture=Facture.TypeFacture.COMPLETE,
                     libelle=(f'Complément révision {devis.reference} '
-                             f'(remplace {precedent.reference})')[:255],
+                             f'({origine})')[:255],
                     montant_ht=montant_ht, montant_tva=montant_tva,
                     montant_ttc=montant_ttc, taux_tva=taux,
                     ventilation_tva=ventilation, created_by=user)
@@ -741,7 +808,7 @@ def rattacher_aval_financier_revision(devis, *, user=None,
             activity.log_devis_note(
                 devis, user,
                 f'Facture complémentaire {document.reference} (brouillon) : '
-                f'{montant_ttc:.2f} MAD TTC — écart de révision.')
+                f'{montant_ttc:.2f} MAD TTC — {suite}.')
         else:
             # ATOT45 — LE constructeur d'avoir d'écart (ATOT43) : plafond par
             # facture, répartition, statuts recalculés, ``avoir_cree``.
@@ -751,8 +818,7 @@ def rattacher_aval_financier_revision(devis, *, user=None,
                 devis, montant_ttc, paniers or [
                     {'taux': taux, 'base_ht': montant_ht,
                      'montant': montant_tva}], user=user,
-                motif=(f'Révision {devis.reference} (remplace '
-                       f'{precedent.reference}) — écart de révision.'))
+                motif=motif)
             # ATOT22 — le taux de l'écart, jamais celui de la facture visée.
             Avoir.objects.filter(pk__in=[a.pk for a in avoirs]).update(
                 taux_tva=taux)
@@ -760,7 +826,7 @@ def rattacher_aval_financier_revision(devis, *, user=None,
             activity.log_devis_note(devis, user, 'Avoir(s) ' + ', '.join(
                 f'{a.reference} : {a.montant_ttc:.2f} MAD TTC sur '
                 f'{a.facture.reference}' for a in avoirs)
-                + ' — écart de révision.')
+                + f' — {suite}.')
         resultat['document'] = resultat['document'] or document
     return resultat
 

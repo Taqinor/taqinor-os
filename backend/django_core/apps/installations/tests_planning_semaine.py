@@ -539,6 +539,8 @@ class ContratLot3PlanningTests(TestCase):
         self.assertEqual(risque['texte'],
                          f'Pluie annoncée lundi {lundi.day} à Fès : pose à revoir (Riad Fassi).')
         self.assertEqual((risque['source'], meteo['par_ville']), ('site', []))
+        # ACHT1940 — ni ciel ni température dans ces prévisions : rien n'est dit.
+        self.assertEqual((risque['temperature_c'], meteo['ciels']), (None, []))
 
     def test_sans_position_la_meteo_est_celle_de_la_ville_et_le_dit(self):
         """Décision du 24/12/2026 — sans position : la prévision de la ville,
@@ -558,11 +560,17 @@ class ContratLot3PlanningTests(TestCase):
             self._interv(inconnu, jour, equipe=False)
         point = weather.point_meteo(None, None, 'Fès')
         cle = weather.cle_prevision(point['lat'], point['lng'], lundi)
-        cache.set(cle, {'precipitation_mm': 9.0, 'windgusts_kmh': 0.0}, 60)
+        cache.set(cle, {'precipitation_mm': 9.0, 'windgusts_kmh': 0.0,
+                        'code_ciel': 61, 'temperature_max_c': 12.4}, 60)
         self.addCleanup(cache.delete, cle)
         meteo = self._get(debut=lundi).data['meteo']
         self.assertEqual(meteo['par_ville'],
                          [{'date': lundi.isoformat(), 'installation_id': riad.pk}])
+        # ACHT1940 — le ciel du jour, lu à la ville lui aussi.
+        self.assertEqual(meteo['ciels'], [
+            {'date': lundi.isoformat(), 'ville': 'Fès', 'source': 'ville',
+             'ciel': 'pluie', 'temperature_c': 12}])
+        self.assertEqual(set(meteo['ciels'][0]), set(CONTRAT['meteo']['ciels'][0]))
         risque, = meteo['risques']
         self.assertEqual((risque['installation_id'], risque['source'], risque['ville']),
                          (riad.pk, 'ville', 'Fès'))

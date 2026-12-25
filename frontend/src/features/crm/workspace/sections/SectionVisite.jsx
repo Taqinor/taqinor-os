@@ -14,7 +14,7 @@ import {
   FormField, Input, Button, Badge, Spinner,
 } from '../../../../ui'
 import { formatDate } from '../../../../lib/format'
-import { getField } from '../draftCore'
+import { getField, leadOppose } from '../draftCore'
 import crmApi from '../../../../api/crmApi'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
 import { STATUT_VISITE_TONE } from '../../relances/visiteGuidance'
@@ -191,7 +191,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
             <p className="mb-2 text-xs text-muted-foreground">
               Un rendez-vous qui n’est pas une visite technique (appel, passage, signature).
             </p>
-            <AppointmentBooker leadId={leadId} />
+            <AppointmentBooker leadId={leadId} oppose={leadOppose(state)} />
           </div>
         </details>
       )}

@@ -5,15 +5,93 @@ Rejoue la sonde V4 LVIS-5 : aujourd'hui 201, 201 et une note doublée
 (« Visite technique créée. » + « Visite technique planifiée le … »).
 """
 import datetime
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
+from django.test import SimpleTestCase
 from django.utils import timezone
 
 from apps.crm.models import LeadActivity
+from apps.visites import services
 from apps.visites.models import VisiteTerrain
+from apps.visites.serializers import VisiteTerrainSerializer
 from apps.visites.tests.test_visite_terrain import (
     BUREAU, User, VisiteTerrainBase, auth, make_user)
 
 URL = '/api/django/visites/visites/'
+CONTRAT = (Path(services.__file__).parent / 'contract_samples'
+           / 'visite_planifier.json')
+
+
+class VisiteExistanteSansBaseTests(SimpleTestCase):
+    """D-CHL5-74 — la règle elle-même, avec des doublures (aucune base)."""
+
+    def setUp(self):
+        self.lead = SimpleNamespace(company_id=1)
+        self.demain = timezone.localdate() + datetime.timedelta(days=1)
+
+    def _visite(self, **champs):
+        technicien = SimpleNamespace(
+            get_full_name=lambda: 'Youssef Alami', username='youssef')
+        return SimpleNamespace(**{
+            'pk': 13, 'date_prevue': self.demain, 'commercial': technicien,
+            'heure_debut': datetime.time(9, 30), **champs})
+
+    def _planifier(self, existante, **options):
+        with mock.patch.object(services, 'visite_en_attente',
+                               return_value=existante), \
+                mock.patch.object(services, '_deplacer_visite',
+                                  return_value='déplacée') as deplacer:
+            try:
+                return services.planifier_visite(
+                    self.lead, None, self.demain, replanifier=True,
+                    **options), deplacer
+            except services.VisiteExistante as refus:
+                return refus, deplacer
+
+    def test_sans_confirmation_409_et_rien_n_est_deplace(self):
+        refus, deplacer = self._planifier(
+            self._visite(), avertir_existante=True)
+        self.assertEqual(refus.status_code, 409)
+        self.assertEqual(refus.detail['code'], 'visite_existante')
+        self.assertEqual(refus.detail['visite_existante']['id'], 13)
+        self.assertEqual(
+            refus.detail['detail'],
+            f'Une visite existe le {self.demain:%d/%m/%Y} à 9h30, '
+            'avec Youssef Alami.')
+        deplacer.assert_not_called()
+
+    def test_confirmee_ou_appel_interne_deplace(self):
+        resultat, deplacer = self._planifier(self._visite())
+        self.assertEqual(resultat, ('déplacée', {}))
+        deplacer.assert_called_once()
+
+    def test_visite_passee_ne_demande_rien(self):
+        hier = timezone.localdate() - datetime.timedelta(days=1)
+        resultat, _ = self._planifier(
+            self._visite(date_prevue=hier), avertir_existante=True)
+        self.assertEqual(resultat, ('déplacée', {}))
+
+    def test_corps_du_contrat(self):
+        exemple = json.loads(
+            CONTRAT.read_text(encoding='utf-8'))['exemple_visite_existante']
+        self.assertEqual(services.VisiteExistante(self._visite(
+            date_prevue=datetime.date(2026, 9, 24))).detail, exemple)
+
+    def test_ni_heure_ni_technicien_la_phrase_les_omet(self):
+        corps = services.VisiteExistante(self._visite(
+            date_prevue=datetime.date(2026, 9, 24), heure_debut=None,
+            commercial=None)).detail
+        self.assertEqual(corps['detail'], 'Une visite existe le 24/09/2026.')
+        self.assertIsNone(corps['visite_existante']['heure_debut'])
+        self.assertIsNone(corps['visite_existante']['technicien'])
+
+    def test_confirmation_a_la_creation_seulement(self):
+        self.assertIn('replanifier', VisiteTerrainSerializer().fields)
+        self.assertNotIn(
+            'replanifier', VisiteTerrainSerializer(VisiteTerrain()).fields)
 
 
 class PlanificationUniqueTests(VisiteTerrainBase):
@@ -65,9 +143,18 @@ class PlanificationUniqueTests(VisiteTerrainBase):
             URL, {'lead': self.lead.id, 'date_prevue': self.hier.isoformat(),
                   'commercial': self.inactif.id}, format='json')
         self.assertEqual(refus.status_code, 400, refus.data)
+        # D-CHL5-74 — sans confirmation : 409 nommé, rien n'a bougé.
+        corps = {'lead': self.lead.id, 'date_prevue': self.demain.isoformat()}
+        refus = self.api_bureau.post(URL, corps, format='json')
+        self.assertEqual(refus.status_code, 409, refus.data)
+        self.assertEqual(refus.data['code'], 'visite_existante')
+        self.assertEqual(refus.data['visite_existante']['id'], attente.id)
+        self.assertEqual(self._notes_visite(), [])
+        date_avant = attente.date_prevue
+        attente.refresh_from_db()
+        self.assertEqual(attente.date_prevue, date_avant)
         resp = self.api_bureau.post(
-            URL, {'lead': self.lead.id,
-                  'date_prevue': self.demain.isoformat()}, format='json')
+            URL, {**corps, 'replanifier': True}, format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
         self.assertEqual(resp.data['id'], attente.id)
         self.assertEqual(
@@ -83,7 +170,7 @@ class PlanificationUniqueTests(VisiteTerrainBase):
             URL, {'lead': self.lead.id, 'date_prevue': self.hier.isoformat(),
                   'commercial': self.inactif.id}, format='json')
         self.api_bureau.post(
-            URL, {'lead': self.lead.id,
+            URL, {'lead': self.lead.id, 'replanifier': True,
                   'date_prevue': self.demain.isoformat()}, format='json')
         notes = self._notes_visite()
         self.assertEqual(len(notes), 1, notes)

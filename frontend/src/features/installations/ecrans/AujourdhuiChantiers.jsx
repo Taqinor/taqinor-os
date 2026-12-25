@@ -269,6 +269,7 @@ const SANS_DROIT = {
   pose_a_confirmer: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
   acompte_attendu: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
   retard: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
+  securite_non_signee: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
 }
 // Servi par chantier sur sa ligne d'argent ; clé absente : le bouton reste.
 const acompteRefuse = (l) => l.genre === 'a_encaisser' && l.peut_demander_acompte === false

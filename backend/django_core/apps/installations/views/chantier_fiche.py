@@ -107,7 +107,7 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
     def suivi_client(self, request, pk=None):
         """ACHT1370 — ce que voit le client (contrat ``chantier_suivi_client.json``),
         IDENTIQUE à la clé ``suivi_client`` du lien public, sauf l'adresse des
-        photos (lues par la session) ; autre société ou hors portée ⇒ 404."""
+        photos (signée, dix minutes) ; autre société ou hors portée ⇒ 404."""
         from ..photos_client import apercu_du_bureau
         from ..suivi_client import suivi_client
         chantier = self.get_object()
@@ -121,9 +121,10 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
         pose et équipe, signature, réserves (contrat
         ``chantier_reception.json``), pièces remises ; autre société ou hors portée ⇒ 404."""
         from core import passe_outre
-        from ..remise_client import bloc_remise
+        from ..remise_client import acces_du_client, bloc_remise
         from ..selectors_recette import (
             pv_reception_signe, reception_du_chantier, retrait_disponible)
+        from ..whatsapp_client import messages_de_reception
         installation = self.get_object()
         # ACHT1528 — la règle même de ``RetirerReserveView``.
         peut_retirer = (
@@ -136,9 +137,13 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
         lues = {}
         peut_cocher = self.peut_remplir_le_chantier(installation) and (
             not installation.annule or passe_outre.est_directeur(request.user))
+        lu = reception_du_chantier(installation)
         return Response({
-            **reception_du_chantier(installation),
+            **lu,
+            'messages_client': messages_de_reception(
+                installation, lu['reserves'], request.user, request),
             'remise': bloc_remise(installation, peut_cocher),
+            'acces_client': acces_du_client(installation, request.user),
             'peut_retirer_reserve': bool(peut_retirer),
             'peut_lever_reserve': la_route_ouvre(
                 self, 'lever_reserve', request.user, installation, lues=lues),

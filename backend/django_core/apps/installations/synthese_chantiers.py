@@ -797,6 +797,7 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         + _poses_a_confirmer(donnees['_a_confirmer'], planifiees, datees,
                              {x['installation_id'] for x in a_deplacer}
                              | {pk for pk, f in donnees['_faits'].items() if f.get('conflit')})
+        + _securites_non_signees(company, user, ids, jour)
         + _a_regler(donnees, actifs, materiel, peut_commander, jour))
     _retirer_les_gestes_refuses(a_regler, ids, user)
     return {
@@ -1030,6 +1031,33 @@ def _poses_du_jour_sans_equipe(planifiees, datees, equipes_dites, jour, peut_pla
              'bouton': "Choisir l'équipe de pose" if peut_planifier else None,
              'geste': 'fixer_date_pose' if peut_planifier else None}
             for pk, c in sorted(sans.items()) if pk not in couverts]
+
+
+def _securites_non_signees(company, user, ids, jour):
+    """D-CHL5-76 — une ligne par chantier où une journée des 7 derniers jours,
+    aujourd'hui compris, a été terminée (retour au dépôt noté) sans signature
+    de la sécurité : la plus récente. Consignes jamais ouvertes = pas signées.
+    La signature reste possible après coup : elle retire la ligne. Une requête,
+    quel que soit le nombre de chantiers."""
+    from .selectors_portee import interventions_du_compte
+    finies = interventions_du_compte(
+        Intervention.objects.filter(
+            company=company, installation_id__in=ids, annulee=False,
+            retour_depot_le__date__gte=jour - timedelta(days=FENETRE_JOURS),
+            retour_depot_le__date__lte=jour).exclude(safety_signoff__signe=True),
+        user).select_related('installation__client', 'installation__lead').order_by('-retour_depot_le', '-pk')
+    lignes = {}
+    for i in finies:
+        fin = fin_de_l_arret(i)
+        if fin is None or i.installation_id in lignes:
+            continue
+        date, c = timezone.localtime(fin).date(), i.installation
+        quand = "d'aujourd'hui" if date == jour else f'du {date.day} {_MOIS[date.month - 1]}'
+        lignes[c.pk] = {
+            'genre': 'securite_non_signee', 'installation_id': c.pk, 'reference': c.reference,
+            'titre': _titre(c), 'detail': f'Journée {quand} terminée, sécurité non signée.',
+            'bouton': None, 'geste': None}
+    return list(lignes.values())
 
 
 def _conflits_a_venir(planifiees, jour):

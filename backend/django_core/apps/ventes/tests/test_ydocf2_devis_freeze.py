@@ -511,7 +511,7 @@ class PasseOutreDirecteurDevisTests(TestCase):
         notes = DevisActivity.objects.filter(
             devis=devis, body__startswith='Passe-outre du directeur')
         url = f'/api/django/ventes/devis/{devis.id}/'
-        url_ligne = f'/api/django/ventes/lignes-devis/{ligne.id}/'
+        url_ligne = f'/api/django/ventes/devis-lignes/{ligne.id}/'
         for adresse, corps, lignes in (
                 (url, {'note': 'A'}, 0),
                 (url_ligne, {'quantite': '1'}, 0),
@@ -523,6 +523,37 @@ class PasseOutreDirecteurDevisTests(TestCase):
                 self.assertEqual(r.status_code, 200, r.data)
                 self.assertEqual(lignes_passe_outre(devis.id).count(), lignes)
                 self.assertEqual(notes.count(), lignes)
+
+    def test_accepte_modifie_emet_devis_modifie_apres_acceptation(self):
+        """APOD80 — un geste qui change un accepté s'annonce UNE fois, devis
+        relu et auteur compris ; sans changement, ou sur un envoyé : rien."""
+        from core.events import devis_modifie_apres_acceptation
+        recus = []
+
+        def temoin(sender, devis, user=None, **_reste):
+            self.assertIn('modifie_apres_acceptation', devis.etude_params)
+            recus.append((devis.pk, devis.statut, getattr(user, 'pk', None)))
+
+        devis = self._devis(16, Devis.Statut.ACCEPTE)
+        url = f'/api/django/ventes/devis-lignes/{self._ligne(devis).id}/'
+        envoye = self._devis(17, Devis.Statut.ENVOYE)
+        url_envoye = f'/api/django/ventes/devis-lignes/{self._ligne(envoye).id}/'
+        devis_modifie_apres_acceptation.connect(temoin)
+        self.addCleanup(devis_modifie_apres_acceptation.disconnect, temoin)
+        annonce = [(devis.pk, Devis.Statut.ACCEPTE, self.directeur.pk)]
+        for adresse, quantite, attendu in (
+                (url, '2', annonce), (url, '2', []), (url_envoye, '2', [])):
+            with self.subTest(adresse=adresse, attendu=attendu):
+                recus.clear()
+                r = auth(self.directeur).patch(
+                    adresse, {'quantite': quantite}, format='json',
+                    **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(recus, attendu)
+        recus.clear()
+        r = self._remplacer(devis, '1200', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(recus, annonce)
 
     def test_entete_accepte_client_change_effet_nomme_bc_et_factures(self):
         """APOD34 — changer le client d'un accepté : l'effet annoncé nomme le

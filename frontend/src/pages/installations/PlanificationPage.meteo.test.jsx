@@ -25,8 +25,8 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
     expect(caseDu(d.jours[0].date)).toHaveTextContent('Pluie · Fès')
     expect(screen.getByText('Riad Fassi').closest('.pl-carte')).toHaveTextContent('Pluie annoncée')
     expect(screen.getByText('Usine Atlas Plast').closest('.pl-carte')).not.toHaveTextContent(/annoncé/)
-    // Ni ciel ni température ne sont servis : jamais « Soleil · 19° ».
-    expect(document.querySelector('.pl-grille')).not.toHaveTextContent(/Soleil|°/)
+    // ACHT1940 — la température servie avec le risque se lit après la ville.
+    expect(caseDu(d.jours[0].date)).toHaveTextContent('Pluie · Fès 12°')
     cleanup()
     const vent = lot3()
     vent.meteo.risques[0].causes = ['pluie', 'vent']
@@ -144,6 +144,43 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
     } finally { vi.useRealTimers() }
   })
 
+  it('ACHT1940 · chaque jour dit son ciel et sa température servis ; deux villes ne se mélangent pas ; rien d’inconnu n’est écrit', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T10:00:00') })
+    try {
+      const d = lot3()
+      const jour = (n) => document.querySelector(`.pl-meteo__jour[data-du="2026-12-${n}"]`)
+      const lire = async (ciels) => {
+        cleanup()
+        d.meteo.ciels = ciels
+        servir(d)
+        renderPage('responsable', droits)
+        await screen.findByText('Semaine du 21 décembre')
+        return jour(23)
+      }
+      const [soleil] = d.meteo.ciels.filter((c) => c.date === '2026-12-23')
+      const une = await lire([soleil])
+      expect(une.querySelector('.pl-meteo__court')).toHaveTextContent(/^Soleil · 19°\*$/)
+      expect(une.querySelector('[data-ciel="soleil"]')).not.toBeNull()
+      expect(une).toHaveTextContent('Casablanca : Soleil · 19°. Température la plus haute du jour. Aucun risque annoncé (météo de la ville)')
+      const deux = await lire([soleil, { ...soleil, ville: 'Fès', ciel: 'nuageux', temperature_c: 9 }])
+      expect(deux.querySelector('.pl-meteo__court')).toHaveTextContent('Soleil · 19° · Casablanca, +1')
+      expect(deux).toHaveTextContent('Fès : Nuageux · 9°')
+      // Une seule des deux valeurs connue : elle seule ; aucune : pas un mot de ciel.
+      expect((await lire([{ ...soleil, ciel: null }])).querySelector('.pl-meteo__court')).toHaveTextContent(/^19°\*$/)
+      expect((await lire([{ ...soleil, temperature_c: null }])).querySelector('.pl-meteo__court')).toHaveTextContent(/^Soleil\*$/)
+      for (const rien of [[], undefined, [{ ...soleil, ciel: null, temperature_c: null }]]) {
+        const vide = await lire(rien)
+        expect(vide).toHaveTextContent('Aucun risque annoncé')
+        expect(vide).not.toHaveTextContent(/Soleil|°/)
+      }
+      // Deux jours voisins de ciel différent gardent chacun leur case.
+      d.equipes[1].jours[3].cartes = d.equipes[0].jours[2].cartes.map((c) => ({ ...c, intervention_id: 990 }))
+      d.meteo.par_ville.push({ ...d.meteo.par_ville[0], date: '2026-12-24' })
+      await lire([soleil, { ...soleil, date: '2026-12-24', ciel: 'nuageux', temperature_c: 17 }])
+      expect(jour(24).querySelector('.pl-meteo__court')).toHaveTextContent(/^Nuageux · 17°\*$/)
+    } finally { vi.useRealTimers() }
+  })
+
   it('pastille météo · la cause et la ville se lisent en entier, sur deux lignes s’il le faut', async () => {
     const d = lot3()
     Object.assign(d.meteo.risques[0], { ville: 'Mohammedia', source: 'ville' })
@@ -152,7 +189,7 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
     await screen.findByText('Semaine du 21 décembre')
     appliquerFeuille()
     const pastille = document.querySelector('.pl-meteo__risque')
-    expect(pastille).toHaveTextContent('Pluie · Mohammedia*')
+    expect(pastille).toHaveTextContent('Pluie · Mohammedia 12°*')
     expect(style(pastille).whiteSpace).toBe('normal')
     expect(style(pastille).overflow).not.toBe('hidden')
     expect(style(pastille.querySelector('span')).textOverflow).not.toBe('ellipsis')
@@ -171,7 +208,7 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
       expect(style(jour(23)).minHeight).toBe('37px') // 36 px et le filet
       expect(style(titre()).minHeight).toBe('37px')
       expect(style(jour(23).querySelector('.pl-meteo__dit')).whiteSpace).toBe('nowrap')
-      expect(jour(23).querySelector('[aria-hidden]')).toHaveTextContent(/^Sans risque\*$/)
+      expect(jour(23).querySelector('.pl-meteo__court')).toHaveTextContent(/^Soleil · 19°\*$/)
       expect(titre()).toHaveTextContent('* météo de la ville')
       unmount()
       d.meteo.par_ville = []

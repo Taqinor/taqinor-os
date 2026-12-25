@@ -43,3 +43,12 @@ def pompe_du_devis_lie(devis_id, company):
         return None
     devis = Devis.objects.filter(pk=devis_id, company=company).first()
     return _pompe_du_devis(devis) if devis is not None else None
+
+
+def cv_de_la_pompe(devis):
+    """D-CHL5-49 — puissance en CV de la pompe retenue par l'étude d'un devis déjà lu
+    (``etude_params['pompe_cv']``), ou ``None`` si l'étude ne la connaît pas. Jamais
+    tirée de la puissance des panneaux. Aucune requête."""
+    cv = (getattr(devis, 'etude_params', None) or {}).get('pompe_cv')
+    connue = isinstance(cv, (int, float)) and not isinstance(cv, bool) and cv > 0
+    return round(cv, 2) if connue else None
