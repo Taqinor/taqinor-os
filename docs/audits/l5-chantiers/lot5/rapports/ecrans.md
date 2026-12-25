@@ -139,3 +139,10 @@ Rien n'est changé tant que Reda n'a pas dit laquelle des deux réponses vaut ; 
 | D-CHL5-74 | abbda44c43 | Poser une visite alors qu'une autre est à venir avertit d'abord, puis remplace après confirmation | 6 sans base et 40 d'écran joués, 4 écrits non joués | le manuel de l'assistant ne dit pas encore la confirmation ; l'outil de rejeu `crm/parcours_suivi_outils.py` peut recevoir ce refus |
 
 Schéma OpenAPI à régénérer : `replanifier`, refus 409, `lead_ne_plus_contacter`.
+
+### Sécurité signée : photo et fin de journée
+
+| Tâche | Commit | Ce qui change | Tests | Reste |
+|---|---|---|---|---|
+| D-CHL5-75 | 707f0097c8 | Aucune photo d'intervention avant la signature de la sécurité, une seule règle pour tous les écrans du terrain ; cocher un point et taper un numéro restent libres | 2463 d'écran joués (suites entières chantiers et interventions) | aucun refus du serveur : hors ligne, une fiche de sécurité jamais lue laisse encore prendre la photo ; Réception et photos du dossier ne sont pas concernées |
+| D-CHL5-76 | c91ce7d0df | « Terminer la journée » nomme les clients dont la sécurité n'est pas signée et laisse terminer ; le bureau voit une ligne par chantier sur « Aujourd'hui », pendant 7 jours | mêmes suites, 1 écrit non joué | la durée de 7 jours est un choix de construction ; au premier affichage, des journées récentes jamais signées peuvent apparaître |
