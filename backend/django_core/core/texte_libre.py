@@ -144,6 +144,21 @@ def pour_document(texte, user=None, langue='fr'):
     return M.sans_proposition(texte) if M.portees(texte) else texte
 
 
+def designation_pour_document(texte, nom_produit='', du_devis=False):
+    """PUBLIC — la désignation d'un article sur un DOCUMENT REMIS AU CLIENT
+    (compte rendu, bon de livraison, PV). SAISIE À LA MAIN, elle passe par
+    ``pour_document`` (« Location nacelle 900 DH » → « Location nacelle »).
+    Celle d'un PRODUIT du catalogue sort mot pour mot (« Coffret DH 63 » est
+    un calibre) : ligne du devis liée à un produit (``du_devis``), ou texte
+    égal au nom du produit lié (``nom_produit``, vide sans produit)."""
+    nom = (nom_produit or '').strip()
+    texte = (texte or '').strip() or nom
+    # ``[:255]`` : le nom est recopié coupé à la taille du champ.
+    if nom and (du_devis or texte in (nom, nom[:255].strip())):
+        return texte
+    return pour_document(texte)
+
+
 def reserve_pour_document(texte, numero, user=None, langue='fr'):
     """PUBLIC — une RÉSERVE imprimée sur un document remis au client (PDF du
     compte rendu, PV, page publique), quel que soit le profil qui l'imprime :

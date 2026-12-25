@@ -11,10 +11,12 @@ Run :
 """
 import itertools
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest import mock
 
 import fitz
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -235,3 +237,22 @@ class ComposantsTests(TestCase):
             [c['designation']
              for c in builders._composants(chantier, services=True)],
             ['Installation', 'Transport'])
+
+
+class DesignationSansMontantTests(SimpleTestCase):
+    """PV, bon de livraison et dossier de remise lisent ``_composants`` : une
+    ligne libre tapée avec son prix s'y imprime sans le montant, celle du
+    catalogue mot pour mot. ROUGE sans la correction."""
+
+    def test_ligne_libre_sans_montant_catalogue_mot_pour_mot(self):
+        from apps.documents import builders
+        coffret = SimpleNamespace(nom='Coffret DH 63', marque='', categorie=None, role_devis='structure')
+        chantier = SimpleNamespace(company=None, devis=None, bom=[
+            {'produit_id': 7, 'designation': 'Coffret DH 63', 'quantite': 1},
+            {'produit_id': None, 'designation': 'Nacelle élévatrice 900 DH', 'quantite': 1},
+            {'produit_id': None, 'designation': 'Onduleur Deye 12K', 'quantite': 1}])
+        with mock.patch('apps.stock.selectors.get_produit_scoped', return_value=coffret), \
+                mock.patch('apps.ventes.selectors_sorties_vente.garantie_vendue_du_devis', return_value=''):
+            lignes = builders._composants(chantier)
+        self.assertEqual([c['designation'] for c in lignes],
+                         ['Coffret DH 63', 'Nacelle élévatrice', 'Onduleur Deye 12K'])

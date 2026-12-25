@@ -185,18 +185,12 @@ def _details_serie(caracteristiques):
 
 
 def _designation_imprimee(ligne, du_devis=False):
-    """Garde de fusion B1 — la désignation SAISIE À LA MAIN s'imprime sans
-    montant écrit (« Location nacelle 900 DH » → « Location nacelle »), quel
-    que soit le profil. Celle d'un PRODUIT du catalogue sort mot pour mot
-    (« Coffret DH 63 » est un calibre) : ligne du devis liée à un produit
-    (``du_devis``), ou texte égal au nom du produit lié."""
-    from core.texte_libre import pour_document
-    nom = (ligne.produit.nom or '').strip() if ligne.produit_id else ''
-    texte = (ligne.designation or '').strip() or nom
-    # ``[:255]`` : le nom est recopié coupé à la taille du champ.
-    if ligne.produit_id and (du_devis or texte in (nom, nom[:255].strip())):
-        return texte or '—'
-    return pour_document(texte) or '—'
+    """Garde de fusion B1 — la désignation saisie à la main s'imprime sans
+    montant écrit ; celle du catalogue, mot pour mot : LA règle est
+    ``core.texte_libre.designation_pour_document``."""
+    from core.texte_libre import designation_pour_document
+    nom = ligne.produit.nom if ligne.produit_id else ''
+    return designation_pour_document(ligne.designation, nom, du_devis) or '—'
 
 
 def _serials_payload(intervention):
