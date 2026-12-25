@@ -673,7 +673,7 @@ export function PhotosPanel({ intervention, onChanged }) {
   const emplacements = [...new Set(rafale.map((p) => p.slot?.libelle).filter(Boolean))]
 
   const load = useCallback(() => lirePhotos(id)
-    .then((r) => { setData(r.data); setCopieDu(r.copieDu); setEchec(null) })
+    .then((r) => { setData(sansSons(r.data)); setCopieDu(r.copieDu); setEchec(null) })
     .catch((err) => {
       if (estRefus(err)) setData(null)
       setEchec({ refus: estRefus(err), raison: raisonEchec(err, 'réponse illisible') })
@@ -778,7 +778,17 @@ export function PhotosPanel({ intervention, onChanged }) {
   const suppression = useSuppressionAvecMotif(
     (photoId, motif) => installationsApi.supprimerPhoto(id, photoId, motif),
     async () => { await load(); onChanged?.() })
-  const remove = suppression.remove
+  // P410-02 — un effacement se confirme en nommant la photo, comme un mémo.
+  const confirm = useConfirm()
+  const remove = async (photo, libelle) => {
+    const origine = [libelle && `« ${libelle} »`, photo.uploaded_by_nom && `de ${photo.uploaded_by_nom}`,
+      photo.created_at && `du ${dateHeureMaroc(photo.created_at)}`].filter(Boolean).join(' ')
+    if (await confirm({
+      title: 'Supprimer cette photo ?',
+      description: `Photo ${origine ? `${origine} ` : ''}: ${photo.filename || 'sans nom de fichier'}. Elle sera effacée définitivement ; l'historique garde la trace de la suppression.`,
+      confirmLabel: 'Supprimer', cancelLabel: 'Annuler', destructive: true,
+    })) suppression.remove(photo.id)
+  }
 
   if (loading) return (
     <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
@@ -943,7 +953,7 @@ export function PhotosPanel({ intervention, onChanged }) {
                   : (
                     <div className="flex flex-wrap gap-2">
                       {slot.photos.map((p) => (
-                        <PhotoThumb key={p.id} photo={p} onRemove={remove} busy={busy || suppression.busy} />
+                        <PhotoThumb key={p.id} photo={p} onRemove={(photo) => remove(photo, slot.libelle)} busy={busy || suppression.busy} />
                       ))}
                     </div>
                   )}
@@ -960,7 +970,7 @@ export function PhotosPanel({ intervention, onChanged }) {
           {photosHorsCreneau(data).map((slot) => (
             <div key={slot.cle} className="flex flex-wrap gap-2 rounded border border-border p-2">
               {slot.photos.map((p) => (
-                <PhotoThumb key={p.id} photo={p} onRemove={remove} busy={busy || suppression.busy} />
+                <PhotoThumb key={p.id} photo={p} onRemove={(photo) => remove(photo, slot.libelle)} busy={busy || suppression.busy} />
               ))}
             </div>
           ))}
@@ -968,6 +978,19 @@ export function PhotosPanel({ intervention, onChanged }) {
       )}
     </div>
   )
+}
+
+// P410-03 — un son (mémo de réserve) n'est pas une photo : ni affiché, ni compté.
+function sansSons(data) {
+  if (!data) return data
+  const images = (l) => (l ?? []).filter((p) => !String(p.mime ?? '').startsWith('audio/'))
+  const creneaux = (l) => (l ?? []).map((slot) => ({ ...slot, photos: images(slot.photos) }))
+  return {
+    ...data,
+    groupes: Object.fromEntries(Object.entries(data.groupes ?? {}).map(([phase, l]) => [phase, creneaux(l)])),
+    autres: creneaux(data.autres).filter((slot) => slot.photos.length > 0),
+    sans_creneau: images(data.sans_creneau),
+  }
 }
 
 // Photos d'un créneau retiré (`autres`) et photos prises sans créneau (`sans_creneau`).
@@ -1055,7 +1078,7 @@ function PhotoThumb({ photo, onRemove, busy }) {
       <VisionneusePhoto photo={vue ? { url: photo.url, libelle: photo.filename } : null}
         onFermer={() => setVue(false)} />
       <button type="button" disabled={busy}
-        onClick={() => onRemove(photo.id)}
+        onClick={() => onRemove(photo)}
         title="Supprimer la photo" aria-label={`Supprimer la photo ${photo.filename ?? ''}`.trim()}
         className="absolute -right-3 -top-3 flex size-12 items-center justify-center disabled:opacity-50">
         {/* 24 px à l'œil, 48 px sous le doigt. */}
@@ -1246,7 +1269,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       const prep = new Set(enPrep.current)
       const jusqua = rang.current
       const poser = (data, copieDu) => {
-        setSlots(Object.values(data?.groupes ?? {}).flat().filter((s) => s.obligatoire))
+        setSlots(Object.values(sansSons(data)?.groupes ?? {}).flat().filter((s) => s.obligatoire))
         if (!copieDu) setPrises((l) => l.filter((p) => gardees.has(p.id) || prep.has(p.id) || p.rang > jusqua))
       }
       const { data, copieDu } = await lirePhotos(id, (tardive) => poser(tardive, null))

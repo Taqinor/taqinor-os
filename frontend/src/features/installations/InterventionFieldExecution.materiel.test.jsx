@@ -157,6 +157,7 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
         detail: 'Intervention terminée : indiquez le motif de la suppression.' } } })
       .mockResolvedValueOnce({ data: null })
     render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
     await user.click(await screen.findByTitle('Supprimer la photo'))
     expect(await screen.findByText(
       'Intervention terminée : indiquez le motif de la suppression.')).toBeInTheDocument()
@@ -596,5 +597,34 @@ describe('Infos client — P49-04 : la ligne du ticket passe à la ligne, jamais
     expect(texte.className).toContain('min-w-0')
     expect(texte.className).not.toContain('truncate')
     expect(texte.parentElement.className).toContain('flex-wrap')
+  })
+})
+
+describe('PhotosPanel — P410-02 / P410-03', () => {
+  const photos = { data: { groupes: { avant: [{ cle: 's1', libelle: 'Toit', phase: 'avant', obligatoire: true, photos: [
+    { id: 9, url: 'http://x/p.jpg', filename: 'p.jpg', mime: 'image/jpeg', uploaded_by_nom: 'Rachid Tazi', created_at: null },
+    { id: 10, url: 'http://x/m.webm', filename: 'memo.webm', mime: 'audio/webm', created_at: null }] }] },
+    autres: [], obligatoires_manquants: [],
+    sans_creneau: [{ id: 12, url: 'http://x/n.m4a', filename: 'note.m4a', mime: 'audio/mp4', created_at: null }] } }
+
+  it('supprimer demande une confirmation qui nomme la photo ; « Annuler » ne supprime rien', async () => {
+    const user = userEvent.setup()
+    api.getPhotos.mockResolvedValue(photos)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    await user.click(await screen.findByRole('button', { name: 'Supprimer la photo p.jpg' }))
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(confirm.mock.calls[0][0]).toContain('« Toit » de Rachid Tazi : p.jpg')
+    expect(api.supprimerPhoto).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it('un son n’est jamais montré parmi les photos', async () => {
+    api.getPhotos.mockResolvedValue(photos)
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    await screen.findByRole('button', { name: 'Voir la photo p.jpg' })
+    expect(screen.getAllByRole('button', { name: /^Voir la photo/ })).toHaveLength(1)
+    expect(screen.queryByRole('img', { name: /memo|note/ })).toBeNull()
+    expect(screen.queryByText('Hors créneau')).toBeNull()
   })
 })
