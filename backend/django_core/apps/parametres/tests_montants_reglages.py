@@ -1,7 +1,8 @@
 """Réglages d'argent de la société : qui les lit, qui les écrit.
 
 Règle : ``core.texte_libre.voit_montants_vente`` (``ventes_voir`` ET
-``prix_vente_voir``). Sans ce droit les clés d'argent sont ABSENTES de
+``prix_vente_voir``) ; la commission et la récompense de parrainage, à
+l'administrateur seul (ACHT1920). Sans ce droit les clés d'argent sont ABSENTES de
 ``GET /parametres/``, de l'export de configuration et des réponses d'écriture ;
 envoyées quand même, elles ne sont pas écrites et la réponse le dit."""
 from decimal import Decimal
@@ -16,7 +17,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.automation.models import ActionType, AutomationRule, TriggerType
 from apps.parametres.models_company import CompanyProfile
 from apps.parametres.montants_reglages import (
-    CHAMPS_ARGENT, CLES_ARGENT_REGLE, ecarter, montants_visibles, retirer,
+    CHAMPS_ARGENT, CHAMPS_COMMISSION, CLES_ARGENT_REGLE, ecarter,
+    montants_visibles, retirer,
 )
 from apps.parametres.serializers_company import CompanyProfileSerializer
 from apps.parametres.views_config import PROFILE_CONFIG_FIELDS
@@ -108,6 +110,7 @@ DERIVES_NON_ARGENT = {
 def _requete(codes):
     return SimpleNamespace(user=SimpleNamespace(
         is_authenticated=True, is_superuser=False, role_id=1, pk=1,
+        is_admin_role='roles_gerer' in codes,
         role=SimpleNamespace(permissions=list(codes))))
 
 
@@ -149,6 +152,26 @@ class ClassementSansBaseTests(SimpleTestCase):
                                (['ventes_voir', 'prix_vente_voir'], True)):
             self.assertIs(montants_visibles(_requete(codes)), attendu, codes)
 
+    def test_commission_a_l_administrateur_seul(self):
+        """ACHT1920 — qui voit les prix sans être administrateur lit la remise
+        maximale, jamais la commission, et ne l'écrit pas. ROUGE sans la
+        correction : le Commercial la recevait."""
+        profil = {'remise_max_pct': 5, 'commission_mode': 'pct_devis',
+                  'commission_valeur': 3, 'referral_reward': 500}
+        self.assertEqual(set(profil) & CHAMPS_COMMISSION, CHAMPS_COMMISSION)
+        for codes in (COMMERCIAL_PERMISSIONS, COMMERCIAL_RESP_PERMISSIONS):
+            requete = _requete(codes)
+            self.assertEqual(retirer(dict(profil), requete), {'remise_max_pct': 5})
+            self.assertEqual(ecarter(profil, requete), {'remise_max_pct': 5})
+            self.assertEqual({i['champ'] for i in texte_libre.ignores(requete)}, CHAMPS_COMMISSION)
+        directeur = _requete(DIRECTEUR_PERMISSIONS)
+        self.assertEqual(retirer(dict(profil), directeur), profil)
+        self.assertEqual(ecarter(profil, directeur), profil)
+        # Une vue qui oublie sa requête : celle du fil en cours fait foi.
+        with mock.patch('core.audit_registry.current_request',
+                        return_value=_requete(COMMERCIAL_PERMISSIONS)):
+            self.assertEqual(retirer(dict(profil)), {'remise_max_pct': 5})
+
     def test_ecriture_ecartee_et_dite(self):
         requete = _requete(['parametres_modifier', 'users_voir'])
         envoi = {'nom': 'X', 'remise_max_pct': None, 'commission_mode': 'off'}
@@ -167,6 +190,16 @@ PROFILS = {
     'Technicien responsable': (TECHNICIEN_RESP_PERMISSIONS, False, 200),
     'Technicien': (TECHNICIEN_PERMISSIONS, False, 403),
 }
+#: ACHT1920 — la commission : l'administrateur (``roles_gerer``) seul.
+ADMINISTRATEURS = {'Directeur'}
+
+
+def _lisibles(nom, voit):
+    if not voit:
+        return set()
+    return CHAMPS_ARGENT if nom in ADMINISTRATEURS else CHAMPS_ARGENT - CHAMPS_COMMISSION
+
+
 #: Rôle personnalisé : écrit les réglages, ne voit pas les montants.
 SECRETAIRE = ['parametres_voir', 'parametres_modifier', 'users_voir']
 
@@ -220,8 +253,7 @@ class ReglagesArgentParLaRouteTests(TestCase):
             with self.subTest(profil=nom):
                 r = self.apis[nom].get(BASE)
                 self.assertEqual(r.status_code, 200, r.content)
-                self.assertEqual(CHAMPS_ARGENT & set(r.data),
-                                 CHAMPS_ARGENT if voit else set())
+                self.assertEqual(CHAMPS_ARGENT & set(r.data), _lisibles(nom, voit))
                 # Les écrans de tous les rôles gardent leurs réglages.
                 for cle in ('nom', 'fuseau_horaire', 'devise_tenant',
                             'stock_scan_actif', 'payment_terms_effectifs',
@@ -238,7 +270,7 @@ class ReglagesArgentParLaRouteTests(TestCase):
                     continue
                 self.assertEqual(
                     CHAMPS_ARGENT & set(r.data['profile']),
-                    CHAMPS_ARGENT & set(PROFILE_CONFIG_FIELDS) if voit else set())
+                    _lisibles(nom, voit) & set(PROFILE_CONFIG_FIELDS))
                 self.assertIn('quote_validity_days', r.data['profile'])
                 regle, = r.data['automation_rules']
                 self.assertEqual(CLES_ARGENT_REGLE & set(regle),

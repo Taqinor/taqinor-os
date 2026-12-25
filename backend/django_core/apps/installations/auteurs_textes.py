@@ -37,17 +37,18 @@ def _journal_de(objet):
     return ('InstallationActivity', 'installation_id', chantier) if chantier else None
 
 
-def noter_retouche(objet, champ, user, textes=None):
+def noter_retouche(objet, champ, user, textes=None, corps=None):
     """Trace QUI vient d'écrire ``objet.champ`` : c'est ce qui le désigne
     auteur (il relit son texte en clair). Sans journal où l'écrire : rien.
     ``textes`` = ``(ancien, nouveau)`` : un mémo garde les deux dans sa ligne
-    d'historique (montants masqués à la lecture, comme toute ligne marquée)."""
+    d'historique (montants masqués à la lecture, comme toute ligne marquée).
+    ``corps`` : la phrase du journal, à la place de « Texte modifié »."""
     from django.apps import apps
     journal = _journal_de(objet)
     if journal is None or getattr(user, 'pk', None) is None or objet.pk is None:
         return
     modele, cle, cible = journal
-    ligne = {'kind': 'note', 'body': f'Texte modifié : {objet._meta.verbose_name} ({champ}).'}
+    ligne = {'kind': 'note', 'body': corps or f'Texte modifié : {objet._meta.verbose_name} ({champ}).'}
     if textes and objet._meta.model_name in _TEXTES_GARDES:
         ancien, nouveau = (texte or '—' for texte in textes)
         ligne = {'kind': 'modification', 'field_label': str(objet._meta.verbose_name),
@@ -55,6 +56,11 @@ def noter_retouche(objet, champ, user, textes=None):
     apps.get_model('installations', modele).objects.create(
         company_id=objet.company_id, user=user, field=_marque(objet, champ),
         **ligne, **{cle: cible})
+
+
+def auteur_note(objet, champ):
+    """L'id de qui a écrit ``objet.champ``, ``None`` s'il est inconnu."""
+    return _par_retouche(objet, champ)
 
 
 def texte_efface(objet, champ):

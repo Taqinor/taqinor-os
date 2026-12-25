@@ -771,6 +771,23 @@ class AutresLecteursTests(_Socle, TestCase):
             self.assertEqual(self._supprimer_ligne(bureau, ligne.id).status_code, 204)
             self.assertFalse(ConsommationLigne.objects.filter(pk=ligne.pk).exists())
 
+    def test_acht1966_le_technicien_ne_supprime_que_sa_ligne(self):
+        """Une ligne du bureau, même sans montant, reste : 403 en clair ; le
+        bureau la supprime. ROUGE sans la correction : 204."""
+        from apps.installations.models import ConsommationLigne
+        r = _api(self.resp).post(
+            f'{BASE}/interventions/{self.iv.id}/ajouter-ligne-consommation/',
+            {'designation': 'Rail', 'quantite_utilisee': 2}, format='json')
+        self.assertEqual(r.status_code, 201, getattr(r, 'data', r))
+        sans_auteur = self._ligne(justification='Rail coupé au bon repère.')
+        for pk in (r.data['id'], sans_auteur.id):
+            refus = self._supprimer_ligne(self.tech, pk)
+            self.assertEqual(refus.status_code, 403, getattr(refus, 'data', refus))
+            self.assertEqual(refus.data['code'], 'droit_manquant')
+            self.assertIn("pas saisi cette ligne", refus.data['detail'])
+            self.assertTrue(ConsommationLigne.objects.filter(pk=pk).exists())
+            self.assertEqual(self._supprimer_ligne(self.resp, pk).status_code, 204)
+
     def test_p49_02_auteur_ou_ligne_sans_montant_se_supprime(self):
         r = _api(self.tech).post(
             f'{BASE}/interventions/{self.iv.id}/ajouter-ligne-consommation/',
@@ -779,8 +796,10 @@ class AutresLecteursTests(_Socle, TestCase):
         self.assertEqual(r.status_code, 201, getattr(r, 'data', r))
         self.assertIn(CHIFFRE, r.data['justification'])   # il relit son texte
         self.assertEqual(self._supprimer_ligne(self.tech, r.data['id']).status_code, 204)
-        sans_montant = self._ligne(justification='Rail coupé au bon repère.')
-        self.assertEqual(self._supprimer_ligne(self.tech, sans_montant.id).status_code, 204)
+        r = _api(self.tech).post(
+            f'{BASE}/interventions/{self.iv.id}/ajouter-ligne-consommation/',
+            {'designation': 'Rail', 'quantite_utilisee': 1}, format='json')
+        self.assertEqual(self._supprimer_ligne(self.tech, r.data['id']).status_code, 204)
 
     def test_champs_libres_du_chantier(self):
         Installation.objects.filter(pk=self.inst.pk).update(

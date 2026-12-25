@@ -32,6 +32,12 @@ CLES_TRANCHE_PAR_PHASE = {
 #: ``srv-terrain`` : tant qu'elle n'a pas atterri, rien n'est écrit ni lu.
 CHAMP_CLE_ECHEANCE = 'cle_echeance'
 TRANCHE_INTERMEDIAIRE = 'intermediaire'
+TRANCHE_SOLDE = 'solde'
+#: Types de facture admis par étape. La mise en service FERME le barème
+#: commercial 40/50/10 : la vente la type alors « solde »
+#: (``ventes.utils.echeancier._tranche_type``), et elle reste due à « Installé ».
+TYPES_PAR_PHASE = {'appro': (TRANCHE_INTERMEDIAIRE,),
+                   'pose': (TRANCHE_INTERMEDIAIRE, TRANCHE_SOLDE)}
 
 
 def jalon_porte_la_cle():
@@ -47,6 +53,20 @@ def cle_du_jalon(jalon):
     return getattr(jalon, CHAMP_CLE_ECHEANCE, None) or ''
 
 
+def _porte_le_solde(jalon):
+    return jalon.tranche_echeancier == TRANCHE_SOLDE and bool(cle_du_jalon(jalon))
+
+
+def solde_deja_rappele(jalon):
+    """Le solde que la réception réclamerait est la tranche « mise en service »
+    déjà réclamée à « Installé » : un seul rappel pour une seule tranche."""
+    if jalon.tranche_echeancier != TRANCHE_SOLDE or cle_du_jalon(jalon):
+        return False
+    return type(jalon).objects.filter(
+        installation_id=jalon.installation_id, atteint=True, cle_echeance__gt='',
+        tranche_echeancier=TRANCHE_SOLDE, rappel_facturation_envoye=True).exists()
+
+
 def jalons_non_factures(jalons, user=None):
     """ACHT1533 — parmi des jalons atteints à tranche, ceux dont la tranche
     n'est PAS encore facturée : par CLÉ d'échéance quand le jalon la porte
@@ -59,11 +79,15 @@ def jalons_non_factures(jalons, user=None):
     facturees = tranches_facturees(devis_de)
     a_venir = echeances_a_venir(
         [d for j, d in zip(jalons, devis_de) if cle_du_jalon(j)], user)
+    soldes = {j.installation_id for j in jalons if _porte_le_solde(j)}
     dus = []
     for jalon, devis in zip(jalons, devis_de):
         if devis is None:
             continue
         cle = cle_du_jalon(jalon)
+        if (soldes and not cle and jalon.tranche_echeancier == TRANCHE_SOLDE
+                and jalon.installation_id in soldes):
+            continue  # la même tranche, déjà portée par sa clé à « Installé »
         if (cle not in a_venir.get(devis.pk, ()) if cle else
                 jalon.tranche_echeancier in facturees.get(devis.pk, ())):
             continue
@@ -78,8 +102,9 @@ def echeance_exigible(installation, phase):
     tranche, tranche déjà facturée, devis remplacé). Lu par
     ``ventes.selectors.etat_vente`` ; jamais deviné, ne lève jamais.
 
-    Seule une tranche INTERMÉDIAIRE est posée ici : l'acompte et le solde
-    gardent leurs propres jalons."""
+    L'acompte et le « Solde » d'un barème ordinaire gardent leurs propres
+    jalons ; la mise en service est posée ici, dernière tranche comprise
+    (``TYPES_PAR_PHASE``)."""
     if not getattr(installation, 'devis_id', None):
         return None
     try:
@@ -92,15 +117,15 @@ def echeance_exigible(installation, phase):
     cles = CLES_TRANCHE_PAR_PHASE.get(phase, ())
     for echeance in echeances:
         if (str(echeance.get('cle') or '').split('#')[0] in cles
-                and str(echeance.get('type') or '') == TRANCHE_INTERMEDIAIRE):
+                and str(echeance.get('type') or '') in TYPES_PAR_PHASE.get(phase, ())):
             return echeance
     return None
 
 
 def tranche_exigible(installation, phase):
-    """Le type de tranche (``'intermediaire'``) de ``echeance_exigible``, ou
-    None."""
-    return TRANCHE_INTERMEDIAIRE if echeance_exigible(installation, phase) else None
+    """Le type de tranche de ``echeance_exigible``, ou None."""
+    echeance = echeance_exigible(installation, phase)
+    return str(echeance['type']) if echeance else None
 
 
 def publier_jalon_statut(inst, canon_old, canon_new, user):
@@ -128,7 +153,7 @@ def publier_jalon_statut(inst, canon_old, canon_new, user):
         return None
     phase, libelle, champ_date = _STATUT_JALON_SUIVI[canon_new]
     echeance = echeance_exigible(inst, phase)
-    tranche = TRANCHE_INTERMEDIAIRE if echeance else None
+    tranche = str(echeance['type']) if echeance else None
     try:
         with transaction.atomic():
             jalon, _ = JalonProjet.obtenir_ou_creer_phase(

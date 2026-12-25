@@ -399,9 +399,11 @@ function lignesDeLEtape(etapes, rang, datePose) {
    un bloc « Votre intervention » ajouté, avec le nom d'un compte : bloc retiré. */
 /* fid-tel-2 — `intervention` (facultatif) : { date_prevue, fenetre_debut,
    fenetre_fin } de l'intervention du lien, servis à la racine de la page publique. */
-export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, intervention = null,
-  onRepondre = null }) {
+export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, onRepondre = null }) {
   const s = suivi || {}
+  // Le prochain passage est choisi par le SERVEUR, une fois pour l'aperçu du bureau et pour
+  // chaque lien du client : aucune page n'en choisit un autre.
+  const intervention = s.prochain_passage ?? null
   const { etapes, nouvelles: servies } = avecLeJourDeLaPose(Array.isArray(s.etapes) ? s.etapes : [],
     Array.isArray(s.nouvelles) ? s.nouvelles : [], s.pose)
   const documents = Array.isArray(s.documents) ? s.documents : []
@@ -419,7 +421,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   // Phrase « Nous vous écrivons à chaque étape… » de la maquette OMISE (D-CHL5-24,
   // Reda 23/12/2026) : aucun envoi automatique ni avis de date changée n'existe.
 
-  const enRoute = !!arrivee && arrivee.en_route !== false
+  const enRoute = arrivee ? arrivee.en_route !== false : intervention?.en_route === true
   const surPlace = !enRoute && s.pose?.equipe_sur_place === true
   // ACHT1519 — `pose.a_venir` faux : le premier jour prévu est passé et le chantier n'en est
   // pas à la pose. Jamais « est prévue » ni une heure. « À fixer » n'est dit que si le DERNIER
@@ -428,7 +430,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const finPassee = !(lireDate(s.pose?.date_fin) && s.pose.date_fin.slice(0, 10) >= aujourdhuiIso())
   let titre
   if (enRoute) {
-    titre = arrivee.eta_minutes != null
+    titre = arrivee?.eta_minutes != null
       ? `Votre équipe arrive, dans environ ${arrivee.eta_minutes} minutes`
       : 'Votre équipe est en route'
   } else titre = titreDeLEtape(courante, datePose, passee)

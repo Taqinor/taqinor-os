@@ -97,3 +97,12 @@ class SortiesPrevuesSerializer(serializers.Serializer):
     def get_sorties_prevues(self, obj):
         from .field_capture import sorties_prevues
         return sorties_prevues(obj)
+
+    # Une fois validée : le nombre d'articles vraiment sortis du stock par elle
+    # (0 = le stock n'a pas bougé) ; ``None`` avant la validation.
+    references_sorties = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_references_sorties(self, obj):
+        from .field_capture import references_sorties
+        return references_sorties(obj)

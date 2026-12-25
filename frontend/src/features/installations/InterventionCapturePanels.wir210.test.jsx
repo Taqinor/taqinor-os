@@ -967,8 +967,8 @@ describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé'
       variance: 0, justification: '', justification_requise: false, hors_nomenclature: false, ...extra,
     })
     // Le contrat : 2 numéros du produit 34 relevés sur l'intervention 12.
-    const monter = (valide = false) => {
-      api.getConsommation.mockResolvedValue({ data: { valide, lignes: [ligne()] } })
+    const monter = (valide = false, references_sorties = null) => {
+      api.getConsommation.mockResolvedValue({ data: { valide, references_sorties, lignes: [ligne()] } })
       api.getSerialsAttendus.mockResolvedValue({ data: CONTRAT.exemple })
       api.modifierLigneConsommation.mockResolvedValue({ data: {} })
       render(<ConsommationPanel intervention={INTERVENTION} />)
@@ -987,10 +987,16 @@ describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé'
     })
 
     it('consommation validée : ni avertissement ni proposition', async () => {
-      monter(true)
+      monter(true, 2)
       expect(await screen.findByText('Validée — stock mis à jour')).toBeInTheDocument()
       expect(screen.queryByRole('note')).toBeNull()
       expect(screen.queryByText(/relevés/)).toBeNull()
+    })
+
+    it('rejeu final — le message suit ce qui est vraiment sorti : zéro article, le stock n’a pas bougé', async () => {
+      monter(true, 0)
+      expect(await screen.findByText('Validée — aucune sortie de stock')).toBeInTheDocument()
+      expect(screen.queryByText(/stock mis à jour/)).toBeNull()
     })
   })
 })

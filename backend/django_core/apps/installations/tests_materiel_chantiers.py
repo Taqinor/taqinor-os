@@ -1292,6 +1292,26 @@ class AChargerSansPreparationTests(TestCase):
             {'designation': 'Câble préparé', 'quantite': 3, 'unite': 'unité',
              'etat': 'a_charger'}])
 
+    def test_pose_preparee_ne_recharge_pas_ce_qui_est_deja_parti(self):
+        """Rejeu final, Atlas (73) : la préparation du jour recopie toute la
+        nomenclature ; seul le reste se charge, ici et dans « Ma journée ».
+        ROUGE sans la correction : 10, le total du devis."""
+        from apps.installations.journee_terrain import demain as journee_de_demain
+        from apps.installations.models import (
+            InterventionPreparation, PreparationMaterielLigne,
+        )
+        tech = self._technicien('tech-reste')
+        inst, interv = self._pose_de_demain('CH-AC-9', technicien=tech)
+        prep = InterventionPreparation.objects.create(company=self.company, intervention=interv)
+        PreparationMaterielLigne.objects.create(
+            company=self.company, preparation=prep, produit=self.cable,
+            designation='Câble', quantite_requise=10)
+        groupe = self._get()['a_charger']['equipes'][0]
+        self.assertEqual((groupe['source'], groupe['lignes']), ('preparation', self.ATTENDU))
+        lu = journee_de_demain(self.company, tech, date.today())
+        self.assertEqual([(li['designation'], li['quantite']) for li in lu['a_charger']], [('Câble', 6)])
+        self.assertEqual(lu['a_charger_source'], 'preparation')
+
     def test_a_charger_sans_preparation_requetes_constantes(self):
         """Lecture en lot : autant de requêtes pour 1 sortie que pour 3."""
         demain = date.today() + timedelta(days=1)
@@ -1391,7 +1411,7 @@ class AChargerSansPreparationTests(TestCase):
         self.assertEqual(lus[partiel.pk], ('nomenclature', [
             {'designation': 'Câble', 'quantite': 6, 'unite': 'unité',
              'etat': 'a_charger'}]))
-        self.assertEqual(lus[vide.pk], ('nomenclature', []))
+        self.assertEqual(lus[vide.pk], ('a_renseigner', []))
 
     def test_installation_en_accessoires_ni_a_charger_ni_a_preparer(self):
         """« Installation et mise en service » rangée dans « Accessoires » sans

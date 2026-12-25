@@ -478,6 +478,18 @@ describe('InstallationsPage (CHT28)', () => {
     expect(screen.queryAllByText('CH-L5-071')).toHaveLength(0)
   })
 
+  it('rejeu final P3 — Clôturé repliée garde son montant : le total est la somme des colonnes visibles', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 0, results: [] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: {
+      en_cours: 1, a_encaisser: { montant_ttc: '45500.00', nb_etapes: 2, tranches: [] },
+      par_etape: [{ cle: 'signe', libelle: 'Signé', nombre: 1, a_encaisser_ttc: '14000.00' },
+        { cle: 'cloture', libelle: 'Clôturé', nombre: 23, a_encaisser_ttc: '31500.00' }],
+    } })
+    renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByRole('button', { name: 'Déplier la colonne Clôturé' })
+    expect(screen.getByRole('region', { name: /^Clôturé/ }).textContent.replace(/\s/g, ' ')).toContain('31 500 DH à encaisser')
+  })
+
   // Fin de lot L5 — glisser Signé → Matériel commandé REFUSÉ par le serveur :
   // la raison en clair au-dessus du tableau, la carte reste dans Signé, on relit.
   it('Par étape : glisser refusé par le serveur ⇒ refus dit en clair, carte remise dans sa colonne', async () => {

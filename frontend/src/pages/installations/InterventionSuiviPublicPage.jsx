@@ -19,8 +19,6 @@ import { titreOnglet } from '../../features/installations/client/titreOnglet'
 import { avecHorsLigne, estHorsLigne, PHRASE_HORS_LIGNE, TITRE_HORS_LIGNE } from '../../features/installations/client/horsLigne'
 
 const lireSuivi = avecHorsLigne((token) => installationsApi.getInterventionPubliqueSilencieuse(token))
-// une visite déjà commencée ou finie n'est plus « prévue »
-const VISITE_ENTAMEE = new Set(['sur_site', 'terminee', 'validee'])
 
 // `dateHeureMaroc` renvoie « — » sur une valeur vide/illisible : ici on veut
 // masquer la ligne, donc on distingue explicitement l'absence.
@@ -109,8 +107,6 @@ export default function InterventionSuiviPublicPage() {
     return (
       <SuiviClient suivi={data.suivi_client}
         arrivee={apporte ? { en_route: enRoute, eta_minutes: data.eta_minutes, distance_km: data.distance_km } : null}
-        intervention={VISITE_ENTAMEE.has(data.statut) ? null
-          : { date_prevue: data.date_prevue, fenetre_debut: data.fenetre_debut, fenetre_fin: data.fenetre_fin }}
         onRepondre={repondre} />
     )
   }

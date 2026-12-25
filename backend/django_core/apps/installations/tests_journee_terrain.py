@@ -610,8 +610,8 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual(demain['installation'], self.inst.pk)
         self.assertEqual(demain['date'], str(self.jour + timedelta(days=1)))
         self.assertEqual(demain['a_charger'], [
-            {'designation': 'Panneau', 'quantite': 60, 'unite': 'u'},
             {'designation': 'Câble 6 mm²', 'quantite': 30, 'unite': 'm'}])
+        self.assertEqual(demain['a_charger_source'], 'preparation')
 
     def test_jour_chantier_rang_parmi_les_jours_de_pose(self):
         """ACHT1342 — n = rang du jour parmi les jours de pose distincts du
@@ -746,17 +746,14 @@ class ContratLot3FormeTests(SimpleTestCase):
         self.assertIsInstance(plein['bilan_du_jour']['panneaux_poses'], int)
 
     def test_a_charger_demain_dit_l_unite(self):
-        """ACHT1926 — « 30 m » de câble, « 60 u » sans article au catalogue."""
+        """ACHT1926 — « 30 m » de câble, « 60 u » de panneaux."""
         from apps.installations.journee_terrain import ligne_a_charger
-        from apps.stock.models import Produit
-        cable = PreparationMaterielLigne(
-            designation='Câble', quantite_requise=30, produit=Produit(unite_stock='m'))
-        libre = PreparationMaterielLigne(designation='Panneau', quantite_requise=60)
-        self.assertEqual([ligne_a_charger(x) for x in (cable, libre)], [
+        panneau = ('Panneau', 60, 'u', 1)
+        self.assertEqual([ligne_a_charger(x) for x in (('Câble', 30, 'm', 2), panneau)], [
             {'designation': 'Câble', 'quantite': 30, 'unite': 'm'},
             {'designation': 'Panneau', 'quantite': 60, 'unite': 'u'}])
         for ligne in CONTRAT['exemple']['demain']['a_charger']:
-            self.assertEqual(set(ligne), set(ligne_a_charger(libre)))
+            self.assertEqual(set(ligne), set(ligne_a_charger(panneau)))
 
     def test_arret_ecritures_memes_cles_que_le_serveur(self):
         from apps.installations.ecritures_ouvertes import DE_L_INTERVENTION

@@ -636,6 +636,14 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     return r
   }
 
+  it('rejeu final — une liste vide dit sa raison : tout est chargé, ou matériel à renseigner', async () => {
+    for (const [source, dit] of [['charge', /tout est chargé/], ['a_renseigner', /matériel à renseigner/]]) {
+      const { unmount } = await rendre(reponse((d) => { Object.assign(d.a_charger.equipes[0], { lignes: [], source }) }))
+      expect(screen.getByRole('region', { name: 'À charger demain matin' })).toHaveTextContent(dit)
+      unmount()
+    }
+  })
+
   it('verdict 3, n° 2 : sortie sans article → le matériel du CHANTIER ENTIER, nommé comme tel et déjà sorti', async () => {
     mocks.appro.mockResolvedValue({ data: { lignes: TOUT_SORTI } })
     await rendre(reponse((d) => { Object.assign(d.a_charger.equipes[0], { lignes: [], source: 'deja_sorti' }) }))
