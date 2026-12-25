@@ -1377,7 +1377,16 @@ describe('étape Panneaux — sur la carte', () => {
     const fond = bloc.querySelector('.cal-pan-degrade').style.background
     expect(fond).toContain('rgb(31, 59, 115) 0%')
     expect(fond).toContain('rgb(245, 158, 11) 100%')
-    expect(bloc).toHaveTextContent('OmbragéPlein soleil')
+    expect(bloc).toHaveTextContent('98 % ombragéplein soleil 100 %')
+  })
+
+  it('légende chiffrée par l’accès le plus bas servi', () => {
+    choisirPaletteAcces('atelier')
+    monterConstructeur({ carte: true })
+    const acces = [0.95, 0.97, 0.98]
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: acces.map(() => ({})), solarAccess: { values: acces } } }] }) }
+    rendre({ builderApi })
+    expect(within(noeudCarte).getByTestId('cal-carte-soleil')).toHaveTextContent('95 % ombragéplein soleil 100 %')
   })
 
   it('ACAL1501 — puce : la production servie avant simulation se dit « estimation, hors ombres proches », celle d’une simulation complète « simulation »', async () => {
