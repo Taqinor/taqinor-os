@@ -595,7 +595,7 @@ export function usePersistanceDevis(ctx) {
       const etudeMarche = surcharge ? null : ecritures.etude
       if (etudeMarche) {
         try {
-          const reponseEtude = await ventesApi.patchEtudeParams(devisId, etudeMarche, ...suite)
+          const reponseEtude = await ventesApi.patchEtudeParams(devisId, etudeMarche, ...suite) // parametres-requete: (aucun — en-tête seul)
           // QJR549 — cette écriture avance aussi le jeton : ré-armé.
           armerJeton(reponseEtude?.data?.updated_at)
         } catch (errEtude) {
@@ -631,12 +631,12 @@ export function usePersistanceDevis(ctx) {
         }, overridesReg)
         try {
           if (Object.keys(patch).length) {
-            const { data } = await ventesApi.poserOverrides(devisId, patch, ...suite)
+            const { data } = await ventesApi.poserOverrides(devisId, patch, ...suite) // parametres-requete: (aucun — en-tête seul)
             setOverridesReg(data)
             armerJeton(data?.updated_at)
           }
           for (const chemin of regenerer) {
-            const { data } = await ventesApi.regenererOverride(devisId, chemin, ...suite)
+            const { data } = await ventesApi.regenererOverride(devisId, chemin, ...suite) // parametres-requete: (aucun — en-tête seul)
             setOverridesReg(data)
             armerJeton(data?.updated_at)
           }
