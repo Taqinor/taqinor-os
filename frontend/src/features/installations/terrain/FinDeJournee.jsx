@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { nomCreneau } from '../nomsCreneaux'
 import { ReactReduxContext } from 'react-redux'
 import { Camera, Check, ChevronLeft, CloudUpload, FileText, Minus, TriangleAlert } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
@@ -80,13 +81,6 @@ function Ligne({ fait, vide = 'rien aujourd’hui', children }) {
    redemandée ni retirée d'ici. Sans réponse du serveur, le bloc n'est pas rendu. */
 const RANGS = ['en premier', 'en deuxième', 'en troisième']
 const VISIBLES = 6
-// La clé perd ses accents : le nom est réécrit ici.
-const NOMS_CRENEAUX = { chantier_nettoye: 'Chantier nettoyé' }
-const nomCreneau = (cle) => {
-  if (NOMS_CRENEAUX[cle]) return NOMS_CRENEAUX[cle]
-  const mots = String(cle || '').replaceAll('_', ' ').trim()
-  return mots ? mots[0].toUpperCase() + mots.slice(1) : ''
-}
 
 // Nom court, sans coupe dans une case de 103 px : un ou deux mots porteurs. Un premier mot de 4 lettres ou moins
 // (« Vue d'… », « Pose des … ») laisse la place au suivant ; le nom complet reste dans l'aria-label.

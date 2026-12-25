@@ -61,6 +61,13 @@ export default function ActeEtape({
         {acte.version > 1 && <span className="contrats-acte__version">Version {acte.version}</span>}
       </div>
 
+      {/* Émis puis rouvert (vente changée, prix plus soldé, ou geste du bureau) : la carte le dit, et
+          les phrases du serveur dessous disent ce qui empêche de l'émettre à nouveau. */}
+      {!ecarte && acte.statut === 'brouillon' && acte.version > 1 && (
+        <p className="contrats-acte__rouvert">
+          {`La version ${acte.version - 1} avait été émise ; elle ne vaut plus : ce document est redevenu un brouillon.`}
+        </p>
+      )}
       {!ecarte && acte.avertissements?.length > 0 && (
         <ul className="contrats-acte__avertissements">
           {acte.avertissements.map((a) => (

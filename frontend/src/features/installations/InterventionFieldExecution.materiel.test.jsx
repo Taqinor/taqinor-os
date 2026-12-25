@@ -268,6 +268,15 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
     expect(screen.queryByRole('button', { name: /m\.wav/ })).toBeNull()
   })
 
+  it('photo d’un créneau retiré : la confirmation dit son nom, jamais « chantier_nettoye »', async () => {
+    api.getPhotos.mockResolvedValue({ data: { groupes: {}, obligatoires_manquants: [], autres: [{ cle: 'chantier_nettoye', libelle: 'chantier_nettoye',
+      photos: [{ id: 23, url: 'http://x/n.jpg', filename: 'n.jpg', mime: 'image/jpeg', created_at: null, peut_supprimer: true }] }] } })
+    render(<ConfirmProvider><MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter></ConfirmProvider>)
+    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer la photo n.jpg' }))
+    expect(await screen.findByText(/Chantier nettoyé/)).toBeInTheDocument()
+    expect(screen.queryByText(/chantier_nettoye/)).toBeNull()
+  })
+
   it('la corbeille demande d’abord ; « Garder » ne supprime rien, « Supprimer » supprime et le dit', async () => {
     const user = userEvent.setup()
     const native = vi.spyOn(window, 'confirm')
