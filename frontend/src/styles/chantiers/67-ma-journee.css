@@ -98,7 +98,7 @@
 }
 .chantiers-v2 .ch-journee__barre span { display: block; height: 100%; border-radius: 4px; background: var(--ch-navy-texte); }
 .chantiers-v2 .ch-journee__liens { display: flex; gap: 10px; margin-top: 14px; }
-.chantiers-v2 .ch-journee__liens a {
+.chantiers-v2 .ch-journee__liens :is(a, button) {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 48px; border-radius: var(--ch-rayon-tuile);
   border: 1px solid color-mix(in srgb, var(--ch-navy-texte) 24%, transparent);
@@ -112,6 +112,7 @@
   border: 1px dashed color-mix(in srgb, var(--ch-navy-texte) 24%, transparent);
   color: var(--ch-navy-detail); font-size: 14px; font-style: italic;
 }
+.chantiers-v2 .ch-journee__liens button:disabled { opacity: 0.6; }
 .chantiers-v2 .ch-journee__contact-refus { margin-top: 8px; font-size: 13px; color: var(--ch-navy-detail); }
 
 /* À faire / Ensuite — listes blanches à lignes. */
@@ -455,7 +456,7 @@ body:has(> .ch-barre-ecran) .layout-content { padding-bottom: calc(80px + env(sa
 @media (max-width: 379px) {
   /* Tour 7 (T7-J3) — « Demain · Usine Atlas Plast, jour 3 » : la date cède la place au nom entier. */
   .chantiers-v2 .ch-journee__demain-date { display: none; }
-  .chantiers-v2 .ch-journee__liens a { flex: 1 1 auto; gap: 6px; padding: 0 8px; font-size: 14px; white-space: nowrap; }
+  .chantiers-v2 .ch-journee__liens :is(a, button) { flex: 1 1 auto; gap: 6px; padding: 0 8px; font-size: 14px; white-space: nowrap; }
 }
 /* Tour 6 (T6-J2) — forme resserrée : deux arrêts, deux chantiers demain. La forme à un arrêt garde
    les mesures de la maquette. Cibles de 44 px au moins. */
@@ -465,7 +466,7 @@ body:has(> .ch-barre-ecran) .layout-content { padding-bottom: calc(80px + env(sa
   .chantiers-v2.ch-journee[data-serre] .ch-journee__hero { padding: 12px 18px 10px; }
   .chantiers-v2.ch-journee[data-serre] .ch-journee__nom { margin-top: 4px; }
   .chantiers-v2.ch-journee[data-serre] .ch-journee__liens { margin-top: 8px; }
-  .chantiers-v2.ch-journee[data-serre] :is(.ch-journee__liens a, .ch-journee__liens-vide) { min-height: 44px; }
+  .chantiers-v2.ch-journee[data-serre] :is(.ch-journee__liens a, .ch-journee__liens button, .ch-journee__liens-vide) { min-height: 44px; }
   .chantiers-v2.ch-journee[data-serre] .ch-journee__ligne { min-height: 48px; }
   .chantiers-v2.ch-journee[data-serre] :is(.ch-journee__ligne--demain, .ch-journee__ligne--charge) { min-height: 44px; }
   /* La place libre au-dessus du pied, partagée entre les lignes (`useLignesEntieres`). */
@@ -480,7 +481,7 @@ body:has(> .ch-barre-ecran) .layout-content { padding-bottom: calc(80px + env(sa
   .chantiers-v2.ch-journee .ch-journee__hero { padding: 12px 18px 10px; }
   .chantiers-v2.ch-journee .ch-journee__nom { margin-top: 4px; }
   .chantiers-v2.ch-journee .ch-journee__liens { margin-top: 8px; }
-  .chantiers-v2.ch-journee :is(.ch-journee__liens a, .ch-journee__liens-vide) { min-height: 44px; }
+  .chantiers-v2.ch-journee :is(.ch-journee__liens a, .ch-journee__liens button, .ch-journee__liens-vide) { min-height: 44px; }
   .chantiers-v2.ch-journee .ch-journee__ligne { min-height: 48px; }
   .chantiers-v2.ch-journee :is(.ch-journee__ligne--demain, .ch-journee__ligne--charge) { min-height: 44px; }
 }

@@ -1,11 +1,17 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { formatDate } from '../../../lib/format'
+import { fuseauMaroc } from '../../../lib/dateLocale'
+
+/* Qui a coché la pièce, et quel jour : servis par le journal du chantier (`remise.remis`). */
+const phraseDuGeste = ({ le, par }) => [
+  'cochée', le && `le ${formatDate(le, { timeZone: fuseauMaroc(le) })}`, par && `par ${par}`].filter(Boolean).join(' ')
 
 /* Une pièce au dossier porte la CASE de la maquette dès que le serveur garde les coches (`remise`) ; sinon, et pour
    une pièce qui manque (on ne remet pas ce qui n'existe pas), un ÉTAT lu : pastille ronde ou tiret (RC6-5). */
 const lignePiece = (l, cocher) => {
   const texte = (
     <>
-      <span><strong>{l.libelle}</strong>{l.sous ? <small>{l.sous}</small> : null}</span>
+      <span><strong>{l.libelle}</strong>{l.sous ? <small>{l.sous}</small> : null}{l.cochable && l.geste ? <small>{phraseDuGeste(l.geste)}</small> : null}</span>
       {l.droite ? <span className="ch-reception__droit">{l.droite}</span> : null}
     </>
   )

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), noter: vi.fn(), equipes: vi.fn(), planifier: vi.fn(), intervention: vi.fn(), interventions: vi.fn(), deplacer: vi.fn(), mobile: false, peutAcheter: true, peutEcrire: true, peutLire: true, demandes: vi.fn(), planning: vi.fn() }))
+const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), chantier: vi.fn(async () => ({ data: {} })), erreur: vi.fn(), noter: vi.fn(), equipes: vi.fn(), planifier: vi.fn(), intervention: vi.fn(), interventions: vi.fn(), deplacer: vi.fn(), mobile: false, peutAcheter: true, peutEcrire: true, peutLire: true, demandes: vi.fn(), planning: vi.fn() }))
 
 vi.mock('../../stock/useVoitPrixAchat', () => ({ usePermissionAchats: () => mocks.peutAcheter }))
 vi.mock('../../../hooks/useHasPermission', async (importer) => ({ ...(await importer()), useIsAdminOrResponsable: () => mocks.peutEcrire }))
@@ -22,6 +22,7 @@ vi.mock('../../../api/installationsApi', () => ({
     getDemandesAchat: (...a) => mocks.demandes(...a),
     getApprovisionnement: (...a) => mocks.appro(...a),
     getLienWhatsappChantier: (...a) => mocks.lien(...a),
+    getInstallation: (...a) => mocks.chantier(...a),
     noterNouvelleDonnee: (...a) => mocks.noter(...a),
     getEquipesTerrain: (...a) => mocks.equipes(...a),
     planifierPose: (...a) => mocks.planifier(...a),
@@ -490,6 +491,21 @@ describe('MaterielChantiers — ACHT1403, verdict 1 du lot 3', () => {
     mocks.lien.mockRejectedValueOnce({ response: { data: { detail: 'Ce client ne veut plus être contacté.' } } })
     await u.click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
     await vi.waitFor(() => expect(mocks.erreur).toHaveBeenCalledWith('Ce client ne veut plus être contacté.'))
+  })
+
+  it('MAT-5 : client opposé, bouton désactivé et motif servi avant tout appui ; opposé depuis, au refus', async () => {
+    const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
+    mocks.chantier.mockResolvedValueOnce({ data: { client_site: { motif } } })
+    const vue = await rendre()
+    expect(await screen.findByText(motif)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Donner des nouvelles' })).toHaveProperty('disabled', true)
+    expect(mocks.lien).not.toHaveBeenCalled()
+    vue.unmount()
+    await rendre()
+    mocks.lien.mockRejectedValueOnce({ response: { status: 409, data: { detail: motif } } })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
+    expect(await screen.findByText(motif)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Donner des nouvelles' })).toHaveProperty('disabled', true)
   })
 
   it('MAT-5 : sans le droit d’écrire au client, la ligne mène à la fiche et le dit', async () => {

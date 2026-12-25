@@ -1,15 +1,12 @@
 // Onglet « Contrats » : les charges utiles viennent TOUTES des exemples du
 // contrat (apps/documents/contract_samples/*.json) via contractSamples.js —
 // jamais un mock écrit à la main (garde CI check_api_shapes.py).
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
 import { espionnerToasts } from './aidesDeTest'
 
 const { documentsApiMock } = vi.hoisted(() => ({
@@ -642,12 +639,10 @@ describe('Onglet Contrats', () => {
       expect(within(carte('Réception des travaux')).queryByRole('button', { name: 'Envoyer par WhatsApp' })).toBeNull()
     })
 
-    // D-CHL5-66 — les phrases viennent du code du serveur : reformulées là-bas, ce test rougit ici.
-    const python = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../../../backend/django_core/apps/documents/contrats/identite_client.py'), 'utf8')
-    const phraseServeur = (cle) => [...python.split(`T.${cle}: `)[1].split(/",\n/)[0].matchAll(/"([^"]*)(?:"|$)/g)].map((m) => m[1]).join('')
-    it.each([['emis', 'EMIS', /^Établi au nom de l'ancien client : à réémettre/], ['signe', 'SIGNE', /^Établi et signé au nom de l'ancien client/]])(
-      'acte %s au nom de l’ancien client : envoi éteint avec la raison, aucune requête', async (statut, cle, attendu) => {
-        const raison = phraseServeur(cle)
+    // D-CHL5-66 — les phrases viennent du contrat partagé, que le serveur affirme aussi (test_contrats_client_oppose.py).
+    it.each([['emis', /^Établi au nom de l'ancien client : à réémettre/], ['signe', /^Établi et signé au nom de l'ancien client/]])(
+      'acte %s au nom de l’ancien client : envoi éteint avec la raison, aucune requête', async (statut, attendu) => {
+        const raison = documentContrat('documents', 'dossier_contractuel').phrases_autre_client[statut]
         expect(raison).toMatch(attendu)
         const d = dossier()
         d.actes = [{ ...d.actes[0], statut, avertissements: [raison], peut_envoyer: false, peut_signer: false }]

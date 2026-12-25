@@ -1058,6 +1058,9 @@ describe('MaJourneePage (ACHT1341)', () => {
       const c = await carte(avecContact(data, { nom: 'M. Atlas', telephone: null, peut_appeler: false, motif }))
       expect(within(c).queryByRole('link', { name: /Appeler/ })).not.toBeInTheDocument()
       expect(within(c).getByText(motif)).toBeInTheDocument()
+      const bouton = within(c).getByRole('button', { name: 'Appeler le client' })
+      expect(bouton).toBeDisabled()
+      expect(bouton).toHaveAccessibleDescription(motif)
     })
 
     it('contact sans téléphone : « à renseigner », pas de bouton ; aucun contact : rien', async () => {

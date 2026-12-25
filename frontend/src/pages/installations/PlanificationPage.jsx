@@ -1207,6 +1207,9 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
   const option = (u) => <option key={u.id} value={u.id}>{[avecPoste(nomDistinct(u, comptes), u.poste?.trim()), ...equipesDe(u.id).map((e) => e.nom), absenceDe(u) && 'absent ce jour-là'].filter(Boolean).join(' · ')}</option>
   const genante = (tech && comptes?.some((u) => String(u.id) === tech) && absenceDe(comptes.find((u) => String(u.id) === tech)))
     || (equipeJugee != null && absences.find((x) => x.toute_l_equipe && x.equipe_id === equipeJugee && tombe(x)))
+  // Le refus du serveur dit déjà CETTE absence, ce jour-là : l'avis ne la redit pas.
+  const dejaRefusee = Boolean(genante) && (refus?.texte ?? '').includes(`Pose refusée le ${tombe(genante).split('-').reverse().join('/')} :`)
+    && [genante.equipe_nom, ...(genante.personnes ?? [])].some((n) => n && refus.texte.includes(n))
   const pris = dejaPris(semaines, jours, { equipe: equipeJugee, technicien: Number(tech) || (equipeJugee == null ? cible.ligne?.technicien_id : null), terrains: equipes }, cible.installation_id)
   // Ce qui suit la pose et tomberait avant sa fin ; sans la lecture, ce que la grille en savait.
   const fin = jours[jours.length - 1]
@@ -1326,7 +1329,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
           {plusieurs && date && commences.length === 0 && <p className="pl-dialogue__note">{`Pose de ${ouvertes.length} jours, ${datees.length ? 'déplacée' : 'placée'} en entier : ${jours.map(dateLongue).join(', ')}.`}</p>}
           {passes.length > 0 && <p className="pl-dialogue__note">{`${majuscule(passes.map(dateLongue).join(', '))} : ${passes.length > 1 ? 'jours passés, jamais marqués commencés, donc déplacés' : 'jour passé, jamais marqué commencé, donc déplacé'} aussi. Si le travail a été fait, marquez-le d’abord sur l’intervention.`}</p>}
           {nomEquipe && <p className="pl-dialogue__note">{`Équipe : ${nomEquipe}. La pose s’affichera sur sa ligne.`}</p>}
-          {genante && <p role="status" className="pl-avis">{`${genante.toute_l_equipe ? genante.equipe_nom : (genante.personnes ?? []).join(', ')} : ${minuscule(genante.libelle ?? genante.type_libelle ?? 'indisponible')} le ${dateLongue(tombe(genante))}. Choisissez un autre jour ou une autre personne.`}</p>}
+          {genante && !dejaRefusee && <p role="status" className="pl-avis">{`${genante.toute_l_equipe ? genante.equipe_nom : (genante.personnes ?? []).join(', ')} : ${minuscule(genante.libelle ?? genante.type_libelle ?? 'indisponible')} le ${dateLongue(tombe(genante))}. Choisissez un autre jour ou une autre personne.`}</p>}
           {pris.length > 0 && <p role="status" className="pl-avis">{direPris(pris)}</p>}
           {jalons.length > 0 && <p role="status" className="pl-avis">{`${jalons.map((x) => `${x.type_libelle} ${x.type === 'raccordement' ? 'prévu' : 'prévue'} le ${dateLongue(x.date)}`).join(', ')}, avant la fin de cette pose : ${suivent.length ? (suivre ? 'sa date change aussi.' : 'choisissez un jour plus tôt, ou déplacez-le aussi.') : 'choisissez un jour plus tôt, ou changez aussi cette date sur la fiche du chantier.'}`}</p>}
           {suivent.length > 0 && <label className="pl-dialogue__case"><input type="checkbox" checked={suivre} onChange={(e) => setSuivre(e.target.checked)} />{`Déplacer aussi ${suivent.map((x) => `${nomJalon(x)} au ${dateLongue(x.vers)}`).join(' et ')}`}</label>}

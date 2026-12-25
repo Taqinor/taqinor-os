@@ -17,7 +17,7 @@ import { escapeHtml } from '../../components/MapView'
 import installationsApi from '../../api/installationsApi'
 import fetchAllPages, { lireToutesLesPages } from '../../utils/fetchAllPages'
 import crmApi from '../../api/crmApi'
-import { useCanListAssignableUsers } from '../../hooks/useHasPermission'
+import { useCanLireInterventions, useCanListAssignableUsers, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { useFilteredList } from '../../features/installations/chargementListe'
 import ListShell from '../../features/installations/ListeEtat'
 import { nomDuCollegue } from '../../features/installations/fiche/interventions'
@@ -66,7 +66,20 @@ const nommerChantiers = (lignes, { id, nom }) => nommerSansNumero(lignes, {
 })
 
 // ── Consentements ───────────────────────────────────────────────────────────
+/* D-CHL5-68 — la garde du serveur (`GpsConsentRecordViewSet`) : le palier responsable ou
+   administrateur ET un code du module Chantiers. Sans elle, rien n'est demandé. Un technicien
+   lit et donne le sien dans « Ma journée ». */
 function ConsentementsTab({ techniciens }) {
+  const palier = useIsAdminOrResponsable()
+  const litLeModule = useCanLireInterventions()
+  if (palier && litLeModule) return <ConsentementsListe techniciens={techniciens} />
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      Accords réservés aux responsables, aux administrateurs et au Directeur.
+    </p>
+  )
+}
+function ConsentementsListe({ techniciens }) {
   const { rows, loading, error, reload } = useFilteredList(installationsApi.getGpsConsentements)
   const [showCreate, setShowCreate] = useState(false)
   const nomDe = nommerTechniciens(rows)

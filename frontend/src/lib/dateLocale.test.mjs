@@ -49,6 +49,22 @@ test('sans argument à 23:30, base de fuseaux du poste en retard (UTC+1) : le jo
   } finally { Intl.DateTimeFormat = Vrai }
 })
 
+test('formatDateTime dans le fuseau de la société, base du poste en retard (UTC+1) : l’heure du Maroc', async () => {
+  const { formatDate, formatDateTime } = await import('./format.js')
+  const Vrai = Intl.DateTimeFormat
+  Intl.DateTimeFormat = function DateTimeFormat(langue, options) {
+    const timeZone = options?.timeZone === 'Africa/Casablanca' ? 'Etc/GMT-1' : options?.timeZone
+    return new Vrai(langue, { ...options, timeZone })
+  }
+  try {
+    const zone = { timeZone: 'Africa/Casablanca' }
+    assert.equal(formatDateTime('2026-12-24T13:58:00Z', zone), '24/12/2026 13:58')
+    assert.equal(formatDate('2026-12-24T23:30:00Z', zone), '24/12/2026')
+    // Avant le retour à l'heure GMT, l'ancienne règle vaut toujours.
+    assert.equal(formatDateTime('2026-07-01T10:00:00Z', zone), '01/07/2026 11:00')
+  } finally { Intl.DateTimeFormat = Vrai }
+})
+
 test('sans argument : une date AAAA-MM-JJ', () => {
   assert.match(todayLocalIso(), /^\d{4}-\d{2}-\d{2}$/)
 })
