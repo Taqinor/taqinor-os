@@ -2158,3 +2158,26 @@ Optionnel : dans Résultats la phrase dit « votre pose » même quand une autre
 - **Attention** : la fusion de la marge du L s'arrête à `fa8b908389` — sans le correctif du placement libre (`fcf16610c8`) ni celui de la page 3D client (`53e3422502`, en contre-vérification). Demandé à la relecture : dire si ces défauts sont déjà dans 86 seul.
 
 **`lot69/cloud-banc85` devient sans objet** (86 a abandonné les fusions de 85) ; sa CI est écourtée — Django à ce stade : 6 fragments sur 8 finis, 4 échecs à qualifier.
+
+## `restes-91`, `schema-ci-chaines` (tête neuve), `restes-90` (delta) — juge Opus, base `integration-86` `091e03c848`
+
+**Deux rouges de 86 SEUL absents de la liste du banc jusqu'ici** (trouvés en passant, rouges sans aucune branche) : `test_mettre_a_jour_le_brouillon_relit_la_pose_du_calepinage` (`cable_dc.py:83`, objet sans `statut`) et `test_la_surface_publique_est_exacte` (`lecture_sans_relance` et `relance_permise` non déclarées). → 86 a donc **12 points** et non 10 ; à qualifier contre `main` par la relecture de `cloud-banc86`.
+
+### `lot69/restes-91` @ `aa03664b8d` — **PEUT ENTRER (à cette tête)** ; la branche a depuis avancé à `a186ce0604` (7 commits R11-20 / R11-30 / R11-31, dont `views/conception.py`) — **delta en jugement, ne pas prendre la tête**
+
+- Aucun conflit, aucune migration, aucun fichier interdit ni gros fichier. Vitest 1 998/1 998 (dont `ProduitPicker`) ; Django : seuls rouges = hérités de 86 ; tests probants (3 + 2 rouges sur l'ancien code) ; 16 → 15 dans deux tests = le vrai compte du devis, pas un affaiblissement. Gardes verts.
+- R11-22 : l'alerte interne panneau / onduleur lit le compte du devis ; aucun chiffre ni matériel ne change. Limite écrite : au-delà d'un onduleur elle dit encore « 16 panneaux ». R11-30 : agricole seul, le serveur refuse aussi, le devis manuel reste possible. R11-21 : aucune requête de plus ; liste filtrée par société côté serveur.
+- Non vérifié : un lot Django de 814 tests coupé par la limite de temps (~654 joués, 3 échecs non nommés ; 411 relancés à part).
+
+### `lot69/schema-ci-chaines` @ `ccbdfc734b` — **NE PEUT PAS ENTRER : C1, C5, C4 non levés ; seul C2 levé**
+
+- **C1** : sur 86 (qui a la limite 1 000 V de `preuves-04` mais pas `cloud-organes-dc-corrige`), 60 / 220 / 500 kWc passent de 5 / 31 / 47 chaînes à AUCUNE étude ; **5 tests rouges apportés** sur la fusion (12/12 sur la branche seule). Avec `cloud-organes` ajouté : 6 / 20 / 40 chaînes, mais 2 tests restent rouges (parc mixte du test disparu).
+- **C2 levé** : `chaines_du_devis_font_foi` retiré, le calepinage lié fait foi.
+- **C5** : devis ENVOYÉ, PATCH d'un libellé → 100 kWc 7 → 8 chaînes, 200 kWc 47 → 16, annexe réécrite ; sur 86 seul rien ne bouge. **C4** : règle « au moins aussi cher » et prix d'un test relevés, toujours sans décision.
+- À savoir : sans aucun recalcul, l'annexe d'un devis déjà envoyé passe de « 4 × 50 kW » à « 2 × 50 kW » (juste, mais le document change, sans gel ni montée de version — contrairement à `cloud-onduleurs-annexe-2`).
+
+### `lot69/restes-90` @ `e3bc50042e` (delta de 3 commits) — **PEUT ENTRER pour ce delta** (le blocage « Auto-remplir » reste, corrigé dans `cloud-restes-90-corrige`)
+
+- « Générer le devis » inactif quand aucun panneau n'est posé : raison en texte visible et en `title` ; **le serveur refuse aussi** — sur 36 cas, chaque blocage de l'écran correspond à un 409 et aucun 201 n'est bloqué ; un pan vide + un pan plein n'est pas bloqué. Vitest 1 381/1 381, test probant. Deux commits intermédiaires rouges sur le garde de forme (corrigés à la tête, sans contournement) ; titres de tests 502 → 504, aucun perdu.
+
+**Têtes neuves vues à 00 h 55 UTC, juges lancés** : `ci-81` `d850f6ab75`, `cloud9-lenteurs` `0fb06a85ff`, `cloud11-fin-de-liste` `0bcf4d3f6e`, `cloud4b-suite` `4ccbd3c342`, `cloud5b-suite` `930854586f` ; `cloud7b-suite` (`6b1e13cec0`) et `preuves-05-defauts` (`e0c97285aa`) ont encore bougé pendant leur jugement.
