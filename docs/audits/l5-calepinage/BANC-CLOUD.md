@@ -2582,3 +2582,26 @@ Pour les deux : 0 `.zip`, 0 `pile/env.sh`, `2c50edeac3` non ancêtre ; `check_fo
 - Écartés : `d93a7127bb` et `2f9ca54628` (« Comparer les poses », régression C1) ; `c5e1f0db97` (deux attentes de tests) car `2ab96b32ed` n'est pas ancêtre de `restes-89` — ces tests y sont justes tels quels.
 - vitest 534 verts, 0 rouge ; `npm run check` rc 0.
 - Suite : lane du banc lancée sur `lot69/cloud-comparer-poses` — chiffres de la ligne choisie (affichage, fenêtre de production, et `annualKwh` écrit au document), sans la régression C1.
+
+## CONTRE-VÉRIFIÉE AU NAVIGATEUR (Opus) : `lot69/cloud-banc86` @ `deb38d17e6` — **PEUT REMPLACER l'assemblage `e364843d26`** (aucune régression de correction trouvée ; une correction restante, lane lancée)
+
+Atelier réel construit par Vite (tête, assemblage, `restes-87`), Chromium tactile à 390 × 844, 360 × 740, 360 × 640, toucher réel ; pas d'appareil physique.
+
+| Bouton visible sans déplier (N/27, identique aux 3 tailles) | `cloud-banc86` | Assemblage |
+|---|---|---|
+| Lecture seule, « Réviser » : 0 / +1 / +2 avertissements | 27 / 27 / 27 | 27 / **0 / 0** |
+| Archivé, « Restaurer » : 0 / +1 / +2 | 27 / 27 / 27 | **0 / 0 / 0** |
+| Devis figé du directeur, « Réviser » et « Passer outre » : 0 / +1 / +2 | 27 / 27 / 27 | 27 / **0 / 0** |
+| Brouillon + 1 avertissement : « Reprendre » / « Détail » / « Effacer » | **0 / 0** / 27 | non mesuré (`restes-87` seule : 27 / 27 / 27) |
+
+- **Levé par la branche** : les trois replis (boutons ≥ 44 px, aucun débordement, le toucher déclenche la bonne action) ; `test_conception_lead` 219/219, `pvcompat` + `services_surface` 77/77, empreinte 12/12, `Rail.usage` 69/69, `setbacksPV63` 44/44, `BandeauxCoque` 105/105, **OpenAPI `--strict` rc 0** (rc 1 sur l'assemblage), garde du rendu rc 0 (`VERSION_RENDU` 8). La fusion n'a défait aucune correction du banc. 0 secret, `2c50edeac3` non ancêtre.
+- **Non levé, hérité de l'assemblage** : ACAL31 (2 rouges : `moduleId` écrit, `annualKwh` 11 935 → 12 767) ; ACAL1312 ; seuils électriques ; **collision du brouillon** — avec 1 avertissement, toucher « Reprendre » ouvre « N alertes » et **toucher « Détail » efface le brouillon** ; `cloud-brouillon-telephone` se fusionne sans conflit (résultat fusionné non vu au navigateur).
+
+**Constats**
+1. **CORRECTION** : « Dossier archivé » — repli levé, mais le TEXTE est invisible à 360 de large (« Ce dossier est dans la corbeille… » finit à x = 691 sur 360) ; sans droit de restaurer, la phrase est coupée. Cause : `BandeauArchive.jsx` n'a pas la classe `cal-bandeau-fermeture`. Essayé : classe ajoutée → texte entier 9 cas sur 9. Lane lancée.
+2. **À TRANCHER — hauteur de carte avec un bandeau de fermeture + 1 avertissement** : à 390 × 844, 448 px (lecture seule), 402 (archivé), 346 (directeur) contre 532 sur l'assemblage ; **pire cas, directeur à 360 × 640 : 96 px contre 278**. C'est le prix de boutons de fermeture toujours visibles.
+3. **Feuille 56 : 2 220 lignes** (assemblage 2 202 ; **`origin/main` 2 169, et non 2 096 comme le banc l'a écrit** — rectification). Remède simulé : les 18 lignes à la fin de `58-telephone.css`, 16 captures sur 16 identiques au pixel. Même lane.
+4. Optionnel : à 820 et 1280, « Réviser » et « Passer outre » du directeur sont collés et sans cadre, comme sur l'assemblage.
+- Signatures (information, rien de réécrit) : « Claude Sonnet 5.6 » sur `dec1ddcd55`, `513ea883b4`, `deb38d17e6` ; « Claude Opus 5.6 » sur `f9d485143d` et `93723d6cb4` (`cloud-trace-main`).
+
+Non vérifié : Safari / iOS, suites complètes, réponse serveur réelle de « Restaurer ».
