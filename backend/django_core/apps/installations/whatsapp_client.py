@@ -138,10 +138,47 @@ def _message_reserve_levee(bonjour, description):
     return f'{bonjour} le point noté sur votre installation est réglé : « {point} ».'
 
 
-def messages_de_reception(installation, reserves, user):
-    """D-CHL5-43 — les messages au client que la Réception tient prêts, UN
-    toucher chacun, rien ne part seul : ``{motif, reserves_levees: [{reserve,
-    wa_url}]}``. ``reserves`` : celles que sert ``reserves_de_reception`` ; une
+def _lien_du_dossier(installation, request):
+    """L'adresse que le client peut DÉJÀ ouvrir : son espace s'il a un compte
+    actif, sinon sa page de suivi déjà créée, et seulement si elle n'ouvre
+    aucun document de la vente (D-CHL5-47 : jamais un document à montants sur
+    un lien sans compte). ``None`` sinon ; aucun lien n'est créé ici."""
+    from apps.portail.selectors import acces_portail_client
+
+    from .field_services import url_page_client
+    from .suivi_client import _documents_de_la_vente, _jeton_servi
+    if acces_portail_client(installation.company_id, installation.client_id):
+        return url_page_client('/portail/client', request)
+    jeton = _jeton_servi(installation)
+    if not jeton or any(
+            d['url'] for d in _documents_de_la_vente(installation, None, jeton, None)):
+        return None
+    return url_page_client(f'/intervention/{jeton}', request)
+
+
+def _message_dossier(installation, bonjour, request):
+    """D-CHL5-44 — ``(message, motif)`` : ``(None, None)`` tant que la réception
+    n'est pas signée ; un motif quand une pièce obligatoire manque (on ne dit
+    pas « prêt » d'un dossier incomplet). Aucun document n'est nommé."""
+    from .selectors_recette import pv_reception_signe
+    if not pv_reception_signe(installation):
+        return None, None
+    from .services import assemble_handover_pieces
+    manquent = [p['libelle'] for p in assemble_handover_pieces(installation)['pieces']
+                if p['obligatoire'] and not p['present']]
+    if manquent:
+        return None, f"il manque au dossier : {', '.join(manquent)}"
+    lien = _lien_du_dossier(installation, request)
+    suite = (f'Vous pouvez suivre votre chantier ici : {lien}' if lien
+             else 'Répondez à ce message pour nous dire comment vous souhaitez le recevoir.')
+    return (f'{bonjour} la réception de votre installation est signée et '
+            f'votre dossier est prêt. {suite}'), None
+
+
+def messages_de_reception(installation, reserves, user, request=None):
+    """D-CHL5-43, D-CHL5-44 — les messages au client que la Réception tient
+    prêts, UN toucher chacun, rien ne part seul : ``{motif, reserves_levees:
+    [{reserve, wa_url}], dossier: {wa_url, motif} | None}``. ``reserves`` : celles que sert ``reserves_de_reception`` ; une
     réserve retirée n'a pas de message. ``motif`` : pourquoi aucun lien n'est
     possible. ``None`` sur un chantier annulé ou pour qui n'écrit pas au client."""
     from apps.ventes.utils.whatsapp import build_wa_url
@@ -154,12 +191,14 @@ def messages_de_reception(installation, reserves, user):
     if motif is None and not build_wa_url(contact['numero'], ''):
         motif = MOTIF_NUMERO_INUTILISABLE
     if motif:
-        return {'motif': motif, 'reserves_levees': []}
+        return {'motif': motif, 'reserves_levees': [], 'dossier': None}
     bonjour = _bonjour(installation)
 
     def lien(message):
         return build_wa_url(contact['numero'], message[:LONGUEUR_MAX_MESSAGE])
-    return {'motif': None, 'reserves_levees': [
+    texte, manque = _message_dossier(installation, bonjour, request)
+    dossier = {'wa_url': texte and lien(texte), 'motif': manque} if texte or manque else None
+    return {'motif': None, 'dossier': dossier, 'reserves_levees': [
         {'reserve': r['id'], 'wa_url': lien(_message_reserve_levee(bonjour, r['description']))}
         for r in reserves if r['statut'] == 'resolue' and not r['retrait']]}
 

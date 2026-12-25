@@ -1905,4 +1905,29 @@ describe('Réception — réserve gardée par le serveur, chaîne réelle du pas
     expect(await screen.findByText(`Pas de message au client : ${motif}`)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Prévenir le client/ })).toBeNull()
   })
+  it('D-CHL5-44 · réception signée : « votre dossier est prêt » en un toucher, ou ce qui manque se dit', async () => {
+    const base = dossier().data
+    preparer({ dos: { data: { ...base, actes: base.actes.map((a) => (a.type === 'pv_reception' ? { ...a, statut: 'signe' } : a)) } } })
+    const reception = reponseContrat('installations', 'chantier_reception').data
+    const nom = 'Dire au client que son dossier est prêt'
+    installationsApi.getChantierReception.mockResolvedValue({ data: reception })
+    monter()
+    await screen.findByText('Réception signée')
+    expect(screen.getByRole('link', { name: nom })).toHaveAttribute('href', reception.messages_client.dossier.wa_url)
+    cleanup()
+
+    const motif = 'il manque au dossier : Garanties matériel & production'
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...reception, messages_client: { ...reception.messages_client, dossier: { wa_url: null, motif } } } })
+    monter()
+    expect(await screen.findByText(`Pas de message au client : ${motif}`)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: nom })).toBeNull()
+    cleanup()
+
+    // Pour qui n'écrit pas au client (`messages_client` null) : ni lien ni phrase.
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...reception, messages_client: null } })
+    monter()
+    await screen.findByText('Réception signée')
+    expect(screen.queryByRole('link', { name: nom })).toBeNull()
+    expect(screen.queryByText(/Pas de message au client/)).toBeNull()
+  })
 })

@@ -141,7 +141,7 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
         return Response({
             **lu,
             'messages_client': messages_de_reception(
-                installation, lu['reserves'], request.user),
+                installation, lu['reserves'], request.user, request),
             'remise': bloc_remise(installation, peut_cocher),
             'peut_retirer_reserve': bool(peut_retirer),
             'peut_lever_reserve': la_route_ouvre(

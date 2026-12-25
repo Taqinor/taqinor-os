@@ -384,7 +384,21 @@ class LienWhatsappTests(TestCase):
         lu = self._messages(self.directeur)
         self.assertEqual([m['reserve'] for m in lu['reserves_levees']], [levee.pk])
         self.assertIn('Goulotte à refixer', unquote(lu['reserves_levees'][0]['wa_url']))
+        self.assertIsNone(lu['dossier'])  # réception non signée
         self.assertIsNone(self._messages(self.technicien))
         self._opposer()
         lu = self._messages(self.directeur)
         self.assertEqual((lu['motif'], lu['reserves_levees']), (MOTIF_CONTACT_REFUSE, []))
+
+    def test_acces_portail_actif_retire_ou_jamais_cree(self):
+        """D-CHL5-44 — la lecture qui choisit le lien donné au client."""
+        from apps.portail.selectors import acces_portail_client
+        from apps.portail.services import (
+            provisionner_compte_portail_client, revoquer_acces_client)
+        ids = (self.company.pk, self.inst.client_id)
+        self.assertIsNone(acces_portail_client(*ids))
+        provisionner_compte_portail_client(self.company, self.inst.client_id)
+        self.assertIs(acces_portail_client(*ids), True)
+        self.assertIsNone(acces_portail_client(_company().pk, self.inst.client_id))
+        revoquer_acces_client(self.company, self.inst.client_id)
+        self.assertIs(acces_portail_client(*ids), False)

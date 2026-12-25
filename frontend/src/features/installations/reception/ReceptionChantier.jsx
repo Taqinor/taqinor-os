@@ -14,7 +14,7 @@ import { actionPrincipale, detailErreur, libelleStatut, raisonAncienClient } fro
 import LiensProcesVerbal from './LiensProcesVerbal'
 import GestesReserve from './GestesReserve'
 import IdentifiantsManquants from './IdentifiantsManquants'
-import PrevenirClient from './PrevenirClient'
+import PrevenirClient, { PrevenirDossier } from './PrevenirClient'
 import ListePieces from './ListePieces'
 import ModifierReserve from './ModifierReserve'
 import lireReception from './lireReception'
@@ -705,7 +705,7 @@ export default function ReceptionChantier() {
                   ? <span className="ch-reception__signee-qui">{['Signée', signeeLe ? `le ${signeeLe}` : null, acte.signataire_nom ? `par ${acte.signataire_nom}` : null].filter(Boolean).join(' ')}</span>
                   : null}
                 <small>{raisonAncienClient(acte) || 'Le procès-verbal signé est conservé dans le dossier du chantier.'}</small>
-                {liensPv}</span>
+                {liensPv}<PrevenirDossier messages={reception.messages_client} /></span>
             </div>
           ) : (
             <>

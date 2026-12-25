@@ -554,13 +554,19 @@ class MessagesDeReceptionTests(SimpleTestCase):
         {'id': 3, 'statut': 'resolue', 'retrait': {'motif': 'doublon'}, 'description': 'Doublon'},
     ]
 
-    def _lire(self, contact=None, ecrit=True, appel='Mme Alaoui', annule=False):
+    def _lire(self, contact=None, ecrit=True, appel='Mme Alaoui', annule=False,
+              signe=False, pieces=(), lien=None):
         with mock.patch.object(whatsapp_client, 'contact_du_chantier',
                                return_value=contact or self.CONTACT) as garde, \
                 mock.patch('apps.installations.permissions.peut_ecrire_au_client',
                            return_value=ecrit), \
                 mock.patch('apps.installations.suivi_client._salutation',
-                           return_value={'appel': appel}):
+                           return_value={'appel': appel}), \
+                mock.patch('apps.installations.selectors_recette.pv_reception_signe',
+                           return_value=signe), \
+                mock.patch('apps.installations.services.assemble_handover_pieces',
+                           return_value={'pieces': pieces}), \
+                mock.patch.object(whatsapp_client, '_lien_du_dossier', return_value=lien):
             lu = whatsapp_client.messages_de_reception(
                 SimpleNamespace(annule=annule), self.RESERVES, None)
         self.assertLessEqual(garde.call_count, 1)
@@ -582,11 +588,45 @@ class MessagesDeReceptionTests(SimpleTestCase):
         for contact, motif in (
                 ({'numero': None, 'motif': 'Client opposé'}, 'Client opposé'),
                 ({'numero': '12', 'motif': None}, whatsapp_client.MOTIF_NUMERO_INUTILISABLE)):
-            self.assertEqual(self._lire(contact), {'motif': motif, 'reserves_levees': []})
+            self.assertEqual(self._lire(contact), {
+                'motif': motif, 'reserves_levees': [], 'dossier': None})
 
     def test_rien_sans_le_droit_d_ecrire_ni_sur_un_chantier_annule(self):
         self.assertIsNone(self._lire(ecrit=False))
         self.assertIsNone(self._lire(annule=True))
+
+    def test_dossier_pret_apres_la_signature_et_complet_seulement(self):
+        """D-CHL5-44."""
+        self.assertIsNone(self._lire()['dossier'])
+        absente = {'libelle': 'Garanties', 'obligatoire': True, 'present': False}
+        manque = self._lire(signe=True, pieces=[
+            absente, {**absente, 'libelle': 'Accès', 'obligatoire': False}])['dossier']
+        self.assertEqual(manque, {'wa_url': None, 'motif': 'il manque au dossier : Garanties'})
+        for lien, fin in ((None, 'souhaitez le recevoir.'),
+                          ('https://erp.example/portail/client', 'example/portail/client')):
+            pret = self._lire(signe=True, pieces=[{**absente, 'present': True}], lien=lien)
+            texte = unquote(pret['dossier']['wa_url'])
+            self.assertIn('votre dossier est prêt', texte)
+            self.assertTrue(texte.endswith(fin), texte)
+
+    def test_le_lien_du_dossier_est_un_lien_que_le_client_ouvre_deja(self):
+        """D-CHL5-47 — jamais un document à montants sur un lien sans compte."""
+        inst = SimpleNamespace(company_id=1, client_id=2)
+        a_montants, muet = [{'url': '/devis-signe/'}], [{'url': None}]
+        for acces, jeton, docs, attendu in (
+                (True, 'abc', a_montants, '/portail/client'),
+                (None, 'abc', a_montants, None),
+                (False, 'abc', muet, '/intervention/abc'),
+                (None, 'abc', [], '/intervention/abc'),
+                (None, None, [], None)):
+            with mock.patch('apps.portail.selectors.acces_portail_client', return_value=acces), \
+                    mock.patch('apps.installations.suivi_client._jeton_servi',
+                               return_value=jeton), \
+                    mock.patch('apps.installations.suivi_client._documents_de_la_vente',
+                               return_value=docs), \
+                    mock.patch('apps.installations.field_services.url_page_client',
+                               side_effect=lambda chemin, _: chemin):
+                self.assertEqual(whatsapp_client._lien_du_dossier(inst, None), attendu)
 
 
 class DevisSigneSansOnduleurTests(SimpleTestCase):
