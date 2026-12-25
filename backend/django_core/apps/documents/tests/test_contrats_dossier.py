@@ -122,6 +122,9 @@ class Vente:
         self.accepter()
         self.chantier = Installation.objects.get(devis=self.devis)
 
+    def __getstate__(self):  # sans ``test`` (cycle) : voir VenteSerialisableTests
+        return {**self.__dict__, 'test': None}
+
     def accepter(self):
         with self.test.captureOnCommitCallbacks(execute=True):
             devis_accepted.send(sender=None, devis=self.devis, user=self.user,
