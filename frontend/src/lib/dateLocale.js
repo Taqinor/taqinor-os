@@ -24,9 +24,13 @@ export function heureMaroc(instant) {
 
 /**
  * Date du jour `AAAA-MM-JJ` a Casablanca.
- * @param {Date} [maintenant] instant de reference (defaut : maintenant) - injectable en test.
+ * Sans argument, c'est « aujourd'hui » au Maroc, la date du serveur : lue en GMT depuis le 20/09/2026
+ * (`fuseauMaroc`). Un navigateur a la base de fuseaux ancienne disait « demain » de 23 h a minuit.
+ * Avec un instant, le fuseau de lecture reste celui qui est donne : passer `fuseauMaroc(instant)`.
+ * @param {Date} [instant] instant de reference (defaut : maintenant) - injectable en test.
  */
-export function todayLocalIso(maintenant = new Date(), timeZone = FUSEAU_MAROC) {
+export function todayLocalIso(instant, timeZone = instant === undefined ? fuseauMaroc(Date.now()) : FUSEAU_MAROC) {
+  const maintenant = instant ?? new Date()
   const parties = new Intl.DateTimeFormat('en-CA', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(maintenant)

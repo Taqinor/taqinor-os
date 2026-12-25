@@ -6,7 +6,7 @@ import savApi from '../../../api/savApi'
 import CoqueChantiers from '../coque/CoqueChantiers'
 import { useCadrePlein } from '../coque/contexteCoque'
 import { AJourModule, ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
-import { todayLocalIso } from '../../../lib/dateLocale'
+import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import { formatNumber, toNumber } from '../../../lib/format'
 import { frenchError } from '../../../lib/frenchError'
 import { normalise } from '../../../lib/apps/appSearch'
@@ -544,7 +544,7 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
 // L'heure d'arrivée servie est celle promise au client, pas une estimation : passée au moment de la
 // lecture, elle ne s'annonce plus : pas encore partie, ou en route et attendue depuis cette heure.
 function heurePassee(t, lueA) {
-  return Boolean(lueA && t.arrivee_prevue) && t.arrivee_prevue < `${String(lueA.getHours()).padStart(2, '0')}:${String(lueA.getMinutes()).padStart(2, '0')}`
+  return Boolean(lueA && t.arrivee_prevue) && t.arrivee_prevue < heureMaroc(lueA)
 }
 
 // Heure passée, retour, fin : le dernier fait réel, dans les mots du serveur (`etat_libelle`).
@@ -872,7 +872,7 @@ function Recherche({ donnees, voirPlanning }) {
 function OutilsBandeau({ chargeA, donnees, voirPlanning }) {
   return (<>
     <Recherche donnees={donnees} voirPlanning={voirPlanning} />
-    <AJourModule heure={chargeA instanceof Date ? chargeA.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null} />
+    <AJourModule heure={chargeA instanceof Date ? heureMaroc(chargeA) : null} />
   </>)
 }
 

@@ -35,7 +35,7 @@ import { errorMessageFrom, toastWithUndo } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
 import { suivreEnvoi } from './offline/envoisEnCours'
 import ConsentementGpsBloquant, { consentementBloquant } from './ConsentementGpsBloquant'
-import { heureMaroc, todayLocalIso } from '../../lib/dateLocale'
+import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../lib/dateLocale'
 // EZ8 — le badge de synchro est monté LÀ où les photos partent en file.
 import OfflineSyncIndicator from './offline/OfflineSyncIndicator'
 import {
@@ -566,7 +566,7 @@ export function TrajetPanel({ intervention, onChanged }) {
   // Un fait du jour se lit à l'heure seule ; plus ancien, avec sa date.
   const quand = (iso) => {
     if (!iso) return '—'
-    return todayLocalIso(new Date(iso)) === todayLocalIso() ? heureMaroc(iso) : dateHeureMaroc(iso)
+    return todayLocalIso(new Date(iso), fuseauMaroc(iso)) === todayLocalIso() ? heureMaroc(iso) : dateHeureMaroc(iso)
   }
   // Un geste déjà fait reste proposé, pour corriger son heure : le bouton dit ce qu'il fait, l'heure est lue au-dessus.
   const geste = (fait, icone, premier, refaire) => <>{fait ? <PenLine className="size-4" aria-hidden="true" /> : icone} {fait ? refaire : premier}</>

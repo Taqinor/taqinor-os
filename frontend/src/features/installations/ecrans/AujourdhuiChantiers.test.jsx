@@ -203,7 +203,7 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
 // fin-ecrans (Main-N1) — bandeau de la maquette : recherche Ctrl K et « Tout est à jour » à l'heure réelle.
 describe('fin-ecrans — bandeau d\'Aujourd\'hui', () => {
   it('« Tout est à jour » porte l\'heure du chargement ; aucun « Nouveau chantier »', () => {
-    rendre(exemple(), { chargeA: new Date(2026, 11, 19, 8, 41) })
+    rendre(exemple(), { chargeA: new Date(Date.UTC(2026, 11, 19, 8, 41)) })
     expect(screen.getByText('Tout est à jour · 08:41')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Nouveau chantier/ })).toBeNull()
   })
@@ -897,7 +897,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
   it('tour 9 (3) — une personne seule : des mots neutres ; une équipe garde son accord', () => {
     const dit = (statut, nb, chargeA) => { const d = exemple(); d.sur_le_terrain = [{ ...d.sur_le_terrain[1], statut, nb_poseurs: nb, etat_libelle: null, ...(chargeA ? {} : { arrivee_prevue: null }) }]; const v = rendre(d, { chargeA }); const e = v.container.querySelector('.ch-auj__etat').textContent; v.unmount(); return e }
     expect(dit('pas_parti', null)).toBe('Pas encore en route')
-    expect(dit('pas_parti', null, new Date(2026, 11, 18, 12, 48))).toBe('Arrivée prévue à 09:20, pas encore en route')
+    expect(dit('pas_parti', null, new Date(Date.UTC(2026, 11, 18, 12, 48)))).toBe('Arrivée prévue à 09:20, pas encore en route')
     expect(dit('rentre', null)).toBe('De retour au dépôt')
     expect(dit('pas_parti', 2)).toBe('Pas encore partie')
   })
@@ -933,10 +933,10 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
 
   it('AU7-3 — heure prévue dépassée : « attendue depuis », ou « pas encore partie » ; jamais « arrivée vers »', () => {
     const etat = (chargeA, statut = 'en_route') => { const d = exemple(); d.sur_le_terrain[1].statut = statut; const v = rendre(d, { chargeA }); const e = v.container.querySelector(`.ch-auj__etat[data-statut="${statut}"]`).textContent; v.unmount(); return e }
-    expect(etat(new Date(2026, 11, 18, 8, 50))).toBe('En route · arrivée vers 09:20')
-    expect(etat(new Date(2026, 11, 18, 11, 5))).toBe('En route · attendue depuis 09:20')
-    expect(etat(new Date(2026, 11, 18, 12, 48), 'pas_parti')).toBe('Prévue à 09:20, pas encore partie')
-    expect(etat(new Date(2026, 11, 18, 8, 50), 'pas_parti')).toBe('Pas encore partie')
+    expect(etat(new Date(Date.UTC(2026, 11, 18, 8, 50)))).toBe('En route · arrivée vers 09:20')
+    expect(etat(new Date(Date.UTC(2026, 11, 18, 11, 5)))).toBe('En route · attendue depuis 09:20')
+    expect(etat(new Date(Date.UTC(2026, 11, 18, 12, 48)), 'pas_parti')).toBe('Prévue à 09:20, pas encore partie')
+    expect(etat(new Date(Date.UTC(2026, 11, 18, 8, 50)), 'pas_parti')).toBe('Pas encore partie')
   })
 
   it('AU7-1, AU7-3 — le dernier fait réel servi : arrivée non notée, rentrée, travail terminé', () => {

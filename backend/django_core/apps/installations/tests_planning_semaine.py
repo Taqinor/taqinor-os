@@ -15,7 +15,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -35,6 +35,31 @@ def _company():
     from authentication.models import Company
     n = next(_seq)
     return Company.objects.create(slug=f'acht1330-{n}', nom=f'ACHT1330 {n}')
+
+
+class JourDuMarocTests(SimpleTestCase):
+    """T13 — « aujourd'hui » est le jour du Maroc (``core.dates``), jamais celui
+    de l'horloge du système (``date.today()``), dont la base de fuseaux peut
+    encore dire UTC+1 : dès 23 h, elle donnait le lendemain."""
+
+    def test_dimanche_23h30_au_maroc_la_semaine_reste_la_semaine_en_cours(self):
+        from types import SimpleNamespace
+
+        from apps.installations.views import chantier_fiche
+        dimanche = datetime.datetime(2026, 11, 15, 23, 30, tzinfo=datetime.timezone.utc)
+        vue = SimpleNamespace(get_queryset=lambda: None)
+        requete = SimpleNamespace(query_params={}, user=SimpleNamespace(company=None))
+        with mock.patch('django.utils.timezone.now', return_value=dimanche), \
+                mock.patch.object(chantier_fiche.planning_semaine, 'planning_semaine',
+                                  return_value={}) as calcul:
+            chantier_fiche.ChantierFicheMixin.planning_semaine(vue, requete)
+        self.assertEqual(calcul.call_args.args[-1], datetime.date(2026, 11, 9))
+
+    def test_23h30_au_maroc_le_jour_servi_est_le_jour_meme(self):
+        from core.dates import aujourd_hui_local
+        with mock.patch('django.utils.timezone.now', return_value=datetime.datetime(
+                2026, 12, 24, 23, 30, tzinfo=datetime.timezone.utc)):
+            self.assertEqual(aujourd_hui_local(), datetime.date(2026, 12, 24))
 
 
 class PlanningSemaineTests(TestCase):
