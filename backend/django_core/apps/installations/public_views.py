@@ -79,6 +79,7 @@ _SuiviInterventionPublic = inline_serializer('InterventionSuiviPublic', {
     'suivi_client': serializers.JSONField(),
 })
 _RapportInterventionPublic = inline_serializer('InterventionRapportPublic', {
+    'societe': serializers.JSONField(),  # {nom, telephone}
     'statut': serializers.CharField(),
     'statut_display': serializers.CharField(),
     'type_intervention_display': serializers.CharField(),

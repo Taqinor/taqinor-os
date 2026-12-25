@@ -138,6 +138,19 @@ class TestLienRapportToken(TestCase):
         self.assertNotIn('prix_achat', resp.data)
         self.assertNotIn('marge', resp.data)
 
+    def test_page_publique_porte_la_marque_et_le_contact(self):
+        """PC3-04 : nom et téléphone de la société (profil), et rien d'autre
+        d'elle ; un lien refusé n'en dit rien (D-CHL5-16)."""
+        from apps.parametres.models import CompanyProfile
+        CompanyProfile.objects.update_or_create(
+            company=self.company, defaults={'nom': 'Solaire Essai', 'telephone': '0522000000'})
+        token = self.interv.ensure_lien_rapport_token()
+        resp = APIClient().get(f'{PUBLIC_BASE}/intervention-rapport/{token}/')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.data['societe'], {'nom': 'Solaire Essai', 'telephone': '0522000000'})
+        refus = APIClient().get(f'{PUBLIC_BASE}/intervention-rapport/inconnu/')
+        self.assertEqual((refus.status_code, set(refus.data)), (404, {'detail'}))
+
     def test_lecture_sans_jetons_publics(self):
         """ALEC37 — ni la fiche intervention ni le chantier qui l'imbrique ne
         servent ``lien_client_token`` / ``lien_rapport_token`` (Commercial
