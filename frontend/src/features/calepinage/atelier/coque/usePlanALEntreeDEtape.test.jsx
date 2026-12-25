@@ -427,11 +427,23 @@ describe('Lot 69 — téléphone : carte de chiffres et bandeau de brouillon ren
 
   it('bandeau du brouillon : UNE seule feuille place ses gestes (deux grilles les superposaient au doigt)', () => {
     const racine = `${globalThis.process.cwd()}/src`
+    // Un sélecteur vise aussi le bandeau sans écrire « cal-brouillon » : on le confronte au vrai composant, états retirés.
+    render(<div className="cal-coque"><div className="cal-coque-alertes"><div className="cal-coque-alertes-contenu">
+      <BandeauBrouillon brouillon={{ quand: '2026-12-24T10:00:00Z', repriseEcartee: true }} />
+    </div></div></div>)
+    const bandeau = screen.getByTestId('cal-brouillon-bandeau')
+    const elements = [bandeau, ...bandeau.querySelectorAll('*')]
+    const sansEtats = (s) => s.replace(/:not\(\[data-(?!testid)[^\]]*\]\)/g, '')
+      .replace(/([^\s>+~(,])\[data-(?!testid)[^\]]*\]/g, '$1').replace(/\[data-(?!testid)[^\]]*\]/g, '*')
+    const vise = (selecteur) => selecteur.includes('cal-brouillon') || elements.some((e) => {
+      try { return e.matches(sansEtats(selecteur)) } catch { return false } // pseudo-élément : ne place rien
+    })
+    const placements = ['grid', 'grid-area', 'grid-column', 'grid-column-start', 'grid-column-end',
+      'grid-row', 'grid-row-start', 'grid-row-end', 'grid-template', 'grid-template-columns', 'grid-template-areas']
     const placantes = ['features/calepinage/atelier/coque', 'styles/calepinage'].flatMap((d) => readdirSync(`${racine}/${d}`)
       .filter((f) => f.endsWith('.css')).filter((f) => {
         const places = (regles) => Array.from(regles).some((r) => (r.cssRules?.length ? places(r.cssRules)
-          : Boolean(r.selectorText?.includes('cal-brouillon')) && ['grid-area', 'grid-column', 'grid-column-start']
-            .some((p) => r.style.getPropertyValue(p))))
+          : Boolean(r.selectorText) && placements.some((p) => r.style.getPropertyValue(p)) && vise(r.selectorText)))
         return places(poser(readFileSync(`${racine}/${d}/${f}`, 'utf8')).sheet.cssRules)
       }))
     expect(placantes).toEqual(['56-coque-responsive.css'])
