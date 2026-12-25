@@ -25,6 +25,9 @@ Rejeu N3 — une arrivée enregistrée (``arrivee_site_le``) ne fait plus sauter
 l'étape : elle sert seulement ``pose.equipe_sur_place`` (arrivée AUJOURD'HUI
 sur une intervention de pose non annulée, pas encore rentrée au dépôt)."""
 
+import re
+import unicodedata
+
 from core.dates import aujourd_hui_local
 
 from .date_de_pose import intervention_de_pose
@@ -254,18 +257,55 @@ def _de_l_entete(nom, installation):
     return selecteur(installation) if selecteur is not None else None
 
 
+#: Premier mot d'une raison sociale saisie à la place d'un prénom sur un client
+#: resté « particulier ». Un vrai prénom (« Riad ») n'a pas sa place ici.
+MOTS_DE_SOCIETE = frozenset(
+    'hotel usine ferme cooperative societe ste sarl sa entreprise ets etablissement '
+    'etablissements groupe domaine ecole clinique pharmacie boulangerie restaurant cafe '
+    'villa residence syndic association atelier station garage centre complexe maison '
+    'immeuble appartement bureau bureaux magasin dar palais mosquee hammam lotissement '
+    'chantier depot hangar'.split())
+
+
+def _mots(texte):
+    """Les mots de ``texte``, en minuscules et sans accent."""
+    plat = unicodedata.normalize('NFD', texte or '').encode('ascii', 'ignore').decode()
+    return re.findall(r'[a-z0-9]+', plat.lower())
+
+
 def _salutation(installation):
-    """Salutation de l'en-tête (ACHT1501), rendue NEUTRE quand ni civilité ni
-    prénom ne sont connus : ``appel`` ``None`` (« Bonjour, »), jamais
-    « Bonjour Coopérative » ni un nom de famille seul."""
+    """Salutation de l'en-tête (ACHT1501) ; ``appel`` ``None`` = « Bonjour » seul.
+
+    Entreprise (``type_client``) : la personne « à l'attention de », sinon
+    personne ; la civilité du lead n'est jamais mise devant une raison sociale.
+    Particulier : ni un nom de famille seul, ni « Bonjour Coopérative »."""
     lue = _de_l_entete('salutation_client', installation)
-    if lue and not (lue.get('civilite') or lue.get('prenom')):
+    if not lue:
+        return lue
+    client = getattr(installation, 'client', None)
+    if getattr(client, 'type_client', None) == 'entreprise':
+        contact = client.contact_nom or (client.nom if client.raison_sociale_a_confirmer else '')
+        return {**lue, 'civilite': None, 'prenom': None, 'appel': (contact or '').strip() or None}
+    prenom = lue.get('prenom')
+    if not lue.get('civilite') and (not prenom or MOTS_DE_SOCIETE.intersection(_mots(prenom)[:1])):
         lue = {**lue, 'appel': None}
     return lue
 
 
+def _role_du_poste(poste):
+    """« votre conseillère » / « votre conseiller » tel que le POSTE du compte
+    le dit, ``None`` sinon ou s'il porte les deux formes : le genre d'une
+    personne ne se devine jamais de son prénom."""
+    mots = _mots(poste)
+    if 'conseillere' in mots:
+        return None if 'conseiller' in mots else 'votre conseillère'
+    # « Conseiller(ère) », « Conseiller·e », « Conseiller/ère » : forme double.
+    double = {'ere', 'e', 're'}.intersection(mots)
+    return 'votre conseiller' if 'conseiller' in mots and not double else None
+
+
 def _conseiller(installation):
-    """ACHT1502 — ``{prenom, telephone}`` du conseiller : le commercial du lead
+    """ACHT1502 — ``{prenom, role, telephone}`` du conseiller : le commercial du lead
     et lui seul (sélecteur de l'en-tête, la MÊME règle que la fiche). L'auteur
     du devis n'est PAS un conseiller : sans commercial sur le lead, ``None``,
     et la page dit le contact de la société (clé ``societe``), jamais un nom
@@ -275,18 +315,15 @@ def _conseiller(installation):
     prenom = (lu.get('prenom') or '').strip()
     # Tout en minuscules (« hkarim ») ou tiré de l'identifiant (« Hkarim ») :
     # pas un prénom — l'écran dit alors « votre conseiller ».
-    if est_un_prenom(prenom) and not prenom.islower() \
-            and not _tire_de_l_identifiant(prenom, installation):
-        return {'prenom': prenom, 'telephone': (lu.get('telephone') or '').strip() or None}
-    return None
-
-
-def _tire_de_l_identifiant(prenom, installation):
-    """Le prénom du conseiller (commercial du lead) n'est que son identifiant
-    (``tire_de_l_identifiant``, la règle de toutes les sorties client)."""
+    if not est_un_prenom(prenom) or prenom.islower():
+        return None
     from apps.crm.selectors import suivi_du_lead
-    return tire_de_l_identifiant(prenom, suivi_du_lead(
-        getattr(installation, 'company', None), getattr(installation, 'lead_id', None))['commercial'])
+    commercial = suivi_du_lead(
+        getattr(installation, 'company', None), getattr(installation, 'lead_id', None))['commercial']
+    if tire_de_l_identifiant(prenom, commercial):
+        return None
+    return {'prenom': prenom, 'role': _role_du_poste(getattr(commercial, 'poste', '')),
+            'telephone': (lu.get('telephone') or '').strip() or None}
 
 
 def _chemin_compte_rendu(jeton):

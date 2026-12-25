@@ -56,26 +56,10 @@ const ROLES = new Set(['responsable', 'admin', 'administrateur', 'administratric
   'conseiller', 'conseillère', 'utilisateur', 'utilisatrice', 'support', 'equipe', 'équipe'])
 const estPrenom = (p) => typeof p === 'string' && p.trim() !== '' && !ROLES.has(p.trim().toLowerCase())
 
-// ACHT1406 écart 3 / ACHT1501 — `salutation_client` = { civilite, prenom, nom, appel }
-// (entete_chantier.salutation_client) : « M. Bennani », à défaut le prénom. Rejeu C12
-// tient : un nom de famille seul (ni civilité ni prénom) → « Bonjour » seul, et
-// `client_nom` n'est jamais lu pour saluer.
-// Relecture 3, PC3-07 — le « prénom » d'une société est le début de sa raison sociale
-// (« Hôtel », « Ferme »…) et le contrat ne sert pas le type du client : ces mots ne
-// sont jamais salués, la page dit « Bonjour, » seul.
-const SOCIETES = new Set(['hotel', 'usine', 'ferme', 'cooperative', 'societe', 'ste', 'sarl', 'sa', 'entreprise', 'ets',
-  'etablissement', 'etablissements', 'groupe', 'domaine', 'ecole', 'clinique', 'pharmacie', 'boulangerie', 'restaurant',
-  'cafe', 'riad', 'villa', 'residence', 'syndic', 'association', 'atelier', 'station', 'garage', 'centre', 'complexe',
-  // PC6-02 — noms de lieu
-  'maison', 'immeuble', 'appartement', 'bureau', 'bureaux', 'magasin', 'dar', 'palais', 'mosquee', 'hammam', 'lotissement',
-  'chantier', 'depot', 'hangar'])
-const estSociete = (p) => SOCIETES.has(p.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[\s.'’-]/)[0])
-function appelClient(salutation) {
-  const texte = (v) => (typeof v === 'string' ? v.trim() : '')
-  if (!texte(salutation?.civilite) && !texte(salutation?.prenom)) return null
-  if (!texte(salutation.civilite) && estSociete(texte(salutation.prenom))) return null
-  return texte(salutation.appel) || null
-}
+// ACHT1406 écart 3 / ACHT1501 — le serveur décide qui saluer (`salutation_client.appel` :
+// « M. Bennani », le prénom, ou la personne à joindre dans l'entreprise). Nul : « Bonjour »
+// seul, sans virgule ; `client_nom` n'est jamais lu pour saluer.
+const appelClient = (salutation) => (typeof salutation?.appel === 'string' ? salutation.appel.trim() : '')
 
 // fid-tel-2 — l'intervention du lien (racine de la page publique) porte sa
 // fenêtre d'arrivée : dite quand la pose ne la sert pas déjà. Rien sans heure.
@@ -480,7 +464,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   // par entete_chantier.conseiller_du_chantier) ; sinon le numéro de la société.
   const e164 = (prenom ? normalizePhoneE164(s.conseiller?.telephone) : null) || normalizePhoneE164(s.societe?.telephone)
   const nomContact = prenom ? `${prenom},` : s.societe?.nom || null
-  const roleContact = prenom ? 'suit votre dossier' : 'votre installateur'
+  const roleContact = prenom ? s.conseiller.role || 'votre contact' : 'votre installateur'
 
   return (
     <div className="chantiers-v2 ch-suivi">
@@ -495,7 +479,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
           <circle cx="172" cy="24" r="86" fill="none" stroke="currentColor" strokeOpacity="0.08" />
         </svg>
         <div className="ch-suivi__une-corps">
-          <span className="ch-suivi__bonjour">{appel ? `Bonjour ${appel}` : 'Bonjour,'}</span>
+          <span className="ch-suivi__bonjour">{`Bonjour ${appel}`.trim()}</span>
           <Titre className="ch-suivi__titre">{titre}</Titre>
           {lignes.length > 0 && (
             <p className="ch-suivi__detail">{lignes.map((l) => <span key={l}>{l}</span>)}</p>

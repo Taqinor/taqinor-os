@@ -252,11 +252,11 @@ class SuiviClientTests(TestCase):
                                                 'telephone': '0661000000'}):
             corps = self._public().json()['suivi_client']
             self.assertEqual(corps['salutation_client'], salut)
-            self.assertEqual(corps['conseiller'], {'prenom': 'Nadia', 'telephone': '0661000000'})
+            self.assertEqual(corps['conseiller'], {'prenom': 'Nadia', 'role': None, 'telephone': '0661000000'})
         with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
                                return_value={'prenom': 'Nadia', 'nom': 'x', 'telephone': None}):
             self.assertEqual(self._personnel().json()['conseiller'],
-                             {'prenom': 'Nadia', 'telephone': None})
+                             {'prenom': 'Nadia', 'role': None, 'telephone': None})
         with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
                                return_value=None):  # pas de commercial : personne
             self.assertIsNone(self._personnel().json()['conseiller'])
@@ -873,7 +873,7 @@ class SuiviClientTests(TestCase):
 
     def test_salutation_neutre_sans_civilite_ni_prenom(self):
         """Société (ou personne) sans prénom ni civilité : ``appel`` nul, la
-        page écrit « Bonjour, » ; jamais « Bonjour Coopérative »."""
+        page écrit « Bonjour » ; jamais « Bonjour Coopérative »."""
         Client.objects.filter(pk=self.inst.client_id).update(prenom='', nom='Coopérative Atlas')
         salut = self._public().json()['suivi_client']['salutation_client']
         self.assertIsNone(salut['appel'])
@@ -933,10 +933,10 @@ class SuiviClientTests(TestCase):
         suivi = self._public().json()['suivi_client']
         self.assertEqual(suivi['salutation_client']['civilite'], 'M.')
         self.assertEqual(suivi['salutation_client']['appel'], 'M. Bennani')
-        self.assertEqual(suivi['conseiller'], {'prenom': 'Salma', 'telephone': None})
-        User.objects.filter(pk=self.commercial.pk).update(phone_number='0600000000')
+        self.assertEqual(suivi['conseiller'], {'prenom': 'Salma', 'role': None, 'telephone': None})
+        User.objects.filter(pk=self.commercial.pk).update(phone_number='0600000000', poste='Conseillère commerciale')
         self.assertEqual(self._public().json()['suivi_client']['conseiller'],
-                         {'prenom': 'Salma', 'telephone': '0600000000'})
+                         {'prenom': 'Salma', 'role': 'votre conseillère', 'telephone': '0600000000'})
 
     def test_technicien_nomme_au_client_jamais_un_compte(self):
         """Racine publique ``technicien_nom`` : le prénom SEUL, sinon ``null`` ;
@@ -1908,6 +1908,9 @@ class ContratLot3FormeTests(SimpleTestCase):
                     mock.patch.object(crm, 'suivi_du_lead', return_value={'commercial': compte}):
                 lu = suivi_client._conseiller(SimpleNamespace(company=1, lead_id=2))
             self.assertEqual(lu and lu['prenom'], attendu, identifiant)
+        for poste, role in (('Conseillère commerciale', 'votre conseillère'), ('CONSEILLER VENTE', 'votre conseiller'),
+                            ('Conseiller(ère)', None), ('Commerciale', None), ('', None)):
+            self.assertEqual(suivi_client._role_du_poste(poste), role, poste)
         # PC5-03 — la MÊME règle pour le chef d'équipe et le compte rendu :
         # « Rev » d'un compte sans nom de famille (identifiant rev.chef) ne
         # donne pas « L'équipe de Rev ».
@@ -1931,6 +1934,22 @@ class ContratLot3FormeTests(SimpleTestCase):
         self.assertIs(_rapport_publiable(rapport()), True)
         self.assertIs(_rapport_publiable(rapport(annulee=True)), False)
         self.assertIs(_rapport_publiable(rapport(chantier_annule=True)), False)
+
+    def test_salutation_personne_societe_ou_rien(self):
+        """L'appel suit le type du client enregistré, jamais un nom deviné."""
+        from types import SimpleNamespace
+        from . import suivi_client
+        for prenom, nom, contact, a_confirmer, attendu in (
+                ('Riad', 'Fassi', None, None, 'Riad'), ('', 'Tazi', None, None, None),
+                ('Ferme', 'Atlas', None, None, None), ('', '', None, None, None),
+                ('', 'Atlas SARL', 'Nadia El Fassi', False, 'Nadia El Fassi'),
+                ('', 'Atlas SARL', ' ', False, None), ('Atlas', 'SARL', None, False, None),
+                ('', 'Omar Tazi', None, True, 'Omar Tazi')):
+            client = SimpleNamespace(
+                prenom=prenom, nom=nom, contact_nom=contact, raison_sociale_a_confirmer=a_confirmer,
+                type_client='particulier' if a_confirmer is None else 'entreprise')
+            lue = suivi_client._salutation(SimpleNamespace(client=client, company=None, lead_id=None))
+            self.assertEqual(lue['appel'], attendu, (prenom, nom, contact))
 
     def test_suivi_client_cles_du_lot_3(self):
         exemple = CONTRAT['exemple']

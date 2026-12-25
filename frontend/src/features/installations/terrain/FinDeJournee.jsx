@@ -512,6 +512,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     finally { setBusy(false) }
   }
   const ckJour = b.checklist_jour
+  const toutDuJour = ckJour?.faits > 0 && ckJour.faits === vu.checklist?.faits
+  const motSeries = b.series_total != null && b.series_total <= 1 ? 'série relevée' : 'séries relevées'
   const jour = date ? new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`)) : null
   const retourLe = heure(stop.retour_depot_le)
   // C8 (rejeu) — le statut « Terminée » est un SECOND enregistrement, que le
@@ -691,8 +693,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             <span className="ch-fin__note" role={copieDu ? 'status' : undefined}>{copieDu ? `données de ${heure(new Date(copieDu).toISOString())}` : 'rempli par l\'appli'}</span>
           </div>
           <div className="ch-fin__chiffres">
-            <Chiffre valeur={b.panneaux_poses} libelle="panneaux posés" />
-            <Chiffre valeur={b.photos} libelle="photos" />
+            <Chiffre valeur={b.panneaux_poses} libelle={b.panneaux_poses <= 1 && b.panneaux_poses != null ? 'panneau posé' : 'panneaux posés'} />
+            <Chiffre valeur={b.photos} libelle={b.photos <= 1 && b.photos != null ? 'photo' : 'photos'} />
             {duree != null && (
               <div className="ch-fin__chiffre">
                 <span className="ch-fin__nombre"><span>{Math.floor(duree / 60)}</span><span className="ch-fin__h"> h </span><span>{String(duree % 60).padStart(2, '0')}</span></span>
@@ -701,23 +703,23 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           </div>
           <ul className="ch-fin__lignes">
             {/* Rejeu 5 — un seul compte « N sur M » fait foi, celui du chantier
-                (le même que Ma journée et Aujourd'hui) ; les coches du jour se
-                disent à part, sans total. */}
+                (le même que Ma journée et Aujourd'hui) ; « du jour » quand tout a été
+                coché aujourd'hui, sinon la part du jour suit, sans total. */}
             <Ligne fait={ckJour != null && ckJour.faits > 0}>
-              Check-list : <strong>{vu.checklist ? `${vu.checklist.faits} sur ${vu.checklist.total}` : A_RENSEIGNER}</strong>
-              {ckJour ? ` · ${ckJour.faits} coché${ckJour.faits > 1 ? 's' : ''} aujourd'hui` : ''}
+              {toutDuJour ? 'Check-list du jour' : 'Check-list'} : <strong>{vu.checklist ? `${vu.checklist.faits} sur ${vu.checklist.total}` : A_RENSEIGNER}</strong>
+              {!toutDuJour && ckJour && vu.checklist?.faits > 0 && `, ${ckJour.faits > 0 ? `dont ${ckJour.faits}` : 'rien'} aujourd'hui`}
             </Ligne>
             {/* ACHT1408 C (TelPhotos) — le total relevé est un constat : coché dès
                 que le relevé ET le total sont servis ; tiret sinon. « posés » de
-                la maquette omis : aucun compte de panneaux posés n'est servi.
-                « appareils » : le compte des séries comprend les onduleurs. Le relevé
+                la maquette omis : aucun compte de panneaux posés n'est servi, et
+                les séries comprennent celles des onduleurs. Le relevé
                 du jour est omis : la ligne tient sur une seule ligne à 390 px. */}
             {/* Rejeu P4-1 (défaut 12) — « 0 sur 17 » n'est pas un relevé fait : tiret, pas de coche. */}
             <Ligne fait={b.series_total > 0 && stop.series?.total != null}
-              vide={b.series_total > 0 ? 'total à renseigner' : 'aucun appareil relevé'}>
+              vide={b.series_total > 0 ? 'total à renseigner' : 'aucune série relevée'}>
               {stop.series?.total != null
-                ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> sur <strong>{stop.series.total}</strong> appareils relevés</>
-                : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> {b.series_total === 1 ? 'appareil relevé' : 'appareils relevés'} · total <strong>{A_RENSEIGNER}</strong></>}
+                ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries} sur <strong>{stop.series.total}</strong></>
+                : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries} · total <strong>{A_RENSEIGNER}</strong></>}
             </Ligne>
             {b.chantier_nettoye != null && (nettoye || ecritureOuverte(stop, 'ajouter_photo')) && (
               <Ligne fait={nettoye}>
@@ -790,7 +792,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           /* Une seule phrase sous le bouton or. Rien ne part seul au client. */
           <p className="ch-fin__aide">
             {retourLe ? `Retour au dépôt enregistré à ${retourLe}.`
-              : photosRetenues ? `Le client verra les photos relues par le bureau.${retourOuvert && note.trim() ? ' Le mot part aussi.' : ''}`
+              : photosRetenues ? 'Le client verra les photos relues par le bureau.'
                 : `Enregistre votre retour au dépôt${motOuvert ? ' et le mot pour demain' : ''}.`}
           </p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}

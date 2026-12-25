@@ -60,6 +60,7 @@ import { garderDepuisImage, lireVignette } from './terrain/vignettes'
 import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
 import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, renvoyerRefus, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
+import PastilleEnvoi from './terrain/PastilleEnvoi'
 import { ecritureOuverte } from './ecritures'
 import { readCache } from '../offlinesync/readCache'
 import { surTourneeTardive } from '../offlinesync/lectureRapide'
@@ -1511,11 +1512,6 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const suivante = slots.find((s) => !s.photos?.length && !priseDe(s.cle))
   // Une photo en préparation est déjà dans `enCours` ; une photo partie compte jusqu'à sa relecture.
   const attente = pending + Math.max(pendingPhotos, prises.filter((p) => !p.enPrep).length) + enCours
-  // « Tout est envoyé » seulement si plus rien n'attend : file, envois, refus, mot pour demain.
-  const reste = attente ? `${attente} à envoyer`
-    : flushing ? 'Envoi en cours'
-      : failed?.length ? `${failed.length} en échec`
-        : brouillonDuMot(id) ? 'Mot à envoyer' : null
   const reessayable = online && !attente && !flushing && !!failed?.some((o) => !estConflit(o))
   // Tour 8 — une photo prise compte tout de suite (« à envoyer » le dit à côté).
   const pdServi = stop.photos_demandees
@@ -1668,16 +1664,10 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {/* lot 3 (ACHT1407) — maquette : l'état d'envoi tient dans la pastille du
             bandeau. Avec du réseau et des envois en attente, un appui les fait
             partir (le même `flush` que « Synchroniser »). */}
-        {pending + pendingPhotos > 0 && online ? (
-          <button type="button" className="ch-toit__envoi" disabled={flushing} onClick={flush}
-            aria-label={`${attente} à envoyer. Envoyer maintenant`}>
-            <CloudUpload aria-hidden="true" /><span role="status">{`${attente} à envoyer`}</span></button>
-        ) : reessayable ? (
-          <button type="button" className="ch-toit__envoi" onClick={reessayer} aria-label={`${reste}. Réessayer maintenant`}>
-            <CloudUpload aria-hidden="true" /><span role="status">{reste}</span></button>
-        ) : (
-          <span className="ch-toit__envoi" role="status" data-etat={reste ? undefined : 'tout'}>
-            {reste ? <CloudUpload aria-hidden="true" /> : <Check aria-hidden="true" />}{reste ?? 'Tout est envoyé'}</span>)}
+        <PastilleEnvoi className="ch-toit__envoi" echecs={failed?.length} attente={attente} enCours={flushing}
+          mot={!!brouillonDuMot(id)} horsLigne={!online}
+          {...(pending + pendingPhotos > 0 && online ? { onClick: flush, disabled: flushing, action: 'Envoyer maintenant' }
+            : reessayable ? { onClick: reessayer, action: 'Réessayer maintenant' } : {})} />
       </header>
       <main className="ch-toit__corps">
         {/* Le bandeau détaillé ne reste que pour ce que la pastille ne sait pas

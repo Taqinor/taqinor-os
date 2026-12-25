@@ -54,7 +54,7 @@ describe('SuiviClient — ACHT1371', () => {
     expect(screen.getByText("L'équipe de Hamza arrive entre 8 h et 9 h.")).toBeInTheDocument()
     expect(screen.getByText('Trois personnes, pendant deux jours.')).toBeInTheDocument()
     // Rejeu C12 — `client_nom` est un nom de famille sans civilité servie : « Bonjour, » seul.
-    expect(screen.getByText('Bonjour,')).toBeInTheDocument()
+    expect(screen.getByText('Bonjour')).toBeInTheDocument()
     expect(screen.queryByText(/Bennani/)).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByText(/Confirmer|autre date/)).toBeNull()
@@ -80,14 +80,14 @@ describe('SuiviClient — ACHT1371', () => {
     expect(screen.getByText('Date de votre pose : mercredi 23 décembre.')).toBeInTheDocument()
   })
 
-  it('rejeu C12 — salutation : « Bonjour, » seul, jamais « Bonjour, Tazi » ni M./Mme inventé', () => {
+  it('rejeu C12 — salutation : « Bonjour » seul, jamais « Bonjour, Tazi » ni M./Mme inventé', () => {
     render(<SuiviClient suivi={{ ...SUIVI, client_nom: 'Tazi' }} />)
-    expect(screen.getByText('Bonjour,')).toBeInTheDocument()
+    expect(screen.getByText('Bonjour')).toBeInTheDocument()
     expect(screen.queryByText(/Bonjour,? ?\S*Tazi/)).toBeNull()
     expect(screen.queryByText(/Bonjour (M\.|Mme|Monsieur|Madame)/)).toBeNull()
     cleanup()
     render(<SuiviClient suivi={{ ...SUIVI, client_nom: '  ' }} />)
-    expect(screen.getByText('Bonjour,')).toBeInTheDocument()
+    expect(screen.getByText('Bonjour')).toBeInTheDocument()
   })
 
   it('ACHT1406 — le suivi affiché ne touche jamais l’onglet : seule la page publique le nomme', () => {
@@ -497,17 +497,16 @@ describe('SuiviClient — relecture 3', () => {
     expect(carte()).toHaveTextContent('Toutes les étapes sont faites.')
   })
 
-  it('PC3-07 — une société n’est pas saluée par le début de sa raison sociale', () => {
-    const salue = (prenom, civilite = null) => {
-      render(<SuiviClient suivi={{ ...EXEMPLE, salutation_client: { civilite, prenom, nom: 'Atlas', appel: civilite ? `${civilite} Atlas` : prenom } }} />)
+  it('PC3-07 — l’appel servi est dit tel quel, « Riad » compris ; une entreprise par son contact', () => {
+    const salue = (salutation) => {
+      render(<SuiviClient suivi={{ ...EXEMPLE, salutation_client: { civilite: null, prenom: null, ...salutation } }} />)
       const t = screen.getByText(/^Bonjour/).textContent
       cleanup()
       return t
     }
-    for (const p of ['Maison', 'Immeuble', 'Riad', 'Dar', 'Hôtel', 'Usine', 'Ferme', 'Coopérative', 'École']) expect(salue(p)).toBe('Bonjour,')
-    expect(salue('Youssef')).toBe('Bonjour Youssef')
-    expect(salue('Salima')).toBe('Bonjour Salima')
-    expect(salue('Ferme', 'M.')).toBe('Bonjour M. Atlas')
+    expect(salue({ prenom: 'Riad', nom: 'Fassi', appel: 'Riad' })).toBe('Bonjour Riad')
+    expect(salue({ nom: 'Atlas SARL', appel: 'Nadia El Fassi' })).toBe('Bonjour Nadia El Fassi')
+    expect(salue({ nom: 'Atlas SARL', appel: null })).toBe('Bonjour')
   })
 
   it('PC3-09 — une photo ou une étape faite ne porte jamais un jour futur', () => a(9, 0, () => {
@@ -718,11 +717,11 @@ describe('SuiviClient — ACHT1406 écart 3, la salutation', () => {
     expect(bonjour({ ...EXEMPLE.salutation_client, civilite: null, appel: 'Youssef' })).toBe('Bonjour Youssef')
   })
 
-  it('clé absente ou nulle, ou nom de famille seul → « Bonjour, » seul', () => {
-    expect(bonjour(undefined)).toBe('Bonjour,')
-    expect(bonjour(null)).toBe('Bonjour,')
-    expect(bonjour({ civilite: null, prenom: null, nom: null, appel: null })).toBe('Bonjour,')
-    expect(bonjour({ civilite: null, prenom: null, nom: 'Tazi', appel: 'Tazi' })).toBe('Bonjour,')
+  it('clé absente ou nulle, ou nom de famille seul → « Bonjour » seul, sans virgule', () => {
+    expect(bonjour(undefined)).toBe('Bonjour')
+    expect(bonjour(null)).toBe('Bonjour')
+    expect(bonjour({ civilite: null, prenom: null, nom: null, appel: null })).toBe('Bonjour')
+    expect(bonjour({ civilite: null, prenom: null, nom: 'Tazi', appel: null })).toBe('Bonjour')
   })
 })
 
@@ -730,7 +729,7 @@ describe('SuiviClient — ACHT1406 écart 4, le pied joint le conseiller', () =>
   it('numéro du conseiller servi : WhatsApp et Appeler vont à lui ; sinon à la société', () => {
     render(<SuiviClient suivi={{ ...SUIVI, conseiller: EXEMPLE.conseiller }} />)
     const pied = screen.getByRole('contentinfo')
-    expect(pied).toHaveTextContent('Salma,')
+    expect(pied).toHaveTextContent('Salma,votre conseillère')
     expect(within(pied).getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/212600000000')
     expect(within(pied).getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212600000000')
     cleanup()
@@ -744,7 +743,7 @@ describe('SuiviClient — ACHT1406 écart 4, le pied joint le conseiller', () =>
     expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')
     cleanup()
     render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Salma' } }} />)
-    expect(screen.getByRole('contentinfo')).toHaveTextContent('Salma,')
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('Salma,votre contact')
     expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')
   })
 
