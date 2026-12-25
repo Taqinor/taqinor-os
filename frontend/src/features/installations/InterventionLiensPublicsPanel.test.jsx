@@ -31,6 +31,12 @@ describe('P48-02 — lien du compte-rendu d’une intervention non terminée', (
     expect(api.getLienRapportIntervention).not.toHaveBeenCalled()
   })
 
+  it('terminée mais fermée au client (annulée, plus de 90 jours) : la vraie raison', () => {
+    ouvrir({ rapport_partageable: false, statut: 'validee' })
+    expect(generer()).toBeDisabled()
+    expect(generer()).toHaveAccessibleDescription(/ne peut plus ouvrir ce compte-rendu/)
+  })
+
   it.each([[{ rapport_partageable: true }], [{}]])('%o : comme avant', (cles) => {
     ouvrir(cles)
     expect(generer()).toBeEnabled()

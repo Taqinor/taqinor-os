@@ -104,6 +104,11 @@ function LienPublic({
   )
 }
 
+// Terminée mais pas partageable : annulée, ou close depuis plus de 90 jours (règle du serveur).
+const raisonDuBlocage = ({ statut }) => (['terminee', 'validee'].includes(statut)
+  ? 'Le client ne peut plus ouvrir ce compte-rendu : intervention ou chantier annulé, ou terminé depuis plus de 90 jours.'
+  : 'Disponible quand l’intervention est terminée.')
+
 export default function InterventionLiensPublicsPanel({ intervention }) {
   const id = intervention?.id
   if (!id) return null
@@ -126,8 +131,7 @@ export default function InterventionLiensPublicsPanel({ intervention }) {
                 signature) avec son PDF. Jeton distinct du suivi."
           icone={<FileText className="size-4 text-muted-foreground" aria-hidden="true" />}
           libelleBouton="Générer le lien du compte-rendu"
-          bloque={intervention.rapport_partageable === false
-            ? 'Disponible quand l’intervention est terminée.' : null}
+          bloque={intervention.rapport_partageable === false ? raisonDuBlocage(intervention) : null}
           charger={() => installationsApi.getLienRapportIntervention(id)}
           couper={() => installationsApi.couperLienRapportIntervention(id)}
         />
