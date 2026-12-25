@@ -30,5 +30,13 @@ class InstallationsConfig(AppConfig):
         # (l'app propriétaire déclare, le noyau exécute). Idempotent.
         from . import bi_datasets
         bi_datasets.register_dataset()
+        # Montants réservés au bureau : qui est l'auteur d'un texte du chantier.
+        importlib.import_module(f'{self.name}.auteurs_textes').declarer()
         from . import dsr_provider  # ASOC67 — fournisseur DSR (export)
         dsr_provider.register()
+        # Critique tour 5 (S1) — les jetons des liens publics (page du client,
+        # compte rendu, photo) ne s'écrivent dans aucun journal.
+        from core import chemins_sensibles
+        from .public_urls import CHEMINS_SENSIBLES
+        for nom, motif, remplacement in CHEMINS_SENSIBLES:
+            chemins_sensibles.enregistrer(nom, motif, remplacement)

@@ -28,7 +28,7 @@ import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
 import { reviserDepuisAtelier } from './atelier/gardeSortie'
 import {
   libelleChamp, MESSAGE_DEROGATION_RESERVEE, MESSAGE_MOTIF_OBLIGATOIRE,
-  bloquageElectrique, refusServeur, texteBloquant,
+  bloquageElectrique, refusConnuDuDetail, refusServeur, texteBloquant,
 } from './refusDevis'
 import usePeutGenererDevis from './usePeutGenererDevis'
 import { usePoseModifiee, useSimulationPerimee } from './atelier/simulationFraiche'
@@ -701,7 +701,7 @@ function BoutonDevisCalepinageRendu({
   }, [occupe])
   // ACAL2112 — refus connu du document ENREGISTRÉ (tout est déjà en place) : dit d'emblée, jamais après un envoi. Une scène
   // retouchée (« Modules déjà en place » décoché) rend le bouton : le geste enregistre d'abord.
-  const refusConnu = (!sceneRetoucheeVue && detail.devis_refus_connu) || null
+  const refusConnu = sceneRetoucheeVue ? null : refusConnuDuDetail(detail)
   // Lot 69 (devis-bloque) — un point que « Prêt à envoyer ? » sert BLOQUANT refuserait le devis (409) : connu avant l'envoi, le
   // bouton se désactive et dit quoi, où le régler et qui peut déroger. Un approbateur garde le bouton (parcours de dérogation
   // inchangé) ; une lecture absente ou périmée ne désactive rien.

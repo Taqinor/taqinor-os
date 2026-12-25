@@ -1,4 +1,7 @@
-"""ADOC71 — PV et BL figés en GED AU GESTE « signer-client ».
+"""ADOC71 — BL figé en GED AU GESTE « signer-client ».
+
+ACHT1532 (décision du 24/12/2026) — ce geste ne fige et ne partage que le BON
+DE LIVRAISON : aucun PV de réception n'est créé ni partagé par ce chemin.
 
 Constat C-ADOC-038 (C9, S2) — sonde CHANT #69 : sans téléchargement
 intermédiaire, un PV signé puis un chantier modifié imprimait la NOUVELLE
@@ -93,43 +96,72 @@ class SignatureFigeDocumentsTests(TestCase):
         self.assertIsNone(err)
         return data
 
-    def _get_pv(self):
+    def _get(self, route):
         r = self.api.get(
-            f'/api/django/documents/chantiers/{self.chantier.pk}/pv-reception/')
+            f'/api/django/documents/chantiers/{self.chantier.pk}/{route}/')
         self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
         return r.content
 
-    def test_signer_client_fige_le_pv_a_l_instant(self):
+    def _partages(self):
+        from apps.ged.selectors import documents_partages_client_portail
+        return {d.pk for d in documents_partages_client_portail(
+            self.company, self.chantier.client_id)}
+
+    def test_signer_client_fige_le_seul_bl_a_l_instant(self):
         r = self._signer()
         self.assertEqual(r.status_code, 200, r.data)
-        # GED relue juste après le POST : PV et BL déjà figés.
-        pv_doc = self._document(builders.SOURCE_PV_RECEPTION)
+        # GED relue juste après le POST : BL déjà figé, aucun PV (ACHT1532),
+        # même à l'étape « Installé ».
         bl_doc = self._document(builders.SOURCE_BON_LIVRAISON)
-        self.assertIsNotNone(pv_doc)
         self.assertIsNotNone(bl_doc)
-        fige = self._octets_en_vigueur(pv_doc)
+        self.assertIsNone(self._document(builders.SOURCE_PV_RECEPTION))
+        fige = self._octets_en_vigueur(bl_doc)
 
         self._modifier_chantier()
-        servi = self._get_pv()
+        servi = self._get('bon-livraison')
 
         self.assertEqual(_sha(servi), _sha(fige))
-        texte = _texte(servi)
-        self.assertIn('12 rue Ancienne', texte)
-        self.assertNotIn('99 boulevard Nouveau', texte)
-        self.assertNotIn('8.00', texte)
+        self.assertNotIn('99 boulevard Nouveau', _texte(servi))
+        self.assertEqual(bl_doc.versions.count(), 1)
+
+    def test_signature_a_l_etape_signe_bl_seul_et_pv_deja_fige_garde(self):
+        """ACHT1532 — à l'étape « Signé » : bon de livraison figé et partagé,
+        aucun PV de réception créé ni partagé ; un PV figé avant la décision
+        reste en GED, inchangé et toujours partagé.
+        ROUGE AVANT : PV de réception figé et partagé."""
+        Installation.objects.filter(pk=self.chantier.pk).update(
+            statut=Installation.Statut.SIGNE)
+        self.assertEqual(self._signer(SIG_A).status_code, 200)
+        bl_doc = self._document(builders.SOURCE_BON_LIVRAISON)
+        self.assertIsNotNone(bl_doc)
+        self.assertIsNone(self._document(builders.SOURCE_PV_RECEPTION))
+        self.assertEqual(self._partages(), {bl_doc.pk})
+
+        # PV figé par l'ancien comportement du geste de signature.
+        self.chantier.refresh_from_db()
+        builders._servir_pv(self.chantier)
+        pv_doc = self._document(builders.SOURCE_PV_RECEPTION)
+        self.assertIsNotNone(pv_doc)
+        avant = self._octets_en_vigueur(pv_doc)
+        r = self._signer(SIG_B, motif_override_signature='Signature illisible')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(bl_doc.versions.count(), 2)
         self.assertEqual(pv_doc.versions.count(), 1)
+        self.assertEqual(_sha(self._octets_en_vigueur(pv_doc)), _sha(avant))
+        self.assertEqual(self._partages(), {bl_doc.pk, pv_doc.pk})
 
     def test_resignature_motivee_cree_une_nouvelle_version(self):
         self.assertEqual(self._signer(SIG_A).status_code, 200)
-        pv_doc = self._document(builders.SOURCE_PV_RECEPTION)
-        self.assertEqual(pv_doc.versions.count(), 1)
+        bl_doc = self._document(builders.SOURCE_BON_LIVRAISON)
+        self.assertEqual(bl_doc.versions.count(), 1)
         r = self._signer(SIG_B, motif_override_signature='Signature illisible')
         self.assertEqual(r.status_code, 200, r.data)
-        pv_doc.refresh_from_db()
-        self.assertEqual(pv_doc.versions.count(), 2)
+        bl_doc.refresh_from_db()
+        self.assertEqual(bl_doc.versions.count(), 2)
+        self.assertIsNone(self._document(builders.SOURCE_PV_RECEPTION))
 
     def test_panne_ged_n_empeche_pas_la_signature(self):
-        with patch('apps.documents.builders.figer_documents_signes',
+        with patch('apps.documents.builders.figer_bon_livraison_signe',
                    side_effect=RuntimeError('MinIO indisponible')), \
                 self.assertLogs('apps.installations', level='WARNING'):
             r = self._signer()
@@ -142,5 +174,5 @@ class SignatureFigeDocumentsTests(TestCase):
                             for b in notes), notes)
         self.assertTrue(any('gel' in (b or '').lower() for b in notes), notes)
         # Repli ADOC70 : le premier GET fige.
-        self._get_pv()
-        self.assertIsNotNone(self._document(builders.SOURCE_PV_RECEPTION))
+        self._get('bon-livraison')
+        self.assertIsNotNone(self._document(builders.SOURCE_BON_LIVRAISON))

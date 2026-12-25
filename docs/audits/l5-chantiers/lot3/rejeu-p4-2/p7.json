@@ -1,0 +1,110 @@
+{
+ "profil": "rev_directeur",
+ "chantier": 80,
+ "avant": {
+  "statut_display": "Matériel commandé",
+  "statut_ordre": 1,
+  "statut_canonique": "materiel_commande",
+  "etape_rang": 2,
+  "etape_total": 7,
+  "statut": "materiel_commande",
+  "dossier_statut": "non_concerne",
+  "dossier_date_depot": null,
+  "dossier_date_approbation": null,
+  "date_signature": null,
+  "date_materiel_commande": "2026-12-24",
+  "date_pose_prevue": "2026-12-29",
+  "date_pose_fin_prevue": "2026-12-29",
+  "date_pose_reelle": null,
+  "date_mise_en_service": null,
+  "date_reception": null,
+  "date_reception_definitive": null,
+  "date_cloture": null,
+  "date_creation": "2026-12-24T04:47:30.620483Z",
+  "date_modification": "2026-12-24T04:48:24.876334Z",
+  "etape": null
+ },
+ "apres": {
+  "statut_display": "En cours",
+  "statut_ordre": 3,
+  "statut_canonique": "en_cours",
+  "etape_rang": 4,
+  "etape_total": 7,
+  "statut": "en_cours",
+  "dossier_statut": "non_concerne",
+  "dossier_date_depot": null,
+  "dossier_date_approbation": null,
+  "date_signature": null,
+  "date_materiel_commande": "2026-12-24",
+  "date_pose_prevue": "2026-12-29",
+  "date_pose_fin_prevue": "2026-12-29",
+  "date_pose_reelle": null,
+  "date_mise_en_service": null,
+  "date_reception": null,
+  "date_reception_definitive": null,
+  "date_cloture": null,
+  "date_creation": "2026-12-24T04:47:30.620483Z",
+  "date_modification": "2026-12-24T05:12:49.151710Z",
+  "etape": null
+ },
+ "retour": {
+  "statut_display": "Matériel commandé",
+  "statut_ordre": 1,
+  "statut_canonique": "materiel_commande",
+  "etape_rang": 2,
+  "etape_total": 7,
+  "statut": "materiel_commande",
+  "dossier_statut": "non_concerne",
+  "dossier_date_depot": null,
+  "dossier_date_approbation": null,
+  "date_signature": null,
+  "date_materiel_commande": "2026-12-24",
+  "date_pose_prevue": "2026-12-29",
+  "date_pose_fin_prevue": "2026-12-29",
+  "date_pose_reelle": null,
+  "date_mise_en_service": null,
+  "date_reception": null,
+  "date_reception_definitive": null,
+  "date_cloture": null,
+  "date_creation": "2026-12-24T04:47:30.620483Z",
+  "date_modification": "2026-12-24T05:13:10.737388Z",
+  "etape": null
+ },
+ "console": [
+  [
+   "outre",
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ]
+ ],
+ "rep": [
+  {
+   "ecran": "outre",
+   "m": "PATCH",
+   "url": "/api/django/installations/chantiers/80/",
+   "s": 409,
+   "corps": "{\"statut\":\"en_cours\"}",
+   "err": "{\"detail\":\"Passage de Matériel commandé à En cours refusé : un pas à la fois.\",\"statut\":[\"Passage de Matériel commandé à En cours refusé : un pas à la fois.\"],\"passe_outre\":\"directeur\",\"passe_outre_effet\":\"Le chantier traversera dans l'ordre : Planifié, En cours. Chaque étape produira ses effets (dates, jalons, stock sorti à « Installé », parc et garantie à « Réceptionné ») et le saut sera inscrit à l'historique du chantier.\",\"error\":{\"code\":\"state_conflict\",\"message\":\"Passage de Matériel comman"
+  },
+  {
+   "ecran": "outre",
+   "m": "PATCH",
+   "url": "/api/django/installations/chantiers/80/",
+   "s": 200,
+   "corps": "{\"statut\":\"en_cours\"}"
+  },
+  {
+   "ecran": "retour",
+   "m": "PATCH",
+   "url": "/api/django/installations/chantiers/80/",
+   "s": 200,
+   "corps": "{\"statut\":\"planifie\"}"
+  },
+  {
+   "ecran": "retour",
+   "m": "PATCH",
+   "url": "/api/django/installations/chantiers/80/",
+   "s": 200,
+   "corps": "{\"statut\":\"materiel_commande\"}"
+  }
+ ]
+}

@@ -37,6 +37,9 @@ export const updateInstallation = createAsyncThunk(
   },
 )
 
+// Tour 5 (C5-6) — « Mes chantiers » puis « Tous » : seule la dernière lecture demandée compte.
+const perimee = (state, action) => Boolean(state.demande) && action.meta?.requestId !== state.demande
+
 const slice = createSlice({
   name: 'installations',
   initialState: { items: [], loading: false, error: null, vue: null, vueLue: false },
@@ -49,17 +52,20 @@ const slice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchInstallations.pending, (state) => {
+      .addCase(fetchInstallations.pending, (state, action) => {
         state.loading = true
         state.error = null
+        state.demande = action.meta?.requestId
       })
       .addCase(fetchInstallations.fulfilled, (state, action) => {
+        if (perimee(state, action)) return
         state.loading = false
         state.items = action.payload?.results ?? action.payload ?? []
         state.vue = action.payload?.vue ?? null
         state.vueLue = true
       })
       .addCase(fetchInstallations.rejected, (state, action) => {
+        if (perimee(state, action)) return
         state.loading = false
         state.error = action.payload
       })

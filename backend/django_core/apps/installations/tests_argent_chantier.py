@@ -83,8 +83,174 @@ class ArgentChantierTests(TestCase):
         self.assertEqual(set(r.data), set(CONTRAT['exemple']))
         self.assertEqual(set(r.data['cout']), set(CONTRAT['exemple']['cout']))
         self.assertEqual(r.data['cout']['prevu'], '3000.00')
-        self.assertIsNone(r.data['cout']['depense'])  # aucune consommation validée
+        self.assertIsNone(r.data['cout']['depense'])  # rien consommé, rien sorti
+        self.assertIsNone(r.data['cout']['source'])
         self.assertIsInstance(r.data['vendu_ttc'], str)
+
+    def test_lot3_forme_prochaine_echeance_et_cout(self):
+        """ACHT1510 (contrat du lot 3) — la prochaine échéance porte son
+        pourcentage, ``cout`` dit d'où vient « dépensé à ce jour »."""
+        from unittest import mock
+        etat = {'prix_convenu_ttc': '62000.00', 'paye_ttc': '18600.00',
+                'reste_a_payer_ttc': '43400.00',
+                'prochaines_echeances': [{'cle': 'materiel', 'type': 'intermediaire',
+                                          'libelle': '40 % à la livraison du matériel',
+                                          'montant_ttc': '24800.00'}]}
+        with mock.patch('apps.ventes.selectors.etat_vente', return_value=etat):
+            r = self._argent(self.directeur)
+        self.assertEqual(r.status_code, 200, r.data)
+        attendu = CONTRAT['exemple']
+        self.assertEqual(set(r.data), set(attendu))
+        self.assertEqual(set(r.data['prochaine_echeance']), set(attendu['prochaine_echeance']))
+        self.assertEqual(r.data['prochaine_echeance']['pourcentage'], 40)
+        self.assertEqual(set(r.data['cout']), set(attendu['cout']))
+
+    def _depense(self):
+        cout = self._argent(self.directeur).data['cout']
+        return cout['depense'], cout['source']
+
+    def _article(self, prix_achat):
+        n = next(_seq)
+        return Produit.objects.create(
+            company=self.company, nom=f'Article {n}', sku=f'ART-1510-{n}',
+            prix_vente=Decimal('100'), prix_achat=Decimal(prix_achat), quantite_stock=0)
+
+    def _sortir(self, produit_id, quantite, note=''):
+        """Une sortie de stock sous la référence du chantier."""
+        from apps.stock.models import MouvementStock
+        MouvementStock.objects.create(
+            company=self.company, produit_id=produit_id,
+            type_mouvement=MouvementStock.TypeMouvement.SORTIE, quantite=quantite,
+            quantite_avant=quantite, quantite_apres=0,
+            reference=self.inst.reference, note=note)
+
+    def _consommer(self, *lignes):
+        """Une consommation VALIDÉE : ``(produit_id ou None, quantité utilisée)``."""
+        from .models import ConsommationLigne, Intervention, MaterielConsommation
+        pose = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE)
+        conso = MaterielConsommation.objects.create(
+            company=self.company, intervention=pose, valide=True)
+        for produit_id, quantite in lignes:
+            ConsommationLigne.objects.create(
+                company=self.company, consommation=conso, produit_id=produit_id,
+                designation='Article', quantite_utilisee=Decimal(quantite))
+
+    def test_acht1510_consommation_toute_chiffree_total_exact(self):
+        """2 x 1 000 + 3 x 12,50 ; une ligne non utilisée ne coûte rien."""
+        panneau = self.inst.bom[0]['produit_id']
+        self._consommer((panneau, '2'), (self._article('12.50').id, '3'), (None, '0'))
+        self.assertEqual(self._depense(), ('2037.50', 'consommation_validee'))
+
+    def test_acht1510_consommation_avec_article_sans_prix_null(self):
+        """Ni total partiel, ni repli sur le matériel sorti (chiffrable ici)."""
+        panneau = self.inst.bom[0]['produit_id']
+        self._sortir(panneau, 2)
+        self.assertEqual(self._depense(), ('2000.00', 'materiel_sorti'))
+        self._consommer((panneau, '2'), (self._article('0').id, '1'))
+        self.assertEqual(self._depense(), (None, None))
+
+    def test_acht1510_consommation_avec_ligne_hors_catalogue_null(self):
+        panneau = self.inst.bom[0]['produit_id']
+        self._sortir(panneau, 2)
+        self._consommer((panneau, '2'), (None, '1'))
+        self.assertEqual(self._depense(), (None, None))
+
+    def test_acht1510_materiel_sorti_tout_chiffre_hors_nomenclature_compris(self):
+        self._sortir(self.inst.bom[0]['produit_id'], 2)
+        self._sortir(self._article('12.50').id, 4)
+        self.assertEqual(self._depense(), ('2050.00', 'materiel_sorti'))
+
+    def test_acht1510_materiel_sorti_avec_article_sans_prix_null(self):
+        """Article prévu ou hors nomenclature : même règle."""
+        panneau = self.inst.bom[0]['produit_id']
+        self._sortir(panneau, 2)
+        hors_nomenclature = self._article('0')
+        self._sortir(hors_nomenclature.id, 1)
+        self.assertEqual(self._depense(), (None, None))
+        Produit.objects.filter(pk=hors_nomenclature.pk).update(prix_achat=5)
+        self.assertEqual(self._depense(), ('2005.00', 'materiel_sorti'))
+        Produit.objects.filter(pk=panneau).update(prix_achat=0)
+        self.assertEqual(self._depense(), (None, None))
+
+    def test_acht1510_materiel_sorti_chantier_sans_devis(self):
+        """Sans devis, la sortie au passage « Installé » suit la même règle, et
+        le compte reste celui de l'écran Matériel."""
+        from .argent_chantier import _quantites_sorties
+        from .selectors import quantites_deja_sorties_chantier
+        from .services import _note_consommation_n14
+        Installation.objects.filter(pk=self.inst.pk).update(devis=None)
+        self.inst.refresh_from_db()
+        panneau, note = self.inst.bom[0]['produit_id'], _note_consommation_n14(self.inst)
+        self._sortir(panneau, 3, note)
+        self.assertEqual(self._depense(), ('3000.00', 'materiel_sorti'))
+        hors_nomenclature = self._article('0')
+        self._sortir(hors_nomenclature.id, 1, note)
+        self.assertEqual(self._depense(), (None, None))
+        sorties = _quantites_sorties(self.inst)
+        self.assertEqual(sorties, {panneau: 3, hors_nomenclature.id: 1})
+        self.assertEqual(
+            sorties, quantites_deja_sorties_chantier(self.inst, list(sorties)))
+
+    def _vendre(self, prix_ht):
+        """Le devis du chantier vaut ``prix_ht`` HT, échéancier 30 / 40 / 30."""
+        from apps.ventes.models import LigneDevis
+        devis = self.inst.devis
+        Devis.objects.filter(pk=devis.pk).update(echeancier=[
+            {'libelle': 'Acompte', 'type': 'acompte', 'pct_or_montant': 30},
+            {'libelle': 'Livraison du matériel', 'type': 'materiel', 'pct_or_montant': 40},
+            {'libelle': 'Solde', 'type': 'solde', 'pct_or_montant': 30}])
+        LigneDevis.objects.create(
+            devis=devis, produit=self._article('0'), designation='Installation solaire',
+            quantite=Decimal('1'), prix_unitaire=Decimal(prix_ht))
+
+    def _payer_tranche(self, cle, nature, ttc):
+        """La facture payée d'une tranche, telle que le fil la raconte."""
+        from apps.ventes.models import Facture, Paiement
+        ttc = Decimal(ttc)
+        ht = (ttc / Decimal('1.2')).quantize(Decimal('0.01'))
+        facture = Facture.objects.create(
+            company=self.company, devis=self.inst.devis, client=self.inst.devis.client,
+            type_facture=nature, statut=Facture.Statut.PAYEE, cle_tranche=cle,
+            reference=f'FAC-F2-{next(_seq)}', taux_tva=Decimal('20'), montant_ht=ht,
+            montant_tva=ttc - ht, montant_ttc=ttc)
+        Paiement.objects.create(
+            company=self.company, facture=facture, montant=ttc,
+            date_paiement=facture.date_emission, mode='virement')
+
+    def _acompte_de_la_fiche(self, user):
+        r = _auth(user).get(f'{BASE}{self.inst.pk}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return next(p for p in r.data['pret_a_poser']['points'] if p['cle'] == 'acompte')
+
+    def _argent_servi(self):
+        r = self._argent(self.directeur)
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data['acompte_ttc'], r.data['acompte_recu'], r.data['encaisse_ttc']
+
+    def _deux_paiements(self, prix_ht, acompte, livraison, encaisse):
+        """Tour 5, F-2 — ROUGE sans la correction : « Acompte reçu » affichait
+        le total encaissé dès le deuxième paiement."""
+        self._vendre(prix_ht)
+        self.assertEqual(self._argent_servi(), (acompte, False, '0.00'))
+        self.assertIsNone(self._acompte_de_la_fiche(self.directeur)['valeur'])
+        self._payer_tranche('acompte', 'acompte', acompte)
+        self.assertEqual(self._argent_servi(), (acompte, True, acompte))
+        self._payer_tranche('materiel', 'intermediaire', livraison)
+        self.assertEqual(self._argent_servi(), (acompte, True, encaisse))
+        point = self._acompte_de_la_fiche(self.directeur)
+        self.assertEqual((point['ok'], point['valeur']), (True, acompte))
+        # Le Technicien lit que l'acompte est reçu, jamais un montant.
+        point = self._acompte_de_la_fiche(self.technicien)
+        self.assertEqual((point['ok'], point['valeur']), (True, None))
+        self.assertEqual(self._argent(self.technicien).status_code, 403)
+
+    def test_f2_chantier_75_acompte_24300_encaisse_56700(self):
+        self._deux_paiements('67500', '24300.00', '32400.00', '56700.00')
+
+    def test_f2_chantier_76_acompte_21000_encaisse_49000(self):
+        self._deux_paiements('58333.33', '21000.00', '28000.00', '49000.00')
 
     def test_directeur_sans_prix_achat_voir_sans_cout(self):
         role = self.directeur.role
@@ -143,8 +309,13 @@ _ROUTES = {
     'argent': 'argent', 'fil': 'fil', 'suivi_client': 'suivi-client',
     'materiel': 'materiel', 'planning_semaine': 'planning-semaine',
     'synthese': 'synthese', 'aujourdhui': 'aujourdhui',
+    'reception': 'reception',  # lot 3 — ACHT1507 / 1508 / 1509
 }
-_DETAIL = {'argent', 'fil', 'suivi_client'}
+_DETAIL = {'argent', 'fil', 'suivi_client', 'reception'}
+_RECEPTION = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                         / 'chantier_reception.json').read_text(encoding='utf-8'))
+_RETIRER = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                       / 'chantier_reserve_retirer.json').read_text(encoding='utf-8'))
 _MATERIEL = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                         / 'chantiers_materiel.json').read_text(encoding='utf-8'))
 
@@ -213,10 +384,14 @@ class LecturesGreffeesParRoleTests(TestCase):
     def test_commercial_refuse_sur_les_sept_lecture_restreinte_a_l_etat(self):
         # ACHT1427 — Décision fondateur 19/12/2026 : le Commercial lit l'état
         # (liste, détail) seulement ; les sept lectures greffées → 403.
-        for action in _ROUTES:
+        # D-CHL5-10 (23/12/2026) : « Matériel » lui sert « à charger » seulement.
+        for action in set(_ROUTES) - {'materiel'}:
             with self.subTest(action=action):
                 r = self._get(self.commercial, action)
                 self.assertEqual(r.status_code, 403, (action, getattr(r, 'data', None)))
+        r = self._get(self.commercial, 'materiel')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertEqual(set(r.data), {'date', 'a_charger'})
 
     def test_technicien_aucun_montant_de_vente_et_argent_refuse_en_clair(self):
         from apps.installations.argent_chantier import MESSAGE_REFUS
@@ -253,3 +428,269 @@ class LecturesGreffeesParRoleTests(TestCase):
                 else:
                     self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
                     self.assertNotIn(self.inst.reference, json.dumps(r.data, default=str))
+
+
+class ReceptionChantierTests(TestCase):
+    """Lot 3 — ``GET chantiers/{id}/reception/`` (contrat
+    ``contract_samples/chantier_reception.json``) : date de pose et équipe
+    (ACHT1507), signature après signature (ACHT1508), photo et mémo des
+    réserves (ACHT1509)."""
+    setUp = ArgentChantierTests.setUp
+    _user = ArgentChantierTests._user
+
+    def _reception(self, user=None):
+        r = _auth(user or self.directeur).get(f'{BASE}{self.inst.id}/reception/')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        return r.data
+
+    def test_forme_du_contrat_avant_signature(self):
+        data = self._reception()
+        self.assertEqual(set(data), set(_RECEPTION['exemple']))
+        self.assertEqual(set(data), set(_RECEPTION['exemple_avant_signature']))
+        self.assertEqual(data['installation'], self.inst.id)
+        self.assertIsNone(data['signature'])
+        self.assertEqual(data['reserves'], [])
+
+    def _pose(self, **champs):
+        from .models import Intervention
+        return Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, **champs)
+
+    def test_acht1507_date_de_pose_unique_et_equipe(self):
+        """La date servie est celle de l'intervention de pose (règle unique),
+        pas la date prévue du chantier ; l'équipe, à défaut le technicien par
+        son nom — jamais son identifiant."""
+        import datetime
+        from core.dates import aujourd_hui_local
+        from .models import Equipe
+        jour = aujourd_hui_local()
+        self.inst.date_pose_prevue = jour + datetime.timedelta(days=30)
+        self.inst.save(update_fields=['date_pose_prevue'])
+        self.technicien.first_name, self.technicien.last_name = 'Youssef', 'Alami'
+        self.technicien.save(update_fields=['first_name', 'last_name'])
+        pose = self._pose(date_prevue=jour, technicien=self.technicien)
+        data = self._reception()
+        self.assertEqual(data['date_pose'], jour.isoformat())
+        self.assertEqual(data['equipe_nom'], 'Youssef Alami')
+        pose.equipe_ref = Equipe.objects.create(company=self.company, nom='Équipe Youssef')
+        pose.save(update_fields=['equipe_ref'])
+        self.assertEqual(self._reception()['equipe_nom'], 'Équipe Youssef')
+
+    def test_acht1507_sans_source_null(self):
+        self.inst.date_pose_prevue = self.inst.date_pose_fin_prevue = None
+        self.inst.save(update_fields=['date_pose_prevue', 'date_pose_fin_prevue'])
+        data = self._reception()
+        self.assertEqual((data['date_pose'], data['date_pose_fin'], data['equipe_nom']),
+                         (None, None, None))
+
+    TRACE = 'data:image/png;base64,iVBORw0KGgo='
+
+    def test_acht1508_signature_du_pv_signe_servie_a_qui_lit_la_fiche(self):
+        from django.apps import apps as registre
+        from django.utils import timezone
+        acte = registre.get_model('documents', 'ActeContractuel')
+        pv, _ = acte.objects.get_or_create(
+            company=self.company, chantier=self.inst, type='pv_reception')
+        self.assertIsNone(self._reception()['signature'])
+        acte.objects.filter(pk=pv.pk).update(
+            statut='signe', signe_le=timezone.now(), signataire_nom='Omar Chraibi',
+            signature_client=self.TRACE, mode_signature='sur_place')
+        signature = self._reception()['signature']
+        self.assertEqual(set(signature), set(_RECEPTION['exemple']['signature']))
+        self.assertEqual(signature['image'], self.TRACE)
+        self.assertEqual(signature['signataire_nom'], 'Omar Chraibi')
+        self.assertEqual(signature['mode'], 'sur_place')
+        r = _auth(self.commercial).get(f'{BASE}{self.inst.id}/reception/')
+        self.assertEqual(r.status_code, 403)
+        acte.objects.filter(pk=pv.pk).update(signature_client='', mode_signature='papier')
+        signature = self._reception()['signature']
+        self.assertIsNone(signature['image'])
+        self.assertEqual(signature['mode'], 'papier')
+
+    def test_acht1508_a_defaut_la_signature_posee_sur_le_chantier(self):
+        from django.utils import timezone
+        type(self.inst).objects.filter(pk=self.inst.pk).update(
+            signature_client=self.TRACE, signataire_nom='Omar Chraibi',
+            signe_le=timezone.now())
+        signature = self._reception()['signature']
+        self.assertEqual(signature['image'], self.TRACE)
+        self.assertEqual(signature['mode'], 'sur_place')
+
+    def _piece(self, nom, mime):
+        from django.contrib.contenttypes.models import ContentType
+        from apps.records.models import Attachment
+        return Attachment.objects.create(
+            company=self.company, content_type=ContentType.objects.get_for_model(self.inst),
+            object_id=self.inst.id, file_key=f'test/{nom}', filename=nom, size=3, mime=mime)
+
+    def test_acht1509_photo_et_memo_d_une_reserve(self):
+        import datetime
+        from .models import Reserve, VoiceMemo
+        pose = self._pose(date_prevue=datetime.date(2026, 12, 23))
+        memo = VoiceMemo.objects.create(
+            company=self.company, intervention=pose, cible='reserve',
+            audio=self._piece('note.webm', 'audio/webm'),
+            transcript='Non transcrit — service non configuré')
+        photo = self._piece('goulotte.jpg', 'image/jpeg')
+        Reserve.objects.create(company=self.company, intervention=pose,
+                               description='Goulotte à refixer', photo=photo, memo=memo)
+        ligne = self._reception()['reserves'][0]
+        self.assertEqual(ligne['intervention'], pose.id)
+        self.assertEqual(ligne['photo'], {
+            'id': photo.id, 'nom': 'goulotte.jpg',
+            'url': f'/api/django/records/attachments/{photo.id}/download/'})
+        self.assertEqual(ligne['memo'], {
+            'id': memo.id, 'transcription': None, 'audio_reserve': False,
+            'url': f'/api/django/installations/interventions/{pose.id}/memos/{memo.id}/fichier/'})
+        VoiceMemo.objects.filter(pk=memo.pk).update(audio=None, transcript='La goulotte se décolle.')
+        ligne = self._reception()['reserves'][0]
+        self.assertEqual(ligne['memo'], {
+            'id': memo.id, 'url': None, 'audio_reserve': False,
+            'transcription': 'La goulotte se décolle.'})
+
+    def test_acht1509_joindre_une_photo_du_chantier_a_une_reserve(self):
+        reserve = self._reserve()
+        photo = self._piece('goulotte.jpg', 'image/jpeg')
+        notice = self._piece('notice.pdf', 'application/pdf')
+        url = f'{BASE}{self.inst.id}/reserves/{reserve.id}/photo/'
+
+        def joindre(user, corps):
+            return _auth(user).post(url, corps, format='json')
+        self.assertEqual(joindre(self.commercial, {'photo': photo.id}).status_code, 403)
+        self.assertEqual(joindre(self.directeur, {}).status_code, 400)
+        self.assertEqual(joindre(self.directeur, {'photo': notice.id}).status_code, 409)
+        r = joindre(self.technicien, {'photo': photo.id})
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertEqual(set(r.data), set(_RECEPTION['exemple']['reserves'][0]))
+        self.assertEqual(r.data['photo']['id'], photo.id)
+        self.assertIsNone(r.data['intervention'])
+
+    def test_acht1509_nombre_de_requetes_constant(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from .models import Reserve
+        from .selectors_recette import reserves_de_reception
+
+        def requetes():
+            with CaptureQueriesContext(connection) as ctx:
+                reserves_de_reception(self.inst)
+            return len(ctx)
+        Reserve.objects.create(company=self.company, installation=self.inst, description='A',
+                               photo=self._piece('a.jpg', 'image/jpeg'))
+        avant = requetes()
+        for i in range(4):
+            Reserve.objects.create(company=self.company, installation=self.inst,
+                                   description=f'B{i}', photo=self._piece(f'{i}.jpg', 'image/jpeg'))
+        self.assertEqual(requetes(), avant)
+
+    def test_acht1528_forme_d_une_reserve_et_du_retrait(self):
+        """Contrat du retrait : chaque ligne porte ``retrait`` (``null`` en
+        vigueur) ; la route d'écriture rend la MÊME ligne ; l'écran sait s'il
+        peut proposer le geste (``peut_retirer_reserve``)."""
+        from .models import Reserve
+        Reserve.objects.create(company=self.company, installation=self.inst,
+                               description='Goulotte à refixer', origine='reception')
+        data = self._reception()
+        modele = _RECEPTION['exemple']['reserves']
+        self.assertEqual(set(data['reserves'][0]), set(modele[0]))
+        self.assertEqual(set(modele[0]), set(_RETIRER['exemple']))
+        self.assertEqual(set(_RETIRER['exemple']['retrait']), {'le', 'par', 'motif'})
+        self.assertIsNone(data['reserves'][0]['retrait'])
+        self.assertIs(data['peut_retirer_reserve'], True)
+
+    def _reserve(self, texte='Rayure sur le cadre'):
+        from .models import Reserve
+        return Reserve.objects.create(company=self.company, installation=self.inst,
+                                      description=texte, origine='reception')
+
+    def _retirer(self, user, reserve, motif='Saisie en double', **entetes):
+        corps = {} if motif is None else {'motif': motif}
+        return _auth(user).post(f'{BASE}{self.inst.id}/reserves/{reserve.id}/retirer/',
+                                corps, format='json', **entetes)
+
+    def _signer_le_pv(self):
+        from django.apps import apps as registre
+        from django.utils import timezone
+        acte = registre.get_model('documents', 'ActeContractuel')
+        pv, _ = acte.objects.get_or_create(
+            company=self.company, chantier=self.inst, type='pv_reception')
+        acte.objects.filter(pk=pv.pk).update(statut='signe', signe_le=timezone.now())
+
+    def test_acht1528_retrait_marque_jamais_efface(self):
+        """ROUGE tant que le lot srv-terrain n'a pas livré ``retiree_le``,
+        ``retiree_par`` et ``motif_retrait``."""
+        self.directeur.first_name, self.directeur.last_name = 'Nadia', 'Berrada'
+        self.directeur.save(update_fields=['first_name', 'last_name'])
+        reserve = self._reserve()
+        r = self._retirer(self.directeur, reserve)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertEqual(set(r.data), set(_RETIRER['exemple']))
+        self.assertEqual(r.data['retrait']['par'], 'Nadia Berrada')
+        self.assertEqual(r.data['retrait']['motif'], 'Saisie en double')
+        self.assertEqual([x['id'] for x in self._reception()['reserves']], [reserve.id])
+        self.assertTrue(self.inst.activites.filter(
+            kind='note', user=self.directeur, body__contains='Réserve retirée').exists())
+        self.assertEqual(self._retirer(self.directeur, reserve).status_code, 409)
+
+    def test_acht1528_motif_obligatoire_et_court(self):
+        reserve = self._reserve()
+        for motif in (None, '', '   ', 'x' * 201):
+            with self.subTest(motif=motif):
+                r = self._retirer(self.directeur, reserve, motif)
+                self.assertEqual(r.status_code, 400)
+                self.assertIn('motif', r.data)
+
+    def test_acht1528_technicien_et_commercial_ne_retirent_pas(self):
+        reserve = self._reserve()
+        self.inst.technicien_responsable = self.technicien
+        self.inst.save(update_fields=['technicien_responsable'])
+        for user in (self.technicien, self.commercial):
+            with self.subTest(role=user.role.nom):
+                self.assertEqual(self._retirer(user, reserve).status_code, 403)
+        self.assertIs(self._reception(self.technicien)['peut_retirer_reserve'], False)
+        # P410-04 — le droit servi pour « Lever » est celui que la route
+        # applique : le Technicien du chantier porte ``installation_gerer``,
+        # la route l'accepte, l'écran le lui offre.
+        self.assertIs(self._reception(self.technicien)['peut_lever_reserve'], True)
+
+    def test_p411_02_ajouter_et_lever_servis_sont_ceux_que_les_routes_acceptent(self):
+        """Drapeau faux ⇔ la route répond 403 ; vrai ⇔ elle accepte."""
+        from .models import Installation
+        for nom, attendu in (('Directeur', True), ('Technicien', True), ('Admin Ventes', False)):
+            with self.subTest(role=nom):
+                user = self._user(nom)
+                reserve = self._reserve()
+                Installation.objects.filter(pk=self.inst.pk).update(created_by=user)  # à sa portée
+                lu = self._reception(user)
+                self.assertIs(lu['peut_ajouter_reserve'], attendu)
+                self.assertIs(lu['peut_lever_reserve'], attendu)
+                routes = f'{BASE}{self.inst.id}/reserves/'
+                r = _auth(user).post(
+                    routes, {'description': 'Goulotte à refixer', 'origine': 'reception'}, format='json')
+                self.assertEqual(r.status_code, 201 if attendu else 403, getattr(r, 'data', None))
+                r = _auth(user).post(f'{routes}{reserve.id}/lever/', {}, format='json')
+                self.assertEqual(r.status_code, 200 if attendu else 403, getattr(r, 'data', None))
+
+    def test_acht1528_apres_signature_le_directeur_seul_en_passe_outre(self):
+        """ROUGE sans les champs du lot srv-terrain (voir plus haut)."""
+        reserve = self._reserve()
+        self._signer_le_pv()
+        bureau = User.objects.create_user(
+            username='bureau-acht1528', password='x', company=self.company,
+            role_legacy=User.ROLE_RESPONSABLE)
+        entete = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+        for user, entetes in ((bureau, {}), (bureau, entete), (self.directeur, {})):
+            r = self._retirer(user, reserve, **entetes)
+            self.assertEqual(r.status_code, 409, getattr(r, 'data', None))
+            self.assertIn('verrouillee', r.data)
+        r = self._retirer(self.directeur, reserve, **entete)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+
+    def test_acht1528_reserve_d_ailleurs_404(self):
+        from .models import Installation, Reserve
+        autre = Installation.objects.create(company=self.company, reference='CH-1528-AUTRE',
+                                            client=self.inst.client)
+        ailleurs = Reserve.objects.create(company=self.company, installation=autre,
+                                          description='Autre chantier')
+        self.assertEqual(self._retirer(self.directeur, ailleurs).status_code, 404)

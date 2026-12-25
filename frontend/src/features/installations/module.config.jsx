@@ -2,6 +2,7 @@ import { createElement, lazy } from 'react'
 import { CalendarClock, HardHat, ClipboardList, Wrench, Boxes, BarChart3, MapPin } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
 import CoqueChantiers from './coque/CoqueChantiers'
+import { LECTURE_CHANTIERS, LECTURE_MATERIEL, LECTURE_MODULE } from './gardesLecture'
 
 /* ============================================================================
    ARC54 — Migration des routes legacy Chantiers / Installations / Production
@@ -108,15 +109,15 @@ const config = {
     icon: appGlyph(HardHat),
     accent: 'success',
     items: [
-      { to: '/ma-journee',           label: 'Ma journée',       k: 'nav.ma_journee', icon: navIcon(CalendarClock),       roles: ['normal','responsable','admin'], perm: 'installation_voir', permRepliPalier: true },
+      { to: '/ma-journee',           label: 'Ma journée',       k: 'nav.ma_journee', icon: navIcon(CalendarClock),       ...LECTURE_MODULE },
       { to: '/chantiers',            label: 'Chantiers',        k: 'nav.chantiers',  icon: navIcon(HardHat),    roles: ['normal','responsable','admin'] },
       // Rejeu lot 2 R4 — la liste est gardée par `LectureDuModule` (module installations) : un profil sans
       // code du module (Commercial, Admin Ventes) reçoit 403 ; l'entrée suit le code de lecture du module.
-      { to: '/chantiers/demandes-achat', label: "Demandes d'achat", k: 'nav.demandes_achat', icon: navIcon(ClipboardList), roles: ['normal','responsable','admin'], perm: 'installation_voir', permRepliPalier: true },
+      { to: '/chantiers/demandes-achat', label: "Demandes d'achat", k: 'nav.demandes_achat', icon: navIcon(ClipboardList), ...LECTURE_MODULE },
       { to: '/chantiers/approvisionnement', label: 'Approvisionnement', icon: navIcon(ClipboardList), roles: ['responsable','admin'] },
       { to: '/chantiers/import', label: 'Import & douane', icon: navIcon(Boxes), roles: ['responsable','admin'] },
-      { to: '/interventions',        label: 'Interventions',    k: 'nav.interventions', icon: navIcon(Wrench), roles: ['normal','responsable','admin'], perm: 'installation_voir', permRepliPalier: true },
-      { to: '/planification',        label: 'Planification',    k: 'nav.planification', icon: navIcon(CalendarClock),    roles: ['normal','responsable','admin'], perm: 'installation_voir', permRepliPalier: true },
+      { to: '/interventions',        label: 'Interventions',    k: 'nav.interventions', icon: navIcon(Wrench), ...LECTURE_MODULE },
+      { to: '/planification',        label: 'Planification',    k: 'nav.planification', icon: navIcon(CalendarClock),    ...LECTURE_CHANTIERS },
       { to: '/planification/suivi-gps', label: 'Suivi GPS',     icon: navIcon(MapPin), roles: ['responsable','admin'] },
       { to: '/parc',                 label: 'Parc installé',    k: 'nav.parc',       icon: navIcon(Boxes),  roles: ['normal','responsable','admin'] },
       { to: '/atelier',              label: 'Atelier',          k: 'nav.atelier',    icon: navIcon(Wrench),    roles: ['normal','responsable','admin'] },
@@ -124,38 +125,51 @@ const config = {
       { to: '/production',           label: 'Production',       k: 'nav.production', icon: navIcon(BarChart3),   roles: ['normal','responsable','admin'] },
       { to: '/outillage',            label: 'Outillage',        k: 'nav.outillage',  icon: navIcon(Wrench),  roles: ['normal','responsable','admin'] },
       // ACHT1311 — l'écran du matin du gérant (entrée « Aujourd'hui » du rail).
-      { to: '/chantiers/aujourdhui', label: "Aujourd'hui", icon: navIcon(CalendarClock), roles: ['normal','responsable','admin'], perm: 'installation_voir', permRepliPalier: true },
-      // fin-ecrans — lecture du module (comme Aujourd'hui) : le technicien y lit sa liste à charger, le serveur réduit la réponse.
-      { to: '/chantiers/materiel',   label: 'Matériel',         icon: navIcon(Boxes), roles: ['normal','responsable','admin'], perm: 'installation_voir', permRepliPalier: true },
+      { to: '/chantiers/aujourdhui', label: "Aujourd'hui", icon: navIcon(CalendarClock), ...LECTURE_CHANTIERS },
+      // fin-ecrans — le technicien et le commercial y lisent leur liste à charger, le serveur réduit la réponse (D-CHL5-10).
+      { to: '/chantiers/materiel',   label: 'Matériel',         icon: navIcon(Boxes), ...LECTURE_MATERIEL },
     ],
   },
-  // L5 coque-cadre — `plein: 'bureau'` : les cinq vues du rail remplissent la fenêtre
-  // sur bureau (rail + en-tête du module, sans le cadre de l'ERP) ; téléphone inchangé.
+  // T6-J6 — titres de l'en-tête absents de `routes.meta.js` : sans eux, l'écran affichait le nom de
+  // repli de l'application (« Planification ») ou le titre de sa rubrique (« Demandes d'achat »).
+  titles: [
+    ['/chantiers/demandes-achat', "Demandes d'achat"],
+    ['/chantiers/import', 'Import & douane'],
+    ['/planification', 'Planification'],
+    ['/atelier/kits', 'Paramétrage des kits'],
+    ['/atelier', 'Atelier'],
+    ['/outillage', 'Outillage'],
+  ],
+  // L5 coque-cadre — `plein: 'bureau'` : l'écran remplit la fenêtre sur bureau (rail +
+  // en-tête du module, sans le cadre de l'ERP) ; téléphone inchangé. ACHT1523 (Reda, 23/12) :
+  // les cinq vues du rail ET toutes les pages de « Plus » (sous-écrans de Production compris) :
+  // une seule navigation. Chaque route ainsi déclarée a sa ligne dans
+  // `e2e/helpers.js::ECRANS_PLEIN_ECRAN` (gardé par RailChantiers.test.jsx).
   routes: [
     { path: '/chantiers', component: InstallationsPage, plein: 'bureau' },
-    { path: '/chantiers/demandes-achat', component: DemandesAchatList },
-    { path: '/chantiers/approvisionnement', component: ApprovisionnementPage, roles: ['responsable', 'admin'] },
-    { path: '/chantiers/import', component: SuiviImport, roles: ['responsable', 'admin'] },
-    { path: '/interventions', component: InterventionsPage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true },
-    { path: '/planification', component: PlanificationPage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true, plein: 'bureau' },
-    { path: '/planification/suivi-gps', component: SuiviGpsPage, roles: ['responsable', 'admin'] },
-    { path: '/ma-journee', component: MaJourneePage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true },
-    { path: '/ma-journee/sur-le-toit/:id', component: SurLeToitPage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true, plein: true },
-    { path: '/ma-journee/fin-de-journee/:id', component: FinDeJourneePage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true, plein: true },
+    { path: '/chantiers/demandes-achat', component: DemandesAchatList, plein: 'bureau' },
+    { path: '/chantiers/approvisionnement', component: ApprovisionnementPage, roles: ['responsable', 'admin'], plein: 'bureau' },
+    { path: '/chantiers/import', component: SuiviImport, roles: ['responsable', 'admin'], plein: 'bureau' },
+    { path: '/interventions', component: InterventionsPage, ...LECTURE_MODULE, plein: 'bureau' },
+    { path: '/planification', component: PlanificationPage, ...LECTURE_CHANTIERS, plein: 'bureau' },
+    { path: '/planification/suivi-gps', component: SuiviGpsPage, roles: ['responsable', 'admin'], plein: 'bureau' },
+    { path: '/ma-journee', component: MaJourneePage, ...LECTURE_MODULE, plein: 'bureau' },
+    { path: '/ma-journee/sur-le-toit/:id', component: SurLeToitPage, ...LECTURE_MODULE, plein: true },
+    { path: '/ma-journee/fin-de-journee/:id', component: FinDeJourneePage, ...LECTURE_MODULE, plein: true },
     { path: '/parc', component: ParcInstallePage, plein: 'bureau' },
-    { path: '/atelier', component: AteliersPage },
-    { path: '/atelier/kits', component: ParametrageKits, roles: ['responsable', 'admin'] },
-    { path: '/production', component: ProductionPage },
-    { path: '/production/parc', component: FleetPage },
-    { path: '/production/analytique', component: OmAnalyticsPage },
-    { path: '/production/garanties', component: WarrantiesPage },
-    { path: '/production/co2', component: Co2Page },
-    { path: '/production/nettoyages', component: CleaningsPage },
-    { path: '/production/rapports', component: OmReportPage },
-    { path: '/production/portail-client', component: ClientPortalPage },
-    { path: '/outillage', component: OutillagePage },
-    { path: '/chantiers/aujourdhui', component: AujourdhuiChantiers, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true, plein: 'bureau' },
-    { path: '/chantiers/materiel', component: MaterielChantiers, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true, plein: 'bureau' },
+    { path: '/atelier', component: AteliersPage, plein: 'bureau' },
+    { path: '/atelier/kits', component: ParametrageKits, roles: ['responsable', 'admin'], plein: 'bureau' },
+    { path: '/production', component: ProductionPage, plein: 'bureau' },
+    { path: '/production/parc', component: FleetPage, plein: 'bureau' },
+    { path: '/production/analytique', component: OmAnalyticsPage, plein: 'bureau' },
+    { path: '/production/garanties', component: WarrantiesPage, plein: 'bureau' },
+    { path: '/production/co2', component: Co2Page, plein: 'bureau' },
+    { path: '/production/nettoyages', component: CleaningsPage, plein: 'bureau' },
+    { path: '/production/rapports', component: OmReportPage, plein: 'bureau' },
+    { path: '/production/portail-client', component: ClientPortalPage, plein: 'bureau' },
+    { path: '/outillage', component: OutillagePage, plein: 'bureau' },
+    { path: '/chantiers/aujourdhui', component: AujourdhuiChantiers, ...LECTURE_CHANTIERS, plein: 'bureau' },
+    { path: '/chantiers/materiel', component: MaterielChantiers, ...LECTURE_MATERIEL, plein: 'bureau' },
   ],
 }
 

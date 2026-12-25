@@ -70,7 +70,7 @@ export default function SaisiesElectriques({ calepinageId, lectureSeule = false 
 function FormulaireSaisies({ id, lectureSeule }) {
   const {
     entree, saisie, erreurs, erreurLecture, enregistrement, message, conflits, retrouvees, changer, enregistrer, quitterChamp,
-    garder, recharger, abandonner, horsLigne,
+    garder, recharger, abandonner, horsLigne, relireEntree,
   } = useSaisiesElectriques(id, { lectureSeule })
   // ACAL974 — la proposition du serveur (`temperatures` de evaluer-electrique), facultative.
   const [temperatures, setTemperatures] = useState(null)
@@ -111,6 +111,8 @@ function FormulaireSaisies({ id, lectureSeule }) {
       <>
         <RetourAtelier calepinageId={id} cle="saisies-electriques" />
         <p className="text-sm text-destructive" data-testid="acal153-erreur">{erreurLecture}</p>
+        <button type="button" onClick={relireEntree}
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline">Réessayer</button>
       </>
     )
   }

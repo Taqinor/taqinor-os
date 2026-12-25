@@ -1,0 +1,146 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S01",
+ "debut": "2026-12-25T01:58:20.882Z",
+ "connexion_ms": 4531,
+ "gestes": [
+  {
+   "nom": "Écran /chantiers/aujourdhui",
+   "vu": {
+    "x": null,
+    "rech": null,
+    "ctrlK": true,
+    "badge": "Matériel 1 chantier avec un manque"
+   },
+   "ms": 8455,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Chantiers | Chantiers en cours | 15 | dont 11 à l'heure, 3 à régler et 1 en retard | 4 | Signé | 2 | Matériel commandé | 3 | Planifié",
+   "dh": [
+    " DH",
+    "420 DH"
+   ],
+   "capture": "S01-01-Écran-chantiers-aujourdhui.png",
+   "reponses_api_lues": 15,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Écran /chantiers",
+   "vu": {
+    "x": null,
+    "rech": null,
+    "ctrlK": true,
+    "badge": "Matériel 1 chantier avec un manque"
+   },
+   "ms": 7850,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | C",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S01-02-Écran-chantiers.png",
+   "reponses_api_lues": 8,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Écran /chantiers/materiel",
+   "vu": {
+    "x": null,
+    "rech": null,
+    "ctrlK": true,
+    "badge": "Matériel 1 chantier avec un manque"
+   },
+   "ms": 8348,
+   "url": "/chantiers/materiel",
+   "texte": "Matériel | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Matériel | Poses des 7 prochains jours | 6 | jours de pose, 3 prêts et 3 avec un manque | Ven 25 | prêt | Sam 26 | prêt | Dim 27 | ! |",
+   "dh": [],
+   "capture": "S01-03-Écran-chantiers-materiel.png",
+   "reponses_api_lues": 6,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Écran /planification",
+   "vu": {
+    "x": null,
+    "rech": null,
+    "ctrlK": true,
+    "badge": "Matériel 1 chantier avec un manque"
+   },
+   "ms": 8872,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipes ",
+   "dh": [],
+   "capture": "S01-04-Écran-planification.png",
+   "reponses_api_lues": 13,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Filtre En retard",
+   "vu": {
+    "pil": "Tous 15 · En retard 1* · Matériel manquant 1 · Prêts à poser 1 · Mes chantiers",
+    "cartes": [
+     "Hôtel Al Kasbah"
+    ],
+    "vide": []
+   },
+   "ms": 5845,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 1 affiché sur 15 | Tous | 15 | En",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S01-05-Filtre-En-retard.png",
+   "reponses_api_lues": 8,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Recherche Kasbah",
+   "vu": {
+    "pil": "Tous 15 · En retard 1 · Matériel manquant 1 · Prêts à poser 1 · Mes chantiers",
+    "cartes": [
+     "Hôtel Al Kasbah"
+    ],
+    "vide": []
+   },
+   "ms": 3471,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 1 affiché sur 15 | Tous | 15 | En",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S01-06-Recherche-Kasbah.png",
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "total_ttc @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/68/argent/",
+  "montant @ /installations/chantiers/70/argent/",
+  "montant @ /installations/chantiers/80/argent/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/"
+ ],
+ "fin": "2026-12-25T01:59:04.285Z"
+}

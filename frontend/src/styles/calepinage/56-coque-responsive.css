@@ -2167,3 +2167,36 @@
   .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):has(> a) { padding-block: 14px; }
   .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p a::after { inset: -14px 0; }
 }
+
+/* ACAL1807 — plusieurs alertes au téléphone : la carte garde sa place (mesuré à 390 × 664 : 299 px au moins). Le brouillon n'est jamais replié : il
+   tient en titre puis une rangée de 44 px « détail · Reprendre · Effacer » (la suite des libellés reste lue). Les autres
+   alertes se rangent derrière « N alertes » (BandeauxCoque.jsx::useRepliAlertes) : sous le brouillon la ligne prend le début
+   de cette même rangée, à côté d'une seule alerte gardée elle prend sa droite. */
+@media (max-width: 599px) {
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > [data-repliee] { display: none !important; }
+  .cal-coque .cal-coque-alertes[data-repli] { flex-wrap: wrap; row-gap: 0; }
+  .cal-coque .cal-coque-alertes[data-repli] > .cal-coque-alertes-contenu { flex: 1 1 100%; }
+  .cal-coque .cal-coque-alertes[data-repli] > .cal-coque-alertes-resume { flex: 1 1 100%; display: flex; }
+  .cal-coque .cal-coque-alertes[data-repli] .cal-coque-alertes-plus { flex: 1 1 100%; margin: 0 !important; position: static; min-height: 44px; }
+  .cal-coque .cal-coque-alertes[data-repli='cote'][data-deplie='0'] { flex-wrap: nowrap; align-items: center; column-gap: 8px; }
+  .cal-coque .cal-coque-alertes[data-repli='cote'][data-deplie='0'] > .cal-coque-alertes-contenu { flex: 1 1 0; min-width: 0; }
+  .cal-coque .cal-coque-alertes[data-repli='cote'][data-deplie='0'] > .cal-coque-alertes-resume { flex: 0 0 auto; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] > .cal-coque-alertes-resume { flex: 0 0 84px; align-self: flex-start; margin: -48px 0 0 12px; position: relative; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau {
+    grid-template-columns: auto minmax(0, 1fr) auto !important; gap: 2px 6px !important; padding-block: 2px !important;
+  }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { grid-template-columns: 84px auto minmax(0, 1fr) auto !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau > .cal-brouillon-titre { grid-area: 1 / 1 / 2 / -1 !important; margin: 0; font-size: 0.6875rem; line-height: 16px !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-resume { display: inline; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-resume::before { content: ' · '; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { grid-area: 2 / 1 / 3 / -1 !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { grid-area: 3 / 1 !important; min-height: 44px; min-width: 44px; margin: 0; justify-self: start; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau .cal-brouillon-actions > .cal-brouillon-bouton { grid-row: 3 !important; min-height: 44px; justify-content: center; padding-inline: 10px; margin: 0; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau .cal-brouillon-actions > .cal-brouillon-bouton:first-child { grid-column: 2 !important; justify-self: stretch; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-column: 3 !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { grid-column: 2 !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] .cal-brouillon-actions > .cal-brouillon-bouton:first-child { grid-column: 3 !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-column: 4 !important; }
+  .cal-coque .cal-brouillon-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cal-coque .cal-brouillon-court { display: inline-block; text-transform: capitalize; }
+}

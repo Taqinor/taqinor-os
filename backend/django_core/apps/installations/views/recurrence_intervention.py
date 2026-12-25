@@ -15,6 +15,7 @@ from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
 from core.mixins import SameCompanyFKSerializerMixin
 from core.viewsets import CompanyScopedModelViewSet
 
+from ..droits_intervention import PlanifierAuBureau
 from ..models import RecurrenceIntervention
 from . import _openapi as oa
 
@@ -43,7 +44,16 @@ class RecurrenceInterventionViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet)
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [LectureDuModule()]
-        return [IsResponsableOrAdmin(), DroitDeLaGrille('intervention_gerer')()]
+        # Critique tour 3 : une récurrence CRÉE des interventions datées.
+        gardes = [IsResponsableOrAdmin(), DroitDeLaGrille('intervention_gerer')()]
+        # Un verbe que la route ne sert à personne : DRF juge les permissions
+        # AVANT de répondre 405, et le routeur donne quand même une ``action``
+        # à PUT / PATCH / DELETE (``partial_update``… existent sur la classe).
+        # On juge donc le VERBE : hors ``http_method_names``, la permission du
+        # bureau n'est pas posée et le Technicien lit 405 comme tout le monde.
+        verbe = getattr(getattr(self, 'request', None), 'method', None) or 'POST'
+        servi = verbe.lower() in self.http_method_names
+        return gardes + ([PlanifierAuBureau()] if servi else [])
 
     def get_queryset(self):
         qs = super().get_queryset()

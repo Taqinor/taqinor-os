@@ -2003,7 +2003,7 @@ export default function DevisGenerator({
           kwp={kwp} panneauxLignes={panneauxLignes} produits={produits}
           structureProduitId={structureProduitId} structureType={structureType}
           sizingInfo={sizingInfo} modeInstallation={modeInstallation} showSans={showSans}
-          deuxValeursDim={deuxValeursDim} showAvec={showAvec} nbSaisiPourLesDeux={causeNbPanneauxPourComposition(sizing)}
+          deuxValeursDim={deuxValeursDim} dimensionnementPerime={!!roi?.perimee} showAvec={showAvec} nbSaisiPourLesDeux={causeNbPanneauxPourComposition(sizing)}
           sizingServeurMessage={sizingServeurMessage} dayUsage={dayUsage}
           errors={errors} pompageManquants={pompageManquants} pompageImpossibles={pompageImpossibles} leadEnChargement={attendLead} autoFillLoading={autoFillLoading}
           marcheCi={marcheCi} fHiver={fHiver}

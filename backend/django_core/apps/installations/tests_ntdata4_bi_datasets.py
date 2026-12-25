@@ -16,6 +16,7 @@ from django.test import TestCase
 from apps.crm.models import Client
 from apps.installations.bi_datasets import CHANTIERS_DATASET
 from apps.installations.models_installation import Installation
+from apps.installations.nom_client import nom_personne
 from apps.sav.bi_datasets import CONTRATS_DATASET_NAME
 from apps.sav.models import ContratMaintenance
 from authentication.models import Company
@@ -89,7 +90,28 @@ class ChantiersBiDatasetTests(TestCase):
         self.assertEqual(ligne['kwc'], Decimal('9.50'))
         self.assertEqual(ligne['mois_signature'], date(2026, 2, 1))
         self.assertEqual(ligne['mois_reception'], date(2026, 4, 1))
-        self.assertEqual(ligne['installateur'], 'ntdata4_poseur')
+        self.assertEqual(ligne['installateur'], nom_personne(self.poseur))  # ACHT1503
+
+    def test_acht1503_installateur_meme_regle_que_nom_personne(self):
+        """L'expression SQL et ``nom_personne`` disent la même chose : prénom et
+        nom, sinon courriel, sinon le libellé neutre ; rien sans technicien."""
+        self._chantier('CH-NTDATA4-6', technicien_responsable=self.poseur)
+        self._chantier('CH-NTDATA4-7')
+
+        def noms():
+            return {li['installateur'] for li in data_explorer.run_query(
+                CHANTIERS_DATASET, self.company, self.user, {
+                    'group_by': ['installateur'],
+                    'aggregates': [{'alias': 'n', 'fn': 'count', 'field': 'id'}]})}
+        for champs in ({'first_name': 'Hamza', 'last_name': 'Alaoui', 'email': 'h@example.invalid'},
+                       {'first_name': '', 'last_name': 'Alaoui'},
+                       {'first_name': '', 'last_name': '', 'email': 'h@example.invalid'},
+                       {'email': ''}):
+            for cle, valeur in champs.items():
+                setattr(self.poseur, cle, valeur)
+            self.poseur.save()
+            with self.subTest(**champs):
+                self.assertEqual(noms(), {nom_personne(self.poseur), None})
 
 
 class SavContratsBiDatasetTests(TestCase):

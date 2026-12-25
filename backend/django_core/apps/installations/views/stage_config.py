@@ -34,7 +34,7 @@ class IsDirecteur(BasePermission):
     superuser passe toujours ; un compte HÉRITÉ sans rôle fin garde l'accès
     historique (palier admin legacy) pour ne jamais régresser un propriétaire
     existant."""
-    message = "Configuration réservée au Directeur."
+    message = {'detail': "Configuration réservée au Directeur.", 'code': 'droit_manquant'}
 
     def has_permission(self, request, view):
         user = request.user
