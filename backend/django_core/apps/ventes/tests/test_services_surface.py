@@ -227,6 +227,7 @@ SURFACE_PUBLIQUE = (
     "jours_validite_societe",
     "layout_hash",
     "lead_from_source_devis",
+    "lecture_sans_relance",  # lot 69 — lu par calepinage (lecture seule : aucun calcul en file)
     # Lot 69 — la ligne du devis comparée à l'article du calepinage (choix par article), lue par
     # apps/calepinage/services/ecart_devis.py : frontière inter-apps.
     "ligne_comparee_au_calepinage",
@@ -309,6 +310,7 @@ SURFACE_PUBLIQUE = (
     "refus_tout_deja_en_place",  # ACAL2112 — « panneaux déjà en place », lu par le calepinage avant le clic
     "regler_envoi_gamme",
     "rejeter_paiement",
+    "relance_permise",  # lot 69 — lu par calepinage, services/simulation_auto.py
     "relancer",
     # R28-1 — la relance du lead remise en file (lue par calepinage, services/simulation_auto.py).
     "remettre_la_relance_en_file",
