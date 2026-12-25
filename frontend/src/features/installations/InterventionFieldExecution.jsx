@@ -1253,6 +1253,36 @@ function nomsCourts(consignes) {
 // L'heure du Maroc (formateur commun), jamais celle du téléphone ni de sa base de fuseaux.
 const heureDe = (iso) => (iso ? heureMaroc(iso) || null : null)
 
+// Les deux prochains points de la check-list. Coche refusée par le serveur : chaque point se lit avec son état.
+function PointsSuivants({ items, ouverte, coche, busy, onCocher }) {
+  const Ligne = ouverte ? 'label' : 'div'
+  return items.filter((it) => !it.fait).slice(0, 2).map((it) => (
+    <Ligne key={it.cle} className="ch-toit__case">
+      {ouverte && <Checkbox aria-label={it.libelle} checked={coche === it.cle} disabled={busy} onCheckedChange={(v) => v && onCocher(it)} />}
+      {it.libelle}
+      {!ouverte && <Badge tone="neutral" className="ml-auto">À faire</Badge>}
+    </Ligne>
+  ))
+}
+// Toute la check-list, sur place : à cocher, ou seulement à lire quand le serveur refuserait la coche.
+function VoletChecklist({ stop, items, ouvert, onFermer, onChanged }) {
+  const cochable = ecritureOuverte(stop, 'chantier_cocher_checklist')
+  return (
+    <VoletSurPlace ouvert={ouvert} onFermer={onFermer} titre="Check-list"
+      description={cochable ? 'Cochez chaque point fait. Un point coché par erreur se décoche ici.' : 'Les points du chantier et leur état.'}>
+      {cochable ? <ChantierChecklist installationId={stop.installation} onChanged={onChanged} /> : (
+        <ul className="flex flex-col gap-2 py-2 text-sm">
+          {items.map((it) => (
+            <li key={it.cle} className="flex min-h-11 items-center justify-between gap-2 rounded border border-border p-2">
+              {it.libelle} <Badge tone={it.fait ? 'success' : 'neutral'}>{it.fait ? 'Fait' : 'À faire'}</Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+    </VoletSurPlace>
+  )
+}
+
 export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const id = stop.id
   const fileRef = useRef(null)
@@ -1398,6 +1428,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const pd = pdServi && { ...pdServi, faits: Math.max(pdServi.faits,
     Math.min(pdServi.total, slots.filter((s) => s.photos?.length || priseDe(s.cle)).length)) }
   const cl = affiche.checklist
+  const cochable = ecritureOuverte(stop, 'chantier_cocher_checklist')
   const se = affiche.series
   const valeurs = [
     [arrivee, stop.arrivee_gps_lat != null
@@ -1508,17 +1539,12 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       ) : (
         // Une étape cochée quitte les « deux suivants » : la liste entière s'ouvre ici, où elle se décoche.
         <button type="button" className="ch-toit__rang ch-toit__rang-lien" data-compteur="checklist"
-          aria-label={`Check-list : ${cl ? `${cl.faits} sur ${cl.total}` : 'à renseigner'}. Voir tout, cocher ou décocher`}
+          aria-label={`Check-list : ${cl ? `${cl.faits} sur ${cl.total}` : 'à renseigner'}. Voir tout${cochable ? ', cocher ou décocher' : ''}`}
           disabled={!stop.installation} onClick={() => setVolet('checklist')}>
           <span>Check-list<ChevronRight aria-hidden="true" /></span>
           {cl && cl.faits < cl.total && <small>les deux suivants</small>}
           <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span></button>)}
-      {items.filter((it) => !it.fait).slice(0, 2).map((it) => (
-        <label key={it.cle} className="ch-toit__case">
-          <Checkbox aria-label={it.libelle} checked={coche === it.cle} disabled={busy} onCheckedChange={(v) => v && cocher(it)} />
-          {it.libelle}
-        </label>
-      ))}
+      <PointsSuivants items={items} ouverte={cochable} coche={coche} busy={busy} onCocher={cocher} />
       <div className="ch-toit__series" data-compteur="series">
         {/* lot 3 (ACHT1407) — deux lignes comme la maquette : le libellé, puis
             « 96 / 216 ». Le compte du jour se lit en Fin de journée. « appareils »,
@@ -1630,10 +1656,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         titre="Numéros de série" description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.">
         <SerialsPanel intervention={stop} onChanged={recharger} />
       </VoletSurPlace>
-      <VoletSurPlace ouvert={volet === 'checklist'} onFermer={() => setVolet(null)}
-        titre="Check-list" description="Cochez chaque point fait. Un point coché par erreur se décoche ici.">
-        <ChantierChecklist installationId={stop.installation} onChanged={recharger} />
-      </VoletSurPlace>
+      <VoletChecklist stop={stop} items={items} ouvert={volet === 'checklist'} onFermer={() => setVolet(null)} onChanged={recharger} />
       <VoletSurPlace ouvert={volet === 'memos'} onFermer={() => setVolet(null)}
         titre="Note vocale" description="Elle part dès la fin de l’enregistrement.">
         <MemosPanel intervention={stop} onChanged={recharger} />

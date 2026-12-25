@@ -508,6 +508,28 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(api.cocherChecklistMuet).toHaveBeenCalledWith(12, { cle: 'a', fait: false })
   })
 
+  // `ecritures` de l'arrêt, une clé changée ; non servie : l'arrêt gardé avant ces drapeaux.
+  const arretServi = (cle, valeur) => ({ ...STOP, ecritures: valeur === undefined ? undefined : { ...STOP.ecritures, [cle]: valeur } })
+
+  it.each(PRESENT_OU_NON)('check-list %s : cases sur l’écran et dans la liste entière, les étapes se lisent toujours', async (_cas, valeur, n) => {
+    const { container } = render(<MemoryRouter><SurLeToit intervention={arretServi('chantier_cocher_checklist', valeur)} /></MemoryRouter>)
+    // Les deux points suivants, sur l'écran.
+    expect(await screen.findByText('Câbles attachés')).toHaveTextContent(n ? /^Câbles attachés$/ : /^Câbles attachésÀ faire$/)
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(n * 2)
+    expect(container.querySelector('[data-compteur="checklist"]')).toHaveTextContent('11 / 11')
+    // La liste entière.
+    const nom = `Check-list : 11 sur 11. Voir tout${n ? ', cocher ou décocher' : ''}`
+    await userEvent.click(screen.getByRole('button', { name: nom }))
+    const volet = await screen.findByRole('dialog', { name: 'Check-list' })
+    const faite = await within(volet).findByText('Rails posés')
+    expect(within(volet).queryAllByRole('checkbox')).toHaveLength(n * 4)
+    if (!n) {
+      expect(faite).toHaveTextContent('Rails posés Fait')
+      expect(within(volet).getAllByText('À faire')).toHaveLength(3)
+      expect(volet).not.toHaveTextContent(/coche/i)
+    }
+  })
+
   it('verdict tour 1 — le Retour du téléphone depuis le détail ramène à « Sur le toit », pas à Ma journée', async () => {
     const Retour = () => { const n = useNavigate(); return <button type="button" onClick={() => n(-1)}>Retour du téléphone</button> }
     render(<MemoryRouter initialEntries={['/ma-journee', '/ma-journee/sur-le-toit/31']} initialIndex={1}>
