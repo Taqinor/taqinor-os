@@ -21,6 +21,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { toastSuccess } from '../../../lib/toast'
 import MaterielElectrique from './MaterielElectrique'
 import { libelleProvenance } from './MaterielElectrique.helpers'
+import { motifFermeture } from '../conflitEcriture'
 
 const EXEMPLE = exempleContrat('calepinage', 'calepinage_entree_electrique')
 const VIDE = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_vide')
@@ -93,6 +94,12 @@ describe('MaterielElectrique (ACAL149)', () => {
     await userEvent.selectOptions(document.getElementById('acal149-champ-module_produit'), '')
     await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalled())
     expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][1].module_produit).toBeNull()
+  })
+
+  it('FERMETURE — atelier fermé : « Enregistrer le matériel » dit pourquoi', async () => {
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: EXEMPLE })
+    render(<MemoryRouter><MaterielElectrique calepinageId={1} lectureSeule fermeture={{ etat: 'revisable', raison: 'Devis accepté.' }} /></MemoryRouter>)
+    expect(await screen.findByTestId('acal149-enregistrer')).toHaveAttribute('title', motifFermeture({ etat: 'revisable', raison: 'Devis accepté.' }))
   })
 
   it('fiche incomplète non sélectionnable avec ses champs manquants', async () => {
@@ -263,6 +270,131 @@ describe('MaterielElectrique (ACAL149)', () => {
 
     expect(await screen.findByTestId('acal149-erreur')).toBeInTheDocument()
     expect(screen.queryByTestId('acal149-panneau')).toBeNull()
+  })
+})
+
+describe('MaterielElectrique — relecture en échec (ELEC-GARDE)', () => {
+  const lecture = () => calepinageApi.calepinages.entreeElectrique
+  const panne = (status) => Object.assign(new Error('panne'), status ? { response: { status, data: {} } } : {})
+  const relireEnEchec = async (erreur) => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    lecture().mockResolvedValueOnce({ data: EXEMPLE }).mockRejectedValueOnce(erreur).mockResolvedValue({ data: EXEMPLE })
+    rendre()
+    await screen.findByTestId('acal149-formulaire')
+    await userEvent.selectOptions(document.getElementById('acal149-champ-module_produit'), '4112')
+    await waitFor(() => expect(lecture()).toHaveBeenCalledTimes(2))
+  }
+
+  it.each([['réseau', undefined], ['502', 502]])('%s : le contenu reste, « pas à jour » une fois, « Réessayer » relit', async (_, status) => {
+    await relireEnEchec(panne(status))
+    expect(await screen.findByTestId('acal149-pas-a-jour')).toHaveTextContent('Pas à jour')
+    expect(screen.getAllByText(/Pas à jour/)).toHaveLength(1)
+    expect(screen.getByTestId('acal149-panneau')).toBeInTheDocument()
+    expect(document.getElementById('acal149-champ-onduleur_produit')).toHaveValue('901')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('acal149-pas-a-jour')).toBeNull())
+    expect(lecture()).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([403, 404])('%s : pas « pas à jour », l’échec seul comme avant', async (status) => {
+    await relireEnEchec(panne(status))
+    expect(await screen.findByTestId('acal149-erreur')).toBeInTheDocument()
+    expect(screen.queryByTestId('acal149-panneau')).toBeNull()
+    expect(screen.queryByTestId('acal149-pas-a-jour')).toBeNull()
+    expect(screen.getByTestId('acal149-erreur')).not.toHaveTextContent('saisie')
+  })
+
+  it('première lecture en échec : dite en clair avec « Réessayer », qui relit', async () => {
+    lecture().mockRejectedValueOnce(panne()).mockResolvedValue({ data: EXEMPLE })
+    rendre()
+    expect(await screen.findByTestId('acal149-erreur')).toHaveTextContent('Matériel électrique indisponible.')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('acal149-panneau')).toBeInTheDocument()
+    expect(screen.queryByTestId('acal149-erreur')).toBeNull()
+  })
+})
+
+describe('MaterielElectrique — « Réessayer » garde la désignation non enregistrée (ELEC-GARDE)', () => {
+  it('le choix refusé après l’échec reste dans la liste, la mention part', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique
+      .mockResolvedValueOnce({ data: {} })
+      .mockRejectedValue({ response: { status: 400, data: { onduleur_produit: 'Produit hors société.' } } })
+    calepinageApi.calepinages.entreeElectrique
+      .mockResolvedValueOnce({ data: EXEMPLE })
+      .mockRejectedValueOnce(new Error('réseau'))
+      .mockResolvedValue({ data: EXEMPLE })
+    rendre()
+    await screen.findByTestId('acal149-formulaire')
+    const module = () => document.getElementById('acal149-champ-module_produit')
+    await userEvent.selectOptions(module(), '4112')
+    await screen.findByTestId('acal149-pas-a-jour')
+    await userEvent.selectOptions(document.getElementById('acal149-champ-onduleur_produit'), '')
+    await screen.findByTestId('acal149-erreur-onduleur_produit')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('acal149-pas-a-jour')).toBeNull())
+    expect(document.getElementById('acal149-champ-onduleur_produit')).toHaveValue('')
+    expect(module()).toHaveValue('4112')
+  })
+
+  it.each([403, 404])('%s au « Réessayer » : le choix refusé est dit non enregistré, jamais perdu en silence', async (status) => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique
+      .mockResolvedValueOnce({ data: {} })
+      .mockRejectedValue({ response: { status: 400, data: { onduleur_produit: 'Produit hors société.' } } })
+    calepinageApi.calepinages.entreeElectrique
+      .mockResolvedValueOnce({ data: EXEMPLE })
+      .mockRejectedValueOnce(new Error('réseau'))
+      .mockRejectedValue({ response: { status, data: {} } })
+    rendre()
+    await screen.findByTestId('acal149-formulaire')
+    await userEvent.selectOptions(document.getElementById('acal149-champ-module_produit'), '4112')
+    await screen.findByTestId('acal149-pas-a-jour')
+    await userEvent.selectOptions(document.getElementById('acal149-champ-onduleur_produit'), '')
+    await screen.findByTestId('acal149-erreur-onduleur_produit')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('acal149-erreur')).toHaveTextContent(
+      'Matériel électrique indisponible. L’accès n’est plus possible : votre saisie en cours n’a pas été enregistrée.')
+    expect(screen.queryByTestId('acal149-panneau')).toBeNull()
+  })
+})
+
+describe('ConfigurationsOnduleur — relecture en échec (ELEC-GARDE)', () => {
+  const CONF = exempleContrat('calepinage', 'calepinage_configurations_onduleur')
+  const comparaison = () => calepinageApi.calepinages.configurationsOnduleur
+  const panne = (status) => Object.assign(new Error('panne'), status ? { response: { status, data: {} } } : {})
+  const ouvrir = async () => {
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: EXEMPLE })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    rendre()
+    await screen.findByTestId('acal149-formulaire')
+    await userEvent.click(screen.getByTestId('acal617-lien'))
+  }
+
+  it.each([['réseau', undefined], ['503', 503]])('%s : les cartes restent, « pas à jour » une fois, « Réessayer » relit', async (_, status) => {
+    comparaison().mockResolvedValueOnce({ data: CONF }).mockRejectedValueOnce(panne(status)).mockResolvedValue({ data: CONF })
+    await ouvrir()
+    await userEvent.click(await screen.findByTestId('acal617-appliquer-43'))
+    expect(await screen.findByTestId('acal617-pas-a-jour')).toHaveTextContent('Pas à jour')
+    expect(screen.getAllByText(/Pas à jour/)).toHaveLength(1)
+    expect(screen.getByTestId('acal617-carte-43')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('acal617-pas-a-jour')).toBeNull())
+    expect(comparaison()).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([403, 404])('%s : pas « pas à jour » ni « Réessayer », la phrase d’avant', async (status) => {
+    comparaison().mockRejectedValue(panne(status))
+    await ouvrir()
+    expect(await screen.findByTestId('acal617-erreur')).toHaveTextContent('Comparaison indisponible.')
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('première lecture en échec : dite en clair avec « Réessayer », qui relit', async () => {
+    comparaison().mockRejectedValueOnce(panne()).mockResolvedValue({ data: CONF })
+    await ouvrir()
+    expect(await screen.findByTestId('acal617-erreur')).toHaveTextContent('Comparaison indisponible.')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('acal617-carte-43')).toBeInTheDocument()
+    expect(screen.queryByTestId('acal617-erreur')).toBeNull()
   })
 })
 

@@ -57,6 +57,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({
 import AtelierPanneaux from '../AtelierPanneaux'
 import config from '../module.config.jsx'
 import Rail from './Rail'
+import { RAISON_LECTURE_SEULE, RAISON_SANS_DROIT_MODIFIER } from '../conflitEcriture'
 import CoqueAtelier from './coque/CoqueAtelier'
 import RailGuide from '../commun/RailGuide'
 import { mockMatchMedia } from '../../../test/matchMedia'
@@ -680,6 +681,27 @@ describe('ACAL395 — l’étape Électrique en UNE page', () => {
   })
 })
 
+describe('ELEC-EXPERT — en Expert, « Raccorder » s’atteint depuis l’étape Électrique', () => {
+  it('un geste visible sous les onglets ouvre « Affectation des chaînes »', async () => {
+    const utilisateur = userEvent.setup()
+    rendreRail(`?${PARAM_ONGLET}=verdict-electrique&mode=expert`)
+    const geste = screen.getByTestId('cal-rail-raccorder')
+    expect(geste).toHaveTextContent('Raccorder les panneaux')
+    await utilisateur.click(geste)
+    expect(await screen.findByTestId('cal-onglet-affectation', {}, { timeout: DELAI_PANNEAU }))
+      .toHaveAttribute('data-state', 'active')
+    expect(screen.queryByTestId('cal-rail-raccorder')).toBeNull()
+  }, 30_000)
+
+  it('ni en guidé (le geste est sur la carte), ni en Expert hors de l’étape Électrique', () => {
+    rendreRail(`?${PARAM_ONGLET}=verdict-electrique`)
+    expect(screen.queryByTestId('cal-rail-raccorder')).toBeNull()
+    cleanup()
+    rendreRail(`?${PARAM_ONGLET}=production&mode=expert`)
+    expect(screen.queryByTestId('cal-rail-raccorder')).toBeNull()
+  })
+})
+
 describe('ACAL397 — `?champ=` ouvre le champ exact', () => {
   const rendreAvecChamp = (champ) => render(
     <MemoryRouter initialEntries={[`/calepinage/${ID}?${PARAM_ONGLET}=pertes&champ=${champ}`]}>
@@ -923,6 +945,60 @@ describe('ACAL44 — lecture seule relayée', () => {
     const bouton = await screen.findByTestId('cal-pertes-enregistrer', {},
       { timeout: DELAI_PANNEAU })
     expect(bouton).toBeDisabled()
+  }, DELAI_PANNEAU + 5_000)
+})
+
+/* VAR-OUTILS-FERMES — chaque état de lecture seule de la source de l'atelier, rendu PAR LE RAIL : « Comparer les
+   variantes » n'offre aucun geste d'écriture, dit la raison une fois, et le geste pour en sortir quand il existe. */
+describe('VAR-OUTILS-FERMES — « Comparer les variantes » dit pourquoi ses gestes sont fermés', () => {
+  const servi = (exemple) => exempleContrat('calepinage', 'calepinage_design_context', exemple)
+  const ACCEPTE = servi('exemple_accepte')
+  const REMPLACE = servi('exemple_remplace')
+  const VARIANTE = servi('exemple_variante')
+  // La phrase de `services/archivage.py::MESSAGE_ARCHIVE`, servie comme raison (aucun exemple « archivé » au contrat).
+  const ARCHIVE = 'Calepinage archivé : restaurez-le avant toute modification.'
+  const SANS_DROIT = { ...servi('exemple'), permissions: { ...servi('exemple').permissions, peut_modifier: false } }
+
+  it.each([
+    ['archivé', { ...ACCEPTE, archive: true, raison_lecture_seule: ARCHIVE, revision_possible: false },
+      ARCHIVE, /« Restaurer le dossier », en haut de l’atelier/],
+    ['devis accepté, révisable', ACCEPTE, ACCEPTE.raison_lecture_seule, /« Réviser \(nouvelle version\) » rouvre l’écriture/],
+    ['devis remplacé, sans révision', REMPLACE, REMPLACE.raison_lecture_seule, null],
+    ['variante d’un devis', VARIANTE, 'Vous êtes sur une variante du calepinage.', /Ouvrir le calepinage principal/],
+    ['variante d’un devis figé franchissable (Directeur)', {
+      ...VARIANTE, modifiable: false, raison_lecture_seule: ACCEPTE.raison_lecture_seule,
+      calepinage: { ...VARIANTE.calepinage, devis_lie: { id: 2, statut: 'accepte', conception_franchissable: true } },
+    }, 'Vous êtes sur une variante du calepinage.', /Ouvrir le calepinage principal/],
+    ['compte sans droit', SANS_DROIT, RAISON_SANS_DROIT_MODIFIER, /compte commercial ou direction/],
+    ['lecture seule sans motif connu', null, RAISON_LECTURE_SEULE, null],
+  ])('%s', async (_nom, contexte, raison, geste) => {
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/${ID}?${PARAM_ONGLET}=variantes&mode=expert`]}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<Rail lectureSeule contexte={contexte} />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const titre = await screen.findByRole('heading', { name: 'Comparer les variantes' }, { timeout: DELAI_PANNEAU })
+    const panneau = titre.closest('[data-testid="cal-onglet-panneau"]')
+    const zone = panneau.querySelector('[data-zone="variantes-fermees"]')
+    expect(zone).not.toBeNull()
+    expect(within(panneau).getAllByText(raison, { exact: false })).toHaveLength(1)
+    if (geste) expect(zone).toHaveTextContent(geste)
+    else expect(zone.textContent).toBe(raison)
+    expect(within(panneau).queryByRole('button', { name: /variante depuis/ })).not.toBeInTheDocument()
+  }, DELAI_PANNEAU + 5_000)
+
+  it('atelier ouvert aux écritures : aucune phrase de fermeture', async () => {
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/${ID}?${PARAM_ONGLET}=variantes&mode=expert`]}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<Rail contexte={servi('exemple')} />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('button', { name: /variante depuis/ }, { timeout: DELAI_PANNEAU })
+    expect(document.querySelector('[data-zone="variantes-fermees"]')).toBeNull()
   }, DELAI_PANNEAU + 5_000)
 })
 
@@ -1244,6 +1320,44 @@ describe('ACAL1714 — ouvrir un onglet en Expert défile jusqu’à son panneau
     rendreRail('?onglet=variantes&mode=expert')
     const panneau = await panneauOuvert()
     await waitFor(() => expect(amenes.some((a) => a.el === panneau)).toBe(true))
+  })
+})
+
+/* PANNEAUX-EXPERT — choisir l'ÉTAPE Panneaux (`state.etapeChoisie`) n'est pas demander ses fiches : le panneau de
+   l'étape s'ouvre en haut, sur les réglages de pose. Un lien de manque vers une fiche, lui, y défile. */
+describe('PANNEAUX-EXPERT — l’étape Panneaux s’ouvre en haut en Expert', () => {
+  let original
+  let amenes
+  beforeEach(() => {
+    amenes = []
+    original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function defiler() { amenes.push(this) }
+  })
+  afterEach(() => { Element.prototype.scrollIntoView = original })
+
+  const arriver = (state) => render(
+    <MemoryRouter initialEntries={[{ pathname: `/calepinage/${ID}`, search: '?onglet=fiches&mode=expert', state }]}>
+      <div className="cal-panneau-etape-corps" data-testid="corps">
+        <Routes><Route path="/calepinage/:id" element={<Rail />} /></Routes>
+      </div>
+    </MemoryRouter>,
+  )
+
+  it('étape choisie : aucun défilement vers les fiches, le corps du panneau revient en haut', async () => {
+    const hauts = []
+    const trace = vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(function noter(v) { hauts.push([this.className, v]) })
+    try {
+      arriver({ etapeChoisie: true })
+      const panneau = await panneauOuvert()
+      expect(amenes).not.toContain(panneau)
+      expect(hauts).toContainEqual(['cal-panneau-etape-corps', 0])
+    } finally { trace.mockRestore() }
+  })
+
+  it('lien de manque vers une fiche (sans étape choisie) : le défilement a lieu', async () => {
+    arriver(undefined)
+    const panneau = await panneauOuvert()
+    await waitFor(() => expect(amenes).toContain(panneau))
   })
 })
 

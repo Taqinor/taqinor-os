@@ -12,6 +12,7 @@ import {
 import { echelle, lectureMensuelle } from './GraphiqueMensuel.helpers'
 import { natureSimulation, raisonPartAbsente } from './chiffresServis'
 import { journeesTypes, lireCsvHoraire, texteDuFichier } from './serieHoraire'
+import MentionPoseEnregistree from './MentionPoseEnregistree'
 
 /* ACAL453 — GRAPHIQUE MENSUEL Production / Consommation / Autoconsommée.
    Données SERVIES : `autoconsommation.par_mois` (ACAL445), sinon `production.mensuel` (R3-08). Aucun
@@ -56,6 +57,7 @@ export default function GraphiqueMensuel({ autoconsommation, production = null, 
   const nomProduction = avecCharge ? 'Production (au compteur)' : 'Production (P50)'
   return (
     <div data-testid="acal453-graphique">
+      <MentionPoseEnregistree />
       {!avecCharge && (
         <p className="mb-1 text-xs text-muted-foreground" data-testid="acal453-motif">
           {`Consommation et énergie autoconsommée non tracées : ${raisonPartAbsente(source)}`}

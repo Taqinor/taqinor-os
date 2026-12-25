@@ -85,6 +85,19 @@ _NOM_AU_CATALOGUE = {
     'i_max_mppt_a': 'courant maxi par MPPT (A)'}
 
 
+#: ACAL700 — les valeurs de la fiche PANNEAU qu'une ligne peut nommer, dans l'ordre du formulaire du catalogue
+#: (là où « Renseigner » pose le focus, ``cible.champ``).
+_ORDRE_FICHE_PANNEAU = ('pmax_wc', 'voc_v', 'isc_a', 'vmp_v', 'imp_a', 'temp_coeff_voc_pct_c',
+                        'temp_coeff_pmax_pct_c')
+
+
+def _cle_du_panneau(noms):
+    """ACAL700 — la clé de fiche de la PREMIÈRE valeur de ``noms`` (noms du catalogue) dans l'ordre de la fiche ;
+    ``''`` quand aucun n'est connu (jamais devinée)."""
+    noms = {nom.lower() for nom in noms}
+    return next((cle for cle in _ORDRE_FICHE_PANNEAU if _au_catalogue(_NOM_AU_CATALOGUE[cle]).lower() in noms), '')
+
+
 def _capitale(texte):
     return texte[:1].upper() + texte[1:]
 
@@ -123,9 +136,11 @@ def _lignes_de_fiche(message):
                                 for cle, libelle, valeur in _COEFFICIENT.findall(trouve.group(2)))]
 
 
-def _ligne_de_fiche(code, message):
+def _ligne_de_fiche(code, message, nom):
     etape, onglet, champ, gravite = _CIBLE_FICHE
-    return {'code': code, 'message': message, 'etape': etape, 'cible': {'onglet': onglet, 'champ': champ},
+    # ACAL700 — ``cle_de_fiche`` est interne : ``_vers_la_fiche`` la retire, et ne la sert qu'avec le produit.
+    return {'cle_de_fiche': _cle_du_panneau([nom]) if code == 'fiche_panneau' else '',
+            'code': code, 'message': message, 'etape': etape, 'cible': {'onglet': onglet, 'champ': champ},
             'gravite': gravite, 'nombre': 1}
 
 
@@ -305,7 +320,7 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
                 if cle in groupes:
                     groupes[cle]['nombre'] += 1
                     continue
-                groupes[cle] = _ligne_de_fiche(code, texte)
+                groupes[cle] = _ligne_de_fiche(code, texte, nom)
             continue
         code, etape, onglet, champ, gravite = _classer(message)
         if code == 'acces_solaire_absent' and ombres:
@@ -348,7 +363,7 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
     for code, nom in demandees:
         if (code, nom.lower()) not in nommees:
             nommees.add((code, nom.lower()))
-            groupes[(code, nom)] = _ligne_de_fiche(code, '%s %s' % (_capitale(nom), _DE[code]))
+            groupes[(code, nom)] = _ligne_de_fiche(code, '%s %s' % (_capitale(nom), _DE[code]), nom)
     lignes += [_ligne_sans_fiche(role, d) for role, d in sans_fiche.items()] + list(groupes.values())
     _vers_la_fiche(lignes, materiel)
     return _sans_doublon(lignes)
@@ -402,7 +417,8 @@ def _ligne_sans_fiche(role, d):
     contrôles qu'elle absorbe (le compte de la pastille) ; aucun : une ligne à titre d'information."""
     modele = ' « %s »' % d['designation'] if d['designation'] else ''
     valeurs = ' : %s' % ', '.join(d['valeurs']) if d['valeurs'] else ''
-    cible = {'onglet': 'materiel-electrique', 'champ': '', 'produit_id': d['produit_id']}
+    champ = _cle_du_panneau(d['valeurs']) if role == 'module' else ''  # ACAL700 — la première de la fiche
+    cible = {'onglet': 'materiel-electrique', 'champ': champ, 'produit_id': d['produit_id']}
     if d['designation']:
         cible['produit_nom'] = d['designation']
     etape, gravite, nombre = ('electrique', d['gravite'], d['nombre']) if d['nombre'] else ('resultats', 'info', 1)
@@ -420,6 +436,7 @@ def _vers_la_fiche(lignes, materiel):
     le catalogue."""
     produits, noms = materiel.get('produits') or {}, materiel.get('designations') or {}
     for ligne in lignes:
+        cle = ligne.pop('cle_de_fiche', '')
         role = _ROLE_DE_LA_FICHE.get(ligne['code'])
         if 'produit_id' in ligne['cible']:  # R42-11 (rejeu 7) — le produit sans fiche, déjà le sien
             continue
@@ -428,6 +445,8 @@ def _vers_la_fiche(lignes, materiel):
         if not produit or (nomme and nomme.group(1) != noms.get(role)):
             continue
         ligne['cible']['produit_id'] = produit
+        if cle:  # ACAL700 — la valeur sur laquelle la fiche du produit s'ouvre
+            ligne['cible']['champ'] = cle
         if noms.get(role):
             ligne['cible']['produit_nom'] = noms[role]
 

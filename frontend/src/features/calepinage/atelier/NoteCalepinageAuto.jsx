@@ -2,6 +2,7 @@
 // sa règle d'affichage. Aucun état, aucun hook.
 import { documentPorteUnePose } from '@roofpro/documentPose' // Lot 66 — même règle que l’outil
 import { contourExploitable } from '../../crm/workspace/traceToit'
+import { fermetureAtelier } from '../conflitEcriture'
 import { contourUtilisableDuLead } from './contexteAtelier.js'
 
 export default function NoteCalepinageAuto({ estCalepinage, estLead, contexte, lead, toitClientPresent, builderApi, chipClass }) {
@@ -43,8 +44,9 @@ export default function NoteCalepinageAuto({ estCalepinage, estLead, contexte, l
   // CLIENT et lui seul : il n'est proposé que si ce contour-là existe encore. Sans ce
   // garde-fou la branche `layoutPoseAutomatiquement` pourrait afficher un bouton
   // inerte (layout estampillé, mais tracé du lead effacé depuis).
+  // FERMETURE — atelier fermé (la variante, elle, dessine encore) : la note informe, le geste d'écriture disparaît.
   const recommencerDisponible = estCalepinage
-    ? contourExploitable(contexte?.geometrie?.contour_client)
+    ? !['sans_droit', 'archive', 'revisable', 'fige'].includes(fermetureAtelier(contexte).etat) && contourExploitable(contexte?.geometrie?.contour_client)
     : (estLead && toitClientPresent && contourUtilisableDuLead(lead))
 
   return (

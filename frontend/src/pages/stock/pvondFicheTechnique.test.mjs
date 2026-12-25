@@ -342,6 +342,7 @@ test('champsFichePourType(panneau) garde puissance, électrique complet et dimen
     degradation_annuelle_pct: null, degradation_annee1_pct: null,
     garantie_pct_a_10_ans: null, garantie_pct_a_25_ans: null,
     rendement_par_irradiance: null,
+    techno_cellule: '', // ACAL700 — CharField non nul : vide = ''
   })
 })
 
@@ -458,7 +459,7 @@ test('groupeFicheAffichage(module/batterie) : leurs propres blocs', () => {
     'noct_c', 'bifacialite_pct', 'tolerance_pmax_min_pct',
     'tolerance_pmax_max_pct', 'cellules_serie', 'temp_coeff_isc_pct_c', // ACAL663
     'degradation_annuelle_pct', 'degradation_annee1_pct', 'garantie_pct_a_10_ans', 'garantie_pct_a_25_ans', // ASTK265
-    'rendement_par_irradiance'])
+    'techno_cellule', 'rendement_par_irradiance'])
 
   const bat = groupeFicheAffichage({ type_fiche: 'batterie', bat_v_nominal: '51.2' })
   assert.equal(bat.titre, 'Batterie')

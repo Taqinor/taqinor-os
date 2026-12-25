@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Button } from '../../../ui'
 import { amenerDansLaVue } from '../atelier/ouvrirChamp'
-import { RAISON_LECTURE_SEULE, RAISON_SANS_DROIT_MODIFIER } from '../conflitEcriture'
+import { SORTIES_FERMETURE, fermetureAtelier } from '../conflitEcriture'
 
 /* R105-7 — ce que l'écran des saisies électriques dit d'une écriture : faite, sans objet, ou en attente d'un choix parce
    que les mêmes réglages ont changé ailleurs. */
@@ -11,11 +11,11 @@ const lisible = (valeur) => (String(valeur ?? '').trim() === '' ? 'vide' : Strin
 /* Pourquoi les réglages ne se modifient pas, et le geste qui rouvre l'écriture. La raison est celle du serveur ; un compte
    sans droit n'a pas « Réviser », il ne lui est donc pas proposé. */
 function raisonEtGeste(contexte) {
-  const servie = (contexte?.raison_lecture_seule ?? '').trim()
-  if (contexte?.permissions?.peut_modifier === false) return [servie || RAISON_SANS_DROIT_MODIFIER, 'Demandez la modification à un compte commercial ou direction.']
-  if (servie) return [servie, 'Pour changer ces réglages, utilisez « Réviser (nouvelle version) » : une nouvelle version du devis rouvre l’écriture.']
-  if (contexte?.variante) return ['Vous êtes sur une variante du calepinage.', 'Ses réglages électriques se modifient depuis le calepinage principal.']
-  return [RAISON_LECTURE_SEULE, '']
+  const { etat, raison } = fermetureAtelier(contexte)
+  if (etat === 'sans_droit') return [raison, 'Demandez la modification à un compte commercial ou direction.']
+  if (etat === 'variante') return [raison, 'Ses réglages électriques se modifient depuis le calepinage principal.']
+  if (etat === 'revisable') return [raison, 'Pour changer ces réglages, utilisez « Réviser (nouvelle version) » : une nouvelle version du devis rouvre l’écriture.']
+  return [raison, SORTIES_FERMETURE[etat] ?? ''] // archivé : « Restaurer le dossier » ; gel sans révision : la raison seule
 }
 
 /** Lot 69 — l'étape Électrique en lecture seule : dit une fois, en haut, pourquoi ses champs sont fermés et quoi faire. */
@@ -117,4 +117,16 @@ export function AlerteEcriture({ as = 'p', signal, children, ...reste }) {
   }, [cle])
   const Balise = as
   return <Balise ref={boite} tabIndex={-1} role="alert" {...reste}>{children}</Balise>
+}
+
+export const PAS_A_JOUR = 'Pas à jour : la dernière lecture a échoué. Ce qui est affiché date de la lecture précédente.'
+
+/** Une lecture en échec, avec le geste qui la relance : `texte` dit l'échec, ou que le contenu gardé n'est pas à jour. */
+export function AvisRelecture({ texte = PAS_A_JOUR, testid, onReessayer }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-destructive/40 p-3 text-sm">
+      <p data-testid={testid}>{texte}</p>
+      <Button type="button" size="sm" variant="outline" onClick={onReessayer}>Réessayer</Button>
+    </div>
+  )
 }

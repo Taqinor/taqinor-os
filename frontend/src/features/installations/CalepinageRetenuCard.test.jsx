@@ -51,7 +51,7 @@ describe('CalepinageRetenuCard (CAL213)', () => {
   it('affiche le kWc, le nombre de modules et les deux liens', () => {
     render(wrap(<CalepinageRetenuCard calepinage={CALEPINAGE} />))
     expect(screen.getByText('Calepinage retenu')).toBeInTheDocument()
-    expect(screen.getByText('8.64 kWc')).toBeInTheDocument()
+    expect(screen.getByText('8,64 kWc')).toBeInTheDocument()
     expect(screen.getByText('12 modules')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Voir le calepinage' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Plan de pose 3D' })).toBeInTheDocument()
@@ -93,10 +93,15 @@ describe('CalepinageRetenuCard (CAL213)', () => {
       dessin_kwc: 8.52, ecart_kwc: 1.92,
     }}
     />))
-    expect(screen.getByText('6.6 kWc')).toBeInTheDocument()
+    expect(screen.getByText('6,60 kWc')).toBeInTheDocument()
     expect(screen.getByText(/vendus/)).toBeInTheDocument()
-    expect(screen.getByText(/dessin : 8\.52 kWc/)).toHaveTextContent('écart +1.92 kWc')
-    expect(screen.queryByText('8.52 kWc')).not.toBeInTheDocument()
+    expect(screen.getByText(/dessin : 8,52 kWc/)).toHaveTextContent('écart +1,92 kWc')
+    expect(screen.queryByText('8,52 kWc')).not.toBeInTheDocument()
+  })
+
+  it('UN-CHIFFRE-FORMAT — kWc à deux décimales avec virgule : « 7,10 kWc », jamais « 7.1 kWc »', () => {
+    render(wrap(<CalepinageRetenuCard calepinage={{ ...CALEPINAGE, kwc: 7.1 }} />))
+    expect(screen.getByText('7,10 kWc')).toBeInTheDocument()
   })
 
   it('ACAL274 : sans kWc vendu, aucune mention vendus ni dessin', () => {

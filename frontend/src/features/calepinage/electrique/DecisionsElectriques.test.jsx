@@ -14,7 +14,7 @@ vi.mock('../../../api/calepinageApi', () => {
   const lecture = vi.fn()
   const ecriture = vi.fn()
   const evaluation = vi.fn()
-  return { default: { calepinages: { entreeElectrique: lecture, enregistrerEntreeElectrique: ecriture, evaluerElectrique: evaluation } } }
+  return { default: { calepinages: { entreeElectrique: lecture, enregistrerEntreeElectrique: ecriture, evaluerElectrique: evaluation, resultat: vi.fn() } } }
 })
 
 vi.mock('../../../lib/toast', async (original) => ({ ...(await original()), toastSuccess: vi.fn() }))
@@ -22,8 +22,12 @@ vi.mock('../../../lib/toast', async (original) => ({ ...(await original()), toas
 import calepinageApi from '../../../api/calepinageApi'
 import { toastSuccess } from '../../../lib/toast'
 import DecisionsElectriques from './DecisionsElectriques'
+import VerdictElectrique from './VerdictElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
+import { motifFermeture } from '../conflitEcriture'
+
+vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 
 const EXEMPLE = exempleContrat('calepinage', 'calepinage_entree_electrique')
 const VIDE = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_vide')
@@ -385,6 +389,113 @@ describe('DecisionsElectriques (ACAL154)', () => {
   })
 })
 
+describe('DecisionsElectriques — relecture en échec (ELEC-GARDE)', () => {
+  const lecture = () => calepinageApi.calepinages.entreeElectrique
+  const LUE = { data: { ...EXEMPLE, entree: { ...VIDE.entree, protections: { ecartes: [{ repere: 'DDR1', motif: 'Déjà posé' }], ajouts: [] } } } }
+  const panne = (status) => Object.assign(new Error('panne'), status ? { response: { status, data: {} } } : {})
+  const relireEnEchec = async (erreur) => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    lecture().mockResolvedValueOnce(LUE).mockRejectedValueOnce(erreur).mockResolvedValue(LUE)
+    rendre()
+    await userEvent.click(await screen.findByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(lecture()).toHaveBeenCalledTimes(2))
+  }
+
+  it.each([['réseau', undefined], ['500', 500]])('%s : le contenu reste, « pas à jour » une fois, « Réessayer » relit', async (_, status) => {
+    await relireEnEchec(panne(status))
+    expect(await screen.findByTestId('acal154-pas-a-jour')).toHaveTextContent('Pas à jour')
+    expect(screen.getAllByText(/Pas à jour/)).toHaveLength(1)
+    expect(champ('ecarte-0-motif')).toHaveValue('Déjà posé')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('acal154-pas-a-jour')).toBeNull())
+    expect(lecture()).toHaveBeenCalledTimes(3)
+    expect(champ('ecarte-0-motif')).toHaveValue('Déjà posé')
+  })
+
+  it.each([403, 404])('%s : pas « pas à jour », l’échec seul comme avant', async (status) => {
+    await relireEnEchec(panne(status))
+    expect(await screen.findByTestId('acal154-erreur')).toBeInTheDocument()
+    expect(screen.queryByTestId('acal154-formulaire')).toBeNull()
+    expect(screen.queryByTestId('acal154-pas-a-jour')).toBeNull()
+    expect(screen.getByTestId('acal154-erreur')).not.toHaveTextContent('saisie')
+  })
+
+  it('première lecture en échec : dite en clair avec « Réessayer », qui relit', async () => {
+    lecture().mockRejectedValueOnce(panne()).mockResolvedValue(LUE)
+    rendre()
+    expect(await screen.findByTestId('acal154-erreur')).toHaveTextContent('Décisions électriques indisponibles.')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('acal154-formulaire')).toBeInTheDocument()
+    expect(screen.queryByTestId('acal154-erreur')).toBeNull()
+  })
+})
+
+describe('DecisionsElectriques — « Réessayer » garde la saisie (ELEC-GARDE)', () => {
+  // Un enregistrement réussi dont la relecture échoue : l'écran est « pas à jour ».
+  const perimer = async () => {
+    const serveur = serveurEntree(calepinageApi.calepinages, EXEMPLE, VIDE.entree)
+    rendre()
+    await screen.findByTestId('acal154-formulaire')
+    await userEvent.type(champ('point_mesure_prise'), 'Piquet nord')
+    calepinageApi.calepinages.entreeElectrique.mockImplementationOnce(async () => { throw new Error('réseau') })
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await screen.findByTestId('acal154-pas-a-jour')
+    await userEvent.click(screen.getByTestId('acal154-ajouter-ecarte'))
+    await userEvent.type(champ('ecarte-0-repere'), 'PAC9')
+    await userEvent.type(champ('ecarte-0-motif'), 'Liaison courte')
+    return serveur
+  }
+  const reessayer = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('acal154-pas-a-jour')).toBeNull())
+  }
+
+  it('la saisie tapée après l’échec reste, les champs non touchés prennent les valeurs relues', async () => {
+    const { etat, ecrireAilleurs } = await perimer()
+    ecrireAilleurs({ terre: { ...etat.entree.terre, point_mesure_prise: 'Piquet sud' } })
+    await reessayer()
+    expect(champ('ecarte-0-repere')).toHaveValue('PAC9')
+    expect(champ('ecarte-0-motif')).toHaveValue('Liaison courte')
+    expect(champ('point_mesure_prise')).toHaveValue('Piquet sud')
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(etat.entree.protections?.ecartes).toEqual([{ repere: 'PAC9', motif: 'Liaison courte' }]))
+    expect(etat.entree.terre.point_mesure_prise).toBe('Piquet sud')
+    expect(screen.queryByTestId('acal153-conflit')).toBeNull()
+  })
+
+  it('le même réglage changé ailleurs : la saisie reste, l’enregistrement demande de trancher', async () => {
+    const { etat, ecrireAilleurs } = await perimer()
+    const ailleurs = { ecartes: [{ repere: 'DDR1', motif: 'Déjà posé' }], ajouts: [] }
+    ecrireAilleurs({ protections: ailleurs })
+    await reessayer()
+    expect(champ('ecarte-0-repere')).toHaveValue('PAC9')
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    expect(await screen.findByTestId('acal153-conflit')).toBeInTheDocument()
+    expect(etat.entree.protections).toEqual(ailleurs)
+  })
+
+  it.each([403, 404])('%s au « Réessayer » : la saisie non enregistrée est dite, jamais perdue en silence', async (status) => {
+    await perimer()
+    calepinageApi.calepinages.entreeElectrique.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('refus'), { response: { status, data: {} } })
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('acal154-erreur')).toHaveTextContent(
+      'Décisions électriques indisponibles. L’accès n’est plus possible : votre saisie en cours n’a pas été enregistrée.')
+    expect(screen.queryByTestId('acal154-formulaire')).toBeNull()
+  })
+
+  it('un champ enregistré puis retouché après l’échec n’est pas pris pour un conflit', async () => {
+    const { etat } = await perimer()
+    await userEvent.type(champ('point_mesure_prise'), ' bis')
+    await reessayer()
+    expect(champ('point_mesure_prise')).toHaveValue('Piquet nord bis')
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(etat.entree.terre.point_mesure_prise).toBe('Piquet nord bis'))
+    expect(screen.queryByTestId('acal153-conflit')).toBeNull()
+  })
+})
+
 describe('DecisionsElectriques — deux onglets (lot 69)', () => {
   it('protections changées ailleurs : la décision de l’autre onglet n’est pas effacée en silence', async () => {
     const { etat, ecrireAilleurs } = serveurEntree(calepinageApi.calepinages, EXEMPLE, VIDE.entree)
@@ -401,11 +512,24 @@ describe('DecisionsElectriques — deux onglets (lot 69)', () => {
 
 it('lecture seule (lot 69) : ni champ, ni ajout, ni retrait ; les décisions restent lisibles', async () => {
   servir({ ...VIDE.entree, protections: { ecartes: [{ repere: 'DDR1', motif: 'Déjà posé' }], ajouts: [] } })
-  render(<MemoryRouter><DecisionsElectriques calepinageId={5} lectureSeule /></MemoryRouter>)
+  render(<MemoryRouter><DecisionsElectriques calepinageId={5} lectureSeule fermeture={{ etat: 'revisable', raison: 'Devis accepté.' }} /></MemoryRouter>)
   const formulaire = await screen.findByTestId('acal154-formulaire')
   await waitFor(() => expect(champ('ecarte-0-repere')).toHaveValue('DDR1'))
   expect(champsOuverts(formulaire)).toEqual([])
+  expect(screen.getByTestId('acal154-enregistrer')).toHaveAttribute('title', motifFermeture({ etat: 'revisable', raison: 'Devis accepté.' }))
   for (const bouton of ['acal154-ajouter-ecarte', 'acal154-ajouter-ajout', 'acal154-ajouter-groupe']) {
     expect(screen.getByTestId(bouton)).toBeDisabled()
   }
+})
+
+it('FERMETURE — Verdict électrique, atelier fermé : « Passer outre » est fermé et dit pourquoi', async () => {
+  const resultat = exempleContrat('calepinage', 'calepinage_resultat')
+  resultat.electrique = { ...resultat.electrique, verdicts: [{ code: 'ratio_dc_ac', libelle: 'Ratio DC/AC', conforme: false, bloquant: false }] }
+  resultat.derogations = []
+  calepinageApi.calepinages.resultat.mockResolvedValue({ data: resultat })
+  calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { publication: null, manquantes: [] } })
+  render(<MemoryRouter><VerdictElectrique calepinageId={5} lectureSeule fermeture={{ etat: 'revisable', raison: 'Devis accepté.' }} /></MemoryRouter>)
+  const geste = await screen.findByTestId('acal284-passer-outre-ratio_dc_ac')
+  expect(geste).toBeDisabled()
+  expect(geste).toHaveAttribute('title', motifFermeture({ etat: 'revisable', raison: 'Devis accepté.' }))
 })

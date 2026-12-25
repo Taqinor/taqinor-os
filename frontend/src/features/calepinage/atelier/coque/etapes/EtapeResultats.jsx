@@ -28,6 +28,7 @@ import TuilesResultat from '../../../production/TuilesResultat'
 import { memeTaille, phraseTailles, tailleDifferente } from '@roofpro/tailleConception' // T4-X9 — LE prédicat de taille de l'atelier
 import { messageResultatIndisponible } from '../../../delaiReseau'
 import { estAtelierPompage } from '../../contexteAtelier'
+import { fermetureAtelier } from '../../../conflitEcriture'
 import EtatEcranAtelier from '../../EtatEcranAtelier'
 import OutilPosePompage from '../../../commun/OutilPosePompage'
 import { useModeExpert } from '../../modeExpert'
@@ -60,13 +61,13 @@ import { donneesALEcran, sansKwcServi, usePoseVivante } from './panneaux/constru
 
 /** ACAL396 — le diagramme ET l'édition d'un poste ; chaque poste enregistré remonte le
     diagramme (nouvelle `key`) qui relit `GET resultat/` : le bandeau « périmée » apparaît. */
-function PertesAvance({ calepinageId, lectureSeule, onEnregistre, sourcesOuvertes, onSources }) {
+function PertesAvance({ calepinageId, lectureSeule, fermeture, onEnregistre, sourcesOuvertes, onSources }) {
   const [relecture, setRelecture] = useState(0)
   return (
     <div data-testid="cal-pertes-unifie" className="flex flex-col gap-4">
       <DiagrammePertes key={relecture} calepinageId={calepinageId}
         sourcesOuvertes={sourcesOuvertes} onSources={onSources} />
-      <PanneauPertes calepinageId={calepinageId} lectureSeule={lectureSeule}
+      <PanneauPertes calepinageId={calepinageId} lectureSeule={lectureSeule} fermeture={fermeture}
         onEnregistre={() => { setRelecture((n) => n + 1); onEnregistre?.() }} />
     </div>
   )
@@ -753,7 +754,7 @@ export default function EtapeResultats({
         <OutilPosePompage contexte={contexteAtelier}
           phrase={`Lead de pompage : l’atelier pose les panneaux, sans économies ni énergie du réseau.${taille}`} />
         {!expert && <EntreeVersions calepinageId={id} />}
-        <PiedEtape><PiedResultats production={null} action={action} /></PiedEtape>
+        <PiedEtape><PiedResultats production={null} action={action} calepinageId={id} /></PiedEtape>
       </div>
     )
   }
@@ -802,7 +803,7 @@ export default function EtapeResultats({
         <summary className="cursor-pointer font-medium">Détail des pertes et réglages</summary>
         {ouvert && (
           <div className="mt-3 flex flex-col gap-4">
-            <PertesAvance calepinageId={id} lectureSeule={lectureSeule} onEnregistre={refetch}
+            <PertesAvance calepinageId={id} lectureSeule={lectureSeule} fermeture={fermetureAtelier(contexteAtelier)} onEnregistre={refetch}
               sourcesOuvertes={sourcesOuvertes} onSources={setSourcesOuvertes} />
           </div>
         )}
@@ -897,7 +898,7 @@ export default function EtapeResultats({
           ACAL868 (R13) — posé au PIED du cadre (`<PiedEtape>`), hors du défilement, comme Toit, Panneaux et Électrique ;
           hors coque, rendu sur place. */}
       <PiedEtape>
-        <PiedResultats production={complet ? data?.production : null} action={action}
+        <PiedResultats production={complet ? data?.production : null} action={action} calepinageId={id}
           pastilles={complet && !expert ? lignesPertes(data?.cascade).map(([, , court]) => court) : []}
           onVoirSources={complet && !expert ? voirSources : null} />
       </PiedEtape>

@@ -290,6 +290,27 @@
         "offres_tailles": "le MÊME objet que la clé publique ci-dessus (mêmes clés, mêmes natures)",
         "editable": true,
         "raison_non_editable": "présent SEULEMENT quand `editable` est faux — ex. « devis non résidentiel »"
+      },
+      "carte_sans_prix": {
+        "regle": "`prix_indisponible` (chaîne, FACULTATIVE) — présent SEULEMENT dans cette lecture vendeur, sur une carte `sans` / `avec` dont le devis REFUSERAIT la taille (quantité de panneaux saisie à la main, remplacement d'un matériel au prix négocié, taille que plusieurs villas ne portent pas, taille dont le calcul a échoué : la carte se réduit alors à sa taille, à la phrase et à la banque réglée, sans matériel). La carte ne porte alors NI `prix_ttc`, NI `prix_par_kwc_ttc`, NI `payback_annees`, NI `economies_cumulees_25_ans_mad` ; la phrase est celle que rend « Appliquer ». La clé publique ne la porte JAMAIS : la page du client dit « Prix communiqué par votre conseiller ».",
+        "exemple": {
+          "nb_panneaux": 20,
+          "puissance_kwc": 11.0,
+          "prix_indisponible": "La quantité de la ligne « Panneau 550 W » a été saisie à la main : elle ne suit pas une taille de 20 panneaux. Corrigez cette quantité sur le devis, ou revenez à une taille qui la respecte."
+        }
+      },
+      "taille_d_avant": {
+        "regle": "`a_recalculer` (objet, FACULTATIF) — présent SEULEMENT dans cette lecture vendeur, sur une taille d'un devis ENVOYÉ dont le prix date d'avant la mise en service du calcul sur les lignes du devis. La carte garde le prix que le client a reçu ; « Appliquer » est refusé avec `raison`. Le geste qui recalcule est l'écriture de la configuration ci-dessous, avec `config` telle quelle (les entrées enregistrées, matériel substitué compris) : la clé disparaît, et la carte porte au centime le total que le devis aura. Jamais sur un devis accepté ou signé, jamais dans la clé publique.",
+        "exemple": {
+          "raison": "Cette taille a été calculée avant le changement du calcul des prix : le devis n'aurait pas le prix affiché. Recalculez la taille pour l'appliquer.",
+          "config": {
+            "nb_panneaux": 16,
+            "batterie_nb_modules": 2,
+            "equipements": {
+              "batterie": 205
+            }
+          }
+        }
       }
     },
     "ecriture_config": {
@@ -325,6 +346,28 @@
         "Les deux autres tailles sont bit-à-bit inchangées, y compris leur marqueur `ajuste`."
       ],
       "reponse": "le MÊME objet que la lecture, la taille régénérée re-dérivée"
+    },
+    "application": {
+      "endpoint": "POST /api/django/ventes/devis/<int:pk>/offres-tailles/appliquer/",
+      "permission": "écriture devis (même piège VX199)",
+      "corps": {"cle": "recommande"},
+      "regles": [
+        "Recompose les LIGNES du devis sur la configuration réglée de « Recommandé » : le total du devis devient, au centime, le prix que la carte affichait.",
+        "Un refus est un 409 `{detail, revision_possible}` : rien n'est écrit. Une taille qui porte `a_recalculer` est toujours refusée, avec la même phrase.",
+        "`applique.avertissements` (liste de phrases, souvent vide) : ce que l'application a changé ou GARDÉ sur le devis et que le vendeur doit savoir. L'écran les affiche telles quelles."
+      ],
+      "reponse": "le MÊME objet que la lecture, plus `applique` et `updated_at`",
+      "exemple_applique": {
+        "panneaux_avant": 12,
+        "panneaux": 16,
+        "batterie_modules": null,
+        "substitutions": {},
+        "lignes_modifiees": 6,
+        "lignes_ajoutees": 0,
+        "avertissements": [
+          "Matériel adapté à 16 panneaux : « Onduleur réseau 10 kW » remplace « Onduleur réseau 8 kW », au prix catalogue du jour."
+        ]
+      }
     }
   }
 }

@@ -8,7 +8,7 @@
  */
 import { aggregateAreas, areaLabel, type AreaResult } from '../../lib/roofAreas';
 import { annualSavingsMad } from '../../lib/estimatorBrainV2';
-import { fmt, fmtMad, esc } from './dom';
+import { fmt, fmtKwc, fmtMad, esc } from './dom';
 import { type Ctx } from './context';
 import { signalerPanActif } from './structurePose'; // ACAL1523 — les rubriques « Structure et pose » relisent le pan
 import { type AreaRecord, type GabaritZone } from './types';
@@ -20,7 +20,7 @@ import { type Obstacle } from '../../lib/obstacles';
 import { pivoterSite } from './siteRotation'; // ACAL514
 import { hasManualEdits } from '../../lib/layoutVariability'; // D-ACAL-250 — la même règle « à la main » que prefill.ts
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
-import { peindreTotalProduction, phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
+import { mentionNonEnregistre, peindreNonEnregistre, peindreTotalProduction, phraseTaillesDuChiffrage, texteKwcZone, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
 import { kwcDuSite, peindrePhraseTailles } from './tailleConception'; // T4-X9-007, R26-5
 import { poseAfficheeDuPan } from './poseEnregistree'; // T4-X2-010
 import { garderPoseProposee, poseSeulementProposee } from './besoinDuPanVu'; // ACAL2167
@@ -622,7 +622,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // W97 §2 — 2 décimales : la somme des zones affichées == le total affiché (cf. optimizer.ts).
     const kwcTotal = poses.some((p) => p.module) ? (poses.some((p) => p.kwc == null) ? null
       : poses.reduce((s, p) => s + (p.kwc as number), 0)) : total.kwc;
-    if (areasTotalKwcEl) areasTotalKwcEl.textContent = kwcTotal == null ? '—' : `${kwcTotal.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`;
+    if (areasTotalKwcEl) areasTotalKwcEl.textContent = kwcTotal == null ? '—' : texteKwcZone(kwcTotal, ctx.opts?.chiffrage !== undefined); peindreNonEnregistre(ctx);
     if (areasTotalProdEl) peindreTotalProduction(areasTotalProdEl, texteTotalProduction(total.annualKwh, kwcTotal, ctx.opts?.chiffrage !== undefined, ctx.opts?.chiffrage, partRaccordeeTotale(ctx.affectationColoration, total.panels))); // ACAL1418 — la production servie, comme la carte ; lot 11 — raccordés seuls
     if (ctx.opts?.chiffrage !== undefined) peindrePhraseTailles(areasTotalProdEl?.closest('dl'), 'rp9-areas-tailles', phraseTaillesDuChiffrage(ctx.opts?.chiffrage, kwcDuSite(kwcTotal, ctx.surfacesPose))); // T4-X9-007 — UNE fois, sous le Total ; R26-5 — TOTAL du site (pans + surfaces de pose) contre la conception
     if (areasTotalSavingsEl) areasTotalSavingsEl.textContent = economieAffichee(ctx, 'total', total.savingsHigh > 0 ? `${fmtMad(total.savingsLow)} – ${fmtMad(total.savingsHigh)}/an` : '—', kwcTotal); // ACAL994 ; T4-X9-003 — contrôlée au kWc posé
@@ -661,7 +661,8 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
         const active = a.id === activeAreaId;
         const panels = r ? fmt(r.panels) : '—';
         const kwcPan = r ? kwcDeLaPose(a, r).kwc : null; // Lot 22 — même calcul que le total du site, au module du pan
-        const kwc = r ? (kwcPan == null ? '—' : `${kwcPan.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`) : a.vertices.length >= 3 ? (panTourneAuNord(pansVivants.find((p) => p.id === a.id) ?? a) ? 'aucune pose (face au nord)' : 'non calculé') : 'à tracer';
+    const kwc = r ? (kwcPan == null ? '—' : texteKwcZone(kwcPan, ctx.opts?.chiffrage !== undefined))
+      : a.vertices.length >= 3 ? (panTourneAuNord(pansVivants.find((p) => p.id === a.id) ?? a) ? 'aucune pose (face au nord)' : 'non calculé') : 'à tracer';
         const rowClass = active
           ? 'border-brass-400 bg-brass-400/10'
           : 'border-white/10 bg-nuit-900/40';
@@ -683,7 +684,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           class="w-24 border border-white/15 bg-nuit-900/60 px-1.5 py-0.5 text-[11px] text-lune-soft focus:border-brass-400 focus:outline-none" />`;
         return `<li class="flex flex-wrap items-center gap-x-3 gap-y-1 border ${rowClass} p-3 text-sm" data-area-row="${a.id}">
           <span class="font-semibold text-white">${esc(areaLabel(i))}${etiquettePanExistant(a)}</span>
-          <span class="text-xs text-lune-faint">${propose ? `Aucune pose enregistrée · proposition de ${fmt(vivante?.panels ?? 0)} panneaux, non comptée` : `${panels} panneaux · ${kwc}`}${triParAcces && !(kwc === 'non calculé' && accesDe(a) == null) ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
+          <span class="text-xs text-lune-faint">${propose ? `Aucune pose enregistrée · proposition de ${fmt(vivante?.panels ?? 0)} panneaux, non comptée` : `${panels} panneaux · ${kwc}${r ? mentionNonEnregistre(ctx) : ''}`}${triParAcces && !(kwc === 'non calculé' && accesDe(a) == null) ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
           ${buildingInput}
           <span class="ml-auto flex items-center gap-2">${garderBtn}${boutonReporterReglages(a.id, areas.length)}${lockBtn}${viewBtn}${delBtn}</span>
         </li>`;
@@ -700,7 +701,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           .map((b, rang) => {
             const rows = ordre.filter((a) => (a.buildingId ?? null) === b.buildingId);
             const header = `<li class="border border-white/20 bg-nuit-900/60 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-lune-faint" data-building-header="${esc(b.buildingId ?? '')}">
-              ${esc(buildingLabel(b.buildingId, rang + 1))} — ${fmt(b.panels)} panneaux · ${b.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc
+              ${esc(buildingLabel(b.buildingId, rang + 1))} — ${fmt(b.panels)} panneaux · ${texteKwcZone(b.kwc, ctx.opts?.chiffrage !== undefined)}${mentionNonEnregistre(ctx)}
             </li>`;
             return header + rows.map((a) => rowHtml(a, indexOf.get(a.id) ?? 0)).join('');
           })
@@ -721,7 +722,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // est réellement posé (le module par défaut tant que rien n'est choisi, « plusieurs
     // modèles » dès que les pans divergent).
     syncModulePicker(stats.modules);
-    if (statsEl) statsEl.insertAdjacentHTML('beforeend', htmlTableSite(computeSiteStats(stats, ctx.surfacesPose, undefined, gardesDuSite()))); // CALX126 — totaux du site : pans de toit ET surfaces de pose, une ligne par surface, un total par bâtiment
+    if (statsEl) statsEl.insertAdjacentHTML('beforeend', htmlTableSite(computeSiteStats(stats, ctx.surfacesPose, undefined, gardesDuSite()), mentionNonEnregistre(ctx))); // CALX126 — totaux du site : pans de toit ET surfaces de pose, une ligne par surface, un total par bâtiment
   }
 
   /** Les pans démesurés déjà rangés tel quel (pan actif : ses sommets vivants) — conservés, jamais « refusés ». */
@@ -739,7 +740,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           <td class="px-1 py-1 text-white">${esc(p.label || p.id)}${etiquettePanExistant(ctx.areas.find((a) => a.id === p.id))}</td>
           ${multiBuilding ? `<td class="px-1 py-1 text-lune-faint">${esc(buildingLabel(p.buildingId, groupes.indexOf(p.buildingId) + 1))}</td>` : ''}
           <td class="px-1 py-1 text-right">${p.panels ? fmt(p.panels) : `0 <span class="text-lune-faint">(${esc(p.zeroReason)})</span>`}</td>
-          <td class="px-1 py-1 text-right">${p.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}</td>
+          <td class="px-1 py-1 text-right">${fmtKwc(p.kwc)}</td>
           <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.azimuthDeg)}</td>
           <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.pitchDeg)}</td>
           <td class="px-1 py-1 text-right">${celluleSurfaceDuPan(p.areaM2, gardes.has(p.id))}</td>

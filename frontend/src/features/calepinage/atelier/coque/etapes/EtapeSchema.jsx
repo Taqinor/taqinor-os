@@ -159,7 +159,7 @@ function Telechargements({ id, reference }) {
   )
 }
 
-export default function EtapeSchema({ calepinageId: id }) {
+export default function EtapeSchema({ calepinageId: id, lectureSeule = false }) {
   const [parametres, setParametres] = useSearchParams()
   const { data: schema, loading, error } = useResource((p) => calepinageApi.calepinages.schemaUnifilaire(p), id,
     { select: (r) => r?.data ?? null, errorMessage: 'Schéma unifilaire indisponible.' })
@@ -215,7 +215,7 @@ export default function EtapeSchema({ calepinageId: id }) {
         )}>
         {loading && <Spinner />}
         {!loading && error && <p role="alert" className="cel-refus">{error}</p>}
-        {!loading && !error && <MotifsSchema donnees={schema} onPoserPanneaux={allerAuxPanneaux} />}
+        {!loading && !error && <MotifsSchema donnees={schema} onPoserPanneaux={allerAuxPanneaux} ferme={lectureSeule} />}
       </PlancheSchema>
       <DansPanneau>
         {/* Lot 40 (fidélité Schéma, point 7) — les sections du panneau espacées de 18 px (`Schema.dc.html`) : le portail

@@ -214,6 +214,9 @@ describe('PanneauBatterie (CALX14)', () => {
     expect(within(liste).getByTestId('calx271-critere')).toHaveTextContent(autoconso.critere)
     const lignes = within(liste).getAllByTestId('calx271-candidate')
     expect(lignes).toHaveLength(autoconso.candidates.length)
+    // UN-CHIFFRE-FORMAT — un taux s'écrit en entier, comme dans l'étape Résultats.
+    expect(lignes[0].textContent.replace(/\s/g, ' ')).toContain(`${Math.round(autoconso.candidates[0].valeur * 100)} %`)
+    expect(liste.textContent).not.toMatch(/\d,\d+\s%/)
     // L'ORDRE est celui du serveur : la première ligne est son rang 1.
     expect(lignes[0]).toHaveTextContent(autoconso.candidates[0].libelle)
     expect(lignes[1]).toHaveTextContent(autoconso.candidates[1].libelle)

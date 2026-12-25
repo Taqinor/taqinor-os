@@ -23,6 +23,7 @@ import {
 } from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
 import { AlerteEcriture, AvisConflit, AvisLectureSeule } from './AvisSaisies'
+import { fermetureAtelier, motifFermeture } from '../conflitEcriture'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu, { EcartOnduleurDuDevis } from './DevisRetenu'
@@ -150,7 +151,7 @@ function ligneOnduleur(retenue, resultat, { aLaMain = false, phraseRefus = null,
 
 /* P100-07 — le nombre d'onduleurs se SAISIT (`nombre_onduleurs` de l'entrée, mise à jour partielle) ; rien n'est arrondi
    ni refusé ici (le serveur juge et nomme le champ) ; case vide = le calcul propose le nombre. */
-function NombreOnduleurs({ id, entree, lectureSeule, onApplique }) {
+function NombreOnduleurs({ id, entree, lectureSeule, motif, onApplique }) {
   const enregistre = String(entree?.entree?.nombre_onduleurs ?? '')
   // La frappe vaut pour l'entrée lue : une entrée relue reprend la parole.
   const [frappe, setFrappe] = useState(null)
@@ -181,9 +182,9 @@ function NombreOnduleurs({ id, entree, lectureSeule, onApplique }) {
       <label htmlFor="cel-nombre-onduleurs" className="cel-libelle">Nombre d’onduleurs de ce modèle</label>
       <div className="cel-nombre-ligne">
         <input id="cel-nombre-onduleurs" data-testid="cal-elec-nombre-onduleurs" type="number" step="any" inputMode="numeric"
-          value={texte} placeholder="Proposé par le calcul" disabled={lectureSeule || enCours}
+          value={texte} placeholder="Proposé par le calcul" disabled={lectureSeule || enCours} title={motif}
           onChange={(e) => { setRefus(null); setFrappe({ entree, texte: e.target.value }) }} />
-        <button type="submit" className="cel-lien" disabled={lectureSeule || enCours || texte === enregistre}>
+        <button type="submit" className="cel-lien" disabled={lectureSeule || enCours || texte === enregistre} title={motif}>
           Enregistrer
         </button>
       </div>
@@ -193,7 +194,7 @@ function NombreOnduleurs({ id, entree, lectureSeule, onApplique }) {
   )
 }
 
-export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat, lectureSeule, onApplique, perime = false, enRecalcul = false }) {
+export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat, lectureSeule, motif, onApplique, perime = false, enRecalcul = false }) {
   const [comparer, setComparer] = useState(false)
   const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(id, { relire: onApplique })
   const [refus, setRefus] = useState(null)
@@ -268,7 +269,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
           <path d="M6 9l6 6 6-6" />
         </svg>
         <select id="cel-onduleur-choix" value={courant?.produit_id ?? ''} onChange={choisir}
-          disabled={lectureSeule || enCours || candidats.length === 0}>
+          disabled={lectureSeule || enCours || candidats.length === 0} title={motif}>
           {/* F4 — jamais une liste vide muette : l'attente, l'échec et le catalogue vide se disent dans le sélecteur. */}
           {!courant && <option value="">{attenteCatalogue ? 'Chargement des onduleurs…'
             : candidats.length === 0 && entree ? 'Aucun onduleur au catalogue' : '— à désigner —'}</option>}
@@ -287,7 +288,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
       </div>
       <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
       {refus && <AlerteEcriture className="cel-refus">{refus}</AlerteEcriture>}
-      {entree && <NombreOnduleurs id={id} entree={entree} lectureSeule={lectureSeule} onApplique={onApplique} />}
+      {entree && <NombreOnduleurs id={id} entree={entree} lectureSeule={lectureSeule} motif={motif} onApplique={onApplique} />}
       {proposeServi && (
         <p role="status" data-testid="cal-elec-onduleur-propose" className="cel-devis-retenu">{`proposé par le calcul : ${proposeServi}`}</p>
       )}
@@ -335,7 +336,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
 /** Sur la carte : la pastille du haut, la légende des chaînes (seulement si le constructeur les
     colore), la barre d'actions du bas. */
 function CalquesCarte({
-  id, resultat, couleursDessinees, lectureSeule, nonEnregistre = false, onRaccorde, onModifier, builderApi = null,
+  id, resultat, couleursDessinees, lectureSeule, fermeture, nonEnregistre = false, onRaccorde, onModifier, builderApi = null,
   enregistreLe = null, nombreOnduleurs = 1, resultatAJour = true, atelier = {}, perime = false, sansPanneau = false,
   onAllerAuxPanneaux = null,
 }) {
@@ -385,7 +386,7 @@ function CalquesCarte({
           ))}
         </CarteFlottante>
       )}
-      <BarreRaccordement calepinageId={id} manuelles={manuelles} nonEnregistre={nonEnregistre} lectureSeule={lectureSeule}
+      <BarreRaccordement calepinageId={id} manuelles={manuelles} nonEnregistre={nonEnregistre} lectureSeule={lectureSeule} fermeture={fermeture}
         onRaccorde={onRaccorde} onModifier={onModifier} onduleur={onduleur} sansPanneau={sansPanneau}
         onAllerAuxPanneaux={onAllerAuxPanneaux} {...atelier} />
     </SurCarte>
@@ -520,10 +521,11 @@ export default function EtapeElectrique(props) {
     setCibleFocus((c) => ({ cle: OUVERTURE, n: (c?.n ?? 0) + 1 }))
     return true
   }
+  const fermeture = lectureSeule ? fermetureAtelier(propsDuRail.contexte) : null // FERMETURE — la raison de l'avis, sur les boutons
   // Lot 20 — un raccordement réussi depuis l'éditeur de chaîne ramène au verdict (réponse du geste), l'éditeur se ferme :
   // la barre (donc ses phrases « à revoir ») reste montée, le même nœud portant la carte dans les deux écrans.
   const calques = (
-    <CalquesCarte id={id} resultat={resultat} couleursDessinees={peutColorer} lectureSeule={lectureSeule} nonEnregistre={editeur && editeurModifie}
+    <CalquesCarte id={id} resultat={resultat} couleursDessinees={peutColorer} lectureSeule={lectureSeule} fermeture={fermeture} nonEnregistre={editeur && editeurModifie}
       onRaccorde={() => { setEditeur(false); setEditeurModifie(false); relire() }} onModifier={() => setEditeur(true)} builderApi={builderApi} enregistreLe={enregistreLe}
       nombreOnduleurs={entree?.entree?.nombre_onduleurs ?? 1} resultatAJour={resultatAJour} perime={masque}
       sansPanneau={sansPanneau} onAllerAuxPanneaux={allerAuxPanneaux}
@@ -545,14 +547,14 @@ export default function EtapeElectrique(props) {
     return (
       <div data-testid="cal-etape-electrique-ecran" className="cel-ecran">
         {calques}
-        {lectureSeule && <AvisLectureSeule contexte={propsDuRail.contexte} />}
+        {lectureSeule && !propsDuRail.raisonDite && <AvisLectureSeule contexte={propsDuRail.contexte} />}
         <button type="button" className="cel-retour" onClick={() => { setEditeur(false); relire() }}>
           <Icone nom="retour" taille={18} epaisseur={2} />
           Raccordement
         </button>
         {/* S3 — « Raccorder automatiquement » (barre ci-dessus) efface l'affectation manuelle et fait `relire` : sans
             cette clé, l'éditeur gardait SA copie du résultat (anciennes chaînes, ancien verdict) jusqu'au rechargement. */}
-        <AffectationChaines key={relecture} calepinageId={id} lectureSeule={lectureSeule} onModifie={setEditeurModifie} onEnregistre={apresSaisie} />
+        <AffectationChaines key={relecture} calepinageId={id} lectureSeule={lectureSeule} fermeture={fermeture} onModifie={setEditeurModifie} onEnregistre={apresSaisie} />
       </div>
     )
   }
@@ -560,7 +562,7 @@ export default function EtapeElectrique(props) {
   return (
     <div data-testid="cal-etape-electrique-ecran" className="cel-ecran" ref={ecranRef}>
       {calques}
-      {lectureSeule && <AvisLectureSeule contexte={propsDuRail.contexte} />}
+      {lectureSeule && !propsDuRail.raisonDite && <AvisLectureSeule contexte={propsDuRail.contexte} />}
       {perime && (
         <section className="cel-schema" style={{ order: 0 }} data-testid="cal-elec-pose-changee" role="status">
           <span className="cel-schema-texte">
@@ -572,7 +574,8 @@ export default function EtapeElectrique(props) {
             )}
           </span>
           {/* Lot 22 (critique 13282cc30) — le geste ENREGISTRE la pose (`enregistrerAvant`) avant de relire : il le dit. */}
-          <button type="button" className="cel-bouton-contour" disabled={lectureSeule || recalcul.enCours} onClick={recalculer}>
+          <button type="button" className="cel-bouton-contour" disabled={lectureSeule || recalcul.enCours} onClick={recalculer}
+            title={lectureSeule ? motifFermeture(fermeture) : undefined}>
             Enregistrer la pose et recalculer
           </button>
         </section>
@@ -595,7 +598,7 @@ export default function EtapeElectrique(props) {
           surRegler={reglerIci} />
       )}
       <CarteOnduleur id={id} entree={entree} entreeEtat={{ enCours: entreeEnCours, erreur: entreeErreur, lueA: entreeLueA, relire: relireEntree }} configs={configs} resultat={resultat} lectureSeule={lectureSeule}
-        onApplique={relire} perime={masque} enRecalcul={enRecalcul} />
+        onApplique={relire} perime={masque} enRecalcul={enRecalcul} motif={lectureSeule ? motifFermeture(fermeture) : undefined} />
       <section className="cel-schema" data-testid="cal-elec-schema-voir">
         <span className="cel-schema-picto" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="1.8"

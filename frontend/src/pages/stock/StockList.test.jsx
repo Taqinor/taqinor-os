@@ -454,6 +454,50 @@ describe('R42-11 — `/stock?produit=<id>` (lien « Compléter la fiche … » d
   })
 })
 
+describe('ACAL700 — `/stock?produit=<id>&champ=<clé servie>` : la fiche s’ouvre SUR la valeur qui manque', () => {
+  const ouvrir = (champ) => {
+    http.get.mockImplementation(async (url) => ({
+      data: /fiche/.test(url) ? [{ id: 5, type_fiche: 'module' }] : [],
+    }))
+    renderPage({}, `/stock?produit=1&champ=${champ}`)
+  }
+  // Les clés `fiche_module.*` qu'une étape de la cascade peut servir comme manquante (`services/etapes/*.py`).
+  it.each([
+    ['vmp_v', 'pf-ft-vmp'],
+    ['temp_coeff_pmax_pct_c', 'pf-ft-tcpmax'],
+    ['noct_c', 'pf-ft-noct'],
+    ['bifacialite_pct', 'pf-ft-bifa'],
+    ['tolerance_pmax_min_pct', 'pf-ft-tolmin'],
+    ['tolerance_pmax_max_pct', 'pf-ft-tolmax'],
+    ['techno_cellule', 'pf-ft-techno_cellule'],
+    // Les clés d'une ligne `fiche_panneau` du parcours (`parcours_guide._ORDRE_FICHE_PANNEAU`).
+    ['pmax_wc', 'pf-ft-pmax'],
+    ['voc_v', 'pf-ft-voc'],
+    ['isc_a', 'pf-ft-isc'],
+    ['imp_a', 'pf-ft-imp'],
+    ['temp_coeff_voc_pct_c', 'pf-ft-tcvoc'],
+  ])('%s : le focus est sur son champ, défilé à l’écran, pas sur « Nom »', async (champ, id) => {
+    const defile = vi.fn()
+    Element.prototype.scrollIntoView = defile
+    ouvrir(champ)
+    await waitFor(() => expect(document.activeElement?.id).toBe(id))
+    expect(defile.mock.contexts).toContain(document.getElementById(id))
+  })
+
+  it('rendement_par_irradiance (une courbe, sans champ unique) : le focus est dans son éditeur', async () => {
+    ouvrir('rendement_par_irradiance')
+    await waitFor(() => expect(screen.getByTestId('pf-courbe-rendement_par_irradiance'))
+      .toContainElement(document.activeElement))
+  })
+
+  it('un champ inconnu : la fiche s’ouvre comme avant, sur « Nom »', async () => {
+    ouvrir('champ_inconnu')
+    expect(await screen.findByRole('dialog', { name: 'Éditer — Panneau 550 Wc' })).toBeInTheDocument()
+    await screen.findByLabelText('Puissance crête (Wc)')
+    expect(document.activeElement?.id).toBe('pf-nom')
+  })
+})
+
 describe('ADRG106 — « Supprimer » du catalogue suit `stock_supprimer`', () => {
   const menuDeLigne = async () => {
     const grid = await screen.findByRole('grid')

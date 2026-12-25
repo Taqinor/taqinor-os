@@ -761,6 +761,7 @@ export const ALL_HOOKS = [
   'cal-filtre-etiquettes-ouvrir',
   // atelier/Rail.jsx
   'cal-rail-lexique',
+  'cal-rail-raccorder',
   // atelier/DiffVersions.jsx
   'cal-diff-versions',
   'cal-diff-versions-droite',

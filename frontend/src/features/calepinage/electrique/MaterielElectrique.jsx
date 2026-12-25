@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Cpu } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { toastSuccess } from '../../../lib/toast'
 import { Badge, Button, Card, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
-import { AlerteEcriture, AvisConflit } from './AvisSaisies'
+import { AlerteEcriture, AvisConflit, AvisRelecture } from './AvisSaisies'
+import { SAISIE_PERDUE, lectureRelancable, memeReglage } from './ecritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import { ROLES, libelleProvenance, libelleChampManquant } from './MaterielElectrique.helpers'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu from './DevisRetenu'
+import { motifFermeture } from '../conflitEcriture'
 
 /* ============================================================================
    ACAL149 — L'ONGLET « MATÉRIEL ÉLECTRIQUE » DE L'ATELIER.
@@ -29,18 +31,43 @@ import DevisRetenu from './DevisRetenu'
 
 const idChamp = (champ) => `acal149-champ-${champ}`
 
-export default function MaterielElectrique({ calepinageId, lectureSeule = false, surEnregistre = null } = {}) {
+export default function MaterielElectrique({ calepinageId, lectureSeule = false, fermeture = null, surEnregistre = null } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
   const [bloc, setBloc] = useState(null)
-  const [erreurLecture, setErreurLecture] = useState(null)
+  const [erreurLecture, setErreurLecture] = useState(null) // { relancable } : la dernière lecture a échoué
+  const [idLu, setIdLu] = useState(null) // le calepinage du contenu affiché : jamais gardé pour un autre
   const [choix, setChoix] = useState(null)
+  const [accepte, setAccepte] = useState(null) // la désignation acceptée depuis la dernière lecture réussie
   const [erreurs, setErreurs] = useState({})
 
-  const lire = useCallback(() => calepinageApi.calepinages.entreeElectrique(id)
-    .then((res) => { setBloc(res?.data ?? null); setChoix(null); setErreurLecture(null) })
-    .catch(() => setErreurLecture('Matériel électrique indisponible.')), [id])
+  const saisie = useRef({ choix: null, bloc: null })
+  useEffect(() => { saisie.current = { choix, bloc } }, [choix, bloc])
+
+  // `garderSaisie` (le « Réessayer » d'un contenu gardé) : un choix pas encore enregistré reste dans sa liste. Le même
+  // réglage changé AILLEURS : son ancienne valeur et l'ancien jeton restent la base, l'enregistrement demande de trancher.
+  const lire = useCallback((garderSaisie = false) => calepinageApi.calepinages.entreeElectrique(id)
+    .then((res) => {
+      let lu = res?.data ?? null
+      let reste = null
+      const { choix: ici, bloc: avant } = saisie.current
+      if (garderSaisie && ici) {
+        const gardes = Object.entries(ici).filter(([champ, v]) => !memeReglage(v, lu?.entree?.[champ]))
+        const ailleurs = gardes.filter(([champ]) => !memeReglage(lu?.entree?.[champ], avant.entree?.[champ]))
+        if (ailleurs.length) {
+          const anciens = Object.fromEntries(ailleurs.map(([champ]) => [champ, avant.entree?.[champ] ?? null]))
+          lu = { ...lu, empreinte: avant.empreinte, entree: { ...lu.entree, ...anciens } }
+        }
+        reste = Object.fromEntries(gardes)
+      }
+      setBloc(lu)
+      setIdLu(id)
+      setChoix(reste)
+      setAccepte(null)
+      setErreurLecture(null)
+    })
+    .catch((err) => setErreurLecture({ relancable: lectureRelancable(err) })), [id])
 
   useEffect(() => { lire() }, [lire])
   const { ecrire, enCours: enregistrement, conflits, garder, recharger } = useEcritureElectrique(id, { relire: lire })
@@ -57,11 +84,15 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
     evenement?.preventDefault?.()
     setErreurs({})
     const designations = (affiche) => Object.fromEntries(ROLES.map((role) => [role.champ, valeur(role, affiche)]))
+    const corps = designations(courant)
     ecrire({
-      corps: designations(courant),
+      corps,
       depart: designations(null),
       lecture: bloc,
-      apres: () => lire().then(() => surEnregistre?.()), // T4-X7-011 : la liste « Prêt à envoyer ? » se relit
+      apres: () => {
+        setAccepte(corps)
+        return lire().then(() => surEnregistre?.()) // T4-X7-011 : la liste « Prêt à envoyer ? » se relit
+      },
       refus: (err, phrase) => {
         const parChamp = refusParChamp(err?.response?.data)
         setErreurs(Object.keys(parChamp).length
@@ -78,11 +109,19 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
     return lire().then(() => surEnregistre?.())
   }
 
-  if (erreurLecture) {
+  // Une relecture en échec garde le contenu lu (marqué « pas à jour ») ; sans rien à garder, l'échec se dit seul.
+  const garde = erreurLecture?.relancable && bloc && idLu === id
+  if (erreurLecture && !garde) {
+    // ELEC-GARDE — le formulaire part avec l'accès (403 / 404) : un choix non enregistré est dit.
+    const perdue = !erreurLecture.relancable && bloc && idLu === id && Object.entries(choix ?? {})
+      .some(([champ, v]) => !memeReglage(v, accepte && champ in accepte ? accepte[champ] : bloc.entree?.[champ]))
+    const texte = `Matériel électrique indisponible.${perdue ? ` ${SAISIE_PERDUE}` : ''}`
     return (
       <>
         <RetourAtelier calepinageId={id} cle="materiel-electrique" />
-        <p className="text-sm text-destructive" data-testid="acal149-erreur">{erreurLecture}</p>
+        {erreurLecture.relancable
+          ? <AvisRelecture texte={texte} testid="acal149-erreur" onReessayer={() => lire()} />
+          : <p className="text-sm text-destructive" data-testid="acal149-erreur">{texte}</p>}
       </>
     )
   }
@@ -109,6 +148,8 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
             </p>
           </div>
         </header>
+
+        {garde ? <AvisRelecture testid="acal149-pas-a-jour" onReessayer={() => lire(true)} /> : null}
 
         {erreurs.materiel
           ? <AlerteEcriture signal={erreurs} className="text-sm text-destructive" data-testid="acal149-bandeau">{erreurs.materiel}</AlerteEcriture>
@@ -185,7 +226,7 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
                     lectureSeule={lectureSeule}
                     apresApplication={apresApplication}
                     lecture={bloc}
-                    surRecharger={lire}
+                    surRecharger={() => lire()}
                   />
                 )}
               </div>
@@ -193,7 +234,7 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
           })}
           <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enregistrement} />
           <div>
-            <Button type="submit" disabled={enregistrement || lectureSeule} data-testid="acal149-enregistrer">
+            <Button type="submit" disabled={enregistrement || lectureSeule} title={lectureSeule ? motifFermeture(fermeture) : undefined} className={lectureSeule ? 'disabled:pointer-events-auto' : undefined} data-testid="acal149-enregistrer">
               {enregistrement ? 'Enregistrement…' : 'Enregistrer le matériel'}
             </Button>
           </div>

@@ -20,6 +20,7 @@ Run :
 """
 import json
 import pathlib
+import re
 from unittest import mock
 
 from django.test import SimpleTestCase
@@ -698,23 +699,21 @@ class ControlesElectriquesTest(SimpleTestCase):
     def test_chaque_controle_a_regler_porte_l_onglet_qui_le_regle(self):
         # ACAL1506 — « Régler » ouvre l'écran où le point se saisit, plus le
         # Schéma (mutant : remettre ``schema`` par défaut ⇒ échec).
-        troncons = {'verdicts': [], 'omissions': [
-            {'motif': 'Longueur du tronçon non saisie'}]}
-        terre = [{'code': 'TERRE_OMISE', 'statut': 'omis',
-                  'libelle': 'Terre non saisie', 'source': ''}]
-        controles = self._controles(troncons=troncons, motifs=terre,
-                                    etat='a_completer', points=2)
-        attendus = {'verdict_electrique': 'verdict-electrique',
-                    'chutes_tension': 'cheminement-cables',
+        troncons = {'verdicts': [], 'omissions': [{'motif': 'Longueur du tronçon non saisie'}]}
+        terre = [{'code': 'TERRE_OMISE', 'statut': 'omis', 'libelle': 'Terre non saisie', 'source': ''}]
+        controles = self._controles(troncons=troncons, motifs=terre, etat='a_completer', points=2)
+        attendus = {'verdict_electrique': 'verdict-electrique', 'chutes_tension': 'cheminement-cables',
                     'terre_protections': 'decisions-electriques'}
         for code, onglet in attendus.items():
             self.assertNotEqual(controles[code]['etat'], 'ok', code)
             self.assertEqual(controles[code]['cible'],
-                             {'etape': 'electrique', 'onglet': onglet,
-                              'champ': ''}, code)
+                             {'etape': 'electrique', 'onglet': onglet, 'champ': ''}, code)
         # Les contrôles sans écran de saisie propre restent au Schéma.
-        self.assertEqual(controles['tension_froid']['cible']['onglet'],
-                         'schema')
+        self.assertEqual(controles['tension_froid']['cible']['onglet'], 'schema')
+        # PRET-RATIO — le ratio se règle en choisissant l'onduleur : la cible de ses autres manques, pas le Schéma.
+        ratio = self._verdicts({'ratio_dc_ac': {'conforme': False, 'valeur': 2.15, 'detail': '2,15'},
+                                'capacite_hybride': None, 'longueur_chaine': None})
+        self.assertEqual(ratio['cible'], {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''})
 
 
 #: ACAL1703 — le registre des onglets de l'atelier, LU (jamais recopié) : ``cle`` de
@@ -736,23 +735,22 @@ def _registre_onglets():
 
 
 def _cles_du_registre():
-    import re
-
     return set(re.findall(r"\{ cle: '([^']+)'", _registre_onglets().read_text(encoding='utf-8')))
 
 
 def _onglets_servis():
-    """Toutes les ``cible.onglet`` que le service peut servir : ses constantes
-    ``CIBLE_*``, l'onglet de chaque contrôle électrique et son défaut, et les
-    cibles de « Un seul chiffre »."""
+    """Toutes les ``cible.onglet`` que le service peut servir : ses constantes ``CIBLE_*``, ses onglets écrits en
+    dur, la table des contrôles électriques, les cibles des motifs et celles de « Un seul chiffre »."""
     from apps.calepinage.services import pret_a_envoyer as service
+    from apps.calepinage.services.terre import CIBLES_DES_MOTIFS
 
     cibles = [v for nom, v in vars(service).items()
               if nom.startswith('CIBLE_') and isinstance(v, dict)]
-    cibles += [c for *_x, c in service._MOTIFS_UN_SEUL_CHIFFRE if c]
+    cibles += [c for *_x, c in service._MOTIFS_UN_SEUL_CHIFFRE if c] + list(CIBLES_DES_MOTIFS.values())
     onglets = {c['onglet'] for c in cibles if c['onglet']}
     onglets |= set(service._ONGLET_DU_CONTROLE.values())
-    onglets.add(service._elec('x', 'X', 'ok', '')['cible']['onglet'])
+    onglets |= set(re.findall(r"(?:'onglet': |_ONGLET_DU_CONTROLE\.get\(code, )'([a-z-]+)'",
+                              pathlib.Path(service.__file__).read_text(encoding='utf-8')))
     return onglets
 
 
@@ -764,16 +762,14 @@ class CiblesDuReglerTest(SimpleTestCase):
         # Aucun saut (ENF23) : sans le front (montage du seul ``django_core``) ce cas échoue et le dit.
         self.assertIsNotNone(_registre_onglets(), 'registre des onglets introuvable : front absent de ce montage')
         cles = _cles_du_registre()
-        self.assertGreater(len(cles), 30)  # le registre est bien lu
-        self.assertEqual(_onglets_servis() - cles - ROUTES_NOMMEES, set())
+        self.assertEqual((len(cles) > 30, _onglets_servis() - cles - ROUTES_NOMMEES), (True, set()))  # bien lu
 
     def test_les_trois_cibles_menent_a_l_ecran_qui_porte_le_champ(self):
         from apps.calepinage.services import pret_a_envoyer as service
 
-        self.assertEqual(service.CIBLE_MATERIEL['onglet'], 'materiel-electrique')
-        self.assertEqual((service.CIBLE_OBSTACLES['etape'], service.CIBLE_OBSTACLES['onglet']),
-                         ('toit', 'pente'))
-        self.assertEqual(service.CIBLE_PERTES['onglet'], 'reglages')
+        self.assertEqual((service.CIBLE_MATERIEL['onglet'], service.CIBLE_OBSTACLES['etape'],
+                          service.CIBLE_OBSTACLES['onglet'], service.CIBLE_PERTES['onglet']),
+                         ('materiel-electrique', 'toit', 'pente', 'reglages'))
 
 
 DOSSIERS = 'apps.calepinage.services.reglementaire.dossiers_du_calepinage'

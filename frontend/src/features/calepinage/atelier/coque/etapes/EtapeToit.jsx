@@ -15,7 +15,7 @@ import {
 import { jourMois } from './panneaux/formats'
 import { useCibleFactures } from './panneaux/lectures'
 import { estAtelierPompage } from '../../contexteAtelier'
-import { raisonLectureSeule } from '../../../conflitEcriture'
+import { motifFermeture, fermetureAtelier, raisonLectureSeule } from '../../../conflitEcriture'
 import ValeurUnite from './panneaux/ValeurUnite'
 
 /* ============================================================================
@@ -51,14 +51,14 @@ const DUREE_BULLE_MS = 8000
 /* ACAL1293 — `lecture` : la cote du TOIT ENTIER (plusieurs pans, réponse n° 8) se LIT, elle ne se saisit pas : un <output>
    nommé par son libellé, pas un champ désactivé (deux contrôles de plus à l'écran, sans nom quand la cote est inconnue). Le
    champ saisissable porte son nom en `aria-label` : la mesure de l'écran (`mesurerPremierEcran`) ne lit pas les <label>. */
-function Champ({ id, libelle, valeur, onChange, onBlur, desactive, lecture = false, erreur = '' }) {
+function Champ({ id, libelle, valeur, onChange, onBlur, desactive, raison, lecture = false, erreur = '' }) {
   return (
     <div className="cal-toit-champ">
       <label htmlFor={id}>{libelle}</label>
       <div className="cal-toit-saisie">
         {lecture ? <output id={id} className="cal-toit-lecture">{valeur || '—'}</output> : (
           <input id={id} type="text" inputMode="decimal" autoComplete="off" value={valeur} aria-label={libelle}
-            onChange={onChange} onBlur={onBlur} disabled={desactive}
+            onChange={onChange} onBlur={onBlur} disabled={desactive} title={raison}
             aria-invalid={erreur ? 'true' : undefined} aria-describedby={erreur ? `${id}-erreur` : undefined} />)}
         {(!lecture || valeur) && <span aria-hidden="true">m</span>}
       </div>
@@ -106,7 +106,7 @@ function Dimensions({ cotes, relire, pans = null, raison }) {
     .concat(ailes.filter((_, i) => !desactive && fauteAile(i, tout())).map((a) => a.libelle))
   const paire = (id, v, suffixe, off, lecture = false) => ['longueur', 'largeur'].map((cle) => (
     <Champ key={cle} id={`${id}-${cle}`} libelle={`${cle === 'longueur' ? 'Longueur' : 'Largeur'}${suffixe}`} valeur={v[cle]}
-      onChange={changer(cle)} onBlur={surSortie} desactive={off} lecture={lecture}
+      onChange={changer(cle)} onBlur={surSortie} desactive={off} raison={raison} lecture={lecture}
       erreur={lecture || off ? '' : refusCote(cle, v[cle], tente)} />))
   return (
     <div className="cal-toit-bloc cal-toit-bloc-dimensions" title={raison}>
@@ -116,8 +116,8 @@ function Dimensions({ cotes, relire, pans = null, raison }) {
           {paire('cal-toit', toitEntier ? (cotes.toit ?? { longueur: '', largeur: '' }) : valeurs, '', desactive, toitEntier)}
           {ailes.map((a, i) => (
             <Champ key={a.cle} id={`cal-toit-${a.cle}`} libelle={a.libelle} valeur={tout()[a.cle]} onChange={changer(a.cle)}
-              desactive={desactive} erreur={desactive ? '' : fauteAile(i, tout())} />))}
-          {cotes.mode === 'creer' && <button type="submit" className="cal-bouton-contour cal-toit-creer" disabled={cotes.desactive}>Créer le toit</button>}
+              desactive={desactive} raison={raison} erreur={desactive ? '' : fauteAile(i, tout())} />))}
+          {cotes.mode === 'creer' && <button type="submit" className="cal-bouton-contour cal-toit-creer" disabled={cotes.desactive} title={raison}>Créer le toit</button>}
         </form>
         {/* R5B-N7 (rejeu 26/11) — toit 10 × 8 créé en 2 pans : « Largeur » relisait 4 (la largeur du PAN sélectionné) sans
             le dire. Réponses n° 8 et n° 2 (06/12) : les champs du haut portent le toit entier ; la ligne secondaire porte la
@@ -164,8 +164,9 @@ function penteAffichee(zone, pente, ferme, vivant = null) {
 
 const estExpert = () => document.querySelector('.cal-coque')?.dataset.expert === '1'
 
-function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, raisonFermes, enregistreLe, pente, ferme, doc }) {
+function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, raisonFermes, fermeture, enregistreLe, pente, ferme, doc }) {
   const { recharger } = doc
+  const motif = lectureSeule ? motifFermeture(fermeture) : undefined // FERMETURE (R5-4)
   const [message, setMessage] = useState(null)
   const [inconnue, setInconnue] = useState(false)
   const [envoi, setEnvoi] = useState(false)
@@ -274,11 +275,11 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, ra
       ) : (
         <p className="cal-toit-pente-texte cal-toit-pente-vide">{solSeul
           ? 'Champ au sol : pas de toit à tracer.'
-          : 'Tracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.'}</p>
+          : (lectureSeule ? 'Aucun contour de toit enregistré.' : 'Tracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.')}</p>
       )}
       {aConfirmer && !inconnue && (
         <div className="cal-toit-pente-actions">
-          <BoutonMarine onClick={confirmer} disabled={lectureSeule || envoi} data-testid="cal-toit-pente-confirmer">
+          <BoutonMarine onClick={confirmer} disabled={lectureSeule || envoi} title={motif} data-testid="cal-toit-pente-confirmer">
             Confirmer
           </BoutonMarine>
           <button type="button" className="cal-bouton-contour" data-testid="cal-toit-pente-inconnue"
@@ -293,7 +294,7 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, ra
         <details className="cal-toit-pente-modifier" onToggle={(e) => setModifier(e.currentTarget.open)}>
           <summary>Modifier la pente</summary>
           {modifier && (
-            <SaisiePente calepinageId={calepinageId} documentVivant={documentVivant} lectureSeule={lectureSeule}
+            <SaisiePente calepinageId={calepinageId} documentVivant={documentVivant} lectureSeule={lectureSeule} fermeture={fermeture}
               zoneInitiale={zone?.id ?? ''} onEnregistre={recharger} />
           )}
         </details>
@@ -310,7 +311,7 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, ra
         <p className="cal-toit-pente-texte" data-testid="cal-toit-entree-terrain">
           Pose au sol, sans toit ?{' '}
           <button type="button" className="cal-bouton-contour" data-testid="cal-toit-entree-terrain-ouvrir" onClick={ouvrirTerrain}
-            disabled={Boolean(raisonFermes)} title={raisonFermes}>
+            disabled={lectureSeule || Boolean(raisonFermes)} title={motif ?? raisonFermes}>
             Dessiner un champ au sol
           </button>
         </p>
@@ -679,7 +680,7 @@ export default function EtapeToit({
       <div className="cal-toit-bloc cal-toit-bloc-pente">
         <SectionEtape titre={!etat.outils.ferme && doc.etat === 'ok' && estCalepinageAuSol(doc.document) ? 'Champ au sol' : 'Pente et orientation'}>
           <CartePente calepinageId={calepinageId} builderApi={builderApi} documentVivant={documentVivant}
-            lectureSeule={lectureSeule} raisonFermes={raisonFermes} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} doc={doc} />
+            lectureSeule={lectureSeule} raisonFermes={raisonFermes} fermeture={lectureSeule ? fermetureAtelier(servi) : null} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} doc={doc} />
         </SectionEtape>
       </div>
       <Obstacles obstacles={etat.obstacles} relire={relire} ferme={outilsFermes} raison={raisonFermes} />

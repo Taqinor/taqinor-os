@@ -26,6 +26,7 @@ import CheminementCables from './CheminementCables'
 import { celluleLongueur, libelleCote, libelleOrigine } from './CheminementCables.helpers'
 import { documentContrat, fichierContrat } from '../../../test/fixtures/contractSamples'
 import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
+import { motifFermeture } from '../conflitEcriture'
 
 const servir = (data) => { calepinageApi.calepinages.troncons.mockResolvedValue({ data }) }
 const refuser404 = () => {
@@ -294,10 +295,11 @@ describe('CheminementCables (CALX229)', () => {
       empreinte_document: 'E0',
     } })
     calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { entree: {} } })
-    render(<MemoryRouter><CheminementCables calepinageId={12} lectureSeule /></MemoryRouter>)
+    render(<MemoryRouter><CheminementCables calepinageId={12} lectureSeule fermeture={{ etat: 'revisable', raison: 'Devis accepté.' }} /></MemoryRouter>)
     await screen.findByTestId('acal641-motif-z1')
     expect(champsOuverts(screen.getByTestId('calx229-panneau'))).toEqual([])
     expect(screen.getByTestId('acal472-proposer')).toBeDisabled()
+    expect(screen.getByTestId('acal472-proposer')).toHaveAttribute('title', motifFermeture({ etat: 'revisable', raison: 'Devis accepté.' }))
   })
 
   it('ACAL641 : un refus 400 s’affiche SOUS le champ du pan', async () => {

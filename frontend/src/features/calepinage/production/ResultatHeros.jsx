@@ -5,12 +5,13 @@ import TuileCouverture from './TuileCouverture'
 import { estIncomplet } from './BandeauProvenanceProduction.helpers'
 import Pourquoi from '../commun/Pourquoi'
 import {
-  kwh, kwhParKwc, motifsDesQuantilesAbsents, nonCalculee, nonPublie, pourcentagePerf,
+  kwh, motifsDesQuantilesAbsents, nonCalculee, nonPublie, pourcentagePerf,
 } from './ResultatHeros.helpers'
+import MentionPoseEnregistree from './MentionPoseEnregistree'
 
 /* ACAL443 — LA HIÉRARCHIE DU RÉSULTAT : un chiffre héros (P50 annuel), trois
    secondaires, le détail statistique replié. Aucun calcul : chaque valeur est
-   celle de `production.total` servie ; `null` s'écrit « non calculée », jamais 0.
+   celle de `production.total` servie (la puissance : `pose.kwc`) ; `null` s'écrit « non calculée », jamais 0.
    Sans simulation (jamais lancée ou périmée), AUCUNE tuile : un seul état. */
 
 export default function ResultatHeros({ total, simule, motif, avertissements, plages = null, autoconsommation = null, perime = false, resultat = null }) {
@@ -36,20 +37,30 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
   // ACAL873 — le « ? » de chaque tuile : phrase du registre, valeurs servies.
   // Clés LITTÉRALES : la garde du registre (explications.garde.test.js) les lit.
   const servi = { production: { total } }
+  // La puissance INSTALLÉE est celle de la pose (`pose.kwc`, comme partout ailleurs) : `total.kwc` ne compte que les
+  // panneaux raccordés. Le « ? » du registre lit `pose.kwc` sur le résultat entier, comme la tuile.
+  const kwcPose = resultat?.pose?.kwc
+  // UN-CHIFFRE-RESULTATS (rejeu 5, R5-8) — le productible servi porte sur `total.kwc` (les seuls panneaux raccordés) :
+  // à côté d'une « Puissance installée » différente, la tuile dit sa base.
+  const base = [total?.kwc, kwcPose].map((x) => (typeof x === 'number' ? formatNumber(x, { decimals: 2 }) : null))
   return (
     <div className="flex flex-col gap-3" data-testid="cal236-total">
+      <MentionPoseEnregistree />
       <Stat
         tone="impact"
-        label={<>Production annuelle (P50)<Pourquoi cle="production.p50_kwh" valeurs={servi} /></>}
+        label={<>Production annuelle (P50)<Pourquoi cle="production.p50_kwh" valeurs={{ ...servi, pose: resultat?.pose }} /></>}
         value={kwh(total?.p50_kwh)}
         hint={incomplet && total?.mention ? total.mention : undefined}
         data-testid="acal443-heros"
       />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Stat label={<>Puissance installée<Pourquoi cle="production.kwc" valeurs={servi} /></>}
-          value={nonCalculee(total?.kwc, (x) => `${formatNumber(x, { decimals: 2 })} kWc`)} />
+        <Stat label={<>Puissance installée<Pourquoi cle="production.kwc" valeurs={resultat} /></>}
+          value={nonCalculee(kwcPose, (x) => `${formatNumber(x, { decimals: 2 })} kWc`)} />
         <Stat label={<>Productible<Pourquoi cle="production.productible" valeurs={servi} /></>}
-          value={kwhParKwc(total?.specific_yield_kwh_kwc)} />
+          // UN-CHIFFRE-PANNEAUX — sans décimale, comme Résultats (maquette v2).
+          value={nonCalculee(total?.specific_yield_kwh_kwc, (x) => `${formatNumber(x, { decimals: 0 })} kWh/kWc`)}
+          hint={typeof total?.specific_yield_kwh_kwc === 'number' && base[0] && base[1] && base[0] !== base[1]
+            ? 'Sur les seuls panneaux raccordés' : undefined} />
         <Stat label={<>Pertes totales<Pourquoi cle="production.pertes_totales" valeurs={servi} /></>}
           value={nonCalculee(total?.total_loss_pct,
           (x) => formatPercent(x, { decimals: 1 }))}

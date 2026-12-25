@@ -495,6 +495,36 @@ describe('Y2 (lot 69) — « Créer le toit » avec des champs vides', () => {
   })
 })
 
+describe('FERMETURE — la pente fermée dit la raison de l’atelier', () => {
+  it('sur une variante en lecture seule, le formulaire de pente dit la raison de l’atelier', async () => {
+    rendre({ lectureSeule: true, contexte: { variante: { devis: 1 } } })
+    const resume = await screen.findByText('Modifier la pente')
+    resume.parentElement.open = true
+    fireEvent(resume.parentElement, new Event('toggle'))
+    expect(await screen.findByTestId('cal-pente-lecture-seule'))
+      .toHaveTextContent('Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
+  })
+})
+
+describe('FERMETURE — dossier fermé : l’étape Toit n’invite plus à dessiner (R5-4)', () => {
+  const RAISON = 'Devis « Accepté » : utilisez « Réviser » pour en créer une nouvelle version.'
+  it('aucune consigne de tracé ; dimensions, « Créer le toit » et le champ au sol désactivés avec la raison', async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [] }, empreinte_document: 'jeton-1' } })
+    rendre({ lectureSeule: true, outilsFermes: true,
+      contexte: { modifiable: false, permissions: { peut_modifier: true }, raison_lecture_seule: RAISON } },
+    (hote) => {
+      hote.querySelector('#rp9-add-area').disabled = true
+      hote.insertAdjacentHTML('beforeend', '<form id="rp9-toit-cotes"><input name="longueur" value=""><input name="largeur" value=""></form>')
+    })
+    const sol = await screen.findByTestId('cal-toit-entree-terrain-ouvrir')
+    expect(document.body).not.toHaveTextContent(/Tracez d’abord/)
+    for (const el of [sol, screen.getByLabelText('Longueur'), screen.getByLabelText('Largeur'), screen.getByRole('button', { name: 'Créer le toit' })]) {
+      expect(el).toBeDisabled()
+      expect(el.title).toContain('Réviser')
+    }
+  })
+})
+
 describe('Étape Toit — E110-1 : « En L » par les cotes, en Guidé', () => {
   // La rangée du script une fois « En L » choisie : ses deux champs de décroché ne sont plus `hidden` (la feuille de style
   // cache la rangée entière en Guidé — seul l'écran guidé peut les montrer).

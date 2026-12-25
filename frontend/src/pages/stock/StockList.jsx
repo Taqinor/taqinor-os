@@ -94,6 +94,39 @@ function MiniTable({ head, children, className = '' }) {
 
 // ── N16 — Inventaire physique : comptage par produit → ajustement de stock ──
 // ASTK209 — même message que le serveur (apply_inventory_count).
+// ACAL700 — clé de fiche panneau que le serveur sert comme manquante (`&champ=`) → le champ de `ProduitForm` où elle se
+// saisit. Clé absente d'ici : la fiche s'ouvre comme d'habitude.
+const COURBE_IRRADIANCE = 'pf-courbe-rendement_par_irradiance' // une courbe (data-testid), pas un champ unique
+const CHAMPS_FICHE_DEMANDABLES = {
+  pmax_wc: 'pf-ft-pmax',
+  voc_v: 'pf-ft-voc',
+  isc_a: 'pf-ft-isc',
+  imp_a: 'pf-ft-imp',
+  temp_coeff_voc_pct_c: 'pf-ft-tcvoc',
+  vmp_v: 'pf-ft-vmp',
+  temp_coeff_pmax_pct_c: 'pf-ft-tcpmax',
+  noct_c: 'pf-ft-noct',
+  bifacialite_pct: 'pf-ft-bifa',
+  tolerance_pmax_min_pct: 'pf-ft-tolmin',
+  tolerance_pmax_max_pct: 'pf-ft-tolmax',
+  rendement_par_irradiance: COURBE_IRRADIANCE,
+  techno_cellule: 'pf-ft-techno_cellule',
+}
+/** La courbe n'a pas d'`id` que `useChampInitial` sache viser : son premier point, sinon « Ajouter un point ». */
+function useFocusCourbe(champ) {
+  useEffect(() => {
+    if (champ !== COURBE_IRRADIANCE) return undefined
+    let essais = 0
+    const t = setInterval(() => {
+      const el = document.querySelector(`[data-testid="${COURBE_IRRADIANCE}"] :is(input, button)`)
+      el?.scrollIntoView?.({ block: 'center' })
+      el?.focus()
+      if (el || ++essais >= 50) clearInterval(t)
+    }, 100)
+    return () => clearInterval(t)
+  }, [champ])
+}
+
 const QTE_ENTIERE_ATTENDUE = 'Quantité entière ≥ 0 attendue.'
 function InventaireModal({ produits, onClose, onDone }) {
   const [motif, setMotif] = useState('')
@@ -1066,11 +1099,13 @@ export default function StockList() {
   // R42-11 — `/stock?produit=<id>` (« Compléter la fiche … » du calepinage) ouvre LA fiche de ce produit, une fois,
   // dès qu'il est chargé : l'édition si le rôle écrit, la fiche en lecture sinon. Un id inconnu laisse la liste.
   // (Mise à jour pendant le rendu, gardée par `ficheDemandee` : une seule fois, sans effet en cascade.)
+  // ACAL700 — `&champ=<clé de fiche servie>` : la fiche s'ouvre SUR cette valeur (`champInitial`, CCAT12).
   const [ficheDemandee, setFicheDemandee] = useState(() => Number(searchParams.get('produit')) || null)
+  useFocusCourbe(champInitial)
   const produitDemande = ficheDemandee ? produits.find((x) => x.id === ficheDemandee) : null
   if (produitDemande) {
     setFicheDemandee(null)
-    if (canWrite) { setEditProduit(produitDemande); setChampInitial(null); setShowForm(true) } else setDetailProduit(produitDemande)
+    if (canWrite) { setEditProduit(produitDemande); setChampInitial(CHAMPS_FICHE_DEMANDABLES[searchParams.get('champ')] ?? null); setShowForm(true) } else setDetailProduit(produitDemande)
   }
 
   const handleDelete = async (p) => {

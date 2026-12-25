@@ -1,5 +1,9 @@
 // ENF22 — helpers extraits de VerdictElectrique.jsx (react-refresh/only-export-components) : le fichier composant n'exporte plus que des composants.
 import LIBELLES_CODES from './libellesCodesVerdict.json'
+import { estDelaiDepasse } from '../delaiReseau'
+import { refusParChamp } from './entreeElectrique'
+import { ROLES } from './MaterielElectrique.helpers'
+import { CHAMPS, EXIGENCE } from './SaisiesElectriques.helpers'
 
 /** ACAL879 — UN seul mot pour le statut « omis », lu par les deux écrans
  *  (Verdict électrique et Raccordement). */
@@ -159,4 +163,42 @@ export function grouperMotifs(motifs) {
 export function motifsRefusants(motifs) {
   const liste = Array.isArray(motifs) ? motifs : []
   return liste.filter((motif) => statutRefuse(motif?.statut))
+}
+
+/* ELEC-EXPERT — POURQUOI le verdict n'a pas pu être lu, et le geste qui le lève. */
+
+const NON_LU = 'Le verdict électrique n’a pas pu être lu : '
+
+/** L'écran (et le champ, quand il a un id dans la page) qui corrige le champ refusé par le serveur ; `null` quand aucun
+    écran ne le porte (on ne promet pas un geste qui n'existe pas). */
+export function cibleDuRefus(cle) {
+  const role = ROLES.find((r) => r.champ === cle)
+  if (role) return { onglet: 'materiel-electrique', champ: `acal149-champ-${cle}` }
+  const terre = /^terre\.([^.]+)$/.exec(cle)
+  if (terre) return { onglet: 'decisions-electriques', champ: `acal154-champ-${terre[1]}` }
+  if (/^(protections|terre|polystring)(\.|$)/.test(cle)) return { onglet: 'decisions-electriques' }
+  const saisie = CHAMPS.find((c) => c.cle === cle)
+  if (/^cheminement(\.|$)/.test(cle) || saisie?.dans === 'cheminement') return { onglet: 'cheminement-cables' }
+  if (saisie) return { onglet: 'saisies-electriques', champ: `acal153-champ-${cle}` }
+  const [tete, queue] = cle.split('.')
+  if (tete === 'transformateur' || (tete === 'exigence_marche' && (!queue || EXIGENCE.some((c) => c.cle === queue)))) {
+    return { onglet: 'saisies-electriques' }
+  }
+  return null
+}
+
+/** `{ lignes: [{ texte, cible }], relire }` depuis l'erreur de la lecture : les phrases SERVIES quand le serveur refuse
+    (4xx), sinon ce qui a empêché de lire ; `relire` quand le même appel peut aboutir sans rien corriger. */
+export function raisonIndisponible(erreur) {
+  const statut = erreur?.response?.status
+  const seule = (suite) => ({ lignes: [{ texte: `${NON_LU}${suite}`, cible: null }], relire: true })
+  if (!statut) {
+    return seule(estDelaiDepasse(erreur)
+      ? 'le serveur n’a pas répondu dans le délai ; réessayez dans un instant.'
+      : 'vérifiez la connexion puis réessayez.')
+  }
+  if (statut >= 500) return seule('le serveur a rencontré une erreur ; réessayez dans un instant.')
+  const lignes = Object.entries(refusParChamp(erreur.response.data))
+    .map(([cle, texte]) => ({ texte, cible: cibleDuRefus(cle) }))
+  return lignes.length ? { lignes, relire: false } : seule('le serveur a refusé la lecture sans en donner la raison.')
 }

@@ -13,11 +13,15 @@ import { messageRefus } from '../commun/refusServeur'
 import Pourquoi from '../commun/Pourquoi'
 import { dateHeureMaroc, formatNumber } from '../../../lib/format'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
-import { estIndeterminee, phraseChaine, volts } from './tensionsChaines'
+import { phraseACompleter, useCompteACompleter } from '../atelier/parcoursGuide'
+import { estIndeterminee, paireTensions, phraseChaine, sousPlageMppt, volts } from './tensionsChaines'
 import { libelleEtat } from './etatVerdict'
+import { motifFermeture } from '../conflitEcriture'
 import {
-  grouperMotifs, libelleCode, libelleStatut, motifsRefusants, statutAbstention, statutRefuse, tonStatut,
+  grouperMotifs, libelleCode, libelleStatut, motifsRefusants, raisonIndisponible, statutAbstention, statutRefuse,
+  tonStatut,
 } from './VerdictElectrique.helpers'
+import { lienManque } from '../production/lienManque'
 
 /* ============================================================================
    CALX249 — L'ONGLET « VERDICT ÉLECTRIQUE » DE L'ATELIER.
@@ -85,6 +89,30 @@ function AllerAOnglet({ calepinageId, cleOnglet, cleDomaine }) {
     >
       {onglet.libelle}
     </Link>
+  )
+}
+
+/** ELEC-EXPERT — « indisponible » dit toujours pourquoi, avec le geste qui le lève quand un écran le porte. */
+function RaisonIndisponible({ calepinageId, raison, onReessayer }) {
+  return (
+    <div className="flex flex-col gap-2" data-testid="calx249-erreur">
+      <p className="text-sm text-destructive">Verdict électrique indisponible.</p>
+      <ul className="flex flex-col gap-1">
+        {raison.lignes.map(({ texte, cible }) => (
+          <li key={texte} className="flex flex-col gap-1 text-sm">
+            <span>{texte}</span>
+            {cible && (
+              <Link to={lienManque(calepinageId, cible)} className="font-medium text-primary-text underline">
+                {`Corriger dans « ${ongletParCle(cible.onglet)?.libelle} »`}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+      {raison.relire && (
+        <Button type="button" variant="outline" className="self-start" onClick={onReessayer}>Réessayer</Button>
+      )}
+    </div>
   )
 }
 
@@ -160,7 +188,7 @@ function dateLisible(iso) {
 const phraseDerogation = (d) => `Passée outre par ${d.auteur || '—'} le ${dateLisible(d.horodatage)}`
   + `${d.motif ? ` — ${d.motif}` : ''}`
 
-function AlertePassable({ alerte, derogation, peutDeroger, lectureSeule, onPasserOutre }) {
+function AlertePassable({ alerte, derogation, peutDeroger, lectureSeule, fermeture, onPasserOutre }) {
   const [ouvert, setOuvert] = useState(false)
   const [motif, setMotif] = useState('')
   const [envoi, setEnvoi] = useState(false)
@@ -204,7 +232,7 @@ function AlertePassable({ alerte, derogation, peutDeroger, lectureSeule, onPasse
           )}
         </div>
       ) : (
-        <Button type="button" size="sm" variant="outline" disabled={lectureSeule} data-testid={`acal284-passer-outre-${alerte.code}`}
+        <Button type="button" size="sm" variant="outline" disabled={lectureSeule} title={lectureSeule ? motifFermeture(fermeture) : undefined} className={lectureSeule ? 'disabled:pointer-events-auto' : undefined} data-testid={`acal284-passer-outre-${alerte.code}`}
           onClick={() => setOuvert(true)}>
           Passer outre
         </Button>
@@ -213,7 +241,7 @@ function AlertePassable({ alerte, derogation, peutDeroger, lectureSeule, onPasse
   )
 }
 
-function BlocDerogations({ calepinageId, lectureSeule }) {
+function BlocDerogations({ calepinageId, lectureSeule, fermeture }) {
   const peutDeroger = useHasPermission('calepinage_approuver')
   const [resultat, setResultat] = useState(null)
   const relire = useCallback(() => {
@@ -250,7 +278,7 @@ function BlocDerogations({ calepinageId, lectureSeule }) {
           <h3 className="text-sm font-semibold">Alertes non bloquantes</h3>
           <ul className="flex flex-col gap-2">
             {alertes.map((a) => (
-              <AlertePassable key={a.code} alerte={a} peutDeroger={peutDeroger} lectureSeule={lectureSeule}
+              <AlertePassable key={a.code} alerte={a} peutDeroger={peutDeroger} lectureSeule={lectureSeule} fermeture={fermeture}
                 derogation={derogations.find((d) => d.code === a.code)} onPasserOutre={passerOutre} />
             ))}
           </ul>
@@ -293,10 +321,16 @@ function TableauTensions({ chaines }) {
       <ul className="flex flex-col gap-2">
         {chaines.map((c) => {
           const indeterminee = estIndeterminee(c)
+          const sousPlage = sousPlageMppt(c)
+          const voc = paireTensions(c.voc_froid_v, c.voc_froid_limite_v, c.voc_froid_conforme)
+          const vmp = paireTensions(c.vmp_chaud_v, sousPlage ? c.mppt_min_v : c.demarrage_v, c.vmp_chaud_conforme)
+          const juge = (p, ok) => `${p.valeur} / ${p.seuil} — ${etat(ok)}${p.precision ? ` (${p.precision})` : ''}`
           const lignes = [
-            ['Voc à froid / limite', indeterminee ? phraseChaine(c).replace(/^Chaîne \d+ : /, '') : `${volts(c.voc_froid_v)} / ${volts(c.voc_froid_limite_v)} — ${etat(c.voc_froid_conforme)}`],
+            ['Voc à froid / limite', indeterminee ? phraseChaine(c).replace(/^Chaîne \d+ : /, '') : juge(voc, c.voc_froid_conforme)],
             ['Température', c.temperature_froide_c == null ? '—' : `${formatNumber(c.temperature_froide_c, { maxDecimals: 2 })} °C`],
-            ['Vmp à chaud / démarrage', indeterminee ? '—' : `${volts(c.vmp_chaud_v)} / ${volts(c.demarrage_v)} — ${etat(c.vmp_chaud_conforme)}`],
+            sousPlage
+              ? ['Vmp à chaud / bas de plage MPPT', `${juge(vmp, false)} (démarrage ${volts(c.demarrage_v)} atteint)`]
+              : ['Vmp à chaud / démarrage', indeterminee ? '—' : juge(vmp, c.vmp_chaud_conforme)],
             ['Isc', c.isc_a == null ? '—' : `${formatNumber(c.isc_a, { maxDecimals: 2 })} A`],
           ]
           return (
@@ -318,17 +352,18 @@ function TableauTensions({ chaines }) {
   )
 }
 
-export default function VerdictElectrique({ calepinageId, lectureSeule = false } = {}) {
+export default function VerdictElectrique({ calepinageId, lectureSeule = false, fermeture = null } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
   /* Corps VIDE : ni `layout`, ni `entree_electrique`. C'est la seule forme
      d'appel pour laquelle le serveur renseigne `publication` (CALX248). */
-  const { data, loading, error } = useResource(
+  const { data, loading, error, refetch } = useResource(
     () => calepinageApi.calepinages.evaluerElectrique(id, {}), id,
-    { select: (r) => r.data, errorMessage: 'Verdict électrique indisponible.' },
+    { select: (r) => r.data, errorMessage: raisonIndisponible },
   )
 
+  const aCompleter = useCompteACompleter(id) // ELEC-EXPERT — le compte unique (ACAL935)
   const publication = data?.publication ?? null
   const motifs = Array.isArray(publication?.motifs) ? publication.motifs : []
   const groupes = grouperMotifs(motifs)
@@ -338,6 +373,8 @@ export default function VerdictElectrique({ calepinageId, lectureSeule = false }
   const manquantes = Array.isArray(data?.manquantes) ? data.manquantes : []
   // ACAL613 — le ton vient de l'état servi (ACAL935) ; sans `etat`, repli d'avant.
   const etatServi = publication ? libelleEtat(publication.etat, publication.points) : null
+  const libelleDossier = publication?.etat === 'a_completer' && aCompleter?.etape > 0
+    ? phraseACompleter(aCompleter) : etatServi?.libelle
 
   if (loading) {
     return (
@@ -351,7 +388,7 @@ export default function VerdictElectrique({ calepinageId, lectureSeule = false }
     return (
       <>
         <RetourAtelier calepinageId={id} cle={CLE_ONGLET} />
-        <p className="text-sm text-destructive" data-testid="calx249-erreur">{error}</p>
+        <RaisonIndisponible calepinageId={id} raison={error} onReessayer={refetch} />
       </>
     )
   }
@@ -402,7 +439,7 @@ export default function VerdictElectrique({ calepinageId, lectureSeule = false }
                     data-testid="calx249-publiable"
                   >
                     {etatServi
-                      ? etatServi.libelle
+                      ? libelleDossier
                       : (publication.publiable ? 'Publiable' : 'Non publiable')}
                   </Badge>
                 </div>
@@ -471,7 +508,7 @@ export default function VerdictElectrique({ calepinageId, lectureSeule = false }
           )}
         <TableauTensions chaines={data?.chaines} />
         <BouclesDeChaines boucles={data?.boucles_dc} />
-        <BlocDerogations calepinageId={id} lectureSeule={lectureSeule} />
+        <BlocDerogations calepinageId={id} lectureSeule={lectureSeule} fermeture={fermeture} />
         <CarteChaineOmbragee calepinageId={id} />
         <HistogrammeEcretage calepinageId={id} />
       </Card>

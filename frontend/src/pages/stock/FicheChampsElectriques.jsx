@@ -37,6 +37,14 @@ export default function FicheChampsElectriques({ ficheType, ficheFields, setFich
           </Select>
         </FormField>
       ))}
+      {/* ACAL700 — texte libre (ex. la technologie de cellule que l'étape LID demande). */}
+      {champs.texte?.map((cle) => (
+        <FormField key={cle} label={LIBELLES_FICHE[cle]} htmlFor={`pf-ft-${cle}`}
+                   hint="Telle que la fiche constructeur l'écrit (ex. N-type TOPCon, PERC). Laissez vide sinon.">
+          <Input id={`pf-ft-${cle}`} type="text" maxLength={100} value={ficheFields[cle]}
+                 onChange={e => setFicheField(cle, e.target.value)} />
+        </FormField>
+      ))}
       {champs.liste.map((cle) => (
         <FormField key={cle} label={LIBELLES_FICHE[cle]} htmlFor={`pf-ft-${cle}`}
                    hint="Exemple : SKU-1, SKU-2. Laissez vide si la fiche ne les publie pas.">

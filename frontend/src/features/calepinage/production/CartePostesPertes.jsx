@@ -6,6 +6,7 @@ import { useModeExpert } from '../atelier/modeExpert'
 import CascadePertesLignes from './CascadePertesLignes'
 import { arriveeAffichee, construireCascadeDetaillee } from './DiagrammePertes.helpers'
 import { LEGENDE_EFFETS } from './nomsPertes'
+import MentionPoseEnregistree from './MentionPoseEnregistree'
 
 /* ACAL696 — « Du soleil au réseau » : cinq postes en barres lus dans
    `cascade.postes_lisibles` (ACAL695), « Soleil reçu » en tête, « Électricité
@@ -70,6 +71,7 @@ export default function CartePostesPertes({ cascade }) {
   return (
     <section className="rounded-md border border-border/60 p-3" data-testid="acal696-carte">
       <h3 className="text-sm font-medium">Du soleil au réseau</h3>
+      <MentionPoseEnregistree />
       <p className="mt-2 flex justify-between text-sm" data-testid="acal696-soleil">
         <span>Soleil reçu par les panneaux</span>
         <span className="tabular-nums">100 %</span>

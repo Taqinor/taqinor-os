@@ -18,10 +18,17 @@ vi.mock('../../../api/calepinageApi', () => ({
   },
 }))
 
+// ELEC-EXPERT — le verdict (ci-dessous) lit un droit ; aucun magasin redux dans ce fichier.
+vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
+
 import calepinageApi from '../../../api/calepinageApi'
 import { toastError } from '../../../lib/toast'
 import SaisiesElectriques from './SaisiesElectriques'
+import VerdictElectrique from './VerdictElectrique'
+import { phraseChaine } from './tensionsChaines'
+import { publierLecturePret } from '../commun/lecturePretAEnvoyer'
 import { corpsDeSaisie, corpsModifie, depuisEntree } from './SaisiesElectriques.helpers'
+import { motifFermeture } from '../conflitEcriture'
 
 const EXEMPLE = exempleContrat('calepinage', 'calepinage_entree_electrique')
 const VIDE = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_vide')
@@ -439,9 +446,10 @@ describe('R105-1 : un champ tapé n’est jamais perdu en silence', () => {
 
   it('lecture seule : quitter un champ n’écrit rien', async () => {
     serveur(ENTREE)
-    render(<MemoryRouter><SaisiesElectriques calepinageId={5} lectureSeule /></MemoryRouter>)
+    render(<MemoryRouter><SaisiesElectriques calepinageId={5} lectureSeule fermeture={{ etat: 'revisable', raison: 'Devis accepté.' }} /></MemoryRouter>)
     const formulaire = await screen.findByTestId('acal153-formulaire')
     expect(champsOuverts(formulaire)).toEqual([])
+    expect(screen.getByTestId('acal153-enregistrer')).toHaveAttribute('title', motifFermeture({ etat: 'revisable', raison: 'Devis accepté.' }))
     fireEvent.change(champ('dc_m'), { target: { value: '33' } })
     fireEvent.blur(champ('dc_m'))
     await waitFor(() => expect(champ('dc_m')).toHaveValue(33))
@@ -520,5 +528,110 @@ describe('R105-8 : sans réseau, l’écran dit que rien n’est enregistré et 
     await ouvrir()
     expect(champ('dc_m')).toHaveValue(33)
     expect(screen.getByTestId('acal153-retrouvees')).toBeInTheDocument()
+  })
+})
+
+/* ELEC-EXPERT — « Verdict électrique indisponible » ne s'affiche plus SANS RAISON : la phrase SERVIE, le geste qui lève
+   le refus quand un écran le porte, « Réessayer » quand c'est la lecture qui a échoué. Ici : la plupart des refus
+   renvoient à un champ de ces « Saisies électriques ». */
+describe('ELEC-EXPERT — le verdict indisponible dit sa raison', () => {
+  const refuse = (status, data) => Object.assign(new Error('refus'), { response: { status, data } })
+  const rendreVerdict = async (erreur) => {
+    calepinageApi.calepinages.evaluerElectrique.mockRejectedValueOnce(erreur)
+    render(<MemoryRouter><VerdictElectrique calepinageId={12} /></MemoryRouter>)
+    await screen.findByText('Verdict électrique indisponible.')
+    return screen.getByTestId('calx249-erreur')
+  }
+  const adresses = (bloc) => [...bloc.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+
+  it('400 sur une saisie : la phrase servie et le lien vers le champ exact, jamais un code', async () => {
+    const phrase = 'Température minimale illisible : saisissez un nombre en °C.'
+    const bloc = await rendreVerdict(refuse(400, { temperature_min_c: phrase }))
+    expect(bloc).toHaveTextContent(phrase)
+    expect(adresses(bloc)).toEqual(['/calepinage/12?onglet=saisies-electriques&champ=acal153-champ-temperature_min_c'])
+    expect(bloc.textContent).not.toMatch(/temperature_min_c|400/)
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('plusieurs champs refusés : chaque phrase mène à SON écran (décisions, cheminement)', async () => {
+    const bloc = await rendreVerdict(refuse(400, {
+      'terre.resistance_ohm': 'La résistance de terre doit être positive.',
+      'cheminement.pans.A': 'Le pan A n’existe plus.',
+    }))
+    expect(bloc).toHaveTextContent('La résistance de terre doit être positive.')
+    expect(bloc).toHaveTextContent('Le pan A n’existe plus.')
+    expect(adresses(bloc)).toEqual([
+      '/calepinage/12?onglet=decisions-electriques&champ=acal154-champ-resistance_ohm',
+      '/calepinage/12?onglet=cheminement-cables',
+    ])
+  })
+
+  it('404 sur un matériel désigné : le lien vers Matériel électrique', async () => {
+    const bloc = await rendreVerdict(refuse(404, { onduleur_produit: 'Produit introuvable dans votre catalogue (#9).' }))
+    expect(bloc).toHaveTextContent('Produit introuvable dans votre catalogue (#9).')
+    expect(adresses(bloc)).toEqual(['/calepinage/12?onglet=materiel-electrique&champ=acal149-champ-onduleur_produit'])
+  })
+
+  it('refus qu’aucun écran ne porte, ou 403 : la phrase servie, sans lien inventé', async () => {
+    const bloc = await rendreVerdict(refuse(400, { entree_electrique: 'L’entrée électrique doit être un objet.' }))
+    expect(bloc).toHaveTextContent('L’entrée électrique doit être un objet.')
+    expect(adresses(bloc)).toEqual([])
+    cleanup()
+    const interdit = await rendreVerdict(refuse(403, { detail: 'Vous n’avez pas le droit de voir ce calepinage.' }))
+    expect(interdit).toHaveTextContent('Vous n’avez pas le droit de voir ce calepinage.')
+  })
+
+  it.each([
+    ['sans réponse', Object.assign(new Error('x'), { code: 'ERR_NETWORK' }), 'vérifiez la connexion'],
+    ['délai dépassé', Object.assign(new Error('x'), { code: 'ECONNABORTED' }), 'pas répondu dans le délai'],
+    ['erreur du serveur', refuse(500, '<html>500</html>'), 'le serveur a rencontré une erreur'],
+  ])('lecture en échec (%s) : la raison et « Réessayer », qui relit', async (_cas, erreur, attendu) => {
+    const bloc = await rendreVerdict(erreur)
+    expect(bloc).toHaveTextContent(attendu)
+    expect(bloc.textContent).not.toMatch(/500|html/)
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { publication: null, manquantes: [] } })
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('calx249-panneau')).toBeVisible()
+    expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledTimes(2)
+  })
+})
+
+// ELEC-EXPERT — « 177 V < démarrage 160 V » : le seuil nommé est celui que le serveur dit franchi.
+describe('ELEC-EXPERT — Vmp à chaud : jamais « A < B » quand A ≥ B', () => {
+  const chaine = {
+    ...exempleContrat('calepinage', 'calepinage_evaluation_electrique').chaines[0],
+    vmp_chaud_v: 177, demarrage_v: 160, demarrage_conforme: true, mppt_min_v: 200, vmp_chaud_conforme: false,
+  }
+
+  it('la phrase de chaîne et la ligne du tableau nomment le bas de plage MPPT', async () => {
+    expect(phraseChaine(chaine)).toContain('Vmp à chaud 177 V < bas de plage MPPT 200 V (démarrage 160 V atteint)')
+    expect(phraseChaine(chaine)).not.toContain('< démarrage')
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { publication: null, manquantes: [], chaines: [chaine] } })
+    render(<MemoryRouter><VerdictElectrique calepinageId={12} /></MemoryRouter>)
+    const panneau = await screen.findByTestId('calx249-panneau')
+    expect(panneau).toHaveTextContent('Vmp à chaud / bas de plage MPPT')
+    expect(panneau).toHaveTextContent('177 V / 200 V — hors limite (démarrage 160 V atteint)')
+    expect(panneau).not.toHaveTextContent('177 V / 160 V')
+  })
+
+  it('sous le démarrage : le démarrage reste le seuil nommé', () => {
+    expect(phraseChaine({ ...chaine, vmp_chaud_v: 150, demarrage_conforme: false }))
+      .toContain('Vmp à chaud 150 V < démarrage 160 V')
+  })
+})
+
+// ELEC-EXPERT — le badge du dossier lit la même phrase que la carte du devis.
+describe('ELEC-EXPERT — « À compléter » du verdict : le compte de l’étape est nommé', () => {
+  it('les deux nombres, chacun sous son nom', async () => {
+    const point = (code) => ({ code, etat: 'a_regler' })
+    publierLecturePret(9301, null, [point('chutes_tension'), point('terre_protections'), point('ombrage_chiffre')])
+    const publication = {
+      ...exempleContrat('calepinage', 'calepinage_evaluation_electrique').publication,
+      etat: 'a_completer', points: 2, publiable: false,
+    }
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { publication, manquantes: [] } })
+    render(<MemoryRouter><VerdictElectrique calepinageId={9301} /></MemoryRouter>)
+    expect(await screen.findByTestId('calx249-panneau'))
+      .toHaveTextContent('À compléter : 3 points au total · 2 à l’étape Électrique')
   })
 })

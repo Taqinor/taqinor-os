@@ -5,6 +5,7 @@ import { lienManque } from './lienManque'
 import { estIncomplet } from './BandeauProvenanceProduction.helpers'
 import { kwh, nonCalculee, nonPublie } from './ResultatHeros.helpers'
 import { libelleAnneeBasse, cibleDuMotifDuree, phraseDuMotifDuree } from './LigneSurLaDuree.helpers'
+import MentionPoseEnregistree from './MentionPoseEnregistree'
 
 /* ACAL710 — LA PRODUCTION SUR LA DURÉE : année basse (P90), dernière année de
    la projection et garantie du fabricant, puis le tableau « Sur N ans » replié.
@@ -24,9 +25,11 @@ const garantieDe = (annee, garantie) => {
   return typeof pct === 'number' ? pct : null
 }
 
-export default function LigneSurLaDuree({ production, incertitude = null }) {
+export default function LigneSurLaDuree({ production, incertitude = null, calepinageId = null }) {
   const expert = useExpertParUrl() // le choix du rail OU `?mode=expert` (ACAL750) : le même écran par les deux chemins
-  const { id } = useParams()
+  // UN-CHIFFRE-RESULTATS — la prop prime : depuis `/ventes/devis/:id/design`, l'`id` de la route est celui du devis.
+  const { id: idRoute } = useParams()
+  const id = calepinageId ?? idRoute
   if (!expert) return null
   const total = production?.total
   const duree = production?.duree_de_vie
@@ -41,6 +44,7 @@ export default function LigneSurLaDuree({ production, incertitude = null }) {
     : sansP90 && total?.p90_kwh_motif ? `non calculée — ${total.p90_kwh_motif}` : kwh(total?.p90_kwh)
   return (
     <div data-testid="acal710-ligne" className="flex flex-col gap-2 text-sm">
+      <MentionPoseEnregistree />
       <p>
         <span data-testid="acal710-basse">
           {libelleAnneeBasse(incertitude)} : {basse}

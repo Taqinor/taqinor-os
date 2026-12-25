@@ -1,6 +1,6 @@
 // R2-16/17 — textes de l'atelier ERP qui lisent le bloc `chiffrage` SERVI. Fonctions pures (aucun DOM, aucun calcul d'argent :
 // on affiche ce que le serveur a servi, ou l'estimation prudente déjà calculée par l'appelant). Site public : jamais appelées.
-import { fmt, fmtMad } from './dom';
+import { esc, fmt, fmtKwc, fmtKwcCourt, fmtMad } from './dom';
 import { annualSavingsMad, degradationFactor, ANNUAL_DEGRADATION, LIFETIME_YEARS } from '../../lib/estimatorBrainV2';
 import { type CardData, type ChiffrageAtelier } from './types';
 import { type Ctx } from './context';
@@ -229,8 +229,7 @@ function texteBandeCarte(d: CardData, cible: number, erp: boolean, chiffrage: Ch
     const partielle = part != null && part < 1; // lot 11 — des panneaux posés ne sont raccordés à aucune chaîne
     const servie = partielle ? null : serviNb(chiffrage?.economie_annee1_mad);
     // ACAL1612 — l'ERP n'invente aucun taux : la durée est celle que la simulation a servie, sinon il dit pourquoi il se tait.
-    // Lot 69 (ACAL853) — production du rapport (P50) : « (simulation) », jamais l'économie d'une autre production à côté.
-    const suite = productionDeLaSimulation(chiffrage) ? ' (simulation)' : factureInconnue || servie == null ? '' : ` (${fmtMad(servie)}/an)`;
+    const suite = factureInconnue || servie == null ? '' : ` (${fmtMad(servie)}/an)`;
     return `Année 1 ~${fmt(Math.round(servieProd * (part ?? 1)))} kWh/an${suite}. ${phraseDansLaDuree(chiffrage)}`;
   }
   const prod = d.annualKwh;
@@ -242,10 +241,15 @@ function texteBandeCarte(d: CardData, cible: number, erp: boolean, chiffrage: Ch
   });
 }
 
-/** R2-17 — la production SERVIE (celle du PDF), seulement à kWc égal : sinon `null` (l'estimation du navigateur reste). */
+/** UN-CHIFFRE-CONSTRUCTEUR — le kWc d'une zone, d'un bâtiment ou du Total : en ERP comme la carte (`fmtKwc`, deux
+ *  décimales) ; site public : le texte d'avant. */
+export const texteKwcZone = (kwc: number, erp: boolean): string => `${(erp ? fmtKwc : fmtKwcCourt)(kwc)} kWc`;
+
+/** R2-17 — la production de la CONCEPTION servie (calculée au kWc de tous les posés), seulement à kWc égal : sinon `null`.
+ *  Jamais le P50 du rapport : le serveur l'a déjà calculé sur les seuls raccordés, il se lit tel quel (`p50ADate`, sans part). */
 export function productionServie(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null): number | null {
   const prod = serviNb(chiffrage?.production_annuelle_kwh);
-  return prod != null && memeTaille(serviNb(chiffrage?.kwc), kwc) ? prod : null;
+  return prod != null && !productionDeLaSimulation(chiffrage) && memeTaille(serviNb(chiffrage?.kwc), kwc) ? prod : null;
 }
 
 /** Lot 64 (ACAL547) — la pose d'un gagnant vivant : famille, inclinaison, axe d'azimut (le nombre est déjà dans le kWc).
@@ -326,9 +330,9 @@ export function texteTotalProduction(annualKwh: number, kwc: number | null, erp:
   if (estPompage(chiffrage)) return '—'; // ACAL1268
   const brute = productionServie(chiffrage, kwc); // lot 11 — servie au kWc de TOUS les posés : ramenée à la part raccordée
   const servie = brute == null ? null : brute * (part ?? 1);
-  // Lot 69 (ACAL853) — le mot de la source ; le P50 servi n'est jamais comparé à lui-même (« écart + 0 % »).
-  if (servie != null) return `${texteProductionServie(servie, chiffrage)}${productionDeLaSimulation(chiffrage) ? '' : texteSimulation(servie, chiffrage, kwc)}`;
-  return annualKwh > 0 ? productionSansServie(chiffrage, kwc) : '—';
+  if (servie != null) return `${texteProductionServie(servie, chiffrage)}${texteSimulation(servie, chiffrage, kwc)}`;
+  // TOIT-PLAT — des panneaux posés (kWc > 0) : le P50 à jour ou la raison vraie, même à calcul d'écran nul (0).
+  return annualKwh > 0 || (chiffrage != null && (kwc ?? 0) > 0) ? productionSansServie(chiffrage, kwc) : '—';
 }
 
 /** Le Total « Production estimée » est en grande police : seul le chiffre (avec son unité « kWh/an ») y reste ; le reste de la
@@ -477,4 +481,94 @@ export function phraseBesoinRefuse(saisi: number, retenu: number): string | null
   return saisi < 1
     ? `Ce champ attend un nombre de panneaux entre 1 et 400 : « ${saisi} » n’est pas retenu, ${reste}.`
     : `Ce champ attend un nombre de panneaux entre 1 et 400 : « ${saisi} » dépasse le maximum, ${retenu > 0 ? `le besoin est ramené à ${retenu}` : reste}.`;
+}
+
+// ═══════════ UN-CHIFFRE-CONSTRUCTEUR — « COMPARER LES POSES » NE CONTREDIT PAS LA CARTE ═══════════
+
+type PoseAffichee = {
+  opts?: { chiffrage?: ChiffrageAtelier | null } | null;
+  roofType?: string;
+  configAffichee?: { family: string; tiltDeg: number; azimuthDeg: number; setbackM?: number; grid: { panelOrientation?: string } } | null;
+  liveResult?: { winner?: { family: string; tiltDeg: number; orientation: string; layout: string; margin: string } | null } | null;
+  pitchedLiveResult?: { winner?: { layout: string; margin: string } | null } | null;
+  carteAffichee?: { count: number } | null;
+};
+type Pose = Record<string, string | number>;
+
+/** La pose que la carte affiche, lue du dernier rendu : la ligne explorée (`configAffichee`), sinon le gagnant du solveur
+ *  vivant (qui remet `configAffichee` à `null`), en pente le gagnant du pan. L'ERP y ajoute le nombre POSÉ de la carte. */
+function poseDeLaCarte(ctx: PoseAffichee): Pose | null {
+  const erp = ctx.opts?.chiffrage !== undefined;
+  const o = erp ? ctx.configAffichee : null; // page publique : le gagnant du solveur seul, comme avant
+  const w = ctx.liveResult?.winner;
+  const pan = ctx.pitchedLiveResult?.winner;
+  const pose: Pose | null = ctx.roofType === 'pitched'
+    ? pan ? { orient: pan.layout, margin: pan.margin } : null
+    : o
+      ? { fam: o.family, incl: Math.round(o.tiltDeg), az: Math.round(o.azimuthDeg), orient: o.grid.panelOrientation ?? '', ...(o.setbackM === undefined ? {} : { margin: o.setbackM > 0 ? 'keep' : 'remove' }) }
+      : w ? { fam: w.family, incl: Math.round(w.tiltDeg), axe: w.orientation === 'aligned' ? 'aligned' : 'south', orient: w.layout, margin: w.margin } : null;
+  return pose && erp && ctx.carteAffichee ? { ...pose, n: ctx.carteAffichee.count } : pose;
+}
+
+const memePose = (pose: Pose, autre: Pose, ignorer?: string): boolean => Object.entries(pose).every(([cle, v]) => cle === ignorer || String(autre[cle]) === String(v));
+
+/** UNE reconnaissance de la pose affichée, pour la carte de variante et la ligne du comparatif. */
+export function estLaPoseAffichee(ctx: PoseAffichee, autre: Pose): boolean {
+  const pose = poseDeLaCarte(ctx);
+  return !!pose && memePose(pose, autre);
+}
+
+export function peindreProductionsComparatif(ctx: PoseAffichee): void {
+  const chiffrage = ctx.opts?.chiffrage;
+  if (chiffrage === undefined) return;
+  const tbody = document.getElementById('rp9-compare');
+  if (!tbody) return;
+  tbody.querySelector('tr[data-pose-actuelle]')?.remove();
+  const carte = /^([^a-z—]*?) kWh\/an(?: · (\S+))?/.exec(document.getElementById('rp9-reco-prod')?.textContent ?? '');
+  const [nombrePose, motPose] = estPompage(chiffrage) ? ['—', ''] : [carte?.[1] ?? '—', carte?.[2] ?? ''];
+  const pose = poseDeLaCarte(ctx);
+  const cellules = Array.from(tbody.querySelectorAll<HTMLElement>('td[data-estime]'));
+  const lues = cellules.map((td) => JSON.parse(td.dataset.pose ?? '{}') as Pose);
+  // Deux lignes affichées à l'identique n'en font qu'une (ACAL1918) : à défaut de la marge exacte, celle qui reste.
+  let posee = pose ? lues.findIndex((l) => memePose(pose, l)) : -1;
+  if (pose && posee < 0) posee = lues.findIndex((l) => memePose(pose, l, 'margin'));
+  const ecrire = (td: Element, nombre: string, mot: string) => {
+    td.textContent = nombre;
+    if (!mot) return;
+    const petit = document.createElement('small'); petit.style.display = 'block'; petit.textContent = ` ${mot}`; td.appendChild(petit);
+  };
+  cellules.forEach((td, i) => ecrire(td, ...(estPompage(chiffrage) || i === posee ? [nombrePose, motPose] : [td.dataset.estime ?? '—', 'estimation']) as [string, string]));
+  if (posee >= 0 || !pose || !ctx.carteAffichee?.count || !cellules.length) return;
+  // La pose posée n'est parmi aucune ligne (retouchée à la main, besoin changé) : elle est montrée, avec les chiffres de la carte.
+  const ligne = document.createElement('tr');
+  ligne.dataset.poseActuelle = 'true';
+  const kwc = (document.getElementById('rp9-reco-kwc')?.textContent ?? '—').replace(' kWc', '');
+  const colonnes = cellules[0].parentElement?.children.length ?? 0;
+  for (let i = 0; i < colonnes; i++) {
+    const td = document.createElement('td');
+    if (i) td.className = 'num';
+    ecrire(td, ['Pose actuelle', fmt(ctx.carteAffichee.count), kwc, nombrePose][i] ?? '—', i === 3 ? motPose : '');
+    ligne.appendChild(td);
+  }
+  tbody.prepend(ligne);
+}
+
+export const celluleProduction = (kwh: number, pose: Record<string, string | number>): string => {
+  const cle = JSON.stringify(Object.fromEntries(Object.entries(pose).map(([k, v]) => [k, String(v)])));
+  return `<td class="num" data-estime="${fmt(Math.round(kwh))}" data-pose="${esc(cle)}">${fmt(Math.round(kwh))}</td>`;
+};
+
+// ═══════════ UN-CHIFFRE-CONSTRUCTEUR — UNE POSE NON ENREGISTRÉE SE DIT (les mots de l'en-tête de l'atelier) ═══════════
+
+/** ` · non enregistré` quand la page hôte signale une pose modifiée non enregistrée (ERP seulement), sinon vide. */
+export const mentionNonEnregistre = (ctx: { opts?: { chiffrage?: unknown; poseNonEnregistree?: boolean } | null }): string =>
+  (ctx.opts?.chiffrage !== undefined && ctx.opts.poseNonEnregistree === true ? ' · non enregistré' : '');
+
+/** La mention sous les cartes Puissance et Total : un élément VOISIN (le texte du chiffre, lu par le mode Guidé, ne change pas). */
+export function peindreNonEnregistre(ctx: Parameters<typeof mentionNonEnregistre>[0]): void {
+  for (const id of ['rp9-reco-kwc', 'rp9-areas-total-kwc']) {
+    const el = document.getElementById(id);
+    el?.parentElement?.querySelector(':scope > [data-non-enregistre]')?.remove();
+    if (el && mentionNonEnregistre(ctx)) el.insertAdjacentHTML('afterend', '<small data-non-enregistre style="display:block">non enregistré</small>');
+  }
 }

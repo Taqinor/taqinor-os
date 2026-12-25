@@ -78,4 +78,15 @@ describe('FicheChampsElectriques (ACAL663)', () => {
     expect(opt.opt_pmax_in_w).toBeNull()
     expect(champsFicheDepuisServeur({ opt_rendement_pct: '99.0' }).opt_rendement_pct).toBe('99.0')
   })
+
+  it('ACAL700 — module : la technologie de cellule (texte libre du serveur) se saisit, part et se relit', () => {
+    render(<Hote ficheType="panneau" />)
+    fireEvent.change(screen.getByLabelText('Technologie de cellule'), { target: { value: ' N-type TOPCon ' } })
+    expect(champsFichePourType('panneau', dernier).techno_cellule).toBe('N-type TOPCon')
+    // CharField non nul côté serveur : vide = '', jamais `null`.
+    fireEvent.change(screen.getByLabelText('Technologie de cellule'), { target: { value: '' } })
+    expect(champsFichePourType('panneau', dernier).techno_cellule).toBe('')
+    expect(champsFicheDepuisServeur({ techno_cellule: 'PERC' }).techno_cellule).toBe('PERC')
+    expect(champsFichePourType('onduleur_hybride', dernier)).not.toHaveProperty('techno_cellule')
+  })
 })

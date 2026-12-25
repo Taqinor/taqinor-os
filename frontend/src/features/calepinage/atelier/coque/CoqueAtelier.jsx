@@ -29,7 +29,8 @@ import { BandeauAlertes } from './BandeauxCoque'
 import { LienDevisAgricole } from '../../commun/OutilPosePompage'
 import BarreProjet from './BarreProjet'
 import { refusConnuDuDetail } from '../../refusDevis'
-import { usePoseVivante } from './etapes/panneaux/constructeur'
+import { kwcDuTexte, usePoseVivante } from './etapes/panneaux/constructeur'
+import { autrePose } from './etapes/panneaux/sources'
 import { documentServiVide, estObjet, useCalepinageAuSol, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
 import { sousTitrePose } from './projet'
 import { ContexteCoque, ContextePresentation } from './contexteCoque'
@@ -37,7 +38,8 @@ import PanneauEtape from './PanneauEtape'
 import { BoutonOr } from './primitives'
 import RailEtapes from './RailEtapes'
 import { useToastsHorsDuBouton } from './toastsAtelier'
-import { raisonLectureSeule } from '../../conflitEcriture'
+import { fermetureAtelier, raisonLectureSeule } from '../../conflitEcriture'
+import BandeauVerrou from '../BandeauVerrou'
 
 /* ============================================================================
    COQUE (maquettes 22/11) — L'ATELIER PLEIN ÉCRAN DU MODULE CALEPINAGE.
@@ -321,6 +323,23 @@ function VersionCreee({ creee }) {
 const OUTILS_DESSIN = ['#rp9-clear', '#rp9-add-area', '#rp9-parcelle', '#rp9-parcelle-clear', '#rp9-formes-toit', '#rp9-toit-cotes',
   '#rp9-config > *'].join(', ')
 const OUTILS_LECTURE = '[data-mesure-kind], #rp9-mesure-list, #rp9-mesure-note, #rp9-sun-controls'
+/* FERMETURE (R5-4) — chaque contrôle de ces outils est aussi DÉSACTIVÉ, raison en infobulle, y compris ceux que le script
+   insère ou réactive après coup (« Plat », « Longueur (m) », « Créer le toit »). */
+function desactiverControles(racine, raison) {
+  if (!racine) return undefined
+  const touches = new Set()
+  const poser = () => {
+    for (const el of racine.querySelectorAll(`:is(${OUTILS_DESSIN}) :is(button, input, select), :is(${OUTILS_DESSIN}):is(button)`)) {
+      if (el.matches(OUTILS_LECTURE) || el.closest(OUTILS_LECTURE)) continue
+      if (!el.disabled) { el.disabled = true; touches.add(el) }
+      if (el.title !== raison) el.title = raison
+    }
+  }
+  poser()
+  const obs = new MutationObserver(poser)
+  obs.observe(racine, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'title'] })
+  return () => { obs.disconnect(); touches.forEach((el) => { el.disabled = false; el.removeAttribute('title') }) }
+}
 function useOutilsDessinInertes(ferme, raison) {
   const groupe = useRef(null)
   useEffect(() => {
@@ -331,6 +350,7 @@ function useOutilsDessinInertes(ferme, raison) {
     outils.forEach((el) => { el.setAttribute('inert', ''); el.parentElement?.setAttribute('title', raison) })
     return () => outils.forEach((el) => { el.removeAttribute('inert'); el.parentElement?.removeAttribute('title') })
   }, [ferme, raison])
+  useEffect(() => (ferme ? desactiverControles(groupe.current, raison) : undefined), [ferme, raison])
   return groupe
 }
 
@@ -341,7 +361,9 @@ export default function CoqueAtelier({
   ecranProps = {}, enregistreLe = null, onEtape = null, onReviser = null, renderAtelierPanneaux = null,
 }) {
   const presentation = useContext(ContextePresentation)
-  const groupeToit = useOutilsDessinInertes(ecranProps.outilsFermes === true, raisonLectureSeule(ecranProps.contexte))
+  // Dossier réellement fermé seulement : une variante est en lecture seule mais se dessine (ACON80).
+  const outilsFermes = ecranProps.outilsFermes === true
+  const groupeToit = useOutilsDessinInertes(outilsFermes, raisonLectureSeule(ecranProps.contexte))
   useToastsHorsDuBouton() // ACAL2001 : les messages ne se posent plus sur le bouton d'étape
   const tiroir = useTiroir() && !presentation
   const [deplie, setDeplie] = useState(false)
@@ -410,7 +432,7 @@ export default function CoqueAtelier({
   // Lot 73 (A) — un brouillon PROPOSÉ (pas encore repris) donnera peut-être un toit au rechargement : garde inerte.
   // Lot 69 (onduleur-sol, relecture) — de même tant que la lecture du brouillon SERVEUR est en cours (`useAtelierBoot`) :
   // il arrive après le premier rendu, la garde l'attend au lieu de refuser puis de perdre l'étape demandée.
-  const gardeArmable = !presentation && !expert && !estAtelierPompage(ecranProps.contexte) && Boolean(calepinageId)
+  const gardeArmable = !outilsFermes && !presentation && !expert && !estAtelierPompage(ecranProps.contexte) && Boolean(calepinageId)
     && estObjet(geometrieServie) && documentServiVide(geometrieServie.roof_layout) && ecranProps.brouillonPropose !== true
     && ecranProps.brouillonEnLecture !== true
   // Tant que l'outil n'a pas hydraté (`hydratee === false`) rien n'a pu y être tracé : le refus tombe sans attendre l'outil
@@ -550,6 +572,10 @@ export default function CoqueAtelier({
   const poseVivante = sceneModifiee && poseLue && (poseLue.panneaux > 0 || enregistrement?.modifiee === true) ? poseLue : null
   useEffect(() => { if (!presentation) publierPoseModifiee(calepinageId, sceneModifiee) }, [calepinageId, sceneModifiee, presentation])
   useEffect(() => () => { if (!presentation) publierPoseModifiee(calepinageId, false) }, [calepinageId, presentation])
+  // UN-CHIFFRE-ENTETE — la règle de l'étape Panneaux (`autrePose`) pour la ligne du bandeau : relecture pas revenue après
+  // l'enregistrement, la réponse tenue d'une AUTRE pose que l'écran n'est pas lue (ni la comparaison à un détail d'avant).
+  const resultatDepasse = !resultatAJour && enregistrement?.modifiee !== true
+    && autrePose(resultatServi?.pose, poseLue && { panneaux: poseLue.panneaux, kwc: kwcDuTexte(poseLue.kwc) })
 
   // ACAL1437 — un bouton qui dit « Générer » génère quand son bloc est à l'écran (Documents, ou Expert), même route.
   // D4 (ACAL935) — une création de devis est en cours : le bouton du haut le DIT (même état que le bouton du bloc) et ne se reclique pas.
@@ -606,7 +632,7 @@ export default function CoqueAtelier({
         {/* Un onglet ouvert par l'URL (`?onglet=`) : l'écran monté EST son panneau (`cal-onglet-panneau`,
             le hook du rail d'onglets, qui ne monte pas de panneau en guidé dans la coque). */}
         <div className="cal-coque-ecran-hote" data-testid={cleActive ? 'cal-onglet-panneau' : undefined}>
-          <Ecran {...ecranProps} {...rechargementDesVersions} calepinageId={calepinageId} parcours={parcours} ouvert={cleActive}
+          <Ecran {...ecranProps} {...rechargementDesVersions} fermeture={ecranProps.lectureSeule === true ? fermetureAtelier(ecranProps.contexte) : null} raisonDite={ecranProps.lectureSeule === true} calepinageId={calepinageId} parcours={parcours} ouvert={cleActive}
             action={action} enregistreLe={derniereVersionLe || enregistreLe} enregistrementEnCours={enregistrement?.enCours === true}
             actionDevis={<span ref={setNoeudDevis} className="contents" />} />
         </div>
@@ -621,10 +647,11 @@ export default function CoqueAtelier({
     <ContexteDevisSigne.Provider value={devisSigne}>
     <ContexteCoque.Provider value={valeurCoque}>
       <div className="rp9-host cal-coque" data-testid="cal-coque" data-etape={cleEtape} data-cadre={cadre}
-        data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined} data-lecture-seule={ecranProps.outilsFermes === true ? '1' : undefined}
+        data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined} data-lecture-seule={outilsFermes ? '1' : undefined}
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
-          sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
+          sousTitre={sousTitrePose(resultatDepasse ? null : resultatServi, resultatDepasse ? null : poseVivante,
+            { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
           libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} refusDevis={sceneModifiee ? null : detailServi.refusDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} attenteLecture={attenteLecture} onDevis={devisPossible ? onDevis : null}
           devisFige={devisFige}
           lienDevis={estAtelierPompage(ecranProps.contexte) && (
@@ -643,6 +670,10 @@ export default function CoqueAtelier({
               <p><strong>À régler</strong></p>
               <p>{REFUS_SANS_TOIT}</p>
             </div>
+          )}
+          {/* FERMETURE — atelier fermé sans que la route le soit (variante) : la raison et le lien du principal, ici. */}
+          {ecranProps.lectureSeule === true && ecranProps.outilsFermes !== true && (
+            <BandeauVerrou contexte={ecranProps.contexte} calepinageId={calepinageId} />
           )}
           {alertes}
         </BandeauAlertes>

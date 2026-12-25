@@ -4,6 +4,7 @@
    n'invente rien. Le SVG serveur est inséré tel quel ; `svg: null` n'est
    jamais un cadre vide — les motifs du serveur (`manquantes`, `bloquants`)
    sont rendus AU CARACTÈRE PRÈS, jamais reformulés côté écran. */
+import { fermetureAtelier, motifFermeture } from './conflitEcriture'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -1432,5 +1433,21 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
       expect(carte).toHaveTextContent(phrase)
       expect(within(carte).queryByTestId('cal-docs-avis-dxf') !== null).toBe(!chaine)
     })
+  })
+})
+
+it('FERMETURE — « Enregistrer » du schéma dit la raison de l’atelier (dossier archivé, pas « conception figée »)', async () => {
+  servir(exempleContrat('calepinage', 'calepinage_sld', 'exemple'))
+  const fermeture = fermetureAtelier({ archive: true, raison_lecture_seule: 'Calepinage archivé : restaurez-le avant toute modification.' })
+  render(<MemoryRouter><SchemaUnifilairePanel calepinageId={12} lectureSeule fermeture={fermeture} /></MemoryRouter>)
+  expect(await screen.findByTestId('acal161-enregistrer')).toHaveAttribute('title', motifFermeture(fermeture))
+})
+
+describe('FERMETURE — schéma d’un dossier fermé sans panneau : le constat, sans consigne (R5-4)', () => {
+  it('ni « posez les panneaux » ni bouton', () => {
+    render(<MotifsSchema ferme donnees={{ bloquants: ['Aucun panneau n\'est posé : posez les panneaux à l\'étape Panneaux, le schéma se dessinera ensuite.'], manquantes: [] }}
+      onPoserPanneaux={() => {}} />)
+    expect(screen.getByRole('listitem')).toHaveTextContent(/^Aucun panneau n['’]est posé\.$/)
+    expect(screen.queryByRole('button', { name: /étape Panneaux/ })).toBeNull()
   })
 })

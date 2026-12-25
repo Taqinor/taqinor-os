@@ -1089,6 +1089,7 @@ class InventaireDesEchantillonsTest(unittest.TestCase):
             'source', 'voc_froid_v', 'voc_froid_limite_v', 'voc_froid_conforme',
             'temperature_froide_c', 'vmp_chaud_v', 'temperature_chaude_c',
             'demarrage_v', 'demarrage_source', 'vmp_chaud_conforme', 'isc_a',
+            'mppt_min_v', 'demarrage_conforme', 'couleur', 'couleur_mppt',
             'temperature_source', 'indetermine'])
         lignes = []
         for nom in ('exemple', 'exemple_a_completer', 'exemple_bloque',

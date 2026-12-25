@@ -628,6 +628,109 @@ describe('Lot 65 — le pré-test par boîte englobante ne change aucun chiffre 
   });
 });
 
+describe('UN-CHIFFRE-CONSTRUCTEUR — le comparatif ne contredit pas la carte de la pose posée', () => {
+  const production = (tr: Element) => (tr.querySelectorAll('td')[3].textContent ?? '').replace(/\s+/g, ' ').trim();
+  const poser = (ctx: Ctx, carteProd: string) => {
+    const w = ctx.matrixResult!.winner;
+    Object.assign(ctx, {
+      opts: { chiffrage: {} },
+      configAffichee: { family: w.family, tiltDeg: w.tiltDeg, azimuthDeg: w.azimuthDeg, grid: { panelOrientation: w.orientation } },
+      carteAffichee: { count: w.placedCount },
+    });
+    document.body.insertAdjacentHTML('beforeend', `<dd id="rp9-reco-prod">${carteProd}</dd>`);
+  };
+
+  it('ERP : la ligne posée reprend le chiffre et le mot de la carte, les autres se disent « estimation »', () => {
+    const ctx = makeCtx();
+    poser(ctx, '20 781 kWh/an<span> · simulation</span>');
+    matrice(ctx).paintComparison();
+    const [posee, ...autres] = Array.from(document.querySelectorAll('#rp9-compare tr'));
+    expect(production(posee)).toBe('20 781 simulation');
+    expect(autres.length).toBeGreaterThan(0);
+    for (const tr of autres) expect(production(tr)).toMatch(/^[\d\s]+ estimation$/);
+  });
+
+  it('ERP : la carte sans chiffre ⇒ aucun chiffre sur la ligne posée', () => {
+    const ctx = makeCtx();
+    poser(ctx, '<span>—</span><span>production au prochain enregistrement</span>');
+    matrice(ctx).paintComparison();
+    expect(production(document.querySelector('#rp9-compare tr')!)).toBe('—');
+  });
+
+  it('page publique : la cellule reste le nombre seul', () => {
+    const ctx = makeCtx();
+    matrice(ctx).paintComparison();
+    for (const tr of Array.from(document.querySelectorAll('#rp9-compare tr'))) expect(production(tr)).toMatch(/^[\d\s]+$/);
+  });
+});
+
+// Rejeu du lot (point A) — la composition RÉELLE (solveur vivant, matrice, carte) : la pose posée d'après le solveur n'écrit
+// pas `configAffichee`, et le comparatif n'avait alors AUCUNE ligne « simulation ».
+describe('UN-CHIFFRE-CONSTRUCTEUR — composition réelle : le comparatif porte la pose de la carte', () => {
+  const texte = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const lignes = () => Array.from(document.querySelectorAll('#rp9-compare tr')).map((tr) => Array.from(tr.querySelectorAll('td'), texte));
+  const composer = () => {
+    document.body.innerHTML = '<dd id="rp9-reco-prod"></dd><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-panels"></dd><div id="rp9-variants"></div>'
+      + '<div id="rp9-compare-wrap" hidden><table><tbody id="rp9-compare"></tbody></table></div>';
+    const pan = { id: 'z1', label: 'Zone 1', vertices: TOIT, obstacles: [], roofType: 'flat' };
+    const ctx = {
+      rec: { targetAnnualKwh: 12000 }, closed: true, vertices: TOIT, roofType: 'flat', areas: [pan], activeAreaId: 'z1', activeArea: () => pan,
+      opts: { chiffrage: { simulation: { p50_kwh: 20781, a_jour: true } } }, dom: {}, centroid: TOIT[0], centroidLat: LAT, pinned: new Set(),
+      sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' }, v4YieldCache: new Map(), overhangM: 0,
+      documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [], neededAuto: false, neededPanels: 8,
+      devisMode: true, layoutState: null, freeMode: false, layoutPlan: null, matrixSort: { key: 'annualKwh', dir: 'desc' }, matrixFilter: 'all',
+    } as unknown as Ctx;
+    const partage = { obstructionRings: () => [], obstructionClearances: () => [] };
+    let m: ReturnType<typeof createMatrix>;
+    const deps = { renderScene: () => {}, paintComparison: () => m.paintComparison(), highlightRow: (id: string | null) => m.highlightRow(id),
+      syncProductionWindow: () => {}, prefillLead: () => {}, syncChips: () => {}, renderMatrixOptimumCard: () => {}, monthlyBill: () => FACTURE, setStatus: () => {}, ...partage };
+    const opt = createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]);
+    m = createMatrix(ctx, { renderConfig: () => {}, monthlyBill: () => FACTURE, ...partage });
+    m.recomputeMatrix();
+    opt.liveResolveFlat();
+    return { ctx, opt, m };
+  };
+  const carte = () => String((document.getElementById('rp9-reco-panels')!.textContent ?? '').split(/[ ×]/)[0]);
+  const verifier = (ligne: string[]) => {
+    expect(ligne[1]).toBe(carte());
+    expect(ligne[3]).toBe('20 781 simulation');
+  };
+
+  it('pose posée par le solveur : UNE ligne la porte, avec le chiffre de la carte', () => {
+    composer();
+    const toutes = lignes();
+    const dites = toutes.filter((l) => l[3].endsWith('simulation'));
+    expect(dites).toHaveLength(1);
+    verifier(dites[0]);
+    for (const l of toutes.filter((x) => x !== dites[0])) expect(l[3]).not.toContain('simulation');
+  });
+
+  it('pose absente des candidats (besoin changé après le balayage) : une ligne « Pose actuelle », une seule', () => {
+    const { ctx, opt } = composer();
+    ctx.neededPanels = 17;
+    opt.liveResolveFlat();
+    opt.liveResolveFlat();
+    const dites = lignes().filter((l) => l[3].endsWith('simulation'));
+    expect(dites).toHaveLength(1);
+    expect(dites[0][0]).toBe('Pose actuelle');
+    expect(dites[0][2]).toBe(texte(document.getElementById('rp9-reco-kwc')).replace(' kWc', ''));
+    verifier(dites[0]);
+  });
+
+  it('« Couvre le besoin » : une carte d’un autre nombre n’est pas la pose posée', () => {
+    const { ctx, opt } = composer();
+    for (const besoin of [17, 22, 30]) { // à 30, la carte « Couvre le besoin » en propose 34
+      ctx.neededPanels = besoin;
+      opt.liveResolveFlat();
+      for (const bouton of Array.from(document.querySelectorAll<HTMLElement>('[data-variant][aria-pressed="true"]'))) {
+        // figures ET phrase : « 30 panneaux … » suivi de « 34 panneaux suffisent » est le défaut
+        expect(new Set(Array.from(texte(bouton).matchAll(/(\d+) panneaux/g), (x) => x[1]))).toEqual(new Set([carte()]));
+      }
+    }
+    expect(document.querySelector('[data-variant]')).not.toBeNull();
+  });
+});
+
 // Lot 69 (D4) — un seul chiffre : sur un L, la pose par ailes loge plus que la meilleure ligne du tableau.
 describe('« Recommandé » ne contredit jamais la pose automatique', () => {
   it('L où les ailes gagnent : aucune ligne « Recommandé » (ni phrase) ne porte moins que ce qui est posé', async () => {

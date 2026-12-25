@@ -242,6 +242,12 @@ describe('Lot 2 critique #32 — lecture seule', () => {
     fireEvent.click(bouton)
     expect(calepinageApi.calepinages.reprendreVisite).not.toHaveBeenCalled()
   })
+
+  it('FERMETURE — la raison est celle de l’atelier (variante), pas la phrase générique', async () => {
+    servir('exemple_avant_reprise')
+    render(<MemoryRouter><RepriseVisite calepinageId={1} lectureSeule fermeture={{ etat: 'variante', raison: 'Vous êtes sur une variante du calepinage.' }} /></MemoryRouter>)
+    expect(await screen.findByTestId('cal-reprise-lecture-seule')).toHaveTextContent('Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
+  })
 })
 
 describe('ACAL527 — bandeau « n écarts avec la visite »', () => {

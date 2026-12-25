@@ -8,6 +8,9 @@ import { libellePasseOutreDevisFige } from './projet'
    Résultats disait que les changements n'y entrent pas. Tout est lu du design-context, rien n'est redéduit d'un rôle.
    ========================================================================== */
 
+// Les deux sorties : l'aspect des boutons de bandeau de l'atelier (`BandeauConceptionRapide`).
+const BOUTON = 'min-h-[44px] rounded-md border border-border px-4 text-sm font-semibold text-foreground'
+
 export default function BandeauDevisLie({ contexte, lectureSeule = false, onReviser = null, onPasserOutre = null }) {
   const lie = contexte?.calepinage?.devis_lie ?? null
   if (lectureSeule || lie?.id == null || contexte.archive === true) return null // archivé : `BandeauArchive` le dit, seul
@@ -26,16 +29,16 @@ export default function BandeauDevisLie({ contexte, lectureSeule = false, onRevi
   }
   if (!passerOutre) return null
   return (
-    <div className="cal-alerte-entiere" data-testid="cal-devis-fige-directeur" data-ton="info" role="status">
+    <div className="cal-alerte-entiere cal-bandeau-fermeture" data-testid="cal-devis-fige-directeur" data-ton="info" role="status">
       <p><strong>Lecture seule</strong></p>
       <p>{`${contexte.raison_lecture_seule || 'Le devis lié ne suit plus la conception.'} En tant que directeur, vous pouvez passer outre.`}</p>
-      <div>
+      <div className="flex flex-wrap gap-3">
         {peutReviser && (
-          <button type="button" data-testid="acal-reviser-lecture-seule" onClick={() => onReviser(lie.id, lie.reference ?? '')}>
+          <button type="button" className={BOUTON} data-testid="acal-reviser-lecture-seule" onClick={() => onReviser(lie.id, lie.reference ?? '')}>
             Réviser (nouvelle version)
           </button>
         )}
-        {onPasserOutre && <button type="button" data-testid="cal-passer-outre-bandeau" onClick={onPasserOutre}>{passerOutre}</button>}
+        {onPasserOutre && <button type="button" className={BOUTON} data-testid="cal-passer-outre-bandeau" onClick={onPasserOutre}>{passerOutre}</button>}
       </div>
     </div>
   )

@@ -10,6 +10,8 @@ import { oublierLecturesServies, useCibleFactures } from './lectures'
 import calepinageApi from '../../../../../../api/calepinageApi'
 import { exempleContrat, reponseContrat } from '../../../../../../test/fixtures/contractSamples'
 import EtapeResultats from '../EtapeResultats'
+import { productionPubliee } from './sources'
+import ToitTerrasse from './ToitTerrasse'
 
 vi.mock('../../../../../../api/calepinageApi', () => ({ default: {
   calepinages: { cibleFactures: vi.fn(), resultat: vi.fn(), explications: vi.fn(), designContext: vi.fn(), pertes: vi.fn(), get: vi.fn() },
@@ -440,4 +442,57 @@ describe('GUIDE-PUISSANCE — Résultats, « Ce qui est déjà sûr »', () => {
     rendre(20)
     expect(await tuile()).toHaveTextContent('à renseigner')
   })
+})
+
+/* TOIT-PLAT (enquête) — ce que rend l'atelier React avec un résultat servi de toit plat (inclinaison 0, azimut 0 ou null,
+   est-ouest) : les angles ne sont lus par aucune tuile de production ; seul l'état de la simulation décide. */
+describe('TOIT-PLAT — l’atelier sur un toit plat', () => {
+  afterEach(() => { cleanup(); document.body.innerHTML = '' })
+
+  const plat = (inclinaison, azimut) => {
+    const servi = structuredClone(exempleContrat('calepinage', 'calepinage_resultat'))
+    Object.assign(servi.pose.pans[0], { inclinaison_deg: inclinaison, azimut_deg: azimut })
+    servi.pose.pans.length = 1
+    servi.pose.total_modules = servi.pose.pans[0].modules
+    return servi
+  }
+  const rendre = (servi) => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi })
+    for (const nom of ['explications', 'designContext', 'pertes', 'get']) calepinageApi.calepinages[nom].mockResolvedValue({ data: {} })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    render(createElement(MemoryRouter, null, createElement(EtapeResultats, { calepinageId: 41, builderApi: { serializeLayout: () => ({ zones: [] }) } })))
+  }
+
+  it.each([['à plat, plein nord noté 0', 0, 0], ['à plat, azimut null', 0, null], ['est-ouest', 10, 90]])(
+    '%s : la puce de l’étape Panneaux lit le P50 servi', (_cas, inclinaison, azimut) => {
+      const servi = plat(inclinaison, azimut)
+      expect(productionPubliee(servi)).toMatchObject({ p50: servi.production.total.p50_kwh, panneaux: servi.pose.total_modules })
+    })
+
+  it('simulation périmée : rien de publié (la puce passe au constructeur), jamais l’ancien chiffre', () => {
+    const perime = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime'))
+    expect(productionPubliee(perime)).toBeNull()
+  })
+
+  it('le « — » du constructeur avec sa cause n’est pas lu comme un chiffre de production', () => {
+    document.body.innerHTML = '<dd id="rp9-reco-prod">—production au prochain enregistrement</dd>'
+    expect(lireConstructeur().productionKwh ?? null).toBeNull()
+  })
+
+  it.each([['à plat, azimut 0', 0, 0], ['à plat, azimut null', 0, null]])('%s : la tuile de Résultats lit le P50, jamais « — »', async (_cas, inclinaison, azimut) => {
+    const servi = plat(inclinaison, azimut)
+    rendre(servi)
+    const heros = await screen.findByTestId('cal-resultats-tuiles')
+    const attendu = Math.round(servi.production.total.p50_kwh).toLocaleString('fr-FR').replace(/\s/g, '\\s?')
+    await waitFor(() => expect(heros.textContent).toMatch(new RegExp(attendu)))
+  })
+
+  it.each([['inclinaison 0', { tiltDeg: 0 }, 'Inclinaison des panneaux : 0°'], ['inclinaison absente : ni 0° ni 22°', {}, null]])(
+    'ToitTerrasse, %s', (_cas, geometrie, ligne) => {
+      const documentOutil = { activeAreaId: 'z1', zones: [{ id: 'z1', roofType: 'flat', geometry: { count: 8, family: 'south', ...geometrie } }] }
+      render(createElement(MemoryRouter, null, createElement(ToitTerrasse, { documentOutil })))
+      const bloc = screen.getByTestId('cal-panneaux-toit-terrasse')
+      if (ligne) expect(bloc).toHaveTextContent(ligne)
+      else expect(bloc).not.toHaveTextContent('Inclinaison des panneaux')
+    })
 })

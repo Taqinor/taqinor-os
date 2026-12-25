@@ -69,7 +69,7 @@ function lirePoseVivante() {
    Lot 53 — le tic ne relit que si la garde du relevé le permet (`gardeReleve.js`), et rien ne se relit pendant un glissé. */
 const PERIODE_DOCUMENT_MS = 1500
 /** « 17,75 kWc » (la puissance du site, formatée par `lirePoseDocument`) → 17.75 ; `null` sans nombre (« module à choisir »). */
-const kwcDuTexte = (texte) => {
+export const kwcDuTexte = (texte) => {
   const n = Number(String(texte ?? '').replace(/[^\d,.-]/g, '').replace(',', '.'))
   return /\d/.test(texte ?? '') && Number.isFinite(n) ? n : null
 }

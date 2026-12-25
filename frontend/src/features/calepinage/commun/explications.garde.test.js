@@ -121,6 +121,11 @@ describe('ACAL872 — la bulle', () => {
     expect(screen.getByRole('link', { name: /Voir le lexique complet/ })).toHaveAttribute('href', '/aide/lexique')
   })
 
+  it('UN-CHIFFRE-FORMAT — les pertes s’écrivent comme sur la tuile : une décimale', () => {
+    const entree = REGISTRE.find((e) => e.cle === 'production.pertes_totales')
+    expect(remplirPhrase(entree, { production: { total: { total_loss_pct: 26 } } })).toContain('Au total, 26,0 % de')
+  })
+
   it('une valeur absente s’écrit « valeur non publiée », jamais 0', () => {
     const entree = REGISTRE.find((e) => e.cle === 'production.p50_kwh')
     const phrase = remplirPhrase(entree, { production: { total: { kwc: null } } })

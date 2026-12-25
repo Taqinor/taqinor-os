@@ -1,4 +1,5 @@
 // ENF22 — helpers extraits de AffectationChaines.jsx (react-refresh/only-export-components) : le fichier composant n'exporte plus que des composants.
+import { phraseChaine } from '../electrique/tensionsChaines'
 
 /* ============================================================================
    CAL234 — AFFECTER LES CHAÎNES À LA MAIN, AVEC LE VERDICT EN DIRECT.
@@ -62,6 +63,36 @@ export function couleurServie(ligne, mode) {
   const couleur = mode === 'chaine' ? ligne.couleur_chaine : ligne.couleur_mppt
   return typeof couleur === 'string' && couleur ? couleur : null
 }
+
+/* ELEC-AFFECTATION — l'APERÇU d'une proposition reprend les teintes SERVIES de sa NOUVELLE chaîne (table enregistrée,
+   sinon `chaines[]` de l'évaluation), jamais celles de l'ancienne. Teinte pas encore servie : `null`. */
+export function recolorer(lignes, serveur, chaines) {
+  const parChaine = new Map()
+  const parEntree = new Map()
+  let gris = null
+  const entree = (l) => `${l.onduleur}/${l.mppt}`
+  for (const l of serveur || []) {
+    if (l.chaine == null) gris = l.couleur_chaine ?? gris
+    else {
+      parChaine.set(l.chaine, l.couleur_chaine)
+      if (l.mppt != null) parEntree.set(entree(l), l.couleur_mppt)
+    }
+  }
+  const servies = new Map((chaines || []).map((c) => [c.chaine, c]))
+  return lignes.map((l) => {
+    if (l.chaine == null) return { ...l, couleur_chaine: gris, couleur_mppt: gris }
+    const c = servies.get(l.chaine)
+    return {
+      ...l,
+      couleur_chaine: parChaine.get(l.chaine) ?? c?.couleur ?? null,
+      couleur_mppt: l.mppt == null ? gris : parEntree.get(entree(l)) ?? (c?.mppt === l.mppt ? c.couleur_mppt : null) ?? null,
+    }
+  })
+}
+
+/** Les phrases des seules chaînes `numeros` (affectées dans la session), dans l'ordre du serveur. */
+export const phrasesAffectation = (chaines, numeros) => (Array.isArray(chaines) ? chaines : [])
+  .filter((c) => numeros.has(c.chaine)).map(phraseChaine)
 
 /* ACAL725 — le drapeau « optimiseur » PAR MODULE (`affectation_manuelle[].optimiseur`, ACAL733) : vrai, faux,
    ou ABSENT (le module suit le produit déclaré pour le document) — jamais `null` envoyé. */

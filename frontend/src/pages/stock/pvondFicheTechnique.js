@@ -297,6 +297,10 @@ const CHAMPS_LISTE_PAR_TYPE = {
   optimiseur: ['opt_onduleurs_compatibles'],
 }
 
+// ACAL700 — TEXTE libre (CharField non nul : vide = '', jamais `null`). Le
+// serveur n'a aucune liste de valeurs admises : aucune n'est proposée ici.
+const CHAMPS_TEXTE_PAR_TYPE = { module: ['techno_cellule'] }
+
 /** ACAL663 — les champs électriques que `FicheChampsElectriques` saisit, par
  * type backend : numériques, oui/non/non publié (`CHOIX_TRI`), liste de SKU. */
 export const CHAMPS_ELECTRIQUES_FICHE = {
@@ -304,7 +308,7 @@ export const CHAMPS_ELECTRIQUES_FICHE = {
     numeriques: ['cellules_serie', 'temp_coeff_isc_pct_c',
       'degradation_annuelle_pct', 'degradation_annee1_pct', // ASTK265
       'garantie_pct_a_10_ans', 'garantie_pct_a_25_ans'],
-    tri: [], liste: [],
+    tri: [], liste: [], texte: CHAMPS_TEXTE_PAR_TYPE.module,
   },
   onduleur: {
     numeriques: ['ond_pnom_reduite_debut_c', 'ond_pnom_pente_pct_c',
@@ -565,6 +569,7 @@ export const LIBELLES_FICHE = {
   tolerance_pmax_max_pct: 'Tolérance de puissance — borne haute (%)',
   // ACAL663 — champs lus par les modèles électriques (vide = non publié)
   cellules_serie: 'Cellules en série',
+  techno_cellule: 'Technologie de cellule', // ACAL700
   temp_coeff_isc_pct_c: 'Coefficient de température de Isc (%/°C)',
   ond_pnom_reduite_debut_c: 'Réduction de puissance — début (°C)',
   ond_pnom_pente_pct_c: 'Réduction de puissance — pente (%/°C)',
@@ -696,6 +701,7 @@ export function groupeFicheAffichage(fiche) {
     ...CHAMPS_PAR_TYPE[type],
     ...(CHAMPS_TRI_PAR_TYPE[type] ?? []),
     ...(CHAMPS_LISTE_PAR_TYPE[type] ?? []),
+    ...(CHAMPS_TEXTE_PAR_TYPE[type] ?? []),
     ...(CHAMPS_CHOIX_PAR_TYPE[type] ?? []),
     ...(COURBES_PAR_TYPE[type] ?? []),
   ]
@@ -743,7 +749,8 @@ export function ficheFieldsVides() {
   for (const cles of Object.values(CHAMPS_CHOIX_PAR_TYPE)) {
     for (const cle of cles) out[cle] = ''
   }
-  for (const cles of [...Object.values(CHAMPS_TRI_PAR_TYPE), ...Object.values(CHAMPS_LISTE_PAR_TYPE)]) {
+  for (const cles of [...Object.values(CHAMPS_TRI_PAR_TYPE), ...Object.values(CHAMPS_LISTE_PAR_TYPE),
+    ...Object.values(CHAMPS_TEXTE_PAR_TYPE)]) {
     for (const cle of cles) out[cle] = ''
   }
   for (const cles of Object.values(COURBES_PAR_TYPE)) {
@@ -767,7 +774,7 @@ export function champsFicheDepuisServeur(fiche) {
   for (const cles of Object.values(CHAMPS_BOOLEENS_PAR_TYPE)) {
     for (const cle of cles) out[cle] = !!fiche[cle]
   }
-  for (const cles of Object.values(CHAMPS_CHOIX_PAR_TYPE)) {
+  for (const cles of [...Object.values(CHAMPS_CHOIX_PAR_TYPE), ...Object.values(CHAMPS_TEXTE_PAR_TYPE)]) {
     for (const cle of cles) out[cle] = fiche[cle] ? String(fiche[cle]) : ''
   }
   for (const cles of Object.values(CHAMPS_TRI_PAR_TYPE)) {
@@ -809,6 +816,10 @@ export function champsFichePourType(ficheType, ficheFields) {
   for (const cle of CHAMPS_CHOIX_PAR_TYPE[typeBackend] ?? []) {
     const brut = ficheFields?.[cle]
     out[cle] = brut ? String(brut) : ''
+  }
+  // ACAL700 — texte libre, espaces de bord retirés.
+  for (const cle of CHAMPS_TEXTE_PAR_TYPE[typeBackend] ?? []) {
+    out[cle] = String(ficheFields?.[cle] ?? '').trim()
   }
   // AGR105 — oui/non/non publié → true/false/null.
   for (const cle of CHAMPS_TRI_PAR_TYPE[typeBackend] ?? []) {

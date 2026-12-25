@@ -6,7 +6,7 @@
  */
 import { CELLULE_SURFACE_REFUSEE, geodesicAreaM2, MOTIF_SURFACE_REFUSEE, motifSurfacesRefusees, PANEL_LENGTH_M, PANEL_WIDTH_M, SURFACE_TOIT_MAX_M2, surfaceToitRefusee } from '../../lib/roof';
 // CALX126 — formatage FR + échappement partagés (chaînes pures : ce module reste sans DOM).
-import { esc as escHtml, fmt } from './dom';
+import { esc as escHtml, fmt, fmtKwc } from './dom';
 import { type AreaResult } from '../../lib/roofAreas';
 import { NORTH_FACING_OFFSOUTH_DEG, NORTH_FACING_TOLERANCE_DEG } from '../../lib/estimatorBrainV3';
 import { type AreaRecord } from './types';
@@ -395,12 +395,9 @@ export function celluleSurfaceDuPan(areaM2: number, garde = false): string {
   return areaM2 > 0 ? String(Math.round(areaM2)) : '—';
 }
 
-/** Une cellule : le nombre formaté, ou VIDE (jamais 0) quand la valeur manque. */
-function cellule(v: number | null, decimales = 0): string {
-  if (v === null) return '<span class="text-lune-faint" data-cellule-vide>—</span>';
-  return decimales
-    ? v.toLocaleString('fr-FR', { maximumFractionDigits: decimales })
-    : fmt(Math.round(v));
+/** Une cellule : le nombre formaté (entier par défaut), ou VIDE (jamais 0) quand la valeur manque. */
+function cellule(v: number | null, format = (n: number): string => fmt(Math.round(n))): string {
+  return v === null ? '<span class="text-lune-faint" data-cellule-vide>—</span>' : format(v);
 }
 
 /**
@@ -408,20 +405,20 @@ function cellule(v: number | null, decimales = 0): string {
  * touche jamais l'arbre). Une ligne par surface, un total par bâtiment, un total de
  * site ; chaque cellule vide porte son motif, visible à l'écran.
  */
-export function htmlTableSite(stats: SiteStats): string {
+export function htmlTableSite(stats: SiteStats, mention = ''): string { // UN-CHIFFRE-CONSTRUCTEUR — « · non enregistré »
   // ACAL981 — un groupe sans identifiant se nomme par son rang (« Bâtiment 1 »), jamais « sans id ».
   const rangDe = (id: string | null): number => stats.parBatiment.findIndex((b) => b.buildingId === id) + 1;
   // ACAL1513 (K-COLONNE-ETROITE) — chaque ligne est une FICHE empilée sur deux cellules (qui / chiffres), aucune largeur
   // minimale : le tableau tient dans la colonne de droite (≈ 270 px) sans défilement horizontal.
   const chiffres = (v: { areaM2: number | null; modules: number | null; kwc: number | null; motif: string }): string => `
-      <td class="px-2 py-1 text-right align-top"><span class="block">${cellule(v.modules)} modules</span><span class="block">${cellule(v.kwc, 2)} kWc</span>`
+      <td class="px-2 py-1 text-right align-top"><span class="block">${cellule(v.modules)} modules</span><span class="block">${cellule(v.kwc, fmtKwc)} kWc</span>`
     + `<span class="block text-lune-faint">${cellule(v.areaM2)} m²</span>${v.motif ? `<span class="block text-lune-faint">${escHtml(v.motif)}</span>` : ''}</td>`;
   const ligneHtml = (l: LigneSite): string => `<tr data-site-ligne="${escHtml(l.id)}" data-site-genre="${escHtml(l.genre)}" class="border-t border-white/10">
       <td class="px-2 py-1 align-top"><span class="text-white">${escHtml(l.label)}</span>${etiquettePanExistant(l)}`
     + `<span class="block text-lune-faint">${escHtml(LIBELLE_GENRE_LIGNE[l.genre])} · ${escHtml(libelleBatiment(l.buildingId, rangDe(l.buildingId)))}</span></td>${chiffres(l)}
     </tr>`;
   const totalHtml = (t: TotalSite): string => `<tr data-site-total="${escHtml(t.buildingId ?? '')}" class="border-t border-white/15 font-semibold">
-      <td class="px-2 py-1 align-top text-white">Total ${escHtml(t.buildingId ?? (stats.parBatiment.includes(t) ? libelleBatiment(null, rangDe(null)) : 'du site'))}</td>${chiffres(t)}
+      <td class="px-2 py-1 align-top text-white">Total ${escHtml(t.buildingId ?? (stats.parBatiment.includes(t) ? libelleBatiment(null, rangDe(null)) : 'du site'))}${escHtml(mention)}</td>${chiffres(t)}
     </tr>`;
   const corps = stats.parBatiment
     .map(
@@ -433,7 +430,7 @@ export function htmlTableSite(stats: SiteStats): string {
   const s = stats.site; // ACAL1513 — le total du SITE en tête, toujours visible (le pied ne porte que les totaux de bâtiment)
   return `<table data-site-stats class="mt-3 w-full border-collapse text-xs tabular-nums text-lune-soft">
       <caption class="pb-1 text-left text-[11px] uppercase tracking-wide text-lune-faint">Site — pans de toit et surfaces de pose`
-    + `<span data-site-resume class="block text-xs font-semibold normal-case tracking-normal text-white">Total du site : ${cellule(s.modules)} modules · ${cellule(s.kwc, 2)} kWc</span></caption>
+    + `<span data-site-resume class="block text-xs font-semibold normal-case tracking-normal text-white">Total du site : ${cellule(s.modules)} modules · ${cellule(s.kwc, fmtKwc)} kWc${escHtml(mention)}</span></caption>
       <thead>
         <tr class="border-b border-white/15 text-left text-[11px] uppercase tracking-wide text-lune-faint">
           <th class="px-2 py-1">Surface</th>

@@ -34,7 +34,7 @@ import ApercuMaterielDevis from './ApercuMaterielDevis'
 import ColonneDocuments from '../documents/ColonneDocuments'
 import { LIBELLE_LECTURE_PRET, publierLecturePret, signalerPoseDifferente } from './lecturePretAEnvoyer'
 import { ongletParCle } from '../atelier/onglets'
-import { premierOngletEtape } from '../atelier/parcoursGuide'
+import { phraseACompleter, premierOngletEtape } from '../atelier/parcoursGuide'
 import {
   ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, groupeDuControle, rangerControles, valeurAffichee,
 } from './PretAEnvoyer.helpers'
@@ -1560,4 +1560,26 @@ describe('« et N autres »', () => {
     fireEvent.click(lien)
     expect(amener).toHaveBeenCalled()
   })
+})
+
+// ELEC-EXPERT — la ligne « Dossier électrique » dit le compte de `phraseACompleter` : jamais « 3 points » sans dire de quoi.
+describe('ELEC-EXPERT — « Dossier électrique » nomme le compte de son étape', () => {
+  // Cinq points à régler en tout, dont trois à l'étape Électrique.
+  const lecture = [
+    { ...ligne(modeleARegler, 'verdict_electrique'), libelle: 'Dossier électrique', valeur_texte: 'À compléter : 3 points' },
+    ligne(modeleARegler, 'chutes_tension'), ligne(modeleARegler, 'terre_protections'),
+    ligne(modeleARegler, 'ombrage_chiffre'), ligne(modeleARegler, 'visite_validee'),
+  ]
+
+  it.each([['la liste', 9201, {}], ['la présentation par étape', 9202, { groupes: true }]])(
+    '%s : les deux nombres, chacun sous son nom, une seule fois', async (_cas, id, props) => {
+      const phrase = phraseACompleter({ etape: 3, total: 5 })
+      expect(phrase).toBe('À compléter : 5 points au total · 3 à l’étape Électrique')
+      calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(lecture))
+      monter({ calepinageId: id, ...props })
+      const rangee = await screen.findByTestId('cal-pret-ligne-verdict_electrique')
+      await waitFor(() => expect(rangee).toHaveTextContent(phrase))
+      expect(rangee.textContent.split('À compléter')).toHaveLength(2) // une seule occurrence
+      expect(rangee).not.toHaveTextContent('À compléter : 3 points')
+    })
 })

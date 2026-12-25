@@ -2,7 +2,6 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
-import useResource from '../../../hooks/useResource'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { dateHeureMaroc, formatDate, formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card } from '../../../ui'
@@ -26,7 +25,7 @@ import LigneValeursPubliees from './LigneValeursPubliees'
 import ResultatIncomplet from './ResultatIncomplet'
 import { raisonPartAbsente } from './chiffresServis'
 import {
-  kwh, kwhParKwc, nonPublie, pourcentagePerf,
+  kwh, nonPublie, pourcentagePerf,
 } from './ResultatHeros.helpers'
 import useSuiviJob from './useSuiviJob'
 import {
@@ -34,7 +33,8 @@ import {
   useConceptionRefusee,
 } from './refusPublie'
 import { reprendreSimulationAuto } from './simulationAuto'
-import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, ecouterResultat, p50Frais, relireResultatPartage, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
+import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, p50Frais, relireResultatPartage, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
+import useResultatDeLaPose from './resultatDeLaPose'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import { HAUTEUR_RESERVEE } from '../atelier/onglets'
 import { messageLectureSimulation } from '../delaiReseau'
@@ -47,6 +47,7 @@ import PrixARenseigner from '../commun/PrixARenseigner'
 import CorrectionFiche from '../commun/CorrectionFiche'
 import { phrasePrixARenseigner, postesDuMotif } from '../commun/prixARenseigner.helpers'
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
+import MentionPoseEnregistree, { PoseEnregistree } from './MentionPoseEnregistree'
 import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ============================================================================
@@ -663,7 +664,10 @@ function TableauParPan({ parPan, total = null }) {
               <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
                 {incomplet ? nonPublie(total?.performance_ratio_motif) : tiret(pan.performance_ratio, pourcentagePerf)}
               </td>
-              <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{tiret(pan.specific_yield_kwh_kwc, kwhParKwc)}</td>
+              <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
+                {/* UN-CHIFFRE-EXPERT — sans décimale, comme Résultats et la tuile « Productible ». */}
+                {tiret(pan.specific_yield_kwh_kwc, (x) => `${formatNumber(x, { decimals: 0 })} kWh/kWc`)}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -677,29 +681,25 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const id = calepinageId ?? idRoute
   const expert = useExpertParUrl()
 
-  const { data: donneesEcran, loading, error, refetch } = useResource(
-    () => relireResultatPartage(id), id, // ACAL2075 — la lecture partagée : une requête pour tout l'Expert
+  // ACAL2075 — la lecture partagée ; UN-CHIFFRE-PROD — jamais la réponse d'avant l'enregistrement (`depasse`).
+  const { data: lu, loading, error, refetch, depasse } = useResultatDeLaPose(
     // ACAL1905 — un délai dépassé se dit « Calcul en cours… » (avec « Réessayer ») ; ACAL2075 — sinon la phrase partagée
     // qui nomme la simulation et le geste (`messageLectureSimulation`).
-    { select: (r) => r.data, errorMessage: messageLectureSimulation },
+    id, { errorMessage: messageLectureSimulation },
   )
   // ACAL698 — « Voir les sources » ouvre le <details> « Réglages utilisés ».
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)
   // Lot 24 / O-7 — le serveur dit la simulation partie seule en file ou en cours (sans `job_id` sur le chemin du moteur) :
   // l'onglet le dit, ne propose aucun relancement et relit `resultat/` JUSQU'À LA FIN, en silence (jamais l'état de
   // chargement de l'écran, qui le démonterait), par le même mécanisme que l'étape Panneaux (`useRelectureTantQueSimulation`).
-  // N12 — la dernière lecture PUBLIÉE prime (enregistrement, fin de simulation, relecture silencieuse ou autre écran) :
-  // l'onglet ne garde jamais l'ancien chiffre jusqu'au remontage.
-  const [publie, setPublie] = useState(null)
-  useEffect(() => ecouterResultat(id, (d) => setPublie({ id, data: d })), [id])
-  const lu = publie?.id === id ? publie.data : donneesEcran
+  // N12 — la dernière lecture PUBLIÉE prime (`useResultatDeLaPose`) : l'onglet ne garde jamais l'ancien chiffre.
   const serveurEnCours = lu?.simulation_automatique?.en_cours === true && !(lu?.simule === true && lu?.simulation_perimee !== true)
   // La relecture partagée PUBLIE ce qu'elle lit (jamais une réponse d'une pose dépassée) ; un échec : le tour suivant réessaie.
   const relireEnSilence = useCallback(() => relireResultatPartage(id), [id])
   const relectureArretee = useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))
 
-  if (loading || error) {
-    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin={HAUTEUR_RESERVEE} />
+  if (loading || error || depasse) {
+    return <EtatEcranAtelier id={id} loading={loading || !error} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin={HAUTEUR_RESERVEE} />
   }
 
   // Les valeurs lues : celles de la dernière lecture publiée (`lu`), sinon celles de l'écran.
@@ -723,7 +723,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const geometriePresente = (data?.pose?.total_modules ?? 0) > 0 && data?.simule === true
 
   return (
-    <>
+    <PoseEnregistree calepinageId={id} total={data?.pose?.total_modules}>
       <RetourAtelier calepinageId={id} />
       <Card className="flex flex-col gap-4 p-4" data-testid="cal236-panneau" style={{ minHeight: HAUTEUR_RESERVEE }}>
       {/* ACAL872 — le « ? » de la production annuelle, phrase du registre. */}
@@ -757,7 +757,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
       {data?.simule === true && !perime && <PartiesProduction parties={production?.parties} />}
       {data?.simule === true && !perime && <EcartPvgis validation={data?.validation} />}
       {data?.simule === true && !perime && <PourquoiProduction cascade={data?.cascade} />}
-      {data?.simule === true && !perime && <LigneSurLaDuree production={production} incertitude={data?.incertitude} />}
+      {data?.simule === true && !perime && <LigneSurLaDuree calepinageId={id} production={production} incertitude={data?.incertitude} />}
       {data?.simule === true && !perime && <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} />}
       {data?.simule === true && !perime && <GraphiqueMensuel autoconsommation={data?.autoconsommation} production={data?.production} resultat={data} />}
       <ReglagesUtilises simulation={data?.simulation} ouvert={sourcesOuvertes} onBascule={setSourcesOuvertes} />
@@ -765,6 +765,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
       {data?.simule && <SourceMeteo meteo={data?.meteo} />}
       {data?.simule && <IncertitudeSigma incertitude={data?.incertitude} />}
       {!perime && <div className="grid gap-4 grid-cols-1" data-testid="acal1617-grille-production">
+        <MentionPoseEnregistree />
         <div className="min-w-0">
           <p className="mb-1 text-xs font-medium text-muted-foreground">Production mensuelle</p>
           <TableauMensuel mensuel={production?.mensuel} production={production} />
@@ -796,6 +797,6 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
       motifConsommation={raisonPartAbsente(data)} />}
     {/* ACAL781 — « Charges ajoutées » est placée SOUS la journée type (ACAL446) : après le tapis, jamais au-dessus. */}
     <ChargesAjoutees consommation={data?.consommation} />
-    </>
+    </PoseEnregistree>
   )
 }

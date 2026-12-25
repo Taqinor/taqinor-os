@@ -25,14 +25,21 @@ from django.test import SimpleTestCase
 from apps.calepinage.services.chaines import (
     affectation, concevoir_par_pan, _groupes_electriques,
 )
-from apps.calepinage.services.electrique import TemperaturesSite
+from apps.calepinage.services.electrique import (
+    TemperaturesSite, resultat_calepinage,
+)
 from apps.calepinage.services.etapes.inter_rangees import _parts_est_ouest
 from apps.calepinage.services.pvgis_serie import jambes_du_pan
-from apps.calepinage.services.simulation import simuler_calepinage
+from apps.calepinage.services.simulation import (
+    SimulationRefusee, simuler_calepinage,
+)
 from apps.calepinage.tests.test_acal_multi_pans import (
     _ClientParOrientation, _materiel,
 )
 from apps.calepinage.tests.test_calx5_simulation import REGLAGES, _Calepinage
+from .acal_livrables_helpers import (
+    PivotSansBase, calepinage_simule_reel, patch_materiel,
+)
 from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 #: 12 modules face E puis 8 face W, intercalés comme l'atelier les pose.
@@ -215,3 +222,50 @@ class ResumeDevisEstOuestTest(SimpleTestCase):
         cfg = extract_roof_config(_layout(zone))
         self.assertEqual([p['kwc'] for p in cfg['pans']], [6.0, 4.0])
         self.assertEqual(cfg['kwc'], 10.0)
+
+
+class ToitPlatProductionServieTest(SimpleTestCase):
+    """TOIT-PLAT — signalement « la production affiche — » sur un toit plat :
+    ce que ``resultat_calepinage`` sert, à plat sans châssis, châssis sud et
+    est-ouest. « — » n'est dû qu'à un dossier jamais simulé (ou refusé, en
+    nommant le pan et l'étape)."""
+
+    #: (famille, inclinaison des modules, azimut des modules)
+    POSES = (('flush', 0.0, 180.0), ('south', 15.0, 180.0),
+             ('eastwest', 10.0, 90.0))
+
+    def _dossier(self, famille, inclinaison, azimut):
+        zone = _zone_est_ouest()
+        zone.update(facingAzimuthDeg=azimut, pitchDeg=22.0)
+        zone['geometry'].update(family=famille, tiltDeg=inclinaison,
+                                azimuthDeg=azimut)
+        if azimut is None:
+            del zone['facingAzimuthDeg'], zone['geometry']['azimuthDeg']
+        return _layout(zone)
+
+    def test_simule_chaque_pose_a_plat_sert_sa_production(self):
+        for pose in self.POSES:
+            with self.subTest(pose=pose[0]):
+                pivot = calepinage_simule_reel(self._dossier(*pose))
+                with patch_materiel():
+                    rendu = resultat_calepinage(pivot)
+                production = rendu['production']
+                self.assertIs(rendu['simule'], True)
+                self.assertGreater(production['total']['p50_kwh'], 0)
+                [pan] = production['par_pan']
+                self.assertGreater(pan['p50_kwh'], 0)
+                self.assertGreater(pan['specific_yield_kwh_kwc'], 0)
+
+    def test_jamais_simule_aucune_production(self):
+        with patch_materiel():
+            rendu = resultat_calepinage(
+                PivotSansBase(self._dossier(*self.POSES[0])))
+        self.assertIs(rendu['simule'], False)
+        self.assertIsNone(rendu['production']['total']['p50_kwh'])
+
+    def test_orientation_absente_refusee_en_nommant_pan_et_etape(self):
+        with self.assertRaises(SimulationRefusee) as refus:
+            calepinage_simule_reel(self._dossier('flush', 0.0, None))
+        self.assertEqual(refus.exception.champ, 'plans.orientation')
+        self.assertIn('PAN-EO', str(refus.exception))
+        self.assertIn('étape Toit', str(refus.exception))

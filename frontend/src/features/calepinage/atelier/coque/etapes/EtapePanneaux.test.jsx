@@ -290,7 +290,7 @@ describe('étape Panneaux — panneau de droite', () => {
     // dite dans une seconde phrase complète — jamais « 4,40 kWc — 6 panneaux de 710 W ».
     await waitFor(() => expect(facture.querySelector('.cal-pan-option-ligne')).toHaveTextContent('6 panneaux de 710 W · 4,26 kWc'))
     expect(facture.querySelector('[data-zone="conception-du-lead"]'))
-      .toHaveTextContent('D’après les factures du lead : 8 panneaux de 550 W, 4,4 kWc.')
+      .toHaveTextContent('D’après les factures du lead : 8 panneaux de 550 W, 4,40 kWc.')
     expect(facture).not.toHaveTextContent('4,40 kWc —')
     fireEvent.click(facture)
     expect(document.getElementById('rp9-need-input').value).toBe('6')
@@ -369,7 +369,7 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture.querySelector('[data-zone="conception-du-lead"]'))
-      .toHaveTextContent('D’après les factures du lead : 8 panneaux de 550 W, 4,4 kWc.'))
+      .toHaveTextContent('D’après les factures du lead : 8 panneaux de 550 W, 4,40 kWc.'))
     expect(facture.querySelector('.cal-pan-option-ligne')).toBeNull() // aucun compte servi pour 710 W : aucun compte dit
     expect(facture).toBeDisabled()
   })
@@ -436,7 +436,7 @@ describe('étape Panneaux — panneau de droite', () => {
     // la pose actuelle = tout ce qui tient (55) : « Le plus de panneaux », sa part SERVIE à son kWc (ACAL1917), jamais lue sur la pose
     const max = screen.getByTestId('cal-panneaux-option-max')
     expect(max).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 68 % de la consommation55 panneaux · 39,60 kWc$/))
+    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 68 % de la consommation55 panneaux · 39,60 kWc \(estimation\)$/))
     expect(max).not.toHaveTextContent('809')
     expect(document.body).not.toHaveTextContent('de la facture')
     fireEvent.click(facture)
@@ -584,7 +584,7 @@ describe('étape Panneaux — panneau de droite', () => {
     const surInput = espion('#rp9-need-input', 'input')
     rendre()
     const facture = screen.getByTestId('cal-panneaux-option-facture')
-    await waitFor(() => expect(facture).toHaveTextContent('Couvrir la factureRecommandé1 panneau · 0,71 kWc · 6 cible (Factures du lead) · 5 de moins que la cible'))
+    await waitFor(() => expect(facture).toHaveTextContent('Couvrir la factureRecommandé1 panneau · 0,71 kWc (estimation) · 6 cible (Factures du lead) · 5 de moins que la cible'))
     expect(facture).not.toHaveTextContent('4,26')
     expect(facture).not.toHaveTextContent('6 panneaux')
     fireEvent.click(facture)
@@ -625,7 +625,7 @@ describe('étape Panneaux — panneau de droite', () => {
       const [facture, max] = monter()
       await waitFor(() => expect(facture).toHaveTextContent('27 panneaux · 15,66 kWc'))
       await waitFor(() => expect(facture).toHaveTextContent('≈ 63 % de la consommation'))
-      await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 80 % de la consommation40 panneaux · 23,20 kWc$/))
+      await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 80 % de la consommation40 panneaux · 23,20 kWc \(estimation\)$/))
     }
   })
 
@@ -639,7 +639,7 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const [facture, max] = ['facture', 'max'].map((o) => screen.getByTestId(`cal-panneaux-option-${o}`))
     await waitFor(() => expect(facture).toHaveTextContent('≈ 63 % de la consommation'))
-    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 68 % de la consommation20 panneaux · 14,20 kWc$/)) // ACAL1917 : les trois chiffres dès l'ouverture, carte non choisie
+    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 68 % de la consommation20 panneaux · 14,20 kWc \(estimation\)$/)) // ACAL1917 : les trois chiffres dès l'ouverture, carte non choisie
     fireEvent.click(max)
     expect(document.getElementById('rp9-need-input').value).toBe('400')
     document.getElementById('rp9-reco-panels').textContent = '20 × 710 W'
@@ -1387,7 +1387,7 @@ describe('étape Panneaux — sur la carte', () => {
     await waitFor(() => expect(puce).toHaveTextContent('6 689'))
     expect(puce).toHaveTextContent('Production · estimation')
     expect(puce).toHaveTextContent('6 689 kWh / an · hors ombres proches')
-    expect(puce.textContent.split('estimation')).toHaveLength(2) // la mention du constructeur n'est pas dite deux fois
+    expect(puce.textContent.replace('kWc (estimation)', '').split('estimation')).toHaveLength(2) // la mention du constructeur n'est pas dite deux fois
     cleanup()
     document.getElementById('faux-constructeur').remove()
     monterConstructeur({ prod: '6 412 kWh/an · simulation', cover: '—' })
@@ -1396,7 +1396,7 @@ describe('étape Panneaux — sur la carte', () => {
     await waitFor(() => expect(puce).toHaveTextContent('6 412'))
     expect(puce).toHaveTextContent('Production · simulation')
     expect(puce).not.toHaveTextContent('hors ombres proches')
-    expect(puce).not.toHaveTextContent('estimation')
+    expect(puce.textContent.replace('kWc (estimation)', '')).not.toContain('estimation')
   })
 
   it('puce : les quatre chiffres lus ; un chiffre absent est omis', async () => {
@@ -1700,9 +1700,9 @@ describe('étape Panneaux — sur la carte', () => {
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     expect(puce).toHaveTextContent('Production')
     await waitFor(() => expect(puce).toHaveTextContent('au prochain enregistrement'))
-    expect(puce).not.toHaveTextContent('estimation')
+    expect(puce).not.toHaveTextContent('Production · estimation')
     expect(puce).not.toHaveTextContent('kWh')
-    expect(puce).toHaveTextContent('6,96 kWc') // seuls les panneaux et le kWc posés
+    expect(puce).toHaveTextContent('6,96 kWc (estimation)') // seuls les panneaux et le kWc posés, calculés à l’écran
     // Une valeur en lettres peut passer à la ligne entre ses mots (la valeur chiffrée reste insécable).
     expect(within(puce).getByText('au prochain enregistrement')).toHaveClass('cal-valeur-texte')
   })

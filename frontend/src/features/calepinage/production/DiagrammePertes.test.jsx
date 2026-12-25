@@ -464,6 +464,18 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
     )
   })
 
+  it('UN-CHIFFRE-EXPERT — sans étapes servies : les postes saisis, aucune « Énergie livrée » calculée à l’écran', async () => {
+    servirSansCascade()
+    rendre()
+
+    const cascade = await screen.findByTestId('cal143-cascade')
+    const table = within(cascade).getByRole('table')
+    // Une ligne d'en-tête et une par poste servi : ni départ 100 %, ni arrivée, ni cumul.
+    const postes = exempleContrat('calepinage', 'calepinage_resultat', 'exemple').pertes
+    expect(within(table).getAllByRole('row')).toHaveLength(postes.length + 1)
+    expect(screen.getByTestId('cal143-panneau')).not.toHaveTextContent(/Énergie livrée|78,1|cumulé/)
+  })
+
   // Lot 50 (rejeu 19) — une phrase par état : sans poste saisi comme avec, ni « Pertes non calculées » ni « pas encore ».
   it.each([['sans poste saisi', []], ['avec postes saisis', exempleContrat('calepinage', 'calepinage_resultat', 'exemple').pertes]])(
     'simulation périmée (CALX70), %s : le bandeau daté seul, jamais « non calculées »', async (_cas, pertes) => {
@@ -863,12 +875,12 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     monter({ manque: [{ code: 'fiche_panneau', cible: { produit_id: 42 } }] })
     expect(screen.getByTestId('acal700-ligne'))
       .toHaveTextContent('Absent de la fiche du panneau : Coefficient de température de Pmax (%/°C)')
-    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=42')
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=42&champ=temp_coeff_pmax_pct_c') // le lien porte le champ
     cleanup()
     // Le produit servi sur la ligne elle-même passe avant celui du parcours.
     aRenseigner.lignes = [{ ...ligne, cible: { ...ligne.cible, produit_id: 7 } }]
     monter({ manque: [{ code: 'fiche_panneau', cible: { produit_id: 42 } }] })
-    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=7')
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=7&champ=temp_coeff_pmax_pct_c') // le lien porte le champ
     cleanup()
     aRenseigner.lignes = [ligne]
     // Le parcours ne nomme aucun panneau : le catalogue, jamais un onglet sans le champ.
@@ -1258,5 +1270,30 @@ describe('ResultatAvantSimulation — un même geste ne se liste qu’une fois (
       ligne41('terre_protections', 'a_regler', 'aucune norme pour la terre', 'decisions-electriques'),
     ])
     expect(within(screen.getByTestId('cal-avant-liste')).getAllByTestId('cal-avant-ligne')).toHaveLength(2)
+  })
+})
+
+// ACAL700 — la ligne regroupée d'une fiche ouvre le produit SUR la première valeur dans l'ordre de la fiche, pas dans
+// l'ordre du calcul (même règle que `parcours_guide._cle_du_panneau`).
+describe('ResultatAvantSimulation — la fiche s’ouvre sur la valeur qui manque (ACAL700)', () => {
+  const valeur = (champ) => {
+    const l = ligne41('fiche_panneau', 'a_regler', `valeur absente : ${champ}`, 'materiel-electrique', champ)
+    return { ...l, cible: { ...l.cible, produit_id: 12 } }
+  }
+  const lienDe = (...champs) => {
+    rendreAvant41(champs.map(valeur))
+    return screen.getByRole('link', { name: 'Compléter la fiche du panneau dans le catalogue' }).getAttribute('href')
+  }
+
+  it('deux valeurs manquantes : le champ qui vient en premier dans la fiche', () => {
+    expect(lienDe('temp_coeff_pmax_pct_c', 'voc_v')).toBe('/stock?produit=12&champ=voc_v')
+  })
+
+  it('une seule valeur : ce champ', () => {
+    expect(lienDe('isc_a')).toBe('/stock?produit=12&champ=isc_a')
+  })
+
+  it('clé inconnue ou absente : le lien sans champ', () => {
+    expect(lienDe('inconnue', '')).toBe('/stock?produit=12')
   })
 })

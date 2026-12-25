@@ -19,6 +19,7 @@ vi.mock('../../api/ventesApi', () => ({
 
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 import { sansRecommande } from '../../test/fixtures/offresTailles'
+import CONTRAT from '../../../../backend/django_core/apps/ventes/contract_samples/offres_tailles.json'
 import ventesApi from '../../api/ventesApi'
 import DevisOffresTailles from './DevisOffresTailles'
 
@@ -363,6 +364,66 @@ describe('DevisOffresTailles — mono-option (pas de batterie servable)', () => 
   })
 })
 
+describe('PRIX-CARTE — une taille que le devis refuserait n\'affiche pas de prix', () => {
+  it('la carte dit pourquoi, et une carte chiffrée ne dit rien', async () => {
+    const sansPrix = CONTRAT.api_vendeur.lecture.carte_sans_prix.exemple
+    ventesApi.getOffresTaillesDevis.mockResolvedValue({ data: {
+      editable: true,
+      offres_tailles: { avec_servable: false, offres: [offre(), { ...OFFRE_RECOMMANDE, sans: sansPrix }] },
+    } })
+    renderSection()
+    await waitFor(() => screen.getByTestId('offres-tailles-cartes'))
+    const carte = screen.getByTestId('offre-taille-recommande')
+    expect(within(carte).getByTestId('offre-taille-recommande-prix-indisponible').textContent)
+      .toBe(sansPrix.prix_indisponible)
+    expect(carte.textContent).not.toMatch(/MAD/)
+    expect(screen.queryByTestId('offre-taille-eco-prix-indisponible')).toBeNull()
+  })
+})
+
+describe('PRIX-CARTE — une taille d\'avant se recalcule avant de s\'appliquer', () => {
+  const D_AVANT = CONTRAT.api_vendeur.lecture.taille_d_avant.exemple
+  const bloc = (recommande) => ({
+    editable: true,
+    offres_tailles: { avec_servable: false, offres: [offre(), { ...OFFRE_RECOMMANDE, est_le_devis: false, ajuste: true, ...recommande }] },
+  })
+
+  it('la carte dit pourquoi, « Recalculer » garde le matériel choisi, puis « Appliquer » s\'ouvre', async () => {
+    const user = userEvent.setup()
+    ventesApi.getOffresTaillesDevis.mockResolvedValue({ data: bloc({ a_recalculer: D_AVANT }) })
+    ventesApi.patchOffreTailleConfig.mockResolvedValue({ data: bloc({}) })
+    ventesApi.appliquerOffreTailleAuDevis.mockResolvedValue({ data: BLOC_DEUX_TAILLES })
+    renderSection()
+    await waitFor(() => screen.getByTestId('offres-tailles-cartes'))
+    expect(screen.getByTestId('offre-taille-recommande-a-recalculer').textContent).toBe(D_AVANT.raison)
+    expect(screen.queryByTestId('offre-taille-recommande-appliquer')).toBeNull()
+    expect(screen.queryByTestId('offre-taille-eco-a-recalculer')).toBeNull()
+
+    await user.click(screen.getByTestId('offre-taille-recommande-recalculer'))
+    const appliquer = await screen.findByTestId('offre-taille-recommande-appliquer')
+    expect(ventesApi.patchOffreTailleConfig).toHaveBeenCalledExactlyOnceWith(42, 'recommande', D_AVANT.config)
+    expect(ventesApi.appliquerOffreTailleAuDevis).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('offre-taille-recommande-a-recalculer')).toBeNull()
+
+    await waitFor(() => expect(appliquer.disabled).toBe(false))
+    await user.click(appliquer)
+    await waitFor(() => expect(ventesApi.appliquerOffreTailleAuDevis).toHaveBeenCalledWith(42, 'recommande'))
+    // La configuration recalculée n'est pas réécrite : le matériel choisi reste.
+    expect(ventesApi.patchOffreTailleConfig).toHaveBeenCalledTimes(1)
+  })
+
+  it('un recalcul refusé dit la raison du serveur et laisse la carte telle quelle', async () => {
+    const user = userEvent.setup()
+    ventesApi.getOffresTaillesDevis.mockResolvedValue({ data: bloc({ a_recalculer: D_AVANT }) })
+    ventesApi.patchOffreTailleConfig.mockRejectedValue({ response: { status: 409,
+      data: { detail: 'Ce devis est accepté.', revision_possible: true } } })
+    renderSection()
+    await user.click(await screen.findByTestId('offre-taille-recommande-recalculer'))
+    expect((await screen.findByTestId('offre-taille-recommande-erreur')).textContent).toBe('Ce devis est accepté.')
+    expect(screen.getByTestId('offre-taille-recommande-a-recalculer')).toBeTruthy()
+  })
+})
+
 // « APPLIQUER » N'EST PAS LE MÊME GESTE SELON LA CARTE (fondateur 29/08/2026).
 // Sur « Recommandé » — qui EST le devis — il RECOMPOSE le devis officiel ; sur
 // Éco et Max il ne configure que la carte d'exploration montrée au client. Un
@@ -390,6 +451,37 @@ describe('DevisOffresTailles — « Appliquer » dit ce qu\'il fait', () => {
     await waitFor(() => {
       expect(ventesApi.appliquerOffreTailleAuDevis).toHaveBeenCalledWith(42, 'recommande')
     })
+  })
+
+  it('PRIX-CARTE — ce que l\'application a changé ou gardé se lit sous la carte, jusqu\'au geste suivant', async () => {
+    const user = userEvent.setup()
+    const applique = CONTRAT.api_vendeur.application.exemple_applique
+    ventesApi.getOffresTaillesDevis.mockResolvedValue({ data: BLOC_DEUX_TAILLES })
+    ventesApi.patchOffreTailleConfig.mockResolvedValue({ data: BLOC_DEUX_TAILLES })
+    ventesApi.appliquerOffreTailleAuDevis
+      .mockResolvedValueOnce({ data: { ...BLOC_DEUX_TAILLES, applique } })
+      .mockResolvedValueOnce({ data: { ...BLOC_DEUX_TAILLES, applique: { ...applique, avertissements: [] } } })
+    const { rerender } = renderSection()
+    await waitFor(() => screen.getByTestId('offres-tailles-cartes'))
+    const appliquer = async () => {
+      const carte = screen.getByTestId('offre-taille-recommande')
+      await user.click(within(carte).getByRole('button', { name: 'Panneaux : plus' }))
+      await user.click(within(carte).getByTestId('offre-taille-recommande-appliquer'))
+    }
+    await appliquer()
+    const avis = await screen.findByTestId('offre-taille-recommande-avertissements')
+    expect(avis.textContent).toBe(applique.avertissements[0])
+    expect(screen.queryByTestId('offre-taille-eco-avertissements')).toBeNull()
+
+    // L'écran relit le devis recomposé (sa version change) : la phrase reste lisible.
+    rerender(<DevisOffresTailles devisId={42} modeInstallation="residentiel" produits={PRODUITS}
+                                 versionDevis="v2" />)
+    await waitFor(() => expect(ventesApi.getOffresTaillesDevis).toHaveBeenCalledTimes(2))
+    await screen.findByTestId('offre-taille-recommande-avertissements')
+
+    await appliquer()
+    await waitFor(() => expect(ventesApi.appliquerOffreTailleAuDevis).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByTestId('offre-taille-recommande-avertissements')).toBeNull())
   })
 
   it('« Éco » ne configure QUE la carte client — aucune recomposition du devis', async () => {

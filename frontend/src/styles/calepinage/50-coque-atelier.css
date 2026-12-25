@@ -922,3 +922,6 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 }
 /* ACAL2164 — maquette v2 (Main, Documents) : la tuile active du rail porte letter-spacing -0.02em ; sans lui « Documents » en 600 12 px touche les bords des 60 px. */
 .cal-coque .cal-rail-etape[aria-current='step'] { letter-spacing: -0.02em; }
+
+/* FERMETURE (R5-4) — dossier fermé : la carte d’aide qui invite à dessiner ne s’affiche pas. */
+.cal-coque[data-lecture-seule] #rp9-etat-vide { display: none; }

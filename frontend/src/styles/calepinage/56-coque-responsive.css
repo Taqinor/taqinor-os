@@ -436,7 +436,7 @@
   .cal-coque .cal-tiroir-a-regler { font-size: 0.75rem; line-height: 16px; font-weight: 600; color: var(--cal-or-texte); white-space: nowrap; }
   /* ACAL2138 — les trois valeurs de la carte résumé (repliée ici) sur la poignée, avant le « N à régler » : une ligne, 20 px de haut
      gardés ; la poignée prend la largeur du tiroir (+ 12 px de chaque côté) et son trait cède la place. */
-  .cal-coque .cal-tiroir-poignee:has(.cal-tiroir-resume) { margin-inline: -12px; max-width: calc(100% + 24px); }
+  .cal-coque .cal-tiroir-poignee:has(.cal-tiroir-resume) { width: auto; flex-wrap: wrap; margin-inline: -12px; max-width: calc(100% + 24px); }
   .cal-coque .cal-tiroir-poignee:has(.cal-tiroir-resume) > span:first-child { display: none; }
   .cal-coque .cal-tiroir-resume { font-size: 0.6875rem; line-height: 16px; font-weight: 600; color: var(--foreground); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .cal-coque .cal-tiroir-poignee > span:not(.cal-tiroir-a-regler, .cal-tiroir-resume) {
@@ -2140,6 +2140,30 @@
     content: ''; position: absolute; left: 50%; top: 50%; width: 100%; min-width: 44px; height: 44px; transform: translate(-50%, -50%);
   }
 }
+
+/* UN-CHIFFRE-CLIENT — la panne de lecture dans la vue client : la notice existante, dans le flux du bloc des chiffres. */
+.cal-client-marine-bloc > .cal-client-repli-retard { position: static; }
+
+/* FERMETURE — le bandeau qui dit pourquoi l'atelier est fermé, avec ses sorties : titre court, motif entier, boutons à la
+   suite (à la ligne s'il manque de la place), jamais coupés ni collés. */
+/* Au téléphone, la colonne d'ACAL1745 s'applique telle quelle : `flex-wrap` sur une colonne bornée jetait les boutons hors écran. */
+@media (min-width: 640px) {
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; padding-block: 6px; }
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > p:first-child { flex: none; }
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > :is(button, a) { margin: 0; }
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > div { flex-wrap: wrap; }
+}
+
+/* Le motif n'est jamais coupé, même en scène courte (ACAL1807 le mettrait sur une ligne) ; au téléphone (colonne), `flex: 1 1 0`
+   le réduisait à 0 px de haut : chaque paragraphe y prend sa hauteur. */
+.cal-coque.cal-coque.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture.cal-bandeau-fermeture > p { white-space: normal; overflow: visible; }
+@media all and (max-width: 639px) {
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture.cal-bandeau-fermeture > p { flex: none; }
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > :is(button, a) { margin: 0; }
+}
+
+/* FERMETURE — « … — enregistré : 21 panneaux · 14,91 kWc » : le chiffre enregistré passe à la ligne, jamais « … ». */
+.cal-coque .cal-barre-projet .cal-projet-sous-titre[data-enregistre] { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 
 /* ACAL1807 (390 × 664) — rien ne couvre la carte : l'avis de Panneaux tient en une seconde ligne de 16 px DANS la poignée de 44 px (le
    tiroir garde ses 96 px) ; bande repliée, l'alerte « module hors catalogue » tient sur sa rangée de 44 px (197 px avant). Requête écrite « all and … » : même raison que ci-dessus. */

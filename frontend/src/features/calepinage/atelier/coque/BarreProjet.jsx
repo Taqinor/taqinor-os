@@ -209,7 +209,7 @@ export default function BarreProjet({
       <h1 className="cal-projet">
         <span className="cal-projet-titre" data-testid="cal-projet-titre" title={titre || undefined}>{titre}</span>
         {/* ACAL2139 — à 820 px le sous-titre est coupé (« … ») : son texte entier reste lu en info-bulle. */}
-        {sousTitre && <span className="cal-projet-sous-titre" data-testid="cal-projet-sous-titre" title={sousTitre}>{sousTitre}</span>}
+        {sousTitre && <span className="cal-projet-sous-titre" data-testid="cal-projet-sous-titre" data-enregistre={sousTitre.includes('— enregistré :') ? '1' : undefined} title={sousTitre}>{sousTitre}</span>}
       </h1>
       <span className="cal-barre-espace" aria-hidden="true" />
       {/* Maquette v2 (Main.dc.html) : l'entrée « Relevé / Montrer au client » n'y est pas dessinée ; posée à GAUCHE de l'enregistrement,

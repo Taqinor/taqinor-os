@@ -11,6 +11,8 @@ Forme du contrat ``contract_samples/calepinage_controle_chaine.json``.
 """
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
+
 __all__ = ['ControleInvalide', 'controle_chaine']
 
 SOURCE = 'fiches module et onduleur'
@@ -29,16 +31,33 @@ class ControleInvalide(ValueError):
         self.etat = etat
 
 
-def _volts(valeur):
-    return '{:,.0f}'.format(valeur).replace(',', ' ') + ' V'
+def _volts(valeur, decimales=0):
+    # Demi vers le haut, comme ``Intl`` à l'écran.
+    arrondie = Decimal(str(float(valeur))).quantize(
+        Decimal(1).scaleb(-decimales), rounding=ROUND_HALF_UP)
+    return ('{:,f}'.format(arrondie).replace(',', ' ')
+            .replace('.', ',') + ' V')
+
+
+def _texte_borne(valeur, borne, conforme):
+    """ELEC-EXPERT — la borne écrite face à la valeur SERVIE (0,1 V) : égales à
+    l'unité, elle passe à une décimale (l'écran aligne la valeur dessus) ;
+    encore égales pour une borne manquée, l'écart est dit."""
+    servie = round(valeur, 1)
+    decimales = 1 if _volts(servie) == _volts(borne) else 0
+    texte = _volts(borne, decimales)
+    if conforme is False and _volts(servie, decimales) == texte:
+        texte += ', écart inférieur à 0,1 V'
+    return texte
 
 
 def _controle(code, libelle, valeur, borne, nom_borne, *, haut, bloquant):
     conforme = None
     if valeur > 0 and borne > 0:
         conforme = valeur <= borne + 1e-9 if haut else valeur >= borne - 1e-9
+    texte = _texte_borne(valeur, borne, conforme)
     return {'code': code, 'libelle': libelle, 'valeur': round(valeur, 1),
-            'borne': '%s (%s)' % (nom_borne, _volts(borne)),
+            'borne': '%s (%s)' % (nom_borne, texte),
             'conforme': conforme, 'bloquant': bloquant, 'source': SOURCE}
 
 

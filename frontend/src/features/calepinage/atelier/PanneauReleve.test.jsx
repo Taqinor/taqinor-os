@@ -396,6 +396,12 @@ describe('ACAL207 — appliquer une cote du relevé à un côté du pan', () => 
       { data: { roof_layout: { zones: [PAN] }, version: 6, empreinte_document: 'e1' } })
   })
 
+  it('FERMETURE — la cote : la raison est celle de l’atelier (variante), pas la phrase générique', async () => {
+    render(<MemoryRouter><PanneauReleve calepinageId={1} lectureSeule fermeture={{ etat: 'variante', raison: 'Vous êtes sur une variante du calepinage.' }} /></MemoryRouter>)
+    await screen.findByTestId('cal-releve-appliquer-cote')
+    for (const id of ['cal-releve-cote-lecture-seule']) expect(screen.getByTestId(id)).toHaveTextContent('Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
+  })
+
   it('choisir le côté puis appliquer la cote envoie zone_id, cote_index et la mesure', async () => {
     const courant = reponseContrat('calepinage', 'calepinage_releve').data.releves[0]
     rendre()
@@ -479,6 +485,12 @@ describe('ACAL206 — appliquer l’azimut du relevé à un pan', () => {
       empreinte_document: 'jeton-1' } })
     enregistrerSectionLayout.mockResolvedValue({ data: {
       roof_layout: { zones: [PAN_A, PAN_B] }, empreinte_document: 'jeton-2' } })
+  })
+
+  it('FERMETURE — saisie et azimut : la raison est celle de l’atelier (variante), pas la phrase générique', async () => {
+    render(<MemoryRouter><PanneauReleve calepinageId={1} lectureSeule fermeture={{ etat: 'variante', raison: 'Vous êtes sur une variante du calepinage.' }} /></MemoryRouter>)
+    await screen.findByTestId('cal-releve-appliquer-azimut')
+    for (const id of ['cal-releve-lecture-seule', 'cal-releve-azimut-lecture-seule']) expect(screen.getByTestId(id)).toHaveTextContent('Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
   })
 
   it('applique l’azimut au pan choisi et seulement à lui', async () => {

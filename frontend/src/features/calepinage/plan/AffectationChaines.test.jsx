@@ -31,6 +31,7 @@ vi.mock('../../../api/calepinageApi', () => ({
       importerAffectation: vi.fn(),
       entreeElectrique: vi.fn(),
       layout: vi.fn(),
+      genererDevis: vi.fn(),
     },
   },
 }))
@@ -42,6 +43,9 @@ import {
 } from './AffectationChaines.helpers'
 import { PROVENANCE_TRACE_PROPOSE, provenanceCable, useOnduleurSurCarte } from '../electrique/onduleurSurCarte'
 import { creerCoucheElectrique } from '@roofpro/electrique3d'
+import BoutonDevis from '../BoutonDevis'
+import { publierLecturePret, perimerLecturePret } from '../commun/lecturePretAEnvoyer'
+import { oublierIssuesDevis } from '../atelier/contexteAtelier'
 
 const contratResultat = () => reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
 
@@ -326,6 +330,64 @@ describe('AffectationChaines (ACAL619) — la tension des chaînes affectées', 
   })
 })
 
+describe('ELEC-AFFECTATION — la proposition se voit : couleurs, phrase de tension, verdict à l’écran', () => {
+  const [LIGNE] = exempleContrat('calepinage', 'calepinage_evaluation_electrique').chaines
+  const servir = (chaines) => calepinageApi.calepinages.evaluerElectrique
+    .mockResolvedValue({ data: { ...VERDICT_CONFORME, chaines } })
+  const affecter = (modules, numero) => {
+    glisserSur(modules)
+    saisir('chaine', numero)
+    saisir('mppt', '1')
+    saisir('onduleur', '1')
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+  }
+  const teinte = (module) => screen.getByTestId(`cal234-module-${module}`).style.backgroundColor
+
+  it('N chaînes proposées ⇒ N couleurs différentes (jamais la teinte de l’ancienne chaîne)', async () => {
+    const couleurs = contratResultat().data.electrique.affectation.map((l) => l.couleur_chaine)
+    servir([{ ...LIGNE, chaine: 3, couleur: 'rgb(46, 163, 89)', couleur_mppt: 'rgb(36, 130, 214)' }])
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    affecter([B2], '3')
+    await waitFor(() => expect(teinte(B2)).toBe('rgb(46, 163, 89)'))
+    expect(new Set([teinte(A1), teinte(B1), teinte(B2)]).size).toBe(3)
+    // Un module rendu à une chaîne existante prend SA teinte, sans attendre le serveur.
+    affecter([B1], '1')
+    expect(teinte(B1)).toBe(couleurs[0])
+  })
+
+  it.each([
+    [177, 160, true, /Vmp à chaud 177 V < bas de plage MPPT 200 V \(démarrage 160 V atteint\)/],
+    [150, 160, false, /Vmp à chaud 150 V < démarrage 160 V/],
+  ])('Vmp à chaud %i V, démarrage %i V : la phrase compare au seuil réellement manqué', async (vmp, seuil, atteint, phrase) => {
+    servir([{ ...LIGNE, chaine: 2, vmp_chaud_v: vmp, demarrage_v: seuil, demarrage_conforme: atteint,
+      mppt_min_v: 200, vmp_chaud_conforme: false }])
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    affecter([B1, B2], '2')
+    const bulle = await screen.findByTestId('acal619-bulle')
+    expect(bulle).toHaveTextContent(phrase)
+    expect(bulle).not.toHaveTextContent('177 V < démarrage')
+  })
+
+  it('à l’arrivée du verdict, il est amené à l’écran', async () => {
+    const defiler = vi.fn()
+    const avant = window.HTMLElement.prototype.scrollIntoView
+    window.HTMLElement.prototype.scrollIntoView = defiler
+    try {
+      rendre()
+      await screen.findByTestId('cal234-ecran')
+      expect(defiler).not.toHaveBeenCalled()
+      affecter([B1, B2], '2')
+      await screen.findByTestId('cal234-verdict-etat')
+      await waitFor(() => expect(defiler).toHaveBeenCalledWith({ block: 'nearest' }))
+      expect(defiler.mock.contexts[0]).toBe(screen.getByTestId('cal234-verdict'))
+    } finally {
+      window.HTMLElement.prototype.scrollIntoView = avant
+    }
+  })
+})
+
 describe('AffectationChaines (ACAL631) — importer un plan de chaînes (CSV)', () => {
   const IMPORT = exempleContrat('calepinage', 'calepinage_import_affectation')
   const REFUS = exempleContrat('calepinage', 'calepinage_import_affectation', 'exemple_refus')
@@ -544,6 +606,42 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
     const etat = await screen.findByTestId('cal234-verdict-etat')
     await waitFor(() => expect(etat).toHaveTextContent('À compléter : 10 points'))
     expect(etat).not.toHaveTextContent(/Prêt/)
+  })
+
+  it.each([
+    [2, 'À compléter : 5 points au total · 3 à l’étape Électrique'],
+    [0, 'À compléter : 3 points'],
+  ])('ACAL935 — 3 points Électrique et %i ailleurs : le cadre du devis et le résumé disent la MÊME phrase', async (ailleurs, phrase) => {
+    oublierIssuesDevis()
+    const points = (n, etape) => Array.from({ length: n }, (_, i) => ({
+      code: `${etape}${i}`, etat: 'a_regler', cible: { etape },
+    }))
+    publierLecturePret(1, null, [...points(3, 'electrique'), ...points(ailleurs, 'resultats')])
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({
+      data: { ...VERDICT_CONFORME, etat: 'a_completer', points: 3, publication: { etat: 'a_completer', points: 3 } },
+    })
+    calepinageApi.calepinages.genererDevis.mockResolvedValue({
+      data: { devis: 935, reference: 'DEV-TEST-935', electrique: { etat: 'a_completer', points: 3, manquantes: [] } },
+    })
+    render(
+      <MemoryRouter>
+        <BoutonDevis calepinageId={1} detail={exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')} />
+        <AffectationChaines calepinageId={1} />
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('cal234-ecran')
+    glisserSur([B1, B2])
+    saisir('chaine', '2')
+    saisir('mppt', '2')
+    saisir('onduleur', '1')
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+    fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const cadre = await screen.findByTestId('cal-devis-etat')
+    const resume = await screen.findByTestId('cal234-verdict-etat')
+    await waitFor(() => expect(resume.textContent).toContain('À compléter'))
+    expect(cadre.textContent).toBe(phrase)
+    expect(resume.textContent.replace(/^Verdict du serveur :\s*/, '')).toBe(phrase)
+    perimerLecturePret(1, Number.MAX_SAFE_INTEGER)
   })
 
   it('un numéro invalide est refusé SOUS le champ fautif, sans appel serveur', async () => {
@@ -1200,9 +1298,9 @@ function coucheEssai(equipements = []) {
   return couche
 }
 const ONDULEUR = { id: 'eqA', type: 'onduleur', label: 'Onduleur 1', lng: -7.6, lat: 33.5, source: 'saisie' }
-function BarreAvecOnduleur({ couche, lectureSeule = false, nombreAttendu = 1, enregistreLe = null, simulationExiste = false }) {
+function BarreAvecOnduleur({ couche, fermeture = null, lectureSeule = false, nombreAttendu = 1, enregistreLe = null, simulationExiste = false }) {
   const onduleur = useOnduleurSurCarte({ builderApi: couche ? { electrique: couche } : null, nombreAttendu, lectureSeule, enregistreLe, simulationExiste })
-  return <BarreRaccordement calepinageId={1} onRaccorde={() => {}} onModifier={() => {}} lectureSeule={lectureSeule} onduleur={onduleur} />
+  return <BarreRaccordement calepinageId={1} onRaccorde={() => {}} onModifier={() => {}} lectureSeule={lectureSeule} fermeture={fermeture} onduleur={onduleur} />
 }
 const GESTES_ECRITS = ['armerPose', 'armerDeplacement', 'pousser', 'retirerAvecTraces']
 
@@ -1265,11 +1363,12 @@ describe('BarreRaccordement (ACAL1317) — l’onduleur se place, se déplace et
 
   it('lecture seule : chaque geste est désactivé avec le motif, et rien n’est écrit', () => {
     const couche = coucheEssai([ONDULEUR])
-    render(<BarreAvecOnduleur couche={couche} lectureSeule />)
+    render(<BarreAvecOnduleur couche={couche} lectureSeule
+      fermeture={{ etat: 'variante', raison: 'Vous êtes sur une variante du calepinage.' }} />)
     for (const nom of ['Déplacer l’onduleur', 'Retirer l’onduleur']) {
       const bouton = screen.getByRole('button', { name: nom })
       expect(bouton).toBeDisabled()
-      expect(bouton).toHaveAttribute('title', expect.stringContaining('Conception figée'))
+      expect(bouton).toHaveAttribute('title', 'Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
       fireEvent.click(bouton)
     }
     for (const geste of GESTES_ECRITS) expect(couche[geste]).not.toHaveBeenCalled()
@@ -1496,10 +1595,11 @@ describe('D-ACAL-315 — chaînes affichées sans trou', () => {
 
 describe('BarreRaccordement en lecture seule', () => {
   it('« Modifier une chaîne » est inactif avec sa raison', () => {
-    render(<MemoryRouter><BarreRaccordement calepinageId={7} lectureSeule onModifier={() => {}} /></MemoryRouter>)
+    render(<MemoryRouter><BarreRaccordement calepinageId={7} lectureSeule onModifier={() => {}}
+      fermeture={{ etat: 'revisable', raison: 'Devis accepté.' }} /></MemoryRouter>)
     const bouton = screen.getByRole('button', { name: 'Modifier une chaîne' })
     expect(bouton.disabled).toBe(true)
-    expect(bouton.title).toMatch(/révisez le devis/i)
+    expect(bouton.title).toBe('Devis accepté. « Réviser (nouvelle version) » rouvre l’écriture.')
   })
 })
 

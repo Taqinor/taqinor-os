@@ -396,3 +396,15 @@ describe('ACAL2004 — le fond neutre de la carte suit le thème', () => {
     });
   });
 });
+
+describe('FERMETURE — fond neutre sur un atelier en lecture seule : un constat, sans invitation (R5-4)', () => {
+  it('ne dit pas « tracez et enregistrez »', () => {
+    const messages: string[] = [];
+    let erreur: (e: unknown) => void = () => undefined;
+    brancherRepliImagerie<object>({ on: (_ev, h) => { erreur = h; }, once: () => undefined, isStyleLoaded: () => false, setStyle: () => undefined },
+      (m) => messages.push(m), 'K');
+    vi.stubGlobal('document', { querySelector: () => ({}), documentElement: { classList: { contains: () => false } } });
+    try { erreur({ error: { message: 'refusé' } }); } finally { vi.unstubAllGlobals(); }
+    expect(messages).toEqual(['Imagerie satellite indisponible — fond neutre.']);
+  });
+});

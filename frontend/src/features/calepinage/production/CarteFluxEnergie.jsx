@@ -3,6 +3,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { formatNumber } from '../../../lib/format'
 import { raisonPartAbsente } from './chiffresServis'
 import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../documents/telechargement'
+import MentionPoseEnregistree from './MentionPoseEnregistree'
 
 /* ACAL762 — « Où va l'énergie » (niveau expert, repliée d'office) : le schéma
    dessiné par le serveur (ACAL761, SVG en <img>) et la liste des flux en kWh
@@ -97,6 +98,7 @@ export default function CarteFluxEnergie({ calepinageId, data }) {
       </button>
       {ouvert && (
         <div className="mt-2 flex flex-col gap-3" data-testid="acal762-contenu">
+          <MentionPoseEnregistree />
           {image && (
             <img src={image} className="w-full" data-testid="acal762-schema"
               alt="Schéma des flux d'énergie, du soleil aux usages" />

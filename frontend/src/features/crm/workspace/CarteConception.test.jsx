@@ -82,7 +82,7 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     for (const [option, v] of Object.entries(CONCEPTION.valeurs)) {
       const colonne = screen.getByTestId(`carte-conception-option-${option}`).textContent
       expect(colonne).toContain(`${v.nb_panneaux.valeur} panneaux`)
-      expect(sansEspaces(colonne)).toContain(`${String(v.puissance_kwc.valeur).replace('.', ',')}kWc`)
+      expect(sansEspaces(colonne)).toContain(`${v.puissance_kwc.valeur.toFixed(2).replace('.', ',')}kWc`)
       expect(sansEspaces(colonne)).toContain(fr(v.production_annuelle.valeur))
       expect(sansEspaces(colonne)).toContain(fr(v.economies_annuelles.valeur))
       expect(colonne).toContain(`${v.payback.valeur} ans`)
@@ -94,6 +94,15 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     }
     expect(texte()).toContain(`d'après le devis ${CONCEPTION.payback_devis.devis_ref}`)
     expect(texte()).not.toContain('Économies (conception du lead)')
+  })
+
+  it('UN-CHIFFRE-FORMAT — le kWc à deux décimales, comme l’atelier : « 7,10 kWc », jamais « 7,1 kWc »', async () => {
+    const deux = clone(CONCEPTION)
+    deux.valeurs.sans.puissance_kwc.valeur = 7.1
+    ventesApi.getConceptionLead.mockResolvedValue({ data: deux })
+    rendre()
+    const colonne = await screen.findByTestId('carte-conception-option-sans')
+    expect(sansEspaces(colonne.textContent)).toContain('7,10kWc')
   })
 
   it('R5F-N1 — économie du devis ≠ économie de la conception : la ligne « Économies » dit qu’elle est celle de la conception', async () => {

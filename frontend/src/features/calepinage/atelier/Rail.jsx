@@ -1,13 +1,14 @@
 import { estAtelierPompage } from './contexteAtelier'
+import { fermetureAtelier } from '../conflitEcriture'
 import { Fragment, Suspense, useCallback, useEffect, useRef } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import api from '../../../api/axios'
 import {
   ErrorBoundary, SkeletonCard, SkeletonText, Tabs, TabsContent, TabsList, TabsTrigger,
 } from '../../../ui'
 import { HelpTip } from '../../../ui/HelpTip'
 import { GLOSSAIRE_ONGLETS } from '../commun/glossaireOnglets'
-import { HAUTEUR_RESERVEE, PARAM_ONGLET, ongletParCle, resoudreOnglet } from './onglets'
+import { HAUTEUR_RESERVEE, ONGLETS, PARAM_ONGLET, ongletParCle, resoudreOnglet } from './onglets'
 // Le bandeau des étapes du mode guidé n'est PAS un onglet : il vit hors d'atelier/ (CALX383).
 // Le bandeau d'étapes du mode guidé n'est pas un onglet : il vit hors d'atelier/ (CALX383).
 import RailGuide from '../commun/RailGuide'
@@ -166,6 +167,12 @@ function EchecOnglet({ libelle }) {
    `calepinage_layout_section.json`) et la façon d'appliquer UNE section écrite
    par l'onglet à la scène vivante. Comme `builderApi`, un panneau qui ne les
    déclare pas les ignore. */
+/** PANNEAUX-EXPERT — le corps du panneau d'étape de la coque (seul à défiler) revient à son début. */
+function remonterLePanneauDEtape(panneau) {
+  const corps = panneau?.closest('.cal-panneau-etape-corps')
+  if (corps) corps.scrollTop = 0
+}
+
 /* ACAL600 — le niveau expert est TENU par `AtelierPanneaux` et reçu en props (un seul
    état) ; monté seul, le rail le tient lui-même — jamais les deux à la fois. */
 export default function Rail(props = {}) {
@@ -179,7 +186,7 @@ function RailAutonome(props) {
 
 function RailCorps({
   calepinageId: idPropose = null, builderApi = null,
-  onRecharger = null, lectureSeule = false, documentVivant = null,
+  onRecharger = null, lectureSeule = false, raisonDite = false, documentVivant = null,
   expert, onBasculerExpert: basculerExpert,
   onEtape = null, // ACAL868 — publie {etape, expert, allerA} à l'écran (barre fixe) ; jamais un second état d'expert
   actionDevis = null, // ACAL867 — « Générer le devis » de l'atelier, relayé tel quel à l'écran de l'étape Documents
@@ -212,11 +219,17 @@ function RailCorps({
   // CALX392 — le panneau à focaliser, et SI une ouverture le demande.
   const panneauRef = useRef(null)
   const focusApresOuverture = useRef(false)
+  // PANNEAUX-EXPERT — l'étape Panneaux CHOISIE (`state.etapeChoisie`) n'est pas une demande de ses fiches.
+  const parEtapePanneaux = useRef(false)
+  const lieu = useLocation()
+  useEffect(() => { parEtapePanneaux.current = lieu.state?.etapeChoisie === true && cleEtape === 'panneaux' })
 
   useEffect(() => {
     // ACAL1714 — l'onglet ouvert (par le rail OU par `?onglet=`) amène SON panneau dans la vue : en Expert il vit tout en
     // bas d'un panneau très haut, et le focus seul ne le montre pas.
-    if (cleActive) amenerDansLaVue(panneauRef.current, 'start')
+    // PANNEAUX-EXPERT — elle s'ouvre en haut du panneau d'étape (réglages de pose), pas sur « Fiches incomplètes ».
+    if (parEtapePanneaux.current) remonterLePanneauDEtape(panneauRef.current)
+    else if (cleActive) amenerDansLaVue(panneauRef.current, 'start')
     if (!focusApresOuverture.current) return
     focusApresOuverture.current = false
     panneauRef.current?.focus({ preventScroll: true })
@@ -269,6 +282,9 @@ function RailCorps({
      plus haut défile DANS le panneau. « En chargement » et « chargé » occupent la même boîte, la page ne saute pas. */
   const plafond = reserve?.minHeight === HAUTEUR_RESERVEE ? { maxHeight: HAUTEUR_RESERVEE, overflowY: 'auto' } : undefined
   const libelleActif = ecran ? ecran.libelle : actif?.libelle
+  // ELEC-EXPERT — un onglet rangé dans une autre étape peut porter un geste que celle-ci doit offrir (registre
+  // `gesteEtape`). En Expert seulement : en guidé, l'écran d'étape l'offre déjà. Sans réseau (pompage), rien.
+  const gestes = expert && !estAtelierPompage(contexte) ? ONGLETS.filter((o) => o.gesteEtape?.etape === cleEtape) : []
   const archive = contexte?.archive === true
   const Zone = ONGLETS_DE_SAISIE.has(cleActive) ? ZoneEcriture : Fragment
 
@@ -317,6 +333,14 @@ function RailCorps({
           </span>
         ))}
       </div>
+      {gestes.map((o) => (
+        <p key={o.cle} className="mt-2 text-sm">
+          <button type="button" className="underline underline-offset-2" data-testid="cal-rail-raccorder"
+            onClick={() => ouvrir(o.cle)}>
+            {`${o.gesteEtape.libelle} (${o.libelle})`}
+          </button>
+        </p>
+      ))}
 
       {actif && Composant && !(dansCoque && !expert) && (
         <TabsContent ref={panneauRef} value={cleVue} data-testid="cal-onglet-panneau"
@@ -352,6 +376,8 @@ function RailCorps({
                 builderApi={builderApi}
                 onRecharger={onRecharger}
                 lectureSeule={lectureSeule}
+                fermeture={lectureSeule ? fermetureAtelier(contexte) : null}
+                raisonDite={raisonDite}
                 documentVivant={documentVivant}
                 saisieReleveOuverte={contexte?.modifiable === true && !contexte?.variante
                   && contexte?.permissions?.peut_modifier === false && contexte?.permissions?.peut_relever === true}

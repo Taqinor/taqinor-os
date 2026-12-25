@@ -3,7 +3,7 @@
 import { MESSAGE_DELAI_DEPASSE } from '../../../lib/apiError'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 vi.mock('../../../api/calepinageApi', () => ({ default: { calepinages: {} } }))
@@ -793,17 +793,32 @@ describe('Lot 69 — étape Électrique en lecture seule', () => {
   const DROIT = { peut_modifier: true }
 
   it.each([
-    ['devis accepté', { raison_lecture_seule: 'Le devis lié est accepté.', permissions: DROIT },
+    ['devis accepté', { raison_lecture_seule: 'Le devis lié est accepté.', revision_possible: true, permissions: DROIT },
       ['Le devis lié est accepté.', 'utilisez « Réviser (nouvelle version) »'], /Demandez/],
     ['compte sans droit', { raison_lecture_seule: '', permissions: { peut_modifier: false } },
       ['seul un compte qui gère les calepinages', 'Demandez la modification'], /Réviser/],
     ['variante ouverte', { raison_lecture_seule: '', permissions: DROIT, variante: { id: 3 } },
       ['Vous êtes sur une variante', 'depuis le calepinage principal'], /Réviser/],
+    ['dossier archivé', { raison_lecture_seule: 'Dossier archivé.', archive: true, revision_possible: true, permissions: DROIT },
+      ['Dossier archivé.', '« Restaurer le dossier »'], /Réviser/],
+    ['gel sans révision possible', { raison_lecture_seule: 'Raison servie.', revision_possible: false, permissions: DROIT },
+      ['Raison servie.'], /Réviser/],
   ])('%s : l’étape dit une fois pourquoi et quoi faire', async (_cas, contexte, phrases, absente) => {
     await rendreEtape({ contexte, lectureSeule: true })
     const avis = screen.getByTestId('elec-lecture-seule')
     phrases.forEach((phrase) => expect(avis).toHaveTextContent(phrase))
     expect(avis).not.toHaveTextContent(absente)
+  })
+
+  it('FERMETURE — les boutons fermés de la carte disent la raison de l’étape, pas « figée »', async () => {
+    servir()
+    const surCarte = document.body.appendChild(document.createElement('div'))
+    onTestFinished(() => surCarte.remove())
+    render(<MemoryRouter><ContexteCoque.Provider value={{ noeuds: { surCarte, panneau: null, pied: null }, prendrePied: () => () => {} }}>
+      <EtapeElectrique calepinageId={7} builderApi={null} lectureSeule contexte={{ raison_lecture_seule: '', permissions: DROIT, variante: { id: 3 } }} />
+    </ContexteCoque.Provider></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Modifier une chaîne' }))
+      .toHaveAttribute('title', 'Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
   })
 
   it('étape modifiable : aucun avis', async () => {
@@ -829,4 +844,16 @@ describe('Lot 69 — étape Électrique en lecture seule', () => {
       expect(await screen.findByTestId(vu)).toHaveTextContent(status === 200 ? 'Verdict électrique' : 'Verdict électrique indisponible.')
       expect(screen.queryByTestId(absent)).toBeNull()
     })
+})
+
+describe('FERMETURE — « Nombre d’onduleurs » et « Enregistrer » disent pourquoi ils sont fermés (R5-4)', () => {
+  it('lecture seule : champ, bouton et sélecteur portent le motif', () => {
+    render(<CarteOnduleur id={1} entree={{ materiel: {}, candidats: { onduleurs: [] } }} configs={{ configurations: [] }}
+      resultat={RESULTAT} lectureSeule motif="Devis accepté." onApplique={() => {}} />)
+    for (const el of [screen.getByTestId('cal-elec-nombre-onduleurs'), screen.getByRole('button', { name: 'Enregistrer' }),
+      screen.getByLabelText('Onduleur')]) {
+      expect(el).toBeDisabled()
+      expect(el).toHaveAttribute('title', 'Devis accepté.')
+    }
+  })
 })

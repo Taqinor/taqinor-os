@@ -8,6 +8,7 @@ import { ChartFrame, ChartTooltip } from '../../../ui/charts'
 import { CHART_GRID_STYLE, CHART_TOKENS, animationDuration } from '../../../ui/charts/chart-theme.js'
 import { useModeExpert } from '../atelier/modeExpert'
 import { ecouterResultat } from '../atelier/simulationFraiche'
+import MentionPoseEnregistree, { PoseEnregistree } from './MentionPoseEnregistree'
 
 /* ACAL737 — L'ÉCRÊTAGE EN CLAIR : énergie par classe de puissance (ACAL736),
    ligne verticale à la borne de l'onduleur, phrase « x % … plafonne à y kW ».
@@ -102,9 +103,12 @@ export default function HistogrammeEcretage({ calepinageId }) {
   const etape = etapeEcretage(data)
   if (!expert || !etape || data?.simule !== true || data?.simulation_perimee === true) return null
   return (
+    <PoseEnregistree calepinageId={calepinageId} total={data?.pose?.total_modules}>
     <section className="flex flex-col gap-2 border-t border-border/60 pt-3" data-testid="acal737-carte">
       <h3 className="text-sm font-semibold">Écrêtage de l'onduleur</h3>
+      <MentionPoseEnregistree />
       <HistogrammeEcretageVue etape={etape} />
     </section>
+    </PoseEnregistree>
   )
 }

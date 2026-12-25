@@ -908,6 +908,82 @@ describe('VariantesCompare — N25, N26 (rejeu navigateur)', () => {
       expect(screen.queryByRole('button', { name: nom })).not.toBeInTheDocument()
     }
     expect(screen.getByTestId('acal978-ouvrir-atelier')).toBeInTheDocument()
+    // VAR-OUTILS-FERMES — jamais un écran sans geste et sans explication, même sans motif transmis.
+    expect(document.querySelector('[data-zone="variantes-fermees"]'))
+      .toHaveTextContent('Lecture seule : la conception ne peut pas être modifiée.')
+  })
+})
+
+describe('VariantesCompare — format du PR', () => {
+  it('UN-CHIFFRE-FORMAT — le PR est écrit comme au héros de Résultats (formatPercent, une décimale)', async () => {
+    mocks.comparer.mockResolvedValue({ data: { ...CONTRAT, lignes: CONTRAT.lignes.map(
+      (l) => (l.production ? { ...l, production: { ...l.production, performance_ratio: 0.8005 } } : l)) } })
+    rendre()
+    const tableau = await screen.findByTestId('cal-tableau-variantes')
+    expect(tableau).toHaveTextContent('80,1 %')
+    expect(tableau).not.toHaveTextContent('80,0 %')
+  })
+})
+
+/* VAR-BON-DOSSIER (R5-1) — ouvert depuis un devis, `:id` est le numéro du DEVIS : le dossier est celui que le rail passe. */
+describe('VariantesCompare — atelier ouvert depuis un devis (R5-1)', () => {
+  const rendreDepuisDevis = (props = {}) => render(
+    <MemoryRouter initialEntries={['/ventes/devis/4/design']}>
+      <Routes>
+        <Route path="/ventes/devis/:id/design" element={<VariantesCompare calepinageId={19} {...props} />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  const appels = () => Object.values(mocks).flatMap((m) => (m === mocks.resultatJob || m === mocks.explications ? [] : m.mock.calls))
+  const liens = () => screen.getAllByRole('link').map((a) => a.getAttribute('href'))
+
+  it('lecture, écritures et liens visent le calepinage 19, jamais le devis 4', async () => {
+    mocks.creerVariante.mockResolvedValue({ data: {} })
+    mocks.dupliquerVariante.mockResolvedValue({ data: {} })
+    mocks.modifierVariante.mockResolvedValue({ data: {} })
+    mocks.supprimerVariante.mockResolvedValue({ data: {} })
+    mocks.simulerVariante.mockResolvedValue({ data: { job_id: 7 } })
+    mocks.resultatJob.mockResolvedValue({ data: { job_id: 7, statut: 'done', resultat: {} } })
+    rendreDepuisDevis()
+    await screen.findByTestId('cal-tableau-variantes')
+    expect(screen.getByTestId('acal978-ouvrir-atelier')).toHaveAttribute('href', '/calepinage/19')
+    expect(liens().filter((h) => h.startsWith('/calepinage/4'))).toEqual([])
+
+    const saisir = async (ouvrir, appel) => {
+      fireEvent.click(screen.getByTestId(ouvrir))
+      fireEvent.change(screen.getByTestId('cal-variante-nom'), { target: { value: 'X' } })
+      fireEvent.click(screen.getByTestId('cal-variante-confirmer'))
+      await waitFor(() => expect(appel).toHaveBeenCalled())
+      await waitFor(() => expect(screen.queryByTestId('cal-variante-formulaire')).toBeNull())
+    }
+    await saisir('cal-variante-nouvelle', mocks.creerVariante)
+    await saisir(`cal-variante-dupliquer-${AUTRE.id}`, mocks.dupliquerVariante)
+    await saisir(`cal-variante-renommer-${AUTRE.id}`, mocks.modifierVariante)
+    fireEvent.click(screen.getByTestId(`cal-variante-simuler-${AUTRE.id}`))
+    await waitFor(() => expect(mocks.simulerVariante).toHaveBeenCalled())
+    fireEvent.click(screen.getByTestId(`cal-variante-supprimer-${AUTRE.id}`))
+    fireEvent.click(screen.getByTestId(`cal-variante-supprimer-confirmer-${AUTRE.id}`))
+    await waitFor(() => expect(mocks.supprimerVariante).toHaveBeenCalled())
+    const cellule = screen.getByTestId(`cal-ecart_modules-${AUTRE.id}`).closest('table')
+    await waitFor(() => expect(within(cellule).getAllByRole('button', { name: 'Retenir' })[0]).not.toBeDisabled())
+    fireEvent.click(within(cellule).getAllByRole('button', { name: 'Retenir' })[0])
+    await waitFor(() => expect(mocks.retenirVariante).toHaveBeenCalled())
+    fireEvent.click(await screen.findByRole('button', { name: 'Revenir à la pose précédente' }))
+    await waitFor(() => expect(mocks.nePlusRetenirVariante).toHaveBeenCalled())
+
+    expect(mocks.layout).toHaveBeenCalled()
+    expect(appels().map(([id]) => String(id)).filter((id) => id !== '19')).toEqual([])
+  })
+
+  it('la simulation publiée pour le calepinage 19 relit le tableau, et « calepinage principal » y mène', async () => {
+    mocks.comparer.mockResolvedValue({ data: { ...CONTRAT, lignes: CONTRAT.lignes.map(
+      (l) => (l.courante ? { ...l, simulee: false, simulation_perimee: true } : l)) } })
+    rendreDepuisDevis({ lectureSeule: true, fermeture: { etat: 'variante', raison: 'Variante.' } })
+    await screen.findByTestId('cal-tableau-variantes')
+    expect(screen.getByRole('link', { name: 'Ouvrir le calepinage principal' }))
+      .toHaveAttribute('href', '/calepinage/19?onglet=variantes')
+    act(() => publierResultat('19', { simule: true, simulation_perimee: false }))
+    await waitFor(() => expect(mocks.comparer).toHaveBeenCalledTimes(2))
   })
 })
 

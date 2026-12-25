@@ -11,11 +11,10 @@ import { RefusReplie } from './commun/GroupesPretAEnvoyer'
 import { BoutonMarine, Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
 import {
-  useAReglerPret, useEtatLecturePret, useLecturePartielle, useLecturePretInitiale, usePhraseUnSeulChiffre, usePointARegler,
+  useAReglerPret, useEtatLecturePret, useLecturePartielle, usePhraseUnSeulChiffre, usePointARegler,
   usePointsBloquants,
 } from './commun/lecturePretAEnvoyer'
-import { ETAPES, etapeDeOnglet, totalARegler } from './atelier/parcoursGuide'
-import { useRefusPublie } from './production/refusPublie'
+import { ETAPES, etapeDeOnglet, phraseACompleter, useCompteACompleter } from './atelier/parcoursGuide'
 import calepinageApi from '../../api/calepinageApi'
 import { direSansReponse, genererSansDoublon, relireApresEcriture } from './delaiReseau'
 import {
@@ -353,17 +352,18 @@ function lignesApercu(apercu) {
 /* P98-04 — l'étude rangée du devis, avant → après, telle que SERVIE : `null` se dit, jamais 0. Une option que le devis
    ne propose pas est omise ; sans droit de lire les devis (`totaux` null), l'argent est retiré : lignes omises. */
 export const MESSAGE_ETUDE_A_CONFIRMER = 'à confirmer par la simulation'
-const MESURES_ETUDE = [['production_kwh', 'Production', 'kWh/an'], ['economies_annuelles', 'Économies', 'MAD/an'],
-  ['payback_annees', 'Retour sur investissement', 'ans']]
+// kWh et MAD en entiers (comme dans l'atelier) ; seul le retour sur investissement garde une décimale.
+const MESURES_ETUDE = [['production_kwh', 'Production', 'kWh/an', 0], ['economies_annuelles', 'Économies', 'MAD/an', 0],
+  ['payback_annees', 'Retour sur investissement', 'ans', 1]]
 const OPTIONS_ETUDE = [['sans', 'Sans batterie'], ['avec', 'Avec batterie']]
 function lignesEtude(apercu) {
   const etude = apercu?.etude
   const options = OPTIONS_ETUDE.filter(([cle]) => etude?.avant?.[cle] || etude?.apres?.[cle])
   const mesures = apercu?.totaux == null ? MESURES_ETUDE.slice(0, 1) : MESURES_ETUDE
-  return options.flatMap(([cle, option]) => mesures.map(([champ, libelle, unite]) => {
+  return options.flatMap(([cle, option]) => mesures.map(([champ, libelle, unite, decimales]) => {
     const lire = (moment) => {
       const v = etude?.[moment]?.[cle]?.[champ]
-      return v == null ? MESSAGE_ETUDE_A_CONFIRMER : `${formatNumber(v, { maxDecimals: 1 })} ${unite}`
+      return v == null ? MESSAGE_ETUDE_A_CONFIRMER : `${formatNumber(v, { maxDecimals: decimales })} ${unite}`
     }
     return `${options.length > 1 ? `${option} — ` : ''}${libelle} : ${lire('avant')} → ${lire('apres')}`
   }))
@@ -552,20 +552,13 @@ function BoutonDevisCalepinageRendu({
   // ACAL95 — le retour du serveur à LIRE avant de poursuivre :
   // `{messages, lignes, inchange, devisId, suite: 'recharger' | 'ouvrir' | null}`.
   const [retour, setRetour] = useIssueRetenue(calepinageId, 'retour', utilisateurId)
-  // ACAL935 (D3) — UN seul nombre : la carte dit le total que le rail des étapes lit (même lecture, toutes les étapes), pas
-  // les seuls points de l'étape Électrique. Sans lecture publiée (ou à relire), le titre posé à la création reste.
+  // ACAL935 (D3) — la carte et le résumé de l'affectation lisent le MÊME compte et la même phrase (`parcoursGuide.js`).
+  // Sans lecture publiée (ou à relire), le titre posé à la création reste ; total 0 : plus de « À compléter ».
+  const compte = useCompteACompleter(calepinageId, parcours?.manque)
   const lectureRail = useAReglerPret(calepinageId)
   const lectureRailPerimee = useEtatLecturePret(calepinageId)
-  // Le calcul du rail lui-même (`totalARegler`) : refus de simulation sur Résultats, repli sur le parcours pour une étape absente
-  // d'une lecture partielle, clé `autres` hors total. Total 0 : plus de « À compléter » (le rail ne dit rien non plus).
-  const refusRail = useRefusPublie(calepinageId)
-  const chargementRail = useLecturePretInitiale(calepinageId)
-  const totalRail = (lectureRail || refusRail.length > 0) && !lectureRailPerimee
-    ? totalARegler({ pret: lectureRail, refus: refusRail, manque: parcours?.manque, chargement: chargementRail }) : null
   const phraseServie = usePhraseUnSeulChiffre(calepinageId)
-  const titreCarte = !retour?.etatTitre ? null
-    : totalRail == null ? retour.etatTitre
-      : totalRail > 0 ? `${libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre}${SUFFIXE_TOUTES_ETAPES}` : null
+  const titreCarte = !retour?.etatTitre ? null : compte ? phraseACompleter(compte) : retour.etatTitre
   const [creations, setCreations] = useState(0) // ACAL1705 — nombre de devis créés par CE bouton : la carte s'amène à chaque création
   // ACAL1320 — l'aperçu servi de la resynchronisation, à confirmer (`null` : rien en attente).
   // ACAL2146 — retenus hors de l'écran comme les autres issues (ACAL1946) : l'enregistrement préalable relit le contexte et
@@ -1680,10 +1673,6 @@ export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suf
 
 /** D-ACAL-106 — sans le droit de la route `generer-devis` (`calepinage_gerer`, usePeutGenererDevis), ni génération, ni resynchronisation,
     ni révision n'est proposée (le Technicien relève, il ne chiffre pas). Le serveur reste l'autorité. */
-// Revue lot 69 : le total de la carte est celui du rail (toutes les étapes), pas les seuls points de l'étape Électrique.
-// Il le dit, pour ne plus passer pour un second compte du même dossier.
-const SUFFIXE_TOUTES_ETAPES = ' (toutes les étapes)'
-
 export default function BoutonDevis(props) {
   const peut = usePeutGenererDevis()
   return peut ? <BoutonDevisCalepinage {...props} /> : null
