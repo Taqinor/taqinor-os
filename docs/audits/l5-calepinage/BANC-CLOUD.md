@@ -2705,3 +2705,15 @@ Non vérifié : la page de proposition dans un navigateur (sonde au niveau des f
 - vitest coque + bandeaux 798/798, calepinage 98/98, `node --test` 10 + 125 + 73, eslint, build, hex, budgets, 4 gardes racine OK.
 - Antérieur, non touché : en paysage 844 × 390, reprise écartée, « Effacer » fait 24 × 44.
 - Suite : lane lancée pour fusionner cette tête dans `cloud-banc86` et mesurer l'arbre fusionné au navigateur (jamais vu), états combinés compris.
+
+## `lot69/cloud-comparer-poses` @ `453d92d413` (= `cloud-restes-89-propre` `92d178035f` + 3 commits du banc) — « Comparer les poses » : les chiffres de la ligne choisie (lane du banc ; **contre-vérification Opus lancée, non reprenable avant son verdict**)
+
+**CHIFFRE ENREGISTRÉ** : après un clic sur une ligne à 9 panneaux, le document portait `result.annualKwh` = 13 052 kWh (celui du gagnant à 12 panneaux) ; il porte maintenant **9 952 kWh**. Le Total ne montre plus 12 panneaux / 8,64 kWc / 8 919 kWh / 12 599 MAD à côté d'un autre dessin.
+
+- `933f831c6c` (`zones.ts::liveActiveResult`, `affichageErp.ts::ligneALecran`), `e02e883508` (signature famille | inclinaison | azimut ; bloc servi rejugé à chaque ligne), `453d92d413` (`prodWindow.ts::prodConfigFromState`). Aucun champ neuf au document : il reçoit le chiffre calculé localement pour la ligne (celui de sa carte) ; le chiffre servi seulement s'il est servi pour cette pose exacte.
+- Tests dans `userJourneyPro11.suite.test.ts` : 5 cas rouges → verts ; le cas « Est-Ouest sur sa propre ligne » (régression de la première tentative) vert avant et après, en garde.
+- Sonde, chiffres faux avant → après : autre plan même nombre 7 → 0 ; autre plan autre nombre 171 → 0 ; même plan autre nombre 3 → 0 ; même plan même nombre 1 → 1 et 0 → 2 (dits légitimes par la lane — **à trancher par la contre-vérification** ; la sonde « après » date d'avant son dernier critère).
+- Fichiers ≥ 2 000 lignes inchangés (`roof-tool-pro11.ts` 4 409, `optimizer.ts` 2 038, `prefill.ts` 2 040, `layoutEditor.ts` 3 030). vitest 44 + 57, 75, 58, 374 ; build et check rc 0 ; sans conflit avec `main` `728c389e12` ni `integration-86` `6c28719792`.
+- **À regarder de près** : le test existant ACAL1418 attend le Total du gagnant (4 362) à côté d'une carte à 7 150 avec `rowId: null` ; la lane dit ne pas l'avoir modifié et l'a fait passer par le critère « `rowId` null = aucune ligne choisie ».
+- **Non corrigé, dit hérité** : `majChiffrage` ne refait pas l'instantané — le document garde le chiffre local jusqu'au rendu suivant (8 702 enregistré contre 8 919 à l'écran ; à 195° : 8 728 contre 8 919) ; ligne Est-Ouest du tableau 7 745 contre carte et document 7 347.
+- Non vérifié : navigateur, `estimatorRuntimePro10Pro11.defauts.test.ts`, eslint.
