@@ -8,7 +8,8 @@ import AnciennesEnFile from './releve/AnciennesEnFile'
 import { urlFichierCalepinage, crossOriginFichierCalepinage } from '../../lib/calage/fichierCalepinage'
 import { ZOOM_INITIAL, poserFondCarte } from '../../lib/calage/fondCarte'
 import { retirerCarte } from '../../lib/leaflet/retirerCarte'
-import useDocumentCalepinage, { ecrireSection } from './useDocumentCalepinage'
+import useDocumentCalepinage, { ecrireSection, MESSAGE_ILLISIBLE } from './useDocumentCalepinage'
+import AvisLectureEnEchec from './commun/AvisLectureEnEchec'
 import {
   Button, Card, FileUpload, Input, Label, Select, SelectContent, SelectItem,
   SelectTrigger, SelectValue, Spinner,
@@ -535,6 +536,14 @@ export default function PhotoSiteCalage({ calepinageId: idPropose, documentVivan
         </Card>
       )}
 
+      {/* Lot 69 — la conception (fond de l'atelier, modules projetés) n'a pas pu être lue ou relue. */}
+      {doc.etat === 'erreur' && (
+        <div className="mt-3">
+          <AvisLectureEnEchec message={MESSAGE_ILLISIBLE} perimee={doc.perime}
+            onReessayer={doc.recharger} testId="cal-photo-calage-lecture" />
+        </div>
+      )}
+
       {!echecLecture && photos.length === 0 && (
         <Card className="mt-3 p-4 text-sm text-foreground" data-testid="cal-photo-calage-vide">
           Aucune photo de site n’est encore rattachée à ce calepinage : déposez
@@ -667,7 +676,7 @@ export default function PhotoSiteCalage({ calepinageId: idPropose, documentVivan
               Calez d’abord la photo sur la carte.
             </p>
           )}
-          {photo.calage && nbModules === 0 && (
+          {photo.calage && doc.document && nbModules === 0 && (
             <p className="mt-2 text-sm text-muted-foreground" data-testid="cal-photo-sur-photo-vide">
               {motifsModules.length ? `${motifsModules.join(' ; ')}.`.replace(/^./, (c) => c.toUpperCase()) : 'Aucun module posé à projeter.'}
             </p>

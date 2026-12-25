@@ -21,6 +21,7 @@ const calerPhoto = vi.fn()
 const modifierPhoto = vi.fn()
 const supprimerPhoto = vi.fn()
 const layout = vi.fn()
+const ecrireDocument = vi.fn()
 vi.mock('../../api/calepinageApi', () => ({
   default: {
     calepinages: {
@@ -30,7 +31,7 @@ vi.mock('../../api/calepinageApi', () => ({
       modifierPhoto: (...a) => modifierPhoto(...a),
       supprimerPhoto: (...a) => supprimerPhoto(...a),
       layout: (...a) => layout(...a),
-      enregistrerSectionLayout: vi.fn(),
+      enregistrerSectionLayout: (...a) => ecrireDocument(...a),
     },
     parametres: { get: vi.fn().mockResolvedValue({ data: { imagerie: {} } }) },
   },
@@ -278,5 +279,34 @@ describe('Lot 69 — une relecture des photos en échec garde la liste et le dit
     rendre()
     expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeTruthy()
     expect(screen.queryByTestId('cal-photo-calage-vide')).toBeNull()
+  })
+})
+
+describe('Lot 69 — une relecture de la conception en échec se dit', () => {
+  const LECTURE = { data: { roof_layout: { zones: [], underlay: { kind: 'photo', photoSiteId: CALEE.id } }, empreinte_document: 'E0' } }
+
+  it('fond lu gardé, « pas à jour », « Réessayer » relit', async () => {
+    photos.mockResolvedValue({ data: { photos: [CALEE] } })
+    layout.mockResolvedValue(LECTURE)
+    ecrireDocument.mockRejectedValue({ response: { status: 409, data: { code: 'document_modifie' } } })
+    rendre()
+    const retirer = await screen.findByRole('button', { name: 'Retirer le fond' })
+    await waitFor(() => expect(retirer.disabled).toBe(false))
+    layout.mockRejectedValue(new Error('panne'))
+    fireEvent.click(retirer)
+    expect(await screen.findByText(/pas à jour/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Retirer le fond' })).toBeTruthy()
+    layout.mockResolvedValue(LECTURE)
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByText(/pas à jour/)).toBeNull())
+    expect(layout).toHaveBeenCalledTimes(3)
+  })
+
+  it('première lecture en échec : « Réessayer », jamais « Aucun module posé »', async () => {
+    photos.mockResolvedValue({ data: { photos: [CALEE] } })
+    layout.mockRejectedValue(new Error('panne'))
+    rendre()
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeTruthy()
+    expect(screen.queryByTestId('cal-photo-sur-photo-vide')).toBeNull()
   })
 })
