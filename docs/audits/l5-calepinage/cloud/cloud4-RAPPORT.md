@@ -1,4 +1,4 @@
-PAS PRÊT : à la tête refusionnée `13f685e580`, la suite de l'outil de toit, le frontend calepinage et `ci_guards.py` tournent encore (le conteneur a redémarré en cours de route) ; ce fichier passera à « PRÊT À JUGER » dès qu'ils sont verts.
+PRÊT À JUGER 34e300b03a
 
 # Cloud 4 — rapport de fin de tour (`lot69/cloud4b-suite`)
 
@@ -15,7 +15,7 @@ branche précédente, entrée au lot 80).
 | (c) un pan câblé garde ses numéros, l'écran le dit | `a170ccaf45`, `2715291feb` | exécuté ; le rouge du test d'écran de la phrase n'a pas été vu |
 | « Aligner les rangées » : propriété sur 200 toits, deux causes corrigées | `048c1a632a`, `bf7f4edd4d`, `73d9d14811` | exécuté (280 échecs / 518 → 0 / 516) |
 | Annuler après « Retirer un panneau » | `949129b217` | tenait déjà ; test ajouté |
-| Fusions | `origin/lot69/integration-83`, puis `origin/main` `235d6c3b2a` → `13f685e580` | conflits : `empreinte_livrable.py` (7 de main, 9 à nous), `alignementRangees.test.ts` (les deux côtés), `CODEMAP.md` (main) |
+| Fusions | `origin/lot69/integration-83`, puis `origin/main` `235d6c3b2a` (`13f685e580`) | conflits : `empreinte_livrable.py` (7 de main, 9 à nous), `alignementRangees.test.ts` (les deux côtés), `CODEMAP.md` (main) |
 
 ## Non fait
 
@@ -39,20 +39,39 @@ branche précédente, entrée au lot 80).
    D-ACAL-315 (fondateur) parle des CHAÎNES ; D-ACAL-341 et 361 (orchestrateur, à confirmer) disent « repères
    stables » et « invariant si câblé ». D-ACAL-341 contredit « sans trou » sur un pan non câblé avec retrait.
 
-## Exécuté à `13f685e580`
+## Exécuté à `34e300b03a` (codes de retour)
 
-- Django, 825 tests ciblés (planche, plan de pose, câblage, chaînes, numéros, exports, chantier, empreinte) sur la
-  vraie base : OK, code 0. Un premier passage a rendu 5 erreurs, redis étant tombé au redémarrage du conteneur ;
-  relancé redis, repassé vert.
-- `garde_rendu.py` : `VERSION_RENDU 9 : 1746c14d17…`, code 0.
-- `lint-imports` : 22 contrats tenus, code 0. `ci_guards.py backend-lint-fast` : son seul échec était
-  `lint-imports` absent du conteneur (code 127) ; relance en cours avec l'outil installé.
-- En cours : `roofPro11` + parcours, `npm run check`, frontend calepinage, `e2eHooks`, `ci_guards.py` (deux lots),
-  forme, placement.
+- Django, 886 tests ciblés sur la vraie base (planche, plan de pose, câblage, chaînes, numéros, exports, chantier,
+  empreinte, dégagements, légende) : OK, 0. flake8 (services + tests touchés) : 0.
+- `garde_rendu.py` : `VERSION_RENDU 9 : 41a013664f…`, 0.
+- Outil de toit `roofPro11` + parcours : 63 fichiers, 2 774 verts, 0. `npm run check` : 56 gelées, plafond 114, 0.
+- `check_forme_code`, `check_test_placement`, `check_duplicats_litteraux` : 0.
+- `ci_guards.py backend-lint-fast` : 0 (avec `lint-imports` installé dans le conteneur ; 22 contrats tenus).
+  `ci_guards.py stage-names` : 1 — UNE garde en échec, due au conteneur et non à la branche :
+  `scripts.tests.test_nightly_qa_scripts` (« pwsh introuvable : ce test ne se saute jamais », PowerShell absent
+  ici ; 45 autres tests de ce module passent ; la branche ne touche aucun fichier de `scripts/`). À rejouer sur le
+  poste ou en CI.
+- À `13f685e580` seulement (les 9 commits suivants ne touchent pas le frontend) : vitest frontend calepinage 0,
+  `e2eHooks` 3/3.
+- Par les lanes, non rejoué par l'orchestrateur : PDF d'un calepinage de démonstration regardé (page du pan :
+  « Cheminée » hors des modules ; A3 regardée avant le dernier commit seulement).
+- Seulement lu / raisonné : aucun essai en navigateur sur cette branche ; pas de build du frontend ; M3 sur toit
+  plat ; pose concave et autres formats de feuille non regardés ; la sonde des 3 000 grilles (P2) n'a pas été
+  relancée après P3 et le pointillé concave.
 
-## En cours (lanes)
+## Tour 3 — restes repris (9 commits, test rouge vu pour chacun)
 
-- Atelier, marges : note de pose qui garde l'ancien compte après changement de marge ; « Retraits appliqués »
-  absent à la réouverture ; alignement « Gauche » à 1,3 m du bord à vérifier.
-- Plan de pose imprimé : ligne du versant ouest coupée (pose est-ouest), étiquettes tassées aux coins, étiquette
-  d'obstacle sur un module.
+| Constat | Commit |
+|---|---|
+| M1 la note de pose gardait l'ancien compte après un changement de marge (« 14 panneaux posés » avec 15) | `aca20d6902` |
+| M2 une pose rouverte en « Garder » ne redisait pas « Retraits appliqués » | `2e7908ce5f` |
+| M3 alignement « Gauche » : pente 7,3 × 7, latéral 0 → 1,323 m du bord pour 0,50 annoncé ; après : 0,50 m, toujours 8 panneaux | `3c2364c970` |
+| P1 plan de pose est-ouest : ligne du versant ouest coupée (519 > 408) | `6f048670af`, `690028aeb7` |
+| P2 lettres N / S / E / O sur une cote aux coins (15 cas / 3 000 grilles → 0) | `e48c50e447` |
+| P3 nom d'un obstacle sur un module voisin | `8db6b7932a`, `34e300b03a` (son message dit « empreinte refigée » : elle n'a pas bougé sur ce commit) |
+| Obstacle concave sans pointillé de dégagement | `b3ec15b259` |
+
+Restes vus, non touchés : la cause de M3 est aussi dans `apps/web/src/lib/phasePavage.ts` (hors périmètre : un
+appelant hors `roofPro11` garde l'ancien départ ; un retrait d'extrémité inférieur à l'acrotère peut décaler de même
+la première rangée, non mesuré) ; `gesteReglage.ts` ~153 : Annuler / Rétablir d'un retrait réécrit la note avec
+`describeSetbacks` et son libellé additif ; page du pan : « O » et « E » posés sur leur trait de cote.
