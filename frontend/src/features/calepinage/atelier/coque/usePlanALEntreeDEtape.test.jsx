@@ -23,6 +23,7 @@ import { cadrerDansZoneLibre } from './cadrageZoneLibre'
 import { usePlanALEntreeDEtape } from './usePlanALEntreeDEtape'
 import calepinageApi from '../../../../api/calepinageApi'
 import CoqueAtelier from './CoqueAtelier'
+import BandeauBrouillon from '../BandeauBrouillon'
 import { coqueSurRoute } from '../../__tests__/montageCoque'
 
 const builder = { appliquerVue: vi.fn() }
@@ -401,6 +402,26 @@ describe('Lot 69 — téléphone : carte de chiffres et bandeau de brouillon ren
       // Alertes dépliées, le mot seul « Détail » ne faisait que 32 px de large : la cible garde 44 px dans les deux états.
       document.querySelector('.cal-coque-alertes').setAttribute('data-deplie', '1')
       expect(pose('.cal-brouillon-court', 'min-width')).toBe('44px')
+    }
+  })
+
+  it('reprise écartée : sa phrase occupe toute la largeur de la grille et se lit en entier, scène courte comprise', () => {
+    const feuille = poser(readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8'))
+    feuille.textContent = Array.from(feuille.sheet.cssRules).filter((r) => ['(max-width: 599px)', '(max-width: 639px)'].includes(r.media?.mediaText))
+      .flatMap((r) => Array.from(r.cssRules).map((x) => x.cssText)).join('\n')
+    const { container } = render(<div className="cal-coque" data-pl="1" data-scene-courte="1"><div className="cal-coque-alertes" data-deplie="0"><div className="cal-coque-alertes-contenu">
+      <BandeauBrouillon brouillon={{ layout: { zones: [] }, horodatage: '2026-12-24T10:00:00Z', repriseEcartee: true }} /></div></div></div>)
+    const bande = container.querySelector('.cal-coque-alertes')
+    for (const [repli, deplie] of [['', '0'], ['brouillon', '0'], ['brouillon', '1']]) {
+      bande.setAttribute('data-repli', repli)
+      bande.setAttribute('data-deplie', deplie)
+      const phrase = getComputedStyle(screen.getByTestId('cal-brouillon-reprise-ecartee'))
+      expect([phrase.getPropertyValue('grid-column'), phrase.getPropertyValue('white-space')]).toEqual(['1 / -1', 'normal'])
+      // Repliée, les gestes restent la DERNIÈRE rangée : sous eux, la phrase était recouverte par « +1 alerte ».
+      if (deplie === '0') {
+        const rang = (id) => getComputedStyle(screen.getByTestId(`cal-brouillon-${id}`)).getPropertyValue('grid-row')
+        expect(['reprise-ecartee', 'detail', 'detail-toggle', 'reprendre', 'ignorer'].map(rang)).toEqual(['2', '3 / 4', '4', '4', '4'])
+      }
     }
   })
 
