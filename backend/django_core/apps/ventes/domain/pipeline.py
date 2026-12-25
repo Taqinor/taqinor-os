@@ -1065,6 +1065,9 @@ def consigner_ville_calcul(devis):
     try:
         valeur = ville_calcul_du_devis(devis)
         if valeur is None:
+            # R11-20 — brouillon sans plus aucune ville : l'ancienne ne s'affiche plus.
+            if devis.statut == 'brouillon' and (devis.etude_params or {}).get('ville_calcul'):
+                ecrire_etude(devis, proprietaire=PIPELINE, ville_calcul=None)
             return None
         if (getattr(devis, 'etude_params', None) or {}).get(
                 'ville_calcul') == valeur:

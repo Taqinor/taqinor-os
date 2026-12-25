@@ -223,6 +223,18 @@ class VilleFigeeAuChiffrage(TestCase):
         self.assertIn('etude_horaire', apres.etude_params)
         self.assertEqual(self._chiffres(apres), chiffres)
 
+    def test_sans_lead_brouillon_ville_effacee_sans_ville_client(self):
+        """Ville effacée et client sans ville : l'ancienne ne chiffre plus et n'est plus affichée."""
+        from apps.ventes.quote_engine.builder import build_quote_data
+        client = Client.objects.create(company=self.company, nom='sans ville')
+        _rouvert, temoin = self._sans_lead(client, dict(self.FACTURES))
+        autre = Client.objects.create(company=self.company, nom='sans ville b')
+        _rouvert, devis = self._sans_lead(autre, dict(self.FACTURES, site={'ville': 'Agadir'}))
+        apres = self._reenregistrer(devis, site=None)
+        self.assertNotIn('ville_calcul', apres.etude_params)
+        self.assertEqual(build_quote_data(apres)['client_city'], '')
+        self.assertEqual(self._chiffres(apres), self._chiffres(temoin))
+
     def _chiffres(self, devis):
         from apps.ventes.quote_engine.builder import build_quote_data
         data = build_quote_data(Devis.objects.get(pk=devis.pk))
