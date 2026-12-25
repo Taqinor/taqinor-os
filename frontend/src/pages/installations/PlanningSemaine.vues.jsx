@@ -23,31 +23,44 @@ export const Alerte = () => (
 )
 
 // Le pied de « À placer » : le mode d'emploi, puis le nombre de cartes que le cadre ne montre pas en
-// entier. La dernière carte sous le signe compte aussi : on ne la lit pas.
+// entier. La dernière carte sous le signe compte aussi : on ne la lit pas. Le mode d'emploi reste
+// collé au bas du cadre tant que quatre cartes entières (ou toutes) tiennent au-dessus de lui.
 const HAUTEUR_DU_SIGNE = 36
+const SIGNE_SUR_AIDE = 14
 export function PiedAPlacer({ glisser, retirable, nb }) {
   const signe = useRef(null)
   const [reste, setReste] = useState(0)
+  const [colle, setColle] = useState(false)
   useEffect(() => {
     const cadre = signe.current.parentElement
     const compter = () => {
-      const bas = cadre.getBoundingClientRect().bottom
+      const { top, bottom } = cadre.getBoundingClientRect()
       const fins = [...cadre.querySelectorAll('.pl-placer__item')].map((x) => x.getBoundingClientRect().bottom)
-      setReste(fins.some((y) => y > bas + 1) ? fins.filter((y) => y > bas - HAUTEUR_DU_SIGNE).length : 0)
+      const aide = cadre.querySelector('.pl-placer__aide')?.getBoundingClientRect().height ?? 0
+      const quatrieme = fins[Math.min(4, fins.length) - 1] + cadre.scrollTop - top
+      const tient = aide > 0 && quatrieme <= bottom - top - aide - SIGNE_SUR_AIDE + 1
+      const bas = tient ? bottom - aide : bottom
+      setColle(tient)
+      setReste(fins.some((y) => y > bas + 1) ? fins.filter((y) => y > bas - (tient ? SIGNE_SUR_AIDE - 1 : HAUTEUR_DU_SIGNE)).length : 0)
     }
     compter()
     cadre.addEventListener('scroll', compter, { passive: true })
     const taille = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(compter)
     for (const x of [cadre, ...cadre.querySelectorAll('.pl-placer__item')]) taille?.observe(x)
     return () => { cadre.removeEventListener('scroll', compter); taille?.disconnect() }
-  }, [nb])
+  }, [nb, glisser, retirable])
   const suite = () => { const cadre = signe.current.parentElement; cadre.scrollTop += Math.max(cadre.clientHeight - 80, 60) }
+  const voir = reste > 0 && <button type="button" onClick={suite}>{`+ ${reste} ${pluriel(reste, 'autre')} à voir plus bas`}</button>
   return (
     <>
-      {(glisser || retirable) && <p className="pl-placer__aide">{glisser && <span>Glissez une carte sur un jour libre de la grille.</span>}{retirable && <span>Glissez ici une pose de la grille pour lui retirer sa date.</span>}</p>}
-      <span ref={signe} className="pl-placer__reste">
-        {reste > 0 && <button type="button" onClick={suite}>{`+ ${reste} ${pluriel(reste, 'autre')} à voir plus bas`}</button>}
-      </span>
+      <span ref={signe} className="pl-placer__reste">{!colle && voir}</span>
+      {(glisser || retirable) && (
+        <p className="pl-placer__aide" data-colle={colle ? 'oui' : undefined}>
+          {colle && voir && <span className="pl-placer__reste">{voir}</span>}
+          {glisser && <span>Glissez une carte sur un jour libre de la grille.</span>}
+          {retirable && <span>Glissez ici une pose de la grille pour lui retirer sa date.</span>}
+        </p>
+      )}
     </>
   )
 }

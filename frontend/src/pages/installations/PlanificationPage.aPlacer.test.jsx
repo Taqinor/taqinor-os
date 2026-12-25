@@ -133,6 +133,33 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     } finally { mesure.mockRestore() }
   })
 
+  it('le mode d’emploi reste au bas du cadre quand quatre cartes entières tiennent au-dessus, sinon il suit la liste', async () => {
+    const d = lot3()
+    d.a_placer = [1, 2, 3, 4, 5].map((n) => ({ ...d.a_placer.find((p) => p.prete), installation_id: 990 + n, client: `Client ${n}` }))
+    servir(d)
+    // Cartes de 60 px à partir de 60 ; mode d'emploi de 30 px ; seul le bas du cadre change.
+    let basDuCadre = 344
+    const mesure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      const cadre = this.closest('.pl-placer')
+      const rang = cadre ? [...cadre.querySelectorAll('.pl-placer__item')].indexOf(this) : -1
+      const bottom = this === cadre ? basDuCadre : rang < 0 ? 0 : 120 + rang * 60 - 20
+      return { top: 0, left: 0, right: 0, width: 0, height: this.className === 'pl-placer__aide' ? 30 : 0, bottom, x: 0, y: 0 }
+    })
+    try {
+      renderPage('responsable', droits)
+      const cadre = await screen.findByRole('region', { name: 'À placer' })
+      const aide = () => within(cadre).getByText('Glissez une carte sur un jour libre de la grille.').parentElement
+      appliquerFeuille()
+      await waitFor(() => expect(aide()).toHaveAttribute('data-colle', 'oui'))
+      expect(within(aide()).getByRole('button', { name: '+ 1 autre à voir plus bas' })).toBeInTheDocument()
+      basDuCadre = 310
+      fireEvent.scroll(cadre)
+      expect(aide()).not.toHaveAttribute('data-colle')
+      expect(within(aide()).queryByRole('button')).toBeNull()
+      expect(within(cadre).getByRole('button', { name: /plus bas$/ })).toBeInTheDocument()
+    } finally { mesure.mockRestore() }
+  })
+
   it('charge de la semaine : chaque compte de jours finit au bord droit, même court', async () => {
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')

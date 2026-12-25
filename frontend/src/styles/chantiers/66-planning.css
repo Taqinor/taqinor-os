@@ -415,13 +415,20 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-placer:has(> .pl-placer__item ~ .pl-placer__item ~ .pl-placer__item) > .pl-placer__item { padding: 3px 6px 3px 10px; margin-bottom: 4px; }
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-placer:has(> .pl-placer__item ~ .pl-placer__item ~ .pl-placer__item) .pl-placer__texte { line-height: 1.2; }
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-placer:has(> .pl-placer__item ~ .pl-placer__item ~ .pl-placer__item) .pl-placer__dossier { margin: -14px 0; }
+  /* Quatre cartes entières tiennent : le mode d'emploi reste au bas du cadre, le compte des autres sur sa ligne haute. */
+  .ch-coque[data-cadre='plein'] .pl-placer__aide[data-colle='oui'] { position: sticky; bottom: calc(-1 * var(--pl-bas, 8px)); z-index: 1; margin-bottom: calc(-1 * var(--pl-bas, 8px)); padding-bottom: var(--pl-bas, 8px); background: var(--ch-surface); }
+  .ch-coque[data-cadre='plein'] .pl-placer__aide > .pl-placer__reste { position: absolute; inset: 0 0 auto; }
+  .ch-coque[data-cadre='plein'] .pl-placer__aide > .pl-placer__reste > button { height: 14px; min-height: 0; padding: 0; line-height: 14px; background: var(--ch-surface); }
+  .ch-coque[data-cadre='plein'] .pl-placer__aide > .pl-placer__reste > button::before { inset: -30px 0 0; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-placer:has(> .pl-placer__item ~ .pl-placer__item ~ .pl-placer__item) > .pl-placer__aide { padding-top: 3px; line-height: 15px; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-placer:has(> .pl-placer__item ~ .pl-placer__item ~ .pl-placer__item) > .pl-placer__aide[data-colle='oui'] { padding-bottom: 3px; }
   .ch-coque[data-cadre='plein'] .pl-conflit__texte--aussi { font-size: 12px; }
   .ch-coque[data-cadre='plein'] .pl-charge { flex: 0 0 auto; }
   .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-charge { padding: 12px 18px 6px; }
   .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-cote__titre { margin-bottom: 5px; }
   /* Quatre équipes et deux cartes au plus (`data-aise`) : la place ne manque pas, les cartes de droite
      gardent les espaces de la maquette. */
-  .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer { padding: 16px 20px 12px; }
+  .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer { --pl-bas: 12px; padding: 16px 20px 12px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer__reste { bottom: -12px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer__item { padding: 9px 14px 9px 10px; margin-bottom: 8px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-charge { padding: 16px 20px 8px; }
@@ -513,7 +520,7 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-charge__ligne { line-height: 17px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] :is(.pl-charge__double, .pl-charge__absence) { margin-top: -2px; line-height: 15px; }
   /* La ligne du dossier réseau, propre à l'écran, prend la place des espaces : la liste reste entière. */
-  .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-placer:not(:has(.pl-placer__dossier)) { padding: 20px 20px 12px; }
+  .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-placer:not(:has(.pl-placer__dossier)) { --pl-bas: 12px; padding: 20px 20px 12px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-placer:not(:has(.pl-placer__dossier)) .pl-cote__titre { margin-bottom: 14px; line-height: 1.2; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-placer:not(:has(.pl-placer__dossier)) .pl-placer__item { box-sizing: border-box; min-height: 91px; padding: 13px 14px 13px 10px; margin-bottom: 10px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-placer:not(:has(.pl-placer__dossier)) .pl-placer__item[data-prete='non'] { min-height: 109px; }
