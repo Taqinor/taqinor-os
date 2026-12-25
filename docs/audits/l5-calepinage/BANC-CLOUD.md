@@ -4118,3 +4118,43 @@ f0d34ca399.
 
 **Non vérifié** : vrai moteur et navigateur réel ; « 0 » en facture réelle sur `main` ; perte des lignes ajoutées sur
 `main` ; eslint complet. Sorties : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv36-out/` (banc seulement).
+
+## Lane rendue : `lot69/cloud-pose-libre-azimut` @ `1db9328988` (pose libre sur toit plat qui garde son azimut)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS. Ne pas reprendre avant le verdict.**
+3 commits sur `main` f0d34ca399 : `b503c91e9d` (le solveur peut tenir l'azimut Est-Ouest), `4fe2f41276` (la pose libre
+figée porte famille et azimut, relus des panneaux pour un ancien document), `1db9328988` (cas obstacle déplacé vers
+`allerRetourDocument`, `optimizer.test.ts` étant un fichier de plus de 2 000 lignes).
+
+Ce que la lane annonce (pas encore revérifié par le banc) :
+
+- Ce que voit l'installateur : une pose libre sur toit plat rouverte, re-ombrée ou avec un obstacle ajouté garde sa famille
+  et son azimut ; les puces Famille et Azimut gardent la main. Format du document inchangé (`family` et `azimuthDeg` y
+  étaient déjà).
+
+| Bascules d'azimut sans geste, `main` → branche | Avant | Après |
+|---|---|---|
+| Atelier réel, 5 toits : réouverture | 1 / 5 | 0 / 5 |
+| Atelier réel : obstacle de 2 m au centre | 4 / 5 | 0 / 5 |
+| Atelier réel : horizon | 1 / 5 | 0 / 5 |
+| Toit 9 × 7 m : paires de modules qui se chevauchent | 10 | 0 |
+| Solveur seul, 126 cas (redessin / obstacle coin / obstacle centre) | 6 / 6 / 20 | 0 / 0 / 0 |
+| Solveur seul, grille de 504 cas | 0 / 2 / 61 | 0 / 0 / 0 |
+
+- Réouverture : document identique 5/5, mêmes modules et kWc. Pose automatique : 0 différence avec `main` sur 630 cas.
+- `wc -l` : `optimizer.ts` 2 038 → 2 036 ; `roof-tool-pro11.ts` 4 409 → 4 409 ; `optimizer.test.ts` 2 731 → 2 731.
+- Tests : layoutEditor 109 ; freeLayout / packMixed / setbacks / V7 178 ; roofSetbackEdge 28 ; userJourneyPro11 57 ; suite
+  38 ; optimizer 151 ; `allerRetourDocument` 61 par lots (12 dépassements de 30 s sous charge, verts au rejeu à délai
+  allongé en ligne de commande). `npm run check` et `build` : OK ; gardes de forme et de placement : OK.
+
+Points que le banc fait casser avant tout verdict :
+
+1. **Coût avoué** : avec un obstacle, deux toits gardent MOINS de modules qu'avant (10 × 7 : 8 → 6 ; 20 × 8 : 19 → 17),
+   « car `main` les obtenait en changeant l'azimut ». À établir : ces poses de `main` étaient-elles valides ; l'atelier
+   dit-il au poseur combien de modules sont retirés ; quelle règle écrite dit que l'azimut choisi prime sur le nombre.
+2. Un test existant a vu son attendu « complété » (`family: 'eastwest', azimuthDeg: 90`) et un cas a été déplacé d'un
+   fichier de test à un autre : vérifier que rien n'est desserré.
+3. L'ancien document sans famille ni azimut est testé sur la fonction seulement, pas ouvert dans l'atelier.
+4. Non vérifié par la lane : navigateur réel, rendu planche / DXF du serveur, eslint (pas de config dans apps/web), CI.
+5. Écart avec la mesure d'origine : le vérificateur comptait 190 bascules sur 504 (majorant) ; la sonde de la lane en
+   compte 61 avant correction : sondes différentes.
