@@ -23,7 +23,7 @@ export function useLeadClientEcran(ctx) {
     setConsoMensuelle, setHorsReseau, horsReseauTouched, setPompeCv, setPompeHmt, setPompeDebit,
     appliquerEntreesPompage,
     facturesProtegeesRef, reinitialiserFactures, setAvisFactures, consoMensuelle,
-    pompeCv, pompeHmt, pompeDebit, baremeSociete, distributeurChoisi, setDistributeur,
+    pompeCv, pompeHmt, pompeDebit, baremeSociete, distributeurChoisi, setDistributeur, repartirPourAutreLead,
   } = ctx
   // `?calepinage=` : arrivée depuis l'atelier d'un lead agricole, dont le dimensionnement rangé prime sur la fiche.
   const [parametresUrl] = useSearchParams()
@@ -50,6 +50,7 @@ export function useLeadClientEcran(ctx) {
     const precedent = dernierLead.current ?? leadId
     const autreLead = !!precedent && String(precedent) !== String(id)
     dernierLead.current = id
+    if (autreLead) repartirPourAutreLead()
     // QJR99 — les SEPT écritures gardées (mode, scénario, structure, tension,
     // alimentation pompe, taille souhaitée, dimensionnement par facture) sont
     // devenues UNE transition `LEAD_APPLIQUE` : chaque garde-fou « intact » y est écrit une fois, et le
@@ -73,9 +74,8 @@ export function useLeadClientEcran(ctx) {
         .then(([rep, atelier]) => appliquerEntreesPompage(leadAvecAtelier(rep?.data, atelier)))
         .catch(() => { /* lead illisible : aucune entrée reprise */ })
     }
-    // AGNR17 — un changement de lead repart d'un état VIDE : la conso et les
-    // factures d'un lead précédent ne survivent jamais au lead suivant (sauf
-    // une saisie du vendeur, protégée).
+    // AGNR17 — un changement de lead repart d'un état VIDE : la conso et les factures d'un lead
+    // précédent ne survivent jamais au lead suivant (sauf une saisie du vendeur, protégée).
     if (lead.conso_mensuelle_kwh) setConsoMensuelle(String(lead.conso_mensuelle_kwh))
     else if (!facturesProtegeesRef.current) setConsoMensuelle('')
     const hiver = parseFloat(lead.facture_hiver) || 0

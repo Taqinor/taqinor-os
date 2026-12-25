@@ -825,7 +825,7 @@ export default function DevisGenerator({
   }, [])
 
   // Table par défaut du simulateur une fois le stock chargé — T4-U3-006 : celle du MARCHÉ.
-  const { proposerRemplacementLignes } = useGabaritMarche({
+  const { proposerRemplacementLignes, repartirPourAutreLead } = useGabaritMarche({
     produits, tvaStandard: quoteLogic.tvaStandard, modeInstallation, lines, setLines, editId,
     linesInitializedRef: linesInitialized, confirm, modeOptions: MODE_OPTIONS,
   })
@@ -1208,7 +1208,7 @@ export default function DevisGenerator({
     setConsoMensuelle, setHorsReseau, horsReseauTouched, setPompeCv, setPompeHmt, setPompeDebit,
     appliquerEntreesPompage,
     facturesProtegeesRef, reinitialiserFactures, setAvisFactures, consoMensuelle,
-    pompeCv, pompeHmt, pompeDebit, baremeSociete, distributeurChoisi, setDistributeur,
+    pompeCv, pompeHmt, pompeDebit, baremeSociete, distributeurChoisi, setDistributeur, repartirPourAutreLead,
   })
 
   // SPL45 — chargeur `?edit=` (déplacé tel quel dans le hook, même position : l'ordre des effets est inchangé).
@@ -1402,8 +1402,7 @@ export default function DevisGenerator({
   // vers une chaîne numérique simple au lieu de tomber brut dans le champ
   // number (qui rejetterait silencieusement le format non reconnu). Déclarés
   // ici (après syncBillEstimator) pour respecter react-hooks/immutability.
-  const onHiverPaste = usePasteClean(parsePastedAmount,
-    (clean) => { saisirFHiver(clean); syncBillEstimator(clean, fEte) })
+  const onHiverPaste = usePasteClean(parsePastedAmount, (clean) => { saisirFHiver(clean); syncBillEstimator(clean, fEte) })
   const onEtePaste = usePasteClean(parsePastedAmount,
     (clean) => { saisirFEte(clean); syncBillEstimator(fHiver, clean) })
   // COUV-HOR — gestes du VENDEUR sur la carte factures (`?edit=` / brouillon : setters bruts, jamais une saisie).

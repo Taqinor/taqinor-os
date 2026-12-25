@@ -554,4 +554,27 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     await solder(rend(3, 3))
     expect(panneaux()).toBe('13')
   }, 90000)
+
+  it('A composé puis lead B : « Créer » n’enregistre pas pour B les lignes de A', async () => {
+    const { clic, solder, compose, stable, vue } = await ouvrir(LEAD_E, [LEAD_N])
+    composeFidele(compose)
+    await solder(rend(6, 7))
+    await clic(auto())
+    await solder(rend(6, 7))
+    await choisir(LEAD_N.id, stable)
+    await solder(rend(3, 3))
+    expect(await creer(clic, vue)).toBeUndefined()
+  }, 90000)
+
+  it('lead B : la table repart sans le panneau composé pour A', async () => {
+    const { clic, solder, compose, stable } = await ouvrir(LEAD_E, [LEAD_N])
+    composeFidele(compose)
+    const designations = () => [...document.querySelectorAll('[data-line-key] input')].map((i) => i.value)
+    await solder(rend(6, 7))
+    await clic(auto())
+    await solder(rend(6, 7))
+    expect(designations().join('|')).toMatch(/Panneau Canadien/)
+    await choisir(LEAD_N.id, stable)
+    expect(designations().join('|')).not.toMatch(/Panneau Canadien/)
+  }, 90000)
 })

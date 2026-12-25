@@ -15,11 +15,12 @@ export function useGabaritMarche({
   confirm, modeOptions = [],
 }) {
   const gabaritRef = useRef(null)
+  // QJR570 — les lignes par défaut sont une composition (pas une saisie).
+  // ADVS47 — produit sans taux : TVA standard de la société (profil, D-APAR-1).
+  const gabarit = (mode) => withKeys(lignesParDefautDuMarche(produits, mode, undefined, tvaStandard)
+    .map(r => ({ ...r, compose: true })))
   const poserGabarit = (mode) => {
-    // QJR570 — les lignes par défaut sont une composition (pas une saisie).
-    // ADVS47 — produit sans taux : TVA standard de la société (profil, D-APAR-1).
-    const lignes = withKeys(lignesParDefautDuMarche(produits, mode, undefined, tvaStandard)
-      .map(r => ({ ...r, compose: true })))
+    const lignes = gabarit(mode)
     gabaritRef.current = { mode, signature: signatureGabarit(lignes) }
     setLines(lignes)
   }
@@ -54,7 +55,15 @@ export function useGabaritMarche({
     })
     if (remplacer) poserGabarit(m)
   }
-  return { proposerRemplacementLignes }
+  // Autre lead : les lignes composées pour le précédent ne sont jamais enregistrées pour lui — la table repart
+  // des lignes de départ du marché ; seules les lignes ajoutées ou choisies à la main par le vendeur restent.
+  const repartirPourAutreLead = () => {
+    if (!gabaritRef.current) return
+    const neuf = gabarit(modeInstallation)
+    gabaritRef.current = { mode: modeInstallation, signature: signatureGabarit(neuf) }
+    setLines((anciennes) => [...neuf, ...anciennes.filter((l) => !l.compose)])
+  }
+  return { proposerRemplacementLignes, repartirPourAutreLead }
 }
 
 export default useGabaritMarche
