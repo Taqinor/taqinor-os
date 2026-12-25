@@ -5,7 +5,7 @@ import useEstTelephone from '../../../hooks/useEstTelephone'
 import KanbanView, { StatusMover, VueParEtape, refusDuDepot } from './KanbanView'
 import { ListeChantiers } from './ListView'
 import { INSTALLATION_STATUSES, refusDuGlisser } from '../../../features/installations/statuses'
-import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import {
   buildKanbanAnnouncements,
 } from '../../../features/kanban/kanbanA11y'
@@ -419,6 +419,14 @@ describe('Carte et ligne · ACHT1904 : client sans nouvelle', () => {
       const { container: apres } = render(rendu({ ...chantier, ...extra, sans_nouvelle_jours: null }))
       expect(apres.querySelectorAll('.cte-etat')).toHaveLength(1)
       expect(apres.querySelector('.cte-etat')).toHaveClass('cte-etat--a_regler')
+    })
+
+    it('conflit d’équipe du jour : la phrase d’Aujourd’hui, entière, au niveau « à régler »', () => {
+      const libelle = documentContrat('installations', 'chantiers_aujourdhui').exemple_ligne_conflit.detail.replace(/\.$/, '')
+      const { container } = render(rendu({ ...chantier, statut: 'planifie', date_pose: '2026-12-23', etat_carte: { niveau: 'a_regler', libelle } }))
+      const etats = [...container.querySelectorAll('.cte-etat')]
+      expect(etats.map((e) => e.textContent)).toEqual([`à régler : ${libelle}`])
+      expect(etats[0]).toHaveClass('cte-etat--a_regler')
     })
 
     it('contrat plié : `exemple_manque` (2 articles manquent, réserves, 8 jours) dit chaque fait servi', () => {

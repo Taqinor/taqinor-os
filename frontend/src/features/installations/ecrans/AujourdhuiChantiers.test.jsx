@@ -1,7 +1,7 @@
 // Nouveau fichier car : vue neuve
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -40,6 +40,10 @@ function rendre(donnees, { role = 'admin', roleNom = undefined, permissions = []
     </Provider>,
   )
 }
+
+// Le contact que la fiche du chantier sert ; `null` : lecture en échec, rien n'est su avant l'appui.
+const contactServi = (site) => (site ? installationsApi.getInstallation.mockReset().mockResolvedValue({ data: { client_site: { telephone: '+212600000000', peut_appeler: true, motif: null, ...site } } })
+  : installationsApi.getInstallation.mockReset().mockRejectedValue(new Error('réseau')))
 
 const boutonsOr = (c) => c.querySelectorAll('.ch-auj__bouton--or')
 
@@ -419,14 +423,17 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
     })
   })
   it('ACHT1904, verdict 5 — sans numéro au contact du chantier : le bouton est inactif, le motif dessous, aucun dialogue', async () => {
-    installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
+    installationsApi.getLienWhatsappChantier.mockReset()
+    contactServi({ telephone: null, peut_appeler: false })
     await donnerDesNouvelles()
     expect(await screen.findByText(/pas de contact de site sur ce chantier/)).toBeInTheDocument()
+    expect(installationsApi.getLienWhatsappChantier).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: 'Donner des nouvelles' })).toBeDisabled()
   })
-  it('ACHT1904 — client opposé (409) : le motif du serveur est dit, aucun lien WhatsApp proposé', async () => {
+  it('ACHT1904 — client opposé depuis l\'affichage (409 à l\'appui) : le motif du serveur est dit, aucun lien WhatsApp proposé', async () => {
     const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
+    contactServi({})
     installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
     await donnerDesNouvelles()
     expect(await screen.findByText(motif)).toBeInTheDocument()
@@ -651,6 +658,44 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(container.querySelector('.ch-auj__regler > .ch-auj__note')).not.toBeNull()
   })
 
+  // Neuf lignes de 57 px : la zone est mesurée comme dans le navigateur (place offerte, puis `max-height` posée).
+  it.each([
+    ['500 px : la 9e serait coupée', 500, '456px', '↓ 1 ligne plus bas'],
+    ['380 px : la 7e serait coupée', 380, '342px', '↓ 3 lignes plus bas'],
+    ['600 px : tout se voit', 600, '', null],
+  ])('hauteur — %s : la liste s\'arrête au bas d\'une ligne entière et le pied dit combien suivent', async (_cas, place, hauteur, suite) => {
+    const H = 57
+    const estListe = (e) => e.classList.contains('ch-auj__liste')
+    const vue = (e) => (estListe(e) ? Math.min(place, 9 * H, Number.parseFloat(e.style.maxHeight) || Infinity) : 0)
+    const espions = [
+      vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function lire() { return vue(this) }),
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function lire() { return estListe(this) ? 9 * H : 0 }),
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function lire() {
+        const rang = this.parentElement && estListe(this.parentElement) ? [...this.parentElement.children].indexOf(this) : -1
+        const top = rang < 0 ? 0 : rang * H - this.parentElement.scrollTop
+        return { top, bottom: top + (rang < 0 ? 0 : H), left: 0, right: 0, width: 0, height: H, x: 0, y: top }
+      }),
+    ]
+    try {
+      const d = exemple()
+      delete d.synthese.a_encaisser
+      const modele = d.a_regler.find((l) => l.genre === 'manque')
+      d.a_regler = Array.from({ length: 9 }, (_, i) => ({ ...modele, installation_id: 400 + i, reference: `CHT-${400 + i}`, titre: `Client ${i} — Fès` }))
+      rendre(d)
+      const liste = regler().querySelector('.ch-auj__liste')
+      expect(liste.children).toHaveLength(9)
+      expect(liste.style.maxHeight).toBe(hauteur)
+      const bouton = regler().querySelector('.ch-auj__suite')
+      expect(bouton?.textContent ?? null).toBe(suite)
+      if (!suite) return
+      liste.scrollTo = vi.fn(({ top }) => { liste.scrollTop = top; fireEvent.scroll(liste) })
+      await userEvent.setup().click(bouton)
+      expect(liste.scrollTo).toHaveBeenCalledWith({ top: Number.parseFloat(hauteur), behavior: 'smooth' })
+      expect(regler().querySelector('.ch-auj__suite').textContent).toBe('↑ Revenir en haut')
+    } finally { espions.forEach((e) => e.mockRestore()) }
+    expect(regle(".ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste")).toMatch(/margin-bottom:\s*12px/)
+  })
+
   it('montants non servis : aucune ligne d\'argent, et l\'écran ne dit pas « rien d\'autre »', async () => {
     const d = beaucoupDArgent()
     d.synthese.a_encaisser.montant_ttc = null
@@ -664,8 +709,8 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
   // Verdict 3 (4) — le bloc argent dit si l'acompte est encore « à facturer ».
   const argentServi = (prochaine) => installationsApi.getChantierArgent.mockReset().mockResolvedValue({ data: { prochaine_echeance: prochaine } })
   const NON_FACTURE = { libelle: 'Acompte', montant_ttc: '24800.00', a_facturer: true }
-  const deplier = async () => {
-    rendre(exemple())
+  const deplier = async (compte) => {
+    rendre(exemple(), compte)
     const utilisateur = userEvent.setup()
     await utilisateur.click(screen.getByRole('button', { name: 'Voir le détail' }))
     return { utilisateur, lignes: within(screen.getByRole('list', { name: 'Tranches à encaisser' })).getAllByRole('listitem') }
@@ -702,21 +747,24 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
 
   it('AU6-3, AU7-2 — contact ou facturation pas encore connus : « Vérification… » inactif, puis le bon libellé d\'emblée', async () => {
     let dire, facturer
-    installationsApi.getLienWhatsappChantier.mockReset().mockImplementation(() => new Promise((ok) => { dire = ok }))
+    installationsApi.getLienWhatsappChantier.mockReset()
+    installationsApi.getInstallation.mockReset().mockImplementation(() => new Promise((ok) => { dire = ok }))
     installationsApi.getChantierArgent.mockReset().mockImplementation((id) => new Promise((ok) => { if (id === 103) facturer = ok }))
     const { lignes } = await deplier()
     const acompte = within(lignes[0])
     expect(acompte.getByRole('button', { name: 'Vérification…' })).toBeDisabled()
     expect(within(lignes[1]).getByRole('button', { name: 'Vérification…' })).toBeDisabled()
-    await waitFor(() => expect(installationsApi.getLienWhatsappChantier).toHaveBeenCalledWith(103, ''))
-    dire({ data: { wa_url: 'https://wa.me/212600000000' } })
+    await waitFor(() => expect(installationsApi.getInstallation).toHaveBeenCalledWith(103))
+    dire({ data: { client_site: { telephone: '+212600000000', peut_appeler: true, motif: null } } })
     await Promise.resolve()
     expect(acompte.queryByText(/l’acompte/)).toBeNull() // facturation encore inconnue
     facturer({ data: { prochaine_echeance: { libelle: 'Solde', montant_ttc: '1.00', a_facturer: true } } })
     expect(await acompte.findByRole('button', { name: 'Relancer l’acompte' })).toBeEnabled()
+    expect(installationsApi.getLienWhatsappChantier).not.toHaveBeenCalled() // le lien, à l'appui seulement
   })
 
   it('état de facturation illisible : « Demander », le mot du serveur, jamais « Relancer »', async () => {
+    contactServi({})
     installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000' } })
     installationsApi.getChantierArgent.mockReset().mockRejectedValue(new Error('403'))
     const { lignes } = await deplier()
@@ -738,14 +786,14 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     return utilisateur
   }
 
-  it('lien sans destinataire, ou lien nul avec son motif : rien ne s\'ouvre, bouton inactif et motif', async () => {
+  it('numéro non servi à ce compte : le serveur dit s\'il y a un destinataire ; sinon rien ne s\'ouvre, bouton inactif et motif', async () => {
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
-    installationsApi.getInstallation.mockReset()
+    contactServi({ telephone: null, peut_appeler: false })
     try {
       for (const [data, texte] of [[{ wa_url: 'https://wa.me/?text=x' }, 'WhatsApp indisponible : pas de contact de site sur ce chantier.'], [{ wa_url: null, motif: 'Aucun téléphone au dossier.' }, 'Aucun téléphone au dossier.']]) {
         installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data })
         argentServi(NON_FACTURE)
-        const { lignes } = await deplier()
+        const { lignes } = await deplier({ permissions: ['installation_gerer', 'installation_voir', 'ventes_voir'] })
         const acompte = within(lignes[0])
         expect(await acompte.findByText(texte)).toBeInTheDocument()
         expect(screen.queryByRole('dialog')).toBeNull()
@@ -753,13 +801,13 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
         cleanup()
       }
       expect(ouvrir).not.toHaveBeenCalled()
-      expect(installationsApi.getInstallation).not.toHaveBeenCalled()
     } finally { ouvrir.mockRestore() }
   })
 
-  it('AU6-3 — client opposé : bouton inactif et motif du serveur sans aucun appui ; une panne, elle, laisse le bouton', async () => {
+  it('AU6-3 — client opposé : bouton inactif et motif servi sans aucun appui ni demande de lien ; une panne, elle, laisse le bouton', async () => {
     const motif = 'Ce client a demandé à ne plus être contacté.'
-    installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
+    installationsApi.getLienWhatsappChantier.mockReset()
+    contactServi({ peut_appeler: false, motif })
     const erreur = vi.spyOn(toast, 'error').mockReturnValue(undefined)
     try {
       argentServi(NON_FACTURE)
@@ -768,7 +816,9 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
       expect(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' })).toBeDisabled()
       expect(within(lignes[0]).getByRole('button')).toHaveAccessibleDescription(motif)
       expect(erreur).not.toHaveBeenCalled()
+      expect(installationsApi.getLienWhatsappChantier).not.toHaveBeenCalled()
       cleanup()
+      contactServi(null)
       installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue(new Error('réseau'))
       await demander()
       await waitFor(() => expect(erreur).toHaveBeenCalledTimes(1))
@@ -902,11 +952,13 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
   it('tour 9 (2) — client opposé : le motif sur une ligne, entier en infobulle, dans la hauteur d\'un bouton', async () => {
     const motif = 'Ce client a demandé à ne plus être contacté.'
     argentServi(null)
-    installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
+    installationsApi.getLienWhatsappChantier.mockReset()
+    contactServi({ peut_appeler: false, motif })
     const d = exemple()
     d.a_regler = [LIGNE('acompte_attendu')]
     rendre(d)
     expect(await within(regler()).findByText(motif)).toHaveAttribute('title', motif)
+    expect(installationsApi.getLienWhatsappChantier).not.toHaveBeenCalled()
     expect(regle('.chantiers-v2 .ch-auj__motif')).toContain('text-overflow: ellipsis')
     expect(regle('.chantiers-v2 .ch-auj__refus')).toContain('height: var(--ch-cible)')
   })

@@ -19,7 +19,7 @@ vi.mock('../../../ui', async (importActual) => (
 ))
 
 const RAISON = 'Planification refusée : l’acompte n’a pas été reçu.'
-const serveur = vi.hoisted(() => ({ lectures: 0, patchs: [], peut: {} }))
+const serveur = vi.hoisted(() => ({ lectures: 0, patchs: [], peut: {}, sansReference: [] }))
 
 vi.mock('../../../api/installationsApi', () => ({
   default: {
@@ -30,7 +30,7 @@ vi.mock('../../../api/installationsApi', () => ({
         { id: 2, reference: 'CH-A2', client_nom: 'B', statut: 'materiel_commande' },
         { id: 3, reference: 'CH-A3', client_nom: 'C', statut: 'materiel_commande' },
         { id: 4, reference: 'CH-A4', client_nom: 'D', statut: 'planifie' },
-      ].map((c) => (c.id in serveur.peut ? { ...c, peut_modifier: serveur.peut[c.id] } : c)) } })
+      ].map((c) => (serveur.sansReference.includes(c.id) ? { ...c, reference: null } : c)).map((c) => (c.id in serveur.peut ? { ...c, peut_modifier: serveur.peut[c.id] } : c)) } })
     },
     updateInstallation: (id, data) => {
       serveur.patchs.push({ id, data })
@@ -64,6 +64,7 @@ afterEach(() => {
   serveur.lectures = 0
   serveur.patchs = []
   serveur.peut = {}
+  serveur.sansReference = []
   try { localStorage.clear() } catch { /* indisponible */ }
 })
 
@@ -87,6 +88,19 @@ describe('ListView — action groupée ACHT64', () => {
     expect(bilan).not.toHaveTextContent(/3 chantier\(s\) mis à jour/)
     expect(serveur.patchs).toHaveLength(3)
     await waitFor(() => expect(serveur.lectures - lecturesAvant).toBe(1))
+  })
+
+  it('chantiers refusés sans référence : nommés par leur client, jamais par un numéro interne', async () => {
+    const user = userEvent.setup()
+    serveur.sansReference = [2, 3]
+    rendre()
+    await waitFor(() => expect(screen.getAllByText('CH-A1').length).toBeGreaterThan(0))
+    await user.click(screen.getAllByLabelText('Tout sélectionner sur cette page')[0])
+    await user.click(await screen.findByRole('button', { name: /Changer le statut/ }))
+    await user.selectOptions(await screen.findByLabelText('Nouveau statut'), 'planifie')
+    await user.click(screen.getByRole('button', { name: 'Appliquer' }))
+    const lignes = [...(await screen.findByTestId('bulk-result')).querySelectorAll('li')].map((l) => l.textContent)
+    expect(lignes).toEqual(['CH-A1', 'Chantier sans référence · B', 'Chantier sans référence · C'].map((nom) => `${nom} : ${RAISON}`))
   })
 
   it('n’écrit que sur les chantiers permis : `peut_modifier` faux est laissé de côté', async () => {

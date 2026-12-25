@@ -8,9 +8,9 @@ import { INSTALLATION_STATUSES, adjacentStatuses, etapesOffertes, statusLabel } 
    comme en arrière (`etapesOffertes`) ; la requête part, le serveur refuse le saut
    en le marquant, et le dialogue commun « Passer outre » (lib/passeOutre.js), motif
    facultatif, fait le reste : aucune règle ni dialogue écrits ici. */
-export default function ChampStatut({ statut, valeur, annule = false, permises, onChange }) {
+export default function ChampStatut({ statut, valeur, annule = false, servies, onChange }) {
   const directeur = useEstDirecteurSansStore()
-  const offerts = etapesOffertes({ statut, annule, etapes_permises: permises }, directeur)
+  const offerts = etapesOffertes({ statut, annule, etapes_offertes: servies }, directeur)
   const voisines = adjacentStatuses(statut)
   const saute = offerts.some((s) => !voisines.includes(s))
   return (
@@ -31,7 +31,9 @@ export default function ChampStatut({ statut, valeur, annule = false, permises, 
           ? 'Chantier annulé — réactivez-le pour changer son statut.'
           : saute
             ? 'L’équipe avance d’une étape à la fois. Vous pouvez en sauter ou reculer de plusieurs : le serveur vous demandera de confirmer.'
-            : 'Le statut n’avance ou ne recule que d’une étape à la fois.'}
+            : Array.isArray(servies) && !servies.length
+              ? 'Aucune autre étape ne vous est ouverte pour ce chantier.'
+              : 'Le statut n’avance ou ne recule que d’une étape à la fois.'}
       </p>
     </FormField>
   )

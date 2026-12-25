@@ -48,8 +48,7 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peu
   const planning = peutPlanning && { libelle: 'Ouvrir le planning', onClick: () => navigate('/planification') }
   const materiel = { libelle: 'Ouvrir le matériel', onClick: () => ouvrirOnglet?.('materiel') }
   // Ouvert par la garde servie (`client_site.peut_appeler`), jamais par le numéro seul.
-  const lienWa = contact?.whatsapp
-  const whatsapp = lienWa && { libelle: 'Écrire sur WhatsApp', onClick: () => window.open(lienWa, '_blank', 'noopener') }
+  const whatsapp = contact?.whatsapp && { libelle: 'Écrire sur WhatsApp', onClick: contact.whatsapp }
   // Maquette : « Confirmer la pose avec M. Bennani », bouton « Envoyer le rappel par WhatsApp ».
   // Sans le droit d'obtenir ce lien (`ecritures.lien_whatsapp`), pas de bouton : la phrase d'état dit qui agit.
   const rappel = ecritureOuverte(installation, 'lien_whatsapp') && !contact?.refus && { libelle: 'Envoyer le rappel par WhatsApp', onClick: rappeler, icone: <MessageCircle aria-hidden="true" /> }

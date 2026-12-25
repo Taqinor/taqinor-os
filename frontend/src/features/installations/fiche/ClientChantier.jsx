@@ -2,7 +2,8 @@
    détail existant du chantier (InstallationSerializer). Un champ non servi
    n'est pas rendu ; chaque bouton n'existe que si sa donnée existe ; aucun
    prix. `contact` (useContactClient) : « Appeler » et « WhatsApp » viennent de la
-   réponse du serveur, fermés avec leur motif sinon, jamais bâtis ici depuis le numéro. `commercial_nom` (« suivi par ») n'est rendu que s'il est servi ;
+   réponse du serveur, fermés avec leur motif sinon, jamais bâtis ici depuis le numéro ;
+   « WhatsApp » est un geste, son lien se demande à l'appui. `commercial_nom` (« suivi par ») n'est rendu que s'il est servi ;
    le numéro du collègue (`suivi_par_telephone`) seulement à côté du nom servi avec lui. */
 import { formatPhoneMA } from '../../../lib/format'
 
@@ -50,9 +51,9 @@ export default function ClientChantier({ installation, contact = null }) {
     || [texte(i.acces_instructions), texte(i.horaires_acces)].filter(Boolean).join(' · ') || null
   const liens = [
     { libelle: 'Appeler', href: contact?.appeler, ferme: contact?.present },
-    { libelle: 'WhatsApp', href: contact?.whatsapp, externe: true, ferme: contact?.present },
+    { libelle: 'WhatsApp', geste: contact?.whatsapp, ferme: contact?.present && contact.ecrire !== false },
     { libelle: 'Itinéraire', href: itineraire(i, adresse), externe: true },
-  ].filter((l) => l.href || l.ferme)
+  ].filter((l) => l.href || l.geste || l.ferme)
 
   return (
     <section className="ch-carte ch-client" aria-label="Le client">
@@ -71,8 +72,8 @@ export default function ClientChantier({ installation, contact = null }) {
       {liens.length ? (
         <div style={styles.boutons}>
           {liens.map((l) => (!l.href ? (
-            <button key={l.libelle} type="button" disabled className="ch-client__bouton" style={styles.bouton}
-              aria-describedby={contact.motif ? 'ch-client-motif' : undefined}>{l.libelle}</button>
+            <button key={l.libelle} type="button" disabled={!l.geste} onClick={l.geste || undefined} className="ch-client__bouton" style={styles.bouton}
+              aria-describedby={!l.geste && contact.motif ? 'ch-client-motif' : undefined}>{l.libelle}</button>
           ) : (
             <a key={l.libelle} href={l.href} className="ch-client__bouton" style={styles.bouton}
                {...(l.externe ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
