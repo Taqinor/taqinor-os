@@ -37,13 +37,13 @@ function authReducer(role) {
   return (state = { role }) => state
 }
 
-function renderPage(role = 'admin') {
+function renderPage(role = 'admin', installation = undefined) {
   const store = configureStore({ reducer: { auth: authReducer(role) } })
   return render(
     <Provider store={store}>
       <MemoryRouter>
         <ThemeProvider>
-          <ChantierPhotos installationId={42} />
+          <ChantierPhotos installationId={42} installation={installation} />
         </ThemeProvider>
       </MemoryRouter>
     </Provider>,
@@ -179,5 +179,33 @@ describe('ChantierPhotos — vue Comparer (APX27)', () => {
 
     expect(await screen.findByText(/Ajoutez au moins une photo/)).toBeInTheDocument()
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+  })
+})
+
+describe('ChantierPhotos — droit de déposer servi par le serveur', () => {
+  const afficher = async (installation) => {
+    recordsApiMock.getAttachments.mockResolvedValueOnce({
+      data: [{ id: 1, filename: 'avant.jpg', mime: 'image/jpeg', phase: 'avant', url: '/a/1' }],
+    })
+    const { container } = renderPage('admin', installation)
+    await screen.findByAltText('avant.jpg')
+    return container
+  }
+
+  it('droit fermé : ni ajout, ni champ de fichier, ni changement de phase ; la photo reste lisible', async () => {
+    const container = await afficher({ id: 42, ecritures: { joindre: false } })
+    expect(screen.queryByRole('button', { name: 'Ajouter' })).toBeNull()
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    expect(screen.queryByLabelText('Déplacer vers une autre phase')).toBeNull()
+    expect(screen.getByAltText('avant.jpg')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['ouvert', { id: 42, ecritures: { joindre: true } }],
+    ['non servi', { id: 42 }],
+  ])('droit %s : ajout et changement de phase présents', async (_cas, installation) => {
+    await afficher(installation)
+    expect(screen.getAllByRole('button', { name: 'Ajouter' })).toHaveLength(3)
+    expect(screen.getByLabelText('Déplacer vers une autre phase')).toBeInTheDocument()
   })
 })
