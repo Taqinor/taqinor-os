@@ -5,6 +5,7 @@
   "notes": {
     "moities": "ACAL992 (apps/ventes : la porte `chiffrer_conception`, ecrite contre cet echantillon) ; ACAL993 (apps/calepinage : la cle `chiffrage` du contexte de conception, lue par l'ecran).",
     "source": "`calepinage_enregistre` = production de la pose reelle du calepinage (D-ACAL-36, niveau de regles 15) ; `standard_ville` = productible de la ville (niveaux <= 14) ; `plan_par_defaut` = production du toit suppose d'un lead sans pose (ADEV155, niveau de regles 15 seulement) ; `conception` = lu sur la conception rangee du lead (ADEV153 : aucun calcul, un seul moteur) ; `devis` et `lead` : anciennes sources des echantillons ci-dessous (forme inchangee).",
+    "plan_conception": "P08-1 — inclinaison et azimut (boussole, 180 = sud) sur lesquels la production de la conception (`standard_ville` ou `plan_par_defaut`) a REELLEMENT ete calculee, pour tout marche sauf agricole : un objet, ou la LISTE des plans quand le calcul en a plusieurs ; null sinon (pose reelle, lue sur elle-meme ; plan non range). Sans plan servi, l'atelier ne tient la production pour celle d'aucune pose.",
     "recalcul_en_cours": "lot 58 — vrai seulement quand une file recalcule VRAIMENT la conception servie : version perimee ET relance du lead en file ou en cours (marqueur `relance_en_file`), ou premier calcul parti ; l'ecran relit tant que c'est vrai (plafond 90 s), jamais « en cours » sans rien en cours.",
     "etat": "servi = valeur presente ; omis = donnee du client absente (motif dans omissions[]) ; non_servi = le marche ne se chiffre pas ici ; indisponible = calcul en echec, jamais leve (motif dans omissions[])."
   },
@@ -17,6 +18,7 @@
     "autoconsommation_pct": {"valeur": 62.0, "unite": "%", "source": "devis", "etat": "servi"},
     "couverture_pct": {"valeur": 55.0, "unite": "%", "source": "conception", "etat": "servi"},
     "omissions": [],
+    "plan_conception": null,
     "recalcul_en_cours": false
   },
   "exemple_ville": {
@@ -28,6 +30,19 @@
     "autoconsommation_pct": {"valeur": 62.0, "unite": "%", "source": "devis", "etat": "servi"},
     "couverture_pct": {"valeur": 55.0, "unite": "%", "source": "conception", "etat": "servi"},
     "omissions": [],
+    "plan_conception": {"inclinaison_deg": 20, "azimut_deg": 180},
+    "recalcul_en_cours": false
+  },
+  "exemple_ville_plusieurs_pans": {
+    "marche": "residentiel",
+    "regles_calcul": 14,
+    "kwc": {"valeur": 71.0, "unite": "kWc", "source": "devis", "etat": "servi"},
+    "production_annuelle_kwh": {"valeur": 111420, "unite": "kWh/an", "source": "standard_ville", "etat": "servi"},
+    "economie_annee1_mad": {"valeur": 7420, "unite": "MAD", "source": "devis", "etat": "servi", "option": "sans_batterie"},
+    "autoconsommation_pct": {"valeur": 62.0, "unite": "%", "source": "devis", "etat": "servi"},
+    "couverture_pct": {"valeur": 55.0, "unite": "%", "source": "conception", "etat": "servi"},
+    "omissions": [],
+    "plan_conception": [{"inclinaison_deg": 10, "azimut_deg": 90}, {"inclinaison_deg": 10, "azimut_deg": 270}],
     "recalcul_en_cours": false
   },
   "exemple_sans_facture": {
@@ -43,6 +58,7 @@
       {"grandeur": "autoconsommation_pct", "motif": "renseignez la facture"},
       {"grandeur": "couverture_pct", "motif": "renseignez la facture"}
     ],
+    "plan_conception": null,
     "recalcul_en_cours": false
   },
   "exemple_ci": {
@@ -54,6 +70,7 @@
     "autoconsommation_pct": {"valeur": 81.0, "unite": "%", "source": "devis", "etat": "servi"},
     "couverture_pct": {"valeur": 74.0, "unite": "%", "source": "conception", "etat": "servi"},
     "omissions": [],
+    "plan_conception": null,
     "recalcul_en_cours": false
   },
   "exemple_agricole": {
@@ -71,6 +88,7 @@
       {"grandeur": "autoconsommation_pct", "motif": "le chiffrage agricole se lit au devis"},
       {"grandeur": "couverture_pct", "motif": "le chiffrage agricole se lit au devis"}
     ],
+    "plan_conception": null,
     "recalcul_en_cours": false
   }
 }
