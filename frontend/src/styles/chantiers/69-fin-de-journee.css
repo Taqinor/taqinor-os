@@ -41,10 +41,10 @@ body:has(.ch-fin) [data-sonner-toaster][data-y-position='top'] { top: 74px; }
 }
 .chantiers-v2 .ch-fin__tete { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .chantiers-v2 .ch-fin__h2 { font-family: var(--ch-police-titre); font-size: 16px; font-weight: 600; line-height: 20px; }
-.chantiers-v2 .ch-fin__note { font-size: 13px; color: var(--ch-texte-2); }
-.chantiers-v2 .ch-fin__chiffres { display: flex; }
+.chantiers-v2 .ch-fin__note { font-size: 13px; line-height: 18px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-fin__chiffres { display: flex; min-height: 50px; }
 .chantiers-v2 .ch-fin__chiffre {
-  display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; padding: 0 10px;
+  display: flex; flex: 1; flex-direction: column; min-width: 0; padding: 0 10px;
 }
 .chantiers-v2 .ch-fin__chiffre:first-child { flex: 1.35; padding-left: 0; }
 .chantiers-v2 .ch-fin__chiffre + .ch-fin__chiffre { border-left: 1px solid var(--ch-filet); }
