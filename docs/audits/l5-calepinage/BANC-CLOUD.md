@@ -2265,3 +2265,24 @@ Méthode commune : 27 devis fabriqués par 86 (9 cas × brouillon, envoyé, acce
 - Django 498 verts, vitest 218 ; aucun conflit. À sa tête suivante `e0c97285aa` (2 commits) : `simulation.py` et `chaines.py` toujours modifiés.
 
 **Rouge de 86 seul confirmé** : `test_services_surface::test_la_surface_publique_est_exacte`.
+
+## ALERTE — `integration-86` a avancé à `e364843d26` en fusionnant DEUX branches refusées par le banc
+
+`5efd91ea03` fusionne `preuves-03-defauts` (refusée : 0 motif levé sur 4) et `e364843d26` fusionne `restes-87` (refusée : sous 600 px le bandeau « Lecture seule » et son bouton « Réviser », « Dossier archivé » / « Restaurer » et le bandeau de variante sont repliés derrière « N alertes »). **La correction contre-vérifiée au navigateur existe : `lot69/cloud-restes-87-corrige` `01e1a83f31` — elle n'est PAS dans 86.** Aucune branche du banc n'y est. Juge du delta lancé (mesure au navigateur des bandeaux sur 86).
+
+## CONTRE-VÉRIFIÉE (Opus) : `lot69/cloud-onduleurs-annexe-2` @ `63f353cd12` — **le code peut être repris, mais PAS fusionné tel quel** (un garde rougit une fois fusionné à 86 ; lane relancée)
+
+**AFFICHAGE** : seul le nombre d'onduleurs du schéma électrique change (page client et fiche ERP), sur brouillons et envoyés. Aucun prix, ligne, option ni acompte. PDF `/proposal` : HTML identique à l'octet entre `main` et la tête, 86/86.
+
+- Résidentiel, 60 devis : TTC, lignes par option, acompte identiques **60/60**. Le compte change sur 14 (8 avant, + 6 par le rôle déduit) ; **l'après est le vrai nombre vendu dans les 14** — le client voit « 2 × Onduleur… » devenir « Onduleur… ».
+- C&I, 26 devis : montants 26/26 ; 4 → 2, 8 → 4, 18 → 9, (2, 6) → (1, 3), y compris disjoncteur sans `role_ci`.
+- **Gel : 42/42 acceptés / signés sans différence.**
+- Vrais onduleurs (« Coffret onduleur hybride Deye 8kW » avec ou sans `ac_kw`, « Onduleur hybride avec coffret AC intégré », micro-onduleurs, onduleur sans fiche) : comptés pareil sur `main`, avant et à la tête. Agricole : aucun onduleur, partout. Catalogue semé (189 produits) : 44 rôles de tableau, aucun avec `ac_kw` ; aucun des 32 onduleurs / variateurs rangé en tableau.
+
+**Constats**
+1. **CORRECTION, bloque la fusion** : `electrical_service.py` fait 2 002 lignes une fois fusionné à 86 → `check_forme_code` rc 1 (FICHIER_MUR, +1 ligne logique nette). Branche seule et 86 seul : rc 0.
+2. À TRANCHER : un coffret / disjoncteur sans `role_ci` ni fiche « protection » reste compté (2 au lieu de 1), comme sur `main` — 6 brouillons résidentiels sur 30 : le client voit encore un nombre faux ; à corriger par la donnée ou par une règle.
+3. Requêtes sur un devis de 30 lignes (`main` → tête) : page client résidentielle 489 → 599, C&I 383 → 425, schéma ERP 381 → 546. Même lane.
+4. Optionnel : un produit mal déclaré sans `ac_kw` fait disparaître l'onduleur et le schéma de l'option sans avertissement.
+
+Tests : 429 (425 verts, 4 rouges dus aux données de sonde du vérificateur, verts une fois la base nettoyée) ; `test_quote_engine` hors pdf 21/21 ; `lint-imports` 22/22 ; flake8, migrations, CODEMAP verts ; aucun conflit avec 86. Non vérifié : navigateur, PDF WeasyPrint réel.
