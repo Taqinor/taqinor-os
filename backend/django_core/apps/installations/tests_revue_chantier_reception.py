@@ -475,6 +475,7 @@ class LienDeSuiviClientChangeTests(TestCase):
         # Réémis au nom de B (révision acceptée) : son devis, jamais
         # l'acompte resté au nom de A sur la version remplacée.
         devis_b = self._devis(self.b)
+        Devis.objects.filter(pk=devis_b.pk).update(version_parent=self.devis_a)
         Devis.objects.filter(pk=self.devis_a.pk).update(
             superseded_by=devis_b, is_active=False)
         self.assertEqual(self._servi(), (['Devis accepté'], devis_b.pk, 404))
