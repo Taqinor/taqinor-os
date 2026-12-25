@@ -383,6 +383,9 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     pitched: { 'pente': () => cliquer('[data-pitch="30"]') },
     flat: { 'inclinaison': () => saisir('rp9-tilt-range', '20') },
   };
+  // Délai PROPRE à ces cas (les autres gardent 30 s) : trois ouvertures de l'atelier réel et deux gestes, chacun
+  // re-balayant le toit plat. Aussi longs sur `main` (jusqu'à 90 s sur un poste chargé) ; réduire le toit ne gagne rien.
+  const DELAI_REBALAYAGES = 120_000;
   for (const toit of ['pitched', 'flat']) {
     for (const [nom, geste] of Object.entries({ ...lesGestes, ...gestesDuToit[toit] })) {
       // Avec une facture, le besoin vient d'elle : deux gestes suffisent à le vérifier.
@@ -400,7 +403,7 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
         // Un second aller-retour ne ramène pas l'ancien compte.
         const encore = await ouvrir(enregistrer(api), facture);
         expect(resultat(encore)).toEqual(attendu);
-      });
+      }, toit === 'flat' ? DELAI_REBALAYAGES : undefined);
     }
   }
 
@@ -420,7 +423,7 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     expect(centres(enregistrer(api))).toEqual(centres(enregistre));
     choisir('remove');
     expect(resultat(api)).toEqual(attendu);
-  });
+  }, DELAI_REBALAYAGES);
 
   /* R1 — le toit à deux pans (12 × 9 m, pan sud posé, pan nord vide par nature), sans facture : avant comme après
      réouverture, mêmes cotes et mêmes comptes, la cause du pan vide dite, et les panneaux du pan sud toujours dessinés

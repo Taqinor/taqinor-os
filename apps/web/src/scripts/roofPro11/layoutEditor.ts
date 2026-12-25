@@ -105,7 +105,7 @@ const DISPOSITION_PAS_PRETE = 'La disposition n’est pas prête. Fermez puis ro
 import { motifPanExistant, direEcartALaPose, posesSurCible, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
 import { EVT_POSE_RELUE } from './alignementRangees'; import { avecAutresPans, direPartage, direPoseAuPlusPres, interdirePartieCommune, rapporterAuPavage } from './poseCommune'; // ACAL1521, P102-01
 import { buildFallbackLayoutDom } from './layoutEditorFallbackDom'; // PV29
-import { estRefus, kwcDuPan, lireModulesDisponibles, moduleEffectifDuPan, moduleIdDuPan } from './moduleSelect'; // ACAL1520 ; lot 22 (reprise)
+import { estRefus, kwcDuPan, panneauDuPan } from './moduleSelect'; // ACAL1520 ; lot 22 (reprise)
 import { atelierEnLectureSeule } from './lectureSeule';
 
 /** Décimal à 1 chiffre, à la française (identique à l'entrée). */
@@ -1320,7 +1320,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     const free = freeOn ? 0 : emptyIndices(layoutState).length;
     // ACAL1520 — la puissance du module DÉSIGNÉ du pan actif (comme la pastille) ; sans choix : défaut atelier.
     // Lot 22 (reprise) — la MÊME résolution que la carte, la ligne du pan, le total et le tableau.
-    const moduleDuPan = moduleEffectifDuPan(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument, moduleIdDuPan(ctx.activeArea?.(), ctx.modulesDuDocument, ctx.documentRelu?.panelWatt));
+    const moduleDuPan = panneauDuPan(ctx, ctx.activeArea?.());
     const kwc = (!estRefus(moduleDuPan) && kwcDuPan(count, moduleDuPan)) || count * PANEL_KWC;
     if (layoutCountEl) layoutCountEl.textContent = fmt(count);
     if (layoutKwcEl) layoutKwcEl.textContent = `${fmtKwc(kwc)} kWc`;

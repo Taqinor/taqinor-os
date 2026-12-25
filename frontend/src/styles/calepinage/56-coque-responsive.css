@@ -2200,3 +2200,11 @@
   .cal-coque .cal-brouillon-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cal-coque .cal-brouillon-court { display: inline-block; text-transform: capitalize; }
 }
+
+/* CALX387 — au bureau, un motif au repos (devis refusé, bloqué ou figé) ne prend jamais la place de Guidé | Expert : le
+   nom réclame son texte, le motif cède le premier (facteur 8) jusqu'à 7rem et se coupe par « … » (texte entier dans
+   `title`). Sous 1024 px, rien ne change (sans plancher, BarreProjet.jsx le mesure comme avant). */
+@media (min-width: 1024px) {
+  .cal-coque .cal-barre-motif { min-width: 7rem; }
+  .cal-coque .cal-barre-projet:has(> .cal-barre-motif) .cal-projet { flex-basis: auto; }
+}

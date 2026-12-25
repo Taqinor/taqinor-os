@@ -38,6 +38,22 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
+  it('R11-31 — refus périmé : l’ancien refus reste, marqué « Recalcul en cours », puis la carte se met à jour seule', async () => {
+    vi.useFakeTimers()
+    const refus = { ...clone(CONCEPTION), etat: 'refus', perimee: true, refus: { champ: 'ville', message: 'Ville non reconnue.' } }
+    ventesApi.getConceptionLead.mockResolvedValue({ data: refus })
+    render(<CarteConception leadId={1} />) // délais de l'écran : le calcul mesuré a dépassé 60 s
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(texte()).toContain('Ville non reconnue.')
+    expect(texte()).toContain('Recalcul en cours')
+    for (let i = 0; i < 16; i += 1) await act(async () => { await vi.advanceTimersByTimeAsync(4000) })
+    expect(texte()).toContain('Recalcul en cours')
+    ventesApi.getConceptionLead.mockResolvedValue({ data: clone(CONCEPTION) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000) })
+    expect(texte()).not.toContain('Ville non reconnue.')
+    expect(texte()).not.toContain('Recalcul en cours')
+  })
+
   it('m1 — version périmée après la dernière relecture : « Le recalcul n’est pas terminé. » + « Relire » (une lecture de plus, bornée)', async () => {
     vi.useFakeTimers()
     ventesApi.getConceptionLead.mockResolvedValue({ data: { ...clone(CONCEPTION), perimee: true } })

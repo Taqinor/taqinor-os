@@ -148,7 +148,7 @@ import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
 // et le module posé sur chaque pan (`AreaRecord.moduleId`) : c'est ce couple qui part dans le
 // document à chaque sérialisation (`SerializeMeta.modules`). Sans cette ligne, `modules[]` et
 // `zones[].geometry.moduleId` n'étaient JAMAIS écrits et le choix se perdait au rechargement.
-import { affectationDesPans, lireModulesDisponibles, moduleDeDepart, moduleDeclare } from './roofPro11/moduleSelect';
+import { affectationDesPans, lireModulesDisponibles, moduleDeDepart, moduleUnique } from './roofPro11/moduleSelect';
 import { remplacerParPanVierge } from './roofPro11/repriseModule'; // ACAL1416
 import { cibleFermetureToit, ZOOM_MAX_CARTE_ATELIER } from './roofPro11/vueFermetureToit'; // ACAL1422
 import { refleterTypeDeToit } from './roofPro11/refleterTypeDeToit'; // P1
@@ -691,7 +691,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   // position relative (offset GPS → ENU). `count` = nombre de panneaux RÉELLEMENT posés.
   // ACAL64 — l'identifiant vient de LA fabrique (`zones.ts::prochainId`) : max(n)+1 sur les
   // pans EXISTANTS, jamais un compteur de session qui repartait de zéro sur un dossier rouvert.
-  let duDossier: ReturnType<typeof moduleDeclare> = null; const newAreaRecord = (existants?: readonly { id: string }[]): AreaRecord =>
+  let duDossier: ReturnType<typeof moduleUnique> = null; const newAreaRecord = (existants?: readonly { id: string }[]): AreaRecord =>
     panVierge(existants ?? areas, [], duDossier ?? moduleDeDepart(lireModulesDisponibles(opts.modulesDisponibles))); // ACAL913 ; toute pose neuve prend le panneau du dossier
   // PV19 — origine DEVIS mémorisée à l'hydratation (jamais devinée) : elle alimente le
   // meta de sérialisation par défaut. Null tant qu'aucun devis n'a hydraté le builder.
@@ -2114,7 +2114,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     // (`cibleVendue: false`) n'a AUCUNE vente derrière lui.
     cibleVendue = h.cibleVendue;
     derniereCible = { cibleVendue: h.cibleVendue, neededPanels: h.neededPanels }; ctx.panneauxDevis = h.neededPanels; // ACAL925, R2-13
-    const layout = devis.geometrie?.roof_layout ?? null; duDossier = moduleDeclare(layout);
+    const layout = devis.geometrie?.roof_layout ?? null; duDossier = moduleUnique(layout);
     // ACAL31 — mesures (CAL102), zones d'exclusion (CAL69), retraits (CAL76), horizon (CAL93),
     // scène (CALX119), bâtiments (CALX100) et fond (CALX107) sont relus par
     // `appliquerHydratationAuCtx` ci-dessus — la MÊME fonction pour les deux boots.

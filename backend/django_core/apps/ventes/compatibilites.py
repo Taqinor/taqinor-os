@@ -355,7 +355,7 @@ def froid_du_lead(lead, devis=None):
         'lon': getattr(lead, 'gps_lng', None)}))
 
 
-def verdict_panneau_onduleur(panneau, onduleur, froid=None, nb_panneaux=None, chaines_concues=True):
+def verdict_panneau_onduleur(panneau, onduleur, froid=None, nb_panneaux=None, chaines_concues=True, compte_tape=None):
     """PVCOMPAT — ce panneau et cet onduleur vont-ils ensemble ?
 
     On balaie les champs PV dont le ratio DC/AC reste plausible pour l'onduleur
@@ -410,7 +410,8 @@ def verdict_panneau_onduleur(panneau, onduleur, froid=None, nb_panneaux=None, ch
 
     meilleur_reserve = None
     meilleur_bloque = None
-    for n in ([int(nb_panneaux)] if de_la_pose else _comptes_plausibles(pmax_wc, ac_kw)):
+    seul = nb_panneaux if de_la_pose else compte_tape  # R11-22 : un compte connu est seul jugé
+    for n in ([int(seul)] if seul else _comptes_plausibles(pmax_wc, ac_kw)):
         verdicts = verdicts_chaines(n, module=mod, inverter=inv,
                                     **temperatures)
         ecart = _distance_au_ratio_cible(n, pmax_wc, ac_kw)
@@ -451,6 +452,22 @@ def verdict_panneau_onduleur(panneau, onduleur, froid=None, nb_panneaux=None, ch
     # aberrantes) — on ne prétend pas savoir.
     return _inconnu(['puissance crête (Wc)', 'puissance AC (kW)'],
                     'aucune configuration plausible à évaluer')
+
+
+def avertissement_au_compte(panneau, onduleur, verdict, nb, froid=None):
+    """R11-22 — la phrase d'un couple au compte de panneaux DU devis, jamais à celui du balayage.
+
+    ``verdict`` : celui du balayage (le choix du matériel reste le sien). Sans compte, ou au-delà de ce qu'UN
+    onduleur porte, il est dit tel quel ; ``None`` quand le compte du devis, lui, passe."""
+    if nb and nb <= max(_comptes_plausibles(
+            float(specs_module_pour_produit(panneau)['puissance_w']),
+            float(fenetre_onduleur_pour_produit(onduleur)['ac_kw']))):
+        juge = verdict_panneau_onduleur(panneau, onduleur, froid=froid, compte_tape=nb)
+        if juge['statut'] == STATUT_COMPATIBLE:
+            return None
+        if juge['statut'] in (STATUT_RESERVE, STATUT_INCOMPATIBLE):
+            verdict = juge
+    return avertissement_panneau_onduleur(panneau, onduleur, verdict)
 
 
 def verdict_du_couple(panneau, onduleur, froid=None, pose_cablee=None):
