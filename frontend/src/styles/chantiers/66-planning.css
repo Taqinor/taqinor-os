@@ -92,7 +92,7 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   width: var(--ch-cible); height: var(--ch-cible); display: grid; place-items: center;
   border: 0; border-radius: 12px; background: var(--ch-fond); color: var(--ch-texte-1); cursor: pointer;
 }
-.chantiers-v2 .pl-barre__titre { flex: 0 0 auto; white-space: nowrap; margin: 0 0 0 8px; font: 600 24px var(--ch-police-titre); letter-spacing: -0.01em; }
+.chantiers-v2 .pl-barre__titre { flex: 0 0 auto; white-space: nowrap; margin: 0 0 0 8px; font: 600 24px var(--ch-police-titre); letter-spacing: -0.02em; }
 .chantiers-v2 .pl-barre__sous { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--ch-texte-2); }
 
 .chantiers-v2 .pl-grille {
@@ -153,9 +153,15 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 /* ACHT1901 — bande météo de la maquette (36 px sous la tête des jours) : chaque jour dit son
    état ; seul un jour à risque porte une pastille, que la carte concernée redit. */
 .chantiers-v2 .pl-grille[data-meteo='oui'] { grid-template-rows: 44px min-content; }
-.chantiers-v2 .pl-meteo__titre { box-sizing: border-box; min-height: 36px; display: flex; align-items: center; white-space: nowrap; font-size: 12px; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); }
-.chantiers-v2 .pl-meteo__jour { display: flex; align-items: center; min-width: 0; padding: 7px 8px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); font-size: 12px; }
-.chantiers-v2 .pl-meteo__dit { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; line-height: 1.2; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-meteo__titre { box-sizing: border-box; height: 37px; display: flex; flex-direction: column; justify-content: center; line-height: 1.25; white-space: nowrap; font-size: 12px; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-meteo__jour { display: flex; align-items: center; min-width: 0; height: 37px; box-sizing: border-box; padding: 0 8px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); font-size: 12px; }
+.chantiers-v2 .pl-meteo__dit { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; column-gap: 8px; line-height: 1.2; white-space: nowrap; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-meteo__titre small { font-size: 12px; }
+.chantiers-v2 :is(.pl-meteo__court > span, .pl-meteo__risque > span, .pl-meteo__saisir) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .pl-meteo__court { min-width: 0; display: flex; }
+.chantiers-v2 .pl-meteo__risque i { margin-left: -6px; font-style: normal; }
+.chantiers-v2 .pl-grille[aria-busy='true'] { opacity: 0.55; }
+.chantiers-v2 .pl-nav[aria-disabled='true'] { opacity: 0.55; cursor: progress; }
 /* Le lien garde 44 px au doigt sans agrandir la bande. */
 .chantiers-v2 .pl-meteo__risque {
   flex: 1 1 auto; min-width: 0; height: 26px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 8px;
@@ -163,7 +169,7 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   color: var(--ch-or-texte); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* La position se saisit d'ici : le lien prend toute la case, 44 px au doigt. */
-.chantiers-v2 .pl-meteo__saisir { flex: 1 1 auto; min-height: var(--ch-cible); margin: -7px 0; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; line-height: 1.2; color: var(--ch-or-texte); text-align: left; text-decoration: underline; cursor: pointer; }
+.chantiers-v2 .pl-meteo__saisir { flex: 1 1 auto; min-height: var(--ch-cible); margin: -11px 0; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; line-height: 1.2; white-space: nowrap; color: var(--ch-or-texte); text-align: left; text-decoration: underline; cursor: pointer; }
 .chantiers-v2 .pl-meteo__saisir:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
 .chantiers-v2 .pl-meteo__risque svg { flex: 0 0 auto; }
 .chantiers-v2 .pl-carte__alerte { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--ch-or-texte); }
@@ -194,7 +200,7 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 .chantiers-v2 .pl-indispo__libelle { max-width: 100%; padding: 2px 6px; border-radius: 6px; background: var(--ch-surface); font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--ch-texte-1); overflow-wrap: anywhere; }
 .chantiers-v2 .pl-indispo__qui { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
 .chantiers-v2 .pl-indispo__retirer { min-height: var(--ch-cible); padding: 0 6px; margin: -6px 0 -8px -6px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: var(--ch-texte-2); text-decoration: underline; cursor: pointer; }
-.chantiers-v2 .pl-barre__geste { flex: 0 0 auto; margin-left: auto; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+.chantiers-v2 .pl-barre .pl-barre__geste { flex: 0 0 auto; margin-left: auto; padding: 0 12px; font-size: 13px; white-space: nowrap; }
 .chantiers-v2 .pl-barre__geste + .pl-vues { margin-left: 0; }
 .chantiers-v2 .pl-carte {
   flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; min-height: var(--ch-cible); min-width: 0; overflow: hidden; hyphens: manual; padding: 6px 7px 7px 8px;
@@ -378,7 +384,7 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-legende { flex: 0 0 auto; }
   /* ACHT1404 — « Charge de la semaine » tient au-dessus du pli : la colonne fait la fenêtre, et
      c'est « À placer » qui cède la place et défile dans son cadre. */
-  .ch-coque[data-cadre='plein'] .pl-cote { height: calc(100vh - 104px); min-height: 480px; gap: 10px; }
+  .ch-coque[data-cadre='plein'] .pl-cote { height: calc(100vh - 104px); min-height: 480px; }
   .ch-coque[data-cadre='plein'] .pl-conflit { flex: 0 0 auto; padding: 12px 18px; gap: 5px; }
   .ch-coque[data-cadre='plein'] .pl-conflit__titre { font-size: 15px; }
   .ch-coque[data-cadre='plein'] .pl-conflit__texte { line-height: 1.35; }
@@ -391,18 +397,22 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-placer__item[data-prete='non'] :is(.pl-placer__titre, .pl-placer__suite, .pl-placer__dossier) { flex: 1 0 100%; }
   .ch-coque[data-cadre='plein'] .pl-placer__ok,
   .ch-coque[data-cadre='plein'] .pl-placer__manque { margin-top: 1px; }
-  .ch-coque[data-cadre='plein'] .pl-charge { flex: 0 0 auto; padding: 12px 18px 6px; }
-  .ch-coque[data-cadre='plein'] .pl-cote__titre { margin-bottom: 5px; }
-  .ch-coque[data-cadre='plein'] .pl-charge__equipe { gap: 2px; margin-bottom: 6px; }
-  /* Des bandes plus serrées : toutes les lignes de la semaine à l'écran. */
-  .ch-coque[data-cadre='plein'] .pl-semaine { padding-top: 14px; }
-  .ch-coque[data-cadre='plein'] .pl-grille { margin-top: 8px; grid-template-rows: 36px; }
-  .ch-coque[data-cadre='plein'] .pl-grille[data-meteo='oui'] { grid-template-rows: 36px min-content; }
-  .ch-coque[data-cadre='plein'] .pl-grille__jour { line-height: 36px; }
+  .ch-coque[data-cadre='plein'] .pl-charge { flex: 0 0 auto; }
+  .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-charge { padding: 12px 18px 6px; }
+  .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-cote__titre { margin-bottom: 5px; }
+  /* Quatre équipes et deux cartes au plus (`data-aise`) : la place ne manque pas, les cartes de droite
+     gardent les espaces de la maquette. */
+  .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer { padding: 16px 20px 12px; }
+  .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer__item { padding: 9px 14px 9px 10px; margin-bottom: 8px; }
+  .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-charge { padding: 16px 20px 8px; }
+  .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-charge__equipe { gap: 5px; margin-bottom: 8px; }
+  .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-charge__equipe { gap: 2px; margin-bottom: 6px; }
+  /* Des bandes plus serrées : toutes les lignes de la semaine à l'écran. Les lignes du haut (barre,
+     jours, météo) et la légende gardent, elles, les hauteurs de la maquette (T12-PLA-1). */
   .ch-coque[data-cadre='plein'] .pl-equipe { gap: 4px; padding: 8px 8px 6px 0; }
   .ch-coque[data-cadre='plein'] .pl-equipe__qui { gap: 2px; }
-  .ch-coque[data-cadre='plein'] .pl-rang { margin: 6px 4px 4px; }
-  .ch-coque[data-cadre='plein'] .pl-pile { gap: 4px; margin: 6px 4px 4px; }
+  .ch-coque[data-cadre='plein'] .pl-rang { margin: 5px 4px 3px; }
+  .ch-coque[data-cadre='plein'] .pl-pile { gap: 4px; margin: 5px 4px 3px; }
   .ch-coque[data-cadre='plein'] .pl-pile[data-sous='oui'] { margin-top: 0; }
   .ch-coque[data-cadre='plein'] .pl-pile > .pl-rang { margin: 0; }
   .ch-coque[data-cadre='plein'] .pl-pile[data-conflit='oui'] { padding-bottom: 4px; }
@@ -421,7 +431,6 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-carte__detail,
   .ch-coque[data-cadre='plein'] .pl-carte__alerte,
   .ch-coque[data-cadre='plein'] .pl-grille .pl-case__alerte { margin-top: 0; line-height: 1.25; }
-  .ch-coque[data-cadre='plein'] .pl-legende { min-height: 40px; }
   .ch-coque[data-cadre='plein'] .pl-grille__coin,
   .ch-coque[data-cadre='plein'] .pl-grille__jour { position: sticky; top: 0; z-index: var(--z-dropdown); background: var(--ch-surface); }
 }
@@ -434,6 +443,10 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .chantiers-v2 .pl-cote { flex-basis: auto; width: auto; }
 }
 @media (max-width: 767px) {
+  /* Colonnes de 105 px : la météo passe à la ligne plutôt que de couper le nom de la ville. */
+  .chantiers-v2 .pl-meteo__titre, .chantiers-v2 .pl-meteo__jour { height: auto; min-height: 37px; }
+  .chantiers-v2 .pl-meteo__dit, .chantiers-v2 .pl-meteo__saisir { white-space: normal; }
+  .chantiers-v2 .pl-meteo__risque { height: auto; min-height: 26px; margin: 4px 0; white-space: normal; }
   /* Seule la grille défile de côté : la barre (Semaine, Mois) reste entière à l'écran. */
   .chantiers-v2 .pl-barre { flex-wrap: wrap; row-gap: 10px; }
   .chantiers-v2 .pl-barre__titre { flex: 1 1 0; min-width: 0; white-space: normal; font-size: 20px; }

@@ -32,38 +32,44 @@ export const Nuage = () => (
   </svg>
 )
 
-// Bande météo (voir `bandeMeteo`) : une case par jour, ou par suite de jours de même état.
+// Bande météo (voir `bandeMeteo`) : une case par jour, ou par suite de jours de même état. Une seule
+// ligne de 36 px, comme la maquette : la case dit court, la phrase entière est à l'infobulle et aux
+// lecteurs d'écran. L'astérisque renvoie à « * météo de la ville », écrit sous le titre de la bande.
+const direCourt = (court, entier, ville = false) => (court === entier ? entier :
+  <><span className="pl-meteo__court" aria-hidden="true" title={entier}><span>{court}</span>{ville && '*'}</span><span className="sr-only">{entier}</span></>
+)
 export function BandeMeteo({ bande, jours, onPosition }) {
+  const parVille = (g) => (g.etat === 'risque' ? g.risques.some((r) => r.source === 'ville') : g.etat === 'calme' && g.parVille)
   const dire = (g) => {
+    const largeur = g.fin - g.debut + 1
     if (g.etat === 'risque') {
       const villes = [...new Set(g.risques.map((r) => r.ville).filter(Boolean))]
       return (<>
         <span className="pl-meteo__risque" title={g.risques.map((r) => r.texte).filter(Boolean).join(' ')}>
-          <Nuage />{[causesDe(g.risques).join(' et '), villes.length === 1 ? villes[0] : `${g.risques.length} ${pluriel(g.risques.length, 'site')}`].filter(Boolean).join(' · ')}
+          <Nuage /><span>{[causesDe(g.risques).join(' et '), villes.length === 1 ? villes[0] : `${g.risques.length} ${pluriel(g.risques.length, 'site')}`].filter(Boolean).join(' · ')}</span>{parVille(g) && <i aria-hidden="true">*</i>}
         </span>
-        {g.risques.some((r) => r.source === 'ville') && <span>météo de la ville</span>}
+        {parVille(g) && <span className="sr-only">météo de la ville</span>}
       </>)
     }
-    if (g.etat === 'attente') return g.fin > g.debut ? 'Prévision pas encore disponible' : <><span aria-hidden="true">Pas encore disponible</span><span className="sr-only">Prévision pas encore disponible</span></>
-    if (g.etat === 'calme') return g.parVille ? 'Aucun risque annoncé (météo de la ville)' : 'Aucun risque annoncé'
+    if (g.etat === 'attente') return direCourt(largeur > 1 ? 'Prévision pas encore disponible' : 'À venir', 'Prévision pas encore disponible')
+    if (g.etat === 'calme') return direCourt(largeur > 1 ? 'Aucun risque annoncé' : 'Sans risque', g.parVille ? 'Aucun risque annoncé (météo de la ville)' : 'Aucun risque annoncé', g.parVille)
     if (g.etat === 'vide') return bande.length === 1 ? 'Aucune pose à venir ces jours-là : pas de prévision à lire' : null
     // PLA6-M1b — la position se saisit d'ici (`onPosition`) ; qui ne peut pas l'écrire lit
-    // qui s'en charge. Sur un seul jour, la case est étroite.
+    // qui s'en charge.
     const combien = `${g.sans.length} ${pluriel(g.sans.length, 'chantier')}`
     const aEcrire = onPosition ? g.sans.filter((c) => c.peut_modifier !== false) : []
     if (aEcrire.length > 0) {
       return (
         <button type="button" className="pl-meteo__saisir" onClick={() => onPosition(aEcrire)}
           aria-label={`Météo inconnue pour ${combien}. Renseigner la position : ${aEcrire.map((c) => c.client).join(', ')}`}>
-          {g.fin > g.debut ? `Météo inconnue pour ${combien} : renseigner la position` : 'Position à renseigner'}
+          {largeur > 3 ? `Météo inconnue pour ${combien} : renseigner la position` : largeur === 1 ? 'Position à saisir' : g.sans.length > 1 ? `${g.sans.length} positions à renseigner` : 'Position à renseigner'}
         </button>
       )
     }
-    if (g.fin > g.debut) return `Météo inconnue pour ${combien} : position à renseigner par le bureau`
-    return <><span aria-hidden="true">{`Inconnue pour ${combien}`}</span><span className="sr-only">{`Météo inconnue pour ${combien} : position à renseigner par le bureau (${g.sans.map((c) => c.client).join(', ')})`}</span></>
+    return direCourt(largeur > 3 ? `Météo inconnue pour ${combien} : position à renseigner par un responsable des chantiers` : largeur > 1 ? `Météo inconnue pour ${combien}` : `Inconnue (${g.sans.length})`, `Météo inconnue pour ${combien} : position à renseigner par un responsable des chantiers (${g.sans.map((c) => c.client).join(', ')})`)
   }
   return (<>
-    <span className="pl-meteo__titre">Météo sur les sites</span>
+    <span className="pl-meteo__titre">Météo sur les sites{bande.some(parVille) && <small aria-hidden="true">* météo de la ville</small>}</span>
     {bande.map((g) => (
       <span key={g.debut} className="pl-meteo__jour" data-etat={g.etat} data-du={jours[g.debut].date} data-au={jours[g.fin].date} style={{ gridColumn: `${g.debut + 2} / ${g.fin + 3}` }}
         title={g.etat !== 'vide' && g.sans.length ? `Position à renseigner : ${g.sans.map((c) => c.client).join(', ')}` : undefined}>
@@ -163,7 +169,7 @@ export function PlanningCarte({ equipes, q, onPosition }) {
           </Suspense>
         )}
       {sansPosition > 0 && (
-        <p className="pl-carte-vue__note">{`${sansPosition} ${pluriel(sansPosition, 'chantier')} sans position : ${sansPosition > 1 ? 'ils ne sont' : 'il n’est'} pas sur la carte.${aEcrire.length ? '' : ' Position à renseigner par le bureau.'}`}</p>
+        <p className="pl-carte-vue__note">{`${sansPosition} ${pluriel(sansPosition, 'chantier')} sans position : ${sansPosition > 1 ? 'ils ne sont' : 'il n’est'} pas sur la carte.${aEcrire.length ? '' : ' Position à renseigner par un responsable des chantiers.'}`}</p>
       )}
       {aEcrire.length > 0 && <button type="button" className="pl-bouton" onClick={() => onPosition(aEcrire)}>{aEcrire.length > 1 ? `Renseigner la position de ces ${aEcrire.length} chantiers` : `Renseigner la position : ${aEcrire[0].client}`}</button>}
     </div>

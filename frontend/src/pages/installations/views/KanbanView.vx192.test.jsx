@@ -598,6 +598,7 @@ describe('Tous les chantiers · verdict 1', () => {
     ['Pose prévue le 28 déc., à confirmer avec le client, dossier réseau à renseigner', 'a_surveiller', ['Pose lun. 28 déc., client à confirmer', 'Dossier réseau à renseigner']],
     ['Acompte reçu, matériel complet : date de pose à fixer, dossier réseau à renseigner', 'a_surveiller', ['Matériel complet, date de pose à fixer', 'Dossier réseau à renseigner']],
     ['Pose prévue le 28 déc., dossier réseau non approuvé', 'a_surveiller', ['Pose lun. 28 déc.', 'Dossier réseau non approuvé']],
+    ['Pose prévue le 28 déc., dossier réseau refusé', 'a_surveiller', ['Pose lun. 28 déc.', 'Dossier réseau refusé']],
     ['Dossier réseau à renseigner', 'a_surveiller', ['Dossier réseau à renseigner']],
   ])('C8-2 (tour 8) — « %s » : le dossier réseau a sa ligne, rien n’est coupé', (libelle, niveau, attendu) => {
     const { container } = etape([c(1, 'planifie', { date_pose: '2026-12-28', etat_carte: { niveau, libelle } })])

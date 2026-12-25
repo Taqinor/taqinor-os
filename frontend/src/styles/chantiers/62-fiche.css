@@ -54,6 +54,7 @@
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .chantiers-v2 .ch-pret__noter::after { content: ''; position: absolute; inset: -13px -8px; }
+.chantiers-v2 .ch-pret__ouvrir { font-size: inherit; line-height: inherit; text-align: left; text-decoration: underline; }
 .chantiers-v2 .ch-pret__noter:disabled { color: var(--ch-texte-3); cursor: default; }
 .chantiers-v2 .ch-pret__noter:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 .chantiers-v2 .ch-fiche__refus { margin: 10px 0 0; font-size: 13px; color: var(--ch-refus); }

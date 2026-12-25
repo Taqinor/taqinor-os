@@ -56,7 +56,7 @@ from .selectors import (
     approvisionnement_chantier, scoper_chantiers_etat,
     serials_attendus_intervention,
 )
-from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose
+from .selectors_lot import DOSSIER_RESEAU, jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose
 from .selectors_portee import chantiers_du_compte
 from .whatsapp_client import refus_de_contact
 
@@ -241,7 +241,7 @@ def _avertissement_dossier(preparation):
                   if p['cle'] == 'dossier_82_21'), None)
     if point is None or point['ok']:
         return None
-    return f"Dossier réseau (loi 82-21) {point.get('valeur') or 'non approuvé'}"
+    return f"{DOSSIER_RESEAU} {point.get('valeur') or 'non approuvé'}"
 
 
 def _pret_hors_dossier(appro, preparation):

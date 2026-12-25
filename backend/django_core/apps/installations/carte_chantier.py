@@ -422,14 +422,15 @@ def cle_de_pose(confirmation):
 
 
 def avertissement_dossier(faits):
-    """« dossier réseau à renseigner » / « dossier réseau non approuvé », ``None``
+    """« dossier réseau à renseigner » / « refusé » / « non approuvé », ``None``
     quand il est en règle. Le dossier 82-21 AVERTIT, il n'empêche jamais
     « prêt » et ne met jamais un chantier « à régler » : ces mots suivent la
     phrase de l'étape (carte, fiche) et sont servis à part (synthèse, Planning)."""
     if faits['dossier_ok']:
         return None
-    vide = faits.get('dossier_detail') == DOSSIER_A_RENSEIGNER
-    return f"dossier réseau {'à renseigner' if vide else 'non approuvé'}"
+    detail = faits.get('dossier_detail')
+    court = detail if detail in (DOSSIER_A_RENSEIGNER, DOSSIER_REFUSE) else 'non approuvé'
+    return f'dossier réseau {court}'
 
 
 def _etape_avant_pose(chantier, faits):
@@ -513,6 +514,7 @@ def _ajouter_pose_passee(faits, chantiers, par, jour):
 
 #: Tour 5, N-1 — ni dossier réglementaire, ni statut saisi sur le chantier.
 DOSSIER_A_RENSEIGNER = 'à renseigner'
+DOSSIER_REFUSE = 'refusé'
 
 
 def verdict_du_dossier(statut, refuse=False, non_concerne=False):
@@ -524,13 +526,14 @@ def verdict_du_dossier(statut, refuse=False, non_concerne=False):
     ``dossier_reseau.dit_non_concerne``) n'est jamais un manque ; la même
     valeur restée PAR DÉFAUT est l'absence de donnée, « à renseigner », jamais
     un vert. Le détail est court et sans point, comme la maquette
-    (« déclaration déposée ») : il suit toujours le nom du dossier."""
+    (« déclaration déposée ») : il suit toujours « Dossier réseau », comme
+    dans ``avertissement_dossier``."""
     from .services import _STATUTS_CHANTIER_APPROUVES
     Dossier = Installation.DossierStatut
     if statut == Dossier.NON_CONCERNE and not refuse:
         return (True, str(Dossier.NON_CONCERNE.label)) if non_concerne else (False, DOSSIER_A_RENSEIGNER)
     if refuse:
-        return False, 'refusé'
+        return False, DOSSIER_REFUSE
     if statut in _STATUTS_CHANTIER_APPROUVES:
         return True, str(Dossier(statut).label)
     return False, 'déposé, pas encore approuvé' if statut == Dossier.DEPOSE else 'à déposer'

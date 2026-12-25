@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { screen, cleanup, within } from '@testing-library/react'
-import { api, preparer, renderPage, droits, lot3, avantLot3, servir } from '../../test/planificationSemaineHarness'
+import { api, preparer, renderPage, droits, lot3, avantLot3, servir, appliquerFeuille, style } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
 
 /* « Planning » (`/planification`) — la météo par jour et la vue Carte. */
@@ -103,7 +103,7 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
       // Sans position : jamais la météo d'une autre ville.
       const jour = (n) => document.querySelector(`.pl-meteo__jour[data-du="2026-12-${n}"]`)
       // PLA6-M1b — elle se renseigne d'un geste, depuis la case.
-      expect(within(jour(23)).getByRole('button', { name: `Météo inconnue pour 1 chantier. Renseigner la position : ${bennani.client}` })).toHaveTextContent('Position à renseigner')
+      expect(within(jour(23)).getByRole('button', { name: `Météo inconnue pour 1 chantier. Renseigner la position : ${bennani.client}` })).toHaveTextContent('Position à saisir')
       expect(screen.getByText('Aucun risque annoncé')).toBeInTheDocument()
       unmount()
       // Aucune prévision lue, puis au-delà des huit jours lus : la bande reste et le dit.
@@ -144,6 +144,33 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
     } finally { vi.useRealTimers() }
   })
 
+  it('T12-PLA-1 · la bande météo tient sur une ligne de 36 px : case courte, phrase entière lue, ville signalée sous le titre', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T10:00:00') })
+    try {
+      const d = lot3()
+      servir(d)
+      const { unmount } = renderPage('responsable', droits)
+      await screen.findByText('Semaine du 21 décembre')
+      appliquerFeuille()
+      const jour = (n) => document.querySelector(`.pl-meteo__jour[data-du="2026-12-${n}"]`)
+      const titre = () => document.querySelector('.pl-meteo__titre')
+      expect(style(jour(23)).height).toBe('37px') // 36 px et le filet
+      expect(style(titre()).height).toBe('37px')
+      expect(style(jour(23).querySelector('.pl-meteo__dit')).whiteSpace).toBe('nowrap')
+      expect(jour(23).querySelector('[aria-hidden]')).toHaveTextContent(/^Sans risque\*$/)
+      expect(titre()).toHaveTextContent('* météo de la ville')
+      unmount()
+      d.meteo.par_ville = []
+      const bennani = d.equipes[0].jours[2].cartes[0]
+      d.equipes[1].jours[3].cartes = [{ ...bennani, installation_id: 901, intervention_id: 901, client: 'Villa Sans Point' }]
+      servir(d)
+      renderPage('responsable', droits)
+      await screen.findByText('Semaine du 21 décembre')
+      expect(titre()).toHaveTextContent(/^Météo sur les sites$/)
+      expect(within(jour(23)).getByRole('button', { name: /^Météo inconnue pour 2 chantiers/ })).toHaveTextContent(/^2 positions à renseigner$/)
+    } finally { vi.useRealTimers() }
+  })
+
   it('tour 6 (M1) · « Aucun risque annoncé » seulement si TOUS les chantiers du jour ont une position', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T10:00:00') })
     try {
@@ -155,7 +182,7 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
       renderPage('responsable', droits)
       await screen.findByText('Semaine du 21 décembre')
       expect(screen.queryByText('Aucun risque annoncé')).toBeNull()
-      expect(document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')).toHaveTextContent('Position à renseigner')
+      expect(document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')).toHaveTextContent('Position à saisir')
     } finally { vi.useRealTimers() }
   })
 
@@ -233,7 +260,7 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
     unmount()
     renderPage('commercial', ['installation_voir'])
     await userEvent.click(await screen.findByRole('button', { name: 'Carte' }))
-    expect(await screen.findByText(/pas sur la carte\. Position à renseigner par le bureau\.$/)).toBeInTheDocument()
+    expect(await screen.findByText(/pas sur la carte\. Position à renseigner par un responsable des chantiers\.$/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Renseigner la position/ })).toBeNull()
   })
 
@@ -244,7 +271,8 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
       renderPage('commercial', ['installation_voir'])
       await screen.findByText('Semaine du 21 décembre')
       const jour = document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')
-      expect(jour).toHaveTextContent('Météo inconnue pour 1 chantier : position à renseigner par le bureau (Villa Sans Point)')
+      expect(jour).toHaveTextContent('Météo inconnue pour 1 chantier : position à renseigner par un responsable des chantiers (Villa Sans Point)')
+      expect(jour.querySelector('.pl-meteo__court')).toHaveTextContent(/^Inconnue \(1\)$/)
       expect(within(jour).queryByRole('button')).toBeNull()
     } finally { vi.useRealTimers() }
   })

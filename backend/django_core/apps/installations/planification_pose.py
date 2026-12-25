@@ -20,7 +20,6 @@ passe par :func:`deplacer_pose_par_l_agenda`. Règles :
   partent après le commit (``on_commit`` des notifieurs existants).
 """
 import copy
-import datetime
 
 from django.db import transaction
 

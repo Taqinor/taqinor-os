@@ -220,6 +220,47 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(style(bande.querySelector('.pl-equipe__nom')).fontSize).toBe('14px')
   })
 
+  it('T12 · changer de semaine se voit, et un second clic avant la réponse n’en saute pas deux', async () => {
+    servir(lot3())
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    let repondre
+    api.getPlanningSemaine.mockClear()
+    api.getPlanningSemaine.mockImplementation(() => new Promise((ok) => { repondre = ok }))
+    const suivante = screen.getByRole('button', { name: 'Semaine suivante' })
+    await userEvent.click(suivante)
+    expect(screen.getByText('Lecture du 28 décembre…')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Grille de la semaine' })).toHaveAttribute('aria-busy', 'true')
+    await userEvent.click(suivante)
+    expect(api.getPlanningSemaine.mock.calls).toEqual([['2026-12-28']])
+    repondre({ data: { ...lot3(), debut: '2026-12-28' } })
+    expect(await screen.findByText('Semaine du 28 décembre')).toBeInTheDocument()
+    expect(screen.queryByText(/^Lecture du/)).toBeNull()
+    expect(suivante).not.toHaveAttribute('aria-disabled')
+    await userEvent.click(suivante)
+    expect(api.getPlanningSemaine).toHaveBeenLastCalledWith('2027-01-04')
+  })
+
+  it('T12-PLA-1 · les lignes du haut, la légende et la colonne de droite ont les hauteurs de la maquette, cadre plein compris', async () => {
+    servir({ ...lot3(), meteo: null })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const { cssRules } = appliquerFeuille()
+    const vu = (sel) => style(document.querySelector(sel))
+    expect(vu('.pl-semaine').paddingTop).toBe('20px')
+    expect(vu('.pl-barre').minHeight).toBe('44px')
+    expect(vu('.pl-grille').marginTop).toBe('16px')
+    expect(vu('.pl-grille__jour').lineHeight).toBe('44px')
+    expect(vu('.pl-legende').minHeight).toBe('48px')
+    expect(vu('.pl-cote').gap).toBe('16px')
+    // Bande météo : le lien garde 44 px au doigt dans une ligne de 36, par deux débords de 11.
+    const saisir = [...cssRules].find((r) => r.selectorText === '.chantiers-v2 .pl-meteo__saisir').style
+    expect(saisir.marginTop || saisir.margin).toMatch(/^-11px/)
+    // Aucune règle du cadre plein ne resserre la tête des jours.
+    expect([...cssRules].filter((r) => /pl-grille(\[|$)/.test(r.selectorText ?? '')).map((r) => r.style.gridTemplateRows).filter(Boolean))
+      .toEqual(['44px', '44px min-content'])
+  })
+
   it('tour 3 (G7) · la recherche amène la première carte trouvée sous les yeux', async () => {
     const vus = []
     Element.prototype.scrollIntoView = function () { vus.push(this) }

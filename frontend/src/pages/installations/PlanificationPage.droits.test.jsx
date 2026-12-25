@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { api, preparer, carteDe, renderPage, droits, lot3, servir, sansConflit, sansPhrase } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
 import PlanificationPage from './PlanificationPage'
@@ -138,8 +138,13 @@ describe('PlanificationPage — Planning de la semaine : droits', () => {
   it('tour 6 (P45-07) · un compte en lecture seule lit qui fixe les dates et qui règle le conflit', async () => {
     servir(lot3())
     renderPage('responsable', ['installation_voir'])
-    expect(await screen.findByText('Lecture seule avec votre compte : un responsable des chantiers fixe les dates.')).toBeInTheDocument()
-    expect(document.querySelector('.pl-conflit')).toHaveTextContent('un responsable des chantiers règle ce conflit')
+    // Dit une seule fois : la seconde phrase prenait la place d'une carte (T12, F1).
+    expect(await screen.findByText('Lecture seule avec votre compte : un responsable des chantiers règle ce conflit et fixe les dates.')).toBeInTheDocument()
+    expect(screen.getAllByText(/^Lecture seule/)).toHaveLength(1)
     expect(screen.queryByText('Glissez une carte sur un jour libre de la grille.')).toBeNull()
+    cleanup()
+    servir({ ...lot3(), conflits: [] })
+    renderPage('responsable', ['installation_voir'])
+    expect(await screen.findByText('Lecture seule avec votre compte : un responsable des chantiers fixe les dates.')).toBeInTheDocument()
   })
 })

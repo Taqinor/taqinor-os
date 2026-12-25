@@ -125,6 +125,14 @@ describe('SuiviClient — ACHT1371', () => {
     expect(css).toMatch(/\.chantiers-v2\.ch-suivi > \*\s*\{\s*flex-shrink:\s*0;\s*\}/)
   })
 
+  it('PC12-01 — libellé sur deux lignes : « Vous êtes ici » ne rétrécit ni ne se coupe, c’est le libellé qui cède', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const pastille = /\.chantiers-v2 \.ch-suivi__ici\s*\{([^}]*)\}/.exec(css)[1]
+    expect(pastille).toMatch(/flex:\s*none/)
+    expect(pastille).toMatch(/white-space:\s*nowrap/)
+    expect(css).toMatch(/\.chantiers-v2 \.ch-suivi__libelle\s*\{\s*min-width:\s*0;\s*\}/)
+  })
+
   it('relecture 2, T2-4 — la plage horaire est insécable', () => {
     const { container } = render(<SuiviClient suivi={SUIVI} />)
     expect(container.querySelector('.ch-suivi__detail').textContent).toContain('entre\u00a08\u00a0h\u00a0et\u00a09\u00a0h')
