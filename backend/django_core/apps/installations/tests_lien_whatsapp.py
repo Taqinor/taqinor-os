@@ -308,7 +308,7 @@ class LienWhatsappTests(TestCase):
     def test_technicien_ne_valide_pas_par_la_synchro_hors_ligne(self):
         import uuid
 
-        from apps.installations.droits_intervention import MESSAGE_RESERVE_AU_BUREAU
+        from apps.installations.droits_intervention import GESTES_AU_BUREAU
         iv = self._intervention()
         Intervention.objects.filter(pk=iv.pk).update(statut=Intervention.Statut.TERMINEE)
         r = _auth(self.technicien).post(
@@ -316,7 +316,10 @@ class LienWhatsappTests(TestCase):
             {'ops': [{'client_op_id': str(uuid.uuid4()), 'op_type': 'intervention.terminer',
                       'payload': {'intervention': iv.pk, 'statut': 'validee'}}]}, format='json')
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertIn(MESSAGE_RESERVE_AU_BUREAU, r.content.decode())
+        # ACHT1979 — le geste refusé seul est nommé, et la phrase dit à qui s'adresser.
+        phrase = GESTES_AU_BUREAU['valider']
+        self.assertIn('demandez à votre responsable ou au Directeur', phrase)
+        self.assertIn(phrase, r.content.decode())
         iv.refresh_from_db()
         self.assertEqual(iv.statut, Intervention.Statut.TERMINEE)
 

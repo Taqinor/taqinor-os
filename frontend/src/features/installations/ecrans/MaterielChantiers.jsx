@@ -14,7 +14,7 @@ import useDroitMetier from '../../sav/useDroitMetier'
 import useLitChantiers from '../useLitChantiers'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
-import { decaler, lundiDe } from '../../../pages/installations/PlanningSemaine.helpers'
+import { decaler, joursDeplaces, joursOuverts, lundiDe, refusServeur } from '../../../pages/installations/PlanningSemaine.helpers'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { accord, de, deLigne, mesure, unite } from '../libelleArticle'
@@ -192,14 +192,22 @@ function DialogueEquipe({ c, onFermer, onFait }) {
     setEnvoi(true); setRefus(null)
     let datee = false
     try {
-      const { data } = await installationsApi.planifierPose(c.installation_id, { date_pose_prevue: date })
-      datee = true
-      await installationsApi.updateIntervention(data.planning.intervention_pose.id, { equipe_ref: Number(equipe) }, { suppressErrorToast: true })
+      // ACHT1935 — pose déjà datée : ses jours et son équipe en UN appel, tout est écrit ou rien. Date non
+      // touchée : chaque jour garde la sienne. Sans aucun jour daté, `planifier-pose` crée d'abord la pose.
+      const poses = joursOuverts(await toutesLesPages((params) => installationsApi.getInterventions(params, { suppressErrorToast: true }), { installation: c.installation_id }))
+      const avant = poses.map((x) => x.date_prevue)
+      if (poses.length) {
+        const jours = date === c.date_pose ? avant : joursDeplaces(avant, date)
+        await installationsApi.deplacerPose(c.installation_id, { jours: poses.map((x, i) => ({ intervention: x.id, date: jours[i] })), equipe: Number(equipe) })
+      } else {
+        const { data } = await installationsApi.planifierPose(c.installation_id, { date_pose_prevue: date })
+        datee = true
+        await installationsApi.updateIntervention(data.planning.intervention_pose.id, { equipe_ref: Number(equipe) }, { suppressErrorToast: true })
+      }
       toast.success(`${equipes.find((x) => String(x.id) === equipe)?.nom} pose chez ${c.client || c.reference}.`)
       onFermer(); onFait?.()
     } catch (err) {
-      const motif = err?.response?.data?.detail ?? err?.response?.data?.equipe_ref?.[0]
-      const texte = typeof motif === 'string' ? motif : 'réessayez.'
+      const { texte } = refusServeur(err, 'réessayez.', { date_prevue: 'Date de pose', equipe_ref: 'Équipe' })
       setRefus(datee ? `La date est enregistrée, mais pas l’équipe : ${texte}` : `L’équipe n’a pas été enregistrée : ${texte}`)
       setEnvoi(false)
     }

@@ -420,7 +420,7 @@ APOD81 l'est maintenant. Les trois sont à relire.
 | Réserve rouverte : une ligne au fil du chantier | CONSTRUIT `48c881ce5f` | Sans base |
 | Chantier « Installé » : la note ne compte que ce qui sort du stock | CONSTRUIT `f199526015` | Sans base ; mouvements inchangés |
 | Vignettes du compte rendu et du fil pour le Technicien | DÉJÀ JUSTE | Règles jouées sans base |
-| Matériel, « Donner une équipe » : encore deux écritures (`MaterielChantiers.jsx`) | OUVERT | Même risque de pose à moitié écrite ; l'écran n'a pas le numéro de l'intervention |
+| Matériel, « Choisir l'équipe » d'une pose déjà datée : un seul appel, tout ou rien | CONSTRUIT `92dff705e8` | Écran : rouge avant, vert après ; route sur une vraie base : non jouée |
 | Fil du chantier : le Commercial voit des vignettes qui répondent 404 | ATTEND REDA | Lui montrer les photos, ou seulement leur nombre |
 | Six contrôles faits avec le client et heure de fin à la Réception | ATTEND REDA | Aucune donnée en base : demande une migration |
 | Rouvrir une réserve après le PV signé | ATTEND REDA | Permis aujourd'hui ; refuser à l'équipe ? |
@@ -437,3 +437,14 @@ APOD81 l'est maintenant. Les trois sont à relire.
 | `taches-journee.spec.js:111` | **Pas du lot.** Même test, même ligne 131, même attente « 3 sur 12 · essentiel 0/2 » introuvable dans les runs 50439819343 (19/12, `dev-l5-chantiers-lot1`) et 50974730637 (22/12, `dev-lot73`), sans le lot 4. Le lot ne touche ni l'écran Tâches ni la spec ; `seed_taches_demo` ne change que le nom du compte `demo_taches`, et la spec joue `demo_admin` | Non corrigé. Instable déjà avant ce lot ; dans ce run les 78 autres tests du morceau passent. Cause exacte non établie : la trace du navigateur n'est pas téléchargeable d'ici |
 
 `stage-names` : toujours la seule garde de placement des tests (AMET84).
+
+## Rouges de CI sur a8a5494eaf (25/12)
+
+- `test_technicien_ne_valide_pas_par_la_synchro_hors_ligne` : aligné, commit `032f1368e5`. Il attend la phrase « Valider une
+  intervention est réservé au bureau : demandez à votre responsable ou au Directeur. Sur le terrain, … ». Ce test demande
+  une base : non joué ici. Preuve sans base : `_h_terminer` lève bien cette phrase, elle dit à qui s'adresser et
+  l'ancienne n'y est plus. Autres lecteurs de l'ancienne phrase (`git grep "Valider, annuler"`) : aucun écran ; seul
+  `tests_rejeu_lot4b.py` la lit, comme repli de `message_du_refus`, toujours juste.
+- `PlanificationPage.report.test.jsx` « refus du déplacement (jours_manquants) » : aligné dans `65b6de3937`
+  (la relecture des jours peut suivre le motif), écran vert ici.
+- Shards 3, 4, 6, 7 des tests serveur, e2e 2 et api-fuzz : annulés par un pli plus récent, donc sans verdict.
