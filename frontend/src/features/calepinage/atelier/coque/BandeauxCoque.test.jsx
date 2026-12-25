@@ -1723,4 +1723,12 @@ describe('Au téléphone, la carte d’abord — bande repliée avec un bandeau 
     expect(css(motifLecture().previousElementSibling, 'flex-grow', 'flex-basis')).toEqual(['0', 'auto'])
     style.remove()
   })
+
+  it('repliée : le refus de « Restaurer le dossier » se lit en entier', async () => {
+    calepinageApi.calepinages.restaurerCorbeille.mockRejectedValue({ response: { status: 409, data: { detail: 'Restauration impossible.' } } })
+    const style = poserTelephone('0', false, <BandeauArchive contexte={{ archive: true }} calepinageId={1} />)
+    await act(async () => { fireEvent.click(screen.getByTestId('cal-dossier-restaurer')) })
+    expect(css(screen.getByTestId('cal-dossier-archive-refus'), 'white-space', 'overflow', 'text-overflow')).toEqual(['normal', 'visible', 'clip'])
+    style.remove()
+  })
 })
