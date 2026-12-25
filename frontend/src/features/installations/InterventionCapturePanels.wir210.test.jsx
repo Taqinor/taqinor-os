@@ -606,6 +606,41 @@ describe('Mémos — corbeille selon le droit servi, jamais sans confirmation (P
   })
 })
 
+describe('Gestes des panneaux — absents quand le serveur les refusera', () => {
+  // `false` : absent ; `true` ou clé non servie : comme avant.
+  const OUVERTS = (cle) => [[{ [cle]: true }], [{}], [undefined]]
+  const bouton = (name) => screen.queryByRole('button', { name })
+
+  describe('MemosPanel', () => {
+    const monter = async (ecritures) => {
+      api.getMemos.mockResolvedValue({ data: [{ id: 3, transcript: 'Rail coupé', transcrit: true, audio_url: '/memos/3/', peut_supprimer: true }] })
+      render(<MemosPanel intervention={{ id: 42, ecritures }} />)
+      await screen.findByText('Rail coupé')
+    }
+
+    it('tout refusé : ni micro, ni champ, ni corbeille ; le son et le texte restent', async () => {
+      await monter({ ajouter_memo: false, modifier_memo: false, supprimer_memo: false })
+      expect(screen.queryAllByRole('button')).toHaveLength(0)
+      expect(screen.queryByRole('textbox')).toBeNull()
+      expect(document.querySelector('audio')).toHaveAttribute('src', '/memos/3/')
+    })
+
+    it('chaque geste suit sa propre clé', async () => {
+      await monter({ ajouter_memo: false, modifier_memo: true, supprimer_memo: true })
+      expect(bouton('Enregistrer un mémo')).toBeNull()
+      expect(bouton('Supprimer le mémo 1')).toBeInTheDocument()
+      expect(screen.getByRole('textbox')).toHaveValue('Rail coupé')
+    })
+
+    it.each(OUVERTS('ajouter_memo'))('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(bouton('Enregistrer un mémo')).toBeInTheDocument()
+      expect(bouton('Supprimer le mémo 1')).toBeInTheDocument()
+      expect(screen.getByRole('textbox')).toBeInTheDocument()
+    })
+  })
+})
+
 // Dernier bloc du fichier : il fait tomber le réseau pour TOUTES les doublures.
 describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé', () => {
   // Ce que le téléphone garde : rempli par une saisie, vidé au retour du réseau.

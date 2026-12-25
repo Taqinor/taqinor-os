@@ -42,10 +42,11 @@ const PHRASE_MONTANT = 'Ce texte contient un montant réservé au bureau : deman
 
 /** Tour 6 — texte libre enregistré en quittant le champ, SEULEMENT s'il a changé depuis la valeur chargée. Un texte
     dont un montant est masqué ne se réécrit pas d'ici : le renvoyer écraserait l'original. `onEnregistrer` rend
-    `false` si l'écriture a échoué : quitter le champ de nouveau réessaie. */
-function TexteLibre({ valeur, onEnregistrer, ...reste }) {
+    `false` si l'écriture a échoué : quitter le champ de nouveau réessaie. `ouvert` faux : le texte, sans champ. */
+function TexteLibre({ valeur, onEnregistrer, ouvert = true, ...reste }) {
   const servie = valeur ?? ''
   const envoyee = useRef(null)
+  if (!ouvert) return servie && <p className="mt-1.5 whitespace-pre-wrap break-words">{servie}</p>
   if (servie.includes(MENTION_MONTANT)) {
     return (
       <>
@@ -780,7 +781,7 @@ export function MemosPanel({ intervention, onChanged }) {
         ? <Button size="sm" variant="destructive" onClick={stop}>
             <Square className="size-4" aria-hidden="true" /> Arrêter l'enregistrement
           </Button>
-        : <Button size="sm" disabled={busy} onClick={start}>
+        : ecritureOuverte(intervention, 'ajouter_memo') && <Button size="sm" disabled={busy} onClick={start}>
             <Mic className="size-4" aria-hidden="true" /> Enregistrer un mémo
           </Button>}
       {suppression.champ}
@@ -792,7 +793,7 @@ export function MemosPanel({ intervention, onChanged }) {
               {m.audio_url && <audio src={m.audio_url} controls className="h-8 w-full min-w-0 max-w-[220px]" />}
               {m.audio_reserve && <span className="text-[12px] text-muted-foreground">Enregistrement réservé au bureau</span>}
               {/* P48-01 — le droit servi : qui ne peut pas modifier ce mémo n'a pas de corbeille. */}
-              {m.peut_supprimer !== false && (
+              {m.peut_supprimer !== false && ecritureOuverte(intervention, 'supprimer_memo') && (
                 <button type="button" disabled={busy || suppression.busy} onClick={() => remove(m)}
                   title="Supprimer" className={CORBEILLE} aria-label={`Supprimer le mémo ${rang + 1}`}>
                   <Trash2 className="size-4" aria-hidden="true" />
@@ -801,7 +802,7 @@ export function MemosPanel({ intervention, onChanged }) {
             </div>
             {!m.transcrit && <Badge className="mt-1">Non transcrit</Badge>}
             <TexteLibre className="mt-1.5" rows={2} valeur={m.transcript}
-              placeholder="Transcription (éditable)"
+              placeholder="Transcription (éditable)" ouvert={ecritureOuverte(intervention, 'modifier_memo')}
               onEnregistrer={(texte) => saveTranscript(m.id, texte)} />
           </div>
         ))}
