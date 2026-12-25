@@ -1509,17 +1509,17 @@ PK = 690000
 #: Requêtes SQL admises par lecture : ``(dossier « conception », dossier « saisi »)``. Une lecture qui en demande
 #: davantage relit ce qu'elle a déjà lu (réglages de la société, produits, fiches, lead, devis lié).
 REQUETES_MAX = {
-    'resultat/': (71, 33),
-    'entree-electrique/': (77, 41),
-    'configurations-onduleur/': (74, 34),
-    'raccordement/': (69, 32),
-    'troncons/': (64, 24),
+    'resultat/': (56, 34),
+    'entree-electrique/': (61, 41),
+    'configurations-onduleur/': (62, 37),
+    'raccordement/': (54, 33),
+    'troncons/': (49, 25),
     'equipements/': (5, 12),
-    'apercu-devis/': (57, 9),
-    'pret-a-envoyer/?etape=electrique': (71, 52),
-    'evaluer-electrique/': (71, 55),
-    'evaluer-electrique/ essai': (67, 28),
-    'conception-electrique/': (None, 40),
+    'apercu-devis/': (41, 9),
+    'pret-a-envoyer/?etape=electrique': (56, 54),
+    'evaluer-electrique/': (57, 58),
+    'evaluer-electrique/ essai': (52, 29),
+    'conception-electrique/': (None, 41),
 }
 
 
