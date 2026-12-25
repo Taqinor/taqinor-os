@@ -285,6 +285,44 @@ def ligne_a_supprimer(cons, request):
     return ligne
 
 
+MESSAGE_PHOTO_RESERVEE = (
+    "La légende de cette photo contient un montant réservé au bureau : vous ne "
+    "pouvez pas supprimer la photo. Demandez au bureau de la supprimer.")
+MESSAGE_SERIE_RESERVEE = (
+    "La désignation de ce relevé contient un montant réservé au bureau : vous ne "
+    "pouvez pas le supprimer. Demandez au bureau de le supprimer.")
+
+
+def photo_a_supprimer(interv, request):
+    """La pièce de l'intervention désignée par le corps (``None`` : inconnue).
+    Même règle que ``memo_a_supprimer``, sur les textes attachés à la pièce :
+    le son d'un mémo réservé ne s'efface pas par ce chemin, ni une photo dont
+    la légende est réservée → 403 en clair, rien n'est touché."""
+    from core import texte_libre
+    from ..field_services import intervention_photos
+    piece = intervention_photos(interv).filter(id=oa.id_ou_none(request.data.get('photo'))).first()
+    if piece is None:
+        return None
+    if any(texte_libre.reserve(memo, 'transcript', request.user)
+           for memo in interv.voice_memos.filter(audio_id=piece.pk)):
+        raise PermissionDenied(refus_de_role(MESSAGE_MEMO_RESERVE))
+    if texte_libre.reserve(getattr(piece, 'annotation', None), 'caption', request.user):
+        raise PermissionDenied(refus_de_role(MESSAGE_PHOTO_RESERVEE))
+    return piece
+
+
+def serie_a_supprimer(interv, request):
+    """Le relevé de n° de série désigné par le corps (``None`` : inconnu).
+    Même règle : une désignation réservée pour ce compte → 403. Un relevé déjà
+    au parc n'est supprimable par personne : son 409 reste le sien."""
+    from core import texte_libre
+    serie = interv.serials.filter(id=oa.id_ou_none(request.data.get('serial'))).first()
+    if (serie is not None and not serie.pousse_parc
+            and texte_libre.reserve(serie, 'designation', request.user)):
+        raise PermissionDenied(refus_de_role(MESSAGE_SERIE_RESERVEE))
+    return serie
+
+
 def reserve_en_vigueur(interv, pk, geste):
     """La réserve ``pk`` de l'intervention (``None`` : inconnue) ; retirée,
     409 en clair (ACHT1528)."""

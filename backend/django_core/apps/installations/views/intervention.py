@@ -1063,15 +1063,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             permission_classes=[IsResponsableOrAdmin])
     def supprimer_photo(self, request, pk=None):
         """F7 — supprime une photo de l'intervention (objet + enregistrement).
-        Corps : {"photo": <attachment_id>}."""
-        from django.contrib.contenttypes.models import ContentType
-        from apps.records.models import Attachment
+        Corps : {"photo": <attachment_id>}. 403 : pièce au texte réservé."""
         from apps.records.storage import delete_attachment
         interv = self.get_object()
-        ct = ContentType.objects.get_for_model(Intervention)
-        att = Attachment.objects.filter(
-            id=oa.id_ou_none(request.data.get('photo')), content_type=ct,
-            object_id=interv.id, company=interv.company).first()
+        att = intervention_liens.photo_a_supprimer(interv, request)
         if att is None:
             return Response({'detail': 'Photo inconnue.'},
                             status=oa.statut_inconnu(request.data.get('photo')))
@@ -1290,7 +1285,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     def supprimer_serial(self, request, pk=None):
         """F9 — supprime un relevé de n° de série. Corps : {"serial": <id>}."""
         interv = self.get_object()
-        serial = interv.serials.filter(id=oa.id_ou_none(request.data.get('serial'))).first()
+        serial = intervention_liens.serie_a_supprimer(interv, request)
         if serial is None:  # api-fuzz-full 27/10 (ENF11) : id entier absent → 404
             return Response({'detail': 'Relevé inconnu.'},
                             status=oa.statut_inconnu(request.data.get('serial')))

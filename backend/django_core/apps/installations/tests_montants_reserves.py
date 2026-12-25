@@ -90,6 +90,9 @@ class RegleSansBaseTests(SimpleTestCase):
             memo = objet('voicememo', created_by_id=7)
             memo.pk = 2
             self.assertEqual(auteurs_textes._par_retouche(memo, 'transcript'), 7)
+            serie = objet('componentserial', created_by_id=7)
+            serie.pk = 4
+            self.assertEqual(auteurs_textes._par_retouche(serie, 'designation'), 7)
             ligne = objet('consommationligne')
             ligne.pk = 3
             self.assertIsNone(auteurs_textes._par_retouche(ligne, 'justification'))
@@ -346,6 +349,65 @@ class AutresLecteursTests(_Socle, TestCase):
             self.assertEqual(_api(etranger).get(url).status_code, 404)
             self.assertEqual(_api(self.tech).get(
                 f'{BASE}/interventions/{autre.id}/memos/{memo.id}/fichier/').status_code, 404)
+
+    def _supprimer(self, user, geste, **corps):
+        """``supprimer-photo`` / ``supprimer-serial`` ; ``[le corps du 403]``."""
+        with mock.patch('apps.records.storage.delete_attachment') as efface:
+            r = _api(user).post(f'{BASE}/interventions/{self.iv.id}/{geste}/', corps, format='json')
+        if r.status_code == 403:
+            self.assertEqual(r.data['code'], 'droit_manquant')
+            self.assertIn('réservé au bureau', r.data['detail'])
+            efface.assert_not_called()
+        return r.status_code
+
+    def test_supprimer_photo_n_efface_pas_le_son_d_un_memo_reserve(self):
+        memo = self._memo_sonore(TEXTE, self.resp)
+        son = memo.audio_id
+        self.assertEqual(self._supprimer(self.tech, 'supprimer-photo', photo=son), 403)
+        memo.refresh_from_db()   # intact
+        self.assertEqual(memo.audio_id, son)
+        self.assertEqual(self._supprimer(self.directeur, 'supprimer-photo', photo=son), 204)
+        for texte, auteur in ((TEXTE, self.tech), ('Goulotte à refixer.', self.resp)):
+            memo = self._memo_sonore(texte, auteur)
+            self.assertEqual(self._supprimer(self.tech, 'supprimer-photo', photo=memo.audio_id), 204)
+
+    def test_supprimer_photo_a_legende_reservee(self):
+        from apps.installations.models import PhotoAnnotation
+        from apps.records.models import Attachment
+
+        def photo(legende, auteur):
+            piece = self._piece('toit.jpg', 'image/jpeg')
+            PhotoAnnotation.objects.create(
+                company=self.company, attachment=piece, caption=legende, created_by=auteur)
+            return piece.pk
+        piece = photo(TEXTE, self.resp)
+        self.assertEqual(self._supprimer(self.tech, 'supprimer-photo', photo=piece), 403)
+        self.assertTrue(Attachment.objects.filter(pk=piece).exists())
+        self.assertEqual(self._supprimer(self.resp, 'supprimer-photo', photo=piece), 204)
+        for legende, auteur in ((TEXTE, self.tech), ('Tuile fendue.', self.resp)):
+            self.assertEqual(self._supprimer(
+                self.tech, 'supprimer-photo', photo=photo(legende, auteur)), 204)
+        sans_legende = self._piece('sol.jpg', 'image/jpeg').pk
+        self.assertEqual(self._supprimer(self.tech, 'supprimer-photo', photo=sans_legende), 204)
+
+    def test_supprimer_un_releve_de_serie_a_designation_reservee(self):
+        from apps.installations.models import ComponentSerial
+
+        def releve(designation, auteur, **champs):
+            return ComponentSerial.objects.create(
+                company=self.company, intervention=self.iv, designation=designation,
+                numero_serie='SN-1', created_by=auteur, **champs).pk
+        serie = releve(f'Onduleur ({CHIFFRE} DH)', self.resp)
+        self.assertEqual(self._supprimer(self.tech, 'supprimer-serial', serial=serie), 403)
+        self.assertTrue(ComponentSerial.objects.filter(pk=serie).exists())
+        self.assertEqual(self._supprimer(self.resp, 'supprimer-serial', serial=serie), 204)
+        for designation, auteur in ((f'Onduleur ({CHIFFRE} DH)', self.tech), ('Onduleur 5 kW', self.resp)):
+            self.assertEqual(self._supprimer(
+                self.tech, 'supprimer-serial', serial=releve(designation, auteur)), 204)
+        # Déjà au parc : le refus d'état, le même pour tous.
+        au_parc = releve(f'Onduleur ({CHIFFRE} DH)', self.resp, pousse_parc=True)
+        for user in (self.tech, self.resp):
+            self.assertEqual(self._supprimer(user, 'supprimer-serial', serial=au_parc), 409)
 
     def _ligne(self, **champs):
         from apps.installations import field_capture
