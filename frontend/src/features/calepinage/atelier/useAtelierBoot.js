@@ -29,7 +29,7 @@ import {
   signalerToitTrace,
 } from './contexteAtelier.js'
 import { lirePans } from './coque/etapes/EtapeToit.helpers'
-import { productionHorsPose } from '../productionDeLaPose' // P08-1 — LA fonction « la production affichée est-elle celle de cette pose ? »
+import { chiffrageDuContexte, productionHorsPose } from '../productionDeLaPose' // P08-1 — LA fonction « la production affichée est-elle celle de cette pose ? »
 
 // R2-20 — le refus de DROIT (403) n'est pas « introuvable — réessayez » : l'écran le DIT et masque ses outils.
 export const MESSAGE_ACCES_REFUSE = 'Vous n’avez pas accès à ce calepinage.'
@@ -600,7 +600,7 @@ export function useAtelierBoot(ctx) {
           // ACAL778 — un devis lié ⇒ la carte Économies renvoie vers l'onglet Économie.
           devisLie: ctx?.calepinage?.devis_lie != null,
           // ACAL994 — l'économie SERVIE (ou `null` : non servie ⇒ la carte dit « estimation »), relue ensuite par majChiffrage.
-          chiffrage: ctx?.chiffrage ?? null,
+          chiffrage: chiffrageDuContexte(ctx),
           // MAJEUR1 — la phrase « batterie non livrable » de la fiche du lead et de l'écran de devis, une seule fois écrite.
           phraseNonLivrable: (chiffrage) => phraseNonLivrable(verdictOptionAvec(chiffrage)),
           jugerLaPose: productionHorsPose,

@@ -1753,4 +1753,41 @@ describe('suite pro-11 — la ligne choisie de « Comparer les poses » est la p
       expect(l().kwh, `tableau, ${l().id}`).toBe(d);
     }
   }, 180000);
+
+  // La séquence du défaut : pose A enregistrée, clic sur une autre ligne B de même puissance, l'hôte repousse le bloc de A. Le
+  // document de B porte les kWh de B ; revenu sur A, il reprend la production de A. Deux sessions : celle qui vient
+  // d'enregistrer (le document de A porte la production simulée servie) et la réouverture (A intact s'écrit tel qu'enregistré).
+  it.each([550, 720])('module de %i W — le bloc que l’hôte repousse pour la pose enregistrée ne chiffre jamais une autre ligne', async (watt) => {
+    const { chiffrageDuContexte, productionHorsPose } = await import('../../../frontend/src/features/calepinage/productionDeLaPose' as string) as { chiffrageDuContexte: (c: unknown) => Bloc; productionHorsPose: unknown };
+    const module = { id: `m-${watt}`, produitId: 40, libelle: `Module ${watt} W`, longueurMm: 2384, largeurMm: 1303, epaisseurMm: 35, poidsKg: 34, pmaxWc: watt, source: 'fiche produit du stock' };
+    const catalogue = { modulesDisponibles: { calepinage: 1, champs_requis: [], motif_liste_vide: null, modules: [{ module, selectionnable: true, champs_manquants: [], motif: null }] } };
+    let api = await monter([16, 16], '8', bloc(5.76, PS), { ...catalogue, chiffrage: undefined, jugerLaPose: productionHorsPose });
+    const g = doc(api).geo;
+    const a = ligne((l) => l.fam === g.family && l.incl === g.tiltDeg && l.az === Math.round(g.azimuthDeg) && l.n === 8);
+    cliquer(a.id);
+    const enregistre = copie(api().serializeLayout()); // « Enregistrer » : le document porte la pose A
+    const hote = (source: string) => chiffrageDuContexte({ chiffrage: bloc((8 * watt) / 1000, null, source), geometrie: { roof_layout: enregistre } });
+    const sequence = (session: string, kwhA: number) => {
+      const surA = (quoi: string) => { expect(Math.round(doc(api).annualKwh), `${session}, ${quoi}`).toBe(kwhA); attendreServi(`${session}, ${quoi}`); };
+      cliquer(a.id); api().majChiffrage(hote('simulation')); surA('la pose enregistrée porte sa production simulée');
+      const autres = ([['eastwest', 10, 90], ['eastwest', 15, 90], ['south', 35, 180]] as const).map(([f, i, z]) => ligne((l) => l.fam === f && l.incl === i && l.az === z && l.n === 8));
+      for (const [rang, { id }] of autres.entries()) {
+        const surB = (quoi: string) => expect(Math.round(doc(api).annualKwh), `${session}, ${quoi}, ${id}`).toBe(lignes().find((l) => l.id === id)!.kwh);
+        cliquer(id); surB('clic');
+        api().majChiffrage(hote(rang % 2 ? 'calepinage_enregistre' : 'simulation')); surB('l’hôte repousse');
+        attendreNonChiffre(vu('reco'), 'carte'); attendreNonChiffre(vu('areas-total'), 'Total');
+        cliquer(id); surB('nouveau clic');
+        cliquer(a.id); surA('retour sur A');
+        cliquer(id); surB('A puis B');
+        api().majChiffrage(null as never); surB('poussée vide');
+        cliquer(a.id); api().majChiffrage(hote('simulation')); surA('retour sur A après la poussée');
+      }
+    };
+    api().majChiffrage(hote('simulation'));
+    sequence('après enregistrement', 8919);
+    api = await bootSuite({ devis: { id: 16, geometrie: { roof_layout: copie(enregistre) }, cibleVendue: false } },
+      { ...catalogue, rendementPvgis: null, jugerLaPose: productionHorsPose, chiffrage: hote('calepinage_enregistre') }) as () => ApiErp;
+    await flush();
+    sequence('rouvert', Math.round(doc(api).annualKwh));
+  }, 180000);
 });

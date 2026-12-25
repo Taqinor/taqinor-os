@@ -148,6 +148,8 @@ export function chiffrageAvecSimulation(chiffrage, p50, duree = null, kwc = null
     ...(consommation != null ? { consommation_kwh: consommation } : {}), ...dite } }
 }
 
+export { chiffrageDuContexte } from '../productionDeLaPose' // la pose du bloc servi
+
 // ACAL1353 — le résultat partagé vit dans `resultatPartage.js` (sans moteur du toit) ; réexporté ici tel quel.
 export { declarerSource, dernierResultat, ecouterResultat, oublierResultatsLus, publierResultat, relireResultatPartage, simulationPerimee, sourceCourante, useSimulationPerimee } from './resultatPartage'
 import { declarerSource, ecouterResultat, relireResultatPartage } from './resultatPartage'

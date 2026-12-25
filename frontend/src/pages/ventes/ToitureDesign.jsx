@@ -71,7 +71,7 @@ import { toastInfo } from '../../lib/toast'
 // diverge de la cible vendue du devis.
 import { useConfirmDialog } from '../../ui/confirm'
 import ResumeAtelier from '../../features/calepinage/atelier/ResumeAtelier'
-import { chiffrageAvecSimulation, consommationFraiche, useSimulationEtDuree } from '../../features/calepinage/atelier/simulationFraiche' // T4-X2-006 ; lot 69 (D-ACAL-310)
+import { chiffrageAvecSimulation, chiffrageDuContexte, consommationFraiche, useSimulationEtDuree } from '../../features/calepinage/atelier/simulationFraiche' // T4-X2-006 ; lot 69 (D-ACAL-310)
 import { etatSimulation } from '../../features/calepinage/production/chiffresServis' // lot 69 (ACAL853) — simulation complète
 import { partDeLaConsommation } from '../../features/calepinage/client/vueClient.helpers' // lot 69 — une règle d'ordre de la part
 import { memeTaille, tailleDifferente } from '@roofpro/tailleConception'
@@ -607,7 +607,7 @@ function AtelierToiture({
       // LA règle d'ordre de la vue client (`partDeLaConsommation`) décide quelle part l'outil dit : celle de la simulation, ou
       // celle de la conception (même grandeur, devis sans batterie), sinon « — ».
       const part = partDeLaConsommation(resultatSimulation, contexte.chiffrage ?? null, PREDICATS_TAILLE, resultatSimulation?.pose?.kwc ?? null)
-      const bloc = chiffrageAvecSimulation(contexte.chiffrage ?? null, p50Simulation, dureeSimulation, kwcSimulation, ombresSimulation, {
+      const bloc = chiffrageAvecSimulation(chiffrageDuContexte(contexte), p50Simulation, dureeSimulation, kwcSimulation, ombresSimulation, {
         couverture: part.source === 'simulation' ? part.taux : null, consommation: consommationFraiche(resultatSimulation),
         conceptionDite: part.source === 'conception' && part.taux != null, repondu: resultatSimulation != null,
         // Lot 69 (ACAL853) — la production du RAPPORT (P50) remplace celle de la conception seulement si la simulation est complète.

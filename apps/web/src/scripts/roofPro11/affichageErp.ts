@@ -370,11 +370,30 @@ export function chiffrageDeLaPose(e: { brut?: ChiffrageAtelier | null; pose?: st
   return { ...e.brut, production_annuelle_kwh: retire, economie_annee1_mad: retire, couverture_pct: retire, autoconsommation_pct: retire, simulation: null } as ChiffrageAtelier;
 }
 
+/** Lot 69 (reprise) — la pose pour laquelle le bloc a été CALCULÉ, quand la page hôte la dit (`poses_du_document`, les pans du
+ *  document enregistré : `productionDeLaPose.js::chiffrageDuContexte`), et celle des MÊMES pans à l'écran. Un bloc qui la porte
+ *  n'est jamais rattaché à la pose affichée à son arrivée. `null` (bloc sans elle, ou calculé pour son `plan_conception`, que
+ *  `juger` lit) : la règle d'au-dessus. Est-Ouest : une tente à 90° est la même qu'à 270°. */
+function posesDuBloc(ctx: Parameters<typeof plansPoses>[0], brut: ChiffrageAtelier | null | undefined): { bloc: string; ecran: string } | null {
+  const b = brut as { plan_conception?: unknown; poses_du_document?: Array<{ id: string; family: string; tiltDeg: number; azimuthDeg: number }> } | null | undefined;
+  if (!b?.poses_du_document || b.plan_conception) return null;
+  const dire = (p: Parameters<typeof signatureDePose>[0]) => signatureDePose(p?.family === 'eastwest' ? { ...p, azimuthDeg: ((p.azimuthDeg % 180) + 180) % 180 } : p);
+  const aLEcran = (d: NonNullable<typeof b.poses_du_document>[number]) => {
+    const a = ctx.areas.find((z) => z.id === d.id), r = a?.renderPlan;
+    if (!a) return null;
+    if (a.id === ctx.activeAreaId) return ctx.closed ? planALecran(ctx) ?? d : d;
+    return a.geometrieEnregistree ?? (r ? { family: r.family, tiltDeg: r.tiltDeg, azimuthDeg: r.flush ? a.facingAzimuthDeg : r.pack.azimuthDeg } : d);
+  };
+  return { bloc: b.poses_du_document.map(dire).join(), ecran: b.poses_du_document.map((d) => dire(aLEcran(d))).join() };
+}
+
 /** P08-1 — le bloc servi relu pour LA pose à l'écran (toutes les zones), jugée par la fonction de la page hôte ; le Total
  *  (zones.ts) le relit dans `ctx.opts`. `e` : l'état des économies que l'optimiseur tient pour ce `ctx`. */
 export function rejugerChiffrage(ctx: Parameters<typeof plansPoses>[0] & Pick<Ctx, 'opts'>, e: Parameters<typeof chiffrageDeLaPose>[0] & { chiffrage?: ChiffrageAtelier | null }, adopter: boolean): void {
   const juger = ctx.opts?.jugerLaPose;
-  e.chiffrage = chiffrageDeLaPose(e, ctx.roofType === 'pitched' ? null : signatureDePose(planALecran(ctx)), adopter, juger && ((c) => juger({ chiffrage: c, plans: plansPoses(ctx) })));
+  const dit = ctx.roofType === 'pitched' ? null : posesDuBloc(ctx, e.brut);
+  // Un bloc qui dit sa pose est comparé à l'écran, y compris gardé (hors ligne, relecture échouée) : jamais sous une autre pose.
+  e.chiffrage = chiffrageDeLaPose(dit ? { brut: e.brut, pose: dit.bloc, horsLigne: '' } : e, ctx.roofType === 'pitched' ? null : dit?.ecran ?? signatureDePose(planALecran(ctx)), adopter && !dit, juger && ((c) => juger({ chiffrage: c, plans: plansPoses(ctx) })));
   if (ctx.opts) ctx.opts.chiffrage = e.chiffrage;
 }
 

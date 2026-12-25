@@ -65,3 +65,16 @@ export function productionHorsPose({ chiffrage, plans }) {
     phraseEconomie: `économie non calculée pour votre pose ${pose}`,
   }
 }
+
+/** Lot 69 (reprise) — le `chiffrage` servi par `design-context`, avec la pose pour laquelle il a été calculé
+ *  (`poses_du_document` : une par pan posé du document ENREGISTRÉ servi au même moment). L'atelier compare ces poses à celles
+ *  de l'écran : après un clic sur une autre ligne, le bloc repoussé n'est plus pris pour celui de la nouvelle pose. Sans
+ *  pose lisible, le bloc part tel quel. */
+export function chiffrageDuContexte(contexte) {
+  const chiffrage = contexte?.chiffrage ?? null
+  const poses = (contexte?.geometrie?.roof_layout?.zones ?? [])
+    .filter((z) => z?.geometry?.count > 0 && !z.existant)
+    .map(({ id, geometry: g }) => ({ id, family: g.family, tiltDeg: g.tiltDeg, azimuthDeg: g.azimuthDeg }))
+    .filter((p) => p.family && nombre(p.tiltDeg) !== null && nombre(p.azimuthDeg) !== null)
+  return chiffrage && poses.length ? { ...chiffrage, poses_du_document: poses } : chiffrage
+}
