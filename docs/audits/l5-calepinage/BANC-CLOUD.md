@@ -4339,3 +4339,67 @@ Points que le banc fait casser avant tout verdict :
    peut-elle ne plus être la plus productive du tableau ?) ; « azimut à la réouverture » non touché.
 4. Non vérifié par la lane : `test_chiffrage_conception` (24), toit incliné, site public, chemin « pan existant ».
 5. Le nouveau `main` `7c806cd318` contient `lot69/module-ecrit` (qui touche `moduleSelect.ts`) : fusion à blanc demandée.
+
+## EN TÊTE : `main` `7c806cd318` change les chiffres de devis déjà envoyés (devis sans lead)
+
+**Défaut dans `main`, entré par la PR #1737 avec `lot69/restes-91` ; il change un chiffre vu par un client.** Mesuré par
+un vérificateur Opus avec `7c806cd318`, sur 48 devis sans lead fabriqués et envoyés par l'ancien `main` f0d34ca399 :
+
+| Geste | Pages client changées | HTML du PDF changés |
+|---|---|---|
+| Simple lecture | 15 / 48 (une courbe ou une production annuelle apparaît) | 0 / 23 |
+| Réenregistrement à l'identique | 28 / 48 | 27 / 48 |
+
+Exemples après réenregistrement : 8 447 → 9 235, 9 454, 8 631 ou 8 344 kWh/an. Cas voisin (industriel passé en
+résidentiel) : 176 649 kWh avant la PR, 180 817 avec `7c806cd318`. C'est le défaut que le banc avait jugé bloquant sur
+`lot69/cloud-restes-91-sur-main` (`crm/devis_selectors.py::_ville_sans_lead`) ; la branche d'origine est entrée sans la
+correction. **Rien n'est en ligne tant que le fondateur ne déploie pas : à corriger avant le déploiement.**
+
+## Contre-vérification Opus : `lot69/cloud-restes-91-ville` @ `fa7f478662`
+
+**Verdict : NE PEUT PAS ENTRER DANS MAIN telle quelle ; sa correction de ville est JUSTE et `main` en a besoin.**
+Rectification du banc : « fusion sans conflit » était vrai sur l'ancien `main` seulement ; contre `7c806cd318` il y a
+**14 fichiers en conflit** (`crm/devis_selectors.py`, `test_pdf_ville_figee.py`, 12 fichiers frontend dont 8 `__golden__`).
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| Périmètre, gardes | VRAI | 3 fichiers (+87 / −21), 0 migration, aucune assertion affaiblie ; flake8, lint-imports 22/0, forme et placement verts |
+| Blocage levé | VRAI | 48 devis : 0 / 48 à la lecture, 0 / 48 après réenregistrement (3 HTML de PDF, page, données, étude, TTC) ; sonde valide : elle voit 15 / 48 sur `7ca1e2fd47` |
+| Brouillons, gel à l'envoi | VRAI | 24 / 24 : mêmes chiffres avant l'envoi, après, et après réenregistrement |
+| Avec lead | VRAI | 13 / 13 inchangés ; lead supprimé après l'envoi : 0 / 48 |
+| Cas voisin | VRAI | 176 649 kWh avec f0d34ca399 et la branche ; 180 817 avec `7ca1e2fd47` et `7c806cd318` |
+| Tests | VRAI | `test_pdf_ville_figee` 29 OK, 14 autres modules verts (655 tests) ; mutation : 9 échecs |
+| Fusion dans `main` | **FAUX** | 14 fichiers en conflit contre `7c806cd318` |
+
+**Pourquoi ne pas fusionner ni reprendre les deux commits**
+
+1. Fusionner retire de `main`, SANS conflit signalé, la correction R11-22 (`compatibilites.py::avertissement_au_compte`,
+   commit `84b7723bed`) : l'alerte panneau / onduleur reparle de 16 panneaux pour un devis de 15 (2 rouges sur 12 des tests
+   de `main` joués sur le backend fusionné).
+2. Les deux commits ne s'appliquent pas tels quels (2 et 3 fichiers en conflit). **Piège** : résolu en gardant le côté
+   branche, git ne signale plus rien mais `test_pdf_ville_figee` donne 12 rouges : `consigner_ville_calcul` utilise
+   `choisie` sans le recevoir, le `NameError` est avalé par `except Exception` et la ville n'est plus consignée.
+
+**Ce qui marche (essayé à blanc par le vérificateur, rien commité)** : le diff `7c806cd318..fa7f478662` limité à 4
+fichiers (`crm/devis_selectors.py`, `ventes/domain/pipeline.py`, `ventes/views/devis_edition.py`,
+`test_pdf_ville_figee.py`) s'applique sans conflit : 29 tests OK, 0 / 48 à la lecture, 0 / 48 après réenregistrement.
+**Une lane fait ce port maintenant → `lot69/cloud-ville-figee-sur-main`** (backend seul ; pas encore rendue).
+À ne PAS reprendre de la branche : `compatibilites.py`, `composition_residentielle.py`, `test_pvcompat_verdicts.py`,
+`test_pv18_sync_layout.py`. La partie écran (champ « Ville », liste servie, aperçu) reste à porter à part.
+
+**À trancher par le fondateur : choisir une ville sur un devis sans lead déjà parti** (champ « Ville » puis Enregistrer)
+
+- Envoyé, par un responsable : 8 447 → 9 454 kWh, économie 8 225 → 10 268 MAD/an ; PDF et page changent ; tracé « Corrigé
+  après envoi », le document porte « mis à jour le… », aucun message au client. Conforme à la règle du 30/09 (QJR5).
+- Accepté, refusé, expiré, par un responsable : refus 409.
+- Accepté, par le Directeur en passe-outre : rechiffré en place ; la trace ne nomme ni la ville ni la production. Signé
+  électroniquement : refus 409. Le vérificateur ne le classe pas en défaut (règle du 03/12), le banc le signale.
+
+**Optionnel** : vider ensuite la ville ne ramène pas les anciens chiffres ; `PATCH etude-params` range une nouvelle ville
+sur un envoyé sans la chiffrer ni le dire ; un brouillon sans aucune ville part avec 8 447 kWh par défaut et un libellé de
+ville vide.
+
+**Refait après le redémarrage du banc** : les deux arbres de travail recréés ; cas voisin et mutation rejoués sur arbre
+propre (identiques) ; 9 devis créés par `52fc1fdb58` relus par la branche : 0 / 9 changé.
+**Non vérifié** : aucun test frontend ni écran ; PDF comparés par leur HTML, pas en pixels ; sur le port, seul
+`test_pdf_ville_figee` joué. Sondes : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv46-out/` (banc seulement).
