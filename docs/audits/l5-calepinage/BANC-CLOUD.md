@@ -4740,3 +4740,71 @@ Points que le banc fait casser :
 4. **Assemblage avec le toit en L** (`lot69/cloud-toit-en-l-sur-main`) : `relacherSensFige` y effacerait famille et azimut
    figés. Le vérificateur fait la fusion à blanc, écrit la résolution exacte et rejoue la sonde de réouverture dessus.
 5. Non vérifié par la lane : navigateur réel ; le rouge du test neuf non rejoué après la seconde fusion.
+
+## Juge Opus : `main` @ `8ae6cd6c0d` (PR #1740), et section courte sur `3eab225eb4` (PR #1735)
+
+**Verdict : aucun NOUVEAU bloquant dans ces deux deltas ; aucun chiffre de devis ne change (0 / 108). Le bloquant hérité
+reste LÀ, inchangé** : devis sans lead, même envoyé ou accepté, qui change de production et d'économies
+(`apps/crm/devis_selectors.py::_ville_sans_lead`, aucun commit sur ce fichier jusqu'à `3eab225eb4` ; 4 écarts sur 32 à la
+lecture, 8 au réenregistrement, les mêmes qu'avec `7c806cd318`). `main` n'est donc toujours pas prêt à déployer tant que
+le port `lot69/cloud-ville-figee-sur-main` (en cours) n'est pas entré.
+
+**Argent** (108 devis reconstruits : 36 brouillons, 36 envoyés, 36 acceptés ; le juge précédent en avait 111)
+
+| Comparaison | Relus (lignes, totaux, PDF, annexe, page client) | Réenregistrés |
+|---|---|---|
+| `7c806cd318` → `8ae6cd6c0d` | 0 / 108 | 0 / 108 (horodatages seuls) |
+| `8ae6cd6c0d` → `3eab225eb4` | 0 / 108 en valeur (72 gagnent la clé `modifie_apres_acceptation: null`) | 0 / 108 |
+
+Les 36 acceptés sont refusés au réenregistrement (409). 12 envoyés « Les deux » sans étiquette d'option : 0 / 12 côté
+client (seul le calcul interne change, comme annoncé). Champ au sol : seuls les brouillons changent (20° supposés → 25°
+saisis).
+
+**Ce qui est entré par la PR #1740** (56 fichiers, aucun fichier CRM) : `lot85/ecarts-ecran` (téléphone, légende
+d'ensoleillement, carte « Prêt à envoyer ») ; `lot69/cloud11-fin-de-liste` (« Quelle pompe garder ? », puissance de pompe
+avec virgule, accords au singulier, teinte des chaînes, tableau de bord vendeur et directeur après « Réviser », panier et
+coût d'onduleur par option).
+Ce que voit le client : aucun chiffre de devis ; seule l'étude de pompage PDF change (« Pompe du devis », avec une note si
+le devis vend une autre pompe).
+
+**Cran de rendu : 8 → 12** (9 à 11 réservés à d'autres branches). Seul rendu modifié : la section pompage de l'étude ;
+aucune planche ni DXF. **Conséquence pour l'installateur : TOUS les documents de calepinage déjà livrés passent
+« périmés », même à contenu identique** ; l'ancien fichier est gardé, la demande suivante crée la version n+1.
+Note du banc sur le cran du toit en L : ce juge recommande le 13 ; le port du banc a pris le 14 parce que le 13 est
+annoncé pris par la branche `cloud10`. L'orchestrateur tranche à l'atterrissage (un seul numéro à changer, puis
+`garde_rendu.py`) ; ne JAMAIS garder 12 : cela resservirait des plans faux.
+
+**Tests, gardes** : aucun test affaibli (3 attentes changées : le cran, deux empreintes recapturées, une attente rendue
+plus précise) ; aucun skip, aucune migration, aucun secret, aucun changement de CI. `selectors_calepinage.py` franchit les
+2 000 lignes (1 999 → 2 003) ; `check_forme_code.py` passe.
+
+**Points du banc** : a (téléphone, 62 états identiques), f (kWc 8,605 / 8,61 / 8,58), M3 (42 rouges sur 135) : LÀ,
+mesurés. b, e, M1, M2 et les défauts de pose libre, d'orientation, de kWh, de facture d'hiver : LÀ, par lecture (code non
+touché). Aucun levé, aucun aggravé.
+
+**CI rejouée sur `8ae6cd6c0d`** : verts : flake8, lint-imports 22, openapi strict et 12 gardes, `makemigrations --check`,
+eslint, build, `node --test` 4 763 / 0, vitest ciblés, 9 lots Django. Aucun rouge apporté par le delta. Hérité : M3.
+Propre au banc : `allerRetourDocument.test.ts` trop lent ici (58 cas non vérifiés). **Node de la vraie CI : 22** (le test
+d'outil vu rouge en Node 22.24 par le juge précédent est donc à surveiller sur la vraie CI).
+
+**Branches du banc contre `3eab225eb4`** (mêmes conflits que contre `8ae6cd6c0d`) : 0 fichier pour
+chiffres-lecture-seule, telephone-carte-2, onduleurs-annexe-2, pose-libre-azimut, restes-90-sur-main ; 2 pour le toit en L
+(cran : traité par le port) ; 3 pour comparer-poses-module (`affichageErp.ts`, `optimizer.ts`, `zones.ts`, garder les deux
+côtés) ; 3 pour taille-sur-main (port en cours) ; 2 pour lenteurs-sur-main (`empreinte_livrable.py`,
+`test_pv78_conception_lead.py` : regeler la référence 12, garder les deux blocs de tests). Aucun doublon.
+
+**Second delta, PR #1735 (745 fichiers, campagne chantiers) : ce qui se voit HORS chantiers, non jugé en profondeur**
+
+- La page publique de suivi du chantier ouvre désormais le devis signé et le reçu d'acompte, prix compris, sans code
+  (décision du 25/12), bornée par le jeton et la société.
+- « Passer outre » : le droit va au seul rôle Directeur, le motif devient facultatif ; un Administrateur qui l'avait le perd.
+- Client opposé à WhatsApp : le lien d'un document contractuel est maintenant préparé avec mention de l'opposition (409
+  auparavant).
+- Montants de vente retirés des réglages pour les comptes qui n'y ont pas droit.
+- Une migration, `roles/0017_apod1_passe_outre_directeur` : données seulement, réversible ; `makemigrations --check` propre.
+- Tests 3 901 → 4 855 ; **39 noms de tests disparus (surtout installations), remplacement non vérifié un par un**.
+
+**Le banc lance un vérificateur Opus sur ces quatre changements et sur les 39 tests** (attaque des pages publiques sur
+base de test : jeton, énumération, fuite de prix d'achat ou de marge, en-têtes de cache).
+**Non vérifié** : le code chantiers, documents, visites et GED en profondeur ; les écrans chantiers ; suites complètes ;
+`astro check`. Sorties : `/tmp/claude-0/s/435173082571/scratchpad/juges/m85-out/` (banc seulement).
