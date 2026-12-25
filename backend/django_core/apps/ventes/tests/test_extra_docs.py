@@ -9,9 +9,10 @@
 Le moteur premium (``generate_devis_premium.py``) n'est jamais modifié : on
 n'IMPORTE que ses helpers visuels.
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from html import escape
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, tag
@@ -516,3 +517,26 @@ class RelanceReglagesSocieteTests(_Base):
         trois = _reglages_niveau(facture, 3)
         self.assertIsNone(trois['delai_jours'])
         self.assertEqual(trois['taux_interet_annuel'], Decimal('10'))
+
+
+class FicheRemiseSansBaseTests(SimpleTestCase):
+    """Fiche de remise : le jour imprimé et les désignations, sans base."""
+
+    def test_remis_le_porte_le_jour_du_maroc_entre_23h_et_minuit(self):
+        """L'horloge du système (vieux fuseau, UTC+1) est déjà au lendemain
+        quand il est 23 h 30 à Casablanca."""
+        from apps.ventes.quote_engine import extra_docs
+        instant = datetime(2026, 12, 24, 23, 30, tzinfo=timezone.utc)
+        systeme = mock.Mock(wraps=date)
+        systeme.today.return_value = date(2026, 12, 25)
+        with mock.patch('django.utils.timezone.now', return_value=instant), \
+                mock.patch.object(extra_docs, 'date', systeme):
+            sans = extra_docs.build_fiche_remise_html(
+                {}, {'nom': 'Client'}, {'reference': 'CH-1'}, [])
+            avec = extra_docs.build_fiche_remise_html(
+                {}, {'nom': 'Client'},
+                {'reference': 'CH-1', 'date_reception': '02/12/2026'}, [])
+        self.assertIn('Remis au client le 24/12/2026', sans)
+        self.assertNotIn('25/12/2026', sans)
+        # La date de réception prime toujours.
+        self.assertIn('Remis au client le 02/12/2026', avec)
