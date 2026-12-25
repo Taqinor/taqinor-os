@@ -617,6 +617,7 @@ class ApiContratsTests(TestCase):
         preuve = dict(signe.preuve)
         self.assertTrue(preuve.pop('enregistre_le'))
         self.assertEqual(preuve, {
+            'lien_prepare_le': L.lien_prepare_le(jeton),
             'empreinte_sha256': sha, 'empreinte_sha256_ar': sha_ar,
             'ip': '127.0.0.1', 'agent': self.AGENT, 'utilisateur_id': None,
             'mode': 'distance', 'langue_lue': 'fr', 'empreinte_lue': sha,

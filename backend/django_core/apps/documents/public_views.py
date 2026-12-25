@@ -128,8 +128,10 @@ class ActePublicSignerView(_VueDuLienPublic):
             acte, _avertissements = services.signer_a_distance(
                 acte, signature_client=valide['signature_client'],
                 signataire_nom=valide['signataire_nom'], langue=langue,
-                empreinte_lue=valide['empreinte'], ip=_ip(request),
-                agent=_agent(request), sans_montant=sans_montant)
+                empreinte_lue=valide['empreinte'],
+                lien_prepare_le=liens.lien_prepare_le(token),
+                ip=_ip(request), agent=_agent(request),
+                sans_montant=sans_montant)
         except services.LienPublicMort:
             return _lien_mort()
         except services.ErreurActe as exc:

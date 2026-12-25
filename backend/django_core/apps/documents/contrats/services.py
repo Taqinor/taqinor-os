@@ -840,12 +840,14 @@ def _garde_distance(acte, langue, empreinte_lue, sans_montant=False):
 
 
 def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
-                      empreinte_lue='', ip='', agent='', sans_montant=False):
+                      empreinte_lue='', lien_prepare_le='', ip='', agent='',
+                      sans_montant=False):
     """Émis → signé par le client lui-même, depuis le lien public reçu par
     WhatsApp (sans compte : aucun utilisateur). ``empreinte_lue`` est celle
     du document que sa page affichait : un acte refait entre-temps n'est pas
-    signé. Rend ``(acte, avertissements)`` ; ``LienPublicMort`` si l'acte ne
-    se montre plus."""
+    signé. ``lien_prepare_le`` : la date du lien, gardée par la preuve. Rend
+    ``(acte, avertissements)`` ; ``LienPublicMort`` si l'acte ne se montre
+    plus."""
     _valider_trace(signature_client)
     nom = _valider_nom(signataire_nom)
     with transaction.atomic():
@@ -856,7 +858,8 @@ def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
             acte, nom=nom, image=signature_client, mode=T.MODE_DISTANCE,
             signe_le=timezone.now(), user=None, ip=ip, agent=agent,
             lecture={'langue_lue': langue, 'empreinte_lue': empreinte_lue,
-                     'consentement': True})
+                     'consentement': True,
+                     'lien_prepare_le': lien_prepare_le})
     return acte, deposer_pdfs(acte, None, apres_signature=True)
 
 

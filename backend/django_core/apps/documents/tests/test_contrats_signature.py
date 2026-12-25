@@ -224,6 +224,42 @@ class VersionPerimeeParLesRoutesTests(TestCase):
                                  (200, T.SIGNE), r.data)
 
 
+def _jeton_du(quand, acte):
+    """Le jeton du lien public d'``acte``, préparé à l'instant ``quand``."""
+    with mock.patch('django.core.signing.time.time',
+                    return_value=quand.timestamp()):
+        return L.jeton_public(acte)
+
+
+class DateDuLienTests(SimpleTestCase):
+    """ACTR37 — sans base : la date du lien se lit dans le jeton signé et
+    entre dans la preuve de la signature."""
+
+    def test_la_date_du_lien_est_celle_du_jeton(self):
+        quand = timezone.now().replace(microsecond=0) - timedelta(days=4)
+        jeton = _jeton_du(quand, mock.Mock(pk=7, version=1, type=T.CONTRAT))
+        self.assertEqual(L.lire_jeton(jeton), (7, 'fr', 1))
+        lu = datetime.fromisoformat(L.lien_prepare_le(jeton))
+        self.assertIsNotNone(lu.tzinfo)
+        self.assertEqual(lu, quand)
+
+    def test_la_signature_a_distance_garde_la_date_du_lien(self):
+        with mock.patch.object(S, 'transaction'), \
+                mock.patch.object(S, '_verrouiller'), \
+                mock.patch.object(S, '_garde_distance'), \
+                mock.patch.object(S, '_passer_sans_montant'), \
+                mock.patch.object(S, 'deposer_pdfs', return_value=[]), \
+                mock.patch.object(S, '_poser_signature') as pose:
+            S.signer_a_distance(
+                mock.Mock(), signature_client=SIG, signataire_nom='Y',
+                empreinte_lue='e' * 64,
+                lien_prepare_le='2026-12-01T09:00:00+00:00')
+        self.assertEqual(pose.call_args.kwargs['lecture'], {
+            'langue_lue': 'fr', 'empreinte_lue': 'e' * 64,
+            'consentement': True,
+            'lien_prepare_le': '2026-12-01T09:00:00+00:00'})
+
+
 class LienWhatsappDitToutTests(TestCase):
     def setUp(self):
         self.v = Vente(self)
@@ -245,6 +281,31 @@ class LienWhatsappDitToutTests(TestCase):
         self.assertEqual(donnees['duree_jours'], L.DUREE_JOURS)
         with mock.patch.object(L, 'DUREE_JOURS', 7):
             self.assertEqual(self._preparer()['duree_jours'], 7)
+
+    def test_signature_distance_rattachee_au_lien(self):
+        """ACTR37 — la ligne du lien nomme le numéro et la version ; l'acte
+        signé quatre jours après garde la date du lien dans sa preuve."""
+        donnees = self._preparer()
+        ligne = self.v.chantier.activites.get(
+            body__contains='Lien WhatsApp préparé').body
+        self.assertIn(donnees['phone'], ligne)
+        self.assertIn('version 1', ligne)
+        jeton = donnees['url'].rsplit('/', 1)[-1]
+        self.assertNotIn(donnees['phone'], str(signing.loads(
+            jeton.replace('.', ':'), salt=L._SEL)))
+        quand = timezone.now().replace(microsecond=0) - timedelta(days=4)
+        with mock.patch.object(S, 'deposer_pdfs', return_value=[]):
+            r = APIClient().post(
+                L.CHEMIN_PUBLIC.format(jeton=_jeton_du(quand, self.acte))
+                + 'signer/', {
+                    'signataire_nom': 'Youssef EXEMPLE',
+                    'signature_client': SIG, 'consentement': True,
+                    'empreinte': S.empreinte(self.acte.contenu)},
+                format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.acte.refresh_from_db()
+        self.assertEqual(datetime.fromisoformat(
+            self.acte.preuve['lien_prepare_le']), quand)
 
     def test_whatsapp_dit_l_opposition_sans_refuser(self):
         """ACTR47 (D-ACTR-12) — un client « ne plus contacter » : le lien est

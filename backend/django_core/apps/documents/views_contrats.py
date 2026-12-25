@@ -545,12 +545,14 @@ class ActeWhatsappView(_ActeVue):
                                    sans_montant=_sans_montant(request))
         url = public_url(liens.CHEMIN_PAGE.format(jeton=jeton), request)
         message = liens.message_whatsapp(acte, langue, url)
-        # Trace au journal du chantier : qui a préparé l'envoi de quel acte.
+        # Trace au journal du chantier : qui a préparé l'envoi de quel acte,
+        # et vers quel numéro (jamais dans le jeton : il est dans l'adresse).
         from apps.installations import activity
         activity.log_note(
             acte.chantier, request.user,
             f'Lien WhatsApp préparé pour {acte.reference or T.TITRES[acte.type]}'
-            f' ({T.TITRES[acte.type]}, version {acte.version}).')
+            f' ({T.TITRES[acte.type]}, version {acte.version}), pour le '
+            f'{telephone}.')
         return Response({'wa_url': build_wa_url(telephone, message),
                          'phone': telephone, 'message': message, 'url': url,
                          'signable': liens.signable_a_distance(acte),

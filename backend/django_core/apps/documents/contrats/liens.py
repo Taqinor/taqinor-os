@@ -14,6 +14,8 @@ a été préparé tant qu'elle est émise ou signée, et plus rien dès que l'ac
 est rouvert, régénéré ou annulé, ou que son chantier est annulé : un acte
 ré-émis (version suivante) se remet par un nouveau lien.
 """
+from datetime import datetime, timezone
+
 from django.core import signing
 
 from . import types as T
@@ -111,6 +113,13 @@ def jeton_sans_montant(jeton):
     except signing.BadSignature:
         return False
     return isinstance(donnees, dict) and donnees.get('s') == 1
+
+
+def lien_prepare_le(jeton):
+    """Quand le lien de ce jeton (déjà lu valide par ``lire_jeton``) a été
+    préparé, en ISO : l'horodatage que la signature du jeton couvre déjà."""
+    secondes = signing.b62_decode(jeton.split('.')[-2])
+    return datetime.fromtimestamp(secondes, timezone.utc).isoformat()
 
 
 def telephone_du_client(chantier):
