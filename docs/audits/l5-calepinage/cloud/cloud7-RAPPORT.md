@@ -1,31 +1,66 @@
-PRÊT À JUGER bb18db85f2 (tête qui porte ce fichier = bb18db85f2 + ce rapport)
+PRÊT À JUGER a937598468 (tête du code ; ce rapport est le commit suivant) — branche `lot69/cloud7b-suite`, origin/main f0d34ca399 fusionné
 
-## Contrôle unique sur la branche assemblée (25/12, un seul script, tête 19eea455bf, base origin/main 235d6c3b2a)
+## Les trois points du vérificateur (verdict sur c4a6d71cc6) — faits
+
+- **Fusion** : `origin/main` f0d34ca399 fusionné ensuite (`a937598468`, même arbre que le lot 83 : aucun fichier changé). Rejoués sur cette tête : `codemap_fingerprint.py --check`, `check_forme_code`, `check_test_placement`, `check_decisions`, `garde_rendu.py`, eslint : rc 0 ; `ToitureDesign.golden.test.jsx` 3/3.
+- **Identifiant ACAL2015** : la branche n'ajoute aucune ligne à `docs/plans` (`git diff origin/main -- docs/plans` vide) ; aucun identifiant neuf n'est nécessaire.
+- **Fusion du lot 83** : `origin/dev-lot83` (098910aebb, qui contient origin/main 29793b5c2c) fusionné dans la branche,
+  commit `c68b119a25`, 17 conflits résolus à la main.
+- **B1 — `ToitureDesign.golden.test.jsx`** : corrigé, **3/3**. Mon rapport précédent accusait à tort `data-repete` et
+  une autre session : la cause était chez moi (`useAtelierBoot.js` envoie `phraseNonLivrable` et `livrabilite: null`,
+  MAJEUR 1). Les deux clés sont ajoutées à la main aux deux goldens `toitureDesign.{devis,calepinage}.boot.json` ;
+  `plan_conception: null` et `jugerLaPose: "[fn]"` du lot 83 sont gardées.
+- **B2 — ACAL2015** : dans `EtapeResultats.jsx`, le bloc `DevisAnnonce` et sa condition sont ceux de MAIN
+  (`acal2015-brouillon-a-part` gardé). De ma branche il ne reste dans ce fichier que `valeursGardees` (hors ligne) ;
+  `devisQuiAnnonce` reste dans `BandeauProvenanceProduction.helpers.js`. Mes attentes de test de `2a4e2966a1` /
+  `34607e71e6` sont retirées : `EtapeResultats.test.jsx` et le bloc « Le devis annonce » d'`EtapeSchema.test.jsx`
+  sont ceux de main. **ACAL2015 n'est donc pas un fait de cloud 7.**
+- **B3 — `VERSION_RENDU`** : **11**, historiques 8 (lot 83, `e249585c…`) et 10 (cloud 7, `d2d47849…`) gardés,
+  empreinte de 11 = `8596a6c5ccc4862ca602ecb222fcb2d66faa43dd7d235d5900c140be3af6817c`, `garde_rendu.py` rc=0.
+
+Choix à confirmer, fait pendant la fusion : le test du lot 83
+`affichageErp.kwcSimulation.test.ts` « P08-1 — plein sud … comme avant » attendait une économie ESTIMÉE dans
+« Affiner ma consommation » ; MAJEUR1b fait lire à l'ERP l'économie SERVIE au kWc du Total. J'ai gardé MAJEUR1b
+(`consumption.ts::peindreSynthese` appelle `peindreEconomieEtBatterie` quand la pose est simulée, « — » et la phrase
+P08-1 sinon) et complété la préparation du test (une ligne : la taille du Total est servie). 36/36.
+
+## Contrôle unique sur l'arbre fusionné (un seul script en fond, tête c68b119a25, base origin/main 29793b5c2c)
 
 | Contrôle | Code de retour | Rouges |
 | --- | --- | --- |
 | `ci_guards.py backend-lint-fast` | 0 | 59 vertes |
-| `ci_guards.py stage-names` | 1 | 197 vertes ; 1 rouge : `scripts.tests.test_nightly_qa_scripts` exige PowerShell, absent du banc (non jugeable ici) |
+| `ci_guards.py stage-names` | 1 | 197 vertes ; 1 rouge : `scripts.tests.test_nightly_qa_scripts` exige PowerShell, absent du banc |
 | `check_forme_code --base origin/main` | 0 | |
 | `check_test_placement --base origin/main` | 0 | |
 | `lint-imports` | 0 | 22 tenus, 0 cassé |
-| `garde_rendu.py` | 0 | VERSION_RENDU 10, empreinte `d2d47849…` inchangée depuis la fusion de main |
-| flake8 (120), fichiers .py touchés | 0 | |
+| `garde_rendu.py` | 0 | VERSION_RENDU 11 |
+| flake8 (120), .py touchés | 0 | |
 | eslint, fichiers d'écran touchés | 0 | |
-| Django, les 25 modules de test touchés (1 283 tests) | 1 | 2 rouges, voir dessous |
-| vitest, les 24 dossiers d'écran touchés (7 840 tests) | 1 | 2 rouges : `ToitureDesign.golden.test.jsx` (modes calepinage et devis, `data-repete="0"`), fichier d'une autre session, non touché par cloud 7 |
-| `node --test`, fichiers `.test.mjs` touchés | 0 | 108 pass |
-| apps/web vitest, 11 fichiers touchés (614 tests) | 0 | |
+| vitest COMPLET du front | 1 | 16 390 verts sur 16 395 ; 5 rouges, voir dessous |
+| `node --test "src/**/*.test.mjs"` (comme `frontend-static`) | 0 | 4 767 pass, 0 fail (dont `langageVisuel.test.mjs`, `styles/structure.test.mjs`) |
+| apps/web vitest, fichiers de test touchés | 1 | 440 verts sur 441 ; 1 rouge, voir dessous |
 | apps/web `npm run check` | 0 | |
+| Django, modules de test touchés (base réelle, Redis ; rejoué sur a937598468) | 1 | `Ran 1019 tests`, `FAILED (failures=1)` : `test_calx317_rapport_ombrage…test_carte_deposee_pour_cette_conception_embarquee`, qui exige MinIO, absent du banc |
 
-Les 2 rouges Django :
-- `ventes.tests.test_conception_lead::test_apercu_sans_ecriture` — le jeu de clés figé de l'aperçu ignorait la clé
-  `devis` ajoutée par MAJEUR1i. **Corrigé dans `bb18db85f2`**, test rejoué seul : OK.
-- `calepinage.tests.test_calx317_rapport_ombrage::test_carte_deposee_pour_cette_conception_embarquee` — 500 par
-  `EndpointConnectionError` vers `http://minio:9000` : pas de stockage de fichiers sur ce banc. Environnement.
+Les rouges, un à un, tous traités dans `37b052945b` sauf mention :
+- 4 × `EtapeSchema.test.jsx`, bloc « Le devis annonce » : attendaient encore ma formulation nommée par la référence ;
+  bloc de tests repris de main. Rejoué : 73/73.
+- 1 × `pages/interventions/MaJourneePage.tour4.test.jsx` (« Tournée indisponible … relue seule toutes les 10 s ») :
+  fichier non touché par cloud 7 ; rejoué seul : 50/50. Instable sous charge, NON corrigé.
+- 1 × `affichageErp.kwcSimulation.test.ts` : le choix à confirmer ci-dessus. Rejoué : 36/36.
+- Un fichier régénéré par une garde pendant le contrôle (`docs/on-delete-financial-audit.md`) a été remis en l'état.
 
-Non fait : comparaison par noms avec une exécution d'`origin/main` (les 3 rouges restants sont expliqués un à un
-ci-dessus) ; CI distante ; navigateur réel ; suite Django complète hors modules touchés.
+Non fait : le vitest complet et les deux lots de gardes n'ont PAS été rejoués après `37b052945b` (seuls les fichiers
+corrigés l'ont été) ; comparaison par noms avec une exécution d'origin/main ; CI distante ; navigateur réel ; suite
+Django complète hors modules touchés ; WebKit.
+
+## Ce que cloud 7 ne compte PAS comme fait
+
+- **ACAL2012** : rien de construit (question plus bas).
+- **ACAL1828** : des tests seulement.
+- **ACAL2149**, **ACAL2173** : non prêtes.
+- **ACAL2015** : construit dans main, pas par cloud 7 (B2).
+- ACAL1641, 1917, 2146, 2158, 2159, 2167 : à cloud 11.
 
 ## MAJEUR 1, quatrième passe (commits `7949959a13`, `e945cd8764`, `ab270df6f9`, `19eea455bf`, `bb18db85f2`) — à juger
 
