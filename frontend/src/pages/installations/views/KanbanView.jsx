@@ -14,7 +14,7 @@ import {
   statusLabel,
   STATUS_COLORS,
   canonicalStatus,
-  adjacentStatuses,
+  etapesOffertes,
   refusDuGlisser,
   canonicalRank,
   datePoseDe,
@@ -45,14 +45,14 @@ const DROP_ANIMATION_REDUCED = { duration: 1, easing: 'linear' }
 
 // VX192 — alternative CLAVIER au glisser-déposer pour les chantiers (miroir du
 // StageMover du kanban leads). Un <select> natif sous chaque carte n'offre que
-// les statuts atteignables (règle « un seul pas dans l'entonnoir »,
-// adjacentStatuses) ; le changement passe par onChangeStatus (optimistic géré
+// les statuts atteignables (« un seul pas dans l'entonnoir » ; toutes les étapes
+// ouvertes par le serveur au Directeur, `etapesOffertes`) ; le changement passe par onChangeStatus (optimistic géré
 // par le parent). stopPropagation : manipuler le select ne démarre jamais un
 // drag ni n'ouvre la fiche.
-export function StatusMover({ inst, onChangeStatus }) {
+export function StatusMover({ inst, onChangeStatus, sautDirecteur = false }) {
   if (!onChangeStatus) return null
   const current = canonicalStatus(inst.statut)
-  const options = adjacentStatuses(current)
+  const options = etapesOffertes({ statut: current, annule: inst.annule }, sautDirecteur)
   const stop = (e) => e.stopPropagation()
   return (
     <div
@@ -142,7 +142,7 @@ function ChantierCard({ inst, isNew }) {
   )
 }
 
-function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus }) {
+function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus, sautDirecteur }) {
   // ACHT1426 — `peut_modifier` SERVI par carte : faux = ni glisser, ni sélecteur
   // d'étape, ni réaffectation (le serveur répondrait 403).
   const fige = inst.peut_modifier === false
@@ -167,7 +167,7 @@ function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus 
         <ChantierCard inst={inst} isNew={isNew} />
       </button>
       <ChantierReassign inst={inst} users={users} onReassign={fige ? undefined : onReassign} />
-      <StatusMover inst={inst} onChangeStatus={fige ? undefined : onChangeStatus} />
+      <StatusMover inst={inst} sautDirecteur={sautDirecteur} onChangeStatus={fige ? undefined : onChangeStatus} />
     </div>
   )
 }
@@ -182,11 +182,7 @@ function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus 
 // eslint-disable-next-line react-refresh/only-export-components -- règle pure testée, lue par les seules vues de ce fichier
 export function refusDuDepot(inst, versStatut, sautDirecteur = false) {
   const refus = refusDuGlisser(inst, versStatut)
-  if (!refus) return null
-  const rang = canonicalRank(inst.statut)
-  const passeOutre = sautDirecteur && !inst.annule && rang >= 0
-    && canonicalStatus(inst.statut) !== 'cloture'
-  return passeOutre ? null : refus
+  return refus && etapesOffertes(inst, sautDirecteur).includes(versStatut) ? null : refus
 }
 
 const UN_PAS = "un chantier ne peut avancer ou reculer que d'une étape à la fois."
@@ -309,7 +305,7 @@ export default function KanbanView({ items, onOpen, onChangeStatus, users, onRea
         {columns.map((col) => (
           <ColonneStatut key={col.key} col={col} vide="Aucun chantier">
             {col.items.map((inst) => (
-              <DraggableCard key={inst.id} inst={inst} users={users}
+              <DraggableCard key={inst.id} inst={inst} users={users} sautDirecteur={sautDirecteur}
                              onReassign={onReassign} onOpen={onOpen}
                              onChangeStatus={onChangeStatus}
                              isNew={nouveauxIds?.has(inst.id)} />

@@ -3,7 +3,7 @@
 // Run : npx vitest run src/providers/ConfirmProvider.alternative.test.jsx
 import { useEffect } from 'react'
 import { describe, it, expect } from 'vitest'
-import { render, screen, act } from '@testing-library/react'
+import { render, screen, act, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import ConfirmProvider from './ConfirmProvider'
@@ -31,19 +31,22 @@ function monter() {
   render(<ConfirmProvider><Sonde /></ConfirmProvider>)
 }
 
-describe('P42-05 — « Passer outre » se motive', () => {
-  it('bouton inactif tant que le motif est vide ou blanc ; le motif écrit est rendu ; champ vide au dialogue suivant', async () => {
+describe('P42-05 — « Passer outre » offre un motif, jamais exigé par l’écran', () => {
+  it('motif facultatif : bouton actif sans motif ; le motif écrit est rendu ; champ vide au dialogue suivant', async () => {
     monter()
     let p
     await act(async () => { p = demanderPasseOutre('Ce chantier avance une étape à la fois.') })
     const valider = await screen.findByRole('button', { name: 'Passer outre' })
-    expect(valider).toBeDisabled()
-    await userEvent.type(screen.getByRole('textbox', { name: /Motif/ }), '   ')
-    expect(valider).toBeDisabled()
-    await userEvent.type(screen.getByRole('textbox', { name: /Motif/ }), 'Pose en avance ')
     expect(valider).toBeEnabled()
+    expect(screen.getByRole('textbox', { name: 'Motif (facultatif)' })).not.toBeRequired()
+    await userEvent.type(screen.getByRole('textbox', { name: /Motif/ }), ' Pose en avance ')
     await userEvent.click(valider)
     expect(await p).toBe('Pose en avance')
+
+    await act(async () => { p = demanderPasseOutre('Ce document est figé.') })
+    await userEvent.type(await screen.findByRole('textbox', { name: /Motif/ }), '   ')
+    await userEvent.click(screen.getByRole('button', { name: 'Passer outre' }))
+    expect(await p).toBe(true)
 
     await act(async () => { p = demanderPasseOutre('Ce document est figé.') })
     expect(await screen.findByRole('textbox', { name: /Motif/ })).toHaveValue('')
@@ -79,6 +82,20 @@ describe('P42-05 — « Passer outre » se motive', () => {
     expect((await p).data).toEqual({ ok: true })
     expect(recues.at(-1)).toEqual({ marque: 'directeur', corps: { statut: 'installe', motif_passe_outre: 'Chantier posé en avance' } })
     expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('motif laissé vide : le geste repart ; si le serveur le réclame, sa phrase est posée et là le motif est exigé', async () => {
+    monter()
+    const { recues, adapter, sansMotif } = servir()
+    const p = api.patch('/installations/chantiers/7/', { statut: 'installe' }, { adapter })
+    await userEvent.click(await screen.findByRole('button', { name: 'Passer outre' }))
+    await waitFor(() => expect(screen.getByRole('alertdialog')).toHaveTextContent(sansMotif.detail))
+    expect(recues.at(-1)).toEqual({ marque: 'directeur', corps: { statut: 'installe' } })
+    expect(screen.getByRole('button', { name: 'Passer outre' })).toBeDisabled()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Motif (obligatoire)' }), 'Rattrapage')
+    await userEvent.click(screen.getByRole('button', { name: 'Passer outre' }))
+    expect((await p).data).toEqual({ ok: true })
+    expect(recues).toHaveLength(3)
   })
 
   it('le serveur demande un motif jamais écrit : le dialogue s’ouvre avec sa phrase ; Annuler laisse le refus', async () => {
