@@ -1,4 +1,4 @@
-PRÊT À JUGER 34e300b03a
+PAS PRÊT : `origin/main` f0d34ca399 vient d'être fusionné (tête e56056ad11) ; le contrôle complet de cette tête tourne, résultat à suivre. Le code jugé « prêt » avant la fusion était 34e300b03a.
 
 # Cloud 4 — rapport de fin de tour (`lot69/cloud4b-suite`)
 
