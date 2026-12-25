@@ -1236,7 +1236,9 @@ function SignatureDuDernierJour(props) {
   return (
     <div className="flex flex-col items-start gap-3 py-2">
       <p>Le client signe le dernier jour.</p>
-      <Button variant="outline" onClick={() => setQuandMeme(true)}>Faire signer aujourd&apos;hui quand même</Button>
+      {ecritureOuverte(props.intervention, 'signer_client') && (
+        <Button variant="outline" onClick={() => setQuandMeme(true)}>Faire signer aujourd&apos;hui quand même</Button>
+      )}
     </div>
   )
 }
@@ -1453,6 +1455,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const cl = affiche.checklist
   const cochable = ecritureOuverte(stop, 'chantier_cocher_checklist')
   const ajoutOuvert = ecritureOuverte(stop, 'ajouter_photo')
+  const dicteeOuverte = ecritureOuverte(stop, 'ajouter_memo')
   const se = affiche.series
   const valeurs = [
     [arrivee, stop.arrivee_gps_lat != null
@@ -1568,7 +1571,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
             pas « panneaux » : le total compte aussi les onduleurs. */}
         <span><small>Numéros de série</small>
           <span><b>{se?.faits ?? 0}</b> / {se?.total != null ? `${se.total} appareils` : 'à renseigner'}</span></span>
-        <button type="button" onClick={() => setVolet('serials')}><ScanBarcode aria-hidden="true" /> Scanner</button>
+        {ecritureOuverte(stop, 'ajouter_serial')
+          && <button type="button" onClick={() => setVolet('serials')}><ScanBarcode aria-hidden="true" /> Scanner</button>}
       </div>
     </>
   )
@@ -1648,16 +1652,16 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {/* lot 2 (ACHT1407, écart C) — la phrase de la maquette ; la note vocale
             ne part qu'avec le réseau (pas de file, VX105) : hors ligne, le micro
             se ferme et le pied le dit, au lieu de promettre puis de refuser. */}
-        <p id="ch-toit-pied"><Smartphone aria-hidden="true" /><span>{motifPhoto ?? (online || journeeFinie
+        <p id="ch-toit-pied"><Smartphone aria-hidden="true" /><span>{motifPhoto ?? (online || journeeFinie || !dicteeOuverte
           ? 'Tout est gardé sur le téléphone, même sans réseau.'
           : 'Tout est gardé. La dictée demande le réseau.')}</span></p>
-        {motifPhoto && !online && <p id="ch-toit-micro"><span>La dictée demande le réseau.</span></p>}
+        {motifPhoto && !online && dicteeOuverte && <p id="ch-toit-micro"><span>La dictée demande le réseau.</span></p>}
         {journeeFinie ? (
           <div><Link to={`/ma-journee/fin-de-journee/${id}`} className="ch-toit__bilan">Voir le bilan du jour</Link></div>
-        ) : (<div>
-          <button type="button" className="ch-toit__micro" disabled={!online} aria-describedby={online ? undefined : motifPhoto ? 'ch-toit-micro' : 'ch-toit-pied'}
+        ) : (ajoutOuvert || dicteeOuverte) && (<div>
+          {dicteeOuverte && <button type="button" className="ch-toit__micro" disabled={!online} aria-describedby={online ? undefined : motifPhoto ? 'ch-toit-micro' : 'ch-toit-pied'}
             aria-label={online ? 'Note vocale' : 'Note vocale, au retour du réseau'} onClick={() => setVolet('memos')}>
-            <Mic aria-hidden="true" /></button>
+            <Mic aria-hidden="true" /></button>}
           {ajoutOuvert && <button type="button" className="ch-toit__or" disabled={enLecture || !!motifPhoto}
             aria-describedby={motifPhoto ? 'ch-toit-pied' : undefined} onClick={() => prendre(suivante)}>
             <Camera aria-hidden="true" /> Prendre la photo suivante</button>}

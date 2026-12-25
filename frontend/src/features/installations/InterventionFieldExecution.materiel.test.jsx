@@ -561,6 +561,31 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.queryByText(/Photo possible/)).not.toBeInTheDocument()
   })
 
+  it.each(PRESENT_OU_NON)('« Scanner » et la note vocale %s : chacun suit sa clé, le compte des séries reste lu', async (_cas, valeur, n) => {
+    for (const [cle, bouton, autre] of [['ajouter_serial', 'Scanner', 'Note vocale'], ['ajouter_memo', 'Note vocale', 'Scanner']]) {
+      const { container, unmount } = render(<MemoryRouter><SurLeToit intervention={arretServi(cle, valeur)} /></MemoryRouter>)
+      await screen.findByText('3 sur 3')
+      expect(screen.queryAllByRole('button', { name: bouton })).toHaveLength(n)
+      expect(screen.getByRole('button', { name: autre })).toBeInTheDocument()
+      expect(container.querySelector('[data-compteur="series"]')).toHaveTextContent('148 / 216 appareils')
+      unmount()
+    }
+  })
+
+  it.each(PRESENT_OU_NON)('hors ligne, note vocale %s : « La dictée demande le réseau » ne se dit qu’avec le micro', async (_cas, valeur, n) => {
+    file.etat = { online: false }
+    render(<MemoryRouter><SurLeToit intervention={arretServi('ajouter_memo', valeur)} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(screen.queryAllByText(/La dictée demande le réseau/)).toHaveLength(n)
+  })
+
+  it.each(PRESENT_OU_NON)('signature du client %s, avant le dernier jour : la règle se lit, le passage outre suit la clé', async (_cas, valeur, n) => {
+    const stop = { ...arretServi('signer_client', valeur), jour_chantier: { n: 2, total: 4 }, signe_le: null }
+    render(<MemoryRouter initialEntries={['/ma-journee/sur-le-toit/31?detail=signature']}><SurLeToit intervention={stop} /></MemoryRouter>)
+    expect(await screen.findByText('Le client signe le dernier jour.')).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: "Faire signer aujourd'hui quand même" })).toHaveLength(n)
+  })
+
   it('verdict tour 1 — le Retour du téléphone depuis le détail ramène à « Sur le toit », pas à Ma journée', async () => {
     const Retour = () => { const n = useNavigate(); return <button type="button" onClick={() => n(-1)}>Retour du téléphone</button> }
     render(<MemoryRouter initialEntries={['/ma-journee', '/ma-journee/sur-le-toit/31']} initialIndex={1}>
