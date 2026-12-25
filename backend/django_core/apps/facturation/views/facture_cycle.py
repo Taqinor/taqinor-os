@@ -83,7 +83,10 @@ class FactureCycleActionsMixin:
                 exiger_lignes=True)
         except EmissionRefusee as exc:
             vide = not (facture.lignes.exists() or facture.libelle)
-            return Response({'detail': exc.motif}, status=(
+            corps = {'detail': exc.motif}
+            if exc.code:
+                corps['code'] = exc.code
+            return Response(corps, status=(
                 status.HTTP_409_CONFLICT if vide or exc.etat
                 else status.HTTP_400_BAD_REQUEST))
         except CreditHoldError as exc:

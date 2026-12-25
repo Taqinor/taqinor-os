@@ -257,6 +257,77 @@ class PasseOutreRemettreBrouillonTests(TestCase):
         self.assertEqual(self.facture.statut, 'payee')
         self.assertFalse(self._journal().exists())
 
+    def _baisser(self, ttc):
+        """L'équipe corrige le brouillon : son total descend à ``ttc``."""
+        self.facture.refresh_from_db()
+        self.facture.montant_ht = ttc / Decimal('1.2')
+        self.facture.montant_tva = ttc / Decimal('6')
+        self.facture.montant_ttc = ttc
+        self.facture.save(update_fields=['montant_ht', 'montant_tva', 'montant_ttc'])
+
+    def test_reemission_sous_le_paye_refusee(self):
+        """APOD63 — payée 50 000, ramenée à 30 000 : « Émettre » dit les deux
+        montants et n'écrit rien."""
+        from apps.ventes.models import Paiement
+        reference = self.facture.reference
+        self.assertEqual(
+            self._remettre(self.directeur, **ENTETE).status_code, 200)
+        self._baisser(Decimal('30000'))
+        r = self._api(self.responsable).post(
+            f'/api/django/ventes/factures/{self.facture.id}/emettre/',
+            {}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(set(r.data), {'detail', 'code'})
+        self.assertEqual(r.data['code'], 'total_sous_le_paye')
+        self.assertEqual(
+            r.data['detail'].replace('\xa0', ' '),
+            'déjà payé 50 000,00 MAD, nouveau total 30 000,00 MAD : remontez '
+            "le total ou rendez le trop-perçu avant d'émettre")
+        self.facture.refresh_from_db()
+        self.assertEqual(self.facture.statut, 'brouillon')
+        self.assertEqual(self.facture.reference, reference)
+        # Aucune avance créée : le seul paiement est celui d'origine.
+        self.assertEqual(
+            list(Paiement.objects.filter(company=self.company)
+                 .values_list('pk', 'facture_id', 'montant')),
+            [(self.paiement.pk, self.facture.pk, Decimal('50000'))])
+
+
+class RefusTotalSousLePayeTests(SimpleTestCase):
+    """APOD63 — le prédicat seul, sans base."""
+
+    def _refus(self, reference='FAC-202612-0001', statut='brouillon', **termes):
+        from apps.facturation.reemission import refus_total_sous_le_paye
+        d = dict.fromkeys(('facture', 'notes_debit', 'paye', 'retenues',
+                           'avoirs', 'abandons'), Decimal('0'))
+        d.update({cle: Decimal(v) for cle, v in termes.items()})
+        with mock.patch('apps.facturation.models.decomposition_du',
+                        return_value=d):
+            motif = refus_total_sous_le_paye(
+                mock.Mock(reference=reference, statut=statut))
+        return motif and motif.replace('\xa0', ' ')
+
+    def test_dit_les_deux_montants(self):
+        self.assertEqual(
+            self._refus(facture='6000', paye='10000'),
+            'déjà payé 10 000,00 MAD, nouveau total 6 000,00 MAD : remontez '
+            "le total ou rendez le trop-perçu avant d'émettre")
+
+    def test_retenue_et_note_de_debit_comptent(self):
+        motif = self._refus(facture='6000', notes_debit='500', paye='6000',
+                            retenues='1000')
+        self.assertIn('déjà payé ou déduit 7 000,00 MAD', motif)
+        self.assertIn('nouveau total 6 500,00 MAD', motif)
+
+    def test_laisse_passer(self):
+        self.assertIsNone(self._refus(facture='10000', paye='10000'))
+        self.assertIsNone(self._refus(facture='9999.99', paye='10000'))
+        self.assertIsNone(self._refus(facture='10000', notes_debit='500',
+                                      paye='10500'))
+        self.assertIsNone(self._refus(reference='BROUILLON-7', facture='1',
+                                      paye='10000'))
+        self.assertIsNone(self._refus(statut='emise', facture='1', paye='2'))
+
 
 class ProfilLuSansCreationTests(TestCase):
     """Profil société — les actions facture qui ne font que LIRE le profil
