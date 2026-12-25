@@ -3,7 +3,7 @@
    Cibles ≥ 48 px, action principale 56 px, texte ≥ 13 px, texte terrain en
    --ch-texte-1 / --ch-texte-2 (≥ 7:1). Aucun z-index. */
 .chantiers-v2.ch-fin {
-  display: flex; flex-direction: column; gap: 8px; min-height: 100dvh;
+  display: flex; flex-direction: column; gap: 8px; height: 100dvh;
   /* fid-tel-2 — toute la largeur (390 px) : dans un parent flex, « margin: auto »
      rétrécissait le cadre à son contenu (354 px). */
   width: 100%; box-sizing: border-box; max-width: 42rem; margin: 0 auto; padding: 10px 12px 0;
@@ -29,7 +29,12 @@
 /* Tour 9 (T9-FIN-2) — un message passager se pose sous l'en-tête, jamais sur le nom du chantier. */
 body:has(.ch-fin) [data-sonner-toaster][data-y-position='top'] { top: 74px; }
 
-.chantiers-v2 .ch-fin__corps { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; padding: 4px 4px 0; }
+.chantiers-v2 .ch-fin__corps {
+  /* Le corps défile entre l'en-tête et le bas : le bandeau d'envoi et le pied ne recouvrent aucune carte. */
+  display: flex; flex: 1 1 0; min-height: 120px; overflow-y: auto; flex-direction: column; gap: 8px;
+  margin: 0 -12px; padding: 4px 16px 0;
+}
+.chantiers-v2 .ch-fin__corps > * { flex: none; }
 .chantiers-v2 .ch-fin__carte {
   display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 12px;
   border-radius: var(--ch-rayon-panneau); background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
@@ -56,9 +61,10 @@ body:has(.ch-fin) [data-sonner-toaster][data-y-position='top'] { top: 74px; }
 .chantiers-v2 .ch-fin__ligne[data-fait] svg { color: var(--ch-ok); }
 
 /* lot 3 (ACHT1517) — la photo « chantier nettoyé » se prend sur la ligne, qui
-   garde les 26 px des autres ; l'appui est étendu à 44 px par le ::before. */
+   garde les 26 px des autres ; l'appui est étendu à 44 px par le ::before (l'ERP
+   pose `min-height: 44px` sur tout bouton au toucher : la ligne en grandissait de 18 px). */
 .chantiers-v2 .ch-fin__photo-nettoye {
-  position: relative; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0;
+  position: relative; display: inline-flex; align-items: center; gap: 4px; height: 20px; min-height: 0; padding: 0;
   vertical-align: top; color: var(--ch-texte-1); font-size: 14px; line-height: 20px; font-weight: 600;
   text-decoration: underline; text-underline-offset: 3px;
 }
@@ -160,7 +166,7 @@ body:has(.ch-fin) [data-sonner-toaster][data-y-position='top'] { top: 74px; }
 .chantiers-v2 .ch-fin__echo { font-size: 15px; line-height: 22px; color: var(--ch-texte-1); overflow-wrap: anywhere; }
 
 .chantiers-v2 .ch-fin__etat {
-  display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 14px;
+  display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 14px;
   border-radius: var(--ch-rayon-tuile); font-size: 14px; color: var(--ch-texte-1);
   background: var(--ch-surface); border: 1px solid var(--ch-filet);
 }
@@ -181,9 +187,8 @@ body:has(.ch-fin) [data-sonner-toaster][data-y-position='top'] { top: 74px; }
   color: var(--ch-texte-1); background: var(--ch-surface); border: 2px solid var(--ch-refus);
 }
 
-/* L'unique bouton or, collé au bas de l'écran (zone du pouce). */
-.chantiers-v2 .ch-fin__bas { position: sticky; bottom: 0; margin-top: auto; }
-/* Fond plein : ce qui défile dessous ne se lit pas entre le bandeau et le pied. */
+/* L'unique bouton or, en bas de l'écran (zone du pouce) : posé SOUS le corps qui défile, jamais par-dessus. */
+.chantiers-v2 .ch-fin__bas { flex: none; }
 .chantiers-v2 .ch-fin__messages { display: flex; flex-direction: column; gap: 8px; margin: 0 -12px; padding: 0 16px 14px; background: var(--ch-fond); }
 .chantiers-v2 .ch-fin__pied {
   margin: 0 -12px; padding: 12px 16px 14px;

@@ -536,7 +536,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const duree = b.duree_sur_site_min ?? (ecoule > 0 ? ecoule : null)
   // La dérivation du statut compare AVANT/APRÈS : l'essai repart d'un arrêt sans retour.
   const avantRetour = { ...stop, retour_depot_le: null }
-  // Le bas collé peut couvrir la fin de la carte : quand un refus ou le mot vient d'apparaître, la page se dégage.
+  // Le bas grandit avec un refus : quand il vient d'apparaître, le corps défile pour garder le mot en vue.
   const carteMot = useRef(null)
   const bas = useRef(null)
   const aDegager = !!(refus || refusMot || motGarde || (fini && motConnu))
@@ -545,7 +545,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     const degager = () => {
       if (!carteMot.current || !bas.current) return
       const couvert = carteMot.current.getBoundingClientRect().bottom - bas.current.getBoundingClientRect().top
-      if (couvert > 0) window.scrollBy?.({ top: couvert + 8 })
+      if (couvert > 0) carteMot.current.parentElement.scrollBy?.({ top: couvert + 8 })
     }
     // Le bandeau et le mot changent de hauteur après coup (file relue, réponse reçue).
     const suivi = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(degager)

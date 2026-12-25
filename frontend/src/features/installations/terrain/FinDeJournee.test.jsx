@@ -487,7 +487,7 @@ describe('FinDeJournee (ACHT1361)', () => {
       const regle = await feuille()
       const bouton = regle('.chantiers-v2 .ch-fin__photo-nettoye')
       expect(bouton).toMatch(/height: 20px/)
-      expect(bouton).not.toMatch(/min-height/)
+      expect(bouton).toMatch(/min-height: 0;/)
       expect(regle('.chantiers-v2 .ch-fin__photo-nettoye::before')).toMatch(/inset: -12px -4px/)
     })
 
@@ -1155,10 +1155,29 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       expect(css).toContain(".ch-fin__dictee-libelle[data-ecoute='oui'] { display: none; }")
     })
 
+    it('photo du nettoyage pas prise : la ligne garde 26 px au toucher, l’appui de 44 px déborde sans la grandir', () => {
+      const css = readFileSync('src/styles/chantiers/69-fin-de-journee.css', 'utf8')
+      const regle = (nom) => css.split(`.chantiers-v2 ${nom} {`)[1].split('}')[0]
+      expect(regle('.ch-fin__photo-nettoye')).toMatch(/[^-]height: 20px; min-height: 0;/) // l'ERP pose 44 px sur tout bouton au toucher
+      expect(regle('.ch-fin__photo-nettoye::before')).toContain('inset: -12px -4px')
+      expect(regle('.ch-fin__ligne')).toContain('min-height: 26px')
+    })
+
+    it('le bandeau d’envoi ne recouvre jamais une carte : le corps défile entre l’en-tête et lui', () => {
+      const css = readFileSync('src/styles/chantiers/69-fin-de-journee.css', 'utf8')
+      expect(css).toMatch(/\.chantiers-v2\.ch-fin \{[^}]*[^-]height: 100dvh;/)
+      expect(css).not.toContain('sticky') // un bas collé passerait sur les cartes d'un écran très court
+      expect(css).toMatch(/\.ch-fin__corps \{[^}]*flex: 1 1 0; min-height: 120px; overflow-y: auto;/)
+      ouvrir()
+      const corps = document.querySelector('.ch-fin__corps')
+      expect(corps).toContainElement(screen.getByRole('region', { name: 'Un mot pour demain' }))
+      expect(corps).not.toContainElement(document.querySelector('.ch-fin__etat'))
+    })
+
     it('la feuille : titre à x 70, corps à y 78, phrase du pied centrée sur 36 px', () => {
       const css = readFileSync('src/styles/chantiers/69-fin-de-journee.css', 'utf8')
       expect(css).toMatch(/\.ch-fin__entete \{\s*display: flex; align-items: center; gap: 6px/)
-      expect(css).toMatch(/\.ch-fin__corps \{[^}]*padding: 4px 4px 0;/)
+      expect(css).toMatch(/\.ch-fin__corps \{[^}]*margin: 0 -12px; padding: 4px 16px 0;/)
       expect(css).toMatch(/\.ch-fin__aide \{\s*display: flex; align-items: center; justify-content: center; min-height: 36px;/)
     })
   })
