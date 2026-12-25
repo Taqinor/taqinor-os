@@ -137,8 +137,8 @@ def contenu_fige(acte, langue='fr'):
     if 'reserves_ecrites' in fige:
         ouvertes = reserves_imprimees(fige.get('reserves_chantier') or [], langue)
         ecrites = ecrites_relues(fige['reserves_ecrites'], ouvertes, langue)
-        sortie.update(reserves_chantier=ouvertes, reserves_ecrites=ecrites,
-                      reserves=ouvertes + ecrites)
+        sortie = {**fige, 'reserves_chantier': ouvertes,
+                  'reserves_ecrites': ecrites, 'reserves': ouvertes + ecrites}
     else:  # figé avant que l'acte ne distingue les lignes écrites à la main
         for cle in ('reserves', 'reserves_chantier'):
             if fige.get(cle):

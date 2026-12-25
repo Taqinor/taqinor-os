@@ -30,6 +30,7 @@ export const updateInstallation = createAsyncThunk(
   // `config` (facultatif) : réglages de la requête, pour l'écran qui dit lui-même le refus.
   async ({ id, data, config }, { rejectWithValue }) => {
     try {
+      // parametres-requete: (aucun — `config` est la config axios : toast coupé ; jamais des paramètres de requête)
       const res = await (config ? installationsApi.updateInstallation(id, data, config) : installationsApi.updateInstallation(id, data))
       return res.data
     } catch (err) {

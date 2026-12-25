@@ -657,12 +657,12 @@ class AutresLecteursTests(_Socle, TestCase):
             return piece.pk
         reservee, sienne = photo(TEXTE, self.resp), photo(TEXTE, self.tech)
         libre = self._piece('sol.jpg', 'image/jpeg').pk
-        son = self._memo_sonore('Goulotte à refixer.', self.resp).audio_id
+        # Un son n'est jamais dans la galerie (P410-03) : aucun verdict à servir.
+        self._memo_sonore('Goulotte à refixer.', self.resp)
         self._verdicts(self.tech, 'supprimer-photo', 'photo',
-                       {reservee: 403, sienne: 204, libre: 204, son: 204})
-        # Le bureau : la photo réservée et le son d'un mémo réservé.
-        son = self._memo_sonore(TEXTE, self.resp).audio_id
-        self._verdicts(self.resp, 'supprimer-photo', 'photo', {reservee: 204, son: 204})
+                       {reservee: 403, sienne: 204, libre: 204})
+        # Le bureau : la photo réservée se supprime aussi.
+        self._verdicts(self.resp, 'supprimer-photo', 'photo', {reservee: 204})
         # Lecture seule : la photo se voit, la corbeille non.
         libre = self._piece('mur.jpg', 'image/jpeg').pk
         self._verdicts(self._lecture_seule(), 'supprimer-photo', 'photo', {libre: 403})

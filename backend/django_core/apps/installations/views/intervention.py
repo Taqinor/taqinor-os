@@ -1857,7 +1857,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         return Response(ReverificationMesureSerializer(qs, many=True).data)
 
     @oa.extend_schema(
-        request=oa.body('ModifierReserveInterventionRequete', reserve=oa.i(True), description=oa.s(), assignee=oa.i(null=True)),
+        request=oa.body(
+            'ModifierReserveInterventionRequete',
+            reserve=oa.i(True), description=oa.s(), assignee=oa.i(null=True)),
         responses=ReserveSerializer,
     )
     @action(detail=True, methods=['post'], url_path='modifier-reserve',

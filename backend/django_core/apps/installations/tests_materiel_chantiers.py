@@ -1350,8 +1350,7 @@ class SansBaseTests(SimpleTestCase):
                 {'cle': 'dossier_82_21', 'ok': ok, 'valeur': valeur}]}})
         debut = 'Dossier réseau (loi 82-21) '
         self.assertEqual(
-            [phrase(v) for v in ('à renseigner', 'Dossier requis non approuvé (À déposer).',
-                                 'Dossier requis non approuvé (Déposé).',
-                                 'Dossier requis non approuvé (Dossier refusé.).', None)],
-            [debut + s for s in ('à renseigner', 'à déposer', 'non approuvé', 'refusé', 'non approuvé')])
+            [phrase(v) for v in ('à renseigner', 'à déposer', 'déposé, pas encore approuvé', 'refusé', None)],
+            [debut + s for s in ('à renseigner', 'à déposer', 'déposé, pas encore approuvé',
+                                 'refusé', 'non approuvé')])
         self.assertIsNone(phrase('Non concerné', ok=True))
