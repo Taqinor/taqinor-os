@@ -430,10 +430,11 @@ function ClientInfoPanel({ intervention }) {
   return (
     <div className="flex flex-col gap-1.5 rounded border border-border bg-muted/40 p-2 text-[12.5px]">
       <span className="font-medium">Infos client</span>
-      {/* Garantie du matériel principal. */}
-      <div className="flex items-center gap-1.5">
-        <ShieldCheck className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        {mainEq ? (
+      {/* Garantie du matériel principal. Liste vide : rien n'est dit, le serveur ne sert ni compte
+          ni motif (comme `tickets_sav`) qui distingue « aucun » de « réservé ». */}
+      {mainEq && (
+        <div className="flex items-center gap-1.5">
+          <ShieldCheck className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="flex flex-wrap items-center gap-1">
             <span className="text-muted-foreground">{mainEq.designation || mainEq.produit_nom || 'Matériel'} :</span>
             <span style={{ color: garantieColor(mainEq) }} className="font-medium">
@@ -443,10 +444,8 @@ function ClientInfoPanel({ intervention }) {
               <span className="text-muted-foreground">+ {equipements.length - 1} autre(s)</span>
             )}
           </span>
-        ) : (
-          <span className="text-muted-foreground">Aucun équipement enregistré.</span>
-        )}
-      </div>
+        </div>
+      )}
       {/* Dernier ticket SAV ouvert. */}
       <div className="flex items-center gap-1.5">
         <Wrench className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />

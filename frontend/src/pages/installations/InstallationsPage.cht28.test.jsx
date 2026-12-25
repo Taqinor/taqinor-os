@@ -867,6 +867,24 @@ describe('InstallationsPage (CHT28)', () => {
     await waitFor(() => expect(container.querySelector('.kb-recul-msg')).toHaveTextContent(`Villa Motif reste à l’étape « Signé » : ${refus.detail}`))
   })
 
+  // Même règle au sélecteur de la vue Kanban : « Annuler » du passe-outre ne redit rien, un motif réclamé se dit.
+  it.each([['exemple', null], ['saut_motive', 'exemple_409_sans_motif']])('sélecteur du Kanban, Directeur : refus %s', async (cle, variante) => {
+    localStorage.setItem('taqinor.chantiers.view', 'kanban')
+    const bloc = documentContrat('installations', 'chantier_changer_statut')[cle]
+    const refus = variante ? bloc[variante] : bloc
+    const erreur = vi.spyOn(toast, 'error')
+    const inst = { id: 79, reference: 'CH-79', client_nom: 'Villa Saut', statut: 'signe' }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    mocks.updateInstallation.mockRejectedValue({ response: { status: 409, data: refus } })
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] })
+    const select = (await screen.findAllByLabelText(/Changer le statut du chantier CH-79/))[0]
+    await act(async () => { fireEvent.change(select, { target: { value: 'en_cours' } }) })
+    expect(mocks.updateInstallation).toHaveBeenCalledWith(79, { statut: 'en_cours' })
+    if (variante) expect(erreur).toHaveBeenCalledWith(refus.detail)
+    else expect(erreur).not.toHaveBeenCalled()
+    erreur.mockRestore()
+  })
+
   // Tour 4 (C4-10) — entre l'écriture et la relecture : la carte dit qu'elle se met à jour, garde
   // ses autres clés, et les totaux suivent la première synthèse reçue.
   it.each([['relue', true], ['relecture en panne', false]])('après un glisser réussi (%s) : jamais de carte sans état', async (_, reussie) => {

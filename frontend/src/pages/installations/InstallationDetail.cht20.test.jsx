@@ -170,6 +170,19 @@ describe('InstallationDetail — ACHT1447 : lectures SAV conditionnées au droit
     await waitFor(() => expect(mocks.getContrats).toHaveBeenCalled())
   })
 
+  it('équipements : « Aucun » seulement au compte qui peut les lire, sinon le droit manquant est dit', async () => {
+    const compte = (permissions) => ({ role: 'responsable', role_nom: 'Technicien', permissions })
+    const ouvrir = async () => userEvent.setup().click(await screen.findByRole('tab', { name: /Matériel/ }))
+    const { unmount } = renderInstallationDetail(CHANTIER, compte(['installation_gerer']))
+    await ouvrir()
+    expect(await screen.findByText('Équipements : votre compte n’a pas le droit de les voir.')).toBeInTheDocument()
+    expect(screen.queryByText('Aucun équipement enregistré sur ce chantier.')).toBeNull()
+    unmount()
+    renderInstallationDetail(CHANTIER, compte(['installation_gerer', 'equipement_voir']))
+    await ouvrir()
+    expect(await screen.findByText('Aucun équipement enregistré sur ce chantier.')).toBeInTheDocument()
+  })
+
   // P47-05 — « Aucun ticket » ne se dit que si le serveur a compté zéro.
   const AUCUN = 'Aucun ticket SAV sur ce chantier.'
   const ADMIN_VENTES = { role: 'responsable', role_nom: 'Admin Ventes', permissions: ['installation_gerer'] }

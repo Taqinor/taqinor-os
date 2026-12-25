@@ -197,6 +197,20 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     expect(api.updateIntervention.mock.calls).toEqual([[304, { date_prevue: '2026-12-28' }, { suppressErrorToast: true }]])
   })
 
+  it('F-10 · « Garder » nomme le technicien qui tient déjà la pose ; deux techniciens : aucun nom avancé', async () => {
+    deuxJours()
+    const { unmount } = renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    expect(await screen.findByRole('option', { name: 'Garder Youssef (technicien actuel)' })).toBeInTheDocument()
+    unmount()
+    const [jeudi, mercredi] = (await api.getInterventions()).data
+    api.getInterventions.mockResolvedValue({ data: [{ ...jeudi, technicien: PROPOSE, technicien_nom: 'Karim' }, mercredi] })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    await screen.findByLabelText('Premier jour de la pose')
+    expect(screen.getByRole('option', { name: 'Garder le technicien actuel' })).toBeInTheDocument()
+  })
+
   it('tour 4 (M5) · un jour refusé en route : ce qui a bougé et ce qui n’a pas suivi sont dits', async () => {
     const dit = vi.spyOn(toast, 'success').mockImplementation(() => {})
     deuxJours()

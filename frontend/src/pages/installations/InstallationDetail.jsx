@@ -1578,7 +1578,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 </>
               )}
               </ChampsDeLaFiche>
-              <Hint>Joignez les pièces du dossier dans « Photos &amp; fichiers » ci-dessous.</Hint>
+              <Hint>Joignez les pièces du dossier dans l’onglet « Photos ».</Hint>
             </Section>
             </TabsContent>
 
@@ -1701,7 +1701,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 </div>
               )}
               {equipements.length === 0 ? (
-                <Hint>Aucun équipement enregistré sur ce chantier.</Hint>
+                <Hint>{voitEquipements ? 'Aucun équipement enregistré sur ce chantier.' : 'Équipements : votre compte n’a pas le droit de les voir.'}</Hint>
               ) : (
                 <MiniTable head={['Produit', 'N° série', 'Posé le', 'Statut', 'Garantie', '']}>
                   {equipements.map((eq) => {

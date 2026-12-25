@@ -24,9 +24,11 @@ const DEFAULTS = {
 export function ConfirmProvider({ children }) {
   const [open, setOpen] = useState(false)
   const [opts, setOpts] = useState(DEFAULTS)
-  // `motif: true` : champ obligatoire, la promesse rend alors `{motif}`.
+  // `motif: true` : champ obligatoire ; `motif: 'facultatif'` : proposé, peut rester vide.
+  // Dans les deux cas la promesse rend `{motif}`.
   const [motif, setMotif] = useState('')
   const idMotif = useId()
+  const motifExige = opts.motif === true
   // Conserve le resolver de la promesse en cours entre deux rendus.
   const resolverRef = useRef(null)
 
@@ -59,7 +61,7 @@ export function ConfirmProvider({ children }) {
   // CE dialogue : un refus de gel marqué par le serveur y est relu, puis la
   // requête est rejouée (`api/axios.js`, `lib/passeOutre.js`).
   useEffect(
-    () => brancherDemandePasseOutre((message, effet) => confirm(texteDuDialogue(message, effet))),
+    () => brancherDemandePasseOutre((message, effet, exige) => confirm(texteDuDialogue(message, effet, exige))),
     [confirm],
   )
   // P95-04 — « Réviser » un devis accepté pose sa question par CE dialogue (`lib/demandeConfirmation.js`).
@@ -78,8 +80,8 @@ export function ConfirmProvider({ children }) {
           </AlertDialogHeader>
           {opts.motif && (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={idMotif}>Motif (obligatoire)</Label>
-              <Textarea id={idMotif} rows={2} required value={motif} onChange={(e) => setMotif(e.target.value)} />
+              <Label htmlFor={idMotif}>{motifExige ? 'Motif (obligatoire)' : 'Motif (facultatif)'}</Label>
+              <Textarea id={idMotif} rows={2} required={motifExige} value={motif} onChange={(e) => setMotif(e.target.value)} />
             </div>
           )}
           <AlertDialogFooter>
@@ -94,7 +96,7 @@ export function ConfirmProvider({ children }) {
             )}
             <AlertDialogAction
               variant={opts.destructive ? 'destructive' : 'default'}
-              disabled={Boolean(opts.motif) && !motif.trim()}
+              disabled={motifExige && !motif.trim()}
               onClick={() => settle(opts.motif ? { motif: motif.trim() } : true)}
             >
               {opts.confirmLabel}
