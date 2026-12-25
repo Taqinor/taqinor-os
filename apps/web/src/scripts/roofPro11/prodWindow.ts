@@ -29,6 +29,7 @@ import {
 } from '../../lib/productionWindow';
 import { PANEL_KWC, type PerKwcProduction, type ScaledProduction, type SpecificDateProfile } from '../../lib/productionEngine';
 import { facteurDerateAnnuel } from './optimizer'; // lot 10 — LE dérate de la carte de la pose
+import { ligneALecran } from './affichageErp';
 import { clipDcAcKwh, effectiveDcAcRatio, type ConfigFamily } from '../../lib/estimatorBrainV2';
 import { catalogueAvecModulesDuDocument, estRefus, kwcDuPan, lireModulesDisponibles, resoudreModuleDuPan } from './moduleSelect'; // demande croisée
 import { occupiedCount } from '../../lib/layoutVariability';
@@ -423,7 +424,9 @@ export function createProdWindow(ctx: Ctx, dom: ProdWindowDom, deps: ProdWindowD
     }
     const res = ctx.liveResult;
     if (!res) return null;
-    const w = res.winner;
+    // La ligne choisie de « Comparer les poses » est la pose dessinée : c'est son plan qu'on affine, pas celui du gagnant.
+    const l = ligneALecran(ctx);
+    const w = l ? { ...l, aspect: l.azimuthDeg - (l.family === 'eastwest' ? 90 : 180) } : res.winner;
     if (w.placedCount <= 0) return null;
     return {
       lat: centroid[1],

@@ -1677,6 +1677,20 @@ describe('suite pro-11 — la ligne choisie de « Comparer les poses » est la p
     attendreServi('retour à 195°');
   }, 120000);
 
+  it('C4 — « Affiner ma consommation » s’appuie sur la ligne dessinée, pas sur le gagnant', async () => {
+    const recus: Array<{ tiltDeg: number; family: string; panels: number }> = [];
+    await monter([9, 6], '12', bloc(5.76, PS), {
+      avantBoot: () => document.getElementById('rp9-prod-window')?.remove(),
+      productionAtelier: (c: { tiltDeg: number; family: string; panels: number }) => { recus.push({ tiltDeg: c.tiltDeg, family: c.family, panels: c.panels }); return { source: 'table', annualKwh: 1600, monthlyKwh: Array(12).fill(133), typicalDayByMonth: Array(12).fill(Array(24).fill(0.2)), dailyKwhByMonth: Array(12).fill(4.4) }; },
+    });
+    const eo = ligne((l) => l.fam === 'eastwest' && l.n === 12);
+    cliquer(eo.id); await flush();
+    expect(recus.at(-1)).toEqual({ tiltDeg: eo.incl, family: 'eastwest', panels: 12 });
+    const onze = ligne((l) => l.fam === 'south' && l.n === 11);
+    cliquer(onze.id); await flush();
+    expect(recus.at(-1)).toEqual({ tiltDeg: onze.incl, family: 'south', panels: 11 });
+  }, 120000);
+
   it('R5 — cinq allers-retours : les chiffres d’origine reviennent, le panneau Zones est repeint une fois par clic', async () => {
     const api = await monter([16, 16], '8', bloc(5.76, PS));
     const g = doc(api).geo;
