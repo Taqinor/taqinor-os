@@ -233,6 +233,10 @@ export function useApercuEtude(ctx) {
       dispatchSizing({ type: 'MOTEUR_A_REPONDU' })
     }
   }, [actionMoteur, recoMoteur, motifMoteurServeur]) // eslint-disable-line react-hooks/exhaustive-deps -- dispatchSizing : dispatch de useReducer (stable), reçu du ctx (D-ENF22)
+  // Un calcul repart après un moteur muet (saisie ou ligne changée) : l'attente se rouvre, sa réponse remplira.
+  useEffect(() => {
+    if (conceptionEcran.chargement) dispatchSizing({ type: 'MOTEUR_RELANCE' })
+  }, [conceptionEcran.chargement, conceptionEcran.cleCourante]) // eslint-disable-line react-hooks/exhaustive-deps -- dispatchSizing stable
   const etudeHoraireAnnuel = etudeHoraireDonnees?.etude?.annuel || null
   const etudeHoraireSourceServeur = !!etudeHoraireAnnuel
   const etudeHoraireAnnuelAvec = etudeHoraireDonneesPourAvec?.etude?.annuel || null
@@ -308,8 +312,8 @@ export function useApercuEtude(ctx) {
     ? (refusDesigne.message || 'Le moteur n’a pas pu calculer la conception.')
     : conceptionEcran.erreur
   const modeleServi = refusDesigne ? 'refus' : chiffres ? 'conception' : refusConception ? 'refus' : null
-  const roi = (modeleServi || conceptionEcran.chargement)
-    ? { modele: modeleServi, chargement: conceptionEcran.chargement, message: refusConception || null,
+  const roi = (modeleServi || conceptionEcran.chargement || !conceptionEcran.aJour)
+    ? { aJour: conceptionEcran.aJour, modele: modeleServi, chargement: conceptionEcran.chargement, message: refusConception || null,
         champ: refusDesigne?.champ || conceptionEcran.champErreur || null, reessayer: reessayerEtRouvrir(conceptionEcran, dispatchSizing),
         perimee: conceptionEcran.perimee, delai: conceptionEcran.delai, gardee: conceptionEcran.gardee,
         surApercu, surPose: surApercu && calepinagePose != null,

@@ -246,7 +246,7 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     const solder = async (geste) => { await act(async () => { geste(appels.at(-1)) }); await stable() }
     const retaper = async (v) => { await taper(document.getElementById('gen-hiver'), v); await stable() }
     const compose = vue.ventesApi.composerDevis
-    return { clic, solder, retaper, compose }
+    return { clic, solder, retaper, compose, appels, stable }
   }
   const rend = (sans, avec) => (a) => a.resolve(reponse(sans, avec))
   const echoue = (erreur) => (a) => a.reject(erreur)
@@ -338,6 +338,90 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     await taper(document.getElementById('gen-lead')?.parentElement?.querySelector('select'), String(LEAD_F.id))
     await clic(auto()) // pendant le calcul du lead F : le clic est retenu
     await solder(echoue(DELAI))
+    expect(compose).not.toHaveBeenCalled()
+    expect(texte()).toContain('rien n’a été rempli')
+  }, 90000)
+
+  const reel = async (v) => { await taper(document.getElementById('gen-realbill'), v) }
+  const appliquer = () => boutons().find((b) => /Appliquer cette taille/.test(b.textContent))
+  const prixDeLigne = async () => {
+    const champ = [...document.querySelectorAll('[data-line-key] input')].find((i) => Number(i.value) > 100)
+    await taper(champ, String(Number(champ.value) + 6000))
+  }
+
+  it.each([
+    ['« Facture réelle » tapée', () => reel('5000'), false],
+    ['prix d’une ligne modifié', prixDeLigne, true],
+  ])('C1 — calcul en panne puis %s : « Auto-remplir » compose la nouvelle étude, jamais l’ancienne taille', async (_nom, geste, avecLignes) => {
+    const { clic, solder, retaper, compose, appels, stable } = await ouvrir()
+    await solder(rend(6, 7))
+    if (avecLignes) { await clic(auto()); await solder(rend(6, 7)); compose.mockClear() }
+    await retaper('5000')
+    await solder(echoue({ response: { status: 504 } }))
+    await geste()
+    await attendreStable(document.body, act)
+    // Avec des lignes, l'aperçu est redemandé à leur composition : chaque appel reçoit sa réponse.
+    for (let i = 0; i < 3; i += 1) { await act(async () => { appels.forEach(rend(10, 12)) }); await stable() }
+    expect(panneaux()).toBe('10')
+    await clic(auto())
+    expect(compose).toHaveBeenCalledTimes(1)
+    expect(compose.mock.calls[0][0].kwc).toBe(7.1)
+    expect(compose.mock.calls[0][0].dimensionnement_avec.nb_panneaux).toBe(12)
+  }, 90000)
+
+  it('C1 — après un délai, un autre champ modifié puis « Auto-remplir » PENDANT le calcul : le clic attend l’étude', async () => {
+    const { clic, solder, retaper, compose } = await ouvrir()
+    await solder(rend(6, 7))
+    await retaper('5000')
+    await solder(echoue(DELAI))
+    await reel('5000')
+    await attendreStable(document.body, act)
+    await clic(auto())
+    expect(compose).not.toHaveBeenCalled()
+    expect(texte()).toContain('Dimensionnement en cours')
+    await solder(rend(10, 12))
+    expect(compose).toHaveBeenCalledTimes(1)
+    expect(compose.mock.calls[0][0].kwc).toBe(7.1)
+    expect(compose.mock.calls[0][0].dimensionnement_avec.nb_panneaux).toBe(12)
+  }, 90000)
+
+  it('C3 — sans panne, « Recalculer » et « Appliquer » PENDANT le calcul ne composent rien', async () => {
+    const { clic, solder, retaper, compose } = await ouvrir()
+    await solder(rend(6, 7))
+    await retaper('5000')
+    await clic(recalculer())
+    expect(compose).not.toHaveBeenCalled()
+    expect(texte()).toContain('Dimensionnement en cours de calcul')
+    await clic(appliquer())
+    expect(compose).not.toHaveBeenCalled()
+    expect(texte()).toContain('rien n’a été composé')
+    await solder(rend(10, 12))
+    expect(texte()).not.toContain('rien n’a été composé')
+    await clic(recalculer())
+    expect(compose).toHaveBeenCalledTimes(1)
+    expect(compose.mock.calls[0][0].dimensionnement_avec.nb_panneaux).toBe(12)
+  }, 90000)
+
+  it('C3 — changement de lead, « Recalculer » PENDANT le calcul : la taille du lead précédent ne compose pas', async () => {
+    const { clic, solder, compose } = await ouvrir()
+    await solder(rend(6, 7))
+    await taper(document.getElementById('gen-lead')?.parentElement?.querySelector('select'), String(LEAD_F.id))
+    await attendreStable(document.body, act)
+    await clic(recalculer())
+    await clic(appliquer() || recalculer())
+    expect(compose).not.toHaveBeenCalled()
+    await solder(rend(3, 4))
+    await clic(recalculer())
+    expect(compose).toHaveBeenCalledTimes(1)
+    expect(compose.mock.calls[0][0].dimensionnement_avec.nb_panneaux).toBe(4)
+  }, 90000)
+
+  it('C4 — le moteur REFUSE la facture retapée : « Auto-remplir » ne compose pas l’ancienne taille', async () => {
+    const { clic, solder, retaper, compose } = await ouvrir()
+    await solder(rend(6, 7))
+    await retaper('5000')
+    await solder((a) => a.resolve({ data: { ...BASE, etat: 'refus', refus: { message: 'Dossier refuse', champ: 'ville' }, valeurs: null, blocs: null } }))
+    await clic(auto())
     expect(compose).not.toHaveBeenCalled()
     expect(texte()).toContain('rien n’a été rempli')
   }, 90000)

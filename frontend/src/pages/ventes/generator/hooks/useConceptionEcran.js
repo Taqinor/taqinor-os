@@ -26,6 +26,13 @@ export const APERCU_INDISPONIBLE = 'Aperçu indisponible — Réessayer'
 /** L'état de l'aperçu demandé (saisie changée ou « Réessayer ») : l'échec précédent n'est plus celui de l'écran. */
 const enCours = (a) => ({ ...a, chargement: true, erreur: null, delai: false })
 
+/** Les entrées qui fixent la TAILLE dans un corps d'aperçu (lead, valeurs tapées, consommation) : une ligne ou
+ *  un prix modifié redemande l'aperçu sans périmer la taille. */
+const entreesDeTaille = (cle) => {
+  const [c] = [].concat(JSON.parse(cle))
+  return JSON.stringify([c.lead, c.entrees, c.imposes?.consommation ?? null])
+}
+
 const tape = (v) => (v === null || v === undefined ? '' : String(v).trim())
 
 /** Le corps de `POST conception/apercu/` pour ce que l'écran a TAPÉ, ou `null`
@@ -235,7 +242,7 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
         const [premier, second] = reponses.map((r) => (r?.data?.etat ? r.data : null))
         const donnees = premier && second ? reunirOptions(premier, second) : premier
         if (!ctrl.signal.aborted) {
-          setApercu((a) => ({ donnees, chargement: false, erreur: null, cle, porteur: leadId, luA: new Date(),
+          setApercu((a) => ({ donnees, chargement: false, erreur: null, cle, porteur: leadId, luA: new Date(), repondu: entreesDeTaille(cle),
             libre: cle === cleLibre ? { cle, donnees } : a.libre }))
         }
       } catch (err) {
@@ -267,6 +274,7 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
   const retard = echec && Boolean(apercu.delai)
   const refuse = echec && !retard
   return {
+    aJour: !cle || apercu.repondu === entreesDeTaille(cle),  // la dernière étude reçue répond aux entrées à l'écran
     conception: refuse ? null : (apercu.donnees ?? servie), servie, chargement: apercu.chargement,
     apercuServi: !refuse && Boolean(cle) && Boolean(apercu.donnees),
     perimee: retard && (apercu.donnees ?? servie) ? { heure: apercu.donnees ? apercu.luA : null } : null,

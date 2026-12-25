@@ -61,6 +61,32 @@ const MESSAGE_MOTEUR_MUET = 'Le serveur n’a pas rendu le dimensionnement à te
 const MESSAGE_ETUDE_EN_COURS = 'Dimensionnement en cours… le remplissage suivra dès qu’il est prêt.'
 const MESSAGE_LEAD_EN_COURS = 'Lead en cours de chargement — réessayez dans un instant.'
 const MESSAGE_LIGNE_PERIMEE = 'Pas à jour : cette ligne vient d’un ancien calcul, rien n’a été composé. « Réessayer » puis choisissez la taille.'
+const MESSAGE_LIGNE_EN_COURS = 'Dimensionnement en cours… rien n’a été composé : choisissez la taille quand il est prêt.'
+
+// On ne compose JAMAIS sur un calcul périmé sans le dire : `attente` retient le clic (calcul en cours), `muette`
+// le refuse (panne, refus, ou étude qui ne répond pas aux entrées à l'écran). Une taille saisie ou demandée passe.
+function gardeTaille({ modeInstallation, sizing, roi, chargement, kwp }) {
+  const residentiel = modeInstallation === 'residentiel'
+  const libre = residentiel && !toucheNbPanneauxPourComposition(sizing)
+  const perimee = libre && roi?.aJour === false
+  return {
+    attente: residentiel && (!!sizing?.attenteMoteur || (perimee && !!chargement)),
+    muette: perimee || (libre && !!sizing?.motifMoteur && (!!roi?.reessayer || kwp > 0)),
+  }
+}
+
+// « Appliquer cette taille » sur un tableau qui ne répond pas à l'écran : la phrase qui le dit, sinon `null`.
+function refusLigne(roi, chargement) {
+  if (roi?.aJour === false && chargement) return MESSAGE_LIGNE_EN_COURS
+  return roi?.gardee || roi?.aJour === false ? MESSAGE_LIGNE_PERIMEE : null
+}
+
+// La phrase du clic qui n'a rien rempli : la cause du serveur, sinon « pas à temps » ; lien s'il y a à rejouer.
+function phraseEchec(message, rejouer) {
+  const motif = message && message !== APERCU_INDISPONIBLE ? `${message.replace(/[\s.]+$/, '')} : ` : MESSAGE_MOTEUR_MUET
+  return createElement(Fragment, null, `${motif}rien n’a été rempli. `,
+    rejouer ? createElement('button', { type: 'button', className: 'underline', onClick: rejouer }, 'Réessayer') : null)
+}
 
 export function useCompositionEcran(ctx) {
   const {
@@ -180,12 +206,19 @@ export function useCompositionEcran(ctx) {
   // affiché est réécrit, à chaque nouvelle donnée, par ce que le clic dirait MAINTENANT — jamais « n'a pas pu chiffrer » à côté
   // d'une taille retenable, et un clic arrivé avant les données dit « Dimensionnement prêt — réessayez » (jamais effacé en silence).
   const issueRecalcul = issueRecalculDimensionnement({
-    modeInstallation, scenario, marcheCi, etudeHoraireDonnees: roi?.gardee ? null : etudeHoraireDonnees, etudeHoraireChargement, apercuCi,
+    modeInstallation, scenario, marcheCi, etudeHoraireDonnees: roi?.gardee || roi?.aJour === false ? null : etudeHoraireDonnees, etudeHoraireChargement, apercuCi,
   })
   const messageRecalcul = issueRecalcul.retenu ? DIMENSIONNEMENT_PRET : issueRecalcul.erreur
   useEffect(() => {
     queueMicrotask(() => setErrors(e => (e.recalcDim && e.recalcDim !== messageRecalcul ? { ...e, recalcDim: messageRecalcul } : e)))
   }, [messageRecalcul, setErrors])
+
+  // L'étude redevenue à jour, « cette ligne n'a rien composé » ne reste pas affiché.
+  const ligneRefusee = !!refusLigne(roi, etudeHoraireChargement)
+  useEffect(() => {
+    if (ligneRefusee) return
+    queueMicrotask(() => setErrors(e => ([MESSAGE_LIGNE_PERIMEE, MESSAGE_LIGNE_EN_COURS].includes(e.autofill) ? { ...e, autofill: null } : e)))
+  }, [ligneRefusee, setErrors])
 
   // ACAL1205 (revue 4) — l'attente ne porte que sur la taille « avec » ABSENTE ; son message est réécrit dès
   // que l'attente cesse : « prêt — réessayez » si la taille est arrivée, effacé sinon (l'erreur d'étude parle).
@@ -194,10 +227,8 @@ export function useCompositionEcran(ctx) {
     && (scenario === SCENARIO_LES_DEUX || scenario === SCENARIO_AVEC) && !tailleAvecServie
   // ACAL1205 — taille d'un lead à factures encore attendue du moteur (`attenteMoteur`). Rejeu 22 : AUSSI quand une
   // ancienne taille reste à l'écran (facture retapée) — composer celle-là donnait 4 panneaux puis « la cible en vise 5 ».
-  const attendTailleMoteur = modeInstallation === 'residentiel' && !!sizing?.attenteMoteur
+  const { attente: attendTailleMoteur, muette: tailleMuette } = gardeTaille({ modeInstallation, sizing, roi, chargement: etudeHoraireChargement, kwp })
   const tailleServie = kwp > 0 || (tailleAvecServie && !roi?.perimee)  // une étude « pas à jour » ne sert aucune taille
-  // Moteur muet et rien de saisi ni demandé : la taille à l'écran (facture ou lead d'avant) ne compose pas.
-  const tailleMuette = !!sizing?.motifMoteur && !!roi?.reessayer && !toucheNbPanneauxPourComposition(sizing)
   // Rejeu 20 — UN clic suffit : le clic arrivé pendant le calcul est retenu ici ; quand l'attente cesse, le même geste
   // s'applique tout seul (jamais « réessayez » : rien n'a échoué). Le moteur resté sans taille efface seulement « en cours ».
   const autoFillEnAttente = useRef(false)
@@ -205,17 +236,15 @@ export function useCompositionEcran(ctx) {
   // finit par une phrase claire et « Réessayer », qui relance l'aperçu, rouvre l'attente et garde le clic retenu.
   const echecMoteur = useRef(null)
   useEffect(() => { echecMoteur.current = roi?.reessayer ? { message: roi.message, reessayer: roi.reessayer } : null })
-  const phraseEchec = ({ message, reessayer }) => {
-    const rejouer = () => {
-      autoFillEnAttente.current = true
-      dispatchSizing({ type: 'MOTEUR_RELANCE' })
-      setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
-      reessayer()
-    }
-    const motif = message && message !== APERCU_INDISPONIBLE ? `${message.replace(/[\s.]+$/, '')} : ` : MESSAGE_MOTEUR_MUET
-    return createElement(Fragment, null, `${motif}rien n’a été rempli. `,
-      createElement('button', { type: 'button', className: 'underline', onClick: rejouer }, 'Réessayer'))
+  const rejouer = () => {
+    const echec = echecMoteur.current
+    if (!echec) return
+    autoFillEnAttente.current = true
+    dispatchSizing({ type: 'MOTEUR_RELANCE' })
+    setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
+    echec.reessayer()
   }
+  const refusMuet = () => phraseEchec(echecMoteur.current?.message ?? roi?.message, echecMoteur.current && rejouer)
   const relanceAutoFill = useRef(null)
 
   // ACAL1212 (revue 4) — la recherche du lead terminée, « en cours de chargement » ne reste jamais affiché :
@@ -291,7 +320,7 @@ export function useCompositionEcran(ctx) {
         return
       }
       if (tailleMuette) {
-        setErrors(e => ({ ...e, autofill: phraseEchec(echecMoteur.current) }))
+        setErrors(e => ({ ...e, autofill: refusMuet() }))
         return
       }
       if (kwp <= 0) {
@@ -447,16 +476,17 @@ export function useCompositionEcran(ctx) {
     if (attendEtudeAvec || attendTailleMoteur || !autoFillEnAttente.current) return
     autoFillEnAttente.current = false
     const servie = tailleServie && !tailleMuette
-    const echec = servie ? null : echecMoteur.current
+    const echec = !servie && (tailleMuette || echecMoteur.current)
     queueMicrotask(() => {
-      setErrors(e => (e.autofill === MESSAGE_ETUDE_EN_COURS ? { ...e, autofill: echec ? phraseEchec(echec) : null } : e))
+      setErrors(e => (e.autofill === MESSAGE_ETUDE_EN_COURS ? { ...e, autofill: echec ? refusMuet() : null } : e))
       if (servie) relanceAutoFill.current?.()
     })
-  }, [attendEtudeAvec, attendTailleMoteur, tailleServie, tailleMuette, setErrors]) // eslint-disable-line react-hooks/exhaustive-deps -- phraseEchec : rendue d'après des refs et des setters stables
+  }, [attendEtudeAvec, attendTailleMoteur, tailleServie, tailleMuette, setErrors]) // eslint-disable-line react-hooks/exhaustive-deps -- refusMuet : rendue d'après des refs et des setters stables
 
   const appliquerTailleDimensionnement = (ligne) => {
     if (!ligne || !(ligne.panneaux > 0)) return
-    if (roi?.gardee) { setErrors(e => ({ ...e, autofill: MESSAGE_LIGNE_PERIMEE })); return }  // tableau d'avant le délai
+    const perime = refusLigne(roi, etudeHoraireChargement)  // tableau d'un autre calcul
+    if (perime) { setErrors(e => ({ ...e, autofill: perime })); return }
     // QJR570 — confirmation (quantités figées seulement) AVANT la transition.
     avecQuantitesFigees(() => dispatchSizing({ type: 'TAILLE_APPLIQUEE', ligne }))
   }
