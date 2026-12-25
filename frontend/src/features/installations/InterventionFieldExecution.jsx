@@ -8,6 +8,7 @@
 //   * F7/F8 — capture guidée par shot list (avant/pendant/après), galerie, et
 //     checklist des photos obligatoires manquantes (garde « Terminée »).
 // Tout le texte est en français ; les identifiants techniques restent en anglais.
+import { nomCreneau } from './nomsCreneaux'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -1087,7 +1088,9 @@ function sansSons(data) {
   return {
     ...data,
     groupes: Object.fromEntries(Object.entries(data.groupes ?? {}).map(([phase, l]) => [phase, creneaux(l)])),
-    autres: creneaux(data.autres).filter((slot) => slot.photos.length > 0),
+    // Un créneau retiré est servi avec sa clé pour libellé : son nom lisible, jamais « chantier_nettoye ».
+    autres: creneaux(data.autres).filter((slot) => slot.photos.length > 0)
+      .map((slot) => (slot.libelle === slot.cle ? { ...slot, libelle: nomCreneau(slot.cle) } : slot)),
     sans_creneau: images(data.sans_creneau),
   }
 }

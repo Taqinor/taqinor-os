@@ -40,28 +40,67 @@ Le fil commun et `dateHeureSociete` servent aussi au CRM : même correction, vis
 | Point | État | SHA |
 |---|---|---|
 | L4-FIN-1 pied de Fin de journée | RÉGLÉ : ligne 44 → 26 px, p
-### Tour 2, fidélité
+### Tour 2, fidélité : écart par écart
 
-| Point | CONSTRUIT (SHA, test) | OUVERT | ATTEND REDA |
-|---|---|---|---|
-| Rouge de la CI, « refus du déplacement (jours_manquants) » | `722ae14540` : l'alerte dit la phrase du serveur telle quelle, les jours relus sont dits à part ; attente du test inchangée | | |
-| Pastille d'envoi | `0c80fa8692`, `PastilleEnvoi.jsx` : une seule pour Ma journée et Sur le toit | | |
-| Tous les chantiers, vert | `cc237f0c28` : graisse 700 | | |
-| Fin de journée, libellés et pied | `e15741c1b0` : pied sur une ligne à 390 et 360 px | « 148 sur 216 posés » s'écrit « 148 séries relevées sur 216 » : aucun total de panneaux posés n'est servi à cet écran | |
-| Page du client, « Bonjour, » sans nom | `78001b289a` : « Riad » était pris pour un mot de société | Tests avec base non joués | |
-| Page du client, « votre conseillère » | `ef1f9f4d4d` : lu dans le poste du compte, sinon « votre contact » | Semis : le poste du commercial du chantier 70 doit dire « Conseillère… » | |
-| Réception, garanties | `29c5272e5c` : même source que le procès-verbal | | |
-| Réception, liste des remis | `c87644fb37` : la place libre est prise, « Encore 3 pièces plus bas » | À 1180 × 820, 6 lignes entières sur 9 | |
-| Réception, un seul compte et « facultatif » | `3fa175a127` | | |
-| Réception, points vus avec le client | `80e209ea6b` : quatre constats prouvés, essais derrière « Voir les essais » | | Étanchéité, alignement, production visible par le client : aucun champ, donc une migration |
-| Réception, « fini à 11:52 » | | | Aucune heure de fin d'essai : migration |
-| Réception, un bouton par réserve, deux liens en trop | `cb84919f98`, `2d3338e06e` | | |
-| Planning, une seule barre par pose | `db01080fe4` : la barre au-dessus, le cadre rouge dessous nomme les deux chantiers ; 5 équipes entières à 1440 × 900 | | |
-| Planning, « À placer » | `4c9d8615b9` : 4 cartes entières sur la semaine du 21 | Semaine d'essai plus chargée : il manque 12 px à la phrase d'aide | |
-| Planning, hauteurs des cartes | `14843ac055` : 86, 86, 92, 86 sans conflit | Avec un conflit à 5 équipes, les cartes restent serrées (71,6 et 75,9) pour garder la 5e équipe | |
-| Planning, lignes de la Charge | `64b4e2f3e4` : toutes au bord droit | | |
-| Planning, sous-titre et boutons en trop | `6c06360310` : « Saisir une indisponibilité » est dans « Autres vues » | | |
-| Planning, raison de la proposition | `4bf8fade3f` : « Matériel arrivé », « Matériel en route » ou « 2 manquent » | « Sec à Fès » : la prévision du jour proposé n'est pas servie, et le balayage ne lit que les jours déjà planifiés | |
+Numéros des fichiers `verdicts-2/`. Les SHA sont ceux de la branche.
+
+| Écran, n° | Écart du tour 2 | État |
+|---|---|---|
+| Aujourd'hui 1 | « En route · attendue depuis » sur une 3e ligne | OUVERT : cas d'une équipe en retard, absent de la maquette ; la phrase est vraie |
+| Aujourd'hui 2 | « 2 points à faire » au lieu du détail | OUVERT : l'heure et le nom de ces points ne sont pas servis à cet écran |
+| Aujourd'hui 3 | « ↓ 3 lignes plus bas », puis une bande vide | OUVERT : vient du nombre de lignes des données d'essai |
+| Aujourd'hui 4 | « 4 à régler » en plus | OUVERT, gardé : c'est lui qui rend le total du bandeau juste |
+| Tous les chantiers 1 | « … DH à encaisser » dans chaque colonne | OUVERT : conséquence d'ACHT1530, la maquette l'écrit dès qu'un montant est dû |
+| Tous les chantiers 2 | Types longs | ATTEND REDA (D-CHL5-49) |
+| Tous les chantiers 3 | Lien « Tableau complet » | ATTEND REDA (D-CHL5-50) |
+| Tous les chantiers 4 | Vert, graisse 600 | FERMÉ (`cc237f0c28`) |
+| Fiche | Aucun écart | |
+| Matériel 1 et 3 | Six tuiles de jours plus serrées ; pastille sur la liste | OUVERT : six jours et onze lignes dans les données, cinq et moins dans la maquette |
+| Matériel 2 | Ligne « Dossier réseau (loi 82-21) » | OUVERT, gardé : avertissement voulu |
+| Page du client 1 | Montant de l'acompte | ATTEND REDA (D-CHL5-47) |
+| Page du client 2 | « Garanties et notices » | ATTEND REDA (D-CHL5-48) |
+| Page du client 3 | Photos sur leur propre ligne | ATTEND REDA (D-CHL5-59) |
+| Page du client 4 | « votre conseillère » | FERMÉ (`ef1f9f4d4d`). Le poste du commercial doit être rempli dans le semis |
+| Page du client, chantier 70 | « Bonjour, » sans nom | FERMÉ (`78001b289a`) |
+| Planning 1 | Ciel et température | ATTEND REDA (D-CHL5-40) |
+| Planning 2 | Charge, lignes en retrait | FERMÉ (`64b4e2f3e4`) |
+| Planning 3 | « À placer » coupé | FERMÉ (`4c9d8615b9`) sur la semaine du 21 : 4 cartes entières. Semaine plus chargée : « + 1 autre à voir plus bas » |
+| Planning 4 | Sous-titre | FERMÉ (`6c06360310`) |
+| Planning 5 | Raison de la proposition | FERMÉ pour le matériel (`4bf8fade3f`). OUVERT pour « Sec à Fès » : la prévision du jour proposé n'est pas servie |
+| Planning 6 | Deux boutons en trop | FERMÉ (`6c06360310`) : l'indisponibilité est dans « Autres vues ». « Autres vues » reste : seul accès aux anciennes vues du Planning |
+| Planning 7 | « Le client n'est pas prévenu automatiquement » | OUVERT, gardé : c'est exact |
+| Planning 8 | Icône d'agenda, « Conflit », « * météo de la ville » | OUVERT, gardés : l'icône est le seul changement de date sans glisser ; la légende et l'astérisque expliquent ce qui est affiché |
+| Planning, carte de conflit | 240 px pour 232 | FERMÉ (`6dd12a3af4`) : 232 avec un conflit, 230 avec deux |
+| Planning, cartes Congé et Proposé | 76 et 96 px pour 86 | FERMÉ (`14843ac055`, `6dd12a3af4`) : 86 et 87. À 5 équipes avec un conflit, Congé reste à 76 pour garder la 5e équipe à l'écran |
+| Planning, barre d'une pose coupée en quatre | Régression du tour 2 | FERMÉ (`db01080fe4`) |
+| Réception 1 | Garanties « à renseigner » | FERMÉ (`29c5272e5c`) |
+| Réception 2 | Liste coupée, bande vide | FERMÉ (`c87644fb37`) : « Encore 3 pièces plus bas » |
+| Réception 3 | Deux comptes | FERMÉ (`3fa175a127`) |
+| Réception 4 | Constats du client | FERMÉ pour quatre constats prouvés (`80e209ea6b`). ATTEND REDA pour étanchéité, alignement et production visible : aucun champ, donc une migration |
+| Réception 5 | « fini à 11:52 » | ATTEND REDA : aucune heure de fin d'essai enregistrée, donc une migration |
+| Réception 6 | Trois boutons par réserve | FERMÉ (`cb84919f98`) |
+| Réception 7 | « Dicter » | ATTEND REDA (D-CHL5-42) |
+| Réception 8 | « Le client est prévenu quand elle est levée » | ATTEND REDA (D-CHL5-43) |
+| Réception 9 | « Créer maintenant » | ATTEND REDA (D-CHL5-46) |
+| Réception 10 | Envoi du dossier par WhatsApp | ATTEND REDA (D-CHL5-44) |
+| Réception 11 | Deux liens en trop | FERMÉ (`2d3338e06e`, `c87644fb37`) |
+| Fin de journée 1, 3, 4 | Check-list, libellés, bandeau hors ligne | FERMÉ (`e15741c1b0`) |
+| Fin de journée 2 | « 148 sur 216 posés » | FERMÉ autant que vrai (`e15741c1b0`) : « 148 séries relevées sur 216 », aucun total de panneaux posés n'est servi |
+| Sur le toit | Aucun écart | |
+| Ma journée 1 | Pastille d'envoi | FERMÉ (`0c80fa8692`) |
+| Ma journée 2 | « Départ du dépôt » | ATTEND REDA (D-CHL5-51) |
+| Ma journée 3 | « Suivi actif » | ATTEND REDA (D-CHL5-54) |
+
+### Rejeu 2 et règles du serveur arrivées depuis
+
+| Point | État |
+|---|---|
+| Nom technique dans un refus | FERMÉ par la session serveur (`1e4c4b868b`) : une règle unique dans `apiError.js`. Ma version, faite en même temps, est retirée. Le bouton reste actif sous l'avis jaune : l'avis prévient, le serveur juge |
+| Codes dans l'historique d'intervention | FERMÉ par la session serveur (`086307dd57`), lignes déjà enregistrées comprises ; ma version est retirée. Reste de moi (`2a506ab6b0`) : la confirmation de suppression d'une photo dit « Chantier nettoyé », jamais sa clé |
+| Aperçu « Aucun document » | FERMÉ par la session serveur (`086307dd57`) : pièce nommée et datée, « Sur la page du client », sans lien. Ma version est retirée. À savoir : un compte sans les prix lit maintenant le nom et la date du reçu d'acompte, jamais le montant |
+| Quitus redevenu brouillon | FERMÉ (`b92f767ed5`) : la carte dit que la version émise ne vaut plus ; la raison est la phrase du serveur (reste dû). Vaut aussi pour les autres actes rouverts |
+| Acte signé qui demande un avenant | Déjà juste : prochaine action et raison lues, aucun bouton. Test ajouté (`b92f767ed5`) |
+| Réserve d'un chantier annulé ou close | Déjà juste : « Modifier » n'existe que dans la Réception, absent pour l'équipe si le chantier est annulé, la réserve levée ou retirée, ou le PV signé ; le Directeur le garde, avec le passe-outre du serveur |
 
 Mesures du Planning faites sur un banc local avec les chiffres du verdict, pas sur la vraie pile.
 age 861 → 844 px, le pied ne couvre plus rien | `0440fad283` |
@@ -139,6 +178,8 @@ Deux choix du Planning relus contre la maquette, gardés : la carte étirée se 
 - Aujourd'hui lit la fiche entière d'un chantier pour savoir si son client accepte le contact, une lecture par bouton « message ». Le servir dans la ligne serait plus léger.
 
 ## Contrôles
+
+- Dernière passe : `vitest` des écrans touchés 2 400 sur 2 400 ; les tests neufs des Contrats et de la galerie échouent sur l'ancien code ; tests serveur sans base 220, dont une seule erreur de chargement déjà connue (`tests_xmfg18_revision_kit`, module absent du poste) ; `lint-imports` 22 sur 22 ; `eslint`, `check_forme_code`, `check_api_shapes`, `check_choices_declares`, `check_ownership` OK. Tests avec base non joués ici.
 
 - `npx vitest run`, écran entier, après la dernière fusion : 16 768 sur 16 768 (1 172 fichiers). Le dossier des écrans rejoué à l'heure de Tokyo : 208 sur 208.
 - `node --test` : 4 768 réussis sur 4 771, 0 échec, 3 non exécutés. `eslint src` : aucun refus.

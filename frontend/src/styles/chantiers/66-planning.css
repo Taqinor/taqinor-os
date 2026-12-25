@@ -424,6 +424,8 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-placer:has(> .pl-placer__item ~ .pl-placer__item ~ .pl-placer__item) > .pl-placer__aide { padding-top: 3px; line-height: 15px; }
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-placer:has(> .pl-placer__item ~ .pl-placer__item ~ .pl-placer__item) > .pl-placer__aide[data-colle='oui'] { padding-bottom: 3px; }
   .ch-coque[data-cadre='plein'] .pl-conflit__texte--aussi { font-size: 12px; }
+  /* La ligne « Aussi : … » du deuxième conflit prend la place des espaces : la carte garde 232 px. */
+  .ch-coque[data-cadre='plein'] .pl-conflit:has(> .pl-conflit__texte--aussi) { padding-block: 10px; gap: 4px; }
   .ch-coque[data-cadre='plein'] .pl-charge { flex: 0 0 auto; }
   .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-charge { padding: 12px 18px 6px; }
   .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-cote__titre { margin-bottom: 5px; }
@@ -451,7 +453,9 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   /* « Retirer » et « Valider » gardent 44 px au doigt ; leur cible déborde du texte sans agrandir la carte. */
   .ch-coque[data-cadre='plein'] .pl-indispo { gap: 4px; padding: 8px 10px 0; }
   .ch-coque[data-cadre='plein'] .pl-indispo__retirer { margin: -14px 0 -11px -6px; }
-  .ch-coque[data-cadre='plein'] .pl-propose { padding: 5px 8px 0; }
+  /* Titre, personne, matériel et « Valider » : cinq lignes dans les 86 px de la maquette. */
+  .ch-coque[data-cadre='plein'] .pl-propose { padding: 5px 8px 0; line-height: 1.2; }
+  .ch-coque[data-cadre='plein'] .pl-propose__qui { margin-top: 0; }
   .ch-coque[data-cadre='plein'] .pl-propose > .pl-lien { margin: -14px 0 -12px; }
   /* Cinq équipes et plus : les espaces se serrent, la pastille et le nom gardent leur taille ; la cinquième tient dans le cadre. */
   .ch-coque[data-cadre='plein'] .pl-grille:has(> .pl-bande ~ .pl-bande ~ .pl-bande ~ .pl-bande ~ .pl-bande) .pl-equipe { gap: 2px; padding: 4px 8px 2px 0; }
