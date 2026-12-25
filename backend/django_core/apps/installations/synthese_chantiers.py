@@ -690,6 +690,50 @@ def _libelle_jour(jour):
     return f'{_JOURS[jour.weekday()]} {jour.day} {_MOIS[jour.month - 1]}'
 
 
+#: geste servi → les routes que son bouton appelle : (route, action, méthode).
+#: Un geste absent d'ici ne fait que mener à un écran.
+_PLANIFIER = (('installation-detail', 'planifier_pose', 'POST'),)
+_ECRIRE_AU_CLIENT = (('installation-detail', 'lien_whatsapp', 'GET'),)
+_ROUTES_DU_GESTE = {
+    'fixer_date_pose': _PLANIFIER,
+    'replanifier_prevenir': _PLANIFIER,
+    'commander_manques': (('installation-detail', 'commander_besoin', 'POST'),),
+    'envoyer_rappel_whatsapp': _ECRIRE_AU_CLIENT,
+    'demander_acompte': _ECRIRE_AU_CLIENT,
+    'donner_nouvelles': _ECRIRE_AU_CLIENT + (
+        ('installations-chantier-nouvelle-donnee', 'post', 'POST'),),
+}
+
+
+def _retirer_les_gestes_refuses(lignes, pks, user):
+    """« À régler » : la ligne reste, son ``bouton`` et son ``geste`` passent à
+    ``None`` quand une route du geste répondrait 403 ou 404 à ``user`` sur ce
+    chantier (un équipier LIT des chantiers où il n'écrit pas). Jugé par les
+    routes elles-mêmes (``permissions.les_objets_ouverts``), pour toute la page
+    et pour tous les gestes : le nombre de requêtes ne suit pas les lignes.
+
+    Une ligne ``a_encaisser`` porte aussi ``peut_demander_acompte`` : l'écran y
+    offre « Demander l'acompte » même quand son geste est « Voir l'argent »."""
+    from core.scoping import portee_memorisee
+
+    from .ecritures_ouvertes import _vue_de_la_route
+    from .permissions import les_objets_ouverts
+    pks = set(pks) | {x['installation_id'] for x in lignes}
+    lues = {}
+    with portee_memorisee():
+        ouverts = {
+            route: les_objets_ouverts(_vue_de_la_route(route[0]), route[1], user, pks,
+                                      methode=route[2], lues=lues)
+            for route in dict.fromkeys(r for routes in _ROUTES_DU_GESTE.values() for r in routes)}
+    for ligne in lignes:
+        def ouvert(geste, pk=ligne['installation_id']):
+            return all(pk in ouverts[r] for r in _ROUTES_DU_GESTE.get(geste, ()))
+        if not ouvert(ligne['geste']):
+            ligne.update(bouton=None, geste=None)
+        if ligne['genre'] == 'a_encaisser':
+            ligne['peut_demander_acompte'] = ouvert('demander_acompte')
+
+
 def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     """Réponse de ``chantiers/aujourdhui/`` (contrat ``chantiers_aujourdhui.json``)."""
     from .selectors import scoper_chantiers
@@ -756,6 +800,7 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         + _poses_a_confirmer(donnees['_a_confirmer'], planifiees, datees,
                              {x['installation_id'] for x in a_deplacer})
         + _a_regler(donnees, actifs, materiel, peut_commander, jour))
+    _retirer_les_gestes_refuses(a_regler, ids, user)
     return {
         'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
         'synthese': _public(donnees),
