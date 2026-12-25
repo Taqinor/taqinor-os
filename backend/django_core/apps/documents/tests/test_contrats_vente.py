@@ -184,6 +184,25 @@ class PreparerDossierPurTests(SimpleTestCase):
         acte.chantier.annule = True
         self.assertEqual(self._preparer(acte, vente_pure(prix='90000')), [])
 
+    def _annule(self):
+        acte = acte_fige(statut=T.ANNULE)
+        acte.statut_avant_annulation = T.EMIS
+        acte.motif_annulation = 'Acceptation annulée'
+        return acte
+
+    def test_reacceptation_apres_correction_jamais_repartagee(self):
+        acte = self._annule()
+        self.assertEqual(self._preparer(acte, vente_pure(prix='90000')),
+                         [('brouillon', 11)])
+        self.assertEqual(
+            (acte.statut_avant_annulation, acte.motif_annulation), ('', ''))
+
+    def test_reacceptation_a_vente_egale_retablie_et_repartagee(self):
+        acte = self._annule()
+        self.assertEqual(self._preparer(acte, vente_pure()),
+                         [('partage', 11)])
+        self.assertEqual(acte.statut, T.EMIS)
+
 
 AVENANT = 'Faire signer un avenant au contrat'
 PHRASE_PRIX = ("Cet acte signé dit {} ; la vente dit aujourd'hui {} : faites "
@@ -346,6 +365,37 @@ class VenteChangeeTests(TestCase):
         self._intact(contrat)
         self._dossier()
         self._intact(contrat)
+
+    def _reaccepter(self, remise):
+        """Dés-acceptation, remise corrigée, ré-acceptation. Rend l'espion du
+        partage au portail ; un document existe pour chaque langue."""
+        self.v.desaccepter()
+        self.assertEqual(self.v.acte(T.CONTRAT).statut, T.ANNULE)
+        Devis.objects.filter(pk=self.v.devis.pk).update(
+            remise_globale=Decimal(remise))
+        self.v.devis.refresh_from_db()
+        with mock.patch('apps.ged.services.'
+                        'partager_document_avec_client_portail') as partage, \
+                mock.patch.object(S, 'document_ged',
+                                  side_effect=lambda acte, langue: langue):
+            self.v.accepter()
+        return partage
+
+    def test_reacceptation_apres_correction_ne_repartage_pas(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        partage = self._reaccepter('10')
+        partage.assert_not_called()
+        self._rouvert(contrat)
+        acte = self.v.acte(T.CONTRAT)
+        self.assertEqual(
+            (acte.statut_avant_annulation, acte.motif_annulation), ('', ''))
+
+    def test_reacceptation_a_vente_egale_retablit_et_repartage(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        partage = self._reaccepter('0')
+        self._intact(contrat)
+        self.assertEqual([appel.args for appel in partage.call_args_list],
+                         [(langue, self.v.client.pk) for langue in T.LANGUES])
 
     def _resume(self, avant, dossier):
         return next(a for a in dossier['actes'] if a['id'] == avant.pk)

@@ -215,10 +215,13 @@ def preparer_dossier(chantier, user=None):
                 champs.append('reference')
             if champs:
                 acte.save(update_fields=champs + ['updated_at'])
-                if acte.statut == T.EMIS:
-                    remettre_au_portail(acte)
-            if not chantier.annule:
-                _rouvrir_si_perime(acte, lecture, user)
+            # Comparer AVANT de partager : un acte rétabli que la vente
+            # corrigée dément ne revient jamais au portail.
+            if (chantier.annule or acte.statut != T.EMIS
+                    or _rouvrir_si_perime(acte, lecture, user)):
+                continue
+            if champs:
+                remettre_au_portail(acte)
     return list(ActeContractuel.objects.filter(
         company=chantier.company, chantier=chantier).order_by('id'))
 
