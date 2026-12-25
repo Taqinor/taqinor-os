@@ -1,23 +1,28 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 
 /* RC7-3 — corriger une réserve (close : le Directeur seul) : son texte, sa gravité, son responsable et sa date
-   (seuls ceux qui changent partent). La trace « ancien → nouveau » est écrite par le serveur. Sans changement, rien ne part. */
-export default function ModifierReserve({ reserve, onFermer, onEnregistrer }) {
-  const [description, setDescription] = useState(reserve.description ?? '')
-  const [bloquante, setBloquante] = useState(reserve.bloquante === true)
-  const [responsable, setResponsable] = useState(reserve.responsable ?? '')
-  const [echeance, setEcheance] = useState(reserve.date_echeance ?? '')
+   (seuls ceux qui changent partent). La trace « ancien → nouveau » est écrite par le serveur. Sans changement, rien ne part.
+   `brouillon` : ce qui avait été tapé et que le serveur n'a pas enregistré ; les champs le reprennent.
+   `onFermer(abandon)` : vrai quand rien n'est parti (« Annuler », Échap, aucun changement). */
+export default function ModifierReserve({ reserve, brouillon, onFermer, onEnregistrer }) {
+  const depart = { ...reserve, ...brouillon }
+  const [description, setDescription] = useState(depart.description ?? '')
+  const [bloquante, setBloquante] = useState(depart.bloquante === true)
+  const [responsable, setResponsable] = useState(depart.responsable ?? '')
+  const [echeance, setEcheance] = useState(depart.date_echeance ?? '')
   const [vide, setVide] = useState(false)
+  const parti = useRef(false) // la fenêtre signale aussi sa fermeture après « Enregistrer »
   const enregistrer = (e) => {
     const texte = description.trim()
     if (!texte) { e?.preventDefault?.(); setVide(true); return }
-    onFermer()
     const precisions = {
       ...(echeance !== (reserve.date_echeance ?? '') ? { date_echeance: echeance || null } : null),
       ...(responsable.trim() !== (reserve.responsable ?? '') ? { responsable: responsable.trim() } : null),
     }
-    if (texte !== reserve.description || bloquante !== (reserve.bloquante === true) || Object.keys(precisions).length) onEnregistrer({ description: texte, bloquante, ...precisions })
+    parti.current = texte !== reserve.description || bloquante !== (reserve.bloquante === true) || Object.keys(precisions).length > 0
+    onFermer(!parti.current)
+    if (parti.current) onEnregistrer({ description: texte, bloquante, ...precisions })
   }
   return (
     <Confirmation open titre="Modifier cette réserve"
@@ -41,6 +46,6 @@ export default function ModifierReserve({ reserve, onFermer, onEnregistrer }) {
           </label>
         </>
       )}
-      libelleConfirmer="Enregistrer" destructif={false} onRester={onFermer} onConfirmer={enregistrer} />
+      libelleConfirmer="Enregistrer" destructif={false} onRester={() => onFermer(!parti.current)} onConfirmer={enregistrer} />
   )
 }

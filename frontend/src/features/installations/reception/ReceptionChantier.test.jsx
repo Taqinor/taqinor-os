@@ -1,8 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { Provider } from 'react-redux'
+import { AxiosError } from 'axios'
+import api from '../../../api/axios'
+import { ENTETE_PASSE_OUTRE } from '../../../lib/passeOutre'
+import { ConfirmProvider } from '../../../providers/ConfirmProvider'
+import { polyfillResizeObserver } from '../../../test/selectNatif'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
@@ -61,7 +66,7 @@ function preparer({ argent = reponseContrat('installations', 'chantier_argent'),
   else installationsApi.getChantierArgent.mockResolvedValue(argent)
 }
 const monter = (auth = null) => {
-  const ecran = <MemoryRouter initialEntries={['/chantiers/reception?id=101']}><ReceptionChantier /></MemoryRouter>
+  const ecran = <MemoryRouter initialEntries={['/chantiers/reception?id=101']}><ConfirmProvider><ReceptionChantier /></ConfirmProvider></MemoryRouter>
   if (!auth) return render(ecran)
   const store = { getState: () => ({ auth }), subscribe: () => () => {}, dispatch: () => {} }
   return render(<Provider store={store}>{ecran}</Provider>)
@@ -712,9 +717,18 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(await screen.findByText(avant.description)).toBeInTheDocument()
     expect(screen.queryByText('Réserve modifiée.')).toBeNull()
 
-    // Rien changé : rien ne part.
+    // Le texte refusé est repris à la réouverture ; « Annuler » l'abandonne.
     installationsApi.modifierReserveChantier.mockClear()
     fireEvent.click(await screen.findByRole('button', { name: `Modifier la réserve : ${avant.description}` }))
+    const repris = await screen.findByLabelText('Texte de la réserve')
+    expect(repris).toHaveValue(corps.description)
+    const fenetre = within(repris.closest('[role="alertdialog"], [role="dialog"]'))
+    expect(fenetre.getByLabelText('Responsable')).toHaveValue(corps.responsable)
+    fireEvent.click(fenetre.getByRole('button', { name: 'Annuler' }))
+
+    // Rien changé : rien ne part.
+    fireEvent.click(await screen.findByRole('button', { name: `Modifier la réserve : ${avant.description}` }))
+    expect(await screen.findByLabelText('Texte de la réserve')).toHaveValue(avant.description)
     fireEvent.click(await screen.findByRole('button', { name: 'Enregistrer' }))
     expect(installationsApi.modifierReserveChantier).not.toHaveBeenCalled()
     vue.unmount()
@@ -1294,6 +1308,24 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(mixte.cables).toMatch(/^✕.*Sens non conforme, isolation à renseigner$/)
   })
 
+  it.each([
+    ['tous conformes', {}, 'oui', '6 sur 6', null],
+    ['un refusé, fiche encore « conforme »', { continuite_terre_ok: false }, 'non', '5 sur 6', 'Non conforme : Mise à la terre vérifiée'],
+    ['un refusé, fiche « non conforme »', { continuite_terre_ok: false, resultat: 'non_conforme' }, 'non', '5 sur 6', 'Non conforme : Mise à la terre vérifiée'],
+    ['deux refusés', { continuite_terre_ok: false, performance_ok: false, resultat: 'non_conforme' }, 'non', '4 sur 6', "Non conformes : Mise à la terre vérifiée, Production d'essai"],
+    ['un pas encore saisi', { performance_ok: null }, 'non', '5 sur 6', null],
+  ])('contrôle des essais, %s : vert seulement si tout est conforme, et les essais refusés sont nommés', async (_, plus, vert, compte, nommes) => {
+    preparer()
+    installationsApi.getRecette.mockResolvedValue(recetteNorme(plus))
+    monter()
+    const carte = (await screen.findByText('Mise à la terre vérifiée')).closest('section')
+    const etape = document.querySelector('[data-etape="verifier"]')
+    expect(etape).toHaveAttribute('data-fait', vert)
+    expect(etape.querySelector('small').textContent).toBe(`${vert === 'oui' ? 'Fait' : 'En cours'} · ${compte}`)
+    expect(carte.querySelector('.ch-reception__bilan')).toHaveAttribute('data-fait', vert)
+    expect(carte.querySelector('.ch-reception__refuses')?.textContent ?? null).toBe(nommes)
+  })
+
   it('essais de la norme · une mesure se lit sans zéros inutiles, un vrai chiffre reste entier', async () => {
     const { lu } = await lignesDesEssais({ production_test_kw: '1200.50' })
     const texte = lu.join(' | ')
@@ -1503,5 +1535,136 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     expect(await screen.findByText("Schéma de l'installation")).toBeInTheDocument()
     expect(screen.queryAllByRole('button', { name: 'Générer le pack de remise' })).toHaveLength(nombre)
+  })
+})
+
+/* « Modifier » une réserve que le serveur garde : le vrai `installationsApi`, le vrai intercepteur de `api/axios.js`
+   et le vrai dialogue commun ; seul le transport est simulé (409 marqué pour le Directeur, 200 avec l'en-tête). */
+describe('Réception — réserve gardée par le serveur, chaîne réelle du passe-outre', () => {
+  const EQUIPE = { user: { id: 1 }, role: 'responsable', role_nom: 'Responsable', permissions: ['installation_gerer'] }
+  const DIRECTEUR = { ...EQUIPE, role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }
+  const PV_SIGNE = {
+    corps: { verrouillee: 'Le PV de réception est signé : seul le Directeur peut encore modifier une réserve.' },
+    effet: "Le PV de réception signé garde l'ancien texte : la liste du chantier dira autre chose que le PV tant qu'il n'est pas refait signer.",
+  }
+  const avant = { ...reponseContrat('installations', 'chantier_reserve_modifier').data, description: 'Rayure sur le cadre',
+    bloquante: false, date_echeance: null, responsable: '' }
+  let ecritures
+  let adapterAvant
+  beforeAll(polyfillResizeObserver)
+  beforeEach(() => { vi.clearAllMocks(); ecritures = []; adapterAvant = api.defaults.adapter })
+  afterEach(() => { cleanup(); api.defaults.adapter = adapterAvant })
+
+  // `signeAvant` / `signeApres` : ce que la réception sert avant et après la première écriture.
+  const ouvrir = async (compte, refus, signeAvant, signeApres = signeAvant) => {
+    const directeur = compte === DIRECTEUR
+    let servie = avant
+    api.defaults.adapter = async (config) => {
+      const corps = JSON.parse(config.data)
+      const marque = config.headers.get(ENTETE_PASSE_OUTRE) ?? null
+      ecritures.push({ corps, marque })
+      const passe = directeur && marque
+      const data = passe ? { ...avant, ...corps } : { ...refus.corps, ...(directeur ? { passe_outre: 'directeur', passe_outre_effet: refus.effet } : null) }
+      const response = { status: passe ? 200 : 409, data, headers: {}, config, statusText: '' }
+      if (!passe) throw new AxiosError('refus', 'ERR_BAD_REQUEST', config, null, response)
+      servie = data
+      return response
+    }
+    const reel = (await vi.importActual('../../../api/installationsApi')).default
+    installationsApi.modifierReserveChantier.mockImplementation(reel.modifierReserveChantier)
+    preparer({ inst: chantier({ peut_remplir: true }) })
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    installationsApi.getChantierReception.mockImplementation(async () => ({ data: {
+      ...recu, pv_signe: ecritures.length ? signeApres : signeAvant, reserves: [servie] } }))
+    monter(compte)
+    await screen.findByText(avant.description)
+  }
+  const bouton = () => screen.queryByRole('button', { name: `Modifier la réserve : ${avant.description}` })
+  const corriger = async (texte, { bloquante = false } = {}) => {
+    fireEvent.click(bouton())
+    fireEvent.change(await screen.findByLabelText('Texte de la réserve'), { target: { value: texte } })
+    if (bloquante) fireEvent.click(screen.getByRole('checkbox', { name: /Bloquante/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  }
+  const dialogue = () => screen.findByRole('alertdialog', { name: /Passer outre/ })
+
+  it.each([['Directeur', DIRECTEUR, true], ['Responsable', EQUIPE, false]])(
+    'procès-verbal signé, compte %s : « Modifier » offert au Directeur seul', async (_, compte, offert) => {
+      await ouvrir(compte, PV_SIGNE, true)
+      expect(bouton() !== null).toBe(offert)
+      cleanup()
+      await ouvrir(compte, PV_SIGNE, false)
+      expect(bouton()).not.toBeNull()
+    })
+
+  it("procès-verbal signé entre-temps, équipe : la phrase du serveur, l'ancien texte revient, le texte tapé reste lisible", async () => {
+    await ouvrir(EQUIPE, PV_SIGNE, false, true)
+    await corriger('Rayure au panneau 4')
+    expect(await screen.findByText(PV_SIGNE.corps.verrouillee)).toHaveAttribute('role', 'alert')
+    expect(screen.getByText(avant.description)).toBeInTheDocument()
+    expect(screen.getByText('Votre texte n\'est pas enregistré : « Rayure au panneau 4 ».')).toBeInTheDocument()
+    expect(screen.queryByText('Réserve modifiée.')).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull() // jamais de passe-outre pour l'équipe
+    await waitFor(() => expect(bouton()).toBeNull())
+    expect(document.body.textContent).not.toMatch(/verrouillee/)
+    expect(ecritures).toHaveLength(1)
+  })
+
+  it('procès-verbal signé, Directeur : « Annuler » ne laisse aucun refus et garde le texte tapé ; « Passer outre » enregistre', async () => {
+    await ouvrir(DIRECTEUR, PV_SIGNE, true)
+    await corriger('Rayure au panneau 4')
+    expect(await dialogue()).toHaveTextContent(PV_SIGNE.effet)
+    expect(document.body.textContent).not.toMatch(/verrouillee/)
+    fireEvent.click(within(await dialogue()).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(bouton()).not.toBeNull())
+    await waitFor(() => expect(bouton()).toBeEnabled())
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/n'est pas enregistré|Réserve modifiée/)
+    expect(ecritures).toEqual([{ corps: { description: 'Rayure au panneau 4', bloquante: false }, marque: null }])
+
+    // Rouvrir : le texte tapé est encore là, « Enregistrer » le renvoie tel quel.
+    fireEvent.click(bouton())
+    expect(await screen.findByLabelText('Texte de la réserve')).toHaveValue('Rayure au panneau 4')
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    fireEvent.click(within(await dialogue()).getByRole('button', { name: 'Passer outre' }))
+    await waitFor(() => expect(ecritures).toHaveLength(3))
+    expect(ecritures.at(-1)).toMatchObject({ corps: { description: 'Rayure au panneau 4' }, marque: 'directeur' })
+    expect(await screen.findByText('Réserve modifiée.')).toBeInTheDocument()
+    expect(await screen.findByText('Rayure au panneau 4')).toBeInTheDocument()
+  })
+
+  const DEFINITIVE = {
+    corps: { detail: 'Réception définitive prononcée le 24/12/2026 : ouvrez un ticket SAV.' },
+    effet: 'La réserve devient bloquante alors que la réception définitive est prononcée.',
+  }
+
+  it('réserve rendue bloquante après la réception définitive, équipe : la phrase du serveur, la réserve reste non bloquante', async () => {
+    await ouvrir(EQUIPE, DEFINITIVE, false)
+    await corriger(avant.description, { bloquante: true })
+    expect(await screen.findByText(DEFINITIVE.corps.detail)).toHaveAttribute('role', 'alert')
+    expect(ecritures).toEqual([{ corps: { description: avant.description, bloquante: true }, marque: null }])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(document.querySelector('.ch-reception__reserve').textContent).not.toMatch(/bloquante/)
+    // Le texte n'a pas changé : l'écran ne dit pas qu'il est perdu.
+    expect(screen.queryByText(/Votre texte n'est pas enregistré/)).toBeNull()
+  })
+
+  it('réserve rendue bloquante après la réception définitive, Directeur : le dialogue dit la phrase ; « Annuler » ne laisse rien, « Passer outre » enregistre', async () => {
+    await ouvrir(DIRECTEUR, DEFINITIVE, false)
+    await corriger(avant.description, { bloquante: true })
+    expect(await dialogue()).toHaveTextContent(DEFINITIVE.corps.detail)
+    expect(await dialogue()).toHaveTextContent(DEFINITIVE.effet)
+    fireEvent.click(within(await dialogue()).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(bouton()).toBeEnabled())
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(document.querySelector('.ch-reception__reserve').textContent).not.toMatch(/bloquante/)
+
+    fireEvent.click(bouton())
+    expect(await screen.findByRole('checkbox', { name: /Bloquante/ })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    fireEvent.click(within(await dialogue()).getByRole('button', { name: 'Passer outre' }))
+    await waitFor(() => expect(ecritures.at(-1)).toMatchObject({ corps: { bloquante: true }, marque: 'directeur' }))
+    expect(await screen.findByText('Réserve modifiée.')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('.ch-reception__reserve').textContent).toMatch(/Ouverte · bloquante/))
   })
 })
