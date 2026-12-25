@@ -162,7 +162,7 @@ const motifDuRefus = (err) => frenchError(err, 'Ce client ne peut pas être cont
    autres, le serveur seul sait s'il y en a un, et sa route répond. */
 async function motifSansContact(id, voitNumero) {
   try {
-    const site = (await installationsApi.getInstallation(id))?.data?.client_site
+    const site = (await installationsApi.getInstallation(id, { suppressErrorToast: true }))?.data?.client_site
     if (!site) return null
     if (site.motif) return site.motif
     if (site.telephone) return normalizePhoneE164(site.telephone) ? null : PAS_WHATSAPP

@@ -22,7 +22,7 @@ const MUET = { suppressErrorToast: true }
 const installationsApi = {
   // Chantiers
   getInstallations: (params) => api.get('/installations/chantiers/', { params }),
-  getInstallation: (id) => api.get(`/installations/chantiers/${id}/`),
+  getInstallation: (id, config) => api.get(`/installations/chantiers/${id}/`, config),
   // ACAL589 — plan de pose (SVG) du calepinage retenu, pour le terrain ;
   // contrat `installations/calepinage_plan_pose.json`.
   getPlanPose: (id) => api.get(`/installations/chantiers/${id}/plan-pose/`),
