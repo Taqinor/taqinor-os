@@ -30,7 +30,7 @@ import {
 import api from '../../api/axios'
 import crmApi from '../../api/crmApi'
 import calepinageApi from '../../api/calepinageApi'
-import { reessayerRelecture, useEtatLecturePret } from '../../features/calepinage/commun/lecturePretAEnvoyer'
+import { reessayerRelecture, useEtatLecturePret, useRelireAuRetour } from '../../features/calepinage/commun/lecturePretAEnvoyer'
 
 stubberEmpreinteOsm()
 
@@ -262,6 +262,25 @@ describe('Lot 55 — retour du réseau : reprises bornées jusqu’à la taille 
     await avancer(60_000)
     expect(ligne().textContent).toBe(attendue)
     expect(renderHook(() => useEtatLecturePret(ID)).result.current).toBe(etat)
+  })
+
+  // ACAL1501 (réserve) — après « Retirer un panneau » puis « Enregistrer », la relecture unique arrive pendant le recalcul :
+  // la puce restait sans chiffre jusqu'au rechargement. Le signal du serveur suffit à lancer la suite, sans `online`.
+  it('ACAL1501 — le serveur dit « recalcul en cours » après l’enregistrement : relu de lui-même jusqu’à la fin du recalcul', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const relire = vi.fn()
+    let enFile = false
+    const vue = renderHook(() => useRelireAuRetour(ID, relire, () => false, () => enFile))
+    enFile = true
+    vue.rerender()
+    expect(relire).not.toHaveBeenCalled() // la relecture d'après enregistrement vient de partir
+    await avancer(5_000)
+    expect(relire).toHaveBeenCalledTimes(2) // 1,5 s puis 4,5 s
+    enFile = false
+    vue.rerender()
+    await avancer(60_000)
+    expect(relire).toHaveBeenCalledTimes(2)
+    expect(renderHook(() => useEtatLecturePret(ID)).result.current).toBeNull()
   })
 
   it('Lot 58 — signal servi sans fin, taille jamais servie : le plafond arrête les reprises, puis la phrase honnête', async () => {

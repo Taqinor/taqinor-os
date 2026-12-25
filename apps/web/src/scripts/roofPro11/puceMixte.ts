@@ -18,12 +18,12 @@ export function ensureMixedOrientChip() {
   chip.dataset.orient = 'mixed';
   chip.setAttribute('aria-pressed', 'false');
   chip.title =
-    'Pose mixte : portrait ou paysage choisi rangée par rangée. Ne pose jamais moins de panneaux qu’une pose uniforme.';
+    'Pose mixte : portrait ou paysage choisi rangée par rangée, ou aile par aile sur un toit en L ou en T. Ne pose jamais moins de panneaux qu’une pose uniforme.';
   chip.textContent = 'Mixte';
   const badge = sibling.querySelector('.rp9-reco-badge');
   if (badge) {
     const clone = badge.cloneNode(true) as HTMLElement;
-    clone.hidden = true; // le mixte ne se BADGE jamais « Recommandé » (il ne balaie pas)
+    clone.hidden = true; // badge « Recommandé » seulement quand le solveur retient la pose mixte (toit en L / T)
     chip.appendChild(clone);
   }
   group.appendChild(chip);

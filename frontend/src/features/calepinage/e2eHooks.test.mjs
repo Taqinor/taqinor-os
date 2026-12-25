@@ -1033,6 +1033,7 @@ export const ALL_HOOKS = [
   'cal-docs-colonne-feuille-reelle',
   'cal-docs-colonne-legende',
   'cal-docs-colonne-motif',
+  'cal-docs-colonne-sans-apercu',
   'cal-docs-colonne-telecharger',
   'cal-docs-plan-cablage',
   'cal-docs-pastille',

@@ -16,7 +16,7 @@ import ZoneEcriture from '../commun/ZoneEcriture'
 import { DossierArchiveContext, RAISON_DOSSIER_ARCHIVE } from '../commun/dossierArchive'
 import { useModeExpertParAdresse } from './modeExpert'
 import { PARAM_CHAMP, amenerDansLaVue, useOuvrirChamp } from './ouvrirChamp'
-import { styleReserve } from './reserveOnglet'
+import { ReserveOngletContext } from './reserveOnglet'
 import {
   ECRANS_ETAPE, ongletsVisibles, premierOngletEtape, useParcours, vueParcours,
 } from './parcoursGuide'
@@ -100,10 +100,11 @@ import {
    ========================================================================== */
 
 /* Dossier archivé : ces onglets ne font que saisir — le panneau entier est désactivé. Les autres mêlent lecture et
-   écriture et posent leur `ZoneEcriture` autour des seules écritures. */
+   écriture et posent leur `ZoneEcriture` autour des seules écritures. « Contrôle rapide d’une chaîne » n’y est pas :
+   il calcule sans rien enregistrer, il reste utilisable (comme en guidé). */
 const ONGLETS_DE_SAISIE = new Set([
   'releve', 'pompage', 'pose-reelle', 'consommation-mesuree', 'equipements-electriques', 'reprise-visite',
-  'controle-chaine', 'postes-pertes', 'photos', 'decisions-electriques', 'saisies-electriques', 'plan', 'pente',
+  'postes-pertes', 'photos', 'decisions-electriques', 'saisies-electriques', 'plan', 'pente',
   'terrain', 'ombriere',
 ])
 
@@ -258,6 +259,7 @@ function RailCorps({
   // ACAL1268 (D-ACAL-66) — pompage : les onglets de résultats et d'électrique du réseau ne s'ouvrent pas (carte de renvoi).
   const pompageSansReseau = estAtelierPompage(contexte)
     && (actif?.groupe === 'Résultats' || ECRANS_ETAPE.electrique.onglets.includes(cleActive))
+  const reserve = !ecran && actif?.hauteurMin ? { minHeight: actif.hauteurMin } : null
   const libelleActif = ecran ? ecran.libelle : actif?.libelle
   const archive = contexte?.archive === true
   const Zone = ONGLETS_DE_SAISIE.has(cleActive) ? ZoneEcriture : Fragment
@@ -309,11 +311,12 @@ function RailCorps({
       </div>
 
       {actif && Composant && !(dansCoque && !expert) && (
-        <TabsContent ref={panneauRef} value={cleVue} data-testid="cal-onglet-panneau" style={styleReserve(ecran ? null : cleActive)}>
+        <TabsContent ref={panneauRef} value={cleVue} data-testid="cal-onglet-panneau">
           {archive && (
             <p role="status" className="mt-3 text-sm text-muted-foreground">{RAISON_DOSSIER_ARCHIVE}</p>
           )}
           <DossierArchiveContext.Provider value={archive}>
+          <ReserveOngletContext.Provider value={reserve}>
           <ErrorBoundary
             key={cleVue}
             fallback={<EchecOnglet libelle={libelleActif} />}
@@ -321,7 +324,7 @@ function RailCorps({
             <Suspense
               fallback={(
                 <div role="status" aria-label="Chargement…" className="mt-3 space-y-3"
-                  style={!ecran && actif?.hauteurMin ? { minHeight: actif.hauteurMin } : undefined}>
+                  style={reserve ?? undefined}>
                   <SkeletonCard />
                   <SkeletonText lines={2} />
                 </div>
@@ -351,6 +354,7 @@ function RailCorps({
               )}
             </Suspense>
           </ErrorBoundary>
+          </ReserveOngletContext.Provider>
           </DossierArchiveContext.Provider>
         </TabsContent>
       )}

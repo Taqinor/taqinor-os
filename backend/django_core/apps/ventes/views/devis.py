@@ -678,6 +678,17 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
             ville = ville_du_lead(lead_obj)
         else:
             lead_obj = None
+        # Le devis que l'écran modifie : lié à un calepinage, son câble se
+        # chiffre à la longueur tracée, comme par tous les autres chemins.
+        pose_cablee = None
+        if corps.get('devis') is not None:
+            from ..domain.cable_dc import pose_du_cable
+            devis_modifie = self.get_queryset().filter(
+                pk=int(corps['devis'])).first()
+            if devis_modifie is None:
+                return Response({'detail': 'Devis inconnu.'},
+                                status=status.HTTP_404_NOT_FOUND)
+            pose_cablee = pose_du_cable(devis_modifie)
         # COP2-V3 — composition IMPOSÉE : même résolution et mêmes contrôles
         # que ``POST devis/auto/`` (règle U3), rien n'est écrit.
         from ..domain.composition_imposee import (
@@ -721,6 +732,7 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
                 hors_reseau=hors_reseau,
                 ville=ville,
                 panneau_prefere_id=None if impose else auto.prefere(panel_watt),
+                pose_cablee=pose_cablee,
                 **impose,
             )
         except AutoDevisError as exc:

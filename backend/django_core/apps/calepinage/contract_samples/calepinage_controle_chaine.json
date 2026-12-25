@@ -1,6 +1,6 @@
 {
   "endpoint": "POST /api/django/calepinage/calepinages/controle-chaine/",
-  "pourquoi": "ACAL626 (C-ACAL-L5-626, CAP-D3-10, PACT10) — contrôle d'UNE chaîne SANS dessin : module, onduleur (identifiants de produits du stock de la société), nombre de modules et température mini SAISIE (obligatoire) ; la maxi est facultative (ACAL1545) : absente, le repli du noyau 70 °C, annoncé dans la source des contrôles à chaud (« … ; température chaude : 70 °C par défaut (valeur de repli du noyau) »). Réponse : `verdict` (`conforme` | `alerte` | `bloquant` | `indetermine`), `controles[]` {code, libelle, valeur (V, arrondie à 0,1), borne (texte qui NOMME la borne et sa valeur), conforme, bloquant, source}, `longueur_min` / `longueur_max` (fenêtre de core/electrique/chaines.py::fenetre_admissible), `manquantes[]` (champs de fiche absents : jamais un faux vert). Rien n'est écrit. Nombres DÉRIVÉS À LA MAIN d'une fiche d'exemple, jamais présentés comme une fiche publiée : module Voc 49,5 V et Vmp 41,4 V à 25 °C, β(Voc) −0,27 %/°C, coefficient Vmp −0,35 %/°C ; onduleur tension maximale absolue 1 000 V, plage MPPT 200-850 V, démarrage 250 V. À −5 °C : Voc = 49,5 × (1 + 0,0027 × 30) = 53,51 V, Vmp = 41,4 × (1 + 0,0035 × 30) = 45,75 V ; à 70 °C : Vmp = 41,4 × (1 − 0,0035 × 45) = 34,88 V. 22 modules ⇒ 1 177,2 V (rouge sur 1 000 V), 1 006,4 V, 767,3 V ; 16 modules ⇒ 856,2 V, 732,0 V, 558,1 V. Fenêtre : max = min(⌊1000 / 53,51⌋, ⌊850 / 45,75⌋) = 18 ; min = max(⌈200 / 34,88⌉, ⌈250 / 34,88⌉) = 8. Servi par ACAL627, lu par ACAL628.",
+  "pourquoi": "ACAL626 (C-ACAL-L5-626, CAP-D3-10, PACT10) — contrôle d'UNE chaîne SANS dessin : module, onduleur (identifiants de produits du stock de la société), nombre de modules et température mini SAISIE (obligatoire) ; la maxi est facultative (ACAL1545) : absente, le repli du noyau 70 °C, annoncé dans la source des contrôles à chaud (« … ; température chaude : 70 °C par défaut (valeur de repli du noyau) »). Réponse : `verdict` (`conforme` | `alerte` | `bloquant` | `indetermine`), `controles[]` {code, libelle, valeur (V, arrondie à 0,1), borne (texte qui NOMME la borne et sa valeur), conforme, bloquant, source}, `longueur_min` / `longueur_max` (fenêtre de core/electrique/chaines.py::fenetre_admissible), `manquantes[]` (champs de fiche absents : jamais un faux vert). Rien n'est écrit. Nombres DÉRIVÉS À LA MAIN d'une fiche d'exemple, jamais présentés comme une fiche publiée : module Voc 49,5 V et Vmp 41,4 V à 25 °C, β(Voc) −0,27 %/°C, coefficient Vmp −0,35 %/°C ; onduleur tension maximale absolue 1 000 V, plage MPPT 200-850 V, démarrage 250 V. À −5 °C : Voc = 49,5 × (1 + 0,0027 × 30) = 53,51 V, Vmp = 41,4 × (1 + 0,0035 × 30) = 45,75 V ; à 70 °C : Vmp = 41,4 × (1 − 0,0035 × 45) = 34,88 V. 22 modules ⇒ 1 177,2 V (rouge sur 1 000 V), 1 006,4 V, 767,3 V ; 16 modules ⇒ 856,2 V, 732,0 V, 558,1 V. Fenêtre : max = min(⌊1000 / 53,51⌋, ⌊850 / 45,75⌋) = 18 ; min = max(⌈200 / 34,88⌉, ⌈250 / 34,88⌉) = 8. Quand l'onduleur admet plus que le matériel DC disponible (1 000 V pour le matériel courant, ou la tension assignée du catalogue de la société), un cinquième contrôle bloquant `organes_dc` juge la même tension à vide à froid contre cette tension assignée, et `longueur_max` en tient compte : `exemple_materiel_dc`, onduleur 1 100 V et plage MPPT 200-1 000 V, 20 modules ⇒ 1 070,2 V, ⌊1000 / 53,51⌋ = 18. Servi par ACAL627, lu par ACAL628.",
   "exemple_corps": {
     "module_produit": 31,
     "onduleur_produit": 42,
@@ -34,6 +34,26 @@
       {"code": "mppt_haut", "libelle": "Tension MPP à froid de la chaîne", "valeur": 1006.4, "borne": "haut de plage MPPT de l'onduleur (850 V)", "conforme": false, "bloquant": false, "source": "fiches module et onduleur"},
       {"code": "mppt_bas", "libelle": "Tension MPP à chaud de la chaîne", "valeur": 767.3, "borne": "bas de plage MPPT de l'onduleur (200 V)", "conforme": true, "bloquant": false, "source": "fiches module et onduleur"},
       {"code": "demarrage", "libelle": "Tension MPP à chaud face au démarrage", "valeur": 767.3, "borne": "tension de démarrage de l'onduleur (250 V)", "conforme": true, "bloquant": true, "source": "fiches module et onduleur"}
+    ],
+    "longueur_min": 8,
+    "longueur_max": 18,
+    "manquantes": []
+  },
+  "exemple_corps_materiel_dc": {
+    "module_produit": 31,
+    "onduleur_produit": 43,
+    "nombre_modules": 20,
+    "temperature_min_c": -5.0,
+    "temperature_max_c": 70.0
+  },
+  "exemple_materiel_dc": {
+    "verdict": "bloquant",
+    "controles": [
+      {"code": "voc_froid", "libelle": "Tension à vide à froid de la chaîne", "valeur": 1070.2, "borne": "tension maximale absolue de l'onduleur (1 100 V)", "conforme": true, "bloquant": true, "source": "fiches module et onduleur"},
+      {"code": "organes_dc", "libelle": "Tension à vide à froid face au matériel DC", "valeur": 1070.2, "borne": "tension assignée du matériel DC disponible (1 000 V)", "conforme": false, "bloquant": true, "source": "fiche module et matériel DC courant ou du catalogue"},
+      {"code": "mppt_haut", "libelle": "Tension MPP à froid de la chaîne", "valeur": 914.9, "borne": "haut de plage MPPT de l'onduleur (1 000 V)", "conforme": true, "bloquant": false, "source": "fiches module et onduleur"},
+      {"code": "mppt_bas", "libelle": "Tension MPP à chaud de la chaîne", "valeur": 697.6, "borne": "bas de plage MPPT de l'onduleur (200 V)", "conforme": true, "bloquant": false, "source": "fiches module et onduleur"},
+      {"code": "demarrage", "libelle": "Tension MPP à chaud face au démarrage", "valeur": 697.6, "borne": "tension de démarrage de l'onduleur (250 V)", "conforme": true, "bloquant": true, "source": "fiches module et onduleur"}
     ],
     "longueur_min": 8,
     "longueur_max": 18,

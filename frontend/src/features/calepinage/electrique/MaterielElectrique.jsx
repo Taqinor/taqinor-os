@@ -5,7 +5,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { toastSuccess } from '../../../lib/toast'
 import { Badge, Button, Card, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
-import { AvisConflit } from './AvisSaisies'
+import { AlerteEcriture, AvisConflit } from './AvisSaisies'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import { ROLES, libelleProvenance, libelleChampManquant } from './MaterielElectrique.helpers'
@@ -111,7 +111,7 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
         </header>
 
         {erreurs.materiel
-          ? <p role="alert" className="text-sm text-destructive" data-testid="acal149-bandeau">{erreurs.materiel}</p>
+          ? <AlerteEcriture signal={erreurs} className="text-sm text-destructive" data-testid="acal149-bandeau">{erreurs.materiel}</AlerteEcriture>
           : null}
 
         <form className="flex flex-col gap-3" onSubmit={enregistrer} data-testid="acal149-formulaire">
