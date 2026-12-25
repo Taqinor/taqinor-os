@@ -257,6 +257,106 @@ export function moduleDeDepart(catalogue: CatalogueModules, wattDuDevis?: number
   return duDevis ?? catalogue.choisissables[0] ?? null;
 }
 
+/** Le module que le DOCUMENT déclare : un seul `modules[]`, au watt de son `panelWatt` — sinon aucun. */
+export function moduleDeclare(doc: { modules?: unknown; panelWatt?: unknown } | null | undefined): ModuleDocument | null {
+  const m = Array.isArray(doc?.modules) && doc.modules.length === 1 ? doc.modules[0] as Partial<ModuleDocument> : null;
+  return m?.id && m.pmaxWc === doc?.panelWatt ? m as ModuleDocument : null;
+}
+
+/**
+ * Le module d'un pan pour sa PUISSANCE : le sien ; un pan sans `moduleId`, dans un document qui ne déclare qu'UN module,
+ * prend celui-là s'il est à la puissance `panelWatt` du document (rien sans `panelWatt`) (la règle du lecteur serveur `core/calepinage/pans_poses.py`). Jamais pour une installation existante.
+ * N'écrit rien sur le pan.
+ */
+export function moduleIdDuPan(
+  pan: { moduleId?: string | null; existant?: boolean } | null | undefined,
+  modulesDuDocument: readonly unknown[] | null | undefined,
+  panelWatt: unknown,
+): string | undefined {
+  if (pan?.moduleId) return pan.moduleId;
+  const seul = pan?.existant ? null : moduleDeclare({ modules: modulesDuDocument, panelWatt });
+  return seul && positif(seul.pmaxWc) ? seul.id : undefined;
+}
+
+/** ACAL1273 — document relu SANS aucun module : le module de départ sur chaque pan (hors installation
+ *  existante), donc écrit au premier enregistrement ; un document qui en désigne un reste tel quel.
+ *  Quand le document DÉCLARE un module (`moduleDeclare`), il vaut pour tout pan non choisi et PAS ENCORE posé. Un pan déjà
+ *  posé ne change pas à l'ouverture (son chiffre est peut-être au devis) : il ne prend le module déclaré que si son kWc
+ *  enregistré est déjà celui de ce module ; sinon l'écran le dit et propose de reposer (`avisModuleDesPans`).
+ *  Sans module déclaré ni désigné, le module de départ ne va pas non plus à un pan posé à une autre puissance. */
+export function poserModuleDeDepart(
+  pans: { id: string; moduleId?: string; existant?: boolean; moduleChoisi?: boolean }[],
+  zonesDuDocument: readonly { id?: unknown; geometry?: { moduleId?: unknown; count?: unknown } }[] | null | undefined,
+  depart: ModuleDocument | null,
+  documentRelu?: { modules?: unknown; panelWatt?: unknown } | null,
+): void {
+  const declare = moduleDeclare(documentRelu);
+  if (declare) {
+    const enregistre = new Map((zonesDuDocument ?? []).map((z) => [z.id, z.geometry as { count?: unknown; kwc?: unknown } | undefined]));
+    for (const p of pans) {
+      const geo = enregistre.get(p.id);
+      const n = Number(geo?.count);
+      const autrePose = n > 0 && !(Math.abs((Number(geo?.kwc) * 1000) / n - declare.pmaxWc) < 2.5);
+      if (!p.existant && !p.moduleChoisi && !autrePose) p.moduleId = declare.id;
+    }
+    return;
+  }
+  if ((zonesDuDocument ?? []).some((z) => z?.geometry?.moduleId)) {
+    // Lot 73 (e) — un document à UN module : le pan VIDE qui n'en porte pas prend le sien, jamais le 720 W. Un pan déjà posé
+    // garde ce qui est enregistré : son kWc (peut-être déjà au devis) ne change pas à l'ouverture.
+    const ids = new Set(pans.filter((p) => !p.existant && p.moduleId).map((p) => p.moduleId));
+    const dejaPose = new Set((zonesDuDocument ?? []).filter((z) => Number(z?.geometry?.count) > 0).map((z) => z.id));
+    if (ids.size === 1) for (const p of pans) if (!p.existant && !p.moduleId && !p.geometrieEnregistree?.panels?.length && !dejaPose.has(p.id)) p.moduleId = [...ids][0];
+    return;
+  }
+  if (!depart) return;
+  const enregistre = new Map((zonesDuDocument ?? []).map((z) => [z.id, z.geometry as { count?: unknown; kwc?: unknown } | undefined]));
+  for (const p of pans) {
+    const geo = enregistre.get(p.id);
+    const watt = (Number(geo?.kwc) * 1000) / Number(geo?.count);
+    // Sans kWc ni compte enregistrés, rien ne contredit le module de départ.
+    const autrePose = Number.isFinite(watt) && watt > 0 && Math.abs(watt - (depart.pmaxWc ?? 0)) >= 2.5;
+    if (!p.existant && !autrePose) p.moduleId = depart.id;
+  }
+}
+
+/**
+ * Ce que l'écran doit DIRE des pans DÉJÀ posés, qu'on n'a pas touchés à l'ouverture : un panneau autre que celui que le
+ * dossier déclare (`ids` = ceux qu'un geste peut reposer), ou un panneau supposé quand le dossier n'en déclare aucun.
+ * La puissance « enregistrée » est celle de la pose (`kwc / count`) ; `panneauDe` rend le panneau à la fiche duquel
+ * l'écran AFFICHE le pan, et quand les deux diffèrent l'avis dit les deux. PURE.
+ */
+export function avisModuleDesPans(
+  pans: readonly { id: string; label?: string; moduleId?: string; moduleChoisi?: boolean; existant?: boolean;
+    geometrieEnregistree?: { count?: number; kwc?: number } | null }[],
+  doc: { modules?: unknown; panelWatt?: unknown; zones?: unknown } | null | undefined,
+  panneauDe: (pan: { id: string }) => ModuleDocument,
+): { texte: string; ids: string[] } {
+  const declare = moduleDeclare(doc);
+  const lignes: string[] = [];
+  const ids: string[] = [];
+  const zones = (Array.isArray(doc?.zones) ? doc.zones : []) as { id?: unknown; geometry?: { moduleId?: unknown } }[];
+  if (doc) pans.forEach((p, i) => {
+    if (p.existant || p.moduleChoisi || !(Number(p.geometrieEnregistree?.count) > 0)) return;
+    const kwc = Number(p.geometrieEnregistree?.kwc);
+    const watt = kwc > 0 ? Math.round((kwc * 1000) / Number(p.geometrieEnregistree?.count)) : panneauDe(p).pmaxWc ?? 0;
+    const nom = p.label || `Pan ${i + 1}`;
+    const affiche = panneauDe(p);
+    const autre = affiche.id !== ID_MODULE_PAR_DEFAUT && positif(affiche.pmaxWc) && !(Math.abs(watt - (affiche.pmaxWc as number)) < 2.5);
+    const dit = `${nom} : enregistré à ${watt} W, affiché selon le panneau du dossier, ${affiche.pmaxWc} W.`;
+    if (declare && !(Math.abs(watt - (declare.pmaxWc ?? 0)) < 2.5)) {
+      ids.push(p.id);
+      lignes.push(autre ? dit : `${nom} est posé en ${watt} W, le dossier déclare ${declare.pmaxWc} W.`);
+    } else if (autre) {
+      lignes.push(dit);
+    } else if (!declare && !(zones.some((z) => z.id === p.id) ? zones.find((z) => z.id === p.id)?.geometry?.moduleId : p.moduleId)) {
+      lignes.push(`${nom} : le dossier ne précise pas le panneau, ${watt} W supposé.`);
+    }
+  });
+  if (ids.length) lignes.push('Pour effacer l’écart : « Reposer avec le panneau du dossier ».'); // le geste, nommé
+  return { texte: lignes.join(' '), ids };
+}
+
 /**
  * CALX109 — les cotes de pavage d'un module, ou un REFUS qui nomme le champ.
  *
