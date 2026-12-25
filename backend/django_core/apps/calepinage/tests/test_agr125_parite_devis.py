@@ -487,6 +487,18 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         for sensible in ('prix_achat', '432.1'):
             self.assertNotIn(sensible, json.dumps(gardee))
 
+    def test_dacal322_sans_droit_de_lire_les_devis_la_pompe_du_devis_n_est_pas_servie(self):
+        """D-ACAL-106 — « garder la pompe du devis » demandé par un compte qui ne lit pas les devis : le calcul
+        choisit sa pompe et le dit ; le nom de la pompe du devis ne sort pas par cette route."""
+        from unittest import mock
+
+        petite = self._petite_pompe()
+        self._devis_de_pompage(self.pompe)
+        with mock.patch('apps.calepinage.services.devis.lit_les_devis', return_value=False):
+            rendu = self._calepinage(dict(self._complet(), pompe_gardee='devis'))
+        self.assertEqual(rendu['pompe']['produit'], petite.pk)
+        self.assertTrue(any('droit de lire les devis' in a for a in rendu['avertissements']), rendu['avertissements'])
+
     def test_dacal322_le_choix_est_range_et_recharge(self):
         self._petite_pompe()
         self._devis_de_pompage(self.pompe)
