@@ -15,7 +15,7 @@ Run :
 import itertools
 from datetime import date, time, timedelta
 from decimal import Decimal
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -25,7 +25,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Client, Lead
 from apps.crm.selectors import MOTIF_CONTACT_REFUSE
-from apps.installations.models import Installation, Intervention
+from apps.installations.models import Installation, Intervention, Reserve
 from apps.installations.services import create_installation_from_devis
 from apps.installations.whatsapp_client import LONGUEUR_MAX_MESSAGE, MOTIF_SANS_NUMERO
 from apps.roles.models import Role
@@ -368,3 +368,23 @@ class LienWhatsappTests(TestCase):
         self.assertEqual(r.status_code, 409, r.content)
         self.assertIn(MOTIF_CONTACT_REFUSE, r.content.decode())
         self.assertNotIn('wa_url', r.json())
+
+    # ── chantiers/{id}/reception/ : messages prêts (D-CHL5-43) ───────────────
+    def _messages(self, user):
+        r = _auth(user).get(f'{BASE}{self.inst.pk}/reception/')
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()['messages_client']
+
+    def test_reserve_levee_un_message_pret_pour_le_bureau_seul(self):
+        Client.objects.filter(pk=self.inst.client_id).update(telephone='0661234567')
+        Reserve.objects.create(company=self.company, installation=self.inst, description='Ouverte')
+        levee = Reserve.objects.create(
+            company=self.company, installation=self.inst, description='Goulotte à refixer',
+            statut=Reserve.Statut.RESOLUE)
+        lu = self._messages(self.directeur)
+        self.assertEqual([m['reserve'] for m in lu['reserves_levees']], [levee.pk])
+        self.assertIn('Goulotte à refixer', unquote(lu['reserves_levees'][0]['wa_url']))
+        self.assertIsNone(self._messages(self.technicien))
+        self._opposer()
+        lu = self._messages(self.directeur)
+        self.assertEqual((lu['motif'], lu['reserves_levees']), (MOTIF_CONTACT_REFUSE, []))

@@ -3,6 +3,7 @@ serveur (P48-02, P48-04, P410-01, P410-03)."""
 from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest import mock
+from urllib.parse import unquote
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
@@ -540,6 +541,52 @@ class DureeEtDocumentsTests(SimpleTestCase):
         self.assertEqual(len(bureau), 2)
         self.assertEqual({d['url'] for d in bureau}, {None})
         self.assertNotIn(None, {d['url'] for d in client})
+
+
+class MessagesDeReceptionTests(SimpleTestCase):
+    """D-CHL5-43 — sans base : les messages que la Réception tient prêts."""
+
+    CONTACT = {'numero': '0661234567', 'motif': None}
+    RESERVES = [
+        {'id': 1, 'statut': 'ouverte', 'retrait': None, 'description': 'Goulotte à refixer'},
+        {'id': 2, 'statut': 'resolue', 'retrait': None,
+         'description': 'Coffret rayé, remise de 500 DH accordée'},
+        {'id': 3, 'statut': 'resolue', 'retrait': {'motif': 'doublon'}, 'description': 'Doublon'},
+    ]
+
+    def _lire(self, contact=None, ecrit=True, appel='Mme Alaoui', annule=False):
+        with mock.patch.object(whatsapp_client, 'contact_du_chantier',
+                               return_value=contact or self.CONTACT) as garde, \
+                mock.patch('apps.installations.permissions.peut_ecrire_au_client',
+                           return_value=ecrit), \
+                mock.patch('apps.installations.suivi_client._salutation',
+                           return_value={'appel': appel}):
+            lu = whatsapp_client.messages_de_reception(
+                SimpleNamespace(annule=annule), self.RESERVES, None)
+        self.assertLessEqual(garde.call_count, 1)
+        return lu
+
+    def test_seule_la_reserve_levee_a_un_message_sans_montant(self):
+        lu = self._lire()
+        self.assertIsNone(lu['motif'])
+        self.assertEqual([m['reserve'] for m in lu['reserves_levees']], [2])
+        adresse, texte = unquote(lu['reserves_levees'][0]['wa_url']).split('?text=')
+        self.assertEqual(adresse, 'https://wa.me/212661234567')
+        self.assertTrue(texte.startswith('Bonjour Mme Alaoui, le point noté'), texte)
+        self.assertIn('Coffret rayé', texte)
+        self.assertNotIn('500', texte)
+        sans_nom = unquote(self._lire(appel=None)['reserves_levees'][0]['wa_url'])
+        self.assertIn('?text=Bonjour, le point', sans_nom)
+
+    def test_sans_contact_possible_un_motif_et_aucun_lien(self):
+        for contact, motif in (
+                ({'numero': None, 'motif': 'Client opposé'}, 'Client opposé'),
+                ({'numero': '12', 'motif': None}, whatsapp_client.MOTIF_NUMERO_INUTILISABLE)):
+            self.assertEqual(self._lire(contact), {'motif': motif, 'reserves_levees': []})
+
+    def test_rien_sans_le_droit_d_ecrire_ni_sur_un_chantier_annule(self):
+        self.assertIsNone(self._lire(ecrit=False))
+        self.assertIsNone(self._lire(annule=True))
 
 
 class DevisSigneSansOnduleurTests(SimpleTestCase):

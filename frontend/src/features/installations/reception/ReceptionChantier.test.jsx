@@ -1569,7 +1569,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     // ACHT1509 — la note dictée s'ÉCOUTE : lecteur audio sur l'adresse servie.
     expect(lignes[0].querySelector('audio')).toHaveAttribute('src', servie.memo.url)
     expect(lignes[0].querySelector('audio')).toHaveAttribute('controls')
-    expect(document.querySelector('.ch-reception__compte-reserves').textContent).toBe('1 réserve notée')
+    expect(document.querySelector('.ch-reception__compte-reserves').textContent).toBe('2 réserves notées')
     expect(screen.getByRole('img', { name: 'Signature de Omar Chraibi' })).toHaveAttribute('src', recu.data.signature.image)
     // Le contrat le dit : une note dictée ne se joint pas à une réserve posée sur le chantier.
     expect(screen.queryByRole('button', { name: /Dicter/ })).toBeNull()
@@ -1876,5 +1876,33 @@ describe('Réception — réserve gardée par le serveur, chaîne réelle du pas
     await waitFor(() => expect(ecritures.at(-1)).toMatchObject({ corps: { bloquante: true }, marque: 'directeur' }))
     expect(await screen.findByText('Réserve modifiée.')).toBeInTheDocument()
     await waitFor(() => expect(document.querySelector('.ch-reception__reserve').textContent).toMatch(/Ouverte · bloquante/))
+  })
+  it('D-CHL5-43 · réserve levée : le message au client s’ouvre en un toucher, ou le motif se dit', async () => {
+    preparer()
+    const reception = reponseContrat('installations', 'chantier_reception').data
+    const levee = reception.reserves.find((r) => r.id === 16)
+    const { wa_url: lien } = reception.messages_client.reserves_levees[0]
+    const avant = { ...reception, reserves: [{ ...levee, statut: 'ouverte', levee_le: null }], messages_client: { motif: null, reserves_levees: [] } }
+    installationsApi.getChantierReception.mockResolvedValue({ data: avant })
+    installationsApi.leverReserveChantier.mockImplementation(async () => {
+      installationsApi.getChantierReception.mockResolvedValue({ data: { ...reception, reserves: [levee] } })
+      return { data: levee }
+    })
+    const { unmount } = monter()
+    const bouton = await screen.findByRole('button', { name: 'Lever' })
+    expect(screen.queryByRole('link', { name: /Prévenir le client/ })).toBeNull()
+    fireEvent.click(bouton)
+    fireEvent.click(await screen.findByRole('button', { name: 'Lever la réserve' }))
+    expect(await screen.findByText('Réserve levée.')).toBeInTheDocument()
+    const pret = (await screen.findAllByRole('link', { name: 'Prévenir le client par WhatsApp' })).at(-1)
+    expect(pret).toHaveAttribute('href', lien)
+    unmount()
+
+    const motif = 'Aucun numéro de contact sur la fiche'
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...reception, reserves: [levee], messages_client: { motif, reserves_levees: [] } } })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: '1 levée' }))
+    expect(await screen.findByText(`Pas de message au client : ${motif}`)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Prévenir le client/ })).toBeNull()
   })
 })

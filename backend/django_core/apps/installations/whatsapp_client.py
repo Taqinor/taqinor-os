@@ -121,6 +121,49 @@ def lien_whatsapp_client(installation, message):
     return url
 
 
+def _bonjour(installation):
+    """« Bonjour M. Alaoui, » : la salutation de la page de suivi ; « Bonjour, »
+    quand elle ne nomme personne."""
+    from .suivi_client import _salutation
+    appel = (_salutation(installation) or {}).get('appel')
+    return f'Bonjour {appel},' if appel else 'Bonjour,'
+
+
+def _message_reserve_levee(bonjour, description):
+    """La description telle qu'un document du client la dit : sans montant."""
+    from core.texte_libre import pour_document
+    point = ' '.join((pour_document(description) or '').split())
+    if not point:
+        return f'{bonjour} un point noté sur votre installation est réglé.'
+    return f'{bonjour} le point noté sur votre installation est réglé : « {point} ».'
+
+
+def messages_de_reception(installation, reserves, user):
+    """D-CHL5-43 — les messages au client que la Réception tient prêts, UN
+    toucher chacun, rien ne part seul : ``{motif, reserves_levees: [{reserve,
+    wa_url}]}``. ``reserves`` : celles que sert ``reserves_de_reception`` ; une
+    réserve retirée n'a pas de message. ``motif`` : pourquoi aucun lien n'est
+    possible. ``None`` sur un chantier annulé ou pour qui n'écrit pas au client."""
+    from apps.ventes.utils.whatsapp import build_wa_url
+
+    from .permissions import peut_ecrire_au_client
+    if installation.annule or not peut_ecrire_au_client(user):
+        return None
+    contact = contact_du_chantier(installation)
+    motif = contact['motif']
+    if motif is None and not build_wa_url(contact['numero'], ''):
+        motif = MOTIF_NUMERO_INUTILISABLE
+    if motif:
+        return {'motif': motif, 'reserves_levees': []}
+    bonjour = _bonjour(installation)
+
+    def lien(message):
+        return build_wa_url(contact['numero'], message[:LONGUEUR_MAX_MESSAGE])
+    return {'motif': None, 'reserves_levees': [
+        {'reserve': r['id'], 'wa_url': lien(_message_reserve_levee(bonjour, r['description']))}
+        for r in reserves if r['statut'] == 'resolue' and not r['retrait']]}
+
+
 def corps_lien_rapport(interv, request):
     """Réponse de ``lien-rapport`` : jeton, chemin, URL publique de la PAGE
     ``/intervention-rapport/<jeton>`` (WIR264) et lien WhatsApp du client (409
