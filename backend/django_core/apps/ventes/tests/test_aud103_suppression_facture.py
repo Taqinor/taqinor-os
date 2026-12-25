@@ -523,6 +523,33 @@ class TestPasseOutreSuppressionFacture(TestCase):
         self.assertTrue(Paiement.objects.filter(pk=paiement.pk).exists())
         self.assertFalse(self._journal(facture.pk).exists())
 
+    def test_avance_de_reemission_part_avec_la_facture(self):
+        """APOD73 — l'avance née de la réémission sous le payé part avec la
+        facture ; utilisée ailleurs, elle retient la suppression."""
+        from apps.facturation.suppression import blocage_paiement
+        from apps.ventes.domain.encaissements import ventiler_avance
+        from apps.ventes.domain.facturation_ops import emettre_facture
+        facture = self._facture(statut=Facture.Statut.BROUILLON)  # TTC 6 000
+        self._paiement(facture, '10000')
+        emettre_facture(facture, user=self.directeur, crediter_trop_percu=True)
+        facture.refresh_from_db()
+        self.assertEqual(facture.statut, Facture.Statut.PAYEE)
+        avance = Paiement.objects.get(company=self.company, facture=None)
+        self.assertEqual(avance.montant, Decimal('4000'))
+        self.assertIn(f'part avec la facture {facture.reference}',
+                      blocage_paiement(avance))
+        autre = self._facture()
+        ventiler_avance(paiement=avance, facture=autre,
+                        montant=Decimal('4000'), user=self.directeur)
+        self._refusee_pour_tous(
+            facture, f'née de la réémission de {facture.reference}')
+        avance.affectations.all().delete()
+        r = self.api_dir.delete(self._url(facture))
+        self.assertIn('1 avance de trop-perçu', r.data['passe_outre_effet'])
+        r = self.api_dir.delete(self._url(facture), **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        self.assertFalse(Paiement.objects.filter(company=self.company).exists())
+
     def _refusee_pour_tous(self, facture, *fragments):
         """409 au Directeur, avec ou sans l'en-tête, sans « Passer outre »."""
         for extra in ({}, ENTETE):

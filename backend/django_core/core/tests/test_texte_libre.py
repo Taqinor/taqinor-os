@@ -134,6 +134,17 @@ class LectureEtDocumentTests(SimpleTestCase):
         self.assertEqual(T.pour_document(f'Onduleur à refixer, retenue de {T.MENTION}', TECH), 'Onduleur à refixer')
         self.assertEqual(T.pour_document('Code portail 4582, sonner à 9 h', TECH), 'Code portail 4582, sonner à 9 h')
 
+    def test_designation_saisie_seul_le_montant_part(self):
+        """D-CHL5-56 — quantité, référence, puissance et date restent ; un
+        article du catalogue sort mot pour mot ; vide : l'appelant met le nom."""
+        for texte in ('Câble 6 mm² x 25 m', '12 panneaux 550 Wc',
+                      'Onduleur 5 kW réf. JKM-550 posé le 12/03/2026'):
+            self.assertEqual(T.designation_pour_document(texte, 'Goulotte'), texte)
+        self.assertEqual(T.designation_pour_document('Location nacelle 900 DH', 'Goulotte'),
+                         'Location nacelle')
+        self.assertEqual(T.designation_pour_document('Retenue de 900 DH', 'Goulotte'), '')
+        self.assertEqual(T.designation_pour_document('Coffret DH 63', 'Coffret DH 63'), 'Coffret DH 63')
+
     def test_client_du_portail_et_lecture_publique_lisent_tout(self):
         self.assertFalse(T.masque(_compte(portee='client')))
         self.assertFalse(T.masque(SimpleNamespace(is_authenticated=False)))

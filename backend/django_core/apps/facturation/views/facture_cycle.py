@@ -103,21 +103,37 @@ class FactureCycleActionsMixin:
         # ne fait plus que traduire ses refus en 400/403 français.
         from apps.ventes.domain.facturation_ops import EmissionRefusee, emettre_facture
         from apps.ventes.domain.recouvrement import CreditHoldError
+        from core import passe_outre
+        from apps.facturation.reemission import (
+            effet_credit_trop_percu, refus_total_sous_le_paye)
+        # APOD73 — sous son payé, le Directeur passe outre : le trop-perçu
+        # devient une avance de son client.
+        effet = (effet_credit_trop_percu(facture)
+                 if refus_total_sous_le_paye(facture) else None)
+        crediter = bool(effet) and passe_outre.accorde(request)
         try:
             anomalies = emettre_facture(  # VNT32 : lignes OU libellé
                 facture, user=request.user, source='ecran_facture',
-                exiger_lignes=True)
+                exiger_lignes=True, crediter_trop_percu=crediter)
         except EmissionRefusee as exc:
             vide = not (facture.lignes.exists() or facture.libelle)
             corps = {'detail': exc.motif}
             if exc.code:
                 corps['code'] = exc.code
+            if effet and exc.code == 'total_sous_le_paye':
+                corps = passe_outre.marquer(corps, request, effet=effet)
             return Response(corps, status=(
                 status.HTTP_409_CONFLICT if vide or exc.etat
                 else status.HTTP_400_BAD_REQUEST))
         except CreditHoldError as exc:
             return Response({'detail': exc.motif},
                             status=status.HTTP_403_FORBIDDEN)
+        if crediter:
+            passe_outre.tracer(
+                facture, request=request,
+                motif=passe_outre.motif_ecrit(request) or None,
+                geste=f'Émission de la facture {facture.reference} sous son '
+                      f'payé — {effet}')
         data = FactureSerializer(facture, context={'request': request}).data
         if anomalies:
             data['anomalies'] = anomalies
