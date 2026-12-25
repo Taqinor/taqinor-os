@@ -2694,3 +2694,14 @@ Non vérifié : la page de proposition dans un navigateur (sonde au niveau des f
 4. À trancher (hérité) : changer l'inclinaison en pose libre garde les positions — écran = document 0/9 (1/9 sur `main`), avec chevauchements.
 5. À trancher (hérité) : la visionneuse de repli dessine toujours des boîtes 2384 × 1303 ; sens désormais juste 616/616 pans, mais paires en hausse (portrait 19 478 → 21 217).
 - Non vérifié : rendu WebGL réel ; sondes « main » faites sur l'ancien `main`.
+
+## `lot69/cloud-brouillon-telephone` @ `3f46b9989c` — le cas bloquant de la contre-vérification est corrigé (lane du banc, mesuré au navigateur ; non recontre-vérifié)
+
+- `58aa8bfc2c` — **« reprise écartée »** : « Reprendre » passe de 22 × 146 px (6/27, le toucher ouvrait « Effacer ») à **224 × 44 à 390 de large, 178 × 44 à 360 ; 27/27 ; ouvre sa propre cible** aux 3 tailles × 0 / 1 / 2 alertes ; la phrase se lit en entier. Test rouge → 19/19. Règle posée dans la feuille 56 (le garde du test l'impose), à solde négatif : **56 : 2 202 → 2 201 lignes** ; 58 inchangée (915).
+  - Carte, 0 alerte : 390 × 844 322 → 430 px ; 360 × 740 172 → 276 ; 360 × 640 **80 → 176**.
+  - **Contrepartie avec 1 ou 2 alertes** (la phrase entière au lieu de « … ») : bandeau 113 → 151/155 px ; carte 468 → 430, 318 → 276, 218 → 176. « Détail » ouvert + 1 alerte : carte 404 → 346 (390 × 844), **134 → 80 (360 × 640)**.
+- `3f46b9989c` — test structurel durci : un `grid-row` seul dans la feuille 58, ou un sélecteur sans « cal-brouillon », le rendent rouge (mutations jouées).
+- Non-régression du brouillon ordinaire × 0 à 3 avertissements, 6 tailles : 24 captures sur 24 identiques au pixel.
+- vitest coque + bandeaux 798/798, calepinage 98/98, `node --test` 10 + 125 + 73, eslint, build, hex, budgets, 4 gardes racine OK.
+- Antérieur, non touché : en paysage 844 × 390, reprise écartée, « Effacer » fait 24 × 44.
+- Suite : lane lancée pour fusionner cette tête dans `cloud-banc86` et mesurer l'arbre fusionné au navigateur (jamais vu), états combinés compris.
