@@ -388,6 +388,24 @@ class SuiviClientTests(TestCase):
                          ['Devis signé'])
         self._refuse('recu-acompte')
 
+    def test_recu_absent_quand_la_facture_d_acompte_est_annulee(self):
+        from apps.ventes.models import Facture
+        paiement = self._acompte()
+        self.assertEqual(self._pdf('recu-acompte').status_code, 200)
+        Facture.objects.filter(pk=paiement.facture_id).update(statut=Facture.Statut.ANNULEE)
+        self._refuse('recu-acompte')
+        self.assertEqual([d['libelle'] for d in self._public().json()['suivi_client']['documents']],
+                         ['Devis signé'])
+
+    def test_chantier_ou_intervention_annules_ne_servent_plus_ces_pdf(self):
+        self._acompte()
+        for objet, champ in ((self.inst, 'annule'), (self.interv, 'annulee')):
+            type(objet).objects.filter(pk=objet.pk).update(**{champ: True})
+            for document in ('devis-signe', 'recu-acompte'):
+                self._refuse(document)
+            type(objet).objects.filter(pk=objet.pk).update(**{champ: False})
+        self.assertEqual(self._pdf('devis-signe').status_code, 200)
+
     def test_rendu_impossible_dit_sans_erreur_500(self):
         from unittest import mock
         with mock.patch('apps.ventes.selectors_portail.pdf_devis_signe', side_effect=RuntimeError('stockage')), \
