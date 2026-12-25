@@ -214,20 +214,24 @@ def _dessin_d_obstacle(obstacle, vers_feuille, **style):
         _n(x), _n(y), _n(r), trace[trace.index(' fill='):])
 
 
-def rectangle_du_module(centre, azimut_deg, demi_rangee, demi_pente, angle_deg=0.0):
+def rectangle_du_module(centre, azimut_deg, demi_rangee, demi_pente, angle_deg=0.0, cos_pente=1.0):
     """Les 4 coins ``(x, y)`` (Est, Nord) d'un module, à SON angle.
 
     Mêmes axes et même sens que l'atelier (``freeLayout.ts::geomAxes`` et
-    ``panelCornersUV``) : ``u`` le long de la rangée, ``f`` vers l'aval,
-    ``angleDeg`` tourne de ``u`` vers ``f`` le rectangle déjà projeté."""
+    ``panelCornersUV``) : ``u`` le long de la rangée, ``f`` vers l'aval.
+    ``demi_pente`` est déjà projetée (× ``cos_pente``). ``angleDeg`` tourne de
+    ``u`` vers ``f`` le module DANS LE PLAN DU PAN : la rotation porte sur la
+    vraie longueur dans la pente, puis l'axe de pente est projeté."""
     angle, tourne = math.radians(azimut_deg), math.radians(angle_deg)
     u = (-math.cos(angle), math.sin(angle))
     f = (math.sin(angle), math.cos(angle))
     cos, sin = math.cos(tourne), math.sin(tourne)
+    # Sans rotation (ou sur un pan vertical) : aucune division, les coins droits sont inchangés.
+    c = cos_pente if angle_deg and cos_pente > 1e-6 else 1.0
     coins = []
     for sr, sp in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-        a, b = sr * demi_rangee, sp * demi_pente
-        a, b = a * cos - b * sin, a * sin + b * cos
+        a, b = sr * demi_rangee, sp * demi_pente / c
+        a, b = a * cos - b * sin, (a * sin + b * cos) * c
         coins.append((centre[0] + a * u[0] + b * f[0], centre[1] + a * u[1] + b * f[1]))
     return tuple(coins)
 

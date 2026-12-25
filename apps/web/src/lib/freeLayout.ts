@@ -79,6 +79,8 @@ export interface FreeGeom {
   widthM: number;
   /** Empreinte au sol du panneau le long de `s` (m) — L·cos β, pas la longueur brute. */
   depthM: number;
+  /** cos β de `depthM` (1 à plat, ou absent) : une rotation propre se fait dans le plan du pan, pas sur le plan de masse. */
+  cosPente?: number;
   /** Contour du toit en ENU. */
   ringENU: Vec2[];
   /** Obstacles (empreinte + dégagement). */
@@ -357,10 +359,13 @@ export function checkPanelAt(
 
 /** 4 coins (u, v) d'un panneau centré en (cu, cv), tourné de `angleDeg` (propre au panneau,
  *  EN PLUS de l'axe de rangée déjà porté par le repère (u, v)). angleDeg=0 → mêmes 4 coins
- *  que `rectAt` (à l'ordre près), donc les mêmes tests d'intersection. */
+ *  que `rectAt` (à l'ordre près), donc les mêmes tests d'intersection. Lot 69 — la rotation est faite DANS LE PLAN DU
+ *  PAN (vraie longueur dans la pente) puis projetée (× cos β sur v), comme au serveur (`rectangle_du_module`). */
 export function panelCornersUV(g: FreeGeom, cu: number, cv: number, angleDeg: number): Vec2[] {
   const hw = g.widthM / 2;
-  const hd = g.depthM / 2;
+  // Sans rotation : aucune division, les coins droits sont inchangés.
+  const c = angleDeg % 180 !== 0 && (g.cosPente ?? 0) > 1e-6 ? g.cosPente! : 1;
+  const hd = g.depthM / 2 / c;
   const rad = (angleDeg * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
@@ -370,7 +375,7 @@ export function panelCornersUV(g: FreeGeom, cu: number, cv: number, angleDeg: nu
     [hw, hd],
     [-hw, hd],
   ];
-  return local.map(([lu, lv]): Vec2 => [cu + lu * cos - lv * sin, cv + lu * sin + lv * cos]);
+  return local.map(([lu, lv]): Vec2 => [cu + lu * cos - lv * sin, cv + (lu * sin + lv * cos) * c]);
 }
 
 /** Axes de séparation candidats (normales des arêtes) d'un polygone convexe. */

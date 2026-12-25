@@ -895,8 +895,8 @@ def coins_du_module(pan, centre):
     grand, petit = max(cotes), min(cotes)
     rangee, autre = (petit, grand) if pose == 'portrait' else (grand, petit)
     demi_r = rangee / 2.0
-    demi_p = autre * math.cos(math.radians(pente)) / 2.0
-    return rectangle_du_module(centre, azimut, demi_r, demi_p, pan.get('angles_des_modules', {}).get(centre, 0.0))
+    cos_p, angle = math.cos(math.radians(pente)), pan.get('angles_des_modules', {}).get(centre, 0.0)
+    return rectangle_du_module(centre, azimut, demi_r, autre * cos_p / 2.0, angle, cos_p)
 
 
 def _dessin_des_modules(pan, vers_feuille, module_m=None):

@@ -16,6 +16,7 @@ import {
   type FreeGeom,
   type FreeLayoutState,
 } from '../src/lib/freeLayout';
+import { freeGeomFrom } from '../src/scripts/roofPro11/freeMode';
 
 const SQUARE: [number, number][] = [
   [-10, -10],
@@ -51,6 +52,43 @@ describe('CAL80 — panelCornersUV', () => {
     const vs = corners.map((c) => c[1]);
     expect(Math.max(...us) - Math.min(...us)).toBeCloseTo(g.depthM, 9);
     expect(Math.max(...vs) - Math.min(...vs)).toBeCloseTo(g.widthM, 9);
+  });
+});
+
+// Lot 69 (C1) — pan à 30°, module 1,134 × 2,278 m en portrait : coins (u, v) calculés à la main,
+// rotation DANS LE PAN puis projection (cos 30° sur v). MÊME table qu'au serveur
+// (`test_acal_planche_module_document.py::COINS_PAN_30`, Est = u, Nord = -v pour un pan plein sud).
+describe('lot 69 — module tourné sur un pan incliné', () => {
+  const C = Math.cos(Math.PI / 6);
+  const incline = geom({ widthM: 1.134, depthM: 2.278 * C, cosPente: C });
+  const TABLE: [number, [number, number][]][] = [
+    [0, [[-0.567, -0.986403], [0.567, -0.986403], [0.567, 0.986403], [-0.567, 0.986403]]],
+    [90, [[1.139, -0.491036], [1.139, 0.491036], [-1.139, 0.491036], [-1.139, -0.491036]]],
+    [37, [[0.232641, -1.083289], [1.138294, -0.492263], [-0.232641, 1.083289], [-1.138294, 0.492263]]],
+  ];
+  const proches = (coins: [number, number][], attendus: [number, number][]) =>
+    coins.forEach(([u, v], i) => {
+      expect(Math.abs(u - attendus[i][0])).toBeLessThan(0.001);
+      expect(Math.abs(v - attendus[i][1])).toBeLessThan(0.001);
+    });
+
+  it.each(TABLE)('angle %s° : les 4 coins attendus à 1 mm', (angle, attendus) => {
+    proches(panelCornersUV(incline, 0, 0, angle), attendus);
+  });
+
+  it('pan plat (cosPente absent ou 1) : la rotation reste celle du plan', () => {
+    const attendus: [number, number][] = [[0.232641, -1.250875], [1.138294, -0.568417], [-0.232641, 1.250875], [-1.138294, 0.568417]];
+    proches(panelCornersUV(geom({ widthM: 1.134, depthM: 2.278 }), 0, 0, 37), attendus);
+    proches(panelCornersUV(geom({ widthM: 1.134, depthM: 2.278, cosPente: 1 }), 0, 0, 37), attendus);
+  });
+
+  it('freeGeomFrom porte le cos β du pavage', () => {
+    const plan = {
+      grid: { rowWidthM: 1.134, slopeLenM: 2.278, footprintPerPanelM2: 1.134 * 2.278 * C },
+      tiltDeg: 30,
+      pack: { azimuthDeg: 180, ringENU: [], origin: [0, 0] },
+    };
+    expect(freeGeomFrom(plan as never, [])?.cosPente).toBeCloseTo(C, 12);
   });
 });
 

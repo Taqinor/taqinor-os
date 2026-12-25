@@ -335,20 +335,26 @@ def _inserer_module(document, espace, module, blocs, attributs, *,
     (ax, ay), (bx, by), (cx_, cy_) = coins[0], coins[1], coins[2]
     largeur = math.hypot(bx - ax, by - ay)
     profondeur = math.hypot(cx_ - bx, cy_ - by)
-    cle = (round(largeur, 4), round(profondeur, 4))
+    centre = (sum(c[0] for c in coins) / 4.0, sum(c[1] for c in coins) / 4.0)
+    demi_l, demi_p = largeur / 2.0, profondeur / 2.0
+    contour = [(-demi_l, -demi_p), (demi_l, -demi_p), (demi_l, demi_p), (-demi_l, demi_p)]
+    # Lot 69 — tourné sur un pan incliné, le module vu du dessus n'est plus un rectangle : le bloc
+    # porte alors ses VRAIS coins, dans le repère de son premier côté (celui de la rotation).
+    if abs((bx - ax) * (cx_ - bx) + (by - ay) * (cy_ - by)) > 1e-6 * largeur * profondeur:
+        cos, sin = (bx - ax) / largeur, (by - ay) / largeur
+        contour = [((x - centre[0]) * cos + (y - centre[1]) * sin,
+                    (y - centre[1]) * cos - (x - centre[0]) * sin) for x, y in coins]
+        demi_p = max(abs(y) for _, y in contour)
+    cle = tuple((round(x, 4), round(y, 4)) for x, y in contour)
     if cle not in blocs:
         nom = prefixe if not blocs else '%s_%d' % (prefixe, len(blocs) + 1)
         bloc = document.blocks.new(name=nom)
-        demi_l, demi_p = largeur / 2.0, profondeur / 2.0
-        bloc.add_lwpolyline(
-            [(-demi_l, -demi_p), (demi_l, -demi_p), (demi_l, demi_p),
-             (-demi_l, demi_p)], close=True)
+        bloc.add_lwpolyline(contour, close=True)
         for rang, balise in enumerate(balises):
             bloc.add_attdef(
                 balise, (0.0, -demi_p - HAUTEUR_REPERE_CHAINE_M * (rang + 1)),
                 dxfattribs={'height': HAUTEUR_REPERE_CHAINE_M, 'flags': 1})
         blocs[cle] = nom
-    centre = (sum(c[0] for c in coins) / 4.0, sum(c[1] for c in coins) / 4.0)
     insert = espace.add_blockref(
         blocs[cle], centre, dxfattribs=dict(
             attributs,

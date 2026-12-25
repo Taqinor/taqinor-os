@@ -93,6 +93,8 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: 9 (25/12/2026) : un module tourné à la main (hors demi-tour) est dessiné à
 #: son angle, et les distances aux bords sont prises sur cette emprise. (8 est
 #: pris par la branche principale : schéma et sections des câbles.)
+#: 9 aussi : un module tourné sur un pan incliné l'est DANS LE PAN puis vu du
+#: dessus (le cran 9 n'a pas quitté sa branche : aucun document servi à 9).
 VERSION_RENDU = 9
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
@@ -101,7 +103,7 @@ VERSION_RENDU = 9
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    9: '80890b177b9e7ebcd9c2021fbbb6be9a803aba8ba5f56e61b458ed092061d5ae',
+    9: '71b377a51b909cd78ad8740f482357b880588c4a348b90b6b2f23411d3495d5f',
     7: 'e85d3dffffd41ea5de9a70f42dbbb7b2f14d4392463207ad11ff1301c6bfaa04',
     6: '9a67901a48ef58ac68b288fc37206df71adcbfa72cf6a5834196e116afdf5ad7',
     5: 'f0271ed683853628ee679dc7cf169137ae8ca15e30538069128e8350e40ccb40',
