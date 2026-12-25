@@ -8,6 +8,9 @@ Branche `lane/l5ch4b-reglages`, tirée de `origin/dev-l5-chantiers-lot3` (`137d6
 | 1. Réglages d'argent de la société | `98e04a956e` | corrigé ; tests par la route écrits, non lancés |
 | 2. Montants dans les textes de visite | `fe13365799` | corrigé ; tests par la route écrits, non lancés |
 | 3. Boutons de contact d'un lead opposé | aucun | relevé et question seulement |
+| 4. Son d'un mémo réservé, copié dans les documents | `cea1b28be5` | corrigé ; tests par la route écrits, non lancés |
+
+`origin/lane/l5ch4-srv-terrain` (`a09677cce9`) est fusionnée dans cette branche, avec le lot 3 à jour (`def50bce0`).
 
 ## 1. Réglages d'argent de la société
 
@@ -99,14 +102,33 @@ Précédents : D-ACVI-7 (message de devis, visite ou cadence refusé) et D-ACVI-
 - (b) permis, après un avertissement à confirmer ;
 - (c) inchangés.
 
+## 4. Son d'un mémo réservé, copié dans les documents de l'ERP
+
+- **Tâche du lundi** : elle appelle le même import que la commande manuelle, donc elle saute déjà ces sons depuis la
+  correction de `lane/l5ch4-srv-terrain`. Ajouté : un test de la tâche elle-même et le nombre de sons sautés dans son journal.
+- **Son déjà copié** (`apps/ged/selectors.py::_sans_les_sons_reserves`) : la visibilité des documents l'écarte. Liste,
+  fiche, versions, aperçu et corbeille répondent comme pour un document inexistant. La règle est celle du mémo
+  (`son_reserve`) : qui voit les montants et l'auteur du mémo l'entendent toujours. Elle est relue à chaque demande :
+  un montant ajouté au texte après la copie ferme le son, un montant retiré le rouvre.
+- **Trou trouvé en plus** : supprimer un mémo efface sa pièce jointe, mais la copie garde le fichier et plus aucun mémo
+  ne dit qu'il est réservé. Un son importé dont la pièce a disparu n'est donc servi, sans le droit des montants, qu'à
+  qui l'a déposé. Une autre copie du même fichier est écartée aussi.
+- Tests par la route, cinq profils : `apps/ged/tests/test_wir73_beat_task.py`.
+
+**Contournement restant, non corrigé** : créer une demande de signature (`apps/ged/views.py:3233` et `:3362`) borne le
+document à la société, pas à ce que le compte voit. D'après le code, un Technicien responsable qui devine le numéro
+d'un document caché pourrait donc le lire par le lien de signature. Cela vaut pour tout document caché, pas seulement les sons.
+Le partage public, lui, exige déjà un document visible.
+
 ## Vérifications
 
-Lancé sur la branche fusionnée :
-- 13 tests sans base des cinq modules touchés : OK ;
+Lancé sur la branche, `lane/l5ch4-srv-terrain` et lot 3 compris :
+- 20 tests sans base des sept modules touchés : OK ; 100 tests de ces modules exigent la base et n'ont pas tourné ;
 - flake8 (120 colonnes) : OK ; `lint-imports` : 22 gardés, 0 cassé ;
-- `check_api_shapes`, `check_duplicats_litteraux`, `check_ownership`, `check_platform`, empreintes du CODEMAP : OK ;
-- `check_forme_code` contre `dev-l5-chantiers-lot3` : OK. Contre `origin/main` : ÉCHEC, un constat hors de cette lane,
-  `apps/documents/tests/test_contrats_api.py` (2001 lignes, limite 2000), déjà dans le lot. **À corriger avant la PR du lot.**
+- `check_api_shapes`, `check_duplicats_litteraux`, `check_ownership`, `check_platform` : OK ;
+- `check_forme_code` contre `origin/main` : OK. Contre `dev-l5-chantiers-lot3` : ÉCHEC, deux constats
+  (`apps/installations/selectors.py` et `serializers.py`, +2 lignes chacun), fichiers modifiés par `lane/l5ch4-srv-terrain` seule ;
+- empreinte de structure du CODEMAP : PÉRIMÉE, déjà sur `lane/l5ch4-srv-terrain` seule (le lot 3 est à jour).
 
 Lancé dans chaque lane avant l'intégration, rapporté par elle : rejeu sans base des vraies vues pour les rôles semés
 (réglages : 15 clés pour Directeur, Commercial responsable et Commercial, 0 pour les deux techniciens ; visites :
@@ -116,6 +138,7 @@ Lancé dans chaque lane avant l'intégration, rapporté par elle : rejeu sans ba
 - `ReglagesArgentParLaRouteTests` (8 tests) et les classes avec base de `visites/tests/test_montants_reserves.py` ;
 - `test_visite_compte_rendu_calque.py` (adapté), `GelSelecteursTests` de `test_l5_gel.py`, les suites existantes des deux
   applications, l'offline et le CRM ;
+- les tests avec base de `ged/tests/test_wir73_beat_task.py` et les suites existantes de la GED ;
 - le vrai rendu WeasyPrint ;
 - `docs/openapi-schema.yml` : non régénéré, `champs_ignores` n'y est pas décrit pour ces routes.
 
@@ -123,13 +146,11 @@ Lancé dans chaque lane avant l'intégration, rapporté par elle : rejeu sans ba
 - Nouveau fichier car : les tests de réglages existants ne jouent aucune route par profil — `backend/django_core/apps/parametres/tests_montants_reglages.py`
 - Nouveau fichier car : `test_visite_terrain.py` dépasse 2000 lignes — `backend/django_core/apps/visites/tests/test_montants_reserves.py`
 
-## Reprise par la session locale (arrêt de la session cloud)
+## Reste à faire et questions
 
-Les trois points demandés sont finis ; aucun travail n'est resté hors de la branche. Reste à faire :
 1. Lancer avec la base les tests de la liste « N'a PAS tourné ».
-2. Fusionner `lane/l5ch4b-reglages` dans le lot et poser les deux lignes « Nouveau fichier car : » ci-dessus.
-3. Ramener `apps/documents/tests/test_contrats_api.py` sous 2000 lignes (hors de cette lane).
-4. Régénérer `docs/openapi-schema.yml` si `champs_ignores` doit y être décrit.
+2. Fusionner la branche dans le lot, poser les deux lignes « Nouveau fichier car : », rafraîchir le CODEMAP.
+3. Régénérer `docs/openapi-schema.yml` si `champs_ignores` doit y être décrit.
 
 Questions fermées pour le fondateur, sans réponse à ce jour :
 1. Lead opposé, « Appeler » et « WhatsApp » : (a) éteints avec la raison (recommandé), (b) avertissement puis permis, (c) inchangés ?
@@ -138,3 +159,4 @@ Questions fermées pour le fondateur, sans réponse à ce jour :
 3. Total TTC du devis dans une visite, lu par le Technicien responsable et le Commercial terrain : (a) laissé (D-ACAL-106),
    (b) retiré au Technicien responsable seul, (c) retiré aux deux ?
 4. Réglages d'argent vides à l'écran pour le Technicien responsable : (a) afficher « réservé » (recommandé), (b) laisser vides ?
+5. Demande de signature sur un document que le compte ne voit pas : (a) refusée comme un document inconnu (recommandé), (b) laissée ?
