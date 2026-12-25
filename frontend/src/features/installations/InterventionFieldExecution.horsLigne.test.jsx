@@ -10,7 +10,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 const api = vi.hoisted(() => Object.fromEntries([
   'getPhotos', 'getSafety', 'getChecklist', 'ajouterPhotoMuet', 'getSerials', 'getSerialsAttendus',
   'cocherChecklistMuet', 'getMemos', 'getInstallation', 'cocherSafety', 'signerSafety', 'supprimerSerial', 'getPreparation', 'syncField', 'departDepot', 'retourDepot',
-  'getMaTournee', 'getMonConsentementGps', 'ajouterPhoto',
+  'getMaTournee', 'getMonConsentementGps', 'accepterConsentementGps', 'ajouterPhoto',
 ].map((nom) => [nom, vi.fn()])))
 const vignettes = vi.hoisted(() => ({ garderDepuisImage: vi.fn(), lireVignette: vi.fn() }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
@@ -120,6 +120,31 @@ describe('Réseau tombé, puis revenu', () => {
       page()
       expect(await screen.findByText('Ferme Essai')).toBeInTheDocument()
       expect(screen.queryByText(/pas dans votre journée/)).not.toBeInTheDocument()
+    })
+
+    it('arrêt gardé avant que le serveur ne dise les écritures : tous les gestes restent', async () => {
+      await readCache.put('tournee', todayLocalIso(), [{ ...ARRET, ecritures: undefined, arrivee_site_le: null }])
+      coupure()
+      page()
+      for (const name of ['Départ dépôt', 'Check-in (arrivée)', 'Retour dépôt']) {
+        expect(await screen.findByRole('button', { name })).toBeInTheDocument()
+      }
+      expect(screen.queryByText(/la notice de position/)).not.toBeInTheDocument()
+    })
+
+    it('notice de position acceptée ici : l’arrêt est relu, « Check-in » revient sans recharger la page', async () => {
+      const arret = (position) => ({ data: { stops: [
+        { ...ARRET, arrivee_site_le: null, ecritures: { ...ARRET.ecritures, position } }] } })
+      api.getMonConsentementGps.mockResolvedValue({ data: { statut: 'a_accepter' } })
+      api.getMaTournee.mockResolvedValue(arret(false))
+      api.accepterConsentementGps.mockImplementation(async () => {
+        api.getMaTournee.mockResolvedValue(arret(true))
+        return { data: { statut: 'actif' } }
+      })
+      page()
+      await userEvent.click(await screen.findByRole('button', { name: "J'ai lu et j'accepte" }))
+      expect(await screen.findByRole('button', { name: 'Check-in (arrivée)' })).toBeInTheDocument()
+      expect(screen.queryByText(/la notice de position/)).not.toBeInTheDocument()
     })
 
     it('ouverture hors réseau sans copie : la raison et « Réessayer », jamais « pas dans votre journée »', async () => {

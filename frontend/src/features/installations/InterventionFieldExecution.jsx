@@ -503,6 +503,38 @@ function ClientInfoPanel({ intervention }) {
 }
 
 // ── F6 — Trajet & check-in GPS ───────────────────────────────────────────────
+// Un geste déjà fait reste proposé, pour corriger son heure : le bouton dit ce qu'il fait, l'heure est lue au-dessus.
+function GesteHeure({ fait, icone: Icone, premier, refaire, ...bouton }) {
+  const Signe = fait ? PenLine : Icone
+  return <Button size="sm" variant="outline" {...bouton}><Signe className="size-4" aria-hidden="true" /> {fait ? refaire : premier}</Button>
+}
+// Départ et arrivée relèvent la position : route ouverte mais notice pas encore acceptée, la phrase dit où l'accepter.
+function GestesTrajet({ intervention, busy, onDepart, onArrivee, onRetour }) {
+  const { depart_depot_le: depart, arrivee_site_le: arrivee, retour_depot_le: retour } = intervention
+  const departOuvert = ecritureOuverte(intervention, 'depart_depot')
+  const arriveeOuverte = ecritureOuverte(intervention, 'checkin')
+  const position = ecritureOuverte(intervention, 'position')
+  return (
+    <>
+      {!position && (departOuvert || arriveeOuverte) && (
+        <p>Acceptez d&apos;abord la notice de position dans «&nbsp;<Link to="/ma-journee" className="underline">Ma journée</Link>&nbsp;».</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {departOuvert && position && (
+          <GesteHeure fait={depart} icone={Truck} premier="Départ dépôt" refaire="Changer l’heure du départ dépôt"
+            onClick={onDepart} disabled={busy} />
+        )}
+        {/* Une fois l'arrivée notée, ce n'est plus le geste à faire : plus de bouton plein. */}
+        {arriveeOuverte && position && (
+          <GesteHeure fait={arrivee} icone={Navigation} premier="Check-in (arrivée)" refaire="Changer l’heure d’arrivée"
+            variant={arrivee ? 'outline' : undefined} onClick={onArrivee} disabled={busy} />
+        )}
+        <GesteHeure fait={retour} icone={Truck} premier="Retour dépôt" refaire="Changer l’heure du retour dépôt"
+          onClick={onRetour} disabled={busy} />
+      </div>
+    </>
+  )
+}
 export function TrajetPanel({ intervention, onChanged }) {
   const id = intervention.id
   const [busy, setBusy] = useState(false)
@@ -595,8 +627,6 @@ export function TrajetPanel({ intervention, onChanged }) {
     if (!iso) return '—'
     return todayLocalIso(new Date(iso)) === todayLocalIso() ? heureMaroc(iso) : dateHeureMaroc(iso)
   }
-  // Un geste déjà fait reste proposé, pour corriger son heure : le bouton dit ce qu'il fait, l'heure est lue au-dessus.
-  const geste = (fait, icone, premier, refaire) => <>{fait ? <PenLine className="size-4" aria-hidden="true" /> : icone} {fait ? refaire : premier}</>
   // XFSM8 — notes d'accès du chantier, reprises telles quelles (jamais
   // ressaisies) : contact sur site, horaires, consignes particulières.
   const hasAcces = intervention.contact_site_nom || intervention.contact_site_telephone
@@ -649,18 +679,8 @@ export function TrajetPanel({ intervention, onChanged }) {
           <span>Distance au chantier : <b>{dist} km</b></span>
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={stampDepart} disabled={busy}>
-          {geste(intervention.depart_depot_le, <Truck className="size-4" aria-hidden="true" />, 'Départ dépôt', 'Changer l’heure du départ dépôt')}
-        </Button>
-        {/* Une fois l'arrivée notée, ce n'est plus le geste à faire : plus de bouton plein. */}
-        <Button size="sm" variant={intervention.arrivee_site_le ? 'outline' : undefined} onClick={checkin} disabled={busy}>
-          {geste(intervention.arrivee_site_le, <Navigation className="size-4" aria-hidden="true" />, 'Check-in (arrivée)', 'Changer l’heure d’arrivée')}
-        </Button>
-        <Button size="sm" variant="outline" onClick={stampRetour} disabled={busy}>
-          {geste(intervention.retour_depot_le, <Truck className="size-4" aria-hidden="true" />, 'Retour dépôt', 'Changer l’heure du retour dépôt')}
-        </Button>
-      </div>
+      <GestesTrajet intervention={intervention} busy={busy}
+        onDepart={stampDepart} onArrivee={checkin} onRetour={stampRetour} />
     </div>
   )
 }
@@ -1660,8 +1680,9 @@ export function SurLeToitPage() {
     installationsApi.getMonConsentementGps(MUET).then((r) => setConsentement(r?.data ?? null)).catch(() => {})
   }, [])
   if (consentementBloquant(consentement)) {
+    // L'arrêt a été lu avant l'accord : relu après, il rend « Départ dépôt » et « Check-in ».
     return <ConsentementGpsBloquant consentement={consentement}
-      onAccepte={(data) => setConsentement(data ?? { ...consentement, statut: 'actif' })} />
+      onAccepte={(data) => { setConsentement(data ?? { ...consentement, statut: 'actif' }); charger() }} />
   }
   if (stop === null && raison) return (
     <div className="flex flex-col items-start gap-2 p-4 text-sm">

@@ -197,6 +197,40 @@ describe('PreparationPanel — écritures servies', () => {
   })
 })
 
+describe('TrajetPanel — écritures servies', () => {
+  const PHRASE = /^Acceptez d'abord la notice de position dans/
+  const ecran = (droits) => <MemoryRouter><TrajetPanel intervention={{ id: 11, ...droits }} /></MemoryRouter>
+  const nombre = (name) => screen.queryAllByRole('button', { name }).length
+
+  it.each([['depart_depot', 'Départ dépôt', 'Check-in (arrivée)'], ['checkin', 'Check-in (arrivée)', 'Départ dépôt']])(
+    '%s : son bouton suit sa clé, l’autre geste reste', (cle, bouton, autre) => {
+      for (const [, valeur, n] of PRESENT_OU_NON) {
+        const { unmount } = render(ecran(servies([cle], valeur)))
+        expect(nombre(bouton)).toBe(n)
+        expect(nombre(autre)).toBe(1)
+        expect(screen.queryByText(PHRASE)).not.toBeInTheDocument()
+        unmount()
+      }
+    })
+
+  it('notice de position pas acceptée : la phrase et son lien à la place des deux boutons, qui reviennent à la relecture', () => {
+    const { rerender } = render(ecran({ ecritures: { depart_depot: true, checkin: true, position: false } }))
+    expect(nombre('Départ dépôt') + nombre('Check-in (arrivée)')).toBe(0)
+    expect(screen.getByText(PHRASE)).toHaveTextContent("Acceptez d'abord la notice de position dans « Ma journée ».")
+    expect(screen.getByRole('link', { name: 'Ma journée' })).toHaveAttribute('href', '/ma-journee')
+    rerender(ecran({ ecritures: { depart_depot: true, checkin: true, position: true } }))
+    expect(nombre('Départ dépôt') + nombre('Check-in (arrivée)')).toBe(2)
+    expect(screen.queryByText(PHRASE)).not.toBeInTheDocument()
+  })
+
+  it('gestes refusés à ce compte : accepter la notice n’y changerait rien, la phrase ne se montre pas', () => {
+    render(ecran({ ecritures: { depart_depot: false, checkin: false, position: false } }))
+    expect(screen.queryByText(PHRASE)).not.toBeInTheDocument()
+    // Les heures notées restent lues.
+    expect(screen.getByText('Arrivée sur site')).toBeInTheDocument()
+  })
+})
+
 describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
   it('intervention terminée : 409 affiché, motif saisi, renvoi avec motif', async () => {
     const user = userEvent.setup()
