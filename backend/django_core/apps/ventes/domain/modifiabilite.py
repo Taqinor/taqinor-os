@@ -1175,19 +1175,53 @@ def _est_envoye(devis):
     return statut == Devis.Statut.ENVOYE
 
 
+class _EmpreinteAccepte(dict):
+    """L'empreinte visible d'un ACCEPTÉ, avec l'id de l'instantané de sa
+    version acceptée : un attribut, jamais une clé comparée."""
+    instantane_accepte = None
+
+
+def _debut_sur_accepte(frais, user):
+    """APOD31 — garde la version acceptée avant sa PREMIÈRE modification (les
+    suivantes gardent l'instantané déjà nommé par le marqueur)."""
+    from apps.ventes.domain.historique_config import capturer_configuration_devis
+    empreinte = _EmpreinteAccepte(empreinte_visible(frais))
+    marque = (frais.etude_params or {}).get('modifie_apres_acceptation')
+    empreinte.instantane_accepte = (
+        marque.get('instantane') if isinstance(marque, dict) else getattr(
+            capturer_configuration_devis(frais, user=user, version_acceptee=True), 'pk', None))
+    return empreinte
+
+
+def _dater_modification_acceptee(devis, instantane):
+    """APOD31 — date la modification d'un ACCEPTÉ, écrite sur une RELECTURE ;
+    l'instance de l'appelant ne suit que pour cette clé."""
+    from django.utils import timezone
+
+    from apps.ventes.domain.etude_schema import ENVOI, appliquer, ecrire
+    from apps.ventes.models import Devis
+    frais = Devis.objects.filter(pk=devis.pk, statut=Devis.Statut.ACCEPTE).first()
+    if frais is not None:
+        marque = {'date': timezone.now().isoformat(), 'instantane': instantane}
+        ecrire(frais, proprietaire=ENVOI, modifie_apres_acceptation=marque)
+        appliquer(devis, proprietaire=ENVOI, modifie_apres_acceptation=marque)
+
+
 def debut_de_geste_devis(devis, user=None):
-    """AVANT la première écriture d'un geste. Hors ENVOYÉ → ``None`` (rien à
-    tracer). Sur un envoyé : instantané de l'état vu par le client
+    """AVANT la première écriture d'un geste. Hors ENVOYÉ et ACCEPTÉ →
+    ``None`` (rien à tracer). Sinon : instantané de l'état vu par le client
     (dédoublonné) + l'empreinte visible, à rendre à :func:`fin_de_geste_devis`.
     Ne lève jamais : la trace ne bloque pas une écriture."""
     if devis is None or getattr(devis, 'pk', None) is None:
         return None
     try:
-        if not _est_envoye(devis):
-            return None
         from apps.ventes.models import Devis
         from apps.ventes.domain.historique_config import capturer_configuration_devis
         frais = Devis.objects.get(pk=devis.pk)
+        if frais.statut == Devis.Statut.ACCEPTE:
+            return _debut_sur_accepte(frais, user)
+        if frais.statut != Devis.Statut.ENVOYE:
+            return None
         capturer_configuration_devis(frais, user=user, avant_correction=True)
         return empreinte_visible(frais)
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
@@ -1212,11 +1246,13 @@ def fin_de_geste_devis(devis, user=None, *, avant=None, objet=''):
     """APRÈS les écritures d'un geste. Si ``avant`` (l'empreinte de
     :func:`debut_de_geste_devis`) diffère de l'empreinte courante, consigne
     la correction ; sinon rien (un enregistrement sans changement réel
-    n'écrit ni chatter ni marqueur). Rend l'activité créée ou ``None``."""
+    n'écrit ni chatter ni marqueur). Rend l'activité créée ou ``None`` ;
+    un ACCEPTÉ modifié est seulement daté (APOD31)."""
     if avant is None or devis is None:
         return None
+    accepte = isinstance(avant, _EmpreinteAccepte)
     try:
-        if not _est_envoye(devis):
+        if not accepte and not _est_envoye(devis):
             return None
         apres = empreinte_visible(devis)
         changes = [cle for cle in ('lignes', 'entete', 'note', 'option',
@@ -1226,6 +1262,8 @@ def fin_de_geste_devis(devis, user=None, *, avant=None, objet=''):
             changes.append('etude')
         if not changes:
             return None
+        if accepte:
+            return _dater_modification_acceptee(devis, avant.instantane_accepte)
         resume = ', '.join(_LIBELLES[c] for c in changes)
         if objet in _OBJETS_NOMMES:
             resume = '%s (%s)' % (_OBJETS_NOMMES[objet], resume)

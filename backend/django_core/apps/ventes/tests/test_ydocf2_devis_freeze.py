@@ -445,6 +445,64 @@ class PasseOutreDirecteurDevisTests(TestCase):
         self.assertNotEqual(devis.note, 'x')
         self.assertFalse(lignes_passe_outre(devis.id).exists())
 
+    # ── APOD31 : la version acceptée est gardée, la modification datée ──────
+
+    def _remplacer(self, devis, prix, **entetes):
+        return auth(self.directeur).post(
+            f'/api/django/ventes/devis/{devis.id}/replace-lines/',
+            {'lignes': [{'produit': self.produit.id, 'quantite': '1',
+                         'prix_unitaire': prix, 'ordre': 0,
+                         'designation': 'Panneau'}]},
+            format='json', **entetes)
+
+    def _prix_des_instantanes(self, devis):
+        r = auth(self.directeur).get(
+            f'/api/django/ventes/devis/{devis.id}/historique-configuration/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return {s['id']: [Decimal(li['prix_unitaire'])
+                          for li in s['contenu']['lignes']]
+                for s in r.data['snapshots']}
+
+    def test_accepte_modifie_garde_la_version_acceptee(self):
+        devis = self._devis(12, Devis.Statut.ACCEPTE)
+        self._ligne(devis)
+        self.assertEqual(self._remplacer(devis, '1200').status_code, 409)
+        self.assertEqual(self._prix_des_instantanes(devis), {})
+        r = self._remplacer(devis, '1200', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        devis.refresh_from_db()
+        marque = devis.etude_params['modifie_apres_acceptation']
+        self.assertEqual(set(marque), {'date', 'instantane'})
+        self.assertEqual(self._prix_des_instantanes(devis),
+                         {marque['instantane']: [Decimal('1000')]})
+        # 2e geste : la date avance, la version acceptée reste la même.
+        r = self._remplacer(devis, '1300', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        devis.refresh_from_db()
+        seconde = devis.etude_params['modifie_apres_acceptation']
+        self.assertEqual(seconde['instantane'], marque['instantane'])
+        self.assertGreater(seconde['date'], marque['date'])
+        self.assertEqual(self._prix_des_instantanes(devis),
+                         {marque['instantane']: [Decimal('1000')]})
+        self.assertEqual(devis.statut, Devis.Statut.ACCEPTE)
+
+    def test_accepte_instantane_identique_id_repris(self):
+        from apps.ventes.domain.historique_config import (
+            capturer_configuration_devis)
+        devis = self._devis(13, Devis.Statut.ENVOYE)
+        self._ligne(devis)
+        envoi = capturer_configuration_devis(devis, envoye=True)
+        Devis.objects.filter(pk=devis.pk).update(
+            statut=Devis.Statut.ACCEPTE)
+        r = self._remplacer(devis, '1200', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        devis.refresh_from_db()
+        self.assertEqual(
+            devis.etude_params['modifie_apres_acceptation']['instantane'],
+            envoi.pk)
+        self.assertEqual(self._prix_des_instantanes(devis),
+                         {envoi.pk: [Decimal('1000')]})
+
 
 class PasseOutreSuppressionDevisTests(TestCase):
     """Supprimer un devis non brouillon : règle de l'équipe inchangée ; le
