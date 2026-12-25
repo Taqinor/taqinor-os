@@ -18,7 +18,7 @@ vi.mock('../../../api/installationsApi', () => ({
   default: {
     getInstallation: vi.fn(), getRecette: vi.fn(), getRecettePompage: vi.fn(),
     getReservesChantier: vi.fn(), ajouterReserveChantier: vi.fn(), leverReserveChantier: vi.fn(),
-    retirerReserveChantier: vi.fn(), joindrePhotoReserveChantier: vi.fn(),
+    retirerReserveChantier: vi.fn(), modifierReserveChantier: vi.fn(), joindrePhotoReserveChantier: vi.fn(),
     getPackRemise: vi.fn(), genererPackRemise: vi.fn(), getChantierArgent: vi.fn(), getChantierReception: vi.fn(),
   },
 }))
@@ -652,6 +652,58 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(await screen.findByText('Réserve retirée.')).toBeInTheDocument()
     expect(document.querySelectorAll('.ch-reception__reserve')).toHaveLength(0)
     expect(installationsApi.retirerReserveChantier).toHaveBeenCalledWith(101, ouverte.id, 'saisie en double')
+  })
+
+  // RC7-3 — « Modifier » une réserve ouverte : le texte et la gravité, droits de la création, route du contrat.
+  it('RC7-3 · « Modifier » : texte et gravité partent au serveur, la réserve change sans attendre ; refus : retour et phrase', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const corps = reponseContrat('installations', 'chantier_reserve_modifier', 'corps').data
+    const rendue = reponseContrat('installations', 'chantier_reserve_modifier').data
+    const avant = { ...rendue, description: 'Rayure sur le cadre', bloquante: false }
+    const levee = { ...avant, id: 16, description: 'Trappe refermée', statut: 'resolue' }
+    preparer({ inst: chantier({ peut_remplir: true }) })
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [avant, levee] } })
+    let refuser
+    installationsApi.modifierReserveChantier.mockReturnValue(new Promise((_, non) => { refuser = non }))
+    const vue = monter()
+    const bouton = await screen.findByRole('button', { name: `Modifier la réserve : ${avant.description}` })
+    // La place de la maquette : dernier élément à droite de la carte ; une réserve levée n'en a pas.
+    expect(bouton.closest('li').lastElementChild).toBe(bouton)
+    fireEvent.click(document.querySelector('[aria-expanded="false"]') ?? bouton)
+    expect(screen.queryByRole('button', { name: `Modifier la réserve : ${levee.description}` })).toBeNull()
+
+    fireEvent.click(bouton)
+    const champ = await screen.findByLabelText('Texte de la réserve')
+    expect(champ).toHaveValue(avant.description)
+    // Vide : rien ne part, l'écran dit quoi faire.
+    fireEvent.change(champ, { target: { value: '  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByText(/Écrivez ce qui reste à faire/)).toBeInTheDocument()
+    expect(installationsApi.modifierReserveChantier).not.toHaveBeenCalled()
+    fireEvent.change(champ, { target: { value: corps.description } })
+    fireEvent.click(screen.getByRole('checkbox', { name: /Bloquante/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByText('Réserve modifiée.')).toBeInTheDocument()
+    expect(screen.getByText(corps.description)).toBeInTheDocument()
+    expect(installationsApi.modifierReserveChantier).toHaveBeenCalledWith(101, avant.id, corps)
+    refuser({ response: { status: 409, data: { detail: 'Réserve levée le 24/12/2026 : elle ne se modifie plus.' } }, config: {} })
+    expect(await screen.findByText(/elle ne se modifie plus/)).toBeInTheDocument()
+    expect(await screen.findByText(avant.description)).toBeInTheDocument()
+    expect(screen.queryByText('Réserve modifiée.')).toBeNull()
+
+    // Rien changé : rien ne part.
+    installationsApi.modifierReserveChantier.mockClear()
+    fireEvent.click(await screen.findByRole('button', { name: `Modifier la réserve : ${avant.description}` }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Enregistrer' }))
+    expect(installationsApi.modifierReserveChantier).not.toHaveBeenCalled()
+    vue.unmount()
+
+    // Qui ne remplit pas le chantier ne crée ni ne modifie : pas de bouton.
+    preparer({ inst: chantier({ peut_remplir: false }) })
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [avant] } })
+    monter()
+    await screen.findByText(avant.description)
+    expect(screen.queryByRole('button', { name: /^Modifier la réserve/ })).toBeNull()
   })
 
   // Tour 5, RC5-2 — responsable et délai : avant les boutons (plus sous « Ajouter »), avec un cadre.

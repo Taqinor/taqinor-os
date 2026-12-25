@@ -86,14 +86,15 @@ describe('InstallationDetail — ACHT1500 saut d’étapes', () => {
     await waitFor(() => expect(installationsApi.updateInstallation).toHaveBeenCalledWith(811, { statut: 'installe' }))
   })
 
-  it('autre profil : un pas à la fois ; Directeur : jamais un recul de plus d’un pas', async () => {
+  it('autre profil : un pas à la fois ; Directeur : toutes les étapes, recul compris', async () => {
     const premier = renderInstallationDetail({ id: 812, reference: 'CH-812', statut: 'signe', annule: false }, responsable)
     await screen.findByLabelText('Statut')
     expect(etapes()).toEqual(['signe', 'materiel_commande'])
     premier.unmount()
     renderInstallationDetail({ id: 813, reference: 'CH-813', statut: 'en_cours', annule: false }, directeur)
     await screen.findByLabelText('Statut')
-    expect(etapes()).toEqual(['planifie', 'en_cours', 'installe', 'receptionne', 'cloture'])
+    expect(etapes()).toEqual(['signe', 'materiel_commande', 'planifie', 'en_cours', 'installe', 'receptionne', 'cloture'])
+    expect(screen.getByText(/Vous pouvez en sauter ou reculer de plusieurs/)).toBeInTheDocument()
   })
 
   it('saut arrêté par une condition : la phrase du serveur est dite telle quelle', async () => {
@@ -164,8 +165,8 @@ describe('InstallationDetail — APOD12 Annuler du passe-outre', () => {
     const boite = await screen.findByRole('alertdialog')
     expect(boite).toHaveTextContent(corps.detail)
     if (bouton === 'Passer outre') {
-      // P42-05 — rien ne part sans motif.
-      expect(within(boite).getByRole('button', { name: bouton })).toBeDisabled()
+      // Le motif est offert, jamais exigé (décision du fondateur).
+      expect(within(boite).getByRole('button', { name: bouton })).toBeEnabled()
       await user.type(within(boite).getByRole('textbox', { name: /Motif/ }), 'Pose faite en avance')
     }
     await user.click(within(boite).getByRole('button', { name: bouton }))

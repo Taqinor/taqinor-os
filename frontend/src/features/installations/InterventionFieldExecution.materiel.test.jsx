@@ -92,6 +92,7 @@ vi.mock('./offline/OfflineSyncIndicator', () => ({ default: () => <div data-test
 
 import { PreparationPanel, PhotosPanel, SurLeToit, TrajetPanel } from './InterventionFieldExecution'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
+import sav from '../../api/savApi'
 
 const INTERVENTION = { id: 11 }
 
@@ -580,5 +581,16 @@ describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a
     infos(undefined)
     expect(await screen.findByText('Tickets SAV non chargés.')).toBeInTheDocument()
     expect(screen.queryByText('Aucun ticket SAV ouvert.')).toBeNull()
+  })
+
+  it('liste d’équipements vide ou refusée : jamais « Aucun équipement enregistré. »', async () => {
+    const { unmount } = infos(servi('exemple_vide'))
+    expect(await screen.findByText('Infos client')).toBeInTheDocument()
+    expect(screen.queryByText(/Aucun équipement/)).toBeNull()
+    unmount()
+    sav.getEquipements.mockRejectedValueOnce({ response: { status: 403 } })
+    infos(servi('exemple_vide'))
+    expect(await screen.findByText('Infos client')).toBeInTheDocument()
+    expect(screen.queryByText(/Aucun équipement/)).toBeNull()
   })
 })

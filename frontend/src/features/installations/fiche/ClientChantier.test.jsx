@@ -48,7 +48,18 @@ describe('ACHT1204 — ClientChantier', () => {
     expect(infos.textContent.match(/Casablanca/g)).toHaveLength(1)
     expect(infos).toHaveTextContent(site.acces)
     expect(screen.getByRole('link', { name: 'Appeler' })).toHaveAttribute('href', `tel:${site.telephone}`)
-    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Appeler', 'WhatsApp', 'Itinéraire'])
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['+212 6 61 00 00 00', 'Appeler', 'WhatsApp', 'Itinéraire'])
+    expect(screen.getByRole('link', { name: `Appeler ${site.suivi_par}, +212 6 61 00 00 00` })).toHaveAttribute('href', 'tel:+212661000000')
+  })
+
+  it('numéro du collègue vide, ou servi sans son nom : aucun lien d’appel à côté de « suivi par »', () => {
+    const { client_site: site } = reponseContrat('installations', 'chantier_pret_a_poser').data
+    const { rerender } = render(<ClientChantier installation={{ ...detail, client_site: { ...site, suivi_par_telephone: null } }} />)
+    expect(screen.getByText(`suivi par ${site.suivi_par}`)).toBeInTheDocument()
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Itinéraire'])
+    rerender(<ClientChantier installation={{ ...detail, commercial_nom: 'Salma', client_site: { ...site, suivi_par: null } }} />)
+    expect(screen.getByText('suivi par Salma')).toBeInTheDocument()
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Itinéraire'])
   })
 
   it('adresse du chantier portant déjà la ville : la ville n’est pas répétée', () => {

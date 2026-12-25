@@ -1,0 +1,23 @@
+{
+  "endpoint": "POST /api/django/installations/chantiers/<int:pk>/reserves/<int:rid>/modifier/",
+  "forme_serveur": "partielle",
+  "pourquoi": "RC7-3 : corriger une réserve ouverte depuis « Réception ». CORPS : {description, [bloquante]} — le texte (obligatoire, jamais vide) et la gravité ; ni la date ni le responsable (ignorés). RÉPONSE 200 : la ligne de la réserve, mêmes clés qu'une ligne `reserves` de `chantier_reception.json`. DROITS : ceux de la création d'une réserve (rôle responsable, administrateur ou technicien qui remplit le chantier, droit « Gérer les chantiers », chantier dans sa portée d'écriture : `peut_remplir` de la fiche) ; sinon 403 ; autre société, hors portée ou réserve d'un autre chantier : 404. REFUS 409 {detail} : réserve levée (« Réserve levée le JJ/MM/AAAA : elle ne se modifie plus. ») ou retirée, et réserve rendue bloquante après la réception définitive ; le Directeur seul franchit par le passe-outre commun (`X-Taqinor-Passe-Outre: directeur`). MONTANTS : le texte suit la règle commune (`core.texte_libre`) — un texte qui porte un montant réservé au bureau n'est pas remplacé par un profil sans le droit : valeur gardée, champ cité dans `champs_ignores`. EFFET : une ligne au journal du chantier (« Réserve modifiée : « ancien » → « nouveau », devient bloquante ») ; rien changé, rien écrit.",
+  "corps": {
+    "description": "Rayure sur le cadre du panneau 4",
+    "bloquante": true
+  },
+  "exemple": {
+    "id": 15,
+    "description": "Rayure sur le cadre du panneau 4",
+    "origine": "reception",
+    "bloquante": true,
+    "date_echeance": null,
+    "responsable": "",
+    "statut": "ouverte",
+    "levee_le": null,
+    "photo": null,
+    "memo": null,
+    "retrait": null,
+    "intervention": null
+  }
+}

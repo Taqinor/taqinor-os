@@ -22,7 +22,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
-from core import passe_outre
+from core import passe_outre, texte_libre
 from core.conflit_etat import ConflitEtat
 from core.viewsets import CompanyScopedModelViewSet
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
@@ -444,4 +444,73 @@ class RetirerReserveView(ReserveDuChantierMixin, APIView):
             activity.log_note(
                 chantier, request.user,
                 f'Réserve retirée (saisie par erreur) : {reserve.description} — motif : {motif}', cite='reserve')
+        return Response(ligne_reserve(reserve))
+
+
+class ModifierReserveRequete(serializers.Serializer):
+    """RC7-3 — ``{description, [bloquante]}`` : le texte et la gravité ; ni la
+    date ni le responsable."""
+    description = oa.ChaineStricte()
+    bloquante = oa.BooleenStrict(required=False)
+
+
+def _refuser_reserve_close(reserve, request, chantier):
+    """RC7-3 — une réserve levée ou retirée ne se modifie plus : 409 en clair,
+    que le Directeur seul franchit par le passe-outre commun."""
+    if reserve.retiree_le:
+        phrase = f'Réserve retirée le {timezone.localtime(reserve.retiree_le):%d/%m/%Y} : elle ne se modifie plus.'
+    elif reserve.statut == Reserve.Statut.RESOLUE:
+        phrase = ('Réserve levée' + (f' le {timezone.localtime(reserve.resolue_le):%d/%m/%Y}'
+                                     if reserve.resolue_le else '') + ' : elle ne se modifie plus.')
+    else:
+        return
+    passe_outre.franchir(
+        {'detail': phrase}, request=request, objet=reserve,
+        effet="Le texte de la réserve change, son état reste le même.",
+        geste=f"Modification d'une réserve close du chantier {chantier.reference}")
+
+
+class ModifierReserveView(ReserveDuChantierMixin, APIView):
+    """RC7-3 — ``POST chantiers/<pk>/reserves/<rid>/modifier/`` ``{description,
+    [bloquante]}`` (contrat ``contract_samples/chantier_reserve_modifier.json``) :
+    corrige le texte et la gravité d'une réserve ouverte. Mêmes droits que sa
+    création ; le texte suit la règle des montants (``core.texte_libre``)."""
+    permission_classes = [IsResponsableOrAdmin, DroitDeLaGrille('installation_gerer')]
+
+    @oa.extend_schema(
+        request=ModifierReserveRequete,
+        responses={200: oa.OBJ, 400: oa.OBJ, 403: oa.OBJ, 404: oa.OBJ, 409: oa.OBJ})
+    def post(self, request, pk, rid):
+        from .. import activity
+        from ..auteurs_textes import citer_la_retouche
+        from ..selectors_recette import ligne_reserve
+        chantier = self._chantier(request, pk)
+        corps = oa.corps_valide(ModifierReserveRequete, request)
+        with transaction.atomic():
+            reserve = self._reserve_verrouillee(chantier, rid)
+            _refuser_reserve_close(reserve, request, chantier)
+            avant, etait_bloquante = reserve.description, reserve.bloquante
+            bloquante = corps.get('bloquante', etait_bloquante)
+            if bloquante and not etait_bloquante and chantier.date_reception_definitive:
+                # ACSV97 — la règle même de la création.
+                passe_outre.franchir(
+                    {'detail': f'Réception définitive prononcée le {chantier.date_reception_definitive:%d/%m/%Y} : '
+                               'ouvrez un ticket SAV.'},
+                    request=request, objet=reserve,
+                    effet='La réserve devient bloquante alors que la réception définitive est prononcée.',
+                    geste=f'Réserve rendue bloquante sur le chantier {chantier.reference}')
+            reserve.description = texte_libre.garder(
+                reserve, 'description', corps['description'].strip(), request.user, request)
+            reserve.bloquante = bloquante
+            faits, reecrite = [], reserve.description != avant
+            if reecrite:
+                faits.append(f'« {avant} » → « {reserve.description} »')
+            if bloquante != etait_bloquante:
+                faits.append('devient bloquante' if bloquante else "n'est plus bloquante")
+            if faits:
+                reserve.save(update_fields=['description', 'bloquante', 'date_modification'])
+                activity.log_note(
+                    chantier, request.user,
+                    f"Réserve modifiée : {'' if reecrite else avant + ' '}{', '.join(faits)}",
+                    cite=citer_la_retouche(reserve, 'description', request.user) if reecrite else 'reserve')
         return Response(ligne_reserve(reserve))

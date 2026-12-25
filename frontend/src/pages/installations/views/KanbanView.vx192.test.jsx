@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import KanbanView, { StatusMover, VueParEtape, refusDuDepot } from './KanbanView'
 import { ListeChantiers } from './ListView'
-import { refusDuGlisser } from '../../../features/installations/statuses'
+import { INSTALLATION_STATUSES, refusDuGlisser } from '../../../features/installations/statuses'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import {
   buildKanbanAnnouncements,
@@ -65,6 +65,17 @@ describe('KanbanView chantiers · StatusMover (VX192 clavier)', () => {
       target: { value: 'installe' },
     })
     expect(onChangeStatus).toHaveBeenCalledWith(inst, 'installe')
+  })
+
+  // Contrat `chantier_changer_statut` : le Directeur saute et recule ; annulé et Clôturé, fermés à tous.
+  it.each([
+    ['Directeur', { statut: 'en_cours' }, true, INSTALLATION_STATUSES],
+    ['équipe', { statut: 'en_cours' }, false, ['planifie', 'en_cours', 'installe']],
+    ['Directeur, chantier annulé', { statut: 'signe', annule: true }, true, ['signe', 'materiel_commande']],
+    ['Directeur, Clôturé', { statut: 'cloture' }, true, ['receptionne', 'cloture']],
+  ])('kanban, étapes offertes : %s', (_, chantier, directeur, attendues) => {
+    render(<KanbanView items={[{ ...inst, ...chantier }]} sautDirecteur={directeur} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect([...screen.getByLabelText(/Changer le statut/).options].map((o) => o.value)).toEqual(attendues)
   })
 
   it('ne rend rien sans onChangeStatus (lecture seule)', () => {
