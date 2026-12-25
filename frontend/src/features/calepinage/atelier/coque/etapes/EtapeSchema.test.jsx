@@ -24,6 +24,7 @@ vi.mock('../../../../../api/calepinageApi', () => ({
 }))
 vi.mock('../../../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 vi.mock('../../../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
+vi.mock('../../../../../lib/toast', async (original) => ({ ...(await original()), toastError: vi.fn() }))
 const downloadBlob = vi.fn()
 vi.mock('../../../../../utils/downloadBlob', () => ({
   downloadBlob: (...args) => downloadBlob(...args),
@@ -31,6 +32,8 @@ vi.mock('../../../../../utils/downloadBlob', () => ({
 }))
 
 import calepinageApi from '../../../../../api/calepinageApi'
+import api from '../../../../../api/axios'
+import { toastError } from '../../../../../lib/toast'
 import { OPTIONS_TELECHARGEMENT } from '../../../documents/telechargement'
 import { ContexteCoque } from '../contexteCoque'
 import EtapeSchema from './EtapeSchema'
@@ -1316,7 +1319,7 @@ describe('ACAL1831 — la tension par temps froid de chaque chaîne', () => {
     tensions({ chaine: 1, nombre_modules: 12, voc_froid_v: 1070.4 }, { chaine: 2, nombre_modules: 12, voc_froid_v: null })
     rendre()
     await waitFor(() => expect(bloc(1).textContent).toContain(`12 × 550 Wc · ${attendue(1070.4)}`))
-    expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledWith(expect.anything(), {})
+    expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledWith(expect.anything(), {}, { suppressErrorToast: true })
     expect(bloc(2).textContent).toContain('12 × 550 Wc')
     expect(bloc(2).textContent).not.toMatch(/temps froid|NaN|· 0 V/)
   })
@@ -1388,5 +1391,30 @@ describe('ACAL1831 — la tension par temps froid de chaque chaîne', () => {
     await waitFor(() => expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalled())
     expect(screen.getByTestId('csch-ecran').textContent).not.toContain('temps froid')
     expect(bloc(1).textContent).toContain('12 × 550 Wc')
+  })
+
+  /* Lecture faite en POST : sans `suppressErrorToast`, le client HTTP l'annonce comme une écriture (« l'action a
+     peut-être abouti »). Ici le VRAI client axios et la vraie porte d'API, seul le transport est simulé. */
+  describe('évaluation qui n’aboutit pas : aucun message global, rien n’était écrit', () => {
+    const adaptateurReel = api.defaults.adapter
+    afterEach(() => { api.defaults.adapter = adaptateurReel })
+
+    it.each([
+      ['délai dépassé', (config) => Object.assign(new Error('timeout'), { config, code: 'ECONNABORTED' })],
+      ['erreur serveur', (config) => Object.assign(new Error('500'), { config, response: { status: 500, data: {}, headers: {}, config } })],
+    ])('%s', async (_cas, echec) => {
+      servir()
+      const { default: reel } = await vi.importActual('../../../../../api/calepinageApi')
+      const transport = vi.fn((config) => Promise.reject(echec(config)))
+      api.defaults.adapter = transport
+      calepinageApi.calepinages.evaluerElectrique.mockImplementation(reel.calepinages.evaluerElectrique)
+      rendre()
+      await screen.findByTestId('csch-chaine-1')
+      await waitFor(() => expect(transport).toHaveBeenCalled())
+      await act(async () => { await calepinageApi.calepinages.evaluerElectrique.mock.results[0].value.catch(() => {}) })
+      expect(toastError).not.toHaveBeenCalled()
+      expect(bloc(1).textContent).toContain('12 × 550 Wc')
+      expect(bloc(1).textContent).not.toContain('temps froid')
+    })
   })
 })

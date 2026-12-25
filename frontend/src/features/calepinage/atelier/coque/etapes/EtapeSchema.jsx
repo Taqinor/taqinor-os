@@ -165,8 +165,8 @@ export default function EtapeSchema({ calepinageId: id }) {
     { select: (r) => r?.data ?? null, errorMessage: 'Schéma unifilaire indisponible.' })
   const { data: detail } = useResource((p) => calepinageApi.calepinages.get(p), id, { select: (r) => r?.data ?? null })
   const { data: resultat } = useResource((p) => calepinageApi.calepinages.resultat(p), id, { select: (r) => r?.data ?? null })
-  // ACAL1831 — les tensions par chaîne du calepinage enregistré (lecture : rien n'est écrit) ; refus : pas de tension.
-  const { data: evaluation } = useResource((p) => calepinageApi.calepinages.evaluerElectrique(p, {}), id, { select: (r) => r?.data ?? null })
+  // ACAL1831 — les tensions par chaîne du calepinage enregistré (lecture : rien n'est écrit) ; échec : pas de tension, sans toast.
+  const { data: evaluation } = useResource((p) => calepinageApi.calepinages.evaluerElectrique(p, {}, { suppressErrorToast: true }), id, { select: (r) => r?.data ?? null })
 
   const [detaille, setDetaille] = useState(false)
   const balisage = renderTrustedSvg(schema?.svg)
