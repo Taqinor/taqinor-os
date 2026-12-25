@@ -17,8 +17,11 @@ import { Button, Input, toast } from '../../ui'
    P47-07 — le lien du compte-rendu est un geste du bureau : le bloc entier ne
    s'affiche que si le serveur sert `peut_partager_rapport` vrai. */
 
+// P48-02 — la page publique du compte-rendu ne s'ouvre qu'à ces statuts (`public_views.py`).
+const RAPPORT_LISIBLE = ['terminee', 'validee']
+
 function LienPublic({
-  titre, aide, icone, libelleBouton, charger, couper, testId,
+  titre, aide, icone, libelleBouton, charger, couper, testId, attente = null,
 }) {
   const [lien, setLien] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -81,9 +84,10 @@ function LienPublic({
       ) : (
         <div>
           <Button type="button" size="sm" variant="outline"
-                  loading={busy} onClick={generer}>
+                  loading={busy} disabled={Boolean(attente)} onClick={generer}>
             <Link2 /> {libelleBouton}
           </Button>
+          {attente && <p className="mt-1 text-xs text-muted-foreground">{attente}</p>}
         </div>
       )}
       {couper && (
@@ -120,6 +124,9 @@ export default function InterventionLiensPublicsPanel({ intervention }) {
                 signature) avec son PDF. Jeton distinct du suivi."
           icone={<FileText className="size-4 text-muted-foreground" aria-hidden="true" />}
           libelleBouton="Générer le lien du compte-rendu"
+          attente={intervention.annulee ? 'Intervention annulée : le client ne peut pas ouvrir son compte-rendu.'
+            : RAPPORT_LISIBLE.includes(intervention.statut) ? null
+            : 'Disponible quand l’intervention est terminée : avant, le client ouvrirait un lien qui ne marche pas.'}
           charger={() => installationsApi.getLienRapportIntervention(id)}
           couper={() => installationsApi.couperLienRapportIntervention(id)}
         />
