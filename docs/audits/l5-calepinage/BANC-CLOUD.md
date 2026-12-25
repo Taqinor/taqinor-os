@@ -2636,3 +2636,24 @@ Non vérifié : Safari / iOS, suites complètes, réponse serveur réelle de « 
 - `BandeauxCoque` 107/107, `Rail.usage` 69/69, avec `AtelierPanneaux` 245/245 ; `langageVisuel` 9/10 (ACAL1312, connu) ; eslint, build, hex, budgets, 4 gardes racine rc 0. 0 fichier interdit.
 - Vu, non traité : à 360, « En savoir plus » reste affiché alors que tout se lit ; le titre passe sur deux lignes.
 - Non vérifié : clic réel sur « Restaurer », appareil physique, CI.
+
+## ALERTE — `main` @ `728c389e12` jugé (Opus, par exécution) : **PAS PRÊT À DÉPLOYER** — 2 défauts NOUVEAUX apportés par ce `main`, 2 anciens toujours là ; aucun n'est couvert par un test de `main` (0 rouge joué)
+
+**Ce que le fondateur mettrait en ligne en déployant `728c389e12`**
+1. **NOUVEAU, vu du client** : sur un toit en L rempli, la 3D de la page client fait se chevaucher des panneaux — **8 cas sur 24, 178 paires, jusqu'à 1,38 m²** (ancien `main` : 0 / 0). Des poses mixtes sont choisies et `viewerFullModel.ts::gridFromGeometry` ne garde pas `panels[].orient`. Les 8 cas sont à facture 100 000 (toit rempli) ; 0 à 1 500. L'atelier, lui, ne chevauche pas.
+2. **NOUVEAU, devis ENVOYÉ** : devis fabriqué par l'ancien `main` (40 panneaux sur un pan, 20 kW / 1100 V, 87 600). La simple lecture ne change rien (GET, PDF, schéma : 0 écart) et les prix ne bougent pas. Mais après « recalculer » (POST `conception-electrique`) ou un réglage d'étude (PATCH `etude-params`, 200) : **2 chaînes de 20 → 4 de 10, QDC1 14 → 28 A, chute DC 0,29 → 0,58 %**, + une alerte d'écrêtage ; avec calepinage lié : câble DC 30 → 22 m, AC 15 → 8 m. Donc l'annexe du PDF change. ACCEPTÉ : l'API refuse (409), mais `rafraichir_conception_electrique_devis` appelé directement le réécrit. Témoin ancien `main` : 0 écart.
+3. **TOUJOURS LÀ** : tracé du site public (tests de `cloud-trace-main` contre le code de `main` : **42 rouges / 135**) ; devis C&I à **4 onduleurs au lieu de 2** (test de `cloud-onduleurs-annexe-2` : 11 échecs + 2 erreurs / 28).
+4. **RÉGLÉ** : OpenAPI `--strict` rc 0 ; `setbacksPV63` 44/44 ; 2 tests Django 77/77 ; flake8 ; `check_forme_code` rc 0 ; 0 migration ; `VERSION_RENDU` 7 ; 0 secret.
+
+**Trois « verts » obtenus en changeant le test ou le garde, pas le produit — à savoir**
+- Les 3 goldens : le golden `ci_fiches_completes` a été **modifié** (`ad9edfab42`, fenêtre 6-21 → 6-19 modules).
+- `Rail.usage` 69/69 : la liste permise du test a été **élargie** (`d850f6ab75`).
+- `check_seuils_electriques` rc 0 par un commentaire de provenance : « celle que le moteur a toujours écrite sur F1, PDC1 et QDC1 (convention du moteur…) » — **ni norme, ni fiche, ni décision** dans `decisions.yml` ; cette limite de 1 000 V est précisément ce qui réécrit les études (point 2).
+- Non levés aussi : `chaines_ci._fenetre` rend `(6, 20, '')` ; `CH_VOC_FROID_AU_DESSUS_ORGANES_DC` absent de `CODES_BLOQUANTS_DU_COUPLE`.
+- Tailles ancien / nouveau `main` : feuille 56 2 096 / 2 169 (le banc avait donc raison sur 2 096 pour l'ANCIEN main), `electrical_service.py` 1 998 / 2 001, `chaines.py` 1 182 / 1 277, `offres_tailles` 2 199 / 2 204, `optimizer.ts` 2 046 / 2 039.
+
+**Fusions à blanc des branches du banc contre le nouveau `main`** — sans conflit : `cloud-trace-main`, `cloud-fin-de-liste-corrige`, `cloud-onduleurs-annexe-2`, `cloud-restes-90-corrige`, `cloud-picker-categorie`, `cloud-picker-course`. Conflit : `cloud-pose-en-l-corrige` (`apps/web/src/lib/remplissageAiles.ts`), `cloud-4b-numeros-2d` (`empreinte_livrable.py`).
+
+**Suite du banc** : lane lancée sur `lot69/cloud-sur-main` = `main` + `cloud-trace-main` + `cloud-pose-en-l-corrige` (conflit à résoudre en gardant les deux comportements) + `2267b23402` (étude d'un devis envoyé non réécrite).
+
+Non vérifié : la page de proposition dans un navigateur (sonde au niveau des fonctions) ; les autres appelants du rafraîchissement (`offres_tailles`, `taille_assistant`, `resynchronisation`, `pipeline`) ; suites complètes.
