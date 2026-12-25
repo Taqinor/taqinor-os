@@ -24,7 +24,8 @@ logger = logging.getLogger(__name__)
 #: D-ACAL-109 / D-ACAL-110 : une conception désignée garde ses deux options et dit l'arrondi
 #: (forme rangée changée : toute conception rangée est périmée et refaite par le filet).
 #: D-ACAL-324 : sans batterie, le bilan de la simulation à jour remplace la journée moyenne (idem).
-VERSION_MOTEUR = 'moteur-unique-4'
+#: Lot 69 (AGEN12) : la batterie d'une taille imposée change (conceptions rangées à recalculer).
+VERSION_MOTEUR = 'moteur-unique-5'
 CODE_LOCALISATION = 'localisation_inconnue'
 MESSAGE_LOCALISATION = 'Ville inconnue du moteur : renseigner la ville ou le point GPS du lead.'
 #: Lot 69 (ville-inconnue) — une ville tapée qu'aucune table ne situe.
