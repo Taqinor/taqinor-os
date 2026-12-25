@@ -91,7 +91,7 @@ const typeLabel = (k) => TYPE_LABELS[k] ?? k ?? '—'
 // ACHT1529 — valider est un geste du bureau : l'écran ne l'offre que si le serveur sert
 // `peut_valider` vrai. Sans lui, « Validée » n'est pas proposée et une intervention déjà
 // validée se lit sans se changer. La date et l'annulation ne se changent pas sur cet écran.
-const peutValider = (it) => it?.peut_valider === true
+const peutValider = (it) => it?.peut_valider === true && ecritureOuverte(it, 'valider')
 // Le statut se lit sans se changer aussi quand le serveur refusera l'écriture à ce compte.
 const statutFige = (it) => !ecritureOuverte(it, 'statut') || (it?.statut === 'validee' && !peutValider(it))
 const statutsOfferts = (it) => INTERVENTION_STATUSES.filter((s) => s !== 'validee' || peutValider(it))

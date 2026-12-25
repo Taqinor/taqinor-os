@@ -399,6 +399,9 @@ describe('InterventionsPage — ACHT1529', () => {
       ['Technicien', TECHNICIEN, TERRAIN],
       ['clé non servie', {}, TERRAIN],
       ['bureau (responsable, Directeur)', BUREAU, [...TERRAIN, 'validee']],
+      ['bureau, écriture acceptée', { ...BUREAU, ecritures: { valider: true } }, [...TERRAIN, 'validee']],
+      ['bureau, écriture refusée', { ...BUREAU, ecritures: { valider: false } }, TERRAIN],
+      ['écriture acceptée sans le droit de valider', { ...TECHNICIEN, ecritures: { valider: true } }, TERRAIN],
     ])('%s : statuts offerts sur la carte et dans la fiche', async (_nom, droits, attendus) => {
       rendre(interv(droits))
       expect(valeurs(await screen.findByLabelText(NOM_CARTE))).toEqual(attendus)
@@ -408,8 +411,11 @@ describe('InterventionsPage — ACHT1529', () => {
       expect(within(fiche).queryByRole('button', { name: /Annuler l.intervention/ })).toBeNull()
     })
 
-    it('Technicien : déposer la carte sur « Validée » est refusé en clair, rien ne part', async () => {
-      const it42 = interv(TECHNICIEN)
+    it.each([
+      ['Technicien', TECHNICIEN],
+      ['bureau, écriture refusée', { ...BUREAU, ecritures: { valider: false } }],
+    ])('%s : déposer la carte sur « Validée » est refusé en clair, rien ne part', async (_nom, droits) => {
+      const it42 = interv(droits)
       rendre(it42)
       await screen.findByLabelText(NOM_CARTE)
       dnd.fin({ active: { data: { current: { it: it42 } } }, over: { id: 'validee' } })
