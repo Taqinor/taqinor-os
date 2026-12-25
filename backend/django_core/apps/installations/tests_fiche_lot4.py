@@ -169,7 +169,9 @@ class RemiseClientTests(TestCase):
             r = self._noter(self.directeur, piece)
             self.assertEqual(r.status_code, 409, r.data)
             self.assertIn("n'est pas encore au dossier", r.data['detail'])
-        self.assertEqual(self._noter(self.directeur, 'inconnue').status_code, 400)
+        # Un corps bien formé qui nomme une pièce que ce chantier n'a pas : introuvable, pas invalide.
+        r = self._noter(self.directeur, 'inconnue')
+        self.assertEqual((r.status_code, str(r.data['detail'])), (404, 'Pièce inconnue pour ce chantier.'))
         self.assertEqual(self._remise()['remis'], {})
 
     def test_notice_et_numeros_de_serie(self):

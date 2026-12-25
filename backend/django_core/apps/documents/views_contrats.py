@@ -482,6 +482,7 @@ class ActeMarquerSigneView(_ActeVue):
             acte, avertissements = services.marquer_signe_papier(
                 acte, signataire_nom=corps.validated_data['signataire_nom'],
                 signe_le=signe_le.isoformat() if signe_le else None,
+                version=corps.validated_data['version'],
                 user=request.user, ip=_ip(request), agent=_agent(request),
                 sans_montant=_sans_montant(request))
         except services.ErreurActe as exc:
@@ -513,8 +514,8 @@ class ActeWhatsappView(_ActeVue):
     le geste écrit une ligne à l'historique du chantier. D-ACAL-165 : le
     lien rendu ouvre l'acte et ses montants — refusé à qui ne les voit pas ;
     D-CHL5-18 : livraison et réception, le lien ouvre leur version sans
-    montant. Client opposé au contact : 409, aucun lien, une ligne à
-    l'historique du chantier (``installations.whatsapp_client``)."""
+    montant. Client opposé au contact (D-ACTR-12) : l'envoi reste permis,
+    ``client_oppose`` le dit et l'écran avertit l'agent."""
 
     @extend_schema(request=CorpsWhatsappSerializer,
                    responses={200: EnvoiWhatsappSerializer, **_ERREURS})
@@ -533,11 +534,6 @@ class ActeWhatsappView(_ActeVue):
                 "mention PROJET." if acte.statut == T.BROUILLON
                 else "Cet acte est annulé : il ne s'envoie pas.",
                 status.HTTP_409_CONFLICT)
-        from apps.installations.whatsapp_client import DETAILS_REFUS, refuser_envoi
-        refus = refuser_envoi(acte.chantier, request.user,
-                              f'{acte.reference or T.TITRES[acte.type]}')
-        if refus:
-            return _refus(refus, DETAILS_REFUS[refus], status.HTTP_409_CONFLICT)
         telephone = liens.telephone_du_client(acte.chantier)
         if not telephone:
             # Le numéro vient de la fiche, pas du corps : refus d'état (409).
@@ -549,12 +545,14 @@ class ActeWhatsappView(_ActeVue):
                                    sans_montant=_sans_montant(request))
         url = public_url(liens.CHEMIN_PAGE.format(jeton=jeton), request)
         message = liens.message_whatsapp(acte, langue, url)
-        # Trace au journal du chantier : qui a préparé l'envoi de quel acte.
+        # Trace au journal du chantier : qui a préparé l'envoi de quel acte,
+        # et vers quel numéro (jamais dans le jeton : il est dans l'adresse).
         from apps.installations import activity
         activity.log_note(
             acte.chantier, request.user,
             f'Lien WhatsApp préparé pour {acte.reference or T.TITRES[acte.type]}'
-            f' ({T.TITRES[acte.type]}, version {acte.version}).')
+            f' ({T.TITRES[acte.type]}, version {acte.version}), pour le '
+            f'{telephone}.')
         return Response({'wa_url': build_wa_url(telephone, message),
                          'phone': telephone, 'message': message, 'url': url,
                          'signable': liens.signable_a_distance(acte),

@@ -6,8 +6,9 @@ au serveur, qui refuse (409) quand le client a demandé à ne plus être contact
 le lien ne fait qu'ouvrir WhatsApp, l'utilisateur envoie.
 
 ``refuser_envoi`` est la garde des autres émetteurs (rappel de la veille, avis
-de livraison, avis de jalon, lien de suivi, acte du dossier) : ils l'appellent
-AVANT de construire un message, un brouillon ou un lien vers le client.
+de livraison, avis de jalon, lien de suivi) : ils l'appellent AVANT de
+construire un message, un brouillon ou un lien vers le client. L'acte du
+dossier n'en est pas (D-ACTR-12) : il part, et l'écran dit l'opposition.
 """
 import logging
 

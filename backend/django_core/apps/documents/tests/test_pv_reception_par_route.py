@@ -235,7 +235,8 @@ class PvReceptionParRouteTests(TestCase):
         lu = self._servi(acte, 'fr')[0]
         with mock.patch.object(S, 'deposer_pdfs', return_value=[]):
             r = self.api.post(ACTE.format(acte.pk) + 'marquer-signe/',
-                              {'signataire_nom': 'Youssef EXEMPLE'}, format='json')
+                              {'signataire_nom': 'Youssef EXEMPLE',
+                               'version': acte.version}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
         signe = self.v.acte(T.RECEPTION)
         self.assertEqual(signe.statut, T.SIGNE)
