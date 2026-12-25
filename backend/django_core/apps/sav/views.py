@@ -2530,10 +2530,9 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         # Le contexte (référence + description du ticket, sans montant : ACHT1934)
         # est tracé sur le chatter du lead, attribué au SYSTÈME (user=None) : le
         # récepteur QJ7 ne fait PAS avancer le lead hors du stade NEW (ZSAV8).
-        defaut = pour_document(ticket.description)
         contexte = (
             f'Créé depuis le ticket SAV {ticket.reference}'
-            + (f' : {defaut}' if defaut else ''))
+            + (f' : {defaut}' if (defaut := pour_document(ticket.description)) else ''))
         lead, created = create_lead_depuis_ticket(
             company=ticket.company, user=request.user, client=ticket.client,
             contexte=contexte)
