@@ -502,6 +502,21 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(carte).toHaveAttribute('title', expect.stringContaining('Fès'))
   })
 
+  it('cinq équipes sans conflit · les cartes montent dans la place de leur rang ; sous un conflit, elles restent serrées', async () => {
+    const hauteur = async (d) => {
+      cleanup()
+      while (d.equipes.length < 5) d.equipes.push({ ...d.equipes[1], equipe_id: 80 + d.equipes.length, nom: `Équipe ${80 + d.equipes.length}` })
+      servir(d)
+      renderPage('responsable', droits)
+      await screen.findByText('Semaine du 21 décembre')
+      auLargeAussi()
+      const carte = document.querySelector('.pl-bande > .pl-rang > .pl-carte') ?? document.querySelector('.pl-bande > .pl-pile:not([data-conflit]) .pl-carte')
+      return style(carte.closest('.pl-bande > *')).minHeight
+    }
+    expect(await hauteur(sansConflit())).toBe('min(100% - 8px, var(--pl-haut))')
+    expect(await hauteur(lot3())).not.toContain('--pl-haut')
+  })
+
   it('cinq équipes · les espaces de la première colonne se serrent, pastille et nom gardent leur taille', async () => {
     const d = lot3()
     while (d.equipes.length < 5) d.equipes.push({ ...d.equipes[1], equipe_id: 80 + d.equipes.length, nom: `Équipe ${80 + d.equipes.length}` })

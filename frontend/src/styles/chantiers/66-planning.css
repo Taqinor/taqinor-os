@@ -486,6 +486,17 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-grille .pl-case__alerte { margin-top: 0; line-height: 1.25; }
   .ch-coque[data-cadre='plein'] .pl-grille__coin,
   .ch-coque[data-cadre='plein'] .pl-grille__jour { position: sticky; top: 0; z-index: var(--z-dropdown); background: var(--ch-surface); }
+  /* Semaine sans conflit, plus de trois équipes : les cartes montent vers 86 px (92 pour une pose à
+     confirmer), dans la seule place que leur rang a déjà. Le pourcentage est celui de cette place : une carte
+     ne pousse jamais une équipe hors de l'écran. Sous un conflit, toutes les équipes à l'écran d'abord. */
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande { grid-template-rows: repeat(var(--pl-rangs), auto) minmax(min-content, auto); }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande:not(:has(> .pl-pile[data-sous='oui'])) { grid-template-rows: repeat(var(--pl-rangs), auto) 0; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande > :is(.pl-rang, .pl-pile) { --pl-haut: 86px; box-sizing: border-box; position: relative; top: clamp(0px, 100% - 100px, 9px); min-height: min(100% - 8px, var(--pl-haut)); }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande > .pl-rang:has(> .pl-carte) { display: flex; flex-direction: column; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande > .pl-rang:has(> .pl-carte[data-attente='oui']) { --pl-haut: 92px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande > .pl-pile > .pl-rang:has(> .pl-carte) { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande > .pl-pile > :is(.pl-indispo, .pl-propose) { flex: 1 0 auto; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande .pl-rang > .pl-carte { flex: 1 0 auto; }
 }
 /* T12-PLA-1 — trois équipes, deux cartes « À placer », un conflit au plus (`data-large`) et une fenêtre
    assez haute : chaque carte reprend la hauteur et la place de la maquette. Ce sont des hauteurs
