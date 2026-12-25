@@ -272,6 +272,7 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
       await screen.findByText('Semaine du 21 décembre')
       const jour = document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')
       expect(jour).toHaveTextContent('Météo inconnue pour 1 chantier : position à renseigner par un responsable des chantiers (Villa Sans Point)')
+      expect(jour.querySelector('.pl-meteo__court')).toHaveTextContent(/^Inconnue \(1\)$/)
       expect(within(jour).queryByRole('button')).toBeNull()
     } finally { vi.useRealTimers() }
   })

@@ -157,7 +157,9 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 .chantiers-v2 .pl-meteo__jour { display: flex; align-items: center; min-width: 0; height: 37px; box-sizing: border-box; padding: 0 8px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); font-size: 12px; }
 .chantiers-v2 .pl-meteo__dit { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; column-gap: 8px; line-height: 1.2; white-space: nowrap; color: var(--ch-texte-2); }
 .chantiers-v2 .pl-meteo__titre small { font-size: 12px; }
-.chantiers-v2 :is(.pl-meteo__court, .pl-meteo__risque > span, .pl-meteo__saisir) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 :is(.pl-meteo__court > span, .pl-meteo__risque > span, .pl-meteo__saisir) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .pl-meteo__court { min-width: 0; display: flex; }
+.chantiers-v2 .pl-meteo__risque i { margin-left: -6px; font-style: normal; }
 .chantiers-v2 .pl-grille[aria-busy='true'] { opacity: 0.55; }
 .chantiers-v2 .pl-nav[aria-disabled='true'] { opacity: 0.55; cursor: progress; }
 /* Le lien garde 44 px au doigt sans agrandir la bande. */
@@ -441,6 +443,10 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .chantiers-v2 .pl-cote { flex-basis: auto; width: auto; }
 }
 @media (max-width: 767px) {
+  /* Colonnes de 105 px : la météo passe à la ligne plutôt que de couper le nom de la ville. */
+  .chantiers-v2 .pl-meteo__titre, .chantiers-v2 .pl-meteo__jour { height: auto; min-height: 37px; }
+  .chantiers-v2 .pl-meteo__dit, .chantiers-v2 .pl-meteo__saisir { white-space: normal; }
+  .chantiers-v2 .pl-meteo__risque { height: auto; min-height: 26px; margin: 4px 0; white-space: normal; }
   /* Seule la grille défile de côté : la barre (Semaine, Mois) reste entière à l'écran. */
   .chantiers-v2 .pl-barre { flex-wrap: wrap; row-gap: 10px; }
   .chantiers-v2 .pl-barre__titre { flex: 1 1 0; min-width: 0; white-space: normal; font-size: 20px; }

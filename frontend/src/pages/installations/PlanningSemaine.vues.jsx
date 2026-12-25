@@ -36,7 +36,7 @@ export const Nuage = () => (
 // ligne de 36 px, comme la maquette : la case dit court, la phrase entière est à l'infobulle et aux
 // lecteurs d'écran. L'astérisque renvoie à « * météo de la ville », écrit sous le titre de la bande.
 const direCourt = (court, entier, ville = false) => (court === entier ? entier :
-  <><span className="pl-meteo__court" aria-hidden="true" title={entier}>{court}{ville && '*'}</span><span className="sr-only">{entier}</span></>
+  <><span className="pl-meteo__court" aria-hidden="true" title={entier}><span>{court}</span>{ville && '*'}</span><span className="sr-only">{entier}</span></>
 )
 export function BandeMeteo({ bande, jours, onPosition }) {
   const parVille = (g) => (g.etat === 'risque' ? g.risques.some((r) => r.source === 'ville') : g.etat === 'calme' && g.parVille)
@@ -46,7 +46,7 @@ export function BandeMeteo({ bande, jours, onPosition }) {
       const villes = [...new Set(g.risques.map((r) => r.ville).filter(Boolean))]
       return (<>
         <span className="pl-meteo__risque" title={g.risques.map((r) => r.texte).filter(Boolean).join(' ')}>
-          <Nuage /><span>{[causesDe(g.risques).join(' et '), villes.length === 1 ? villes[0] : `${g.risques.length} ${pluriel(g.risques.length, 'site')}`].filter(Boolean).join(' · ')}{parVille(g) && <span aria-hidden="true">*</span>}</span>
+          <Nuage /><span>{[causesDe(g.risques).join(' et '), villes.length === 1 ? villes[0] : `${g.risques.length} ${pluriel(g.risques.length, 'site')}`].filter(Boolean).join(' · ')}</span>{parVille(g) && <i aria-hidden="true">*</i>}
         </span>
         {parVille(g) && <span className="sr-only">météo de la ville</span>}
       </>)
@@ -66,7 +66,7 @@ export function BandeMeteo({ bande, jours, onPosition }) {
         </button>
       )
     }
-    return direCourt(largeur > 1 ? `Météo inconnue pour ${combien}` : 'Inconnue', `Météo inconnue pour ${combien} : position à renseigner par un responsable des chantiers (${g.sans.map((c) => c.client).join(', ')})`)
+    return direCourt(largeur > 3 ? `Météo inconnue pour ${combien} : position à renseigner par un responsable des chantiers` : largeur > 1 ? `Météo inconnue pour ${combien}` : `Inconnue (${g.sans.length})`, `Météo inconnue pour ${combien} : position à renseigner par un responsable des chantiers (${g.sans.map((c) => c.client).join(', ')})`)
   }
   return (<>
     <span className="pl-meteo__titre">Météo sur les sites{bande.some(parVille) && <small aria-hidden="true">* météo de la ville</small>}</span>
