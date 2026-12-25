@@ -516,3 +516,48 @@ class TestPasseOutreSuppressionFacture(TestCase):
         self.assertTrue(Facture.objects.filter(pk=facture.pk).exists())
         self.assertTrue(Paiement.objects.filter(pk=paiement.pk).exists())
         self.assertFalse(self._journal(facture.pk).exists())
+
+    def _refusee_pour_tous(self, facture, *fragments):
+        """409 au Directeur, avec ou sans l'en-tête, sans « Passer outre »."""
+        for extra in ({}, ENTETE):
+            r = self.api_dir.delete(self._url(facture), **extra)
+            self.assertEqual(r.status_code, 409, getattr(r, 'data', r))
+            for fragment in fragments:
+                self.assertIn(fragment, r.data['detail'])
+            self.assertNotIn('passe_outre', r.data)
+        self.assertTrue(Facture.objects.filter(pk=facture.pk).exists())
+        self.assertFalse(self._journal(facture.pk).exists())
+
+    def test_avoir_remis_en_stock_bloque_meme_le_directeur(self):
+        """APOD61 — la sortie de 10 rendue ET le retour de 4 déjà rentré :
+        supprimer la facture ferait 54 au lieu de 50."""
+        from apps.stock.models import MouvementStock
+        from apps.stock.services import (
+            mouvement_type_entree, mouvement_type_sortie,
+        )
+        from apps.ventes.models import Devis
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_obj,
+            reference=f'DEV-AUD103PO-{_nxt()}', statut=Devis.Statut.ACCEPTE)
+        facture = self._facture()
+        facture.devis = devis
+        facture.save(update_fields=['devis'])
+        avoir = self._avoir(facture)
+        for type_mouvement, quantite, avant, apres, reference in (
+                (mouvement_type_sortie(), 10, 50, 40, devis.reference),
+                (mouvement_type_entree(), 4, 40, 44, avoir.reference)):
+            MouvementStock.objects.create(
+                company=self.company, produit=self.produit,
+                type_mouvement=type_mouvement, quantite=quantite,
+                quantite_avant=avant, quantite_apres=apres,
+                reference=reference)
+        Produit.objects.filter(pk=self.produit.pk).update(quantite_stock=44)
+        self._refusee_pour_tous(
+            facture, avoir.reference, 'puis annulez la facture')
+        Avoir.objects.filter(pk=avoir.pk).update(statut=Avoir.Statut.ANNULEE)
+        self._refusee_pour_tous(facture, avoir.reference, 'annulez la facture')
+        self.assertTrue(Avoir.objects.filter(pk=avoir.pk).exists())
+        self.produit.refresh_from_db()
+        self.assertEqual(self.produit.quantite_stock, 44)
+        self.assertEqual(MouvementStock.objects.filter(
+            reference__in=[devis.reference, avoir.reference]).count(), 2)

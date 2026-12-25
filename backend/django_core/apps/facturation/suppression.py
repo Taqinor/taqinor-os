@@ -33,7 +33,7 @@ que la suppression en fait :
   document, qui regroupe d'autres encaissements), une intention de paiement du
   PORTAIL client (``portail.PaiementFacturePortail``, PROTECT, aucun service
   du portail pour la détacher), une avance de trop-perçu déjà UTILISÉE sur une
-  autre facture. Chacune a sa phrase.
+  autre facture, un avoir qui a remis du matériel en stock. Chacune a sa phrase.
 
 Effets partagés avec l'annulation : le stock sorti à l'émission est rendu
 (ASTK262, même service — les abonnés de ``facture_annulee`` le supposent) ;
@@ -200,6 +200,15 @@ def blocage(facture, inv):
                 f"L'avance née de l'avoir {avance.reference} a été utilisée "
                 'sur une autre facture : défaites cet usage avant de supprimer '
                 'la facture.')}
+    from apps.stock.selectors import mouvements_par_reference
+    for avoir in inv['avoirs']:
+        if mouvements_par_reference(avoir.company, avoir.reference).exists():
+            actif = avoir.statut != avoir.Statut.ANNULEE
+            return {'detail': (
+                f"L'avoir {avoir.reference} a remis du matériel en stock : "
+                'cette facture ne peut pas être supprimée. '
+                + ("Annulez d'abord cet avoir, puis annulez la facture."
+                   if actif else 'Seule issue : annulez la facture.'))}
     return None
 
 
