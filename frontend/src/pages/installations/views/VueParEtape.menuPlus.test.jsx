@@ -8,7 +8,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
 import config from '../../../features/installations/module.config.jsx'
 import CoqueChantiers from '../../../features/installations/coque/CoqueChantiers'
-import { VueParEtape } from './KanbanView'
+import { MaterielCarte, VueParEtape } from './KanbanView'
 
 /* Verdict 1 du lot 3 (G1) — en « Par étape », le menu « Plus » du rail s'ouvrait
    DERRIÈRE les colonnes. L'écran est monté dans sa coque avec les vraies feuilles
@@ -84,4 +84,13 @@ describe('« Par étape » · le menu « Plus » du rail', () => {
       expect(lien).toHaveAttribute('href')
     }
   })
+})
+
+describe('« Par étape » · pied de carte', () => {
+  it.each([['complet', 'complet', '700'], ['pose', 'posé', '700'], ['partiel', '9 / 14', '600']])(
+    'matériel %s : le vert se lit en gras, le reste en demi-gras', (etat, texte, graisse) => {
+      poser(readFileSync(`${process.cwd()}/src/styles/chantiers/63-tous-les-chantiers.css`, 'utf8'))
+      render(<div className="chantiers-v2"><p className="cte-pied"><MaterielCarte inst={{ statut: 'installe', materiel_resume: { etat, libelle: texte } }} /></p></div>)
+      expect(getComputedStyle(screen.getByText(texte)).fontWeight).toBe(graisse)
+    })
 })
