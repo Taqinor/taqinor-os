@@ -27,6 +27,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 
+from core.money import quantize_mad
+
 logger = logging.getLogger(__name__)
 
 #: Classes dont la quantité suit le nombre de panneaux.
@@ -136,8 +138,7 @@ def _raison_du_prix(ligne):
     if prix is None:
         return RAISON_HORS_CATALOGUE
     if getattr(ligne, 'ligne_composee', None) or (
-            _decimal(ligne.prix_unitaire).quantize(Decimal('0.01'))
-            == _decimal(prix).quantize(Decimal('0.01'))):
+            quantize_mad(_decimal(ligne.prix_unitaire)) == quantize_mad(_decimal(prix))):
         return ''
     return RAISON_PRIX_DIFFERENT
 
