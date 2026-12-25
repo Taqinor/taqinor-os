@@ -23,6 +23,7 @@ import {
 } from '../../ui'
 import { dateHeureMaroc, formatNumber, toNumber } from '../../lib/format'
 import { libelleRetrait } from './statuses'
+import InterventionLecteurSon from './InterventionLecteurSon'
 import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
 import { suivreEnvoi } from './offline/envoisEnCours'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
@@ -783,7 +784,7 @@ export function MemosPanel({ intervention, onChanged }) {
         : rows.map((m, rang) => (
           <div key={m.id} className="rounded border border-border p-2">
             <div className="flex items-center justify-between gap-2">
-              {m.audio_url && <audio src={m.audio_url} controls className="h-8 w-full min-w-0 max-w-[220px]" />}
+              {m.audio_url && <InterventionLecteurSon src={m.audio_url} className="h-8 w-full min-w-0 max-w-[220px]" classeRepli="text-[12px] text-muted-foreground" />}
               {m.audio_reserve && <span className="text-[12px] text-muted-foreground">Enregistrement réservé au bureau</span>}
               {/* P48-01 — le droit servi : qui ne peut pas modifier ce mémo n'a pas de corbeille. */}
               {m.peut_supprimer !== false && (

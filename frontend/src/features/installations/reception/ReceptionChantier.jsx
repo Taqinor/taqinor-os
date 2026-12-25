@@ -15,6 +15,7 @@ import { STATUS_LABELS, canonicalRank, canonicalStatus } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
 import useEstDirecteurSansStore from '../../calepinage/useEstDirecteurSansStore'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
+import InterventionLecteurSon from '../InterventionLecteurSon'
 
 /* ACHT1380 — « Réception avec le client » (tablette, maquette Reception) : les
    gestes EXISTANTS de la réception rangés sur un écran. Chaque geste appelle la
@@ -547,7 +548,7 @@ export default function ReceptionChantier() {
                   {/* ACHT1509 — la note dictée se CONSULTE : son texte quand il existe, et l'écoute (`memo.url`) — sauf son réservé au bureau (`audio_reserve`), dit tel quel. */}
                   {r.memo?.transcription ? <small className="ch-reception__memo">{`« ${r.memo.transcription} »`}</small> : null}
                   {r.memo?.url
-                    ? <audio className="ch-reception__ecoute" controls preload="none" src={r.memo.url} aria-label={`Écouter la note dictée de la réserve : ${r.description}`} />
+                    ? <InterventionLecteurSon className="ch-reception__ecoute" classeRepli="ch-reception__memo" src={r.memo.url} aria-label={`Écouter la note dictée de la réserve : ${r.description}`} />
                     : r.memo?.audio_reserve ? <small className="ch-reception__memo">Enregistrement réservé au bureau</small>
                     : (r.memo && !r.memo.transcription ? <small className="ch-reception__memo">Note dictée, sans texte ni enregistrement à écouter</small> : null)}
                   {r.responsable ? <small>Responsable : <b>{r.responsable}</b></small> : null}
