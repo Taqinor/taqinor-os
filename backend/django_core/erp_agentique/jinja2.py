@@ -61,6 +61,6 @@ def environment(**options):
     # du moment, ils manquaient dès que Django en refaisait un.
     env.filters.update({
         nom: getattr(affichage_chantier, nom)
-        for nom in ('nombre_compact', 'adresse_et_ville', 'ville_manquante')
+        for nom in ('nombre_compact', 'montant_dh', 'adresse_et_ville', 'ville_manquante')
     })
     return env
