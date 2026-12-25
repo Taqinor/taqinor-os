@@ -7,7 +7,7 @@ import CoqueChantiers from '../coque/CoqueChantiers'
 import { useCadrePlein } from '../coque/contexteCoque'
 import { AJourModule, ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
 import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
-import { formatNumber, toNumber } from '../../../lib/format'
+import { formatNumber, normalizePhoneE164, toNumber } from '../../../lib/format'
 import { frenchError } from '../../../lib/frenchError'
 import { normalise } from '../../../lib/apps/appSearch'
 import { useAppVisibility } from '../../../lib/apps/ActiveAppContext'
@@ -17,6 +17,7 @@ import { statusLabel } from '../statuses'
 import { estAutoriseEntree } from '../../../router/moduleGating'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import { GesteCommander } from './MaterielChantiers'
+import { PAS_WHATSAPP } from '../fiche/useContactClient'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../sav/useDroitMetier'
@@ -156,6 +157,22 @@ function GesteNouvelles({ l, vers, className, onFait }) {
 const SANS_CONTACT = 'WhatsApp indisponible : pas de contact de site sur ce chantier.'
 const lienVersQuelquun = (data) => /wa\.me\/\d/.test(data?.wa_url ?? '')
 const motifDuRefus = (err) => frenchError(err, 'Ce client ne peut pas être contacté.')
+/* Pourquoi on ne peut pas écrire au client, `null` si on peut ou si on ne sait pas. L'opposition est
+   servie à tous (`client_site.motif`) ; le numéro, seulement à qui voit les coordonnées : pour les
+   autres, le serveur seul sait s'il y en a un, et sa route répond. */
+async function motifSansContact(id, voitNumero) {
+  try {
+    const site = (await installationsApi.getInstallation(id))?.data?.client_site
+    if (!site) return null
+    if (site.motif) return site.motif
+    if (site.telephone) return normalizePhoneE164(site.telephone) ? null : PAS_WHATSAPP
+    if (voitNumero) return SANS_CONTACT
+    const { data } = await installationsApi.getLienWhatsappChantier(id, '')
+    return lienVersQuelquun(data) ? null : data?.motif || SANS_CONTACT
+  } catch (err) {
+    return err?.response?.status === 409 ? motifDuRefus(err) : null
+  }
+}
 // AU7-2 — pas de libellé provisoire : ce qui n'est pas encore su se dit, bouton inactif.
 const EnVerification = ({ className }) => <button type="button" className={`${className} ch-auj__bouton--attente`} disabled aria-busy="true">Vérification…</button>
 
@@ -168,18 +185,18 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
   const [garde, setGarde] = useState(false)
   const idMotif = useId()
   const permis = responsable && gerer
-  // AU6-3 — le refus se sait AVANT l'appui : la même lecture, gardée par le serveur, à l'affichage.
-  // Tant qu'elle n'a pas répondu, « Vérification… » : jamais actif par défaut. En échec elle ne dit
-  // rien : l'appui la refait, et dit alors son erreur.
+  const voitNumero = useDroitMetier('client_pii_voir')
+  // AU6-3 — le refus se sait AVANT l'appui, lu dans ce que le chantier sert : aucun lien n'est
+  // demandé pour un client opposé ou sans numéro. Tant que la lecture n'a pas répondu,
+  // « Vérification… » : jamais actif par défaut. En échec elle ne dit rien : l'appui demande le lien.
   useEffect(() => {
     if (!permis) return undefined
     let vivant = true
-    Promise.resolve().then(() => installationsApi.getLienWhatsappChantier(id, ''))
-      .then((r) => { if (vivant && r?.data && !lienVersQuelquun(r.data)) setMotif(r.data.motif || SANS_CONTACT) })
-      .catch((err) => { if (vivant && err?.response?.status === 409) setMotif(motifDuRefus(err)) })
+    motifSansContact(id, voitNumero)
+      .then((m) => { if (vivant && m) setMotif(m) })
       .finally(() => { if (vivant) setGarde(true) })
     return () => { vivant = false }
-  }, [permis, id])
+  }, [permis, voitNumero, id])
   if (!permis) return <Link to={vers} state={DEPUIS_ICI} className={className}>{repli}</Link>
   const ouvrir = async () => {
     setOccupe(true)
