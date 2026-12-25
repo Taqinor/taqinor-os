@@ -2921,3 +2921,12 @@ Non vérifié : ce qui est déployé ; justesse du golden C&I réécrit ; vrai t
 - 55 sondes de la contre-vérification précédente : 46 identiques, 2 sans référence, 7 écarts (5 voulus, 2 « compteur d'appels » à vérifier).
 - vitest 357/357 (60 fichiers) ; `node --test` 1 391 ; eslint, build, 4 gardes rc 0. `DevisGenerator.jsx` 2 266 → 2 265.
 - Non vérifié : navigateur et moteur réels.
+
+## `lot69/cloud-onduleurs-annexe-2` @ `3321549c2b` — la doublure de test est complétée : **les 37 rouges apportés sont levés, la branche redevient reprenable** (lane du banc ; aucun code produit touché ; sans conflit avec `main` `29793b5c2c`)
+
+- `_FauxProduit` (`apps/ventes/tests/test_l_choix_avec_sld.py`) reçoit les trois champs de rôle à la valeur par défaut du modèle (`role_devis = None`, `apps/stock/models.py:777` ; `role_pompage = ""`, `:902` ; `role_ci = ""`, `:927`) : 4 lignes ajoutées, rien retiré. `test_l_choix_avec_sld` 35 rouges / 50 → **50 OK** ; `test_acal_orientation_pose` 2 erreurs / 28 → **28 OK**.
+- **Recherche d'autres doublures cassées : 1 471 modules de test joués (ventes 891, calepinage 504, autres 76), 24 260 tests, 4 rouges — aucun apporté par la branche.** Les 4, rejoués rouges sur `main` `728c389e12` : `test_calx215_derogation_fil…` (lot sans base), `test_quote_engine_snapshot…three_pages` (écart d'image 18,40 %), `test_empreintes_html_identiques` (propre au banc), `test_moteur_golden_legacy…identique_au_golden` (segment 3).
+- Mutation (une protection comptée comme onduleur) : 11 échecs, tous dans `test_ciq117` — `test_l_choix_avec_sld` seul ne la détecte pas.
+- ciq117 28, pv41 49, pv47 22, empreinte 12, `test_conception_lead` 219 : OK ; flake8, `lint-imports` 22, 3 gardes OK.
+- **À signaler** : le proxy a noté 2 connexions refusées vers PVGIS pendant la dernière commande de la lane (tests avec proxy mort + push) ; origine non établie ; refusées, donc aucun appel abouti.
+- Rappel : cette branche corrige le devis C&I annoncé à 4 onduleurs au lieu de 2, toujours présent dans `main` `29793b5c2c`.
