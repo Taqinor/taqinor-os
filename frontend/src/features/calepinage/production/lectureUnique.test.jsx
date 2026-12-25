@@ -709,3 +709,29 @@ describe('Expert — Production et diagramme de pertes suivent la lecture publi�
     expect(screen.queryByTestId('r27-deja-a-jour')).toBeNull()
   })
 })
+
+/* P05-1 — résultat gardé par son devis : la note de l'équipe (`note_interne`, raccordement du jour) est dite à part à l'étape
+   Résultats, hors de l'alerte dont la phrase parle de la production. Module voisin, comme ci-dessus (FICHIER_MUR). */
+describe('Étape Résultats — note du raccordement du jour (P05-1)', () => {
+  const NOTE = 'Le raccordement actuel laisse 1 panneau hors chaîne ; la production affichée date d’avant.'
+  const rendre = async (note) => {
+    oublierLecturesServies()
+    const servi = exempleContrat('calepinage', 'calepinage_resultat', 'acal1623_non_raccordes')
+    const { data } = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const garde = { simule: true, panneaux_non_raccordes: servi.panneaux_non_raccordes,
+      production: { ...data.production, hors_chaine: servi.production.hors_chaine } }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...data, ...garde, ...note } })
+    render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+    await screen.findByTestId('cal-resultats-tuiles')
+    return document.querySelector('[data-zone="non-raccordes"]')
+  }
+
+  it('dite hors de l’alerte quand elle est servie ; rien sinon', async () => {
+    const zone = await rendre({ note_interne: NOTE })
+    expect(screen.getByTestId('cal-note-interne')).toHaveTextContent(NOTE)
+    expect(zone).not.toHaveTextContent(NOTE)
+    cleanup()
+    await rendre({})
+    expect(screen.queryByTestId('cal-note-interne')).toBeNull()
+  })
+})

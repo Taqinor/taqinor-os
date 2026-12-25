@@ -1749,21 +1749,6 @@ describe('Étape Résultats — panneaux posés mais non raccordés (ACAL1912)',
     expect(zone()).not.toHaveTextContent(BORNE)
   })
 
-  it('résultat gardé par son devis : la note de l’équipe (`note_interne`) est dite à part, hors de l’alerte', async () => {
-    const note = 'Le raccordement actuel laisse 1 panneau hors chaîne ; la production affichée date d’avant.'
-    servir({ ...NON_RACCORDES(), note_interne: note })
-    rendre()
-    await screen.findByTestId('cal-resultats-tuiles')
-    expect(screen.getByTestId('cal-note-interne')).toHaveTextContent(note)
-    expect(zone()).toHaveTextContent(PHRASE)
-    expect(zone()).not.toHaveTextContent(note)
-    cleanup()
-    servir(NON_RACCORDES())
-    rendre()
-    await screen.findByTestId('cal-resultats-tuiles')
-    expect(screen.queryByTestId('cal-note-interne')).toBeNull()
-  })
-
   it('tous les panneaux raccordés (ou rien de servi) : aucun bloc', async () => {
     const d = NON_RACCORDES()
     d.production.hors_chaine = { modules: 0, p50_kwh: 0 }
