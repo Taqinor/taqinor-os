@@ -1460,8 +1460,7 @@ class EtatFacturePursTests(SimpleTestCase):
                 self.assertEqual([t['statut'] for t in lignes],
                                  ['regle', 'exigible', 'a_venir'])
                 self.assertEqual(lignes[0]['regle_le'], '2026-12-02')
-                self.assertEqual([t['montant_ttc'] for t in lignes],
-                                 ['33024.00', '66240.00', '11136.00'])
+                self.assertEqual([t['montant_ttc'] for t in lignes], ['33024.00', '66240.00', '11136.00'])
                 self.assertEqual([t['pourcentage'] for t in lignes], ['29.91', '60', '10.09'])
                 self.assertEqual([t['reste_ttc'] for t in lignes],
                                  ['0.00', '66240.00', '11136.00'])
@@ -1471,8 +1470,7 @@ class EtatFacturePursTests(SimpleTestCase):
                 self.assertNotIn('montant_convenu', str(c))
 
     def test_acompte_facture_au_dessus_du_convenu(self):
-        """Payé au montant convenu : il manque ce que la facture demande en
-        plus, sur la ligne qui imprime ce montant."""
+        """Payé au montant convenu : la ligne dit ce que la facture ajoute."""
         c = self._lire(vente_facturee('110400', '34000', '33120'))
         self.assertEqual([t['montant_ttc'] for t in c['echeancier']],
                          ['34000.00', '66240.00', '10160.00'])
