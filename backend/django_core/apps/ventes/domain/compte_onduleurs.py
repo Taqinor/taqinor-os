@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import logging
 
+from django.db.models import Model, prefetch_related_objects
+
 from apps.ventes.domain import classe_ligne
 
 # Le journal d'``electrical_service``, d'où vient la lecture des lignes.
@@ -16,12 +18,16 @@ logger = logging.getLogger('apps.ventes.electrical_service')
 
 
 def lignes_du_devis(devis):
-    """Les lignes du devis ; ``[]`` quand il n'est pas persisté."""
+    """Les lignes du devis ; ``[]`` quand il n'est pas persisté. Produit et fiche de
+    chaque ligne sont lus en lot : le compte des onduleurs les interroge tous."""
     try:
-        return list(devis.lignes.all())
+        lignes = list(devis.lignes.all())
     except Exception:      # pragma: no cover - devis non persisté
         logger.warning("electrical_service._lignes_du_devis : erreur ignorée (mode dégradé)", exc_info=True)
         return []
+    if all(isinstance(ligne, Model) for ligne in lignes):   # jamais sur une doublure
+        prefetch_related_objects(lignes, 'produit__fiche_technique')
+    return lignes
 
 
 def role_au_compte(ligne):

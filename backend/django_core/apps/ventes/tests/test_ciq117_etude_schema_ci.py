@@ -11,7 +11,9 @@ from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
 
+from django.db import connection
 from django.test import SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.crm.models import Client
@@ -345,6 +347,40 @@ class OnduleursAnnoncesCiTest(_Base):
                 svg = str(electrical_service.rendre_schema_electrique_du_devis(
                     Devis.objects.get(pk=devis.pk)))
                 self.assertIn('2 × 50 kW', svg)
+
+    def test_les_requetes_ne_croissent_pas_avec_les_lignes(self):
+        """La fiche de chaque ligne se lit en lot : 25 disjoncteurs de plus ne
+        coûtent pas 25 lectures de plus, ni au compte ni au schéma."""
+        devis = self._devis_100_kwc()
+        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ENVOYE)
+
+        def requetes(chemin):
+            frais = Devis.objects.get(pk=devis.pk)
+            with CaptureQueriesContext(connection) as vues:
+                chemin(frais)
+            return len(vues)
+
+        chemins = {
+            'compte': lambda d: electrical_service._quantites_de_l_option(
+                electrical_service._lignes_de_l_option(d, 'sans')),
+            'schema': electrical_service.schema_electrique_du_devis,
+        }
+        for chemin in chemins.values():
+            requetes(chemin)  # amorce les caches du processus
+        avant = {nom: requetes(chemin) for nom, chemin in chemins.items()}
+        for i in range(25):
+            produit = Produit.objects.create(
+                company=self.co, nom='Disjoncteur AC %d' % i, sku='CIQ117-%d' % i,
+                prix_vente=Decimal('1'), prix_achat=Decimal('1'))
+            FicheTechnique.objects.create(
+                company=self.co, produit=produit, type_fiche='protection', prot_cote='ac')
+            LigneDevis.objects.create(
+                devis=devis, produit=produit, designation=produit.nom, role_devis='tableau',
+                quantite=Decimal('1'), prix_unitaire=Decimal('1'))
+        for nom, chemin in chemins.items():
+            with self.subTest(chemin=nom):
+                self.assertLessEqual(requetes(chemin) - avant[nom], 2)
+        self.assertEqual(self._compte(devis), 2)
 
     def test_deux_options_le_role_suit_la_fusion(self):
         _semer_batterie(self)
