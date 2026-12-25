@@ -175,8 +175,9 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
   // Sans `entete` servi : le nom du client et la ville du site, la ville
   // n'étant pas redite quand le nom la porte déjà (« Villa Bennani — Casablanca »).
   const enPose = !installation.annule && canonicalStatus(installation.statut) === 'en_cours'
+  const peutReplanifier = enPose && ecritureOuverte(installation, 'planifier_pose')
   // Au téléphone, le bouton de l'en-tête s'efface (dialogue du planning fermé) : le geste vit dans « … ».
-  const peutRedater = isMobile && enPose && bureau && gerer && intervenir && Boolean(journee) && journee.peut_redater !== false
+  const peutRedater = isMobile && peutReplanifier && bureau && gerer && intervenir && Boolean(journee) && journee.peut_redater !== false
   const nomClient = installation.client_nom || null
   const ville = installation.site_ville || null
   const entete = installation.entete ?? {
@@ -196,7 +197,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
           </span>
         )} retourVers={retourVers || undefined}
         onApercuClient={() => setApercu(true)} gestes={[...(peutRedater ? [{ cle: 'replanifier', libelle: 'Replanifier la pose', onClick: () => setRedate(true) }] : []), ...gestesRares]}
-        action={enPose && !chargement && (
+        action={peutReplanifier && !chargement && (
           // Rejeu lot 2 R6 — la pose a commencé : « Replanifier la pose », pour qui planifie, dans la
           // rangée d'actions de l'en-tête (seul sur une rangée, il coupait la carte du client).
           // Rejeu 2 N3 — le dialogue part de la date que l'en-tête affiche (date de pose servie).

@@ -649,6 +649,14 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       expect(screen.queryByRole('button', { name: 'Replanifier la pose' })).toBeNull()
     })
 
+    // Le drapeau du CHANTIER : c'est la route `planifier-pose` que ce geste appelle, pas celle de la journée.
+    it.each([[false, 0], [true, 1], [undefined, 1]])('« … » suit `ecritures.planifier_pose` (%s)', async (planifier_pose, n) => {
+      ouvrir({ servi: { ...EN_POSE, ecritures: { planifier_pose } }, auth: { role: 'responsable', permissions: ['installation_gerer', 'intervention_gerer'] } })
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: /^Autres actions/ }))
+      expect(screen.queryAllByRole('button', { name: 'Replanifier la pose' })).toHaveLength(n)
+    })
+
     it('F-7 — le pied collé ne porte que « Fermer » et « Mettre à jour » ; les autres gestes restent au-dessus', async () => {
       ouvrir()
       await screen.findByTestId('bloc-fil')
@@ -859,6 +867,12 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       await screen.findByTestId('bloc-fil')
       expect(Boolean(vus.fil.onDeposer)).toBe(offert)
       expect(vus.fil.onNoter).toBeTypeOf('function')
+    })
+
+    it.each(cas('planifier_pose'))('« Replanifier la pose », à l’ordinateur (%s)', async (_nom, ecritures, offert) => {
+      ouvrir({ servi: { ...detail, statut: 'en_cours', ecritures }, auth: { role: 'responsable', permissions: [] } })
+      await screen.findByTestId('bloc-fil')
+      expect(screen.queryAllByRole('button', { name: 'Replanifier la pose' })).toHaveLength(offert ? 1 : 0)
     })
   })
 })
