@@ -106,7 +106,7 @@ import {
   type FiltrageAccesSolaire,
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
 import { $, celluleEconomies, fmt, fmtKwc, fmtKwcCourt, fmtMad, renommerDt } from './dom';
-import { motPanneaux, rejugerChiffrage, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, consommationServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent, texteProductionServie } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
+import { motPanneaux, rejugerChiffrage, phraseBatterieNonLivrable, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, consommationServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent, texteProductionServie } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
@@ -299,7 +299,7 @@ export function facteurDerateAnnuel(c: Pick<Ctx, 'shadeAnnualFactor' | 'horizonA
 /** ACAL994/2022 — l'économie de l'année 1 SERVIE (`opts.chiffrage`, relu après « Enregistrer » par `majChiffrage`) remplace l'estimation de la carte
  *  et du Total : LUE du bloc servi, jamais calculée ici (ERP : sinon « au prochain enregistrement »). Site public (`chiffrage` absent) : l'estimation. */
 const etatsEco = new WeakMap<object, { chiffrage: ChiffrageAtelier | null | undefined; estimes: Record<string, string>; kwcs: Record<string, number | null>; dernier: ChiffrageAtelier | null; horsLigne: string; brut?: ChiffrageAtelier | null; pose?: string | null }>(); // T4-X9-003 — `kwcs` : le kWc posé de chaque case
-const etatEco = (c: Pick<Ctx, 'opts'>) => {
+export const etatEco = (c: Pick<Ctx, 'opts'>) => {
   let e = etatsEco.get(c);
   if (!e) etatsEco.set(c, (e = { chiffrage: c.opts?.chiffrage, estimes: {}, kwcs: {}, dernier: c.opts?.chiffrage ?? null, horsLigne: '', brut: c.opts?.chiffrage }));
   return e;
@@ -1107,7 +1107,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     }
     const eco = chiffrage?.economie_annee1_mad;
     ligne.textContent = etatEco(ctx).horsLigne || (eco?.etat === 'servi' && typeof eco.valeur === 'number'
-      ? `au dernier enregistrement${eco.option ? ` · ${eco.option.replace(/_/g, ' ')}` : ''}`
+      ? ['au dernier enregistrement', eco.option?.replace(/_/g, ' '), phraseBatterieNonLivrable(ctx.opts, chiffrage, derniereCarte?.kwc)].filter(Boolean).join(' · ') // MAJEUR1d
       : raisonSansValeur(chiffrage, derniereCarte?.kwc, 'économie').replace(/^—$/, '')); // ACAL2029 — la phrase des valeurs gardées ; T4-X9-007 (la phrase est sous les cartes) ; ACAL2022 + M5 (la vraie raison, avec les deux tailles) — l'estimation du navigateur n'est plus montrée en ERP
   }
 

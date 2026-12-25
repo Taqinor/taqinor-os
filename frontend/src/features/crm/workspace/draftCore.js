@@ -185,8 +185,11 @@ export function dirtyKeys(state) {
   // Saleté CANONIQUE : une clé du draft textuellement différente mais
   // numériquement égale au serveur ('800' vs '800.00') n'est PAS sale — on
   // n'envoie rien, mais l'AFFICHAGE garde toujours le texte tapé (SET_FIELD).
+  // MAJEUR2 — un champ en cours d'envoi n'est enregistré qu'à la réponse : retaper l'ancienne valeur entre-temps reste
+  // à envoyer (l'envoi en vol, lui, écrira l'autre).
   const server = state.server || {}
-  return Object.keys(state.draft || {}).filter((k) => !canonEq(state.draft[k], server[k]))
+  return Object.keys(state.draft || {})
+    .filter((k) => has(state.inflight, k) || !canonEq(state.draft[k], server[k]))
 }
 
 export function isDirty(state) {
@@ -515,6 +518,7 @@ export function initState({
     saveError: null,
     refused: null,           // ALEA18 — signature de la charge refusée en 400 | null
     stale: null,             // { theirs, at } | null (garde VX243c, keyée)
+    nonRelue: false,         // MAJEUR2 — la dernière relecture de la fiche a échoué : l'écran le dit
     restored,                // chip « Brouillon restauré »
     // R5A-N5b — vrai dès le PREMIER geste de l'utilisateur sur cette fiche (saisie, ou « OK » du chip). Un brouillon restauré
     // de la session (sessionStorage) n'est jamais ENVOYÉ tout seul avant : ouvrir une fiche n'écrit rien sans geste.
@@ -532,7 +536,13 @@ export function initState({
 // panneau « Historique » (« Aucune activité pour le moment. ») jusqu'au
 // rechargement. Une clé ABSENTE de la réponse est conservée ; une clé
 // PRÉSENTE (même vide) fait foi — le serveur reste la seule vérité.
-export const CLES_EMBARQUEES_RETRIEVE = ['chatter_recent', 'devis']
+// MAJEUR2 — les blocs CALCULÉS du détail (conception/calepinage, bandeaux, entrées) sont gardés de même, puis
+// relus au serveur après l'enregistrement (useLeadDraft.flush).
+export const CLES_DETAIL_CALCULEES = [
+  'conception', 'provenance_site', 'reponses_meta', 'entrees_pompage', 'identite_entreprise', 'entrees_ci',
+  'indicateurs_internes', 'incoherence_segment', 'segment_suggere',
+]
+export const CLES_EMBARQUEES_RETRIEVE = ['chatter_recent', 'devis', ...CLES_DETAIL_CALCULEES]
 
 export function fusionnerServeur(server, res) {
   if (!res) return server
@@ -583,6 +593,18 @@ export function reducer(state, action) {
     // reset « créer un autre »). Rien ne survit d'un lead à l'autre.
     case 'LOAD_LEAD':
       return initState(action.payload || {})
+
+    // MAJEUR2 — retour sur une fiche dont une écriture est encore attendue : SON état revient tel quel (saisie, envoi en
+    // vol, statut) ; ce qui n'est pas de la saisie repart à neuf, comme à toute ouverture.
+    case 'REPRENDRE': {
+      const { etat } = action
+      const { wa, bill, stale, nonRelue } = initState({ lead: etat.server, mode: 'edit' })
+      return { ...etat, wa, bill, stale, nonRelue }
+    }
+
+    // MAJEUR2 — « Abandonner » : la saisie de cette fiche est jetée, rien ne reste à envoyer.
+    case 'ABANDONNER':
+      return { ...state, draft: {}, inflight: null, saveState: 'idle', saveError: null, refused: null, restored: false }
 
     case 'SET_FIELD': {
       const { key, value } = action
@@ -637,6 +659,10 @@ export function reducer(state, action) {
       if (res && res.id != null && state.leadId != null && res.id !== state.leadId) return state
       return { ...state, server: fusionnerServeur(state.server, res) }
     }
+
+    // MAJEUR2 — issue d'une relecture, pour CE lead seulement (même garde que SET_SERVER).
+    case 'RELECTURE':
+      return action.id === state.leadId ? { ...state, nonRelue: action.echec } : state
 
     case 'SET_STALE':
       return { ...state, stale: { theirs: action.theirs ?? null, at: action.at ?? null } }

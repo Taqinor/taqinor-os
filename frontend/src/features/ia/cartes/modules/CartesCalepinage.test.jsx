@@ -32,6 +32,18 @@ describe('fiche_calepinage', () => {
     expect(ouvrir).toHaveBeenCalledWith('/calepinage/12')
   })
 
+  it('ACAL2150 — un écart qui s’arrondit à 0,0 % n’écrit aucune mention d’écart', () => {
+    for (const [pct, mention] of [[0, null], [0.04, null], [-0.04, null], [null, null], [3.2, /écart 3,2/]]) {
+      const donnees = structuredClone(exemple(CONTRATS_CARTES.fiche_calepinage))
+      donnees.devis.ecart_pct = pct
+      const { unmount } = monter('fiche_calepinage', donnees)
+      const ligne = screen.getByText(/DEV-202611-0045/)
+      if (mention) expect(ligne).toHaveTextContent(mention)
+      else expect(ligne.textContent).not.toMatch(/écart/i)
+      unmount()
+    }
+  })
+
   it('borne haute : la mention est dite, aucun P90, le blocage électrique est listé', () => {
     monter('fiche_calepinage', exemple(CONTRATS_CARTES.fiche_calepinage, 'exemple_borne_haute'))
     expect(screen.getAllByText(/borne haute/).length).toBeGreaterThan(0)

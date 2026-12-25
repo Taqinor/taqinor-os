@@ -2466,10 +2466,13 @@ jobs:
           # ajouter à CETTE invocation `--workers 3` suit le même principe
           # que les fichiers de fumée (fichiers indépendants distribués entre
           # workers, ordre interne d'un fichier inchangé).
+          # ACAL2170 — `calepinage-mesures-hauteurs.spec.js` (hauteurs de l'atelier,
+          # crée ses propres leads) rejoint la même invocation. Temps CI non mesuré.
           if [ "${{ matrix.shard }}" = "1" ]; then
             npx playwright test --project=chromium --workers 3 \
               fumee-ecrans-1.spec.js fumee-ecrans-2.spec.js fumee-ecrans-3.spec.js \
-              calepinage-parcours.spec.js calepinage-onglets.spec.js
+              calepinage-parcours.spec.js calepinage-onglets.spec.js \
+              calepinage-mesures-hauteurs.spec.js
           else
             # VX68 — passage WebKit RÉEL (Safari) sur le spec mobile : capte les
             # régressions qui n'apparaissent que sur Safari (VX48 window.open

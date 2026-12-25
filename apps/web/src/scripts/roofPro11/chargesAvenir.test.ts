@@ -6,7 +6,14 @@ import { monterChargesAvenir, poserVisibiliteCharges, releireCharges, type Charg
 import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument';
 import { type Ctx } from './context';
 import { type SerializedLayout } from './prefill';
-import { createConsumption, type ConsumptionDom } from './consumption';
+import { type ChiffrageAtelier } from './types';
+import { createConsumption, peindreSyntheseServie, type ConsumptionDom } from './consumption';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CONS_WINDOW_HTML } from './consumptionMarkup';
+import { fmtMad } from './dom';
+import { racineDepot } from './harnaisAtelier';
+import { economieAffichee, etatEco } from './optimizer';
 
 const documentRiche = () => JSON.parse(JSON.stringify(exempleRoofLayoutV2())) as SerializedLayout;
 const monter = (c: Ctx) => {
@@ -162,5 +169,70 @@ describe('Lot 66 — la liste des appareils ne dit pas « aucun » sous des char
     expect(rendre(c)).toBe('Aucun appareil ajouté en plus de la charge à venir.');
     c.consCharges = [];
     expect(rendre(c)).toBe('Aucun appareil ajouté — votre courbe suit le type calé sur la facture.');
+  });
+});
+
+// MAJEUR1b — la synthèse d'« Affiner ma consommation » refaisait son économie et sa batterie dans le navigateur
+// (« 10 550 à 14 067 MAD », « 1 × 6 kWh ») à côté d'une conception servie : dans l'ERP elle lit le bloc servi, comme le Total.
+describe('MAJEUR1b — la synthèse de la consommation lit l’économie servie', () => {
+  const servi = (valeur: number, option: string) => ({
+    kwc: { valeur: 5.72, etat: 'servi' }, economie_annee1_mad: { valeur, etat: 'servi', option },
+  });
+  const ouvrir = (chiffrage: unknown, kwcPose: number | null) => {
+    document.body.innerHTML = `<div id="w">${CONS_WINDOW_HTML}</div>`;
+    const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: documentRiche() }, cibleVendue: false }).c;
+    // la page hôte donne LA phrase du verdict (`etudeHorairePreviewPur.js::phraseNonLivrable`) : ici sa forme réduite
+    const phraseNonLivrable = (b: ChiffrageAtelier | null) => (b?.livrabilite?.avec?.livrable === false
+      ? `Option batterie non livrable pour cette taille : ${b.livrabilite.avec.verdicts_bloquants_avec?.join(' ')}` : null);
+    (c as { opts: Ctx['opts'] }).opts = { ...c.opts, chiffrage, phraseNonLivrable } as Ctx['opts'];
+    const jour = Array.from({ length: 24 }, (_, h) => (h > 6 && h < 19 ? 3 : 0));
+    c.prodScaled = { typicalDayByMonth: Array.from({ length: 12 }, () => jour) } as unknown as Ctx['prodScaled'];
+    c.prodPanels = 8;
+    c.consMode = true;
+    c.consCurve = new Array(24).fill(1.2);
+    if (kwcPose != null) economieAffichee(c, 'total', '9 999 MAD/an', kwcPose); // ce que fait le Total (zones.ts)
+    const $ = (id: string) => document.getElementById(id)!;
+    const cons = createConsumption(c, {
+      consTotalEl: $('rp9-cons-total'), consSelfEl: $('rp9-cons-self'), consSavingsEl: $('rp9-cons-savings'),
+      consBattEl: $('rp9-cons-batt'), consPaybackEl: $('rp9-cons-payback'),
+    } as unknown as ConsumptionDom, { renderActive: () => {}, clampNeeded: (n) => n, monthlyBill: () => 1500, fmt1: String });
+    cons.renderConsumptionSummaryOnly();
+    return { c, lire: () => [$('rp9-cons-savings').textContent, $('rp9-cons-batt').textContent, $('rp9-cons-payback').hidden] };
+  };
+  it('même taille : le montant servi et l’option servie, aucun « 6 kWh » ni retour refait ici', () => {
+    expect(ouvrir(servi(13715, 'avec_batterie'), 5.72).lire()).toEqual([`${fmtMad(13715)}/an`, 'prévue', true]);
+    expect(ouvrir(servi(9120, 'sans_batterie'), 5.72).lire()).toEqual([`${fmtMad(9120)}/an`, 'aucune', true]);
+  });
+  it('autre taille, ou rien de servi : « — », jamais l’estimation du navigateur', () => {
+    expect(ouvrir(servi(13715, 'avec_batterie'), 4.4).lire()).toEqual(['—', '—', true]);
+    expect(ouvrir(null, 5.72).lire()).toEqual(['—', '—', true]);
+  });
+  // MAJEUR1b — « prévue » à côté d'une batterie que la fiche du lead dit non livrable : le panneau lit le même verdict.
+  it('batterie non livrable : dite avec sa raison, à côté de l’option servie ; autre taille : rien', () => {
+    const phrase = 'Option batterie non livrable pour cette taille : chargée qu’à 28,6 %';
+    const livrabilite = { option: 'sans', avec: { livrable: false, verdicts_bloquants_avec: ['chargée qu’à 28,6 %'] } };
+    const lire = (option: string | null, kwc: number) => {
+      ouvrir({ ...servi(9120, option as string), livrabilite }, kwc);
+      const p = document.getElementById('rp9-cons-payback')!;
+      return [document.getElementById('rp9-cons-batt')!.textContent, p.hidden, p.textContent];
+    };
+    expect(lire('sans_batterie', 5.72)).toEqual(['aucune', false, phrase]);
+    expect(lire('avec_batterie', 5.72)).toEqual(['prévue', false, phrase]); // choisie par le vendeur : gardée, verdict à côté
+    expect(lire(null, 5.72)).toEqual(['—', false, phrase]);
+    expect(lire('sans_batterie', 4.4)).toEqual(['—', true, '']);
+    ouvrir({ ...servi(9120, 'avec_batterie'), livrabilite: { option: 'avec', avec: { livrable: true } } }, 5.72);
+    expect(document.getElementById('rp9-cons-payback')!.hidden).toBe(true);
+  });
+  it('le Total repeint après « Enregistrer » repeint aussi la synthèse', () => {
+    const { c, lire } = ouvrir(null, 5.72);
+    etatEco(c).chiffrage = servi(13715, 'avec_batterie') as never; // ce que fait majChiffrage (optimizer.ts)
+    peindreSyntheseServie(c);
+    expect(lire()).toEqual([`${fmtMad(13715)}/an`, 'prévue', true]);
+    expect(readFileSync(join(racineDepot(), 'apps/web/src/scripts/roofPro11/zones.ts'), 'utf8')).toMatch(/areasTotalSavingsEl\.textContent = [^\n]*\n\s*peindreSyntheseServie\(ctx\);/);
+  });
+  it('site public (aucun bloc servi) : estimation et nombre de batteries inchangés', () => {
+    const [eco, batt] = ouvrir(undefined, null).lire();
+    expect(eco).toMatch(/MAD$/);
+    expect(batt).toMatch(/^\d+ × 6 kWh$/);
   });
 });

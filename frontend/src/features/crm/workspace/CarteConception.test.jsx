@@ -90,6 +90,25 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     expect(screen.queryByTestId('carte-conception-retenue-avec')).toBeNull()
   })
 
+  it('MAJEUR1 — option avec batterie non livrable : jamais « retenue », ni économies ni retour, la raison du devis', async () => {
+    const corps = clone(CONCEPTION)
+    corps.option_retenue = 'avec'
+    corps.livrabilite = { option: 'sans', avec: { livrable: false, verdicts_bloquants_avec: [],
+      stockage_refuse: { capacite_kwh: 4.6, remplissage: { pire_mois: { mois: 12, ratio: 0.08 } } } } }
+    ventesApi.getConceptionLead.mockResolvedValue({ data: corps })
+    rendre()
+    await screen.findByTestId('carte-conception')
+    expect(screen.queryByTestId('carte-conception-retenue-avec')).toBeNull()
+    expect(screen.getByTestId('carte-conception-retenue-sans')).toHaveTextContent('retenue')
+    expect(screen.getByTestId('carte-conception-non-livrable-avec').textContent).toBe(
+      'Option batterie non livrable pour cette taille : Batterie de ce devis : en décembre, le surplus solaire '
+      + 'd’une journée ne remplirait la batterie de 4,6 kWh qu’à 8 %.')
+    const avec = screen.getByTestId('carte-conception-option-avec').textContent
+    expect(avec).toContain('panneaux')
+    expect(avec).not.toMatch(/Économies|Retour|MAD/)
+    expect(screen.getByTestId('carte-conception-option-sans').textContent).toContain('Économies')
+  })
+
   it('lit les valeurs de la route : taille, production, économies, retour, source du prix', async () => {
     rendre()
     await screen.findByTestId('carte-conception')

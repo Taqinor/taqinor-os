@@ -220,6 +220,19 @@ export function atelierPanneauBatiment(label: string): { ctx: Ctx; map: never } 
   return { ctx, map: new Proxy({}, { get: () => () => undefined }) as never };
 }
 
+/** ACAL1515, ACAL2088 — un pan de 11 × 17 m à Casablanca, une cheminée 3 × 3 m haute de 5 m à 3 m au sud du premier module
+ *  (posée sur le pan : hors du pan elle ombrerait aussi, sans rien retirer — ACAL2143), et les modules donnés. */
+export function ctxChemineeAuSud(panels: { cx: number; cy: number }[]): Ctx {
+  const LAT = 33.5;
+  return {
+    areas: [], activeAreaId: 'z1', vertices: [[-7.60002, 33.49995], [-7.5999, 33.49995], [-7.5999, 33.5001], [-7.60002, 33.5001]], closed: true,
+    obstacles: [{ id: 'o1', centerLng: -7.6, centerLat: LAT - 3 / 111320, lengthM: 3, widthM: 3, heightM: 5 }],
+    batiments: [], shadeObstructions: [], environment: [], activeArea: () => null, pushWorkshopHistory: () => {},
+    centroid: [-7.6, LAT], centroidLat: LAT, prodPerKwc: null, shadeFactors: null,
+    layoutPlan: { grid: { panels, kwc: 1 } },
+  } as unknown as Ctx;
+}
+
 /** Accroche une scène HORS NAVIGATEUR (le moteur de rendu y échoue) et rend le groupe posé
  *  dans sa racine : `groupe.parent` donne ce que la scène dessine. */
 export function accrocherScene(scene: Scene3d, map: unknown): Group {

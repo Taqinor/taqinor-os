@@ -288,13 +288,15 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   const poserSurLeChamp = (point, surface) => {
     // D-ACAL-228 — la surface est nommée par son nom affiché, jamais par son identifiant interne.
     const nom = surface.label ? `« ${surface.label} »` : (surface.kind === KIND_SOL ? 'ce champ au sol' : 'cette surface')
+    // Le mode Guidé ne montre pas les onglets Terrain et Ombrière : on dit d'abord de choisir « Expert » (boutons « Guidé | Expert » de la barre, ou menu « Plus »).
+    const ouvrirOnglet = (onglet) => (expert ? '' : 'choisissez « Expert » (boutons « Guidé | Expert », en haut de l’écran ou dans le menu « Plus »), puis ')
+      + `ouvrez l’étape Toit, onglet « ${onglet} »`
     if (surface.kind !== KIND_SOL) {
-      setMessage(`L’optimum n’est pas appliqué : ${nom} n’est pas un champ au sol. Reportez l’inclinaison et l’azimut dans l’onglet de cette surface.`)
+      // ACAL2160 — la seule autre surface optimisable est l'ombrière (le serveur refuse la façade).
+      setMessage(`L’optimum n’est pas appliqué : ${nom} n’est pas un champ au sol. Pour reporter l’inclinaison et l’azimut, ${ouvrirOnglet('Ombrière')}.`)
       return
     }
-    // Le mode Guidé ne montre pas l'onglet Terrain : on dit d'abord de choisir « Expert » (boutons « Guidé | Expert » de la barre, ou menu « Plus »).
-    const ouvrirTerrain = expert ? 'ouvrez l’étape Toit, onglet « Terrain »'
-      : 'choisissez « Expert » (boutons « Guidé | Expert », en haut de l’écran ou dans le menu « Plus »), puis ouvrez l’étape Toit, onglet « Terrain »'
+    const ouvrirTerrain = ouvrirOnglet('Terrain')
     const saisie = { ...saisieDepuisSurface(surface) }
     if (point.inclinaison_deg !== undefined) saisie.tiltDeg = String(point.inclinaison_deg)
     if (point.azimut_deg !== undefined) saisie.rowAzimuthDeg = String(point.azimut_deg)

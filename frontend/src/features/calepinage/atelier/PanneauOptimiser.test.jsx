@@ -178,6 +178,8 @@ describe('PanneauOptimiser (ACAL469)', () => {
     ['le champ de l’exemple semé part au moteur', () => champSeme(), null],
     ['un pan occupe déjà tout le champ : la partie commune part en zone interdite', () => champSeme(), null, false, true],
     ['un champ sans module ni nom : refus qui dit quoi remplir et où', () => ({ ...champSeme(), label: '', moduleLongM: undefined, moduleCourtM: undefined }), ['ce champ au sol', '« Module — grand côté (m) » et « Module — petit côté (m) »', 'choisissez « Expert » (boutons « Guidé | Expert », en haut de l’écran ou dans le menu « Plus »), puis ouvrez l’étape Toit, onglet « Terrain »'], false],
+    ['ACAL2160 — une ombrière : l’optimum n’est pas appliqué, le refus nomme l’étape, l’onglet et le mode', () => ({ ...champSeme(), kind: 'ombriere', label: 'Parking' }), ['« Parking » n’est pas un champ au sol', 'choisissez « Expert » (boutons « Guidé | Expert », en haut de l’écran ou dans le menu « Plus »), puis ouvrez l’étape Toit, onglet « Ombrière »'], false],
+    ['ACAL2160 — une ombrière, en Expert : le refus nomme l’étape et l’onglet', () => ({ ...champSeme(), kind: 'ombriere', label: 'Parking' }), ['ouvrez l’étape Toit, onglet « Ombrière »'], true],
     ['un champ sans module, en Expert : refus qui dit seulement d’ouvrir l’onglet', () => ({ ...champSeme(), label: '', moduleLongM: undefined, moduleCourtM: undefined }), ['ce champ au sol', 'ouvrez l’étape Toit, onglet « Terrain »'], true],
   ])('Lot 67 — Appliquer pour ce mois : %s', async (_cas, surface, refus, expert = false, superpose = false) => {
     if (expert) window.localStorage.setItem('calepinage.mode_expert.anonyme', '1')

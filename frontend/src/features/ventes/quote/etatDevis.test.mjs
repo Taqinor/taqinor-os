@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { devisVersEtat, etatVersEcritures, facturesHiverEte, entreesDeEtat, etudeDeCreation, serieMixte, erreursBloquantes, consommationImposeeDeEtat } from './etatDevis.js'
+import { choixDeEtat, devisVersEtat, etatVersEcritures, facturesHiverEte, entreesDeEtat, etudeDeCreation, serieMixte, erreursBloquantes, consommationImposeeDeEtat } from './etatDevis.js'
 import { consoAnnuelleDepuisFactures } from '../calc/tarifs.js'
 import { documentContrat } from '../../../test/fixtures/contractSamples.js'
 
@@ -221,6 +221,21 @@ test('l’option recommandée stockée revient telle quelle (jamais « Auto »)'
   assert.equal(etat.recommendedChoice, 'Sans batterie')
   assert.equal(etat.scenario, 'Les deux (Sans + Avec)')
   assert.equal(etat.reouverture.panelW, '550')
+})
+
+test('MAJEUR1e — une recommandation rangée par le serveur se rouvre sur « Auto » et repart sans valeur ; un choix reste', () => {
+  const etude = (extra) => ({ scenario: 'Les deux (Sans + Avec)', ...extra })
+  const relu = (extra) => devisVersEtat(base(9, 'residentiel', etude(extra), []))
+  const suivie = relu({ recommended_option: 'Sans batterie', recommended_option_auto: true })
+  assert.equal(suivie.recommendedChoice, 'Auto')
+  assert.equal(choixDeEtat(suivie, { recommended: 'Sans batterie' }).recommended_option, null)
+  const choisie = relu({ recommended_option: 'Sans batterie' })
+  assert.equal(choixDeEtat(choisie, { recommended: 'Sans batterie' }).recommended_option, 'Sans batterie')
+  // Un devis parti : jamais effacée ; ramenée d'un choix à « Auto », la valeur affichée part comme avant.
+  const parti = (option_choisie) => choixDeEtat(suivie, { recommended: 'Sans batterie',
+    devisServi: { statut: 'envoye', option_choisie } })
+  assert.equal('recommended_option' in parti(false), false)
+  assert.equal(parti(true).recommended_option, 'Sans batterie')
 })
 
 test('la clé legacy recommended_choice est relue en repli', () => {

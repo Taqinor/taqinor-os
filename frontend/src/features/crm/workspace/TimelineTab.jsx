@@ -41,9 +41,12 @@ const CANAL_OPTIONS = [
 ]
 
 export default function TimelineTab({
-  state, historique, refreshHistorique, composer, setComposer, resetComposer,
+  state, historique, refreshHistorique, composer, setComposer, resetComposer, onAction,
 }) {
   const leadId = state.leadId
+  // MAJEUR2 — un appel journalisé bouge la cadence et peut poser « Relance le » : fiche, frise et historique
+  // sont relus ensemble, l'historique seul laissait l'ancienne relance à l'écran.
+  const apresAppel = onAction ? () => onAction('cadence-refresh') : refreshHistorique
   const peutNoter = useDroitMetier('crm_modifier') // ADRG121 — POST noter exige IsResponsableOrAdmin
 
   // LW30 — `chatter_recent` (embarqué sur le GET du lead) alimente le PREMIER
@@ -340,7 +343,8 @@ export default function TimelineTab({
           leadId={leadId}
           open={callLogOpen}
           onOpenChange={setCallLogOpen}
-          onLogged={refreshHistorique}
+          onLogged={apresAppel}
+          onPartiel={apresAppel}
         />
         </div>
       </div>
