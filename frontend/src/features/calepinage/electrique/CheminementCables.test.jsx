@@ -294,9 +294,9 @@ describe('CheminementCables (CALX229)', () => {
       empreinte_document: 'E0',
     } })
     calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { entree: {} } })
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { electrique: { affectation: [
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { resultat: { electrique: { affectation: [
       { module: 'z1#2', numero_affiche: 1 }, { module: 'z1#13', numero_affiche: 2 },
-    ] } } })
+    ] } } } })
 
     rendre()
 

@@ -36,7 +36,7 @@ export default function ParcoursDuPan({ calepinageId, troncons = [], lectureSeul
   useEffect(() => {
     Promise.resolve()
       .then(() => calepinageApi.calepinages.resultat(calepinageId))
-      .then((res) => setNumeros(new Map((res?.data?.electrique?.affectation ?? []).map((l) => [l.module, l.numero_affiche]))))
+      .then((res) => setNumeros(new Map((res?.data?.resultat?.electrique?.affectation ?? []).map((l) => [l.module, l.numero_affiche]))))
       .catch(() => setNumeros(null))
   }, [calepinageId])
   const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(calepinageId, {
