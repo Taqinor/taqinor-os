@@ -50,3 +50,21 @@ Ce sont des décisions DE REDA (plus des défauts de l'orchestrateur). Elles se 
 | Tranche due à « Installé » | La tranche « mise en service » quand l'échéancier en a une ; sinon rien, le solde reste dû à la réception. | ACHT1533 (`srv-regles` ; clé de l'échéance sur le jalon : migration par `srv-terrain`) |
 
 Choix de l'orchestrateur, à confirmer par Reda au rapport : le suivi GPS s'arrête quand la journée du technicien est terminée.
+
+## Réponses de Reda des 24 et 25/12/2026 (questionnaire interactif et messages)
+
+| Sujet | Réponse de Reda | Conséquence |
+|---|---|---|
+| Ce que le Technicien ne lit pas | « il faut just cacher les prix rien dautre » : le Technicien lit TOUS les textes (consignes, horaires, notes, réserves) ; seule l'expression d'un montant est remplacée par « [montant réservé au bureau] ». Dates, références, quantités et téléphones restent lisibles. | ACHT1909 (construit, vu en direct) |
+| Aperçu d'une photo au bureau | Servie par la session du bureau, jamais par un lien signé public. | construit au lot 3 |
+| Mémo du bureau sans montant | Le Technicien peut le supprimer, « but with history of change » : la suppression laisse une trace. | lot 4 |
+| Documents sur la page du client | Les deux (ceux partagés par le bureau et ceux du dossier) y figurent. | lot 4 |
+| Motif d'un passe-outre du Directeur | Facultatif, toujours tracé. Le saut d'étapes garde, lui, son motif exigé par le serveur (vu en direct le 25/12) : à aligner au lot 4. | lot 4 |
+| Client opposé dont le téléphone figure ailleurs | Rien à faire de plus. | aucune |
+| Dossier 82-21 manquant | Prévenir, sans bloquer. | lot 4 |
+| Météo sans position GPS | La météo de la ville du chantier. | lot 4 |
+| Heure du pied de page des PDF | Dans le lot 4. | lot 4 |
+| Mémo vocal quand un montant y est dit | « Son réservé au bureau » pour le Technicien. | construit au lot 3 |
+
+Non prouvé en direct au lot 3, laissé ouvert au plan : ACHT1508 (signature remontrée à la Réception), ACHT1533 (tranche
+« mise en service »), ACHT1908 (bon en brouillon puis envoyé). Raisons : `docs/audits/acceptation/ACHT/2026-12-25-5ed2daa95.md`.

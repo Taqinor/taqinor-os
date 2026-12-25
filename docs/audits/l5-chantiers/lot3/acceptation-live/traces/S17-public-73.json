@@ -1,0 +1,144 @@
+{
+ "texte": "TAQINOR DÉMO | Votre installation solaire | Bonjour, | Votre pose est en cours | Votre équipe est sur place aujourd'hui. | Aujourd'hui, jour 2 sur 4. | Pose commencée jeudi 24 décembre. | Votre équipe revient samedi 26 décembre. | Fin de la pose prévue dimanche 27 décembre. | L'équipe de Hamza s'occupe de votre pose. | Trois personnes, pendant quatre jours. | Les étapes | étape 4 sur 7 | Devis signé | Matériel commandé | Pose planifiée | Pose | Vous êtes ici | Mise en service | Réception avec vous | Dossier complet et garanties | Dernières nouvelles | 25 déc. | Photos de votre chantier | 24 déc. | La pose a commencé. | Vos documents | Aucun document à consulter pour le moment. | Garantie de pose : 2 ans · Garantie d'étanchéité : 1 an | TAQINOR Démo | votre installateur | WhatsApp | Appeler",
+ "json": {
+  "statut": "terminee",
+  "statut_display": "Terminée",
+  "technicien_nom": "Hamza",
+  "technicien_avatar_url": null,
+  "fenetre_debut": null,
+  "fenetre_fin": null,
+  "date_prevue": "2026-12-24",
+  "distance_km": null,
+  "eta_minutes": null,
+  "site_ville": "Mohammedia",
+  "suivi_client": {
+   "societe": {
+    "nom": "TAQINOR Démo",
+    "telephone": "+212 5 22 00 00 00"
+   },
+   "client_nom": "Atlas Plast",
+   "salutation_client": {
+    "civilite": null,
+    "prenom": "Usine",
+    "nom": "Atlas Plast",
+    "appel": "Usine"
+   },
+   "etape_courante": 4,
+   "etapes": [
+    {
+     "cle": "signe",
+     "libelle": "Devis signé",
+     "etat": "fait",
+     "date": null
+    },
+    {
+     "cle": "materiel_commande",
+     "libelle": "Matériel commandé",
+     "etat": "fait",
+     "date": null
+    },
+    {
+     "cle": "planifie",
+     "libelle": "Pose planifiée",
+     "etat": "fait",
+     "date": null
+    },
+    {
+     "cle": "en_cours",
+     "libelle": "Pose",
+     "etat": "en_cours",
+     "date": "2026-12-24"
+    },
+    {
+     "cle": "installe",
+     "libelle": "Mise en service",
+     "etat": "a_venir",
+     "date": null
+    },
+    {
+     "cle": "receptionne",
+     "libelle": "Réception avec vous",
+     "etat": "a_venir",
+     "date": null
+    },
+    {
+     "cle": "cloture",
+     "libelle": "Dossier complet et garanties",
+     "etat": "a_venir",
+     "date": null
+    }
+   ],
+   "pose": {
+    "date_debut": "2026-12-24",
+    "date_fin": "2026-12-27",
+    "periode": null,
+    "duree_jours": 4,
+    "fenetre_debut": null,
+    "fenetre_fin": null,
+    "a_venir": false,
+    "commencee": true,
+    "jour": {
+     "n": 2,
+     "total": 4
+    },
+    "prochain_jour": "2026-12-26",
+    "confirmation_client": null,
+    "equipe_sur_place": true
+   },
+   "equipe": {
+    "chef_prenom": "Hamza",
+    "effectif": 3
+   },
+   "nouvelles": [
+    {
+     "type": "photo",
+     "date": "2026-12-25",
+     "texte": "Photo de votre chantier",
+     "photo_url": "/api/django/public/inst…/photo-client/bDjz…/"
+    },
+    {
+     "type": "photo",
+     "date": "2026-12-25",
+     "texte": "Photo de votre chantier",
+     "photo_url": "/api/django/public/inst…/photo-client/ISF4…/"
+    },
+    {
+     "type": "etape",
+     "date": "2026-12-24",
+     "texte": "La pose a commencé.",
+     "photo_url": null
+    }
+   ],
+   "garanties": [
+    {
+     "cle": "installation",
+     "libelle": "Garantie de pose",
+     "duree_mois": 24
+    },
+    {
+     "cle": "etancheite",
+     "libelle": "Garantie d'étanchéité",
+     "duree_mois": 12
+    }
+   ],
+   "documents": [],
+   "conseiller": null
+  }
+ },
+ "images": [
+  {
+   "w": 96,
+   "alt": ""
+  },
+  {
+   "w": 96,
+   "alt": ""
+  }
+ ],
+ "http": [],
+ "console": [],
+ "intervention": {
+  "id": 3,
+  "date": "2026-12-24"
+ }
+}

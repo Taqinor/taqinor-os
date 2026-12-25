@@ -1,0 +1,361 @@
+{
+ "id": 74,
+ "custom_data": {
+  "date_pose_estampillee": "2026-12-25"
+ },
+ "peut_remplir": true,
+ "peut_lire_confirmation": true,
+ "statut_display": "Installé",
+ "raccordement_display": null,
+ "type_installation_display": "Agricole (pompage)",
+ "niveau_tension_display": null,
+ "statut_ordre": 4,
+ "statut_canonique": "installe",
+ "est_parc": false,
+ "checklist_completion": 33,
+ "client_nom": "Coopérative Agdal",
+ "technicien_nom": "Hamza Ouazzani",
+ "devis_reference": "DEV-L5-06",
+ "lead_nom": "Agdal Coopérative",
+ "interventions": [
+  {
+   "id": 7,
+   "gps_tracking_required": true,
+   "gps_consentement": "absent",
+   "gps_suivi_interrompu_depuis_min": null,
+   "type_intervention_display": "Mise en service",
+   "statut_display": "En route",
+   "statut_ordre": 2,
+   "technicien_nom": "Hamza Ouazzani",
+   "equipe_noms": [
+    "Omar Poseur",
+    "Hamza Ouazzani"
+   ],
+   "camionnette_nom": null,
+   "installation_reference": "CHT-202612-0007",
+   "client_nom": "Coopérative Agdal",
+   "devis_reference": "DEV-L5-06",
+   "site_ville": "Meknès",
+   "gps_lat": null,
+   "gps_lng": null,
+   "contact_site_nom": null,
+   "contact_site_telephone": null,
+   "acces_instructions": null,
+   "horaires_acces": null,
+   "distance_site_km": null,
+   "preparation_completion": null,
+   "preparation_confirmee": false,
+   "photos_obligatoires_manquantes": 6,
+   "crew_time": {
+    "depart_depot_le": "2026-12-25T08:40:00Z",
+    "arrivee_site_le": null,
+    "retour_depot_le": null,
+    "duree_sur_site_min": null,
+    "trajet_aller_min": null
+   },
+   "reserves_ouvertes": 0,
+   "series_manquantes": null,
+   "lock_version": 2,
+   "type_intervention": "mise_en_service",
+   "statut": "en_route",
+   "priorite": "normale",
+   "date_prevue": "2026-12-25",
+   "date_realisee": null,
+   "compte_rendu": null,
+   "depart_depot_le": "2026-12-25T08:40:00Z",
+   "arrivee_site_le": null,
+   "arrivee_gps_lat": null,
+   "arrivee_gps_lng": null,
+   "retour_depot_le": null,
+   "depart_gps_lat": null,
+   "depart_gps_lng": null,
+   "signature_client": null,
+   "signataire_nom": null,
+   "signe_le": null,
+   "rdv_confirme": false,
+   "rdv_confirme_le": null,
+   "rdv_reschedule_count": 0,
+   "rappel_j1_traite_le": null,
+   "fenetre_debut": "09:00:00",
+   "fenetre_fin": "10:00:00",
+   "arrivee_dans_fenetre": null,
+   "cloturee_notifiee_le": null,
+   "meteo_risque": null,
+   "meteo_verifie_le": null,
+   "annulee": false,
+   "motif_annulation": null,
+   "facture_id": null,
+   "devis_upsell_id": null,
+   "date_creation": "2026-12-25T01:57:36.216407Z",
+   "company": 7480,
+   "installation": 74,
+   "ticket": null,
+   "technicien": 6163,
+   "equipe_ref": 2,
+   "camionnette": null,
+   "created_by": null,
+   "equipe": [
+    6171,
+    6163
+   ]
+  }
+ ],
+ "nb_interventions": 1,
+ "regime_suggere": {
+  "code": "declaration_bt",
+  "label": "Déclaration"
+ },
+ "parc_garantie_etat": null,
+ "calepinage": null,
+ "dossier_8221_resume": {
+  "source": "saisie_chantier",
+  "statut": "non_concerne",
+  "reference": null,
+  "operateur": null,
+  "date_depot": null,
+  "date_decision": null
+ },
+ "divergence_devis": {
+  "diverge": false,
+  "lignes": []
+ },
+ "pret_a_poser": {
+  "ok": true,
+  "nombre_ok": 3,
+  "total": 4,
+  "points": [
+   {
+    "cle": "acompte",
+    "ok": true,
+    "libelle": "Acompte reçu",
+    "valeur": "45000.00"
+   },
+   {
+    "cle": "materiel",
+    "ok": true,
+    "libelle": "Matériel complet",
+    "valeur": "4 / 4"
+   },
+   {
+    "cle": "dossier_82_21",
+    "ok": false,
+    "libelle": "Dossier réseau (loi 82-21)",
+    "valeur": "à renseigner"
+   },
+   {
+    "cle": "date_equipe",
+    "ok": true,
+    "libelle": "Date et équipe",
+    "valeur": "22 déc. · Équipe Youssef"
+   }
+  ]
+ },
+ "prochaine_action": {
+  "cle": "mettre_en_service",
+  "libelle": "Mise en service aujourd'hui",
+  "detail": null,
+  "geste": "ouvrir_planning"
+ },
+ "etat_fiche": {
+  "niveau": "tout_va_bien",
+  "libelle": "Mise en service aujourd'hui"
+ },
+ "peut_modifier": true,
+ "avertissements_cloture": null,
+ "retard": {
+  "en_retard": false,
+  "jours": null
+ },
+ "date_pose": "2026-12-22",
+ "entete": {
+  "client": "Coopérative Agdal",
+  "ville": "Meknès",
+  "type_libelle": "Agricole (pompage)",
+  "resume_materiel": "15 panneaux · 8 kWc",
+  "onduleur_kw": null
+ },
+ "frise": [
+  {
+   "cle": "signe",
+   "libelle": "Signé",
+   "etat": "fait",
+   "date": null,
+   "mention": null
+  },
+  {
+   "cle": "materiel_commande",
+   "libelle": "Matériel commandé",
+   "etat": "fait",
+   "date": "2026-12-25",
+   "mention": null
+  },
+  {
+   "cle": "planifie",
+   "libelle": "Planifié",
+   "etat": "fait",
+   "date": "2026-12-25",
+   "mention": null
+  },
+  {
+   "cle": "en_cours",
+   "libelle": "En cours",
+   "etat": "fait",
+   "date": "2026-12-22",
+   "mention": null
+  },
+  {
+   "cle": "installe",
+   "libelle": "Installé",
+   "etat": "ici",
+   "date": "2026-12-22",
+   "mention": "Vous êtes ici"
+  },
+  {
+   "cle": "receptionne",
+   "libelle": "Réceptionné",
+   "etat": "a_venir",
+   "date": null,
+   "mention": "avec le client"
+  },
+  {
+   "cle": "cloture",
+   "libelle": "Clôturé",
+   "etat": "a_venir",
+   "date": null,
+   "mention": "tout est payé"
+  }
+ ],
+ "etape_rang": 5,
+ "etape_total": 7,
+ "equipe_pose": {
+  "equipe_nom": "Équipe Youssef",
+  "date_debut": "2026-12-22",
+  "date_fin": null,
+  "commencee": false,
+  "jour": null,
+  "periode": "pose le 22 déc."
+ },
+ "client_site": {
+  "civilite": "Mme",
+  "nom": "Mme Coopérative Agdal",
+  "suivi_par": "Commercial",
+  "suivi_par_telephone": "+212600000174",
+  "adresse": "Route de Meknès, Agdal, Meknès",
+  "acces": null,
+  "telephone": "+212600000705",
+  "peut_appeler": true,
+  "motif": null,
+  "itineraire_possible": true
+ },
+ "tickets_sav": {
+  "nombre": 0,
+  "visibles": 0,
+  "code": null,
+  "motif": null
+ },
+ "reference": "CHT-202612-0007",
+ "site_adresse": "Route de Meknès, Agdal",
+ "site_ville": "Meknès",
+ "gps_lat": null,
+ "gps_lng": null,
+ "geofence_rayon_m": null,
+ "contact_site_nom": null,
+ "contact_site_telephone": null,
+ "acces_instructions": null,
+ "horaires_acces": null,
+ "puissance_installee_kwc": "8.00",
+ "raccordement": null,
+ "type_installation": "agricole",
+ "niveau_tension": null,
+ "niveau_tension_source": null,
+ "puissance_souscrite_kva": null,
+ "statut": "installe",
+ "labour_jours_estimes": null,
+ "labour_jours_reels": null,
+ "parc_actif": true,
+ "bom": [
+  {
+   "marque": null,
+   "nature": "materiel",
+   "quantite": 1,
+   "produit_id": 22806,
+   "designation": "Pompe immergée solaire 10 CV"
+  },
+  {
+   "marque": null,
+   "nature": "materiel",
+   "quantite": 1,
+   "produit_id": 22807,
+   "designation": "Variateur de pompe solaire"
+  },
+  {
+   "marque": null,
+   "nature": "materiel",
+   "quantite": 15,
+   "produit_id": 22789,
+   "designation": "Panneau mono 550W"
+  },
+  {
+   "marque": null,
+   "nature": "materiel",
+   "quantite": 2,
+   "produit_id": 22795,
+   "designation": "Kit fixation toiture"
+  },
+  {
+   "marque": null,
+   "nature": "materiel",
+   "quantite": 1,
+   "produit_id": 22801,
+   "designation": "Installation et mise en service"
+  }
+ ],
+ "regime_8221": "non_concerne",
+ "raccordement_reseau": null,
+ "dossier_statut": "non_concerne",
+ "dossier_reference": null,
+ "dossier_operateur": null,
+ "dossier_date_depot": null,
+ "dossier_date_approbation": null,
+ "art33_regularisation": false,
+ "annule": false,
+ "motif_annulation": null,
+ "date_signature": null,
+ "date_materiel_commande": "2026-12-25",
+ "date_pose_prevue": "2026-12-22",
+ "date_pose_fin_prevue": "2026-12-23",
+ "duree_pose_jours": null,
+ "date_pose_reelle": "2026-12-22",
+ "date_mise_en_service": null,
+ "date_reception": null,
+ "date_reception_definitive": null,
+ "date_cloture": null,
+ "series_non_relevees": {},
+ "garantie_installation_mois": null,
+ "garantie_installation_perimetre": "",
+ "garantie_etancheite_mois": null,
+ "garantie_etancheite_perimetre": "",
+ "cloture_verrouillee": false,
+ "mes_pv_notes": null,
+ "mes_production_test": null,
+ "mes_tension": null,
+ "notes": null,
+ "date_creation": "2026-12-25T01:57:18.124118Z",
+ "date_modification": "2026-12-25T01:57:33.124138Z",
+ "signature_client": null,
+ "signataire_nom": null,
+ "signe_le": null,
+ "signataire_fonction": null,
+ "signataire_societe": null,
+ "cosignataire_nom": null,
+ "cosignataire_fonction": null,
+ "cosignataire_organisme": null,
+ "company": 7480,
+ "client": 2635,
+ "devis": 2285,
+ "bon_commande": null,
+ "lead": 2402,
+ "technicien_responsable": 6163,
+ "etape": null,
+ "created_by": 6159
+}

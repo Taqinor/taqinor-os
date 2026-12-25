@@ -1,0 +1,285 @@
+{
+ "profil": "rev_responsable",
+ "parcours": "S18",
+ "debut": "2026-12-25T02:32:00.552Z",
+ "connexion_ms": 2841,
+ "gestes": [
+  {
+   "nom": "page de 70 : confirmer cette date",
+   "vu": {
+    "avant": "a_confirmer : Confirmer cette date Proposer une autre date",
+    "clic": "clic",
+    "apres": "confirmee : Vous avez confirmé cette date. Merci. Proposer une autre date",
+    "err": [],
+    "json": {
+     "etat": "confirmee",
+     "date": "2026-12-27",
+     "le": "2026-12-25T02:32:11.560160+00:00",
+     "canal": "lien_client",
+     "par": "le client",
+     "prop": null,
+     "prop_le": null,
+     "tache": null
+    }
+   },
+   "ms": 15492,
+   "url": "/chantiers?id=70",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH"
+   ],
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fiche de 70 après",
+   "vu": {
+    "fiche": "2:32 | Le client a confirmé la pose du 27 déc. | Ven. 25 | 02:31 | Intervention annulée : Contrôle — Intervention créée pour l’essai | par R",
+    "fil": [
+     " · 2026-12-25T02:32 · Le client a confirmé la pose du 27 déc.."
+    ]
+   },
+   "ms": 7302,
+   "url": "/chantiers?id=70",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH"
+   ],
+   "capture": "S18-02-fiche-de-70-après.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "planning après",
+   "vu": {
+    "fassi": "Riad Fassi | Fès · Pose | Pluie annoncée | 2 manquent | Changer la date | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | équ",
+    "confirme": "Villa Opposée — test | Rabat · Contrôle | Plein : confirmé | Contour pointillé : à confirmer par le client | B"
+   },
+   "ms": 9358,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | Météo sur les sites | Position à renseigner | Aucun risque annoncé | Pluie · Fès | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | Pluie annoncée | 2 manquent | Changer la date | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | équipe Karim au garage jusqu’au sam. 26 | Libre | Libre | Libre | Libre | Équipe Karim au garage | Toute l’équipe | Reti",
+   "dh": [],
+   "capture": "S18-03-planning-après.png",
+   "reponses_api_lues": 13,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "décaler D+2 vers D+3 : réponse périmée",
+   "vu": {
+    "avant": {
+     "d": "2026-12-27",
+     "f": "2026-12-28"
+    },
+    "s": 200,
+    "apres": {
+     "d": "2026-12-28",
+     "f": "2026-12-29"
+    },
+    "conf": {
+     "etat": "confirmee",
+     "date": "2026-12-27",
+     "le": "2026-12-25T02:32:11.560160+00:00",
+     "canal": "lien_client",
+     "par": "le client",
+     "prop": null,
+     "prop_le": null,
+     "tache": null
+    },
+    "ecran": null,
+    "fil": [
+     " · 2026-12-25T02:32 · Le client a confirmé la pose du 27 déc.."
+    ]
+   },
+   "ms": 9682,
+   "url": "/chantiers?id=70",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH"
+   ],
+   "capture": "S18-04-décaler-D-2-vers-D-3-réponse-périmée.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "remettre la date de 70",
+   "vu": {
+    "s": 200,
+    "d": {
+     "d": "2026-12-27",
+     "f": "2026-12-28"
+    },
+    "remis": true,
+    "intervention": [
+     "2026-12-27"
+    ],
+    "conf": {
+     "etat": "confirmee",
+     "date": "2026-12-27",
+     "le": "2026-12-25T02:32:11.560160+00:00",
+     "canal": "lien_client",
+     "par": "le client",
+     "prop": null,
+     "prop_le": null,
+     "tache": null
+    }
+   },
+   "ms": 2839,
+   "url": "/chantiers?id=70",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "page de 80 : proposer une autre date",
+   "vu": {
+    "clic": "clic",
+    "champ": 1,
+    "envoyer": "clic",
+    "page": "autre_date_proposee : Vous avez proposé mardi 5 janvier. Votre demande est transmise à la personne qui suit vo…",
+    "err": [],
+    "conf": {
+     "etat": "autre_date_proposee",
+     "date": "2026-12-29",
+     "le": null,
+     "canal": null,
+     "par": null,
+     "prop": "2027-01-05",
+     "prop_le": "2026-12-25T02:32:50.929185+00:00",
+     "tache": 792
+    },
+    "planning_inchange": true
+   },
+   "ms": 10856,
+   "url": "/chantiers?id=70",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "la tâche au bureau",
+   "vu": {
+    "fiche": "l | Noter | Ven. 25 | 02:32 | Le client propose le 5 janv. au lieu du 29 déc. | Ven. 25 | 01:57 | Le chantier passe de « Signé » à « Matériel commandé » | par Nadia Berra",
+    "aujourdhui": null,
+    "fil": [
+     " · 2026-12-25T02:32 · Le client propose le 5 janv. au lieu du 29 déc.."
+    ]
+   },
+   "ms": 14640,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Chantiers | Chantiers en cours | 15 | dont 11 à l'heure, 3 à régler et 1 en retard | 4 | Signé | 2 | Matériel commandé | 3 | Planifié | 2 | En cours | 2 | Installé | 2 | Réceptionné | 0 | Clôturé | Équipes sorties | 2 | équipes sur 3 | Équipe Karim : Équipe Karim au garage jusqu'à samedi 26 | Prêts à poser | 1 | chantier | Villa Idrissi : prêt, dossier réseau à renseigner | À encaisser | 1 384 420 | DH | 18 étapes atteintes, pas encore payées | À régler maintenant | 10, du plus urgent au moins urgent | Usine Atlas Plast — Mohammedia | Conflit aujourd'hui : Hamza Chef aussi sur Omar Tazi — Casablanca. | Ouvrir le planning | Riad Fassi — Fès | Conflit dimanche : Équipe Hamza aussi sur Usine Atlas Plast — Mohammedia. | Ouvrir ",
+   "dh": [
+    " DH",
+    "420 DH"
+   ],
+   "capture": "S18-07-la-tâche-au-bureau.png",
+   "reponses_api_lues": 38,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "accord reçu par téléphone sur 80",
+   "vu": {
+    "ouvrir": "clic",
+    "confirmer": "clic",
+    "ecran": "Le client a confirmé la pose du 29 déc. par téléphone. | par Responsable | Ven. 25 | 02:32 | Le client propose…",
+    "conf": {
+     "etat": "confirmee",
+     "date": "2026-12-29",
+     "le": "2026-12-25T02:33:19.013474+00:00",
+     "canal": "telephone",
+     "par": "Responsable",
+     "prop": null,
+     "prop_le": null,
+     "tache": null
+    },
+    "date": {
+     "d": "2026-12-30",
+     "f": "2026-12-30"
+    }
+   },
+   "ms": 12797,
+   "url": "/chantiers?id=80",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH"
+   ],
+   "capture": "S18-08-accord-reçu-par-téléphone-sur-80.png",
+   "reponses_api_lues": 27,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/installations/chantiers/80/confirmation-date-pose/ 200 {\"date\":\"2026-12-29\"}"
+   ]
+  }
+ ],
+ "argentServi": [
+  "montant @ /installations/chantiers/70/argent/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/80/argent/",
+  "total_ttc @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/68/argent/"
+ ],
+ "fin": "2026-12-25T02:33:24.159Z"
+}
