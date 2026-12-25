@@ -38,6 +38,8 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
 - ``tickets_sav`` (P47-05) : ``sav.selectors_chantier.tickets_du_chantier``,
   le nombre des tickets du chantier pour tous les profils ; un refus de droit
   est dit (``code``, ``motif``), jamais servi comme une liste vide.
+- ``series_chantier`` : numéros de série relevés et attendus, article par
+  article ; ``None`` pour un compte qui ne lit pas les séries.
 - Page publique : ``salutation_client`` (ACHT1501) et
   ``conseiller_du_chantier`` (ACHT1502) sont appelées par ``suivi_client.py``
   (lot srv-terrain), qui ne lit pas le CRM lui-même.
@@ -410,6 +412,25 @@ def client_site(inst, user):
                 inst.gps_lat is not None and inst.gps_lng is not None))}
 
 
+def series_chantier(inst, user):
+    """Le compte des séries (``selectors_lot.series_du_chantier``) servi à la
+    fiche : une ligne par article qui porte un numéro, plafonnée à son attendu
+    pour que la somme des lignes SOIT le total. ``None`` : ce compte ne lit
+    pas les séries (``recherche_serie.lit_les_series``)."""
+    from .recherche_serie import lit_les_series
+    from .selectors_lot import series_du_chantier
+    if not lit_les_series(user):
+        return None
+    compte = series_du_chantier(inst.company, inst)
+    return {'nb_attendus': compte['nb_attendus'],
+            'nb_releves': compte['nb_releves'],
+            'lignes': [{'produit_id': p['produit_id'],
+                        'designation': p['designation'],
+                        'attendu': p['attendu'],
+                        'releve': min(p['releve'], p['attendu'])}
+                       for p in compte['produits']]}
+
+
 def complements_detail(inst, user):
     from apps.sav.selectors_chantier import tickets_du_chantier  # P47-05
     periode = periode_de_pose(inst)
@@ -417,4 +438,5 @@ def complements_detail(inst, user):
     return {'entete': entete(inst), 'frise': etapes, 'etape_rang': rang,
             'etape_total': len(etapes), 'equipe_pose': equipe_pose(inst, periode),
             'client_site': client_site(inst, user),
-            'tickets_sav': tickets_du_chantier(inst, user)}
+            'tickets_sav': tickets_du_chantier(inst, user),
+            'series_chantier': series_chantier(inst, user)}

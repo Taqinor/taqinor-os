@@ -6,6 +6,84 @@ d'autres apps (``reporting.reports_chantier``,
 ``ventes.selectors_sorties_vente``), importent ce module directement."""
 
 
+def porteurs_de_serie(company, produit_ids):
+    """LA règle « ce produit porte un n° de série », en une requête : produit
+    de la société (archivé compris) parmi ``produit_ids`` dont la catégorie
+    n'est pas « hors parc » (``sav.selectors.types_equipement_hors_parc`` :
+    prestation, câble, structure, protection, accessoire). Catégorie absente
+    ou non typée : porteur, comme au balayage du parc. Rend un queryset."""
+    from apps.sav.selectors import types_equipement_hors_parc
+    from apps.stock.selectors import produits_qs
+    return produits_qs(company).filter(id__in=list(produit_ids)).exclude(
+        categorie__type_equipement__in=list(types_equipement_hors_parc()))
+
+
+def _numeros_du_chantier(company, installation, porteurs):
+    """``{produit_id: [série]}`` : relevés de TOUTES les interventions du
+    chantier, puis équipements du parc déjà sériés ; un numéro (casse ignorée)
+    ne compte qu'une fois, le relevé d'abord. Un relevé sans produit dont la
+    désignation nomme un seul porteur compte pour lui, comme à la poussée au
+    parc. Deux requêtes."""
+    from apps.sav.selectors import equipements_series_du_chantier
+    from .models import ComponentSerial
+    from .selectors import produit_par_designation
+    vus, par_produit = set(), {}
+
+    def ajouter(produit_id, pk, numero, intervention, source):
+        numero = (numero or '').strip()
+        if not numero or numero.upper() in vus or produit_id is None:
+            return
+        vus.add(numero.upper())
+        par_produit.setdefault(produit_id, []).append({
+            'id': pk, 'numero_serie': numero,
+            'intervention': intervention, 'source': source})
+
+    for s in (ComponentSerial.objects
+              .filter(company=company, intervention__installation=installation)
+              .exclude(numero_serie='').order_by('id')):
+        produit_id = s.produit_id
+        if produit_id is None:
+            produit_id = getattr(
+                produit_par_designation(porteurs, s.designation), 'pk', None)
+        ajouter(produit_id, s.pk, s.numero_serie, s.intervention_id, 'intervention')
+    for eq in equipements_series_du_chantier(company, installation.pk):
+        ajouter(eq['produit_id'], eq['id'], eq['numero_serie'], None, 'parc')
+    return par_produit
+
+
+def series_du_chantier(company, installation):
+    """LE compte des séries d'un chantier, article par article : ``{complet,
+    nb_attendus, nb_releves, produits}``. Lu par la capture d'une intervention
+    (``selectors.serials_attendus_intervention``), le Matériel et la fiche
+    (``entete_chantier.series_chantier``). ``attendu`` = quantité de la
+    nomenclature gelée d'un porteur ; ``releve`` = ses numéros
+    (``_numeros_du_chantier``) ; au total, un article ne compte jamais plus
+    que son attendu. Aucun prix ; le nombre de requêtes ne dépend pas du
+    nombre d'articles."""
+    from .selectors import produits_porteurs_de_serie
+    porteurs = produits_porteurs_de_serie(installation)
+    numeros = _numeros_du_chantier(company, installation, porteurs) if porteurs else {}
+    produits = []
+    for produit, attendu in porteurs:
+        series = numeros.get(produit.pk, [])
+        produits.append({
+            'produit_id': produit.pk,
+            'sku': produit.sku or '',
+            'designation': produit.nom or '',
+            'marque': produit.marque or '',
+            'attendu': attendu,
+            'releve': len(series),
+            'manquant': max(attendu - len(series), 0),
+            'series': series,
+        })
+    return {
+        'complet': all(p['manquant'] == 0 for p in produits),
+        'nb_attendus': sum(p['attendu'] for p in produits),
+        'nb_releves': sum(min(p['releve'], p['attendu']) for p in produits),
+        'produits': produits,
+    }
+
+
 def nb_series_attendues_chantiers(company, installations):
     """ACHT1414 — ``{installation_id: nombre de séries attendues | None}`` en
     LOT (``installations`` : objets avec ``bom`` et ``pk``) : même règle que
@@ -13,26 +91,19 @@ def nb_series_attendues_chantiers(company, installations):
     de la nomenclature gelée des produits porteurs de série, via
     ``_quantites_bom``), sans une requête par chantier.
 
-    Porteur = produit de la société (archivé compris, comme
-    ``get_produit_scoped``) dont le type de catégorie n'est pas « hors parc »
-    (``sav.selectors.types_equipement_hors_parc`` ; catégorie absente ou non
-    typée : porteur), la règle de ``produits_porteurs_de_serie``. Critique
-    C3 : un câble ARCHIVÉ n'est donc plus compté.
+    Porteur : ``porteurs_de_serie`` (archivé compris ; critique C3 : un câble
+    ARCHIVÉ n'est donc plus compté).
 
     Requêtes : une seule (produits de la société et type de leur catégorie).
     ``None`` sans nomenclature gelée sur le chantier (le repli sur le gel du
     devis demanderait une requête par chantier : le chiffre reste « à
     renseigner ») ou sans produit porteur."""
-    from apps.sav.selectors import types_equipement_hors_parc
-    from apps.stock.selectors import produits_qs
     from .selectors import _quantites_bom
     quantites = {i.pk: _quantites_bom(i.bom or []) for i in installations
                  if i.bom}
     ids = {pid for q in quantites.values() for pid in q}
-    hors_parc = set(types_equipement_hors_parc())
-    porteurs = {pid for pid, type_equipement in produits_qs(company).filter(
-        id__in=list(ids)).values_list('id', 'categorie__type_equipement')
-        if type_equipement not in hors_parc} if ids else set()
+    porteurs = set(porteurs_de_serie(company, ids).values_list(
+        'id', flat=True)) if ids else set()
     out = {i.pk: None for i in installations}
     for inst_id, q in quantites.items():
         total = sum(int(n) for pid, n in q.items()

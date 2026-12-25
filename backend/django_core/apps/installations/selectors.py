@@ -3508,26 +3508,17 @@ _LIBELLES_TYPE_SERIE = {
 
 def produits_porteurs_de_serie(installation):
     """``[(produit, quantité attendue)]`` — produits de la nomenclature gelée
-    (``quantites_nomenclature_chantier``) qui entreront au parc SAV, donc
-    PORTENT un n° de série (catégorie hors
-    ``sav.selectors.types_equipement_hors_parc`` ; une catégorie non typée
-    entre, comme au balayage du parc). Ordre de la nomenclature."""
-    from apps.sav.selectors import types_equipement_hors_parc
-    from apps.stock.selectors import get_produit_scoped
+    (``quantites_nomenclature_chantier``) qui PORTENT un n° de série
+    (``selectors_lot.porteurs_de_serie``, une requête pour tous). Ordre de la
+    nomenclature."""
+    from .selectors_lot import porteurs_de_serie
     if installation is None:
         return []
-    hors_parc = types_equipement_hors_parc()
-    out = []
-    for produit_id, qte in quantites_nomenclature_chantier(
-            installation).items():
-        produit = get_produit_scoped(installation.company, produit_id)
-        if produit is None or qte <= 0:
-            continue
-        categorie = getattr(produit, 'categorie', None)
-        if getattr(categorie, 'type_equipement', None) in hors_parc:
-            continue
-        out.append((produit, int(qte)))
-    return out
+    quantites = quantites_nomenclature_chantier(installation)
+    produits = {p.pk: p for p in porteurs_de_serie(
+        installation.company, quantites).select_related('categorie')}
+    return [(produits[pid], int(qte)) for pid, qte in quantites.items()
+            if pid in produits and qte > 0]
 
 
 def produit_par_designation(porteurs, designation):
@@ -3542,81 +3533,15 @@ def produit_par_designation(porteurs, designation):
 
 
 def serials_attendus_intervention(intervention):
-    """Contrat ``contract_samples/intervention_serials_attendus.json`` —
-    par produit porteur de série de la nomenclature gelée du chantier :
-    attendu (quantité), relevé (séries d'intervention ``ComponentSerial`` non
-    vides de TOUTES les interventions du chantier + équipements du parc déjà
-    sériés, dédoublonnés par n° casse ignorée), manquant, séries. Un relevé
-    sans ``produit`` dont la désignation désigne un seul produit porteur
-    compte pour ce produit (même règle que la poussée au parc). Aucun prix.
-    Lecture pure, bornée à la société de l'intervention."""
-    from apps.sav.selectors import equipements_series_du_chantier
-    from .models import ComponentSerial
+    """Contrat ``contract_samples/intervention_serials_attendus.json`` : le
+    compte des séries du CHANTIER de l'intervention
+    (``selectors_lot.series_du_chantier``, lu aussi par la fiche). Lecture
+    pure, bornée à la société de l'intervention. Aucun prix."""
+    from .selectors_lot import series_du_chantier
     inst = getattr(intervention, 'installation', None)
-    vide = {'intervention': intervention.pk,
+    return {'intervention': intervention.pk,
             'installation': getattr(inst, 'pk', None),
-            'complet': True, 'nb_attendus': 0, 'nb_releves': 0,
-            'produits': []}
-    if inst is None:
-        return vide
-    company = intervention.company
-    porteurs = produits_porteurs_de_serie(inst)
-    if not porteurs:
-        return vide
-    vus = set()
-    par_produit = {}
-    releves = (ComponentSerial.objects
-               .filter(company=company, intervention__installation=inst)
-               .exclude(numero_serie='').order_by('id'))
-    for s in releves:
-        numero = (s.numero_serie or '').strip()
-        cle = numero.upper()
-        if not numero or cle in vus:
-            continue
-        produit_id = s.produit_id
-        if produit_id is None:
-            match = produit_par_designation(porteurs, s.designation)
-            produit_id = getattr(match, 'pk', None)
-        if produit_id is None:
-            continue
-        vus.add(cle)
-        par_produit.setdefault(produit_id, []).append({
-            'id': s.pk, 'numero_serie': numero,
-            'intervention': s.intervention_id, 'source': 'intervention'})
-    for eq in equipements_series_du_chantier(company, inst.pk):
-        numero = (eq['numero_serie'] or '').strip()
-        cle = numero.upper()
-        if not numero or cle in vus:
-            continue
-        vus.add(cle)
-        par_produit.setdefault(eq['produit_id'], []).append({
-            'id': eq['id'], 'numero_serie': numero,
-            'intervention': None, 'source': 'parc'})
-    produits = []
-    nb_attendus = nb_releves = 0
-    for produit, attendu in porteurs:
-        series = par_produit.get(produit.pk, [])
-        releve = len(series)
-        nb_attendus += attendu
-        nb_releves += min(releve, attendu)
-        produits.append({
-            'produit_id': produit.pk,
-            'sku': produit.sku or '',
-            'designation': produit.nom or '',
-            'marque': produit.marque or '',
-            'attendu': attendu,
-            'releve': releve,
-            'manquant': max(attendu - releve, 0),
-            'series': series,
-        })
-    return {
-        'intervention': intervention.pk,
-        'installation': inst.pk,
-        'complet': all(p['manquant'] == 0 for p in produits),
-        'nb_attendus': nb_attendus,
-        'nb_releves': nb_releves,
-        'produits': produits,
-    }
+            **series_du_chantier(intervention.company, inst)}
 
 
 def avertissement_series_manquantes(intervention):
