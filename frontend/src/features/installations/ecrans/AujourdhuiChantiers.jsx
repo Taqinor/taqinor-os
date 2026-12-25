@@ -517,7 +517,8 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
         {n > 1 ? <span className="ch-auj__sous">{n}, du plus urgent au moins urgent</span> : null}
       </div>
       {n === 0 ? (autres > 0 ? null : <p className="ch-auj__rien">Rien à régler pour l&apos;instant.</p>) : (
-        <ul className="ch-auj__liste">
+        // Tour 12 (6) — au-delà de cinq lignes, elles se resserrent, comme les cartes du terrain.
+        <ul className="ch-auj__liste" data-serre={n > 5 ? 'oui' : undefined}>
           {lignes.map((l, i) => (l.argent ? <LigneArgent key="argent" argent={l.argent} cible={cible} /> : (
             <li key={`${l.genre}-${l.cle ?? l.installation_id}`} className="ch-auj__ligne">
               <span className="ch-auj__point" data-genre={l.genre} data-niveau={l.etat?.niveau} aria-hidden="true" />

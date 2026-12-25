@@ -911,6 +911,21 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(regle('.chantiers-v2 .ch-auj__tranche .ch-auj__motif')).toContain('white-space: normal')
   })
 
+  it('tour 12 (6) — au-delà de cinq lignes, « À régler maintenant » se resserre', () => {
+    const d = exemple()
+    const serre = (n) => {
+      d.a_regler = Array.from({ length: n }, (_, i) => ({ ...LIGNE('retard'), installation_id: 800 + i }))
+      d.synthese.a_encaisser = null
+      const v = rendre(d)
+      const lu = regler().querySelector('.ch-auj__liste').dataset.serre
+      v.unmount()
+      return lu
+    }
+    expect(serre(5)).toBeUndefined()
+    expect(serre(6)).toBe('oui')
+    expect(regle(".chantiers-v2 .ch-auj__liste[data-serre='oui'] .ch-auj__ligne")).toContain('padding: 6px 0')
+  })
+
   it('tour 12 (1) — une pose d\'un seul jour se dit « pose », sans « jour 1 sur 1 »', () => {
     const d = exemple()
     Object.assign(d.sur_le_terrain[0], { jour: 1, jours_total: 1, libelle: 'Pose' })
