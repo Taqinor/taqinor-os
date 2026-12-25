@@ -376,6 +376,12 @@ def propose_en_lecture():
     return _PROPOSE_EN_LECTURE.get()
 
 
+def etat_de_la_decision():
+    """Lot 69 — les deux questions qui changent le matériel lu pour un même dossier : la composition choisit-elle
+    son onduleur (:func:`sans_onduleur_du_devis`), cherche-t-on le « proposé » (:func:`lecture_du_propose`) ?"""
+    return _ONDULEUR_EN_DECISION.get(), _PROPOSE_EN_LECTURE.get()
+
+
 @contextmanager
 def lecture_du_propose():
     """Lot 74 — le matériel lu comme la carte Électrique le sert (:func:`onduleur_du_devis` y répond, même

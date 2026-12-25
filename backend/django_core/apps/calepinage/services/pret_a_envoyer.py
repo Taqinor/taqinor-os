@@ -57,15 +57,19 @@ def _empreinte_de_lecture(calepinage, cle):
     Le pk ET l'instance (une autre instance du même pk, relue ou modifiée en
     mémoire, ne reçoit pas le calcul d'une autre), le document et le
     ``resultat`` portés PAR CETTE instance (un document rebranché en mémoire
-    change la clé), le devis lié et la société."""
+    change la clé), le devis lié et la société. Lot 69 : et la question posée au
+    matériel (:func:`devis_apercu.etat_de_la_decision`) — pendant que la composition
+    choisit son onduleur, la même conception n'a pas le même matériel."""
+    from .devis_apercu import etat_de_la_decision
+
     return (cle, getattr(calepinage, 'pk', None), id(calepinage),
             id(getattr(calepinage, 'roof_layout', None)),
             id(getattr(calepinage, 'resultat', None)),
             getattr(calepinage, 'devis_id', None),
-            getattr(calepinage, 'company_id', None))
+            getattr(calepinage, 'company_id', None), etat_de_la_decision())
 
 
-def une_fois_par_lecture(cle, *, par_document=False):
+def une_fois_par_lecture(cle, *, par_document=False, par_entree=False):
     """H5 — décorateur : ``fonction(calepinage)`` calculée UNE fois par lecture.
 
     Seulement pendant une lecture d'``agreger`` (``_LECTURE`` posée) ET pour
@@ -80,6 +84,9 @@ def une_fois_par_lecture(cle, *, par_document=False):
     test peut l'espionner pour compter les calculs réels.
     ``par_document`` : ``layout=`` (le document d'une variante) est admis lui
     aussi, gardé document par document.
+    ``par_entree`` : lot 69 — ``entree=`` non vide (une saisie évaluée à chaud) est
+    admise elle aussi, gardée par son CONTENU ; vide (``{}``), l'appel reste
+    recalculé (``devis.raison_onduleur_repris_inadapte`` s'en sert).
     """
     import functools
 
@@ -90,18 +97,24 @@ def une_fois_par_lecture(cle, *, par_document=False):
             memoire = _LECTURE.get()
             posees = {nom: v for nom, v in options.items() if v is not None}
             document = posees.pop('layout', None) if par_document else None
+            entree = (posees.pop('entree') if par_entree and posees.get('entree')
+                      else None)
             if memoire is None or args or posees:
                 return calcul(calepinage, *args, **options)
             if document is getattr(calepinage, 'roof_layout', None):
                 document = None
-            propre = {} if document is None else {'layout': document}
-            empreinte = _empreinte_de_lecture(calepinage, cle) + (id(document),)
+            propre = {nom: v for nom, v in (('layout', document), ('entree', entree))
+                      if v is not None}
+            empreinte = _empreinte_de_lecture(calepinage, cle) + (id(document), repr(entree))
+            # Les objets dont l'``id`` est dans la clé vivent autant qu'elle.
+            tenus = (document, calepinage, getattr(calepinage, 'roof_layout', None),
+                     getattr(calepinage, 'resultat', None))
             if empreinte not in memoire:
                 try:
-                    memoire[empreinte] = (True, calcul(calepinage, **propre), document)
+                    memoire[empreinte] = (True, calcul(calepinage, **propre), tenus)
                 except Exception as refus:  # le MÊME refus, relevé à chaque appel
                     logging.getLogger(__name__).debug('refus gardé pour la lecture', exc_info=True)
-                    memoire[empreinte] = (False, refus, document)
+                    memoire[empreinte] = (False, refus, tenus)
             reussi, valeur = memoire[empreinte][:2]
             if not reussi:
                 raise valeur
@@ -118,12 +131,19 @@ def _resultat(calepinage):
                     lambda: selectors.resultat_servi(calepinage) or {})
 
 
+@une_fois_par_lecture('publication')
 def _rapport(calepinage):
     """``(publication, conception, materiel)`` du verdict publiable, une fois."""
     from .electrique import _rapport_publication
 
-    return _partage(calepinage, 'publication',
-                    lambda: _rapport_publication(calepinage))
+    return _rapport_publication(calepinage)
+
+
+def _rapport_deja_lu(calepinage):
+    """Le rapport que cette lecture a DÉJÀ calculé, sinon ``None`` (rien n'est calculé ici)."""
+    cle = _empreinte_de_lecture(calepinage, 'publication') + (id(None), repr(None))
+    reussi, rapport = ((_LECTURE.get() or {}).get(cle) or (False, None))[:2]
+    return rapport if reussi else None
 
 
 NON_EXIGE = 'Non exigé par votre société'
@@ -1755,8 +1775,7 @@ def controle_compatibilite(calepinage):
     entree = entree_stockee(calepinage)
     # H3 — le matériel que le verdict électrique vient de résoudre (même
     # entrée stockée, même devis lié) quand cette lecture l'a déjà calculé.
-    memoire = _LECTURE.get() or {}
-    rapport = memoire.get((getattr(calepinage, 'pk', None), 'publication'))
+    rapport = _rapport_deja_lu(calepinage)
     materiel = (rapport[2] if rapport and rapport[2] is not None else
                 resoudre_materiel(company, entree, calepinage=calepinage))
     produits = materiel['produits']

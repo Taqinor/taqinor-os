@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 
 from apps.ventes.balayage_adaptatif import monter_champ_ve, tableau_adaptatif
+from apps.ventes.domain.memo_calcul import copie_une_fois
 
 logger = logging.getLogger("apps.ventes.dimensionnement")
 
@@ -478,8 +479,8 @@ def balayer_tailles(*, company, conso_kwh_mensuelles, tranches,
         if not compositions:
             return [], None, None, False, [], None
 
-        energie = balayer_stockage_horaire(
-            kwc=kwc, capacites_kwh=compositions,
+        energie = copie_une_fois(  # lot 69 : même taille, mêmes capacités, même étude ⇒ un seul passage
+            balayer_stockage_horaire, kwc=kwc, capacites_kwh=compositions,
             puissances_par_capacite=bornes_par_capacite, **etude_kwargs)
         if energie is None:
             return [], None, None, False, [], None

@@ -218,7 +218,7 @@ def _lignes_du_devis(devis, lignes=None):
     from .equipements import type_fiche_produit
 
     lues = []
-    for ligne in (devis.lignes.select_related('produit').order_by('ordre', 'pk') if lignes is None
+    for ligne in (devis.lignes.select_related('produit__fiche_technique').order_by('ordre', 'pk') if lignes is None
                   else sorted(lignes, key=lambda ligne: (ligne.ordre, ligne.pk))):
         role = _role_de_ligne(ligne) if ligne.compte_dans_totaux else None
         element = _element_du_role(role) if role else None

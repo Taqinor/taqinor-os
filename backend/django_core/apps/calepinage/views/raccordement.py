@@ -61,6 +61,7 @@ from ..services.raccordement import (  # ACAL155 : clé + lecture uniques
     bloc_raccordement,
     proposition_du_lead, puissances_du_site, saisie_du_calepinage,
 )
+from ..services.comparaison import en_une_lecture
 from ..services.layout import DocumentModifie
 from ..services.resultat import empreinte_entree, exiger_empreinte, modifier_resultat
 from .calepinages import CalepinageViewSet, _jeton_if_match
@@ -104,6 +105,7 @@ def _avec_empreinte(calepinage, bloc):
     return dict(bloc, empreinte=empreinte_entree((calepinage.resultat or {}).get(CLE_SAISIE)))
 
 
+@en_une_lecture
 def _bloc_du_calepinage(calepinage, saisie):
     """Les trois lectures du serveur, puis la fonction PURE qui assemble.
 

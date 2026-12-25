@@ -26,6 +26,8 @@ devis sans ligne panneau.
 from dataclasses import dataclass, replace
 import logging
 
+from apps.ventes.domain.memo_calcul import une_fois
+
 logger = logging.getLogger(__name__)
 
 #: Le panneau désigné porte une puissance que ni sa fiche ni son nom ne disent.
@@ -124,7 +126,8 @@ def panneau_auto(company):
     from apps.stock.selectors_panneau_defaut import AUCUN, DESIGNE, resume_panneau_par_defaut
 
     try:
-        resume = resume_panneau_par_defaut(company)
+        # Lot 69 : lu une fois dans le carnet d'un calcul (chaque balayage le relisait).
+        resume = une_fois(('panneau_par_defaut', company.pk), lambda: resume_panneau_par_defaut(company))
     except Exception:  # noqa: BLE001 — stock illisible : règle d'aujourd'hui, jamais une panne (D-ENF22-BLE001)
         logger.warning('D-ACAL-169 : panneau par défaut illisible pour %r', company, exc_info=True)
         return aucun_panneau_auto()

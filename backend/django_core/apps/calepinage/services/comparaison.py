@@ -49,17 +49,18 @@ __all__ = ['CLES_PRODUCTION', 'MOTIF_NON_SIMULEE', 'MOTIF_PERIMEE',
            'verdict_electrique_de_la_variante']
 
 
-def en_une_lecture(comparer):
-    """Le comparatif en UNE lecture pure : la conception de chaque colonne, le
-    lead et les réglages sont calculés une fois (il dépassait le délai de
-    l'écran)."""
-    @functools.wraps(comparer)
-    def lire(calepinage, user=None):
+def en_une_lecture(lecture):
+    """Décorateur — ``lecture`` (une lecture PURE : le comparatif des variantes, les lectures de l'étape
+    Électrique) calculée en UNE passe : la conception, le verdict de publication, le lead, les réglages, les
+    produits et leurs fiches sont lus une fois au lieu d'une fois par sous-calcul. Ré-entrant ; tout est
+    relâché à la fin de l'appel, réussi ou non : rien ne passe d'une requête à l'autre."""
+    @functools.wraps(lecture)
+    def lire(*args, **options):
         from .. import selectors
         from .pret_a_envoyer import une_lecture
 
         with une_lecture(), selectors.lignes_lues_une_fois():
-            return selectors.detail_lu_une_fois(comparer, calepinage, user)
+            return selectors.detail_lu_une_fois(functools.partial(lecture, **options), *args)
     return lire
 
 
