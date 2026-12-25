@@ -43,13 +43,20 @@ EXÉCUTÉ sur main 235d6c3b2a : backend 311 + 60 tests sans base, 235 avec base 
 - Libellé de l'action d'assistant qui disait « version 2 » en dur — FAITE, 9554bc58b3 (`agent_actions.py`). EXÉCUTÉ par la lane : `ActionsDeclareesTest` rouge puis 4 OK. La carte de l'assistant est régénérée par l'orchestrateur (`python scripts/assistant_carte_erp.py`, `--check` : « OK : carte de l'ERP à jour ») et commitée ici. À REFAIRE après l'assemblage avec d'autres branches.
 - Vu, non édité (fichier écrit à la main, hors lane) : `backend/fastapi_ia/assistant/capacites.yml` l. 17 dit encore « une version 2 est créée ».
 
+### Outil de toit et étape Panneaux — lane sonnet, fusionnée ici
+- ACAL2167 (recul relevé par cloud8) — FAITE, 129195044f + d0b8609391 : le défaut était aussi sur main (la note du pan n'était pas repeinte après « Voir » : « 24 posés / 24 à poser » au lieu de « Aucune cible… »). EXÉCUTÉ par la lane : 2 tests rouges puis `allerRetourDocument`, `optimizer`, `panStats`, `cablageHooks2` 321/321 verts. ÉCART : `apps/web/src/scripts/roofPro11/optimizer.ts` et `roof-tool-pro11.ts` édités (hors du fichier nommé par la tâche, nécessaire au correctif). NON vérifié : navigateur réel, parcours L73.2167-AUTO.
+- ACAL1641 (reste) — FAITE, 79b0ef0595 (`useAtelierBoot.js`) : l'affectation des chaînes arrivée après un recalcul est poussée à l'outil, une fois. EXÉCUTÉ par la lane : `useAtelierBoot.test.js` rouge 1 puis vert 78/78, eslint propre. RAISONNÉ seulement : la poussée tardive ne regarde pas si la pose a été modifiée entre-temps.
+- ACAL1917 — DÉJÀ FAITE sur main, rien changé : le test existant « deux cartes… au rechargement » est vert, une sonde temporaire à 4 relectures tardives aussi (retirée). Le rouge C7.1917 de cloud8 vient de la SPEC : sur `origin/lot69/cloud8-preuves`, `frontend/e2e/acceptation/acal15.spec.js`, la regex `CHIFFRES` attend panneaux, kWc puis %, alors que la carte écrit le % d'abord. À corriger par cloud8.
+- À L'ASSEMBLAGE : conflit à sec dans `optimizer.ts` avec integration-85, cloud5b et cloud6b, et dans `useAtelierBoot.test.js` avec cloud6b.
+- Gardes de la lane : backend-lint-fast RC=0 ; stage-names 3 échecs tous d'environnement (pwsh absent pour QAH11 ; `forme_code` C20 et `test_placement` AMET84 inopérantes sur clone superficiel ; règles C20 relues à la main : OK ; aucun fichier de test neuf) ; pas d'eslint dans `apps/web` ; `tsc` a des erreurs ailleurs (non comparées à main).
+- Rejeu par l'orchestrateur après fusion : en cours à l'écriture de ce rapport (machine chargée) ; résultat au prochain tour.
+
 ## Lanes en cours (aucun résultat encore : rien ci-dessous n'est prouvé)
 | Lane | Tâches | Modèle |
 |---|---|---|
 | 1 | ADEV46 (test nommé absent sur main, sélecteur présent), ADEV116 | sonnet |
 | 2 | ADEV163 (neuf lecteurs des lignes d'une option) | sonnet |
 | 5 | ACAL2159 (champ au sol à 25° lu 20° par l'étude), ACAL2150 (vérification) | sonnet |
-| 7 | ACAL2167 (recul), ACAL1917, ACAL1641 (reste) | sonnet |
 
 ## Constats de l'orchestrateur (lus sur le dépôt, exécutés par git grep, pas par test)
 - `origin/lot69/integration-85` est 303 commits devant main et corrige déjà ACAL2150 (`rapport/production.py` : `if pct != 0`) et ACAL2160 (phrase du mode Expert) : non refaits ici.
