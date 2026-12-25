@@ -1,0 +1,72 @@
+{
+ "etape": "c12",
+ "taches": [
+  "ACHT1956"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:21:36.238Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_technicien",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "ecran_ma_journee : aucun montant",
+   "attendu": "jamais /80[\\s.,]?000/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "ma_journee : aucun montant",
+   "attendu": "jamais /80[\\s.,]?000/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "visite : aucun montant",
+   "attendu": "jamais /80[\\s.,]?000/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "resume : aucun montant",
+   "attendu": "jamais /80[\\s.,]?000/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "agenda : aucun montant",
+   "attendu": "jamais /80[\\s.,]?000/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "ecran_visite : aucun montant",
+   "attendu": "jamais /80[\\s.,]?000/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "la mention est à la place du montant ; quantité et date lisibles",
+   "attendu": "« budget … », 12 panneaux, 30/12/2026",
+   "lu": "budget [montant réservé au bureau], prévoir 12 panneaux le 30/12/2026",
+   "ok": true
+  },
+  {
+   "quoi": "le Technicien enregistre une autre note (retour terrain)",
+   "attendu": "Accès par la cour, toit propre.",
+   "lu": "Accès par la cour, toit propre.",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c12-….png",
+  "c12-….png",
+  "c12-….png"
+ ],
+ "notes": [
+  "réenvoi par le Technicien de la note telle qu’il la lit (mention comprise) → HTTP 200"
+ ],
+ "verdict": "PASS"
+}

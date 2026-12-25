@@ -256,18 +256,44 @@ def delais_visites(user, jours=PERIODE_DELAIS_DEFAUT_JOURS, *, aujourd_hui=None)
     }
 
 
+def jour_de_visite_dit_au_client(visite):
+    """ACHT1924 — l'arrivée pointée ; sans elle, le jour noté à la visite
+    seulement si une date prévue le confirme (``date_realisee`` postérieure à la
+    date prévue, ou sans date prévue, n'est que le jour du geste « faite ») ;
+    sinon ``None`` : aucune date plutôt que celle d'un clic."""
+    from django.utils import timezone
+    if visite.arrivee_le:
+        return timezone.localtime(visite.arrivee_le).date()
+    jour = timezone.localtime(visite.date_realisee).date()
+    return jour if visite.date_prevue and visite.date_prevue >= jour else None
+
+
 def date_visite_faite_du_lead(company, lead_id):
     """Jour (local) de la dernière visite technique RÉALISÉE du lead
-    ``lead_id`` de ``company`` (non annulée, ``date_realisee`` saisie), ou
-    ``None``. Lue par la page publique du chantier (« Dernières nouvelles ») :
-    une date, rien d'autre. Une requête, bornée par la société."""
-    from django.utils import timezone
-
+    ``lead_id`` de ``company`` (non annulée, ``date_realisee`` posée), ou
+    ``None`` (règle : ``jour_de_visite_dit_au_client``). Lue par la page
+    publique du chantier (« Dernières nouvelles ») : une date, rien d'autre.
+    Une requête, bornée par la société."""
     from .models import VisiteTerrain
     if not lead_id or company is None:
         return None
-    quand = (VisiteTerrain.objects
-             .filter(company=company, lead_id=lead_id, date_realisee__isnull=False)
-             .exclude(statut=VisiteTerrain.Statut.ANNULEE)
-             .order_by('-date_realisee').values_list('date_realisee', flat=True).first())
-    return timezone.localtime(quand).date() if quand else None
+    visite = (VisiteTerrain.objects
+              .filter(company=company, lead_id=lead_id, date_realisee__isnull=False)
+              .exclude(statut=VisiteTerrain.Statut.ANNULEE)
+              .order_by('-date_realisee').first())
+    return jour_de_visite_dit_au_client(visite) if visite else None
+
+
+def dernieres_visites_par_lead(company, lead_ids):
+    """``{lead_id: instant}`` de la dernière visite technique réalisée
+    (``date_realisee`` posée, non annulée) de chacun de ces leads de ``company`` : une
+    requête. Lue par ``installations`` (« sans nouvelle depuis N jours »)."""
+    from django.db.models import Max
+
+    from .models import VisiteTerrain
+    return dict(VisiteTerrain.objects
+                .filter(company=company, lead_id__in=list(lead_ids),
+                        date_realisee__isnull=False)
+                .exclude(statut=VisiteTerrain.Statut.ANNULEE)
+                .values('lead_id').annotate(d=Max('date_realisee'))
+                .values_list('lead_id', 'd'))

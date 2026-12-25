@@ -260,6 +260,8 @@ NULS_SERVIS = {
     'journee_ecrite': ('aujourdhui.objectif.nb',),
     # R4-01 : la charge d'un jour PASSÉ est nulle (un jour passé dit ses faites, pas une charge)
     'agenda': ('jours.charge',),
+    # Une décision de revue sans prochaine action choisie.
+    'revue_decision': ('revue.prochaine_action_id',),
 }
 
 

@@ -15,18 +15,22 @@
    servent qu'à PRÉ-REMPLIR la saisie I-V : l'écart lu ici est celui que le
    serveur a calculé (`comparaison`), jamais recalculé.
 
+   Les constats dits au client (`constatsClient`, `constatNettoye`) relisent la même
+   fiche, plus la photo `chantier_nettoye` de la route de la réception.
+
    Chaque point : { cle, titre, mesure, attendu, etat, mot }.
    etat : 'oui' (conforme) | 'non' (non conforme) | 'vide' (à renseigner) |
    'info' (relevé sans seuil : aucun verdict, jamais inventé). */
 
 const vide = (v) => v === null || v === undefined || v === ''
 
-/** Nombre servi → texte français, sans arrondi ni rognage (« 8.4 » → « 8,4 »). */
+/** Nombre servi → texte français, sans arrondi (« 8.4 » → « 8,4 ») ; les zéros de fin de la base ne se disent pas (« 12.000 » → « 12 »). */
 export function nombre(v) {
   if (vide(v)) return null
   const n = Number(v)
   if (!Number.isFinite(n)) return String(v)
-  const [ent, dec] = String(v).split('.')
+  const [ent, fin = ''] = String(v).split('.')
+  const dec = /^\d+$/.test(fin) ? fin.replace(/0+$/, '') : fin
   const groupes = String(Math.abs(Math.trunc(Number(ent)))).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')
   return `${n < 0 ? '−' : ''}${groupes}${dec ? `,${dec}` : ''}`
 }
@@ -51,6 +55,18 @@ const IEC_BOOLEENS = [
 ]
 const IEC_MESURES = ['continuite_terre_ohm', 'isolement_mohm', 'production_test_kw', 'production_attendue_kw']
 
+/** Les deux essais des câbles (sens de branchement, isolation) sur une ligne : l'essai refusé ou pas encore saisi est nommé. */
+function pointCables(f, compte) {
+  const essais = [['sens', f.polarite_ok], ['isolation', f.isolement_ok]]
+  const dire = (valeurs, mot) => {
+    const noms = essais.filter(([, v]) => valeurs.includes(v)).map(([nom]) => nom)
+    return noms.length ? `${noms.join(' et ')} ${mot}${noms.length > 1 && mot === 'non conforme' ? 's' : ''}` : null
+  }
+  const reste = [dire([false], 'non conforme'), dire([null, undefined], 'à renseigner')].filter(Boolean).join(', ')
+  return point('cables', 'Branchement et isolation des câbles', etatBooleens(essais.map(([, v]) => v)),
+    compte, avecUnite(f.isolement_mohm, 'MΩ'), reste ? reste[0].toUpperCase() + reste.slice(1) : null)
+}
+
 function pointsIec(f) {
   // Points IEC : rendus dès qu'UN essai ou une mesure est saisi (les vides
   // disent alors « À renseigner ») ; aucun s'ils sont tous vides.
@@ -63,8 +79,7 @@ function pointsIec(f) {
     point('documents', 'Documents du dossier', etatBooleens(docs.map((c) => f[c])), sur(docs, 'présents')),
     point('visuel', "Contrôle visuel de l'installation", etatBooleens(visuel.map((c) => f[c])), sur(visuel, 'points vus')),
     point('continuite', 'Mise à la terre vérifiée', etatVerdict(f.continuite_terre_ok), avecUnite(f.continuite_terre_ohm, 'Ω')),
-    point('polarite', 'Câbles branchés dans le bon sens', etatVerdict(f.polarite_ok)),
-    point('isolement', 'Isolation des câbles vérifiée', etatVerdict(f.isolement_ok), avecUnite(f.isolement_mohm, 'MΩ')),
+    pointCables(f, sur(['polarite_ok', 'isolement_ok'], 'vérifiés')),
     point('production', "Production d'essai", etatVerdict(f.performance_ok),
       avecUnite(f.production_test_kw, 'kW relevés'), avecUnite(f.production_attendue_kw, 'kW attendus')),
     point('securite', "Coupure d'urgence et étiquettes de sécurité", etatBooleens(securite.map((c) => f[c])), sur(securite, 'vérifiés')),
@@ -148,4 +163,63 @@ export default function pointsRecette(recette, { agricole = false } = {}) {
   if (agricole) return { fiche, points: pointsPompage(fiche) }
   // `comparaison` est servie dans la fiche ; le contrat la range aussi à côté.
   return { fiche, points: [...pointsIec(fiche), ...pointsCi(fiche, fiche.comparaison ?? recette.comparaison)] }
+}
+
+/** Les constats dits au client, chacun prouvé par un champ de la fiche. Un constat sans champ aujourd'hui (étanchéité,
+ *  production vue par le client) se dit « À renseigner » : ni vérifié, ni refusé, et `bilanConstats` le dit. */
+export function constatsClient(f) {
+  const terre = f.continuite_terre_ohm ?? f.terre_installation_ohm
+  const kw = f.production_test_kw
+  const kwh = f.energie?.energie_mesuree_kwh ?? f.energie_mesuree_kwh
+  // Une production relevée prouve la marche ; un essai de production refusé l'emporte.
+  const marche = f.performance_ok === false ? 'non'
+    : f.performance_ok === true || Number(kw) > 0 || Number(kwh) > 0 ? 'oui' : 'vide'
+  const etatTerre = etatVerdict(f.continuite_terre_ok)
+  return [
+    point('panneaux', 'Panneaux bien fixés', etatVerdict(f.visuel_structure_ok), null, null,
+      f.visuel_structure_ok === true ? 'Structure contrôlée' : null),
+    point('etancheite', 'Étanchéité des passages de toit', 'vide'),
+    point('terre_client', 'Mise à la terre mesurée', etatTerre === 'vide' && !vide(terre) ? 'info' : etatTerre, avecUnite(terre, 'Ω')),
+    point('onduleur', 'Onduleur en service', marche,
+      avecUnite(kw, 'kW relevés') ?? avecUnite(kwh, 'kWh pendant les essais'), null, marche === 'oui' ? 'Il produit' : null),
+    point('production_client', 'Production visible par le client', 'vide'),
+  ]
+}
+
+/** « Chantier nettoyé » : prouvé par sa photo, et par elle seule. `reception` absente = la route n'a pas répondu. */
+export function constatNettoye(reception) {
+  const photo = reception?.chantier_nettoye
+  if (!photo?.url) return point('nettoye', 'Chantier nettoyé', 'vide', null, null, reception ? null : 'Photo non lue')
+  const jour = new Date(photo.ajoutee_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Africa/Casablanca' })
+  return { ...point('nettoye', 'Chantier nettoyé', 'oui', null, null, `Photo ajoutée le ${jour}`), photo: photo.url }
+}
+
+/** Le bilan des constats affichés : le compte s'arrête à ceux qui ont une donnée non refusée et dit ce qui manque,
+ *  vert seulement quand chaque ligne est vérifiée. */
+export function bilanConstats(constats) {
+  const nombreDe = (etat) => constats.filter((p) => p.etat === etat).length
+  const [oui, refuses, vides] = ['oui', 'non', 'vide'].map(nombreDe)
+  const fondes = constats.length - refuses - vides
+  const reste = [refuses ? `${refuses} non conforme${refuses > 1 ? 's' : ''}` : null, vides ? `${vides} à renseigner` : null].filter(Boolean)
+  return {
+    compte: [`${fondes} constat${fondes > 1 ? 's' : ''} sur ${constats.length}`, ...reste].join(', '),
+    court: `${fondes} sur ${constats.length}`,
+    aRenseigner: vides,
+    complet: constats.length > 0 && oui === constats.length,
+  }
+}
+
+/** Le bilan des essais jugés : « N sur M », vert seulement quand AUCUN n'est refusé ni à renseigner, les refusés nommés.
+ *  Sans point jugé, l'étape suit le résultat servi par la fiche. */
+export function bilanRecette(points, fiche) {
+  const juges = points.filter((p) => p.etat !== 'info')
+  const conformes = juges.filter((p) => p.etat === 'oui').length
+  const refuses = juges.filter((p) => p.etat === 'non').map((p) => p.titre)
+  const passe = fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)
+  return {
+    compte: juges.length ? `${conformes} sur ${juges.length}` : null,
+    complet: juges.length > 0 && conformes === juges.length,
+    fait: passe && conformes === juges.length,
+    refuses: refuses.length ? `Non conforme${refuses.length > 1 ? 's' : ''} : ${refuses.join(', ')}` : null,
+  }
 }

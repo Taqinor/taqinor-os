@@ -16,6 +16,7 @@ Run :
     docker compose exec django_core python manage.py test \
         apps.documents.tests.test_aud306_pv_reception_signature -v 2
 """
+from datetime import datetime, timezone as fuseau
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -106,7 +107,7 @@ class PvReceptionSignatureTests(TestCase):
         self.assertIn('Salma Tazi', apres)
         self.assertIn('Signé le', apres)
         self.assertIn(
-            chantier.signe_le.strftime('%d/%m/%Y'), apres)
+            timezone.localtime(chantier.signe_le).strftime('%d/%m/%Y'), apres)
         # Le bloc CLIENT ne montre plus la mention à remplir (il porte le
         # trait) ; celui de L'INSTALLATEUR la garde — d'où exactement une
         # occurrence restante, contre deux avant signature.
@@ -156,3 +157,26 @@ class PvReceptionSignatureTests(TestCase):
 
         self.assertNotIn('999.99', html)
         self.assertNotIn('prix_achat', html)
+
+    def test_signature_et_gel_imprimes_a_l_heure_du_maroc(self, mock_pdf, _dl):
+        """23 h 30 puis 00 h 30 au Maroc (juillet 2026, UTC+1) : le PV imprime
+        l'heure et le jour LOCAUX, en français comme en arabe. Rouge avant :
+        l'instant UTC sortait tel quel (22:30, et 23:30 la VEILLE)."""
+        from apps.documents import builders
+        chantier = _chantier(self.company, 'CH-AUD306-TZ')
+        chantier.signature_client = TRAIT
+        chantier.signataire_nom = 'Salma Tazi'
+        for utc, jour, heure in (
+                (datetime(2026, 7, 14, 22, 30, tzinfo=fuseau.utc), '14/07/2026', '23:30'),
+                (datetime(2026, 7, 14, 23, 30, tzinfo=fuseau.utc), '15/07/2026', '00:30')):
+            chantier.signe_le = utc
+            chantier.save(update_fields=['signature_client', 'signataire_nom', 'signe_le'])
+            for langue, lien in (('fr', ' à '), ('ar', ' ')):
+                with self.subTest(heure=heure, langue=langue):
+                    chantier.client.langue_document = langue
+                    chantier.client.save(update_fields=['langue_document'])
+                    attendu = f'{jour}{lien}{heure}'
+                    self.assertIn(attendu, self._html(mock_pdf, chantier))
+                    builders.generate_pv_reception(chantier, fige_le=utc)
+                    # Gelé au même instant : « Figé le … » et « signature du … ».
+                    self.assertEqual(mock_pdf.call_args[0][0].count(attendu), 2)

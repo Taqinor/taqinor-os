@@ -348,7 +348,7 @@ def _ancre(a, debuts, image, bloc, longueur):
     """Position, dans le texte saisi, d'un repère VIDE placé en ``a`` du
     texte affiché : juste après son voisin de gauche s'il est resté (un
     fragment vide est collé au texte qui le précède : « {devis_reference}
-    {devis_accepte_le} », « {contrat_reference}.{ecart_regle} ») ; en début
+    {devis_accepte_le} », « {piece_vente}.{ecart_regle} ») ; en début
     de paragraphe, juste avant son voisin de droite. None : l'utilisateur a
     réécrit cet endroit, le repère disparaît."""
     if a > 0 and a not in debuts:

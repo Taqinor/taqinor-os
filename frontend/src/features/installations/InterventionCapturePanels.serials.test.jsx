@@ -161,6 +161,22 @@ describe('SerialsPanel — séries attendues (revue chantier 26/10/2026)', () =>
     await user.click(screen.getByRole('button', { name: /Ajouter le relevé/ }))
     expect((await screen.findByRole('alert')).textContent).toBe(
       'N° de série déjà relevé.')
+    expect(toasts.error).not.toHaveBeenCalled() // dit une fois, sous le champ
+  })
+
+  it.each([
+    ['phrase du serveur', { produit: 'Produit inconnu.' }, 'Produit inconnu.'],
+    ['phrases rangées', { caracteristiques: { p_max: ['La puissance doit être un nombre.'] } }, 'La puissance doit être un nombre.'],
+    ['phrase toute faite, sans sens hors d’un formulaire', { capture_source: ['Ce champ est obligatoire.'] }, 'Enregistrement impossible.'],
+  ])('relevé refusé, %s : jamais le nom technique du champ', async (_cas, data, dit) => {
+    const user = userEvent.setup()
+    api.ajouterSerial.mockRejectedValue({ response: { status: 400, data } })
+    render(<SerialsPanel intervention={INTERVENTION} />)
+    await screen.findByRole('combobox', { name: 'Composant' })
+    await user.type(screen.getByLabelText('N° de série'), 'CS710-0001')
+    await user.click(screen.getByRole('button', { name: /Ajouter le relevé/ }))
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledTimes(1))
+    expect(toasts.error.mock.calls[0][0]).toBe(dit)
   })
 
   it('intervention terminée : 409 affiché, motif saisi, renvoi avec motif (ACHT117)', async () => {
@@ -220,5 +236,48 @@ describe('SerialsPanel — photo de la plaque en français (lot 2, fid-tel)', ()
     expect(bouton).toBeInTheDocument()
     await user.upload(champ, new File(['x'], 'plaque.jpg', { type: 'image/jpeg' }))
     expect(screen.getByTestId('serie-plaque-nom')).toHaveTextContent('plaque.jpg')
+  })
+})
+
+describe('SerialsPanel — gestes selon le droit servi', () => {
+  const RELEVE = { id: 5, numero_serie: 'SN-1', designation: 'Onduleur', plaque_url: '/p.jpg' }
+  const monter = async (intervention, releves) => {
+    api.getSerials.mockResolvedValue({ data: releves })
+    render(<SerialsPanel intervention={intervention} />)
+    await screen.findByText(releves[0].numero_serie)
+  }
+
+  it('corbeille : absente du seul relevé servi non supprimable, qui reste lisible', async () => {
+    await monter(INTERVENTION, [{ ...RELEVE, peut_supprimer: false },
+      { ...RELEVE, id: 6, numero_serie: 'SN-2', peut_supprimer: true }, { ...RELEVE, id: 7, numero_serie: 'SN-3' }])
+    expect(screen.queryByRole('button', { name: 'Supprimer le numéro SN-1' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Supprimer le numéro SN-2' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Supprimer le numéro SN-3' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'plaque' })).toHaveLength(3)
+  })
+
+  it('ajout refusé : ni bouton, ni champ, ni scanner, ni photo ; relevés et jauge restent', async () => {
+    await monter({ id: 12, ecritures: { ajouter_serial: false } }, [RELEVE])
+    for (const nom of [/Ajouter le relevé/, /Scanner/, 'Choisir une photo']) {
+      expect(screen.queryByRole('button', { name: nom })).toBeNull()
+    }
+    expect(screen.queryByLabelText('N° de série')).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Composant' })).toBeNull()
+    expect(document.querySelector('input')).toBeNull()
+    expect(screen.queryByText(/Choisissez le composant/)).toBeNull()
+    expect(screen.getByTestId('serials-progression')).toHaveTextContent('3/11 relevés')
+  })
+
+  it.each([[{ ajouter_serial: true }], [{}], [undefined]])('ajout avec %o : comme avant', async (ecritures) => {
+    await monter({ id: 12, ecritures }, [RELEVE])
+    expect(screen.getByRole('button', { name: /Ajouter le relevé/ })).toBeInTheDocument()
+    expect(screen.getByLabelText('N° de série')).toBeInTheDocument()
+  })
+
+  it('ajout refusé et lecture en panne : rien n’invite à saisir', async () => {
+    api.getSerials.mockRejectedValue(new Error('réseau'))
+    render(<SerialsPanel intervention={{ id: 12, ecritures: { ajouter_serial: false } }} />)
+    expect(await screen.findByText('Numéros de série non chargés.')).toBeInTheDocument()
+    expect(screen.queryByText(/Vous pouvez saisir/)).toBeNull()
   })
 })

@@ -1,0 +1,92 @@
+diff --git a/backend/django_core/apps/installations/serializers_gel_cloture.py b/backend/django_core/apps/installations/serializers_gel_cloture.py
+index cd9cf3d046..4c27421c6a 100644
+--- a/backend/django_core/apps/installations/serializers_gel_cloture.py
++++ b/backend/django_core/apps/installations/serializers_gel_cloture.py
+@@ -19,10 +19,10 @@ Ce gel est une règle de l'équipe :
+   par la vue APRÈS l'écriture, dans la même transaction (rien au journal si
+   l'écriture échoue).
+ 
+-APOD16 — l'ANNULATION d'un chantier clôturé suit le même chemin
+-(``garder_annulation``) : la règle de l'équipe reste dans ``services`` (motif
+-exigé, Directeur seul) ; le Directeur qui la satisfait reçoit le 409 marqué,
+-et son oui laisse la ligne au journal.
++APOD16 — la RÉOUVERTURE et l'ANNULATION d'un chantier clôturé suivent le même
++chemin (``garder_reouverture``, ``garder_annulation``) : la règle de l'équipe
++reste dans ``services`` (motif exigé, Directeur seul) ; le Directeur qui la
++satisfait reçoit le 409 marqué, et son oui laisse la ligne au journal.
+ """
+ from rest_framework import serializers
+ 
+@@ -112,10 +112,42 @@ def verifier_gel_cloture(serializer, attrs):
+     raise serializers.ValidationError(errors)
+ 
+ 
+-#: APOD16 — ce que le Directeur relit avant d'annuler un chantier clôturé.
++#: APOD16 — ce que le Directeur relit avant de rouvrir ou d'annuler.
+ EFFET_AVAL = "facturation, garantie et parc en aval le considèrent clos"
+ 
+ 
++def garder_reouverture(avant, nouveau_statut, request, motif):
++    """APOD16 — garde HTTP du recul d'un chantier CLÔTURÉ (PATCH ``statut``).
++
++    La règle vit dans ``services.verifier_reouverture_cloture``. Équipe avec
++    motif : 403. Motif absent : rien ici, le service de transition refuse en
++    409 (non marqué). Directeur avec motif : passe-outre commun (409 marqué
++    sans l'en-tête ; avec, une ligne au journal). Hors clôture : rien."""
++    from rest_framework.exceptions import PermissionDenied
++
++    from core import passe_outre
++    from .models import Installation
++    from .services import verifier_reouverture_cloture
++    raison = verifier_reouverture_cloture(
++        avant, nouveau_statut, request.user, motif)
++    if raison:
++        if motif and not passe_outre.est_directeur(request.user):
++            raise PermissionDenied(raison)
++        return
++    clos = Installation.Statut.CLOTURE
++    if (Installation.canonical_statut(avant.statut) != clos
++            or Installation.canonical_statut(nouveau_statut) == clos):
++        return
++    phrase = "Ce chantier est CLÔTURÉ : seul un Directeur peut le rouvrir."
++    passe_outre.franchir(
++        {'detail': phrase, 'statut': [phrase]}, request=request, objet=avant,
++        geste=f'Réouverture du chantier clôturé {avant.reference} — {motif}',
++        effet=(f"Le chantier clôturé {avant.reference} sera rouvert, alors "
++               f"que {EFFET_AVAL}."),
++        changes=[{'field': 'statut', 'old': avant.statut,
++                  'new': str(nouveau_statut)}])
++
++
+ def garder_annulation(chantier, request, motif):
+     """APOD16 — garde HTTP de l'annulation d'un chantier CLÔTURÉ (CHT2).
+ 
+diff --git a/backend/django_core/apps/installations/views/installation.py b/backend/django_core/apps/installations/views/installation.py
+index 87bec9cfe5..5d3a4b50d3 100644
+--- a/backend/django_core/apps/installations/views/installation.py
++++ b/backend/django_core/apps/installations/views/installation.py
+@@ -507,8 +507,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
+         PATCH écrits en base — le comportement d'avant, où les gates
+         tournaient avant la sauvegarde."""
+         from django.db import transaction
+-        from rest_framework.exceptions import PermissionDenied
+-        from ..services import est_directeur, verifier_reouverture_cloture
++        from ..serializers_gel_cloture import garder_reouverture
+ 
+         old = Installation.objects.get(pk=serializer.instance.pk)
+         # Le statut ne passe PAS par le serializer : il est retiré du payload
+@@ -568,11 +567,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
+             # AUD326 — la distinction 403 (autorité) / 400 (motif manquant)
+             # est une décision HTTP : elle reste dans l'adaptateur, la RÈGLE
+             # elle-même vit dans le service.
+-            raison_reouverture = verifier_reouverture_cloture(
+-                old, nouveau_statut, self.request.user, motif_reouverture)
+-            if (raison_reouverture and motif_reouverture
+-                    and not est_directeur(self.request.user)):
+-                raise PermissionDenied(raison_reouverture)
++            # APOD16 — le Directeur passe par le passe-outre commun.
++            garder_reouverture(
++                old, nouveau_statut, self.request, motif_reouverture)
+             # ACHT1500 — un pas par le service, ou le saut du Directeur ;
+             # tout refus d'ÉTAT sort en 409 rangé sous `statut` (CI #997).
+             # `etat_avant` : instantané d'AVANT la sauvegarde des autres

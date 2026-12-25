@@ -1,13 +1,15 @@
 // Planning de la semaine — ce qui se DESSINE : cartes, bandes d'équipe, vue Mois, vue Carte, signes.
 // Sorti de PlanificationPage.jsx (moins de 2 000 lignes) ; aucune écriture ici : les gestes
 // remontent à la page, qui porte le dialogue.
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import installationsApi from '../../api/installationsApi'
 import RechercheAilleurs from './PlanningRecherche'
+import { createPortal } from 'react-dom'
+import { CalendarOff, ChevronDown } from 'lucide-react'
 import { Spinner } from '../../ui'
 import {
-  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, attenteClient, remedesDe, rangerBande, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, raisonRemede, nomJalon,
+  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, ATTENTE, attenteClient, remedesDe, rangerBande, nomsDuCadre, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, raisonRemede, materielRemede, nomJalon,
 } from './PlanningSemaine.helpers'
 
 // La carte (Leaflet) est un gros module : chargée à la demande, comme « Ma tournée ».
@@ -22,6 +24,97 @@ export const Alerte = () => (
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17v.5" /></svg>
 )
 
+// Le pied de « À placer » : le mode d'emploi, puis le nombre de cartes que le cadre ne montre pas en
+// entier. La dernière carte sous le signe compte aussi : on ne la lit pas. Le mode d'emploi reste
+// collé au bas du cadre tant que quatre cartes entières (ou toutes) tiennent au-dessus de lui.
+const HAUTEUR_DU_SIGNE = 36
+const SIGNE_SUR_AIDE = 14
+export function PiedAPlacer({ glisser, retirable, nb }) {
+  const signe = useRef(null)
+  const [reste, setReste] = useState(0)
+  const [colle, setColle] = useState(false)
+  useEffect(() => {
+    const cadre = signe.current.parentElement
+    const compter = () => {
+      const { top, bottom } = cadre.getBoundingClientRect()
+      const fins = [...cadre.querySelectorAll('.pl-placer__item')].map((x) => x.getBoundingClientRect().bottom)
+      const aide = cadre.querySelector('.pl-placer__aide')?.getBoundingClientRect().height ?? 0
+      const quatrieme = fins[Math.min(4, fins.length) - 1] + cadre.scrollTop - top
+      const tient = aide > 0 && quatrieme <= bottom - top - aide - SIGNE_SUR_AIDE + 1
+      const bas = tient ? bottom - aide : bottom
+      setColle(tient)
+      setReste(fins.some((y) => y > bas + 1) ? fins.filter((y) => y > bas - (tient ? SIGNE_SUR_AIDE - 1 : HAUTEUR_DU_SIGNE)).length : 0)
+    }
+    compter()
+    cadre.addEventListener('scroll', compter, { passive: true })
+    const taille = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(compter)
+    for (const x of [cadre, ...cadre.querySelectorAll('.pl-placer__item')]) taille?.observe(x)
+    return () => { cadre.removeEventListener('scroll', compter); taille?.disconnect() }
+  }, [nb, glisser, retirable])
+  const suite = () => { const cadre = signe.current.parentElement; cadre.scrollTop += Math.max(cadre.clientHeight - 80, 60) }
+  const voir = reste > 0 && <button type="button" onClick={suite}>{`+ ${reste} ${pluriel(reste, 'autre')} à voir plus bas`}</button>
+  return (
+    <>
+      <span ref={signe} className="pl-placer__reste">{!colle && voir}</span>
+      {(glisser || retirable) && (
+        <p className="pl-placer__aide" data-colle={colle ? 'oui' : undefined}>
+          {colle && voir && <span className="pl-placer__reste">{voir}</span>}
+          {glisser && <span>Glissez une carte sur un jour libre de la grille.</span>}
+          {retirable && <span>Glissez ici une pose de la grille pour lui retirer sa date.</span>}
+        </p>
+      )}
+    </>
+  )
+}
+
+// Un seul accès discret dans l'en-tête : les autres vues, puis la saisie d'une indisponibilité, qui
+// s'y range (`placeDuGeste`) quand la semaine est ouverte et que le compte peut l'écrire.
+export function AutresVues({ vue, choisir, vues, placeDuGeste }) {
+  const [ouvert, setOuvert] = useState(false)
+  const courante = vues.find((t) => t.value === vue)
+  return (
+    <details className="pl-autres" open={ouvert} onToggle={(e) => setOuvert(e.currentTarget.open)}>
+      <summary className="pl-autres__bouton">
+        {vue === 'planning' ? 'Autres vues' : `Vue : ${courante?.label}`}
+        <ChevronDown className="size-4" aria-hidden="true" />
+      </summary>
+      <div className="pl-autres__menu">
+        <ul aria-label="Vues de la planification">
+          {vues.map((tab) => {
+            const Icon = tab.icon
+            return (
+              <li key={tab.value}>
+                <button type="button" className="pl-autres__choix" aria-current={tab.value === vue ? 'true' : undefined}
+                  onClick={() => { choisir(tab.value); setOuvert(false) }}>
+                  <Icon className="size-4" aria-hidden="true" />
+                  {tab.label}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <div className="pl-autres__geste" ref={placeDuGeste} />
+      </div>
+    </details>
+  )
+}
+
+// Le menu se referme avant la fenêtre ; le clavier revient sur son bouton quand elle se ferme.
+export function GesteIndisponibilite({ place: ou, ouvert, onSaisir }) {
+  const retour = useRef(null)
+  useEffect(() => { if (!ouvert) { retour.current?.focus(); retour.current = null } }, [ouvert])
+  const saisir = (e) => {
+    const menu = e.currentTarget.closest('details')
+    menu.open = false
+    retour.current = menu.querySelector('summary')
+    onSaisir()
+  }
+  return ou && createPortal(
+    <button type="button" className="pl-autres__choix" aria-label="Équipe indisponible : saisir une indisponibilité" onClick={saisir}>
+      <CalendarOff className="size-4" aria-hidden="true" />Saisir une indisponibilité
+    </button>, ou)
+}
+
 export const Agenda = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></svg>
@@ -32,37 +125,44 @@ export const Nuage = () => (
   </svg>
 )
 
-// Bande météo (voir `bandeMeteo`) : une case par jour, ou par suite de jours de même état.
+// Bande météo (voir `bandeMeteo`) : une case par jour, ou par suite de jours de même état. Une seule
+// ligne de 36 px, comme la maquette : la case dit court, la phrase entière est à l'infobulle et aux
+// lecteurs d'écran. L'astérisque renvoie à « * météo de la ville », écrit sous le titre de la bande.
+const direCourt = (court, entier, ville = false) => (court === entier ? entier :
+  <><span className="pl-meteo__court" aria-hidden="true" title={entier}><span>{court}</span>{ville && '*'}</span><span className="sr-only">{entier}</span></>
+)
 export function BandeMeteo({ bande, jours, onPosition }) {
+  const parVille = (g) => (g.etat === 'risque' ? g.risques.some((r) => r.source === 'ville') : g.etat === 'calme' && g.parVille)
   const dire = (g) => {
+    const largeur = g.fin - g.debut + 1
     if (g.etat === 'risque') {
       const villes = [...new Set(g.risques.map((r) => r.ville).filter(Boolean))]
-      return (
+      return (<>
         <span className="pl-meteo__risque" title={g.risques.map((r) => r.texte).filter(Boolean).join(' ')}>
-          <Nuage />{[causesDe(g.risques).join(' et '), villes.length === 1 ? villes[0] : `${g.risques.length} ${pluriel(g.risques.length, 'site')}`].filter(Boolean).join(' · ')}
+          <Nuage /><span>{[causesDe(g.risques).join(' et '), villes.length === 1 ? villes[0] : `${g.risques.length} ${pluriel(g.risques.length, 'site')}`].filter(Boolean).join('\u00a0· ')}{parVille(g) && <i aria-hidden="true">*</i>}</span>
         </span>
-      )
+        {parVille(g) && <span className="sr-only">météo de la ville</span>}
+      </>)
     }
-    if (g.etat === 'attente') return g.fin > g.debut ? 'Prévision pas encore disponible' : <><span aria-hidden="true">Pas encore disponible</span><span className="sr-only">Prévision pas encore disponible</span></>
-    if (g.etat === 'calme') return 'Aucun risque annoncé'
+    if (g.etat === 'attente') return direCourt(largeur > 1 ? 'Prévision pas encore disponible' : 'À venir', 'Prévision pas encore disponible')
+    if (g.etat === 'calme') return direCourt(largeur > 1 ? 'Aucun risque annoncé' : 'Sans risque', g.parVille ? 'Aucun risque annoncé (météo de la ville)' : 'Aucun risque annoncé', g.parVille)
     if (g.etat === 'vide') return bande.length === 1 ? 'Aucune pose à venir ces jours-là : pas de prévision à lire' : null
     // PLA6-M1b — la position se saisit d'ici (`onPosition`) ; qui ne peut pas l'écrire lit
-    // qui s'en charge. Sur un seul jour, la case est étroite.
+    // qui s'en charge.
     const combien = `${g.sans.length} ${pluriel(g.sans.length, 'chantier')}`
     const aEcrire = onPosition ? g.sans.filter((c) => c.peut_modifier !== false) : []
     if (aEcrire.length > 0) {
       return (
         <button type="button" className="pl-meteo__saisir" onClick={() => onPosition(aEcrire)}
           aria-label={`Météo inconnue pour ${combien}. Renseigner la position : ${aEcrire.map((c) => c.client).join(', ')}`}>
-          {g.fin > g.debut ? `Météo inconnue pour ${combien} : renseigner la position` : 'Position à renseigner'}
+          {largeur > 3 ? `Météo inconnue pour ${combien} : renseigner la position` : largeur === 1 ? 'Position à saisir' : g.sans.length > 1 ? `${g.sans.length} positions à renseigner` : 'Position à renseigner'}
         </button>
       )
     }
-    if (g.fin > g.debut) return `Météo inconnue pour ${combien} : position à renseigner par le bureau`
-    return <><span aria-hidden="true">{`Inconnue pour ${combien}`}</span><span className="sr-only">{`Météo inconnue pour ${combien} : position à renseigner par le bureau (${g.sans.map((c) => c.client).join(', ')})`}</span></>
+    return direCourt(largeur > 3 ? `Météo inconnue pour ${combien} : position à renseigner par un responsable des chantiers` : largeur > 1 ? `Météo inconnue pour ${combien}` : `Inconnue (${g.sans.length})`, `Météo inconnue pour ${combien} : position à renseigner par un responsable des chantiers (${g.sans.map((c) => c.client).join(', ')})`)
   }
   return (<>
-    <span className="pl-meteo__titre">Météo sur les sites</span>
+    <span className="pl-meteo__titre">Météo sur les sites{bande.some(parVille) && <small aria-hidden="true">* météo de la ville</small>}</span>
     {bande.map((g) => (
       <span key={g.debut} className="pl-meteo__jour" data-etat={g.etat} data-du={jours[g.debut].date} data-au={jours[g.fin].date} style={{ gridColumn: `${g.debut + 2} / ${g.fin + 3}` }}
         title={g.etat !== 'vide' && g.sans.length ? `Position à renseigner : ${g.sans.map((c) => c.client).join(', ')}` : undefined}>
@@ -162,14 +262,14 @@ export function PlanningCarte({ equipes, q, onPosition }) {
           </Suspense>
         )}
       {sansPosition > 0 && (
-        <p className="pl-carte-vue__note">{`${sansPosition} ${pluriel(sansPosition, 'chantier')} sans position : ${sansPosition > 1 ? 'ils ne sont' : 'il n’est'} pas sur la carte.${aEcrire.length ? '' : ' Position à renseigner par le bureau.'}`}</p>
+        <p className="pl-carte-vue__note">{`${sansPosition} ${pluriel(sansPosition, 'chantier')} sans position : ${sansPosition > 1 ? 'ils ne sont' : 'il n’est'} pas sur la carte.${aEcrire.length ? '' : ' Position à renseigner par un responsable des chantiers.'}`}</p>
       )}
       {aEcrire.length > 0 && <button type="button" className="pl-bouton" onClick={() => onPosition(aEcrire)}>{aEcrire.length > 1 ? `Renseigner la position de ces ${aEcrire.length} chantiers` : `Renseigner la position : ${aEcrire[0].client}`}</button>}
     </div>
   )
 }
 
-export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser, estompe = false, risques = [], conflit = false }) {
+export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser, estompe = false, risques = [], conflit = false, dansCadre = false }) {
   const { cartes, attente, debut, fin } = segment
   const c = cartes[0]
   const derniere = cartes[cartes.length - 1]
@@ -182,7 +282,8 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   // Maquette : une carte d'un jour dit « Fès · Pose » ; les panneaux et la puissance s'écrivent
   // sur une carte étirée, et restent dans l'infobulle des autres.
   const taille = [c.nb_panneaux > 0 && `${c.nb_panneaux} ${c.nb_panneaux > 1 ? 'panneaux' : 'panneau'}`, kwc(c.puissance_kwc)]
-  const morceaux = [!etiree && c.ville, c.type_libelle, ...(etiree ? [...taille, rangs] : [])].filter(Boolean)
+  // La suite d'une pose déjà commencée ne dit que son rang (« Jour 4 sur 4 ») : le reste est dans l'infobulle.
+  const morceaux = (!etiree && rangs && c.jour_rang > 1 ? [] : [!etiree && c.ville, c.type_libelle, ...(etiree ? [...taille, rangs] : [])]).filter(Boolean)
   // ACHT1404 écart 2 — UNE phrase qui passe à la ligne comme un texte : l'espace
   // AVANT chaque « · » est insécable (et celle de « 6,96 kWc »), donc une ligne ne
   // commence jamais par le point ; le nom du client s'écrit en entier.
@@ -192,16 +293,21 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   // G6 — une pose se redate d'ici : glisser, ou le bouton. De plusieurs jours, elle bouge en
   // entier : la fenêtre dit chaque jour d'arrivée avant d'écrire (PLA4-M5).
   const redatable = Boolean(onRedater) && c.type === 'pose' && !sansIntervention
+  // T8-2 — rien ne manque, mais tout n'est pas arrivé : le Matériel dit ce jour « manque »,
+  // la carte dit la livraison attendue (servie).
+  const arrivee = c.materiel_en_route?.livraison_prevue
+  const livraison = c.materiel_en_route ? (arrivee ? `Livraison ${abrege(arrivee)} ${quantieme(arrivee)}` : 'Matériel en route') : null
   const lien = (
     <Link to={`/chantiers?id=${c.installation_id}`} draggable={redatable ? false : undefined} className="pl-carte" data-retard={c.retard_jours > 0 ? 'oui' : undefined} data-conflit={conflit ? 'oui' : undefined} data-attente={attente ? 'oui' : undefined} data-hors-recherche={estompe ? 'oui' : undefined}
-      title={[c.client, [c.ville, c.type_libelle, ...taille].filter(Boolean).join(' · '), quand, c.materiel_manques > 0 && `${c.materiel_manques} ${pluriel(c.materiel_manques, 'article')} à commander`].filter(Boolean).join(' — ')}>
+      title={[c.client, [c.ville, c.type_libelle, ...taille].filter(Boolean).join(' · '), quand, c.materiel_manques > 0 && `${c.materiel_manques} ${pluriel(c.materiel_manques, 'article')} à commander`, livraison].filter(Boolean).join(' — ')}>
       <span className="pl-carte__client">{etiree && c.ville ? `${c.client} — ${c.ville}` : c.client}</span>
       {detailLie && <span className="pl-carte__detail">{detailLie}</span>}
       {!etiree && rangs && <span className="pl-carte__detail">{rangs}</span>}
       {risques.map((r) => <span key={r.date} className="pl-carte__alerte" title={r.texte}>{`${causesDe([r]).join(' et ') || 'Météo à risque'} ${(r.causes ?? []).length > 1 ? 'annoncés' : (r.causes ?? [])[0] === 'vent' ? 'annoncé' : 'annoncée'}${etiree ? ` ${abrege(r.date)} ${quantieme(r.date)}` : ''}`}</span>)}
       {c.materiel_manques > 0 && <span className="pl-carte__alerte">{`${c.materiel_manques} ${c.materiel_manques > 1 ? 'manquent' : 'manque'}`}</span>}
+      {livraison && <span className="pl-carte__alerte">{livraison}</span>}
       {c.retard_jours > 0 && <span className="pl-case__alerte"><Alerte />{`En retard de ${c.retard_jours} ${pluriel(c.retard_jours, 'jour')}`}</span>}
-      {attente && <span className="pl-carte__alerte">{etiree && <span className="pl-carte__rond" aria-hidden="true" />}{attente}</span>}
+      {attente && <span className="pl-carte__alerte">{etiree && <span className="pl-carte__rond" aria-hidden="true" />}{dansCadre && attente === ATTENTE ? <><span className="sr-only">{attente}</span><span aria-hidden="true" title={attente}>À{'\u00a0'}confirmer</span></> : attente}</span>}
     </Link>
   )
   return (
@@ -223,11 +329,12 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
 export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, cartesServies, risques, q, survol, depot, glisser, onPlanifier, onRedater, onValider, onVoir, onRetirer, equipeAuTravail }) {
   const { segments, etires, piles } = rangerBande(eq, jours, absences, proposes)
   const cle = (date) => `${eq.equipe_id}t${eq.technicien_id ?? ''}${date}`
-  const alertes = jours.map((j, i) => {
+  const enConflit = jours.map((j, i) => {
     const ids = segments.filter((g) => g.cartes && g.debut <= i && i <= g.fin).map((g) => g.cartes[i - g.debut].intervention_id)
-    return conflits.filter((k) => k.date === j.date && (k.ligne ? k.ligne === cleLigne(eq) : (k.cartes ?? []).some((id) => ids.includes(id)))).map((k) => alerteConflit(k, cartesServies, eq.nom))
+    return conflits.filter((k) => k.date === j.date && (k.ligne ? k.ligne === cleLigne(eq) : (k.cartes ?? []).some((id) => ids.includes(id))))
   })
   const rangs = Math.max(1, ...piles.map((p) => p.sous))
+  const ailleurs = proposes.filter((x) => !jours.some((j) => j.date === x.date)).sort((a, b) => a.date.localeCompare(b.date))
   // PLA6-F3 — une ligne dont ce compte ne voit rien le dit une fois, pas à chaque jour.
   const muette = eq.lecture_partielle && segments.length === 0
   const vide = (date) => { if (muette) return null
@@ -254,6 +361,7 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
           <span className="pl-propose__titre">{`Proposé ici : ${g.propose.client}`}</span>
           {g.propose.jalon && <span className="pl-propose__qui">{`déplace aussi ${nomJalon(g.propose.jalon)} du ${abrege(g.propose.jalon.date)} ${quantieme(g.propose.jalon.date)}`}</span>}
           {g.propose.nom_personne && eq.technicien_id == null && <span className="pl-propose__qui">{`avec ${g.propose.nom_personne}`}</span>}
+          {materielRemede(g.propose) && <span className="pl-propose__qui">{g.propose.materiel_manques > 0 ? `${g.propose.materiel_manques} ${g.propose.materiel_manques > 1 ? 'manquent' : 'manque'}` : majuscule(materielRemede(g.propose))}</span>}
           {onValider && g.propose.modifiable && <button type="button" className="pl-lien" aria-label={`Valider la proposition : ${g.propose.client}`} onClick={() => onValider(g.propose)}>Valider</button>}
         </div>
       )
@@ -263,6 +371,7 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
     return (
       <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} segment={g} jours={jours}
         risques={risques.filter((r) => r.intervention_id != null && ids.includes(r.intervention_id))}
+        dansCadre={g.fin === g.debut && enConflit[g.debut].length > 0}
         conflit={g.cartes.some((x, i) => x.conflit || conflits.some((k) => k.ligne === cleLigne(eq) && k.date === jours[g.debut + i].date && k.poses.includes(x)))}
         estompe={!correspond(q, c.client, c.ville, c.reference, eq.nom)}
         glisser={glisser} onRedater={onRedater && c.peut_modifier !== false ? (x, date) => onRedater(x, date, eq) : null}
@@ -274,45 +383,48 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
       <div className="pl-equipe">
         <span className="pl-equipe__tete">
           <span className="pl-equipe__initiale" aria-hidden="true">{eq.initiale}</span>
-          {/* Créneau proposé hors de la semaine affichée : sa case pointillée est à un geste. À côté
-              de la pastille, il n'agrandit pas la ligne (PLA4-F1). */}
-          {proposes.filter((x) => !jours.some((j) => j.date === x.date)).map((x) => {
-            const quoi = `${x.client} proposé ici le ${abrege(x.date)} ${quantieme(x.date)} ${moisFr(x.date)}`
-            return <button key={`v${x.installation_id}`} type="button" className="pl-renvoi" title={`${quoi} : voir cette semaine`} aria-label={quoi} onClick={() => onVoir(x.date)}><span>Proposé</span><span>{`${abrege(x.date)} ${quantieme(x.date)}`}</span></button>
-          })}
         </span>
         <span className="pl-equipe__qui">
           <span className="pl-equipe__nom">{eq.nom}</span>
           {Number.isInteger(eq.nb_membres) && <span className="pl-equipe__membres">{`${eq.nb_membres} ${pluriel(eq.nb_membres, 'poseur')}`}</span>}
           {raisons.map((t) => <span key={t} className="pl-equipe__membres">{t}</span>)}
+          {/* Créneau proposé hors de la semaine affichée : il se lit sous le nom, et y mène. */}
+          {ailleurs.length > 0 && <span className="pl-equipe__ailleurs">Proposé{ailleurs.map((x) => {
+            const quoi = `${x.client} proposé ici le ${abrege(x.date)} ${quantieme(x.date)} ${moisFr(x.date)}`
+            return <button key={x.installation_id} type="button" className="pl-renvoi" title={`${quoi} : voir cette semaine`} aria-label={quoi} onClick={() => onVoir(x.date)}>{`${abrege(x.date)} ${quantieme(x.date)}`}</button>
+          })}</span>}
         </span>
       </div>
       {jours.map((j, i) => (
-        <div key={j.date} className="pl-case" data-jour={j.date} data-conflit={alertes[i].length ? 'oui' : undefined}
+        <div key={j.date} className="pl-case" data-jour={j.date} data-conflit={enConflit[i].length ? 'oui' : undefined}
           data-survol={survol === cle(j.date) ? 'oui' : undefined} style={{ gridColumn: i + 2 }} {...depot(cle(j.date), j.date, eq)}>
           {vide(j.date) && piles[i].sous === 0 && piles[i].segments.length === 0 && <span className="pl-case__vide">{vide(j.date)}</span>}
         </div>
       ))}
       {muette && <span className="pl-case__vide pl-bande__muette">Non visible avec votre compte</span>}
-      {/* Conflit : le cadre serre les cartes du jour. Avec une carte étirée il se dessine en deux
-          morceaux qui se touchent ; celui du haut passe DERRIÈRE la carte, dont le texte reste entier. */}
-      {piles.map((p, i) => p.sous > 0 && alertes[i].length > 0 && (
-        <span key={`h${jours[i].date}`} className="pl-cadre-haut" aria-hidden="true" style={{ gridColumn: i + 2, gridRow: `1 / ${p.sous + 1}` }} />
-      ))}
       {etires.map(segment)}
-      {piles.map((p, i) => (p.segments.length > 0 || alertes[i].length > 0) && (
-        <div key={`p${jours[i].date}`} className="pl-pile" data-sous={p.sous > 0 ? 'oui' : undefined} data-conflit={alertes[i].length ? 'oui' : undefined}
-          style={{ gridColumn: i + 2, gridRow: `${p.sous + 1} / -1` }}>
-          {p.segments.map(segment)}
-          {alertes[i].length > 0 && (
-            <div className="pl-rang pl-rang--alerte" data-du={jours[i].date} data-au={jours[i].date}>
-              {/* Une case fait 93 px : « En double » tient sur une ligne, la phrase entière reste à l'infobulle et aux lecteurs d'écran. */}
-              {alertes[i].map((t) => <span key={t} className="pl-case__alerte" title={t}><Alerte />{t.endsWith(' le même jour') ? <><span aria-hidden="true">En double</span><span className="sr-only">{t}</span></> : <span>{t}</span>}</span>)}
-            </div>
-          )}
-        </div>
+      {piles.map((p, i) => (p.segments.length > 0 || enConflit[i].length > 0) && (
+        <PileDuJour key={`p${jours[i].date}`} pile={p} rang={i} date={jours[i].date} conflits={enConflit[i]} cartesServies={cartesServies} ligne={eq.nom}>{p.segments.map(segment)}</PileDuJour>
       ))}
     </div>
   )
 }
 
+// La pile d'un jour, sous les cartes étirées. En conflit, elle est le cadre rouge, entier et seul sur
+// sa place : aucune carte ne le couvre, et il nomme chaque chantier du conflit.
+function PileDuJour({ pile, rang, date, conflits, cartesServies, ligne, children }) {
+  const alertes = conflits.map((k) => alerteConflit(k, cartesServies, ligne))
+  return (
+    <div className="pl-pile" data-sous={pile.sous > 0 ? 'oui' : undefined} data-conflit={alertes.length ? 'oui' : undefined}
+      style={{ gridColumn: rang + 2, gridRow: `${pile.sous + 1} / -1` }}>
+      {nomsDuCadre(pile, conflits, cartesServies).map((c) => <span key={c.installation_id} className="pl-cadre__nom" title={[c.client, c.ville].filter(Boolean).join(' — ')}>{c.client}</span>)}
+      {children}
+      {alertes.length > 0 && (
+        <div className="pl-rang pl-rang--alerte" data-du={date} data-au={date}>
+          {/* Une case fait 93 px : « En double » tient sur une ligne, la phrase entière reste à l'infobulle et aux lecteurs d'écran. */}
+          {alertes.map((t) => <span key={t} className="pl-case__alerte" title={t}><Alerte />{t.endsWith(' le même jour') ? <><span aria-hidden="true">En double</span><span className="sr-only">{t}</span></> : <span>{t}</span>}</span>)}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -141,6 +141,64 @@ class SerialsAttendusTests(_Base):
         self.assertEqual(r.data['nb_releves'], 3)
         self.assertFalse(r.data['complet'])
 
+    def _series_de_la_fiche(self):
+        r = self.api.get(f'{BASE}/chantiers/{self.inst.id}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data['series_chantier']
+
+    def test_fiche_du_chantier_meme_compte_que_l_intervention(self):
+        """La fiche sert, ligne à ligne, le compte lu par la capture et par la
+        journée : relevés de terrain ET parc, sans double compte, jamais une
+        structure. Mutant : ne compter que le parc ⇒ 1 au lieu de 3."""
+        from apps.installations.selectors_lot import nb_series_attendues_chantiers
+        self._serial(self.iv, 'P-1', produit=self.panneau)
+        self._serial(self.iv2, 'O-1', produit=self.onduleur)
+        self._serial(self.iv2, 'R-1', produit=self.structure)  # sans numéro attendu
+        for numero in ('P-1', 'P-2'):
+            Equipement.objects.create(
+                company=self.company, produit=self.panneau,
+                installation=self.inst, numero_serie=numero)
+        servi = self._series_de_la_fiche()
+        self.assertEqual(servi['lignes'], [
+            {'produit_id': self.panneau.id, 'designation': 'Panneau Terrain 710W',
+             'attendu': 3, 'releve': 2},
+            {'produit_id': self.onduleur.id, 'designation': 'Onduleur Terrain 10kW',
+             'attendu': 1, 'releve': 1}])
+        capture = self.api.get(f'{self.url}/serials-attendus/').data
+        self.inst.refresh_from_db()
+        for cle, colonne in (('nb_attendus', 'attendu'), ('nb_releves', 'releve')):
+            self.assertEqual(servi[cle], capture[cle], cle)
+            self.assertEqual(servi[cle], sum(li[colonne] for li in servi['lignes']), cle)
+        self.assertEqual(servi['nb_attendus'], nb_series_attendues_chantiers(
+            self.company, [self.inst])[self.inst.pk])
+
+    def test_fiche_un_numero_en_trop_ne_gonfle_pas_le_total(self):
+        """Quatre numéros pour trois panneaux : la ligne dit 3 sur 3, et la
+        somme des lignes reste le total."""
+        for n in range(4):
+            self._serial(self.iv, f'P-{n}', produit=self.panneau)
+        servi = self._series_de_la_fiche()
+        self.assertEqual([li['releve'] for li in servi['lignes']], [3, 0])
+        self.assertEqual((servi['nb_releves'], servi['nb_attendus']), (3, 4))
+
+    def test_compte_sans_requete_par_article(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from apps.installations.selectors_lot import series_du_chantier
+
+        def requetes():
+            with CaptureQueriesContext(connection) as ctx:
+                series_du_chantier(self.company, self.inst)
+            return len(ctx)
+        self.inst.refresh_from_db()
+        requetes()  # la première lecture charge la société du chantier, gardée ensuite
+        avant = requetes()
+        for n in range(4):
+            produit = make_produit(self.company, f'Batterie {n}', 5)
+            self.inst.bom = [*self.inst.bom, {
+                'produit_id': produit.pk, 'designation': produit.nom, 'quantite': 1}]
+        self.assertEqual(requetes(), avant)
+
     def test_chantier_sans_produit_porteur_exemple_vide(self):
         contrat = json.loads(CONTRAT.read_text(encoding='utf-8'))
         inst = make_chantier(self.company, self.user, [(self.structure, 4)])

@@ -14,6 +14,7 @@
 // étape » n'a aucun nom d'étape écrit à la main.
 import { PARCOURS, reponsesDeLEtape } from '../../features/crm/relances/parcours'
 import { formatNumber, formatPercent } from '../../lib/format'
+import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../lib/dateLocale'
 
 /** Français : 0 et 1 restent au singulier (« 0 étape », « 1 étape »). */
 export const pl = (n, un, plusieurs) => (Number(n) >= 2 ? plusieurs : un)
@@ -129,9 +130,6 @@ const FORMAT_JOUR_LONG = new Intl.DateTimeFormat('fr-FR', {
   weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
 })
 const FORMAT_JOUR_COURT = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', timeZone: 'UTC' })
-const FORMAT_HEURE_CASA = new Intl.DateTimeFormat('fr-FR', {
-  hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca',
-})
 
 const midi = (date) => new Date(`${date}T12:00:00Z`)
 const dateValide = (date) => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
@@ -159,13 +157,12 @@ export function jjmm(date) {
 /** Instant ISO → « HH:MM » à l'heure de Casablanca (jamais celle du navigateur). */
 export function heureCasa(iso) {
   if (!iso) return null
-  const t = new Date(iso).getTime()
-  return Number.isNaN(t) ? null : FORMAT_HEURE_CASA.format(t)
+  return heureMaroc(iso) || null
 }
 
-// `en-CA` rend AAAA-MM-JJ : le JOUR de Casablanca d'un instant, comparable à une
+// Le JOUR de Casablanca d'un instant, comparable à une
 // date de calendrier servie (`due_date`) par simple égalité de chaînes.
-const FORMAT_JOUR_CASA = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' })
+const jourCasa = (iso) => todayLocalIso(new Date(iso), fuseauMaroc(iso))
 
 /** Quand une étape a été traitée, dit par rapport au JOUR lu (`jour`, AAAA-MM-JJ) :
  *  « traitée à 12:54 » si elle l'a été ce jour-là, « traitée le 29/09 à 13:33 » si elle
@@ -175,7 +172,7 @@ const FORMAT_JOUR_CASA = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Ca
 export function momentTraitement(iso, jour) {
   const heure = heureCasa(iso)
   if (!heure) return null
-  const jourTraite = FORMAT_JOUR_CASA.format(new Date(iso).getTime())
+  const jourTraite = jourCasa(iso)
   return jourTraite === jour ? `traitée à ${heure}` : `traitée le ${jjmm(jourTraite)} à ${heure}`
 }
 

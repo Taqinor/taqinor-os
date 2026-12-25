@@ -4,6 +4,7 @@ import crmApi from '../../api/crmApi'
 import { Card, CardContent, Badge, Button, Spinner } from '../../ui'
 import ReglesAttributionEditor from '../parametres/ReglesAttributionEditor'
 import { apiErrorMessage } from '../../lib/apiError'
+import { heureMaroc } from '../../lib/dateLocale'
 
 /* ============================================================================
    Attribution des leads (fondateur, 27/10/2026) — `/crm/attribution`.
@@ -16,14 +17,7 @@ import { apiErrorMessage } from '../../lib/apiError'
 
 const RAFRAICHISSEMENT_MS = 30000
 
-const heure = (iso) => {
-  if (!iso) return null
-  try {
-    return new Intl.DateTimeFormat('fr-FR', {
-      timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit',
-    }).format(new Date(iso))
-  } catch { return null }
-}
+const heure = (iso) => (iso ? heureMaroc(iso) || null : null)
 
 function Info({ label, children }) {
   if (children === null || children === undefined || children === '') return null

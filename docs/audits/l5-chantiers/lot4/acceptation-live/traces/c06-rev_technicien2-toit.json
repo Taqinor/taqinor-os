@@ -1,0 +1,43 @@
+{
+ "etape": "c06",
+ "taches": [
+  "ACHT1968"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:38:08.548Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_technicien2",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "fixture : compte du terrain sans equipement_voir, et son passage « ZC Parc réservé »",
+   "attendu": "liste 403 et passage trouvé (sinon : jouer fixtures-lectures.py)",
+   "lu": "{\"d\":{\"role\":\"ZC Terrain sans parc\",\"equipement_voir\":false,\"liste\":403},\"passage\":26}",
+   "ok": true
+  },
+  {
+   "quoi": "« Sur le toit » : la réserve est dite",
+   "attendu": "/3 équipements — réservés au SAV|Équipements réservés : votre profil ne permet pas de les lire/",
+   "lu": "ABSENT ; texte : Cette intervention n'est pas dans votre journée. Ma journée",
+   "ok": false
+  },
+  {
+   "quoi": "« Sur le toit » : jamais « aucun équipement »",
+   "attendu": "jamais /Aucun équipement/",
+   "lu": "absent",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c06-….png"
+ ],
+ "notes": [],
+ "verdict": "FAIL",
+ "droits": {
+  "role": "ZC Terrain sans parc",
+  "equipement_voir": false,
+  "liste": 403
+ }
+}

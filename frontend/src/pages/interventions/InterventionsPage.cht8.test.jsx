@@ -110,6 +110,29 @@ describe('InterventionsPage — CHT8 deep-link ?id=', () => {
     expect(installationsApi.getInterventionHistorique).toHaveBeenCalledWith(202)
   })
 
+  // Rejeu du lot 4 — journée finie, intervention ouverte : plus jamais dite « Sur site ».
+  it('une équipe rentrée se lit « Rentrée au dépôt », en liste comme dans la fiche', async () => {
+    installationsApi.getInterventions.mockResolvedValue({ data: [
+      { ...ITEMS[1], statut: 'sur_site', rentree_au_depot: true }] })
+    render(
+      <MemoryRouter initialEntries={['/interventions?id=202']}>
+        <InterventionsPage />
+      </MemoryRouter>,
+    )
+    const fiche = await screen.findByRole('dialog')
+    expect(within(fiche).getByText(/la journée est finie, l'intervention reste ouverte/)).toBeInTheDocument()
+    expect(screen.getAllByText('Rentrée au dépôt').length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('le tableau ne compte plus une équipe rentrée parmi celles sur site', async () => {
+    localStorage.setItem('taqinor.interventions.view', 'kanban')
+    installationsApi.getInterventions.mockResolvedValue({ data: [
+      { ...ITEMS[1], statut: 'sur_site', rentree_au_depot: true }] })
+    render(<MemoryRouter initialEntries={['/interventions']}><InterventionsPage /></MemoryRouter>)
+    expect(await screen.findByText('0 · 1 rentrée')).toBeInTheDocument()
+    expect(screen.getByText('Rentrée au dépôt')).toBeInTheDocument()
+  })
+
   it("sans ?id=, aucune fiche ne s'ouvre automatiquement", async () => {
     render(
       <MemoryRouter initialEntries={['/interventions']}>
@@ -399,6 +422,9 @@ describe('InterventionsPage — ACHT1529', () => {
       ['Technicien', TECHNICIEN, TERRAIN],
       ['clé non servie', {}, TERRAIN],
       ['bureau (responsable, Directeur)', BUREAU, [...TERRAIN, 'validee']],
+      ['bureau, écriture acceptée', { ...BUREAU, ecritures: { valider: true } }, [...TERRAIN, 'validee']],
+      ['bureau, écriture refusée', { ...BUREAU, ecritures: { valider: false } }, TERRAIN],
+      ['écriture acceptée sans le droit de valider', { ...TECHNICIEN, ecritures: { valider: true } }, TERRAIN],
     ])('%s : statuts offerts sur la carte et dans la fiche', async (_nom, droits, attendus) => {
       rendre(interv(droits))
       expect(valeurs(await screen.findByLabelText(NOM_CARTE))).toEqual(attendus)
@@ -408,8 +434,11 @@ describe('InterventionsPage — ACHT1529', () => {
       expect(within(fiche).queryByRole('button', { name: /Annuler l.intervention/ })).toBeNull()
     })
 
-    it('Technicien : déposer la carte sur « Validée » est refusé en clair, rien ne part', async () => {
-      const it42 = interv(TECHNICIEN)
+    it.each([
+      ['Technicien', TECHNICIEN],
+      ['bureau, écriture refusée', { ...BUREAU, ecritures: { valider: false } }],
+    ])('%s : déposer la carte sur « Validée » est refusé en clair, rien ne part', async (_nom, droits) => {
+      const it42 = interv(droits)
       rendre(it42)
       await screen.findByLabelText(NOM_CARTE)
       dnd.fin({ active: { data: { current: { it: it42 } } }, over: { id: 'validee' } })
@@ -439,6 +468,67 @@ describe('InterventionsPage — ACHT1529', () => {
       rendre(interv({ ...BUREAU, statut: 'validee' }), 'liste')
       const fiche = await screen.findByRole('dialog')
       expect(within(fiche).getByLabelText('Statut')).toHaveValue('validee')
+    })
+  })
+
+  describe('gestes que le serveur refusera à ce compte', () => {
+    it.each([
+      ['refusé', { ecritures: { statut: false } }, false],
+      ['accepté', { ecritures: { statut: true } }, true],
+      ['clé non servie', {}, true],
+    ])('changer le statut, %s : carte, menu et fiche', async (_nom, servi, ouvert) => {
+      rendre(interv({ ...BUREAU, ...servi }))
+      fireEvent.click(await screen.findByText('Client Quarante'))
+      const fiche = await screen.findByRole('dialog')
+      expect(dnd.cartes[42].disabled).toBe(!ouvert)
+      expect(screen.queryAllByLabelText(NOM_CARTE)).toHaveLength(ouvert ? 1 : 0)
+      expect(within(fiche).queryAllByLabelText('Statut')).toHaveLength(ouvert ? 1 : 0)
+      expect(within(fiche).getAllByText('Sur site').length).toBeGreaterThan(0)
+    })
+
+    it.each([
+      ['refusée', { ecritures: { noter: false } }, 0],
+      ['acceptée', { ecritures: { noter: true } }, 1],
+      ['clé non servie', {}, 1],
+    ])('ajouter une note, %s : champ et bouton', async (_nom, servi, nombre) => {
+      installationsApi.getInterventionHistorique.mockResolvedValue({ data: [{ id: 1, body: 'Portail bleu' }] })
+      rendre(interv({ ...BUREAU, ...servi }), 'liste')
+      const fiche = await screen.findByRole('dialog')
+      expect(await within(fiche).findByText('Portail bleu')).toBeInTheDocument()
+      expect(within(fiche).queryAllByPlaceholderText('Ajouter une note…')).toHaveLength(nombre)
+      expect(within(fiche).queryAllByRole('button', { name: 'Ajouter la note' })).toHaveLength(nombre)
+    })
+
+    it('note acceptée : elle part, le champ se vide', async () => {
+      installationsApi.noterIntervention.mockResolvedValue({ data: {} })
+      rendre(interv({ ...BUREAU, ecritures: { noter: true } }), 'liste')
+      const fiche = await screen.findByRole('dialog')
+      fireEvent.change(within(fiche).getByPlaceholderText('Ajouter une note…'), { target: { value: ' Chien ' } })
+      fireEvent.click(within(fiche).getByRole('button', { name: 'Ajouter la note' }))
+      await waitFor(() => expect(within(fiche).getByPlaceholderText('Ajouter une note…')).toHaveValue(''))
+      expect(installationsApi.noterIntervention).toHaveBeenCalledWith(42, 'Chien')
+    })
+
+    it('note commencée : elle reste quand on change d’onglet puis revient', async () => {
+      rendre(interv(BUREAU), 'liste')
+      const fiche = await screen.findByRole('dialog')
+      fireEvent.change(within(fiche).getByPlaceholderText('Ajouter une note…'), { target: { value: 'Chien' } })
+      fireEvent.mouseDown(within(fiche).getByRole('tab', { name: 'Signature' }), { button: 0 })
+      await waitFor(() => expect(within(fiche).queryByPlaceholderText('Ajouter une note…')).toBeNull())
+      fireEvent.mouseDown(within(fiche).getByRole('tab', { name: 'Détail' }), { button: 0 })
+      expect(await within(fiche).findByPlaceholderText('Ajouter une note…')).toHaveValue('Chien')
+    })
+
+    // La réponse d'une écriture ne porte pas `ecritures` : les droits déjà lus restent.
+    it('après un changement de statut, les droits déjà lus sont gardés', async () => {
+      rendre(interv({ ...BUREAU, ecritures: { statut: false } }), 'liste')
+      const fiche = await screen.findByRole('dialog')
+      installationsApi.getInterventions.mockReturnValue(new Promise(() => {}))
+      installationsApi.updateIntervention.mockResolvedValue({ data: { id: 42, statut: 'sur_site', technicien: 5 } })
+      fireEvent.change(within(fiche).getByLabelText('Technicien'), { target: { value: '5' } })
+      await waitFor(() => expect(installationsApi.getInterventions).toHaveBeenCalledTimes(2))
+      expect(within(fiche).queryByLabelText('Statut')).toBeNull()
+      expect(within(fiche).getByText('Sur site')).toBeInTheDocument()
     })
   })
 

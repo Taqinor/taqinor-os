@@ -34,7 +34,7 @@ from .selectors_delais import (
     SEUIL_VALIDEE_SANS_DEVIS_JOURS_OUVRES, SEUIL_VISITE_NON_VALIDEE_JOURS_OUVRES,
     delais_visites,
 )
-
+from core.texte_libre import sans_montant
 import logging
 
 # Noms ré-exportés volontairement (façade) : pas la surface complète du module.
@@ -75,7 +75,7 @@ def _visite_photo(media):
         'filename': getattr(attachment, 'filename', '') or '',
         'gps_lat': _visite_decimal(media.gps_lat),
         'gps_lng': _visite_decimal(media.gps_lng),
-        'commentaire': media.commentaire or '',
+        'commentaire': sans_montant(media.commentaire or '', None, media, 'commentaire'),
         'a_refaire': bool(media.a_refaire),
         'motif_refaire': media.motif_refaire or '',
         # AVIS302 — le fichier d'origine (revue bureau), clé ajoutée en fin.

@@ -2,6 +2,7 @@
 // (rien à l'écran) — partagé par les listes chantiers et interventions.
 import { useEffect } from 'react'
 import { Button, EmptyState } from '../ui'
+import { getApiError } from '../lib/apiError'
 import { estHorsLigne } from '../lib/journalProblemes'
 
 const HORS_LIGNE = 'Hors ligne : cette liste se charge avec le réseau. Elle s’affichera dès qu’il revient.'
@@ -19,7 +20,7 @@ export default function PageErreurChargement({ title, error, onRetry }) {
     <div className="page lp-page">
       <EmptyState
         title={title}
-        description={horsLigne ? HORS_LIGNE : typeof error === 'string' ? error : 'Une erreur est survenue. Réessayez.'}
+        description={horsLigne ? HORS_LIGNE : typeof error === 'string' ? getApiError({ message: error }, error).message : 'Une erreur est survenue. Réessayez.'}
         action={<Button size="sm" className="min-h-11 sm:min-h-0" onClick={onRetry}>Réessayer</Button>}
         className="my-8 border-destructive/40"
       />

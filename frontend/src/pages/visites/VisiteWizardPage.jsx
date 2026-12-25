@@ -64,6 +64,15 @@ import { frenchError } from '../../lib/frenchError'
 const STATUTS_CLOS_VISITE = ['terminee', 'validee']
 const DECALAGE_TABBAR = 'max-[768px]:bottom-[calc(var(--tabbar-h,53px)+env(safe-area-inset-bottom,0px))]'
 
+// P-1 — une saisie que le serveur dit avoir ignorée (`champs_ignores`) n'est
+// jamais annoncée « Envoyé ».
+const estIgnore = (data, prefixe) => (data?.champs_ignores ?? [])
+  .some((c) => String(c?.champ ?? '').startsWith(prefixe))
+const lignesHors = (saisi, servi) => {
+  const connues = new Set((servi ?? '').split('\n').map((l) => l.trim()))
+  return (saisi ?? '').split('\n').map((l) => l.trim()).filter((l) => l && !connues.has(l))
+}
+
 // Une tuile photo — état/motif/guide TOUJOURS tels que renvoyés par le
 // serveur, jamais reformulés ici (RÈGLE fondateur : erreurs/motifs = texte
 // serveur exact).
@@ -521,13 +530,29 @@ function VisiteWizard() {
     setRetourSynchro({ etat: 'envoi' })
     try {
       const res = await enregistrerRetourTerrain(id, retour)
-      effacerBrouillon(`retour:${id}`) // envoyé ou en file (IndexedDB)
+      effacerBrouillon(`retour:${id}`) // envoyé ou en file (IndexedDB) ; remis si ignoré
       if (res.queued) {
         setRetourSynchro({ clientOpId: res.clientOpId })
         setVisite((v) => ({ ...v, retour_terrain: retour }))
       } else {
-        setRetourSynchro({ etat: 'envoye' })
-        setVisite((v) => ({ ...v, retour_terrain: res.data.retour_terrain }))
+        const servi = res.data.retour_terrain ?? ''
+        // Le champ montre ce qui est enregistré : le texte du bureau, puis le sien.
+        const montrerServi = () => {
+          setRetour((prev) => (prev === retour ? servi : prev))
+          setVisite((v) => ({ ...v, retour_terrain: servi }))
+        }
+        if (!estIgnore(res.data, 'retour_terrain')) {
+          setRetourSynchro({ etat: 'envoye' })
+          montrerServi()
+        } else if (lignesHors(retour, servi).length === 0) {
+          // Il effaçait la part réservée au bureau : elle reste, rien de tapé n'est perdu.
+          setRetourSynchro(null)
+          montrerServi()
+          toast.info('Le texte du bureau porte un montant : il reste. Ajoutez votre retour à la suite.')
+        } else {
+          ecrireBrouillon(`retour:${id}`, retour)
+          throw new Error('retour terrain ignoré')
+        }
       }
     } catch (err) {
       setRetourSynchro({ etat: 'echec' })
@@ -1086,7 +1111,8 @@ function VisiteWizard() {
               // AVIS20 — qualification en file : comptée comme faite sur l'appareil.
               if (meta?.queued) setQualifEnFile(meta.clientOpId)
               // AVIS21 — et son état de synchro est dit sous le bloc.
-              setQualifSynchro(meta?.queued ? { clientOpId: meta.clientOpId } : { etat: 'envoye' })
+              setQualifSynchro(meta?.queued ? { clientOpId: meta.clientOpId }
+                : { etat: estIgnore(_data, 'qualification.') ? 'echec' : 'envoye' })
               recharger()
             }}
           />

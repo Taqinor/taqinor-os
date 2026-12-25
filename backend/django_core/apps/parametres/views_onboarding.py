@@ -115,7 +115,8 @@ def onboarding_localisation(request):
         user=request.user,  # APAR29 — acteur du journal
     )
     return Response({
-        'profile': CompanyProfileSerializer(resultat['profile']).data,
+        'profile': CompanyProfileSerializer(
+            resultat['profile'], context={'request': request}).data,
         'pays': resultat['pays'],
         'feries_seedes': resultat['feries_seedes'],
         'seeder_utilise': resultat['seeder_utilise'],

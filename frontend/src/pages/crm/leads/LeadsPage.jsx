@@ -19,7 +19,7 @@ import { refusEtape } from '../../../features/crm/raisonsFroid'
 import {
   toggleId, toggleAll, pruneSelection, bulkResultMessage, rejouerSautsPasseOutre,
 } from '../../../features/crm/bulk'
-import { avecPasseOutre, demanderPasseOutre } from '../../../lib/passeOutre'
+import { avecPasseOutre, CHAMP_MOTIF_PASSE_OUTRE, demanderPasseOutre } from '../../../lib/passeOutre'
 import {
   Button, IconButton, Spinner, FloatingActionButton,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
@@ -549,8 +549,9 @@ export default function LeadsPage() {
   const bilanLot = (action, data) => (action === 'archive'
     ? rejouerSautsPasseOutre(data, {
       demander: demanderPasseOutre,
-      relancer: async (sautes) => (await crmApi.bulkLeads(
-        { ids: sautes, action }, avecPasseOutre())).data,
+      // Le motif, facultatif, part dans le corps s'il est écrit (décision du 25/12/2026).
+      relancer: async (sautes, motif) => (await crmApi.bulkLeads(
+        { ids: sautes, action, ...(motif ? { [CHAMP_MOTIF_PASSE_OUTRE]: motif } : {}) }, avecPasseOutre())).data,
     })
     : data)
   const runBulk = async (action, params = {}) => {

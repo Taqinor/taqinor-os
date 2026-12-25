@@ -64,6 +64,9 @@ const arret = (variante) => ({
   ...reponseContrat('installations', 'ma_tournee_journee', variante).data.stops[0],
   installation: 12, client_nom: 'Usine Atlas Plast', statut: 'sur_site', contact_site_telephone: '0661000000',
 })
+// L'exemple servi est celui d'un Technicien ; le bureau, lui, reçoit le lien du compte rendu.
+const avecEcritures = (stop, plus) => ({ ...stop, ecritures: { ...stop.ecritures, ...plus } })
+const duBureau = (stop) => avecEcritures(stop, { lien_rapport: true })
 const DATE = reponseContrat('installations', 'ma_tournee_journee').data.date
 // NEUF-C — le DERNIER jour de pose (ou un arrêt d'un jour) tente « Terminée ».
 const dernierJour = (stop) => ({ ...stop, jour_chantier: { n: stop.jour_chantier.total, total: stop.jour_chantier.total } })
@@ -105,7 +108,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     // ACHT1416 / fid-tel-2 : la check-list du jour seule (celle du chantier faisait doublon).
     // Rejeu 5 — les coches du jour sans « sur total » ; le seul « N sur M » est celui du chantier.
     expect(within(auj).getByText(/^Check-list/)).toHaveTextContent(
-      `Check-list : ${stop.checklist.faits} sur ${stop.checklist.total} · ${b.checklist_jour.faits} cochés aujourd'hui`)
+      `Check-list : ${stop.checklist.faits} sur ${stop.checklist.total}, dont ${b.checklist_jour.faits} aujourd'hui`)
     expect(within(auj).queryByText(`${b.checklist_jour.faits} sur ${b.checklist_jour.total}`)).toBeNull()
     // panneaux_poses : null servi → « à renseigner », jamais 0 ; series.total est servi (ACHT1414).
     expect(within(auj).getAllByText('à renseigner')).toHaveLength(1)
@@ -222,7 +225,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   })
 
   it('C8 — rouverte après un refus (retour noté, statut encore « À préparer ») : rien ne dit « terminée »', () => {
-    const stop = { ...dernierJour(arret('exemple')), statut: 'a_preparer', retour_depot_le: '2026-12-18T17:30:00Z' }
+    const stop = { ...dernierJour(arret('exemple')), statut: 'a_preparer', retour_depot_le: '2026-12-18T17:30:00Z', journee_terminee_le: '2026-12-18T17:30:00Z' }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)
     expect(screen.getByRole('alert')).toHaveTextContent(/Retour au dépôt noté à \d\d:\d\d\. L’intervention n’est pas passée à « Terminée » : elle est encore « À préparer »\./)
     expect(screen.queryByRole('button', { name: /Journée terminée/ })).not.toBeInTheDocument()
@@ -245,8 +248,11 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(document.body).not.toHaveTextContent('le dernier jour de pose')
   })
 
-  it('NEUF-C — jour intermédiaire rouvert après le retour : rien ne dit « pas passée à Terminée »', () => {
-    const stop = { ...arret('exemple'), retour_depot_le: '2026-12-18T17:30:00Z' }
+  it.each([
+    ['', '2026-12-18T17:30:00Z'],
+    [', noté avant l’heure d’arrivée', '2026-12-18T02:37:00Z'],
+  ])('NEUF-C — jour intermédiaire rouvert après le retour%s : rien ne dit « pas passée à Terminée »', (_cas, fin) => {
+    const stop = { ...arret('exemple'), arrivee_site_le: '2026-12-18T08:12:00Z', depart_depot_le: '2026-12-18T07:30:00Z', retour_depot_le: fin, journee_terminee_le: fin }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Journée terminée/ })).toBeDisabled()
@@ -278,9 +284,9 @@ describe('FinDeJournee (ACHT1361)', () => {
     const stop = arret('exemple')
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
-    expect(auj.textContent).toContain(`Au total : ${stop.bilan_du_jour.series_total} sur ${stop.series.total} appareils relevés`)
+    expect(auj.textContent).toContain(`Au total : ${stop.bilan_du_jour.series_total} séries relevées sur ${stop.series.total}`)
     // Maquette TelPhotos : la ligne du total est un relevé fait (coche), pas un rond vide.
-    const ligne = within(auj).getByText(/appareils relevés/).closest('li')
+    const ligne = within(auj).getByText(/séries relevées/).closest('li')
     expect(ligne).toHaveAttribute('data-fait', 'true')
     expect(within(ligne).getByRole('img', { name: 'fait' })).toBeInTheDocument()
   })
@@ -300,10 +306,10 @@ describe('FinDeJournee (ACHT1361)', () => {
     const base = arret('exemple')
     const stop = { ...base, series: { jour: 0, faits: 0, total: 17 }, bilan_du_jour: { ...base.bilan_du_jour, series_jour: 0, series_total: 0 } }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
-    const ligne = within(screen.getByRole('region', { name: "Aujourd'hui" })).getByText(/appareils relevés/).closest('li')
-    expect(ligne).toHaveTextContent('Au total : 0 sur 17 appareils relevés')
+    const ligne = within(screen.getByRole('region', { name: "Aujourd'hui" })).getByText(/^Au total/).closest('li')
+    expect(ligne).toHaveTextContent('Au total : 0 série relevée sur 17')
     expect(ligne).not.toHaveAttribute('data-fait')
-    expect(within(ligne).getByRole('img', { name: 'aucun appareil relevé' })).toHaveClass('lucide-minus')
+    expect(within(ligne).getByRole('img', { name: 'aucune série relevée' })).toHaveClass('lucide-minus')
   })
 
   it('lot 3 (ACHT1408 écart 5) — aucun rond vide : 0 relevé aujourd’hui : la ligne du total reste seule, sans ligne à part', () => {
@@ -418,9 +424,14 @@ describe('FinDeJournee (ACHT1361)', () => {
     })
   })
 
-  it.each([['Technicien', 0], ['Directeur', 1]])('lot 3 (ACHT1906, D-CHL5-15) — %s, journée terminée : le lien du compte rendu reste au bureau', async (role, attendu) => {
+  it.each([
+    ['Technicien', 'écriture acceptée', { lien_rapport: true }, 0],
+    ['Directeur', 'écriture acceptée', { lien_rapport: true }, 1],
+    ['Directeur', 'clé non servie', undefined, 1],
+    ['Directeur', 'écriture refusée', { lien_rapport: false }, 0],
+  ])('%s, %s, journée terminée : le lien du compte rendu reste au bureau', async (role, _cas, ecritures, attendu) => {
     const store = { getState: () => ({ auth: { role_nom: role } }), subscribe: () => () => {}, dispatch: () => {} }
-    render(<ReactReduxContext.Provider value={{ store }}><FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} /></ReactReduxContext.Provider>)
+    render(<ReactReduxContext.Provider value={{ store }}><FinDeJournee stop={{ ...arret('exemple'), ecritures }} date={DATE} onRetour={() => {}} /></ReactReduxContext.Provider>)
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
     await waitFor(() => expect(installationsApi.retourDepotMuet).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('button', { name: /Terminer la journée/ })).not.toBeInTheDocument())
@@ -476,7 +487,7 @@ describe('FinDeJournee (ACHT1361)', () => {
       const regle = await feuille()
       const bouton = regle('.chantiers-v2 .ch-fin__photo-nettoye')
       expect(bouton).toMatch(/height: 20px/)
-      expect(bouton).not.toMatch(/min-height/)
+      expect(bouton).toMatch(/min-height: 0;/)
       expect(regle('.chantiers-v2 .ch-fin__photo-nettoye::before')).toMatch(/inset: -12px -4px/)
     })
 
@@ -493,7 +504,7 @@ describe('FinDeJournee (ACHT1361)', () => {
 
     it('C5 — lien du compte rendu sans réseau : même vérité', async () => {
       installationsApi.getLienRapportIntervention.mockRejectedValue(RESEAU)
-      render(<FinDeJournee stop={terminee()} date={DATE} onRetour={() => {}} />)
+      render(<FinDeJournee stop={duBureau(terminee())} date={DATE} onRetour={() => {}} />)
       await userEvent.click(screen.getByRole('button', { name: /Envoyer le compte rendu/ }))
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Compte rendu : lien non disponible (pas de réseau, ou serveur injoignable).')
@@ -536,9 +547,9 @@ describe('FinDeJournee (ACHT1361)', () => {
       // Le relevé du jour ne se répète pas sous le grand chiffre : la ligne du total tient sur une ligne.
       expect(auj).not.toHaveTextContent(/· 52 aujourd'hui/)
     })
-    it('un onduleur relevé en plus des panneaux : « appareils » le dit, le relevé du jour n’ajoute pas de ligne', () => {
+    it('un onduleur relevé en plus des panneaux : « séries » le dit, le relevé du jour n’ajoute pas de ligne', () => {
       render(<FinDeJournee stop={avecBilan({ panneaux_poses: 52, series_jour: 53 })} date={DATE} onRetour={() => {}} />)
-      expect(screen.getByRole('region', { name: "Aujourd'hui" })).toHaveTextContent(/sur \d+ appareils relevésChantier|sur \d+ appareils relevés$/)
+      expect(screen.getByRole('region', { name: "Aujourd'hui" })).toHaveTextContent(/\d+ séries relevées sur \d+(Chantier|$)/)
     })
     it('jour intermédiaire, avant « Terminer » : une seule phrase sous le bouton or', () => {
       const { container } = render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
@@ -568,6 +579,14 @@ describe('FinDeJournee (ACHT1361)', () => {
       await waitFor(() => expect(within(auj).getByRole('button', { name: 'prendre la photo' })).toBeEnabled())
       expect(within(auj).queryByText('Chantier nettoyé, photo prise')).not.toBeInTheDocument()
     })
+    it('ajout de photo refusé par le serveur : la ligne à faire disparaît, la photo déjà prise se lit', () => {
+      const { unmount } = render(<FinDeJournee stop={avecEcritures(avecBilan({ chantier_nettoye: false }), { ajouter_photo: false })} date={DATE} onRetour={() => {}} />)
+      expect(screen.queryByRole('button', { name: 'prendre la photo' })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Photo du chantier nettoyé')).not.toBeInTheDocument()
+      unmount()
+      render(<FinDeJournee stop={avecEcritures(avecBilan({ chantier_nettoye: true }), { ajouter_photo: false })} date={DATE} onRetour={() => {}} />)
+      expect(screen.getByText('Chantier nettoyé, photo prise')).toBeInTheDocument()
+    })
     it('clé non servie (ancien serveur) : aucune ligne « Chantier nettoyé », rien d’inventé', () => {
       render(<FinDeJournee stop={avecBilan({ chantier_nettoye: undefined })} date={DATE} onRetour={() => {}} />)
       expect(screen.getByRole('region', { name: "Aujourd'hui" })).not.toHaveTextContent(/Chantier nettoyé/)
@@ -594,7 +613,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   })
 
   describe('rejeu P4-1 (défaut 2) — rouverte après « Terminer » : le mot enregistré est relu dans l’historique du chantier', () => {
-    const rouverte = () => ({ ...arret('exemple'), installation: 12, retour_depot_le: '2026-12-18T17:30:00Z' })
+    const rouverte = () => ({ ...arret('exemple'), installation: 12, retour_depot_le: '2026-12-18T17:30:00Z', journee_terminee_le: '2026-12-18T17:30:00Z' })
     const mot = (id, created_at, body) => ({ id, kind: 'note', body, user_nom: 'Hamza Alami', created_at })
     it('le dernier mot du jour s’affiche ; ni celui de la veille, ni une note ordinaire', async () => {
       installationsApi.getHistoriqueMuet.mockResolvedValueOnce({ data: [
@@ -616,6 +635,20 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(await screen.findByText(/n’a pas pu être relu/)).toBeInTheDocument()
       expect(screen.queryByText(/Aucun mot laissé/)).not.toBeInTheDocument()
     })
+    it('réseau muet : le mot déjà relu ici reste affiché, sans attendre ; la réponse tardive le remplace', async () => {
+      const ouvrir = () => render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
+      const lignes = (texte) => ({ data: [mot(3, '2026-12-18T17:29:00Z', `Un mot pour demain : ${texte}`)] })
+      installationsApi.getHistoriqueMuet.mockResolvedValueOnce(lignes('Rangée nord.'))
+      const vue = ouvrir()
+      await screen.findByText('Mot laissé pour demain : « Rangée nord. »')
+      vue.unmount()
+      let repondre
+      installationsApi.getHistoriqueMuet.mockReturnValueOnce(new Promise((ok) => { repondre = ok }))
+      ouvrir()
+      expect(await screen.findByText('Mot laissé pour demain : « Rangée nord. »', {}, { timeout: 3000 })).toBeInTheDocument()
+      await act(async () => { repondre(lignes('Rangée sud.')) })
+      expect(await screen.findByText('Mot laissé pour demain : « Rangée sud. »')).toBeInTheDocument()
+    })
   })
 
   it('fix-tel S2 — « 148 séries relevées · total à renseigner » (total null)', () => {
@@ -623,14 +656,14 @@ describe('FinDeJournee (ACHT1361)', () => {
     const stop = { ...base, series: { ...base.series, total: null } }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
-    expect(auj.textContent).toContain(`${stop.bilan_du_jour.series_total} appareils relevés · total à renseigner`)
+    expect(auj.textContent).toContain(`${stop.bilan_du_jour.series_total} séries relevées · total à renseigner`)
     expect(auj.textContent).not.toMatch(/relevées sur/)
   })
 
   it('le compte rendu part au client en deux gestes (lien public + WhatsApp)', async () => {
     installationsApi.getLienRapportIntervention.mockResolvedValue({ data: { url: 'https://x.ma/intervention-rapport/abc', wa_url: 'https://wa.me/212661000000?text=intervention-rapport' } })
     const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
-    render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+    render(<FinDeJournee stop={duBureau(arret('exemple'))} date={DATE} onRetour={() => {}} />)
     // Action secondaire : proposée une fois la journée terminée.
     expect(screen.queryByRole('button', { name: /Envoyer le compte rendu/ })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
@@ -640,13 +673,37 @@ describe('FinDeJournee (ACHT1361)', () => {
     ouvrir.mockRestore()
   })
 
+  it('client opposé : le motif servi est dit, aucun geste d’envoi', () => {
+    const refuse = reponseContrat('installations', 'ma_tournee_journee', 'exemple_contact_refuse').data
+    const stop = { ...duBureau(arret('exemple')), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00Z' }
+    const { rerender } = render(<FinDeJournee stop={{ ...stop, contact_site: refuse, contact_site_telephone: null }} date={DATE} onRetour={() => {}} />)
+    expect(screen.getByText(`Pas d’envoi au client. ${refuse.motif}.`)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Envoyer le compte rendu/ })).not.toBeInTheDocument()
+    // Sans droit d'envoi, rien n'est proposé : rien n'est à expliquer.
+    rerender(<FinDeJournee stop={{ ...avecEcritures(stop, { lien_rapport: false }), contact_site: refuse }} date={DATE} onRetour={() => {}} />)
+    expect(screen.queryByText(/Pas d’envoi au client/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['numéro reconnu par le serveur', { wa_url: 'https://wa.me/212661000000?text=x', motif: null }, 'Au client, par WhatsApp. Rien ne part sans vous.', true],
+    ['aucun numéro', { wa_url: null, motif: 'Aucun numéro de contact sur la fiche' }, 'Aucun numéro de contact sur la fiche. Copiez le lien pour le lui transmettre.', false],
+  ])('aperçu du compte rendu, %s : la phrase vient de la réponse du serveur, jamais « choisissez le contact »', async (_cas, rep, phrase, ouvrable) => {
+    installationsApi.getLienRapportIntervention.mockResolvedValue({ data: { url: 'https://x.ma/intervention-rapport/abc', ...rep } })
+    const stop = { ...duBureau(arret('exemple')), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00Z' }
+    render(<FinDeJournee stop={{ ...stop, contact_site_telephone: ouvrable ? null : '0661000000' }} date={DATE} onRetour={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: /Envoyer le compte rendu/ }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent(phrase)
+    expect(document.body).not.toHaveTextContent(/Choisissez le contact/)
+    expect(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }).disabled).toBe(!ouvrable)
+  })
+
   it.each([
     ['lien absent', { data: {} }, /Le lien du compte rendu n’est pas disponible/],
     ['403', { reject: { response: { status: 403, data: { detail: 'Forbidden' } } } }, /Vous n’avez pas le droit d’envoyer ce compte rendu/],
   ])('fix-tel S2 — compte rendu %s : message clair, jamais « undefined »', async (_cas, rep, attendu) => {
     if (rep.reject) installationsApi.getLienRapportIntervention.mockRejectedValue(rep.reject)
     else installationsApi.getLienRapportIntervention.mockResolvedValue(rep)
-    const stop = { ...arret('exemple'), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00Z' }
+    const stop = { ...duBureau(arret('exemple')), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00Z' }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     await userEvent.click(screen.getByRole('button', { name: /Envoyer le compte rendu/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent(attendu)
@@ -717,6 +774,13 @@ describe('Fin de journée — terminer, rouvrir et recharger, file qui se vide',
       expect(journeeTermineeIci(stop)).toBeNull()
     })
 
+    it('retour refusé sur un champ : la phrase du serveur, sans le nom technique', async () => {
+      withOfflineFallback.mockRejectedValue({ response: { status: 400, data: { retour_depot_le: ['L’heure est dans le futur.'] } } })
+      ouvrir(arret())
+      await terminer()
+      expect(await screen.findByText('Retour au dépôt non enregistré : L’heure est dans le futur.')).toBeInTheDocument()
+    })
+
     it('confirmation annulée : ni mot, ni retour ; le texte dit ce qui se passe', async () => {
       confirmer.mockResolvedValue(false)
       ouvrir(arret())
@@ -781,6 +845,24 @@ describe('Fin de journée — terminer, rouvrir et recharger, file qui se vide',
       expect(journeeTermineeIci(stop)).toMatchObject({ mot: 'Manque un connecteur.' })
     })
 
+    it('un mot envoyé d’ici remplace la copie du mot relu avant lui : rouverte sans réseau, c’est lui qui s’affiche', async () => {
+      const stop = arret()
+      await readCache.put('mot-demain', 'chantier-12', [{ id: 1, body: 'Un mot pour demain : Ancien mot.', created_at: `${DATE}T08:00:00Z` }])
+      installationsApi.noterMuet.mockResolvedValue({ data: {} })
+      withOfflineFallback.mockImplementation(enFile(stop))
+      const premier = ouvrir(stop)
+      await userEvent.type(champ(), 'Mot récent.')
+      await terminer()
+      await waitFor(async () => expect((await readCache.get('mot-demain', 'chantier-12')).data).toEqual([]))
+      premier.unmount()
+      installationsApi.getHistoriqueMuet.mockRejectedValueOnce(new Error('réseau'))
+      ouvrir(stop)
+      expect(await screen.findByText('Mot laissé pour demain : « Mot récent. »')).toBeInTheDocument()
+      await waitFor(() => expect(installationsApi.getHistoriqueMuet).toHaveBeenCalled())
+      await act(async () => {})
+      expect(screen.queryByText(/Ancien mot/)).not.toBeInTheDocument()
+    })
+
     it('l’ordre des photos choisies survit au rechargement, sans rappeler une photo retirée du choix', async () => {
       const lot = (choisies) => ({ data: {
         max: 3, peut_choisir: true,
@@ -819,6 +901,14 @@ describe('Fin de journée — terminer, rouvrir et recharger, file qui se vide',
       ouvrir({ ...stop, bilan_du_jour: { ...stop.bilan_du_jour, chantier_nettoye: false } }, { onTerminee })
       fireEvent.change(screen.getByLabelText('Photo du chantier nettoyé'), { target: { files: [new File(['x'], 'p.jpg')] } })
       await waitFor(() => expect(onTerminee).toHaveBeenCalledWith(null))
+    })
+
+    it('journée terminée sans la photo du nettoyage : elle se prend encore, le serveur l’accepte et la compte', async () => {
+      const stop = arret({ statut: 'terminee', retour_depot_le: '2026-03-10T13:30:00Z' })
+      ouvrir({ ...stop, bilan_du_jour: { ...stop.bilan_du_jour, chantier_nettoye: false } })
+      expect(screen.getByRole('button', { name: 'prendre la photo' })).toBeEnabled()
+      fireEvent.change(screen.getByLabelText('Photo du chantier nettoyé'), { target: { files: [new File(['x'], 'p.jpg')] } })
+      expect(await screen.findByText('Chantier nettoyé, photo prise')).toBeInTheDocument()
     })
 
     it.each([
@@ -1020,7 +1110,8 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       await userEvent.type(champ(), 'Voir le coffret.')
       expect(bandeau()).toHaveTextContent('Le mot pour demain partira avec « Terminer la journée ».')
       expect(bandeau()).toHaveAttribute('data-etat', 'attente')
-      expect(pied()).toHaveTextContent('Le client verra les photos relues par le bureau. Le mot part aussi.')
+      expect(pied()).toHaveTextContent('Le client verra les photos relues par le bureau.')
+      expect(pied()).not.toHaveTextContent('Le mot part aussi')
     })
 
     it('journée finie, mot non parti : « n’est pas encore envoyé »', async () => {
@@ -1068,10 +1159,32 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       expect(Number(haut)).toBeGreaterThanOrEqual(10 + 56) // marge du cadre + en-tête
     })
 
-    it('« Au total » : une seule phrase, « appareils », sans le relevé du jour', () => {
+    it('« Au total » : une seule phrase, « séries », sans le relevé du jour', () => {
       ouvrir(arret({ bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: 97, series_jour: 98, series_total: 98 }, series: { total: 222, faits: 98, jour: 98 } }))
       const ligne = screen.getByText(/^Au total/).closest('li')
-      expect(ligne.textContent).toBe('Au total : 98 sur 222 appareils relevés')
+      expect(ligne.textContent).toBe('Au total : 98 séries relevées sur 222')
+    })
+
+    it.each([
+      [11, 11, 11, "Check-list du jour : 11 sur 11"],
+      [8, 11, 3, "Check-list : 8 sur 11, dont 3 aujourd'hui"],
+      [8, 11, 1, "Check-list : 8 sur 11, dont 1 aujourd'hui"],
+      [8, 11, 0, "Check-list : 8 sur 11, rien aujourd'hui"],
+      [0, 11, 0, "Check-list : 0 sur 11"],
+    ])('check-list %i sur %i, %i du jour : le même nombre ne se dit pas deux fois', (faits, total, jour, attendu) => {
+      ouvrir(arret({ checklist: { ...base.checklist, faits, total }, bilan_du_jour: { ...base.bilan_du_jour, checklist_jour: { faits: jour, total } } }))
+      expect(screen.getByText(/^Check-list/).closest('li').textContent).toBe(attendu)
+    })
+
+    it.each([
+      [0, '0 panneau posé', '0 photo', 'Au total : 0 série relevée sur 216'],
+      [1, '1 panneau posé', '1 photo', 'Au total : 1 série relevée sur 216'],
+      [2, '2 panneaux posés', '2 photos', 'Au total : 2 séries relevées sur 216'],
+    ])('%i : le libellé s’accorde au nombre', (n, panneaux, photos, total) => {
+      ouvrir(arret({ bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: n, photos: n, series_total: n }, series: { ...base.series, total: 216 } }))
+      const chiffres = [...document.querySelectorAll('.ch-fin__chiffre')].map((c) => [...c.children].map((e) => e.textContent).join(' '))
+      expect(chiffres.slice(0, 2)).toEqual([panneaux, photos])
+      expect(screen.getByText(/^Au total/).closest('li').textContent).toBe(total)
     })
 
     it('noms de photo courts : un ou deux mots, sans coupe, le nom complet dit', async () => {
@@ -1097,10 +1210,32 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       expect(css).toContain(".ch-fin__dictee-libelle[data-ecoute='oui'] { display: none; }")
     })
 
+    it('photo du nettoyage pas prise : la ligne garde 26 px au toucher, l’appui de 44 px déborde sans la grandir', () => {
+      const css = readFileSync('src/styles/chantiers/69-fin-de-journee.css', 'utf8')
+      const regle = (nom) => css.split(`.chantiers-v2 ${nom} {`)[1].split('}')[0]
+      expect(regle('.ch-fin__photo-nettoye')).toMatch(/[^-]height: 20px; min-height: 0;/) // l'ERP pose 44 px sur tout bouton au toucher
+      expect(regle('.ch-fin__photo-nettoye::before')).toContain('inset: -12px -4px')
+      expect(regle('.ch-fin__ligne')).toContain('min-height: 26px')
+    })
+
+    it('le bandeau d’envoi ne recouvre jamais une carte : le corps défile entre l’en-tête et lui', () => {
+      const css = readFileSync('src/styles/chantiers/69-fin-de-journee.css', 'utf8')
+      expect(css).toMatch(/\.chantiers-v2\.ch-fin \{[^}]*[^-]height: 100dvh;/)
+      expect(css).not.toContain('sticky') // un bas collé passerait sur les cartes d'un écran très court
+      expect(css).toMatch(/\.ch-fin__corps \{[^}]*flex: 1 1 0; min-height: 120px; overflow-y: auto;/)
+      ouvrir()
+      const corps = document.querySelector('.ch-fin__corps')
+      expect(corps).toContainElement(screen.getByRole('region', { name: 'Un mot pour demain' }))
+      expect(corps).not.toContainElement(document.querySelector('.ch-fin__etat'))
+    })
+
     it('la feuille : titre à x 70, corps à y 78, phrase du pied centrée sur 36 px', () => {
       const css = readFileSync('src/styles/chantiers/69-fin-de-journee.css', 'utf8')
       expect(css).toMatch(/\.ch-fin__entete \{\s*display: flex; align-items: center; gap: 6px/)
-      expect(css).toMatch(/\.ch-fin__corps \{[^}]*padding: 4px 4px 0;/)
+      expect(css).toMatch(/\.ch-fin__corps \{[^}]*margin: 0 -12px; padding: 4px 16px 0;/)
+      // Les trois chiffres : 30 px de nombre et 18 px de libellé, collés, dans un bloc de 50 px.
+      expect(css).toMatch(/\.ch-fin__chiffres \{ display: flex; min-height: 50px; \}/)
+      expect(css).not.toMatch(/\.ch-fin__chiffre \{[^}]*gap/)
       expect(css).toMatch(/\.ch-fin__aide \{\s*display: flex; align-items: center; justify-content: center; min-height: 36px;/)
     })
   })
@@ -1129,6 +1264,85 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       file.photos = [garde(stop, 'Chantier archivé.')]
       ouvrir(stop)
       expect(await screen.findByText(/Mot refusé par le serveur \(Chantier archivé\)\. Il reste sur le téléphone\./)).toBeInTheDocument()
+    })
+  })
+
+  describe('mot pour demain que le serveur refusera à ce compte', () => {
+    const carte = () => screen.queryByRole('region', { name: 'Un mot pour demain' })
+    const saisie = () => screen.queryByLabelText("Note pour l'équipe de demain")
+    it.each([
+      ['accepté', { chantier_noter: true }, {}, true],
+      ['clé non servie', undefined, {}, true],
+      ['refusé', { chantier_noter: false }, {}, false],
+      ['refusé au chantier, arrêt sans chantier', { chantier_noter: false, noter: true }, { installation: null }, true],
+      ['refusé à l’intervention, arrêt sans chantier', { noter: false }, { installation: null }, false],
+    ])('%s : le champ et la carte', (_nom, ecritures, extra, ouvert) => {
+      ouvrir(arret({ ...extra, ecritures }))
+      expect(!!saisie()).toBe(ouvert)
+      expect(!!carte()).toBe(ouvert)
+      expect(!!screen.queryByText(/et le mot pour demain\./)).toBe(ouvert)
+    })
+
+    it('un ancien brouillon n’est ni envoyé ni annoncé, et reste sur le téléphone', async () => {
+      const stop = arret({ ecritures: { chantier_noter: false } })
+      const garde = JSON.stringify({ jour: JOUR, texte: 'Rangée nord', essai: null })
+      localStorage.setItem(`taqinor.fin-mot.${stop.id}`, garde)
+      ouvrir(stop)
+      expect(screen.queryByText(/Le mot pour demain partira/)).toBeNull()
+      await appuyer(/Terminer la journée/)
+      await waitFor(() => expect(installationsApi.retourDepotMuet).toHaveBeenCalledTimes(1))
+      expect(confirmer.mock.calls[0][0].description).not.toMatch(/mot pour demain/)
+      expect(installationsApi.noterMuet).not.toHaveBeenCalled()
+      expect(screen.queryByRole('button', { name: 'Envoyer le mot' })).toBeNull()
+      expect(localStorage.getItem(`taqinor.fin-mot.${stop.id}`)).toBe(garde)
+    })
+
+    it('un mot déjà laissé reste lu, sans champ', async () => {
+      const stop = arret({ ecritures: { chantier_noter: false } })
+      file.photos = [{ client_op_id: 'm1', op_type: 'intervention.mot_demain',
+        meta: { intervention: stop.id, chantier: 12, corps: 'Un mot pour demain : Rangée nord' } }]
+      ouvrir(stop)
+      expect(await screen.findByText(/Rangée nord/)).toBeInTheDocument()
+      expect(saisie()).toBeNull()
+    })
+  })
+
+  describe('fin de journée que le serveur refusera à ce compte', () => {
+    const bouton = (name) => screen.queryByRole('button', { name })
+    it.each([
+      ['accepté', { retour: true }, true],
+      ['clé non servie', undefined, true],
+      ['refusé', { retour: false }, false],
+    ])('retour %s : « Terminer la journée » et sa phrase', (_nom, ecritures, ouvert) => {
+      ouvrir(arret({ ecritures }))
+      expect(!!bouton(/Terminer la journée/)).toBe(ouvert)
+      expect(!!screen.queryByText(/Enregistre votre retour au dépôt/)).toBe(ouvert)
+    })
+
+    it('retour refusé, mot accepté : le mot part par son propre bouton', async () => {
+      ouvrir(arret({ ecritures: { retour: false, chantier_noter: true } }))
+      await userEvent.type(champ(), 'Rangée nord')
+      expect(screen.queryByText(/partira avec « Terminer la journée »/)).toBeNull()
+      await appuyer('Envoyer le mot')
+      await waitFor(() => expect(installationsApi.noterMuet).toHaveBeenCalledTimes(1))
+      expect(installationsApi.retourDepotMuet).not.toHaveBeenCalled()
+    })
+
+    it('retour déjà noté puis refusé : la journée finie reste dite', () => {
+      ouvrir(arret({ statut: 'terminee', retour_depot_le: `${JOUR}T17:30:00Z`, ecritures: { retour: false } }))
+      expect(bouton(/Journée terminée/)).toBeDisabled()
+      expect(screen.getByText(/Retour au dépôt enregistré à/)).toBeInTheDocument()
+    })
+
+    it.each([
+      ['accepté', { statut: true }, true],
+      ['clé non servie', undefined, true],
+      ['refusé', { statut: false }, false],
+    ])('statut %s : « Terminer l’intervention »', (_nom, ecritures, ouvert) => {
+      ouvrir(arret({ jour_chantier: { n: 4, total: 4 }, retour_depot_le: `${JOUR}T17:30:00Z`, journee_terminee_le: `${JOUR}T17:30:00Z`, ecritures }))
+      expect(screen.getByRole('alert')).toHaveTextContent('L’intervention n’est pas passée à « Terminée »')
+      expect(!!bouton('Terminer l’intervention')).toBe(ouvert)
+      expect(!!screen.queryByText(/le statut part quand le serveur/)).toBe(ouvert)
     })
   })
 
@@ -1225,6 +1439,18 @@ describe('Journée finie ou non — la même réponse sur chaque écran', () => 
     it('statut absent ou inconnu : jamais « finie » (les gestes de travail restent)', () => {
       expect(etatJournee({ jour_chantier: { n: 2, total: 4 } })).toBeNull()
       expect(etatJournee({ statut: 'inconnu' })).toBeNull()
+    })
+    it('état servi par arrêt : il décide seul, quelles que soient les heures notées', () => {
+      const servi = { id: 4, statut: 'sur_site', depart_depot_le: '2026-12-18T07:30:00Z', arrivee_site_le: '2026-12-18T08:12:00Z', jour_chantier: { n: 2, total: 4 } }
+      const fin = '2026-12-18T02:37:00Z'
+      const finie = { ...servi, retour_depot_le: fin, journee_terminee_le: fin }
+      expect(etatJournee(finie)).toBe('finie')
+      expect(finDeJourneeLe(finie)).toBe(fin)
+      expect(etatJournee({ ...finie, jour_chantier: { n: 4, total: 4 } })).toBe('retour')
+      // Reportée après un retour de la veille : le serveur la dit ouverte.
+      const reprise = { ...servi, retour_depot_le: '2026-12-17T17:00:00Z', journee_terminee_le: null }
+      expect(etatJournee(reprise)).toBeNull()
+      expect(finDeJourneeLe(reprise)).toBeNull()
     })
     it('reparti du dépôt après le retour : la journée a repris', () => {
       expect(etatJournee({ statut: 'en_route', retour_depot_le: RETOUR, depart_depot_le: '2026-12-19T07:30:00', jour_chantier: { n: 2, total: 4 } })).toBeNull()

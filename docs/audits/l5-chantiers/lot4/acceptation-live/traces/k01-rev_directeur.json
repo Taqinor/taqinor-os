@@ -1,0 +1,52 @@
+{
+ "etape": "k01",
+ "taches": [
+  "ACTR11",
+  "ACTR12"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T16:53:46.761Z",
+ "gestes": [
+  {
+   "quoi": "ACTR11 : rien de payé, pose à venir — état de chaque tranche",
+   "attendu": "/Acompte.{0,120}À régler/i ; /(Matériel|Livraison).{0,120}À régler/i ; /Solde.{0,120}À venir/i",
+   "lu": {
+    "trouve": [
+     "…ET — document non émis 1 À LA SIGNATURE Acompte 16 200,00 DH · 30 % À régler 2 À LA LIVRAISON CHEZ VOUS Livraison du matériel 32 400,00 DH · 60 % À régler 3 À LA RÉCEPTION DES TRAVAUX Solde 5 400,00 D…",
+     "…pte 16 200,00 DH · 30 % À régler 2 À LA LIVRAISON CHEZ VOUS Livraison du matériel 32 400,00 DH · 60 % À régler 3 À LA RÉCEPTION DES TRAVAUX Solde 5 400,00 DH · 10 % À venir Le Client a vérifié, en pré…",
+     "…% À régler 3 À LA RÉCEPTION DES TRAVAUX Solde 5 400,00 DH · 10 % À venir Le Client a vérifié, en présence de TAQINOR Démo, le matériel listé ci-dessus. Ce qui est coché est constaté ; toute anomalie v…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR12 : tranche de 48 600 convenus, facturée 32 400 et payée",
+   "attendu": "/32 ?400,00 DH.{0,60}Réglé/i ; /Solde.{0,120}24 ?300,00 DH/i ; SANS /48 ?600,00 DH.{0,60}Réglé/i",
+   "lu": {
+    "trouve": [
+     "…VRAISON CHEZ VOUS Livraison du matériel 32 400,00 DH · 40 % Réglé le 16 décembre 2026 3 À LA RÉCEPTION DES TRAVAUX Solde 24 300,00 DH · 30 % À venir Le Client a vérifié, en présence de TAQINOR Démo, l…",
+     "…embre 2026 3 À LA RÉCEPTION DES TRAVAUX Solde 24 300,00 DH · 30 % À venir Le Client a vérifié, en présence de TAQINOR Démo, le matériel listé ci-dessus. Ce qui est coché est constaté ; toute anomalie …"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true,
+   "note": "attendu après la tête finale"
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k01-01-dossier-L5-02.png",
+  "k01-02-apercu-livraison-L5-02.png",
+  "k01-livraison-L5-02.pdf",
+  "k01-livraison-L5-02-p1.png",
+  "k01-05-apercu-livraison-L5-07.png",
+  "k01-livraison-L5-07.pdf",
+  "k01-livraison-L5-07-p1.png"
+ ],
+ "verdict": "PASS"
+}

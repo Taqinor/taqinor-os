@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TYPE_LABELS, typeLabel, sortDocsDesc } from './archiveDocs.js'
+import { TYPE_LABELS, typeLabel, sortDocsDesc, dateLue } from './archiveDocs.js'
 
 // N32 — l'archive doit afficher des libellés FR pour chaque type de document
 // (devis, facture, avoir, BC + post-vente) et trier du plus récent au plus
@@ -36,6 +36,12 @@ test('sortDocsDesc orders newest first, null dates last', () => {
     { type: 'c', date: '2026-06-01' },
   ])
   assert.deepEqual(out.map(d => d.type), ['c', 'a', 'b'])
+})
+
+test('la date se lit au format de l’application, jamais en ISO', () => {
+  assert.equal(dateLue('2026-12-24T09:15:00+00:00'), '24/12/2026')
+  assert.equal(dateLue('2026-12-24'), '24/12/2026')
+  assert.equal(dateLue(null), '—')
 })
 
 test('sortDocsDesc does not mutate the input array', () => {

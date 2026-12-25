@@ -1,0 +1,29 @@
+{
+ "etape": "c18",
+ "taches": [
+  "ACHT1924",
+  "ACHT1961",
+  "ACHT1978",
+  "ACHT1981"
+ ],
+ "sha_servi": "ac6e6096bd",
+ "date": "2026-12-25T18:07:49.809Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_responsable",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "(b) page de suivi : la pose est datée du jour",
+   "attendu": "Pose, vendredi 25 décembre",
+   "lu": "{\"pose\":[\"Pose planifiée\",\"Pose\",\"Vous êtes ici\",\"Mise en service\"],\"news\":\"\"}",
+   "ok": false
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c18-….png"
+ ],
+ "notes": [],
+ "verdict": "FAIL"
+}

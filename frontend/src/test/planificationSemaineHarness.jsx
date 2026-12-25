@@ -9,7 +9,7 @@ import process from 'node:process'
    doublures réseau, le montage de l'écran, l'état d'avant chaque test (`preparer()`) et
    les semaines servies que plusieurs suites réutilisent. Toute la logique réseau est mockée. */
 
-const api = await vi.hoisted(async () => (await import('./planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation', 'getLienWhatsappChantier', 'saisirIndisponibiliteEquipe', 'retirerIndisponibilitesEquipe', 'getConfirmationsDatePose', 'getIntervention', 'getInterventions', 'getEquipesTerrain', 'retirerDatePose', 'lirePositionSansAvis', 'enregistrerPosition']))
+const api = await vi.hoisted(async () => (await import('./planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'deplacerPose', 'getInstallation', 'getLienWhatsappChantier', 'saisirIndisponibiliteEquipe', 'retirerIndisponibilitesEquipe', 'getConfirmationsDatePose', 'getIntervention', 'getInterventions', 'getEquipesTerrain', 'retirerDatePose', 'lirePositionSansAvis', 'enregistrerPosition']))
 const crm = vi.hoisted(() => ({ getAssignableUsers: vi.fn() }))
 
 vi.mock('../api/installationsApi', () => ({ default: api }))
@@ -91,7 +91,7 @@ export const avantLot3 = () => {
   delete d.peut_saisir_indisponibilite
   delete d.legende
   for (const ch of d.charge) for (const cle of ['nb_chantiers', 'premier_jour', 'dernier_jour', 'jours_indisponibles', 'raisons_indisponibles']) delete ch[cle]
-  for (const c of d.equipes.flatMap((e) => e.jours.flatMap((x) => x.cartes))) { for (const cle of ['latitude', 'longitude', 'confirmation_client', 'nb_panneaux', 'materiel_manques', 'retard_jours']) delete c[cle] }
+  for (const c of d.equipes.flatMap((e) => e.jours.flatMap((x) => x.cartes))) { for (const cle of ['latitude', 'longitude', 'confirmation_client', 'nb_panneaux', 'materiel_manques', 'materiel_en_route', 'retard_jours']) delete c[cle] }
   return d
 }
 

@@ -170,6 +170,28 @@ describe('InstallationDetail — ACHT1447 : lectures SAV conditionnées au droit
     await waitFor(() => expect(mocks.getContrats).toHaveBeenCalled())
   })
 
+  it('équipements : « Aucun » seulement au compte qui peut les lire, sinon le droit manquant est dit', async () => {
+    const compte = (permissions) => ({ role: 'responsable', role_nom: 'Technicien', permissions })
+    const ouvrir = async () => userEvent.setup().click(await screen.findByRole('tab', { name: /Matériel/ }))
+    const { unmount } = renderInstallationDetail(CHANTIER, compte(['installation_gerer']))
+    await ouvrir()
+    expect(await screen.findByText('Le parc SAV n’est pas ouvert à votre compte.')).toBeInTheDocument()
+    expect(screen.queryByText(/^Parc SAV : aucun équipement/)).toBeNull()
+    unmount()
+    renderInstallationDetail(CHANTIER, compte(['installation_gerer', 'equipement_voir']))
+    await ouvrir()
+    expect(await screen.findByText(/^Parc SAV : aucun équipement/)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['réservé', { nombre: 3, visibles: 0, code: 'droit_manquant', motif: '3 équipements — réservés au SAV' }, 'Équipements : 3 équipements — réservés au SAV.'],
+    ['zéro', { nombre: 0, visibles: 0, code: null, motif: null }, /^Parc SAV : aucun équipement/],
+  ])('`equipements_parc` servi, %s : il passe avant le droit lu par l’écran', async (_cas, equipements_parc, phrase) => {
+    renderInstallationDetail({ ...CHANTIER, equipements_parc }, { role: 'responsable', role_nom: 'Technicien', permissions: ['installation_gerer'] })
+    await userEvent.setup().click(await screen.findByRole('tab', { name: /Matériel/ }))
+    expect(await screen.findByText(phrase)).toBeInTheDocument()
+  })
+
   // P47-05 — « Aucun ticket » ne se dit que si le serveur a compté zéro.
   const AUCUN = 'Aucun ticket SAV sur ce chantier.'
   const ADMIN_VENTES = { role: 'responsable', role_nom: 'Admin Ventes', permissions: ['installation_gerer'] }

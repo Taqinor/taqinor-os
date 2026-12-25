@@ -16,6 +16,7 @@ F5–F8 — services du module d'exécution terrain (interventions).
 
 Tout est company-scopé ; la société est posée côté serveur. Additif.
 """
+import re
 from math import asin, cos, radians, sin, sqrt
 
 from django.utils import timezone
@@ -528,6 +529,21 @@ def intervention_photos(intervention):
             .order_by('-created_at', 'id'))
 
 
+def images_du_chantier(chantier):
+    """Les IMAGES jointes à ce chantier ou à l'une de ses interventions, dans sa
+    société : les seules qu'une réserve peut porter, et que ses routes servent."""
+    from django.contrib.contenttypes.models import ContentType
+    from django.db.models import Q
+    from apps.records.models import Attachment
+    from .models import Installation
+    types = ContentType.objects.get_for_models(Installation, Intervention)
+    return Attachment.objects.filter(
+        Q(content_type=types[Installation], object_id=chantier.pk)
+        | Q(content_type=types[Intervention],
+            object_id__in=chantier.interventions.values('pk')),
+        company_id=chantier.company_id, mime__startswith='image/')
+
+
 #: Attribut où `precharger_photos` dépose les pièces jointes d'une intervention.
 PHOTOS_PRECHARGEES_ATTR = '_photos_precharges'
 
@@ -574,17 +590,27 @@ def precharger_photos(interventions, shotlists=None):
             getattr(interv, PHOTOS_PRECHARGEES_ATTR).append(att)
 
 
+def est_un_son(att):
+    """La pièce jointe est un enregistrement (mémo vocal), pas une photo."""
+    return (att.mime or '').lower().startswith('audio/')
+
+
 def photos_by_slot(intervention):
     """Map {slot_cle: [attachment, ...]} pour l'intervention (le créneau est
     porté par le `filename` préfixé `slot:<cle>|`, voir la vue photos).
 
     APRF37 — lit la liste déposée par `precharger_photos` quand elle existe
-    (aucune requête) ; sinon la requête unitaire d'origine, inchangée."""
+    (aucune requête) ; sinon la requête unitaire d'origine, inchangée.
+
+    P410-03 — le son d'un mémo vocal n'est jamais une photo : ni dans la
+    galerie, ni pour un créneau obligatoire. Il se lit par ``memos/``."""
     precharges = getattr(intervention, PHOTOS_PRECHARGEES_ATTR, None)
     photos = (precharges if precharges is not None
               else intervention_photos(intervention))
     out = {}
     for att in photos:
+        if est_un_son(att):
+            continue
         cle = _slot_of_attachment(att)
         out.setdefault(cle, []).append(att)
     return out
@@ -610,6 +636,22 @@ def encode_slot_filename(slot_cle, filename):
     return f'{_SLOT_PREFIX}{slot_cle}{_SLOT_SEP}{filename}'
 
 
+def libelle_creneau(cle, company=None):
+    """Le nom d'un créneau de photo en clair, jamais sa clé : celui de la
+    société si elle est donnée, sinon celui du standard, sinon les mots de la clé."""
+    slot = (ShotListSlot.objects.filter(company=company, cle=cle).first()
+            if company is not None and cle else None)
+    connus = {CRENEAU_CHANTIER_NETTOYE: 'Chantier nettoyé', **{c: nom for c, nom, *_ in DEFAULT_SHOTLIST}}
+    return (slot and slot.libelle) or connus.get(cle) or (cle or '').replace('_', ' ')
+
+
+def creneau_en_clair(corps):
+    """Une ligne d'historique déjà écrite avec la clé du créneau (« Photo
+    ajoutée — chantier_nettoye. ») se lit avec son nom ; aucune requête."""
+    return re.sub(r'^(Photo (?:ajoutée|supprimée) — )(\w+)(?=[ .]|$)',
+                  lambda m: m[1] + libelle_creneau(m[2]), corps or '')
+
+
 def _slot_of_attachment(att):
     name = att.filename or ''
     if name.startswith(_SLOT_PREFIX) and _SLOT_SEP in name:
@@ -618,8 +660,10 @@ def _slot_of_attachment(att):
 
 
 def display_filename(att):
-    """Nom de fichier sans le préfixe technique de créneau."""
-    name = att.filename or ''
+    """Nom de fichier sans le préfixe technique de créneau, ni le montant qu'un
+    lecteur sans le droit des prix ne lit pas (``records.selectors.nom_lu``)."""
+    from apps.records.selectors import nom_lu
+    name = nom_lu(att)
     if name.startswith(_SLOT_PREFIX) and _SLOT_SEP in name:
         return name.split(_SLOT_SEP, 1)[1]
     return name

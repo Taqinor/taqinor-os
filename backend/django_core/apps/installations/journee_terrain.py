@@ -53,7 +53,9 @@ def _checklists(company, installation_ids):
 
 
 def _photos(company, interventions):
-    """``({iv: nb de photos}, {iv: {créneaux couverts}})`` — une requête."""
+    """``({iv: nb de photos}, {iv: {créneaux couverts}})`` — une requête. Une
+    photo est une IMAGE (règle de ``photos_client._images``) : le son d'un
+    mémo, joint à la même intervention, n'en est pas une (RF2-3)."""
     from django.contrib.contenttypes.models import ContentType
     from apps.records.models import Attachment
     from .field_services import _slot_of_attachment
@@ -63,44 +65,44 @@ def _photos(company, interventions):
     for att in (Attachment.objects
                 .filter(company=company, content_type=ct,
                         object_id__in=[i.pk for i in interventions])
-                .only('object_id', 'filename')):
-        nb[att.object_id] += 1
+                .only('object_id', 'filename', 'mime')):
+        if (att.mime or '').startswith('image/'):
+            nb[att.object_id] += 1
         creneaux[att.object_id].add(_slot_of_attachment(att))
     return nb, creneaux
 
 
 def _series(company, interventions):
-    """``({iv: séries du jour}, {installation: séries distinctes},
-    {iv: panneaux distincts})`` — une requête. Numéros vides ignorés ;
-    doublons (casse ignorée) comptés une fois. Un panneau = une série dont le
-    produit est rangé dans une catégorie de type « panneau » (ACHT1517)."""
+    """``({iv: séries du jour}, {installation: (relevées, attendues | None)},
+    {iv: panneaux distincts})``. Le compte du chantier est celui de la fiche et
+    de la capture (``selectors_lot.series_des_chantiers``) ; sans nomenclature,
+    il n'y a rien d'attendu : les numéros distincts relevés. Numéros vides
+    ignorés, doublons (casse ignorée) comptés une fois. Un panneau = une série
+    dont le produit est rangé dans une catégorie de type « panneau »
+    (ACHT1517). Une requête par source, quel que soit le nombre d'arrêts."""
     from .models import ComponentSerial
-    jour, distincts, panneaux = defaultdict(int), defaultdict(set), defaultdict(set)
+    from .selectors_lot import CHAMPS_RELEVE, series_des_chantiers
+    jour, panneaux = defaultdict(int), defaultdict(set)
+    distincts, releves = defaultdict(set), defaultdict(list)
     ids = {i.pk for i in interventions}
-    chantiers = {i.installation_id for i in interventions}
-    for iv_id, inst_id, numero, type_equipement in (
-            ComponentSerial.objects
-            .filter(company=company, intervention__installation_id__in=chantiers)
-            .exclude(numero_serie='')
-            .values_list('intervention_id', 'intervention__installation_id',
-                         'numero_serie', 'produit__categorie__type_equipement')):
-        numero = (numero or '').strip().upper()
+    chantiers = {i.installation_id: i.installation for i in interventions}
+    for s in (ComponentSerial.objects
+              .filter(company=company, intervention__installation_id__in=chantiers)
+              .exclude(numero_serie='').order_by('id')
+              .values(*CHAMPS_RELEVE, 'intervention__installation_id',
+                      'produit__categorie__type_equipement')):
+        numero, iv_id = (s['numero_serie'] or '').strip().upper(), s['intervention_id']
         if not numero:
             continue
-        distincts[inst_id].add(numero)
+        distincts[s['intervention__installation_id']].add(numero)
+        releves[s['intervention__installation_id']].append(s)
         if iv_id in ids:
             jour[iv_id] += 1
-            if type_equipement == TYPE_PANNEAU:
+            if s['produit__categorie__type_equipement'] == TYPE_PANNEAU:
                 panneaux[iv_id].add(numero)
-    return jour, distincts, panneaux
-
-
-def _attendus(company, interventions):
-    """``{installation_id: séries attendues | None}`` (ACHT1414) — la règle de
-    ``selectors.serials_attendus_intervention`` lue en lot, pas par arrêt."""
-    from .selectors_lot import nb_series_attendues_chantiers
-    chantiers = {i.installation_id: i.installation for i in interventions}
-    return nb_series_attendues_chantiers(company, list(chantiers.values()))
+    comptes = series_des_chantiers(company, list(chantiers.values()), releves)
+    return jour, {pk: (c['releves'], c['attendues']) if c else (len(distincts[pk]), None)
+                  for pk, c in comptes.items()}, panneaux
 
 
 #: Fuseau de la société (nom IANA) : l'écran affiche les heures servies (des
@@ -113,8 +115,22 @@ def terminee_le(company, user, jour):
     ce technicien a terminé sa journée (``None`` : pas terminée). Tout
     appareil du technicien le lit à l'ouverture : le suivi GPS est arrêté."""
     from .gps_tracking_service import journee_terminee_le
-    fin = journee_terminee_le(company, user, jour=jour)
-    return timezone.localtime(fin).isoformat() if fin else None
+    return _instant_servi(journee_terminee_le(company, user, jour=jour))
+
+
+def _instant_servi(instant):
+    return timezone.localtime(instant).isoformat() if instant else None
+
+
+def _fins(company, interventions, user):
+    """Par arrêt, l'état SERVI que l'écran lit sans rien recalculer :
+    ``journee_terminee_le`` = la journée de CET arrêt est finie (finir l'un ne
+    ferme pas l'autre) ; ``suivi_arrete_le`` = après cet instant, une position
+    de ce compte sur cet arrêt est refusée (409). Une requête pour tous."""
+    from .gps_tracking_service import fin_de_l_arret, fins_du_suivi
+    suivis = fins_du_suivi(company, user, interventions)
+    return {i.pk: {'journee_terminee_le': _instant_servi(fin_de_l_arret(i)),
+                   'suivi_arrete_le': _instant_servi(suivis[i.pk])} for i in interventions}
 
 
 def _duree_sur_site(iv, maintenant=None):
@@ -191,11 +207,39 @@ def masquer_contact_refuse(data, intervention, contexte):
         data['contact_site_nom'] = None
 
 
+def demandes_du_compte(company, user, installation_ids):
+    """``{installation_id: {designation, quantite, autres}}`` : la demande de
+    matériel que CE compte a envoyée pour le chantier et qui attend encore une
+    décision. ``autres`` = ses autres articles en attente. Une requête, aucun
+    prix ; une demande approuvée, refusée ou archivée n'y est plus."""
+    from .models import DemandeAchat
+    lues = {}
+    for iid, libre, produit, quantite in (
+            DemandeAchat.objects.filter(
+                company=company, created_by=user, archivee=False,
+                chantier_id__in=[i for i in installation_ids if i],
+                statut=DemandeAchat.Statut.SOUMISE, lignes__quantite__gt=0)
+            .order_by('-date_creation', '-pk', 'lignes__pk')
+            .values_list('chantier_id', 'lignes__designation',
+                         'lignes__produit__nom', 'lignes__quantite')):
+        designation = (libre or '').strip() or produit
+        if not designation:
+            continue
+        if iid in lues:
+            lues[iid]['autres'] += 1
+            continue
+        entiere = quantite == int(quantite)
+        lues[iid] = {'designation': designation, 'autres': 0,
+                     'quantite': int(quantite) if entiere else float(quantite)}
+    return lues
+
+
 def calculer_arrets(company, interventions, user=None):
     """``{intervention_id: {photos_demandees, checklist, series, bilan_du_jour,
     contact_site}}`` ; ``user`` : le compte qui lit (coordonnées client)."""
     from .field_services import active_shotlist
     from .droits_intervention import droits_intervention
+    from .ecritures_ouvertes import ecritures_des_interventions
     from .photos_client import compteurs_par_intervention
     if not interventions:
         return {}
@@ -204,10 +248,14 @@ def calculer_arrets(company, interventions, user=None):
         company, {i.installation_id for i in interventions})
     nb_photos, creneaux = _photos(company, interventions)
     series_jour, series_cumul, panneaux = _series(company, interventions)
-    attendus = _attendus(company, interventions)
     # ACHT1903 — photos proposées pour le client : une requête pour tous.
     pour_le_client = compteurs_par_intervention(company, [i.pk for i in interventions])
     droits = droits_intervention(user)
+    # Lue par le seul compte qui ouvre SA journée ; la synthèse appelle sans compte.
+    ecritures = ecritures_des_interventions(interventions, user) if user is not None else {}
+    fins = _fins(company, interventions, user) if user is not None else {}
+    demandes = (demandes_du_compte(company, user, {i.installation_id for i in interventions})
+                if user is not None else {})
     # ACHT1342 / critique C4 : « jour N sur M », la règle unique.
     jours_pose = jours_de_pose_par_chantier(
         company, {i.installation_id for i in interventions})
@@ -215,7 +263,7 @@ def calculer_arrets(company, interventions, user=None):
     for iv in interventions:
         couverts = sum(1 for c in obligatoires if c in creneaux[iv.pk])
         checklist = checklists.get(iv.installation_id)
-        cumul = len(series_cumul[iv.installation_id])
+        cumul, attendues = series_cumul[iv.installation_id]
         # ACHT1416 : points faits CE jour (date de l'arrêt) ; ``None`` sans
         # check-list, 0 réel sinon. La clé ``checklist`` garde son sens.
         du_jour = (None if checklist is None else {
@@ -227,14 +275,17 @@ def calculer_arrets(company, interventions, user=None):
         out[iv.pk] = {
             'jour_chantier': jour_sur_total(iv, jours_pose),
             'contact_site': contact,
+            'demande_materiel': demandes.get(iv.installation_id),
             'photos_client': pour_le_client[iv.pk],
             # ACHT1529 — gestes du bureau : une valeur par compte, aucune requête.
             'peut_valider': droits['peut_valider'], 'peut_annuler': droits['peut_annuler'],
             'peut_redater': droits['peut_redater'],
+            **({'ecritures': ecritures[iv.pk]} if iv.pk in ecritures else {}),
+            **fins.get(iv.pk, {}),
             'photos_demandees': _paire(couverts, len(obligatoires)),
             'checklist': checklist,
             'series': {'jour': series_jour[iv.pk], 'faits': cumul,
-                       'total': attendus.get(iv.installation_id)},
+                       'total': attendues},
             'bilan_du_jour': {
                 # ACHT1517 : panneaux dont le numéro a été saisi sur CET arrêt ;
                 # ``None`` (jamais 0) quand aucun n'est saisi : rien n'est déduit.
@@ -255,9 +306,17 @@ def calculer_arrets(company, interventions, user=None):
     return out
 
 
+def ligne_a_charger(ligne):
+    """ACHT1926 — un article à charger, avec son unité : « 30 m », jamais
+    « 30 ». ``ligne`` = celle de ``materiel_chantiers.listes_preparees``, LA
+    liste de chargement (la même que l'écran Matériel)."""
+    designation, quantite, unite, _produit_id = ligne
+    return {'designation': designation, 'quantite': quantite, 'unite': unite}
+
+
 def demain(company, technicien, jour):
     """Première intervention du lendemain du technicien : chantier et lignes de
-    la préparation pas encore chargées ; ``installations`` = tous ses chantiers
+    la préparation qui restent à charger ; ``installations`` = tous ses chantiers
     du lendemain. ``None`` sans intervention ; ``a_charger``
     ``None`` sans préparation (jamais une liste vide qui dirait « rien »)."""
     from .selectors import interventions_actives
@@ -270,13 +329,13 @@ def demain(company, technicien, jour):
     toutes = list(interventions_de_la_personne(
         interventions_actives(company, lendemain, lendemain).prefetch_related(None),
         technicien)
-                  .select_related('installation', 'installation__client')
-                  .prefetch_related('preparation__materiel')
+                  .select_related('installation', 'installation__client', 'installation__devis')
                   .order_by('id'))
     if not toutes:
         return None
     iv = toutes[0]
-    prep = getattr(iv, 'preparation', None)
+    from .materiel_chantiers import listes_preparees
+    preparee = listes_preparees(company, toutes).get(iv.pk)
     client = getattr(iv.installation, 'client', None)
     return {
         'date': str(lendemain),
@@ -294,7 +353,8 @@ def demain(company, technicien, jour):
         # client. Rien à servir, donc ``None`` (jamais une heure par défaut) ;
         # l'écran n'affiche alors pas « Départ du dépôt à ».
         'heure_depart_depot': None,
-        'a_charger': None if prep is None else [
-            {'designation': m.designation, 'quantite': m.quantite_requise}
-            for m in prep.materiel.all() if not m.charge],
+        'a_charger': None if preparee is None else [
+            ligne_a_charger(ligne) for ligne in preparee[0]],
+        # La raison d'une liste vide (``listes_preparees``) ; ``None`` sans préparation.
+        'a_charger_source': None if preparee is None else preparee[1],
     }

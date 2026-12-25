@@ -98,3 +98,23 @@ describe('ClientDetailPanel — VX152 : tables du primitif partagé', () => {
     expect(screen.getByRole('cell', { name: 'CH-001' })).toBeInTheDocument()
   })
 })
+
+describe('ClientDetailPanel — client opposé au contact (D-CHL5-69)', () => {
+  const joignable = { ...client, telephone: '0612345678', whatsapp: '0612345678' }
+  it('« Appeler » et « WhatsApp » désactivés, la raison écrite, aucun lien', () => {
+    renderPanel({ ...joignable, ne_plus_contacter: true })
+    const raison = 'Contact refusé : la personne a demandé à ne plus être contactée.'
+    for (const name of ['Appeler', 'WhatsApp']) {
+      const bouton = screen.getByRole('button', { name })
+      expect(bouton).toBeDisabled()
+      expect(bouton).toHaveAccessibleDescription(raison)
+    }
+    expect(document.querySelector('a[href^="tel:"], a[href*="wa.me"]')).toBeNull()
+  })
+  it('client non opposé : les deux liens restent, sans raison', () => {
+    renderPanel({ ...joignable, ne_plus_contacter: false })
+    expect(document.querySelector('a[href="tel:0612345678"]')).not.toBeNull()
+    expect(document.querySelector('a[href*="wa.me/212612345678"]')).not.toBeNull()
+    expect(screen.queryByText(/Contact refusé/)).toBeNull()
+  })
+})
