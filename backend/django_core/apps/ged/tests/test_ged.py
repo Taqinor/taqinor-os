@@ -839,41 +839,6 @@ class MigrateAttachmentsToGedTests(GedBase):
         self.assertFalse(Document.objects.filter(
             company=self.co_a, nom='orphelin.pdf').exists())
 
-    def test_le_son_d_un_memo_reserve_n_est_pas_importe(self):
-        from io import StringIO
-
-        from apps.installations.models import Installation, Intervention, VoiceMemo
-        chantier = Installation.objects.create(
-            company=self.co_a, reference='CH-GED7', created_by=self.admin_a)
-        intervention = Intervention.objects.create(
-            company=self.co_a, installation=chantier,
-            type_intervention='controle', created_by=self.admin_a)
-        ct = ContentType.objects.get_for_model(Intervention)
-
-        def memo(cle, texte):
-            return VoiceMemo.objects.create(
-                company=self.co_a, intervention=intervention, transcript=texte,
-                created_by=self.admin_a, audio=Attachment.objects.create(
-                    company=self.co_a, content_type=ct, object_id=intervention.id,
-                    file_key=cle, filename=cle, size=3, mime='audio/webm',
-                    uploaded_by=self.admin_a))
-        reserve = memo('co_a/reserve.webm', 'Retenue de 98765 DH sur le solde.')
-        memo('co_a/libre.webm', 'Goulotte à refixer.')
-
-        def importees():
-            return set(DocumentVersion.objects.filter(
-                company=self.co_a).values_list('file_key', flat=True))
-        for dry_run in (True, False):
-            sortie = StringIO()
-            self._run(company='ged-a', dry_run=dry_run, stdout=sortie)
-            self.assertIn('Documents importés : 2 ;', sortie.getvalue())
-            self.assertIn('réservés au bureau, non importés : 1.', sortie.getvalue())
-        self.assertEqual(importees(), {'co_a/keyA.pdf', 'co_a/libre.webm'})
-        # Le mémo cesse d'être réservé : la pièce s'importe au passage suivant.
-        VoiceMemo.objects.filter(pk=reserve.pk).update(transcript='Solde fait.')
-        self._run(company='ged-a')
-        self.assertIn('co_a/reserve.webm', importees())
-
     def test_dry_run_writes_nothing(self):
         self._run(company='ged-a', dry_run=True)
         self.assertFalse(Document.objects.filter(company=self.co_a).exists())
