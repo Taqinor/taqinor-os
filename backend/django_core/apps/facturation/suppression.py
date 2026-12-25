@@ -218,6 +218,7 @@ def blocage(facture, inv):
     """Le refus qu'aucun passe-outre ne lève (``None`` sinon) — dit au
     Directeur AVANT de lui proposer « Passer outre » sur une impasse."""
     from apps.parametres.models import CompanyProfile
+    from apps.ventes.domain.encaissements import phrase_remise
     from core.numbering import est_reference_provisoire
     if facture.dgi_statut != facture.DgiStatut.A_TRANSMETTRE:
         return {'detail': ('Facture transmise à la DGI : elle ne peut pas être '
@@ -228,14 +229,12 @@ def blocage(facture, inv):
         return {'detail': ('Facture immuable (XFAC24) : elle ne peut pas être '
                            'supprimée, corrigez-la par un avoir.')}
     for paiement in inv['paiements'] + inv['avances_nees']:
-        ligne = paiement.lignes_remise_encaissement.select_related(
-            'remise').first()
-        if ligne is not None:
-            remise = ligne.remise.reference or f'#{ligne.remise_id}'
+        remise = _remise_qui_porte(paiement)
+        if remise is not None:
             return {'detail': (
                 f'Le paiement de {_mad(paiement.montant)} du '
-                f'{paiement.date_paiement:%d/%m/%Y} figure sur la remise '
-                f"d'encaissement {remise} : retirez-le d'abord de cette remise.")}
+                f'{paiement.date_paiement:%d/%m/%Y} figure sur '
+                f"{phrase_remise(remise, 'de supprimer la facture')}")}
         moyen = ('lien de paiement en ligne' if paiement.payment_links.exists()
                  else 'débit de mandat'
                  if paiement.tentatives_debit_mandat.exists() else None)
@@ -385,18 +384,17 @@ def _date_fr(jour):
 
 def _remise_qui_porte(paiement):
     ligne = paiement.lignes_remise_encaissement.select_related('remise').first()
-    if ligne is None:
-        return None
-    return ligne.remise.reference or f'#{ligne.remise_id}'
+    return ligne.remise if ligne is not None else None
 
 
 def blocage_paiement(paiement):
     """Ce qui retient la suppression du paiement, pour TOUS (``None`` sinon) :
     une phrase qui dit quoi faire."""
+    from apps.ventes.domain.encaissements import phrase_remise
     remise = _remise_qui_porte(paiement)
     if remise is not None:
-        return (f'Ce paiement figure sur la remise d\'encaissement {remise} : '
-                'retirez-le d\'abord de cette remise.')
+        return ('Ce paiement figure sur '
+                f"{phrase_remise(remise, 'de le supprimer')}")
     note = paiement.note or ''
     if note.startswith(_NOTE_TROP_PERCU):
         return (f'Ce paiement est le trop-perçu né de l\'avoir '
@@ -559,6 +557,7 @@ def trop_percu_de_avoir(avoir):
 def blocage_avoir(avoir, trop_percu, trace):
     """Ce qui retient la suppression de l'avoir, pour TOUS (``None`` sinon)."""
     from apps.stock.selectors import mouvements_par_reference
+    from apps.ventes.domain.encaissements import phrase_remise
     from apps.ventes.models import Facture
     if mouvements_par_reference(avoir.company, avoir.reference).exists():
         # Le journal de stock ne se passe jamais outre : ses mouvements portent
@@ -571,9 +570,8 @@ def blocage_avoir(avoir, trop_percu, trace):
     for ligne in trop_percu:
         remise = _remise_qui_porte(ligne)
         if remise is not None:
-            return (f'Le trop-perçu né de cet avoir figure sur la remise '
-                    f'd\'encaissement {remise} : retirez-le d\'abord de cette '
-                    'remise.')
+            return ('Le trop-perçu né de cet avoir figure sur '
+                    f"{phrase_remise(remise, 'de supprimer cet avoir')}")
         if ligne.affectations.exists():
             return ("L'avance née de cet avoir a été utilisée sur une autre "
                     'facture : défaites cet usage avant de supprimer l\'avoir.')

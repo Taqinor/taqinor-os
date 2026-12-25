@@ -1575,14 +1575,23 @@ def _remise_du_paiement(paiement):
     return ligne.remise if ligne is not None else None
 
 
+def phrase_remise(remise, geste):
+    """La remise nommée et ce qui reste possible avant ``geste`` : seule une
+    remise OUVERTE laisse retirer un paiement (aucune ne se rouvre)."""
+    nom = f"la remise d'encaissement {remise.reference or f'#{remise.pk}'}"
+    if remise.statut == remise.Statut.OUVERTE:
+        return f'{nom} : retirez-le de la remise avant {geste}.'
+    return (f'{nom}, {remise.get_statut_display().lower()}. Si le chèque est '
+            'revenu impayé, rejetez-le ; sinon annulez la facture.')
+
+
 def _refus_si_remis(paiement, geste):
     remise = _remise_du_paiement(paiement)
     if remise is not None:
         raise CorrectionPaiementRefusee(
             'paiement_remis_en_banque',
-            f'Ce paiement est déjà porté par la remise '
-            f'{remise.reference or remise.pk} : retirez-le de la remise '
-            f'avant {geste}.', conflit=True)
+            f'Ce paiement figure sur {phrase_remise(remise, geste)}',
+            conflit=True)
 
 
 def _note_facture(facture, user, field, label, body, ancien='', nouveau=''):
