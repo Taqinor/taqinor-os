@@ -34,6 +34,12 @@ REFUSE = 'refuse'
 ABSENT = 'absent'
 
 
+#: Le refus du moteur pour un devis sans onduleur (``ValueError`` de
+#: ``quote_engine/builder.py``), et le format qui reste possible.
+FRAGMENT_REFUS_SANS_ONDULEUR = 'génération du PDF à options refusée'
+FORMAT_POSSIBLE_SANS_ONDULEUR = 'onepage'
+
+
 def options_du_dernier_rendu(devis):
     """ADVS15 (C-ADVS-012) — LA lecture hors moteur du format mémorisé
     (``pdf_render_meta['options']``) : ``{}`` sans rendu ou sans devis."""
