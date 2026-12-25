@@ -781,11 +781,13 @@ def _pose_malgre_le_refus_du_moteur(calepinage, relance, etat, echec, materiel_m
 @shared_task(name='calepinage.relancer_moteur',
              soft_time_limit=LIMITE_DOUCE_SIMULATION_S, time_limit=LIMITE_DURE_SIMULATION_S)
 def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
-                               nature=NATURE_SIMULATION, reprise=None, forcer=False):
+                               nature=NATURE_SIMULATION, reprise=None, forcer=False,
+                               variante_id=None):
     """ACAL2019 (niveau de règles 15) — le bouton « Relancer le moteur » hors requête :
     UNE relance FORCÉE du moteur unique (``services.layout.relancer_le_moteur``), qui
     exécute la simulation de la pose (ADEV149) et écrit ``Calepinage.resultat`` ; le job
-    publie la même charge que ``simuler_calepinage`` (``elements[0]`` + ``resultat``)."""
+    publie la même charge que ``simuler_calepinage`` (``elements[0]`` + ``resultat``).
+    ``variante_id`` : :func:`_simuler_la_variante`."""
     from django.db import transaction
 
     from core.models import BackgroundJob
@@ -808,6 +810,8 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
     if calepinage is None:
         job.marquer_echec('Calepinage introuvable : la relance est abandonnée.')
         return {'statut': 'failed', 'motif': 'calepinage introuvable'}
+    if variante_id:
+        return _simuler_la_variante(job, calepinage, variante_id, nature, forcer)
     motif_livraison = _livraison_de_trop(job)
     if motif_livraison:
         _publier_echec_du_calcul(job, calepinage, '', motif_livraison)
@@ -915,7 +919,49 @@ def _reprendre_simulation_pvgis(company_id, calepinage_id, layout_hash='', essai
     return {'statut': 'done'}
 
 
-def _publier_succes(job, calepinage, nature, entete_avant, entete, conception_refusee=None):
+def _simuler_a_la_porte(tache, calepinage, **porte):
+    """LA porte du moteur unique (``pose_pour_moteur.simuler_pose``, sans relancer la conception) :
+    ``('', '')`` quand la simulation est rangée, sinon le ``(champ, motif)`` de l'échec."""
+    from .services.chaine_pertes import MeteoIndecise
+    from .services.pose_pour_moteur import simuler_pose
+    from .services.simulation import SimulationRefusee
+
+    try:
+        rendu = simuler_pose(calepinage, **porte)
+    except (SimulationRefusee, MeteoIndecise) as refus:  # jumeau de simuler_calepinage
+        return refus.champ or 'simulation', refus.motif
+    except Exception as erreur:  # l'issue est publiée, pas avalée
+        logger.exception('calepinage.%s : calepinage #%s en échec', tache, calepinage.pk)
+        return _echec_inattendu(erreur)
+    return ('', '') if rendu.get('complete') else _premier_manquant(rendu['manquants'])
+
+
+def _simuler_la_variante(job, calepinage, variante_id, nature, forcer):
+    """ACAL2019 (D-ACAL-279) — une VARIANTE par le moteur unique : sa conception est simulée par la
+    porte de « Tout recalculer ». La conception du lead (une par porteur) n'est pas relancée, et rien
+    de la pose principale ne bouge : résultat, marqueur, cause du dernier échec, reprise PVGIS."""
+    from .services.simulation import CLE_SIMULATION
+
+    variante = calepinage.variantes.filter(pk=variante_id).first()
+    if variante is None:
+        job.marquer_echec('Variante introuvable : la simulation est abandonnée.')
+        return {'statut': 'failed', 'motif': 'variante introuvable'}
+    champ, motif = '', _livraison_de_trop(job)
+    if not motif:
+        job.marquer_progression(5)
+        entete_avant = _entete_de_simulation(variante, CLE_SIMULATION)
+        champ, motif = _simuler_a_la_porte('relancer_moteur', calepinage, variante=variante,
+                                           forcer=bool(forcer), progression=job.marquer_progression)
+    if motif:
+        _publier_echec(job, calepinage, champ, motif)
+        return {'statut': 'failed', 'champ': champ, 'motif': motif}
+    variante.refresh_from_db(fields=['resultat'])
+    _publier_succes(job, calepinage, nature, entete_avant,
+                    _entete_de_simulation(variante, CLE_SIMULATION), variante=variante)
+    return {'statut': 'done', 'calepinage': calepinage.pk}
+
+
+def _publier_succes(job, calepinage, nature, entete_avant, entete, conception_refusee=None, variante=None):
     """La charge d'un job fini (``elements[0]`` + ``resultat``, celle de ``simuler_calepinage``) ;
     rend vrai quand la simulation rangée a CHANGÉ. Lot 22 (simulation 534) — l'heure ne ment pas :
     rien de recalculé ⇒ ``deja_calcule`` et l'heure du calcul EXISTANT (sans durée) ; recalculé ⇒
@@ -927,7 +973,8 @@ def _publier_succes(job, calepinage, nature, entete_avant, entete, conception_re
     recalcule = bool(entete.get('hash_entree')) and (
         (entete.get('hash_entree'), entete.get('calcule_le'))
         != (entete_avant.get('hash_entree'), entete_avant.get('calcule_le')))
-    resume = {'calepinage': calepinage.pk, 'variante': None, 'nature': nature, 'deja_calcule': not recalcule,
+    resume = {'calepinage': calepinage.pk, 'variante': None if variante is None else variante.pk,
+              'nature': nature, 'deja_calcule': not recalcule,
               'hash_entree': entete.get('hash_entree'), 'calcule_le': entete.get('calcule_le'),
               'duree_s': entete.get('duree_s') if recalcule else None,
               'conception_refusee': conception_refusee or None}
@@ -936,8 +983,9 @@ def _publier_succes(job, calepinage, nature, entete_avant, entete, conception_re
               'resultat': resume}
     cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk), charge, timeout=DUREE_CACHE_S)
     job.marquer_termine(cle_job(job.pk, calepinage.pk))
-    from .services.simulation_auto import oublier_dernier_echec
-    oublier_dernier_echec(job.company_id, calepinage.pk)  # lot 69 : un calcul réussi efface la cause d'avant
+    if variante is None:  # lot 69 : un calcul réussi de la pose efface la cause d'avant
+        from .services.simulation_auto import oublier_dernier_echec
+        oublier_dernier_echec(job.company_id, calepinage.pk)
     return recalcule
 
 
@@ -956,10 +1004,8 @@ def recalculer_pose_calepinage(job_id=None, company_id=None, calepinage_id=None,
     from core.models import BackgroundJob
 
     from .models import Calepinage
-    from .services.chaine_pertes import MeteoIndecise
     from .services.layout import _emettre_pose_enregistree, premier_calcul_de_la_conception_en_masse
-    from .services.pose_pour_moteur import simuler_pose
-    from .services.simulation import CLE_SIMULATION, SimulationRefusee
+    from .services.simulation import CLE_SIMULATION
 
     job = BackgroundJob.objects.filter(pk=job_id).first()
     if job is None:
@@ -975,15 +1021,7 @@ def recalculer_pose_calepinage(job_id=None, company_id=None, calepinage_id=None,
         return {'statut': 'failed', 'motif': motif}
     job.marquer_progression(5)
     entete_avant = _entete_de_simulation(calepinage, CLE_SIMULATION)
-    try:
-        rendu = simuler_pose(calepinage)
-    except (SimulationRefusee, MeteoIndecise) as refus:  # jumeau de simuler_calepinage
-        champ, motif = refus.champ or 'simulation', refus.motif
-    except Exception as erreur:  # l'issue est publiée, pas avalée
-        logger.exception('calepinage.recalculer_pose : calepinage #%s en échec', calepinage_id)
-        champ, motif = _echec_inattendu(erreur)
-    else:
-        champ, motif = _premier_manquant(rendu['manquants']) if not rendu.get('complete') else ('', '')
+    champ, motif = _simuler_a_la_porte('recalculer_pose', calepinage)
     if motif:
         _publier_echec(job, calepinage, champ, motif)
         return {'statut': 'failed', 'champ': champ, 'motif': motif}

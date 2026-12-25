@@ -167,7 +167,7 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(telephone_servi_au_terrain(inst, self.user, '0612345678'))
         self.assertEqual(telephone_servi_au_terrain(inst, bureau, '0612345678'), '0612345678')
         self.assertIsNone(client_site(inst, self.user)['telephone'])
-        self.assertEqual(_telephone_imprime(inst), '')
+        self.assertEqual(_telephone_imprime(inst, '0612345678'), '')
         # Critique tour 4 — la fiche du chantier (détail et liste) ne sert pas
         # non plus ce numéro au terrain ; le bureau, lui, le garde.
         fiche = f'/api/django/installations/chantiers/{inst.pk}/'
@@ -179,6 +179,34 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(servi['contact_site_telephone'])
         self.api.force_authenticate(bureau)
         self.assertEqual(self.api.get(fiche).data['contact_site_telephone'], '0612345678')
+
+    def test_contact_refuse_aucun_numero_sur_le_rapport_de_production(self):
+        """ACHT1516 — le rapport de production, ouvert à tout lecteur du
+        module, passe par la même règle. Client opposé : aucun numéro, le reste
+        du document inchangé. Mutant : imprimer ``client.telephone`` brut ⇒
+        échec."""
+        from unittest import mock
+
+        from apps.crm.models import Client, Lead
+        from apps.installations.energy_report import render_energy_report_pdf
+        lead = Lead.objects.create(company=self.company, nom='Atlas')
+        client = Client.objects.create(
+            company=self.company, nom='Atlas', telephone='0661000000')
+        Installation.objects.filter(pk=self.inst.pk).update(
+            lead=lead, client=client, puissance_installee_kwc='5.50',
+            contact_site_nom='M. Atlas', contact_site_telephone='0612345678')
+
+        def rapport():
+            inst = Installation.objects.get(pk=self.inst.pk)
+            with mock.patch('apps.ventes.utils.pdf._html_to_pdf', side_effect=lambda html: html):
+                return render_energy_report_pdf(inst, {})
+        joignable = rapport()
+        self.assertIn('0661000000', joignable)
+        Lead.objects.filter(pk=lead.pk).update(ne_plus_contacter=True)
+        oppose = rapport()
+        for numero in ('0661000000', '0612345678'):
+            self.assertNotIn(numero, oppose)
+        self.assertEqual(oppose, joignable.replace('<br>0661000000', ''))
 
     def test_sans_contact_null_et_nom_seul_sans_appel(self):
         self._iv()

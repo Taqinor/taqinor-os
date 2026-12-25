@@ -748,7 +748,18 @@ export function MemosPanel({ intervention, onChanged }) {
   const stop = () => { recorder.current?.stop(); setRecording(false) }
   const suppression = useSuppressionAvecMotif(
     (mid, motif) => installationsApi.supprimerMemo(id, mid, motif), load)
-  const remove = suppression.remove
+  // P48-01 — rien ne part d'un seul clic : la question cite le mémo (auteur, date, texte tel que lu).
+  const confirm = useConfirm()
+  const remove = async (m) => {
+    const origine = [m.created_by_nom && `de ${m.created_by_nom}`, m.date_creation && `du ${dateHeureMaroc(m.date_creation)}`]
+      .filter(Boolean).join(' ')
+    const texte = (m.transcript || '').trim()
+    if (await confirm({
+      title: 'Supprimer ce mémo ?',
+      description: `Mémo ${origine ? `${origine} ` : ''}: ${texte ? `« ${texte} »` : 'enregistrement sans transcription'}. Il sera effacé définitivement ; l'historique garde la trace de la suppression.`,
+      confirmLabel: 'Supprimer', cancelLabel: 'Annuler', destructive: true,
+    })) suppression.remove(m.id)
+  }
   const saveTranscript = async (mid, transcript) => {
     try { await suivreEnvoi(() => installationsApi.modifierMemo(id, mid, transcript)); await load(); return true }
     catch (err) { toastErreurNonAffichee(err, 'Édition impossible.'); return false }
@@ -773,10 +784,14 @@ export function MemosPanel({ intervention, onChanged }) {
           <div key={m.id} className="rounded border border-border p-2">
             <div className="flex items-center justify-between gap-2">
               {m.audio_url && <audio src={m.audio_url} controls className="h-8 w-full min-w-0 max-w-[220px]" />}
-              <button type="button" disabled={busy || suppression.busy} onClick={() => remove(m.id)}
-                title="Supprimer" className={CORBEILLE} aria-label={`Supprimer le mémo ${rang + 1}`}>
-                <Trash2 className="size-4" aria-hidden="true" />
-              </button>
+              {m.audio_reserve && <span className="text-[12px] text-muted-foreground">Enregistrement réservé au bureau</span>}
+              {/* P48-01 — le droit servi : qui ne peut pas modifier ce mémo n'a pas de corbeille. */}
+              {m.peut_supprimer !== false && (
+                <button type="button" disabled={busy || suppression.busy} onClick={() => remove(m)}
+                  title="Supprimer" className={CORBEILLE} aria-label={`Supprimer le mémo ${rang + 1}`}>
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </button>
+              )}
             </div>
             {!m.transcrit && <Badge className="mt-1">Non transcrit</Badge>}
             <TexteLibre className="mt-1.5" rows={2} valeur={m.transcript}

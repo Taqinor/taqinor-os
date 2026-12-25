@@ -83,6 +83,17 @@ class RejeuDroitsTour7Tests(TestCase):
                              (False, MOTIF_CONTACT_REFUSE), nom)
         self.assertIsNone(self._fiche('Technicien')['client_site']['telephone'])
 
+    # ── RF-4 — le droit servi est celui de la route de la confirmation ────
+    def test_droit_de_lire_la_confirmation_egal_a_la_route(self):
+        """Mutant : servir ``True`` à tous ⇒ échec pour l'Admin Ventes."""
+        for nom in PROFILS:
+            api = APIClient()
+            api.force_authenticate(self.comptes[nom])
+            r = api.get(f'{BASE}{self.inst.pk}/confirmation-date-pose/')
+            servi = self._fiche(nom)['peut_lire_confirmation']
+            self.assertIs(servi, nom != 'Admin Ventes', nom)
+            self.assertEqual(r.status_code, 200 if servi else 403, (nom, r.data))
+
     # ── « Planifié » dit une seule fois au fil ────────────────────────────
     def test_passage_a_planifie_une_seule_ligne_au_fil(self):
         """Un geste, UNE ligne : au journal (``historique/``) comme au fil.

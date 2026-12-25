@@ -15,12 +15,14 @@ import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../featur
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
 import ChoixTechnicien from '../../features/installations/fiche/ChoixTechnicien'
 import TableInterventions from '../../features/installations/fiche/TableInterventions'
+import { valeurDossier } from '../../features/installations/fiche/dossierReseau'
 import { ANCRES_APERCU } from '../../features/installations/fiche/ancresApercu'
 import { pourAnnulation } from '../../features/installations/fiche/interventions'
 import PhotosReservees from '../../features/installations/fiche/PhotosReservees'
 import useContactClient from '../../features/installations/fiche/useContactClient'
 import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
+import { phraseTicketsSav } from '../../features/installations/fiche/phrases'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
 import installationsApi from '../../api/installationsApi'
@@ -157,7 +159,7 @@ function MiniTable({ head, children }) {
   )
 }
 
-const Hint = ({ children }) => <p className="text-sm text-muted-foreground">{children}</p>
+const Hint = ({ children }) => (children ? <p className="text-sm text-muted-foreground">{children}</p> : null)
 
 // APX25 — bannière de synthèse : la plus grave est rendue en clair, les autres
 // restent accessibles (compteur + popover). `alerts` arrive déjà triée par
@@ -228,8 +230,9 @@ const equipStatutLabel = (v) =>
   EQUIP_STATUTS.find((s) => s.value === v)?.label ?? '—'
 
 // ACHT1200 — `fiche` (facultatif) : rendu de la fiche v2 au-dessus de « Tout le détail ».
-// ACHT1205 — `onglet`/`onOngletChange` (facultatifs) : onglet actif contrôlé par l'appelant.
-export default function InstallationDetail({ installation, onClose, onSaved, onEnregistre, fiche, onglet, onOngletChange }) {
+// RC7-4 — `onglet` (facultatif) : onglet d'OUVERTURE (lien `?onglet=jalons`), libre ensuite ; inconnu = Aperçu.
+const ONGLETS = ['apercu', 'jalons', 'materiel', 'photos', 'interventions', 'documents', 'contrats']
+export default function InstallationDetail({ installation, onClose, onSaved, onEnregistre, fiche, onglet }) {
   // VX82 — titre d'onglet dédié (chrome navigateur vivant) : la fiche
   // installation est un panneau/hub ouvert par actif, donc dynamique (client)
   // plutôt qu'une route dédiée — repli sur « Installation » si le client
@@ -252,21 +255,22 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // NTMOB16 — dialog de signature client (bon de livraison).
   const [signatureOpen, setSignatureOpen] = useState(false)
   // APX25 — onglet actif de la fiche (Aperçu par défaut).
-  const [ongletLocal, setOngletLocal] = useState('apercu')
-  // Fiche v2 : « Tout le détail » replié à l'ouverture (déplié si un onglet est imposé).
-  const [detailOuvert, setDetailOuvert] = useState(Boolean(onglet))
+  const [demande] = useState(() => (ONGLETS.includes(onglet) ? onglet : null))
+  const [tab, setTab] = useState(demande ?? 'apercu')
+  // Fiche v2 : « Tout le détail » replié à l'ouverture (déplié si le lien demande un onglet).
+  const [detailOuvert, setDetailOuvert] = useState(Boolean(demande))
   const isMobile = useIsMobile()
   const reservesOuvertes = useReservesOuvertes(id, detailOuvert || !fiche, current)
-  const tab = onglet ?? ongletLocal
-  const setTab = (v) => { setOngletLocal(v); onOngletChange?.(v) }
   // N1 — pastille / geste → « Tout le détail » : une fois le corps RENDU
   // déplié sur l'onglet demandé, on y défile et on y pose le focus (l'onglet
-  // actif, ou l'encart du plan de pose pour « plan »).
-  const [demandeDetail, setDemandeDetail] = useState(null)
+  // actif, ou l'encart du plan de pose pour « plan »). RC7-4 — l'onglet demandé par le lien
+  // aussi, une fois le chantier relu (avant, le haut de la fiche grandit et le repousse).
+  const [demandeDetail, setDemandeDetail] = useState(demande ? { cible: demande, n: 1, attendre: true } : null)
   const demandeTraitee = useRef(0)
   useEffect(() => {
     if (!demandeDetail || demandeDetail.n === demandeTraitee.current || !detailOuvert) return
-    const { cible } = demandeDetail
+    const { cible, attendre } = demandeDetail
+    if (attendre && !detailCharge) return
     const ancre = ANCRES_APERCU[cible]
     if (cible && tab !== (ancre ? 'apercu' : cible)) return
     const corps = document.getElementById('ch-tout-le-detail-corps')
@@ -290,7 +294,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     }
     agir()
     return () => { if (image != null) cancelAnimationFrame(image) }
-  }, [demandeDetail, detailOuvert, tab])
+  }, [demandeDetail, detailOuvert, tab, detailCharge])
   const F = (k, d = '') => (autreChantier ? installation : current)?.[k] ?? d
   const initialFields = {
     statut: F('statut', 'a_planifier'),
@@ -306,12 +310,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     puissance_installee_kwc: F('puissance_installee_kwc'),
     labour_jours_estimes: F('labour_jours_estimes'),
     labour_jours_reels: F('labour_jours_reels'),
-    regime_8221: F('regime_8221', 'non_concerne'),
+    regime_8221: valeurDossier(autreChantier ? installation : current, 'regime_8221'),
     // CIQ610/CIQ637 — niveau de tension et puissance souscrite (éditables).
     niveau_tension: F('niveau_tension'),
     puissance_souscrite_kva: F('puissance_souscrite_kva'),
     raccordement_reseau: F('raccordement_reseau'),
-    dossier_statut: F('dossier_statut', 'non_concerne'),
+    dossier_statut: valeurDossier(autreChantier ? installation : current, 'dossier_statut'),
     dossier_reference: F('dossier_reference'),
     dossier_operateur: F('dossier_operateur'),
     dossier_date_depot: F('dossier_date_depot'),
@@ -1477,7 +1481,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {dossierReglementaireLie ? (
                 <div className="flex flex-col gap-2 text-sm" data-testid="dossier-82-21-lecture">
                   <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
-                    <span>Régime : <strong>{REGIME_8221_LABELS[fields.regime_8221] ?? '—'}</strong></span>
+                    <span>Régime : <strong>{REGIME_8221_LABELS[fields.regime_8221] ?? 'À renseigner'}</strong></span>
                     <span>Statut : <strong>{dossierReglementaireLie.statut_label
                       ?? dossierReglementaireLie.resume?.statut?.replace(/_/g, ' ') ?? '—'}</strong></span>
                     <span>Référence : <strong>{dossierReglementaireLie.reference_dossier
@@ -1501,9 +1505,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <>
               <div className="grid gap-3 sm:grid-cols-3">
                 <FormField label="Régime" htmlFor="ch-regime">
-                  <Select value={fields.regime_8221 ?? 'non_concerne'} onValueChange={(v) => set('regime_8221', v)}>
+                  <Select value={fields.regime_8221 || 'a_renseigner'} onValueChange={(v) => set('regime_8221', v === 'a_renseigner' ? '' : v)}>
                     <SelectTrigger id="ch-regime"><SelectValue /></SelectTrigger>
                     <SelectContent>
+                      {!initialFields.regime_8221 && <SelectItem value="a_renseigner">À renseigner</SelectItem>}
                       {Object.entries(REGIME_8221_LABELS).map(([k, v]) => (
                         <SelectItem key={k} value={k}>{v}</SelectItem>
                       ))}
@@ -1534,10 +1539,11 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   </Select>
                 </FormField>
                 <FormField label="Statut du dossier" htmlFor="ch-dstatut">
-                  <Select value={fields.dossier_statut ?? 'non_concerne'} onValueChange={(v) => set('dossier_statut', v)}>
+                  <Select value={fields.dossier_statut || 'a_renseigner'} onValueChange={(v) => set('dossier_statut', v === 'a_renseigner' ? '' : v)}>
                     <SelectTrigger id="ch-dstatut"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="non_concerne">À renseigner</SelectItem>
+                      {!initialFields.dossier_statut && <SelectItem value="a_renseigner">À renseigner</SelectItem>}
+                      <SelectItem value="non_concerne">Non concerné</SelectItem>
                       <SelectItem value="a_deposer">À déposer</SelectItem>
                       <SelectItem value="depose">Déposé</SelectItem>
                       <SelectItem value="approuve">Approuvé</SelectItem>
@@ -1876,9 +1882,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             <Section icon={Wrench} title="Interventions récurrentes"><RecurrencesInterventionSection installationId={id} peutGerer={peutPlanifier} /></Section>
             {/* ── Tickets SAV ── */}
             <Section icon={Wrench} title="Tickets SAV">
-              {tickets.length === 0 ? (
-                <Hint>Aucun ticket SAV sur ce chantier.</Hint>
-              ) : (
+              <Hint>{phraseTicketsSav(current.tickets_sav, tickets.length, 'Aucun ticket SAV sur ce chantier.')}</Hint>
+              {tickets.length > 0 && (
                 <MiniTable head={['Référence', 'Statut', 'Type', 'Garantie']}>
                   {tickets.map((t) => (
                     <tr key={t.id} className="border-t border-border">

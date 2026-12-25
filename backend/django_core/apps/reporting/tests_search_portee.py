@@ -98,6 +98,12 @@ class RecherchePorteeTests(TestCase):
         self.assertEqual([c['id'] for c in groupes['chantier']['results']],
                          [self.chantier.pk])
 
+    def test_le_technicien_trouve_par_un_mot_de_la_description(self):
+        """« goulotte » n'est que dans la description."""
+        lignes = self._groupes(self.tech, 'goulotte')['ticket']['results']
+        self.assertEqual([ligne['id'] for ligne in lignes], [self.ticket.pk])
+        self.assertNotIn(CHIFFRE[:4], str(lignes))
+
     def test_le_directeur_lit_l_extrait_entier(self):
         ligne = self._groupes(self.directeur)['ticket']['results'][0]
         self.assertEqual(ligne['sublabel'], self.ticket.description[:40])

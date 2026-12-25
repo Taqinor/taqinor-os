@@ -51,6 +51,30 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+
+## EN TÊTE — CI rouge (tête 7cae9bc6b8) : `_telephone_imprime()` appelé à l'ancienne signature
+
+- Faute de ma correction précédente (415cbb1470) : j'ai rendu `numero` obligatoire sans relire tous les appelants. `git grep _telephone_imprime` sur tout le serveur : DEUX appelants de production, tous deux dans `intervention_pdf.py` et déjà à la nouvelle signature (aucun 500 possible sur un PDF) ; UN test resté à l'ancienne, `tests_journee_terrain.py:170`, corrigé (il passe maintenant le numéro du jeu, l'attente « rien d'imprimé pour un client opposé » est inchangée).
+- Fusion de `origin/dev-l5-chantiers-lot3` faite juste avant la poussée ; test en base, non lancé ici.
+
+## EN TÊTE — Préparation de l'acceptation en direct : ACHT1515 et ACHT1514 (aucun code changé, lu à la tête fusionnée)
+
+### (1) ACHT1515 — cas « AUCUNE donnée » ; la clé reste `null`, c'est la LIGNE DE L'ÉCRAN qui s'écarte de la tâche
+
+- **Lequel des deux cas** : aucune donnée du modèle ne porte une heure PRÉVUE de départ du dépôt. `Intervention.depart_depot_le` est le départ DÉCLARÉ (réel, posé par le geste « départ dépôt ») ; `fenetre_debut` est l'heure d'ARRIVÉE promise au client ; aucun réglage société, aucune saisie du bureau. Une heure déduite (arrivée moins trajet) serait une heure estimée : la tâche l'exclut (« Hors périmètre : une heure par défaut ou estimée »).
+- **Phrases de la tâche qui fondent le choix** : « fini quand l'heure enregistrée est servie, `null` sinon » ; « sans donnée enregistrée qui porte ce départ, la clé reste `null` et la lane le dit » ; « la seconde `null` et **l'écran omet la ligne** ».
+- **CHOIX** : je ne retire PAS la clé. La tâche écrit `null`, le contrat partagé `ma_tournee_journee.json` la porte à `null`, et une clé absente changerait un contrat que l'écran lit. Le serveur est conforme à la tâche.
+- **La ligne d'écran à envoyer à sa session** (je n'y ai pas touché) : `frontend/src/pages/interventions/MaJourneePage.jsx:610-615` — sur `heure_depart_depot` nul, l'écran affiche « Départ du dépôt : à renseigner » (commentaire sur place : « une heure que personne n'a enregistrée se dit, elle ne disparaît pas »). La tâche dit l'inverse : la ligne est OMISE. À l'acceptation, tout technicien lira donc « à renseigner » tant que cette ligne reste, puisque le serveur ne peut servir que `null`.
+
+### (2) ACHT1514 — pour une vente standard, le jalon de pose ne porte AUCUNE tranche, et c'est la règle écrite, pas un trou du semis
+
+- **D'où vient l'échéancier par défaut (code, pas semis)** : `apps/ventes/utils/echeancier.py::tranches_normalisees` — l'échéancier personnalisé du devis s'il existe, sinon celui de la société par marché (`company_settings.payment_terms_for`), sinon le repli historique. Vente standard (résidentiel) : **acompte, matériel, solde** (`TRANCHE_ORDER`). Aucune tranche de pose. Les marchés à jalons (industriel) ont : commande, livraison du matériel, **mise en service**, réception définitive.
+- **Règle appliquée** (`installations/jalon_reception.py::CLES_TRANCHE_PAR_PHASE`, ACHT1533, Reda 24/12/2026) : à « Installé », la tranche rendue exigible est « mise en service » quand l'échéancier en a une ; sinon rien, le solde reste dû à la réception. La tâche le dit aussi : « un devis sans tranche pose n'en reçoit aucune ».
+- **Donc à l'acceptation** : sur un chantier né d'un devis standard, « Matériel commandé » rend la tranche matériel exigible, « Installé » ne rend RIEN exigible (attendu), la réception rend le solde. Pour voir une tranche à « Installé », il faut un devis industriel ou un échéancier qui porte « mise en service ».
+- **Tests existants, tous sur un chantier créé depuis un devis accepté SANS échéancier personnalisé** (`tests_adoc172_jalons_statut.py`) : `test_acht1514_materiel_commande_rend_la_tranche_materiel_exigible`, `test_acht1514_installe_sans_tranche_pose_ne_rend_rien_exigible`, `test_acht1514_recul_puis_retour_une_seule_tranche_due` (standard) et `test_acht1514_installe_rend_la_tranche_de_pose_exigible_vrai_echeancier` (industriel, vrai échéancier). Ils passent par le service de changement d'étape, celui que la route appelle, pas par la route HTTP elle-même : je n'ai PAS ajouté de test par la route à l'aveugle (sans base ici, un test neuf sur une route que je ne peux pas exécuter serait un rouge de plus). Tests en base : non lancés ici.
+- Fichiers : `jalon_reception.py` et le test sont à moi ; `ventes/utils/echeancier.py` et `company_settings.py` ne sont pas de mon lot — lus, non touchés.
+
 ## EN TÊTE — Critique adverse (tête af9c55eb59) : réponses point par point
 
 1. **Repli du téléphone du client sur le contact sur site** : déjà corrigé à `ad7d2fa328` (après af9c55eb59) ; DURCI ici : `_telephone_imprime(inst, numero)` n'a plus AUCUN repli, le numéro est toujours donné par l'appelant (rejoué : `None` → `''`). Même repli cherché dans `installations` et `documents` : aucun autre document du client ne lit `contact_site_*` (PV, bon de livraison, page de suivi : zéro lecture ; les autres lecteurs sont des écrans internes).

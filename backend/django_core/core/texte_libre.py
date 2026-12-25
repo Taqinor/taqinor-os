@@ -1,23 +1,39 @@
 """« Aucun montant visible sans le droit » — LA règle du texte libre, partagée
-par le chantier, le SAV et les actes (d'où sa place dans ``core``).
+par le chantier, le SAV, les commentaires et la recherche (d'où sa place dans
+``core``). Règle définitive du fondateur (24/12/2026) : « il faut juste
+cacher les prix, rien d'autre ».
 
-LECTURE : pour un compte INTERNE qui ne voit pas les montants de vente, seule
-l'EXPRESSION du montant écrit est remplacée par la mention interne ; le reste
-de la phrase (le défaut à réparer, l'échéance) reste. Le texte enregistré
-n'est jamais modifié : le Directeur et le Responsable le lisent entier.
-DOCUMENT du client : jamais la mention interne (``pour_document``).
-ÉCRITURE : un texte masqué ne se réécrit jamais par-dessus l'original, sur
-AUCUN chemin — sérialiseur masqué, vue, synchro hors ligne.
+LECTURE : un compte INTERNE qui ne voit pas les montants de vente lit TOUS
+les textes (consignes, horaires, notes, réserves) ; seule l'EXPRESSION du
+montant écrit est remplacée par la mention, le reste de la phrase reste mot
+pour mot. Le texte dont il est le DERNIER AUTEUR (trace du champ ; auteur
+inconnu = pas lui) lui est servi en clair. Le texte enregistré n'est jamais
+modifié : le Directeur et le Responsable le lisent entier.
+ÉCRITURE : pour ce même compte, un champ dont la valeur EN BASE porte un
+montant et dont il n'est pas l'auteur est IGNORÉ quoi qu'il envoie —
+l'original reste, le reste de la requête est enregistré, la réponse porte
+``champs_ignores`` et le journal en garde la trace ; jamais de 409 ; même
+règle par la synchro hors ligne. Un champ sans montant s'écrit normalement.
+DOCUMENT DU CLIENT : jamais la mention interne ; on y retire le seul groupe
+du montant, jamais le défaut (``pour_document``, ``reserve_pour_document``).
 
-La DÉTECTION n'est pas ici : ``core.montants_ecrits`` (module unique)."""
+La DÉTECTION n'est pas ici : ``core.montants_ecrits`` (module unique).
+CONTRE-ORDRE-PRET"""
 import logging
 
 logger = logging.getLogger(__name__)
 
+#: Ce qui remplace l'expression d'un montant, en lecture interne.
 MENTION = '[montant réservé au bureau]'
+#: Le motif d'un champ ignoré à l'écriture.
+MOTIF_RESERVE = 'montant_reserve_au_bureau'
+REFUS_REECRITURE = ("Ce texte porte un montant réservé au bureau : il n'a pas été modifié. "
+                    "Le reste de votre saisie est enregistré.")
 
-REFUS_REECRITURE = ("Ce texte contient un montant réservé au bureau : "
-                    "demandez au bureau de le modifier.")
+
+class TexteLu(str):
+    """Un texte déjà JUGÉ pour ce lecteur (masqué, ou en clair parce qu'il en
+    est l'auteur) : le passage de la vue ne le remasque pas."""
 
 
 def lecteur(user=None):
@@ -46,8 +62,7 @@ def masque(user=None):
     """Faut-il masquer pour ce lecteur ? Oui pour un compte INTERNE connecté
     qui ne voit pas les montants de vente. Rien n'est touché hors requête
     (tâche, commande), pour une lecture publique sans compte, ni pour le
-    client connecté au portail, qui lit sa propre réserve en entier (décision
-    de l'orchestrateur)."""
+    client connecté au portail."""
     user = lecteur(user)
     if user is None or not getattr(user, 'is_authenticated', False):
         return False
@@ -56,51 +71,105 @@ def masque(user=None):
             and not voit_montants_vente(user))
 
 
-def sans_montant(texte, user=None):
-    """``texte`` tel que ``user`` (défaut : le lecteur de la requête) le lit."""
-    if not texte or not isinstance(texte, str) or not masque(user):
+# ── Qui a écrit ce texte ────────────────────────────────────────────────────
+
+_AUTEURS = {}
+
+
+def declarer_auteur(modele, fonction):
+    """Une app déclare, pour SON modèle (``'app.modele'``), qui est le dernier
+    auteur d'un champ de texte : ``fonction(objet, champ) -> id du compte`` ou
+    ``None`` (inconnu). À appeler dans ``apps.py::ready``."""
+    _AUTEURS[modele.lower()] = fonction
+
+
+def auteur(objet, champ):
+    """L'id du DERNIER AUTEUR du champ ``champ`` de ``objet`` ; ``None`` quand
+    aucune trace ne le dit (inconnu = pas lui)."""
+    meta = getattr(objet, '_meta', None)
+    fonction = _AUTEURS.get(getattr(meta, 'label_lower', None))
+    if fonction is None:
+        return None
+    try:
+        return fonction(objet, champ)
+    except Exception:
+        logger.exception('texte_libre : auteur illisible (%s.%s)', meta.label_lower, champ)
+        return None
+
+
+def est_auteur(objet, champ, user=None):
+    user = lecteur(user)
+    cle = getattr(user, 'pk', None)
+    return cle is not None and objet is not None and auteur(objet, champ) == cle
+
+
+def reserve(objet, champ, user=None):
+    """PUBLIC — le champ ``champ`` de ``objet`` est-il RÉSERVÉ pour ``user`` ?
+    Oui quand sa valeur en base porte un montant écrit, que ``user`` n'a pas
+    le droit et qu'il n'en est pas le dernier auteur : il le lit sans le
+    montant et ne peut pas l'écrire."""
+    from . import montants_ecrits as M
+    valeur = getattr(objet, champ, None)
+    return (isinstance(valeur, str) and masque(user) and bool(M.portees(valeur))
+            and not est_auteur(objet, champ, user))
+
+
+def sans_montant(texte, user=None, objet=None, champ=None):
+    """PUBLIC, LECTURE interne — ``texte`` tel que ``user`` (défaut : le
+    lecteur de la requête) le lit : entier pour qui a le droit et pour son
+    auteur (``objet`` et ``champ`` donnés) ; sinon le texte ENTIER où seule
+    l'expression de chaque montant est remplacée par la mention."""
+    if not texte or not isinstance(texte, str) or isinstance(texte, TexteLu) or not masque(user):
         return texte
-    from .montants_ecrits import sans_montant as _regle
-    return _regle(texte, MENTION, expression=True)
+    from . import montants_ecrits as M
+    if not M.portees(texte):
+        return texte
+    if objet is not None and champ and est_auteur(objet, champ, user):
+        return TexteLu(texte)
+    return TexteLu(M.sans_montant(texte, MENTION, expression=True))
 
 
 def pour_document(texte, user=None, langue='fr'):
-    """``texte`` tel qu'il s'imprime sur un DOCUMENT du client demandé par
-    ``user`` : jamais la mention interne. Un profil sans le droit obtient la
-    version sans montant du document (mode ACTE : la ligne qui porte un vrai
-    montant est remplacée par la mention des actes) ; les autres, le texte
-    entier. Un mot d'argent sans nombre ne retire rien."""
-    if not texte or not isinstance(texte, str) or not masque(user):
+    """``texte`` libre tel qu'il s'imprime sur un DOCUMENT REMIS AU CLIENT
+    (PDF, page publique, portail) — QUEL QUE SOIT le profil qui l'imprime
+    (``user`` n'y change rien) : jamais la mention interne, jamais un montant
+    écrit par le bureau ; le défaut reste. Seul le groupe du montant part
+    (``montants_ecrits.sans_proposition``). Un mot d'argent sans nombre ne
+    retire rien."""
+    if not texte or not isinstance(texte, str):
         return texte
     from . import montants_ecrits as M
-    return M.sans_montant(texte, M.MENTION_ACTE.get(langue) or M.MENTION_ACTE['fr'])
+    # Une mention déjà posée (texte relu d'un écran) part comme un montant.
+    texte = texte.replace(MENTION, '1 DH')
+    return M.sans_proposition(texte) if M.portees(texte) else texte
 
 
 def reserve_pour_document(texte, numero, user=None, langue='fr'):
-    """PUBLIC — une RÉSERVE imprimée sur un document (PDF du compte rendu,
-    PV) demandé par ``user`` : pour un profil sans le droit, elle reste
-    imprimée — défaut, date, responsable — sans la seule proposition qui
-    porte le montant (``montants_ecrits.reserve_sans_montant``, la règle des
-    actes) ; ``numero`` est son rang, dit quand aucun mot du défaut ne reste."""
-    if not texte or not isinstance(texte, str) or not masque(user):
+    """PUBLIC — une RÉSERVE imprimée sur un document remis au client (PDF du
+    compte rendu, PV, page publique), quel que soit le profil qui l'imprime :
+    elle reste imprimée — défaut, date, responsable — sans le seul groupe du
+    montant (``montants_ecrits.reserve_sans_montant``) ; ``numero`` est son
+    rang, dit quand aucun mot du défaut ne reste."""
+    if not texte or not isinstance(texte, str):
         return texte
     from . import montants_ecrits as M
     return M.reserve_sans_montant(texte, numero, langue)
 
 
-#: Liste blanche EXPLICITE — les clés qui ne sont jamais du texte libre (une
-#: adresse web, un identifiant technique) : jamais relues par la règle. Tout
-#: le reste de la réponse l'est.
+# ── Réponses bâties à la main (hors sérialiseur) ────────────────────────────
+
+#: Jamais du texte libre : références, numéros, liens, adresses électroniques
+#: — une chaîne sous ces clés n'est pas relue.
 PAS_DU_TEXTE_LIBRE = ('url', 'reference', 'numero', 'email', 'telephone', 'code',
-                      'token', 'jeton', 'lien', 'slug', 'uuid', 'client_op_id')
+                      'token', 'jeton', 'lien', 'slug', 'uuid', 'client_op_id',
+                      'signature_client', 'signature_data')
 
 
 def _lecture(valeur, user, profondeur=0):
     """``valeur`` (réponse sérialisée) telle que ``user`` la lit : TOUTE chaîne,
-    à toute profondeur (listes et objets imbriqués), passe par
-    ``sans_montant``. Pas de liste de champs à tenir : un texte libre ajouté
-    demain, ou servi sous un autre nom, est couvert d'office. Une chaîne sans
-    montant écrit (référence, date, libellé, adresse) ressort identique."""
+    à toute profondeur, passe par ``sans_montant`` — sauf celle déjà jugée
+    (``TexteLu``). Pas de liste de champs à tenir. Une chaîne sans montant
+    écrit (consigne, horaire, référence, date, adresse) ressort identique."""
     if isinstance(valeur, str):
         try:
             return sans_montant(valeur, user)
@@ -109,7 +178,7 @@ def _lecture(valeur, user, profondeur=0):
             # l'original à sa place : champ rendu vide, panne tracée.
             logger.exception('texte_libre : masque en échec, champ rendu vide')
             return ''
-    if profondeur > 8:
+    if profondeur > 12:
         return valeur
     if isinstance(valeur, dict):
         for cle in valeur:
@@ -122,101 +191,169 @@ def _lecture(valeur, user, profondeur=0):
 
 def lecture(donnees, user=None):
     """PUBLIC — une réponse (objet, liste, imbriqués) telle que ``user``
-    (défaut : le lecteur de la requête en cours) la lit : toute chaîne passe
-    par ``sans_montant``. Pour une réponse bâtie hors d'une vue qui porte
-    ``LectureSansMontantMixin`` (résultats de recherche, charge d'un PDF
-    interne). Modifie et rend ``donnees``."""
+    (défaut : le lecteur de la requête en cours) la lit. Pour une réponse
+    bâtie hors d'une vue qui porte ``LectureSansMontantMixin`` (résultats de
+    recherche, fiche lue par l'assistant). Modifie et rend ``donnees``."""
     return _lecture(donnees, lecteur(user)) if masque(user) else donnees
 
 
+# ── Écriture ────────────────────────────────────────────────────────────────
+
+def _requete_brute(request=None):
+    if request is None:
+        from core import audit_registry
+        request = audit_registry.current_request()
+    return getattr(request, '_request', request)
+
+
+def noter_ignore(champ, objet=None, request=None, user=None):
+    """Un champ réservé a été IGNORÉ à l'écriture : la réponse le dira
+    (``champs_ignores``) et le journal en garde la trace."""
+    brute = _requete_brute(request)
+    if brute is not None:
+        ignores = getattr(brute, 'champs_ignores', None)
+        if ignores is None:
+            ignores = brute.champs_ignores = []
+        entree = {'champ': champ, 'motif': MOTIF_RESERVE}
+        if entree not in ignores:
+            ignores.append(entree)
+    try:
+        from core import audit_registry
+        qui = {} if user is None else {'user': user}
+        if objet is not None:
+            audit_registry.record(
+                'update', instance=objet,
+                detail=f'Champ « {champ} » non modifié : il porte un montant réservé au bureau', **qui)
+    except Exception:
+        logger.exception('texte_libre : trace du champ ignoré impossible')
+
+
+def ecrire(objet, champ, nouveau, user=None, request=None):
+    """PUBLIC — LA règle d'écriture d'un texte libre hors sérialiseur (action
+    de vue, synchro hors ligne). Rend ``True`` quand ``nouveau`` peut être
+    écrit dans ``objet.champ`` ; ``False`` quand le champ est réservé pour
+    ``user`` (``reserve``) : l'appelant n'écrit pas CE champ et enregistre le reste (ni
+    refus ni erreur). L'ignoré est noté pour la réponse et le journal."""
+    actuel = getattr(objet, champ, None)
+    if nouveau == actuel:
+        return True
+    # La mention de masque n'est JAMAIS enregistrée : un écran qui renvoie le
+    # texte tel qu'il l'a lu n'écrase pas l'original, quel que soit le profil.
+    renvoye = isinstance(nouveau, str) and MENTION in nouveau and getattr(objet, 'pk', True) is not None
+    if not (renvoye or reserve(objet, champ, user)):
+        return True
+    noter_ignore(champ, objet, request, lecteur(user))
+    return False
+
+
+def garder(objet, champ, nouveau, user=None, request=None):
+    """PUBLIC — ce qu'une ACTION qui réécrit un texte existant doit poser dans
+    ``objet.champ`` : ``nouveau``, ou la valeur EN BASE quand le champ est
+    ignoré (``ecrire``). Jamais écrasé, jamais vidé."""
+    return nouveau if ecrire(objet, champ, nouveau, user, request) else getattr(objet, champ, None)
+
+
+def ignores(request=None):
+    """Les champs ignorés pendant cette requête : ``[{champ, motif}]``."""
+    return list(getattr(_requete_brute(request), 'champs_ignores', None) or [])
+
+
+def refuser_reecriture(corps, user=None):
+    """Sans effet depuis le 24/12/2026 : un champ réservé n'est plus REFUSÉ
+    (409) mais ignoré (``ecrire``, ``SansMontantMixin``). Gardé pour les
+    appelants existants."""
+    return None
+
+
+def refuser_ecriture(original, nouveau, user=None):
+    """Sans effet depuis le 24/12/2026 (voir ``ecrire``)."""
+    return None
+
+
+def sans_reecriture(corps, user=None):
+    """Synchro hors ligne — sans effet sur le corps depuis le 24/12/2026 : la
+    décision se prend champ par champ sur la valeur EN BASE (``ecrire``),
+    jamais sur le contenu reçu. Rend ``(corps, [])``."""
+    return corps, []
+
+
 class SansMontantMixin:
-    """Sérialiseur DRF — LE point de passage : en lecture, toute chaîne de la
-    réponse (imbriquée comprise) est servie sans montant écrit au lecteur de
-    la requête (celle du contexte, à défaut la requête en cours) ; en
-    écriture, un corps qui porte la mention est refusé."""
+    """Sérialiseur DRF — LE point de passage d'un modèle à textes libres.
+    En lecture, toute chaîne de la réponse (imbriquée comprise) est servie
+    sans montant écrit ; le champ dont le lecteur est l'auteur, en clair. En
+    écriture d'un objet existant, le champ RÉSERVÉ (``reserve``) est retiré
+    de ce qui sera enregistré, noté pour la réponse et tracé."""
+
+    def _lecteur(self):
+        requete = self.context.get('request')
+        return getattr(requete, '_user', None) or lecteur(getattr(requete, 'user', None))
+
+    def _source(self, nom):
+        champ = self.fields.get(nom)
+        source = getattr(champ, 'source', None) or nom
+        return None if ('.' in source or source == '*') else source
+
+    def _sans_champs_reserves(self, data, objet, user):
+        """``data`` où chaque champ réservé envoyé reprend sa valeur EN BASE
+        AVANT la validation : un champ obligatoire renvoyé vide ou masqué par
+        l'écran (PUT comme PATCH) ne fait donc jamais échouer la requête."""
+        repris, requete = [], self.context.get('request')
+        for nom in list(self.fields):
+            source = self._source(nom)
+            if (source and nom in data and not self.fields[nom].read_only
+                    and not ecrire(objet, source, data[nom], user, requete)):
+                if not repris:
+                    data = data.copy()
+                data[nom] = getattr(objet, source)
+                repris.append(source)
+        return data, repris
 
     def to_internal_value(self, data):
-        # Propriété du point de passage : qui masque en lecture refuse en
-        # écriture le texte masqué (409, rien n'est écrit), quelle que soit
-        # la vue qui porte ce sérialiseur.
-        user = getattr(self.context.get('request'), 'user', None)
-        refuser_reecriture(data, user)
+        objet, repris = getattr(self, 'instance', None), []
+        existant = hasattr(objet, '_meta') and hasattr(data, 'copy') and hasattr(data, 'keys')
+        user = self._lecteur() if existant else None
+        if existant and masque(user):
+            data, repris = self._sans_champs_reserves(data, objet, user)
         valeurs = super().to_internal_value(data)
-        # … et un champ SERVI masqué ne s'écrit pas du tout, mention effacée
-        # ou retouchée comprise : on juge l'original en base, pas l'envoi.
-        objet = getattr(self, 'instance', None)
-        if masque(user) and hasattr(objet, '_meta') and isinstance(valeurs, dict):
-            for champ, valeur in valeurs.items():
-                if isinstance(valeur, str):
-                    refuser_ecriture(getattr(objet, champ, None), valeur, user)
+        if isinstance(valeurs, dict):
+            for source in repris:
+                valeurs.pop(source, None)
+        if hasattr(objet, '_meta') and isinstance(valeurs, dict):
+            user = self._lecteur()
+            if masque(user):
+                for nom in list(self.fields):
+                    source = self._source(nom)
+                    if (source in valeurs and isinstance(valeurs[source], str)
+                            and not ecrire(objet, source, valeurs[source], user,
+                                           self.context.get('request'))):
+                        valeurs.pop(source)
         return valeurs
 
     def to_representation(self, instance):
         donnees = super().to_representation(instance)
-        user = getattr(self.context.get('request'), 'user', None)
-        return _lecture(donnees, user) if masque(user) else donnees
-
-
-def _porte_la_mention(valeur, profondeur=0):
-    if isinstance(valeur, str):
-        return MENTION in valeur
-    if isinstance(valeur, dict):
-        valeur = list(valeur.values())
-    if isinstance(valeur, (list, tuple)) and profondeur < 5:
-        return any(_porte_la_mention(v, profondeur + 1) for v in valeur)
-    return False
-
-
-def refuser_reecriture(corps, user=None):
-    """ÉCRITURE (décision de l'orchestrateur) — un texte masqué ne se réécrit
-    jamais par-dessus l'original : quand le corps reçu d'un profil sans le
-    droit porte la mention neutre, 409 en clair, rien n'est écrit."""
-    if masque(user) and _porte_la_mention(corps):
-        from core.conflit_etat import ConflitEtat
-        raise ConflitEtat({'detail': REFUS_REECRITURE, 'code': 'montant_reserve_au_bureau'})
-
-
-def servi_masque(original, user=None):
-    """PUBLIC — ``original`` (la valeur EN BASE) porte-t-il un montant que
-    ``user`` ne voit pas ? Si oui, ce champ lui a été servi masqué."""
-    from . import montants_ecrits as M
-    return isinstance(original, str) and masque(user) and bool(M.portees(original))
-
-
-def refuser_ecriture(original, nouveau, user=None):
-    """PUBLIC, ÉCRITURE EN LIGNE — un champ servi masqué à ce profil ne
-    s'écrit pas du tout (mention intacte, effacée ou retouchée : l'original
-    serait écrasé sans avoir été lu). 409 codé, rien n'est écrit. La décision
-    se lit sur la valeur en base, jamais sur le contenu envoyé. Hors ligne :
-    ``servi_masque`` et le champ est ignoré avec trace."""
-    if servi_masque(original, user) and nouveau != original:
-        from core.conflit_etat import ConflitEtat
-        raise ConflitEtat({'detail': REFUS_REECRITURE, 'code': 'montant_reserve_au_bureau'})
-
-
-def sans_reecriture(corps, user=None):
-    """Synchro HORS LIGNE — pas de 409 qui bloquerait la file : ``(corps sans
-    les champs qui portent la mention, [champs ignorés])``. L'élément est
-    accepté, CES champs gardent leur valeur d'origine ; l'appelant trace."""
-    if not isinstance(corps, dict) or not masque(user):
-        return corps, []
-    ignores = [cle for cle, valeur in corps.items() if _porte_la_mention(valeur)]
-    return {c: v for c, v in corps.items() if c not in ignores}, ignores
+        user = self._lecteur()
+        if not masque(user):
+            return donnees
+        for nom, valeur in donnees.items():
+            source = self._source(nom)
+            if isinstance(valeur, str) and valeur and source:
+                donnees[nom] = sans_montant(valeur, user, instance, source)
+        return _lecture(donnees, user)
 
 
 class LectureSansMontantMixin:
     """Vue DRF — LE point de passage des réponses : pour un profil interne
-    sans le droit des montants, TOUTE chaîne de la réponse JSON (sérialiseur
-    ou objet bâti à la main : en-tête, tournée, fiche d'arrivée) est servie
-    sans montant écrit. Ne sont PAS relus : une réponse d'erreur (4xx, 5xx),
-    un fichier (PDF, photo), une requête dont le compte n'est pas résolu."""
+    sans le droit, toute chaîne d'une réponse JSON (sérialiseur ou objet bâti
+    à la main) est servie sans montant écrit, et la réponse d'une écriture
+    dit les champs ignorés
+    (``champs_ignores``). Ne sont PAS relus : une réponse d'erreur (4xx,
+    5xx), un fichier (PDF, photo), une requête dont le compte n'est pas
+    résolu."""
 
     def finalize_response(self, request, response, *args, **kwargs):
         # N'AUTHENTIFIE JAMAIS : lire ``request.user`` ici déclencherait
         # l'authentification hors du circuit de DRF (un en-tête mal formé
-        # rendrait 500 au lieu de 401). On ne lit que le compte DÉJÀ résolu
-        # par ``initial()`` ; non résolu (404 de suffixe, 401…) ou réponse
-        # d'erreur : rien n'est touché.
+        # rendrait 500 au lieu de 401). On ne lit que le compte DÉJÀ résolu.
         user = getattr(request, '_user', None)
         donnees = getattr(response, 'data', None)
         if (user is not None and getattr(response, 'status_code', 500) < 400
@@ -227,15 +364,18 @@ class LectureSansMontantMixin:
                 logger.exception('texte_libre : droit du lecteur illisible, réponse masquée')
                 a_masquer = getattr(user, 'is_authenticated', False) is True
             if a_masquer:
-                _lecture(donnees, user)
+                try:
+                    _lecture(donnees, user)
+                    notes = ignores(request)
+                    if notes and isinstance(donnees, dict):
+                        donnees.setdefault('champs_ignores', notes)
+                except Exception:
+                    # Jamais 500, jamais l'original : réponse vidée, panne tracée.
+                    logger.exception('texte_libre : passage en échec, réponse vidée')
+                    response.data = {} if isinstance(donnees, dict) else []
         return super().finalize_response(request, response, *args, **kwargs)
 
 
 class EcritureSansMentionMixin(LectureSansMontantMixin):
-    """Vue DRF — lecture ci-dessus, et toute écriture passe par
-    ``refuser_reecriture`` (un seul point de passage, après les permissions)."""
-
-    def initial(self, request, *args, **kwargs):
-        super().initial(request, *args, **kwargs)
-        if request.method in ('POST', 'PUT', 'PATCH'):
-            refuser_reecriture(request.data, request.user)
+    """Vue DRF — même passage. (Le refus 409 d'avant le 24/12/2026 n'existe
+    plus : un champ réservé est ignoré à l'écriture, jamais refusé.)"""

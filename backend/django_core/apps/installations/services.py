@@ -2856,7 +2856,8 @@ def lever_reserve_chantier(reserve, user, *, resolution=''):
         verrou.resolue_le = timezone.now()
         verrou.levee_par = user if getattr(user, 'pk', None) else None
         if resolution:
-            verrou.resolution = resolution
+            from core import texte_libre
+            verrou.resolution = texte_libre.garder(verrou, 'resolution', resolution, user)
         verrou.save(update_fields=['statut', 'resolue_le', 'levee_par',
                                    'resolution', 'date_modification'])
     reserve.refresh_from_db()
@@ -2864,7 +2865,7 @@ def lever_reserve_chantier(reserve, user, *, resolution=''):
         reserve.intervention, 'installation', None)
     if chantier is not None:
         activity.log_note(chantier, user,
-                          f"Réserve levée : {reserve.description}")
+                          f"Réserve levée : {reserve.description}", cite='reserve')
     _resoudre_ticket_de_reserve(reserve, user, chantier)
     return reserve
 
@@ -6565,18 +6566,23 @@ def synchroniser_jalon_portail(jalon, user=None):
             'CHT11 — synchro portail du jalon %s (chantier %s) échouée',
             jalon.pk, installation.id, exc_info=True)
         return
-    _notifier_client_jalon_atteint(installation, jalon)
+    _notifier_client_jalon_atteint(installation, jalon, user)
 
 
-def _notifier_client_jalon_atteint(installation, jalon):
+def _notifier_client_jalon_atteint(installation, jalon, user=None):
     """CHT11 — avis best-effort au client d'un jalon atteint, jamais bloquant.
 
     AUCUN envoi WhatsApp automatique (le BSP n'est pas provisionné). ASOC27 —
     ``portail_jalon_chantier_atteint`` vers le compte portail ACTIF du client
     (cloche + e-mail selon sa préférence, défaut ON) via
-    ``notifier_portail_client`` : plus de ``send_mail`` direct."""
+    ``notifier_portail_client`` : plus de ``send_mail`` direct. Client opposé
+    au contact : aucun avis, une ligne au fil du chantier ; le jalon reste
+    lisible sur son espace client, qu'il ouvre lui-même."""
     client = getattr(installation, 'client', None)
     if client is None:
+        return
+    from .whatsapp_client import refuser_envoi
+    if refuser_envoi(installation, user, f'Avis « {jalon.libelle} atteint »'):
         return
     try:
         corps = (

@@ -180,7 +180,17 @@ class ProchaineActionTests(TestCase):
         synthese = self.api.get(f'{BASE}synthese/').data
         dans_synthese = {c['installation_id']
                          for c in synthese['prets_a_poser']['chantiers']}
-        planning = self.api.get(f'{BASE}planning-semaine/').data['a_placer']
+        reponse = self.api.get(f'{BASE}planning-semaine/').data
+        planning = reponse['a_placer']
+        # RF-2 — un seul nombre : le Planning, la synthèse de la liste et celle
+        # d'Aujourd'hui (les prêts datés et ceux à dater, une fois chacun).
+        du_jour = self.api.get(f'{BASE}aujourdhui/').data['synthese']
+        for source in (synthese, du_jour):
+            union = {c['installation_id'] for cle in ('prets_a_poser', 'prets_a_dater')
+                     for c in source[cle]['chantiers']}
+            self.assertEqual(union, {pret.pk, a_placer_pret.pk})
+        self.assertEqual(reponse['nb_prets_a_poser'], 2)
+        self.assertEqual(len(planning), 2)
         par_id = {x['installation_id']: x for x in planning}
 
         for inst in (pret, sans_acompte, a_placer_pret, a_placer_non):
@@ -195,6 +205,26 @@ class ProchaineActionTests(TestCase):
             self.assertEqual(par_id[inst.pk]['prete'], not manques, inst.pk)
         self.assertEqual(par_id[a_placer_non.pk]['manques'], ['acompte'])
         self.assertTrue(par_id[a_placer_pret.pk]['prete'])
+
+        # P49-05 — le Technicien, simple MEMBRE de l'équipe de la pose (ni
+        # responsable, ni technicien désigné) : le même nombre, non nul.
+        from apps.installations.models import Equipe
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+        role = Role.objects.create(
+            company=self.company, nom='Technicien', permissions=list(TECHNICIEN_PERMISSIONS))
+        membre = User.objects.create_user(
+            username=f'acht1001-membre-{next(_seq)}', password='x',
+            company=self.company, role=role)
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe P49')
+        equipe.membres.add(membre)
+        pret.interventions.update(equipe_ref=equipe)
+        api = _auth(membre)
+        for source in (api.get(f'{BASE}synthese/').data,
+                       api.get(f'{BASE}aujourdhui/').data['synthese']):
+            self.assertEqual({c['installation_id'] for cle in ('prets_a_poser', 'prets_a_dater')
+                              for c in source[cle]['chantiers']}, {pret.pk})
+        self.assertEqual(api.get(f'{BASE}planning-semaine/').data['nb_prets_a_poser'], 1)
 
     def test_onglet_materiel_et_fiche_meme_verdict(self):
         """ACHT1425 — l'onglet Matériel (``approvisionnement_chantier``) rend
@@ -870,6 +900,31 @@ class CarteEtFicheMemeEtapeTests(TestCase):
             date_proposee=demain + datetime.timedelta(days=5))
         verifier('replanifier_prevenir')
 
+    def test_client_oppose_aucun_rappel_propose(self):
+        """Client opposé au contact : la fiche ne propose plus le rappel que
+        la route refuse ; s'il propose lui-même une date, le geste ouvre le
+        planning, sans le prévenir. Le témoin est joué avant l'opposition."""
+        from apps.installations import confirmation_pose
+        from apps.installations.models import ReponseDatePose
+        demain = timezone.localdate() + datetime.timedelta(days=1)
+        inst = self._avant_pose(
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=demain,
+            contact_site_telephone='0612345678')
+        _pose_avec_technicien(self.company, inst, demain)
+
+        def verifier(geste, statut):
+            _carte, fiche = self._carte_et_fiche(inst)
+            self.assertEqual((fiche['cle'], fiche['geste']), ('confirmer_pose', geste))
+            r = self.api.get(f'{BASE}{inst.pk}/lien-whatsapp/?message=Bonjour')
+            self.assertEqual(r.status_code, statut, r.content)
+        verifier('envoyer_rappel_whatsapp', 200)
+        Lead.objects.filter(pk=inst.lead_id).update(ne_plus_contacter=True)
+        verifier(None, 409)
+        confirmation_pose.enregistrer_reponse(
+            inst, demain, canal=ReponseDatePose.Canal.LIEN_CLIENT,
+            date_proposee=demain + datetime.timedelta(days=5))
+        verifier('ouvrir_planning', 409)
+
     def test_la_reponse_du_client_est_la_cinquieme_condition_pour_tous_les_roles(self):
         """« 4 sur 5 » au bureau ET au Technicien (qui lisait « 4 sur 4 »),
         avec les mêmes mots ; ``ok`` (prêt de notre côté) n'en dépend pas. La
@@ -1086,9 +1141,10 @@ class ComplementsDetailTests(TestCase):
         j = [jour + datetime.timedelta(days=n) for n in (-1, 0, 1, 2)]
         Installation.objects.filter(pk=self.inst.pk).update(
             statut=Installation.Statut.EN_COURS, date_pose_prevue=j[0], date_pose_fin_prevue=None)
-        # Le premier jour est réellement fait : c'est lui le début servi.
+        # L'arrivée du premier jour est pointée : c'est lui le début servi.
         poses = [Intervention.objects.create(
             company=self.company, installation=self.inst, type_intervention='pose',
+            arrivee_site_le=timezone.now() - datetime.timedelta(days=1) if d == j[0] else None,
             date_prevue=d, statut='terminee' if d == j[0] else 'a_preparer') for d in j]
 
         def lire():
@@ -1131,7 +1187,8 @@ class ComplementsDetailTests(TestCase):
         premier, dernier = jours[0].isoformat(), jours[2].isoformat()
         poses = [Intervention.objects.create(
             company=self.company, installation=self.inst, type_intervention='pose',
-            date_prevue=d, date_realisee=d, statut='terminee') for d in jours]
+            arrivee_site_le=timezone.now() - (jour - d),
+            date_prevue=d, statut='terminee') for d in jours]
         Installation.objects.filter(pk=self.inst.pk).update(
             statut=Installation.Statut.INSTALLE, date_pose_prevue=jours[0], duree_pose_jours=2,
             date_pose_fin_prevue=jours[2] + datetime.timedelta(days=4), date_pose_reelle=jour)
@@ -1165,7 +1222,7 @@ class ComplementsDetailTests(TestCase):
         aujourd'hui. Échoue sans la correction : la frise de la fiche datait
         l'étape du clic noté au journal, l'en-tête et la page du client du
         premier jour de pose. Installé ensuite, la date reste ; sans aucune
-        pose datée, le clic est la seule source."""
+        pose datée, le clic n'est jamais une source."""
         from apps.installations.models import InstallationActivity, Intervention
         from apps.installations.suivi_client import suivi_client
         jour = timezone.localdate()
@@ -1182,6 +1239,7 @@ class ComplementsDetailTests(TestCase):
         for date, statut in ((premier, 'terminee'), (jour, 'a_preparer')):
             Intervention.objects.create(
                 company=self.company, installation=self.inst, type_intervention='pose',
+                arrivee_site_le=timezone.now() - (jour - date) if statut == 'terminee' else None,
                 date_prevue=date, statut=statut)
         InstallationActivity.objects.create(
             company=self.company, installation=self.inst,
@@ -1199,7 +1257,7 @@ class ComplementsDetailTests(TestCase):
                          [premier.isoformat()] * 2)
         Intervention.objects.filter(installation=self.inst).delete()
         poser(statut=Installation.Statut.EN_COURS, date_pose_prevue=None)
-        self.assertEqual(en_cours(self._detail()['frise']), jour.isoformat())
+        self.assertIsNone(en_cours(self._detail()['frise']))
 
     def test_signe_lit_l_acceptation_du_devis_sans_date_de_signature(self):
         Installation.objects.filter(pk=self.inst.pk).update(date_signature=None)

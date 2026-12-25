@@ -19,7 +19,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from authentication.permissions import LectureDuModule
+from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
 
 from core.champs_stricts import date_ou_400
 
@@ -41,6 +41,14 @@ ACTIONS_FICHE = ('argent', 'fil', 'materiel', 'planning_semaine', 'reception',
 
 
 class ChantierFicheMixin(EcritureSansMentionMixin):
+    def peut_lire_la_confirmation(self):
+        """RF-4 — ``peut_lire_confirmation`` du détail : les permissions de la
+        route ``confirmation-date-pose/`` elle-même, l'écran ne l'appelle pas
+        quand elle refusera (Admin Ventes, sans code du module)."""
+        from .confirmation_pose import ConfirmationDatePoseView
+        vue = ConfirmationDatePoseView()
+        return all(p.has_permission(self.request, vue) for p in vue.get_permissions())
+
     @oa.extend_schema(responses=oa.OBJ)
     @action(detail=True, methods=['get'], url_path='argent',
             permission_classes=[LectureDuModule])
@@ -117,5 +125,9 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
             retrait_disponible() and self.peut_modifier_le_chantier(installation)
             and (passe_outre.est_directeur(request.user)
                  or not pv_reception_signe(installation)))
+        # P410-04 — la permission même de ``lever_reserve`` : l'écran n'offre
+        # « Lever » qu'à qui le serveur l'acceptera.
+        peut_lever = IsResponsableOrAdmin().has_permission(request, self)
         return Response({**reception_du_chantier(installation),
-                         'peut_retirer_reserve': bool(peut_retirer)})
+                         'peut_retirer_reserve': bool(peut_retirer),
+                         'peut_lever_reserve': bool(peut_lever)})

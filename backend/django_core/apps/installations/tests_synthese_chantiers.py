@@ -138,6 +138,28 @@ class SyntheseChantiersTests(TestCase):
         self._chantier(Installation.Statut.CLOTURE)  # hors compte
         self.assertEqual(lire(), [1, 1, 2])
 
+    def test_a_regler_dit_son_unite_chantiers_et_faits(self):
+        """La tuile compte des CHANTIERS, le panneau liste des FAITS. Échoue
+        sans la correction : ``a_regler_chantiers`` et ``a_regler_faits``
+        n'existaient pas. Le chantier en retard a sa ligne (un fait) sans être
+        un chantier « à régler »."""
+        def lire():
+            data = self._get('aujourdhui')
+            retards = {r['installation_id'] for r in data['synthese']['retards']}
+            chantiers = {x['installation_id'] for x in data['a_regler']
+                         if (x.get('etat') or {}).get('niveau') == 'a_regler'
+                         and x['installation_id'] not in retards}
+            self.assertEqual(data['a_regler_chantiers'], len(chantiers))
+            self.assertEqual(data['a_regler_chantiers'], data['synthese']['nb_a_regler'])
+            self.assertEqual(data['a_regler_faits'], len(data['a_regler']))
+            return data['a_regler_chantiers'], data['a_regler_faits']
+        self.assertEqual(lire(), (0, 0))
+        self._chantier(date_pose_prevue=self.jour + timedelta(days=5))  # sans acompte
+        self._chantier(date_pose_prevue=self.jour - timedelta(days=3))  # en retard
+        chantiers, faits = lire()
+        self.assertEqual(chantiers, 1)
+        self.assertGreater(faits, chantiers)
+
     def test_retard_est_la_regle_unique(self):
         hier = self.jour - timedelta(days=1)
         en_retard = self._chantier(date_pose_prevue=self.jour - timedelta(days=5),
@@ -1793,6 +1815,24 @@ class ContratLot3SyntheseTests(TestCase):
     def _lead(self):
         from apps.crm.models import Lead
         return Lead.objects.create(company=self.company, nom=f'Lead {next(_seq)}')
+
+    def test_client_oppose_le_fait_reste_dit_sans_geste_de_contact(self):
+        """Client opposé au contact : « À régler » dit toujours le retard et
+        l'absence de nouvelle, sans offrir de lui écrire ; témoin inchangé."""
+        oppose, temoin = self._lead(), self._lead()
+        type(oppose).objects.filter(pk=oppose.pk).update(ne_plus_contacter=True)
+        passee = self.jour - timedelta(days=4)
+        attendus = {
+            self._vieux_chantier(30, lead=oppose, date_pose_prevue=passee).pk: [
+                ('retard', 'Replanifier', 'replanifier_prevenir'),
+                ('client_sans_nouvelle', None, None)],
+            self._vieux_chantier(30, lead=temoin, date_pose_prevue=passee).pk: [
+                ('retard', 'Replanifier et prévenir', 'replanifier_prevenir'),
+                ('client_sans_nouvelle', 'Donner des nouvelles', 'donner_nouvelles')]}
+        lignes = self._get('aujourdhui')['a_regler']
+        for pk, attendu in attendus.items():
+            self.assertEqual([(x['genre'], x['bouton'], x['geste']) for x in lignes
+                              if x['installation_id'] == pk], attendu)
 
     def _appel_note(self, lead, jours):
         from django.utils import timezone

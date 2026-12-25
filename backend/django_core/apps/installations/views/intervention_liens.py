@@ -191,8 +191,8 @@ class JourChantierMixin:
 
     def list(self, request, *args, **kwargs):
         """ACHT1529 — chaque ligne de la liste porte ``peut_valider``,
-        ``peut_annuler``, ``peut_redater`` (une valeur par compte, aucune
-        requête) : l'écran retire les boutons sans deviner."""
+        ``peut_annuler``, ``peut_redater``, ``peut_partager_rapport`` (une
+        valeur par compte, aucune requête) : l'écran retire les boutons sans deviner."""
         reponse = super().list(request, *args, **kwargs)
         corps = getattr(reponse, 'data', None)
         lignes = corps.get('results') if isinstance(corps, dict) else corps
@@ -218,12 +218,109 @@ class CouperLienRapportMixin(LienRapportAuBureauMixin, InterventionReserveeAuBur
 
 
 def description_ecrite(reserve, request):
-    """La description d'une réserve telle que le corps la demande — refusée
-    (409) quand ce profil a lu l'originale masquée : rien n'est écrasé."""
+    """La description d'une réserve telle qu'elle sera enregistrée : celle du
+    corps, ou l'originale quand elle porte un montant réservé au bureau pour
+    ce profil (champ ignoré, noté dans la réponse — jamais un refus)."""
+    return texte_garde(reserve, 'description', (request.data.get('description') or '').strip(), request)
+
+
+def texte_garde(objet, champ, nouveau, request):
+    """LA règle d'écriture d'un texte existant par une action de la vue
+    (``core.texte_libre.garder``) : la valeur à poser, ou celle en base quand
+    le champ est ignoré (noté dans la réponse, tracé)."""
     from core import texte_libre
-    nouvelle = (request.data.get('description') or '').strip()
-    texte_libre.refuser_ecriture(reserve.description, nouvelle, request.user)
-    return nouvelle
+    from ..auteurs_textes import noter_retouche
+    garde = texte_libre.garder(objet, champ, nouveau, request.user, request)
+    if garde != getattr(objet, champ, None):
+        noter_retouche(objet, champ, request.user)   # qui écrit devient l'auteur
+    return garde
+
+
+MESSAGE_MEMO_RESERVE = (
+    "Ce mémo contient un montant réservé au bureau : vous ne pouvez ni le "
+    "modifier ni le supprimer. Demandez au bureau de le supprimer.")
+
+
+def memo_a_supprimer(interv, request):
+    """P48-01 — le mémo désigné par le corps (``None`` : inconnu). Qui peut
+    modifier un texte peut le supprimer, et personne d'autre : un mémo réservé
+    pour ce compte (``core.texte_libre.reserve``, la règle de ``modifier-memo``)
+    → 403 en clair, rien n'est touché."""
+    from core import texte_libre
+    memo = interv.voice_memos.filter(id=oa.id_ou_none(request.data.get('memo'))).first()
+    if memo is not None and texte_libre.reserve(memo, 'transcript', request.user):
+        raise PermissionDenied(refus_de_role(MESSAGE_MEMO_RESERVE))
+    return memo
+
+
+MESSAGE_LIGNE_RESERVEE = (
+    "Cette ligne contient un montant réservé au bureau : vous ne pouvez pas la "
+    "supprimer. Demandez au bureau de la supprimer.")
+
+
+def _champs_reserves(ligne, user):
+    from core import texte_libre
+    return [champ for champ in ('designation', 'justification')
+            if texte_libre.reserve(ligne, champ, user)]
+
+
+def ligne_ajoutee(ligne, user):
+    """P49-02 — la ligne n'a pas de créateur en base : qui vient d'y écrire un
+    montant qu'il n'a pas le droit de lire en est noté l'auteur (sinon il ne
+    pourrait ni relire ni supprimer sa propre ligne). Renvoie la ligne."""
+    from ..auteurs_textes import noter_retouche
+    for champ in _champs_reserves(ligne, user):
+        noter_retouche(ligne, champ, user)
+    return ligne
+
+
+def ligne_a_supprimer(cons, request):
+    """P49-02 — la ligne de consommation désignée par le corps (``None`` :
+    inconnue). Même règle que ``memo_a_supprimer`` : un texte réservé pour ce
+    compte → 403 en clair, rien n'est touché. Une ligne de la nomenclature
+    n'est supprimable par personne : son refus d'état (409) reste le sien."""
+    ligne = cons.lignes.filter(id=oa.id_ou_none(request.data.get('ligne'))).first()
+    if ligne is not None and ligne.hors_nomenclature and _champs_reserves(ligne, request.user):
+        raise PermissionDenied(refus_de_role(MESSAGE_LIGNE_RESERVEE))
+    return ligne
+
+
+MESSAGE_PHOTO_RESERVEE = (
+    "La légende de cette photo contient un montant réservé au bureau : vous ne "
+    "pouvez pas supprimer la photo. Demandez au bureau de la supprimer.")
+MESSAGE_SERIE_RESERVEE = (
+    "La désignation de ce relevé contient un montant réservé au bureau : vous ne "
+    "pouvez pas le supprimer. Demandez au bureau de le supprimer.")
+
+
+def photo_a_supprimer(interv, request):
+    """La pièce de l'intervention désignée par le corps (``None`` : inconnue).
+    Même règle que ``memo_a_supprimer``, sur les textes attachés à la pièce :
+    le son d'un mémo réservé ne s'efface pas par ce chemin, ni une photo dont
+    la légende est réservée → 403 en clair, rien n'est touché."""
+    from core import texte_libre
+    from ..field_services import intervention_photos
+    piece = intervention_photos(interv).filter(id=oa.id_ou_none(request.data.get('photo'))).first()
+    if piece is None:
+        return None
+    if any(texte_libre.reserve(memo, 'transcript', request.user)
+           for memo in interv.voice_memos.filter(audio_id=piece.pk)):
+        raise PermissionDenied(refus_de_role(MESSAGE_MEMO_RESERVE))
+    if texte_libre.reserve(getattr(piece, 'annotation', None), 'caption', request.user):
+        raise PermissionDenied(refus_de_role(MESSAGE_PHOTO_RESERVEE))
+    return piece
+
+
+def serie_a_supprimer(interv, request):
+    """Le relevé de n° de série désigné par le corps (``None`` : inconnu).
+    Même règle : une désignation réservée pour ce compte → 403. Un relevé déjà
+    au parc n'est supprimable par personne : son 409 reste le sien."""
+    from core import texte_libre
+    serie = interv.serials.filter(id=oa.id_ou_none(request.data.get('serial'))).first()
+    if (serie is not None and not serie.pousse_parc
+            and texte_libre.reserve(serie, 'designation', request.user)):
+        raise PermissionDenied(refus_de_role(MESSAGE_SERIE_RESERVEE))
+    return serie
 
 
 def reserve_en_vigueur(interv, pk, geste):

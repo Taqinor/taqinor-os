@@ -371,8 +371,8 @@ describe('InterventionsPage — ACHT1529', () => {
     type_intervention: 'pose', statut: 'sur_site', ...plus,
   })
   // Les droits tels que le serveur les sert : le Technicien n'en a aucun, le bureau les a tous.
-  const TECHNICIEN = { peut_valider: false, peut_annuler: false, peut_redater: false }
-  const BUREAU = { peut_valider: true, peut_annuler: true, peut_redater: true }
+  const TECHNICIEN = { peut_valider: false, peut_annuler: false, peut_redater: false, peut_partager_rapport: false }
+  const BUREAU = { peut_valider: true, peut_annuler: true, peut_redater: true, peut_partager_rapport: true }
 
   const rendre = (item, vue = 'kanban') => {
     localStorage.setItem('taqinor.interventions.view', vue)

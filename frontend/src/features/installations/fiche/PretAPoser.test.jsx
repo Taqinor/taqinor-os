@@ -150,30 +150,20 @@ describe('PretAPoser — point final d’une valeur texte', () => {
       expect(rendre(`23 ${mois}`)).toBe(`23 ${mois}`)
     })
 
-  it.each([['declaration_bt', false], ['non_concerne', true], [null, true]])(
-    '« Non concerné » avec le régime suggéré %s : coché = %s', (code, coche) => {
-      const points = exemple.points.map((p) => (p.cle === 'dossier_82_21' ? { ...p, ok: true, valeur: 'Non concerné.' } : p))
-      const { container } = render(<PretAPoser pretAPoser={{ ...exemple, points }} regimeSuggere={code && { code, label: code }} />)
-      const ligne = container.querySelector('[data-cle="dossier_82_21"]')
-      expect(within(ligne).getByRole('img', { name: coche ? 'fait' : 'à faire' })).toBeInTheDocument()
-      expect(ligne).toHaveTextContent(coche ? 'Non concerné' : 'à renseigner')
-      expect(compteur(container)).toBe(`${exemple.nombre_ok - (coche ? 0 : 1)} sur ${exemple.total}`)
-    })
-
-  // T7-5 — aucun article compté par le serveur (acquis, sans nombre) : jamais « Matériel complet ».
+  // T10-1 — le point servi est lu tel quel, jamais rejugé ; le compteur est celui du serveur.
   it.each([
-    ['une prestation du catalogue', [{ produit_id: 7, designation: 'Entretien' }], 'Aucun matériel à livrer', 'fait'],
-    ['une liste vide', [], 'Liste du matériel', 'à faire'],
-    ['une ligne libre', [{ produit_id: null, designation: 'Câble' }], 'Liste du matériel', 'à faire'],
-    ['une liste non servie', null, 'Liste du matériel', 'à faire'],
-  ])('matériel sans article, %s', (_cas, bom, libelle, etat) => {
-    const points = exemple.points.map((p) => (p.cle === 'materiel' ? { ...p, ok: true, valeur: null } : p))
+    ['dossier dit « Non concerné »', 'dossier_82_21', { ok: true, valeur: 'Non concerné' }, 'fait', 'Non concerné'],
+    ['dossier resté par défaut', 'dossier_82_21', { ok: false, valeur: 'à renseigner' }, 'à faire', 'à renseigner'],
+    ['aucun matériel', 'materiel', { ok: true, libelle: 'Aucun matériel à livrer', valeur: null }, 'fait', 'Aucun matériel à livrer'],
+    ['liste vide', 'materiel', { ok: false, libelle: 'Liste du matériel', valeur: 'à renseigner' }, 'à faire', 'Liste du matériel'],
+  ])('%s', (_cas, cle, servi, etat, texte) => {
+    const points = exemple.points.map((p) => ({ ...p, ok: true, ...(p.cle === cle ? servi : null) }))
     const nombre_ok = points.filter((p) => p.ok).length
-    const { container } = render(<PretAPoser pretAPoser={{ ...exemple, points, nombre_ok }} bom={bom} />)
-    const ligne = container.querySelector('[data-cle="materiel"]')
-    expect(ligne).toHaveTextContent(libelle)
-    expect(ligne).not.toHaveTextContent('Matériel complet')
+    const { container } = render(<PretAPoser pretAPoser={{ ...exemple, points, nombre_ok }} />)
+    const ligne = container.querySelector(`[data-cle="${cle}"]`)
     expect(within(ligne).getByRole('img', { name: etat })).toBeInTheDocument()
-    expect(compteur(container)).toBe(`${nombre_ok - (etat === 'fait' ? 0 : 1)} sur ${exemple.total}`)
+    expect(ligne).toHaveTextContent(texte)
+    expect(compteur(container)).toBe(`${nombre_ok} sur ${exemple.total}`)
+    expect(within(container).queryAllByRole('img', { name: 'à faire' })).toHaveLength(etat === 'fait' ? 0 : 1)
   })
 })

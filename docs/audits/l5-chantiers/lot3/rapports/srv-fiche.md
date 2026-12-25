@@ -1,5 +1,29 @@
 # Rapport du lot `srv-fiche` (24/12/2026, branche `lane/l5ch3-srv-fiche`)
 
+> **PC8-01 : CORRIGÉ pour la date de POSE (les deux trous de `jours_reels.py`), commits `5d11550dbc`, `6544c0f300` et `e5c55e48cd` ; tests par la route de la page du client, `tests_suivi_client.py` : `test_trou_1_pose_sans_date_prevue_terminee_en_retard_aucune_date`, `test_trou_2_faite_et_cliquee_le_lendemain_du_jour_prevu`, `test_pose_pointee_il_y_a_huit_jours_statuts_cliques_aujourd_hui`. Les AUTRES dates de la page peuvent encore venir d'un clic (points 1 à 3).**
+>
+> État de la CI, lu le 24/12 : à `f3ea402f85` le lot 3 des tests serveur était ROUGE (2 erreurs, dont le trou 1) et cinq autres annulés ; la correction `e5c55e48cd` n'y était pas encore. Elle est dans `caeb8a1a2d`, dont la CI était en cours à l'écriture de cette ligne : le trou 1 reste à confirmer vert.
+>
+> Reste, à inscrire au plan (rien n'est commencé) :
+> 1. Page du client : « Mise en service », « Réception avec vous », « Matériel commandé » et « Dossier complet », avec leurs nouvelles, prennent le jour du clic quand aucune date n'est saisie (`services._stamp_statut_dates`, sinon le journal par `entete_chantier._date_atteinte`).
+> 2. Page du client : la nouvelle « Votre pose est planifiée. » est datée du passage à « Planifié » au journal (`suivi_client.nouvelle_de_planification`).
+> 3. Page du client : le compte rendu, dans les documents, est daté de `date_realisee`, remplie au clic « Terminée » (`suivi_client._documents`).
+> 4. Écran `SuiviClient.jsx::avecLeJourDeLaPose` : date l'étape « Pose » avec `pose.date_debut` même quand le serveur sert `date` à `null` ; doit dire « prévue » et afficher `pose.periode`.
+> 5. `date_pose_reelle` saisie le jour même du clic « Installé » : écartée comme une estampille, faute de marque qui les distingue.
+> 6. Dates affichées des chantiers 74, 75 et 77 : à rejouer sur la pile.
+
+> **En tête, 24/12/2026 : date fausse du début de pose sur la page du client (régression du tour 8), corrigée, tests NON LANCÉS.** La fonction `debuts_reels_de_pose` venait du commit `fbe24b2dbb` (« Début réel de pose : la carte, la fiche et la page du client lisent la même fonction en lot ») ; corrigée ici à la demande de l'orchestrateur, règle dans `installations/jours_reels.py`.
+> - Cause, lue dans le code : sans journée faite, le début se repliait sur le jour du passage à « En cours » noté au journal. Repli supprimé de `selectors_lot` et de `entete_chantier._date_atteinte` ; le test qui le figeait est retiré.
+> - Ordre, durci après la contre-vérification : (a) arrivée POINTÉE d'une intervention de pose, (b) date de pose réelle saisie, (c) date prévue, dite prévue. `date_realisee` et le statut d'une intervention ne sont plus jamais des sources.
+> - Pose finie sans (a) ni (b) : `pose.periode` = « pose prévue le 10 déc. — terminée », étape « Pose » sans date, pas de « La pose a commencé. ». Sans aucune date : tout à `null` côté client, « à renseigner » sur la frise du bureau.
+> - Précision ajoutée : le système remplit seul `date_pose_reelle` au clic « Installé ». Une valeur égale au jour de ce clic au journal n'est pas retenue. Limite : une vraie saisie datée de ce même jour est écartée aussi.
+> - Effet à connaître : une équipe qui ne pointe pas son arrivée laisse la pose « prévue », même « En cours », jusqu'à la saisie de la date réelle.
+> - Tests par la route de la page du client (`tests_suivi_client.py`) : `test_pose_pointee_il_y_a_huit_jours_statuts_cliques_aujourd_hui`, `test_trou_1_pose_sans_date_prevue_terminee_en_retard_aucune_date`, `test_trou_2_faite_et_cliquee_le_lendemain_du_jour_prevu`. Les tests carte, matériel et prochaine action qui dataient une pose par son statut pointent maintenant l'arrivée.
+> - **Rouge de CI du trou 1 (`KeyError: 'suivi_client'`) : défaut du produit, corrigé, test non relancé ici.** La route rendait 404 : `Intervention.lien_client_expire` éteignait le lien dès « Terminée » quand l'intervention n'a pas de date prévue (règle APUB35, tâche cochée d'accès public). **APUB35 est donc restreinte** : une POSE sans date suit la règle des poses datées (servie jusqu'à la réception, plus un jour ; éteinte si le chantier est réceptionné sans aucune date) ; toute autre intervention sans date expire toujours à « Terminée ». `tests_xfsm7_lien_client.py::test_sans_date_prevue_expire_a_la_cloture` le dit pour les deux cas. Le trou 2 n'est pas concerné : sa pose est datée, le lien reste servi.
+> - Les chantiers 74, 75 et 77 n'ont pas été relus : leurs données ne sont pas accessibles d'ici. À rejouer sur la pile.
+> - Écran à faire : `SuiviClient.jsx::avecLeJourDeLaPose` date l'étape « Pose » avec `pose.date_debut` même quand le serveur sert `date` à `null` ; il doit alors écrire « prévue ». Aucun écran ne lit encore `pose.periode` : la phrase est servie, pas affichée.
+> - Reste, non touché : pour le client, « mise en service », « réception » et « matériel commandé » sans date saisie prennent encore le jour du clic ; « Votre pose est planifiée. » est datée du passage au journal.
+
 **Aucun test Django n'a été lancé** (ni Django ni base dans cette session) : chaque test est écrit, « non lancé ». Contrôles relancés sur la branche entière, sorties : flake8 (120) et py_compile sans erreur ; `lint-imports` « Contracts: 22 kept, 0 broken » ; `check_forme_code --base origin/main` « OK — forme du code conforme (C20) » ; `check_ownership` « OK — 20595 fichiers » ; `check_api_shapes` « OK : 369 endpoint(s) » ; `check_tenant_isolation`, `check_fk_scoping`, `check_api_contract`, `check_action_permission_override` OK. `check_openapi_schema` : non exécutable ici (« No module named 'django' »).
 
 - **Contrats** : `6026f672` (premier commit), puis `093523d6` (retrait) et l'ajout photo / origine d'une réserve.

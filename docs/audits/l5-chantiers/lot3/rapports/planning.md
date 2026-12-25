@@ -1,3 +1,5 @@
+**PLA6-M1b, position d'un chantier (24/12/2026) : avant ce lot, AUCUN écran ne permettait de la saisir. Champs exacts : `Installation.gps_lat` et `Installation.gps_lng` (`models_installation.py`). Elle se saisit maintenant au Planning ; le champ manque toujours sur la fiche du chantier.**
+
 # Lot `planning` — rapport de la session de construction (24/12/2026)
 
 Branche `lane/l5ch3-planning`, partie de `origin/dev-l5-chantiers-lot3` (3449a0eb). Onze commits poussés, un par écart ou par tâche. Rien n'a été vu sur la pile : tout ce qui suit est prouvé par jsdom et par la feuille de style, le verdict à l'écran reste à rendre.
@@ -375,6 +377,44 @@ Après fusion de l'intégration (`9b4d877c92`) : 708 tests vitest de `src/pages/
 
 Le test P45-02 rouge après le pli : le correctif AU5-1 d'une autre session avait limité la même lecture aux comptes qui planifient, et mon test vérifiait d'abord qu'un technicien la fait. Gardé : un compte qui porte un code des chantiers lit les interventions (sans quoi le technicien et le téléphone montrent des propositions que la fenêtre refuserait) ; l'Admin Ventes ne les demande pas, et l'appel reste sans bandeau.
 
-Matériel affiche encore « Dossier réseau à renseigner » et se tait sur « Non concerné » (`direDossier`, attendu par ses tests T7-2). Pour la même phrase partout : `direDossierCommeLaFiche`, dans la session de Matériel.
-
 `check_test_placement` attend toujours les lignes « Nouveau fichier car : » listées plus haut.
+
+## Après le tour 7 : « une seule source » pour le dossier réseau (24/12/2026)
+
+**Le Planning affirmait un faux.** Pour une pose servie `prete: true` avec `avertissement_dossier: "Dossier réseau non approuvé"`, la carte disait « matériel, acompte et dossier 82-21 en règle ». Aucun code de l'écran ne lisait cette clé, et les tests fabriquaient une ancienne forme (`dossier_82_21` dans `manques`) que le serveur n'émet plus. La correction PLA7-F2 du tour 7 portait sur cette ancienne forme : elle n'avait aucun effet avec le serveur actuel.
+
+Corrigé : l'avertissement s'affiche tel que servi, sur une carte prête comme sur une carte qui attend, et la carte prête dit alors « Prête : matériel et acompte en règle ». « Dossier 82-21 en règle » ne s'écrit plus jamais : `avertissement_dossier: null` veut aussi dire « non concerné ». « Prête » vient de `prete` seul. La lecture de la fiche pour le dossier est retirée. Tests refaits sur l'échantillon du contrat : quatre rouges sur l'ancien code, verts ici.
+
+**Reste chez Matériel** : `sansBlocageDuDossier`, la lecture des fiches de `usePlanning` et les tests T7-2 de `MaterielChantiers` portent sur la même ancienne forme, donc du code mort avec le serveur actuel (`materiel_chantiers._avertissement_dossier` sert `avertissement`). `posable` et `direDossier` ne restent dans `PlanningSemaine.helpers.js` que pour lui : à retirer ensemble.
+
+Test P45-02 : son témoin est désormais un compte qui planifie, il tient donc que la lecture soit réservée ou non à ces comptes. L'Admin Ventes ne demande toujours pas la route et ne voit pas « Accès réservé ».
+
+## Tour 8 (24/12/2026)
+
+`verdicts-8/Planning.md` n'est pas sur la branche d'intégration : corrigé d'après le message reçu. **L'écran réel n'a pas été rejoué.**
+
+| Point | Correction |
+|---|---|
+| PLA7-F2, « dossier 82-21 en règle » à tort | L'avertissement est affiché tel que servi ; la carte ne dit jamais « en règle », et rien si le serveur ne sert rien |
+| PLA6-M1b, position sans endroit où la saisir | La case météo est un bouton qui ouvre la saisie AU PLANNING : lien Google Maps ou coordonnées, par chantier. Un lien vers la fiche n'aurait mené à rien : elle n'a pas ce champ. Sans le droit de planifier, le manque est dit sans être réclamé |
+| F1, « À placer » sous le pli | Mesuré sur la page statique à 1440×900, semaine du 21, cinq chantiers : trois cartes entières au lieu de deux, et « 5 chantiers » en tête. **Partiel** : les autres se voient en défilant |
+| PLA8-F1, recherche « kasbah marrakech » | Chaque mot est cherché séparément dans le nom, la ville, la référence et l'équipe, sans accent ni casse |
+| PLA8-F2, retrait proposé sur une pose commencée | Plus proposé : la fenêtre dit « Cette pose a déjà commencé : elle ne se retire plus du planning. » |
+| PLA8-F3, poignée en lecture seule | Retirée sans le droit de placer |
+| « Valider » sans présélection | Défaut réel, pas seulement la charge de la pile : pendant la lecture des comptes, la fenêtre montrait « Garder le technicien actuel » et se laissait envoyer ainsi. La personne proposée est nommée, et rien ne s'envoie avant la fin de la lecture |
+
+La saisie de la position passe par deux routes existantes : `POST /crm/leads/resoudre-gps/` (lit un lien, n'écrit rien, exige `crm_modifier`) et le PATCH du chantier (`gps_lat`, `gps_lng`). Des coordonnées collées se lisent sans la première. Un texte qui ne donne que la ville est refusé. **À vérifier sur la pile** : un PATCH réel, puis la météo du jour après relecture.
+
+Reste hors de ce lot : texte contradictoire de « Passer outre » (F3 ; `garde_absence.raison_pose_equipe_absente` et `EFFET`, serveur) ; champ « Régime : Non concerné » (PLA6-M2, `InstallationDetail.jsx`) ; ciel et température (attend Reda).
+
+## Tour 9 (24/12/2026)
+
+Verdict rendu sur `a564847dcd`, avant ma poussée du tour 8 : F1 (partiel), PLA7-F2 « non concerné », PLA8-F1, F2, F3 et la saisie depuis la météo y étaient déjà corrigés.
+
+**D'où vient la position** : `carte_chantier.position_du_site` lit `Installation.gps_lat` / `gps_lng`, pour la météo comme pour la carte. Le GPS de la fiche du lead y est copié UNE fois, à la création du chantier (`services.py`, `_create`) : le corriger ensuite sur le lead ne change rien au chantier. Un lien vers le lead aurait donc trompé, et aucun n'est posé.
+
+- **Vue Carte vide** : « Renseigner la position de ces N chantiers » ouvre la même saisie que la case météo. Sans le droit de planifier : « Position à renseigner par le bureau. », ici et dans la bande météo.
+- **PLA9-F1, « Calendrier »** : `frontend/src/pages/CalendarPage.jsx` a été repris par la session transverse (99e7e9a1c4) ; non touché. Cause lue : le `catch` de `onDrop` jette l'erreur et écrit « Replanification impossible. » sans la raison du serveur.
+- **PLA9-F2, titre de « Passer outre »** : ouverte depuis le Planning, la fenêtre a sa marge (20 px, `66-planning.css`, tenue par un test). Le défaut reste sur les pages sans règle propre, dont « Calendrier » : `.safe-top` de `deploy/02-coquille.css` remet la marge haute à 0. Une correction dans `ui/AlertDialog.jsx` ou cette feuille commune vaudrait pour tous.
+- **PLA6-M2, ligne du dossier non cliquable** : au Planning, l'avertissement est un lien vers la fiche. Si la ligne visée est celle de la fiche, elle est à sa session.
+- **F3** : textes du serveur (`garde_absence`), inchangé.

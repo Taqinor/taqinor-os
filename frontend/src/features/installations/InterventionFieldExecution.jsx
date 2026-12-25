@@ -31,7 +31,7 @@ import {
 import { estConflit } from './offline/outbox'
 import { makeOpId, notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
 import { useFieldOutbox } from './offline/useFieldOutbox'
-import { errorMessageFrom, toastError, toastWithUndo } from '../../lib/toast'
+import { errorMessageFrom, toastWithUndo } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
 import { suivreEnvoi } from './offline/envoisEnCours'
 import ConsentementGpsBloquant, { consentementBloquant } from './ConsentementGpsBloquant'
@@ -54,12 +54,14 @@ import {
 } from '../ged/capture'
 import { garantieLabel, garantieColor } from '../sav/equipement'
 import { TICKET_OPEN_STATUSES, TICKET_STATUS_LABELS } from '../sav/ticketStatuses'
+import { phraseTicketsSav } from './fiche/phrases'
 import { brouillonDuMot, etatJournee, finDeJourneeLe } from './terrain/etatJournee'
 import { garderDepuisImage, lireVignette } from './terrain/vignettes'
 import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
-import { arretAvecSaisies, lireCoches, pointsAvecCoches, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
+import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { raisonEchec } from './terrain/raisonEchec'
 import { readCache } from '../offlinesync/readCache'
+import { surTourneeTardive } from '../offlinesync/lectureRapide'
 
 // N91/F21 — message commun quand une action a été MISE EN FILE (hors-ligne) :
 // elle se synchronisera toute seule au retour du réseau.
@@ -385,6 +387,7 @@ function ClientInfoPanel({ intervention }) {
   const [equipements, setEquipements] = useState([])
   const [tickets, setTickets] = useState([])
   const [dateMes, setDateMes] = useState(null)
+  const [ticketsSav, setTicketsSav] = useState(null) // P47-05 : { nombre, visibles, code, motif }
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -403,7 +406,10 @@ function ClientInfoPanel({ intervention }) {
       const enListe = (rows) => (Array.isArray(rows) ? rows : (rows?.results ?? []))
       if (eq.status === 'fulfilled') setEquipements(enListe(eq.value))
       if (tk.status === 'fulfilled') setTickets(enListe(tk.value))
-      if (inst.status === 'fulfilled') setDateMes(inst.value.data?.date_mise_en_service ?? null)
+      if (inst.status === 'fulfilled') {
+        setDateMes(inst.value.data?.date_mise_en_service ?? null)
+        setTicketsSav(inst.value.data?.tickets_sav ?? null)
+      }
     }).finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [installationId])
@@ -453,7 +459,9 @@ function ClientInfoPanel({ intervention }) {
             )}
           </span>
         ) : (
-          <span className="text-muted-foreground">Aucun ticket SAV ouvert.</span>
+          <span className="text-muted-foreground">
+            {phraseTicketsSav(ticketsSav, tickets.length, 'Aucun ticket SAV ouvert.') ?? 'Aucun ticket SAV ouvert.'}
+          </span>
         )}
       </div>
       {/* Date de mise en service. */}
@@ -1229,25 +1237,28 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
 
   // Un échec ne vide jamais ce qui est affiché : dernières valeurs, sinon la copie du téléphone.
   const load = useCallback(() => Promise.all([
-    lireSecurite(id).then((r) => { setSafety(r.data); setSecuriteEnPanne(false) })
+    lireSecurite(id, (data) => { setSafety(data); setSecuriteEnPanne(false) }).then((r) => { setSafety(r.data); setSecuriteEnPanne(false) })
       .catch((err) => setSecuriteEnPanne(!!err?.response)).finally(() => setSecuriteLue(true)),
     (async () => {
       // Ce qui avait déjà quitté le téléphone AVANT cette lecture y figure : seul cela sort de la liste.
       const gardees = new Set((await binaryOutbox.pending()).map((o) => o.client_op_id))
       const prep = new Set(enPrep.current)
       const jusqua = rang.current
-      const { data, copieDu } = await lirePhotos(id)
-      setSlots(Object.values(data?.groupes ?? {}).flat().filter((s) => s.obligatoire))
-      if (!copieDu) setPrises((l) => l.filter((p) => gardees.has(p.id) || prep.has(p.id) || p.rang > jusqua))
+      const poser = (data, copieDu) => {
+        setSlots(Object.values(data?.groupes ?? {}).flat().filter((s) => s.obligatoire))
+        if (!copieDu) setPrises((l) => l.filter((p) => gardees.has(p.id) || prep.has(p.id) || p.rang > jusqua))
+      }
+      const { data, copieDu } = await lirePhotos(id, (tardive) => poser(tardive, null))
+      poser(data, copieDu)
     })().catch(() => undefined),
-    stop.installation && Promise.all([
-      lireAvecCopie('checklist', stop.installation, () => installationsApi.getChecklist(stop.installation, { suppressErrorToast: true })),
-      lireCoches(stop.installation),
-    ])
-      .then(([{ data }, coches]) => {
-        setItems(pointsAvecCoches(data?.items ?? [], coches))
+    stop.installation && (async () => {
+      const poser = async (data) => {
+        setItems(pointsAvecCoches(data?.items ?? [], await lireCoches(stop.installation)))
         setChecklistRefus(null)
-      })
+      }
+      await poser((await lireAvecCopie('checklist', stop.installation,
+        () => installationsApi.getChecklist(stop.installation, { suppressErrorToast: true }), poser)).data)
+    })()
       .catch((err) => {
         const refus = [403, 404].includes(err?.response?.status)
         if (refus) setItems([])
@@ -1309,7 +1320,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       if (!r.queued) { onChanged?.(); await load(); return }
       setItems((p) => p.map((it) => (it.cle === item.cle ? { ...it, fait: true } : it)))
       toast.success(QUEUED_MSG)
-    } catch (err) { if (err?.response?.status !== 401) toastError(errorMessageFrom(err, 'Mise à jour impossible.'), { id: cible }) }
+    } catch (err) { if (err?.response?.status !== 401) await direRefus(cible, errorMessageFrom(err, 'Mise à jour impossible.'), err) }
     finally { setBusy(false); setCoche(null) }
   }
   // Pastille « N en échec » : tout ce qui a été refusé repart, puis l'écran relit ce que le serveur a pris.
@@ -1607,6 +1618,8 @@ export function SurLeToitPage() {
       })
   }, [id])
   useEffect(() => { charger() }, [charger])
+  // Tour 9 — la copie sert dès que le réseau se tait ; la réponse, quand elle vient, prend sa place.
+  useEffect(() => surTourneeTardive(charger), [charger])
   // Arrêt à l'écran : c'est « Sur le toit » qui relit au retour du réseau.
   useEffect(() => {
     if (stop) return undefined

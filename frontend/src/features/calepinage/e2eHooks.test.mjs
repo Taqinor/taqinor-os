@@ -871,6 +871,7 @@ export const ALL_HOOKS = [
   'cal-brouillon-ignorer',
   'cal-brouillon-perime',
   'cal-brouillon-reprendre',
+  'cal-brouillon-reprise-ecartee',
   'cal-brouillon-resume',
   // ── atelier/BandeauConceptionRapide.jsx (ACAL1007) ──
   'cal-conception-rapide',

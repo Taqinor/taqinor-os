@@ -349,6 +349,47 @@ class TestLienRapportToken(TestCase):
         for key in resp.data:
             self.assertNotIn('prix', key.lower())
 
+    def test_b1_compte_rendu_public_sans_montant_dans_les_designations(self):
+        """Garde de fusion B1 — page et PDF ouverts par le lien du client : ni
+        « 900 DH » ni « 900 » d'une ligne hors devis ; « Location nacelle »
+        reste, la désignation d'un produit du catalogue sort mot pour mot."""
+        import json
+        from unittest import mock
+
+        from apps.installations import field_capture, intervention_pdf
+        from apps.installations.models import ConsommationLigne
+        from apps.stock.models import Produit
+        coffret = Produit.objects.create(
+            company=self.company, nom='Coffret DH 63', sku='B1-PUB', prix_vente=1, quantite_stock=1)
+        cons = field_capture.ensure_consommation(self.interv)
+        for designation, produit in (('Location nacelle 900 DH', None), ('Coffret DH 63', coffret)):
+            ConsommationLigne.objects.create(
+                company=self.company, consommation=cons, designation=designation,
+                produit=produit, quantite_utilisee=1, hors_nomenclature=True)
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            signataire_nom='Client Test, payé 900 DH')
+        token = self.interv.ensure_lien_rapport_token()
+        page = APIClient().get(f'{PUBLIC_BASE}/intervention-rapport/{token}/')
+        self.assertEqual(page.status_code, 200, page.content)
+        self.assertCountEqual([li['designation'] for li in page.data['consommation']
+                               if li['hors_nomenclature']],
+                              ['Location nacelle', 'Coffret DH 63'])
+        self.assertEqual(page.data['signataire_nom'], 'Client Test')
+        # Le jeton est tiré au hasard : il peut contenir « 900 ».
+        lu = json.dumps(page.json(), ensure_ascii=False).replace(str(token), '')
+        self.assertNotIn('900', lu)
+        rendus = []
+
+        def capter(html):
+            rendus.append(html)
+            return b'%PDF-test'
+        with mock.patch.object(intervention_pdf, '_html_to_pdf', side_effect=capter):
+            pdf = APIClient().get(f'{PUBLIC_BASE}/intervention-rapport/{token}/pdf/')
+        self.assertEqual(pdf.status_code, 200)
+        self.assertNotIn('900', rendus[0])
+        self.assertIn('Location nacelle', rendus[0])
+        self.assertIn('Coffret DH 63', rendus[0])
+
     def test_reponses_publiques_noindex_no_store(self):
         """APUB36 — page de compte-rendu, PDF, photo et leurs 404 : jamais
         indexés ni gardés en cache partagé ; PDF et photos en ``nosniff``."""

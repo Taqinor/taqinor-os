@@ -264,6 +264,30 @@ class ApiContratsTests(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         return r, L.CHEMIN_PUBLIC.format(jeton=jeton_de(r.data['url']))
 
+    def test_whatsapp_client_oppose_aucun_lien(self):
+        """Client opposé au contact : 409 du contrat, aucun lien, une ligne à
+        l'historique ; l'acte qu'il ouvre par son lien déjà reçu reste
+        lisible. Opposition levée : le lien est rendu."""
+        from apps.crm.models import Lead
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        lead = Lead.objects.create(
+            company=self.v.company, nom='EXEMPLE', ne_plus_contacter=True)
+        Installation.objects.filter(pk=self.v.chantier.pk).update(lead=lead)
+        r = self.api.post(ACTE.format(acte.pk) + 'whatsapp/')
+        self.assertEqual((r.status_code, r.data['code']), (409, T.CODE_CLIENT_OPPOSE))
+        self.assertEqual(dict(r.data), charger_echantillon(
+            'acte_contractuel.json')['exemple_409_client_oppose'])
+        fil = self.v.chantier.activites
+        self.assertEqual(fil.filter(
+            body__contains='non envoyé : client opposé au contact').count(), 1)
+        self.assertFalse(fil.filter(body__contains='Lien WhatsApp').exists())
+        self.assertIsNotNone(selectors_acte_public(acte.pk))
+        Lead.objects.filter(pk=lead.pk).update(ne_plus_contacter=False)
+        r, _chemin = self._lien_public(acte)
+        self.assertTrue(r.data['wa_url'].startswith('https://wa.me/'), r.data['wa_url'])
+        self.assertEqual(fil.filter(
+            body__contains='non envoyé : client opposé au contact').count(), 1)
+
     def test_whatsapp_prepare_le_message_sans_rien_envoyer(self):
         """Acte émis : le geste rend le numéro, le message et son lien, écrit
         une ligne à l'historique du chantier, et ne rend aucun PDF."""
