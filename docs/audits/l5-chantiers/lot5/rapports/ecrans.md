@@ -101,3 +101,11 @@ Décisions du 25/12 « inchangé » : ACHT1941, 1942, 1948, 1954, 1962 et 1975 s
 le code sert déjà, depuis e9f6cc0b61 (25/12, 00 h 33, « Décision du fondateur : le lien suffit, sans code »), le devis
 accepté et le reçu d'acompte sur le lien de suivi, sans compte (`tests_suivi_client.py::test_devis_signe_et_recu_ouverts_par_le_jeton_de_la_page`).
 Rien n'est changé tant que Reda n'a pas dit laquelle des deux réponses vaut ; la tâche reste ouverte.
+
+### Rôle Directeur (D-CHL5-73, APOD4, journal des réglages)
+
+| Point | Commit | Ce qui change | Tests | Reste |
+|---|---|---|---|---|
+| D-CHL5-73 | 386ef66346, a899d11edd | Seul un Directeur réinitialise le mot de passe ou change l'e-mail d'un Directeur ; personne ne s'accorde l'accès d'urgence | 6 sans base et 27 d'écran joués, 5 écrits non joués | deux comptes peuvent encore se l'accorder l'un à l'autre ; un Administrateur peut désactiver ou rétrograder un Directeur non protégé |
+| APOD4 | 07b0b171fe | Seul un Directeur consent à une session support sur un compte Directeur | 1 écrit non joué | un Directeur dont le rôle est suspendu par un accès d'urgence n'est pas couvert |
+| Journal des réglages | f33999a36e | Commission, parrainage et prix cible : le changement se lit, les valeurs vont au Directeur seul | 1 joué sans base, 1 écrit non joué | /admin (superutilisateur) montre encore les valeurs brutes |
