@@ -369,6 +369,35 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(stops[sans.pk]['series']['total'])
         self.assertIsNone(stops[sans.pk]['bilan_du_jour']['panneaux_poses'])
 
+    def test_series_relevees_le_compte_de_la_capture_et_de_la_fiche(self):
+        """Le parc compte, un numéro repris au parc ne compte qu'une fois, une
+        pièce sans numéro attendu (rail) ne compte pas, et un article ne
+        dépasse pas son attendu : 2 panneaux + 1 onduleur sur 3."""
+        from apps.installations.entete_chantier import series_chantier
+        from apps.installations.selectors import serials_attendus_intervention
+        from apps.sav.models import Equipement
+        iv = self._iv()
+        self._nomenclature(self.inst, [
+            ('Panneau', 'panneau', 2), ('Onduleur', 'onduleur', 1), ('Rail', 'structure', 30)])
+        panneau, onduleur, rail = [x['produit_id'] for x in self.inst.bom]
+        for produit_id, numero, nom in ((panneau, 'P1', ''), (panneau, 'P2', ''), (panneau, 'P3', ''),
+                                        (rail, 'R1', ''), (None, 'O1', 'onduleur')):
+            ComponentSerial.objects.create(
+                company=self.company, intervention=iv, produit_id=produit_id,
+                designation=nom, numero_serie=numero)
+        for produit_id, numero in ((onduleur, 'o1'), (panneau, 'P4')):
+            Equipement.objects.create(
+                company=self.company, installation=self.inst,
+                produit_id=produit_id, numero_serie=numero)
+        series = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)['series']
+        self.assertEqual((series['faits'], series['total']), (3, 3))
+        capture = serials_attendus_intervention(iv)
+        self.assertEqual((capture['nb_releves'], capture['nb_attendus']), (3, 3))
+        directeur = User.objects.create_user(
+            username=f'jt-d-{next(_seq)}', password='x', company=self.company, role_legacy='admin')
+        fiche = series_chantier(self.inst, directeur)
+        self.assertEqual((fiche['nb_releves'], fiche['nb_attendus']), (3, 3))
+
     # ── ACHT1517 — bilan du soir : panneaux posés, chantier nettoyé ───────
     def test_panneaux_poses_series_de_panneaux_de_cet_arret_seulement(self):
         from apps.stock.models import Produit

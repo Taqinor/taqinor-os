@@ -48,3 +48,22 @@ def chantiers_par_fragment_de_serie(company, fragment):
                 mis_au_rebut=False, numero_serie__icontains=fragment)
         .exclude(statut=Equipement.Statut.REMPLACE)
         .values('installation_id'))
+
+
+def equipements_series_des_chantiers(company, installation_ids):
+    """Équipements du parc de ces chantiers qui PORTENT déjà un n° de série
+    (jamais un équipement remplacé), en dicts ``{id, installation_id,
+    produit_id, numero_serie}`` : une requête, bornée à la société. Lu par
+    ``installations`` pour compter les séries déjà au parc (import CSV,
+    checklist) sans importer ``sav.models``."""
+    from .models import Equipement
+    ids = list(installation_ids)
+    if company is None or not ids:
+        return []
+    return list(
+        Equipement.objects
+        .filter(company=company, installation_id__in=ids)
+        .exclude(statut=Equipement.Statut.REMPLACE)
+        .exclude(numero_serie__isnull=True).exclude(numero_serie='')
+        .order_by('id')
+        .values('id', 'installation_id', 'produit_id', 'numero_serie'))

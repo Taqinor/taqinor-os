@@ -18,14 +18,15 @@ def porteurs_de_serie(company, produit_ids):
         categorie__type_equipement__in=list(types_equipement_hors_parc()))
 
 
-def _numeros_du_chantier(company, installation, porteurs):
-    """``{produit_id: [série]}`` : relevés de TOUTES les interventions du
-    chantier, puis équipements du parc déjà sériés ; un numéro (casse ignorée)
-    ne compte qu'une fois, le relevé d'abord. Un relevé sans produit dont la
-    désignation nomme un seul porteur compte pour lui, comme à la poussée au
-    parc. Deux requêtes."""
-    from apps.sav.selectors import equipements_series_du_chantier
-    from .models import ComponentSerial
+CHAMPS_RELEVE = ('id', 'produit_id', 'designation', 'numero_serie', 'intervention_id')
+
+
+def _numeros_du_chantier(porteurs, releves, parc):
+    """``{produit_id: [série]}`` des articles porteurs : relevés de TOUTES les
+    interventions du chantier (dicts ``CHAMPS_RELEVE``, par id), puis
+    équipements du parc déjà sériés ; un numéro (casse ignorée) ne compte
+    qu'une fois, le relevé d'abord. Un relevé sans produit dont la désignation
+    nomme un seul porteur compte pour lui, comme à la poussée au parc."""
     from .selectors import produit_par_designation
     vus, par_produit = set(), {}
 
@@ -38,17 +39,20 @@ def _numeros_du_chantier(company, installation, porteurs):
             'id': pk, 'numero_serie': numero,
             'intervention': intervention, 'source': source})
 
-    for s in (ComponentSerial.objects
-              .filter(company=company, intervention__installation=installation)
-              .exclude(numero_serie='').order_by('id')):
-        produit_id = s.produit_id
+    for s in releves:
+        produit_id = s['produit_id']
         if produit_id is None:
             produit_id = getattr(
-                produit_par_designation(porteurs, s.designation), 'pk', None)
-        ajouter(produit_id, s.pk, s.numero_serie, s.intervention_id, 'intervention')
-    for eq in equipements_series_du_chantier(company, installation.pk):
+                produit_par_designation(porteurs, s['designation']), 'pk', None)
+        ajouter(produit_id, s['id'], s['numero_serie'], s['intervention_id'], 'intervention')
+    for eq in parc:
         ajouter(eq['produit_id'], eq['id'], eq['numero_serie'], None, 'parc')
     return par_produit
+
+
+def _nb_releves(porteurs, numeros):
+    """Au total, un article ne compte jamais plus que son attendu."""
+    return sum(min(len(numeros.get(p.pk, ())), attendu) for p, attendu in porteurs)
 
 
 def series_du_chantier(company, installation):
@@ -60,9 +64,16 @@ def series_du_chantier(company, installation):
     (``_numeros_du_chantier``) ; au total, un article ne compte jamais plus
     que son attendu. Aucun prix ; le nombre de requêtes ne dépend pas du
     nombre d'articles."""
+    from apps.sav.selectors import equipements_series_du_chantier
+    from .models import ComponentSerial
     from .selectors import produits_porteurs_de_serie
     porteurs = produits_porteurs_de_serie(installation)
-    numeros = _numeros_du_chantier(company, installation, porteurs) if porteurs else {}
+    numeros = _numeros_du_chantier(
+        porteurs,
+        ComponentSerial.objects
+        .filter(company=company, intervention__installation=installation)
+        .exclude(numero_serie='').order_by('id').values(*CHAMPS_RELEVE),
+        equipements_series_du_chantier(company, installation.pk)) if porteurs else {}
     produits = []
     for produit, attendu in porteurs:
         series = numeros.get(produit.pk, [])
@@ -79,37 +90,48 @@ def series_du_chantier(company, installation):
     return {
         'complet': all(p['manquant'] == 0 for p in produits),
         'nb_attendus': sum(p['attendu'] for p in produits),
-        'nb_releves': sum(min(p['releve'], p['attendu']) for p in produits),
+        'nb_releves': _nb_releves(porteurs, numeros),
         'produits': produits,
     }
 
 
+def _porteurs_par_chantier(company, installations):
+    """``{installation_id: [(produit, quantité attendue)]}`` en LOT
+    (``installations`` : objets avec ``bom`` et ``pk``) : la règle de
+    ``produits_porteurs_de_serie`` en une requête pour tous. Liste vide sans
+    nomenclature gelée sur le chantier (le repli sur le gel du devis
+    demanderait une requête par chantier) ou sans produit porteur (critique
+    C3 : un câble ARCHIVÉ n'est pas compté)."""
+    from .selectors import _quantites_bom
+    quantites = {i.pk: _quantites_bom(i.bom or []) for i in installations}
+    ids = {pid for q in quantites.values() for pid in q}
+    produits = {p.pk: p for p in porteurs_de_serie(company, ids)} if ids else {}
+    return {pk: [(produits[pid], int(n)) for pid, n in q.items()
+                 if pid in produits and n > 0] for pk, q in quantites.items()}
+
+
+def series_des_chantiers(company, installations, releves):
+    """Le compte de ``series_du_chantier`` en LOT pour « Ma journée » et
+    « Aujourd'hui » : ``{installation_id: {'releves', 'attendues'} | None}``
+    (``None`` : rien d'attendu, voir ``_porteurs_par_chantier``). ``releves`` :
+    ``{installation_id: [dict CHAMPS_RELEVE]}``, déjà lus par l'appelant.
+    Deux requêtes (articles, parc), quel que soit le nombre de chantiers."""
+    from apps.sav.selectors_chantier import equipements_series_des_chantiers
+    porteurs = _porteurs_par_chantier(company, installations)
+    parc = {}
+    for eq in equipements_series_des_chantiers(company, [pk for pk, x in porteurs.items() if x]):
+        parc.setdefault(eq['installation_id'], []).append(eq)
+    return {pk: {'releves': _nb_releves(x, _numeros_du_chantier(
+                     x, releves.get(pk, ()), parc.get(pk, ()))),
+                 'attendues': sum(n for _p, n in x)} if x else None
+            for pk, x in porteurs.items()}
+
+
 def nb_series_attendues_chantiers(company, installations):
     """ACHT1414 — ``{installation_id: nombre de séries attendues | None}`` en
-    LOT (``installations`` : objets avec ``bom`` et ``pk``) : même règle que
-    ``serials_attendus_intervention`` (``nb_attendus`` = somme des quantités
-    de la nomenclature gelée des produits porteurs de série, via
-    ``_quantites_bom``), sans une requête par chantier.
-
-    Porteur : ``porteurs_de_serie`` (archivé compris ; critique C3 : un câble
-    ARCHIVÉ n'est donc plus compté).
-
-    Requêtes : une seule (produits de la société et type de leur catégorie).
-    ``None`` sans nomenclature gelée sur le chantier (le repli sur le gel du
-    devis demanderait une requête par chantier : le chiffre reste « à
-    renseigner ») ou sans produit porteur."""
-    from .selectors import _quantites_bom
-    quantites = {i.pk: _quantites_bom(i.bom or []) for i in installations
-                 if i.bom}
-    ids = {pid for q in quantites.values() for pid in q}
-    porteurs = set(porteurs_de_serie(company, ids).values_list(
-        'id', flat=True)) if ids else set()
-    out = {i.pk: None for i in installations}
-    for inst_id, q in quantites.items():
-        total = sum(int(n) for pid, n in q.items()
-                    if pid in porteurs and n > 0)
-        out[inst_id] = total or None
-    return out
+    LOT, une requête : l'attendu de ``series_des_chantiers``."""
+    return {pk: sum(n for _p, n in x) or None
+            for pk, x in _porteurs_par_chantier(company, installations).items()}
 
 
 def dates_de_pose_chantiers(installations, jour=None):
