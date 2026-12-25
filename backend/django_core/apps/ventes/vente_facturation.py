@@ -689,15 +689,27 @@ def _gestes_vente(plan, actionnable, palier, ecrit=False) -> tuple:
 
 
 def _avoir_revision_a_confirmer(tete, plan):
-    """ATOT59 — avoir de révision à confirmer (VNT64) : max(0, ``prevu`` −
-    prix convenu) si une facture est émise et ``tete`` remplace une version
-    acceptée (lue seulement quand ``prevu`` dépasse)."""
-    ecart = plan['prevu'] - plan['prix_convenu_ttc']
-    if ecart <= 0 or not any(f.statut in STATUTS_EMIS
-                             for f, _r in plan['factures_parts']):
-        return ZERO
+    """ATOT59 — ``(avoir de révision à confirmer, phrase)`` (VNT64) : max(0,
+    ``prevu`` − prix convenu) si une facture est émise et ``tete`` remplace une
+    version acceptée (lue seulement quand ``prevu`` dépasse). APOD60 — sinon la
+    phrase nomme la dernière facture émise ; l'avoir se confirme si le devis
+    nomme l'instantané de sa version acceptée (APOD41)."""
+    ecart = _q(plan['prevu'] - plan['prix_convenu_ttc'])
+    emises = [f for f, _r in plan['factures_parts'] if f.statut in STATUTS_EMIS]
+    if ecart <= 0 or not emises:
+        return ZERO, ''
     from apps.ventes.selectors import predecesseurs_acceptes
-    return _q(ecart) if predecesseurs_acceptes(tete) else ZERO
+    if predecesseurs_acceptes(tete):
+        return ecart, (f'Avoir de révision de {ecart:.2f} MAD TTC à confirmer : '
+                       'confirmez-le pour ramener la facturation au prix convenu.')
+    ecart = _q(plan['emis_net'] - plan['prix_convenu_ttc'])
+    if ecart <= 0:  # seul un brouillon dépasse : rien à créditer
+        return ZERO, ''
+    marque = (tete.etude_params or {}).get('modifie_apres_acceptation') or {}
+    derniere = max(emises, key=lambda f: f.pk)
+    return ecart if marque.get('instantane') else ZERO, (
+        f'Facturé au-delà du prix convenu de {ecart:.2f} MAD TTC : faites un '
+        f'avoir de correction sur la facture {derniere.reference}.')
 
 
 def etat_vente(devis, user=None) -> dict:
@@ -725,14 +737,11 @@ def _etat_vente(devis, palier, encaisse=False, ecrit=False,
     prochaine, a_venir, peut = _gestes_vente(plan, actionnable, palier, ecrit)
     brouillon = next((t for t in plan['tranches']
                       if t['statut'] == 'brouillon'), None)
-    avoir = _avoir_revision_a_confirmer(tete, plan) if (
-        actionnable and palier) else ZERO
+    avoir, a_corriger = _avoir_revision_a_confirmer(tete, plan) if (
+        actionnable and palier) else (ZERO, '')
     peut['confirmer_avoir_revision'] = avoir > 0 and encaisse  # ASEC91
-    raison = _raison_bloquee(devis, tete, revision, brouillon)
-    if avoir > 0:
-        raison = ' '.join(filter(None, [raison, (
-            f'Avoir de révision de {avoir:.2f} MAD TTC à confirmer : '
-            'confirmez-le pour ramener la facturation au prix convenu.')]))
+    raison = ' '.join(filter(None, [
+        _raison_bloquee(devis, tete, revision, brouillon), a_corriger]))
     return {
         **_montants_vente(plan),
         'factures': [_facture_etat(f, ids, palier, actionnable and encaisse,
