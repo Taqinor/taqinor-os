@@ -76,6 +76,16 @@ class RefusNommeLeGesteTests(SimpleTestCase):
         for mot in ('Le compte rendu', 'Valider une', 'Changer la date'):
             self.assertIn(mot, phrase)
 
+    def test_la_synchro_hors_ligne_nomme_le_geste_refuse(self):
+        from apps.installations import droits_intervention, field_sync
+        with mock.patch.object(field_sync, '_intervention'), mock.patch.object(
+                droits_intervention, 'gere_les_interventions', return_value=False):
+            with self.assertRaises(field_sync.FieldOpError) as refus:
+                field_sync._h_terminer(None, mock.Mock(), {'statut': 'validee'})
+        phrase = str(refus.exception)
+        self.assertTrue(phrase.startswith('Valider une intervention est réservé'), phrase)
+        self.assertNotIn('nnuler', phrase)
+
 
 class RoutesSoeursParProfilTests(TestCase):
     JOUR = datetime.date.today() + datetime.timedelta(days=12)
