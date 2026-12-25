@@ -1010,6 +1010,57 @@ describe('Lot 69 — la pompe nommée est celle du devis agricole', () => {
     calculer()
     await screen.findByTestId('cal-pompage-variateur')
     expect(screen.queryByTestId('cal-pompage-pompe')).toBeNull()
+    // D-ACAL-322 — la même pompe : aucune question.
+    expect(screen.queryByTestId('cal-pompage-choix-pompe')).toBeNull()
+  })
+
+  it('D-ACAL-322 — deux pompes différentes : l’écran les montre et demande laquelle garder', async () => {
+    servir(POMPE_DEVIS.produit)
+    rendre()
+    await screen.findByTestId('cal-pompage-pompe-devis')
+    expect(screen.queryByTestId('cal-pompage-choix-pompe')).toBeNull()
+    calculer()
+    const question = await screen.findByTestId('cal-pompage-choix-pompe')
+    expect(question).toHaveTextContent('Quelle pompe garder ?')
+    expect(question).toHaveTextContent(POMPE_DEVIS.designation)
+    expect(question).toHaveTextContent(RESULTAT.pompe.nom)
+    // Garder celle du devis : le calcul repart tout de suite avec elle.
+    pompage.mockResolvedValue({ data: { ...RESULTAT, pompe: { ...RESULTAT.pompe, produit: POMPE_DEVIS.produit, nom: POMPE_DEVIS.designation } } })
+    fireEvent.click(within(question).getByRole('button', { name: 'Garder la pompe du devis' }))
+    expect(pompage).toHaveBeenLastCalledWith(1, expect.objectContaining({ pompe_gardee: 'devis' }))
+    expect(await screen.findByText(/Le dimensionnement est fait avec la pompe du devis/)).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-pompage-pompe')).toBeNull()
+    // Et le choix se défait.
+    fireEvent.click(screen.getByRole('button', { name: 'Laisser le calcul choisir' }))
+    expect(pompage).toHaveBeenLastCalledWith(1, expect.objectContaining({ pompe_gardee: 'calcul' }))
+  })
+
+  it('D-ACAL-322 — garder la pompe du calcul ne change pas le devis, et l’écran le dit', async () => {
+    servir(POMPE_DEVIS.produit)
+    rendre()
+    await screen.findByTestId('cal-pompage-pompe-devis')
+    calculer()
+    fireEvent.click(await screen.findByTestId('cal-pompage-garder-calcul'))
+    expect(pompage).toHaveBeenLastCalledWith(1, expect.objectContaining({ pompe_gardee: 'calcul' }))
+    const question = await screen.findByTestId('cal-pompage-choix-pompe')
+    expect(question).toHaveTextContent('Le devis vend toujours')
+    expect(question).toHaveTextContent('pour la changer, modifiez le devis')
+    expect(within(question).queryByTestId('cal-pompage-garder-calcul')).toBeNull()
+    expect(within(question).getByTestId('cal-pompage-garder-devis')).toBeEnabled()
+  })
+
+  it('D-ACAL-322 — un choix enregistré se recharge et repart avec le calcul', async () => {
+    designContext.mockResolvedValue({ data: { ...exempleContrat('calepinage', 'calepinage_design_context', 'exemple_vide'),
+      prefill_lead: null, pompe_devis: POMPE_DEVIS, pompage_saisie: { pompe_gardee: 'devis', heures_pompage: 6 } } })
+    pompage.mockResolvedValue({ data: { ...RESULTAT_VIDE, erreurs: {} } })
+    rendre()
+    await screen.findByDisplayValue('6')
+    calculer()
+    expect(pompage).toHaveBeenLastCalledWith(1, expect.objectContaining({ pompe_gardee: 'devis', heures_pompage: 6 }))
+    // La pompe du devis ne convient pas (aucune pompe servie) : la sortie reste offerte.
+    const question = await screen.findByTestId('cal-pompage-choix-pompe')
+    expect(question).toHaveTextContent('elle n’a pas pu être dimensionnée')
+    expect(within(question).getByRole('button', { name: 'Laisser le calcul choisir' })).toBeEnabled()
   })
 })
 
