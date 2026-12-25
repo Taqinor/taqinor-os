@@ -164,9 +164,17 @@ export function wattDuPanActif(ctx: { opts?: { modulesDisponibles?: unknown } | 
 const ecartALaCible = (placed: number, cible: number): string =>
   placed === cible ? '' : ` · ${fmt(Math.abs(placed - cible))} de ${placed > cible ? 'plus' : 'moins'} que la cible`;
 
+/** ACAL2164 — accord au singulier : « 1 panneau », « 4 panneaux ». */
+export const motPanneaux = (n: number): string => (n === 1 ? 'panneau' : 'panneaux');
+/** ACAL2164 — l'accord de « posé(s) » dans les notes de la pose. */
+export const motPoses = (n: number): string => (n > 1 ? 'posés' : 'posé');
+
+/** ACAL2164 — « 1 posé », « 4 posés » : accord au singulier à la source. */
+const comptePoses = (n: number): string => `${fmt(n)} ${n === 1 ? 'posé' : 'posés'}`;
+
 /** P102-07 — la cible est celle du DOSSIER : à plusieurs pans, c'est leur total qui lui fait face, et le nombre du pan ouvert est dit à côté. */
 export const posesDuDossier = (surCePan: number, autres: number): string =>
-  autres > 0 ? `${fmt(surCePan + autres)} posés en tout (${fmt(surCePan)} sur ce pan)` : `${fmt(surCePan)} posés`;
+  autres > 0 ? `${comptePoses(surCePan + autres)} en tout (${fmt(surCePan)} sur ce pan)` : comptePoses(surCePan);
 
 /** « seuls N tiennent » dit un manque : faux quand ce que le toit tient atteint LA cible servie — la phrase dit alors seulement
  *  que le toit n'en tient pas davantage (le nombre à poser demandé en voulait plus). Sans cible servie : la phrase d'avant. */
@@ -177,11 +185,11 @@ export const phraseTiennent = (placed: number, cible: CibleAtelier | null): stri
  *  T4-X8-012 (une cible) — avec une cible SERVIE (`cible`), M est LA cible suivie de sa source (mots de la carte) et de l'écart :
  *  « 16 posés / 7 cible (Factures du lead) · 9 de plus que la cible ». Sans cible servie : M = le nombre à poser, comme avant. */
 export function texteSurDevis(placed: number, besoin: number, erp: boolean, devisLie: boolean, duDevis: number | null | undefined, qui = '', cible: CibleAtelier | null = null, saisi = false, autres = 0): string {
-  if (!erp) return `${fmt(placed)} posés / ${fmt(besoin)} au devis`;
+  if (!erp) return `${comptePoses(placed)} / ${fmt(besoin)} au devis`;
   // ACAL1665 — « le plus de panneaux » (le plafond 400) n'est pas une cible : dit en mots, jamais « / 400 cible ».
   // Besoin 2 (lot 69) — un nombre TAPÉ (ou réglé par + / −) qui n'est pas la cible servie : la note suit le champ et dit son origine, puis rappelle la cible.
-  if (cible && saisi && besoin !== cible.panneaux && !estLePlus(besoin)) { const b = `${fmt(placed)} posés / ${fmt(besoin)} saisis à la main · cible ${fmt(cible.panneaux)} (${cible.origine})`; return devisLie && typeof duDevis === 'number' && duDevis > 0 ? `${b} · ${fmt(duDevis)} au devis${qui}` : b; }
-  const base = cible ? `${posesDuDossier(placed, autres)} / ${fmt(cible.panneaux)} cible (${cible.origine})${ecartALaCible(placed + autres, cible.panneaux)}` : estLePlus(besoin) ? `${fmt(placed)} posés — le plus possible` : `${fmt(placed)} posés / ${fmt(besoin)} à poser`; // repli : le « Panneaux à poser » du pan, pas LA cible servie
+  if (cible && saisi && besoin !== cible.panneaux && !estLePlus(besoin)) { const b = `${comptePoses(placed)} / ${fmt(besoin)} ${besoin === 1 ? 'saisi' : 'saisis'} à la main · cible ${fmt(cible.panneaux)} (${cible.origine})`; return devisLie && typeof duDevis === 'number' && duDevis > 0 ? `${b} · ${fmt(duDevis)} au devis${qui}` : b; }
+  const base = cible ? `${posesDuDossier(placed, autres)} / ${fmt(cible.panneaux)} cible (${cible.origine})${ecartALaCible(placed + autres, cible.panneaux)}` : estLePlus(besoin) ? `${comptePoses(placed)} — le plus possible` : `${comptePoses(placed)} / ${fmt(besoin)} à poser`; // repli : le « Panneaux à poser » du pan, pas LA cible servie
   return devisLie && typeof duDevis === 'number' && duDevis > 0 ? `${base} · ${fmt(duDevis)} au devis${qui}` : base;
 }
 
