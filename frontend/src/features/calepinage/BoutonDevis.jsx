@@ -287,7 +287,7 @@ const lirePhaseDevis = (calepinageId) => phasesDevis.get(String(calepinageId)) ?
    `finally` et « Générer le devis » redevenait cliquable 1 à 1,4 s avant « Devis à jour ». Le devis créé est retenu (par
    calepinage, hors de l'instance) ; la phase reste posée jusqu'à ce qu'un agrégat NEUF porte ce devis, 10 s au plus. */
 const ATTENTE_RELECTURE_MAX_MS = 10_000
-const devisAttendus = new Map() // calepinageId → { id, detail (l'agrégat d'avant), minuterie }
+const devisAttendus = new Map() // calepinageId → { id, detail (l'agrégat d'avant), minuterie, epoque (visite de l'atelier) }
 const instancesDevis = new Map() // calepinageId → instances montées (le portail se remonte pendant la relecture)
 function lacherAttenteRelecture(calepinageId) {
   const attente = devisAttendus.get(String(calepinageId))
@@ -299,7 +299,7 @@ function lacherAttenteRelecture(calepinageId) {
 function attendreRelecture(calepinageId, id, detail) {
   clearTimeout(devisAttendus.get(String(calepinageId))?.minuterie)
   const minuterie = setTimeout(() => lacherAttenteRelecture(calepinageId), ATTENTE_RELECTURE_MAX_MS)
-  devisAttendus.set(String(calepinageId), { id, detail, minuterie })
+  devisAttendus.set(String(calepinageId), { id, detail, minuterie, epoque: epoqueIssuesDevis(calepinageId) })
 }
 function poserPhaseDevis(calepinageId, phase) {
   if (phase) phasesDevis.set(String(calepinageId), phase)
@@ -942,6 +942,9 @@ function BoutonDevisCalepinageRendu({
   }, [calepinageId, detail])
   useEffect(() => { // l'atelier quitté (aucune instance remontée au même tour) : plus rien n'attend
     const cle = String(calepinageId)
+    // Atelier quitté puis rouvert avant la minuterie de sortie (`oublierIssuesDevis` a avancé l'époque) : attente périmée.
+    const attente = devisAttendus.get(cle)
+    if (attente && attente.epoque !== epoqueIssuesDevis(calepinageId)) lacherAttenteRelecture(calepinageId)
     instancesDevis.set(cle, (instancesDevis.get(cle) ?? 0) + 1)
     return () => {
       instancesDevis.set(cle, instancesDevis.get(cle) - 1)

@@ -1044,6 +1044,19 @@ describe('R42-10 / R42-13 — erreur serveur à la génération du devis', () =>
   }
   beforeEach(() => { oublierIssuesDevis(); mocks.hasPermission.mockReturnValue(true) })
 
+  it('ACAL2137 — atelier fermé puis rouvert avant toute minuterie : le devis attendu de l’ancienne visite ne retient plus le bouton', async () => {
+    calepinageApi.calepinages.genererDevis.mockResolvedValue({ data: { devis: 43, reference: 'DEV-2611-0043' } })
+    const monter = () => render(<MemoryRouter><BoutonDevis calepinageId={DETAIL_VIDE.id} detail={DETAIL_VIDE} onRelire={() => {}} /></MemoryRouter>)
+    const premier = monter()
+    fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await screen.findByTestId('cal-devis-cree') // le devis est créé, l'agrégat relu ne le porte pas encore
+    expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
+    premier.unmount()
+    oublierIssuesDevis(DETAIL_VIDE.id) // ce que fait `useAtelierBoot` en quittant l'atelier
+    monter() // même tour : la minuterie de sortie n'a pas encore couru
+    await waitFor(() => expect(screen.getByTestId('cal-generer-devis')).toBeEnabled())
+  })
+
   it.each([
     ['page HTML', '<!doctype html><html><body><h1>Server Error (500)</h1></body></html>'],
     ['corps JSON', { detail: 'Internal Server Error', trace: 'KeyError' }],
