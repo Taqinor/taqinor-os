@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), noter: vi.fn(), equipes: vi.fn(), planifier: vi.fn(), intervention: vi.fn(), mobile: false, peutAcheter: true, peutEcrire: true, peutLire: true, demandes: vi.fn(), planning: vi.fn() }))
+const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), noter: vi.fn(), equipes: vi.fn(), planifier: vi.fn(), intervention: vi.fn(), interventions: vi.fn(), deplacer: vi.fn(), mobile: false, peutAcheter: true, peutEcrire: true, peutLire: true, demandes: vi.fn(), planning: vi.fn() }))
 
 vi.mock('../../stock/useVoitPrixAchat', () => ({ usePermissionAchats: () => mocks.peutAcheter }))
 vi.mock('../../../hooks/useHasPermission', async (importer) => ({ ...(await importer()), useIsAdminOrResponsable: () => mocks.peutEcrire }))
@@ -27,6 +27,8 @@ vi.mock('../../../api/installationsApi', () => ({
     planifierPose: (...a) => mocks.planifier(...a),
     getPlanningSemaine: (...a) => mocks.planning(...a),
     updateIntervention: (...a) => mocks.intervention(...a),
+    getInterventions: (...a) => mocks.interventions(...a),
+    deplacerPose: (...a) => mocks.deplacer(...a),
   },
 }))
 
@@ -46,7 +48,7 @@ const reponse = (modif) => {
 }
 const page = (results) => ({ data: { count: results.length, next: null, previous: null, results } })
 const semaine = (cartes = [], a_placer = []) => ({ data: { equipes: [{ jours: cartes.map(({ date, ...c }) => ({ date, cartes: [c] })) }], a_placer } })
-beforeEach(() => { mocks.demandes.mockResolvedValue(page([])); mocks.planning.mockResolvedValue(semaine()) })
+beforeEach(() => { mocks.demandes.mockResolvedValue(page([])); mocks.planning.mockResolvedValue(semaine()); mocks.interventions.mockResolvedValue(page([])) })
 /* Attentes DÉRIVÉES de l'exemple de contrat : il change avec le serveur. */
 const manquesDe = (clients = () => true) => reponse().data.a_commander.filter((a) => a.chantiers.some((c) => clients(c.client)))
 const parChantierDe = (articles) => articles.reduce((m, a) => { a.chantiers.forEach((c) => m.set(c.installation_id, [...(m.get(c.installation_id) ?? []), a.produit_id])); return m }, new Map())
@@ -594,6 +596,27 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     mocks.intervention.mockRejectedValueOnce({ response: { data: { equipe_ref: ['Équipe inconnue.'] } } })
     await u.click(screen.getByRole('button', { name: 'Enregistrer l’équipe' }))
     await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('La date est enregistrée, mais pas l’équipe : Équipe inconnue.'))
+  })
+
+  it('ACHT1935 : pose déjà datée, tous ses jours et son équipe partent en un seul appel ; refusée, rien n’est écrit', async () => {
+    mocks.equipes.mockResolvedValue({ data: [{ id: 4, nom: 'Équipe Hamza', membres_noms: [] }] })
+    const jour = (id, date_prevue, plus) => ({ id, type_intervention: 'pose', statut: 'a_preparer', date_prevue, ...plus })
+    mocks.interventions.mockResolvedValue(page([jour(58, '2026-12-23'), jour(57, '2026-12-21'), jour(60, '2026-12-28', { type_intervention: 'mise_en_service' })]))
+    mocks.deplacer.mockRejectedValueOnce({ response: { status: 409, data: { date_prevue: ['Pose refusée : équipe indisponible.'] } } })
+    await rendre(datee())
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: 'Choisir l’équipe' }))
+    await u.click(await screen.findByRole('radio', { name: /Équipe Hamza/ }))
+    await u.click(screen.getByRole('button', { name: 'Enregistrer l’équipe' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('L’équipe n’a pas été enregistrée : Pose refusée : équipe indisponible.')
+    expect(mocks.deplacer).toHaveBeenLastCalledWith(102, { jours: [{ intervention: 57, date: '2026-12-21' }, { intervention: 58, date: '2026-12-23' }], equipe: 4 })
+    mocks.deplacer.mockResolvedValueOnce({ data: {} })
+    fireEvent.change(screen.getByLabelText('Date de pose'), { target: { value: '2026-12-22' } })
+    await u.click(screen.getByRole('button', { name: 'Enregistrer l’équipe' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(mocks.deplacer).toHaveBeenLastCalledWith(102, { jours: [{ intervention: 57, date: '2026-12-22' }, { intervention: 58, date: '2026-12-24' }], equipe: 4 })
+    expect(mocks.planifier).not.toHaveBeenCalled()
+    expect(mocks.intervention).not.toHaveBeenCalled()
   })
 
   it('petits écarts : « équipe à choisir » une seule fois, « pour l’Équipe »', async () => {
