@@ -3231,3 +3231,16 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 - **Correction 2 (mesure affaiblie)** : `test_cal224_perf.py:153` remplace le « meilleur de 20 » de `main` par une moyenne de 5 (rouge une fois ici : 312,8 ms > 30 sur un passage du ramasse-miettes). Garder `_meilleur_temps`.
 - Aucune borne relevée, 0 test retiré, 14 ajoutés ; aucune migration ; aucun fichier interdit ; ~1 830 tests calepinage + ventes verts hors les 2 corrections ; OpenAPI strict, imports, forme, placement : verts.
 - Non vérifié : suites et identité sur `f0d34ca399` ; suite Django complète ; frontend ; PVGIS réel.
+
+## `lot69/cloud6b-suite` @ `4cff5dfb11` — juge Opus (fusion jetable avec `29793b5c2c`, jamais poussée) : **NE PEUT PAS ENTRER** telle quelle ; **le chemin prouvé : toute la branche SANS l'ajout de `composition.py`, avec un test corrigé** (lane lancée : branche neuve `lot69/cloud-taille-sur-main` sur `f0d34ca399`)
+
+**ARGENT** : à la lecture, **aucun devis envoyé ou accepté ne change d'un dirham (60 sur 60 : lignes, HT, TTC, étude, `/proposal`, HTML du PDF)**. **Mais la resynchronisation d'un devis ENVOYÉ sans ligne Transport écrit un autre total : Dakhla 53 800 → 59 800** (Laâyoune 57 600, Fès 55 000, Casablanca 53 700 ; ville hors barème : 53 800).
+
+- **Ce qu'elle corrige, vu d'un client** : **carte de taille = prix écrit par « Appliquer » : `main` 12 cas sur 63, la branche 63 sur 63** (`main` affiche 135 000 et écrit 100 200 ; la branche affiche et écrit 135 000).
+- Motifs anciens : (i) Transport à la resynchronisation dans `domain/composition.py:1042` (fichier interdit, sans décision citée) : **NON LEVÉ** ; (ii) « Règle du fondateur » sans identifiant, `plan_taille.py:3` : **NON LEVÉ** ; (iii) conflits : 13 avec `29793b5c2c`, **21 avec `f0d34ca399`** (docs et écrans ; le backend fusionne seul ; `EtapeToit.jsx` non mécanique) ; gardes arrondi et registre : LEVÉS.
+- **Rouge apporté** : `calepinage/tests/test_api_generer_devis.py:1568` `test_devis_envoye_sans_longueur_tracee_se_corrige_sur_place` (D-QJR5-5) : vert sur `main`, rouge sur la branche (409 « Recalculez la taille ») ; vert si les clés de mise en service sont posées : la CI serait rouge.
+- Prouvé : avec le `composition.py` de `main`, la resynchronisation est identique à `main` 60 sur 60 et la carte reste juste (63 sur 63 ; « sans batterie » 21 sur 21).
+- Nouveaux commits `90d5bf3bd5` (câbles par villa) et `2c78954037` (batterie tapée jamais écrasée, 409) : 6 tests neufs, 5 rouges avant, 6 verts.
+- **À trancher par le fondateur** : a) « Appliquer » écrit +34 800 sur un brouillon à batterie (c'est le prix affiché) ; b) devis envoyé avant la mise en service : 409 jusqu'à « Recalculer » ; c) « Recalculer » sur un envoyé change aussitôt la carte du client, total du devis inchangé ; d) sur un brouillon « avec batterie », la carte ne montre plus le prix « sans ».
+- Tests sur la fusion : Django 1 220 (1 rouge, ci-dessus), vitest 2 722, node 64, site 247 ; flake8, eslint, builds, imports, OpenAPI strict : verts. Aucune migration. Aucune trace sensible. 256 assertions « retirées » dont 211 par passage en CRLF de `useAtelierBoot.test.js` ; les ~45 autres lues : aucun affaiblissement. `56-coque-responsive.css` grossit (2 096 → 2 193 lignes).
+- Non vérifié : fusion avec `f0d34ca399` (conflits comptés seulement), tests lents, navigateur.
