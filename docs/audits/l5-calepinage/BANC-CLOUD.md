@@ -2360,3 +2360,19 @@ Non joué (arrêté à ma demande) : vitest `frontend` et `web`, `node --test`, 
 - 594 tests verts ; flake8, `lint-imports` (22), migrations, forme, placement, duplicats : rc 0.
 - **Avoué non rejoué** : les devis fabriqués (montants, lignes, acomptes, gel) — demandé à la contre-vérification, identité stricte avec `63f353cd12`.
 - À trancher (inchangé) : coffret / disjoncteur sans `role_ci` ni fiche « protection » encore compté comme onduleur (comme `main`) ; un produit mal déclaré sans `ac_kw` fait disparaître l'onduleur et le schéma de l'option **sans aucun avertissement** (`electrical_service.py`, `if nombre is None: return None, None`).
+
+## RELECTURE ADVERSE (Opus) : `lot69/cloud-banc86` @ `db5489f070` — **peut remplacer `integration-86` `091e03c848`** (rien de 86 perdu, aucun recul net) ; **pas livrable tel quel** : trois constats hérités de 86 restent ouverts. *(86 a avancé depuis à `e364843d26` : la branche est à remettre à jour.)*
+
+- **Fusions** : un seul conflit (`ecritureConception.js`), résolu en gardant 86 ; `ToitureDesign.jsx` identique à 86 ; 5 fichiers touchés des deux côtés, tous relus : aucune ligne de 86 perdue.
+- **Apports** : 16 fichiers, +643 / −207 (1 golden, 1 OpenAPI, 4 tests, 6 du tracé du site public, 4 de la pose en L). Aucun code produit backend, aucun fichier interdit, `VERSION_RENDU` 7.
+- **Tombés, rejoués par le relecteur** : 3 goldens (219/219), OpenAPI `--strict`, `Rail.usage` 69/69, `setbacksPV63` 44/44. Gardes rc 0 sauf `check_seuils_electriques`. `apps/web` et `frontend` : check, eslint et build rc 0.
+- **Golden** : régénération légitime (il suit le code de 86), mais **plus qu'une valeur** : le hash change, « 6 à 21 » devient « 6 à 19 », et une ligne « borne haute… 1000,0 V : 19 modules au plus » s'ajoute ; aucune ligne, prix, total ni chaîne ne change ; note non trouvée sur le devis client. Alternative : annuler `db5489f070` et laisser le golden rouge jusqu'à la décision sur les 1 000 V.
+- `Rail.usage` assoupli à raison (boutons de pure navigation) ; `packMixedPV62` durci.
+
+**Constats ouverts (hérités de 86)**
+1. **CORRECTION — recul de 86 par rapport à `main`, vu d'un client** : la 3D de la proposition dessine une pose mixte dans un seul sens → panneaux qui se chevauchent. 6 toits en L, grosse facture (`main` | 86 | `cloud-banc86`) : toits avec chevauchement à plat 0 | 5 | 4, à 15° 0 | 3 | 3 ; paires 0 | 100 | 105 et 0 | 78 | 53. `main` ne choisit jamais de pose mixte, donc n'a pas le défaut. Le correctif est sur `lot69/cloud-pose-en-l-corrige` (contre-vérifié pour la 3D ; deux corrections en cours avant reprise) ; fusion sans conflit.
+2. **CORRECTION** : l'étude électrique d'un devis déjà envoyé est recalculée (sonde du juge de 86 ; code backend identique). Le correctif `2267b23402` est sur `cloud-organes-dc-corrige`, que le banc a refusée pour un autre commit (`e96dfa5d3f` peut changer le prix d'études C&I neuves) : à reprendre SEUL.
+3. À TRANCHER : `tensions_dc.py` (1 000 V et tolérance) sans source ; aucune décision trouvée.
+4. Optionnel : `mapDraw.ts`, `roof-tool-pro11.ts`, `constants.ts` du tracé public servent aussi à l'atelier ERP.
+
+Tailles (`main` | 86 | `cloud-banc86`) : `56-coque-responsive.css` 2 096 | 2 169 | 2 169 ; `electrical_service.py` 1 998 | 2 001 | 2 001 ; `ToitureDesign.jsx` 1 562 partout ; `captureBoot.ts` 655 | 655 | 668 (seul fichier que le banc grossit). CI hors Django lancée ; lane en cours sur les deux tests rouges hérités.
