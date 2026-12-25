@@ -2957,3 +2957,15 @@ Non vérifié : ce qui est déployé ; justesse du golden C&I réécrit ; vrai t
 - Constat 3 : module tourné à la main, défaut présent ici (déjà sur `main`), corrigé sur `cloud-pose-en-l-corrige` (aucun conflit entre les deux).
 - Tracé du site public : 166/166. Tout vert : setbacks 44, packMixed 24, viewer 108, layoutEditor 112, proposition 1 341, Pro10 (5 tranches), Django 219 + 72 + 5 + 12 + 10, OpenAPI, imports 22, flake8, 4 gardes. Aucun conflit avec `main` `29793b5c2c`.
 - Non vérifié : vrai navigateur.
+
+## `lot69/cloud-telephone-sur-main` @ `53745bc8c8` — les corrections du téléphone portées sur `main` `29793b5c2c` (lane du banc, 11 commits ; **contre-vérification Opus au navigateur lancée — ne pas reprendre avant son verdict**)
+
+**VU AU TÉLÉPHONE (mesures de la lane, Chromium, 390×844, 360×740, 360×640)** : tous les boutons attendus visibles 27/27 et ≥ 44 px ; touchers **147/147 sur leur cible (`main` : 117/153)** ; aucun texte hors écran.
+
+- Lève, selon la lane, les deux défauts apportés par la PR #1734 : boutons de fermeture cachés derrière « N alertes » (lecture seule, archivé, devis figé avec 1 ou 2 avertissements : 0 → 27/27) ; brouillon : « Détail », « Reprendre », « Effacer », « +N » chacun sur sa cible (0 → 27/27).
+- Composition : 5 commits « bandeaux de fermeture » et 4 « brouillon » repris de `cloud-banc86` / `cloud-brouillon-telephone` (un conflit résolu dans `59-coque-telephone.css`), + 2 neufs : `8824570624` (la rangée ≥ 640 px ne s'applique qu'à l'archivé — elle changeait aussi « Lecture seule » et le devis figé), `53745bc8c8` (« En savoir plus » 32 → 44 px).
+- Grand écran (820×1180, 1280×800) : 49 captures sur 73 identiques au pixel ; les 24 autres = les 6 états archivés (motif à côté du titre).
+- Feuilles : 50 : 921 → 923 ; **56 : 2 202 → 2 201** (et non 2 169 : `main` a grossi) ; 58 : 906 → 927 ; 59 : 19 → 14 ; `ToitureDesign.jsx` 0 ligne.
+- vitest 34 fichiers / 1 157 ; node 10, 125, 73 ; eslint, build, check-hex, budget, 4 gardes : verts. 0 secret.
+- À noter : règle `--cal-fermeture-retrait` morte mais gardée (un test l'exige) ; le proxy a refusé 2 connexions vers PVGIS pendant une attente de la lane, origine non identifiée (aucun appel abouti) — troisième signalement de ce genre, à élucider.
+- Non vérifié : appareil réel, Safari / iOS ; hauteur de la carte dans les états combinés.
