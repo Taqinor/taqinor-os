@@ -95,6 +95,7 @@ describe('R11-20 — devis sans lead rouvert : « Ville » et « Phases du compt
     expect(screen.getByLabelText('Phases du compteur')).toHaveTextContent('Triphasé')
     await userEvent.click(ville)
     await userEvent.click(await screen.findByRole('option', { name: 'Oujda' }, { timeout: 5000 }))
+    expect(screen.getByText('Ville retenue pour le calcul : Oujda (au dernier enregistrement : Agadir)')).toBeTruthy()
     expect((await enregistrer()).site).toEqual({ ville: 'Oujda' })
   })
 
@@ -103,6 +104,22 @@ describe('R11-20 — devis sans lead rouvert : « Ville » et « Phases du compt
     await waitFor(async () => expect(await screen.findByLabelText('Ville')).toHaveTextContent('Agadir'))
     await userEvent.click(screen.getByRole('button', { name: 'Effacer la sélection' }))
     expect((await enregistrer()).site).toBeNull()
+  })
+
+  it('brouillon sans ville saisie : la ville prise chez le client est dite', async () => {
+    // Avec une facture : le lieu vient de l'aperçu de l'écran.
+    ouvrir('exemple_brouillon', { factures_hiver_ete: { hiver_mad: 1800, ete_differente: false } }, 'Agadir')
+    expect(await screen.findByText('Ville retenue pour le calcul : Agadir (fiche du client)',
+      {}, { timeout: 5000 })).toBeTruthy()
+    expect(screen.getByLabelText('Ville')).toBeTruthy()
+  })
+
+  it('envoyé sans ville saisie : le document ne suit pas le client, rien ne le prétend', async () => {
+    ouvrir('exemple_envoye', {}, 'Agadir')
+    await waitFor(() => expect(ventesApi.apercuConception).toHaveBeenCalled(), { timeout: 5000 })
+    await userEvent.click(await screen.findByLabelText('Ville'))
+    await screen.findByRole('option', { name: 'Oujda' }, { timeout: 5000 })
+    expect(screen.queryByText(/Ville retenue pour le calcul/)).toBeNull()
   })
 
   it('devis avec lead : aucun des deux champs', async () => {
