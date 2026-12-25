@@ -235,15 +235,15 @@ class VilleFigeeAuChiffrage(TestCase):
         self.assertEqual(build_quote_data(apres)['client_city'], '')
         self.assertEqual(self._chiffres(apres), self._chiffres(temoin))
 
-    def _parti_sans_ville_figee(self, statut, nom, **site):
-        """Un devis parti d'AVANT R11-20 : fait à la main, sans lead, C&I, sans ``ville_calcul`` ; son
+    def _parti_sans_ville_figee(self, statut, nom, marche='industriel', **site):
+        """Un devis parti d'AVANT R11-20 : fait à la main, sans lead, sans ``ville_calcul`` ; son
         profil (``site``) peut déjà porter une ville, que le document n'a jamais lue."""
         client = Client.objects.create(company=self.company, nom=nom, adresse='12 rue X, Casablanca')
         _rouvert, devis = self._sans_lead(client, dict(self.FACTURES))
         etude = dict(devis.etude_params, **site)
         for cle in ('ville_calcul', 'etude_horaire', 'etude_horaire_sans', 'dimensionnement'):
             etude.pop(cle, None)
-        Devis.objects.filter(pk=devis.pk).update(etude_params=etude, mode_installation='industriel', statut=statut)
+        Devis.objects.filter(pk=devis.pk).update(etude_params=etude, mode_installation=marche, statut=statut)
         return Devis.objects.get(pk=devis.pk)
 
     def _imprime_ville(self, devis):
@@ -267,6 +267,38 @@ class VilleFigeeAuChiffrage(TestCase):
                 devis = Devis.objects.get(pk=devis.pk)
                 self.assertNotIn('ville_calcul', devis.etude_params)
                 self.assertEqual(self._imprime_ville(devis), avant)
+
+    def _lu(self, devis):
+        """Ce que le client lit (ville, production, économie) et la ville donnée aux études."""
+        from apps.crm.selectors import site_location_for_devis
+        devis = Devis.objects.get(pk=devis.pk)
+        return (site_location_for_devis(devis)['site_ville'], self._imprime_ville(devis), self._chiffres(devis))
+
+    def test_parti_residentiel_ou_agricole_ne_lit_pas_la_ville_du_profil(self):
+        """Lu puis réenregistré à l'identique, un devis parti sans ville figée se rend comme sans ``site``."""
+        for marche in ('residentiel', 'agricole'):
+            for statut in ('envoye', 'accepte', 'refuse', 'expire'):
+                with self.subTest(marche=marche, statut=statut):
+                    devis = self._parti_sans_ville_figee(statut, marche + statut, marche=marche)
+                    avant = self._lu(devis)
+                    self.assertIsNone(avant[0])
+                    site = {'ville': 'Agadir'}
+                    Devis.objects.filter(pk=devis.pk).update(etude_params=dict(devis.etude_params, site=site))
+                    self.assertEqual(self._lu(devis), avant)
+                    if statut == 'envoye':  # les autres statuts ont leurs lignes figées
+                        apres = self._reenregistrer(devis, site=site)
+                        self.assertNotIn('ville_calcul', apres.etude_params)
+                        self.assertEqual(self._lu(apres), avant)
+
+    def test_brouillon_residentiel_ou_agricole_lit_la_ville_du_profil(self):
+        from apps.crm.selectors import site_location_for_devis
+        for marche in ('residentiel', 'agricole'):
+            with self.subTest(marche=marche):
+                devis = self._parti_sans_ville_figee(
+                    'brouillon', 'brouillon ' + marche, marche=marche, site={'ville': 'Agadir'})
+                self.assertEqual(site_location_for_devis(devis)['site_ville'], 'Agadir')
+                apres = self._reenregistrer(devis, site={'ville': 'Agadir'})
+                self.assertEqual(apres.etude_params.get('ville_calcul'), {'ville': 'Agadir', 'reference': 'Agadir'})
 
     def test_parti_sans_ville_figee_le_vendeur_choisit_une_ville(self):
         devis = self._parti_sans_ville_figee('envoye', 'choix')

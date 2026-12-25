@@ -1074,7 +1074,7 @@ def consigner_ville_calcul(devis, *, choisie=False):
     n'avait pas de ville figée n'en reçoit pas (R11-20)."""
     from apps.crm.selectors import lead_du_devis
     try:
-        valeur = ville_calcul_du_devis(devis)
+        valeur = ville_calcul_du_devis(devis, choisie=choisie)
         if valeur is None:
             # R11-20 — brouillon sans plus aucune ville : l'ancienne ne s'affiche plus.
             if devis.statut == 'brouillon' and (devis.etude_params or {}).get('ville_calcul'):
@@ -1093,14 +1093,17 @@ def consigner_ville_calcul(devis, *, choisie=False):
         return None
 
 
-def ville_calcul_du_devis(devis):
+def ville_calcul_du_devis(devis, *, choisie=False):
     """ADEV133 — la ``ville_calcul`` que :func:`consigner_ville_calcul`
     consigne ; aucune écriture. Sans lead (R11-20), la ville du devis
-    (générateur ou client), ``None`` quand il n'y en a pas."""
+    (générateur ou client), ``None`` quand il n'y en a pas. ``choisie`` : la
+    ville tapée est le choix que le vendeur vient de faire ; elle vaut aussi
+    sur un devis parti, dont le ``site`` rangé n'est sinon jamais lu."""
     from apps.crm.selectors import lead_du_devis, site_location_for_devis, ville_effective
     lead = lead_du_devis(devis)
     if lead is None:
-        ville = site_location_for_devis(devis)['site_ville']
+        site = ((devis.etude_params or {}).get('site') or {}) if choisie else {}
+        ville = str(site.get('ville') or '').strip() or site_location_for_devis(devis)['site_ville']
         return {'ville': ville, 'reference': ville} if ville else None
     return {'ville': (getattr(lead, 'ville', '') or '').strip(),
             'reference': ville_effective(lead)}
