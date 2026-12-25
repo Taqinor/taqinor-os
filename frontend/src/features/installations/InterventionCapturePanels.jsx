@@ -482,15 +482,17 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
               {s.plaque_url && (
                 <a href={s.plaque_url} target="_blank" rel="noreferrer"
                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[13px] underline">plaque</a>)}
-              <button type="button" disabled={busy || suppression.busy} onClick={() => setASupprimer(s.id)}
-                title="Supprimer" className={CORBEILLE} aria-expanded={aSupprimer === s.id}
-                aria-label={s.numero_serie
-                  ? `Supprimer le numéro ${s.numero_serie}`
-                  : `Supprimer le relevé ${s.designation || s.produit_nom || ''}`.trim()}>
-                <Trash2 className="size-4" aria-hidden="true" />
-              </button>
+              {/* Le droit servi : une corbeille que le serveur refuserait n'est pas proposée. Clé absente = proposée. */}
+              {s.peut_supprimer !== false && (
+                <button type="button" disabled={busy || suppression.busy} onClick={() => setASupprimer(s.id)}
+                  title="Supprimer" className={CORBEILLE} aria-expanded={aSupprimer === s.id}
+                  aria-label={s.numero_serie
+                    ? `Supprimer le numéro ${s.numero_serie}`
+                    : `Supprimer le relevé ${s.designation || s.produit_nom || ''}`.trim()}>
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </button>)}
             </div>
-            {aSupprimer === s.id && (
+            {aSupprimer === s.id && s.peut_supprimer !== false && (
               <div role="group" aria-label="Confirmer la suppression" className="flex w-full items-center justify-end gap-2">
                 <span className="flex-1">Supprimer ce relevé ?</span>
                 <Button type="button" variant="outline" className="min-h-[44px]" onClick={() => setASupprimer(null)}>Garder</Button>

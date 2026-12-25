@@ -493,6 +493,20 @@ describe('Envois, images et gestes refusés', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
       await waitFor(() => expect(dore()).toBeEnabled())
     })
+    it('corbeille d’un relevé et d’une photo : cachée si le serveur la refuserait, offerte sinon', async () => {
+      const lignes = [{ peut_supprimer: false }, { peut_supprimer: true }, {}]
+      api.getSerials.mockResolvedValue({ data: lignes.map((l, i) => ({ id: i, numero_serie: `SN-${i}`, ...l })) })
+      const vue = render(<SerialsPanel intervention={ARRET} />)
+      expect(await screen.findByText('SN-0')).toBeInTheDocument()
+      expect(screen.getAllByTitle('Supprimer').map((b) => b.getAttribute('aria-label')))
+        .toEqual(['Supprimer le numéro SN-1', 'Supprimer le numéro SN-2'])
+      vue.unmount()
+      api.getPhotos.mockResolvedValue(PHOTOS([slot('rails', 'Rails', lignes.map((l, i) => ({ ...PRISE, id: i, filename: `p${i}.jpg`, ...l })))]))
+      render(<MemoryRouter><PhotosPanel intervention={ARRET} /></MemoryRouter>)
+      expect(await screen.findByRole('button', { name: 'Voir la photo p0.jpg' })).toBeInTheDocument()
+      expect(screen.getAllByTitle('Supprimer la photo').map((b) => b.getAttribute('aria-label')))
+        .toEqual(['Supprimer la photo p1.jpg', 'Supprimer la photo p2.jpg'])
+    })
     it('T4-TOIT-6 et G8 — chevron dans « Check-list » ; « Arrivée » s’ouvre sur place et mène au détail', async () => {
       const { container } = toit()
       await screen.findByRole('button', { name: /^Rails/ })
@@ -608,7 +622,7 @@ describe('Envois, images et gestes refusés', () => {
       api.syncField.mockImplementation(async (ops) => ({ data: { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) } }))
       await waitFor(() => expect(reessayer).toBeEnabled())
       const retirer = vi.spyOn(toast, 'dismiss')
-      await userEvent.click(reessayer)
+      await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
       await waitFor(() => expect(pastille(container)).toHaveTextContent('Tout est envoyé'))
       expect(retirer).toHaveBeenCalledWith('checklist:40:a') // tour 8 — le message « refusé » part avec le refus
       const [op] = api.syncField.mock.calls.at(-1)[0]

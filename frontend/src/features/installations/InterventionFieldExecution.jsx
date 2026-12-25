@@ -1053,14 +1053,16 @@ function PhotoThumb({ photo, onRemove, busy }) {
       </button>
       <VisionneusePhoto photo={vue ? { url: photo.url, libelle: photo.filename } : null}
         onFermer={() => setVue(false)} />
-      <button type="button" disabled={busy}
-        onClick={() => onRemove(photo.id)}
-        title="Supprimer la photo" aria-label={`Supprimer la photo ${photo.filename ?? ''}`.trim()}
-        className="absolute -right-3 -top-3 flex size-12 items-center justify-center disabled:opacity-50">
-        {/* 24 px à l'œil, 48 px sous le doigt. */}
-        <span className="flex size-6 items-center justify-center rounded-full bg-destructive text-white shadow">
-          <Trash2 className="size-3.5" aria-hidden="true" /></span>
-      </button>
+      {/* Le droit servi : une corbeille que le serveur refuserait n'est pas proposée. Clé absente = proposée. */}
+      {photo.peut_supprimer !== false && (
+        <button type="button" disabled={busy}
+          onClick={() => onRemove(photo.id)}
+          title="Supprimer la photo" aria-label={`Supprimer la photo ${photo.filename ?? ''}`.trim()}
+          className="absolute -right-3 -top-3 flex size-12 items-center justify-center disabled:opacity-50">
+          {/* 24 px à l'œil, 48 px sous le doigt. */}
+          <span className="flex size-6 items-center justify-center rounded-full bg-destructive text-white shadow">
+            <Trash2 className="size-3.5" aria-hidden="true" /></span>
+        </button>)}
       <div data-horodatage className="mt-0.5 max-w-20 text-[13px] leading-tight text-muted-foreground">
         {photo.lat != null && photo.lng != null && (
           <span title="Photo géolocalisée" aria-label="Photo géolocalisée">📍 </span>
