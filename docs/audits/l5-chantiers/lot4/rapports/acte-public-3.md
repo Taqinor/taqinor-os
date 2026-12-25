@@ -6,14 +6,58 @@ Branche `lane/l5ch4-acte-public-3`, partie de `origin/dev-l5-chantiers-lot3` + `
 Ni PR, ni fusion, ni déploiement. **Django n'est pas installé ici : aucun test Django de ce rapport n'a tourné**
 (écrits, relus contre le code). Les tests d'écran tournent (dépendances installées par `npm ci`).
 
-## PREMIÈRE LIGNE — ce que l'orchestrateur doit savoir
+## PREMIÈRE LIGNE — ARRÊT demandé (reprise par la session locale)
 
-- `scripts/check_forme_code.py --base origin/main` : rouge sur `apps/documents/tests/test_contrats_api.py`
-  (2001 lignes, hérité de `l5ch4-contrats-onglet`) tant que le déplacement de tests du lot L4 n'est pas commité (voir bas).
-- Le correctif « jour de l'écran » (`frontend/src/lib/dateLocale.js::todayLocalIso`) touche TOUS les écrans qui
-  lisent le jour sans fuseau (ventes, stock…), pas seulement « Aujourd'hui ». 441 tests vitest des fichiers
-  qui l'utilisent + 11 tests node passent.
-- Le défaut « jour 3 / jour 2 » n'a PAS été reproduit : la cause est déduite du code (voir point 1).
+Session arrêtée sur demande de l'orchestrateur. Tout ce qui est propre est commité et poussé ; l'arbre est propre.
+
+| Point | Commit | État |
+|---|---|---|
+| ACTR30 | `f7834f7df2` | FAIT — vitest 124/124, eslint 0 |
+| ACTR1 | `7c01a8f63b` | FAIT — test Django non lancé |
+| 1. Heure des documents + jour de l'écran | `65aa2b09fe` (+ `964e638612`, test déplacé ; lignes `signe_le`/`fige_le` de `builders.py` dans `f7a076a2d4`) | FAIT — 8 tests Django non lancés ; node 11/11 ; vitest 441/441 |
+| 3. M2 portail, 4a, 4b | `f7a076a2d4` | FAIT — tests Django non lancés |
+| ACTR66 | `ca661a8e1f` | FAIT — `NIVEAU_RENDU` 2 → 3 ; test non lancé sous Django |
+| Plafond de `test_contrats_api.py` | `30ab17298a` | FAIT — `check_forme_code` OK |
+| ACTR35, 36, 38 | `9007c7f879` (un commit : `services.py` et `test_contrats_signature.py` partagés) | FAIT — tests Django non lancés |
+| ACTR47 | — | DÉJÀ FAIT (`e96f5b6198`, `ContratsChantier.jsx` l.196, 455-460 ; vitest 105/105) |
+| ACTR32 | — | NON COMMITÉ — question au fondateur (voir Q1) ; correctif prêt dans `../reprise/` |
+| ACTR2, 3, 4, 5, 7 (lot L5) | — | INACHEVÉ, sous-agent arrêté en cours : travail NON RELU dans `../reprise/l5-inacheve-ACTR2-5-7.patch` |
+
+Derniers contrôles (sur `9007c7f879`) : `check_forme_code --base origin/main` OK, `check_ownership` OK ; sur l'état
+d'avant : `check_api_shapes`, `check_api_contract`, `check_test_determinism`, `check_garde_contact`,
+`check_ancres_taches` rc=0, `lint-imports` 22 kept / 0 broken. **Aucun test Django n'a tourné.**
+
+À SAVOIR AVANT DE FUSIONNER
+- ACTR66 monte `NIVEAU_RENDU` à 3 : au prochain déploiement `rafraichir_pdfs_actes` (`scripts/auto-deploy.sh:426`)
+  refait le PDF de TOUS les actes émis ou signés (contenu figé et preuve inchangés). La tâche le demande ; c'est
+  une écriture en production au déploiement.
+- 4a : un PV émis non signé portant une ligne brute à montant change d'empreinte (page publique ouverte : recharger).
+- Deux tests se contredisent toujours (`test_whatsapp_client_oppose_aucun_lien` attend 409,
+  `test_opposition_du_lead_du_chantier_seul_est_dite` attend 200) : l'un est rouge tant que Q1 n'est pas tranchée.
+- Le correctif « jour de l'écran » (`lib/dateLocale.js::todayLocalIso`) touche tous les écrans qui lisent le jour.
+- Le défaut « jour 3 / jour 2 » n'a PAS été reproduit : cause déduite du code.
+- `docs/openapi-schema.yml` non régénéré (Django absent).
+- À surveiller en CI : `PreuveDesigneLePdfSigneTests` (stockage GED, numéros de version exacts).
+- Libellés arabes à faire relire : « التحفظات غير المرفوعة », « غير مُبيَّن ».
+
+QUESTIONS FERMÉES POUR LE FONDATEUR
+- Q1 — Envoi d'un acte par WhatsApp à un client opposé au contact : PERMIS avec avertissement (D-ACTR-12 écrite,
+  05/12) ou REFUSÉ (409 posé le 24/12 par `228ab5b8b6`) ? Code actuel : refusé. Si « permis » :
+  `git apply docs/audits/l5-chantiers/lot4/reprise/actr32-envoi-permis.patch` puis remplacer le test
+  `test_whatsapp_client_oppose_aucun_lien` par `reprise/actr32-test-neuf.txt`. Si « refusé » : réaligner
+  `test_opposition_du_lead_du_chantier_seul_est_dite` et corriger D-ACTR-12.
+- Q2 (lot 3) — Un poseur membre de l'équipe affectée lit-il la fiche avec les coordonnées du client et fait-il les
+  gestes de terrain de son équipe ? (construit ainsi, isolé dans `selectors_portee._q_de_son_equipe`)
+- Q3 (lot 3) — `lien-whatsapp` du chantier doit-il exiger `client_pii_voir` ?
+
+RESTE À FAIRE (rien commencé hors L5) — tri complet : `../reprise/tri-actr.md` (51 tâches, lots à la suite) :
+L5 = ACTR2, 3, 4, 5, 7 (groupe « bloquant-fondateur » : chercher la décision D-ACTR de chacune ; ACTR5 = abonné
+`@abonne_best_effort` de `echeancier_vente_modifie`, retirer son entrée d'`ALLOWED_UNCONSUMED`) ;
+L6 = 8, 9, 11, 12, 60 ; L7 = 10, 13, 14, 61, 64 ; L8 = 6, 63, 67, 44 ; L9 = 33, 34, 37, 39, 40 (ACTR34 = le serveur
+lit enfin `version`, ACTR30 l'envoie déjà) ; L10 = 41, 42, 43, 62, 65.
+ACTR36, reste : après changement de client, l'opposition de l'ancien client (lead du devis) déclenche encore l'avertissement.
+ACTR38 : ~24 lignes nettes pour un budget de 18. ACTR66 : ACHT1448 gardée (« Livré le » = jour de signature).
+Docstring de `apps/installations/whatsapp_client.py` : cite encore l'acte parmi les usagers de `refuser_envoi`.
 
 ## 1. L'heure d'avance des documents (commit « Heure d'avance des documents » + lignes de `builders.py`)
 
@@ -74,8 +118,4 @@ en corbeille ; `aligner_partage_portail_chantier` ne retire pas le partage d'un 
 Déjà faites à la lecture du code (14, à cocher par l'orchestrateur après CI) :
 ACTR31, 45, 46, 48, 49, 70, 71, 72, 73, 74, 75, 76, 77, 90.
 Aucune n'attend une décision du fondateur ; aucune n'exige de migration (à la lecture).
-
-| Tâche | État |
-|---|---|
-| ACTR30 | FAIT — les deux dialogues envoient `version` (vitest 124/124, eslint 0). Le serveur l'ignore jusqu'à ACTR34. |
-| ACTR1 | FAIT — événement `echeancier_vente_modifie(devis, user)`, émis dans `facturation_vente.modifier_echeancier_vente` ; sans abonné jusqu'à ACTR5 (son abonné devra être `@abonne_best_effort`). Test non lancé. |
+État par tâche : voir le tableau en tête.
