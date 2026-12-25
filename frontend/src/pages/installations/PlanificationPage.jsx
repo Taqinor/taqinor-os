@@ -1785,7 +1785,7 @@ export function PlanningSemaine() {
                 <Coche taille={18} />{`Régler le conflit de ${jourFr(conflit.date)}`}
               </button>
             )}
-            {conflits.slice(1, 3).map((k) => <p key={`${k.genre}${k.date}${k.ligne ?? ''}${(k.cartes ?? []).join('-')}`} className="pl-conflit__texte">{`Aussi : ${phraseConflit(k, cartesServies)} ${jourFr(k.date)} ${quantieme(k.date)}.${remedesDe([data]).find((x) => x.conflit === k)?.pris ? ' Son créneau sera cherché une fois le premier conflit réglé.' : ''}`}</p>)}
+            {conflits.slice(1, 3).map((k) => <p key={`${k.genre}${k.date}${k.ligne ?? ''}${(k.cartes ?? []).join('-')}`} className="pl-conflit__texte pl-conflit__texte--aussi">{`Aussi : ${phraseConflit(k, cartesServies)} ${jourFr(k.date)} ${quantieme(k.date)}.${remedesDe([data]).find((x) => x.conflit === k)?.pris ? ' Son créneau sera cherché une fois le premier conflit réglé.' : ''}`}</p>)}
             {conflits.length > 3 && <p className="pl-conflit__texte">{`Et ${conflits.length - 3} ${pluriel(conflits.length - 3, 'autre')}, encadrés en rouge dans la grille.`}</p>}
             {!isMobile && !peutPlanifier && <p className="pl-conflit__texte">{`Lecture seule avec votre compte : un responsable des chantiers règle ce conflit${(data.a_placer ?? []).length > 0 ? ' et fixe les dates' : ''}.`}</p>}
             {remede && isMobile && <p className="pl-conflit__texte">Lecture seule sur téléphone : la replanification se fait au bureau.</p>}
@@ -1882,7 +1882,7 @@ export function PlanningSemaine() {
               <div key={ch.equipe_id ?? (ch.technicien_id ? `t${ch.technicien_id}` : 'sans')} className="pl-charge__equipe" role="img"
                 aria-label={`${ch.nom} : ${[nombre, compte].filter((x) => x != null).join(' ')}${long ? `, ${long}` : ''}${enDoubleLe ? `, ${enDoubleLe} en double` : ''}${poseAbsent ? `, ${poseAbsent}` : ''}`}>
                 <div className="pl-charge__ligne"><span>{ch.nom}</span>{nombre != null && <strong>{nombre}</strong>}
-                  <em>{[compte, plage].filter(Boolean).join(' · ')}</em></div>
+                  <em>{[compte, plage].filter(Boolean).join(' · ').replace(/\. (\d)/g, '.\u00a0$1')}</em></div>
                 <div className="pl-charge__barre">
                   {jours.map((j) => <span key={j.date} data-etat={surAbsence.includes(j.date) ? 'absence' : doubles.has(j.date) ? 'double' : occupes.has(j.date) ? 'occupe' : absents.has(j.date) ? 'indisponible' : 'libre'} />)}
                 </div>

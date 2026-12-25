@@ -12,7 +12,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     const d = lot3()
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
-    const lignes = [...document.querySelectorAll('.pl-charge__ligne')].map((l) => l.textContent)
+    const lignes = [...document.querySelectorAll('.pl-charge__ligne')].map((l) => l.textContent.replaceAll('\u00a0', ' '))
     expect(lignes).toHaveLength(d.charge.length)
     // Lundi et mercredi, mardi libre : les deux jours, pas la plage (G10 de la relecture du 24/12).
     expect(lignes).toContain('Équipe Hamza2jours · lun. 21, mer. 23')
@@ -150,7 +150,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     expect(style(document.querySelector('.pl-case[data-conflit="oui"]')).outlineStyle).not.toBe('solid')
   })
 
-  it('tour 2 (4) · conflit sous une carte étirée : le cadre commence en haut du jour et passe DERRIÈRE la carte, dont le texte reste entier', async () => {
+  it('conflit un jour d’une pose de plusieurs jours : la part de ce jour entre dans le cadre rouge, à côté de l’autre chantier', async () => {
     const d = poseLongue()
     const eq = d.equipes.find((e) => e.jours.some((j) => j.cartes.some((c) => c.installation_id === 101)))
     const longue = eq.jours[3].cartes.find((c) => c.installation_id === 101)
@@ -160,14 +160,14 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     servir(d)
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
-    const etiree = carteDe('Villa Bennani').closest('.pl-rang')
     const pile = carteDe('Usine Test').closest('.pl-pile')
-    const haut = document.querySelector('.pl-cadre-haut')
-    expect(haut.style.gridColumn).toBe(pile.style.gridColumn)
-    // Le haut s'arrête au rang où la pile commence : les deux morceaux se touchent.
-    expect(haut.style.gridRow.split(' / ')[1]).toBe(pile.style.gridRow.split(' / ')[0])
-    expect(haut.compareDocumentPosition(etiree) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(pile).toHaveAttribute('data-conflit', 'oui')
+    // Le cadre nomme les deux chantiers, puis dit le conflit ; aucune carte étirée ne le couvre.
+    expect([...pile.querySelectorAll('.pl-carte__client')].map((x) => x.textContent)).toEqual(['Villa Bennani', 'Usine Test'])
     expect(pile.lastElementChild).toHaveTextContent('Deux chantiers le même jour')
+    expect(document.querySelector('.pl-cadre-haut')).toBeNull()
+    // Les deux autres jours de la pose restent, chacun à sa place.
+    expect([...document.querySelectorAll('.pl-rang[data-du]')].filter((x) => x.textContent.includes('Villa Bennani')).map((x) => x.dataset.du).sort()).toEqual(['2026-12-23', '2026-12-24', '2026-12-25'])
   })
 
   it('tour 2 (6) · « Proposé ici » se voit même pour une personne sans ligne, et se dit hors de la semaine', async () => {
@@ -186,8 +186,22 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     servir(plusTard)
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
-    expect(within(bandeDe(plusTard.equipes[1].nom)).getByRole('button', { name: 'Riad Fassi proposé ici le mar. 29 décembre' })).toHaveTextContent('Proposémar. 29')
+    expect(within(bandeDe(plusTard.equipes[1].nom)).getByRole('button', { name: 'Riad Fassi proposé ici le mar. 29 décembre' })).toHaveTextContent(/^mar. 29$/)
+    expect(document.querySelector('.pl-equipe__ailleurs')).toHaveTextContent(/^Proposé/)
     expect(document.querySelector('.pl-propose')).toBeNull()
+  })
+
+  it('à placer · sous un conflit, plus de deux cartes se serrent pour se voir ensemble ; l’équipe se lit en entier dans la charge', async () => {
+    const d = lot3()
+    while (d.a_placer.length < 5) d.a_placer.push({ ...d.a_placer[1], installation_id: 700 + d.a_placer.length, client: `Client ${d.a_placer.length}` })
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
+    const carte = document.querySelector('.pl-placer__item')
+    expect(style(carte).paddingTop).toBe('3px')
+    expect(style(carte).marginBottom).toBe('4px')
+    expect(style(document.querySelector('.pl-charge__ligne > span')).textOverflow).not.toBe('ellipsis')
   })
 
   it('tour 3 (E5) · la proposition de la semaine suivante est annoncée, y mène, et y a sa case pointillée à valider', async () => {

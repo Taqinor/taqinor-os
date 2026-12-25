@@ -358,14 +358,17 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(await screen.findByText(/^Équipe Hamza : relecture T4 formation le mercredi 23 décembre\./)).toBeInTheDocument()
   })
 
-  it('tour 4 (F1, F4, F5, F2) · renvoi à côté de la pastille, bouton et légende sur une ligne, titre dégagé', async () => {
+  it('tour 4 (F1, F4, F5, F2) · renvoi sous le nom, bouton et légende sur une ligne, titre dégagé', async () => {
     const d = lot3()
     deuxSemaines(d)
     renderPage('responsable', droits)
     const renvoi = await screen.findByRole('button', { name: 'Riad Fassi proposé ici le mar. 29 décembre' })
     appliquerFeuille()
-    expect(renvoi.parentElement).toBe(renvoi.closest('.pl-bande').querySelector('.pl-equipe__initiale').parentElement)
-    expect(style(renvoi).marginTop).toBe('-5px')
+    // Le nom reste contre la pastille : le renvoi se lit après lui, et ses 44 px n'agrandissent pas la ligne.
+    expect(document.querySelector('.pl-equipe__tete').children).toHaveLength(1)
+    expect(renvoi.closest('.pl-bande').querySelector('.pl-equipe__nom').compareDocumentPosition(renvoi) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(style(renvoi).marginTop).toBe('-14px')
+    expect(style(renvoi).minHeight).toBe('var(--ch-cible)')
     expect(style(screen.getByRole('button', { name: 'Changer la date : Riad Fassi' })).whiteSpace).toBe('nowrap')
     for (const x of document.querySelectorAll('.pl-legende > span')) expect(style(x).whiteSpace).toBe('nowrap')
     expect(document.querySelector('.pl-legende__alerte')).toHaveAttribute('data-court', 'Conflit')
@@ -399,7 +402,7 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(style(geste.querySelector('svg')).display).toBe('block')
     expect(style(geste).height).toBe('var(--ch-cible)')
     // Le dernier texte de la carte laisse la place du signe.
-    expect(style(carteDe('Riad Fassi').lastElementChild).paddingRight).toBe('20px')
+    expect([...document.styleSheets].flatMap((f) => [...f.cssRules]).some((r) => r.selectorText?.endsWith(':last-child::after') && r.style.width === '20px')).toBe(true)
   })
 
   it('tour 5 (F1, mois) · une semaine du mois est haute comme son jour le plus chargé : aucun texte coupé', async () => {
