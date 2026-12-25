@@ -2518,3 +2518,13 @@ Non vérifié : `estimatorRuntimePro10Pro11` entier, suites complètes, vrai té
 - **Rapport d'un devis ENVOYÉ qui se contredit, rejoué** : sur 2 poses sur 7, « 5 panneaux ne sont raccordés à aucun onduleur » mais la section électrique passe à 1 hors chaîne, « 14 et 8 » → « 9 et 8 », 15,62 → 18,46 kWc (seconde pose : 3 → 1, 17,04 → 18,46). Sur 86, les chiffres concordent.
 - `chaines.py::_repli_sans_partition_egale` sans décision ; `simulation.py` interdit ; test affaibli (`assertGreaterEqual`).
 - La note neuve (« Le raccordement actuel laisse 1 panneau hors chaîne ; la production affichée date d'avant. ») n'est servie qu'à l'écran de l'équipe ; elle prévient sans corriger le rapport.
+
+## `lot69/cloud-restes-90-corrige` @ `e62d02dbf0` — plus de lignes composées sur une étude périmée, en panne ou en cours (lane du banc ; contre-vérification Opus lancée — **`a76a5ee587` reste la tête vérifiée**)
+
+**CE QUI CHANGE DANS UN DEVIS COMPOSÉ** : après une facture retapée puis une panne et une autre saisie, pendant un calcul, après un changement de lead ou sur un refus du moteur, l'écran composait l'ancienne taille (4,26 kWc / 6 panneaux) ; désormais il ne compose rien et le dit, puis compose 7,1 kWc / 10 panneaux (12 avec batterie) dès que l'étude arrive.
+
+- **Changement de comportement avoué, à juger** : un devis EN MODIFICATION dont l'étude échoue à l'ouverture — « Auto-remplir » refuse maintenant (avant : 5,72 kWc / 8 composés), sauf taille tapée ou demandée.
+- `9940e3420b` (C1, C3, C4) et `e62d02dbf0` (C2) : `useConceptionEcran.js` (`entreesDeTaille` / `aJour`), `useCompositionEcran.js` (`gardeTaille`, `refusLigne`, `rejouer`), `useApercuEtude.js`. 7 cas neufs rouges avant, verts après.
+- Restes avoués : « Facture réelle » seule, sans panne, laisse le champ à 6 (hérité, lu dans le code, non remesuré) ; « rien n'a été rempli » reste affiché après un succès obtenu par une saisie (un test existant l'exigerait — à vérifier).
+- Remesuré : 83 sondes vertes, 7 instantanés identiques à l'octet, taille tapée 9,23 / 13, fiche 5,68 / 8, offre appliquée 4,97 / 7. Vitest 347/347 (60 fichiers) ; `node --test` 408/408 ; eslint et gardes rc 0 ; aucun conflit avec 86.
+- Non vérifié par la lane : le commit `9940e3420b` seul, le build, un navigateur réel. Demandé à la contre-vérification, avec le risque inverse : l'écran est-il devenu trop fermé (moteur en panne durable, devis en modification, agricole, C&I, sans lead) ?
