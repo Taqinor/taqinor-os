@@ -257,17 +257,38 @@ def gel_du_geste(devis, geste):
     return bool(gel) and not signe_electroniquement(devis)
 
 
-def effet_edition_passe_outre(devis):
+def _effet_identite_figee(devis):
+    """APOD34 — le bon de commande et les factures portent leur propre client,
+    lead et tiers payeur : ceux qui existent déjà sont nommés, ou ``''``."""
+    comptes = {}
+    for relation in type(devis)._meta.related_objects:
+        acces = relation.get_accessor_name()
+        if acces in ('bon_commande', 'factures'):
+            nombre = (relation.related_model._base_manager
+                      .filter(**{relation.field.name: devis}).count())
+            if nombre:
+                comptes[acces] = _libelle_dependance(relation, nombre)
+    if not comptes:
+        return ''
+    noms = ', '.join(comptes[acces] for acces in sorted(comptes))
+    return (f' Les documents déjà créés ({noms}) gardent le client, le lead '
+            "et le tiers payeur d'avant.")
+
+
+def effet_edition_passe_outre(devis, champs=()):
     """La conséquence, dite au Directeur avant son oui. Lue dans le code :
     BOM du chantier, lignes de facture et actes émis sont COPIÉS à leur
     création ; le bon de commande lit les totaux du devis et le plan de
     facturation calcule les tranches non facturées sur son TTC courant. Un
-    devis signé électroniquement n'arrive jamais ici (:func:`gel_du_geste`)."""
+    devis signé électroniquement n'arrive jamais ici (:func:`gel_du_geste`).
+    ``champs`` : les champs que le geste change."""
     if getattr(devis, 'statut', None) == _ACCEPTE:
         effet = ('Il reste accepté, même référence. Le chantier, les factures '
                  'et les actes déjà émis ne changent pas ; le bon de commande '
                  'et les tranches non facturées suivent le nouveau total, et '
                  'la signature du client reste celle du contenu signé.')
+        if {'client', 'lead', 'tiers_payeur'} & set(champs):
+            effet += _effet_identite_figee(devis)
         return effet
     return (f'Il reste « {_libelle_statut(devis)} », même référence et même '
             'lien client.')

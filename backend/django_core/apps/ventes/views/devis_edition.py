@@ -191,8 +191,8 @@ def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True,
         raise ConflitEtat({'is_active': 'Devis accepté : il ne se désactive '
                                         'pas — révisez-le.'})
     from ..domain.modifiabilite import (
-        ENTETE, marquer_refus_edition, passe_outre_edition, phrase_du_refus,
-        verdict)
+        ENTETE, effet_edition_passe_outre, marquer_refus_edition,
+        passe_outre_edition, phrase_du_refus, verdict)
     if not verdict(instance, ENTETE)['modifiable']:
         nouveau_is_active = validated_data.get(
             'is_active', instance.is_active)
@@ -208,7 +208,9 @@ def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True,
             corps = {'statut': phrase_du_refus(instance, (
                 'Devis figé — révisez-le (reviser) pour le modifier.'))}
             if request is not None:
-                corps = marquer_refus_edition(corps, instance, request)
+                corps = marquer_refus_edition(
+                    corps, instance, request,
+                    effet=effet_edition_passe_outre(instance, validated_data))
             raise ConflitEtat(corps)
     company = getattr(user, 'company', None)
     if company is not None:

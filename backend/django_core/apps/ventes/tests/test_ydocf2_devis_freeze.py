@@ -524,6 +524,45 @@ class PasseOutreDirecteurDevisTests(TestCase):
                 self.assertEqual(lignes_passe_outre(devis.id).count(), lignes)
                 self.assertEqual(notes.count(), lignes)
 
+    def test_entete_accepte_client_change_effet_nomme_bc_et_factures(self):
+        """APOD34 — changer le client d'un accepté : l'effet annoncé nomme le
+        bon de commande et la facture, qui gardent bien l'ancien client."""
+        from apps.ventes.models import BonCommande, Facture
+        devis = self._devis(15, Devis.Statut.ACCEPTE)
+        self._ligne(devis)
+        bon = BonCommande.objects.create(
+            company=self.company, reference='BC-YDOCF2-PO-15',
+            client=self.client_obj, devis=devis,
+            statut=BonCommande.Statut.EN_ATTENTE)
+        facture = Facture.objects.create(
+            company=self.company, reference='FAC-YDOCF2-PO-15', devis=devis,
+            client=self.client_obj, statut='emise', type_facture='acompte',
+            montant_ht=Decimal('100'), montant_tva=Decimal('20'),
+            montant_ttc=Decimal('120'))
+        autre = Client.objects.create(
+            company=self.company, nom='Autre', prenom='B',
+            email='ydocf2po-b@example.com', telephone='+212600000094')
+        url = f'/api/django/ventes/devis/{devis.id}/'
+        api = auth(self.directeur)
+        r = api.patch(url, {'note': 'x'}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('Les documents déjà créés',
+                         r.data['passe_outre_effet'])
+        r = api.patch(url, {'client': autre.pk}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('1 bon de commande, 1 facture',
+                      r.data['passe_outre_effet'])
+        self.assertIn("gardent le client, le lead et le tiers payeur d'avant",
+                      r.data['passe_outre_effet'])
+        r = api.patch(url, {'client': autre.pk}, format='json',
+                      **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        for objet, client in ((devis, autre), (bon, self.client_obj),
+                              (facture, self.client_obj)):
+            objet.refresh_from_db()
+            self.assertEqual(objet.client_id, client.pk)
+
 
 class PasseOutreSuppressionDevisTests(TestCase):
     """Supprimer un devis non brouillon : règle de l'équipe inchangée ; le
