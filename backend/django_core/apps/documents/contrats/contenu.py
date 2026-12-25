@@ -818,6 +818,8 @@ def _garanties_vente(lecture, langue):
             autre = loc[i] if i < len(loc) else {}
             designation = autre.get('designation') or designation
             detail = _DETAILS_AR.get(cle, '')
+            if autre.get('detail') and detail:
+                detail = f'{detail.rstrip(".")} ({autre["detail"]}).'
         mois = _duree_en_mois(g.get('duree'))
         sortie.append({
             'cle': cle, 'designation': designation, 'duree_mois': mois,

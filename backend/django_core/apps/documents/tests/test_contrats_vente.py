@@ -1344,3 +1344,49 @@ class DureeDeGarantieTapeeTests(SimpleTestCase):
                 self.assertEqual((ligne['duree_libelle'], ligne['fin']),
                                  (self.LIBELLE, None))
                 self.assertIn(self.LIBELLE, self._imprime(contenu))
+
+
+class GarantiesVenteArabeTests(SimpleTestCase):
+    """L'acte arabe imprime le détail que la vente fournit, comme le
+    français."""
+
+    def _lecture(self, chantier, detail='80 % garanti'):
+        from apps.ventes.quote_engine.i18n_labels import libelle
+        traduit = {'80 % garanti': libelle(
+            'res_gar_pct_garanti', 'ar').format(pct='80 %')}
+
+        class Lecture(LecturePure):
+            def garanties_vente(self, langue):
+                return [
+                    {'designation': 'Performance' if langue == 'fr'
+                     else 'الأداء', 'duree': '25 ans',
+                     'detail': detail if langue == 'fr'
+                     else traduit.get(detail, '')},
+                    {'designation': 'Coffret', 'duree': '2 ans',
+                     'detail': detail}]
+        return Lecture(chantier, vente_pure())
+
+    def test_pourcentage_de_performance_garde_en_arabe(self):
+        acte = acte_pur(T.CONTRAT)
+        lecture = self._lecture(acte.chantier)
+        lignes = {g['cle']: g['detail']
+                  for g in K._garanties_vente(lecture, 'ar')}
+        defaut = K._DETAILS_AR['panneaux_performance']
+        self.assertRegex(lignes['panneaux_performance'],
+                         r'^' + defaut.rstrip('.') + r' \(.*80 %.*\)\.$')
+        # Une ligne que l'ERP ne connaît pas reste sans détail, comme en
+        # français.
+        self.assertEqual(lignes['coffret'], '')
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                contenu = K.construire_contenu(acte, langue, lecture)
+                ligne = next(g for g in contenu['garanties']
+                             if g['cle'] == 'panneaux_performance')
+                self.assertIn('80 %', ligne['detail'])
+
+    def test_sans_detail_le_texte_par_defaut_seul(self):
+        lecture = self._lecture(acte_pur(T.CONTRAT).chantier, '')
+        ligne = next(g for g in K._garanties_vente(lecture, 'ar')
+                     if g['cle'] == 'panneaux_performance')
+        self.assertEqual(ligne['detail'],
+                         K._DETAILS_AR['panneaux_performance'])
