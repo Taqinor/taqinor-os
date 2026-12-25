@@ -3342,3 +3342,50 @@ Le reste de ce que la lane annonce (pas encore revérifié par le banc) :
 
 À trancher par l'orchestrateur : R11-22 doit-il entrer malgré les deux fichiers interdits (l'interdit vient de la consigne
 du banc, pas forcément de la branche `restes-91` d'origine) ? Si oui, appliquer le patch ci-dessus et rejouer les tests.
+
+## Contre-vérification Opus : `lot69/cloud-sur-main` @ `4164bdd574`
+
+**Verdict : PEUT ENTRER DANS MAIN, avec une réserve de date.** Aucun constat bloquant. La contre-vérification a été jouée
+contre l'ancien `main` 29793b5c2c ; `main` est passé à f0d34ca399 pendant la passe. La fusion reste sans conflit
+(`git merge-tree` rc 0) et le moteur `apps/web/src/lib` n'a pas changé dans `main`, mais rien n'a été testé sur la nouvelle
+fusion : une lane la rejoue sur `lot69/cloud-sur-main-2`.
+
+Vu d'un client : aucun toit sondé n'a moins de panneaux que sur `main`, sauf 2 qui posent 1 panneau de moins pour plus de
+kWh. Les panneaux ne se chevauchent plus dans la 3D. L'outil de tracé est plus lent que `main` sur toit plat.
+
+| 5 290 cas en direct, 1 254 en auto | main 29793b5c2c | a73d9a5f88 | tête 4164bdd574 |
+|---|---|---|---|
+| Perdants auto (toits / cas / panneaux) | – | 34 / 59 / −107 | **2 / 2 / −2** |
+| Perdants direct (toits / cas / panneaux) | – | 68 / 145 / −199 | **0** |
+| Total de panneaux auto / direct | 60 717 / 195 361 | 61 824 / 200 079 | 61 929 / 200 290 |
+| Retrait non tenu direct / auto | 0 / 15 | 0 / non mesuré | 0 / 4 (1 à 21 mm, mêmes valeurs sur main) |
+| Chevauchements dans la 3D (213 toits) | 4 561 paires sur 186 toits | – | **0** |
+
+- Les 2 perdants restants (toit plat, retrait 0,5 m) : `L19.25x8.67` 18 panneaux à 0° (17 577 kWh) → 17 à 20° (18 348) ;
+  `U19.24x10.38` 34 à 0° (33 202) → 33 à 5° (33 463). C'est voulu : `estimatorBrainV7.ts:198` (`betterLive`) classe
+  l'énergie avant le nombre, un test le fixe, fichier identique sur `main`. « Moins de panneaux ET moins de kWh » : 0 cas.
+- Argent : 27 devis sur 27 identiques à `main` (lignes, totaux, étude, HTML). Sur 9 des 27 (C&I) le rendu premium est refusé
+  à l'identique sur `main` (« nomenclature trop longue ») : l'égalité HTML y prouve moins.
+- Étude d'un envoyé : rafraîchir et PATCH 0 écart ; POST réécrit avec trace `correction_apres_envoi` ; accepté → 409.
+- Tests, tous verts : packMixed 26, setbacks 44, viewerFull 108, tracé 166, layoutEditor 112, CAL100 27, pro10 75,
+  proposition 1 341, `check` et `build` ; Django conception_lead 219, pvcompat 72, services_surface 5, empreinte 12, étude 10.
+  Mutations rejouées : chaque correction retirée fait rougir son test. Aucun test plié.
+- Rouges : apportés 0, hérités 0. Attendus : 2 tests de `main` joués sur la tête (T2, D1), justes après relecture.
+
+**À trancher par le fondateur / l'orchestrateur**
+
+1. **Lenteur sur toit plat** : ×1,4 à ×1,8 face à `main` (hors petit rectangle). Grand toit plat `GL38x32` : 4,9 s sur
+   `main`, 7,2 s sur la tête ; un geste réel 7 à 17 s (`main`) contre 10 à 33 s (tête), machine chargée. Ce temps se paie à
+   chaque geste de l'atelier et des pages publiques de tracé, pas sur la page de proposition ni côté serveur. Aucun test ne
+   borne ce temps. Le commentaire « ≈ 30 ms » vers `optimizer.ts:1450` est périmé.
+2. **Retrait réduit de 0,5 à 0,3 m en automatique** : 1 panneau perdu sur 4 toits (sur 836 cas), et des kWh sur 3
+   (55 662 → 54 216). `main` : 0 baisse. `estimatorBrainV7.ts:377` (`avecAiles`) n'essaie que l'orientation gagnante.
+3. Déjà noté : gel de l'étude d'un envoyé à 1 078,8 V.
+
+**Optionnel** : puce « Mixte » manuelle avec inclinaison imposée (13°), rangées trop serrées dans 188 cas sur 390 contre 89
+sur `main` (`remplissageAiles.ts:333`) ; jamais en automatique.
+
+**Signatures** autres que « Claude Fable 5.2 » : `a73d9a5f88`, `f9d485143d`, `93723d6cb4` (« Claude Opus 5.6 »). Rien réécrit.
+
+**Non vérifié** : la tête fusionnée avec f0d34ca399 (en cours) ; les temps sur machine calme ; le rendu dans un vrai
+navigateur. Mesures : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv35-out/` (banc seulement).
