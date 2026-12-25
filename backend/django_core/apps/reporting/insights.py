@@ -252,6 +252,7 @@ def audit_log(request):
     from apps.ventes.models import DevisActivity
     from apps.installations.models import InstallationActivity
     from apps.sav.models import TicketActivity
+    from apps.parametres.journal_montants import lignes_lisibles
     from apps.parametres.models import SettingsAuditLog
 
     type_filter = request.query_params.get('type')
@@ -330,7 +331,8 @@ def audit_log(request):
     # SettingsAuditLog : même format de changement que le chatter (L16) via le
     # helper unique `_field_change`. Pas de cible profonde (réglage de société).
     if not type_filter or type_filter == 'parametres':
-        for log in (SettingsAuditLog.objects.filter(**co)
+        # D-CHL5-65 : les lignes fermées ne prennent pas de place dans la limite.
+        for log in (lignes_lisibles(SettingsAuditLog.objects.filter(**co), request.user)
                     .select_related('user')[:limit]):
             if since and log.timestamp.date() < since:
                 continue

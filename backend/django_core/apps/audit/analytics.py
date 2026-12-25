@@ -24,6 +24,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from .models import AuditLog
+from .serializers import sans_reglages_fermes
 from .views import CanViewActivityLog
 
 CASABLANCA = ZoneInfo('Africa/Casablanca')
@@ -99,7 +100,7 @@ def audit_analytics(request):
     user = request.user
     qs = AuditLog.objects.all()
     if user.company_id:
-        qs = qs.filter(company=user.company)
+        qs = sans_reglages_fermes(qs.filter(company=user.company), user)
     elif not user.is_superuser:
         return Response({'detail': 'Accès refusé.'}, status=403)
 

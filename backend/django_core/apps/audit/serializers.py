@@ -1,9 +1,14 @@
 """Sérialisation des entrées du Journal d'activité (lecture seule)."""
+from functools import reduce
+from operator import or_
 from typing import Optional
 from zoneinfo import ZoneInfo
 
 from django.core.exceptions import FieldDoesNotExist
+from django.db.models import Q
 from rest_framework import serializers
+
+from apps.parametres.journal_montants import champs_fermes
 
 from .models import AuditLog
 
@@ -18,11 +23,23 @@ CHAMPS_SOUS_DROIT = {
 }
 
 
+#: Le profil société : son diff recopie les réglages (D-CHL5-65).
+PROFIL_SOCIETE = ('parametres', 'companyprofile')
+
+
+def champs_caches_du_type(ct, user):
+    """Champs du modèle ``ct`` que ``user`` n'a pas le droit de lire."""
+    if ct is None or user is None:
+        return set()
+    cible = (ct.app_label, ct.model)
+    caches = {champ for (app, modele, champ), prop in CHAMPS_SOUS_DROIT.items()
+              if (app, modele) == cible and not getattr(user, prop, True)}
+    return caches | champs_fermes(user) if cible == PROFIL_SOCIETE else caches
+
+
 def champs_caches(entree, user):
     """ALEC14 — champs de ``entree`` que ``user`` n'a pas le droit de lire."""
-    ct = entree.content_type if user is not None and entree.content_type_id else None
-    return {champ for (app, modele, champ), prop in CHAMPS_SOUS_DROIT.items()
-            if ct and (app, modele) == (ct.app_label, ct.model) and not getattr(user, prop, True)}
+    return champs_caches_du_type(entree.content_type if entree.content_type_id else None, user)
 
 
 def ligne_entierement_cachee(entree, user):
@@ -30,6 +47,22 @@ def ligne_entierement_cachee(entree, user):
     caches, ch = champs_caches(entree, user), entree.changes
     return bool(caches and isinstance(ch, list) and ch) and all(
         isinstance(c, dict) and c.get('field') in caches for c in ch)
+
+
+def sans_reglages_fermes(qs, user):
+    """D-CHL5-65 — ``qs`` (``AuditLog``) sans les lignes du profil société qui ne
+    portent QUE des réglages fermés à ``user`` : absentes de la liste, du détail et
+    des comptes. Une ligne mixte reste, privée de ces champs (``get_detail``)."""
+    fermes = champs_fermes(user)
+    if not fermes:
+        return qs
+    app, modele = PROFIL_SOCIETE
+    porte = reduce(or_, (Q(changes__contains=[{'field': champ}]) for champ in sorted(fermes)))
+    candidates = AuditLog.objects.filter(
+        porte, content_type__app_label=app, content_type__model=modele,
+        company_id=user.company_id).select_related('content_type')
+    cachees = [e.pk for e in candidates if ligne_entierement_cachee(e, user)]
+    return qs.exclude(pk__in=cachees) if cachees else qs
 
 
 class AuditLogSerializer(serializers.ModelSerializer):

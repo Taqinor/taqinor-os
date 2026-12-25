@@ -29,7 +29,9 @@ from core.champs_stricts import entier_ou_400
 
 from .models import AuditLog
 from .selectors import reconstruct_as_of
-from .serializers import AuditLogSerializer, ligne_entierement_cachee
+from .serializers import (
+    AuditLogSerializer, champs_caches_du_type, ligne_entierement_cachee, sans_reglages_fermes,
+)
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema_view
 from rest_framework import serializers as drf_serializers
@@ -79,7 +81,7 @@ def _company_qs(request):
     qs = AuditLog.objects.select_related('user', 'content_type')
     user = request.user
     if user.company_id:
-        return qs.filter(company=user.company)
+        return sans_reglages_fermes(qs.filter(company=user.company), user)
     if user.is_superuser:
         return qs
     return qs.none()
@@ -353,7 +355,8 @@ def security_events(request):
     else:
         qs = qs.filter(action__in=list(allowed))
     limit = _limite(request.query_params)
-    data = AuditLogSerializer(qs[:limit], many=True).data
+    data = AuditLogSerializer(
+        qs[:limit], many=True, context={'request': request}).data
     return Response({'count': len(data), 'results': data})
 
 
@@ -383,7 +386,8 @@ def portal_access_events(request):
     qs = _apply_filters(_company_qs(request), request.query_params)
     qs = qs.filter(via_portail=True)
     limit = _limite(request.query_params)
-    data = AuditLogSerializer(qs[:limit], many=True).data
+    data = AuditLogSerializer(
+        qs[:limit], many=True, context={'request': request}).data
     return Response({'count': len(data), 'results': data})
 
 
@@ -497,7 +501,8 @@ def object_as_of(request, content_type, object_id):
     if company is None and not user.is_superuser:
         return Response({'detail': 'Non autorisé.'}, status=404)
 
-    result = reconstruct_as_of(ct, object_id, dt=dt, company=company)
+    result = reconstruct_as_of(ct, object_id, dt=dt, company=company,
+                               caches=champs_caches_du_type(ct, user))
     return Response({
         'content_type': content_type,
         'object_id': str(object_id),
