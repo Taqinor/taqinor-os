@@ -315,7 +315,7 @@ class Lecture:
             'montant': _s(p['montant']),
             '_key': (libelles.get(p['facture_id']) or ('', ''))[1],
         } for p in paiements_des_factures([f.pk for f in factures])]
-        tranches = EP.poser_cibles_facturees(tranches_convenues(
+        tranches = EP.poser_montants_factures(tranches_convenues(
             plan['tranches'], plan['prix_convenu_ttc']), plan)
         paye = _q(solde['paye'])
         return {
@@ -343,7 +343,8 @@ def tranches_convenues(tranches_plan, prix):
     « Acompte 96,00 DH · 0,1 % » dans tous les actes) ni ``cible_cumul_ttc``
     (le TTC déjà facturé s'y substitue au convenu : une facture d'acompte
     d'un autre montant ou un acompte réglé déplaçait toutes les tranches).
-    Le facturé ne sert qu'à l'état : ``etapes_paiement.cible_due``.
+    Le montant facturé d'une tranche se pose ensuite :
+    ``etapes_paiement.poser_montants_factures``.
     ``couverte`` : une facture porte déjà la tranche (D-ACTR-14)."""
     from apps.ventes.utils.echeancier import UNITE_MONTANT
     prix = max(ZERO, _q(prix or ZERO))
@@ -489,8 +490,8 @@ def situation(type_acte, variante, vente):
     # (``AvoirsPursTests`` : le dû d'une étape = cible − payé, borné au
     # reste). Somme des restes = reste ; somme des « à régler » = exigible.
     reste = max(ZERO, prix - effectif - deduit)
-    restes = [max(ZERO, min(du, EP.cible_due(t) - effectif))
-              for t, du in zip(tranches, EP.montants_dus(tranches))]
+    restes = [max(ZERO, min(t['montant'], t['cible'] - effectif))
+              for t in tranches]
     en_trop = sum(restes, ZERO) - reste
     for i in reversed(range(len(restes))):
         retire = min(restes[i], max(ZERO, en_trop))
@@ -499,13 +500,13 @@ def situation(type_acte, variante, vente):
     etats = []
     for i, t in enumerate(tranches):
         if not restes[i]:
-            regle_le = next((d for c, d in datés if c >= EP.cible_due(t)), None)
+            regle_le = next((d for c, d in datés if c >= t['cible']), None)
             etats.append({'statut': 'regle', 'regle_le': regle_le, 'reste': ZERO})
         else:
             etats.append({'statut': 'exigible' if horizon is not None and i <= horizon else 'a_venir',
                           'regle_le': None, 'reste': restes[i]})
     cible = prix if not tranches else (
-        ZERO if horizon is None else EP.cible_due(tranches[horizon]))
+        ZERO if horizon is None else tranches[horizon]['cible'])
     exigible = du_a_l_etape({**vente, 'paye': effectif}, cible, reste)
     if type_acte in (T.LIVRAISON, T.RECEPTION):
         exigible = EP.part_reclamee(etats, tranches, exigible)

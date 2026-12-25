@@ -1,23 +1,17 @@
 """Quelle tranche de l'échéancier est due à l'étape d'un acte, et jusqu'à
-quel montant (le facturé l'emporte sur le convenu, à l'arrondi près :
-D-ACTR-6).
+quel montant (le facturé l'emporte sur le convenu, l'écart va au solde
+final : D-ACTR-6, précisée le 25/12/2026).
 
 Module voisin de ``contenu.py`` : règles pures sur les tranches lues par
 ``Lecture.vente`` (aucune lecture en base, aucune écriture).
 """
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from . import types as T
 
 #: Les jalons dus APRÈS la réception des travaux : jamais réclamés par le
 #: procès-verbal de réception, imprimés « À venir ».
 CLES_TRANCHE_TARDIVES = ('reception_definitive', 'liberation_retenue')
-
-#: D-ACTR-6 — l'écart d'arrondi (DH) admis entre ce que le client doit avoir
-#: payé d'après ses factures et l'échéancier imprimé. La décision n'écrit
-#: aucune borne : la centaine qui couvre son exemple (96 DH, ACTR12). Au-delà,
-#: la facture est PARTIELLE : dire la tranche « Réglée » serait faux.
-ECART_D_ARRONDI = Decimal('100')
 
 
 def index_reception(tranches):
@@ -51,11 +45,10 @@ def part_reclamee(etats, tranches, exigible):
 
 def cible_client(tranches, i):
     """Ce que le CLIENT doit avoir payé en tout pour avoir réglé la tranche
-    ``i`` : sa cible due, moins la part de l'organisme financeur prise dans
+    ``i`` : sa cible, moins la part de l'organisme financeur prise dans
     le cumul. Zéro quand la tranche est la sienne et la première."""
-    return cible_due(tranches[i]) - sum(
-        (du for t, du in zip(tranches[:i + 1], montants_dus(tranches))
-         if est_tiers(t)), Decimal('0'))
+    return tranches[i]['cible'] - sum(
+        (t['montant'] for t in tranches[:i + 1] if est_tiers(t)), Decimal('0'))
 
 
 def restes_de_reception(contenu, tranches):
@@ -125,52 +118,51 @@ def _restes_apres_livraison(contenu, tranches):
             'reste_a_la_reception': a_la_reception}
 
 
-def poser_cibles_facturees(tranches, plan):
-    """Ajoute à chaque tranche convenue ``cible_facturee`` : ce que le client
-    doit avoir payé en tout pour l'avoir réglée, le montant FACTURÉ se
-    substituant au convenu. Même règle que ``cible_cumul_ttc`` du plan de
-    facturation (une tranche en dirhams garde son montant contractuel ; la
-    dernière cible est le prix), mais seulement pour une facture ÉMISE qui
-    porte elle-même la clé de la tranche : une facture sans clé est rangée
-    par le plan sur la première tranche libre, pas forcément la sienne, et
-    un brouillon n'est réclamé à personne. Sans telle facture, rien n'est
-    posé. Jamais imprimé : seuls l'état et le dû en dépendent.
+def poser_montants_factures(tranches, plan):
+    """L'échéancier que l'acte imprime (D-ACTR-6, précisée par le fondateur le
+    25/12/2026) : une tranche FACTURÉE porte le montant de sa facture, les
+    autres le montant convenu, et l'écart passe au SOLDE FINAL. 48 600 DH
+    convenus, 32 400 facturés et payés : « 32 400,00 DH · Réglé », les 16 200
+    s'ajoutent à la dernière tranche.
 
-    Seulement pour un écart d'arrondi (``ECART_D_ARRONDI``, sur le cumul) :
-    au-delà, la cible reste la convenue. Garde du lot 4 : 32 400 facturés et
-    payés pour 48 600 convenus imprimaient « 48 600,00 DH · Réglé »."""
-    from apps.ventes.utils.echeancier import UNITE_MONTANT
+    Seulement une facture ÉMISE qui porte elle-même la clé de la tranche : une
+    facture sans clé est rangée par le plan sur la première tranche libre, pas
+    forcément la sienne, et un brouillon n'est réclamé à personne. Sans telle
+    facture, rien ne change. ``montant_convenu`` garde le montant du devis."""
     cles = {f.pk: f.cle_tranche for f, _part in plan.get('factures_parts') or []}
     factures = {
         t['cle']: t['montant_ttc'] for t in plan['tranches']
-        if t['statut'] == 'emise' and t['unite'] != UNITE_MONTANT
+        if t['statut'] == 'emise' and t['montant_ttc'] > 0
         and cles.get(t['facture_id']) == t['cle']}
     if not factures:
         return tranches
-    prix, cible = tranches[-1]['cible'], Decimal('0')
-    for t in tranches:
-        cible = min(prix, cible + factures.get(t['cle'], t['montant']))
-        if abs(cible - t['cible']) > ECART_D_ARRONDI:
-            cible = t['cible']
-        t['cible_facturee'] = cible
-    tranches[-1]['cible_facturee'] = prix
+    prix = tranches[-1]['cible']
+    montants = _solder([max(Decimal('0'), factures.get(t['cle'], t['montant']))
+                        for t in tranches], prix, tranches, factures)
+    cumul = Decimal('0')
+    for t, montant in zip(tranches, montants):
+        cumul += montant
+        t.update(montant_convenu=t['montant'], montant=montant, cible=cumul,
+                 pourcentage=((montant / prix * 100).quantize(Decimal('0.01'), ROUND_HALF_UP)
+                              if prix > 0 else Decimal('0')))
     return tranches
 
 
-def cible_due(tranche):
-    """Le cumul à payer pour que ``tranche`` soit réglée : le facturé à un
-    arrondi près, sinon le convenu."""
-    facturee = tranche.get('cible_facturee')
-    return tranche['cible'] if facturee is None else facturee
-
-
-def montants_dus(tranches):
-    """La part due de chaque tranche : l'écart entre deux cibles dues (leur
-    somme égale le prix), à défaut de facture le montant convenu."""
-    sortie, avant = [], Decimal('0')
-    for t in tranches:
-        cible = cible_due(t)
-        sortie.append(t['montant'] if t.get('cible_facturee') is None
-                      else cible - avant)
-        avant = cible
-    return sortie
+def _solder(montants, prix, tranches, factures):
+    """``montants`` dont la somme égale ``prix``. Ce qui manque s'ajoute à la
+    dernière tranche du Client, même facturée : elle dit alors ce qu'il reste
+    à payer du contrat, jamais un total faux. Ce qui dépasse se retire de la
+    fin : les tranches à facturer d'abord, les facturées ensuite ; la part de
+    l'organisme financeur, convenue avec lui, en dernier."""
+    ecart = prix - sum(montants, Decimal('0'))
+    rangs = range(len(tranches))
+    if ecart > 0:
+        client = [i for i in rangs if not est_tiers(tranches[i])]
+        montants[client[-1] if client else -1] += ecart
+        return montants
+    for i in sorted(rangs, key=lambda i: (est_tiers(tranches[i]),
+                                          tranches[i]['cle'] in factures, -i)):
+        retire = min(montants[i], -ecart)
+        montants[i] -= retire
+        ecart += retire
+    return montants
