@@ -8,3 +8,15 @@ export const roleReserve = (role, estDirecteur, roleActuel) => !estDirecteur
   && String(role.id) !== String(roleActuel ?? '')
 
 export const SUFFIXE_RESERVE = ' — donné par un Directeur seulement'
+
+/* D-CHL5-73 — le mot de passe d'un Directeur ne se réinitialise que par un Directeur.
+   Règle serveur : `authentication/role_tiers.py::exiger_reinitialisation` (403 `role_directeur`). */
+export const motDePasseReserve = (compte, estDirecteur) => {
+  if (estDirecteur || !compte) return false
+  if (compte.is_superuser) return true
+  return compte.role
+    ? (compte.permissions || []).includes('passe_outre_directeur')
+    : compte.role_legacy === 'admin'
+}
+
+export const RAISON_MOT_DE_PASSE_RESERVE = 'Seul un Directeur réinitialise le mot de passe d\'un Directeur : demandez à un autre Directeur.'

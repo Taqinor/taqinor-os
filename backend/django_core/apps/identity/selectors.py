@@ -43,6 +43,22 @@ def is_break_glass_active(user) -> bool:
         return False
 
 
+def retrouvera_role_directeur(user) -> bool:
+    """D-CHL5-73 — un accès d'urgence non révoqué rendra-t-il à ``user`` un rôle
+    de Directeur ? Lu par la réinitialisation du mot de passe : pendant l'accès,
+    le compte ne porte plus ce rôle, mais il le retrouve à la révocation."""
+    from core.passe_outre import CODE_DROIT
+
+    from .models import BreakGlassGrant
+    from apps.roles.services import role_for_company
+    roles = BreakGlassGrant.objects.filter(
+        user_id=user.pk, revoque_le__isnull=True,
+    ).exclude(role_id_avant='').values_list('role_id_avant', 'company_id')
+    return any(
+        CODE_DROIT in (getattr(role_for_company(role_id, societe), 'permissions', None) or [])
+        for role_id, societe in roles)
+
+
 def local_password_login_blocked(user) -> bool:
     """Vrai si l'utilisateur DOIT passer par le SSO (login local interdit).
 
