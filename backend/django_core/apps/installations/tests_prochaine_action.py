@@ -129,7 +129,7 @@ def _payer(company, facture):
 
 
 COMPLEMENTS = ('entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose',
-               'client_site', 'tickets_sav')
+               'client_site', 'tickets_sav', 'equipements_parc')
 
 
 def _point(pret, cle):
@@ -350,7 +350,7 @@ class ProchaineActionTests(TestCase):
                 (Regime.NON_CONCERNE, Statut.NON_CONCERNE, False, 'à renseigner'),
                 (Regime.DECLARATION_BT, Statut.NON_CONCERNE, False, 'à renseigner'),
                 (Regime.DECLARATION_BT, Statut.DEPOSE, False,
-                 'Dossier requis non approuvé (Déposé).'),
+                 'déposé, pas encore approuvé'),
                 (Regime.DECLARATION_BT, Statut.APPROUVE, True, 'Approuvé')):
             with self.subTest(regime=regime, statut=statut):
                 Installation.objects.filter(pk=self.inst.pk).update(
@@ -842,6 +842,7 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         self.assertTrue(self.api.get(f'{BASE}{inst.pk}/').data['pret_a_poser']['ok'])
         pose = f'Pose prévue le {_jour(demain)}'
         verifier('confirmer_pose', 'a_surveiller', f'{pose}, à confirmer avec le client',
+                 'Tout est prêt de notre côté. '
                  f"Pose du {_jour(demain)} : le client n'a pas encore confirmé.")
         confirmation_pose.enregistrer_reponse(
             inst, demain, canal=Canal.LIEN_CLIENT, date_proposee=autre)
@@ -1053,7 +1054,8 @@ class ComplementsDetailTests(TestCase):
         for exemple in ('exemple', 'exemple_technicien_sans_ventes', 'exemple_vide'):
             attendu = contrat[exemple]
             self.assertLessEqual(set(attendu), set(data), exemple)
-            for cle in ('entete', 'client_site', 'retard', 'etat_fiche', 'tickets_sav'):
+            for cle in ('entete', 'client_site', 'retard', 'etat_fiche', 'tickets_sav',
+                        'equipements_parc'):
                 self.assertEqual(set(data[cle]), set(attendu[cle]), (exemple, cle))
             for etape, modele in zip(data['frise'], attendu['frise']):
                 self.assertEqual(set(etape), set(modele))

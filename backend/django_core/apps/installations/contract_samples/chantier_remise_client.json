@@ -1,0 +1,26 @@
+{
+  "endpoint": "POST /api/django/installations/chantiers/<int:pk>/remise-client/",
+  "forme_serveur": "partielle",
+  "pourquoi": "Lot 4 (maquette Reception, « Remis au client aujourd'hui ») : cocher ou décocher une pièce remise au client. CORPS : {piece, remis} — `piece` = la clé de la ligne (voir `remise.remis` de `chantier_reception.json`), `remis` = le nouvel état. RÉPONSE 200 : le bloc `remise` de `chantier_reception.json`, à jour. DROITS : ceux d'une photo de réserve (le Technicien du chantier coche) ; sinon 403 ; autre société ou hors portée : 404. REFUS : 400 {piece} pour une pièce inconnue ; 409 {detail} pour une pièce qui n'est pas encore au dossier (on ne remet pas ce qui n'existe pas) ; 409 sur un chantier annulé, que le Directeur seul franchit par le passe-outre commun. EFFET : une ligne au journal du chantier (« Garantie de pose : Pas remis → Remis au client »), qui et quand ; redemander le même état n'écrit rien. Aucun montant.",
+  "corps": {
+    "piece": "garantie-panneaux",
+    "remis": true
+  },
+  "exemple": {
+    "peut_cocher": true,
+    "remis": {
+      "garantie-panneaux": {
+        "le": "2026-12-23T12:01:00+01:00",
+        "par": "Youssef Alami"
+      }
+    },
+    "compte_presentes": false,
+    "numeros_serie": {
+      "releves": 15,
+      "attendus": 15
+    },
+    "notice": {
+      "titre": "Notice simple d'utilisation"
+    }
+  }
+}

@@ -355,7 +355,8 @@ def etape_utile(chantier, faits):
     """ACHT1512 — ``(cle, niveau, libelle)`` : LA seule décision de l'étape
     utile d'un chantier, appelée par la carte (``etat_et_action``) ET par la
     fiche (``prochaine_action``). Même jeu de ``faits`` des deux côtés
-    (``faits_des_chantiers``), même ordre : acompte, matériel, date et équipe
+    (``faits_des_chantiers``), même ordre : conflit d'équipe du jour à J+7
+    (``conflits_chantier``, avant toute étape), acompte, matériel, date et équipe
     de pose, confirmation de la date par le client, pose (le dossier 82-21
     avertit en plus, sans bloquer), réception, argent, réserves, clôture.
     ``cle`` est celle de ``prochaine_action`` (``None`` : clôturé, rien à
@@ -363,6 +364,8 @@ def etape_utile(chantier, faits):
     from .entete_chantier import _jour
     S = Installation.Statut
     statut = Installation.canonical_statut(chantier.statut)
+    if faits.get('conflit') and statut != S.CLOTURE:
+        return 'regler_conflit', 'a_regler', faits['conflit']['phrase']
     if statut in (S.SIGNE, S.MATERIEL_COMMANDE, S.PLANIFIE):
         return _etape_avant_pose(chantier, faits)
     if statut == S.EN_COURS:
@@ -520,15 +523,17 @@ def verdict_du_dossier(statut, refuse=False, non_concerne=False):
     « Non concerné » dit par quelqu'un (``non_concerne`` :
     ``dossier_reseau.dit_non_concerne``) n'est jamais un manque ; la même
     valeur restée PAR DÉFAUT est l'absence de donnée, « à renseigner », jamais
-    un vert."""
-    from .services import _STATUTS_CHANTIER_APPROUVES, RAISON_DOSSIER_REFUSE
+    un vert. Le détail est court et sans point, comme la maquette
+    (« déclaration déposée ») : il suit toujours le nom du dossier."""
+    from .services import _STATUTS_CHANTIER_APPROUVES
     Dossier = Installation.DossierStatut
     if statut == Dossier.NON_CONCERNE and not refuse:
         return (True, str(Dossier.NON_CONCERNE.label)) if non_concerne else (False, DOSSIER_A_RENSEIGNER)
-    mot = RAISON_DOSSIER_REFUSE if refuse else str(Dossier(statut).label)
-    if not refuse and statut in _STATUTS_CHANTIER_APPROUVES:
-        return True, mot
-    return False, f'Dossier requis non approuvé ({mot}).'
+    if refuse:
+        return False, 'refusé'
+    if statut in _STATUTS_CHANTIER_APPROUVES:
+        return True, str(Dossier(statut).label)
+    return False, 'déposé, pas encore approuvé' if statut == Dossier.DEPOSE else 'à déposer'
 
 
 def dossiers_en_lot(chantiers):
@@ -812,32 +817,38 @@ def etat_et_action(chantier, retard, faits):
     return {'niveau': niveau, 'libelle': libelle}, action
 
 
-def _faits_et_etats(chantiers, jour, materiel, par, livraisons=None, user=None, reserves=None):
+def _faits_et_etats(chantiers, jour, materiel, par, livraisons=None, user=None, reserves=None,
+                    compte=None):
     """``(faits, {pk: (etat_carte, action)})`` : LE calcul de l'état d'un lot de
     chantiers. La carte, la fiche (``etat_de_la_fiche``) et « à l'heure »
-    d'Aujourd'hui (``niveaux_des_chantiers``) en partent toutes les trois."""
+    d'Aujourd'hui (``niveaux_des_chantiers``) en partent toutes les trois.
+    ``compte`` : qui regarde, pour ne nommer dans un conflit que les chantiers
+    qu'il lit (à défaut ``user``, qui nomme en plus la tranche due)."""
+    from .conflits_chantier import conflits_par_chantier
     from .date_de_pose import poses_retenues
     from .retard_chantier import retard_du_chantier
     faits = faits_des_chantiers(chantiers, materiel, poses_retenues(chantiers, jour, par), jour,
                                 user=user, reserves=reserves)
     _ajouter_jours_de_pose(faits, chantiers, par, jour)
     _ajouter_pose_passee(faits, chantiers, par, jour)
-    etats = {}
+    conflits, etats = conflits_par_chantier(chantiers, jour, compte or user), {}
     for c in chantiers:
+        faits[c.pk]['conflit'] = conflits.get(c.pk)
         faits[c.pk]['livraison'] = (livraisons or {}).get(c.pk)
         etats[c.pk] = etat_et_action(c, retard_du_chantier(c, jour, par[c.pk]), faits[c.pk])
     return faits, etats
 
 
-def niveaux_des_chantiers(chantiers, jour, materiel, par):
+def niveaux_des_chantiers(chantiers, jour, materiel, par, compte=None):
     """``(faits, {pk: {'niveau', 'libelle'}})`` : l'état de la carte (niveau
     ``a_regler``, ``a_surveiller``, ``tout_va_bien`` et sa phrase) pour un lot,
     sans carte à construire, et les faits lus pour lui, que les lignes
     d'Aujourd'hui redisent (``phrase_du_fait``) sans rien relire : requêtes en
     nombre constant.
     ``materiel`` : ``resumes_materiel`` ; ``par`` :
-    ``poses_par_chantier``. Un chantier annulé n'a pas de niveau."""
-    faits, etats = _faits_et_etats(chantiers, jour, materiel, par)
+    ``poses_par_chantier`` ; ``compte`` : qui regarde (conflits). Un chantier
+    annulé n'a pas de niveau."""
+    faits, etats = _faits_et_etats(chantiers, jour, materiel, par, compte=compte)
     return faits, {pk: etat for pk, (etat, _action) in etats.items() if etat}
 
 
@@ -914,12 +925,24 @@ def etat_de_la_fiche(chantier, user=None):
     return cartes_de_la_page([chantier], user)[chantier.pk]['etat_carte']
 
 
+def carte_de_la_fiche(serialiseur, chantier):
+    """LA carte du chantier (``cartes_de_la_page``), calculée une fois par
+    réponse d'UN chantier : la fiche y lit son état, ses réserves ouvertes et
+    « sans nouvelle depuis N jours », donc jamais autre chose que le tableau."""
+    cache = serialiseur.__dict__.setdefault('_cartes_fiche', {})
+    if chantier.pk not in cache:
+        user = getattr(serialiseur.context.get('request'), 'user', None)
+        cache[chantier.pk] = cartes_de_la_page([chantier], user)[chantier.pk]
+    return cache[chantier.pk]
+
+
 def champ_de_carte(schema):
     """Champ de sérialiseur en lecture seule qui sert, sous son propre nom, la
-    clé de la carte du chantier (``context['cartes_chantier']``, rempli par
-    ``cartes_de_la_page``) ; ``None`` hors liste. ``schema`` : le champ DRF qui
-    le décrit au schéma. Une clé de plus sur la carte = une ligne au
-    sérialiseur, sans méthode."""
+    clé de la carte du chantier : dans la liste, ``context['cartes_chantier']``
+    (rempli par ``cartes_de_la_page``) ; sur la fiche, ``carte_de_la_fiche``
+    (``get_fields`` n'y laisse que les clés du détail) ; ``None`` sans vue.
+    ``schema`` : le champ DRF qui le décrit au schéma. Une clé de plus sur la
+    carte = une ligne au sérialiseur, sans méthode."""
     from drf_spectacular.utils import extend_schema_field
     from rest_framework import serializers
 
@@ -929,6 +952,9 @@ def champ_de_carte(schema):
             super().__init__(source='*', read_only=True)
 
         def to_representation(self, obj):
+            vue = self.parent.context.get('view')
+            if getattr(vue, 'action', 'list') != 'list':
+                return carte_de_la_fiche(self.parent, obj).get(self.field_name)
             cartes = self.parent.context.get('cartes_chantier') or {}
             return (cartes.get(obj.pk) or {}).get(self.field_name)
 

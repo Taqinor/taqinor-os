@@ -122,7 +122,7 @@ def log_passage_a_planifie(inst, user):
     que ``log_changes`` vient d'écrire ; sans lui, une note."""
     from .date_de_pose import date_de_pose
     pose = date_de_pose(inst)
-    suite = f'pose prévue le {_jour_dit(pose)}' if pose else 'date de pose à fixer'
+    suite = f'pose prévue le {_jour_dit(pose)}' if pose else 'date à fixer'
     ligne = inst.activites.filter(
         kind=InstallationActivity.Kind.MODIFICATION, field='statut',
         new_value=str(Installation.Statut.PLANIFIE.label)).order_by('-id').first()

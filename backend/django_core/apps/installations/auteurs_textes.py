@@ -47,6 +47,18 @@ def noter_retouche(objet, champ, user):
         body=f'Texte modifié : {objet._meta.verbose_name} ({champ}).', **{cle: cible})
 
 
+def citer_la_retouche(objet, champ, user):
+    """Le ``cite`` (``activity.log_note``) de la note de CHANTIER qui raconte
+    la réécriture de ``objet.champ`` : elle désigne elle-même l'auteur, sans
+    seconde ligne au journal. Texte d'une intervention : la retouche se trace
+    dans le journal de l'intervention, où elle est relue."""
+    journal = _journal_de(objet)
+    if journal is not None and journal[0] == 'InstallationActivity':
+        return _marque(objet, champ)
+    noter_retouche(objet, champ, user)
+    return objet._meta.model_name
+
+
 def _par_retouche(objet, champ):
     from django.apps import apps
     if objet.pk is None:

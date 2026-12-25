@@ -22,7 +22,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
-from core import passe_outre
+from core import passe_outre, texte_libre
 from core.conflit_etat import ConflitEtat
 from core.viewsets import CompanyScopedModelViewSet
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
@@ -445,3 +445,125 @@ class RetirerReserveView(ReserveDuChantierMixin, APIView):
                 chantier, request.user,
                 f'Réserve retirée (saisie par erreur) : {reserve.description} — motif : {motif}', cite='reserve')
         return Response(ligne_reserve(reserve))
+
+
+class ModifierReserveRequete(serializers.Serializer):
+    """RC7-3 — ``{description, [bloquante], [date_echeance], [responsable]}`` :
+    ce que la création accepte ; une clé absente ne change rien."""
+    description = oa.ChaineStricte()
+    bloquante = oa.BooleenStrict(required=False)
+    date_echeance = oa.DateStricte(required=False, allow_null=True)
+    responsable = oa.ChaineStricte(required=False, allow_blank=True, max_length=120)
+
+
+def _refuser_reserve_close(reserve, request, chantier):
+    """RC7-3 — une réserve levée ou retirée ne se modifie plus : 409 en clair,
+    que le Directeur seul franchit par le passe-outre commun."""
+    if reserve.retiree_le:
+        phrase = f'Réserve retirée le {timezone.localtime(reserve.retiree_le):%d/%m/%Y} : elle ne se modifie plus.'
+    elif reserve.statut == Reserve.Statut.RESOLUE:
+        phrase = ('Réserve levée' + (f' le {timezone.localtime(reserve.resolue_le):%d/%m/%Y}'
+                                     if reserve.resolue_le else '') + ' : elle ne se modifie plus.')
+    else:
+        return
+    passe_outre.franchir(
+        {'detail': phrase}, request=request, objet=reserve,
+        effet="Le texte de la réserve change, son état reste le même.",
+        geste=f"Modification d'une réserve close du chantier {chantier.reference}")
+
+
+class ModifierReserveView(ReserveDuChantierMixin, APIView):
+    """RC7-3 — ``POST chantiers/<pk>/reserves/<rid>/modifier/`` ``{description,
+    [bloquante], [date_echeance], [responsable]}`` (contrat
+    ``contract_samples/chantier_reserve_modifier.json``) : corrige une réserve ouverte. Mêmes droits que sa
+    création ; le texte suit la règle des montants (``core.texte_libre``)."""
+    permission_classes = [IsResponsableOrAdmin, DroitDeLaGrille('installation_gerer')]
+
+    @oa.extend_schema(
+        request=ModifierReserveRequete,
+        responses={200: oa.OBJ, 400: oa.OBJ, 403: oa.OBJ, 404: oa.OBJ, 409: oa.OBJ})
+    def post(self, request, pk, rid):
+        from .. import activity
+        from ..auteurs_textes import citer_la_retouche
+        from ..selectors_recette import ligne_reserve
+        chantier = self._chantier(request, pk)
+        corps = oa.corps_valide(ModifierReserveRequete, request)
+        with transaction.atomic():
+            reserve = self._reserve_verrouillee(chantier, rid)
+            _refuser_reserve_close(reserve, request, chantier)
+            avant, etait_bloquante = reserve.description, reserve.bloquante
+            bloquante = corps.get('bloquante', etait_bloquante)
+            if bloquante and not etait_bloquante and chantier.date_reception_definitive:
+                # ACSV97 — la règle même de la création.
+                passe_outre.franchir(
+                    {'detail': f'Réception définitive prononcée le {chantier.date_reception_definitive:%d/%m/%Y} : '
+                               'ouvrez un ticket SAV.'},
+                    request=request, objet=reserve,
+                    effet='La réserve devient bloquante alors que la réception définitive est prononcée.',
+                    geste=f'Réserve rendue bloquante sur le chantier {chantier.reference}')
+            reserve.description = texte_libre.garder(
+                reserve, 'description', corps['description'].strip(), request.user, request)
+            reserve.bloquante = bloquante
+            faits, reecrite = [], reserve.description != avant
+            if reecrite:
+                faits.append(f'« {avant} » → « {reserve.description} »')
+            if bloquante != etait_bloquante:
+                faits.append('devient bloquante' if bloquante else "n'est plus bloquante")
+            echeance, responsable = reserve.date_echeance, reserve.responsable
+            reserve.date_echeance = corps.get('date_echeance', echeance)
+            reserve.responsable = corps.get('responsable', responsable).strip()
+            if reserve.date_echeance != echeance:
+                faits.append('à lever avant le : ' + ' → '.join(
+                    f'{j:%d/%m/%Y}' if j else 'sans date' for j in (echeance, reserve.date_echeance)))
+            if reserve.responsable != responsable:
+                faits.append(f"responsable : {responsable or 'personne'} → {reserve.responsable or 'personne'}")
+            if faits:
+                reserve.save(update_fields=['description', 'bloquante', 'date_echeance', 'responsable',
+                                            'date_modification'])
+                activity.log_note(
+                    chantier, request.user,
+                    f"Réserve modifiée : {'' if reecrite else avant + ' '}{', '.join(faits)}",
+                    cite=citer_la_retouche(reserve, 'description', request.user) if reecrite else 'reserve')
+        return Response(ligne_reserve(reserve))
+
+
+class RemiseClientRequete(serializers.Serializer):
+    """Lot 4 — ``{piece, remis}`` : la ligne cochée, et son nouvel état."""
+    piece = serializers.CharField(max_length=60)
+    remis = oa.BooleenStrict()
+
+
+class RemiseClientView(ReserveDuChantierMixin, APIView):
+    """Lot 4 — ``POST chantiers/<pk>/remise-client/`` ``{piece, remis}``
+    (contrat ``contract_samples/chantier_remise_client.json``) : coche ou
+    décoche une pièce remise au client. Case de terrain, mêmes droits que
+    joindre une photo à une réserve ; une ligne au journal par geste."""
+    permission_classes = [IsResponsableOrAdmin, DroitDeLaGrille('installation_gerer')]
+
+    @oa.extend_schema(
+        request=RemiseClientRequete,
+        responses={200: oa.OBJ, 400: oa.OBJ, 403: oa.OBJ, 404: oa.OBJ, 409: oa.OBJ})
+    def post(self, request, pk):
+        from .. import remise_client
+        chantier = self._chantier(request, pk)
+        corps = oa.corps_valide(RemiseClientRequete, request)
+        with transaction.atomic():
+            # Deux tablettes, un geste : le second attend et ne réécrit rien.
+            chantier = Installation.objects.select_for_update(of=('self',)).get(
+                pk=chantier.pk, company=request.user.company)
+            ligne = remise_client.pieces_a_remettre(chantier).get(corps['piece'])
+            if ligne is None:
+                raise ValidationError({'piece': 'Pièce inconnue pour ce chantier.'})
+            libelle, au_dossier = ligne
+            if corps['remis'] and not au_dossier:
+                raise ConflitEtat({'detail': (
+                    f"« {libelle} » n'est pas encore au dossier du chantier : "
+                    "ajoutez-la avant de la noter remise.")})
+            if chantier.annule:
+                passe_outre.franchir(
+                    {'detail': 'Chantier annulé : la remise au client ne se note plus.'},
+                    request=request, objet=chantier,
+                    effet='La remise est notée sur un chantier annulé.',
+                    geste=f'Remise au client notée sur le chantier annulé {chantier.reference}')
+            remise_client.noter(chantier, corps['piece'], libelle, corps['remis'], request.user)
+        return Response(remise_client.bloc_remise(chantier, True))

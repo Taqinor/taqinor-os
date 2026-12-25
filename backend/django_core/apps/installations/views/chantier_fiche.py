@@ -116,8 +116,9 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
     def reception(self, request, pk=None):
         """Lot 3 — ce que lit l'écran « Réception avec le client » : date de
         pose et équipe, signature, réserves (contrat
-        ``chantier_reception.json``) ; autre société ou hors portée ⇒ 404."""
+        ``chantier_reception.json``), pièces remises ; autre société ou hors portée ⇒ 404."""
         from core import passe_outre
+        from ..remise_client import bloc_remise
         from ..selectors_recette import (
             pv_reception_signe, reception_du_chantier, retrait_disponible)
         installation = self.get_object()
@@ -128,8 +129,11 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
                  or not pv_reception_signe(installation)))
         # P410-04 / P411-02 — les gardes mêmes des routes d'écriture : l'écran
         # n'offre « Lever » et « Ajouter » qu'à qui le serveur les acceptera.
+        peut_cocher = self.peut_remplir_le_chantier(installation) and (
+            not installation.annule or passe_outre.est_directeur(request.user))
         return Response({
             **reception_du_chantier(installation),
+            'remise': bloc_remise(installation, peut_cocher),
             'peut_retirer_reserve': bool(peut_retirer),
             'peut_lever_reserve': la_route_accepte(self, 'lever_reserve', request.user),
             'peut_ajouter_reserve': la_route_accepte(self, 'reserves', request.user)})

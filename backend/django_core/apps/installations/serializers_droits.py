@@ -13,6 +13,25 @@ class DroitsDuDetailMixin(serializers.Serializer):
     # la route (``ChantierFicheMixin.peut_lire_la_confirmation``).
     peut_lire_confirmation = serializers.SerializerMethodField()
 
+    # P410-04 / P411-02 — CE compte peut-il lever, ajouter une réserve ? Les
+    # gardes mêmes des routes (``permissions.la_route_accepte``), comme la réception.
+    peut_lever_reserve = serializers.SerializerMethodField()
+    peut_ajouter_reserve = serializers.SerializerMethodField()
+
+    def _route_acceptee(self, action):
+        from .permissions import la_route_accepte
+        vue = self.context.get('view')
+        # Clés du détail du chantier seulement : une autre vue ne porte pas ces routes.
+        return hasattr(vue, action) and la_route_accepte(vue, action, vue.request.user)
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_peut_lever_reserve(self, obj):
+        return self._route_acceptee('lever_reserve')
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_peut_ajouter_reserve(self, obj):
+        return self._route_acceptee('reserves')
+
     @extend_schema_field(serializers.BooleanField())
     def get_peut_remplir(self, obj):
         regle = getattr(self.context.get('view'), 'peut_remplir_le_chantier', None)

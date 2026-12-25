@@ -961,6 +961,19 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(autres()).toBeNull()
   })
 
+  it('RF-3 — la ligne de conflit dit ses deux chantiers comptés « à régler » : pas de « + 2 autres »', () => {
+    const d = exemple()
+    d.a_regler = [LIGNE('conflit')]
+    d.synthese.nb_a_regler = 2
+    const autres = () => regler().querySelector('.ch-auj__autres')
+    const v = rendre(d)
+    expect(autres()).toBeNull()
+    v.unmount()
+    d.synthese.nb_a_regler = 3
+    rendre(d)
+    expect(autres().firstChild.textContent).toBe('+ 1 autre chantier à régler')
+  })
+
   it('AU5-2 — lignes servies sans bouton : le planning ou la fiche, jamais une impasse', () => {
     const d = exemple()
     const muette = (cle) => ({ ...LIGNE(cle), bouton: null, geste: null })

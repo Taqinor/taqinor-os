@@ -1155,6 +1155,9 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
   // DEMANDÉ, jamais « garder le technicien actuel » en silence.
   const enLecture = Boolean(propose) && peutLister && comptes === null
   const aChoisir = Boolean(propose) && peutLister && comptes !== null && !compte
+  // F-10 — « garder » dit QUI : le technicien de la première journée qui bouge, à défaut celui de la carte, à défaut son équipe.
+  const actuel = ouvertes[0]?.technicien_nom || comptes?.find((u) => u.id === (ouvertes[0]?.technicien ?? cible.ligne?.technicien_id))
+  const nomGarde = (typeof actuel === 'string' ? actuel : actuel && nomDistinct(actuel, comptes)) || equipes.find((x) => x.id === cible.ligne?.equipe_id)?.nom
   const titre = cible.replanifier ? 'Replanifier la pose' : 'Planifier la pose'
   // Le serveur rend tous ceux qui ont le droit de poser, bureau compris. On propose le terrain
   // (poste, ou membre d'une équipe) ; les comptes du bureau restent à un geste, jamais retirés.
@@ -1290,7 +1293,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
             <select value={enLecture ? '' : tech} disabled={enLecture} onChange={(e) => setTech(e.target.value)}>
               {enLecture && <option value="">{`${propose}, la liste se charge…`}</option>}
               {aChoisir && <option value="">Choisir le technicien</option>}
-              <option value={enLecture || aChoisir || parDefaut ? 'garder' : ''}>Garder le technicien actuel</option>
+              <option value={enLecture || aChoisir || parDefaut ? 'garder' : ''}>{nomGarde ? `Garder le technicien actuel : ${nomGarde}` : 'Garder le technicien actuel'}</option>
               {terrain.length > 0 && bureau.length > 0 && tous
                 ? <><optgroup label="Terrain">{terrain.map(option)}</optgroup><optgroup label="Comptes du bureau">{bureau.map(option)}</optgroup></>
                 : (terrain.length > 0 ? terrain : bureau).map(option)}

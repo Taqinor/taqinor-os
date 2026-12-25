@@ -47,6 +47,7 @@ def preparations_chantiers(installations, user, fiche=False):
     from .carte_chantier import (
         _ajouter_jours_de_pose, _ajouter_pose_passee, _devis_de_la_societe,
         faits_des_chantiers, resumes_materiel)
+    from .conflits_chantier import conflits_par_chantier
     from .date_de_pose import poses_par_chantier, poses_retenues
     from .permissions import peut_ecrire_au_client
 
@@ -67,6 +68,10 @@ def preparations_chantiers(installations, user, fiche=False):
     _ajouter_pose_passee(faits, installations, par, jour)  # le fait de la carte
     if fiche:   # pose commencée : son premier jour, pas la prochaine journée
         _ajouter_jours_de_pose(faits, installations, par, jour)
+        # RF-3 — la fiche dit le conflit de sa carte ; « prêt à poser », lui,
+        # ne le lit pas (le Planning le signale à côté).
+        for pk, conflit in conflits_par_chantier(installations, jour, user).items():
+            faits[pk]['conflit'] = conflit
     return {i.pk: _assembler(i, resumes.get(i.pk), acomptes.get(i.devis_id),
                              faits[i.pk], montants, ecrire, fiche)
             for i in installations}
@@ -105,17 +110,14 @@ def liste_a_renseigner(cle, valeur):
     return cle == 'materiel' and valeur == LISTE_A_RENSEIGNER
 
 
-def _point_du_materiel(installation, resume, etat):
+def _point_du_materiel(resume, etat):
     """MAT-1 — « complet » = ni manque ni article encore en route (la même
-    règle que l'écran Matériel : ``carte_chantier.comptes_materiel``). T7-5 —
-    aucun article compté : « Aucun matériel à livrer » si toute la liste est au
-    catalogue (prestations), sinon la liste est à renseigner."""
+    règle que l'écran Matériel : ``carte_chantier.comptes_materiel``). T10-2 —
+    aucun article compté (liste vide, libre, ou de seules prestations) : la
+    liste est à renseigner, comme le dit la carte ; jamais une coche verte."""
     if resume and resume['lignes_total']:
         return ('materiel', etat not in ('a_commander', 'en_route'), 'Matériel complet',
                 f"{resume['lignes_ok']} / {resume['lignes_total']}")
-    bom = installation.bom or []
-    if bom and all(isinstance(li, dict) and li.get('produit_id') for li in bom):
-        return ('materiel', True, 'Aucun matériel à livrer', None)
     return ('materiel', False, 'Liste du matériel', LISTE_A_RENSEIGNER)
 
 
@@ -128,7 +130,7 @@ def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=Fa
     points = [
         ('acompte', acompte, 'Acompte reçu',
          montant_acompte if acompte and montants else None),
-        _point_du_materiel(installation, resume, faits['etat_materiel']),
+        _point_du_materiel(resume, faits['etat_materiel']),
         ('dossier_82_21', faits['dossier_ok'], 'Dossier réseau (loi 82-21)',
          faits['dossier_detail']),
         ('date_equipe', date is not None and equipe is not None, 'Date et équipe',
@@ -136,6 +138,8 @@ def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=Fa
     ]
     ok = all(p[1] for p in points if p[0] != 'dossier_82_21' and not liste_a_renseigner(p[0], p[3]))
     dossier = avertissement_dossier(faits)
+    # Maquette : « Tout est prêt de notre côté. » ne se dit que les quatre points acquis.
+    tout_pret = fiche and all(p[1] for p in points)
     du_client = _point_du_client(faits.get('confirmation')) if fiche else None
     points += [du_client] if du_client else []
     pret = {'ok': ok,
@@ -144,10 +148,11 @@ def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=Fa
                        for c, ok, lib, val in points]}
     return {'pret_a_poser': pret,
             'avertissement_dossier': f'{dossier[0].upper()}{dossier[1:]}' if dossier else None,
-            'prochaine_action': _prochaine(installation, faits, montants, ecrire)}
+            'prochaine_action': _prochaine(installation, faits, montants, ecrire, tout_pret)}
 
 
-def _action_de_pose(installation, date, confirmation, montants, cle=None, ecrire=False):
+def _action_de_pose(installation, date, confirmation, montants, cle=None, ecrire=False,
+                    tout_pret=False):
     """L'habillage de « poser » et de « confirmer la pose » (titre avec le nom,
     raison en détail). ``cle`` est celle rendue par ``etape_utile`` ; absente,
     la même règle (``carte_chantier.cle_de_pose``) la donne. ``ecrire`` : le
@@ -156,12 +161,15 @@ def _action_de_pose(installation, date, confirmation, montants, cle=None, ecrire
     sur la date prévue : si le client en propose une autre, le geste est de
     replanifier, pas de lui rappeler la date qu'il refuse. Client opposé au
     contact : aucun rappel offert (la route le refuserait) ; la date qu'il
-    propose lui-même se replanifie au planning, sans le prévenir."""
+    propose lui-même se replanifie au planning, sans le prévenir. ``tout_pret`` :
+    il ne manque que sa réponse, la fiche le dit d'abord."""
     from .carte_chantier import cle_de_pose
     if (cle or cle_de_pose(confirmation)) == 'poser':
         # Phrases FABRIQUÉES par le serveur : pas un texte libre, jamais jugées.
         return _action('poser', TexteLu(f'Poser le {_jour(date)}'), None, 'ouvrir_planning', montants)
     detail = f"Pose du {_jour(date)} : le client n'a pas encore confirmé."
+    if tout_pret:
+        detail = f'Tout est prêt de notre côté. {detail}'
     geste = 'envoyer_rappel_whatsapp'
     proposee = (confirmation or {}).get('date_proposee')
     if proposee:
@@ -184,7 +192,7 @@ def _confirmer_avec(installation):
     return f'Confirmer la pose avec {nom}' if nom else 'Confirmer la pose avec le client'
 
 
-def _prochaine(installation, faits, montants, ecrire=False):
+def _prochaine(installation, faits, montants, ecrire=False, tout_pret=False):
     """L'étape décidée par ``carte_chantier.etape_utile``, avec le titre, le
     détail et le geste de la fiche. ``None`` : annulé ou clôturé."""
     from .carte_chantier import (
@@ -195,23 +203,29 @@ def _prochaine(installation, faits, montants, ecrire=False):
     if cle is None:
         return None
     date, detail = faits['date'], None
-    if cle == 'demander_acompte':
+    if cle == 'regler_conflit':
+        # Phrase FABRIQUÉE par le serveur : pas un texte libre, jamais jugée.
+        libelle, geste = 'Régler le conflit au planning', 'ouvrir_planning'
+        detail = TexteLu(phrase_finie(phrase))
+    elif cle == 'demander_acompte':
         libelle, geste = "Demander l'acompte", 'demander_acompte'
     elif cle == 'commander_manques':
         libelle, geste = 'Commander le matériel manquant', 'commander_manques'
         detail = f"{faits['manques']} référence(s) en pénurie."
     elif cle == 'dossier_82_21':
         libelle, geste = 'Faire avancer le dossier réseau', None
-        detail = faits['dossier_detail']
-        if detail == DOSSIER_A_RENSEIGNER:
-            libelle, detail = 'Renseigner le dossier réseau', None
+        if faits['dossier_detail'] == DOSSIER_A_RENSEIGNER:
+            libelle = 'Renseigner le dossier réseau'
+        else:
+            detail = f"Dossier {faits['dossier_detail']}."
     elif cle == 'fixer_date_pose':
         libelle = "Choisir l'équipe de pose" if date else 'Fixer la date de pose'
         geste = 'fixer_date_pose'
         dossier = avertissement_dossier(faits)
         detail = phrase_finie(f'Attention : {dossier}') if dossier else None
     elif cle in ('confirmer_pose', 'poser'):
-        return _action_de_pose(installation, date, faits.get('confirmation'), montants, cle, ecrire)
+        return _action_de_pose(installation, date, faits.get('confirmation'), montants, cle, ecrire,
+                               tout_pret)
     elif cle == 'terminer_pose':
         # Fini sur le toit, pas par un message : aucun geste de la liste fermée
         # ne termine une pose, donc aucun bouton (l'écran dit qui agit).

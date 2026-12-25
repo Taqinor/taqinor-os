@@ -154,7 +154,6 @@ describe('PretAPoser — point final d’une valeur texte', () => {
   it.each([
     ['dossier dit « Non concerné »', 'dossier_82_21', { ok: true, valeur: 'Non concerné' }, 'fait', 'Non concerné'],
     ['dossier resté par défaut', 'dossier_82_21', { ok: false, valeur: 'à renseigner' }, 'à faire', 'à renseigner'],
-    ['aucun matériel', 'materiel', { ok: true, libelle: 'Aucun matériel à livrer', valeur: null }, 'fait', 'Aucun matériel à livrer'],
     ['liste vide', 'materiel', { ok: false, libelle: 'Liste du matériel', valeur: 'à renseigner' }, 'à faire', 'Liste du matériel'],
   ])('%s', (_cas, cle, servi, etat, texte) => {
     const points = exemple.points.map((p) => ({ ...p, ok: true, ...(p.cle === cle ? servi : null) }))

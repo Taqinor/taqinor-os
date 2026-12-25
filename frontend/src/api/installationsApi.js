@@ -901,6 +901,13 @@ const installationsApi = {
   // est dit par l'écran, le passe-outre du Directeur reste celui de l'intercepteur commun.
   retirerReserveChantier: (id, reserveId, motif) =>
     api.post(`/installations/chantiers/${id}/reserves/${reserveId}/retirer/`, { motif }, { suppressErrorToast: true }),
+  // RC7-3 — corriger le texte et la gravité d'une réserve ouverte (contrat chantier_reserve_modifier.json).
+  modifierReserveChantier: (id, reserveId, corps) =>
+    api.post(`/installations/chantiers/${id}/reserves/${reserveId}/modifier/`, corps, { suppressErrorToast: true }),
+  // Lot 4 — cocher ou décocher une pièce remise au client (contrat chantier_remise_client.json) ; le
+  // refus est dit par l'écran.
+  noterRemiseClient: (id, piece, remis) =>
+    api.post(`/installations/chantiers/${id}/remise-client/`, { piece, remis }, { suppressErrorToast: true }),
   // ACHT1509 — rattacher une photo déjà envoyée (pièce jointe du chantier) à une réserve
   // (contrat chantier_reserve_photo.json).
   joindrePhotoReserveChantier: (id, reserveId, photo) =>

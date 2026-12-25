@@ -145,6 +145,12 @@ class CarteChantierTests(TestCase):
         self.assertIsNone(cartes[seule.pk]['materiel_resume'])
         self.assertEqual((ligne['etat'], ligne['articles_total'], ligne['manque']),
                          ('sans_nomenclature', None, []))
+        # T10-2 — la fiche dit la même chose : ni coche, ni « Aucun matériel à livrer ».
+        r = self.api.get(f'{BASE}{seule.pk}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        point = next(p for p in r.data['pret_a_poser']['points'] if p['cle'] == 'materiel')
+        self.assertEqual((point['ok'], point['libelle'], point['valeur']),
+                         (False, 'Liste du matériel', 'à renseigner'))
 
     def test_installation_et_transport_en_accessoires_hors_du_compte(self):
         """Riad Fassi (5 articles dont 3 en stock, plus l'installation) et Omar
@@ -1231,3 +1237,119 @@ class RechercheParSerieTests(TestCase):
         for _ in range(4):
             ajouter()
         self.assertEqual(avec_2, compter(6))
+
+
+class ConflitDEquipeTests(TestCase):
+    """RF-3 — le conflit d'équipe dit par Aujourd'hui et le Planning était tu
+    par la carte et par la fiche (« tout va bien »). Tout passe par les routes."""
+    setUp = CarteChantierTests.setUp
+    _chantier = CarteChantierTests._chantier
+    _liste = CarteChantierTests._liste
+    _compte = RechercheParSerieTests._compte
+
+    def _paire(self, equipe=None, dans=1, company=None, **champs):
+        """Deux chantiers, la même équipe le même jour."""
+        company = company or self.company
+        equipe = equipe or Equipe.objects.create(company=company, nom=f'Équipe {next(_seq)}')
+        chantiers = [self._chantier(company=company) for _ in range(2)]
+        for c in chantiers:
+            Intervention.objects.create(
+                company=company, installation=c, type_intervention='controle',
+                equipe_ref=equipe, date_prevue=timezone.localdate() + datetime.timedelta(days=dans),
+                **champs)
+        return equipe, chantiers
+
+    @staticmethod
+    def _demain():
+        jours = ('lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche')
+        return jours[(timezone.localdate() + datetime.timedelta(days=1)).weekday()]
+
+    def _aujourdhui(self, api=None):
+        r = (api or self.api).get(f'{BASE}aujourdhui/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data, [x for x in r.data['a_regler'] if x['genre'] == 'conflit']
+
+    def test_la_carte_la_fiche_et_aujourdhui_disent_le_meme_conflit(self):
+        """ROUGE sans la correction : la carte et la fiche n'en disaient rien,
+        et le chantier était compté « à l'heure »."""
+        equipe, (a, b) = self._paire()
+        libre = self._chantier()
+        liste = self._liste()
+        for chantier, autre in ((a, b), (b, a)):
+            with self.subTest(chantier=chantier.reference):
+                phrase = f'Conflit {self._demain()} : {equipe.nom} aussi sur {autre.reference}'
+                etat = {'niveau': 'a_regler', 'libelle': phrase}
+                fiche = self.api.get(f'{BASE}{chantier.pk}/').data
+                self.assertEqual(liste[chantier.pk]['etat_carte'], etat)
+                self.assertEqual(fiche['etat_fiche'], etat)
+                action = fiche['prochaine_action']
+                self.assertEqual((action['cle'], action['geste'], action['detail']),
+                                 ('regler_conflit', 'ouvrir_planning', f'{phrase}.'))
+        self.assertNotIn('Conflit', liste[libre.pk]['etat_carte']['libelle'])
+        accueil, (ligne,) = self._aujourdhui()   # UNE ligne pour les deux
+        self.assertEqual(set(ligne['installation_ids']), {a.pk, b.pk})
+        self.assertIn(ligne['detail'].rstrip('.'),
+                      {liste[c.pk]['etat_carte']['libelle'] for c in (a, b)})
+        self.assertEqual([x['genre'] for x in accueil['a_regler']
+                          if 'Conflit' in (x['detail'] or '')], ['conflit'])
+        synthese = accueil['synthese']
+        self.assertEqual(synthese['nb_a_regler'], sum(
+            1 for c in liste.values() if c['etat_carte']['niveau'] == 'a_regler'))
+        self.assertEqual(sum(p['nombre'] for p in synthese['parts']), synthese['en_cours'])
+
+    def test_le_retard_passe_devant_et_le_conflit_reste_dit(self):
+        _equipe, (a, _b) = self._paire()
+        Installation.objects.filter(pk=a.pk).update(
+            date_pose_prevue=timezone.localdate() - datetime.timedelta(days=4),
+            date_pose_fin_prevue=timezone.localdate() - datetime.timedelta(days=3))
+        carte = self._liste()[a.pk]
+        fiche = self.api.get(f'{BASE}{a.pk}/').data
+        self.assertEqual(fiche['etat_fiche'], carte['etat_carte'])
+        self.assertIs(carte['retard']['en_retard'], True)
+        self.assertNotIn('Conflit', carte['etat_carte']['libelle'])
+        self.assertEqual(len(self._aujourdhui()[1]), 1)
+
+    def test_ni_hors_fenetre_ni_annulee_ni_cloture_ni_autre_societe(self):
+        """Mutants : fenêtre retirée, annulées relues, société non filtrée."""
+        muets = [*self._paire(dans=8)[1], *self._paire(annulee=True)[1]]
+        _equipe, (clos, ouvert) = self._paire()
+        Installation.objects.filter(pk=clos.pk).update(statut=Installation.Statut.CLOTURE)
+        self._paire(company=_societe('rf3-ailleurs'))
+        liste = self._liste()
+        for c in (*muets, clos):
+            self.assertNotIn('Conflit', liste[c.pk]['etat_carte']['libelle'])
+        self.assertIn('Conflit', liste[ouvert.pk]['etat_carte']['libelle'])
+
+    def test_compte_borne_le_chantier_cache_n_est_pas_nomme(self):
+        """Mutant : nommer sans lire la portée ⇒ la référence de l'autre
+        chantier sort chez qui n'a pas le droit de l'ouvrir."""
+        from apps.roles.permissions_registre import SCOPE_SELF
+        user, api = self._compte(['installation_voir', SCOPE_SELF])
+        equipe, (sien, cache) = self._paire()
+        Installation.objects.filter(pk=sien.pk).update(technicien_responsable=user)
+        r = api.get(BASE)
+        ligne, = r.data['results'] if isinstance(r.data, dict) else r.data
+        phrase = f'Conflit {self._demain()} : {equipe.nom} aussi sur un autre chantier'
+        self.assertEqual((ligne['id'], ligne['etat_carte']['libelle']), (sien.pk, phrase))
+        accueil, (dite,) = self._aujourdhui(api)
+        self.assertEqual((dite['detail'], dite['installation_ids']), (f'{phrase}.', [sien.pk]))
+        self.assertEqual(accueil['synthese']['nb_a_regler'], 1)
+        for corps in (r, api.get(f'{BASE}{sien.pk}/'), api.get(f'{BASE}aujourdhui/')):
+            self.assertNotIn(cache.reference, corps.content.decode('utf-8'))
+
+    def test_requetes_constantes_sur_la_liste(self):
+        """Mutant : une lecture des conflits par chantier ⇒ la table des
+        interventions est lue plus souvent quand la liste grandit ⇒ échec."""
+        def compter(conflits):
+            with CaptureQueriesContext(connection) as ctx:
+                dits = [c for c in self._liste().values()
+                        if 'Conflit' in c['etat_carte']['libelle']]
+            self.assertEqual(len(dits), 2 * conflits)
+            return [sum(1 for q in ctx.captured_queries if f'FROM "{t}"' in q['sql'])
+                    for t in ('installations_intervention', 'installations_equipe')]
+        self._paire()
+        un = compter(1)
+        self.assertTrue(un[0], un)
+        for _ in range(4):
+            self._paire()
+        self.assertEqual(compter(5), un)

@@ -109,6 +109,23 @@ def _passages_a_planifie(activites):
     return precisions, fondues
 
 
+#: Ce que le passage à « Planifié » écrivait sans date (l'ancien mot, puis le nouveau).
+_DATE_A_FIXER = ('date de pose à fixer', 'date à fixer')
+
+
+def _precision_perimee(installation, activites, precisions):
+    """``{ids}`` des passages à « Planifié » notés « Date à fixer » alors que la
+    pose A une date aujourd'hui : le fil tait cette précision, elle contredirait
+    la fiche au-dessus. Le journal n'est pas réécrit. Sans une telle ligne, rien
+    n'est lu."""
+    dites = {a.id for a in activites if a.field == 'statut'
+             and (precisions.get(a.id) or a.body or '').casefold() in _DATE_A_FIXER}
+    if not dites:
+        return dites
+    from .date_de_pose import date_de_pose
+    return dites if date_de_pose(installation) else set()
+
+
 def _journal(installation, user=None):
     from .services import _MARQUEUR_SOLDE_VENTE
     from core.texte_libre import sans_montant
@@ -119,6 +136,7 @@ def _journal(installation, user=None):
     yield from _sorties_par_la_vente(
         [a for a in activites if a.field == _MARQUEUR_SOLDE_VENTE])
     precisions, fondues = _passages_a_planifie(activites)
+    tue = _precision_perimee(installation, activites, precisions)
     for a in activites:
         if a.field == _MARQUEUR_SOLDE_VENTE or a.id in fondues:
             continue
@@ -131,7 +149,8 @@ def _journal(installation, user=None):
         else:
             titre = f"{a.field_label or a.field} : {lu(a.old_value) or '—'} → {lu(a.new_value) or '—'}"
             yield _entree(f'stat-{a.id}', 'statut', a.created_at, titre,
-                          precisions.get(a.id) or lu(a.body) or None, auteur=_nom(a.user))
+                          None if a.id in tue else precisions.get(a.id) or lu(a.body) or None,
+                          auteur=_nom(a.user))
 
 
 def _photos(photos):

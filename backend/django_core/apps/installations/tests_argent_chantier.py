@@ -316,6 +316,8 @@ _RECEPTION = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                          / 'chantier_reception.json').read_text(encoding='utf-8'))
 _RETIRER = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                        / 'chantier_reserve_retirer.json').read_text(encoding='utf-8'))
+_MODIFIER = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                        / 'chantier_reserve_modifier.json').read_text(encoding='utf-8'))
 _MATERIEL = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                         / 'chantiers_materiel.json').read_text(encoding='utf-8'))
 
@@ -541,13 +543,36 @@ class ReceptionChantierTests(TestCase):
             'id': photo.id, 'nom': 'goulotte.jpg',
             'url': f'/api/django/records/attachments/{photo.id}/download/'})
         self.assertEqual(ligne['memo'], {
-            'id': memo.id, 'transcription': None, 'audio_reserve': False,
+            'id': memo.id, 'transcription': None, 'audio_reserve': False, 'audio_hors_portee': False,
             'url': f'/api/django/installations/interventions/{pose.id}/memos/{memo.id}/fichier/'})
         VoiceMemo.objects.filter(pk=memo.pk).update(audio=None, transcript='La goulotte se décolle.')
         ligne = self._reception()['reserves'][0]
         self.assertEqual(ligne['memo'], {
-            'id': memo.id, 'url': None, 'audio_reserve': False,
+            'id': memo.id, 'url': None, 'audio_reserve': False, 'audio_hors_portee': False,
             'transcription': 'La goulotte se décolle.'})
+
+    def test_lot4_son_d_une_intervention_hors_portee_dit_pourquoi(self):
+        """ROUGE sans la correction : le technicien du chantier recevait l'adresse
+        d'un son que sa route lui refuse (404), un lecteur muet à l'écran."""
+        import datetime
+        from .models import Reserve, VoiceMemo
+        pose = self._pose(date_prevue=datetime.date(2026, 12, 23),
+                          technicien=self._user('Technicien'))
+        memo = VoiceMemo.objects.create(
+            company=self.company, intervention=pose, cible='reserve',
+            audio=self._piece('note.webm', 'audio/webm'), transcript='La goulotte se décolle.')
+        Reserve.objects.create(company=self.company, intervention=pose,
+                               description='Goulotte à refixer', memo=memo)
+        son = f'/api/django/installations/interventions/{pose.id}/memos/{memo.id}/fichier/'
+        self.assertEqual(_auth(self.technicien).get(son).status_code, 404)
+
+        def servi(user):
+            lu = self._reception(user)['reserves'][0]['memo']
+            return lu['url'], lu['audio_hors_portee'], lu['transcription']
+        self.assertEqual(servi(self.technicien), (None, True, 'La goulotte se décolle.'))
+        self.assertEqual(servi(self.directeur), (son, False, 'La goulotte se décolle.'))
+        type(pose).objects.filter(pk=pose.pk).update(technicien=self.technicien)
+        self.assertEqual(servi(self.technicien)[:2], (son, False))
 
     def test_acht1509_joindre_une_photo_du_chantier_a_une_reserve(self):
         reserve = self._reserve()
@@ -686,6 +711,111 @@ class ReceptionChantierTests(TestCase):
             self.assertIn('verrouillee', r.data)
         r = self._retirer(self.directeur, reserve, **entete)
         self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+
+    def _modifier(self, user, reserve, corps=None, **entetes):
+        return _auth(user).post(f'{BASE}{self.inst.id}/reserves/{reserve.id}/modifier/',
+                                _MODIFIER['corps'] if corps is None else corps, format='json', **entetes)
+
+    def _notes_modifiees(self):
+        return list(self.inst.activites.filter(body__startswith='Réserve modifiée')
+                    .order_by('id').values_list('body', flat=True))
+
+    def test_rc7_3_modifier_la_reserve_avec_trace(self):
+        import datetime
+        reserve = self._reserve()
+        type(reserve).objects.filter(pk=reserve.pk).update(responsable='Équipe pose')
+        r = self._modifier(self.directeur, reserve)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertEqual(set(r.data), set(_MODIFIER['exemple']))
+        reserve.refresh_from_db()
+        self.assertEqual((reserve.description, reserve.bloquante, reserve.responsable, reserve.date_echeance),
+                         ('Rayure sur le cadre du panneau 4', True, 'Karim', datetime.date(2027, 1, 8)))
+        self.assertEqual((r.data['responsable'], r.data['date_echeance']), ('Karim', '2027-01-08'))
+        attendu = ['Réserve modifiée : « Rayure sur le cadre » → « Rayure sur le cadre du panneau 4 », '
+                   'devient bloquante, à lever avant le : sans date → 08/01/2027, '
+                   'responsable : Équipe pose → Karim']
+        self.assertEqual(self._notes_modifiees(), attendu)
+        self.assertFalse(self.inst.activites.filter(body__startswith='Texte modifié').exists())
+        # La même demande une deuxième fois ne change rien et n'écrit rien.
+        self.assertEqual(self._modifier(self.directeur, reserve).status_code, 200)
+        self.assertEqual(self._notes_modifiees(), attendu)
+        # La gravité seule : la ligne dit de quelle réserve il s'agit, le reste ne bouge pas.
+        self._modifier(self.directeur, reserve, {'description': reserve.description, 'bloquante': False})
+        self.assertEqual(self._notes_modifiees()[1:],
+                         ["Réserve modifiée : Rayure sur le cadre du panneau 4 n'est plus bloquante"])
+        reserve.refresh_from_db()
+        self.assertEqual((reserve.responsable, reserve.date_echeance), ('Karim', datetime.date(2027, 1, 8)))
+        r = self._modifier(self.directeur, reserve, {
+            'description': reserve.description, 'responsable': '', 'date_echeance': None})
+        self.assertEqual((r.data['responsable'], r.data['date_echeance']), ('', None))
+
+    def test_rc7_3_corps_refuse_400(self):
+        reserve = self._reserve()
+        for corps in ({}, {'description': '   '}, {'description': 12}, {'description': 'a\x00b'},
+                      {'description': 'x', 'bloquante': 'true'}, {'description': 'x', 'date_echeance': '08/01/2027'},
+                      {'description': 'x', 'responsable': 'a' * 121}):
+            with self.subTest(corps=corps):
+                self.assertEqual(self._modifier(self.directeur, reserve, corps).status_code, 400)
+
+    def test_rc7_3_memes_droits_que_la_creation(self):
+        from .models import Installation, Reserve
+        self.inst.technicien_responsable = self.technicien
+        self.inst.save(update_fields=['technicien_responsable'])
+        for user in (self.directeur, self.technicien, self.commercial):
+            with self.subTest(role=user.role.nom):
+                creation = _auth(user).post(f'{BASE}{self.inst.id}/reserves/', {'description': 'Neuve'},
+                                            format='json').status_code
+                r = self._modifier(user, self._reserve())
+                self.assertEqual(r.status_code, 200 if creation == 201 else creation)
+        autre = Installation.objects.create(company=self.company, reference='CH-RC73-AUTRE',
+                                            client=self.inst.client)
+        ailleurs = Reserve.objects.create(company=self.company, installation=autre, description='Autre chantier')
+        self.assertEqual(self._modifier(self.directeur, ailleurs).status_code, 404)
+
+    def test_rc7_3_levee_ou_retiree_409_sauf_le_directeur(self):
+        from django.utils import timezone
+        from .models import Reserve
+        bureau = User.objects.create_user(
+            username='bureau-rc73', password='x', company=self.company, role_legacy=User.ROLE_RESPONSABLE)
+        entete = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+        for etat, mot in (({'statut': Reserve.Statut.RESOLUE, 'resolue_le': timezone.now()}, 'levée'),
+                          ({'retiree_le': timezone.now()}, 'retirée')):
+            reserve = self._reserve()
+            Reserve.objects.filter(pk=reserve.pk).update(**etat)
+            with self.subTest(etat=mot):
+                for user, entetes in ((bureau, {}), (bureau, entete), (self.directeur, {})):
+                    r = self._modifier(user, reserve, **entetes)
+                    self.assertEqual(r.status_code, 409, getattr(r, 'data', None))
+                    self.assertIn(f'Réserve {mot} le ', r.data['detail'])
+                    self.assertIn('elle ne se modifie plus', r.data['detail'])
+                reserve.refresh_from_db()
+                self.assertEqual(reserve.description, 'Rayure sur le cadre')
+                r = self._modifier(self.directeur, reserve, **entete)
+                self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+                self.assertEqual(r.data['description'], _MODIFIER['corps']['description'])
+
+    def test_rc7_3_bloquante_apres_definitive_409(self):
+        import datetime
+        type(self.inst).objects.filter(pk=self.inst.pk).update(
+            date_reception_definitive=datetime.date(2026, 11, 6))
+        reserve = self._reserve()
+        r = self._modifier(self.directeur, reserve)
+        self.assertEqual(r.status_code, 409, getattr(r, 'data', None))
+        self.assertIn('ouvrez un ticket SAV', r.data['detail'])
+        self.assertEqual(self._modifier(self.directeur, reserve, {'description': 'Autre texte'}).status_code, 200)
+
+    def test_rc7_3_un_montant_reserve_n_est_pas_ecrase(self):
+        """La règle de la création et de l'intervention (``core.texte_libre``) :
+        le texte à montant du bureau reste, le champ est cité."""
+        self.inst.technicien_responsable = self.technicien
+        self.inst.save(update_fields=['technicien_responsable'])
+        reserve = self._reserve('Câble abîmé, refacturé 900 DH')
+        r = self._modifier(self.technicien, reserve, {'description': 'Câble abîmé'})
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertNotIn('900', str(r.data))
+        self.assertEqual([c['champ'] for c in r.data['champs_ignores']], ['description'])
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.description, 'Câble abîmé, refacturé 900 DH')
 
     def test_acht1528_reserve_d_ailleurs_404(self):
         from .models import Installation, Reserve

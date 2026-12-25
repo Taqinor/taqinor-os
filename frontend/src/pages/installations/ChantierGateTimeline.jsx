@@ -21,7 +21,7 @@ import ChantierTimeline from './ChantierTimeline'
 import RecettePompageDialog from './RecettePompageDialog'
 import ReprendreValeursAttendues from './ReprendreValeursAttendues'
 import {
-  RECETTE_TRI_ETAT, RECETTE_RESULTATS, estReserveOuverte, libelleRetrait, statusLabel,
+  RECETTE_TRI_ETAT, RECETTE_RESULTATS, estReserveOuverte, libelleRetrait, peutAjouterReserve, peutLeverReserve, statusLabel,
 } from '../../features/installations/statuses'
 import RaisonsBlocageGate from '../../ui/RaisonsBlocageGate'
 
@@ -269,7 +269,7 @@ function ComparaisonRecette({ comparaison, energie }) {
   )
 }
 
-function ReservesPanel({ installationId, reserves: lues, illisibles = false, ficheOuverte, onChange }) {
+function ReservesPanel({ installationId, reserves: lues, illisibles = false, ficheOuverte, peutLever = true, peutAjouter = true, onChange }) {
   const reserves = lues ?? []
   const [desc, setDesc] = useState('')
   const [bloquante, setBloquante] = useState(false)
@@ -351,7 +351,7 @@ function ReservesPanel({ installationId, reserves: lues, illisibles = false, fic
               {r.responsable && (
                 <span className="text-muted-foreground">responsable {r.responsable}</span>
               )}
-              {estReserveOuverte(r) && (
+              {peutLever && estReserveOuverte(r) && (
                 <Button type="button" size="sm" variant="outline" disabled={busy}
                         aria-label={`Lever la réserve ${r.description}`}
                         onClick={() => lever(r.id)}>
@@ -362,7 +362,9 @@ function ReservesPanel({ installationId, reserves: lues, illisibles = false, fic
           ))}
         </ul>
       )}
-      {ficheOuverte ? (
+      {!peutAjouter ? (
+        <p className="m-0 text-sm text-muted-foreground">Votre compte ne peut pas ajouter de réserve.</p>
+      ) : ficheOuverte ? (
         <div className="grid gap-3 sm:grid-cols-4">
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label htmlFor="reserve-description">Réserve à ajouter</Label>
@@ -670,7 +672,8 @@ function RecetteDialog({
           </div>
 
           <ReservesPanel installationId={installationId} reserves={reserves} illisibles={reservesIllisibles}
-                         ficheOuverte={Boolean(ficheId)} onChange={setReserves} />
+                         ficheOuverte={Boolean(ficheId)} peutLever={peutLeverReserve(installation)}
+                         peutAjouter={peutAjouterReserve(installation)} onChange={setReserves} />
 
           {/* ── Relevés I-V par string (FG275) ── */}
           <section className="flex flex-col gap-2 rounded-lg border border-border p-3">

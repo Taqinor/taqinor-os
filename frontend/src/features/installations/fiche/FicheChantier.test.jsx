@@ -1,7 +1,7 @@
 // Nouveau fichier car : composant neuf
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { act, render, screen, cleanup, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -829,6 +829,21 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
   it('T6-3 — « sans nouvelle » : la phrase de la carte dans l’en-tête dès que le détail sert le nombre de jours', async () => {
     ouvrir({ servi: { ...detail, etat_fiche: { niveau: 'a_surveiller', libelle: 'Acompte reçu' }, sans_nouvelle_jours: 9 } })
     await vi.waitFor(() => expect(document.querySelector('.ch-bandeau__etat')).toHaveTextContent(/Client sans nouvelle depuis 9\sjours/))
+    // Verdict 12, chantier 75 : la carte dit aussi ses réserves ouvertes, la fiche les dit au même endroit.
+    cleanup()
+    ouvrir({ servi: { ...detail, etat_fiche: { niveau: 'a_surveiller', libelle: 'Installé, réception pas encore faite' }, reserves_ouvertes: 2 } })
+    await vi.waitFor(() => expect(document.querySelector('.ch-bandeau__etat')).toHaveTextContent(/Réception à faire.*2\sréserves ouvertes/))
+  })
+
+  it('T10-3 et F12-1 — horaires trop longs : une seule phrase, rien n’est envoyé ; les pièces du dossier renvoient à leur onglet', async () => {
+    api.updateInstallation = vi.fn()
+    ouvrir({ servi: detail })
+    await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir tout le détail' }))
+    fireEvent.change(screen.getByLabelText("Horaires d'accès"), { target: { value: 'x'.repeat(230) } })
+    await userEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    expect(await screen.findAllByText(/^Horaires d'accès : 230 signes, 200 au plus\./)).toHaveLength(1)
+    expect(api.updateInstallation).not.toHaveBeenCalled()
+    expect(screen.getByText("Joignez les pièces du dossier dans l'onglet « Photos & fichiers ».")).toBeInTheDocument()
   })
 
   it('Admin Ventes (P46-05, P45-07) : aucun lien vers un planning où il ne place rien ; l’onglet Photos dit à qui les demander', async () => {
