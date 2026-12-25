@@ -142,7 +142,7 @@ def _role(company, nom, permissions):
 
 
 def make_directeur(company):
-    """Rôle système « Directeur » (porte `journal_activite_voir`) — même
+    """Rôle système « Directeur » (porte `passe_outre_directeur`) — même
     fabrique que `tests_aud326_cloture_gelee.make_directeur`."""
     from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
     u = User.objects.create_user(
@@ -154,7 +154,7 @@ def make_directeur(company):
 
 def make_administrateur(company):
     """« Administrateur » : passe `IsAdminRole` (roles_gerer) mais n'est PAS
-    Directeur (pas de `journal_activite_voir`)."""
+    Directeur (pas de `passe_outre_directeur`)."""
     from apps.roles.permissions_registre import ADMIN_PERMISSIONS
     u = User.objects.create_user(
         username=f'aud304-adm-{next(_seq)}', password='x', company=company)

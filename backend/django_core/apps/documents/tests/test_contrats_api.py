@@ -859,6 +859,20 @@ class ApiContratsTests(TestCase):
                                           format='json').status_code, 429)
         self.assertEqual(self.v.acte(T.CONTRAT).statut, T.EMIS)
 
+    def test_modele_refuse_a_l_administrateur_avec_le_journal(self):
+        """APOD20 — « Voir le journal » ne fait plus le Directeur."""
+        from apps.roles.permissions_registre import ADMIN_PERMISSIONS
+        acte = self.v.acte(T.CONTRAT)
+        admin = api(User.objects.create_user(
+            username=f'ctr-adm-{self.v.company.pk}', password='x',
+            company=self.v.company, role=Role.objects.create(
+                company=self.v.company, nom='Administrateur', est_systeme=True,
+                permissions=[*ADMIN_PERMISSIONS, 'journal_activite_voir'])))
+        self.assertFalse(admin.get(ACTE.format(acte.pk)).data['peut_enregistrer_modele'])
+        r = admin.post(ACTE.format(acte.pk) + 'modele/')
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertEqual(r.data['detail'], 'Réservé au Directeur.')
+
     def test_modele_reserve_au_directeur(self):
         from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
         acte = self.v.acte(T.CONTRAT)
