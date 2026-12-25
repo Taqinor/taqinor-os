@@ -1022,7 +1022,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 interv, att, request.data))
         intervention_activity.log_note(
             interv, request.user,
-            f"Photo ajoutée{(' — ' + slot_cle) if slot_cle else ''}.")
+            f"Photo ajoutée{(' — ' + field_services.libelle_creneau(slot_cle, interv.company)) if slot_cle else ''}.")
         return Response({
             'id': att.id,
             'filename': field_services.display_filename(att),
@@ -1072,7 +1072,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         delete_attachment(att.file_key, liberee_par=(att,))  # ADOC200
         att.delete()
         self._tracer_suppression(
-            interv, f"Photo supprimée{(' — ' + slot) if slot else ''}", motif)
+            interv, f"Photo supprimée{(' — ' + field_services.libelle_creneau(slot, interv.company)) if slot else ''}", motif)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # ── F9 — n° de série par composant (+ OCR swappable no-op) ───────────────

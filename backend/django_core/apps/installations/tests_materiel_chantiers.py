@@ -1492,8 +1492,8 @@ class SansBaseTests(SimpleTestCase):
 
     def test_l_installation_ne_compte_que_ce_qui_sort_du_stock(self):
         """« N référence(s) sortie(s) du stock » : ni stock vide, ni prestation ;
-        deux réservations d'un produit : une référence. Les mouvements, eux,
-        s'écrivent tous, inchangés."""
+        deux réservations d'un produit : une référence. Une prestation
+        n'écrit aucun mouvement, même avec un stock saisi."""
         import contextlib
         from types import SimpleNamespace as N
         from apps.installations import services
@@ -1515,7 +1515,7 @@ class SansBaseTests(SimpleTestCase):
             resas.select_for_update.return_value.filter.return_value.select_related.return_value = lignes
             self.assertEqual(services.consume_reservations(chantier, None), 1)
         self.assertEqual([a.kwargs['quantite'] for a in sortie.call_args_list],
-                         [Decimal(12), Decimal(3), Decimal(0), Decimal(1)])
+                         [Decimal(12), Decimal(3), Decimal(0)])
         self.assertTrue(all(ligne.consomme for ligne in lignes))
         note.assert_called_once()   # le manque du produit 2, dit à part
 

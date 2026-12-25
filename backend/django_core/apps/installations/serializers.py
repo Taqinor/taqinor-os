@@ -24,7 +24,7 @@ from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
 from .carte_chantier import carte_de_la_fiche, champ_de_carte
 from .champs_detail import (
-    ComplementDetail, PeutSupprimerMemo, PeutSupprimerSerie, SonDuMemoSerializer, SortiesPrevuesSerializer,
+    ComplementDetail, CorpsDHistorique, PeutSupprimerMemo, PeutSupprimerSerie, SonDuMemoSerializer, SortiesPrevuesSerializer,
 )
 from .serializers_droits import DroitsDuDetailMixin, NumeroDuJournalMixin
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
@@ -553,7 +553,8 @@ class InterventionPreparationSerializer(SameCompanyFKSerializerMixin,
 
 
 class InterventionActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
-    user_nom = serializers.SerializerMethodField()
+    user_nom = NomPersonneLu(source='user')  # ACHT1430
+    body = CorpsDHistorique()
 
     class Meta:
         model = InterventionActivity
@@ -561,10 +562,6 @@ class InterventionActivitySerializer(SansMontantMixin, serializers.ModelSerializ
             'id', 'kind', 'field', 'field_label', 'old_value', 'new_value',
             'body', 'user_nom', 'created_at',
         ]
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_user_nom(self, obj):
-        return nom_personne(obj.user)  # ACHT1430
 
 
 #: Clés du DÉTAIL servies par ``entete_chantier.complements_detail``.

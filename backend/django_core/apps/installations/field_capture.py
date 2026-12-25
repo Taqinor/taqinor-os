@@ -447,6 +447,7 @@ def validate_consommation(cons, user):
     sorties = {}
     poses = {}
     installation = cons.intervention.installation
+    from .carte_chantier import prestations_parmi
     with transaction.atomic():
         # ASTK258 — la vente a déjà sorti T (facture, acompte, BC, F11
         # antérieures) : sortie = max(0, posé F11 cumulé − T) ; sans devis :
@@ -454,11 +455,16 @@ def validate_consommation(cons, user):
         deja = _deja_sorti_vente(installation)
         lignes = (cons.lignes.select_for_update()
                   .filter(stock_applique=False, produit__isnull=False))
+        prestations = prestations_parmi(installation, {li.produit_id for li in lignes})
         for li in lignes:
             qte = li.quantite_utilisee or Decimal('0')
-            if qte <= 0:
+            # Une prestation (pose, transport) n'est pas du stock : aucun
+            # mouvement, comme la confirmation l'annonce (``sorties_prevues``).
+            if qte <= 0 or li.produit_id in prestations:
                 li.stock_applique = True
                 li.save(update_fields=['stock_applique'])
+                if qte > 0:  # sa réservation est soldée comme les autres
+                    poses[li.produit_id] = poses.get(li.produit_id, Decimal('0')) + qte
                 continue
             produit = lock_produit(li.produit_id)
             qte_avant = produit.quantite_stock

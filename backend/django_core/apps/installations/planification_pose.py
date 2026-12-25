@@ -100,11 +100,10 @@ def _verifier_chantier(inst, date_pose, date_fin, aujourdhui, user=None):
                       'old': str(inst.date_pose_prevue or ''), 'new': str(date_pose)}])
     if date_pose < aujourdhui:
         raise PoseRefusee(409, 'date_pose_prevue', 'date_passee',
-                          "date_pose_prevue : la date est passée ; choisissez "
-                          "aujourd'hui ou plus tard.")
+                          "La date est passée ; choisissez aujourd'hui ou plus tard.")
     if date_fin is not None and date_fin < date_pose:
         raise PoseRefusee(409, 'date_pose_fin_prevue', 'fin_avant_debut',
-                          'date_pose_fin_prevue : la fin précède le début de la pose.')
+                          'La fin précède le début de la pose.')
 
 
 def _technicien(company_id, technicien_id):
@@ -115,7 +114,7 @@ def _technicien(company_id, technicien_id):
             .filter(pk=technicien_id, company_id=company_id, is_active=True).first())
     if tech is None:
         raise PoseRefusee(409, 'technicien', 'technicien_inconnu',
-                          "technicien : compte inconnu, inactif ou d'une autre société.")
+                          "Ce compte est inconnu, inactif ou d'une autre société.")
     return tech
 
 
@@ -496,7 +495,7 @@ def deplacer_jours(inst, user, jours, *, technicien_id=None, equipe_id=EQUIPE_NO
         if equipe_id not in (None, EQUIPE_NON_DITE):
             equipe = Equipe.objects.filter(pk=equipe_id, company_id=inst.company_id).first()
             if equipe is None:
-                raise PoseRefusee(409, 'equipe', 'equipe_inconnue', 'equipe : équipe inconnue.')
+                raise PoseRefusee(409, 'equipe', 'equipe_inconnue', 'Cette équipe est inconnue.')
         for pose, _ in a_ecrire:
             _garde_acompte(inst, pose)
         # Redonner la pose à la même personne n'en fait pas le responsable du chantier.

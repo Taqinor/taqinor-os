@@ -76,6 +76,32 @@ class RefusNommeLeGesteTests(SimpleTestCase):
         for mot in ('Le compte rendu', 'Valider une', 'Changer la date'):
             self.assertIn(mot, phrase)
 
+    def test_un_refus_de_planification_ne_nomme_aucun_champ(self):
+        from types import SimpleNamespace as N
+        from apps.installations import planification_pose as p
+        jour = datetime.date(2026, 12, 25)
+        veille = jour - datetime.timedelta(days=1)
+        with mock.patch.object(p, '_gel_de_statut', return_value=None):
+            for debut, fin in ((veille, None), (jour, veille)):
+                with self.assertRaises(p.PoseRefusee) as refus:
+                    p._verifier_chantier(N(), debut, fin, jour)
+                self.assertNotRegex(refus.exception.detail, r'_| : ')
+                self.assertTrue(refus.exception.champ.startswith('date_pose'))  # l'écran le lit là
+
+    def test_l_historique_dit_le_nom_du_creneau_pas_sa_cle(self):
+        from apps.installations.field_services import libelle_creneau
+        from apps.installations.serializers import InterventionActivitySerializer
+        self.assertEqual([libelle_creneau(c) for c in ('chantier_nettoye', 'zone_onduleur_avant', 'coffret_ac')],
+                         ['Chantier nettoyé', 'Emplacement onduleur (avant)', 'coffret ac'])
+        champ = InterventionActivitySerializer().fields['body']
+        for ecrit, lu in (
+                ('Photo ajoutée — chantier_nettoye.', 'Photo ajoutée — Chantier nettoyé.'),
+                ('Photo supprimée — zone_onduleur_avant — par Hamza Chef',
+                 'Photo supprimée — Emplacement onduleur (avant) — par Hamza Chef'),
+                ('Photo ajoutée.', 'Photo ajoutée.'), ('Une note de chantier_nettoye', 'Une note de chantier_nettoye')):
+            self.assertEqual(champ.to_representation(ecrit), lu)
+        self.assertIsNone(InterventionActivitySerializer().fields['user_nom'].to_representation(None))
+
     def test_la_synchro_hors_ligne_nomme_le_geste_refuse(self):
         from apps.installations import droits_intervention, field_sync
         with mock.patch.object(field_sync, '_intervention'), mock.patch.object(

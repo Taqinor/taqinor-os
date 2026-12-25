@@ -164,6 +164,16 @@ describe('SuiviClient — ACHT1371', () => {
     expect(detail({ duree_jours: 3 })).toContain('pendant trois jours')
   })
 
+  it('document annoncé sans adresse (aperçu avant le lien du client) : nommé, daté, jamais un lien mort', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, documents: [{ libelle: 'Devis signé', date: '2026-12-01', url: null }, { libelle: "Reçu de l'acompte", date: null, url: null }] }} />)
+    const docs = screen.getByRole('region', { name: 'Vos documents' })
+    expect(within(docs).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(docs).getByText(/Devis signé/)).toBeInTheDocument()
+    expect(within(docs).getAllByText('Sur la page du client')).toHaveLength(2)
+    expect(within(docs).queryByRole('link')).toBeNull()
+    expect(within(docs).queryByText(/Aucun document|Télécharger|Ouvrir/)).toBeNull()
+  })
+
   it('documents : seulement ceux servis', () => {
     render(<SuiviClient suivi={SUIVI} />)
     const docs = screen.getByRole('region', { name: 'Vos documents' })
