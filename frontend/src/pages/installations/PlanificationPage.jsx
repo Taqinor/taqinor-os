@@ -21,6 +21,7 @@ import { Link } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import useLitChantiers from '../../features/installations/useLitChantiers'
+import { ecritureOuverte } from '../../features/installations/ecritures'
 import {
   CalendarRange, Navigation, Users, AlertTriangle, Scale, Truck,
   Wrench, Gauge, GripVertical, ChevronDown,
@@ -92,7 +93,9 @@ const GUTTER_TOP_PX = ENTETE_PX + BANDE_PX + 2
 
 // Carte intervention draggable — l'original reste en place (fantôme) pendant
 // que le DragOverlay suit le pointeur.
-function DispatchCard({ iv, technicienId, conflit = false, compact = false, style, draggable = true }) {
+function DispatchCard({ iv, technicienId, conflit = false, compact = false, style, draggable: ouvert = true }) {
+  // La route de CETTE intervention la refuserait : ni poignée, ni glisser.
+  const draggable = ouvert && ecritureOuverte(iv, 'redater')
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `iv-${iv.id}`,
     data: { iv, fromTechnicien: technicienId },
@@ -312,7 +315,8 @@ function CalendrierTab() {
   const isMobile = useIsMobile()
   // ADRG21 — glisser une carte peut changer son technicien : `technicien_assign`.
   const peutAffecter = useHasPermission('technicien_assign')
-  const draggable = !isMobile && peutAffecter
+  // Aucune carte que ce compte peut redater : pas d'invite à glisser.
+  const draggable = !isMobile && peutAffecter && (data ?? []).some((g) => g.interventions?.some((iv) => ecritureOuverte(iv, 'redater')))
 
   const debut = mode === 'jour' ? jour : range.debut
   const fin = mode === 'jour' ? jour : range.fin
@@ -509,7 +513,8 @@ function CalendrierTab() {
         <>
           <p className="text-xs text-muted-foreground">
             {isMobile ? 'Lecture seule sur mobile — la replanification se fait au bureau.'
-              : 'Lecture seule : déplacer une intervention demande le droit « Assigner techniciens ».'}
+              : peutAffecter ? 'Lecture seule : votre compte ne peut déplacer aucune de ces interventions.'
+                : 'Lecture seule : déplacer une intervention demande le droit « Assigner techniciens ».'}
           </p>
           {contenu}
         </>

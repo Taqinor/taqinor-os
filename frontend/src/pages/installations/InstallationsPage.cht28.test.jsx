@@ -855,6 +855,27 @@ describe('InstallationsPage (CHT28)', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
+  // Un Technicien responsable lit les chantiers de son équipe : seuls les siens se déplacent.
+  it.each(['etape', 'kanban', 'calendrier'])('`peut_modifier` servi par chantier : faux ne se glisse pas, vrai et absent oui (vue %s)', async (vue) => {
+    localStorage.setItem('taqinor.chantiers.view', vue)
+    const nom = 'Technicien responsable'
+    const permissions = Object.fromEntries(registrePermissions().registres_roles.CANONICAL_SYSTEM_ROLES)[nom]
+    const jour = new Date()
+    const datePose = `${jour.getFullYear()}-${String(jour.getMonth() + 1).padStart(2, '0')}-15`
+    const inst = (id, plus) => ({ id, reference: `CH-${id}`, client_nom: `Villa ${id}`, statut: 'signe', date_pose: datePose, date_pose_prevue: datePose, ...plus })
+    mocks.getInstallations.mockResolvedValue({ data: { count: 3, results: [inst(81, { peut_modifier: false }), inst(82, { peut_modifier: true }), inst(83)] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: null })
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: nom, permissions }, vue === 'etape' ? { plein: true } : null)
+    const texte = (id) => (vue === 'calendrier' ? `CH-${id}` : `Villa ${id}`)
+    const glissable = (id) => {
+      const carte = screen.getByText(texte(id)).closest('button')
+      return vue === 'calendrier' ? carte.getAttribute('draggable') === 'true' : carte.hasAttribute('aria-roledescription')
+    }
+    await screen.findByText(texte(81))
+    expect([81, 82, 83].map(glissable)).toEqual([false, true, true])
+    if (vue === 'kanban') expect(screen.getAllByLabelText(/Changer le statut du chantier/)).toHaveLength(2)
+  })
+
   // Tour 4 (C4-2) — « Passer outre » confirmé, puis second refus (contrat, `saut_motive`) : jamais muet.
   it('second refus après « Passer outre » : la raison du serveur s’affiche et reste', async () => {
     const inst = { id: 77, reference: 'CH-77', client_nom: 'Villa Motif', statut: 'signe' }

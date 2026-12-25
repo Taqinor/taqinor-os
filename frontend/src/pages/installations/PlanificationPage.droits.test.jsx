@@ -36,6 +36,22 @@ describe('PlanificationPage — Planning de la semaine : droits', () => {
     expect(carteDe('Riad Fassi').closest('.pl-rang')).not.toHaveAttribute('draggable', 'true')
   })
 
+  // Le serveur juge chaque chantier : l'équipe se LIT plus large qu'elle ne s'écrit.
+  it.each([['servi faux', false], ['servi vrai', true], ['absent', undefined]])('la pose d’un chantier : `peut_modifier` %s décide de « Changer la date » et du glisser', async (_nom, peut) => {
+    const d = sansConflit()
+    const siennes = d.equipes.flatMap((e) => e.jours.flatMap((j) => j.cartes)).filter((c) => c.client === 'Riad Fassi')
+    expect(siennes.length).toBeGreaterThan(0)
+    for (const c of siennes) { if (peut === undefined) delete c.peut_modifier; else c.peut_modifier = peut }
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const offerts = peut === false ? 0 : 1
+    expect(screen.queryAllByRole('button', { name: 'Changer la date : Riad Fassi' })).toHaveLength(offerts)
+    expect(carteDe('Riad Fassi').closest('.pl-rang[draggable="true"]') ? 1 : 0).toBe(offerts)
+    // Les autres poses de la semaine gardent leur geste.
+    expect(screen.getAllByRole('button', { name: /^Changer la date/ }).length).toBeGreaterThan(offerts)
+  })
+
   it('tour 3 (G11) · un compte qui ne voit pas tout ne lit pas « Aucun chantier sans date »', async () => {
     const d = lot3()
     d.a_placer = []

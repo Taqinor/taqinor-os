@@ -19,7 +19,7 @@ vi.mock('../../../ui', async (importActual) => (
 ))
 
 const RAISON = 'Planification refusée : l’acompte n’a pas été reçu.'
-const serveur = vi.hoisted(() => ({ lectures: 0, patchs: [] }))
+const serveur = vi.hoisted(() => ({ lectures: 0, patchs: [], peut: {} }))
 
 vi.mock('../../../api/installationsApi', () => ({
   default: {
@@ -30,7 +30,7 @@ vi.mock('../../../api/installationsApi', () => ({
         { id: 2, reference: 'CH-A2', client_nom: 'B', statut: 'materiel_commande' },
         { id: 3, reference: 'CH-A3', client_nom: 'C', statut: 'materiel_commande' },
         { id: 4, reference: 'CH-A4', client_nom: 'D', statut: 'planifie' },
-      ] } })
+      ].map((c) => (c.id in serveur.peut ? { ...c, peut_modifier: serveur.peut[c.id] } : c)) } })
     },
     updateInstallation: (id, data) => {
       serveur.patchs.push({ id, data })
@@ -63,6 +63,7 @@ afterEach(() => {
   cleanup()
   serveur.lectures = 0
   serveur.patchs = []
+  serveur.peut = {}
   try { localStorage.clear() } catch { /* indisponible */ }
 })
 
@@ -86,6 +87,30 @@ describe('ListView — action groupée ACHT64', () => {
     expect(bilan).not.toHaveTextContent(/3 chantier\(s\) mis à jour/)
     expect(serveur.patchs).toHaveLength(3)
     await waitFor(() => expect(serveur.lectures - lecturesAvant).toBe(1))
+  })
+
+  it('n’écrit que sur les chantiers permis : `peut_modifier` faux est laissé de côté', async () => {
+    const user = userEvent.setup()
+    serveur.peut = { 1: false, 2: true }
+    rendre()
+    await waitFor(() => expect(screen.getAllByText('CH-A1').length).toBeGreaterThan(0))
+    await user.click(screen.getAllByLabelText('Tout sélectionner sur cette page')[0])
+    await user.click(await screen.findByRole('button', { name: /Changer le statut/ }))
+    await user.selectOptions(await screen.findByLabelText('Nouveau statut'), 'planifie')
+    expect(await screen.findByText(/2 seront modifiés, 1 déjà à ce statut/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Appliquer' }))
+    await screen.findByTestId('bulk-result')
+    expect(serveur.patchs.map((p) => p.id)).toEqual([2, 3])
+  })
+
+  it('aucun chantier permis : ni « Changer le statut » ni « Réassigner »', async () => {
+    const user = userEvent.setup()
+    serveur.peut = { 1: false, 2: false, 3: false, 4: false }
+    rendre()
+    await waitFor(() => expect(screen.getAllByText('CH-A1').length).toBeGreaterThan(0))
+    await user.click(screen.getAllByLabelText('Tout sélectionner sur cette page')[0])
+    expect((await screen.findAllByRole('button', { name: /Copier/ })).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /Changer le statut|Réassigner/ })).toBeNull()
   })
 
   // ADRG149 — le « Exporter » du tableau suit la case `installation_export`.

@@ -382,8 +382,8 @@ export default function InstallationsPage() {
 
   const texteCherche = filters.q?.trim() ?? ''
   const litLesSeries = useDroitMetier('installation_voir')
-  // Le droit du PATCH d'un chantier (`installation_gerer`) ; la liste ne sert `peut_modifier` faux
-  // qu'au Technicien, pas à un rôle sans ce code (Admin Ventes).
+  // Le droit du PATCH d'un chantier (`installation_gerer`) ; en plus, la liste sert
+  // `peut_modifier` par chantier : faux là où ce PATCH répondrait 403 ou 404.
   const peutGerer = useDroitMetier('installation_gerer')
   const parSerie = useChantiersParSerie(vueEtat ? '' : texteCherche)
   const filtered = useMemo(() => {

@@ -87,6 +87,67 @@ class PlanningSemaineTests(TestCase):
                 self.assertIs(item['peut_modifier'], attendu)
             self.assertEqual(set(cartes[0]), set(CONTRAT['equipes'][0]['jours'][0]['cartes'][0]))
 
+    def test_calendrier_des_techniciens_redater_faux_ssi_la_route_refuse(self):
+        """« Calendrier techniciens » : une carte se glisse seulement si le PATCH de
+        CETTE intervention est accepté. ROUGE avant : aucune clé ``ecritures``."""
+        role = 'Technicien responsable'
+        chef = User.objects.create_user(
+            username=f'calendrier-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom=role))
+        self.equipe.membres.add(chef)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(chef)}')
+        sienne = self._interv(self._chantier('Sienne', created_by=chef), LUNDI)
+        equipe = self._interv(self._chantier('Equipe', created_by=self.user), LUNDI)
+        Intervention.objects.filter(pk=sienne.pk).update(technicien=chef)
+        routes = '/api/django/installations/interventions/'
+        for client, attendu in ((self.api, {sienne.pk: True, equipe.pk: True}),
+                                (api, {sienne.pk: True, equipe.pk: False})):
+            r = client.get(f'{routes}calendrier/', {'date_from': LUNDI, 'date_to': LUNDI})
+            self.assertEqual(r.status_code, 200, r.data)
+            servis = {iv['id']: iv['ecritures']['redater'] for g in r.data for iv in g['interventions']}
+            self.assertEqual(servis, attendu)
+            for pk, peut in servis.items():
+                code = client.patch(f'{routes}{pk}/', {'date_prevue': 'x'}, format='json').status_code
+                self.assertIs(peut, code not in (403, 404), (pk, code))
+
+    def test_peut_modifier_faux_ssi_les_routes_refusent_ce_chantier(self):
+        """Le Technicien responsable LIT la semaine de son équipe et n'écrit que
+        ce qu'il porte. ROUGE sans la portée : vrai partout, puis un 404."""
+        role = 'Technicien responsable'
+        chef = User.objects.create_user(
+            username=f'portee-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom=role))
+        self.equipe.membres.add(chef)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(chef)}')
+        sien, bureau, date_seule, melange = (
+            self._chantier('Sien', created_by=chef), self._chantier('Bureau', created_by=self.user),
+            self._chantier('Date', created_by=chef, statut='planifie', date_pose_prevue=LUNDI),
+            self._chantier('Mélange', created_by=chef))
+        a_dater = self._chantier('A dater', created_by=chef, statut='signe')
+        for i, inst in enumerate((sien, bureau, melange)):
+            iv = self._interv(inst, LUNDI + datetime.timedelta(days=i))
+            if inst is sien:
+                iv.technicien = chef
+                iv.save(update_fields=['technicien'])
+        routes = '/api/django/installations/'
+        for compte, client in (('directeur', self.api), (role, api)):
+            data, vus = self._get(client).data, {}
+            for c in [c for e in data['equipes'] for j in e['jours'] for c in j['cartes']] + data['a_placer']:
+                # Un corps refusé (400) après les droits : rien n'est écrit.
+                codes = {client.post(f"{routes}chantiers/{c['installation_id']}/planifier-pose/",
+                                     {'date_pose_prevue': 'x'}, format='json').status_code}
+                if c.get('intervention_id'):
+                    codes.add(client.patch(f"{routes}interventions/{c['intervention_id']}/",
+                                           {'date_prevue': 'x'}, format='json').status_code)
+                vus[c['installation_id']] = c['peut_modifier']
+                self.assertIs(c['peut_modifier'], not codes & {403, 404}, (compte, c['client'], codes))
+            attendus = {sien.pk: True, date_seule.pk: True, a_dater.pk: True, bureau.pk: False, melange.pk: False}
+            if compte == 'directeur':
+                attendus = dict.fromkeys(attendus, True)
+            self.assertEqual({k: vus.get(k) for k in attendus}, attendus, compte)
+
     def test_jour_n_sur_m_regle_unique(self):
         """Critique C4 — même scénario que « Ma journée » et « Aujourd'hui » :
         pose prévue sur 3 jours dès lundi, poses lundi et mercredi → mercredi
