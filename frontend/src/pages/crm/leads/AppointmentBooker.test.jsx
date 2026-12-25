@@ -112,3 +112,13 @@ describe('D-CHL5-74 — un rendez-vous de plus remplace la visite déjà posée'
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
+
+describe('D-CHL5-61 — client qui ne veut plus être contacté : la confirmation du rendez-vous', () => {
+  it('« Confirmer par WhatsApp » disparaît avec sa raison ; « Annuler » reste', async () => {
+    fetchAllPages.mockResolvedValue([RDV])
+    render(<AppointmentBooker leadId={9} oppose />)
+    expect(await screen.findByRole('button', { name: 'Annuler' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /WhatsApp/ })).toBeNull()
+    expect(screen.getByText('Ce client ne veut plus être contacté : pas de message WhatsApp.')).toBeInTheDocument()
+  })
+})

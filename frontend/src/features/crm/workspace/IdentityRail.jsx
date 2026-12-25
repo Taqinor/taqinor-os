@@ -23,8 +23,8 @@ import ScoreBadge from '../ScoreBadge'
 import StageControl from './StageControl'
 // QJR654 — libellés de statut devis : la table unique de devisStatuts.js.
 import { STATUT_DEVIS_LABELS as STATUT_DEVIS } from '../../ventes/devisStatuts'
-import { CANAL_LABELS, latestDevisTotal, formatMAD } from '../stages'
-import { getField } from './draftCore'
+import { CANAL_LABELS, RAISON_WHATSAPP_OPPOSE, latestDevisTotal, formatMAD } from '../stages'
+import { getField, leadOppose } from './draftCore'
 import { releveEauRequis } from './missingFields'
 import BadgeParcage from './BadgeParcage'
 import RecontactFroid from './RecontactFroid'
@@ -303,6 +303,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   // LW7 — bouton WhatsApp armé UNIQUEMENT sur un numéro normalisable (sinon
   // null). 25/08/2026 — E.164 générale : un numéro étranger arme aussi.
   const waPhone = normalizePhoneE164(whatsapp || telephone)
+  const oppose = leadOppose(state)
 
   // ── Préparation (chips QX28) ────────────────────────────────────────────────
   // L-TRACE (fondateur 25/08 : « when client draws his roof i still only
@@ -865,17 +866,20 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           <a href={calepinageBloque.chemin}>Ouvrir le calepinage ici</a>
         </div>
       )}
+      {oppose && <p className="gen-hint">{RAISON_WHATSAPP_OPPOSE}</p>}
       <div className="lw-rail-actions">
-        <Button
-          type="button"
-          variant="success"
-          className="lw-rail-actions-wa"
-          disabled={!waPhone}
-          onClick={openWhatsApp}
-          title={waPhone ? 'Ouvrir WhatsApp avec ce contact' : 'Numéro de téléphone invalide'}
-        >
-          🟢 WhatsApp
-        </Button>
+        {!oppose && (
+          <Button
+            type="button"
+            variant="success"
+            className="lw-rail-actions-wa"
+            disabled={!waPhone}
+            onClick={openWhatsApp}
+            title={waPhone ? 'Ouvrir WhatsApp avec ce contact' : 'Numéro de téléphone invalide'}
+          >
+            🟢 WhatsApp
+          </Button>
+        )}
         <Button
           type="button"
           disabled={!devisReady}

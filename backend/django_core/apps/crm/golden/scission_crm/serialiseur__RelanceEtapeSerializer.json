@@ -187,6 +187,12 @@
    "required": false
   },
   {
+   "classe": "SerializerMethodField",
+   "nom": "lead_ne_plus_contacter",
+   "read_only": true,
+   "required": false
+  },
+  {
    "classe": "CharField",
    "nom": "cle",
    "read_only": true,

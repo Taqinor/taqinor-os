@@ -13,6 +13,7 @@ import { useState, useEffect, useCallback } from 'react'
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import { formatDateTime } from '../../../lib/format'
+import { RAISON_WHATSAPP_OPPOSE } from '../../../features/crm/stages'
 import { Badge, Button, Input, Label } from '../../../ui'
 // LW6 — toast d'erreur explicite quand l'annulation échoue (import direct,
 // même convention que PlaybookChecklistPanel.jsx/KanbanView.jsx dans ce
@@ -33,7 +34,7 @@ const STATUS_LABELS = {
 // VX245(a)/(b) — l'endpoint .ics est authentifié JWT : jamais un `<a href>`
 // brut, le fichier passe par axios puis par le helper partagé de téléchargement.
 
-export default function AppointmentBooker({ leadId }) {
+export default function AppointmentBooker({ leadId, oppose = false }) {
   const [open, setOpen] = useState(false)
   const [scheduledAt, setScheduledAt] = useState('')
   const [notes, setNotes] = useState('')
@@ -209,14 +210,16 @@ export default function AppointmentBooker({ leadId }) {
                 </button>
                 {/* VX245(b) — aperçu de confirmation WhatsApp (jamais un envoi
                     automatique — le commercial ouvre wa.me lui-même). */}
-                <button
-                  type="button"
-                  onClick={() => handleConfirmWhatsapp(a.id)}
-                  className="lw-booker-link lw-booker-link--success"
-                  title="Aperçu du message de confirmation WhatsApp"
-                >
-                  Confirmer par WhatsApp
-                </button>
+                {!oppose && (
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmWhatsapp(a.id)}
+                    className="lw-booker-link lw-booker-link--success"
+                    title="Aperçu du message de confirmation WhatsApp"
+                  >
+                    Confirmer par WhatsApp
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handleCancel(a.id)}
@@ -229,9 +232,10 @@ export default function AppointmentBooker({ leadId }) {
               </div>
             ))}
           </div>
+          {oppose && <p className="gen-hint">{RAISON_WHATSAPP_OPPOSE}</p>}
           {/* VX245(b) — aperçu inline (pas de Dialog ici — composant léger)
               avant ouverture de wa.me. Jamais un envoi automatique. */}
-          {waPreview && (
+          {waPreview && !oppose && (
             <div className="lw-booker-wa-preview">
               <div className="lw-booker-wa-preview-title">
                 Aperçu du message WhatsApp
