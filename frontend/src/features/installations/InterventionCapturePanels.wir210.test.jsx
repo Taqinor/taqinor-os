@@ -784,6 +784,7 @@ describe('Gestes des panneaux — absents quand le serveur les refusera', () => 
         { id: 7, champ_libelle: 'Terre faite', champ_type: 'case', valeur: 'true' },
         { id: 8, champ_libelle: 'Tension', champ_type: 'nombre', champ_unite: 'V', valeur: '231' },
         { id: 9, champ_libelle: 'Observation', champ_type: 'texte', valeur: '' },
+        { id: 10, champ_libelle: 'Photo faite', champ_type: 'case', valeur: '' },
       ] } })
       render(<FichePanel intervention={{ id: 12, ecritures }} />)
       await screen.findByText('Tension (V)')
@@ -794,12 +795,14 @@ describe('Gestes des panneaux — absents quand le serveur les refusera', () => 
       expect(document.querySelector('input, textarea, [role="checkbox"]')).toBeNull()
       expect(screen.getByText('Oui')).toBeInTheDocument()
       expect(screen.getByText('231')).toBeInTheDocument()
-      expect(screen.getByText('—')).toBeInTheDocument()
+      // Une case jamais renseignée n'est pas un « Non ».
+      expect(screen.queryByText('Non')).toBeNull()
+      expect(screen.getAllByText('—')).toHaveLength(2)
     })
 
     it.each(OUVERTS('renseigner_fiche'))('%o : comme avant', async (ecritures) => {
       await monter(ecritures)
-      expect(screen.getByRole('checkbox')).toBeChecked()
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
       expect(screen.getByLabelText('Tension (V)')).toHaveValue('231')
       expect(screen.getByLabelText('Observation')).toBeInTheDocument()
     })

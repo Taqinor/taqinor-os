@@ -1071,7 +1071,7 @@ export function FichePanel({ intervention, onChanged }) {
     return <PanelUnavailable label="Aucune fiche à remplir pour ce type d'intervention." />
   }
   const peutRemplir = ecritureOuverte(intervention, 'renseigner_fiche')
-  const lue = (v) => (v.champ_type === 'case' ? (v.valeur === 'true' ? 'Oui' : 'Non') : v.valeur || '—')
+  const lue = (v) => (v.champ_type === 'case' ? ({ true: 'Oui', false: 'Non' }[v.valeur] ?? '—') : v.valeur || '—')
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
