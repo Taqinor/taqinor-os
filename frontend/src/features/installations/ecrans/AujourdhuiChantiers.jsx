@@ -548,7 +548,8 @@ function Gestes({ l, vers, cible, ...reste }) {
 }
 
 /* La liste défile dans son cadre : elle s'arrête au bas d'une ligne ENTIÈRE, jamais au milieu, et
-   le pied dit combien de lignes suivent. `plusBas` : `null` quand tout se voit. Une ligne dépliée
+   le pied dit combien de lignes suivent. La place de la ligne qui ne tenait pas se partage entre
+   celles qui se voient (`--auj-aere`) : aucune bande vide au-dessus du pied. `plusBas` : `null` quand tout se voit. Une ligne dépliée
    (les tranches), trop haute pour être retirée d'un bloc, garde toute la place. */
 const LIGNE_TROP_HAUTE = 96
 const basDesLignes = (ul) => {
@@ -571,9 +572,14 @@ function useLignesEntieres(n) {
     const ajuster = () => {
       const position = ul.scrollTop
       ul.style.maxHeight = ''
+      ul.style.removeProperty('--auj-aere')
       const place = ul.clientHeight
-      const entier = Math.max(0, ...basDesLignes(ul).filter((bas) => bas <= place + 1))
-      if (ul.scrollHeight > place + 1 && entier > 0 && place - entier < LIGNE_TROP_HAUTE) ul.style.maxHeight = `${entier}px`
+      const entieres = basDesLignes(ul).filter((bas) => bas <= place + 1)
+      const libre = place - Math.max(0, ...entieres)
+      if (ul.scrollHeight > place + 1 && entieres.length > 0 && libre < LIGNE_TROP_HAUTE) {
+        ul.style.setProperty('--auj-aere', `${Math.floor((libre / entieres.length) * 10) / 10}px`)
+        ul.style.maxHeight = `${Math.max(0, ...basDesLignes(ul).slice(0, entieres.length))}px`
+      }
       ul.scrollTop = position
       compter()
     }

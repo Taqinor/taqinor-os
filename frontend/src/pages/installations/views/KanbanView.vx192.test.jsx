@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act, render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -573,6 +574,13 @@ describe('Tous les chantiers · verdict 1', () => {
   ])('E7 — matériel d’un chantier %s (%o) : « %s »', (statut, materiel_resume, attendu) => {
     const { container } = etape([c(1, statut, { materiel_resume })])
     expect(container.querySelector('.cte-pied > span')).toHaveTextContent(new RegExp(`^${attendu}$`))
+  })
+
+  it('« Matériel à commander » et la pastille tiennent sur une ligne dans une carte de 153 px', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/63-tous-les-chantiers.css`, 'utf8')
+    const pied = css.slice(css.indexOf('.cte-pied {')).split('}')[0]
+    // Mesuré au navigateur : 122 px de texte, 24 px de pastille ; il reste 7 px pour l'écart.
+    expect(Number(/gap: (\d+)px/.exec(pied)[1])).toBeLessThanOrEqual(153 - 122 - 24)
   })
 
   it.each(['Industriel / Commercial', 'Agricole (pompage)', 'Résidentiel'])('C5-8 (tour 6) — « %s » : les mots servis, comme la fiche', (type) => {

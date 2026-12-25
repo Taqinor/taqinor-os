@@ -76,6 +76,8 @@
      et le défilement se pose en haut d'une ligne. */
   .ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste { margin-bottom: 12px; scroll-snap-type: y proximity; }
   .ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste > li { scroll-snap-align: start; }
+  /* La place d'une ligne qui n'aurait été vue qu'à moitié se partage entre les lignes entières. */
+  .ch-coque[data-cadre='plein'] .ch-auj__liste[style*='--auj-aere'] > .ch-auj__ligne { padding-block: calc(var(--auj-ligne, 14px) + var(--auj-aere) / 2); }
   .ch-coque[data-cadre='plein'] :is(.ch-auj__tete, .ch-auj__note, .ch-auj__titre, .ch-auj__bouton--plein) { flex: none; }
   .ch-coque[data-cadre='plein'] .ch-auj__meteo-zone { flex: 0 1 auto; min-height: 44px; max-height: 40%; overflow-y: auto; }
 }
@@ -164,6 +166,7 @@
 .chantiers-v2 .ch-auj__ligne--argent > .ch-auj__ligne-texte { flex: 1 1 0; }
 .chantiers-v2 .ch-auj__tranches { flex: 1 1 100%; list-style: none; margin: 0; padding: 0 0 0 24px; }
 .chantiers-v2 .ch-auj__tranche { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-auj__liste[data-serre='oui'] { --auj-ligne: 6px; }
 .chantiers-v2 .ch-auj__liste[data-serre='oui'] .ch-auj__ligne { padding: 6px 0; }
 /* Un chantier, une ligne : le geste du conflit, puis les autres à un clic, côte à côte. */
 .chantiers-v2 .ch-auj__gestes[data-joints='oui'] { flex: 0 1 auto; flex-flow: row wrap; justify-content: flex-end; max-width: 60%; }

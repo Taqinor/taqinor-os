@@ -332,7 +332,20 @@ export const enPersonnes = (noms) => ((noms ?? []).length ? noms.join(' et ') : 
 // L'état du matériel, tel que la carte du même chantier le sert ; inconnu : rien.
 export const materielRemede = (x) => (x.materiel_manques > 0 ? `${x.materiel_manques} ${pluriel(x.materiel_manques, 'article')} à commander`
   : x.materiel_en_route ? 'matériel en route' : x.materiel_manques === 0 ? 'matériel arrivé' : null)
-export const raisonRemede = (x) => `Pourquoi : ${x.nom_personne?.trim() || x.technicien_nom || 'cette personne'} n’a ni chantier ni absence ce jour-là, et figure parmi les moins chargés.${x.materiel_manques > 0 ? ` Attention : ${materielRemede(x)} avant.` : materielRemede(x) ? ` ${majuscule(materielRemede(x))}.` : ''}`
+const materielDit = (x) => (x.materiel_manques > 0 ? ` Attention : ${materielRemede(x)} avant.` : materielRemede(x) ? ` ${majuscule(materielRemede(x))}.` : '')
+export const raisonRemede = (x) => `Pourquoi : ${x.nom_personne?.trim() || x.technicien_nom || 'cette personne'} n’a ni chantier ni absence ce jour-là, et figure parmi les moins chargés.${materielDit(x)}`
+// Au panneau, la personne vient d'être nommée : la raison tient en une ligne, sinon « À placer » y perd sa dernière carte.
+export const raisonCourte = (x) => `Pourquoi : libre ce jour-là, parmi les moins chargés.${materielDit(x)}`
+// Des jours qui ne se suivent pas tous : trois à la suite se disent en plage (« lun. 21, ven. 25 au dim. 27 »).
+export const direJours = (dates, jours, dire) => {
+  const suites = []
+  for (const d of dates) {
+    const suite = suites.at(-1)
+    if (suite && jours.indexOf(d) === jours.indexOf(suite.at(-1)) + 1) suite.push(d)
+    else suites.push([d])
+  }
+  return suites.flatMap((s) => (s.length > 2 ? [`${dire(s[0])} au ${dire(s.at(-1))}`] : s.map(dire))).join(', ')
+}
 export const enLettres = (n) => EN_LETTRES[n] ?? n
 // Qui est en double : une équipe, ou une ou plusieurs PERSONNES (`genre: personne`), dont les
 // cartes peuvent être sur deux lignes. Le conflit se lit donc par ses cartes, pas par l'équipe.

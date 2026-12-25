@@ -65,6 +65,7 @@ import ChantierChecklist from '../installations/ChantierChecklist'
 import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
 import { direDemande } from '../../features/installations/terrain/direDemande'
 import BarreJournee from '../../features/installations/terrain/BarreJournee'
+import useLignesEntieres from '../../features/installations/terrain/useLignesEntieres'
 import PastilleEnvoi from '../../features/installations/terrain/PastilleEnvoi'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import { cleOnboarding } from '../../features/offlinesync/aideTerrain'
@@ -609,7 +610,7 @@ const VoirLaListe = () => <Link to="/chantiers/materiel" className="ch-journee__
 
 // `materiel` : undefined = en cours de lecture ; null = lecture impossible. `plusieurs` : deux
 // chantiers demain ou plus, une rangée par chantier avec SON matériel dessous.
-function Ensuite({ demain, illisible, materiel, suivants, onToit }) {
+function Ensuite({ demain, illisible, materiel, suivants, onToit, suite }) {
   const { chantiers, reste } = !demain ? { chantiers: [], reste: 0 }
     : materiel?.chantiers ? materiel : chantiersDeDemain(null, demain, materiel === undefined ? EN_LECTURE : NON_LUE)
   const plusieurs = chantiers.length + reste > 1
@@ -621,6 +622,7 @@ function Ensuite({ demain, illisible, materiel, suivants, onToit }) {
     <section className="ch-journee__bloc" aria-labelledby="mj-ensuite-titre">
       <div className="ch-journee__h2-rang">
         <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
+        {suite}
         {plusieurs && <VoirLaListe />}
       </div>
       <div className="ch-journee__liste">
@@ -1071,6 +1073,13 @@ export default function MaJourneePage() {
     setManque(stop)
   }
 
+  const suivants = arretsSuivants(rows, courant)
+  const horsCharge = !!materielDemain?.chantiers?.some(({ charge: c }) => c.manquants?.length || c.inconnus?.length)
+  const demainPlusieurs = (materielDemain?.chantiers?.length ?? demain?.installations?.length ?? 0) > 1
+  const serre = suivants.length > 0 || demainPlusieurs || horsCharge
+  const repere = useRef(null)
+  const { plusBas, descendre } = useLignesEntieres(repere, telephone && !jourOuvert, serre)
+
   if (consentementBloquant(consentementGps)) {
     return (
       <ConsentementGpsBloquant consentement={consentementGps} barre={telephone ? <BarreJournee /> : null}
@@ -1082,9 +1091,6 @@ export default function MaJourneePage() {
     )
   }
 
-  const suivants = arretsSuivants(rows, courant)
-  const horsCharge = !!materielDemain?.chantiers?.some(({ charge: c }) => c.manquants?.length || c.inconnus?.length)
-  const demainPlusieurs = (materielDemain?.chantiers?.length ?? demain?.installations?.length ?? 0) > 1
   // Rejeu P4 n°1 (6) — la réponse (envoyée, ou refus en clair) prend la PLACE du bouton, à la même
   // hauteur : l'écran tient toujours en 844 px.
   // La demande envoyée se relit sur l'arrêt servi : elle reste dite après un rechargement.
@@ -1103,14 +1109,14 @@ export default function MaJourneePage() {
 
   return (
     <div
-      data-serre={suivants.length > 0 || demainPlusieurs || horsCharge || undefined}
+      data-serre={serre || undefined}
       className="chantiers-v2 ch-journee mx-auto flex max-w-2xl flex-col gap-3 overflow-y-auto p-3 sm:p-4"
       {...containerProps}
     >
       <IndicateurTirerPourActualiser pullDistance={pullDistance} refreshing={refreshing} />
       {/* ACHT1341 — TelJournee : le prénom (jamais l'identifiant de connexion)
           et l'état d'envoi de la file hors ligne, toujours visible. */}
-      <header className="ch-journee__entete">
+      <header ref={repere} className="ch-journee__entete">
         <div className="min-w-0">
           <h1 className="ch-journee__bonjour" data-long={prenom.length > 10 || undefined}>{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h1>
           {/* Verdict P4 n°1 (1) — « Hors ligne » se dit ICI, sans hauteur : au téléphone
@@ -1158,7 +1164,9 @@ export default function MaJourneePage() {
           (figé 14 : aucun suivi caché), à 13 px ; verdict P4 n°1 (2) — dans le
           rang « À faire sur ce chantier » (le suivi est celui du chantier, pas de
           demain), sans prendre de hauteur. */}
-      {!loading && <Ensuite demain={demain} illisible={demainIllisible} materiel={materielDemain} suivants={suivants} onToit={versLeToit} />}
+      {!loading && <Ensuite demain={demain} illisible={demainIllisible} materiel={materielDemain} suivants={suivants} onToit={versLeToit}
+        suite={plusBas > 0 && (
+          <button type="button" className="ch-journee__suite" onClick={descendre}>{`↓ ${pluriel(plusBas, 'ligne')} plus bas`}</button>)} />}
       {!telephone && besoin}
       {/* ACHT1342 — sur téléphone, « Fin de journée » (absent de la maquette)
           passe dans « Plus » de la barre du bas : le geste reste joignable. */}

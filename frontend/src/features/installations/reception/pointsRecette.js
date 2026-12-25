@@ -166,7 +166,7 @@ export default function pointsRecette(recette, { agricole = false } = {}) {
 }
 
 /** Les constats dits au client, chacun prouvé par un champ de la fiche. Un constat sans champ aujourd'hui (étanchéité,
- *  production vue par le client) se dit « À renseigner » : ni vérifié, ni refusé, et hors du compte des essais. */
+ *  production vue par le client) se dit « À renseigner » : ni vérifié, ni refusé, et `bilanConstats` le dit. */
 export function constatsClient(f) {
   const terre = f.continuite_terre_ohm ?? f.terre_installation_ohm
   const kw = f.production_test_kw
@@ -192,6 +192,21 @@ export function constatNettoye(reception) {
   if (!photo?.url) return point('nettoye', 'Chantier nettoyé', 'vide', null, null, reception ? null : 'Photo non lue')
   const jour = new Date(photo.ajoutee_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Africa/Casablanca' })
   return { ...point('nettoye', 'Chantier nettoyé', 'oui', null, null, `Photo ajoutée le ${jour}`), photo: photo.url }
+}
+
+/** Le bilan des constats affichés : le compte s'arrête à ceux qui ont une donnée non refusée et dit ce qui manque,
+ *  vert seulement quand chaque ligne est vérifiée. */
+export function bilanConstats(constats) {
+  const nombreDe = (etat) => constats.filter((p) => p.etat === etat).length
+  const [oui, refuses, vides] = ['oui', 'non', 'vide'].map(nombreDe)
+  const fondes = constats.length - refuses - vides
+  const reste = [refuses ? `${refuses} non conforme${refuses > 1 ? 's' : ''}` : null, vides ? `${vides} à renseigner` : null].filter(Boolean)
+  return {
+    compte: [`${fondes} constat${fondes > 1 ? 's' : ''} sur ${constats.length}`, ...reste].join(', '),
+    court: `${fondes} sur ${constats.length}`,
+    aRenseigner: vides,
+    complet: constats.length > 0 && oui === constats.length,
+  }
 }
 
 /** Le bilan des essais jugés : « N sur M », vert seulement quand AUCUN n'est refusé ni à renseigner, les refusés nommés.

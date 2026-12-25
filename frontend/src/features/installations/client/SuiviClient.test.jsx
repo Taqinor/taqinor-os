@@ -222,6 +222,11 @@ describe('SuiviClient — ACHT1371', () => {
     expect(etroit).not.toMatch(/\.ch-suivi__(document|appel|autre|confirmer) \{[^}]*height/)
   })
 
+  it('les lignes de documents ont la hauteur de la maquette, 44 px, qui reste une cible du doigt', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8')
+    expect(css.slice(css.indexOf('.chantiers-v2 .ch-suivi__document {')).split('}')[0]).toMatch(/min-height: 44px/)
+  })
+
   it('la date d’un document qui passe à la ligne n’a pas de point médian en tête de ligne', () => {
     render(<SuiviClient suivi={{ ...SUIVI, documents: [exempleContrat('installations', 'chantier_suivi_client', 'exemple_document_recu_acompte')] }} />)
     const quand = screen.getByRole('link', { name: /Reçu de l'acompte/ }).querySelector('.ch-suivi__quand')

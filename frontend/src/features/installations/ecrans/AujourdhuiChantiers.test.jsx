@@ -660,20 +660,22 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
 
   // Neuf lignes de 57 px : la zone est mesurée comme dans le navigateur (place offerte, puis `max-height` posée).
   it.each([
-    ['500 px : la 9e serait coupée', 500, '456px', '↓ 1 ligne plus bas'],
-    ['380 px : la 7e serait coupée', 380, '342px', '↓ 3 lignes plus bas'],
-    ['600 px : tout se voit', 600, '', null],
-  ])('hauteur — %s : la liste s\'arrête au bas d\'une ligne entière et le pied dit combien suivent', async (_cas, place, hauteur, suite) => {
-    const H = 57
+    ['500 px : la 9e serait coupée', 500, '500px', '5.5px', '↓ 1 ligne plus bas'],
+    ['380 px : la 7e serait coupée', 380, '379.8px', '6.3px', '↓ 3 lignes plus bas'],
+    ['600 px : tout se voit', 600, '', '', null],
+  ])('hauteur — %s : la dernière ligne finit au bas de la place offerte, sans bande vide, et le pied dit combien suivent', async (_cas, place, hauteur, aere, suite) => {
+    // Une ligne : 57 px, plus l'air que l'écran lui ajoute (`--auj-aere`).
+    const haut = (liste) => Math.round((57 + (Number.parseFloat(liste.style.getPropertyValue('--auj-aere')) || 0)) * 10) / 10
     const estListe = (e) => e.classList.contains('ch-auj__liste')
-    const vue = (e) => (estListe(e) ? Math.min(place, 9 * H, Number.parseFloat(e.style.maxHeight) || Infinity) : 0)
+    const vue = (e) => (estListe(e) ? Math.min(place, 9 * haut(e), Number.parseFloat(e.style.maxHeight) || Infinity) : 0)
     const espions = [
       vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function lire() { return vue(this) }),
-      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function lire() { return estListe(this) ? 9 * H : 0 }),
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function lire() { return estListe(this) ? 9 * haut(this) : 0 }),
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function lire() {
         const rang = this.parentElement && estListe(this.parentElement) ? [...this.parentElement.children].indexOf(this) : -1
+        const H = rang < 0 ? 0 : haut(this.parentElement)
         const top = rang < 0 ? 0 : rang * H - this.parentElement.scrollTop
-        return { top, bottom: top + (rang < 0 ? 0 : H), left: 0, right: 0, width: 0, height: H, x: 0, y: top }
+        return { top, bottom: top + H, left: 0, right: 0, width: 0, height: H, x: 0, y: top }
       }),
     ]
     try {
@@ -685,6 +687,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
       const liste = regler().querySelector('.ch-auj__liste')
       expect(liste.children).toHaveLength(9)
       expect(liste.style.maxHeight).toBe(hauteur)
+      expect(liste.style.getPropertyValue('--auj-aere')).toBe(aere)
       const bouton = regler().querySelector('.ch-auj__suite')
       expect(bouton?.textContent ?? null).toBe(suite)
       if (!suite) return

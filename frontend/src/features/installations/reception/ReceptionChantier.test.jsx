@@ -1432,10 +1432,19 @@ describe('ACHT1380 — Réception avec le client', () => {
         ['oui', 'Chantier nettoyéPhoto ajoutée le 23 déc.'],
       ])
       expect(screen.getByRole('img', { name: 'Le chantier nettoyé' })).toHaveAttribute('src', photo.url)
-      // Un constat à renseigner n'entre pas dans le compte des essais ; ceux-ci restent à un geste.
-      expect(document.querySelector('.ch-reception__bilan').textContent).toBe('6 sur 6 · essais du 25 déc.')
+      // Le compte est celui des lignes affichées : deux sans donnée, donc ni « 6 sur 6 » ni vert, ici comme au premier temps.
+      const bilan = () => document.querySelector('.ch-reception__bilan')
+      const temps = document.querySelector('[data-etape="verifier"]')
+      expect(bilan().textContent).toBe('4 constats sur 6, 2 à renseigner')
+      expect(bilan()).toHaveAttribute('data-fait', 'non')
+      expect(temps).toHaveAttribute('data-fait', 'non')
+      expect(temps.querySelector('small').textContent).toBe('4 sur 6 · 2 à renseigner')
+      // Les essais sont conformes : rien n'arrête la réception à ce temps.
+      expect(temps).toHaveAttribute('data-courant', 'non')
       fireEvent.click(screen.getByRole('button', { name: 'Voir les essais' }))
       expect(lignes()).toHaveLength(6)
+      expect(bilan().textContent).toBe('6 sur 6 · essais du 25 déc.')
+      expect(bilan()).toHaveAttribute('data-fait', 'oui')
       expect(screen.getByText('Branchement et isolation des câbles')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Revenir aux constats' }))
       expect(screen.getByText('Panneaux bien fixés')).toBeInTheDocument()
@@ -1445,6 +1454,7 @@ describe('ACHT1380 — Réception avec le client', () => {
       const lignes = await lire({ isolement_ok: false, performance_ok: false, visuel_structure_ok: null, continuite_terre_ok: null }, null)
       expect(document.querySelector('.ch-reception__refuses').textContent).toBe("Non conformes : Branchement et isolation des câbles, Production d'essai")
       expect(lignes().map(([etat]) => etat)).toEqual(['vide', 'vide', 'info', 'non', 'vide', 'vide'])
+      expect(document.querySelector('.ch-reception__bilan').textContent).toBe('1 constat sur 6, 1 non conforme, 4 à renseigner')
       expect(screen.queryByRole('img', { name: 'Le chantier nettoyé' })).toBeNull()
     })
 
@@ -1492,10 +1502,12 @@ describe('ACHT1380 — Réception avec le client', () => {
     installationsApi.getRecette.mockResolvedValue(recetteNorme(plus))
     monter()
     const carte = (await screen.findByText('Mise à la terre mesurée')).closest('section')
-    const etape = document.querySelector('[data-etape="verifier"]')
-    expect(etape).toHaveAttribute('data-fait', vert)
-    expect(etape.querySelector('small').textContent).toBe(`${vert === 'oui' ? 'Fait' : 'En cours'} · ${compte}`)
+    // Les constats ont toujours une ligne à renseigner : ni leur compte ni le premier temps ne sont verts.
+    expect(document.querySelector('[data-etape="verifier"]')).toHaveAttribute('data-fait', 'non')
+    expect(carte.querySelector('.ch-reception__bilan')).toHaveAttribute('data-fait', 'non')
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les essais' }))
     expect(carte.querySelector('.ch-reception__bilan')).toHaveAttribute('data-fait', vert)
+    expect(carte.querySelector('.ch-reception__bilan').textContent).toMatch(new RegExp(`^${compte} · `))
     expect(carte.querySelector('.ch-reception__refuses')?.textContent ?? null).toBe(nommes)
   })
 

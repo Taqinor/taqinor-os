@@ -19,7 +19,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     expect(lignes).toContain('Équipe Youssef0jour · congé ven. 25')
     const barre = document.querySelectorAll('.pl-charge__barre')[lignes.indexOf('Équipe Youssef0jour · congé ven. 25')]
     expect([...barre.children].map((b) => b.getAttribute('data-etat'))).toEqual(['libre', 'libre', 'libre', 'libre', 'indisponible', 'libre'])
-    expect(screen.getByText(/avec Karim Bennis \(Équipe Karim\)\. Pourquoi : Karim Bennis n’a ni chantier ni absence ce jour-là, et figure parmi les moins chargés\./)).toBeInTheDocument()
+    expect(screen.getByText(/avec Karim Bennis \(Équipe Karim\)\. Pourquoi : libre ce jour-là, parmi les moins chargés\./)).toBeInTheDocument()
     expect(d.legende.length).toBeGreaterThan(0)
     expect([...document.querySelectorAll('.pl-legende > span')].map((e) => e.textContent)).toEqual(d.legende.map((l) => l.libelle))
     expect([...document.querySelectorAll('.pl-legende__forme')].map((e) => e.getAttribute('data-forme'))).toEqual(d.legende.map((l) => l.cle))
@@ -280,6 +280,8 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
     expect(document.querySelector('.pl-conflit')).toHaveTextContent('Déplace aussi son raccordement du mardi 22 décembre, prévu avant cette pose.')
+    // Une seule phrase continue : un paragraphe de plus repoussait la dernière carte d'« À placer ».
+    expect(document.querySelectorAll('.pl-conflit__action ~ .pl-conflit__texte, .pl-conflit__texte + .pl-conflit__texte')).toHaveLength(0)
     await ouvrirRemede()
     expect(await screen.findByText(/^Raccordement prévu le mardi 22 décembre, avant la fin de cette pose/)).toHaveClass('pl-avis')
     fireEvent.change(screen.getByLabelText('Date de pose'), { target: { value: '2026-12-22' } })
