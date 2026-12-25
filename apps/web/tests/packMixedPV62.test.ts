@@ -316,7 +316,7 @@ describe('pose par ailes d’un L ou d’un T', () => {
   });
 
   /** Fautes de pose jugées SANS les tests de cellule du moteur (plein sud : panneaux d'axes x/y). */
-  function fautes(anneau: Pt[], panneaux: PackedPanel[], uniforme: 'portrait' | 'landscape', cos: number, obstacle: Pt[]): string[] {
+  function fautes(anneau: Pt[], panneaux: PackedPanel[], uniforme: 'portrait' | 'landscape', cos: number, obstacle: Pt[], marge = PERIMETER_SETBACK_M): string[] {
     const rects = panneaux.map((p) => {
       const portrait = (p.orient ?? uniforme) === 'portrait';
       const w = (portrait ? 1.303 : 2.384) / 2, d = ((portrait ? 2.384 : 1.303) * cos) / 2;
@@ -339,9 +339,9 @@ describe('pose par ailes d’un L ou d’un T', () => {
     const out: string[] = [];
     rects.forEach((r, i) => {
       for (const c of [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]] as Pt[])
-        if (!dedans(c) || anneau.some((a, k) => distSeg(c, a, anneau[(k + 1) % anneau.length]) < PERIMETER_SETBACK_M - 2e-3)) out.push(`marge ${i}`);
+        if (!dedans(c) || anneau.some((a, k) => distSeg(c, a, anneau[(k + 1) % anneau.length]) < marge - 2e-3)) out.push(`marge ${i}`);
       for (const [x, y] of anneau)
-        if (Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.y0 - y, 0, y - r.y1)) < PERIMETER_SETBACK_M - 2e-3) out.push(`coin du toit ${i}`);
+        if (Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.y0 - y, 0, y - r.y1)) < marge - 2e-3) out.push(`coin du toit ${i}`);
       if (chevauche(r, obs, 0)) out.push(`obstacle ${i}`);
       for (let j = i + 1; j < rects.length; j++) if (chevauche(r, rects[j], 0.02 - 1e-4)) out.push(`chevauchement ${i}/${j}`);
     });
@@ -408,6 +408,34 @@ describe('pose par ailes d’un L ou d’un T', () => {
       const avant = betterLive(p, q) ? p : q;
       expect(auto.placedCount, `${nom} ${facture} : panneaux`).toBeGreaterThanOrEqual(avant.placedCount);
       expect(auto.annualKwh, `${nom} ${facture} : kWh`).toBeGreaterThanOrEqual(avant.annualKwh - 1e-6);
+    }
+  }, 240000);
+
+  it('D10 — U, T et grand L : jamais moins de panneaux qu’avec une grille par aile convexe, sans faute de pose', () => {
+    // Planchers = le nombre posé par la version « jusqu’à trois ailes » (fa2b774bec) sur ces toits, marges uniformes.
+    const cas: [string, Pt[], number, number, number][] = [
+      ['U 23×16,45', [[0, -16.45], [9.48, -16.45], [9.48, -6.69], [15.64, -6.69], [15.64, -16.45], [23, -16.45], [23, 0], [0, 0]], 0.3, 0, 80],
+      ['T 21,8×14,55', [[4.33, -5.3], [0, -5.3], [0, -14.55], [21.8, -14.55], [21.8, -5.3], [16.89, -5.3], [16.89, 0], [4.33, 0]], 0.5, 20, 68],
+      ['grand L 38×32', [[0, 0], [38, 0], [38, 20], [24, 20], [24, 32], [0, 32]], 1, 20, 277],
+    ];
+    for (const [nom, pts, m, pente, plancher] of cas) {
+      const ring = pts.map(([x, y]) => at(x, y));
+      const setbacksM = { lateralM: m, extremityM: m, parapetM: m };
+      let n: number, tilt: number, grille: ReturnType<typeof packFlushPlane>['best'], pack: ReturnType<typeof packFlushPlane>;
+      if (pente) {
+        const w = solveLivePitched(ring, LAT0, 100000, pente, 180, [], { margin: 'keep' }, { setbacksM }).winner;
+        [n, tilt, grille, pack] = [w.placedCount, pente, w.grid, w.pack];
+      } else {
+        const w = solveLive(ring, LAT0, 100000, [], { margin: 'keep' }, { setbacksM }).winner;
+        const p = packConfig(ring, LAT0, { family: w.family, tiltDeg: w.tiltDeg, azimuthDeg: w.azimuthDeg, setbacksM });
+        const g = w.layout === 'mixed' ? (w.parAiles && p.ailes) || p.mixed! : p[w.layout]; // la règle de `paveDuGagnant`
+        expect(w.azimuthDeg, nom).toBe(180);
+        [n, tilt, grille, pack] = [w.placedCount, w.tiltDeg, g, p];
+      }
+      expect(n, nom).toBeGreaterThanOrEqual(plancher);
+      expect(grille.panels.length, nom).toBeGreaterThanOrEqual(n);
+      const uniforme = grille.slopeLenM > grille.rowWidthM ? 'portrait' : 'landscape';
+      expect(fautes(pack.ringENU, grille.panels, uniforme, Math.cos(tilt * DEG2RAD), [], m), nom).toEqual([]);
     }
   }, 240000);
 

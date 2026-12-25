@@ -1,13 +1,14 @@
 // Lot 69 — pose par ailes d'un contour en L / en T : deux grilles au lieu d'une seule pour toute la
-// forme. PUR (mètres locaux). Les règles de pose restent celles du moteur appelant : chaque panneau
+// forme (l'autre découpe, en ailes convexes, est dans `remplissageAilesConvexes.ts`). PUR (mètres locaux). Les règles de pose restent celles du moteur appelant : chaque panneau
 // est jugé par SON test, sur le contour ENTIER.
 //
 // Le toit est COUPÉ d'un trait droit, le long des rangées ou en travers ; chaque côté reçoit sa propre
 // grille (portrait ou paysage), et l'écart réglementaire sépare les deux. Une marge plus petite ne fait
-// jamais perdre de panneaux, par construction : les rangées essayées sont fixes par rapport au TOIT
+// jamais perdre de panneaux À CETTE COUPE, par construction : les rangées essayées sont fixes par rapport au TOIT
 // (jamais par rapport aux marges), les colonnes sont comptées sur les bandes libres exactes
 // (`bandesLibres.ts`), et toutes les coupes sont comparées. Réduire une marge n'enlève donc aucune pose.
 import { findReflexVertexIndex } from '../scripts/roofPro11/ailes';
+import { remplirAilesConvexes } from './remplissageAilesConvexes';
 import { bandesDansLeToit, horsObstacles, obstacleEnBandes, type Bande, type ToitEnBandes } from './bandesLibres';
 import { PAS_DEPART_M } from './departRangees';
 import { makeCellTests, makeClearanceAt } from './estimatorBrainGeom';
@@ -55,9 +56,9 @@ const ARRONDI = 1e-9;
 /** Coins rentrants dont l'altitude sert de repère aux rangées (borne du calcul sur un contour très découpé). */
 const MAX_REPERES = 4;
 
-/** Borne DURE du temps de calcul (lot 69) : les ailes ne sont pas tentées sur un toit dont la SURFACE logerait plus que
- *  ce nombre de panneaux (le balayage des départs coûte trop cher devant le moteur, et l'écran se fige). Jugée sur la
- *  surface, pas sur les panneaux posés : sinon réduire une marge ferait franchir la borne et perdre des panneaux. */
+/** Borne DURE du temps de calcul (lot 69), le balayage des départs coûtant cher devant le moteur : au-delà de ce nombre
+ *  de panneaux en pose unique, aucune aile n'est tentée ; la coupe en deux grilles ne l'est pas non plus sur un toit dont
+ *  la SURFACE en logerait davantage. */
 export const BUDGET_PANNEAUX = 300;
 
 /** Une rangée : son bord bas et les positions possibles du bord gauche d'un panneau. */
@@ -295,16 +296,16 @@ function degageDuContour(anneau: Pt[], coins: Pt[], marge: number): boolean {
   });
 }
 
-/** La pose par ailes si elle loge STRICTEMENT plus que `deja`, sinon `deja` tel quel. */
+/** La pose par ailes si elle loge STRICTEMENT plus que `deja`, sinon `deja` tel quel : la plus fournie de la coupe en
+ *  deux grilles et des ailes convexes (à égalité, la coupe). */
 export function auMieuxDesAiles<T extends { cx: number; cy: number }, O extends string>(
   deja: T[],
   pan: PanAPaver,
   poses: PoseAile<O>[],
 ): T[] | PanneauAile<O>[] {
-  const capacite = Math.abs(aireSignee(pan.anneau)) / Math.min(...poses.map((p) => (p.largeurM + pan.jeuColonneM) * p.pasRangeeM));
-  if (capacite > BUDGET_PANNEAUX || pan.anneau.length < 4 || findReflexVertexIndex(pan.anneau) < 0) return deja;
+  if (deja.length > BUDGET_PANNEAUX || pan.anneau.length < 4 || findReflexVertexIndex(pan.anneau) < 0) return deja;
   const t = makeCellTests(pan.anneau, pan.obstructions, pan.degagementsM, pan.degagementM, pan.retraits.parapetM, pan.debordM, pan.tolM);
-  const ailes = remplirParAiles({
+  const entree: EntreeAiles<O> = {
     anneau: pan.anneau,
     azimutDeg: pan.azimutDeg,
     poses,
@@ -319,7 +320,11 @@ export function auMieuxDesAiles<T extends { cx: number; cy: number }, O extends 
     // Un débord autorisé fait dépasser le panneau du contour : le contrôle des sommets ne s'applique qu'à un toit sans débord.
     cellulePosable: (coins, centre) => t.cellInside(coins) && !t.hitsObstruction([...coins, centre])
       && (pan.debordM > 0 || degageDuContour(pan.anneau, coins, pan.retraits.parapetM - pan.tolM)),
-  });
+  };
+  const capacite = Math.abs(aireSignee(pan.anneau)) / Math.min(...poses.map((p) => (p.largeurM + pan.jeuColonneM) * p.pasRangeeM));
+  const coupe = capacite > BUDGET_PANNEAUX ? [] : remplirParAiles(entree);
+  const convexes = remplirAilesConvexes(entree);
+  const ailes = convexes.length > coupe.length ? convexes : coupe;
   return ailes.length > deja.length ? ailes : deja;
 }
 
