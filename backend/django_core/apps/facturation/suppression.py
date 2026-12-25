@@ -32,7 +32,8 @@ que la suppression en fait :
   un paiement porté par une REMISE D'ENCAISSEMENT (bordereau d'un autre
   document, qui regroupe d'autres encaissements), une intention de paiement du
   PORTAIL client (``portail.PaiementFacturePortail``, PROTECT, aucun service
-  du portail pour la détacher), une avance de trop-perçu déjà UTILISÉE sur une
+  du portail pour la détacher), un paiement réglé par LIEN de paiement en ligne
+  ou par DÉBIT de mandat, une avance de trop-perçu déjà UTILISÉE sur une
   autre facture, un avoir qui a remis du matériel en stock, une transmission à
   la DGI, l'option « factures immuables » de la société (dès l'émission).
   Chacune a sa phrase.
@@ -202,6 +203,13 @@ def blocage(facture, inv):
                 f'Le paiement de {_mad(paiement.montant)} du '
                 f'{paiement.date_paiement:%d/%m/%Y} figure sur la remise '
                 f"d'encaissement {remise} : retirez-le d'abord de cette remise.")}
+        moyen = ('lien de paiement en ligne' if paiement.payment_links.exists()
+                 else 'débit de mandat'
+                 if paiement.tentatives_debit_mandat.exists() else None)
+        if moyen:
+            return {'detail': (
+                f'Cette facture porte un paiement réglé par {moyen} : elle ne '
+                'peut pas être supprimée. Annulez-la plutôt.')}
     if facture.paiements_portail.exists():
         return {'detail': (
             'Cette facture porte un paiement du portail client : elle ne peut '

@@ -588,3 +588,32 @@ class TestPasseOutreSuppressionFacture(TestCase):
         r = self.api_dir.delete(self._url(brouillon))
         self.assertEqual(r.status_code, 409, r.data)
         self.assertEqual(r.data['passe_outre'], 'directeur')
+
+    def test_paiement_en_ligne_bloque_meme_le_directeur(self):
+        """APOD62 — le document du prestataire dirait « payé » sans paiement :
+        même refus que pour la suppression du paiement seul."""
+        from apps.ventes.models import (
+            MandatPaiement, PaymentLink, TentativeDebitMandat,
+        )
+        par_lien = self._facture()
+        p_lien = self._paiement(par_lien, '1000')
+        lien = PaymentLink.objects.create(
+            company=self.company, facture=par_lien, paiement=p_lien,
+            montant=Decimal('1000'), statut=PaymentLink.Statut.PAYE)
+        self._refusee_pour_tous(
+            par_lien, 'Cette facture porte un paiement réglé par lien de '
+            'paiement en ligne : elle ne peut pas être supprimée. '
+            'Annulez-la plutôt.')
+        par_mandat = self._facture()
+        p_mandat = self._paiement(par_mandat, '1000')
+        mandat = MandatPaiement.objects.create(
+            company=self.company, client=self.client_obj)
+        tentative = TentativeDebitMandat.objects.create(
+            company=self.company, mandat=mandat, periode='2026-11',
+            statut=TentativeDebitMandat.Statut.REUSSI, paiement=p_mandat)
+        self._refusee_pour_tous(
+            par_mandat, 'Cette facture porte un paiement réglé par débit de '
+            'mandat : elle ne peut pas être supprimée. Annulez-la plutôt.')
+        for relu, paiement in ((lien, p_lien), (tentative, p_mandat)):
+            relu.refresh_from_db()
+            self.assertEqual(relu.paiement_id, paiement.pk)
