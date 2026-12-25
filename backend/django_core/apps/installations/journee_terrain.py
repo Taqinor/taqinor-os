@@ -113,8 +113,22 @@ def terminee_le(company, user, jour):
     ce technicien a terminé sa journée (``None`` : pas terminée). Tout
     appareil du technicien le lit à l'ouverture : le suivi GPS est arrêté."""
     from .gps_tracking_service import journee_terminee_le
-    fin = journee_terminee_le(company, user, jour=jour)
-    return timezone.localtime(fin).isoformat() if fin else None
+    return _instant_servi(journee_terminee_le(company, user, jour=jour))
+
+
+def _instant_servi(instant):
+    return timezone.localtime(instant).isoformat() if instant else None
+
+
+def _fins(company, interventions, user):
+    """Par arrêt, l'état SERVI que l'écran lit sans rien recalculer :
+    ``journee_terminee_le`` = la journée de CET arrêt est finie (finir l'un ne
+    ferme pas l'autre) ; ``suivi_arrete_le`` = après cet instant, une position
+    de ce compte sur cet arrêt est refusée (409). Une requête pour tous."""
+    from .gps_tracking_service import fin_de_l_arret, fins_du_suivi
+    suivis = fins_du_suivi(company, user, interventions)
+    return {i.pk: {'journee_terminee_le': _instant_servi(fin_de_l_arret(i)),
+                   'suivi_arrete_le': _instant_servi(suivis[i.pk])} for i in interventions}
 
 
 def _duree_sur_site(iv, maintenant=None):
@@ -211,6 +225,7 @@ def calculer_arrets(company, interventions, user=None):
     droits = droits_intervention(user)
     # Lue par le seul compte qui ouvre SA journée ; la synthèse appelle sans compte.
     ecritures = ecritures_des_interventions(interventions, user) if user is not None else {}
+    fins = _fins(company, interventions, user) if user is not None else {}
     # ACHT1342 / critique C4 : « jour N sur M », la règle unique.
     jours_pose = jours_de_pose_par_chantier(
         company, {i.installation_id for i in interventions})
@@ -235,6 +250,7 @@ def calculer_arrets(company, interventions, user=None):
             'peut_valider': droits['peut_valider'], 'peut_annuler': droits['peut_annuler'],
             'peut_redater': droits['peut_redater'],
             **({'ecritures': ecritures[iv.pk]} if iv.pk in ecritures else {}),
+            **fins.get(iv.pk, {}),
             'photos_demandees': _paire(couverts, len(obligatoires)),
             'checklist': checklist,
             'series': {'jour': series_jour[iv.pk], 'faits': cumul,

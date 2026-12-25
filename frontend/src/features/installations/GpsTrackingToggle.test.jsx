@@ -263,6 +263,35 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
     expect(pingPosition).not.toHaveBeenCalled()
   })
 
+  // Le serveur dit la fin (`suivi_arrete_le`) : un point pris après elle serait refusé (409), il ne part pas.
+  describe('fin servie par le serveur', () => {
+    const FIN = '2026-10-26T10:00:00Z'
+    const point = (iso) => ({ lat: 1, lng: 1, accuracy_m: 5, captured_at: iso })
+    const AVANT = point('2026-10-26T09:59:00.000Z')
+    const APRES = point('2026-10-26T10:01:00.000Z')
+    beforeEach(() => { pingPositionsBatch.mockReset(); pingPositionsBatch.mockResolvedValue({ data: {} }) })
+    it('suivi monté : le tampon d’avant la fin part, celui d’après est jeté', async () => {
+      window.localStorage.setItem('gps-tampon-7', JSON.stringify([AVANT, APRES]))
+      render(<GpsTrackingToggle intervention={interv({ suivi_arrete_le: FIN })} journeeFinie />)
+      await waitFor(() => expect(pingPositionsBatch).toHaveBeenCalledTimes(1))
+      expect(pingPositionsBatch).toHaveBeenCalledWith(7, [AVANT])
+      await waitFor(() => expect(window.localStorage.getItem('gps-tampon-7')).toBeNull())
+      expect(pingPosition).not.toHaveBeenCalled()
+    })
+    it('suivi démonté : même règle par arrêt, et la fin du technicien pour un arrêt absent de la tournée', async () => {
+      window.localStorage.setItem('gps-tampon-8', JSON.stringify([AVANT, APRES]))
+      window.localStorage.setItem('gps-tampon-9', JSON.stringify([APRES]))
+      window.localStorage.setItem('gps-tampon-10', JSON.stringify([APRES]))
+      await viderTamponsGpsEnAttente({
+        journee_terminee_le: FIN,
+        stops: [{ id: 8, journee_terminee_le: FIN, suivi_arrete_le: null }, { id: 10, journee_terminee_le: null, suivi_arrete_le: null }],
+      })
+      expect(pingPositionsBatch.mock.calls).toEqual(expect.arrayContaining([[8, [AVANT]], [10, [APRES]]]))
+      expect(pingPositionsBatch).toHaveBeenCalledTimes(2)
+      expect(window.localStorage.getItem('gps-tampon-9')).toBeNull()
+    })
+  })
+
   it('démonter arrête watchPosition (clearWatch)', () => {
     watchPosition.mockReturnValue(99)
     const { unmount } = render(<GpsTrackingToggle intervention={interv()} />)

@@ -111,6 +111,32 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual(set(stop['series']),
                          set(exemple['stops'][0]['series']))
 
+    # ── état servi par arrêt : la journée finie, sans recalcul à l'écran ───
+    def _a(self, heure, minute=0, jours=0):
+        midi = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0)
+        return midi.replace(hour=heure, minute=minute) - timedelta(days=jours)
+
+    def _fins(self):
+        return {s['id']: (s['journee_terminee_le'], s['suivi_arrete_le']) for s in self._lire()['stops']}
+
+    def test_retour_note_avant_l_arrivee_la_journee_de_l_arret_est_finie(self):
+        """Horloges décalées : retour 02:37, arrivée 08:12 — le serveur refusait
+        déjà toute position ; l'arrêt le dit. Finir l'un ne ferme pas l'autre."""
+        fin = self._a(2, 37)
+        a = self._iv(depart_depot_le=self._a(7, 30), arrivee_site_le=self._a(8, 12), retour_depot_le=fin)
+        b = self._iv(inst=self._chantier('JT-2'))
+        self.assertEqual(self._fins(), {a.pk: (fin.isoformat(),) * 2, b.pk: (None, fin.isoformat())})
+        # Nouveau départ, sur l'arrêt pas encore revenu : son suivi repart, l'autre reste fini.
+        Intervention.objects.filter(pk=b.pk).update(depart_depot_le=self._a(9))
+        fins = self._fins()
+        self.assertEqual(fins[b.pk], (None, None))
+        self.assertEqual(fins[a.pk][0], fin.isoformat())
+
+    def test_arret_reporte_apres_un_retour_de_la_veille_est_ouvert(self):
+        iv = self._iv(depart_depot_le=self._a(7, 30, 1), arrivee_site_le=self._a(8, 12, 1),
+                      retour_depot_le=self._a(17, 0, 1))
+        self.assertEqual(self._fins(), {iv.pk: (None, None)})
+
     # ── ACHT1516 — « Appeler le client », derrière la règle de contact ────
     def _avec_contact(self, **lead_kw):
         from apps.crm.models import Lead
