@@ -1263,6 +1263,38 @@ class ResteApresLivraisonTests(SimpleTestCase):
         self._verifier(vente_financeur('20000', retenue=10), None, '10000',
                        '70000')
 
+    def test_financeur_sans_acompte_rien_du_par_le_client(self):
+        """Défaut attrapé : acompte 0, le PV faisait reconnaître au Client
+        qu'il devait à la livraison la part de l'organisme financeur."""
+        RIEN = {'fr': "Rien n'est à payer à la livraison.",
+                'ar': 'لا شيء يُؤدّى عند التسليم.'}
+        for retenue, part, tard in ((0, '100000', None),
+                                    (10, '90000', '10000')):
+            vente = vente_financeur(None, 0, retenue=retenue)
+            self._verifier(vente, None, tard, part)
+            for variante, langue, c, _html in self._cas(vente):
+                with self.subTest(variante, langue=langue, retenue=retenue):
+                    p, texte = c['paiement'], article_de(c, 'paiement')
+                    self.assertEqual(
+                        (p['total_regle'], p['exigible_maintenant'],
+                         p['restera_ensuite']), ('0.00', '0.00', '100000.00'))
+                    self.assertEqual({t['statut'] for t in c['echeancier']},
+                                     {'a_venir'})
+                    self.assertIn(RIEN[langue], texte)
+                    self.assertIn(PHRASE_FINANCEUR[langue].format(
+                        montant=K.C.montant(part, langue=langue)), texte)
+                    self.assertNotRegex(texte, r'(?<!\d)0,00')
+                    for mot in ('devoir', 'دين', 'encaissé', 'encaissement',
+                                'حصّلت', 'تحصيل'):
+                        self.assertNotIn(mot, texte)
+            acte = acte_fige(T.LIVRAISON, T.TRANCHE_REGLEE, T.BROUILLON,
+                             vente=vente)
+            self.assertIsNone(K.paiement_suppose(acte, vente))
+            self.assertEqual(K.titre_acte(T.LIVRAISON, T.TRANCHE_REGLEE,
+                                          vente), T.TITRE_RESTE_A_REGLER)
+        self.assertIn('100', K.titre_acte(
+            T.LIVRAISON, T.TRANCHE_REGLEE, vente_financeur('100000', 0)))
+
     def test_echeancier_ordinaire_inchange(self):
         for vente in (vente_pure(paiements=[('2026-12-02', '90000')]),
                       # Des jalons tous tardifs : le dernier est dû à la
