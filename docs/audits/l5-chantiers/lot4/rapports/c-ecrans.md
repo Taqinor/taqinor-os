@@ -288,3 +288,23 @@ Les deux rouges du lot vus au premier passage (gel de `acte_public.json`, ancre 
 | D-CHL5-65 coût et marge | `PlanificationPage.jsx` (Outils chantier), `ArgentChantier.jsx` | La synthèse coût/marge s'affichait à tout compte admin, qui recevait un refus : elle suit maintenant `voit_le_cout` (Directeur et prix d'achat). « L'argent » était déjà juste |
 
 Reste, non touché : « Reprendre N » n'est proposé que si moins de numéros sont relevés que d'appareils saisis. Les panneaux partant de zéro, deux numéros relevés et « Utilisé 0 » ne sont signalés ni dans la ligne ni à la validation.
+
+## Décisions du 25/12 (D-CHL5-67 à 70), côté écran
+
+Oui du fondateur du 25/12/2026, consigné dans `docs/audits/decisions.yml` (D-CHL5-67 à 70) et redonné dans cette session pour les quatre réglages.
+
+| Point | Écran | État |
+|---|---|---|
+| 1. Client opposé (D-CHL5-69) | Fiche client du CRM (`ClientDetailPanel.jsx`) : « Appeler » et « WhatsApp » désactivés, raison écrite, plus aucun lien ; lit `ne_plus_contacter` servi. Ma journée : « Appeler le client » et « Appeler » désactivés avec le motif servi (avant : bouton absent). Matériel : « Donner des nouvelles » désactivé avec le motif, lu avant l'appui, et au refus 409 (avant : un message passager) | CONSTRUIT |
+| 1. Client opposé, fiche du chantier et Aujourd'hui | Déjà désactivés avec le motif (`ClientChantier.jsx`, `AujourdhuiChantiers.jsx`) | RIEN À CHANGER |
+| 1. Client opposé, fiche, liste et kanban des LEADS | D-CHL5-61 est toujours « ouverte » et ACHT1969 dit « ne pas auto-construire » | ATTEND REDA |
+| 2 et 3. Montants des réglages (D-CHL5-69) | Une seule règle, `features/parametres/useAccesMontant.js` (miroir de `montants_reglages.py`) : le Technicien n'a pas la ligne, les autres profils sans le droit lisent « réservé ». Pourcentage des variantes (Paramètres et fenêtre « Variante » de la liste des devis), seuil d'approbation (devis et automatisations), escompte, remise conseillée, prestations et contrôle du prix commerce et industrie, récompense de parrainage. Une clé masquée n'est jamais renvoyée | CONSTRUIT |
+| 4. Accords GPS (D-CHL5-68) | Suivi GPS, onglet « Consentements » : palier responsable ou administrateur ET un code du module Chantiers, comme le serveur ; sinon aucune requête et la règle est dite. Le technicien garde le sien dans Ma journée | CONSTRUIT |
+| 5. Passe-outre du Directeur (D-CHL5-70) | `useEstDirecteur` lit déjà `passe_outre_directeur` (`259aa200cc`, « serveur fiche »). Recherche de `journal_activite_voir` : il ne reste que le journal lui-même et des fixtures | RIEN À CHANGER |
+| 6. Prix cible (D-CHL5-67) | Paramètres : « réservé » pour tout non-administrateur, remise maximale et seuil gardés. Générateur de devis : une clé absente ne préremplit rien, aucun changement | CONSTRUIT |
+
+Défaut corrigé au passage dans le même geste : la fenêtre « Variante » envoyait 20 % quand la valeur de la société n'était pas servie. Sans le droit, elle n'envoie plus de pourcentage : le serveur prend celui de la société.
+
+Limites : la fiche d'intervention ne reçoit pas le motif d'opposition (le serveur retire seulement le numéro), donc aucun bouton et aucune raison n'y sont affichés. « Relancer » une facture en retard par WhatsApp, sur la fiche client, est laissé tel quel (messages contractuels, D-ACVI-10).
+
+Essais : 13 rouges sur l'ancien code, verts après, dans des fichiers existants. Cinq jeux de données de tests complétés avec les vrais droits du rôle (`ventes_voir`, `prix_vente_voir`, `portee`). Aucun test Django joué ici.

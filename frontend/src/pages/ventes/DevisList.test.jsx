@@ -579,7 +579,7 @@ describe('DevisList — QG10 : modale « Variante » (% + navigation comparaison
 
   it('ouvre une modale pré-remplie depuis la config société (variante_pct)', async () => {
     const user = userEvent.setup()
-    renderList({ loading: false, devis: draft(), role_nom: 'Directeur', permissions: ['parametres_modifier'] })
+    renderList({ loading: false, devis: draft(), role_nom: 'Directeur', permissions: ['ventes_voir', 'prix_vente_voir', 'parametres_modifier'] })
     const row = screen.getByText('DEV-VAR').closest('tr')
     // VX20 — « Variante » vit désormais dans le menu « Plus d'actions ».
     await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
@@ -599,7 +599,7 @@ describe('DevisList — QG10 : modale « Variante » (% + navigation comparaison
     ventesApi.getVarianteConfig.mockResolvedValueOnce({ data: { variante_pct: '17.50' } })
     ventesApi.dupliquerVariante.mockClear()
     const user = userEvent.setup()
-    renderList({ loading: false, devis: draft(), role_nom: 'Directeur', permissions: ['parametres_modifier'] })
+    renderList({ loading: false, devis: draft(), role_nom: 'Directeur', permissions: ['ventes_voir', 'prix_vente_voir', 'parametres_modifier'] })
     await user.click(within(screen.getByText('DEV-VAR').closest('tr')).getByRole('button', { name: /Plus d'actions/ }))
     await user.click(await screen.findByRole('menuitem', { name: /Variante/ }))
     const input = await screen.findByLabelText(/Pourcentage de variation/)
@@ -633,12 +633,27 @@ describe('DevisList — QG10 : modale « Variante » (% + navigation comparaison
     const user = userEvent.setup()
     // ADRG19 — le Commercial porte `ventes_modifier` (le geste Variante l'exige).
     renderList({ loading: false, devis: draft(), role: 'commercial', role_nom: 'Commercial',
-      permissions: ['ventes_voir', 'ventes_modifier'] })
+      permissions: ['ventes_voir', 'prix_vente_voir', 'ventes_modifier'] })
     const row = screen.getByText('DEV-VAR').closest('tr')
     await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
     await user.click(await screen.findByRole('menuitem', { name: /Variante/ }))
     const input = await screen.findByLabelText(/Pourcentage de variation/)
     expect(input).toHaveAttribute('readonly')
+  })
+
+  it('D-CHL5-69 — sans le droit des montants : « réservé », et aucun pourcentage inventé n’est envoyé', async () => {
+    const user = userEvent.setup()
+    ventesApi.getVarianteConfig.mockResolvedValueOnce({ data: {} })
+    ventesApi.dupliquerVariante.mockClear()
+    renderList({ loading: false, devis: draft(), role: 'responsable', role_nom: 'Rôle sans montants',
+      permissions: ['ventes_voir', 'ventes_modifier'] })
+    const row = screen.getByText('DEV-VAR').closest('tr')
+    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
+    await user.click(await screen.findByRole('menuitem', { name: /Variante/ }))
+    expect(await screen.findByText('Pourcentage de variation : réservé')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Pourcentage de variation/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: /Créer les variantes/ }))
+    await waitFor(() => expect(ventesApi.dupliquerVariante).toHaveBeenCalledWith(20, { idempotency_key: expect.any(String) }))
   })
 })
 

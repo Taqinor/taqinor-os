@@ -91,6 +91,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 // ADRG148 — rendu sous un store `auth` (le crochet `useCanListAssignableUsers`
 // lit le store) ; par défaut un responsable portant un code crm.
 const STORE_RESPONSABLE_CRM = {
+  user: { portee: 'interne' },
   role: 'responsable', role_nom: 'Commercial responsable', permissions: ['crm_voir', 'crm_modifier', 'installation_voir'],
 }
 const monter = (auth = STORE_RESPONSABLE_CRM) => renderAvecAuth(<SuiviGpsPage />, auth)
@@ -104,7 +105,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('SuiviGpsPage (WIR113)', () => {
   it('Technicien responsable : aucune lecture des utilisateurs assignables', async () => {
-    monter({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['installation_voir', 'installation_gerer'] })
+    monter({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['installation_voir', 'installation_gerer'], user: { portee: 'interne' } })
     expect(screen.getByRole('tab', { name: /Consentements/i })).toBeTruthy()
     expect(screen.getByRole('tab', { name: /Carte live/i })).toBeTruthy()
     expect(screen.getByRole('tab', { name: /Alertes géofence/i })).toBeTruthy()
@@ -370,5 +371,26 @@ describe('SuiviGpsPage (WIR113)', () => {
       expect(await nomDe('presence-62-sortie')).toBe("un membre de l'équipe (2)")
       aucunNumero()
     } finally { rendre.forEach((f) => f()) }
+  })
+})
+
+describe('SuiviGpsPage — accords de localisation (D-CHL5-68)', () => {
+  const profil = (role, role_nom, permissions) => ({ role, role_nom, permissions, user: { portee: 'interne' } })
+  it.each([
+    ['Technicien', profil('normal', 'Technicien', ['installation_voir', 'installation_gerer'])],
+    ['Commercial responsable', profil('responsable', 'Commercial responsable', ['crm_voir', 'users_voir'])],
+  ])('%s : aucun accord demandé au serveur, la règle est dite', async (_, auth) => {
+    monter(auth)
+    expect(await screen.findByText('Accords réservés aux responsables, aux administrateurs et au Directeur.')).toBeInTheDocument()
+    expect(inst.getGpsConsentements).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Enregistrer un consentement/ })).toBeNull()
+  })
+  it.each([
+    ['Technicien responsable', profil('responsable', 'Technicien responsable', ['installation_voir', 'users_voir'])],
+    ['Directeur', profil('admin', 'Directeur', ['roles_gerer', 'installation_voir'])],
+  ])('%s : la liste est lue', async (_, auth) => {
+    monter(auth)
+    expect(await screen.findByRole('button', { name: /Enregistrer un consentement/ })).toBeInTheDocument()
+    expect(inst.getGpsConsentements).toHaveBeenCalled()
   })
 })

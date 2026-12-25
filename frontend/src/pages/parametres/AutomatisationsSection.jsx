@@ -19,6 +19,7 @@ import {
   Card, CardContent, Input, Textarea, Button, IconButton, Badge, Spinner,
   EmptyState, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
+import useAccesMontant from '../../features/parametres/useAccesMontant'
 import { SectionTitle, CarteSection } from './peComponents'
 import { BoutonSupprimerLigne } from './EtatsSection'
 import toutesLesPages from './toutesLesPages'
@@ -197,6 +198,7 @@ export default function AutomatisationsSection() {
   const [rules, setRules] = useState([])
   const [runs, setRuns] = useState([])
   const [approvals, setApprovals] = useState([])
+  const accesSeuil = useAccesMontant()
   const [loading, setLoading] = useState(true)
   // FG3 — modèles prédéfinis.
   const [templates, setTemplates] = useState([])
@@ -304,8 +306,10 @@ export default function AutomatisationsSection() {
         action_type: draft.action_type,
         action_config: actCfg,
         requires_approval: draft.requires_approval,
-        approval_threshold: draft.approval_threshold === ''
-          ? null : Number(draft.approval_threshold),
+        ...(accesSeuil === 'visible' && {
+          approval_threshold: draft.approval_threshold === ''
+            ? null : Number(draft.approval_threshold),
+        }),
         ordre: rules.length,
       })
       setDraft({
@@ -549,7 +553,10 @@ export default function AutomatisationsSection() {
                   onChange={(e) => setDraft((d) => ({ ...d, requires_approval: e.target.checked }))} />
                 Exiger une approbation
               </label>
-              {draft.requires_approval && (
+              {draft.requires_approval && accesSeuil === 'reserve' && (
+                <span className="text-sm text-muted-foreground">Seuil : réservé</span>
+              )}
+              {draft.requires_approval && accesSeuil === 'visible' && (
                 <Input className="w-[170px]" type="number" step="any"
                   placeholder="Seuil (ex. remise %)"
                   value={draft.approval_threshold}

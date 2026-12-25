@@ -1,4 +1,4 @@
-import { createElement, useCallback, useEffect, useRef, useState } from 'react'
+import { createElement, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Check, FileText, Package, Printer, Search, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
@@ -113,13 +113,29 @@ function Tuile({ c }) {
 const messageNouvelles = (c, aujourdhui) => ['Bonjour, nous revenons vers vous au sujet de votre installation solaire.',
   c.livraison_prevue && c.livraison_prevue >= aujourdhui && `La livraison du matériel attendu est prévue le ${jour(c.livraison_prevue, { weekday: 'long', day: 'numeric', month: 'long' })}.`,
   'N’hésitez pas à nous répondre ici pour toute question.'].filter(Boolean).join(' ')
+async function lireMotifOppose(id) {
+  try {
+    return (await installationsApi.getInstallation(id, { suppressErrorToast: true })).data.client_site?.motif || null
+  } catch { return null }
+}
 function GesteNouvelles({ c, libelle, aujourdhui, onFait }) {
   const message = messageNouvelles(c, aujourdhui)
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
   const [occupe, setOccupe] = useState(false)
-  if (!responsable || !gerer) return <Link className="mat-geste" to={fiche(c.installation_id)}>Ouvrir la fiche</Link>
+  // Client opposé : le motif servi par le chantier, lu avant l'appui ; une panne laisse le bouton,
+  // et le serveur refuse alors à l'appui.
+  const [motif, setMotif] = useState(null)
+  const idMotif = useId()
+  const permis = responsable && gerer
+  useEffect(() => {
+    if (!permis) return undefined
+    let vivant = true
+    lireMotifOppose(c.installation_id).then((m) => { if (vivant) setMotif(m) })
+    return () => { vivant = false }
+  }, [permis, c.installation_id])
+  if (!permis) return <Link className="mat-geste" to={fiche(c.installation_id)}>Ouvrir la fiche</Link>
   const ouvrir = async () => {
     setOccupe(true)
     try {
@@ -127,8 +143,9 @@ function GesteNouvelles({ c, libelle, aujourdhui, onFait }) {
       const lien = data?.wa_url ?? ''
       setApercu({ reference: c.reference, message, url: null, wa_url: lien, tel: Boolean(lien) && !lien.includes('wa.me/?') })
     } catch (e) {
-      const motif = e?.response?.data?.detail
-      toast.error(typeof motif === 'string' ? motif : 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.')
+      const refus = e?.response?.data?.detail
+      if (e?.response?.status === 409 && typeof refus === 'string') setMotif(refus)
+      else toast.error(typeof refus === 'string' ? refus : 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.')
     } finally { setOccupe(false) }
   }
   const ecrire = async () => {
@@ -139,10 +156,16 @@ function GesteNouvelles({ c, libelle, aujourdhui, onFait }) {
       await installationsApi.noterNouvelleDonnee(c.installation_id)
       await onFait?.()
     } catch (e) {
-      const motif = e?.response?.data?.detail
-      toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal.${typeof motif === 'string' ? ` ${motif}` : ''}`)
+      const detail = e?.response?.data?.detail
+      toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal.${typeof detail === 'string' ? ` ${detail}` : ''}`)
     } finally { setOccupe(false) }
   }
+  if (motif) return (
+    <div className="mat-refus">
+      <button type="button" className="mat-geste" disabled aria-describedby={idMotif}>{libelle}</button>
+      <p id={idMotif} role="status">{motif}</p>
+    </div>
+  )
   return (<>
     <button type="button" className="mat-geste" disabled={occupe} onClick={ouvrir}>{libelle}</button>
     <ApercuWhatsAppDialog apercu={apercu} titre={`Donner des nouvelles à ${c.client || 'ce client'}`}

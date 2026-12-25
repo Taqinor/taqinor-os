@@ -422,7 +422,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
             aria-valuemin={0} aria-valuemax={ck.total} aria-valuenow={ck.faits}>
             <span style={{ width: `${Math.round((ck.faits / ck.total) * 100)}%` }} />
           </div>)}
-        {(tel || maps || contact.manque) && (
+        {(tel || maps || contact.manque || contact.motif) && (
           <div className="ch-journee__liens">
             {maps && (
               <a href={maps} target="_blank" rel="noopener noreferrer"
@@ -433,6 +433,10 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
               <a href={tel} aria-label={`Appeler le client, ${nom}`}>
                 <Phone className="size-5" aria-hidden="true" /> Appeler le client
               </a>)}
+            {contact.motif && (
+              <button type="button" disabled aria-describedby="mj-contact-refus">
+                <Phone className="size-5" aria-hidden="true" /> Appeler le client
+              </button>)}
             {/* ACHT1516 — contact connu sans numéro : dit, jamais un bouton mort. */}
             {contact.manque && (
               <span className="ch-journee__liens-vide">
@@ -440,7 +444,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
               </span>)}
           </div>)}
         {/* ACHT1516 — refus de contact : la phrase du serveur, telle quelle. */}
-        {contact.motif && <p className="ch-journee__contact-refus">{contact.motif}</p>}
+        {contact.motif && <p id="mj-contact-refus" className="ch-journee__contact-refus">{contact.motif}</p>}
       </section>
       <section className="ch-journee__bloc" aria-labelledby="mj-afaire-titre">
         <div className="ch-journee__h2-rang">
@@ -1299,7 +1303,7 @@ export default function MaJourneePage() {
               au rang de `rows` : le même que celui du repère sur la carte. */}
           {rows.map((interv, i) => {
             const fini = etatJournee(interv)
-            const tel = contactSite(interv).href
+            const { href: tel, motif: refusContact } = contactSite(interv)
             // VX88 — un seul lien maps : l'itinéraire optimisé de « Ma tournée »
             // (`itineraire_url`, GPS du chantier) prime ; repli sur mapsHref
             // (GPS/ville) quand la tournée n'a pas pu le calculer.
@@ -1351,8 +1355,16 @@ export default function MaJourneePage() {
                   {/* VX42 — un-tap terrain : appeler / naviguer SANS ouvrir la
                       fiche. Masqués individuellement si la donnée manque
                       (aucun numéro de contact site, ni GPS/ville). */}
-                  {(tel || maps) && (
+                  {refusContact && (
+                    <p id={`mj-refus-${interv.id}`} className="border-t border-border px-3 py-2 text-[12px] text-muted-foreground">{refusContact}</p>)}
+                  {(tel || maps || refusContact) && (
                     <div className="flex border-t border-border">
+                      {refusContact && (
+                        <button type="button" disabled aria-describedby={`mj-refus-${interv.id}`}
+                          className="flex min-h-11 flex-1 items-center justify-center gap-1.5 py-2.5 text-[13px] font-medium text-muted-foreground opacity-60">
+                          <Phone className="size-4" aria-hidden="true" /> Appeler
+                        </button>
+                      )}
                       {tel && (
                         <a href={tel}
                           className="flex min-h-11 flex-1 items-center justify-center gap-1.5 py-2.5 text-[13px] font-medium text-primary active:bg-accent"

@@ -106,7 +106,7 @@ describe('WIR225 — DevisSection (% de variation des variantes)', () => {
     const user = userEvent.setup()
     render(withStore(
       <DevisSection {...devisProps} canManageSensitive={false} />,
-      { role_nom: 'Commercial responsable', role: 'responsable', permissions: ['parametres_modifier'] },
+      { role_nom: 'Commercial responsable', role: 'responsable', permissions: ['ventes_voir', 'prix_vente_voir', 'parametres_modifier'] },
     ))
     await screen.findByDisplayValue('20')
     await user.clear(champ())
