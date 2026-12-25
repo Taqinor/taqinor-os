@@ -13,6 +13,9 @@ from rest_framework.test import APIClient
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations import partage_rapport, public_views, whatsapp_client
+from apps.installations.droits_intervention import (
+    MESSAGE_COMPTE_RENDU_AU_BUREAU, MESSAGE_RESERVE_AU_BUREAU, message_du_refus,
+)
 from apps.installations.models import Installation, Intervention
 from apps.roles.models import Role
 from core.conflit_etat import ConflitEtat
@@ -59,6 +62,19 @@ class RapportPartageableTests(SimpleTestCase):
                 whatsapp_client.corps_lien_rapport(interv, mock.Mock())
             self.assertEqual(str(refus.exception.detail), motif)
             interv.ensure_lien_rapport_token.assert_not_called()
+
+
+class PhraseDuRefusTests(SimpleTestCase):
+    """P48-04 — le refus parle de ce qui a été envoyé."""
+
+    def test_phrase_selon_les_champs(self):
+        for champs in ({'compte_rendu'}, {'compte_rendu', 'statut'}):
+            self.assertEqual(message_du_refus(champs), MESSAGE_COMPTE_RENDU_AU_BUREAU)
+        for champs in ((), {'statut'}, {'date_prevue', 'statut'}):
+            self.assertEqual(message_du_refus(champs), MESSAGE_RESERVE_AU_BUREAU)
+        mixte = message_du_refus({'compte_rendu', 'date_prevue'})
+        self.assertIn(MESSAGE_COMPTE_RENDU_AU_BUREAU, mixte)
+        self.assertIn(MESSAGE_RESERVE_AU_BUREAU, mixte)
 
 
 class _Socle(TestCase):
@@ -118,3 +134,22 @@ class LienDuRapportTests(_Socle):
         self.assertEqual(r.status_code, 200, r.data)
         self.iv.refresh_from_db()
         self.assertFalse(self.iv.lien_rapport_token)
+
+
+class CompteRenduAuBureauTests(_Socle):
+    def test_le_technicien_lit_la_phrase_du_compte_rendu(self):
+        """P48-04 — mutant : la phrase générale ⇒ échec. Droits inchangés."""
+        r = self._api('Technicien').patch(
+            self.url, {'compte_rendu': 'Pose finie.'}, format='json')
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertEqual((r.data['detail'], r.data['code']),
+                         (MESSAGE_COMPTE_RENDU_AU_BUREAU, 'droit_manquant'))
+        r = self._api('Technicien').patch(
+            self.url, {'date_prevue': '2027-01-05'}, format='json')
+        self.assertEqual((r.status_code, r.data['detail']), (403, MESSAGE_RESERVE_AU_BUREAU))
+        r = self._api('Technicien').post(
+            f'{self.url}noter/', {'body': 'Pose finie.'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        r = self._api('Responsable').patch(
+            self.url, {'compte_rendu': 'Pose finie.'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)

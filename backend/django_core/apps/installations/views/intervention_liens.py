@@ -11,7 +11,7 @@ from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 
 from ..droits_intervention import (
-    MESSAGE_RESERVE_AU_BUREAU, droits_intervention, refus_de_role,
+    droits_intervention, message_du_refus, refus_de_role,
 )
 from ..partage_rapport import rapport_partageable
 from ..permissions import peut_modifier_la_fiche
@@ -76,16 +76,22 @@ class InterventionReserveeAuBureauMixin(RequeteLisibleMixin):
         return (set(corps.keys()) != {'statut'}
                 or corps.get('statut') not in STATUTS_DU_TERRAIN)
 
+    def _refuser_au_terrain(self, request):
+        # P48-04 — un PATCH est refusé avec la phrase des champs envoyés.
+        ecriture = getattr(self, 'action', None) in ('update', 'partial_update')
+        corps = request.data if ecriture and hasattr(request.data, 'keys') else {}
+        self.permission_denied(request, message=refus_de_role(message_du_refus(corps)))
+
     def check_permissions(self, request):
         refuse = (not peut_modifier_la_fiche(request.user)
                   and self._geste_du_bureau(request))
         # À la création, la grille des rôles parle d'abord : son refus nomme
         # le droit manquant (``technicien_assign``, ASEC50).
         if refuse and getattr(self, 'action', None) != 'create':
-            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
+            self._refuser_au_terrain(request)
         super().check_permissions(request)
         if refuse:
-            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
+            self._refuser_au_terrain(request)
 
 
 class CreationAtomiqueMixin:
