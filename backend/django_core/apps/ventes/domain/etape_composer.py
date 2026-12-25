@@ -15,6 +15,7 @@ octet-identiques, prouvé par ``tests/golden/split_dm_comp.json``.
 
 NOM DU LOGGER FIGÉ sur ``apps.ventes.services`` : des tests capturent ce nom.
 """
+import copy
 import dataclasses
 from dataclasses import dataclass
 from decimal import Decimal
@@ -165,11 +166,14 @@ class ReglagesComposition:
 
 
 def reglages_de_composition(company, gamme_nom_devis=None):
-    """Les réglages que :func:`composer` lit — la MÊME lecture, factorisée."""
-    return ReglagesComposition(
-        catalogue=catalogue_de_la_societe(company),
-        marques=carte_marques_composition(company, gamme_nom_devis),
-        ordre_lignes=ordre_lignes_societe(company))
+    """Les réglages que :func:`composer` lit — la MÊME lecture, factorisée.
+
+    Lot 69 — lue une fois par gamme dans le carnet d'un calcul de conception."""
+    return une_fois(('reglages_de_composition', getattr(company, 'pk', None), repr(gamme_nom_devis)),
+                    lambda: ReglagesComposition(
+                        catalogue=catalogue_de_la_societe(company),
+                        marques=carte_marques_composition(company, gamme_nom_devis),
+                        ordre_lignes=ordre_lignes_societe(company)))
 
 
 def composer(intention):
@@ -459,7 +463,34 @@ def composer_sonde(contexte, nb_panneaux, *, avec_batterie, cible_kwh=None,
                    module_kwh=None, avertissements=None):
     """QJR605 — LA composition d'une taille sondée : l'intention du devis
     (``contexte``) à ``nb_panneaux``, mono-option, déléguée à :func:`composer`.
+
+    Lot 69 — dans le carnet d'un calcul de conception (``memo_calcul``), la même taille
+    au même contexte n'est composée qu'une fois : les balayages d'une conception (la
+    taille, puis le tableau du devis) sondaient les mêmes tailles. Une copie est rendue,
+    les avertissements sont redits. Un journal déjà entamé se compose à neuf : la
+    composition y lit ce qui est déjà dit.
     """
+    arguments = dict(avec_batterie=avec_batterie, cible_kwh=cible_kwh, module_kwh=module_kwh)
+    if not carnet_ouvert() or avertissements or contexte.reglages is None:
+        return _composer_sonde(contexte, nb_panneaux, avertissements=avertissements, **arguments)
+
+    def composee():
+        dits = []
+        # ``contexte`` est gardé avec le résultat : ses identités ``id()`` restent uniques.
+        return _composer_sonde(contexte, nb_panneaux, avertissements=dits, **arguments), tuple(dits), contexte
+
+    lignes, dits, _contexte = une_fois((
+        'composer_sonde', getattr(contexte.company, 'pk', None), id(contexte.reglages), repr(nb_panneaux),
+        *(repr(valeur) for valeur in arguments.values()),
+        *(repr(getattr(contexte, champ.name)) for champ in dataclasses.fields(contexte)
+          if champ.name not in ('company', 'reglages'))), composee)
+    if avertissements is not None:
+        avertissements.extend(dits)
+    return copy.copy(lignes)
+
+
+def _composer_sonde(contexte, nb_panneaux, *, avec_batterie, cible_kwh, module_kwh, avertissements):
+    """Le corps de :func:`composer_sonde`."""
     watt = float(contexte.panel_watt or _AUTO_PANEL_WATT)
     nb = int(nb_panneaux or 0)
     return composer(IntentionComposition(
@@ -827,6 +858,7 @@ from apps.ventes.domain.composition import (  # noqa: E402 — fin de module (an
     composition_deux_optimiseurs,
     composition_residentielle,
 )
+from apps.ventes.domain.memo_calcul import carnet_ouvert, une_fois  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.taille import _AUTO_PANEL_WATT  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.transport import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     appliquer_bareme_transport,
