@@ -862,8 +862,11 @@ describe('R74-D2 — grille calculée et vide ≠ grille pas encore calculée', 
     const doc = libreSurGrilleVide(true, { panelWatt: 500 });
     expect(doc.zones[0].geometry?.count).toBe(3);
     expect(doc.zones[0].geometry?.mode).toBe('free');
-    expect(doc.zones[0].geometry?.kwc).toBeCloseTo(2.16, 9);
-    expect(doc.result?.kwc).toBeCloseTo(2.16, 9);
+    // Le pan est enregistré à 4,29 kWc pour 6 panneaux : ses panneaux font 715 W, et il les garde.
+    expect(doc.zones[0].geometry?.kwc).toBeCloseTo(2.145, 9);
+    expect(doc.result?.kwc).toBeCloseTo(2.145, 9);
+    // Sans pose enregistrée : le module par défaut (720 W), toujours pas les 500 W du devis.
+    expect(libreSurGrilleVide(false, { panelWatt: 500 }).zones[0].geometry?.kwc).toBeCloseTo(2.16, 9);
   });
 
   // Critique A-3 (lot 22) — deux modules sur le site : le watt MAJORITAIRE (ou celui du devis) n'est pas celui du pan.

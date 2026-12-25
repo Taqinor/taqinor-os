@@ -5,7 +5,7 @@ import { annualSavingsMad, degradationFactor, ANNUAL_DEGRADATION, LIFETIME_YEARS
 import { type CardData, type ChiffrageAtelier } from './types';
 import { type Ctx } from './context';
 import { memeTaille, phraseTailles, tailleDifferente } from './tailleConception'; // T4-X9 — LE prédicat de taille
-import { catalogueAvecModulesDuDocument, estRefus, lireModulesDisponibles, moduleIdDuPan, resoudreModuleDuPan } from './moduleSelect'; // T4-X8-012 (une cible)
+import { estRefus, panneauDuPan } from './moduleSelect'; // T4-X8-012 (une cible)
 
 /** ACAL2022 — ce que l'atelier ERP dit à la place d'un chiffre qu'il ne calcule plus : la production et l'économie sont celles de
  *  la conception SERVIE ; pendant le dessin (kWc posé ≠ kWc servi) il ne montre que panneaux et kWc posés. */
@@ -155,8 +155,8 @@ export function cibleDeLAtelier(ctx: { opts?: { chiffrage?: unknown; hydrate?: {
 
 /** La puissance (Wc) du module posé sur le pan actif — le même résolveur que la pastille du panneau de pose (`layoutEditor`) ;
  *  `null` quand le module désigné est refusé. Sert à compter LA cible dans ce module. */
-export function wattDuPanActif(ctx: { opts?: { modulesDisponibles?: unknown } | null; modulesDuDocument?: Array<Record<string, unknown>>; activeArea?: () => { moduleId?: string | null } | undefined }): number | null {
-  const m = resoudreModuleDuPan(catalogueAvecModulesDuDocument(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument).catalogue, moduleIdDuPan(ctx.activeArea?.(), ctx.modulesDuDocument, ctx.documentRelu?.panelWatt));
+export function wattDuPanActif(ctx: { opts?: { modulesDisponibles?: unknown } | null; modulesDuDocument?: Array<Record<string, unknown>>; documentRelu?: { panelWatt?: unknown } | null; activeArea?: () => Parameters<typeof panneauDuPan>[1] }): number | null {
+  const m = panneauDuPan(ctx, ctx.activeArea?.());
   return estRefus(m) ? null : m.pmaxWc;
 }
 

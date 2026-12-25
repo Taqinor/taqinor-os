@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-li
 import { documentContrat, exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { initState } from './draftCore'
 import IdentityRail from './IdentityRail'
+import { chipsAComplete } from './missingFields'
 import CinClientLie from './CinClientLie'
 import crmApi from '../../../api/crmApi'
 import calepinageApi from '../../../api/calepinageApi'
@@ -345,6 +346,25 @@ describe('LW14 — IdentityRail identité + actions', () => {
     expect(screen.queryByText(/Toit/)).toBeNull()
     expect(screen.queryByText(/Facture/)).toBeNull()
     expect(screen.getByText(/Prêt à deviser/)).toBeInTheDocument()
+  })
+
+  // R11-30 — la carte Conception refuse tant que le relevé du point d'eau manque : la fiche dit la même chose.
+  it('R11-30 — relevé du point d\'eau requis : ni « Prêt à deviser » ni « Devis auto » actif, raison et puce', () => {
+    const etat = makeState({ type_installation: 'agricole', devis_auto: {
+      pret: true, manquants: [], manquants_detail: [], requis: [],
+      visite_point_eau_avant_devis: { requise: true, motifs: ["niveau d'eau du forage inconnu"],
+        motifs_detail: [{ champ: 'niveau_statique_m', libelle: "niveau d'eau du forage (visite)" }] },
+    } })
+    render(<IdentityRail state={etat} onAction={onAction} users={[]} />)
+    expect(screen.queryByText(/Prêt à deviser/)).toBeNull()
+    expect(screen.getByText(/Devis non prêt/)).toBeInTheDocument()
+    const bouton = screen.getByRole('button', { name: /Devis automatique/ })
+    expect(bouton).toBeDisabled()
+    expect(bouton.title).toBe("Relevé du point d'eau à faire avant le devis : niveau d'eau du forage inconnu")
+    expect(chipsAComplete(etat)).toContainEqual({
+      id: 'devis:niveau_statique_m', label: "niveau d'eau du forage (visite)",
+      section: 'pompage', field: 'lf-niveau-statique',
+    })
   })
 
   it('ACAL1269 — lead résidentiel : les deux badges restent', () => {

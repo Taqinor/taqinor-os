@@ -23,6 +23,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
 from apps.ventes.conception.champs import CHAMPS_ENTREES
+from apps.ventes.conception.ville_sans_lead import completer_la_ville, villes_du_moteur
 from apps.ventes.domain.composition_imposee import CHAMPS_IMPOSES
 from authentication.permissions import HasPermissionOrLegacy, IsAnyRole
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
@@ -42,6 +43,7 @@ _APERCU_RESSERRE = {EXTENSION_CORPS_RESSERRE: {
     'properties': {
         'lead': {'maximum': _ID_MAX},
         'calepinage': {'maximum': _ID_MAX},
+        'client': {'maximum': _ID_MAX},
         'imposes': {'type': 'object', 'additionalProperties': False,
                     'properties': {champ: {} for champ in CHAMPS_IMPOSES}},
         'entrees': {'type': 'object', 'additionalProperties': False,
@@ -99,6 +101,8 @@ def conception_du_lead(request, lead_id):
             required=False, allow_null=True, help_text='Porteur sans lead (scopé société).'),
         'entrees': serializers.DictField(
             required=False, help_text='{colonne du lead : valeur tapée}, colonnes de CHAMPS_ENTREES du marché.'),
+        'client': serializers.IntegerField(
+            required=False, allow_null=True, help_text='Devis sans lead : sa ville sert de lieu (scopé société).'),
         'imposes': serializers.DictField(
             required=False, help_text='Champs imposés de POST devis/auto/ (composition_imposee.CHAMPS_IMPOSES).'),
     }),
@@ -131,6 +135,11 @@ def apercu_conception(request):
     if inconnus:
         return Response({'detail': 'Champ imposé inconnu : %s.' % ', '.join(inconnus), 'champ': inconnus[0]},
                         status=400)
+    sans_porteur = lead is None and calepinage is None
+    if sans_porteur:  # R11-20 — la ville du client choisi, borné à la société de l'appelant
+        entrees, trouve = completer_la_ville(company, _entier(corps.get('client')) or None, entrees)
+        if not trouve:
+            return Response({'detail': 'Client introuvable.', 'champ': 'client'}, status=404)
     try:
         sortie, refus = apercu(lead, company, calepinage=calepinage, saisies=entrees, imposes=imposes,
                                investissement=corps.get('investissement'))  # E7d (M1)
@@ -140,6 +149,8 @@ def apercu_conception(request):
         return Response({'detail': exc.message, 'champ': exc.field or 'calepinage'}, status=409)
     if refus is not None:
         return Response({'detail': refus['message'], 'code': refus['code'], 'champ': refus['champ']}, status=409)
+    if sans_porteur and (sortie.get('refus') or {}).get('champ') == 'ville':  # R11-20 — la liste du champ « Ville »
+        sortie['refus'] = dict(sortie['refus'], villes=villes_du_moteur())
     return Response(sortie)
 
 
