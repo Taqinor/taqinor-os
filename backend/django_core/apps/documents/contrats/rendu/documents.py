@@ -210,8 +210,7 @@ def pv_livraison(contenu):
         contenu.get('reference'), langue)
     corps += c.cartes(
         c.carte(libelle('livre_le', langue),
-                c.esc(c.date_longue(date_livree, langue)
-                      or libelle('date_a_porter', langue)),
+                c.esc(c.date_ou_mention(date_livree, contenu)),
                 c.esc(chantier.get('adresse') or '')),
         c.carte(libelle('etape_suivante', langue),
                 c.esc(livraison.get('suite') or libelle('la_pose', langue)),
@@ -270,9 +269,8 @@ def pv_reception(contenu):
     corps += c.cartes(
         c.carte(libelle('votre_installation', langue), valeur_sys, detail_sys),
         c.carte(libelle('mise_en_service', langue),
-                c.esc(c.date_longue(reception.get('date_mise_en_service'),
-                                    langue)
-                      or libelle('date_a_porter', langue)),
+                c.esc(c.date_ou_mention(
+                    reception.get('date_mise_en_service'), contenu)),
                 c.esc(chantier.get('adresse') or '')),
     )
     corps += c.h2(libelle('verifie_ensemble', langue))

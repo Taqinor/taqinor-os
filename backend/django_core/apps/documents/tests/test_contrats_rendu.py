@@ -370,6 +370,49 @@ class RenduHtmlTests(unittest.TestCase):
         self.assertIn(date_longue('2026-12-04'), carte)
         self.assertNotIn(libelle('date_a_porter'), carte)
 
+    def test_acte_signe_en_ligne_sans_ligne_a_remplir(self):
+        """ACTR66 — signé à l'écran (image présente), un acte n'imprime plus
+        de ligne à remplir au stylo : ni CIN, ni « Représentée par », ni
+        « Date à porter ». Non signé, ou signé sur papier (image nulle), les
+        lignes restent ; l'ICE à remplir reste dans tous les cas."""
+        from apps.documents.contrats.rendu.libelles import libelle
+        dates = {'pv_livraison': ('livraison', 'date'),
+                 'pv_reception': ('reception', 'date_mise_en_service')}
+        # Sans ``signe_le`` : sinon « Livré le » porte le jour de la signature
+        # (ACHT1448, test ci-dessus) et la mention ne sort jamais.
+        papier = {'image': None, 'nom': 'Youssef EL EXEMPLE', 'preuve': ''}
+        for type_acte, langue, entreprise in itertools.product(
+                ('contrat_installation', *dates), ('fr', 'ar'),
+                (False, True)):
+            contenu = (self._societe(type_acte, ice='', representant='')
+                       if entreprise else exemple(type_acte))
+            contenu['client']['cin'] = ''
+            contenu['langue'] = langue
+            if type_acte in dates:
+                bloc, champ = dates[type_acte]
+                contenu[bloc][champ] = None
+            manque = libelle('representee_par_a_remplir' if entreprise
+                             else 'cin_a_remplir', langue)
+            for cas, signature in (('non signé', None), ('papier', papier),
+                                   ('en ligne', dict(papier, image=SIG))):
+                with self.subTest(type_acte, langue=langue, cas=cas,
+                                  entreprise=entreprise):
+                    contenu['signatures']['client'] = signature
+                    texte = texte_html(html_de(contenu))
+                    en_ligne = cas == 'en ligne'
+                    self.assertEqual(manque in texte, not en_ligne)
+                    self.assertEqual(
+                        libelle('ice_a_remplir', langue) in texte, entreprise)
+                    if en_ligne and not entreprise:
+                        self.assertNotIn('……', texte)
+                    if type_acte in dates:
+                        self.assertEqual(
+                            libelle('date_a_porter', langue) in texte,
+                            not en_ligne)
+                        self.assertEqual(
+                            libelle('non_renseignee', langue) in texte,
+                            en_ligne)
+
 
 @tag('pdf')
 class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):

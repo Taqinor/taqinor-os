@@ -441,11 +441,29 @@ def partie_societe(societe, role=None, langue='fr'):
             f'</div></div>')
 
 
-def _cin(client, langue):
-    """« CIN BK000000 », ou la ligne à remplir au stylo (texte brut)."""
+def signe_electroniquement(contenu):
+    """Le client a signé à l'écran (lien ou sur place) : sa signature porte
+    son image. Plus personne ne prendra le stylo : aucune ligne à remplir.
+    Signé sur papier (image nulle) : les lignes restent, on y a écrit."""
+    client = (contenu.get('signatures') or {}).get('client') or {}
+    return bool(client.get('image'))
+
+
+def date_ou_mention(valeur, contenu):
+    """La date en toutes lettres ; sans date, « Date à porter », ou « Non
+    renseignée » une fois l'acte signé électroniquement (texte brut)."""
+    langue = langue_de(contenu)
+    return date_longue(valeur, langue) or libelle(
+        'non_renseignee' if signe_electroniquement(contenu)
+        else 'date_a_porter', langue)
+
+
+def _cin(client, langue, signe=False):
+    """« CIN BK000000 », ou la ligne à remplir au stylo (texte brut) ; rien
+    si l'acte est ``signe`` électroniquement."""
     if client.get('cin'):
         return f'{libelle("id_cin", langue)}{INSECABLE}{client["cin"]}'
-    return libelle('cin_a_remplir', langue)
+    return '' if signe else libelle('cin_a_remplir', langue)
 
 
 def _ice(client, langue):
@@ -455,16 +473,17 @@ def _ice(client, langue):
     return libelle('ice_a_remplir', langue)
 
 
-def _represente(client, langue):
+def _represente(client, langue, signe=False):
     """Qui signe pour la société cliente (« nom, qualité »), ou la ligne à
-    remplir au stylo. Seul endroit d'un acte où une personne est nommée pour
-    un client société : le cadre de signature (fondateur, 24/11/2026)."""
+    remplir au stylo (rien si l'acte est ``signe`` électroniquement). Seul
+    endroit d'un acte où une personne est nommée pour un client société : le
+    cadre de signature (fondateur, 24/11/2026)."""
     if client.get('representant'):
         return libelle('representee_par', langue, nom=client['representant'])
-    return libelle('representee_par_a_remplir', langue)
+    return '' if signe else libelle('representee_par_a_remplir', langue)
 
 
-def partie_client(client, role=None, langue='fr'):
+def partie_client(client, role=None, langue='fr', signe=False):
     role = role or libelle('le_client', langue)
     entreprise = client.get('type') == 'entreprise'
     if entreprise:
@@ -477,7 +496,7 @@ def partie_client(client, role=None, langue='fr'):
             (f'{libelle("id_if", langue)}{INSECABLE}{client["if_fiscal"]}'
              if client.get('if_fiscal') else '')) if x)
     else:
-        ident = _cin(client, langue)
+        ident = _cin(client, langue, signe)
     contact = ' · '.join(x for x in (client.get('telephone'),
                                      client.get('email')) if x)
     ci_apres = 'ci_apres_client_societe' if entreprise else 'ci_apres_client'
@@ -491,7 +510,8 @@ def partie_client(client, role=None, langue='fr'):
 def parties(contenu):
     langue = langue_de(contenu)
     societe = partie_societe(contenu.get('societe') or {}, langue=langue)
-    client = partie_client(contenu.get('client') or {}, langue=langue)
+    client = partie_client(contenu.get('client') or {}, langue=langue,
+                           signe=signe_electroniquement(contenu))
     return f'<div class="parties">{societe}{client}</div>'
 
 
@@ -725,8 +745,9 @@ def signatures(contenu, *, mention_client, client_signe=True,
         # sociale et son ICE — sur chacun des actes — puis la personne qui
         # signe pour elle, nommée ici et nulle part ailleurs.
         entreprise = client.get('type') == 'entreprise'
-        ident = ((_ice(client, langue), _represente(client, langue))
-                 if entreprise else _cin(client, langue))
+        signe = signe_electroniquement(contenu)
+        ident = ((_ice(client, langue), _represente(client, langue, signe))
+                 if entreprise else _cin(client, langue, signe))
         # Avant la signature, le cadre dit ce que vaut la signature et
         # comment elle se donne (en ligne ou sur place) : plus aucune mention
         # à écrire à la main.
