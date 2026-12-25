@@ -8,7 +8,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
-import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 /* ACHT1200 — la fiche v2 se rend DANS le dialogue gardé, au-dessus de « Tout le
    détail » : les 7 onglets restent rendus (mutant « fiche à la place des
@@ -451,6 +451,18 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     ouvrir({ servi: { ...detail, prochaine_action: { cle: 'terminer_pose', libelle: 'Terminer la pose', detail: null, geste: null } } })
     expect(await screen.findByText('À faire sur place, par l’équipe de pose.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
+  })
+
+  it('conflit d’équipe du jour : la fiche dit la phrase d’Aujourd’hui en tête et sous « Régler le conflit au planning »', async () => {
+    const { detail: phrase } = documentContrat('installations', 'chantiers_aujourdhui').exemple_ligne_conflit
+    ouvrir({ servi: { ...detail, retard: null, etat_fiche: { niveau: 'a_regler', libelle: phrase.replace(/\.$/, '') },
+      prochaine_action: { cle: 'regler_conflit', libelle: 'Régler le conflit au planning', detail: phrase, geste: 'ouvrir_planning' } } })
+    await screen.findByTestId('bloc-fil')
+    const etat = document.querySelector('.ch-bandeau .cte-etat')
+    expect(etat.textContent).toBe(`à régler : ${phrase.replace(/\.$/, '')}`)
+    expect(etat).toHaveClass('cte-etat--a_regler')
+    expect(screen.getByText('Régler le conflit au planning')).toBeInTheDocument()
+    expect(screen.getByText(phrase)).toBeInTheDocument()
   })
 
   it('un geste SERVI a toujours son bouton, même quand la fiche ne se modifie pas', async () => {
