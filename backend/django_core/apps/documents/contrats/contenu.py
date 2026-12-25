@@ -26,6 +26,7 @@ from django.utils import timezone
 from . import ecarts_vente as E
 from . import etapes_paiement as EP
 from . import faits_chantier as F
+from . import identite_client as IC
 from . import modele_livraison as ML
 from . import piece_vente as PV
 from . import types as T
@@ -363,6 +364,7 @@ def tranches_convenues(tranches_plan, prix):
             'montant': montant, 'cible': cumul,
             'pourcentage': _q(montant / prix * 100) if prix > 0 else ZERO,
             'couverte': t.get('statut') in ('brouillon', 'emise'),
+            'payeur': t.get('payeur'),
         })
     return sortie
 
@@ -496,8 +498,11 @@ def situation(type_acte, variante, vente):
         else:
             etats.append({'statut': 'exigible' if horizon is not None and i <= horizon else 'a_venir',
                           'regle_le': None, 'reste': restes[i]})
-    cible = EP.cible_due(tranches[horizon]) if tranches else prix
+    cible = prix if not tranches else (
+        ZERO if horizon is None else EP.cible_due(tranches[horizon]))
     exigible = du_a_l_etape({**vente, 'paye': effectif}, cible, reste)
+    if type_acte == T.RECEPTION:
+        exigible = EP.part_reclamee(etats, tranches, exigible)
     # Ce qui restera après cette étape : le reste moins l'exigible (encadré
     # « reste à régler » = exigible + restera, toujours).
     restera = max(ZERO, reste - exigible)
@@ -815,6 +820,8 @@ def _garanties_vente(lecture, langue):
             autre = loc[i] if i < len(loc) else {}
             designation = autre.get('designation') or designation
             detail = _DETAILS_AR.get(cle, '')
+            if autre.get('detail') and detail:
+                detail = f'{detail.rstrip(".")} ({autre["detail"]}).'
         mois = _duree_en_mois(g.get('duree'))
         sortie.append({
             'cle': cle, 'designation': designation, 'duree_mois': mois,
@@ -1216,6 +1223,8 @@ def _contexte(contenu, vente, langue, refs, lecture=None):
             paiement.get('exigible_maintenant'), langue)
         ctx['exigible_lettres'] = _lettres(
             paiement.get('exigible_maintenant'), langue)
+        ctx.update((k, _montant(v, langue)) for k, v in
+                   EP.restes_de_reception(contenu, vente['tranches']).items())
         i = index_livraison(vente['tranches'])
         if echeancier:
             ctx['libelle_tranche_livraison'] = echeancier[i]['libelle']
@@ -1347,11 +1356,17 @@ def _finaliser(contenu):
         _completer_cles_garanties(contenu['garanties'])
         depart = ((contenu.get('reception') or {}).get('date')
                   if contenu['type'] == T.CLOTURE else None)
+        for g in contenu['garanties']:
+            if (g.get('duree_mois') or 0) > 0:
+                # Une seule durée par ligne : celle qui donne la date de fin.
+                g['duree_libelle'] = ''
         _dater_garanties(contenu['garanties'], depart)
     if 'delais' in contenu:
         contenu['delais'].pop('_resume', None)
         contenu['delais'].pop('_detail', None)
     contenu.pop('_garanties_du_contrat', None)
+    contenu['options'] = {k: v for k, v in contenu['options'].items()
+                          if not k.startswith('_')}
     return contenu
 
 
@@ -1833,6 +1848,7 @@ def avertissements(acte, contenu=None, lecture=None):
     if not (acte.chantier.client_id):
         sortie.append("Ce chantier n'a pas de client : l'identité du Client "
                       "est à préciser.")
+    sortie += IC.avertissements(acte.chantier.client)
     figes = montants_figes(acte, lecture)
     if figes:
         sortie.append(message_montants_figes(figes))
