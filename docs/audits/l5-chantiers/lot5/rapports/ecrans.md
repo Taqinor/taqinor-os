@@ -130,3 +130,12 @@ Rien n'est changé tant que Reda n'a pas dit laquelle des deux réponses vaut ; 
 | APOD41 | bb498e359e | L'avoir de correction se calcule depuis la version acceptée, par taux de TVA | 2 écrits non joués | 65 lignes au lieu de 45 |
 | APOD60 | f1eed85e40 | La vente facturée au-delà du prix convenu nomme la facture à corriger | 1 écrit non joué | une lecture de plus par devis surfacturé dans les listes |
 | Contrat à l'ancien prix | db418754f0 | Un acte émis redevient brouillon et son lien client ne vaut plus ; un acte signé ne bouge pas | 7 joués sans base | un matériel changé SANS changement de prix laisse l'acte émis signable avec l'ancien matériel |
+
+### Client opposé au contact, visite déjà prévue
+
+| Tâche | Commit | Ce qui change | Tests | Reste |
+|---|---|---|---|---|
+| ACHT1969 (D-CHL5-61) | 7dfd1fae74, 12a27c98ef | Côté CRM, WhatsApp disparaît pour un client opposé et l'écran dit pourquoi ; « Appeler » reste | 428 d'écran joués, 1 écrit non joué | l'écran Visites, « Mes activités » et la liste des factures de Ventes ne sont pas couverts ; la fiche client coupe aussi l'appel (plus strict) |
+| D-CHL5-74 | abbda44c43 | Poser une visite alors qu'une autre est à venir avertit d'abord, puis remplace après confirmation | 6 sans base et 40 d'écran joués, 4 écrits non joués | le manuel de l'assistant ne dit pas encore la confirmation ; l'outil de rejeu `crm/parcours_suivi_outils.py` peut recevoir ce refus |
+
+Schéma OpenAPI à régénérer : `replanifier`, refus 409, `lead_ne_plus_contacter`.
