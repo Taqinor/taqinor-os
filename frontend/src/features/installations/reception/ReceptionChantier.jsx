@@ -270,6 +270,8 @@ export default function ReceptionChantier() {
   const peutRetirer = reception.peut_retirer_reserve === true
   // P410-04 — « Lever » absent quand le serveur dit qu'il le refusera à ce compte.
   const peutLever = reception.peut_lever_reserve !== false
+  // P411-02 — ni champ ni « Ajouter » quand le serveur dit qu'il refusera l'ajout à ce compte.
+  const peutAjouter = reception.peut_ajouter_reserve !== false
   const reservesInconnues = d.reservesRefusees === true
   // Qui remplit les cases du chantier joint une photo (`peut_remplir` servi par la fiche).
   const peutPhoto = inst.peut_remplir === true && !annule
@@ -580,6 +582,7 @@ export default function ReceptionChantier() {
               dit qu'une note dictée ne se joint pas à une réserve posée sur le chantier. */}
           <input ref={champPhoto} type="file" accept="image/*" capture="environment" hidden
             aria-label="Photo de la réserve" onChange={photoChoisie} />
+          {peutAjouter ? (
           <form className="ch-reception__ajout" noValidate onSubmit={(e) => {
             e.preventDefault()
             const description = texte.trim()
@@ -614,6 +617,7 @@ export default function ReceptionChantier() {
             ) : null}
             <button type="submit" className="ch-reception__bouton" disabled={occupe || !texte.trim()}>Ajouter</button>
           </form>
+          ) : null}
           {refusDe('reserves')}
           <div className="ch-reception__pied">
             <span role="status">{versRemise ? 'Aucune autre réserve : la suite, ce sont les documents remis, puis la signature.' : "Rien d'autre à noter ? Passez aux documents remis."}</span>
