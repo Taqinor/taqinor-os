@@ -295,6 +295,7 @@ def _chemin_compte_rendu(jeton):
 def _documents(installation, request):
     """Seulement les comptes rendus dont le lien public EXISTE déjà et est
     servi aujourd'hui (même règle que la page publique du compte rendu)."""
+    from .jours_reels import jour_du_compte_rendu
     from .public_views import _rapport_publiable
     docs = []
     interventions = (Intervention.objects
@@ -305,7 +306,7 @@ def _documents(installation, request):
         if _rapport_publiable(interv):
             docs.append({
                 'libelle': "Compte rendu d'intervention",
-                'date': _iso(interv.date_realisee),
+                'date': jour_du_compte_rendu(interv),
                 # PC3-03 — chemin RELATIF : la page du client l'ouvre sur sa
                 # propre origine (l'écran), jamais sur l'hôte du serveur.
                 'url': _chemin_compte_rendu(interv.lien_rapport_token),

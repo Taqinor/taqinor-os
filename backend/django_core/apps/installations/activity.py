@@ -17,6 +17,8 @@ TRACKED_FIELDS = {
     'puissance_installee_kwc': 'Puissance installée (kWc)',
     'raccordement': 'Raccordement',
     'type_installation': "Type d'installation",
+    'date_signature': 'Date de signature',
+    'date_materiel_commande': 'Date de commande du matériel',
     'date_pose_prevue': 'Date de pose prévue',
     'date_pose_reelle': 'Date de pose réelle',
     'date_mise_en_service': 'Date de mise en service',

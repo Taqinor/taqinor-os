@@ -121,6 +121,26 @@ class TestLienRapportToken(TestCase):
         interv2.refresh_from_db()
         self.assertTrue(interv2.lien_rapport_token)
 
+    def test_date_realisee_jamais_le_jour_du_clic(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.installations.models import InterventionActivity
+        jour = timezone.localdate()
+        Intervention.objects.filter(pk=self.interv.pk).update(date_realisee=jour)
+        token = self.interv.ensure_lien_rapport_token()
+        url = f'{PUBLIC_BASE}/intervention-rapport/{token}/'
+        InterventionActivity.objects.create(  # le clic « Validée » d'aujourd'hui
+            company=self.company, intervention=self.interv, field='statut',
+            kind=InterventionActivity.Kind.MODIFICATION,
+            new_value=str(Intervention.Statut.VALIDEE.label))
+        self.assertIsNone(APIClient().get(url).data['date_realisee'])
+        arrivee = timezone.now() - timedelta(days=8)
+        Intervention.objects.filter(pk=self.interv.pk).update(arrivee_site_le=arrivee)
+        self.assertEqual(APIClient().get(url).data['date_realisee'],
+                         timezone.localtime(arrivee).date().isoformat())
+
     def test_public_page_no_login(self):
         token = self.interv.ensure_lien_rapport_token()
         pub = APIClient()
