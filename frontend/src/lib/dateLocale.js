@@ -37,6 +37,12 @@ export function todayLocalIso(maintenant, timeZone = maintenant ? FUSEAU_MAROC :
   return `${get('year')}-${get('month')}-${get('day')}`
 }
 
+/** Le jour du Maroc en date de calendrier (midi au poste), pour les calculs de semaine et de mois : jamais le jour du poste. */
+export function dateDuJourMaroc() {
+  const [an, mois, jour] = todayLocalIso().split('-').map(Number)
+  return new Date(an, mois - 1, jour, 12)
+}
+
 /**
  * R42-7 / ACAL1233 - « JJ/MM/AAAA à HH:MM » d'un instant, dans le fuseau de la SOCIETE (jamais celui du poste) :
  * le meme instant UTC donne le meme texte a Casablanca, a Tokyo ou a New York. '' pour un instant illisible.

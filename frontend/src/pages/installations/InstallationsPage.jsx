@@ -31,6 +31,7 @@ import KanbanView, { VueParEtape, estSituee } from './views/KanbanView'
 import InstallationsSkeleton from './views/InstallationsSkeleton'
 import { useConfirmDialog } from '../../ui/confirm'
 import { toastWithUndo } from '../../lib/toast'
+import { dateDuJourMaroc, todayLocalIso } from '../../lib/dateLocale'
 import { MESSAGE_ECRITURE_EXPIREE, estEcritureExpiree } from '../../lib/apiError'
 import { estRefusFranchissable } from '../../lib/passeOutre'
 import InstallationDetail from './InstallationDetail'
@@ -190,7 +191,7 @@ const EFFETS_STATUT = { // AERR28 — statuts à effets durables (confirmation n
 
 function CalendarView({ items, onOpen, onReschedule }) {
   const [monthStart, setMonthStart] = useState(() => {
-    const now = new Date()
+    const now = dateDuJourMaroc()
     return new Date(now.getFullYear(), now.getMonth(), 1)
   })
   const [expandedDays, setExpandedDays] = useState({})
@@ -210,7 +211,7 @@ function CalendarView({ items, onOpen, onReschedule }) {
   }
 
   const goToday = () => {
-    const now = new Date()
+    const now = dateDuJourMaroc()
     setMonthStart(new Date(now.getFullYear(), now.getMonth(), 1))
   }
   const goMonth = (delta) =>
@@ -250,8 +251,7 @@ function CalendarView({ items, onOpen, onReschedule }) {
     return out
   }, [monthStart])
 
-  const now = new Date()
-  const todayKey = localKey(now.getFullYear(), now.getMonth() + 1, now.getDate())
+  const todayKey = todayLocalIso()
 
   // Aucune pose planifiée pour le mois affiché (aucune cellule du mois ne porte
   // de chantier) → indice FR explicite plutôt qu'un calendrier vide silencieux.

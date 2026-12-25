@@ -10,6 +10,7 @@ import {
 } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { formatDate } from '../../lib/format'
+import { todayLocalIso } from '../../lib/dateLocale'
 // VX186 — `MapView` (leaflet) en `lazy` : `escapeHtml` (fonction pure) reste
 // importée normalement pour construire les popups.
 import { escapeHtml } from '../../components/MapView'
@@ -230,11 +231,6 @@ function popupPosition(p, maintenant) {
     + '</div>'
 }
 
-function todayIso() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 function CarteLiveTab({ techniciens }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -243,7 +239,7 @@ function CarteLiveTab({ techniciens }) {
   // `Date.now()` pendant le rendu).
   const [maintenant, setMaintenant] = useState(null)
   const [technicien, setTechnicien] = useState('')
-  const [jour, setJour] = useState(todayIso)
+  const [jour, setJour] = useState(todayLocalIso)
   const [trace, setTrace] = useState([])
 
   // Rafraîchissement silencieux : la carte n'est jamais démontée entre deux
@@ -487,7 +483,7 @@ function dureeLisible(minutes) {
 }
 
 function PresenceDuJour() {
-  const [jour, setJour] = useState(todayIso)
+  const [jour, setJour] = useState(todayLocalIso)
   const [lignes, setLignes] = useState(null)
   const [error, setError] = useState(null)
 

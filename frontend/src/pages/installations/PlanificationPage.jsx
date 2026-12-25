@@ -53,7 +53,7 @@ import {
 import { Alerte, BandeEquipe, BandeMeteo, Coche, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
 import RechercheAilleurs from './PlanningRecherche'
 import DialoguePosition from './PlanningPosition'
-import { todayLocalIso } from '../../lib/dateLocale'
+import { dateDuJourMaroc, heureMaroc, todayLocalIso } from '../../lib/dateLocale'
 import { TableauLignes } from '../../ui/TableauDefilant'
 // Après la planification : le message au client, prêt, jamais envoyé seul.
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
@@ -74,7 +74,7 @@ function mondayOf(date) {
 function isoOf(d) { return todayLocalIso(d) }
 
 function defaultWeek() {
-  const today = new Date()
+  const today = dateDuJourMaroc()
   const debut = mondayOf(today)
   const fin = new Date(debut)
   fin.setDate(fin.getDate() + 6)
@@ -174,8 +174,8 @@ function BandeSansCreneau({ techKey, interventions, draggable, children }) {
 
 // APX28 — la grille du JOUR : axe 7 h → 19 h × colonnes techniciens.
 function GrilleJour({ data, jour, estAujourdhui, draggable }) {
-  const maintenant = new Date()
-  const minutesMaintenant = maintenant.getHours() * 60 + maintenant.getMinutes()
+  const [h, min] = heureMaroc(new Date()).split(':').map(Number)
+  const minutesMaintenant = h * 60 + min
   const ligneNow = estAujourdhui
     && minutesMaintenant >= HEURE_DEBUT * 60 && minutesMaintenant <= HEURE_FIN * 60
     ? ((minutesMaintenant - HEURE_DEBUT * 60) / 60) * SLOT_PX
@@ -1520,8 +1520,7 @@ export function PlanningSemaine() {
     installationsApi.getPlanningSemaine(debut)
       .then(({ data: d }) => {
         if (!vivant) return
-        const h = new Date()
-        setData(sansMotifs(d)); setErreur(null); setEnMaj(false); setLuA(`${deuxChiffres(h.getHours())}:${deuxChiffres(h.getMinutes())}`)
+        setData(sansMotifs(d)); setErreur(null); setEnMaj(false); setLuA(heureMaroc(Date.now()))
       })
       .catch(() => { if (vivant) setErreur('Le planning de la semaine n’a pas pu être lu.') })
     return () => { vivant = false }

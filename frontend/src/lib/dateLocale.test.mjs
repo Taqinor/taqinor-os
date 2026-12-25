@@ -2,7 +2,7 @@
 // Run: node --test src/lib/dateLocale.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { todayLocalIso } from './dateLocale.js'
+import { dateDuJourMaroc, todayLocalIso } from './dateLocale.js'
 
 test('23:30 UTC la veille = déjà le lendemain à Casablanca (UTC+1)', () => {
   const t = new Date('2026-10-07T23:30:00Z')
@@ -66,6 +66,22 @@ test('R44-6 / ACAL1233 — l’échéance d’une tâche ne recule pas d’un jo
     assert.equal(jourEcheanceSociete('2026-11-27', '2026-11-27T15:00:00Z'), '27/11/2026')
     assert.equal(jourEcheanceSociete('2026-12-02', '2026-12-02T14:29:00Z'), '02/12/2026')
     assert.equal(jourEcheanceSociete(null), '—')
+  } finally {
+    if (ancien === undefined) delete process.env.TZ
+    else process.env.TZ = ancien
+  }
+})
+
+test('à 23:30 au Maroc, un poste à UTC+1 est déjà demain : la date de calendrier reste celle du Maroc', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-20T23:30:00Z') })
+  const ancien = process.env.TZ
+  try {
+    for (const poste of ['Etc/GMT-1', 'America/New_York', 'Asia/Tokyo']) {
+      process.env.TZ = poste
+      const d = dateDuJourMaroc()
+      assert.deepEqual([d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getDay()], [2026, 12, 20, 0], poste)
+      assert.equal(todayLocalIso(d), '2026-12-20', poste)
+    }
   } finally {
     if (ancien === undefined) delete process.env.TZ
     else process.env.TZ = ancien
