@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, fireEvent, render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import InterventionLecteurSon from './InterventionLecteurSon'
 import CONTRAT from '../../../../backend/django_core/apps/installations/contract_samples/intervention_serials_attendus.json'
 
 /* WIR210 — hors-ligne terrain : la consommation matériel (F11) et les n° de
@@ -1019,5 +1020,16 @@ describe('Signature du client — droit servi par le serveur', () => {
     cleanup()
     await monter(signee)
     expect(screen.getByRole('button', { name: /Re-signer/ })).toBeInTheDocument()
+  })
+})
+
+describe('P410-01 — jamais de lecteur muet', () => {
+  it('le son refusé est remplacé par une phrase ; un autre son redonne un lecteur', () => {
+    const { container, rerender } = render(<InterventionLecteurSon src="/a.webm" />)
+    fireEvent.error(container.querySelector('audio'))
+    expect(screen.getByText('Enregistrement impossible à lire ici.')).toBeInTheDocument()
+    expect(container.querySelector('audio')).toBeNull()
+    rerender(<InterventionLecteurSon src="/b.webm" />)
+    expect(container.querySelector('audio')).not.toBeNull()
   })
 })

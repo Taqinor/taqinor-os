@@ -29,6 +29,7 @@ import { DialogContent, Dialog, DialogTitle } from '../ui/Dialog'
 import reportingApi from '../api/reportingApi'
 import crmApi from '../api/crmApi'
 import CalendarPage from './CalendarPage'
+import { demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, messageDuRefus } from '../lib/passeOutre'
 import { ThemeProvider } from '../design/ThemeProvider'
 import { ConfirmProvider } from '../providers/ConfirmProvider'
 
@@ -196,13 +197,15 @@ describe('CalendarPage : glisser refusé par le serveur', () => {
   const caseDu = (container, jour) => [...container.querySelectorAll('.cal-cell')].find((c) =>
     c.querySelector('.cal-day-number')?.textContent === jour && !c.className.includes('cal-cell-out'))
 
+  // Les corps de `calendar_reschedule` : gel de statut `{detail, field, code}` (`PoseRefusee.corps`), absence
+  // `{date_prevue: [phrase], detail}` sans `code` (`garde_absence` levé en `ConflitEtat`).
+  const ABSENCE = 'Pose refusée le 14/12/2026 : Équipe Nord, congé (jusqu\'au 16/12/2026 inclus). Choisissez une autre date ou une autre équipe.'
+
   it.each([
     ['chantier clôturé', { response: { status: 409, data: {
       detail: 'Ce chantier est clôturé : sa pose ne se planifie plus.', field: 'chantier', code: 'chantier_cloture' } } },
     'Ce chantier est clôturé : sa pose ne se planifie plus.'],
-    ['personne absente ce jour-là', { response: { status: 409, data: {
-      detail: 'Karim est en congé du 14 au 16 : la pose ne peut pas être fixée ce jour-là. Choisissez une autre date.', code: 'absence' } } },
-    'Karim est en congé du 14 au 16 : la pose ne peut pas être fixée ce jour-là. Choisissez une autre date.'],
+    ['équipe absente ce jour-là', { response: { status: 409, data: { detail: ABSENCE, date_prevue: [ABSENCE] } } }, ABSENCE],
     ['refus sans raison servie', { response: { status: 409, data: {} } }, 'Replanification impossible.'],
   ])('%s : la phrase est affichée, la carte reste à sa date', async (_cas, refus, phrase) => {
     const date = `${new Date().toISOString().slice(0, 8)}12`
@@ -218,6 +221,45 @@ describe('CalendarPage : glisser refusé par le serveur', () => {
     await waitFor(() => expect(screen.getByText(phrase)).toHaveAttribute('role', 'alert'))
     expect(within(caseDu(container, '12')).getByText('Pose — CH-1')).toBeInTheDocument()
     expect(within(caseDu(container, '14')).queryByText('Pose — CH-1')).toBeNull()
+  })
+
+  // Au Directeur, le même refus revient marqué, sans le conseil de choisir une autre date. Le faux d'API rejoue
+  // l'intercepteur de `api/axios.js` avec les vraies fonctions de `lib/passeOutre.js` et le dialogue commun.
+  it.each([
+    ['absence', { detail: 'Pose refusée le 14/12/2026 : Équipe Nord, congé.', date_prevue: ['Pose refusée le 14/12/2026 : Équipe Nord, congé.'],
+      passe_outre: 'directeur', passe_outre_effet: "La pose sera placée ce jour-là malgré cette absence ; ce sera inscrit à l'historique." }],
+    ['chantier clôturé', { detail: 'Ce chantier est clôturé : sa pose ne se planifie plus.', field: 'chantier', code: 'chantier_cloture', passe_outre: 'directeur' }],
+  ])('Directeur, %s : « Annuler » ne laisse aucun refus, « Passer outre » déplace la pose', async (_cas, corps) => {
+    const mois = new Date().toISOString().slice(0, 8)
+    const servir = (jour) => reportingApi.getCalendar.mockResolvedValue({ data: { events: [
+      { id: 'pose-1', type: 'pose', type_label: 'Pose', title: 'Pose — CH-1', date: `${mois}${jour}`, editable: true, obj_id: 1 }] } })
+    servir('12')
+    reportingApi.rescheduleCalendar.mockImplementation(async () => {
+      const erreur = { config: {}, response: { status: 409, data: corps } }
+      if (estRefusFranchissable(erreur) && await demanderPasseOutre(messageDuRefus(erreur), effetDuPasseOutre(erreur))) {
+        servir('14')
+        return { data: { ok: true, date: `${mois}14` } }
+      }
+      throw erreur
+    })
+    const user = userEvent.setup()
+    const { container } = rendre()
+    const deplacer = async (reponse) => {
+      fireEvent.dragStart(await screen.findByText('Pose — CH-1'))
+      fireEvent.drop(caseDu(container, '14'))
+      await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Déplacer' }))
+      const boite = await screen.findByRole('alertdialog', { name: /Passer outre/ })
+      expect(boite).toHaveTextContent(corps.detail)
+      await user.click(within(boite).getByRole('button', { name: reponse }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    }
+    await deplacer('Annuler')
+    expect(screen.queryByText(corps.detail)).toBeNull()
+    expect(within(caseDu(container, '12')).getByText('Pose — CH-1')).toBeInTheDocument()
+    await deplacer('Passer outre')
+    await waitFor(() => expect(within(caseDu(container, '14')).getByText('Pose — CH-1')).toBeInTheDocument())
+    expect(screen.queryByText(corps.detail)).toBeNull()
+    reportingApi.rescheduleCalendar.mockReset()
   })
 })
 

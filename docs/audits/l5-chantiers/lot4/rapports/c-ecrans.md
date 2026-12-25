@@ -139,6 +139,13 @@ Deux choix du Planning relus contre la maquette, gardés : la carte étirée se 
 | Planning, carte de conflit | 230 px, semaine du 21 | 196 px ; 213 px avec le remède le plus long | FERMÉ |
 | Planning, « À placer » semaine du 21 | aide hors de vue, 5e carte au ras du bord | cinq cartes entières et l'aide visible | FERMÉ ; avec le remède le plus long et cinq lignes de charge, la 5e carte passe à moitié sous l'aide, et le défilement la montre |
 
+| ACHT1931, test du Calendrier | le refus d'absence portait un `code: 'absence'` et une phrase que le serveur n'envoie pas | corps recopiés de `calendar_reschedule` ; passe-outre joué par le Calendrier (« Annuler » et « Passer outre ») | FERMÉ côté écran |
+| ACHT1931, tests du serveur | | existent : `tests_calendar.py::test_gel_de_statut_jamais_une_impasse_pour_le_directeur`, `tests_droits_par_profil.py::test_t5_6_agenda_par_sa_route` (acompte) | MANQUE : le passe-outre du Directeur sur une ABSENCE par le Calendrier ; `test_glisser_la_pose_sur_une_absence_refuse_et_annule_tout` ne joue que le refus |
+| APOD12, « Marquer réceptionné » | le refus restait après « Annuler » | il s'efface | FERMÉ ; même correction au Calendrier |
+| Rejeu final P3, clôture | aucun avertissement | « Il reste X DH à encaisser sur ce chantier. » dans la fenêtre (tableau et fiche), sans bloquer ; rien pour qui n'a pas droit aux montants | FERMÉ, lu sur la route `argent/` de la fiche : la clé de la transition n'était pas servie |
+| ACTR76, bulle au survol | un bouton désactivé ignore la souris | la raison paraît au survol, sur les deux boutons voisins | FERMÉ |
+| Trois fichiers de test rattachés à tort à ACHT1982 | `InterventionLecteurSon`, `nomsAffiches`, `kanbanAffectation` | repliés dans `InterventionCapturePanels.wir210` et `KanbanView.vx192`, fichiers supprimés | FERMÉ |
+
 Tests ajoutés dans les fichiers existants : `ReceptionChantier`, `AujourdhuiChantiers`, `MaJourneePage.tour4`, `KanbanView.vx192`, `SuiviClient`, `PlanificationPage.grille`, `PlanificationPage.conflits`.
 
 ## Tâches du plan
@@ -180,15 +187,12 @@ Tests ajoutés dans les fichiers existants : `ReceptionChantier`, `AujourdhuiCha
 - **Chantier 75, posé le 25 ou le 17.** Passer à « Installé » sans date de pose inscrit la date du jour, et le fil la garde. La fiche écarte cette date automatique et montre le 17 saisi. Peut arriver sur un vrai chantier.
 - **Chantier 74, « entre 9 h et 10 h » à 10 h 30.** Pas un défaut : l'horloge figée à 10 h 30 vaut 9 h 30 au Maroc.
 
-## Les cinq fichiers de test neufs
+## Les fichiers de test neufs
 
 | Fichier | Ce qui le justifie | Pourquoi un fichier séparé |
 |---|---|---|
-| `InterventionLecteurSon.test.jsx` | P410-01 du rejeu P4 (`5b44b702d1`). **Aucune tâche ACHT de ce nom dans les deux plans** : à rattacher | Composant neuf |
 | `InterventionLiensPublicsPanel.test.jsx` | ACHT1978 (P48-02, `21764aea56`) | Le panneau n'avait aucun test ; il simule sa propre API |
 | `InstallationDetail.passeOutreMotif.test.jsx` | Décision de Reda du 25/12, motif facultatif (`c68aca9adf`). Écrit par une autre session : tâche à confirmer par elle, APOD16 est la plus proche | Garde le vrai client HTTP et son intercepteur, que les autres tests de la fiche remplacent par un double |
-| `nomsAffiches.test.jsx` | ACHT1503, décision D-CHL5-25 (`5cd51091fa`) | Teste la liste de choix commune, pas une page |
-| `kanbanAffectation.test.jsx` | ACHT1503, décision D-CHL5-25 (`82b350b5fd`) | Composant commun de `ui/`, sans test avant |
 
 `check_test_placement` les refuse tant qu'aucune tâche cochée ne cite leur chemin avec « Nouveau fichier car : ».
 
@@ -201,11 +205,8 @@ Diff `origin/main` → `5a71bb799a` : six fichiers. `check_test_placement` n'acc
 | `InterventionLiensPublicsPanel.test.jsx` | ACHT1978 | Nouveau fichier car : `frontend/src/features/installations/InterventionLiensPublicsPanel.test.jsx` : ce panneau du bureau n'avait aucun test et simule sa propre API ; `InterventionPublicPages.test.jsx` ne rend que les pages ouvertes par le client. |
 | `ReplanifierTelephone.test.jsx` | ACHT1982 | Nouveau fichier car : `frontend/src/features/installations/fiche/ReplanifierTelephone.test.jsx` : la feuille « Replanifier » du téléphone n'avait aucun test ; il y vérifie qu'une date passée se refuse sans nom de champ. |
 | `InstallationDetail.passeOutreMotif.test.jsx` | APOD16 | Nouveau fichier car : `frontend/src/pages/installations/InstallationDetail.passeOutreMotif.test.jsx` : il garde le vrai client HTTP, son intercepteur et le vrai dialogue commun, que les autres tests de la fiche remplacent par des doubles. |
-| `InterventionLecteurSon.test.jsx` | Aucune (P410-01) | Replier dans `InterventionCapturePanels.wir210.test.jsx` (16 lignes) |
-| `nomsAffiches.test.jsx` | Aucune ouverte | Replier dans `InterventionsPage.cht8.test.jsx` (33 lignes) |
-| `kanbanAffectation.test.jsx` | Aucune ouverte | Replier dans `InterventionsPage.cht8.test.jsx` (16 lignes) |
 
-Les trois replis déplacent des tests, sans toucher au produit : à faire sur demande, la tête étant gelée. Les dix autres fichiers refusés par la garde sont côté serveur.
+Les trois replis (`InterventionLecteurSon`, `nomsAffiches`, `kanbanAffectation`) sont faits. Les dix autres fichiers refusés par la garde sont côté serveur.
 
 ## Pour le cochage : tâches d'écran construites sur la tête
 

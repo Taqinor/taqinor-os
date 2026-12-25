@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   toastWithUndo: vi.fn(),
   getChantiersSynthese: vi.fn(),
   getInstallation: vi.fn(),
+  getChantierArgent: vi.fn(),
   dnd: null,
   plan: null,
 }))
@@ -64,6 +65,7 @@ vi.mock('../../api/installationsApi', async () => ({
     deplacerChantier: (id, statut) => mocks.updateInstallation(id, { statut }),
     getChantiersSynthese: (...args) => mocks.getChantiersSynthese(...args),
     getInstallation: (...args) => mocks.getInstallation(...args),
+    getChantierArgent: (...args) => mocks.getChantierArgent(...args),
     // Appelés au montage de InstallationDetail (deep-link) — voir
     // InstallationDetail.cht20/21/22.test.jsx pour le même patron.
   },
@@ -93,7 +95,7 @@ vi.mock('../../components/MapView', async (importOriginal) => {
 })
 
 import InstallationsPage from './InstallationsPage'
-import { documentContrat, registrePermissions } from '../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat, registrePermissions } from '../../test/fixtures/contractSamples'
 
 function makeStore(auth = { user: { id: 1 }, role: 'admin' }) {
   return configureStore({
@@ -522,6 +524,24 @@ describe('InstallationsPage (CHT28)', () => {
       expect(container.querySelector('.kb-recul-msg')).toBeNull()
     }
     expect(within(screen.getByRole('region', { name: /^Signé/ })).getByText('Villa Issue')).toBeInTheDocument()
+  })
+
+  it('déposer sur Clôturé : la fenêtre dit ce qu’il reste à encaisser ; confirmer clôture quand même', async () => {
+    const inst = { id: 82, reference: 'CH-82', client_nom: 'Villa Soldes', statut: 'receptionne' }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: null })
+    mocks.getChantierArgent.mockResolvedValue({ data: exempleContrat('installations', 'chantier_argent', 'exemple') })
+    mocks.updateInstallation.mockClear()
+    mocks.updateInstallation.mockResolvedValue({ data: { ...inst, statut: 'cloture' } })
+    renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByText('Villa Soldes')
+    await act(async () => { mocks.dnd.onDragEnd({ active: { data: { current: { inst } } }, over: { id: 'cloture' } }) })
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite.textContent.replaceAll('\u00a0', ' ')).toContain('Il reste 43 400 DH à encaisser sur ce chantier.')
+    expect(boite).toHaveTextContent('le chantier sera verrouillé')
+    expect(mocks.updateInstallation).not.toHaveBeenCalled()
+    fireEvent.click(within(boite).getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(82, { statut: 'cloture' }))
   })
 
   it.each(['kenitra', 'KÉNITRA', 'ecole al', 'CH-75'])('A5 — la recherche « %s » trouve École Al Manar à Kénitra, et elle seule', async (q) => {

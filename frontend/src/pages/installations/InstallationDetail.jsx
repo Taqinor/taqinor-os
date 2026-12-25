@@ -10,7 +10,7 @@ import { updateInstallation } from '../../features/installations/store/installat
 import ChampStatut from '../../features/installations/fiche/ChampStatut'
 import ChampsDeLaFiche from '../../features/installations/fiche/ChampsDeLaFiche'
 import PastilleReserves, { ListeReserves } from '../../features/installations/fiche/PastilleReserves'
-import useReservesOuvertes, { questionReception } from '../../features/installations/fiche/useReservesOuvertes'
+import useReservesOuvertes, { accordDeCloture, questionReception } from '../../features/installations/fiche/useReservesOuvertes'
 import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../features/installations/fiche/sortieFiche'
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
 import ChoixTechnicien from '../../features/installations/fiche/ChoixTechnicien'
@@ -664,6 +664,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         Object.entries(fields)
           .filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(initialFields[k]))
           .map(([k, v]) => [k, nullable(v)]))
+      if (data.statut === 'cloture' && !await accordDeCloture(id, confirmerMes)) return
       if (motifDerogation.trim()) data.motif_derogation_8221 = motifDerogation.trim()
       if (motifAcompte.trim()) data.motif_override_acompte = motifAcompte.trim()
       if (motifReouverture.trim()) data.motif_reouverture = motifReouverture.trim()
@@ -672,8 +673,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       setMotifDerogation('')
       setMotifAcompte('')
       setMotifReouverture('')
-      // C4 — l'appelant qui garde la fiche ouverte (`onEnregistre`) : la fiche
-      // suit ce que le serveur a accepté, dit « Enregistré. » et reste là.
+      // C4 — l'appelant qui garde la fiche ouverte (`onEnregistre`) : la fiche suit le serveur, dit « Enregistré. » et reste là.
       // Sans lui (parc installé), comportement historique : `onSaved` ferme.
       if (onEnregistre) {
         setCurrent((c) => ({ ...c, ...(maj && typeof maj === 'object' ? maj : data) }))
@@ -684,17 +684,14 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         onSaved?.()
       }
     } catch (err) {
-      // « Annuler » du passe-outre : le champ Statut revient à la valeur du chantier.
-      if (err?.passe_outre === 'directeur') setFields((f) => ({ ...f, statut: initialFields.statut }))
       // CHT22 — une transition de statut refusée par les gates CH2 renvoie
       // `{statut: [raisons...]}` (`views/installation.py:perform_update` →
       // `ValidationError({'statut': exc.raisons})`) : mêmes raisons FR que
       // celles listées par le stepper CH6, rendues dans le MÊME format
       // (ch6-blocked-reasons) plutôt qu'un message brut sérialisé.
-      // APOD12 — un 409 marqué `passe_outre` n'arrive ici qu'après « Annuler » du dialogue
-      // commun : aucun refus à l'écran, même quand il porte la clé `statut`.
+      // APOD12 — un 409 marqué `passe_outre` n'arrive ici qu'après « Annuler » du dialogue commun : aucun refus, le statut revient.
       const raisons = Array.isArray(err?.statut) ? err.statut : null
-      if (err?.passe_outre === 'directeur') return
+      if (err?.passe_outre === 'directeur') { setFields((f) => ({ ...f, statut: initialFields.statut })); return }
       if (raisons && raisons.length > 0) {
         setStatutBlockedReasons(raisons)
       } else {
@@ -843,7 +840,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       setActionError(null)
       onSaved?.()
     } catch (err) {
-      setActionError(actionMsg(err, 'Passage à « Réceptionné » impossible.'))
+      setActionError(err?.passe_outre === 'directeur' ? null : actionMsg(err, 'Passage à « Réceptionné » impossible.')) // APOD12
     } finally { setReceptBusy(false) }
   }
 

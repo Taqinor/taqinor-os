@@ -6,7 +6,9 @@ import useEstTelephone from '../../../hooks/useEstTelephone'
 import KanbanView, { StatusMover, VueParEtape, refusDuDepot } from './KanbanView'
 import { ListeChantiers } from './ListView'
 import { INSTALLATION_STATUSES, refusDuGlisser } from '../../../features/installations/statuses'
-import { documentContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { Select, SelectContent, SelectTrigger, SelectValue } from '../../../ui/Select'
+import { ItemsUtilisateurs, SelectReaffectation } from '../../../ui/kanbanAffectation'
 import {
   buildKanbanAnnouncements,
 } from '../../../features/kanban/kanbanA11y'
@@ -780,5 +782,40 @@ describe('VueParEtape au téléphone', () => {
     monter({ items: [], aucun: texte, restreint: true })
     expect(screen.getAllByRole('status').filter((e) => e.textContent.startsWith('Aucun chantier'))).toHaveLength(1)
     expect(screen.getByText(texte)).toBeInTheDocument()
+  })
+})
+
+const choix = (users, value) => render(
+  <Select value={value}>
+    <SelectTrigger aria-label="Technicien"><SelectValue /></SelectTrigger>
+    <SelectContent><ItemsUtilisateurs users={users} /></SelectContent>
+  </Select>,
+)
+
+/* « rev_solo » — les listes de choix montrent la personne (`nom` servi par
+   crm/assignable-users), jamais son identifiant de connexion. */
+describe('ItemsUtilisateurs — nom de la personne, jamais l’identifiant', () => {
+  it('le nom servi est affiché', () => {
+    choix([{ id: 7, username: 'rev_solo', nom: 'Salma Idrissi' }], '7')
+    expect(screen.getByRole('combobox')).toHaveTextContent('Salma Idrissi')
+    expect(screen.getByRole('combobox')).not.toHaveTextContent('rev_solo')
+  })
+
+  it('sans nom servi : libellé neutre, toujours pas l’identifiant', () => {
+    choix([{ id: 7, username: 'rev_solo' }], '7')
+    expect(screen.getByRole('combobox')).toHaveTextContent('un membre de l\'équipe')
+  })
+
+  it('contrat : chaque ligne servie porte `nom`', () => {
+    for (const u of [exempleContrat('crm', 'assignable_users')].flat()) expect(u.nom).toBeTruthy()
+  })
+})
+
+describe('réaffectation d’un technicien : le nom, jamais l’identifiant de connexion (D-CHL5-25)', () => {
+  const sami = reponseContrat('crm', 'assignable_users').data
+  it.each([['nom servi', sami, sami.nom], ['aucun nom servi', { id: 7, username: 'compte.sept' }, 'un membre de l\'équipe']])('%s', (_, user, attendu) => {
+    render(<SelectReaffectation valeur={user.id} users={[user]} label="Technicien" onChange={vi.fn()} />)
+    expect(screen.getByRole('combobox', { name: 'Technicien' })).toHaveTextContent(attendu)
+    expect(document.body).not.toHaveTextContent(user.username)
   })
 })
