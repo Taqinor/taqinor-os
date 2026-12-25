@@ -3684,3 +3684,38 @@ plus basse que sa base. C'est le choix « hauteur de carte au téléphone » dé
 **Non vérifié** : vrais touchers à 390×844 et 360×740 sur 4 états seulement par taille (les 43 contrôlés par
 `elementFromPoint`) ; Safari, vrai téléphone, vrai backend (réponses simulées). Mesures et captures :
 `/tmp/claude-0/s/435173082571/scratchpad/juges/cv39-out/` (banc seulement).
+
+## Lane rendue : `lot69/cloud-sur-main-2` @ `16d9b98bb4` (cloud-sur-main fusionnée dans `main` f0d34ca399)
+
+**Verdict du banc : PEUT ENTRER DANS MAIN.** La réserve de date du verdict précédent est levée : `lot69/cloud-sur-main`
+(`4164bdd574`, contre-vérifiée par Opus contre l'ancien `main`) a été fusionnée dans le `main` du jour et rejouée par une
+lane ; aucun nombre ne change. Cette fusion elle-même n'a pas été recontre-vérifiée par un second agent : elle ne contient
+aucun commit correctif, seulement le commit de fusion (parents f0d34ca399 et 4164bdd574).
+
+- Conflits de texte : 0. Deux fichiers touchés des deux côtés (`roof-tool-pro11.ts`, `roofPro11/optimizer.ts`), sur des
+  lignes distinctes ; relus, aucun conflit de sens vu.
+- Lignes, `main` puis fusion : `optimizer.ts` 2 038 et 2 038 ; `proposition.ts` 5 352 et 5 352 ; `roof-tool-pro11.ts`
+  4 409 et 4 409. Gardes de forme et de placement : OK.
+- Sonde des perdants rejouée sur la fusion : auto (1 254 cas) 2 toits perdants, les deux mêmes (18 → 17 et 34 → 33, pour
+  plus de kWh) ; direct (5 290 cas) 0 ; chevauchements 0 ; panneaux hors toit 0. Identique à la tête contre-vérifiée.
+
+| Suite (tête fusionnée) | Passés / échoués |
+|---|---|
+| `npm run build`, `npm run check` | OK, OK |
+| packMixed / setbacks / viewerFull | 26/0, 44/0, 108/0 |
+| tracé / layoutEditor / affichageErp | 166/0, 112/0, 35/0 |
+| CAL100 d'un seul tenant | 15 passés, 12 échoués (délai de 60 s, machine chargée à 24-27 sur 4 cœurs) |
+| CAL100 rejoué en 3 lots | 11/0, 6/0, 9/0 : les 12 sont verts |
+| pro10 (5 lots) | 77/0 |
+| proposition | 1 341/0 |
+| Django : étude, empreinte, pvcompat, services_surface | 10, 12, 72, 5 : OK |
+| Django : `conception_lead`, `test_chiffrage_conception`, `test_calx257_kwh_publie` | 219, 24, 23 : OK |
+| flake8, lint-imports | 0 ; 22 contrats tenus |
+
+Rouges : apporté 0 ; hérité 0 constaté ; banc : les 12 délais CAL100 sous charge.
+
+Restent à trancher (inchangés) : lenteur sur toit plat ×1,4 à ×1,8 face à `main` sans test de borne ; retrait 0,5 → 0,3 m
+en automatique (1 panneau perdu sur 4 toits) ; gel de l'étude d'un envoyé à 1 078,8 V.
+
+Non vérifié : CI ; suite `apps/web` complète ; e2e ; les sondes argent et les mutations du vérificateur n'ont pas été
+rejouées sur la fusion (le moteur `apps/web/src/lib` n'a pas changé dans `main`).
