@@ -704,6 +704,28 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/11.480|82 %|kWh par an/)
   })
 
+  it('P08-1 — une pose qui n’est pas celle de la conception (Est-Ouest, ou une autre inclinaison) : ni kWh ni part devant le client', async () => {
+    const { tuilesClient } = await tuilesAvecMoteur()
+    const ville = { ...CHIFFRAGE, production_annuelle_kwh: { ...CHIFFRAGE.production_annuelle_kwh, source: 'standard_ville' },
+      plan_conception: { inclinaison_deg: 20, azimut_deg: 180 } }
+    const pose = (azimut, inclinaison) => ({ ...INCOMPLET, pose: { ...INCOMPLET.pose,
+      pans: [{ ...INCOMPLET.pose?.pans?.[0], azimut_deg: azimut, inclinaison_deg: inclinaison }] } })
+    for (const [azimut, inclinaison] of [[90, 10], [180, 10]]) {
+      const tuiles = tuilesClient({ zones: [ZONE] }, pose(azimut, inclinaison), ville)
+      expect(tuiles.map((t) => t.cle)).toEqual(['panneaux', 'miseajour', 'kwc'])
+      expect(tuiles[1].valeur).toBe('')
+      expect(tuiles[1].libelle).toBe('Production en cours de calcul pour votre toiture')
+      expect(JSON.stringify(tuiles)).not.toMatch(/simulation|étape/i) // jamais une consigne d'atelier au client
+    }
+    expect(tuilesClient({ zones: [ZONE] }, pose(180, 20), ville).map((t) => t.cle)).toEqual(['panneaux', 'kwh', 'couverture'])
+    // L'écran entier, pas seulement les tuiles.
+    api.designContext.mockResolvedValue(contexteAvec(ville))
+    api.resultat.mockResolvedValue({ data: pose(90, 10) })
+    rendre()
+    expect(await screen.findByText('Production en cours de calcul pour votre toiture')).toBeInTheDocument()
+    expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/simulation|étape|kWh|MAD/i)
+  })
+
   it('3D : la production est celle de la conception, jamais l’estimation du constructeur ; les pertes par défaut sont dites', async () => {
     api.designContext.mockResolvedValue(contexteAvec({
       ...CHIFFRAGE, production_annuelle_kwh: { ...CHIFFRAGE.production_annuelle_kwh, source: 'standard_ville' },

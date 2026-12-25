@@ -4366,7 +4366,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     // avant map.on('load') (map.getLayer(...) renvoie undefined tant que
     // les layers n'existent pas encore).
     setReferenceContourVisible: (visible: boolean) => setReferenceContourVisible(visible),
-    majChiffrage: (chiffrage, panneauxDevis) => { optimizer.majChiffrage(chiffrage, panneauxDevis); renderAreasPanel(); shadingUi.rafraichirOmbres(); }, // ACAL994, R2-13 ; le Total relit le bloc ; ACAL2034 — l'ombre aussi
+    majChiffrage: (chiffrage, panneauxDevis) => { optimizer.majChiffrage(chiffrage, panneauxDevis); renderAreasPanel(); shadingUi.rafraichirOmbres(); consumption.renderConsumptionSummaryOnly(); consumption.renderConsGraph(); }, // ACAL994, R2-13 ; le Total relit le bloc ; ACAL2034 — l'ombre aussi
     // AP-F2 — « Recommencer depuis le tracé client », posée par ToitureDesign.jsx à
     // côté de la note « Calepinage automatique depuis le tracé client — à vérifier ».
     recommencerDepuisTraceClient: () => recommencerDepuisTraceClient(),

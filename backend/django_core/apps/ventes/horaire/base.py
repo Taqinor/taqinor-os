@@ -67,6 +67,7 @@ def bloc_base_production(base_production):
     cles = ('kwh_kwc_annuel', 'kwh_kwc_mensuel', 'pertes_incluses', 'source')
     cles += ('meteo_source',) if base_production.get('meteo_source') else ()
     cles += ('plans',) if base_production.get('plans') else ()  # D-ACAL-325 : les plans dessinés
+    cles += ('plan_pose',) if base_production.get('plan_pose') else ()  # P08-1 : le plan par défaut
     return dict({c: base_production.get(c) for c in cles}, forme_horaire=FORME_HORAIRE_BASE)
 
 
