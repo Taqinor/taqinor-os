@@ -5,15 +5,58 @@
   .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce .cal-pan-puce-garde:not(.cal-pan-puce-ligne) { display: none; }
   .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce:not(:has(.cal-pan-puce-phrase, .cal-pan-puce-ligne)) { display: none; }
 
-  /* N4 — bandeau du brouillon : le titre, puis une seule rangée « Reprendre · Effacer · Voir le détail ». */
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, auto); }
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre { grid-area: 1 / 1 / 2 / -1; }
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { grid-area: 2 / 3; justify-self: end; max-width: 72px; }
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { grid-area: 3 / 1 / 4 / -1; }
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child { grid-row: 2; grid-column: 1 !important; }
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-row: 2; grid-column: 2 !important; }
+  /* N4 — la GRILLE des gestes du brouillon est posée par la seule feuille 56 : aucune seconde grille ici (deux grilles sur les
+     mêmes boutons les superposaient au doigt). Cette feuille en règle les écarts (8 px) ; sous un bandeau de fermeture, elle la
+     remplace par une rangée `flex` (plus bas). */
   /* Brouillon présent : « En savoir plus » garde sa propre rangée (remonté de 48 px, il couvrait « Voir le détail »). */
   .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-brouillon-bandeau) > .cal-coque-alertes-plus { margin: 0 0 0 auto; }
   /* ACAL1807 — avec un brouillon, les marges du bandeau sont rendues au toit. */
   .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { padding-block: 2px !important; margin-top: 0; }
+
+  /* Au téléphone, la carte d'abord. Bande REPLIÉE avec un bandeau de fermeture : les gestes restent tous visibles, côte à côte ;
+  le motif tient sur une ligne (« En savoir plus » le rend entier : bande dépliée, rien ici ne s'applique) ; ce bouton se pose
+  à côté du titre au lieu de prendre une rangée. Au moins 8 px entre deux boutons. */
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) { padding: 4px 12px 0; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) > :is(.cal-coque-alertes-plus, .cal-coque-alertes-resume) { position: absolute; top: 0; right: 12px; margin: 0; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-plus { min-height: 44px; margin: 0; padding: 0; }
+  /* Le premier bandeau visible laisse la place du bouton ; la bande fait au moins sa hauteur (sinon il est rogné). */
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture):has(.cal-coque-alertes-plus) { min-height: 44px; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture):has(.cal-coque-alertes-plus) .cal-coque-alertes-contenu > :is(.cal-brouillon-bandeau, .cal-bandeau-fermeture):not(:is(.cal-brouillon-bandeau, .cal-bandeau-fermeture) ~ *) > p { padding-right: 96px !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture):has(.cal-coque-alertes-plus) .cal-coque-alertes-contenu > :is(.cal-brouillon-bandeau, .cal-bandeau-fermeture):not(:is(.cal-brouillon-bandeau, .cal-bandeau-fermeture) ~ *) > p.cal-brouillon-titre { min-height: 48px; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture):has(.cal-coque-alertes-plus) .cal-coque-alertes-contenu > :is(.cal-brouillon-bandeau, .cal-bandeau-fermeture):not(:is(.cal-brouillon-bandeau, .cal-bandeau-fermeture) ~ *) > :is(div, button, a) { margin-top: 12px; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > * + * { margin-top: 0; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-bandeau-fermeture.cal-bandeau-fermeture { display: flex; flex-flow: row wrap; align-items: center; gap: 0 8px; padding: 0; min-height: 0; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-bandeau-fermeture.cal-bandeau-fermeture > p { flex: 0 0 100%; box-sizing: border-box; min-width: 0; max-width: 100%; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.8125rem; line-height: 18px; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-bandeau-fermeture.cal-bandeau-fermeture > div { flex: 0 0 100%; display: flex; flex-flow: row wrap; align-items: stretch; gap: 8px; margin: 8px 0 0; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-bandeau-fermeture.cal-bandeau-fermeture > div > :is(button, a) { flex: 1 1 110px; min-width: 0; min-height: 44px; padding: 4px 8px; font-size: 0.8125rem; line-height: 16px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--border); }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-bandeau-fermeture > div > [data-testid='cal-passer-outre-bandeau'] { flex: 2 1 160px; }
+  /* Sans geste, et APRÈS un autre bandeau de fermeture (le « Lecture seule » d'un dossier archivé) : titre et motif partagent
+  la ligne. `~` et non `:first-child` : l'annonce `sr-only` précède toujours, le bandeau seul y passait aussi. */
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-bandeau-fermeture ~ .cal-bandeau-fermeture.cal-bandeau-fermeture:not(:has(button, a)) > p { flex: 1 1 0%; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-bandeau-fermeture ~ .cal-bandeau-fermeture.cal-bandeau-fermeture:not(:has(button, a)) > p:first-child { flex: 0 0 auto; }
+  /* « Lecture seule » SEUL (avec ou sans geste) : il dit pourquoi les boutons ont disparu, son motif n'est jamais coupé. */
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-bandeau-fermeture.cal-bandeau-fermeture[data-testid='pv20-lecture-seule']:not(.cal-bandeau-fermeture ~ *) > p { white-space: normal; overflow: visible; text-overflow: clip; }
+  /* Un refus (« Restaurer le dossier ») se lit en entier : un message d'erreur n'est jamais tronqué. */
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-bandeau-fermeture.cal-bandeau-fermeture > p[role='alert'] { white-space: normal; overflow: visible; text-overflow: clip; }
+  /* Le brouillon sous une fermeture : titre, puis « Détail », « Reprendre », « Effacer » sur une rangée ; le détail passe dessous. */
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau { display: flex; flex-flow: row wrap; align-items: center; gap: 0 8px !important; margin-bottom: 0; padding: 0 !important; min-height: 0; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-brouillon-bandeau > p { flex: 0 0 100%; box-sizing: border-box; width: auto; min-width: 0; max-width: 100%; margin: 0; white-space: normal; line-height: 16px; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau > p.cal-brouillon-titre { flex: 0 0 100% !important; max-width: 100% !important; text-transform: none; letter-spacing: normal; line-height: 14px !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu .cal-brouillon-resume { white-space: normal; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau > p[data-testid='cal-brouillon-reprise-ecartee'].font-semibold { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis; font-size: 0.8125rem; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-brouillon-bandeau > p[data-testid='cal-brouillon-detail'] { order: 1; }
+  /* Reprise écartée : la phrase prend une ligne de plus, la date et le contenu n'en prennent qu'une (entiers par « Détail »). */
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau:has(> [data-testid='cal-brouillon-reprise-ecartee']) > p.cal-brouillon-titre { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau:has(> [data-testid='cal-brouillon-reprise-ecartee']) > p.cal-brouillon-titre .cal-brouillon-resume { white-space: nowrap; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { flex: 0 0 auto; min-width: 44px; min-height: 44px; margin: 0; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton { flex: 0 0 auto; min-height: 44px; margin: 0; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-bandeau-fermeture) .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child { flex: 1 1 auto; justify-content: center; }
+  /* Le brouillon, quel que soit l'état de la bande : jamais deux gestes à moins de 8 px. */
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='1'] .cal-coque-alertes-contenu > .cal-bandeau-fermeture.cal-bandeau-fermeture > div { display: flex; flex-flow: row wrap; gap: 8px; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='1'] > :is(.cal-coque-alertes-plus, .cal-coque-alertes-resume) { margin-top: 8px; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie] .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau { column-gap: 8px !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau { row-gap: 8px !important; }
+  /* 320 px : « Reprendre » garde 44 px de large malgré les 8 px d'écart. */
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes[data-deplie] .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau { padding-inline: 8px !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes.cal-coque-alertes:not(:has(.cal-bandeau-fermeture)) > .cal-coque-alertes-resume { position: relative; left: -4px; }
 }

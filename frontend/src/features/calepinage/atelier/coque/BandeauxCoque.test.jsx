@@ -19,9 +19,11 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import { Combobox } from '../../../../ui/Combobox'
 import BandeauDevisLie from './BandeauDevisLie'
+import BandeauArchive from './BandeauArchive'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import BandeauBrouillon from '../BandeauBrouillon'
+import AlertesEnregistrement from '../AlertesEnregistrement'
 import BandeauxAtelier from '../BandeauxAtelier'
 import { partSelonLaSimulation } from './etapes/panneaux/sources'
 import { Indicateur } from './primitives'
@@ -1289,6 +1291,12 @@ describe('Dossier archivé — dit dès l’ouverture, avec le geste qui le rend
     expect(onRecharger).not.toHaveBeenCalled()
   })
 
+  // T1 — sans cette classe, au téléphone, le motif tenait sur une ligne qui sortait de l'écran (x = 691 sur 360 px).
+  it.each([[true], [false]])('porte la classe des bandeaux de fermeture (droit de restaurer : %s)', (peut_modifier) => {
+    ouvrir({ ...ARCHIVE, permissions: { peut_modifier } })
+    expect(screen.getByTestId('cal-dossier-archive').classList.contains('cal-bandeau-fermeture')).toBe(true)
+  })
+
   it('sans le droit de modifier : le bandeau, sans le bouton ; dossier actif : aucun bandeau', () => {
     ouvrir({ ...ARCHIVE, permissions: { peut_modifier: false } })
     expect(screen.getByTestId('cal-dossier-archive')).toHaveTextContent('Demandez sa restauration')
@@ -1577,6 +1585,53 @@ describe('ACAL1807 — au téléphone, le brouillon reste entier, les AUTRES ale
     expect(screen.queryByRole('button', { name: /alerte/ })).toBeNull()
   })
 
+  it('atelier fermé + un avertissement : le bandeau de fermeture et « Réviser » ne sont ni repliés ni comptés', async () => {
+    simuler(true)
+    const contexte = { calepinage: { lead: 5 }, geometrie: { pin: { lat: 33.5, lng: -7.6 } }, avertissements: ['Aucune géométrie.'],
+      revision_possible: true, raison_lecture_seule: 'Devis accepté : révisez-le.' }
+    const r = await monter(<BandeauxAtelier estCalepinage status="" contexte={contexte} siteLocalise lectureSeule
+      devisARevise={{ id: 7, reference: 'DEV-1' }} />)
+    expect(repliees(r.container)).toEqual(['pv20-avertissements'])
+    expect(screen.getByTestId('pv20-lecture-seule')).not.toHaveAttribute('data-repliee')
+    expect(screen.getByTestId('acal-reviser-lecture-seule').closest('[data-repliee]')).toBeNull()
+    expect(screen.getByRole('button', { name: '+1 alerte : avertissement du dossier' })).toBeTruthy()
+  })
+
+  it('devis figé, directeur : son bandeau de fermeture reste affiché, comme une alerte bloquante', async () => {
+    simuler(true)
+    const contexte = { modifiable: true, revision_possible: true, permissions: { peut_modifier: true }, raison_lecture_seule: 'Devis accepté : révisez-le.',
+      calepinage: { devis_lie: { id: 7, reference: 'DEV-1', statut: 'accepte', conception_franchissable: true } } }
+    const r = await monter([<BandeauDevisLie key="d" contexte={contexte} onReviser={() => {}} onPasserOutre={() => {}} />,
+      <p key="c" data-testid="conflit" role="alert">Conflit.</p>, AVERT])
+    expect(repliees(r.container)).toEqual(['avert'])
+    expect(screen.getByRole('button', { name: '+1 alerte : avertissement du dossier' })).toBeTruthy()
+  })
+
+  it('dossier archivé : « Dossier archivé » et « Restaurer » ne sont ni repliés ni comptés', async () => {
+    simuler(true)
+    const r = await monter([<BandeauArchive key="a" contexte={{ archive: true }} calepinageId={1} />, AVERT])
+    expect(repliees(r.container)).toEqual(['avert'])
+    expect(screen.getByTestId('cal-dossier-restaurer').closest('[data-repliee]')).toBeNull()
+  })
+
+  // UN CAS PAR BANDEAU QUI FERME L'ATELIER (un nouveau bandeau de fermeture s'ajoute ici). Posé APRÈS une autre alerte,
+  // il doit survivre au repli du téléphone ET à la bande repliée de 50-coque-atelier.css (`role=alert` ou `.cal-alerte-entiere`).
+  const directeur = { raison_lecture_seule: 'Devis accepté.', calepinage: { devis_lie: { id: 7, statut: 'accepte', conception_franchissable: true } } }
+  it.each([
+    ['lecture seule de l’écran', 'pv20-lecture-seule', <BandeauxAtelier key="f" estCalepinage status="" contexte={{ raison_lecture_seule: 'Devis accepté.' }} siteLocalise lectureSeule />],
+    ['devis figé, directeur', 'cal-devis-fige-directeur', <BandeauDevisLie key="f" contexte={directeur} onPasserOutre={() => {}} />],
+    ['dossier archivé', 'cal-dossier-archive', <BandeauArchive key="f" contexte={{ archive: true }} calepinageId={1} />],
+    ['refus 409 à l’enregistrement', 'cal-conflit-lecture-seule', <AlertesEnregistrement key="f" conflit={{ detail: 'Devis figé.' }} />],
+  ])('fermeture « %s » : le bandeau reste affiché et n’est pas compté', async (_nom, id, bandeau) => {
+    simuler(true)
+    const r = await monter(<MemoryRouter><p data-testid="avant" data-alerte-nom="avant">Avant.</p>{bandeau}</MemoryRouter>)
+    const ferme = screen.getByTestId(id)
+    expect(ferme.closest('[data-repliee]')).toBeNull()
+    expect(ferme.matches('[role="alert"], .cal-alerte-entiere') || ferme.querySelector('[role="alert"]') !== null).toBe(true)
+    expect(repliees(r.container).filter((e) => e !== 'avant')).toEqual([])
+    expect(screen.queryByRole('button', { name: /2 alertes/ })).toBeNull()
+  })
+
   it('feuille : repli, brouillon sur deux rangées courtes et ligne de 44 px ne valent que sous 600 px', () => {
     const css = FEUILLE_COQUE()
     const bloc = css.slice(css.indexOf('ACAL1807 — plusieurs alertes'))
@@ -1587,5 +1642,94 @@ describe('ACAL1807 — au téléphone, le brouillon reste entier, les AUTRES ale
     expect(bloc).toContain('min-height: 44px')
     expect(bloc).toContain("[data-repli='brouillon']")
     expect(bloc).toContain("[data-repli='cote']")
+  })
+
+  it('feuilles : en scène courte, un bandeau de fermeture sans bouton (lien ou texte) ne passe pas sur une ligne', () => {
+    // Mesuré dans Chromium : sur une ligne, « Ouvrir le calepinage principal » sortait de l'écran à 360 et 390 px.
+    expect(FEUILLE_COQUE()).toContain(":not([role='alert']):not(:has(button)):not(.cal-bandeau-fermeture) {\n    flex-direction: row;")
+    // Au-delà du téléphone, le bandeau d'une variante garde la hauteur de son lien (44 px, pas 56).
+    const telephone = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/58-telephone.css`, 'utf8')
+    expect(telephone).toContain('padding-block: var(--cal-fermeture-retrait, 6px);')
+    const atelier = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    expect(atelier).toContain("[data-testid='cal-bandeau-lecture-seule']:has(> a) { --cal-fermeture-retrait: 0px; }")
+  })
+})
+
+describe('Au téléphone, la carte d’abord — bande repliée avec un bandeau de fermeture : compacte, gestes à 8 px', () => {
+  // La feuille du téléphone seule, ses règles « ≤ 600 px » posées à plat : la cascade dit ce qui s'applique.
+  const poserTelephone = (deplie, repriseEcartee = false, bandeaux = null) => {
+    const style = document.createElement('style')
+    document.head.appendChild(style)
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/59-coque-telephone.css`, 'utf8')
+    style.textContent = Array.from(style.sheet.cssRules).filter((r) => r.media?.mediaText === '(max-width: 600px)')
+      .flatMap((r) => Array.from(r.cssRules).map((x) => x.cssText)).join('\n')
+    const directeur = { raison_lecture_seule: 'Devis accepté.', calepinage: { devis_lie: { id: 7, statut: 'accepte', conception_franchissable: true } } }
+    render(<MemoryRouter><div className="cal-coque"><div className="cal-coque-alertes" data-deplie={deplie}>
+      <div className="cal-coque-alertes-contenu"><p className="sr-only">Prêt</p>{bandeaux ?? <><BandeauDevisLie contexte={directeur} onPasserOutre={() => {}} />
+        <BandeauBrouillon brouillon={{ layout: { zones: [] }, horodatage: '2026-12-24T10:00:00Z', repriseEcartee }} /></>}</div>
+      <button type="button" className="cal-coque-alertes-plus">En savoir plus</button>
+    </div></div></MemoryRouter>)
+    return style
+  }
+  const css = (el, ...props) => props.map((p) => getComputedStyle(el).getPropertyValue(p))
+
+  it('repliée : le motif sur une ligne, les gestes côte à côte à 8 px, « En savoir plus » à hauteur du titre', () => {
+    const style = poserTelephone('0')
+    const bandeau = screen.getByTestId('cal-devis-fige-directeur')
+    expect(css(bandeau.querySelector('p'), 'white-space', 'text-overflow')).toEqual(['nowrap', 'ellipsis'])
+    const rangee = screen.getByTestId('cal-passer-outre-bandeau').parentElement
+    expect(css(rangee, 'display', 'gap')).toEqual(['flex', '8px'])
+    expect(css(screen.getByTestId('cal-passer-outre-bandeau'), 'min-height')).toEqual(['44px'])
+    expect(css(document.querySelector('.cal-coque-alertes-plus'), 'position', 'top')).toEqual(['absolute', '0px'])
+    expect(css(screen.getByTestId('cal-brouillon-bandeau'), 'column-gap')).toEqual(['8px'])
+    style.remove()
+  })
+
+  it('dépliée : le motif revient entier et les gestes gardent 8 px', () => {
+    const style = poserTelephone('1')
+    const bandeau = screen.getByTestId('cal-devis-fige-directeur')
+    expect(css(bandeau.querySelector('p'), 'white-space')).not.toEqual(['nowrap'])
+    expect(css(screen.getByTestId('cal-passer-outre-bandeau').parentElement, 'display', 'gap')).toEqual(['flex', '8px'])
+    expect(css(document.querySelector('.cal-coque-alertes-plus'), 'margin-top')).toEqual(['8px'])
+    expect(css(screen.getByTestId('cal-brouillon-bandeau'), 'row-gap', 'column-gap')).toEqual(['8px', '8px'])
+    style.remove()
+  })
+
+  it('reprise écartée : la ligne de date tient sur une ligne (la place du toit), entière une fois dépliée', () => {
+    const repliee = poserTelephone('0', true)
+    expect(css(document.querySelector('.cal-brouillon-titre'), 'white-space', 'text-overflow')).toEqual(['nowrap', 'ellipsis'])
+    // le contenu (« aucun panneau posé ») suit sur la même ligne, il ne repasse pas dessous
+    expect(css(document.querySelector('.cal-brouillon-resume'), 'white-space')).toEqual(['nowrap'])
+    repliee.remove()
+    cleanup()
+    const depliee = poserTelephone('1', true)
+    expect(css(document.querySelector('.cal-brouillon-titre'), 'white-space')).not.toEqual(['nowrap'])
+    depliee.remove()
+  })
+
+  const LECTURE = <BandeauxAtelier key="ls" estCalepinage status="" contexte={{ raison_lecture_seule: 'Devis accepté.' }} siteLocalise lectureSeule />
+  // `BandeauxAtelier` pose lui-même son annonce `sr-only` : le bandeau n'est jamais le premier enfant de la bande.
+  const motifLecture = () => screen.getByTestId('pv20-lecture-seule').querySelector('p[role="status"]')
+
+  it('lecture seule SEULE, repliée : le motif passe à la ligne sous le titre, jamais coupé', () => {
+    const style = poserTelephone('0', false, LECTURE)
+    expect(css(motifLecture(), 'white-space', 'overflow', 'text-overflow', 'flex-basis')).toEqual(['normal', 'visible', 'clip', '100%'])
+    style.remove()
+  })
+
+  it('jumeau, dossier archivé : le SECOND bandeau « Lecture seule » garde titre et motif sur la même ligne', () => {
+    const style = poserTelephone('0', false, [<BandeauArchive key="ar" contexte={{ archive: true }} calepinageId={1} />, LECTURE])
+    expect(css(motifLecture(), 'white-space', 'flex-grow', 'flex-basis')).toEqual(['nowrap', '1', '0%'])
+    expect(css(motifLecture().previousElementSibling, 'flex-grow', 'flex-basis')).toEqual(['0', 'auto'])
+    style.remove()
+  })
+
+  it('repliée : le refus de « Restaurer le dossier » se lit en entier', async () => {
+    const refus = vi.spyOn(calepinageApi.calepinages, 'restaurerCorbeille').mockRejectedValue({ response: { status: 409, data: { detail: 'Restauration impossible.' } } })
+    const style = poserTelephone('0', false, <BandeauArchive contexte={{ archive: true }} calepinageId={1} />)
+    await act(async () => { fireEvent.click(screen.getByTestId('cal-dossier-restaurer')) })
+    expect(css(screen.getByTestId('cal-dossier-archive-refus'), 'white-space', 'overflow', 'text-overflow')).toEqual(['normal', 'visible', 'clip'])
+    style.remove()
+    refus.mockRestore()
   })
 })

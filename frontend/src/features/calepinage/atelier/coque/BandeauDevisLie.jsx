@@ -26,7 +26,7 @@ export default function BandeauDevisLie({ contexte, lectureSeule = false, onRevi
   }
   if (!passerOutre) return null
   return (
-    <div className="cal-alerte-entiere" data-testid="cal-devis-fige-directeur" data-ton="info" role="status">
+    <div className="cal-alerte-entiere cal-bandeau-fermeture" data-testid="cal-devis-fige-directeur" data-ton="info" role="status">
       <p><strong>Lecture seule</strong></p>
       <p>{`${contexte.raison_lecture_seule || 'Le devis lié ne suit plus la conception.'} En tant que directeur, vous pouvez passer outre.`}</p>
       <div>
