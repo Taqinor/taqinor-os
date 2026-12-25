@@ -3389,3 +3389,80 @@ sur `main` (`remplissageAiles.ts:333`) ; jamais en automatique.
 
 **Non vérifié** : la tête fusionnée avec f0d34ca399 (en cours) ; les temps sur machine calme ; le rendu dans un vrai
 navigateur. Mesures : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv35-out/` (banc seulement).
+
+## Juge Opus : le nouveau `main` f0d34ca399 (PR #1736, depuis 29793b5c2c)
+
+32 commits dont 3 fusions (la PR, restes-89 `a65aa3f613`, restes-90b `98d7331ef8`), 60 fichiers, +1 015 / −101.
+
+**Verdict : la PR n'apporte aucun défaut d'argent et améliore `main` ; `main` n'est PAS prêt à déployer pour autant**, à
+cause de défauts déjà présents avant elle (M2, b, M1, M4 ci-dessous). **Aucun des 9 points mesurés par le banc n'est levé
+ni aggravé.**
+
+**Argent : 0 devis changé.** 111 devis fabriqués par l'ancien `main` (38 envoyés, 37 acceptés, 36 brouillons ; résidentiel
+72, C&I 30, agricole 6, sans mode 3), relus par la tête : 0 différent sur 111 (lignes, HT/TVA/TTC, étude, électrique,
+données publiques) ; 333 HTML, 0 écart.
+
+**Ce qu'on verrait après déploiement**
+
+- Client : la vue client ne montre plus les kWh d'une autre pose, mais elle dit « Production en cours de calcul » même
+  quand aucun calcul ne tourne (constat 2).
+- Poseur : si la pose s'écarte de plus de 1° du plan chiffré, l'atelier dit « votre pose… n'est pas encore simulée ».
+- Vendeur : un aperçu hors délai (60 s) garde ses chiffres, avec « Pas à jour » + « Réessayer » ; « Générer le devis »
+  inactif sans panneau, avec la raison.
+- Site public : inchangé d'après la lecture du code (derrière `modeErp()`), build OK ; pas vu à l'écran.
+
+**Les 9 points du banc sur f0d34ca399 : tous encore LÀ**
+
+| Point | Mesure avant → après |
+|---|---|
+| a (boutons au téléphone) | 54 boutons visibles d'emblée → 54 (le juge compte 216 boutons au total, pas 198) |
+| b (brouillon + avertissement) | 6 touchers faux sur 6 |
+| f (kWc) | 8,58 / 8,605 |
+| M1 (chevauchements toit en L) | 8 cas sur 24 ; 179 → 178 paires |
+| M2 (étude d'un envoyé réécrite) | 6 rouges sur 10 (envoyé et accepté) ; seules les études d'un moteur plus ancien sont réécrites ; cas 2×20 → 4×10 non rejoué |
+| M3 | 42 rouges / 135 |
+| M4 | 11 échecs + 2 erreurs / 28 |
+| e (carte de taille) | 12 / 63 |
+| 5 attentes desserrées | toujours desserrées, fichiers non touchés |
+
+**Tests de la PR, avant → tête** : Django 47 : 10 rouges → 47 verts. Vitest, 14 fichiers : 10 tests rouges + 1 fichier non
+chargé → 1 032 verts. Web : module absent → 35 verts.
+
+**Tests affaiblis par la PR : 1 fichier.** `frontend/e2e/calepinage-parcours.spec.js` : 2 attentes retirées, une remplacée
+(`GET calepinage` → `GET layout/`), une desserrée (accepte aussi l'arrivée sur `/design`). Environ 15 fixtures passent de
+« vide » à « un pan posé » (règle nouvelle). 3 goldens suivent le code. Aucun skip/.only, aucune garde élargie, aucune
+migration, aucun fichier interdit. Fichier ≥ 2 000 lignes qui grossit : `BoutonDevis.test.jsx`, +1.
+
+**CI rejouée** : verts : flake8, lint-imports, makemigrations, OpenAPI strict, gardes, eslint, build, `node --test` (4 763),
+build web. Rouges : `astro check` 782 erreurs avant et après = hérité ; `test_nightly_qa_scripts` (pwsh absent) = machine.
+**Apporté par la PR : 0.**
+
+**Les branches du banc face à ce `main` (toutes encore utiles)**
+
+| Branche (`lot69/cloud-…`) | Rouges de `main` qu'elle fait passer | Fichiers en conflit | À faire à la reprise |
+|---|---|---|---|
+| telephone-sur-main | 12 / 126 | 0 | rien |
+| chiffres-sur-main | 5 / 129 | 0 | rien |
+| sur-main | web 69 / 319, Django 6 / 10 | 0 | rien |
+| onduleurs-annexe-2 | 13 / 28 | 0 | rien |
+| comparer-poses | 5 / 44 | 1 : `affichageErp.ts::rejugerChiffrage` | garder `signatureDePose(planALecran(ctx))` |
+| pose-en-l-corrige | web 38 / 297, Django 8 / 30 | 3 : `remplissageAiles.ts`, `empreinte_livrable.py`, son test | garder la branche pour l'algorithme ; cran 9 en gardant 7 et 8, regeler (`garde_rendu.py`) |
+| restes-90-corrige | 29 / 45 ; doublon partiel de restes-90b | 1 : `useCompositionEcran.js` | conflit de SENS : réconcilier `perime`/`issueRecalcul` avec `roi.gardee`/`aJour` |
+| restes-91-corrige | front 14 / 190, Django 12 / 184 | 1 : `useCompositionEcran.js` | garder `body.devis` et `body.phase` |
+
+**Rectification du banc** : mes comptes de conflits précédents (6, 15, 4, 16) comptaient les LIGNES de sortie de
+`merge-tree`, pas les fichiers. Les bons nombres de fichiers sont 1, 3, 1, 1.
+
+**Constats sur `main`**
+
+1. CORRECTION, `apps/web/src/scripts/roofPro11/affichageErp.ts:316` : dans « Comparer les poses », cliquer une ligne laisse
+   8 919 kWh d'une autre pose et 12 panneaux / 8,64 kWc au lieu de 9 / 6,48. Corrigé par `cloud-comparer-poses`.
+2. À TRANCHER, `frontend/src/features/calepinage/client/vueClient.helpers.js:138` (rendu l. 262-267) : « en cours de
+   calcul » s'affiche sans vérifier qu'un calcul tourne ; faux si la pose est incomplète ou la simulation échouée.
+3. À TRANCHER, `chiffrage_conception.py::_plan_residentiel` / `_plan_ci` : une ancienne conception `plan_par_defaut` perd
+   ses kWh à l'écran, même pose identique, jusqu'au recalcul.
+4. OPTIONNEL (lu, pas mesuré), `affichageErp.ts::plansPoses` : zone active non filtrée par `existant`.
+
+**Non vérifié** : téléphone 320×568 ; suites Django et vitest complètes ; e2e ; site public à l'écran ; cloisonnement entre
+sociétés et fuite de `prix_achat` (pas de sonde dédiée) ; les rouges des branches sont comptés sur la tête, non rejoués sur
+l'ancien `main`. Journaux : `/tmp/claude-0/s/435173082571/scratchpad/juges/m83-out/` (banc seulement).
