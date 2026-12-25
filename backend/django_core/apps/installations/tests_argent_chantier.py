@@ -702,32 +702,40 @@ class ReceptionChantierTests(TestCase):
         return list(self.inst.activites.filter(body__startswith='Réserve modifiée')
                     .order_by('id').values_list('body', flat=True))
 
-    def test_rc7_3_modifier_texte_et_gravite_avec_trace(self):
+    def test_rc7_3_modifier_la_reserve_avec_trace(self):
+        import datetime
         reserve = self._reserve()
         type(reserve).objects.filter(pk=reserve.pk).update(responsable='Équipe pose')
-        r = self._modifier(self.directeur, reserve, {
-            **_MODIFIER['corps'], 'responsable': 'Autre', 'date_echeance': '2027-01-08'})
+        r = self._modifier(self.directeur, reserve)
         self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
         self.assertEqual(set(r.data), set(_MODIFIER['exemple']))
         reserve.refresh_from_db()
         self.assertEqual((reserve.description, reserve.bloquante, reserve.responsable, reserve.date_echeance),
-                         ('Rayure sur le cadre du panneau 4', True, 'Équipe pose', None))
+                         ('Rayure sur le cadre du panneau 4', True, 'Karim', datetime.date(2027, 1, 8)))
+        self.assertEqual((r.data['responsable'], r.data['date_echeance']), ('Karim', '2027-01-08'))
         attendu = ['Réserve modifiée : « Rayure sur le cadre » → « Rayure sur le cadre du panneau 4 », '
-                   'devient bloquante']
+                   'devient bloquante, à lever avant le : sans date → 08/01/2027, '
+                   'responsable : Équipe pose → Karim']
         self.assertEqual(self._notes_modifiees(), attendu)
         self.assertFalse(self.inst.activites.filter(body__startswith='Texte modifié').exists())
         # La même demande une deuxième fois ne change rien et n'écrit rien.
         self.assertEqual(self._modifier(self.directeur, reserve).status_code, 200)
         self.assertEqual(self._notes_modifiees(), attendu)
-        # La gravité seule : la ligne dit de quelle réserve il s'agit.
+        # La gravité seule : la ligne dit de quelle réserve il s'agit, le reste ne bouge pas.
         self._modifier(self.directeur, reserve, {'description': reserve.description, 'bloquante': False})
         self.assertEqual(self._notes_modifiees()[1:],
                          ["Réserve modifiée : Rayure sur le cadre du panneau 4 n'est plus bloquante"])
+        reserve.refresh_from_db()
+        self.assertEqual((reserve.responsable, reserve.date_echeance), ('Karim', datetime.date(2027, 1, 8)))
+        r = self._modifier(self.directeur, reserve, {
+            'description': reserve.description, 'responsable': '', 'date_echeance': None})
+        self.assertEqual((r.data['responsable'], r.data['date_echeance']), ('', None))
 
     def test_rc7_3_corps_refuse_400(self):
         reserve = self._reserve()
         for corps in ({}, {'description': '   '}, {'description': 12}, {'description': 'a\x00b'},
-                      {'description': 'x', 'bloquante': 'true'}):
+                      {'description': 'x', 'bloquante': 'true'}, {'description': 'x', 'date_echeance': '08/01/2027'},
+                      {'description': 'x', 'responsable': 'a' * 121}):
             with self.subTest(corps=corps):
                 self.assertEqual(self._modifier(self.directeur, reserve, corps).status_code, 400)
 

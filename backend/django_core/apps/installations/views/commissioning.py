@@ -448,10 +448,12 @@ class RetirerReserveView(ReserveDuChantierMixin, APIView):
 
 
 class ModifierReserveRequete(serializers.Serializer):
-    """RC7-3 — ``{description, [bloquante]}`` : le texte et la gravité ; ni la
-    date ni le responsable."""
+    """RC7-3 — ``{description, [bloquante], [date_echeance], [responsable]}`` :
+    ce que la création accepte ; une clé absente ne change rien."""
     description = oa.ChaineStricte()
     bloquante = oa.BooleenStrict(required=False)
+    date_echeance = oa.DateStricte(required=False, allow_null=True)
+    responsable = oa.ChaineStricte(required=False, allow_blank=True, max_length=120)
 
 
 def _refuser_reserve_close(reserve, request, chantier):
@@ -472,8 +474,8 @@ def _refuser_reserve_close(reserve, request, chantier):
 
 class ModifierReserveView(ReserveDuChantierMixin, APIView):
     """RC7-3 — ``POST chantiers/<pk>/reserves/<rid>/modifier/`` ``{description,
-    [bloquante]}`` (contrat ``contract_samples/chantier_reserve_modifier.json``) :
-    corrige le texte et la gravité d'une réserve ouverte. Mêmes droits que sa
+    [bloquante], [date_echeance], [responsable]}`` (contrat
+    ``contract_samples/chantier_reserve_modifier.json``) : corrige une réserve ouverte. Mêmes droits que sa
     création ; le texte suit la règle des montants (``core.texte_libre``)."""
     permission_classes = [IsResponsableOrAdmin, DroitDeLaGrille('installation_gerer')]
 
@@ -507,8 +509,17 @@ class ModifierReserveView(ReserveDuChantierMixin, APIView):
                 faits.append(f'« {avant} » → « {reserve.description} »')
             if bloquante != etait_bloquante:
                 faits.append('devient bloquante' if bloquante else "n'est plus bloquante")
+            echeance, responsable = reserve.date_echeance, reserve.responsable
+            reserve.date_echeance = corps.get('date_echeance', echeance)
+            reserve.responsable = corps.get('responsable', responsable).strip()
+            if reserve.date_echeance != echeance:
+                faits.append('à lever avant le : ' + ' → '.join(
+                    f'{j:%d/%m/%Y}' if j else 'sans date' for j in (echeance, reserve.date_echeance)))
+            if reserve.responsable != responsable:
+                faits.append(f"responsable : {responsable or 'personne'} → {reserve.responsable or 'personne'}")
             if faits:
-                reserve.save(update_fields=['description', 'bloquante', 'date_modification'])
+                reserve.save(update_fields=['description', 'bloquante', 'date_echeance', 'responsable',
+                                            'date_modification'])
                 activity.log_note(
                     chantier, request.user,
                     f"Réserve modifiée : {'' if reecrite else avant + ' '}{', '.join(faits)}",

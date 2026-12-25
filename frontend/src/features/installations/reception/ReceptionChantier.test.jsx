@@ -619,7 +619,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
     const corps = reponseContrat('installations', 'chantier_reserve_modifier', 'corps').data
     const rendue = reponseContrat('installations', 'chantier_reserve_modifier').data
-    const avant = { ...rendue, description: 'Rayure sur le cadre', bloquante: false }
+    const avant = { ...rendue, description: 'Rayure sur le cadre', bloquante: false, date_echeance: null, responsable: '' }
     const levee = { ...avant, id: 16, description: 'Trappe refermée', statut: 'resolue' }
     preparer({ inst: chantier({ peut_remplir: true }) })
     installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [avant, levee] } })
@@ -642,9 +642,14 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(installationsApi.modifierReserveChantier).not.toHaveBeenCalled()
     fireEvent.change(champ, { target: { value: corps.description } })
     fireEvent.click(screen.getByRole('checkbox', { name: /Bloquante/ }))
+    const dialogue = within(champ.closest('[role="alertdialog"], [role="dialog"]'))
+    fireEvent.change(dialogue.getByLabelText('Responsable'), { target: { value: corps.responsable } })
+    fireEvent.change(dialogue.getByLabelText('À lever avant le'), { target: { value: corps.date_echeance } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     expect(await screen.findByText('Réserve modifiée.')).toBeInTheDocument()
     expect(screen.getByText(corps.description)).toBeInTheDocument()
+    expect(screen.getByText(corps.responsable)).toBeInTheDocument()
+    expect(screen.getByText(/à lever avant le 8 janv\./)).toBeInTheDocument()
     expect(installationsApi.modifierReserveChantier).toHaveBeenCalledWith(101, avant.id, corps)
     refuser({ response: { status: 409, data: { detail: 'Réserve levée le 24/12/2026 : elle ne se modifie plus.' } }, config: {} })
     expect(await screen.findByText(/elle ne se modifie plus/)).toBeInTheDocument()
