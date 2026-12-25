@@ -387,11 +387,7 @@ def _emission_pv_gardee(request, acte, lancer, motif_exige=False):
             T.CODE_ETAT, refus[0], effet=refus[1]), request)
     if not regles_etape.raison_pv_reception_avant_installe(chantier):
         return lancer()
-    motif = regles_etape.motif_du_saut(request)
-    if motif_exige and not motif:
-        return Response(
-            regles_etape.corps_motif_pv_reception(request, T.CODE_ETAT),
-            status=status.HTTP_409_CONFLICT)
+    motif = regles_etape.motif_du_saut(request)   # facultatif : tracé s'il est écrit
     with transaction.atomic():  # émission par passe-outre
         reponse = lancer()
         if reponse.status_code == status.HTTP_200_OK:
