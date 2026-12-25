@@ -863,9 +863,8 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
     @extend_schema_field(serializers.BooleanField())
     def get_peut_modifier(self, obj):
         if getattr(self.context.get('view'), 'action', None) == 'list':
-            # Liste : la garde seule (ne dépend que du compte, 0 requête/ligne).
-            from .permissions import peut_modifier_la_fiche
-            return bool(peut_modifier_la_fiche(self.context['request'].user))
+            # Liste : jugé pour toute la page (``cartes_de_la_liste``), 0 requête/ligne.
+            return self._carte(obj).get('peut_modifier', False)
         regle = getattr(self.context.get('view'), 'peut_modifier_le_chantier',
                         None)
         return bool(regle(obj)) if regle is not None else False

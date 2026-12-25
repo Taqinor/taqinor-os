@@ -237,21 +237,24 @@ function BoutonRegler({ l, vers, or, donnees, onFait }) {
     return <GestePlanifier cible={{ installation_id: l.installation_id, reference: l.reference, client: clientDe(l), replanifier: l.geste === 'replanifier_prevenir',
       ...(l.genre === 'pose_sans_equipe' ? { date: donnees.date } : l.geste === 'replanifier_prevenir' ? poseAVenir(donnees, l) : {}) }} libelle={libelleDe(l)} className={classe} onFait={onFait} attendre />
   }
-  if (l.genre === 'acompte') return <GesteAcompte t={l.tranche} vers={vers} className={classe} />
+  if (l.genre === 'acompte' && !l.lecture) return <GesteAcompte t={l.tranche} vers={vers} className={classe} />
   if (l.geste === 'commander_manques') return <GesteCommander installationId={l.installation_id} client={clientDe(l)} libelle={l.bouton} className={classe} onFait={onFait} />
   if (l.geste === 'donner_nouvelles') return <GesteNouvelles l={l} vers={vers} className={classe} onFait={onFait} />
   return <Link to={vers} state={DEPUIS_ICI} className={classe}>{libelleDe(l)}</Link>
 }
 
-/* AUJ-4, AU5-2 — une ligne servie SANS bouton (lecteur sans le droit du geste) n'est pas une
-   impasse : elle mène à l'écran où le fait se lit. Le geste, lui, reste au droit. */
+/* AUJ-4, AU5-2 — une ligne servie SANS bouton (la route du geste refuserait ce compte, droit ou
+   portée) n'est pas une impasse : elle mène à l'écran où le fait se lit. Le geste reste au droit. */
 const SANS_DROIT = {
   manque: { bouton: 'Voir les manques', geste: 'voir_manques' },
   pose_sans_equipe: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
   pose_a_deplacer: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
   pose_a_confirmer: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
   acompte_attendu: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
+  retard: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
 }
+// Servi par chantier sur sa ligne d'argent ; clé absente : le bouton reste.
+const acompteRefuse = (l) => l.genre === 'a_encaisser' && l.peut_demander_acompte === false
 const sansImpasse = (l) => (!l.bouton && SANS_DROIT[l.genre] ? { ...l, ...SANS_DROIT[l.genre], lecture: true } : l)
 
 /* Verdict 2 (1), choix de l'orchestrateur du 24/12 — l'argent dû tient en UNE ligne (nombre
@@ -263,11 +266,12 @@ function argentDu(donnees) {
   if (total === null || !a.tranches?.length) return null
   const connus = chantiersConnus(donnees, [])
   const titres = new Map((donnees.a_regler ?? []).map((l) => [l.installation_id, l.titre]))
+  const refuses = new Set((donnees.a_regler ?? []).filter(acompteRefuse).map((l) => l.installation_id))
   return {
     nb: a.nb_etapes, total,
     tranches: a.tranches.map((t) => {
       const c = connus.get(t.installation_id)
-      return { ...t, reference: c?.reference, titre: titres.get(t.installation_id) ?? ([c?.client, c?.ville].filter(Boolean).join(' — ') || c?.titre || c?.reference || 'Chantier') }
+      return { ...t, lecture: refuses.has(t.installation_id), reference: c?.reference, titre: titres.get(t.installation_id) ?? ([c?.client, c?.ville].filter(Boolean).join(' — ') || c?.titre || c?.reference || 'Chantier') }
     }),
   }
 }
@@ -328,7 +332,8 @@ function Tranche({ t, cible }) {
         <Link to={fiche(t.installation_id)} state={DEPUIS_ICI} className="ch-auj__lien">{t.titre}</Link>
         <span className="ch-auj__detail">{t.libelle} · {du === null ? A_RENSEIGNER : `${du} DH`}</span>
       </div>
-      {!vers ? null : acompte ? <GesteAcompte t={t} vers={vers} /> : <LienTranche t={t} vers={vers} />}
+      {!vers ? null : acompte && t.lecture ? <Link to={vers} state={DEPUIS_ICI} className="ch-auj__bouton">Ouvrir la fiche</Link>
+        : acompte ? <GesteAcompte t={t} vers={vers} /> : <LienTranche t={t} vers={vers} />}
     </li>
   )
 }
@@ -419,6 +424,7 @@ function ligneAcompte(l, donnees) {
   const t = donnees.synthese?.a_encaisser?.tranches?.find((x) => x.installation_id === l.installation_id && estAcompte(x))
   return {
     ...l, genre: 'acompte', detail: finie(l.etat.libelle), bouton: 'Demander l’acompte', geste: 'demander_acompte',
+    ...(acompteRefuse(l) ? { ...SANS_DROIT.acompte_attendu, lecture: true } : {}),
     tranche: { cle: 'acompte', libelle: 'Acompte', montant_ttc: null, attendu: !t, ...t, installation_id: l.installation_id, reference: l.reference, titre: l.titre },
   }
 }

@@ -10,9 +10,11 @@ from unittest import mock
 from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from authentication.models import Company
+from core.dates import aujourd_hui_local
 
 from apps.installations import services
 from apps.installations.models import (
@@ -642,6 +644,81 @@ class EcrituresOuvertesTests(TestCase):
         self.assertIs(lus['ecr-tr-membre']['valider'], False)
         self.assertIs(lus['ecr-designe']['chantier_noter'], False)
         self.assertIs(lus['ecr-designe']['chantier_cocher_checklist'], True)
+
+    def _chantier_en_retard(self, reference='CH-RETARD'):
+        """En retard ET sans nouvelle depuis vingt jours, posé par l'équipe :
+        ses membres le lisent, seul le bureau y écrit."""
+        jour = aujourd_hui_local()
+        inst = Installation.objects.create(
+            company=self.company, reference=reference, statut='planifie',
+            technicien_responsable=self.chef, created_by=self.chef,
+            date_pose_prevue=jour - datetime.timedelta(days=4))
+        Installation.objects.filter(pk=inst.pk).update(
+            date_creation=timezone.now() - datetime.timedelta(days=20))
+        Intervention.objects.create(
+            company=self.company, installation=inst, created_by=self.chef,
+            type_intervention=Intervention.Type.POSE, equipe_ref=self.iv.equipe_ref,
+            date_prevue=jour - datetime.timedelta(days=4))
+        return inst
+
+    def _lignes_a_regler(self, user, inst):
+        r = _api(user).get(f'{BASE}/chantiers/aujourdhui/')
+        self.assertEqual(r.status_code, 200, (user.username, r.data))
+        return {x['genre']: x for x in r.data['a_regler']
+                if x['installation_id'] == inst.pk}
+
+    def test_aujourdhui_geste_servi_ssi_la_route_l_accepte(self):
+        """Échoue sans la correction : « Replanifier et prévenir » et « Donner
+        des nouvelles » servis à l'équipier, dont l'appui rendait 404."""
+        inst = self._chantier_en_retard()
+        base = f'{BASE}/chantiers/{inst.pk}/'
+        # Lues avant tout appel : la nouvelle donnée retire sa ligne.
+        lus = {u.username: self._lignes_a_regler(u, inst) for u in self.comptes}
+        self.assertTrue({'ecr-chef', 'ecr-directeur', 'ecr-membre', 'ecr-tr-membre',
+                         'ecr-lecteur'} <= {nom for nom, x in lus.items() if x}, lus)
+        servis = {}
+        for user in self.comptes:
+            lignes, api = lus[user.username], _api(user)
+            if not lignes:   # hors de sa lecture : aucune ligne
+                continue
+            # Le fait reste dit à qui le lit, geste ou non.
+            self.assertTrue({'retard', 'client_sans_nouvelle'} <= set(lignes), user.username)
+            # Corps vide : 400 une fois les gardes et la portée passées.
+            planifier = api.post(f'{base}planifier-pose/', {}, format='json').status_code
+            ecrire = [api.get(f'{base}lien-whatsapp/').status_code,
+                      api.post(f'{base}nouvelle-donnee/').status_code]
+            for genre, geste, codes in (
+                    ('retard', 'replanifier_prevenir', [planifier]),
+                    ('client_sans_nouvelle', 'donner_nouvelles', ecrire)):
+                ligne = lignes[genre]
+                accepte = not {403, 404} & set(codes)
+                self.assertEqual(ligne['geste'], geste if accepte else None,
+                                 (user.username, genre, codes))
+                self.assertEqual(bool(ligne['bouton']), accepte, (user.username, genre))
+                servis[user.username, genre] = accepte
+        for genre in ('retard', 'client_sans_nouvelle'):
+            self.assertIs(servis['ecr-chef', genre], True)
+            self.assertIs(servis['ecr-directeur', genre], True)
+            self.assertIs(servis['ecr-tr-membre', genre], False)
+            self.assertIs(servis['ecr-lecteur', genre], False)
+
+    def test_aujourdhui_requetes_independantes_du_nombre_de_lignes(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.installations.synthese_chantiers import _retirer_les_gestes_refuses
+        pks = [self._chantier_en_retard().pk]
+
+        def compter():
+            lignes = [{'genre': 'retard', 'installation_id': pk, 'bouton': 'x',
+                       'geste': 'replanifier_prevenir'} for pk in pks]
+            with CaptureQueriesContext(connection) as ctx:
+                _retirer_les_gestes_refuses(lignes, pks, self.comptes[4])
+            return len(ctx)
+        compter()
+        une = compter()
+        pks += [self._chantier_en_retard(f'CH-RETARD-{n}').pk for n in range(5)]
+        self.assertEqual(compter(), une)
 
     def test_position_suit_la_notice_gps(self):
         api = _api(self.iv.technicien)

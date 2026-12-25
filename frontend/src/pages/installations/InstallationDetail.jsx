@@ -1621,9 +1621,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {/* FG386/N91/F21 — état de la synchro terrain hors-ligne (silencieux
                   si en ligne et file vide). */}
               <OfflineSyncIndicator />
-              <Hint>Un numéro de série s’enregistre quand vous cochez son étape.</Hint>
+              {current.ecritures?.cocher_checklist !== false && <Hint>Un numéro de série s’enregistre quand vous cochez son étape.</Hint>}
               <div id="ch-checklist">
-              <ChantierChecklist installationId={id} produits={produits}
+              <ChantierChecklist installationId={id} installation={current} produits={produits}
                                  series={equipements.map((eq) => eq.numero_serie).filter(Boolean)}
                                  onChanged={() => { refreshInstallation(); loadEquipements() }} />
               </div>
@@ -1635,7 +1635,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <Hint>Mise en service enregistrée le {formatDate(current.date_mise_en_service)}.</Hint>
               )}
               <MiseEnService installation={current} mes={mes} setMes={setMes} busy={mesBusy} onEnregistrer={saveMes}
-                peutGerer={peutGerer} peutRelever={grilleGerer} onOuvrirRecette={() => setDemandeRecette((n) => n + 1)} />
+                peutGerer={peutGerer} peutRelever={grilleGerer && current.ecritures?.[current.type_installation === 'agricole' ? 'recette_pompage' : 'recette'] !== false} onOuvrirRecette={() => setDemandeRecette((n) => n + 1)} />
               {current.type_installation === 'industriel' && (
                 <div className="flex flex-col gap-1" data-testid="reception-definitive">
                   {current.date_reception_definitive ? (
@@ -1753,9 +1753,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                               <Button size="sm" variant="outline" onClick={() => startEditEquip(eq)}>
                                 Éditer
                               </Button>
-                              <Button size="sm" variant="ghost" onClick={() => deleteEquip(eq)}>
+                              {eq.peut_supprimer !== false && <Button size="sm" variant="ghost" onClick={() => deleteEquip(eq)}>
                                 Supprimer
-                              </Button>
+                              </Button>}
                             </span>
                           )}
                         </td>
@@ -1823,7 +1823,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             <TabsContent value="photos" className="flex flex-col gap-4">
             {/* ── Photos & fichiers avant/pendant/après (N5) ── */}
             <Section icon={Camera} title="Photos & fichiers">
-              <PhotosReservees><ChantierPhotos installationId={id} /></PhotosReservees>
+              <PhotosReservees><ChantierPhotos installationId={id} installation={current} /></PhotosReservees>
             </Section>
             </TabsContent>
 

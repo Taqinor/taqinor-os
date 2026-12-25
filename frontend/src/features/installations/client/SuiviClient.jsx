@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
+import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import PiedContact, { Icone } from './PiedContact'
 
@@ -77,9 +78,9 @@ function appelClient(salutation) {
 // ACHT1406 écart 5 — une arrivée « prévue » un jour déjà passé n'est jamais dite
 // (le lien vit jusqu'au lendemain de la date prévue) : la ligne est omise.
 function isoLocal(decalageJours = 0) {
-  const n = new Date()
-  n.setDate(n.getDate() + decalageJours)
-  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`
+  const n = new Date(`${todayLocalIso()}T00:00:00Z`) // le jour du serveur, jamais celui du téléphone
+  n.setUTCDate(n.getUTCDate() + decalageJours)
+  return todayLocalIso(n, 'UTC')
 }
 const aujourdhuiIso = () => isoLocal(0)
 // Relecture 3, PC3-09 — ce qui est déjà arrivé ne porte jamais un jour futur : date tue.
@@ -87,11 +88,10 @@ const datePassee = (iso) => (lireDate(iso) && iso.slice(0, 10) <= aujourdhuiIso(
 // PC3-10 — le jour même, une fois l'heure de fin du créneau passée, le créneau n'est
 // plus annoncé : « ce matin », « cet après-midi », sinon « aujourd'hui ». `null` avant.
 function momentAttendu(jourIso, debut, fin) {
-  const n = new Date()
-  const hhmm = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
+  const hhmm = heureMaroc(Date.now())
   if (!heure(fin) || (jourIso || '').slice(0, 10) !== aujourdhuiIso() || hhmm < fin.slice(0, 5)) return null
-  if (n.getHours() < 12) return 'ce matin'
-  return (debut || fin) >= '12' && n.getHours() < 18 ? 'cet après-midi' : "aujourd'hui"
+  if (hhmm < '12') return 'ce matin'
+  return (debut || fin) >= '12' && hhmm < '18' ? 'cet après-midi' : "aujourd'hui"
 }
 function ligneFenetre(intervention) {
   const debut = heure(intervention?.fenetre_debut)

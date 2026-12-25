@@ -15,6 +15,7 @@ from .models import (
     Activity, ActivityType, Attachment, Comment, Follower, Tag, TaggedItem,
     ALLOWED_TARGETS,
 )
+from .selectors import nom_lu
 
 logger = logging.getLogger(__name__)
 
@@ -337,6 +338,14 @@ class AttachmentSerializer(serializers.ModelSerializer):
         # automatiquement. On ne renvoie plus l'URL présignée MinIO, dont
         # l'hôte interne n'est pas joignable depuis le navigateur.
         return f'/api/django/records/attachments/{obj.id}/download/'
+
+    def to_representation(self, instance):
+        # Un montant écrit dans le nom du fichier : masqué pour un compte
+        # interne sans le droit des prix, en clair pour qui l'a déposé.
+        donnees = super().to_representation(instance)
+        requete = self.context.get('request')
+        donnees['filename'] = nom_lu(instance, getattr(requete, 'user', None))
+        return donnees
 
 
 class CommentSerializer(SansMontantMixin, ChampsStrictsSansDecimalMixin,

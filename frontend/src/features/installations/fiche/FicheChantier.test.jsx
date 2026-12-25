@@ -649,6 +649,14 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       expect(screen.queryByRole('button', { name: 'Replanifier la pose' })).toBeNull()
     })
 
+    // Le drapeau du CHANTIER : c'est la route `planifier-pose` que ce geste appelle, pas celle de la journée.
+    it.each([[false, 0], [true, 1], [undefined, 1]])('« … » suit `ecritures.planifier_pose` (%s)', async (planifier_pose, n) => {
+      ouvrir({ servi: { ...EN_POSE, ecritures: { planifier_pose } }, auth: { role: 'responsable', permissions: ['installation_gerer', 'intervention_gerer'] } })
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: /^Autres actions/ }))
+      expect(screen.queryAllByRole('button', { name: 'Replanifier la pose' })).toHaveLength(n)
+    })
+
     it('F-7 — le pied collé ne porte que « Fermer » et « Mettre à jour » ; les autres gestes restent au-dessus', async () => {
       ouvrir()
       await screen.findByTestId('bloc-fil')
@@ -874,5 +882,39 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
     await userEvent.click(screen.getByRole('tab', { name: 'Photos' }))
     expect(await screen.findByText(/réservées à l’équipe du chantier et au Directeur : demandez-les au responsable/)).toBeInTheDocument()
+  })
+
+  // `ecritures` : la réponse de la route pour CE compte. Faux = refus certain ; clé absente = serveur d'avant.
+  describe('un geste que le serveur refusera n’est pas offert', () => {
+    const DROITS = [['faux', { X: false }, false], ['vrai', { X: true }, true], ['clé absente', {}, true], ['sans réponse', undefined, true]]
+    const cas = (cle) => DROITS.map(([nom, e, offert]) => [nom, e && ('X' in e ? { [cle]: e.X } : e), offert])
+
+    it.each(cas('noter'))('note du fil (%s)', async (_nom, ecritures, offert) => {
+      ouvrir({ servi: { ...detail, ecritures } })
+      await screen.findByTestId('bloc-fil')
+      expect(Boolean(vus.fil.onNoter)).toBe(offert)
+      expect(vus.fil.onDeposer).toBeTypeOf('function')
+    })
+
+    it.each(cas('joindre'))('dépôt de fichier dans le fil (%s)', async (_nom, ecritures, offert) => {
+      ouvrir({ servi: { ...detail, ecritures } })
+      await screen.findByTestId('bloc-fil')
+      expect(Boolean(vus.fil.onDeposer)).toBe(offert)
+      expect(vus.fil.onNoter).toBeTypeOf('function')
+    })
+
+    it.each(cas('planifier_pose'))('« Replanifier la pose », à l’ordinateur (%s)', async (_nom, ecritures, offert) => {
+      ouvrir({ servi: { ...detail, statut: 'en_cours', ecritures }, auth: { role: 'responsable', permissions: [] } })
+      await screen.findByTestId('bloc-fil')
+      expect(screen.queryAllByRole('button', { name: 'Replanifier la pose' })).toHaveLength(offert ? 1 : 0)
+    })
+
+    it.each(cas('lien_whatsapp'))('rappel par WhatsApp (%s) : sans le bouton, la phrase dit qui agit', async (_nom, ecritures, offert) => {
+      ouvrir({ servi: { ...detail, ecritures, prochaine_action: ACTION } })
+      expect(await screen.findByText(ACTION.libelle)).toBeInTheDocument()
+      expect(screen.getByText(ACTION.detail)).toBeInTheDocument()
+      expect(screen.queryAllByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toHaveLength(offert ? 1 : 0)
+      expect(screen.queryAllByText('À faire par le bureau : il appelle ou écrit au client.')).toHaveLength(offert ? 0 : 1)
+    })
   })
 })

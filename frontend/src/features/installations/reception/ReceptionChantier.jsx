@@ -14,6 +14,7 @@ import ModifierReserve from './ModifierReserve'
 import pointsRecette from './pointsRecette'
 import { STATUS_LABELS, canonicalRank, canonicalStatus, peutAjouterReserve, peutLeverReserve } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
+import { ecritureOuverte } from '../ecritures'
 import useEstDirecteurSansStore from '../../calepinage/useEstDirecteurSansStore'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
 import InterventionLecteurSon from '../InterventionLecteurSon'
@@ -313,8 +314,9 @@ export default function ReceptionChantier() {
   // P411-02 — ni champ ni « Ajouter » quand le serveur dit qu'il refusera l'ajout à ce compte.
   const peutAjouter = peutAjouterReserve(reception)
   const reservesInconnues = d.reservesRefusees === true
-  // Qui remplit les cases du chantier joint une photo (`peut_remplir` servi par la fiche).
-  const peutPhoto = inst.peut_remplir === true && !annule
+  // Qui remplit les cases du chantier joint une photo (`peut_remplir` et `ecritures.joindre` servis par la fiche).
+  const peutPhoto = inst.peut_remplir === true && ecritureOuverte(inst, 'joindre') && !annule
+  const packAGenerer = Boolean(pack) && !pack.persiste && ecritureOuverte(inst, 'pack_remise')
   const joindrePhoto = (reserveId, fichier) => {
     let piece = null // déjà envoyée : « Réessayer » ne fait que la rattacher
     return geste('reserves', async () => {
@@ -725,9 +727,10 @@ export default function ReceptionChantier() {
           {/* Tour 4 — l'aperçu et l'envoi du procès-verbal sont des DOCUMENTS : rangés ici, ils ne
               poussent plus la zone de signature 48 px au-dessus de sa place dans la maquette. */}
           {/* RC10-2 — un seul rang de liens (pack, procès-verbal, envoi) : la place gagnée va aux pièces. */}
-          {(pack && !pack.persiste) || (lisible && !annule) ? (
+          {/* Absent quand le serveur dit qu'il refusera ce geste à ce compte ; la liste des pièces reste lisible. */}
+          {packAGenerer || (lisible && !annule) ? (
             <p className="ch-reception__note ch-reception__liens">
-              {pack && !pack.persiste ? (
+              {packAGenerer ? (
                 <button type="button" className="ch-reception__lien" disabled={occupe}
                   onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
               ) : null}

@@ -26,12 +26,14 @@ from .. import field_services, photos_client
 from ..droits_intervention import refus_de_role
 from ..permissions import (
     LectureDeLEtatSeulement,
-    FicheReserveeAuBureau, REFUS_VUE_ETAT, lit_seulement_l_etat, peut_modifier_la_fiche,
+    FicheReserveeAuBureau, REFUS_VUE_ETAT, la_route_ouvre, lit_seulement_l_etat,
+    peut_modifier_la_fiche,
 )
 from . import _openapi as oa
 
 MESSAGE_CHOIX_RESERVE = (
     "Seule l'équipe de l'intervention choisit les photos pour le client.")
+MESSAGE_DOCUMENT_RESERVE = "Document réservé au bureau : son nom porte un montant."
 
 
 class ChoixPhotosRequete(serializers.Serializer):
@@ -128,6 +130,7 @@ class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
 
     @oa.extend_schema(responses={(200, '*/*'): oa.OpenApiTypes.BINARY})
     def get(self, request, pk, photo_id):
+        from apps.records.selectors import document_reserve_au_bureau
         from apps.records.storage import fetch_attachment
 
         from ..gps_tracking_service import membre_de_l_intervention
@@ -138,6 +141,8 @@ class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
         att = (photos_client.photo_de_l_intervention(intervention, photo_id)
                if 1 <= int(photo_id) <= oa.ID_MAX else None)
         _refuser_son_reserve(intervention, att, request)
+        if att is not None and document_reserve_au_bureau(att, request.user):
+            raise PermissionDenied(refus_de_role(MESSAGE_DOCUMENT_RESERVE))
         data = fetch_attachment(att.file_key)[0] if att is not None else None
         if not data:
             raise NotFound('Photo introuvable.')
@@ -166,13 +171,17 @@ class SonMemoInterventionView(oa.JsonOnlyMixin, APIView):
 
 
 class _ChantierMixin:
-    def _chantier(self, request, pk):
+    def get_queryset(self):
+        # Portée de la requête en cours : large en lecture, stricte en écriture.
         from ..confirmation_pose import chantiers_lisibles
+        return chantiers_lisibles(self.request)
+
+    def _chantier(self, request, pk):
         if lit_seulement_l_etat(request.user):
             raise PermissionDenied(REFUS_VUE_ETAT)
         if not 1 <= int(pk) <= oa.ID_MAX:
             raise NotFound('Chantier introuvable.')
-        installation = chantiers_lisibles(request).filter(pk=pk).first()
+        installation = self.get_queryset().filter(pk=pk).first()
         if installation is None:
             raise NotFound('Chantier introuvable.')
         return installation
@@ -185,7 +194,8 @@ class PhotosClientChantierView(_ChantierMixin, oa.JsonOnlyMixin, APIView):
     def get(self, request, pk):
         installation = self._chantier(request, pk)
         return Response(photos_client.photos_du_chantier(
-            installation, _ecrit_au_bureau(request, self)))
+            installation, la_route_ouvre(
+                RelirePhotoClientView, 'post', request.user, installation)))
 
 
 class PhotoApercuClientView(_ChantierMixin, oa.JsonOnlyMixin, APIView):

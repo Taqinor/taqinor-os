@@ -15,6 +15,7 @@ import { formatDate } from '../../lib/format'
 import { compressPhotoForUpload } from '../preferences/prefs'
 import DataSaverThumb from '../../features/pwa/DataSaverThumb'
 import { apparierAvantApres } from './apparierPhotos'
+import { ecritureOuverte } from '../../features/installations/ecritures'
 import {
   Button,
   IconButton,
@@ -99,8 +100,10 @@ function BeforeAfterCompare({ before, after, index, label }) {
   )
 }
 
-export default function ChantierPhotos({ installationId }) {
+export default function ChantierPhotos({ installationId, installation }) {
   const isAdmin = useIsAdmin()
+  // Droit servi par le serveur : sans lui, ni dépôt ni changement de phase ; les photos restent lisibles.
+  const peutJoindre = ecritureOuverte(installation, 'joindre')
   const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [busyPhase, setBusyPhase] = useState(null)
@@ -364,16 +367,20 @@ export default function ChantierPhotos({ installationId }) {
                       </span>
                     )}
                   </strong>
-                  <input ref={fileRefs[p.key]} type="file" className="sr-only"
-                         accept="application/pdf,image/png,image/jpeg,image/webp"
-                         capture="environment"
-                         onChange={(e) => { upload(p.key, e.target.files?.[0]); e.target.value = '' }} />
-                  <Button type="button" size="sm" variant="outline"
-                          loading={busyPhase === p.key}
-                          onClick={() => fileRefs[p.key].current?.click()}>
-                    {busyPhase === p.key ? null : <Plus />}
-                    {busyPhase === p.key ? 'Envoi…' : 'Ajouter'}
-                  </Button>
+                  {peutJoindre && (
+                    <>
+                      <input ref={fileRefs[p.key]} type="file" className="sr-only"
+                             accept="application/pdf,image/png,image/jpeg,image/webp"
+                             capture="environment"
+                             onChange={(e) => { upload(p.key, e.target.files?.[0]); e.target.value = '' }} />
+                      <Button type="button" size="sm" variant="outline"
+                              loading={busyPhase === p.key}
+                              onClick={() => fileRefs[p.key].current?.click()}>
+                        {busyPhase === p.key ? null : <Plus />}
+                        {busyPhase === p.key ? 'Envoi…' : 'Ajouter'}
+                      </Button>
+                    </>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {atts.length === 0 && (
@@ -417,7 +424,7 @@ export default function ChantierPhotos({ installationId }) {
                         <Badge tone="info" className="max-w-16 truncate text-[10px]" title={a.originLabel}>
                           {a.originLabel}
                         </Badge>
-                      ) : (
+                      ) : peutJoindre && (
                         /* L5 — sélecteur de phase : re-tague la pièce sans ré-upload. */
                         <Select value={a.phase || 'avant'}
                                 onValueChange={(v) => movePhase(a, v)}>

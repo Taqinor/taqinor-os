@@ -1059,6 +1059,46 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(liens).toEqual([['Ouvrir le planning', '/planification'], ['Ouvrir le planning', '/planification'], ['Ouvrir la fiche', '/chantiers?id=108']])
   })
 
+  describe('geste que la route refuserait à ce compte sur ce chantier', () => {
+    const GESTES_DU_CHANTIER = /Replanifier|Donner des nouvelles|Commander les manques|l’acompte|Vérification/
+    const boutons = () => within(regler()).queryAllByRole('button').map((b) => b.textContent).filter((t) => GESTES_DU_CHANTIER.test(t))
+    beforeEach(() => {
+      argentServi(NON_FACTURE)
+      installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000' } })
+    })
+
+    it('gestes servis null : les lignes restent, aucun bouton d\'écriture, le retard mène à la fiche ; servis : les boutons y sont', async () => {
+      const d = exemple()
+      const servi = rendre(d)
+      await waitFor(() => expect(boutons()).toEqual(expect.arrayContaining(['Replanifier et prévenir', 'Commander les manques', 'Donner des nouvelles'])))
+      const lignes = genres()
+      servi.unmount()
+      for (const l of d.a_regler) if (l.genre !== 'reception') Object.assign(l, { bouton: null, geste: null })
+      rendre(d)
+      expect(genres()).toEqual(lignes)
+      expect(boutons()).toEqual([])
+      const retard = d.a_regler.find((l) => l.genre === 'retard')
+      const ligne = within(regler()).getByText(retard.titre).closest('li')
+      expect(ligne.textContent).toContain(retard.detail)
+      expect(within(ligne).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', `/chantiers?id=${retard.installation_id}`)
+    })
+
+    it.each([[false, 0], [true, 2], [undefined, 2]])('« Demander l\'acompte », peut_demander_acompte %s : %i bouton(s), sur la ligne et sur la tranche', async (droit, attendu) => {
+      const d = exemple()
+      const ligne = { ...sansAcompte(103, 'Riad Fassi — Fès', 'Pose prévue le 21 déc., acompte non reçu'), peut_demander_acompte: droit }
+      if (droit === undefined) delete ligne.peut_demander_acompte
+      d.a_regler = [ligne]
+      rendre(d)
+      await userEvent.setup().click(within(regler()).getByRole('button', { name: 'Voir le détail' }))
+      await waitFor(() => expect(within(regler()).queryAllByText('Vérification…')).toHaveLength(0))
+      expect(within(regler()).queryAllByRole('button', { name: 'Demander l’acompte' })).toHaveLength(attendu)
+      expect(genres()).toEqual(['acompte', 'a_encaisser'])
+      const tranche = within(screen.getByRole('list', { name: 'Tranches à encaisser' })).getAllByRole('listitem')[0]
+      expect(tranche.textContent).toContain('Riad Fassi — Fès')
+      expect(within(tranche).queryAllByRole('link', { name: 'Ouvrir la fiche' })).toHaveLength(attendu ? 0 : 1)
+    })
+  })
+
   it('AU4-8 — le compte dit ses trois parts servies ; aucune part vide', () => {
     const d = exemple()
     Object.assign(d.synthese, { en_cours: 13, a_l_heure: 9, nb_a_regler: 3, en_retard: 1 })

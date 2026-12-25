@@ -37,7 +37,8 @@ from collections import OrderedDict
 from datetime import date, timedelta
 
 from django.db.models import F, Q
-from django.utils import timezone
+
+from core.dates import aujourd_hui_local
 
 from .models import (
     DemandeAchat, Installation, Intervention, Livraison, PreparationMaterielLigne,
@@ -586,7 +587,7 @@ def _bandeau(jours, comptes, sorties):
 def materiel_tous_chantiers(chantiers_qs, user, today=None):
     """``chantiers_qs`` = chantiers visibles de l'appelant (société + portée)."""
     from .field_services import _bom_lines
-    today = today or timezone.localdate()
+    today = today or aujourd_hui_local()
     company = user.company
     # MAT-6 (D-CHL5-10) — le commercial lit les chantiers de SES ventes, la
     # portée même de sa liste ; il n'est responsable technique d'aucun.

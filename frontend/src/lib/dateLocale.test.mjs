@@ -2,7 +2,7 @@
 // Run: node --test src/lib/dateLocale.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { todayLocalIso } from './dateLocale.js'
+import { dateDuJourMaroc, todayLocalIso } from './dateLocale.js'
 
 test('L5-CH4 — base de fuseaux périmée (Casablanca encore à UTC+1) : le jour affiché reste celui du serveur', () => {
   // Entre 23 h et minuit, l'en-tête « Aujourd'hui » annonçait DEMAIN sur un tel
@@ -46,6 +46,20 @@ test('00:30 UTC (01:30 à Casablanca) : même jour UTC et local', () => {
   assert.equal(todayLocalIso(new Date('2026-10-08T00:30:00Z')), '2026-10-08')
 })
 
+test('sans argument à 23:30, base de fuseaux du poste en retard (UTC+1) : le jour du serveur', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-21T23:30:00Z') })
+  const Vrai = Intl.DateTimeFormat
+  Intl.DateTimeFormat = function DateTimeFormat(langue, options) {
+    const timeZone = options?.timeZone === 'Africa/Casablanca' ? 'Etc/GMT-1' : options?.timeZone
+    return new Vrai(langue, { ...options, timeZone })
+  }
+  try {
+    assert.equal(todayLocalIso(), '2026-12-21')
+    // Une date de calendrier posée à minuit sur ce poste reste ce jour-là.
+    assert.equal(todayLocalIso(new Date('2026-12-20T23:00:00Z')), '2026-12-21')
+  } finally { Intl.DateTimeFormat = Vrai }
+})
+
 test('sans argument : une date AAAA-MM-JJ', () => {
   assert.match(todayLocalIso(), /^\d{4}-\d{2}-\d{2}$/)
 })
@@ -59,6 +73,22 @@ test('R44-6 / ACAL1233 — l’échéance d’une tâche ne recule pas d’un jo
     assert.equal(jourEcheanceSociete('2026-11-27', '2026-11-27T15:00:00Z'), '27/11/2026')
     assert.equal(jourEcheanceSociete('2026-12-02', '2026-12-02T14:29:00Z'), '02/12/2026')
     assert.equal(jourEcheanceSociete(null), '—')
+  } finally {
+    if (ancien === undefined) delete process.env.TZ
+    else process.env.TZ = ancien
+  }
+})
+
+test('à 23:30 au Maroc, un poste à UTC+1 est déjà demain : la date de calendrier reste celle du Maroc', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-20T23:30:00Z') })
+  const ancien = process.env.TZ
+  try {
+    for (const poste of ['Etc/GMT-1', 'America/New_York', 'Asia/Tokyo']) {
+      process.env.TZ = poste
+      const d = dateDuJourMaroc()
+      assert.deepEqual([d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getDay()], [2026, 12, 20, 0], poste)
+      assert.equal(todayLocalIso(d), '2026-12-20', poste)
+    }
   } finally {
     if (ancien === undefined) delete process.env.TZ
     else process.env.TZ = ancien

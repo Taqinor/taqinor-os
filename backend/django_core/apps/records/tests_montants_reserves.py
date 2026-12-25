@@ -8,7 +8,9 @@ from unittest import mock
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.db import connection
 from django.test import SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from apps.roles.models import Role
@@ -19,14 +21,18 @@ from authentication.models import Company
 from core import texte_libre as T
 
 from . import services, views
-from .models import Activity, Comment
-from .serializers import ActivitySerializer, CommentSerializer
+from .models import Activity, Attachment, Comment
+from .selectors import document_reserve_au_bureau
+from .serializers import (
+    ActivitySerializer, AttachmentSerializer, CommentSerializer)
 
 User = get_user_model()
 BASE = '/api/django/records'
 TEXTE = 'Onduleur à refixer, retenue de 900 DH'
 MASQUE = f'Onduleur à refixer, retenue de {T.MENTION}'
 SANS_MONTANT = 'Code portail 4582, sonner à 9 h'
+DEVIS = 'devis 45 000 DH.pdf'
+DEVIS_MASQUE = f'devis {T.MENTION}.pdf'
 
 
 def _compte(*codes, **champs):
@@ -59,6 +65,31 @@ class SansBaseTests(SimpleTestCase):
                 for champ in champs:
                     self.assertEqual(tech[champ], lu, classe.__name__)
                     self.assertEqual(bureau[champ], texte, classe.__name__)
+
+    def test_nom_de_piece_jointe(self):
+        """(nom, type, déposée par) : ce que lit le technicien, et si le
+        fichier lui est refusé ; le bureau lit et reçoit tout."""
+        pdf, jpg = 'application/pdf', 'image/jpeg'
+        photo = 'reçu 900 DH.jpg'
+        for nom, mime, auteur, lu, refuse in (
+                (DEVIS, pdf, BUREAU.pk, DEVIS_MASQUE, True),
+                (DEVIS, '', None, DEVIS_MASQUE, True),
+                (DEVIS, pdf, TECH.pk, DEVIS, False),
+                ('acompte_12000.pdf', pdf, BUREAU.pk, f'acompte {T.MENTION}.pdf', True),
+                ('slot:panneaux_en_pose|acompte_12000.jpg', jpg, BUREAU.pk,
+                 f'slot:panneaux_en_pose|acompte {T.MENTION}.jpg', False),
+                ('acompte_12000.pdf', pdf, TECH.pk, 'acompte_12000.pdf', False),
+                ('IMG_20261225_143022.pdf', pdf, BUREAU.pk, 'IMG_20261225_143022.pdf', False),
+                (photo, jpg, BUREAU.pk, f'reçu {T.MENTION}.jpg', False),
+                ('PV-2026-0042.pdf', pdf, BUREAU.pk, 'PV-2026-0042.pdf', False)):
+            piece = Attachment(pk=7, filename=nom, mime=mime, uploaded_by_id=auteur)
+            piece._state.fields_cache['uploaded_by'] = None
+            for user, attendu in ((TECH, (lu, refuse)), (BUREAU, (nom, False))):
+                data = AttachmentSerializer(
+                    piece, context={'request': SimpleNamespace(user=user)}).data
+                self.assertEqual(
+                    (data['filename'], document_reserve_au_bureau(piece, user)),
+                    attendu, (nom, mime, user.username))
 
     def test_journal_la_ligne_de_cout_est_retiree(self):
         ligne = SimpleNamespace(kind='modification', field='cout', field_label='Coût',
@@ -136,6 +167,67 @@ class ParLaRouteTests(TestCase):
     def _activite(self, **corps):
         return self._creer(self.responsable, 'activities',
                            assigned_to=self.tech.pk, **corps)
+
+    def _piece(self, nom, mime, user):
+        return Attachment.objects.create(
+            company=self.company, object_id=self.ticket.pk, uploaded_by=user,
+            content_type=ContentType.objects.get_for_model(self.ticket),
+            file_key=f'attachments/{nom}', filename=nom, mime=mime, size=3)
+
+    def _telecharger(self, user, pk):
+        with mock.patch('apps.records.views.fetch_attachment',
+                        return_value=(b'pdf', None)) as lu:
+            r = self._api(user).get(f'{BASE}/attachments/{pk}/download/')
+        self.assertEqual(lu.called, r.status_code == 200)
+        return r
+
+    def _noms(self, user, pk):
+        """Le nom de la pièce, par chacune des routes qui le rendent."""
+        api = self._api(user)
+        detail = api.get(f'{BASE}/attachments/{pk}/')
+        toutes = api.get(f'{BASE}/attachments/all/')
+        self.assertEqual((detail.status_code, toutes.status_code), (200, 200))
+        return {self._lire(user, 'attachments', pk)['filename'], detail.data['filename'],
+                *(p['filename'] for p in toutes.data['results'] if p['id'] == pk)}
+
+    def test_document_reserve_refuse_au_technicien_servi_au_bureau(self):
+        devis = self._piece(DEVIS, 'application/pdf', self.responsable).pk
+        refus = self._telecharger(self.tech, devis)
+        self.assertEqual(refus.status_code, 404)
+        # Rien ne distingue ce refus d'une pièce inexistante.
+        self.assertEqual(refus.data['detail'],
+                         self._telecharger(self.tech, 999999999).data['detail'])
+        self.assertEqual(self._noms(self.tech, devis), {DEVIS_MASQUE})
+        recu = self._telecharger(self.responsable, devis)
+        self.assertEqual((recu.status_code, recu.content), (200, b'pdf'))
+        self.assertIn(DEVIS, recu['Content-Disposition'])
+        self.assertEqual(self._noms(self.responsable, devis), {DEVIS})
+
+    def test_qui_a_depose_le_document_le_garde(self):
+        devis = self._piece(DEVIS, 'application/pdf', self.tech).pk
+        recu = self._telecharger(self.tech, devis)
+        self.assertEqual(recu.status_code, 200)
+        self.assertIn(DEVIS, recu['Content-Disposition'])
+        self.assertEqual(self._noms(self.tech, devis), {DEVIS})
+
+    def test_photo_servie_sans_le_montant_de_son_nom(self):
+        photo = self._piece('reçu 900 DH.jpg', 'image/jpeg', self.responsable).pk
+        recu = self._telecharger(self.tech, photo)
+        self.assertEqual(recu.status_code, 200)
+        self.assertNotIn('900', recu['Content-Disposition'])
+        self.assertEqual(self._noms(self.tech, photo), {f'reçu {T.MENTION}.jpg'})
+
+    def test_liste_des_pieces_sans_requete_par_ligne(self):
+        def requetes():
+            with CaptureQueriesContext(connection) as lues:
+                self._api(self.tech).get(f'{BASE}/attachments/', self.cible)
+            return len(lues)
+        self._piece(DEVIS, 'application/pdf', self.responsable)
+        requetes()   # les caches chauds, la mesure ne compte que la liste
+        une = requetes()
+        for _ in range(4):
+            self._piece(DEVIS, 'application/pdf', self.responsable)
+        self.assertEqual(requetes(), une)
 
     def test_non_auteur_seul_le_montant_part(self):
         com = self._creer(self.responsable, 'comments', body=TEXTE)

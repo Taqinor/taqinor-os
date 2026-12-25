@@ -2388,10 +2388,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         result = []
         # Techniciens assignés
         tech_ids = [k for k in by_tech if k != 'non_assigne']
-        if tech_ids:
-            techs = {u.id: u for u in User.objects.filter(id__in=tech_ids)}
-        else:
-            techs = {}
+        techs = {u.id: u for u in User.objects.filter(id__in=tech_ids)}  # vide : aucune requête
+        # ``ecritures`` par carte, comme la liste : une carte que la route refuserait ne se glisse pas.
+        ecritures = intervention_liens.ecritures_des_interventions(
+            [iv for intervs in by_tech.values() for iv in intervs], request.user)
         for tech_id, intervs in by_tech.items():
             if tech_id == 'non_assigne':
                 tech_data = {'id': None, 'nom': 'Non assigné'}
@@ -2403,8 +2403,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 }
             result.append({
                 'technicien': tech_data,
-                'interventions': InterventionSerializer(
-                    intervs, many=True, context={'request': request}).data,
+                'interventions': [{**ligne, 'ecritures': ecritures[ligne['id']]} for ligne in InterventionSerializer(
+                    intervs, many=True, context={'request': request}).data],
             })
         # Trier : techniciens assignés d'abord (par nom), puis non assigné
         result.sort(key=lambda x: (x['technicien']['id'] is None,
@@ -2467,10 +2467,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         ordonnées géographiquement (plus proche voisin depuis le dépôt /
         position actuelle). Chaque arrêt inclut un lien « Itinéraire » Google Maps.
         Param optionnel : date (YYYY-MM-DD, défaut=aujourd'hui)."""
-        from django.utils.timezone import localdate
+        from core.dates import aujourd_hui_local
         company = request.user.company
         jour = str(date_ou_400(request.query_params.get('date'), 'date')
-                   or localdate())
+                   or aujourd_hui_local())
         from ..selectors_portee import interventions_de_la_personne
         qs = (interventions_de_la_personne(  # ACHT51 — hors annulées
             Intervention.objects.actives().filter(company=company, date_prevue=jour),

@@ -1,3 +1,4 @@
+import { dateDuJourMaroc } from '../../lib/dateLocale.js'
 import { formatDate } from '../../lib/format.js'
 
 // Statuts du chantier (réalisation physique) — couche INDÉPENDANTE de
@@ -124,7 +125,7 @@ export const datePoseDe = (it) => (it?.date_pose !== undefined ? it.date_pose : 
 // pose réelle n'est pas saisie, et qu'il n'a pas encore atteint « Installé »
 // (donc ni installé/réceptionné/clôturé) et n'est pas annulé. Calcul à la
 // lecture (aucune donnée serveur supplémentaire).
-export function isPoseEnRetard(item, today = new Date()) {
+export function isPoseEnRetard(item, today = dateDuJourMaroc()) {
   if (!item || item.annule) return false
   if (item.date_pose_reelle) return false
   const prevue = datePoseDe(item)
@@ -153,7 +154,7 @@ export function nextBestAction(item) {
 
 // N13 — poses « à venir » : chantiers PLANIFIÉ (canonique) dont la date prévue
 // tombe entre aujourd'hui et J+`days` inclus, non annulés. Calcul à la lecture.
-export function upcomingPoses(items, days = 7, today = new Date()) {
+export function upcomingPoses(items, days = 7, today = dateDuJourMaroc()) {
   const t = new Date(today)
   const start = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
   const end = new Date(t)
@@ -170,7 +171,7 @@ export function upcomingPoses(items, days = 7, today = new Date()) {
 
 // N14 — charge par installateur : nb de poses À VENIR (≤ `days` j) par
 // technicien responsable. Renvoie [{ nom, count }] trié décroissant.
-export function installerLoad(items, days = 14, today = new Date()) {
+export function installerLoad(items, days = 14, today = dateDuJourMaroc()) {
   const counts = new Map()
   for (const it of upcomingPoses(items, days, today)) {
     const nom = equipeDe(it) || 'Non assigné'
@@ -183,7 +184,7 @@ export function installerLoad(items, days = 14, today = new Date()) {
 
 // N14 — synthèse funnel : compte des chantiers par statut canonique + total en
 // retard. Renvoie { rows: [{ key, label, count }], retard }.
-export function funnelSummary(items, today = new Date()) {
+export function funnelSummary(items, today = dateDuJourMaroc()) {
   const counts = Object.fromEntries(INSTALLATION_STATUSES.map((s) => [s, 0]))
   let retard = 0
   for (const it of items ?? []) {

@@ -188,6 +188,37 @@ describe('InstallationDetail — ACHT3 gestes refusés masqués', () => {
     expect(screen.getByText('412')).toBeInTheDocument()
   })
 
+  it.each([
+    ['refusée', 'residentiel', { recette: false, recette_pompage: true }, false],
+    ['de pompage refusée', 'agricole', { recette: true, recette_pompage: false }, false],
+    ['permise', 'residentiel', { recette: true, recette_pompage: false }, true],
+    ['de pompage permise', 'agricole', { recette: false, recette_pompage: true }, true],
+  ])('Technicien, fiche de recette %s : « Noter mes relevés » suit le droit servi', async (_cas, type_installation, ecritures, offert) => {
+    const user = userEvent.setup()
+    rendre({ id: 25, reference: 'CH-25', statut: 'installe', annule: false, mes_tension: '412', peut_modifier: false, peut_remplir: true, type_installation, ecritures },
+      { role: 'normal', role_nom: 'Technicien', permissions: ['chantiers_voir', 'installation_gerer', 'intervention_gerer'] })
+    await ouvrirJalons(user)
+    expect(await screen.findByText('412')).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: 'Noter mes relevés' })).toHaveLength(offert ? 1 : 0)
+  })
+
+  it('équipements : « Supprimer » suit le droit servi sur la ligne, « Éditer » reste', async () => {
+    const user = userEvent.setup()
+    const lire = vi.spyOn(savApi, 'getEquipements').mockResolvedValue({ data: [
+      { id: 1, produit_nom: 'Onduleur refusé', statut: 'en_service', peut_supprimer: false },
+      { id: 2, produit_nom: 'Onduleur permis', statut: 'en_service', peut_supprimer: true },
+      { id: 3, produit_nom: 'Onduleur sans clé', statut: 'en_service' },
+    ] })
+    rendre({ id: 26, reference: 'CH-26', statut: 'installe', annule: false },
+      { role: 'admin', permissions: ['installation_gerer', 'equipement_voir', 'equipement_gerer'] })
+    await user.click(await screen.findByRole('tab', { name: /Matériel/ }))
+    const gestes = async (nom) => within((await screen.findByText(nom)).closest('tr')).getAllByRole('button').map((b) => b.textContent.trim())
+    expect(await gestes('Onduleur refusé')).toEqual(['Éditer'])
+    expect(await gestes('Onduleur permis')).toEqual(['Éditer', 'Supprimer'])
+    expect(await gestes('Onduleur sans clé')).toEqual(['Éditer', 'Supprimer'])
+    lire.mockRestore()
+  })
+
   // G2 (ACHT1529) — redater ou annuler une intervention : bureau seul.
   it('interventions : « Éditer » et « Annuler l\'intervention » suivent les clés de droit servies', async () => {
     const user = userEvent.setup()

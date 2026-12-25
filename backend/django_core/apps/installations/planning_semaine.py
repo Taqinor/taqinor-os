@@ -22,17 +22,20 @@ from collections import defaultdict
 
 from django.db.models import Exists, OuterRef, Q
 
-from core.scoping import visible_user_ids
+from core.scoping import portee_memorisee, visible_user_ids
 
 from . import selectors, weather
 from .date_de_pose import equipe_de_pose, est_estampillee, poses_retenues
+from .ecritures_ouvertes import _vue_de_la_route
 from .entete_chantier import equipes_des_chantiers
 from .indisponibilites import indisponibilites_actives
 from .models import Equipe, IndisponibiliteRessource, Installation, Intervention
 from .prochaine_action import preparations_chantiers
 from .carte_chantier import _livraisons_prevues, initiale_equipe, position_du_site, resumes_materiel
 from .nom_client import nom_personne
-from .permissions import lit_seulement_l_etat, peut_modifier_la_fiche
+from .permissions import (
+    les_objets_ouverts, lit_seulement_l_etat, peut_modifier_la_fiche,
+)
 from .selectors_lot import (
     jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose, statuts_avant_pose,
     verdict_de_pose,
@@ -449,7 +452,7 @@ def _cles_du_chantier(complement, est_une_pose):
             'confirmation_client': complement['confirmation'] if est_une_pose else None}
 
 
-def _carte_sans_intervention(inst, peut_modifier, complement):
+def _carte_sans_intervention(inst, complement):
     """Carte d'une pose datée sans intervention : ``intervention_id`` et
     « jour N sur M » ``null`` (rien à compter), jamais en conflit (aucune
     affectation écrite)."""
@@ -460,12 +463,11 @@ def _carte_sans_intervention(inst, peut_modifier, complement):
             'type_libelle': Intervention.Type.POSE.label,
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
             'jour_rang': None, 'jour_total': None, 'conflit': False,
-            'peut_modifier': peut_modifier,
             'latitude': latitude, 'longitude': longitude,
             **_cles_du_chantier(complement, True)}
 
 
-def _a_placer(installations, user, peut=True):
+def _a_placer(installations, user):
     """Chantiers avant « En cours », non annulés, sans date de pose au sens
     de ``date_de_pose`` (règle unique, rejeu C1) : ni ``date_pose_prevue`` ni
     intervention de pose non annulée datée.
@@ -495,7 +497,7 @@ def _a_placer(installations, user, peut=True):
                     'puissance_kwc': _kwc(inst), 'prete': prete,
                     'prete_libelle': 'Prête, date de pose à fixer' if prete else None,
                     'avertissement_dossier': preparations[inst.pk].get('avertissement_dossier'),
-                    'manques': manques, 'peut_modifier': peut})
+                    'manques': manques})
     return res
 
 
@@ -593,7 +595,7 @@ def _noms_techniciens(company, par_equipe):
             for k in par_equipe if isinstance(k, str)}
 
 
-def _carte(iv, jours_pose, en_conflit, peut_modifier, complement):
+def _carte(iv, jours_pose, en_conflit, complement):
     inst = iv.installation
     jour = jour_sur_total(iv, jours_pose) or {}
     latitude, longitude = position_du_site(inst)
@@ -604,15 +606,36 @@ def _carte(iv, jours_pose, en_conflit, peut_modifier, complement):
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
             'jour_rang': jour.get('n'), 'jour_total': jour.get('total'),
             'conflit': iv.id in en_conflit,
-            'peut_modifier': peut_modifier,
             'latitude': latitude, 'longitude': longitude,
             **_cles_du_chantier(complement, iv.type_intervention == Intervention.Type.POSE)}
 
 
+def _dire_ce_qui_se_deplace(rows, a_placer, user):
+    """Pose ``peut_modifier`` sur chaque carte de ``rows`` et chaque « à placer »
+    (rendus tels quels). La semaine se LIT plus large qu'elle ne s'écrit (son
+    équipe, G1) : vrai seulement si les routes que l'écran appelle acceptent CE
+    chantier de CE compte. Changer la date = ``planifier-pose`` ; retirer = la
+    date de chaque pose, puis celle du chantier. Un jour de pose refusé fige
+    les autres : ils bougent ensemble. Une requête par portée distincte."""
+    cartes = [c for eq in rows for j in eq['jours'] for c in j['cartes']]
+    poses = {c['intervention_id']: c['installation_id'] for c in cartes
+             if c['intervention_id'] and c['type'] == Intervention.Type.POSE}
+    ids, lues = {c['installation_id'] for c in cartes + a_placer}, {}
+    chantier = _vue_de_la_route('installation-detail')
+    with portee_memorisee():
+        ouverts = les_objets_ouverts(chantier, 'planifier_pose', user, ids, lues=lues)
+        ouverts &= les_objets_ouverts(chantier, 'partial_update', user, ids, methode='PATCH',
+                                      corps={'date_pose_prevue': None}, lues=lues)
+        libres = les_objets_ouverts(_vue_de_la_route('intervention-detail'), 'partial_update', user,
+                                    poses, methode='PATCH', corps={'date_prevue': None}, lues=lues)
+    figes = {inst for iv, inst in poses.items() if iv not in libres}
+    for c in cartes + a_placer:
+        c['peut_modifier'] = c['installation_id'] in ouverts - figes
+    return a_placer
+
+
 def planning_semaine(company, installations, user, debut):
     """``installations`` = queryset de portée de l'écran (société + visibilité)."""
-    # ACHT1426 — même garde que l'écriture (``planifier-pose``), une fois.
-    peut = peut_modifier_la_fiche(user)
     # G5 — la semaine se lit sur sept jours ; le dernier n'est servi que s'il
     # porte une carte (une pose du dimanche n'était nulle part à l'écran).
     dimanche = debut + datetime.timedelta(days=NB_JOURS)
@@ -703,10 +726,10 @@ def planning_semaine(company, installations, user, debut):
                      'lecture_partielle': visibles is not None and not (
                          eid in mes_equipes or tech in visibles),
                      'jours': [{'date': j.isoformat(),
-                                'cartes': [_carte(iv, jours_pose, en_conflit, peut,
+                                'cartes': [_carte(iv, jours_pose, en_conflit,
                                                   complements[iv.installation_id])
                                            for iv in par_jour.get(j, [])]
-                                + [_carte_sans_intervention(i, peut, complements[i.pk])
+                                + [_carte_sans_intervention(i, complements[i.pk])
                                    for i in datees.get(j, [])]}
                                for j in jours]})
         occupes = sorted(set(par_jour) | set(datees))
@@ -733,7 +756,8 @@ def planning_semaine(company, installations, user, debut):
                                            if any(iv.id in en_conflit for iv in v)]})
     return {'debut': debut.isoformat(), 'jours': [{'date': j.isoformat()} for j in jours],
             'equipes': rows, 'conflits': conflits,
-            'a_placer': _a_placer(installations, user, peut), 'charge': charge,
+            'a_placer': _dire_ce_qui_se_deplace(rows, _a_placer(installations, user), user),
+            'charge': charge,
             'nb_prets_a_poser': nombre_prets_a_poser(prets, user),
             'indisponibilites': indisponibilites,
             'peut_saisir_indisponibilite': peut_saisir_indisponibilite(user),

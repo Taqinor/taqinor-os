@@ -1087,10 +1087,55 @@ class ConfirmationDatePoseTests(TestCase):
         self.assertEqual(r.status_code, 403, r.content)
         self.assertFalse(ReponseDatePose.objects.exists())
 
+    def _cocher_selon(self, role, **chantier):
+        """(lecture, droit servi, réponse du POST) pour ``role``, affecté à la pose."""
+        compte = self._user(role)
+        Intervention.objects.filter(pk=self.interv.pk).update(technicien=compte)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            technicien_responsable=compte if chantier.get('a_lui') else None)
+        api = _auth(compte)
+        lu = api.get(self._url())
+        lot = api.get(f'{BASE}confirmations-date-pose/')
+        r = api.post(self._url(), {'date': self.jour_pose.isoformat()}, format='json')
+        if lot.status_code == 200:
+            for ligne in lot.json()['confirmations']:
+                self.assertEqual(ligne['peut_confirmer'], r.status_code == 200, role)
+        return lu.status_code, lu.json().get('peut_confirmer'), r.status_code
+
+    def test_peut_confirmer_est_faux_quand_la_route_refuserait(self):
+        for role in ('Directeur', 'Administrateur', 'Responsable', 'Technicien responsable',
+                     'Technicien', 'Viewer', 'Utilisateur', 'Commercial', 'Admin Ventes'):
+            for a_lui in (True, False):
+                with self.subTest(role=role, a_lui=a_lui):
+                    lecture, droit, ecriture = self._cocher_selon(role, a_lui=a_lui)
+                    self.assertIn(ecriture, (200, 403, 404))
+                    if lecture == 200:
+                        self.assertIs(droit, ecriture == 200)
+                    else:
+                        self.assertNotEqual(ecriture, 200)
+        # Affecté à la pose d'un chantier qui n'est pas le sien : il lit, sans cocher.
+        self.assertEqual(self._cocher_selon('Technicien responsable'), (200, False, 404))
+        self.assertEqual(
+            self._cocher_selon('Technicien responsable', a_lui=True), (200, True, 200))
+
     def test_le_technicien_affecte_lit_les_photos_du_chantier_sans_relire(self):
         r = _auth(self.technicien).get(f'{BASE}{self.inst.pk}/photos-client/')
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual((r.json()['peut_relire'], r.json()['photos']), (False, []))
+
+    def test_peut_relire_est_faux_hors_de_la_portee_de_la_relecture(self):
+        """Affecté à la pose d'un chantier qui n'est pas le sien, le technicien
+        responsable lit les photos ; la relecture répond 404, le droit servi est faux."""
+        url = f'{BASE}{self.inst.pk}/photos-client/'
+        for a_lui, dit in ((False, 'Chantier introuvable.'), (True, 'Photo introuvable.')):
+            compte = self._user('Technicien responsable')
+            Intervention.objects.filter(pk=self.interv.pk).update(technicien=compte)
+            Installation.objects.filter(pk=self.inst.pk).update(
+                technicien_responsable=compte if a_lui else None)
+            lu = _auth(compte).get(url)
+            self.assertEqual((lu.status_code, lu.json()['peut_relire']), (200, a_lui))
+            r = _auth(compte).post(f'{url}987654/relire/', {'decision': 'retirer'}, format='json')
+            self.assertEqual((r.status_code, r.json()['detail']), (404, dit))
 
     def test_un_technicien_sans_intervention_sur_le_chantier_recoit_404(self):
         etranger = self._user('Technicien', 'Karim', 'Saidi')
@@ -1641,6 +1686,18 @@ class PhotosClientTests(TestCase):
             r = _auth(self.technicien).get(url)
         self.assertEqual((r.status_code, r.content), (200, b'image'))
         self.assertEqual(r['X-Content-Type-Options'], 'nosniff')
+
+    def test_un_document_au_nom_reserve_n_est_pas_servi_au_technicien(self):
+        from unittest import mock
+
+        from apps.installations.views.photos_client import MESSAGE_DOCUMENT_RESERVE
+        a = self._photo(nom='devis 45 000 DH.pdf')
+        type(a).objects.filter(pk=a.pk).update(
+            mime='application/pdf', uploaded_by=self.directeur)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'pdf', None)):
+            refus, servi = self._fichier(self.technicien, a), self._fichier(self.directeur, a)
+        self.assertEqual((refus.status_code, refus.json()['detail']), (403, MESSAGE_DOCUMENT_RESERVE))
+        self.assertEqual((servi.status_code, servi.content), (200, b'pdf'))
 
     def test_un_technicien_sans_lien_avec_l_intervention_ne_lit_pas_la_photo(self):
         from unittest import mock

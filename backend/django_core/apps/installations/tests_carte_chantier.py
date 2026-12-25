@@ -20,6 +20,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.installations.models import (
     Equipe, Installation, Intervention, StockReservation)
+from apps.roles.models import Role
+from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
 from apps.stock.models import BonCommandeFournisseur, Fournisseur, Produit
 
 User = get_user_model()
@@ -298,6 +300,33 @@ class CarteChantierTests(TestCase):
         for _ in range(7):
             self._chantier(requis=8)
         self.assertEqual(avec_3, compter())
+
+    def test_peut_modifier_faux_ssi_le_patch_de_ce_chantier_est_refuse(self):
+        """Le Technicien responsable LIT les chantiers de son équipe et ne modifie
+        que ceux qu'il porte. ROUGE sans la portée : vrai partout, puis un 404."""
+        def compte(nom):
+            role, _ = Role.objects.get_or_create(company=self.company, nom=nom, defaults={
+                'permissions': list(dict(CANONICAL_SYSTEM_ROLES)[nom])})
+            return User.objects.create_user(
+                username=f'liste-{next(_seq)}', password='x', company=self.company, role=role)
+        chef = compte('Technicien responsable')
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Portée')
+        equipe.membres.add(chef)
+        sien, bureau = self._chantier(), self._chantier()
+        Installation.objects.filter(pk=sien.pk).update(created_by=chef)
+        Installation.objects.filter(pk=bureau.pk).update(created_by=self.user)
+        Intervention.objects.create(
+            company=self.company, installation=bureau, created_by=self.user, equipe_ref=equipe,
+            type_intervention=Intervention.Type.POSE, date_prevue=datetime.date.today())
+        for user, attendu in ((compte('Directeur'), {sien.pk: True, bureau.pk: True}),
+                              (chef, {sien.pk: True, bureau.pk: False}), (compte('Technicien'), {})):
+            self.api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+            servis = {pk: ligne['peut_modifier'] for pk, ligne in self._liste().items()}
+            self.assertEqual(servis, attendu)
+            for pk, peut in servis.items():
+                # Un corps refusé (400) après les droits : rien n'est écrit.
+                code = self.api.patch(f'{BASE}{pk}/', {'date_pose_prevue': 'x'}, format='json').status_code
+                self.assertIs(peut, code not in (403, 404), (user.role.nom, pk, code))
 
     def test_cles_du_contrat_servies_ou_sous_leur_alias(self):
         inst = self._chantier()
