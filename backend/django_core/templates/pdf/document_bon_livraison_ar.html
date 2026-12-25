@@ -90,7 +90,7 @@
     <div class="meta-item"><strong>{{ L('date_livraison') }}</strong><span>{{ date_livraison.strftime('%d/%m/%Y') }}</span></div>
     {% endif %}
     {% if systeme.puissance_kwc is not none %}
-    <div class="meta-item"><strong>{{ L('puissance') }}</strong><span>{{ systeme.puissance_kwc }} kWc</span></div>
+    <div class="meta-item"><strong>{{ L('puissance') }}</strong><span>{{ systeme.puissance_kwc|nombre_compact }} kWc</span></div>
     {% endif %}
   </div>
 
@@ -101,7 +101,7 @@
       <tr>
         <td>{{ loop.index }}</td>
         <td>{{ c.designation }}{% if c.marque %} — {{ c.marque }}{% endif %}</td>
-        <td class="text-left">{{ c.quantite }}</td>
+        <td class="text-left">{{ c.quantite|nombre_compact }}</td>
       </tr>
       {% endfor %}
       {% if not composants %}

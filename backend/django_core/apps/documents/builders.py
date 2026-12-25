@@ -34,6 +34,7 @@ from apps.ventes.utils.pdf import _company_context
 # `_company_context` ci-dessus (déjà cross-app) — jamais un import de
 # `apps.ventes.models`/`views`.
 from apps.ventes.utils.libelles_ar import document_langue
+from core.affichage_chantier import nombre_compact
 from core.pdf import render_pdf
 
 logger = logging.getLogger(__name__)
@@ -1147,7 +1148,7 @@ def generate_attestation(chantier, attestation_type, date_emission=None):
     ctx = _base_context(chantier)
 
     puissance = (
-        f"de {chantier.puissance_installee_kwc} kWc"
+        f"de {nombre_compact(chantier.puissance_installee_kwc)} kWc"
         if chantier.puissance_installee_kwc is not None else ""
     )
     client = chantier.client

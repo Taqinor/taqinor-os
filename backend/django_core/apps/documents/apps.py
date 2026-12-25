@@ -21,6 +21,14 @@ class DocumentsConfig(AppConfig):
         # chantier (core.events) : préparation des actes, annulation.
         from importlib import import_module
         import_module(f'{self.name}.receivers')
+        # Filtres des gabarits PDF de chantier (nombres français) posés sur le moteur Jinja partagé.
+        from django.template import engines
+
+        from core import affichage_chantier
+        engines['jinja2'].env.filters.update({
+            nom: getattr(affichage_chantier, nom)
+            for nom in ('nombre_compact',)
+        })
         # Le jeton du lien public d'un acte (PDF, état, signature) ne s'écrit
         # dans aucun journal (``core.chemins_sensibles``).
         from core import chemins_sensibles

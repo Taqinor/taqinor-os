@@ -160,8 +160,8 @@
         {% for c in consommation %}
         <tr>
           <td>{{ c.designation }}{% if c.hors_nomenclature %} <span class="muted">(hors devis)</span>{% endif %}</td>
-          <td class="text-right">{{ c.quantite_prevue }}</td>
-          <td class="text-right">{{ c.quantite_utilisee }}</td>
+          <td class="text-right">{{ c.quantite_prevue|nombre_compact }}</td>
+          <td class="text-right">{{ c.quantite_utilisee|nombre_compact }}</td>
           <td>{% if c.variance != 0 %}{{ c.justification or '—' }}{% else %}—{% endif %}</td>
         </tr>
         {% endfor %}

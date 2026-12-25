@@ -230,7 +230,7 @@ class DocumentHtmlContentTest(TestCase):
         self.builders.generate_pv_reception(self.chantier)
         html = self._captured_html(mock_pdf)
         self.assertIn('Bon pour accord', html)
-        self.assertIn('6.60', html)  # puissance kWc
+        self.assertIn('6,6 kWc', html)  # puissance kWc
 
     def test_attestation_company_identity(self, mock_pdf, _dl):
         mock_pdf.return_value = b'%PDF-fake'

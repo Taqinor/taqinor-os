@@ -91,7 +91,7 @@
 
   <div class="meta-row">
     {% if systeme.puissance_kwc is not none %}
-    <div class="meta-item"><strong>Puissance</strong><span>{{ systeme.puissance_kwc }} kWc</span></div>
+    <div class="meta-item"><strong>Puissance</strong><span>{{ systeme.puissance_kwc|nombre_compact }} kWc</span></div>
     {% endif %}
     {% if systeme.type_installation %}
     <div class="meta-item"><strong>Type</strong><span>{{ systeme.type_installation }}</span></div>
@@ -113,7 +113,7 @@
       <tr>
         <td>{{ loop.index }}</td>
         <td>{{ c.designation }}</td>
-        <td class="text-right">{{ c.quantite }}</td>
+        <td class="text-right">{{ c.quantite|nombre_compact }}</td>
       </tr>
       {% endfor %}
     </tbody>
