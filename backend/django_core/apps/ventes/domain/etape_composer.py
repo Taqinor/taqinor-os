@@ -863,7 +863,11 @@ from apps.ventes.domain.composition import (  # noqa: E402 — fin de module (an
     composition_deux_optimiseurs,
     composition_residentielle,
 )
-from apps.ventes.domain.memo_calcul import carnet_ouvert, empreinte, une_fois  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+from apps.ventes.domain.memo_calcul import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+    carnet_ouvert,
+    empreinte,
+    une_fois,
+)
 from apps.ventes.domain.taille import _AUTO_PANEL_WATT  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.transport import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     appliquer_bareme_transport,
