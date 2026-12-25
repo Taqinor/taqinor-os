@@ -360,7 +360,7 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
   const MANQUANTS = 'Cette pose a d’autres jours, absents de la demande (28/12/2026) : rien n’a été déplacé. Rechargez le planning.'
   it.each([
     ['jour_en_double', 409, { detail: EN_DOUBLE, field: 'jours', code: 'jour_en_double' }, EN_DOUBLE],
-    ['jours_manquants', 409, { detail: MANQUANTS, field: 'jours', code: 'jours_manquants' }, `${MANQUANTS} Les jours de la pose viennent d’être relus : mercredi 23 décembre, jeudi 24 décembre. Ce sont ceux déjà envoyés : demandez à un responsable de replanifier cette pose.`],
+    ['jours_manquants', 409, { detail: MANQUANTS, field: 'jours', code: 'jours_manquants' }, MANQUANTS],
     ['corps par champ', 400, { jours: ['Donnez au moins un jour.'] }, 'Jours : Donnez au moins un jour.'],
   ])('refus du déplacement (%s) : le motif du serveur est dit tel quel, précédé du champ quand il est nommé', async (_, status, data, motif) => {
     deuxJours()

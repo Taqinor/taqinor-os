@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom'
 import { CalendarOff, ChevronDown } from 'lucide-react'
 import { Spinner } from '../../ui'
 import {
-  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, ATTENTE, attenteClient, remedesDe, rangerBande, nomsDuCadre, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, raisonRemede, nomJalon,
+  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, ATTENTE, attenteClient, remedesDe, rangerBande, nomsDuCadre, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, raisonRemede, materielRemede, nomJalon,
 } from './PlanningSemaine.helpers'
 
 // La carte (Leaflet) est un gros module : chargée à la demande, comme « Ma tournée ».
@@ -361,6 +361,7 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
           <span className="pl-propose__titre">{`Proposé ici : ${g.propose.client}`}</span>
           {g.propose.jalon && <span className="pl-propose__qui">{`déplace aussi ${nomJalon(g.propose.jalon)} du ${abrege(g.propose.jalon.date)} ${quantieme(g.propose.jalon.date)}`}</span>}
           {g.propose.nom_personne && eq.technicien_id == null && <span className="pl-propose__qui">{`avec ${g.propose.nom_personne}`}</span>}
+          {materielRemede(g.propose) && <span className="pl-propose__qui">{g.propose.materiel_manques > 0 ? `${g.propose.materiel_manques} ${g.propose.materiel_manques > 1 ? 'manquent' : 'manque'}` : majuscule(materielRemede(g.propose))}</span>}
           {onValider && g.propose.modifiable && <button type="button" className="pl-lien" aria-label={`Valider la proposition : ${g.propose.client}`} onClick={() => onValider(g.propose)}>Valider</button>}
         </div>
       )
