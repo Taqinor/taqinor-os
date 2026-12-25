@@ -4866,3 +4866,92 @@ automatique de certains toits.
 le lien « clic → pose marquée modifiée » (`CoqueAtelier.jsx`) est lu, pas exécuté ; une nouvelle simulation après
 enregistrement corrige-t-elle le devis : non testé. Sondes : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv49-out/`
 (banc seulement).
+
+## EN TÊTE (hors calepinage, trouvé en jugeant `main`) : le lien de suivi d'un chantier peut montrer le devis d'un AUTRE client
+
+Vérificateur Opus sur `main` `3eab225eb4` (PR #1735, campagne chantiers ; `main` relevé à l'écriture : `c53c5a64fc`, les
+fichiers concernés n'y diffèrent pas). Tout est joué sur une base de test du banc. **Ces fichiers appartiennent à la
+campagne chantiers, pas au banc calepinage : le banc signale, et prépare une correction étroite sur une branche à lui
+(`lot69/cloud-lien-suivi-client`, lane lancée, qui vérifie d'abord si la campagne chantiers l'a déjà corrigé).**
+
+**Défaut 1, PROUVÉ (données d'un client montrées à un autre)** : quand le bureau change le client d'un chantier (A
+remplacé par B, champ présent à l'écran), le lien de suivi ouvre toujours le devis signé de A (nom, téléphone, 55 200 MAD
+dans l'essai) et son reçu d'acompte (16 560 DH, reste dû 38 640 DH), et le bouton WhatsApp vise maintenant le numéro de
+B. Cause : `ventes/selectors_portail.py::_devis_signe_du_chantier` ne compare jamais le client du chantier à celui du
+devis. Le bon de livraison et les contrats bloquent déjà ce cas ; cette porte a été oubliée. Contraire à D-CHL5-66
+(« Rien au nouveau client avant réémission »).
+
+**Défaut 2, PROUVÉ (un technicien lit des prix de vente)** : `installations/views/intervention.py::lien_client` rend le
+jeton du lien au Technicien et au Technicien responsable ; ce jeton ouvre le devis chiffré. L'aperçu du bureau leur cache
+pourtant l'adresse de ces PDF. Contraire à D-ACAL-165 (« Un technicien ne voit aucun prix de vente dans l'ERP »).
+
+**Défaut 3, PROUVÉ (deux détours autour du « passer outre » réservé au Directeur)** : un Administrateur change le mot de
+passe d'un Directeur (200) ; avec sa double authentification active, il s'accorde l'accès d'urgence (201) et devient
+Directeur pour cette durée. D-CHL5-73 (25/12) dit de fermer les deux ; **le correctif existe déjà** sur
+`lane/l5ch5-detours-directeur` (`d2046fbf31`), non fusionné : le banc n'y touche pas.
+
+### 1. Page publique de suivi : ce que le fondateur a réellement accepté
+
+Le lien seul ouvre la page, le devis signé et le reçu d'acompte, prix compris, sans code.
+
+| Attaque | Résultat |
+|---|---|
+| Jeton | 43 caractères, 256 bits, aléatoire ; recherche par égalité en base |
+| Jeton faux, tronqué, allongé, casse changée | 404 |
+| Chantier annulé, intervention annulée ou supprimée | 404 |
+| 11 paramètres et 6 chemins (devis, société, version, paiement, numéro de reçu, jeton d'une autre société…) | toujours les documents du bon chantier, ou 404 : **aucune fuite entre sociétés** |
+| Révision V2 brouillon, envoyée, refusée, expirée ; autres devis du même client | c'est la V1 signée qui sort |
+| V2 acceptée | la V2 sort |
+| Prix d'achat, marge, e-mail interne, autre client | absents de la page, du devis et du reçu |
+| Débit | 30 par minute par couple IP + jeton, puis 429 ; 60 jetons différents depuis une IP : aucun blocage |
+| En-têtes | `noindex, nofollow, noarchive`, `private, no-store`, `Referrer-Policy: same-origin` |
+
+Ce que voit une personne à qui l'on transfère le message : société, nom du client, prénom du technicien, étapes,
+nouvelles et photos ; puis le devis complet avec prix et téléphone, et le reçu (payé, reste dû). L'adresse part en clair
+dans un message WhatsApp préparé qu'un humain envoie, **au numéro du contact sur site s'il est rempli** (donc parfois un
+gardien), avant celui du client. Lu dans le code : pas d'expiration avant la réception puis 1 jour après ; aucun bouton
+pour couper un lien ; aucune trace des consultations ; **les liens déjà envoyés avant ce changement ouvrent désormais les
+prix** ; le code de lecture de `/proposal` ne protège pas cette porte (403 là-bas, 200 ici).
+Optionnel : ouvrir le reçu en public lui attribue son numéro (écriture en base sur une simple lecture).
+
+### 2. « Passer outre »
+
+Le droit va aux rôles nommés exactement « Directeur » (y compris un rôle non système portant ce nom) ; Administrateur et
+rôles sur mesure l'ont perdu, même avec le droit au journal qui suffisait avant (« directeur » en minuscules, « Directeur
+commercial », « Adjoint maison » ne l'ont pas). Retour arrière propre pour l'état d'origine.
+Neuf portes jouées par rôle, toutes avec la demande de passe-outre : le Directeur passe (200 / 204) sauf « supprimer un
+devis accepté avec facture et chantier » (409 pour tous) ; Commercial, Commercial responsable et Administrateur sont
+refusés partout (403, 409, 400 ou 405). Motif vide : la trace existe à chaque passage (qui, quand, quoi) ; l'ancienne et
+la nouvelle valeur sont écrites sauf pour la suppression d'une intervention signée et la réouverture d'un acte
+(optionnel). Un ancien compte administrateur sans rôle fin passe comme un Directeur (écrit dans le code : « le
+propriétaire »). Les deux tests à l'attente inversée le sont par D-CHL5-72 (motif « facultatif, tracé »).
+
+### 3. Client opposé à WhatsApp : aucun défaut prouvé
+
+Liste fermée d'actes contractuels (contrat d'installation, bon de livraison, réception, quitus, garanties) ; brouillon
+409, émis 200 avec l'avertissement ; aucun envoi automatique, aucun appel réseau ; un texte publicitaire glissé dans la
+demande est ignoré ; message libre et lien de suivi : 409. Autorisé par D-ACTR-12 (05/12) ; règle du 11/11 et D-ACRM-5
+respectées.
+
+### 4. Montants retirés des réglages : aucune fuite
+
+11 rôles, 9 valeurs repères, 12 adresses : aucune fuite ; Administrateur et Directeur lisent tout. Un compte habilité à
+modifier mais sans le droit de voir reçoit 200, les montants sont ignorés et restent intacts. Optionnel : le masquage ne
+protège que la lecture : un rôle sur mesure peut ÉCRIRE par appel direct l'escompte d'une condition de paiement sans le
+voir (2,22 devient 0,00 ou 9,99) ; l'écran n'envoie jamais ce champ.
+
+### 5. Contrôles et tests disparus
+
+943 tests Django des quatre sujets : tous verts ; `check_tenant_isolation.py` OK ; `makemigrations --check` propre.
+**Les 39 tests disparus : aucun supprimé sans remplaçant** (7 attentes inversées par décision écrite ; 13 remplacés par
+plus strict ; 11 renommés ; 5 remplacés). **4 attentes changées sans décision retrouvée** : badge matériel (compte aussi
+la pose en cours), CHT22 « un pas » (le Directeur a toutes les étapes), RF-2 (`aPlacer`), aperçu du procès-verbal.
+
+**À trancher par le fondateur** : (1) D-CHL5-47 (devis et reçu sur le lien) est encore « ouverte » dans `decisions.yml` et
+la tâche ACHT1947 dit « ne pas construire », alors que le code cite l'accord du 25/12 : le consigner ; (2) le lien part au
+contact sur site, qui lira les prix : le garder, ou l'envoyer au client seul ? (3) un bouton pour couper un lien et une
+trace des ouvertures ? (4) fusionner la fermeture des deux détours du Directeur ?
+
+**Non vérifié** : les autres portes de passe-outre (mise en service, absence, avoir, ticket SAV, calepinage) par rôle ;
+les tests d'écran ; la vraie production. Écarts du vérificateur : base clonée du modèle du banc plus les 9 migrations
+(pas reconstruite de zéro) ; un lot de 8 min 45. Sondes : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv53-out/`.
