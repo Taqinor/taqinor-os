@@ -40,6 +40,12 @@ import ActePublicPage from './ActePublicPage'
 import { LIEN_MORT, TEXTES } from './actePublicTextes'
 
 const ACTE = { id: 31, titre: 'Contrat d\'installation' }
+// ACTR30 — la ligne du dossier montrée à l'agent est en version 3 ; le détail
+// relu à l'ouverture du dialogue est déjà en version 4 (régénéré entre-temps).
+const LIGNE_V3 = { ...ACTE, version: 3 }
+const detailV4 = () => ({
+  data: { ...structuredClone(exempleContrat('documents', 'acte_contractuel')), version: 4 },
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -49,10 +55,11 @@ afterEach(() => cleanup())
 
 describe('Signature d’un acte', () => {
   it('sur place : envoie exactement les clés de corps_signer', async () => {
+    documentsApiMock.acte.mockResolvedValue(detailV4())
     documentsApiMock.signerActe.mockResolvedValue({ data: {} })
     const onSigned = vi.fn()
     const user = userEvent.setup()
-    render(<SignatureActeDialog open acte={ACTE} onOpenChange={vi.fn()} onSigned={onSigned} />)
+    render(<SignatureActeDialog open acte={LIGNE_V3} onOpenChange={vi.fn()} onSigned={onSigned} />)
     const nom = await screen.findByLabelText('Nom du signataire')
     await waitFor(() => expect(nom).toHaveValue('M. Youssef EL EXEMPLE'))
     expect(screen.getByLabelText('Lieu de signature')).toHaveValue('Bouskoura')
@@ -68,6 +75,7 @@ describe('Signature d’un acte', () => {
       signature_client: 'data:image/png;base64,AAAA',
       signataire_nom: 'M. Youssef EL EXEMPLE',
       lieu: 'Bouskoura',
+      version: 3,
     })
     await waitFor(() => expect(onSigned).toHaveBeenCalled())
   })
@@ -85,9 +93,10 @@ describe('Signature d’un acte', () => {
   })
 
   it('sur papier : envoie exactement les clés de corps_marquer_signe', async () => {
+    documentsApiMock.acte.mockResolvedValue(detailV4())
     documentsApiMock.marquerActeSigne.mockResolvedValue({ data: {} })
     const user = userEvent.setup()
-    render(<SignaturePapierDialog open acte={ACTE} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+    render(<SignaturePapierDialog open acte={LIGNE_V3} onOpenChange={vi.fn()} onDone={vi.fn()} />)
     await waitFor(() => expect(screen.getByLabelText('Nom du signataire')).toHaveValue('M. Youssef EL EXEMPLE'))
     const date = screen.getByLabelText('Date de signature')
     await user.clear(date)
@@ -98,6 +107,7 @@ describe('Signature d’un acte', () => {
       Object.keys(documentContrat('documents', 'acte_contractuel').corps_marquer_signe).sort(),
     )
     expect(corps.signe_le).toBe('2026-11-24')
+    expect(corps.version).toBe(3)
   })
 
   // ACTR70 — client société : la personne qui signe pour elle, jamais la raison sociale.
