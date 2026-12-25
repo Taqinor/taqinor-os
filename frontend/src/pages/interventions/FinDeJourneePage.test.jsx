@@ -72,6 +72,27 @@ it('T4-FIN-2 — terminer sans réseau, mot compris : gardé et dit ; « Connexi
   expect(toasts).toEqual([])
 })
 
+it('pendant le chargement, et journée non lue : « Retour à Ma journée » reste offert', async () => {
+  let echouer
+  api.defaults.adapter = (config) => (config.url.includes('ma-tournee')
+    ? new Promise((_ok, ko) => { echouer = () => ko(new AxiosError('Network Error', 'ERR_NETWORK', config)) })
+    : Promise.resolve({ status: 200, data: {}, headers: {}, config, statusText: '' }))
+  render(
+    <MemoryRouter initialEntries={[`/ma-journee/fin-de-journee/${ARRET.id}`]}>
+      <Routes>
+        <Route path="/ma-journee/fin-de-journee/:id" element={<FinDeJourneePage />} />
+        <Route path="/ma-journee" element={<p>ma journée ouverte</p>} />
+      </Routes>
+    </MemoryRouter>)
+  expect(screen.getByText(/Chargement…/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Retour à Ma journée' })).toBeInTheDocument()
+  await waitFor(() => expect(echouer).toBeTypeOf('function'))
+  echouer()
+  await screen.findByText(/Journée non chargée/)
+  await userEvent.click(screen.getByRole('link', { name: 'Retour à Ma journée' }))
+  expect(screen.getByText('ma journée ouverte')).toBeInTheDocument()
+})
+
 describe('un geste gardé dans la file ne déclenche jamais « Connexion perdue »', () => {
   const cocher = () => withOfflineFallback(() => installationsApi.cocherChecklist(12, { cle: 'a', fait: true }),
     FIELD_OPS.COCHER_CHECKLIST, { chantier: 12, cle: 'a', fait: true })

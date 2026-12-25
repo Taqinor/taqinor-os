@@ -404,6 +404,15 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
   )
 }
 
+// Écrans plein écran (sans barre) : tant que la journée se lit, ou si elle n'est pas lue, le retour reste offert.
+export const RetourMaJournee = () => (
+  <Link to="/ma-journee" className="inline-flex min-h-12 items-center underline">Retour à Ma journée</Link>)
+export const JourneeEnLecture = () => (
+  <div className="flex flex-col items-start gap-1 p-4 text-sm">
+    <p role="status" className="flex items-center gap-2"><Spinner className="size-4" /> Chargement…</p>
+    <RetourMaJournee />
+  </div>)
+
 // ── VX107 — Résumé client LECTURE SEULE (garantie + dernier ticket SAV +
 //    mise en service). « C'est encore sous garantie ? Vous êtes déjà venus ? »
 //    répondu sur site sans appeler le bureau ni ouvrir la fiche de 1 600 lignes.
@@ -1776,10 +1785,10 @@ export function SurLeToitPage() {
       <Button variant="outline" className="min-h-12" onClick={charger}>
         <RotateCw className="size-4" aria-hidden="true" /> Réessayer
       </Button>
-      <Link to="/ma-journee" className="underline">Ma journée</Link>
+      <RetourMaJournee />
     </div>
   )
-  if (stop === null) return <p className="p-4 text-sm"><Spinner className="size-4" /> Chargement…</p>
+  if (stop === null) return <JourneeEnLecture />
   if (!stop) return <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée. <Link to="/ma-journee" className="underline">Ma journée</Link></p>
   return <><AppLockGate /><SurLeToit intervention={stop} onChanged={charger} retour="/ma-journee" /></>
 }

@@ -27,7 +27,7 @@ import installationsApi from '../../api/installationsApi'
 import { premiereErreurDeLaCoupure } from '../../lib/apiError'
 import { deLigne, mesure } from '../../features/installations/libelleArticle'
 import {
-  Skeleton, Spinner, EmptyState, Badge, StatusPill, StatusAccentCard, Button,
+  Skeleton, EmptyState, Badge, StatusPill, StatusAccentCard, Button,
   Sheet, SheetContent, SheetHeader, SheetTitle,
   Tabs, TabsList, TabsTrigger, TabsContent,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
@@ -54,7 +54,7 @@ import ConsentementGpsBloquant, {
   consentementBloquant,
 } from '../../features/installations/ConsentementGpsBloquant'
 import {
-  PreparationPanel, TrajetPanel, PhotosPanel, VoletSurPlace,
+  PreparationPanel, TrajetPanel, PhotosPanel, VoletSurPlace, JourneeEnLecture, RetourMaJournee,
 } from '../../features/installations/InterventionFieldExecution'
 import {
   SerialsPanel, ConsommationPanel, MemosPanel, ReservesPanel,
@@ -1704,10 +1704,13 @@ export function FinDeJourneePage() {
     <>
       <AppLockGate />
       {rows === null ? (
-        <p className="flex items-center gap-2 p-4 text-sm"><Spinner className="size-4" /> Chargement…</p>
+        <JourneeEnLecture />
       ) : !stop && nonLue ? (
-        <p role="status" className="p-4 text-sm">Journée non chargée : pas de réseau, ou serveur injoignable.{' '}
-          <button type="button" className="min-h-12 underline" onClick={load}>Réessayer</button></p>
+        <div className="flex flex-col items-start p-4 text-sm">
+          <p role="status">Journée non chargée : pas de réseau, ou serveur injoignable.{' '}
+            <button type="button" className="min-h-12 underline" onClick={load}>Réessayer</button></p>
+          <RetourMaJournee />
+        </div>
       ) : !stop ? (
         <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée.{' '}
           <Link to="/ma-journee" className="underline">Ma journée</Link></p>

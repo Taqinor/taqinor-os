@@ -114,6 +114,13 @@ describe('Réseau tombé, puis revenu', () => {
       expect(api.getMaTournee).toHaveBeenLastCalledWith(todayLocalIso(), { suppressErrorToast: true })
     })
 
+    it('pendant le chargement : « Retour à Ma journée » est déjà là', () => {
+      api.getMaTournee.mockReturnValue(new Promise(() => {}))
+      page()
+      expect(screen.getByText(/Chargement…/)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Retour à Ma journée' })).toHaveAttribute('href', '/ma-journee')
+    })
+
     it('ouverture hors réseau : la copie de la journée est montrée', async () => {
       await readCache.put('tournee', todayLocalIso(), [ARRET])
       coupure()
