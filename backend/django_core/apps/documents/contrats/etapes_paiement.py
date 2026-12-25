@@ -1,5 +1,6 @@
 """Quelle tranche de l'échéancier est due à l'étape d'un acte, et jusqu'à
-quel montant (le facturé l'emporte sur le convenu : D-ACTR-6).
+quel montant (le facturé l'emporte sur le convenu, à l'arrondi près :
+D-ACTR-6).
 
 Module voisin de ``contenu.py`` : règles pures sur les tranches lues par
 ``Lecture.vente`` (aucune lecture en base, aucune écriture).
@@ -11,6 +12,12 @@ from . import types as T
 #: Les jalons dus APRÈS la réception des travaux : jamais réclamés par le
 #: procès-verbal de réception, imprimés « À venir ».
 CLES_TRANCHE_TARDIVES = ('reception_definitive', 'liberation_retenue')
+
+#: D-ACTR-6 — l'écart d'arrondi (DH) admis entre ce que le client doit avoir
+#: payé d'après ses factures et l'échéancier imprimé. La décision n'écrit
+#: aucune borne : la centaine qui couvre son exemple (96 DH, ACTR12). Au-delà,
+#: la facture est PARTIELLE : dire la tranche « Réglée » serait faux.
+ECART_D_ARRONDI = Decimal('100')
 
 
 def index_reception(tranches):
@@ -78,8 +85,8 @@ def _restes_apres_livraison(contenu, tranches):
     """Le reste du prix après la livraison, partagé par la règle du
     procès-verbal de réception : ce que le Client devra à la réception des
     travaux, puis les jalons tardifs et la part de l'organisme financeur, qui
-    n'y sont pas dus. Un échéancier ordinaire n'a rien de tel : rien n'est
-    posé, l'acte garde sa phrase. Sinon ``paiement`` porte
+    n'y sont pas dus. Un échéancier ordinaire n'a rien de tel : l'acte garde
+    sa phrase, sauf une dette nulle, qu'il ne fait jamais reconnaître. Sinon ``paiement`` porte
     ``reste_a_la_reception`` et ``reste_plus_tard`` (part du financeur
     comprise), et les drapeaux internes choisissent les phrases."""
     derniere = index_reception(tranches)
@@ -95,9 +102,15 @@ def _restes_apres_livraison(contenu, tranches):
             plus_tard += reste
         else:
             a_la_reception += reste
-    if plus_tard + part <= 0:
-        return {}
     paiement = contenu['paiement']
+    if plus_tard + part <= 0:
+        # Échéancier ordinaire : seule une dette nulle change la phrase.
+        contenu['options'].update(
+            _prix_regle=Decimal(str(paiement.get('reste_a_regler') or 0)) <= 0,
+            _rien_a_la_livraison=(
+                contenu.get('variante') != T.TRANCHE_REGLEE
+                and Decimal(str(paiement.get('exigible_maintenant') or 0)) <= 0))
+        return {}
     # Rien d'encaissé ni rien à payer : l'acte ne fait reconnaître aucune dette
     # et ne confirme aucun encaissement.
     dit = ('total_regle' if contenu.get('variante') == T.TRANCHE_REGLEE
@@ -121,7 +134,11 @@ def poser_cibles_facturees(tranches, plan):
     porte elle-même la clé de la tranche : une facture sans clé est rangée
     par le plan sur la première tranche libre, pas forcément la sienne, et
     un brouillon n'est réclamé à personne. Sans telle facture, rien n'est
-    posé. Jamais imprimé : seuls l'état et le dû en dépendent."""
+    posé. Jamais imprimé : seuls l'état et le dû en dépendent.
+
+    Seulement pour un écart d'arrondi (``ECART_D_ARRONDI``, sur le cumul) :
+    au-delà, la cible reste la convenue. Garde du lot 4 : 32 400 facturés et
+    payés pour 48 600 convenus imprimaient « 48 600,00 DH · Réglé »."""
     from apps.ventes.utils.echeancier import UNITE_MONTANT
     cles = {f.pk: f.cle_tranche for f, _part in plan.get('factures_parts') or []}
     factures = {
@@ -133,14 +150,16 @@ def poser_cibles_facturees(tranches, plan):
     prix, cible = tranches[-1]['cible'], Decimal('0')
     for t in tranches:
         cible = min(prix, cible + factures.get(t['cle'], t['montant']))
+        if abs(cible - t['cible']) > ECART_D_ARRONDI:
+            cible = t['cible']
         t['cible_facturee'] = cible
     tranches[-1]['cible_facturee'] = prix
     return tranches
 
 
 def cible_due(tranche):
-    """Le cumul à payer pour que ``tranche`` soit réglée : le facturé, à
-    défaut le convenu."""
+    """Le cumul à payer pour que ``tranche`` soit réglée : le facturé à un
+    arrondi près, sinon le convenu."""
     facturee = tranche.get('cible_facturee')
     return tranche['cible'] if facturee is None else facturee
 
