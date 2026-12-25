@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from .. import activity
 from ..models import Installation, Intervention, TypeIntervention, Reserve
-from ..permissions import ACTIONS_FICHE_DU_BUREAU, FicheReserveeAuBureau  # ACHT1426
+from ..permissions import ACTIONS_FICHE_DU_BUREAU, FicheReserveeAuBureau, VoitLeCout  # ACHT1426
 from ..permissions import (  # ACHT1427
     ACTIONS_DE_L_ETAT, ECRITURES_DE_L_ETAT, LECTURES_VENTES_CONSERVEES, GardesDEntree, lit_seulement_l_etat)
 from ..serializers import (
@@ -413,8 +413,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             affecter = [DroitDeLaGrille('technicien_assign', champ='technicien_responsable')]
             return [IsResponsableOrAdmin(), DroitDeLaGrille('installation_gerer')()] + droits_de_la_grille(
                 self, create=affecter, update=affecter, partial_update=affecter) + bureau
-        elif self.action == 'destroy':
-            return [IsAdminRole()]
+        elif self.action == 'cout':  # D-CHL5-65 — coût et marge : Directeur seul
+            return [VoitLeCout()]
         return [IsAdminRole()]
 
     def peut_modifier_le_chantier(self, chantier):
@@ -1634,12 +1634,12 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         parameters=[oa.qnombre('tarif_jour', mini=0, maxi=_TARIF_JOUR_MAX)],
         responses=oa.OBJ)
     @action(detail=True, methods=['get'], url_path='cout',
-            permission_classes=[IsAdminRole])
+            permission_classes=[VoitLeCout])
     def cout(self, request, pk=None):
         """FG71 — synthèse de coût / marge du chantier : main-d'œuvre
         (jours estimés/réels, coût si `?tarif_jour=` fourni), coût matériel prévu
         (BoM gelé) vs réel (consommation terrain validée), total du devis et
-        marge résultante. STRICTEMENT INTERNE — réservé admin : s'appuie sur les
+        marge résultante. STRICTEMENT INTERNE — réservé au Directeur : s'appuie sur les
         prix d'achat, qui ne doivent JAMAIS apparaître sur un document client."""
         from ..services import compute_chantier_cout
         inst = self.get_object()
