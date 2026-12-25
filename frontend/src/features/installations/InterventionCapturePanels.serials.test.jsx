@@ -161,6 +161,7 @@ describe('SerialsPanel — séries attendues (revue chantier 26/10/2026)', () =>
     await user.click(screen.getByRole('button', { name: /Ajouter le relevé/ }))
     expect((await screen.findByRole('alert')).textContent).toBe(
       'N° de série déjà relevé.')
+    expect(toasts.error).not.toHaveBeenCalled() // dit une fois, sous le champ
   })
 
   it('intervention terminée : 409 affiché, motif saisi, renvoi avec motif (ACHT117)', async () => {

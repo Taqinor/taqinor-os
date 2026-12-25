@@ -318,11 +318,11 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
       if (!r.queued) { await load(); onChanged?.() }
     } catch (err) {
       const data = err?.response?.data || {}
-      // Doublon / numéro refusé : affiché sous le champ, pas seulement en toast.
+      // Doublon / numéro refusé : dit UNE fois, sous le champ ; le reste passe en message.
       const surNumero = Array.isArray(data.numero_serie)
         ? data.numero_serie[0] : data.numero_serie
-      if (surNumero) setErreurNumero(String(surNumero))
-      const autre = data.detail ?? surNumero
+      if (surNumero && !data.detail) { setErreurNumero(String(surNumero)); return }
+      const autre = data.detail
         ?? (Array.isArray(data.designation) ? data.designation[0] : data.designation)
         ?? data.caracteristiques
       toast.error(autre ? String(autre) : apiErrorMessage(err, 'Enregistrement impossible.'))
