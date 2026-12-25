@@ -20,6 +20,7 @@ from django.utils import timezone
 from apps.documents.contrats import contenu as K
 from apps.documents.contrats import ecarts_vente as E
 from apps.documents.contrats import liens as L
+from apps.documents.contrats import selectors as Sel
 from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
 from apps.documents.tests.test_contrats_api import DOSSIER, api, figer
@@ -184,6 +185,78 @@ class PreparerDossierPurTests(SimpleTestCase):
         self.assertEqual(self._preparer(acte, vente_pure(prix='90000')), [])
 
 
+AVENANT = 'Faire signer un avenant au contrat'
+PHRASE_PRIX = ("Cet acte signé dit {} ; la vente dit aujourd'hui {} : faites "
+               "signer un avenant.")
+PHRASE_ECHEANCIER = ("L'échéancier de la vente a changé depuis la signature "
+                     "de cet acte : faites signer un avenant.")
+PHRASE_DEVIS = ("Cet acte signé cite le devis {} ; la vente est aujourd'hui "
+                "le devis {} : faites signer un avenant.")
+AUTRES_PARTS = {'pcts': (50, 40, 10),
+                'cles_': ('acompte', 'materiel', 'solde')}
+
+
+class AvenantDemandePurTests(SimpleTestCase):
+
+    def _avertissements(self, acte, vente):
+        return K.avertissements(acte, lecture=lecture_de(acte, vente))
+
+    def test_la_phrase_du_premier_ecart(self):
+        acte = acte_fige(statut=T.SIGNE)
+        prix = PHRASE_PRIX.format(K.C.montant('100000'), K.C.montant('90000'))
+        self.assertEqual(self._avertissements(acte, vente_pure()), [])
+        self.assertEqual(
+            self._avertissements(acte, vente_pure(prix='90000')), [prix])
+        self.assertEqual(
+            self._avertissements(acte, vente_pure(**AUTRES_PARTS)),
+            [PHRASE_ECHEANCIER])
+        signe = acte.chantier.devis.reference
+        acte.chantier.devis.reference = 'DEV-202612-0001'
+        self.assertEqual(self._avertissements(acte, vente_pure()),
+                         [PHRASE_DEVIS.format(signe, 'DEV-202612-0001')])
+        self.assertEqual(
+            self._avertissements(acte, vente_pure(prix='90000')), [prix])
+
+    def test_un_acte_emis_ne_dit_rien(self):
+        self.assertEqual(
+            self._avertissements(acte_fige(), vente_pure(prix='90000')), [])
+
+    def _prochaine(self, vente, *signes, annule=False):
+        chantier = chantier_pur(annule=annule)
+        actes = []
+        for pk, (type_acte, variante) in enumerate(CINQ_ACTES, 1):
+            acte = acte_pur(type_acte, variante, chantier=chantier)
+            if type_acte in signes:
+                acte.contenu = K.construire_contenu(
+                    acte, 'fr', lecture_de(acte, vente_pure()))
+                acte.statut = T.SIGNE
+            acte.pk = pk
+            actes.append(acte)
+        return Sel._prochaine_action(
+            chantier, actes, vente, LecturePure(chantier, vente))
+
+    def test_contrat_signe_perime_demande_un_avenant(self):
+        for vente in (vente_pure(prix='90000'), vente_pure(**AUTRES_PARTS)):
+            self.assertEqual(self._prochaine(vente, T.CONTRAT), {
+                'acte_id': 1, 'type': T.CONTRAT, 'libelle': AVENANT})
+        # Même quand tout le reste est signé.
+        self.assertEqual(
+            self._prochaine(vente, *(t for t, _v in CINQ_ACTES))['libelle'],
+            AVENANT)
+
+    def test_vente_inchangee_ou_chantier_annule_sans_avenant(self):
+        self.assertEqual(
+            self._prochaine(vente_pure(), T.CONTRAT)['type'], T.LIVRAISON)
+        self.assertIsNone(self._prochaine(
+            vente_pure(prix='90000'), T.CONTRAT, annule=True))
+
+    def test_livraison_signee_perimee_ne_change_pas_la_prochaine_action(self):
+        self.assertEqual(
+            self._prochaine(vente_pure(prix='90000'), T.LIVRAISON),
+            {'acte_id': 1, 'type': T.CONTRAT,
+             'libelle': 'Envoyer et faire signer le contrat'})
+
+
 # ── Avec base ───────────────────────────────────────────────────────────────
 
 def tranches(devis, *parts):
@@ -273,6 +346,40 @@ class VenteChangeeTests(TestCase):
         self._intact(contrat)
         self._dossier()
         self._intact(contrat)
+
+    def _resume(self, avant, dossier):
+        return next(a for a in dossier['actes'] if a['id'] == avant.pk)
+
+    def test_v2_acceptee_contrat_signe_demande_un_avenant(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.SIGNE)
+        livraison = figer(self.v.acte(T.LIVRAISON, T.RESTE_A_REGLER), T.SIGNE)
+        avant = self._dossier()
+        self._v2(remise='10')
+        dossier = self._dossier()
+        phrase = PHRASE_PRIX.format(K.C.montant('55200'),
+                                    K.C.montant('49680'))
+        for acte in (contrat, livraison):
+            self._intact(acte)
+            self.assertEqual(self._resume(acte, avant)['avertissements'], [])
+            self.assertEqual(self._resume(acte, dossier)['avertissements'],
+                             [phrase])
+        self.assertEqual(dossier['prochaine_action'], {
+            'acte_id': contrat.pk, 'type': T.CONTRAT, 'libelle': AVENANT})
+
+    def test_contrat_signe_echeancier_change_dit_l_echeancier(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.SIGNE)
+        self._v2(parts=(50, 40, 10))
+        dossier = self._dossier()
+        self.assertEqual(self._resume(contrat, dossier)['avertissements'],
+                         [PHRASE_ECHEANCIER])
+        self.assertEqual(dossier['prochaine_action']['libelle'], AVENANT)
+
+    def test_contrat_signe_autre_devis_dit_le_devis(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.SIGNE)
+        v2 = self._v2()
+        self.assertEqual(
+            self._resume(contrat, self._dossier())['avertissements'],
+            [PHRASE_DEVIS.format(self.v.devis.reference, v2.reference)])
 
     def test_autre_societe_intacte(self):
         voisine = Vente(self)

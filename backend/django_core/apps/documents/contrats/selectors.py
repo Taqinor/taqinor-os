@@ -6,6 +6,7 @@ lecture (un chantier ancien ou créé à la main obtient ses actes à la premiè
 ouverture de l'onglet — conception § 5), qui passe par ``services``.
 """
 from . import contenu as K
+from . import ecarts_vente as E
 from . import gabarits as G
 from . import liens as L
 from . import types as T
@@ -154,9 +155,10 @@ def _ordre(acte):
     return (T.RANGS[acte.type], variantes.get(acte.variante, 2), acte.pk)
 
 
-def _prochaine_action(chantier, actes, vente):
+def _prochaine_action(chantier, actes, vente, lecture):
     """Le premier acte non terminé dans l'ordre des rangs ; None quand tout
-    est fait, sans devis ou chantier annulé."""
+    est fait, sans devis ou chantier annulé. Un contrat signé que la vente
+    d'aujourd'hui dément demande un avenant avant tout le reste."""
     if chantier.annule or vente is None:
         return None
     for rang in (1, 2, 3, 4):
@@ -164,6 +166,12 @@ def _prochaine_action(chantier, actes, vente):
                   and a.statut != T.ANNULE]
         if not groupe:
             continue
+        if rang == 1:
+            perime = next((a for a in groupe if a.statut == T.SIGNE
+                           and E.vente_a_change(a, lecture)), None)
+            if perime is not None:
+                return {'acte_id': perime.pk, 'type': perime.type,
+                        'libelle': 'Faire signer un avenant au contrat'}
         termines = (T.EMIS, T.SIGNE) if rang == 4 else (T.SIGNE,)
         if any(a.statut in termines for a in groupe):
             continue
@@ -211,7 +219,8 @@ def dossier_du_chantier(chantier, user=None, *, droits=None):
         'prix_ttc': K._s(vente['prix_ttc']) if chiffre else None,
         'regle_ttc': K._s(vente['paye']) if chiffre else None,
         'reste_ttc': K._s(K.reste_du(vente)) if chiffre else None,
-        'prochaine_action': _prochaine_action(chantier, actes, vente),
+        'prochaine_action': _prochaine_action(chantier, actes, vente,
+                                              lecture),
         'actes': [resume_acte(a, lecture, actes, droits=droits)
                   for a in actes],
     }

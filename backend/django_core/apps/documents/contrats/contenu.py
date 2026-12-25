@@ -23,6 +23,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from django.utils import timezone
 
+from . import ecarts_vente as E
 from . import faits_chantier as F
 from . import types as T
 # Les textes personnalisés (gabarits, alignement, validation) vivent dans
@@ -1769,13 +1770,16 @@ def garanties_portees_au_contrat(contrat, lignes, lecture=None):
 # ── Avertissements ──────────────────────────────────────────────────────────
 
 def avertissements(acte, contenu=None, lecture=None):
-    """Ce que l'écran doit dire avant l'émission (brouillon seulement) :
+    """Ce que l'écran doit dire avant l'émission (brouillon) :
     vente absente, paiements non enregistrés, date limite à préciser,
     montant écrit à la main, article personnalisé masqué par une option,
-    traduction arabe en retard sur le français."""
+    traduction arabe en retard sur le français. Un acte SIGNÉ que la vente
+    d'aujourd'hui dément demande un avenant ; un acte émis ne dit rien."""
+    lecture = lecture or Lecture(acte.chantier)
+    if acte.statut == T.SIGNE:
+        return E.avertissements_signe(acte, lecture)
     if acte.statut != T.BROUILLON:
         return []
-    lecture = lecture or Lecture(acte.chantier)
     vente = lecture.vente()
     if vente is None:
         return ["Ce chantier n'a pas de devis accepté : le prix et "

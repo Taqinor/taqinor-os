@@ -3,9 +3,10 @@ d'aujourd'hui (D-ACTR-1).
 
 Un acte émis garde le prix, l'échéancier et le devis lus à son émission. Quand
 la vente change, ``services`` compare ici : un acte non signé redevient un
-brouillon, un acte signé ne bouge jamais. Lectures seulement."""
+brouillon, un acte signé ne bouge jamais et demande un avenant. Lectures seulement."""
 from . import types as T
 from .gabarits import _d
+from .rendu import composants as C
 
 ECARTS = frozenset({'prix', 'echeancier', 'devis'})
 
@@ -47,3 +48,25 @@ def ecarts_de_vente(acte, lecture):
 def vente_a_change(acte, lecture):
     """L'acte émis ou signé ne dit plus la vente d'aujourd'hui."""
     return bool(ecarts_de_vente(acte, lecture))
+
+
+def avertissements_signe(acte, lecture):
+    """La phrase du premier écart d'un acte SIGNÉ (prix, échéancier, devis) :
+    il faut un avenant. Vide quand il dit toujours la vente du jour."""
+    ecarts = ecarts_de_vente(acte, lecture)
+    if 'prix' in ecarts:
+        return [f"Cet acte signé dit "
+                f"{C.montant(_d(acte.contenu['prix']['total_ttc']))} ; la "
+                f"vente dit aujourd'hui "
+                f"{C.montant(lecture.vente()['prix_ttc'])} : faites signer un "
+                f"avenant."]
+    if 'echeancier' in ecarts:
+        return ["L'échéancier de la vente a changé depuis la signature de "
+                "cet acte : faites signer un avenant."]
+    if 'devis' in ecarts:
+        return [f"Cet acte signé cite le devis "
+                f"{acte.contenu['chantier']['devis_reference']} ; la vente "
+                f"est aujourd'hui le devis "
+                f"{getattr(lecture.devis, 'reference', '') or ''} : faites "
+                f"signer un avenant."]
+    return []
