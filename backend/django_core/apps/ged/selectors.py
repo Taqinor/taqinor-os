@@ -469,6 +469,15 @@ def documents_par_source(company, *, source_type, source_id, vivants=True):
     return list(qs.order_by('id'))
 
 
+def clients_du_portail(document):
+    """Les clients qui lisent ``document`` au portail (``AclGed.client``)."""
+    if document is None:
+        return []
+    return list(AclGed.objects.filter(
+        company=document.company, document=document,
+        client__isnull=False).values_list('client_id', flat=True).distinct())
+
+
 def documents_partages_client_portail(company, client_id):
     """Documents GED partagés EXPLICITEMENT avec ``client_id`` (QuerySet, plus
     récent d'abord). ``company``/``client_id`` absents → queryset vide."""

@@ -43,7 +43,7 @@ class JetonLieALaVersionTests(SimpleTestCase):
 
     def _acte(self, version=1):
         return mock.Mock(pk=7, version=version, type=T.CONTRAT, statut=T.EMIS,
-                         chantier=mock.Mock(annule=False))
+                         chantier=mock.Mock(annule=False, client=None))
 
     def _du_lien(self, acte, version):
         """Ce que le sélecteur sert quand la base rend ``acte``."""
@@ -153,7 +153,7 @@ class VersionMontreeTests(SimpleTestCase):
     @staticmethod
     def _acte(version, statut=T.EMIS):
         return mock.Mock(version=version, type=T.CONTRAT, statut=statut,
-                         emis_le=None, chantier=mock.Mock(annule=False))
+                         emis_le=None, chantier=mock.Mock(annule=False, client=None))
 
     def test_version_perimee_jugee_apres_le_verrou(self):
         for geste in self.GESTES:
@@ -1466,7 +1466,7 @@ class _ActeDuFil:
         self.pk, self.type, self.reference = 7, T.CONTRAT, 'CTR-1'
         self.company_id = self.chantier_id = 1
         self.chantier = SimpleNamespace(
-            annule=False, garantie_installation_mois=12)
+            annule=False, client_id=None, garantie_installation_mois=12)
         self.version, self.statut, self.sans_montant = 1, statut, False
         self.emis_par = SimpleNamespace(
             pk=3, username='adam', get_full_name=lambda: 'Adam EXEMPLE')

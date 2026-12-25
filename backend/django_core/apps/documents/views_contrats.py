@@ -29,6 +29,7 @@ from authentication.permissions import IsResponsableOrAdmin
 from core.conflit_etat import ConflitEtat
 
 from .contrats import liens, selectors, services
+from .contrats import identite_client as IC
 from .contrats import types as T
 from .serializers_contrats import (
     CorpsMarquerSigneSerializer, CorpsPatchSerializer, CorpsSignerSerializer,
@@ -532,7 +533,8 @@ class ActeWhatsappView(_ActeVue):
                 T.CODE_ETAT,
                 "Émettez l'acte avant de l'envoyer : un brouillon porte la "
                 "mention PROJET." if acte.statut == T.BROUILLON
-                else "Cet acte est annulé : il ne s'envoie pas.",
+                else (IC.avertissement_autre_client(acte)
+                      or ["Cet acte est annulé : il ne s'envoie pas."])[0],
                 status.HTTP_409_CONFLICT)
         telephone = liens.telephone_du_client(acte.chantier)
         if not telephone:

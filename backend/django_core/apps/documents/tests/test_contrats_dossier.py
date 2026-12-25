@@ -1221,7 +1221,7 @@ class LecturePure(K.Lecture):
 def chantier_pur(**champs):
     from types import SimpleNamespace
     client = SimpleNamespace(
-        nom='EXEMPLE', prenom='Youssef', email='client@exemple.ma',
+        pk=3, nom='EXEMPLE', prenom='Youssef', email='client@exemple.ma',
         telephone='+212611223344', adresse='Villa 7, Bouskoura',
         type_client='particulier', cin='BK000000', ice='', rc='',
         if_fiscal='', contact_nom='', adresse_siege='')
