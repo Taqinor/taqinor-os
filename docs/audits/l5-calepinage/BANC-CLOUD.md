@@ -2998,3 +2998,30 @@ Non vérifié : ce qui est déployé ; justesse du golden C&I réécrit ; vrai t
 - Tests neufs : 5 rouges sur 6 à la base ; 3 mutations rouges ; 0 `expect(` retiré. vitest 848/848, `check`, `build`, 4 gardes. Fichiers ≥ 2 000 lignes inchangés.
 - **À trancher, hérités de `main` et non aggravés** : (1) après un nouveau chiffrage servi, le document garde le chiffre local jusqu'au rendu suivant (8 701 au document, 8 919 à l'écran ; 14 cas sur 14) ; (2) la ligne Est-Ouest du tableau dit 7 745, la carte et le document 7 347 — le tableau omet l'écrêtage DC/AC (`estimatorBrainCommun.ts:170`).
 - Non vérifié : Django non exécuté ; navigateur réel (jsdom seulement). La branche part de `cloud-restes-89-propre` `92d178035f`, elle-même non contre-vérifiée.
+
+## SÉCURITÉ — état des traces et fichiers de pile dans les branches (juge Opus, 25/12 ; 3 712 refs contrôlées telles que connues en local ; aucune valeur lue à l'écran ni écrite)
+
+**`main` `29793b5c2c` et les 73 `dev-lot*` : PROPRES** (0 fichier dans l'arbre, aucun commit fautif dans l'historique).
+
+**FAIT NOUVEAU : `cloud8-preuves` s'est AGGRAVÉE le 25/12 — 27 → 89 archives de traces, 20 → 60 jetons** (commits `b78226b961` +30, `db0589b7d2` +32). **Le dépôt de traces par cloud8 continue : à arrêter.**
+
+| Branche `origin/lot69/…` | Dans l'arbre | Dans l'historique |
+|---|---|---|
+| `cloud8-preuves` `db0589b7d2` | 89 zip + `env.sh` | `ff323f31c1` (env.sh), `813d2bc90c`, `2c50edeac3`, `b78226b961`, `db0589b7d2` |
+| `integration-85` `b8df659299`, `cloud-banc85` `a21568e124` | 27 zip + `env.sh` | `ff323f31c1`, `813d2bc90c`, `2c50edeac3` |
+| `cloud5b-suite` `e597010492`, `cloud-restes-87-corrige`, `cloud-restes-89-corrige` | 27 zip + `env.sh` + 4 `.pdf.tmp` | les trois mêmes |
+| `cloud9-lenteurs` `ad30165eb7`, `cloud-lenteurs-sur-86` `f69ee07545` | 0 (retiré) | `c36679048f` (`dump.rdb`) |
+| toutes les autres | 0 | non |
+
+**Gravité : pile d'essai LOCALE, signée par une clé déjà publique.**
+- 60 jetons distincts : 30 d'accès expirés, **30 de rafraîchissement encore valables** (10 jusqu'au 31/12/2026, 20 jusqu'au 01/01/2027). **Tous vus uniquement sur `localhost:4173`, et leur signature se vérifie avec la clé de `pile/env.sh`.** Aucun domaine taqinor réel dans les requêtes (localhost 45 793 ; maptiler 430 dont 428 refusées ; wa.me 4 ; polices 3).
+- `pile/env.sh` : **`DJANGO_SECRET_KEY` et `DB_PASSWORD` sont identiques aux valeurs déjà publiques de `ci.yml` ; `MINIO_ROOT_PASSWORD` identique à `ci.yml` et au défaut de `settings/base.py`.** Aucune clé tierce. **RECTIFICATION : la ligne ~2403 de ce rapport (« clé absente de main ») est FAUSSE — 7 fichiers de `main` la contiennent.** Ces commits ne révèlent donc aucune clé nouvelle.
+- Données : e-mails en `taqinor.local` et `example.invalid` seulement ; 9 téléphones et 8 noms dans les traces, annoncés comme données de `seed_demo` — rien n'indique de vrais clients, non prouvé.
+- La production lit sa clé dans l'environnement du serveur (`settings/base.py:21`, lecture du code). **Limite relevée : le garde de démarrage (`placeholders.py::est_placeholder`) ne refuserait PAS cette clé de CI si elle était posée en production.**
+
+**À décider par le fondateur, lui seul**
+1. Vérifier sur le serveur que `DJANGO_SECRET_KEY`, `DB_PASSWORD` et `MINIO_ROOT_PASSWORD` DIFFÈRENT des valeurs de la CI (si l'une est identique : rotation immédiate — n'importe qui pourrait forger des jetons).
+2. Ne fusionner aucune des 8 branches par fusion ordinaire : pour les 6 à traces, branche neuve ou cherry-pick sans ces fichiers (un squash seul garderait les zip si l'arbre les porte) ; pour les 2 à `dump.rdb`, squash.
+3. Supprimer ces branches / purger l'historique (surtout pour le poids : 70,9 Mo).
+
+Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier fetch, forks et caches ; captures d'écran contenues dans les archives.
