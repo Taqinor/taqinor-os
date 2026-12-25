@@ -24,7 +24,7 @@ from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
 from .carte_chantier import carte_de_la_fiche, champ_de_carte
 from .champs_detail import ComplementDetail, PeutSupprimerSerie, PeutSupprimerTexteLu, SonDuMemoSerializer
-from .serializers_droits import DroitsDuDetailMixin
+from .serializers_droits import DroitsDuDetailMixin, NumeroDuJournalMixin
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve, url_photo_reserve
 from core.texte_libre import SansMontantMixin
@@ -286,7 +286,7 @@ class TypeInterventionSerializer(ChampsStrictsSansDecimalMixin, serializers.Mode
         return value
 
 
-class InstallationActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
+class InstallationActivitySerializer(NumeroDuJournalMixin, SansMontantMixin, serializers.ModelSerializer):
     user_nom = serializers.SerializerMethodField()
 
     class Meta:
@@ -299,13 +299,6 @@ class InstallationActivitySerializer(SansMontantMixin, serializers.ModelSerializ
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_user_nom(self, obj):
         return nom_personne(obj.user)  # ACHT1430
-
-    def to_representation(self, instance):
-        from .activity import CITE_TELEPHONE, corps_lu
-        data = super().to_representation(instance)
-        if instance.field == CITE_TELEPHONE:
-            data['body'] = corps_lu(instance, getattr(self.context.get('request'), 'user', None))
-        return data
 
 
 class InterventionSerializer(SansMontantMixin, PoseEquipePresenteMixin,  # Planning tour 2 (G1) : équipe absente

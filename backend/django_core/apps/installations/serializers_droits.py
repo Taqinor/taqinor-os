@@ -14,6 +14,17 @@ class EtapeOfferteSerializer(serializers.Serializer):
     motif_reouverture = serializers.BooleanField()
 
 
+class NumeroDuJournalMixin(serializers.Serializer):
+    """Le numéro du client recopié au journal, masqué comme sur la fiche."""
+
+    def to_representation(self, instance):
+        from .activity import CITE_TELEPHONE, corps_lu
+        data = super().to_representation(instance)
+        if instance.field == CITE_TELEPHONE:
+            data['body'] = corps_lu(instance, getattr(self.context.get('request'), 'user', None))
+        return data
+
+
 class DroitsDuDetailMixin(serializers.Serializer):
     # ACHT1432 — CE compte peut-il remplir les cases de terrain de CE chantier
     # (``InstallationViewSet.peut_remplir_le_chantier``).
