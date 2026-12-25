@@ -874,5 +874,13 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       await screen.findByTestId('bloc-fil')
       expect(screen.queryAllByRole('button', { name: 'Replanifier la pose' })).toHaveLength(offert ? 1 : 0)
     })
+
+    it.each(cas('lien_whatsapp'))('rappel par WhatsApp (%s) : sans le bouton, la phrase dit qui agit', async (_nom, ecritures, offert) => {
+      ouvrir({ servi: { ...detail, ecritures, prochaine_action: ACTION } })
+      expect(await screen.findByText(ACTION.libelle)).toBeInTheDocument()
+      expect(screen.getByText(ACTION.detail)).toBeInTheDocument()
+      expect(screen.queryAllByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toHaveLength(offert ? 1 : 0)
+      expect(screen.queryAllByText('À faire par le bureau : il appelle ou écrit au client.')).toHaveLength(offert ? 0 : 1)
+    })
   })
 })

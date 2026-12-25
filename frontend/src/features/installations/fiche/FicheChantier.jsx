@@ -51,8 +51,8 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peu
   const lienWa = contact?.whatsapp
   const whatsapp = lienWa && { libelle: 'Écrire sur WhatsApp', onClick: () => window.open(lienWa, '_blank', 'noopener') }
   // Maquette : « Confirmer la pose avec M. Bennani », bouton « Envoyer le rappel par WhatsApp ».
-  // Le serveur ne sert ce geste qu'à qui peut écrire au client : servi, il a toujours son bouton.
-  const rappel = !contact?.refus && { libelle: 'Envoyer le rappel par WhatsApp', onClick: rappeler, icone: <MessageCircle aria-hidden="true" /> }
+  // Sans le droit d'obtenir ce lien (`ecritures.lien_whatsapp`), pas de bouton : la phrase d'état dit qui agit.
+  const rappel = ecritureOuverte(installation, 'lien_whatsapp') && !contact?.refus && { libelle: 'Envoyer le rappel par WhatsApp', onClick: rappeler, icone: <MessageCircle aria-hidden="true" /> }
   return Object.fromEntries(Object.entries({
     ouvrir_planning: planning,
     fixer_date_pose: planning,
