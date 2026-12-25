@@ -253,13 +253,18 @@ def _reserves_payload(intervention, prenoms=False):
     ]
 
 
+def _signataire_imprime(intervention):
+    """Nom du signataire, tapé à la main : imprimé sans montant écrit (PDF et
+    page publique du client)."""
+    from core.texte_libre import pour_document
+    return pour_document((intervention.signataire_nom or '').strip())
+
+
 def _signature_payload(intervention):
     """ACHT29 (C-ACHT-027) — signature client recueillie sur l'intervention
     (image data-URL validée ADOC78, signataire, date/heure locale), ou None.
     Même source que la fiche SAV (`apps/sav/pdf.py`)."""
     from django.utils import timezone
-
-    from core.texte_libre import pour_document
 
     from .signature_validation import erreur_signature_client
 
@@ -269,7 +274,7 @@ def _signature_payload(intervention):
     signe_le = getattr(intervention, 'signe_le', None)
     return {
         'image': image,
-        'nom': pour_document((intervention.signataire_nom or '').strip()),
+        'nom': _signataire_imprime(intervention),
         'date': (timezone.localtime(signe_le).strftime('%d/%m/%Y %H:%M')
                  if signe_le else ''),
     }

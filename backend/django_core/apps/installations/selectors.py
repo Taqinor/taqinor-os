@@ -2570,8 +2570,6 @@ def intervention_rapport_public_payload(interv, request=None):
     mêmes données que le PDF F19 (photos avant/après, réserves, matériel
     consommé SANS prix d'achat ni marge, signature), plus un lien de
     téléchargement du PDF. Aucune donnée interne."""
-    from core.texte_libre import pour_document
-
     from . import intervention_pdf
 
     inst = interv.installation
@@ -2591,7 +2589,7 @@ def intervention_rapport_public_payload(interv, request=None):
         'serials': intervention_pdf._serials_payload(interv),
         'consommation': intervention_pdf._consommation_payload(interv),
         'reserves': intervention_pdf._reserves_payload(interv),
-        'signataire_nom': pour_document(interv.signataire_nom) or None,
+        'signataire_nom': intervention_pdf._signataire_imprime(interv) or None,
         'signe_le': interv.signe_le.isoformat() if interv.signe_le else None,
         # AFAC94 — lien client ABSOLU (même constructeur que les photos).
         'pdf_url': intervention_pdf._public_url(
