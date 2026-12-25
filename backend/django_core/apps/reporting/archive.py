@@ -217,7 +217,8 @@ def archive_client(request, pk):
 
     docs = []
     docs += _devis_docs(borner_portee(Devis.objects.filter(**co, client_id=client.id), request.user, 'devis'), request)
-    docs += _facture_docs(borner_portee(Facture.objects.filter(**co, client_id=client.id), request.user, 'factures'), request)
+    docs += _facture_docs(
+        borner_portee(Facture.objects.filter(**co, client_id=client.id), request.user, 'factures'), request)
     docs += _avoir_docs(Avoir.objects.filter(**co, client_id=client.id), request)
     docs += _bon_commande_docs(
         BonCommande.objects.filter(**co, client_id=client.id))
