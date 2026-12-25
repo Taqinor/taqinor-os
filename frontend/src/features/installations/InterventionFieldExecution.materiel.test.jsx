@@ -821,6 +821,28 @@ describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a
     expect(await screen.findByText('Infos client')).toBeInTheDocument()
     expect(screen.queryByText(/Aucun équipement/)).toBeNull()
   })
+
+  it('lectures refusées (403) : « réservés », sans « Réessayer » qui ne changerait rien', async () => {
+    savApi.getEquipements.mockRejectedValueOnce({ response: { status: 403 } })
+    savApi.getTickets.mockRejectedValueOnce({ response: { status: 403 } })
+    infos(undefined)
+    expect(await screen.findByText('Équipements réservés : votre profil ne permet pas de les lire.')).toBeInTheDocument()
+    expect(screen.getByText('Tickets SAV réservés : votre profil ne permet pas de les lire.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+    expect(screen.queryByText(/^Aucun/)).toBeNull()
+  })
+
+  it('lecture ratée : l’échec est dit, « Réessayer » relit et rend la vraie phrase', async () => {
+    savApi.getEquipements.mockRejectedValueOnce({ response: { status: 500 } })
+    infos(servi('exemple_vide'))
+    expect(await screen.findByText('Équipements non chargés.')).toBeInTheDocument()
+    api.getInstallation.mockResolvedValue({ data: {
+      tickets_sav: servi('exemple_vide'), equipements_parc: { nombre: 0, visibles: 0, code: null, motif: null } } })
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Aucun équipement enregistré.')).toBeInTheDocument()
+    expect(screen.queryByText('Équipements non chargés.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
 })
 
 describe('Infos client — P49-04 : la ligne du ticket passe à la ligne, jamais hors du cadre', () => {

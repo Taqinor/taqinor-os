@@ -164,6 +164,21 @@ describe('SerialsPanel — séries attendues (revue chantier 26/10/2026)', () =>
     expect(toasts.error).not.toHaveBeenCalled() // dit une fois, sous le champ
   })
 
+  it.each([
+    ['phrase du serveur', { produit: 'Produit inconnu.' }, 'Produit inconnu.'],
+    ['phrases rangées', { caracteristiques: { p_max: ['La puissance doit être un nombre.'] } }, 'La puissance doit être un nombre.'],
+    ['phrase toute faite, sans sens hors d’un formulaire', { capture_source: ['Ce champ est obligatoire.'] }, 'Enregistrement impossible.'],
+  ])('relevé refusé, %s : jamais le nom technique du champ', async (_cas, data, dit) => {
+    const user = userEvent.setup()
+    api.ajouterSerial.mockRejectedValue({ response: { status: 400, data } })
+    render(<SerialsPanel intervention={INTERVENTION} />)
+    await screen.findByRole('combobox', { name: 'Composant' })
+    await user.type(screen.getByLabelText('N° de série'), 'CS710-0001')
+    await user.click(screen.getByRole('button', { name: /Ajouter le relevé/ }))
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledTimes(1))
+    expect(toasts.error.mock.calls[0][0]).toBe(dit)
+  })
+
   it('intervention terminée : 409 affiché, motif saisi, renvoi avec motif (ACHT117)', async () => {
     const user = userEvent.setup()
     api.getSerials.mockResolvedValue({ data: [{ id: 5, numero_serie: 'SN-1', designation: 'Onduleur' }] })

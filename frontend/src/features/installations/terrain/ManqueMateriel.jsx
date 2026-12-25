@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Send } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
-import { apiErrorMessage } from '../../../lib/apiError'
 import { useEnLigne } from '../../taches/lib/enLigne'
 import { VoletSurPlace } from '../InterventionFieldExecution'
+import { phraseDuRefus } from './raisonEchec'
 
 /* fin-tel (TelJournee A, comportement gelé n° 12/13 : le technicien ne voit
    aucun prix) — « Il me manque du matériel » s'ouvre en feuille basse SUR
@@ -23,7 +23,7 @@ function refusEnClair(err) {
   const statut = err?.response?.status
   if (!err?.response) return HORS_LIGNE
   if (statut === 403) return 'Vous n’avez pas le droit de demander du matériel depuis le téléphone : prévenez votre responsable.'
-  return `Demande non envoyée : ${apiErrorMessage(err, 'réessayez')}.`
+  return `Demande non envoyée : ${phraseDuRefus(err, 'réessayez')}.`
 }
 
 export default function ManqueMateriel({ stop, libelleIntervention, ouvert, onFermer, onEnvoyee }) {

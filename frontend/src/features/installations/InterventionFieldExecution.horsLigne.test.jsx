@@ -114,6 +114,13 @@ describe('Réseau tombé, puis revenu', () => {
       expect(api.getMaTournee).toHaveBeenLastCalledWith(todayLocalIso(), { suppressErrorToast: true })
     })
 
+    it('pendant le chargement : « Retour à Ma journée » est déjà là', () => {
+      api.getMaTournee.mockReturnValue(new Promise(() => {}))
+      page()
+      expect(screen.getByText(/Chargement…/)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Retour à Ma journée' })).toHaveAttribute('href', '/ma-journee')
+    })
+
     it('ouverture hors réseau : la copie de la journée est montrée', async () => {
       await readCache.put('tournee', todayLocalIso(), [ARRET])
       coupure()
@@ -662,6 +669,24 @@ describe('Envois, images et gestes refusés', () => {
       const [op] = api.syncField.mock.calls.at(-1)[0]
       expect(op).toMatchObject({ op_type: FIELD_OPS.COCHER_CHECKLIST, payload: { cle: 'a', fait: true } })
       expect(op).not.toHaveProperty('libelle')
+    })
+
+    it('coche refusée puis acceptée au renvoi : le point est fait dès l’accord, le texte du refus part avec lui', async () => {
+      api.getChecklist.mockResolvedValue({ data: { items: [{ cle: 'a', libelle: 'Serrage', fait: false }] } })
+      const refus = { response: { status: 500, data: { detail: 'Le serveur a refusé.' } } }
+      api.cocherChecklistMuet.mockRejectedValue(refus)
+      api.syncField.mockRejectedValue(refus)
+      const { container } = toit()
+      await userEvent.click(await screen.findByRole('checkbox', { name: 'Serrage' }))
+      const reessayer = await screen.findByRole('button', { name: '1 en échec. Réessayer maintenant' })
+      await waitFor(() => expect(reessayer).toBeEnabled())
+      api.syncField.mockImplementation(async (ops) => ({ data: { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) } }))
+      api.getChecklist.mockReturnValue(new Promise(() => {})) // la relecture tarde
+      await userEvent.click(reessayer)
+      await waitFor(() => expect(pastille(container)).toHaveTextContent('Tout est envoyé'))
+      expect(screen.queryByText(/Le serveur a refusé/)).toBeNull()
+      // La carte ne montre que les points à faire : le point accepté en sort.
+      await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Serrage' })).toBeNull())
     })
 
     it('photo refusée par le serveur : la tuile redevient à prendre, l’envoi est dit en échec', async () => {
