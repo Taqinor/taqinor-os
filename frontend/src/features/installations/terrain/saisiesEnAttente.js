@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { toast } from '../../../ui/Toaster'
 import { toastError } from '../../../lib/toast'
 import { onOfflineOutboxChange } from '../../../lib/offlineOutbox'
-import { BINARY_OPS, binaryOutbox, FIELD_OPS, fieldOutbox } from '../offline/fieldOutbox'
+import { BINARY_OPS, binaryOutbox, FIELD_OPS, fieldOutbox, remettreRefus } from '../offline/fieldOutbox'
 
 /* Verdict P4 n°1 (G2, G3) — ce qui est gardé sur le téléphone et pas encore envoyé.
    Une saisie REFUSÉE par le serveur (`serverError`) n'est pas « en attente » : elle
@@ -69,6 +69,16 @@ export function arretAvecSaisies(stop, { ops, photos }) {
 /** Les coches gardées d'un chantier, lues dans la file (file illisible = aucune). */
 export async function lireCoches(chantier) {
   try { return cochesEnAttente(await fieldOutbox.pending(), chantier) } catch { return new Map() }
+}
+
+/** Renvoie ce qui a été refusé et rend les coches que le serveur vient de prendre : elles se montrent faites
+    sans attendre la relecture de la check-list. Une coche refusée de nouveau reste dans la file, donc décochée. */
+export async function renvoyerRefus(ops, flush, chantier) {
+  await remettreRefus()
+  await flush()
+  const restent = new Set((await fieldOutbox.pending()).map((o) => o.client_op_id))
+  return cochesEnAttente(ops.filter((o) => o.serverError && !restent.has(o.client_op_id))
+    .map((o) => ({ ...o, serverError: null })), chantier)
 }
 
 const RIEN = { ops: [], photos: [] }

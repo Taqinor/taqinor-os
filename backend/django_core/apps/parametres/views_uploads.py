@@ -148,7 +148,8 @@ def _upload_image(request, field, prefix):
     )
 
     return Response(
-        CompanyProfileSerializer(profile).data,
+        CompanyProfileSerializer(
+            profile, context={'request': request}).data,
         status=status.HTTP_200_OK,
     )
 
@@ -195,4 +196,5 @@ def _delete_image(request, field):
             field_label='Logo' if field == 'logo_key' else 'Signature',
             old=key, new='(supprimé)',
         )
-    return Response(CompanyProfileSerializer(profile).data)
+    return Response(CompanyProfileSerializer(
+        profile, context={'request': request}).data)

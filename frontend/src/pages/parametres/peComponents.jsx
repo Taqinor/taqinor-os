@@ -8,6 +8,7 @@ import {
   Card, CardContent, Label, Input, Button, IconButton, Spinner, EmptyState,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
+import useAccesMontant from '../../features/parametres/useAccesMontant'
 import { ACCEPTED, MAX_MB, mediaUrl } from './peConstants'
 import { useConfirmDialog } from '../../ui/confirm'
 
@@ -100,6 +101,14 @@ export function Field({ label, required, htmlFor, children }) {
       {children}
     </div>
   )
+}
+
+// Réglage d'argent : la valeur à qui y a droit, « réservé » sinon ; le Technicien n'a pas la ligne.
+export function ChampMontant({ administrateur, children, ...champ }) {
+  const acces = useAccesMontant({ administrateur })
+  if (acces === 'absent') return null
+  if (acces === 'visible') return <Field {...champ}>{children}</Field>
+  return <Field label={champ.label}><p className="text-sm text-muted-foreground">réservé</p></Field>
 }
 
 // ── Image upload zone ─────────────────────────────────────────────────────────

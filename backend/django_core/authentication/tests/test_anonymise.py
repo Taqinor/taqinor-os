@@ -21,15 +21,17 @@ from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection, models
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from authentication import anonymise
+from authentication.management.commands import qa_import_anonymise
 from authentication.models import Company, CustomUser
 
 SOURCE_SLUG = 'taqinor-demo'
@@ -349,6 +351,11 @@ class AnonymiseRoundTripTest(TestCase):
                 self.assertEqual(ld.client.company_id, target.pk)
         admin = CustomUser.objects.get(username='anon_admin')
         self.assertEqual(admin.company_id, target.pk)
+        # ACHT1976 — aucun compte sans nom, et le nom est celui, fixe, du code.
+        self.assertEqual(
+            list(CustomUser.objects.filter(company=target).values_list(
+                'username', 'first_name', 'last_name')),
+            [('anon_admin', 'Compte', 'Anonymisé')])
         self.assertFalse(Devis.objects.filter(company=target).exclude(
             created_by__isnull=True).exclude(created_by=admin).exists())
 
@@ -358,7 +365,11 @@ class AnonymiseRoundTripTest(TestCase):
         self._export()
         self.assertEqual(self._counts(self.source), before_src)  # lecture seule
         first = self._counts(self._import())
+        noms = CustomUser.objects.filter(username='anon_admin').values_list(
+            'first_name', 'last_name')
+        premier_nom = noms.get()
         second_company = self._import()
+        self.assertEqual(noms.get(), premier_nom)
         self.assertEqual(self._counts(second_company), first)
         self.assertEqual(Company.objects.filter(slug=TARGET_SLUG).count(), 1)
         self.assertEqual(
@@ -462,6 +473,25 @@ class AnonymiseRoundTripTest(TestCase):
             (list(TariffSettings.objects.filter(company=self.other).values()),
              list(CompanyProfile.objects.filter(company=self.other).values())),
             before)
+
+
+class NomDuCompteAnonymiseTests(SimpleTestCase):
+    """ACHT1976 — sans base : l'import crée son compte avec un nom fictif."""
+
+    def test_le_compte_cree_porte_un_nom_fictif(self):
+        class Arret(Exception):
+            pass
+        with mock.patch('authentication.models.Company.objects') as societes, \
+                mock.patch('authentication.models.CustomUser.objects') as comptes, \
+                mock.patch('django.apps.apps.get_model'):
+            societes.filter.return_value.first.return_value = None
+            comptes.filter.return_value.first.return_value = None
+            comptes.create.side_effect = Arret
+            with self.assertRaises(Arret):
+                qa_import_anonymise.Command()._reset_company(TARGET_SLUG)
+        champs = comptes.create.call_args.kwargs
+        self.assertEqual((champs.get('first_name'), champs.get('last_name')),
+                         ('Compte', 'Anonymisé'))
 
 
 class AnonymiseGuardsTest(TestCase):

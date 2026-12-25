@@ -1,16 +1,17 @@
 // Planning de la semaine (ACHT1331) — dates en français, recherche, rangement des cartes et
 // propositions. Fonctions PURES, sorties de PlanificationPage.jsx (moins de 2 000 lignes) :
 // aucun appel réseau, aucun rendu.
-import { getApiError } from '../../lib/apiError'
+import { getApiError, sansNomDeChamp } from '../../lib/apiError'
 import { deuxChiffres } from './PlanificationPage.helpers'
 
 // P43-03 — tout refus du serveur se dit par SA phrase (aide commune `getApiError`) : `detail`, puis
 // le premier champ refusé, puis l'enveloppe `error.message`. Jamais un objet ni un code à l'écran.
+// Le nom technique du champ que le serveur met parfois en tête (« date_pose_prevue : … ») ne se lit pas.
 const CLES_MACHINE = ['code', 'field', 'error', 'passe_outre', 'passe_outre_effet']
 export function refusServeur(err, repli, libelles = {}) {
   const d = err?.response?.data
   if (!d || typeof d !== 'object') return { texte: getApiError(err, repli).message }
-  if (typeof d.detail === 'string' && d.detail.trim()) return { champ: libelles[d.field], texte: d.detail }
+  if (typeof d.detail === 'string' && d.detail.trim()) return { champ: libelles[d.field], texte: sansNomDeChamp(d.detail, d.field) }
   const { message } = getApiError({ ...err, response: { ...err.response, data: Object.fromEntries(Object.entries(d).filter(([k]) => !CLES_MACHINE.includes(k))) } }, '')
   const champ = Object.keys(libelles).find((k) => typeof [].concat(d[k])[0] === 'string')
   if (champ) return { champ: libelles[champ], texte: [].concat(d[champ]).join(' ') }
@@ -57,9 +58,10 @@ export function lundisDuMois(mois) {
 
 // La réponse du client, SERVIE à l'identique sur chaque jour de la pose (`confirmation_client`) :
 // une seule lecture pour les vues Semaine, Mois et Carte.
+export const ATTENTE = 'Client à confirmer'
 export function attenteClient(c) {
   const k = c.confirmation_client
-  if (k?.etat === 'a_confirmer') return 'Client à confirmer'
+  if (k?.etat === 'a_confirmer') return ATTENTE
   if (k?.etat === 'autre_date_proposee') return k.date_proposee ? `Le client propose le ${abrege(k.date_proposee)} ${quantieme(k.date_proposee)} ${moisFr(k.date_proposee)}` : 'Le client propose une autre date'
   return null
 }
@@ -99,21 +101,6 @@ export function jalonDeplace(date, ancienneFin, fin) {
   return vers > fin ? vers : decaler(fin, utc(fin).getUTCDay() === 6 ? 2 : 1)
 }
 
-// Pour l'écran Matériel SEUL : ancienne forme (`dossier_82_21` dans `manques`), que le serveur n'émet
-// plus. Le Planning lit `prete` et `avertissement_dossier`, servis. À retirer avec son dernier lecteur.
-const DOSSIER = 'dossier_82_21'
-const attendAvantDate = (p) => (p.manques ?? []).filter((m) => m !== DOSSIER)
-export const posable = (p) => Boolean(p.prete) || ((p.manques ?? []).includes(DOSSIER) && attendAvantDate(p).length === 0)
-// Ce que Matériel dit du dossier, lu sur le point « Prêt à poser » du chantier : rien s'il est en
-// règle ; « Non concerné » sans état n'est pas une réponse. `null` = lecture en échec, à vérifier.
-export function direDossier(chantier) {
-  if (!chantier) return 'Dossier réseau à vérifier'
-  const point = (chantier.pret_a_poser?.points ?? []).find((x) => x.cle === DOSSIER)
-  if (point?.ok) return null
-  const etat = /\(([^)]+)\)/.exec(point?.valeur ?? '')?.[1]
-  return etat ? `Faire avancer le dossier réseau : ${minuscule(etat)}` : 'Renseigner le dossier réseau'
-}
-
 // « Proposé ici » : les remèdes servis, dans l'ordre des dates de leurs conflits. Un créneau (qui,
 // quel jour) ne se propose qu'UNE fois : le remède suivant qui le vise est `pris` (G4).
 export function remedesDe(semaines) {
@@ -127,7 +114,7 @@ export function remedesDe(semaines) {
       const pris = vus.has(cle)
       vus.add(cle)
       const carte = cartes.find((c) => c.installation_id === x.installation_id && (k.cartes ?? []).includes(c.intervention_id))
-      return { ...x, conflit: k, pris, materiel_manques: carte?.materiel_manques, replanifier: true, ancienne_date: k.date, intervention_id: carte?.intervention_id, jour_total: carte?.jour_total,
+      return { ...x, conflit: k, pris, materiel_manques: carte?.materiel_manques, materiel_en_route: carte?.materiel_en_route, replanifier: true, ancienne_date: k.date, intervention_id: carte?.intervention_id, jour_total: carte?.jour_total,
         ligne: { equipe_id: k.equipe_id }, jalon: jalonsAvant(jalons.filter((j) => j.installation_id === x.installation_id), x.date)[0],
         client: carte?.client ?? cartes.find((c) => c.installation_id === x.installation_id)?.client ?? x.reference,
         modifiable: (k.cartes ?? []).every((id) => cartes.find((c) => c.intervention_id === id)?.peut_modifier !== false) }
@@ -144,6 +131,8 @@ export const moisVoisin = (mois, n) => {
 // cartes du même chantier et du même type qui se suivent dans la ligne forment un segment.
 // Un segment étiré prend le premier rang libre sur ses jours ; ce qui tient dans UN jour
 // s'empile dessous, dans la pile de ce jour : la hauteur d'un jour ne pousse plus les autres.
+// Un conflit ne coupe pas la carte : elle passe au-dessus, sur son rang, et le cadre rouge du jour,
+// dans la pile, nomme les deux chantiers (`nomsDuCadre`).
 export function rangerBande(eq, jours, absences, proposes) {
   const segments = []
   for (const x of absences) {
@@ -177,6 +166,13 @@ export function rangerBande(eq, jours, absences, proposes) {
   }
   const piles = jours.map((_, i) => ({ sous: pris[i].size ? Math.max(...pris[i]) + 1 : 0, segments: segments.filter((g) => g.debut === i && g.fin === i) }))
   return { segments, etires, piles }
+}
+// Les chantiers d'un conflit qui n'ont pas leur propre carte dans la pile du jour : celui de la carte
+// étirée qui passe au-dessus, celui d'une autre ligne. Le cadre les écrit, il se lit donc seul.
+export function nomsDuCadre(pile, conflits, cartesServies) {
+  const ids = conflits.flatMap((k) => k.cartes ?? [])
+  const vus = new Set(pile.segments.flatMap((g) => (g.cartes ?? []).map((c) => c.installation_id)))
+  return cartesServies.filter((c) => c.intervention_id != null && ids.includes(c.intervention_id) && !vus.has(c.installation_id) && vus.add(c.installation_id))
 }
 export const place = (g) => (g.fin > g.debut ? { gridColumn: `${g.debut + 2} / ${g.fin + 3}`, gridRow: g.rang + 1, ...(g.rang ? { marginTop: 0 } : {}) } : undefined)
 
@@ -245,6 +241,34 @@ export function dejaPris(semaines, jours, { equipe, technicien, terrains }, inst
 export const direPris = (pris) => `${pris.map((x) => `${x.nom} est déjà sur ${x.clients.join(' et ')} le ${dateLongue(x.date)}`).join(' ; ')}. Deux chantiers le même jour font un conflit : choisissez un autre jour ou une autre équipe.`
 export const duAu = (jours) => (jours.length > 1 ? `du ${dateLongue(jours[0])} au ${dateLongue(jours[jours.length - 1])}` : `le ${dateLongue(jours[0])}`)
 
+// Une pose datée dont la suite n'a pas pris : ce qui est fait, ce qui manque, la raison servie.
+export const direArret = ({ jour, jalon, equipe, raison }) => `${jalon ? `La pose est déplacée, mais pas ${nomJalon(jalon)} (${dateLongue(jalon.date)})`
+  : `La date du ${dateLongue(jour)} est enregistrée, mais pas l’équipe${equipe ? ` (${equipe})` : ''}`} : ${raison}`
+
+// Un refus qui parle des JOURS de la pose : ceux que l'écran a lus ne sont plus les bons.
+export const joursPerimes = (err) => ['jours_manquants', 'jour_introuvable', 'pose_commencee'].includes(err?.response?.data?.code)
+export const direRelus = (lignes, envoyees) => {
+  if (!lignes) return 'Les jours de la pose n’ont pas pu être relus ici : fermez cette fenêtre, puis rouvrez-la.'
+  const jours = joursOuverts(lignes)
+  if (jours.length === 0) return ''
+  const dits = `Les jours de la pose viennent d’être relus : ${jours.map((x) => dateLongue(x.date_prevue)).join(', ')}.`
+  const memes = jours.length === envoyees.length && jours.every((x) => envoyees.some((y) => y.id === x.id))
+  return `${dits} ${memes ? 'Ce sont ceux déjà envoyés : demandez à un responsable de replanifier cette pose.' : 'Vérifiez les nouvelles dates, puis validez de nouveau.'}`
+}
+// La pose est écrite, mais le serveur refuse le message (client qui ne veut plus être contacté) : la raison se dit.
+export const direSansMessage = (err) => {
+  const { texte } = err?.response?.status === 409 ? refusServeur(err, '') : {}
+  return texte ? `Aucun message au client : ${minuscule(texte)}` : undefined
+}
+
+// « À placer » ne liste que des chantiers sans date de pose : le compte est celui des prêts de CETTE liste.
+export const direPrets = (liste) => {
+  const nb = liste.filter((p) => p.prete).length
+  return nb ? `${nb} ${pluriel(nb, 'prêt')} à poser, sans date` : 'Aucun prêt à poser'
+}
+
+// Semaine peu chargée : la place ne manque pas, les cartes prennent toute leur hauteur.
+export const auLarge = (lignes, aPlacer, conflits) => (lignes.length <= 3 && (aPlacer ?? []).length <= 2 && (conflits ?? []).length <= 1 ? 'oui' : undefined)
 export const cleLigne = (eq) => `e${eq.equipe_id ?? ''}t${eq.technicien_id ?? ''}`
 export const ligneVisee = (eq) => (eq.equipe_id != null ? { equipe_id: eq.equipe_id, equipe_nom: eq.nom } : eq.technicien_id != null ? { technicien_id: eq.technicien_id, nom_personne: eq.nom } : {})
 
@@ -305,7 +329,23 @@ export function compteDuPropose(id, noms, comptes) {
 export const enPersonnes = (noms) => ((noms ?? []).length ? noms.join(' et ') : 'La personne')
 // E15 — pourquoi CE créneau : la règle du serveur (`propositions_chantier`), dite en clair. Ni la
 // charge ni la distance ne sont servies : aucun chiffre n'est écrit.
-export const raisonRemede = (x) => `Pourquoi : ${x.nom_personne?.trim() || x.technicien_nom || 'cette personne'} n’a ni chantier ni absence ce jour-là, et figure parmi les moins chargés.${x.materiel_manques === 0 ? ' Le matériel est complet.' : x.materiel_manques > 0 ? ` Attention : ${x.materiel_manques} ${pluriel(x.materiel_manques, 'article')} à commander avant.` : ''}`
+// L'état du matériel, tel que la carte du même chantier le sert ; inconnu : rien.
+export const materielRemede = (x) => (x.materiel_manques > 0 ? `${x.materiel_manques} ${pluriel(x.materiel_manques, 'article')} à commander`
+  : x.materiel_en_route ? 'matériel en route' : x.materiel_manques === 0 ? 'matériel arrivé' : null)
+const materielDit = (x) => (x.materiel_manques > 0 ? ` Attention : ${materielRemede(x)} avant.` : materielRemede(x) ? ` ${majuscule(materielRemede(x))}.` : '')
+export const raisonRemede = (x) => `Pourquoi : ${x.nom_personne?.trim() || x.technicien_nom || 'cette personne'} n’a ni chantier ni absence ce jour-là, et figure parmi les moins chargés.${materielDit(x)}`
+// Au panneau, la personne vient d'être nommée : la raison tient en une ligne, sinon « À placer » y perd sa dernière carte.
+export const raisonCourte = (x) => `Pourquoi : libre ce jour-là, parmi les moins chargés.${materielDit(x)}`
+// Des jours qui ne se suivent pas tous : trois à la suite se disent en plage (« lun. 21, ven. 25 au dim. 27 »).
+export const direJours = (dates, jours, dire) => {
+  const suites = []
+  for (const d of dates) {
+    const suite = suites.at(-1)
+    if (suite && jours.indexOf(d) === jours.indexOf(suite.at(-1)) + 1) suite.push(d)
+    else suites.push([d])
+  }
+  return suites.flatMap((s) => (s.length > 2 ? [`${dire(s[0])} au ${dire(s.at(-1))}`] : s.map(dire))).join(', ')
+}
 export const enLettres = (n) => EN_LETTRES[n] ?? n
 // Qui est en double : une équipe, ou une ou plusieurs PERSONNES (`genre: personne`), dont les
 // cartes peuvent être sur deux lignes. Le conflit se lit donc par ses cartes, pas par l'équipe.
@@ -322,8 +362,9 @@ export const CAUSES_METEO = { pluie: 'Pluie', vent: 'Vent fort' }
 export const causesDe = (risques) => [...new Set(risques.flatMap((r) => r.causes ?? []))].map((k) => CAUSES_METEO[k]).filter(Boolean)
 
 // Décision du 24/12 — la bande météo ne disparaît jamais sans le dire, jour par jour : risque
-// annoncé, météo inconnue dès qu'UN chantier du jour n'a pas de position (jamais la météo d'une
-// autre ville, jamais « aucun risque » pour un chantier qu'on n'a pas pu lire, PLA6-M1), prévision
+// annoncé, météo inconnue dès qu'UN chantier du jour n'a ni position ni prévision lue à sa ville
+// (`meteo.par_ville`, servi et écrit « météo de la ville »), jamais la météo d'une autre ville,
+// jamais « aucun risque » pour un chantier qu'on n'a pas pu lire (PLA6-M1), prévision
 // pas encore lue (huit jours, aujourd'hui compris), ou aucun risque annoncé. Les jours voisins
 // de même état se rejoignent. Ni ciel ni température : le serveur ne les sert pas.
 export const JOURS_DE_PREVISION = 7
@@ -334,14 +375,16 @@ export function bandeMeteo(data, aujourdhui) {
   return (data.jours ?? []).reduce((l, { date }, i) => {
     const risques = (data.meteo?.risques ?? []).filter((r) => r.date === date)
     const chantiers = [...new Map(cartes.filter((c) => c.date === date).map((c) => [c.installation_id, c])).values()]
-    const sans = chantiers.filter((c) => c.latitude === null || c.longitude === null)
+    const lus = new Set((data.meteo?.par_ville ?? []).filter((x) => x.date === date).map((x) => x.installation_id))
+    const sans = chantiers.filter((c) => (c.latitude === null || c.longitude === null) && !lus.has(c.installation_id))
+    const parVille = lus.size > 0
     const etat = risques.length ? 'risque' : !chantiers.length || date < aujourdhui ? 'vide' : date > horizon ? 'attente'
       : sans.length ? 'sans' : data.meteo ? 'calme' : 'attente'
     const avant = l[l.length - 1]
-    if (avant?.etat === etat && etat !== 'risque') {
+    if (avant?.etat === etat && etat !== 'risque' && avant.parVille === parVille) {
       avant.fin = i
       avant.sans.push(...sans.filter((c) => !avant.sans.some((x) => x.installation_id === c.installation_id)))
-    } else l.push({ etat, debut: i, fin: i, risques, sans: [...sans] })
+    } else l.push({ etat, debut: i, fin: i, risques, sans: [...sans], parVille })
     return l
   }, [])
 }

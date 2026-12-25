@@ -1,0 +1,63 @@
+{
+ "sha": "faf2e59ff1fadf2336afa092712a5f28aec2c9e9",
+ "date": "2026-12-25",
+ "groupe": "APOD",
+ "verdict": "PASS",
+ "couvre": [
+  "APOD11",
+  "APOD12",
+  "APOD16",
+  "APOD23"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "c20",
+   "taches": [
+    "APOD11",
+    "APOD12",
+    "APOD16"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot4/acceptation-live/traces/c20-rev_directeur.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Script joué par l’orchestrateur sur la pile de revue, tous les points attendus lus."
+  },
+  {
+   "id": "c25",
+   "taches": [
+    "APOD23"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot4/acceptation-live/traces/c25-rev_directeur.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Script joué par l’orchestrateur sur la pile de revue, tous les points attendus lus."
+  }
+ ]
+}

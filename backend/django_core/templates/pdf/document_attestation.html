@@ -43,9 +43,9 @@
 
   <div class="details">
     Chantier : <strong>{{ chantier.reference }}</strong><br />
-    Client : <strong>{{ client.nom }} {{ client.prenom }}</strong><br />
-    {% if systeme.site_adresse %}Site : {{ systeme.site_adresse }}{% if systeme.site_ville %}, {{ systeme.site_ville }}{% endif %}<br />{% endif %}
-    {% if systeme.puissance_kwc is not none %}Puissance installée : {{ systeme.puissance_kwc }} kWc<br />{% endif %}
+    Client : <strong>{{ client.nom_complet }}</strong><br />
+    {% if systeme.site_adresse %}Site : {{ systeme.site_adresse|adresse_et_ville(systeme.site_ville) }}<br />{% endif %}
+    {% if systeme.puissance_kwc is not none %}Puissance installée : {{ systeme.puissance_kwc|nombre_compact }} kWc<br />{% elif systeme.puissance_a_renseigner %}Puissance installée : à renseigner<br />{% endif %}
     {% if systeme.date_mise_en_service %}Date de mise en service : {{ systeme.date_mise_en_service.strftime('%d/%m/%Y') }}{% endif %}
   </div>
 

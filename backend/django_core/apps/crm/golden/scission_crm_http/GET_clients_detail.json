@@ -36,6 +36,7 @@
   "is_anonymized": false,
   "langue_document": "fr",
   "liste_prix": null,
+  "ne_plus_contacter": false,
   "nom": "Client Golden",
   "parent": null,
   "plafond_credit": null,

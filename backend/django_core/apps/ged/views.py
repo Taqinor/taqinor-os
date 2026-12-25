@@ -3224,13 +3224,13 @@ class DemandeSignatureDocumentViewSet(CorpsObjetMixin, TenantMixin,
         """Crée une demande de signature sur un document de la société courante.
 
         Body : `{"document": <id>, "signataire_nom": "<str>",
-        "signataire_email": "<email>"}`. Le document est borné à la société (404
-        cross-société). `company`/`created_by` posés côté serveur (jamais lus du
-        corps). Mode STUB no-op tant qu'aucun provider e-sign n'est configuré."""
+        "signataire_email": "<email>"}`. Le document est borné à ce que
+        l'appelant voit (sinon 404, comme un inconnu). `company`/`created_by`
+        posés côté serveur (jamais lus du corps). Mode STUB no-op tant qu'aucun provider e-sign n'est configuré."""
         corps = corps_valide(GedDemandeSignatureCorps, request)
         nom = corps['signataire_nom'].strip()
         email = corps['signataire_email'].strip()
-        document = (Document.objects.filter(company=request.user.company)
+        document = (selectors.documents_visible_to_user(request.user)
                     .filter(pk=corps['document']).first())
         if document is None:
             return Response(
@@ -3340,7 +3340,7 @@ class DemandeSignatureDocumentViewSet(CorpsObjetMixin, TenantMixin,
         Body : `{"document": <id>, "destinataires": [{"nom", "email"?,
         "telephone"?, "role"?, "ordre"?}, …], "routage"?: "sequentiel"|
         "parallele", "expires_at"?: <iso>, "relance_cadence_jours"?: <int>}`.
-        Le document est borné à la société (404 cross-société).
+        Le document est borné à ce que l'appelant voit (sinon 404).
         `company`/`created_by` posés côté serveur."""
         document_id = _pk(request.data.get('document'), 'document')
         destinataires = request.data.get('destinataires') or []
@@ -3359,7 +3359,7 @@ class DemandeSignatureDocumentViewSet(CorpsObjetMixin, TenantMixin,
         if not entree.is_valid():
             return Response(entree.errors, status=status.HTTP_400_BAD_REQUEST)
         valide = entree.validated_data
-        document = (Document.objects.filter(company=request.user.company)
+        document = (selectors.documents_visible_to_user(request.user)
                     .filter(pk=document_id).first())
         if document is None:
             return Response(

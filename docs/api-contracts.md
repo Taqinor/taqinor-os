@@ -179,7 +179,7 @@
 - frontend/src/api/documentsApi.js :: enregistrerModeleActe -> /api/django/documents/actes/<>/modele
     detail:inconnu
 - frontend/src/api/documentsApi.js :: whatsappActe -> /api/django/documents/actes/<>/whatsapp
-    code:inconnu, detail:inconnu, message:inconnu, phone:inconnu, signable:inconnu, url:inconnu, wa_url:inconnu
+    client_oppose:inconnu, code:inconnu, detail:inconnu, duree_jours:inconnu, message:inconnu, phone:inconnu, signable:inconnu, url:inconnu, wa_url:inconnu
 - frontend/src/api/gedApi.js :: comparerVersions -> /api/django/ged/documents/<>/comparer
     detail:texte, diff_texte:liste, message:texte, metadonnees:inconnu, texte_disponible:booleen
 - frontend/src/api/gedApi.js :: deposerLotScansSepare -> /api/django/ged/documents/deposer-lot-scans-separe
@@ -249,9 +249,9 @@
 - frontend/src/api/installationsApi.js :: accepterConsentementGps -> /api/django/installations/gps-consentements/mon-consentement/accepter
     accepte_le:inconnu, actif:booleen, existe:booleen, notice:inconnu, statut:inconnu
 - frontend/src/api/installationsApi.js :: ajouterPhoto -> /api/django/installations/interventions/<>/ajouter-photo
-    accuracy_m:inconnu, client_ts:inconnu, detail:inconnu, filename:inconnu, horodatage_serveur:inconnu, id:inconnu, lat:inconnu, lng:inconnu, phase:inconnu, slot:inconnu, url:texte
+    accuracy_m:inconnu, client_ts:inconnu, detail:inconnu, filename:inconnu, horodatage_serveur:inconnu, id:inconnu, lat:inconnu, lng:inconnu, peut_supprimer:booleen, phase:inconnu, slot:inconnu, url:texte
 - frontend/src/api/installationsApi.js :: ajouterPhotoMuet -> /api/django/installations/interventions/<>/ajouter-photo
-    accuracy_m:inconnu, client_ts:inconnu, detail:inconnu, filename:inconnu, horodatage_serveur:inconnu, id:inconnu, lat:inconnu, lng:inconnu, phase:inconnu, slot:inconnu, url:texte
+    accuracy_m:inconnu, client_ts:inconnu, detail:inconnu, filename:inconnu, horodatage_serveur:inconnu, id:inconnu, lat:inconnu, lng:inconnu, peut_supprimer:booleen, phase:inconnu, slot:inconnu, url:texte
 - frontend/src/api/installationsApi.js :: appliquerCoutStockDossier -> /api/django/installations/dossiers-import/<>/appliquer-cout-stock
     bon_commande_id:inconnu, detail:texte, lignes:inconnu, lignes_maj:inconnu
 - frontend/src/api/installationsApi.js :: besoinMateriel -> /api/django/installations/chantiers/<>/besoin-materiel
@@ -270,6 +270,8 @@
     created:inconnu, detail:texte, existants:inconnu
 - frontend/src/api/installationsApi.js :: declarerRebutAssemblage -> /api/django/installations/ordres-assemblage/<>/declarer-rebut
     id:inconnu, motif_rebut:inconnu, produit:inconnu, quantite:inconnu, reference:inconnu
+- frontend/src/api/installationsApi.js :: deplacerPose -> /api/django/installations/chantiers/<>/deplacer-pose
+    a_faire:inconnu, acompte:inconnu, annule:booleen, client_nom:inconnu, etape_courante:inconnu, id:inconnu, lien:inconnu, liens:objet, materiel:inconnu, planning:objet, pret_a_poser:booleen, prochaine_etape:inconnu, raisons:liste, reference:inconnu, statut:inconnu, statut_libelle:inconnu
 - frontend/src/api/installationsApi.js :: getApprovisionnement -> /api/django/installations/chantiers/<>/approvisionnement
     bons_commande:inconnu, demandes_achat:inconnu, installation:inconnu, lignes:inconnu, reference:inconnu, reservations:inconnu, resume:objet, statut:inconnu
 - frontend/src/api/installationsApi.js :: getChantierArgent -> /api/django/installations/chantiers/<>/argent
@@ -299,7 +301,7 @@
 - frontend/src/api/installationsApi.js :: getInterventionPubliqueSilencieuse -> /api/django/public/installations/intervention/<>
     date_prevue:inconnu, detail:texte, distance_km:inconnu, eta_minutes:inconnu, fenetre_debut:inconnu, fenetre_fin:inconnu, site_ville:inconnu, statut:inconnu, statut_display:inconnu, suivi_client:inconnu, technicien_avatar_url:inconnu, technicien_nom:inconnu
 - frontend/src/api/installationsApi.js :: getInterventionRapportPublic -> /api/django/public/installations/intervention-rapport/<>
-    chantier_reference:inconnu, consommation:inconnu, date_realisee:inconnu, detail:texte, equipe:inconnu, pdf_url:inconnu, photos:inconnu, reserves:inconnu, serials:inconnu, signataire_nom:inconnu, signe_le:inconnu, site_ville:inconnu, statut:inconnu, statut_display:inconnu, type_intervention_display:inconnu
+    chantier_reference:inconnu, consommation:inconnu, date_realisee:inconnu, detail:texte, equipe:inconnu, pdf_url:inconnu, photos:inconnu, reserves:inconnu, serials:inconnu, signataire_nom:inconnu, signe_le:inconnu, site_ville:inconnu, societe:objet, statut:inconnu, statut_display:inconnu, type_intervention_display:inconnu
 - frontend/src/api/installationsApi.js :: getLandedCostDossier -> /api/django/installations/dossiers-import/<>/landed-cost
     dossier_id:inconnu, lignes:inconnu, total_fob:nombre, total_frais:nombre, total_landed:nombre
 - frontend/src/api/installationsApi.js :: getLienClientIntervention -> /api/django/installations/interventions/<>/lien-client
@@ -348,6 +350,8 @@
     detail:texte, gps_lat:texte, gps_lng:texte, precision:inconnu
 - frontend/src/api/installationsApi.js :: noterNouvelleDonnee -> /api/django/installations/chantiers/<>/nouvelle-donnee
     derniere_nouvelle:texte, installation_id:inconnu
+- frontend/src/api/installationsApi.js :: noterRemiseClient -> /api/django/installations/chantiers/<>/remise-client
+    compte_presentes:booleen, notice:inconnu, numeros_serie:inconnu, peut_cocher:booleen, remis:inconnu
 - frontend/src/api/installationsApi.js :: ouvrirRecettePompage -> /api/django/installations/chantiers/<>/recette-pompage
     detail:texte, installation:inconnu, record:inconnu
 - frontend/src/api/installationsApi.js :: overageReview -> /api/django/installations/interventions/overage-review

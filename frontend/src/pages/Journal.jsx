@@ -14,7 +14,7 @@ import {
 // PageHeader ; `ChartEmpty` pour le graphe sans donnée (au lieu d'un <p> nu).
 import { BarArrondie, ChartEmpty } from '../ui/charts'
 import { PageHeader } from '../ui/PageHeader'
-import { formatDateTime, formatNumber } from '../lib/format'
+import { dateHeureMaroc, formatNumber } from '../lib/format'
 import { downloadBlobInGesture, stampedFilename } from '../utils/downloadBlob'
 import { TableauLignes } from '../ui/TableauDefilant'
 
@@ -552,7 +552,7 @@ export default function Journal() {
                   return (
                     <tr key={e.id} className="border-b border-border/60 last:border-b-0 hover:bg-accent/40">
                       <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
-                        {e.timestamp_local ? formatDateTime(e.timestamp_local) : '—'}
+                        {e.timestamp_local ? dateHeureMaroc(e.timestamp_local) : '—'}
                       </td>
                       <td className="px-4 py-2.5 text-foreground">{e.utilisateur}</td>
                       <td className="px-4 py-2.5"><Badge tone="info">{e.action_label}</Badge></td>
@@ -635,7 +635,7 @@ export default function Journal() {
                   {secEvents.map((ev) => (
                     <tr key={ev.id} className="border-b border-border/60 last:border-b-0 hover:bg-accent/40">
                       <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
-                        {ev.timestamp_local ? formatDateTime(ev.timestamp_local) : '—'}
+                        {ev.timestamp_local ? dateHeureMaroc(ev.timestamp_local) : '—'}
                       </td>
                       <td className="px-4 py-2.5 text-foreground">{ev.utilisateur}</td>
                       <td className="px-4 py-2.5"><Badge tone="info">{ev.action_label}</Badge></td>

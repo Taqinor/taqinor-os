@@ -200,6 +200,8 @@ _CLES_POSTERIEURES_AU_GOLDEN = frozenset({
     'visionneuse_soleil',
     'rib_sous_echeancier',  # T4-U1-009 — clé de rendu du « Devis final » C&I / agricole (nouveaux rendus)
     'visite_client',  # CADV128 — prouvée par ComportementPublicTests.test_cadv128_*
+    # APOD77 / APOD32 — prouvées par test_adev2_contrat_proposal_accept et par le moteur.
+    'modifie_apres_acceptation', 'modifie_apres_acceptation_le',
 })
 
 

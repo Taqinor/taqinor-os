@@ -17,12 +17,13 @@ import io
 import itertools
 from datetime import date, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import fitz
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -106,6 +107,84 @@ class DocumentsSignesFigesTests(TestCase):
             site_adresse='99 boulevard Nouveau')
         self.chantier.refresh_from_db()
 
+    def _reserves(self):
+        """Deux réserves ouvertes (l'une chiffrée) et une levée."""
+        from apps.installations.models import Reserve
+        return [Reserve.objects.create(
+            company=self.company, installation=self.chantier,
+            description=description, statut=statut)
+            for description, statut in (
+                ('Goulotte fendue, retenue de 4 500 DH sur le sous-traitant',
+                 Reserve.Statut.OUVERTE),
+                ('Étiquette du coffret manquante', Reserve.Statut.OUVERTE),
+                ('Vis de rail desserrée', Reserve.Statut.RESOLUE))]
+
+    def _html_du_pv(self):
+        with patch('apps.documents.builders._html_to_pdf',
+                   return_value=b'%PDF-1.4 essai') as rendu:
+            self._get('pv-reception')
+        return rendu.call_args[0][0]
+
+    def test_pv_residentiel_liste_les_reserves_ouvertes_comme_le_pv_du_dossier(self):
+        """ROUGE AVANT : le PV après-vente d'un chantier résidentiel ne disait
+        aucune réserve. Mêmes lignes que le PV du dossier contractuel, sans
+        montant, en français comme en arabe ; la levée n'y est pas."""
+        from django.utils.html import escape
+
+        from apps.documents.contrats import faits_chantier as F
+        from apps.documents.contrats.contenu import Lecture
+        titres = {'fr': 'Réserves ouvertes', 'ar': 'التحفظات غير المرفوعة'}
+        self.assertNotIn(titres['fr'], self._html_du_pv())
+        self._reserves()
+        for langue, titre in titres.items():
+            Client.objects.filter(pk=self.chantier.client_id).update(langue_document=langue)
+            with self.subTest(langue=langue):
+                html = self._html_du_pv()
+                self.assertIn(titre, html)
+                acte = {'type': T.RECEPTION, 'langue': langue, 'reception': {}}
+                F.reserves_du_chantier(acte, Lecture(self.chantier))
+                self.assertEqual(len(acte['reserves']), 2)
+                for ligne in acte['reserves']:
+                    self.assertIn(escape(ligne), html)
+                self.assertNotIn('Vis de rail', html)
+                self.assertNotIn('4 500', html)
+
+    def test_pv_signe_garde_ses_reserves_apres_la_levee(self):
+        """Le PV signé est servi à l'octet ; si ses octets sont illisibles, le
+        re-rendu reprend les réserves SIGNÉES. Un gel d'avant cette liste n'en
+        gagne aucune."""
+        from apps.installations.models import Reserve
+        self._reserves()
+        self._signer()
+        signe = self._get('pv-reception')
+        Reserve.objects.filter(installation=self.chantier).update(
+            statut=Reserve.Statut.RESOLUE)
+        self.assertEqual(_sha(self._get('pv-reception')), _sha(signe))
+        with patch.object(builders, '_octets_en_vigueur', return_value=None), \
+                patch.object(builders, '_deposer_fige', return_value=None):
+            html = self._html_du_pv()
+            self.assertIn('Goulotte fendue', html)
+            self.assertNotIn('Vis de rail', html)
+            document = self._document(builders.SOURCE_PV_RECEPTION)
+            document.custom_data.pop(builders.RESERVES_SIGNEES_KEY)
+            document.save(update_fields=['custom_data'])
+            self.assertNotIn('Réserves ouvertes', self._html_du_pv())
+
+    def test_pv_en_corbeille_ne_cache_pas_le_pv_vivant(self):
+        """ROUGE AVANT : le PV redéposé après une mise en corbeille n'était
+        jamais retrouvé, donc refait à chaque téléchargement."""
+        self._signer()
+        self._get('pv-reception')
+        ancien = self._document(builders.SOURCE_PV_RECEPTION)
+        ged_services.mettre_en_corbeille(ancien, self.user)
+        self.assertIsNone(builders._document_ged(
+            self.chantier, builders.SOURCE_PV_RECEPTION))
+        self._get('pv-reception')
+        vivant = builders._document_ged(self.chantier, builders.SOURCE_PV_RECEPTION)
+        self.assertIsNotNone(vivant)
+        self.assertNotEqual(vivant.pk, ancien.pk)
+        self.assertTrue(builders.pv_signe_est_fige(self.chantier))
+
     def test_version_a_cle_d_une_autre_societe_jamais_servie(self):
         """ASEC81 (C-ASEC-VER4-030) — une version GED dont la clé porte l'id
         d'une AUTRE société n'est jamais lue (traitée comme non récupérable :
@@ -174,7 +253,7 @@ class DocumentsSignesFigesTests(TestCase):
         texte = _texte(servi)
         self.assertIn('7 avenue Ancienne', texte)
         self.assertNotIn('99 boulevard Nouveau', texte)
-        self.assertNotIn('9.50', texte)
+        self.assertNotIn('9,5 kWc', texte)
         self.assertIn('Signé le', texte)
         self.assertEqual(document.versions.count(), 1)
 
@@ -249,7 +328,7 @@ class DocumentsSignesFigesTests(TestCase):
         second = self._get('bon-livraison')
 
         self.assertEqual(_sha(second), _sha(premier))
-        self.assertNotIn('9.50', _texte(second))
+        self.assertNotIn('9,5 kWc', _texte(second))
         self.assertEqual(document.versions.count(), 1)
 
     def test_resignature_cree_une_nouvelle_version(self):
@@ -313,9 +392,10 @@ class DocumentsSignesFigesTests(TestCase):
             builders._source_attestation('fin_travaux')))
 
     def test_aligner_partage_retire_l_ancien_client_et_l_annule(self):
-        """ACSV33 (C-ACSV-043) — PV et BL figés partagés avec le seul client
-        courant d'un chantier non annulé ; idempotent.
-        ROUGE AVANT : ImportError (primitive absente)."""
+        """ACSV33 (C-ACSV-043) — PV et BL figés lus par le seul client courant
+        d'un chantier non annulé ; idempotent. Décision du fondateur
+        (25/12/2026) : figés au nom de A, ils ne passent jamais à B ; signés de
+        nouveau par B, si."""
         from apps.ged.models import AclGed
         from apps.ged.selectors import documents_partages_client_portail as partages
         self._signer()
@@ -329,7 +409,7 @@ class DocumentsSignesFigesTests(TestCase):
         self.chantier.refresh_from_db()
         builders.aligner_partage_portail_chantier(self.chantier)
         self.assertFalse(partages(self.company, a).filter(pk__in=[pv.pk, bl.pk]).exists())
-        self.assertEqual({d.pk for d in partages(self.company, b)}, {pv.pk, bl.pk})
+        self.assertFalse(partages(self.company, b).exists())
         nb = AclGed.objects.filter(company=self.company).count()
         builders.aligner_partage_portail_chantier(self.chantier)  # second appel : rien
         self.assertEqual(AclGed.objects.filter(company=self.company).count(), nb)
@@ -341,7 +421,185 @@ class DocumentsSignesFigesTests(TestCase):
         Installation.objects.filter(pk=self.chantier.pk).update(annule=False)
         self.chantier.refresh_from_db()
         builders.aligner_partage_portail_chantier(self.chantier)
-        self.assertEqual({d.pk for d in partages(self.company, b)}, {pv.pk, bl.pk})
+        self.assertFalse(partages(self.company, b).exists())
+        Installation.objects.filter(pk=self.chantier.pk).update(client_id=a)
+        self.chantier.refresh_from_db()
+        builders.aligner_partage_portail_chantier(self.chantier)
+        self.assertEqual({d.pk for d in partages(self.company, a)}, {pv.pk, bl.pk})
+
+    def test_document_ancien_sans_client_note_reste_a_l_ancien(self):
+        """Figé avant que la fiche ne soit notée : le client qui le lisait au
+        portail est celui pour qui il a été figé."""
+        from apps.ged.selectors import documents_partages_client_portail as partages
+        self._signer()
+        builders.figer_documents_signes(self.chantier)
+        for source in (builders.SOURCE_PV_RECEPTION, builders.SOURCE_BON_LIVRAISON):
+            document = self._document(source)
+            document.custom_data.pop(builders.CLIENT_DU_GEL_KEY)
+            document.save(update_fields=['custom_data'])
+        b = Client.objects.create(company=self.company, nom='Alaoui', prenom='Sara').pk
+        Installation.objects.filter(pk=self.chantier.pk).update(client_id=b)
+        self.chantier.refresh_from_db()
+        builders.aligner_partage_portail_chantier(self.chantier)
+        self.assertFalse(partages(self.company, b).exists())
+
+    def _deposer_acte(self, acte, sans_montant=False):
+        """Le PDF français et arabe de l'acte, rangé et partagé à son client."""
+        acte.sans_montant = sans_montant
+        for langue, contenu in (('fr', acte.contenu), ('ar', acte.contenu_ar)):
+            octets = f'%PDF-1.4 {acte.pk} {langue} {sans_montant}'.encode()
+            self.assertEqual(S._deposer_langue(acte, langue, contenu, octets), [])
+        S.remettre_au_portail(acte)
+        return {S.document_ged(acte, langue).pk for langue in T.LANGUES}
+
+    def test_pv_definitif_et_actes_quittent_le_portail(self):
+        """APOD21 (C-APOD-026) — le client du chantier passe de A à B : le PV
+        de réception définitive et le contrat en vigueur (fr et ar), établis au
+        nom de A, quittent le portail de A et n'arrivent jamais à celui de B
+        (fondateur, 25/12/2026) ; annulé : personne ; revenu à A : A. Un acte
+        brouillon ou annulé n'est jamais partagé, et une seule version (avec ou
+        sans montant) l'est."""
+        from apps.documents.models import ActeContractuel
+        from apps.ged.models import AclGed, Document
+        from apps.ged.selectors import documents_partages_client_portail as partages
+        v = Vente(self)
+        self.chantier, self.company = v.chantier, v.company
+        Installation.objects.filter(pk=v.chantier.pk).update(
+            statut=Installation.Statut.INSTALLE,
+            date_reception_definitive=date(2026, 11, 6))
+        self._signer()
+        builders.figer_documents_signes(self.chantier)
+        builders.pv_reception_definitive_pour_client(self.chantier)
+        contrat = figer(v.acte(T.CONTRAT), T.SIGNE)
+        avec_montant = self._deposer_acte(contrat)
+        ActeContractuel.objects.filter(pk=contrat.pk).update(sans_montant=True)
+        contrat.refresh_from_db()
+        attendus = self._deposer_acte(contrat, sans_montant=True) | {
+            self._document(source).pk for source in (
+                builders.SOURCE_PV_RECEPTION, builders.SOURCE_BON_LIVRAISON,
+                builders.SOURCE_PV_RECEPTION_DEFINITIVE)}
+        self.assertEqual(len(attendus), 5)
+        annule = figer(v.acte(T.RECEPTION), T.EMIS)
+        self._deposer_acte(annule)
+        ActeContractuel.objects.filter(pk=annule.pk).update(statut=T.ANNULE)
+
+        def portail(client_id):
+            return {d.pk for d in partages(self.company, client_id)}
+
+        def aligner(**champs):
+            Installation.objects.filter(pk=self.chantier.pk).update(**champs)
+            self.chantier = Installation.objects.get(pk=self.chantier.pk)
+            builders.aligner_partage_portail_chantier(self.chantier)
+
+        a = v.client.pk
+        b = Client.objects.create(company=self.company, nom='Alaoui', prenom='Sara').pk
+        for document in Document.objects.filter(pk__in=avec_montant):
+            # Reste d'un retrait raté : l'autre version est encore partagée.
+            ged_services.partager_document_avec_client_portail(document, a)
+        suivis = attendus | avec_montant
+        self.assertTrue(suivis <= portail(a))
+        aligner(client_id=b)
+        self.assertEqual((portail(a) & suivis, portail(b)), (set(), set()))
+        lignes = set(AclGed.objects.filter(company=self.company).values_list('pk', flat=True))
+        aligner()  # second appel : aucune ligne retirée ni refaite
+        self.assertEqual(set(AclGed.objects.filter(
+            company=self.company).values_list('pk', flat=True)), lignes)
+        aligner(annule=True)
+        self.assertEqual((portail(a) & suivis, portail(b)), (set(), set()))
+        aligner(annule=False)
+        self.assertEqual((portail(a) & suivis, portail(b)), (set(), set()))
+        aligner(client_id=a)
+        self.assertEqual((portail(a) & suivis, portail(b)), (attendus, set()))
+        ActeContractuel.objects.filter(pk=contrat.pk).update(statut=T.BROUILLON)
+        aligner()
+        self.assertEqual(portail(a) & suivis, {
+            self._document(source).pk for source in (
+                builders.SOURCE_PV_RECEPTION, builders.SOURCE_BON_LIVRAISON,
+                builders.SOURCE_PV_RECEPTION_DEFINITIVE)})
+
+
+class PartagePortailDuChantierTests(SimpleTestCase):
+    """APOD21 — sans base : la GED est remplacée par un dictionnaire
+    « document → clients qui le voient au portail »."""
+
+    A, B = 1, 2
+
+    def setUp(self):
+        self.portail, self.gel = {}, {}
+        self.actes = []
+        self.chantier = SimpleNamespace(
+            pk=7, reference='CH-1', company='co', client_id=self.B, annule=False,
+            client=Client(pk=self.B, nom='Alaoui', prenom='Sara'),
+            actes_contractuels=SimpleNamespace(all=lambda: self.actes))
+
+        def retirer(document, *, sauf_client_id=None):
+            if document is not None:
+                self.portail[document] &= {sauf_client_id}
+
+        def par_source(company, *, source_type, source_id, vivants=True):
+            cles = [f'{source_type}|{source_id}|corbeille', f'{source_type}|{source_id}']
+            return [c for c in cles[vivants:] if c in self.portail]
+
+        for cible, faux in (
+                ('apps.ged.services.retirer_partage_client_portail', retirer),
+                ('apps.ged.services.partager_document_avec_client_portail',
+                 lambda document, client_id: self.portail[document].add(client_id)),
+                ('apps.ged.selectors.documents_par_source', par_source),
+                ('apps.ged.selectors.clients_du_portail',
+                 lambda document: sorted(self.portail.get(document, ()))),
+                ('apps.documents.builders._noter_client_du_gel', self._noter),
+                ('apps.documents.builders._fige_pour_un_autre',
+                 lambda document, client: self.gel.get(document, client) != client),
+                ('apps.documents.builders._document_ged',
+                 lambda c, source: source if source in self.portail else None)):
+            p = patch(cible, side_effect=faux)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def _noter(self, document):
+        if document is not None:
+            self.gel.setdefault(document, min(self.portail[document] or {self.A}))
+
+    def _acte(self, pk, statut, sans_montant=False, client=B):
+        acte = SimpleNamespace(pk=pk, type=T.CONTRAT, statut=statut, company='co',
+                               sans_montant=sans_montant, chantier=self.chantier,
+                               contenu={'client': {'nom_complet': f'Client {client}'}},
+                               preuve={'client_id': client})
+        self.actes.append(acte)
+        cles = {}
+        for langue in T.LANGUES:
+            for variante in (False, True):
+                cle = f'{S.source_ged(acte, langue, sans_montant=variante)}|{pk}'
+                cles[langue, variante] = cle
+                self.portail[cle] = {self.A}
+                self.portail[cle + '|corbeille'] = {self.A}
+        return cles
+
+    def _vus_par(self, client):
+        return {d for d, clients in self.portail.items() if client in clients}
+
+    def test_seuls_les_actes_au_nom_du_client_du_jour_lui_arrivent(self):
+        sources = {builders.SOURCE_PV_RECEPTION, builders.SOURCE_BON_LIVRAISON,
+                   builders.SOURCE_PV_RECEPTION_DEFINITIVE}
+        self.portail = {source: {self.A} for source in sources}
+        signe = self._acte(1, T.SIGNE)
+        emis = self._acte(2, T.EMIS, sans_montant=True)
+        self._acte(3, T.BROUILLON)
+        self._acte(4, T.ANNULE)
+        self._acte(5, T.SIGNE, client=self.A)  # signé par A : jamais versé à B
+        self._acte(6, T.EMIS, client=self.A)
+        attendus = {signe[lg, False] for lg in T.LANGUES} | {
+            emis[lg, True] for lg in T.LANGUES}
+        for _ in range(2):  # le second passage ne change rien
+            builders.aligner_partage_portail_chantier(self.chantier)
+            self.assertEqual(self._vus_par(self.A), set())
+            self.assertEqual(self._vus_par(self.B), attendus)
+        self.chantier.annule = True
+        builders.aligner_partage_portail_chantier(self.chantier)
+        self.assertEqual(self._vus_par(self.B), set())
+        self.chantier.annule = False
+        builders.aligner_partage_portail_chantier(self.chantier)
+        self.assertEqual(self._vus_par(self.B), attendus)
 
 
 class ActeRangeSeulementSiLaGedLePorteTests(TestCase):

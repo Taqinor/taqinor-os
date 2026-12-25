@@ -14,6 +14,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
+from apps.roles.models import Role
+from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
 from apps.sav.models import CategorieEquipement, Equipement, Ticket
 from apps.sav.serializers import EquipementSerializer
 from apps.stock.models import Produit
@@ -85,3 +87,27 @@ class EquipementsListeTests(TestCase):
                              attendu['nb_tickets_ouverts'])
             self.assertEqual(ligne['nb_tickets_12m'], attendu['nb_tickets_12m'])
         self.assertEqual(data[0]['nb_tickets_ouverts'], 2)
+
+    def test_peut_supprimer_faux_ssi_la_route_refuse(self):
+        lus = {}
+        for i, (nom, codes) in enumerate(CANONICAL_SYSTEM_ROLES):
+            role, _ = Role.objects.get_or_create(
+                company=self.company, nom=nom, defaults={'permissions': list(codes)})
+            compte = User.objects.create_user(
+                username=f'aprf30-{i}', password='x', company=self.company, role=role)
+            # Créé par ce compte : dans sa portée, quel que soit son profil.
+            eq = Equipement.objects.create(
+                company=self.company, produit=self.produit, created_by=compte)
+            api, detail = APIClient(), f'/api/django/sav/equipements/{eq.pk}/'
+            api.force_authenticate(compte)
+            fiche, liste = api.get(detail), api.get(URL)
+            code = api.delete(detail).status_code
+            if fiche.status_code != 200:  # ne lit pas le parc : aucun bouton
+                self.assertIn(code, (403, 404), nom)
+                continue
+            [ligne] = [x for x in liste.data['results'] if x['id'] == eq.pk]
+            lus[nom] = fiche.data['peut_supprimer']
+            self.assertIs(ligne['peut_supprimer'], lus[nom], nom)
+            self.assertIs(lus[nom], code not in (403, 404), (nom, code))
+        self.assertIs(lus['Directeur'], True)
+        self.assertIs(lus['Technicien'], False)

@@ -42,6 +42,15 @@ describe('APAR82 — Sécurité & terrain enregistre par le store', () => {
     expect(store.getState().parametres.verrouUpdatedAt).toBe(T1)
   })
 
+  it('un refus de droit se dit comme tel, jamais comme une panne du serveur', async () => {
+    vi.spyOn(api, 'get').mockRejectedValue({ response: { status: 403, data: { detail: 'Accès refusé.' } } })
+    vi.spyOn(parametresApi, 'getProfile').mockResolvedValue({ data: {} })
+    monter()
+    expect(await screen.findByText(/réservés aux profils autorisés/)).toBeInTheDocument()
+    expect(screen.queryByText(/serveur \?/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
   it('un refus du serveur laisse le profil du store intact', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ data: { results: [], count: 0, next: null } })
     vi.spyOn(parametresApi, 'getProfile')

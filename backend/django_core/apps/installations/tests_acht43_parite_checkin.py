@@ -48,7 +48,7 @@ class PariteCheckinTests(TestCase):
             company=self.company, installation=inst,
             type_intervention='pose', created_by=self.user,
             technicien=self.user, fenetre_debut=datetime.time(0, 0),
-            fenetre_fin=datetime.time(23, 59, 59))
+            fenetre_fin=datetime.time.max)  # jusqu'à la dernière microseconde du jour
 
     def _op(self, op_type, iv, **payload):
         payload['intervention'] = iv.id

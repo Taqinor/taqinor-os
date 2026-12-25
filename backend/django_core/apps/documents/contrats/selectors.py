@@ -6,8 +6,11 @@ lecture (un chantier ancien ou créé à la main obtient ses actes à la premiè
 ouverture de l'onglet — conception § 5), qui passe par ``services``.
 """
 from . import contenu as K
+from . import ecarts_vente as E
 from . import gabarits as G
 from . import liens as L
+from . import faits_chantier
+from . import identite_client as IC
 from . import types as T
 
 
@@ -51,7 +54,7 @@ def _trop_tot(acte, droits):
     """Tour 5, F-9 — le PV de réception ne s'émet qu'à partir de l'étape
     « Installé » (ACHT1428, règle des chantiers, celle que la route applique) :
     pas de bouton « Émettre » avant. Seul le Directeur le garde : la route lui
-    demande alors son passe-outre motivé, jamais une impasse."""
+    demande alors de confirmer son passe-outre, jamais une impasse."""
     if acte.type != T.RECEPTION or droits.get('passe_outre'):
         return False
     from apps.installations.regles_etape import raison_pv_reception_avant_installe
@@ -86,23 +89,50 @@ def _drapeaux(acte, lecture, actes_du_chantier, droits=None):
                           and acte.statut == T.BROUILLON),
         'peut_emettre': peut_emettre,
         'peut_signer': (not annule and acte.statut == T.EMIS
-                        and acte.type != T.CLOTURE),
+                        and acte.type != T.CLOTURE
+                        and not IC.autre_client(acte)),
         'peut_rouvrir': not annule and acte.statut == T.EMIS,
         # Remettre l'acte au client (WhatsApp) : qui émet un acte le remet.
         'peut_envoyer': not annule and L.envoyable(acte),
     }
 
 
-def resume_acte(acte, lecture, actes_du_chantier, *, contenu_fr=None,
-                droits=None):
-    """Le résumé d'un acte (une ligne du dossier)."""
-    from .services import document_ged
-    document = (document_ged(acte) if acte.statut in (T.EMIS, T.SIGNE)
-                else None)
+_LANGUES_DITES = {'fr': 'français', 'ar': 'arabe'}
+
+
+def pdfs_non_ranges(acte, documents):
+    """ACTR62 — une phrase par langue dont le PDF figé n'est pas dans la GED
+    (dépôt raté, corbeille, ancienne version restée) ; elle part quand il est
+    rangé. ``documents`` : ``services.documents_ged_des_actes`` (None : la GED
+    n'a pas répondu)."""
+    from .services import document_a_jour
+    if documents is None or acte.statut not in (T.EMIS, T.SIGNE):
+        return []
+    phrases = []
+    for langue in T.LANGUES:
+        contenu = faits_chantier.contenu_fige(acte, langue)
+        if contenu and not document_a_jour(
+                documents.get((acte.pk, langue)), acte, contenu,
+                avec_niveau=False):
+            phrases.append(
+                f"Le PDF {_LANGUES_DITES[langue]} n'est pas rangé dans les "
+                f"documents du chantier : téléchargez l'acte pour le ranger "
+                f'de nouveau.')
+    return phrases
+
+
+def resume_acte(acte, lecture, actes_du_chantier, *, documents,
+                contenu_fr=None, droits=None):
+    """Le résumé d'un acte (une ligne du dossier). ``documents`` : les PDF
+    rangés des actes servis, lus en une fois par l'appelant."""
+    document = (documents or {}).get((acte.pk, T.LANGUE_DEFAUT))
     drapeaux = _drapeaux(acte, lecture, actes_du_chantier, droits)
     voit = _voit_montants(droits)
     ouvert = lisible(acte, voit)
     sans_montant = servi_sans_montant(acte, voit)
+    # Sans les prix de vente : seul le PDF rangé d'un acte en vigueur sans
+    # montant se désigne (celui à montants reste caché en GED).
+    pdf_dit = ouvert and (voit or acte.sans_montant)
     return {
         'id': acte.pk,
         'type': acte.type,
@@ -122,9 +152,17 @@ def resume_acte(acte, lecture, actes_du_chantier, *, contenu_fr=None,
         'signataire_nom': acte.signataire_nom or '',
         'mode_signature': acte.mode_signature or '',
         # Rejeu N1 : les avertissements chiffrent la vente (« … DH restent à
-        # encaisser ») — aucun pour qui ne voit pas les prix de vente.
-        'avertissements': (K.avertissements(acte, contenu_fr, lecture)
-                           if _voit_montants(droits) else []),
+        # encaisser ») — aucun pour qui ne voit pas les prix de vente, sauf
+        # l'étape du chantier (ACTR63), qui ne porte aucun montant et retient
+        # celui qui fait signer un procès-verbal trop tôt.
+        # ACTR62 : un PDF non rangé se dit à qui peut télécharger CET acte.
+        # Établi au nom de l'ancien client : dit à tous, sans aucun montant.
+        'avertissements': (
+            IC.avertissement_autre_client(acte)
+            + (K.avertissements(acte, contenu_fr, lecture) if voit
+               else faits_chantier.avertissements_etape(acte) if ouvert
+               else [])
+            + (pdfs_non_ranges(acte, documents) if pdf_dit else [])),
         'peut_modifier': drapeaux['peut_modifier'],
         'peut_emettre': drapeaux['peut_emettre'],
         'peut_signer': drapeaux['peut_signer'],
@@ -136,10 +174,8 @@ def resume_acte(acte, lecture, actes_du_chantier, *, contenu_fr=None,
         'lisible': ouvert,
         # D-CHL5-18 : servi dans sa version sans montant (contenu, PDF, lien).
         'sans_montant': sans_montant,
-        # Sans les prix de vente : seul le PDF rangé d'un acte en vigueur
-        # sans montant est désigné (celui à montants reste caché en GED).
-        'document_ged_id': (document.pk if document is not None and ouvert
-                            and (voit or acte.sans_montant) else None),
+        'document_ged_id': (document.pk if document is not None and pdf_dit
+                            else None),
     }
 
 
@@ -154,9 +190,10 @@ def _ordre(acte):
     return (T.RANGS[acte.type], variantes.get(acte.variante, 2), acte.pk)
 
 
-def _prochaine_action(chantier, actes, vente):
+def _prochaine_action(chantier, actes, vente, lecture):
     """Le premier acte non terminé dans l'ordre des rangs ; None quand tout
-    est fait, sans devis ou chantier annulé."""
+    est fait, sans devis ou chantier annulé. Un contrat signé que la vente
+    d'aujourd'hui dément demande un avenant avant tout le reste."""
     if chantier.annule or vente is None:
         return None
     for rang in (1, 2, 3, 4):
@@ -164,6 +201,12 @@ def _prochaine_action(chantier, actes, vente):
                   and a.statut != T.ANNULE]
         if not groupe:
             continue
+        if rang == 1:
+            perime = next((a for a in groupe if a.statut == T.SIGNE
+                           and E.vente_a_change(a, lecture)), None)
+            if perime is not None:
+                return {'acte_id': perime.pk, 'type': perime.type,
+                        'libelle': 'Faire signer un avenant au contrat'}
         termines = (T.EMIS, T.SIGNE) if rang == 4 else (T.SIGNE,)
         if any(a.statut in termines for a in groupe):
             continue
@@ -188,7 +231,7 @@ def _prochaine_action(chantier, actes, vente):
 def dossier_du_chantier(chantier, user=None, *, droits=None):
     """Le dossier contractuel d'un chantier (forme de
     ``dossier_contractuel.json``) ; prépare les cinq actes s'ils manquent."""
-    from .services import preparer_dossier
+    from .services import documents_ged_des_actes, preparer_dossier
     if not chantier.annule:
         preparer_dossier(chantier, user)
     actes = sorted(_actes(chantier), key=_ordre)
@@ -197,6 +240,7 @@ def dossier_du_chantier(chantier, user=None, *, droits=None):
     client = K._bloc_client(chantier)
     devis = getattr(chantier, 'devis', None)
     chiffre = vente is not None and _voit_montants(droits)
+    documents = documents_ged_des_actes(actes)
     return {
         'chantier': {
             'id': chantier.pk,
@@ -211,25 +255,31 @@ def dossier_du_chantier(chantier, user=None, *, droits=None):
         'prix_ttc': K._s(vente['prix_ttc']) if chiffre else None,
         'regle_ttc': K._s(vente['paye']) if chiffre else None,
         'reste_ttc': K._s(K.reste_du(vente)) if chiffre else None,
-        'prochaine_action': _prochaine_action(chantier, actes, vente),
-        'actes': [resume_acte(a, lecture, actes, droits=droits)
-                  for a in actes],
+        'prochaine_action': _prochaine_action(chantier, actes, vente,
+                                              lecture),
+        'actes': [resume_acte(a, lecture, actes, documents=documents,
+                              droits=droits) for a in actes],
     }
 
 
 def detail_acte(acte, langue='fr', *, droits=None):
     """Le détail d'un acte dans une langue (résumé + contenu)."""
+    from .services import documents_ged_des_actes
     lecture = K.Lecture(acte.chantier)
     actes = _actes(acte.chantier)
     contenu = K.contenu_de(acte, langue, lecture)
     contenu_fr = contenu if langue == 'fr' else None
     detail = resume_acte(acte, lecture, actes, contenu_fr=contenu_fr,
+                         documents=documents_ged_des_actes([acte]),
                          droits=droits)
     detail.update({
         'peut_enregistrer_modele': bool(
             (droits or DROITS_COMPLETS).get('enregistrer_modele')),
         'chantier': {'id': acte.chantier_id,
                      'reference': acte.chantier.reference or ''},
+        # Les seuls avertissements du geste qui vient d'être fait : la vue
+        # les pose (``views_contrats._detail``) ; rien à la lecture.
+        'avertissements_geste': [],
         'langue': langue,
         'langues': list(T.LANGUES),
         'sections_personnalisees': K.sections_personnalisees(acte, langue),
@@ -256,17 +306,19 @@ def acte_de_la_societe(company, pk):
             .filter(company=company, pk=pk).first())
 
 
-def acte_du_lien_public(acte_id):
+def acte_du_lien_public(acte_id, version):
     """L'acte que nomme un jeton de lien public DÉJÀ vérifié
     (``liens.lire_jeton`` : signé par ce serveur pour cet acte, non expiré),
     ou None s'il ne se remet plus au client (rouvert, annulé, chantier
-    annulé, supprimé). Sans société à filtrer : le jeton ne désigne qu'un
-    acte, et l'appelant est un client sans compte."""
+    annulé, supprimé) ou s'il n'est plus dans la ``version`` pour laquelle
+    le lien a été préparé (régénéré, rouvert puis ré-émis : ACTR33). Sans
+    société à filtrer : le jeton ne désigne qu'un acte, et l'appelant est un
+    client sans compte."""
     from ..models import ActeContractuel
     acte = (ActeContractuel.objects
-            .select_related('chantier', 'chantier__company')
+            .select_related('chantier', 'chantier__client', 'chantier__company')
             .filter(pk=acte_id).first())
-    if acte is None or not L.envoyable(acte):
+    if acte is None or acte.version != version or not L.envoyable(acte):
         return None
     return acte
 

@@ -129,7 +129,7 @@ const CONTRAT = JSON.parse(readFileSync(join(
 const ORG = CONTRAT.exemple
 
 const ROLES = [
-  { id: 1, nom: 'Directeur' },
+  { id: 1, nom: 'Directeur', permissions: ['roles_gerer', 'passe_outre_directeur'] },
   { id: 2, nom: 'Commercial responsable' },
   { id: 3, nom: 'Commercial' },
   { id: 4, nom: 'Technicien' },
@@ -148,13 +148,14 @@ const USERS_ORG = [
   { id: 9, username: 'yassine', is_active: true },
 ]
 
-function monterOrg(props = { canManageSensitive: true }) {
+function monterOrg(props = { canManageSensitive: true }, store = null) {
   rolesMock.getOrganisation.mockResolvedValue({ data: ORG })
   rolesMock.getPostes.mockResolvedValue({ data: POSTES })
   rolesMock.getDepartements.mockResolvedValue({ data: DEPARTEMENTS })
   rolesMock.getRoles.mockResolvedValue({ data: ROLES })
   apiGet.mockResolvedValue({ data: USERS_ORG })
-  return render(<EquipeSection {...props} />)
+  const ecran = <EquipeSection {...props} />
+  return render(store ? <Provider store={store}>{ecran}</Provider> : ecran)
 }
 
 describe('EquipeSection — Organisation', () => {
@@ -190,6 +191,20 @@ describe('EquipeSection — Organisation', () => {
     expect(screen.getByText('rôle de la fonction : Technicien')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(apiPatch).toHaveBeenCalledWith('/users/9/', { fonction: 21, role: 4 }))
+  })
+
+  it.each([
+    [['roles_gerer'], true], [['roles_gerer', 'passe_outre_directeur'], false],
+  ])('D-CHL5-71 — droits %j : rôle « Directeur » grisé = %s', async (permissions, grise) => {
+    const user = userEvent.setup()
+    const auth = { role: 'admin', role_nom: 'Compte', permissions }
+    monterOrg(undefined, configureStore({ reducer: { auth: (s = auth) => s } }))
+    const manque = await screen.findByTestId('org-a-completer')
+    await user.click(within(manque).getByRole('button', { name: 'Compléter' }))
+    const option = within(await screen.findByLabelText('Rôle (permissions)'))
+      .getByRole('option', { name: /^Directeur/ })
+    expect(option.disabled).toBe(grise)
+    expect(option.textContent.includes('donné par un Directeur')).toBe(grise)
   })
 
   it('édite une équipe commerciale via crmApi.saveEquipe (département, chef, membres)', async () => {

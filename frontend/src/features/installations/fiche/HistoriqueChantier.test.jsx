@@ -1,9 +1,15 @@
 // Nouveau fichier car : composant neuf
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import DocumentsDuChantier from './DocumentsDuChantier'
 import HistoriqueChantier from './HistoriqueChantier'
 import { grouperSorties, phraseDuChangement, phraseDuTitre } from './phrases'
+
+const lectures = vi.hoisted(() => ({ getSuiviClient: vi.fn(), getAttachments: vi.fn() }))
+vi.mock('../../../api/installationsApi', () => ({ default: { getSuiviClient: lectures.getSuiviClient } }))
+vi.mock('../../../api/recordsApi', () => ({ default: { getAttachments: lectures.getAttachments } }))
 
 const ligne = (id, extra) => ({ id, created_at: '2026-12-01T10:00:00+00:00', user_nom: 'Salma', ...extra })
 const solde = (id, extra) => ligne(id, {
@@ -56,6 +62,29 @@ describe('grouperSorties', () => {
       'Matériel sorti du stock : 1 ligne',
       'Matériel sorti du stock : 1 ligne par la vente DEV-1',
     ])
+  })
+})
+
+describe('DocumentsDuChantier', () => {
+  it('liste ce que la pastille compte : documents du client et pièces jointes, sans les images', async () => {
+    lectures.getSuiviClient.mockResolvedValue({ data: { ...exempleContrat('installations', 'chantier_suivi_client'),
+      documents: [{ libelle: 'Devis accepté', date: '2026-12-10', url: '/api/x/devis-signe/' }] } })
+    lectures.getAttachments.mockResolvedValue({ data: { count: 2, results: [
+      { id: 1, filename: 'attestation.pdf', mime: 'application/pdf', url: '/api/pj/1/', created_at: '2026-12-24T10:00:00+00:00' },
+      { id: 2, filename: 'toit.jpg', mime: 'image/jpeg', url: '/api/pj/2/' }] } })
+    render(<DocumentsDuChantier id={73} />)
+    expect(await screen.findByRole('link', { name: 'Devis accepté' })).toHaveAttribute('href', '/api/x/devis-signe/')
+    expect(screen.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Devis accepté · 10/12/2026', 'attestation.pdf · 24/12/2026'])
+    expect(lectures.getAttachments).toHaveBeenCalledWith('installations.installation', 73, expect.anything())
+  })
+
+  it('une lecture refusée se dit : la liste n’est jamais donnée pour vide', async () => {
+    cleanup()
+    lectures.getSuiviClient.mockRejectedValue({ response: { status: 403 } })
+    lectures.getAttachments.mockResolvedValue({ data: { count: 0, results: [] } })
+    render(<DocumentsDuChantier id={73} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Une partie des documents')
+    expect(screen.queryByText(/Aucun document/)).toBeNull()
   })
 })
 

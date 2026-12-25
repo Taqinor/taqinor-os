@@ -148,6 +148,22 @@ class TestRenderPdf(TestCase):
         est = compute_energy_estimate(Decimal('6.5'), nb_mois=12, co2_kg_par_kwh=Decimal('0.63'))
         self.assertEqual(est['co2_kg'], Decimal('6552'))
 
+    def test_edite_le_jour_local(self):
+        """23 h 30 puis 00 h 30 au Maroc : « Édité le » dit le jour LOCAL.
+        Rouge avant : ``date.today()`` lisait l'horloge du système."""
+        from datetime import datetime, timezone as fuseau
+        from unittest import mock
+        inst = make_installation(make_company('rap-co-tz', 'Rap Co TZ'), 'CHT-RAP-TZ')
+        for utc, attendu in ((datetime(2026, 7, 14, 22, 30, tzinfo=fuseau.utc), '14/07/2026'),
+                             (datetime(2026, 7, 14, 23, 30, tzinfo=fuseau.utc), '15/07/2026')):
+            rendus = []
+            with self.subTest(attendu=attendu), \
+                    mock.patch('django.utils.timezone.now', return_value=utc), \
+                    mock.patch('apps.ventes.utils.pdf._html_to_pdf',
+                               side_effect=lambda html, r=rendus: r.append(html) or b'%PDF'):
+                render_energy_report_pdf(inst, {'nb_mois': 12})
+                self.assertIn(f'Édité le {attendu}', rendus[0])
+
 
 class TestEnergyReportEndpoint(TestCase):
     def setUp(self):

@@ -7,7 +7,7 @@
    adopté progressivement (groupes J/P de la refonte).
    ========================================================================== */
 
-import { fuseauMaroc } from './dateLocale.js'
+import { fuseauMaroc, fuseauSociete } from './dateLocale.js'
 
 const LOCALE = 'fr-FR'
 
@@ -198,7 +198,7 @@ export function formatDate(value, { long = false, timeZone, locale } = {}) {
   const d = asDate(value)
   if (!d) return '—'
   const opts = { numberingSystem: numberingSystemFor(locale) }
-  if (timeZone) opts.timeZone = timeZone
+  if (timeZone) opts.timeZone = fuseauSociete(d, timeZone)
   const tag = resolveLocaleTag(locale)
   if (long) {
     return new Intl.DateTimeFormat(tag, {
@@ -226,7 +226,7 @@ export function formatDateTime(value, { long = false, timeZone, locale } = {}) {
   const d = asDate(value)
   if (!d) return '—'
   const opts = { numberingSystem: numberingSystemFor(locale) }
-  if (timeZone) opts.timeZone = timeZone
+  if (timeZone) opts.timeZone = fuseauSociete(d, timeZone)
   const tag = resolveLocaleTag(locale)
   if (long) {
     return new Intl.DateTimeFormat(tag, {

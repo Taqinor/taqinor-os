@@ -29,7 +29,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from authentication.mixins import TenantMixin
-from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
+from authentication.permissions import (
+    IsAdminOrResponsableTier, IsAnyRole, IsResponsableOrAdmin,
+)
 from core.conflit_etat import ConflitEtat
 from core.permissions import ScopedPermission, declared_action_permissions
 from core.viewsets import CompanyScopedModelViewSet
@@ -210,7 +212,10 @@ class GpsConsentRecordViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
         # ligne. Poser/révoquer reste responsable/admin.
         if getattr(self, 'action', None) in ACTIONS_TECHNICIEN:
             return [IsAnyRole()]
-        return [IsResponsableOrAdmin()]
+        # D-CHL5-68 (fondateur, 25/12/2026) — ``IsResponsableOrAdmin`` seul
+        # laisse passer un Technicien (il écrit dans le module) : le PALIER
+        # responsable ou administrateur est exigé en plus.
+        return [IsAdminOrResponsableTier(), IsResponsableOrAdmin()]
 
     @oa.extend_schema(responses={200: oa.OBJ})
     @action(detail=False, methods=['get'], url_path='mon-consentement',

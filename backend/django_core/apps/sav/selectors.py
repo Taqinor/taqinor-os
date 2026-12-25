@@ -1023,21 +1023,12 @@ def contrat_maintenance_du_client(company, client_id, contrat_id):
 
 
 def equipements_series_du_chantier(company, installation_id):
-    """Revue chantier 26/10/2026 — équipements du parc d'un chantier qui
-    PORTENT déjà un n° de série, en dicts bruts ``{id, produit_id,
-    numero_serie}`` (lecture seule, bornée à la société). Lu par
-    ``installations.selectors.serials_attendus_intervention`` pour compter
-    les séries déjà au parc (import CSV, checklist) sans importer
-    ``sav.models``."""
-    if company is None or not installation_id:
-        return []
-    return list(
-        Equipement.objects
-        .filter(company=company, installation_id=installation_id)
-        .exclude(statut=Equipement.Statut.REMPLACE)
-        .exclude(numero_serie__isnull=True).exclude(numero_serie='')
-        .order_by('id')
-        .values('id', 'produit_id', 'numero_serie'))
+    """Revue chantier 26/10/2026 — équipements du parc d'UN chantier qui
+    portent déjà un n° de série : la lecture en lot
+    (``selectors_chantier.equipements_series_des_chantiers``) pour un seul."""
+    from .selectors_chantier import equipements_series_des_chantiers
+    return equipements_series_des_chantiers(
+        company, [installation_id] if installation_id else [])
 
 
 def equipement_scoped_by_serial(company, numero_serie):

@@ -23,16 +23,19 @@ import {
 } from '../../ui'
 import { dateHeureMaroc, formatNumber, toNumber } from '../../lib/format'
 import { libelleRetrait } from './statuses'
+import InterventionLecteurSon from './InterventionLecteurSon'
+import { ecritureOuverte } from './ecritures'
 import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
 import { suivreEnvoi } from './offline/envoisEnCours'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
-import { apiErrorMessage, estEcritureExpiree } from '../../lib/apiError'
+import { estEcritureExpiree } from '../../lib/apiError'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
-import { raisonEchec } from './terrain/raisonEchec'
+import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import { lireSecurite, lireSeries, lireSeriesAttendues } from './terrain/copieTerrain'
 import { useSaisiesEnAttente } from './terrain/saisiesEnAttente'
+import { useSaisiesConsommees } from './terrain/useSaisiesConsommees'
 
 // N91/F21 — message commun quand une action a été MISE EN FILE (hors-ligne).
 // Le serveur remplace un montant par cette mention pour un profil qui ne voit pas les prix (`texte_libre.py`).
@@ -41,10 +44,11 @@ const PHRASE_MONTANT = 'Ce texte contient un montant réservé au bureau : deman
 
 /** Tour 6 — texte libre enregistré en quittant le champ, SEULEMENT s'il a changé depuis la valeur chargée. Un texte
     dont un montant est masqué ne se réécrit pas d'ici : le renvoyer écraserait l'original. `onEnregistrer` rend
-    `false` si l'écriture a échoué : quitter le champ de nouveau réessaie. */
-function TexteLibre({ valeur, onEnregistrer, ...reste }) {
+    `false` si l'écriture a échoué : quitter le champ de nouveau réessaie. `ouvert` faux : le texte, sans champ. */
+function TexteLibre({ valeur, onEnregistrer, ouvert = true, ...reste }) {
   const servie = valeur ?? ''
   const envoyee = useRef(null)
+  if (!ouvert) return servie && <p className="mt-1.5 whitespace-pre-wrap break-words">{servie}</p>
   if (servie.includes(MENTION_MONTANT)) {
     return (
       <>
@@ -71,6 +75,12 @@ const QUEUED_MSG = 'Hors ligne — enregistré, synchro au retour du réseau.'
 const sansReponse = (err) => !err?.response && !estEcritureExpiree(err)
 // Un refus du serveur n'est jamais remplacé par une copie ni par une saisie à l'aveugle.
 const estRefus = (err) => [401, 403, 404].includes(err?.response?.status)
+// Ce que la validation a VRAIMENT sorti du stock (`references_sorties`, compté par le serveur).
+const effetSurLeStock = (cons) => {
+  const n = cons?.references_sorties
+  if (n == null) return ''
+  return n > 0 ? ' — stock mis à jour' : ' — aucune sortie de stock'
+}
 const numeroNormalise = (v) => String(v ?? '').trim().toUpperCase()
 
 /** Saisies d'un type, gardées sur le téléphone pour cette intervention (un envoi refusé n'en est plus une). */
@@ -140,16 +150,19 @@ export function useSuppressionAvecMotif(supprimer, apres) {
       setAttente(null); setMotif('')
       await apres()
     } catch (err) {
-      const message = apiErrorMessage(err, 'Suppression impossible.')
+      const message = phraseDuRefus(err, 'Suppression impossible.')
       if (!texte && err?.response?.status === 409 && /motif/i.test(message)) {
         setAttente({ cible, message })
-      } else { toastEchecSansFile(err, 'Suppression non effectuée', 'Suppression impossible.') }
+      } else if (err?.response?.status !== 401) {
+        toast.error(sansReponse(err) ? `Suppression non effectuée : ${raisonEchec(err)}.` : message)
+      }
     } finally { setBusy(false) }
   }
   const champ = attente && (
     <div className="flex flex-col gap-1.5 rounded border border-border p-2" role="group">
       <span className="text-[12px] text-destructive">{attente.message}</span>
-      <Input aria-label="Motif de la suppression" placeholder="Motif de la suppression"
+      {/* Au téléphone, la corbeille touchée est loin de ce champ : il prend la main, donc l'écran y va. */}
+      <Input autoFocus aria-label="Motif de la suppression" placeholder="Motif de la suppression"
              value={motif} onChange={(e) => setMotif(e.target.value)} />
       <div className="flex gap-2">
         <Button size="sm" disabled={busy || !motif.trim()}
@@ -318,14 +331,11 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
       if (!r.queued) { await load(); onChanged?.() }
     } catch (err) {
       const data = err?.response?.data || {}
-      // Doublon / numéro refusé : affiché sous le champ, pas seulement en toast.
+      // Doublon / numéro refusé : dit UNE fois, sous le champ ; le reste passe en message.
       const surNumero = Array.isArray(data.numero_serie)
         ? data.numero_serie[0] : data.numero_serie
-      if (surNumero) setErreurNumero(String(surNumero))
-      const autre = data.detail ?? surNumero
-        ?? (Array.isArray(data.designation) ? data.designation[0] : data.designation)
-        ?? data.caracteristiques
-      toast.error(autre ? String(autre) : 'Enregistrement impossible.')
+      if (surNumero && !data.detail) { setErreurNumero(String(surNumero)); return }
+      toast.error(phraseDuRefus(err, 'Enregistrement impossible.'))
     } finally { setBusy(false) }
   }
   const suppression = useSuppressionAvecMotif(
@@ -333,6 +343,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
     (sid, motif) => installationsApi.supprimerSerial(id, sid, motif), async () => { await load(); onChanged?.() })
   // Une corbeille touchée par erreur dans une longue liste ne supprime rien : la ligne demande d'abord.
   const [aSupprimer, setASupprimer] = useState(null)
+  const peutAjouter = ecritureOuverte(intervention, 'ajouter_serial')
 
   if (loading) return <PanelLoading label="des numéros de série" />
   if (estRefus(echec)) return <PanelUnavailable label="Numéros de série non chargés." onRetry={load} />
@@ -344,7 +355,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
           <span className="font-medium">Numéros de série non chargés.</span>
           <span className="text-muted-foreground">
             {`Les relevés déjà enregistrés ne sont pas affichés (${raisonEchec(echec, 'erreur du serveur')}). `}
-            Vous pouvez saisir : sans réseau, le numéro est gardé sur le téléphone et part au retour du réseau.
+            {peutAjouter && 'Vous pouvez saisir : sans réseau, le numéro est gardé sur le téléphone et part au retour du réseau.'}
           </span>
           <Button type="button" variant="outline" className="min-h-[44px] self-start" onClick={() => load()}>
             Réessayer
@@ -371,6 +382,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
           </div>
         </div>
       )}
+      {peutAjouter && (<>
       <p className="text-[12px] text-muted-foreground">
         Choisissez le composant, scannez ou saisissez son numéro de série et
         photographiez la plaque. Le numéro peut rester vide — il ne bloque
@@ -454,6 +466,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
           <Tag className="size-4" aria-hidden="true" /> Ajouter le relevé
         </Button>
       </div>
+      </>)}
       {suppression.champ}
       {aEnvoyer.map((p, rang) => (
         <div key={`file-${rang}`} data-testid="serie-a-envoyer"
@@ -482,15 +495,17 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
               {s.plaque_url && (
                 <a href={s.plaque_url} target="_blank" rel="noreferrer"
                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[13px] underline">plaque</a>)}
-              <button type="button" disabled={busy || suppression.busy} onClick={() => setASupprimer(s.id)}
-                title="Supprimer" className={CORBEILLE} aria-expanded={aSupprimer === s.id}
-                aria-label={s.numero_serie
-                  ? `Supprimer le numéro ${s.numero_serie}`
-                  : `Supprimer le relevé ${s.designation || s.produit_nom || ''}`.trim()}>
-                <Trash2 className="size-4" aria-hidden="true" />
-              </button>
+              {/* Le droit servi : une corbeille que le serveur refuserait n'est pas proposée. Clé absente = proposée. */}
+              {s.peut_supprimer !== false && (
+                <button type="button" disabled={busy || suppression.busy} onClick={() => setASupprimer(s.id)}
+                  title="Supprimer" className={CORBEILLE} aria-expanded={aSupprimer === s.id}
+                  aria-label={s.numero_serie
+                    ? `Supprimer le numéro ${s.numero_serie}`
+                    : `Supprimer le relevé ${s.designation || s.produit_nom || ''}`.trim()}>
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </button>)}
             </div>
-            {aSupprimer === s.id && (
+            {aSupprimer === s.id && s.peut_supprimer !== false && (
               <div role="group" aria-label="Confirmer la suppression" className="flex w-full items-center justify-end gap-2">
                 <span className="flex-1">Supprimer ce relevé ?</span>
                 <Button type="button" variant="outline" className="min-h-[44px]" onClick={() => setASupprimer(null)}>Garder</Button>
@@ -505,11 +520,22 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
 }
 
 // ── F11/F12 — Réconciliation du matériel consommé ───────────────────────────
+// Ce qui n'a pas pu être enregistré reste tapé dans le champ, et la ligne le dit.
+function EchecsDeLaLigne({ echecs, ligne, onReessayer }) {
+  return ['quantite', 'justification'].map((champ) => echecs[`${ligne.id}:${champ}`]).filter(Boolean).map((e) => (
+    <div key={e.champ} role="alert" className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-destructive">
+      <span>{`${e.champ === 'quantite' ? `Quantité ${e.payload.quantite_utilisee || 'vide'} non enregistrée` : 'Justification non enregistrée'} : ${e.phrase}`}</span>
+      <Button type="button" variant="outline" className="min-h-[44px]" onClick={() => onReessayer(ligne, e.payload)}>Réessayer</Button>
+    </div>
+  ))
+}
+
 export function ConsommationPanel({ intervention, onChanged }) {
   const id = intervention.id
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(false) // ajout ou validation : jamais l'enregistrement d'une ligne
+  const [validation, setValidation] = useState(false)
   const [extra, setExtra] = useState({ designation: '', quantite_utilisee: '' })
   // VX94 — refocus sur le premier champ « hors devis » après un ajout réussi.
   const extraFirstRef = useRef(null)
@@ -524,37 +550,30 @@ export function ConsommationPanel({ intervention, onChanged }) {
     lireSeriesAttendues(id).then((r) => setAttendus(r.data || null)).catch(() => setAttendus(null))
   }, [id])
 
+  // La liste telle que servie en dernier, lisible après une attente.
+  const dernier = useRef(null)
+  const poser = useCallback((d) => { dernier.current = d; setData(d) }, [])
   const load = useCallback(() => installationsApi.getConsommation(id)
-    .then((r) => setData(r.data))
-    .catch(() => setData(null))
-    .finally(() => setLoading(false)), [id])
+    .then((r) => poser(r.data))
+    .catch(() => poser(null))
+    .finally(() => setLoading(false)), [id, poser])
   useEffect(() => { load() }, [load])
 
   // WIR210 — la quantité utilisée était PERDUE sans réseau : le handler
   // `intervention.consommation_ligne` existait côté serveur depuis N91, mais
   // cet appel partait en direct. Un 4xx APPLICATIF reste visible (il n'est
   // jamais enfilé) — seule une panne réseau met l'op en file.
-  const patchLigne = async (li, payload) => {
-    setBusy(true)
-    try {
-      const r = await withOfflineFallback(
-        () => installationsApi.modifierLigneConsommation(id, payload),
-        FIELD_OPS.CONSOMMATION_LIGNE, { intervention: id, ...payload },
-        { baseUpdatedAt: li.date_modification, refus: {
-          cible: `conso:${id}:${li.id}:${'justification' in payload ? 'justification' : 'quantite'}`,
-          libelle: `${'justification' in payload ? 'Justification' : 'Quantité utilisée'}, ${li.designation}` } })
-      if (r.queued) toast.success(QUEUED_MSG)
-      else await load()
-      return r
-    } catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.'); return null } finally { setBusy(false) }
-  }
+  const { echecs, enregistrer, enchainer, terminer } = useSaisiesConsommees(id, dernier, poser, QUEUED_MSG)
   // Quitter le champ sans changer la valeur n'envoie rien (« 216 » = « 216.00 »).
-  const saisirUtilisee = async (li, valeur) => {
+  const saisirUtilisee = async (ligne, valeur) => {
+    const li = dernier.current?.lignes?.find((l) => l.id === ligne.id) ?? ligne
     const avant = li.id in envoyees.current ? envoyees.current[li.id] : li.quantite_utilisee
     setAffichees((a) => ({ ...a, [li.id]: valeur }))
     if (toNumber(valeur) === toNumber(avant)) return
     envoyees.current[li.id] = valeur
-    const r = await patchLigne(li, { ligne: li.id, quantite_utilisee: valeur })
+    const r = await enregistrer(li, { ligne: li.id, quantite_utilisee: valeur })
+    // Une saisie plus récente de la même ligne garde la main.
+    if (envoyees.current[li.id] !== valeur) return
     if (!r) envoyees.current[li.id] = avant
     else if (!r.queued) delete envoyees.current[li.id]
   }
@@ -562,16 +581,24 @@ export function ConsommationPanel({ intervention, onChanged }) {
     if (!extra.designation.trim()) return
     setBusy(true)
     try {
-      await suivreEnvoi(() => installationsApi.ajouterLigneConsommation(id, extra))
-      setExtra({ designation: '', quantite_utilisee: '' })
+      await enchainer(() => suivreEnvoi(() => installationsApi.ajouterLigneConsommation(id, extra)))
+      setExtra((e) => (e === extra ? { designation: '', quantite_utilisee: '' } : e))
       extraFirstRef.current?.focus()
-      await load()
     } catch (err) { toastErreurNonAffichee(err, 'Ajout impossible.') } finally { setBusy(false) }
   }
   const valider = async () => {
+    // Définitif : toute quantité tapée est d'abord enregistrée, ou la validation s'arrête et dit laquelle.
+    const perdues = await terminer()
+    if (perdues.length) return toast.error(`Pas encore enregistré : ${[...new Set(perdues.map((e) => e.ligne.designation))].join(', ')}. Réessayez avant de valider.`)
+    if (enFile(ops, FIELD_OPS.CONSOMMATION_LIGNE, id).length) return toast.error('Des quantités attendent encore le réseau : validez après leur envoi.')
+    const data = dernier.current
     // AERR77 — sortie de stock définitive (aucune dé-validation) : boîte nommée.
     const nom = intervention.reference ?? intervention.installation_reference ?? `#${id}`
-    const articles = (data?.lignes || []).map((li) => `${formatNumber(li.quantite_utilisee ?? 0)} × ${li.designation}`).join(', ')
+    // Le serveur dit ce qui sort vraiment : ni prestation, ni article déjà sorti par la vente.
+    const sorties = data?.sorties_prevues
+      ? new Map(data.sorties_prevues.map((s) => [s.ligne, s.quantite])) : null
+    const articles = (data?.lignes || []).filter((li) => !sorties || sorties.has(li.id))
+      .map((li) => `${formatNumber((sorties ? sorties.get(li.id) : li.quantite_utilisee) ?? 0)} × ${li.designation}`).join(', ')
     // Une quantité restée au prévu alors que moins d'appareils sont relevés se redit avant la sortie de stock.
     const ecarts = (data?.lignes || []).filter((li) => releves(li) > 0 && releves(li) < toNumber(li.quantite_utilisee))
       .map((li) => `${li.designation}, ${formatNumber(releves(li))} sur ${formatNumber(li.quantite_utilisee)}`).join(' ; ')
@@ -580,14 +607,14 @@ export function ConsommationPanel({ intervention, onChanged }) {
       description: `${ecarts ? `Moins de numéros relevés que d'appareils utilisés : ${ecarts}. ` : ''}Sortiront du stock : ${articles || 'aucun article'}. Validation définitive : la consommation ne sera plus modifiable.`,
       confirmLabel: 'Valider', cancelLabel: 'Annuler', destructive: false,
     }))) return
-    setBusy(true)
+    setBusy(true); setValidation(true)
     try {
-      await suivreEnvoi(() => installationsApi.validerConsommation(id))
-      toast.success('Consommation validée — stock mis à jour.')
+      const r = await suivreEnvoi(() => installationsApi.validerConsommation(id))
+      toast.success(`Consommation validée${effetSurLeStock(r?.data)}.`)
       await load(); onChanged?.()
     } catch (err) {
       toast.error(err?.response?.data?.detail ?? 'Validation impossible.')
-    } finally { setBusy(false) }
+    } finally { setBusy(false); setValidation(false) }
   }
 
   // Numéros relevés sur CETTE intervention (le « releve » servi couvre tout le chantier), file comprise.
@@ -603,21 +630,23 @@ export function ConsommationPanel({ intervention, onChanged }) {
     ].map((s) => numeroNormalise(s.numero_serie)).filter(Boolean)).size
   }
   const reprendre = (li, n) => {
-    setReprises((r) => ({ ...r, [li.id]: n }))
+    setReprises((r) => ({ ...r, [li.id]: { n, fois: (r[li.id]?.fois ?? 0) + 1 } }))
     saisirUtilisee(li, String(n))
   }
 
   if (loading) return <PanelLoading label="du matériel consommé" />
   if (!data) return <PanelUnavailable label="Réconciliation indisponible." />
+  const peutCorriger = ecritureOuverte(intervention, 'modifier_ligne_consommation')
+  const peutValider = intervention.peut_valider !== false && ecritureOuverte(intervention, 'valider_consommation')
 
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-3 py-2 text-sm">
-      {data.valide && <Badge tone="success">Validée — stock mis à jour</Badge>}
-      {!data.valide && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
+      {data.valide && <Badge tone="success">{`Validée${effetSurLeStock(data)}`}</Badge>}
+      {!data.valide && peutCorriger && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
         <p role="note" className="rounded border border-border p-2 text-[13px]">
-          Les quantités « Utilisé » sont pré-remplies avec le prévu : corrigez-les avec ce qui a
-          réellement été posé avant de valider.
+          Comptez les panneaux et les onduleurs réellement posés et saisissez-les dans « Utilisé ». Les
+          autres articles sont pré-remplis avec le prévu : corrigez-les avant de valider.
         </p>
       )}
       {(data.lignes || []).map((li) => (
@@ -628,12 +657,16 @@ export function ConsommationPanel({ intervention, onChanged }) {
             <span className="text-[12px] text-muted-foreground">Prévu : {toNumber(li.quantite_prevue) === null ? 'à renseigner' : formatNumber(li.quantite_prevue)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2">
-            <label className="text-[12px] text-muted-foreground">Utilisé</label>
-            <Input key={reprises[li.id] ?? 'servie'} className="w-24" type="number" step="any"
-              aria-label={`Utilisé : ${li.designation}`}
-              defaultValue={reprises[li.id] ?? toNumber(li.quantite_utilisee) ?? ''}
-              disabled={data.valide || busy}
-              onBlur={(e) => saisirUtilisee(li, e.target.value)} />
+            {peutCorriger ? (<>
+              <label className="text-[12px] text-muted-foreground">Utilisé</label>
+              <Input key={reprises[li.id]?.fois ?? 'servie'} className="w-24" type="number" step="any"
+                aria-label={`Utilisé : ${li.designation}`}
+                defaultValue={reprises[li.id]?.n ?? toNumber(li.quantite_utilisee) ?? ''}
+                disabled={data.valide || validation}
+                onBlur={(e) => saisirUtilisee(li, e.target.value)} />
+            </>) : (
+              <span className="text-[13px]">Utilisé : {toNumber(li.quantite_utilisee) === null ? 'à renseigner' : formatNumber(li.quantite_utilisee)}</span>
+            )}
             {li.justification_requise && (
               <Badge tone="danger" className="flex items-center gap-1">
                 <AlertTriangle className="size-3" aria-hidden="true" /> Justifier l'écart
@@ -643,22 +676,25 @@ export function ConsommationPanel({ intervention, onChanged }) {
             && releves(li) < toNumber(affichees[li.id] ?? li.quantite_utilisee) && (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px]">
               <span>{formatNumber(releves(li))} {releves(li) > 1 ? 'numéros relevés' : 'numéro relevé'}</span>
-              <Button type="button" variant="outline" className="min-h-[44px]" disabled={busy}
-                aria-label={`Reprendre ${releves(li)} pour ${li.designation}`}
-                onClick={() => reprendre(li, releves(li))}>
-                Reprendre {formatNumber(releves(li))}
-              </Button>
+              {peutCorriger && (
+                <Button type="button" variant="outline" className="min-h-[44px]" disabled={busy}
+                  aria-label={`Reprendre ${releves(li)} pour ${li.designation}`}
+                  onClick={() => reprendre(li, releves(li))}>
+                  Reprendre {formatNumber(releves(li))}
+                </Button>
+              )}
             </div>
           )}
           {li.variance !== 0 && (
             <TexteLibre className="mt-1.5" rows={2} placeholder="Justification de l'écart"
-              valeur={li.justification} disabled={data.valide || busy}
-              onEnregistrer={async (texte) => !!(await patchLigne(li, { ligne: li.id, justification: texte }))} />
+              valeur={li.justification} disabled={data.valide || validation} ouvert={peutCorriger}
+              onEnregistrer={async (texte) => !!(await enregistrer(li, { ligne: li.id, justification: texte }))} />
           )}
+          <EchecsDeLaLigne echecs={echecs} ligne={li} onReessayer={enregistrer} />
         </div>
       ))}
 
-      {!data.valide && (
+      {!data.valide && ecritureOuverte(intervention, 'ajouter_ligne_consommation') && (
         <div className="flex flex-col gap-2 rounded border border-dashed border-border p-2">
           <span className="text-[12px] font-medium text-muted-foreground">Ligne hors devis (câble, vis, MC4…)</span>
           <Input ref={extraFirstRef} placeholder="Désignation" value={extra.designation}
@@ -673,7 +709,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
       )}
 
       {/* ACHT1529 — sans le droit servi, le geste est retiré ; clé absente : comme avant. */}
-      {!data.valide && (intervention.peut_valider === false
+      {!data.valide && (!peutValider
         ? <p className="text-[13px] text-muted-foreground">
             La validation, qui sort le matériel du stock, se fait au bureau.
           </p>
@@ -774,7 +810,7 @@ export function MemosPanel({ intervention, onChanged }) {
         ? <Button size="sm" variant="destructive" onClick={stop}>
             <Square className="size-4" aria-hidden="true" /> Arrêter l'enregistrement
           </Button>
-        : <Button size="sm" disabled={busy} onClick={start}>
+        : ecritureOuverte(intervention, 'ajouter_memo') && <Button size="sm" disabled={busy} onClick={start}>
             <Mic className="size-4" aria-hidden="true" /> Enregistrer un mémo
           </Button>}
       {suppression.champ}
@@ -783,10 +819,10 @@ export function MemosPanel({ intervention, onChanged }) {
         : rows.map((m, rang) => (
           <div key={m.id} className="rounded border border-border p-2">
             <div className="flex items-center justify-between gap-2">
-              {m.audio_url && <audio src={m.audio_url} controls className="h-8 w-full min-w-0 max-w-[220px]" />}
+              {m.audio_url && <InterventionLecteurSon src={m.audio_url} className="h-8 w-full min-w-0 max-w-[220px]" classeRepli="text-[12px] text-muted-foreground" />}
               {m.audio_reserve && <span className="text-[12px] text-muted-foreground">Enregistrement réservé au bureau</span>}
               {/* P48-01 — le droit servi : qui ne peut pas modifier ce mémo n'a pas de corbeille. */}
-              {m.peut_supprimer !== false && (
+              {m.peut_supprimer !== false && ecritureOuverte(intervention, 'supprimer_memo') && (
                 <button type="button" disabled={busy || suppression.busy} onClick={() => remove(m)}
                   title="Supprimer" className={CORBEILLE} aria-label={`Supprimer le mémo ${rang + 1}`}>
                   <Trash2 className="size-4" aria-hidden="true" />
@@ -795,7 +831,7 @@ export function MemosPanel({ intervention, onChanged }) {
             </div>
             {!m.transcrit && <Badge className="mt-1">Non transcrit</Badge>}
             <TexteLibre className="mt-1.5" rows={2} valeur={m.transcript}
-              placeholder="Transcription (éditable)"
+              placeholder="Transcription (éditable)" ouvert={ecritureOuverte(intervention, 'modifier_memo')}
               onEnregistrer={(texte) => saveTranscript(m.id, texte)} />
           </div>
         ))}
@@ -848,19 +884,21 @@ export function ReservesPanel({ intervention, onChanged }) {
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-3 py-2 text-sm">
-      <div className="flex flex-col gap-2 rounded border border-border p-2">
-        <Textarea rows={2} placeholder="Réserve à reprendre (câble manquant, réglage onduleur…)"
-          value={desc} onChange={(e) => setDesc(e.target.value)} />
-        <label className="flex items-center gap-2 text-[12px]">
-          <Checkbox checked={creerSuivi} onCheckedChange={(v) => setCreerSuivi(!!v)} />
-          Créer une intervention de suivi
-        </label>
-        <label className="flex items-center gap-2 text-[12px]">
-          <Checkbox checked={creerTicket} onCheckedChange={(v) => setCreerTicket(!!v)} />
-          Créer un ticket SAV
-        </label>
-        <Button size="sm" disabled={busy} onClick={add}>Ajouter la réserve</Button>
-      </div>
+      {ecritureOuverte(intervention, 'ajouter_reserve') && (
+        <div className="flex flex-col gap-2 rounded border border-border p-2">
+          <Textarea rows={2} placeholder="Réserve à reprendre (câble manquant, réglage onduleur…)"
+            value={desc} onChange={(e) => setDesc(e.target.value)} />
+          <label className="flex items-center gap-2 text-[12px]">
+            <Checkbox checked={creerSuivi} onCheckedChange={(v) => setCreerSuivi(!!v)} />
+            Créer une intervention de suivi
+          </label>
+          <label className="flex items-center gap-2 text-[12px]">
+            <Checkbox checked={creerTicket} onCheckedChange={(v) => setCreerTicket(!!v)} />
+            Créer un ticket SAV
+          </label>
+          <Button size="sm" disabled={busy} onClick={add}>Ajouter la réserve</Button>
+        </div>
+      )}
       {enVigueur.length === 0 && <span className="text-[12px] text-muted-foreground">Aucune réserve.</span>}
       {[...enVigueur, ...rows.filter((r) => r.retrait)].map((r) => (
           <div key={r.id} className="flex items-start justify-between gap-2 rounded border border-border p-2">
@@ -872,7 +910,7 @@ export function ReservesPanel({ intervention, onChanged }) {
                 {r.ticket && <span className="ml-1">· Ticket #{r.ticket}</span>}
               </div>
             </div>
-            {!r.retrait && r.statut !== 'resolue' && (
+            {!r.retrait && r.statut !== 'resolue' && ecritureOuverte(intervention, 'resoudre_reserve') && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => resolve(r.id)}>Résoudre</Button>)}
           </div>
       ))}
@@ -914,26 +952,31 @@ export function ToolReturnPanel({ intervention, onChanged }) {
   if (loading) return <PanelLoading label="du retour d'outillage" />
   if (echec) return <PanelUnavailable label="Retours d'outils non chargés." onRetry={load} />
   if (rows.length === 0) return <PanelUnavailable label="Aucun outil dans le kit de préparation." />
+  const peutCocher = ecritureOuverte(intervention, 'cocher_tool_return')
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
       {rows.map((tr) => (
         <label key={tr.id} className="flex items-center gap-2 rounded border border-border p-2">
-          <Checkbox checked={tr.rendu} disabled={busy}
-            onCheckedChange={(v) => toggle(tr.id, !!v)} />
+          {peutCocher && <Checkbox checked={tr.rendu} disabled={busy}
+            onCheckedChange={(v) => toggle(tr.id, !!v)} />}
           <Wrench className="size-4 text-muted-foreground" aria-hidden="true" />
           <span className="flex-1">{tr.outil_nom}</span>
           {!tr.rendu && <Badge tone="warning">Non rendu</Badge>}
+          {tr.rendu && !peutCocher && <Badge tone="success">Rendu</Badge>}
         </label>
       ))}
-      <Button size="sm" disabled={busy} onClick={confirm}>Confirmer le retour</Button>
+      {ecritureOuverte(intervention, 'confirmer_tool_return') && (
+        <Button size="sm" disabled={busy} onClick={confirm}>Confirmer le retour</Button>
+      )}
     </div>
     </ErrorBoundary>
   )
 }
 
 // ── F18 — Consignes de sécurité (sign-off) ───────────────────────────────────
-export function SafetyPanel({ intervention, onChanged }) {
+// `onLu` : l'écran hôte lit les mêmes consignes de son côté ; ce que ce panneau a pu lire vaut aussi pour lui.
+export function SafetyPanel({ intervention, onChanged, onLu }) {
   const id = intervention.id
   const [data, setData] = useState(null)
   const [copieDu, setCopieDu] = useState(null)
@@ -941,10 +984,10 @@ export function SafetyPanel({ intervention, onChanged }) {
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(() => lireSecurite(id)
-    .then((r) => { setData(r.data); setCopieDu(r.copieDu) })
+    .then((r) => { setData(r.data); setCopieDu(r.copieDu); onLu?.(r.data) })
     // Lecture ratée sans copie : on garde ce qui est à l'écran ; un refus, lui, le retire.
     .catch((err) => { if (estRefus(err)) setData(null) })
-    .finally(() => setLoading(false)), [id])
+    .finally(() => setLoading(false)), [id, onLu])
   useEffect(() => { load() }, [load])
   const { ops } = useSaisiesEnAttente(load)
   const coches = new Map(enFile(ops, FIELD_OPS.COCHER_SAFETY, id).map((p) => [p.cle, !!p.coche]))
@@ -982,26 +1025,31 @@ export function SafetyPanel({ intervention, onChanged }) {
   if (loading) return <PanelLoading label="des consignes de sécurité" />
   if (!data) return <PanelUnavailable label="Consignes indisponibles."
     onRetry={async () => { await load(); onChanged?.() }} />
+  const peutCocher = ecritureOuverte(intervention, 'cocher_safety')
+  const peutSigner = ecritureOuverte(intervention, 'signer_safety')
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
       {items.map((it) => (
         <label key={it.cle} className="flex items-center gap-2 rounded border border-border p-2">
-          <Checkbox checked={it.coche} disabled={busy || data.signe} aria-busy={gestes.has(it.cle) || undefined}
-            onCheckedChange={(v) => toggle(it.cle, !!v)} />
+          {peutCocher && <Checkbox checked={it.coche} disabled={busy || data.signe} aria-busy={gestes.has(it.cle) || undefined}
+            onCheckedChange={(v) => toggle(it.cle, !!v)} />}
           {/* lot 3 (ACHT1407 écart 1) — l'icône garde 16 × 16 quel que soit le texte. */}
           <ShieldCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0">{it.libelle}</span>
+          {!peutCocher && <Badge className="ml-auto shrink-0" tone={it.coche ? 'success' : 'warning'}>{it.coche ? 'Coché' : 'Non coché'}</Badge>}
         </label>
       ))}
       {data.signe
         ? <Badge tone="success">Signé par {data.signe_par_nom} le {dateHeureMaroc(data.signe_le)}</Badge>
-        : <Button size="sm" disabled={busy || gestes.size > 0 || coches.size > 0 || items.some((it) => !it.coche)} onClick={sign}>{signature}</Button>}
+        : peutSigner
+          ? <Button size="sm" disabled={busy || gestes.size > 0 || coches.size > 0 || items.some((it) => !it.coche)} onClick={sign}>{signature}</Button>
+          : <Badge tone="warning">Consignes non signées</Badge>}
       {/* Sous les cases : son arrivée ne les déplace pas sous le doigt. */}
-      {!data.signe && (copieDu || coches.size > 0) && (
+      {!data.signe && peutCocher && (copieDu || coches.size > 0) && (
         <p role="status" className="rounded border border-border p-2 text-[13px]">
           Sans réseau, les cases cochées sont gardées sur le téléphone et partent au retour du réseau.
-          La signature, elle, n'est pas gardée : signez quand le réseau est revenu.
+          {peutSigner && " La signature, elle, n'est pas gardée : signez quand le réseau est revenu."}
         </p>
       )}
     </div>
@@ -1034,7 +1082,7 @@ export function FichePanel({ intervention, onChanged }) {
     } catch (err) {
       const message = sansReponse(err)
         ? `Valeur non enregistrée : ${raisonEchec(err)}.`
-        : apiErrorMessage(err, 'Enregistrement impossible.')
+        : phraseDuRefus(err, 'Enregistrement impossible.')
       setErreurs((e) => ({ ...e, [v.id]: message }))
     }
   }
@@ -1044,12 +1092,17 @@ export function FichePanel({ intervention, onChanged }) {
   if (!releve?.valeurs?.length) {
     return <PanelUnavailable label="Aucune fiche à remplir pour ce type d'intervention." />
   }
+  const peutRemplir = ecritureOuverte(intervention, 'renseigner_fiche')
+  const lue = (v) => (v.champ_type === 'case' ? ({ true: 'Oui', false: 'Non' }[v.valeur] ?? '—') : v.valeur || '—')
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
       {releve.valeurs.map((v) => (
         <div key={v.id} className="flex flex-col gap-1 rounded border border-border p-2">
-          {v.champ_type === 'case' ? (
+          {!peutRemplir ? (<>
+            <span className="text-muted-foreground">{v.champ_libelle}{v.champ_unite ? ` (${v.champ_unite})` : ''}{v.champ_obligatoire ? ' *' : ''}</span>
+            <span className="whitespace-pre-wrap break-words">{lue(v)}</span>
+          </>) : v.champ_type === 'case' ? (
             <label className="flex items-center gap-2">
               <Checkbox checked={v.valeur === 'true'} onCheckedChange={(c) => envoyer(v, c ? 'true' : 'false')} />
               <span>{v.champ_libelle}{v.champ_obligatoire ? ' *' : ''}</span>

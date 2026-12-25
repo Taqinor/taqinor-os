@@ -57,4 +57,5 @@ class VisitesConfig(AppConfig):
         # M6 — aucun abonnement au bus ``core.events`` ici : cette app ÉMET
         # (``visite_validee``, VTA5) et n'a besoin de réagir à aucune autre
         # app. C'est ``apps.crm`` qui s'abonne, dans SON ``receivers.py``.
-        pass
+        from .textes_reserves import declarer
+        declarer()

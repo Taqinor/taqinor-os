@@ -22,14 +22,25 @@ vi.mock('../api/crmApi', () => ({ default: { getAssignableUsers: vi.fn() } }))
 const navigateMock = vi.fn()
 vi.mock('react-router-dom', async (orig) => ({ ...(await orig()), useNavigate: () => navigateMock }))
 
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { resolveCss } from '../test/readCss.mjs'
+import { DialogContent, Dialog, DialogTitle } from '../ui/Dialog'
 import reportingApi from '../api/reportingApi'
 import crmApi from '../api/crmApi'
 import CalendarPage from './CalendarPage'
+import { demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, messageDuRefus } from '../lib/passeOutre'
 import { ThemeProvider } from '../design/ThemeProvider'
 import { ConfirmProvider } from '../providers/ConfirmProvider'
 
 const ANCIEN = 'https://erp.example.invalid/ics/ancien'
 const NOUVEAU = 'https://erp.example.invalid/ics/nouveau'
+
+// La marge haute qu'une fenêtre reçoit de la coquille : la dernière règle qui la vise.
+const COQUILLE = resolveCss(join(dirname(fileURLToPath(import.meta.url)), '../styles/deploy/02-coquille.css')).replace(/\/\*[\s\S]*?\*\//g, '')
+const margeHaute = (fenetre) => [...COQUILLE.matchAll(/(?:^|\})\s*(\.safe-top[^{]*)\{([^}]*)(?=\})/g)]
+  .filter(([, cible]) => cible.trim().replace(/:where\(([^)]*)\)/g, '$1').split(',').some((s) => fenetre.matches(s.trim())))
+  .map(([, , corps]) => corps.match(/padding-top:\s*([^;]+);/)?.[1]).filter(Boolean).at(-1)
 
 // ADRG113 — l'écran lit les droits (useCanListAssignableUsers) : store auth réel.
 const ADMIN = { role: 'admin', role_nom: 'Directeur', permissions: [] }
@@ -49,6 +60,13 @@ function rendre(auth = ADMIN) {
       </MemoryRouter>
     </Provider>,
   )
+}
+
+async function ouvrirAbonnementPuisFenetre() {
+  const user = userEvent.setup()
+  await ouvrirAbonnement(user)
+  await user.click(screen.getByRole('button', { name: 'Régénérer le lien' }))
+  return user
 }
 
 async function ouvrirAbonnement(user) {
@@ -179,10 +197,15 @@ describe('CalendarPage : glisser refusé par le serveur', () => {
   const caseDu = (container, jour) => [...container.querySelectorAll('.cal-cell')].find((c) =>
     c.querySelector('.cal-day-number')?.textContent === jour && !c.className.includes('cal-cell-out'))
 
+  // Les corps de `calendar_reschedule` : gel de statut `{detail, field, code}` (`PoseRefusee.corps`), absence
+  // `{date_prevue: [phrase], detail}` sans `code` (`garde_absence` levé en `ConflitEtat`).
+  const ABSENCE = 'Pose refusée le 14/12/2026 : Équipe Nord, congé (jusqu\'au 16/12/2026 inclus). Choisissez une autre date ou une autre équipe.'
+
   it.each([
     ['chantier clôturé', { response: { status: 409, data: {
       detail: 'Ce chantier est clôturé : sa pose ne se planifie plus.', field: 'chantier', code: 'chantier_cloture' } } },
     'Ce chantier est clôturé : sa pose ne se planifie plus.'],
+    ['équipe absente ce jour-là', { response: { status: 409, data: { detail: ABSENCE, date_prevue: [ABSENCE] } } }, ABSENCE],
     ['refus sans raison servie', { response: { status: 409, data: {} } }, 'Replanification impossible.'],
   ])('%s : la phrase est affichée, la carte reste à sa date', async (_cas, refus, phrase) => {
     const date = `${new Date().toISOString().slice(0, 8)}12`
@@ -198,6 +221,55 @@ describe('CalendarPage : glisser refusé par le serveur', () => {
     await waitFor(() => expect(screen.getByText(phrase)).toHaveAttribute('role', 'alert'))
     expect(within(caseDu(container, '12')).getByText('Pose — CH-1')).toBeInTheDocument()
     expect(within(caseDu(container, '14')).queryByText('Pose — CH-1')).toBeNull()
+  })
+
+  // Au Directeur, le même refus revient marqué, sans le conseil de choisir une autre date. Le faux d'API rejoue
+  // l'intercepteur de `api/axios.js` avec les vraies fonctions de `lib/passeOutre.js` et le dialogue commun.
+  it.each([
+    ['absence', { detail: 'Pose refusée le 14/12/2026 : Équipe Nord, congé.', date_prevue: ['Pose refusée le 14/12/2026 : Équipe Nord, congé.'],
+      passe_outre: 'directeur', passe_outre_effet: "La pose sera placée ce jour-là malgré cette absence ; ce sera inscrit au journal." }],
+    ['chantier clôturé', { detail: 'Ce chantier est clôturé : sa pose ne se planifie plus.', field: 'chantier', code: 'chantier_cloture', passe_outre: 'directeur' }],
+  ])('Directeur, %s : « Annuler » ne laisse aucun refus, « Passer outre » déplace la pose', async (_cas, corps) => {
+    const mois = new Date().toISOString().slice(0, 8)
+    const servir = (jour) => reportingApi.getCalendar.mockResolvedValue({ data: { events: [
+      { id: 'pose-1', type: 'pose', type_label: 'Pose', title: 'Pose — CH-1', date: `${mois}${jour}`, editable: true, obj_id: 1 }] } })
+    servir('12')
+    reportingApi.rescheduleCalendar.mockImplementation(async () => {
+      const erreur = { config: {}, response: { status: 409, data: corps } }
+      if (estRefusFranchissable(erreur) && await demanderPasseOutre(messageDuRefus(erreur), effetDuPasseOutre(erreur))) {
+        servir('14')
+        return { data: { ok: true, date: `${mois}14` } }
+      }
+      throw erreur
+    })
+    const user = userEvent.setup()
+    const { container } = rendre()
+    const deplacer = async (reponse) => {
+      fireEvent.dragStart(await screen.findByText('Pose — CH-1'))
+      fireEvent.drop(caseDu(container, '14'))
+      await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Déplacer' }))
+      const boite = await screen.findByRole('alertdialog', { name: /Passer outre/ })
+      expect(boite).toHaveTextContent(corps.detail)
+      await user.click(within(boite).getByRole('button', { name: reponse }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    }
+    await deplacer('Annuler')
+    expect(screen.queryByText(corps.detail)).toBeNull()
+    expect(within(caseDu(container, '12')).getByText('Pose — CH-1')).toBeInTheDocument()
+    await deplacer('Passer outre')
+    await waitFor(() => expect(within(caseDu(container, '14')).getByText('Pose — CH-1')).toBeInTheDocument())
+    expect(screen.queryByText(corps.detail)).toBeNull()
+    reportingApi.rescheduleCalendar.mockReset()
+  })
+})
+
+describe('CalendarPage : le titre d’une fenêtre ne touche plus le haut', () => {
+  it('la fenêtre commune garde sa marge de 20 px ; une fenêtre sans marge voulue reste sans marge', async () => {
+    const user = await ouvrirAbonnementPuisFenetre()
+    expect(margeHaute(await screen.findByRole('alertdialog'))).toBe('max(1.25rem, env(safe-area-inset-top))')
+    await user.keyboard('{Escape}')
+    render(<Dialog open><DialogContent className="p-0"><DialogTitle>Plein bord</DialogTitle></DialogContent></Dialog>)
+    expect(margeHaute(await screen.findByRole('dialog', { name: 'Plein bord' }))).toBe('env(safe-area-inset-top)')
   })
 })
 
@@ -264,6 +336,30 @@ describe('P42-07 — CalendarPage : glisser offert à qui peut changer la date',
     const permissions = ['installation_voir', 'installation_gerer', 'intervention_gerer']
     expect(await glissables({ role: 'normal', role_nom: 'Technicien', permissions })).toEqual(['false', 'false', 'true'])
     expect(await glissables({ role: 'responsable', role_nom: 'Technicien responsable', permissions })).toEqual(['true', 'true', 'true'])
+  })
+})
+
+describe('CalendarPage : le glisser suit le droit servi pour chaque évènement', () => {
+  const mois = new Date().toISOString().slice(0, 8)
+  const ev = (n, title, editable) => ({ id: `pose-${n}`, type: 'pose', type_label: 'Pose', title, date: `${mois}12`, editable, obj_id: n })
+
+  it('editable faux : lisible, pas à glisser, un dépôt ne demande rien et n’écrit rien ; vrai : à glisser', async () => {
+    reportingApi.getCalendar.mockResolvedValue({ data: { events: [ev(1, 'Pose — lue seule', false), ev(2, 'Pose — à moi', true)] } })
+    reportingApi.rescheduleCalendar.mockClear()
+    const { container } = rendre({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer'] })
+    const lue = await screen.findByText('Pose — lue seule')
+    const carte = (n) => screen.getByText(n).closest('.cp-event')
+    expect(carte('Pose — lue seule')).toHaveAttribute('draggable', 'false')
+    expect(carte('Pose — lue seule').style.cursor).toBe('pointer')
+    expect(carte('Pose — à moi')).toHaveAttribute('draggable', 'true')
+    const caseDu14 = [...container.querySelectorAll('.cal-cell')].find((c) => c.querySelector('.cal-day-number')?.textContent === '14' && !c.className.includes('cal-cell-out'))
+    fireEvent.dragStart(lue)
+    fireEvent.drop(caseDu14)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(reportingApi.rescheduleCalendar).not.toHaveBeenCalled()
+    fireEvent.dragStart(screen.getByText('Pose — à moi'))
+    fireEvent.drop(caseDu14)
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
   })
 })
 

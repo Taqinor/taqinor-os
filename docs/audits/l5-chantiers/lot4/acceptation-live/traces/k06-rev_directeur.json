@@ -1,0 +1,116 @@
+{
+ "etape": "k06",
+ "taches": [
+  "ACTR76",
+  "ACTR71",
+  "ACTR67"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T16:57:39.802Z",
+ "gestes": [
+  {
+   "quoi": "aperçu actif au départ",
+   "attendu": true,
+   "lu": true,
+   "ok": true
+  },
+  {
+   "quoi": "ACTR76 : aperçu grisé tant que rien n’est enregistré",
+   "attendu": "désactivé, « Enregistrez d’abord vos modifications. »",
+   "lu": {
+    "gris": true,
+    "titre": "Enregistrez d’abord vos modifications."
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR71 : enregistrement",
+   "attendu": "Enregistré.",
+   "lu": {
+    "trouve": [
+     "…Enregistré.…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR76 : aperçu de nouveau actif",
+   "attendu": true,
+   "lu": true,
+   "ok": true
+  },
+  {
+   "quoi": "ACTR67 : ce qui n’est pas repris",
+   "attendu": "/Modèle enregistré/ ; /Non repris, car ils sont propres à cette version de la livraison : .+/",
+   "lu": {
+    "trouve": [
+     "…Modèle enregistré : les prochains actes « Livraison du matériel » partiront de ces textes. Non repris, car ils sont propres à cette version de la livraison : ar…",
+     "… du matériel » partiront de ces textes. Non repris, car ils sont propres à cette version de la livraison : article « Paiement ».…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR67 : « tranche réglée » garde son article Paiement",
+   "attendu": "identique à avant, sans la phrase tapée",
+   "lu": {
+    "sans_phrase": true,
+    "identique": true,
+    "texte": "paiement | Paiement | TAQINOR Démo confirme avoir encaissé à ce jour 57 600,00 DH, soit 90 % du prix. Rien n'est à payer à la livraison. | Le reste du prix, soi"
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR67 : PDF « tranche réglée »",
+   "attendu": "/Paiement/ ; SANS Phrase ZK essai de modèle.",
+   "lu": {
+    "trouve": [
+     "… réception des travaux. A R T I C L E 4 Paiement PROJET — DOCUMENT NON ÉMIS ACTE 2 SUR 4 · LIVRAISON LIV-202612-0033 TAQINOR Démo SARL (essai) au capital de 100 000,00 DH RC ESSAI-RC-0001 · ICE 000000…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "rétablir",
+   "attendu": null,
+   "lu": "clic",
+   "ok": null
+  },
+  {
+   "quoi": "remise en état de l’acte",
+   "attendu": "texte d’origine",
+   "lu": true,
+   "ok": true
+  },
+  {
+   "quoi": "modèle remis",
+   "attendu": null,
+   "lu": "Modèle enregistré : les prochains actes « Livraison du matériel » partiront de ces textes.",
+   "ok": null
+  },
+  {
+   "quoi": "acte sans texte personnel",
+   "attendu": false,
+   "lu": false,
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k06-01-editeur-modifie.png",
+  "k06-02-modele-enregistre.png",
+  "k06-03-apercu-tranche-reglee.png",
+  "k06-tranche-reglee.pdf",
+  "k06-tranche-reglee-p1.png",
+  "k06-06-remise-en-etat.png"
+ ],
+ "verdict": "PASS"
+}

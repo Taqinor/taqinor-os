@@ -1,0 +1,30 @@
+{
+ "etape": "c12",
+ "taches": [
+  "ACHT1956"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:21:25.705Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "le Directeur écrit la note de la visite",
+   "attendu": "200",
+   "lu": "{\"http\":200,\"rendu\":\"budget 80 000 DH, prévoir 12 panneaux le 30/12/2026\"}",
+   "ok": true
+  },
+  {
+   "quoi": "« Retour terrain » remis à vide avant la saisie du Technicien",
+   "attendu": "200",
+   "lu": "{\"http\":200,\"rendu\":\"\"}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [],
+ "notes": [],
+ "verdict": "PASS"
+}
