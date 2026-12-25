@@ -83,8 +83,8 @@ def chantiers_en_manque(chantiers, materiel):
     des chantiers de ``chantiers``, non annulés, à venir ou en pose, dont
     ``materiel[pk]['etat']`` vaut ``a_commander``. Un article qui manque
     pendant la pose se commande comme les autres : la carte dit « 1 article
-    manque », le filtre et l'écran le disent aussi. ``materiel`` = forme de ``carte_chantier.resumes_materiel``
-    (``{pk: {..., 'etat': ...}}``, ``comptes_materiel`` porte le même ``etat``).
+    manque », le filtre et l'écran le disent aussi. ``materiel`` = forme de
+    ``carte_chantier.resumes_materiel`` (``{pk: {..., 'etat': ...}}``, ``comptes_materiel`` porte le même ``etat``).
     Fonction pure : aucune requête."""
     return [c for c in chantiers
             if not c.annule
@@ -748,7 +748,8 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     notes = _notes_de_livraison(company, [i.pk for i in a_venir])
     demandes = _demandes_en_attente(company, ids)
     jours_pose = jours_de_pose_par_chantier(company, ids)  # une requête
-    appros, series = approvisionnements(company, a_venir + pose_en_manque, preparations), series_en_lot(company, en_pose, interventions)
+    appros, series = (approvisionnements(company, a_venir + pose_en_manque, preparations),
+                      series_en_lot(company, en_pose, interventions))
     tout_sorti = _lignes_nomenclature(company, a_venir)[1]  # la règle de « À charger »
     # T6-3 — les produits des nomenclatures, en une requête : trier les prestations.
     produits = _produits(company, {li['produit_id'] for i in a_venir + en_pose
