@@ -145,6 +145,95 @@ describe('PreparationPanel — ERR-QAH-CHANTIERS-PREPARATION-MATERIEL-DISAPPEARS
   })
 })
 
+// Une écriture servie `false` retire son bouton ; servie `true` ou non servie (copie ancienne), rien ne change.
+const PRESENT_OU_NON = [['refusée', false, 0], ['ouverte', true, 1], ['non servie', undefined, 1]]
+const servies = (cles, valeur) => (valeur === undefined ? { ecritures: undefined }
+  : { ecritures: Object.fromEntries(cles.map((c) => [c, valeur])) })
+
+describe('PreparationPanel — écritures servies', () => {
+  const LISTE = {
+    ...prepPayload([1]), nb_manques: 1, outils: [{ id: 5, libelle: 'Perceuse', coche: true }],
+  }
+  LISTE.materiel[1].manquant = true
+  const ouvrir = async (droits, liste = LISTE) => {
+    api.getPreparation.mockResolvedValue({ data: liste })
+    render(<MemoryRouter><PreparationPanel intervention={{ id: 11, installation: 12, ...droits }} /></MemoryRouter>)
+    await screen.findByText('Ligne 2')
+  }
+
+  it.each(PRESENT_OU_NON)('« Commander les manques » %s : le manque reste lu', async (_cas, valeur, n) => {
+    await ouvrir(servies(['commander_manques'], valeur))
+    expect(screen.queryAllByRole('button', { name: /Commander les manques/ })).toHaveLength(n)
+    expect(screen.getByText('Manquant')).toBeInTheDocument()
+    expect(screen.queryAllByText(/^Lignes manquantes : 1$/)).toHaveLength(1 - n)
+    // Une autre écriture refusée ne touche pas la demande d'achat, simple lien.
+    expect(screen.getByRole('button', { name: /Nouvelle demande d'achat/ })).toBeInTheDocument()
+  })
+
+  it.each(PRESENT_OU_NON)('coches du matériel et de l’outillage %s : l’état de chaque ligne reste lu', async (_cas, valeur, n) => {
+    await ouvrir(servies(['cocher_materiel', 'cocher_outil'], valeur))
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(n * 11)
+    expect(screen.queryAllByText('Chargé')).toHaveLength((1 - n) * 2)
+    expect(screen.queryAllByText('À charger')).toHaveLength((1 - n) * 9)
+    expect(screen.getByText('Perceuse')).toBeInTheDocument()
+  })
+
+  it('chaque coche suit sa clé : outillage seul refusé, le matériel se coche encore', async () => {
+    await ouvrir({ ecritures: { cocher_materiel: true, cocher_outil: false } })
+    expect(screen.getAllByRole('checkbox')).toHaveLength(10)
+    expect(screen.getAllByText('Chargé')).toHaveLength(1)
+  })
+
+  it.each(PRESENT_OU_NON)('« Confirmer « Tout est chargé » » %s : le bouton et sa consigne vont ensemble', async (_cas, valeur, n) => {
+    await ouvrir(servies(['confirmer_charge'], valeur))
+    expect(screen.queryAllByRole('button', { name: 'Confirmer « Tout est chargé »' })).toHaveLength(n)
+    expect(screen.queryAllByText(/est requise avant de quitter/)).toHaveLength(n)
+  })
+
+  it('déjà confirmée, confirmation refusée à ce compte : « Tout est chargé » se lit, sans bouton', async () => {
+    await ouvrir(servies(['confirmer_charge'], false), { ...LISTE, tout_charge: true })
+    expect(screen.getByText('Tout est chargé')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tout est chargé/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('TrajetPanel — écritures servies', () => {
+  const PHRASE = /^Acceptez d'abord la notice de position dans/
+  const ecran = (droits) => <MemoryRouter><TrajetPanel intervention={{ id: 11, ...droits }} /></MemoryRouter>
+  const nombre = (name) => screen.queryAllByRole('button', { name }).length
+
+  it.each([['depart_depot', 'Départ dépôt', 'Check-in (arrivée)'], ['checkin', 'Check-in (arrivée)', 'Départ dépôt'],
+    ['retour', 'Retour dépôt', 'Départ dépôt']])(
+    '%s : son bouton suit sa clé, l’autre geste reste', (cle, bouton, autre) => {
+      for (const [, valeur, n] of PRESENT_OU_NON) {
+        const { unmount } = render(ecran(servies([cle], valeur)))
+        expect(nombre(bouton)).toBe(n)
+        expect(nombre(autre)).toBe(1)
+        expect(screen.queryByText(PHRASE)).not.toBeInTheDocument()
+        unmount()
+      }
+    })
+
+  it('notice de position pas acceptée : la phrase et son lien à la place des deux boutons, qui reviennent à la relecture', () => {
+    const { rerender } = render(ecran({ ecritures: { depart_depot: true, checkin: true, position: false } }))
+    expect(nombre('Départ dépôt') + nombre('Check-in (arrivée)')).toBe(0)
+    // Le retour ne relève pas la position : il reste.
+    expect(nombre('Retour dépôt')).toBe(1)
+    expect(screen.getByText(PHRASE)).toHaveTextContent("Acceptez d'abord la notice de position dans « Ma journée ».")
+    expect(screen.getByRole('link', { name: 'Ma journée' })).toHaveAttribute('href', '/ma-journee')
+    rerender(ecran({ ecritures: { depart_depot: true, checkin: true, position: true } }))
+    expect(nombre('Départ dépôt') + nombre('Check-in (arrivée)')).toBe(2)
+    expect(screen.queryByText(PHRASE)).not.toBeInTheDocument()
+  })
+
+  it('gestes refusés à ce compte : accepter la notice n’y changerait rien, la phrase ne se montre pas', () => {
+    render(ecran({ ecritures: { depart_depot: false, checkin: false, position: false } }))
+    expect(screen.queryByText(PHRASE)).not.toBeInTheDocument()
+    // Les heures notées restent lues.
+    expect(screen.getByText('Arrivée sur site')).toBeInTheDocument()
+  })
+})
+
 describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
   it('intervention terminée : 409 affiché, motif saisi, renvoi avec motif', async () => {
     const user = userEvent.setup()
@@ -178,6 +267,20 @@ describe('PhotosPanel — rejeu P4-1', () => {
     expect(within(gestes).getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['Photo', 'Rafale', 'Caméra'])
     expect(gestes).toHaveClass('flex-wrap')
     expect(gestes.closest('[data-tete-creneau]')).toHaveClass('flex-wrap')
+  })
+  it.each(PRESENT_OU_NON)('ajout de photo %s : les gestes de prise vont ensemble, la photo prise se voit toujours', async (_cas, valeur, n) => {
+    api.getPhotos.mockResolvedValue(avecPhoto)
+    const { container } = render(<MemoryRouter><PhotosPanel intervention={{ id: 11, ...servies(['ajouter_photo'], valeur) }} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Voir la photo p.jpg' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: /^(Photo|Rafale|Caméra)$/ })).toHaveLength(n * 3)
+    expect(container.querySelectorAll('input[type=file]')).toHaveLength(n * 2)
+    expect(screen.getByText('Obligatoire')).toBeInTheDocument()
+  })
+  it.each(PRESENT_OU_NON)('photos non chargées, ajout %s : « Prendre une photo sans emplacement » suit la clé', async (_cas, valeur, n) => {
+    api.getPhotos.mockRejectedValue(new Error('Network Error'))
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 987, ...servies(['ajouter_photo'], valeur) }} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: 'Prendre une photo sans emplacement' })).toHaveLength(n)
   })
   it('défaut 1 — image en 404 : dite en clair, sur la vignette et en grand, jamais une image cassée', async () => {
     api.getPhotos.mockResolvedValue(avecPhoto)
@@ -417,6 +520,70 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(faite).toBeChecked()
     await userEvent.click(faite)
     expect(api.cocherChecklistMuet).toHaveBeenCalledWith(12, { cle: 'a', fait: false })
+  })
+
+  // `ecritures` de l'arrêt, une clé changée ; non servie : l'arrêt gardé avant ces drapeaux.
+  const arretServi = (cle, valeur) => ({ ...STOP, ecritures: valeur === undefined ? undefined : { ...STOP.ecritures, [cle]: valeur } })
+
+  it.each(PRESENT_OU_NON)('check-list %s : cases sur l’écran et dans la liste entière, les étapes se lisent toujours', async (_cas, valeur, n) => {
+    const { container } = render(<MemoryRouter><SurLeToit intervention={arretServi('chantier_cocher_checklist', valeur)} /></MemoryRouter>)
+    // Les deux points suivants, sur l'écran.
+    expect(await screen.findByText('Câbles attachés')).toHaveTextContent(n ? /^Câbles attachés$/ : /^Câbles attachésÀ faire$/)
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(n * 2)
+    expect(container.querySelector('[data-compteur="checklist"]')).toHaveTextContent('11 / 11')
+    // La liste entière.
+    const nom = `Check-list : 11 sur 11. Voir tout${n ? ', cocher ou décocher' : ''}`
+    await userEvent.click(screen.getByRole('button', { name: nom }))
+    const volet = await screen.findByRole('dialog', { name: 'Check-list' })
+    const faite = await within(volet).findByText('Rails posés')
+    expect(within(volet).queryAllByRole('checkbox')).toHaveLength(n * 4)
+    if (!n) {
+      expect(faite).toHaveTextContent('Rails posés Fait')
+      expect(within(volet).getAllByText('À faire')).toHaveLength(3)
+      expect(volet).not.toHaveTextContent(/coche/i)
+    }
+  })
+
+  it.each(PRESENT_OU_NON)('ajout de photo %s : bouton or et tuiles à prendre suivent la clé, les photos prises s’ouvrent', async (_cas, valeur, n) => {
+    file.photos = []
+    const { container } = render(<MemoryRouter><SurLeToit intervention={arretServi('ajouter_photo', valeur)} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Voir la photo Rails' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: 'Prendre la photo suivante' })).toHaveLength(n)
+    expect(screen.queryAllByRole('button', { name: /^(Étiquettes|Vue d'ensemble)/ })).toHaveLength(n * 2)
+    expect(container.querySelectorAll('input[type=file]')).toHaveLength(n)
+    // Ce qui manque se lit toujours.
+    expect(screen.getByText('Étiquettes').closest('.ch-toit__tuile')).toHaveTextContent(n ? 'Étiquettessuivante' : 'Étiquettesà prendre')
+  })
+
+  it('photo refusée à ce compte, avant l’arrivée : pas de « Photo possible une fois… » sans bouton photo', async () => {
+    render(<MemoryRouter><SurLeToit intervention={{ ...arretServi('ajouter_photo', false), arrivee_site_le: null }} /></MemoryRouter>)
+    await screen.findByRole('button', { name: 'Note vocale' })
+    expect(screen.queryByText(/Photo possible/)).not.toBeInTheDocument()
+  })
+
+  it.each(PRESENT_OU_NON)('« Scanner » et la note vocale %s : chacun suit sa clé, le compte des séries reste lu', async (_cas, valeur, n) => {
+    for (const [cle, bouton, autre] of [['ajouter_serial', 'Scanner', 'Note vocale'], ['ajouter_memo', 'Note vocale', 'Scanner']]) {
+      const { container, unmount } = render(<MemoryRouter><SurLeToit intervention={arretServi(cle, valeur)} /></MemoryRouter>)
+      await screen.findByText('3 sur 3')
+      expect(screen.queryAllByRole('button', { name: bouton })).toHaveLength(n)
+      expect(screen.getByRole('button', { name: autre })).toBeInTheDocument()
+      expect(container.querySelector('[data-compteur="series"]')).toHaveTextContent('148 / 216 appareils')
+      unmount()
+    }
+  })
+
+  it.each(PRESENT_OU_NON)('hors ligne, note vocale %s : « La dictée demande le réseau » ne se dit qu’avec le micro', async (_cas, valeur, n) => {
+    file.etat = { online: false }
+    render(<MemoryRouter><SurLeToit intervention={arretServi('ajouter_memo', valeur)} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(screen.queryAllByText(/La dictée demande le réseau/)).toHaveLength(n)
+  })
+
+  it.each(PRESENT_OU_NON)('signature du client %s, avant le dernier jour : la règle se lit, le passage outre suit la clé', async (_cas, valeur, n) => {
+    const stop = { ...arretServi('signer_client', valeur), jour_chantier: { n: 2, total: 4 }, signe_le: null }
+    render(<MemoryRouter initialEntries={['/ma-journee/sur-le-toit/31?detail=signature']}><SurLeToit intervention={stop} /></MemoryRouter>)
+    expect(await screen.findByText('Le client signe le dernier jour.')).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: "Faire signer aujourd'hui quand même" })).toHaveLength(n)
   })
 
   it('verdict tour 1 — le Retour du téléphone depuis le détail ramène à « Sur le toit », pas à Ma journée', async () => {

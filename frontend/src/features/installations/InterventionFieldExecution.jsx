@@ -60,6 +60,7 @@ import { garderDepuisImage, lireVignette } from './terrain/vignettes'
 import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
 import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { raisonEchec } from './terrain/raisonEchec'
+import { ecritureOuverte } from './ecritures'
 import { readCache } from '../offlinesync/readCache'
 import { surTourneeTardive } from '../offlinesync/lectureRapide'
 
@@ -202,6 +203,50 @@ const PHASES = [
 ]
 
 // ── F5 — Liste de préparation ────────────────────────────────────────────────
+// Une ligne à cocher. Coche refusée par le serveur : l'état se lit, sans case à appuyer.
+function LigneACocher({ ouverte, fait, busy, onCocher, children }) {
+  const Ligne = ouverte ? 'label' : 'div'
+  return (
+    <Ligne className="flex items-center gap-2 rounded border border-border p-2">
+      {ouverte && <Checkbox checked={fait} disabled={busy} onCheckedChange={(v) => onCocher(!!v)} />}
+      {children}
+      {!ouverte && <Badge tone={fait ? 'success' : 'neutral'}>{fait ? 'Chargé' : 'À charger'}</Badge>}
+    </Ligne>
+  )
+}
+// Confirmation refusée par le serveur : ni bouton ni consigne ; « Tout est chargé » se lit une fois confirmé.
+function ConfirmationCharge({ confirme, complet, ouverte, busy, onConfirmer }) {
+  if (!ouverte) {
+    return confirme && <Badge tone="success" className="self-start"><CheckCircle2 className="size-3" aria-hidden="true" /> Tout est chargé</Badge>
+  }
+  return (
+    <>
+      <Button size="sm" onClick={onConfirmer} disabled={busy || confirme || !complet}
+        variant={confirme ? 'success' : 'default'}>
+        {confirme ? (
+          <><CheckCircle2 className="size-4" aria-hidden="true" /> Tout est chargé</>
+        ) : 'Confirmer « Tout est chargé »'}
+      </Button>
+      {!confirme && (
+        <p className="text-[11.5px] text-muted-foreground">
+          La confirmation « Tout est chargé » est requise avant de quitter
+          « À préparer ».
+        </p>
+      )}
+    </>
+  )
+}
+// Manques → bon de commande brouillon. Le serveur refuserait la commande : le compte reste lu, sans bouton.
+function ManquesDuChantier({ nb, ouvert, busy, onCommander }) {
+  if (!(nb > 0)) return null
+  if (!ouvert) return <p className="text-muted-foreground">Lignes manquantes : {nb}</p>
+  return (
+    <Button size="sm" variant="outline" onClick={onCommander} disabled={busy}>
+      <PackageCheck className="size-4" aria-hidden="true" />
+      Commander les manques ({nb})
+    </Button>
+  )
+}
 export function PreparationPanel({ intervention, onChanged, versDemandeAchat = true }) {
   const id = intervention.id
   const navigate = useNavigate()
@@ -305,9 +350,8 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
         {(prep.materiel ?? []).length === 0
           ? <span className="text-muted-foreground">Aucun matériel à préparer.</span>
           : (prep.materiel ?? []).map((m) => (
-            <label key={m.id} className="flex items-center gap-2 rounded border border-border p-2">
-              <Checkbox checked={m.charge} disabled={busy}
-                onCheckedChange={(v) => toggleMateriel(m, !!v)} />
+            <LigneACocher key={m.id} fait={m.charge} busy={busy} onCocher={(v) => toggleMateriel(m, v)}
+              ouverte={ecritureOuverte(intervention, 'cocher_materiel')}>
               <span className="flex-1">{m.designation}</span>
               <Badge tone="neutral">× {formatNumber(m.quantite_requise, { maxDecimals: 2 })}</Badge>
               {m.manquant && (
@@ -315,7 +359,7 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
                   <AlertTriangle className="size-3" aria-hidden="true" /> Manquant
                 </Badge>
               )}
-            </label>
+            </LigneACocher>
           ))}
       </div>
 
@@ -328,21 +372,15 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
         {(prep.outils ?? []).length === 0
           ? <span className="text-muted-foreground">Aucun kit d'outillage sélectionné.</span>
           : (prep.outils ?? []).map((o) => (
-            <label key={o.id} className="flex items-center gap-2 rounded border border-border p-2">
-              <Checkbox checked={o.coche} disabled={busy}
-                onCheckedChange={(v) => toggleOutil(o, !!v)} />
+            <LigneACocher key={o.id} fait={o.coche} busy={busy} onCocher={(v) => toggleOutil(o, v)}
+              ouverte={ecritureOuverte(intervention, 'cocher_outil')}>
               <span className="flex-1">{o.libelle}</span>
-            </label>
+            </LigneACocher>
           ))}
       </div>
 
-      {/* ── Manques → bon de commande brouillon ── */}
-      {(prep.nb_manques ?? 0) > 0 && (
-        <Button size="sm" variant="outline" onClick={commander} disabled={busy}>
-          <PackageCheck className="size-4" aria-hidden="true" />
-          Commander les manques ({prep.nb_manques})
-        </Button>
-      )}
+      <ManquesDuChantier nb={prep.nb_manques} busy={busy} onCommander={commander}
+        ouvert={ecritureOuverte(intervention, 'commander_manques')} />
 
       {/* VX227 — un besoin NON prévu par la nomenclature part vers une nouvelle
           demande d'achat, chantier pré-sélectionné (le tap ouvre la DA avec le
@@ -360,19 +398,8 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
       )}
 
       {/* ── Confirmation « Tout est chargé » ── */}
-      <Button size="sm" onClick={confirmer}
-        disabled={busy || prep.tout_charge || !allChecked}
-        variant={prep.tout_charge ? 'success' : 'default'}>
-        {prep.tout_charge ? (
-          <><CheckCircle2 className="size-4" aria-hidden="true" /> Tout est chargé</>
-        ) : 'Confirmer « Tout est chargé »'}
-      </Button>
-      {!prep.tout_charge && (
-        <p className="text-[11.5px] text-muted-foreground">
-          La confirmation « Tout est chargé » est requise avant de quitter
-          « À préparer ».
-        </p>
-      )}
+      <ConfirmationCharge confirme={prep.tout_charge} complet={allChecked} busy={busy} onConfirmer={confirmer}
+        ouverte={ecritureOuverte(intervention, 'confirmer_charge')} />
     </div>
   )
 }
@@ -476,6 +503,40 @@ function ClientInfoPanel({ intervention }) {
 }
 
 // ── F6 — Trajet & check-in GPS ───────────────────────────────────────────────
+// Un geste déjà fait reste proposé, pour corriger son heure : le bouton dit ce qu'il fait, l'heure est lue au-dessus.
+function GesteHeure({ fait, icone: Icone, premier, refaire, ...bouton }) {
+  const Signe = fait ? PenLine : Icone
+  return <Button size="sm" variant="outline" {...bouton}><Signe className="size-4" aria-hidden="true" /> {fait ? refaire : premier}</Button>
+}
+// Départ et arrivée relèvent la position : route ouverte mais notice pas encore acceptée, la phrase dit où l'accepter.
+function GestesTrajet({ intervention, busy, onDepart, onArrivee, onRetour }) {
+  const { depart_depot_le: depart, arrivee_site_le: arrivee, retour_depot_le: retour } = intervention
+  const departOuvert = ecritureOuverte(intervention, 'depart_depot')
+  const arriveeOuverte = ecritureOuverte(intervention, 'checkin')
+  const position = ecritureOuverte(intervention, 'position')
+  return (
+    <>
+      {!position && (departOuvert || arriveeOuverte) && (
+        <p>Acceptez d&apos;abord la notice de position dans «&nbsp;<Link to="/ma-journee" className="underline">Ma journée</Link>&nbsp;».</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {departOuvert && position && (
+          <GesteHeure fait={depart} icone={Truck} premier="Départ dépôt" refaire="Changer l’heure du départ dépôt"
+            onClick={onDepart} disabled={busy} />
+        )}
+        {/* Une fois l'arrivée notée, ce n'est plus le geste à faire : plus de bouton plein. */}
+        {arriveeOuverte && position && (
+          <GesteHeure fait={arrivee} icone={Navigation} premier="Check-in (arrivée)" refaire="Changer l’heure d’arrivée"
+            variant={arrivee ? 'outline' : undefined} onClick={onArrivee} disabled={busy} />
+        )}
+        {ecritureOuverte(intervention, 'retour') && (
+          <GesteHeure fait={retour} icone={Truck} premier="Retour dépôt" refaire="Changer l’heure du retour dépôt"
+            onClick={onRetour} disabled={busy} />
+        )}
+      </div>
+    </>
+  )
+}
 export function TrajetPanel({ intervention, onChanged }) {
   const id = intervention.id
   const [busy, setBusy] = useState(false)
@@ -568,8 +629,6 @@ export function TrajetPanel({ intervention, onChanged }) {
     if (!iso) return '—'
     return todayLocalIso(new Date(iso)) === todayLocalIso() ? heureMaroc(iso) : dateHeureMaroc(iso)
   }
-  // Un geste déjà fait reste proposé, pour corriger son heure : le bouton dit ce qu'il fait, l'heure est lue au-dessus.
-  const geste = (fait, icone, premier, refaire) => <>{fait ? <PenLine className="size-4" aria-hidden="true" /> : icone} {fait ? refaire : premier}</>
   // XFSM8 — notes d'accès du chantier, reprises telles quelles (jamais
   // ressaisies) : contact sur site, horaires, consignes particulières.
   const hasAcces = intervention.contact_site_nom || intervention.contact_site_telephone
@@ -622,18 +681,8 @@ export function TrajetPanel({ intervention, onChanged }) {
           <span>Distance au chantier : <b>{dist} km</b></span>
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={stampDepart} disabled={busy}>
-          {geste(intervention.depart_depot_le, <Truck className="size-4" aria-hidden="true" />, 'Départ dépôt', 'Changer l’heure du départ dépôt')}
-        </Button>
-        {/* Une fois l'arrivée notée, ce n'est plus le geste à faire : plus de bouton plein. */}
-        <Button size="sm" variant={intervention.arrivee_site_le ? 'outline' : undefined} onClick={checkin} disabled={busy}>
-          {geste(intervention.arrivee_site_le, <Navigation className="size-4" aria-hidden="true" />, 'Check-in (arrivée)', 'Changer l’heure d’arrivée')}
-        </Button>
-        <Button size="sm" variant="outline" onClick={stampRetour} disabled={busy}>
-          {geste(intervention.retour_depot_le, <Truck className="size-4" aria-hidden="true" />, 'Retour dépôt', 'Changer l’heure du retour dépôt')}
-        </Button>
-      </div>
+      <GestesTrajet intervention={intervention} busy={busy}
+        onDepart={stampDepart} onArrivee={checkin} onRetour={stampRetour} />
     </div>
   )
 }
@@ -648,8 +697,29 @@ function Row({ label, value }) {
 }
 
 // ── F7/F8 — Capture guidée + galerie + photos obligatoires manquantes ────────
+function GestesCreneau({ slot, busy, camera, onPhoto, onRafale, onCamera }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <Button size="sm" className="min-h-11" variant="outline" disabled={busy} onClick={() => onPhoto(slot.cle)}>
+        <Camera className="size-4" aria-hidden="true" /> Photo
+      </Button>
+      {/* VX44 — rafale : plusieurs photos d'affilée sans rouvrir
+          le sélecteur, revues avant l'envoi groupé. */}
+      <Button size="sm" className="min-h-11" variant="outline" disabled={busy} onClick={() => onRafale(slot)}
+        title="Prendre plusieurs photos de suite">
+        <Images className="size-4" aria-hidden="true" /> Rafale
+      </Button>
+      <Button size="sm" className="min-h-11" variant="outline" disabled={busy} onClick={() => onCamera(slot.cle)}
+        title="Prendre une photo avec la caméra en direct">
+        <Camera className="size-4" aria-hidden="true" /> {camera ? 'Fermer' : 'Caméra'}
+      </Button>
+    </div>
+  )
+}
 export function PhotosPanel({ intervention, onChanged }) {
   const id = intervention.id
+  // Ajout refusé par le serveur : les photos se voient, sans aucun geste de prise. La corbeille suit `peut_supprimer`.
+  const ajoutOuvert = ecritureOuverte(intervention, 'ajouter_photo')
   const navigate = useNavigate()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -792,7 +862,7 @@ export function PhotosPanel({ intervention, onChanged }) {
       <Button variant="outline" className="min-h-12" onClick={load}>
         <RotateCw className="size-4" aria-hidden="true" /> Réessayer
       </Button>
-      {!echec?.refus && (
+      {!echec?.refus && ajoutOuvert && (
         <Button variant="outline" className="min-h-12" disabled={busy} onClick={() => pick(undefined)}>
           <Camera className="size-4" aria-hidden="true" /> Prendre une photo sans emplacement
         </Button>
@@ -811,10 +881,12 @@ export function PhotosPanel({ intervention, onChanged }) {
           Silencieux quand tout est envoyé. */}
       <OfflineSyncIndicator />
       {copieDu && <p role="status" className="text-[13px] text-muted-foreground">Copie gardée sur ce téléphone à {heureMaroc(copieDu)}</p>}
-      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp"
-        className="hidden" onChange={onFile} />
-      <input ref={burstRef} type="file" accept="image/png,image/jpeg,image/webp"
-        multiple capture="environment" className="hidden" onChange={onBurstFiles} />
+      {ajoutOuvert && (<>
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp"
+          className="hidden" onChange={onFile} />
+        <input ref={burstRef} type="file" accept="image/png,image/jpeg,image/webp"
+          multiple capture="environment" className="hidden" onChange={onBurstFiles} />
+      </>)}
 
       {/* VX44 — file de rafale : plusieurs photos prises « de suite » sont
           revues (tourner/retirer) puis envoyées d'un coup vers le créneau. */}
@@ -905,27 +977,12 @@ export function PhotosPanel({ intervention, onChanged }) {
                     {slot.libelle}
                     {slot.obligatoire && <Badge tone="danger">Obligatoire</Badge>}
                   </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Button size="sm" className="min-h-11" variant="outline" disabled={busy}
-                      onClick={() => pick(slot.cle)}>
-                      <Camera className="size-4" aria-hidden="true" /> Photo
-                    </Button>
-                    {/* VX44 — rafale : plusieurs photos d'affilée sans rouvrir
-                        le sélecteur, revues avant l'envoi groupé. */}
-                    <Button size="sm" className="min-h-11" variant="outline" disabled={busy}
-                      onClick={() => pickRafale(slot)}
-                      title="Prendre plusieurs photos de suite">
-                      <Images className="size-4" aria-hidden="true" /> Rafale
-                    </Button>
-                    <Button size="sm" className="min-h-11" variant="outline" disabled={busy}
-                      onClick={() => setCamSlot((s) => (s === slot.cle ? null : slot.cle))}
-                      title="Prendre une photo avec la caméra en direct">
-                      <Camera className="size-4" aria-hidden="true" />
-                      {camSlot === slot.cle ? 'Fermer' : 'Caméra'}
-                    </Button>
-                  </div>
+                  {ajoutOuvert && (
+                    <GestesCreneau slot={slot} busy={busy} camera={camSlot === slot.cle} onPhoto={pick} onRafale={pickRafale}
+                      onCamera={(cle) => setCamSlot((s) => (s === cle ? null : cle))} />
+                  )}
                 </div>
-                {camSlot === slot.cle && (
+                {ajoutOuvert && camSlot === slot.cle && (
                   <div className="mb-2 max-w-sm">
                     <CameraCapture
                       onCapture={(file) => uploadPhoto(file, slot.cle)}
@@ -1179,7 +1236,9 @@ function SignatureDuDernierJour(props) {
   return (
     <div className="flex flex-col items-start gap-3 py-2">
       <p>Le client signe le dernier jour.</p>
-      <Button variant="outline" onClick={() => setQuandMeme(true)}>Faire signer aujourd&apos;hui quand même</Button>
+      {ecritureOuverte(props.intervention, 'signer_client') && (
+        <Button variant="outline" onClick={() => setQuandMeme(true)}>Faire signer aujourd&apos;hui quand même</Button>
+      )}
     </div>
   )
 }
@@ -1203,6 +1262,51 @@ function nomsCourts(consignes) {
 }
 // L'heure du Maroc (formateur commun), jamais celle du téléphone ni de sa base de fuseaux.
 const heureDe = (iso) => (iso ? heureMaroc(iso) || null : null)
+
+// Photo demandée, pas encore prise. Ajout refusé par le serveur : la tuile dit ce qui manque, sans se toucher.
+function TuileAPrendre({ slot, suivante, ouverte, onPrendre }) {
+  const long = estLong(slot.libelle) || undefined
+  if (!ouverte) {
+    return <div className="ch-toit__tuile" data-long={long} data-etat="a-prendre"><NomTuile libelle={slot.libelle} /><small>à prendre</small></div>
+  }
+  return (
+    <button type="button" className="ch-toit__tuile" data-long={long} data-etat={suivante ? 'suivante' : 'a-prendre'}
+      aria-label={[slot.libelle, suivante && 'suivante'].filter(Boolean).join(' ')} onClick={() => onPrendre(slot)}>
+      <Camera aria-hidden="true" />
+      <NomTuile libelle={slot.libelle} />
+      {suivante && <small>suivante</small>}
+    </button>
+  )
+}
+// Les deux prochains points de la check-list. Coche refusée par le serveur : chaque point se lit avec son état.
+function PointsSuivants({ items, ouverte, coche, busy, onCocher }) {
+  const Ligne = ouverte ? 'label' : 'div'
+  return items.filter((it) => !it.fait).slice(0, 2).map((it) => (
+    <Ligne key={it.cle} className="ch-toit__case">
+      {ouverte && <Checkbox aria-label={it.libelle} checked={coche === it.cle} disabled={busy} onCheckedChange={(v) => v && onCocher(it)} />}
+      {it.libelle}
+      {!ouverte && <Badge tone="neutral" className="ml-auto">À faire</Badge>}
+    </Ligne>
+  ))
+}
+// Toute la check-list, sur place : à cocher, ou seulement à lire quand le serveur refuserait la coche.
+function VoletChecklist({ stop, items, ouvert, onFermer, onChanged }) {
+  const cochable = ecritureOuverte(stop, 'chantier_cocher_checklist')
+  return (
+    <VoletSurPlace ouvert={ouvert} onFermer={onFermer} titre="Check-list"
+      description={cochable ? 'Cochez chaque point fait. Un point coché par erreur se décoche ici.' : 'Les points du chantier et leur état.'}>
+      {cochable ? <ChantierChecklist installationId={stop.installation} onChanged={onChanged} /> : (
+        <ul className="flex flex-col gap-2 py-2 text-sm">
+          {items.map((it) => (
+            <li key={it.cle} className="flex min-h-11 items-center justify-between gap-2 rounded border border-border p-2">
+              {it.libelle} <Badge tone={it.fait ? 'success' : 'neutral'}>{it.fait ? 'Fait' : 'À faire'}</Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+    </VoletSurPlace>
+  )
+}
 
 export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const id = stop.id
@@ -1349,6 +1453,9 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const pd = pdServi && { ...pdServi, faits: Math.max(pdServi.faits,
     Math.min(pdServi.total, slots.filter((s) => s.photos?.length || priseDe(s.cle)).length)) }
   const cl = affiche.checklist
+  const cochable = ecritureOuverte(stop, 'chantier_cocher_checklist')
+  const ajoutOuvert = ecritureOuverte(stop, 'ajouter_photo')
+  const dicteeOuverte = ecritureOuverte(stop, 'ajouter_memo')
   const se = affiche.series
   const valeurs = [
     [arrivee, stop.arrivee_gps_lat != null
@@ -1443,14 +1550,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
             <i className="ch-toit__pastille" data-role="a-envoyer"><CloudUpload aria-hidden="true" /> à envoyer</i>
           </button>
         ) : (
-          <button key={s.cle} type="button" className="ch-toit__tuile" data-long={estLong(s.libelle) || undefined}
-            data-etat={s === suivante ? 'suivante' : 'a-prendre'}
-            aria-label={[s.libelle, s === suivante && 'suivante'].filter(Boolean).join(' ')}
-            onClick={() => prendre(s)}>
-            <Camera aria-hidden="true" />
-            <NomTuile libelle={s.libelle} />
-            {s === suivante && <small>suivante</small>}
-          </button>
+          <TuileAPrendre key={s.cle} slot={s} suivante={s === suivante} ouverte={ajoutOuvert} onPrendre={prendre} />
         )))}
       </div>
       {checklistRefus && items.length === 0 ? (
@@ -1459,31 +1559,27 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       ) : (
         // Une étape cochée quitte les « deux suivants » : la liste entière s'ouvre ici, où elle se décoche.
         <button type="button" className="ch-toit__rang ch-toit__rang-lien" data-compteur="checklist"
-          aria-label={`Check-list : ${cl ? `${cl.faits} sur ${cl.total}` : 'à renseigner'}. Voir tout, cocher ou décocher`}
+          aria-label={`Check-list : ${cl ? `${cl.faits} sur ${cl.total}` : 'à renseigner'}. Voir tout${cochable ? ', cocher ou décocher' : ''}`}
           disabled={!stop.installation} onClick={() => setVolet('checklist')}>
           <span>Check-list<ChevronRight aria-hidden="true" /></span>
           {cl && cl.faits < cl.total && <small>les deux suivants</small>}
           <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span></button>)}
-      {items.filter((it) => !it.fait).slice(0, 2).map((it) => (
-        <label key={it.cle} className="ch-toit__case">
-          <Checkbox aria-label={it.libelle} checked={coche === it.cle} disabled={busy} onCheckedChange={(v) => v && cocher(it)} />
-          {it.libelle}
-        </label>
-      ))}
+      <PointsSuivants items={items} ouverte={cochable} coche={coche} busy={busy} onCocher={cocher} />
       <div className="ch-toit__series" data-compteur="series">
         {/* lot 3 (ACHT1407) — deux lignes comme la maquette : le libellé, puis
             « 96 / 216 ». Le compte du jour se lit en Fin de journée. « appareils »,
             pas « panneaux » : le total compte aussi les onduleurs. */}
         <span><small>Numéros de série</small>
           <span><b>{se?.faits ?? 0}</b> / {se?.total != null ? `${se.total} appareils` : 'à renseigner'}</span></span>
-        <button type="button" onClick={() => setVolet('serials')}><ScanBarcode aria-hidden="true" /> Scanner</button>
+        {ecritureOuverte(stop, 'ajouter_serial')
+          && <button type="button" onClick={() => setVolet('serials')}><ScanBarcode aria-hidden="true" /> Scanner</button>}
       </div>
     </>
   )
 
   // La photo du bouton doré attend la pose ; une sécurité non lue faute de réseau ne la bloque pas (rien ne la
   // débloquerait sur le toit), une réponse en erreur du serveur si : « Réessayer » est sous le doigt.
-  const motifPhoto = journeeFinie || enLecture ? null
+  const motifPhoto = journeeFinie || enLecture || !ajoutOuvert ? null
     : !arrivee ? 'Photo possible une fois l’arrivée notée.'
       : safety && !safety.signe ? 'Photo possible une fois la sécurité signée.'
         : !safety && securiteEnPanne ? 'Photo possible une fois les consignes lues.' : null
@@ -1556,21 +1652,21 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {/* lot 2 (ACHT1407, écart C) — la phrase de la maquette ; la note vocale
             ne part qu'avec le réseau (pas de file, VX105) : hors ligne, le micro
             se ferme et le pied le dit, au lieu de promettre puis de refuser. */}
-        <p id="ch-toit-pied"><Smartphone aria-hidden="true" /><span>{motifPhoto ?? (online || journeeFinie
+        <p id="ch-toit-pied"><Smartphone aria-hidden="true" /><span>{motifPhoto ?? (online || journeeFinie || !dicteeOuverte
           ? 'Tout est gardé sur le téléphone, même sans réseau.'
           : 'Tout est gardé. La dictée demande le réseau.')}</span></p>
-        {motifPhoto && !online && <p id="ch-toit-micro"><span>La dictée demande le réseau.</span></p>}
+        {motifPhoto && !online && dicteeOuverte && <p id="ch-toit-micro"><span>La dictée demande le réseau.</span></p>}
         {journeeFinie ? (
           <div><Link to={`/ma-journee/fin-de-journee/${id}`} className="ch-toit__bilan">Voir le bilan du jour</Link></div>
-        ) : (<div>
-          <button type="button" className="ch-toit__micro" disabled={!online} aria-describedby={online ? undefined : motifPhoto ? 'ch-toit-micro' : 'ch-toit-pied'}
+        ) : (ajoutOuvert || dicteeOuverte) && (<div>
+          {dicteeOuverte && <button type="button" className="ch-toit__micro" disabled={!online} aria-describedby={online ? undefined : motifPhoto ? 'ch-toit-micro' : 'ch-toit-pied'}
             aria-label={online ? 'Note vocale' : 'Note vocale, au retour du réseau'} onClick={() => setVolet('memos')}>
-            <Mic aria-hidden="true" /></button>
-          <button type="button" className="ch-toit__or" disabled={enLecture || !!motifPhoto}
+            <Mic aria-hidden="true" /></button>}
+          {ajoutOuvert && <button type="button" className="ch-toit__or" disabled={enLecture || !!motifPhoto}
             aria-describedby={motifPhoto ? 'ch-toit-pied' : undefined} onClick={() => prendre(suivante)}>
-            <Camera aria-hidden="true" /> Prendre la photo suivante</button>
+            <Camera aria-hidden="true" /> Prendre la photo suivante</button>}
         </div>)}
-        <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
+        {ajoutOuvert && <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />}
       </footer>
       <VoletSurPlace ouvert={volet === 'trajet'} onFermer={() => setVolet(null)}
         titre="Arrivée" description="Les heures notées aujourd'hui. Refaire un geste remplace son heure, après confirmation.">
@@ -1581,10 +1677,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         titre="Numéros de série" description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.">
         <SerialsPanel intervention={stop} onChanged={recharger} />
       </VoletSurPlace>
-      <VoletSurPlace ouvert={volet === 'checklist'} onFermer={() => setVolet(null)}
-        titre="Check-list" description="Cochez chaque point fait. Un point coché par erreur se décoche ici.">
-        <ChantierChecklist installationId={stop.installation} onChanged={recharger} />
-      </VoletSurPlace>
+      <VoletChecklist stop={stop} items={items} ouvert={volet === 'checklist'} onFermer={() => setVolet(null)} onChanged={recharger} />
       <VoletSurPlace ouvert={volet === 'memos'} onFermer={() => setVolet(null)}
         titre="Note vocale" description="Elle part dès la fin de l’enregistrement.">
         <MemosPanel intervention={stop} onChanged={recharger} />
@@ -1633,8 +1726,9 @@ export function SurLeToitPage() {
     installationsApi.getMonConsentementGps(MUET).then((r) => setConsentement(r?.data ?? null)).catch(() => {})
   }, [])
   if (consentementBloquant(consentement)) {
+    // L'arrêt a été lu avant l'accord : relu après, il rend « Départ dépôt » et « Check-in ».
     return <ConsentementGpsBloquant consentement={consentement}
-      onAccepte={(data) => setConsentement(data ?? { ...consentement, statut: 'actif' })} />
+      onAccepte={(data) => { setConsentement(data ?? { ...consentement, statut: 'actif' }); charger() }} />
   }
   if (stop === null && raison) return (
     <div className="flex flex-col items-start gap-2 p-4 text-sm">
