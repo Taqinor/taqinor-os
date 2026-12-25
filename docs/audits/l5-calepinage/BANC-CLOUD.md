@@ -4300,3 +4300,42 @@ donne toujours le texte entier ; sur `main` rien n'en est lisible. Ce n'est pas 
   `lot69/cloud-restes-90-sur-main` (`28a8057875`) ; lanes toujours en cours, pas encore jugées.
 - **`main` a encore bougé : `7c806cd318`** (PR #1737 `dev-lot84` : `lot69/batterie-ecart`, `lot69/module-ecrit`,
   `lot69/restes-91` ; puis #1738 `outils/assemblage` et #1739 `fix/e2e-rejeu20`). Le juge en cours juge cette tête.
+
+## Lane rendue : `lot69/cloud-comparer-poses-module` @ `fe3bcc0bed` (kWh de la ligne cliquée à la puissance du module posé)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS. Ne pas reprendre avant le verdict.**
+3 commits par-dessus `lot69/cloud-comparer-poses-sur-main` (`a490927b1c`, bâtie sur l'ANCIEN `main` f0d34ca399) :
+`9adfe39439` (le bloquant : puissance du module), `c9b7b3a430` (document en retard d'un rendu), `fe3bcc0bed` (tableau sans
+écrêtage ni ombrage).
+
+**Chiffre vu par un client** : module de 550 W, Sud 35°, 4,40 kWc, ligne cliquée dans « Comparer les poses » : le devis
+portait 8 841 kWh, il porte 6 753.
+
+Ce que la lane annonce (pas encore revérifié par le banc) :
+
+| kWh du document, avant → après | 720 W | 710 W | 620 W | 550 W |
+|---|---|---|---|---|
+| Sud 35° | 8 841 → 8 841 | 8 841 → 8 718 | 8 841 → 7 613 | 8 841 → 6 753 |
+| Est-Ouest 10° | 7 347 → 7 347 | 7 347 → 7 245 | 7 347 → 6 326 | 7 347 → 5 612 |
+
+- Après : 0 écart entre document, tableau et valeur juste, Est-Ouest 15° compris.
+- Côté serveur, devis construit depuis le document à 550 W : `production_annuelle` 6 753 / 5 612 / 5 554 (avant 8 841 /
+  7 347 / 7 271).
+- 300 clics à 720 W : 0 faux avant comme après ; document ≠ tableau : 9 → 0.
+- Tests : suite du tableau 48 / 48 (44 + 4 neufs), userJourneyPro11 57 / 57 par lots (fichiers entiers tués faute de
+  mémoire), optimizer + zones + affichageErp 355, matrix / cibleAuto / entreeMoteur 138 (+ 1 délai, vert seul), build et
+  `npm run check` OK, gardes de forme et de placement OK.
+- `wc -l` : `optimizer.ts` 2 038 → 2 038 ; `roof-tool-pro11.ts` 4 409 → 4 409 ; `zones.ts` 1 949 → 1 949 ;
+  `affichageErp.ts` 502 → 529 ; `matrix.ts` 385 → 403.
+
+Points que le banc fait casser avant tout verdict :
+
+1. **Le plus dangereux** : depuis `c9b7b3a430`, le document prend le chiffre « servi » par l'hôte dès qu'il arrive ; la lane
+   relève 4 cas où il le prend « y compris quand la sonde le sert pour une autre pose ». À établir dans le vrai parcours :
+   le document d'une pose peut-il porter les kWh d'une AUTRE pose (chiffre servi en retard, clic entre-temps) ?
+2. Le « juste » de la lane est sa propre référence : le vérificateur calcule la sienne.
+3. Aveux de la lane : après un changement d'horizon ou d'ombrage la ligne cliquée n'est plus dessinée (non comparé à
+   `main`) ; l'élection « Recommandé » et les cartes de variante restent sur des valeurs NON écrêtées (la ligne recommandée
+   peut-elle ne plus être la plus productive du tableau ?) ; « azimut à la réouverture » non touché.
+4. Non vérifié par la lane : `test_chiffrage_conception` (24), toit incliné, site public, chemin « pan existant ».
+5. Le nouveau `main` `7c806cd318` contient `lot69/module-ecrit` (qui touche `moduleSelect.ts`) : fusion à blanc demandée.
