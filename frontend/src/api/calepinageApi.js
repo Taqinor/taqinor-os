@@ -63,7 +63,7 @@ const crud = makeResourceFactory(api, '/calepinage')
 const detailLent = { get: (id) => api.get(pivot(id), { silencieuxExpiration: true, timeout: 60000 }) }
 // `update` du CRUD partagé, plus une `config` axios facultative : l'écran qui RELIT après une réponse perdue y passe
 // `{ silencieuxExpiration: true }` et dit lui-même l'issue ; sans elle, le toast d'expiration reste.
-const majAvecConfig = { update: (id, corps, ...config) => api.patch(pivot(id), corps, ...config) }
+const majAvecConfig = { update: (id, corps, { silencieuxExpiration } = {}) => api.patch(pivot(id), corps, { silencieuxExpiration }) }
 
 // CALX37 — corps du POST de duplication d'une variante : `nom` saisi prime ;
 // sans lui, un nom dérivé de la source évite un POST refusé pour nom vide.

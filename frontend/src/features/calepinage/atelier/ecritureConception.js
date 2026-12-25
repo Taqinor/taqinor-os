@@ -82,7 +82,7 @@ export async function ecrireSansPerdreLaReponse(ecriture, sansReponse, ecrireCon
   if (ecriture.varianteId) {
     return ecrireOuRetrouver(
       async () => ecrireConception(ecriture),
-      async () => calepinageApi.calepinages.designContext(calepinageId, ecriture.paramsContexte),
+      async () => calepinageApi.calepinages.designContext(calepinageId, { devis: ecriture.paramsContexte?.devis }),
       (data) => data.geometrie?.roof_layout != null && empreinteSansVue(data.geometrie.roof_layout) === envoye,
     )
   }

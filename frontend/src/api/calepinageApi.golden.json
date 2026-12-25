@@ -1338,7 +1338,7 @@
   "calepinages.update": [
     {
       "config": {
-        "k": 1
+        "silencieuxExpiration": null
       },
       "data": 3,
       "url": "/calepinage/calepinages/7/",
