@@ -856,11 +856,15 @@ def ville_de_calcul_du_client(client):
 def _ville_sans_lead(devis):
     """R11-20 — la ville d'un devis sans lead : celle tapée sur le générateur
     (``etude_params['site']``), sinon, tant que le devis est un brouillon, celle
-    du client. Un devis parti ne change pas de ville."""
-    site = (getattr(devis, 'etude_params', None) or {}).get('site') or {}
-    saisie = str(site.get('ville') or '').strip()
-    if saisie or getattr(devis, 'statut', None) != 'brouillon':
+    du client. Un devis parti ne change pas de ville : il relit celle figée au
+    chiffrage (``etude_params['ville_calcul']``)."""
+    etude = getattr(devis, 'etude_params', None) or {}
+    saisie = str((etude.get('site') or {}).get('ville') or '').strip()
+    if saisie:
         return saisie
+    if getattr(devis, 'statut', None) != 'brouillon':
+        figee = etude.get('ville_calcul') or {}
+        return str(figee.get('ville') or '').strip()
     return ville_de_calcul_du_client(getattr(devis, 'client', None))
 
 

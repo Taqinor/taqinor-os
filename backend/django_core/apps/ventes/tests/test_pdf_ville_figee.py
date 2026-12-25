@@ -172,6 +172,15 @@ class VilleFigeeAuChiffrage(TestCase):
         self.assertEqual(rouvert['etude_params'].get('ville_calcul'),
                          {'ville': 'Agadir', 'reference': 'Agadir'})
 
+    def test_sans_lead_la_ville_de_l_adresse_reste_apres_l_envoi(self):
+        from apps.crm.selectors import site_location_for_devis
+        client = Client.objects.create(company=self.company, nom='R11-20 c',
+                                       adresse='12 rue des Orangers, Agadir')
+        _rouvert, devis = self._sans_lead(client, {})
+        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ENVOYE)
+        envoye = Devis.objects.get(pk=devis.pk)
+        self.assertEqual(site_location_for_devis(envoye)['site_ville'], 'Agadir')
+
     def _chiffres(self, devis):
         from apps.ventes.quote_engine.builder import build_quote_data
         data = build_quote_data(Devis.objects.get(pk=devis.pk))
