@@ -346,7 +346,12 @@ const ETAPE_DE_LA_NOUVELLE = {
 function avecLeJourDeLaPose(etapes, nouvelles, pose) {
   const rangPose = etapes.findIndex((e) => e.cle === 'en_cours')
   if (rangPose < 0 || etapes[rangPose].etat === 'a_venir') return { etapes, nouvelles }
-  const jour = datePassee(pose?.date_debut)?.slice(0, 10) ?? null
+  const servi = datePassee(pose?.date_debut)?.slice(0, 10) ?? null
+  // PC8-01 — sans début RÉEL, `date_debut` n'est que la date prévue et le serveur ne date pas
+  // l'étape : rien n'est dit. Il la tait aussi quand une étape d'avant est datée après ce jour.
+  const reel = etapes[rangPose].date || pose?.commencee
+    || etapes.slice(0, rangPose).some((e) => (e.date || '').slice(0, 10) > (servi ?? '9'))
+  const jour = reel ? servi : null
   const dater = (cle, date) => {
     if (cle === 'en_cours') return jour
     const i = etapes.findIndex((e) => e.cle === cle)

@@ -104,14 +104,16 @@ def _pose_hors_toit_seule(mesures):
     return bool(kinds) and 'toit' not in kinds
 
 
-def _manquants(calepinage, materiel=None):
-    """``(contexte, meta, manquants)`` — manques de la simulation de cette pose."""
+def _manquants(calepinage, materiel=None, variante=None):
+    """``(contexte, meta, manquants)`` — manques de la simulation de cette pose (ou de la
+    conception de ``variante``)."""
     from .manquants_simulation import manquants_de_simulation
     from .simulation import SimulationRefusee, construire_contexte, fichier_meteo_depose
     from .simulation_auto import _manquants_du_materiel
 
     try:
-        contexte, meta = construire_contexte(calepinage, materiel=materiel)
+        contexte, meta = construire_contexte(calepinage, materiel=materiel,
+                                             layout=None if variante is None else variante.roof_layout)
     except SimulationRefusee as refus:
         return None, None, list(refus.manquants or [{'champ': refus.champ or 'simulation',
                                                      'motif': refus.motif, 'cible': None}])
@@ -148,11 +150,14 @@ def pose_servie(company, calepinage_id):
             'module_produit': module_produit}
 
 
-def simuler_pose(calepinage, *, materiel=None, client=None, forcer=False):
+def simuler_pose(calepinage, *, materiel=None, client=None, forcer=False, variante=None,
+                 progression=None):
     """La production de la simulation de la pose, pour ``materiel`` (``{module,
     onduleur}`` : identifiants produit du moteur ; un rôle absent, ou désigné à
     l'étape Électrique, garde la résolution du calepinage). ``forcer`` : recalcule même sur une
     empreinte inchangée (Lot 69 : la consommation de la conception n'y compte pas).
+    ``variante`` (ACAL2019) : SA conception est simulée et SON résultat écrit, jamais celui du
+    calepinage ; la reprise PVGIS, propre à la pose principale, n'est ni programmée ni oubliée.
     Rend ``{complete: False, manquants}`` sans
     simuler quand la pose est incomplète, sinon ``{complete: True,
     production_annuelle, production_mensuelle, hash_entree}``."""
@@ -184,20 +189,25 @@ def simuler_pose(calepinage, *, materiel=None, client=None, forcer=False):
         resolu = (resoudre_materiel(calepinage.company, {**entree, **imposes}, calepinage=calepinage)
                   if imposes else None)
         _noter_materiel_simule(resolu)
-        _contexte, _meta, manquants = _manquants(calepinage, materiel=resolu)
+        de_variante = {} if variante is None else {'variante': variante}
+        _contexte, _meta, manquants = _manquants(calepinage, materiel=resolu, **de_variante)
         if manquants:
             return {'complete': False, 'manquants': manquants}
         try:
-            rendu = simuler_calepinage(calepinage, materiel=resolu, client=client, forcer=forcer)
+            suite = {} if variante is None else {'variante': variante, 'progression': progression}
+            rendu = simuler_calepinage(calepinage, materiel=resolu, client=client, forcer=forcer, **suite)
         except SimulationRefusee as refus:
-            if coupure_pvgis(refus):  # R27-1 — PVGIS muet : la simulation est reprise seule, plus tard
+            # R27-1 — PVGIS muet : la simulation est reprise seule, plus tard
+            if variante is None and coupure_pvgis(refus):
                 programmer_reprise_pvgis(calepinage, (_meta or {}).get('hash_entree'))
             raise
-    oublier_reprise_pvgis(calepinage.company_id, calepinage.pk)
-    calepinage.refresh_from_db(fields=['resultat'])
-    production = (calepinage.resultat or {}).get('production') or {}
+    porteur = calepinage if variante is None else variante
+    if variante is None:
+        oublier_reprise_pvgis(calepinage.company_id, calepinage.pk)
+    porteur.refresh_from_db(fields=['resultat'])
+    production = (porteur.resultat or {}).get('production') or {}
     return {'complete': True, 'hash_entree': rendu.get('hash_entree')
-            or ((calepinage.resultat or {}).get(CLE_SIMULATION) or {}).get('hash_entree'),
+            or ((porteur.resultat or {}).get(CLE_SIMULATION) or {}).get('hash_entree'),
             'production_annuelle': (production.get('total') or {}).get('p50_kwh'),
             'production_mensuelle': [m.get('p50_kwh') for m in production.get('mensuel') or []] or None}
 

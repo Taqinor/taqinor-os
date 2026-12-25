@@ -404,7 +404,7 @@ def synthese(queryset, user, company, aujourd_hui=None):
     tous = list(base.values_list('pk', 'statut'))
     statut_de = dict(tous)
     cloture = Installation.Statut.CLOTURE
-    actifs = list(base.exclude(statut=cloture).select_related('client', 'devis').order_by('pk'))
+    actifs = list(base.exclude(statut=cloture).select_related('client', 'devis', 'lead').order_by('pk'))
 
     compte = {s.value: 0 for s in Installation.STATUT_ORDER}
     for _pk, st in tous:
@@ -646,10 +646,10 @@ def _prets_a_poser(avant, user):
 
     Le dossier réseau 82-21 avertit sans bloquer : ``avertissement_dossier``
     (« Dossier réseau non approuvé »), ``None`` quand il est en règle."""
-    from .prochaine_action import preparations_chantiers
+    from .prochaine_action import liste_a_renseigner, preparations_chantiers
     preparations = preparations_chantiers(avant, user)
-    listes = {'pret': ([], 'Matériel complet, acompte reçu, date et équipe fixées'),
-              'a_dater': ([], 'Matériel complet, acompte reçu, date de pose à fixer')}
+    listes = {'pret': ([], 'acompte reçu, date et équipe fixées'),
+              'a_dater': ([], 'acompte reçu, date de pose à fixer')}
     a_confirmer = []
     for c in avant:
         verdict = verdict_de_pose(preparations[c.pk])
@@ -657,11 +657,25 @@ def _prets_a_poser(avant, user):
             a_confirmer.append((c, preparations[c.pk]['prochaine_action']))
         elif verdict in listes:
             liste, resume = listes[verdict]
+            # T7-5 — sans liste de matériel, jamais « Matériel complet ».
+            sans_liste = any(liste_a_renseigner(p['cle'], p.get('valeur')) for p in
+                             preparations[c.pk]['pret_a_poser'].get('points', ()))
+            materiel = 'Liste du matériel à renseigner' if sans_liste else 'Matériel complet'
             liste.append({'installation_id': c.pk, 'reference': c.reference,
                           'client': _client(c), 'ville': c.site_ville or None,
-                          'resume': resume,
+                          'resume': f'{materiel}, {resume}',
                           'avertissement_dossier': preparations[c.pk].get('avertissement_dossier')})
     return listes['pret'][0], a_confirmer, listes['a_dater'][0]
+
+
+def nombre_prets_a_poser(queryset, user):
+    """RF-2 — le nombre de « prêts à poser », datés (``prets_a_poser``) ou non
+    (``prets_a_dater``), pour le Planning : mêmes chantiers et même verdict que
+    ``synthese``, donc le nombre d'Aujourd'hui et de « Tous les chantiers »."""
+    prets, _a_confirmer, a_dater = _prets_a_poser(list(
+        queryset.prefetch_related(None).filter(annule=False, statut__in=statuts_avant_pose())
+        .select_related('client', 'devis', 'lead').order_by('pk')), user)
+    return len(prets) + len(a_dater)
 
 
 def _public(donnees):
@@ -678,17 +692,18 @@ def _libelle_jour(jour):
 
 def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     """Réponse de ``chantiers/aujourdhui/`` (contrat ``chantiers_aujourdhui.json``)."""
-    from .selectors import scoper_interventions
+    from .selectors import scoper_chantiers
+    from .selectors_portee import interventions_du_compte
     jour = aujourd_hui or aujourd_hui_local()
     donnees = synthese(queryset, user, company, jour)
     actifs, materiel = donnees['_actifs'], donnees['_materiel']
     ids = {c.pk for c in actifs} | {pk for pk in _pks_clotures(queryset)}
-    interventions = scoper_interventions(
+    interventions = interventions_du_compte(
         Intervention.objects.filter(company=company, installation_id__in=ids, annulee=False,
                                     date_prevue__gte=jour,
                                     date_prevue__lte=jour + timedelta(days=FENETRE_JOURS)),
-        user).select_related('equipe_ref', 'technicien', 'installation', 'installation__client'
-                             ).prefetch_related('equipe_ref__membres').order_by('date_prevue', 'pk')
+        user).select_related('equipe_ref', 'technicien', 'installation', 'installation__client',
+                             'installation__lead').prefetch_related('equipe_ref__membres').order_by('date_prevue', 'pk')
     interventions = list(interventions)
     du_jour = [i for i in interventions if i.date_prevue == jour]
 
@@ -700,7 +715,11 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     from .planning_semaine import _miennes, equipes_heritees, qui_sort
     fin = jour + timedelta(days=FENETRE_JOURS)
     portee = _miennes(company, user, jour, fin)
-    planifiees, datees = qui_sort(company, queryset, jour, fin, portee[0] if portee else ())
+    # Un compte borné : ses chantiers propres, PLUS ses interventions une à une
+    # (celles d'une autre équipe du même chantier ne sont pas les siennes).
+    planifiees, datees = qui_sort(
+        company, scoper_chantiers(queryset, user) if portee else queryset,
+        jour, fin, portee[0] if portee else ())
     # N3, N4 — UNE lecture de « qui pose » pour toutes les sections : « sur le
     # terrain », équipes sorties, absences, poses à déplacer, 7 jours.
     heritees = equipes_heritees(company, [*interventions, *planifiees], datees, jour)
@@ -742,7 +761,12 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         'synthese': _public(donnees),
         'equipes_sorties': {'sorties': sorties, 'total': _total_equipes(detail),
                             'detail': detail},
-        'a_regler': a_regler, 'sur_le_terrain': terrain,
+        'a_regler': a_regler,
+        # Deux unités pour « À régler » : la tuile compte des CHANTIERS
+        # (``synthese.nb_a_regler``), le panneau liste des FAITS (ses lignes,
+        # retards et clients sans nouvelle compris).
+        'a_regler_chantiers': donnees['nb_a_regler'], 'a_regler_faits': len(a_regler),
+        'sur_le_terrain': terrain,
         'meteo_a_risque': _meteo_a_risque(interventions, datees, user, jour), 'jours': jours,
     }
 
@@ -868,6 +892,7 @@ def _poses_a_deplacer(interventions, absences, jour, peut_planifier, heritees, d
     conflit a déjà sa ligne ``conflit`` : elle n'est pas répétée. Une pose
     datée sans intervention (``datees``) suit la même règle."""
     from .planning_semaine import _qui_pose
+    from .whatsapp_client import refus_de_contact
     travaux = [(i.date_prevue, i.installation, i.get_type_intervention_display(),
                 _qui_pose(i, heritees)[0])
                for i in interventions if _a_deplacer(i, (), absences, heritees)]
@@ -883,7 +908,8 @@ def _poses_a_deplacer(interventions, absences, jour, peut_planifier, heritees, d
             'titre': _titre(c),
             'detail': phrase_finie(
                 f"{quoi} {_quand(date, jour)} à déplacer, {absence['phrase']}"),
-            'bouton': 'Replanifier et prévenir' if peut_planifier else None,
+            'bouton': (None if not peut_planifier else 'Replanifier' if refus_de_contact(c)
+                       else 'Replanifier et prévenir'),
             'geste': 'replanifier_prevenir' if peut_planifier else None}
     return list(lignes.values())
 
@@ -1076,7 +1102,12 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     UNE ligne dont ``etat`` est celui de sa carte : l'acompte à encaisser
     (``a_encaisser``), sinon le manque, sinon ``acompte_attendu`` (acompte
     attendu sans tranche servie : pas d'échéancier, ou pas le droit aux
-    ventes). Aucune limite de longueur."""
+    ventes). Aucune limite de longueur.
+
+    Client opposé au contact : le fait reste dit, jamais le geste de lui
+    écrire (« Replanifier » sans « et prévenir » ; aucun « Donner des
+    nouvelles »)."""
+    from .whatsapp_client import refus_de_contact
     a_regler = []
     faits = donnees.get('_faits', {})
     argent = [_ligne_argent(c, tranches, faits.get(c.pk)) for c, tranches in donnees.get('_argent', ())]
@@ -1089,7 +1120,9 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
             'genre': 'retard', 'installation_id': r['installation_id'], 'reference': r['reference'],
             'titre': _titre(par_pk[r['installation_id']]),
             'detail': f"En retard de {n} jour{'s' if n > 1 else ''}.",
-            'bouton': 'Replanifier et prévenir', 'geste': 'replanifier_prevenir'})
+            'bouton': ('Replanifier' if refus_de_contact(par_pk[r['installation_id']])
+                       else 'Replanifier et prévenir'),
+            'geste': 'replanifier_prevenir'})
     for c in donnees['_manquants']:
         _c, etat = a_dire.pop(c.pk, (c, None))
         # La carte dit l'acompte d'abord, le manque ensuite : la même phrase.
@@ -1131,10 +1164,12 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
         c = par_pk.get(s['installation_id'])
         if c is None:
             continue
+        joignable = refus_de_contact(c) is None
         a_regler.append({
             'genre': 'client_sans_nouvelle', 'installation_id': c.pk, 'reference': c.reference,
             'titre': _titre(c), 'detail': f"Client sans nouvelle depuis {s['jours']} jours.",
-            'bouton': 'Donner des nouvelles', 'geste': 'donner_nouvelles'})
+            'bouton': 'Donner des nouvelles' if joignable else None,
+            'geste': 'donner_nouvelles' if joignable else None})
     return a_regler
 
 

@@ -1,5 +1,19 @@
 # Chantiers L5, lot 3 — rapport du lot `journee` (Ma journée, téléphone 390×844)
 
+## Points ouverts (à inscrire au plan)
+
+- Serveur : `GET /api/django/parametres/` sert à tout rôle interne, Technicien compris, `prix_cible_kwc_defaut`, `remise_max_pct`, `discount_approval_threshold`, `bande_prix_kwc_ci`, `commission_mode`, `commission_valeur` (lu dans le code, pas rejoué) ; `parametres/tarification/` a la même ouverture.
+- Serveur : `demain.a_charger[]` de `ma-tournee` ne sert ni `unite` ni `etat` ; si la liste Matériel ne se lit pas, un article au mètre dont le nom ne dit pas « (au mètre) » reste sans unité.
+- Serveur : `demain` de `ma-tournee` ne lit que `technicien=` ; une sortie confiée à l'équipe seule n'apparaît pas dans « Ensuite ».
+- Serveur : aucune donnée ne porte l'heure de départ prévue du dépôt ; la ligne reste omise tant qu'elle n'existe pas (ACHT1515).
+- Texte de tâche : ACHT1517 dit « sans donnée, la ligne est omise » ; l'écran garde « prendre la photo » et « à renseigner ».
+- Réseau : si le téléphone se croit en ligne et qu'aucune lecture de la page n'a encore échoué, un appel du cadre de l'ERP peut lever « Connexion perdue ».
+- Interventions hors ligne, jamais ouverte : en-tête de l'ERP et bandeau orange, au lieu de l'habillage de « Ma journée ».
+- Deux arrêts et deux chantiers demain : le bas de la carte « Ensuite » demande de défiler ; « Voir la liste » est visible sans défiler.
+- Question à Reda : les positions GPS en attente du technicien précédent partent sous la session du suivant sur un téléphone partagé.
+- Question à Reda : garder ou retirer la mention « Suivi actif ».
+- Non vérifié ici : vraie pile, vrai téléphone, essais de bout en bout, tests serveur.
+
 Branche `lane/l5ch3-journee`, partie de `origin/dev-l5-chantiers-lot3` (3449a0eb). Tâches ACHT1341, ACHT1342, ACHT1521.
 Contrôles finaux (24/12, après le dernier commit) : `npx vitest run src/pages/interventions/ src/features/installations/terrain src/features/installations/TourneeStops.test.jsx src/features/installations/TourneeStopsDedup.test.mjs` → `Test Files 7 passed (7)`, `Tests 107 passed (107)` ; `npx eslint` sur mes six fichiers et le test → code de sortie 0, aucune ligne ; `python scripts/check_ownership.py` → `OK — 20591 fichiers`. `check_forme_code.py --base origin/main` : NON LANCÉ utilement (« clone superficiel : garde inopérante ») ; `MaJourneePage.jsx` fait 1 277 lignes (< 2 000).
 
@@ -327,3 +341,43 @@ bandeau orange y restent : c'est l'écran Interventions lui-même, pas le mien.
 En contrepartie, les lignes entières et « Manquant » allongent la carte : son bas demande encore de défiler dans ce cas.
 
 Fichier hors de mon brief : `router/prefetchMap.js` (une ligne, `/interventions`), déjà ouvert au T4-J1.
+
+## Tour 8 (verdict : FIDÈLE) — deux mineurs, rien d'autre
+
+**T8-J1 (= T8-3) — corrigé.** « 20 câbles solaire 6 mm² (au mètre) » se lit « 20 m de câble solaire 6 mm² », pour « À charger »
+comme pour « Manquant ». La fonction lue est `deLigne`, celle de l'écran Matériel. Elle vivait dans `MaterielChantiers.jsx`,
+non exportée : elle et ses aides sont déplacées telles quelles dans `features/installations/libelleArticle.js`, que les deux
+écrans lisent. Un article à la pièce garde sur mon écran le texte jugé FIDÈLE (« 12 panneaux … »).
+L'unité est déjà servie : `GET /installations/chantiers/materiel/`, `a_charger.equipes[].lignes[].unite`.
+
+**T8-J2 — corrigé.** Demain non lu et sans copie : « Demain : indisponible pour l'instant ». Le serveur répond sans dire
+demain : « Demain : à renseigner ». Il répond qu'il n'y a rien : « Aucune intervention prévue demain » (inchangé).
+
+**Clé absente, côté serveur (dite, pas corrigée).** `GET …/interventions/ma-tournee/` sert `demain.a_charger[]` sans `unite` ni
+`etat` (`journee_terrain.py`) : je les prends dans la liste Matériel du même chantier. Si elle ne se lit pas, un article au mètre
+dont le nom ne dit pas « (au mètre) » reste sans unité.
+
+**Réglages société servis au Technicien : OUI (lu dans le code, pas rejoué).** `GET /api/django/parametres/`
+(`views_profile.get_profile`) est ouvert à `IsAnyRole` et rend `CompanyProfileSerializer` en `fields = '__all__'`, sans masque
+par rôle : `prix_cible_kwc_defaut`, `remise_max_pct`, `discount_approval_threshold`, `bande_prix_kwc_ci`, `commission_mode`,
+`commission_valeur`. Même ouverture pour `GET /api/django/parametres/tarification/` (`views_tariff.get_tariff_settings`),
+qui porte les tarifs d'électricité.
+
+**Rouge trouvé, pas à moi.** `MaterielChantiers.test.jsx`, « T7-2 : dossier réseau « Non concerné » sans état » échouait sur
+l'intégration : l'essai attend une phrase, `direDossier` (`PlanningSemaine.helpers`) rend maintenant `null`.
+Réparé sur l'intégration depuis (vert après la fusion e2ade24625).
+
+Fichiers hors de mon brief : `libelleArticle.js` (neuf), `MaterielChantiers.jsx` (déplacement seul).
+
+## ACHT1515 — la ligne « Départ du dépôt » omise sans heure (rejugement à l'aveugle)
+
+Ceci remplace la consigne précédente (« Départ du dépôt : à renseigner »). La ligne n'est rendue que si le serveur sert une
+heure ; valeur `null` ou clé absente : elle est omise, avec un comme avec deux chantiers demain.
+Mesuré au navigateur, positions relevées avant et après, 5 cas × 4 tailles : avec l'heure, relevés identiques ; sans heure,
+à 390×844 et 360×800, les rangées voisines, les boutons et la barre gardent leur place, et « Demain … » se centre dans sa
+rangée. Un nom de client trop long passe sur la ligne libérée au lieu d'être coupé. Avec deux chantiers, la page de 390×844
+ne défile plus.
+
+**ACHT1517 — laissé tel quel, aucune raison de faire autrement.** Le cas est différent : le serveur sert une vraie valeur
+(`panneaux_poses` compté sur les numéros saisis, `chantier_nettoye` lu sur la photo) et le technicien peut agir sur les deux,
+en scannant ou en prenant la photo. Omettre la ligne de nettoyage retirerait le bouton qui sert à la remplir.

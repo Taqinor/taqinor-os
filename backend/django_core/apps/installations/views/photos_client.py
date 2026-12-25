@@ -8,7 +8,7 @@
 * ``POST chantiers/<id>/photos-client/<photo_id>/relire/`` — le bureau accepte
   ou retire.
 
-Société et portée par ``selectors.interventions_visibles`` /
+Société et portée par ``selectors_portee.interventions_de_terrain`` /
 ``chantiers_visibles`` (sinon 404). Aucun envoi vers l'extérieur.
 """
 from rest_framework import serializers
@@ -20,7 +20,8 @@ from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
 from core.conflit_etat import ConflitEtat
 
-from .. import photos_client
+from .. import field_services, photos_client
+from ..droits_intervention import refus_de_role
 from ..permissions import (
     LectureDeLEtatSeulement,
     FicheReserveeAuBureau, REFUS_VUE_ETAT, lit_seulement_l_etat, peut_modifier_la_fiche,
@@ -57,12 +58,14 @@ class PhotosClientInterventionView(oa.JsonOnlyMixin, APIView):
     permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
 
     def _intervention(self, request, pk):
-        from ..selectors import interventions_visibles
+        from ..models import Intervention
+        from ..selectors_portee import interventions_de_terrain
         if lit_seulement_l_etat(request.user):
             raise PermissionDenied(REFUS_VUE_ETAT)
         if not 1 <= int(pk) <= oa.ID_MAX:  # id hors borne : 404, jamais un 500 ORM
             raise NotFound('Intervention introuvable.')
-        intervention = interventions_visibles(request.user).filter(pk=pk).first()
+        intervention = interventions_de_terrain(Intervention.objects.filter(
+            company=request.user.company), request.user).filter(pk=pk).first()
         if intervention is None:
             raise NotFound('Intervention introuvable.')
         return intervention
@@ -92,18 +95,32 @@ class PhotosClientInterventionView(oa.JsonOnlyMixin, APIView):
         return Response(photos_client.photos_de_l_intervention(intervention, True))
 
 
+def _fichier(data, mime):
+    from django.http import HttpResponse
+    reponse = HttpResponse(data, content_type=mime or 'application/octet-stream')
+    reponse['Content-Disposition'] = 'inline'
+    reponse['X-Content-Type-Options'] = 'nosniff'
+    return reponse
+
+
+def _refuser_son_reserve(intervention, piece, request):
+    """Le son d'un mémo dont le texte porte un montant réservé au bureau
+    (``field_services.son_reserve``) : 403, quelle que soit l'adresse."""
+    if piece is not None and piece.pk in field_services.sons_reserves(intervention, request.user):
+        raise PermissionDenied(refus_de_role(field_services.MESSAGE_SON_RESERVE))
+
+
 class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
     """Rejeu P4 n° 1, défaut 1 — le FICHIER d'une photo d'intervention, servi
-    dans la portée de l'intervention (``interventions_visibles``). Un compte au
+    dans la portée de l'intervention (``interventions_de_terrain``). Un compte au
     rôle Technicien ne lit que les photos des interventions dont il est le
     technicien ou un membre de l'équipe. Hors portée, autre société, pièce
-    d'une autre intervention ou fichier absent : 404."""
+    d'une autre intervention ou fichier absent : 404. Le son d'un mémo réservé
+    au bureau : 403, comme sur sa propre route."""
     permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
 
     @oa.extend_schema(responses={(200, '*/*'): oa.OpenApiTypes.BINARY})
     def get(self, request, pk, photo_id):
-        from django.http import HttpResponse
-
         from apps.records.storage import fetch_attachment
 
         from ..gps_tracking_service import membre_de_l_intervention
@@ -113,13 +130,32 @@ class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
             raise NotFound('Intervention introuvable.')
         att = (photos_client.photo_de_l_intervention(intervention, photo_id)
                if 1 <= int(photo_id) <= oa.ID_MAX else None)
+        _refuser_son_reserve(intervention, att, request)
         data = fetch_attachment(att.file_key)[0] if att is not None else None
         if not data:
             raise NotFound('Photo introuvable.')
-        reponse = HttpResponse(data, content_type=att.mime or 'application/octet-stream')
-        reponse['Content-Disposition'] = 'inline'
-        reponse['X-Content-Type-Options'] = 'nosniff'
-        return reponse
+        return _fichier(data, att.mime)
+
+
+class SonMemoInterventionView(oa.JsonOnlyMixin, APIView):
+    """P49-01 — le SON d'un mémo vocal : qui lit les mémos de l'intervention
+    (``memos/`` : ``interventions_de_terrain``) les entend. Hors portée, mémo
+    d'une autre intervention, sans son ou fichier absent : 404. Texte réservé
+    au bureau pour ce compte : 403, le son ne se masque pas en partie."""
+    permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
+
+    @oa.extend_schema(responses={(200, '*/*'): oa.OpenApiTypes.BINARY})
+    def get(self, request, pk, memo_id):
+        from apps.records.storage import fetch_attachment
+        intervention = PhotosClientInterventionView._intervention(self, request, pk)
+        memo = (intervention.voice_memos.select_related('audio').filter(pk=memo_id).first()
+                if 1 <= int(memo_id) <= oa.ID_MAX else None)
+        son = memo.audio if memo is not None else None
+        _refuser_son_reserve(intervention, son, request)
+        data = fetch_attachment(son.file_key)[0] if son is not None else None
+        if not data:
+            raise NotFound('Mémo introuvable.')
+        return _fichier(data, son.mime)
 
 
 class _ChantierMixin:

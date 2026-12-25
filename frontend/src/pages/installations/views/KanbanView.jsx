@@ -4,6 +4,7 @@
 // statut (optimistic) ; cette vue ne mute rien directement.
 // J43 — cartes portées sur le système de design (StatusPill, Progress, Select)
 // SANS toucher au câblage du drag (dnd-kit) : la structure kb-* est conservée.
+import { idsPretsAPoser } from '../../../features/installations/pretsAPoser'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
@@ -439,7 +440,6 @@ const TOURNURES_DE_CARTE = [
   [/ pour la pose du /, ' pour le '],
   [/, à confirmer avec le client/, ', client à confirmer'],
   [/, prochaine journée le /, ', suite le '],
-  [/, dossier réseau non approuvé/, ', dossier non approuvé'],
   [/^Acompte reçu, matériel complet : date/, 'Matériel complet, date'],
   [/^Installé depuis (\d+ jours?), réception pas encore faite$/, 'Réception à faire, posé il y a $1'],
   [/^Installé, réception pas encore faite$/, 'Réception à faire'],
@@ -462,6 +462,8 @@ export function EtatCarte({ inst, sansDate, carte = false }) {
   const jours = Number.isInteger(muet) && !/sans nouvelle/i.test(etat?.libelle ?? '') ? `${muet}\u00a0jour${muet > 1 ? 's' : ''}` : null
   const relance = jours && `Client sans nouvelle depuis ${jours}`
   const courte = carte && niveau === 'a_regler'
+  // Tour 8 (C8-2) — sur la carte, l'avertissement du dossier réseau, servi au bout de la phrase, prend sa propre ligne.
+  const [, sansDossier, dossier] = (carte && /^(.+), (dossier réseau (?:à renseigner|non approuvé))$/.exec(phrase ?? '')) || [null, phrase]
   // Tour 7 (C6-2) — chantier planifié servi SANS date de pose (`date_pose` nul) : dit en seconde ligne quand la
   // phrase parle d'autre chose, tant que le serveur ne liste pas lui-même les autres manques.
   const sansDatePose = canonicalStatus(inst.statut) === 'planifie' && inst.date_pose === null
@@ -474,7 +476,8 @@ export function EtatCarte({ inst, sansDate, carte = false }) {
   const reserves = n > 0 && !/réserves? ouverte/i.test(etat?.libelle ?? '') && `${n}\u00a0réserve${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''}`
   return (<>
     {phrase && <LigneEtat niveau={niveau} entiere={autres.length ? [phrase, ...autres].join(' ; ') : carte ? phrase : undefined} autres={autres}
-      phrase={datesEntieres(carte ? phraseDeCarte(phrase, inst) : phrase, inst)} />}
+      phrase={datesEntieres(carte ? phraseDeCarte(sansDossier, inst) : phrase, inst)} />}
+    {dossier && <LigneEtat niveau="a_surveiller" phrase={`D${dossier.slice(1)}`} />}
     {sansDatePose && <LigneEtat niveau="a_surveiller" phrase="Date de pose à fixer" />}
     {reserves && <LigneEtat niveau="a_surveiller" phrase={reserves} />}
     {relance && <LigneEtat niveau="a_surveiller" phrase={courte ? `Sans nouvelle, ${jours}` : relance} entiere={courte ? relance : undefined} />}
@@ -505,17 +508,23 @@ export const sansEquipe = (inst) => (poseFaite(inst) ? 'Équipe non renseignée'
 
 // « type · puissance » servis ; rien de servi ⇒ omis. Tour 6 (C5-8) — les mots du type sont ceux de la
 // fiche (même libellé servi), jamais abrégés ici.
-export function TypePuissance({ inst }) {
+const puissanceDe = (inst) => {
   const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
-  const type = inst.type_libelle ?? inst.type_installation_display
   // ACHT1400 écart 3 — le nombre et « kWc » ne se séparent jamais à la coupure de ligne.
-  const puissance = kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
+  return kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
+}
+const typeDe = (inst) => inst.type_libelle ?? inst.type_installation_display
+// Tour 8 (C7-2) — « Industriel / Commercial » remplit seul la largeur d'une carte (153 px) : la puissance
+// passe alors à côté de la ville. Rien n'est coupé, rien ne prend une ligne de plus.
+const typeSeul = (inst) => (typeDe(inst) ?? '').length > 20
+
+export function TypePuissance({ inst, carte = false }) {
+  const type = typeDe(inst)
+  const puissance = carte && typeSeul(inst) ? null : puissanceDe(inst)
   if (!type && !puissance) return null
   return (
-    <span className="cte-type" title={[type, puissance].filter(Boolean).join(' · ')}>
-      {type && <span className="cte-type-mot">{type}</span>}
-      {type && puissance && <span className="cte-type-point">{' · '}</span>}
-      {puissance && <span className="cte-puissance">{puissance}</span>}
+    <span className="cte-type">
+      {type}{type && puissance ? ' · ' : null}{puissance && <span className="cte-puissance">{puissance}</span>}
     </span>
   )
 }
@@ -524,8 +533,11 @@ function CarteEtape({ inst }) {
   return (
     <span className="cte-carte">
       <span className="cte-nom">{inst.client_nom || 'Client à renseigner'}</span>
-      <span className="cte-ville">{inst.ville || inst.site_ville || 'Ville à renseigner'}</span>
-      <TypePuissance inst={inst} />
+      <span className="cte-ville">
+        {inst.ville || inst.site_ville || 'Ville à renseigner'}
+        {typeSeul(inst) && puissanceDe(inst) && <>{' · '}<span className="cte-puissance">{puissanceDe(inst)}</span></>}
+      </span>
+      <TypePuissance inst={inst} carte />
       <span className="sr-only">{inst.reference}</span>
       <EtatCarte inst={inst} carte />
       <span className="cte-pied">
@@ -604,7 +616,7 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   const filtre = filtreImpose ?? filtreLocal
   const setFiltre = onFiltre ?? setFiltreLocal
   const colonnes = useMemo(() => {
-    const prets = new Set((synthese?.prets_a_poser?.chantiers ?? []).map((c) => c.installation_id))
+    const prets = idsPretsAPoser(synthese) ?? new Set()
     const garde = FILTRES.find((f) => f.cle === filtre)?.garde ?? (() => true)
     const par = Object.fromEntries(INSTALLATION_STATUSES.map((s) => [s, []]))
     for (const it of items ?? []) {
@@ -612,6 +624,8 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
     }
     return par
   }, [items, synthese, filtre])
+  // « Prêts à poser » : le même ensemble servi que l'accueil et que le filtre ; les autres, le compte servi.
+  const comptes = { ...synthese?.filtres, prets_a_poser: idsPretsAPoser(synthese)?.size ?? synthese?.filtres?.prets_a_poser }
   const enCours = synthese?.en_cours
   const actif = filtre !== 'tous' || restreint
   const affiches = INSTALLATION_STATUSES.filter((s) => s !== 'cloture').reduce((n, s) => n + colonnes[s].length, 0)
@@ -633,8 +647,8 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
           {FILTRES.map(({ cle, libelle, forme }) => (
             <button key={cle} type="button" className="cte-pilule" aria-pressed={presse(cle)} onClick={() => choisir(cle)}>
               <Forme niveau={forme} taille={11} />{libelle}
-              {Number.isInteger(synthese?.filtres?.[cle]) && (
-                <span className={`cte-pilule-n cte-pilule-n--${forme ?? 'tous'}`}>{synthese.filtres[cle]}</span>
+              {Number.isInteger(comptes[cle]) && (
+                <span className={`cte-pilule-n cte-pilule-n--${forme ?? 'tous'}`}>{comptes[cle]}</span>
               )}
             </button>
           ))}

@@ -1,8 +1,10 @@
 """« Aucun montant visible sans le droit » — la règle partagée, sans base.
 
-G3 (détecteur unique, deux modes), N° 40 (document du client : jamais la
-mention interne, un mot d'argent sans nombre ne retire rien), N° 11 / G1
-(un texte masqué ne se réécrit sur aucun chemin : sérialiseur, vue, synchro)."""
+Règle définitive (fondateur, 24/12/2026) : seuls les PRIX sont masqués. Le
+Technicien lit tous les textes ; seule l'expression du montant devient la
+mention ; l'auteur lit le sien en clair. Écriture : le champ dont la valeur
+en base porte un montant est ignoré, jamais refusé. Document du client
+(gelé n° 40) : jamais la mention interne, seul le groupe du montant part."""
 from types import SimpleNamespace
 from unittest import mock
 
@@ -17,8 +19,21 @@ def _compte(*codes, **champs):
                            role=SimpleNamespace(permissions=list(codes)), **champs)
 
 
-TECH = _compte('installation_voir', 'intervention_gerer')
-BUREAU = _compte('ventes_voir', 'prix_vente_voir')
+TECH = _compte('installation_voir', 'intervention_gerer', pk=7)
+BUREAU = _compte('ventes_voir', 'prix_vente_voir', pk=2)
+
+
+class _Meta:
+    label_lower = 'essai.reserve'
+
+
+def _objet(**champs):
+    return SimpleNamespace(_meta=_Meta, **champs)
+
+
+def _auteur(qui):
+    """Déclare ``qui`` (id de compte ou None) dernier auteur des champs de l'objet d'essai."""
+    return mock.patch.dict(T._AUTEURS, {'essai.reserve': lambda objet, champ: qui})
 
 
 class DetecteurTests(SimpleTestCase):
@@ -74,19 +89,50 @@ class LectureEtDocumentTests(SimpleTestCase):
                 'Prix du câble à revoir, rangée 3 panneau 12',
                 'Goulotte à refixer')
 
-    def test_lecture_seule_l_expression_part(self):
+    #: Lus MOT POUR MOT par le Technicien : aucun prix dedans.
+    SANS_PRIX = ('Code portail 4582, sonner à 9 h', 'Ouvert de 8 h 30 à 12 h, fermé le vendredi',
+                 'Appeler Karim au 06 61 23 45 67 avant de monter', 'Compteur total : 45872',
+                 'Goulotte à refixer', 'Prix du câble à revoir, rangée 3 panneau 12')
+
+    def test_lecture_seule_l_expression_du_montant_part(self):
         self.assertEqual(T.sans_montant(self.RESERVES[0], TECH),
                          f'Carrelage fendu, retenue de {T.MENTION}')
         self.assertEqual(T.sans_montant(self.RESERVES[0], BUREAU), self.RESERVES[0])
+        for texte in self.SANS_PRIX:
+            self.assertEqual(T.sans_montant(texte, TECH), texte)
+        for vide in ('', None):
+            self.assertEqual(T.sans_montant(vide, TECH), vide)
+
+    def test_l_auteur_lit_son_texte_auteur_inconnu_non(self):
+        objet = _objet(description=self.RESERVES[0])
+        with _auteur(TECH.pk):
+            self.assertEqual(T.sans_montant(objet.description, TECH, objet, 'description'), self.RESERVES[0])
+            self.assertFalse(T.reserve(objet, 'description', TECH))
+        for qui in (None, 99):
+            with _auteur(qui):
+                self.assertEqual(T.sans_montant(objet.description, TECH, objet, 'description'),
+                                 f'Carrelage fendu, retenue de {T.MENTION}')
+                self.assertTrue(T.reserve(objet, 'description', TECH))
+                self.assertFalse(T.reserve(objet, 'description', BUREAU))
+        # Sans déclaration pour ce modèle : auteur inconnu. Sans montant : jamais réservé.
+        self.assertTrue(T.reserve(objet, 'description', TECH))
+        self.assertFalse(T.reserve(_objet(description='Goulotte à refixer'), 'description', TECH))
 
     def test_document_du_client_jamais_la_mention_interne(self):
-        """N° 40 — trois réserves, document demandé par un Technicien."""
-        imprime = [T.pour_document(r, TECH) for r in self.RESERVES]
-        self.assertNotIn(T.MENTION, ' '.join(imprime))
-        self.assertEqual(imprime[0], M.MENTION_ACTE['fr'])
-        self.assertEqual(imprime[1:], list(self.RESERVES[1:]))
-        self.assertEqual([T.pour_document(r, BUREAU) for r in self.RESERVES],
-                         list(self.RESERVES))
+        """N° 40 — un document remis au client ne porte ni la mention interne
+        ni un montant écrit, QUEL QUE SOIT le profil qui l'imprime (Directeur
+        compris, page publique comprise) ; le défaut reste.
+        CHOIX : ce test affirmait l'inverse pour le bureau (texte entier)."""
+        for qui in (TECH, BUREAU, None):
+            imprime = [T.pour_document(r, qui) for r in self.RESERVES]
+            self.assertNotIn(T.MENTION, ' '.join(imprime))
+            self.assertEqual(M.portees(' '.join(imprime)), [])
+            self.assertEqual(imprime[1:], list(self.RESERVES[1:]))
+        acces = T.pour_document('Accès par le portail, 200 DH au gardien', BUREAU)
+        self.assertIn('Accès par le portail', acces)
+        self.assertNotIn('200', acces)
+        self.assertEqual(T.pour_document(f'Onduleur à refixer, retenue de {T.MENTION}', TECH), 'Onduleur à refixer')
+        self.assertEqual(T.pour_document('Code portail 4582, sonner à 9 h', TECH), 'Code portail 4582, sonner à 9 h')
 
     def test_client_du_portail_et_lecture_publique_lisent_tout(self):
         self.assertFalse(T.masque(_compte(portee='client')))
@@ -95,52 +141,141 @@ class LectureEtDocumentTests(SimpleTestCase):
 
 class PointDePassageTests(SimpleTestCase):
     def test_toute_chaine_imbriquee_est_servie_sans_montant(self):
-        """Le détail du chantier fuyait par un champ imbriqué : plus de liste
-        de champs, toute chaîne de la réponse passe par la règle."""
+        """Pas de liste de champs : toute chaîne de la réponse passe par la
+        règle ; consignes, horaires et champs structurés ressortent identiques."""
         donnees = {'id': 90, 'reference': 'CH-2026-0042', 'date': '2027-01-15',
-                   'telephone': '0661234567', 'montant_ttc': '81000.00',
-                   'champ_de_demain': 'Retenue de 900 DH',
+                   'telephone': '0661234567', 'montant_ttc': '81000.00', 'statut': 'planifie',
+                   'acces_instructions': 'Code portail 4582, sonner à 9 h',
+                   'horaires_acces': '8 h 30 - 12 h', 'champ_de_demain': 'Retenue de 900 DH',
                    'interventions': [{'resume': {'texte': 'reste 4 500 à encaisser'}}],
-                   'n': 3, 'vide': None}
+                   'deja_juge': T.TexteLu('Ma note : retenue de 900 DH'), 'n': 3, 'vide': None}
         import copy
-        lu = T._lecture(copy.deepcopy(donnees), TECH)
+        lu = T.lecture(copy.deepcopy(donnees), TECH)
         self.assertEqual(lu['champ_de_demain'], f'Retenue de {T.MENTION}')
         self.assertEqual(lu['interventions'][0]['resume']['texte'], f'reste {T.MENTION} à encaisser')
-        for cle in ('id', 'reference', 'date', 'telephone', 'montant_ttc', 'n', 'vide'):
+        for cle in ('id', 'reference', 'date', 'telephone', 'montant_ttc', 'statut',
+                    'acces_instructions', 'horaires_acces', 'deja_juge', 'n', 'vide'):
             self.assertEqual(lu[cle], donnees[cle], cle)
+        self.assertEqual(T.lecture(copy.deepcopy(donnees), BUREAU), donnees)
 
 
 class EcritureTests(SimpleTestCase):
-    def test_synchro_hors_ligne_le_champ_masque_est_ignore(self):
-        """N° 11 — pas de refus qui bloquerait la file : le champ part, le
-        reste de l'élément est gardé."""
-        corps = {'ligne': 4, 'quantite_utilisee': '3',
-                 'justification': f'Casse, facturé {T.MENTION}'}
-        garde, ignores = T.sans_reecriture(corps, TECH)
-        self.assertEqual(ignores, ['justification'])
-        self.assertEqual(garde, {'ligne': 4, 'quantite_utilisee': '3'})
-        self.assertEqual(T.sans_reecriture(corps, BUREAU), (corps, []))
+    def test_ecrire_le_champ_reserve_est_ignore_jamais_refuse(self):
+        """Route directe ET synchro hors ligne : même décision, prise sur la
+        valeur EN BASE et l'auteur, jamais sur le contenu reçu."""
+        objet = _objet(justification='Casse au déchargement, facturé 300 DH', statut='ouverte')
+        requete = SimpleNamespace()
+        for envoi in ('Autre texte', '', f'Casse au déchargement, facturé {T.MENTION}',
+                      'Casse au déchargement, facturé'):
+            with self.subTest(envoi=envoi), mock.patch('core.audit_registry.record') as trace:
+                self.assertFalse(T.ecrire(objet, 'justification', envoi, TECH, requete))
+                trace.assert_called_once()
+        self.assertEqual(T.ignores(requete), [{'champ': 'justification', 'motif': 'montant_reserve_au_bureau'}])
+        # Inchangé : rien à ignorer. Le bureau écrit. L'auteur écrit.
+        self.assertTrue(T.ecrire(objet, 'justification', objet.justification, TECH))
+        self.assertTrue(T.ecrire(objet, 'justification', 'Autre texte', BUREAU))
+        with _auteur(TECH.pk):
+            self.assertTrue(T.ecrire(objet, 'justification', 'Je corrige : 350 DH', TECH))
+        # Un champ SANS montant s'écrit normalement, même par un non-auteur (R4).
+        for stocke in ('', 'Compteur total : 45872', 'Pression réglée : 3', 'Code portail 4582'):
+            self.assertTrue(T.ecrire(_objet(justification=stocke), 'justification', 'Nouveau texte', TECH), stocke)
+        # Les anciens refus n'existent plus : aucun 409 pour ce cas.
+        self.assertIsNone(T.refuser_ecriture('a 900 DH', 'b', TECH))
+        self.assertIsNone(T.refuser_reecriture({'note': T.MENTION}, TECH))
+        self.assertEqual(T.sans_reecriture({'note': 'x'}, TECH), ({'note': 'x'}, []))
 
-    def test_tout_serialiseur_masque_refuse_la_reecriture(self):
-        """G1 — propriété du point de passage : chaque sérialiseur qui masque
-        en lecture passe d'abord par la garde d'écriture du mixin."""
-        from core.conflit_etat import ConflitEtat
-
+    def test_tout_serialiseur_a_textes_passe_par_le_mixin(self):
+        """Propriété du point de passage : aucun sérialiseur qui porte le
+        mixin ne redéfinit sa lecture ni son écriture en le contournant."""
         def tous(cls):
             for fils in cls.__subclasses__():
                 yield fils
                 yield from tous(fils)
         from importlib import import_module
-        for module in ('apps.installations.serializers',
-                       'apps.installations.serializers_commissioning'):
+        for module in ('apps.installations.serializers', 'apps.installations.serializers_commissioning',
+                       'apps.sav.serializers', 'apps.sav.serializers_maintenance', 'apps.records.serializers'):
             import_module(module)
-        masques = list(tous(T.SansMontantMixin))
+        masques = [c for c in tous(T.SansMontantMixin) if c.__module__.startswith('apps.')]
         self.assertGreaterEqual(len(masques), 12)
+
+        class Atteint(Exception):
+            pass
+
+        def atteint(*a, **k):
+            raise Atteint
+        redefinis = 0
         for cls in masques:
-            self.assertIs(cls.to_internal_value, T.SansMontantMixin.to_internal_value, cls)
-            faux = SimpleNamespace(context={'request': SimpleNamespace(user=TECH)})
-            with self.assertRaises(ConflitEtat, msg=cls):
-                cls.to_internal_value(faux, {'description': f'Fendu {T.MENTION}'})
+            for methode in ('to_internal_value', 'to_representation'):
+                porteur = next(c for c in cls.__mro__ if methode in c.__dict__)
+                if porteur is T.SansMontantMixin:
+                    continue
+                # Une redéfinition : on l'EXÉCUTE, elle doit atteindre le mixin.
+                redefinis += 1
+                with mock.patch.object(T.SansMontantMixin, methode, atteint):
+                    with self.assertRaises(Atteint, msg=f'{cls.__name__}.{methode}'):
+                        getattr(cls(context={}), methode)(mock.MagicMock())
+        self.assertGreaterEqual(redefinis, 1)
+
+    #: Écritures de TRANSITION, pas des retouches d'un texte servi : le champ
+    #: est posé (ou vidé) par le changement d'état lui-même, qui se refuse
+    #: quand l'état est déjà atteint. Une action ajoutée ici se justifie.
+    TRANSITIONS = {
+        ('InstallationViewSet', 'annuler'), ('InstallationViewSet', 'reactiver'),
+        ('InstallationViewSet', 'signer_client'), ('RetirerReserveView', 'post'),
+        ('EquipementViewSet', 'mettre_au_rebut'), ('EquipementViewSet', 'reactiver_rebut'),
+        ('TicketViewSet', '_annuler_ticket'), ('TicketViewSet', 'reactiver'), ('TicketViewSet', 'fusionner'),
+    }
+    PASSAGES = {'texte_garde', 'garder', 'ecrire', 'description_ecrite', 'ecrire_note', 'ecrire_valeurs',
+                'get_serializer', 'is_valid'}
+
+    def test_toute_action_qui_reecrit_un_texte_passe_par_la_regle(self):
+        """GARDE, par introspection du code compilé (aucun source lu) : une
+        action de vue des chantiers ou du SAV qui pose un champ de texte libre
+        d'un modèle appelle LA règle d'écriture (``garder`` / ``ecrire``) ou
+        un sérialiseur. Sinon un texte masqué renvoyé écraserait l'original."""
+        import dis
+        from django.apps import apps
+        from django.db import models
+        from django.urls import get_resolver
+
+        def vues(motifs):
+            for motif in motifs:
+                if hasattr(motif, 'url_patterns'):
+                    yield from vues(motif.url_patterns)
+                elif getattr(motif.callback, 'cls', None) is not None:
+                    yield motif.callback.cls
+        toutes = set(vues(get_resolver().url_patterns))
+        hors_regle, vues_lues = [], 0
+        for app in ('installations', 'sav'):
+            textes = {f.name for m in apps.get_app_config(app).get_models() for f in m._meta.concrete_fields
+                      if isinstance(f, models.TextField)
+                      or (isinstance(f, models.CharField) and not f.choices and (f.max_length or 0) >= 200)}
+            for vue in (v for v in toutes if v.__module__.startswith(f'apps.{app}.')):
+                vues_lues += 1
+                for nom, fonction in vars(vue).items():
+                    code = getattr(fonction, '__code__', None)
+                    if code is None or (vue.__name__, nom) in self.TRANSITIONS:
+                        continue
+                    poses = {i.argval for i in dis.get_instructions(code)
+                             if i.opname == 'STORE_ATTR' and i.argval in textes}
+                    if poses and not set(code.co_names) & self.PASSAGES:
+                        hors_regle.append(f'{vue.__name__}.{nom} : {sorted(poses)}')
+        self.assertGreaterEqual(vues_lues, 20)
+        self.assertEqual(hors_regle, [])
+
+    def test_une_action_par_la_regle_garde_l_original(self):
+        """Ce que la garde protège, exécuté : la mention renvoyée, un texte
+        vidé ou réécrit ne remplacent jamais la valeur en base ; le bureau
+        lui-même n'enregistre jamais la mention."""
+        ligne = _objet(justification='Câble abîmé, refacturé 900 DH')
+        for envoi in (f'Câble abîmé, refacturé {T.MENTION}', '', 'Autre'):
+            with self.subTest(envoi=envoi), mock.patch('core.audit_registry.record'):
+                self.assertEqual(T.garder(ligne, 'justification', envoi, TECH), ligne.justification)
+        with mock.patch('core.audit_registry.record'):
+            self.assertEqual(T.garder(ligne, 'justification', f'x {T.MENTION}', BUREAU), ligne.justification)
+        self.assertEqual(T.garder(ligne, 'justification', 'Refacturé 950 DH', BUREAU), 'Refacturé 950 DH')
+        sans = _objet(justification='Chute de 2 m')
+        self.assertEqual(T.garder(sans, 'justification', 'Chute de 3 m', TECH), 'Chute de 3 m')
 
     def test_toute_vue_du_chantier_porte_le_point_de_passage(self):
         """Lecture ET écriture : chaque vue interne de l'app des chantiers
@@ -207,57 +342,91 @@ class EcritureTests(SimpleTestCase):
         self.assertEqual(sorted(sans_garde), [])
 
 
-class ChampServiMasqueTests(SimpleTestCase):
-    """Critique tour 7, G3 — un champ servi masqué ne s'écrit pas du tout :
-    on juge l'ORIGINAL en base, jamais le contenu envoyé."""
+class SerialiseurTests(SimpleTestCase):
+    """Le sérialiseur : seule l'expression du montant est masquée en lecture
+    (auteur excepté) ; le champ réservé est IGNORÉ à l'écriture — le reste de
+    la requête est enregistré."""
     ORIGINAL = 'Onduleur à refixer, retenue de 900 DH'
-    RETOUCHES = ('Onduleur à refixer, retenue de [montant réservé au bureau]',   # intacte
-                 'Onduleur à refixer, retenue de',                                # mention effacée
-                 'Onduleur à refixer, retenue de montant réservé au bureau',      # crochets retirés
-                 'Onduleur à refixer, retenue de [Montant réservé au bureau]',    # majuscule
-                 'Onduleur à refixer,  retenue de [montant réservé  au bureau]',  # double espace
-                 '', 'Tout autre texte')
+    MASQUE = 'Onduleur à refixer, retenue de [montant réservé au bureau]'
 
-    def test_aucune_retouche_n_ecrase_l_original(self):
-        from core.conflit_etat import ConflitEtat
-        for envoi in self.RETOUCHES:
-            with self.subTest(envoi=envoi):
-                with self.assertRaises(ConflitEtat) as refus:
-                    T.refuser_ecriture(self.ORIGINAL, envoi, TECH)
-                self.assertEqual(refus.exception.detail['code'], 'montant_reserve_au_bureau')
-        self.assertTrue(T.servi_masque(self.ORIGINAL, TECH))
-
-    def test_qui_voit_les_montants_ou_un_original_sans_montant_ecrit(self):
-        T.refuser_ecriture(self.ORIGINAL, 'Autre texte', BUREAU)
-        T.refuser_ecriture('Goulotte à refixer', 'Goulotte refixée', TECH)
-        T.refuser_ecriture(None, 'Premier texte', TECH)
-        T.refuser_ecriture(self.ORIGINAL, self.ORIGINAL, TECH)
-        self.assertFalse(T.servi_masque(self.ORIGINAL, BUREAU))
-        self.assertFalse(T.servi_masque('Prix du câble à revoir, rangée 3', TECH))
-
-    def test_le_serialiseur_refuse_sur_la_valeur_en_base(self):
+    def _serialiseur(self):
         from rest_framework import serializers
-        from core.conflit_etat import ConflitEtat
 
         class _Reserve(T.SansMontantMixin, serializers.Serializer):
-            description = serializers.CharField(allow_blank=True)
+            description = serializers.CharField(allow_blank=True, required=False)
             statut = serializers.CharField(required=False)
+        return _Reserve
 
-        objet = SimpleNamespace(_meta=object(), description=self.ORIGINAL, statut='ouverte')
-        for user, refuse in ((TECH, True), (BUREAU, False)):
-            for envoi in self.RETOUCHES[1:]:
-                with self.subTest(envoi=envoi, refuse=refuse):
-                    s = _Reserve(objet, data={'description': envoi}, partial=True,
-                                 context={'request': SimpleNamespace(user=user)})
-                    if refuse:
-                        with self.assertRaises(ConflitEtat):
-                            s.is_valid()
-                    else:
-                        self.assertTrue(s.is_valid(), s.errors)
-        # Un AUTRE champ du même objet reste modifiable par le profil masqué.
-        s = _Reserve(objet, data={'statut': 'levee'}, partial=True,
-                     context={'request': SimpleNamespace(user=TECH)})
+    def test_lecture_par_profil(self):
+        objet = _objet(description=self.ORIGINAL, statut='ouverte')
+        cls = self._serialiseur()
+
+        def lu(user, cible=objet):
+            return cls(cible, context={'request': SimpleNamespace(user=user)}).data
+        self.assertEqual(lu(TECH), {'description': self.MASQUE, 'statut': 'ouverte'})
+        self.assertEqual(lu(BUREAU)['description'], self.ORIGINAL)
+        with _auteur(TECH.pk):
+            self.assertEqual(lu(TECH)['description'], self.ORIGINAL)
+        consigne = _objet(description='Code portail 4582, sonner à 9 h', statut='ouverte')
+        self.assertEqual(lu(TECH, consigne)['description'], consigne.description)
+
+    def test_champ_obligatoire_reserve_renvoye_vide_ne_fait_pas_echouer(self):
+        """PUT comme PATCH : l'écran renvoie tout le formulaire, le champ
+        obligatoire réservé vide ou masqué. Validé sur sa valeur en base,
+        ignoré, le reste enregistré — jamais un 400."""
+        from rest_framework import serializers
+
+        class _Ticket(T.SansMontantMixin, serializers.Serializer):
+            description = serializers.CharField()          # obligatoire, non vide
+            priorite = serializers.CharField()
+        objet = _objet(description=self.ORIGINAL, priorite='normale')
+        for partiel in (True, False):
+            for envoi in ('', self.MASQUE, 'Nouveau texte', None):
+                with self.subTest(partiel=partiel, envoi=envoi), mock.patch('core.audit_registry.record'):
+                    requete = SimpleNamespace(user=TECH)
+                    s = _Ticket(objet, data={'description': envoi, 'priorite': 'haute'},
+                                partial=partiel, context={'request': requete})
+                    self.assertTrue(s.is_valid(), s.errors)
+                    self.assertEqual(dict(s.validated_data), {'priorite': 'haute'})
+                    self.assertEqual(T.ignores(requete),
+                                     [{'champ': 'description', 'motif': 'montant_reserve_au_bureau'}])
+        # Un champ en LECTURE SEULE renvoyé n'est pas « ignoré » : il n'était pas écrit.
+
+        class _Lu(T.SansMontantMixin, serializers.Serializer):
+            description = serializers.CharField(read_only=True)
+            priorite = serializers.CharField()
+        requete = SimpleNamespace(user=TECH)
+        s = _Lu(objet, data={'description': self.MASQUE, 'priorite': 'haute'}, context={'request': requete})
         self.assertTrue(s.is_valid(), s.errors)
+        self.assertEqual(T.ignores(requete), [])
+        # Sans montant en base, la validation habituelle joue : vide refusé.
+        libre = _objet(description='Onduleur à refixer', priorite='normale')
+        s = _Ticket(libre, data={'description': ''}, partial=True, context={'request': SimpleNamespace(user=TECH)})
+        self.assertFalse(s.is_valid())
+
+    def test_ecriture_le_champ_reserve_part_le_reste_est_garde(self):
+        objet = _objet(description=self.ORIGINAL, statut='ouverte')
+        cls = self._serialiseur()
+        # L'écran renvoie le texte masqué inchangé, ou retouché, ou vidé : même issue.
+        for envoi in (self.MASQUE, '', 'Tout autre texte', 'Onduleur à refixer, retenue de'):
+            with self.subTest(envoi=envoi), mock.patch('core.audit_registry.record'):
+                requete = SimpleNamespace(user=TECH)
+                s = cls(objet, data={'description': envoi, 'statut': 'levee'}, partial=True,
+                        context={'request': requete})
+                self.assertTrue(s.is_valid(), s.errors)
+                self.assertEqual(dict(s.validated_data), {'statut': 'levee'})
+                self.assertEqual(T.ignores(requete),
+                                 [{'champ': 'description', 'motif': 'montant_reserve_au_bureau'}])
+        # Le bureau écrit ; l'auteur écrit ; un champ sans montant s'écrit ; une création aussi.
+        cas = ((BUREAU, objet, None), (TECH, objet, TECH.pk),
+               (TECH, _objet(description='Compteur total : 45872', statut='ouverte'), None),
+               (TECH, None, None))
+        for user, cible, qui in cas:
+            with _auteur(qui):
+                s = cls(cible, data={'description': 'Nouveau'}, partial=True,
+                        context={'request': SimpleNamespace(user=user)})
+                self.assertTrue(s.is_valid(), s.errors)
+                self.assertEqual(s.validated_data['description'], 'Nouveau')
 
 
 class ReserveSurDocumentTests(SimpleTestCase):
@@ -272,7 +441,8 @@ class ReserveSurDocumentTests(SimpleTestCase):
         for rang, (texte, attendu) in enumerate(cas, start=1):
             with self.subTest(texte=texte):
                 self.assertEqual(T.reserve_pour_document(texte, 2 if rang == 2 else rang, TECH), attendu)
-                self.assertEqual(T.reserve_pour_document(texte, rang, BUREAU), texte)
+                # CHOIX : le bureau imprime la même version que tout le monde.
+                self.assertEqual(T.reserve_pour_document(texte, 2 if rang == 2 else rang, BUREAU), attendu)
                 self.assertNotIn(T.MENTION, T.reserve_pour_document(texte, rang, TECH))
         self.assertEqual(T.reserve_pour_document('', 1, TECH), '')
 
@@ -417,6 +587,20 @@ class PassageSansAuthentifierTests(SimpleTestCase):
             reponse = self._vue(T.LectureSansMontantMixin, compte=TECH)(requete)
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse.data['horaires'], '')
+
+    def test_la_reponse_d_une_ecriture_dit_les_champs_ignores(self):
+        from rest_framework.response import Response
+        from rest_framework.views import APIView
+
+        class Vue(T.EcritureSansMentionMixin, APIView):
+            pass
+        brute = SimpleNamespace()
+        T.noter_ignore('instructions', request=brute)
+        requete = SimpleNamespace(_user=TECH, _request=brute, accepted_renderer=None)
+        with mock.patch.object(APIView, 'finalize_response', lambda self, rq, rp, *a, **k: rp):
+            donnees = Vue().finalize_response(requete, Response({'id': 4})).data
+        self.assertEqual(donnees['champs_ignores'],
+                         [{'champ': 'instructions', 'motif': 'montant_reserve_au_bureau'}])
 
     def test_aucun_mixin_de_vue_ne_lit_request_user_hors_de_initial(self):
         import ast

@@ -507,6 +507,24 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
             garde = K.personnaliser(stocke, {'reserves': [ligne] + ecrites}, lecture=K.Lecture(object()))
         self.assertEqual(garde['reserves'], ecrites)
 
+    def test_ligne_a_montant_d_une_reserve_ouverte_jamais_prise_pour_ecrite(self):
+        """Critique finale lot 3 (B1) — un acte enregistré avec la ligne BRUTE
+        d'une réserve ouverte, ou avec sa ligne sans montant, ne la garde pas
+        comme « écrite à la main », même à côté d'une réserve au même défaut."""
+        brute = 'Goulotte fendue, retenue de 4 500 DH (signalée le 22/12/2026)'
+        nue = 'Goulotte fendue (signalée le 22/12/2026)'
+        ecrite = 'Coffret (côté nord)'
+        self.assertEqual(F.reserve_sans_montant(brute, 1), nue)
+        for lignes, chantier, attendu in (
+                ([brute, ecrite], [brute], [ecrite]),
+                ([nue, ecrite], [brute], [ecrite]),
+                ([nue, brute], [brute, nue], []),
+                ([nue, nue, nue], [brute, nue], [nue]),
+                # Réserve levée depuis : la ligne sans montant reste écrite.
+                ([nue], [], [nue])):
+            with self.subTest(lignes=lignes, chantier=chantier):
+                self.assertEqual(F.lignes_ecrites(lignes, chantier), attendu)
+
     def test_date_de_pose_relue_sur_la_seule_phrase_du_systeme(self):
         """Critique tour 4 — l'acte de livraison relit une phrase de pose
         datée, pas une phrase libre."""

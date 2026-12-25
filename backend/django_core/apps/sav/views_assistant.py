@@ -17,7 +17,7 @@ from authentication.permissions import HasPermissionOrLegacy
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL, MOTIF_SANS_NUL
 from core.conflit_etat import ConflitEtat
 from core.parseurs import PARSEURS_JSON
-from core.texte_libre import lecture, sans_montant
+from core.texte_libre import TexteLu, lecture, sans_montant
 
 from . import machine_etats, selectors_assistant as lectures, services as sav_services
 from .models import Ticket
@@ -159,8 +159,9 @@ def ticket_fiche(request, pk):
     ticket = lectures.ticket_pour_fiche(request.user, pk)
     if ticket is None:
         raise NotFound('Ticket introuvable.')
-    # Masqué AVANT la coupe : un montant tronqué ne doit pas passer.
-    description = sans_montant(ticket.description or '', request.user)
+    # Masqué AVANT la coupe ; jugé ici, le passage ne le remasque pas.
+    description = sans_montant(
+        ticket.description or '', request.user, ticket, 'description')
     return Response(lecture({
         'id': ticket.pk,
         'reference': ticket.reference,
@@ -171,7 +172,7 @@ def ticket_fiche(request, pk):
         'client': lectures.bloc_client(ticket),
         'installation': lectures.bloc_installation(ticket),
         'equipement': lectures.bloc_equipement(ticket),
-        'description': description[:lectures.DESCRIPTION_MAX],
+        'description': TexteLu(description[:lectures.DESCRIPTION_MAX]),
         'sla': lectures.bloc_sla(ticket),
         'technicien': lectures.nom_du_technicien(ticket),
         'activites': lectures.dernieres_activites(ticket, request.user),

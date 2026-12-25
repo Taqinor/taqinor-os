@@ -3,7 +3,9 @@
 // elle était enfouie sous le plan incliné) et elle PORTE et REÇOIT les ombres du soleil affiché (LANGAGE.md § 4 :
 // « sur la carte, chaque objet porte l'ombre du soleil affiché »). Site public : la boîte d'avant, inchangée.
 import * as THREE from 'three';
-import { OBSTACLE_BOX_H_M } from './constants';
+import type { Obstacle } from '../../lib/obstacles';
+import { DEG2M, DEG2RAD, OBSTACLE_BOX_H_M } from './constants';
+import { contourDegagement, COUCHE_DEGAGEMENT } from './obstacleDegagement'; // W2
 import { PENTE_HAUTEURS_PLEINES_DEG } from './oeilCamera'; // ACAL2069
 import { CALQUE_COTE_OBSTACLE } from './cotesAretes'; // ACAL2143
 import { ECART_ETIQUETTES_PX, NOM_COTE_BOITE } from './etiquettesEcran'; // Lot 52
@@ -31,6 +33,45 @@ export const NOM_DALLE = 'dalle';
 const JEU_ASSISE_M = 0.05;
 /** ACAL2143 — ce qu'une boîte assise retient pour se reposer à chaque image (demi-emprise, hauteur, assise de son pan). */
 type Assise = { demiX: number; demiY: number; h: number; zRepli: number };
+/** W2 — nom du pointillé 3D du dégagement, enfant de sa boîte ; son jeu au-dessus de la dalle (m). */
+const NOM_TRAIT = 'degagement';
+const JEU_TRAIT_M = 0.03;
+
+/** W2 — le contour du dégagement, en mètres autour du centre de l'obstacle, découpé tous les 25 cm (il épouse un faîtage). */
+function pointilleDegagement(o: Obstacle, h: number): THREE.Line | null {
+  const contour = o.centerLat == null ? null : contourDegagement(o);
+  if (!contour) return null;
+  const kx = DEG2M * Math.max(1e-6, Math.cos(o.centerLat * DEG2RAD));
+  const sommets = contour.map(([lng, lat]) => new THREE.Vector3((lng - o.centerLng) * kx, (lat - o.centerLat) * DEG2M, -h / 2 - JEU_ASSISE_M));
+  const points = sommets.flatMap((a, i) => {
+    const b = sommets[i + 1];
+    if (!b) return [a];
+    const n = Math.max(1, Math.ceil(a.distanceTo(b) / 0.25));
+    return Array.from({ length: n }, (_, k) => a.clone().lerp(b, k / n));
+  });
+  const trait = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineDashedMaterial({ color: 0xff6b6b, dashSize: 0.18, gapSize: 0.14 }));
+  trait.computeLineDistances();
+  trait.name = NOM_TRAIT;
+  trait.visible = false; // montré en vue inclinée seulement (`selonLaVue`) ; en Plan, la couche de la carte le dit
+  return trait;
+}
+
+/** W2 — chaque point du pointillé se pose sur la dalle sous lui ; hors de toute dalle, au pied de la boîte. */
+function poserPointille(dalles: readonly THREE.Mesh[], b: THREE.Object3D, h: number): void {
+  const trait = b.children.find((c) => c.name === NOM_TRAIT) as THREE.Line | undefined;
+  if (!trait) return;
+  const pos = trait.geometry.attributes.position as THREE.BufferAttribute;
+  let change = false;
+  for (let i = 0; i < pos.count; i++) {
+    const dessus = dessusDesDalles(dalles, b.position.x + pos.getX(i), b.position.y + pos.getY(i));
+    const z = Math.fround(Number.isFinite(dessus) ? dessus + JEU_TRAIT_M - b.position.z : -h / 2 - JEU_ASSISE_M);
+    if (pos.getZ(i) !== z) { pos.setZ(i, z); change = true; }
+  }
+  if (!change) return;
+  pos.needsUpdate = true;
+  trait.geometry.computeBoundingSphere();
+  trait.computeLineDistances();
+}
 
 /** La boîte (et ses arêtes) d'un obstacle `{widthM, lengthM, heightM?}`. Hauteur SAISIE, sinon le repli visuel. */
 export function boiteObstacle(o: { widthM: number; lengthM: number; heightM?: number | null }, p: PoseObstacle): THREE.Mesh {
@@ -49,6 +90,8 @@ export function boiteObstacle(o: { widthM: number; lengthM: number; heightM?: nu
   mesh.castShadow = p.ombres;
   mesh.receiveShadow = p.ombres;
   mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: p.teinte, transparent: true, opacity: p.opaciteAretes ?? 0.95 })));
+  const trait = p.ombres ? pointilleDegagement(o as Obstacle, h) : null; // W2
+  if (trait) mesh.add(trait);
   return mesh;
 }
 
@@ -166,7 +209,11 @@ export function poserCotesBoites(boites: Iterable<THREE.Object3D>, m: ArrayLike<
  *  l'ombre des murs. Une cote d'obstacle par vue (`cotesObstaclesSelonVue`). */
 export function selonLaVue(racine: THREE.Object3D | null, boites: Iterable<THREE.Object3D>, penteDeg: number, carte?: CoteCarte): void {
   racine?.traverse((o) => { if (o.name === 'ombre-murs' || o.name === 'ombre-jupe') o.castShadow = penteDeg >= PENTE_HAUTEURS_PLEINES_DEG; });
-  cotesObstaclesSelonVue(boites, penteDeg);
+  const liste = [...boites]; // parcourue deux fois (l'appelant passe un itérateur)
+  cotesObstaclesSelonVue(liste, penteDeg);
+  // W2 — le pointillé 3D suit la visibilité de la couche de la carte (étape, présentation au client).
+  const dit = penteDeg > 0 && carte?.map.getLayoutProperty?.(COUCHE_DEGAGEMENT, 'visibility') !== 'none';
+  for (const b of liste) for (const c of b.children) if (c.name === NOM_TRAIT) c.visible = dit;
   if (carte) coteCarteSelonVue(carte, penteDeg); // ACAL2143
   asseoirSurLesDalles(racine); // ACAL2143
 }
@@ -176,15 +223,23 @@ export function selonLaVue(racine: THREE.Object3D | null, boites: Iterable<THREE
  *  à 88–96 px SOUS l'empreinte en vue rasante (zoom 20, 60–75°). Elle se tait donc pour CHAQUE obstacle qui a une boîte, sprite
  *  ou non (sans sprite : lecture seule, client — aucune cote voulue) ; sans boîte (hors du toit, posé au sol) elle reste.
  *  Filtre posé seulement quand il change. */
-export interface CoteCarte { map: { getLayer?(id: string): unknown; setFilter?(id: string, f: unknown): unknown }; boites: ReadonlyMap<string | number, THREE.Object3D> }
+export interface CoteCarte {
+  map: { getLayer?(id: string): unknown; setFilter?(id: string, f: unknown): unknown; getLayoutProperty?(id: string, nom: string): unknown };
+  boites: ReadonlyMap<string | number, THREE.Object3D>;
+}
 const filtresPoses = new WeakMap<object, string>();
 export function coteCarteSelonVue({ map, boites }: CoteCarte, penteDeg: number): void {
   if (!map.getLayer?.(CALQUE_COTE_OBSTACLE)) return;
   const ids = penteDeg > 0 ? [...boites.keys()] : [];
-  const cle = JSON.stringify(ids);
+  // W2 — le pointillé posé au sol se tait de même là où la boîte porte le sien, à la hauteur du toit.
+  const traits = ids.filter((id) => boites.get(id)!.children.some((c) => c.name === NOM_TRAIT));
+  const couche = !!map.getLayer(COUCHE_DEGAGEMENT); // créée au premier dessin : le filtre la rattrape
+  const cle = JSON.stringify([ids, traits, couche]);
   if (filtresPoses.get(map) === cle) return;
   filtresPoses.set(map, cle);
-  map.setFilter?.(CALQUE_COTE_OBSTACLE, ids.length ? ['!', ['in', ['get', 'id'], ['literal', ids]]] : null);
+  const sauf = (liste: unknown[]) => (liste.length ? ['!', ['in', ['get', 'id'], ['literal', liste]]] : null);
+  map.setFilter?.(CALQUE_COTE_OBSTACLE, sauf(ids));
+  if (couche) map.setFilter?.(COUCHE_DEGAGEMENT, sauf(traits));
 }
 
 const _a = new THREE.Vector3();
@@ -231,5 +286,6 @@ export function asseoirSurLesDalles(racine: THREE.Object3D | null): void {
       .map(([sx, sy]) => dessusDesDalles(dalles, b.position.x + sx * a.demiX, b.position.y + sy * a.demiY))
       .filter(Number.isFinite);
     b.position.z = sous.length ? Math.min(...sous) + a.h / 2 + JEU_ASSISE_M : a.zRepli;
+    poserPointille(dalles, b, a.h); // W2
   }
 }

@@ -68,6 +68,11 @@ vi.mock('../../api/installationsApi', async () => ({
   },
 }))
 
+// RC7-4 — les trois blocs de l'onglet Jalons ont leurs propres lectures et leurs propres tests.
+vi.mock('./ChantierGateTimeline', async () => (await import('../../test/selectNatif')).composantNul)
+vi.mock('./ChantierChecklist', async () => (await import('../../test/selectNatif')).composantNul)
+vi.mock('../../features/installations/offline/OfflineSyncIndicator', async () => (await import('../../test/selectNatif')).composantNul)
+
 vi.mock('../../api/crmApi', async () => (await import('../../test/selectNatif')).crmApiMock)
 
 vi.mock('../../api/savApi', async () => (await import('../../test/selectNatif')).savApiMock)
@@ -87,7 +92,6 @@ vi.mock('../../components/MapView', async (importOriginal) => {
 })
 
 import InstallationsPage from './InstallationsPage'
-import savApi from '../../api/savApi'
 import { documentContrat, registrePermissions } from '../../test/fixtures/contractSamples'
 
 function makeStore(auth = { user: { id: 1 }, role: 'admin' }) {
@@ -189,6 +193,44 @@ describe('InstallationsPage (CHT28)', () => {
 
     await waitFor(() => expect(screen.getByRole('dialog')).toBeVisible())
     expect(screen.getAllByText(/CH-CHT28-021/).length).toBeGreaterThan(0)
+  })
+
+  // RC7-4 — « Ouvrir la fiche du chantier » de la Réception mène à `/chantiers?id=…&onglet=jalons`.
+  it.each([
+    ['?id=61&onglet=jalons', 'Jalons', true],
+    ['?id=61', 'Aperçu', false],
+    ['?id=61&onglet=inconnu', 'Aperçu', false],
+  ])('RC7-4 — %s ouvre la fiche sur l’onglet « %s »', async (recherche, actif, deplie) => {
+    mocks.getInstallations.mockResolvedValue({
+      data: { count: 1, results: [{ id: 61, reference: 'CH-RC74-061', client_nom: 'Client R', statut: 'installe' }] },
+    })
+    renderPage(`/chantiers${recherche}`)
+    const dialogue = await screen.findByRole('dialog')
+    expect(within(dialogue).getByRole('button', { name: deplie ? 'Replier le détail' : 'Ouvrir tout le détail' })).toBeInTheDocument()
+    const onglets = within(dialogue).getAllByRole('tab', { hidden: true })
+    expect(onglets.filter((o) => o.getAttribute('aria-selected') === 'true').map((o) => o.textContent.trim())).toEqual([actif])
+  })
+
+  it('RC7-4 — arrivé sur Jalons, on change d’onglet librement ; fermer puis rouvrir repart sur Aperçu', async () => {
+    mocks.getInstallations.mockResolvedValue({
+      data: { count: 1, results: [{ id: 62, reference: 'CH-RC74-062', client_nom: 'Client S', statut: 'installe' }] },
+    })
+    const sonde = nouvelleSonde()
+    renderPage('/chantiers?id=62&onglet=jalons', undefined, null, sonde)
+    const dialogue = await screen.findByRole('dialog')
+    const onglet = (name) => within(screen.getByRole('dialog')).getByRole('tab', { name, hidden: true })
+    // On ARRIVE sur l'onglet demandé (il a le focus), pas seulement en haut de la fiche.
+    await waitFor(() => expect(onglet(/^Jalons/)).toHaveFocus())
+    fireEvent.mouseDown(onglet('Photos'), { button: 0 })
+    await waitFor(() => expect(onglet('Photos')).toHaveAttribute('aria-selected', 'true'))
+    expect(onglet(/^Jalons/)).toHaveAttribute('aria-selected', 'false')
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Fermer', exact: true }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(sonde.loc.search).toBe('')
+    fireEvent.click(screen.getAllByText('CH-RC74-062')[0])
+    await screen.findByRole('dialog')
+    expect(sonde.loc.search).toBe('?id=62')
+    expect(onglet('Aperçu')).toHaveAttribute('aria-selected', 'true')
   })
 
   it('C3 — ouvrir une fiche met ?id= dans l’URL ; « Précédent » la ferme ; Fermer retire le paramètre', async () => {
@@ -695,6 +737,17 @@ describe('InstallationsPage (CHT28)', () => {
     } finally { entete.remove() }
   })
 
+  it('technicien : tous les chantiers servis s’affichent, même ceux d’un autre responsable ; « Mes chantiers » aussi (tour 8, C7-1)', async () => {
+    const noms = ['Usine Atlas', 'Omar Tazi', 'Riad Fassi', 'Villa Quatre']
+    mocks.getInstallations.mockResolvedValue({ data: { count: 4, results: noms.map((client_nom, i) => (
+      { id: 100 + i, reference: `CH-${i}`, client_nom, statut: 'planifie', technicien_responsable: i ? 99 : 7 })) } })
+    renderPage('/chantiers', { user: { id: 7 }, role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }, { plein: true })
+    for (const n of noms) expect(await screen.findByText(n)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mes chantiers' }))
+    await waitFor(() => expect(mocks.getInstallations).toHaveBeenLastCalledWith(expect.objectContaining({ mine: 'only' })))
+    for (const n of noms) expect(await screen.findByText(n)).toBeInTheDocument()
+  })
+
   it('« Mes chantiers » : l’attente se dit jusqu’à la réponse, jamais « aucun chantier » entre-temps (verdict 1, G4)', async () => {
     const inst = { id: 64, reference: 'CH-L-064', client_nom: 'Villa Attente', statut: 'signe' }
     mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
@@ -839,42 +892,53 @@ describe('InstallationsPage (CHT28)', () => {
   })
 
   it.each([
-    ['avec le droit de lire le parc', ['equipement_voir'], 'Client, ville, référence ou numéro de série'],
-    ['sans ce droit', [], 'Client, ville ou référence'],
-  ])('C4-7 — recherche par numéro de série, %s', async (_, permissions, invite) => {
-    const lire = vi.spyOn(savApi, 'getEquipements').mockResolvedValue({ data: { count: 2, results: [
-      { id: 1, installation: 75, numero_serie: 'DEYE-2304-1182' },
-      { id: 2, installation: 76, numero_serie: 'AUTRE-9', produit_nom: 'Modèle 2304' },
-    ] } })
-    // Tour 5 (C5-1) — `chantiers/?search=` : le n° relevé sur le toit, pas encore au parc.
-    const [parc, autre, toit] = [[75, 'Villa Série'], [76, 'Villa Autre'], [77, 'Usine Toit']].map(([id, client_nom]) => ({ id, reference: `CH-${id}`, client_nom, statut: 'installe' }))
+    ['droit accordé', ['installation_voir'], false], ['numéro ignoré par le serveur', ['installation_voir'], true], ['sans droit du module', ['equipement_voir'], true],
+  ])('C5-1 (tour 8) — recherche par numéro de série au serveur : %s', async (_, permissions, ignoree) => {
+    const [autre, toit] = [[76, 'Villa Autre'], [77, 'Usine Toit']].map(([id, client_nom]) => ({ id, reference: `CH-${id}`, client_nom, statut: 'installe' }))
+    let repondre = null
     mocks.getInstallations.mockImplementation((p) => {
-      const results = p?.search ? (p.search === 'SN-ATLAS-0001' ? [toit] : []) : [parc, autre, toit]
-      return Promise.resolve({ data: { count: results.length, results } })
+      if (!p?.serie) return Promise.resolve({ data: { count: 2, results: [autre, toit] } })
+      if (p.serie === 'PANNE-01') return Promise.reject(new Error('panne'))
+      if (ignoree) return Promise.resolve({ data: { count: 2, results: [autre, toit], serie_ignoree: true } })
+      const results = p.serie === 'SN-ATLAS-0001' ? [toit] : []
+      return new Promise((ok) => { repondre = () => ok({ data: { count: results.length, results } }) })
     })
     mocks.getChantiersSynthese.mockResolvedValue({ data: null })
     const emplacement = document.createElement('div')
     document.body.append(emplacement)
+    const [court, long] = ['Client, ville ou référence', 'Client, ville, référence ou numéro de série']
     try {
       renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Rôle', permissions }, { plein: true, emplacementRecherche: emplacement })
-      await screen.findByText('Villa Série')
+      await screen.findByText('Usine Toit')
       const champ = within(emplacement).getByRole('searchbox')
-      expect(champ).toHaveAttribute('placeholder', invite)
-      fireEvent.change(champ, { target: { value: 'deye-2304' } })
-      await waitFor(() => expect(screen.queryByText('Villa Autre')).toBeNull())
-      if (permissions.length) {
-        expect(screen.queryByText(/ne correspond/)).toBeNull() // le parc répond encore
-        expect(await screen.findByText('Villa Série')).toBeInTheDocument()
-        expect(screen.queryByText('Villa Autre')).toBeNull()
-        lire.mockRejectedValue(new Error('parc en panne'))
-        fireEvent.change(champ, { target: { value: 'SN-ATLAS-0001' } })
-        expect(await screen.findByText('Usine Toit')).toBeInTheDocument()
-        expect(screen.queryByText('Villa Série')).toBeNull()
-      } else {
-        expect(screen.getByText(/ne correspond/)).toBeInTheDocument()
-        expect(lire).not.toHaveBeenCalled()
+      const taper = (value) => fireEvent.change(champ, { target: { value } })
+      expect(champ).toHaveAttribute('placeholder', permissions.includes('installation_voir') ? long : court)
+      taper('SN-ATLAS-0001')
+      if (ignoree) {
+        await waitFor(() => expect(mocks.getInstallations).toHaveBeenCalledWith(expect.objectContaining({ serie: 'SN-ATLAS-0001' })))
+        await waitFor(() => expect(champ).toHaveAttribute('placeholder', court))
+        expect(await screen.findByText(/ne correspond à ces filtres/)).toBeInTheDocument()
+        expect(screen.queryByText(/numéro de série/)).toBeNull()
+        expect(screen.queryByText('Usine Toit')).toBeNull()
+        return
       }
-    } finally { emplacement.remove(); lire.mockRestore() }
+      await waitFor(() => expect(repondre).toBeTruthy())
+      expect(screen.queryByText(/0 chantier pour|ne correspond/)).toBeNull() // le serveur cherche encore
+      expect(screen.getAllByText('Chargement…').length).toBeGreaterThan(0)
+      await act(async () => { repondre() })
+      expect(await screen.findByText('Usine Toit')).toBeInTheDocument()
+      expect(screen.queryByText('Villa Autre')).toBeNull()
+      repondre = null
+      taper('SN-RIEN-9')
+      await waitFor(() => expect(repondre).toBeTruthy())
+      await act(async () => { repondre() })
+      expect(await screen.findByText(/^0 chantier pour ce numéro de série : « SN-RIEN-9 »/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Liste' }))
+      expect(await screen.findByText(/^0 chantier pour ce numéro de série : « SN-RIEN-9 »/)).toBeInTheDocument()
+      taper('PANNE-01')
+      expect(await screen.findByText(/^La recherche par numéro de série n’a pas répondu/)).toBeInTheDocument()
+      expect(screen.queryByText(/0 chantier pour/)).toBeNull()
+    } finally { emplacement.remove() }
   })
 })
 

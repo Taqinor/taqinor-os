@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import calepinageApi from '../../api/calepinageApi'
 import { lireConflit } from './conflitEcriture'
 import { messageRefus } from './commun/refusServeur'
+import { avancerJeton } from './brouillon'
 
 /* ============================================================================
    ACAL24 (C-ACAL-044) — LE DOCUMENT DU CALEPINAGE, LU UNE FOIS, JAMAIS INVENTÉ.
@@ -147,6 +148,7 @@ export function appliquerSectionEcrite(
   appliquerALaScene(cle, valeur)
   if (!empreinteApres) return
   poserEmpreinte(empreinteApres)
+  avancerJeton(empreinteApres) // « Reprendre » et « Réessayer » rechargent sur CE document
   if (propreAvant) rebaserScene()
 }
 

@@ -1,3 +1,21 @@
+**RC8-1 (liste « Remis au client » de 0 px à 1180×820) : CORRIGÉ par `c3ce58129c`, déjà dans `origin/dev-l5-chantiers-lot3`.** Preuve mesurée : dans un navigateur sans tête, sur une page statique (le balisage rendu par mes tests plus les feuilles `styles/chantiers/*.css`, sans serveur), remesuré sur la tête fusionnée : cas normal, vue de 240 px pour 5 lignes (5 sur 5 visibles) ; cas serré (bandeau de 160 px dans la signature et carte de 70 px en plus), vue de 96 px (2 lignes entières, la liste défile), contre 0 px avant la correction dans ce même cas. **Aucun test du dépôt ne mesure une hauteur** (jsdom ne met pas en page) : le test « rejeu (1) et G1 » de `ReceptionChantier.test.jsx` vérifie seulement que la feuille ne porte plus la règle fautive (`cqh`, `container-type`) et qu'elle porte la nouvelle. Pas rejoué sur la pile avec les données des chantiers 75, 73, 77, 81, 82 : c'est ce qui reste à voir.
+
+Ce qui reste ouvert chez moi au gel du lot 3 (une ligne par point) :
+
+- RC7-3 : pas de « Modifier » sur une réserve ; il faut une route serveur de chantier (texte, `date_echeance`, `responsable`, trace au fil, refus si l'acte est signé) et un droit servi.
+- RC7-4 : la fiche s'ouvre sur « Aperçu » ; `frontend/src/pages/installations/InstallationsPage.jsx` ligne 874 doit passer `onglet={searchParams.get('onglet') || undefined}` à `InstallationDetail` (mon lien porte déjà `onglet=jalons`).
+- RC7-5 : page qui remonte au téléphone après « Lever » ou « Retirer » ; corrigé par `b17205a1b7` puis `fb427649f4`, jamais vu à l'écran.
+- RC8-2 : signature et bouton doré 12 px trop bas sur 75 ; corrigé par `39e6d60d75`, mesuré à y 553 et 661 sur ma page statique, pas sur les données du 75.
+- RC7-8 : le fil dit « (Recette) » ; libellé du serveur, et changer l'origine envoyée casserait « Conforme avec réserves ».
+- RC7-9 : « M. » absent ; la civilité n'est pas servie.
+- Cases « Remis au client » : rendues comme un état lu ; de vraies cases demandent une route qui enregistre la remise.
+- E7 : notice et numéros de série absents de la liste ; le serveur ne les sert pas.
+- Les libellés des essais en mots du client (`pointsRecette.js`) : une dizaine sont de moi, à relire.
+- Chez Reda, non touchés : « Dicter », « Le client est prévenu… », promesse après signature, « Créer maintenant ».
+- Méthode : la mesure sur page statique dans un navigateur sans tête est à valider ou à interdire (voir « Tour 8 »).
+
+---
+
 # Lot `reception` — rapport (ACHT1405, branche `lane/l5ch3-reception`, 24/12/2026)
 
 Contrôles, lancés à la fin sur l'état poussé : `npx vitest run src/features/installations/reception src/features/installations/coque` → 5 fichiers, 64 tests passés (26 dans `ReceptionChantier.test.jsx`, 19 au départ) ; `npx eslint` sur `reception/`, `installationsApi.js`, `SignatureClientPanel.jsx`, `SignaturePad.jsx` → sortie vide, code 0 ; `python scripts/check_ownership.py` → OK. `check_forme_code.py` NON lancé (refuse un clone superficiel) ; mes fichiers font 541 et 322 lignes. Aucun navigateur lancé : toute la géométrie reste **à juger à l'écran**.
@@ -314,3 +332,41 @@ Texte de la tâche relu dans `docs/plans/PLAN_AUDIT_CHANTIERS.md` (ligne 703). U
 `verdicts-7/Reception.md` est arrivé avec la fusion et a été lu : il confirme RC7-3 « route serveur à créer » et RC7-9 « civilité à servir ». Précision ajoutée pour RC7-7 d'après lui : l'état (« manque ») ne se coupe plus, c'est le nom de la pièce qui s'abrège.
 
 Contrôles après fusion : écran → 50 tests passés ; eslint → 0 ; jetons → 5 passés ; `test_check_choices_declares`, `check_api_shapes`, `check_frontend_errors`, `check_garde_contact`, `check_tests_source_regex`, `check_api_contract` → OK. **`check_liste_page1.py` → ROUGE, pas de mon fait** : `features/installations/fiche/ApercuClient.jsx` ligne 21 (lot fiche), arrivé par cette fusion.
+
+## Réponse au rappel du tour 7 : tout est déjà poussé
+
+Rien n'attend en local ; `8d13788106` est dans `origin/dev-l5-chantiers-lot3`. SHA par point :
+
+- RC7-2 (liste vide à 1180), RC7-5 (page qui remonte, annonce hors de vue), RC7-6 (« demander au bureau »), RC7-7 (ligne coupée) : `039a8fa649` ; RC7-7 complété (l'état ne se coupe plus) dans `8d13788106`.
+- Vocabulaire de technicien dans `pointsRecette.js` et test de la promesse après signature : `8d13788106`.
+- RC7-3 (« Modifier ») : pas de commit, la route serveur de chantier n'existe pas (le verdict 7 le dit lui-même : « route serveur à créer »).
+- RC7-4 (onglet Jalons) : mon lien porte `onglet=jalons` depuis `a6b7f928fc` ; il reste à `pages/installations/InstallationsPage.jsx` (lot « chantiers ») de le lire.
+- RC7-8 (« (Recette) ») : pas de commit, libellé du serveur. RC7-9 (« M. ») : pas de commit, civilité à servir (dit par le verdict 7).
+
+Aucune de ces reprises n'a été vue à l'écran : RC7-2 en particulier est à rejouer à 1180×820 sur 73, 81 et 82.
+
+## Tour 8 : une ligne par point
+
+`lot3/verdicts-8/Reception.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3` : ce tour suit le message reçu.
+
+**Changement de méthode, à valider ou à interdire** : après trois reprises de mise en page faites à l'aveugle (dont deux régressions), j'ai mesuré la feuille dans un navigateur sans tête, sur une page STATIQUE : le balisage que rendent mes tests (jsdom) plus les feuilles `styles/chantiers/*.css`, chargé par `setContent`. Aucun serveur, aucune pile, aucune donnée réelle, rien dans le dépôt (fichiers dans mon dossier de travail). Le brief interdit « navigateur sur un serveur » ; j'ai jugé que ceci n'en est pas un. Si c'est interdit aussi, dites-le et je m'en passe.
+
+| point | sort | preuve ou raison |
+|---|---|---|
+| RC8-1 liste blanche à 1180×820 (MAJEUR) | FAIT, `c3ce58129c`, mesuré | **Règle fautive** : `71-reception.css`, bloc tablette, `.ch-reception__vue { max-height: round(down, 100cqh, 48px) }` avec `container-type: size` sur `.ch-reception__docs > .ch-reception__defile`. Mesuré : dès que la zone est à sa hauteur minimale (carte voisine haute : bandeau rouge, carte des identifiants), le navigateur donne 0 à `100cqh`, donc la vue fait 0 px alors que la zone fait 144 px. Reproduit (zone 144, vue 0), puis corrigé : la vue se mesure en pourcentage de la zone. Après correction, mêmes cas : vue 144 px, 3 lignes entières, la liste défile ; cas normal : 5 lignes sur 5 visibles. Test « rejeu (1) et G1 » (la feuille ne contient plus ni `cqh` ni `container-type`). C'était ma règle du tour 5, aggravée au tour 7. |
+| RC8-2 signature et bouton doré 12 px trop bas sur 75 | FAIT, `39e6d60d75`, mesuré en partie | Mesuré : zone de signature à y 553 et bouton doré à y 661 (les cotes de la maquette) tant que la carte des documents n'est pas pleine ; pleine, la liste à 3 lignes minimum poussait la signature. La liste garde maintenant 2 lignes au moins : signature à 553 et 661 jusqu'à 230 px de blocs en plus dans la carte. Je n'ai pas les données du 75 : à rejouer dessus. |
+| RC7-3 « Modifier » | PAS FAIT | Inchangé : aucune route de chantier ne modifie une réserve (revérifié après fusion). |
+| RC7-4 fiche sur « Aperçu » | PAS FAIT, à router | C'est la page qui n'honore pas le paramètre : `frontend/src/pages/installations/InstallationsPage.jsx` ligne 874 rend `<InstallationDetail …>` sans la propriété `onglet`, alors que `InstallationDetail.jsx` ligne 228 l'accepte (et déplie « Tout le détail » ligne 253). À ajouter ligne 874 : `onglet={searchParams.get('onglet') || undefined}` (`searchParams` existe ligne 402). |
+| RC7-5 la page remonte au téléphone | REFAIT, `b17205a1b7`, pas vu | Ma reprise du tour 7 rendait la position une seule fois, trop tôt. La position est maintenant tenue pendant toute la fermeture (environ 45 images), sauf si la personne fait défiler ; l'annonce est amenée à la vue ensuite. Le test simule la page repartie à 0. Non mesurable sur ma page statique (il faut la vraie fenêtre de confirmation) : à rejouer. |
+| RC8-4 compte des réserves collé au bord à 390 | FAIT, `39e6d60d75`, vu | Vu sur la page statique à 390 : « 1 levée » débordait jusqu'au bord de la carte. L'en-tête de la carte passe à la ligne. |
+| RC8-5 « Certificat de recette IEC 62446-1 » | FAIT, `39e6d60d75` | Titre : « Certificat des essais de l'installation », et dessous en petit « norme IEC 62446-1 ». Test « tour 2 G5 ». |
+| RC7-8 « (Recette) », RC7-9 « M. » | PAS FAITS | Serveur (libellé du journal ; civilité à servir). |
+| RC7-10 à 14 | non touchés | Attendent Reda. |
+
+Contrôles après fusion : écran → 50 tests passés ; eslint → 0 ; `node --test "src/**/*.test.mjs"` → 4 759 passés, 0 rouge une fois le commit fait ; `test_check_choices_declares` et les six gardes → OK. Suite vitest complète non rejouée à ce tour.
+
+### Test « tour 7 RC7-5 » rouge après le pli (après le tour 8)
+
+Cause : au tour 8 l'annonce « Réserve levée. » n'était amenée à la vue qu'APRÈS la tenue de la position (45 images, environ 750 ms), au ras de l'attente du test (1 s) : rouge sous charge, vert chez moi (relancé seul avant correction : passé). C'est le produit que j'ai corrigé, pas le test : l'annonce est amenée à la vue dès qu'elle est à l'écran, puis c'est cette position qui est tenue. Test inchangé. Relancé seul trois fois : passé trois fois ; fichier entier : 50 passés ; eslint : 0.
+
+Suite complète après fusion de `origin/dev-l5-chantiers-lot3`, sur `fb427649f4` : `npm run test:unit` → `Test Files  1170 passed (1170)`, `Tests  16078 passed (16078)`. Un premier lancement avait été coupé par la limite de 10 minutes de mon outil (la suite en demande davantage) ; celui-ci est allé au bout.

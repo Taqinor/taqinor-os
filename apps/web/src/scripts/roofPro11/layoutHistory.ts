@@ -132,6 +132,9 @@ function snapshotOf(occupied: ReadonlySet<number>): LayoutSnapshot {
  *  connaît QUE la mécanique d'historique, jamais la sémantique métier de chaque champ. */
 export interface WorkshopSnapshot {
   vertices: LngLat[];
+  /** Z1 — le contour était-il fermé, et quelle géométrie la pose libre figeait : « Annuler » après « Effacer » les rend. */
+  closed?: boolean;
+  poseLibreFigee?: Ctx['poseLibreFigee'];
   obstacles: Obstacle[];
   areas: AreaRecord[];
   roofType: RoofType;
@@ -182,6 +185,8 @@ export function copieAires(areas: readonly AreaRecord[]): AreaRecord[] {
 export function photoAtelierDepuisCtx(ctx: Ctx): WorkshopSnapshot {
   return {
     vertices: Array.isArray(ctx.vertices) ? ctx.vertices.map((v) => [v[0], v[1]]) : [],
+    closed: !!ctx.closed,
+    poseLibreFigee: ctx.poseLibreFigee, // gardée par référence (jamais modifiée en place)
     obstacles: Array.isArray(ctx.obstacles) ? ctx.obstacles.map((o) => ({ ...o })) : [],
     areas: Array.isArray(ctx.areas) ? copieAires(ctx.areas) : [],
     roofType: ctx.roofType,
@@ -225,6 +230,8 @@ export function restaurerPanEtSurfaces(ctx: Ctx, s: WorkshopSnapshot): void {
 export function copyWorkshopSnapshot(s: WorkshopSnapshot): WorkshopSnapshot {
   return {
     vertices: s.vertices.map((v) => [v[0], v[1]] as LngLat),
+    closed: s.closed,
+    poseLibreFigee: s.poseLibreFigee,
     obstacles: s.obstacles.map((o) => ({ ...o })),
     areas: copieAires(s.areas),
     roofType: s.roofType,
@@ -259,6 +266,9 @@ export function decrireEcartObstacles(avant: WorkshopSnapshot, apres: WorkshopSn
   const nom = (o: Obstacle) => OBSTACLE_TYPES.find((t) => t.id === (o.type ?? 'autre'))?.label.toLowerCase() ?? 'obstacle';
   const m1 = (v: number) => `${v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m`;
   const h = (v?: number) => (typeof v === 'number' && Number.isFinite(v) ? m1(v) : 'non renseignée');
+  // N4 — tout le toit est parti ou revenu (« Effacer » annulé ou rétabli) : c'est LUI le geste, pas ses obstacles.
+  const aToit = (s: WorkshopSnapshot): boolean => !!s.closed || s.areas.some((p) => p.id !== s.activeAreaId && p.vertices.length >= 3);
+  if (aToit(avant) !== aToit(apres)) return aToit(apres) ? 'toit rétabli' : 'toit effacé';
   const [a, b] = [tous(avant), tous(apres)];
   const dits: string[] = [];
   for (const [id, o] of a) {

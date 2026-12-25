@@ -97,3 +97,10 @@ export function creerEtatVide(
   };
   return { maj };
 }
+
+/** W3c — les textes de la recommandation appartiennent au toit : retenus vierges au démarrage, rendus tels quels à l'effacement. */
+export function memoriserCarteVierge(): () => void {
+  const vierges = ['rp9-reco-title', 'rp9-need-note', 'rp9-reco-kwc', 'rp9-reco-panels', 'rp9-reco-prod', 'rp9-reco-cover', 'rp9-reco-savings', 'rp9-reco-why']
+    .flatMap((id) => { const el = document.getElementById(id); return el ? [{ el, texte: el.textContent }] : []; });
+  return () => { for (const { el, texte } of vierges) el.textContent = texte; };
+}

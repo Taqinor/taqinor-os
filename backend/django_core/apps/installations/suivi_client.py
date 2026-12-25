@@ -13,8 +13,9 @@ l'en-tête de la fiche (ACHT1501 / ACHT1502), la règle n'est pas recopiée ici.
 Rejeu C1 — ``pose.date_debut`` et l'équipe viennent de ``date_de_pose`` (règle
 unique : intervention de pose non annulée la plus proche, sinon
 ``date_pose_prevue``) ; dès l'étape « Pose », ``date_debut`` est le début RÉEL
-quand il est connu (``debut_reel_de_pose``, la même lecture que la carte et la
-fiche du bureau), et « commencée » comme la date de l'étape ne viennent que de
+quand il est connu, puis ``date_fin`` le dernier jour réellement fait : la
+composition de la fiche du bureau (``periode_pose.periode_de_pose``),
+et « commencée » comme la date de l'étape ne viennent que de
 lui, jamais d'une date seulement prévue. Étape : celle du STATUT du chantier
 (``STATUT_ORDER``), rien d'autre — la fiche et le client disent la même étape.
 
@@ -25,19 +26,19 @@ from django.utils import timezone
 
 from core.dates import aujourd_hui_local
 
-from .date_de_pose import date_de_pose, fin_de_pose, intervention_de_pose
+from .date_de_pose import intervention_de_pose
 from .models import Installation, Intervention
 
 #: Les sept étapes dites avec les MOTS DU CLIENT (exception voulue de la
 #: maquette TelClient) ; ordre et clés = ``Installation.STATUT_ORDER``.
 MOTS_DU_CLIENT = {
-    'signe': ('Devis signé', 'date_signature'),
-    'materiel_commande': ('Matériel commandé', 'date_materiel_commande'),
-    'planifie': ('Pose planifiée', None),
-    'en_cours': ('Pose', 'date_pose_reelle'),
-    'installe': ('Mise en service', 'date_mise_en_service'),
-    'receptionne': ('Réception avec vous', 'date_reception'),
-    'cloture': ('Dossier complet et garanties', 'date_cloture'),
+    'signe': 'Devis signé',
+    'materiel_commande': 'Matériel commandé',
+    'planifie': 'Pose planifiée',
+    'en_cours': 'Pose',
+    'installe': 'Mise en service',
+    'receptionne': 'Réception avec vous',
+    'cloture': 'Dossier complet et garanties',
 }
 
 LIBELLE_MATERIEL_RECU = 'Matériel reçu'
@@ -65,6 +66,12 @@ GARANTIES = (
 
 def _iso(valeur):
     return valeur.isoformat() if valeur else None
+
+
+def _jour_en_lettres(jour):
+    """« 28 décembre »."""
+    from .synthese_chantiers import _MOIS
+    return f"{'1er' if jour.day == 1 else jour.day} {_MOIS[jour.month - 1]}"
 
 
 def _prenom(user):
@@ -148,20 +155,21 @@ def debut_reel_de_pose(installation):
 
 
 def _etapes(installation, debut_reel=None):
-    # Rejeu C1 — même date d'étape que la frise de la fiche (jalon saisi,
-    # sinon acceptation du devis pour « signé », sinon passage noté au
-    # journal) ; sans source, aucune date et aucune nouvelle (ACHT1520).
-    from .entete_chantier import _date_atteinte, _passages_au_journal
-    journal = _passages_au_journal(installation)
+    # Une date dite au client n'est jamais le jour d'un clic : la date réelle,
+    # sinon la date prévue dite « prévue », sinon aucune (``jours_reels``) ;
+    # sans date réelle, aucune nouvelle (ACHT1520). La frise du bureau, elle,
+    # garde le passage noté au journal.
+    from .jours_reels import dates_dites_au_client
+    dates, aujourd_hui = dates_dites_au_client(installation), aujourd_hui_local()
     canon = Installation.canonical_statut(installation.statut)
     ordre = [str(s) for s in Installation.STATUT_ORDER]
     rang = ordre.index(canon) if canon in ordre else 0
     tout_fait = canon == Installation.Statut.CLOTURE
     etapes, derniere = [], None
     for i, cle in enumerate(ordre):
-        libelle, champ_date = MOTS_DU_CLIENT[cle]
+        libelle = MOTS_DU_CLIENT[cle]
         etat = 'fait' if i < rang or tout_fait else ('en_cours' if i == rang else 'a_venir')
-        date = _date_atteinte(installation, cle, journal) if champ_date else None
+        date, prevue = dates.get(cle, (None, None))
         if cle == 'en_cours':
             # PC3-02 — même premier jour que le bloc « pose » : le début RÉEL,
             # sans lui aucune date (ni « La pose a commencé. »).
@@ -173,6 +181,8 @@ def _etapes(installation, debut_reel=None):
             recu = date_materiel_recu_du_chantier(installation)
             if recu is not None:
                 libelle, date = LIBELLE_MATERIEL_RECU, recu
+        if prevue is not None and (prevue >= aujourd_hui if etat == 'a_venir' else date is None):
+            libelle = f'{libelle}, prévue le {_jour_en_lettres(prevue)}'
         # ACHT1519 — chronologie croissante dans l'ordre des étapes : une date
         # antérieure à une étape précédente, ou portée par une étape pas
         # encore atteinte, est OMISE (jamais corrigée).
@@ -205,10 +215,11 @@ def nouvelle_de_visite(installation):
              'texte': 'La visite technique est faite.', 'photo_url': None}]
 
 
-def _duree_jours(installation, debut, fin):
+def _duree_jours(installation, debut, fin, faite=False):
     """Durée de la pose : celle saisie, sinon comptée du début à la fin servis
-    (les deux jours compris) ; ``None`` sans l'un ni l'autre."""
-    if installation.duree_pose_jours:
+    (les deux jours compris) ; ``None`` sans l'un ni l'autre. Pose ``faite``
+    aux deux bouts connus : ses jours réels, pas la durée prévue."""
+    if installation.duree_pose_jours and not (faite and fin):
         return installation.duree_pose_jours
     if debut is not None and fin is not None and fin >= debut:
         return (fin - debut).days + 1
@@ -341,19 +352,14 @@ def suivi_client(installation, request=None):
     from .confirmation_pose import confirmation_client
     from .photos_client import nouvelles_du_chantier
 
-    # PC3-02 — UNE date de pose pour toute la page : dès l'étape « Pose », le
-    # début réel quand il est connu ; sinon la date de pose du chantier (règle
-    # du module), qui n'est que prévue.
-    from .carte_chantier import pose_commencee
-    en_cours = pose_commencee(installation)  # {} hors « En cours » ou annulé
-    reel = debut_reel_de_pose(installation)
-    etape_courante, etapes = _etapes(installation, reel)
-    pose_atteinte = any(e['cle'] == 'en_cours' and e['etat'] != 'a_venir' for e in etapes)
+    # PC3-02 — UNE période de pose pour toute la page, celle de l'en-tête de la
+    # fiche : jours réels dès qu'ils sont connus, sinon la date prévue.
+    # ACHT1519 — ``a_venir`` et les fenêtres : jamais dans le passé.
+    from .periode_pose import periode_de_pose
+    periode = periode_de_pose(installation)
+    en_cours, debut, fin = periode['en_cours'], periode['debut'], periode['fin']
+    etape_courante, etapes = _etapes(installation, debut_reel_de_pose(installation))
     pose_interv = intervention_de_pose(installation)
-    debut = (reel if pose_atteinte else None) or date_de_pose(installation)
-    # ACHT1519 — la fin suit la règle unique (``fin_de_pose``), celle de la
-    # fiche ; ``a_venir`` et les fenêtres : jamais dans le passé.
-    fin = fin_de_pose(installation, debut) if debut is not None else None
     a_venir = None if debut is None else debut >= aujourd_hui_local()
     fenetre = pose_interv if (a_venir and arrivee_a_venir(pose_interv)) else None
     client = installation.client if installation.client_id else None
@@ -366,11 +372,12 @@ def suivi_client(installation, request=None):
         'pose': {
             'date_debut': _iso(debut),
             'date_fin': _iso(fin),
-            'duree_jours': _duree_jours(installation, debut, fin),
+            'periode': periode['periode'],  # « pose du 10 au 12 déc. », pose finie
+            'duree_jours': _duree_jours(installation, debut, fin, periode['faite']),
             'fenetre_debut': _iso(getattr(fenetre, 'fenetre_debut', None)),
             'fenetre_fin': _iso(getattr(fenetre, 'fenetre_fin', None)),
             'a_venir': a_venir,
-            'commencee': bool(en_cours) and reel is not None,
+            'commencee': bool(en_cours.get('debut_pose')),
             'jour': en_cours.get('pose_du_jour'),  # {n, total} ou None
             # PC5-02 — le prochain jour de présence est celui du CHANTIER (le
             # prochain jour de pose planifié), le même quel que soit le lien.

@@ -33,7 +33,7 @@ export const Nuage = () => (
 )
 
 // Bande météo (voir `bandeMeteo`) : une case par jour, ou par suite de jours de même état.
-export function BandeMeteo({ bande, jours }) {
+export function BandeMeteo({ bande, jours, onPosition }) {
   const dire = (g) => {
     if (g.etat === 'risque') {
       const villes = [...new Set(g.risques.map((r) => r.ville).filter(Boolean))]
@@ -46,11 +46,20 @@ export function BandeMeteo({ bande, jours }) {
     if (g.etat === 'attente') return g.fin > g.debut ? 'Prévision pas encore disponible' : <><span aria-hidden="true">Pas encore disponible</span><span className="sr-only">Prévision pas encore disponible</span></>
     if (g.etat === 'calme') return 'Aucun risque annoncé'
     if (g.etat === 'vide') return bande.length === 1 ? 'Aucune pose à venir ces jours-là : pas de prévision à lire' : null
-    // Aucun écran ne permet de saisir la position d'un chantier (24/12/2026) : c'est dit, sans lien
-    // vers une fiche où le champ n'existe pas. Sur un seul jour, la case est étroite.
+    // PLA6-M1b — la position se saisit d'ici (`onPosition`) ; qui ne peut pas l'écrire lit
+    // qui s'en charge. Sur un seul jour, la case est étroite.
     const combien = `${g.sans.length} ${pluriel(g.sans.length, 'chantier')}`
-    if (g.fin > g.debut) return `Météo inconnue pour ${combien} : position à renseigner`
-    return <><span aria-hidden="true">{`Inconnue pour ${combien}`}</span><span className="sr-only">{`Météo inconnue pour ${combien} : position à renseigner (${g.sans.map((c) => c.client).join(', ')})`}</span></>
+    const aEcrire = onPosition ? g.sans.filter((c) => c.peut_modifier !== false) : []
+    if (aEcrire.length > 0) {
+      return (
+        <button type="button" className="pl-meteo__saisir" onClick={() => onPosition(aEcrire)}
+          aria-label={`Météo inconnue pour ${combien}. Renseigner la position : ${aEcrire.map((c) => c.client).join(', ')}`}>
+          {g.fin > g.debut ? `Météo inconnue pour ${combien} : renseigner la position` : 'Position à renseigner'}
+        </button>
+      )
+    }
+    if (g.fin > g.debut) return `Météo inconnue pour ${combien} : position à renseigner par le bureau`
+    return <><span aria-hidden="true">{`Inconnue pour ${combien}`}</span><span className="sr-only">{`Météo inconnue pour ${combien} : position à renseigner par le bureau (${g.sans.map((c) => c.client).join(', ')})`}</span></>
   }
   return (<>
     <span className="pl-meteo__titre">Météo sur les sites</span>
@@ -120,9 +129,9 @@ export function PlanningMois({ mois, q, saisie, juger, onSemaine, onMois }) {
 // Vue « Carte » (ACHT1511) : un repère par chantier de la semaine qui a une position
 // servie ; l'étiquette dit ses jours et son équipe. Les chantiers sans position sont
 // comptés en clair, jamais placés au hasard.
-export function PlanningCarte({ equipes, q }) {
+export function PlanningCarte({ equipes, q, onPosition }) {
   const naviguer = useNavigate()
-  const { reperes, sansPosition } = useMemo(() => {
+  const { reperes, sans } = useMemo(() => {
     const parChantier = new Map()
     for (const eq of equipes) for (const j of eq.jours ?? []) for (const c of j.cartes ?? []) {
       if (!correspond(q, c.client, c.ville, c.reference, eq.nom)) continue
@@ -134,13 +143,15 @@ export function PlanningCarte({ equipes, q }) {
     const tous = [...parChantier.values()]
     const places = tous.filter(({ c }) => c.latitude != null && c.longitude != null)
     return {
-      sansPosition: tous.length - places.length,
+      sans: tous.filter((x) => !places.includes(x)).map(({ c }) => c),
       reperes: places.map(({ c, jours, equipes: noms, attente }) => ({
         id: c.installation_id, lat: Number(c.latitude), lng: Number(c.longitude),
         label: `${[c.client, c.ville].filter(Boolean).join(' — ')} · ${[...jours].sort().map((d) => `${abrege(d)} ${quantieme(d)}`).join(', ')} · ${[...noms].join(', ')}${attente ? ` · ${attente}` : ''}`,
       })),
     }
   }, [equipes, q])
+  const sansPosition = sans.length
+  const aEcrire = onPosition ? sans.filter((c) => c.peut_modifier !== false) : []
   return (
     <div className="pl-carte-vue" data-testid="planning-carte">
       {reperes.length === 0
@@ -151,8 +162,9 @@ export function PlanningCarte({ equipes, q }) {
           </Suspense>
         )}
       {sansPosition > 0 && (
-        <p className="pl-carte-vue__note">{`${sansPosition} ${pluriel(sansPosition, 'chantier')} sans position : ${sansPosition > 1 ? 'ils ne sont' : 'il n’est'} pas sur la carte.`}</p>
+        <p className="pl-carte-vue__note">{`${sansPosition} ${pluriel(sansPosition, 'chantier')} sans position : ${sansPosition > 1 ? 'ils ne sont' : 'il n’est'} pas sur la carte.${aEcrire.length ? '' : ' Position à renseigner par le bureau.'}`}</p>
       )}
+      {aEcrire.length > 0 && <button type="button" className="pl-bouton" onClick={() => onPosition(aEcrire)}>{aEcrire.length > 1 ? `Renseigner la position de ces ${aEcrire.length} chantiers` : `Renseigner la position : ${aEcrire[0].client}`}</button>}
     </div>
   )
 }

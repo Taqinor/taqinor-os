@@ -62,7 +62,7 @@ import { suivreSimulationDuServeur } from '../../features/calepinage/production/
 // bandeau de reprise. Logique pure, voir l'en-tête de ce module.
 import { creerGestionnaireBrouillon, estPanneReseau } from '../../features/calepinage/brouillon'
 import { messageRefus } from '../../features/calepinage/commun/refusServeur' // ACAL2167 (b) — le motif nommé du 400
-import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
+import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
 import { creerStockageMiroir, nomCompletUtilisateur, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
 import { creerGardeReleve } from '../../features/calepinage/gardeReleve' // ACAL1347 — une seule garde du relevé
 import { appliquerSectionEcrite } from '../../features/calepinage/useDocumentCalepinage' // ACAL1816
@@ -77,9 +77,8 @@ import { partDeLaConsommation } from '../../features/calepinage/client/vueClient
 import { memeTaille, tailleDifferente } from '@roofpro/tailleConception'
 import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauConceptionRapide' // ACAL1007
 import BandeauReleveToit from '../../features/calepinage/atelier/BandeauReleveToit' // P89-1
-import { useDirtyGuard, confirmLeaveIfDirty, rechargerSansGarde } from '../../ui/useDirtyGuard'
+import { useDirtyGuard, rechargerSansGarde } from '../../ui/useDirtyGuard'
 import { nomDeCetAppareil } from '../../features/calepinage/commun/appareil.js'
-import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
 import AnnonceVersion2 from '../../features/calepinage/AnnonceVersion2'
 import useVersion2AConfirmer, { donneesVersionAConfirmer } from '../../features/calepinage/useVersion2AConfirmer'
 // Passe-outre du directeur (vague 2, 03/12/2026) — la conception d'un devis figé
@@ -102,6 +101,8 @@ import {
   cibleActiveDuContexte, estAtelierPompage,
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
 } from '../../features/calepinage/atelier/contexteAtelier.js'
+import { useGardeSortie, phraseDeSortie, reviserDepuisAtelier } from '../../features/calepinage/atelier/gardeSortie'
+import { ecrireSansPerdreLaReponse, useJetonEcriture, useRenvoiAuRetourDuReseau } from '../../features/calepinage/atelier/ecritureConception.js' // lot 69
 import BuilderDom from '../../features/calepinage/atelier/BuilderDom.jsx'
 import OutilsVue from '../../features/calepinage/atelier/OutilsVue.jsx'
 import OutilPosePompage from '../../features/calepinage/commun/OutilPosePompage.jsx'
@@ -111,6 +112,18 @@ import { useResolutionDevis } from '../../features/calepinage/atelier/useResolut
 import { useAtelierVues } from '../../features/calepinage/atelier/useAtelierVues.js'
 import { useAtelierBoot, pousserAffectationAtelier, MESSAGE_ACCES_REFUSE } from '../../features/calepinage/atelier/useAtelierBoot.js'
 import '../../styles/roofbuilder.css'
+/**
+ * ACAL317 — le seul appel qui réécrit le document entier vit ici, dans l'atelier.
+ * L'écriture de la conception, décrite par UNE valeur : `{ calepinageId, varianteId, layout, empreinte }`. Le premier envoi et
+ * le renvoi au retour du réseau passent tous deux ici : le renvoi rejoue la même écriture, à la même adresse (une variante ne
+ * part jamais sur le calepinage principal). Une variante n'a pas de jeton d'écriture.
+ */
+function ecrireConception({ calepinageId, varianteId, layout, empreinte }) {
+  return varianteId
+    ? calepinageApi.calepinages.modifierVariante(calepinageId, varianteId, { roof_layout: layout })
+    : calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinte, ECRITURE_LENTE)
+}
+
 const MESSAGE_INTROUVABLE = 'Calepinage introuvable.' // = le texte posé par useAtelierBoot sur un 404
 // P89-4 — le serveur ne dit pas si le dossier existe : l'écran nomme les DEUX causes, sans rien révéler.
 const PHRASE_INTROUVABLE = 'Ce calepinage n’existe pas, ou vous n’y avez pas accès (les techniciens voient les calepinages de leurs visites).'
@@ -245,13 +258,9 @@ function AtelierToiture({
   // du SERVEUR ; `repereEnCours` désactive les deux boutons pendant l'appel.
   const [repereErreur, setRepereErreur] = useState(null)
   const [repereEnCours, setRepereEnCours] = useState(false)
-  // ACAL23 — le jeton d'écriture (empreinte « document », contrat
-  // `calepinage_layout_section.json`) RENDU par la dernière écriture réussie ;
-  // tant qu'aucune n'a eu lieu, c'est celui lu au boot (design-context,
-  // `geometrie.empreinte_document`). Jamais `layout_hash`.
-  const [empreinteEcrite, setEmpreinteEcrite] = useState(null)
-  const empreinteDocument = empreinteEcrite
-    ?? contexte?.geometrie?.empreinte_document ?? null
+  // ACAL23 — le jeton d'écriture : celui du document à l'écran (ouverture, puis dernière écriture réussie d'ici) ; lot 69 —
+  // une relecture du contexte ne le change JAMAIS (`useJetonEcriture`).
+  const [empreinteDocument, setEmpreinteEcrite] = useJetonEcriture(contexte)
   // PVHEAL — avertissements renvoyés par l'enregistrement (kit non complété,
   // composant absent du catalogue, deux onduleurs…). Le TEXTE est celui du
   // serveur, jamais rédigé ici : sans cet affichage, le devis repartait amputé
@@ -359,6 +368,7 @@ function AtelierToiture({
   const [etapeAtelier, setEtapeAtelier] = useState(null)
   // ACAL945 — hors ligne : l'écriture (même document, même empreinte) attend l'événement `online`, UNE fois.
   const [renvoiReseau, setRenvoiReseau] = useState(null)
+  const sansReponseRef = useRef(new Set()) // lot 69 — les écritures d'ici dont la réponse n'est pas revenue
   // WIR227/QJ25 — contour OSM du bâtiment épinglé (mode lead uniquement) :
   // message serveur (« Aucun bâtiment trouvé… ») quand Overpass ne renvoie
   // rien, jamais rédigé ici. Le tracé manuel reste toujours disponible.
@@ -410,7 +420,7 @@ function AtelierToiture({
   // hydratée) ou au dernier enregistrement réussi. La scène vit dans le
   // constructeur 3D, hors de React : un sondage léger la compare, et
   // `useDirtyGuard` (la garde commune, déjà adoptée par DevisGenerator) arme
-  // `beforeunload` ; « Fermer » confirme par `confirmLeaveIfDirty`.
+  // `beforeunload` ; « Fermer » et la navigation interne : `useGardeSortie`.
   const hacherScene = useCallback(() => {
     try {
       const layout = builderApi.current?.serializeLayout?.()
@@ -530,7 +540,8 @@ function AtelierToiture({
     }, 1500)
     return () => window.clearInterval(id)
   }, [builderReady, sceneHydratee, lectureSeuleContexte, hacherScene, sceneEstModifiee, loadError])
-  useDirtyGuard((sceneModifiee || repriseBrouillon) && !lectureSeuleContexte && !loadError)
+  // Lot 69 — l'onglet reste gardé tant que la file n'a pas fini : la mise à jour du devis lié part après la capture (il en reprend l'image).
+  useDirtyGuard(enregistrementEnChaine || ((sceneModifiee || repriseBrouillon) && !lectureSeuleContexte && !loadError))
 
   // VT13 — la photo réelle du toit se demande sur le LEAD, jamais sur la
   // visite : mode lead (l'id de l'URL) ou mode devis QUAND le devis porte un
@@ -563,9 +574,8 @@ function AtelierToiture({
   // vérifier » et son bouton Recommencer survivaient à l'enregistrement
   // jusqu'au F5. Mode lead : aucun contexte agrégé, rien à relire. Échec =
   // best-effort, l'écran garde le contexte précédent (jamais d'état inventé).
-  // Lot 69 — `garderJeton` : le dessin à l'écran n'a pas été écrit par l'appelant, son jeton d'écriture reste le sien
-  // (un dessin changé ailleurs est toujours refusé à l'enregistrement, jamais écrasé).
-  const rafraichirContexte = async ({ garderJeton = false } = {}) => {
+  // Lot 69 — le jeton d'écriture n'est pas touché : un dessin changé ailleurs est refusé à l'enregistrement, jamais écrasé.
+  const rafraichirContexte = async () => {
     try {
       let res = null
       if (estCalepinage && calepinageId) {
@@ -575,12 +585,7 @@ function AtelierToiture({
       } else {
         return
       }
-      if (res?.data) {
-        setContexte(res.data)
-        // Le jeton relu au serveur fait foi (ACAL23) : plus besoin de celui
-        // rendu par la dernière écriture.
-        setEmpreinteEcrite((ecrite) => (garderJeton ? ecrite ?? empreinteDocument : null))
-      }
+      if (res?.data) setContexte(res.data)
     } catch (err) {
       // Best-effort : le contexte précédent reste affiché ; ACAL2029 — l'outil garde ses dernières valeurs et le DIT.
       console.warn('ToitureDesign.rafraichirContexte : contexte non relu', err); builderApi.current?.majChiffrage?.(null)
@@ -812,6 +817,13 @@ function AtelierToiture({
     }
   }
 
+  // ACAL945 — aucune réponse : le brouillon est écrit, jamais « erreur 0 », l'envoi repart au retour du réseau.
+  const attendreLeReseau = (ecriture) => {
+    gestionnaireBrouillonRef.current?.enregistrerMaintenant()
+    setRenvoiReseau(ecriture)
+    setGenStatus(`Pas de réseau — enregistré sur ${nomDeCetAppareil()}, envoi automatique au retour du réseau.`) // R105-9
+  }
+
   // ACAL1275 — `{ silencieux: true }` (« Générer / Resynchroniser » : enregistrement préalable) : un document inchangé
   // ne montre pas « Aucun changement » avant la réponse du devis ; le bouton « Enregistrer » (événement) le garde.
   // ACAL1320 (D-ACAL-73) — `{ sansDevis: true }` (« Resynchroniser le devis ») : la conception est rangée, le devis lié
@@ -852,6 +864,7 @@ function AtelierToiture({
     }
     setSending(true)
     enregistrementEnVolRef.current = true // T4-U4-025
+    const aLEnvoi = gestionnaireBrouillonRef.current // lot 69 — gardé : l'écran peut partir avant la réponse
     setGenStatus('Enregistrement du calepinage…')
     try {
       const layout = apiTool.serializeLayout(null, { engagerNumeros: true }) // suite ACAL1720 — seul l'enregistrement engage les numéros
@@ -870,18 +883,15 @@ function AtelierToiture({
           return false
         }
       }
+      const ecriture = { calepinageId, varianteId, layout, empreinte: empreinteDocument }
       let resultat
       let heureReponse = null
       let passeOutre = false // vague 2 — l'écriture a été rejouée après « Passer outre »
       try {
         // ACAL23 — l'écriture COMPLÈTE porte If-Match = l'empreinte « document »
         // lue au boot puis remplacée par celle de chaque réponse 2xx.
-        const res = varianteId
-          ? await calepinageApi.calepinages.modifierVariante(calepinageId, varianteId, { roof_layout: layout })
-          // ACAL1905 — réponse trop lente : l'écran RELIT l'empreinte du serveur (l'écriture a pu aboutir) avant de parler.
-          : await ecrireOuRelire(() => calepinageApi.calepinages
-            .enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinteDocument, ECRITURE_LENTE), calepinageId, empreinteDocument,
-          (relu) => relu != null && empreinteSansVue(relu) === empreinteSansVue(layout)) // la NÔTRE, pas celle d'un autre onglet
+        // ACAL1905 / lot 69 — réponse lente ou perdue : l'écran RELIT le document servi (l'écriture a pu aboutir) avant de parler.
+        const res = await ecrireSansPerdreLaReponse(ecriture, sansReponseRef.current, ecrireConception)
         resultat = varianteId ? {} : (res?.data ?? {})
         heureReponse = res?.headers?.date || new Date().toISOString() // ACAL399
         passeOutre = res?.config?._passeOutre === true
@@ -890,13 +900,7 @@ function AtelierToiture({
         const data = err?.response?.data
         setGenStatus(null)
         setSending(false)
-        if (estPanneReseau(err)) {
-          // ACAL945 — aucune réponse : le brouillon est écrit, jamais « erreur 0 », l'envoi repart au retour du réseau.
-          gestionnaireBrouillonRef.current?.enregistrerMaintenant()
-          setRenvoiReseau({ layout, empreinte: empreinteDocument })
-          setGenStatus(`Pas de réseau — enregistré sur ${nomDeCetAppareil()}, envoi automatique au retour du réseau.`) // R105-9
-          return false
-        }
+        if (estPanneReseau(err)) { attendreLeReseau(ecriture); return false }
         if (code === 409 && data?.code === 'document_modifie') {
           // ACAL23 — la conception a changé AILLEURS : rien n'est écrasé, et ce
           // n'est PAS le verrou (bannière distincte, seule sortie : Recharger).
@@ -935,8 +939,10 @@ function AtelierToiture({
         return false
       }
 
+      aLEnvoi?.solderSiParti(sansVue(layout))
       // ACAL23 — le jeton de la PROCHAINE écriture est celui que le serveur vient de rendre.
-      if (resultat?.empreinte_document) setEmpreinteEcrite(resultat.empreinte_document)
+      if (resultat?.empreinte_document !== undefined) setEmpreinteEcrite(resultat.empreinte_document)
+      setRenvoiReseau(null) // lot 69 — un renvoi en attente est plus ancien que cette écriture : il ne part plus
 
       // ACAL286 — l'affectation servie a pu changer avec ce document : la teinte est relue.
       pousserAffectationAtelier(apiTool, calepinageId)
@@ -944,12 +950,9 @@ function AtelierToiture({
       // Même conception → ZÉRO écriture serveur, et on le DIT : aucune
       // version n'a été créée, rien ne doit prétendre le contraire.
       if (resultat?.inchange) {
-        // CALX68 — le document POSTÉ est, par définition ici, celui que le
-        // serveur sert déjà : le brouillon local ne porte donc plus rien de
-        // plus récent, il s'efface (repli sur `layout` si `serializeLayout()`
-        // n'est déjà plus joignable).
-        gestionnaireBrouillonRef.current?.effacerEtAmorcer(sansVue(layout)) // T4-U4-025 — référence = document enregistré
-        setBrouillonPropose(null) // Lot 73 (P87-3) — le brouillon n'existe plus : son bandeau non plus
+        // CALX68 — le document POSTÉ est celui que le serveur sert déjà : le brouillon local s'efface. Lot 69 — sauf un
+        // brouillon encore PROPOSÉ : rien n'a été écrit, son sort (Reprendre / Effacer) reste le choix de l'utilisateur.
+        if (!brouillonPropose) gestionnaireBrouillonRef.current?.effacerEtAmorcer(sansVue(layout)) // T4-U4-025 — référence = document enregistré
         setHashBaseBrouillon(resultat?.empreinte_document || hashBaseBrouillon) // ACAL84
         if (!silencieux) toastInfo('Aucun changement')
         setGenStatus(null)
@@ -964,21 +967,19 @@ function AtelierToiture({
         return resynchroniserDevisLie({}) // ACAL37
       }
 
+      // CALX68 — enregistrement réussi : le brouillon s'efface, et l'empreinte SERVEUR neuve fait démarrer une
+      // minuterie et une clé neuves (l'effet dédié plus haut réagit à `hashBaseBrouillon`).
+      gestionnaireBrouillonRef.current?.effacerEtAmorcer(sansVue(layout)) // T4-U4-025 — référence = document enregistré
+      setBrouillonPropose(null) // P87-3
+      // ACAL84 — la clé suivante est l'empreinte SERVEUR rendue par l'écriture.
+      setHashBaseBrouillon(resultat?.empreinte_document || hashBaseBrouillon)
+      marquerSceneEnregistree(layout) // ACAL85 — avant la capture : quitter pendant elle ne laisse aucun brouillon
       // L'aperçu de toiture, même patron que les autres modes (best-effort,
       // MÊME service de stockage MinIO — jamais un second magasin).
       setGenStatus('Capture de la vue 3D…')
       // ACON80 — l'aperçu d'une VARIANTE n'écrase jamais celui du calepinage.
       setApercuMessage(varianteId ? null : await capturerEtEnvoyerApercu(apiTool, `calepinage-${calepinageId}.png`,
         (form) => calepinageApi.calepinages.envoyerImage(calepinageId, form, passeOutre ? avecPasseOutre() : undefined))) // P95-08 : un seul dialogue
-      // CALX68 — enregistrement réussi : le brouillon local ne porte plus
-      // rien de plus récent que le serveur, il s'efface. Le layout SERVEUR
-      // vient de changer (nouvelle version) : son empreinte change avec lui,
-      // ce qui fait démarrer une minuterie/clé neuve pour la suite de la
-      // session (l'effet dédié plus haut réagit à `hashBaseBrouillon`).
-      gestionnaireBrouillonRef.current?.effacerEtAmorcer(sansVue(layout)) // T4-U4-025 — référence = document enregistré
-      setBrouillonPropose(null) // P87-3
-      // ACAL84 — la clé suivante est l'empreinte SERVEUR rendue par l'écriture.
-      setHashBaseBrouillon(resultat?.empreinte_document || hashBaseBrouillon)
       setGenStatus(null)
       setSending(false)
       // R2-04 — `resultat.version` est l'identifiant GLOBAL de la version, pas son rang : jamais affiché.
@@ -987,7 +988,6 @@ function AtelierToiture({
       // plus `simuler/` ; il lit l'état servi et retient le job pour l'onglet Production.
       if (!varianteId) suivreSimulationDuServeur(calepinageId)
 
-      marquerSceneEnregistree(layout) // ACAL85
       setEnregistreLe(heureDistincte(heureReponse)) // ACAL399 ; lot 56
       await rafraichirContexte() // ACAL83
       if (sansDevis || passeOutre) return finSansDevis(passeOutre, options) // ACAL1320 ; vague 2
@@ -1010,13 +1010,14 @@ function AtelierToiture({
   // `enregistrerAvant`) arrivé PENDANT un enregistrement en vol n'est plus perdu : il est RETENU (un seul — les suivants
   // le rejoignent) et REJOUÉ dès que le premier a écrit, en sérialisant la scène à ce moment (la DERNIÈRE pose). Un
   // premier enregistrement refusé ou en échec n'est pas rejoué : son message reste à l'écran, le clic retenu reçoit sa réponse.
-  const lancerEnregistrement = async (options) => {
+  // Lot 69 — `ecrire` : le renvoi au retour du réseau passe par la même file (jamais deux écritures sous le même jeton).
+  const lancerEnregistrement = async (options, ecrire = enregistrerUneFois) => {
     const file = fileEnregistrementRef.current
     file.enVol = true
     setEnregistrementEnChaine(true)
     let resultat = false
     try {
-      resultat = await enregistrerUneFois(options)
+      resultat = await ecrire(options)
     } finally {
       const attente = file.attente
       if (attente && resultat !== false && resultat?.enregistre !== false) {
@@ -1050,34 +1051,36 @@ function AtelierToiture({
   })
   useEffect(() => { if (relanceDemandee > 0) rejouerClicRetenu() }, [relanceDemandee])
 
-  // ACAL945 — le renvoi UNIQUE au retour du réseau : même document, même empreinte (un autre poste a écrit entre-temps ⇒ 409, bannière).
-  const renvoyerApresPanne = useEffectEvent(async ({ layout, empreinte }) => {
+  // ACAL945 — le renvoi UNIQUE au retour du réseau : la MÊME écriture (un autre poste a écrit entre-temps ⇒ 409, bannière).
+  const renvoyerApresPanne = async (ecriture) => {
     setRenvoiReseau(null)
     try {
-      const res = await calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinte, ECRITURE_LENTE)
-      const nouvelle = res?.data?.empreinte_document
+      const aLEnvoi = gestionnaireBrouillonRef.current
+      const res = await ecrireSansPerdreLaReponse(ecriture, sansReponseRef.current, ecrireConception)
+      aLEnvoi?.solderSiParti(sansVue(ecriture.layout))
+      const nouvelle = ecriture.varianteId ? null : res?.data?.empreinte_document
       if (nouvelle) setEmpreinteEcrite(nouvelle)
       gestionnaireBrouillonRef.current?.effacer()
       setBrouillonPropose(null) // P87-3
       setHashBaseBrouillon(nouvelle || hashBaseBrouillon)
-      marquerSceneEnregistree(layout)
+      marquerSceneEnregistree(ecriture.layout)
       setEnregistreLe(res?.headers?.date || new Date().toISOString())
       setGenStatus(null)
       setStatus('Conception enregistrée au retour du réseau.')
       await rafraichirContexte() // lot 58 — relu après l'écriture, comme `enregistrerUneFois` (ACAL83)
+      return true
     } catch (err) {
       const data = err?.response?.data
       setGenStatus(null)
-      if (err?.response?.status === 409 && data?.code === 'document_modifie') setDocumentModifie({ detail: data.detail || MESSAGE_DOCUMENT_MODIFIE })
+      if (estPanneReseau(err)) attendreLeReseau(ecriture) // lot 69 — encore coupé : il attend le prochain retour
+      else if (err?.response?.status === 409 && data?.code === 'document_modifie') setDocumentModifie({ detail: data.detail || MESSAGE_DOCUMENT_MODIFIE })
       else setGenError(httpMessage(err?.response?.status ?? 0, data))
+      return false
     }
-  })
-  useEffect(() => {
-    if (!renvoiReseau) return undefined
-    const surRetour = () => renvoyerApresPanne(renvoiReseau)
-    window.addEventListener('online', surRetour, { once: true })
-    return () => window.removeEventListener('online', surRetour)
-  }, [renvoiReseau])
+  }
+  // Un enregistrement en vol décide : réussi, il annule ce renvoi ; en échec, le renvoi part à sa suite.
+  useRenvoiAuRetourDuReseau(renvoiReseau, enregistrementEnChaine, (ecriture) => !fileEnregistrementRef.current.enVol
+    && lancerEnregistrement(ecriture, renvoyerApresPanne))
 
   // PV21 / ACAL93 — « Réviser (v2) » : le devis est figé (accepté, refusé ou expiré ; un
   // envoyé : la mise à jour crée aussi une version 2), on en crée une NOUVELLE version (brouillon) et on rouvre la conception dessus.
@@ -1091,7 +1094,7 @@ function AtelierToiture({
     setGenStatus('Création de la révision…')
     let v2 = null
     try {
-      await reviserEtOuvrir({
+      await reviserDepuisAtelier({ // Lot 69 — la question de sortie vient avant la création
         devis: { id: idDevis, reference, statut: contexte?.calepinage?.devis_lie?.statut ?? contexte?.devis?.statut }, // P95-04
         onApres: (nouveau) => { v2 = nouveau; setConflit(null) },
         navigate: () => { if (v2?.id != null) navigate(`/ventes/devis/${v2.id}/design`) },
@@ -1112,11 +1115,10 @@ function AtelierToiture({
   // R105-3 — un bouton qui NOMME sa destination (« ‹ Calepinages », « ‹ Devis » du bandeau) y mène : `navigate(-1)` n'était
   // qu'un Retour du navigateur, qui revenait à l'étape précédente de l'atelier (et « Quitter » ne quittait pas). Le X sans
   // destination (lead, appel d'offres : écran sans étapes) referme comme le geste qui l'a ouvert.
-  const fermer = (destination) => {
-    const modifiee = sceneHydratee && !lectureSeuleContexte && sceneEstModifiee()
-    confirmLeaveIfDirty(modifiee, 'La conception porte des modifications non enregistrées — fermer quand même ?')
-      .then((ok) => ok && navigate(typeof destination === 'string' ? destination : -1))
-  }
+  // Lot 69 — la même garde retient le Retour du navigateur et les liens internes (une seule question par sortie).
+  const quitter = useGardeSortie(() => sceneHydratee && !lectureSeuleContexte && !loadError
+    && (repriseBrouillon || sceneEstModifiee()), navigate, () => gestionnaireBrouillonRef.current)
+  const fermer = (destination) => quitter(typeof destination === 'string' ? destination : -1)
 
   // ACAL23 — L'UNIQUE rechargement de l'atelier (relayé par le Rail à chaque
   // onglet, et porté par la bannière « modifiée ailleurs »). Le constructeur
@@ -1127,11 +1129,11 @@ function AtelierToiture({
   const rechargerAtelier = async () => {
     // ACAL85 — MÊME mesure que la garde de sortie (référence = scène hydratée
     // ou dernier enregistrement), jamais l'empreinte serveur du brouillon.
-    const modifiee = sceneHydratee && sceneEstModifiee()
+    const modifiee = sceneHydratee && (repriseBrouillon || sceneEstModifiee()) // un brouillon repris est aussi non enregistré
     if (modifiee) {
       const ok = await confirm({
         title: 'Modifications non enregistrées',
-        description: 'La scène porte des modifications non enregistrées : elles seront perdues. Recharger quand même ?',
+        description: `${phraseDeSortie(gestionnaireBrouillonRef.current)} Recharger quand même ?`,
         confirmLabel: 'Recharger quand même',
       })
       if (!ok) return
@@ -1149,7 +1151,10 @@ function AtelierToiture({
     empreinte: empreinteDocument,
     appliquerSection: (cle, valeur, empreinteApres) => appliquerSectionEcrite({
       appliquerALaScene: (c, v) => builderApi.current?.appliquerSection?.(c, v),
-      poserEmpreinte: setEmpreinteEcrite,
+      poserEmpreinte: (empreinte) => {
+        setEmpreinteEcrite(empreinte)
+        if (renvoiReseau) { setRenvoiReseau(null); setGenStatus(null) } // lot 69 — le renvoi en attente porte l'ancien jeton
+      },
       sceneModifiee: () => sceneHydratee && sceneEstModifiee(),
       rebaserScene: () => {
         hashSceneReferenceRef.current = hacherScene()
@@ -1162,7 +1167,7 @@ function AtelierToiture({
         setHashBaseBrouillon(empreinteApres)
       },
     }, cle, valeur, empreinteApres),
-  }), [empreinteDocument, sceneHydratee, sceneEstModifiee, hacherScene])
+  }), [empreinteDocument, setEmpreinteEcrite, renvoiReseau, sceneHydratee, sceneEstModifiee, hacherScene])
 
   // PVHEAL — le bandeau d'avertissements du serveur, partagé par les deux
   // modes. Il reste affiché APRÈS le passage au bloc « Prêt à envoyer » : un
@@ -1392,7 +1397,7 @@ function AtelierToiture({
           // ACON80 — en mode variante, lecture seule jusqu'à ce que la route connaisse les variantes.
           lectureSeule: lectureSeule || !!varianteId, onRecharger: rechargerAtelier, documentVivant,
           // Lot 69 — un matériel du devis gardé change le calepinage : dossier et écrans d'étape relus, jamais la page.
-          onRafraichir: async () => { setEnregistreLe(heureDistincte(new Date().toISOString())); await rafraichirContexte({ garderJeton: true }) },
+          onRafraichir: async () => { setEnregistreLe(heureDistincte(new Date().toISOString())); await rafraichirContexte() },
           // ACAL94 — Générer / Resynchroniser rangent d'abord l'écran ; Réviser sait s'il reste des retouches.
           enregistrerAvant: enregistrerCalepinage, aDesRetouches: atelierSansCarte ? null : () => sceneHydratee && sceneEstModifiee(),
           atelierPret: sceneHydratee || atelierSansCarte,
