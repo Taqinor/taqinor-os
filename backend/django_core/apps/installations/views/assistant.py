@@ -129,16 +129,13 @@ class JourDeplace(serializers.Serializer):
 
 class DeplacerPoseRequete(serializers.Serializer):
     """ACHT1935 — corps de ``deplacer-pose`` ; ``equipe`` null = sans équipe."""
-    jours = JourDeplace(many=True, allow_empty=False, max_length=60)
+    # ``ListField`` : le schéma publie ``minItems`` et ``maxItems``. Un jour
+    # donné deux fois, qu'aucun schéma ne dit, est un 409 (``jours_a_ecrire``).
+    jours = serializers.ListField(child=JourDeplace(), min_length=1, max_length=60)
     technicien = EntierStrict(min_value=1, max_value=oa.ID_MAX, required=False,
                               allow_null=True)
     equipe = EntierStrict(min_value=1, max_value=oa.ID_MAX, required=False,
                           allow_null=True)
-
-    def validate_jours(self, jours):
-        if len({j['intervention'] for j in jours}) < len(jours):
-            raise serializers.ValidationError('Un même jour de pose est donné deux fois.')
-        return jours
 
 
 def _corps_strict(request, classe):

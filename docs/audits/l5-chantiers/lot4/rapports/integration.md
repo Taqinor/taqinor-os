@@ -233,3 +233,23 @@ d'APOD21 qui exigent que l'acte suive B seraient à réécrire. Estimation à la
   indéfini sur `main`.
 
 **Non vérifié** : aucun test avec base ni route n'a été joué ici ; `propositionPayload.test.ts` (site) modifié, non lancé.
+
+## Les rouges de la CI 51735644075 (tête `74cd2fce16`)
+
+Traces lues dans les journaux. Sept causes : cinq demandées, deux autres trouvées dans le même run.
+
+| Rouge | Cause | Suite |
+|---|---|---|
+| 1. `test_zged6_routage_documentaire` (2) | Le test créait le réglage de routage des avoirs, que chaque société reçoit déjà à sa création (ADOC75) : doublon refusé par la base. Le code d'APOD23 n'est pas en cause. | Le test règle la ligne existante |
+| 2. `VenteChangeeTests` (2) | **49 600 est juste.** 55 200 − 10 % = 49 680, puis le total d'un devis descend à la centaine inférieure (`PAS_ARRONDI_DEVIS`). Rejoué sur le noyau des totaux : 49 600,00, arrondi 66,67 HT, soit 80 TTC. Ni TVA, ni tranche, ni pli. | Attentes corrigées |
+| 3. `test_prix_fournisseur` | `datetime.datetime.timedelta` écrit dans le test : faute de frappe, pas un import écrasé | Corrigé |
+| 4. `test_proposal_data_shape` | Clé ajoutée : `modifie_apres_acceptation`, par **APOD77** (`c06166e73c`). Voulue ; pas un pli de `main`. Le moteur de rendu n'est pas touché : c'est la réponse de la page publique. | Contrat, copie du site et `NB_CLES_BASE` passent à 50 ensemble |
+| 5. api-fuzz (2) `deplacer-pose` | La liste vide était refusée sans que le schéma le dise | Le schéma publie 1 à 60 jours ; un jour donné deux fois, qu'aucun schéma ne sait dire, passe de 400 à 409 `jour_en_double` |
+| 6. `tests_adoc172_jalons_statut` (2) | ACHT1924 ne date plus un jalon au client par le jour d'un clic ; ce test l'attendait encore | Attentes corrigées : jalon fait, sans date |
+| 7. `DateDEmissionTests` | Le test écrivait un champ que l'acte n'a pas ; la date tapée vit dans `surcharges` | Test corrigé |
+
+`stage-names` : un seul échec restant, la garde de placement des tests (AMET84). Les morceaux 4 et 6 des tests serveur ont été
+ANNULÉS dans ce run : leur résultat n'est pas connu.
+
+Joué ici : le calcul des 80 DH, le schéma publié et les 5 tests sans base de `JoursAEcrireSansBaseTests`. Les autres tests
+corrigés demandent une base : non joués.

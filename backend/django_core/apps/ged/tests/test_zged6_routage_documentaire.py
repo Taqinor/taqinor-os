@@ -198,9 +198,10 @@ class ServiceTests(ZGed6Base):
         deux documents, une version chacun ; le nom corrigé de A reste une
         version du document de A ; un rendu sans client, entre deux clients
         connus, n'est versé chez aucun des deux."""
-        RoutageDocumentaire.objects.create(
+        # Le réglage existe déjà : chaque société naît avec (ADOC75).
+        RoutageDocumentaire.objects.update_or_create(
             company=self.co_a, source='ventes_avoir',
-            cabinet_cible=self.cab_a, dossier_cible='Avoirs')
+            defaults={'cabinet_cible': self.cab_a, 'dossier_cible': 'Avoirs'})
         de_a = self._avoir(b'A', client_id=11, client_nom='Alaoui')
         version_a = de_a.versions.get().pk
         de_b = self._avoir(b'B', client_id=12, client_nom='Alaoui')
@@ -218,9 +219,10 @@ class ServiceTests(ZGed6Base):
     def test_sans_client_versionne_comme_avant(self):
         """APOD23 — émetteur qui ne passe pas le client, ou document routé
         avant le discriminant : une nouvelle version, comme aujourd'hui."""
-        RoutageDocumentaire.objects.create(
+        # Le réglage existe déjà : chaque société naît avec (ADOC75).
+        RoutageDocumentaire.objects.update_or_create(
             company=self.co_a, source='ventes_avoir',
-            cabinet_cible=self.cab_a, dossier_cible='Avoirs')
+            defaults={'cabinet_cible': self.cab_a, 'dossier_cible': 'Avoirs'})
         premier = self._avoir(b'A')
         self.assertNotIn('routage_client_id', premier.custom_data)
         self.assertEqual(self._avoir(b'B', client_id=11).pk, premier.pk)
