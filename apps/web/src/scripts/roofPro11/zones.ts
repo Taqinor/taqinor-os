@@ -20,7 +20,7 @@ import { type Obstacle } from '../../lib/obstacles';
 import { pivoterSite } from './siteRotation'; // ACAL514
 import { hasManualEdits } from '../../lib/layoutVariability'; // D-ACAL-250 — la même règle « à la main » que prefill.ts
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
-import { peindreTotalProduction, phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
+import { ligneALecran, peindreTotalProduction, phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
 import { kwcDuSite, peindrePhraseTailles } from './tailleConception'; // T4-X9-007, R26-5
 import { poseAfficheeDuPan } from './poseEnregistree'; // T4-X2-010
 import { garderPoseProposee, poseSeulementProposee } from './besoinDuPanVu'; // ACAL2167
@@ -532,11 +532,12 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     if (!ctx.closed || ctx.vertices.length < 3) return null;
     const res = ctx.roofType === 'pitched' ? ctx.pitchedLiveResult : ctx.liveResult;
     if (!res || ('northFacing' in res && res.northFacing)) return null;
-    const w = res.winner;
+    // La ligne choisie de « Comparer les poses » prime sur le gagnant : le Total ET le document sont ceux de la pose dessinée.
+    const ligne = ligneALecran(ctx), w = ligne ?? res.winner;
     if (w.placedCount <= 0) return null;
     // ACAL356 — le dérate ombrage × horizon de la carte ; économies recalculées du kWh dératé,
-    // plafonnées à la facture (1 ⇒ chiffres du solveur inchangés).
-    const f = facteurDerateAnnuel(ctx);
+    // plafonnées à la facture (1 ⇒ chiffres du solveur inchangés). Les chiffres de la ligne sont DÉJÀ dératés.
+    const f = ligne ? 1 : facteurDerateAnnuel(ctx);
     // ACAL1514 — la pose DESSINÉE (« − » / « + » en disposition personnalisée) prime sur le gagnant du solveur, qui ne bouge pas.
     const dessinee = poseDessineeDuPanActif(ctx); // lot 22 — le même nombre que la note du nombre de panneaux
     const n = dessinee != null && dessinee !== w.placedCount ? dessinee : w.placedCount;

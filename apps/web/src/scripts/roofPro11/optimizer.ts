@@ -740,7 +740,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     syncNeedControl(o.grid.count, o.family === 'eastwest' ? 'Est-Ouest' : 'plein sud', motifPanActif(o.pack, o.grid, placed, o.setbackM != null ? retraitApplique(setbacksForMargin(o.setbackM > 0 ? 'keep' : 'remove'), o.setbackM) : null), ecartes, o.pack); // ACAL549 : le retrait UNIFORME réellement passé au pavage par l'appelant (matrix.ts) ; absent → pas de retrait cité ; lot 64 : les retraits SAISIS passés au pavage de la ligne (paveLigneMatrice) ; ACAL1526, ACAL1618
     syncTiltControl(o.tiltDeg, o.isReco);
     if (o.isReco) paintMaxLine();
-    highlightRow(o.rowId);
+    highlightRow(o.rowId); syncProductionWindow();
   }
 
   /** Reflète l'inclinaison RÉELLEMENT dessinée dans le curseur + son libellé.

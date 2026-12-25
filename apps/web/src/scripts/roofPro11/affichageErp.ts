@@ -248,6 +248,17 @@ export function productionServie(chiffrage: ChiffrageAtelier | null | undefined,
   return prod != null && memeTaille(serviNb(chiffrage?.kwc), kwc) ? prod : null;
 }
 
+/** La ligne de « Comparer les poses » choisie (toujours identifiée par son `rowId`), sinon `null` : aucune ligne choisie. */
+const ligneChoisie = (ctx: Pick<Ctx, 'configAffichee'>) => (ctx.configAffichee?.rowId != null ? ctx.configAffichee : null);
+
+/** LA pose à l'écran d'un toit plat, quand une ligne de « Comparer les poses » est choisie : son plan et les chiffres peints
+ *  sur sa carte (calculés pour elle). `null` sinon : le gagnant de l'optimiseur est la pose dessinée. Carte, Total, fenêtre de
+ *  production et document la lisent TOUS ici, jamais le gagnant à côté d'un autre dessin. */
+export function ligneALecran(ctx: Pick<Ctx, 'roofType' | 'configAffichee' | 'carteAffichee'>) {
+  const l = ctx.roofType === 'pitched' ? null : ligneChoisie(ctx), c = ctx.carteAffichee;
+  return l && c ? { family: l.family, tiltDeg: l.tiltDeg, azimuthDeg: l.azimuthDeg, placedCount: c.count, kwc: c.kwc, annualKwh: c.annualKwh, savingsLow: c.savingsLow, savingsHigh: c.savingsHigh } : null;
+}
+
 /** Lot 64 (ACAL547) — la pose d'un gagnant vivant : famille, inclinaison, axe d'azimut (le nombre est déjà dans le kWc).
  *  P08-1 — une pose « alignée » dont l'azimut est 180 est la pose plein sud. */
 export const signatureDePose = (w: { family: string; tiltDeg: number; orientation?: string; azimuthDeg?: number } | null | undefined): string | null =>
