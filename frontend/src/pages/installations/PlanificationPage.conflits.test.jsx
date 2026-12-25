@@ -103,6 +103,9 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     expect(jeudi).toHaveLength(2)
     // Dans la ligne de son équipe, l'alerte la NOMME ; dans la sienne, son nom est déjà en tête.
     expect(jeudi.flatMap((c) => surLaCase(c, '.pl-case__alerte').map((e) => e.textContent))).toEqual(['Hamza Chef : deux chantiers', 'En doubleDeux chantiers le même jour'])
+    // Chaque cadre nomme les deux chantiers, même quand l'autre est sur l'autre ligne.
+    const noms = [...document.querySelectorAll('.pl-pile[data-conflit="oui"]')].map((p) => [...p.querySelectorAll('.pl-cadre__nom, .pl-carte__client')].map((e) => e.textContent).sort())
+    expect(noms.filter((n) => n.includes('Omar Test'))).toEqual([['Omar Test', 'Usine Test'], ['Omar Test', 'Usine Test']])
     expect(screen.getByText('Aussi : Hamza Chef a deux chantiers jeudi 24.')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /^Hamza Chef : 1 jour.*jeudi en double$/ })).toBeInTheDocument()
     // Le conflit de l'équipe garde sa carte et son remède.
@@ -150,7 +153,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     expect(style(document.querySelector('.pl-case[data-conflit="oui"]')).outlineStyle).not.toBe('solid')
   })
 
-  it('conflit un jour d’une pose de plusieurs jours : la part de ce jour entre dans le cadre rouge, à côté de l’autre chantier', async () => {
+  it('conflit un jour d’une pose de plusieurs jours : une seule carte étirée, et dessous le cadre rouge nomme les deux chantiers', async () => {
     const d = poseLongue()
     const eq = d.equipes.find((e) => e.jours.some((j) => j.cartes.some((c) => c.installation_id === 101)))
     const longue = eq.jours[3].cartes.find((c) => c.installation_id === 101)
@@ -162,12 +165,14 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     await screen.findByText('Semaine du 21 décembre')
     const pile = carteDe('Usine Test').closest('.pl-pile')
     expect(pile).toHaveAttribute('data-conflit', 'oui')
-    // Le cadre nomme les deux chantiers, puis dit le conflit ; aucune carte étirée ne le couvre.
-    expect([...pile.querySelectorAll('.pl-carte__client')].map((x) => x.textContent)).toEqual(['Villa Bennani', 'Usine Test'])
+    // Le cadre nomme les deux chantiers en entier, puis dit le conflit.
+    expect([...pile.querySelectorAll('.pl-cadre__nom, .pl-carte__client')].map((x) => x.textContent)).toEqual(['Villa Bennani', 'Usine Test'])
     expect(pile.lastElementChild).toHaveTextContent('Deux chantiers le même jour')
-    expect(document.querySelector('.pl-cadre-haut')).toBeNull()
-    // Les deux autres jours de la pose restent, chacun à sa place.
-    expect([...document.querySelectorAll('.pl-rang[data-du]')].filter((x) => x.textContent.includes('Villa Bennani')).map((x) => x.dataset.du).sort()).toEqual(['2026-12-23', '2026-12-24', '2026-12-25'])
+    // La pose de trois jours reste UNE carte, sur son propre rang de la bande : elle ne couvre pas le cadre.
+    const bandes = [...document.querySelectorAll('.pl-rang[data-du]')].filter((x) => x.querySelector('.pl-carte__client')?.textContent.includes('Villa Bennani'))
+    expect(bandes.map((x) => [x.dataset.du, x.dataset.au])).toEqual([['2026-12-23', '2026-12-25']])
+    expect(pile.contains(bandes[0])).toBe(false)
+    expect(Number(pile.style.gridRow.split(' / ')[0])).toBeGreaterThan(Number(bandes[0].style.gridRow))
   })
 
   it('tour 2 (6) · « Proposé ici » se voit même pour une personne sans ligne, et se dit hors de la semaine', async () => {

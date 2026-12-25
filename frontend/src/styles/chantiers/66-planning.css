@@ -125,8 +125,8 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   margin-top: 8px; padding: 4px 4px 8px; border: solid var(--ch-refus); border-width: 2px; border-radius: var(--ch-rayon-tuile);
   background: color-mix(in srgb, var(--ch-refus) 5%, transparent);
 }
-.chantiers-v2 .pl-pile[data-conflit='oui'][data-sous='oui'] { margin-top: 0; padding-top: 0; border-top-width: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
-.chantiers-v2 .pl-cadre-haut { margin: 8px 4px 0; border: 2px solid var(--ch-refus); border-bottom: 0; border-radius: var(--ch-rayon-tuile) var(--ch-rayon-tuile) 0 0; pointer-events: none; }
+/* Un chantier du conflit dont la carte passe au-dessus, ou est sur une autre ligne : son nom entier. */
+.chantiers-v2 .pl-cadre__nom { padding: 0 2px; font-size: 13px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; pointer-events: auto; }
 /* Geste discret sous une carte ou dans un dialogue (« Changer la date », « Valider »). */
 .chantiers-v2 .pl-lien { align-self: flex-start; min-height: var(--ch-cible); padding: 0 6px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: var(--ch-texte-2); text-align: left; text-decoration: underline; cursor: pointer; }
 /* Sur UNE ligne dans une carte de 93 px : elle ne touche plus le contour pointillé. */
@@ -454,7 +454,11 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-pile[data-sous='oui'] { margin-top: 0; }
   .ch-coque[data-cadre='plein'] .pl-pile > .pl-rang { margin: 0; }
   .ch-coque[data-cadre='plein'] .pl-pile[data-conflit='oui'] { padding-bottom: 4px; }
-  .ch-coque[data-cadre='plein'] .pl-cadre-haut { margin-top: 4px; }
+  /* Le cadre prend la largeur du jour : « Usine Atlas Plast » s'y lit sur une ligne. */
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-pile[data-conflit='oui'] { gap: 3px; margin-inline: 2px; padding: 3px 2px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-cadre__nom { font-size: 12px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-pile[data-conflit='oui'] .pl-case__alerte { display: block; padding: 0 2px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-pile[data-conflit='oui'] .pl-case__alerte > svg { display: inline-block; margin: 0 4px 0 0; vertical-align: -2px; }
   /* Plein cadre : « Changer la date » est un signe au coin bas droit de la carte (cible de 44 px),
      plus une ligne sous elle : toute la semaine tient au-dessus du pli. */
   .ch-coque[data-cadre='plein'] .pl-rang[data-geste='oui'] { position: relative; }
@@ -462,6 +466,8 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-carte__geste > svg { display: block; width: 16px; height: 16px; }
   .ch-coque[data-cadre='plein'] .pl-carte__geste > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ch-coque[data-cadre='plein'] .pl-rang[data-geste='oui'] > .pl-carte > :last-child::after { content: ''; flex: 0 0 auto; display: inline-block; width: 20px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-pile[data-conflit='oui'] .pl-carte { padding-left: 6px; padding-right: 4px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-pile[data-conflit='oui'] > .pl-rang[data-geste='oui'] > .pl-carte > :last-child::after { width: 16px; }
   /* Le retard se dit en toutes lettres sur une carte au bord rouge : son signe lui prenait deux lignes. */
   .ch-coque[data-cadre='plein'] .pl-carte > .pl-case__alerte > svg { display: none; }
   .ch-coque[data-cadre='plein'] .pl-case { padding-top: 10px; }
@@ -485,12 +491,13 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-pile { gap: 6px; margin: 14px 4px 8px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-pile[data-sous='oui'] { margin-top: 0; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-pile[data-conflit='oui']:not([data-sous='oui']) { align-self: stretch; margin-top: 8px; }
-  .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-cadre-haut { margin-top: 8px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-carte { box-sizing: border-box; min-height: 86px; padding: 8px 6px 8px 11px; gap: 3px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-rang[data-etiree='oui'] > .pl-carte { padding-right: 46px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-carte[data-attente='oui'] { padding: 7px 8px 5px 10px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-rang[data-etiree='oui'] > .pl-carte[data-attente='oui'] { min-height: 92px; padding: 9px 46px 8px 12px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-pile[data-conflit='oui'] .pl-carte { min-height: 62px; padding: 5px 2px 4px 9px; gap: 2px; }
+  /* Une carte étirée au-dessus d'un cadre rouge prend la hauteur des cartes en conflit : la semaine tient. */
+  .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-rang[data-etiree='oui'] > .pl-carte[data-conflit='oui'] { min-height: 62px; }
   /* Le conflit se dit en toutes lettres, comme sur la maquette. */
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-rang--alerte .pl-case__alerte > span[aria-hidden='true'] { display: none; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-rang--alerte .sr-only { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; white-space: normal; }

@@ -7,7 +7,7 @@ import installationsApi from '../../api/installationsApi'
 import RechercheAilleurs from './PlanningRecherche'
 import { Spinner } from '../../ui'
 import {
-  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, attenteClient, remedesDe, rangerBande, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, raisonRemede, nomJalon,
+  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, ATTENTE, attenteClient, remedesDe, rangerBande, nomsDuCadre, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, raisonRemede, nomJalon,
 } from './PlanningSemaine.helpers'
 
 // La carte (Leaflet) est un gros module : chargée à la demande, comme « Ma tournée ».
@@ -206,7 +206,7 @@ export function PlanningCarte({ equipes, q, onPosition }) {
   )
 }
 
-export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser, estompe = false, risques = [], conflit = false }) {
+export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser, estompe = false, risques = [], conflit = false, dansCadre = false }) {
   const { cartes, attente, debut, fin } = segment
   const c = cartes[0]
   const derniere = cartes[cartes.length - 1]
@@ -244,7 +244,7 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
       {c.materiel_manques > 0 && <span className="pl-carte__alerte">{`${c.materiel_manques} ${c.materiel_manques > 1 ? 'manquent' : 'manque'}`}</span>}
       {livraison && <span className="pl-carte__alerte">{livraison}</span>}
       {c.retard_jours > 0 && <span className="pl-case__alerte"><Alerte />{`En retard de ${c.retard_jours} ${pluriel(c.retard_jours, 'jour')}`}</span>}
-      {attente && <span className="pl-carte__alerte">{etiree && <span className="pl-carte__rond" aria-hidden="true" />}{attente}</span>}
+      {attente && <span className="pl-carte__alerte">{etiree && <span className="pl-carte__rond" aria-hidden="true" />}{dansCadre && attente === ATTENTE ? <><span className="sr-only">{attente}</span><span aria-hidden="true" title={attente}>À{'\u00a0'}confirmer</span></> : attente}</span>}
     </Link>
   )
   return (
@@ -264,11 +264,11 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
 // Une ligne de la grille. Les cases du jour (cible de dépôt, « Libre », cadre du conflit)
 // tiennent toute la hauteur de la bande ; les cartes sont posées par-dessus, sur leurs rangs.
 export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, cartesServies, risques, q, survol, depot, glisser, onPlanifier, onRedater, onValider, onVoir, onRetirer, equipeAuTravail }) {
-  const { segments, etires, piles } = rangerBande(eq, jours, absences, proposes, conflits)
+  const { segments, etires, piles } = rangerBande(eq, jours, absences, proposes)
   const cle = (date) => `${eq.equipe_id}t${eq.technicien_id ?? ''}${date}`
-  const alertes = jours.map((j, i) => {
+  const enConflit = jours.map((j, i) => {
     const ids = segments.filter((g) => g.cartes && g.debut <= i && i <= g.fin).map((g) => g.cartes[i - g.debut].intervention_id)
-    return conflits.filter((k) => k.date === j.date && (k.ligne ? k.ligne === cleLigne(eq) : (k.cartes ?? []).some((id) => ids.includes(id)))).map((k) => alerteConflit(k, cartesServies, eq.nom))
+    return conflits.filter((k) => k.date === j.date && (k.ligne ? k.ligne === cleLigne(eq) : (k.cartes ?? []).some((id) => ids.includes(id))))
   })
   const rangs = Math.max(1, ...piles.map((p) => p.sous))
   const ailleurs = proposes.filter((x) => !jours.some((j) => j.date === x.date)).sort((a, b) => a.date.localeCompare(b.date))
@@ -307,6 +307,7 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
     return (
       <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} segment={g} jours={jours}
         risques={risques.filter((r) => r.intervention_id != null && ids.includes(r.intervention_id))}
+        dansCadre={g.fin === g.debut && enConflit[g.debut].length > 0}
         conflit={g.cartes.some((x, i) => x.conflit || conflits.some((k) => k.ligne === cleLigne(eq) && k.date === jours[g.debut + i].date && k.poses.includes(x)))}
         estompe={!correspond(q, c.client, c.ville, c.reference, eq.nom)}
         glisser={glisser} onRedater={onRedater && c.peut_modifier !== false ? (x, date) => onRedater(x, date, eq) : null}
@@ -331,31 +332,35 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
         </span>
       </div>
       {jours.map((j, i) => (
-        <div key={j.date} className="pl-case" data-jour={j.date} data-conflit={alertes[i].length ? 'oui' : undefined}
+        <div key={j.date} className="pl-case" data-jour={j.date} data-conflit={enConflit[i].length ? 'oui' : undefined}
           data-survol={survol === cle(j.date) ? 'oui' : undefined} style={{ gridColumn: i + 2 }} {...depot(cle(j.date), j.date, eq)}>
           {vide(j.date) && piles[i].sous === 0 && piles[i].segments.length === 0 && <span className="pl-case__vide">{vide(j.date)}</span>}
         </div>
       ))}
       {muette && <span className="pl-case__vide pl-bande__muette">Non visible avec votre compte</span>}
-      {/* Conflit : le cadre serre les cartes du jour. Avec une carte étirée il se dessine en deux
-          morceaux qui se touchent ; celui du haut passe DERRIÈRE la carte, dont le texte reste entier. */}
-      {piles.map((p, i) => p.sous > 0 && alertes[i].length > 0 && (
-        <span key={`h${jours[i].date}`} className="pl-cadre-haut" aria-hidden="true" style={{ gridColumn: i + 2, gridRow: `1 / ${p.sous + 1}` }} />
-      ))}
       {etires.map(segment)}
-      {piles.map((p, i) => (p.segments.length > 0 || alertes[i].length > 0) && (
-        <div key={`p${jours[i].date}`} className="pl-pile" data-sous={p.sous > 0 ? 'oui' : undefined} data-conflit={alertes[i].length ? 'oui' : undefined}
-          style={{ gridColumn: i + 2, gridRow: `${p.sous + 1} / -1` }}>
-          {p.segments.map(segment)}
-          {alertes[i].length > 0 && (
-            <div className="pl-rang pl-rang--alerte" data-du={jours[i].date} data-au={jours[i].date}>
-              {/* Une case fait 93 px : « En double » tient sur une ligne, la phrase entière reste à l'infobulle et aux lecteurs d'écran. */}
-              {alertes[i].map((t) => <span key={t} className="pl-case__alerte" title={t}><Alerte />{t.endsWith(' le même jour') ? <><span aria-hidden="true">En double</span><span className="sr-only">{t}</span></> : <span>{t}</span>}</span>)}
-            </div>
-          )}
-        </div>
+      {piles.map((p, i) => (p.segments.length > 0 || enConflit[i].length > 0) && (
+        <PileDuJour key={`p${jours[i].date}`} pile={p} rang={i} date={jours[i].date} conflits={enConflit[i]} cartesServies={cartesServies} ligne={eq.nom}>{p.segments.map(segment)}</PileDuJour>
       ))}
     </div>
   )
 }
 
+// La pile d'un jour, sous les cartes étirées. En conflit, elle est le cadre rouge, entier et seul sur
+// sa place : aucune carte ne le couvre, et il nomme chaque chantier du conflit.
+function PileDuJour({ pile, rang, date, conflits, cartesServies, ligne, children }) {
+  const alertes = conflits.map((k) => alerteConflit(k, cartesServies, ligne))
+  return (
+    <div className="pl-pile" data-sous={pile.sous > 0 ? 'oui' : undefined} data-conflit={alertes.length ? 'oui' : undefined}
+      style={{ gridColumn: rang + 2, gridRow: `${pile.sous + 1} / -1` }}>
+      {nomsDuCadre(pile, conflits, cartesServies).map((c) => <span key={c.installation_id} className="pl-cadre__nom" title={[c.client, c.ville].filter(Boolean).join(' — ')}>{c.client}</span>)}
+      {children}
+      {alertes.length > 0 && (
+        <div className="pl-rang pl-rang--alerte" data-du={date} data-au={date}>
+          {/* Une case fait 93 px : « En double » tient sur une ligne, la phrase entière reste à l'infobulle et aux lecteurs d'écran. */}
+          {alertes.map((t) => <span key={t} className="pl-case__alerte" title={t}><Alerte />{t.endsWith(' le même jour') ? <><span aria-hidden="true">En double</span><span className="sr-only">{t}</span></> : <span>{t}</span>}</span>)}
+        </div>
+      )}
+    </div>
+  )
+}

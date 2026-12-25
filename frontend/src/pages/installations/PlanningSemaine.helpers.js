@@ -59,9 +59,10 @@ export function lundisDuMois(mois) {
 
 // La réponse du client, SERVIE à l'identique sur chaque jour de la pose (`confirmation_client`) :
 // une seule lecture pour les vues Semaine, Mois et Carte.
+export const ATTENTE = 'Client à confirmer'
 export function attenteClient(c) {
   const k = c.confirmation_client
-  if (k?.etat === 'a_confirmer') return 'Client à confirmer'
+  if (k?.etat === 'a_confirmer') return ATTENTE
   if (k?.etat === 'autre_date_proposee') return k.date_proposee ? `Le client propose le ${abrege(k.date_proposee)} ${quantieme(k.date_proposee)} ${moisFr(k.date_proposee)}` : 'Le client propose une autre date'
   return null
 }
@@ -131,11 +132,10 @@ export const moisVoisin = (mois, n) => {
 // cartes du même chantier et du même type qui se suivent dans la ligne forment un segment.
 // Un segment étiré prend le premier rang libre sur ses jours ; ce qui tient dans UN jour
 // s'empile dessous, dans la pile de ce jour : la hauteur d'un jour ne pousse plus les autres.
-// Un jour où cette pose est en double coupe la carte étirée (L4-PLA-1) : sa part de ce jour va dans
-// le cadre rouge avec l'autre chantier, et le cadre montre les deux noms.
-export function rangerBande(eq, jours, absences, proposes, conflits = []) {
+// Un conflit ne coupe pas la carte : elle passe au-dessus, sur son rang, et le cadre rouge du jour,
+// dans la pile, nomme les deux chantiers (`nomsDuCadre`).
+export function rangerBande(eq, jours, absences, proposes) {
   const segments = []
-  const enRouge = (c, j) => conflits.some((k) => k.genre !== 'absence' && k.date === j.date && (k.cartes ?? []).includes(c.intervention_id))
   for (const x of absences) {
     jours.forEach((j, i) => {
       if (!(x.jours ?? []).includes(j.date)) return
@@ -147,7 +147,7 @@ export function rangerBande(eq, jours, absences, proposes, conflits = []) {
   jours.forEach((j, i) => {
     for (const c of (eq.jours ?? []).find((x) => x.date === j.date)?.cartes ?? []) {
       const attente = attenteClient(c)
-      const suite = c.intervention_id == null || enRouge(c, j) ? null : segments.find((g) => g.cartes && g.fin === i - 1 && !enRouge(g.cartes.at(-1), jours[i - 1]) && g.attente === attente
+      const suite = c.intervention_id == null ? null : segments.find((g) => g.cartes && g.fin === i - 1 && g.attente === attente
         && g.cartes[0].intervention_id != null && g.cartes[0].installation_id === c.installation_id && g.cartes[0].type === c.type)
       if (suite) { suite.fin = i; suite.cartes.push(c) } else segments.push({ cartes: [c], attente, debut: i, fin: i })
     }
@@ -167,6 +167,13 @@ export function rangerBande(eq, jours, absences, proposes, conflits = []) {
   }
   const piles = jours.map((_, i) => ({ sous: pris[i].size ? Math.max(...pris[i]) + 1 : 0, segments: segments.filter((g) => g.debut === i && g.fin === i) }))
   return { segments, etires, piles }
+}
+// Les chantiers d'un conflit qui n'ont pas leur propre carte dans la pile du jour : celui de la carte
+// étirée qui passe au-dessus, celui d'une autre ligne. Le cadre les écrit, il se lit donc seul.
+export function nomsDuCadre(pile, conflits, cartesServies) {
+  const ids = conflits.flatMap((k) => k.cartes ?? [])
+  const vus = new Set(pile.segments.flatMap((g) => (g.cartes ?? []).map((c) => c.installation_id)))
+  return cartesServies.filter((c) => c.intervention_id != null && ids.includes(c.intervention_id) && !vus.has(c.installation_id) && vus.add(c.installation_id))
 }
 export const place = (g) => (g.fin > g.debut ? { gridColumn: `${g.debut + 2} / ${g.fin + 3}`, gridRow: g.rang + 1, ...(g.rang ? { marginTop: 0 } : {}) } : undefined)
 
