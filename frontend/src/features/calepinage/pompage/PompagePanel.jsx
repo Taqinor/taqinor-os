@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import RetourAtelier from '../atelier/RetourAtelier'
 import Pourquoi from '../commun/Pourquoi'
+import ChoixPompe from './ChoixPompe'
 import { PHRASE_SANS_VARIATEUR } from '../../ventes/etudePompagePreviewPur'
 import { oublierLecturesServies, useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
 import { totalPose } from '../surfacePose'
@@ -611,8 +612,8 @@ export default function PompagePanel({ calepinageId: idPropose }) {
   const mentionDe = (cle) => (saisies[cle] === undefined && prefill[cle]
     ? `Repris de la fiche du lead${prefill[cle].libelle ? ` · ${prefill[cle].libelle}` : ''}` : null)
 
-  const calculer = (evenement) => {
-    evenement.preventDefault()
+  const calculer = (evenement, complement = {}) => {
+    evenement?.preventDefault()
     if (!calepinageId) return
     setEnCours(true)
     setRefus(null)
@@ -622,7 +623,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
       Object.entries(p).filter(([, v]) => v !== '' && v != null))).filter((p) => Object.keys(p).length)
     const repris = Object.fromEntries(Object.entries(prefill).map(([cle, p]) => [cle, p.valeur]))
     const corps = Object.fromEntries(
-      Object.entries({ ...repris, ...saisies, pompes_variateur: pompes }).filter(([, v]) => v !== '' && v != null
+      Object.entries({ ...repris, ...saisies, ...complement, pompes_variateur: pompes }).filter(([, v]) => v !== '' && v != null
         && !(Array.isArray(v) && v.length === 0)),
     )
     Promise.resolve(calepinageApi.calepinages.pompage(calepinageId, corps))
@@ -637,6 +638,12 @@ export default function PompagePanel({ calepinageId: idPropose }) {
           || 'Le dimensionnement n’a pas pu être calculé.')
       })
       .finally(() => setEnCours(false))
+  }
+
+  // D-ACAL-322 — le choix part TOUT DE SUITE avec la saisie en cours : le serveur le range avec elle.
+  const choisirPompe = (choix) => {
+    majChamp('pompe_gardee', choix)
+    calculer(null, { pompe_gardee: choix })
   }
 
   const erreurs = resultat?.erreurs ?? {}
@@ -749,6 +756,9 @@ export default function PompagePanel({ calepinageId: idPropose }) {
               {`Rien n’a été enregistré dans le calepinage${resultat.motif_non_enregistre ? ` : ${resultat.motif_non_enregistre}` : ''}.`}
             </p>
           )}
+          {champsFautifs.length === 0 && (
+            <ChoixPompe pompeDevis={pompeDevis} pompe={pompe} choix={saisies.pompe_gardee} enCours={enCours} onChoisir={choisirPompe} />
+          )}
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 @lg:grid-cols-4">
             <div data-testid="cal-pompage-hmt">
               <dd className="fig text-lg text-foreground">
@@ -773,7 +783,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
             {autrePompe && <div data-testid="cal-pompage-pompe">
               <dd className="text-sm text-foreground">{valeur(pompe?.nom)}</dd>
               <dt className="text-xs font-semibold uppercase tracking-wide mt-0.5 text-muted-foreground">
-                {pompeDevis ? 'Autre pompe proposée par le calcul' : 'Pompe retenue'}{pompe?.pompe_kw != null ? ` · ${pompe.pompe_kw} kW` : ''}
+                {pompeDevis ? 'Autre pompe proposée par le calcul' : 'Pompe retenue'}{pompe?.pompe_kw != null ? ` · ${formatNumber(pompe.pompe_kw)} kW` : ''}
                 <Pourquoi cle="pompage.pompe" valeurs={resultat} />
               </dt>
             </div>}

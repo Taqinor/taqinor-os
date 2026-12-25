@@ -37,6 +37,9 @@ le cloisonnement par société, les droits de lecture, la vérité d'un document
 from core import audit_registry
 from core.conflit_etat import ConflitEtat
 
+#: APOD1 (D-APOD-1) — le droit qui FAIT le Directeur ; lui seul l'octroie.
+#: « Voir le journal » n'est qu'un droit de lecture.
+CODE_DROIT = 'passe_outre_directeur'
 #: En-tête que l'écran pose quand le Directeur a confirmé « Passer outre ».
 ENTETE = 'X-Taqinor-Passe-Outre'
 #: Sa seule valeur reconnue — et la valeur de la clé ``passe_outre`` du refus.
@@ -48,22 +51,55 @@ CLE = 'passe_outre'
 CLE_EFFET = 'passe_outre_effet'
 #: Début de la ligne écrite au journal d'activité.
 PREFIXE_JOURNAL = 'Passe-outre du directeur'
+#: Refus dit à qui touche au droit de passe-outre d'un rôle sans être Directeur.
+REFUS_OCTROI = 'Seul le Directeur octroie le passe-outre.'
+#: Refus dit à qui donne un rôle portant ce droit sans être Directeur.
+REFUS_ATTRIBUTION = 'Seul un Directeur peut donner le rôle « Directeur ».'
+CODE_ATTRIBUTION = 'role_directeur'
+#: Champ du corps où l'écran peut écrire le motif du passe-outre. Le motif est
+#: TRACÉ quand il est écrit, JAMAIS exigé ici (décision de l'orchestrateur du
+#: 24/12/2026 : aucune décision du fondateur ne l'impose à ces gels).
+CHAMP_MOTIF = 'motif_passe_outre'
 
 
 def est_directeur(user):
     """Le compte porte-t-il l'autorité « Directeur » ?
 
-    Même règle que ``installations.services.est_directeur`` (AUD326) :
-    superuser toujours ; rôle fin → il porte ``journal_activite_voir``, le
-    droit réservé au Directeur ; compte hérité sans rôle fin → palier
+    UNIQUE source de la règle (APOD10 : ``installations.services``, la
+    configuration des étapes et le dossier contractuel la lisent ici) :
+    superuser toujours ; rôle fin → il porte ``passe_outre_directeur``, que
+    seul un Directeur octroie (APOD1) ; compte hérité sans rôle fin → palier
     administrateur (le propriétaire)."""
     if not (user and getattr(user, 'is_authenticated', False)):
         return False
     if getattr(user, 'is_superuser', False):
         return True
     if getattr(user, 'role_id', None):
-        return 'journal_activite_voir' in (user.role.permissions or [])
+        return CODE_DROIT in (user.role.permissions or [])
     return bool(getattr(user, 'is_admin_role', False))
+
+
+def octroi_refuse(user, avant, apres):
+    """Ce compte ajoute-t-il ou retire-t-il le droit de passe-outre d'un rôle
+    sans être Directeur ? ``user`` absent = appel interne, permis."""
+    change = (CODE_DROIT in (avant or [])) != (CODE_DROIT in (apres or []))
+    return change and user is not None and not est_directeur(user)
+
+
+def attribution_refusee(user, role, role_id_avant=None):
+    """D-CHL5-71 — donner à un compte (ou à une fonction) un rôle qui porte le
+    passe-outre appartient au Directeur. Le rôle déjà porté (``role_id_avant``)
+    n'est pas donné. Sans auteur connu (annuaire externe), c'est refusé."""
+    return (role is not None and CODE_DROIT in (role.permissions or [])
+            and role.pk != role_id_avant and not est_directeur(user))
+
+
+def exiger_attribution(user, role, role_id_avant=None):
+    """403 ``role_directeur`` quand ``attribution_refusee``."""
+    if attribution_refusee(user, role, role_id_avant):
+        from rest_framework.exceptions import PermissionDenied
+        raise PermissionDenied(
+            {'detail': REFUS_ATTRIBUTION, 'code': CODE_ATTRIBUTION})
 
 
 def _requete(request=None):
@@ -94,6 +130,18 @@ def accorde(request=None, user=None):
     journal a posée pour ce fil. ``user`` : à défaut, celui de la requête."""
     requete = _requete(request)
     return demande(requete) and est_directeur(_utilisateur(requete, user))
+
+
+def motif_ecrit(request=None):
+    """Le motif que le Directeur a écrit dans le dialogue (corps de la
+    requête, ``motif_passe_outre``), nettoyé ; vide s'il n'y en a pas."""
+    requete = _requete(request)
+    requete = getattr(requete, 'requete_drf', requete)
+    corps = getattr(requete, 'data', None)
+    if not hasattr(corps, 'get'):
+        return ''
+    valeur = corps.get(CHAMP_MOTIF)
+    return valeur.strip() if isinstance(valeur, str) else ''
 
 
 def marquer(corps, request=None, user=None, effet=None):
@@ -135,14 +183,19 @@ def tracer(objet, geste, *, request=None, user=None,
 
 
 def franchir(corps, *, request=None, user=None, objet=None, geste='',
-             action='update', changes=None, code=None, effet=None):
+             action='update', changes=None, code=None, effet=None,
+             motif=None):
     """À appeler là où un GEL PAR STATUT refuse.
 
     Passe-outre accordé → écrit la ligne de journal et rend ``True`` : la
     garde laisse passer. Sinon lève le 409 ``ConflitEtat`` de ``corps``,
-    marqué pour un Directeur (avec ``effet``, la conséquence annoncée)."""
+    marqué pour un Directeur (avec ``effet``, la conséquence annoncée).
+    ``motif`` : le motif du Directeur ; à défaut, celui qu'il a écrit dans le
+    dialogue (``motif_ecrit``, corps de la requête). Inscrit par ``tracer``
+    dans la même forme que partout (« … — motif : … ») quand il existe ;
+    jamais exigé : sans motif, le passe-outre passe et la ligne n'en porte pas."""
     if not accorde(request, user):
         raise refus(corps, request, user, code, effet)
-    tracer(objet, geste, request=request, user=user,
-           action=action, changes=changes)
+    tracer(objet, geste, request=request, user=user, action=action,
+           changes=changes, motif=motif or motif_ecrit(request) or None)
     return True

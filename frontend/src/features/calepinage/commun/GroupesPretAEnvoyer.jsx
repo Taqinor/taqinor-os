@@ -415,7 +415,7 @@ const MOTIF_EN_CLAIR = {
     + ' existante est bonne, en cochant « Justification de la continuité de la terre existante ». Un approbateur peut déroger.',
 }
 
-function LigneCourte({ c, premierARegler, onRegler }) {
+function LigneCourte({ c, premierARegler, onRegler, suite = null }) {
   const cible = cibleDuReglage(c) // T4-U4-007 — la cible du point servi
   const aRegler = (c.etat === 'a_regler' || c.etat === 'bloquant') && Boolean(cible?.onglet || cible?.lead)
   const motif = aRegler ? MOTIF_EN_CLAIR[cible.champ] : ''
@@ -426,7 +426,9 @@ function LigneCourte({ c, premierARegler, onRegler }) {
         : <Pastille etat={c.etat} taille={18} />}
       <span className="cel-pret-texte">
         <span className="cel-pret-titre">{c.libelle}</span>
-        {c.valeur_texte ? <span className="cel-pret-detail">{valeurAffichee(c)}</span> : null}
+        {c.valeur_texte || suite ? (
+          <span className="cel-pret-detail">{c.valeur_texte ? valeurAffichee(c) : null}{c.valeur_texte && suite ? ' · ' : null}{suite}</span>
+        ) : null}
       </span>
       <Pourquoi controle={c} />
       {inviteAAffecter(c) && (
@@ -474,7 +476,7 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
   const premierARegler = aTraiter.find((c) => c.cible?.onglet)?.code
   return (
     <section data-testid="cal-pret-a-envoyer" aria-labelledby="cel-pret-titre" aria-busy={attente || undefined} className="cel-pret">
-      <div className="cel-pret-carte" data-ton={etat.ton}>
+      <div className="cel-pret-carte" data-ton={etat.ton} data-un-seul={unSeulPoint ? 'oui' : undefined}>
         <div className="cel-pret-tete">
           <h2 id="cel-pret-titre">Prêt à envoyer ?</h2>
           {!premiere && (
@@ -493,14 +495,17 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
         )}
         {!premiere && dansCarte.length > 0 && (
           <ul className="cel-pret-lignes cel-pret-lignes-regler">
-            {dansCarte.map((c) => <LigneCourte key={c.code} c={c} premierARegler={premierARegler} onRegler={onRegler} />)}
+            {/* ACAL1830 — « et N autres » se lit sur la ligne de détail du point montré : la carte garde la hauteur de la maquette. */}
+            {dansCarte.map((c) => (
+              <LigneCourte key={c.code} c={c} premierARegler={premierARegler} onRegler={onRegler}
+                suite={reportes.length > 0 ? (
+                  <button type="button" data-testid="cal-pret-autres" className="cel-pret-autres" aria-expanded={deplie}
+                    onClick={montrerLesAutres}>
+                    {reportes.length > 1 ? `et ${reportes.length} autres` : 'et 1 autre'}
+                  </button>
+                ) : null} />
+            ))}
           </ul>
-        )}
-        {!premiere && reportes.length > 0 && (
-          <button type="button" data-testid="cal-pret-autres" className="cel-pret-autres" aria-expanded={deplie}
-            onClick={montrerLesAutres}>
-            {reportes.length > 1 ? `et ${reportes.length} autres` : 'et 1 autre'}
-          </button>
         )}
         {!premiere && lignes.length === 0 && <p className="cel-pret-vide">Aucun contrôle publié pour cette étape.</p>}
       </div>

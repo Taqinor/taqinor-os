@@ -56,15 +56,11 @@ def _equipe_payload(intervention, prenoms=False):
 
 
 def _public_url(path, request=None):
-    """AFAC94 — lien client ABSOLU : ``request.build_absolute_uri`` quand la
-    requête est connue (schéma relayé par ``SECURE_PROXY_SSL_HEADER``), sinon
-    ``settings.PUBLIC_BASE_URL`` (même repli que ``ventes`` : sans réglage, le
-    chemin reste relatif au domaine qui sert la page)."""
-    if request is not None:
-        return request.build_absolute_uri(path)
-    from django.conf import settings
-    base = getattr(settings, 'PUBLIC_BASE_URL', '') or ''
-    return base.rstrip('/') + path if base else path
+    """AFAC94 / ACHT1971 — lien client ABSOLU, par LA règle des liens publics
+    (``ventes.services.public_url``) : ``PUBLIC_BASE_URL`` dès qu'elle est
+    réglée, sinon l'hôte de la requête, sinon le chemin seul."""
+    from apps.ventes.services import public_url
+    return public_url(path, request)
 
 
 def _photos_payload(intervention, *, public_token=None, request=None):
@@ -144,10 +140,16 @@ def _photos_payload_embarquees(intervention):
     (ou illisibles) sont comptées, jamais silencieusement perdues."""
     from apps.records.models import Attachment
 
+    from . import field_services
     groupes = _photos_payload(intervention)
     embarquees = 0
     poids = 0
-    non_reproduites = 0
+    # ACHT1911 — les photos prises hors des créneaux actifs ne sont jamais
+    # publiées (APUB30) : comptées, le document ne dit plus « aucune photo ».
+    toutes = [att for pieces in field_services.photos_by_slot(intervention).values()
+              for att in pieces if (att.mime or '').startswith('image/')]
+    publiees = {photo['id'] for photos in groupes.values() for photo in photos}
+    non_reproduites = sum(att.pk not in publiees for att in toutes)
     for phase in list(groupes):
         retenues = []
         for photo in groupes[phase]:
@@ -185,18 +187,12 @@ def _details_serie(caracteristiques):
 
 
 def _designation_imprimee(ligne, du_devis=False):
-    """Garde de fusion B1 — la désignation SAISIE À LA MAIN s'imprime sans
-    montant écrit (« Location nacelle 900 DH » → « Location nacelle »), quel
-    que soit le profil. Celle d'un PRODUIT du catalogue sort mot pour mot
-    (« Coffret DH 63 » est un calibre) : ligne du devis liée à un produit
-    (``du_devis``), ou texte égal au nom du produit lié."""
-    from core.texte_libre import pour_document
-    nom = (ligne.produit.nom or '').strip() if ligne.produit_id else ''
-    texte = (ligne.designation or '').strip() or nom
-    # ``[:255]`` : le nom est recopié coupé à la taille du champ.
-    if ligne.produit_id and (du_devis or texte in (nom, nom[:255].strip())):
-        return texte or '—'
-    return pour_document(texte) or '—'
+    """Garde de fusion B1 — la désignation saisie à la main s'imprime sans
+    montant écrit ; celle du catalogue, mot pour mot : LA règle est
+    ``core.texte_libre.designation_pour_document``."""
+    from core.texte_libre import designation_pour_document
+    nom = ligne.produit.nom if ligne.produit_id else ''
+    return designation_pour_document(ligne.designation, nom, du_devis) or '—'
 
 
 def _serials_payload(intervention):
@@ -213,23 +209,59 @@ def _serials_payload(intervention):
     ]
 
 
-def _consommation_payload(intervention):
+def _consommation_payload(intervention, public=False):
     """Matériel réellement consommé — désignation + quantités + justification.
-    JAMAIS de prix d'achat ni de marge, ni de montant écrit à la main."""
+    JAMAIS de prix d'achat ni de marge, ni de montant écrit à la main.
+
+    ACHT1910 — document du CLIENT (PDF du bureau, page et PDF du lien public) :
+    rien tant que le bureau n'a pas VALIDÉ la réconciliation. Avant, les lignes
+    sont le prévu recopié à la simple ouverture de l'onglet « Consommé »
+    (``field_capture.ensure_consommation``) et rien ne distingue une quantité
+    confirmée d'une quantité pré-remplie. L'écran du bureau, lui, lit
+    ``MaterielConsommationSerializer``.
+
+    Panneaux et onduleurs : jamais plus que les séries relevées sur le chantier,
+    quand il y en a (``selectors_lot.poses_au_plus``).
+
+    ``public`` — porte du client (page et PDF de son lien) : ce qui est posé, et
+    rien d'autre. Le prévu, l'écart et la justification, écrite pour le bureau,
+    ne sortent pas."""
     from core.texte_libre import pour_document
     cons = getattr(intervention, 'consommation', None)
-    if cons is None:
+    if cons is None or not cons.valide:
         return []
+    lignes = list(cons.lignes.select_related('produit__categorie'))
+    # Une prestation (« Installation et mise en service ») n'est pas du
+    # matériel posé : la règle de l'écran Matériel, nomenclature gelée comprise.
+    from apps.stock.selectors_prestation import est_prestation, sans_prestations
+    materiel = sans_prestations(
+        {li.produit_id: li.produit for li in lignes if li.produit_id},
+        getattr(getattr(intervention, 'installation', None), 'bom', None))
+    from .selectors_lot import poses_au_plus
+    reste = poses_au_plus(
+        intervention.installation, materiel.values()) if materiel else {}
+    dites = {}
+    for li in lignes:
+        dites[id(li)] = min(li.quantite_utilisee, reste.get(li.produit_id, li.quantite_utilisee))
+        if li.produit_id in reste:  # deux lignes d'un article : jamais deux fois ses séries
+            reste[li.produit_id] -= dites[id(li)]
+    servies = [
+        li for li in lignes
+        if (li.produit_id in materiel if li.produit_id
+            else not est_prestation(None, designation=li.designation))]
+    if public:
+        return [{'designation': _designation_imprimee(li, du_devis=not li.hors_nomenclature),
+                 'quantite_utilisee': dites[id(li)]} for li in servies]
     return [
         {
             'designation': _designation_imprimee(li, du_devis=not li.hors_nomenclature),
             'quantite_prevue': li.quantite_prevue,
-            'quantite_utilisee': li.quantite_utilisee,
-            'variance': li.variance,
+            'quantite_utilisee': dites[id(li)],
+            'variance': dites[id(li)] - (li.quantite_prevue or 0),
             'justification': pour_document(li.justification),
             'hors_nomenclature': li.hors_nomenclature,
         }
-        for li in cons.lignes.select_related('produit')
+        for li in servies
     ]
 
 
@@ -258,6 +290,12 @@ def _signataire_imprime(intervention):
     page publique du client)."""
     from core.texte_libre import pour_document
     return pour_document((intervention.signataire_nom or '').strip())
+
+
+def _heure_locale(instant):
+    """Un instant tel qu'il s'imprime : à l'heure du Maroc, jamais en UTC."""
+    from django.utils import timezone
+    return timezone.localtime(instant) if instant else None
 
 
 def _signature_payload(intervention):
@@ -314,7 +352,8 @@ def compte_rendu_pdf(intervention, prenoms=False):
     ``prenoms`` : porte publique du client — intervenants par leur prénom."""
     inst = intervention.installation
     client = getattr(inst, 'client', None)
-    context = _company_context(company=intervention.company)
+    from apps.ventes.utils.mentions_societe import poser_mention_capital
+    context = poser_mention_capital(_company_context(company=intervention.company))
     context.update({
         'intervention': intervention,
         'type_intervention': intervention.get_type_intervention_display(),
@@ -332,13 +371,14 @@ def compte_rendu_pdf(intervention, prenoms=False):
         **_acces_au_site(inst, public=prenoms),
         'date_prevue': intervention.date_prevue,
         'date_realisee': intervention.date_realisee,
-        'arrivee_site_le': intervention.arrivee_site_le,
-        'depart_depot_le': intervention.depart_depot_le,
-        'retour_depot_le': intervention.retour_depot_le,
+        'arrivee_site_le': _heure_locale(intervention.arrivee_site_le),
+        'depart_depot_le': _heure_locale(intervention.depart_depot_le),
+        'retour_depot_le': _heure_locale(intervention.retour_depot_le),
         'equipe': _equipe_payload(intervention, prenoms),
         'photos': _photos_payload(intervention),
         'serials': _serials_payload(intervention),
-        'consommation': _consommation_payload(intervention),
+        'consommation': _consommation_payload(intervention, public=prenoms),
+        'consommation_du_bureau': not prenoms,
         'reserves': _reserves_payload(intervention, prenoms),
         'signature': _signature_payload(intervention),
     })

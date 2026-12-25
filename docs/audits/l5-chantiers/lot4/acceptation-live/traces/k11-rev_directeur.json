@@ -1,0 +1,103 @@
+{
+ "etape": "k11",
+ "taches": [
+  "ACTR45",
+  "ACTR35"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T17:02:42.271Z",
+ "gestes": [
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Réception des travaux » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Dans l'acte arabe, ces textes s'impriment en français : réserves. Traduisez-les si le client lit l'arabe. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte reception",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte reception",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "REC-202612-0010",
+    "version": 1
+   },
+   "ok": true
+  },
+  {
+   "quoi": "horloge du navigateur",
+   "attendu": "2026-12-25",
+   "lu": "2026-12-25",
+   "ok": true
+  },
+  {
+   "quoi": "ACTR45 : date d’avant l’émission",
+   "attendu": "La date ne peut pas précéder l'émission (25 décembre 2026).",
+   "lu": {
+    "trouve": [
+     "…né. Nom du signataire Date de signature La date ne peut pas précéder l'émission (25 décembre 2026). Annuler Marquer signé…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "bouton grisé",
+   "attendu": "désactivé",
+   "lu": true,
+   "ok": true
+  },
+  {
+   "quoi": "bouton actif à la date du jour",
+   "attendu": "actif",
+   "lu": true,
+   "ok": true
+  },
+  {
+   "quoi": "ACTR35 : le serveur refuse aussi (400)",
+   "attendu": "400 ; La date de signature ne peut pas précéder l'émission du document",
+   "lu": {
+    "trouve": [
+     "…400 {\"detail\":\"La date de signature ne peut pas précéder l'émission du document (25 décembre 2026).\",\"code\":\"contenu_invalide\"}…",
+     "…400 {\"detail\":\"La date de signature ne peut pas précéder l'émission du document (25 décembre 2026).\",\"code\":\"contenu_invalide\"}…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "toujours émis",
+   "attendu": "emis",
+   "lu": "emis",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "400 POST /documents/actes/64/marquer-signe/ (appel du script)"
+ ],
+ "console_erreurs": [],
+ "captures": [
+  "k11-….png",
+  "k11-02-emission-reception-apres.png",
+  "k11-03-papier-an-dernier.png",
+  "k11-04-papier-aujourd-hui.png"
+ ],
+ "verdict": "PASS"
+}

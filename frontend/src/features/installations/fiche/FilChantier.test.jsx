@@ -1,6 +1,6 @@
 // Nouveau fichier car : composant neuf
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import { heureMaroc } from '../../../lib/dateLocale'
@@ -147,6 +147,23 @@ describe('ACHT1201 — FilChantier', () => {
     expect(screen.getByRole('textbox', { name: 'Écrire une note sur ce chantier' })).toHaveAttribute('placeholder', 'Écrire une note…')
   })
 
+  it('dépôt permis sans la note : la zone reçoit le fichier, sans champ ni « Noter »', async () => {
+    const onDeposer = vi.fn().mockResolvedValue(undefined)
+    render(<FilChantier fil={fil} onDeposer={onDeposer} />)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Noter' })).toBeNull()
+    const fichier = new File(['x'], 'toit.jpg', { type: 'image/jpeg' })
+    fireEvent.drop(screen.getByText('Glisser une photo ou un document ici'), { dataTransfer: { files: [fichier] } })
+    expect(onDeposer).toHaveBeenCalledWith([fichier])
+    expect(await screen.findByText('Fichier ajouté au chantier.')).toBeInTheDocument()
+  })
+
+  it('ni note ni dépôt : aucune zone, le fil reste lisible', () => {
+    const { container } = render(<FilChantier fil={fil} />)
+    expect(container.querySelector('.ch-fil__note')).toBeNull()
+    expect(titres()).toHaveLength(fil.entrees.length)
+  })
+
   it('« Noter » passe le texte saisi au geste de note puis vide la zone', async () => {
     const onNoter = vi.fn().mockResolvedValue(undefined)
     render(<FilChantier fil={fil} onNoter={onNoter} />)
@@ -208,6 +225,10 @@ describe('ACHT1201 — FilChantier', () => {
     try {
       render(<FilChantier fil={fil} onNoter={vi.fn()} onDeposer={vi.fn()} />)
       expect(screen.getByRole('textbox', { name: 'Écrire une note sur ce chantier' })).toHaveAttribute('placeholder', 'Écrire une note…')
+      cleanup()
+      // On ne glisse rien au téléphone : le dépôt seul n'y montre aucune zone.
+      const { container } = render(<FilChantier fil={fil} onDeposer={vi.fn()} />)
+      expect(container.querySelector('.ch-fil__note')).toBeNull()
     } finally { window.matchMedia = mm }
   })
 
@@ -217,7 +238,7 @@ describe('ACHT1201 — FilChantier', () => {
       expect(titres()).toEqual([lu])
     })
 
-  it.each([[0, 'Photos'], [9, 'Photos 9']])('compteur de photos servi %s : la pastille dit « %s »', (photos, nom) => {
+  it.each([[0, 'Photos 0'], [null, 'Photos'], [9, 'Photos 9']])('compteur de photos servi %s : la pastille dit « %s »', (photos, nom) => {
     render(<FilChantier fil={{ entrees: [], compteurs: { photos } }} />)
     expect(screen.getByRole('button', { name: nom })).toBeInTheDocument()
   })

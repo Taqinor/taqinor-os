@@ -111,7 +111,7 @@ class CompteRenduGrillePhotosTests(SimpleTestCase):
     def test_legende_sans_montant(self):
         html = self._html('Devis 1500 MAD', [(40, 30)])
         self.assertNotIn('1500', html)
-        self.assertIn(compte_rendu.MONTANT_RETIRE, html)
+        self.assertIn('<figcaption>Devis · ', html)
 
     def test_vignette_redresse_photo_portrait_exif(self):
         """Correction T2 — photo de téléphone portrait stockée couchée

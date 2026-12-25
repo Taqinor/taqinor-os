@@ -19,10 +19,12 @@ vi.mock('../../../../../api/calepinageApi', () => ({
     telechargerDocument: vi.fn(), sldDxf: vi.fn(), sldPdf: vi.fn(),
     explications: vi.fn(), pertes: vi.fn(), parcours: vi.fn(), designContext: vi.fn(),
     cibleFactures: vi.fn(), modulesDisponibles: vi.fn(), entreeElectrique: vi.fn(), couverture: vi.fn(), // ACAL1917
+    evaluerElectrique: vi.fn(),
   }, parametres: { get: vi.fn() } },
 }))
 vi.mock('../../../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 vi.mock('../../../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
+vi.mock('../../../../../lib/toast', async (original) => ({ ...(await original()), toastError: vi.fn() }))
 const downloadBlob = vi.fn()
 vi.mock('../../../../../utils/downloadBlob', () => ({
   downloadBlob: (...args) => downloadBlob(...args),
@@ -30,6 +32,8 @@ vi.mock('../../../../../utils/downloadBlob', () => ({
 }))
 
 import calepinageApi from '../../../../../api/calepinageApi'
+import api from '../../../../../api/axios'
+import { toastError } from '../../../../../lib/toast'
 import { OPTIONS_TELECHARGEMENT } from '../../../documents/telechargement'
 import { ContexteCoque } from '../contexteCoque'
 import EtapeSchema from './EtapeSchema'
@@ -38,6 +42,7 @@ import EtapePanneaux from './EtapePanneaux'
 import { oublierLecturesServies } from './panneaux/lectures'
 import CoqueAtelier from '../CoqueAtelier'
 import { declarerSource } from '../../simulationFraiche'
+import { publierEtatReseau } from '../../../../../lib/sondeReseau'
 import { premierOngletEtape } from '../../parcoursGuide'
 import { coqueSurRoute } from '../../../__tests__/montageCoque'
 
@@ -67,6 +72,7 @@ function servir({ disponible = true, document = true } = {}) {
   calepinageApi.calepinages.schemaUnifilaire.mockResolvedValue({ data: sld({ document }) })
   calepinageApi.calepinages.get.mockResolvedValue({ data: contrat('calepinage_detail') })
   calepinageApi.calepinages.resultat.mockResolvedValue({ data: contrat('calepinage_resultat') })
+  calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: contrat('calepinage_evaluation_electrique') })
   calepinageApi.calepinages.documents.mockResolvedValue({ data: inv })
   calepinageApi.calepinages.telechargerDocument.mockResolvedValue({ data: new Blob(['%PDF']) })
   return piece
@@ -650,7 +656,7 @@ describe('Étape Résultats — une seule production annuelle, brouillon lié ou
     // D-ACAL-275 — brouillon lié (devis non envoyé) ou sans devis : UN seul chiffre, la simulation ; « Le devis annonce »
     // ne revient qu'une fois le devis ENVOYÉ (ACAL1638, couvert par `EtapeResultats.test.jsx`).
     expect(productionsRendues(d)).toEqual([d.production.total.p50_kwh])
-    expect(document.body).not.toHaveTextContent(/Le devis annonce/)
+    expect(document.body).not.toHaveTextContent(/Le devis (\S+ )?annonce/)
     expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production la première année')
     // Les phrases de la conception sans chiffre restent dites.
     expect(document.body).toHaveTextContent(d.conception.designations[0])
@@ -691,7 +697,7 @@ describe('Étape Résultats — une seule production annuelle, brouillon lié ou
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
     render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
     await screen.findByTestId(incomplet ? 'acal700-incomplet' : 'cal-resultats-tuiles')
-    expect(document.body).not.toHaveTextContent(/Le devis annonce/)
+    expect(document.body).not.toHaveTextContent(/Le devis (\S+ )?annonce/)
     expect(screen.queryByTestId('acal1638-devis-annonce')).toBeNull()
   })
 })
@@ -1117,7 +1123,8 @@ describe('Étape Résultats — points électriques à régler (ACAL2171)', () =
     expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('3 points électriques restent à régler : le résultat peut changer')
     expect(screen.getAllByText(/kWh/).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByTestId('cal-res-points-electriques-aller'))
-    expect(screen.getByTestId('lieu').textContent).toMatch(/onglet=/)
+    // Le bouton ouvre bien l'étape Électrique : son premier onglet, pas n'importe lequel.
+    expect(screen.getByTestId('lieu').textContent).toBe(`?onglet=${premierOngletEtape('electrique')}`)
     cleanup(); rendrePoints(manque(1))
     expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('1 point électrique reste à régler : le résultat peut changer')
     cleanup(); rendrePoints(manque(0)); await screen.findAllByText(/kWh/)
@@ -1161,5 +1168,221 @@ describe('Lot 69 (Y7) — bandeau « La pose a changé » : jamais un mot par li
       style.remove()
       boite.remove()
     }
+  })
+})
+
+/* ACAL2029 (clause « hors ligne ») à l'étape Résultats — les valeurs du dernier calcul lu restent, hors ligne comme au retour
+   du réseau : jamais « Résultats indisponibles » tant qu'un résultat a été lu. */
+describe('Étape Résultats — hors ligne, les valeurs du dernier calcul restent (ACAL2029)', () => {
+  const coupure = () => Promise.reject(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+  const reseau = async (present) => {
+    vi.stubGlobal('fetch', vi.fn(present ? () => Promise.resolve({}) : coupure))
+    await act(async () => { window.dispatchEvent(new Event(present ? 'online' : 'offline')) })
+  }
+  const ouvrir = (id) => render(<MemoryRouter><EtapeResultats calepinageId={id} /></MemoryRouter>)
+  beforeEach(() => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: contrat('calepinage_resultat', 'exemple') })
+  })
+  afterEach(async () => { await reseau(true); vi.unstubAllGlobals() })
+
+  it('coupure ⇒ la mention ; réseau revenu et relecture en échec ⇒ les valeurs restent ; relecture réussie ⇒ plus de mention', async () => {
+    ouvrir(7701)
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(document.body).not.toHaveTextContent('valeurs du dernier calcul')
+    await reseau(false)
+    expect(await screen.findByText('valeurs du dernier calcul, hors ligne')).toBeInTheDocument()
+    expect(screen.getByTestId('cal-resultats-tuiles')).toBeInTheDocument()
+    calepinageApi.calepinages.resultat.mockImplementation(coupure)
+    await reseau(true)
+    expect(await screen.findByText('valeurs du dernier calcul, relecture impossible')).toBeInTheDocument()
+    expect(screen.getByTestId('cal-resultats-tuiles')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal236-erreur')).toBeNull()
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: contrat('calepinage_resultat', 'exemple') })
+    fireEvent.click(screen.getByTestId('cal-reessayer-lecture'))
+    await waitFor(() => expect(document.body).not.toHaveTextContent('valeurs du dernier calcul'))
+  })
+
+  it('étape rouverte hors ligne ⇒ le dernier résultat lu est redit ; un refus du serveur ne le redit pas', async () => {
+    const { unmount } = ouvrir(7702)
+    await screen.findByTestId('cal-resultats-tuiles')
+    unmount()
+    act(() => publierEtatReseau(false)) // le bandeau général l'a constaté avant la réouverture
+    calepinageApi.calepinages.resultat.mockImplementation(coupure)
+    const rouverte = ouvrir(7702)
+    expect(await screen.findByTestId('cal-resultats-tuiles')).toBeInTheDocument()
+    expect(screen.getByText('valeurs du dernier calcul, hors ligne')).toBeInTheDocument()
+    rouverte.unmount()
+    calepinageApi.calepinages.resultat.mockRejectedValue({ response: { status: 404 } })
+    ouvrir(7702)
+    expect(await screen.findByTestId('cal236-erreur')).toBeInTheDocument()
+  })
+
+  const heros = () => document.querySelector('[data-tuile="heros"] .cal-res-tuile-valeur')?.textContent.replace(/\s/g, '')
+  const p50 = (kwh) => { const d = contrat('calepinage_resultat', 'exemple'); d.production.total.p50_kwh = kwh; return { data: d } }
+  const mention = () => document.querySelector('[data-zone="valeurs-gardees"]')
+
+  it('réseau revenu, relecture en attente ⇒ les valeurs restent et se disent « relecture en cours » jusqu’à la réponse', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue(p50(13000))
+    ouvrir(7703)
+    await screen.findByTestId('cal-resultats-tuiles')
+    await reseau(false)
+    let repondre
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise((r) => { repondre = r }))
+    const avant = calepinageApi.calepinages.resultat.mock.calls.length
+    await reseau(true)
+    await waitFor(() => expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThan(avant))
+    expect(heros()).toContain('13000')
+    expect(mention()).toHaveTextContent('valeurs du dernier calcul, relecture en cours')
+    expect(screen.queryByTestId('cal-reessayer-lecture')).toBeNull()
+    await act(async () => { repondre(p50(9999)) })
+    expect(heros()).toContain('9999')
+    expect(mention()).toBeNull()
+  })
+
+  it('la mémoire ne sert jamais le résultat d’un AUTRE calepinage', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue(p50(13000))
+    const { rerender } = ouvrir(7704)
+    await screen.findByTestId('cal-resultats-tuiles')
+    // Calepinage changé, lecture en attente : la lecture de l'autre n'est pas montrée sous ce nom.
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise(() => {}))
+    rerender(<MemoryRouter><EtapeResultats calepinageId={7705} /></MemoryRouter>)
+    expect(screen.queryByTestId('cal-resultats-tuiles')).toBeNull()
+    // Jamais lu, sans réponse du serveur : l'erreur, aucun chiffre.
+    calepinageApi.calepinages.resultat.mockImplementation(coupure)
+    rerender(<MemoryRouter><EtapeResultats calepinageId={7706} /></MemoryRouter>)
+    expect(await screen.findByTestId('cal236-erreur')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-resultats-tuiles')).toBeNull()
+  })
+
+  it('une nouvelle simulation lue remplace la mémoire', async () => {
+    for (const kwh of [13000, 9999]) {
+      calepinageApi.calepinages.resultat.mockResolvedValue(p50(kwh))
+      const { unmount } = ouvrir(7707)
+      await waitFor(() => expect(heros()).toContain(String(kwh)))
+      unmount()
+    }
+    calepinageApi.calepinages.resultat.mockImplementation(coupure)
+    ouvrir(7707)
+    await screen.findByText('valeurs du dernier calcul, relecture impossible')
+    expect(heros()).toContain('9999')
+  })
+})
+
+/* ACAL1831 — `Schema.dc.html` l. 137/143 : chaque bloc de chaîne porte « N × Wc · NNN V par temps froid ». La tension
+   est celle de `evaluer-electrique` (`chaines[].voc_froid_v`, corps vide) : `resultat/` ne la sert pas. */
+describe('ACAL1831 — la tension par temps froid de chaque chaîne', () => {
+  const tensions = (...lignes) => {
+    const reponse = contrat('calepinage_evaluation_electrique')
+    reponse.chaines = lignes.map((l) => ({ ...reponse.chaines[0], chaine_affichee: l.chaine, ...l }))
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: reponse })
+  }
+  const bloc = (n) => screen.getByTestId(`csch-chaine-${n}`)
+  const attendue = (v) => `${formatNumber(v, { decimals: 0 })} V par temps froid`
+
+  it('écrit la tension servie après « N × Wc » ; sans valeur servie, ni tension, ni 0, ni NaN', async () => {
+    servir()
+    tensions({ chaine: 1, nombre_modules: 12, voc_froid_v: 1070.4 }, { chaine: 2, nombre_modules: 12, voc_froid_v: null })
+    rendre()
+    await waitFor(() => expect(bloc(1).textContent).toContain(`12 × 550 Wc · ${attendue(1070.4)}`))
+    expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledWith(expect.anything(), {}, { suppressErrorToast: true })
+    expect(bloc(2).textContent).toContain('12 × 550 Wc')
+    expect(bloc(2).textContent).not.toMatch(/temps froid|NaN|· 0 V/)
+  })
+
+  it('serveur sans document de schéma : même ligne, et rien sur une chaîne dont le compte de panneaux diffère', async () => {
+    servir({ document: false })
+    rendre()
+    await screen.findByTestId('csch-chaine-1')
+    const n = Number(/(\d+) panneaux/.exec(bloc(1).textContent)[1])
+    cleanup()
+    servir({ document: false })
+    tensions({ chaine: 1, nombre_modules: n, voc_froid_v: 108 }, { chaine: 2, nombre_modules: n + 1, voc_froid_v: 162 })
+    rendre()
+    await waitFor(() => expect(bloc(1).textContent).toContain(attendue(108)))
+    expect(bloc(2).textContent).not.toContain('temps froid')
+  })
+
+  it('numéros à trous, comptes égaux (document servi) : chaque bloc porte la tension de SA chaîne', async () => {
+    servir()
+    tensions({ chaine: 2, chaine_affichee: 1, nombre_modules: 12, voc_froid_v: 111 },
+      { chaine: 7, chaine_affichee: 2, nombre_modules: 12, voc_froid_v: 777 })
+    rendre()
+    await waitFor(() => expect(bloc(1).textContent).toContain(attendue(111)))
+    expect(bloc(2).textContent).toContain(attendue(777))
+  })
+
+  it('numéros à trous, comptes égaux (serveur sans document) : chaque bloc porte la tension de SA chaîne', async () => {
+    servir({ document: false })
+    const resultat = contrat('calepinage_resultat')
+    const trous = { 1: [3, 1], 2: [7, 2] }
+    resultat.electrique.affectation = resultat.electrique.affectation.map((l) => (trous[l.chaine]
+      ? { ...l, chaine: trous[l.chaine][0], chaine_affichee: trous[l.chaine][1] }
+      : l))
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: resultat })
+    const n = resultat.electrique.affectation.filter((l) => l.chaine === 3).length
+    tensions({ chaine: 3, chaine_affichee: 1, nombre_modules: n, voc_froid_v: 333 },
+      { chaine: 7, chaine_affichee: 2, nombre_modules: n, voc_froid_v: 777 })
+    rendre()
+    await waitFor(() => expect(bloc(3).textContent).toContain(attendue(333)))
+    expect(bloc(7).textContent).toContain(attendue(777))
+  })
+
+  it('un seul appel par ouverture, même après des bascules et un zoom', async () => {
+    servir()
+    tensions({ chaine: 1, nombre_modules: 12, voc_froid_v: 500 })
+    rendre()
+    await waitFor(() => expect(bloc(1).textContent).toContain(attendue(500)))
+    fireEvent.click(screen.getByTestId('csch-detaille'))
+    fireEvent.click(screen.getByRole('button', { name: 'Zoomer' }))
+    fireEvent.click(screen.getByTestId('csch-detaille'))
+    expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledTimes(1)
+  })
+
+  it('liste de chaînes d’une forme inattendue : le schéma reste dessiné, sans tension', async () => {
+    servir()
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { chaines: {} } })
+    rendre()
+    await screen.findByTestId('csch-chaine-1')
+    await act(async () => { await Promise.resolve() })
+    expect(bloc(1).textContent).toContain('12 × 550 Wc')
+    expect(bloc(1).textContent).not.toContain('temps froid')
+  })
+
+  it('évaluation refusée : le schéma reste dessiné, sans tension', async () => {
+    servir()
+    calepinageApi.calepinages.evaluerElectrique.mockRejectedValue(new Error('403'))
+    rendre()
+    await screen.findByTestId('csch-chaine-1')
+    await waitFor(() => expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalled())
+    expect(screen.getByTestId('csch-ecran').textContent).not.toContain('temps froid')
+    expect(bloc(1).textContent).toContain('12 × 550 Wc')
+  })
+
+  /* Lecture faite en POST : sans `suppressErrorToast`, le client HTTP l'annonce comme une écriture (« l'action a
+     peut-être abouti »). Ici le VRAI client axios et la vraie porte d'API, seul le transport est simulé. */
+  describe('évaluation qui n’aboutit pas : aucun message global, rien n’était écrit', () => {
+    const adaptateurReel = api.defaults.adapter
+    afterEach(() => { api.defaults.adapter = adaptateurReel })
+
+    it.each([
+      ['délai dépassé', (config) => Object.assign(new Error('timeout'), { config, code: 'ECONNABORTED' })],
+      ['erreur serveur', (config) => Object.assign(new Error('500'), { config, response: { status: 500, data: {}, headers: {}, config } })],
+    ])('%s', async (_cas, echec) => {
+      servir()
+      const { default: reel } = await vi.importActual('../../../../../api/calepinageApi')
+      const transport = vi.fn((config) => Promise.reject(echec(config)))
+      api.defaults.adapter = transport
+      calepinageApi.calepinages.evaluerElectrique.mockImplementation(reel.calepinages.evaluerElectrique)
+      rendre()
+      await screen.findByTestId('csch-chaine-1')
+      await waitFor(() => expect(transport).toHaveBeenCalled())
+      await act(async () => { await calepinageApi.calepinages.evaluerElectrique.mock.results[0].value.catch(() => {}) })
+      expect(toastError).not.toHaveBeenCalled()
+      expect(bloc(1).textContent).toContain('12 × 550 Wc')
+      expect(bloc(1).textContent).not.toContain('temps froid')
+    })
   })
 })

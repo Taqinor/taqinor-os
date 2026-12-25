@@ -5,7 +5,7 @@
 // panneau devient le TIROIR du bas (ACAL1835, maquette v2 Tablette). Hooks : `#rp9-studio-scene` / `#rp9-studio-inspecteur`
 // (contrat DOM `rp9-*`), `cal-coque`, `cal-barre-projet`, `cal-rail-etapes`.
 import { test, expect } from '@playwright/test'
-import { uniq, gotoLeads, createLead, poserToitParApi } from './helpers'
+import { uniq, gotoLeads, createLead, poserToitParApi, repondreEnModifiant } from './helpers'
 
 async function ouvrirAtelier(page) {
   await gotoLeads(page)
@@ -106,10 +106,9 @@ test('Coque : à 390 × 844 (téléphone) l’atelier tient dans l’écran, rai
 // lui faut donc le fond de repli (clé factice, style refusé en 403), comme calepinage-mesures-ecran.spec.js::carteRefusee.
 async function carteRefusee(context) {
   await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
-    const reelle = await route.fetch()
-    const corps = await reelle.json()
-    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal402', mapboxToken: null }
-    await route.fulfill({ response: reelle, json: corps })
+    await repondreEnModifiant(route, (corps) => {
+      corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal402', mapboxToken: null }
+    })
   })
   await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
     status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',

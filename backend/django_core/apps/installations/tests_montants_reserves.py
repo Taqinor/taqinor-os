@@ -26,7 +26,7 @@ from apps.installations.models import Equipe, Installation, Intervention, Reserv
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
     ADMIN_VENTES_PERMISSIONS, COMMERCIAL_PERMISSIONS, PERIMETRE_VENTES,
-    TECHNICIEN_PERMISSIONS,
+    TECHNICIEN_PERMISSIONS, VIEWER_PERMISSIONS,
 )
 
 User = get_user_model()
@@ -249,10 +249,82 @@ class AutresLecteursTests(_Socle, TestCase):
         fil = self._lu(self.directeur, f'{BASE}/interventions/{self.iv.id}/historique/')
         self.assertEqual(fil.count('Mémo vocal supprimé'), 3)
 
+    def test_memo_du_technicien_retouche_par_le_bureau_refus_explique(self):
+        """Il l'entend encore, ne peut plus le supprimer : le 403 dit pourquoi
+        et qui le peut, par ``supprimer-memo`` comme par ``supprimer-photo``."""
+        from apps.installations.auteurs_textes import noter_retouche
+        from apps.installations.models import VoiceMemo
+        memo = self._memo_sonore(TEXTE, self.tech)
+        son = memo.audio_id
+        self.assertIs(self._peut_supprimer(self.tech, memo), True)
+        noter_retouche(memo, 'transcript', self.resp)
+        self.assertEqual([r.status_code for r in self._ecoutes(self.tech, memo)], [200, 200])
+        self.assertIs(self._peut_supprimer(self.tech, memo), False)
+        par_la_photo = _api(self.tech).post(
+            f'{BASE}/interventions/{self.iv.id}/supprimer-photo/', {'photo': son}, format='json')
+        for r in (self._supprimer_memo(self.tech, memo), par_la_photo):
+            self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+            self.assertEqual(r.data['code'], 'droit_manquant')
+            self.assertEqual(r.data['detail'], (
+                'Le bureau a écrit dans votre mémo un montant réservé au bureau : vous ne pouvez '
+                'plus le supprimer. Demandez au Responsable ou au Directeur de le supprimer.'))
+        memo.refresh_from_db()   # intact
+        self.assertEqual((memo.transcript, memo.audio_id), (TEXTE, son))
+        # Ceux que le message désigne le suppriment bien.
+        autre = self._memo(TEXTE, self.tech)
+        noter_retouche(autre, 'transcript', self.resp)
+        for user, sien in ((self.resp, memo), (self.directeur, autre)):
+            with mock.patch('apps.records.storage.delete_attachment'):
+                r = self._supprimer_memo(user, sien)
+            self.assertEqual(r.status_code, 204, user.username)
+            self.assertFalse(VoiceMemo.objects.filter(pk=sien.pk).exists())
+
     def test_p48_01_un_memo_sans_montant_se_modifie_donc_se_supprime(self):
         memo = self._memo('Rail coupé au bon repère.', self.resp)
         self.assertIs(self._peut_supprimer(self.tech, memo), True)
         self.assertEqual(self._supprimer_memo(self.tech, memo).status_code, 204)
+
+    def _lignes(self, user):
+        r = _api(user).get(f'{BASE}/interventions/{self.iv.id}/historique/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.json()
+
+    def test_la_suppression_d_un_memo_garde_qui_quand_et_le_texte(self):
+        for user, texte in ((self.tech, 'Rail coupé au bon repère.'), (self.resp, TEXTE)):
+            memo = self._memo(texte, self.resp)
+            marque = f'voicememo:{memo.pk}:transcript'
+            self.assertEqual(self._supprimer_memo(user, memo).status_code, 204)
+            ligne, = [x for x in self._lignes(self.directeur) if x['field'] == marque]
+            self.assertIn('Mémo vocal supprimé', ligne['body'])
+            self.assertIn(texte, ligne['body'])   # le Directeur lit tout
+            self.assertTrue(ligne['user_nom'])
+            self.assertTrue(ligne['created_at'])
+            vue, = [x for x in self._lignes(self.tech) if x['field'] == marque]
+            self.assertEqual(vue['user_nom'], ligne['user_nom'])   # QUI reste lisible
+            self.assertNotIn(CHIFFRE, vue['body'])
+        self.assertIn(texte_libre.MENTION, vue['body'])
+        self.assertIn('Carrelage fendu', vue['body'])
+
+    def test_un_memo_sans_texte_le_dit_dans_l_historique(self):
+        memo = self._memo('', self.resp)
+        self.assertEqual(self._supprimer_memo(self.tech, memo).status_code, 204)
+        self.assertIn('sans texte', self._lignes(self.directeur)[0]['body'])
+
+    def test_la_modification_d_un_memo_garde_l_ancien_et_le_nouveau(self):
+        memo = self._memo('Rail coupé.', self.resp)
+        url = f'{BASE}/interventions/{self.iv.id}/modifier-memo/'
+        for user, texte in ((self.tech, 'Rail coupé au bon repère.'), (self.resp, TEXTE)):
+            r = _api(user).post(url, {'memo': memo.id, 'transcript': texte}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        marque = f'voicememo:{memo.pk}:transcript'
+        lues = {(x['kind'], x['field_label'], x['old_value'], x['new_value'])
+                for x in self._lignes(self.directeur) if x['field'] == marque}
+        self.assertEqual(lues, {
+            ('modification', 'Mémo vocal', 'Rail coupé.', 'Rail coupé au bon repère.'),
+            ('modification', 'Mémo vocal', 'Rail coupé au bon repère.', TEXTE)})
+        vues = [x for x in self._lignes(self.tech) if x['field'] == marque]
+        self.assertEqual(len(vues), 2)
+        self.assertNotIn(CHIFFRE, json.dumps(vues, ensure_ascii=False))
 
     def _piece(self, nom='son.webm', mime='audio/webm'):
         from django.contrib.contenttypes.models import ContentType
@@ -308,8 +380,35 @@ class AutresLecteursTests(_Socle, TestCase):
             for url, reserve in self._son_servi(user, memo):
                 self.assertTrue(url.endswith(f'/memos/{memo.id}/fichier/'), url)
                 self.assertIs(reserve, False)
-            self.assertIn(memo.audio_id, self._pieces_de_la_galerie(user))
+            # P410-03 — un son n'est pas une photo : il se lit par ``memos/``.
+            self.assertNotIn(memo.audio_id, self._pieces_de_la_galerie(user))
             for r in self._ecoutes(user, memo):
+                self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
+
+    def test_telechargement_generique_du_son_reserve_404_sans_le_droit_des_prix(self):
+        """Un compte qui gère les rôles (il passe la portée de ``records``) mais
+        ne voit pas les prix n'obtient pas le son réservé."""
+        gerant = User.objects.create_user(
+            username='gerant-p45', password='x', company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom='Gérant des rôles',
+                permissions=[*TECHNICIEN_PERMISSIONS, 'roles_gerer']))
+        self.assertNotIn('prix_vente_voir', gerant.role.permissions)
+        reserve = self._memo_sonore(TEXTE, self.resp).audio_id
+        libre = self._memo_sonore('Goulotte à refixer.', self.resp).audio_id
+        le_sien = self._memo_sonore(TEXTE, gerant).audio_id
+
+        def telecharger(user, piece):
+            return _api(user).get(f'/api/django/records/attachments/{piece}/download/')
+        with mock.patch('apps.records.views.fetch_attachment', return_value=(b'son', None)) as lu:
+            refus = telecharger(gerant, reserve)
+            self.assertEqual(refus.status_code, 404)
+            lu.assert_not_called()
+            # Rien ne distingue ce refus d'une pièce inexistante.
+            self.assertEqual(refus.data['detail'], telecharger(gerant, 999999999).data['detail'])
+            for user, piece in ((gerant, libre), (gerant, le_sien),
+                                (self.directeur, reserve), (self.directeur, libre)):
+                r = telecharger(user, piece)
                 self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
 
     def test_l_auteur_entend_toujours_son_memo(self):
@@ -329,7 +428,7 @@ class AutresLecteursTests(_Socle, TestCase):
             for url, reserve in self._son_servi(self.tech, memo):
                 self.assertTrue(url)
                 self.assertIs(reserve, False)
-            self.assertIn(memo.audio_id, self._pieces_de_la_galerie(self.tech))
+            self.assertNotIn(memo.audio_id, self._pieces_de_la_galerie(self.tech))
             self.assertEqual([r.status_code for r in self._ecoutes(self.tech, memo)], [200, 200])
 
     def test_p49_01_qui_lit_le_memo_l_entend(self):
@@ -349,6 +448,88 @@ class AutresLecteursTests(_Socle, TestCase):
             self.assertEqual(_api(etranger).get(url).status_code, 404)
             self.assertEqual(_api(self.tech).get(
                 f'{BASE}/interventions/{autre.id}/memos/{memo.id}/fichier/').status_code, 404)
+
+    def _hors_de_portee(self):
+        """Un Technicien d'un autre chantier et le Directeur d'une autre société."""
+        ailleurs = Company.objects.create(nom='P45B', slug='co-p45b')
+        return (
+            User.objects.create_user(
+                username='tech-ailleurs', password='x', company=self.company, role=self.tech.role),
+            User.objects.create_user(
+                username='dir-ailleurs', password='x', company=ailleurs, role_legacy='admin'))
+
+    def _fichier(self, user, url):
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'son', None)):
+            return _api(user).get(url)
+
+    def test_qui_lit_la_reception_ouvre_la_photo_et_le_son(self):
+        """L'intervention passe à un autre technicien : celui du chantier lit
+        toujours la réception, donc ses fichiers."""
+        voisin, etranger = self._hors_de_portee()
+        Intervention.objects.filter(pk=self.iv.pk).update(technicien=self.resp)
+        memo = self._memo_sonore('Goulotte à refixer.', self.resp)
+        reserve = Reserve.objects.create(
+            company=self.company, intervention=self.iv, description='Goulotte',
+            photo=self._piece('goulotte.jpg', 'image/jpeg'), memo=memo)
+        self.assertEqual(self._fichier(
+            self.tech, f'{BASE}/interventions/{self.iv.id}/memos/{memo.id}/fichier/').status_code, 404)
+        for user in (self.tech, self.resp, self.directeur):
+            lu = _api(user).get(f'{BASE}/chantiers/{self.inst.id}/reception/')
+            self.assertEqual(lu.status_code, 200, lu.data)
+            ligne = {r['id']: r for r in lu.data['reserves']}[reserve.id]
+            for piece, mime in (('photo', 'image/jpeg'), ('memo', 'audio/webm')):
+                r = self._fichier(user, ligne[piece]['url'])
+                self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
+                self.assertEqual(r['Content-Type'], mime)
+        for user in (voisin, etranger):
+            self.assertEqual(_api(user).get(
+                f'{BASE}/chantiers/{self.inst.id}/reception/').status_code, 404)
+            for piece in ('photo', 'memo'):
+                self.assertEqual(self._fichier(user, ligne[piece]['url']).status_code, 404, user.username)
+
+    def test_son_reserve_refuse_aussi_par_la_reception(self):
+        memo = self._memo_sonore(TEXTE, self.resp)
+        reserve = Reserve.objects.create(
+            company=self.company, installation=self.inst, description='Goulotte', memo=memo)
+        base = f'{BASE}/chantiers/{self.inst.id}/reserves/{reserve.id}'
+        r = self._fichier(self.tech, f'{base}/memos/{memo.id}/fichier/')
+        self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+        self.assertEqual(r.data['code'], 'droit_manquant')
+        self.assertEqual(self._fichier(
+            self.resp, f'{base}/memos/{memo.id}/fichier/').status_code, 200)
+        # Désigné comme « photo » de la réserve, il ne sort pas davantage.
+        Reserve.objects.filter(pk=reserve.pk).update(photo=memo.audio_id)
+        self.assertEqual(self._fichier(self.tech, f'{base}/photo/fichier/').status_code, 404)
+
+    def test_qui_lit_l_intervention_ouvre_la_plaque_et_la_photo_de_reserve(self):
+        from apps.installations.models import ComponentSerial
+        serie = ComponentSerial.objects.create(
+            company=self.company, intervention=self.iv, designation='Onduleur', numero_serie='SN-1',
+            created_by=self.resp, plaque_attachment=self._piece('plaque.jpg', 'image/jpeg'))
+        reserve = Reserve.objects.create(
+            company=self.company, intervention=self.iv, description='Goulotte',
+            photo=self._piece('goulotte.jpg', 'image/jpeg'))
+        base = f'{BASE}/interventions/{self.iv.id}'
+        for user in (self.tech, self.resp, self.directeur):
+            urls = [
+                {x['id']: x for x in _api(user).get(f'{base}/serials/').data}[serie.id]['plaque_url'],
+                {x['id']: x for x in _api(user).get(f'{base}/reserves/').data}[reserve.id]['photo_url']]
+            for url in urls:
+                r = self._fichier(user, url)
+                self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
+                self.assertEqual(r['Content-Type'], 'image/jpeg')
+        for user in self._hors_de_portee():
+            for url in urls:
+                self.assertEqual(self._fichier(user, url).status_code, 404, user.username)
+        # Une pièce d'un autre chantier, désignée par la réserve, ne sort pas.
+        autre = Installation.objects.create(
+            company=self.company, reference='CH-P45-B', created_by=self.resp)
+        ailleurs = Intervention.objects.create(
+            company=self.company, installation=autre, type_intervention='controle', created_by=self.resp)
+        piece = self._piece('autre.jpg', 'image/jpeg')
+        type(piece).objects.filter(pk=piece.pk).update(object_id=ailleurs.pk)
+        Reserve.objects.filter(pk=reserve.pk).update(photo=piece)
+        self.assertEqual(self._fichier(self.tech, urls[1]).status_code, 404)
 
     def _supprimer(self, user, geste, **corps):
         """``supprimer-photo`` / ``supprimer-serial`` ; ``[le corps du 403]``."""
@@ -442,6 +623,128 @@ class AutresLecteursTests(_Socle, TestCase):
         for user in (self.tech, self.resp):
             self.assertEqual(self._supprimer(user, 'supprimer-serial', serial=au_parc), 409)
 
+    def _lecture_seule(self):
+        """Un compte Viewer, technicien de l'intervention : il la lit, sans
+        aucun droit d'écriture."""
+        viewer = User.objects.create_user(
+            username='viewer-p45', password='x', company=self.company,
+            role=Role.objects.create(company=self.company, nom='Viewer',
+                                     permissions=list(VIEWER_PERMISSIONS)))
+        Intervention.objects.filter(pk=self.iv.pk).update(technicien=viewer)
+        return viewer
+
+    def _verdicts(self, user, geste, cle, attendus):
+        """``peut_supprimer`` servi à l'écran = ce que répond la route : vrai →
+        204, faux → le statut de refus attendu (``attendus`` : id → statut)."""
+        chemin = 'photos' if cle == 'photo' else 'serials'
+        r = _api(user).get(f'{BASE}/interventions/{self.iv.id}/{chemin}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        lignes = r.data['sans_creneau'] if cle == 'photo' else r.data
+        servis = {ligne['id']: ligne['peut_supprimer'] for ligne in lignes}
+        self.assertEqual(servis, {pk: statut == 204 for pk, statut in attendus.items()}, user.username)
+        for pk, statut in attendus.items():
+            with mock.patch('apps.records.storage.delete_attachment'):
+                r = _api(user).post(f'{BASE}/interventions/{self.iv.id}/{geste}/', {cle: pk}, format='json')
+            self.assertEqual(r.status_code, statut, getattr(r, 'data', r))
+
+    def test_peut_supprimer_d_une_photo_dit_ce_que_fera_la_route(self):
+        from apps.installations.models import PhotoAnnotation
+
+        def photo(legende, auteur):
+            piece = self._piece('toit.jpg', 'image/jpeg')
+            PhotoAnnotation.objects.create(
+                company=self.company, attachment=piece, caption=legende, created_by=auteur)
+            return piece.pk
+        reservee, sienne = photo(TEXTE, self.resp), photo(TEXTE, self.tech)
+        libre = self._piece('sol.jpg', 'image/jpeg').pk
+        # Un son n'est jamais dans la galerie (P410-03) : aucun verdict à servir.
+        self._memo_sonore('Goulotte à refixer.', self.resp)
+        self._verdicts(self.tech, 'supprimer-photo', 'photo',
+                       {reservee: 403, sienne: 204, libre: 204})
+        # Le bureau : la photo réservée se supprime aussi.
+        self._verdicts(self.resp, 'supprimer-photo', 'photo', {reservee: 204})
+        # Lecture seule : la photo se voit, la corbeille non.
+        libre = self._piece('mur.jpg', 'image/jpeg').pk
+        self._verdicts(self._lecture_seule(), 'supprimer-photo', 'photo', {libre: 403})
+
+    def test_peut_supprimer_d_un_releve_dit_ce_que_fera_la_route(self):
+        from apps.installations.models import ComponentSerial
+
+        def releve(designation, auteur, **champs):
+            return ComponentSerial.objects.create(
+                company=self.company, intervention=self.iv, designation=designation,
+                numero_serie='SN-1', created_by=auteur, **champs).pk
+        cher = f'Onduleur ({CHIFFRE} DH)'
+        reserve, sien, libre = releve(cher, self.resp), releve(cher, self.tech), releve('Onduleur', self.resp)
+        au_parc = releve('Batterie', self.resp, pousse_parc=True)
+        self._verdicts(self.tech, 'supprimer-serial', 'serial',
+                       {reserve: 403, sien: 204, libre: 204, au_parc: 409})
+        self._verdicts(self.resp, 'supprimer-serial', 'serial', {reserve: 204, au_parc: 409})
+        self._verdicts(self._lecture_seule(), 'supprimer-serial', 'serial', {au_parc: 403})
+
+    def test_photo_d_une_reserve_du_chantier_et_non_reservee(self):
+        """Par l'intervention et par la fiche : une pièce d'ailleurs ou qui
+        n'est pas une image, 409 ; une légende réservée, 403 ; rien n'est écrit."""
+        from django.contrib.contenttypes.models import ContentType
+        from apps.installations.models import PhotoAnnotation
+        from apps.records.models import Attachment
+        autre = Installation.objects.create(company=self.company, reference='CH-P45-B', created_by=self.resp)
+
+        def sur(chantier, nom):
+            piece = self._piece(nom, 'image/jpeg')
+            Attachment.objects.filter(pk=piece.pk).update(
+                content_type=ContentType.objects.get_for_model(Installation), object_id=chantier.pk)
+            return piece
+        ailleurs, ici = sur(autre, 'voisin.jpg'), sur(self.inst, 'toit.jpg')
+        notice, sienne = self._piece('notice.pdf', 'application/pdf'), self._piece('pose.jpg', 'image/jpeg')
+        reservee = sur(self.inst, 'cher.jpg')
+        PhotoAnnotation.objects.create(
+            company=self.company, attachment=reservee, caption=TEXTE, created_by=self.resp)
+        reserve = Reserve.objects.create(company=self.company, installation=self.inst, description='Rayure')
+        avant = Reserve.objects.count()
+
+        def creer(user, piece):
+            return _api(user).post(f'{BASE}/interventions/{self.iv.id}/ajouter-reserve/',
+                                   {'description': 'Rayure', 'photo': piece.pk}, format='json')
+
+        def joindre(user, piece):
+            return _api(user).post(f'{BASE}/chantiers/{self.inst.id}/reserves/{reserve.pk}/photo/',
+                                   {'photo': piece.pk}, format='json')
+        for geste in (creer, joindre):
+            for piece, statut in ((ailleurs, 409), (notice, 409), (reservee, 403)):
+                with self.subTest(geste=geste.__name__, piece=piece.filename):
+                    r = geste(self.tech, piece)
+                    self.assertEqual(r.status_code, statut, r.data)
+                    self.assertNotIn(CHIFFRE, str(r.data))
+        self.assertEqual(Reserve.objects.count(), avant)
+        reserve.refresh_from_db()
+        self.assertIsNone(reserve.photo_id)
+        for user, piece in ((self.tech, ici), (self.tech, sienne), (self.resp, reservee)):
+            r = creer(user, piece)
+            self.assertEqual((r.status_code, r.data['photo']), (201, piece.pk), r.data)
+        self.assertEqual(joindre(self.resp, reservee).status_code, 200)
+
+    def test_peut_supprimer_d_un_memo_suit_le_droit_d_ecrire(self):
+        memo = self._memo('Rail coupé au bon repère.', self.resp)
+        lecteur = self._lecture_seule()
+        self.assertIs(self._peut_supprimer(lecteur, memo), False)
+        self.assertEqual(self._supprimer_memo(lecteur, memo).status_code, 403)
+        self.assertIs(self._peut_supprimer(self.resp, memo), True)
+
+    def test_photo_et_releve_neufs_portent_peut_supprimer(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        meta = {'file_key': 'test/neuve.png', 'filename': 'neuve.png', 'size': 3, 'mime': 'image/png'}
+        base = f'{BASE}/interventions/{self.iv.id}'
+        with mock.patch('apps.records.storage.store_attachment', return_value=(meta, None)):
+            r = _api(self.tech).post(f'{base}/ajouter-photo/', {
+                'file': SimpleUploadedFile('neuve.png', b'png', content_type='image/png')}, format='multipart')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertIs(r.data['peut_supprimer'], True)
+        self.assertIn('horodatage_serveur', r.data)
+        r = _api(self.tech).post(f'{base}/ajouter-serial/', {'designation': 'Onduleur 5 kW'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertIs(r.data['peut_supprimer'], True)
+
     def _ligne(self, **champs):
         from apps.installations import field_capture
         from apps.installations.models import ConsommationLigne
@@ -468,6 +771,23 @@ class AutresLecteursTests(_Socle, TestCase):
             self.assertEqual(self._supprimer_ligne(bureau, ligne.id).status_code, 204)
             self.assertFalse(ConsommationLigne.objects.filter(pk=ligne.pk).exists())
 
+    def test_acht1966_le_technicien_ne_supprime_que_sa_ligne(self):
+        """Une ligne du bureau, même sans montant, reste : 403 en clair ; le
+        bureau la supprime. ROUGE sans la correction : 204."""
+        from apps.installations.models import ConsommationLigne
+        r = _api(self.resp).post(
+            f'{BASE}/interventions/{self.iv.id}/ajouter-ligne-consommation/',
+            {'designation': 'Rail', 'quantite_utilisee': 2}, format='json')
+        self.assertEqual(r.status_code, 201, getattr(r, 'data', r))
+        sans_auteur = self._ligne(justification='Rail coupé au bon repère.')
+        for pk in (r.data['id'], sans_auteur.id):
+            refus = self._supprimer_ligne(self.tech, pk)
+            self.assertEqual(refus.status_code, 403, getattr(refus, 'data', refus))
+            self.assertEqual(refus.data['code'], 'droit_manquant')
+            self.assertIn("pas saisi cette ligne", refus.data['detail'])
+            self.assertTrue(ConsommationLigne.objects.filter(pk=pk).exists())
+            self.assertEqual(self._supprimer_ligne(self.resp, pk).status_code, 204)
+
     def test_p49_02_auteur_ou_ligne_sans_montant_se_supprime(self):
         r = _api(self.tech).post(
             f'{BASE}/interventions/{self.iv.id}/ajouter-ligne-consommation/',
@@ -476,8 +796,10 @@ class AutresLecteursTests(_Socle, TestCase):
         self.assertEqual(r.status_code, 201, getattr(r, 'data', r))
         self.assertIn(CHIFFRE, r.data['justification'])   # il relit son texte
         self.assertEqual(self._supprimer_ligne(self.tech, r.data['id']).status_code, 204)
-        sans_montant = self._ligne(justification='Rail coupé au bon repère.')
-        self.assertEqual(self._supprimer_ligne(self.tech, sans_montant.id).status_code, 204)
+        r = _api(self.tech).post(
+            f'{BASE}/interventions/{self.iv.id}/ajouter-ligne-consommation/',
+            {'designation': 'Rail', 'quantite_utilisee': 1}, format='json')
+        self.assertEqual(self._supprimer_ligne(self.tech, r.data['id']).status_code, 204)
 
     def test_champs_libres_du_chantier(self):
         Installation.objects.filter(pk=self.inst.pk).update(
@@ -522,7 +844,10 @@ class AutresLecteursTests(_Socle, TestCase):
             company=self.company, nom='Coffret DH 63', sku='B1-COF', prix_vente=1, quantite_stock=1)
         self._ligne(designation='Location nacelle 900 DH')
         self._ligne(designation='Coffret DH 63', produit=coffret)
-        self._ligne(designation='Pose de nuit 900 DH', produit=coffret)
+        cons = self._ligne(designation='Pose de nuit 900 DH', produit=coffret).consommation
+        # ACHT1910 — le client ne lit que des quantités validées.
+        type(cons).objects.filter(pk=cons.pk).update(valide=True)
+        self.iv.refresh_from_db()
         ComponentSerial.objects.create(
             company=self.company, intervention=self.iv, designation='Batterie prêtée 900 DH',
             numero_serie='DH900123', caracteristiques={'modele': 'B51, payé 900 DH', 'puissance_wc': 710,
@@ -616,6 +941,8 @@ class AutresLecteursTests(_Socle, TestCase):
 
     def test_un_champ_reserve_est_ignore_le_reste_est_enregistre(self):
         reserve = Reserve.objects.get(intervention=self.iv)
+        # Levée, elle ne se modifie plus du tout : la règle se lit sur une ouverte.
+        Reserve.objects.filter(pk=reserve.pk).update(statut='ouverte')
         url = f'{BASE}/interventions/{self.iv.id}/modifier-reserve/'
         # Texte masqué renvoyé tel quel, mention effacée, tout autre texte,
         # vide : jamais un refus, l'original reste, la réponse le dit.

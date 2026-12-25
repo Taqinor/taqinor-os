@@ -66,7 +66,9 @@ test('agricole : chaque puce vise son champ de pompage', () => {
   const bloc = exempleContrat('crm', 'devis_auto_pret', 'exemple_agricole').devis_auto
   const chips = chipsAComplete(etat({ stage: PIPELINE_STAGES[0], devis_auto: bloc }))
   // AGR403 — le CV (pompe ACTUELLE) n'est plus requis : deux groupes hydrauliques.
-  assert.deepEqual(chips.map((c) => c.field), ['lf-pompe-hmt', 'lf-pompe-debit'])
+  // R11-30 — l'exemple agricole exige aussi le relevé du point d'eau : ses deux champs ont leur puce.
+  assert.deepEqual(chips.map((c) => c.field),
+    ['lf-pompe-hmt', 'lf-pompe-debit', 'lf-niveau-statique', 'lf-debit-forage'])
 })
 
 test('AGR415 — agricole : le cœur « Pompage » LIT les groupes servis (nouveau devis_auto_pret.json)', () => {

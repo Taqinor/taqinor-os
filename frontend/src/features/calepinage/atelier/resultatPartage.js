@@ -25,10 +25,21 @@ export function useSimulationPerimee(calepinageId) {
   return useSyncExternalStore(ecouterPerimee, () => simulationPerimee(calepinageId))
 }
 
+/* ACAL2029 — le dernier résultat LU de chaque calepinage pendant la session : une relecture sans aucune réponse du serveur
+   (réseau coupé, délai) le redit au lieu de « Résultats indisponibles ». */
+const derniers = new Map()
+
+/** Le dernier résultat lu du calepinage pendant la session, ou `null`. */
+export const dernierResultat = (calepinageId) => derniers.get(String(calepinageId)) ?? null
+
+/** Oublie les résultats lus (tests : un test ne reprend pas ceux d'un autre). */
+export const oublierResultatsLus = () => derniers.clear()
+
 /** Publie le résultat servi que l'étape Résultats vient de lire pour le calepinage `calepinageId`. */
 export function publierResultat(calepinageId, resultat) {
   const cle = String(calepinageId)
   const perimee = resultat?.simulation_perimee === true
+  if (resultat) derniers.set(cle, resultat)
   if (perimees.has(cle) !== perimee) {
     if (perimee) perimees.add(cle); else perimees.delete(cle)
     ecouteursPerimee.forEach((f) => f())

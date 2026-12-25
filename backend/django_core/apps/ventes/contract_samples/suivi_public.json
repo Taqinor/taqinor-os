@@ -10,8 +10,8 @@
     "generated_at": "horodatage technique de la réponse (ISO datetime) ; jamais affiché comme « mis à jour »",
     "accepte": "devis accepté (statut accepte ou date_acceptation) ; date = date_acceptation",
     "acompte": "au moins un Paiement encaissé sur une facture du devis (statut != rejete) ; date = date_paiement du premier",
-    "materiel": "jalon portail synchronisé du chantier de phase `appro` atteint (D-ADOC-3) ; date = date_jalon",
-    "installation": "jalon portail synchronisé du chantier de phase `pose` atteint (D-ADOC-3) ; date = date_jalon",
+    "materiel": "jalon portail synchronisé du chantier de phase `appro` atteint (D-ADOC-3) ; date = la date dite au portail pour ce jalon (date réelle, ou corrigée par le bureau), null quand seul le jour d'un clic est connu (ACHT1924)",
+    "installation": "jalon portail synchronisé du chantier de phase `pose` atteint (D-ADOC-3) ; date = la date dite au portail pour ce jalon (date réelle, ou corrigée par le bureau), null quand seul le jour d'un clic est connu (ACHT1924)",
     "facture": "au moins une facture hors brouillon et hors annulée (liée au devis ou à son bon de commande) ; date = date_emission de la première",
     "chantier_annule": "chantier annulé => materiel et installation non faits",
     "refus": "403 {detail:'otp_required'} si le lien exige un code non vérifié ; 404 pour jeton invalide/expiré"

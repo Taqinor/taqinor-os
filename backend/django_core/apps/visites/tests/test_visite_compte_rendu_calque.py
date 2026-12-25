@@ -68,14 +68,13 @@ class CompteRenduSansMontantTests(VisiteTerrainBase):
             self.assertNotIn(fuite, texte)
 
     def test_html_sans_montant_meme_tape_dans_un_champ_libre(self):
-        from apps.visites.compte_rendu import MONTANT_RETIRE, html_compte_rendu
+        from apps.visites.compte_rendu import html_compte_rendu
 
         html = html_compte_rendu(self._visite_chargee())
         texte = re.sub(r'data:[^"]+', '', html)  # images retirées
         self._verifier_texte(texte)
         # La remarque reste lisible, seul le montant en est retiré.
-        self.assertIn('Antenne à déplacer, devis voisin', html)
-        self.assertIn(MONTANT_RETIRE, html)
+        self.assertIn('Antenne à déplacer, kit', html)
         self.assertIn('Devis à modifier', html)
 
     @tag('pdf')
@@ -93,15 +92,15 @@ class CompteRenduSansMontantTests(VisiteTerrainBase):
         self._verifier_texte(texte)
 
     def test_filtre_des_montants(self):
-        from apps.visites.compte_rendu import MONTANT_RETIRE, _sans_montant
+        from apps.visites.compte_rendu import _libre
 
         for brut in ('45 000 DH', '1.200,50 MAD', '300€', '€ 300',
                      'MAD 9000', '800dh', '2 euros', '45 000 Dhs'):
             with self.subTest(brut=brut):
-                self.assertEqual(_sans_montant(brut), MONTANT_RETIRE)
+                self.assertEqual(_libre(brut), '')
         for garde in ('12.5', 'Madrid 12', 'toit 3 pans', 'pente 15°'):
             with self.subTest(garde=garde):
-                self.assertEqual(_sans_montant(garde), garde)
+                self.assertEqual(_libre(garde), garde)
 
 
 class PhotoPrecedenteTests(VisiteTerrainBase):

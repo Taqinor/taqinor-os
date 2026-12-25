@@ -233,6 +233,12 @@
   color: var(--muted-foreground);
 }
 
+.contrats-acte__rouvert {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
 .contrats-acte__avertissements {
   display: flex;
   flex-direction: column;

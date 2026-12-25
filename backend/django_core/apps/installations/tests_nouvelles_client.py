@@ -1,0 +1,121 @@
+"""ACHT1924 / ACHT1981 — les jours dits au client par « Dernières nouvelles » :
+jamais le seul jour d'un clic, et une pose passée garde ses faits datés.
+
+Run :
+    python manage.py test apps.installations.tests_nouvelles_client -v2
+"""
+from datetime import date, datetime, timedelta
+from types import SimpleNamespace
+from unittest import mock
+
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+
+from apps.installations import tests_suivi_client
+from apps.installations.models import Installation, Intervention
+
+
+class JourDeVisiteDitAuClientTests(SimpleTestCase):
+    """ACHT1924 — le jour d'une visite technique dit au client : l'arrivée
+    pointée, sinon le jour noté quand une date prévue le confirme ; jamais le
+    seul jour du clic « faite »."""
+
+    def _jour(self, prevue=None, arrivee=None):
+        from apps.visites.selectors_delais import jour_de_visite_dit_au_client
+        midi = timezone.make_aware(datetime(2026, 12, 10, 12))
+        return jour_de_visite_dit_au_client(SimpleNamespace(
+            date_prevue=prevue, arrivee_le=arrivee, date_realisee=midi))
+
+    def test_sans_date_prevue_ni_arrivee_aucune_date(self):
+        self.assertIsNone(self._jour())
+
+    def test_arrivee_pointee_ou_jour_prevu_dit(self):
+        arrivee = timezone.make_aware(datetime(2026, 12, 9, 10))
+        self.assertEqual(self._jour(arrivee=arrivee), date(2026, 12, 9))
+        self.assertEqual(self._jour(prevue=date(2026, 12, 10)), date(2026, 12, 10))
+        self.assertIsNone(self._jour(prevue=date(2026, 12, 8)))
+
+
+class DerniereVisiteDesLeadsTests(SimpleTestCase):
+    """« Sans nouvelle depuis N jours » : une visite réalisée puis annulée ne
+    vaut pas une nouvelle (la requête, lue sans base)."""
+
+    def test_la_requete_ecarte_la_visite_annulee(self):
+        from django.db.models.query import QuerySet
+
+        from apps.visites.selectors_delais import dernieres_visites_par_lead
+        lues = []
+
+        def lire(qs):
+            lues.append(str(qs.query))
+            qs._result_cache = []
+        with mock.patch.object(QuerySet, '_fetch_all', lire):
+            self.assertEqual(dernieres_visites_par_lead(None, [1]), {})
+        self.assertEqual(len(lues), 1)
+        self.assertRegex(lues[0], r'NOT \(\S+"statut" = annulee\)')
+
+
+class NouvellesApresLaPoseTests(SimpleTestCase):
+    """ACHT1981 — la pose passée, « Dernières nouvelles » garde ses faits datés."""
+
+    def test_une_pose_passee_garde_ses_nouvelles(self):
+        from apps.installations.suivi_client import _etapes, nouvelles
+        statut = Installation.Statut
+        jour = timezone.localdate()
+        signe, pose = jour - timedelta(days=30), jour - timedelta(days=1)
+        for atteint in (statut.EN_COURS, statut.INSTALLE):
+            with self.subTest(statut=atteint), mock.patch(
+                    'apps.installations.jours_reels.dates_dites_au_client',
+                    return_value={statut.SIGNE: (signe, None)}), mock.patch(
+                    'apps.achats.selectors.date_materiel_recu_du_chantier', return_value=None):
+                _, etapes = _etapes(Installation(statut=atteint), pose)
+                self.assertEqual([(n['date'], n['texte']) for n in nouvelles(etapes)], [
+                    (pose.isoformat(), 'La pose a commencé.'),
+                    (signe.isoformat(), 'Votre devis est signé.')])
+
+
+class NouvellesSurLaPageTests(TestCase):
+    """La page publique, sur le jeu de données de ``SuiviClientTests``."""
+
+    setUp = tests_suivi_client.SuiviClientTests.setUp
+    _user = tests_suivi_client.SuiviClientTests._user
+    _public = tests_suivi_client.SuiviClientTests._public
+    _pose_passee = tests_suivi_client.SuiviClientTests._pose_passee
+    _page = tests_suivi_client.SuiviClientTests._page
+
+    def test_une_pose_passee_garde_ses_nouvelles(self):
+        """ACHT1981 — toutes les journées faites, la dernière à J-3 : le bloc
+        garde ses faits datés, chantier « En cours » puis « Installé »."""
+        prevus, journees = self._pose_passee(Installation.Statut.EN_COURS)
+        for n, journee in zip((5, 4, 3), journees):
+            Intervention.objects.filter(pk=journee.pk).update(
+                statut=Intervention.Statut.TERMINEE,
+                arrivee_site_le=timezone.now() - timedelta(days=n))
+        for statut in (Installation.Statut.EN_COURS, Installation.Statut.INSTALLE):
+            Installation.objects.filter(pk=self.inst.pk).update(statut=statut)
+            corps, etape, textes = self._page()
+            self.assertEqual(etape['date'], prevus[0].isoformat(), statut)
+            self.assertEqual(textes, ['La pose a commencé.', 'Votre matériel est commandé.',
+                                      'Votre devis est signé.'], statut)
+
+    def test_visite_technique_faite_dans_les_nouvelles_sinon_omise(self):
+        from apps.visites.models import VisiteTerrain
+        types = [n['type'] for n in self._public().json()['suivi_client']['nouvelles']]
+        self.assertNotIn('visite', types)
+        self.assertTrue(self.inst.lead_id)
+        faite = VisiteTerrain.objects.create(
+            company=self.company, lead_id=self.inst.lead_id,
+            statut=VisiteTerrain.Statut.VALIDEE, date_realisee=timezone.now())
+        VisiteTerrain.objects.create(  # annulée : jamais dite au client
+            company=self.company, lead_id=self.inst.lead_id,
+            statut=VisiteTerrain.Statut.ANNULEE, date_realisee=timezone.now())
+        # ACHT1924 : ni date prévue ni arrivée pointée, seul le jour du clic
+        # est connu : il n'est pas dit au client.
+        types = [n['type'] for n in self._public().json()['suivi_client']['nouvelles']]
+        self.assertNotIn('visite', types)
+        VisiteTerrain.objects.filter(pk=faite.pk).update(arrivee_le=timezone.now())
+        visites = [n for n in self._public().json()['suivi_client']['nouvelles']
+                   if n['type'] == 'visite']
+        self.assertEqual(len(visites), 1)
+        self.assertEqual(visites[0]['texte'], 'La visite technique est faite.')
+        self.assertEqual(visites[0]['date'], timezone.localdate().isoformat())

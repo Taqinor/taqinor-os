@@ -1,5 +1,6 @@
 import { Send } from 'lucide-react'
 import { Button, Input } from '../../../ui'
+import { fuseauMaroc } from '../../../lib/dateLocale'
 import { grouperSorties, phraseDuChangement } from './phrases'
 
 /* « Historique » du chantier : présentation pure du contenu de la section.
@@ -10,7 +11,7 @@ function timeAgo(iso) {
   if (mins < 60) return `il y a ${mins} min`
   const h = Math.round(mins / 60)
   if (h < 24) return `il y a ${h} h`
-  return new Date(iso).toLocaleDateString('fr-FR')
+  return new Date(iso).toLocaleDateString('fr-FR', { timeZone: fuseauMaroc(iso) })
 }
 
 export default function HistoriqueChantier({ historique = [], note, onNote, onEnvoyer, peutNoter }) {

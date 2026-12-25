@@ -1,11 +1,14 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act, render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import KanbanView, { StatusMover, VueParEtape, refusDuDepot } from './KanbanView'
 import { ListeChantiers } from './ListView'
-import { refusDuGlisser } from '../../../features/installations/statuses'
-import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { INSTALLATION_STATUSES, refusDuGlisser } from '../../../features/installations/statuses'
+import { documentContrat, exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { Select, SelectContent, SelectTrigger, SelectValue } from '../../../ui/Select'
+import { ItemsUtilisateurs, SelectReaffectation } from '../../../ui/kanbanAffectation'
 import {
   buildKanbanAnnouncements,
 } from '../../../features/kanban/kanbanA11y'
@@ -65,6 +68,17 @@ describe('KanbanView chantiers · StatusMover (VX192 clavier)', () => {
       target: { value: 'installe' },
     })
     expect(onChangeStatus).toHaveBeenCalledWith(inst, 'installe')
+  })
+
+  // Contrat `chantier_changer_statut` : le Directeur saute et recule ; annulé et Clôturé, fermés à tous.
+  it.each([
+    ['Directeur', { statut: 'en_cours' }, true, INSTALLATION_STATUSES],
+    ['équipe', { statut: 'en_cours' }, false, ['planifie', 'en_cours', 'installe']],
+    ['Directeur, chantier annulé', { statut: 'signe', annule: true }, true, ['signe', 'materiel_commande']],
+    ['Directeur, Clôturé', { statut: 'cloture' }, true, ['receptionne', 'cloture']],
+  ])('kanban, étapes offertes : %s', (_, chantier, directeur, attendues) => {
+    render(<KanbanView items={[{ ...inst, ...chantier }]} sautDirecteur={directeur} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect([...screen.getByLabelText(/Changer le statut/).options].map((o) => o.value)).toEqual(attendues)
   })
 
   it('ne rend rien sans onChangeStatus (lecture seule)', () => {
@@ -178,6 +192,14 @@ describe('Vue par étape (ACHT1301)', () => {
     expect(within(groupe).getByRole('button', { name: /^Tous/ })).toHaveAttribute('aria-pressed', 'true')
     expect(within(groupe).getByRole('button', { name: 'Mes chantiers' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.queryByText(/ne correspond à ces filtres/)).toBeNull()
+  })
+
+  it('une recherche qui ne trouve qu’un chantier clôturé le montre et le dit, sans « Aucun chantier »', () => {
+    render(<VueParEtape items={[carte(9, 'cloture', 'exemple', 'Ferme Alaoui')]} synthese={synthese} restreint
+      onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 trouvé (clôturé)')
+    expect(screen.queryByText(/ne correspond à ces filtres/)).toBeNull()
+    expect(screen.getByText('Ferme Alaoui')).toBeInTheDocument()
   })
 
   // lot 2 — téléphone : le tableau défile de côté ; un raccourci nomme les colonnes
@@ -410,6 +432,14 @@ describe('Carte et ligne · ACHT1904 : client sans nouvelle', () => {
       expect(apres.querySelector('.cte-etat')).toHaveClass('cte-etat--a_regler')
     })
 
+    it('conflit d’équipe du jour : la phrase d’Aujourd’hui, entière, au niveau « à régler »', () => {
+      const libelle = documentContrat('installations', 'chantiers_aujourdhui').exemple_ligne_conflit.detail.replace(/\.$/, '')
+      const { container } = render(rendu({ ...chantier, statut: 'planifie', date_pose: '2026-12-23', etat_carte: { niveau: 'a_regler', libelle } }))
+      const etats = [...container.querySelectorAll('.cte-etat')]
+      expect(etats.map((e) => e.textContent)).toEqual([`à régler : ${libelle}`])
+      expect(etats[0]).toHaveClass('cte-etat--a_regler')
+    })
+
     it('contrat plié : `exemple_manque` (2 articles manquent, réserves, 8 jours) dit chaque fait servi', () => {
       const { container } = render(rendu({ ...chantier, ...reponseContrat('installations', 'chantiers_liste_carte', 'exemple_manque').data }))
       const textes = [...container.querySelectorAll('.cte-etat')].map((e) => e.textContent.replaceAll('\u00a0', ' '))
@@ -556,6 +586,19 @@ describe('Tous les chantiers · verdict 1', () => {
     expect(container.querySelector('.cte-pied > span')).toHaveTextContent(new RegExp(`^${attendu}$`))
   })
 
+  it('« Matériel à commander » et la pastille tiennent sur une ligne dans une carte de 153 px', () => {
+    const feuille = document.head.appendChild(document.createElement('style'))
+    try {
+      feuille.textContent = readFileSync('src/styles/chantiers/63-tous-les-chantiers.css', 'utf8')
+      const { container } = etape([c(1, 'signe', { materiel_resume: { etat: 'a_commander', manques: 2, libelle: '3 / 5' } })])
+      container.classList.add('chantiers-v2')
+      // Mesuré au navigateur : 122 px de texte, 24 px de pastille ; il reste 7 px pour l'écart.
+      const { gap } = getComputedStyle(container.querySelector('.cte-pied'))
+      expect(gap.endsWith('px')).toBe(true)
+      expect(parseFloat(gap)).toBeLessThanOrEqual(153 - 122 - 24)
+    } finally { feuille.remove() }
+  })
+
   it.each(['Industriel / Commercial', 'Agricole (pompage)', 'Résidentiel'])('C5-8 (tour 6) — « %s » : les mots servis, comme la fiche', (type) => {
     const { container } = etape([c(1, 'signe', { type_installation_display: type, puissance_kwc: 16 })])
     expect(container.querySelector('.cte-type').textContent.split(' · ')[0]).toBe(type)
@@ -587,11 +630,26 @@ describe('Tous les chantiers · verdict 1', () => {
     ['Pose prévue le 28 déc., à confirmer avec le client, dossier réseau à renseigner', 'a_surveiller', ['Pose lun. 28 déc., client à confirmer', 'Dossier réseau à renseigner']],
     ['Acompte reçu, matériel complet : date de pose à fixer, dossier réseau à renseigner', 'a_surveiller', ['Matériel complet, date de pose à fixer', 'Dossier réseau à renseigner']],
     ['Pose prévue le 28 déc., dossier réseau non approuvé', 'a_surveiller', ['Pose lun. 28 déc.', 'Dossier réseau non approuvé']],
+    ['Pose prévue le 28 déc., dossier réseau refusé', 'a_surveiller', ['Pose lun. 28 déc.', 'Dossier réseau refusé']],
     ['Dossier réseau à renseigner', 'a_surveiller', ['Dossier réseau à renseigner']],
   ])('C8-2 (tour 8) — « %s » : le dossier réseau a sa ligne, rien n’est coupé', (libelle, niveau, attendu) => {
     const { container } = etape([c(1, 'planifie', { date_pose: '2026-12-28', etat_carte: { niveau, libelle } })])
     expect([...container.querySelectorAll('.cte-etat-texte')].map((e) => e.textContent.replaceAll('\u00a0', ' '))).toEqual(attendu)
     expect(container.querySelector('.cte-etat')).toHaveAttribute('title', libelle)
+  })
+
+  it.each([['Maison Opposée', { sans_nouvelle_jours: null }, false], ['Maison Sans Nouvelle', { sans_nouvelle_jours: 9 }, true]])(
+    'D-CHL5-5 — carte de « %s » : ni appel ni WhatsApp, ils vivent sur la fiche ; « sans nouvelle » reste dit', (client_nom, extra, relance) => {
+      const { container } = etape([c(1, 'planifie', { client_nom, client_telephone: '+212600000000', etat_carte: { niveau: 'a_surveiller', libelle: 'Acompte reçu' }, ...extra })])
+      expect(screen.getByText(client_nom)).toBeInTheDocument()
+      expect(container.querySelectorAll('a[href^="tel:"], a[href*="wa.me"]')).toHaveLength(0)
+      expect(screen.queryByRole('button', { name: /appeler|whatsapp/i })).toBeNull()
+      expect(/sans nouvelle depuis/.test(container.textContent)).toBe(relance)
+    })
+
+  it('C5-4 — chantier en retard : le jour de reprise servi se lit entier, avec son jour de semaine', () => {
+    const { container } = etape([c(1, 'en_cours', { date_pose: '2026-12-27', retard: { en_retard: true, jours: 2 }, etat_carte: { niveau: 'a_regler', libelle: 'En retard de 2 jours, reprise le 27 déc.' } })])
+    expect([...container.querySelectorAll('.cte-etat-texte')].map((e) => e.textContent.replaceAll('\u00a0', ' '))).toEqual(['En retard de 2 jours, reprise dim. 27 déc.'])
   })
 
   it('E11 — « Équipe à choisir » avant la pose, « Équipe non renseignée » après', () => {
@@ -610,9 +668,9 @@ describe('Tous les chantiers · verdict 1', () => {
       .toEqual(['Client', 'Type et puissance', 'Étape', 'État', 'Pose', 'Matériel', 'Équipe'])
     const lignes = [...container.querySelectorAll('.cte-ligne')].map((l) => l.textContent)
     expect(lignes[0]).toContain('Pose prévue, équipe à choisir')
-    expect(lignes[0].match(/12 mars/g)).toHaveLength(1)
+    expect(lignes[0].split('12 mars')).toHaveLength(2)
     expect(lignes[1]).toContain('2 articles manquent pour la pose')
-    expect(lignes[1].match(/13 mars/g)).toHaveLength(1)
+    expect(lignes[1].split('13 mars')).toHaveLength(2)
     expect(lignes[2]).toContain('prochaine journée le 15\u00a0mars')
   })
 })
@@ -738,5 +796,40 @@ describe('VueParEtape au téléphone', () => {
     monter({ items: [], aucun: texte, restreint: true })
     expect(screen.getAllByRole('status').filter((e) => e.textContent.startsWith('Aucun chantier'))).toHaveLength(1)
     expect(screen.getByText(texte)).toBeInTheDocument()
+  })
+})
+
+const choix = (users, value) => render(
+  <Select value={value}>
+    <SelectTrigger aria-label="Technicien"><SelectValue /></SelectTrigger>
+    <SelectContent><ItemsUtilisateurs users={users} /></SelectContent>
+  </Select>,
+)
+
+/* « rev_solo » — les listes de choix montrent la personne (`nom` servi par
+   crm/assignable-users), jamais son identifiant de connexion. */
+describe('ItemsUtilisateurs — nom de la personne, jamais l’identifiant', () => {
+  it('le nom servi est affiché', () => {
+    choix([{ id: 7, username: 'rev_solo', nom: 'Salma Idrissi' }], '7')
+    expect(screen.getByRole('combobox')).toHaveTextContent('Salma Idrissi')
+    expect(screen.getByRole('combobox')).not.toHaveTextContent('rev_solo')
+  })
+
+  it('sans nom servi : libellé neutre, toujours pas l’identifiant', () => {
+    choix([{ id: 7, username: 'rev_solo' }], '7')
+    expect(screen.getByRole('combobox')).toHaveTextContent('un membre de l\'équipe')
+  })
+
+  it('contrat : chaque ligne servie porte `nom`', () => {
+    for (const u of [exempleContrat('crm', 'assignable_users')].flat()) expect(u.nom).toBeTruthy()
+  })
+})
+
+describe('réaffectation d’un technicien : le nom, jamais l’identifiant de connexion (D-CHL5-25)', () => {
+  const sami = reponseContrat('crm', 'assignable_users').data
+  it.each([['nom servi', sami, sami.nom], ['aucun nom servi', { id: 7, username: 'compte.sept' }, 'un membre de l\'équipe']])('%s', (_, user, attendu) => {
+    render(<SelectReaffectation valeur={user.id} users={[user]} label="Technicien" onChange={vi.fn()} />)
+    expect(screen.getByRole('combobox', { name: 'Technicien' })).toHaveTextContent(attendu)
+    expect(document.body).not.toHaveTextContent(user.username)
   })
 })

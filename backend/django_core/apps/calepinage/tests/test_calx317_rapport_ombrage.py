@@ -425,6 +425,11 @@ class LegendeAccesSolaireTest(unittest.TestCase):
             self.assertNotIn(rapport_ombrage.LEGENDE_ECHELLE_IMAGE, html)
             self.assertIn(rapport_ombrage.MOTIF_CARTE_SANS_ECHELLE.format(
                 date=date), html)
+        # La borne à la minute : 23:23 UTC à rejoindre, 23:24 UTC imprimée.
+        self.assertNotIn('<img', self._rendu(
+            piece=self._piece(2026, 12, 5, 23, 23), fraiche=True))
+        self.assertIn('<img', self._rendu(
+            piece=self._piece(2026, 12, 5, 23, 24), fraiche=True))
 
     def test_motif_sans_echelle_dit_ou_rejoindre_comme_carte_absente(self):
         """Le motif nomme l'écran où agir (atelier, panneau Documents), comme ``MOTIF_CARTE_ABSENTE``."""

@@ -194,7 +194,7 @@ await rejeu('lotO1-resultats-lecture-bureau', { taille: 'bureau' }, async ({ pag
     await changerTaille(taille)
     await ouvrirCal(ouvrir, page, DEVIS_900, { etape: 'toit', mode: 'expert' })
     await preuve('ACAL1930', `${taille === 'bureau' ? '1440 x 900' : '390 x 844'} : pas de « Le devis annonce » avant « Générer le devis » (conditionnel ou rien)`, async () => {
-      const affirme = await page.getByText(/Le devis annonce/).count()
+      const affirme = await page.getByText(/Le devis (\S+ )?annonce/).count()
       const conditionnel = await texteBrut(page, page.getByText(/Le futur devis annoncerait/), 3_000)
       const lu = `« Le devis annonce » : ${affirme} occurrence(s) ; ligne conditionnelle : ${conditionnel === null ? 'absente' : `« ${conditionnel} »`}`
       if (affirme > 0) return { verdict: 'NON_PROUVE', texte_lu: lu, note: 'ambigu : « Le devis annonce » est légitime si ce dossier est lié à un devis ; à juger sur la capture' }

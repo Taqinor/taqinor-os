@@ -866,6 +866,44 @@ describe('BarreProjet — R26-6 : le bandeau ne déborde jamais', () => {
       expect(within(bandeau.querySelector('.cal-barre-plus-menu')).getByRole('group', { name: 'Mode' })).toBeInTheDocument()
     } finally { restaurer() }
   })
+
+  // CALX387 — à 1280 px la phrase « devis refusé » (15rem) prenait la place du nom : Guidé | Expert partait dans « Plus » et
+  // le bouton « Expert » ne se cliquait plus. Au bureau elle a un plancher (`.cal-barre-motif`) : elle cède, les boutons restent.
+  describe('CALX387 : un motif au repos ne chasse pas Guidé | Expert', () => {
+    const rendreRefus = () => render(
+      <MemoryRouter initialEntries={['/calepinage/7']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa Les Orangers — Toiture Sud Est 40c"
+            onExpert={() => {}} onDevis={() => {}} refusDevis="Aucun panneau posé : posez des panneaux à l’étape « Panneaux »." />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    const mesurer = (plancher) => {
+      const style = document.createElement('style')
+      style.textContent = plancher ? `.cal-barre-motif { min-width: ${plancher}; }` : ''
+      document.head.appendChild(style)
+      const restaurer = simulerLargeurs({ bandeau: 1246, contenu: 1246, titre: 150, naturel: 382, espace: 0 })
+      try {
+        rendreRefus()
+        relire(); relire(); relire()
+        const bandeau = screen.getByTestId('cal-barre-projet')
+        expect(within(bandeau).getByTestId('cal-devis-refus-connu-haut')).toHaveClass('cal-barre-attente', 'cal-barre-motif')
+        return { plus: bandeau.querySelector('.cal-barre-plus'), expert: within(bandeau).getByRole('button', { name: 'Expert' }) }
+      } finally { restaurer(); style.remove() }
+    }
+
+    it('au bureau (plancher posé) : aucun menu « Plus », « Expert » reste dans le bandeau', () => {
+      const { plus, expert } = mesurer('112px')
+      expect(plus).toBeNull()
+      expect(expert.closest('.cal-barre-plus')).toBeNull()
+      const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+      expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*\.cal-coque \.cal-barre-motif \{ min-width: 7rem; \}/)
+    })
+
+    it('sans plancher (sous 1 024 px) : le repli est celui d’avant', () => {
+      expect(mesurer(null).plus).not.toBeNull()
+    })
+  })
 })
 
 /* Lot 66 (B) — étape Toit, sous la VRAIE feuille 50-coque-atelier.css : le sous-titre du bandeau (« Lead · facture … MAD /
@@ -1304,9 +1342,9 @@ describe('Lot 48 — le seuil de la scène courte (cadrageZoneLibre)', () => {
 /* Lot 69 — tracé Expert : poser le premier coin ne change pas la place des rangées (la carte garde sa hauteur). */
 describe('Lot 69 — feuille 42 : la rangée des cotes et la saisie du coin se gardent leur place', () => {
   const ouvrir = (expert, toitCotesHidden, coteHidden) => {
-    const s = document.createElement('style')
-    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
-    document.head.appendChild(s)
+    const s = document.createElement('style'); const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
+    s.textContent = css.replace(/@layer base \{([\s\S]*?\n\})\n\}/, '$1') // jsdom ignore le contenu de @layer : on retire l'enveloppe
+    expect(css).toMatch(/@layer base \{\s*\.cal-coque/); document.head.appendChild(s) // hors couche, le [hidden] du preflight gagne
     document.body.innerHTML = `<div class="cal-coque" data-expert="${expert}"><form id="rp9-toit-cotes" ${toitCotesHidden ? 'hidden' : ''}></form>
       <div id="rp9-trace-chips"><span id="rp9-cote" ${coteHidden ? 'hidden' : ''}></span></div></div>`
     return (id) => getComputedStyle(document.getElementById(id))

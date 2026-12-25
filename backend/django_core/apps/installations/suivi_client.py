@@ -5,7 +5,9 @@ la clé ``suivi_client`` du lien public « technicien en route » (sans compte).
 
 LISTE BLANCHE : seules les clés de ``CLES`` sortent ; aucun prix, aucune marge,
 aucun montant, aucun produit, aucun identifiant de connexion. Lecture seule :
-aucun jeton n'est créé ici. ACHT1520 : ``garanties`` (durées saisies sur le
+aucun jeton n'est créé ici. Décision du fondateur (25/12/2026) : ``documents``
+propose aussi le devis signé et le reçu d'acompte ; leurs prix restent DANS les
+deux PDF, la page n'en dit aucun. ACHT1520 : ``garanties`` (durées saisies sur le
 chantier, sinon rien) et ``nouvelles`` (passages d'étape datés, en mots du
 client) ; ``salutation_client`` et ``conseiller`` lisent les sélecteurs de
 l'en-tête de la fiche (ACHT1501 / ACHT1502), la règle n'est pas recopiée ici.
@@ -22,7 +24,9 @@ lui, jamais d'une date seulement prévue. Étape : celle du STATUT du chantier
 Rejeu N3 — une arrivée enregistrée (``arrivee_site_le``) ne fait plus sauter
 l'étape : elle sert seulement ``pose.equipe_sur_place`` (arrivée AUJOURD'HUI
 sur une intervention de pose non annulée, pas encore rentrée au dépôt)."""
-from django.utils import timezone
+
+import re
+import unicodedata
 
 from core.dates import aujourd_hui_local
 
@@ -43,8 +47,13 @@ MOTS_DU_CLIENT = {
 
 LIBELLE_MATERIEL_RECU = 'Matériel reçu'
 
+#: Le PDF remis garde son cadre « Bon pour accord » vide (moteur de devis) : il
+#: ne s'appelle pas « signé » tant qu'il ne montre pas la signature.
+LIBELLE_DEVIS = 'Devis accepté'
+
 CLES = ('societe', 'client_nom', 'salutation_client', 'etape_courante', 'etapes',
-        'pose', 'equipe', 'nouvelles', 'garanties', 'documents', 'conseiller')
+        'pose', 'prochain_passage', 'equipe', 'nouvelles', 'garanties', 'documents',
+        'conseiller')
 
 #: ACHT1520 — un passage d'étape dit au client (« Dernières nouvelles »).
 NOUVELLE_D_ETAPE = {
@@ -131,19 +140,60 @@ def arrivee_a_venir(intervention, jour=None):
             and intervention.arrivee_site_le is None)
 
 
+#: Une visite annoncée au client : ni commencée, ni finie.
+STATUTS_A_VENIR = (Intervention.Statut.A_PREPARER, Intervention.Statut.PRETE,
+                   Intervention.Statut.EN_ROUTE)
+
+
+def passage_a_annoncer(visites, periode, jour):
+    """La première visite de ``visites`` que la page n'annonce pas déjà par sa
+    période de pose, ou ``None``. Un jour de pose est déjà dit ; il ne revient
+    ici que si l'équipe est en route, ou si la pose a commencé et que son heure
+    est promise. Fonction pure."""
+    debut = periode['debut']
+    fin = max(periode['fin'] or debut, debut) if debut else None
+    commencee = bool(periode['en_cours'].get('debut_pose'))
+
+    def deja_dit(v):
+        if v.statut == Intervention.Statut.EN_ROUTE or periode['faite'] or debut is None:
+            return False
+        if v.type_intervention == Intervention.Type.POSE and debut <= v.date_prevue <= fin:
+            return not (commencee and v.fenetre_debut)
+        return v.date_prevue == debut and not v.fenetre_debut
+
+    return next((v for v in sorted(visites, key=lambda v: (v.date_prevue, v.pk))
+                 if v.statut in STATUTS_A_VENIR and v.date_realisee is None
+                 and arrivee_a_venir(v, jour) and not deja_dit(v)), None)
+
+
+def _prochain_passage(installation, periode):
+    """La prochaine visite du CHANTIER telle que le client la lit : la même sur
+    chacun de ses liens et dans l'aperçu du bureau. ``None`` sans visite à dire."""
+    jour = aujourd_hui_local()
+    visite = passage_a_annoncer(Intervention.objects.filter(
+        installation=installation, company_id=installation.company_id,
+        annulee=False, date_prevue__gte=jour), periode, jour)
+    if visite is None:
+        return None
+    return {'date_prevue': _iso(visite.date_prevue),
+            'fenetre_debut': _iso(visite.fenetre_debut),
+            'fenetre_fin': _iso(visite.fenetre_fin),
+            'en_route': visite.statut == Intervention.Statut.EN_ROUTE}
+
+
 def _equipe_sur_place(installation):
     """Vrai si une intervention de pose non annulée du chantier a son arrivée
-    sur site enregistrée AUJOURD'HUI (jour local) et pas de retour au dépôt
-    depuis : l'équipe est chez le client en ce moment."""
-    jour = timezone.localdate()
-    for arrivee, retour in (Intervention.objects
-                            .filter(installation=installation, company_id=installation.company_id,
-                                    type_intervention=Intervention.Type.POSE, annulee=False,
-                                    arrivee_site_le__isnull=False)
-                            .values_list('arrivee_site_le', 'retour_depot_le')):
-        if timezone.localtime(arrivee).date() == jour and (retour is None or retour < arrivee):
-            return True
-    return False
+    sur site enregistrée AUJOURD'HUI (jour local) et que sa journée n'est pas
+    finie (``fin_de_l_arret``, l'état servi au technicien et au bureau) :
+    l'équipe est chez le client en ce moment."""
+    from .gps_tracking_service import fin_de_l_arret
+    jour = aujourd_hui_local()
+    return any(aujourd_hui_local(i.arrivee_site_le) == jour and fin_de_l_arret(i) is None
+               for i in Intervention.objects
+               .filter(installation=installation, company_id=installation.company_id,
+                       type_intervention=Intervention.Type.POSE, annulee=False,
+                       arrivee_site_le__isnull=False)
+               .only('arrivee_site_le', 'retour_depot_le', 'date_prevue'))
 
 
 def debut_reel_de_pose(installation):
@@ -216,9 +266,17 @@ def nouvelle_de_visite(installation):
 
 
 def _duree_jours(installation, debut, fin, faite=False):
-    """Durée de la pose : celle saisie, sinon comptée du début à la fin servis
-    (les deux jours compris) ; ``None`` sans l'un ni l'autre. Pose ``faite``
-    aux deux bouts connus : ses jours réels, pas la durée prévue."""
+    """Durée de la pose : les jours PLANIFIÉS, ceux du Planning et de la fiche
+    (``jours_de_pose_par_chantier``) : jamais un jour que personne n'a posé au
+    planning. Sans aucune pose datée : la durée saisie, sinon comptée du début
+    à la fin servis (les deux compris), sinon ``None``. Pose ``faite`` aux deux
+    bouts connus : ses jours réels."""
+    if not (faite and fin):
+        from .selectors_lot import jours_de_pose_par_chantier
+        planifies, _ = jours_de_pose_par_chantier(
+            installation.company, [installation.pk]).get(installation.pk, ((), None))
+        if planifies:
+            return len(planifies)
     if installation.duree_pose_jours and not (faite and fin):
         return installation.duree_pose_jours
     if debut is not None and fin is not None and fin >= debut:
@@ -253,18 +311,55 @@ def _de_l_entete(nom, installation):
     return selecteur(installation) if selecteur is not None else None
 
 
+#: Premier mot d'une raison sociale saisie à la place d'un prénom sur un client
+#: resté « particulier ». Un vrai prénom (« Riad ») n'a pas sa place ici.
+MOTS_DE_SOCIETE = frozenset(
+    'hotel usine ferme cooperative societe ste sarl sa entreprise ets etablissement '
+    'etablissements groupe domaine ecole clinique pharmacie boulangerie restaurant cafe '
+    'villa residence syndic association atelier station garage centre complexe maison '
+    'immeuble appartement bureau bureaux magasin dar palais mosquee hammam lotissement '
+    'chantier depot hangar'.split())
+
+
+def _mots(texte):
+    """Les mots de ``texte``, en minuscules et sans accent."""
+    plat = unicodedata.normalize('NFD', texte or '').encode('ascii', 'ignore').decode()
+    return re.findall(r'[a-z0-9]+', plat.lower())
+
+
 def _salutation(installation):
-    """Salutation de l'en-tête (ACHT1501), rendue NEUTRE quand ni civilité ni
-    prénom ne sont connus : ``appel`` ``None`` (« Bonjour, »), jamais
-    « Bonjour Coopérative » ni un nom de famille seul."""
+    """Salutation de l'en-tête (ACHT1501) ; ``appel`` ``None`` = « Bonjour » seul.
+
+    Entreprise (``type_client``) : la personne « à l'attention de », sinon
+    personne ; la civilité du lead n'est jamais mise devant une raison sociale.
+    Particulier : ni un nom de famille seul, ni « Bonjour Coopérative »."""
     lue = _de_l_entete('salutation_client', installation)
-    if lue and not (lue.get('civilite') or lue.get('prenom')):
+    if not lue:
+        return lue
+    client = getattr(installation, 'client', None)
+    if getattr(client, 'type_client', None) == 'entreprise':
+        contact = client.contact_nom or (client.nom if client.raison_sociale_a_confirmer else '')
+        return {**lue, 'civilite': None, 'prenom': None, 'appel': (contact or '').strip() or None}
+    prenom = lue.get('prenom')
+    if not lue.get('civilite') and (not prenom or MOTS_DE_SOCIETE.intersection(_mots(prenom)[:1])):
         lue = {**lue, 'appel': None}
     return lue
 
 
+def _role_du_poste(poste):
+    """« votre conseillère » / « votre conseiller » tel que le POSTE du compte
+    le dit, ``None`` sinon ou s'il porte les deux formes : le genre d'une
+    personne ne se devine jamais de son prénom."""
+    mots = _mots(poste)
+    if 'conseillere' in mots:
+        return None if 'conseiller' in mots else 'votre conseillère'
+    # « Conseiller(ère) », « Conseiller·e », « Conseiller/ère » : forme double.
+    double = {'ere', 'e', 're'}.intersection(mots)
+    return 'votre conseiller' if 'conseiller' in mots and not double else None
+
+
 def _conseiller(installation):
-    """ACHT1502 — ``{prenom, telephone}`` du conseiller : le commercial du lead
+    """ACHT1502 — ``{prenom, role, telephone}`` du conseiller : le commercial du lead
     et lui seul (sélecteur de l'en-tête, la MÊME règle que la fiche). L'auteur
     du devis n'est PAS un conseiller : sans commercial sur le lead, ``None``,
     et la page dit le contact de la société (clé ``societe``), jamais un nom
@@ -274,27 +369,67 @@ def _conseiller(installation):
     prenom = (lu.get('prenom') or '').strip()
     # Tout en minuscules (« hkarim ») ou tiré de l'identifiant (« Hkarim ») :
     # pas un prénom — l'écran dit alors « votre conseiller ».
-    if est_un_prenom(prenom) and not prenom.islower() \
-            and not _tire_de_l_identifiant(prenom, installation):
-        return {'prenom': prenom, 'telephone': (lu.get('telephone') or '').strip() or None}
-    return None
-
-
-def _tire_de_l_identifiant(prenom, installation):
-    """Le prénom du conseiller (commercial du lead) n'est que son identifiant
-    (``tire_de_l_identifiant``, la règle de toutes les sorties client)."""
+    if not est_un_prenom(prenom) or prenom.islower():
+        return None
     from apps.crm.selectors import suivi_du_lead
-    return tire_de_l_identifiant(prenom, suivi_du_lead(
-        getattr(installation, 'company', None), getattr(installation, 'lead_id', None))['commercial'])
+    commercial = suivi_du_lead(
+        getattr(installation, 'company', None), getattr(installation, 'lead_id', None))['commercial']
+    if tire_de_l_identifiant(prenom, commercial):
+        return None
+    return {'prenom': prenom, 'role': _role_du_poste(getattr(commercial, 'poste', '')),
+            'telephone': (lu.get('telephone') or '').strip() or None}
 
 
 def _chemin_compte_rendu(jeton):
     return '/intervention-rapport/' + jeton
 
 
-def _documents(installation, request):
+#: Les deux PDF de la vente, ouverts par le jeton de la page de suivi.
+URL_DOCUMENT = '/api/django/public/installations/intervention/{jeton}/{document}/'
+
+
+def _jeton_servi(installation):
+    """Le jeton d'un lien de suivi du chantier DÉJÀ créé et encore servi, ou
+    ``None`` ; aucun n'est créé pour l'aperçu du bureau."""
+    if installation.annule:
+        return None
+    interventions = Intervention.objects.select_related('installation').filter(
+        installation=installation, company_id=installation.company_id,
+        annulee=False, lien_client_token__isnull=False).order_by('-id')
+    return next((i.lien_client_token for i in interventions if not i.lien_client_expire), None)
+
+
+def _documents_de_la_vente(installation, request, jeton, date_signature):
+    """« Devis accepté » et « Reçu de l'acompte », sans montant ni référence.
+
+    ``jeton`` : celui de la page publique ouverte. Sans lui (aperçu du bureau),
+    les mêmes lignes que le client, avec un jeton encore servi et seulement
+    pour qui voit les montants de vente (ces PDF portent des prix) ; sinon
+    ``url`` est ``None`` : le document est annoncé, sans adresse."""
+    if installation.annule or not installation.devis_id:
+        return []
+    if jeton is None:
+        from .prochaine_action import voit_montants_vente
+        if voit_montants_vente(getattr(request, 'user', None)):
+            jeton = _jeton_servi(installation)
+    from apps.ventes.selectors_portail import documents_du_chantier
+    vente = documents_du_chantier(installation.devis_id, installation.company)
+    if vente is None:
+        return []
+    if vente['devis_id'] != installation.devis_id:  # révision acceptée depuis
+        date_signature = _iso(vente['date_acceptation'])
+    docs = [{'libelle': LIBELLE_DEVIS, 'date': date_signature,
+             'url': jeton and URL_DOCUMENT.format(jeton=jeton, document='devis-signe')}]
+    if vente['acompte_le']:
+        docs.append({'libelle': "Reçu de l'acompte", 'date': _iso(vente['acompte_le']),
+                     'url': jeton and URL_DOCUMENT.format(jeton=jeton, document='recu-acompte')})
+    return docs
+
+
+def _comptes_rendus(installation):
     """Seulement les comptes rendus dont le lien public EXISTE déjà et est
     servi aujourd'hui (même règle que la page publique du compte rendu)."""
+    from .jours_reels import jour_du_compte_rendu
     from .public_views import _rapport_publiable
     docs = []
     interventions = (Intervention.objects
@@ -305,12 +440,19 @@ def _documents(installation, request):
         if _rapport_publiable(interv):
             docs.append({
                 'libelle': "Compte rendu d'intervention",
-                'date': _iso(interv.date_realisee),
+                'date': jour_du_compte_rendu(interv),
                 # PC3-03 — chemin RELATIF : la page du client l'ouvre sur sa
                 # propre origine (l'écran), jamais sur l'hôte du serveur.
                 'url': _chemin_compte_rendu(interv.lien_rapport_token),
             })
     return docs
+
+
+def nombre_de_documents_du_client(installation):
+    """Combien de documents la page du client propose : le compteur
+    « Documents » de la fiche lit les mêmes listes qu'elle."""
+    return (len(_documents_de_la_vente(installation, None, None, None))
+            + len(_comptes_rendus(installation)))
 
 
 def _societe(company):
@@ -347,8 +489,9 @@ def _equipe_montree(installation, pose, debut):
     return {'chef_prenom': _prenom(chef), 'effectif': len(membres)}
 
 
-def suivi_client(installation, request=None):
-    """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``)."""
+def suivi_client(installation, request=None, jeton=None):
+    """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``).
+    ``jeton`` : celui du lien public ouvert, ``None`` pour l'aperçu du bureau."""
     from .confirmation_pose import confirmation_client
     from .photos_client import nouvelles_du_chantier
 
@@ -386,11 +529,13 @@ def suivi_client(installation, request=None):
             'confirmation_client': confirmation_client(installation),
             'equipe_sur_place': _equipe_sur_place(installation),
         },
+        'prochain_passage': _prochain_passage(installation, periode),
         'equipe': _equipe_montree(installation, pose_interv, debut),
         'nouvelles': nouvelles(etapes, [*nouvelle_de_visite(installation),
                                         *nouvelles_du_chantier(installation)]),
         'garanties': garanties(installation),
-        'documents': _documents(installation, request),
+        'documents': [*_documents_de_la_vente(installation, request, jeton, etapes[0]['date']),
+                      *_comptes_rendus(installation)],
         'conseiller': _conseiller(installation),
     }
     return {cle: data[cle] for cle in CLES}

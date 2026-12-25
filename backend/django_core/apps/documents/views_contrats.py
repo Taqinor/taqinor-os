@@ -29,6 +29,7 @@ from authentication.permissions import IsResponsableOrAdmin
 from core.conflit_etat import ConflitEtat
 
 from .contrats import liens, selectors, services
+from .contrats import identite_client as IC
 from .contrats import types as T
 from .serializers_contrats import (
     CorpsMarquerSigneSerializer, CorpsPatchSerializer, CorpsSignerSerializer,
@@ -55,20 +56,12 @@ CODE_ECRITURE = 'installation_gerer'
 
 
 class EstDirecteur(BasePermission):
-    """Réservé au Directeur (même règle que la configuration des étapes de
-    chantier) : superuser ; rôle fin portant ``journal_activite_voir`` ;
-    compte hérité sans rôle fin au palier administrateur."""
+    """Réservé au Directeur : la règle est celle, unique, de
+    ``core.passe_outre.est_directeur`` (jamais recopiée ici)."""
     message = 'Réservé au Directeur.'
 
     def has_permission(self, request, view):
-        user = request.user
-        if not (user and user.is_authenticated):
-            return False
-        if user.is_superuser:
-            return True
-        if getattr(user, 'role_id', None):
-            return 'journal_activite_voir' in (user.role.permissions or [])
-        return bool(getattr(user, 'is_admin_role', False))
+        return passe_outre.est_directeur(request.user)
 
 
 def _refus(code, detail, statut_http=status.HTTP_400_BAD_REQUEST):
@@ -251,7 +244,12 @@ def _detail(acte, langue='fr', avertissements=None, request=None):
         acte, langue,
         droits=(_droits(request, acte.chantier) if request is not None
                 else None))
-    # D-ACAL-165 : les avertissements du dépôt citent des montants.
+    # ACTR71 : ce que CE geste a raté, à part du résumé permanent — servi à
+    # QUICONQUE fait le geste, technicien sans le droit des prix compris
+    # (D-CHL5-18) : ces phrases (PDF non produit, non rangé, non partagé —
+    # ``services.deposer_pdfs``) ne portent aucun montant.
+    donnees['avertissements_geste'] = list(avertissements or [])
+    # D-ACAL-165 : rien n'est ajouté au résumé de qui ne voit pas les prix.
     if avertissements and (request is None or voit_montants(request.user)):
         donnees['avertissements'] = list(donnees['avertissements']) + list(
             avertissements)
@@ -369,15 +367,15 @@ def _emission(request, acte, geste, **options):
     return _detail(acte, avertissements=avertissements, request=request)
 
 
-def _emission_pv_gardee(request, acte, lancer, motif_exige=False):
+def _emission_pv_gardee(request, acte, lancer):
     """ACHT1428 — pas de PV de réception (ré)émis avant l'étape « Installé » :
     la règle (et le passe-outre du Directeur) vit côté chantiers. Vaut pour
     TOUT geste qui (ré)émet : émettre, régénérer, modifier un acte déjà émis
     (un chantier reculé d'étape ne réémet pas son PV en silence). Le
     passe-outre n'est inscrit au journal qu'après une émission RÉUSSIE, dans
     la même transaction. ``lancer()`` rend la réponse du geste.
-    ``motif_exige`` (tour 5, F-9 : l'émission) : le passe-outre sans motif
-    écrit reçoit un 409 qui le demande ; le motif va au journal."""
+    Le motif du passe-outre est facultatif (Reda, 25/12/2026) : écrit, il va
+    au journal ; absent, le geste passe quand même."""
     if acte.type != T.RECEPTION:
         return lancer()
     from django.db import transaction
@@ -390,11 +388,7 @@ def _emission_pv_gardee(request, acte, lancer, motif_exige=False):
             T.CODE_ETAT, refus[0], effet=refus[1]), request)
     if not regles_etape.raison_pv_reception_avant_installe(chantier):
         return lancer()
-    motif = regles_etape.motif_du_saut(request)
-    if motif_exige and not motif:
-        return Response(
-            regles_etape.corps_motif_pv_reception(request, T.CODE_ETAT),
-            status=status.HTTP_409_CONFLICT)
+    motif = regles_etape.motif_du_saut(request)   # facultatif : tracé s'il est écrit
     with transaction.atomic():  # émission par passe-outre
         reponse = lancer()
         if reponse.status_code == status.HTTP_200_OK:
@@ -411,7 +405,7 @@ class ActeEmettreView(_ActeVue):
         acte = self.acte
         return _emission_pv_gardee(request, acte, lambda: _emission(
             request, acte, services.emettre,
-            sans_montant=_sans_montant(request)), motif_exige=True)
+            sans_montant=_sans_montant(request)))
 
 
 class ActeRegenererView(_ActeVue):
@@ -489,6 +483,7 @@ class ActeMarquerSigneView(_ActeVue):
             acte, avertissements = services.marquer_signe_papier(
                 acte, signataire_nom=corps.validated_data['signataire_nom'],
                 signe_le=signe_le.isoformat() if signe_le else None,
+                version=corps.validated_data['version'],
                 user=request.user, ip=_ip(request), agent=_agent(request),
                 sans_montant=_sans_montant(request))
         except services.ErreurActe as exc:
@@ -520,8 +515,8 @@ class ActeWhatsappView(_ActeVue):
     le geste écrit une ligne à l'historique du chantier. D-ACAL-165 : le
     lien rendu ouvre l'acte et ses montants — refusé à qui ne les voit pas ;
     D-CHL5-18 : livraison et réception, le lien ouvre leur version sans
-    montant. Client opposé au contact : 409, aucun lien, une ligne à
-    l'historique du chantier (``installations.whatsapp_client``)."""
+    montant. Client opposé au contact (D-ACTR-12) : l'envoi reste permis,
+    ``client_oppose`` le dit et l'écran avertit l'agent."""
 
     @extend_schema(request=CorpsWhatsappSerializer,
                    responses={200: EnvoiWhatsappSerializer, **_ERREURS})
@@ -538,13 +533,9 @@ class ActeWhatsappView(_ActeVue):
                 T.CODE_ETAT,
                 "Émettez l'acte avant de l'envoyer : un brouillon porte la "
                 "mention PROJET." if acte.statut == T.BROUILLON
-                else "Cet acte est annulé : il ne s'envoie pas.",
+                else (IC.avertissement_autre_client(acte)
+                      or ["Cet acte est annulé : il ne s'envoie pas."])[0],
                 status.HTTP_409_CONFLICT)
-        from apps.installations.whatsapp_client import DETAILS_REFUS, refuser_envoi
-        refus = refuser_envoi(acte.chantier, request.user,
-                              f'{acte.reference or T.TITRES[acte.type]}')
-        if refus:
-            return _refus(refus, DETAILS_REFUS[refus], status.HTTP_409_CONFLICT)
         telephone = liens.telephone_du_client(acte.chantier)
         if not telephone:
             # Le numéro vient de la fiche, pas du corps : refus d'état (409).
@@ -556,12 +547,22 @@ class ActeWhatsappView(_ActeVue):
                                    sans_montant=_sans_montant(request))
         url = public_url(liens.CHEMIN_PAGE.format(jeton=jeton), request)
         message = liens.message_whatsapp(acte, langue, url)
-        # Trace au journal du chantier : qui a préparé l'envoi de quel acte.
+        # Trace au journal du chantier : qui a préparé l'envoi de quel acte,
+        # et vers quel numéro (jamais dans le jeton : il est dans l'adresse).
+        # Le numéro n'y est lu que par qui voit celui de la fiche.
         from apps.installations import activity
+        oppose = liens.client_oppose(acte.chantier, telephone)
         activity.log_note(
             acte.chantier, request.user,
             f'Lien WhatsApp préparé pour {acte.reference or T.TITRES[acte.type]}'
-            f' ({T.TITRES[acte.type]}, version {acte.version}).')
+            f' ({T.TITRES[acte.type]}, version {acte.version}), pour le '
+            f'{telephone}.' + (
+                " Le client a demandé à ne plus être contacté : l'agent en a "
+                'été averti.' if oppose else ''),
+            cite=activity.CITE_TELEPHONE)
         return Response({'wa_url': build_wa_url(telephone, message),
                          'phone': telephone, 'message': message, 'url': url,
-                         'signable': liens.signable_a_distance(acte)})
+                         'signable': liens.signable_a_distance(acte),
+                         'duree_jours': liens.DUREE_JOURS,
+                         # D-ACTR-12 : rien n'est refusé, l'écran avertit.
+                         'client_oppose': oppose})

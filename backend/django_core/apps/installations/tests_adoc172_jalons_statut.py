@@ -56,7 +56,8 @@ class JalonsStatutTests(TestCase):
         self._passer(Installation.Statut.MATERIEL_COMMANDE)
         _, ms = self._suivi()
         self.assertTrue(ms['materiel']['done'])
-        self.assertTrue(ms['materiel']['date'])
+        # ACHT1924 : le jour d'un clic n'est pas une date dite au client.
+        self.assertIsNone(ms['materiel']['date'])
         self.assertFalse(ms['installation']['done'])
 
     def test_installe_coche_installation(self):
@@ -64,8 +65,8 @@ class JalonsStatutTests(TestCase):
         self._passer(Installation.Statut.INSTALLE)
         data, ms = self._suivi()
         self.assertTrue(ms['installation']['done'])
-        self.assertTrue(ms['installation']['date'])
-        self.assertEqual(data['mis_a_jour_le'], ms['installation']['date'])
+        self.assertIsNone(ms['installation']['date'])
+        self.assertEqual(data['mis_a_jour_le'], ms['accepte']['date'])
 
     def test_annulation_decoche(self):
         self._passer(Installation.Statut.MATERIEL_COMMANDE)
@@ -324,6 +325,31 @@ class JalonsStatutTests(TestCase):
         self.assertEqual(JalonProjet.objects.filter(
             installation=self.chantier, phase=JalonProjet.Phase.POSE).count(), 1)
 
+    def test_acht1533_bareme_commercial_40_50_10_due_a_installe_une_seule_fois(self):
+        """Commercial 40 / 50 / 10 : la DERNIÈRE tranche est la mise en service,
+        typée « solde » par la vente. Elle est due à « Installé », rappelée une
+        fois, et la réception ne la réclame pas une seconde fois. ROUGE sans la
+        correction : rien n'était dû à « Installé »."""
+        from apps.ventes.models import Devis
+        from apps.ventes.selectors import etat_vente
+        self._ligne_de_vente()
+        Devis.objects.filter(pk=self.devis.pk).update(mode_installation='commercial', echeancier=None)
+        self.devis.refresh_from_db()
+        self.chantier.refresh_from_db()
+        echeances = etat_vente(self.devis)['prochaines_echeances']
+        self.assertEqual([e['cle'] for e in echeances], ['commande', 'livraison_materiel', 'mise_en_service'])
+        self.assertEqual(echeances[-1]['type'], 'solde')
+        self._passer(Installation.Statut.MATERIEL_COMMANDE)
+        self._passer(Installation.Statut.INSTALLE)
+        pose = JalonProjet.objects.get(installation=self.chantier, phase=JalonProjet.Phase.POSE)
+        self.assertEqual((pose.cle_echeance, pose.tranche_echeancier), ('mise_en_service', 'solde'))
+        self.assertTrue(pose.rappel_facturation_envoye)
+        self.assertIn(('solde', pose.pk), self._dus())
+        self._passer(Installation.Statut.RECEPTIONNE)
+        self.assertEqual([d for d in self._dus() if d[0] == 'solde'], [('solde', pose.pk)])
+        reception = JalonProjet.objects.get(installation=self.chantier, phase=JalonProjet.Phase.RECEPTION)
+        self.assertFalse(reception.rappel_facturation_envoye)
+
     def test_acht1533_materiel_facture_puis_installe_rappel_mise_en_service(self):
         """ACHT1533 — échéancier à tranche « mise en service » : matériel
         FACTURÉ, puis « Installé » → la mise en service devient due (rappel),
@@ -412,6 +438,16 @@ class JalonsNonFacturesTests(SimpleTestCase):
                 'prochaines_echeances': [{'cle': 'solde', 'type': 'solde'}]}):
             self.assertIsNone(jalon_reception.echeance_exigible(chantier, 'pose'))
 
+    def test_solde_porte_par_sa_cle_jamais_reclame_deux_fois(self):
+        """Barème 40/50/10 : le jalon de pose porte la mise en service par sa
+        clé ; le jalon de réception du même chantier ne la réclame pas."""
+        pose, reception = self._jalon('mise_en_service', 'solde'), self._jalon('', 'solde')
+        autre = self._jalon('', 'solde')
+        pose.installation_id = reception.installation_id = 1
+        autre.installation_id = 2
+        dus, _ = self._dus([pose, reception, autre], {5: {'mise_en_service'}}, {})
+        self.assertEqual(dus, [pose, autre])
+
 
 class TrancheExigibleTests(SimpleTestCase):
     """ACHT1514 — ``tranche_exigible`` lit les échéances À VENIR de la vente
@@ -433,7 +469,27 @@ class TrancheExigibleTests(SimpleTestCase):
         self.assertEqual(self._tranche('appro', [
             {'cle': 'livraison_materiel#2', 'type': 'intermediaire'}]), 'intermediaire')
         self.assertEqual(self._tranche('pose', [
-            {'cle': 'pose', 'type': 'intermediaire'}]), 'intermediaire')
+            {'cle': 'mise_en_service#2', 'type': 'intermediaire'}]), 'intermediaire')
+
+    def test_installe_les_deux_baremes_pro(self):
+        """Industriel 30/40/20/10 : la mise en service est intermédiaire ;
+        commercial 40/50/10 : elle ferme le barème, typée « solde »."""
+        debut = [{'cle': 'commande', 'type': 'acompte'}, {'cle': 'livraison_materiel', 'type': 'intermediaire'}]
+        for fin, attendu in (
+                ([{'cle': 'mise_en_service', 'type': 'intermediaire'},
+                  {'cle': 'reception_definitive', 'type': 'solde'}], 'intermediaire'),
+                ([{'cle': 'mise_en_service', 'type': 'solde'}], 'solde')):
+            self.assertEqual(self._tranche('pose', debut + fin), attendu)
+            self.assertEqual(self._tranche('appro', debut + fin), 'intermediaire')
+
+    def test_installe_ne_rend_due_que_la_tranche_mise_en_service(self):
+        """ACHT1533 (Reda 24/12/2026) — « la tranche mise en service quand
+        l'échéancier en a une ; sinon rien, le solde reste dû à la réception »."""
+        for cle in ('pose', 'installation', 'pose#2'):
+            with self.subTest(cle=cle):
+                self.assertIsNone(self._tranche('pose', [
+                    {'cle': cle, 'type': 'intermediaire'},
+                    {'cle': 'solde', 'type': 'solde'}]))
 
     def test_rien_si_deja_facturee_ou_acompte_ou_solde(self):
         self.assertIsNone(self._tranche('appro', []))

@@ -442,9 +442,9 @@ def _h_terminer(company, user, payload):
                       Intervention.Statut.VALIDEE):
         raise FieldOpError('Statut non admis par la synchro.')
     if statut == Intervention.Statut.VALIDEE:  # ACHT1529 — valider reste au bureau
-        from .droits_intervention import MESSAGE_RESERVE_AU_BUREAU, gere_les_interventions
+        from .droits_intervention import gere_les_interventions, message_du_refus
         if not gere_les_interventions(user):
-            raise FieldOpError(MESSAGE_RESERVE_AU_BUREAU)
+            raise FieldOpError(message_du_refus({'statut': statut}))
     try:
         recu = changer_statut_intervention(iv, statut, user)
     except TransitionRefusee as exc:

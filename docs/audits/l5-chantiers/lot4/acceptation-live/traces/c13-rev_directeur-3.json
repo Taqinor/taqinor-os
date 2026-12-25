@@ -1,0 +1,54 @@
+{
+ "etape": "c13",
+ "taches": [
+  "ACHT1967"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:22:46.437Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "la question cite le mémo",
+   "attendu": "/Supplément de/",
+   "lu": "mer ce mémo ? | Mémo de Responsable du 25/12/2026 17:22 : « Supplément de 7 300 DH à voir avec le client ». Il sera effacé définitivement ; l'historique garde la trace de la suppression. | Annuler | Supprimer",
+   "ok": true
+  },
+  {
+   "quoi": "mémo « Supplément de 7 300 DH à voir avec le client » supprimé",
+   "attendu": "plus dans la liste",
+   "lu": "{\"voie\":\"écran\",\"reste\":false}",
+   "ok": true
+  },
+  {
+   "quoi": "Directeur : « Clé chez le gardien » supprimé, qui, quand, le texte",
+   "attendu": "auteur · date · texte",
+   "lu": "Hamza Chef · 2026-12-25T17:22 · Mémo vocal supprimé — par Hamza Chef — texte effacé : « Clé chez le gardien »",
+   "ok": true
+  },
+  {
+   "quoi": "Directeur : le mémo au montant, 7 300 DH lisible",
+   "attendu": "auteur · date · texte entier",
+   "lu": "Directeur · 2026-12-25T17:22 · Mémo vocal supprimé — par Directeur — texte effacé : « Supplément de 7 300 DH à voir avec le client »",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c13-….png",
+  "c13-….png"
+ ],
+ "notes": [],
+ "verdict": "PASS",
+ "historique": [
+  "Directeur · 2026-12-25T17:22 · Mémo vocal supprimé — par Directeur — texte effacé : « Supplément de 7 300 DH à voir avec le client »",
+  "Responsable · 2026-12-25T17:22 · Mémo vocal : Non transcrit — service non configuré → Supplément de 7 300 DH à voir avec le client",
+  "Hamza Chef · 2026-12-25T17:22 · Mémo vocal supprimé — par Hamza Chef — texte effacé : « Clé chez le gardien »",
+  "Hamza Chef · 2026-12-25T17:22 · Mémo vocal : Non transcrit — service non configuré → Clé chez le gardien",
+  "Hamza Chef · 2026-12-25T17:21 · N° de série ZC-ACC4-SERIE-1 supprimé — par Hamza Chef",
+  "Hamza Chef · 2026-12-25T17:20 · Photo supprimée — motif : photo d'essai — par Hamza Chef",
+  "Hamza Chef · 2026-12-25T17:20 · Photo ajoutée."
+ ]
+}

@@ -1,7 +1,7 @@
 // Nouveau fichier car : vue neuve
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -40,6 +40,10 @@ function rendre(donnees, { role = 'admin', roleNom = undefined, permissions = []
     </Provider>,
   )
 }
+
+// Le contact que la fiche du chantier sert ; `null` : lecture en échec, rien n'est su avant l'appui.
+const contactServi = (site) => (site ? installationsApi.getInstallation.mockReset().mockResolvedValue({ data: { client_site: { telephone: '+212600000000', peut_appeler: true, motif: null, ...site } } })
+  : installationsApi.getInstallation.mockReset().mockRejectedValue(new Error('réseau')))
 
 const boutonsOr = (c) => c.querySelectorAll('.ch-auj__bouton--or')
 
@@ -203,7 +207,7 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
 // fin-ecrans (Main-N1) — bandeau de la maquette : recherche Ctrl K et « Tout est à jour » à l'heure réelle.
 describe('fin-ecrans — bandeau d\'Aujourd\'hui', () => {
   it('« Tout est à jour » porte l\'heure du chargement ; aucun « Nouveau chantier »', () => {
-    rendre(exemple(), { chargeA: new Date(2026, 11, 19, 8, 41) })
+    rendre(exemple(), { chargeA: new Date(Date.UTC(2026, 11, 19, 8, 41)) })
     expect(screen.getByText('Tout est à jour · 08:41')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Nouveau chantier/ })).toBeNull()
   })
@@ -419,14 +423,17 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
     })
   })
   it('ACHT1904, verdict 5 — sans numéro au contact du chantier : le bouton est inactif, le motif dessous, aucun dialogue', async () => {
-    installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
+    installationsApi.getLienWhatsappChantier.mockReset()
+    contactServi({ telephone: null, peut_appeler: false })
     await donnerDesNouvelles()
     expect(await screen.findByText(/pas de contact de site sur ce chantier/)).toBeInTheDocument()
+    expect(installationsApi.getLienWhatsappChantier).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: 'Donner des nouvelles' })).toBeDisabled()
   })
-  it('ACHT1904 — client opposé (409) : le motif du serveur est dit, aucun lien WhatsApp proposé', async () => {
+  it('ACHT1904 — client opposé depuis l\'affichage (409 à l\'appui) : le motif du serveur est dit, aucun lien WhatsApp proposé', async () => {
     const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
+    contactServi({})
     installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
     await donnerDesNouvelles()
     expect(await screen.findByText(motif)).toBeInTheDocument()
@@ -651,6 +658,47 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(container.querySelector('.ch-auj__regler > .ch-auj__note')).not.toBeNull()
   })
 
+  // Neuf lignes de 57 px : la zone est mesurée comme dans le navigateur (place offerte, puis `max-height` posée).
+  it.each([
+    ['500 px : la 9e serait coupée', 500, '500px', '5.5px', '↓ 1 ligne plus bas'],
+    ['380 px : la 7e serait coupée', 380, '379.8px', '6.3px', '↓ 3 lignes plus bas'],
+    ['600 px : tout se voit', 600, '', '', null],
+  ])('hauteur — %s : la dernière ligne finit au bas de la place offerte, sans bande vide, et le pied dit combien suivent', async (_cas, place, hauteur, aere, suite) => {
+    // Une ligne : 57 px, plus l'air que l'écran lui ajoute (`--auj-aere`).
+    const haut = (liste) => Math.round((57 + (Number.parseFloat(liste.style.getPropertyValue('--auj-aere')) || 0)) * 10) / 10
+    const estListe = (e) => e.classList.contains('ch-auj__liste')
+    const vue = (e) => (estListe(e) ? Math.min(place, 9 * haut(e), Number.parseFloat(e.style.maxHeight) || Infinity) : 0)
+    const espions = [
+      vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function lire() { return vue(this) }),
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function lire() { return estListe(this) ? 9 * haut(this) : 0 }),
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function lire() {
+        const rang = this.parentElement && estListe(this.parentElement) ? [...this.parentElement.children].indexOf(this) : -1
+        const H = rang < 0 ? 0 : haut(this.parentElement)
+        const top = rang < 0 ? 0 : rang * H - this.parentElement.scrollTop
+        return { top, bottom: top + H, left: 0, right: 0, width: 0, height: H, x: 0, y: top }
+      }),
+    ]
+    try {
+      const d = exemple()
+      delete d.synthese.a_encaisser
+      const modele = d.a_regler.find((l) => l.genre === 'manque')
+      d.a_regler = Array.from({ length: 9 }, (_, i) => ({ ...modele, installation_id: 400 + i, reference: `CHT-${400 + i}`, titre: `Client ${i} — Fès` }))
+      rendre(d)
+      const liste = regler().querySelector('.ch-auj__liste')
+      expect(liste.children).toHaveLength(9)
+      expect(liste.style.maxHeight).toBe(hauteur)
+      expect(liste.style.getPropertyValue('--auj-aere')).toBe(aere)
+      const bouton = regler().querySelector('.ch-auj__suite')
+      expect(bouton?.textContent ?? null).toBe(suite)
+      if (!suite) return
+      liste.scrollTo = vi.fn(({ top }) => { liste.scrollTop = top; fireEvent.scroll(liste) })
+      await userEvent.setup().click(bouton)
+      expect(liste.scrollTo).toHaveBeenCalledWith({ top: Number.parseFloat(hauteur), behavior: 'smooth' })
+      expect(regler().querySelector('.ch-auj__suite').textContent).toBe('↑ Revenir en haut')
+    } finally { espions.forEach((e) => e.mockRestore()) }
+    expect(regle(".ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste")).toMatch(/margin-bottom:\s*12px/)
+  })
+
   it('montants non servis : aucune ligne d\'argent, et l\'écran ne dit pas « rien d\'autre »', async () => {
     const d = beaucoupDArgent()
     d.synthese.a_encaisser.montant_ttc = null
@@ -664,8 +712,8 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
   // Verdict 3 (4) — le bloc argent dit si l'acompte est encore « à facturer ».
   const argentServi = (prochaine) => installationsApi.getChantierArgent.mockReset().mockResolvedValue({ data: { prochaine_echeance: prochaine } })
   const NON_FACTURE = { libelle: 'Acompte', montant_ttc: '24800.00', a_facturer: true }
-  const deplier = async () => {
-    rendre(exemple())
+  const deplier = async (compte) => {
+    rendre(exemple(), compte)
     const utilisateur = userEvent.setup()
     await utilisateur.click(screen.getByRole('button', { name: 'Voir le détail' }))
     return { utilisateur, lignes: within(screen.getByRole('list', { name: 'Tranches à encaisser' })).getAllByRole('listitem') }
@@ -702,21 +750,24 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
 
   it('AU6-3, AU7-2 — contact ou facturation pas encore connus : « Vérification… » inactif, puis le bon libellé d\'emblée', async () => {
     let dire, facturer
-    installationsApi.getLienWhatsappChantier.mockReset().mockImplementation(() => new Promise((ok) => { dire = ok }))
+    installationsApi.getLienWhatsappChantier.mockReset()
+    installationsApi.getInstallation.mockReset().mockImplementation(() => new Promise((ok) => { dire = ok }))
     installationsApi.getChantierArgent.mockReset().mockImplementation((id) => new Promise((ok) => { if (id === 103) facturer = ok }))
     const { lignes } = await deplier()
     const acompte = within(lignes[0])
     expect(acompte.getByRole('button', { name: 'Vérification…' })).toBeDisabled()
     expect(within(lignes[1]).getByRole('button', { name: 'Vérification…' })).toBeDisabled()
-    await waitFor(() => expect(installationsApi.getLienWhatsappChantier).toHaveBeenCalledWith(103, ''))
-    dire({ data: { wa_url: 'https://wa.me/212600000000' } })
+    await waitFor(() => expect(installationsApi.getInstallation).toHaveBeenCalledWith(103, { suppressErrorToast: true }))
+    dire({ data: { client_site: { telephone: '+212600000000', peut_appeler: true, motif: null } } })
     await Promise.resolve()
     expect(acompte.queryByText(/l’acompte/)).toBeNull() // facturation encore inconnue
     facturer({ data: { prochaine_echeance: { libelle: 'Solde', montant_ttc: '1.00', a_facturer: true } } })
     expect(await acompte.findByRole('button', { name: 'Relancer l’acompte' })).toBeEnabled()
+    expect(installationsApi.getLienWhatsappChantier).not.toHaveBeenCalled() // le lien, à l'appui seulement
   })
 
   it('état de facturation illisible : « Demander », le mot du serveur, jamais « Relancer »', async () => {
+    contactServi({})
     installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000' } })
     installationsApi.getChantierArgent.mockReset().mockRejectedValue(new Error('403'))
     const { lignes } = await deplier()
@@ -738,14 +789,14 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     return utilisateur
   }
 
-  it('lien sans destinataire, ou lien nul avec son motif : rien ne s\'ouvre, bouton inactif et motif', async () => {
+  it('numéro non servi à ce compte : le serveur dit s\'il y a un destinataire ; sinon rien ne s\'ouvre, bouton inactif et motif', async () => {
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
-    installationsApi.getInstallation.mockReset()
+    contactServi({ telephone: null, peut_appeler: false })
     try {
       for (const [data, texte] of [[{ wa_url: 'https://wa.me/?text=x' }, 'WhatsApp indisponible : pas de contact de site sur ce chantier.'], [{ wa_url: null, motif: 'Aucun téléphone au dossier.' }, 'Aucun téléphone au dossier.']]) {
         installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data })
         argentServi(NON_FACTURE)
-        const { lignes } = await deplier()
+        const { lignes } = await deplier({ permissions: ['installation_gerer', 'installation_voir', 'ventes_voir'] })
         const acompte = within(lignes[0])
         expect(await acompte.findByText(texte)).toBeInTheDocument()
         expect(screen.queryByRole('dialog')).toBeNull()
@@ -753,13 +804,13 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
         cleanup()
       }
       expect(ouvrir).not.toHaveBeenCalled()
-      expect(installationsApi.getInstallation).not.toHaveBeenCalled()
     } finally { ouvrir.mockRestore() }
   })
 
-  it('AU6-3 — client opposé : bouton inactif et motif du serveur sans aucun appui ; une panne, elle, laisse le bouton', async () => {
+  it('AU6-3 — client opposé : bouton inactif et motif servi sans aucun appui ni demande de lien ; une panne, elle, laisse le bouton', async () => {
     const motif = 'Ce client a demandé à ne plus être contacté.'
-    installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
+    installationsApi.getLienWhatsappChantier.mockReset()
+    contactServi({ peut_appeler: false, motif })
     const erreur = vi.spyOn(toast, 'error').mockReturnValue(undefined)
     try {
       argentServi(NON_FACTURE)
@@ -768,7 +819,9 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
       expect(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' })).toBeDisabled()
       expect(within(lignes[0]).getByRole('button')).toHaveAccessibleDescription(motif)
       expect(erreur).not.toHaveBeenCalled()
+      expect(installationsApi.getLienWhatsappChantier).not.toHaveBeenCalled()
       cleanup()
+      contactServi(null)
       installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue(new Error('réseau'))
       await demander()
       await waitFor(() => expect(erreur).toHaveBeenCalledTimes(1))
@@ -788,7 +841,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     d.a_regler.splice(3, 0, sansAcompte(301, 'Ferme Aït Lahcen — Berrechid', 'Pose prévue le 28 déc., acompte non reçu'),
       sansAcompte(aujourdhui.installation_id, 'Omar Tazi — Casablanca', 'Pose prévue le 18 déc.'),
       { ...sansAcompte(302, 'École — Kénitra', 'Solde à encaisser'), etat: { niveau: 'a_surveiller', libelle: 'Solde à encaisser' } })
-    d.a_regler.unshift(LIGNE('conflit'))
+    d.a_regler.unshift({ ...LIGNE('conflit'), installation_id: 999 }) // un autre chantier : rien à joindre
     rendre(d)
     expect(genres()).toEqual(['conflit', 'acompte', 'retard', 'manque', 'acompte', 'reception', 'a_encaisser', 'client_sans_nouvelle'])
     expect(titres()[1]).toBe('Omar Tazi — Casablanca')
@@ -810,6 +863,23 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     await Promise.resolve()
     expect(within(regler()).getByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
     expect(regler().textContent).not.toMatch(/\d\s*DH/)
+  })
+
+  it('tour 12 (7) — conflit, acompte et matériel d\'un même chantier : une ligne, le geste du conflit, les autres à un clic', async () => {
+    argentServi(null)
+    const d = exemple()
+    const conflit = LIGNE('conflit')
+    const manque = { ...LIGNE('manque_a_regler'), installation_id: conflit.installation_id, titre: conflit.titre }
+    d.a_regler = [conflit, sansAcompte(conflit.installation_id, conflit.titre, 'Pose prévue le 21 déc., acompte non reçu'), manque]
+    rendre(d)
+    expect(titres().filter((x) => x === conflit.titre)).toHaveLength(1)
+    const ligne = within(regler()).getByText(conflit.titre).closest('li')
+    expect(ligne.querySelector('.ch-auj__detail').textContent).toContain(conflit.detail)
+    expect(ligne.querySelector('.ch-auj__detail').textContent).toMatch(/acompte non reçu.*articles manquent/)
+    expect(within(ligne).queryByRole('button', { name: 'Commander les manques' })).toBeNull()
+    await userEvent.setup().click(within(ligne).getByRole('button', { name: 'Acompte et matériel' }))
+    expect(await within(ligne).findByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
+    expect(within(ligne).getByRole('button', { name: 'Commander les manques' })).toBeInTheDocument()
   })
 
   it('AU5-3 — acompte et matériel d\'un même chantier : une ligne, deux gestes, « 2 articles manquent » une fois', () => {
@@ -869,17 +939,29 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     rendre(d)
     const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
     expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('1 chantier')
-    expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : prêt, dossier réseau non approuvé')
+    expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : date à fixer, dossier réseau non approuvé')
+  })
+
+  it('T12-AU-1 — un chantier déjà daté et un sans date : la tuile nomme celui qui attend sa date', () => {
+    const d = exemple()
+    const [sansDate] = d.synthese.prets_a_dater.chantiers
+    d.synthese.prets_a_poser = { nombre: 1, chantiers: [{ ...sansDate, installation_id: 990, client: 'Youssef Bennani', avertissement_dossier: null, resume: 'Matériel complet, acompte reçu, date et équipe fixées' }] }
+    rendre(d)
+    const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
+    expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('2 chantiers')
+    expect(tuile.querySelector('.ch-auj__pied').textContent).toMatch(/^Villa Idrissi : date à fixer/)
   })
 
   it('tour 9 (2) — client opposé : le motif sur une ligne, entier en infobulle, dans la hauteur d\'un bouton', async () => {
     const motif = 'Ce client a demandé à ne plus être contacté.'
     argentServi(null)
-    installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
+    installationsApi.getLienWhatsappChantier.mockReset()
+    contactServi({ peut_appeler: false, motif })
     const d = exemple()
     d.a_regler = [LIGNE('acompte_attendu')]
     rendre(d)
     expect(await within(regler()).findByText(motif)).toHaveAttribute('title', motif)
+    expect(installationsApi.getLienWhatsappChantier).not.toHaveBeenCalled()
     expect(regle('.chantiers-v2 .ch-auj__motif')).toContain('text-overflow: ellipsis')
     expect(regle('.chantiers-v2 .ch-auj__refus')).toContain('height: var(--ch-cible)')
   })
@@ -887,28 +969,77 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
   it('tour 9 (3) — une personne seule : des mots neutres ; une équipe garde son accord', () => {
     const dit = (statut, nb, chargeA) => { const d = exemple(); d.sur_le_terrain = [{ ...d.sur_le_terrain[1], statut, nb_poseurs: nb, etat_libelle: null, ...(chargeA ? {} : { arrivee_prevue: null }) }]; const v = rendre(d, { chargeA }); const e = v.container.querySelector('.ch-auj__etat').textContent; v.unmount(); return e }
     expect(dit('pas_parti', null)).toBe('Pas encore en route')
-    expect(dit('pas_parti', null, new Date(2026, 11, 18, 12, 48))).toBe('Arrivée prévue à 09:20, pas encore en route')
+    expect(dit('pas_parti', null, new Date(Date.UTC(2026, 11, 18, 12, 48)))).toBe('Arrivée prévue à 09:20, pas encore en route')
     expect(dit('rentre', null)).toBe('De retour au dépôt')
     expect(dit('pas_parti', 2)).toBe('Pas encore partie')
   })
 
+  it('tour 12 (8) — carte pointillée d\'une équipe sans chantier : le trait de la maquette, 20 % du texte', () => {
+    expect(regle('.chantiers-v2 .ch-auj__equipe--libre')).toContain('border: 1px dashed color-mix(in srgb, var(--ch-texte-1) 20%, transparent)')
+  })
+
+  it('tour 12 (4) — « Voir le détail » : le motif de refus se lit en entier', () => {
+    expect(regle('.chantiers-v2 .ch-auj__tranche .ch-auj__refus')).toContain('height: auto')
+    expect(regle('.chantiers-v2 .ch-auj__tranche .ch-auj__motif')).toContain('white-space: normal')
+  })
+
+  it('tour 12 (6) — au-delà de cinq lignes, « À régler maintenant » se resserre', () => {
+    const d = exemple()
+    const serre = (n) => {
+      d.a_regler = Array.from({ length: n }, (_, i) => ({ ...LIGNE('retard'), installation_id: 800 + i }))
+      d.synthese.a_encaisser = null
+      const v = rendre(d)
+      const lu = regler().querySelector('.ch-auj__liste').dataset.serre
+      v.unmount()
+      return lu
+    }
+    expect(serre(5)).toBeUndefined()
+    expect(serre(6)).toBe('oui')
+    expect(regle(".chantiers-v2 .ch-auj__liste[data-serre='oui'] .ch-auj__ligne")).toContain('padding: 6px 0')
+  })
+
+  it('tour 12 (1) — une pose d\'un seul jour se dit « pose », sans « jour 1 sur 1 »', () => {
+    const d = exemple()
+    Object.assign(d.sur_le_terrain[0], { jour: 1, jours_total: 1, libelle: 'Pose' })
+    const { container } = rendre(d)
+    expect(container.querySelector('.ch-auj__equipe .ch-auj__lien-discret').textContent).toBe(`${d.sur_le_terrain[0].chantier} · pose`)
+  })
+
   it('tour 9 (4, 5) — « jour N sur M » ne se coupe pas ; un état long prend sa propre ligne', () => {
     const d = exemple()
-    Object.assign(d.sur_le_terrain[0], { jour: 1, jours_total: 1 })
+    Object.assign(d.sur_le_terrain[0], { jour: 1, jours_total: 2 })
     Object.assign(d.sur_le_terrain[1], { arrivee_prevue: null, etat_libelle: 'en route depuis 08:35, attendue à 09:00, pas d\'arrivée notée' })
     const { container } = rendre(d)
-    expect(screen.getByText('jour 1 sur 1')).toHaveClass('ch-auj__insecable')
+    expect(screen.getByText('jour 1 sur 2')).toHaveClass('ch-auj__insecable')
     expect(regle('.chantiers-v2 .ch-auj__insecable')).toContain('white-space: nowrap')
     expect(container.querySelector('.ch-auj__etat[data-statut="en_route"]').dataset.long).toBe('oui')
     expect(regle(".chantiers-v2 .ch-auj__etat[data-long='oui']")).toContain('flex: 1 0 100%')
   })
 
+  it('tour 9 (6) — « Replanifier » attend ses lectures, puis s\'ouvre une fois, complet', async () => {
+    let repondre
+    installationsApi.getInterventions = vi.fn(() => new Promise((ok) => { repondre = ok }))
+    try {
+      const d = exemple()
+      d.jours = []
+      rendre(d)
+      await userEvent.setup().click(within(regler()).getByRole('button', { name: 'Replanifier et prévenir' }))
+      expect(await within(regler()).findByRole('button', { name: 'Préparation…' })).toHaveAttribute('aria-busy', 'true')
+      await waitFor(() => expect(repondre).toBeTypeOf('function'))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      repondre({ data: { results: [1, 2].map((id) => ({ id, type_intervention: 'pose', date_prevue: `2099-12-0${id}`, statut: 'a_preparer', installation: 104 })), next: null } })
+      const dialogue = await screen.findByRole('dialog')
+      expect(within(dialogue).getByText(/Premier jour de la pose/)).toBeInTheDocument() // les jours lus, dès l'ouverture
+      expect(screen.queryByText('Préparation…')).toBeNull()
+    } finally { delete installationsApi.getInterventions }
+  })
+
   it('AU7-3 — heure prévue dépassée : « attendue depuis », ou « pas encore partie » ; jamais « arrivée vers »', () => {
     const etat = (chargeA, statut = 'en_route') => { const d = exemple(); d.sur_le_terrain[1].statut = statut; const v = rendre(d, { chargeA }); const e = v.container.querySelector(`.ch-auj__etat[data-statut="${statut}"]`).textContent; v.unmount(); return e }
-    expect(etat(new Date(2026, 11, 18, 8, 50))).toBe('En route · arrivée vers 09:20')
-    expect(etat(new Date(2026, 11, 18, 11, 5))).toBe('En route · attendue depuis 09:20')
-    expect(etat(new Date(2026, 11, 18, 12, 48), 'pas_parti')).toBe('Prévue à 09:20, pas encore partie')
-    expect(etat(new Date(2026, 11, 18, 8, 50), 'pas_parti')).toBe('Pas encore partie')
+    expect(etat(new Date(Date.UTC(2026, 11, 18, 8, 50)))).toBe('En route · arrivée vers 09:20')
+    expect(etat(new Date(Date.UTC(2026, 11, 18, 11, 5)))).toBe('En route · attendue depuis 09:20')
+    expect(etat(new Date(Date.UTC(2026, 11, 18, 12, 48)), 'pas_parti')).toBe('Prévue à 09:20, pas encore partie')
+    expect(etat(new Date(Date.UTC(2026, 11, 18, 8, 50)), 'pas_parti')).toBe('Pas encore partie')
   })
 
   it('AU7-1, AU7-3 — le dernier fait réel servi : arrivée non notée, rentrée, travail terminé', () => {
@@ -920,7 +1051,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
       { equipe_id: 3, nom: 'Équipe Karim', statut: 'terminee', etat_libelle: 'travail terminé' }] }
     const { container } = rendre(d)
     expect(container.querySelector('.ch-auj__etat[data-statut="en_route"]').textContent).toBe('En route depuis 08:35, attendue à 09:00, pas d\'arrivée notée')
-    expect(screen.getByRole('region', { name: 'Équipes sorties' }).querySelector('.ch-auj__pied').textContent).toBe('Karim : travail terminé · Hamza : rentrée')
+    expect(screen.getByRole('region', { name: 'Équipes sorties' }).querySelector('.ch-auj__pied').textContent).toBe('Karim\u00a0:\u00a0travail\u00a0terminé · Hamza\u00a0:\u00a0rentrée')
     const libre = [...container.querySelectorAll('.ch-auj__equipe--libre')].map((x) => x.textContent)
     expect(libre).toHaveLength(1) // Hamza a déjà sa carte du jour
     expect(libre[0]).toContain('Travail terminé')
@@ -961,6 +1092,19 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(autres()).toBeNull()
   })
 
+  it('RF-3 — la ligne de conflit dit ses deux chantiers comptés « à régler » : pas de « + 2 autres »', () => {
+    const d = exemple()
+    d.a_regler = [LIGNE('conflit')]
+    d.synthese.nb_a_regler = 2
+    const autres = () => regler().querySelector('.ch-auj__autres')
+    const v = rendre(d)
+    expect(autres()).toBeNull()
+    v.unmount()
+    d.synthese.nb_a_regler = 3
+    rendre(d)
+    expect(autres().firstChild.textContent).toBe('+ 1 autre chantier à régler')
+  })
+
   it('AU5-2 — lignes servies sans bouton : le planning ou la fiche, jamais une impasse', () => {
     const d = exemple()
     const muette = (cle) => ({ ...LIGNE(cle), bouton: null, geste: null })
@@ -968,6 +1112,46 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     rendre(d)
     const liens = [...regler().querySelectorAll('a.ch-auj__bouton')].map((a) => [a.textContent, a.getAttribute('href')])
     expect(liens).toEqual([['Ouvrir le planning', '/planification'], ['Ouvrir le planning', '/planification'], ['Ouvrir la fiche', '/chantiers?id=108']])
+  })
+
+  describe('geste que la route refuserait à ce compte sur ce chantier', () => {
+    const GESTES_DU_CHANTIER = /Replanifier|Donner des nouvelles|Commander les manques|l’acompte|Vérification/
+    const boutons = () => within(regler()).queryAllByRole('button').map((b) => b.textContent).filter((t) => GESTES_DU_CHANTIER.test(t))
+    beforeEach(() => {
+      argentServi(NON_FACTURE)
+      installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000' } })
+    })
+
+    it('gestes servis null : les lignes restent, aucun bouton d\'écriture, le retard mène à la fiche ; servis : les boutons y sont', async () => {
+      const d = exemple()
+      const servi = rendre(d)
+      await waitFor(() => expect(boutons()).toEqual(expect.arrayContaining(['Replanifier et prévenir', 'Commander les manques', 'Donner des nouvelles'])))
+      const lignes = genres()
+      servi.unmount()
+      for (const l of d.a_regler) if (l.genre !== 'reception') Object.assign(l, { bouton: null, geste: null })
+      rendre(d)
+      expect(genres()).toEqual(lignes)
+      expect(boutons()).toEqual([])
+      const retard = d.a_regler.find((l) => l.genre === 'retard')
+      const ligne = within(regler()).getByText(retard.titre).closest('li')
+      expect(ligne.textContent).toContain(retard.detail)
+      expect(within(ligne).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', `/chantiers?id=${retard.installation_id}`)
+    })
+
+    it.each([[false, 0], [true, 2], [undefined, 2]])('« Demander l\'acompte », peut_demander_acompte %s : %i bouton(s), sur la ligne et sur la tranche', async (droit, attendu) => {
+      const d = exemple()
+      const ligne = { ...sansAcompte(103, 'Riad Fassi — Fès', 'Pose prévue le 21 déc., acompte non reçu'), peut_demander_acompte: droit }
+      if (droit === undefined) delete ligne.peut_demander_acompte
+      d.a_regler = [ligne]
+      rendre(d)
+      await userEvent.setup().click(within(regler()).getByRole('button', { name: 'Voir le détail' }))
+      await waitFor(() => expect(within(regler()).queryAllByText('Vérification…')).toHaveLength(0))
+      expect(within(regler()).queryAllByRole('button', { name: 'Demander l’acompte' })).toHaveLength(attendu)
+      expect(genres()).toEqual(['acompte', 'a_encaisser'])
+      const tranche = within(screen.getByRole('list', { name: 'Tranches à encaisser' })).getAllByRole('listitem')[0]
+      expect(tranche.textContent).toContain('Riad Fassi — Fès')
+      expect(within(tranche).queryAllByRole('link', { name: 'Ouvrir la fiche' })).toHaveLength(attendu ? 0 : 1)
+    })
   })
 
   it('AU4-8 — le compte dit ses trois parts servies ; aucune part vide', () => {
@@ -1211,9 +1395,9 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
     const d = exemple()
     d.equipes_sorties = { sorties: 1, total: 3, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }, { equipe_id: 2, nom: 'Équipe Youssef', statut: 'dispo' }, { equipe_id: 3, nom: 'Équipe Karim', statut: 'dispo' }] }
     d.sur_le_terrain[1].statut = 'pas_parti'
-    expect(pied('Équipes sorties', d)).toBe('Karim : sans chantier · Youssef : pas encore partie')
+    expect(pied('Équipes sorties', d)).toBe('Karim\u00a0:\u00a0sans\u00a0chantier · Youssef\u00a0:\u00a0pas\u00a0encore\u00a0partie')
     d.sur_le_terrain[1].statut = 'rentre'
-    expect(pied('Équipes sorties', d)).toBe('Karim : sans chantier · Youssef : rentrée')
+    expect(pied('Équipes sorties', d)).toBe('Karim\u00a0:\u00a0sans\u00a0chantier · Youssef\u00a0:\u00a0rentrée')
     d.equipes_sorties = { sorties: 1, total: 1, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }] }
     expect(pied('Équipes sorties', d)).toBe('Toutes les équipes sont sorties')
     d.synthese.prets_a_poser = { nombre: 0, chantiers: [] }

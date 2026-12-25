@@ -345,6 +345,27 @@ class MiseEnPagePage2Test(unittest.TestCase):
             document, production_devis={'reference': 'DEV-X5', 'kwh': 6829, 'modules': 7}))
         self.assertNotIn('la pose de cette synthèse compte', meme_taille)
 
+    def test_acal2024_aucun_taux_de_la_conception_sur_le_document(self):
+        # La même garde que le rapport (``taux_du_rapport``) : les taux lus sur la conception se
+        # voient à l'écran de l'atelier, jamais sur un document du dossier.
+        servi = resultat()
+        servi['autoconsommation'] = {
+            'motif_absence': 'Aucune consommation connue pour ce calepinage.',
+            'taux_source': 'conception', 'definition': 'Taux de la conception du lead.',
+            'taux_autoconsommation': 0.7748, 'taux_couverture': 0.6397}
+        html = _html_de_presentation(presentation(resultat=servi))
+        self.assertNotIn("Taux d'autoconsommation", html)
+        self.assertNotIn('0,7748', html)
+        # L'écran garde le résultat servi tel quel.
+        self.assertEqual(servi['autoconsommation']['taux_autoconsommation'], 0.7748)
+
+    def test_acal2024_simulation_avec_consommation_imprime_son_taux(self):
+        servi = resultat()
+        servi['autoconsommation'] = {'motif_absence': '', 'taux_source': 'pose',
+                                     'taux_autoconsommation': 0.5512, 'taux_couverture': 0.4}
+        html = _html_de_presentation(presentation(resultat=servi))
+        self.assertIn("Taux d'autoconsommation : 0,5512", html)
+
     def test_sans_resultat_la_page_2_nomme_ce_qui_manque_sans_refuser(self):
         html = _html_de_presentation(presentation(resultat=None))
         self.assertIn('data-section="production"', html)

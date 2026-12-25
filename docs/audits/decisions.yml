@@ -8795,6 +8795,32 @@ decisions:
     date: "2026-12-24"
     source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; lecture de D-ACAL-279 retenue par la lane et jugée cohérente par le relecteur du 24/12 ; même commit : un champ 100 % micro-onduleurs n'est plus compté sans onduleur (ACAL162)"
     taches: [ACAL2019]
+  - id: D-ACAL-365
+    question: "Liste des calepinages (ACAL2173) : faut-il juger la péremption depuis l'onduleur rangé à la simulation, et recalculer une fois les simulations anciennes ?"
+    options:
+      - cle: juger_a_l_ouverture
+        texte: "Non : la liste compare les saisies, pertes, réglages, pose et version rangés ; un onduleur qui serait retenu autrement aujourd'hui laisse « simulation du JJ/MM » (non vérifiée), et l'ouverture du dossier juge, verdict que la liste répète ; une simulation d'une ancienne version du calcul est dite périmée, sans chiffre ; une simulation de la version du jour sans onduleur rangé reste non vérifiée et datée"
+      - cle: signe_certain
+        texte: "En plus, la liste dit « périmée » quand l'onduleur rangé, non désigné à la main, est archivé ou n'a plus de prix ; demande une lecture du catalogue par page et de changer les tests a5, a16 et « catalogue changé »"
+      - cle: recalculer_dans_la_liste
+        texte: "La liste recompose un devis à blanc pour chaque ligne à juger (mesuré sur le banc : 50 lignes, environ 5 s et 3 050 requêtes, pour un plafond de 12)"
+    reponse: juger_a_l_ouverture
+    date: "2026-12-24"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026), réversible ; ce n'est pas une décision de Reda ; précise D-ACAL-344 ; aucun code changé"
+    taches: [ACAL2173]
+  - id: D-ACAL-366
+    question: "Option batterie jugée non livrable par le moteur (le surplus solaire ne remplit pas la batterie) : que montrent la fiche du lead, l'atelier du calepinage et le devis généré ?"
+    options:
+      - cle: jamais_retenue_automatiquement
+        texte: "Une option non livrable n'est jamais retenue automatiquement : la fiche, l'atelier et le devis généré lisent le même verdict et la disent non livrable, avec la même raison ; si le vendeur a choisi la batterie lui-même, son choix est gardé et le verdict s'affiche à côté"
+      - cle: bloquer_le_choix
+        texte: "Le vendeur ne peut pas choisir une batterie non livrable"
+      - cle: option_brute
+        texte: "Comme avant : l'atelier affiche l'option brute de la conception, sans le verdict"
+    reponse: jamais_retenue_automatiquement
+    date: "2026-12-24"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7b), réversible ; ce n'est pas une décision de Reda ; précise D-ACAL-109 (deux options gardées, sans dire laquelle est retenue) ; aucun devis envoyé ou signé ne change de chiffre"
+    taches: []
   - id: D-ACAL-370
     question: "Onduleurs Deye : la fiche dit 5 ans dans son champ et « 10 ans » dans son texte, quelle est la garantie ?"
     options:
@@ -9665,6 +9691,18 @@ decisions:
     date: "2026-12-23"
     source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; réponse complémentaire de la nuit du 23 au 24/12 : oui, avec trace"
     taches: [ACHT1528]
+
+  - id: D-CHL5-30
+    question: "Le Directeur rouvre-t-il un chantier clôturé d'un geste, ou par le dialogue commun « Passer outre » ?"
+    options:
+      - cle: dialogue_commun
+        texte: "Par le dialogue commun : refus marqué, motif écrit, ligne au journal ; les autres profils gardent le refus"
+      - cle: un_geste
+        texte: "D'un geste, comme avant"
+    reponse: dialogue_commun
+    date: "2026-12-24"
+    source: "répondu par Reda le 24/12/2026 par le questionnaire interactif (« Oui, dialogue commun ») ; d'abord noté par erreur sous le numéro D-CHL5-22, déjà pris (`docs/audits/l5-chantiers/lot4/DECISIONS-2412.md`)"
+    taches: [APOD16]
   - id: D-CHL5-40
     question: "Ciel et température du jour au Planning, et chantier sans position : Le Planning doit-il montrer le ciel et la température de chaque jour ?"
     options:
@@ -9950,3 +9988,97 @@ decisions:
     date: "2026-12-24"
     source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
     taches: [ACHT1975]
+  - id: D-CHL5-63
+    question: "Précise D-ACTR-6 : une tranche facturée à un autre montant que le convenu, que lit le client sur les actes ?"
+    options:
+      - cle: montant_facture_regle
+        texte: "Montant facturé, réglé : la ligne imprime le montant facturé, son état suit le payé contre ce montant, l'écart passe au solde final ; la somme des lignes reste le prix du contrat ; aucune borne d'arrondi"
+    reponse: montant_facture_regle
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: [ACTR12]
+  - id: D-CHL5-64
+    question: "« Consommé » prérempli avec tout le chantier : d'où vient le nombre de panneaux et d'onduleurs dit posé au client ?"
+    options:
+      - cle: numeros_de_serie
+        texte: "Numéros de série : le posé dit au client suit les séries relevées ; sans migration, le préremplissage part de zéro et le nombre dit ne dépasse jamais les séries relevées quand il y en a"
+    reponse: numeros_de_serie
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: [ACHT1984]
+  - id: D-CHL5-65
+    question: "Le Directeur garde-t-il le coût, les prix d'achat et la marge sur la fiche chantier ?"
+    options:
+      - cle: directeur_seul
+        texte: "Oui, Directeur seul : aucun autre profil, ni le client, ni aucun document"
+    reponse: directeur_seul
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: []
+  - id: D-CHL5-66
+    question: "Le client d'un chantier change : que deviennent les actes établis au nom de l'ancien ?"
+    options:
+      - cle: rien_avant_reemission
+        texte: "Rien au nouveau client avant réémission : un acte non signé se refait à son nom, un acte signé reste à l'ancien client dans l'historique du bureau, l'onglet Contrats dit pourquoi l'acte n'est pas envoyé"
+    reponse: rien_avant_reemission
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: [APOD21]
+  - id: D-CHL5-67
+    question: "Quels réglages d'argent de la société le Commercial lit-il ?"
+    options:
+      - cle: remise_et_seuil
+        texte: "Garder la remise maximale et le seuil d'accord, retirer le prix cible : le prix cible va à l'administrateur et au Directeur seuls, comme la commission ; le Commercial responsable suit la même règle"
+    reponse: remise_et_seuil
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: [ACHT1920]
+  - id: D-CHL5-68
+    question: "Qui lit la liste des accords de localisation GPS des techniciens ?"
+    options:
+      - cle: responsables_et_direction
+        texte: "Les responsables, les administrateurs et le Directeur ; un technicien lit et donne le sien, jamais celui d'un autre"
+    reponse: responsables_et_direction
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: []
+  - id: D-CHL5-69
+    question: "Que lisent les profils sans les montants, et que montre la fiche d'un client opposé au contact ?"
+    options:
+      - cle: reserve_et_boutons_eteints
+        texte: "Le Technicien ne reçoit ni le pourcentage des variantes, ni le seuil d'approbation, ni l'escompte ; le Technicien responsable lit « réservé » à leur place ; client opposé : « Appeler » et « WhatsApp » désactivés, avec la raison"
+    reponse: reserve_et_boutons_eteints
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: []
+  - id: D-CHL5-70
+    question: "Précise D-APOD-1 : quand construire le droit réservé au Directeur ?"
+    options:
+      - cle: le_creer
+        texte: "Maintenant : migration de données, le rôle Directeur de chaque société le reçoit ; un Administrateur qui voit le journal ne passe plus pour le Directeur"
+    reponse: le_creer
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: [APOD1, APOD2, APOD10, APOD17, APOD20, APOD42, APOD79]
+  - id: D-CHL5-71
+    question: "Interdire à un Administrateur de donner le rôle « Directeur » à un compte ?"
+    options:
+      - cle: interdire
+        texte: "Seul un Directeur donne ce rôle : fiche du compte, inscription d'un collègue, rôle par défaut d'une fonction ; l'annuaire externe ne le donne jamais"
+      - cle: laisser
+        texte: "Comme avant : un Administrateur le donne, y compris à lui-même"
+    reponse: interdire
+    date: "2026-12-25"
+    source: "fondateur, réponse directe dans la session de construction du 25/12/2026 (« Interdire ce geste »)"
+    taches: []
+  - id: D-CHL5-72
+    question: "Passe-outre du Directeur : quand il force un changement que le statut interdit à l'équipe, le motif écrit doit-il être obligatoire ?"
+    options:
+      - cle: facultatif
+        texte: "Facultatif, tracé : le Directeur n'est jamais bloqué ; le motif est gardé au journal s'il l'écrit"
+      - cle: obligatoire
+        texte: "Obligatoire : sans motif écrit, le changement est refusé"
+    reponse: facultatif
+    date: "2026-12-24"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 24/12/2026 (« Facultatif, tracé »), inscrite au registre le 25/12/2026"
+    taches: [ACHT1970]

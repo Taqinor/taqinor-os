@@ -106,6 +106,16 @@ describe('AERR113 — ListView : archiver/supprimer nomment le lead', () => {
   })
 })
 
+describe('ListView — relevé du point d\'eau requis (R11-30)', () => {
+  it('« Devis auto » désactivé, la raison au survol', async () => {
+    rendre({ lead: { ...LEAD, devis_auto: { pret: true, visite_point_eau_avant_devis: {
+      requise: true, motifs: ["niveau d'eau du forage inconnu"], motifs_detail: [] } } } })
+    const bouton = await screen.findByRole('button', { name: /Devis auto/ })
+    expect(bouton.disabled).toBe(true)
+    expect(bouton.title).toBe("Relevé du point d'eau à faire avant le devis : niveau d'eau du forage inconnu")
+  })
+})
+
 describe('ALEA22 — ListView : confirmation maison', () => {
   it('Supprimer → dialogue maison rendu, aucun window.confirm', async () => {
     deleteLead.mockResolvedValue({ data: { corbeille_id: 3 } })

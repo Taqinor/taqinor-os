@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { screen, cleanup, fireEvent, within } from '@testing-library/react'
-import { api, preparer, appliquerFeuille, style, surLaCase, carteDe, renderPage, droits, lot3, avantLot3, poseLongue, servir, surDeuxLignes, lignePersonne, bandeDe, ouvrirRemede, deuxSemaines, poseSurAbsence, kasbah, sansConflit } from '../../test/planificationSemaineHarness'
+import { screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react'
+import { api, preparer, appliquerFeuille, style, surLaCase, carteDe, renderPage, droits, lot3, avantLot3, cartesDe, poseLongue, servir, surDeuxLignes, lignePersonne, bandeDe, ouvrirRemede, deuxSemaines, poseSurAbsence, kasbah, sansConflit } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
 import PlanificationPage from './PlanificationPage'
+import { direJours } from './PlanningSemaine.helpers'
 import { ContexteCoque } from '../../features/installations/coque/contexteCoque'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
 
@@ -25,6 +26,22 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(vides.length).toBeGreaterThan(0)
     for (const c of vides) expect(c.querySelector('.pl-case__vide')).toHaveTextContent(/^Libre$/)
     expect(screen.queryByText('Aucun chantier')).toBeNull()
+  })
+
+  it('T8-2 · la carte dit la livraison attendue servie, jamais à côté d’un manque', async () => {
+    const d = lot3()
+    expect(cartesDe(d, 101)[0].materiel_en_route).toEqual({ livraison_prevue: '2026-12-22' })
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(carteDe('Villa Bennani')).toHaveTextContent('Livraison mar. 22')
+    expect(carteDe('Riad Fassi')).not.toHaveTextContent(/Livraison|en route/)
+    cleanup()
+    cartesDe(d, 101)[0].materiel_en_route = { livraison_prevue: null }
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(carteDe('Villa Bennani')).toHaveTextContent('Matériel en route')
   })
 
   it('ACHT1404 écart 2 · le détail d’une carte ne commence jamais une ligne par « · » ; le nom n’est pas coupé', async () => {
@@ -179,6 +196,14 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(ligne).not.toHaveTextContent('24 au')
   })
 
+  it('charge coupée par un jour libre : trois jours de suite se disent en plage, la ligne tient', () => {
+    const jours = [21, 22, 23, 24, 25, 26, 27].map((n) => `2026-12-${n}`)
+    const dire = (...rangs) => direJours(rangs.map((n) => `2026-12-${n}`), jours, (d) => d.slice(-2))
+    expect(dire(21, 22, 25, 26, 27)).toBe('21, 22, 25 au 27')
+    expect(dire(24, 26)).toBe('24, 26')
+    expect(dire(21, 22, 23, 25)).toBe('21 au 23, 25')
+  })
+
   it('forme · bandes à la hauteur du contenu, barre sur une ligne, plan et note de la carte séparés', async () => {
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
@@ -187,13 +212,40 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(style(document.querySelector('.pl-grille')).gridAutoRows).toBe('auto')
     for (const sel of ['.pl-case', '.pl-equipe']) expect(style(document.querySelector(sel)).minHeight).not.toBe('112px')
     expect(style(document.querySelector('.pl-conflit__action')).height).toBe('52px')
-    for (const sel of ['.pl-barre__titre', '.pl-barre__sous', '.pl-barre__geste', '.pl-vues__choix']) {
+    for (const sel of ['.pl-barre__titre', '.pl-barre__sous', '.pl-vues__choix']) {
       expect(style(document.querySelector(sel)).whiteSpace, sel).toBe('nowrap')
     }
     await userEvent.click(within(screen.getByRole('group', { name: 'Affichage' })).getByRole('button', { name: 'Carte' }))
     const plan = (await screen.findByTestId('carte-doublure'))
     expect(style(plan).display).toBe('flex')
     expect(style(plan).flexDirection).toBe('column')
+  })
+
+  it('saisir une indisponibilité se range dans « Autres vues » : au clavier, le menu se ferme, la fenêtre s’ouvre, puis rend le focus au menu', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(within(document.querySelector('.pl-barre')).queryByRole('button', { name: /indisponibilité/ })).toBeNull()
+    const menu = screen.getByText('Autres vues').closest('details')
+    await userEvent.click(menu.querySelector('summary'))
+    const geste = await within(menu).findByRole('button', { name: 'Équipe indisponible : saisir une indisponibilité' })
+    // Hors de la liste des vues : ce n'en est pas une.
+    expect(within(menu).getByRole('list', { name: 'Vues de la planification' })).not.toContainElement(geste)
+    geste.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(menu.open).toBe(false)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(menu.querySelector('summary')).toHaveFocus()
+  })
+
+  it('sans le droit de l’écrire, le menu ne propose pas de saisir une indisponibilité', async () => {
+    servir({ ...lot3(), peut_saisir_indisponibilite: false })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const menu = screen.getByText('Autres vues').closest('details')
+    await userEvent.click(menu.querySelector('summary'))
+    expect(within(menu).queryByRole('button', { name: /indisponibilité/ })).toBeNull()
   })
 
   it('tour 2 (1) · le nombre d’équipes ne compte ni les personnes seules ni « Sans équipe »', async () => {
@@ -218,6 +270,47 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(style(bande.querySelector('.pl-equipe')).flexDirection).toBe('column')
     expect(style(bande.querySelector('.pl-equipe__initiale')).width).toBe('34px')
     expect(style(bande.querySelector('.pl-equipe__nom')).fontSize).toBe('14px')
+  })
+
+  it('T12 · changer de semaine se voit, et un second clic avant la réponse n’en saute pas deux', async () => {
+    servir(lot3())
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    let repondre
+    api.getPlanningSemaine.mockClear()
+    api.getPlanningSemaine.mockImplementation(() => new Promise((ok) => { repondre = ok }))
+    const suivante = screen.getByRole('button', { name: 'Semaine suivante' })
+    await userEvent.click(suivante)
+    expect(screen.getByText('Lecture du 28 décembre…')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Grille de la semaine' })).toHaveAttribute('aria-busy', 'true')
+    await userEvent.click(suivante)
+    expect(api.getPlanningSemaine.mock.calls).toEqual([['2026-12-28']])
+    repondre({ data: { ...lot3(), debut: '2026-12-28' } })
+    expect(await screen.findByText('Semaine du 28 décembre')).toBeInTheDocument()
+    expect(screen.queryByText(/^Lecture du/)).toBeNull()
+    expect(suivante).not.toHaveAttribute('aria-disabled')
+    await userEvent.click(suivante)
+    expect(api.getPlanningSemaine).toHaveBeenLastCalledWith('2027-01-04')
+  })
+
+  it('T12-PLA-1 · les lignes du haut, la légende et la colonne de droite ont les hauteurs de la maquette, cadre plein compris', async () => {
+    servir({ ...lot3(), meteo: null })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const { cssRules } = appliquerFeuille()
+    const vu = (sel) => style(document.querySelector(sel))
+    expect(vu('.pl-semaine').paddingTop).toBe('20px')
+    expect(vu('.pl-barre').minHeight).toBe('44px')
+    expect(vu('.pl-grille').marginTop).toBe('16px')
+    expect(vu('.pl-grille__jour').lineHeight).toBe('44px')
+    expect(vu('.pl-legende').minHeight).toBe('48px')
+    expect(vu('.pl-cote').gap).toBe('16px')
+    // Bande météo : le lien garde 44 px au doigt dans une ligne de 36, par deux débords de 11.
+    const saisir = [...cssRules].find((r) => r.selectorText === '.chantiers-v2 .pl-meteo__saisir').style
+    expect(saisir.marginTop || saisir.margin).toMatch(/^-11px/)
+    // Aucune règle du cadre plein ne resserre la tête des jours.
+    expect([...cssRules].filter((r) => /pl-grille(\[|$)/.test(r.selectorText ?? '')).map((r) => r.style.gridTemplateRows).filter(Boolean))
+      .toEqual(['44px', '44px min-content'])
   })
 
   it('tour 3 (G7) · la recherche amène la première carte trouvée sous les yeux', async () => {
@@ -301,14 +394,17 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(await screen.findByText(/^Équipe Hamza : relecture T4 formation le mercredi 23 décembre\./)).toBeInTheDocument()
   })
 
-  it('tour 4 (F1, F4, F5, F2) · renvoi à côté de la pastille, bouton et légende sur une ligne, titre dégagé', async () => {
+  it('tour 4 (F1, F4, F5, F2) · renvoi sous le nom, bouton et légende sur une ligne, titre dégagé', async () => {
     const d = lot3()
     deuxSemaines(d)
     renderPage('responsable', droits)
     const renvoi = await screen.findByRole('button', { name: 'Riad Fassi proposé ici le mar. 29 décembre' })
     appliquerFeuille()
-    expect(renvoi.parentElement).toBe(renvoi.closest('.pl-bande').querySelector('.pl-equipe__initiale').parentElement)
-    expect(style(renvoi).marginTop).toBe('-5px')
+    // Le nom reste contre la pastille : le renvoi se lit après lui, et ses 44 px n'agrandissent pas la ligne.
+    expect(document.querySelector('.pl-equipe__tete').children).toHaveLength(1)
+    expect(renvoi.closest('.pl-bande').querySelector('.pl-equipe__nom').compareDocumentPosition(renvoi) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(style(renvoi).marginTop).toBe('-14px')
+    expect(style(renvoi).minHeight).toBe('var(--ch-cible)')
     expect(style(screen.getByRole('button', { name: 'Changer la date : Riad Fassi' })).whiteSpace).toBe('nowrap')
     for (const x of document.querySelectorAll('.pl-legende > span')) expect(style(x).whiteSpace).toBe('nowrap')
     expect(document.querySelector('.pl-legende__alerte')).toHaveAttribute('data-court', 'Conflit')
@@ -342,7 +438,7 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(style(geste.querySelector('svg')).display).toBe('block')
     expect(style(geste).height).toBe('var(--ch-cible)')
     // Le dernier texte de la carte laisse la place du signe.
-    expect(style(carteDe('Riad Fassi').lastElementChild).paddingRight).toBe('20px')
+    expect([...document.styleSheets].flatMap((f) => [...f.cssRules]).some((r) => r.selectorText?.endsWith(':last-child::after') && r.style.width === '20px')).toBe(true)
   })
 
   it('tour 5 (F1, mois) · une semaine du mois est haute comme son jour le plus chargé : aucun texte coupé', async () => {
@@ -362,5 +458,84 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     // jsdom ne calcule pas `env()` : on vérifie que la règle d'ici vise bien la fenêtre commune.
     expect([...appliquerFeuille().cssRules].some((r) => r.selectorText?.startsWith('body:has(.pl-page)') && commune.matches(r.selectorText))).toBe(true)
     commune.remove()
+  })
+
+  // Les règles « au large » valent sous une double condition que jsdom n'évalue pas : elles sont levées d'ici.
+  const auLargeAussi = () => {
+    const feuille = appliquerFeuille()
+    for (const regle of [...feuille.cssRules]) {
+      if (!regle.media?.mediaText.includes('min-height: 880px')) continue
+      for (const r of regle.cssRules) feuille.insertRule(r.cssText, feuille.cssRules.length)
+    }
+  }
+
+  it('semaine peu chargée · chaque carte prend la hauteur de la maquette, sans couper un texte plus long', async () => {
+    const d = lot3()
+    d.equipes = d.equipes.slice(0, 3)
+    d.a_placer = d.a_placer.slice(0, 2).map((p) => ({ ...p, avertissement_dossier: null }))
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    auLargeAussi()
+    const hauteurs = { '.pl-conflit': '232px', '.pl-charge': '208px', '.pl-pile[data-conflit="oui"] .pl-carte': '62px', '.pl-pile:not([data-conflit]) .pl-carte': '86px', '.pl-indispo': '86px', '.pl-placer__item[data-prete="oui"]': '91px', '.pl-placer__item[data-prete="non"]': '109px' }
+    for (const [sel, haut] of Object.entries(hauteurs)) {
+      const carte = document.querySelector(sel)
+      expect(carte, sel).toBeTruthy()
+      expect(style(carte).minHeight, sel).toBe(haut)
+      // Un minimum, jamais une hauteur fixe : un texte plus long agrandit la carte.
+      expect(['', 'auto'], sel).toContain(style(carte).height)
+      expect(['', 'none'], sel).toContain(style(carte).maxHeight)
+    }
+  })
+
+  it('semaine chargée · à quatre équipes, les cartes restent serrées', async () => {
+    const d = lot3()
+    while (d.equipes.length < 4) d.equipes.push({ ...d.equipes[1], equipe_id: 90 + d.equipes.length, nom: `Équipe ${90 + d.equipes.length}` })
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    auLargeAussi()
+    expect(document.querySelector('.pl-semaine')).not.toHaveAttribute('data-large')
+    expect(style(document.querySelector('.pl-pile[data-conflit="oui"] .pl-carte')).minHeight).not.toBe('62px')
+  })
+
+  it('la suite d’une pose déjà commencée ne dit que son rang, le reste est dans l’infobulle', async () => {
+    const d = sansConflit()
+    const c = d.equipes.flatMap((e) => e.jours.flatMap((j) => j.cartes)).find((x) => x.client === 'Riad Fassi')
+    Object.assign(c, { jour_rang: 4, jour_total: 4 })
+    servir(d)
+    renderPage('responsable', droits)
+    const carte = await waitFor(() => { const x = carteDe('Riad Fassi'); expect(x).toBeTruthy(); return x })
+    expect(carte).toHaveTextContent(/jour 4 sur 4/i)
+    expect(carte).not.toHaveTextContent('Fès')
+    expect(carte).toHaveAttribute('title', expect.stringContaining('Fès'))
+  })
+
+  it('cinq équipes sans conflit · les cartes montent dans la place de leur rang ; sous un conflit, elles restent serrées', async () => {
+    const hauteur = async (d) => {
+      cleanup()
+      while (d.equipes.length < 5) d.equipes.push({ ...d.equipes[1], equipe_id: 80 + d.equipes.length, nom: `Équipe ${80 + d.equipes.length}` })
+      servir(d)
+      renderPage('responsable', droits)
+      await screen.findByText('Semaine du 21 décembre')
+      auLargeAussi()
+      const carte = document.querySelector('.pl-bande > .pl-rang > .pl-carte') ?? document.querySelector('.pl-bande > .pl-pile:not([data-conflit]) .pl-carte')
+      return style(carte.closest('.pl-bande > *')).minHeight
+    }
+    expect(await hauteur(sansConflit())).toBe('min(100% - 8px, var(--pl-haut))')
+    expect(await hauteur(lot3())).not.toContain('--pl-haut')
+  })
+
+  it('cinq équipes · les espaces de la première colonne se serrent, pastille et nom gardent leur taille', async () => {
+    const d = lot3()
+    while (d.equipes.length < 5) d.equipes.push({ ...d.equipes[1], equipe_id: 80 + d.equipes.length, nom: `Équipe ${80 + d.equipes.length}` })
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
+    const bande = bandeDe('Équipe 84')
+    expect(style(bande.querySelector('.pl-equipe')).paddingTop).toBe('4px')
+    expect(style(bande.querySelector('.pl-equipe__initiale')).width).toBe('34px')
+    expect(style(document.querySelector('.pl-indispo__retirer')).minHeight).toBe('var(--ch-cible)')
   })
 })

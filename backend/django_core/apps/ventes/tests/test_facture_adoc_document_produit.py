@@ -134,6 +134,41 @@ class AdocDocumentProduitTests(TestCase):
         self.assertEqual(
             DocumentVersion.objects.filter(document=docs.get()).count(), 2)
 
+    def test_contexte_porte_l_id_du_client(self, _dl, _up):
+        """APOD81 — facture, avoir et note de débit disent leur client ; un
+        bordereau de remise n'en porte pas."""
+        recus = {}
+
+        def ecouter(sender, source, contexte, **_kw):
+            recus[source] = contexte
+
+        document_produit.connect(ecouter)
+        try:
+            self._generer_tout()
+        finally:
+            document_produit.disconnect(ecouter)
+        for source in ('ventes_facture', 'ventes_avoir', 'ventes_note_debit'):
+            self.assertEqual(recus[source]['client_id'], self.client_obj.pk)
+            self.assertEqual(recus[source]['client'], self.client_obj.nom)
+        self.assertNotIn('client_id', recus['ventes_remise'])
+
+    def test_numero_repris_pour_un_autre_client_nouveau_document(self, _dl, _up):
+        """APOD23 — le numéro d'un avoir supprimé, repris pour un autre client,
+        ne verse plus son PDF dans le document du premier."""
+        from apps.ventes.utils.pdf import generate_avoir_pdf
+        self._router()
+        generate_avoir_pdf(self.avoir.id)
+        premier = self._docs('AV-202610-0001').get()
+        autre = Client.objects.create(
+            company=self.co, nom='Alaoui', prenom='Omar',
+            telephone='+212600000075')
+        Avoir.objects.filter(pk=self.avoir.pk).update(client=autre)
+        generate_avoir_pdf(self.avoir.id)
+        docs = self._docs('AV-202610-0001').order_by('id')
+        self.assertEqual([d.custom_data['routage_client_id'] for d in docs],
+                         [self.client_obj.pk, autre.pk])
+        self.assertEqual(DocumentVersion.objects.filter(document=premier).count(), 1)
+
     def test_sans_routage_no_op(self, _dl, _up):
         # ADOC75 : routages par défaut semés à la création de la société.
         RoutageDocumentaire.objects.filter(company=self.co).delete()

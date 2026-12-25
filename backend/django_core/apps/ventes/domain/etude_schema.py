@@ -119,6 +119,9 @@ SCHEMA = {
                      '`utils/options.py` en tirent les lignes de l’option '
                      'vendue.', moteur=True),
     'recommended_option': _cle((str,), ECRAN, ENTREE),
+    'recommended_option_auto': _cle((bool,), PIPELINE, DERIVEE,
+                                    'MAJEUR1e — `true` : `recommended_option` a été rangée par le serveur '
+                                    '(`conception/recommandation.py`), pas choisie par le vendeur.'),
     'devis_final': _cle((bool,), ECRAN, ENTREE,
                         'Fondateur 19/11/2026 — case « Devis final » (visite '
                         'faite), tout marché : `true` ou clé absente. Lue par '
@@ -787,6 +790,8 @@ def fusionner(bloc, *, proprietaire=None, **cles):
             resultat.pop(cle, None)
         else:
             resultat[cle] = valeur
+    if 'recommended_option' in cles and 'recommended_option_auto' not in cles:
+        resultat.pop('recommended_option_auto', None)  # MAJEUR1e — un choix écrit n'est plus la règle du serveur
     return resultat
 
 
@@ -840,4 +845,9 @@ def ecrire(devis, *, proprietaire=None, **cles):
         # d'édition avance explicitement (verrou optimiste).
         from apps.ventes.domain.verrou_devis import toucher
         toucher(devis)
+        if 'dimensionnement' in cles:
+            # MAJEUR1h — LE point de passage : qui range la table des tailles relit la recommandation d'option.
+            from apps.ventes.conception.recommandation import recommander_l_option_livrable
+            recommander_l_option_livrable(devis)
+            return devis.etude_params
     return bloc

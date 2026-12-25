@@ -1,0 +1,28 @@
+{
+ "etape": "c12",
+ "taches": [
+  "ACHT1956"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:22:09.619Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_technicien",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "à l’écran du Technicien : « 12 panneaux », « 30/12/2026 », la mention, aucun montant",
+   "attendu": "dans « Retour terrain »",
+   "lu": "budget [montant réservé au bureau], prévoir 12 panneaux le 30/12/2026",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c12-….png"
+ ],
+ "notes": [
+  "note de planification à l’écran du Technicien : non affichée"
+ ],
+ "verdict": "PASS"
+}

@@ -528,6 +528,14 @@ class EstDirecteurTests(TestCase):
         self.assertFalse(
             passe_outre.est_directeur(_administrateur(self.societe)))
 
+    def test_voir_le_journal_ne_fait_pas_le_directeur(self):
+        """APOD1 — un Administrateur à qui l'on a rendu « Voir le journal »
+        ne passe plus pour le Directeur."""
+        admin = _avec_role(
+            self.societe, [*ADMIN_PERMISSIONS, 'journal_activite_voir'], 'Administrateur')
+        self.assertFalse(passe_outre.est_directeur(admin))
+        self.assertFalse(passe_outre.accorde(_requete(admin, 'directeur')))
+
     def test_responsable_herite_non(self):
         self.assertFalse(passe_outre.est_directeur(
             _compte(self.societe, role_legacy='responsable')))

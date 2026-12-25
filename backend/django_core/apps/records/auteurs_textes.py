@@ -45,3 +45,6 @@ def journaliser_retouches(objet, avant, user):
 def declarer():
     declarer_auteur('records.activity', _auteur('created_by_id'))
     declarer_auteur('records.comment', _auteur('author_id'))
+    # Le nom d'un fichier ne se retouche pas : son auteur est qui l'a déposé
+    # (déjà sur la ligne, donc aucune requête par pièce dans une liste).
+    declarer_auteur('records.attachment', lambda piece, champ: piece.uploaded_by_id)

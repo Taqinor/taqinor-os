@@ -13,6 +13,7 @@
 // rapport à LeadCardFirstTouchTimer.test.mjs, qui ne fait que du pattern-
 // matching).
 //   node --test src/pages/crm/leads/views/LeadCard.mry16.test.mjs
+import { fuseauMaroc } from '../../../../lib/dateLocale.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -42,7 +43,7 @@ function extraireFonctions(...noms) {
   const code = SRC.slice(debut, fermante + 2)
   // Extraction volontaire (lane sans node_modules) pour exécuter ces
   // fonctions pures sans tirer tout le graphe React/JSX du composant.
-  return new Function(`${code}\nreturn { ${noms.join(', ')} };`)()
+  return new Function('fuseauMaroc', `${code}\nreturn { ${noms.join(', ')} };`)(fuseauMaroc)
 }
 
 const { estAujourdhuiCasa, heureToucheFr } = extraireFonctions('estAujourdhuiCasa', 'heureToucheFr')
@@ -50,7 +51,7 @@ const { estAujourdhuiCasa, heureToucheFr } = extraireFonctions('estAujourdhuiCas
 test('F5 : le câblage source est bien présent (structure)', () => {
   assert.match(SRC, /const estAujourdhuiCasa = \(iso\) => \{/)
   assert.match(SRC, /if \(estAujourdhuiCasa\(iso\)\) return heure/)
-  assert.match(SRC, /weekday: 'short', timeZone: 'Africa\/Casablanca'/)
+  assert.match(SRC, /weekday: 'short', timeZone: fuseauMaroc\(t\)/)
   assert.match(SRC, /return `\$\{jourCourt\} \$\{heure\}`/)
 })
 

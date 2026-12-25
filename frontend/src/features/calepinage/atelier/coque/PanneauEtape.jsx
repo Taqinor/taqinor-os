@@ -121,7 +121,10 @@ export default function PanneauEtape({
   const idResume = useId()
   // ACAL1807 — ce que la puce de Panneaux signale (elle vit en tête du corps au téléphone) : dit en court sous les valeurs, tiroir réduit.
   const valeurs = (resume ?? []).filter((v) => !v.avis)
-  const avis = deplie ? [] : (resume ?? []).filter((v) => v.avis)
+  // Un avis que la ligne des valeurs dit déjà (« simulation en cours ») n’est pas répété dessous : la poignée reste sur une ligne.
+  const dits = new Set(valeurs.filter((v) => !v.phrase).map((v) => String(v.court ?? v.valeur).toLowerCase()))
+  const signales = deplie ? [] : (resume ?? []).filter((v) => v.avis)
+  const avis = signales.filter((v) => !dits.has(String(v.court).toLowerCase()))
   const decrit = [valeurs.length + avis.length > 0 && idResume, aRegler > 0 && idARegler].filter(Boolean).join(' ') || undefined
   return (
     <aside id="rp9-studio-inspecteur" aria-label={titre || 'Étape'} hidden={cache}
@@ -152,7 +155,7 @@ export default function PanneauEtape({
                   {`${avis[0].court}${avis.length > 1 ? ` et ${avis.length - 1} autre${avis.length > 2 ? 's' : ''} avis` : ''} · toucher pour lire`}
                 </span>
               )}
-              <span className="sr-only">{[...valeurs, ...avis].map((v) => `${v.libelle} : ${v.valeur}`).join(' ; ')}</span>
+              <span className="sr-only">{[...valeurs, ...signales].map((v) => `${v.libelle} : ${v.valeur}`).join(' ; ')}</span>
             </span>
           )}
           {aRegler > 0 && <span id={idARegler} className="cal-tiroir-a-regler">{`${aRegler} à régler`}</span>}

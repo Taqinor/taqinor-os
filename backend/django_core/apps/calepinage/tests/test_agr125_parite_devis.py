@@ -437,6 +437,187 @@ class PariteVolumesDevisCalepinageTest(TestCase):
                          'droit calepinage_gerer manquant')
         self.assertIsNone(self._stocke())
 
+    # ── D-ACAL-322 — la pompe du devis et celle du calcul ───────────────────
+    def _petite_pompe(self, **champs):
+        """Une pompe plus petite que celle du devis : le calcul libre la choisit."""
+        valeurs = dict(company=self.co, nom='Pompe immergée OSP 18/8 — 5.5 kW 380V',
+                       categorie=self.pompe.categorie, role_pompage='pompe', type_pompe='immergee',
+                       alimentation='tri', pompe_kw=Decimal('5.5'), tension_v=380, courbe_pompe=COURBE,
+                       prix_vente=Decimal('800'), prix_achat=Decimal('432.10'))
+        return Produit.objects.create(**dict(valeurs, **champs))
+
+    def _devis_de_pompage(self, pompe, statut='brouillon', company=None, lead=None, reference='DEV-202612-0322'):
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis, LigneDevis
+
+        company, lead = company or self.co, lead or self.lead
+        devis = Devis.objects.create(
+            company=company, client=Client.objects.create(company=company, nom='Client 322'), lead=lead,
+            reference=reference, mode_installation=Devis.ModeInstallation.AGRICOLE)
+        for produit, quantite in ((self.panneau, 12), (pompe, 1), (self.variateur, 1)):
+            LigneDevis.objects.create(devis=devis, produit=produit, designation=produit.nom,
+                                      quantite=Decimal(quantite), prix_unitaire=produit.prix_vente)
+        Devis.objects.filter(pk=devis.pk).update(statut=statut)
+        return devis
+
+    @staticmethod
+    def _photo_du_devis(devis):
+        devis.refresh_from_db()
+        return (devis.statut, devis.total_ttc, devis.etude_params,
+                list(devis.lignes.order_by('pk').values_list('produit_id', 'designation', 'quantite', 'prix_unitaire')))
+
+    def test_dacal322_garder_la_pompe_du_devis_dimensionne_avec_elle(self):
+        petite = self._petite_pompe()
+        photos = {}
+        devis = self._devis_de_pompage(self.pompe)
+        for statut in ('brouillon', 'envoye', 'accepte'):
+            type(devis).objects.filter(pk=devis.pk).update(statut=statut)
+            photos[statut] = self._photo_du_devis(devis)
+            libre = self._calepinage(self._complet())
+            self.assertEqual(libre['pompe']['produit'], petite.pk)
+            gardee = self._calepinage(dict(self._complet(), pompe_gardee='devis'))
+            self.assertEqual(gardee['pompe']['produit'], self.pompe.pk)
+            self.assertEqual(gardee['variateur']['produit'], self.variateur.pk)
+            self.assertEqual(gardee['avertissements'], [])
+            self.assertEqual(len(gardee['volumes']['m3_mois_pvgis']), 12)
+            calcul = self._calepinage(dict(self._complet(), pompe_gardee='calcul'))
+            self.assertEqual(calcul['pompe'], libre['pompe'])
+            # Aucun des deux choix n'écrit dans le devis, brouillon compris.
+            self.assertEqual(self._photo_du_devis(devis), photos[statut])
+        for sensible in ('prix_achat', '432.1'):
+            self.assertNotIn(sensible, json.dumps(gardee))
+
+    def test_dacal322_sans_droit_de_lire_les_devis_la_pompe_du_devis_n_est_pas_servie(self):
+        """D-ACAL-106 — « garder la pompe du devis » demandé par un compte qui ne lit pas les devis : le calcul
+        choisit sa pompe et le dit ; le nom de la pompe du devis ne sort pas par cette route."""
+        from unittest import mock
+
+        petite = self._petite_pompe()
+        self._devis_de_pompage(self.pompe)
+        with mock.patch('apps.calepinage.services.devis.lit_les_devis', return_value=False):
+            rendu = self._calepinage(dict(self._complet(), pompe_gardee='devis'))
+        self.assertEqual(rendu['pompe']['produit'], petite.pk)
+        self.assertTrue(any('droit de lire les devis' in a for a in rendu['avertissements']), rendu['avertissements'])
+        # La phrase sur les droits est une note de l'équipe : jamais dans la pièce remise au client.
+        for langue in ('fr', 'en'):
+            page = self._rapport_imprime(langue)
+            self.assertNotIn('droit de lire les devis', page)
+            self.assertNotIn('garder la pompe du devis', page)
+
+    def test_dacal322_la_pompe_lue_est_celle_du_devis_lie_pas_du_plus_recent(self):
+        """Deux devis de pompage sur le lead : le calepinage est lié au PREMIER ; un devis plus récent du
+        même lead ne prête jamais sa pompe (ni au calcul gardé, ni au rapport)."""
+        from apps.calepinage.services.ecart_devis import pompe_du_devis
+
+        petite = self._petite_pompe()
+        lie = self._devis_de_pompage(petite, reference='DEV-202612-0401')
+        self._devis_de_pompage(self.pompe, reference='DEV-202612-0402')  # plus récent, autre pompe
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis_id=lie.pk)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(pompe_du_devis(self.calepinage)['produit'], petite.pk)
+        rendu = self._calepinage(dict(self._complet(), pompe_gardee='devis'))
+        self.assertEqual(rendu['pompe']['produit'], petite.pk)
+        self.assertNotIn('Pompe du devis', self._rapport_imprime())
+        # Le devis lié d'une AUTRE société ne prête rien.
+        autre = Company.objects.create(nom='AGR125 Tiers', slug='agr125-tiers')
+        Devis = type(lie)
+        Devis.objects.filter(pk=lie.pk).update(company=autre)
+        self.assertIsNone(pompe_du_devis(self.calepinage))
+
+    def test_dacal322_le_choix_est_range_et_recharge(self):
+        self._petite_pompe()
+        self._devis_de_pompage(self.pompe)
+        self._calepinage(dict(self._complet(), pompe_gardee='devis'))
+        self.assertEqual(self._stocke()['pompe']['produit'], self.pompe.pk)
+        self.assertEqual(self.calepinage.resultat['pompage_saisie']['pompe_gardee'], 'devis')
+
+    def test_dacal322_choix_inconnu_refuse_sous_son_champ(self):
+        rep = self.api.post(
+            f'/api/django/calepinage/calepinages/{self.calepinage.pk}/pompage/',
+            dict(self._complet(), pompe_gardee='autre'), format='json')
+        self.assertEqual(rep.status_code, 400, rep.content[:300])
+        self.assertIn('pompe_gardee', rep.content.decode())
+
+    def test_dacal322_la_pompe_gardee_est_lue_dans_sa_propre_alimentation(self):
+        """Le panneau n'envoie ni type ni alimentation : une pompe du devis de surface, monophasée, est
+        dimensionnée comme telle, jamais refusée pour les valeurs par défaut (immergée, triphasé)."""
+        surface = self._petite_pompe(nom='Pompe de surface 2.2 kW 220V', type_pompe='surface', alimentation='mono',
+                                     tension_v=220, pompe_kw=Decimal('2.2'))
+        self._devis_de_pompage(surface)
+        gardee = self._calepinage(dict(self._complet(), pompe_gardee='devis'))
+        self.assertEqual(gardee['pompe']['produit'], surface.pk)
+        self.assertEqual((gardee['entrees']['type_pompe'], gardee['entrees']['alim']), ('surface', 'mono'))
+
+    def test_dacal322_la_pompe_du_devis_ne_convient_pas_dit_pourquoi(self):
+        self._petite_pompe()
+        faible = self._petite_pompe(nom='Pompe immergée faible — 1.5 kW 380V', pompe_kw=Decimal('1.5'),
+                                    courbe_pompe={'debits_m3h': [0, 1, 2], 'hmt_m': [12, 9, 5]})
+        sans_courbe = self._petite_pompe(nom='Pompe immergée muette — 4 kW 380V', pompe_kw=Decimal('4'),
+                                         courbe_pompe=None)
+        devis = self._devis_de_pompage(faible)
+        for pompe, attendu in ((faible, 'ne délivre pas le débit demandé'),
+                               (sans_courbe, 'n’a pas de courbe constructeur')):
+            devis.lignes.filter(produit__role_pompage='pompe').update(produit=pompe, designation=pompe.nom)
+            with self.subTest(pompe=pompe.nom):
+                donnees = self._calepinage(dict(self._complet(), pompe_gardee='devis'))
+                self.assertIsNone(donnees['pompe'])
+                self.assertIsNone(donnees['volumes'])
+                self.assertIn('« %s »' % pompe.nom, donnees['motif_volumes'])
+                self.assertIn(attendu, donnees['motif_volumes'])
+                self.assertEqual([a for a in donnees['avertissements'] if attendu in a][0], donnees['motif_volumes'])
+
+    def test_dacal322_sans_pompe_au_devis_le_calcul_choisit_et_le_dit(self):
+        from apps.crm.models import Lead as LeadCrm
+
+        petite = self._petite_pompe()
+        # Le devis d'une AUTRE société ne fournit jamais sa pompe.
+        autre = Company.objects.create(nom='AGR125 Autre', slug='agr125-autre')
+        self._devis_de_pompage(self.pompe, company=autre, lead=LeadCrm.objects.create(company=autre, nom='Voisin'))
+        donnees = self._calepinage(dict(self._complet(), pompe_gardee='devis'))
+        self.assertEqual(donnees['pompe']['produit'], petite.pk)
+        self.assertTrue(any('aucun devis de pompage' in a for a in donnees['avertissements']),
+                        donnees['avertissements'])
+
+    def _rapport_imprime(self, langue='fr'):
+        from apps.calepinage.services.rapport import html_du_rapport
+        from apps.calepinage.tests.test_calx297_rapport_etude import IDENTITE, SITE, STYLES, resultat
+
+        self.calepinage.refresh_from_db()
+        return html_du_rapport(self.calepinage, resultat=resultat(), resultat_stocke=self.calepinage.resultat,
+                               site=SITE, identite=IDENTITE, styles=STYLES, paginer=False, langue=langue)
+
+    def _empreinte_pompage(self):
+        from apps.calepinage.services.empreinte_livrable import _pompage
+
+        return _pompage(Calepinage.objects.get(pk=self.calepinage.pk))
+
+    def test_dacal322_le_rapport_nomme_la_pompe_que_le_devis_vend(self):
+        petite = self._petite_pompe()
+        self._calepinage(self._complet())
+        sans_devis, empreinte = self._rapport_imprime(), self._empreinte_pompage()
+        self.assertIn(petite.nom, sans_devis)
+        devis = self._devis_de_pompage(petite)
+        # La même pompe : le rapport et son empreinte ne bougent pas d'un caractère.
+        self.assertEqual(self._rapport_imprime(), sans_devis)
+        self.assertEqual(self._empreinte_pompage(), empreinte)
+        devis.lignes.filter(produit=petite).update(produit=self.pompe, designation=self.pompe.nom)
+        photo = self._photo_du_devis(devis)
+        page = self._rapport_imprime()
+        self.assertIn('Pompe du devis</th><td class="valeur">%s' % self.pompe.nom, page)
+        self.assertIn('Le devis vend la pompe « %s »' % self.pompe.nom, page)
+        self.assertIn('calculés avec la pompe « %s »' % petite.nom, page)
+        self.assertIn('The quote sells the pump', self._rapport_imprime('en'))
+        self.assertNotEqual(self._empreinte_pompage(), empreinte)
+        for sensible in ('prix_achat', '432,1', '432.1', 'DEV-202612-0322'):
+            self.assertNotIn(sensible, page)
+        # Garder la pompe du devis : le rapport imprime celle-là, sans écart à dire.
+        self._calepinage(dict(self._complet(), pompe_gardee='devis'))
+        page = self._rapport_imprime()
+        self.assertIn(self.pompe.nom, page)
+        self.assertNotIn(petite.nom, page)
+        self.assertNotIn('Pompe du devis', page)
+        self.assertEqual(self._photo_du_devis(devis), photo)
+
     def test_corps_json_seul_multipart_415(self):
         """api-fuzz #997 : le schéma ne propose que JSON (un multipart ne sait
         pas porter ``null`` : « None » était lu comme texte → faux 400)."""

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import OfflineSyncIndicator from '../offline/OfflineSyncIndicator'
 import { ContexteCoque } from './contexteCoque'
 import { dateLongue } from '../fiche/dates'
-import { todayLocalIso } from '../../../lib/dateLocale'
+import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
 
 /* L5 coque-cadre — en-tête du module (maquettes Main/Chantiers/Matériel/Planning),
    posé UNE fois par la coque quand une vue du rail remplit la fenêtre (`plein:
@@ -58,9 +58,10 @@ export function ActionEnteteModule({ children }) {
   return cible ? createPortal(children, cible) : null
 }
 
-/* « Tout est à jour · 08:41 » de la maquette : `heure` = celle de la dernière lecture
-   réussie de l'écran. Pas encore connue : rien n'est écrit, la place reste tenue. */
-export function AJourModule({ heure }) {
+/* « Tout est à jour · 08:41 » de la maquette. L4-X-1 — `lueA` = l'INSTANT de la dernière lecture
+   réussie de l'écran, écrit ici à l'heure du Maroc : la même sur tous les écrans. Pas encore connue : rien n'est écrit, la place reste tenue. */
+export function AJourModule({ lueA }) {
+  const heure = lueA ? heureMaroc(lueA) : ''
   return (
     <span className="ch-entete__ajour">
       {heure ? (<>

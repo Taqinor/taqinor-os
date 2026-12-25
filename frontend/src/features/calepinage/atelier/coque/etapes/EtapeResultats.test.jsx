@@ -38,7 +38,7 @@ import PanneauPertesUnifie from '../../PanneauPertesUnifie'
 await import('../../panneauxAtelier')
 import RailGuide from '../../../commun/RailGuide'
 import { publierRefus, useRefusPublie } from '../../../production/refusPublie'
-import { declarerSource, poseModifiee } from '../../simulationFraiche' // Lot 23 / O-2
+import { declarerSource, oublierResultatsLus, poseModifiee } from '../../simulationFraiche' // Lot 23 / O-2
 import { ecrireModeExpert } from '../../modeExpert' // Critique O (A1) — l'Expert mémorisé, comme le choix du rail
 
 /* ACAL2075 — la lecture de `resultat/` est partagée (`relireResultatPartage`, clé = calepinage + version de la pose) : une lecture
@@ -71,7 +71,7 @@ const rendre = (props = {}) => render(
 // Instabilité sous charge (1 test sur 153 rouge, un autre à chaque passe) : le premier rendu à froid d'un écran aussi lourd dépasse parfois l'attente par défaut (1 s) de waitFor/findBy. Plus de marge, aucune assertion relâchée.
 beforeEach(() => {
   configure({ asyncUtilTimeout: 8000 }); vi.clearAllMocks()
-  isolerLesLectures()
+  isolerLesLectures(); oublierResultatsLus()
   oublierLecturesServies()
   calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
   calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
@@ -1951,7 +1951,7 @@ describe('Étape Résultats — un seul chiffre tant que le devis est un brouill
     await screen.findByTestId('cal-resultats-tuiles')
     expect(screen.queryByTestId('acal1638-devis-annonce')).toBeNull()
     expect(screen.queryByTestId('acal995-devis-annonce')).toBeNull()
-    expect(document.body.textContent).not.toMatch(/Le devis annonce/)
+    expect(document.body.textContent).not.toMatch(/Le devis (\S+ )?annonce/)
   })
 
   it('devis envoyé ⇒ la ligne « Le devis annonce » est là, nommée par sa référence', async () => {

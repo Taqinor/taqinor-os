@@ -71,7 +71,8 @@ export const Combobox = forwardRef(function Combobox(
 
   // Liste filtrée : statique (filtrée localement) ou asynchrone.
   const filtered = useMemo(() => {
-    if (onSearch) return asyncOpts || []
+    // R11-21 — rien de saisi et la recherche ne rend rien : la liste déjà reçue reste proposée.
+    if (onSearch) return query.trim() || asyncOpts?.length ? (asyncOpts || []) : options
     const q = norm(query)
     if (!q) return options
     return options.filter((o) => norm(o.label).includes(q) || norm(o.value).includes(q))

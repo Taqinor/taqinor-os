@@ -43,6 +43,13 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
   const [enCours, setEnCours] = useState(false)
   const [refus, setRefus] = useState(null)
   const [choisis, setChoisis] = useState({ jeton: null, cotes: {} }) // lié aux écarts VUS (jeton)
+  // Un geste de l'hôte vient de finir : la mise à jour a pu régler les écarts sans changer le dessin (`signature`), et une
+  // lecture partie pendant l'écriture rend l'état d'avant. On relit.
+  const [hoteOccupe, setHoteOccupe] = useState(desactive)
+  if (hoteOccupe !== desactive) {
+    setHoteOccupe(desactive)
+    if (!desactive) setTour((n) => n + 1)
+  }
   const titre = useId()
   const cadre = useRef(null)
   const numeroDemande = demande?.n ?? 0

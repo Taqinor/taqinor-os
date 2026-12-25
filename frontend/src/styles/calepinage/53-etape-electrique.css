@@ -186,19 +186,27 @@
   color: var(--cal-marine-texte);
   box-shadow: var(--cal-marine-ombre);
 }
-/* ACAL1830 — « et N autres » : le compte des points à régler passés dans la section « Contrôles » (rien n'est caché sans être compté). */
+/* ACAL1830 — « et N autres » : le compte des points à régler passés dans la section « Contrôles » (rien n'est caché sans être compté).
+   44 px de cible, 16 px dans la ligne de détail (marges négatives) : il n'ajoute aucune hauteur à la carte. */
 .cel-pret-autres {
-  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: top;
   min-height: 44px;
-  padding: 0 4px;
+  margin: -14px 0;
+  padding: 0;
   border: 0;
   background: none;
-  color: var(--cal-texte-2);
-  font-size: 0.8125rem;
+  color: inherit;
+  font: inherit;
   font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
 }
+/* ACAL1830 (maquette v2, carte 340 × 104) — un seul point montré : marges de la maquette, une ligne de 44 px, « Régler » 72 × 44. */
+.cel-pret-carte[data-un-seul='oui'] { padding: 12px 14px 12px 16px; }
+.cel-pret-carte[data-un-seul='oui'] .cel-pret-ligne { min-height: 44px; padding: 0; }
+.cel-pret-carte[data-un-seul='oui'] .cel-pret-regler { min-width: 72px; }
 .cel-pret-bons > summary {
   display: flex;
   align-items: center;

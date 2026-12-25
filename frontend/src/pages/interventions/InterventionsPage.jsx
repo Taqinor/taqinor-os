@@ -22,7 +22,7 @@ import {
   INTERVENTION_STATUSES,
   INTERVENTION_STATUS_LABELS,
   INTERVENTION_STATUS_COLORS,
-  interventionStatusLabel,
+  interventionStatusLabel, interventionEtatLabel,
   INTERVENTION_TYPES,
   NO_TECH,
   raisonRefusStatut,
@@ -65,8 +65,9 @@ import {
 // WIR264 — boutons « Partager » des deux liens publics (suivi + compte-rendu).
 import InterventionLiensPublicsPanel from '../../features/installations/InterventionLiensPublicsPanel'
 import { SignatureClientPanel } from '../../features/installations/SignatureClientPanel'
+import { ecritureOuverte } from '../../features/installations/ecritures'
 import OfflineSyncIndicator from '../../features/installations/offline/OfflineSyncIndicator'
-import { formatDate, formatDateTime } from '../../lib/format'
+import { dateHeureMaroc, formatDate } from '../../lib/format'
 import { errorMessageFrom, toastWithUndo } from '../../lib/toast'
 import { useConfirmDialog } from '../../ui/confirm'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
@@ -90,16 +91,23 @@ const typeLabel = (k) => TYPE_LABELS[k] ?? k ?? '—'
 // ACHT1529 — valider est un geste du bureau : l'écran ne l'offre que si le serveur sert
 // `peut_valider` vrai. Sans lui, « Validée » n'est pas proposée et une intervention déjà
 // validée se lit sans se changer. La date et l'annulation ne se changent pas sur cet écran.
-const peutValider = (it) => it?.peut_valider === true
-const statutFige = (it) => it?.statut === 'validee' && !peutValider(it)
+const peutValider = (it) => it?.peut_valider === true && ecritureOuverte(it, 'valider')
+// Le statut se lit sans se changer aussi quand le serveur refusera l'écriture à ce compte.
+const statutFige = (it) => !ecritureOuverte(it, 'statut') || (it?.statut === 'validee' && !peutValider(it))
 const statutsOfferts = (it) => INTERVENTION_STATUSES.filter((s) => s !== 'validee' || peutValider(it))
+
+// Une équipe rentrée ne compte pas parmi celles qui sont sur place : « 0 · 1 rentrée ».
+const compteColonne = (its) => {
+  const rentrees = its.filter((it) => it.rentree_au_depot).length
+  return rentrees ? `${its.length - rentrees} · ${rentrees} rentrée${rentrees > 1 ? 's' : ''}` : its.length
+}
 
 function InterventionCard({ it, users, onReassign, onChangeStatus }) {
   return (
     <StatusAccentCard accent={INTERVENTION_STATUS_COLORS[it.statut]}>
       <div className="kc-card-top">
         <span className="kc-card-ref">{it.installation_reference ?? `#${it.id}`}</span>
-        <StatusPill status={it.statut} label={interventionStatusLabel(it.statut)} dot={false} />
+        <StatusPill status={it.statut} label={interventionEtatLabel(it)} dot={false} />
       </div>
       <div className="kc-card-sub">{it.client_nom ?? '—'}</div>
       <div className="kc-chips">
@@ -179,6 +187,7 @@ function KanbanView({ items, onOpen, onChangeStatus, users, onReassign }) {
       label: INTERVENTION_STATUS_LABELS[s],
       color: INTERVENTION_STATUS_COLORS[s],
       items: byCol[s],
+      compte: compteColonne(byCol[s]),
     }))
   }, [items])
 
@@ -249,7 +258,7 @@ function ListView({ items, onOpen }) {
           <td data-label="Date prévue" className="m-hide">{formatDate(it.date_prevue)}</td>
           <td data-label="Équipe" className="m-hide">{(it.equipe_noms ?? []).join(', ') || '—'}</td>
           <td data-label="Statut">
-            <StatusPill status={it.statut} label={interventionStatusLabel(it.statut)} dot={false} />
+            <StatusPill status={it.statut} label={interventionEtatLabel(it)} dot={false} />
           </td>
         </tr>
       ))}
@@ -264,6 +273,34 @@ function confirmerStatutFinal(confirm, it, statut) {
   const label = interventionStatusLabel(statut)
   return confirm({ title: `Passer ${nom} à « ${label} » ?`, confirmLabel: 'Confirmer', cancelLabel: 'Annuler',
     description: `${nom} passera à « ${label} » : le ticket SAV lié sera résolu.`, destructive: false })
+}
+
+// Le champ et son bouton vont ensemble : le parent ne les pose pas si le serveur refusera la note.
+// Le brouillon vit dans la fiche : changer d'onglet démonte ce champ sans perdre la note.
+function AjoutNote({ interventionId, note, setNote, onAjoutee }) {
+  const [busy, setBusy] = useState(false)
+  const addNote = async () => {
+    const body = note.trim()
+    if (!body) return
+    setBusy(true)
+    try {
+      await installationsApi.noterIntervention(interventionId, body)
+      setNote('')
+      await onAjoutee()
+      toast.success('Note ajoutée.')
+    } catch {
+      toast.error('Note non enregistrée — réessayez.')
+    } finally { setBusy(false) }
+  }
+  return (
+    <>
+      <Textarea value={note} onChange={(e) => setNote(e.target.value)}
+                placeholder="Ajouter une note…" rows={2} />
+      <Button size="sm" onClick={addNote} disabled={busy || !note.trim()}>
+        Ajouter la note
+      </Button>
+    </>
+  )
 }
 
 function DetailSheet({ intervention, users, onClose, onChanged }) {
@@ -326,20 +363,6 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
       onChanged?.()
     } catch (err) {
       toast.error(errorMessageFrom(err, 'Impossible de réassigner.'))
-    } finally { setBusy(false) }
-  }
-
-  const addNote = async () => {
-    const body = note.trim()
-    if (!body) return
-    setBusy(true)
-    try {
-      await installationsApi.noterIntervention(intervention.id, body)
-      setNote('')
-      await reloadHist()
-      toast.success('Note ajoutée.')
-    } catch {
-      toast.error('Note non enregistrée — réessayez.')
     } finally { setBusy(false) }
   }
 
@@ -457,12 +480,13 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
           <div className="flex flex-col gap-1">
             <span className="text-muted-foreground">Statut</span>
             {statutFige(intervention) ? (
-              <StatusPill status={intervention.statut} label={interventionStatusLabel(intervention.statut)}
+              <StatusPill status={intervention.statut} label={interventionEtatLabel(intervention)}
                           dot={false} className="self-start" />
             ) : (
               <Select value={intervention.statut} onValueChange={setStatut} disabled={busy}>
                 <SelectTrigger aria-label="Statut">
-                  <SelectValue />
+                  {intervention.rentree_au_depot
+                    ? <SelectValue>{interventionEtatLabel(intervention)}</SelectValue> : <SelectValue />}
                 </SelectTrigger>
                 <SelectContent>
                   {statutsOfferts(intervention).map((s) => (
@@ -470,6 +494,9 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
                   ))}
                 </SelectContent>
               </Select>
+            )}
+            {intervention.rentree_au_depot && (
+              <span className="text-xs text-muted-foreground">Équipe rentrée au dépôt : la journée est finie, l'intervention reste ouverte.</span>
             )}
             {statutBlockReason?.length > 0 && (
               <ul className="flex flex-col gap-0.5 text-xs text-destructive" role="alert">
@@ -501,7 +528,7 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
                   {hist.map((e) => (
                     <li key={e.id} className="rounded border border-border p-2">
                       <div className="text-xs text-muted-foreground">
-                        {e.user_nom ?? '—'} · {formatDateTime(e.created_at)}
+                        {e.user_nom ?? '—'} · {dateHeureMaroc(e.created_at)}
                       </div>
                       <div>
                         {e.kind === 'modification'
@@ -512,11 +539,9 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
                   ))}
                 </ul>
               )}
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)}
-                      placeholder="Ajouter une note…" rows={2} />
-            <Button size="sm" onClick={addNote} disabled={busy || !note.trim()}>
-              Ajouter la note
-            </Button>
+            {ecritureOuverte(intervention, 'noter') && (
+              <AjoutNote interventionId={intervention.id} note={note} setNote={setNote} onAjoutee={reloadHist} />
+            )}
           </div>
         </div>
           </TabsContent>

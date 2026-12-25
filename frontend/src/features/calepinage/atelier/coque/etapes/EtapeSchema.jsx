@@ -11,7 +11,7 @@ import { phraseRaccordement } from '../../../electrique/resumeRaccordement'
 import { lienManque } from '../../../production/lienManque'
 import { MotifsSchema, PlancheSchema, SchemaEnBlocs } from '../../../SchemaUnifilairePanel'
 import {
-  lignesCartouche, lignesLegende, motifDuRefusDxf, nomFichierSchema, phraseCoteReseau, planDepuisDocument, planSchemaEnBlocs,
+  avecTensionsFroides, lignesCartouche, lignesLegende, motifDuRefusDxf, nomFichierSchema, phraseCoteReseau, planDepuisDocument, planSchemaEnBlocs,
 } from '../../../SchemaUnifilairePanel.helpers'
 import { PARAM_ONGLET } from '../../onglets'
 import { premierOngletEtape } from '../../parcoursGuide'
@@ -165,6 +165,8 @@ export default function EtapeSchema({ calepinageId: id }) {
     { select: (r) => r?.data ?? null, errorMessage: 'Schéma unifilaire indisponible.' })
   const { data: detail } = useResource((p) => calepinageApi.calepinages.get(p), id, { select: (r) => r?.data ?? null })
   const { data: resultat } = useResource((p) => calepinageApi.calepinages.resultat(p), id, { select: (r) => r?.data ?? null })
+  // ACAL1831 — les tensions par chaîne du calepinage enregistré (lecture : rien n'est écrit) ; échec : pas de tension, sans toast.
+  const { data: evaluation } = useResource((p) => calepinageApi.calepinages.evaluerElectrique(p, {}, { suppressErrorToast: true }), id, { select: (r) => r?.data ?? null })
 
   const [detaille, setDetaille] = useState(false)
   const balisage = renderTrustedSvg(schema?.svg)
@@ -173,7 +175,9 @@ export default function EtapeSchema({ calepinageId: id }) {
   // LOT 6 — le document structuré `schema_electrique` (chaînes, batterie, côté réseau) quand le serveur le
   // sert ; sinon (serveur plus ancien) le plan composé des deux réponses, comme avant.
   const doc = schema?.schema_electrique ?? null
-  const plan = planDepuisDocument(doc, schema?.edition?.libelles) ?? (balisage ? planSchemaEnBlocs(schema, resultat) : null)
+  const planDoc = planDepuisDocument(doc, schema?.edition?.libelles)
+  const plan = avecTensionsFroides(planDoc ?? (balisage ? planSchemaEnBlocs(schema, resultat) : null),
+    evaluation?.chaines, planDoc ? 'chaine_affichee' : 'chaine')
   const motifCoteReseau = doc?.cote_reseau?.etat === 'a_calculer' ? doc.cote_reseau.motif : null
   const enBlocs = Boolean(plan) && !detaille
   const legende = enBlocs ? plan.legende : (balisage ? lignesLegende(schema.svg) : [])

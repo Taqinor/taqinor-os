@@ -9,7 +9,7 @@ import { isPompe, texteClassement } from '../../calc/classification.js'
 import { equipementSolaireDesLignes } from '../gardeComposition.js'
 import { controlerFacturesSaisies, controlerKwhDeclare, MESSAGE_KWH_INCOHERENT } from '../../calc/tarifs.js'
 import { CATEGORIE_NON_PRECISEE } from '../../../../pages/ventes/generator/PanneauCommercial'
-import { etatVersEcritures, etudeDeCreation, facturesHiverEte, serieMixte } from '../etatDevis'
+import { choixDeEtat, etatVersEcritures, etudeDeCreation, facturesHiverEte, serieMixte } from '../etatDevis'
 import ventesApi from '../../../../api/ventesApi'
 import { erreursTarifDeclare } from '../etudeMarcheBloc'
 import { toast } from '../../../../ui/confirm'
@@ -96,7 +96,7 @@ export function usePersistanceDevis(ctx) {
     setOverridesReg, setOverridesErreur, messageErreurOverrides, leadId, setLeadId, clientId,
     setClientId, dateValidite, note, echeancierSaisie, echeancierAEnvoyer, conditions,
     conditionsServies, monthly, distributeur, realBillMode, realBillSaisi, distributeurChoisi,
-    consoStockee, nbPanneaux, scenario, modeInstallation, pompeAlim, lines, setLines, tauxTva,
+    consoStockee, nbPanneaux, sansLead, scenario, modeInstallation, pompeAlim, lines, setLines, tauxTva,
     discountPct, setDiscountPct, multiMode, nombreProprietes, profilCi, tarifSaisie, ecoCi,
     setMultiMode, setNombreProprietes,
     categorieCommerciale, commercialAnswers, prixCible, accessoiresOnly, pompeCv, pompeType,
@@ -363,16 +363,14 @@ export function usePersistanceDevis(ctx) {
   // sous les yeux du client. Le retirer du corps du devis (QJR66) sans le
   // remettre sur le canal de fusion ouvrait exactement ce trou.
   //
-  // JAMAIS `null` : ces deux clés ne valent que quand l'écran les possède
-  // réellement — et il les possède toujours (un défaut de mode, ou le choix
-  // explicite du vendeur). Le câblage vers le REGISTRE D12 (`scenario`,
-  // `recommended_option` sont des chemins surchargeables) est un chantier M5 :
-  // en attendant, l'écran reste leur écrivain, par le canal validé.
+  // MAJEUR1e — l'option recommandée ne part que CHOISIE par le vendeur ; sur
+  // « Auto », `null` : le conseil affiché n'est pas un choix, le serveur garde la
+  // main (règle unique `choixDeEtat`, qui protège aussi un devis déjà parti).
   //
   // QJ31 (mode A) — ×N VILLAS IDENTIQUES. `selectors.py` multiplie le total du
   // devis par `etude_params['nombre_proprietes']` (défaut 1) : sans écrivain,
-  // un devis ×4 rendait le total d'UNE villa. C'est le SEUL choix de ce bloc
-  // qui s'envoie à `null` — et c'est VOULU : le sélecteur multi-villa est
+  // un devis ×4 rendait le total d'UNE villa. Il s'envoie à `null`
+  // hors ×N — et c'est VOULU : le sélecteur multi-villa est
   // toujours dans un état défini, donc « pas de ×N à l'écran » signifie
   // vraiment « ce devis est mono-système », et `null` RETIRE la clé (règle Z2)
   // au lieu de laisser traîner le ×4 d'hier. Contraste avec les factures
@@ -380,11 +378,15 @@ export function usePersistanceDevis(ctx) {
   // l'absence de clé là-bas. Le mappeur `?edit=` repose le mode depuis cette
   // même clé (plus bas), sans quoi rouvrir un devis ×4 l'aurait remis à 1.
   const choixEcran = () => {
-    const choix = {}
-    if (scenario) choix.scenario = scenario
-    if (recommended) choix.recommended_option = recommended
-    const n = multiMode === 'multiplier' ? parseInt(nombreProprietes, 10) : 1
-    choix.nombre_proprietes = (Number.isFinite(n) && n > 1) ? n : null
+    const choix = choixDeEtat(
+      { scenario, recommendedChoice, multiMode, nombreProprietes }, { recommended, devisServi: editDevis })
+    // R11-20 — sans lead, la ville et les phases saisies restent avec le devis.
+    if (!leadId && (sansLead.ville || sansLead.villeVidee)) {
+      choix.site = sansLead.ville ? { ville: sansLead.ville } : null
+    }
+    if (!leadId && modeInstallation === 'residentiel' && (sansLead.phase || sansLead.phaseVidee)) {
+      choix.phases = sansLead.phase || null
+    }
     return choix
   }
 
@@ -490,7 +492,7 @@ export function usePersistanceDevis(ctx) {
       // repasse jamais en brouillon) : posé seulement à la création ci-dessous.
       // QJR658 — en-tête et lignes construits par le module pur
       // (`etatVersEcritures`), le même que l'aller-retour testé.
-      const ecritures = etatVersEcritures(etatEcran(), { recommended })
+      const ecritures = etatVersEcritures(etatEcran(), { recommended, devisServi: editDevis })
       const payload = { ...ecritures.entete }
       setErreursChamps({})
       // QX21 — lignes construites UNE fois (mêmes champs qu'avant : HT dérivé du
@@ -813,7 +815,8 @@ export function usePersistanceDevis(ctx) {
     // relit. Sans `onEnregistre` : `onDone` comme avant ; la création appelle
     // toujours `onDone` (le panneau bascule alors sur l'aperçu).
     if (embedded && enEdition && onEnregistre) {
-      setEditDevis(d => (d && jetonRef.current ? { ...d, updated_at: jetonRef.current } : d))
+      // MAJEUR1i — l'option du document chargé n'est plus celle du devis enregistré : l'aperçu la redit.
+      setEditDevis(d => (d ? { ...d, updated_at: jetonRef.current || d.updated_at, option_recommandee: null } : d))
       setVersionHistorique(n => n + 1)
       toast.success('Modifications enregistrées.')
       if (res.devisCree?.alertes?.length) {

@@ -5,7 +5,7 @@ import { annualSavingsMad, clipDcAcKwh, degradationFactor, effectiveDcAcRatio, A
 import { type CardData, type ChiffrageAtelier } from './types';
 import { type Ctx } from './context';
 import { memeTaille, phraseTailles, tailleDifferente } from './tailleConception'; // T4-X9 — LE prédicat de taille
-import { catalogueAvecModulesDuDocument, estRefus, kwcDuPan, lireModulesDisponibles, moduleIdDuPan, resoudreModuleDuPan, type ModuleDocument } from './moduleSelect'; // T4-X8-012 (une cible)
+import { estRefus, kwcDuPan, panneauDuPan, type ModuleDocument } from './moduleSelect'; // T4-X8-012 (une cible)
 
 /** ACAL2022 — ce que l'atelier ERP dit à la place d'un chiffre qu'il ne calcule plus : la production et l'économie sont celles de
  *  la conception SERVIE ; pendant le dessin (kWc posé ≠ kWc servi) il ne montre que panneaux et kWc posés. */
@@ -65,6 +65,8 @@ export const VALEURS_HORS_LIGNE = `${DERNIER_CALCUL}, hors ligne`;
 export const VALEURS_RECALCUL_EN_COURS = `${DERNIER_CALCUL}, recalcul en cours`;
 /** ACAL2029 (point 3) — réseau présent, la relecture du calcul a échoué (serveur muet) : « hors ligne » serait faux. */
 export const VALEURS_RELECTURE_IMPOSSIBLE = `${DERNIER_CALCUL}, relecture impossible`;
+/** HORSLIGNE — la relecture est partie et n'a pas répondu : les valeurs gardées ne se donnent pas encore pour à jour. */
+export const VALEURS_RELECTURE_EN_COURS = `${DERNIER_CALCUL}, relecture en cours`;
 
 /** Une grandeur SERVIE (`etat: 'servi'` + nombre), sinon `null`. */
 export const serviNb = (g: { valeur: number | null; etat: string } | null | undefined): number | null =>
@@ -155,8 +157,8 @@ export function cibleDeLAtelier(ctx: { opts?: { chiffrage?: unknown; hydrate?: {
 
 /** La puissance (Wc) du module posé sur le pan actif — le même résolveur que la pastille du panneau de pose (`layoutEditor`) ;
  *  `null` quand le module désigné est refusé. Sert à compter LA cible dans ce module. */
-export function wattDuPanActif(ctx: { opts?: { modulesDisponibles?: unknown } | null; modulesDuDocument?: Array<Record<string, unknown>>; activeArea?: () => { moduleId?: string | null } | undefined }): number | null {
-  const m = resoudreModuleDuPan(catalogueAvecModulesDuDocument(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument).catalogue, moduleIdDuPan(ctx.activeArea?.(), ctx.modulesDuDocument, ctx.documentRelu?.panelWatt));
+export function wattDuPanActif(ctx: { opts?: { modulesDisponibles?: unknown } | null; modulesDuDocument?: Array<Record<string, unknown>>; documentRelu?: { panelWatt?: unknown } | null; activeArea?: () => Parameters<typeof panneauDuPan>[1] }): number | null {
+  const m = panneauDuPan(ctx, ctx.activeArea?.());
   return estRefus(m) ? null : m.pmaxWc;
 }
 
@@ -164,9 +166,17 @@ export function wattDuPanActif(ctx: { opts?: { modulesDisponibles?: unknown } | 
 const ecartALaCible = (placed: number, cible: number): string =>
   placed === cible ? '' : ` · ${fmt(Math.abs(placed - cible))} de ${placed > cible ? 'plus' : 'moins'} que la cible`;
 
+/** ACAL2164 — accord au singulier : « 1 panneau », « 4 panneaux ». */
+export const motPanneaux = (n: number): string => (n === 1 ? 'panneau' : 'panneaux');
+/** ACAL2164 — l'accord de « posé(s) » dans les notes de la pose. */
+export const motPoses = (n: number): string => (n > 1 ? 'posés' : 'posé');
+
+/** ACAL2164 — « 1 posé », « 4 posés » : accord au singulier à la source. */
+const comptePoses = (n: number): string => `${fmt(n)} ${n === 1 ? 'posé' : 'posés'}`;
+
 /** P102-07 — la cible est celle du DOSSIER : à plusieurs pans, c'est leur total qui lui fait face, et le nombre du pan ouvert est dit à côté. */
 export const posesDuDossier = (surCePan: number, autres: number): string =>
-  autres > 0 ? `${fmt(surCePan + autres)} posés en tout (${fmt(surCePan)} sur ce pan)` : `${fmt(surCePan)} posés`;
+  autres > 0 ? `${comptePoses(surCePan + autres)} en tout (${fmt(surCePan)} sur ce pan)` : comptePoses(surCePan);
 
 /** « seuls N tiennent » dit un manque : faux quand ce que le toit tient atteint LA cible servie — la phrase dit alors seulement
  *  que le toit n'en tient pas davantage (le nombre à poser demandé en voulait plus). Sans cible servie : la phrase d'avant. */
@@ -177,11 +187,11 @@ export const phraseTiennent = (placed: number, cible: CibleAtelier | null): stri
  *  T4-X8-012 (une cible) — avec une cible SERVIE (`cible`), M est LA cible suivie de sa source (mots de la carte) et de l'écart :
  *  « 16 posés / 7 cible (Factures du lead) · 9 de plus que la cible ». Sans cible servie : M = le nombre à poser, comme avant. */
 export function texteSurDevis(placed: number, besoin: number, erp: boolean, devisLie: boolean, duDevis: number | null | undefined, qui = '', cible: CibleAtelier | null = null, saisi = false, autres = 0): string {
-  if (!erp) return `${fmt(placed)} posés / ${fmt(besoin)} au devis`;
+  if (!erp) return `${comptePoses(placed)} / ${fmt(besoin)} au devis`;
   // ACAL1665 — « le plus de panneaux » (le plafond 400) n'est pas une cible : dit en mots, jamais « / 400 cible ».
   // Besoin 2 (lot 69) — un nombre TAPÉ (ou réglé par + / −) qui n'est pas la cible servie : la note suit le champ et dit son origine, puis rappelle la cible.
-  if (cible && saisi && besoin !== cible.panneaux && !estLePlus(besoin)) { const b = `${fmt(placed)} posés / ${fmt(besoin)} saisis à la main · cible ${fmt(cible.panneaux)} (${cible.origine})`; return devisLie && typeof duDevis === 'number' && duDevis > 0 ? `${b} · ${fmt(duDevis)} au devis${qui}` : b; }
-  const base = cible ? `${posesDuDossier(placed, autres)} / ${fmt(cible.panneaux)} cible (${cible.origine})${ecartALaCible(placed + autres, cible.panneaux)}` : estLePlus(besoin) ? `${fmt(placed)} posés — le plus possible` : `${fmt(placed)} posés / ${fmt(besoin)} à poser`; // repli : le « Panneaux à poser » du pan, pas LA cible servie
+  if (cible && saisi && besoin !== cible.panneaux && !estLePlus(besoin)) { const b = `${comptePoses(placed)} / ${fmt(besoin)} ${besoin === 1 ? 'saisi' : 'saisis'} à la main · cible ${fmt(cible.panneaux)} (${cible.origine})`; return devisLie && typeof duDevis === 'number' && duDevis > 0 ? `${b} · ${fmt(duDevis)} au devis${qui}` : b; }
+  const base = cible ? `${posesDuDossier(placed, autres)} / ${fmt(cible.panneaux)} cible (${cible.origine})${ecartALaCible(placed + autres, cible.panneaux)}` : estLePlus(besoin) ? `${comptePoses(placed)} — le plus possible` : `${comptePoses(placed)} / ${fmt(besoin)} à poser`; // repli : le « Panneaux à poser » du pan, pas LA cible servie
   return devisLie && typeof duDevis === 'number' && duDevis > 0 ? `${base} · ${fmt(duDevis)} au devis${qui}` : base;
 }
 
@@ -456,6 +466,15 @@ export function consommationServie(chiffrage: ChiffrageAtelier | null | undefine
 export function economieServie(chiffrage: ChiffrageAtelier | null | undefined, kwc?: number | null): number | null {
   const eco = serviNb(chiffrage?.economie_annee1_mad);
   return eco != null && memeTaille(serviNb(chiffrage?.kwc), kwc) ? eco : null;
+}
+
+/** MAJEUR1 — la phrase « batterie non livrable : raison » de la conception servie, à SA taille seulement ; sinon ''. */
+export function phraseBatterieNonLivrable(
+  opts: { phraseNonLivrable?: (c: ChiffrageAtelier | null) => string | null } | null | undefined,
+  chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null | undefined,
+): string {
+  if (!chiffrage?.livrabilite || !memeTaille(serviNb(chiffrage.kwc), kwc)) return '';
+  return opts?.phraseNonLivrable?.(chiffrage) ?? '';
 }
 
 /** ACAL2022 — le texte de l'économie de la carte et du Total : site public (`chiffrage` absent) ⇒ l'estimation du

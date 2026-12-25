@@ -1367,17 +1367,19 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce).not.toHaveTextContent('Calcul en cours')
   })
 
-  it('légende : des panneaux tous à 98–100 % d’accès gardent la rampe entière bleu → or (jamais une barre unie)', () => {
+  // ACAL2088 — les bornes viennent de la plage publiée par le script (celle qui teinte les panneaux), jamais recalculées ici.
+  it.each([
+    ['0.97', '1', 'accès solaire 97 %plein soleil 100 %', true],
+    ['0.93', '0.93', 'tous les panneaux : accès solaire 93 %', false],
+  ])('ACAL2088 — légende chiffrée, plage %s → %s', (accesMin, accesMax, texte, rampeEntiere) => {
     choisirPaletteAcces('atelier')
     monterConstructeur({ carte: true })
-    const acces = [0.98, 0.99, 1]
-    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: acces.map(() => ({})), solarAccess: { values: acces } } }] }) }
-    rendre({ builderApi })
+    Object.assign(document.getElementById('rp9-heatmap-toggle').dataset, { accesMin, accesMax })
+    // La pose enregistrée sert d'autres valeurs : la plage publiée (celle qui teinte) l'emporte.
+    rendre({ builderApi: { serializeLayout: () => ({ zones: [{ geometry: { panels: [{}, {}], solarAccess: { values: [0.2, 0.4] } } }] }) } })
     const bloc = within(noeudCarte).getByTestId('cal-carte-soleil')
-    const fond = bloc.querySelector('.cal-pan-degrade').style.background
-    expect(fond).toContain('rgb(31, 59, 115) 0%')
-    expect(fond).toContain('rgb(245, 158, 11) 100%')
-    expect(bloc).toHaveTextContent('OmbragéPlein soleil')
+    expect(bloc).toHaveTextContent(texte)
+    expect(bloc.querySelector('.cal-pan-degrade').style.background.includes('rgb(31, 59, 115) 0%')).toBe(rampeEntiere)
   })
 
   it('ACAL1501 — puce : la production servie avant simulation se dit « estimation, hors ombres proches », celle d’une simulation complète « simulation »', async () => {

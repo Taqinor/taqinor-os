@@ -8,7 +8,7 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import { proposerRamadan, datesRamadanASaisir } from '../../lib/hijriDate'
-import { SectionTitle, Field } from './peComponents'
+import { SectionTitle, Field, ChampMontant } from './peComponents'
 import EquipesCommercialesSection from './EquipesCommercialesSection'
 import MessageTemplatesCrmSection from './MessageTemplatesCrmSection'
 import parametresApi from '../../api/parametresApi'
@@ -184,11 +184,11 @@ export default function LeadsSection({
                     onCheckedChange={v => setForm(f => ({ ...f, referral_enabled: v }))} />
             Activer le programme de parrainage
           </label>
-          <Field label="Récompense de parrainage par défaut (DH)" htmlFor="pe-referral-reward">
+          <ChampMontant administrateur label="Récompense de parrainage par défaut (DH)" htmlFor="pe-referral-reward">
             <Input id="pe-referral-reward" type="number" step="any"
                    name="referral_reward" value={form.referral_reward}
                    onChange={set} />
-          </Field>
+          </ChampMontant>
           {/* WR12/FG28 — délai SLA de première prise de contact (heures). */}
           <p className="mb-1 mt-3.5 text-[12.5px] text-muted-foreground">
             Délai maximum avant la première prise de contact sur un nouveau

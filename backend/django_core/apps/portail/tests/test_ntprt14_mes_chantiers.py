@@ -254,6 +254,35 @@ class MesChantiersJalonsTests(TestCase):
             set(res.data['jalons'][0].keys()),
             set(CONTRAT_DETAIL['exemple']['jalons'][0].keys()))
 
+    def test_date_du_clic_jamais_dite_saisie_du_meme_jour_gardee(self):
+        from django.utils import timezone
+
+        from apps.installations.models import InstallationActivity, JalonProjet
+        jour = timezone.localdate()
+        chantier = make_installation(self.company, self.client_a)
+        Installation.objects.filter(pk=chantier.pk).update(date_materiel_commande=jour)
+        JalonProjet.objects.create(
+            company=self.company, installation=chantier, phase='appro',
+            libelle='Matériel commandé', atteint=True, date_reelle=jour)
+        upsert_jalon_chantier(self.company, chantier.id, 'appro',
+                              'Matériel commandé', atteint=True, date_jalon=jour)
+
+        def journal(champ, valeur):
+            return InstallationActivity.objects.create(
+                company=self.company, installation=chantier, field=champ,
+                kind=InstallationActivity.Kind.MODIFICATION, new_value=valeur)
+
+        clic = str(Installation.Statut.MATERIEL_COMMANDE.label)
+        url = f'/api/django/portail/mes-chantiers/{chantier.id}/'
+        journal('statut', clic)
+        (ligne,) = self.api.get(url).data['jalons']
+        self.assertIsNone(ligne['date_jalon'])
+        InstallationActivity.objects.filter(installation=chantier).delete()
+        journal('date_materiel_commande', jour.isoformat())
+        journal('statut', clic)
+        (ligne,) = self.api.get(url).data['jalons']
+        self.assertEqual(str(ligne['date_jalon']), jour.isoformat())
+
 
 class MesChantiersPhotosTests(TestCase):
     def setUp(self):
