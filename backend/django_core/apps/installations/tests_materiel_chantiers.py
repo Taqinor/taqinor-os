@@ -188,6 +188,32 @@ class MaterielChantiersTests(TestCase):
         pose = self._get()['deja_sur_chantier'][0]
         self.assertEqual((pose['jour'], pose['jours_total']), (2, 3))
 
+    def test_jour_n_sur_m_a_23h30_le_meme_que_ma_journee(self):
+        """23 h 30 au Maroc, fuseau actif du serveur déjà au lendemain : Matériel
+        et « Ma journée » lisent le jour de Casablanca et disent « 2 sur 4 »."""
+        from datetime import datetime, timezone as tz
+
+        from django.utils import timezone
+
+        from apps.installations.models import Intervention
+        inst = Installation.objects.create(
+            company=self.company, reference='CH-M-2330', statut=Installation.Statut.EN_COURS,
+            date_pose_prevue=date(2026, 12, 21), duree_pose_jours=4, bom=self._bom())
+        for n in range(4):
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=date(2026, 12, 21 + n), technicien=self.admin)
+        instant = datetime(2026, 12, 22, 23, 30, tzinfo=tz.utc)
+        with mock.patch('core.dates.timezone.now', return_value=instant), \
+                timezone.override('Asia/Tokyo'):
+            materiel = self._get()
+            journee = self.api.get('/api/django/installations/interventions/ma-tournee/').data
+        pose = materiel['deja_sur_chantier'][0]
+        self.assertEqual((materiel['date'], pose['jour'], pose['jours_total']),
+                         ('2026-12-22', 2, 4))
+        self.assertEqual((journee['date'], journee['stops'][0]['jour_chantier']),
+                         ('2026-12-22', {'n': 2, 'total': 4}))
+
     def test_en_pose_sans_pose_ce_jour_dit_la_date_de_pose(self):
         """NEUF-5 (Kasbah) — ROUGE sur 78e4f5c : chantier en pose, poses à J-6
         (faite) et J+2, aucune aujourd'hui ⇒ « jour à dater ». S3 (tour 4) : la date

@@ -39,6 +39,20 @@ test('00:30 UTC (01:30 à Casablanca) : même jour UTC et local', () => {
   assert.equal(todayLocalIso(new Date('2026-10-08T00:30:00Z')), '2026-10-08')
 })
 
+test('sans argument à 23:30, base de fuseaux du poste en retard (UTC+1) : le jour du serveur', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-21T23:30:00Z') })
+  const Vrai = Intl.DateTimeFormat
+  Intl.DateTimeFormat = function DateTimeFormat(langue, options) {
+    const timeZone = options?.timeZone === 'Africa/Casablanca' ? 'Etc/GMT-1' : options?.timeZone
+    return new Vrai(langue, { ...options, timeZone })
+  }
+  try {
+    assert.equal(todayLocalIso(), '2026-12-21')
+    // Une date de calendrier posée à minuit sur ce poste reste ce jour-là.
+    assert.equal(todayLocalIso(new Date('2026-12-20T23:00:00Z')), '2026-12-21')
+  } finally { Intl.DateTimeFormat = Vrai }
+})
+
 test('sans argument : une date AAAA-MM-JJ', () => {
   assert.match(todayLocalIso(), /^\d{4}-\d{2}-\d{2}$/)
 })

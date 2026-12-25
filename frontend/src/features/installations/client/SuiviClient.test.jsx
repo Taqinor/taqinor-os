@@ -170,7 +170,7 @@ describe('SuiviClient — ACHT1519, une date passée n’est jamais annoncée au
   const carte = () => screen.getByRole('region', { name: 'Votre prochaine étape' })
   const le = (jour, suite) => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    try { vi.setSystemTime(new Date(2026, 11, jour, 10, 30)); suite() } finally { vi.useRealTimers() }
+    try { vi.setSystemTime(Date.UTC(2026, 11, jour, 10, 30)); suite() } finally { vi.useRealTimers() }
   }
 
   it('à venir : « est prévue », avec l’équipe et l’heure', () => {
@@ -231,7 +231,7 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
   const documents = () => screen.getByRole('region', { name: /documents/ })
   const le24 = (suite) => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    try { vi.setSystemTime(new Date(2026, 11, 24, 10, 30)); suite() } finally { vi.useRealTimers() }
+    try { vi.setSystemTime(Date.UTC(2026, 11, 24, 10, 30)); suite() } finally { vi.useRealTimers() }
   }
   // statut changé le 24 : c'est la date que portent alors l'étape et la nouvelle
   const nouvelle = (texte, date) => ({ type: 'etape', date, texte, photo_url: null })
@@ -391,7 +391,7 @@ describe('SuiviClient — relecture 3', () => {
     confirmation_client: null }
   const a = (h, m, suite) => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    try { vi.setSystemTime(new Date(2026, 11, 23, h, m)); suite() } finally { vi.useRealTimers() }
+    try { vi.setSystemTime(Date.UTC(2026, 11, 23, h, m)); suite() } finally { vi.useRealTimers() }
   }
 
   it('PC3-05 — le titre dit la même étape que « Vous êtes ici » ; la pose à venir passe en ligne', () => {
@@ -723,10 +723,26 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     } })
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
-      vi.setSystemTime(new Date(2026, 11, 22, 10, 0))
+      vi.setSystemTime(Date.UTC(2026, 11, 22, 10, 0))
       rendre()
       expect(await screen.findByText('Arrivée prévue mercredi 23 décembre, entre 9 h et 10 h.')).toBeInTheDocument()
     } finally { vi.useRealTimers() }
+  })
+
+  it('à 23 h 30 au Maroc, un téléphone réglé ailleurs dit encore la visite du jour', async () => {
+    api.getInterventionPublique.mockResolvedValue({ data: {
+      statut: 'planifiee', eta_minutes: null, distance_km: null, date_prevue: '2026-12-21',
+      fenetre_debut: '22:00:00', fenetre_fin: '23:45:00',
+      suivi_client: { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null } },
+    } })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.stubEnv('TZ', 'Etc/GMT-1')
+    try {
+      vi.setSystemTime(Date.UTC(2026, 11, 21, 23, 30))
+      expect(new Date().getDate()).toBe(22) // ce poste se croit demain
+      rendre()
+      expect(await screen.findByText(/Arrivée prévue/)).toBeInTheDocument()
+    } finally { vi.unstubAllEnvs(); vi.useRealTimers() }
   })
 
   it('ACHT1406 écart 5 — une arrivée prévue un jour passé n’est jamais dite ; le jour même, elle l’est', async () => {
@@ -738,12 +754,12 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     api.getInterventionPublique.mockResolvedValue(reponse)
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
-      vi.setSystemTime(new Date(2026, 11, 22, 10, 0))
+      vi.setSystemTime(Date.UTC(2026, 11, 22, 10, 0))
       rendre()
       await screen.findByRole('heading', { level: 1 })
       expect(screen.queryByText(/Arrivée prévue/)).toBeNull()
       cleanup()
-      vi.setSystemTime(new Date(2026, 11, 21, 7, 0))
+      vi.setSystemTime(Date.UTC(2026, 11, 21, 7, 0))
       rendre()
       expect(await screen.findByText('Arrivée prévue lundi 21 décembre, entre 9 h et 10 h.')).toBeInTheDocument()
     } finally { vi.useRealTimers() }
@@ -799,7 +815,7 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
   it('PC4-04 — une visite déjà commencée ou finie n’est plus « prévue »', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
-      vi.setSystemTime(new Date(2026, 11, 23, 10, 0))
+      vi.setSystemTime(Date.UTC(2026, 11, 23, 10, 0))
       const etapes = EXEMPLE.etapes.map((e, i) => ({ ...e, etat: i < 4 ? 'fait' : i === 4 ? 'en_cours' : 'a_venir' }))
       const suivi_client = { ...EXEMPLE, etape_courante: 5, etapes, pose: { ...EXEMPLE.pose, date_debut: '2026-12-10', a_venir: false } }
       for (const [statut, dit] of [['prete', true], ['terminee', false]]) {

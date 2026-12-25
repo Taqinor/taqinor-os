@@ -2465,10 +2465,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         ordonnées géographiquement (plus proche voisin depuis le dépôt /
         position actuelle). Chaque arrêt inclut un lien « Itinéraire » Google Maps.
         Param optionnel : date (YYYY-MM-DD, défaut=aujourd'hui)."""
-        from django.utils.timezone import localdate
+        from core.dates import aujourd_hui_local
         company = request.user.company
         jour = str(date_ou_400(request.query_params.get('date'), 'date')
-                   or localdate())
+                   or aujourd_hui_local())
         from ..selectors_portee import interventions_de_la_personne
         qs = (interventions_de_la_personne(  # ACHT51 — hors annulées
             Intervention.objects.actives().filter(company=company, date_prevue=jour),

@@ -20,7 +20,6 @@ passe par :func:`deplacer_pose_par_l_agenda`. Règles :
   partent après le commit (``on_commit`` des notifieurs existants).
 """
 import copy
-import datetime
 
 from django.db import transaction
 
@@ -326,7 +325,7 @@ def planifier_pose(inst, user, *, date_pose, date_fin=None, technicien_id=None,
     (``technicien_assign``) — sinon personne, l'installateur entre dans
     l'équipe (comme à l'écran)."""
     from .models import Installation
-    aujourdhui = aujourdhui or datetime.date.today()
+    aujourdhui = aujourdhui or aujourd_hui_local()
     with transaction.atomic():
         inst = Installation.objects.select_for_update().get(pk=inst.pk)
         _verifier_chantier(inst, date_pose, date_fin, aujourdhui, user)

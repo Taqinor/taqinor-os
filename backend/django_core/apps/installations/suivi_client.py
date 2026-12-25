@@ -22,7 +22,6 @@ lui, jamais d'une date seulement prévue. Étape : celle du STATUT du chantier
 Rejeu N3 — une arrivée enregistrée (``arrivee_site_le``) ne fait plus sauter
 l'étape : elle sert seulement ``pose.equipe_sur_place`` (arrivée AUJOURD'HUI
 sur une intervention de pose non annulée, pas encore rentrée au dépôt)."""
-from django.utils import timezone
 
 from core.dates import aujourd_hui_local
 
@@ -135,13 +134,13 @@ def _equipe_sur_place(installation):
     """Vrai si une intervention de pose non annulée du chantier a son arrivée
     sur site enregistrée AUJOURD'HUI (jour local) et pas de retour au dépôt
     depuis : l'équipe est chez le client en ce moment."""
-    jour = timezone.localdate()
+    jour = aujourd_hui_local()
     for arrivee, retour in (Intervention.objects
                             .filter(installation=installation, company_id=installation.company_id,
                                     type_intervention=Intervention.Type.POSE, annulee=False,
                                     arrivee_site_le__isnull=False)
                             .values_list('arrivee_site_le', 'retour_depot_le')):
-        if timezone.localtime(arrivee).date() == jour and (retour is None or retour < arrivee):
+        if aujourd_hui_local(arrivee) == jour and (retour is None or retour < arrivee):
             return True
     return False
 

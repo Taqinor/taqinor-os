@@ -24,12 +24,15 @@ export function heureMaroc(instant) {
 
 /**
  * Date du jour `AAAA-MM-JJ` a Casablanca.
+ * Sans argument, le jour est celui du serveur meme sur un telephone dont la base de fuseaux est en retard
+ * (`fuseauMaroc`) : entre 23 h et minuit il se croirait demain. Une date de calendrier donnee en argument
+ * (minuit au poste) garde le fuseau nomme, sinon elle reculerait d'un jour sur ce meme telephone.
  * @param {Date} [maintenant] instant de reference (defaut : maintenant) - injectable en test.
  */
-export function todayLocalIso(maintenant = new Date(), timeZone = FUSEAU_MAROC) {
+export function todayLocalIso(maintenant, timeZone = maintenant ? FUSEAU_MAROC : fuseauMaroc(Date.now())) {
   const parties = new Intl.DateTimeFormat('en-CA', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(maintenant)
+  }).formatToParts(maintenant ?? new Date())
   const get = (type) => parties.find((p) => p.type === type).value
   return `${get('year')}-${get('month')}-${get('day')}`
 }
