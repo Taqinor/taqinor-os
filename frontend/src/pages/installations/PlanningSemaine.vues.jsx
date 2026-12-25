@@ -37,14 +37,15 @@ export function BandeMeteo({ bande, jours, onPosition }) {
   const dire = (g) => {
     if (g.etat === 'risque') {
       const villes = [...new Set(g.risques.map((r) => r.ville).filter(Boolean))]
-      return (
+      return (<>
         <span className="pl-meteo__risque" title={g.risques.map((r) => r.texte).filter(Boolean).join(' ')}>
           <Nuage />{[causesDe(g.risques).join(' et '), villes.length === 1 ? villes[0] : `${g.risques.length} ${pluriel(g.risques.length, 'site')}`].filter(Boolean).join(' · ')}
         </span>
-      )
+        {g.risques.some((r) => r.source === 'ville') && <span>météo de la ville</span>}
+      </>)
     }
     if (g.etat === 'attente') return g.fin > g.debut ? 'Prévision pas encore disponible' : <><span aria-hidden="true">Pas encore disponible</span><span className="sr-only">Prévision pas encore disponible</span></>
-    if (g.etat === 'calme') return 'Aucun risque annoncé'
+    if (g.etat === 'calme') return g.parVille ? 'Aucun risque annoncé (météo de la ville)' : 'Aucun risque annoncé'
     if (g.etat === 'vide') return bande.length === 1 ? 'Aucune pose à venir ces jours-là : pas de prévision à lire' : null
     // PLA6-M1b — la position se saisit d'ici (`onPosition`) ; qui ne peut pas l'écrire lit
     // qui s'en charge. Sur un seul jour, la case est étroite.
