@@ -577,4 +577,27 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     await choisir(LEAD_N.id, stable)
     expect(designations().join('|')).not.toMatch(/Panneau Canadien/)
   }, 90000)
+
+  const echanger = async (clic, avant, option) => {
+    const ligne = [...document.querySelectorAll('[data-line-key]')]
+      .find((r) => [...r.querySelectorAll('input')].some((i) => avant.test(i.value)))
+    await clic(ligne.querySelector('[role="combobox"]') || [...ligne.querySelectorAll('button')].find((b) => /Produit/.test(b.textContent)))
+    await clic([...document.querySelectorAll('[role="option"]')].find((o) => option.test(o.textContent)))
+  }
+
+  it('A composé, panneau et onduleur ÉCHANGÉS, puis lead B : aucune quantité de A ne passe sur B', async () => {
+    const { clic, solder, compose, stable, vue } = await ouvrir(LEAD_E, [LEAD_N])
+    composeFidele(compose)
+    await solder(rend(6, 7))
+    await clic(auto())
+    await solder(rend(6, 7))
+    await echanger(clic, /^Panneau/, /Panneau Canadien Solar 715W/)
+    await echanger(clic, /^Onduleur réseau/, /Onduleur réseau 5kW/)
+    await choisir(LEAD_N.id, stable)
+    await solder(rend(3, 3))
+    expect(await creer(clic, vue)).toBeUndefined()
+    await clic(auto())
+    await solder(rend(3, 3))
+    expect(panneauxEnvoyes(await creer(clic, vue))).toEqual([3])
+  }, 90000)
 })

@@ -151,6 +151,8 @@ export function useLignesEcran(ctx) {
             quantiteManuelle: false,
             // QJR570 — un produit choisi à la main n'est plus une ligne composée.
             compose: false,
+            // …mais une ligne du gabarit ÉCHANGÉE reste du gabarit : elle repart au changement de lead.
+            echange: !!(l.compose || l.echange),
             // QJR523 — le rôle stocké était celui de l'ANCIEN produit : le
             // serveur le re-déduit du nouveau.
             role_devis: '',
