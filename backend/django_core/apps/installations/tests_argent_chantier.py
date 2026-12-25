@@ -673,6 +673,36 @@ class ReceptionChantierTests(TestCase):
                 r = _auth(user).post(f'{routes}{reserve.id}/lever/', {}, format='json')
                 self.assertEqual(r.status_code, 200 if attendu else 403, getattr(r, 'data', None))
 
+    def test_ajouter_et_lever_faux_pour_l_equipier_qui_lit_sans_ecrire(self):
+        """L'équipier lit la réception par son équipe ; les deux routes lui
+        répondent 404 (portée d'écriture) : les deux droits servis sont faux.
+        Échoue si seule la garde (403) est jugée. Le responsable du chantier,
+        même rôle, garde les deux."""
+        import datetime
+        from .models import Equipe, Installation
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Réception')
+        self._pose(date_prevue=datetime.date.today(), equipe_ref=equipe)
+        reserve = self._reserve()
+        routes = f'{BASE}{self.inst.id}/reserves/'
+        corps = {'description': 'Goulotte à refixer', 'origine': 'reception'}
+        for nom in ('Technicien', 'Technicien responsable'):
+            with self.subTest(role=nom):
+                user = self._user(nom)
+                equipe.membres.add(user)
+                lu = self._reception(user)
+                self.assertIs(lu['peut_ajouter_reserve'], False)
+                self.assertIs(lu['peut_lever_reserve'], False)
+                api = _auth(user)
+                self.assertEqual(api.post(routes, corps, format='json').status_code, 404)
+                self.assertEqual(api.post(
+                    f'{routes}{reserve.id}/lever/', {}, format='json').status_code, 404)
+                Installation.objects.filter(pk=self.inst.pk).update(technicien_responsable=user)
+                lu = self._reception(user)
+                self.assertIs(lu['peut_ajouter_reserve'], True)
+                self.assertIs(lu['peut_lever_reserve'], True)
+                self.assertEqual(api.post(routes, corps, format='json').status_code, 201)
+                Installation.objects.filter(pk=self.inst.pk).update(technicien_responsable=None)
+
     def test_acht1528_apres_signature_le_directeur_seul_en_passe_outre(self):
         """ROUGE sans les champs du lot srv-terrain (voir plus haut)."""
         reserve = self._reserve()

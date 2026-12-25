@@ -26,7 +26,7 @@ from core.champs_stricts import date_ou_400
 import datetime
 
 from .. import argent_chantier, fil_chantier, materiel_chantiers, planning_semaine
-from ..permissions import la_route_accepte
+from ..permissions import la_route_ouvre
 from ..prochaine_action import voit_montants_vente
 from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
@@ -128,10 +128,14 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
             retrait_disponible() and self.peut_modifier_le_chantier(installation)
             and (passe_outre.est_directeur(request.user)
                  or not pv_reception_signe(installation)))
-        # P410-04 / P411-02 — les gardes mêmes des routes d'écriture : l'écran
-        # n'offre « Lever » et « Ajouter » qu'à qui le serveur les acceptera.
+        # P410-04 / P411-02 — les gardes ET la portée des routes d'écriture (plus
+        # étroite que la lecture : un équipier lit la fiche sans pouvoir l'écrire) :
+        # l'écran n'offre « Lever » et « Ajouter » qu'à qui le serveur les acceptera.
+        lues = {}
         return Response({
             **reception_du_chantier(installation),
             'peut_retirer_reserve': bool(peut_retirer),
-            'peut_lever_reserve': la_route_accepte(self, 'lever_reserve', request.user),
-            'peut_ajouter_reserve': la_route_accepte(self, 'reserves', request.user)})
+            'peut_lever_reserve': la_route_ouvre(
+                self, 'lever_reserve', request.user, installation, lues=lues),
+            'peut_ajouter_reserve': la_route_ouvre(
+                self, 'reserves', request.user, installation, lues=lues)})
