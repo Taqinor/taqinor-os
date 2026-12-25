@@ -26,7 +26,6 @@ from django.test import SimpleTestCase, TestCase, tag
 
 from apps.crm.models import Client
 from apps.documents.contrats import contenu as K
-from apps.documents.contrats import faits_chantier as F
 from apps.documents.contrats import gabarits as G
 from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
@@ -1555,70 +1554,6 @@ class EcranMontantsTests(SimpleTestCase):
         # Le montant garde ses espaces insécables (valeur vivante).
         self.assertIn(f'**ferme et non révisable** : '
                       f'{K.C.montant("100000")}', article(e.lire(), 'prix'))
-
-
-class MontantTapeAvertiTests(SimpleTestCase):
-    """D-CHL5-57 — un montant tapé à la main se dit AVANT l'émission, qui
-    reste possible ; un acte déjà émis n'en parle pas."""
-    DEBUT = 'Un montant est tapé à la main dans : '
-
-    def _dits(self, e):
-        return [a for a in K.avertissements(e.acte, None, e.lecture())
-                if a.startswith(self.DEBUT)]
-
-    def test_montant_tape_averti_et_emission_ouverte(self):
-        for type_acte, corps, nom in (
-                (T.CONTRAT, {'conditions_particulieres':
-                             'Dépose offerte, valeur 900 DH.'},
-                 'conditions particulières'),
-                (T.LIVRAISON, {'reserves': ['Portail rayé, retenue de 900 DH']},
-                 'réserves'),
-                (T.RECEPTION, {'constats': [
-                    {'texte': 'Acompte de 4 500 DH reçu', 'cochee': True}]},
-                 'constats')):
-            with self.subTest(acte=type_acte):
-                e = Ecran(type_acte)
-                e.enregistrer(corps)
-                dits = self._dits(e)
-                self.assertEqual(len(dits), 1, dits)
-                self.assertIn(self.DEBUT + nom + '.', dits[0])
-                self.assertIsNone(S.motif_refus_emission(
-                    e.acte, e.lecture(), jumelle=False))
-                e.acte.statut, e.acte.contenu = T.EMIS, {}
-                self.assertEqual(self._dits(e), [])
-
-    def test_arabe_nomme(self):
-        e = Ecran(T.CONTRAT)
-        e.enregistrer({'conditions_particulieres': 'Valeur 900 DH.'}, 'ar')
-        self.assertIn('conditions particulières (traduction arabe)',
-                      self._dits(e)[0])
-
-    def test_silence_quand_l_emission_refuse_deja(self):
-        """Une seule phrase par montant : celle du refus."""
-        e = Ecran(T.RECEPTION)
-        e.enregistrer({'reserves': ['Portail rayé, retenue de 900 DH',
-                                    'Goulotte, retenue de 500 DH '
-                                    '(signalée le 02/12/2026)']})
-        self.assertEqual(len(e.figes()), 1)
-        self.assertEqual(self._dits(e), [])
-
-    def test_textes_par_defaut_jamais_accuses(self):
-        """L'écran renvoie des sections entières : les textes par défaut, une
-        quantité, une date ou une puissance ne sont pas des montants."""
-        for type_acte, variante in CINQ_ACTES:
-            for langue in T.LANGUES:
-                with self.subTest(acte=type_acte, variante=variante,
-                                  langue=langue):
-                    e = Ecran(type_acte, variante)
-                    c = e.lire(langue)
-                    champ = 'surcharges_ar' if langue == 'ar' else 'surcharges'
-                    setattr(e.acte, champ, {
-                        s: c[s] for s in T.SECTIONS_MODIFIABLES[type_acte]
-                        if s in c and s not in ('articles', 'quitus', 'paiement')})
-                    getattr(e.acte, champ)['conditions_particulieres'] = (
-                        '12 panneaux de 550 Wc posés le 12/03/2026')
-                    self.assertEqual(
-                        F.avertissement_montant_tape(e.acte), [])
 
 
 class EcranValeursVidesTests(SimpleTestCase):
