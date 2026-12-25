@@ -51,7 +51,7 @@ def _trop_tot(acte, droits):
     """Tour 5, F-9 — le PV de réception ne s'émet qu'à partir de l'étape
     « Installé » (ACHT1428, règle des chantiers, celle que la route applique) :
     pas de bouton « Émettre » avant. Seul le Directeur le garde : la route lui
-    demande alors son passe-outre motivé, jamais une impasse."""
+    demande alors de confirmer son passe-outre, jamais une impasse."""
     if acte.type != T.RECEPTION or droits.get('passe_outre'):
         return False
     from apps.installations.regles_etape import raison_pv_reception_avant_installe

@@ -529,7 +529,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             super().perform_update(serializer)
             inst = serializer.instance
             # Le directeur peut tout (03/12/2026) — champs gelés d'un chantier
-            # clôturé modifiés sur passe-outre motivé (le sérialiseur l'a
+            # clôturé modifiés sur passe-outre (le sérialiseur l'a
             # accordé) : UNE ligne au journal, dans cette transaction, écrite
             # plus bas (seule, ou avec la réouverture du même PATCH).
             gel_franchi = getattr(serializer, 'passe_outre_gel_cloture', None)

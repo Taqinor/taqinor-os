@@ -72,7 +72,7 @@ def _libelle(statut):
     return str(dict(Statut.choices).get(statut, statut))
 
 
-def etapes_du_saut(etat_avant, nouveau_statut):
+def etapes_du_saut(etat_avant, nouveau_statut, ordre=None):
     """Les statuts canoniques qu'un saut EN AVANT de plus d'un rang traverse,
     cible comprise, dans l'ordre de l'entonnoir de la société (le même que
     ``services.raison_machine_etats``). Liste vide quand il n'y a pas de
@@ -82,7 +82,8 @@ def etapes_du_saut(etat_avant, nouveau_statut):
         return []
     depart = Installation.canonical_statut(etat_avant.statut)
     cible = Installation.canonical_statut(nouveau_statut)
-    ordre = services._ordre_statuts_effectif(etat_avant.company)
+    if ordre is None:
+        ordre = services._ordre_statuts_effectif(etat_avant.company)
     if depart not in ordre or cible not in ordre:
         ordre = list(Installation.STATUT_ORDER)
     if depart not in ordre or cible not in ordre:
@@ -98,7 +99,7 @@ EFFET_RECUL = (
     "chantier.")
 
 
-def etapes_du_recul(etat_avant, nouveau_statut):
+def etapes_du_recul(etat_avant, nouveau_statut, ordre=None):
     """Les statuts qu'un RECUL de plus d'un rang traverse, cible comprise,
     dans l'ordre du recul. Liste vide sinon (mêmes exclusions que le saut ;
     un Clôturé se rouvre par son propre verrou, jamais ici)."""
@@ -107,7 +108,8 @@ def etapes_du_recul(etat_avant, nouveau_statut):
         return []
     depart = Installation.canonical_statut(etat_avant.statut)
     cible = Installation.canonical_statut(nouveau_statut)
-    ordre = services._ordre_statuts_effectif(etat_avant.company)
+    if ordre is None:
+        ordre = services._ordre_statuts_effectif(etat_avant.company)
     if depart not in ordre or cible not in ordre:
         ordre = list(Installation.STATUT_ORDER)
     if (depart not in ordre or cible not in ordre
@@ -117,13 +119,14 @@ def etapes_du_recul(etat_avant, nouveau_statut):
     return ordre[j:i][::-1] if i - j > 1 else []
 
 
-def trajet(etat_avant, nouveau_statut):
+def trajet(etat_avant, nouveau_statut, ordre=None):
     """``(etapes, recul)`` d'un changement de plus d'un rang, en avant ou en
-    arrière ; ``([], False)`` pour un pas adjacent ou un cas fermé."""
-    etapes = etapes_du_saut(etat_avant, nouveau_statut)
+    arrière ; ``([], False)`` pour un pas adjacent ou un cas fermé.
+    ``ordre`` : l'entonnoir de la société déjà lu par l'appelant."""
+    etapes = etapes_du_saut(etat_avant, nouveau_statut, ordre)
     if etapes:
         return etapes, False
-    etapes = etapes_du_recul(etat_avant, nouveau_statut)
+    etapes = etapes_du_recul(etat_avant, nouveau_statut, ordre)
     return etapes, bool(etapes)
 
 
@@ -305,7 +308,7 @@ def avancer_par_etape(installation, statut_cible, request, **options):
 
     from . import services
     # Rejeu des droits (P42-04) — plusieurs rangs, en avant comme en arrière :
-    # même refus marqué pour le Directeur, même passe-outre motivé.
+    # même refus marqué pour le Directeur, même passe-outre.
     etapes, recul = trajet(installation, statut_cible)
     sans_bon_saut = not recul and saut_sans_bon(installation, etapes)
     motif = motif_ou_refus(etapes, recul, sans_bon_saut, request)

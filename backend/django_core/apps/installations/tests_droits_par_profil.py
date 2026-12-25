@@ -224,7 +224,9 @@ class RoutesSoeursParProfilTests(TestCase):
         self.assertTrue(InstallationActivity.objects.filter(
             installation=self.inst, body__startswith='Intervention supprimée').exists())
 
-    def test_t4_intervention_signee_supprimee_par_le_directeur_motive(self):
+    def test_t4_intervention_signee_supprimee_par_le_directeur_motif_facultatif(self):
+        """Décision du 25/12/2026 : le motif du passe-outre est tracé s'il est
+        écrit, jamais exigé."""
         iv = Intervention.objects.create(
             company=self.company, installation=self.inst,
             type_intervention='controle', created_by=self.resp,
@@ -237,14 +239,27 @@ class RoutesSoeursParProfilTests(TestCase):
         r = dir_api.delete(url)
         self.assertEqual(r.status_code, 409, r.data)
         self.assertEqual(r.data['passe_outre'], 'directeur')
-        r = dir_api.delete(url, **ENTETE)
-        self.assertEqual(r.status_code, 409, r.data)
-        self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
         self.assertTrue(Intervention.objects.filter(pk=iv.pk).exists())
-        r = dir_api.delete(url, {'motif_passe_outre': 'Doublon de saisie'},
-                           format='json', **ENTETE)
-        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
-        self.assertFalse(Intervention.objects.filter(pk=iv.pk).exists())
+        seconde = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='controle', created_by=self.resp,
+            signature_client='data:image/png;base64,AAAA')
+        AuditLog = django_apps.get_model('audit', 'AuditLog')
+        for cible, corps, fin in (
+                (iv, None, f'n° {iv.pk})'),
+                (seconde, {'motif_passe_outre': 'Doublon de saisie'},
+                 f'n° {seconde.pk}) — motif : Doublon de saisie')):
+            with self.subTest(motif=bool(corps)):
+                pk = cible.pk
+                r = dir_api.delete(f'{BASE}/interventions/{pk}/', corps,
+                                   format='json', **ENTETE)
+                self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+                self.assertFalse(Intervention.objects.filter(pk=pk).exists())
+                ligne = AuditLog.objects.get(
+                    object_id=str(self.inst.pk),
+                    detail__startswith='Passe-outre du directeur',
+                    detail__contains=f'n° {pk})')
+                self.assertTrue(ligne.detail.endswith(fin), ligne.detail)
 
     def test_4_recurrence_technicien_absent_pose_creee_sans_lui(self):
         self._absent(self.tech)
@@ -290,11 +305,18 @@ class RoutesSoeursParProfilTests(TestCase):
         self.assertEqual(r.status_code, 409, r.data)
         self.assertEqual(r.data['passe_outre'], 'directeur')
         self.assertIn('un pas à la fois', str(r.data['statut'][0]))
-        r = _api(self.directeur).post(url, {}, format='json', **ENTETE)
-        self.assertEqual(r.status_code, 409, r.data)
-        self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.statut, 'planifie')
+        r = _api(self.directeur).post(url, {}, format='json', **ENTETE)
+        # Motif facultatif (25/12/2026) : l'en-tête seul fait passer.
+        self.assertEqual(r.status_code, 200, r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut, 'receptionne')
+        ligne = django_apps.get_model('audit', 'AuditLog').objects.get(
+            object_id=str(self.inst.pk),
+            detail__startswith='Passe-outre du directeur')
+        self.assertIn('de « Planifié » à « Réceptionné »', ligne.detail)
+        self.assertNotIn('motif :', ligne.detail)
 
     # ── 7. Chaque refus de rôle porte le code ───────────────────────────────
 

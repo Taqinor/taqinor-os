@@ -110,8 +110,8 @@ MESSAGE_SUPPRESSION_AU_DIRECTEUR = (
 def garder_suppression(interv, message, request):
     """Critique tour 4 — une intervention signée ou validée ne se supprime
     pas (409, phrase de l'équipe inchangée) ; le Directeur passe outre avec
-    l'en-tête ET un motif (``motif_passe_outre``, corps), inscrits au journal
-    du chantier. Sans ``message`` : rien."""
+    l'en-tête, inscrit au journal du chantier avec son motif s'il en écrit un
+    (``motif_passe_outre``, corps, facultatif). Sans ``message`` : rien."""
     from core import passe_outre
     from ..regles_etape import motif_du_saut
     # Règle du 03/12, au SERVEUR (l'écran seul la tenait) : supprimer une
