@@ -702,7 +702,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   function renderConfig(o: RenderConfigOpts) {
     // CALX115 — la pose suit le seuil d'accès solaire SAISI ; sans seuil, `placed` vaut
     // exactement `placedFor(o.grid)` et `occupied` est absent (rendu d'aujourd'hui).
-    const { placed, grille, ecartes } = poseSousSeuil(o.grid); ctx.configAffichee = o; // R105-12
+    const { placed, grille, ecartes } = poseSousSeuil(o.grid); ctx.configAffichee = o; if (modeErp()) rejugerChiffrage(ctx, etatEco(ctx), false); // R105-12 ; le chiffrage servi est rejugé pour CETTE pose avant sa carte
     const kwc = o.grid.count > 0 ? (o.grid.kwc * placed) / o.grid.count : 0;
     // W1 : production à l'aspect réel (le rendement/panneau baisse honnêtement
     // quand l'array suit un toit tourné).
@@ -740,7 +740,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     syncNeedControl(o.grid.count, o.family === 'eastwest' ? 'Est-Ouest' : 'plein sud', motifPanActif(o.pack, o.grid, placed, o.setbackM != null ? retraitApplique(setbacksForMargin(o.setbackM > 0 ? 'keep' : 'remove'), o.setbackM) : null), ecartes, o.pack); // ACAL549 : le retrait UNIFORME réellement passé au pavage par l'appelant (matrix.ts) ; absent → pas de retrait cité ; lot 64 : les retraits SAISIS passés au pavage de la ligne (paveLigneMatrice) ; ACAL1526, ACAL1618
     syncTiltControl(o.tiltDeg, o.isReco);
     if (o.isReco) paintMaxLine();
-    highlightRow(o.rowId);
+    highlightRow(o.rowId); syncProductionWindow();
   }
 
   /** Reflète l'inclinaison RÉELLEMENT dessinée dans le curseur + son libellé.

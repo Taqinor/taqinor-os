@@ -248,10 +248,29 @@ export function productionServie(chiffrage: ChiffrageAtelier | null | undefined,
   return prod != null && memeTaille(serviNb(chiffrage?.kwc), kwc) ? prod : null;
 }
 
-/** Lot 64 (ACAL547) — la pose d'un gagnant vivant : famille, inclinaison, axe d'azimut (le nombre est déjà dans le kWc).
- *  P08-1 — une pose « alignée » dont l'azimut est 180 est la pose plein sud. */
-export const signatureDePose = (w: { family: string; tiltDeg: number; orientation?: string; azimuthDeg?: number } | null | undefined): string | null =>
-  (w ? `${w.family}|${Math.round(w.tiltDeg)}|${w.orientation === 'aligned' && !(Math.abs((w.azimuthDeg ?? 0) - 180) <= 0.5) ? 'aligned' : 'south'}` : null);
+/** La ligne de « Comparer les poses » choisie (toujours identifiée par son `rowId`), sinon `null` : aucune ligne choisie. */
+const ligneChoisie = (ctx: Pick<Ctx, 'configAffichee'>) => (ctx.configAffichee?.rowId != null ? ctx.configAffichee : null);
+
+/** LA pose à l'écran d'un toit plat, quand une ligne de « Comparer les poses » est choisie : son plan et les chiffres peints
+ *  sur sa carte (calculés pour elle). `null` sinon : le gagnant de l'optimiseur est la pose dessinée. Carte, Total, fenêtre de
+ *  production et document la lisent TOUS ici, jamais le gagnant à côté d'un autre dessin. */
+export function ligneALecran(ctx: Pick<Ctx, 'roofType' | 'configAffichee' | 'carteAffichee'>) {
+  const l = ctx.roofType === 'pitched' ? null : ligneChoisie(ctx), c = ctx.carteAffichee;
+  return l && c ? { family: l.family, tiltDeg: l.tiltDeg, azimuthDeg: l.azimuthDeg, placedCount: c.count, kwc: c.kwc, annualKwh: c.annualKwh, savingsLow: c.savingsLow, savingsHigh: c.savingsHigh } : null;
+}
+
+/** Le PLAN dessiné d'un toit plat (lisible avant que la carte soit repeinte) : la ligne choisie, sinon le gagnant. */
+export function planALecran(ctx: Pick<Ctx, 'configAffichee' | 'liveResult'>): { family: string; tiltDeg: number; azimuthDeg: number } | null {
+  const l = ligneChoisie(ctx), w = ctx.liveResult?.winner;
+  if (l) return l;
+  if (!w) return null;
+  return { family: w.family, tiltDeg: w.tiltDeg, azimuthDeg: w.family === 'eastwest' ? w.azimuthDeg ?? 90 : w.orientation === 'aligned' ? w.azimuthDeg ?? 180 : 180 };
+}
+
+/** Lot 64 (ACAL547) — la pose à l'écran : famille, inclinaison, azimut (le nombre est déjà dans le kWc) ; deux poses qui ne
+ *  diffèrent que par l'azimut ne partagent pas un chiffre. */
+export const signatureDePose = (p: { family: string; tiltDeg: number; azimuthDeg: number } | null | undefined): string | null =>
+  (p ? `${p.family}|${Math.round(p.tiltDeg)}|${Math.round(p.azimuthDeg)}` : null);
 
 const POSE_NON_SIMULEE = 'pose_non_simulee';
 /** P08-1 — le verdict posé sur le bloc jugé par `chiffrageDeLaPose` ; absent quand la production est celle de la pose. */
@@ -267,7 +286,7 @@ export type JugeDeLaPose = (q: { chiffrage: ChiffrageAtelier; plans: PlanDePose[
 
 /** P08-1 — les plans POSÉS du dossier, zone par zone : la zone active à l'écran, les autres telles qu'elles ont été gardées
  *  (document relu, sinon dernier rendu). Un pan existant (déjà construit) n'est pas la pose à estimer. */
-export function plansPoses(ctx: Pick<Ctx, 'areas' | 'activeAreaId' | 'closed' | 'roofType' | 'pitchDeg' | 'facingAzimuthDeg' | 'liveResult'>): PlanDePose[] {
+export function plansPoses(ctx: Pick<Ctx, 'areas' | 'activeAreaId' | 'closed' | 'roofType' | 'pitchDeg' | 'facingAzimuthDeg' | 'liveResult' | 'configAffichee'>): PlanDePose[] {
   const plans: PlanDePose[] = [];
   const poser = (famille: string, inclinaisonDeg: number, azimutDeg: number) => {
     if (famille !== 'eastwest') plans.push({ azimutDeg, inclinaisonDeg });
@@ -275,10 +294,13 @@ export function plansPoses(ctx: Pick<Ctx, 'areas' | 'activeAreaId' | 'closed' | 
   };
   for (const a of ctx.areas) {
     if (a.id === ctx.activeAreaId) {
-      const w = ctx.liveResult?.winner;
       if (!ctx.closed) continue;
+      const p = planALecran(ctx);
       if (ctx.roofType === 'pitched') poser('south', ctx.pitchDeg, ctx.facingAzimuthDeg);
-      else if (w && w.placedCount > 0) poser(w.family, w.tiltDeg, w.orientation === 'aligned' ? w.azimuthDeg ?? 180 : 180);
+      else if (p && (ligneChoisie(ctx) || (ctx.liveResult?.winner.placedCount ?? 0) > 0)) {
+        if (p.family !== 'eastwest') poser(p.family, p.tiltDeg, p.azimuthDeg);
+        else for (const a of [p.azimuthDeg, (p.azimuthDeg + 180) % 360]) plans.push({ azimutDeg: a, inclinaisonDeg: p.tiltDeg, estOuest: true });
+      }
       continue;
     }
     if (a.existant) continue;
@@ -312,10 +334,10 @@ export function chiffrageDeLaPose(e: { brut?: ChiffrageAtelier | null; pose?: st
 }
 
 /** P08-1 — le bloc servi relu pour LA pose à l'écran (toutes les zones), jugée par la fonction de la page hôte ; le Total
- *  (zones.ts) le relit dans `ctx.opts`. */
+ *  (zones.ts) le relit dans `ctx.opts`. `e` : l'état des économies que l'optimiseur tient pour ce `ctx`. */
 export function rejugerChiffrage(ctx: Parameters<typeof plansPoses>[0] & Pick<Ctx, 'opts'>, e: Parameters<typeof chiffrageDeLaPose>[0] & { chiffrage?: ChiffrageAtelier | null }, adopter: boolean): void {
   const juger = ctx.opts?.jugerLaPose;
-  e.chiffrage = chiffrageDeLaPose(e, ctx.roofType === 'pitched' ? null : signatureDePose(ctx.liveResult?.winner), adopter, juger && ((c) => juger({ chiffrage: c, plans: plansPoses(ctx) })));
+  e.chiffrage = chiffrageDeLaPose(e, ctx.roofType === 'pitched' ? null : signatureDePose(planALecran(ctx)), adopter, juger && ((c) => juger({ chiffrage: c, plans: plansPoses(ctx) })));
   if (ctx.opts) ctx.opts.chiffrage = e.chiffrage;
 }
 

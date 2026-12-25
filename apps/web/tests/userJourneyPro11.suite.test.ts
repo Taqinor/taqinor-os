@@ -1566,3 +1566,151 @@ describe('suite pro-11 — N3 : la bulle de refus de hauteur ne survit pas à la
     expect(bulle.textContent).toBe('Toit créé.');
   });
 });
+
+// « Comparer les poses » : la carte, le Total, la fenêtre de production et le document lisent la pose DESSINÉE.
+describe('suite pro-11 — la ligne choisie de « Comparer les poses » est la pose à l’écran, partout', () => {
+  beforeEach(() => {
+    carteAtelier = true; banc.plan = true; banc.racine = true; vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } });
+  });
+  afterEach(() => { carteAtelier = false; banc.plan = false; banc.racine = false; vi.useRealTimers(); vi.unstubAllGlobals(); vi.resetModules(); });
+  type Plan = Array<{ inclinaison_deg: number; azimut_deg: number }>;
+  type Bloc = ReturnType<typeof bloc>;
+  type ApiErp = Api & { majChiffrage: (b: Bloc) => void };
+  const net = (s: string) => s.replace(/[\u202f\u00a0]/g, ' ');
+  const bloc = (kwc: number, plan: Plan | null, source = 'standard_ville') => ({
+    kwc: { valeur: kwc, etat: 'servi' }, production_annuelle_kwh: { valeur: 8919, etat: 'servi', source },
+    economie_annee1_mad: { valeur: 12599, etat: 'servi', option: 'sans_batterie' }, ...(plan ? { plan_conception: plan.length === 1 ? plan[0] : plan } : {}),
+  });
+  const PS: Plan = [{ inclinaison_deg: 20, azimut_deg: 180 }];
+  /** Les lignes du comparatif : « famille|inclinaison|azimut|orientation|retrait », panneaux et kWh/an lus dans la ligne. */
+  const lignes = () => Array.from(document.querySelectorAll<HTMLElement>('#rp9-compare tr[data-id]')).map((tr) => {
+    const [fam, incl, az] = tr.dataset.id!.split('|');
+    const nb = (i: number) => Number(tr.children[i].textContent!.replace(/[^\d]/g, ''));
+    return { id: tr.dataset.id!, fam, incl: Number(incl), az: Number(az), n: nb(1), kwh: nb(3) };
+  });
+  const ligne = (ok: (l: ReturnType<typeof lignes>[number]) => boolean) => { const l = lignes().find(ok); expect(l, 'la ligne cherchée est au comparatif').toBeTruthy(); return l!; };
+  const cliquer = (id: string) => document.querySelector<HTMLElement>(`#rp9-compare tr[data-id="${id}"]`)!.click();
+  const vu = (bloc: 'reco' | 'areas-total') => ({
+    n: parseInt(txt(`rp9-${bloc}-panels`), 10), kwc: kwcOf(`rp9-${bloc}-kwc`), prod: net(txt(`rp9-${bloc}-prod`)), eco: net(txt(`rp9-${bloc}-savings`)),
+  });
+  type DocPose = Doc & { result: { panels: number; kwc: number; annualKwh: number }; zones: Array<{ geometry: { count: number; kwc: number; tiltDeg: number; azimuthDeg: number; family: string } }> };
+  const doc = (api: () => ApiErp) => { const d = api().serializeLayout() as unknown as DocPose; return { ...d.result, geo: d.zones[0].geometry }; };
+  async function monter(cote: [number, number], besoin: string, b: Bloc, extra: Record<string, unknown> = {}) {
+    const { productionHorsPose } = await import('../../../frontend/src/features/calepinage/productionDeLaPose' as string) as { productionHorsPose: unknown };
+    const api = await bootSuite(undefined, { rendementPvgis: null, jugerLaPose: productionHorsPose, chiffrage: b, ...extra }) as () => ApiErp;
+    setBill('1500');
+    const [lx, ly] = cote, c = Math.cos((33.59 * Math.PI) / 180);
+    vi.useFakeTimers();
+    for (const [x, y] of [[0, 0], [lx, 0], [lx, ly], [0, ly]]) {
+      fakeMaps[0].fire('click', { lngLat: { lng: -7.62 + x / (111320 * c), lat: 33.59 + y / 111320 }, point: { x: 0, y: 0 } });
+      vi.advanceTimersByTime(241);
+    }
+    vi.useRealTimers(); document.getElementById('rp9-finish')!.click();
+    const champ = document.getElementById('rp9-need-input') as HTMLInputElement;
+    champ.value = besoin; for (const e of ['input', 'change']) champ.dispatchEvent(new Event(e, { bubbles: true }));
+    await flush(); return api;
+  }
+  /** Le chiffrage servi pour LA pose dessinée : on clique sa ligne puis l'hôte pousse le bloc calculé pour elle. */
+  const servir = (api: () => ApiErp, l: ReturnType<typeof lignes>[number], source?: string) => {
+    cliquer(l.id);
+    api().majChiffrage(bloc(Math.round(l.n * 72) / 100, l.fam === 'eastwest' ? [{ inclinaison_deg: l.incl, azimut_deg: 90 }, { inclinaison_deg: l.incl, azimut_deg: 270 }] : [{ inclinaison_deg: l.incl, azimut_deg: l.az }], source));
+  };
+  const attendreNonChiffre = (v: ReturnType<typeof vu>, quoi: string) => {
+    expect(v.prod, `${quoi} : la production d'une autre pose n'est pas reprise`).not.toContain('8 919');
+    expect(v.eco, `${quoi} : l'économie d'une autre pose n'est pas reprise`).not.toContain('12 599');
+  };
+  const attendreServi = (quoi: string) => {
+    for (const v of [vu('reco'), vu('areas-total')]) { expect(v.prod, quoi).toContain('8 919 kWh/an'); expect(v.eco, quoi).toContain('12 599 MAD'); }
+  };
+
+  it('D-A — une ligne d’un AUTRE plan de même nombre : carte et Total ne gardent ni 8 919 kWh/an ni 12 599 MAD', async () => {
+    const api = await monter([16, 16], '8', bloc(5.76, PS));
+    const g = doc(api).geo;
+    servir(api, ligne((l) => l.fam === g.family && l.incl === g.tiltDeg && l.az === Math.round(g.azimuthDeg) && l.n === 8));
+    attendreServi('la pose servie');
+    const eo = ligne((l) => l.fam === 'eastwest' && l.incl === 10 && l.n === 8);
+    cliquer(eo.id);
+    attendreNonChiffre(vu('reco'), 'carte'); attendreNonChiffre(vu('areas-total'), 'Total');
+    expect(vu('areas-total')).toEqual(vu('reco'));
+    const d = doc(api);
+    expect([d.panels, Math.round(d.kwc * 100) / 100, d.geo.family, d.geo.tiltDeg]).toEqual([8, 5.76, 'eastwest', 10]);
+    // 7 347 = le chiffre de la CARTE de cette pose (tente Est-Ouest écrêtée), celui que la puce « Est-Ouest » enregistre aussi.
+    expect(Math.round(d.annualKwh), 'le document porte la production de la ligne dessinée').toBe(7347);
+  }, 120000);
+
+  it('C1 — Est-Ouest enregistrée et chiffrée, clic sur SA ligne : ses chiffres restent', async () => {
+    const api = await monter([16, 16], '8', bloc(5.76, PS));
+    document.querySelector<HTMLElement>('[data-family="eastwest"]')!.click(); await flush();
+    const g = doc(api).geo;
+    api().majChiffrage(bloc(5.76, [{ inclinaison_deg: g.tiltDeg, azimut_deg: 90 }, { inclinaison_deg: g.tiltDeg, azimut_deg: 270 }], 'calepinage_enregistre'));
+    attendreServi('la pose enregistrée');
+    cliquer(ligne((l) => l.fam === 'eastwest' && l.incl === g.tiltDeg && l.n === 8).id);
+    attendreServi('sa propre ligne');
+    expect(doc(api).geo).toMatchObject({ family: 'eastwest', tiltDeg: g.tiltDeg, count: 8 });
+  }, 120000);
+
+  it('C2 — une ligne à moins de panneaux : Total et document disent 9 panneaux, 6,48 kWc et LEUR production', async () => {
+    const api = await monter([9, 6], '12', bloc(5.76, PS));
+    const g = doc(api);
+    servir(api, ligne((l) => l.fam === g.geo.family && l.incl === g.geo.tiltDeg && l.az === Math.round(g.geo.azimuthDeg) && l.n === g.panels));
+    const douze = doc(api).annualKwh;
+    const neuf = ligne((l) => l.n === 9 && l.fam === g.geo.family);
+    cliquer(neuf.id);
+    for (const v of [vu('reco'), vu('areas-total')]) { expect([v.n, v.kwc]).toEqual([9, 6.48]); attendreNonChiffre(v, '9 panneaux'); }
+    const d = doc(api);
+    expect([d.panels, Math.round(d.kwc * 100) / 100, d.geo.count]).toEqual([9, 6.48, 9]);
+    expect(Math.round(d.annualKwh)).toBe(neuf.kwh);
+    expect(Math.round(d.annualKwh), 'la production de 9 panneaux n’est pas celle de 12').not.toBe(Math.round(douze));
+  }, 120000);
+
+  it('C3 — source calepinage enregistré : la ligne à 165° ne reprend pas les chiffres de la pose à 195°', async () => {
+    const api = await monter([16, 16], '8', bloc(5.76, null, 'calepinage_enregistre'));
+    const a = ligne((l) => l.fam === 'south' && l.az === 195);
+    const b = ligne((l) => l.fam === 'south' && l.az === 165 && l.incl === a.incl && l.n === a.n);
+    cliquer(a.id); api().majChiffrage(bloc(Math.round(a.n * 72) / 100, null, 'calepinage_enregistre'));
+    attendreServi('la pose à 195°');
+    cliquer(b.id);
+    attendreNonChiffre(vu('reco'), 'carte à 165°'); attendreNonChiffre(vu('areas-total'), 'Total à 165°');
+    expect(Math.round(doc(api).annualKwh)).toBe(b.kwh);
+    cliquer(a.id);
+    attendreServi('retour à 195°');
+  }, 120000);
+
+  it('C4 — « Affiner ma consommation » s’appuie sur la ligne dessinée, pas sur le gagnant', async () => {
+    const recus: Array<{ tiltDeg: number; family: string; panels: number }> = [];
+    await monter([9, 6], '12', bloc(5.76, PS), {
+      avantBoot: () => document.getElementById('rp9-prod-window')?.remove(),
+      productionAtelier: (c: { tiltDeg: number; family: string; panels: number }) => { recus.push({ tiltDeg: c.tiltDeg, family: c.family, panels: c.panels }); return { source: 'table', annualKwh: 1600, monthlyKwh: Array(12).fill(133), typicalDayByMonth: Array(12).fill(Array(24).fill(0.2)), dailyKwhByMonth: Array(12).fill(4.4) }; },
+    });
+    const eo = ligne((l) => l.fam === 'eastwest' && l.n === 12);
+    cliquer(eo.id); await flush();
+    expect(recus.at(-1)).toEqual({ tiltDeg: eo.incl, family: 'eastwest', panels: 12 });
+    const onze = ligne((l) => l.fam === 'south' && l.n === 11);
+    cliquer(onze.id); await flush();
+    expect(recus.at(-1)).toEqual({ tiltDeg: onze.incl, family: 'south', panels: 11 });
+  }, 120000);
+
+  it('R5 — cinq allers-retours : les chiffres d’origine reviennent, le panneau Zones est repeint une fois par clic', async () => {
+    const api = await monter([16, 16], '8', bloc(5.76, PS));
+    const g = doc(api).geo;
+    const o = ligne((l) => l.fam === g.family && l.incl === g.tiltDeg && l.az === Math.round(g.azimuthDeg) && l.n === 8);
+    servir(api, o);
+    cliquer(o.id); // le document prend le chiffre servi au rendu suivant, pas à la poussée de l'hôte
+    const photo = () => ({ carte: vu('reco'), total: vu('areas-total'), doc: doc(api) });
+    const origine = photo();
+    expect(origine.doc.annualKwh).toBe(8919);
+    const eo = ligne((l) => l.fam === 'eastwest' && l.incl === 10 && l.n === 8);
+    const liste = document.getElementById('rp9-areas-list')!, html = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML')!;
+    let repeints = 0;
+    Object.defineProperty(liste, 'innerHTML', { configurable: true, get() { return html.get!.call(this); }, set(v) { repeints += 1; html.set!.call(this, v); } });
+    let ailleurs: ReturnType<typeof photo> | null = null;
+    for (let i = 0; i < 5; i += 1) {
+      repeints = 0; cliquer(eo.id); expect(repeints, 'un repaint par clic').toBe(1);
+      const a = photo(); if (ailleurs) expect(a).toEqual(ailleurs); ailleurs = a;
+      expect(Math.round(a.doc.annualKwh)).toBe(7347);
+      repeints = 0; cliquer(o.id); expect(repeints).toBe(1);
+      expect(photo()).toEqual(origine);
+    }
+  }, 180000);
+});
