@@ -670,6 +670,47 @@ class AnnulationRetourStockTests(TestCase):
         self.assertEqual(self._annuler(brouillon).status_code, 200)
         self.assertEqual(self._mvts(mouvement_type_entree()), [])
 
+    def _emise_puis_brouillon(self):
+        """Émise (SORTIE 10), puis remise en brouillon : numéro légal gardé,
+        stock non touché."""
+        fac = self._emettre()
+        self.assertEqual(self._stock(), 10)
+        r = self.api.post(
+            f'/api/django/ventes/factures/{fac.id}/remettre-brouillon/', {},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        fac.refresh_from_db()
+        self.assertEqual(fac.statut, Facture.Statut.BROUILLON)
+        self.assertEqual(self._stock(), 10)
+        return fac
+
+    def test_emise_remise_en_brouillon_puis_annulee_rend_le_stock(self):
+        """APOD64 — un numéro légal prouve l'émission : la sortie est rendue
+        une seule fois, brouillon ou pas."""
+        from apps.stock.services import mouvement_type_entree
+        fac = self._emise_puis_brouillon()
+        r = self._annuler(fac)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(self._mvts(mouvement_type_entree()),
+                         [(self.devis.reference, 10)])
+        self.assertEqual(self._stock(), 20)
+        # Persistance : ré-annuler ⇒ refus, aucune seconde ENTRÉE.
+        self.assertGreaterEqual(self._annuler(fac).status_code, 400)
+        self.assertEqual(len(self._mvts(mouvement_type_entree())), 1)
+        self.assertEqual(self._stock(), 20)
+
+    def test_emise_remise_en_brouillon_puis_supprimee_rend_le_stock(self):
+        """APOD64 — même résultat par la suppression du Directeur."""
+        from apps.stock.services import mouvement_type_entree
+        fac = self._emise_puis_brouillon()
+        r = self.api.delete(
+            f'/api/django/ventes/factures/{fac.id}/',
+            HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        self.assertEqual(self._mvts(mouvement_type_entree()),
+                         [(self.devis.reference, 10)])
+        self.assertEqual(self._stock(), 20)
+
 
 class AnnulationsCroiseesTests(TransactionTestCase):
     """ACNC8 (C-ACNC-003) — deux annulations SIMULTANÉES de l'acompte et du
