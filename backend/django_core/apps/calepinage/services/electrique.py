@@ -57,7 +57,7 @@ from . import (agregation_electrique as _agregation_electrique,  # ACAL1623 (rev
                validation_batterie as _validation_batterie, validation_transformateur as _validation_transformateur,
                batterie_declaration as _batterie_declaration,  # ACAL786
                hors_reseau_declaration as _hors_reseau_declaration,  # ACAL790
-               pret_a_envoyer as _pret_a_envoyer,  # H5 — une_fois_par_lecture
+               pret_a_envoyer as _pret_a_envoyer, produits_de_page as _produits_de_page,  # H5 — une_fois_par_lecture
                simulation_auto as _simulation_auto,  # ACAL1987
                suppositions as _suppositions,  # ACAL980
                temperatures_tmy as _temperatures_tmy)  # Lot 22 — MENTION_CHAUD_SUPPOSE
@@ -1385,6 +1385,8 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
         optimiseur_specs=materiel.get('optimiseur'),
         fiches_modules=materiel.get('fiches_modules'),
         produits_sans_fiche=sans_fiche,
+        tensions_organes_dc=_produits_de_page.tensions_organes_dc(
+            getattr(calepinage, 'company', None), materiel['onduleur']),
         # ACAL650 — tolérance d'orientation SAISIE (sourcée) ou None.
         tolerance_orientation_deg=tolerance_orientation_societe(
             parametres_societe(calepinage) if reglages is None else reglages),

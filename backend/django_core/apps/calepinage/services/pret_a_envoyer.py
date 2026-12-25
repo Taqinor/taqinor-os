@@ -424,6 +424,10 @@ def _depuis_motifs(code, libelle, motifs, *, geste):
                  cible=motifs[0].get('cible') or _cible_du_code(motifs[0].get('code'), defaut))
 
 
+#: Une chaîne dépasse la tension assignée du matériel DC disponible.
+CODE_ORGANES_DC = 'CH_VOC_FROID_AU_DESSUS_ORGANES_DC'
+
+
 def _geste_et_onglet(code, libelle, defaut):
     """T4-U4-007 — ``(geste, onglet)`` d'un motif de publication : les gestes
     des contrôles de cette page, rangés par famille de code ; sinon ``defaut``
@@ -438,7 +442,7 @@ def _geste_et_onglet(code, libelle, defaut):
         return 'Revoir les sections de câble', _ONGLET_DU_CONTROLE['chutes_tension']
     if code in ('POLYSTRING', 'CH_PANS_PARTAGENT_UNE_ENTREE', 'AFFECTATION_REFUSEE'):
         return 'Revoir l’affectation des chaînes', _ONGLET_DU_CONTROLE['verdict_electrique']
-    if code == 'voc_cold_under_vmax':
+    if code in ('voc_cold_under_vmax', CODE_ORGANES_DC):
         return 'Revoir les chaînes', _ONGLET_DU_CONTROLE['verdict_electrique']
     if code == 'vmp_hot_over_mppt_min':
         return GESTE_TENSION_CHAUD, _ONGLET_DU_CONTROLE['verdict_electrique']
@@ -1315,39 +1319,24 @@ def controle_obstacle_hors_pan(calepinage):
 
 
 # ── P102-01 — deux tracés au même endroit : leurs panneaux seraient comptés deux fois.
-def _traces_au_meme_niveau(layout):
-    """``[(nom, contour [(lng, lat)])]`` des pans et des champs au sol. Une façade est verticale et une
-    ombrière peut couvrir ce qui est dessous : ni l'une ni l'autre n'est comparée."""
-    from .planche import _points_geo, _zones
-
-    surfaces = layout.get('poseSurfaces')
-    sols = [s for s in surfaces if isinstance(s, dict) and s.get('kind') == 'sol'] \
-        if isinstance(surfaces, (list, tuple)) else []
-    traces = [(_le_pan(z.get('label') or z.get('id') or '—'), z) for z in _zones(layout)]
-    traces += [('champ au sol %s' % (s.get('label') or s.get('id') or '—'), s) for s in sols]
-    return [(nom, [(lng, lat) for lat, lng in _points_geo(trace.get('vertices'), 'lnglat')])
-            for nom, trace in traces]
-
-
 def controle_pans_superposes(calepinage):
     """P102-01 — ``pans_superposes`` : un même endroit ne porte des panneaux qu'une fois. Lecture seule."""
-    from core.calepinage.recouvrement import aire_commune_m2
     from core.electrique.types import fr
+
+    from .pans_superposes import paires_superposees, traces_compares
 
     libelle = 'Pans sans superposition'
     layout = getattr(calepinage, 'roof_layout', None) or {}
-    traces = _traces_au_meme_niveau(layout)
-    paires = [(nom, autre, aire_commune_m2(contour, contour_autre))
-              for rang, (autre, contour_autre) in enumerate(traces)
-              for nom, contour in traces[rang + 1:]]
+    traces = traces_compares(layout)
+    paires = paires_superposees(traces)
     phrases = ['Le %s recouvre le %s sur %s m²' % (nom, autre, fr(max(aire, 0.1), 1))
-               for nom, autre, aire in paires if aire]
+               for nom, autre, aire in paires]
     if phrases:
-        nom, autre = next((nom, autre) for nom, autre, aire in paires if aire)
+        nom, autre, _aire = paires[0]
         return _controle('pans_superposes', libelle, 'bloquant', phrases[0],
                          cause='%s : un même endroit ne peut porter des panneaux qu’une fois' % ' ; '.join(phrases),
                          geste='Corrigez le contour du %s ou du %s' % (nom, autre), cible=CIBLE_OBSTACLES)
-    sans_contour = [nom for nom, contour in traces if len(contour) < 3]
+    sans_contour = [nom for nom, contour, _hauteur in traces if len(contour) < 3]
     if sans_contour and len(traces) > 1:
         return _controle('pans_superposes', libelle, 'info',
                          'Non vérifiable : contour absent (%s)' % ', '.join(sans_contour), cible=CIBLE_OBSTACLES)

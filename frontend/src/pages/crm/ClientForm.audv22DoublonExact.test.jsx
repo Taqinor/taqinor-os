@@ -34,6 +34,7 @@ vi.mock('../../api/tiersApi', () => ({
 import crmApi from '../../api/crmApi'
 import tiersApi from '../../api/tiersApi'
 import { mockMatchMedia } from '../../test/matchMedia'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 import { renderClientForm } from '../../test/clientFormHarness'
 
 beforeAll(() => { if (typeof window.matchMedia !== 'function') mockMatchMedia(false) })
@@ -44,7 +45,7 @@ describe('ClientForm — anti-doublon exact ICE/email (AUDV22)', () => {
     const user = userEvent.setup()
     tiersApi.verifierDoublon.mockResolvedValue({
       data: {
-        ice_matches: [],
+        ...exempleContrat('tiers', 'verifier_doublon', 'exemple_vide'),
         email_matches: [{ id: 5, nom: 'Client Existant', roles: { client: true } }],
       },
     })
@@ -64,7 +65,7 @@ describe('ClientForm — anti-doublon exact ICE/email (AUDV22)', () => {
     const user = userEvent.setup()
     tiersApi.verifierDoublon.mockResolvedValue({
       data: {
-        ice_matches: [],
+        ...exempleContrat('tiers', 'verifier_doublon', 'exemple_vide'),
         email_matches: [{ id: 5, nom: 'Client Existant', roles: { client: true } }],
       },
     })
@@ -84,7 +85,7 @@ describe('ClientForm — anti-doublon exact ICE/email (AUDV22)', () => {
   it('sans aucun doublon, le premier submit crée directement', async () => {
     const user = userEvent.setup()
     tiersApi.verifierDoublon.mockResolvedValue({
-      data: { ice_matches: [], email_matches: [] },
+      data: exempleContrat('tiers', 'verifier_doublon', 'exemple_vide'),
     })
     renderClientForm()
 

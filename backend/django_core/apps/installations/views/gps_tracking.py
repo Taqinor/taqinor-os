@@ -170,8 +170,8 @@ def _intervention_du_ping(request, points_rattrapage=None):
     if intervention is None:
         raise ValidationError({'intervention': 'Intervention inconnue.'})
     if not gps_tracking_service.membre_de_l_intervention(intervention, request.user):
-        raise PermissionDenied(
-            "Vous n'êtes ni le technicien ni un membre de l'équipe de cette intervention.")
+        raise PermissionDenied({'detail': (
+            "Vous n'êtes ni le technicien ni un membre de l'équipe de cette intervention."), 'code': 'droit_manquant'})
     if intervention.annulee or (
             intervention.statut not in GPS_TRACKING_REQUIRED_STATUTS
             and not (points_rattrapage
@@ -180,6 +180,15 @@ def _intervention_du_ping(request, points_rattrapage=None):
             "Le suivi de position ne s'applique qu'aux interventions « en route » "
             "ou « sur site ».")
     return intervention
+
+
+def _refuser_journee_terminee(request, intervention, instants):
+    """409 en clair pour toute position relevée APRÈS la fin de journée du
+    technicien (retour au dépôt) ; un tampon d'avant la fin reste accepté."""
+    fin = gps_tracking_service.journee_terminee_le(
+        request.user.company, request.user, intervention)
+    if fin is not None and any(i > fin for i in instants):
+        raise ConflitEtat(gps_tracking_service.MESSAGE_JOURNEE_TERMINEE)
 
 
 @oa.listing(p0=oa.qi('technicien'))
@@ -358,6 +367,8 @@ class PositionTechnicienViewSet(oa.JsonOnlyMixin, TenantMixin, viewsets.ReadOnly
         self._garde_consentement(company, request.user)
         point = _point_valide(request.data)
         intervention = _intervention_du_ping(request)
+        _refuser_journee_terminee(
+            request, intervention, [point['captured_at'] or timezone.now()])
         position, alert = gps_tracking_service.enregistrer_position(
             company, request.user, point['lat'], point['lng'],
             intervention=intervention, accuracy_m=point['accuracy_m'],
@@ -420,6 +431,7 @@ class PositionTechnicienViewSet(oa.JsonOnlyMixin, TenantMixin, viewsets.ReadOnly
             raise ValidationError({
                 'captured_at': 'Chaque position du lot doit porter son heure de relevé.'})
         intervention = _intervention_du_ping(request, points_rattrapage=points)
+        _refuser_journee_terminee(request, intervention, [p['captured_at'] for p in points])
         creees, alertes, doublons = gps_tracking_service.enregistrer_lot_positions(
             company, request.user, intervention, points)
         return Response({
@@ -521,7 +533,7 @@ class InterventionPresenceView(oa.JsonOnlyMixin, APIView):
 
     Même permission que le détail de l'intervention : ``ScopedPermission``
     (authentifié interne) + l'intervention doit être dans la portée de
-    visibilité de l'appelant (``selectors.interventions_visibles``) et de sa
+    visibilité de l'appelant (``selectors_portee.interventions_de_terrain``) et de sa
     société — sinon 404, jamais une fuite d'existence.
 
     Revue 26/10/2026 (F1, loi 09-08) : la portée de visibilité vaut « toute
@@ -534,17 +546,19 @@ class InterventionPresenceView(oa.JsonOnlyMixin, APIView):
 
     @oa.extend_schema(responses={200: oa.OBJ, 403: oa.OBJ, 404: oa.OBJ})
     def get(self, request, pk):
-        from ..selectors import interventions_visibles
+        from ..models import Intervention
+        from ..selectors_portee import interventions_de_terrain
         if not 1 <= int(pk) <= oa.ID_MAX:  # id hors bigint : 404, jamais un 500 ORM
             raise NotFound('Intervention introuvable.')
-        intervention = interventions_visibles(request.user).filter(pk=pk).first()
+        intervention = interventions_de_terrain(Intervention.objects.filter(
+            company=request.user.company), request.user).filter(pk=pk).first()
         if intervention is None:
             raise NotFound('Intervention introuvable.')
         superviseur = IsResponsableOrAdmin().has_permission(request, self)
         if not superviseur and not gps_tracking_service.membre_de_l_intervention(
                 intervention, request.user):
-            raise PermissionDenied(
-                "Présence réservée aux membres de l'intervention et à leur responsable.")
+            raise PermissionDenied({'detail': (
+                "Présence réservée aux membres de l'intervention et à leur responsable."), 'code': 'droit_manquant'})
         presence = gps_tracking_service.presence_intervention(intervention)
         derniere = presence['derniere_position'] if superviseur else None
         return Response({

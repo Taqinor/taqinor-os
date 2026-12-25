@@ -1,9 +1,17 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { RouterProvider } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { moduleConfigs } from './moduleRoutes'
 import { estAutoriseEntree, REPLI_ROLES } from './moduleGating'
+import { registrePermissions } from '../test/fixtures/contractSamples'
+import { mockMatchMedia } from '../test/matchMedia'
+
+// La mise en page de l'ERP (menu général, alertes) n'est pas le sujet : seul le contenu routé reste.
+vi.mock('../components/layout/Layout', () => ({ default: ({ children }) => children }))
 
 /* O165 — Découpage des routes + chargement différé.
  *
@@ -139,4 +147,51 @@ describe('ACAL866 (a) — /ventes/devis/:id monte l’écran de détail du devis
       expect(estAutoriseEntree(garde, tier, perms)).toBe(estAutoriseEntree(entreeListe, tier, perms))
     }
   })
+})
+
+/* Lot 3, tour 4 — un essai par couple (profil, page) : le VRAI routeur, sa vraie garde et la vraie
+   page montée, avec les permissions réelles du rôle. Attendu = réponse de la vue du serveur qui
+   nourrit la page (`InstallationViewSet` : list, aujourdhui, planning_semaine, materiel ; le parc
+   lit la liste). Une page ouverte a toujours l'en-tête du module et un rail pour repartir. */
+describe('Chantiers — Commercial et Admin Ventes sur les cinq pages du module', () => {
+  const PAGES = {
+    '/chantiers/aujourdhui': { titre: 'Chantiers', Commercial: false, 'Admin Ventes': true },
+    '/chantiers': { titre: 'Chantiers', Commercial: true, 'Admin Ventes': true },
+    '/planification': { titre: 'Planning', Commercial: false, 'Admin Ventes': true },
+    '/chantiers/materiel': { titre: 'Matériel', Commercial: true, 'Admin Ventes': true },
+    '/parc': { titre: 'Parc posé', Commercial: true, 'Admin Ventes': true },
+  }
+  const PALIER = { Commercial: 'normal', 'Admin Ventes': 'responsable' }
+  const permissionsDe = Object.fromEntries(registrePermissions().registres_roles.CANONICAL_SYSTEM_ROLES)
+  let router, store, setCredentials
+
+  beforeAll(async () => {
+    mockMatchMedia(false)
+    // Serveur muet : la garde et le cadre de la page ne dépendent d'aucune donnée lue.
+    const { default: api } = await import('../api/axios')
+    api.defaults.adapter = () => new Promise(() => {})
+    ;({ store } = await import('../store'))
+    ;({ setCredentials } = await import('../features/auth/store/authSlice'))
+    ;({ default: router } = await import('./index'))
+  }, 60000)
+  afterEach(cleanup)
+
+  const cas = Object.keys(PALIER).flatMap((nom) => Object.keys(PAGES).map((page) => [nom, page, PAGES[page][nom] ? 'ouverte' : '/403']))
+  it.each(cas)('%s · %s : %s', async (nom, page, attendu) => {
+    store.dispatch(setCredentials({
+      user: { id: 7, portee: null, role_nom: nom }, role: PALIER[nom], menu_tier: PALIER[nom], role_nom: nom, permissions: permissionsDe[nom],
+    }))
+    await router.navigate('/403')
+    await router.navigate(page)
+    expect(router.state.location.pathname).toBe(attendu === 'ouverte' ? page : '/403')
+    render(<Provider store={store}><RouterProvider router={router} /></Provider>)
+    if (attendu !== 'ouverte') {
+      expect(await screen.findByText(/Retour à l'accueil/)).toBeInTheDocument()
+      return
+    }
+    expect(await screen.findByTestId('ch-entete-module', {}, { timeout: 20000 })).toHaveTextContent(PAGES[page].titre)
+    const liens = within(screen.getByRole('navigation', { name: 'Vues du module' })).getAllByRole('link').map((a) => a.getAttribute('href'))
+    // Le rail offre exactement les pages ouvertes à ce profil.
+    expect(liens).toEqual(Object.keys(PAGES).filter((p) => PAGES[p][nom]))
+  }, 60000)
 })

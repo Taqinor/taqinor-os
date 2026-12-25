@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
+import recordsApi from '../../../api/recordsApi'
 import ReceptionChantier from './ReceptionChantier'
 
 /* ACHT1380 — écran « Réception avec le client ». Les réponses viennent des
@@ -16,7 +18,8 @@ vi.mock('../../../api/installationsApi', () => ({
   default: {
     getInstallation: vi.fn(), getRecette: vi.fn(), getRecettePompage: vi.fn(),
     getReservesChantier: vi.fn(), ajouterReserveChantier: vi.fn(), leverReserveChantier: vi.fn(),
-    getPackRemise: vi.fn(), genererPackRemise: vi.fn(), getChantierArgent: vi.fn(),
+    retirerReserveChantier: vi.fn(), joindrePhotoReserveChantier: vi.fn(),
+    getPackRemise: vi.fn(), genererPackRemise: vi.fn(), getChantierArgent: vi.fn(), getChantierReception: vi.fn(),
   },
 }))
 vi.mock('../../../api/documentsApi', () => ({
@@ -25,7 +28,11 @@ vi.mock('../../../api/documentsApi', () => ({
     pdfActe: vi.fn(), whatsappActe: vi.fn(),
   },
 }))
+vi.mock('../../../api/recordsApi', () => ({ default: { uploadAttachment: vi.fn() } }))
 vi.mock('../../../utils/downloadBlob', () => ({ downloadBlob: vi.fn() }))
+// File hors ligne du terminal : état piloté par le test (jamais IndexedDB).
+const file = vi.hoisted(() => ({ etat: { online: true, pending: 0, pendingPhotos: 0 } }))
+vi.mock('../offline/useFieldOutbox', () => ({ useFieldOutbox: () => file.etat }))
 
 const chantier = (extra = {}) => {
   const { data } = reponseContrat('installations', 'chantier_pret_a_poser')
@@ -48,6 +55,8 @@ function preparer({ argent = reponseContrat('installations', 'chantier_argent'),
   installationsApi.getReservesChantier.mockResolvedValue({ data: [] })
   installationsApi.getPackRemise.mockResolvedValue({ data: { pieces: [], complet: false, persiste: true } })
   documentsApi.dossierContrats.mockResolvedValue(dos)
+  // Par défaut la route de la réception ne répond pas (lecture refusée) : l'écran s'en passe.
+  installationsApi.getChantierReception.mockRejectedValue({ response: { status: 403 } })
   if (argent instanceof Error) installationsApi.getChantierArgent.mockRejectedValue(argent)
   else installationsApi.getChantierArgent.mockResolvedValue(argent)
 }
@@ -58,16 +67,46 @@ const monter = (auth = null) => {
   return render(<Provider store={store}>{ecran}</Provider>)
 }
 
+// Feuille de l'écran : la géométrie (px) ne se lit pas dans jsdom, la RÈGLE si.
+const feuille = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/71-reception.css`, 'utf8')
+const tablette = feuille.slice(feuille.indexOf('@media (min-width: 961px) and (min-height: 640px)'), feuille.indexOf('@media (max-width: 960px)'))
+const regle = (bloc, selecteur) => {
+  const debut = bloc.indexOf(`${selecteur} {`)
+  return debut === -1 ? '' : bloc.slice(debut, bloc.indexOf('}', debut))
+}
+
 describe('ACHT1380 — Réception avec le client', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => { vi.clearAllMocks(); file.etat = { online: true, pending: 0, pendingPhotos: 0 } })
 
   it('ACHT1405 · bandeau sans référence interne ; plus de lien « Tout le détail du chantier »', async () => {
     preparer()
     monter()
     await screen.findByRole('button', { name: 'Faire signer la réception' })
     expect(document.querySelector('.ch-bandeau').textContent).not.toMatch(/CHT-\d/)
-    expect(screen.getByRole('link', { name: 'Retour aux chantiers' })).toHaveAttribute('href', '/chantiers?id=101')
+    expect(screen.getByRole('link', { name: 'Retour à la fiche du chantier' })).toHaveAttribute('href', '/chantiers?id=101')
     expect(screen.queryByRole('link', { name: 'Tout le détail du chantier' })).toBeNull()
+  })
+
+  it('AU4-17 : flèche et Échap ramènent à l’écran d’origine ; un champ en saisie garde Échap ; une origine hors module est ignorée', async () => {
+    const Ou = () => { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
+    const venirDe = async (retour) => {
+      preparer()
+      const vue = render(<MemoryRouter initialEntries={[{ pathname: '/chantiers/reception', search: '?id=101', state: { retour } }]}><ReceptionChantier /><Ou /></MemoryRouter>)
+      await screen.findByRole('button', { name: 'Faire signer la réception' })
+      return vue
+    }
+    const vue = await venirDe('/chantiers/aujourdhui')
+    expect(screen.getByRole('link', { name: 'Retour à Aujourd’hui' })).toHaveAttribute('href', '/chantiers/aujourdhui')
+    const champ = document.createElement('input')
+    document.body.append(champ)
+    fireEvent.keyDown(champ, { key: 'Escape' })
+    champ.remove()
+    expect(screen.getByTestId('ou').textContent).toBe('/chantiers/reception?id=101')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.getByTestId('ou').textContent).toBe('/chantiers/aujourdhui')
+    vue.unmount()
+    await venirDe('https://ailleurs.example')
+    expect(screen.getByRole('link', { name: 'Retour à la fiche du chantier' })).toHaveAttribute('href', '/chantiers?id=101')
   })
 
   it('rejeu 5 — profil sans droit de lire les ventes : argent jamais demandé', async () => {
@@ -99,9 +138,11 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(ligne.textContent).toMatch(/43\s?400 DH/)
     // Les essais se lisent en grille, mesure et verdict EN MOTS (jamais la seule couleur).
     const grille = screen.getByRole('heading', { name: /Ce que nous avons vérifié ensemble/ }).closest('section') ?? document.body
-    expect(grille.textContent).toMatch(/Terre de l'installation/)
-    expect(grille.textContent).toMatch(/8,4 Ω mesurés/)
-    expect(grille.textContent).toMatch(/Relevé, sans verdict/)
+    // ACHT1405 « vocabulaire de technicien » — le client lit des mots de tous les jours ; la valeur et son unité restent à côté.
+    expect(grille.textContent).toMatch(/Mise à la terre de l'installation/)
+    expect(grille.textContent).toMatch(/8,4 Ω/)
+    expect(grille.textContent).toMatch(/Mesure relevée/)
+    expect(grille.textContent).not.toMatch(/mesurés|sans verdict|Courbes I-V|Polarité|isolement|Thermographie|Découplage/i)
     // Une seule source pour les réserves : jamais « avec réserves » à côté de « Aucune réserve ouverte ».
     expect(document.body.textContent).not.toMatch(/Conforme avec réserves/)
   })
@@ -128,6 +169,18 @@ describe('ACHT1380 — Réception avec le client', () => {
     await vi.waitFor(() => expect(documentsApi.emettreActe).toHaveBeenCalledWith(acte.id))
     expect(await screen.findByRole('dialog', { name: /sign/i })).toBeInTheDocument()
     expect(documentsApi.signerActe).not.toHaveBeenCalled()
+  })
+
+  // Jumeau de l'onglet Contrats — l'émission peut réussir AVEC un avertissement du serveur : il se lit à l'écran et reste.
+  it('émission du PV avec `avertissements_geste` : la phrase du serveur est affichée, jamais jetée', async () => {
+    preparer()
+    documentsApi.emettreActe.mockResolvedValue({ data: { avertissements_geste: ["Le PDF du procès-verbal n'a pas pu être rangé dans les documents du chantier."] } })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer la réception' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
+    const phrase = await screen.findByText("Le PDF du procès-verbal n'a pas pu être rangé dans les documents du chantier.")
+    expect(phrase.closest('[role="alert"]')).not.toBeNull()
+    expect(phrase.closest('.ch-reception__signature')).not.toBeNull()
   })
 
   it('réception signée : « Signée le … par … » à la place de la zone et du bouton doré', async () => {
@@ -165,6 +218,8 @@ describe('ACHT1380 — Réception avec le client', () => {
     fireEvent.click(lever())
     fireEvent.click(await screen.findByRole('button', { name: 'Lever la réserve' }))
     await vi.waitFor(() => expect(installationsApi.leverReserveChantier).toHaveBeenCalledWith(101, ajoutee.id))
+    // écart 5 — une réserve levée reste lisible derrière « N levée(s) » (rien n'est retiré).
+    fireEvent.click(await screen.findByRole('button', { name: '1 levée' }))
     expect(await screen.findByText('Levée')).toBeInTheDocument()
     expect(screen.queryByText(/Réserve notée/)).toBeNull()
   })
@@ -173,30 +228,69 @@ describe('ACHT1380 — Réception avec le client', () => {
     preparer()
     installationsApi.getRecette.mockResolvedValue(reponseContrat('installations', 'recette_ci', 'exemple_vide'))
     monter()
-    expect(await screen.findByText(/Aucune fiche de recette : aucun essai n'est encore saisi/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Saisir les essais/ })).toHaveAttribute('href', '/chantiers?id=101')
+    // Rejeu G4 — le lien ouvre la fiche et ne promet plus d'ouvrir l'onglet : la phrase dit où saisir.
+    expect(await screen.findByText(/Aucun essai n'est encore saisi pour ce chantier\. Les essais se saisissent dans la fiche du chantier, onglet Jalons\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche du chantier' })).toHaveAttribute('href', '/chantiers?id=101&onglet=jalons')
+    expect(screen.queryByRole('link', { name: /Saisir les essais/ })).toBeNull()
     expect(screen.queryByRole('list', { name: /essais/i })).toBeNull()
   })
 
-  it('documents remis : les pièces du serveur se LISENT (prêt / manquant), aucune case morte', async () => {
-    preparer()
+  it('ACHT1405 écart 6 · remis au client : garanties avec leur durée, carte « Identifiants de l\'application », pack toujours joignable', async () => {
     // Aucun exemple de contrat pour pack-remise : pièces aux libellés de
     // services.assemble_handover_pieces, forme { type, libelle, reference, present, obligatoire, detail }.
+    preparer({ inst: chantier({ garantie_installation_mois: 36 }) })
     installationsApi.getPackRemise.mockResolvedValue({ data: { reference: null, complet: false, persiste: false, pieces: [
       { type: 'as_built', libelle: 'Dossier as-built / schéma unifilaire', reference: null, present: true, obligatoire: true, detail: '' },
+      { type: 'datasheets', libelle: 'Fiches techniques des équipements', reference: null, present: false, obligatoire: false },
+      { type: 'garanties', libelle: 'Garanties matériel & production', reference: '2 produit(s) garanti(s) — dates posées à la réception', present: true, obligatoire: true, detail: null },
       { type: 'monitoring', libelle: 'Accès monitoring / application', reference: null, present: false, obligatoire: false, detail: '' },
     ] } })
-    monter()
+    const { unmount } = monter()
     const carte = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
-    expect(carte.textContent).toMatch(/1 sur 2 prêt\b/)
-    expect(carte.textContent).toMatch(/Dossier as-built \/ schéma unifilairePrêt/)
-    expect(carte.textContent).toMatch(/Manquant · facultatif/)
-    expect(carte.textContent).toMatch(/ne se coche pas ici/)
+    expect(carte.querySelector('.ch-reception__compte').textContent).toBe('4 sur 4')
+    const sansCase = (li) => li.textContent.replace(/^[✓—]/, '')
+    const visibles = [...carte.querySelectorAll('.ch-reception__vue > .ch-reception__pieces > li')].map(sansCase)
+    // Durée de pose SERVIE par le chantier (36 mois) ; panneaux et onduleur : durée non servie.
+    // Rejeu (2) puis G7 (tour 2) — UNE liste sans tiroir ; puis Y3 (tour 3) : puis RC4-6 (tour 4) : le compte suit les LIGNES obligatoires visibles (« 4 sur 4 » : trois garanties et le schéma), les facultatives sont dites à part.
+    expect(visibles).toEqual(['Garantie des panneauxà renseigner', "Garantie de l'onduleurà renseigner", 'Garantie de pose3 ans', "Schéma de l'installation", 'Fiches techniques des équipementsfacultatif'])
+    expect(carte.textContent).not.toMatch(/Manquant|Prêt\b/)
+    // Les cases se LISENT (aucune route ne garde une coche) : pas de case à cocher morte.
     expect(screen.queryByRole('checkbox')).toBeNull()
-    // lot 2 — la case est cochée pour la pièce servie présente, vide sinon (plus de « ! »).
-    const cases = [...carte.querySelectorAll('li')].map((li) => li.querySelector('[aria-hidden="true"]').textContent)
-    expect(cases).toEqual(['✓', ''])
-    expect(screen.getByRole('button', { name: 'Générer le pack de remise' })).toBeEnabled()
+    expect([...carte.querySelectorAll('.ch-reception__vue > .ch-reception__pieces .ch-reception__case')].map((c) => c.textContent)).toEqual(['✓', '✓', '✓', '✓', '—'])
+    // RC6-5 — un état lu : pastille ronde, jamais un dessin de case ni un curseur de main.
+    expect(regle(feuille, '.chantiers-v2 .ch-reception__piece .ch-reception__case')).toMatch(/border-radius: 50%/)
+    expect(regle(feuille, '.chantiers-v2 .ch-reception__piece')).toMatch(/cursor: default/)
+    expect(carte.querySelector('.ch-reception__pieces input, .ch-reception__pieces button')).toBeNull()
+    // La pièce « monitoring » absente devient la carte de la maquette, sans bouton mort.
+    expect(carte.querySelector('.ch-reception__facultatives').textContent).toBe('En plus, hors compte : 0 pièce facultative remise sur 2.')
+    const identifiants = carte.querySelector('.ch-reception__identifiants')
+    // Tour 3 (Y5) — la carte des identifiants est hors de la zone qui défile : toujours visible.
+    expect(identifiants.closest('.ch-reception__defile')).toBeNull()
+    expect(identifiants.textContent).toBe("Identifiants de l'applicationpas encore créés. La création ne se fait pas depuis cet écran.")
+    expect(screen.queryByRole('button', { name: 'Créer maintenant' })).toBeNull()
+    // Rien n'est retiré : les autres pièces et « Générer le pack de remise » restent joignables.
+    // Rejeu G1 — plus de tiroir qui pousse le bouton doré hors de la fenêtre.
+    expect(carte.querySelector('details')).toBeNull()
+    expect(screen.queryByText('Autres pièces du dossier')).toBeNull()
+    installationsApi.genererPackRemise.mockResolvedValue({ data: {} })
+    fireEvent.click(screen.getByText('Générer le pack de remise'))
+    await vi.waitFor(() => expect(installationsApi.genererPackRemise).toHaveBeenCalledWith(101))
+    unmount()
+
+    // Sans durée servie : « à renseigner », case vide (jamais un chiffre inventé) ; accès présent : une ligne cochée.
+    preparer()
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [
+      { type: 'garanties', libelle: 'Garanties matériel & production', reference: null, present: false, obligatoire: true, detail: 'Garantie non renseignée : Panneau mono 550W' },
+      { type: 'monitoring', libelle: 'Accès monitoring / application', reference: 'Compte créé', present: true, obligatoire: false },
+    ] } })
+    monter()
+    const seconde = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
+    const lignes = [...seconde.querySelectorAll('.ch-reception__piece')]
+    expect(lignes.map(sansCase)).toEqual(['Garantie des panneauxà renseigner', "Garantie de l'onduleurà renseigner", 'Garantie de poseà renseigner', "Identifiants de l'applicationCompte créé"])
+    expect(lignes.map((li) => li.dataset.present)).toEqual(['non', 'non', 'non', 'oui'])
+    expect(seconde.querySelector('.ch-reception__detail').textContent).toBe('Garantie non renseignée : Panneau mono 550W')
+    expect(seconde.querySelector('.ch-reception__identifiants')).toBeNull()
+    expect(seconde.querySelector('details')).toBeNull()
   })
 
   it("réserves : celle qu'on ajoute s'affiche (relue du serveur), et « Aucune autre réserve » n'écrit rien", async () => {
@@ -212,8 +306,8 @@ describe('ACHT1380 — Réception avec le client', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
     expect(await screen.findByText(ajoutee.description, { selector: 'strong' })).toBeInTheDocument()
     expect(screen.getByText(/Réserve notée : « Goulotte du garage à refixer »/)).toBeInTheDocument()
-    expect(document.body.textContent).toMatch(/2 réserves ouvertes sur 2 notées/)
-    expect(screen.queryByRole('button', { name: /Photo|Dicter/ })).toBeNull()
+    expect(document.body.textContent).toMatch(/2 réserves notées/)
+    expect(screen.queryByRole('button', { name: /Dicter/ })).toBeNull()
     const appels = installationsApi.ajouterReserveChantier.mock.calls.length
     fireEvent.click(screen.getByRole('button', { name: 'Aucune autre réserve' }))
     expect(installationsApi.ajouterReserveChantier.mock.calls.length).toBe(appels)
@@ -262,15 +356,58 @@ describe('ACHT1380 — Réception avec le client', () => {
       expect(screen.queryByText(/le procès-verbal de réception est préparé, puis le client le signe ici/)).toBeNull()
     })
 
-  // rejeu N7 — le serveur n'a AUCUNE garde « pas avant Installé » sur l'acte
-  // de réception (ni refus, ni passe_outre marqué) : un « quand même » ouvrait
-  // la signature sans rien trancher. Pas de chemin de signature trop tôt.
-  it('réception trop tôt : aucun chemin de signature, même pour le Directeur', async () => {
+  // ACHT1428 (Reda 23/12/2026), comportement figé n° 37 — avant « Installé », le
+  // geste n'est JAMAIS éteint pour le Directeur : la requête d'émission part, et
+  // c'est le refus marqué du serveur qui ouvre le dialogue commun « Passer outre »
+  // (intercepteur de `api/axios.js`, hors de cet écran).
+  it('ACHT1428 — réception trop tôt, Directeur : bouton actif, la demande d\'émission part au serveur', async () => {
     preparer({ inst: chantier({ statut: 'signe' }) })
+    documentsApi.emettreActe.mockResolvedValue({ data: {} })
     monter({ role: 'admin', role_nom: 'Directeur', permissions: ['journal_activite_voir'] })
-    await screen.findByText(/La réception n'est pas encore possible/)
-    expect(screen.getByRole('button', { name: 'Faire signer la réception' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: /quand même/ })).toBeNull()
+    const bouton = await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(bouton).toBeEnabled()
+    expect(screen.getByText('Signer ici').closest('button')).toBeEnabled()
+    expect(document.getElementById('reception-trop-tot').textContent).toMatch(/« Signé ».*« Installé ».*confirmer/)
+    expect(screen.queryByText(/n'est pas encore possible/)).toBeNull()
+    fireEvent.click(bouton)
+    // acte pas encore émis : la confirmation d'émission précède l'envoi, puis la requête part
+    const dialogue = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialogue).getAllByRole('button').at(-1))
+    await waitFor(() => expect(documentsApi.emettreActe).toHaveBeenCalledTimes(1))
+  })
+
+  // Jumeau de l'onglet Contrats (APOD12) — « Annuler » au dialogue du passe-outre : l'intercepteur rend le refus
+  // encore marqué `passe_outre` ; c'est un choix, aucun refus ne reste à l'écran. Un vrai refus, lui, s'affiche.
+  it('ACHT1428 — Directeur qui annule le passe-outre : aucun refus ne reste affiché ; un refus non franchissable s\'affiche', async () => {
+    const detail = 'Le PV de réception ne peut pas encore être émis : le chantier est à l\'étape « Signé » et la pose n\'est pas terminée.'
+    preparer({ inst: chantier({ statut: 'signe' }) })
+    documentsApi.emettreActe.mockRejectedValue({ response: { status: 409, data: { detail, passe_outre: 'directeur' } }, config: {} })
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['journal_activite_voir'] })
+    const bouton = await screen.findByRole('button', { name: 'Faire signer la réception' })
+    fireEvent.click(bouton)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
+    await waitFor(() => expect(documentsApi.emettreActe).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(bouton).toBeEnabled())
+    expect(screen.queryByText(/ne peut pas encore être émis/)).toBeNull()
+    expect(document.querySelector('.ch-reception__signature [role="alert"]')).toBeNull()
+    // Le même 409 SANS marque (rejeu refusé, ou autre profil) reste un refus affiché.
+    documentsApi.emettreActe.mockRejectedValue({ response: { status: 409, data: { detail } }, config: {} })
+    fireEvent.click(bouton)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
+    expect(await screen.findByText(/ne peut pas encore être émis/)).toBeInTheDocument()
+  })
+
+  it('ACHT1428 — réception trop tôt, Responsable : bouton éteint, la phrase dit l\'étape qui manque', async () => {
+    preparer({ inst: chantier({ statut: 'planifie' }) })
+    monter({ role: 'responsable', role_nom: 'Responsable', permissions: ['installation_gerer', 'ventes_voir'] })
+    const refus = await screen.findByText(/La réception n'est pas encore possible/)
+    expect(refus.textContent).toMatch(/« Planifié ».*« Installé »/)
+    const bouton = screen.getByRole('button', { name: 'Faire signer la réception' })
+    expect(bouton).toBeDisabled()
+    expect(bouton).toHaveAttribute('aria-describedby', refus.id)
+    fireEvent.click(bouton)
+    expect(documentsApi.emettreActe).not.toHaveBeenCalled()
+    expect(documentsApi.signerActe).not.toHaveBeenCalled()
   })
 
   it('dès « Installé », la réception est ouverte (aucun refus)', async () => {
@@ -310,5 +447,623 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     await waitFor(() => expect(documentsApi.dossierContrats).toHaveBeenCalledTimes(2))
     expect(screen.queryByRole('button', { name: /Aperçu du procès-verbal/ })).toBeNull()
+  })
+
+  // ACHT1405 écart 3 — à juger à l'écran ; la règle : la page est la fenêtre, hors du flux du document.
+  it('ACHT1405 écart 3 · tablette : la page est posée sur la fenêtre (fixed, inset 0), sans hauteur propre', () => {
+    const page = regle(tablette, '.chantiers-v2.ch-reception')
+    expect(page).toMatch(/position: fixed; inset: 0;/)
+    expect(page).toMatch(/overflow: hidden/)
+    expect(page).not.toMatch(/100vh/)
+  })
+
+  // ACHT1405 écart 1 — la colonne de gauche ne défile plus : seule la LISTE des réserves défile,
+  // « Ajouter une réserve » et « Aucune autre réserve » sont hors de la zone qui défile.
+  it('ACHT1405 écart 1 · colonne de gauche sans défilement : le champ et « Aucune autre réserve » restent hors de la liste', async () => {
+    preparer()
+    monter()
+    const carte = (await screen.findByRole('heading', { name: 'Réserves' })).closest('section')
+    expect(carte.parentElement).toHaveClass('ch-reception__gauche')
+    const enfants = [...carte.children].map((e) => e.className)
+    expect(enfants).toEqual(expect.arrayContaining(['ch-reception__liste', 'ch-reception__ajout', 'ch-reception__pied']))
+    expect(screen.getByLabelText('Ajouter une réserve').closest('.ch-reception__liste')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Aucune autre réserve' }).closest('.ch-reception__liste')).toBeNull()
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__gauche')).not.toMatch(/overflow/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__reserves > .ch-reception__liste')).toMatch(/overflow-y: auto/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__reserves')).toMatch(/flex: 1 1 0/)
+  })
+
+  // Rejeu sur la pile (verdict 1) — hauteur : la page fixe est ÉTIRÉE à la fenêtre (la règle de
+  // base « flex-start » la laissait à 780 px, ou 898 px coupée). G1 : le bouton doré reste
+  // toujours atteignable, la signature ne rétrécit pas et seule la liste des pièces défile.
+  it('rejeu (1) et G1 · page étirée à la fenêtre ; la signature garde sa place, seule la liste des pièces défile', () => {
+    const page = regle(tablette, '.chantiers-v2.ch-reception')
+    expect(page).toMatch(/position: fixed; inset: 0/)
+    expect(page).toMatch(/align-self: stretch/)
+    // Tour 2 (E11, G6) — la section ne défile plus : seule la zone des lignes défile, le bouton du pack reste dessous.
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs')).toMatch(/flex: 1 1 auto; min-height: auto; overflow: visible/)
+    // RC7-2 — la liste garde trois lignes au moins (elle était tombée à 0 px sous un bandeau).
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/min-height: 96px/)
+    // RC7-7 — lignes de 48 px exactement : la vue tombe entre deux lignes.
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li')).toMatch(/height: 48px; min-height: 48px/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li .ch-reception__droit')).toMatch(/flex: none/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/flex: 1 1 96px; min-height: 96px;/)
+    // RC5-4 — la vue qui défile s'arrête sur une ligne entière (multiple de 48 px).
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__vue')).toMatch(/overflow-y: auto/)
+    expect(tablette).toMatch(/\.ch-reception__vue \{ max-height: round\(down, 100%, 48px\); \}/)
+    // RC8-1 — la hauteur de la vue ne dépend PLUS d'une unité de conteneur : mesurée dans un navigateur,
+    // `100cqh` valait 0 dès que la zone était à sa hauteur minimale (liste de 0 px, carte blanche).
+    expect(feuille).not.toMatch(/cqh|container-type/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li')).toMatch(/min-height: 48px/)
+    expect(tablette).toMatch(/\.ch-reception__separateur,\s*\.chantiers-v2 \.ch-reception__signature \{ flex: none; \}/)
+    expect(feuille).not.toMatch(/ch-reception__autres/)
+  })
+
+  // Rejeu G2 — Technicien hors portée : `reserves/` ET `reception/` refusées. L'écran n'affirme rien.
+  it('rejeu G2 · réserves refusées par le serveur : ni « aucune » ni « Fait », l\'écran dit qu\'il ne les a pas', async () => {
+    preparer()
+    installationsApi.getReservesChantier.mockRejectedValue({ response: { status: 404 } })
+    installationsApi.getChantierReception.mockRejectedValue({ response: { status: 404 } })
+    monter({ role: 'user', role_nom: 'Technicien', permissions: ['installation_voir'] })
+    const note = await screen.findByText(/Les réserves de ce chantier ne sont pas disponibles pour votre compte/)
+    const temps = document.querySelector('[data-etape="reserves"]')
+    expect(temps.querySelector('small').textContent).toBe('non disponibles')
+    expect(temps.dataset.fait).toBe('non')
+    expect(temps.dataset.courant).toBe('non')
+    const carte = note.closest('section')
+    expect(carte.textContent).not.toMatch(/Aucune réserve notée|n'empêche pas de signer|Aucune autre réserve/)
+    expect(screen.queryByRole('textbox', { name: 'Ajouter une réserve' })).toBeNull()
+  })
+
+  // Tour 3 (M2, Y4) — téléphone. jsdom ne mesure pas : la RÈGLE se lit, la largeur réelle reste à rejouer à 390 px.
+  it('tour 3 M2/Y4 · sous 480 px la carte de réserve met le texte à côté de la vignette et les boutons dessous ; en-tête replié sous 767 px', () => {
+    const etroit = feuille.slice(feuille.indexOf('@media (max-width: 480px)'))
+    expect(regle(etroit, '.chantiers-v2 .ch-reception__liste li')).toMatch(/flex-wrap: wrap; align-items: flex-start/)
+    expect(regle(etroit, '.chantiers-v2 .ch-reception__liste li > span:not(.ch-reception__puce)')).toMatch(/flex: 1 1 calc\(100% - 68px\); min-width: 0/)
+    expect(regle(etroit, '.chantiers-v2 .ch-reception__liste .ch-reception__photo')).toMatch(/width: 56px; height: 56px/)
+    // RC4-11 — « facultatif », « non concerné » ne sont plus coupés au téléphone.
+    expect(regle(etroit, '.chantiers-v2 .ch-reception__droit')).toMatch(/white-space: normal; overflow: visible/)
+    const telephone = feuille.slice(feuille.indexOf('/* Tour 3 (Y4)'))
+    expect(regle(telephone, '.chantiers-v2 .ch-reception__entete')).toMatch(/height: auto/)
+    expect(telephone.slice(0, telephone.indexOf('/* Tour 3 (M2)'))).toMatch(/\.ch-bandeau__sous \{ white-space: normal; overflow: visible/)
+  })
+
+  // Tour 4, RC4-4 — réseau coupé : l'ajout échoue, l'en-tête ne dit plus « Tout est enregistré » et offre « Réessayer ».
+  it('tour 4 RC4-4 · ajout d\'une réserve sans réseau : l\'en-tête dit l\'échec et « Réessayer » rejoue le geste', async () => {
+    preparer()
+    installationsApi.ajouterReserveChantier.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+    installationsApi.ajouterReserveChantier.mockResolvedValue({ data: { id: 31 } })
+    monter()
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Ajouter une réserve' }), { target: { value: 'Vis de rail à resserrer' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
+    const entete = document.querySelector('.ch-reception__entete')
+    await waitFor(() => expect(entete.querySelector('[data-etat="echec"]')).not.toBeNull())
+    expect(entete.textContent).toMatch(/Le dernier geste n'est pas enregistré/)
+    expect(entete.textContent).not.toMatch(/Tout est enregistré/)
+    fireEvent.click(within(entete).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(installationsApi.ajouterReserveChantier).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(entete.textContent).toMatch(/Tout est enregistré/))
+    cleanup()
+    // Hors ligne (file d'envoi) : l'en-tête le dit aussi.
+    file.etat = { online: false, pending: 0, pendingPhotos: 0 }
+    preparer()
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(document.querySelector('.ch-reception__entete [data-etat="hors-ligne"]').textContent).toBe("Hors ligne : rien ne part pour l'instant")
+  })
+
+  // Tour 4, RC4-3 — une réserve ajoutée ici peut porter son responsable et son délai (acceptés par le serveur à l'ajout).
+  it('tour 4 RC4-3 · ajout d\'une réserve avec responsable et délai : les deux partent au serveur', async () => {
+    preparer()
+    installationsApi.ajouterReserveChantier.mockResolvedValue({ data: { id: 32 } })
+    monter()
+    const champ = await screen.findByRole('textbox', { name: 'Ajouter une réserve' })
+    // Au repos, la ligne d'ajout est celle de la maquette : pas de champ en plus.
+    expect(screen.queryByLabelText('Responsable')).toBeNull()
+    fireEvent.change(champ, { target: { value: 'Goulotte à refixer' } })
+    fireEvent.change(screen.getByLabelText('Responsable'), { target: { value: 'Équipe Youssef' } })
+    fireEvent.change(screen.getByLabelText('À lever avant le'), { target: { value: '2027-01-08' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
+    await waitFor(() => expect(installationsApi.ajouterReserveChantier).toHaveBeenCalledWith(101,
+      { description: 'Goulotte à refixer', origine: 'recette', bloquante: false, date_echeance: '2027-01-08', responsable: 'Équipe Youssef' }))
+  })
+
+  // Tour 4 — l'aperçu et l'envoi du procès-verbal sont rangés avec les documents : la zone de signature retrouve sa place.
+  it('tour 4 · aperçu et envoi du procès-verbal sont dans « Remis au client », hors du bloc de signature', async () => {
+    preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
+    monter()
+    const apercu = await screen.findByRole('button', { name: 'Aperçu du procès-verbal (PDF)' })
+    expect(apercu.closest('.ch-reception__docs')).not.toBeNull()
+    expect(apercu.closest('.ch-reception__signature')).toBeNull()
+    expect(apercu.closest('.ch-reception__defile')).toBeNull()
+  })
+
+  // Tour 5, RC5-1 — « Lever » répond tout de suite (avant la réponse du serveur) ; un refus remet la réserve et dit pourquoi.
+  it('tour 5 RC5-1 · « Lever » : la réserve quitte les ouvertes et « Réserve levée. » s\'affiche sans attendre ; refus : retour et phrase du serveur', async () => {
+    preparer()
+    const [existante] = reponseContrat('installations', 'recette_ci').data.reserves
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [{ ...existante, statut: 'ouverte' }] })
+    let refuser
+    installationsApi.leverReserveChantier.mockReturnValue(new Promise((_, non) => { refuser = non }))
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Lever' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Lever la réserve' }))
+    // Le serveur n'a PAS encore répondu : l'écran a déjà bougé.
+    expect(await screen.findByText('Réserve levée.')).toHaveAttribute('role', 'status')
+    expect(screen.queryByRole('button', { name: 'Lever' })).toBeNull()
+    expect(document.querySelector('[data-etape="reserves"] small').textContent).toMatch(/toutes levées/)
+    refuser({ response: { status: 409, data: { detail: 'Cette réserve ne peut pas être levée : le procès-verbal est signé.' } }, config: {} })
+    expect(await screen.findByText(/Cette réserve ne peut pas être levée : le procès-verbal est signé\./)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Lever' })).toBeInTheDocument()
+    expect(screen.queryByText('Réserve levée.')).toBeNull()
+  })
+
+  it('tour 5 RC5-1 · « Retirer » : la réserve sort de la liste et « Réserve retirée. » s\'affiche sans attendre le serveur', async () => {
+    preparer()
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const ouverte = recu.reserves.find((r) => !r.retrait && r.statut === 'ouverte') ?? { ...recu.reserves[0], retrait: null, statut: 'ouverte' }
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, peut_retirer_reserve: true, reserves: [ouverte] } })
+    installationsApi.retirerReserveChantier.mockReturnValue(new Promise(() => {}))
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: `Retirer la réserve : ${ouverte.description}` }))
+    fireEvent.change(await screen.findByLabelText('Motif du retrait'), { target: { value: 'saisie en double' } })
+    const dialogue = screen.getByRole('alertdialog')
+    fireEvent.click(within(dialogue).getAllByRole('button').at(-1))
+    expect(await screen.findByText('Réserve retirée.')).toBeInTheDocument()
+    expect(document.querySelectorAll('.ch-reception__reserve')).toHaveLength(0)
+    expect(installationsApi.retirerReserveChantier).toHaveBeenCalledWith(101, ouverte.id, 'saisie en double')
+  })
+
+  // Tour 5, RC5-2 — responsable et délai : avant les boutons (plus sous « Ajouter »), avec un cadre.
+  it('tour 5 RC5-2 · les précisions d\'une réserve sont avant « Ajouter » et encadrées ; temps 3 courant : libellé court', async () => {
+    preparer()
+    monter()
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Ajouter une réserve' }), { target: { value: 'Trappe à refermer' } })
+    const responsable = screen.getByLabelText('Responsable')
+    const ajouter = screen.getByRole('button', { name: 'Ajouter' })
+    expect(responsable.compareDocumentPosition(ajouter) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(regle(feuille, '.chantiers-v2 .ch-reception__ajout .ch-reception__precisions input')).toMatch(/border: 1px solid var\(--ch-filet-fort\)/)
+    // Le temps 3 garde le libellé de la maquette (« N sur M · … »), jamais « En cours · … » qui le coupait à 1180.
+    expect(document.querySelector('[data-etape="documents"] small').textContent).not.toMatch(/^En cours/)
+  })
+
+  /* RC7-5 — au téléphone, la page remontait en haut dès que la confirmation s'ouvrait. jsdom n'a pas de mise en
+     page : on rejoue ce que mesure un vrai navigateur. Pendant la fenêtre, le verrou de défilement pose
+     `overflow: hidden` sur <body> (haut d'un seul écran) : la page tombe à 0, SAUF si la feuille l'en empêche ;
+     et `scrollTo` sans `behavior: 'instant'` est ANIMÉ (`html { scroll-behavior: smooth }`), donc sans effet immédiat. */
+  it.each([
+    ['Lever', 'Lever la réserve', 'Réserve levée.'],
+    ['Retirer', 'Retirer la réserve', 'Réserve retirée.'],
+  ])('RC7-5 · « %s » : la position ne bouge ni à l’annulation ni après confirmation, la page n’est pas remontée', async (geste, confirmer, phrase) => {
+    preparer()
+    const reception = reponseContrat('installations', 'chantier_reception').data
+    const [existante] = reponseContrat('installations', 'recette_ci').data.reserves
+    const ouverte = { ...existante, statut: 'ouverte', retrait: null }
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...reception, peut_retirer_reserve: true, reserves: [ouverte] } })
+    installationsApi.leverReserveChantier.mockResolvedValue({ data: {} })
+    installationsApi.retirerReserveChantier.mockResolvedValue({ data: {} })
+    let y = 640
+    const verrou = regle(feuille, 'body[data-scroll-locked]:has(.chantiers-v2.ch-reception)')
+    const tenue = /overflow: clip visible !important/.test(verrou)
+    const verrouiller = new MutationObserver(() => { if (document.body.hasAttribute('data-scroll-locked') && !tenue) y = 0 })
+    verrouiller.observe(document.body, { attributes: true, attributeFilter: ['data-scroll-locked'] })
+    Object.defineProperty(window, 'scrollY', { get: () => y, configurable: true })
+    const defiler = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const versVue = vi.fn()
+    Element.prototype.scrollIntoView = versVue
+    try {
+      monter()
+      const bouton = () => screen.findByRole('button', { name: geste === 'Lever' ? 'Lever' : /^Retirer la réserve :/ })
+      fireEvent.click(await bouton())
+      fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      const page = document.querySelector('main.ch-reception')
+      const liste = document.querySelector('.ch-reception__liste')
+      const lectures = installationsApi.getInstallation.mock.calls.length
+      fireEvent.click(await bouton())
+      if (geste === 'Retirer') fireEvent.change(await screen.findByLabelText(/Motif du retrait/), { target: { value: 'saisie en double' } })
+      fireEvent.click(await screen.findByRole('button', { name: confirmer }))
+      expect(await screen.findByText(phrase)).toHaveClass('ch-reception__annonce')
+      expect(screen.queryByText('Chargement de la réception…')).toBeNull()
+      await waitFor(() => expect(installationsApi.getInstallation.mock.calls.length).toBeGreaterThan(lectures))
+      // Au-delà de la fermeture de la fenêtre et de la relecture : mêmes nœuds, même position, aucun défilement demandé.
+      await new Promise((r) => setTimeout(r, 300))
+      expect(document.querySelector('main.ch-reception')).toBe(page)
+      expect(document.querySelector('.ch-reception__liste')).toBe(liste)
+      expect(window.scrollY).toBe(640)
+      expect(defiler).not.toHaveBeenCalled()
+      expect(versVue).not.toHaveBeenCalled()
+      // L'annonce se lit sans défiler : elle colle au bas de l'écran.
+      expect(regle(feuille, '.chantiers-v2 .ch-reception__annonce')).toMatch(/position: sticky; bottom: 8px/)
+    } finally {
+      verrouiller.disconnect()
+      defiler.mockRestore()
+      delete Element.prototype.scrollIntoView
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true, writable: true })
+    }
+  })
+
+  // Tour 7, RC7-6 — seul le profil terrain (acte servi sans montant) est invité à demander au bureau.
+  it('tour 7 RC7-6 · identifiants manquants : « demandez-la au bureau » seulement pour le profil terrain', async () => {
+    preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
+    installationsApi.getPackRemise.mockResolvedValue({ data: { reference: null, complet: false, persiste: false, pieces: [
+      { type: 'monitoring', libelle: 'Accès monitoring / application', reference: null, present: false, obligatoire: false, detail: '' },
+    ] } })
+    monter()
+    await screen.findByText(/Version sans montant/)
+    const carte = document.querySelector('.ch-reception__identifiants')
+    expect(carte.textContent).toMatch(/demandez-la au bureau/)
+  })
+
+  // ACHT1405 « promesse après signature » — procès-verbal prêt à signer : la ligne sous le bouton ne porte aucun mot interne.
+  it('ACHT1405 · procès-verbal prêt à signer : la note sous le bouton doré ne dit ni « figé » ni « onglet Contrats »', async () => {
+    const emis = dossier().data
+    preparer({ dos: { data: { ...emis, actes: emis.actes.map((a) => (a.type === 'pv_reception' ? { ...a, statut: 'emis', peut_emettre: false, peut_signer: true } : a)) } } })
+    monter()
+    const note = await screen.findByText('Après la signature : le procès-verbal signé est conservé dans le dossier du chantier.')
+    expect(note.closest('.ch-reception__signature')).not.toBeNull()
+    expect(note.closest('.ch-reception__signature').textContent).not.toMatch(/figé|onglet Contrats/)
+  })
+
+  // Tour 2, G3 — chantier déjà « Réceptionné » sans procès-verbal signé : dit en clair, avec ce que fera le bouton.
+  it('tour 2 G3 · chantier « Réceptionné » sans PV signé : l\'écran le dit et dit ce que fait le bouton', async () => {
+    preparer({ inst: chantier({ statut: 'receptionne' }) })
+    monter()
+    const mention = await screen.findByText(/Chantier marqué réceptionné sans procès-verbal signé \(étape « Réceptionné »\)\. Le bouton prépare le procès-verbal de réception, puis le client le signe ici\./)
+    expect(mention).toHaveAttribute('role', 'status')
+    expect(document.querySelector('[data-etape="signature"] small').textContent).toBe('Réceptionné sans PV')
+    expect(screen.getByRole('button', { name: 'Faire signer la réception' })).toBeEnabled()
+    cleanup()
+    // À « Installé », aucune mention.
+    preparer({ inst: chantier({ statut: 'installe' }) })
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(screen.queryByText(/réceptionné sans procès-verbal/)).toBeNull()
+  })
+
+  // Tour 2, G5 — le dialogue de signature annonce les réserves ouvertes, les pièces manquantes et l'absence d'essai.
+  it('tour 2 G5 · avant de signer, le dialogue annonce réserves ouvertes, pièces manquantes et essais non saisis', async () => {
+    const existante = { id: 7, description: 'Goulotte à refixer', statut: 'ouverte', bloquante: false, intervention: null }
+    preparer()
+    installationsApi.getRecette.mockResolvedValue(reponseContrat('installations', 'recette_ci', 'exemple_vide'))
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [{ ...existante, statut: 'ouverte' }, { ...existante, id: 99, statut: 'ouverte' }] })
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [
+      { type: 'as_built', libelle: 'Dossier as-built / schéma unifilaire', reference: null, present: true, obligatoire: true },
+      { type: 'datasheets', libelle: 'Fiches techniques des équipements', reference: null, present: false, obligatoire: false },
+      { type: 'commissioning', libelle: 'Certificat de recette IEC 62446-1', reference: null, present: false, obligatoire: true },
+    ] } })
+    monter()
+    // RC8-5 — la pièce se dit en mots du client, la norme en petit (jamais « IEC » dans le titre).
+    const certificat = (await screen.findByText("Certificat des essais de l'installation")).closest('li')
+    expect(certificat.querySelector('strong').textContent).not.toMatch(/IEC/)
+    expect(certificat.querySelector('small').textContent).toBe('norme IEC 62446-1')
+    // RC8-4 — au téléphone le compte des réserves passe à la ligne.
+    expect(feuille).toMatch(/\.ch-reception__reserves \.ch-reception__tete \{ flex-wrap: wrap; row-gap: 4px; \}/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer la réception' }))
+    const dialogue = await screen.findByRole('alertdialog')
+    const lignes = [...dialogue.querySelectorAll('li')].map((li) => li.textContent)
+    expect(lignes).toEqual(expect.arrayContaining([
+      "Aucun essai n'est saisi pour ce chantier.",
+      '2 réserves ouvertes : elles restent à lever après la signature.',
+      '1 pièce obligatoire du dossier manque encore.',
+    ]))
+    expect(documentsApi.emettreActe).not.toHaveBeenCalled()
+    cleanup()
+    // PV déjà émis : le même rappel précède l'ouverture de la signature.
+    const emis = dossier().data
+    preparer({ dos: { data: { ...emis, actes: emis.actes.map((a) => (a.type === 'pv_reception' ? { ...a, statut: 'emis', peut_emettre: false, peut_signer: true } : a)) } } })
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [{ ...existante, statut: 'ouverte' }] })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer la réception' }))
+    const avant = await screen.findByRole('alertdialog')
+    expect(within(avant).getByText('Avant de faire signer')).toBeInTheDocument()
+    expect(within(avant).getByText('1 réserve ouverte : elle reste à lever après la signature.')).toBeInTheDocument()
+    fireEvent.click(within(avant).getByRole('button', { name: 'Continuer' }))
+    expect(await screen.findByRole('dialog', { name: /sign/i })).toBeInTheDocument()
+  })
+
+  // Tour 2, G7 — « Non concerné » n'est ni remis ni manquant : lu sans coche, hors du compte (pièces servies).
+  it('tour 2 G7 · une pièce « Non concerné » sort du compte et ne porte pas de coche', async () => {
+    preparer()
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [
+      { type: 'as_built', libelle: 'Dossier as-built / schéma unifilaire', reference: null, present: false, obligatoire: true },
+      { type: 'garanties', libelle: 'Garanties matériel & production', reference: null, present: false, obligatoire: true, detail: null },
+      { type: 'dossier_8221', libelle: 'Dossier réglementaire loi 82-21', reference: 'Non concerné', present: true, obligatoire: false },
+    ] } })
+    monter()
+    const carte = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
+    expect(carte.querySelector('.ch-reception__compte').textContent).toBe('0 sur 4')
+    const ligne = [...carte.querySelectorAll('.ch-reception__piece')].find((li) => li.textContent.includes('82-21'))
+    expect(ligne.dataset.present).toBe('sans')
+    expect(ligne.textContent).toBe('—Dossier réglementaire loi 82-21non concerné')
+    expect(document.querySelector('[data-etape="documents"] small').textContent).toMatch(/^0 sur 4 · 4 manquent$/)
+  })
+
+  // Tour 2, G10 et G8 — sans réserve notée, le temps 2 n'est « Fait » qu'après « Aucune autre réserve ».
+  it('tour 2 G10/G8 · temps 2 : « aucune notée » tant que rien n\'est dit, « Fait · aucune » après « Aucune autre réserve »', async () => {
+    preparer()
+    monter()
+    const bouton = await screen.findByRole('button', { name: 'Aucune autre réserve' })
+    const temps = document.querySelector('[data-etape="reserves"]')
+    expect(temps.dataset.fait).toBe('non')
+    expect(temps.querySelector('small').textContent).toMatch(/aucune notée$/)
+    fireEvent.click(bouton)
+    expect(temps.dataset.fait).toBe('oui')
+    expect(temps.querySelector('small').textContent).toBe('Fait · aucune')
+    expect(document.querySelector('[data-etape="verifier"]').dataset.courant).toBe('non')
+  })
+
+  // Rejeu G5 — « Aucune autre réserve » a un effet visible : la colonne de droite est marquée et la phrase le dit.
+  it('rejeu G5 · « Aucune autre réserve » marque la colonne de droite et le dit', async () => {
+    preparer()
+    monter()
+    const bouton = await screen.findByRole('button', { name: 'Aucune autre réserve' })
+    fireEvent.click(bouton)
+    expect(document.querySelector('.ch-reception__droite').dataset.courant).toBe('oui')
+    expect(screen.getByText('Aucune autre réserve : la suite, ce sont les documents remis, puis la signature.')).toBeInTheDocument()
+  })
+
+  // ACHT1405 écart 2 — la colonne de droite ne défile plus : la signature et son paragraphe sont
+  // hors de la zone qui défile (les pièces remises), donc jamais coupés. À juger à l'écran.
+  it('ACHT1405 écart 2 · colonne de droite sans défilement : la note et le bouton doré sont hors de la liste des pièces', async () => {
+    preparer()
+    monter()
+    const note = await screen.findByText(/le procès-verbal de réception est préparé, puis le client le signe ici/)
+    expect(note.closest('.ch-reception__docs')).toBeNull()
+    expect(note.closest('.ch-reception__signature')).not.toBeNull()
+    // Un seul paragraphe : ce qui se passe à la signature, puis le reste à régler servi.
+    expect(note.querySelector('[data-solde]').textContent).toMatch(/Reste à régler sur la vente : 43\s?400 DH/)
+    expect(screen.getByRole('button', { name: 'Faire signer la réception' }).closest('.ch-reception__docs')).toBeNull()
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__droite')).toMatch(/overflow-x: hidden; overflow-y: auto/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__vue')).toMatch(/overflow-y: auto/)
+  })
+
+  it('ACHT1405 écart 4 · en-tête : un seul tiret, « Tout est enregistré sur la tablette », « N à envoyer » seulement s\'il en reste', async () => {
+    preparer({ inst: chantier({ entete: { client: 'Omar Chraibi', ville: 'Rabat', type_libelle: 'Résidentiel', resume_materiel: '14 panneaux · 8,1 kWc' }, retard: { en_retard: false, jours: 0 } }) })
+    file.etat = { online: true, pending: 1, pendingPhotos: 1 }
+    const { unmount } = monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    const entete = document.querySelector('.ch-reception__entete')
+    expect(entete.querySelector('.ch-bandeau__titre').textContent).toBe('Réception — Omar Chraibi, Rabat')
+    expect(entete.querySelector('.ch-bandeau__sous').textContent).toBe('14 panneaux · 8,1 kWc · pose et équipe : non disponibles')
+    expect(entete.textContent).toMatch(/Tout est enregistré sur la tablette/)
+    // G12 — « sur la tablette » n'est montré que sur un écran tactile.
+    expect(feuille).toMatch(/\.ch-reception__sur-tablette \{ display: none; \}\s*@media \(pointer: coarse\)/)
+    expect(entete.textContent).toMatch(/2 à envoyer/)
+    expect(entete.textContent).not.toMatch(/À l'heure|Résidentiel/)
+    unmount()
+    file.etat = { online: true, pending: 0, pendingPhotos: 0 }
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(document.querySelector('.ch-reception__entete').textContent).not.toMatch(/à envoyer/)
+  })
+
+  it('ACHT1405 écart 5 · réserves : pastille « en cours », la phrase, une carte par réserve ouverte, aucune suppression', async () => {
+    preparer()
+    const [existante] = reponseContrat('installations', 'recette_ci').data.reserves
+    const ouverte = { ...existante, id: 1, statut: 'ouverte', bloquante: false, description: 'Goulotte du garage à refixer', responsable: 'Équipe Karim', date_echeance: '2026-12-25' }
+    const levee = { ...existante, id: 2, statut: 'levee', description: 'Étiquette du tableau' }
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [ouverte, levee] })
+    const { unmount } = monter()
+    const carte = (await screen.findByRole('heading', { name: 'Réserves' })).closest('section')
+    expect(carte.querySelector('.ch-reception__pastille').textContent).toBe('en cours')
+    expect(carte.textContent).toMatch(/2 réserves notées/)
+    expect(screen.getByText("Une réserve n'empêche pas de signer.")).toBeInTheDocument()
+    const lignes = carte.querySelectorAll('.ch-reception__reserve')
+    expect(lignes).toHaveLength(1)
+    expect(lignes[0].textContent).toMatch(/Goulotte du garage à refixerResponsable : Équipe KarimOuverte · à lever avant le 25 déc\./)
+    expect(lignes[0].querySelector('.ch-reception__statut svg')).not.toBeNull()
+    expect(screen.queryByText('Étiquette du tableau')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '1 levée' }))
+    expect(screen.getByText('Étiquette du tableau')).toBeInTheDocument()
+    // Non tranché par Reda : aucune suppression de réserve à l'écran.
+    expect(screen.queryByRole('button', { name: /Supprimer|Retirer|Effacer/ })).toBeNull()
+    unmount()
+    // Une réserve bloquante ouverte : la phrase n'est pas dite ; réserves levées seulement : plus de pastille.
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [{ ...ouverte, bloquante: true }] })
+    const second = monter()
+    await screen.findByText('Goulotte du garage à refixer')
+    expect(screen.queryByText("Une réserve n'empêche pas de signer.")).toBeNull()
+    second.unmount()
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [levee] })
+    monter()
+    await screen.findByRole('button', { name: '1 levée' })
+    expect(document.querySelector('.ch-reception__pastille')).toBeNull()
+  })
+
+  it('ACHT1405 écart 7 · les quatre temps tiennent chacun sur une ligne : mots courts, jamais de retour à la ligne', async () => {
+    preparer()
+    installationsApi.getRecette.mockResolvedValue(reponseContrat('installations', 'recette_ci', 'exemple_vide'))
+    const [existante] = reponseContrat('installations', 'recette_ci').data.reserves
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [{ ...existante, statut: 'ouverte' }] })
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [
+      { type: 'as_built', libelle: 'Dossier as-built / schéma unifilaire', reference: null, present: true, obligatoire: true },
+      { type: 'datasheets', libelle: 'Fiches techniques des équipements', reference: null, present: false, obligatoire: false },
+      { type: 'commissioning', libelle: 'Certificat de recette IEC 62446-1', reference: null, present: false, obligatoire: true },
+    ] } })
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    const temps = [...document.querySelectorAll('.ch-reception__etapes li')].map((li) => [li.querySelector('strong').textContent, li.querySelector('small').textContent])
+    expect(temps).toEqual([
+      ['1 Vérifier ensemble', 'En cours · aucun essai'],
+      ['2 Réserves', '1 ouverte'],
+      ['3 Documents remis', '1 sur 2 · 1 manque'],
+      ['4 Signature', 'À faire avec le client'],
+    ])
+    // Aucun état ne dépasse la longueur de la maquette (« À faire avec le client », 22 signes).
+    for (const [, etat] of temps) expect(etat.length).toBeLessThanOrEqual(22)
+    expect(document.querySelector('[data-etape="documents"] .ch-reception__barre').style.getPropertyValue('--reception-part')).toBe('50%')
+    const une = feuille.slice(feuille.indexOf('.chantiers-v2 .ch-reception__etapes strong,'))
+    expect(une.slice(0, une.indexOf('}'))).toMatch(/white-space: nowrap; overflow: hidden; text-overflow: ellipsis/)
+  })
+
+  it('ACHT1405 temps B · date de pose et équipe dans l\'en-tête, photo et note dictée de la réserve, tracé de la signature', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception')
+    const [servie] = recu.data.reserves
+    const base = dossier().data
+    const signe = { data: { ...base, actes: base.actes.map((a) => (a.type === 'pv_reception'
+      ? { ...a, statut: 'signe', signe_le: '2026-12-23', signataire_nom: 'Omar Chraibi', peut_emettre: false, peut_signer: false } : a)) } }
+    preparer({ dos: signe, inst: chantier({ entete: { client: 'Villa Chraibi', ville: 'Rabat', resume_materiel: '14 panneaux · 8,1 kWc' } }) })
+    installationsApi.getChantierReception.mockResolvedValue(recu)
+    const { unmount } = monter()
+    await screen.findByText('Réception signée')
+    expect(document.querySelector('.ch-reception__entete .ch-bandeau__sous').textContent).toBe('14 panneaux · 8,1 kWc · pose le mercredi 23 déc. · Équipe Youssef')
+    // La liste est celle de la route de la réception ; la réserve retirée est rangée à part.
+    const lignes = document.querySelectorAll('.ch-reception__reserve')
+    expect(lignes).toHaveLength(1)
+    expect(lignes[0].querySelector('img')).toHaveAttribute('src', servie.photo.url)
+    expect(lignes[0].textContent).toContain(`« ${servie.memo.transcription} »`)
+    // ACHT1509 — la note dictée s'ÉCOUTE : lecteur audio sur l'adresse servie.
+    expect(lignes[0].querySelector('audio')).toHaveAttribute('src', servie.memo.url)
+    expect(lignes[0].querySelector('audio')).toHaveAttribute('controls')
+    expect(document.querySelector('.ch-reception__compte-reserves').textContent).toBe('1 réserve notée')
+    expect(screen.getByRole('img', { name: 'Signature de Omar Chraibi' })).toHaveAttribute('src', recu.data.signature.image)
+    // Le contrat le dit : une note dictée ne se joint pas à une réserve posée sur le chantier.
+    expect(screen.queryByRole('button', { name: /Dicter/ })).toBeNull()
+    unmount()
+
+    // ACHT1507 — avant signature, sans équipe servie : l'en-tête le DIT (« à renseigner »), aucune image.
+    preparer({ inst: chantier({ entete: { client: 'Villa Chraibi', ville: 'Rabat', resume_materiel: null } }) })
+    installationsApi.getChantierReception.mockResolvedValue(reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature'))
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(document.querySelector('.ch-reception__entete .ch-bandeau__sous').textContent).toBe('pose le mercredi 23 déc. · équipe : à renseigner')
+    expect(document.querySelector('.ch-reception__droite img')).toBeNull()
+    cleanup()
+
+    // ACHT1507 — ni date ni équipe servies : les deux disent « à renseigner ». ACHT1509 — note dictée sans
+    // texte : elle reste écoutable ; réserve sans photo ni note : aucun emplacement vide, le bouton dit « Ajouter une photo ».
+    const vide = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    preparer({ inst: chantier({ peut_remplir: true, entete: { client: 'Villa Chraibi', ville: 'Rabat', resume_materiel: null } }) })
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...vide, date_pose: null, date_pose_fin: null, equipe_nom: null, reserves: [
+      { ...servie, id: 801, photo: null, memo: { ...servie.memo, transcription: '' }, retrait: null },
+      { ...servie, id: 802, description: 'Joint à reprendre', photo: null, memo: null, retrait: null },
+      { ...servie, id: 803, photo: null, memo: { ...servie.memo, url: null, audio_reserve: true, transcription: 'Retenue de [montant réservé au bureau]' }, retrait: null },
+    ] } })
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(document.querySelector('.ch-reception__entete .ch-bandeau__sous').textContent).toBe('pose : à renseigner · équipe : à renseigner')
+    const [sansTexte, nue, reservee] = document.querySelectorAll('.ch-reception__reserve')
+    expect(sansTexte.querySelector('audio')).toHaveAttribute('src', servie.memo.url)
+    expect(sansTexte.querySelector('.ch-reception__memo')).toBeNull()
+    // Son réservé au bureau : la phrase, jamais un lecteur mort.
+    expect(reservee.querySelector('audio')).toBeNull()
+    expect(within(reservee).getByText('Enregistrement réservé au bureau')).toBeInTheDocument()
+    expect(within(sansTexte).queryByText('Enregistrement réservé au bureau')).toBeNull()
+    expect(nue.querySelector('audio')).toBeNull()
+    expect(nue.querySelector('.ch-reception__memo')).toBeNull()
+    expect(nue.querySelector('img')).toBeNull()
+    expect(within(nue).getByRole('button', { name: 'Ajouter une photo à la réserve : Joint à reprendre' }).textContent).toBe('Ajouter une photo')
+  })
+
+  it('ACHT1507 · route de la réception refusée : l\'en-tête dit que la date et l\'équipe ne sont pas disponibles', async () => {
+    preparer({ inst: chantier({ entete: { client: 'Villa Chraibi', ville: 'Rabat', resume_materiel: '14 panneaux · 8,1 kWc' } }) })
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(document.querySelector('.ch-reception__entete .ch-bandeau__sous').textContent).toBe('14 panneaux · 8,1 kWc · pose et équipe : non disponibles')
+  })
+
+  it('ACHT1528 · retirer une réserve saisie par erreur : offert si le serveur le permet, confirmation et motif court, rangée à part ensuite', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const [servie, retiree] = reponseContrat('installations', 'chantier_reception').data.reserves
+    const enVigueur = { ...retiree, retrait: null }
+    preparer()
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [servie, enVigueur] } })
+    const { unmount } = monter()
+    fireEvent.click(await screen.findByRole('button', { name: `Retirer la réserve : ${enVigueur.description}` }))
+    const boite = await screen.findByRole('alertdialog', { name: 'Retirer cette réserve ?' })
+    expect(boite.textContent).toMatch(/rien n'est effacé/)
+    // Motif vide : refus dit en clair, avec le champ ; rien ne part.
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer la réserve' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Écrivez un motif court dans ce champ avant de retirer la réserve.')
+    expect(installationsApi.retirerReserveChantier).not.toHaveBeenCalled()
+    const retour = reponseContrat('installations', 'chantier_reserve_retirer')
+    installationsApi.retirerReserveChantier.mockResolvedValue(retour)
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [servie, retour.data] } })
+    fireEvent.change(screen.getByLabelText(/Motif du retrait/), { target: { value: '  Saisie en double ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer la réserve' }))
+    await vi.waitFor(() => expect(installationsApi.retirerReserveChantier).toHaveBeenCalledWith(101, enVigueur.id, 'Saisie en double'))
+    // Retirée : elle ne compte plus, et reste lisible dans l'historique avec qui, quand, pourquoi.
+    const historique = await screen.findByRole('button', { name: '1 retirée' })
+    expect(document.querySelector('.ch-reception__compte-reserves').textContent).toBe('1 réserve notée')
+    expect(screen.queryByText(enVigueur.description)).toBeNull()
+    fireEvent.click(historique)
+    const ligne = screen.getByText(enVigueur.description).closest('li')
+    expect(ligne.textContent).toMatch(/Retirée le 23 déc\. par Nadia Berrada · motif : Saisie en double/)
+    expect(ligne.querySelector('button')).toBeNull()
+    unmount()
+
+    // Le serveur dit non (Technicien, ou PV signé hors Directeur) ou ne répond pas : aucun geste de retrait.
+    preparer()
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [servie], peut_retirer_reserve: false } })
+    const second = monter({ role: 'user', role_nom: 'Technicien', permissions: ['installation_voir'] })
+    await screen.findByText(servie.description)
+    expect(screen.queryByRole('button', { name: /Retirer/ })).toBeNull()
+    second.unmount()
+    preparer()
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [servie] })
+    monter()
+    await screen.findByText(servie.description)
+    expect(screen.queryByRole('button', { name: /Retirer/ })).toBeNull()
+  })
+
+  it('ACHT1509 · bouton « Photo » : la pièce est envoyée au chantier puis rattachée à la réserve (existante ou qu\'on ajoute)', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const attendue = reponseContrat('installations', 'chantier_reserve_photo')
+    const sansPhoto = { ...attendue.data, photo: null }
+    const corps = reponseContrat('installations', 'chantier_reserve_photo', 'corps').data
+    preparer()
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [sansPhoto] } })
+    recordsApi.uploadAttachment.mockResolvedValue({ data: { id: corps.photo } })
+    installationsApi.joindrePhotoReserveChantier.mockResolvedValue(attendue)
+    const { unmount } = monter()
+    const fichier = new File(['x'], 'goulotte.jpg', { type: 'image/jpeg' })
+    fireEvent.click(await screen.findByRole('button', { name: `Ajouter une photo à la réserve : ${sansPhoto.description}` }))
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [attendue.data] } })
+    fireEvent.change(screen.getByLabelText('Photo de la réserve'), { target: { files: [fichier] } })
+    await vi.waitFor(() => expect(recordsApi.uploadAttachment).toHaveBeenCalledWith('installations.installation', 101, fichier))
+    await vi.waitFor(() => expect(installationsApi.joindrePhotoReserveChantier).toHaveBeenCalledWith(101, sansPhoto.id, corps.photo))
+    expect(await screen.findByRole('img', { name: `Photo de la réserve : ${sansPhoto.description}` })).toHaveAttribute('src', attendue.data.photo.url)
+
+    // Photo choisie AVANT « Ajouter » : elle part avec la réserve créée.
+    vi.clearAllMocks()
+    recordsApi.uploadAttachment.mockResolvedValue({ data: { id: 77 } })
+    installationsApi.ajouterReserveChantier.mockResolvedValue({ data: { ...sansPhoto, id: 40, description: 'Cache du coffret' } })
+    installationsApi.joindrePhotoReserveChantier.mockResolvedValue(attendue)
+    fireEvent.click(screen.getByRole('button', { name: 'Photo' }))
+    fireEvent.change(screen.getByLabelText('Photo de la réserve'), { target: { files: [fichier] } })
+    expect(await screen.findByRole('button', { name: 'Photo prête' })).toHaveAttribute('aria-pressed', 'true')
+    expect(recordsApi.uploadAttachment).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Ajouter une réserve'), { target: { value: 'Cache du coffret' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
+    await vi.waitFor(() => expect(installationsApi.joindrePhotoReserveChantier).toHaveBeenCalledWith(101, 40, 77))
+    unmount()
+
+    // Qui ne remplit pas les cases du chantier (peut_remplir faux) : aucun bouton Photo.
+    preparer({ inst: chantier({ peut_remplir: false }) })
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [sansPhoto] } })
+    monter()
+    await screen.findByText(sansPhoto.description)
+    expect(screen.queryByRole('button', { name: /Photo|photo/ })).toBeNull()
+  })
+
+  it('P410-04 — « Lever » absent quand le serveur dit qu\'il le refusera à ce compte', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const ouverte = { ...recu.reserves?.[0], id: 91, description: 'Goulotte fendue', statut: 'ouverte', retrait: null }
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [ouverte], peut_lever_reserve: false } })
+    monter()
+    expect(await screen.findByText('Goulotte fendue')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Lever' })).toBeNull()
+  })
+
+  it.each([[false, 0], [true, 1], [undefined, 1]])('P411-02 — peut_ajouter_reserve %s : le champ et « Ajouter » suivent le serveur', async (droit, nombre) => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const ouverte = { ...reponseContrat('installations', 'chantier_reception').data.reserves[0], id: 92, description: 'Goulotte fendue' }
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [ouverte], peut_ajouter_reserve: droit } })
+    monter()
+    // La liste se lit toujours, avec ou sans le droit d'ajouter.
+    expect(await screen.findByText('Goulotte fendue')).toBeInTheDocument()
+    expect(screen.queryAllByLabelText('Ajouter une réserve')).toHaveLength(nombre)
+    expect(screen.queryAllByRole('button', { name: 'Ajouter' })).toHaveLength(nombre)
   })
 })

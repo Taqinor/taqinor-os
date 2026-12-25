@@ -6,7 +6,7 @@ import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const { installationsApiMock, toasts } = vi.hoisted(() => ({
-  installationsApiMock: { getChecklist: vi.fn(), cocherChecklist: vi.fn() },
+  installationsApiMock: { getChecklist: vi.fn(), cocherChecklistMuet: vi.fn() },
   toasts: { success: vi.fn(), error: vi.fn() },
 }))
 vi.mock('../../api/installationsApi', () => ({ default: installationsApiMock }))
@@ -20,6 +20,8 @@ vi.mock('../../ui', async (importOriginal) => {
   const actual = await importOriginal()
   return { ...actual, toast: { ...actual.toast, success: toasts.success, error: toasts.error } }
 })
+
+vi.mock('../../lib/toast', async (vrai) => ({ ...(await vrai()), toastError: toasts.error }))
 
 import ChantierChecklist from './ChantierChecklist'
 
@@ -39,13 +41,13 @@ describe('ChantierChecklist — erreurs serveur et photo requise', () => {
       data: { items: [item({})], completion: 0 },
     })
     const detail = 'Photo requise pour l’étape « Pose des panneaux » : ajoutez une photo.'
-    installationsApiMock.cocherChecklist.mockRejectedValue({
+    installationsApiMock.cocherChecklistMuet.mockRejectedValue({
       response: { status: 409, data: { detail, cle: 'pose' } },
     })
     render(<ChantierChecklist installationId={42} produits={[]} />)
     await screen.findByText('Pose des panneaux')
     await user.click(screen.getByRole('checkbox'))
-    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith(detail))
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith(detail, { id: 'checklist:42:pose' }))
     expect((await screen.findByRole('alert')).textContent).toBe(detail)
   })
 

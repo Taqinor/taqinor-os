@@ -45,7 +45,9 @@ export const PARAM_ONGLET = 'onglet'
 /* D-ACAL-197 (ACAL437) — la hauteur réservée par Production et Pertes. Le contenu final n'a pas UNE hauteur (à 1440 × 900 : Pertes 342,
    568 ou 1047 px, Production 470 ou 1596 px) et l'état n'est connu qu'à l'arrivée : la même hauteur est donc portée par le repli du
    rail, par le squelette ET par la carte finale. Plus court, le contenu ne fait rien remonter ; plus long, il grandit sous le bas de
-   l'écran. 128 px = haut de la zone (88) + marge basse (16) + écart entre deux blocs (24) : le bloc suivant commence hors de l'écran. */
+   l'écran. 128 px = haut de la zone (88) + marge basse (16) + écart entre deux blocs (24) : le bloc suivant commence hors de l'écran.
+   `hauteurMin` ci-dessous est la SEULE source de ce que le squelette réserve. Schéma (relevé 1 391 px) et Dossiers (le squelette, 192)
+   portent la leur. */
 export const HAUTEUR_RESERVEE = 'calc(100vh - 128px)'
 
 /* APPEND-ONLY : on ajoute EN FIN, une ligne par panneau, `// CALX<id>` compris. */
@@ -58,11 +60,11 @@ export const ONGLETS = [
   { cle: 'course-soleil', libelle: 'Course du soleil', groupe: 'Site', ordre: 60, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_CourseSoleil }))) }, // CALX1
   { cle: 'fiches', libelle: 'Fiches équipements', groupe: 'Système', ordre: 70, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_FichesIncompletes }))) }, // CALX1
   { cle: 'affectation', libelle: 'Affectation des chaînes', groupe: 'Système', ordre: 80, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_AffectationChaines }))), gesteEtape: { etape: 'electrique', libelle: 'Raccorder les panneaux' } }, // CALX1 ; ELEC-EXPERT — geste repris par l'étape Électrique en Expert (rail)
-  { cle: 'schema', libelle: 'Schéma unifilaire', groupe: 'Système', ordre: 90, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_SchemaUnifilairePanel }))) }, // CALX1
+  { cle: 'schema', libelle: 'Schéma unifilaire', groupe: 'Système', ordre: 90, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_SchemaUnifilairePanel }))), hauteurMin: '1390px' }, // CALX1
   { cle: 'pompage', libelle: 'Pompage', groupe: 'Système', ordre: 100, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PompagePanel }))) }, // CALX1
   { cle: 'production', libelle: 'Production', groupe: 'Résultats', ordre: 110, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauProduction }))), hauteurMin: HAUTEUR_RESERVEE }, // CALX1
   { cle: 'pertes', libelle: 'Pertes', groupe: 'Résultats', ordre: 120, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DiagrammePertes }))), hauteurMin: HAUTEUR_RESERVEE }, // CALX1
-  { cle: 'dossiers', libelle: 'Dossiers réglementaires', groupe: 'Dossiers', ordre: 130, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DossiersReglementaires }))) }, // CALX1
+  { cle: 'dossiers', libelle: 'Dossiers réglementaires', groupe: 'Dossiers', ordre: 130, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DossiersReglementaires }))), hauteurMin: '192px' }, // CALX1
   { cle: 'documents', libelle: 'Documents', groupe: 'Dossiers', ordre: 140, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauDocuments }))) }, // CALX19
 
   { cle: 'postes-pertes', libelle: 'Postes de pertes', groupe: 'Résultats', ordre: 150, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauPertes }))) }, // CALX18

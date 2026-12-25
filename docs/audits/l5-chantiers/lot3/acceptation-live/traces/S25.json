@@ -1,0 +1,136 @@
+{
+ "profil": "rev_responsable",
+ "parcours": "S25",
+ "debut": "2026-12-25T02:40:31.347Z",
+ "connexion_ms": 2778,
+ "gestes": [
+  {
+   "nom": "documents de 72 avant",
+   "vu": {
+    "statut": "en_cours",
+    "signe": [
+     null,
+     null
+    ],
+    "ged": [
+     200,
+     0
+    ],
+    "ged_client": 0,
+    "portail": [
+     200,
+     0
+    ],
+    "actes": {
+     "s": 200,
+     "l": [
+      "11 Contrat d'installation brouillon",
+      "12 Livraison du matériel — reste à régler brouillon",
+      "13 Livraison du matériel — 90 % réglés brouillon",
+      "14 Réception des travaux brouillon",
+      "15 Quitus et certificat de garantie brouillon"
+     ]
+    }
+   },
+   "ms": 12270,
+   "url": "/chantiers?id=72",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 3 | 61 200 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu |",
+   "dh": [
+    "200 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 93 000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S25-01-documents-de-72-avant.png",
+   "reponses_api_lues": 25,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "SIGNER le bon de livraison (essai)",
+   "vu": {
+    "s": 200,
+    "signe_le": "2026-12-25T02:40:50.020145Z",
+    "statut": "en_cours"
+   },
+   "ms": 2390,
+   "url": "/chantiers?id=72",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 3 | 61 200 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu |",
+   "dh": [
+    "200 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 93 000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "documents de 72 après",
+   "vu": {
+    "nouveaux": {
+     "ged": [
+      "3 Bon de livraison CHT-202612-0005 brouillon"
+     ],
+     "ged_client": [],
+     "portail": [],
+     "actes": []
+    },
+    "bl": true,
+    "pv": false,
+    "statut": "en_cours",
+    "ecran": "bon de livraison (Essai acceptation). | par Responsable…",
+    "fil": [
+     "Responsable · 2026-12-25T02:40 · Signature client enreg…",
+     "Responsable · 2026-12-25T02:40 · Date de signature : — …"
+    ]
+   },
+   "ms": 16332,
+   "url": "/chantiers?id=72",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 3 | 61 200 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu |",
+   "dh": [
+    "200 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 93 000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S25-03-documents-de-72-après.png",
+   "reponses_api_lues": 25,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "total_ttc @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/68/argent/",
+  "montant @ /installations/chantiers/70/argent/",
+  "montant @ /installations/chantiers/80/argent/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/72/argent/"
+ ],
+ "fin": "2026-12-25T02:41:08.656Z"
+}

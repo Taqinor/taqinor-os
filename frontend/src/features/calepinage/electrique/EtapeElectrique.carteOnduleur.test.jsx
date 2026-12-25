@@ -1,5 +1,6 @@
 // Lot 25 (D6, R86 1944_c_apres_pose) — l'en-tête dit « 1 onduleur 5 kW » (résultat servi) ; la carte de l'étape Électrique ne dit
 // plus « Onduleur à désigner » sans rien d'autre : elle dit que le calcul compte cet onduleur et qu'aucun modèle n'est désigné.
+import { MESSAGE_DELAI_DEPASSE } from '../../../lib/apiError'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -38,6 +39,18 @@ describe('CarteOnduleur sans modèle désigné', () => {
       resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
     expect(screen.getByText('Onduleur à désigner')).toBeTruthy()
     expect(screen.getByText(/Le calcul compte 1 onduleur 5 kW ; aucun modèle n’est encore désigné ici\./)).toBeTruthy()
+  })
+
+  it('liste relue hors délai : la liste lue reste, « pas à jour » avec l’heure de la dernière lecture et « Réessayer »', () => {
+    const relire = vi.fn()
+    render(<CarteOnduleur id={1} entree={{ materiel: {}, candidats: { onduleurs: [{ id: 7, libelle: 'Onduleur 5 kW', champs_manquants: [] }] } }}
+      entreeEtat={{ enCours: false, erreur: MESSAGE_DELAI_DEPASSE, lueA: new Date(2026, 0, 5, 14, 32), relire }}
+      configs={{ configurations: [] }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('plus de temps que prévu')
+    expect(screen.getByRole('alert')).toHaveTextContent('Pas à jour : dernière lecture réussie à 14:32.')
+    expect(screen.getByRole('option', { name: 'Onduleur 5 kW' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(relire).toHaveBeenCalled()
   })
 
   it('ne dit rien quand le résultat ne sert aucun onduleur', () => {
@@ -818,6 +831,19 @@ describe('Lot 69 — étape Électrique en lecture seule', () => {
     render(<MemoryRouter><VerdictElectrique calepinageId={7} lectureSeule /></MemoryRouter>)
     expect(await screen.findByTestId('acal284-passer-outre-ratio_dc_ac')).toBeDisabled()
   })
+
+  /* « Réglages avancés » relit `evaluer-electrique` : refusée (409 archivé, 403 sans droit de modifier), la section
+     Verdict tombait en échec ; servie, elle montre le verdict du dossier. */
+  it.each([['409, dossier archivé', 409], ['403, droit de lire seul', 403], ['servie', 200]])(
+    'lecture seule, évaluation %s', async (_cas, status) => {
+      await rendreEtape({ contexte: { archive: true, permissions: DROIT }, lectureSeule: true })
+      if (status !== 200) calepinageApi.calepinages.evaluerElectrique = vi.fn().mockRejectedValue({ response: { status, data: {} } })
+      fireEvent.click(await screen.findByRole('button', { name: 'Réglages avancés' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Verdict' }))
+      const [vu, absent] = status === 200 ? ['calx249-panneau', 'calx249-erreur'] : ['calx249-erreur', 'calx249-panneau']
+      expect(await screen.findByTestId(vu)).toHaveTextContent(status === 200 ? 'Verdict électrique' : 'Verdict électrique indisponible.')
+      expect(screen.queryByTestId(absent)).toBeNull()
+    })
 })
 
 describe('FERMETURE — « Nombre d’onduleurs » et « Enregistrer » disent pourquoi ils sont fermés (R5-4)', () => {

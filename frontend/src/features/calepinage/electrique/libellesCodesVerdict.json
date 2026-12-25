@@ -30,6 +30,7 @@
   "CH_PARTITION_NON_EGALE": "Chaînes de longueurs inégales",
   "CH_MODULES_EN_RESERVE": "Modules en réserve hors chaîne",
   "CH_VOC_FROID_AU_DESSUS_V_MAX": "Tension à froid au-dessus du maximum de l’onduleur",
+  "CH_VOC_FROID_AU_DESSUS_ORGANES_DC": "Tension à froid au-dessus du matériel à courant continu",
   "CH_VMP_FROID_AU_DESSUS_MPPT": "Tension à froid au-dessus de la plage de suivi",
   "CH_VMP_CHAUD_SOUS_MPPT": "Tension à chaud sous la plage de suivi",
   "CH_VMP_CHAUD_SOUS_DEMARRAGE": "Tension à chaud sous le seuil de démarrage",

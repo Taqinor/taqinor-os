@@ -28,6 +28,7 @@ import BandeauProvenanceProduction, {
 } from './BandeauProvenanceProduction'
 import { estIncomplet, nomDeComposante } from './BandeauProvenanceProduction.helpers'
 import { libelleSource } from './DiagrammePertes.helpers'
+import { plansDesPans, productionHorsPose } from '../productionDeLaPose'
 import { LIBELLES_REGLAGES } from '../reglages/profilDepart'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 
@@ -688,6 +689,11 @@ describe('ReglagesUtilises — prop ouvert (ACAL698)', () => {
 /* ACAL995 — ce que le devis annoncera, lu dans `chiffrage` (design-context, ACAL993 ;
    forme `ventes/chiffrage_conception.json`, ACAL991). La simulation vaut la production
    de l'exemple « pose réelle » du même contrat (98 576 kWh) : écart −11,5 %. */
+/* P08-1 — la pose servie posée dans le plan de la conception « ville » : le cas où son chiffre est bien celui de la pose. */
+const alaConception = (data) => {
+  data.pose.pans = data.pose.pans.map((p) => ({ ...p, azimut_deg: 180, inclinaison_deg: 20 }))
+}
+
 describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () => {
   const ville = exempleContrat('ventes', 'chiffrage_conception', 'exemple_ville')
   const pose = exempleContrat('ventes', 'chiffrage_conception', 'exemple')
@@ -695,12 +701,27 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
     r.data.production.total.p50_kwh = pose.production_annuelle_kwh.valeur
     r.data.pose.kwc = kwcPose // la pose a la taille de la conception (71 kWc), sauf quand le test la change
+    alaConception(r.data) // P08-1 — et son plan (plein sud 20°), sauf quand le test le change
     if (conception !== undefined) r.data.conception = conception
     if (surcharge) surcharge(r.data)
     calepinageApi.calepinages.resultat.mockResolvedValue(r)
   }
   let kwcPose = 71
   beforeEach(() => { kwcPose = 71 })
+
+  const surLePan = (azimut, inclinaison) => (data) => {
+    data.pose.pans = [{ ...data.pose.pans?.[0], azimut_deg: azimut, inclinaison_deg: inclinaison }]
+    data.production = null
+    data.ecart_devis = null
+  }
+
+  it('P08-1 — pose à l’est, conception estimée plein sud : la ligne dit la phrase, aucun kWh', async () => {
+    simule(null, surLePan(90, 10))
+    rendreAvec(ville, false)
+    const ligne = await screen.findByTestId('acal995-devis-annonce')
+    expect(ligne).toHaveTextContent('votre pose orientée est 10° n’est pas encore simulée')
+    expect(ligne).not.toHaveTextContent('kWh/an')
+  })
 
   // T4-X9-004 — « Moteur du devis sur cette pose (aucun devis lié) : 7 037 kWh/an … (étude technique : +31,2 %) » : 7 037 kWh
   // était la production de la conception (4,40 kWc), pas de la pose (5,68 kWc), et le pourcentage comparait deux tailles.
@@ -791,6 +812,7 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     const { publierResultat } = await import('../atelier/simulationFraiche')
     const apres = reponseContrat('calepinage', 'calepinage_resultat', 'exemple').data
     apres.pose.kwc = 5.68
+    alaConception(apres)
     act(() => publierResultat(1, apres))
     const ligne = screen.getByTestId('acal995-devis-annonce')
     expect(ligne).toHaveTextContent('Conception du lead (71,00 kWc)')
@@ -914,6 +936,7 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
     r.data.production.total.p50_kwh = pose.production_annuelle_kwh.valeur
     r.data.pose.kwc = kwcPose
+    alaConception(r.data)
     let rendre
     calepinageApi.calepinages.resultat.mockReturnValue(new Promise((resolu) => { rendre = resolu }))
     rendreAvec(ville)
@@ -1030,6 +1053,7 @@ describe('ACAL995 — la ligne du devis annoncé est à l’étape Résultats, e
     const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
     r.data.production.total.p50_kwh = exempleContrat('ventes', 'chiffrage_conception', 'exemple').production_annuelle_kwh.valeur
     r.data.pose.kwc = 71
+    alaConception(r.data)
     r.data.conception = null
     r.data.ecart_devis = null
     calepinageApi.calepinages.resultat.mockResolvedValue(r)
@@ -1038,6 +1062,21 @@ describe('ACAL995 — la ligne du devis annoncé est à l’étape Résultats, e
     calepinageApi.parametres.get.mockResolvedValue({ data: {} })
   }
   const contexte = { chiffrage: ville, calepinage: {} }
+
+  it('P08-1 — pose à l’est : « Production de la conception » et la ligne du devis n’attribuent aucun kWh à la pose, la phrase une seule fois', async () => {
+    servirSansDevis()
+    const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    Object.assign(r.data, { production: null, ecart_devis: null })
+    r.data.pose.pans = [{ ...r.data.pose.pans?.[0], azimut_deg: 90, inclinaison_deg: 10 }]
+    r.data.conception = { production_annuelle_kwh: ville.production_annuelle_kwh.valeur }
+    calepinageApi.calepinages.resultat.mockResolvedValue(r)
+    render(<MemoryRouter><EtapeResultats calepinageId={1} contexte={contexte} /></MemoryRouter>)
+    const phrase = await screen.findByText(/votre pose orientée est 10° n’est pas encore simulée/, {}, { timeout: 4000 })
+    expect(phrase.closest('[data-zone="production-conception"]')).not.toBeNull()
+    expect(screen.getAllByText(/n’est pas encore simulée/)).toHaveLength(1)
+    expect(document.body.textContent.replace(/\s/g, ' ')).not.toContain(
+      formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 }).replace(/\s/g, ' '))
+  })
 
   it('sans devis lié, « standard ville » : la ligne est dans l’étape, une seule fois, hors du panneau « Avancé »', async () => {
     servirSansDevis()
@@ -1150,5 +1189,63 @@ describe('UN-CHIFFRE-CONSTRUCTEUR — pose modifiée non enregistrée : le P50 s
     expect(ligne.textContent).toMatch(/Pose non enregistrée ; simulation de la pose enregistrée : P50 13.000 kWh\/an/)
     act(() => publierPoseModifiee(1, false))
     expect(ligne.textContent).toMatch(/— Simulation : P50 13.000 kWh\/an/)
+  })
+})
+
+const chiffrageServi = (source = 'standard_ville', plan = { inclinaison_deg: 30, azimut_deg: 180 }) => ({
+  production_annuelle_kwh: { valeur: 8919, unite: 'kWh/an', source, etat: 'servi' },
+  plan_conception: plan,
+})
+const planSud = (inclinaisonDeg) => ({ inclinaisonDeg, azimutDeg: 180 })
+
+describe('P08-1 — la production affichée est-elle celle de cette pose ?', () => {
+  it('oui : simulation, calepinage enregistré, ou conception à la même orientation et inclinaison', () => {
+    const eo = [{ inclinaisonDeg: 10, azimutDeg: 90, estOuest: true }]
+    expect(productionHorsPose({ chiffrage: chiffrageServi('simulation'), plans: eo })).toBeNull()
+    expect(productionHorsPose({ chiffrage: chiffrageServi('calepinage_enregistre'), plans: eo })).toBeNull()
+    expect(productionHorsPose({ chiffrage: chiffrageServi(), plans: [planSud(30)] })).toBeNull()
+    expect(productionHorsPose({ chiffrage: chiffrageServi(), plans: [planSud(30.6)] })).toBeNull() // tolérance 1°
+    expect(productionHorsPose({ chiffrage: chiffrageServi(), plans: [] })).toBeNull() // rien de posé
+    expect(productionHorsPose({ chiffrage: { production_annuelle_kwh: { valeur: null, etat: 'indisponible' } }, plans: eo })).toBeNull()
+  })
+
+  it('non : inclinaison seule différente — la phrase dit les deux poses, sans kWh ni MAD', () => {
+    const r = productionHorsPose({ chiffrage: chiffrageServi(), plans: [planSud(10)] })
+    expect(r.phrase).toBe('estimation pour une pose plein sud (inclinaison 30°) ; votre pose plein sud 10° n’est pas encore simulée, lancez la simulation (étape Résultats)')
+    expect(r.phraseEconomie).toBe('économie non calculée pour votre pose plein sud 10°')
+  })
+
+  it('non : pan de toit orienté est, ou une zone Est-Ouest parmi des zones plein sud', () => {
+    expect(productionHorsPose({ chiffrage: chiffrageServi(), plans: [{ inclinaisonDeg: 25, azimutDeg: 90 }] }).pose).toBe('orientée est 25°')
+    const zones = [planSud(30), { inclinaisonDeg: 10, azimutDeg: 90, estOuest: true }, { inclinaisonDeg: 10, azimutDeg: 270, estOuest: true }]
+    expect(productionHorsPose({ chiffrage: chiffrageServi(), plans: zones }).pose).toBe('Est-Ouest 10°')
+  })
+
+  it('plan de la conception non servi : « non », quelle que soit la pose — l’écran ne suppose rien', () => {
+    for (const source of ['standard_ville', 'plan_par_defaut']) {
+      for (const plan of [null, [], { inclinaison_deg: null, azimut_deg: 180 }]) {
+        expect(productionHorsPose({ chiffrage: chiffrageServi(source, plan), plans: [planSud(20)] })?.pose, source).toBe('plein sud 20°')
+      }
+    }
+    expect(productionHorsPose({ chiffrage: chiffrageServi('standard_ville', null), plans: [planSud(20)] }).phrase)
+      .toBe('estimation sans plan de pose connu ; votre pose plein sud 20° n’est pas encore simulée, lancez la simulation (étape Résultats)')
+    expect(productionHorsPose({ chiffrage: chiffrageServi('plan_par_defaut', null), plans: [{ inclinaisonDeg: 20, azimutDeg: 90 }] }).phrase)
+      .toBe('estimation sur un toit supposé (plan par défaut) ; votre pose orientée est 20° n’est pas encore simulée, lancez la simulation (étape Résultats)')
+    expect(productionHorsPose({ chiffrage: chiffrageServi('standard_ville', null), plans: [] })).toBeNull() // rien de posé
+  })
+
+  it('plusieurs plans servis : « oui » seulement quand chaque pan a son plan et chaque plan son pan', () => {
+    const servis = [{ inclinaison_deg: 10, azimut_deg: 90 }, { inclinaison_deg: 10, azimut_deg: 270 }]
+    const eo = [90, 270].map((azimutDeg) => ({ inclinaisonDeg: 10, azimutDeg, estOuest: true }))
+    expect(productionHorsPose({ chiffrage: chiffrageServi('standard_ville', servis), plans: eo })).toBeNull()
+    expect(productionHorsPose({ chiffrage: chiffrageServi('standard_ville', servis), plans: [eo[0]] })).not.toBeNull()
+    expect(productionHorsPose({ chiffrage: chiffrageServi('standard_ville', servis), plans: [planSud(20)] }).phrase)
+      .toBe('estimation pour une pose orientée est 10° et orientée ouest 10° ; votre pose plein sud 20° n’est pas encore simulée, lancez la simulation (étape Résultats)')
+  })
+
+  it('lit les pans servis par le résultat', () => {
+    expect(plansDesPans([{ azimut_deg: 90, inclinaison_deg: 15 }, { azimut_deg: null, inclinaison_deg: 15 }]))
+      .toEqual([{ azimutDeg: 90, inclinaisonDeg: 15 }])
+    expect(plansDesPans(undefined)).toEqual([])
   })
 })

@@ -122,7 +122,10 @@ class TestSourceUniqueDeLaGarde(SimpleTestCase):
         anciens = (moteur.MASQUER_ECONOMIES, moteur.PUISSANCE_INCONNUE,
                    moteur.ECONOMIES_SANS_ANCRAGE)
         try:
+            # Les trois drapeaux sont des globales du moteur : un test antérieur du même
+            # processus peut avoir laissé le troisième vrai (PR 1725, paquet 4).
             moteur.MASQUER_ECONOMIES = moteur.PUISSANCE_INCONNUE = False
+            moteur.ECONOMIES_SANS_ANCRAGE = False
             self.assertFalse(moteur._sans_economies_publiees())
             moteur.MASQUER_ECONOMIES = True
             self.assertTrue(moteur._sans_economies_publiees())

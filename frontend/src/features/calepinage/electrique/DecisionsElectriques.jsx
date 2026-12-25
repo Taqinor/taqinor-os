@@ -4,7 +4,7 @@ import { ListChecks } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
-import { AvisConflit, AvisRelecture } from './AvisSaisies'
+import { AlerteEcriture, AvisConflit, AvisRelecture } from './AvisSaisies'
 import { SAISIE_PERDUE, lectureRelancable, rapprocherCorps } from './ecritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
@@ -206,7 +206,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
         {garde ? <AvisRelecture testid="acal154-pas-a-jour" onReessayer={() => lire(true)} /> : null}
 
         {generaux.length
-          ? <p role="alert" className="text-sm text-destructive" data-testid="acal154-bandeau">{generaux.join(' ')}</p>
+          ? <AlerteEcriture signal={erreurs} className="text-sm text-destructive" data-testid="acal154-bandeau">{generaux.join(' ')}</AlerteEcriture>
           : null}
 
         <form className="flex flex-col gap-5" onSubmit={enregistrer} data-testid="acal154-formulaire">

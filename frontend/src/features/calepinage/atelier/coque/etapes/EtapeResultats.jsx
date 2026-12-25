@@ -1,3 +1,4 @@
+import { plansDesPans, productionHorsPose } from '../../../productionDeLaPose' // P08-1
 import { useEffect, useState } from 'react'
 import { panneauxDuModule } from '../../cibleAuModule'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -220,7 +221,7 @@ const ditTaille = ({ panneaux, kwc, watt = null }) => `${formatNumber(kwc, { dec
   typeof panneaux === 'number' ? ` (${panneauxDuModule(panneaux, watt)})` : ''}`
 
 /** R27-2 — exportée pour son test (le module de test de l’étape dépasse 2 000 lignes). */
-export function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false, avant = false, enregistree = false }) {
+export function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false, avant = false, enregistree = false, horsPose = null }) {
   // R104-9 — une autre pose est à l'écran : celle des chiffres servis se nomme « la pose enregistrée », jamais « votre pose ».
   const [laPose, deLaPose] = enregistree ? ['la pose enregistrée', 'de la pose enregistrée'] : ['votre pose', 'de votre pose']
   const kwh = typeof bloc.production_annuelle_kwh === 'number' ? bloc.production_annuelle_kwh : null
@@ -256,7 +257,10 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
   return (
     <section className="cal-res-carte cal-res-carte-conception flex flex-col gap-1" data-zone="production-conception"
       data-chiffre={different ? 'deux' : 'un-seul'}>
-      {autreTaille ? (
+      {horsPose ? (
+        // P08-1 — la conception n'est pas calculée pour cette pose : aucun kWh ne lui est attribué ; simulée, son chiffre est ci-dessous.
+        sansChiffre || simulee ? null : <p data-zone="pose-non-simulee">{horsPose.phrase}</p>
+      ) : autreTaille ? (
         <>
           <p>
             {`Production de la conception : ${dit(kwh)}, calculée pour la conception du lead : ${ditTaille(taille)} — `
@@ -281,7 +285,7 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
       {envoye && duDevis == null && (
         <p className="cal-res-sourdine">{`Le devis ${etatDuDevis(envoye.statut)} `}{lien}{remplace}{' ne porte pas de production enregistrée.'}</p>
       )}
-      {envoye && duDevis != null && !different && (
+      {envoye && duDevis != null && !different && !horsPose && (
         <p className="cal-res-sourdine">{`Le devis ${etatDuDevis(envoye.statut)} `}{lien}{remplace}{' porte le même chiffre.'}</p>
       )}
       {different && (
@@ -364,16 +368,35 @@ function EntreeVersions({ calepinageId }) {
 
 /** ACAL1638 — « Le devis annonce » (ACAL995) à l'étape guidée : le chiffre IMPRIMÉ par le devis lié (`ecart_devis`
     servi, ACAL104) et l'écart avec l'étude technique TEL QUE SERVI ; l'écart est tu quand la simulation est incomplète
-    (un plafond n'est pas un chiffre à comparer). Sans devis lié ou sans chiffre servi : rien. */
-function DevisAnnonce({ ecart, complet }) {
-  const kwh = ecart?.production_devis_kwh
-  if (typeof kwh !== 'number') return null
-  const pct = complet && typeof ecart.ecart_pct === 'number' ? ecart.ecart_pct : null
+    (un plafond n'est pas un chiffre à comparer). Sans devis lié ou sans chiffre servi : rien.
+    ACAL2015 / D-ACAL-275 — un devis ENVOYÉ est servi (`conception.devis_envoye`) : « annonce » est à lui, nommé par sa
+    référence ; le devis lié plus récent (brouillon), si son chiffre diffère, est dit à part, jamais comme une annonce. */
+function DevisAnnonce({ ecart, complet, conception }) {
+  const envoye = conception?.devis_envoye
+  const statutLu = [conception?.devis_lie, envoye?.version_plus_recente].find((d) => d?.devis === ecart?.devis)?.statut
+  // Un envoyé refusé ou expiré cède « annonce » au devis envoyé après lui.
+  const remplace = ['refuse', 'expire'].includes(envoye?.statut) && ['envoye', 'accepte'].includes(statutLu)
+  const autre = !!envoye && !remplace && ecart?.devis != null && ecart.devis !== envoye.devis
+  const lu = typeof ecart?.production_devis_kwh === 'number' ? ecart.production_devis_kwh : null
+  const kwh = autre ? envoye.production_annuelle_kwh : lu
+  const dit = (n) => `${formatNumber(n, { decimals: 0 })} kWh/an`
+  const pct = !autre && complet && typeof ecart?.ecart_pct === 'number' ? ecart.ecart_pct : null
+  const apart = autre && lu !== null && (typeof kwh !== 'number' || Math.round(lu) !== Math.round(kwh))
+  const reference = remplace ? ecart?.reference : envoye?.reference
   return (
-    <p className="cal-res-sourdine m-0" data-testid="acal1638-devis-annonce">
-      {`Le devis annonce : ${formatNumber(kwh, { decimals: 0 })} kWh/an`}
-      {pct !== null && ` (${ecartEstNul(pct) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(pct)}`})`}
-    </p>
+    <>
+      {typeof kwh === 'number' && (
+        <p className="cal-res-sourdine m-0" data-testid="acal1638-devis-annonce">
+          {`Le devis ${reference ? `${reference} ` : ''}annonce : ${dit(kwh)}`}
+          {pct !== null && ` (${ecartEstNul(pct) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(pct)}`})`}
+        </p>
+      )}
+      {apart && (
+        <p className="cal-res-sourdine m-0" data-testid="acal2015-brouillon-a-part">
+          {`${statutLu === 'brouillon' ? 'Brouillon' : 'Devis non envoyé'} ${ecart.reference || 'sans référence'} : ${dit(lu)}`}
+        </p>
+      )}
+    </>
   )
 }
 
@@ -801,12 +824,13 @@ export default function EtapeResultats({
           : <p className="cal-res-carte" data-zone="production-sans-panneau">Posez des panneaux pour voir la production.</p>)
         : data?.conception
           ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
-            p50={complet && !nulle ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} avant={!simule} enregistree={autrePose} />
+            p50={complet && !nulle ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} avant={!simule} enregistree={autrePose}
+            horsPose={productionHorsPose({ chiffrage: (contexte.etat === 'ok' ? contexte.donnees?.chiffrage : null) ?? contexteAtelier?.chiffrage, plans: plansDesPans(data?.pose?.pans) })} />
           : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet}
             pose={data?.pose} />}
       {/* ACAL1638 / D-ACAL-203 — dès qu'un devis est lié, la ligne dit ce que le document imprime : le chiffre unique
           (ACAL2015) ne remplace que la production de la conception, jamais ce que le devis annonce. */}
-      {!uniqueChiffre && !brouillonLie && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
+      {!uniqueChiffre && !brouillonLie && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} conception={data?.conception} />}
       <DevisSansEcart data={data} />
     </>
   )

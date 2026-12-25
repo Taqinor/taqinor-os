@@ -258,6 +258,7 @@ export default function BarreProjet({
       ) : onDevis && peutDevis && (
         <BoutonMarine onClick={cliquer} className="cal-bouton-devis"
           data-testid="cal-generer-devis-haut" disabled={occupe || refusDevis != null || motifBloque != null}
+          title={(!occupe && (refusDevis || motifBloque)) || undefined}
           aria-busy={occupe || undefined}>
           {occupe ? libelleOccupe : libelleDevis}
         </BoutonMarine>

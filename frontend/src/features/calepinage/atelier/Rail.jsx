@@ -8,7 +8,7 @@ import {
 } from '../../../ui'
 import { HelpTip } from '../../../ui/HelpTip'
 import { GLOSSAIRE_ONGLETS } from '../commun/glossaireOnglets'
-import { ONGLETS, PARAM_ONGLET, ongletParCle, resoudreOnglet } from './onglets'
+import { HAUTEUR_RESERVEE, ONGLETS, PARAM_ONGLET, ongletParCle, resoudreOnglet } from './onglets'
 // Le bandeau des étapes du mode guidé n'est PAS un onglet : il vit hors d'atelier/ (CALX383).
 // Le bandeau d'étapes du mode guidé n'est pas un onglet : il vit hors d'atelier/ (CALX383).
 import RailGuide from '../commun/RailGuide'
@@ -17,7 +17,7 @@ import ZoneEcriture from '../commun/ZoneEcriture'
 import { DossierArchiveContext, RAISON_DOSSIER_ARCHIVE } from '../commun/dossierArchive'
 import { useModeExpertParAdresse } from './modeExpert'
 import { PARAM_CHAMP, amenerDansLaVue, useOuvrirChamp } from './ouvrirChamp'
-import { ReserveOngletContext, styleReserve } from './reserveOnglet'
+import { ReserveOngletContext } from './reserveOnglet'
 import {
   ECRANS_ETAPE, ongletsVisibles, premierOngletEtape, useParcours, vueParcours,
 } from './parcoursGuide'
@@ -101,10 +101,11 @@ import {
    ========================================================================== */
 
 /* Dossier archivé : ces onglets ne font que saisir — le panneau entier est désactivé. Les autres mêlent lecture et
-   écriture et posent leur `ZoneEcriture` autour des seules écritures. */
+   écriture et posent leur `ZoneEcriture` autour des seules écritures. « Contrôle rapide d’une chaîne » n’y est pas :
+   il calcule sans rien enregistrer, il reste utilisable (comme en guidé). */
 const ONGLETS_DE_SAISIE = new Set([
   'releve', 'pompage', 'pose-reelle', 'consommation-mesuree', 'equipements-electriques', 'reprise-visite',
-  'controle-chaine', 'postes-pertes', 'photos', 'decisions-electriques', 'saisies-electriques', 'plan', 'pente',
+  'postes-pertes', 'photos', 'decisions-electriques', 'saisies-electriques', 'plan', 'pente',
   'terrain', 'ombriere',
 ])
 
@@ -239,6 +240,11 @@ function RailCorps({
     signalerOuverture(cleActive)
   }, [cleActive])
 
+  // ACAL437 — un autre onglet se lit depuis son début : le défilement du précédent ne le suit pas.
+  useEffect(() => {
+    if (panneauRef.current) panneauRef.current.scrollTop = 0
+  }, [cleActive])
+
   /* Un changement d'onglet n'écrase pas les autres paramètres de l'URL : le
      calepinage peut en porter d'autres (filtre, variante) qu'on n'a pas à
      connaître ici. */
@@ -271,6 +277,10 @@ function RailCorps({
   // ACAL1268 (D-ACAL-66) — pompage : les onglets de résultats et d'électrique du réseau ne s'ouvrent pas (carte de renvoi).
   const pompageSansReseau = estAtelierPompage(contexte)
     && (actif?.groupe === 'Résultats' || ECRANS_ETAPE.electrique.onglets.includes(cleActive))
+  const reserve = !ecran && actif?.hauteurMin ? { minHeight: actif.hauteurMin } : null
+  /* ACAL437 (D-ACAL-197) — Production et Pertes (ceux qui réservent la hauteur d'écran) ne la dépassent jamais : le contenu
+     plus haut défile DANS le panneau. « En chargement » et « chargé » occupent la même boîte, la page ne saute pas. */
+  const plafond = reserve?.minHeight === HAUTEUR_RESERVEE ? { maxHeight: HAUTEUR_RESERVEE, overflowY: 'auto' } : undefined
   const libelleActif = ecran ? ecran.libelle : actif?.libelle
   // ELEC-EXPERT — un onglet rangé dans une autre étape peut porter un geste que celle-ci doit offrir (registre
   // `gesteEtape`). En Expert seulement : en guidé, l'écran d'étape l'offre déjà. Sans réseau (pompage), rien.
@@ -333,12 +343,13 @@ function RailCorps({
       ))}
 
       {actif && Composant && !(dansCoque && !expert) && (
-        <TabsContent ref={panneauRef} value={cleVue} data-testid="cal-onglet-panneau">
+        <TabsContent ref={panneauRef} value={cleVue} data-testid="cal-onglet-panneau"
+          className="print:!max-h-none print:!overflow-visible" style={plafond}>
           {archive && (
             <p role="status" className="mt-3 text-sm text-muted-foreground">{RAISON_DOSSIER_ARCHIVE}</p>
           )}
           <DossierArchiveContext.Provider value={archive}>
-          <ReserveOngletContext.Provider value={ecran ? null : styleReserve(cleActive) ?? null}>
+          <ReserveOngletContext.Provider value={reserve}>
           <ErrorBoundary
             key={cleVue}
             fallback={<EchecOnglet libelle={libelleActif} />}
@@ -346,7 +357,7 @@ function RailCorps({
             <Suspense
               fallback={(
                 <div role="status" aria-label="Chargement…" className="mt-3 space-y-3"
-                  style={ecran ? undefined : styleReserve(cleActive) ?? (actif?.hauteurMin ? { minHeight: actif.hauteurMin } : undefined)}>
+                  style={reserve ?? undefined}>
                   <SkeletonCard />
                   <SkeletonText lines={2} />
                 </div>

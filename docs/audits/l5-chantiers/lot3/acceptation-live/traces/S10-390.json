@@ -1,0 +1,254 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S10-390",
+ "debut": "2026-12-25T02:03:28.638Z",
+ "connexion_ms": 2877,
+ "gestes": [
+  {
+   "nom": "Plus /interventions",
+   "vu": {
+    "main": [
+     0,
+     390
+    ],
+    "vw": 390,
+    "rails": [
+     "TAQINOR Démo|ERP SOLAIRE|CHANTIERS|DIRECTEUR|Ma journée|Chantiers|Demandes d'achat|Approvi",
+     "Ma journée|Chantiers|Demandes d'achat|Approvisionnement|Import & douane|Interventions|Plan",
+     "CHANTIERS"
+    ],
+    "err": false
+   },
+   "ms": 5953,
+   "url": "/interventions",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CH",
+   "dh": [],
+   "capture": "S10-390-01-Plus-interventions.png",
+   "reponses_api_lues": 23,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /planification/suivi-gps",
+   "vu": {
+    "main": [
+     0,
+     390
+    ],
+    "vw": 390,
+    "rails": [
+     "TAQINOR Démo|ERP SOLAIRE|CHANTIERS|DIRECTEUR|Ma journée|Chantiers|Demandes d'achat|Approvi",
+     "Ma journée|Chantiers|Demandes d'achat|Approvisionnement|Import & douane|Interventions|Plan",
+     "CHANTIERS"
+    ],
+    "err": false
+   },
+   "ms": 5664,
+   "url": "/planification/suivi-gps",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CH",
+   "dh": [],
+   "capture": "S10-390-02-Plus-planification-suivi-gps.png",
+   "reponses_api_lues": 21,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /chantiers/demandes-achat",
+   "vu": {
+    "main": [
+     0,
+     390
+    ],
+    "vw": 390,
+    "rails": [
+     "TAQINOR Démo|ERP SOLAIRE|CHANTIERS|DIRECTEUR|Ma journée|Chantiers|Demandes d'achat|Approvi",
+     "Ma journée|Chantiers|Demandes d'achat|Approvisionnement|Import & douane|Interventions|Plan",
+     "Chantiers"
+    ],
+    "err": false
+   },
+   "ms": 6025,
+   "url": "/chantiers/demandes-achat",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CH",
+   "dh": [],
+   "capture": "S10-390-03-Plus-chantiers-demandes-achat.png",
+   "reponses_api_lues": 23,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /chantiers/approvisionnement",
+   "vu": {
+    "main": [
+     0,
+     390
+    ],
+    "vw": 390,
+    "rails": [
+     "TAQINOR Démo|ERP SOLAIRE|CHANTIERS|DIRECTEUR|Ma journée|Chantiers|Demandes d'achat|Approvi",
+     "Ma journée|Chantiers|Demandes d'achat|Approvisionnement|Import & douane|Interventions|Plan",
+     "Chantiers"
+    ],
+    "err": false
+   },
+   "ms": 5532,
+   "url": "/chantiers/approvisionnement",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CH",
+   "dh": [],
+   "capture": "S10-390-04-Plus-chantiers-approvisionnement.png",
+   "reponses_api_lues": 20,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /chantiers/import",
+   "vu": {
+    "main": [
+     0,
+     390
+    ],
+    "vw": 390,
+    "rails": [
+     "TAQINOR Démo|ERP SOLAIRE|CHANTIERS|DIRECTEUR|Ma journée|Chantiers|Demandes d'achat|Approvi",
+     "Ma journée|Chantiers|Demandes d'achat|Approvisionnement|Import & douane|Interventions|Plan",
+     "Chantiers"
+    ],
+    "err": false
+   },
+   "ms": 5551,
+   "url": "/chantiers/import",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CH",
+   "dh": [],
+   "capture": "S10-390-05-Plus-chantiers-import.png",
+   "reponses_api_lues": 20,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /parc",
+   "vu": {
+    "main": [
+     0,
+     390
+    ],
+    "vw": 390,
+    "rails": [
+     "TAQINOR Démo|ERP SOLAIRE|CHANTIERS|DIRECTEUR|Ma journée|Chantiers|Demandes d'achat|Approvi",
+     "Ma journée|Chantiers|Demandes d'achat|Approvisionnement|Import & douane|Interventions|Plan",
+     "Chantiers"
+    ],
+    "err": false
+   },
+   "ms": 5763,
+   "url": "/parc",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CH",
+   "dh": [],
+   "capture": "S10-390-06-Plus-parc.png",
+   "reponses_api_lues": 20,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /atelier",
+   "vu": {
+    "main": [
+     0,
+     390
+    ],
+    "vw": 390,
+    "rails": [
+     "TAQINOR Démo|ERP SOLAIRE|CHANTIERS|DIRECTEUR|Ma journée|Chantiers|Demandes d'achat|Approvi",
+     "Ma journée|Chantiers|Demandes d'achat|Approvisionnement|Import & douane|Interventions|Plan",
+     "CHANTIERS"
+    ],
+    "err": false
+   },
+   "ms": 5577,
+   "url": "/atelier",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CH",
+   "dh": [],
+   "capture": "S10-390-07-Plus-atelier.png",
+   "reponses_api_lues": 22,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /atelier/kits",
+   "vu": {
+    "main": [
+     0,
+     390
+    ],
+    "vw": 390,
+    "rails": [
+     "TAQINOR Démo|ERP SOLAIRE|CHANTIERS|DIRECTEUR|Ma journée|Chantiers|Demandes d'achat|Approvi",
+     "Ma journée|Chantiers|Demandes d'achat|Approvisionnement|Import & douane|Interventions|Plan",
+     "CHANTIERS"
+    ],
+    "err": false
+   },
+   "ms": 5520,
+   "url": "/atelier/kits",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CH",
+   "dh": [],
+   "capture": "S10-390-08-Plus-atelier-kits.png",
+   "reponses_api_lues": 21,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /production",
+   "vu": {
+    "main": [
+     0,
+     390
+    ],
+    "vw": 390,
+    "rails": [
+     "TAQINOR Démo|ERP SOLAIRE|CHANTIERS|DIRECTEUR|Ma journée|Chantiers|Demandes d'achat|Approvi",
+     "Ma journée|Chantiers|Demandes d'achat|Approvisionnement|Import & douane|Interventions|Plan",
+     "Chantiers"
+    ],
+    "err": false
+   },
+   "ms": 5699,
+   "url": "/production",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CH",
+   "dh": [],
+   "capture": "S10-390-09-Plus-production.png",
+   "reponses_api_lues": 21,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /outillage",
+   "vu": {
+    "main": [
+     0,
+     390
+    ],
+    "vw": 390,
+    "rails": [
+     "TAQINOR Démo|ERP SOLAIRE|CHANTIERS|DIRECTEUR|Ma journée|Chantiers|Demandes d'achat|Approvi",
+     "Ma journée|Chantiers|Demandes d'achat|Approvisionnement|Import & douane|Interventions|Plan",
+     "CHANTIERS"
+    ],
+    "err": false
+   },
+   "ms": 5562,
+   "url": "/outillage",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CH",
+   "dh": [],
+   "capture": "S10-390-10-Plus-outillage.png",
+   "reponses_api_lues": 21,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/",
+  "prix_achat @ /stock/catalogue-achat/"
+ ],
+ "fin": "2026-12-25T02:04:26.237Z"
+}

@@ -1,6 +1,8 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
+import { MESSAGE_DELAI_DEPASSE } from '../../../lib/apiError'
+import { estDelaiDepasse } from '../delaiReseau'
 import useResource from '../../../hooks/useResource'
 import { formatNumber } from '../../../lib/format'
 import { toastSuccess } from '../../../lib/toast'
@@ -20,7 +22,7 @@ import {
   DELAIS_RELECTURE_MS, PLAFOND_RECALCUL_MS, signalerPoseDifferente, suiteDeRelectures, usePhraseDuRefus,
 } from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
-import { AvisConflit, AvisLectureSeule } from './AvisSaisies'
+import { AlerteEcriture, AvisConflit, AvisLectureSeule } from './AvisSaisies'
 import { fermetureAtelier, motifFermeture } from '../conflitEcriture'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
@@ -187,7 +189,7 @@ function NombreOnduleurs({ id, entree, lectureSeule, motif, onApplique }) {
         </button>
       </div>
       <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
-      {refus && <p role="alert" className="cel-refus">{refus}</p>}
+      {refus && <AlerteEcriture className="cel-refus">{refus}</AlerteEcriture>}
     </form>
   )
 }
@@ -285,7 +287,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
         </select>
       </div>
       <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
-      {refus && <p role="alert" className="cel-refus">{refus}</p>}
+      {refus && <AlerteEcriture className="cel-refus">{refus}</AlerteEcriture>}
       {entree && <NombreOnduleurs id={id} entree={entree} lectureSeule={lectureSeule} motif={motif} onApplique={onApplique} />}
       {proposeServi && (
         <p role="status" data-testid="cal-elec-onduleur-propose" className="cel-devis-retenu">{`proposé par le calcul : ${proposeServi}`}</p>
@@ -293,6 +295,8 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
       {echecCatalogue && (
         <p role="alert" className="cel-refus">
           La liste des onduleurs n’a pas pu être lue.{' '}
+          {entreeEtat.erreur === MESSAGE_DELAI_DEPASSE && `${MESSAGE_DELAI_DEPASSE} `}
+          {entree && entreeEtat.lueA && `Pas à jour : dernière lecture réussie à ${entreeEtat.lueA.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}. `}
           <button type="button" className="cel-lien" onClick={entreeEtat.relire}>Réessayer</button>
         </p>
       )}
@@ -412,7 +416,11 @@ export default function EtapeElectrique(props) {
     .then((r) => { if (r?.data) publierResultat(p.id, r.data); return { data: r?.data ?? null, le: p.enregistreLe } }), cle)
   const resultat = resultatLu?.data ?? null
   const resultatAJour = !resultatEnCours && String(resultatLu?.le ?? null) === String(enregistreLe ?? null)
-  const { data: entree, loading: entreeEnCours, error: entreeErreur, refetch: relireEntree } = useResource((p) => calepinageApi.calepinages.entreeElectrique(p.id), cle, { select: (r) => r?.data ?? null })
+  const [entreeLueA, setEntreeLueA] = useState(null) // heure de la dernière lecture réussie (« pas à jour »)
+  const { data: entree, loading: entreeEnCours, error: entreeErreur, refetch: relireEntree } = useResource((p) => calepinageApi.calepinages.entreeElectrique(p.id), cle, {
+    select: (r) => { setEntreeLueA(new Date()); return r?.data ?? null },
+    errorMessage: (err) => (estDelaiDepasse(err) ? MESSAGE_DELAI_DEPASSE : null),
+  })
   const { data: configs } = useResource((p) => calepinageApi.calepinages.configurationsOnduleur(p.id), cle, { select: (r) => r?.data ?? null })
 
   // Les couleurs de chaîne sont dessinées par le constructeur (`scene3d`, ACAL286) à partir de la table
@@ -589,7 +597,7 @@ export default function EtapeElectrique(props) {
         <PretAEnvoyer key={relecture} calepinageId={id} filtre="electrique" court unSeulPoint testIdCompte="cal-electrique-synthese"
           surRegler={reglerIci} />
       )}
-      <CarteOnduleur id={id} entree={entree} entreeEtat={{ enCours: entreeEnCours, erreur: entreeErreur, relire: relireEntree }} configs={configs} resultat={resultat} lectureSeule={lectureSeule}
+      <CarteOnduleur id={id} entree={entree} entreeEtat={{ enCours: entreeEnCours, erreur: entreeErreur, lueA: entreeLueA, relire: relireEntree }} configs={configs} resultat={resultat} lectureSeule={lectureSeule}
         onApplique={relire} perime={masque} enRecalcul={enRecalcul} motif={lectureSeule ? motifFermeture(fermeture) : undefined} />
       <section className="cel-schema" data-testid="cal-elec-schema-voir">
         <span className="cel-schema-picto" aria-hidden="true">

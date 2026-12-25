@@ -2,7 +2,7 @@ import { useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { formatNumber } from '../../../lib/format'
 import { Badge, Button, Spinner } from '../../../ui'
-import { AvisConflit, AvisRelecture } from './AvisSaisies'
+import { AlerteEcriture, AvisConflit, AvisRelecture } from './AvisSaisies'
 import { lectureRelancable } from './ecritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
@@ -79,7 +79,7 @@ export default function ConfigurationsOnduleur({
       {echecLecture && !echecLecture.relancable && (
         <p role="alert" className="text-sm text-destructive" data-testid="acal617-erreur">Comparaison indisponible.</p>
       )}
-      {erreur && <p role="alert" className="text-sm text-destructive" data-testid="acal617-erreur">{erreur}</p>}
+      {erreur && <AlerteEcriture className="text-sm text-destructive" data-testid="acal617-erreur">{erreur}</AlerteEcriture>}
       <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
       {donnees?.motif_vide && <p className="text-sm text-muted-foreground" data-testid="acal617-vide">{donnees.motif_vide}</p>}
       <ul className="mt-2 flex flex-col gap-3">

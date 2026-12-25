@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react'
 import { Button } from '../../../ui'
+import { amenerDansLaVue } from '../atelier/ouvrirChamp'
 import { SORTIES_FERMETURE, fermetureAtelier } from '../conflitEcriture'
 
 /* R105-7 — ce que l'écran des saisies électriques dit d'une écriture : faite, sans objet, ou en attente d'un choix parce
@@ -23,6 +25,8 @@ export function AvisLectureSeule({ contexte = null }) {
     <div role="status" className="flex flex-col gap-1 rounded border border-border p-3 text-sm" data-testid="elec-lecture-seule">
       <p className="font-medium">Réglages électriques en lecture seule</p>
       <p>{raison}</p>
+      {/* L'espace garde deux phrases distinctes dans le texte lu et copié (invisible : conteneur flex). */}
+      {geste ? ' ' : null}
       {geste ? <p className="text-muted-foreground">{geste}</p> : null}
     </div>
   )
@@ -113,4 +117,18 @@ export function AvisRelecture({ texte = PAS_A_JOUR, testid, onReessayer }) {
       <Button type="button" size="sm" variant="outline" onClick={onReessayer}>Réessayer</Button>
     </div>
   )
+}
+
+/** P06-1 — le refus ou la non-confirmation d'une écriture : le bouton cliqué peut être des centaines de pixels plus bas, le
+    message est donc amené dans la vue et reçoit le focus. `signal` : ce qui change à chaque nouveau message (`null` : rien). */
+export function AlerteEcriture({ as = 'p', signal, children, ...reste }) {
+  const boite = useRef(null)
+  const cle = signal === undefined ? children : signal
+  useEffect(() => {
+    if (!cle) return
+    amenerDansLaVue(boite.current)
+    boite.current?.focus?.({ preventScroll: true })
+  }, [cle])
+  const Balise = as
+  return <Balise ref={boite} tabIndex={-1} role="alert" {...reste}>{children}</Balise>
 }

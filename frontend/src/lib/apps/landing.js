@@ -34,6 +34,7 @@ export function resolveLandingFromAuth(auth) {
     disabledModules: auth?.modulesDesactives || [],
     role: auth?.role || 'normal',
     permissions: auth?.permissions || [],
+    roleNom: auth?.role_nom || null,
   })
   return resolveLandingPath(moduleConfigs, getLastModuleSegment(), { apps })
 }

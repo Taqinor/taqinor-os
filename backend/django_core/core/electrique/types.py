@@ -525,6 +525,10 @@ class EntreeElectrique:
     #: ``chaines_inegales_entre_entrees`` (déclencheur plus large, écrêtage
     #: compris). Hors de toute empreinte d'entrée, comme le précédent.
     chaines_inegales_sur_bloquant_seul: bool = False
+    #: Tensions assignées de l'appareillage DC du catalogue de la société :
+    #: ``((organe, volts), …)``, organe parmi sectionneur, parafoudre, fusible.
+    #: Vide = le seul matériel courant de 1000 V DC (``tensions_dc``).
+    tensions_organes_dc: tuple = ()
 
     @property
     def nb_modules(self):

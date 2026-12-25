@@ -148,7 +148,7 @@ import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
 // et le module posé sur chaque pan (`AreaRecord.moduleId`) : c'est ce couple qui part dans le
 // document à chaque sérialisation (`SerializeMeta.modules`). Sans cette ligne, `modules[]` et
 // `zones[].geometry.moduleId` n'étaient JAMAIS écrits et le choix se perdait au rechargement.
-import { affectationDesPans, lireModulesDisponibles, moduleDeDepart } from './roofPro11/moduleSelect';
+import { affectationDesPans, lireModulesDisponibles, moduleDeDepart, moduleDeclare } from './roofPro11/moduleSelect';
 import { remplacerParPanVierge } from './roofPro11/repriseModule'; // ACAL1416
 import { cibleFermetureToit, ZOOM_MAX_CARTE_ATELIER } from './roofPro11/vueFermetureToit'; // ACAL1422
 import { refleterTypeDeToit } from './roofPro11/refleterTypeDeToit'; // P1
@@ -691,8 +691,8 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   // position relative (offset GPS → ENU). `count` = nombre de panneaux RÉELLEMENT posés.
   // ACAL64 — l'identifiant vient de LA fabrique (`zones.ts::prochainId`) : max(n)+1 sur les
   // pans EXISTANTS, jamais un compteur de session qui repartait de zéro sur un dossier rouvert.
-  const newAreaRecord = (existants?: readonly { id: string }[]): AreaRecord =>
-    panVierge(existants ?? areas, [], moduleDeDepart(lireModulesDisponibles(opts.modulesDisponibles))); // ACAL913
+  let duDossier: ReturnType<typeof moduleDeclare> = null; const newAreaRecord = (existants?: readonly { id: string }[]): AreaRecord =>
+    panVierge(existants ?? areas, [], duDossier ?? moduleDeDepart(lireModulesDisponibles(opts.modulesDisponibles))); // ACAL913 ; toute pose neuve prend le panneau du dossier
   // PV19 — origine DEVIS mémorisée à l'hydratation (jamais devinée) : elle alimente le
   // meta de sérialisation par défaut. Null tant qu'aucun devis n'a hydraté le builder.
   let devisOrigin: { devisId: string | number | null; panelWatt: number | null; scenario: import('./roofPro11/prefill').LayoutScenario | null } | null = null;
@@ -2114,14 +2114,14 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     // (`cibleVendue: false`) n'a AUCUNE vente derrière lui.
     cibleVendue = h.cibleVendue;
     derniereCible = { cibleVendue: h.cibleVendue, neededPanels: h.neededPanels }; ctx.panneauxDevis = h.neededPanels; // ACAL925, R2-13
-    const layout = devis.geometrie?.roof_layout ?? null;
+    const layout = devis.geometrie?.roof_layout ?? null; duDossier = moduleDeclare(layout);
     // ACAL31 — mesures (CAL102), zones d'exclusion (CAL69), retraits (CAL76), horizon (CAL93),
     // scène (CALX119), bâtiments (CALX100) et fond (CALX107) sont relus par
     // `appliquerHydratationAuCtx` ci-dessus — la MÊME fonction pour les deux boots.
     reporterContact(h.contact);
     // ACAL913 — document SANS aucun module : celui de départ (celui du devis s'il est au catalogue).
     // ACAL1273 — posé APRÈS le remplacement des pans par ceux du document (avant, il partait avec eux).
-    const poserDepart = () => poserModuleDeDepart(areas, layout?.zones, moduleDeDepart(lireModulesDisponibles(opts.modulesDisponibles), h.panelWatt));
+    const poserDepart = () => poserModuleDeDepart(areas, layout?.zones, moduleDeDepart(lireModulesDisponibles(opts.modulesDisponibles), h.panelWatt), layout);
     poserDepart();
     // Origine du design : reprise telle quelle dans l'export (meta de sérialisation).
     // ACAL31 — seulement quand le payload porte un id de devis : un calepinage sans devis
@@ -4291,7 +4291,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     // validateur et même refus de croisement que le tracé ; le pan actif est figé d'abord,
     // puis le nouveau est chargé et fermé par la voie du tracé (`loadArea` → `recalc`).
     ajouterPanDepuisContour: (contourLngLat: unknown) => {
-      const verdict = nouveauPanDepuisContour(contourLngLat, areas, moduleDeDepart(lireModulesDisponibles(opts.modulesDisponibles))); // ACAL1273
+      const verdict = nouveauPanDepuisContour(contourLngLat, areas, duDossier ?? moduleDeDepart(lireModulesDisponibles(opts.modulesDisponibles))); // ACAL1273
       if (!verdict.ok) {
         setStatus(verdict.motif);
         return verdict;
@@ -4366,7 +4366,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     // avant map.on('load') (map.getLayer(...) renvoie undefined tant que
     // les layers n'existent pas encore).
     setReferenceContourVisible: (visible: boolean) => setReferenceContourVisible(visible),
-    majChiffrage: (chiffrage, panneauxDevis) => { optimizer.majChiffrage(chiffrage, panneauxDevis); renderAreasPanel(); shadingUi.rafraichirOmbres(); }, setPoseNonEnregistree: (v) => { if (opts) opts.poseNonEnregistree = v; renderAreasPanel(); }, // ACAL994, R2-13 ; le Total relit le bloc ; ACAL2034 — l'ombre aussi
+    majChiffrage: (chiffrage, panneauxDevis) => { optimizer.majChiffrage(chiffrage, panneauxDevis); renderAreasPanel(); shadingUi.rafraichirOmbres(); consumption.renderConsumptionSummaryOnly(); consumption.renderConsGraph(); }, setPoseNonEnregistree: (v) => { if (opts) opts.poseNonEnregistree = v; renderAreasPanel(); }, // ACAL994, R2-13 ; le Total relit le bloc ; ACAL2034 — l'ombre aussi
     // AP-F2 — « Recommencer depuis le tracé client », posée par ToitureDesign.jsx à
     // côté de la note « Calepinage automatique depuis le tracé client — à vérifier ».
     recommencerDepuisTraceClient: () => recommencerDepuisTraceClient(),

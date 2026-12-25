@@ -162,6 +162,8 @@ export interface InitOptions {
   chiffrage?: ChiffrageAtelier | null;
   /** UN-CHIFFRE-CONSTRUCTEUR — la pose à l'écran est modifiée et non enregistrée (dit par la page hôte, ERP). */
   poseNonEnregistree?: boolean;
+  /** P08-1 — LA fonction de la page hôte qui dit si la production servie est celle de la pose à l'écran (absente : rien n'est jugé). */
+  jugerLaPose?: import('./affichageErp').JugeDeLaPose;
   /** ACAL80 — point de rendement PVGIS (URL) ; `null` = aucune requête (l'ERP n'a pas la
    *  route `/api/roof-yield` d'apps/web : repli sur la table committée). Absent = le défaut
    *  `/api/roof-yield` des pages publiques. */

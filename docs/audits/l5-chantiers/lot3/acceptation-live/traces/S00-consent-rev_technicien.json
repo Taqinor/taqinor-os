@@ -1,0 +1,28 @@
+{
+ "profil": "rev_technicien",
+ "parcours": "S00-consent-rev_technicien",
+ "debut": "2026-12-25T02:26:03.129Z",
+ "connexion_ms": 3041,
+ "gestes": [
+  {
+   "nom": "accepter le suivi GPS",
+   "vu": {
+    "dialogue": 1,
+    "apres": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Bon"
+   },
+   "ms": 9652,
+   "url": "/ma-journee",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | De",
+   "dh": [],
+   "capture": "S00-consent-rev_technicien-01-accepter-le-suivi-GPS.png",
+   "reponses_api_lues": 36,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/installations/gps-consentements/mon-consentement/accepter/ 200 {}"
+   ]
+  }
+ ],
+ "argentServi": [],
+ "fin": "2026-12-25T02:26:12.905Z"
+}

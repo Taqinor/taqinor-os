@@ -40,7 +40,7 @@ export default function BandeauxAtelier({
     {/* FERMETURE — EN TÊTE de la bande et jamais replié (`cal-alerte-entiere`) : motif et « Réviser » se voient à l'arrivée. */}
     {/* FERMETURE — dossier archivé : `BandeauArchive` (en tête de la coque) le dit et porte « Restaurer » ; ici, les seuls gestes. */}
     {lectureSeule && (contexte?.archive !== true || devisSynchronise) && (
-      <div className="cal-alerte-entiere cal-bandeau-fermeture rounded-xl border border-border bg-card mt-6 border-brass-400/40 p-5" data-testid="pv20-lecture-seule">
+      <div className="cal-alerte-entiere cal-bandeau-fermeture rounded-xl border border-border bg-card mt-6 border-brass-400/40 p-5" data-testid="pv20-lecture-seule" data-alerte-nom="lecture seule">
         {contexte?.archive !== true && (<>
           <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Lecture seule</p>
           <p className="mt-3 text-sm text-foreground" role="status">
@@ -79,7 +79,7 @@ export default function BandeauxAtelier({
     )}
 
     {apercuMessage && (
-      <p className="mt-1 text-sm text-primary-text" role="status" data-testid="apercu-3d-avertissement">
+      <p className="mt-1 text-sm text-primary-text" role="status" data-testid="apercu-3d-avertissement" data-alerte-nom="aperçu 3D">
         {apercuMessage}
       </p>
     )}
@@ -90,12 +90,13 @@ export default function BandeauxAtelier({
         pourquoi la carte reste au niveau Maroc quand ni épingle ni GPS
         de fiche n'existent, plutôt que de laisser deviner. */}
     {sansPositionGps && (
-      <p className="mt-1 text-xs text-muted-foreground/70" data-testid="pv-sans-gps">
+      <p className="mt-1 text-xs text-muted-foreground/70" data-testid="pv-sans-gps" data-alerte-nom="pas de position GPS">
         Pas de position GPS sur la fiche — carte au niveau Maroc.
       </p>
     )}
     {siteNonLocalise && (
-      <p className="mt-1 text-sm text-foreground" role="status" data-testid="pv-sans-gps">
+      <p className="mt-1 text-sm text-foreground" role="status" data-testid="pv-sans-gps"
+        data-alerte-nom={contexte?.calepinage?.site_de_repli ? 'position approximative' : 'site non localisé'}>
         {phraseSiteNonLocalise(contexte?.calepinage?.site_de_repli, { avecLead: !!contexte?.calepinage?.lead })}
         {!contexte?.calepinage?.site_de_repli && contexte?.calepinage?.lead && (
           <> <Link className="inline-flex min-h-11 items-center underline" to={`/crm/leads/${contexte.calepinage.lead}`}>Ouvrir la fiche du lead</Link></>
@@ -109,7 +110,7 @@ export default function BandeauxAtelier({
         (l'atelier n'a pas d'API pour injecter un contour a posteriori —
         même patron de rechargement que `window.__taqinorRoofBooted`). */}
     {estLead && contourMessage && (
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground/70" data-testid="pv-contour-osm-absent">
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground/70" data-testid="pv-contour-osm-absent" data-alerte-nom="contour du toit introuvable">
         <p>{contourMessage}</p>
         <button
           type="button"
@@ -164,7 +165,7 @@ export default function BandeauxAtelier({
     )}
 
     {cibleEstimee && (
-      <p className="mt-3 text-xs text-foreground" role="status" data-testid="acal-cible-estimee">
+      <p className="mt-3 text-xs text-foreground" role="status" data-testid="acal-cible-estimee" data-alerte-nom="cible estimée">
         {cibleEstimee}
         {/* ACAL965 — le refus n'est dit qu'une fois ; le lien mène à la fiche pour le corriger. */}
         {contexte?.cible?.refus && contexte?.calepinage?.lead != null && (
@@ -175,7 +176,7 @@ export default function BandeauxAtelier({
 
     {/* R2-15 / R2-01 (Q1) — ce que le lead déclare de sa toiture, en lecture : rien n'en est prérempli. */}
     {toitureLead && (
-      <p className="mt-3 text-xs text-muted-foreground" data-testid="acal-toiture-lead">
+      <p className="mt-3 text-xs text-muted-foreground" data-testid="acal-toiture-lead" data-alerte-nom="toiture déclarée">
         {toitureLead}
         {contexte?.calepinage?.lead != null && (
           <> <Link className="inline-flex min-h-11 items-center underline" to={`/crm/leads/${contexte.calepinage.lead}`}>Voir la fiche du lead</Link></>
@@ -185,7 +186,7 @@ export default function BandeauxAtelier({
 
     {/* PV20 — avertissements serveur (multi-villa, aucune ligne panneau…). */}
     {estCalepinage && avertissements.length > 0 && (
-      <ul className="mt-4 space-y-1 text-xs text-muted-foreground" data-testid="pv20-avertissements">
+      <ul className="mt-4 space-y-1 text-xs text-muted-foreground" data-testid="pv20-avertissements" data-alerte-nom={avertissements.length > 1 ? 'avertissements du dossier' : 'avertissement du dossier'}>
         {avertissements.map((a) => <li key={a}>{a}</li>)}
       </ul>
     )}

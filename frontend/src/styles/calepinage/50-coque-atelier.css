@@ -22,7 +22,10 @@
   height: calc(100dvh - var(--bandeau-systeme-h, 0px));
   display: flex;
   flex-direction: column;
+  /* `clip` et non `hidden` : la coque ne défile JAMAIS, même par `scrollIntoView` (un clic d'étape en Expert poussait la
+     barre du haut hors de l’écran, sans retour avant rechargement). `hidden` reste le repli des vieux navigateurs. */
   overflow: hidden;
+  overflow: clip;
   background: var(--cal-papier);
   color: var(--cal-texte-1);
   font-family: var(--cal-police-texte, var(--font-brand)); /* lot 43 (ACAL1828) : Hanken d'abord, maquette v2 */

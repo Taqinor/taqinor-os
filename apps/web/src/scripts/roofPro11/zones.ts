@@ -44,12 +44,14 @@ import { celluleSurfaceDuPan, computePanStats, computeSiteStats, etiquettePanExi
 // le choix devient visible, et c'est de là qu'il repart vers le pavage et le document.
 import {
   MENTION_MODULE_DE_DEPART,
-  MODULE_PAR_DEFAUT_ATELIER,
+  MODULE_PAR_DEFAUT_ATELIER, ID_MODULE_PAR_DEFAUT, moduleIdDuPan,
   cotesDeModule,
   estRefus,
   kwcDuPan,
   lireModulesDisponibles,
   moduleDeDepart,
+  moduleDeclare,
+  avisModuleDesPans,
   moduleEffectifDuPan,
   resoudreModuleDuPan,
   type CatalogueModules,
@@ -57,6 +59,7 @@ import {
   type ModuleDocument,
   type SyntheseModules,
 } from './moduleSelect';
+import { BANDE_ECART_MODULE, brancherEcartModule } from './ecartModuleUi';
 
 /**
  * CAL56 — traduit les pans générés par `generateRoofShapePans` (scene3d.ts, géométrie pure)
@@ -357,24 +360,7 @@ function poseDuPlanDeRendu(rp: NonNullable<AreaRecord['renderPlan']>): { panels:
   return { panels, kwc: n ? (rp.grid.kwc * panels) / n : 0 };
 }
 
-/** ACAL1273 — document relu SANS aucun module : le module de départ sur chaque pan (hors installation
- *  existante), donc écrit au premier enregistrement ; un document qui en désigne un reste tel quel. */
-export function poserModuleDeDepart(
-  pans: AreaRecord[],
-  zonesDuDocument: readonly { id?: unknown; geometry?: { moduleId?: unknown; count?: unknown } }[] | null | undefined,
-  depart: ModuleDocument | null,
-): void {
-  if ((zonesDuDocument ?? []).some((z) => z?.geometry?.moduleId)) {
-    // Lot 73 (e) — un document à UN module : le pan VIDE qui n'en porte pas prend le sien, jamais le 720 W. Un pan déjà posé
-    // garde ce qui est enregistré : son kWc (peut-être déjà au devis) ne change pas à l'ouverture.
-    const ids = new Set(pans.filter((p) => !p.existant && p.moduleId).map((p) => p.moduleId));
-    const dejaPose = new Set((zonesDuDocument ?? []).filter((z) => Number(z?.geometry?.count) > 0).map((z) => z.id));
-    if (ids.size === 1) for (const p of pans) if (!p.existant && !p.moduleId && !p.geometrieEnregistree?.panels?.length && !dejaPose.has(p.id)) p.moduleId = [...ids][0];
-    return;
-  }
-  if (!depart) return;
-  for (const p of pans) if (!p.existant) p.moduleId = depart.id;
-}
+export { poserModuleDeDepart } from './moduleSelect';
 
 // ═══════════ ACAL1329 — un pan AJOUTÉ sur un toit existant, du premier clic au dernier point ═══════════
 /** Vrai pendant l'ajout d'un pan : le pan actif n'est pas fermé et un autre pan a déjà son contour. */
@@ -1213,7 +1199,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       `<label class="flex w-full min-w-0 flex-col gap-1" for="rp9-pan-module-select">Module du pan` +
       `<select id="rp9-pan-module-select" class="rp9-input w-full min-w-0">${options}</select></label>` +
       `<span id="rp9-pan-module-mention" class="text-lune-faint"></span>` +
-      `<span id="rp9-pan-module-erreur" class="text-alert-300" role="alert" hidden></span>`;
+      `<span id="rp9-pan-module-erreur" class="text-alert-300" role="alert" hidden></span>` + BANDE_ECART_MODULE;
     areasWindowEl.appendChild(el);
     return el;
   }
@@ -1238,7 +1224,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   /**
    * CALX109/CALX110 — le module RÉSOLU d'un pan, pour `computePanStats`.
    *
-   * Un pan SANS choix rend `null` — et pas le module par défaut : c'est ce qui garantit que
+   * Un pan SANS choix (ni module unique au dossier) rend `null`, pas le module par défaut : c'est ce qui garantit que
    * tant que personne n'a choisi, le tableau par pan affiche exactement les chiffres
    * d'aujourd'hui (kWc du résultat de zone, empreinte de l'étude), octet pour octet. Un
    * `moduleId` devenu introuvable rend `null` aussi : on n'invente pas une cote à sa place
@@ -1249,17 +1235,28 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
    * `computePanStats` ne mesure l'empreinte que sur des cotes présentes.
    */
   function moduleDuPan(a: AreaRecord): ModuleDocument | null {
-    if (!a.moduleId) return null;
-    const module = moduleEffectifDuPan(catalogueAtelier.choisissables, ctx.modulesDuDocument, a.moduleId);
-    return estRefus(module) ? null : module;
+    const module = moduleEffectifDuPan(catalogueAtelier.choisissables, ctx.modulesDuDocument, moduleIdDuPan(a, ctx.modulesDuDocument, ctx.documentRelu?.panelWatt));
+    return estRefus(module) || module.id === ID_MODULE_PAR_DEFAUT ? null : module;
   }
 
   /** ACAL574 — après un refus, le sélecteur réaffiche le module RÉEL du pan (la garde de focus de `syncModulePicker` l'en empêche). */
   function remettreSelecteur(a: AreaRecord) { if (moduleSelectEl) moduleSelectEl.value = a.moduleId ?? ''; }
 
+  /** Les pans posés avec un autre panneau que celui du dossier (ou un panneau supposé) : dit, avec le geste. */
+  const avisDuDossier = () => avisModuleDesPans(ctx.areas, ctx.documentRelu, (p) => moduleDuPan(p as AreaRecord) ?? MODULE_PAR_DEFAUT_ATELIER);
+  const syncEcartModule = brancherEcartModule(avisDuDossier, (ids) => {
+    const declare = moduleDeclare(ctx.documentRelu);
+    if (!declare) return;
+    const cotes = cotesDeModule(declare);
+    if (estRefus(cotes)) { direRefusModule(cotes.message); return; }
+    poserSurToutLeToit(declare.id, ctx.areas.filter((p) => ids.includes(p.id)));
+    deps.setStatus?.(`« ${declare.libelle} », le panneau du dossier : les panneaux sont reposés.`);
+  });
+
   /** CALX109 — le sélecteur suit le pan ACTIF ; la mention NOMME ce qui est posé. */
   function syncModulePicker(synthese?: SyntheseModules) {
     if (!modulePickerEl) return;
+    syncEcartModule();
     const a = ctx.activeArea();
     modulePickerEl.hidden = !a;
     if (!a) return;
@@ -1344,16 +1341,16 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
 
   /** ACAL1732 — écrit le panneau choisi (`null` = module par défaut) sur CHAQUE pan du toit hors pan existant (ACAL574),
    *  re-pave le pan actif puis chaque autre pan en le visitant (le geste de « Appliquer ces réglages à… »), un seul ↶. */
-  function poserSurToutLeToit(id: string | null) {
+  function poserSurToutLeToit(id: string | null, cibles = ctx.areas.filter((z) => !z.existant)) {
     ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier
     const actif = ctx.activeAreaId;
-    for (const p of ctx.areas.filter((z) => !z.existant)) {
+    for (const p of cibles) {
       if (id) { p.moduleId = id; (p as PanAuChoix).moduleChoisi = true; } // ACAL913/ACAL1415 — choisi : plus « de départ »
       else { delete p.moduleId; delete (p as PanAuChoix).moduleChoisi; } // ACAL1415 — plus de module désigné, plus de choix
     }
     direRefusModule(null);
-    deps.recalc?.();
-    const autres = ctx.areas.filter((z) => z.id !== actif && !z.existant).map((z) => z.id);
+    if (cibles.some((z) => z.id === actif)) deps.recalc?.();
+    const autres = cibles.filter((z) => z.id !== actif).map((z) => z.id);
     if (deps.selectArea && autres.length) for (const panId of [...autres, actif]) deps.selectArea(panId);
     renderAreasPanel();
   }

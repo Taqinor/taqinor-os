@@ -705,6 +705,28 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/11.480|82 %|kWh par an/)
   })
 
+  it('P08-1 — une pose qui n’est pas celle de la conception (Est-Ouest, ou une autre inclinaison) : ni kWh ni part devant le client', async () => {
+    const { tuilesClient } = await tuilesAvecMoteur()
+    const ville = { ...CHIFFRAGE, production_annuelle_kwh: { ...CHIFFRAGE.production_annuelle_kwh, source: 'standard_ville' },
+      plan_conception: { inclinaison_deg: 20, azimut_deg: 180 } }
+    const pose = (azimut, inclinaison) => ({ ...INCOMPLET, pose: { ...INCOMPLET.pose,
+      pans: [{ ...INCOMPLET.pose?.pans?.[0], azimut_deg: azimut, inclinaison_deg: inclinaison }] } })
+    for (const [azimut, inclinaison] of [[90, 10], [180, 10]]) {
+      const tuiles = tuilesClient({ zones: [ZONE] }, pose(azimut, inclinaison), ville)
+      expect(tuiles.map((t) => t.cle)).toEqual(['panneaux', 'miseajour', 'kwc'])
+      expect(tuiles[1].valeur).toBe('')
+      expect(tuiles[1].libelle).toBe('Production en cours de calcul pour votre toiture')
+      expect(JSON.stringify(tuiles)).not.toMatch(/simulation|étape/i) // jamais une consigne d'atelier au client
+    }
+    expect(tuilesClient({ zones: [ZONE] }, pose(180, 20), ville).map((t) => t.cle)).toEqual(['panneaux', 'kwh', 'couverture'])
+    // L'écran entier, pas seulement les tuiles.
+    api.designContext.mockResolvedValue(contexteAvec(ville))
+    api.resultat.mockResolvedValue({ data: pose(90, 10) })
+    rendre()
+    expect(await screen.findByText('Production en cours de calcul pour votre toiture')).toBeInTheDocument()
+    expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/simulation|étape|kWh|MAD/i)
+  })
+
   it('3D : la production est celle de la conception, jamais l’estimation du constructeur ; les pertes par défaut sont dites', async () => {
     api.designContext.mockResolvedValue(contexteAvec({
       ...CHIFFRAGE, production_annuelle_kwh: { ...CHIFFRAGE.production_annuelle_kwh, source: 'standard_ville' },
@@ -1492,7 +1514,7 @@ describe('R5D-N1 — vue client en paysage court', () => {
       + '<footer class="cal-tel-pied"></footer></div>'
     document.body.appendChild(hote)
     try {
-      const valeur = (sel, nom) => regles.filter((r) => r.selectorText && hote.querySelector(sel)?.matches(r.selectorText))
+      const valeur = (sel, nom) => regles.filter((r) => r.selectorText && !r.selectorText.includes('::') && hote.querySelector(sel)?.matches(r.selectorText))
         .map((r) => r.style.getPropertyValue(nom)).filter(Boolean).pop()
       expect(valeur('.cal-tel', 'display')).toBe('grid')
       expect(valeur('.cal-client-scene', 'grid-row')).toBe('1 / span 2')
@@ -1522,5 +1544,60 @@ describe('lot 69 : la grande valeur de la vue client garde son séparateur de mi
     expect(nombreGrand(950)).toBe('950')
     expect(nombreGrand(1234567)).toBe('1\u00a0234\u00a0567')
     expect(nombreGrand(11531)).not.toBe('11531')
+  })
+})
+
+/* ACAL1837 / ACAL1838 (preuves 76) — cotes des maquettes TelephoneClient et Presentation. jsdom ne calcule aucune mise en page :
+   les RÈGLES qui portent les cotes sont lues dans la feuille (la dernière qui s'applique l'emporte). */
+describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes des maquettes', () => {
+  const monter = async () => {
+    const { readFileSync } = await import('node:fs')
+    const source = document.createElement('style')
+    source.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/58-telephone.css`, 'utf8')
+    document.head.appendChild(source)
+    const hote = document.createElement('div')
+    hote.innerHTML = '<div class="cal-coque" data-presentation="1"><div class="cal-client-soleil">'
+      + '<div class="cal-client-soleil-curseur"><span class="cal-client-soleil-quand"></span></div>'
+      + '<div class="cal-client-soleil-piste"><input class="cal-pan-heure"></div><div class="cal-segmente"></div></div>'
+      + '<div class="cal-client-nuit"><hr class="cal-client-marine-filet"><div class="cal-client-marine-grille"></div>'
+      + '<div class="cal-client-marine-mentions"></div></div></div>'
+    document.body.appendChild(hote)
+    const bureau = [...source.sheet.cssRules].filter((r) => r.media && /min-width:\s*1024px/.test(r.media.mediaText))
+      .flatMap((r) => [...r.cssRules])
+    const lire = (regles) => (sel, nom) => [...regles].filter((r) => r.selectorText && !r.selectorText.includes('::') && hote.querySelector(sel)?.matches(r.selectorText))
+      .map((r) => r.style.getPropertyValue(nom)).filter(Boolean).pop()
+    const etroit = [...source.sheet.cssRules].filter((r) => r.media?.mediaText === '(max-width: 359px)')
+      .flatMap((r) => [...r.cssRules])
+    return { base: lire(source.sheet.cssRules), bureau: lire(bureau), etroit: lire(etroit), sortir: () => { source.remove(); hote.remove() } }
+  }
+
+  it('téléphone : la piste n’ajoute aucune ligne sous le curseur (barre de 66 px), la part a la place de son libellé', async () => {
+    const { base, sortir } = await monter()
+    try {
+      expect(base('.cal-client-soleil-piste > input', 'display')).toBe('block')
+      expect(base('.cal-client-marine-grille', 'grid-template-columns')).toBe('minmax(max-content, 1fr) minmax(calc(50% - 7px), max-content)')
+      expect(base('.cal-client-marine-filet', 'margin')).toBe('10px 0px')
+    } finally { sortir() }
+  })
+
+  it('sous 360 px : la date du soleil prend la largeur des boutons de saison, qui descendent d’une rangée', async () => {
+    const { base, etroit, sortir } = await monter()
+    try {
+      expect(etroit('.cal-client-soleil-curseur', 'grid-column')).toBe('2 / -1')
+      expect(etroit('.cal-client-soleil .cal-segmente', 'grid-row')).toBe('2')
+      // À 360 px et plus : la carte d’avant.
+      expect(base('.cal-client-soleil-curseur', 'grid-column')).toBe('2')
+      expect(base('.cal-client-soleil .cal-segmente', 'grid-row')).toBe('1 / span 2')
+    } finally { sortir() }
+  })
+
+  it('ordinateur : la date du soleil tient sur une ligne et la carte héros perd ses espaces en trop (382 px)', async () => {
+    const { base, bureau, sortir } = await monter()
+    try {
+      expect(bureau('.cal-client-soleil', 'grid-template-columns')).toBe('50px 158px minmax(0, 1fr) auto')
+      expect(base('.cal-client-soleil-quand', 'white-space')).toBe('nowrap')
+      expect(bureau('.cal-client-marine-filet', 'margin')).toBe('16px 0px')
+      expect(bureau('.cal-client-marine-mentions', 'margin-top')).toBe('12px')
+    } finally { sortir() }
   })
 })

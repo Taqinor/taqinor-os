@@ -1,0 +1,10 @@
+{
+ "s": 200,
+ "lignes": [
+  "Directeur · 2026-12-25T02:42 · Passe-outre du directeur : Saut du chantier CHT-202612-0012 de « Signé » à « Installé » (étapes traversées dans l'ordre : Matériel commandé, Planifié, En cours, Installé) ; aucun bon de commande fournisseur envoyé — motif : Pose déjà faite, dossier rattrapé.",
+  "Directeur · 2026-12-25T02:42 · Date de pose réelle : — → 2026-12-25",
+  "Directeur · 2026-12-25T02:42 · Statut : En cours → Installé",
+  "Directeur · 2026-12-25T02:42 · Statut : Planifié → En cours",
+  "Directeur · 2026-12-25T02:42 · Statut : Signé → Matériel commandé"
+ ]
+}

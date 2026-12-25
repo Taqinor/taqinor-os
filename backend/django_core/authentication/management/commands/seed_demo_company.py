@@ -110,6 +110,7 @@ class Command(BaseCommand):
 
     # ── Company + profile + users + roles ──────────────────────────────────
     def _ensure_company(self, slug):
+        from authentication.management.commands.seed_demo import Command as SeedDemo
         from authentication.models import Company, CustomUser
         from apps.parametres.models import CompanyProfile
 
@@ -132,10 +133,15 @@ class Command(BaseCommand):
         profile.patente = '35201478'
         profile.save()
 
+        # ACHT1506 — même table de noms que ``seed_demo`` : un compte existant
+        # sans nom le reçoit ici, un compte neuf à sa création.
+        noms = SeedDemo()
+        noms._nommer_les_comptes(company)
         admin, created_admin = CustomUser.objects.get_or_create(
             username='demo_admin_full',
             defaults={
                 'email': 'demo_admin_full@taqinor.local',
+                **noms._identite('demo_admin_full'),
                 'role_legacy': CustomUser.ROLE_ADMIN,
                 'company': company,
                 'is_staff': True,
@@ -151,6 +157,7 @@ class Command(BaseCommand):
             username='demo_resp_full',
             defaults={
                 'email': 'demo_resp_full@taqinor.local',
+                **noms._identite('demo_resp_full'),
                 'role_legacy': CustomUser.ROLE_RESPONSABLE,
                 'company': company,
             })
