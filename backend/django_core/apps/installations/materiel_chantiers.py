@@ -254,8 +254,7 @@ def _avertissement_dossier(preparation):
     else:
         # « Dossier requis non approuvé (Déposé). » → le mot entre parenthèses.
         mot = detail.partition('(')[2].strip(' ).').lower()
-        suite = {'à déposer': mot, 'déposé': 'déposé, pas encore approuvé',
-                 'dossier refusé': 'refusé'}.get(mot, 'non approuvé')
+        suite = {'à déposer': mot, 'dossier refusé': 'refusé'}.get(mot, 'non approuvé')
     return f'Dossier réseau (loi 82-21) {suite}'
 
 

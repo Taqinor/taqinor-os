@@ -932,7 +932,7 @@ describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
   const avecDossier = (avertissement, plus) => reponse((d) => { Object.assign(d.chantiers.find((c) => c.installation_id === 102), { avertissement, ...plus }) })
   it.each([
     ['à renseigner', 'Dossier réseau (loi 82-21) à renseigner'],
-    ['déposé, pas encore approuvé', 'Dossier réseau (loi 82-21) déposé, pas encore approuvé'],
+    ['déposé, pas encore approuvé', 'Dossier réseau (loi 82-21) non approuvé'],
     ['« Non concerné » ou en règle', null],
   ])('T7-2 : dossier réseau %s, « Fixer la date » reste offert', async (_, avertissement) => {
     await rendre(avecDossier(avertissement))

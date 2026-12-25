@@ -976,7 +976,7 @@ class CompteUniqueMaterielTests(TestCase):
                 ('complet', "Complet, prêt à poser dès qu'une date est fixée",
                  'fixer_date_pose'))
         self.assertEqual(lignes[depose.pk]['avertissement'],
-                         'Dossier réseau (loi 82-21) déposé, pas encore approuvé')
+                         'Dossier réseau (loi 82-21) non approuvé')
         self.assertIsNone(lignes[libre.pk]['avertissement'])
         self.assertEqual(lignes[vide.pk]['avertissement'],
                          'Dossier réseau (loi 82-21) à renseigner')
@@ -1353,6 +1353,5 @@ class SansBaseTests(SimpleTestCase):
             [phrase(v) for v in ('à renseigner', 'Dossier requis non approuvé (À déposer).',
                                  'Dossier requis non approuvé (Déposé).',
                                  'Dossier requis non approuvé (Dossier refusé.).', None)],
-            [debut + s for s in ('à renseigner', 'à déposer', 'déposé, pas encore approuvé',
-                                 'refusé', 'non approuvé')])
+            [debut + s for s in ('à renseigner', 'à déposer', 'non approuvé', 'refusé', 'non approuvé')])
         self.assertIsNone(phrase('Non concerné', ok=True))
