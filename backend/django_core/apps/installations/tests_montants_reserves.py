@@ -354,6 +354,32 @@ class AutresLecteursTests(_Socle, TestCase):
             for r in self._ecoutes(user, memo):
                 self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
 
+    def test_telechargement_generique_du_son_reserve_404_sans_le_droit_des_prix(self):
+        """Un compte qui gère les rôles (il passe la portée de ``records``) mais
+        ne voit pas les prix n'obtient pas le son réservé."""
+        gerant = User.objects.create_user(
+            username='gerant-p45', password='x', company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom='Gérant des rôles',
+                permissions=[*TECHNICIEN_PERMISSIONS, 'roles_gerer']))
+        self.assertNotIn('prix_vente_voir', gerant.role.permissions)
+        reserve = self._memo_sonore(TEXTE, self.resp).audio_id
+        libre = self._memo_sonore('Goulotte à refixer.', self.resp).audio_id
+        le_sien = self._memo_sonore(TEXTE, gerant).audio_id
+
+        def telecharger(user, piece):
+            return _api(user).get(f'/api/django/records/attachments/{piece}/download/')
+        with mock.patch('apps.records.views.fetch_attachment', return_value=(b'son', None)) as lu:
+            refus = telecharger(gerant, reserve)
+            self.assertEqual(refus.status_code, 404)
+            lu.assert_not_called()
+            # Rien ne distingue ce refus d'une pièce inexistante.
+            self.assertEqual(refus.data['detail'], telecharger(gerant, 999999999).data['detail'])
+            for user, piece in ((gerant, libre), (gerant, le_sien),
+                                (self.directeur, reserve), (self.directeur, libre)):
+                r = telecharger(user, piece)
+                self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
+
     def test_l_auteur_entend_toujours_son_memo(self):
         from apps.installations.auteurs_textes import noter_retouche
         memo = self._memo_sonore(TEXTE, self.tech)
