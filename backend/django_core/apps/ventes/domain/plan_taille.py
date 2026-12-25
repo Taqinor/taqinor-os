@@ -486,31 +486,32 @@ class _Atelier:
                 self.remplacer(self.famille(famille), self._voulues(famille))
             elif self.compte_change:
                 # Un métrage ne se pose que sur un câble vendu au mètre, jamais sur un rouleau.
-                self.porter(famille, {v: _somme(self.cible[v].lignes(famille)) or self._regle(famille, v)
+                self.porter(famille, {v: _somme(self.cible[v].lignes(famille)) or self._regle(
+                                famille, self.nb, self.vue(v))
                                       for v in self.options},
                             parmi=(lambda li: _est_au_metre(li.designation or ''))
                             if famille.startswith('cable') else None)
 
-    def kwc_et_paliers(self):
+    def kwc_et_paliers(self, nb):
         from apps.ventes.domain.catalogue import _arrondi_js
-        kwc = round(self.nb * float(self.contexte.panel_watt) / 1000.0, 3)
+        kwc = round(nb * float(self.contexte.panel_watt) / 1000.0, 3)
         return kwc, max(1, _arrondi_js(kwc / 5))
 
-    def _regle(self, famille, option):
-        """La quantité au nouveau compte quand le catalogue ne pose plus la famille (produit archivé
-        ou sans prix) : la règle que la composition applique. La ligne du devis, elle, reste."""
+    def _regle(self, famille, nb, lignes):
+        """La quantité que la composition pose pour ``nb`` panneaux vendus avec ``lignes`` : quand le
+        catalogue ne pose plus la famille (produit archivé ou sans prix), et villa par villa."""
         from apps.ventes.domain.cable_dc import _metre, _suit_les_paires, pose_du_cable
         from apps.ventes.domain.catalogue import metre_cable_dc, metre_cable_terre
         from apps.ventes.domain.composition import quantites_derivees_du_compte
-        derivees = quantites_derivees_du_compte(self.nb)
+        derivees = quantites_derivees_du_compte(nb)
         if famille in derivees:
             return derivees[famille]
-        kwc, paliers = self.kwc_et_paliers()
+        kwc, paliers = self.kwc_et_paliers(nb)
         if famille == 'cable_terre':
             return metre_cable_terre(paliers)
         if not _suit_les_paires(self.devis):
             return metre_cable_dc(paliers)
-        return _metre([li for li in self.vue(option) if li.produit is not None], self.nb, kwc,
+        return _metre([li for li in lignes if li.produit is not None], nb, kwc,
                       (pose_du_cable(self.devis) or {}).get('longueur_dc_m'))
 
     def reste_du_kit(self):
@@ -579,7 +580,7 @@ class _AtelierVillas(_Atelier):
 
     Ni onduleur ni batterie recomposés, ni kit complété (chaque villa a le sien) : seules les
     quantités qui suivent les panneaux bougent. L'écart de panneaux va à la plus grosse ligne
-    libre ; structures et socles suivent les panneaux de LEUR villa.
+    libre ; structures, socles et câbles suivent les panneaux de LEUR villa.
     """
 
     def composer(self):
@@ -633,50 +634,45 @@ class _AtelierVillas(_Atelier):
             self.plan.batterie_modules = modules
 
     def quantites_au_compte(self):
-        from apps.ventes.domain.cable_dc import metres_dc_du_devis
-        from apps.ventes.domain.catalogue import metre_cable_terre
-        if not self.compte_change:
-            return
-        kwc, paliers = self.kwc_et_paliers()
-        self._porter_la_plus_grosse('cable_terre', metre_cable_terre(paliers), None)
-        self._fixations_par_villa()
-        for variante, metres in metres_dc_du_devis(
-                self.devis, kwc=kwc, paliers=paliers, nb=self.nb,
-                nb_avec=self.nb if self._varies() else None):
-            self._porter_la_plus_grosse('cable_dc', metres, variante)
-
-    def _fixations_par_villa(self):
-        """La règle d'une villa seule (:meth:`porter`), villa par villa : seule celle dont le compte
-        de panneaux a changé bouge. Une villa sans ligne à elle compte sur les lignes communes,
-        sinon sur la plus grosse ligne : la somme reste celle des panneaux du devis."""
-        from apps.ventes.domain.composition import quantites_derivees_du_compte
+        """La règle d'une villa seule (:meth:`_regle`, :meth:`porter`), villa par villa : seule celle
+        dont le compte de panneaux a changé bouge. Une villa sans ligne à elle compte sur les lignes
+        communes, sinon sur la plus grosse ligne : tous les panneaux du devis restent comptés."""
         apres = self._par_villa()
-        for famille, ratio in quantites_derivees_du_compte(1).items():
-            avant_v, apres_v = {}, {}
+        for famille in CLASSES_AU_COMPTE:
+            avant_v, apres_v, portees = {}, {}, {}
             for option in self.options:
-                lignes = [li for li in self.famille(famille, option) if li.produit is not None]
+                lignes = [li for li in self.famille(famille, option) if self._suit_le_compte(li, famille)]
                 if not lignes:
                     continue
-                portees = {_villa(li) for li in lignes}
-                defaut = 0 if 0 in portees else _villa(max(lignes, key=_qte))
+                villas = {_villa(li) for li in lignes}
+                defaut = 0 if 0 in villas else _villa(max(lignes, key=_qte))
+                portees[option] = {v: v if v in villas else defaut
+                                   for v in {0, *(_villa(li) for li in self.vue(option))}}
                 for comptes, rendu in ((self.panneaux_avant, avant_v), (apres, apres_v)):
                     rendu[option] = Counter()
                     for villa, nb in comptes[option].items():
-                        rendu[option][villa if villa in portees else defaut] += nb * ratio
+                        rendu[option][portees[option].get(villa, defaut)] += int(nb)
             for villa in sorted({v for comptes in apres_v.values() for v in comptes}):
                 if any(avant_v[o][villa] != apres_v[o][villa] for o in apres_v):
-                    self.porter(famille, {o: apres_v.get(o, {}).get(villa, 0) for o in self.options},
-                                parmi=lambda li, villa=villa: li.produit is not None and _villa(li) == villa)
+                    self.porter(
+                        famille, {o: self._regle_de_la_villa(famille, o, villa, apres_v, portees)
+                                  for o in self.options},
+                        parmi=lambda li, famille=famille, villa=villa: (
+                            self._suit_le_compte(li, famille) and _villa(li) == villa))
 
-    def _porter_la_plus_grosse(self, famille, cible, variante):
+    def _regle_de_la_villa(self, famille, option, villa, comptes, portees):
+        """La quantité des lignes de ``villa`` : ses panneaux, ses onduleurs et ceux des lignes communes."""
+        nb = comptes.get(option, {}).get(villa, 0)
+        return self._regle(famille, nb, [
+            li for li in self.vue(option)
+            if not _villa(li) or portees[option][_villa(li)] == villa]) if nb else 0
+
+    @staticmethod
+    def _suit_le_compte(ligne, famille):
+        """Une ligne du catalogue ; un métrage ne se pose que sur un câble vendu au mètre."""
         from apps.ventes.domain.catalogue import _est_au_metre
-        from apps.ventes.domain.lignes import poser_quantite
-        libres = [li for li in self.famille(famille)
-                  if li.produit is not None and not getattr(li, 'quantite_manuelle', False)
-                  and (variante is None or (li.variante or '') == variante)
-                  and (not famille.startswith('cable') or _est_au_metre(li.designation or ''))]
-        if libres:
-            poser_quantite(max(libres, key=_qte), _decimal(cible))
+        return ligne.produit is not None and (
+            not famille.startswith('cable') or _est_au_metre(ligne.designation or ''))
 
     def reste_du_kit(self):
         """Rien : aucune composition ne dit ce qui manque à une villa."""

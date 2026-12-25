@@ -614,6 +614,74 @@ class CarteDesVillasTests(_BasePrixCarte):
                             self.assertEqual(self._par_villa(devis, debut), {
                                 villa: n * par_panneau for villa, n in enumerate(comptes, 1)}, debut)
 
+    CABLES = ('Câble DC solaire', 'Câble de terre 16')
+
+    def _villas_cablees(self, tailles, scenario='sans', **champs):
+        """Deux villas composées avec leurs câbles vendus AU MÈTRE."""
+        for nom, prix in (('Câble DC solaire 6 mm² (au mètre)', '12.50'),
+                          ('Câble de terre 16 mm² (au mètre)', '10')):
+            Produit.objects.get_or_create(company=self.company, nom=nom, defaults={
+                'prix_vente': Decimal(prix), 'prix_achat': Decimal('1'), 'quantite_stock': 100})
+        return self.villas(self.dossier(tailles[0], scenario, **champs),
+                           voisine=self.dossier(tailles[1], scenario))
+
+    def test_chaque_villa_a_le_metrage_de_ses_panneaux(self):
+        """Le métré du devis ENTIER allait à la plus grosse ligne, sans déduire l'autre villa :
+        12 + 12 panneaux portés à 22 passaient de 240 à 300 m de câble DC."""
+        devis = self._villas_cablees((12, 12))
+        self.carte_puis_devis(devis, 22)
+        self.assertEqual([self._par_villa(devis, c) for c in self.CABLES], [{1: 60, 2: 120}, {1: 40, 2: 55}])
+        for scenario in SCENARIOS:
+            for villas, tailles in (((12, 12), {22: (10, 12), 28: (16, 12), 32: (20, 12)}),
+                                    ((16, 8), {22: (14, 8), 18: (10, 8), 28: (20, 8)}),
+                                    ((8, 16), {22: (8, 14), 28: (8, 20)})):
+                for nb, comptes in tailles.items():
+                    with self.subTest(scenario=scenario, villas=villas, nb=nb):
+                        devis = self._villas_cablees(villas, scenario)
+                        seules = [self.dossier(n, scenario) for n in comptes]
+                        carte, total = self.carte_puis_devis(devis, nb)
+                        self.assertEqual(carte, total)
+                        for debut in self.CABLES:
+                            self.assertEqual(self._par_villa(devis, debut), {
+                                villa: self._par_villa(seule, debut)[None]
+                                for villa, seule in enumerate(seules, 1)}, debut)
+
+    def test_aller_retour_rend_le_total_de_depart(self):
+        """Le prix d'une taille ne dépend pas du chemin : 24 → 22 → 24, puis 24 → 28 → 24."""
+        for scenario in SCENARIOS:
+            for villas in ((16, 8), (8, 16)):
+                with self.subTest(scenario=scenario, villas=villas):
+                    devis = self._villas_cablees(villas, scenario)
+                    depart = self.totaux(devis)
+                    for nb in (22, 24, 28, 24):
+                        carte, total = self.carte_puis_devis(self.relire(devis), nb)
+                        self.assertEqual(carte, total)
+                        if nb == 24:
+                            self.assertEqual(total, depart)
+
+    def test_un_cable_tape_reste_tel_quel(self):
+        """Les mètres tapés par le vendeur restent, et l'autre villa ne les compense pas."""
+        for villa in (1, 2):
+            with self.subTest(villa=villa):
+                devis = self._villas_cablees((16, 8))
+                for debut in self.CABLES:
+                    devis.lignes.filter(designation__startswith=debut, groupe_index=villa).update(
+                        quantite=77, quantite_manuelle=True)
+                carte, total = self.carte_puis_devis(devis, 20)
+                self.assertEqual(carte, total)
+                self.assertEqual([self._par_villa(devis, c) for c in self.CABLES], [
+                    {**{1: 120, 2: 60}, villa: 77}, {**{1: 55, 2: 40}, villa: 77}])
+
+    def test_cable_commun_aux_villas(self):
+        """Une seule ligne de câble pour tout le devis : elle suit tous les panneaux."""
+        devis = self._villas_cablees((12, 12))
+        for debut in self.CABLES:
+            devis.lignes.filter(designation__startswith=debut, groupe_index=2).delete()
+            devis.lignes.filter(designation__startswith=debut).update(groupe_index=None)
+        carte, total = self.carte_puis_devis(devis, 22)
+        self.assertEqual(carte, total)
+        self.assertEqual([self._par_villa(devis, c) for c in self.CABLES], [{None: 180}, {None: 70}])
+
     def test_ligne_d_une_seule_villa_ou_commune(self):
         """Une villa sans ligne de structures à elle : ses panneaux comptent sur la ligne commune,
         sinon sur la seule qui existe. La somme reste d'une structure par panneau."""
