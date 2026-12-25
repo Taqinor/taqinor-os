@@ -32,11 +32,13 @@ from authentication.permissions import HasPermissionOrLegacy, IsAdminOrResponsab
 
 from core.champs_stricts import EntierStrict
 from core.parametres_requete import choix_ou_400
+from core.texte_libre import ignores
 
 from .models import CompanyProfile, MessageTemplate, SettingsAuditLog
 from .models_documents import DEVIS_TEXT_KEYS, DocumentTemplates
 from .models_email import EmailTemplate
 from .models_statuses import StatutConfig
+from .montants_reglages import CLES_ARGENT_REGLE, ecarter, retirer
 from .requetes_strictes import valider_corps
 
 # Champs de profil EXPORTABLES — réglages métier reproductibles uniquement.
@@ -108,11 +110,11 @@ EMAIL_FIELDS = ('sujet', 'corps', 'sujet_en', 'corps_en', 'sujet_ar',
 CONFIG_VERSION = 2
 
 
-def _serialize_profile(profile):
+def _serialize_profile(profile, request=None):
     if profile is None:
         return {}
-    return {f: _jsonable(getattr(profile, f, None))
-            for f in PROFILE_CONFIG_FIELDS}
+    return retirer({f: _jsonable(getattr(profile, f, None))
+                    for f in PROFILE_CONFIG_FIELDS}, request)
 
 
 def _serialize_document_templates(company):
@@ -163,11 +165,11 @@ def _serialize_email_templates(company):
     ]
 
 
-def _serialize_automation_rules(company):
+def _serialize_automation_rules(company, request=None):
     from apps.automation.models import AutomationRule
     out = []
     for r in AutomationRule.objects.filter(company=company):
-        out.append({
+        out.append(retirer({
             'nom': r.nom,
             'enabled': r.enabled,
             'trigger_type': r.trigger_type,
@@ -177,7 +179,7 @@ def _serialize_automation_rules(company):
             'requires_approval': r.requires_approval,
             'approval_threshold': _jsonable(r.approval_threshold),
             'ordre': r.ordre,
-        })
+        }, request, CLES_ARGENT_REGLE))
     return out
 
 
@@ -209,12 +211,12 @@ def config_export(request):
     profile = CompanyProfile.objects.filter(company=company).first()
     bundle = {
         'version': CONFIG_VERSION,
-        'profile': _serialize_profile(profile),
+        'profile': _serialize_profile(profile, request),
         'document_templates': _serialize_document_templates(company),
         'roles': _serialize_roles(company),
         'message_templates': _serialize_message_templates(company),
         'email_templates': _serialize_email_templates(company),
-        'automation_rules': _serialize_automation_rules(company),
+        'automation_rules': _serialize_automation_rules(company, request),
         'statuts': _serialize_statuts(company),
     }
     return Response(bundle)
@@ -442,12 +444,14 @@ def _import_email_templates(company, rows, overwrite, user=None):
     return created, updated
 
 
-def _import_automation_rules(company, rows, overwrite, user=None):
+def _import_automation_rules(company, rows, overwrite, user=None,
+                             request=None):
     from apps.automation.models import AutomationRule, ActionType, TriggerType
     valid_trig = {c.value for c in TriggerType}
     valid_act = {c.value for c in ActionType}
     created = updated = 0
     for r in rows or []:
+        r = ecarter(r, request, CLES_ARGENT_REGLE)
         nom = (r.get('nom') or '').strip()
         trig = r.get('trigger_type')
         act = r.get('action_type')
@@ -465,6 +469,9 @@ def _import_automation_rules(company, rows, overwrite, user=None):
             approval_threshold=r.get('approval_threshold'),
             ordre=r.get('ordre') or 0,
         )
+        if 'approval_threshold' not in r:
+            # Export fait sans le droit des montants : le seuil en base reste.
+            del payload['approval_threshold']
         if existing is None:
             AutomationRule.objects.create(company=company, nom=nom, **payload)
             _log_config_import_change(  # APAR29 — créations journalisées
@@ -604,7 +611,8 @@ def config_import(request):
             mail_c, mail_u = _import_email_templates(
                 company, data.get('email_templates'), overwrite, user=user)
             rule_c, rule_u = _import_automation_rules(
-                company, data.get('automation_rules'), overwrite, user=user)
+                company, data.get('automation_rules'), overwrite, user=user,
+                request=request)
             stat_c, stat_u = _import_statuts(
                 company, data.get('statuts'), overwrite, user=user)
             profile_changed = _import_profile(
@@ -616,7 +624,7 @@ def config_import(request):
     except ImportInvalide as exc:
         return Response(exc.erreurs, status=400)
 
-    return Response({
+    bilan = {
         'mode': 'overwrite' if overwrite else 'merge',
         'roles': {'created': roles_c, 'updated': roles_u},
         'message_templates': {'created': msg_c, 'updated': msg_u},
@@ -625,4 +633,6 @@ def config_import(request):
         'statuts': {'created': stat_c, 'updated': stat_u},
         'profile_fields_changed': profile_changed,
         'document_template_fields_changed': doc_changed,
-    })
+    }
+    notes = ignores(request)
+    return Response({**bilan, 'champs_ignores': notes} if notes else bilan)

@@ -15,6 +15,8 @@ from rest_framework.response import Response
 from authentication.permissions import (
     HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAnyRole,
 )
+from core.texte_libre import ignores
+
 from .erreurs_metier import valider_ou_conflit
 from .models import CompanyProfile, SettingsAuditLog
 from .serializers import CompanyProfileSerializer
@@ -193,7 +195,8 @@ def _conflit_verrou(request, profile):
 @permission_classes([IsAnyRole])
 def get_profile(request):
     profile = _profile(request)
-    return Response(CompanyProfileSerializer(profile).data)
+    return Response(CompanyProfileSerializer(
+        profile, context={'request': request}).data)
 
 
 # ENF11 — deux 409 : le verrou optimiste (``code`` + ``updated_at``) ET le refus
@@ -255,4 +258,8 @@ def update_profile(request):
                     field_label='Consentement benchmarking anonymisé',
                     old=ancien, new=nouveau,
                 )
-    return Response(CompanyProfileSerializer(updated).data)
+    donnees = CompanyProfileSerializer(
+        updated, context={'request': request}).data
+    # Réglages d'argent envoyés sans le droit des montants : non écrits, dits.
+    notes = ignores(request)
+    return Response({**donnees, 'champs_ignores': notes} if notes else donnees)
