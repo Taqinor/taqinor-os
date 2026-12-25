@@ -3831,3 +3831,49 @@ Ce que la lane annonce par ailleurs (pas recontre-vérifié) :
 - `makemigrations --check` joué sans base.
 
 Non vérifié : vrai navigateur, CI, suites complètes, vitesse de la planche.
+
+## Contre-vérification Opus : `lot69/cloud-chiffres-sur-main`, delta `52e429194d..94bba4bb74`
+
+**Verdict : le delta PEUT ENTRER. La branche entière (`94bba4bb74`) PEUT donc ENTRER DANS MAIN** (0 fichier en conflit avec
+f0d34ca399). Aucun défaut de correction. Le delta ne change que le texte du motif écrit par la commande
+`lister_devis_deux_productions.py` : sur 76 devis fabriqués, l'ancienne et la nouvelle commande sortent les mêmes 46 lignes,
+colonne `motif` mise à part. Aucun chiffre ne bouge.
+
+**MISE EN GARDE avant tout lancement : NE PAS jouer cette commande sur la production telle quelle.** Elle n'écrit rien en
+base et ne met rien en file (1 278 SELECT, 0 écriture, empreintes des 1 628 tables identiques avant/après), MAIS elle tente
+1 appel à PVGIS (`temperatures_tmy.py` → `pvgis_serie.py::_transport_urllib`, arrêté ici par la coupure réseau) et écrit
+1 clé de panne dans le cache. Code hérité, hors du delta. Une lane rend la commande strictement en lecture seule sur
+`lot69/cloud-chiffres-lecture-seule`.
+
+**Rectification du banc** : j'avais écrit « faux motif 18/42 → 0 » comme si 18 devis étaient listés à tort. C'est inexact.
+`MOTIF_C_RACINE` n'est pas un motif de recherche, c'est la phrase d'explication mise dans le CSV. Les 18 devis sont toujours
+listés, à raison (écart de kWc réel : 5,76 contre 5,72 ; 8,605 contre 8,58) ; c'est leur CAUSE annoncée qui était fausse
+(« surfaces au sol ») et qui est maintenant juste (« racine »).
+
+| Point | Résultat | Preuve |
+|---|---|---|
+| Périmètre et gardes | VRAI | 2 fichiers (la commande et `test_acal_ecart_devis.py`), +49 / −10 ; aucun interdit, aucune migration ; placement, forme, flake8 OK ; lint-imports 22/0 |
+| Lecture seule | VRAI pour la base et Celery ; FAUX pour le réseau et le cache (hérité) | voir la mise en garde |
+| Justesse de la liste | VRAI | matrice ci-dessous |
+| Cloisonnement | VRAI | `--company-id` obligatoire et filtrant ; un devis du voisin ne sort que son identifiant et « devis introuvable dans la société » ; ni nom de client ni `prix_achat` |
+| Robustesse et temps | VRAI | 63 devis mal formés : la commande va au bout ; 532 devis : 73 s, 20,5 SELECT par devis (linéaire, hérité) |
+| Tests et mutation | VRAI | `test_acal_ecart_devis` 59 OK ; `test_pvuni…` + `test_pv18_sync_layout` 106 OK ; ancien motif remis : 2 échecs |
+| Fusion à blanc dans f0d34ca399 | 0 fichier en conflit | |
+
+**Matrice (88 devis fabriqués ; résidentiel, C&I, agricole ; brouillon, envoyé, accepté)**
+
+| Cas | Vrais positifs | Faux positifs | Faux négatifs | Vrais négatifs |
+|---|---|---|---|---|
+| C, écart de kWc | 26 | 0 | 0 | 24 |
+| A résidentiel, écart de production | 5 | 0 | 0 | 5 |
+| A C&I (`etude_ci`) | 2 | 0 | 0 | 7 |
+
+19 devis hors matrice (cas sans vérité tranchée, ou sonde mal construite). Seuils : cas C, écart après arrondi à 0,001 kWc
+(`_kwc`), ni nommé ni documenté ; cas A, au kWh près (`_meme_chiffre`, D-ACAL-86), écrit dans l'en-tête.
+
+**Optionnel (donné à la lane)** : cause fausse dans un cas rare (pan « existant » vide + résidu de racine → « surfaces /
+existants », 4 lignes sur 26 ; `result.kwc` absent → motif « racine » quand même, 2 lignes sur 26). Hérités : un devis
+agricole à simulation incomplète sort en A « aucune production lisible » ; une production rangée en MWh serait lue en kWh.
+
+**Non vérifié** : validité cryptographique de la signature du commit ; comportement avec PVGIS joignable ou un vrai Redis ;
+justesse du cas B (hors delta) ; données réelles. Sondes : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv41-out/`.
