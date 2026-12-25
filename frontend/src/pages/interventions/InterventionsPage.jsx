@@ -268,10 +268,37 @@ function confirmerStatutFinal(confirm, it, statut) {
     description: `${nom} passera à « ${label} » : le ticket SAV lié sera résolu.`, destructive: false })
 }
 
+// Le champ et son bouton vont ensemble : le parent ne les pose pas si le serveur refusera la note.
+function AjoutNote({ interventionId, onAjoutee }) {
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const addNote = async () => {
+    const body = note.trim()
+    if (!body) return
+    setBusy(true)
+    try {
+      await installationsApi.noterIntervention(interventionId, body)
+      setNote('')
+      await onAjoutee()
+      toast.success('Note ajoutée.')
+    } catch {
+      toast.error('Note non enregistrée — réessayez.')
+    } finally { setBusy(false) }
+  }
+  return (
+    <>
+      <Textarea value={note} onChange={(e) => setNote(e.target.value)}
+                placeholder="Ajouter une note…" rows={2} />
+      <Button size="sm" onClick={addNote} disabled={busy || !note.trim()}>
+        Ajouter la note
+      </Button>
+    </>
+  )
+}
+
 function DetailSheet({ intervention, users, onClose, onChanged }) {
   const { confirm } = useConfirmDialog()
   const [hist, setHist] = useState([])
-  const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   // VX225 — raison de blocage EXACTE renvoyée par le backend
   // (`transition_block_reason`, field_services.py) sur un 400 de changement
@@ -328,20 +355,6 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
       onChanged?.()
     } catch (err) {
       toast.error(errorMessageFrom(err, 'Impossible de réassigner.'))
-    } finally { setBusy(false) }
-  }
-
-  const addNote = async () => {
-    const body = note.trim()
-    if (!body) return
-    setBusy(true)
-    try {
-      await installationsApi.noterIntervention(intervention.id, body)
-      setNote('')
-      await reloadHist()
-      toast.success('Note ajoutée.')
-    } catch {
-      toast.error('Note non enregistrée — réessayez.')
     } finally { setBusy(false) }
   }
 
@@ -514,11 +527,9 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
                   ))}
                 </ul>
               )}
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)}
-                      placeholder="Ajouter une note…" rows={2} />
-            <Button size="sm" onClick={addNote} disabled={busy || !note.trim()}>
-              Ajouter la note
-            </Button>
+            {ecritureOuverte(intervention, 'noter') && (
+              <AjoutNote interventionId={intervention.id} onAjoutee={reloadHist} />
+            )}
           </div>
         </div>
           </TabsContent>

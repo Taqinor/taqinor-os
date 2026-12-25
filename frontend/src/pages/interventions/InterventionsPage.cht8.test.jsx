@@ -457,6 +457,29 @@ describe('InterventionsPage — ACHT1529', () => {
       expect(within(fiche).getAllByText('Sur site').length).toBeGreaterThan(0)
     })
 
+    it.each([
+      ['refusée', { ecritures: { noter: false } }, 0],
+      ['acceptée', { ecritures: { noter: true } }, 1],
+      ['clé non servie', {}, 1],
+    ])('ajouter une note, %s : champ et bouton', async (_nom, servi, nombre) => {
+      installationsApi.getInterventionHistorique.mockResolvedValue({ data: [{ id: 1, body: 'Portail bleu' }] })
+      rendre(interv({ ...BUREAU, ...servi }), 'liste')
+      const fiche = await screen.findByRole('dialog')
+      expect(await within(fiche).findByText('Portail bleu')).toBeInTheDocument()
+      expect(within(fiche).queryAllByPlaceholderText('Ajouter une note…')).toHaveLength(nombre)
+      expect(within(fiche).queryAllByRole('button', { name: 'Ajouter la note' })).toHaveLength(nombre)
+    })
+
+    it('note acceptée : elle part, le champ se vide', async () => {
+      installationsApi.noterIntervention.mockResolvedValue({ data: {} })
+      rendre(interv({ ...BUREAU, ecritures: { noter: true } }), 'liste')
+      const fiche = await screen.findByRole('dialog')
+      fireEvent.change(within(fiche).getByPlaceholderText('Ajouter une note…'), { target: { value: ' Chien ' } })
+      fireEvent.click(within(fiche).getByRole('button', { name: 'Ajouter la note' }))
+      await waitFor(() => expect(within(fiche).getByPlaceholderText('Ajouter une note…')).toHaveValue(''))
+      expect(installationsApi.noterIntervention).toHaveBeenCalledWith(42, 'Chien')
+    })
+
     // La réponse d'une écriture ne porte pas `ecritures` : les droits déjà lus restent.
     it('après un changement de statut, les droits déjà lus sont gardés', async () => {
       rendre(interv({ ...BUREAU, ecritures: { statut: false } }), 'liste')
