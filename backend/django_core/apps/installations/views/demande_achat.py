@@ -207,10 +207,10 @@ class DemandeAchatViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, ChatterViewSetMi
     # `ecritures` par demande (faux ⇔ la route répond 403). Les gardes ne
     # regardent que le compte et la portée est la société, déjà celle de la
     # page : un seul jugement par page. L'état de la demande (409) n'est pas jugé.
-    def list(self, request, *args, **kwargs):
-        reponse = super().list(request, *args, **kwargs)
-        if isinstance(reponse.data, dict) and 'results' in reponse.data:
-            vue, user = type(self), request.user
+    def get_paginated_response(self, data):
+        reponse = super().get_paginated_response(data)
+        if self.action == 'list':
+            vue, user = type(self), self.request.user
             reponse.data['peut_creer'] = la_route_accepte(vue, 'create', user)
             ecritures = {
                 cle: la_route_accepte(vue, cle, user) for cle in ECRITURES_SERVIES}
