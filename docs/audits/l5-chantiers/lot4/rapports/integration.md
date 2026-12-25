@@ -491,8 +491,8 @@ viennent du test, pas du produit ; alignés dans `3eef9793d6`, non joués ici (b
 
 | Test | Cause |
 |---|---|
-| `test_un_champ_reserve_est_ignore_le_reste_est_enregistre` | Il modifiait une réserve levée, ce que la règle refuse désormais. Il lit une réserve ouverte |
-| `test_lot_memes_valeurs_que_chantier_par_chantier` | « Câble » se range après « Coffret » (accent) : il lisait le fournisseur du câble. Il cherche par article |
+| `test_un_champ_reserve_est_ignore_le_reste_est_enregistre` | Il modifiait une réserve levée, ce que la règle refuse désormais. Il lit une réserve ouverte. Le Directeur garde son passe-outre, tracé, sur une réserve levée : `ReservesEtMemosTests`, 5 verts sans base |
+| `test_lot_memes_valeurs_que_chantier_par_chantier` | « Câble » se range après « Coffret » (accent) : il lisait le fournisseur du câble. Il cherche par article. Les deux lectures ne divergent pas : la comparaison ligne à ligne, chantier par chantier, fournisseur compris, passe avant l'échec (ligne 501, échec ligne 505). Joué sans base sur `lignes_du_besoin` : `Coffret AC` → « Moins cher », `Câble 6` → aucun |
 | `test_son_reserve_absent_et_introuvable_sans_le_droit_des_prix` | Chaque réponse porte un numéro de requête unique : retiré de la comparaison |
 
 `stage-names` : toujours AMET84, quinze fichiers de test neufs à citer par des tâches cochées (geste du pli).
