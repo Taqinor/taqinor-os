@@ -37,6 +37,9 @@ le cloisonnement par société, les droits de lecture, la vérité d'un document
 from core import audit_registry
 from core.conflit_etat import ConflitEtat
 
+#: APOD1 (D-APOD-1) — le droit qui FAIT le Directeur ; lui seul l'octroie.
+#: « Voir le journal » n'est qu'un droit de lecture.
+CODE_DROIT = 'passe_outre_directeur'
 #: En-tête que l'écran pose quand le Directeur a confirmé « Passer outre ».
 ENTETE = 'X-Taqinor-Passe-Outre'
 #: Sa seule valeur reconnue — et la valeur de la clé ``passe_outre`` du refus.
@@ -48,6 +51,8 @@ CLE = 'passe_outre'
 CLE_EFFET = 'passe_outre_effet'
 #: Début de la ligne écrite au journal d'activité.
 PREFIXE_JOURNAL = 'Passe-outre du directeur'
+#: Refus dit à qui touche au droit de passe-outre d'un rôle sans être Directeur.
+REFUS_OCTROI = 'Seul le Directeur octroie le passe-outre.'
 #: Champ du corps où l'écran peut écrire le motif du passe-outre. Le motif est
 #: TRACÉ quand il est écrit, JAMAIS exigé ici (décision de l'orchestrateur du
 #: 24/12/2026 : aucune décision du fondateur ne l'impose à ces gels).
@@ -59,16 +64,23 @@ def est_directeur(user):
 
     UNIQUE source de la règle (APOD10 : ``installations.services``, la
     configuration des étapes et le dossier contractuel la lisent ici) :
-    superuser toujours ; rôle fin → il porte ``journal_activite_voir``, le
-    droit réservé au Directeur ; compte hérité sans rôle fin → palier
+    superuser toujours ; rôle fin → il porte ``passe_outre_directeur``, que
+    seul un Directeur octroie (APOD1) ; compte hérité sans rôle fin → palier
     administrateur (le propriétaire)."""
     if not (user and getattr(user, 'is_authenticated', False)):
         return False
     if getattr(user, 'is_superuser', False):
         return True
     if getattr(user, 'role_id', None):
-        return 'journal_activite_voir' in (user.role.permissions or [])
+        return CODE_DROIT in (user.role.permissions or [])
     return bool(getattr(user, 'is_admin_role', False))
+
+
+def octroi_refuse(user, avant, apres):
+    """Ce compte ajoute-t-il ou retire-t-il le droit de passe-outre d'un rôle
+    sans être Directeur ? ``user`` absent = appel interne, permis."""
+    change = (CODE_DROIT in (avant or [])) != (CODE_DROIT in (apres or []))
+    return change and user is not None and not est_directeur(user)
 
 
 def _requete(request=None):
