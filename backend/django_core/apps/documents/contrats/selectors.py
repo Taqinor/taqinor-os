@@ -230,6 +230,9 @@ def detail_acte(acte, langue='fr', *, droits=None):
             (droits or DROITS_COMPLETS).get('enregistrer_modele')),
         'chantier': {'id': acte.chantier_id,
                      'reference': acte.chantier.reference or ''},
+        # Les seuls avertissements du geste qui vient d'être fait : la vue
+        # les pose (``views_contrats._detail``) ; rien à la lecture.
+        'avertissements_geste': [],
         'langue': langue,
         'langues': list(T.LANGUES),
         'sections_personnalisees': K.sections_personnalisees(acte, langue),

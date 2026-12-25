@@ -1,6 +1,7 @@
 // Outils purs de l'onglet « Contrats » : affichage seulement. Aucun montant
 // n'est calculé ici — le serveur sert des chaînes décimales (« 98500.00 »),
 // on les met en forme pour la lecture, sans jamais les convertir en nombre.
+import { toast } from '../../../ui'
 
 /** « 98500.00 » → « 98 500,00 DH » (chaîne en entrée, chaîne en sortie). */
 export function formaterDh(montant) {
@@ -83,15 +84,25 @@ export function tonStatut(acte) {
   return 'neutral'
 }
 
-/**
- * Message d'un refus serveur `{detail, code}` — y compris quand la réponse est
- * un blob (téléchargement PDF refusé). Toujours le `detail` du serveur.
- */
-export async function detailErreur(err) {
-  let data = err?.response?.data
+/** Le corps d'un refus serveur — y compris quand la réponse est un blob
+ *  (téléchargement PDF refusé). */
+async function corpsErreur(err) {
+  const data = err?.response?.data
   if (data && typeof data.text === 'function') {
-    data = await data.text().then(JSON.parse).catch(() => null)
+    return data.text().then(JSON.parse).catch(() => null)
   }
+  return data
+}
+
+/** Le `code` d'un refus serveur `{detail, code}` (« chantier_annule »…), '' sinon. */
+export async function codeErreur(err) {
+  const data = await corpsErreur(err)
+  return typeof data?.code === 'string' ? data.code : ''
+}
+
+/** Message d'un refus serveur `{detail, code}` : toujours le `detail` du serveur. */
+export async function detailErreur(err) {
+  const data = await corpsErreur(err)
   if (typeof data?.detail === 'string' && data.detail) return data.detail
   if (data && typeof data === 'object') {
     const premier = Object.values(data).find((v) => typeof v === 'string' || Array.isArray(v))
@@ -99,6 +110,29 @@ export async function detailErreur(err) {
     if (Array.isArray(premier) && premier.length) return String(premier[0])
   }
   return 'Action impossible pour le moment. Réessayez.'
+}
+
+/** Annonce la fin d'un geste sur un acte (émettre, régénérer, rouvrir, signer,
+ *  marquer signé, enregistrer) — SEULE à choisir entre succès et avertissement.
+ *  Ce que le geste a raté (`avertissements_geste` de la réponse : un PDF non
+ *  rangé…) s'affiche phrase par phrase et RESTE jusqu'à sa fermeture, sans
+ *  toast de succès. Jamais `avertissements` : c'est le résumé permanent de
+ *  l'acte, déjà affiché sur sa carte. */
+export function annoncerGeste(data, succes, options) {
+  const rates = Array.isArray(data?.avertissements_geste) ? data.avertissements_geste : []
+  if (rates.length === 0) {
+    if (succes) toast.success(succes, options)
+    return
+  }
+  rates.forEach((phrase) => toast.warning(phrase, { ...options, duration: Infinity }))
+}
+
+/** Le nom proposé pour signer un acte : pour une société, la personne qui
+ *  signe pour elle (`representant`) — JAMAIS la raison sociale, et rien
+ *  s'il manque (l'agent le tape) ; pour un particulier, son nom complet. */
+export function signataireParDefaut(client) {
+  if (client?.type === 'entreprise') return client.representant ?? ''
+  return client?.nom_complet ?? ''
 }
 
 /** Textes à paragraphes : une ligne vide sépare deux paragraphes. */

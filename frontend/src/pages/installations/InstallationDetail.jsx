@@ -75,6 +75,7 @@ import ChantierPhotos from './ChantierPhotos'
 import ContratsChantier from './contrats/ContratsChantier' // dossier contractuel (4 actes)
 import RecurrencesInterventionSection from './RecurrencesInterventionSection' // ACEL46
 import SupprimerChantierDirecteur from './SupprimerChantierDirecteur' // passe-outre du Directeur (03/12/2026)
+import ChampClientChantier from './ChampClientChantier' // APOD11 — client d'un chantier clôturé, Directeur seul
 // NTMOB16 — signature client tracée sur le bon de livraison chantier.
 import SignatureLivraisonDialog from './SignatureLivraisonDialog'
 import AnnulerInterventionDialog from '../../features/installations/AnnulerInterventionDialog'
@@ -1356,9 +1357,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <FormField label="Type" htmlFor="ch-type">
                   <Input id="ch-type" value={current.type_installation_display ?? '—'} readOnly />
                 </FormField>
-                <FormField label="Client" htmlFor="ch-cli">
-                  <Input id="ch-cli" value={current.client_nom ?? '—'} readOnly />
-                </FormField>
+                <ChampClientChantier installation={current} onSaved={refreshInstallation} />
                 <FormField label="Devis" htmlFor="ch-dev">
                   <Input id="ch-dev" value={current.devis_reference ?? '—'} readOnly />
                 </FormField>
