@@ -1,4 +1,32 @@
-PRÊT À JUGER 01dc28f59 (tête de code ; ce rapport est le commit suivant)
+PRÊT À JUGER f25076690c (tête de code ; ce rapport est le commit suivant)
+
+## Tour du 25/12 (relance de l'orchestrateur) — ce qui a changé depuis 01dc28f59
+- `origin/main` f0d34ca399 (lots 82 et 83) fusionné : a85fe16465. Un conflit, la ligne d'import de `apps/web/src/scripts/roofPro11/optimizer.ts` (celle de main, plus `motPanneaux`). Les trois erreurs `tsc` de `optimizer.ts` et `affichageErp.ts` sont identiques sur main (comparées sur une copie de main).
+- ACAL2178, pompe à garder (D-ACAL-322) — FAITE par report du commit 3911d5ec37 de `lot69/cloud2-choix-article-restes` : 73a52c4688 (lane opus), fusion 55a2a93a16. Trois conflits résolus en gardant tout main (`ecart_devis.py`, `empreinte_livrable.py`, `rapport/__init__.py`).
+- LE RENDU CHANGE : le rapport d'étude du pompage imprime une ligne « Pompe du devis » et une phrase quand le devis et le calcul portent deux pompes. `VERSION_RENDU` passe de 8 à 12 (`garde_rendu.py` : `VERSION_RENDU 12 : ec17c611edfe…`), test de l'empreinte aligné : 51595e0be5. À regeler si une autre branche prend une version entre-temps.
+- Défaut de droit trouvé dans le commit reporté, CORRIGÉ : 930e31cd2c puis f25076690c. `POST …/pompage/` avec `pompe_gardee: 'devis'` servait la pompe du devis à un compte qui ne lit pas les devis. Test rouge d'abord (`test_dacal322_sans_droit_de_lire_les_devis_la_pompe_du_devis_n_est_pas_servie` : `990 != 1001`), puis vert : le calcul choisit sa pompe et un avertissement le dit.
+- Empreinte du CODEMAP réécrite (fichier neuf `pompage/ChoixPompe.jsx`) : f25076690c.
+- Liste ouverte relue sur le nouveau main : aucune tâche nouvelle dans la moitié fin. Toujours PAS sur main, donc non refaits : ACAL2150 (PDF « 0,0 % », sur integration-85), reste d'ACAL2164 dans `zones.ts` / `chiffresVariante.ts` (modifiés par cloud5b, cloud6b, integration-85). Règle des 1 000 V : non touchée.
+
+## Contrôles lancés ce tour (sorties)
+Sur a85fe16465 (après fusion de main), un seul passage :
+- `check_forme_code.py --base origin/main` : `OK — forme du code conforme (C20)` ; `check_test_placement.py` : `OK — placement des tests conforme (AMET84)`
+- `garde_rendu.py` : `VERSION_RENDU 8 : e249585cb09b…` (avant le report de la pompe)
+- `codemap_fingerprint.py --check` : OK ; `assistant_carte_erp.py --check` : OK ; `lint-imports` : `22 kept, 0 broken` ; flake8 et eslint : rc=0
+- `node --test "src/**/*.test.mjs"` (bloc du job frontend-static) : `tests 4767, pass 4764, fail 0`
+- vitest `frontend` (`ToitureDesign.golden.test.jsx` + fichiers de test touchés) : 3 fichiers, 222 verts ; vitest `apps/web` : 2 fichiers, 95 verts
+- Django, fichiers de test touchés, base migrée : `Ran 261 tests … OK`
+Sur f25076690c (après le report de la pompe), seulement ce que le report touche :
+- `check_forme_code.py` : rouge sur 930e31cd2c (`views/pompage.py::pompage` à 101 lignes logiques), corrigé, `OK` sur f25076690c ; `check_test_placement.py` : OK
+- `codemap_fingerprint.py --check` : OK après réécriture ; `garde_rendu.py` : `VERSION_RENDU 12 : ec17c611edfe…` ; `assistant_carte_erp.py --check` : OK ; `lint-imports` : 22 tenus
+- Django : `test_agr125_parite_devis` 33 verts ; avec `test_acal_empreinte_livrable` 45 verts ; `test_imports_croises_ventes` 5 verts
+- `PompagePanel.test.jsx` 77 verts ; `node --test e2eHooks.test.mjs` 3 verts
+NON relancés après le report de la pompe : le bloc `node --test` entier, `ToitureDesign.golden.test.jsx`, les 261 tests Django des autres fichiers (le report ne touche que le pompage et l'empreinte). Jamais lancés : eslint et `tsc` propres à `apps/web`, les specs e2e, les suites entières.
+
+## Réserves de ce tour
+- Pompe : le devis comparé est le devis agricole COURANT du lead, pas forcément celui lié au calepinage (lu, non testé) ; un lead à plusieurs devis agricoles peut voir comparer le mauvais.
+- Pompe : aucun écran ni PDF réel regardé.
+- Le choix « garder la pompe du devis » reste rangé dans la saisie même quand le droit manque (le calcul, lui, ne la lit pas).
 
 # Cloud 11 « fin de liste » — rapport (branche `lot69/cloud11-fin-de-liste`, partie de main 235d6c3b2a)
 
@@ -37,7 +65,7 @@ EXÉCUTÉ sur main 235d6c3b2a : backend 311 + 60 tests sans base, 235 avec base 
 ### ACAL2178 (restes relevés par cloud8) — lane opus, fusionnée ici
 - Défaut 14 « Quel matériel garder ? » encore posée après la mise à jour — FAITE, 90c0d63868 (`EcartsDevis.jsx` : la carte relit à la fin du geste de l'écran hôte, un GET de plus par geste). EXÉCUTÉ : rouge puis vert dans `AtelierPanneaux.test.jsx` (lane, 657 tests verts avec les voisins) ; `AtelierPanneaux.test.jsx` rejoué vert par l'orchestrateur après fusion.
 - Défaut 13 « Resynchroniser » sans issue — FAITE MAIS À JUGER, 287bdededa (`apps/ventes/selectors_conception.py`) : l'option « avec » n'est plus comparée quand le devis porte la batterie désignée au calepinage et que la conception du lead en a calculé une autre. EXÉCUTÉ par la lane : `test_calx46_calepinage_du_devis` 1 échec sur 31 puis 31 OK ; `test_agr125_parite_devis` + `test_acal_resync_annonce` 93 OK (base créée sans migrations ; non rejoué par l'orchestrateur). AVIS DE L'ORCHESTRATEUR : c'est un palliatif. L'alerte sans issue part, mais la fiche du lead garde l'économie de l'autre batterie (21 997 contre 25 871 dans le cas de la preuve) : deux chiffres pour une même valeur. Correctif de fond, hors des fichiers de la lane et NON fait : porter la batterie désignée dans `_ROLES_DESIGNES` (`conception/porte_calepinage.py`) et `DESIGNATIONS_IMPOSEES` (`simulation_auto.py`) pour que le moteur la prenne. Le commit est seul et se retire par `git revert 287bdededa` si le vérificateur préfère garder l'alerte. QUESTION au fondateur si l'on veut le fond : « La conception d'un lead doit-elle reprendre la batterie désignée au calepinage, comme elle reprend déjà le module et l'onduleur ? » (cela change l'économie affichée sur la fiche du lead).
-- Pompe non comparée (D-ACAL-322) — NON CONSTRUITE, déjà écrite ailleurs : commit 3911d5ec37 de `lot69/cloud2-choix-article-restes` (version retenue par `CLOUD7-TRI.md` l. 317 ; `cloud7-pompe` est la rivale écartée). Absente de main et d'integration-85. À fusionner par l'orchestrateur : `git merge-tree` avec integration-85 donne 4 conflits (`calepinage_ecarts_devis.json`, `ecart_devis.py`, `empreinte_livrable.py`, `rapport/__init__.py`).
+- Pompe non comparée (D-ACAL-322) — FAITE au tour suivant (voir en tête). Constat d'alors : déjà écrite ailleurs : commit 3911d5ec37 de `lot69/cloud2-choix-article-restes` (version retenue par `CLOUD7-TRI.md` l. 317 ; `cloud7-pompe` est la rivale écartée). Absente de main et d'integration-85. À fusionner par l'orchestrateur : `git merge-tree` avec integration-85 donne 4 conflits (`calepinage_ecarts_devis.json`, `ecart_devis.py`, `empreinte_livrable.py`, `rapport/__init__.py`).
 - Gardes de la lane : backend-lint-fast 59 OK, stage-names OK, `lint-imports` 22 tenus, eslint et flake8 propres ; ses deux commits fusionnent sans conflit avec integration-85. NON rejoué : les parcours `L74.2178-*`.
 
 ### ACAL2146 (suite) — lane sonnet, fusionnée ici
@@ -76,7 +104,7 @@ EXÉCUTÉ sur main 235d6c3b2a : backend 311 + 60 tests sans base, 235 avec base 
 - RAISONNÉ seulement : sur un devis à deux options non étiquetées déjà lié à un calepinage, l'équipement lu change, donc `services/empreinte_livrable.py` peut dire le livrable périmé ; `lignes_produits_calepinage` fait des requêtes en plus.
 - Hors liste, non modifiés, mériteraient une tâche : `dimensionnement_devis.py::facteur_remise_du_devis` lit « avec » sur la seule étiquette ; `puissance_batterie_du_devis` n'est filtrée par aucune option.
 
-## Contrôle complet, lancé une fois sur la branche assemblée (25/12/2026) — le vérificateur n'a pas à le relancer
+## Contrôle complet du tour précédent, sur 01dc28f59 et main 235d6c3b2a (historique)
 Base de comparaison : `origin/main` 235d6c3b2a. Historique complet récupéré (le clone n'est plus superficiel).
 | Contrôle | Résultat |
 |---|---|
