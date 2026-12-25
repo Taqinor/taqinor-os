@@ -9,12 +9,18 @@ Météo rejouée et matériel / réglages injectés (mêmes doubles que
 Run :
     python manage.py test apps.calepinage.tests.test_plan_par_defaut -v2
 """
+import json
+import pathlib
+import urllib.parse
+from collections import Counter
+from unittest import mock
+
 from django.db import connection
 from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 
 from apps.calepinage.models import Calepinage
-from apps.calepinage.services import simulation
+from apps.calepinage.services import bifacial_sheds, simulation
 from apps.calepinage.services.plan_par_defaut import _pente_supposee_deg, simuler_plan_par_defaut
 from apps.calepinage.tests.test_calx5_simulation import MATERIEL, REGLAGES, _ClientRejoue
 from authentication.models import Company
@@ -27,6 +33,10 @@ REGLAGES_THERMIQUE = {**REGLAGES, 'simulation': {**REGLAGES['simulation'], 'ther
     'source': 'profil de départ', 'valeur': {
         'pose_libre': {'uc_w_m2k': 29, 'uv_w_m3sk': 0, 'source': 'texte'},
         'dos_isole': {'uc_w_m2k': 15, 'uv_w_m3sk': 0, 'source': 'texte'}}}}}
+
+#: Un masque lointain dessiné au document (le plan par défaut n'en pose aucun : cas ajouté par l'essai).
+HORIZON = {'source': 'saisie', 'hauteurMaxDeg': 25.0, 'points': [
+    {'azimuthDeg': float(azimut), 'heightDeg': 25.0} for azimut in range(0, 360, 30)]}
 
 
 class PlanParDefautTest(TestCase):
@@ -279,6 +289,160 @@ class PlanParDefautTest(TestCase):
                                                            'optimiseur': ''})
         with self.assertRaises(simulation.SimulationRefusee):
             self._plan(materiel=materiel, nb_panneaux=3, kwc=2.15)
+
+
+class _Transport:
+    """Le FAUX réseau (PVGIS et NASA POWER) : rejoue les réponses enregistrées et compte les appels par service.
+
+    La réponse DÉPEND de la demande (série à 0° : 0,85 × ; autre base : 1,1 × ; horizon dessiné : 0,9 ×) :
+    une série prise pour une autre changerait la production. ``horizontale_refusee`` : PVGIS refuse la série à 0°."""
+
+    FIXTURES = pathlib.Path(__file__).resolve().parent
+
+    def __init__(self, horizontale_refusee=False):
+        self.appels, self.horizontale_refusee = [], horizontale_refusee
+
+    def _charge(self, nom):
+        return json.loads((self.FIXTURES / nom).read_text(encoding='utf-8'))
+
+    def __call__(self, url, timeout_s):
+        adresse = urllib.parse.urlsplit(url)
+        service = adresse.path.rsplit('/', 1)[-1]
+        params = dict(urllib.parse.parse_qsl(adresse.query))
+        if 'nasa' in adresse.netloc:
+            self.appels.append('nasa_power')
+            return 200, json.dumps(self._charge(
+                'fixtures_nasa_power/hourly_point_33.5_-7.6_20230621_20230622_utc.json'))
+        if service == 'tmy':
+            self.appels.append('tmy')
+            return 200, json.dumps(self._charge('fixtures_pvgis/tmy_casablanca.json'))
+        if service == 'PVcalc':
+            self.appels.append('plan_optimal')
+            return 200, json.dumps(self._charge('fixtures_pvgis/pvcalc_optimalangles_casablanca.json'))
+        assert service == 'seriescalc', url
+        if params.get('pvcalculation') == '1':
+            self.appels.append('ecart_pvcalc')
+            return 200, json.dumps(self._charge('fixtures_pvgis/seriescalc_casablanca_sud.json'))
+        facteur, nom = 1.0, 'serie_du_plan'
+        if params['raddatabase'] != 'PVGIS-SARAH3':
+            facteur, nom = 1.1, 'serie_autre_base'
+        elif float(params['angle']) == 0.0:
+            facteur, nom = 0.85, 'serie_horizontale'
+        facteur *= 0.9 if 'userhorizon' in params else 1.0
+        self.appels.append(nom)
+        if nom == 'serie_horizontale' and self.horizontale_refusee:
+            return 400, '{}'
+        charge = self._charge('fixtures_pvgis/seriescalc_casablanca_sud_composantes.json')
+        for heure in charge['outputs']['hourly']:
+            for cle in ('Gb(i)', 'Gd(i)', 'Gr(i)'):
+                heure[cle] = heure[cle] * facteur
+        return 200, json.dumps(charge)
+
+
+def _regle(**valeurs):
+    """``REGLAGES_THERMIQUE``, la fenêtre des réponses enregistrées (2020) et ``valeurs``, sourcées."""
+    saisies = {cle: {'valeur': valeur, 'source': 'essai'} for cle, valeur in valeurs.items()}
+    fenetre = {'fenetre_annees': {'valeur': [2020, 2020], 'source': 'essai'}}
+    # Le fuseau du site : sans lui, le gain bifacial horaire (celui qui lit la série à 0°) ne se calcule pas.
+    return {**REGLAGES_THERMIQUE, 'imagerie': {'fuseau': 'Africa/Casablanca'},
+            'simulation': {**REGLAGES_THERMIQUE['simulation'], **fenetre, **saisies}}
+
+
+class SansAppelFacultatifTest(TestCase):
+    """Lot 69 (lenteurs) — le plan par défaut avec et sans les comparaisons facultatives (``comparer``) de la
+    simulation, au VRAI client PVGIS (anticipations comprises) sur un faux transport : aucun réseau."""
+
+    BIFACIAL = {'albedo_mensuel': 0.25, 'bifacial_hauteur_pose_m': 1.0, 'bifacial_taux_occupation': 0.5,
+                'bifacial_pas_rangee_m': 4.0}
+    TMY = {'mode_meteo': 'tmy', 'modele_transposition': 'perez', 'albedo_mensuel': 0.25}
+    #: ``{cas: (module bifacial, réglages, options)}``.
+    CAS = {
+        'monofacial': (False, {}, {}),
+        'bifacial': (True, BIFACIAL, {}),
+        'bifacial, série à 0° refusée': (True, BIFACIAL, {'horizontale_refusee': True}),
+        'année type': (False, TMY, {}),
+        'année type bifacial': (True, {**BIFACIAL, **TMY}, {}),
+        'horizon au document': (False, {}, {'horizon': True}),
+        'bifacial, horizon au document': (True, BIFACIAL, {'horizon': True}),
+    }
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.company = Company.objects.create(nom='Plan sans appel facultatif')
+
+    def _plan(self, cas, comparer=None):
+        """``(dict rendu, appels par service)`` ; ``comparer`` : valeur FORCÉE, ``None`` = celle du produit."""
+        from apps.calepinage.services import plan_par_defaut
+        from apps.calepinage.services.nasa_power import ClientNasaPower
+        from apps.calepinage.services.pvgis_serie import ClientPvgis, _Cache, _Limiteur
+        from apps.calepinage.tests.test_acal_completude_simulation import SOCLE_SAISI
+
+        bifacial, valeurs, options = self.CAS[cas]
+        transport = _Transport(options.get('horizontale_refusee', False))
+        client = ClientPvgis(transport, cache=_Cache(), limiteur=_Limiteur(par_seconde=1000),
+                             dormir=lambda _s: None)
+        client.client_nasa_power = ClientNasaPower(transport, cache=_Cache())
+        module = dict(MATERIEL['module'], noct_c=45.0, **({'bifacialite_pct': 70.0} if bifacial else {}))
+        reel, document_reel = simulation.simuler_calepinage, plan_par_defaut._document_du_plan
+        cascades = []
+
+        def simuler(*args, **kwargs):
+            rendu = reel(*args, **(kwargs if comparer is None else dict(kwargs, comparer=comparer)))
+            cascades.append(rendu['blocs']['cascade'])
+            return rendu
+
+        def document(*args, **kwargs):
+            horizon = {'horizonProfile': HORIZON} if options.get('horizon') else {}
+            return {**document_reel(*args, **kwargs), **horizon}
+
+        with mock.patch.object(simulation, 'simuler_calepinage', side_effect=simuler), \
+                mock.patch.object(plan_par_defaut, '_document_du_plan', side_effect=document):
+            plan = simuler_plan_par_defaut(
+                self.company, *CASABLANCA, 21.6, materiel=dict(MATERIEL, module=module), reglages=_regle(**valeurs),
+                client=client, pertes=SOCLE_SAISI)
+        # Une demande partie d'avance et jamais relue se compte aussi : on l'attend.
+        for future in list(client._anticipees.values()):
+            future.exception()
+        self.assertEqual(len(cascades), 1)
+        modele = next((e.get('entree') or {}).get('modele') for e in cascades[0]['etapes'] if e['etape'] == 'bifacial')
+        return plan, dict(Counter(transport.appels)), modele
+
+    #: Les appels que l'aperçu ne lit pas (cas monofacial, ``comparer=True`` : 6 appels, dont 1 lu).
+    FACULTATIFS = {'plan_optimal': 1, 'serie_autre_base': 1, 'nasa_power': 1, 'ecart_pvcalc': 1}
+
+    def _utiles(self, cas):
+        """Les appels que le calcul LIT : la météo du pan, et la série à 0° pour un module bifacial."""
+        if cas.startswith('année type'):
+            return {'tmy': 1}
+        return {'serie_du_plan': 1, **({'serie_horizontale': 1} if self.CAS[cas][0] else {})}
+
+    def _comparer_les_cas(self, comparer):
+        """Le dict ENTIER du plan (``comparer``) = celui de ``comparer=True``, et les appels par service."""
+        plans, modeles = {}, {}
+        for cas in self.CAS:
+            with self.subTest(cas=cas):
+                avec, appels_avec, modele_avec = self._plan(cas, comparer=True)
+                sans, appels_sans, modele_sans = self._plan(cas, comparer=comparer)
+                self.assertIs(avec['complete'], True)  # plan complet, pas refusé
+                self.assertEqual(sans, avec)
+                self.assertEqual(modele_sans, modele_avec)
+                self.assertEqual(appels_sans, self._utiles(cas))
+                if cas.startswith('année type'):
+                    self.assertEqual(appels_avec, {'tmy': 1, 'plan_optimal': 1})
+                else:  # à 0° : une fois, deux si PVGIS la refuse (le gain d'inclinaison la redemande)
+                    fois = 2 if 'refusée' in cas else 1
+                    self.assertEqual(appels_avec, {**self.FACULTATIFS, 'serie_du_plan': 1, 'serie_horizontale': fois})
+                plans[cas], modeles[cas] = avec['production_annuelle'], modele_avec
+        # Le cas bifacial n'est pas vide : la série à 0° est LUE (modèle horaire) et change la production.
+        self.assertEqual(modeles['bifacial'], bifacial_sheds.MODELE)
+        self.assertEqual(modeles['bifacial, série à 0° refusée'], bifacial_sheds.MODELE_REPLI)
+        self.assertEqual(len({plans[c] for c in ('monofacial', 'bifacial', 'bifacial, série à 0° refusée')}), 3)
+        # L'horizon dessiné non plus : il change la demande du pan, donc la production.
+        self.assertNotEqual(plans['horizon au document'], plans['monofacial'])
+
+    def test_le_plan_est_identique_sans_les_comparaisons(self):
+        """GARDE : tel que le produit l'appelle, le plan ne demande que l'utile et rend le même dict."""
+        self._comparer_les_cas(comparer=None)
 
 
 class TailleDuPlanTest(SimpleTestCase):

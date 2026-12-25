@@ -214,8 +214,9 @@ def simuler_plan_par_defaut(company, lat, lon, kwc, *, pente=None, azimut=AZIMUT
         flush, pose_dite = _pose_supposee(type_installation, type_toiture)
         pivot.roof_layout = _document_du_plan(lat, lon, nb, pente_deg=pente_deg, azimut_deg=float(azimut),
                                               watt_document=watt_document, flush=flush)
+        # Les comparaisons (autre base météo, NASA, plan optimal) ne changent aucun chiffre rendu ici : pas d'attente.
         rendu = simuler_calepinage(pivot, forcer=True, enregistrer=False, materiel=materiel, reglages=reglages,
-                                   client=client)
+                                   client=client, comparer=False)
     production = rendu['blocs'].get('production') or {}
     return {
         'production_annuelle': (production.get('total') or {}).get('p50_kwh'),
