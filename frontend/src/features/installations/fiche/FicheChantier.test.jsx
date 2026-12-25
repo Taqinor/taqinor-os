@@ -719,6 +719,19 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       expect(getComputedStyle(document.querySelector('.ch-fiche-dialogue')).zIndex).toBe('var(--z-overlay)')
     })
 
+    it('« À l’heure » dans l’entête : une coche à la place du point, au corps de l’entête', async () => {
+      const cartes = document.createElement('style')
+      cartes.textContent = readFileSync('src/styles/chantiers/63-tous-les-chantiers.css', 'utf8')
+      document.head.prepend(cartes)
+      ouvrir({ servi: { ...detail, etat_fiche: { niveau: 'tout_va_bien', libelle: 'À l’heure' } } })
+      await screen.findByTestId('bloc-fil')
+      const etat = document.querySelector('.ch-bandeau .cte-etat--tout_va_bien')
+      expect(getComputedStyle(etat.querySelector('.cte-forme')).display).toBe('none')
+      expect(getComputedStyle(etat).fontSize).not.toBe('13px')
+      expect(getComputedStyle(etat).fontWeight).not.toBe('600')
+      cartes.remove()
+    })
+
     it('T3-F9 : la case de la liste de contrôle n’est pas étirée à la hauteur des boutons', async () => {
       api.getChecklist = vi.fn(() => Promise.resolve({ data: { completion: 0, items: [
         { id: 1, cle: 'pan', libelle: 'Panneaux posés', fait: false, photos_count: 0 }] } }))
