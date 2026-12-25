@@ -2819,3 +2819,24 @@ Base réelle : l'ancien `main` `235d6c3b2a` (84 commits, 173 fichiers, +3 579 / 
 5. Optionnel : `BonCommande.verifier_encaissement_acompte` compare encore au jour UTC.
 - Conflits : 4 avec `integration-86` (`empreinte_livrable.py` : `VERSION_RENDU` **13 contre 8** — garder 13 et les deux entrées, refiger ; son test ; `CODEMAP.md` ; `ApercuDocument.jsx`) ; 2 avec `main`.
 - Rouges hérités de l'assemblage : 5 Django (3 goldens, 1 pvcompat, 1 surface), `check_seuils_electriques`. Non vérifié : OpenAPI strict, navigateur, nombre de devis réels concernés par le constat 3.
+
+## FAIT NOUVEAU — `main` @ `29793b5c2c` (PR #1734, `dev-lot82` = `ci-82` `8d5716e0f7`, 25/12 05:41 UTC). Le juge Opus de `ci-82` tourne : son verdict vaudra pour ce `main`.
+
+## CI HORS DJANGO complète de `lot69/cloud-banc86` — jouée à `db5489f070` (la branche est depuis à `7144c9906e` : **ce compte ne couvre pas la tête** ; rejeu ciblé lancé)
+
+**30 rouges : 0 apporté par le banc, 2 hérités de l'assemblage 86, 0 hérité de l'ancien `main`, 28 instables (délais sous charge 14 à 22 sur 4 cœurs).** Tous dans le vitest d'`apps/web`. Frontend et gardes : 0 rouge.
+
+| Commande | rc | Comptes |
+|---|---|---|
+| frontend `npm run lint` | 0 | |
+| frontend `node --test "src/**/*.test.mjs"` | 0 | 4 753 : 4 750 verts, 3 sautés (`dist` absent, comme en CI) |
+| frontend `npm run test:unit` | 0 | **1 150 fichiers, 15 032 tests verts** |
+| frontend build, budget, hex, alert, dockerfile | 0 | 4 381 Ko / 6 000 ; 662 chunks / 900 |
+| apps/web build, check | 0, 0 | 56 erreurs gelées, 0 dépassement |
+| apps/web `npm test` | **1** | 366 fichiers (7 rouges), 11 758 tests (**30 rouges**) |
+| 8 gardes Python | 0 × 8 | |
+
+- **Hérités de l'assemblage (2)**, rouges 2 fois sur 2, verts sur l'ancien `main` ; cause : `2ab96b32ed` (ACAL1839) a changé le produit sans mettre les tests à jour — `tests/estimatorPreviewPro11.test.ts:389` et `roofPro11/cadrageToit.test.ts:586`. Correctif existant sur `main` : `9a70a5a8c9` (tests seuls), absent de `cloud-banc86`. Lane lancée pour le reprendre.
+- **Instables (28)**, aucune assertion fausse, verts isolés : `allerRetourDocument` 11, `obstaclesUi` 7, `estimatorRuntimePro10Pro11` 4, `matrix` 1, `layoutHistoryCAL100` 5 (délai de 60 s écrit dans le test ; temps CPU égal à celui de l'assemblage, 86 s contre 89 s : pas de ralentissement apporté).
+- **Fusion à blanc de `db5489f070` avec `main` `aa975e1b81` : 3 conflits** — `remplissageAiles.ts` (deux correctifs concurrents de la marge de la pose par ailes), `docs/openapi-schema.yml`, `Rail.usage.test.jsx`. Non recalculé contre `29793b5c2c`.
+- Écarts avec la vraie CI : Python 3.13 au lieu de 3.11, vitest en 1 voie au lieu de 4, réseau coupé.
