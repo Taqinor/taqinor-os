@@ -922,4 +922,6 @@
 @media all and (max-width: 639px) {
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture.cal-bandeau-fermeture > p { flex: none; }
   .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > :is(button, a) { margin: 0; }
+  /* Scène courte, bandeau de fermeture sans bouton : « En savoir plus » garde 44 px (la 56 le borne à 32). */
+  .cal-coque[data-scene-courte='1'] .cal-coque-alertes:has(.cal-bandeau-fermeture) .cal-coque-alertes-plus { min-height: 44px; }
 }
