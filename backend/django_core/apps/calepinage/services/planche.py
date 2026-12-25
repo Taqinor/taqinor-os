@@ -57,7 +57,7 @@ from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
 from .planche_mentions import (
     _contour_d_obstacle, _date_du_pied, _dessin_d_obstacle, _modules_sur_la_feuille, _noms_des_obstacles,
-    annoter_degagements, legende_au_centre, place_de_la_fleche, puissance_du_pan,
+    annoter_degagements, legende_au_centre, place_de_la_fleche, puissance_du_pan, rectangle_du_module,
     _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation, _versants_est_ouest)
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
@@ -391,7 +391,7 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
         # rangée que le document porte, par centre : une structure PARALLÈLE
         # (``pan['modules']`` reste une liste de centres, clé de dict dans
         # les rangées, la fixation et le plan de câblage).
-        reperes, orients, tournes = {}, {}, set()
+        reperes, orients, tournes = {}, {}, {}
         modules = _modules_du_pan(geometrie, local, reperes, orients, tournes)
         lu = devis[rang - 1]
         pan = {
@@ -418,7 +418,7 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
                 geometrie.get('panelOrientation')
                 if geometrie.get('panelOrientation') in MODES_DE_POSE
                 else None),
-            'orientations_par_module': orients, 'modules_tournes': tournes,
+            'orientations_par_module': orients, 'angles_des_modules': tournes,
             # ACAL263 — le module de CE pan (catalogue puis repli kit).
             'module_m': _dimensions_module(roof_layout, zone),
             'batiment': str(zone.get('buildingId') or ''),
@@ -650,7 +650,7 @@ def _modules_du_pan(geometrie, local, reperes=None, orients=None, tournes=None):
     ``count`` premières d'un pavage, qui effaceraient une édition manuelle.
     ``orients`` (ACAL601), quand il est donné, reçoit ``{centre: orient}``
     pour les modules qui DÉCLARENT ``portrait`` ou ``landscape`` ; ``tournes``
-    les centres tournés à la main hors demi-tour (``angleDeg``).
+    ``{centre: angleDeg}`` pour ceux tournés à la main hors demi-tour.
     """
     panneaux = geometrie.get('panels')
     if not isinstance(panneaux, (list, tuple)):
@@ -671,7 +671,7 @@ def _modules_du_pan(geometrie, local, reperes=None, orients=None, tournes=None):
         if orients is not None and panneau.get('orient') in ORIENTATIONS:
             orients[centre] = panneau['orient']
         if tournes is not None and (_nombre(panneau.get('angleDeg')) or 0) % 180:
-            tournes.add(centre)
+            tournes[centre] = _nombre(panneau.get('angleDeg'))
         if reperes is not None:
             numero, rangee = _repere_du_panneau(panneau)
             if numero is not None or rangee is not None:
@@ -881,27 +881,22 @@ def coins_du_module(pan, centre):
     Le long de la rangée : le petit côté en portrait, le grand en paysage ;
     dans la pente : l'autre côté × cos(pente). Les axes sont ceux de
     ``rangees._axes`` : f = (sin az, cos az) (vers l'aval), u = (-cos az,
-    sin az) (le long de la rangée). Sans cotes de module, azimut, pente ou
-    pose lisible (``mixed`` lit la pose du module), ni pour un module tourné à
-    la main hors demi-tour, rien n'est rendu."""
+    sin az) (le long de la rangée). Un module tourné à la main l'est autour de
+    son centre. Sans cotes de module, azimut, pente ou pose lisible (``mixed``
+    lit la pose du module), rien n'est rendu."""
     cotes = pan.get('module_m')
     azimut, pente = pan.get('azimut_deg'), pan.get('pente_deg')
     pose = pan.get('orientation_modules')
     if pose == 'mixed':
         pose = (pan.get('orientations_par_module') or {}).get(centre)
     if cotes is None or azimut is None or pente is None \
-            or pose not in ORIENTATIONS or centre in pan.get('modules_tournes', ()):
+            or pose not in ORIENTATIONS:
         return None
     grand, petit = max(cotes), min(cotes)
     rangee, autre = (petit, grand) if pose == 'portrait' else (grand, petit)
     demi_r = rangee / 2.0
     demi_p = autre * math.cos(math.radians(pente)) / 2.0
-    angle = math.radians(azimut)
-    u = (-math.cos(angle), math.sin(angle))
-    f = (math.sin(angle), math.cos(angle))
-    return tuple((centre[0] + sr * demi_r * u[0] + sp * demi_p * f[0],
-                  centre[1] + sr * demi_r * u[1] + sp * demi_p * f[1])
-                 for sr, sp in ((-1, -1), (1, -1), (1, 1), (-1, 1)))
+    return rectangle_du_module(centre, azimut, demi_r, demi_p, pan.get('angles_des_modules', {}).get(centre, 0.0))
 
 
 def _dessin_des_modules(pan, vers_feuille, module_m=None):

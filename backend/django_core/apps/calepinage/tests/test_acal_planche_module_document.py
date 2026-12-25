@@ -6,6 +6,7 @@ n'est plus qu'un repli quand le pan ne designe aucun modele du catalogue.
 Essais purs (aucune base).
 """
 import copy
+import math
 import re
 
 from django.test import SimpleTestCase
@@ -16,7 +17,9 @@ from apps.calepinage.services.io_layout import module_du_pan
 from apps.calepinage.services.planche import (
     VERT_MODULE_FOND, _dimensions_module, coins_du_module, geometrie_de_planche, svg_de_planche,
 )
-from apps.calepinage.services.planche_pan import MOTIF_SANS_ORIENTATION, _svgs_de_pans
+from apps.calepinage.services.planche_pan import (
+    MOTIF_SANS_ORIENTATION, _cotes_des_zones, _svgs_de_pans,
+)
 
 from .test_cal171_planche import LAYOUT
 
@@ -193,30 +196,72 @@ class ModulesDessinesEgalentLaPoseTest(SimpleTestCase):
 
 
 class ModuleTourneALaMainTest(SimpleTestCase):
-    """``panels[].angleDeg`` : l'emprise droite d'un module tourné d'un quart de
-    tour (ou de biais) est fausse — la cote « Est : 0,01 m » imprimée au
-    poseur pour 0,55 m réel. Sans emprise, la feuille le dit."""
+    """``panels[].angleDeg`` : le module est dessiné À SON ANGLE, dans le sens
+    de l'atelier (``freeLayout.ts::panelCornersUV`` : de l'axe de rangée vers
+    l'aval), et les cotes aux bords sont prises sur cette emprise."""
 
-    def _layout(self, angle):
-        zone = _zone(1, 3, azimut=180.0, pente=15.0, pose='landscape', module_id='produit-1')
+    def _layout(self, angle, pose='landscape'):
+        zone = _zone(1, 3, azimut=180.0, pente=15.0, pose=pose, module_id='produit-1')
         zone['geometry']['panels'][1].update(cx=3.8, angleDeg=angle)
         return _conception(zone)
 
-    def test_un_module_tourne_n_a_ni_emprise_ni_cote_aux_rives(self):
-        for angle in (90.0, 270.0, 30.0):
+    def _emprise(self, angle):
+        """Le pan et les coins du module tourné, relatifs à son centre (Est, Nord)."""
+        pan = geometrie_de_planche(self._layout(angle))['pans'][0]
+        cx, cy = pan['modules'][1]
+        return pan, [(x - cx, y - cy) for x, y in coins_du_module(pan, (cx, cy))]
+
+    def _texte(self, feuille):
+        return ' '.join(re.sub(r'<[^>]*>', ' ', feuille).split())  # les phrases sont repliées
+
+    def test_un_quart_de_tour_echange_les_cotes(self):
+        court = 1.303 * math.cos(math.radians(15.0))
+        for angle in (90.0, 270.0, -90.0):
+            with self.subTest(angle):
+                _, coins = self._emprise(angle)
+                self.assertAlmostEqual(max(x for x, _ in coins), court / 2, places=6)
+                self.assertAlmostEqual(max(y for _, y in coins), 2.384 / 2, places=6)
+
+    def test_a_30_degres_le_sens_est_celui_de_l_atelier(self):
+        # Pan plein sud : la rangée va vers l'Est, l'aval vers le Sud. L'atelier
+        # tourne de la rangée vers l'aval : le bout EST du grand côté DESCEND.
+        _, coins = self._emprise(30.0)
+        (x0, y0), (x1, y1) = coins[0], coins[1]
+        self.assertAlmostEqual(math.hypot(x1 - x0, y1 - y0), 2.384, places=6)
+        self.assertAlmostEqual(math.degrees(math.atan2(y1 - y0, x1 - x0)), -30.0, places=6)
+
+    def test_un_module_tourne_est_dessine_et_cote(self):
+        for angle in (90.0, 30.0):
             with self.subTest(angle):
                 geometrie = geometrie_de_planche(self._layout(angle))
-                pan = geometrie['pans'][0]
-                droit, tourne = pan['modules'][0], pan['modules'][1]
-                self.assertIsNotNone(coins_du_module(pan, droit))
-                self.assertIsNone(coins_du_module(pan, tourne))
-                feuille = _svgs_de_pans(self._layout(angle), [])[0]
-                texte = ' '.join(re.sub(r'<[^>]*>', ' ', feuille).split())  # la phrase est repliée
-                self.assertIn(MOTIF_SANS_ORIENTATION, texte)
-                self.assertNotIn('Est : ', texte)
+                feuille = self._texte(_svgs_de_pans(self._layout(angle), [])[0])
+                self.assertNotIn(MOTIF_SANS_ORIENTATION, feuille)
+                self.assertNotIn('orientation non enregistr', feuille)
+                svg = svg_de_planche(geometrie, titre='t')
+                self.assertNotIn('orientation non enregistr', self._texte(svg))
+                self.assertNotIn('r="0.7"', svg)
                 espace = _document_dxf(geometrie).modelspace()
-                self.assertEqual(len(espace.query('LWPOLYLINE[layer=="MODULES"]')), 2)
-                self.assertEqual(len(espace.query('POINT[layer=="MODULES"]')), 1)
+                self.assertEqual(len(espace.query('LWPOLYLINE[layer=="MODULES"]')), 3)
+                self.assertEqual(len(espace.query('POINT[layer=="MODULES"]')), 0)
+        # Quart de tour : 5 - 3,8 - 1,303·cos 15°/2 = 0,57 m (droit : 0,01 m).
+        self.assertIn('Est : 0,57 m', self._texte(_svgs_de_pans(self._layout(90.0), [])[0]))
+
+    def test_la_zone_interdite_ne_recouvre_que_l_emprise_tournee(self):
+        pan, _ = self._emprise(90.0)
+        cx, cy = pan['modules'][1]
+        modules = [{'coins': coins_du_module(pan, c)} for c in pan['modules']]
+        for dx, dy, recouvre in ((0.9, 0.0, False), (0.0, 0.9, True)):
+            with self.subTest(recouvre=recouvre):
+                x, y = cx + dx, cy + dy
+                zone = {'repere': 'Z', 'points': [(x - .1, y - .1), (x + .1, y - .1),
+                                                  (x + .1, y + .1), (x - .1, y + .1)]}
+                self.assertIs(_cotes_des_zones(pan, modules, [zone])[0]['recouvre'], recouvre)
+
+    def test_sans_pose_ecrite_un_module_tourne_reste_un_centre(self):
+        layout = self._layout(90.0, pose=None)
+        pan = geometrie_de_planche(layout)['pans'][0]
+        self.assertIsNone(coins_du_module(pan, pan['modules'][1]))
+        self.assertIn(MOTIF_SANS_ORIENTATION, self._texte(_svgs_de_pans(layout, [])[0]))
 
     def test_un_demi_tour_garde_l_emprise_et_les_cotes(self):
         for angle in (0, 180.0, -180.0):
