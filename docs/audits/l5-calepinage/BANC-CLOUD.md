@@ -4704,3 +4704,39 @@ Points que le banc fait casser :
 3. Fusions « sans conflit » relues pour les conflits de SENS avec ce que `main` a changé dans les mêmes fichiers.
 4. Ce que devient une planche déjà livrée quand le cran monte, dit en une phrase pour le fondateur.
 5. Planche, mentions et golden n'ont pas été rejoués après la dernière fusion ; la mesure des perdants non plus.
+
+## Lane rendue : `lot69/cloud-pose-libre-azimut-2` @ `e04412101f` (pose libre : restes, défaut des puces, port sur `main` `3eab225eb4`)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS.** Elle contient `lot69/cloud-pose-libre-azimut`
+(`1db9328988`, déjà jugée « peut entrer ») ; ce qui reste à juger : les quatre commits ajoutés, dont un de code produit.
+Fusions de `main` (`8ae6cd6c0d` puis `3eab225eb4`) : 0 fichier en conflit.
+
+Ce que voit un poseur (annoncé, pas encore revérifié) : en placement libre sur toit plat, changer Famille ou Azimut ne
+fait plus tourner les modules sur place ; la pose est refaite et l'atelier annonce les modules retirés.
+
+| Toit, geste (20 modules demandés) | Avant, sur `main` : modules / paires en chevauchement / hors toit | Après |
+|---|---|---|
+| 16 × 10, sud → est-ouest | 20 / 18 / 0 | 20 / 0 / 0 |
+| 16 × 10, est-ouest → sud | 20 / 16 / 4 | 20 / 0 / 0 |
+| 9 × 7, sud → est-ouest | 12 / 10 / 2 | 12 / 0 / 0 |
+| 9 × 7, est-ouest → sud | 10 / 8 / 4 | 8 / 0 / 0 (5,76 kWc) |
+| 9 × 7 tourné, 6 gestes | 8 à 13 paires, jusqu'à 7 hors toit | 0 / 0, de 5 à 10 modules |
+
+- Commits : `c69f132f24` (assertion « aucun chevauchement après obstacle » remise, verte) ; `9354e494d2` (test du
+  branchement azimut est-ouest : rouge sans la ligne, vert avec) ; `9443a7e63d` (3 cas alignés sur le délai de 120 s de
+  `main`) ; `4e405d3781` (le défaut des puces : `freeMode.ts::repaverSiAzimutChange`, +18 lignes ; `layoutEditor.ts` 0 net).
+- Tests annoncés sur la tête : allerRetourDocument 65 / 65, optimizer 151 / 151, layoutEditor 109 / 109, userJourneyPro11
+  57 / 57, suite 38 / 38, autres 141 / 141 ; build et `npm run check` OK (0 dépassement) ; aucun rouge.
+- Lignes `main` → tête : `optimizer.ts` 2 034 → 2 032 ; `roof-tool-pro11.ts` 4 409 → 4 409 ; `layoutEditor.ts` 3 030 →
+  3 030 ; `freeMode.ts` 247 → 318.
+
+Points que le banc fait casser :
+
+1. **Le re-pavage au clic d'une puce efface-t-il le travail du poseur** (modules déplacés ou supprimés à la main) ? Y a-t-il
+   une confirmation ? La lane signale, sur le code existant, une confirmation qui annonce « Vous avez placé 0 panneaux »
+   en placement libre (`layoutEditor.ts::confirmDiscardEdits` compte la grille, pas la pose libre).
+2. Nombre et kWc affichés = nombre et kWc enregistrés dans le document = pose dessinée ?
+3. Puces Inclinaison et Marge : non mesurées par la lane ; elles peuvent aussi invalider des modules.
+4. **Assemblage avec le toit en L** (`lot69/cloud-toit-en-l-sur-main`) : `relacherSensFige` y effacerait famille et azimut
+   figés. Le vérificateur fait la fusion à blanc, écrit la résolution exacte et rejoue la sonde de réouverture dessus.
+5. Non vérifié par la lane : navigateur réel ; le rouge du test neuf non rejoué après la seconde fusion.
