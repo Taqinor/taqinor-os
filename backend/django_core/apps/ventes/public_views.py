@@ -1156,6 +1156,13 @@ def _economies_cumul_25_ans_publique(data, devis=None):
     return out or None, net or None
 
 
+def _modification_publique(etude_params):
+    """APOD77 — ``{"date": iso}`` ou ``None`` ; jamais l'instantané ni son id."""
+    marque = (etude_params or {}).get('modifie_apres_acceptation')
+    date = marque.get('date') if isinstance(marque, dict) else None
+    return {'date': date} if date else None
+
+
 def _emetteur_public(devis):
     """APDF110/ASOC42 — identité légale de l'ÉMETTRICE, figée à l'envoi sinon le profil ; jamais RIB/adresse/CNSS."""
     from apps.ventes.domain.reglages_figes_lecture import reglages_figes
@@ -1351,7 +1358,7 @@ def proposal_data(request, token):
             # I7 — les DEUX blocs bruts (``etude_horaire_sans`` porte l'option
             # SANS d'un devis à champs PV divergents) : même règle.
             from .quote_engine.builder import CLES_BLOCS_HORAIRES
-            for _cle_bloc in CLES_BLOCS_HORAIRES:
+            for _cle_bloc in (*CLES_BLOCS_HORAIRES, 'modifie_apres_acceptation'):  # APOD77 : id d'instantané
                 etude_publique.pop(_cle_bloc, None)
         # COURBES (21/08/2026) — série de consommation calculée UNE fois : elle
         # est republiée telle quelle ET sert de NIVEAU réel au graphe journalier.
@@ -1552,15 +1559,10 @@ def proposal_data(request, token):
                 _gammes_public(devis, est_standard)
                 if _section_servie(link, 'gammes') else None
             ),
-            # PVSYNC — TRANSPARENCE d'une resynchronisation POST-ENVOI. Posée
-            # par ``services.resynchroniser_devis_pour_produit`` quand une
-            # correction du catalogue a recalé les lignes d'un devis DÉJÀ
-            # envoyé : le client tient un PDF figé à l'ancien montant, la page
-            # rend le montant courant. Le dire vaut mieux que le taire — la
-            # page (rendue ailleurs) lit CETTE clé. Absente = rien n'a bougé
-            # depuis l'envoi (cas de très loin le plus courant).
-            'resync_apres_envoi': (
-                (devis.etude_params or {}).get('resync_apres_envoi')),
+            # PVSYNC / APOD77 — le devis a changé APRÈS l'envoi, ou après
+            # l'acceptation : le client tient un ancien PDF. ``None`` = rien.
+            'resync_apres_envoi': (devis.etude_params or {}).get('resync_apres_envoi'),
+            'modifie_apres_acceptation': _modification_publique(devis.etude_params),
             # XSAL5 — options proposées (add-ons hors total) que le client peut
             # activer AVANT signature (POST proposal/<token>/activer-option/).
             # Absent quand le devis n'a aucune option → rendu inchangé. Jamais de

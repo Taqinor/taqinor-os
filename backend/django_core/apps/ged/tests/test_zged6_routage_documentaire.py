@@ -9,9 +9,11 @@ Couvre :
   * résolution des jetons, tags, scoping.
 """
 from io import BytesIO
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from authentication.models import Company
 from apps.ged import services
@@ -50,6 +52,50 @@ class ZGed6Base(TestCase):
         self.cab_a = Cabinet.objects.create(company=self.co_a, nom='Paie')
         self.tag = DocumentTag.objects.create(
             company=self.co_a, nom='Bulletin', slug='bulletin')
+
+
+class ChoixDuDocumentRouteTests(SimpleTestCase):
+    """APOD23 — sans base : quel document reçoit le rendu d'une pièce."""
+
+    def _choisi(self, clients, client_id):
+        from apps.ged.routage_source import choisir
+        documents = [SimpleNamespace(
+            rang=rang, custom_data={} if c is None else {'routage_client_id': c})
+            for rang, c in enumerate(clients)]
+        return getattr(choisir(documents, client_id), 'rang', None)
+
+    def test_jamais_le_document_d_un_autre_client(self):
+        for clients, client_id, attendu in (
+                ([], 11, None),
+                ([11], 11, 0),
+                (['11'], 11, 0),            # identifiant relu en texte
+                ([11], 12, None),           # numéro réattribué
+                ([11, 12, 12], 12, 1),
+                ([None], 12, 0),            # document d'avant le discriminant
+                ([None, 12], 12, 1),        # le sien avant l'inconnu
+                ([11], None, 0),            # émetteur sans client
+                ([11, None], None, 1),
+                ([11, 12], None, None)):    # ambigu : chez aucun des deux
+            with self.subTest(clients=clients, client_id=client_id):
+                self.assertEqual(self._choisi(clients, client_id), attendu)
+
+    def test_le_routage_transmet_le_client_du_contexte(self):
+        """Le service cherche par société, référence ET client, puis verse le
+        rendu dans le document trouvé."""
+        trouve = SimpleNamespace(pk=5)
+        with patch.object(services, 'RoutageDocumentaire'), \
+                patch.object(services, '_resoudre_dossier_cible', return_value=None), \
+                patch.object(services, 'versionner_si_modifie') as verse, \
+                patch.object(services, 'Document') as modele, \
+                patch('apps.ged.routage_source.document_deja_route',
+                      return_value=trouve) as cherche:
+            rendu = services.router_document_module(
+                'ventes_avoir', company='co', file=_fake_pdf(),
+                reference='AVO-1', contexte={'client_id': 12})
+        self.assertIs(rendu, trouve)
+        cherche.assert_called_once_with('co', 'AVO-1', {'client_id': 12})
+        verse.assert_called_once()
+        modele.objects.create.assert_not_called()
 
 
 class ServiceTests(ZGed6Base):
@@ -138,6 +184,48 @@ class ServiceTests(ZGed6Base):
         doc = docs.get()
         self.assertEqual((doc.folder.nom, doc.folder.parent.nom), ('Factures', 'Comptabilité'))
         self.assertEqual(doc.versions.count(), 2)
+
+    def _avoir(self, contenu, **contexte):
+        """Un rendu de l'avoir AVO-202612-0003 (flux neuf à chaque fois)."""
+        flux = BytesIO(b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n' + contenu * 60)
+        flux.name, flux.size = 'AVO.pdf', len(flux.getvalue())
+        return services.router_document_module(
+            'ventes_avoir', company=self.co_a, file=flux, filename='AVO.pdf',
+            reference='AVO-202612-0003', contexte={'annee': 2026, **contexte})
+
+    def test_meme_reference_autre_client_nouveau_document(self):
+        """APOD23 (C-APOD-030) — le numéro de l'avoir de A est réattribué à B :
+        deux documents, une version chacun ; le nom corrigé de A reste une
+        version du document de A ; un rendu sans client, entre deux clients
+        connus, n'est versé chez aucun des deux."""
+        RoutageDocumentaire.objects.create(
+            company=self.co_a, source='ventes_avoir',
+            cabinet_cible=self.cab_a, dossier_cible='Avoirs')
+        de_a = self._avoir(b'A', client_id=11, client_nom='Alaoui')
+        version_a = de_a.versions.get().pk
+        de_b = self._avoir(b'B', client_id=12, client_nom='Alaoui')
+        self.assertNotEqual(de_b.pk, de_a.pk)
+        self.assertEqual(de_a.versions.get().pk, version_a)
+        self.assertEqual(de_b.versions.count(), 1)
+        self.assertEqual(de_a.custom_data['routage_client_id'], 11)
+        corrige = self._avoir(b'C', client_id=11, client_nom='Alaoui Sara')
+        self.assertEqual(corrige.pk, de_a.pk)
+        self.assertEqual((de_a.versions.count(), de_b.versions.count()), (2, 1))
+        inconnu = self._avoir(b'D', client_nom='Alaoui')
+        self.assertNotIn(inconnu.pk, (de_a.pk, de_b.pk))
+        self.assertEqual((de_a.versions.count(), de_b.versions.count()), (2, 1))
+
+    def test_sans_client_versionne_comme_avant(self):
+        """APOD23 — émetteur qui ne passe pas le client, ou document routé
+        avant le discriminant : une nouvelle version, comme aujourd'hui."""
+        RoutageDocumentaire.objects.create(
+            company=self.co_a, source='ventes_avoir',
+            cabinet_cible=self.cab_a, dossier_cible='Avoirs')
+        premier = self._avoir(b'A')
+        self.assertNotIn('routage_client_id', premier.custom_data)
+        self.assertEqual(self._avoir(b'B', client_id=11).pk, premier.pk)
+        self.assertEqual(self._avoir(b'C').pk, premier.pk)
+        self.assertEqual(premier.versions.count(), 3)
 
     def test_routage_inactif_est_ignore(self):
         RoutageDocumentaire.objects.create(

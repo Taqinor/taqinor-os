@@ -123,6 +123,21 @@ class ContratProposalAcceptTests(SimpleTestCase):
                     self.assertIn(f"payload['{cle}']", vue)
                     self.assertEqual(self.data['exemple'][cle], fragment[cle])
 
+    def test_date_de_modification_apres_acceptation_sans_l_instantane(self):
+        """APOD77 — seule la date part chez le client, jamais l'instantané ni
+        son identifiant ; ``null`` sans modification ou marqueur illisible."""
+        from apps.ventes.public_views import _modification_publique
+        self.assertEqual(
+            _modification_publique({'modifie_apres_acceptation': {
+                'date': '2026-12-05', 'instantane': 42}}),
+            {'date': '2026-12-05'})
+        for etude in (None, {}, {'modifie_apres_acceptation': None},
+                      {'modifie_apres_acceptation': True},
+                      {'modifie_apres_acceptation': {'instantane': 42}}):
+            with self.subTest(etude=etude):
+                self.assertIsNone(_modification_publique(etude))
+        self.assertIsNone(self.data['exemple']['modifie_apres_acceptation'])
+
     def test_avenant_vnt2(self):
         """VNT2 : réponse `avenant_signe` et clé `avenant` (fragments)."""
         rep = self.accept['avenant_signe']['reponse_200']
@@ -154,6 +169,35 @@ class ContratProposalAcceptTests(SimpleTestCase):
         for nom in ('proposal_accept.json', 'proposal_data.json'):
             with self.subTest(nom=nom):
                 self.assertEqual(_lire(WEB / nom), _lire(ECHANTILLONS / nom))
+
+
+class ModificationApresAcceptationServieTests(TestCase):
+    """APOD77 — la route publique : la date seule à la racine, et le marqueur
+    brut absent de ``quote`` (qui republie l'étude du devis)."""
+
+    def test_date_servie_sans_instantane_nulle_part(self):
+        from apps.ventes.models import ShareLink
+        from apps.ventes.tests.test_adev50_cumul_25_ans_servi import (
+            devis_deux_options, lire)
+        for slug, marque, attendu in (
+                ('apod77a', {'date': '2026-12-05', 'instantane': 987654321},
+                 {'date': '2026-12-05'}),
+                ('apod77b', None, None)):
+            with self.subTest(slug=slug):
+                devis = devis_deux_options(slug, statut='accepte')
+                if marque:
+                    devis.etude_params['modifie_apres_acceptation'] = marque
+                    devis.save(update_fields=['etude_params'])
+                lien = ShareLink.objects.create(company=devis.company, devis=devis)
+                resp = lire(lien.token)
+                self.assertEqual(resp.status_code, 200, resp.content[:300])
+                corps = resp.json()
+                self.assertIn('modifie_apres_acceptation', corps)
+                self.assertEqual(corps['modifie_apres_acceptation'], attendu)
+                self.assertNotIn('modifie_apres_acceptation',
+                                 corps['quote'].get('etude') or {})
+                self.assertNotIn('instantane', resp.content.decode())
+                self.assertNotIn('987654321', resp.content.decode())
 
 
 class RefusVisiteAvantSignatureTests(TestCase):

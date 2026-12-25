@@ -55,6 +55,43 @@ class RefusTests(SimpleTestCase):
             call_command('seed_taches_demo', stdout=StringIO())
 
 
+class NomDuCompteTests(SimpleTestCase):
+    """ACHT1976 — sans base : le compte naît nommé ; déjà là, il n'est nommé que sans prénom NI nom."""
+
+    def _compte(self, existant):
+        with mock.patch('authentication.selectors.refus_societe_non_demo', return_value=None), \
+                mock.patch('authentication.models.Company.objects') as societes, \
+                mock.patch('apps.roles.models.Role.objects') as roles, \
+                mock.patch('authentication.models.CustomUser.objects') as comptes:
+            societes.get_or_create.return_value = (mock.Mock(pk=1), False)
+            roles.get_or_create.return_value = (mock.Mock(pk=2), False)
+            comptes.filter.return_value.first.return_value = existant
+            commande.Command(stdout=StringIO())._compte()
+        return comptes.create
+
+    def _existant(self, prenom, nom):
+        return mock.Mock(company_id=1, role_id=2, first_name=prenom, last_name=nom)
+
+    def test_le_compte_cree_a_un_prenom_et_un_nom(self):
+        champs = self._compte(None).call_args.kwargs
+        self.assertTrue(champs.get('first_name') and champs.get('last_name'))
+
+    @mock.patch.dict(os.environ)
+    def test_un_compte_vide_est_nomme_une_seule_fois_et_un_nom_saisi_reste(self):
+        os.environ.pop(commande.VARIABLE_MOT_DE_PASSE, None)
+        vide = self._existant('', '')
+        self._compte(vide)
+        self.assertTrue(vide.first_name and vide.last_name)
+        self._compte(vide)
+        vide.save.assert_called_once_with(update_fields=['first_name', 'last_name'])
+        for prenom, nom in (('Aya', ''), ('', 'Saisi')):
+            with self.subTest(prenom=prenom, nom=nom):
+                saisi = self._existant(prenom, nom)
+                self._compte(saisi)
+                self.assertEqual((saisi.first_name, saisi.last_name), (prenom, nom))
+                saisi.save.assert_not_called()
+
+
 class SemisTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -84,6 +121,15 @@ class SemisTests(TestCase):
         self.assertIn('déjà semé', sortie)
         self.assertEqual(self._compter(), avant)
         self.assertEqual(avant[1], 5)
+
+    def test_chaque_compte_cree_a_un_nom_et_le_second_passage_ne_change_rien(self):
+        def noms():
+            return list(get_user_model().objects.filter(company=self.user.company).order_by('pk')
+                        .values_list('username', 'first_name', 'last_name'))
+        avant = noms()
+        self.assertTrue(avant and all(prenom and nom for _u, prenom, nom in avant), avant)
+        _semer()
+        self.assertEqual(noms(), avant)
 
     def test_reinitialiser_rejoue_la_meme_journee(self):
         avant = self._compter()

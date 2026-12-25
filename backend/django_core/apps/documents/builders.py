@@ -1364,12 +1364,14 @@ def _partager_au_client_portail(chantier, source_type):
 
 
 def aligner_partage_portail_chantier(chantier):
-    """ACSV33 — PV et BL figés partagés avec le seul client COURANT d'un
-    chantier non annulé : tout autre client perd la lecture, un chantier annulé
-    n'en partage aucun. Idempotent, best-effort (journalisé, ne lève jamais)."""
+    """ACSV33 — PV (provisoire et définitif), BL et actes en vigueur partagés
+    avec le seul client COURANT d'un chantier non annulé : tout autre client
+    perd la lecture, un chantier annulé n'en partage aucun. Idempotent,
+    best-effort (journalisé, ne lève jamais)."""
     from apps.ged import services as ged_services
     garder = None if chantier.annule else getattr(chantier, 'client_id', None)
-    for source_type in (SOURCE_PV_RECEPTION, SOURCE_BON_LIVRAISON):
+    for source_type in (SOURCE_PV_RECEPTION, SOURCE_BON_LIVRAISON,
+                        SOURCE_PV_RECEPTION_DEFINITIVE):
         try:
             ged_services.retirer_partage_client_portail(
                 _document_ged(chantier, source_type), sauf_client_id=garder)
@@ -1378,6 +1380,31 @@ def aligner_partage_portail_chantier(chantier):
                              source_type, chantier.pk)
         if garder:
             _partager_au_client_portail(chantier, source_type)
+    _aligner_partage_actes(chantier, garder)
+
+
+def _aligner_partage_actes(chantier, garder):
+    """APOD21 — les PDF fr/ar des actes suivent le client ``garder`` : un acte
+    émis ou signé n'est lu que par lui et dans sa seule version en vigueur ;
+    brouillon, annulé, ou sans client à garder : par personne."""
+    from apps.ged import selectors as ged_lecture, services as ged_services
+
+    from .contrats import services as S, types as T
+    try:
+        for acte in chantier.actes_contractuels.all():
+            if not (garder and acte.statut in (T.EMIS, T.SIGNE)):
+                S.retirer_du_portail(acte)
+                continue
+            for langue in T.LANGUES:
+                S._retirer_version_du_portail(acte, langue, not acte.sans_montant)
+                vivant = S.document_ged(acte, langue)
+                for document in ged_lecture.documents_par_source(
+                        acte.company, source_type=S.source_ged(acte, langue), source_id=acte.pk, vivants=False):
+                    ged_services.retirer_partage_client_portail(
+                        document, sauf_client_id=garder if document == vivant else None)
+            S.remettre_au_portail(acte)
+    except Exception:
+        logger.exception('APOD21 — partage portail des actes impossible (chantier %s)', chantier.pk)
 
 
 def _servir_pv(chantier, maintenant=None):
