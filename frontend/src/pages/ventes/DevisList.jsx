@@ -479,10 +479,10 @@ export default function DevisList({ ficheId = null } = {}) {
     { scopeRef: pageRef },
   )
 
-  /* T4-U1-014 — l'option que le devis lui-même recommande (`etude_params.recommended_option`, la valeur que le moteur
-     PDF lit d'abord) ; `null` quand le devis n'en porte pas : le client choisit, rien n'est coché d'avance. */
+  /* T4-U1-014 / MAJEUR1j — l'option que le DOCUMENT du devis recommande, servie (`option_recommandee`), que le vendeur
+     l'ait choisie ou non ; `null` quand le devis n'en porte pas : le client choisit, rien n'est coché d'avance. */
   const optionRecommandee = (d) => ({ 'Sans batterie': 'sans_batterie', 'Avec batterie': 'avec_batterie' })[
-    d?.etude_resume?.recommended_option ?? d?.etude_params?.recommended_option] ?? null
+    d?.option_recommandee ?? d?.etude_resume?.recommended_option ?? d?.etude_params?.recommended_option] ?? null
   const openAcceptModal = (d) => {
     setAcceptTarget(d)
     setAcceptNom('')
