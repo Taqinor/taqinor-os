@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { screen, waitFor, fireEvent } from '@testing-library/react'
+import { screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { api, crm, preparer, carteDe, PROPOSE, renderPage, renderOutils, droits } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
 import PlanificationPage from './PlanificationPage'
@@ -100,6 +100,29 @@ describe('VX251 · onglet dispatch (glisser-déposer)', () => {
       expect(screen.getByText(/Glissez une intervention vers un autre technicien/)).toBeInTheDocument())
     // La carte porte une poignée de déplacement accessible.
     expect(screen.getByLabelText(/Déplacer l'intervention CH-010/)).toBeInTheDocument()
+  })
+
+  // Le serveur juge chaque intervention : l'équipe se lit plus large qu'elle ne s'écrit.
+  it.each([['jour'], ['semaine']])('`ecritures.redater` faux : la carte ne se glisse pas ; vrai et absent : oui (vue %s)', async (vue) => {
+    const d = new Date()
+    const jour = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const iv = (id, plus) => ({ id, installation_reference: `CH-0${id}`, client_nom: `Client ${id}`, date_prevue: jour, ...plus })
+    const ouvrir = async (interventions) => {
+      api.getCalendrierInterventions.mockResolvedValue({ data: [{ technicien: { id: 1, nom: 'Ali' }, interventions }] })
+      const rendu = renderPage('responsable', ['installation_voir', 'technicien_assign'])
+      await userEvent.click(screen.getByText('Calendrier techniciens'))
+      if (vue === 'semaine') await userEvent.click(within(await screen.findByRole('group', { name: 'Vue du calendrier' })).getByText('Semaine'))
+      await screen.findByText('Client 10')
+      return rendu
+    }
+    const { unmount } = await ouvrir([iv(10, { ecritures: { redater: false } }), iv(11, { ecritures: { redater: true } }), iv(12)])
+    expect(screen.getAllByLabelText(/Déplacer l'intervention/).map((b) => b.getAttribute('aria-label').slice(-6))).toEqual(['CH-011', 'CH-012'])
+    expect(screen.getByText(/Glissez une intervention vers un autre technicien/)).toBeInTheDocument()
+    unmount()
+    await ouvrir([iv(10, { ecritures: { redater: false } })])
+    expect(screen.queryByLabelText(/Déplacer l'intervention/)).toBeNull()
+    expect(screen.queryByText(/Glissez une intervention|Assigner techniciens/)).toBeNull()
+    expect(screen.getByText(/votre compte ne peut déplacer aucune de ces interventions/)).toBeInTheDocument()
   })
 
   // ADRG21 — glisser une carte change son technicien : `technicien_assign`.

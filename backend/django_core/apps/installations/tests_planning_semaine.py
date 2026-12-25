@@ -87,6 +87,30 @@ class PlanningSemaineTests(TestCase):
                 self.assertIs(item['peut_modifier'], attendu)
             self.assertEqual(set(cartes[0]), set(CONTRAT['equipes'][0]['jours'][0]['cartes'][0]))
 
+    def test_calendrier_des_techniciens_redater_faux_ssi_la_route_refuse(self):
+        """« Calendrier techniciens » : une carte se glisse seulement si le PATCH de
+        CETTE intervention est accepté. ROUGE avant : aucune clé ``ecritures``."""
+        role = 'Technicien responsable'
+        chef = User.objects.create_user(
+            username=f'calendrier-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom=role))
+        self.equipe.membres.add(chef)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(chef)}')
+        sienne = self._interv(self._chantier('Sienne', created_by=chef), LUNDI)
+        equipe = self._interv(self._chantier('Equipe', created_by=self.user), LUNDI)
+        Intervention.objects.filter(pk=sienne.pk).update(technicien=chef)
+        routes = '/api/django/installations/interventions/'
+        for client, attendu in ((self.api, {sienne.pk: True, equipe.pk: True}),
+                                (api, {sienne.pk: True, equipe.pk: False})):
+            r = client.get(f'{routes}calendrier/', {'date_from': LUNDI, 'date_to': LUNDI})
+            self.assertEqual(r.status_code, 200, r.data)
+            servis = {iv['id']: iv['ecritures']['redater'] for g in r.data for iv in g['interventions']}
+            self.assertEqual(servis, attendu)
+            for pk, peut in servis.items():
+                code = client.patch(f'{routes}{pk}/', {'date_prevue': 'x'}, format='json').status_code
+                self.assertIs(peut, code not in (403, 404), (pk, code))
+
     def test_peut_modifier_faux_ssi_les_routes_refusent_ce_chantier(self):
         """Le Technicien responsable LIT la semaine de son équipe et n'écrit que
         ce qu'il porte. ROUGE sans la portée : vrai partout, puis un 404."""
