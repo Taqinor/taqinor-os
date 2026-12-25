@@ -872,6 +872,16 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : prêt, dossier réseau non approuvé')
   })
 
+  it('T12-AU-1 — un chantier déjà daté et un sans date : la tuile nomme celui qui attend sa date', () => {
+    const d = exemple()
+    const [sansDate] = d.synthese.prets_a_dater.chantiers
+    d.synthese.prets_a_poser = { nombre: 1, chantiers: [{ ...sansDate, installation_id: 990, client: 'Youssef Bennani', avertissement_dossier: null, resume: 'Matériel complet, acompte reçu, date et équipe fixées' }] }
+    rendre(d)
+    const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
+    expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('2 chantiers')
+    expect(tuile.querySelector('.ch-auj__pied').textContent).toMatch(/^Villa Idrissi : prêt/)
+  })
+
   it('tour 9 (2) — client opposé : le motif sur une ligne, entier en infobulle, dans la hauteur d\'un bouton', async () => {
     const motif = 'Ce client a demandé à ne plus être contacté.'
     argentServi(null)
@@ -920,7 +930,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
       { equipe_id: 3, nom: 'Équipe Karim', statut: 'terminee', etat_libelle: 'travail terminé' }] }
     const { container } = rendre(d)
     expect(container.querySelector('.ch-auj__etat[data-statut="en_route"]').textContent).toBe('En route depuis 08:35, attendue à 09:00, pas d\'arrivée notée')
-    expect(screen.getByRole('region', { name: 'Équipes sorties' }).querySelector('.ch-auj__pied').textContent).toBe('Karim : travail terminé · Hamza : rentrée')
+    expect(screen.getByRole('region', { name: 'Équipes sorties' }).querySelector('.ch-auj__pied').textContent).toBe('Karim\u00a0:\u00a0travail\u00a0terminé · Hamza\u00a0:\u00a0rentrée')
     const libre = [...container.querySelectorAll('.ch-auj__equipe--libre')].map((x) => x.textContent)
     expect(libre).toHaveLength(1) // Hamza a déjà sa carte du jour
     expect(libre[0]).toContain('Travail terminé')
@@ -1211,9 +1221,9 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
     const d = exemple()
     d.equipes_sorties = { sorties: 1, total: 3, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }, { equipe_id: 2, nom: 'Équipe Youssef', statut: 'dispo' }, { equipe_id: 3, nom: 'Équipe Karim', statut: 'dispo' }] }
     d.sur_le_terrain[1].statut = 'pas_parti'
-    expect(pied('Équipes sorties', d)).toBe('Karim : sans chantier · Youssef : pas encore partie')
+    expect(pied('Équipes sorties', d)).toBe('Karim\u00a0:\u00a0sans\u00a0chantier · Youssef\u00a0:\u00a0pas\u00a0encore\u00a0partie')
     d.sur_le_terrain[1].statut = 'rentre'
-    expect(pied('Équipes sorties', d)).toBe('Karim : sans chantier · Youssef : rentrée')
+    expect(pied('Équipes sorties', d)).toBe('Karim\u00a0:\u00a0sans\u00a0chantier · Youssef\u00a0:\u00a0rentrée')
     d.equipes_sorties = { sorties: 1, total: 1, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }] }
     expect(pied('Équipes sorties', d)).toBe('Toutes les équipes sont sorties')
     d.synthese.prets_a_poser = { nombre: 0, chantiers: [] }

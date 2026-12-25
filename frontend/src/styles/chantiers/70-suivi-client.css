@@ -182,6 +182,8 @@
   background: var(--ch-a-venir);
 }
 .chantiers-v2 .ch-suivi__etape[data-etat='fait']::before { background: var(--ch-ok); }
+/* PC12-01 — c'est le libellé qui passe à la ligne, jamais la pastille « Vous êtes ici ». */
+.chantiers-v2 .ch-suivi__libelle { min-width: 0; }
 .chantiers-v2 .ch-suivi__etape[data-etat='fait'] .ch-suivi__libelle,
 .chantiers-v2 .ch-suivi__etape[data-etat='en_cours'] .ch-suivi__libelle { font-weight: 600; }
 .chantiers-v2 .ch-suivi__etape[data-etat='en_cours'] .ch-suivi__libelle { font-weight: 700; }
@@ -216,6 +218,8 @@
 }
 .chantiers-v2 .ch-suivi__ici {
   display: flex;
+  flex: none;
+  white-space: nowrap;
   align-items: center;
   height: 20px;
   margin-left: auto;

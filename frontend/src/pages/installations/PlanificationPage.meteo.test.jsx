@@ -210,7 +210,7 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
     unmount()
     renderPage('commercial', ['installation_voir'])
     await userEvent.click(await screen.findByRole('button', { name: 'Carte' }))
-    expect(await screen.findByText(/pas sur la carte\. Position à renseigner par le bureau\.$/)).toBeInTheDocument()
+    expect(await screen.findByText(/pas sur la carte\. Position à renseigner par un responsable des chantiers\.$/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Renseigner la position/ })).toBeNull()
   })
 
@@ -221,7 +221,7 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
       renderPage('commercial', ['installation_voir'])
       await screen.findByText('Semaine du 21 décembre')
       const jour = document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')
-      expect(jour).toHaveTextContent('Météo inconnue pour 1 chantier : position à renseigner par le bureau (Villa Sans Point)')
+      expect(jour).toHaveTextContent('Météo inconnue pour 1 chantier : position à renseigner par un responsable des chantiers (Villa Sans Point)')
       expect(within(jour).queryByRole('button')).toBeNull()
     } finally { vi.useRealTimers() }
   })

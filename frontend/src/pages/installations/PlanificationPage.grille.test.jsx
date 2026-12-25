@@ -220,6 +220,26 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(style(bande.querySelector('.pl-equipe__nom')).fontSize).toBe('14px')
   })
 
+  it('T12-PLA-1 · les lignes du haut, la légende et la colonne de droite ont les hauteurs de la maquette, cadre plein compris', async () => {
+    servir({ ...lot3(), meteo: null })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const { cssRules } = appliquerFeuille()
+    const vu = (sel) => style(document.querySelector(sel))
+    expect(vu('.pl-semaine').paddingTop).toBe('20px')
+    expect(vu('.pl-barre').minHeight).toBe('44px')
+    expect(vu('.pl-grille').marginTop).toBe('16px')
+    expect(vu('.pl-grille__jour').lineHeight).toBe('44px')
+    expect(vu('.pl-legende').minHeight).toBe('48px')
+    expect(vu('.pl-cote').gap).toBe('16px')
+    // Bande météo : 22 px de lien (44 au doigt moins deux débords de 11) et 7 px dessus, dessous.
+    const saisir = [...cssRules].find((r) => r.selectorText === '.chantiers-v2 .pl-meteo__saisir').style
+    expect(saisir.marginTop || saisir.margin).toMatch(/^-11px/)
+    // Aucune règle du cadre plein ne resserre la tête des jours.
+    expect([...cssRules].filter((r) => /pl-grille(\[|$)/.test(r.selectorText ?? '')).map((r) => r.style.gridTemplateRows).filter(Boolean))
+      .toEqual(['44px', '44px min-content'])
+  })
+
   it('tour 3 (G7) · la recherche amène la première carte trouvée sous les yeux', async () => {
     const vus = []
     Element.prototype.scrollIntoView = function () { vus.push(this) }
