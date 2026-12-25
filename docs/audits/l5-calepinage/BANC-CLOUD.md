@@ -2238,3 +2238,30 @@ Tests : 8 neufs, rouges avant, verts à la tête, assertions réelles ; `DevisGe
 - Tailles : `optimizer.ts` 2 029, `roof-tool-pro11.ts` 4 409, `scene3d.ts` 3 162, `prefill.ts` 2 040, `layoutEditor.ts` 3 030.
 - Vitest 605/607 (les 2 rouges = `setbacksPV63` connus) ; `npm run check` vert ; gardes verts ; contre `integration-86` : seuls `empreinte_livrable.py` et CODEMAP en conflit.
 - **Avoué, lu dans le code, non testé** : le kWc du Total et la fenêtre de production lisent encore le gagnant, pas la ligne choisie. Demandé à la contre-vérification.
+
+## `batterie-ecart`, `cloud7b-suite`, `preuves-05-defauts` — juge Opus, base `integration-86` : **aucune des trois ne peut entrer**
+
+Méthode commune : 27 devis fabriqués par 86 (9 cas × brouillon, envoyé, accepté) relus avec chaque branche fusionnée — **0 écart sur les devis envoyés et acceptés** (lignes, totaux, données du PDF, page client), sauf le rapport de calepinage dans `preuves-05`.
+
+### `lot69/batterie-ecart` @ `5ed72da0b1` (jamais jugée) — **NE PEUT PAS ENTRER : un rouge apporté + une règle de prix sans décision**
+
+- **CHIFFRE VU D'UN CLIENT (brouillons et devis neufs)** : à 9,90 kWc demandés, la batterie de l'option « avec » passe de 10 à 5 kWh — **100 000 → 79 600 TTC** ; économies 7 911 → 7 197, 13 421 → 11 336, 17 238 → 14 000 MAD/an selon la facture ; retour 18,6 → 17,4 ans, 7,6 → 7,1, 5,9 → 5,8. 17 devis neufs sur 20 identiques ; l'option sans batterie et le nombre de panneaux ne bougent pas.
+- **Un BROUILLON existant change SEUL** (sans clic, par `suivre_la_conception`) dès qu'une nouvelle version de conception est calculée : 100 000 → 79 600. Sur 86 il reste à 100 000. Envoyés et acceptés : inchangés.
+- Aucune décision au registre pour « à taille imposée, on garde la batterie du moteur » (les commits ne citent qu'AGEN12). `VERSION_RENDU` et niveau de règles non touchés.
+- Rouge apporté : `RelanceEnTacheTests.test_dix_modifications_une_tache_puis_un_calcul` (rouge aussi sur la branche seule). 3 conflits mécaniques. `test_conception_lead.py` (4 665 lignes) +2. Tests de la branche probants ; vitest 185/185 ; `node --test` 4 753.
+
+### `lot69/cloud7b-suite` @ `61854b1f1a` — **NE PEUT PAS ENTRER : 0 motif levé sur 4, et un garde rouge de plus**
+
+- Non levés : `etapes/autoconsommation.py` (+26, interdit) ; `domain/geometrie.py` (+8, interdit) ; `check_frontend_query_params` rc 1 (`useLeadDraft.js:207`) ; `ComparerModules.test.jsx` (attendus retournés, une assertion supprimée, identifiants ACAL2088 / 1408 / 1515 absents du registre).
+- Apporté : `check_tests_source_regex` rc 1 (`test_acal_contrats_ventes_f06.py`). Gros fichiers qui grossissent : `calepinage/services/devis.py` 1 999 → **2 000**, `EtapePanneaux.test.jsx` +2, `test_conception_lead.py` +3, `ci.yml` +3.
+- Devis neufs : 9 sur 20 recommandent désormais « Sans batterie » (D-ACAL-366, « à confirmer ») ; totaux et lignes identiques mais l'économie mise en avant baisse (10 523 → 8 673 MAD/an).
+- Vérifié à sa tête suivante `6b1e13cec0` (7 commits, dont « trois gardes de CI repassent au vert ») : **les deux fichiers interdits y sont toujours modifiés** ; le reste du delta n'est pas jugé.
+
+### `lot69/preuves-05-defauts` @ `3c2e4d3d89` — **NE PEUT PAS ENTRER**
+
+- Non levés : `core/electrique/chaines.py` (`_repli_sans_partition_egale`, sans décision) ; `services/simulation.py` (interdit). **Rectification du banc** : `54-etape-resultats.css:257-259` n'est pas une cible tactile mais la taille du chiffre d'une tuile non cliquable (38 → 28 px) — le motif « 28 px < 44 » tombe ; reste l'écart à la maquette, non remesuré.
+- **Rapport d'un devis ENVOYÉ qui se contredit** : la phrase garde bien « 5 panneaux ne sont raccordés à aucun onduleur » (correctif `71273d598d`), mais la section électrique est recalculée — chaînes « 14 et 8 » → « 9 et 8 », 15,62 → 18,46 kWc raccordés, « Modules hors chaîne » 5 → 1. Sur 86 les deux chiffres concordent.
+- **Test affaibli** : `test_acal_empreinte_livrable.py`, `assertEqual(VERSION_RENDU, 7)` devenu `assertGreaterEqual`.
+- Django 498 verts, vitest 218 ; aucun conflit. À sa tête suivante `e0c97285aa` (2 commits) : `simulation.py` et `chaines.py` toujours modifiés.
+
+**Rouge de 86 seul confirmé** : `test_services_surface::test_la_surface_publique_est_exacte`.
