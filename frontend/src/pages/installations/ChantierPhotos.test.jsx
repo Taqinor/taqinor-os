@@ -104,6 +104,33 @@ describe('ChantierPhotos — galerie unifiée (APX27)', () => {
     expect(screen.getByText(/phases? couvertes?/)).toHaveTextContent(/^1 photo · 2\/3 phases couvertes$/)
   })
 
+  it('ACHT1982 — les photos d’intervention sans phase se voient et se comptent, comme la pastille « Photos »', async () => {
+    installationsApiMock.getInterventions.mockResolvedValueOnce({
+      data: [{ id: 9, type_intervention_display: 'Pose', date_realisee: '2026-07-12' }],
+    })
+    installationsApiMock.getPhotos.mockResolvedValueOnce({ data: {
+      groupes: { avant: [], pendant: [], apres: [] },
+      autres: [{ cle: 'retire', libelle: 'retire', phase: '', photos: [
+        { id: 101, filename: 'ancien-creneau.jpg', mime: 'image/jpeg', url: '/a/101' }] }],
+      sans_creneau: [
+        { id: 102, filename: 'libre-1.jpg', mime: 'image/jpeg', url: '/a/102' },
+        { id: 103, filename: 'libre-2.jpg', mime: 'image/jpeg', url: '/a/103' },
+        { id: 104, filename: 'memo.webm', mime: 'audio/webm', url: '/a/104' }],
+    } })
+    renderPage()
+    for (const nom of ['ancien-creneau.jpg', 'libre-1.jpg', 'libre-2.jpg']) {
+      expect(await screen.findByAltText(nom)).toBeInTheDocument()
+    }
+    expect(screen.queryByTitle('memo.webm')).toBeNull()
+    expect(screen.getByText('Autres photos des interventions (3)')).toBeInTheDocument()
+    expect(screen.getByText(/phases? couvertes?/)).toHaveTextContent(
+      /^0 photo du chantier · 3 photos des interventions · 0\/3 phase couverte$/)
+    // En lecture : rien à y déposer, rien à y supprimer, aucune obligation de plus.
+    expect(screen.getAllByRole('button', { name: 'Ajouter' })).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: 'Supprimer' })).toBeNull()
+    expect(screen.getAllByText('À compléter')).toHaveLength(3)
+  })
+
   it('le compteur VX44 « À compléter » reste scopé au chantier — une photo d’intervention ne l’éteint pas', async () => {
     // Le chantier a lui-même documenté "pendant" et "après", mais RIEN en
     // "avant" — seule une intervention liée en fournit une.

@@ -40,7 +40,7 @@ from apps.installations.models import Installation
 from apps.ventes.models import Avoir, Devis, Facture, LigneDevis, Paiement
 from core.events import (
     avoir_annule, devis_accepted, echeancier_vente_modifie, facture_annulee,
-    paiement_rejete,
+    paiement_rejete, reste_du_facture_augmente,
 )
 
 
@@ -313,6 +313,8 @@ class AbonnesDeLaVentePursTests(SimpleTestCase):
                 (R._rouvrir_quitus_on_paiement_rejete,
                  {'paiement': avance, 'facture': None}),
                 (R._rouvrir_quitus_on_facture_annulee, {'instance': facture}),
+                (R._rouvrir_quitus_on_reste_du_facture_augmente,
+                 {'facture': facture, 'source': 'note_debit'}),
                 (R._rouvrir_quitus_on_avoir_annule,
                  {'instance': SimpleNamespace(facture=facture)})):
             with self.subTest(abonne.__name__, **envoi), \
@@ -323,6 +325,33 @@ class AbonnesDeLaVentePursTests(SimpleTestCase):
                     geste()
                 self.assertEqual([a.args for a in rouvrir.call_args_list],
                                  [(direct,), (du_bc,), (source,)])
+
+    def test_saisie_annulee_annonce_chaque_facture_touchee(self):
+        """Ce n'est pas un rejet : aucun ``paiement_rejete`` (AFAC17)."""
+        from apps.ventes.domain import encaissements
+        f1, f2 = (SimpleNamespace(pk=n, company=self) for n in (8, 9))
+        paiement = mock.MagicMock(
+            statut=Paiement.Statut.ENCAISSE, facture_id=8, facture=f1,
+            idempotency_key='')
+        paiement.affectations.select_related.return_value = [
+            SimpleNamespace(facture=f2)]
+        with mock.patch('django.db.transaction.atomic', nullcontext), \
+                mock.patch.object(Paiement, 'objects') as objets, \
+                mock.patch.object(encaissements, '_refus_si_remis'), \
+                mock.patch.object(encaissements, '_note_facture'), \
+                mock.patch.object(encaissements,
+                                  'recalculer_statut_paiement'), \
+                mock.patch.object(paiement_rejete, 'send') as rejet, \
+                mock.patch.object(reste_du_facture_augmente,
+                                  'send') as hausse:
+            objets.select_for_update.return_value.get.return_value = paiement
+            encaissements.annuler_saisie_paiement(
+                paiement=paiement, motif='Doublon')
+        rejet.assert_not_called()
+        self.assertEqual(
+            [(a.kwargs['facture'], a.kwargs['company'], a.kwargs['source'])
+             for a in hausse.call_args_list],
+            [(f, self, 'annulation_saisie_paiement') for f in (f1, f2)])
 
     def test_facture_sans_vente_ne_demande_rien(self):
         self.assertEqual(self._envoyer(
@@ -352,6 +381,8 @@ class AbonnesDeLaVentePursTests(SimpleTestCase):
                 (facture_annulee,
                  'documents_rouvrir_quitus_on_facture_annulee'),
                 (avoir_annule, 'documents_rouvrir_quitus_on_avoir_annule'),
+                (reste_du_facture_augmente,
+                 'documents_rouvrir_quitus_on_reste_du_facture_augmente'),
         ):
             self.assertEqual(
                 [cle[0] for cle, *_ in signal.receivers].count(uid), 1, uid)
@@ -751,6 +782,32 @@ class QuitusNonSoldeTests(TestCase):
             avoir.delete()
         self._rouvert(quitus)
 
+    def test_saisie_de_paiement_annulee_rouvre_le_quitus(self):
+        from apps.ventes.domain.encaissements import annuler_saisie_paiement
+        self.v.payer('49680.00')
+        solde = self.v.payer('5520.00')
+        quitus = self._quitus()
+        with self.captureOnCommitCallbacks(execute=True):
+            annuler_saisie_paiement(
+                paiement=solde.paiements.get(), motif='Montant mal tapé',
+                user=self.v.user)
+        self._rouvert(quitus)
+
+    def test_note_de_debit_rouvre_le_quitus(self):
+        facture = self.v.payer('55200.00')
+        quitus = self._quitus()
+        admin = get_user_model().objects.create_user(
+            username=f'ctr-vente-nd-{self.v.company.pk}', password='x',
+            company=self.v.company, role_legacy='admin')
+        with mock.patch('apps.ventes.utils.pdf.generate_note_debit_pdf'), \
+                self.captureOnCommitCallbacks(execute=True):
+            r = api(admin).post(
+                f'/api/django/ventes/factures/{facture.pk}/creer-note-debit/',
+                {'motif': 'Complément', 'montant': '1000', 'taux_tva': '20'},
+                format='json')
+        self.assertEqual(r.status_code, 201, getattr(r, 'data', r))
+        self._rouvert(quitus)
+
 
 # ── La durée de la garantie de pose écrite au chantier à l'émission ─────────
 
@@ -1096,6 +1153,102 @@ class ExigibleReceptionTests(SimpleTestCase):
                         exigible_maintenant='100000.00', restera_ensuite='0.00')
                     self.assertEqual(E.ecarts_de_vente(
                         acte, lecture_de(acte, vente)), set())
+
+
+class ResteApresLivraisonTests(SimpleTestCase):
+    """Le PV de livraison ne dit dû « à la réception des travaux » que ce que
+    le Client y devra (même règle que le PV de réception)."""
+
+    RECEPTION = {'fr': 'La somme de {} sera exigible à la réception des '
+                       'travaux.',
+                 'ar': 'يصبح مبلغ {} مستحق الأداء عند تسلُّم الأشغال.'}
+    ENSUITE = {'fr': 'Le reste du prix dû par le Client, {}, est payable aux '
+                     'échéances du devis DEV-202611-0042.',
+               'ar': 'أما باقي الثمن الواجب على الزبون، وقدره {}، فيُؤدّى في '
+                     'الآجال المبيَّنة في عرض الأثمان DEV-202611-0042.'}
+    #: Un échéancier ordinaire : les phrases d'avant, au caractère près.
+    TOUT = {'fr': 'Le reste du prix, soit {}, sera exigible à la réception '
+                  'des travaux.',
+            'ar': 'يصبح باقي الثمن، أي {}، مستحق الأداء عند تسلُّم الأشغال.'}
+
+    def _cas(self, vente):
+        """(variante, langue, contenu, texte de l'acte imprimé)."""
+        for variante in (T.RESTE_A_REGLER, T.TRANCHE_REGLEE):
+            for langue in T.LANGUES:
+                c = Ecran(T.LIVRAISON, variante, vente=vente).lire(langue)
+                yield variante, langue, c, sans_balises(html_de(c))
+
+    def _dit(self, cle, langue, valeur):
+        from apps.documents.contrats.rendu.libelles import libelle
+        return sans_balises(libelle(
+            cle, langue, montant=K.C.montant(valeur, langue=langue)))
+
+    def _verifier(self, vente, a_la_reception, plus_tard, part):
+        """Les phrases de l'encadré, et de l'article (tranche réglée)."""
+        total = sum(Decimal(v or 0) for v in (a_la_reception, plus_tard, part))
+        for variante, langue, c, html in self._cas(vente):
+            phrase = ('il_restera' if variante == T.TRANCHE_REGLEE
+                      else 'restera_reception')
+            with self.subTest(variante=variante, langue=langue):
+                self.assertNotIn(self._dit(phrase, langue, total), html)
+                if a_la_reception:
+                    self.assertIn(
+                        self._dit(phrase, langue, a_la_reception), html)
+                self.assertIn(self._dit(
+                    'restera_plus_tard', langue,
+                    total - Decimal(a_la_reception or 0)), html)
+                self.assertFalse([k for k in c['options'] if k[0] == '_'])
+                if variante == T.TRANCHE_REGLEE:
+                    self.assertEqual(
+                        article_de(c, 'paiement').split('\n')[-1],
+                        ' '.join(texte.format(
+                            K.C.montant(v, langue=langue)) for texte, v in (
+                                (self.RECEPTION[langue], a_la_reception),
+                                (self.ENSUITE[langue], plus_tard),
+                                (PHRASE_FINANCEUR[langue].replace(
+                                    '{montant}', '{}'), part)) if v))
+
+    def test_jalons_tardifs_dits_apres_la_reception(self):
+        """Défaut attrapé : 300 000 DH annoncés « à régler à la réception des
+        travaux » quand 100 000 y échappent."""
+        self._verifier(vente_a_jalons('1000000', (30, 40, 20, 10), '700000'),
+                       '200000', '100000', None)
+
+    def test_part_du_financeur_jamais_due_par_le_client(self):
+        self._verifier(vente_financeur('20000'), None, None, '80000')
+        self._verifier(vente_financeur('20000', retenue=10), None, '10000',
+                       '70000')
+
+    def test_echeancier_ordinaire_inchange(self):
+        for vente in (vente_pure(paiements=[('2026-12-02', '90000')]),
+                      # Des jalons tous tardifs : le dernier est dû à la
+                      # réception, comme sur son procès-verbal.
+                      vente_pure(pcts=(90, 10), cles_=JALONS[3:],
+                                 paiements=[('2026-12-02', '90000')])):
+            for variante, langue, c, html in self._cas(vente):
+                with self.subTest(variante=variante, langue=langue):
+                    self.assertFalse({'reste_a_la_reception',
+                                      'reste_plus_tard'} & set(c['paiement']))
+                    regle = variante == T.TRANCHE_REGLEE
+                    self.assertIn(self._dit(
+                        'il_restera' if regle else 'restera_reception',
+                        langue, '10000'), html)
+                    if regle:
+                        self.assertEqual(
+                            article_de(c, 'paiement').split('\n')[-1],
+                            self.TOUT[langue].format(
+                                K.C.montant('10000', langue=langue)))
+
+    def test_acte_fige_avant_garde_sa_phrase(self):
+        for variante, langue, c, _html in self._cas(
+                vente_a_jalons('1000000', (30, 40, 20, 10), '700000')):
+            for cle in ('reste_a_la_reception', 'reste_plus_tard'):
+                del c['paiement'][cle]
+            with self.subTest(variante=variante, langue=langue):
+                self.assertIn(self._dit(
+                    'il_restera' if variante == T.TRANCHE_REGLEE
+                    else 'restera_reception', langue, '300000'),
+                    sans_balises(html_de(c)))
 
 
 class ReceptionSansDevoirZeroTests(SimpleTestCase):
@@ -1446,6 +1599,35 @@ class StatutChantierPurTests(SimpleTestCase):
                                       lambda *a: []):
                 self.assertIn(ETAPE_PV, K.avertissements(acte, lecture=lecture))
 
+    def _servis(self, type_acte, voit, statut=T.BROUILLON, etape='signe'):
+        acte = acte_pur(type_acte)
+        acte.chantier = Installation(statut=etape)
+        vars(acte).update(
+            pk=11, statut=statut, contenu={}, contenu_ar={}, surcharges_ar={},
+            reference='', version=1, emis_le=None, signe_le=None,
+            signataire_nom='', mode_signature='', sans_montant=False)
+        with mock.patch.object(Sel, '_drapeaux', lambda *a: mock.MagicMock()), \
+                mock.patch.object(K, 'avertissements',
+                                  lambda *a: ['Reste 12 000 DH']):
+            return Sel.resume_acte(
+                acte, lecture_de(acte, vente_pure()), [acte], documents={},
+                droits=dict(Sel.DROITS_COMPLETS, voir_montants=voit)
+            )['avertissements']
+
+    def test_dit_aussi_a_qui_ne_voit_pas_les_prix(self):
+        """ACTR63 — l'étape ne porte aucun montant : elle seule est servie
+        sans le droit des prix ; le quitus, illisible alors, reste muet."""
+        for statut in (T.BROUILLON, T.EMIS):
+            with self.subTest(statut):
+                dits = self._servis(T.RECEPTION, False, statut)
+                self.assertEqual([d for d in dits if 'PDF' not in d],
+                                 [ETAPE_PV])
+        self.assertEqual(
+            self._servis(T.RECEPTION, False, etape='installe'), [])
+        for type_acte in (T.CONTRAT, T.CLOTURE):
+            self.assertEqual(self._servis(type_acte, False), [], type_acte)
+        self.assertEqual(self._servis(T.RECEPTION, True), ['Reste 12 000 DH'])
+
 
 class StatutChantierTests(TestCase):
 
@@ -1595,13 +1777,13 @@ class DureeDeGarantieTapeeTests(SimpleTestCase):
 
     LIBELLE = "10 ans + 5 ans d'extension"
 
-    def _onduleur(self, mois, langue):
+    def _onduleur(self, mois, langue, fin=None):
         e = Ecran(T.CLOTURE, reception_signee=date(2026, 12, 5))
         ligne = next(g for g in e.lire()['garanties']
                      if g['cle'] == 'onduleur')
         e.enregistrer({'garanties': [
             {**ligne, 'duree_mois': mois, 'duree_libelle': self.LIBELLE,
-             'fin': None}]})
+             'fin': fin}]})
         contenu = e.lire(langue)
         return contenu, next(g for g in contenu['garanties']
                              if g['cle'] == 'onduleur')
@@ -1629,6 +1811,17 @@ class DureeDeGarantieTapeeTests(SimpleTestCase):
                 self.assertEqual((ligne['duree_libelle'], ligne['fin']),
                                  (self.LIBELLE, None))
                 self.assertIn(self.LIBELLE, self._imprime(contenu))
+
+    def test_mois_vides_la_fin_part_avec_eux(self):
+        """L'écran renvoie la ligne entière, avec la fin de l'ancienne
+        durée."""
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                contenu, ligne = self._onduleur(None, langue, '2036-12-05')
+                self.assertIsNone(ligne['fin'])
+                autres = [g['fin'] for g in contenu['garanties']
+                          if g['duree_mois']]
+                self.assertTrue(all(autres), autres)
 
 
 class GarantiesVenteArabeTests(SimpleTestCase):

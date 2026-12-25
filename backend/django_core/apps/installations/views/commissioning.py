@@ -474,6 +474,22 @@ def _refuser_reserve_close(reserve, request, chantier):
         geste=f"Modification d'une réserve close du chantier {chantier.reference}")
 
 
+def refuser_modification_pv_signe(reserve, request, chantier):
+    """RC7-3 — PV de réception signé : une réserve ne se modifie plus (409), par
+    la fiche du chantier comme par l'intervention ; le Directeur passe outre,
+    une fois le PV signé figé. À appeler dans une transaction, avant d'écrire."""
+    from ..selectors_recette import pv_reception_signe
+    if not pv_reception_signe(chantier):
+        return
+    passe_outre.franchir(
+        {'verrouillee': MESSAGE_MODIFICATION_PV_SIGNE}, request=request, objet=reserve,
+        effet=("Le PV de réception signé garde l'ancien texte : la liste du chantier "
+               "dira autre chose que le PV tant qu'il n'est pas refait signer."),
+        geste=f"Modification d'une réserve du chantier {chantier.reference} "
+              '(PV de réception signé)')
+    garder_le_pv_signe(chantier, MESSAGE_MODIFICATION_PV_SIGNE)
+
+
 class ModifierReserveView(ReserveDuChantierMixin, APIView):
     """RC7-3 — ``POST chantiers/<pk>/reserves/<rid>/modifier/`` ``{description,
     [bloquante], [date_echeance], [responsable]}`` (contrat
@@ -487,20 +503,13 @@ class ModifierReserveView(ReserveDuChantierMixin, APIView):
     def post(self, request, pk, rid):
         from .. import activity
         from ..auteurs_textes import citer_la_retouche
-        from ..selectors_recette import ligne_reserve, pv_reception_signe
+        from ..selectors_recette import ligne_reserve
         chantier = self._chantier(request, pk)
         corps = oa.corps_valide(ModifierReserveRequete, request)
         with transaction.atomic():
             reserve = self._reserve_verrouillee(chantier, rid)
             _refuser_reserve_close(reserve, request, chantier)
-            if pv_reception_signe(chantier):
-                passe_outre.franchir(
-                    {'verrouillee': MESSAGE_MODIFICATION_PV_SIGNE}, request=request, objet=reserve,
-                    effet=("Le PV de réception signé garde l'ancien texte : la liste du chantier "
-                           "dira autre chose que le PV tant qu'il n'est pas refait signer."),
-                    geste=f"Modification d'une réserve du chantier {chantier.reference} "
-                          '(PV de réception signé)')
-                garder_le_pv_signe(chantier, MESSAGE_MODIFICATION_PV_SIGNE)
+            refuser_modification_pv_signe(reserve, request, chantier)
             avant, etait_bloquante = reserve.description, reserve.bloquante
             bloquante = corps.get('bloquante', etait_bloquante)
             if bloquante and not etait_bloquante and chantier.date_reception_definitive:

@@ -297,6 +297,18 @@ class TestConsommation(_Base):
             produit=self.panneau,
             type_mouvement=MouvementStock.TypeMouvement.SORTIE).exists())
 
+    def test_une_prestation_n_est_pas_une_sortie_de_stock(self):
+        transport = make_produit(self.company, nom='Transport', stock=0)
+        cons = field_capture.ensure_consommation(self.interv)
+        cons.lignes.create(company=self.company, produit=transport, designation='Transport',
+                           quantite_prevue=1, quantite_utilisee=1, hors_nomenclature=True)
+        r = self.api.get(f'{self.url}/consommation/')
+        prevues = {s['ligne'] for s in r.data['sorties_prevues']}
+        self.assertEqual(prevues, set(cons.lignes.exclude(produit=transport).values_list('id', flat=True)))
+        self.assertEqual(field_capture.validate_consommation(cons, self.user), len(prevues))
+        r = self.api.get(f'{self.url}/consommation/')
+        self.assertEqual(r.data['sorties_prevues'], [])
+
     def test_f11_ne_libere_que_ses_produits(self):
         """AAPV31 (D-AAPV-3) — F11 n°1 : panneaux posés, onduleur à 0 « posé à
         l'intervention 2 » ⇒ l'onduleur reste réservé ; la F11 n°2 ne

@@ -45,7 +45,6 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   (lot srv-terrain), qui ne lit pas le CRM lui-même.
 """
 from django.utils import timezone
-from django.apps import apps as django_apps
 
 from .date_de_pose import date_de_pose, equipe_de_pose, fin_de_pose, intervention_de_pose
 from .periode_pose import periode_de_pose
@@ -177,10 +176,9 @@ def _materiel(inst):
     ids = {ligne.get('produit_id') for ligne in bom if ligne.get('produit_id')}
     produits = {}
     if ids:
-        modele = django_apps.get_model('stock', 'Produit')
-        produits = {p.pk: (_genre(p), p) for p in modele.objects.filter(
-            company_id=inst.company_id, id__in=ids,
-        ).select_related('categorie', 'fiche_technique')}
+        from apps.stock.selectors_fiche_technique import produits_de_nomenclature
+        produits = {p.pk: (_genre(p), p)
+                    for p in produits_de_nomenclature(inst.company_id, ids)}
     totaux, puissances = {'panneau': 0, 'onduleur': 0}, []
     for ligne in bom:
         genre, produit = produits.get(ligne.get('produit_id'), (None, None))

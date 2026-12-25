@@ -25,6 +25,8 @@ from io import BytesIO
 from pathlib import Path
 
 from core.affichage_chantier import adresse_et_ville, nombre_compact
+from core.dates import aujourd_hui_local
+from core.texte_libre import designation_pour_document
 
 # Helpers visuels RÉUTILISÉS depuis le moteur premium (jamais modifié ici).
 from .generate_devis_premium import (
@@ -735,7 +737,11 @@ def _chantier_composants(chantier):
         marque = ((getattr(produit, "marque", None) or "").strip()
                   if produit else "")
         out.append({
-            "designation": ligne.designation,
+            # Ligne libre : sans son montant (même règle que le BL et le PV) ;
+            # produit du catalogue : mot pour mot.
+            "designation": designation_pour_document(
+                ligne.designation, getattr(produit, "nom", "") or "",
+                du_devis=True) or "—",
             "quantite": quantite,
             "marque": marque,
             "garantie": garantie_vendue(devis, produit) or DEFAULT_GARANTIE,
@@ -751,7 +757,8 @@ def build_fiche_remise_html(ctx, client, chantier_info, composants):
         client.get("prenom", ""), client.get("nom", "")) or ""}
     ref = chantier_info.get("reference", "")
     # ACSV37 — datée de la réception (jamais du jour d'impression) quand elle existe.
-    date_remise = chantier_info.get("date_reception") or _fr_date(date.today())
+    # Sinon le jour du MAROC : l'horloge du système dit demain dès 23 h.
+    date_remise = chantier_info.get("date_reception") or _fr_date(aujourd_hui_local())
     ref_line = (f"Chantier {escape(str(ref))}<br>"
                 f"Le {escape(date_remise)}")
 

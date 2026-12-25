@@ -372,13 +372,59 @@ def _deja_sorti_vente(installation):
         'cumul': _deja_pose_f11(installation)}
 
 
+def _quantite_a_sortir(produit_id, qte, en_stock, deja):
+    """Ce qu'une ligne posée sort VRAIMENT du stock ; ``deja`` (muté) avance
+    d'une ligne à l'autre."""
+    due = qte if deja is None else max(
+        Decimal('0'), deja['cumul'].get(produit_id, 0) + qte
+        - deja['sorti'].get(produit_id, 0))
+    # ERR80 — garde plancher : ne sors jamais plus que le stock en main
+    # (on borne à zéro plutôt que de piloter `quantite_stock` négatif).
+    sortie = min(due, en_stock) if en_stock > 0 else Decimal('0')
+    if deja is not None:
+        deja['cumul'][produit_id] = deja['cumul'].get(produit_id, 0) + qte
+        deja['sorti'][produit_id] = deja['sorti'].get(produit_id, 0) + sortie
+    return sortie
+
+
+def produits_sortis(installation, sorties):
+    """Les produits de ``sorties`` (``{produit_id: quantité sortie}``) qui
+    quittent le stock : rien pour une quantité nulle, jamais une prestation
+    (transport, pose), selon la règle de la fiche (``prestations_parmi``)."""
+    from .carte_chantier import prestations_parmi
+    sortis = {pid for pid, qte in sorties.items() if qte > 0}
+    return sortis - prestations_parmi(installation, sortis) if sortis else sortis
+
+
+def sorties_prevues(cons):
+    """``[{ligne, quantite}]`` : ce que la validation sortira du stock, ligne à
+    ligne (même calcul que ``validate_consommation``), pour que la confirmation
+    n'annonce que cela ; vide une fois validée. Lecture seule."""
+    installation = cons.intervention.installation
+    if cons.valide or installation is None:
+        return []
+    deja, stock, lignes, totaux = _deja_sorti_vente(installation), {}, [], {}
+    for li in cons.lignes.select_related('produit').all():
+        qte, pid = li.quantite_utilisee or Decimal('0'), li.produit_id
+        if li.stock_applique or pid is None or qte <= 0:
+            continue
+        en_stock = stock.setdefault(pid, li.produit.quantite_stock)
+        sortie = _quantite_a_sortir(pid, qte, en_stock, deja)
+        stock[pid] = en_stock - sortie
+        totaux[pid] = totaux.get(pid, 0) + sortie
+        lignes.append((li.id, pid, sortie))
+    sortis = produits_sortis(installation, totaux)
+    return [{'ligne': pk, 'quantite': Decimal(q)} for pk, pid, q in lignes if pid in sortis and q > 0]
+
+
 def validate_consommation(cons, user):
     """F11 — valide la réconciliation : la consommation RÉELLE pilote le stock.
 
     Pour chaque ligne (sur SKU catalogue) non encore appliquée, crée UN
     MouvementStock SORTIE de la quantité réellement utilisée et décrémente le
     stock — idempotent via `stock_applique`. Lève ValueError si une variance
-    n'est pas justifiée. Renvoie le nombre de SKU appliqués au stock.
+    n'est pas justifiée. Renvoie le nombre de références VRAIMENT sorties du
+    stock (``produits_sortis`` : ni prestation, ni article déjà sorti).
 
     ACHT1 (D-ACHT-1) — la réservation N14 du chantier est SOLDÉE par la
     quantité posée (`solder_reservations_consommation_terrain` : décrémentée,
@@ -398,7 +444,7 @@ def validate_consommation(cons, user):
             "Justification requise sur les lignes en écart : "
             + ', '.join(li.designation for li in missing) + '.')
 
-    applied = 0
+    sorties = {}
     poses = {}
     installation = cons.intervention.installation
     with transaction.atomic():
@@ -416,17 +462,7 @@ def validate_consommation(cons, user):
                 continue
             produit = lock_produit(li.produit_id)
             qte_avant = produit.quantite_stock
-            due = qte if deja is None else max(
-                Decimal('0'), deja['cumul'].get(li.produit_id, 0) + qte
-                - deja['sorti'].get(li.produit_id, 0))
-            # ERR80 — garde plancher : ne sors jamais plus que le stock en main
-            # (on borne à zéro plutôt que de piloter `quantite_stock` négatif).
-            qte_sortie = min(due, qte_avant) if qte_avant > 0 else Decimal('0')
-            if deja is not None:
-                deja['cumul'][li.produit_id] = deja['cumul'].get(
-                    li.produit_id, 0) + qte
-                deja['sorti'][li.produit_id] = deja['sorti'].get(
-                    li.produit_id, 0) + qte_sortie
+            qte_sortie = _quantite_a_sortir(li.produit_id, qte, qte_avant, deja)
             # AAPV52 — la saisie refuse toute quantité non entière (vues et
             # synchro terrain) ; record_stock_movement reste le filet (ASTK45).
             qte_apres = qte_avant - qte_sortie
@@ -447,7 +483,7 @@ def validate_consommation(cons, user):
                 emplacement_source=cons.intervention.camionnette)
             li.stock_applique = True
             li.save(update_fields=['stock_applique'])
-            applied += 1
+            sorties[li.produit_id] = sorties.get(li.produit_id, 0) + qte_sortie
             poses[li.produit_id] = poses.get(li.produit_id, Decimal('0')) + qte
         # ACHT1 — la réservation devis est SOLDÉE par ce qui a été posé (jamais
         # re-réservée par une V2 / réactivation / reserver-stock), puis le
@@ -462,7 +498,7 @@ def validate_consommation(cons, user):
         cons.valide_par = user
         cons.valide_le = timezone.now()
         cons.save(update_fields=['valide', 'valide_par', 'valide_le'])
-    return applied
+    return len(produits_sortis(installation, sorties))
 
 
 # ── F12 — surface de revue des dépassements ──────────────────────────────────

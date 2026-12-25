@@ -4,9 +4,8 @@ Point d'entrée des LECTURES cross-app du domaine Achats (CLAUDE.md : les autres
 apps lisent ``achats`` via ``apps.achats.selectors`` ou par string-FK, jamais via
 ``apps.achats.models``).
 
-Volontairement vide pour l'instant : aucune autre app ne lit finement les
-modèles achats fournisseurs (les lectures existantes passent par
-``apps.stock.selectors``/``services``, shims transitoires ODX19). Ajouter ici une
+Les lectures plus anciennes passent encore par
+``apps.stock.selectors``/``services`` (shims transitoires ODX19). Ajouter ici une
 fonction de lecture fine dès qu'une autre app en aura besoin — jamais un import
 direct de ``apps.achats.models`` depuis l'extérieur.
 """
@@ -140,3 +139,10 @@ def livraisons_prevues_des_chantiers(societes, chantier_ids):
         date_livraison_prevue__isnull=False,
     ).values('chantier_origine_id').annotate(
         d=Min('date_livraison_prevue')).values_list('chantier_origine_id', 'd'))
+
+
+def facture_fournisseur_de(company, facture_id):
+    """ACHT1983 — la facture fournisseur ``facture_id`` de ``company``, ou
+    ``None``. Une requête. Montants INTERNES : jamais dans une sortie client."""
+    from .models import FactureFournisseur
+    return FactureFournisseur.objects.filter(id=facture_id, company=company).first()

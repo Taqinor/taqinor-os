@@ -286,7 +286,7 @@ def date_visite_faite_du_lead(company, lead_id):
 
 def dernieres_visites_par_lead(company, lead_ids):
     """``{lead_id: instant}`` de la dernière visite technique réalisée
-    (``date_realisee`` posée) de chacun de ces leads de ``company`` : une
+    (``date_realisee`` posée, non annulée) de chacun de ces leads de ``company`` : une
     requête. Lue par ``installations`` (« sans nouvelle depuis N jours »)."""
     from django.db.models import Max
 
@@ -294,5 +294,6 @@ def dernieres_visites_par_lead(company, lead_ids):
     return dict(VisiteTerrain.objects
                 .filter(company=company, lead_id__in=list(lead_ids),
                         date_realisee__isnull=False)
+                .exclude(statut=VisiteTerrain.Statut.ANNULEE)
                 .values('lead_id').annotate(d=Max('date_realisee'))
                 .values_list('lead_id', 'd'))

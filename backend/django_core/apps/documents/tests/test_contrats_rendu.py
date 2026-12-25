@@ -1197,6 +1197,16 @@ class BrouillonEtClotureHtmlTests(unittest.TestCase):
                 self.assertIn(libelle('attestation_du', langue), texte)
                 self.assertNotIn('class="signatures"', html_de(
                     cloture_non_soldee(langue)))
+        # Sans vente (ni prix ni paiement connus) : pas davantage affirmé.
+        for langue in ('fr', 'ar'):
+            contenu = cloture_non_soldee(langue)
+            contenu.update(paiement={}, prix={'total_ttc': None}, paiements=[])
+            with self.subTest('sans vente', langue=langue):
+                html = html_de(contenu)
+                for phrase in PAIEMENT_AFFIRME[langue]:
+                    self.assertNotIn(phrase, texte_html(html))
+                self.assertIn(libelle('quitus_sans_vente', langue), html)
+                self.assertNotIn('class="signatures"', html)
         payee = exemple('cloture_garanties')
         html = html_de(payee)
         self.assertIn(libelle('chapeau_cloture'), html)
@@ -1365,7 +1375,11 @@ class PorteeContratsParRoleTests(TestCase):
         for cle in montants:
             self.assertIsNone(r.data[cle], cle)
         self.assertFalse(any(a[g] for a in r.data['actes'] for g in gestes))
-        self.assertFalse(any(a['avertissements'] for a in r.data['actes']))
+        # ACTR63 : le seul avertissement servi est l'étape, sans montant.
+        dits = [(a['type'], d) for a in r.data['actes']
+                for d in a['avertissements']]
+        self.assertEqual([t for t, _d in dits], ['pv_reception'])
+        self.assertIn('pas encore « Installé »', dits[0][1])
         self.assertNotIn('DH', json.dumps(r.data, ensure_ascii=False))
         brouillon = next(a for a in r.data['actes']
                          if a['statut'] == T.BROUILLON)

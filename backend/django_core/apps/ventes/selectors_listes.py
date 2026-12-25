@@ -426,3 +426,10 @@ def synthese_liste_devis(qs, company):
             'sans': acceptes.filter(option_acceptee='sans_batterie').count(),
         },
     }
+
+
+def devis_de_la_societe(company_id, devis_ids):
+    """ACHT1983 — les devis ``devis_ids`` de la société ``company_id``, en une
+    requête. Lus par ``installations`` (montant contracté d'un programme)."""
+    from .models import Devis
+    return Devis.objects.filter(company_id=company_id, id__in=devis_ids)

@@ -154,6 +154,23 @@ def _montant_du(montant, en_lettres, langue):
     return html
 
 
+def _reste_apres_livraison(paiement, montant, phrase, langue):
+    """Ce qui reste dû après la livraison. ``phrase`` dit tout le reste dû à
+    la réception des travaux ; quand le contenu le partage (jalon tardif, part
+    de l'organisme financeur), elle ne dit que la part due à la réception, et
+    une seconde phrase ce qui reste dû ensuite."""
+    def dit(cle, valeur):
+        return '<p>' + libelle(cle, langue, montant=c.esc(
+            c.montant(valeur, langue=langue))) + '</p>'
+    ensuite = paiement.get('reste_plus_tard')
+    if ensuite in (None, ''):
+        return dit(phrase, montant)
+    a_la_reception = paiement.get('reste_a_la_reception')
+    return ((dit(phrase, a_la_reception)
+             if (c._decimal(a_la_reception) or 0) > 0 else '')
+            + dit('restera_plus_tard', ensuite))
+
+
 def _encadre_paiement_livraison(contenu):
     langue = c.langue_de(contenu)
     paiement = contenu.get('paiement') or {}
@@ -165,8 +182,8 @@ def _encadre_paiement_livraison(contenu):
         explication = f'<p>{libelle("vous_avez_regle", langue, quoi=quoi)}</p>'
         reste = paiement.get('reste_a_regler')
         if reste not in (None, '', 0, '0', '0.00'):
-            explication += (f'<p>{libelle("il_restera", langue, montant=c.esc(c.montant(reste, langue=langue)))}'
-                            f'</p>')
+            explication += _reste_apres_livraison(
+                paiement, reste, 'il_restera', langue)
         return c.encadre_montant(libelle('regle_a_ce_jour', langue),
                                  _montant_du(regle, '', langue), explication,
                                  'ok')
@@ -176,10 +193,8 @@ def _encadre_paiement_livraison(contenu):
             'deja_regle', langue,
             montant=c.esc(c.montant(regle, langue=langue))) + '</p>'
     if paiement.get('restera_ensuite') not in (None, ''):
-        explication += '<p>' + libelle(
-            'restera_reception', langue,
-            montant=c.esc(c.montant(paiement['restera_ensuite'],
-                                    langue=langue))) + '</p>'
+        explication += _reste_apres_livraison(
+            paiement, paiement['restera_ensuite'], 'restera_reception', langue)
     if paiement.get('modalites'):
         explication += (f'<p class="petit">'
                         f'{c.texte_libre(paiement["modalites"])}</p>')
@@ -402,12 +417,18 @@ def cloture_garanties(contenu):
     valeur_sys, detail_sys = _resume_systeme(systeme, langue)
     reste = paiement.get('reste_a_regler')
     du = c._decimal(reste) is not None and c._decimal(reste) > 0
+    # Un brouillon sans vente n'a ni prix ni paiement : rien n'est affirmé.
+    # Tout acte émis porte ses montants (l'émission exige le devis).
+    sans_vente = all(c._decimal(x) is None for x in (
+        reste, paiement.get('total_regle'), prix.get('total_ttc')))
+    en_attente = du or sans_vente
 
     # Vente non soldée (brouillon seulement : l'émission est refusée) : pas
     # une phrase ne dit « payée », « prouve votre paiement » ni « acquise ».
     montant_du = c.esc(c.montant(reste, langue=langue)) if du else ''
     chapeau = (libelle('chapeau_cloture_du', langue, reste=montant_du)
-               if du else libelle('chapeau_cloture', langue))
+               if du else libelle('chapeau_cloture_sans_vente', langue)
+               if sans_vente else libelle('chapeau_cloture', langue))
     corps = c.titre(
         'cloture_garanties', contenu.get('titre') or
         libelle('h1_cloture', langue), chapeau,
@@ -418,6 +439,8 @@ def cloture_garanties(contenu):
         carte_paiement = c.carte(
             libelle('reste_a_regler_carte', langue), montant_du,
             libelle('reste_du_detail', langue), forte=True)
+    elif sans_vente:
+        carte_paiement = ''
     else:
         carte_paiement = c.carte(
             libelle('paye_integralement', langue),
@@ -430,16 +453,20 @@ def cloture_garanties(contenu):
         c.carte(libelle('votre_installation', langue), valeur_sys, detail_sys),
         carte_paiement,
     )
-    corps += c.h2(libelle('attestation_du' if du else 'attestation', langue))
+    corps += c.h2(libelle('attestation_du' if en_attente else 'attestation',
+                          langue))
     if du:
         corps += c.encadre(libelle('quitus', langue), '<p>' + libelle(
             'quitus_en_attente', langue, montant=montant_du) + '</p>', 'net')
+    elif sans_vente:
+        corps += c.encadre(libelle('quitus', langue), '<p>' + libelle(
+            'quitus_sans_vente', langue) + '</p>', 'net')
     else:
         corps += c.encadre(libelle('quitus', langue),
                            c.paragraphes(contenu.get('quitus')), 'ok quitus')
     corps += c.tableau_paiements(contenu.get('paiements'),
                                  paiement.get('total_regle'), langue)
-    if not du:
+    if not en_attente:
         # La signature de la société atteste le paiement : sans paiement
         # complet, rien à signer (« Fait à… » absent).
         corps += c.signatures(contenu, mention_client='', client_signe=False,
@@ -448,8 +475,8 @@ def cloture_garanties(contenu):
     date_reception = c.date_longue(
         (contenu.get('reception') or {}).get('date'), langue)
     corps += c.h2(libelle('certificat', langue),
-                  libelle('certificat_intro_du' if du else 'certificat_intro',
-                          langue,
+                  libelle('certificat_intro_du' if en_attente
+                          else 'certificat_intro', langue,
                           date=c.esc(date_reception
                                      or libelle('date_inconnue', langue)),
                           adresse=c.esc(

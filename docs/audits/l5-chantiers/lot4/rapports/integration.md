@@ -160,7 +160,7 @@ DECISIONS-2312.
 - Suite des actes : ACTR6 `e0689a29a3`, 10 `66dbcdf4e0`, 13 `2a2586693b` + `12acc0d42a`, 14 `ab94867384`, 44 `82d7c280b4`,
   61 `b85de80a3a`, 63 `99cb115cab`, 64 `90fb27ffba`, 67 `4ae1913d32`.
 - ACTR6, ACTR10 et l'émetteur d'APOD23 n'étaient pas dans la tête `e9ba103f3b` lue par le vérificateur : ils y sont depuis. À
-  faire relire avant de cocher. APOD81 : seuls les émetteurs `ventes` sont faits, à comparer à son texte ; ne pas cocher.
+  faire relire avant de cocher. APOD81 : `4525da6f04`.
 
 **Reste, écran seul** : ACHT1918, 1925, 1968, 1970, 1977, 1429, 1929, 1931, 1932, 1401 à 1408, 1981 (PC3-04) ; ACHT1999 = acceptation.
 **En attente** : APOD10 et 20 (« Attendre APOD1 » ; délégation de la règle Directeur faite `829f94b46d`, `31ee9edd52`) ; ACHT1923
@@ -253,3 +253,173 @@ ANNULÉS dans ce run : leur résultat n'est pas connu.
 
 Joué ici : le calcul des 80 DH, le schéma publié et les 5 tests sans base de `JoursAEcrireSansBaseTests`. Les autres tests
 corrigés demandent une base : non joués.
+
+# État des tâches des trois plans (tableau tenu à jour)
+
+CONSTRUIT veut dire : code et test écrits. Les tests avec base ne sont joués que par la CI. Rien n'est coché. Ce tableau remplace
+les listes « Tâches serveur » plus haut. ACTR6 et ACTR10 étaient construites après la tête `e9ba103f3b` lue par le vérificateur ;
+APOD81 l'est maintenant. Les trois sont à relire.
+
+| Tâche | État | Commit | Test, raison ou décision |
+|---|---|---|---|
+| ACHT1401 | OUVERT | | Verdict d’un relecteur neuf sur capture |
+| ACHT1402 | OUVERT | | Verdict d’un relecteur neuf sur capture |
+| ACHT1404 | OUVERT | | Verdict d’un relecteur neuf sur capture |
+| ACHT1405 | OUVERT | | Verdict d’un relecteur neuf sur capture |
+| ACHT1406 | OUVERT | | Verdict d’un relecteur neuf sur capture |
+| ACHT1408 | OUVERT | | Verdict d’un relecteur neuf sur capture |
+| ACHT1429 | CONSTRUIT | `fa06cbc39c` | `OnboardingCoachmarks.test.jsx` |
+| ACHT1508 | CONSTRUIT | `673e49e967` | `tests_argent_chantier.py` |
+| ACHT1533 | CONSTRUIT | `8a6c295fb5`, `d78e8b49d2` | `tests_adoc172_jalons_statut.py` |
+| ACHT1908 | CONSTRUIT | `d61f026cd9` | `tests_revue_chantier_appro.py` |
+| ACHT1910 | CONSTRUIT | `5fd23e454f` | `tests_montants_reserves.py`, `tests_rejeu_lot4b.py`, `tests_zfsm2_lien_rapport.py` |
+| ACHT1911 | CONSTRUIT | `5fd23e454f` | `tests_montants_reserves.py`, `tests_rejeu_lot4b.py`, `tests_zfsm2_lien_rapport.py` |
+| ACHT1916 | CONSTRUIT | `97a2d2ab0f` | `tests_acht_sync_portee.py` |
+| ACHT1917 | CONSTRUIT | `f35f0a420e` | `tests_materiel_chantiers.py`, `MaterielChantiers.test.jsx` |
+| ACHT1918 | CONSTRUIT | `37b19f1163` | `InterventionFieldExecution.horsLigne.test.jsx`, `MaJourneePage.tour4.test.jsx` |
+| ACHT1923 | ATTEND REDA | | règle du client opposé (gelé) |
+| ACHT1924 | CONSTRUIT | `7d7a7b5d8b` | `tests_suivi_client.py`, `test_adoc_suivi_jalons.py` |
+| ACHT1925 | CONSTRUIT | `ed9d3cdd72` | `SuiviGpsPage.test.jsx` |
+| ACHT1926 | CONSTRUIT | `c4a4db5f84` | `tests_journee_terrain.py` |
+| ACHT1927 | CONSTRUIT | `d6afdb7fd5`, `2a0b027b93` | `tests_materiel_chantiers.py` |
+| ACHT1929 | CONSTRUIT | `f724dcdf16` | `InstallationsPage.cht28.test.jsx` |
+| ACHT1931 | CONSTRUIT | `dfeaece79a` | `CalendarPage.test.jsx` |
+| ACHT1932 | CONSTRUIT | `ce2439c499` | `test_nginx_cache_control.py` |
+| ACHT1935 | CONSTRUIT | `3a047cad83`, `3adebafbb9` | `tests_acht79_balai_permissions.py`, `tests_garde_absence.py`, `PlanificationPage.aPlacer.test.jsx` |
+| ACHT1940 | ATTEND REDA | | D-CHL5-40 |
+| ACHT1941 | ATTEND REDA | | D-CHL5-41 |
+| ACHT1942 | ATTEND REDA | | D-CHL5-42 |
+| ACHT1943 | ATTEND REDA | | D-CHL5-43 |
+| ACHT1944 | ATTEND REDA | | D-CHL5-44 |
+| ACHT1945 | ATTEND REDA | | D-CHL5-45 |
+| ACHT1946 | ATTEND REDA | | D-CHL5-46 |
+| ACHT1947 | ATTEND REDA | | D-CHL5-47 |
+| ACHT1948 | ATTEND REDA | | D-CHL5-48 |
+| ACHT1949 | ATTEND REDA | | D-CHL5-49 |
+| ACHT1950 | ATTEND REDA | | D-CHL5-50 |
+| ACHT1951 | ATTEND REDA | | D-CHL5-51 |
+| ACHT1952 | ATTEND REDA | | D-CHL5-52 |
+| ACHT1953 | ATTEND REDA | | D-CHL5-53 |
+| ACHT1954 | ATTEND REDA | | D-CHL5-54 |
+| ACHT1955 | ATTEND REDA | | D-CHL5-55 |
+| ACHT1958 | ATTEND REDA | | D-CHL5-57 |
+| ACHT1961 | CONSTRUIT | `96056c8a4a` | `tests_suivi_client.py`, `tests_zfsm2_lien_rapport.py`, `test_ntprt14_mes_chantiers.py` |
+| ACHT1962 | ATTEND REDA | | D-CHL5-58 |
+| ACHT1963 | ATTEND REDA | | D-CHL5-59 |
+| ACHT1964 | CONSTRUIT | `6210b42208` | `tests_carte_chantier.py`, `AujourdhuiChantiers.test.jsx` |
+| ACHT1965 | ATTEND REDA | | D-CHL5-60 |
+| ACHT1966 | CONSTRUIT | `036eb5caad` | `tests_montants_reserves.py` |
+| ACHT1967 | CONSTRUIT | `e844673db9` | `tests_montants_reserves.py` |
+| ACHT1968 | CONSTRUIT | `ea2b403d00` | `InterventionFieldExecution.materiel.test.jsx`, `InstallationDetail.cht20.test.jsx` |
+| ACHT1970 | CONSTRUIT | `e62ba77d72` | `statuses.acht60.test.js`, `InstallationDetail.acht.test.jsx` |
+| ACHT1971 | CONSTRUIT | `d62fde7e72` | `tests_apdf_photos_page_publique.py` |
+| ACHT1972 | CONSTRUIT | `e1c8c8feab` | `tests_argent_chantier.py`, `ReceptionChantier.test.jsx` |
+| ACHT1973 | CONSTRUIT | `699701156d` | `tests_fiche_lot4.py` |
+| ACHT1974 | CONSTRUIT | `c61e2029ed` | `tests_acht_replanifier.py`, `tests_fiche_lot4.py`, `tests_materiel_chantiers.py` |
+| ACHT1975 | ATTEND REDA | | D-CHL5-62 |
+| ACHT1976 | CONSTRUIT | `d0cdf931bc` | `test_seed_demo.py`, `test_anonymise.py` |
+| ACHT1977 | CONSTRUIT | `1943df97d9` | `ClientChantier.test.jsx` |
+| ACHT1978 | CONSTRUIT | `c8c89a6951` | `tests_lien_whatsapp.py`, `tests_rejeu_lot4b.py`, `tests_wir264_liens_page.py` |
+| ACHT1979 | CONSTRUIT | `db86be8d3b` | `tests_droits_par_profil.py`, `tests_lien_whatsapp.py`, `tests_rejeu_lot4b.py` |
+| ACHT1980 | CONSTRUIT | `76f4d2e955` | `tests_fiche_lot4.py` |
+| ACHT1981 | CONSTRUIT | `e4733bf0c4` | `tests_nouvelles_client.py`, `tests_suivi_client.py` |
+| ACHT1982 | CONSTRUIT | `abdf723165`, `861d6d6ee6`, `ac4d16636b` | `tests_acht_machine_etats.py`, `tests_fil_chantier.py`, `tests_garde_absence.py` |
+| ACHT1983 | CONSTRUIT | `9f2d197fed`, `1735d9ba92` | `tests_carte_chantier.py`, `test_prix_fournisseur.py` |
+| ACHT1999 | OUVERT | | Acceptation en direct, jouée par l’orchestrateur |
+| ACTR2 | CONSTRUIT | `e177365ae4` | `test_contrats_dossier.py`, `test_contrats_vente.py` |
+| ACTR3 | CONSTRUIT | `af03b099cf` | `test_contrats_vente.py` |
+| ACTR4 | CONSTRUIT | `fab1562622` | `test_contrats_vente.py` |
+| ACTR5 | CONSTRUIT | `b6e22f0fb5` | `test_contrats_vente.py` |
+| ACTR6 | CONSTRUIT | `e0689a29a3` | `test_contrats_vente.py` |
+| ACTR7 | CONSTRUIT | `b1bcf97da8` | `test_contrats_vente.py` |
+| ACTR8 | CONSTRUIT | `a3b0766cf9` | `test_contrats_vente.py` |
+| ACTR9 | CONSTRUIT | `ecf9c83ba1` | `test_contrats_vente.py` |
+| ACTR10 | CONSTRUIT | `66dbcdf4e0` | `test_contrats_vente.py` |
+| ACTR11 | CONSTRUIT | `bea2a734ac`, `1b5ebea3bc` | `test_contrats_dossier.py`, `test_contrats_rendu.py`, `test_contrats_vente.py` |
+| ACTR12 | CONSTRUIT | `a0a71ff7e9` | `test_contrats_vente.py` |
+| ACTR13 | CONSTRUIT | `2a2586693b`, `12acc0d42a` | `test_contrats_vente.py` |
+| ACTR14 | CONSTRUIT | `ab94867384` | `test_contrats_vente.py` |
+| ACTR30 | CONSTRUIT | `f7834f7df2` | `SignatureActe.test.jsx` |
+| ACTR31 | CONSTRUIT | `b0c0fa587b` | `test_contrats_signature.py` |
+| ACTR32 | CONSTRUIT | `97042ddc82` | `test_contrats_client_oppose.py` |
+| ACTR33 | CONSTRUIT | `f8f76e9a40` | `test_contrats_api.py`, `test_contrats_signature.py` |
+| ACTR34 | CONSTRUIT | `1272a12179` | `test_contrats_api.py`, `test_contrats_api_suite.py`, `test_contrats_rendu.py` |
+| ACTR35 | CONSTRUIT | `9007c7f879` | `test_contrats_signature.py` |
+| ACTR36 | CONSTRUIT | `9007c7f879` | `test_contrats_signature.py` |
+| ACTR37 | CONSTRUIT | `40eef53151` | `test_contrats_api.py`, `test_contrats_signature.py` |
+| ACTR38 | CONSTRUIT | `9007c7f879` | `test_contrats_signature.py` |
+| ACTR39 | CONSTRUIT | `de4421faca` | `test_contrats_api_suite.py`, `test_contrats_signature.py` |
+| ACTR40 | CONSTRUIT | `f809d7c9a4` | `test_contrats_api.py`, `test_contrats_signature.py` |
+| ACTR41 | CONSTRUIT | `1083a99a13` | `test_contrats_signature.py` |
+| ACTR42 | CONSTRUIT | `b1dd9c6526` | `test_contrats_signature.py` |
+| ACTR43 | CONSTRUIT | `d7475964ad` | `test_contrats_signature.py` |
+| ACTR44 | CONSTRUIT | `82d7c280b4` | `test_contrats_signature.py`, `test_contrats_vente.py` |
+| ACTR45 | CONSTRUIT | `ba9fa3a104` | `SignatureActe.test.jsx` |
+| ACTR46 | CONSTRUIT | `0d526ba311`, `b0c0fa587b` | `test_contrats_signature.py` |
+| ACTR47 | CONSTRUIT | `0d526ba311`, `b0c0fa587b` | `test_contrats_signature.py` |
+| ACTR48 | CONSTRUIT | `efe092301f` | `SignatureActe.test.jsx` |
+| ACTR49 | CONSTRUIT | `6b68d3c656` | `SignatureActe.test.jsx` |
+| ACTR60 | CONSTRUIT | `a13827245e` | `test_contrats_rendu.py`, `test_contrats_vente.py` |
+| ACTR61 | CONSTRUIT | `b85de80a3a` | `test_contrats_vente.py` |
+| ACTR62 | CONSTRUIT | `9086d8fc3c` | `test_contrats_signature.py`, `test_contrats_vente.py` |
+| ACTR63 | CONSTRUIT | `99cb115cab` | `test_contrats_vente.py` |
+| ACTR64 | CONSTRUIT | `90fb27ffba` | `test_contrats_vente.py` |
+| ACTR65 | CONSTRUIT | `e952a60947`, `7d340377c0` | `test_contrats_rendu.py`, `test_contrats_dossier.py`, `tests_argent_chantier.py` |
+| ACTR66 | CONSTRUIT | `ca661a8e1f` | `test_contrats_rendu.py` |
+| ACTR67 | CONSTRUIT | `4ae1913d32` | `test_contrats_signature.py` |
+| ACTR70 | CONSTRUIT | `2774935c8c` | `SignatureActe.test.jsx` |
+| ACTR71 | CONSTRUIT | `0d526ba311`, `b0c0fa587b` | `test_contrats_signature.py` |
+| ACTR72 | CONSTRUIT | `01d834b589` | `ContratsChantier.test.jsx` |
+| ACTR73 | CONSTRUIT | `8f17806f00` | `ContratsChantier.test.jsx` |
+| ACTR74 | CONSTRUIT | `dea8bf5485` | `ContratsChantier.test.jsx` |
+| ACTR75 | CONSTRUIT | `0ffaa58b29` | `SignatureActe.test.jsx` |
+| ACTR76 | CONSTRUIT | `d945eff4e2` | `ActeEditeur.test.jsx` |
+| ACTR77 | CONSTRUIT | `58b9026537` | `ContratsChantier.test.jsx` |
+| ACTR90 | CONSTRUIT | `b0c0fa587b` | `test_contrats_signature.py` |
+| APOD10 | ATTEND REDA | | APOD1 : droit dédié du Directeur (migration) ; délégation faite `829f94b46d`, `31ee9edd52` |
+| APOD11 | CONSTRUIT | `46b8da99f1` | `InstallationDetail.acht57.test.jsx` |
+| APOD12 | CONSTRUIT | `f27a01bcf0` | `InstallationDetail.cht22.test.jsx`, `ActeEditeur.test.jsx`, `ContratsChantier.test.jsx` |
+| APOD13 | CONSTRUIT | `3c2bcf25af` | `tests_aud304_suppression_chantier.py` |
+| APOD14 | CONSTRUIT | `ba3761e210` | `tests_aud326_cloture_gelee.py` |
+| APOD15 | CONSTRUIT | `6d2edd75bd` | `tests_aud304_suppression_chantier.py` |
+| APOD16 | CONSTRUIT | `0b412259a8` | `tests_aud326_cloture_gelee.py` |
+| APOD17 | CONSTRUIT | `60486e976e` | `InstallationDetail.acht57.test.jsx`, `ContratsChantier.test.jsx` |
+| APOD20 | ATTEND REDA | | APOD1, même raison |
+| APOD21 | CONSTRUIT | `317e930257` | `test_adoc_documents_signes_figes.py` |
+| APOD22 | CONSTRUIT | `a752518e91` | `test_contrats_api.py` |
+| APOD23 | CONSTRUIT | `ce7be78d03`, `dce783fb05` | `test_zged6_routage_documentaire.py`, `test_facture_adoc_document_produit.py` |
+| APOD77 | CONSTRUIT | `c06166e73c` | `propositionPayload.test.ts`, `test_adev2_contrat_proposal_accept.py`, `test_split_devis_public.py` |
+| APOD81 | CONSTRUIT | `4525da6f04` | `test_facture_adoc_document_produit.py` |
+
+## Points ouverts repris le 25/12 (deuxième série)
+
+| Point | État | Preuve |
+|---|---|---|
+| PV de livraison : jalon tardif et part du financeur séparés du reste dû à la réception | CONSTRUIT `db3554f3bb` | Sans base, fr et ar : rouge avant, vert après |
+| Quitus relu quand une saisie de paiement est annulée ou qu'une note de débit part | CONSTRUIT `6a6ad29e2d` | Annulation jouée sans base ; note de débit : test avec base, non joué |
+| ACTR63 : l'avertissement d'étape est dit aussi au Technicien, sans montant | CONSTRUIT `e13d623f25` | Sans base |
+| Modifier un acte par passe-outre laisse une ligne à son historique | CONSTRUIT `77c35817fc` | Sans base |
+| Garantie vidée : plus de date de fin ; quitus sans vente : ni prix ni « payé intégralement » | CONSTRUIT `1303a2c8dc` | Sans base, fr et ar |
+| Réserve modifiée depuis l'intervention : même refus que la fiche quand le PV est signé | CONSTRUIT `0963eac4e3` | Règle jouée sans base ; route : non jouée |
+| Validation de la consommation : n'annonce que ce qui sort vraiment du stock | CONSTRUIT `26e067e4cb` | Sans base et écran ; mouvements de stock : non joués |
+| Synchronisation hors ligne : refus nommé | CONSTRUIT `52708abfe0` | Sans base |
+| « Sans nouvelle » : une visite annulée ne compte plus | CONSTRUIT `6a563a1c85` | Sans base |
+| `date_pose_prevue` suit la pose reportée, si elle en était le jour. La fin prévue (D-CHL5-52) n'est pas changée | CONSTRUIT `4a8d0c11d9` | Règle jouée sans base ; signal : non joué, à surveiller en CI |
+| Écran d'un acte signé : dit que ses PDF signés quittent le portail | CONSTRUIT `d664a7d4af` | Vitest |
+| Son réservé au bureau : absent de la liste, du compteur, de la fiche, de la suppression | CONSTRUIT `2ad5207ca8` | Sans base ; routes : non jouées |
+| Fiche de remise : jour du Maroc, lignes libres sans montant | CONSTRUIT `3df29e72ed`, `71e3befc4c` | Sans base |
+| Heures du Maroc (`MaterielChantiers`, `InstallationsPage`), demande de matériel après rechargement, unité, refus d'un déplacement, RF-7 | DÉJÀ JUSTE | Code lu, tests d'écran verts |
+| Facture d'une intervention sur des consommations non validées | ATTEND REDA | Refuser, facturer la main-d'œuvre seule, ou garder. `tests_zfsm4` le permet exprès |
+| « Onduleur 12K » sur une ligne libre sans marque : lu comme un prix, « 12K » est retiré (BL, PV, remise) | ATTEND REDA | Modèle ou prix ? `core/montants_ecrits.py` |
+| Comptage des visites « faites » du tableau : compte aussi les annulées qui ont une date | ATTEND REDA | `visites/selectors_tableau.py` |
+
+Troisième série en cours : réserves et mémos, réaffectation d'un paiement, vignettes de photos, pose d'un seul jour en une transaction.
+
+## Les deux rouges de la CI 51740138644 (tête `443d980ed8`)
+
+| Rouge | Cause | Suite |
+|---|---|---|
+| `tests_materiel_chantiers` (2) | `_cinq_lignes` vivait dans une autre classe | Corrigé `2a0b027b93` : l'aide est dans `MaterielChantiersTests`, l'autre classe la reprend. Test avec base : non joué ici |
+| `taches-journee.spec.js:111` | **Pas du lot.** Même test, même ligne 131, même attente « 3 sur 12 · essentiel 0/2 » introuvable dans les runs 50439819343 (19/12, `dev-l5-chantiers-lot1`) et 50974730637 (22/12, `dev-lot73`), sans le lot 4. Le lot ne touche ni l'écran Tâches ni la spec ; `seed_taches_demo` ne change que le nom du compte `demo_taches`, et la spec joue `demo_admin` | Non corrigé. Instable déjà avant ce lot ; dans ce run les 78 autres tests du morceau passent. Cause exacte non établie : la trace du navigateur n'est pas téléchargeable d'ici |
+
+`stage-names` : toujours la seule garde de placement des tests (AMET84).
