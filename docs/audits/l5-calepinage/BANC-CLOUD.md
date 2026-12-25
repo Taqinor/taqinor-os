@@ -4069,3 +4069,52 @@ Points que le banc fait casser avant tout verdict :
    les factures ensuite, ne reçoit pas cette ville dans les études (comme `main`).
 
 Signature : les commits portent les deux lignes demandées (« Claude Fable 5.2 ») ; la lane tourne sur Sonnet et le dit.
+
+## Contre-vérification Opus : `lot69/cloud-restes-90-corrige` @ `2099c60a36` (delta `10eb98aadf..2099c60a36`)
+
+**Verdict : NE PEUT PAS ÊTRE REPRISE EN L'ÉTAT.** Le dernier commit (`12b9413528`, « point 4 ») crée un devis faux, pire
+que `main`. Les corrections n° 1 et n° 3 tiennent ; le n° 2 aussi, sauf deux cas. Une lane corrige puis porte sur `main` :
+`lot69/cloud-restes-90-sur-main`. Mesures : écran réel monté en jsdom, moteur SIMULÉ, prix TTC de l'écran ; « main » =
+f0d34ca399.
+
+**Ce qui change dans un devis créé**
+
+| Parcours | `10eb98aadf` | tête `2099c60a36` | `main` |
+|---|---|---|---|
+| Produit échangé puis lead B | 69 200 à 80 500 (3 + 6 ou 3 + 9 panneaux) | **3 panneaux / 61 300** | – |
+| Facture réelle, kWh ou 12 mois effacés | 10 / 73 500 | **3 / 61 300** | – |
+| 12 mois tapés puis « Estimer 12 mois » | 6 / 66 500 | **10 / 73 500 pour une cible de 6** | 6 / 66 500 |
+| Facture d'hiver tapée puis effacée | 10 / 73 500 | 10 / 73 500 (devrait être 3 / 61 300) | 10 / 73 500 |
+| Édition d'un devis de 8, un mois vidé | 8 / 50 800 | champ 6, Auto 47 300 | 8 / 50 800 |
+
+**Constats**
+
+1. **CORRECTION, régression** (`12b9413528`) : `DevisGenerator.jsx:1425` `handleEstimerMois` : la réouverture est retirée
+   aussi en CRÉATION ; le moteur conseille 6, le champ reste 10, le devis part à 10. Rouvrir hors édition suffirait.
+2. **Ce que le vendeur perd sans message** (`useGabaritMarche.js:60-65`) : au passage du lead A au lead B, ses lignes
+   ajoutées à la main dans un rôle composé (Smart Meter, clé Wifi, 2e onduleur, batterie) et celles d'un modèle qu'il a
+   choisi. La branche efface plus qu'il ne faut : avec le seul marqueur `echange`, les 5 échanges donnent aussi 61 300 et
+   les ajouts restent. Donné à la lane en version étroite ; le cas « panneau ajouté à la main » reste à trancher.
+3. **Hérité, même défaut que le n° 2** (`DevisGenerator.jsx:1370`, `syncBillEstimator` sort si hiver ≤ 0) : facture
+   d'hiver effacée → devis de 10 au lieu de 3. Donné à la lane.
+4. **Nouveau** : en édition d'un devis de 8 sans facture, vider un mois fait passer le champ à 6. Donné à la lane.
+5. Optionnel : « 0 » tapé en facture réelle : champ 10 pour un conseil de 3 (comme `10eb98aadf`).
+
+**Ce qui tient**
+
+- N° 1 : 10 cas (panneau, onduleur, les deux, batterie, panneau + quantité × 2 leads) : « Créer » refusé, puis après Auto
+  3 panneaux / 61 300, une seule ligne de panneaux.
+- N° 3 : sans lead, 0 appel jusqu'à 11 mois ; au 12e, 1 appel. Avec lead et lignes déjà composées, « en cours… » reste
+  encore 3,5 s sans appel en vol puis disparaît (identique à `10eb98aadf`).
+- Règle d'or 6/6 ; 10 sondes identiques à `10eb98aadf` ; frappe 1 / 1 / 0 appel, Auto 3.
+- Motifs d'origine du refus de `restes-90` : tous levés.
+- Brouillon restauré puis lead B (main | `10eb98aadf` | tête) : 6 + 6 panneaux 74 400 | 3 + 6, 69 200 | 3, 61 300. Repris
+  AVANT l'arrivée du stock : les 9 panneaux de A sont créés pour B, 67 900 sur les trois : hérité, jamais pire que `main`.
+- Tests : 6 neufs verts (6 rouges sur `10eb98aadf`) ; 0 `expect(` retiré ; générateur 363 verts ; `noValidate`/`step` 457 ;
+  `node --test` 4 750 verts, 0 échec ; `DevisGenerator.jsx` 2 265 lignes. Signatures 5/5 « Claude Fable 5.2 ».
+- Mutations : annuler chacun des 4 correctifs → rouge. Deux mutants SURVIVENT : retrait du test de rôle, retrait de la
+  garde « tapé » de `CONSO_EFFACEE` (trou de test, donné à la lane).
+- Fusion à blanc dans `main` : 1 fichier en conflit, `useCompositionEcran.js` (~l. 209-217), conflit de sens.
+
+**Non vérifié** : vrai moteur et navigateur réel ; « 0 » en facture réelle sur `main` ; perte des lignes ajoutées sur
+`main` ; eslint complet. Sorties : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv36-out/` (banc seulement).
