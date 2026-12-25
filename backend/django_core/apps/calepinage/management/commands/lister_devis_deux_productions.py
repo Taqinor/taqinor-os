@@ -41,7 +41,10 @@ du devis lit le kWc INSTALLÉ (``geometrie.lire_layout`` : pans + surfaces au so
 * ``ecart_prix_ttc`` reste VIDE, motif dit : aucune fonction existante ne chiffre ce devis corrigé
   sans écrire (``ventes.services.apercu_de_resynchronisation`` joue la synchro en base puis l'annule,
   et ne recalcule les câbles que si le nombre de panneaux change) ;
-* listé quand le document porte des surfaces de pose hors toit et que les deux kWc diffèrent.
+* listé quand les deux kWc diffèrent, sous l'un de deux motifs : surfaces de pose hors toit portant des
+  modules ou pan « existant » (``MOTIF_C``) ; sinon, toit seul dont la racine ``result.kwc`` ne vaut pas
+  nombre × puissance de la fiche des modules posés (``MOTIF_C_RACINE`` : document à rafraîchir, aucune
+  surface ni aucun pan en cause).
 
 Rien n'est écrit : toute requête d'écriture est REFUSÉE pendant la lecture et le devis concerné est
 listé avec ce motif ; aucune tâche n'est lancée, aucun rendu n'est rangé. Aucun nom de client dans
@@ -70,6 +73,8 @@ from django.core.management.base import BaseCommand
 from django.db import connection
 from django.utils.timezone import localtime
 
+from core.calepinage.pans_poses import lire_pans
+
 logger = logging.getLogger(__name__)
 
 COLONNES = ('devis', 'reference', 'statut', 'date_envoi', 'cas', 'option', 'valeur_actuelle_kwh',
@@ -83,6 +88,9 @@ MOTIF_C = ("câbles DC et de terre dimensionnés à la resynchronisation sur le 
            "au sol non comptées, ou modules des pans existants comptés) ; l'onduleur proposé et le complément "
            "de kit lisent aussi ce kWc ; un devis créé depuis le calepinage et jamais resynchronisé a déjà "
            "les bonnes lignes")
+MOTIF_C_RACINE = ("puissance écrite à la racine du document différente de la puissance des modules posés "
+                  "(nombre × puissance de la fiche), sans surface au sol ni pan existant : document à "
+                  "rafraîchir ; une resynchronisation antérieure a pu dimensionner les câbles sur la racine")
 MOTIF_C_SANS_PRIX = ("écart de prix TTC non calculé : aucune fonction ne chiffre le devis corrigé sans "
                      "écrire en base")
 MOTIF_C_KWC_INCONNU = "kWc installé inconnu : une surface au sol pavée n'a pas de puissance module"
@@ -200,11 +208,17 @@ def _kwc(valeur):
     return round(float(valeur), 3) + 0.0 if isinstance(valeur, (Real, str)) and str(valeur).strip() else None
 
 
+def _surfaces_ou_pans_existants(layout):
+    """Le document porte-t-il une surface de pose avec des modules, ou un pan « existant » ? Pure."""
+    return any(p.get('existant') or (p['kind'] != 'toit' and p['modules'] > 0) for p in lire_pans(layout))
+
+
 def ligne_c(entete, layout):
-    """(C) La ligne du devis dont le kWc que lisait la resynchronisation (``result`` racine, sinon le
-    toit : surfaces au sol oubliées, ou modules des pans « existant » comptés) diffère du kWc des
-    panneaux VENDUS qu'elle lit aujourd'hui (lot 69, critique point 7) ; ``None`` sinon (un toit seul
-    sans pan existant : la même lecture). Pure : aucune requête."""
+    """(C) La ligne du devis dont le kWc que lisait la resynchronisation (``result`` racine, sinon le kWc
+    des pans) diffère du kWc des panneaux VENDUS qu'elle lit aujourd'hui (lot 69, critique point 7) ;
+    ``None`` sinon. Le motif dit la cause : surfaces au sol ou pans « existant » ; sinon (toit seul dont les
+    pans ont une fiche module) la racine du document porte un autre chiffre que les modules posés.
+    Pure : aucune requête."""
     from apps.calepinage.selectors_devis import kwc_de_la_resynchro
 
     if not isinstance(layout, dict):
@@ -213,7 +227,8 @@ def ligne_c(entete, layout):
     actuel, juste = _kwc(lu['avant']) or None, _kwc(lu['vendu']) or None
     if actuel == juste:
         return None
-    motif = '; '.join(m for m in (MOTIF_C, MOTIF_C_SANS_PRIX, '' if juste else MOTIF_C_KWC_INCONNU) if m)
+    cause = MOTIF_C if _surfaces_ou_pans_existants(layout) else MOTIF_C_RACINE
+    motif = '; '.join(m for m in (cause, MOTIF_C_SANS_PRIX, '' if juste else MOTIF_C_KWC_INCONNU) if m)
     return dict(entete, cas='C', valeur_actuelle_kwh='', valeur_future_kwh='', ecart_kwh='', ecart_pct='',
                 effet_economies='', kwc_actuel=_cellule(actuel), kwc_juste=_cellule(juste), ecart_prix_ttc='',
                 motif=motif)
@@ -284,8 +299,8 @@ def _lignes_du_devis(devis_id, calepinage):
 
 class Command(BaseCommand):
     help = ('Lot 69 — liste en CSV (lecture seule) les devis dont la production changerait avec les '
-            'décisions A et B du 21/12/2026, et (C) les devis resynchronisés dont les câbles ont été '
-            'dimensionnés sur le kWc du toit seul.')
+            'décisions A et B du 21/12/2026, et (C) ceux dont le kWc que lisait la resynchronisation (câbles) '
+            'diffère du kWc des panneaux vendus.')
 
     def add_arguments(self, parser):
         parser.add_argument('--company-id', type=int, required=True, help='Identifiant de la société.')

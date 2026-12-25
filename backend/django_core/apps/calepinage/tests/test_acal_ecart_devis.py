@@ -1048,13 +1048,14 @@ class ListeDesDevisCasCTest(SimpleTestCase):
 
     def test_toit_et_sol_liste_les_deux_kwc_sans_prix_invente(self):
         from apps.calepinage.management.commands.lister_devis_deux_productions import (
-            COLONNES, MOTIF_C_SANS_PRIX, ligne_c,
+            COLONNES, MOTIF_C, MOTIF_C_SANS_PRIX, ligne_c,
         )
 
         ligne = ligne_c({'devis': 7, 'reference': 'DEV-7'}, copy.deepcopy(self.TOIT_ET_SOL))
         self.assertEqual((ligne['cas'], ligne['kwc_actuel'], ligne['kwc_juste'], ligne['ecart_prix_ttc']),
                          ('C', 6.6, 16.5, ''))
         self.assertIn(MOTIF_C_SANS_PRIX, ligne['motif'])
+        self.assertIn(MOTIF_C, ligne['motif'])
         self.assertTrue(set(ligne) <= set(COLONNES), set(ligne) - set(COLONNES))
 
     def test_acal2147_change_au_rendu_et_resume(self):
@@ -1123,7 +1124,7 @@ class ListeDesDevisCasCTest(SimpleTestCase):
     def test_pan_existant_compte_par_la_racine_est_liste(self):
         """Lot 69 (critique, point 7) — 6,6 kWc vendus + un pan « existant » de 5,5 kWc : la resynchronisation
         lisait 12,1 (``result`` racine), elle lit 6,6 ; le devis est listé, sans surface au sol."""
-        from apps.calepinage.management.commands.lister_devis_deux_productions import ligne_c
+        from apps.calepinage.management.commands.lister_devis_deux_productions import MOTIF_C, ligne_c
 
         existant = {'id': 'z2', 'label': 'Pan est', 'existant': True,
                     'geometry': {'count': 10, 'kwc': 5.5, 'azimuthDeg': 90, 'tiltDeg': 30}}
@@ -1132,6 +1133,29 @@ class ListeDesDevisCasCTest(SimpleTestCase):
                   'result': {'panels': 22, 'kwc': 12.1}}
         ligne = ligne_c({'devis': 7}, layout)
         self.assertEqual((ligne['cas'], ligne['kwc_actuel'], ligne['kwc_juste']), ('C', 12.1, 6.6))
+        self.assertIn(MOTIF_C, ligne['motif'])
+
+    def test_residu_de_la_racine_sans_surface_ni_pan_existant_a_son_motif(self):
+        """La racine ``result.kwc`` porte un autre chiffre que les modules posés (nombre × fiche) sur un toit seul :
+        le devis reste listé, sous SON motif, jamais sous « surfaces au sol non comptées »."""
+        from apps.calepinage.management.commands import lister_devis_deux_productions as commande
+
+        def pan(nom, nb, watt, module=None):
+            geo = {'count': nb, 'kwc': nb * watt / 1000.0, 'azimuthDeg': 180, 'tiltDeg': 15}
+            return {'id': nom, 'label': nom, 'geometry': dict(geo, moduleId=module) if module else geo}
+
+        poses = {  # nom : (zones, kWc racine écrit par l'atelier, kWc vendu calculé à la main)
+            'un pan sans moduleId': ([pan('z1', 8, 720)], 5.76, 5.72),
+            'deux pans dont un sans moduleId': ([pan('z1', 7, 715, 'a'), pan('z2', 5, 720)], 8.605, 8.58),
+        }
+        for nom, (zones, racine, vendu) in poses.items():
+            with self.subTest(pose=nom):
+                layout = {'modules': [{'id': 'a', 'produitId': 1, 'pmaxWc': 715}], 'panelWatt': 715, 'zones': zones,
+                          'result': {'panels': sum(z['geometry']['count'] for z in zones), 'kwc': racine}}
+                ligne = commande.ligne_c({'devis': 7}, layout)
+                self.assertEqual((ligne['cas'], ligne['kwc_actuel'], ligne['kwc_juste']), ('C', racine, vendu))
+                self.assertNotIn('surfaces au sol non comptées', ligne['motif'])
+                self.assertEqual(ligne['motif'], '; '.join((commande.MOTIF_C_RACINE, commande.MOTIF_C_SANS_PRIX)))
 
 
 class GardeProductionNulleTest(SimpleTestCase):
