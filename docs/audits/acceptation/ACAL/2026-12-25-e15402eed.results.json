@@ -1,0 +1,103 @@
+{
+ "sha": "e15402eed3e56b046d9bf339a076a01810c47ead",
+ "date": "2026-12-25",
+ "groupe": "ACAL",
+ "verdict": "PASS",
+ "couvre": [
+  "ACAL1641",
+  "ACAL2146",
+  "ACAL2167",
+  "ACAL1830"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "L85.INFO-BULLE-CHAINE",
+   "taches": [
+    "ACAL1641"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/2026-12-25-e15402eed.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L85.VERSION-2",
+   "taches": [
+    "ACAL2146"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/2026-12-25-e15402eed.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L85.PAN-AUTOMATIQUE",
+   "taches": [
+    "ACAL2167"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/2026-12-25-e15402eed.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L85.ATELIER-ELECTRIQUE",
+   "taches": [
+    "ACAL1830"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/2026-12-25-e15402eed.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  }
+ ]
+}

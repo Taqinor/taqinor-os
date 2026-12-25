@@ -79,11 +79,15 @@ def refus_du_couple(panneau, retenu, coince):
             'onduleur': nom_onduleur, 'cause': cause, 'sortie': sortie}
 
 
-def phrase_panneau_ecarte(refus, retenu=None):
+#: MODULE — de quoi vient le module montré : d'un devis lié, ou de la conception seule.
+SUJET_DEVIS, SUJET_CONCEPTION = 'Module du devis', 'Module de la conception'
+
+
+def phrase_panneau_ecarte(refus, retenu=None, sujet=SUJET_DEVIS):
     """LA phrase au vendeur : « Module du devis : R. Le panneau par défaut (D) n'est pas retenu : cause. Pour en
     sortir : sortie. » — ``retenu`` (le module que l'écran montre) prime sur celui de la composition."""
-    phrase = "Module du devis : %s. Le panneau par défaut (%s) n'est pas retenu : %s." % (
-        retenu or refus['retenu'], refus['defaut'], refus['cause'])
+    phrase = "%s : %s. Le panneau par défaut (%s) n'est pas retenu : %s." % (
+        sujet, retenu or refus['retenu'], refus['defaut'], refus['cause'])
     return phrase + (' Pour en sortir : %s.' % refus['sortie'] if refus.get('sortie') else '')
 
 
@@ -95,9 +99,10 @@ def _phase_du_lead(company, lead_id):
     return phase_et_isolement_du_lead(lead)[0]
 
 
-def motif_depart_hors_panneau_par_defaut(company, lead_id, watt_depart, nom_depart=None):
+def motif_depart_hors_panneau_par_defaut(company, lead_id, watt_depart, nom_depart=None, devis_lie=True):
     """La phrase « Module du devis : <nom_depart>. Le panneau par défaut (<nom>) n'est pas retenu : … », ou ``None``
-    (aucun panneau par défaut désigné, puissance du départ inconnue). Jamais une panne."""
+    (aucun panneau par défaut désigné, puissance du départ inconnue). Jamais une panne.
+    MODULE : sans devis lié (``devis_lie=False``), la phrase commence par « Module de la conception »."""
     from apps.ventes.domain.etape_composer import (
         contexte_sonde_neuf, refus_du_panneau_par_defaut, reglages_de_composition)
     from apps.ventes.domain.panneau_defaut import panneau_auto_composition
@@ -105,10 +110,11 @@ def motif_depart_hors_panneau_par_defaut(company, lead_id, watt_depart, nom_depa
     if company is None or not watt_depart:
         return None
     depart = nom_depart or '%s W' % _watt(watt_depart)
+    sujet = SUJET_DEVIS if devis_lie else SUJET_CONCEPTION
     reglages = reglages_de_composition(company)
     auto = panneau_auto_composition(company, reglages=reglages)
     if not auto.designe:
-        return 'Module du devis : %s. %s' % (depart, auto.motif) if auto.motif else None
+        return '%s : %s. %s' % (sujet, depart, auto.motif) if auto.motif else None
     try:
         refus = refus_du_panneau_par_defaut(contexte_sonde_neuf(
             panneau=auto, company=company, reglages=reglages, phase=_phase_du_lead(company, lead_id)))
@@ -116,6 +122,6 @@ def motif_depart_hors_panneau_par_defaut(company, lead_id, watt_depart, nom_depa
         logger.warning('D-ACAL-169 : raison du panneau par défaut illisible pour %r', company, exc_info=True)
         refus = None
     if isinstance(refus, dict):
-        return phrase_panneau_ecarte(refus, retenu=depart)
+        return phrase_panneau_ecarte(refus, retenu=depart, sujet=sujet)
     return phrase_panneau_ecarte({'defaut': auto.nom or '%s W' % _watt(auto.watt), 'retenu': depart,
-                                  'cause': RAISON_CONCEPTION})
+                                  'cause': RAISON_CONCEPTION}, sujet=sujet)

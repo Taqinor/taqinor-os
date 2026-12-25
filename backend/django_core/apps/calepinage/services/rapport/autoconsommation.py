@@ -89,7 +89,9 @@ def taux_du_rapport(resultat):
     )
 
     bloc = resultat.get('autoconsommation')
-    if not isinstance(bloc, dict) or bloc.get('motif_absence'):
+    # ACAL2024 — un bloc omis qui sert les taux de la conception à l'écran les perd aussi ici.
+    if not isinstance(bloc, dict) or (bloc.get('motif_absence')
+                                      and bloc.get('taux_source') != TAUX_DE_LA_CONCEPTION):
         return resultat
     definition = str(bloc.get('definition') or '')
     if 'conception du lead' not in definition \

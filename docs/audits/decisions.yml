@@ -8795,6 +8795,32 @@ decisions:
     date: "2026-12-24"
     source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; lecture de D-ACAL-279 retenue par la lane et jugée cohérente par le relecteur du 24/12 ; même commit : un champ 100 % micro-onduleurs n'est plus compté sans onduleur (ACAL162)"
     taches: [ACAL2019]
+  - id: D-ACAL-365
+    question: "Liste des calepinages (ACAL2173) : faut-il juger la péremption depuis l'onduleur rangé à la simulation, et recalculer une fois les simulations anciennes ?"
+    options:
+      - cle: juger_a_l_ouverture
+        texte: "Non : la liste compare les saisies, pertes, réglages, pose et version rangés ; un onduleur qui serait retenu autrement aujourd'hui laisse « simulation du JJ/MM » (non vérifiée), et l'ouverture du dossier juge, verdict que la liste répète ; une simulation d'une ancienne version du calcul est dite périmée, sans chiffre ; une simulation de la version du jour sans onduleur rangé reste non vérifiée et datée"
+      - cle: signe_certain
+        texte: "En plus, la liste dit « périmée » quand l'onduleur rangé, non désigné à la main, est archivé ou n'a plus de prix ; demande une lecture du catalogue par page et de changer les tests a5, a16 et « catalogue changé »"
+      - cle: recalculer_dans_la_liste
+        texte: "La liste recompose un devis à blanc pour chaque ligne à juger (mesuré sur le banc : 50 lignes, environ 5 s et 3 050 requêtes, pour un plafond de 12)"
+    reponse: juger_a_l_ouverture
+    date: "2026-12-24"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026), réversible ; ce n'est pas une décision de Reda ; précise D-ACAL-344 ; aucun code changé"
+    taches: [ACAL2173]
+  - id: D-ACAL-366
+    question: "Option batterie jugée non livrable par le moteur (le surplus solaire ne remplit pas la batterie) : que montrent la fiche du lead, l'atelier du calepinage et le devis généré ?"
+    options:
+      - cle: jamais_retenue_automatiquement
+        texte: "Une option non livrable n'est jamais retenue automatiquement : la fiche, l'atelier et le devis généré lisent le même verdict et la disent non livrable, avec la même raison ; si le vendeur a choisi la batterie lui-même, son choix est gardé et le verdict s'affiche à côté"
+      - cle: bloquer_le_choix
+        texte: "Le vendeur ne peut pas choisir une batterie non livrable"
+      - cle: option_brute
+        texte: "Comme avant : l'atelier affiche l'option brute de la conception, sans le verdict"
+    reponse: jamais_retenue_automatiquement
+    date: "2026-12-24"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7b), réversible ; ce n'est pas une décision de Reda ; précise D-ACAL-109 (deux options gardées, sans dire laquelle est retenue) ; aucun devis envoyé ou signé ne change de chiffre"
+    taches: []
   - id: D-ACAL-370
     question: "Onduleurs Deye : la fiche dit 5 ans dans son champ et « 10 ans » dans son texte, quelle est la garantie ?"
     options:

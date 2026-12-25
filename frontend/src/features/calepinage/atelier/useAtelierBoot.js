@@ -12,6 +12,7 @@ import { fallbackPerKwc } from '@rooflib/productionEngine'
 import { choisirPaletteAcces } from '@rooflib/shadingEngine'
 import { lireModulesDisponibles, moduleDeDepart } from '@roofpro/moduleSelect'
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422 — le plafond de la carte, source unique du cadrage
+import { phraseNonLivrable, verdictOptionAvec } from '../../ventes/etudeHorairePreviewPur'
 import { cibleAuModule } from './cibleAuModule'
 import { ecouterResultat } from './resultatPartage'
 import { cadrerDansZoneLibre } from './coque/cadrageZoneLibre' // ACAL1422 — LE cadrage du toit dans la zone libre (le même que la coque)
@@ -600,6 +601,8 @@ export function useAtelierBoot(ctx) {
           devisLie: ctx?.calepinage?.devis_lie != null,
           // ACAL994 — l'économie SERVIE (ou `null` : non servie ⇒ la carte dit « estimation »), relue ensuite par majChiffrage.
           chiffrage: ctx?.chiffrage ?? null,
+          // MAJEUR1 — la phrase « batterie non livrable » de la fiche du lead et de l'écran de devis, une seule fois écrite.
+          phraseNonLivrable: (chiffrage) => phraseNonLivrable(verdictOptionAvec(chiffrage)),
           jugerLaPose: productionHorsPose,
           // PV75 / ACAL37 — l'étude bancable du devis synchronisé (absente hors flux devis).
           ...(devisId ? { bankable } : {}),

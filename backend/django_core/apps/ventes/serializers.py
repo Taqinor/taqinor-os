@@ -682,6 +682,15 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
     def get_nb_options(self, obj):
         return self._display(obj)['nb_options']
 
+    option_recommandee = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_option_recommandee(self, obj):
+        """MAJEUR1i/1j — l'option que le DOCUMENT de ce devis à deux options recommande (celle du moteur de rendu, déjà
+        lue pour le total affiché) ; ``None`` à une seule option ou sans rendu."""
+        deux = self._display(obj)['nb_options'] == 2
+        return (getattr(obj, '_display_data_cache', None) or {}).get('recommended') if deux else None
+
     # Solde du devis : total TTC, montant facturé, payé, restant + avancement
     # de l'échéancier. Calculé par l'unique helper apps.ventes.utils.echeancier.
     solde = serializers.SerializerMethodField()

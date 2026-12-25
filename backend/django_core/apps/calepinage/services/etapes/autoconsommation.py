@@ -130,6 +130,12 @@ DEFINITION_TAUX_CONCEPTION = (
     '{panneaux} panneaux) : les mêmes que la fiche du lead et le devis, jamais recalculés ici. '
     'Les énergies et le tableau mensuel sont ceux de la pose simulée. ' + DEFINITION_TAUX)
 
+#: ACAL2024 — la définition quand la simulation n'a lu aucune consommation : aucune énergie à côté.
+DEFINITION_TAUX_CONCEPTION_SEULE = (
+    "Taux d'autoconsommation et couverture lus sur la conception du lead (version {version}, "
+    '{panneaux} panneaux) : les mêmes que la fiche du lead et le devis, jamais recalculés ici. '
+    'La simulation de cette pose a été faite sans consommation : ses énergies ne sont pas données.')
+
 #: D-ACAL-324 (fondateur, 23/12/2026) — la définition publiée quand la simulation à jour d'un dossier
 #: résidentiel SANS batterie donne les deux taux, sur l'écran comme sur la fiche du lead et le devis.
 DEFINITION_TAUX_SIMULATION = (
@@ -590,7 +596,7 @@ def _taux_des_energies(energie):
             round(autoconsomme / consommation, 4) if consommation > 0 else 0.0)
 
 
-def relire_les_taux_a_la_conception(bloc, conception, kwc_pose):
+def relire_les_taux_a_la_conception(bloc, conception, kwc_pose, sans_consommation=False):
     """R95 n° 2 — le bloc RANGÉ, servi selon la conception du lead d'AUJOURD'HUI.
 
     L'empreinte de simulation ne compte pas la conception du lead : recalculée après la
@@ -599,6 +605,9 @@ def relire_les_taux_a_la_conception(bloc, conception, kwc_pose):
     calcul (:func:`_taux_publies`), sur la conception courante (:func:`taux_de_la_conception`) :
     les énergies, le tableau mensuel et le plafond ne bougent pas. Un bloc rangé avant
     ``taux_source``, omis (``motif_absence``) ou dont les énergies manquent est servi tel quel.
+    ACAL2024 : sauf le bloc omis d'une simulation faite SANS consommation (``sans_consommation``),
+    hors réseau exclu : quand la conception décrit cette pose (même puissance, sans batterie), ses
+    deux taux sont servis ; les énergies restent absentes et le motif reste.
     ACAL2083 (voie (a)) : un bloc simulé sur la consommation d'une AUTRE version de la conception
     (:data:`CLE_CONSO_SIMULEE`) est relu de même — la part servie est celle de la conception du
     jour — et l'empreinte de simulation ne change pas. Le bloc n'est relu ici que NON périmé : avec une
@@ -608,7 +617,20 @@ def relire_les_taux_a_la_conception(bloc, conception, kwc_pose):
     D-ACAL-324 : sans batterie, la simulation servie à jour garde SES taux ; seul un résultat ancien,
     sans l'empreinte de la consommation lue, suit encore ACAL2083 quand la version a changé.
     Modifie et rend ``bloc`` (l'appelant sert une COPIE)."""
-    if not isinstance(bloc, dict) or 'taux_source' not in bloc or bloc.get('motif_absence'):
+    if not isinstance(bloc, dict):
+        return bloc
+    motif = bloc.get('motif_absence')
+    if motif:
+        # ACAL2024 — la puissance doit être connue des DEUX côtés ; la batterie de la pose n'a pas été
+        # dispatchée (aucune charge), une conception avec batterie ne la décrit donc pas.
+        if sans_consommation and conception and motif != MOTIF_HORS_RESEAU and kwc_pose is not None \
+                and _nombre(conception.get('kwc')) is not None \
+                and not _ecart_conception_pose(conception, kwc_pose, False):
+            bloc.update(taux_autoconsommation=conception['taux_autoconsommation'],
+                        taux_couverture=conception['taux_couverture'], taux_source=TAUX_DE_LA_CONCEPTION,
+                        definition=DEFINITION_TAUX_CONCEPTION_SEULE.format(**conception))
+        return bloc
+    if 'taux_source' not in bloc:
         return bloc
     simulee = bloc.get(CLE_CONSO_SIMULEE) if isinstance(bloc.get(CLE_CONSO_SIMULEE), dict) else None
     note, conso_du_jour = '', True

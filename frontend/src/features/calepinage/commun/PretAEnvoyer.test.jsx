@@ -753,7 +753,7 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
   })
 
   it('Lot 69 — « Désigné, conception en recalcul » : ligne `info` visible, ni verte ni à régler, hors du compte des points', async () => {
-    const recalcul = { ...ligne(modeleInfo, 'materiel_designe'), valeur_texte: 'Désigné, conception en recalcul' }
+    const recalcul = { ...ligne(modeleInfo, 'materiel_designe'), valeur_texte: 'Désigné, conception en recalcul (provisoire)' }
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
       ...quinze().filter((c) => c.code !== 'materiel_designe'), recalcul]))
     monter({ calepinageId: 311, groupes: true })
@@ -763,7 +763,7 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     const li = groupe.querySelector('[data-testid="cal-pret-ligne-materiel_designe"]')
     expect(li).not.toBeNull()
     expect(li).toHaveAttribute('data-etat', 'info')
-    expect(li.textContent).toContain('Désigné, conception en recalcul')
+    expect(li.textContent).toContain('Désigné, conception en recalcul (provisoire)')
     expect(groupe.querySelector('[data-testid="cal-pret-regler-materiel_designe"]')).toBeNull()
   })
 

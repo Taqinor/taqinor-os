@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execSync } from 'node:child_process'
-import { uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, poserToitParApi } from './helpers'
+import { uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, poserToitParApi, repondreEnModifiant } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const BASE = join(here, 'calepinage-mesures-ecran.baseline.json')
@@ -76,10 +76,9 @@ function direBaisses(mesure, base) {
 // le runner n'a pas de clé MapTiler, la base est donc `carte_disponible: false`.
 async function carteRefusee(context) {
   await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
-    const reelle = await route.fetch()
-    const corps = await reelle.json()
-    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal385', mapboxToken: null }
-    await route.fulfill({ response: reelle, json: corps })
+    await repondreEnModifiant(route, (corps) => {
+      corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal385', mapboxToken: null }
+    })
   })
   await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
     status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',

@@ -391,7 +391,7 @@
       "famille": "controle",
       "phrase": "Signale les suppositions faites sur la consommation du client quand elle n'est pas entièrement connue.",
       "valeurs": {},
-      "geste": "Si des suppositions restent : affinez la consommation dans « Affiner ma consommation », à l'étape Panneaux.",
+      "geste": "Si des suppositions restent : affinez la consommation dans « Affiner ma consommation » à l'étape Panneaux, en mode Expert.",
       "lexique": null,
       "ecrans": []
     },

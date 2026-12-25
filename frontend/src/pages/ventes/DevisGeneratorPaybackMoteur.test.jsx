@@ -19,7 +19,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { exempleContrat, documentContrat } from '../../test/fixtures/contractSamples'
 
 vi.mock('../../api/crmApi', async () => (await import('../../test/mocksApiDevis.js')).crmApiMock({
-    getLead: vi.fn(() => Promise.reject(new Error('sans lead'))),
+    getLead: vi.fn(() => Promise.reject(new Error('sans lead'))), getClients: vi.fn(), getLeads: vi.fn(),
 }))
 vi.mock('../../api/stockApi', async () => (await import('../../test/mocksApiDevis.js')).stockApiMock())
 vi.mock('../../api/parametresApi', async () => (await import('../../test/mocksApiDevis.js')).parametresApiMock())
@@ -34,11 +34,12 @@ vi.mock('../../api/ventesApi', async () => (await import('../../test/mocksApiDev
 // AGEN13 — le calcul local (`calc/roi.js`) n'existe plus : sa disparition est
 // épinglée par `features/ventes/solar.test.mjs` (cas AGEN13).
 
+import crmApi from '../../api/crmApi'
 import ventesApi from '../../api/ventesApi'
 import stockApi from '../../api/stockApi'
 import DevisGenerator from './DevisGenerator'
 import {
-  ONDULEUR, PANNEAU, declarerBeforeEachDevis, ligneProduit, lignesResidentielles, makeDevisStore,
+  ONDULEUR, PANNEAU, declarerBeforeEachDevis, ligneProduit, lignesResidentielles, makeDevisStore, renderGeneratorPage,
 } from './devisGenerator.testHelpers.jsx'
 import { reunirOptions } from './generator/hooks/useConceptionEcran'
 import { FENETRE_REFERENCE_MS } from '../../features/ventes/quote/ecranDefauts.js'
@@ -356,6 +357,210 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     expect(bandeau()).not.toContain('chiffres de la pose simulée du calepinage')
   }, 20000)
 
+  // MAJEUR1 — le verdict SERVI par le moteur est AFFICHÉ par l'écran de devis (la phrase de la fiche du lead) : devis
+  // neuf ouvert depuis un lead, sans calepinage nommé par l'écran ; le bandeau dit la pose tant que le serveur la lit.
+  const REFUS_BATTERIE = { option: 'sans', avec: { livrable: false, stockage_refuse: null, verdicts_bloquants_avec: [
+    { regle: 'stockage_non_rempli', detail: 'batterie chargée qu’à 28,6 % un jour moyen', conforme: false }] } }
+  const PHRASE_NON_LIVRABLE = 'Option batterie non livrable pour cette taille : '
+  const verdictAffiche = (container) => container
+    .querySelector('[data-testid="etude-horaire-batterie-invendable"]')?.textContent ?? ''
+  const uneOption = (opt, extra) => ({ ...APERCU, option_retenue: opt, valeurs: { [opt]: APERCU.valeurs.sans }, ...extra })
+
+  it('MAJEUR1 — devis neuf depuis un lead : le verdict servi est affiché, le bandeau suit la pose lue', async () => {
+    const lead = { id: RANGEE.lead, nom: 'Test', type_installation: 'residentiel', facture_hiver: '1500',
+      ete_differente: false, ville: 'Casablanca', raccordement: 'monophase', batterie_souhaitee: 'oui' }
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    let surPose = true
+    ventesApi.apercuConception.mockImplementation(() => Promise.resolve({ data: { ...APERCU, option_retenue: 'avec',
+      valeurs: { sans: APERCU.valeurs.sans, avec: APERCU.valeurs.sans }, livrabilite: REFUS_BATTERIE, sur_la_pose: surPose } }))
+    const { container } = renderGeneratorPage(DevisGenerator, { crmApi, stockApi, leads: [lead],
+      produits: [PANNEAU, ONDULEUR, HYBRIDE, BATTERIE], route: `/ventes/devis/nouveau?lead=${RANGEE.lead}` })
+    const bandeau = () => container.querySelector('[data-testid="bandeau-modele-conception"]')?.textContent ?? ''
+    await waitFor(() => expect(bandeau()).toContain('pose simulée du calepinage de ce lead'), { timeout: 8000 })
+    expect(ventesApi.apercuConception.mock.calls.every(([c]) => c.lead === RANGEE.lead && c.calepinage === null)).toBe(true)
+    await waitFor(() => expect(verdictAffiche(container)).toContain(PHRASE_NON_LIVRABLE), { timeout: 5000 })
+    surPose = false  // le vendeur change son matériel : le serveur ne lit plus la pose
+    const lignePanneau = [...container.querySelectorAll('tr')].find((tr) => tr.querySelector('td[data-label="Qté"] input')
+      && [...tr.querySelectorAll('input')].some((i) => /panneau/i.test(i.value)))
+    await act(async () => { fireEvent.change(lignePanneau.querySelector('td[data-label="Qté"] input'), { target: { value: '7' } }) })
+    await waitFor(() => expect(bandeau()).toContain('chiffres calculés sur les valeurs de l’écran'), { timeout: 5000 })
+    expect(bandeau()).not.toContain('pose simulée')
+  }, 20000)
+
+  it('MAJEUR1d — « Les deux », conseil automatique : jamais la batterie non livrable ; livrable, elle reste conseillée', async () => {
+    const lead = { id: RANGEE.lead, nom: 'Test', type_installation: 'residentiel', facture_hiver: '1500',
+      ete_differente: false, ville: 'Casablanca', raccordement: 'monophase' }
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    const badge = (c) => [c.querySelector('[data-testid="gen-rail-total"]'), c.querySelector('[data-testid="gen-rail-total-avec"]'),
+      c.querySelector('[data-testid="gen-rail-total-sans"]')].map(Boolean)
+    for (const [livrable, attendu] of [[true, [true, false, true]], [false, [true, true, false]]]) {
+      ventesApi.apercuConception.mockImplementation(() => Promise.resolve({ data: { ...APERCU, option_retenue: 'avec',
+        valeurs: { sans: APERCU.valeurs.sans, avec: APERCU.valeurs.sans },
+        livrabilite: livrable ? { option: 'avec', avec: { livrable: true, verdicts_bloquants_avec: [], stockage_refuse: null } } : REFUS_BATTERIE } }))
+      const { container, unmount } = renderGeneratorPage(DevisGenerator, { crmApi, stockApi, leads: [lead],
+        produits: [PANNEAU, ONDULEUR, HYBRIDE, BATTERIE], route: `/ventes/devis/nouveau?lead=${RANGEE.lead}` })
+      await waitFor(() => expect(ventesApi.apercuConception).toHaveBeenCalled(), { timeout: 8000 })
+      if (!livrable) await waitFor(() => expect(verdictAffiche(container)).toContain(PHRASE_NON_LIVRABLE), { timeout: 8000 })
+      await waitFor(() => expect(badge(container)).toEqual(attendu), { timeout: 5000 })
+      unmount()
+    }
+  }, 30000)
+
+  // MAJEUR1e / MAJEUR1f — un devis « Les deux » à deux options rouvert, et ce que l'écran enregistre.
+  const LIVRABLE = { option: 'avec', avec: { livrable: true, verdicts_bloquants_avec: [], stockage_refuse: null } }
+  const badge = (c) => ['gen-rail-total', 'gen-rail-total-avec', 'gen-rail-total-sans']
+    .map((id) => Boolean(c.querySelector(`[data-testid="${id}"]`)))
+  const CONSEIL_AVEC = [true, false, true]
+  const CONSEIL_SANS = [true, true, false]
+  const deuxOptions = (etude, extra) => {
+    const devis = devisRouvert(RANGEE.lead)
+    const [panneau, onduleur] = devis.data.lignes
+    const avec = (id, produit, prix) => ({ ...ligneProduit({ id, produit, quantite: '1', prix_unitaire: prix,
+      taux_tva: '20.00', ordre: id - 1 }), variante: 'avec' })
+    Object.assign(devis.data, { etude_params: { scenario: 'Les deux', ...etude }, ...extra,
+      lignes: [{ ...panneau, quantite: '8' }, { ...onduleur, variante: 'sans' },
+        avec(4, HYBRIDE, '14000.00'), avec(5, BATTERIE, '16000.00')] })
+    return devis
+  }
+  const servir = (livrabilite) => {
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    ventesApi.apercuConception.mockResolvedValue({ data: { ...APERCU, option_retenue: 'avec',
+      valeurs: { sans: APERCU.valeurs.sans, avec: APERCU.valeurs.sans }, livrabilite } })
+  }
+  const LEAD_NEUF = { id: RANGEE.lead, nom: 'Test', type_installation: 'residentiel', facture_hiver: '1500',
+    ete_differente: false, ville: 'Casablanca', raccordement: 'monophase' }
+  const renderNeuf = () => renderGeneratorPage(DevisGenerator, { crmApi, stockApi, leads: [LEAD_NEUF],
+    produits: [PANNEAU, ONDULEUR, HYBRIDE, BATTERIE], route: `/ventes/devis/nouveau?lead=${RANGEE.lead}` })
+  const composer = async (container) => {
+    ventesApi.composerDevis = vi.fn(() => Promise.resolve({ data: exempleContrat('ventes', 'devis_composition', 'exemple') }))
+    ventesApi.createDevisAtomic.mockResolvedValue({ data: { id: 900, reference: 'DEV-202609-0900', statut: 'brouillon' } })
+    const nombre = [...container.querySelectorAll('label')].find((l) => /Nombre de panneaux/.test(l.textContent))
+    await act(async () => { fireEvent.change(document.getElementById(nombre.htmlFor), { target: { value: '8' } }) })
+    await waitFor(async () => {
+      await act(async () => { fireEvent.click(container.querySelector('[data-testid="btn-auto-remplir"]')) })
+      expect(ventesApi.composerDevis).toHaveBeenCalled()
+    }, { timeout: 5000 })
+  }
+  const choisir = async (container, valeur) => {
+    const menu = [...container.querySelectorAll('select')].find((x) => [...x.options].some((o) => o.value === 'Auto')
+      && [...x.options].some((o) => o.value === 'Aucune recommandation'))
+    await act(async () => { fireEvent.change(menu, { target: { value: valeur } }) })
+  }
+  // Les options recommandées parties avec les lignes (ou la création), puis par `etude-params` ; `absente` = clé omise.
+  const enregistrer = async (container, ecriture) => {
+    for (const nom of ['replaceLignesDevis', 'createDevisAtomic', 'patchEtudeParams']) ventesApi[nom].mockClear()
+    const bouton = [...container.querySelectorAll('button')]
+      .find((b) => /enregistrer|cr[ée]er le devis/i.test(b.textContent) && !/ordre/.test(b.textContent) && !b.disabled)
+    await act(async () => { fireEvent.click(bouton) })
+    await waitFor(() => expect(ventesApi[ecriture]).toHaveBeenCalled(), { timeout: 5000 })
+    await waitFor(() => expect(ventesApi.patchEtudeParams).toHaveBeenCalled(), { timeout: 5000 })
+    const lue = (etude) => ('recommended_option' in etude ? etude.recommended_option : 'absente')
+    return [lue(ecriture === 'createDevisAtomic' ? ventesApi[ecriture].mock.calls[0][0].etude_params
+      : ventesApi[ecriture].mock.calls[0][2].etude_params), lue(ventesApi.patchEtudeParams.mock.calls[0][1])]
+  }
+
+  it('MAJEUR1e — un brouillon enregistré sans choix n’envoie jamais le conseil affiché ; un choix explicite part tel quel', async () => {
+    const cas = [
+      [{}, null, LIVRABLE, CONSEIL_AVEC, null],
+      [{}, null, REFUS_BATTERIE, CONSEIL_SANS, null],
+      // rangée par le serveur (marqueur) : le menu reste sur « Auto »
+      [{ recommended_option: 'Sans batterie', recommended_option_auto: true }, null, REFUS_BATTERIE, CONSEIL_SANS, null],
+      [{ recommended_option: 'Sans batterie', recommended_option_auto: true }, null, LIVRABLE, CONSEIL_AVEC, null],
+      // choix du vendeur, déjà rangé ou pris au menu
+      [{ recommended_option: 'Avec batterie' }, null, REFUS_BATTERIE, CONSEIL_AVEC, 'Avec batterie'],
+      [{}, 'Avec batterie', REFUS_BATTERIE, CONSEIL_AVEC, 'Avec batterie'],
+      [{}, 'Sans batterie', LIVRABLE, CONSEIL_SANS, 'Sans batterie'],
+      [{ recommended_option: 'Avec batterie' }, 'Auto', REFUS_BATTERIE, CONSEIL_SANS, null],
+    ]
+    for (const [etude, menu, verdict, affiche, envoye] of cas) {
+      ventesApi.getDevisById.mockResolvedValue(deuxOptions(etude))
+      servir(verdict)
+      const { container, unmount } = renderEdition()
+      await waitFor(() => expect(ventesApi.apercuConception).toHaveBeenCalled(), { timeout: 8000 })
+      if (verdict === REFUS_BATTERIE) await waitFor(() => expect(verdictAffiche(container)).toContain(PHRASE_NON_LIVRABLE), { timeout: 8000 })
+      if (menu) await choisir(container, menu)
+      await waitFor(() => expect(badge(container), JSON.stringify([etude, menu])).toEqual(affiche), { timeout: 5000 })
+      expect(await enregistrer(container, 'replaceLignesDevis'), JSON.stringify([etude, menu])).toEqual([envoye, envoye])
+      unmount()
+      ventesApi.apercuConception.mockClear()
+    }
+  }, 90000)
+
+  it('MAJEUR1e — un devis neuf créé sans choix part sans recommandation ; avec un choix, il le porte', async () => {
+    for (const [menu, envoye] of [[null, null], ['Avec batterie', 'Avec batterie']]) {
+      servir(REFUS_BATTERIE)
+      const { container, unmount } = renderNeuf()
+      await waitFor(() => expect(verdictAffiche(container)).toContain(PHRASE_NON_LIVRABLE), { timeout: 8000 })
+      await composer(container)
+      if (menu) await choisir(container, menu)
+      expect(await enregistrer(container, 'createDevisAtomic')).toEqual([envoye, envoye])
+      unmount()
+    }
+  }, 40000)
+
+  it('MAJEUR1e — un devis envoyé corrigé à l’écran ne perd ni ne change la recommandation qu’il porte', async () => {
+    for (const [etude, envoye] of [[{}, 'absente'], [{ recommended_option: 'Avec batterie' }, 'Avec batterie'],
+      [{ recommended_option: 'Sans batterie', recommended_option_auto: true }, 'absente']]) {
+      ventesApi.getDevisById.mockResolvedValue(deuxOptions(etude, { statut: 'envoye' }))
+      servir(REFUS_BATTERIE)
+      const { container, unmount } = renderEdition()
+      await waitFor(() => expect(verdictAffiche(container)).toContain(PHRASE_NON_LIVRABLE), { timeout: 8000 })
+      expect(await enregistrer(container, 'replaceLignesDevis'), JSON.stringify(etude)).toEqual([envoye, envoye])
+      unmount()
+    }
+  }, 40000)
+
+  it('MAJEUR1f — le conseil automatique suit l’option SERVIE : batterie choisie dans la pose, gardée même non livrable', async () => {
+    ventesApi.getDevisById.mockResolvedValue(deuxOptions({}))
+    for (const [ecran, rendre] of [['édition', renderEdition], ['nouveau?lead=', renderNeuf]]) {
+      // `null` : l'aperçu « avec » imposé seul, non livrable et que personne n'a choisi.
+      for (const [option, conseil] of [['avec', CONSEIL_AVEC], ['sans', CONSEIL_SANS], [null, CONSEIL_SANS]]) {
+        servir({ ...REFUS_BATTERIE, option })
+        const { container, unmount } = rendre()
+        await waitFor(() => expect(verdictAffiche(container)).toContain(PHRASE_NON_LIVRABLE), { timeout: 8000 })
+        await waitFor(() => expect(badge(container), `${ecran} ${option}`).toEqual(conseil), { timeout: 5000 })
+        unmount()
+      }
+    }
+  }, 60000)
+
+  it('MAJEUR1i — devis enregistré : le conseil est l’option de SON document ; retouché, celle de l’aperçu, jugé sur ce devis', async () => {
+    for (const [document_, verdict, attendu, retouche] of [['Avec batterie', REFUS_BATTERIE, CONSEIL_AVEC, CONSEIL_SANS],
+      ['Sans batterie', LIVRABLE, CONSEIL_SANS, CONSEIL_AVEC]]) {
+      ventesApi.apercuConception.mockClear()
+      ventesApi.getDevisById.mockResolvedValue(deuxOptions({}, { option_recommandee: document_ }))
+      servir(verdict)
+      const { container, unmount } = renderEdition()
+      await waitFor(() => expect(ventesApi.apercuConception.mock.calls.some(([c]) => c.imposes?.nb_panneaux === 8)).toBe(true),
+        { timeout: 8000 })
+      expect(ventesApi.apercuConception.mock.calls.every(([c]) => c.devis === 336)).toBe(true)
+      await waitFor(() => expect(badge(container), document_).toEqual(attendu), { timeout: 5000 })
+      await waitFor(async () => {
+        const quantite = container.querySelector('td[data-label="Qté"] input')
+        await act(async () => { fireEvent.change(quantite, { target: { value: quantite.value === '7' ? '6' : '7' } }) })
+        expect(badge(container), `${document_} retouché`).toEqual(retouche)
+      }, { timeout: 8000, interval: 400 })
+      unmount()
+    }
+  }, 60000)
+
+  it('MAJEUR1 — « Les deux » : l’écran affiche le verdict de l’aperçu « avec », jamais celui de l’aperçu « sans »', async () => {
+    const devis = devisRouvert(RANGEE.lead)
+    devis.data.etude_params = { scenario: 'Les deux' }
+    const [panneau, onduleur] = devis.data.lignes
+    devis.data.lignes = [{ ...panneau, quantite: '4', variante: 'sans' }, { ...panneau, id: 3, quantite: '8', variante: 'avec', ordre: 1 },
+      { ...onduleur, variante: 'sans' },
+      { ...ligneProduit({ id: 4, produit: HYBRIDE, quantite: '1', prix_unitaire: '14000.00', taux_tva: '20.00', ordre: 3 }), variante: 'avec' },
+      { ...ligneProduit({ id: 5, produit: BATTERIE, quantite: '1', prix_unitaire: '16000.00', taux_tva: '20.00', ordre: 4 }), variante: 'avec' }]
+    ventesApi.getDevisById.mockResolvedValue(devis)
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    ventesApi.apercuConception.mockImplementation((corps) => Promise.resolve({ data: corps?.imposes?.batterie_produit_id
+      ? uneOption('avec', { livrabilite: REFUS_BATTERIE })
+      : uneOption('sans', { livrabilite: { option: 'avec', avec: { livrable: true, verdicts_bloquants_avec: [], stockage_refuse: null } } }) }))
+    const { container } = renderEdition()
+    await waitFor(() => expect(verdictAffiche(container)).toContain(PHRASE_NON_LIVRABLE), { timeout: 10000 })
+  }, 20000)
+
   // E7d (revue lot 4, M2) — un aperçu en ÉCHEC après une saisie est DIT : la phrase du
   // serveur (400 nommant un champ) ou « Aperçu indisponible — Réessayer » (5xx, réseau) ;
   // les cartes ne retombent JAMAIS sur la version rangée comme si elle était à jour.
@@ -480,5 +685,14 @@ describe('reunirOptions — le tableau des tailles réunit les deux aperçus imp
     const commun = reunirOptions(apercu('sans', [{ panneaux: 6, kwc: 3.3, taille_du_devis: ['sans'] }]),
       apercu('avec', [{ panneaux: 6, kwc: 3.3, taille_du_devis: ['avec'] }])).blocs.dimensionnement.tableau
     expect(commun).toEqual([{ panneaux: 6, kwc: 3.3, taille_du_devis: ['sans', 'avec'] }])
+  })
+  it('MAJEUR1c — à une taille commune, les économies avec batterie sont celles de l’aperçu « avec »', () => {
+    const sans = apercu('sans', [{ panneaux: 8, kwc: 5.72, taille_du_devis: ['sans'], economie_sans_mad: 9000,
+      batterie_disponible: true, economie_avec_mad: 12275, batterie_kwh: 5 }])
+    const avec = apercu('avec', [{ panneaux: 8, kwc: 5.72, taille_du_devis: ['avec'], economie_sans_mad: 8000,
+      batterie_disponible: true, economie_avec_mad: 12599, batterie_kwh: 10 }])
+    expect(reunirOptions(sans, avec).blocs.dimensionnement.tableau).toEqual([{ panneaux: 8, kwc: 5.72,
+      taille_du_devis: ['sans', 'avec'], economie_sans_mad: 9000,
+      batterie_disponible: true, economie_avec_mad: 12599, batterie_kwh: 10 }])
   })
 })

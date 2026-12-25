@@ -200,8 +200,10 @@ const calepinageApi = {
        CAL234 : l'atelier y envoie l'affectation PROPOSÉE sous la MÊME clé
        `affectation_manuelle`, et lit les bloquants NOMMÉS (contrainte, pan,
        chaîne) avant de décider d'enregistrer. */
-    evaluerElectrique: (id, corps) =>
-      api.post(`${pivot(id)}evaluer-electrique/`, corps),
+    // ACAL1831 — `config` (ex. `{ suppressErrorToast: true }`) : lecture faite en POST, l'écran qui n'écrit rien
+    // coupe le toast global (sinon un délai dépassé annonce une écriture « peut-être aboutie »).
+    evaluerElectrique: (id, corps, config) =>
+      api.post(`${pivot(id)}evaluer-electrique/`, corps, config),
 
     // CAL195 — le schéma unifilaire du calepinage, en SVG inline. Le SVG est
     // composé PAR LE SERVEUR (même moteur que le devis, `core.electrique`) :

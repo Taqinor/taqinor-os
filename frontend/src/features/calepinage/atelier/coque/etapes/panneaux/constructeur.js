@@ -306,6 +306,12 @@ function lireOmbre() {
   return perte ? { n: 0, origine: null, de, perte, ...(simulation ? { simulation: true } : {}) } : null
 }
 
+// ACAL2088 — les bornes (0–1) que `shadingUi.ts` publie pour les panneaux teintés ; absentes, rien n'est ajouté.
+function plageTeintee(carte) {
+  const { accesMin, accesMax } = carte.dataset
+  return accesMin && accesMax ? { plage: { min: Number(accesMin), max: Number(accesMax) } } : {}
+}
+
 function lireSoleil() {
   const heure = $('rp9-sun-hour')
   const saisons = Array.from(document.querySelectorAll('[data-sun-season]'))
@@ -323,7 +329,7 @@ function lireSoleil() {
     saison: saisons.find(presse)?.dataset.sunSeason ?? null,
     lecture: lecture ? { active: presse(lecture) } : null,
     // R26-4 — allumée seulement si les modules PORTENT la teinte (`data-teinte-posee`, posé par `shadingUi.ts`)
-    carte: carte ? { active: presse(carte) && carte.dataset.teintePosee !== 'non' } : null,
+    carte: carte ? { active: presse(carte) && carte.dataset.teintePosee !== 'non', ...plageTeintee(carte) } : null,
   }
 }
 

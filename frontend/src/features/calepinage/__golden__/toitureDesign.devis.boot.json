@@ -119,8 +119,10 @@
         },
         "omissions": [],
         "plan_conception": null,
-        "recalcul_en_cours": false
+        "recalcul_en_cours": false,
+        "livrabilite": null
       },
+      "phraseNonLivrable": "[fn]",
       "jugerLaPose": "[fn]",
       "bankable": null,
       "onApiReady": "[fn]",

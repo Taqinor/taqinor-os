@@ -65,6 +65,8 @@ export const VALEURS_HORS_LIGNE = `${DERNIER_CALCUL}, hors ligne`;
 export const VALEURS_RECALCUL_EN_COURS = `${DERNIER_CALCUL}, recalcul en cours`;
 /** ACAL2029 (point 3) — réseau présent, la relecture du calcul a échoué (serveur muet) : « hors ligne » serait faux. */
 export const VALEURS_RELECTURE_IMPOSSIBLE = `${DERNIER_CALCUL}, relecture impossible`;
+/** HORSLIGNE — la relecture est partie et n'a pas répondu : les valeurs gardées ne se donnent pas encore pour à jour. */
+export const VALEURS_RELECTURE_EN_COURS = `${DERNIER_CALCUL}, relecture en cours`;
 
 /** Une grandeur SERVIE (`etat: 'servi'` + nombre), sinon `null`. */
 export const serviNb = (g: { valeur: number | null; etat: string } | null | undefined): number | null =>
@@ -415,6 +417,15 @@ export function consommationServie(chiffrage: ChiffrageAtelier | null | undefine
 export function economieServie(chiffrage: ChiffrageAtelier | null | undefined, kwc?: number | null): number | null {
   const eco = serviNb(chiffrage?.economie_annee1_mad);
   return eco != null && memeTaille(serviNb(chiffrage?.kwc), kwc) ? eco : null;
+}
+
+/** MAJEUR1 — la phrase « batterie non livrable : raison » de la conception servie, à SA taille seulement ; sinon ''. */
+export function phraseBatterieNonLivrable(
+  opts: { phraseNonLivrable?: (c: ChiffrageAtelier | null) => string | null } | null | undefined,
+  chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null | undefined,
+): string {
+  if (!chiffrage?.livrabilite || !memeTaille(serviNb(chiffrage.kwc), kwc)) return '';
+  return opts?.phraseNonLivrable?.(chiffrage) ?? '';
 }
 
 /** ACAL2022 — le texte de l'économie de la carte et du Total : site public (`chiffrage` absent) ⇒ l'estimation du

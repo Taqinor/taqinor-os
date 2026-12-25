@@ -92,10 +92,17 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: leur place (lot 69, obstacles).
 #: 8 (24/12/2026) : le dessin du schéma porte les sections des câbles de la
 #: nomenclature, avec ou sans cheminement tracé.
+#: 10 (24/12/2026 ; 8 et 9 sont prises par d'autres branches du lot) :
+#: un écart devis de 0,0 % ne s'imprime plus au rapport
+#: (ACAL2150) ; le plan de pose sort en marge la valeur d'une cote sans place
+#: (ACAL2162) ; les taux de la conception servis à l'écran de l'atelier ne
+#: s'impriment pas au rapport (ACAL2024, garde de ``taux_du_rapport``).
+#: 11 (25/12/2026) : réunion des rendus 8 (lot 83) et 10 (cloud 7) après fusion.
 #: 12 (25/12/2026 ; 9 à 11 sont prises par d'autres branches du lot) : le
 #: rapport d'étude nomme la pompe que le devis vend quand le dimensionnement
 #: est calculé avec une autre (D-ACAL-322).
-VERSION_RENDU = 12
+#: 13 (25/12/2026) : réunion des rendus 11 (cloud 7) et 12 (cloud 11) après fusion.
+VERSION_RENDU = 13
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -103,7 +110,10 @@ VERSION_RENDU = 12
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
+    13: 'f3e91785f6cb87cc3f784c560c01bb56670dcf9b64b4c005292f91f75fcc6eba',
     12: '99cd0e0fb0c1d184c263fdd1bfbaaa93972ee713067e81a998be82044ca46265',
+    11: '8596a6c5ccc4862ca602ecb222fcb2d66faa43dd7d235d5900c140be3af6817c',
+    10: 'd2d47849598f5e0d9de77caec8fceb408085bb515853a12cf208a7b305e2f97e',
     8: 'e249585cb09b511a0cb07616b497d5e8b48d1bd81ece7487ec8857bef843ef5b',
     7: '060cbac416bc726f9ec07c493db0b7c1bb15142d9cd7fc893b7111b74ca0af7b',
     6: '9a67901a48ef58ac68b288fc37206df71adcbfa72cf6a5834196e116afdf5ad7',

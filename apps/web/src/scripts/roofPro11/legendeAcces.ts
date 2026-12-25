@@ -9,12 +9,63 @@ function paletteDuSite(): boolean {
   return [0, 0.5, 1].every((a) => JSON.stringify(couleurAccesActive(a)) === JSON.stringify(solarAccessColorRGB(a)));
 }
 
+/* ACAL2088 — en atelier, la teinte s'étale sur la plage RÉELLE des panneaux du toit (min → max, annuel ou du mois) : sur
+   0 → 100 %, un panneau à 97 % avait la couleur d'un panneau à 100 %. La légende chiffre les deux bornes. La palette du
+   site (page publique, rapport d'ombrage) garde l'échelle 0 → 100 %. */
+export type PlageAcces = { min: number; max: number } | null;
+
+export function plageDesAcces(valeurs: readonly (number | undefined)[]): PlageAcces {
+  const v = valeurs.filter((a): a is number => typeof a === 'number' && Number.isFinite(a));
+  return v.length ? { min: Math.min(...v), max: Math.max(...v) } : null;
+}
+
+const pourcent = (a: number): number => Math.min(100, Math.round(a * 100));
+/** Deux bornes qui s'écrivent pareil ne sont pas étalées : une seule teinte, jamais un écart d'arrondi grossi. */
+const etalee = (p: PlageAcces): p is { min: number; max: number } => p != null && pourcent(p.min) < pourcent(p.max);
+const borneChiffree = (a: number): string => `${pourcent(a) >= 100 ? 'plein soleil' : 'accès solaire'} ${pourcent(a)} %`;
+
+/** La teinte d'un panneau d'accès `a` sur un toit dont les panneaux vont de `plage.min` à `plage.max`. */
+export function couleurSurPlage(a: number, plage: PlageAcces) {
+  return couleurAccesActive(paletteDuSite() || !etalee(plage) ? a : (a - plage.min) / (plage.max - plage.min));
+}
+
+/** La plage publiée sur la bascule (`data-acces-min` / `data-acces-max`), lue par les légendes. */
+export function plagePubliee(bouton: HTMLElement | null): PlageAcces {
+  const { accesMin, accesMax } = bouton?.dataset ?? {};
+  return accesMin && accesMax ? { min: Number(accesMin), max: Number(accesMax) } : null;
+}
+
+/** La plage des panneaux POSÉS de tout le toit (pan actif : `actif`, indexé par cellule ; autres pans : `accesDuPan`),
+ *  recalculée quand une table change, et publiée sur la bascule. Créée à chaque nouvelle carte : publication retirée. */
+export function creerPlageDuToit(
+  ctx: { areas: readonly { id: string; renderPlan?: unknown }[]; activeAreaId: string | null; activePanelCellIndex?: readonly number[] | null },
+  bouton: HTMLElement | null,
+  accesDuPan: (panId: string) => number[] | null,
+): (actif: readonly number[]) => PlageAcces {
+  bouton?.removeAttribute('data-acces-min');
+  bouton?.removeAttribute('data-acces-max');
+  let vu: unknown[] = [];
+  let plage: PlageAcces = null;
+  return (actif) => {
+    const cles = [actif, ctx.activePanelCellIndex, ...ctx.areas.map((a) => a.renderPlan)];
+    if (cles.length !== vu.length || cles.some((v, i) => v !== vu[i])) {
+      vu = cles;
+      const poses = ctx.activePanelCellIndex;
+      const siens = poses?.length ? poses.map((i) => actif[i]) : actif;
+      const autres = ctx.areas.filter((a) => a.id !== ctx.activeAreaId).flatMap((a) => accesDuPan(a.id) ?? []);
+      plage = plageDesAcces([...siens, ...autres]);
+    }
+    if (plage && bouton) Object.assign(bouton.dataset, { accesMin: String(plage.min), accesMax: String(plage.max) });
+    return plage;
+  };
+}
+
 /** ACAL1821 — ce que la note dit des couleurs : sur la palette du site, ses deux couleurs (texte inchangé) ; sur une
  *  autre palette (atelier : bleu nuit → or), aucun nom de couleur — la légende ci-dessous les montre. */
 export function phraseCouleursAcces(periode: string): string {
   return paletteDuSite()
     ? `vert = plein soleil ${periode}, rouge = souvent à l’ombre`
-    : `teinte de chaque panneau selon la légende ci-dessous, de l’ombre (0 %) au plein soleil (100 %) ${periode}`;
+    : `teinte de chaque panneau selon la légende ci-dessous, du panneau le moins ensoleillé au plus ensoleillé du toit ${periode}`;
 }
 
 function css(a: number): string {
@@ -34,14 +85,18 @@ export const LIBELLE_OMBRAGE_NON_CALCULE = 'ombrage non calculé';
 
 /** HTML de la barre de légende ; `periode` = libellé de la période évaluée ; `nonCalcule` : un module posé porte la teinte
  *  « ombrage non calculé » (ACAL1984), nommée sous la barre. */
-export function htmlLegendeAcces(periode: string, nonCalcule = false): string {
-  const [c0, c1, c2] = [css(0), css(0.5), css(1)];
+export function htmlLegendeAcces(periode: string, nonCalcule = false, plage: PlageAcces = null): string {
+  const reelle = paletteDuSite() ? null : plage; // ACAL2088 — bornes réelles des panneaux (atelier)
+  const unie = reelle != null && !etalee(reelle);
+  const [c0, c1, c2] = unie ? [css(reelle.min), css(reelle.min), css(reelle.min)] : [css(0), css(0.5), css(1)];
   const n = TEINTE_OMBRAGE_NON_CALCULE;
   const neutre = `rgb(${Math.round(n.r * 255)},${Math.round(n.g * 255)},${Math.round(n.b * 255)})`;
   return (
     `<div style="height:8px;border-radius:4px;background:linear-gradient(to right,${c0},${c1},${c2})"></div>` +
     '<div style="display:flex;justify-content:space-between">' +
-    `<span>${LIBELLE_OMBRE}</span><span>${LIBELLE_SOLEIL}</span></div>` +
+    (unie
+      ? `<span>tous les panneaux : ${borneChiffree(reelle.min)}</span></div>`
+      : `<span>${reelle ? borneChiffree(reelle.min) : LIBELLE_OMBRE}</span><span>${reelle ? borneChiffree(reelle.max) : LIBELLE_SOLEIL}</span></div>`) +
     `<div>Période évaluée : ${esc(periode)}</div>` +
     (nonCalcule
       ? `<div data-legende="ombrage-non-calcule"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${neutre}"></span> ${LIBELLE_OMBRAGE_NON_CALCULE}</div>`
@@ -50,7 +105,7 @@ export function htmlLegendeAcces(periode: string, nonCalcule = false): string {
 }
 
 /** Pose (ou retire, `periode` null) la légende juste sous la note ; sans note, rien n'est créé. */
-export function poserLegendeAcces(noteEl: HTMLElement | null, periode: string | null, nonCalcule = false): void {
+export function poserLegendeAcces(noteEl: HTMLElement | null, periode: string | null, nonCalcule = false, plage: PlageAcces = null): void {
   const parent = noteEl?.parentElement;
   if (!noteEl || !parent) return;
   let el = parent.querySelector('#rp9-heatmap-legend');
@@ -68,7 +123,7 @@ export function poserLegendeAcces(noteEl: HTMLElement | null, periode: string | 
     (el as HTMLElement).style.flexBasis = '100%';
     noteEl.after(el);
   }
-  el.innerHTML = htmlLegendeAcces(periode, nonCalcule);
+  el.innerHTML = htmlLegendeAcces(periode, nonCalcule, plage);
 }
 
 /** ACAL1621 — la part du 2D dont la composition de l'image a besoin (un vrai `CanvasRenderingContext2D` y répond). */
