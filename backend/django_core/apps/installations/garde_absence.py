@@ -16,8 +16,19 @@ Refus : 409 rangé sous ``date_prevue``, en mots clairs (équipe, date, motif).
 Un Directeur passe outre par le mécanisme commun (``core/passe_outre.py``) ;
 son passe-outre est inscrit au journal APRÈS l'écriture réussie
 (``tracer``)."""
-EFFET = ("La pose sera placée ce jour-là malgré l'absence de l'équipe ; ce "
-         "sera inscrit à l'historique.")
+EFFET = ("La pose sera placée ce jour-là malgré cette absence ; ce sera "
+         "inscrit à l'historique.")
+CONSEIL = 'Choisissez une autre date ou une autre '
+
+
+def _raison_dite(raison, request=None, user=None):
+    """La phrase du refus pour CE compte. Le Directeur lit juste après l'effet
+    de son passe-outre (« La pose sera placée ce jour-là… ») : le conseil de
+    choisir une autre date dirait le contraire, il ne lui est pas servi."""
+    from core import passe_outre
+    if raison and passe_outre.est_directeur(passe_outre._utilisateur(request, user)):
+        return raison.split(f' {CONSEIL}', 1)[0]
+    return raison
 
 
 def absence_de_l_equipe(company, equipe, jour):
@@ -79,7 +90,7 @@ def raison_pose_equipe_absente(company, type_intervention, equipe, jour,
         duree = (f" (jusqu'au {jusquau:%d/%m/%Y} inclus)"
                  if jusquau and jusquau != jour else '')
         return (f"Pose refusée le {jour:%d/%m/%Y} : {absence['phrase']}{duree}. "
-                "Choisissez une autre date ou une autre équipe.")
+                f"{CONSEIL}équipe.")
     trouve = absence_d_une_personne(company, personnes, jour)
     if trouve is None:
         return None
@@ -87,8 +98,7 @@ def raison_pose_equipe_absente(company, type_intervention, equipe, jour,
     duree = (f" (jusqu'au {ligne.date_fin:%d/%m/%Y} inclus)"
              if ligne.date_fin != jour else '')
     return (f"Pose refusée le {jour:%d/%m/%Y} : "
-            f"{_phrase_personne(personne, ligne)}{duree}. Choisissez une autre "
-            "date ou une autre personne.")
+            f"{_phrase_personne(personne, ligne)}{duree}. {CONSEIL}personne.")
 
 
 def garder_pose(company, type_intervention, equipe, jour, request=None,
@@ -102,7 +112,8 @@ def garder_pose(company, type_intervention, equipe, jour, request=None,
     if raison is None:
         return None
     if not passe_outre.accorde(request):
-        raise passe_outre.refus({'date_prevue': [raison]}, request, effet=EFFET)
+        raise passe_outre.refus(
+            {'date_prevue': [_raison_dite(raison, request)]}, request, effet=EFFET)
     return _geste(raison, jour)
 
 
@@ -130,7 +141,7 @@ def garder_acompte_et_absence(installation, company, type_intervention, equipe,
         return None
     if not passe_outre.accorde(request, user):
         raise garde_acompte.refus(
-            [r for r in (phrase, absence) if r], request, user,
+            [r for r in (phrase, _raison_dite(absence, request, user)) if r], request, user,
             sortie=bool(phrase), effet=' '.join(
                 e for e, r in ((garde_acompte.EFFET, phrase), (EFFET, absence)) if r))
     if phrase:

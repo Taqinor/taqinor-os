@@ -78,6 +78,34 @@ class RaisonSansBaseTests(SimpleTestCase):
             "Youssef indisponible : véhicule au garage (jusqu'au 31/12/2026 "
             'inclus))')
 
+    def test_le_directeur_ne_lit_pas_de_conseil_contraire_a_son_passe_outre(self):
+        """T12 (F3) : « Choisissez une autre date » suivi de « La pose sera
+        placée ce jour-là » se contredisaient dans le même dialogue."""
+        def refus(directeur, garder):
+            with mock.patch.object(garde_absence, 'absence_de_l_equipe',
+                                   return_value=self.ABSENCE), \
+                    mock.patch('apps.installations.garde_acompte.raison',
+                               return_value=None), \
+                    mock.patch('core.passe_outre.accorde', return_value=False), \
+                    mock.patch('core.passe_outre.est_directeur',
+                               return_value=directeur), \
+                    self.assertRaises(ConflitEtat) as ctx:
+                garder()
+            corps = ctx.exception.detail
+            return str(corps['date_prevue'][0]), str(corps.get('passe_outre_effet', ''))
+        for garder in (
+                lambda: garde_absence.garder_pose(
+                    object(), 'pose', self.EQUIPE, self.JOUR),
+                lambda: garde_absence.garder_acompte_et_absence(
+                    object(), object(), 'pose', self.EQUIPE, self.JOUR)):
+            phrase, effet = refus(True, garder)
+            self.assertTrue(phrase.endswith('inclus).'), phrase)
+            self.assertIn('malgré cette absence', effet)
+            phrase, effet = refus(False, garder)
+            self.assertTrue(phrase.endswith(
+                'Choisissez une autre date ou une autre équipe.'), phrase)
+            self.assertEqual(effet, '')
+
     def test_une_personne_affectee_absente_refuse(self):
         """Tour 3 (G1) : l'équipe d'arrivée est présente (ou absente de la
         cible) mais la personne choisie est membre d'une équipe absente."""
