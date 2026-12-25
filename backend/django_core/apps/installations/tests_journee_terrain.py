@@ -611,6 +611,12 @@ class ContratLot3FormeTests(SimpleTestCase):
         self.assertIsNone(vide['bilan_du_jour']['panneaux_poses'])
         self.assertIsInstance(plein['bilan_du_jour']['panneaux_poses'], int)
 
+    def test_arret_ecritures_memes_cles_que_le_serveur(self):
+        from apps.installations.ecritures_ouvertes import DE_L_INTERVENTION
+        attendues = {*DE_L_INTERVENTION, 'position', 'chantier_noter', 'chantier_cocher_checklist'}
+        for cas in ('exemple', 'exemple_sans_donnee'):
+            self.assertEqual(set(CONTRAT[cas]['stops'][0]['ecritures']), attendues)
+
     def test_aucune_cle_de_prix_dans_les_contrats_du_terrain(self):
         for nom in ('ma_tournee_journee.json', 'intervention_photos_client.json'):
             for cle in _cles(_contrat(nom)):

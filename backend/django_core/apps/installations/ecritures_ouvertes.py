@@ -3,7 +3,10 @@
 est fausse n'est pas affiché. Chaque valeur est le jugement de la route
 elle-même (``permissions.les_objets_ouverts`` : ses gardes, sa portée, sa garde
 d'objet) ; faux ⇔ elle répond 403 ou 404. L'état (409) reste dit par la route."""
+from functools import lru_cache
+
 from django.db.models import prefetch_related_objects
+from django.urls import resolve, reverse
 
 from core.scoping import portee_memorisee
 
@@ -41,6 +44,13 @@ DE_L_INTERVENTION = {
 }
 
 
+@lru_cache(maxsize=None)
+def _vue_de_la_route(nom):
+    """La vue que l'adresse ``nom`` sert réellement, lue dans les routes : ce
+    module, lu par les sérialiseurs, n'importe aucune vue."""
+    return resolve(reverse(nom, args=[1])).func.cls
+
+
 def _ecritures(vue, table, user, objets):
     """``{pk: {clé: bool}}`` ; une requête par portée DISTINCTE, quel que soit
     le nombre d'objets et d'actions."""
@@ -58,15 +68,14 @@ def _ecritures(vue, table, user, objets):
 def ecritures_du_chantier(installation, user):
     """Détail d'un chantier : ``DU_CHANTIER``, plus ``joindre`` (déposer un
     fichier : la route des pièces jointes et sa cible)."""
-    from .views.installation import InstallationViewSet
-    return {**_ecritures(InstallationViewSet, DU_CHANTIER, user, [installation])[installation.pk],
+    vue = _vue_de_la_route('installation-detail')
+    return {**_ecritures(vue, DU_CHANTIER, user, [installation])[installation.pk],
             'joindre': _peut_joindre(installation, user)}
 
 
 def _peut_joindre(installation, user):
     from apps.records.serializers import resolve_target
-    from apps.records.views import AttachmentViewSet
-    if not la_route_accepte(AttachmentViewSet, 'create', user):
+    if not la_route_accepte(_vue_de_la_route('attachment-detail'), 'create', user):
         return False
     try:
         resolve_target('installations.installation', installation.pk,
@@ -83,16 +92,15 @@ def ecritures_des_interventions(interventions, user):
     le départ ni l'arrivée de ce compte (``refus_sans_accord_geoloc``)."""
     from .field_services import refus_sans_accord_geoloc
     from .models import Installation
-    from .views.installation import InstallationViewSet
-    from .views.intervention import InterventionViewSet
     interventions = list(interventions)
     if not interventions:
         return {}
     # Lus par la garde d'objet de ``noter`` : jamais une équipe par ligne.
     prefetch_related_objects(interventions, 'equipe', 'equipe_ref__membres')
-    out = _ecritures(InterventionViewSet, DE_L_INTERVENTION, user, interventions)
+    out = _ecritures(
+        _vue_de_la_route('intervention-detail'), DE_L_INTERVENTION, user, interventions)
     du_chantier = _ecritures(
-        InstallationViewSet, {c: DU_CHANTIER[c] for c in ('noter', 'cocher_checklist')}, user,
+        _vue_de_la_route('installation-detail'), {c: DU_CHANTIER[c] for c in ('noter', 'cocher_checklist')}, user,
         [Installation(pk=pk, company_id=user.company_id)
          for pk in {iv.installation_id for iv in interventions} if pk is not None])
     position = refus_sans_accord_geoloc(user) is None
