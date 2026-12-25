@@ -3,6 +3,7 @@
    document et message. Une seule copie, pilotée par `useSurfacePose` ; seuls
    le préfixe des `data-testid` et les libellés changent d'un écran à l'autre. */
 import { MESSAGE_ILLISIBLE } from './useDocumentCalepinage'
+import AvisLectureEnEchec from './commun/AvisLectureEnEchec'
 
 /**
  * @param {object} p
@@ -82,8 +83,10 @@ export default function ActionsSurfacePose({ pose, persister, prefixe, libelles,
       )}
 
       {persister && doc.etat === 'erreur' && (
-        <p className="mt-3 text-sm text-[color:var(--cal-refus)]" role="alert"
-         >{MESSAGE_ILLISIBLE}</p>
+        <div className="mt-3">
+          <AvisLectureEnEchec message={MESSAGE_ILLISIBLE} perimee={doc.perime}
+            onReessayer={doc.recharger} testId={`${prefixe}-lecture`} />
+        </div>
       )}
 
       {message && (
