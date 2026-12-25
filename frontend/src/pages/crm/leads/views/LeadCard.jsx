@@ -19,6 +19,7 @@ import { useState, useRef, memo } from 'react'
 import { Zap, MapPin, Pentagon, FileText, MoreHorizontal, Lock } from 'lucide-react'
 import BadgeParcage from '../../../../features/crm/workspace/BadgeParcage'
 import { catalogueCiBloque, raisonCatalogueCi } from '../../../../features/crm/workspace/devisTabLogique'
+import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
 import {
   CANAL_LABELS,
   CONTACTED_STAGE,
@@ -277,7 +278,8 @@ function LeadCard({
     && lead.roof_outline.length >= 3
   const roofReady = roofOutlineReady || !!lead.roof_point
   const factureReady = lead.facture_hiver != null && lead.facture_hiver !== ''
-  const devisReady = !!lead.devis_auto?.pret
+  const releveEau = releveEauRequis(lead.devis_auto) // R11-30 — le moteur refuserait : pas « prêt »
+  const devisReady = !!lead.devis_auto?.pret && !releveEau
   // ALEA63 — « Devis auto » : prêt ET catalogue C&I prêt (motif nommé sinon).
   const devisAutoOk = devisReady && !catalogueCiBloque(lead.devis_auto)
 
@@ -580,7 +582,7 @@ function LeadCard({
               title={devisAutoOk
                 ? (roofReady ? 'Devis auto — repère toit disponible' : 'Devis auto')
                 : (devisReady ? raisonCatalogueCi(lead.devis_auto)
-                  : (lead.devis_auto?.message ?? 'Devis auto indisponible'))}
+                  : (lead.devis_auto?.message ?? releveEau?.message ?? 'Devis auto indisponible'))}
               aria-label="Devis auto"
               onPointerDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}

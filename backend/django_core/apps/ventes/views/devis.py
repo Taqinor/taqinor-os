@@ -691,11 +691,13 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
             pose_cablee = pose_du_cable(devis_modifie)
         # COP2-V3 — composition IMPOSÉE : même résolution et mêmes contrôles
         # que ``POST devis/auto/`` (règle U3), rien n'est écrit.
+        from ..conception.ville_sans_lead import nommer_le_champ_de_l_ecran, phase_tapee
         from ..domain.composition_imposee import (
             imposition_du_corps, preparer_imposition)
         # ``nb_panneaux`` seul reste l'entrée NON imposée historique du dry-run.
         imposes = imposition_du_corps(corps, nb_panneaux_seul_impose=False)
-        impose = {}
+        phase_ecran = phase_tapee(lead_obj, corps)  # R11-20
+        impose = {'phase': phase_ecran} if phase_ecran else {}
         alertes_imposees = []
         try:
             if imposes:
@@ -712,12 +714,18 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
                 nb_panneaux = Decimal(imposition.nb_panneaux)
                 panel_watt = Decimal(str(imposition.panel_watt))
                 impose = {
-                    'scenario': imposition.scenario, 'phase': phase,
+                    'scenario': imposition.scenario, 'phase': phase or phase_ecran,
                     'modeles': [{'produit_id': imposition.panneau_id,
                                  'watt': imposition.panel_watt,
                                  'count': imposition.nb_panneaux}],
                     'onduleur_impose': imposition.onduleur_impose,
                     'batterie_imposee': imposition.batterie_imposee}
+                if imposition.scenario == 'avec' and lead_obj is not None and imposition.batterie_imposee is None:
+                    # Lot 69 — la batterie que la création retiendra (règle U3 : même kit).
+                    from ..domain.taille import optimum_avec_a_taille
+                    dimensionnement_avec = optimum_avec_a_taille(
+                        lead=lead_obj, company=company, phase=phase, nb_panneaux=imposition.nb_panneaux,
+                        panel_watt=imposition.panel_watt, panneau_id=imposition.panneau_id) or dimensionnement_avec
             resultat = composer_devis_residentiel(
                 company=company,
                 kwc=float(kwc) if kwc is not None else 0,
@@ -751,6 +759,7 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
             resultat['avertissements'].append(alerte['message'])
         if auto.motif and corps.get('panel_watt') is None and not impose:
             resultat['avertissements'].append(auto.motif)
+        resultat['avertissements'] = nommer_le_champ_de_l_ecran(lead_obj, resultat['avertissements'])
         return Response(dict(resultat, panneau_par_defaut=auto.resume()), status=status.HTTP_200_OK)
 
     @extend_schema(request=D.AutoDevisRequest,

@@ -49,13 +49,11 @@ import { supplementsParArete } from '../../lib/roofSetbackEdge'; // CALX95 câbl
 // le catalogue de la société), on n'invente aucune dimension, et rien n'est passé au moteur
 // tant que personne n'a choisi — le balayage reste alors celui d'aujourd'hui, octet pour octet.
 import {
-  cotesPourPan,
   estRefus,
   lireModulesDisponibles,
-  catalogueAvecModulesDuDocument,
   kwcDuPan,
   MODULE_PAR_DEFAUT_ATELIER,
-  moduleEffectifDuPan, moduleIdDuPan,
+  cotesDuPan, moduleIdDuPan, panneauDuPan, wattEnregistreDuPan,
   type ModuleDocument,
 } from './moduleSelect';
 import { type Panel2Module } from '../../lib/roofPro2';
@@ -451,17 +449,13 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
    * est déjà NOMMÉ par le sélecteur de `zones.ts`).
    */
   const cotesDuModuleDuPanActif = (): Panel2Module | undefined => {
-    const moduleId = ctx.activeArea()?.moduleId;
-    if (!moduleId) return undefined;
-    // ACAL30 — un module archivé (repris du document) se pave avec SES cotes, jamais le défaut.
-    const cotes = cotesPourPan(catalogueAvecModulesDuDocument(catalogueModules, ctx.modulesDuDocument).catalogue, moduleId);
-    return estRefus(cotes) ? undefined : cotes;
+    return cotesDuPan(ctx.activeArea(), catalogueModules, ctx.modulesDuDocument, ctx.documentRelu?.panelWatt);
   };
   /** ACAL851 — le module CHOISI du pan actif (même résolution que ses cotes), `null` sans choix. */
   const moduleDuPanActif = (): ModuleDocument | null => {
-    const moduleId = moduleIdDuPan(ctx.activeArea(), ctx.modulesDuDocument, ctx.documentRelu?.panelWatt);
-    if (!moduleId) return null;
-    const module = moduleEffectifDuPan(catalogueModules, ctx.modulesDuDocument, moduleId); // Lot 22 (reprise) — la résolution de la ligne, du total et du tableau
+    const pan = ctx.activeArea(), releve = ctx.documentRelu?.panelWatt;
+    if (!moduleIdDuPan(pan, ctx.modulesDuDocument, releve) && wattEnregistreDuPan(pan, ctx.modulesDuDocument, releve) === null) return null;
+    const module = panneauDuPan(ctx, pan); // Lot 22 (reprise) — la résolution de la ligne, du total et du tableau
     return estRefus(module) ? null : module;
   }; const kwcLu = (k: number | null): number | null => kwcAffiche(etatEco(ctx).chiffrage, k, etatEco(ctx).horsLigne) ?? null, prodServieAuKwc = (k: number | null): number | null => (modeErp() ? productionServie(etatEco(ctx).chiffrage, kwcLu(k)) : null); if (typeof window !== 'undefined') window.addEventListener?.('offline', () => { if (modeErp() && ctx.dom?.areasTotalSavingsEl?.isConnected !== false) majChiffrage(null); }); // T4-V2-021 — production servie au kWc posé ; ACAL2029 — hors ligne : celle du dernier calcul, et le réseau coupé le dit (l'outil ERP encore affiché)
   /* ═════════ CALX115 — LE SEUIL D'ACCÈS SOLAIRE RETIRE DES EMPLACEMENTS DU POSABLE ═════════

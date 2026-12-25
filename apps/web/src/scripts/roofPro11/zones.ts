@@ -50,7 +50,7 @@ import {
   kwcDuPan,
   lireModulesDisponibles,
   moduleDeDepart,
-  moduleDeclare,
+  moduleUnique,
   avisModuleDesPans,
   moduleEffectifDuPan,
   resoudreModuleDuPan,
@@ -293,7 +293,7 @@ export function idPanEnDouble(zones: readonly { id: string }[]): string | null {
 /** ACAL1415 — un pan et son drapeau « module CHOISI » (contrat `zones[].geometry.moduleChoisi`, ACAL1401) : la
  *  seule source de « choisi ». Absent = module de départ, à confirmer ; `panVierge`/`poserModuleDeDepart` ne
  *  l'écrivent jamais. */
-export type PanAuChoix = AreaRecord & { moduleChoisi?: boolean };
+export type PanAuChoix = AreaRecord & { moduleChoisi?: boolean; /** Session : module par défaut CHOISI à l'écran (la puissance enregistrée du pan ne vaut plus). */ moduleParDefaut?: boolean };
 
 /** Pan NEUF aux valeurs par défaut (toit plat 22°, plein sud), identifiant issu de LA fabrique
  *  `prochainId` : l'unique définition, partagée par le builder (`roof-tool-pro11.ts`) et
@@ -1244,7 +1244,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   /** Les pans posés avec un autre panneau que celui du dossier (ou un panneau supposé) : dit, avec le geste. */
   const avisDuDossier = () => avisModuleDesPans(ctx.areas, ctx.documentRelu, (p) => moduleDuPan(p as AreaRecord) ?? MODULE_PAR_DEFAUT_ATELIER);
   const syncEcartModule = brancherEcartModule(avisDuDossier, (ids) => {
-    const declare = moduleDeclare(ctx.documentRelu);
+    const declare = moduleUnique(ctx.documentRelu);
     if (!declare) return;
     const cotes = cotesDeModule(declare);
     if (estRefus(cotes)) { direRefusModule(cotes.message); return; }
@@ -1344,8 +1344,8 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier
     const actif = ctx.activeAreaId;
     for (const p of cibles) {
-      if (id) { p.moduleId = id; (p as PanAuChoix).moduleChoisi = true; } // ACAL913/ACAL1415 — choisi : plus « de départ »
-      else { delete p.moduleId; delete (p as PanAuChoix).moduleChoisi; } // ACAL1415 — plus de module désigné, plus de choix
+      if (id) { p.moduleId = id; (p as PanAuChoix).moduleChoisi = true; delete (p as PanAuChoix).moduleParDefaut; } // ACAL913/ACAL1415 — choisi : plus « de départ »
+      else { delete p.moduleId; delete (p as PanAuChoix).moduleChoisi; (p as PanAuChoix).moduleParDefaut = true; } // ACAL1415 — plus de module désigné, plus de choix
     }
     direRefusModule(null);
     if (cibles.some((z) => z.id === actif)) deps.recalc?.();

@@ -68,7 +68,7 @@ export function useCompositionEcran(ctx) {
     setAutoFillLoading, setCompositionErreur, profilCi, horsReseau, kwp, selectedLead,
     etudeHoraireDonnees, etudeHoraireChargement, marcheCi, ctxProfilCi, apercuCi, resolveKwcAvec,
     recomposerLignes, avecQuantitesFigees, apercuPompage, tvaStandard, sizing, lines,
-    editId, leadAttendu = null, roi = null,
+    editId, leadAttendu = null, roi = null, phaseSansLead,
   } = ctx
   // D-ACAL-169 — le panneau par défaut de la société : UNE lecture à l'ouverture d'un devis NEUF
   // (jamais d'un devis rouvert), qui pose la puissance de départ (précédence : `ETAT_INITIAL.panelW`,
@@ -317,6 +317,8 @@ export function useCompositionEcran(ctx) {
         // en résout la ville (lead de la société) et reprice la ligne
         // Transport dans l'étape composer. Sans lead : prix catalogue.
         if (selectedLead?.id) body.lead = selectedLead.id
+        // R11-20 — sans lead, les phases du compteur viennent de l'écran.
+        else if (phaseSansLead) body.phase = phaseSansLead
         // Le devis modifié : lié à un calepinage, le serveur chiffre son câble à la longueur tracée.
         if (Number(editId) > 0) body.devis = Number(editId)
         // OFFGRID — champ additif optionnel (contrat backend) : absent quand

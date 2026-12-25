@@ -42,7 +42,8 @@ LIBELLES = {CLE_CATALOGUE: 'Catalogue', 'tva_standard': 'TVA standard', 'tva_pan
             # D-ACAL-278 — ``pose`` dit aussi le compte d'une pose COMPLÈTE (personne ne l'a ajusté).
             'pose': 'Panneaux posés au calepinage',
             # Lane E6e — la paire désignée, dite en un morceau (``service._materiel_designe``).
-            'materiel_designe': "Matériel désigné à l'atelier"}
+            'materiel_designe': "Matériel désigné à l'atelier",
+            'batterie_retenue': 'Batterie'}  # lot 69 (``batterie_dite``)
 
 
 #: Lot 42 (R42-3) — l'OBJET d'un refus dit en mots de métier : le bandeau de la fiche du lead
