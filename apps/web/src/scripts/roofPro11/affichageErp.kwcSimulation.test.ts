@@ -2,17 +2,19 @@
 // Le cas vu à l'écran : « 19,17 kWc · 17 971 kWh/an · simulation » alors que 17 971 kWh est le P50 d'une pose de 11,36 kWc.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS, ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_SIMULATION, peindreBande, texteEconomie, couvertureServie, phraseTiennent, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
+import { ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS, ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_SIMULATION, peindreBande, texteEconomie, couvertureServie, phraseTiennent, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, chiffrageDeLaPose, plansPoses, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
 import { fmtMad } from './dom';
-import { ctxDeBase, panDeTest, rectRing } from './harnaisAtelier';
+import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
+import type { Ctx } from './context';
 import { createOptimizer } from './optimizer';
-import { createZones } from './zones';
-import { chiffresDeLaPose } from './chiffresVariante';
-import { type Ctx } from './context';
+import { createConsumption, type ConsumptionDom } from './consumption';
+import { CONS_WINDOW_HTML } from './consumptionMarkup';
 import { phraseVerdictOmbrage } from './verdictOmbrage';
 import { cePanEstLeSite, kwcDuSite } from './tailleConception';
 import { noteTailleAuto } from './tailleAuto';
+// @ts-ignore — LA fonction de l'ERP (injectée dans l'atelier par la page hôte), module JavaScript sans types
+import { productionHorsPose } from '../../../../../frontend/src/features/calepinage/productionDeLaPose';
 
 const fr = (n: number) => n.toLocaleString('fr-FR');
 const SIM_11_36 = { simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } } as never;
@@ -279,162 +281,137 @@ describe('ACAL2150 — l’écart arrondi à 0 % ne porte aucune mention', () =>
   });
 });
 
-// TOIT-PLAT (enquête) — signalement : « — » à la place de la production d'un toit plat, dans certains états du calepinage.
-// Trois poses plates du constructeur (à plat 0°, plein sud 15°, est-ouest à deux jambes) : la carte lit la valeur servie.
-describe('TOIT-PLAT — la carte du constructeur sur un toit plat', () => {
-  const rendre = (sel: Record<string, unknown>, verrous: string[], chiffrage: (kwc: number) => object) => {
+// Lot 69 (P08-1) — la conception servie (source « standard_ville ») est estimée plein sud : une pose Est-Ouest à la même
+// puissance ne reprend ni sa production ni ses économies ; l'écran dit que la pose n'est pas simulée.
+describe('P08-1 — la production d’une conception plein sud n’est pas celle d’une pose Est-Ouest', () => {
+  const conception = (source: string) => ({ kwc: { valeur: 5.76, etat: 'servi' }, production_annuelle_kwh: { valeur: 8919, etat: 'servi', source },
+    economie_annee1_mad: { valeur: 12599, etat: 'servi', option: 'sans_batterie' }, plan_conception: { inclinaison_deg: 20, azimut_deg: 180 } });
+  const ecran = (famille: 'south' | 'eastwest', source = 'standard_ville') => {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
-    vi.useFakeTimers(); // l'affinage différé d'une inclinaison verrouillée ne part jamais (ni réseau, ni rappel hors DOM)
-    const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dd id="rp9-reco-cover"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
-    const texte = (id: string) => doc.getElementById(id)?.textContent ?? '';
+    vi.useFakeTimers(); // inclinaison verrouillée : l’affinage PVGIS débattu ne part jamais
+    const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
     try {
-      const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: null, rendementPvgis: null }, 8);
-      Object.assign(ctx.sel, sel);
-      for (const v of verrous) ctx.pinned.add(v as never);
-      const opt = createOptimizer(ctx, deps as never);
-      opt.liveResolveFlat();
-      const kwc = Number(texte('rp9-reco-kwc').replace(' kWc', '').replace(',', '.'));
-      opt.majChiffrage(chiffrage(kwc) as never);
-      const pose = [ctx.layoutPlan?.family, Math.round(ctx.layoutPlan?.tiltDeg ?? -1)];
-      return { kwc, pose, apres: texte('rp9-reco-prod') };
-    } finally {
-      vi.useRealTimers();
-      g.document = avant;
-    }
+      const { ctx, deps } = montagePlat(rectRing(12, 9), { chiffrage: conception(source), jugerLaPose: productionHorsPose, rendementPvgis: null }, 8);
+      Object.assign(ctx.sel, { family: famille, tilt: famille === 'eastwest' ? 10 : 20 }); // 20° plein sud : le plan servi de la conception
+      ['family', 'tilt'].forEach((k) => ctx.pinned.add(k as never));
+      createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never).liveResolveFlat();
+      const texte = (id: string) => doc.getElementById(id)?.textContent ?? '';
+      return { kwc: texte('rp9-reco-kwc'), prod: texte('rp9-reco-prod'), eco: texte('rp9-reco-savings') };
+    } finally { vi.useRealTimers(); g.document = avant; }
   };
-  const POSES: [string, Record<string, unknown>, string[]][] = [
-    ['à plat, inclinaison 0', { tilt: 0 }, ['tilt']],
-    ['plein sud 15°', { tilt: 15 }, ['tilt']],
-    ['est-ouest à deux jambes', { family: 'eastwest', tilt: 10 }, ['family', 'tilt']],
-  ];
-  const sim = (kwc: number) => ({ simulation: { p50_kwh: 17971, a_jour: true, kwc } });
-  it('les trois montages posent bien la pose annoncée', () => {
-    expect(POSES.map(([, sel, verrous]) => rendre(sel, verrous, sim).pose)).toEqual([['south', 0], ['south', 15], ['eastwest', 10]]);
-  });
 
-  it.each(POSES)('%s : le P50 servi à la puissance posée est affiché, jamais « — »', (_cas, sel, verrous) => {
-    const { kwc, apres } = rendre(sel, verrous, sim);
-    expect(kwc).toBeGreaterThan(0);
-    expect(apres).toBe(`${fr(17971)} kWh/an · simulation`);
+  it('plein sud : les chiffres servis, comme avant', () => {
+    expect(ecran('south')).toEqual({ kwc: '5,76 kWc', prod: `${fr(8919)} kWh/an · estimation`, eco: `${fmtMad(12599)}/an` });
   });
-  it.each(POSES)('%s : conception servie et simulation périmée : la conception, dite « estimation »', (_cas, sel, verrous) => {
-    const { apres } = rendre(sel, verrous, (kwc) => ({ kwc: { valeur: kwc, etat: 'servi' }, production_annuelle_kwh: { valeur: 9100, etat: 'servi' }, simulation: { a_jour: false } }));
-    expect(apres).toBe(`${fr(9100)} kWh/an · estimation`);
+  it('Est-Ouest à la même puissance : ni la production ni les MAD de la conception, la raison et le geste dits', () => {
+    const vu = ecran('eastwest');
+    expect(vu.kwc).toBe('5,76 kWc');
+    expect(vu.prod).not.toContain(fr(8919));
+    expect(vu.prod).toContain('plein sud');
+    expect(vu.prod).toContain('votre pose Est-Ouest 10°');
+    expect(vu.prod).toContain('lancez la simulation');
+    expect(vu.eco).toBe('économie non calculée pour votre pose Est-Ouest 10°');
   });
-  it.each(POSES)('%s : sans conception servie (aucun lead) et simulation périmée : « — », aucune valeur à jour (voulu)', (_cas, sel, verrous) => {
-    const { apres } = rendre(sel, verrous, () => ({ kwc: { valeur: null, etat: 'non_servi' }, production_annuelle_kwh: { valeur: null, etat: 'non_servi' }, simulation: { a_jour: false } }));
-    expect(apres).toBe('—');
-  });
-
-  // Le Total lit la production servie quel que soit le calcul d'écran (`annualKwh`, 0 compris), comme la carte.
-  it('Total à calcul d’écran nul (0) avec P50 à jour servi : le P50, comme la carte', () => {
-    const chiffrage = { production_annuelle_kwh: { valeur: null, etat: 'non_servi' }, simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } } as never;
-    expect(texteTotalProduction(0, 11.36, true, chiffrage)).toBe(productionSansServie(chiffrage, 11.36));
+  it('conception calculée sur la pose enregistrée : ses chiffres restent, Est-Ouest compris', () => {
+    expect(ecran('eastwest', 'calepinage_enregistre').prod).toBe(`${fr(8919)} kWh/an · estimation`);
   });
 });
 
-// UN-CHIFFRE-CONSTRUCTEUR — les fonctions de COMPOSITION réelles (`renderConfig`, `renderAreasPanel`) : la carte, la bande, le
-// Total et la carte de la variante posée disent UN chiffre de production.
-const MODULE_710 = { id: 'produit-7', produitId: 7, libelle: 'Module 710 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: 710, source: 'fiche' };
-const SIMULEE = (p50: number) => ({ kwc: { valeur: 15.62, etat: 'servi' }, production_annuelle_kwh: { valeur: p50, etat: 'servi', source: SOURCE_SIMULATION },
-  economie_annee1_mad: { valeur: null, etat: ETAT_DEVIS_A_METTRE_A_JOUR }, simulation: { p50_kwh: p50, a_jour: true, kwc: 15.62 } });
-/** Rend la toiture de `n` panneaux de 710 W, dont `raccordes` sur une chaîne. `annualKwh` : le calcul d'écran du gagnant. */
-const composer = (chiffrage: object | null, raccordes: number, annualKwh = 26000, n = 22) => {
-  const g = globalThis as unknown as { document?: Document };
-  const avant = g.document;
-  const doc = (g.document = new JSDOM('<!doctype html><body><div id="rp9-results"></div><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><dd id="rp9-reco-savings"></dd></dl>'
-    + '<p id="rp9-reco-band"></p><p id="rp9-reco-why"></p><p id="rp9-need-note"></p><div id="rp9-variants"></div><div id="rp9-areas"><ul id="liste"></ul></div><dd id="tot-prod"></dd><dd id="tot-kwc"></dd></body>').window.document);
-  try {
-    const modules = new Map(Array.from({ length: n }, (_, i) => [`area-1#${i + 1}`, [0, 0, 0]] as const));
-    const chaines = new Map(Array.from({ length: raccordes }, (_, i) => [`area-1#${i + 1}`, 'chaîne 1'] as const));
-    const GRILLE = { panelOrientation: 'portrait', count: n, kwc: 12.1, panels: [], rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1 };
-    const gagnant = { family: 'south', tiltDeg: 20, layout: 'portrait', margin: 'keep', orientation: 'south', placedCount: n, kwc: 12.1, annualKwh, savingsLow: 1, savingsHigh: 2 };
-    const ligne = { family: 'south', tiltDeg: 20, orientation: 'portrait', layoutLabel: 'portrait', margin: 'keep', azimuthAxis: 'south', azimuthDeg: 180, placedCount: 22, fitCount: 22, kwc: 15.62, annualKwh, pctOfTarget: 90, label: 'x' };
-    const pan = { id: 'area-1', label: '', vertices: rectRing(20, 14), obstacles: [], roofType: 'flat', pitchDeg: 22, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, result: null, renderPlan: null, moduleId: 'produit-7' };
-    const ctx = { opts: { ...(chiffrage ? { chiffrage } : {}), modulesDisponibles: { calepinage: 1, modules: [{ module: MODULE_710, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null } },
-      centroidLat: 33.5, rec: { targetAnnualKwh: 30000 }, prodTarget: 30000, neededPanels: 22, batiments: [], centroid: [-7, 33], environment: [], shadeObstructions: [], obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan,
-      vertices: pan.vertices, roofType: 'flat', closed: true, pinned: new Set(), v4YieldCache: new Map(), affectationColoration: { colorByModule: modules, labelByModule: chaines, legend: [] },
-      liveResult: { winner: gagnant, target: 30000 }, matrixResult: { rows: [ligne] }, shadeAnnualFactor: 1, horizonAnnualFactor: 1,
-      dom: { areasWindowEl: doc.getElementById('rp9-areas'), areasListEl: doc.getElementById('liste'), areasTotalProdEl: doc.getElementById('tot-prod'), areasTotalKwcEl: doc.getElementById('tot-kwc') } } as unknown as Ctx;
-    const deps = { renderScene: vi.fn(), paintComparison: vi.fn(), highlightRow: vi.fn(), syncProductionWindow: vi.fn(), prefillLead: vi.fn(), syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 800, obstructionRings: vi.fn(() => []), setStatus: vi.fn() };
-    createOptimizer(ctx, deps as never).renderConfig({ pack: { origin: [-7, 33], ringENU: [], azimuthDeg: 0, portrait: GRILLE, landscape: GRILLE } as never, grid: GRILLE as never, family: 'south', tiltDeg: 20, azimuthDeg: 180, isReco: true, title: 't', why: 'w', rowId: null });
-    createZones(ctx, { setStatus: vi.fn() }).renderAreasPanel();
-    const t = (id: string) => (doc.getElementById(id)?.textContent ?? '').replace(/[\u202f\u00a0]/g, ' ');
-    return { carte: t('rp9-reco-prod'), bande: t('rp9-reco-band'), total: t('tot-prod'), variante: t('rp9-variants'), kwc: t('rp9-reco-kwc'), totalKwc: t('tot-kwc'), ligne: (doc.querySelector('[data-area-row]')?.textContent ?? '').replace(/[\u202f\u00a0]/g, ' ') };
-  } finally { g.document = avant; }
-};
-const kwhAn = (n: number) => `${fr(n)} kWh/an`.replace(/[\u202f\u00a0]/g, ' ');
-
-describe('UN-CHIFFRE-CONSTRUCTEUR — la carte de la variante posée dit le P50 de la carte et du Total', () => {
-  it.each([22, 18])('%i panneaux raccordés sur 22, simulation à jour : le même nombre partout, dit « simulation »', (raccordes) => {
-    const r = composer(SIMULEE(20781), raccordes);
-    const dit = `${kwhAn(20781)} · simulation`;
-    expect(r.carte).toBe(dit);
-    expect(r.total).toBe(dit);
-    expect(r.variante).toContain(`22 panneaux · 15,62 kWc · ${dit}`);
-    expect(r.variante).not.toContain('voir le Total');
-  });
-});
-
-// UN-CHIFFRE-CONSTRUCTEUR — 20 × 710 W = 14,2 kWc : la carte dit « 14,20 », le Total et la ligne du pan aussi.
-describe('UN-CHIFFRE-CONSTRUCTEUR — le kWc des zones à deux décimales, comme la carte', () => {
-  it('ERP : carte, ligne du pan et Total disent « 14,20 kWc »', () => {
-    const r = composer({ simulation: { a_jour: false } }, 20, 26000, 20);
-    expect(r.kwc).toBe('14,20 kWc');
-    expect(r.totalKwc).toBe(r.kwc);
-    expect(r.ligne).toContain(`20 panneaux · ${r.kwc}`);
-  });
-  it('le tableau par pan dit « 14,20 » (deux décimales), comme la carte et le tableau Site', () => {
-    const g = globalThis as unknown as { document?: Document };
+describe('P08-1 — les autres écarts de pose : inclinaison seule, pan de toit à l’est, une zone parmi plusieurs', () => {
+  const conception = (inclinaison: number) => ({ kwc: { valeur: 5.76, etat: 'servi' }, production_annuelle_kwh: { valeur: 8919, etat: 'servi', source: 'standard_ville' },
+    economie_annee1_mad: { valeur: 12599, etat: 'servi', option: 'sans_batterie' }, plan_conception: { inclinaison_deg: inclinaison, azimut_deg: 180 } });
+  const jouer = (inclinaison: number, preparer: (ctx: Ctx, o: ReturnType<typeof createOptimizer>) => void) => {
+    const g = globalThis as { document?: unknown };
     const avant = g.document;
-    const doc = (g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul></div></body>').window.document);
+    vi.useFakeTimers();
+    const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
     try {
-      // Le pan NON ouvert est lu sur son plan de rendu : 20 × 710 W.
-      const grid = { panels: Array.from({ length: 20 }, (_, i) => ({ cx: i, cy: 0 })), kwc: 14.2 };
-      const renderPlan = { pack: { origin: [-7.6, 33.59], azimuthDeg: 180 }, grid, tiltDeg: 13, family: 'south', flush: false, count: 20 } as never;
-      const areas = ['area-1', 'area-2'].map((id) => panDeTest(id, { renderPlan, roofType: 'flat', moduleId: 'produit-7' }));
-      const ctx = { ...ctxDeBase(areas, 'area-1'), opts: { modulesDisponibles: { calepinage: 1, modules: [{ module: MODULE_710, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null } },
-        activeArea: () => areas[0], closed: true, dom: { areasWindowEl: doc.getElementById('rp9-areas'), areasListEl: doc.getElementById('liste') } } as unknown as Ctx;
-      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
-      expect(doc.querySelectorAll('[data-pan-stat="area-2"] td')[2]?.textContent).toBe('14,20');
+      const { ctx, deps } = montagePlat(rectRing(12, 9), { chiffrage: conception(inclinaison), jugerLaPose: productionHorsPose, rendementPvgis: null }, 8);
+      Object.assign(ctx.sel, { family: 'south', tilt: 10 });
+      ['family', 'tilt'].forEach((k) => ctx.pinned.add(k as never));
+      preparer(ctx, createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never));
+      const texte = (id: string) => doc.getElementById(id)?.textContent ?? '';
+      const relu = ctx.opts.chiffrage;
+      return { prod: texte('rp9-reco-prod'), eco: texte('rp9-reco-savings'), total: texteTotalProduction(30000, 5.76, true, relu), servie: productionServie(relu, 5.76) };
+    } finally { vi.useRealTimers(); g.document = avant; }
+  };
+
+  it('même pose que la conception (10° plein sud) : le même chiffre qu’avant, sans phrase', () => {
+    const vu = jouer(10, (_ctx, o) => o.liveResolveFlat());
+    expect(vu).toEqual({ prod: `${fr(8919)} kWh/an · estimation`, eco: `${fmtMad(12599)}/an`, total: `${fr(8919)} kWh/an · estimation`, servie: 8919 });
+  });
+  it('inclinaison seule (10° posés, conception à 30°) : ni kWh ni MAD', () => {
+    const vu = jouer(30, (_ctx, o) => o.liveResolveFlat());
+    expect(vu.servie).toBeNull();
+    expect(vu.prod).toContain('plein sud (inclinaison 30°) ; votre pose plein sud 10° n’est pas encore simulée');
+    expect(vu.total).not.toContain(fr(8919));
+    expect(vu.eco).toBe('économie non calculée pour votre pose plein sud 10°');
+  });
+  it('toit en pente, pan orienté est à 25° : le chiffre plein sud n’est pas le sien', () => {
+    const vu = jouer(30, (ctx, o) => {
+      Object.assign(ctx, { roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 90 });
+      (o as unknown as { majChiffrage: (bloc: unknown) => void }).majChiffrage(conception(30)); // le type Optimizer ne la déclare pas
+    });
+    expect(vu.servie).toBeNull();
+    expect(vu.total).toContain('votre pose orientée est 25°');
+  });
+  it('plusieurs zones dont une Est-Ouest : le Total n’additionne pas un chiffre plein sud pour elle', () => {
+    const vu = jouer(10, (ctx, o) => {
+      ctx.areas.push({ id: 'z2', geometrieEnregistree: { family: 'eastwest', tiltDeg: 10, azimuthDeg: 90, flush: false, count: 6 } } as never);
+      o.liveResolveFlat();
+    });
+    expect(vu.servie).toBeNull();
+    expect(vu.total).not.toContain(fr(8919));
+    expect(vu.total).toContain('votre pose Est-Ouest 10°');
+  });
+});
+
+describe('P08-1 — « Affiner ma consommation » : ni kWh, ni MAD, ni taux pour une pose qui n’est pas celle de la conception', () => {
+  const conception = { kwc: { valeur: 5.76, etat: 'servi' }, production_annuelle_kwh: { valeur: 8919, etat: 'servi', source: 'standard_ville' },
+    economie_annee1_mad: { valeur: 12599, etat: 'servi', option: 'sans_batterie' }, plan_conception: { inclinaison_deg: 20, azimut_deg: 180 } };
+  const jour = Array.from({ length: 24 }, (_, h) => (h >= 8 && h < 18 ? 2.4 : 0));
+  const rendre = (pose: Record<string, unknown>) => {
+    const g = globalThis as { document?: unknown };
+    const avant = g.document;
+    const doc = (g.document = new JSDOM(`<!doctype html><body>${CONS_WINDOW_HTML}</body>`).window.document);
+    try {
+      const ctx = { opts: {}, consMode: true, consCurve: new Array(24).fill(0), consAppliances: [], consCharges: [], consSeasonal: false,
+        prodPanels: 8, prodMonth: 5, prodSpecificDate: null, shadeAnnualFactor: 1, horizonAnnualFactor: 1, neededAuto: false, neededPanels: 8,
+        centroidLat: 33.5, areas: [{ id: 'A' }], activeAreaId: 'A', closed: true, roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180, ...pose,
+        prodScaled: { annualKwh: 8919, monthlyKwh: new Array(12).fill(743), dailyKwhByMonth: new Array(12).fill(24), typicalDayByMonth: new Array(12).fill(jour) },
+      } as unknown as Ctx;
+      ctx.opts.chiffrage = chiffrageDeLaPose({ brut: conception, horsLigne: '' }, null, true, (c) => productionHorsPose({ chiffrage: c, plans: plansPoses(ctx) }));
+      const $ = (id: string) => doc.getElementById(id) as never;
+      createConsumption(ctx, { consWindowEl: $('rp9-cons-window'), consSelfEl: $('rp9-cons-self'), consSavingsEl: $('rp9-cons-savings'),
+        consBattEl: $('rp9-cons-batt'), consPaybackEl: $('rp9-cons-payback'), consMonthlyChartEl: $('rp9-cons-month-chart'), consGraphEl: $('rp9-cons-graph') } as unknown as ConsumptionDom,
+      { renderActive: () => {}, clampNeeded: (n) => n, monthlyBill: () => 1500, fmt1: (n) => n.toFixed(1) }).renderConsumption();
+      const el = (id: string) => doc.getElementById(id)!;
+      return { self: el('rp9-cons-self').textContent, eco: el('rp9-cons-savings').textContent, batt: el('rp9-cons-batt').textContent,
+        ligne: el('rp9-cons-payback').hidden ? '' : el('rp9-cons-payback').textContent, mois: el('rp9-cons-month-chart').innerHTML,
+        aire: el('rp9-cons-graph').querySelectorAll('path').length };
     } finally { g.document = avant; }
-  });
-  it('site public : le texte d’avant', () => {
-    const r = composer(null, 20, 26000, 20);
-    expect(r.totalKwc).toBe('14,2 kWc');
-    expect(r.ligne).toContain('20 panneaux · 14,2 kWc');
-  });
-});
-
-// UN-CHIFFRE-CONSTRUCTEUR — bloc `source:'simulation'`, 18 raccordés sur 22 : jamais 20 781 × 18/22 ; calcul d'écran nul compris.
-describe('UN-CHIFFRE-CONSTRUCTEUR — simulation à jour, 18 raccordés sur 22, par les fonctions de composition', () => {
-  it.each([26000, 0])('calcul d’écran %i : carte, « Année 1 » et Total disent le P50 servi, jamais réduit une seconde fois', (annualKwh) => {
-    const r = composer(SIMULEE(20781), 18, annualKwh);
-    expect(r.carte).toBe(`${kwhAn(20781)} · simulation`);
-    expect(r.total).toBe(r.carte);
-    expect(r.bande).toContain(`Année 1 ~${kwhAn(20781)} (simulation)`);
-    for (const texte of [r.carte, r.bande, r.total, r.variante]) expect(texte).not.toContain(kwhAn(Math.round((20781 * 18) / 22)));
-  });
-});
-
-describe('UN-CHIFFRE-CONSTRUCTEUR — la pose reçoit le P50 en paramètre, jamais de la dernière lecture faite ailleurs', () => {
-  const carte = { count: 22, kwc: 15.62, annualKwh: 26000 };
-  const autre = SIMULEE(9999) as never;
-  const lu = (k: number | null) => p50ADate(SIMULEE(20781) as never, k);
-  const prodServie = (k: number | null) => {
-    const servie = productionServie(SIMULEE(20781) as never, k);
-    productionServie(autre, k); // une autre lecture, entre la sienne et le P50
-    return servie;
   };
-  it('une lecture d’un autre bloc ne change pas le nombre de la carte', () => {
-    expect(chiffresDeLaPose(carte, null, prodServie, null, lu).annualKwh).toBe(20781);
-    productionServie(autre, 15.62);
-    expect(chiffresDeLaPose(carte, null, () => null, null, lu).annualKwh).toBe(20781);
+  const plat = (family: string, tiltDeg: number) => ({ liveResult: { winner: { family, tiltDeg, placedCount: 8, orientation: 'portrait' } } });
+  const attendreRien = (vu: ReturnType<typeof rendre>, pose: string) => {
+    expect(vu).toMatchObject({ self: '—', eco: '—', batt: '—', mois: '', aire: 0 });
+    expect(vu.ligne).toContain(`votre pose ${pose} n’est pas encore simulée, lancez la simulation`);
+    expect(vu.ligne).not.toMatch(/kWh|MAD|%/);
+  };
+
+  it('plein sud à l’inclinaison de la conception : autoconsommation, économies et production dessinée, comme avant', () => {
+    const vu = rendre(plat('south', 20));
+    expect(vu.self).toMatch(/\d.*kWh\/j/);
+    expect(vu.eco).toMatch(/\d.*MAD/);
+    expect(vu.mois).toContain('kWh autoconsommés');
+    expect(vu.aire).toBeGreaterThan(0);
   });
-  it('deux appels de mêmes arguments rendent le même résultat', () => {
-    const une = chiffresDeLaPose(carte, null, () => null, null, lu);
-    expect(chiffresDeLaPose(carte, null, () => null, null, lu)).toEqual(une);
-    expect(une).toMatchObject({ annualKwh: 20781, simulee: true, estimee: false });
+  it('Est-Ouest 10° : rien de la production de la conception, la raison et le geste dits', () => {
+    attendreRien(rendre(plat('eastwest', 10)), 'Est-Ouest 10°');
+  });
+  it('pan de toit à 25°, azimut 240° : pareil', () => {
+    const vu = rendre({ roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 240 });
+    attendreRien(vu, vu.ligne!.split('votre pose ')[1]?.split(' n’est')[0] ?? '?');
+    expect(vu.ligne).toContain('25°');
   });
 });

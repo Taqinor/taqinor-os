@@ -219,6 +219,18 @@ describe('SaisiesElectriques (ACAL153)', () => {
 
     expect(await screen.findByTestId('acal153-erreur')).toBeInTheDocument()
   })
+
+  it('lecture hors délai : un délai est dit, « Réessayer » relit et le formulaire s’affiche', async () => {
+    calepinageApi.calepinages.entreeElectrique.mockRejectedValueOnce({ code: 'ECONNABORTED' })
+      .mockResolvedValue({ data: { ...EXEMPLE, entree: ENTREE } })
+
+    rendre()
+
+    expect(await screen.findByTestId('acal153-erreur')).toHaveTextContent('plus de temps que prévu')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('acal153-formulaire')).toBeInTheDocument()
+    expect(screen.queryByTestId('acal153-erreur')).toBeNull()
+  })
 })
 
 const serveur = (entree) => serveurEntree(calepinageApi.calepinages, EXEMPLE, entree)

@@ -1,3 +1,5 @@
+import { formatDate } from '../../lib/format.js'
+
 // Statuts du chantier (réalisation physique) — couche INDÉPENDANTE de
 // l'entonnoir lead (STAGES.py) et des statuts de document devis/facture.
 // Liste FERMÉE, en ordre d'entonnoir. « annulé » est un drapeau, pas une étape.
@@ -512,3 +514,11 @@ export function refusDuGlisser(inst, versStatut) {
     + "ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne "
     + `${statusLabel(canonicalStatus(inst.statut))}.`
 }
+
+/* ACHT1528 — réserve RETIRÉE (saisie par erreur) : le serveur garde son `statut` et
+   remplit `retrait` = {le, par, motif}. Elle n'est plus ni ouverte ni levée. */
+export const estReserveOuverte = (r) => !r.retrait && r.statut === 'ouverte'
+export const libelleRetrait = ({ le, par, motif }) => [
+  `Retirée${le ? ` le ${formatDate(String(le).slice(0, 10))}` : ''}`,
+  par ? `par ${par}` : null, motif ? `· motif : ${motif}` : null,
+].filter(Boolean).join(' ')

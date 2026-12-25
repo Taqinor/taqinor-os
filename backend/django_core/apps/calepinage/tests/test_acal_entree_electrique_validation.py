@@ -20,6 +20,7 @@ import re
 from decimal import Decimal
 from unittest import mock
 
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
@@ -29,11 +30,14 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import URLResolver, reverse
 from django.utils import timezone
 
+from rest_framework.test import APIClient
+
 from apps.calepinage.models import (
     Calepinage, CalepinageVariante, CalepinageVersion, GabaritDossierReglementaire, ParametresCalepinage, PhotoSite,
     ReleveTerrain, SystemeFixation,
 )
 from apps.calepinage.permissions import CAL_VOIR
+from apps.calepinage.services.horizon import ClientHorizon
 from apps.calepinage.services.electrique import (
     CLE_ENTREE, EntreeInvalide, enregistrer_entree,
 )
@@ -763,6 +767,9 @@ class EvaluationEnLectureSeule(BaseValidation):
         self.assertEqual(self.api.post(url_entree(self.calepinage.pk), {'dc_m': 33}, format='json').status_code, 409)
 
 
+PNG_1PX = b'\x89PNG\r\n\x1a\n' + b'\x00' * 16
+
+
 class LecturesEnLectureSeule(BaseValidation):
     """Lot 69 — une LECTURE (GET) ne lance ni n'écrit rien pour qui ne peut que lire : lecteur, dossier
     archivé, dossier figé par un devis accepté. L'éditeur d'un dossier libre garde tout."""
@@ -799,7 +806,8 @@ class LecturesEnLectureSeule(BaseValidation):
         jour = timezone.localdate()
         photo = PhotoSite.objects.create(attachment=Attachment.objects.create(
             company=self.company, content_type=ContentType.objects.get_for_model(Calepinage),
-            object_id=self.calepinage.pk, file_key='lot69/photo.jpg', filename='photo.jpg'), prise_le=jour, **dossier)
+            object_id=self.calepinage.pk, file_key='attachments/lot69/photo.jpg', filename='photo.jpg'),
+            prise_le=jour, **dossier)
         rangs = {
             'pk': self.calepinage.pk, 'photo_id': photo.pk, 'zone_id': 'z1',
             'version_id': CalepinageVersion.objects.create(roof_layout=LAYOUT, **dossier).pk,
@@ -834,16 +842,32 @@ class LecturesEnLectureSeule(BaseValidation):
                   'calepinage-pente-terrain': {'surface': 'z1'}}
     #: Le téléchargement mis en page hors requête : son suivi (``BackgroundJob``) et sa tâche, qui n'écrivent rien
     #: sur le dossier (le lecteur reçoit le PDF d'un devis accepté).
+    #: Servies par les bouchons (fichiers, PVGIS) : un refus ne prouverait rien sur leur lecture.
+    SERVIES = {'calepinage-photo-fichier', 'calepinage-roof-image-fichier', 'calepinage-plan-importe-fichier',
+               'calepinage-horizon'}
     PDF_PREPARES = {'calepinage-rapport-etude-pdf', 'calepinage-document-asbuilt-pdf'}
 
     def test_aucune_route_get_ne_lance_ni_n_ecrit_en_lecture_seule(self):
         """CHAQUE route GET du calepinage, dossier simulé et dessiné : le lecteur (libre, archivé, figé) et l'éditeur
         d'un dossier archivé ou figé ne mettent aucun calcul en file et n'écrivent rien."""
         simule = calepinage_simule_reel(LAYOUT_PLANCHE_SIMULABLE)
-        Calepinage.objects.filter(pk=self.calepinage.pk).update(
-            roof_layout=simule.roof_layout, resultat=dict(simule.resultat, **{CLE_ENTREE: self.entree_initiale}))
         routes, lecteur = self._routes_get(), self._compte('balayage', [CAL_VOIR])
         self.assertGreater(len(routes), 80)
+        self.assertLessEqual(self.SERVIES, set(routes))
+        fond = Attachment.objects.create(
+            company=self.company, content_type=ContentType.objects.get_for_model(Calepinage),
+            object_id=self.calepinage.pk, file_key='attachments/lot69/plan.png', filename='plan.png', mime='image/png')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            roof_image='attachments/lot69/toit.png',
+            resultat=dict(simule.resultat, **{CLE_ENTREE: self.entree_initiale}),
+            roof_layout=dict(simule.roof_layout, underlay={'kind': 'plan', 'attachmentId': fond.pk}))
+        # Le magasin de fichiers et PVGIS sont absents : bouchonnés à la frontière, la route répond 200 et vite.
+        for bouchon in (mock.patch('apps.records.storage.fetch_attachment', return_value=(PNG_1PX, None)),
+                        mock.patch.object(ClientHorizon, '_appeler',
+                                          return_value=({'outputs': {'horizon_profile': [{'A': 0, 'H_hor': 5}]}},
+                                                        False))):
+            bouchon.start()
+            self.addCleanup(bouchon.stop)
         ranger = functools.partial(ConceptionLead.ranger, lead=Lead.objects.get(pk=self.calepinage.lead_id))
         fautives = {}
         for dossier, api, poser in (
@@ -868,6 +892,8 @@ class LecturesEnLectureSeule(BaseValidation):
                            if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
                 if nom in self.PDF_PREPARES:
                     lances = [x for x in lances if x != 'calepinage.preparer_rapport' and 'core_backgroundjob' not in x]
+                if nom in self.SERVIES and reponse.status_code != 200:
+                    lances.append('erreur %s' % reponse.status_code)
                 if reponse.status_code >= 500 and (nom, connection.vendor) != ('calepinage-list', 'sqlite'):
                     lances.append('erreur %s' % reponse.status_code)  # une route tombée ne prouve rien
                 if self._ligne() != avant:
@@ -875,6 +901,40 @@ class LecturesEnLectureSeule(BaseValidation):
                 if lances:
                     fautives.setdefault(nom, {})[dossier] = lances
         self.assertEqual(fautives, {})
+
+    def test_aucune_route_get_publique_ne_lance_ni_n_ecrit(self):
+        """La page publique (clé en lecture seule) est un LECTEUR, dossier libre compris : chaque route GET du
+        calepinage de l'API publique, lue de son routeur, ne met aucune tâche en file et n'écrit rien."""
+        from apps.publicapi import public_urls
+
+        simule = calepinage_simule_reel(LAYOUT_PLANCHE_SIMULABLE)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            roof_layout=simule.roof_layout, resultat=dict(simule.resultat, **{CLE_ENTREE: self.entree_initiale}))
+        _cle, brute = django_apps.get_model('publicapi', 'ApiKey').issue(
+            company=self.company, label='balayage', scopes=['read:calepinages'])
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Api-Key {brute}')
+        routes = {
+            motif.name: '/api/public/v1' + reverse(
+                motif.name, urlconf=public_urls.__name__,
+                kwargs={nom: self.calepinage.pk for nom in motif.pattern.regex.groupindex if nom != 'format'})
+            for motif in public_urls.router.urls if motif.name.startswith('public-calepinage')}
+        self.assertIn('public-calepinage-resultat', routes)
+        for nom, chemin in routes.items():
+            with self.subTest(route=nom):
+                cache.clear()
+                avant = self._ligne()
+                with mock.patch('celery.app.task.Task.apply_async', autospec=True) as tache, \
+                        CaptureQueriesContext(connection) as requetes:
+                    reponse = api.get(chemin)
+                self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+                self.assertEqual([a.args[0].name for a in tache.call_args_list], [])
+                # La clé et le compteur d'appels notent leur propre usage : ce n'est pas le dossier.
+                self.assertEqual([r['sql'][:60] for r in requetes.captured_queries
+                                  if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))
+                                  and not re.match(r'(UPDATE|INSERT INTO) "(publicapi_|core_apiusagerecord)',
+                                                   r['sql'])], [])
+                self.assertEqual(self._ligne(), avant)
 
     LECTURES = ('resultat/', 'entree-electrique/', 'pret-a-envoyer/')
 

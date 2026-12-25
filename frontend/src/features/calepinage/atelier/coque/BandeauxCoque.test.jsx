@@ -22,6 +22,7 @@ import BandeauDevisLie from './BandeauDevisLie'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import BandeauBrouillon from '../BandeauBrouillon'
+import BandeauxAtelier from '../BandeauxAtelier'
 import { partSelonLaSimulation } from './etapes/panneaux/sources'
 import { Indicateur } from './primitives'
 
@@ -1515,5 +1516,111 @@ describe('PAYSAGE-BAS — téléphone couché : le plan garde la hauteur de l’
   it('les Résultats en Expert gardent leur pleine largeur, poignée hors du rail', () => {
     expect(bloc).toContain(":not([data-expert='1'][data-etape='resultats']) .cal-panneau-etape.cal-panneau-etape:not([data-replie='1']):not([data-tiroir='1']):not([hidden]) { width: var(--cal-panneau-bas)")
     expect(bloc).toContain("[data-expert='1'][data-etape='resultats'] .cal-panneau-etape.cal-panneau-etape:not([data-replie='1']):not([hidden]) { margin-left: 28px; }")
+  })
+})
+
+describe('BandeauAlertes — un pan posé avec un autre panneau que celui du dossier', () => {
+  it('le dit à l’étape Panneaux aussi, et « Reposer » clique le geste du script', async () => {
+    const surGeste = vi.fn()
+    const r = render(
+      <div className="cal-coque" data-etape="panneaux">
+        <BandeauAlertes calepinageId={null} />
+        <div id="rp9-pan-module-ecart" hidden><span id="rp9-pan-module-ecart-texte" />
+          <button type="button" id="rp9-pan-module-reposer" onClick={surGeste} /></div>
+      </div>)
+    expect(screen.queryByTestId('cal-ecart-module')).toBeNull()
+    const noeud = r.container.querySelector('#rp9-pan-module-ecart')
+    await act(async () => {
+      noeud.querySelector('span').textContent = 'Toit nord est posé en 720 W, le dossier déclare 715 W.'
+      noeud.dataset.reposable = '1'
+      noeud.hidden = false
+      await Promise.resolve()
+    })
+    expect(screen.getByTestId('cal-ecart-module').textContent).toContain('posé en 720 W, le dossier déclare 715 W')
+    fireEvent.click(screen.getByRole('button', { name: 'Reposer avec le panneau du dossier' }))
+    expect(surGeste).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ACAL1807 — au téléphone, le brouillon reste entier, les AUTRES alertes tiennent derrière « N alertes »', () => {
+  const simuler = (telephone) => vi.stubGlobal('matchMedia', (q) => ({
+    matches: telephone && q === '(max-width: 599px)', media: q, addEventListener() {}, removeEventListener() {} }))
+  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+  const repliees = (c) => [...c.querySelectorAll('[data-repliee]')].map((e) => e.getAttribute('data-testid'))
+  const BROUILLON = <div key="b" className="cal-brouillon-bandeau" data-testid="brouillon"><button type="button">Reprendre le brouillon</button></div>
+  const SITE = <p key="s" data-testid="pv-sans-gps" data-alerte-nom="position approximative" role="status">Position approximative.</p>
+  const AVERT = <ul key="a" data-testid="avert" data-alerte-nom="avertissement du dossier"><li>Aucune géométrie.</li></ul>
+  const repli = (c) => c.querySelector('.cal-coque-alertes').getAttribute('data-repli')
+  const monter = async (bandeaux) => {
+    const r = render(<BandeauAlertes><p className="sr-only">Prêt</p>{bandeaux}</BandeauAlertes>)
+    await act(async () => {})
+    return r
+  }
+
+  it('brouillon + 2 alertes : le brouillon n’est jamais replié, la ligne nomme les deux autres et se déplie', async () => {
+    simuler(true)
+    const r = await monter([BROUILLON, SITE, AVERT])
+    expect(repliees(r.container)).toEqual(['pv-sans-gps', 'avert'])
+    expect(repli(r.container)).toBe('brouillon')
+    const ligne = screen.getByRole('button', { name: '+2 alertes : position approximative, avertissement du dossier' })
+    expect(ligne.getAttribute('aria-expanded')).toBe('false')
+    expect(ligne.parentElement.getAttribute('role')).toBe('status')
+    expect(ligne.parentElement.getAttribute('aria-label')).toBe('+2 alertes : position approximative, avertissement du dossier')
+    await act(async () => { fireEvent.click(ligne) })
+    expect(repliees(r.container)).toEqual([])
+    expect(screen.getByRole('button', { name: 'Réduire' }).getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('sans brouillon, « Site non localisé » reste affiché à côté de la ligne ; bloquante et « Conception rapide » aussi', async () => {
+    simuler(true)
+    const r = await monter([SITE, AVERT])
+    expect(repliees(r.container)).toEqual(['avert'])
+    expect(repli(r.container)).toBe('cote')
+    expect(screen.getByRole('button', { name: '+1 alerte : avertissement du dossier' })).toBeTruthy()
+    cleanup()
+    const bloque = await monter([<div key="c" data-testid="conflit"><p role="alert">Conflit.</p></div>,
+      <div key="q" data-testid="cal-conception-rapide" role="status"><p>Conception rapide</p></div>, BROUILLON, AVERT])
+    expect(repliees(bloque.container)).toEqual(['avert'])
+    expect(repli(bloque.container)).toBe('1')
+  })
+
+  it('deux alertes sans rien à garder : « 2 alertes : … » ; sans nom posé, le début du texte le donne', async () => {
+    simuler(true)
+    await monter([AVERT, <p key="x" data-testid="autre">Cible estimée d’après la facture.</p>])
+    expect(screen.getByRole('button', { name: '2 alertes : avertissement du dossier, Cible estimée d’après la facture.' })).toBeTruthy()
+  })
+
+  it('les bandeaux de l’atelier portent leur nom : site non localisé (repli sur la ville) et avertissement', async () => {
+    simuler(true)
+    const contexte = { calepinage: { lead: 5, site_de_repli: { libelle: 'Casablanca', nature: 'ville' } }, geometrie: { source: 'none' }, avertissements: ['Aucune géométrie.'] }
+    render(<MemoryRouter><BandeauAlertes><BandeauxAtelier estCalepinage status="" contexte={contexte} siteLocalise={null}
+      brouillonPropose={{ layout: { zones: [{ id: 1 }] }, horodatage: '2026-12-23T10:00:00Z', source: 'serveur' }} /></BandeauAlertes></MemoryRouter>)
+    await act(async () => {})
+    expect(screen.getByRole('button', { name: '+2 alertes : position approximative, avertissement du dossier' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Reprendre le brouillon' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Effacer ce brouillon' })).toBeTruthy()
+  })
+
+  it('un seul bandeau, ou au-dessus de 600 px : rien n’est replié', async () => {
+    simuler(true)
+    const un = await monter([BROUILLON])
+    expect(repliees(un.container)).toEqual([])
+    cleanup()
+    simuler(false)
+    const large = await monter([BROUILLON, SITE, AVERT])
+    expect(repliees(large.container)).toEqual([])
+    expect(screen.queryByRole('button', { name: /alerte/ })).toBeNull()
+  })
+
+  it('feuille : repli, brouillon sur deux rangées courtes et ligne de 44 px ne valent que sous 600 px', () => {
+    const css = FEUILLE_COQUE()
+    const bloc = css.slice(css.indexOf('ACAL1807 — plusieurs alertes'))
+    expect(bloc).toContain('@media (max-width: 599px)')
+    expect(bloc).toContain('> [data-repliee] { display: none !important; }')
+    expect(bloc).toContain('.cal-brouillon-long { position: absolute;')
+    expect(bloc).toContain('grid-row: 3 !important')
+    expect(bloc).toContain('min-height: 44px')
+    expect(bloc).toContain("[data-repli='brouillon']")
+    expect(bloc).toContain("[data-repli='cote']")
   })
 })

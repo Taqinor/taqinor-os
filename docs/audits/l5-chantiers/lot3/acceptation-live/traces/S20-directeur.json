@@ -1,0 +1,88 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S20-directeur",
+ "debut": "2026-12-25T02:35:01.229Z",
+ "connexion_ms": 2862,
+ "gestes": [
+  {
+   "nom": "même geste : 409 puis passer outre",
+   "vu": {
+    "premier": 409,
+    "geste": "glissé",
+    "refus": [
+     "Chantiers dans :Signé · 4Matériel commandé · 2Planifié · 3En cours · 2Installé ·…"
+    ],
+    "po": {
+     "pas": [
+      "motif",
+      "confirme:clic"
+     ],
+     "dialogue": "Passer outre en tant que directeur ? | Le chantier passera à « Matériel commandé…"
+    },
+    "statut": "materiel_commande",
+    "colonne": "Matériel commandé\n3 :: Omar Ta"
+   },
+   "ms": 17649,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 3 | 61 200 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu |",
+   "dh": [
+    "200 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S20-directeur-01-même-geste-409-puis-passer-outre.png",
+   "reponses_api_lues": 21,
+   "http": [
+    "409 PATCH /api/django/installations/chantiers/68/ :: Passage à « Matériel commandé » refusé : aucun bon de commande fournisseur de ce chantier n'est envoyé. Créez le bon de commande depuis l'approvisionnement du chantier puis envoyez-le au fournisseur : le chantier passera"
+   ],
+   "console": [
+    "Failed to load resource: the server responded with a status of 409 (Conflict)"
+   ],
+   "ecrit": [
+    "PATCH /api/django/installations/chantiers/68/ 409 {\"statut\":\"materiel_commande\"}",
+    "PATCH /api/django/installations/chantiers/68/ 200 {\"statut\":\"materiel_commande\"}"
+   ]
+  },
+  {
+   "nom": "le motif au journal",
+   "vu": {
+    "statut": "materiel_commande",
+    "s": 200,
+    "lignes": [
+     "Directeur · 2026-12-25T02:35 · Passe-outre du directeur : Passage du chantier CHT-202612-0001 à « Matériel commandé » sans bon de commande fournisseur envoyé."
+    ],
+    "ecran": false
+   },
+   "ms": 8054,
+   "url": "/chantiers?id=68",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 3 | 61 200 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu |",
+   "dh": [
+    "200 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "400 DH",
+    " 0 DH",
+    "400 DH",
+    "890 DH"
+   ],
+   "capture": "S20-directeur-02-le-motif-au-journal.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/68/argent/"
+ ],
+ "fin": "2026-12-25T02:35:27.190Z"
+}

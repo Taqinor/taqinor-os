@@ -101,3 +101,15 @@ export function refusServeur(erreur) {
     message: 'Le serveur n’a pas répondu. Réessayez dans un instant.',
   }
 }
+
+export const MOTIF_SANS_PANNEAU = 'Aucun panneau posé : posez des panneaux à l’étape « Panneaux », puis générez le devis.'
+
+/** La SEULE règle « le devis serait refusé, à dire avant le clic », lue de l'agrégat de détail par le bouton du pied ET par
+    celui du bandeau : le motif servi (`devis_refus_connu`), sinon aucune surface posée à chiffrer (`surfaces_chiffrables`
+    servi vide, et aucun compte de panneaux). Clé absente : rien n'est deviné. */
+export function refusConnuDuDetail(detail) {
+  if (detail?.devis_refus_connu) return detail.devis_refus_connu
+  const sansPose = Array.isArray(detail?.surfaces_chiffrables) && detail.surfaces_chiffrables.length === 0
+    && !(Number(detail.layout_nb_panneaux) > 0)
+  return sansPose ? MOTIF_SANS_PANNEAU : null
+}

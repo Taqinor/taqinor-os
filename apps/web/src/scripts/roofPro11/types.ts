@@ -160,8 +160,8 @@ export interface InitOptions {
   /** ACAL994 — bloc `chiffrage` SERVI par design-context (ERP seul ; `null` = rien de servi / hors ligne ⇒ la carte dit « estimation »).
    *  Absent (site public) ⇒ aucune étiquette, rendu inchangé. */
   chiffrage?: ChiffrageAtelier | null;
-  /** UN-CHIFFRE-CONSTRUCTEUR — la pose à l'écran est modifiée et non enregistrée (dit par la page hôte, ERP). */
-  poseNonEnregistree?: boolean;
+  /** P08-1 — LA fonction de la page hôte qui dit si la production servie est celle de la pose à l'écran (absente : rien n'est jugé). */
+  jugerLaPose?: import('./affichageErp').JugeDeLaPose;
   /** ACAL80 — point de rendement PVGIS (URL) ; `null` = aucune requête (l'ERP n'a pas la
    *  route `/api/roof-yield` d'apps/web : repli sur la table committée). Absent = le défaut
    *  `/api/roof-yield` des pages publiques. */
@@ -269,8 +269,6 @@ export interface RoofToolApi {
   setReferenceContourVisible: (visible: boolean) => void;
   /** ACAL994 — le bloc `chiffrage` relu après « Enregistrer » : la carte Économies et le Total prennent la valeur servie. */
   majChiffrage: (chiffrage: ChiffrageAtelier | null, panneauxDevis?: number | null) => void;
-  /** UN-CHIFFRE-CONSTRUCTEUR — la pose est-elle modifiée non enregistrée ? Repeint les totaux avec la mention. */
-  setPoseNonEnregistree?: (nonEnregistree: boolean) => void;
   /* R2-13 — `panneauxDevis` (optionnel) : le compte du devis relu avec le contexte (`cible.panneaux`) ; omis = compte inchangé. */
   /** AP-F2 (fondateur 26/08/2026) — reseme la zone active DEPUIS le contour
    *  ORIGINAL du client (`opts.referenceContour`, MÊME source que le calque

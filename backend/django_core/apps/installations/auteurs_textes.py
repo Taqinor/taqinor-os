@@ -1,0 +1,93 @@
+"""Qui a écrit chaque texte libre des chantiers (``core.texte_libre``).
+
+Chantier, intervention : la dernière ligne du journal qui nomme le champ.
+Réserve, justification d'une ligne de consommation, mémo, légende de photo,
+valeur de fiche, désignation d'un numéro de série : la dernière RETOUCHE
+tracée (``noter_retouche``, une note au journal de l'intervention ou du
+chantier, marquée ``<modèle>:<id>:<champ>``) ; sans retouche, celui que le
+modèle porte déjà (créateur, qui a levé, qui a retiré). Sans rien : auteur
+inconnu (``None``) — aucune migration n'est créée pour cela."""
+from core.texte_libre import declarer_auteur
+
+#: Sans retouche tracée : le champ du modèle qui dit qui a écrit le texte.
+_PORTE_PAR = {
+    'reserve': {'description': 'created_by_id', 'resolution': 'levee_par_id', 'motif_retrait': 'retiree_par_id'},
+    'voicememo': {'transcript': 'created_by_id'},
+    'photoannotation': {'caption': 'created_by_id'},
+    'componentserial': {'designation': 'created_by_id'},
+}
+
+
+def _marque(objet, champ):
+    return f'{objet._meta.model_name}:{objet.pk}:{champ}'[:100]
+
+
+def _journal_de(objet):
+    """``(modèle du journal, clé, id)`` du journal où tracer ``objet``."""
+    for chemin in ('intervention_id', 'consommation.intervention_id', 'releve.intervention_id'):
+        cible = objet
+        for nom in chemin.split('.'):
+            cible = getattr(cible, nom, None)
+        if cible:
+            return 'InterventionActivity', 'intervention_id', cible
+    chantier = getattr(objet, 'installation_id', None)
+    return ('InstallationActivity', 'installation_id', chantier) if chantier else None
+
+
+def noter_retouche(objet, champ, user):
+    """Trace QUI vient d'écrire ``objet.champ`` : c'est ce qui le désigne
+    auteur (il relit son texte en clair). Sans journal où l'écrire : rien."""
+    from django.apps import apps
+    journal = _journal_de(objet)
+    if journal is None or getattr(user, 'pk', None) is None or objet.pk is None:
+        return
+    modele, cle, cible = journal
+    apps.get_model('installations', modele).objects.create(
+        company_id=objet.company_id, user=user, kind='note', field=_marque(objet, champ),
+        body=f'Texte modifié : {objet._meta.verbose_name} ({champ}).', **{cle: cible})
+
+
+def _par_retouche(objet, champ):
+    from django.apps import apps
+    if objet.pk is None:
+        return None
+    journal = _journal_de(objet)
+    if journal is not None:
+        modele, cle, cible = journal
+        ligne = (apps.get_model('installations', modele).objects
+                 .filter(**{cle: cible}, field=_marque(objet, champ))
+                 .order_by('-id').values_list('user_id', flat=True)[:1])
+        if ligne:
+            return ligne[0]
+    porte = _PORTE_PAR.get(objet._meta.model_name, {}).get(champ)
+    return getattr(objet, porte, None) if porte else None
+
+
+def _par_le_journal(modele_journal, lien):
+    def auteur(objet, champ):
+        from django.apps import apps
+        if objet.pk is None:
+            return None
+        journal = apps.get_model('installations', modele_journal)
+        ligne = (journal.objects.filter(**{lien: objet.pk}, field=champ)
+                 .order_by('-id').values_list('user_id', flat=True)[:1])
+        return ligne[0] if ligne else None
+    return auteur
+
+
+def _de_la_ligne(activite, champ):
+    """Une ligne du fil appartient à qui l'a écrite — sauf celle qui recopie
+    un autre texte (``field`` posé par ``log_note(cite=…)``) : à personne."""
+    return None if activite.field else activite.user_id
+
+
+def declarer():
+    declarer_auteur('installations.installation',
+                    _par_le_journal('InstallationActivity', 'installation_id'))
+    declarer_auteur('installations.intervention',
+                    _par_le_journal('InterventionActivity', 'intervention_id'))
+    for modele in ('reserve', 'consommationligne', 'voicememo', 'photoannotation',
+                   'ficheinterventionvaleur', 'componentserial'):
+        declarer_auteur(f'installations.{modele}', _par_retouche)
+    declarer_auteur('installations.installationactivity', _de_la_ligne)
+    declarer_auteur('installations.interventionactivity', _de_la_ligne)

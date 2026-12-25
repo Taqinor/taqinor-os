@@ -136,6 +136,35 @@ describe('PoseReelle (CALX367) — saisir un pan', () => {
     expect(calepinageApi.calepinages.enregistrerPoseReelle.mock.calls[0][1].modules_poses).toBe('1.5')
   })
 
+  // ACHT1524 — la panne rare « 1,5 » lu « 1.5 » (tombée une fois en file) n'était pas une affaire de langue du
+  // poste : c'était une COURSE. Si la frappe arrive avant que React ait joué l'effet de montage du champ, l'ancien
+  // champ prenait sa prop vide pour une valeur venue d'ailleurs, vidait « 1,5 », puis l'écho l'écrivait « 1.5 ».
+  // Les deux tests voisins ne tombaient dessus que par hasard d'horloge. Ici l'ordre est FORCÉ : la frappe part
+  // dans le rappel d'observation du DOM, c'est-à-dire dans le tour même où la ligne apparaît, avant tout effet.
+  it('une frappe partie dans le tour où la ligne apparaît garde « 1,5 » (ordre forcé, sans hasard d’horloge)', async () => {
+    servir('exemple_vide')
+    calepinageApi.calepinages.enregistrerPoseReelle
+      .mockResolvedValue(reponseContrat('calepinage', NOM, 'exemple'))
+    let champ = null
+    const guet = new MutationObserver(() => {
+      const trouve = document.querySelector('[data-testid="cal-pose-modules-z2"]')
+      if (!trouve || champ) return
+      champ = trouve
+      fireEvent.change(champ, { target: { value: '1,5' } })
+    })
+    guet.observe(document.body, { childList: true, subtree: true })
+    try {
+      rendre()
+      await waitFor(() => expect(champ).not.toBeNull())
+    } finally {
+      guet.disconnect()
+    }
+    expect(champ).toHaveValue('1,5')
+    fireEvent.click(screen.getByTestId('cal-pose-enregistrer-z2'))
+    await waitFor(() => expect(calepinageApi.calepinages.enregistrerPoseReelle).toHaveBeenCalled())
+    expect(calepinageApi.calepinages.enregistrerPoseReelle.mock.calls[0][1].modules_poses).toBe('1.5')
+  })
+
   // Lot 69 — un chargement qui arrive APRÈS le début de la saisie (réseau lent ; ici le second
   // chargement du montage en mode strict) ne réécrit pas le pan touché ; les autres pans le prennent.
   it('un chargement tardif ne réécrit pas « 1,5 » déjà tapé ; il remplit les pans non touchés', async () => {

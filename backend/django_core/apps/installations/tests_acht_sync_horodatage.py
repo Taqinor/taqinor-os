@@ -157,6 +157,36 @@ class SyncHorodatageTests(TestCase):
                          {'ligne': self.ligne.id, 'quantite_utilisee': '3'})
         self.assertEqual(res['status'], 'applied', res)
 
+    def test_fin_de_journee_hors_ligne_heure_du_geste_et_pose_qui_continue(self):
+        """Tour 3 — « Terminer la journée » fait hors connexion : l'heure du
+        GESTE est notée (bornée : après l'arrivée, au plus 24 h en arrière,
+        sinon heure du serveur) ; une pose qui a encore des jours (jour 1 sur
+        2) ne passe PAS à « Terminée »."""
+        self._creee_il_y_a(timedelta(days=3))
+        maintenant = timezone.now()
+        jour = timezone.localdate()
+        Intervention.objects.filter(pk=self.iv.pk).update(
+            date_prevue=jour, statut=Intervention.Statut.SUR_SITE,
+            arrivee_site_le=maintenant - timedelta(hours=3))
+        Intervention.objects.create(
+            company=self.company, installation=self.iv.installation,
+            type_intervention='pose', created_by=self.user, technicien=self.user,
+            date_prevue=jour + timedelta(days=1))
+        geste = (maintenant - timedelta(hours=2)).replace(microsecond=0)
+        res = self._sync('intervention.retour', {}, client_ts=geste.isoformat())
+        self.assertEqual(res['status'], 'applied', res)
+        self.iv.refresh_from_db()
+        self.assertEqual(self.iv.retour_depot_le, geste)
+        self.assertEqual(self.iv.statut, Intervention.Statut.SUR_SITE)
+        # Plus de 24 h en arrière : heure du serveur.
+        Intervention.objects.filter(pk=self.iv.pk).update(
+            arrivee_site_le=maintenant - timedelta(hours=40))
+        self._sync('intervention.retour', {}, client_ts=(
+            maintenant - timedelta(hours=30)).isoformat())
+        self.iv.refresh_from_db()
+        self.assertGreaterEqual(self.iv.retour_depot_le, maintenant)
+        self.assertEqual(self.iv.statut, Intervention.Statut.SUR_SITE)
+
     def test_retour_hors_ligne_derive_terminee(self):
         """ACSV22 (C-ACSV-137) — un retour dépôt synchronisé passe « Sur
         site » à « Terminée » (un `intervention_completed`) ; photo obligatoire

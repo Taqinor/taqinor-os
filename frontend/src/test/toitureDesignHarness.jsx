@@ -51,6 +51,7 @@ vi.mock('../lib/toast', () => ({ toastInfo: vi.fn(), toastSuccess: vi.fn() }))
 // ── Builder simulé ──────────────────────────────────────────────────────────
 // Il expose seulement l'API que la page consomme, posée via `onApiReady`
 // comme en vrai.
+export { detailAvecUnPan } from './detailAvecUnPan'
 export const LAYOUT = { version: 2, zones: [{ id: 'z1' }] }
 export const serializeLayout = vi.fn(() => LAYOUT)
 export const snapshot = vi.fn(() => null)

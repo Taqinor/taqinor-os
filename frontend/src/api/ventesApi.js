@@ -1,4 +1,5 @@
 import api from './axios'
+import { LECTURE_LENTE } from './calepinage/simulation'
 // QJR214 — validation client-side des chemins d'overrides, DÉRIVÉE du même
 // contrat que le serveur (`apps/ventes/contract_samples/devis_overrides.json`,
 // recopié une seule fois dans `overrides.js` et vérifié là-bas contre le JSON
@@ -672,7 +673,8 @@ const ventesApi = {
   // `apps/ventes/contract_samples/conception_lead.json`.
   getConceptionLead: (leadId, config = {}) => api.get(`/ventes/conception/${leadId}/`, config),
   apercuConception: (corps, config = {}) =>
-    api.post('/ventes/conception/apercu/', corps, { ...APERCU_SANS_ECRITURE, ...config }),
+    // Calcul lourd (40 à 60 s sur une pile chargée) : le délai des lectures lourdes, jamais les 20 s globaux.
+    api.post('/ventes/conception/apercu/', corps, { ...APERCU_SANS_ECRITURE, timeout: LECTURE_LENTE.timeout, ...config }),
   // AGEN12 — « Mettre à jour » un brouillon retouché (ADEV148) ; corps vide, ou `{ total_confirme }`.
   mettreAJourConception: (devisId, corps = {}) =>
     api.post(`/ventes/devis/${devisId}/mettre-a-jour-conception/`, corps),

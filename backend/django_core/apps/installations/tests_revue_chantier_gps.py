@@ -262,6 +262,36 @@ class GardesPingTests(Base):
         resp = self.ping(DEDANS, api=auth(equipier))
         self.assertEqual(resp.status_code, 201, resp.content)
 
+    def test_journee_terminee_plus_aucune_position_409(self):
+        """Décision du lot 3 des chantiers : après « Terminer la journée »
+        (retour au dépôt), toute position postérieure est refusée en clair,
+        rien n'est écrit ; un nouveau départ du dépôt rouvre le suivi."""
+        self.assertEqual(self.ping(DEDANS).status_code, 201)
+        fin = timezone.now() - timedelta(minutes=10)
+        Intervention.objects.filter(pk=self.interv.pk).update(retour_depot_le=fin)
+        for _ in range(3):
+            resp = self.ping(DEDANS)
+            self.assertEqual(resp.status_code, 409, resp.content)
+            self.assertIn('journée est terminée', str(resp.data))
+        apres = {'intervention': self.interv.id, 'positions': [dict(
+            DEDANS, captured_at=(fin + timedelta(minutes=2)).isoformat())]}
+        lot = self.api.post(f'{BASE}/positions-techniciens/ping-lot/', apres, format='json')
+        self.assertEqual(lot.status_code, 409, lot.content)
+        self.assertEqual(PositionTechnicien.objects.count(), 1)
+        # Tampon relevé AVANT la fin : encore accepté.
+        avant = {'intervention': self.interv.id, 'positions': [dict(
+            DEDANS, captured_at=(fin - timedelta(minutes=5)).isoformat())]}
+        lot = self.api.post(f'{BASE}/positions-techniciens/ping-lot/', avant, format='json')
+        self.assertEqual(lot.status_code, 201, lot.content)
+        # Tour 3 — heures dans le désordre (départ noté APRÈS le retour sur
+        # l'intervention déjà revenue) : la journée reste terminée.
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            depart_depot_le=fin + timedelta(minutes=1))
+        self.assertEqual(self.ping(DEDANS).status_code, 409)
+        # Seul un NOUVEAU départ (intervention pas encore revenue) rouvre.
+        Intervention.objects.filter(pk=self.interv.pk).update(retour_depot_le=None)
+        self.assertEqual(self.ping(DEDANS).status_code, 201)
+
     def test_statut_hors_session_409(self):
         for statut in (Intervention.Statut.PRETE, Intervention.Statut.TERMINEE,
                        Intervention.Statut.A_PREPARER):

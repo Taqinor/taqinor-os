@@ -12,8 +12,14 @@ import { useParams } from 'react-router-dom'
 import installationsApi from '../../api/installationsApi'
 // VX75 — tout horodatage passe par lib/format.js (jamais un toLocaleString nu).
 import { formatDateTime, formatNumber } from '../../lib/format'
+import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { usePagePublique } from './usePagePublique'
 import SuiviClient from '../../features/installations/client/SuiviClient'
+import { avecHorsLigne, estHorsLigne, PHRASE_HORS_LIGNE, TITRE_HORS_LIGNE } from '../../features/installations/client/horsLigne'
+
+const lireSuivi = avecHorsLigne((token) => installationsApi.getInterventionPubliqueSilencieuse(token))
+// une visite déjà commencée ou finie n'est plus « prévue »
+const VISITE_ENTAMEE = new Set(['sur_site', 'terminee', 'validee'])
 
 // `formatDateTime` renvoie « — » sur une valeur vide/illisible : ici on veut
 // masquer la ligne, donc on distingue explicitement l'absence.
@@ -26,12 +32,22 @@ const fmtHeure = (iso) => {
 export default function InterventionSuiviPublicPage() {
   const { token } = useParams()
   // fin-ecrans T2-2 — lecture sans toast global : la page dit elle-même la panne.
-  const { etat, data, panne, erreur } = usePagePublique(installationsApi.getInterventionPubliqueSilencieuse, token)
+  const { etat, data, panne, erreur } = usePagePublique(lireSuivi, token)
+
+  // D-CHL5-16 — onglet neutre, sans marque ni « ERP » : chargement, lien refusé, panne,
+  // intervention sans suivi. Le suivi servi nomme lui-même l'onglet (SuiviClient).
+  useDocumentTitle(data?.suivi_client ? null : 'Suivi de votre intervention')
+
+  // ACHT1902 — la réponse du client à sa date de pose part avec le jeton du lien ;
+  // le serveur rend le nouvel état (`confirmation_client`), rien n'est supposé ici.
+  const repondre = (corps) => installationsApi.repondreDatePosePublique(token, corps)
+    .then((r) => r?.data?.confirmation_client ?? null)
 
   if (etat === 'loading') {
     return (
-      <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
-        <p>Chargement…</p>
+      <div className="chantiers-v2 ch-suivi">
+        <EnteteRefus marque={null} />
+        <section className="ch-suivi__carte" aria-label="Chargement"><p role="status">Chargement…</p></section>
       </div>
     )
   }
@@ -43,12 +59,13 @@ export default function InterventionSuiviPublicPage() {
   // fin-ecrans T2-2 — serveur injoignable ou 5xx : ce n'est PAS le lien qui est
   // en cause, on le dit simplement et on propose de réessayer.
   if (etat === 'invalide' && panne) {
+    const horsLigne = estHorsLigne(erreur) // PC4-06
     return (
       <div className="chantiers-v2 ch-suivi">
         <EnteteRefus marque={marque} />
         <section className="ch-suivi__carte" aria-label="Souci passager">
-          <h2 className="ch-suivi__h2">Un souci de notre côté</h2>
-          <p role="alert">Un souci de notre côté, réessayez dans un instant.</p>
+          <h2 className="ch-suivi__h2">{horsLigne ? TITRE_HORS_LIGNE : 'Un souci de notre côté'}</h2>
+          <p role="alert">{horsLigne ? PHRASE_HORS_LIGNE : 'Un souci de notre côté, réessayez dans un instant.'}</p>
           <p>Votre lien de suivi reste valable.</p>
           <button type="button" className="ch-suivi__reessayer" onClick={() => window.location.reload()}>
             Réessayer
@@ -80,35 +97,30 @@ export default function InterventionSuiviPublicPage() {
     )
   }
 
-  // ACHT1371 — le suivi du chantier (clé additive `suivi_client`) quand il est
-  // servi ; l'intervention du jour (statut, technicien en route…) reste affichée.
-  // Le bloc « Votre intervention » n'apparaît que s'il apprend quelque chose
-  // que le suivi ne dit pas déjà : technicien en route, distance ou ETA.
+  // ACHT1371 — le suivi du chantier (clé additive `suivi_client`) quand il est servi.
+  // ACHT1406 écart 2 — plus de bloc « Votre intervention » (absent de la maquette) :
+  // le client ne lit jamais un nom de compte (`technicien_nom` n'est plus affiché
+  // ici). Ce que l'intervention du jour apprend (en route, minutes, distance,
+  // seulement si le serveur les sert) est dit par la carte du haut.
   if (data?.suivi_client) {
     const enRoute = data.statut === 'en_route'
     const apporte = enRoute || data.eta_minutes != null || data.distance_km != null
-    // fin-ecrans T2-5 — en route, la carte du haut porte déjà l'arrivée : le
-    // bloc ne la répète pas (technicien et distance seulement).
     return (
-      <SuiviClient suivi={data.suivi_client} arrivee={enRoute ? { eta_minutes: data.eta_minutes } : null}
-        intervention={{ date_prevue: data.date_prevue, fenetre_debut: data.fenetre_debut, fenetre_fin: data.fenetre_fin }}>
-        {apporte && (
-          <section className="ch-suivi__carte" aria-label="Votre intervention">
-            <h2 className="ch-suivi__h2">Votre intervention</h2>
-            {data.technicien_nom && <p>Technicien : {data.technicien_nom}</p>}
-            {enRoute
-              ? data.distance_km != null && <p data-testid="suivi-eta">Le technicien est à environ {km(data.distance_km)}.</p>
-              : <LigneArrivee data={data} />}
-          </section>
-        )}
-      </SuiviClient>
+      <SuiviClient suivi={data.suivi_client}
+        arrivee={apporte ? { en_route: enRoute, eta_minutes: data.eta_minutes, distance_km: data.distance_km } : null}
+        intervention={VISITE_ENTAMEE.has(data.statut) ? null
+          : { date_prevue: data.date_prevue, fenetre_debut: data.fenetre_debut, fenetre_fin: data.fenetre_fin }}
+        onRepondre={repondre} />
     )
   }
 
   return (
-    <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
-      <h2>Suivi de votre intervention</h2>
-      <InfosIntervention data={data} />
+    <div className="chantiers-v2 ch-suivi">
+      <EnteteRefus marque={null} />
+      <section className="ch-suivi__carte" aria-label="Votre intervention">
+        <h2 className="ch-suivi__h2">Votre intervention</h2>
+        <InfosIntervention data={data} />
+      </section>
     </div>
   )
 }

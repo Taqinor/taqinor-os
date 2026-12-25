@@ -3,8 +3,9 @@
 import { esc, fmt, fmtKwc, fmtKwcCourt, fmtMad } from './dom';
 import { annualSavingsMad, degradationFactor, ANNUAL_DEGRADATION, LIFETIME_YEARS } from '../../lib/estimatorBrainV2';
 import { type CardData, type ChiffrageAtelier } from './types';
+import { type Ctx } from './context';
 import { memeTaille, phraseTailles, tailleDifferente } from './tailleConception'; // T4-X9 — LE prédicat de taille
-import { catalogueAvecModulesDuDocument, estRefus, lireModulesDisponibles, resoudreModuleDuPan } from './moduleSelect'; // T4-X8-012 (une cible)
+import { catalogueAvecModulesDuDocument, estRefus, lireModulesDisponibles, moduleIdDuPan, resoudreModuleDuPan } from './moduleSelect'; // T4-X8-012 (une cible)
 
 /** ACAL2022 — ce que l'atelier ERP dit à la place d'un chiffre qu'il ne calcule plus : la production et l'économie sont celles de
  *  la conception SERVIE ; pendant le dessin (kWc posé ≠ kWc servi) il ne montre que panneaux et kWc posés. */
@@ -28,6 +29,9 @@ export function raisonSansValeur(chiffrage: ChiffrageAtelier | null | undefined,
   // T4-X9-007 — tailles différentes : la case d'un chiffre clé dit « — » ; la phrase se lit UNE fois, en texte courant,
   // sous les cartes qu'elle explique (`phraseTaillesDuChiffrage`).
   if (tailleDifferente(serviNb(chiffrage?.kwc), kwc)) return '—';
+  // P08-1 — la conception n'est pas calculée pour la pose affichée : ni son chiffre ni une promesse, le geste (simuler).
+  const non = poseNonSimuleeDe(chiffrage);
+  if (non) return grandeur === 'économie' ? non.phraseEconomie : non.phrase;
   // Lot 69 (ACAL853) — la production affichée est le P50 du rapport : l'économie servie (calculée sur la production de la
   // conception) est retirée par la page hôte ; celle du P50 vient avec la mise à jour du devis, jamais calculée ici.
   if (grandeur === 'économie' && chiffrage?.economie_annee1_mad?.etat === ETAT_DEVIS_A_METTRE_A_JOUR) return ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS;
@@ -152,7 +156,7 @@ export function cibleDeLAtelier(ctx: { opts?: { chiffrage?: unknown; hydrate?: {
 /** La puissance (Wc) du module posé sur le pan actif — le même résolveur que la pastille du panneau de pose (`layoutEditor`) ;
  *  `null` quand le module désigné est refusé. Sert à compter LA cible dans ce module. */
 export function wattDuPanActif(ctx: { opts?: { modulesDisponibles?: unknown } | null; modulesDuDocument?: Array<Record<string, unknown>>; activeArea?: () => { moduleId?: string | null } | undefined }): number | null {
-  const m = resoudreModuleDuPan(catalogueAvecModulesDuDocument(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument).catalogue, ctx.activeArea?.()?.moduleId);
+  const m = resoudreModuleDuPan(catalogueAvecModulesDuDocument(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument).catalogue, moduleIdDuPan(ctx.activeArea?.(), ctx.modulesDuDocument, ctx.documentRelu?.panelWatt));
   return estRefus(m) ? null : m.pmaxWc;
 }
 
@@ -248,20 +252,75 @@ export function productionServie(chiffrage: ChiffrageAtelier | null | undefined,
   return prod != null && !productionDeLaSimulation(chiffrage) && memeTaille(serviNb(chiffrage?.kwc), kwc) ? prod : null;
 }
 
-/** Lot 64 (ACAL547) — la pose d'un gagnant vivant : famille, inclinaison, axe d'azimut (le nombre est déjà dans le kWc). */
-export const signatureDePose = (w: { family: string; tiltDeg: number; orientation?: string } | null | undefined): string | null =>
-  (w ? `${w.family}|${Math.round(w.tiltDeg)}|${w.orientation === 'aligned' ? 'aligned' : 'south'}` : null);
+/** Lot 64 (ACAL547) — la pose d'un gagnant vivant : famille, inclinaison, axe d'azimut (le nombre est déjà dans le kWc).
+ *  P08-1 — une pose « alignée » dont l'azimut est 180 est la pose plein sud. */
+export const signatureDePose = (w: { family: string; tiltDeg: number; orientation?: string; azimuthDeg?: number } | null | undefined): string | null =>
+  (w ? `${w.family}|${Math.round(w.tiltDeg)}|${w.orientation === 'aligned' && !(Math.abs((w.azimuthDeg ?? 0) - 180) <= 0.5) ? 'aligned' : 'south'}` : null);
+
+const POSE_NON_SIMULEE = 'pose_non_simulee';
+/** P08-1 — le verdict posé sur le bloc jugé par `chiffrageDeLaPose` ; absent quand la production est celle de la pose. */
+export const poseNonSimuleeDe = (chiffrage: unknown): PoseNonSimulee | undefined =>
+  (chiffrage as { poseNonSimulee?: PoseNonSimulee } | null | undefined)?.poseNonSimulee;
+
+/** P08-1 — un plan POSÉ à l'écran (azimut boussole, 180 = sud ; `estOuest` : famille Est-Ouest). */
+export interface PlanDePose { azimutDeg: number; inclinaisonDeg: number; estOuest?: boolean }
+/** P08-1 — le verdict de la fonction UNIQUE de l'ERP (`frontend/.../productionDeLaPose.js`), injectée par la page hôte : `null`
+ *  quand la production servie est bien celle de la pose, sinon les phrases à dire à sa place. */
+export interface PoseNonSimulee { pose: string; phrase: string; phraseEconomie: string }
+export type JugeDeLaPose = (q: { chiffrage: ChiffrageAtelier; plans: PlanDePose[] }) => PoseNonSimulee | null;
+
+/** P08-1 — les plans POSÉS du dossier, zone par zone : la zone active à l'écran, les autres telles qu'elles ont été gardées
+ *  (document relu, sinon dernier rendu). Un pan existant (déjà construit) n'est pas la pose à estimer. */
+export function plansPoses(ctx: Pick<Ctx, 'areas' | 'activeAreaId' | 'closed' | 'roofType' | 'pitchDeg' | 'facingAzimuthDeg' | 'liveResult'>): PlanDePose[] {
+  const plans: PlanDePose[] = [];
+  const poser = (famille: string, inclinaisonDeg: number, azimutDeg: number) => {
+    if (famille !== 'eastwest') plans.push({ azimutDeg, inclinaisonDeg });
+    else for (const a of [90, 270]) plans.push({ azimutDeg: a, inclinaisonDeg, estOuest: true });
+  };
+  for (const a of ctx.areas) {
+    if (a.id === ctx.activeAreaId) {
+      const w = ctx.liveResult?.winner;
+      if (!ctx.closed) continue;
+      if (ctx.roofType === 'pitched') poser('south', ctx.pitchDeg, ctx.facingAzimuthDeg);
+      else if (w && w.placedCount > 0) poser(w.family, w.tiltDeg, w.orientation === 'aligned' ? w.azimuthDeg ?? 180 : 180);
+      continue;
+    }
+    if (a.existant) continue;
+    const g = a.geometrieEnregistree, r = a.renderPlan;
+    if (g && g.count > 0) poser(g.family, g.tiltDeg, g.azimuthDeg);
+    else if (r && r.count >= 1) poser(r.family, r.tiltDeg, r.flush ? a.facingAzimuthDeg : r.pack.azimuthDeg);
+  }
+  return plans;
+}
 
 /** Lot 64 (ACAL547) — le bloc servi est calculé pour UNE pose, celle qui était à l'écran quand il est arrivé (boot ou relecture
  *  après « Enregistrer ») ; il ne nomme ni son inclinaison ni son orientation, seulement son kWc. À kWc égal, une AUTRE pose
  *  (inclinaison ou orientation changée, une carte de variante cliquée) ne reprend jamais ses chiffres : le kWc reste, production,
  *  économie, parts et simulation sont retirées et chaque case dit « au prochain enregistrement ». Rien n'est recalculé ici.
- *  `e.pose` : la pose du bloc (`adopter` : un bloc relu vient d'arriver) ; hors ligne, les valeurs gardées restent (ACAL2029). */
-export function chiffrageDeLaPose(e: { brut?: ChiffrageAtelier | null; pose?: string | null; horsLigne: string }, pose: string | null, adopter: boolean): ChiffrageAtelier | null | undefined {
+ *  `e.pose` : la pose du bloc (`adopter` : un bloc relu vient d'arriver) ; hors ligne, les valeurs gardées restent (ACAL2029).
+ *  P08-1 — adopter la pose ne suffit pas quand la production servie n'est pas calculée pour elle (`juger`) : enregistrer n'y
+ *  changera rien, la case le dit au lieu de promettre « au prochain enregistrement ». */
+export function chiffrageDeLaPose(e: { brut?: ChiffrageAtelier | null; pose?: string | null; horsLigne: string }, pose: string | null, adopter: boolean, juger?: (brut: ChiffrageAtelier) => PoseNonSimulee | null): ChiffrageAtelier | null | undefined {
   if (adopter || e.pose == null) e.pose = pose;
-  if (!e.brut || e.horsLigne || pose == null || pose === e.pose) return e.brut;
+  if (!e.brut) return e.brut;
+  const autre = pose != null && !e.horsLigne && pose !== e.pose;
+  const non = juger?.(e.brut) ?? null;
+  if (non) {
+    const retire = { valeur: null, etat: POSE_NON_SIMULEE };
+    return { ...e.brut, production_annuelle_kwh: retire, economie_annee1_mad: retire, couverture_pct: retire, autoconsommation_pct: retire,
+      poseNonSimulee: non, ...(autre ? { simulation: null } : {}) } as ChiffrageAtelier;
+  }
+  if (!autre) return e.brut;
   const retire = { valeur: null, etat: 'autre_pose' };
   return { ...e.brut, production_annuelle_kwh: retire, economie_annee1_mad: retire, couverture_pct: retire, autoconsommation_pct: retire, simulation: null } as ChiffrageAtelier;
+}
+
+/** P08-1 — le bloc servi relu pour LA pose à l'écran (toutes les zones), jugée par la fonction de la page hôte ; le Total
+ *  (zones.ts) le relit dans `ctx.opts`. */
+export function rejugerChiffrage(ctx: Parameters<typeof plansPoses>[0] & Pick<Ctx, 'opts'>, e: Parameters<typeof chiffrageDeLaPose>[0] & { chiffrage?: ChiffrageAtelier | null }, adopter: boolean): void {
+  const juger = ctx.opts?.jugerLaPose;
+  e.chiffrage = chiffrageDeLaPose(e, ctx.roofType === 'pitched' ? null : signatureDePose(ctx.liveResult?.winner), adopter, juger && ((c) => juger({ chiffrage: c, plans: plansPoses(ctx) })));
+  if (ctx.opts) ctx.opts.chiffrage = e.chiffrage;
 }
 
 /** ACAL1418 — le Total « Production estimée » : la production SERVIE à kWc égal (comme la carte), sinon l'estimation du

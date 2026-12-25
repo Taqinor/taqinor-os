@@ -35,6 +35,16 @@ describe('sav — module.config (ODY19)', () => {
       expect(routePaths.has(to)).toBe(true)
     }
   })
+
+  it('P49-03 — « Tickets SAV » n’est au menu que du compte qui a sav_voir', async () => {
+    const { default: config } = await import('./module.config.jsx')
+    const { estAutoriseEntree } = await import('../../router/moduleGating')
+    const entree = config.nav.items.find((i) => i.to === '/sav')
+    const voit = (role, permissions) => estAutoriseEntree(entree, role, permissions)
+    expect(voit('normal', ['crm_voir', 'ventes_voir'])).toBe(false)
+    expect(voit('normal', ['crm_voir', 'sav_voir'])).toBe(true)
+    expect(voit('normal', [])).toBe(true) // compte hérité, sans rôle fin
+  })
 })
 
 

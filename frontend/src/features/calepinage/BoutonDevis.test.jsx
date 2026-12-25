@@ -49,10 +49,11 @@ import { publierLecturePret, perimerLecturePret } from './commun/lecturePretAEnv
 import { publierRefus } from './production/refusPublie'
 import { nombreErreursEmises } from '../../lib/toast'
 import { finDeCoupure } from '../../lib/apiError'
+import { detailAvecUnPan } from '../../test/detailAvecUnPan'
 
 const DETAIL = exempleContrat('calepinage', 'calepinage_detail')
-const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail',
-  'exemple_vide')
+// Sans devis lié, mais un pan posé : ce que « Générer le devis » peut chiffrer.
+const DETAIL_VIDE = detailAvecUnPan().data
 // R13 — le corps que `core/idempotency.py::IdempotencyEnCours` sert À LA RACINE (`default_detail`), mot pour mot.
 const EN_COURS = { detail: 'Une requête identique est déjà en cours de traitement — réessayez dans quelques secondes.', code: 'idempotency_en_cours' }
 

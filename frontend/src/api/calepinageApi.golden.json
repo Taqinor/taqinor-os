@@ -215,7 +215,9 @@
   ],
   "calepinages.configurationsOnduleur": [
     {
-      "config": null,
+      "config": {
+        "timeout": 60000
+      },
       "data": null,
       "url": "/calepinage/calepinages/7/configurations-onduleur/",
       "verbe": "get"
@@ -596,7 +598,9 @@
   ],
   "calepinages.entreeElectrique": [
     {
-      "config": 3,
+      "config": {
+        "timeout": 60000
+      },
       "data": null,
       "url": "/calepinage/calepinages/7/entree-electrique/",
       "verbe": "get"

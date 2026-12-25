@@ -1,0 +1,269 @@
+http://127.0.0.1:5261/chantiers?id=80
+Chantiers
+Vendredi 25 décembre
+Ctrl K
+Tout est à jour · 23:34
+Aujourd'hui
+Chantiers
+Planning
+Matériel
+1
+chantier avec un manque
+Parc posé
+Plus
+15 chantiers en cours
+Tous
+15
+En retard
+1
+Matériel manquant
+1
+Prêts à poser
+1
+Mes chantiers
+Par étape
+Liste
+Carte
+Signé
+4
+94 320 DH à encaisser
+Villa Opposée — test
+Rabat
+Résidentiel
+CHT-202612-0014
+à surveiller :
+Acompte attendu
+Matériel à renseigner
+Boulangerie Nour
+Salé · 16 kWc
+Industriel / Commercial
+CHT-202612-0012
+à surveiller :
+Acompte attendu
+Matériel en stock
+Villa El Amrani
+Témara
+Résidentiel · 4,6 kWc
+CHT-202612-0011
+à surveiller :
+Acompte attendu
+Matériel en stock
+Omar Tazi
+Casablanca
+CHT-202612-0001
+à régler :
+Pose jeu. 24 déc., acompte non reçu
+Matériel en stock
+H
+Matériel commandé
+2
+157 500 DH à encaisser
+Ferme Aït Lahcen
+Berrechid
+Agricole (pompage) · 7 kWc
+CHT-202612-0013
+à régler :
+Pose lun. 28 déc., acompte non reçu
+Livraison dim. 27
+S
+Maison Sans Nouvelle — test
+Salé
+Résidentiel
+CHT-202612-0015
+à surveiller :
+Acompte attendu
+à surveiller :
+Client sans nouvelle depuis 9 jours
+Matériel à renseigner
+Planifié
+3
+114 600 DH à encaisser
+Villa Idrissi
+Mohammedia
+Résidentiel · 5,8 kWc
+CHT-202612-0004
+à surveiller :
+Matériel complet, date de pose à fixer
+à surveiller :
+Dossier réseau à renseigner
+Matériel complet
+Riad Fassi
+Fès
+Résidentiel · 6,6 kWc
+CHT-202612-0003
+à régler :
+2 articles manquent, acompte non reçu, pose sam. 26 déc.
+Manque 2
+H
+Youssef Bennani
+Casablanca
+Résidentiel · 6,96 kWc
+CHT-202612-0002
+à surveiller :
+Pose lun. 28 déc., client à confirmer
+à surveiller :
+Dossier réseau à renseigner
+Matériel complet
+H
+En cours
+2
+774 000 DH à encaisser
+Usine Atlas Plast
+Mohammedia · 120 kWc
+Industriel / Commercial
+CHT-202612-0006
+tout va bien :
+Pose jour 2 sur 4 · Équipe Hamza
+à surveiller :
+1 réserve ouverte
+Matériel complet
+H
+Hôtel Al Kasbah
+Marrakech · 37 kWc
+Industriel / Commercial
+CHT-202612-0005
+à régler :
+En retard de 2 jours
+Matériel complet
+K
+Installé
+2
+90 000 DH à encaisser
+Omar Chraibi
+Rabat
+Résidentiel · 8,1 kWc
+CHT-202612-0008
+à surveiller :
+Réception à faire, posé il y a 8 jours
+à surveiller :
+2 réserves ouvertes
+Matériel posé
+Y
+Coopérative Agdal
+Meknès
+Agricole (pompage) · 8 kWc
+CHT-202612-0007
+tout va bien :
+Mise en service aujourd'hui
+Matériel posé
+Y
+Réceptionné
+2
+154 000 DH à encaisser
+École Al Manar
+Kénitra · 23 kWc
+Industriel / Commercial
+CHT-202612-0010
+à surveiller :
+Livraison du matériel à encaisser
+à surveiller :
+1 réserve ouverte
+Matériel posé
+Villa Tazi
+Rabat
+Résidentiel · 6 kWc
+CHT-202612-0009
+à surveiller :
+Solde à encaisser
+Matériel posé
+Clôturé
+0
+Glisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi.
+Tableau complet
+à régler
+à surveiller
+tout va bien
+Chantier — CHT-202612-0013
+Ferme Aït Lahcen — Berrechid
+CHT-202612-0013 · Agricole (pompage) · 13 panneaux · 7 kWc
+à régler :
+Pose lun. 28 déc., acompte non reçu
+Ce que voit le client
+Aujourd'hui
+Chantiers
+Planning
+Matériel
+1
+chantier avec un manque
+Parc posé
+Plus
+Matériel commandé
+étape 2 sur 7 · pose le lundi 28 décembre, Solo Poseur
+Signé
+— étape faite
+à renseigner
+Matériel commandé
+— étape en cours
+Vous êtes ici
+Planifié
+— étape à venir
+à venir
+En cours
+— étape à venir
+prévu 28 déc.
+Installé
+— étape à venir
+prévu 29 déc.
+Réceptionné
+— étape à venir
+avec le client
+Clôturé
+— étape à venir
+tout est payé
+PROCHAINE ACTION
+
+Demander l'acompte
+
+Ouvrir la vente
+Le fil du chantier
+Matériel
+2 / 4
+Photos
+Documents
+0
+Plan de pose
+Tout le détail
+Noter
+Jeu. 24
+23:08
+Le chantier passe de « Signé » à « Matériel commandé »
+par Nadia Berrada
+Jeu. 24
+23:08
+Chantier créé
+Chantier créé à l'acceptation du devis DEV-L5-12 par Nadia Berrada
+Mar. 22
+Matériel commandé : 2 lignes
+BCF-L5-0001 · Dépôt Électrique Atlas
+Prêt à poser ?
+2 sur 5
+Acompte reçu
+en attente
+Matériel complet
+2 / 4
+Dossier réseau (loi 82-21)
+Approuvé
+Date et équipe
+28 déc. · Solo Poseur
+Le client a confirmé
+en attente
+Noter l’appel
+L'argent
+Vendu
+130 000 DH
+Encaissé
+0 DH
+Reste
+130 000 DH
+
+Prochaine échéance : 30 % d'acompte, à facturer.
+
+Ferme Aït Lahcen
+
+Route de Settat, Berrechid
+
+Appeler
+WhatsApp
+Itinéraire
+Tout le détail
+Ouvrir tout le détail

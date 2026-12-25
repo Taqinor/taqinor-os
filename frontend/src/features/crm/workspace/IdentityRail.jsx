@@ -27,6 +27,7 @@ import { CANAL_LABELS, latestDevisTotal, formatMAD } from '../stages'
 import { getField } from './draftCore'
 import BadgeParcage from './BadgeParcage'
 import RecontactFroid from './RecontactFroid'
+import CinClientLie from './CinClientLie'
 import { catalogueCiBloque, raisonCatalogueCi } from './devisTabLogique'
 // CAD152 — le panneau d'appel guidé : « Appeler » l'ouvre AVANT de composer.
 import PanneauScriptAppel from '../relances/PanneauScriptAppel'
@@ -505,6 +506,8 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
               Mettre à jour la fiche client
             </Button>
           )}
+          <CinClientLie clientId={server.client} peutModifier={peutModifier} />
+
         </div>
       )}
       {/* AGR417 — incohérence de segment (AGR405) : le message est celui du

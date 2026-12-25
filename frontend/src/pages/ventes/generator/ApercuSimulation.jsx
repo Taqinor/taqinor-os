@@ -24,6 +24,7 @@ import CarteMetrique, { GenCardHeader } from './CarteMetrique'
 //: Revue de l'écran (25/11) — UNE règle pour tout retour en années de l'aperçu (cartes,
 //: tableau, falaise) : au dixième, virgule française (celle des cellules C&I voisines).
 const ansFr = (v) => formatNumber(v, { decimals: 1 })
+const heureFr = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 import { APERCU_INDISPONIBLE } from './hooks/useConceptionEcran'
 
 export default function ApercuSimulation({
@@ -389,10 +390,10 @@ export default function ApercuSimulation({
           // ou l'invitation à saisir (aucun chiffre calculé dans le navigateur).
           <p className="text-center text-sm text-muted-foreground" data-testid="apercu-conception-attente"
              data-champ={roi?.champ || undefined}>
-            {roi?.chargement ? 'Calcul en cours…' : roi?.reessayer && roi.message === APERCU_INDISPONIBLE ? (
-              // E7d (M2) — échec sans phrase du serveur (5xx, réseau) : le dire et relancer.
+            {roi?.chargement ? 'Calcul en cours…' : roi?.reessayer && (roi.delai || roi.message === APERCU_INDISPONIBLE) ? (
+              // E7d (M2) — échec sans phrase du serveur (5xx, réseau) ou délai dépassé : le dire et relancer.
               <>
-                Aperçu indisponible —{' '}
+                {roi.delai ? roi.message : 'Aperçu indisponible —'}{' '}
                 <Button type="button" size="sm" variant="outline" className="min-h-11 min-w-11"
                         onClick={roi.reessayer}>Réessayer</Button>
               </>
@@ -421,6 +422,17 @@ export default function ApercuSimulation({
                 avec lui, ne pouvait plus s'afficher). M2 : le bandeau dit d'où
                 viennent les chiffres (aperçu de l'écran, ou dernière conception
                 rangée du lead) — jamais « ceux du document », qu'il ne lit pas. */}
+            {roi.perimee && (
+              <div className="mb-3 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm" role="status"
+                   data-testid="apercu-pas-a-jour">
+                Pas à jour. {roi.message}{' '}
+                {roi.perimee.heure
+                  ? `Chiffres du dernier calcul réussi à ${heureFr(roi.perimee.heure)}.`
+                  : 'Chiffres de la dernière conception calculée pour ce lead.'}{' '}
+                <Button type="button" size="sm" variant="outline" className="min-h-11 min-w-11"
+                        onClick={roi.reessayer}>Réessayer</Button>
+              </div>
+            )}
             <div className="mb-3 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success"
                  data-testid="bandeau-modele-conception">
               Conception du moteur unique{roi.chargement ? ' — calcul en cours…' : ''} :{' '}
@@ -430,7 +442,8 @@ export default function ApercuSimulation({
                   ? 'Estimation sur les lignes de l’écran, qui ne sont plus celles de la pose simulée du calepinage '
                     + '(le devis enregistré garde ses chiffres).'
                   : roi.surApercu
-                    ? 'chiffres calculés sur les valeurs de l’écran (aperçu, rien n’est enregistré).'
+                    ? (roi.perimee ? 'derniers chiffres calculés (aperçu, rien n’est enregistré).'
+                      : 'chiffres calculés sur les valeurs de l’écran (aperçu, rien n’est enregistré).')
                     : 'chiffres de la dernière conception calculée pour ce lead.'}
             </div>
             <div className="gen-metrics-grid">

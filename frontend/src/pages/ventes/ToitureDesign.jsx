@@ -62,7 +62,7 @@ import { suivreSimulationDuServeur } from '../../features/calepinage/production/
 // bandeau de reprise. Logique pure, voir l'en-tête de ce module.
 import { creerGestionnaireBrouillon, estPanneReseau } from '../../features/calepinage/brouillon'
 import { messageRefus } from '../../features/calepinage/commun/refusServeur' // ACAL2167 (b) — le motif nommé du 400
-import { MESSAGE_ENREGISTREMENT_EXPIRE, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
+import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
 import { creerStockageMiroir, nomCompletUtilisateur, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
 import { creerGardeReleve } from '../../features/calepinage/gardeReleve' // ACAL1347 — une seule garde du relevé
 import { appliquerSectionEcrite } from '../../features/calepinage/useDocumentCalepinage' // ACAL1816
@@ -112,6 +112,18 @@ import { useResolutionDevis } from '../../features/calepinage/atelier/useResolut
 import { useAtelierVues } from '../../features/calepinage/atelier/useAtelierVues.js'
 import { useAtelierBoot, pousserAffectationAtelier, MESSAGE_ACCES_REFUSE } from '../../features/calepinage/atelier/useAtelierBoot.js'
 import '../../styles/roofbuilder.css'
+/**
+ * ACAL317 — le seul appel qui réécrit le document entier vit ici, dans l'atelier.
+ * L'écriture de la conception, décrite par UNE valeur : `{ calepinageId, varianteId, layout, empreinte }`. Le premier envoi et
+ * le renvoi au retour du réseau passent tous deux ici : le renvoi rejoue la même écriture, à la même adresse (une variante ne
+ * part jamais sur le calepinage principal). Une variante n'a pas de jeton d'écriture.
+ */
+function ecrireConception({ calepinageId, varianteId, layout, empreinte }) {
+  return varianteId
+    ? calepinageApi.calepinages.modifierVariante(calepinageId, varianteId, { roof_layout: layout })
+    : calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinte, ECRITURE_LENTE)
+}
+
 const MESSAGE_INTROUVABLE = 'Calepinage introuvable.' // = le texte posé par useAtelierBoot sur un 404
 // P89-4 — le serveur ne dit pas si le dossier existe : l'écran nomme les DEUX causes, sans rien révéler.
 const PHRASE_INTROUVABLE = 'Ce calepinage n’existe pas, ou vous n’y avez pas accès (les techniciens voient les calepinages de leurs visites).'
@@ -879,7 +891,7 @@ function AtelierToiture({
         // ACAL23 — l'écriture COMPLÈTE porte If-Match = l'empreinte « document »
         // lue au boot puis remplacée par celle de chaque réponse 2xx.
         // ACAL1905 / lot 69 — réponse lente ou perdue : l'écran RELIT le document servi (l'écriture a pu aboutir) avant de parler.
-        const res = await ecrireSansPerdreLaReponse(ecriture, sansReponseRef.current)
+        const res = await ecrireSansPerdreLaReponse(ecriture, sansReponseRef.current, ecrireConception)
         resultat = varianteId ? {} : (res?.data ?? {})
         heureReponse = res?.headers?.date || new Date().toISOString() // ACAL399
         passeOutre = res?.config?._passeOutre === true
@@ -1044,7 +1056,7 @@ function AtelierToiture({
     setRenvoiReseau(null)
     try {
       const aLEnvoi = gestionnaireBrouillonRef.current
-      const res = await ecrireSansPerdreLaReponse(ecriture, sansReponseRef.current)
+      const res = await ecrireSansPerdreLaReponse(ecriture, sansReponseRef.current, ecrireConception)
       aLEnvoi?.solderSiParti(sansVue(ecriture.layout))
       const nouvelle = ecriture.varianteId ? null : res?.data?.empreinte_document
       if (nouvelle) setEmpreinteEcrite(nouvelle)

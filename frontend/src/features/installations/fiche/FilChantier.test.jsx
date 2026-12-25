@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { heureMaroc } from '../../../lib/dateLocale'
 import FilChantier from './FilChantier'
 
 /* ACHT1201 — le fil servi est rendu tel quel, du plus récent au plus ancien. */
@@ -60,6 +61,19 @@ describe('ACHT1201 — FilChantier', () => {
     const [premiere, seconde] = within(screen.getByRole('list')).getAllByRole('listitem')
     expect(premiere.firstChild.textContent).toBe('Mer. 1616:05')
     expect(seconde.firstChild.textContent).toBe('Mar. 1er')
+  })
+
+  // Rejeu P4, défaut 5 — le Maroc est à UTC+0 toute l'année depuis le 20/09/2026 (core/checks_tz.py) : 00:28Z s'y lit
+  // 00:28. Le fil dit la même heure que le formateur commun, quel que soit le fuseau du poste ; 01:28 serait faux.
+  // Été 2026 : encore UTC+1 ; été 2027 : UTC+0. La chaîne est servie à l'heure de Casablanca (fil_chantier.py).
+  it.each([
+    ['hiver 2026', '2026-12-24T00:28:00+00:00', '00:28', 'Jeu. 24'],
+    ['été 2026, avant le décret', '2026-07-15T09:12:00+01:00', '09:12', 'Mer. 15'],
+    ['été 2027', '2027-07-15T09:12:00+00:00', '09:12', 'Jeu. 15'],
+  ])('rejeu P4 — %s : l’heure du fil est celle de heureMaroc, pas celle du poste', (_, date_heure, heure, jour) => {
+    render(<FilChantier fil={{ ...fil, entrees: [{ ...fil.entrees[0], id: 'mot', date_heure }] }} />)
+    expect(heureMaroc(date_heure)).toBe(heure)
+    expect(within(screen.getByRole('list')).getByRole('listitem').firstChild.textContent).toBe(`${jour}${heure}`)
   })
 
   it('détail et auteur sur la ligne grise ; compteurs servis ; la suite est un BOUTON qui demande la page 2', async () => {
@@ -141,5 +155,90 @@ describe('ACHT1201 — FilChantier', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Noter' }))
     expect(onNoter).toHaveBeenCalledWith('Client absent le matin')
     expect(champ).toHaveValue('')
+  })
+
+  it('une entrée de statut est dite en phrase ; un titre sans flèche et les autres genres restent tels quels', () => {
+    const base = fil.entrees[0]
+    render(<FilChantier fil={{ ...fil, entrees: [
+      { ...base, id: 's1', genre: 'statut', titre: 'Statut : Signé → Matériel commandé' },
+      { ...base, id: 's2', genre: 'statut', titre: 'Chantier rouvert' },
+      { ...base, id: 'n1', genre: 'note', titre: 'Remarque : A → B' },
+    ] }} />)
+    expect(titres()).toEqual(['Le chantier passe de « Signé » à « Matériel commandé »', 'Chantier rouvert', 'Remarque : A → B'])
+  })
+
+  it('note en échec : le texte tapé reste et le refus est dit', async () => {
+    const onNoter = vi.fn().mockRejectedValue(new Error('réseau'))
+    render(<FilChantier fil={fil} onNoter={onNoter} />)
+    const champ = screen.getByRole('textbox', { name: 'Écrire une note sur ce chantier' })
+    await userEvent.type(champ, 'Client absent')
+    await userEvent.click(screen.getByRole('button', { name: 'Noter' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('La note n’a pas été enregistrée')
+    expect(champ).toHaveValue('Client absent')
+    expect(screen.getByRole('button', { name: 'Noter' })).toBeEnabled()
+  })
+
+  it('onSaisie : true quand la note est tapée ; false quand elle est vidée, enregistrée ou au démontage', async () => {
+    const onSaisie = vi.fn()
+    const { unmount } = render(<FilChantier fil={fil} onNoter={vi.fn().mockResolvedValue(undefined)} onSaisie={onSaisie} />)
+    const champ = screen.getByRole('textbox', { name: 'Écrire une note sur ce chantier' })
+    await userEvent.type(champ, '  ')
+    expect(onSaisie).not.toHaveBeenCalled()
+    await userEvent.type(champ, 'ok')
+    expect(onSaisie.mock.calls).toEqual([[true]])
+    await userEvent.clear(champ)
+    expect(onSaisie).toHaveBeenLastCalledWith(false)
+    await userEvent.type(champ, 'ok')
+    await userEvent.click(screen.getByRole('button', { name: 'Noter' }))
+    expect(onSaisie).toHaveBeenLastCalledWith(false)
+    await userEvent.type(champ, 'x')
+    expect(onSaisie).toHaveBeenLastCalledWith(true)
+    unmount()
+    expect(onSaisie).toHaveBeenLastCalledWith(false)
+  })
+
+  it.each([['14 / 14', 'var(--ch-ok)'], ['3 / 5', 'var(--ch-or-texte)']])('pastille Matériel %s : verte seulement quand tout y est', (compte, couleur) => {
+    render(<FilChantier fil={{ entrees: [], compteurs: {} }} materielPret={compte} />)
+    expect(screen.getByText(compte).style.color).toBe(couleur)
+  })
+
+  it('au téléphone, l’invite de la note tient dans le champ', () => {
+    const mm = window.matchMedia
+    window.matchMedia = (q) => ({ matches: /max-width/.test(q), media: q, addEventListener() {}, removeEventListener() {} })
+    try {
+      render(<FilChantier fil={fil} onNoter={vi.fn()} onDeposer={vi.fn()} />)
+      expect(screen.getByRole('textbox', { name: 'Écrire une note sur ce chantier' })).toHaveAttribute('placeholder', 'Écrire une note…')
+    } finally { window.matchMedia = mm }
+  })
+
+  it.each([['Le client propose le 27 déc. au lieu du 26 déc..', 'Le client propose le 27 déc. au lieu du 26 déc.'], ['À voir en déc...', 'À voir en déc...']])(
+    'point du mois abrégé : « %s » se lit « %s »', (servi, lu) => {
+      render(<FilChantier fil={{ compteurs: {}, entrees: [{ id: 'n', genre: 'note', date_heure: '2026-12-20T09:00:00+01:00', titre: servi }] }} />)
+      expect(titres()).toEqual([lu])
+    })
+
+  it.each([[0, 'Photos'], [9, 'Photos 9']])('compteur de photos servi %s : la pastille dit « %s »', (photos, nom) => {
+    render(<FilChantier fil={{ entrees: [], compteurs: { photos } }} />)
+    expect(screen.getByRole('button', { name: nom })).toBeInTheDocument()
+  })
+
+  it('P45-06 — une vignette refusée par le serveur est dite en mots, jamais une image cassée', () => {
+    render(<FilChantier fil={fil} />)
+    const photo = fil.entrees.find((e) => e.genre === 'photo')
+    const li = screen.getByText(photo.titre).closest('li')
+    const avant = within(li).getAllByRole('img').length
+    fireEvent.error(within(li).getAllByRole('img')[0])
+    expect(within(li).queryAllByRole('img')).toHaveLength(avant - 1)
+    expect(within(li).getByText('Photo non accessible')).toBeInTheDocument()
+    within(li).getAllByRole('img').forEach((i) => fireEvent.error(i))
+    expect(within(li).getByText(`${avant} photos non accessibles`)).toBeInTheDocument()
+  })
+
+  it('T6-6 — une vignette du fil s’ouvre en grand', () => {
+    render(<FilChantier fil={fil} />)
+    const photo = fil.entrees.find((e) => e.genre === 'photo')
+    const liens = within(screen.getByText(photo.titre).closest('li')).getAllByRole('link', { name: /^Voir en grand/ })
+    expect(liens.map((a) => a.getAttribute('href'))).toEqual(photo.vignettes.slice(0, 4).map((v) => v.url))
+    expect(liens[0]).toHaveAttribute('target', '_blank')
   })
 })

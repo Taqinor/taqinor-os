@@ -23,7 +23,8 @@ describe('ACHT1203 — ArgentChantier', () => {
     expect(montant(container, 'Encaissé')).toMatch(new RegExp(`^Encaissé18${ESPACE}600 DH$`))
     expect(montant(container, 'Reste')).toMatch(new RegExp(`^Reste43${ESPACE}400 DH$`))
     expect(screen.getByRole('img', { name: '30 % encaissé' })).toBeInTheDocument()
-    expect(screen.getByText(directeur.prochaine_echeance.libelle, { exact: false })).toBeInTheDocument()
+    expect(container.textContent).toContain(
+      `Prochaine échéance : ${directeur.prochaine_echeance.libelle}, à facturer.`)
     expect(screen.getByText('à facturer')).toBeInTheDocument()
     const cout = container.querySelector('[data-cout]').textContent
     expect(cout).toMatch(new RegExp(`Coût prévu 41${ESPACE}300 DH · dépensé à ce jour 38${ESPACE}900 DH`))
@@ -73,5 +74,41 @@ describe('ACHT1203 — ArgentChantier', () => {
     expect(container).toBeEmptyDOMElement()
     const vide = render(<ArgentChantier argent={null} />)
     expect(vide.container).toBeEmptyDOMElement()
+  })
+
+  // ACHT1401 — même cause que le pas de « Prêt à poser » : la maquette n'a
+  // aucun interligne (« normal » ≈ 1,3), la page en héritait 1,5. La colonne
+  // des trois cartes et la frise prennent 1,3 (règle de la feuille ; à juger à l'écran).
+  it('interligne de la maquette (1,3) sur la colonne des cartes et la frise', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/62-fiche.css`, 'utf8')
+    expect(css).toMatch(/\.chantiers-v2 \.ch-fiche__colonne,\s*\.chantiers-v2 \.ch-fiche__haut > \.ch-frise \{ line-height: 1\.3; \}/)
+  })
+
+  it('ACHT1510 — pourcentage servi à part : dit devant le libellé, jamais deux fois, absent s’il est nul', () => {
+    const avec = (e) => ({ ...directeur, prochaine_echeance: { ...directeur.prochaine_echeance, ...e } })
+    const { container, rerender } = render(<ArgentChantier argent={avec({ libelle: 'À la livraison', pourcentage: 40 })} />)
+    expect(container.textContent).toContain('Prochaine échéance : 40\u00a0% · À la livraison')
+    rerender(<ArgentChantier argent={avec({ libelle: '40 % à la livraison du matériel', pourcentage: 40 })} />)
+    expect(container.textContent).toContain('Prochaine échéance : 40 % à la livraison du matériel,')
+    rerender(<ArgentChantier argent={avec({ libelle: 'À la livraison', pourcentage: null })} />)
+    expect(container.textContent).toContain('Prochaine échéance : À la livraison,')
+  })
+
+  it.each([
+    ['Livraison du matériel', 'à la livraison du matériel'],
+    ['Mise en service', 'à la mise en service'],
+    ['Réception définitive', 'à la réception définitive'],
+    ['Commande', 'à la commande'],
+    ['Acompte', "d'acompte"],
+    ['Solde', 'de solde'],
+    ['Libération de la retenue de garantie', '· Libération de la retenue de garantie'],
+  ])('échéance « %s » dite en phrase derrière le pourcentage, seule sans lui', (libelle, suite) => {
+    const avec = (e) => ({ ...directeur, prochaine_echeance: { ...directeur.prochaine_echeance, ...e } })
+    const { container, rerender } = render(<ArgentChantier argent={avec({ libelle })} />)
+    expect(container.textContent).toContain(
+      `Prochaine échéance : ${directeur.prochaine_echeance.pourcentage}\u00a0% ${suite},`)
+    rerender(<ArgentChantier argent={avec({ libelle, pourcentage: null })} />)
+    expect(container.textContent).toContain(`Prochaine échéance : ${libelle},`)
   })
 })
