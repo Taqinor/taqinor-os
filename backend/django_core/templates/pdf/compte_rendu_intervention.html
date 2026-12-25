@@ -127,7 +127,7 @@
         </div>
         {% endif %}
       {% endfor %}
-    {% else %}
+    {% elif not photos_non_reproduites %}
     <div class="section-body muted">Aucune photo enregistrée.</div>
     {% endif %}
     {% if photos_non_reproduites %}
@@ -151,9 +151,10 @@
     {% endif %}
   </div>
 
+  {# ACHT1910 — sans quantité validée, la section n'existe pas (comme sur la page du client). #}
+  {% if consommation %}
   <div class="section">
     <div class="section-title">Matériel réellement consommé</div>
-    {% if consommation %}
     <table>
       <thead><tr><th>Désignation</th><th class="text-right">Prévu</th><th class="text-right">Utilisé</th><th>Justification de l'écart</th></tr></thead>
       <tbody>
@@ -167,10 +168,8 @@
         {% endfor %}
       </tbody>
     </table>
-    {% else %}
-    <div class="section-body muted">Aucun matériel consommé enregistré.</div>
-    {% endif %}
   </div>
+  {% endif %}
 
   <div class="section">
     <div class="section-title">Réserves</div>

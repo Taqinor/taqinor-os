@@ -14,8 +14,8 @@ from rest_framework.test import APIClient
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations import (
-    entete_chantier, field_services, gps_tracking_service, partage_rapport, public_views,
-    whatsapp_client,
+    entete_chantier, field_capture, field_services, gps_tracking_service, intervention_pdf,
+    partage_rapport, public_views, whatsapp_client,
 )
 from apps.installations.droits_intervention import (
     MESSAGE_COMPTE_RENDU_AU_BUREAU, MESSAGE_RESERVE_AU_BUREAU, message_du_refus,
@@ -120,6 +120,47 @@ class AdresseDuSiteTests(SimpleTestCase):
             self.assertEqual(entete_chantier._adresse(inst), attendu)
 
 
+class DocumentDuClientSansBaseTests(SimpleTestCase):
+    """ACHT1910 / ACHT1911 — le compte rendu remis au client."""
+
+    def _payload(self, valide):
+        ligne = SimpleNamespace(
+            produit_id=None, designation='Panneau 550 W', hors_nomenclature=False,
+            quantite_prevue=216, quantite_utilisee=216, variance=0, justification='')
+        lignes = SimpleNamespace(select_related=lambda *a: [ligne])
+        return intervention_pdf._consommation_payload(
+            SimpleNamespace(consommation=SimpleNamespace(valide=valide, lignes=lignes)))
+
+    def test_quantites_pre_remplies_jamais_dites_posees(self):
+        self.assertEqual(self._payload(False), [])
+        self.assertEqual([li['quantite_utilisee'] for li in self._payload(True)], [216])
+        self.assertEqual(intervention_pdf._consommation_payload(SimpleNamespace()), [])
+
+    def _html(self, **contexte):
+        return intervention_pdf._render_html('compte_rendu_intervention.html', {
+            'photos': {}, 'serials': [], 'consommation': [], 'reserves': [],
+            'signature': None, 'equipe': '', 'photos_non_reproduites': 0, **contexte})
+
+    def test_le_pdf_ne_dit_que_ce_qui_est_vrai(self):
+        self.assertNotIn('Matériel réellement consommé', self._html())
+        self.assertIn('Matériel réellement consommé', self._html(consommation=self._payload(True)))
+        self.assertIn('Aucune photo enregistrée', self._html())
+        avec = self._html(photos_non_reproduites=7)
+        self.assertIn('7 photos non reproduites', avec)
+        self.assertNotIn('Aucune photo enregistrée', avec)
+
+    def test_photo_hors_creneau_comptee_jamais_publiee(self):
+        def piece(pk, mime):
+            return SimpleNamespace(pk=pk, id=pk, mime=mime)
+        pieces = {'': [piece(1, 'image/jpeg'), piece(2, 'application/pdf')],
+                  'chantier_nettoye': [piece(3, 'image/png')]}
+        with mock.patch.object(field_services, 'photos_by_slot', return_value=pieces), \
+                mock.patch.object(field_services, 'active_shotlist', return_value=[]):
+            groupes, non_reproduites = intervention_pdf._photos_payload_embarquees(
+                SimpleNamespace(company=None))
+        self.assertEqual((sum(map(len, groupes.values())), non_reproduites), (0, 2))
+
+
 class _Socle(TestCase):
     def setUp(self):
         self.company = Company.objects.create(slug='rejeu-l4b', nom='Rejeu L4B')
@@ -177,6 +218,46 @@ class LienDuRapportTests(_Socle):
         self.assertEqual(r.status_code, 200, r.data)
         self.iv.refresh_from_db()
         self.assertFalse(self.iv.lien_rapport_token)
+
+
+class ConsommationDuClientTests(_Socle):
+    """ACHT1910 — ouvrir l'onglet « Consommé » ne fait rien lire au client."""
+
+    def _pages(self):
+        rendus = []
+
+        def capter(html):
+            rendus.append(html)
+            return b'%PDF-test'
+        jeton = Intervention.objects.get(pk=self.iv.pk).ensure_lien_rapport_token()
+        public = f'/api/django/public/installations/intervention-rapport/{jeton}/'
+        page = APIClient().get(public)
+        self.assertEqual(page.status_code, 200, page.content)
+        with mock.patch.object(intervention_pdf, '_html_to_pdf', side_effect=capter):
+            self.assertEqual(APIClient().get(f'{public}pdf/').status_code, 200)
+            self.assertEqual(
+                self._api('Directeur').get(f'{self.url}compte-rendu/').status_code, 200)
+        self.assertEqual(len(rendus), 2)
+        return page.data['consommation'], rendus
+
+    def test_rien_avant_la_validation_puis_les_quantites_validees(self):
+        Installation.objects.filter(pk=self.inst.pk).update(
+            bom=[{'produit_id': None, 'designation': 'Rails du toit', 'quantite': 216}])
+        Intervention.objects.filter(pk=self.iv.pk).update(statut=Statut.TERMINEE)
+        r = self._api('Directeur').get(f'{self.url}consommation/')
+        self.assertEqual(r.status_code, 200, r.data)
+        # Le bureau garde sa lecture : le prévu pré-rempli, à corriger.
+        self.assertEqual([li['designation'] for li in r.data['lignes']], ['Rails du toit'])
+        servies, rendus = self._pages()
+        self.assertEqual(servies, [])
+        for html in rendus:
+            self.assertNotIn('Rails du toit', html)
+        cons = field_capture.ensure_consommation(Intervention.objects.get(pk=self.iv.pk))
+        type(cons).objects.filter(pk=cons.pk).update(valide=True)
+        servies, rendus = self._pages()
+        self.assertEqual([li['designation'] for li in servies], ['Rails du toit'])
+        for html in rendus:
+            self.assertIn('Rails du toit', html)
 
 
 class CompteRenduAuBureauTests(_Socle):

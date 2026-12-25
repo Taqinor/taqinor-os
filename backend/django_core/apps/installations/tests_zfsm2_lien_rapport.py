@@ -403,6 +403,7 @@ class TestLienRapportToken(TestCase):
             ConsommationLigne.objects.create(
                 company=self.company, consommation=cons, designation=designation,
                 produit=produit, quantite_utilisee=1, hors_nomenclature=True)
+        type(cons).objects.filter(pk=cons.pk).update(valide=True)  # ACHT1910
         Intervention.objects.filter(pk=self.interv.pk).update(
             signataire_nom='Client Test, payé 900 DH')
         token = self.interv.ensure_lien_rapport_token()

@@ -776,7 +776,9 @@ class AutresLecteursTests(_Socle, TestCase):
             company=self.company, nom='Coffret DH 63', sku='B1-COF', prix_vente=1, quantite_stock=1)
         self._ligne(designation='Location nacelle 900 DH')
         self._ligne(designation='Coffret DH 63', produit=coffret)
-        self._ligne(designation='Pose de nuit 900 DH', produit=coffret)
+        cons = self._ligne(designation='Pose de nuit 900 DH', produit=coffret).consommation
+        # ACHT1910 — le client ne lit que des quantités validées.
+        type(cons).objects.filter(pk=cons.pk).update(valide=True)
         ComponentSerial.objects.create(
             company=self.company, intervention=self.iv, designation='Batterie prêtée 900 DH',
             numero_serie='DH900123', caracteristiques={'modele': 'B51, payé 900 DH', 'puissance_wc': 710,

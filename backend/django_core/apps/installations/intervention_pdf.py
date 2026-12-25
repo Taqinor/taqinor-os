@@ -144,10 +144,16 @@ def _photos_payload_embarquees(intervention):
     (ou illisibles) sont comptées, jamais silencieusement perdues."""
     from apps.records.models import Attachment
 
+    from . import field_services
     groupes = _photos_payload(intervention)
     embarquees = 0
     poids = 0
-    non_reproduites = 0
+    # ACHT1911 — les photos prises hors des créneaux actifs ne sont jamais
+    # publiées (APUB30) : comptées, le document ne dit plus « aucune photo ».
+    toutes = [att for pieces in field_services.photos_by_slot(intervention).values()
+              for att in pieces if (att.mime or '').startswith('image/')]
+    publiees = {photo['id'] for photos in groupes.values() for photo in photos}
+    non_reproduites = sum(att.pk not in publiees for att in toutes)
     for phase in list(groupes):
         retenues = []
         for photo in groupes[phase]:
@@ -209,10 +215,17 @@ def _serials_payload(intervention):
 
 def _consommation_payload(intervention):
     """Matériel réellement consommé — désignation + quantités + justification.
-    JAMAIS de prix d'achat ni de marge, ni de montant écrit à la main."""
+    JAMAIS de prix d'achat ni de marge, ni de montant écrit à la main.
+
+    ACHT1910 — document du CLIENT (PDF du bureau, page et PDF du lien public) :
+    rien tant que le bureau n'a pas VALIDÉ la réconciliation. Avant, les lignes
+    sont le prévu recopié à la simple ouverture de l'onglet « Consommé »
+    (``field_capture.ensure_consommation``) et rien ne distingue une quantité
+    confirmée d'une quantité pré-remplie. L'écran du bureau, lui, lit
+    ``MaterielConsommationSerializer``."""
     from core.texte_libre import pour_document
     cons = getattr(intervention, 'consommation', None)
-    if cons is None:
+    if cons is None or not cons.valide:
         return []
     return [
         {
