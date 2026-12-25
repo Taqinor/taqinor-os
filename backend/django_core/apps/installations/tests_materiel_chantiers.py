@@ -84,6 +84,24 @@ class MaterielChantiersTests(TestCase):
         self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
         return r.data
 
+    def _cinq_lignes(self, ref, en_route=2, statut=Installation.Statut.SIGNE):
+        """5 lignes au catalogue : les ``en_route`` dernières sont à stock nul,
+        couvertes par un bon ENVOYÉ ; plus une ligne libre, jamais comptée."""
+        produits = [Produit.objects.create(
+            company=self.company, nom=f'{ref} article {i}', sku=f'{ref}-{i}',
+            prix_vente=Decimal('10'), quantite_stock=0 if i >= 5 - en_route else 50)
+            for i in range(5)]
+        inst = self._chantier(
+            ref, [{'produit_id': p.id, 'designation': p.nom, 'quantite': 2.0} for p in produits]
+            + [{'produit_id': None, 'designation': 'Ligne libre', 'quantite': 1.0}], statut=statut)
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-{ref}', fournisseur=self.four,
+            statut=BonCommandeFournisseur.Statut.ENVOYE, chantier_origine=inst)
+        for p in produits[5 - en_route:]:
+            LigneBonCommandeFournisseur.objects.create(
+                bon_commande=bon, produit=p, quantite=2, prix_achat_unitaire=Decimal('5'))
+        return inst
+
     def test_cles_du_contrat_aucun_prix_manque_compte_depuis_le_besoin(self):
         self._chantier('CH-M-1', self._bom(), pose=self.demain)
         data = self._get()
@@ -820,24 +838,7 @@ class CompteUniqueMaterielTests(TestCase):
     _chantier = MaterielChantiersTests._chantier
     _bom = MaterielChantiersTests._bom
     _get = MaterielChantiersTests._get
-
-    def _cinq_lignes(self, ref, en_route=2, statut=Installation.Statut.SIGNE):
-        """5 lignes au catalogue : les ``en_route`` dernières sont à stock nul,
-        couvertes par un bon ENVOYÉ ; plus une ligne libre, jamais comptée."""
-        produits = [Produit.objects.create(
-            company=self.company, nom=f'{ref} article {i}', sku=f'{ref}-{i}',
-            prix_vente=Decimal('10'), quantite_stock=0 if i >= 5 - en_route else 50)
-            for i in range(5)]
-        inst = self._chantier(
-            ref, [{'produit_id': p.id, 'designation': p.nom, 'quantite': 2.0} for p in produits]
-            + [{'produit_id': None, 'designation': 'Ligne libre', 'quantite': 1.0}], statut=statut)
-        bon = BonCommandeFournisseur.objects.create(
-            company=self.company, reference=f'BCF-{ref}', fournisseur=self.four,
-            statut=BonCommandeFournisseur.Statut.ENVOYE, chantier_origine=inst)
-        for p in produits[5 - en_route:]:
-            LigneBonCommandeFournisseur.objects.create(
-                bon_commande=bon, produit=p, quantite=2, prix_achat_unitaire=Decimal('5'))
-        return inst
+    _cinq_lignes = MaterielChantiersTests._cinq_lignes
 
     def test_mat1_trois_recues_deux_en_route_meme_compte_partout(self):
         """ROUGE sans la correction : la carte servait ``lignes_ok`` = 5
