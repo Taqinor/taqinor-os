@@ -1443,12 +1443,11 @@ def rendre_schema_du_devis(devis, *, standard=False):
         return None
     entree, resultat = objets
 
-    date_creation = getattr(devis, "date_creation", None)
     cartouche = {
         "client": getattr(getattr(devis, "client", None), "nom", "") or "",
         "reference": getattr(devis, "reference", "") or "",
         # D-ACAL-120 — le jour du Maroc, jamais le jour UTC de l'instant.
-        "date": date_locale(date_creation),
+        "date": date_locale(getattr(devis, "date_creation", None)),
     }
     from apps.ventes.domain.regles_calcul import schema_textes_entiers_ouvert
     return rendre_schema(entree, resultat, cartouche=cartouche, standard=standard,

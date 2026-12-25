@@ -116,3 +116,25 @@ def heure_locale(instant, vide: str = '') -> str:
 def date_heure_locale(instant, vide: str = '') -> str:
     """« 24/12/2026 17:51 » — date et heure marocaines de ``instant``."""
     return formater_local(instant, FORMAT_DATE_HEURE, vide)
+
+
+def date_locale_iso(texte, vide: str = '') -> str:
+    """« 24/12/2026 » depuis un horodatage ISO rangé en TEXTE (JSON).
+
+    Un instant avec fuseau (``…Z``, ``…+00:00``) donne son jour MAROCAIN ; un
+    jour pur ou un instant sans fuseau donne son jour tel quel ; un texte
+    illisible est rendu tel quel (jamais une date inventée) ; vide → ``vide``.
+    """
+    texte = str(texte or '').strip()
+    if not texte:
+        return vide
+    try:
+        instant = _dt.datetime.fromisoformat(texte.replace('Z', '+00:00'))
+    except ValueError:
+        instant = None
+    if instant is not None and instant.tzinfo is not None:
+        return date_locale(instant)
+    morceaux = texte.split('T', 1)[0].split('-')
+    if len(morceaux) == 3 and all(part.isdigit() for part in morceaux):
+        return '%s/%s/%s' % (morceaux[2], morceaux[1], morceaux[0])
+    return texte

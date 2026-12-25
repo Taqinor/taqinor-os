@@ -9,10 +9,9 @@ inline d'origine.
 # ENF20 — le noyau d'argent PUR (aucun import d'app) vit dans
 # ``domain/noyau_totaux`` : ``facturation.totaux`` et ``domain.argent`` le
 # lisent sans tirer ce module ni ses lectures inter-domaines. Ré-export.
-from .domain.noyau_totaux import _canonical_totaux
 from .domain.noyau_totaux import (  # ré-export (ENF20)
-    _absorber_arrondi, ligne_compte_dans_totaux, totaux_multi_proprietes,
-    tva_buckets,
+    _absorber_arrondi, _canonical_totaux, ligne_compte_dans_totaux,
+    totaux_multi_proprietes, tva_buckets,
 )
 import logging
 

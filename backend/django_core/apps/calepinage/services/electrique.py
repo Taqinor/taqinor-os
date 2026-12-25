@@ -1509,24 +1509,9 @@ def _date_de_calcul(simulation):
     péremption le dit alors en clair, plutôt que d'afficher une date fabriquée
     (règle fondateur « zéro chiffre inventé », D-CALX 7).
     """
-    texte = str((simulation or {}).get('calcule_le') or '').strip()
-    if not texte:
-        return ''
-    import datetime
+    from core.dates import date_locale_iso
 
-    from core.dates import date_locale
-
-    try:
-        instant = datetime.datetime.fromisoformat(texte.replace('Z', '+00:00'))
-    except ValueError:
-        instant = None
-    if instant is not None and instant.tzinfo is not None:
-        return date_locale(instant)
-    jour = texte.split('T', 1)[0]
-    morceaux = jour.split('-')
-    if len(morceaux) == 3 and all(part.isdigit() for part in morceaux):
-        return '%s/%s/%s' % (morceaux[2], morceaux[1], morceaux[0])
-    return texte
+    return date_locale_iso((simulation or {}).get('calcule_le'))
 
 
 def _est_un_nombre(valeur):
