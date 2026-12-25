@@ -283,6 +283,25 @@ class PlanifierVisiteApiTests(VisiteApiBase):
                          ['debut', 'fin', 'id', 'lead_nom'])
         self.assertEqual(conflits[0]['lead_nom'], 'Sara Alaoui')
 
+    def test_dchl574_visite_a_venir_remplacee_apres_confirmation(self):
+        """D-CHL5-74 — 409 qui dit la visite posée, rien d'écrit ; puis
+        ``replanifier`` la déplace, sans en créer une seconde."""
+        premiere = self._planifier(heure_debut='09:30').data['visite']['id']
+        jour = (DEMAIN + datetime.timedelta(days=2)).isoformat()
+        refus = self._planifier(date_prevue=jour)
+        self.assertEqual(refus.status_code, 409, refus.data)
+        self.assertEqual(refus.data['code'], 'visite_existante')
+        self.assertEqual(refus.data['visite_existante']['id'], premiere)
+        self.assertIn('Une visite existe le 16/09/2026 à 9h30, avec ',
+                      refus.data['detail'])
+        visite = VisiteTerrain.objects.get(lead=self.lead)
+        self.assertEqual(visite.date_prevue, DEMAIN)
+        accord = self._planifier(date_prevue=jour, replanifier=True)
+        self.assertEqual(accord.status_code, 201, accord.data)
+        self.assertEqual(accord.data['visite']['id'], premiere)
+        visite = VisiteTerrain.objects.get(lead=self.lead)
+        self.assertEqual(visite.date_prevue.isoformat(), jour)
+
     def test_avis33_sans_heure_aucun_conflit_et_duree_du_gabarit(self):
         self._visite_existante(datetime.time(9, 30))
         reponse = self._planifier()

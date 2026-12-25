@@ -20,6 +20,7 @@ import { Badge, Button, Input, Label } from '../../../ui'
 // `node --test`, donc aucune contrainte d'import paresseux ici).
 import { toast } from '../../../ui/confirm'
 import { useConfirmDialog } from '../../../ui/confirm'
+import { messageVisiteExistante } from '../../../features/visites/visiteExistante'
 import { downloadBlobInGesture, filenameFromResponse } from '../../../utils/downloadBlob'
 
 const STATUS_LABELS = {
@@ -62,6 +63,25 @@ export default function AppointmentBooker({ leadId }) {
 
   useEffect(() => { load() }, [load])
 
+  // D-CHL5-74 — un second rendez-vous REMPLACE la visite à venir : le serveur
+  // le refuse sans accord. Rend false si l'utilisateur garde celle qui existe.
+  async function creerOuRemplacer(corps) {
+    try {
+      await crmApi.createAppointment(corps)
+    } catch (err) {
+      const dejaPosee = messageVisiteExistante(err)
+      if (!dejaPosee) throw err
+      const ok = await confirm({
+        title: dejaPosee,
+        confirmLabel: 'Remplacer la visite',
+        cancelLabel: 'Garder',
+      })
+      if (!ok) return false
+      await crmApi.createAppointment({ ...corps, replanifier: true })
+    }
+    return true
+  }
+
   // LW6 — plus de balise `form` (soumission au clic ET à Entrée, gérée
   // localement ci-dessous) : `e` peut désormais être un KeyboardEvent, un
   // MouseEvent, ou absent — `preventDefault` optionnel, jamais requis
@@ -73,7 +93,7 @@ export default function AppointmentBooker({ leadId }) {
     setError(null)
     setChampNotes(false)
     try {
-      await crmApi.createAppointment({ lead: leadId, scheduled_at: scheduledAt, notes })
+      if (!await creerOuRemplacer({ lead: leadId, scheduled_at: scheduledAt, notes })) return
       setOpen(false)
       setScheduledAt('')
       setNotes('')

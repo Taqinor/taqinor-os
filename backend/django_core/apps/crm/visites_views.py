@@ -104,6 +104,8 @@ class AppointmentViewSet(CompanyScopedModelViewSet):
             scheduled_at=scheduled_at,
             notes=notes,
             user=self.request.user,
+            # D-CHL5-74 — une visite à venir ne se remplace qu'après confirmation.
+            avertir_existante=not serializer.validated_data.get('replanifier'),
         )
         # The serializer's save() would create a duplicate — we bypass it here
         # and return the already-created appointment via the serializer for the
@@ -323,6 +325,11 @@ class LeadVisitesActionsMixin:
                                child=serializers.CharField(), required=False),
                            'etape': serializers.ListField(
                                child=serializers.CharField(), required=False),
+                           # D-CHL5-74 — visite à venir déjà posée.
+                           'code': serializers.CharField(required=False),
+                           'detail': serializers.CharField(required=False),
+                           'visite_existante': serializers.DictField(
+                               required=False),
                            'error': serializers.DictField(required=False)})})
     @action(detail=True, methods=['post'], url_path='visites/planifier',
             permission_classes=[HasPermissionOrLegacy('crm_modifier')])
@@ -342,7 +349,8 @@ class LeadVisitesActionsMixin:
         demandée : ``etape`` (une touche de CE lead) et ``note_etape`` ; après
         la planification réussie, la touche encore à faire est close
         « visite acceptée » (``services.clore_etape_apres_planification``).
-        ``replanifier`` DÉPLACE le rendez-vous en attente (SUIVI E5). La
+        ``replanifier`` DÉPLACE le rendez-vous en attente (SUIVI E5) ; sans lui,
+        une visite à venir répond 409 ``visite_existante`` (D-CHL5-74). La
         réponse porte aussi ``prochaine_touche`` (forme E9, ou ``null``).
         """
         from django.utils.dateparse import parse_date
@@ -431,7 +439,8 @@ class LeadVisitesActionsMixin:
         visite, erreurs = planifier_visite(
             lead, request.user, date_prevue, commercial=commercial,
             notes=(request.data.get('notes') or ''), replanifier=replanifier,
-            heure_debut=heure_debut, duree_minutes=duree_minutes)
+            heure_debut=heure_debut, duree_minutes=duree_minutes,
+            avertir_existante=not replanifier)
         if erreurs:
             # ERR-ENF11-FUZZ-CRM — un commercial désactivé (société déjà
             # vérifiée plus haut) est un refus d'ÉTAT : 409, même corps.
