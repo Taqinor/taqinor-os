@@ -954,8 +954,9 @@ class ChainesDuDevisCITest(_FabriquesDevis, TestCase):
                 for o in document["coffret_ac"]["organes"] if o["repere"].startswith("QAC")]
 
     def test_deux_modeles_chacun_son_onduleur_ses_entrees_son_depart(self):
-        """1 × 150 kW + 1 × 100 kW, 17 entrées : le schéma disait « 4 × 150 kW », « 20 entrées »."""
-        devis, _decoupes = self._devis_ci(240, parc=(100, 150))
+        """1 × 150 kW + 1 × 100 kW, 17 entrées : le schéma disait « 4 × 150 kW », « 20 entrées ».
+        225 kWc : au-delà de 323 modules (17 × 19, matériel DC de 1000 V) il faut 2 × 150 kW."""
+        devis, _decoupes = self._devis_ci(225, parc=(100, 150))
         vendus = {li.designation: int(li.quantite)
                   for li in devis.lignes.filter(designation__startswith="Onduleur")}
         self.assertEqual(sorted(vendus.values()), [1, 1], vendus)
@@ -1020,7 +1021,7 @@ class ChainesDuDevisCITest(_FabriquesDevis, TestCase):
 
     def test_ond_1_est_le_premier_onduleur_du_devis(self):
         """« Ond. 1 » suit l'ordre des lignes, jamais l'identifiant du produit au catalogue."""
-        devis, _decoupes = self._devis_ci(240, parc=(100, 150))
+        devis, _decoupes = self._devis_ci(225, parc=(100, 150))
         for premier, second in ((150, 100), (100, 150)):
             for rang, kw in enumerate((premier, second)):
                 devis.lignes.filter(designation="Onduleur réseau Huawei %dkW Triphasé" % kw).update(

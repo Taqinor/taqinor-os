@@ -84,6 +84,8 @@ def imposer_les_chaines(devis, entree, source, variante):
     vendus = _appareils_vendus(devis, variante)
     if not vendus:
         return entree, source
+    for vendu in vendus:    # la borne de la composition est celle que l'étude contrôle
+        vendu["tensions_organes_dc"] = entree.tensions_organes_dc
     froid = _froid_de_l_etude(devis)
     coupes = chaines_des_appareils(entree.nb_modules, entree.module, vendus, froid.valeur_c)
     # « Ond. 1 » est le premier onduleur du devis ; la découpe, elle, range par article.

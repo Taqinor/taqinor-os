@@ -143,6 +143,17 @@ def _froid(c):
     return c.get('_temp_froid_c', TEMP_FROID_DEFAUT_C)
 
 
+def _organes(c):
+    """Les tensions du matériel DC de la société, portées par le candidat ; ``()`` = le seul
+    matériel courant (``core.electrique.tensions_dc``), comme dans l'étude électrique."""
+    return c.get('tensions_organes_dc') or ()
+
+
+def _capacite_modules(module, c):
+    return capacite_modules(module, c['spec'], c.get('chaines_max_par_mppt'), _froid(c),
+                            tensions_organes_dc=_organes(c))
+
+
 def _dc_max_fiche(c):
     """La puissance PV maximale lue sur la fiche du candidat (kWc, telle
     quelle), ou ``None`` ; seule une valeur > 0 compte comme publiée."""
@@ -170,7 +181,7 @@ def _capacite_kwc(c, borne_haute, module=None):
                                    hybride=bool(c.get('_fiche_fait_foi')))
     cable = None
     if module is not None and c.get('spec') is not None:
-        nb = capacite_modules(module, c['spec'], c.get('chaines_max_par_mppt'), _froid(c))
+        nb = _capacite_modules(module, c)
         try:
             cable = nb * float(module.pmax_wc) / 1000.0 if nb else None
         except (AttributeError, TypeError, ValueError):
@@ -294,7 +305,8 @@ def _repartir(nb_total, appareils, capacites):
 def _concevoir(module, c, nb):
     return concevoir_chaines_ci(
         module, c['spec'], nb, produit=c.get('produit'), nom=c.get('nom'),
-        chaines_max_par_mppt=c.get('chaines_max_par_mppt'), temp_froid_c=_froid(c))
+        chaines_max_par_mppt=c.get('chaines_max_par_mppt'), temp_froid_c=_froid(c),
+        tensions_organes_dc=_organes(c))
 
 
 def _rendre_cablable(parts, appareils, retenus, module):
@@ -312,8 +324,9 @@ def _rendre_cablable(parts, appareils, retenus, module):
             memo[cle] = res is not None and not res['bloquants']
         return memo[cle]
 
-    longueurs = [longueur_max_appareil(module, retenus[i]['spec'], _froid(retenus[i]))
-                 for i in appareils]
+    longueurs = [longueur_max_appareil(module, c['spec'], _froid(c), c.get('chaines_max_par_mppt'),
+                                       _organes(c))
+                 for c in (retenus[i] for i in appareils)]
     parts = list(parts)
     for _ in range(4 * len(parts)):
         ko = [r for r in range(len(parts)) if not ok(r, parts[r])]
@@ -361,9 +374,7 @@ def _essayer_chaines(kwc, module, combinaison, retenus):
                                'chaînes à vérifier : fiche module illisible'))
         return None, alertes, False
     appareils = [i for i, q in sorted(combinaison.items()) for _ in range(q)]
-    capacites = [capacite_modules(module, retenus[i]['spec'],
-                                  retenus[i].get('chaines_max_par_mppt'), _froid(retenus[i]))
-                 for i in appareils]
+    capacites = [_capacite_modules(module, retenus[i]) for i in appareils]
     parts = _repartir(nb_total, [retenus[i]['kw_ac'] for i in appareils],
                       capacites)
     parts = _rendre_cablable(parts, appareils, retenus, module)
@@ -493,7 +504,8 @@ def combiner_onduleurs(kwc, candidats, *, phase, bornes_dc_ac=None,
 
     ``candidats`` : ``[{produit, nom, kw_ac, prix (vente HT), triphase,
     role_ci?, phases?, eligible_ci, motif_exclusion, dc_max_kwc?, spec?
-    (SpecOnduleur)}]`` — phase du candidat : ``triphase``, sinon ``phases``,
+    (SpecOnduleur), tensions_organes_dc? (matériel DC du catalogue)}]`` —
+    phase du candidat : ``triphase``, sinon ``phases``,
     sinon le rôle (``onduleur_string_tri`` / ``onduleur_string_mono``) ;
     construits par l'orchestrateur depuis ``stock.selectors.produits_ci``.
     ``phase`` : ``'tri'`` | ``'mono'`` | autre (inconnue). ``bornes_dc_ac`` :

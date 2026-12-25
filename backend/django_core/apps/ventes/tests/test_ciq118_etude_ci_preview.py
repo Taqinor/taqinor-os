@@ -676,15 +676,15 @@ class FroidDuSiteAdev122(_Base):
 
     def setUp(self):
         super().setUp()
-        # Classe Voc 49,5 V, β(Voc) −0,25 %/°C (fiche publiée) : 20 modules
-        # au plus par chaîne à −5 °C sous 1 100 V, 21 à +4,18 °C.
+        # Classe Voc 49,5 V, β(Voc) −0,25 %/°C (fiche publiée) : 18 modules
+        # au plus par chaîne à −5 °C sous 1 000 V (matériel DC), 19 à +4,18 °C.
         FicheTechnique.objects.filter(company=self.co, pmax_wc=Decimal('710')).update(
             voc_v=Decimal('49.5'), temp_coeff_voc_pct_c=Decimal('-0.25'))
 
     def _etude(self, annee_type):
         self.annee_type.return_value = annee_type
-        # 42 modules de 710 Wc : deux chaînes de 21 ou trois de 14.
-        corps = self.corps(site=dict(self.SITE_GPS), taille_explicite_kwc=29.82)
+        # 38 modules de 710 Wc : deux chaînes de 19, ou trois de 13 au plus.
+        corps = self.corps(site=dict(self.SITE_GPS), taille_explicite_kwc=26.98)
         corps['contraintes']['longueur_dc_m'] = 30
         etude = etude_ci.etudier_ci(self.co, corps)
         froid = [h for h in etude['hypotheses'] if h['cle'] == 'temperature_froid_c']
