@@ -2528,3 +2528,14 @@ Non vérifié : `estimatorRuntimePro10Pro11` entier, suites complètes, vrai té
 - Restes avoués : « Facture réelle » seule, sans panne, laisse le champ à 6 (hérité, lu dans le code, non remesuré) ; « rien n'a été rempli » reste affiché après un succès obtenu par une saisie (un test existant l'exigerait — à vérifier).
 - Remesuré : 83 sondes vertes, 7 instantanés identiques à l'octet, taille tapée 9,23 / 13, fiche 5,68 / 8, offre appliquée 4,97 / 7. Vitest 347/347 (60 fichiers) ; `node --test` 408/408 ; eslint et gardes rc 0 ; aucun conflit avec 86.
 - Non vérifié par la lane : le commit `9940e3420b` seul, le build, un navigateur réel. Demandé à la contre-vérification, avec le risque inverse : l'écran est-il devenu trop fermé (moteur en panne durable, devis en modification, agricole, C&I, sans lead) ?
+
+## `lot69/cloud-brouillon-telephone` @ `2ff344f7a2` (= `integration-86` `e364843d26` + 2 commits du banc) — la collision du bandeau « brouillon » au téléphone est corrigée (lane du banc ; contre-vérification Opus lancée — **non reprenable avant son verdict : une attente de test a été changée**)
+
+**VU AU TÉLÉPHONE (Chromium, toucher simulé)** : chaque bouton du brouillon ouvre sa cible à 390 × 844, 360 × 740 et 360 × 640, avec 0, 1 et 2 avertissements — avant : sans avertissement « Détail » ouvrait « Reprendre » ; avec avertissement « Reprendre » ouvrait les alertes et « Détail » ouvrait « Effacer ».
+
+- Gardée : la grille de `56-coque-responsive.css` (`066e4d4213`, `restes-87`). Retirée : celle de `atelier/coque/telephone.css` (`f635c47f60`, `preuves-03`) ; le fichier est supprimé, ses autres règles passent dans `58-telephone.css` (901 → 915 lignes). Feuille 56 : 2 202 → 2 202.
+- **Une attente de test changée** : « une seule rangée » exigeait la rangée 2 de `f635c47f60`, incompatible avec les tests de `restes-87` ; il exige la rangée 3 et les colonnes. **C'est un arbitrage entre deux branches du lot** — légitimité demandée à la contre-vérification (l'intention de `f635c47f60` est-elle perdue ?).
+- ACAL1312 rouge → vert (plus de `@media` dans `telephone.css`). Second commit : « Détail » faisait 32 × 44 px après « +N alerte ».
+- 820 × 1180 et 1280 × 800 : captures identiques à l'octet. **À 600 px pile, l'affichage change** (requête ≤ 600 contre ≤ 599) : « Voir le détail » passe en haut à droite, bandeau 81 → 97 px.
+- `node --test` 226/226 ; vitest coque / bandeaux 327/327 ; 895/901 ailleurs (les 6 rouges connus de `Rail.usage`) ; eslint, build, hex, budget, gardes rc 0.
+- Non traité ici : les bandeaux de fermeture repliés derrière « N alertes » (branche propre en cours). Non vérifié : vrai téléphone.
