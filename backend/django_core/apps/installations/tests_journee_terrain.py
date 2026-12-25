@@ -137,6 +137,23 @@ class JourneeTerrainTests(TestCase):
                       retour_depot_le=self._a(17, 0, 1))
         self.assertEqual(self._fins(), {iv.pk: (None, None)})
 
+    def test_le_bureau_dit_le_meme_etat_que_le_telephone(self):
+        """« Aujourd'hui » lisait l'ordre des heures : « sur site depuis 08:12 »
+        après une journée terminée (retour noté 02:37)."""
+        from apps.installations.synthese_chantiers import _journee
+
+        def etat(**heures):
+            j = _journee([Intervention(date_prevue=self.jour, statut='sur_site', **heures)], timezone.localtime())
+            return j['statut'], j['etat_libelle']
+        sorties = {'depart_depot_le': self._a(7, 30), 'arrivee_site_le': self._a(8, 12)}
+        self.assertEqual(etat(**sorties), ('sur_site', 'sur site depuis 08:12'))
+        self.assertEqual(etat(**sorties, retour_depot_le=self._a(2, 37)), ('rentre', 'rentrée à 02:37'))
+        # Reportée après le retour de la veille : ouverte de nouveau, un nouveau départ la remet en route.
+        self.assertEqual(etat(**sorties, retour_depot_le=self._a(17, 0, 1)), ('sur_site', 'sur site depuis 08:12'))
+        veille = {'depart_depot_le': self._a(7, 30, 1), 'arrivee_site_le': self._a(8, 12, 1),
+                  'retour_depot_le': self._a(17, 0, 1)}
+        self.assertEqual(etat(**veille), ('dispo', None))
+
     # ── ACHT1516 — « Appeler le client », derrière la règle de contact ────
     def _avec_contact(self, **lead_kw):
         from apps.crm.models import Lead
