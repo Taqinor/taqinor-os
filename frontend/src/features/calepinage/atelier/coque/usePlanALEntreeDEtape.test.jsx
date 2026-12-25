@@ -359,7 +359,7 @@ describe('Lot 69 — téléphone : carte de chiffres et bandeau de brouillon ren
     const lire = (f) => readFileSync(`${globalThis.process.cwd()}/src/${f}`, 'utf8')
     poser(lire('styles/calepinage/50-coque-atelier.css'))
     poser(lire('styles/calepinage/56-coque-responsive.css'))
-    const feuille = poser(lire('features/calepinage/atelier/coque/telephone.css'))
+    const feuille = poser(lire('styles/calepinage/59-coque-telephone.css'))
     const regles = Array.from(feuille.sheet.cssRules)
     expect(regles.map((r) => r.media?.mediaText)).toEqual(['(max-width: 600px)'])
     feuille.textContent = Array.from(regles[0].cssRules).map((r) => r.cssText).join('\n')
@@ -402,7 +402,7 @@ describe('Lot 69 — téléphone : carte de chiffres et bandeau de brouillon ren
         .flatMap((r) => Array.from(r.cssRules).map((x) => x.cssText)).join('\n')
     }
     // La feuille du téléphone est posée la PREMIÈRE : elle doit l'emporter par sa priorité, pas par l'ordre d'import.
-    aplatir('features/calepinage/atelier/coque/telephone.css', '(max-width: 600px)')
+    aplatir('styles/calepinage/59-coque-telephone.css', '(max-width: 600px)')
     aplatir('styles/calepinage/56-coque-responsive.css', '(min-width: 360px) and (max-width: 479px)')
     document.body.innerHTML = `<div class="cal-coque" data-pl="1"><div class="cal-coque-alertes" data-deplie="0">
       <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau"><p class="cal-brouillon-titre">Brouillon</p>
