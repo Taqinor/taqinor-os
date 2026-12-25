@@ -3199,3 +3199,9 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 - Non-régression annoncée : règle d'or identique, H1 / H2 tenus, 7 instantanés identiques à l'octet, appels moteur 1 / 1 / 1 / 0 / 3.
 - vitest générateur 363/363 (60 fichiers) ; `DevisLineRow` 32 ; `node --test` 4 750 / 0 échec ; eslint, build, 4 gardes. `DevisGenerator.jsx` 2 265 → 2 265.
 - **Avoué, non traité** : après restauration d'un brouillon, les lignes de A resteraient au changement de lead (lu dans le code).
+
+## `lot69/cloud-chiffres-sur-main` @ `94bba4bb74` — le défaut interne relevé par la contre-vérification est corrigé (lane du banc ; la tête `52e429194d` était jugée « PEUT ENTRER » ; ce commit de plus n'est pas recontre-vérifié)
+
+- `94bba4bb74` — commande de diagnostic `lister_devis_deux_productions.py` : les devis dont la racine du document porte un autre kWc que la puissance vendue restent listés en cas C, mais sous un **motif propre et exact** (`MOTIF_C_RACINE`) au lieu de « surfaces au sol non comptées » : **faux motif 18 sur 42 → 0 sur 42**. La lane a gardé la ligne (au lieu de l'exclure) parce que l'écart peut dépasser largement 0,7 % (6,0 contre 5,5) et qu'un câble a pu être dimensionné sur ce chiffre. Vrai champ au sol et pan existant gardent l'ancien motif. Commande en lecture seule (aucun `.save`, `.delay`, `apply_async`).
+- Tests : 59 + 106 OK ; flake8, imports 22, aucune migration, 3 gardes.
+- **Remède proposé, NON appliqué (fichier interdit)** pour le troisième lecteur `apps/ventes/domain/geometrie.py::extract_roof_config` (après la l. 220) : prendre nombre × puissance de la fiche par pan via `_noyau_pans.lire_pans`, zone par zone, comme `lire_layout` ; il changerait aussi des chiffres chez ses autres appelants (`offres_tailles`, `pose_dessinee`, `cable_dc`, création, resynchronisation) : à faire et à mesurer par qui a le droit de toucher ce fichier. C'est lui qui laisse **P50 8 037 au lieu de 7 981** dans le JSON public.
