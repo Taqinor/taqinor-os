@@ -332,9 +332,9 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 .chantiers-v2 .pl-charge__equipe { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 .chantiers-v2 .pl-charge__ligne { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 600; }
 /* Le nom de l'équipe se lit en entier ; une longue liste de jours passe à la ligne. */
-.chantiers-v2 .pl-charge__ligne > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.chantiers-v2 .pl-charge__ligne strong { font: 700 16px var(--ch-police-titre); }
-.chantiers-v2 .pl-charge__ligne em { flex: 0 100 auto; min-width: 84px; font-style: normal; font-weight: 400; font-size: 12px; color: var(--ch-texte-3); }
+.chantiers-v2 .pl-charge__ligne > span { flex: 0 0 auto; max-width: 60%; overflow-wrap: anywhere; }
+.chantiers-v2 .pl-charge__ligne strong { margin-left: auto; font: 700 16px var(--ch-police-titre); }
+.chantiers-v2 .pl-charge__ligne em { flex: 0 100 auto; text-align: right; font-style: normal; font-weight: 400; font-size: 12px; color: var(--ch-texte-3); }
 .chantiers-v2 .pl-charge__barre { display: flex; gap: 3px; }
 .chantiers-v2 .pl-charge__barre span { flex: 1; height: 8px; border-radius: 3px; background: var(--ch-surface-2); }
 .chantiers-v2 .pl-charge__barre [data-etat='occupe'] { background: var(--ch-navy); }
@@ -430,10 +430,11 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   /* Cinq équipes et plus sous un conflit : une équipe sans jour pris tient sur une ligne, sa barre vide au
      bout, et les lignes se serrent. Tout reste écrit ; la place rendue va à « À placer ». */
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) .pl-charge__ligne { line-height: 16px; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe { margin-bottom: 4px; }
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) :is(.pl-charge__double, .pl-charge__absence) { line-height: 14px; }
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) { flex-direction: row; align-items: center; gap: 10px; }
-  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) > .pl-charge__ligne { flex: 1 1 auto; }
-  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) .pl-charge__ligne em { min-width: 0; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) > .pl-charge__ligne { display: contents; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) .pl-charge__ligne > :is(strong, em) { order: 1; }
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) > .pl-charge__barre { flex: 0 0 140px; }
   /* Des bandes plus serrées : toutes les lignes de la semaine à l'écran. Les lignes du haut (barre,
      jours, météo) et la légende gardent, elles, les hauteurs de la maquette (T12-PLA-1). */

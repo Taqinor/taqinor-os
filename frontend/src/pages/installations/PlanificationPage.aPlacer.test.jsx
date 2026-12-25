@@ -133,6 +133,20 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     } finally { mesure.mockRestore() }
   })
 
+  it('charge de la semaine : chaque compte de jours finit au bord droit, même court', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
+    const comptes = [...document.querySelectorAll('.pl-charge__ligne em')]
+    expect(comptes.length).toBeGreaterThan(0)
+    for (const em of comptes) {
+      expect(style(em).textAlign).toBe('right')
+      expect(style(em).minWidth).not.toBe('84px')
+      // La place libre passe entre le nom et le compte, jamais après lui.
+      expect(style(em.parentElement.querySelector('strong')).marginLeft).toBe('auto')
+    }
+  })
+
   it('cinq équipes sous un conflit : une équipe sans jour pris tient sur une ligne, la place va à « À placer » ; à quatre, rien ne bouge', async () => {
     const d = lot3()
     const libre = (n) => ({ ...d.charge[0], equipe_id: 90 + n, nom: `Équipe N${n}`, nb_cartes: 0, jours_occupes: 0, jours_en_double: [], premier_jour: null, dernier_jour: null, jours_indisponibles: [], raisons_indisponibles: [] })
