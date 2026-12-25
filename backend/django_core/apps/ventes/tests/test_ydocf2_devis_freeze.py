@@ -503,6 +503,27 @@ class PasseOutreDirecteurDevisTests(TestCase):
         self.assertEqual(self._prix_des_instantanes(devis),
                          {envoi.pk: [Decimal('1000')]})
 
+    def test_entete_accepte_sans_changement_aucune_trace(self):
+        """APOD35 — des valeurs déjà en base : 200, ni journal ni note."""
+        from apps.ventes.models import DevisActivity
+        devis = self._devis(14, Devis.Statut.ACCEPTE, note='A')
+        ligne = self._ligne(devis)
+        notes = DevisActivity.objects.filter(
+            devis=devis, body__startswith='Passe-outre du directeur')
+        url = f'/api/django/ventes/devis/{devis.id}/'
+        url_ligne = f'/api/django/ventes/lignes-devis/{ligne.id}/'
+        for adresse, corps, lignes in (
+                (url, {'note': 'A'}, 0),
+                (url_ligne, {'quantite': '1'}, 0),
+                (url, {'note': 'B'}, 1),
+                (url_ligne, {'quantite': '2'}, 2)):
+            with self.subTest(corps=corps):
+                r = auth(self.directeur).patch(
+                    adresse, corps, format='json', **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(lignes_passe_outre(devis.id).count(), lignes)
+                self.assertEqual(notes.count(), lignes)
+
 
 class PasseOutreSuppressionDevisTests(TestCase):
     """Supprimer un devis non brouillon : règle de l'équipe inchangée ; le

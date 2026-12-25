@@ -483,6 +483,20 @@ def apercu_en_cours(devis, request=None):
     return bool(leves) and getattr(devis, 'pk', None) in leves
 
 
+def noter_geste_sans_changement(devis, instance, validated_data, request):
+    """APOD35 — AVANT l'écriture : quand chaque champ reçu vaut déjà celui
+    d'``instance`` (le devis ou sa ligne), le passe-outre en attente de ce
+    devis ne se trace pas."""
+    entree = (getattr(_requete_http(request), _ATTENTE, None) or {}).get(
+        getattr(devis, 'pk', None))
+    if entree and all(
+            hasattr(instance, champ)
+            and getattr(valeur, 'pk', valeur) == getattr(
+                getattr(instance, champ), 'pk', getattr(instance, champ))
+            for champ, valeur in validated_data.items()):
+        entree['sans_changement'] = True
+
+
 def _tracer_entree(pk, entree, request):
     """Écrit la trace d'UN devis franchi (journal + fil), une seule fois. Lève
     si le journal est en panne : l'appelant décide."""
@@ -494,6 +508,8 @@ def _tracer_entree(pk, entree, request):
         return
     user = getattr(request, 'user', None)
     avant, apres = entree['ttc_avant'], _ttc_ou_none(devis)
+    if entree.get('sans_changement') and avant == apres:
+        return
     libelles = [LIBELLES_GESTES.get(g, g) for g in entree['gestes']]
     geste = "%s d'un devis « %s »" % (
         ' et '.join(libelles), entree['libelle_statut'])

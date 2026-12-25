@@ -749,7 +749,10 @@ class DevisEditionActionsMixin:
         # seulement) ; trace posée en fin de geste si l'en-tête ou la note
         # visibles ont changé.
         from ..domain.modifiabilite import (
-            debut_de_geste_devis, fin_de_geste_devis)
+            debut_de_geste_devis, fin_de_geste_devis,
+            noter_geste_sans_changement)
+        noter_geste_sans_changement(serializer.instance, serializer.instance,
+                                    serializer.validated_data, self.request)
         avant_geste = debut_de_geste_devis(
             serializer.instance, self.request.user)
         # ADEV26 — décidé AVANT l'écriture (l'instance porte encore la base).
