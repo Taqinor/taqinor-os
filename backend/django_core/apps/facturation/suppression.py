@@ -33,7 +33,9 @@ que la suppression en fait :
   document, qui regroupe d'autres encaissements), une intention de paiement du
   PORTAIL client (``portail.PaiementFacturePortail``, PROTECT, aucun service
   du portail pour la détacher), une avance de trop-perçu déjà UTILISÉE sur une
-  autre facture, un avoir qui a remis du matériel en stock. Chacune a sa phrase.
+  autre facture, un avoir qui a remis du matériel en stock, une transmission à
+  la DGI, l'option « factures immuables » de la société (dès l'émission).
+  Chacune a sa phrase.
 
 Effets partagés avec l'annulation : le stock sorti à l'émission est rendu
 (ASTK262, même service — les abonnés de ``facture_annulee`` le supposent) ;
@@ -181,6 +183,16 @@ def inventaire(facture):
 def blocage(facture, inv):
     """Le refus qu'aucun passe-outre ne lève (``None`` sinon) — dit au
     Directeur AVANT de lui proposer « Passer outre » sur une impasse."""
+    from apps.parametres.models import CompanyProfile
+    from core.numbering import est_reference_provisoire
+    if facture.dgi_statut != facture.DgiStatut.A_TRANSMETTRE:
+        return {'detail': ('Facture transmise à la DGI : elle ne peut pas être '
+                           'supprimée, corrigez-la par un avoir.')}
+    # Un brouillon jamais émis (sans numéro légal) n'est pas immuable.
+    if (CompanyProfile.lire(company=facture.company).factures_immuables
+            and not est_reference_provisoire(facture.reference)):
+        return {'detail': ('Facture immuable (XFAC24) : elle ne peut pas être '
+                           'supprimée, corrigez-la par un avoir.')}
     for paiement in inv['paiements'] + inv['avances_nees']:
         ligne = paiement.lignes_remise_encaissement.select_related(
             'remise').first()

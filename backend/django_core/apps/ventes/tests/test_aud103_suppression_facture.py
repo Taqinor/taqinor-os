@@ -561,3 +561,30 @@ class TestPasseOutreSuppressionFacture(TestCase):
         self.assertEqual(self.produit.quantite_stock, 44)
         self.assertEqual(MouvementStock.objects.filter(
             reference__in=[devis.reference, avoir.reference]).count(), 2)
+
+    def test_dgi_ou_immuable_ferme_a_tous(self):
+        """APOD65 — transmise à la DGI, ou société aux factures immuables."""
+        from apps.parametres.models import CompanyProfile
+        transmise = self._facture()
+        paiement = self._paiement(transmise, '1000')
+        for statut in (Facture.DgiStatut.TRANSMISE, Facture.DgiStatut.ACCEPTEE,
+                       Facture.DgiStatut.REJETEE):
+            Facture.objects.filter(pk=transmise.pk).update(dgi_statut=statut)
+            self._refusee_pour_tous(
+                transmise, 'Facture transmise à la DGI : elle ne peut pas être '
+                'supprimée, corrigez-la par un avoir')
+        CompanyProfile.objects.update_or_create(
+            company=self.company, defaults={'factures_immuables': True})
+        immuable = self._facture()
+        avoir = self._avoir(immuable)
+        self._refusee_pour_tous(immuable, 'Facture immuable (XFAC24)')
+        self.assertTrue(Paiement.objects.filter(pk=paiement.pk).exists())
+        self.assertTrue(Avoir.objects.filter(pk=avoir.pk).exists())
+        # Un brouillon jamais émis n'est pas immuable : le Directeur garde son
+        # « Passer outre » sur un acompte saisi trop tôt.
+        brouillon = self._facture(statut=Facture.Statut.BROUILLON,
+                                  reference=f'BROUILLON-{_nxt()}')
+        self._paiement(brouillon, '300')
+        r = self.api_dir.delete(self._url(brouillon))
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
