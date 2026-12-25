@@ -25,6 +25,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.db.models import F
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -257,14 +258,38 @@ class TestPhotoAnnotation(_Base):
 
 # ── F11/F12 — réconciliation matériel consommé ───────────────────────────────
 class TestConsommation(_Base):
+    def _tout_pose(self):
+        cons = field_capture.ensure_consommation(self.interv)
+        cons.lignes.update(quantite_utilisee=F('quantite_prevue'))
+        return cons
+
     def test_lists_bom_as_prevu(self):
         r = self.api.get(f'{self.url}/consommation/')
         self.assertEqual(r.status_code, 200, r.data)
         desigs = {li['designation']: li for li in r.data['lignes']}
         self.assertEqual(Decimal(desigs['Panneau 550W']['quantite_prevue']), 12)
 
+    def test_panneaux_et_onduleurs_partent_de_zero(self):
+        """Décision du fondateur (25/12/2026). Défaut attrapé : le « Consommé »
+        recopiait les panneaux de tout le chantier ; les autres articles
+        gardent leur prévu, et une saisie n'est jamais remise à zéro."""
+        cable = make_produit(self.company, 'Câble solaire 6mm²', stock=100)
+        self.inst.bom = [*self.inst.bom, {
+            'produit_id': cable.id, 'designation': cable.nom, 'quantite': 50}]
+        self.inst.save(update_fields=['bom'])
+
+        def lues():
+            r = self.api.get(f'{self.url}/consommation/')
+            return {li['designation']: Decimal(li['quantite_utilisee']) for li in r.data['lignes']}
+        self.assertEqual(lues(), {'Panneau 550W': 0, 'Onduleur 5kW': 0, cable.nom: 50})
+        self.interv.consommation.lignes.filter(produit=self.panneau).update(quantite_utilisee=7)
+        self.assertEqual(lues()['Panneau 550W'], 7)
+        # Vide, la ligne se corrige : on ne valide pas « 0 posé » en silence.
+        r = self.api.post(f'{self.url}/valider-consommation/', {}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+
     def test_variance_requires_justification(self):
-        cons = field_capture.ensure_consommation(self.interv)
+        cons = self._tout_pose()
         ligne = cons.lignes.get(designation='Panneau 550W')
         # Utilisé ≠ prévu, sans justification → validation refusée.
         self.api.post(f'{self.url}/modifier-ligne-consommation/', {
@@ -284,7 +309,7 @@ class TestConsommation(_Base):
 
     def test_real_consumption_moves_stock(self):
         from apps.stock.models import MouvementStock
-        cons = field_capture.ensure_consommation(self.interv)
+        cons = self._tout_pose()
         ligne = cons.lignes.get(designation='Panneau 550W')
         ligne.quantite_utilisee = Decimal('10')
         ligne.justification = 'Reste 2 panneaux'
@@ -300,7 +325,7 @@ class TestConsommation(_Base):
     def test_une_prestation_n_est_pas_une_sortie_de_stock(self):
         from apps.stock.models import MouvementStock
         transport = make_produit(self.company, nom='Transport', stock=3)
-        cons = field_capture.ensure_consommation(self.interv)
+        cons = self._tout_pose()
         cons.lignes.create(company=self.company, produit=transport, designation='Transport',
                            quantite_prevue=1, quantite_utilisee=1, hors_nomenclature=True)
         r = self.api.get(f'{self.url}/consommation/')
@@ -315,10 +340,10 @@ class TestConsommation(_Base):
 
     def test_f11_ne_libere_que_ses_produits(self):
         """AAPV31 (D-AAPV-3) — F11 n°1 : panneaux posés, onduleur à 0 « posé à
-        l'intervention 2 » ⇒ l'onduleur reste réservé ; la F11 n°2 ne
-        propose que le reliquat (0 panneau, 1 onduleur)."""
+        l'intervention 2 » ⇒ l'onduleur reste réservé ; la F11 n°2 repart de
+        zéro (ni panneau ni onduleur recopié)."""
         from apps.installations.models import StockReservation
-        cons = field_capture.ensure_consommation(self.interv)
+        cons = self._tout_pose()
         ond = cons.lignes.get(designation='Onduleur 5kW')
         ond.quantite_utilisee = Decimal('0')
         ond.justification = "Posé à l'intervention 2"
@@ -333,7 +358,7 @@ class TestConsommation(_Base):
         lignes = {li.designation: li.quantite_utilisee
                   for li in cons2.lignes.all()}
         self.assertEqual(lignes['Panneau 550W'], Decimal('0'))
-        self.assertEqual(lignes['Onduleur 5kW'], Decimal('1'))
+        self.assertEqual(lignes['Onduleur 5kW'], Decimal('0'))
 
     def test_extra_unplanned_line(self):
         r = self.api.post(f'{self.url}/ajouter-ligne-consommation/', {
@@ -361,7 +386,7 @@ class TestConsommation(_Base):
     def test_quantite_f11_decimale_refusee_a_la_saisie(self):
         """AAPV52 — 12,5 / 0,5 refusés dès la saisie (409 au champ, corps
         conforme au schéma), ligne inchangée ; 12 accepté puis F11 validée."""
-        cons = field_capture.ensure_consommation(self.interv)
+        cons = self._tout_pose()
         ligne = cons.lignes.get(designation='Panneau 550W')
         r = self.api.post(f'{self.url}/modifier-ligne-consommation/', {
             'ligne': ligne.id, 'quantite_utilisee': 12.5}, format='json')
@@ -443,7 +468,7 @@ class TestConsommation(_Base):
         """api-fuzz-full 27/10 (ENF11) : ligne inconnue (id entier) → 404 ;
         ligne de la nomenclature → refus d'ÉTAT 409 ; `ligne` absente → 400
         (les trois faisaient 400)."""
-        cons = field_capture.ensure_consommation(self.interv)
+        cons = self._tout_pose()
         prevue = cons.lignes.get(designation='Panneau 550W')
         url = f'{self.url}/supprimer-ligne-consommation/'
         r = self.api.post(url, {'ligne': 0}, format='json')
@@ -463,7 +488,7 @@ class TestConsommation(_Base):
         # inchangé, aucun mouvement).
         from rest_framework.exceptions import ValidationError
         from apps.stock.models import MouvementStock
-        cons = field_capture.ensure_consommation(self.interv)
+        cons = self._tout_pose()
         ligne = cons.lignes.get(designation='Onduleur 5kW')  # prévu 1
         ligne.quantite_utilisee = Decimal('0.5')
         ligne.justification = 'Demi-unité posée'
@@ -486,7 +511,7 @@ class TestConsommation(_Base):
         # en négatif (borné à zéro).
         self.onduleur.quantite_stock = 1
         self.onduleur.save(update_fields=['quantite_stock'])
-        cons = field_capture.ensure_consommation(self.interv)
+        cons = self._tout_pose()
         ligne = cons.lignes.get(designation='Onduleur 5kW')
         ligne.quantite_utilisee = Decimal('5')  # > 1 en main
         ligne.justification = 'Plus que le stock'
@@ -496,7 +521,7 @@ class TestConsommation(_Base):
         self.assertGreaterEqual(self.onduleur.quantite_stock, 0)
 
     def test_overage_review_threshold(self):
-        cons = field_capture.ensure_consommation(self.interv)
+        cons = self._tout_pose()
         ligne = cons.lignes.get(designation='Panneau 550W')
         ligne.quantite_utilisee = Decimal('18')  # +50 % > seuil 10 %
         ligne.justification = 'Casse importante'
@@ -532,7 +557,7 @@ class TestConsommation(_Base):
         self.interv.camionnette = camionnette
         self.interv.save(update_fields=['camionnette'])
 
-        cons = field_capture.ensure_consommation(self.interv)
+        cons = self._tout_pose()
         ligne = cons.lignes.get(designation='Onduleur 5kW')
         ligne.quantite_utilisee = Decimal('1')
         ligne.save()
@@ -555,7 +580,7 @@ class TestConsommation(_Base):
             emplacement=camionnette, quantite=5)
         # self.interv.camionnette reste None (défaut).
 
-        cons = field_capture.ensure_consommation(self.interv)
+        cons = self._tout_pose()
         ligne = cons.lignes.get(designation='Onduleur 5kW')
         ligne.quantite_utilisee = Decimal('1')
         ligne.save()

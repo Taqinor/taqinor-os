@@ -15,7 +15,7 @@ Run :
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.db.models import Sum
+from django.db.models import F, Sum
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -87,6 +87,7 @@ class DejaSortiTests(TestCase):
             company=self.company, installation=self.inst,
             type_intervention='pose', created_by=self.user)
         cons = field_capture.ensure_consommation(interv)
+        cons.lignes.update(quantite_utilisee=F('quantite_prevue'))
         r = self.api.post(
             f'/api/django/installations/interventions/{interv.id}/'
             'valider-consommation/', {}, format='json')
