@@ -171,6 +171,22 @@ describe('SuiviClient — ACHT1371', () => {
     const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8')
     expect(/\.ch-suivi__ouvrir\s*\{([^}]*)\}/.exec(css)[1]).toMatch(/color:\s*var\(--ch-lien\)/)
   })
+
+  // Décision du 25/12/2026 — leurs prix sont dans les deux PDF, jamais sur la page.
+  it('devis signé et reçu de l’acompte : deux liens, aucun montant sur la page', () => {
+    const servis = ['exemple_document_devis_signe', 'exemple_document_recu_acompte']
+      .map((cle) => exempleContrat('installations', 'chantier_suivi_client', cle))
+    const { container } = render(<SuiviClient suivi={{ ...SUIVI, documents: [...servis, DOCUMENT] }} />)
+    const liens = within(screen.getByRole('region', { name: 'Vos documents' })).getAllByRole('link')
+    expect(liens.map((l) => l.getAttribute('href'))).toEqual([...servis, DOCUMENT].map((d) => d.url))
+    expect(liens[0]).toHaveTextContent(/Devis signé.*1.*déc.*Télécharger$/)
+    expect(liens[1]).toHaveTextContent(/Reçu de l'acompte.*2.*déc.*Télécharger$/)
+    // maquette : flèche de 16 px après le mot ; le compte rendu, lui, ouvre une page
+    expect(liens.map((l) => l.querySelectorAll('.ch-suivi__ouvrir svg').length)).toEqual([1, 1, 0])
+    expect(liens[2]).toHaveTextContent(/Ouvrir$/)
+    liens.forEach((l) => expect(l).toHaveAttribute('rel', 'noopener noreferrer'))
+    expect(container.textContent).not.toMatch(/\bDH\b|MAD|€|prix|marge|montant/i)
+  })
 })
 
 describe('SuiviClient — ACHT1519, une date passée n’est jamais annoncée au futur', () => {

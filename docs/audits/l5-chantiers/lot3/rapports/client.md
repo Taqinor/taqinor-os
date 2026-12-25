@@ -217,3 +217,13 @@ FAIT. Née de PC5-04 : l'aperçu ne lisait que la première page des interventio
 ### Preuve
 `node --test` : 4759 verts, 0 rouge ; spec des tailles 21 verts ; eslint, cinq gardes et PACT159 verts. Vitest (`features/installations`, `pages/installations`, `styles`) : 1657 verts, **1 ROUGE hors de ce lot** : `ecrans/MaterielChantiers.test.jsx:954` (« T7-2 : dossier réseau… », `toMatch` reçoit un objet au lieu d'une phrase). Fichier de la session « Matériel », identique sur `origin/dev-l5-chantiers-lot3` ; dernier changement c3167b752d. Non corrigé ici.
 Après une seconde fusion du lot (35 commits) : la règle corrigée reste juste, le contrat dit toujours « sans lui : `date_debut` reste la date PRÉVUE, l'étape n'a pas de date ». Vitest 1662 verts et le même rouge « Matériel » ; `node --test` 4759 verts ; cinq gardes et PACT159 verts.
+
+## PC5-05 — APPLIQUÉ le 25/12 dans `frontend/nginx.conf`, sur accord de Reda (ce2439c499)
+Fichier du propriétaire deploy : touché ici sur la réponse directe de Reda. Remplace les « NON APPLIQUÉ » / « PAS FAIT » des sections précédentes.
+- `/intervention/<jeton>` et `/intervention-rapport/<jeton>` : titre « Votre installation solaire », description du client, « Chargement de votre page… » dès le HTML brut. Les autres adresses ne changent pas.
+- Par rapport au bloc écrit plus haut, trois en-têtes sont retirés : `X-Frame-Options` et `X-Content-Type-Options` (déjà posés par le nginx principal, ils seraient partis en double) et `X-Robots-Tag` (pas demandé).
+- Garde : `scripts/tests/test_nginx_cache_control.py`, `FrontPagesClientTests`. Si un texte remplacé change dans `index.html`, nginx ne remplacerait plus rien sans le dire : le test rougit.
+- Essai : le vrai fichier, chargé dans un nginx local (port et racine seuls changés) sur l'application construite ; navigateur avec JavaScript retenu puis libéré : bon titre et « Chargement… » avant, page complète après, aucun reste. Non essayé : l'image de production, l'aperçu WhatsApp.
+- Reste : entre le démarrage de l'application et l'arrivée du morceau de page, le repli est le squelette de l'ERP (`frontend/src/router/index.jsx`, routes `/intervention/:token` et `/intervention-rapport/:token`). Non touché.
+- L'image du frontend doit être reconstruite pour que la pile de relecture le montre.
+- Contrôles après fusion du lot : vitest 1705 verts (le rouge « Matériel » a disparu), `node --test` 4763 verts, tests nginx et deploy verts, `check_ownership` et `check_liste_page1` verts.

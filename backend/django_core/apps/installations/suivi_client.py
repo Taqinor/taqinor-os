@@ -5,7 +5,9 @@ la clé ``suivi_client`` du lien public « technicien en route » (sans compte).
 
 LISTE BLANCHE : seules les clés de ``CLES`` sortent ; aucun prix, aucune marge,
 aucun montant, aucun produit, aucun identifiant de connexion. Lecture seule :
-aucun jeton n'est créé ici. ACHT1520 : ``garanties`` (durées saisies sur le
+aucun jeton n'est créé ici. Décision du fondateur (25/12/2026) : ``documents``
+propose aussi le devis signé et le reçu d'acompte ; leurs prix restent DANS les
+deux PDF, la page n'en dit aucun. ACHT1520 : ``garanties`` (durées saisies sur le
 chantier, sinon rien) et ``nouvelles`` (passages d'étape datés, en mots du
 client) ; ``salutation_client`` et ``conseiller`` lisent les sélecteurs de
 l'en-tête de la fiche (ACHT1501 / ACHT1502), la règle n'est pas recopiée ici.
@@ -292,7 +294,49 @@ def _chemin_compte_rendu(jeton):
     return '/intervention-rapport/' + jeton
 
 
-def _documents(installation, request):
+#: Les deux PDF de la vente, ouverts par le jeton de la page de suivi.
+URL_DOCUMENT = '/api/django/public/installations/intervention/{jeton}/{document}/'
+
+
+def _jeton_servi(installation):
+    """Le jeton d'un lien de suivi du chantier DÉJÀ créé et encore servi, ou
+    ``None`` ; aucun n'est créé pour l'aperçu du bureau."""
+    if installation.annule:
+        return None
+    interventions = Intervention.objects.select_related('installation').filter(
+        installation=installation, company_id=installation.company_id,
+        annulee=False, lien_client_token__isnull=False).order_by('-id')
+    return next((i.lien_client_token for i in interventions if not i.lien_client_expire), None)
+
+
+def _documents_de_la_vente(installation, request, jeton, date_signature):
+    """« Devis signé » et « Reçu de l'acompte », sans montant ni référence.
+
+    ``jeton`` : celui de la page publique ouverte. Sans lui (aperçu du bureau),
+    les liens portent un jeton encore servi, et seulement pour qui a le droit
+    de voir les montants de vente : ces PDF portent des prix."""
+    if jeton is None:
+        from .prochaine_action import voit_montants_vente
+        if not voit_montants_vente(getattr(request, 'user', None)):
+            return []
+        jeton = _jeton_servi(installation)
+    if not jeton or not installation.devis_id:
+        return []
+    from apps.ventes.selectors_portail import documents_du_chantier
+    vente = documents_du_chantier(installation.devis_id, installation.company)
+    if vente is None:
+        return []
+    if vente['devis_id'] != installation.devis_id:  # révision acceptée depuis
+        date_signature = _iso(vente['date_acceptation'])
+    docs = [{'libelle': 'Devis signé', 'date': date_signature,
+             'url': URL_DOCUMENT.format(jeton=jeton, document='devis-signe')}]
+    if vente['acompte_le']:
+        docs.append({'libelle': "Reçu de l'acompte", 'date': _iso(vente['acompte_le']),
+                     'url': URL_DOCUMENT.format(jeton=jeton, document='recu-acompte')})
+    return docs
+
+
+def _comptes_rendus(installation):
     """Seulement les comptes rendus dont le lien public EXISTE déjà et est
     servi aujourd'hui (même règle que la page publique du compte rendu)."""
     from .jours_reels import jour_du_compte_rendu
@@ -348,8 +392,9 @@ def _equipe_montree(installation, pose, debut):
     return {'chef_prenom': _prenom(chef), 'effectif': len(membres)}
 
 
-def suivi_client(installation, request=None):
-    """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``)."""
+def suivi_client(installation, request=None, jeton=None):
+    """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``).
+    ``jeton`` : celui du lien public ouvert, ``None`` pour l'aperçu du bureau."""
     from .confirmation_pose import confirmation_client
     from .photos_client import nouvelles_du_chantier
 
@@ -391,7 +436,8 @@ def suivi_client(installation, request=None):
         'nouvelles': nouvelles(etapes, [*nouvelle_de_visite(installation),
                                         *nouvelles_du_chantier(installation)]),
         'garanties': garanties(installation),
-        'documents': _documents(installation, request),
+        'documents': [*_documents_de_la_vente(installation, request, jeton, etapes[0]['date']),
+                      *_comptes_rendus(installation)],
         'conseiller': _conseiller(installation),
     }
     return {cle: data[cle] for cle in CLES}

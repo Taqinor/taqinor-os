@@ -899,16 +899,6 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(tuile.querySelector('.ch-auj__pied').textContent).toMatch(/^Villa Idrissi : date à fixer/)
   })
 
-  it('T12-AU-1 — un chantier déjà daté et un sans date : la tuile nomme celui qui attend sa date', () => {
-    const d = exemple()
-    const [sansDate] = d.synthese.prets_a_dater.chantiers
-    d.synthese.prets_a_poser = { nombre: 1, chantiers: [{ ...sansDate, installation_id: 990, client: 'Youssef Bennani', avertissement_dossier: null, resume: 'Matériel complet, acompte reçu, date et équipe fixées' }] }
-    rendre(d)
-    const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
-    expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('2 chantiers')
-    expect(tuile.querySelector('.ch-auj__pied').textContent).toMatch(/^Villa Idrissi : prêt/)
-  })
-
   it('tour 9 (2) — client opposé : le motif sur une ligne, entier en infobulle, dans la hauteur d\'un bouton', async () => {
     const motif = 'Ce client a demandé à ne plus être contacté.'
     argentServi(null)

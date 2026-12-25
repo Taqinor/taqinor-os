@@ -2571,9 +2571,12 @@ def intervention_rapport_public_payload(interv, request=None):
     consommé SANS prix d'achat ni marge, signature), plus un lien de
     téléchargement du PDF. Aucune donnée interne."""
     from . import intervention_pdf, jours_reels
+    from .suivi_client import _societe
 
     inst = interv.installation
     return {
+        # PC3-04 — marque et contact, comme la page de suivi et comme le PDF.
+        'societe': _societe(interv.company),
         'statut': interv.statut,
         'statut_display': interv.get_statut_display(),
         'type_intervention_display': interv.get_type_intervention_display(),

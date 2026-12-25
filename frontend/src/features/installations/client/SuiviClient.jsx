@@ -569,7 +569,13 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                     {/* PC3-13 — le point médian passe à la ligne AVEC sa date */}
                     {dateCourte(doc.date) && <span className="ch-suivi__quand"> ·{NB}{dateCourte(doc.date)}</span>}
                   </span>
-                  <span className="ch-suivi__ouvrir">Ouvrir</span>
+                  {/* Un PDF servi par l'API se télécharge ; un compte rendu est une page qui s'ouvre. */}
+                  {String(doc.url).includes('/api/') ? (
+                    <span className="ch-suivi__ouvrir">
+                      Télécharger
+                      <Icone taille={16} trait={2.2} d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
+                    </span>
+                  ) : <span className="ch-suivi__ouvrir">Ouvrir</span>}
                 </a>
               </li>
             ))}
