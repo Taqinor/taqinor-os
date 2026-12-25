@@ -37,6 +37,25 @@ Branche `lane/l5ch4-srv-terrain`, tirée de `origin/dev-l5-chantiers-lot3` (e6b4
 - **Migration additive à faire (par la session propriétaire d'`achats`)** : `BonCommandeFournisseur.date_envoi = DateTimeField(null=True, blank=True, editable=False)`, sans reprise de l'existant. Écrite UNE fois par `_mark_bcf_envoye` (`stock/views/bon_commande_fournisseur.py` : envoyer, envoyer par e-mail, WhatsApp), jamais par la réception ni les recalculs de statut. Lue par `achats.selectors.date_de_commande_du_chantier` (plus ancien jour local d'envoi, au plus aujourd'hui).
 - **À trancher par Reda** : pour les bons déjà envoyés (sans date d'envoi), la page garde-t-elle la date de commande, ou ne dit-elle aucune date ?
 
-## Points 1, 3, 6
+## Point 1 — `peut_supprimer` sur chaque photo et chaque relevé de numéro de série — FAIT (tests par les routes non lancés ici)
 
-En cours — sections ajoutées au fil des commits.
+- UNE règle, lue par la route de suppression ET par la réponse : `views/intervention_liens.py::refus_photo`, `refus_serie`, `role_accepte`. La clé `peut_supprimer` est servie sur `photos/`, `ajouter-photo/` et tous les relevés de série ; échantillons de contrat et `docs/api-contracts.md` mis à jour (seule cette clé s'ajoute).
+- **CHOIX** : intervention terminée ou validée → `peut_supprimer` reste vrai (le serveur n'y demande qu'un motif, il ne refuse pas) ; relevé déjà entré au parc → faux.
+- VU, non corrigé : le `peut_supprimer` des MÉMOS ne lit pas le droit d'écriture (un compte en lecture seule lit « vrai » sur un mémo sans montant).
+
+## Point 3 — mémo retouché par le bureau avec un montant : refus dit en clair — FAIT, règle inchangée
+
+- Le créateur lit : « Le bureau a écrit dans votre mémo un montant réservé au bureau : vous ne pouvez plus le supprimer. Demandez au Responsable ou au Directeur de le supprimer. » (même texte par `supprimer-photo`). Test par la route sur ce cas, texte affirmé.
+- LIMITE : le message dit « le bureau » même si c'est un autre technicien qui a écrit le montant.
+
+## Point 6 — fichiers de la réception servis dans la portée de la fiche — FAIT (404 de portée et de société non exécutés ici)
+
+- Module neuf `views/fichiers_reserves.py`, quatre routes de lecture : `chantiers/<id>/reserves/<rid>/photo/fichier/`, `chantiers/<id>/reserves/<rid>/memos/<memo>/fichier/`, `interventions/<id>/reserves/<rid>/photo/fichier/`, `interventions/<id>/serials/<sid>/plaque/fichier/`. La réception, `ReserveSerializer.photo_url` et `plaque_url` servent ces adresses. Zéro ligne nette dans le mur `views/intervention.py`.
+- Le son d'un mémo RÉSERVÉ reste refusé à qui ne voit pas les prix (403 avec le motif, sur ces routes ; 404 neutre sur la route générique du point 2).
+- **CHOIX 1** : portée des routes « chantier » = celle de `reception/` (`scoper_chantiers`), pas la portée élargie de la fiche.
+- **CHOIX 2** : photo et plaque — seule une IMAGE de ce chantier ou de ses interventions sort, sinon 404, même pour le bureau. Raison : `ajouter-reserve` accepte comme photo n'importe quelle pièce de la société (à resserrer un jour : non fait).
+- RESTES : les vignettes du fil du chantier (`chantier_fil`) et `intervention_pdf.py:99` portent encore l'adresse générique ; `docs/openapi-schema.yml` est à régénérer par son propriétaire (4 routes, 1 champ) — non touché, consigne.
+
+## Contrôles à la tête poussée
+
+Voir le message de commit et la sortie ci-dessous (ajoutée par l'orchestrateur de la lane à chaque poussée). Tests en base : AUCUN lancé dans cette session (ni Docker ni base) — tous les tests par les routes des six points attendent la CI.
