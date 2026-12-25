@@ -4246,3 +4246,57 @@ Points que le banc fait casser avant tout verdict :
 4. **`main` a bougé** (`52fc1fdb58`) et touche `roof-tool-pro11.ts`, `layoutEditor.ts`, `optimizer.ts`, `prefill.ts` : la
    lane ne l'a ni fusionné ni testé ; les quatre mesures sont à refaire sur la fusion (demandé au vérificateur, à blanc).
 5. Non vérifié par la lane : navigateur réel, CI, suites complètes, vitesse de remplissage.
+
+## Contre-vérification Opus : `lot69/cloud-telephone-carte-2` @ `e52497a820`
+
+**Verdict : PEUT ENTRER DANS MAIN.** Le bloquant de `309a4327fd` (motif « Lecture seule » coupé) est levé aux 4 tailles
+d'écran ; aucun défaut CORRECTION. Fusion à blanc dans `origin/main` **`7c806cd318`** : 0 fichier en conflit. Cette branche
+contient `cloud-telephone-sur-main` et `cloud-telephone-carte` : c'est elle qu'il faut prendre pour le téléphone.
+
+Ce qu'on lit maintenant en entier sur le téléphone : « LECTURE SEULE Vous consultez ce calepinage : seul un compte qui gère
+les calepinages (commercial ou direction) peut le modifier. » et le refus de restauration (4 lignes, 5 à 320 px de large).
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| Périmètre | VRAI | 2 fichiers depuis `309a4327fd` (`59-coque-telephone.css`, `BandeauxCoque.test.jsx`) ; feuille 56 à 2 201 lignes ; `ToitureDesign.jsx` 0 ligne ; aucun `data-testid` retiré ; 0 fichier de test neuf |
+| Bloquant levé | VRAI | Chromium, 4 tailles : motif entier, sans défilement ; `309a4327fd` le coupait bien (« Vou… ») |
+| Hauteur de carte | VRAI | 43 états × 4 tailles ; minimum 80 / 160 / 260 / 374 px (320×568 / 360×640 / 360×740 / 390) ; sous 120 px : 0 dès 360×640 ; 19 états à 320×568, avant comme après |
+| Touchers | VRAI | 506 touchers, 0 raté ; pendant le refus 72 / 72 ; « Détail » n'ouvre jamais « Effacer » |
+| Grand écran | VRAI | CSS compilé hors `@media (max-width: 600px)` identique ; à 601 px mêmes hauteurs sur 12 états |
+| Tests | VRAI, un point non vérifié | atelier 1 678 / 1 678 ; gardes `node --test` 278 / 278 ; eslint 0 ; build OK ; 4 mutations, 4 rouges |
+| Fusion à blanc | 0 fichier en conflit | dans `7c806cd318` ; feuille 56 à 2 209 lignes après fusion (c'est `main` qui l'a fait grossir) |
+
+**Prix à connaître (à trancher par le fondateur, déjà posé)** : à 360×640, la carte est plus BASSE que sur `main` dans 33
+états sur 43 (pires : 284 → 170, 284 → 190, 324 → 244, 238 → 162, 324 → 262) : c'est le coût du texte désormais affiché ;
+elle ne descend jamais sous 160 px. Sur `main`, ces mêmes motifs ne sont lisibles dans aucun état (cachés derrière
+« 2 alertes » ou absents).
+
+**Textes encore coupés bande pliée** (archivé, archivé sans droit, devis figé) : le début est lisible et un bouton visible
+donne toujours le texte entier ; sur `main` rien n'en est lisible. Ce n'est pas le défaut bloquant.
+
+**Optionnel**
+
+1. Créé par la branche : à 320×568, dossier archivé + brouillon + refus affiché, la barre d'étapes descend de 30 px sous
+   l'écran (y 537-601 pour 568) : un toucher au centre du bouton ne fait rien. Sur `309a4327fd` elle était entière.
+2. Avec d'autres alertes, le bouton s'appelle « +N alertes » : on ne devine pas qu'il ouvre aussi le motif coupé.
+3. Reprise écartée + archivé ou figé : « aucun panneau posé » perd son dernier mot (entier sur `main`, mais `main` y
+   superpose trois boutons, ce que la branche répare).
+
+**Non vérifié** : un vrai téléphone (tout vient de Chromium sur un banc statique) ; le refus de restauration sur `main`
+(le bouton y est caché) ; `PanneauBatterie.test.jsx` « focus après refus » sous charge. Mesures et captures :
+`/tmp/claude-0/s/435173082571/scratchpad/juges/cv44-out/` (banc seulement).
+
+## Incident du banc : redémarrage du conteneur, et une erreur de l'orchestratrice
+
+- Le conteneur du banc a redémarré. Tous les processus ont été tués ; PostgreSQL, Redis et MinIO sont relancés et répondent.
+  La lane de l'assemblage d'essai sur l'ancien `main` est morte (branche `lot69/cloud-assemblage-sur-main` restée à
+  `b356d628ce`, périmée : remplacée par une lane neuve sur le nouveau `main`).
+- **Erreur de l'orchestratrice** : croyant tous les agents morts, j'ai lancé un ménage des arbres de travail ; huit agents
+  avaient survécu et cinq vérificateurs ont eu leur arbre de travail abîmé (fichiers manquants). Aucune branche, aucun
+  commit, aucune sortie de mesure n'a été touché. Les cinq sont prévenus et doivent recréer leur arbre et refaire toute
+  mesure des 25 minutes concernées ; leur compte rendu dira ce qui a été refait. Les verdicts déjà poussés ne sont pas
+  concernés (rendus avant).
+- Travail local des deux lanes en cours mis à l'abri par push : `lot69/cloud-comparer-poses-module` (`fe3bcc0bed`) et
+  `lot69/cloud-restes-90-sur-main` (`28a8057875`) ; lanes toujours en cours, pas encore jugées.
+- **`main` a encore bougé : `7c806cd318`** (PR #1737 `dev-lot84` : `lot69/batterie-ecart`, `lot69/module-ecrit`,
+  `lot69/restes-91` ; puis #1738 `outils/assemblage` et #1739 `fix/e2e-rejeu20`). Le juge en cours juge cette tête.
