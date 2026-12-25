@@ -629,6 +629,55 @@ class MessagesDeReceptionTests(SimpleTestCase):
                 self.assertEqual(whatsapp_client._lien_du_dossier(inst, None), attendu)
 
 
+class AccesClientDepuisLaReceptionTests(SimpleTestCase):
+    """D-CHL5-46 — sans base : l'état dit au bureau, et le geste."""
+
+    def _bloc(self, acces, admin=True, bureau=True, client_id=2):
+        from apps.installations.remise_client import acces_du_client
+        with mock.patch('apps.portail.selectors.acces_portail_client', return_value=acces), \
+                mock.patch('apps.installations.permissions.peut_ecrire_au_client',
+                           return_value=bureau):
+            return acces_du_client(SimpleNamespace(company_id=1, client_id=client_id),
+                                   SimpleNamespace(is_admin_role=admin))
+
+    def test_le_bouton_seulement_pour_l_administrateur_et_sans_acces(self):
+        self.assertEqual(self._bloc(None), {'etat': 'absent', 'peut_creer': True})
+        self.assertEqual(self._bloc(None, admin=False), {'etat': 'absent', 'peut_creer': False})
+        self.assertEqual(self._bloc(True), {'etat': 'actif', 'peut_creer': False})
+        self.assertEqual(self._bloc(False), {'etat': 'retire', 'peut_creer': False})
+        self.assertIsNone(self._bloc(None, admin=False, bureau=False))
+        self.assertIsNone(self._bloc(None, client_id=None))
+
+    def _creer(self, etat, admin=True, **service):
+        from rest_framework.test import APIRequestFactory, force_authenticate
+
+        from apps.installations.views.commissioning import CreerAccesClientView
+        requete = APIRequestFactory().post('/', {}, format='json')
+        force_authenticate(requete, SimpleNamespace(is_authenticated=True, is_admin_role=admin))
+        chantier = SimpleNamespace(company='societe', client_id=2)
+        with mock.patch.object(CreerAccesClientView, '_chantier', return_value=chantier), \
+                mock.patch('apps.installations.remise_client.acces_du_client',
+                           return_value={'etat': etat}), \
+                mock.patch('apps.portail.services.provisionner_compte_portail_client',
+                           **service) as cree:
+            return CreerAccesClientView.as_view()(requete, pk=1), cree
+
+    def test_la_creation_passe_par_le_service_du_portail(self):
+        r, cree = self._creer('absent', return_value=(object(), True, False))
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIn('identifiants non envoyés', r.data['detail'])
+        cree.assert_called_once_with('societe', 2, avec_envoi=True)
+
+    def test_refus_droit_sans_email_et_acces_retire(self):
+        from apps.portail.services import ProvisionnementSansEmail
+        r, cree = self._creer('absent', admin=False)
+        self.assertEqual((r.status_code, cree.call_count), (403, 0))
+        r, cree = self._creer('retire')
+        self.assertEqual((r.status_code, cree.call_count), (409, 0))
+        r, _ = self._creer('absent', side_effect=ProvisionnementSansEmail('Sans e-mail'))
+        self.assertEqual((r.status_code, str(r.data['detail'])), (409, 'Sans e-mail'))
+
+
 class DevisSigneSansOnduleurTests(SimpleTestCase):
     """Garde du lot 4, m1 : la page du client propose « Devis signé », et un
     devis de pompage (aucun onduleur) répondait 404."""

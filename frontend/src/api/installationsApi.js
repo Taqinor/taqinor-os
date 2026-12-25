@@ -917,6 +917,9 @@ const installationsApi = {
   // refus est dit par l'écran.
   noterRemiseClient: (id, piece, remis) =>
     api.post(`/installations/chantiers/${id}/remise-client/`, { piece, remis }, { suppressErrorToast: true }),
+  // D-CHL5-46 — créer l'accès du client à son espace (contrat chantier_acces_client.json) ; le refus est dit par l'écran.
+  creerAccesClient: (id) =>
+    api.post(`/installations/chantiers/${id}/acces-client/`, {}, { suppressErrorToast: true }),
   // ACHT1509 — rattacher une photo déjà envoyée (pièce jointe du chantier) à une réserve
   // (contrat chantier_reserve_photo.json).
   joindrePhotoReserveChantier: (id, reserveId, photo) =>

@@ -23,7 +23,7 @@ vi.mock('../../../api/installationsApi', () => ({
   default: {
     getInstallation: vi.fn(), getRecette: vi.fn(), getRecettePompage: vi.fn(),
     getReservesChantier: vi.fn(), ajouterReserveChantier: vi.fn(), leverReserveChantier: vi.fn(),
-    retirerReserveChantier: vi.fn(), modifierReserveChantier: vi.fn(), noterRemiseClient: vi.fn(), joindrePhotoReserveChantier: vi.fn(),
+    retirerReserveChantier: vi.fn(), modifierReserveChantier: vi.fn(), noterRemiseClient: vi.fn(), creerAccesClient: vi.fn(), joindrePhotoReserveChantier: vi.fn(),
     getPackRemise: vi.fn(), genererPackRemise: vi.fn(), getChantierArgent: vi.fn(), getChantierReception: vi.fn(),
   },
 }))
@@ -1929,5 +1929,40 @@ describe('Réception — réserve gardée par le serveur, chaîne réelle du pas
     await screen.findByText('Réception signée')
     expect(screen.queryByRole('link', { name: nom })).toBeNull()
     expect(screen.queryByText(/Pas de message au client/)).toBeNull()
+  })
+  it('D-CHL5-46 · « Créer l’accès du client » : un geste, le résultat dit ; accès existant ou droit absent, pas de bouton', async () => {
+    preparer()
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const { data: cree } = reponseContrat('installations', 'chantier_acces_client')
+    const servir = (acces_client) => installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, acces_client } })
+    const bouton = () => screen.queryByRole('button', { name: "Créer l'accès du client" })
+    servir(recu.acces_client)
+    monter()
+    await screen.findByRole('button', { name: "Créer l'accès du client" })
+
+    // Refusé (client sans e-mail) : la phrase du serveur, et le bouton reste.
+    installationsApi.creerAccesClient.mockRejectedValueOnce({ response: { status: 409, data: { detail: "Ajoutez l'e-mail du client." } } })
+    fireEvent.click(bouton())
+    expect(await screen.findByText("Ajoutez l'e-mail du client.")).toBeInTheDocument()
+    await waitFor(() => expect(bouton()).toBeEnabled())
+
+    installationsApi.creerAccesClient.mockImplementation(async () => { servir(cree.acces_client); return { data: cree } })
+    fireEvent.click(bouton())
+    expect(await screen.findByText(cree.detail)).toBeInTheDocument()
+    expect(installationsApi.creerAccesClient).toHaveBeenLastCalledWith(101)
+    expect(bouton()).toBeNull()
+    cleanup()
+
+    for (const [acces, phrase] of [
+      [{ etat: 'actif', peut_creer: false }, 'Le client a déjà un accès à son espace.'],
+      [{ etat: 'absent', peut_creer: false }, /un administrateur peut le créer/],
+      [{ etat: 'retire', peut_creer: false }, /il se rouvre dans « Portail client »/],
+    ]) {
+      servir(acces)
+      monter()
+      expect(await screen.findByText(phrase)).toBeInTheDocument()
+      expect(bouton()).toBeNull()
+      cleanup()
+    }
   })
 })

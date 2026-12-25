@@ -2,7 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
 from .views.commissioning import (
-    ModifierReserveView, PhotoReserveView, RecettePompageViewSet,
+    CreerAccesClientView, ModifierReserveView, PhotoReserveView, RecettePompageViewSet,
     RemiseClientView, RetirerReserveView)
 from .views.confirmation_pose import ConfirmationDatePoseView, ConfirmationsDatePoseView  # ACHT1902
 from .views.chantier_synthese import NouvelleDonneeView  # ACHT1904 (S7)
@@ -195,6 +195,9 @@ urlpatterns = [
     # Lot 4 — cocher une pièce remise au client (contrat chantier_remise_client.json).
     path('chantiers/<int:pk>/remise-client/', RemiseClientView.as_view(),
          name='installations-remise-client'),
+    # D-CHL5-46 — créer l'accès du client à son espace (contrat chantier_acces_client.json).
+    path('chantiers/<int:pk>/acces-client/', CreerAccesClientView.as_view(),
+         name='installations-acces-client'),
     # Les fichiers d'une réserve et d'un relevé, dans la portée de leur fiche.
     path('chantiers/<int:pk>/reserves/<int:rid>/photo/fichier/',
          PhotoReserveChantierView.as_view(), name='installations-reserve-photo-fichier'),

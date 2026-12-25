@@ -12,6 +12,7 @@ import { estRefusFranchissable } from '../../../lib/passeOutre'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleStatut, raisonAncienClient } from '../../../pages/installations/contrats/outils'
 import LiensProcesVerbal from './LiensProcesVerbal'
+import AccesClient from './AccesClient'
 import GestesReserve from './GestesReserve'
 import IdentifiantsManquants from './IdentifiantsManquants'
 import PrevenirClient, { PrevenirDossier } from './PrevenirClient'
@@ -670,6 +671,8 @@ export default function ReceptionChantier() {
           {!pieces.length && genererPack ? <p className="ch-reception__note ch-reception__liens">{genererPack}</p> : null}
           {packDit ? <p className="ch-reception__note" role="status">{packDit}</p> : null}
           {refusDe('pack')}
+          {annule ? null : <AccesClient acces={reception.acces_client} occupe={occupe} refus={refusDe('acces')}
+            onCreer={(dire) => geste('acces', () => installationsApi.creerAccesClient(id).then((r) => dire(r?.data?.detail)))} />}
         </section>
         <hr className="ch-reception__separateur" />
         <section id="reception-signature" className="ch-reception__signature" aria-labelledby="reception-signature-titre">

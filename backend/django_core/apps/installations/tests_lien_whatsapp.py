@@ -402,3 +402,19 @@ class LienWhatsappTests(TestCase):
         self.assertIsNone(acces_portail_client(_company().pk, self.inst.client_id))
         revoquer_acces_client(self.company, self.inst.client_id)
         self.assertIs(acces_portail_client(*ids), False)
+
+    def test_creer_l_acces_du_client_depuis_la_reception(self):
+        """D-CHL5-46 — administrateur seul, une fois, dans sa société."""
+        url = f'{BASE}{self.inst.pk}/acces-client/'
+        self.assertEqual(_auth(self.technicien).post(url).status_code, 403)
+        ailleurs = self._user(_company(), 'Directeur')
+        self.assertEqual(_auth(ailleurs).post(url).status_code, 404)
+        lu = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/reception/').json()
+        self.assertEqual(lu['acces_client'], {'etat': 'absent', 'peut_creer': True})
+        for cree in (True, False):
+            r = _auth(self.directeur).post(url)
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertIs(r.json()['cree'], cree)
+            self.assertEqual(r.json()['acces_client'], {'etat': 'actif', 'peut_creer': False})
+        lu = _auth(self.technicien).get(f'{BASE}{self.inst.pk}/reception/').json()
+        self.assertIsNone(lu['acces_client'])
