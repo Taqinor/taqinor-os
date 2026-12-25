@@ -108,7 +108,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     // ACHT1416 / fid-tel-2 : la check-list du jour seule (celle du chantier faisait doublon).
     // Rejeu 5 — les coches du jour sans « sur total » ; le seul « N sur M » est celui du chantier.
     expect(within(auj).getByText(/^Check-list/)).toHaveTextContent(
-      `Check-list : ${stop.checklist.faits} sur ${stop.checklist.total} · ${b.checklist_jour.faits} cochés aujourd'hui`)
+      `Check-list : ${stop.checklist.faits} sur ${stop.checklist.total}, dont ${b.checklist_jour.faits} aujourd'hui`)
     expect(within(auj).queryByText(`${b.checklist_jour.faits} sur ${b.checklist_jour.total}`)).toBeNull()
     // panneaux_poses : null servi → « à renseigner », jamais 0 ; series.total est servi (ACHT1414).
     expect(within(auj).getAllByText('à renseigner')).toHaveLength(1)
@@ -284,9 +284,9 @@ describe('FinDeJournee (ACHT1361)', () => {
     const stop = arret('exemple')
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
-    expect(auj.textContent).toContain(`Au total : ${stop.bilan_du_jour.series_total} sur ${stop.series.total} appareils relevés`)
+    expect(auj.textContent).toContain(`Au total : ${stop.bilan_du_jour.series_total} séries relevées sur ${stop.series.total}`)
     // Maquette TelPhotos : la ligne du total est un relevé fait (coche), pas un rond vide.
-    const ligne = within(auj).getByText(/appareils relevés/).closest('li')
+    const ligne = within(auj).getByText(/séries relevées/).closest('li')
     expect(ligne).toHaveAttribute('data-fait', 'true')
     expect(within(ligne).getByRole('img', { name: 'fait' })).toBeInTheDocument()
   })
@@ -306,10 +306,10 @@ describe('FinDeJournee (ACHT1361)', () => {
     const base = arret('exemple')
     const stop = { ...base, series: { jour: 0, faits: 0, total: 17 }, bilan_du_jour: { ...base.bilan_du_jour, series_jour: 0, series_total: 0 } }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
-    const ligne = within(screen.getByRole('region', { name: "Aujourd'hui" })).getByText(/appareils relevés/).closest('li')
-    expect(ligne).toHaveTextContent('Au total : 0 sur 17 appareils relevés')
+    const ligne = within(screen.getByRole('region', { name: "Aujourd'hui" })).getByText(/^Au total/).closest('li')
+    expect(ligne).toHaveTextContent('Au total : 0 série relevée sur 17')
     expect(ligne).not.toHaveAttribute('data-fait')
-    expect(within(ligne).getByRole('img', { name: 'aucun appareil relevé' })).toHaveClass('lucide-minus')
+    expect(within(ligne).getByRole('img', { name: 'aucune série relevée' })).toHaveClass('lucide-minus')
   })
 
   it('lot 3 (ACHT1408 écart 5) — aucun rond vide : 0 relevé aujourd’hui : la ligne du total reste seule, sans ligne à part', () => {
@@ -547,9 +547,9 @@ describe('FinDeJournee (ACHT1361)', () => {
       // Le relevé du jour ne se répète pas sous le grand chiffre : la ligne du total tient sur une ligne.
       expect(auj).not.toHaveTextContent(/· 52 aujourd'hui/)
     })
-    it('un onduleur relevé en plus des panneaux : « appareils » le dit, le relevé du jour n’ajoute pas de ligne', () => {
+    it('un onduleur relevé en plus des panneaux : « séries » le dit, le relevé du jour n’ajoute pas de ligne', () => {
       render(<FinDeJournee stop={avecBilan({ panneaux_poses: 52, series_jour: 53 })} date={DATE} onRetour={() => {}} />)
-      expect(screen.getByRole('region', { name: "Aujourd'hui" })).toHaveTextContent(/sur \d+ appareils relevésChantier|sur \d+ appareils relevés$/)
+      expect(screen.getByRole('region', { name: "Aujourd'hui" })).toHaveTextContent(/\d+ séries relevées sur \d+(Chantier|$)/)
     })
     it('jour intermédiaire, avant « Terminer » : une seule phrase sous le bouton or', () => {
       const { container } = render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
@@ -656,7 +656,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     const stop = { ...base, series: { ...base.series, total: null } }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
-    expect(auj.textContent).toContain(`${stop.bilan_du_jour.series_total} appareils relevés · total à renseigner`)
+    expect(auj.textContent).toContain(`${stop.bilan_du_jour.series_total} séries relevées · total à renseigner`)
     expect(auj.textContent).not.toMatch(/relevées sur/)
   })
 
@@ -1110,7 +1110,8 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       await userEvent.type(champ(), 'Voir le coffret.')
       expect(bandeau()).toHaveTextContent('Le mot pour demain partira avec « Terminer la journée ».')
       expect(bandeau()).toHaveAttribute('data-etat', 'attente')
-      expect(pied()).toHaveTextContent('Le client verra les photos relues par le bureau. Le mot part aussi.')
+      expect(pied()).toHaveTextContent('Le client verra les photos relues par le bureau.')
+      expect(pied()).not.toHaveTextContent('Le mot part aussi')
     })
 
     it('journée finie, mot non parti : « n’est pas encore envoyé »', async () => {
@@ -1158,10 +1159,32 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       expect(Number(haut)).toBeGreaterThanOrEqual(10 + 56) // marge du cadre + en-tête
     })
 
-    it('« Au total » : une seule phrase, « appareils », sans le relevé du jour', () => {
+    it('« Au total » : une seule phrase, « séries », sans le relevé du jour', () => {
       ouvrir(arret({ bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: 97, series_jour: 98, series_total: 98 }, series: { total: 222, faits: 98, jour: 98 } }))
       const ligne = screen.getByText(/^Au total/).closest('li')
-      expect(ligne.textContent).toBe('Au total : 98 sur 222 appareils relevés')
+      expect(ligne.textContent).toBe('Au total : 98 séries relevées sur 222')
+    })
+
+    it.each([
+      [11, 11, 11, "Check-list du jour : 11 sur 11"],
+      [8, 11, 3, "Check-list : 8 sur 11, dont 3 aujourd'hui"],
+      [8, 11, 1, "Check-list : 8 sur 11, dont 1 aujourd'hui"],
+      [8, 11, 0, "Check-list : 8 sur 11, rien aujourd'hui"],
+      [0, 11, 0, "Check-list : 0 sur 11"],
+    ])('check-list %i sur %i, %i du jour : le même nombre ne se dit pas deux fois', (faits, total, jour, attendu) => {
+      ouvrir(arret({ checklist: { ...base.checklist, faits, total }, bilan_du_jour: { ...base.bilan_du_jour, checklist_jour: { faits: jour, total } } }))
+      expect(screen.getByText(/^Check-list/).closest('li').textContent).toBe(attendu)
+    })
+
+    it.each([
+      [0, '0 panneau posé', '0 photo', 'Au total : 0 série relevée sur 216'],
+      [1, '1 panneau posé', '1 photo', 'Au total : 1 série relevée sur 216'],
+      [2, '2 panneaux posés', '2 photos', 'Au total : 2 séries relevées sur 216'],
+    ])('%i : le libellé s’accorde au nombre', (n, panneaux, photos, total) => {
+      ouvrir(arret({ bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: n, photos: n, series_total: n }, series: { ...base.series, total: 216 } }))
+      const chiffres = [...document.querySelectorAll('.ch-fin__chiffre')].map((c) => [...c.children].map((e) => e.textContent).join(' '))
+      expect(chiffres.slice(0, 2)).toEqual([panneaux, photos])
+      expect(screen.getByText(/^Au total/).closest('li').textContent).toBe(total)
     })
 
     it('noms de photo courts : un ou deux mots, sans coupe, le nom complet dit', async () => {
@@ -1210,6 +1233,9 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       const css = readFileSync('src/styles/chantiers/69-fin-de-journee.css', 'utf8')
       expect(css).toMatch(/\.ch-fin__entete \{\s*display: flex; align-items: center; gap: 6px/)
       expect(css).toMatch(/\.ch-fin__corps \{[^}]*margin: 0 -12px; padding: 4px 16px 0;/)
+      // Les trois chiffres : 30 px de nombre et 18 px de libellé, collés, dans un bloc de 50 px.
+      expect(css).toMatch(/\.ch-fin__chiffres \{ display: flex; min-height: 50px; \}/)
+      expect(css).not.toMatch(/\.ch-fin__chiffre \{[^}]*gap/)
       expect(css).toMatch(/\.ch-fin__aide \{\s*display: flex; align-items: center; justify-content: center; min-height: 36px;/)
     })
   })

@@ -25,19 +25,12 @@
 }
 .chantiers-v2 .ch-journee__envoi {
   display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
-  position: relative; min-height: 44px; padding: 0 14px 0 12px; border-radius: 22px;
-  background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
-  border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface));
-  color: color-mix(in srgb, var(--ch-or-texte) 60%, var(--ch-texte-1)); font-size: 14px; font-weight: 700;
+  position: relative; min-height: 44px; padding: 0 14px 0 12px; font-size: 14px; font-weight: 700;
 }
-.chantiers-v2 .ch-journee__envoi svg { color: var(--ch-or-texte); }
+.chantiers-v2 .ch-journee__envoi svg { width: 20px; height: 20px; }
 /* 44 px à l'œil (maquette), 48 px au doigt. */
 .chantiers-v2 .ch-journee__envoi::after { content: ""; position: absolute; inset: -3px 0; }
 .chantiers-v2 .ch-journee__envoi-detail { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px; font-size: 15px; }
-.chantiers-v2 .ch-journee__envoi[data-echec] {
-  border-color: var(--ch-refus); border-width: 2px;
-}
-.chantiers-v2 .ch-journee__envoi[data-echec] svg { color: var(--ch-refus); }
 
 /* Rejeu P4 n°1 (9) — journée déjà finie, dite au-dessus du chantier suivant :
    cible de 48 px, 14 px de hauteur prise, rendus par la carte resserrée (mesuré
