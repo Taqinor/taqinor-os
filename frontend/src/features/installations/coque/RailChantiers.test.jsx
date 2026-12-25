@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import process from 'node:process'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { cleanup, render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
@@ -16,10 +16,17 @@ import VueEtatChantiers from '../../../pages/installations/views/VueEtatChantier
 import { ActionEnteteModule, AJourModule, DansEnteteModule, ChampRechercheModule } from './EnteteModule'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import installationsApi from '../../../api/installationsApi'
-import { oublierBadgeMateriel } from './contexteCoque'
+import { ContexteCoque, oublierBadgeMateriel } from './contexteCoque'
 
 // ACHT1525 — la coque lit elle-même la clé du badge « Matériel » (une seule source).
 vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersMateriel: vi.fn() } }))
+// La barre du téléphone prend ses entrées dans le menu de l'application ouverte.
+vi.mock('../../../lib/apps/ActiveAppContext', () => ({
+  HOME_MENU_PATH: '/apps',
+  useActiveApp: () => ({ label: 'Chantiers', items: [
+    { to: '/ma-journee', label: 'Ma journée' }, { to: '/chantiers', label: 'Chantiers' },
+    { to: '/chantiers/materiel', label: 'Matériel' }] }),
+}))
 const servirMateriel = (variante) => installationsApi.getChantiersMateriel
   .mockResolvedValue({ data: exempleContrat('installations', 'chantiers_materiel', variante) })
 
@@ -415,3 +422,64 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
   })
 })
 
+describe('CoqueChantiers — barre du bas au téléphone', () => {
+  beforeEach(() => mockMatchMedia(true))
+  afterEach(() => { cleanup(); mockMatchMedia(false) })
+  const monter = (chemin) => render(
+    <Provider store={configureStore({ reducer: {
+      auth: () => ({ role: 'normal', permissions: ['installation_voir'] }) } })}>
+      <MemoryRouter initialEntries={[chemin]}><CoqueChantiers config={config}>écran</CoqueChantiers></MemoryRouter>
+    </Provider>)
+  const barre = () => screen.queryByRole('navigation', { name: 'Navigation du téléphone' })
+
+  it('T4-J8 — la place de la barre est tenue dès le premier rendu', () => {
+    monter('/chantiers')
+    expect(document.querySelector('body > .ch-barre-ecran .ch-barre')).not.toBeNull()
+  })
+
+  it('« Mes chantiers » : la barre, onglet allumé', async () => {
+    monter('/chantiers')
+    await waitFor(() => expect(barre()).toBeInTheDocument(), { timeout: 20000 })
+    expect(screen.getByRole('link', { name: 'Mes chantiers' })).toHaveClass('is-actif')
+  }, 30000)
+
+  it('« Matériel » : la barre, « Plus » allumé', async () => {
+    monter('/chantiers/materiel')
+    await waitFor(() => expect(barre()).toBeInTheDocument())
+    expect(within(barre()).getByRole('button', { name: 'Plus' })).toHaveClass('is-actif')
+  })
+
+  it('T5-J4 — chaque écran du module dans la coque la porte, « Plus » allumé hors de « Mes chantiers »', async () => {
+    const chemins = config.routes.filter((r) => r.plein === 'bureau' && r.path !== '/ma-journee').map((r) => r.path)
+    expect(chemins).toEqual(expect.arrayContaining(['/interventions', '/planification', '/parc']))
+    for (const chemin of chemins) {
+      monter(chemin)
+      expect(document.querySelector('body > .ch-barre-ecran .ch-barre'), chemin).not.toBeNull()
+      cleanup()
+    }
+  })
+
+  it('« Ma journée » (elle porte la sienne) et le bureau : rien de plus', async () => {
+    monter('/ma-journee')
+    expect(barre()).not.toBeInTheDocument()
+    cleanup()
+    mockMatchMedia(false)
+    monter('/chantiers')
+    expect(barre()).not.toBeInTheDocument()
+  })
+
+  it('T6-J6 — le titre a la place : seuls le menu, l’emblème et le fil, offerts par la barre, se taisent', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/chantiers/61-coque.css'), 'utf8')
+    expect(css).toContain('body:has(> .ch-barre-ecran) :is(.header-menu-btn, .header-brand, .breadcrumbs) { display: none; }')
+    expect(css).toMatch(/body:has\(> \.ch-barre-ecran\) \.header-title \{[^}]*line-clamp: 2; white-space: normal;/)
+  })
+})
+
+// Tour 5 (C5-7) — dans le cadre du module, un nombre ne reste jamais seul.
+describe('VueEtatChantiers · titre du Commercial', () => {
+  it.each([[0, '0 chantier'], [1, '1 chantier'], [2, '2 chantiers']])('%i : « %s »', (n, texte) => {
+    const items = Array.from({ length: n }, (_, i) => ({ id: i + 1, reference: `CH-${i}`, client_nom: 'X', statut_display: 'Signé' }))
+    render(<ContexteCoque.Provider value={{ plein: true }}><VueEtatChantiers items={items} onOpen={vi.fn()} /></ContexteCoque.Provider>)
+    expect(screen.getByText(texte)).not.toHaveClass('sr-only')
+  })
+})

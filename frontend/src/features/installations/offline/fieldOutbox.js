@@ -118,7 +118,20 @@ export async function laisserMot({ chantier, intervention, corps, cle }) {
 
 const _binaryStore = createBinaryOutboxStore()
 
+// Tour 8 — photos et mots refusés par une PANNE du serveur (5xx) : eux seuls repartent d'eux-mêmes, un vrai refus attend.
+const enPanne = new Set()
 async function binaryUploader(entry) {
+  try {
+    const r = await envoyerBinaire(entry)
+    enPanne.delete(entry.client_op_id)
+    return r
+  } catch (err) {
+    if (err?.response?.status >= 500) enPanne.add(entry.client_op_id)
+    else if (err?.response) enPanne.delete(entry.client_op_id)
+    throw err
+  }
+}
+async function envoyerBinaire(entry) {
   if (entry.op_type === BINARY_OPS.CHOIX_PHOTOS_CLIENT) {
     return installationsApi.choisirPhotosClient(entry.meta.intervention, entry.meta.photos)
   }
@@ -233,6 +246,31 @@ export async function filerMot({ cle, ...mot }) {
 
 export { OutboxQuotaError }
 
+/* Tour 8 — ce qui n'est pas parti en ligne repart seul, de plus en plus espacé, sans attendre que l'écran soit rouvert.
+   Une seule minuterie pour tous les compteurs montés. Ce que le serveur refuse encore après cinq essais attend le geste
+   « N en échec ». Hors ligne, rien : le retour du réseau vide déjà la file. */
+export const ATTENTES_REESSAI = [15, 30, 60, 120, 300]
+let essais = 0
+let minuterie = null
+async function reessayer() {
+  minuterie = null
+  if (horsLigne()) return
+  await binaryOutbox._mutate((cur) => cur.map(({ serverError, ...o }) => (
+    serverError && !enPanne.has(o.client_op_id) ? { ...o, serverError } : o)))
+  await fieldOutbox.flush()
+  await binaryOutbox.flush()
+  notifyOfflineOutboxChange()
+}
+/** `ops`, `photos` : le contenu des deux files, relu après chaque changement. */
+export function planifierReessai(ops, photos) {
+  const enAttente = [...ops, ...photos].some((o) => !o.serverError)
+  const refuse = ops.some((o) => o.serverError && !estConflit(o)) || photos.some((o) => enPanne.has(o.client_op_id))
+  if (!enAttente && !refuse) { clearTimeout(minuterie); minuterie = null; essais = 0; return }
+  if (minuterie || horsLigne() || (!enAttente && essais >= ATTENTES_REESSAI.length)) return
+  minuterie = setTimeout(() => { reessayer().catch(() => undefined) }, ATTENTES_REESSAI[Math.min(essais, ATTENTES_REESSAI.length - 1)] * 1000)
+  essais += 1
+}
+
 // LW45 — purge à la DÉCONNEXION : sur un terminal PARTAGÉ (atelier, camionnette),
 // les photos filées par le technicien A ne doivent pas partir sous le compte de
 // B. Même événement window générique que le cache de pré-chargement (le module
@@ -289,7 +327,8 @@ export async function withOfflineFallback(onlineCall, opType, payload, meta = {}
       // `saisie` : le formulaire garde le texte et dit le refus sous le champ ; seule une panne du serveur est gardée.
       const statut = err?.response?.status
       if (refus && statut && statut !== 401 && (!refus.saisie || statut >= 500)) {
-        await garderRefus({ ...refus, opType, payload, clientOpId: cle, clientTs, baseUpdatedAt: meta.baseUpdatedAt, err }).catch(() => undefined)
+        await garderRefus({ ...refus, opType, payload, clientOpId: cle, clientTs, baseUpdatedAt: meta.baseUpdatedAt, err })
+          .then(() => { err.refusGarde = true }).catch(() => undefined)
       }
       throw err
     }

@@ -443,5 +443,5 @@ class RetirerReserveView(ReserveDuChantierMixin, APIView):
                                         'date_modification'])
             activity.log_note(
                 chantier, request.user,
-                f'Réserve retirée (saisie par erreur) : {reserve.description} — motif : {motif}')
+                f'Réserve retirée (saisie par erreur) : {reserve.description} — motif : {motif}', cite='reserve')
         return Response(ligne_reserve(reserve))

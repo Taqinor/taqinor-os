@@ -2,8 +2,9 @@
 intervention sont réservés au bureau (responsable et Directeur). UNE règle,
 lue par la garde serveur (``views/intervention_liens``), par la synchro terrain
 et par les clés de droit servies aux écrans (``peut_valider``,
-``peut_annuler``, ``peut_redater``), pour que l'écran retire un bouton sans
-deviner. Le Technicien garde : arriver, cocher, relever, photographier, noter,
+``peut_annuler``, ``peut_redater``, et ``peut_partager_rapport`` : créer ou
+couper le lien public du compte-rendu, P47-07), pour que l'écran retire un
+bouton sans deviner. Le Technicien garde : arriver, cocher, relever, photographier, noter,
 terminer sa journée."""
 from .permissions import peut_modifier_la_fiche
 
@@ -11,7 +12,7 @@ MESSAGE_RESERVE_AU_BUREAU = (
     "Valider, annuler, supprimer ou changer la date d'une intervention est réservé "
     "au bureau : demandez à votre responsable ou au Directeur. Sur le terrain, "
     "vous changez son statut jusqu'à « Terminée ».")
-CLES = ('peut_valider', 'peut_annuler', 'peut_redater')
+CLES = ('peut_valider', 'peut_annuler', 'peut_redater', 'peut_partager_rapport')
 
 
 def gere_les_interventions(user):
@@ -24,8 +25,8 @@ def gere_les_interventions(user):
 
 
 def droits_intervention(user):
-    """``{peut_valider, peut_annuler, peut_redater}`` du compte (ne dépend que
-    du compte : aucune requête par ligne)."""
+    """Les clés ``CLES`` du compte (ne dépendent que du compte : aucune requête
+    par ligne)."""
     return dict.fromkeys(CLES, gere_les_interventions(user))
 
 

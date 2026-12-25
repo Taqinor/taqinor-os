@@ -1,6 +1,7 @@
 import { createElement, lazy } from 'react'
 import { Boxes, Wrench, LayoutDashboard } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
+import { REPLI_ROLES } from '../../router/moduleGating'
 
 /* ============================================================================
    ARC48 — Migration des routes legacy SAV (Après-vente) vers le registre.
@@ -104,7 +105,7 @@ const config = {
       // absent — cf. Sidebar.jsx `tr`).
       { to: '/sav/cockpit',          label: 'Cockpit',          icon: navIcon(LayoutDashboard), roles: ['normal','responsable','admin'] },
       { to: '/equipements',          label: 'Équipements',      k: 'nav.equipements', icon: navIcon(Boxes), roles: ['normal','responsable','admin'] },
-      { to: '/sav',                  label: 'Tickets SAV',      k: 'nav.tickets_sav', icon: navIcon(Wrench),         roles: ['normal','responsable','admin'] },
+      { to: '/sav',                  label: 'Tickets SAV',      k: 'nav.tickets_sav', icon: navIcon(Wrench),         roles: ['normal','responsable','admin'], perm: 'sav_voir', permRepliPalier: REPLI_ROLES }, // P49-03
       { to: '/sav/contrats',         label: 'Contrats maintenance', k: 'nav.contrats_maintenance', icon: navIcon(Wrench), roles: ['responsable','admin'] },
       { to: '/sav/warranty-claims',  label: 'Garanties fournisseur (RMA)', k: 'nav.warranty_claims', icon: navIcon(Wrench), roles: ['responsable','admin'] },
       { to: '/sav/kb',               label: 'Base de connaissances SAV', k: 'nav.sav_kb', icon: navIcon(Wrench), roles: ['normal','responsable','admin'] },

@@ -7,7 +7,7 @@ from .views.chantier_synthese import NouvelleDonneeView  # ACHT1904 (S7)
 from .views.gps_tracking import InterventionPresenceView
 from .views.photos_client import (  # ACHT1903
     PhotoInterventionView, PhotosClientChantierView, PhotosClientInterventionView,
-    RelirePhotoClientView,
+    RelirePhotoClientView, SonMemoInterventionView,
 )
 from .views.recurrence_intervention import RecurrenceInterventionViewSet  # ACEL46
 
@@ -195,6 +195,8 @@ urlpatterns = [
          name='installations-intervention-photos-client'),
     path('interventions/<int:pk>/photos/<int:photo_id>/fichier/',
          PhotoInterventionView.as_view(), name='installations-intervention-photo-fichier'),
+    path('interventions/<int:pk>/memos/<int:memo_id>/fichier/',  # P49-01
+         SonMemoInterventionView.as_view(), name='installations-intervention-memo-fichier'),
     path('chantiers/<int:pk>/photos-client/', PhotosClientChantierView.as_view(),
          name='installations-chantier-photos-client'),
     path('chantiers/<int:pk>/photos-client/<int:photo_id>/relire/',

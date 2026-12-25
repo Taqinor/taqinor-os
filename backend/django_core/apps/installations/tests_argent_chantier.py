@@ -541,12 +541,13 @@ class ReceptionChantierTests(TestCase):
             'id': photo.id, 'nom': 'goulotte.jpg',
             'url': f'/api/django/records/attachments/{photo.id}/download/'})
         self.assertEqual(ligne['memo'], {
-            'id': memo.id, 'transcription': None,
-            'url': f'/api/django/records/attachments/{memo.audio_id}/download/'})
+            'id': memo.id, 'transcription': None, 'audio_reserve': False,
+            'url': f'/api/django/installations/interventions/{pose.id}/memos/{memo.id}/fichier/'})
         VoiceMemo.objects.filter(pk=memo.pk).update(audio=None, transcript='La goulotte se décolle.')
         ligne = self._reception()['reserves'][0]
         self.assertEqual(ligne['memo'], {
-            'id': memo.id, 'url': None, 'transcription': 'La goulotte se décolle.'})
+            'id': memo.id, 'url': None, 'audio_reserve': False,
+            'transcription': 'La goulotte se décolle.'})
 
     def test_acht1509_joindre_une_photo_du_chantier_a_une_reserve(self):
         reserve = self._reserve()
@@ -648,6 +649,8 @@ class ReceptionChantierTests(TestCase):
             with self.subTest(role=user.role.nom):
                 self.assertEqual(self._retirer(user, reserve).status_code, 403)
         self.assertIs(self._reception(self.technicien)['peut_retirer_reserve'], False)
+        # P410-04 — le droit servi pour « Lever » est celui que la route applique.
+        self.assertIs(self._reception(self.technicien)['peut_lever_reserve'], False)
 
     def test_acht1528_apres_signature_le_directeur_seul_en_passe_outre(self):
         """ROUGE sans les champs du lot srv-terrain (voir plus haut)."""

@@ -124,6 +124,23 @@ class GardeDuRegistreTest(unittest.TestCase):
         self.assertTrue(_problemes(faux, self.servis, self.onglets))
 
 
+class BullesAligneesSurLesLignesTest(unittest.TestCase):
+    """N27 — la bulle d'un contrôle dit la même chose que sa ligne."""
+
+    def _entree(self, cle):
+        return next(e for e in _entrees() if e['cle'] == f'controle.{cle}')
+
+    def test_taille_sans_facture_ne_dit_pas_que_le_toit_est_rempli(self):
+        entree = self._entree('taille_sans_facture')
+        self.assertNotIn('rempli', entree['phrase'])
+        self.assertIn('pas vérifiée', entree['phrase'])
+
+    def test_hypotheses_conso_renvoie_a_l_atelier(self):
+        geste = self._entree('hypotheses_conso')['geste']
+        self.assertIn('« Affiner ma consommation »', geste)
+        self.assertNotIn('fiche du lead', geste)
+
+
 class HorizonEconomieTest(unittest.TestCase):
     def test_la_phrase_de_l_horizon_dit_l_horizon_servi(self):
         # ACAL1742 — « écrit ici » ne disait rien : le trou lit `horizon_ans`.

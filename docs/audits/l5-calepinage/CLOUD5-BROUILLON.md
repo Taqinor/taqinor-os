@@ -105,4 +105,107 @@ question et dernières secondes perdues ; renvoi réseau d'une variante envoyé 
 renvoi réseau périmé ; tous les brouillons périmés retirés d'un coup ; brouillon local qui cache un
 brouillon serveur plus récent. L'état de chacun est tenu ci-dessous.
 
-ETAT_RELECTURE
+| Constat de la relecture | Ce qui change | Commit | Preuve |
+|---|---|---|---|
+| Travail d'un collègue écrasé après une relecture de contexte | Le jeton d'écriture est celui du document à l'écran (ouverture, puis réponse de la dernière écriture de cet écran) ; une relecture n'y touche plus : le refus « modifié ailleurs » tombe. | `f10387b8dd` | test de page rouge puis vert |
+| Brouillon proposé détruit par un enregistrement « inchangé » | « Inchangé » ne touche plus au brouillon proposé. | `57954d456a` | rouge puis vert |
+| Renvoi réseau d'une variante envoyé au calepinage principal | Le renvoi rejoue la même écriture que celle qui a échoué. | `3cc46ac8bc` | rouge puis vert |
+| Renvoi réseau périmé (faux « modifié ailleurs ») | Toute écriture réussie annule le renvoi en attente. | `b58700b427` | rouge puis vert (3 cas) |
+| Retour du navigateur ou lien interne sans question | Une question par sortie ; étapes, lecture seule et sortie après enregistrement restent libres. Le crochet partagé `hooks/useNavigationGuard.js` est modifié (plusieurs gardes montées) : les 10 écrans qui l'utilisent ont leurs tests verts (198). | `ec24367827` | rouge puis vert |
+| Brouillon proposé écrasé par le premier geste, puis effacé avec le travail courant | Un brouillon proposé non choisi est copié à part avant toute écriture ; « Effacer » ne retire que celui dont la date est affichée. | `8b6b9aec55` | rouge puis vert |
+| Reprise mémorisée qui ramène un ancien dessin | La reprise porte le jeton vivant du document ; écartée seulement si un enregistrement a eu lieu depuis, et l'écran le dit, le travail reste proposé. | `5044a2a288`, `e17e60a505` | rouge puis vert |
+| Dernières secondes perdues en quittant | Le départ écrit une dernière fois si un geste a eu lieu. | `2868397fbc` | rouge puis vert |
+| Tous les brouillons périmés retirés d'un coup | Seul celui proposé part. | `0d8b09c35b` | rouge puis vert |
+| Brouillon local qui cache un brouillon serveur plus récent | Les deux sont lus, le plus récent est proposé, l'autre gardé à part. | `9a6e0245a9` | rouge puis vert |
+
+Une contre-relecture de ces corrections a trouvé deux régressions et un défaut aggravé, corrigés aussitôt :
+un état ancien d'un travail repris puis enregistré revenait comme brouillon (`425547d83f`) ; une reprise
+écartée sans message après l'écriture d'une section (`e17e60a505`) ; le brouillon d'un travail enregistré
+restait au serveur si l'on quittait pendant la capture de la vue 3D (`acfe6cef0b`). Les copies mises de côté
+sont plafonnées à trois par calepinage et par compte (`f6fe95d7f3`) ; au-delà la plus ancienne part sans message.
+
+Suite combinée après toutes ces corrections : page, atelier, fournisseurs de session et crochets,
+166 fichiers / 4 671 tests verts ; `brouillon.test.mjs` 72 ; `e2eHooks.test.mjs` 3 ; gardes de forme,
+de placement des tests et d'erreurs d'écran vertes. `ToitureDesign.jsx` : 1 552 lignes.
+
+### Rejeux dans un navigateur automatisé (pile locale jetable, jamais la production)
+
+Pile : frontend construit depuis la branche, serveur Django local sur une base de démonstration, sans
+fond de carte (clé factice). Deux comptes différents n'ont pas été essayés : « collègue » = deux
+navigateurs séparés du même compte. Téléphone et tablette en émulation seulement.
+
+Premier rejeu (code de `89f3d873af`) : R105-2, R105-5, R105-3, R105-6, R105-9, R105-12 et
+« Retirer un panneau » puis Annuler sont VUS à l'écran, textes lus ; l'archivé s'ouvrait en lecture seule
+mais son motif était caché en mode Guidé (corrigé depuis, `5e11111e6a`, non revu à l'écran).
+
+Second rejeu (code de `6228c8f225`) : VUS — brouillon périmé avec ses deux gestes ; Annuler sur quatre
+réglages ; « Recharger » une seule confirmation ; Précédent du navigateur = une question, étapes libres,
+rien après enregistrement ; collègue non écrasé après une relecture de contexte (refus 409, son travail
+intact) ; renvoi réseau sans version en double ni faux refus ; brouillon proposé non choisi gardé ;
+quitter pendant la capture 3D sans brouillon résiduel ; reprise écartée dite en clair ; reconnexion sur
+place. Non jouable tel qu'écrit : « Enregistrer » sans modification (le bouton n'existe pas alors).
+
+Ce second rejeu a trouvé un brouillon fantôme en quittant pendant l'envoi (corrigé : `83ff9d0b11`), un
+bandeau qui accusait « une autre session » (`d0509673ed`) et des questions qui annonçaient un travail
+« perdu » alors qu'il est gardé en brouillon (`d1068878ab`). Ces trois corrections ne sont pas encore
+revues à l'écran.
+
+### Vus à l'écran, hors de ce périmètre (coque et outil, lane `lot69/cycle-108`)
+
+1. Fiche d'un calepinage archivé, après rechargement : « Archiver | Dupliquer | Marquer comme modèle »,
+   pas « Restaurer » ; conseil « Réviser (nouvelle version) » sans devis. Restauration par Paramètres > Corbeille seulement.
+2. Archivé : « Lancer la simulation » reste actif (refus propre) ; juste après l'archivage, l'en-tête garde « Générer le devis ».
+3. Téléphone 390 × 844, feuille dépliée, réseau coupé : le message « Pas de réseau… » passe derrière
+   « Guidé / Expert / Générer le devis ». Tablette 820 : il déborde sur « Position approximative ».
+4. Téléphone, lead sans facture : résumé de la feuille coupé des deux côtés. Fenêtre de 820 : « Panneaux » et « Puissance » superposés.
+5. À l'étape Panneaux, le motif de lecture seule se lit dans la bande et dans la fiche (deux fois).
+
+### Restes connus
+
+- « Garder le calepinage » (arbitrage d'une batterie portée par le devis seul) change l'empreinte du
+  document sans la rendre : l'enregistrement suivant reçoit un faux « modifié ailleurs ». Antérieur au lot, côté serveur.
+- Une écriture de variante ne porte pas de jeton : deux personnes sur la même variante s'écrasent (choix antérieur).
+- Deux onglets du même compte sur le même calepinage partagent la même clé de brouillon.
+- Tests rouges sans cette branche : `DevisGeneratorEditEnvoye.test.jsx` (toujours, sur la base),
+  `CockpitHome.test.jsx` (par intermittence), 5 cas de `test_acal_design_context_devis` sur une base locale
+  montée sans rejouer les migrations, et les tests `seo-*` de `apps/web` qui parcourent un site construit.
+- Les migrations n'ont pas été rejouées en entier (trop longues ici) : les tests Django ont tourné sur des tables créées depuis les modèles.
+
+### Seconde contre-relecture (enregistrement et sortie) et troisième rejeu
+
+Quatre régressions des corrections d'enregistrement, prouvées par tests puis corrigées :
+
+| Constat | Ce qui change | Commit |
+|---|---|---|
+| Écriture reçue par le serveur, réponse perdue : l'atelier se bloquait sur son propre travail | L'atelier relit le document servi ; il n'adopte son empreinte que si ce document est parti de cet écran. Celui d'un collègue garde le refus. | `6da27f5b0c` |
+| « Envoi automatique au retour du réseau » promis mais non parti | Un retour du réseau reçu pendant un envoi est retenu et rejoué si cet envoi échoue. | `0c009831f2` |
+| « Réviser » créait la nouvelle version du devis avant la question de sortie | La question vient avant toute création, dans l'atelier, l'étape Résultats et l'étape Documents. | `7921c996ff` |
+| Onglet fermé pendant la capture 3D : devis lié non mis à jour, sans un mot | L'onglet reste gardé jusqu'à la fin de la file d'enregistrement. | `60ce08f7e8` |
+
+Troisième rejeu à l'écran (code de `60ce08f7e8`) : neuf parcours VUS — quitter pendant l'envoi sans
+brouillon résiduel ; phrases de sortie et de rechargement vraies ; bandeau périmé sans « autre session » ;
+réponse perdue sans faux refus et une seule version ; refus maintenu quand un collègue a écrit ; renvoi
+promis parti seul ; archivé lisible d'emblée en Guidé (ordinateur et 390 × 844) ; « Réviser » : « Rester »
+ne crée aucune version ; Annuler et double clic.
+
+Deux défauts vus à ce rejeu, corrigés et NON revus à l'écran : le bandeau de brouillon caché en mode
+Guidé sur un devis envoyé ou accepté (`0bbf4d5b33`) ; « Recharger » sans la question de l'atelier après
+une reprise de brouillon (`9b587ebfab`).
+
+Contrôles sur `60ce08f7e8` : suite frontend entière 1 150 fichiers, 14 772 tests verts, 1 rouge
+(`DevisGeneratorEditEnvoye.test.jsx`, rouge aussi sur la base seule) ; lint entier propre ;
+`apps/web` : `npm run check` propre, test de propriété d'Annuler 16/16 ; gardes de forme, de placement
+des tests, d'erreurs d'écran et de contrats d'API vertes. Sur la tête `9b587ebfab` : page et atelier
+55 fichiers / 1 815 tests verts, gardes vertes. `ToitureDesign.jsx` : 1 550 lignes (1 929 au départ).
+
+Restes de ces passes :
+- une écriture de section annule le renvoi de pose en attente (le brouillon et « non enregistré » restent) ;
+- un renvoi réussi au retour du réseau ne met pas à jour le devis lié ;
+- la question de sortie dit « gardées en brouillon » seulement si le brouillon rangé est identique à la
+  scène, sinon « pourraient être perdues » ; pendant un envoi en cours elle annonce un brouillon qui ne sera pas reproposé ;
+- calepinage archivé sans devis, étape Électrique : la consigne parle de « Réviser » alors qu'il n'y a pas de devis ;
+- bandeau du devis accepté : « Réviser (nouvelle version) » et « Passer outre » collés ;
+- au-delà de trois copies mises de côté, la plus ancienne part sans message.
+
+Attribution : les commits repris de lanes portent soit la ligne de la session, soit celle de la lane
+qui les a écrits ; les premiers ont été réécrits à la reprise, les derniers laissés tels quels.

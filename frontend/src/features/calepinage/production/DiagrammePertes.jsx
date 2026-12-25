@@ -17,6 +17,7 @@ import {
 import { CASCADE_ARRIVEE, CASCADE_DEPART, construireCascadeDetaillee, libelleSource, texteEnergieLivree } from './DiagrammePertes.helpers'
 import CascadePertesLignes from './CascadePertesLignes'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
+import { HAUTEUR_RESERVEE } from '../atelier/onglets'
 import useExpertParUrl from './useExpertParUrl'
 import LimitesConnues from './LimitesConnues'
 import Pourquoi from '../commun/Pourquoi'
@@ -118,7 +119,7 @@ export default function DiagrammePertes({ calepinageId, sourcesOuvertes, onSourc
   const data = publie?.id === id ? publie.data : lu
 
   if (loading || error) {
-    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal143-erreur" hauteurMin="720px" />
+    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal143-erreur" hauteurMin={HAUTEUR_RESERVEE} />
   }
 
   const pertes = data?.pertes ?? []
@@ -128,7 +129,7 @@ export default function DiagrammePertes({ calepinageId, sourcesOuvertes, onSourc
   return (
     <>
       <RetourAtelier calepinageId={id} />
-      <Card className="flex flex-col gap-3 p-4" data-testid="cal143-panneau">
+      <Card className="flex flex-col gap-3 p-4" data-testid="cal143-panneau" style={{ minHeight: HAUTEUR_RESERVEE }}>
       <h2 className="text-base font-semibold">Diagramme de pertes</h2>
       {perime && <BandeauPerime motif={data?.motif} calepinageId={id} />}
       <BandeauBorneHaute total={data?.production?.total} />
@@ -149,11 +150,14 @@ export default function DiagrammePertes({ calepinageId, sourcesOuvertes, onSourc
           <DiagrammePertesCascadeDetaillee etapes={etapesCascade} totalPct={data?.cascade?.total_pct ?? null} plages={data?.cascade?.plages ?? null} />
         </>
       ) : pertes.length === 0 ? (perime ? null : ( // périmée : la bannière datée le dit seule
-        <ChartEmpty
-          title="Pertes non calculées"
-          description={data?.avertissements?.[0]
-            || 'Aucune simulation lancée : la chaîne de pertes n\'a pas été produite.'}
-        />
+        // ACAL437 — le vide se tient à la place du diagramme, au milieu de la hauteur réservée.
+        <div className="flex flex-1 flex-col justify-center">
+          <ChartEmpty
+            title="Pertes non calculées"
+            description={data?.avertissements?.[0]
+              || 'Aucune simulation lancée : la chaîne de pertes n\'a pas été produite.'}
+          />
+        </div>
       )) : (
         <>
           <MentionSourceCascade cascadeServie={false} perime={perime} />

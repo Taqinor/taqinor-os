@@ -83,9 +83,10 @@ export default function BandeauxAtelier({
       <p className="mt-3 text-sm text-destructive" role="alert" data-testid="cal-erreur-chargement">{loadError}{estCalepinage && <> Rien n’a été modifié. <button type="button" className="ml-2 font-semibold underline" data-testid="cal-reessayer-chargement" onClick={() => window.location.reload()}>Réessayer</button></>}</p>
     )}
 
-    {/* PV20 — LECTURE SEULE : le motif vient du serveur, jamais rédigé ici. */}
+    {/* PV20 — LECTURE SEULE : le motif vient du serveur, jamais rédigé ici. Avec un motif, `cal-alerte-entiere` :
+        la bande repliée de la coque ne le cache ni ne le coupe (il dit pourquoi les boutons ont disparu). */}
     {lectureSeule && (
-      <div className="rounded-xl border border-border bg-card mt-6 border-brass-400/40 p-5" data-testid="pv20-lecture-seule">
+      <div className={`rounded-xl border border-border bg-card mt-6 border-brass-400/40 p-5${raisonLectureSeule ? ' cal-alerte-entiere' : ''}`} data-testid="pv20-lecture-seule">
         <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Lecture seule</p>
         <p className="mt-3 text-sm text-foreground" role="status">
           {raisonLectureSeule || (estCalepinage

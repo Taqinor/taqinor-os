@@ -52,6 +52,9 @@ class Command(BaseCommand):
         'demo_tech': ('Youssef', 'Technicien'),
         'demo_tech2': ('Hamza', 'Ouazzani'),
         'demo_portail': ('Client', 'Portail'),
+        # Comptes de la société complète (``seed_demo_company``).
+        'demo_admin_full': ('Salma', 'Chraibi'),
+        'demo_resp_full': ('Mehdi', 'Lahlou'),
     }
 
     def _identite(self, username):

@@ -4,6 +4,7 @@ import reportingApi from '../api/reportingApi'
 import crmApi from '../api/crmApi'
 import { useCanListAssignableUsers, useEstTechnicien } from '../hooks/useHasPermission'
 import MonthGrid from '../components/MonthGrid'
+import { apiErrorMessage } from '../lib/apiError'
 import { useConfirmDialog } from '../ui/confirm'
 import {
   Button, Spinner, Input, EmptyState,
@@ -194,8 +195,9 @@ export default function CalendarPage() {
       await reportingApi.rescheduleCalendar(
         { type: ev.type, id: ev.obj_id, date: target })
       load()
-    } catch {
-      setErr('Replanification impossible.')
+    } catch (e) {
+      // Le serveur dit pourquoi (chantier clôturé, déjà posé, annulé…) : sa phrase, telle quelle.
+      setErr(apiErrorMessage(e, 'Replanification impossible.'))
     }
   }
 

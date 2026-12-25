@@ -76,14 +76,17 @@ def _photos_payload(intervention, *, public_token=None, request=None):
     session) et la forme reste ``{libelle, url}`` ; sans jeton, URL du
     téléchargement authentifié + ``id`` (lu par le rendu PDF interne).
     AFAC94 — l'URL publique est absolue (``_public_url`` + ``request``)."""
+    from core.texte_libre import pour_document
+
     from . import field_services
     groups = {'avant': [], 'pendant': [], 'apres': []}
     by_slot = field_services.photos_by_slot(intervention)
     for slot in field_services.active_shotlist(intervention.company):
+        legende = pour_document(slot.libelle)
         for att in by_slot.get(slot.cle, []):
             if public_token:
                 groups.setdefault(slot.phase, []).append({
-                    'libelle': slot.libelle,
+                    'libelle': legende,
                     'url': _public_url(
                         f'/api/django/public/installations/'
                         f'intervention-rapport/{public_token}/'
@@ -92,7 +95,7 @@ def _photos_payload(intervention, *, public_token=None, request=None):
                 continue
             groups.setdefault(slot.phase, []).append({
                 'id': att.id,
-                'libelle': slot.libelle,
+                'libelle': legende,
                 'url': f'/api/django/records/attachments/{att.id}/download/',
             })
     return groups
@@ -165,47 +168,68 @@ def _photos_payload_embarquees(intervention):
 
 def _details_serie(caracteristiques):
     """Revue chantier 26/10/2026 — « Modèle X · 710 Wc · Fabricant Y » depuis
-    les caractéristiques relevées (vide quand rien n'est renseigné)."""
+    les caractéristiques relevées (vide quand rien n'est renseigné). Saisies à
+    la main : imprimées sans montant écrit."""
+    from core.texte_libre import pour_document
     c = caracteristiques if isinstance(caracteristiques, dict) else {}
+    modele, puissance, fabricant = (
+        pour_document(c.get(cle)) for cle in ('modele', 'puissance_wc', 'fabricant'))
     parts = []
-    if c.get('modele'):
-        parts.append(f"Modèle {c['modele']}")
-    if c.get('puissance_wc') not in (None, ''):
-        parts.append(f"{c['puissance_wc']} Wc")
-    if c.get('fabricant'):
-        parts.append(str(c['fabricant']))
-    return ' · '.join(str(p) for p in parts)
+    if modele:
+        parts.append(f"Modèle {modele}")
+    if puissance not in (None, ''):
+        parts.append(f"{puissance} Wc")
+    if fabricant:
+        parts.append(str(fabricant))
+    return ' · '.join(parts)
+
+
+def _designation_imprimee(ligne, du_devis=False):
+    """Garde de fusion B1 — la désignation SAISIE À LA MAIN s'imprime sans
+    montant écrit (« Location nacelle 900 DH » → « Location nacelle »), quel
+    que soit le profil. Celle d'un PRODUIT du catalogue sort mot pour mot
+    (« Coffret DH 63 » est un calibre) : ligne du devis liée à un produit
+    (``du_devis``), ou texte égal au nom du produit lié."""
+    from core.texte_libre import pour_document
+    nom = (ligne.produit.nom or '').strip() if ligne.produit_id else ''
+    texte = (ligne.designation or '').strip() or nom
+    # ``[:255]`` : le nom est recopié coupé à la taille du champ.
+    if ligne.produit_id and (du_devis or texte in (nom, nom[:255].strip())):
+        return texte or '—'
+    return pour_document(texte) or '—'
 
 
 def _serials_payload(intervention):
+    # ``numero_serie`` est un IDENTIFIANT, imprimé tel quel : le filtre
+    # effacerait un vrai numéro (« DH900123 »). Un relevé lié à un produit porte
+    # le libellé du devis (l'écran le recopie), pas un texte tapé.
     return [
         {
-            'designation': (s.designation
-                            or (s.produit.nom if s.produit_id else '—')),
+            'designation': _designation_imprimee(s, du_devis=True),
             'numero_serie': s.numero_serie or '—',
             'details': _details_serie(s.caracteristiques),
         }
-        for s in intervention.serials.all()
+        for s in intervention.serials.select_related('produit')
     ]
 
 
 def _consommation_payload(intervention):
     """Matériel réellement consommé — désignation + quantités + justification.
-    JAMAIS de prix d'achat ni de marge."""
+    JAMAIS de prix d'achat ni de marge, ni de montant écrit à la main."""
     from core.texte_libre import pour_document
     cons = getattr(intervention, 'consommation', None)
     if cons is None:
         return []
     return [
         {
-            'designation': li.designation,
+            'designation': _designation_imprimee(li, du_devis=not li.hors_nomenclature),
             'quantite_prevue': li.quantite_prevue,
             'quantite_utilisee': li.quantite_utilisee,
             'variance': li.variance,
             'justification': pour_document(li.justification),
             'hors_nomenclature': li.hors_nomenclature,
         }
-        for li in cons.lignes.all()
+        for li in cons.lignes.select_related('produit')
     ]
 
 
@@ -229,6 +253,13 @@ def _reserves_payload(intervention, prenoms=False):
     ]
 
 
+def _signataire_imprime(intervention):
+    """Nom du signataire, tapé à la main : imprimé sans montant écrit (PDF et
+    page publique du client)."""
+    from core.texte_libre import pour_document
+    return pour_document((intervention.signataire_nom or '').strip())
+
+
 def _signature_payload(intervention):
     """ACHT29 (C-ACHT-027) — signature client recueillie sur l'intervention
     (image data-URL validée ADOC78, signataire, date/heure locale), ou None.
@@ -243,18 +274,18 @@ def _signature_payload(intervention):
     signe_le = getattr(intervention, 'signe_le', None)
     return {
         'image': image,
-        'nom': (intervention.signataire_nom or '').strip(),
+        'nom': _signataire_imprime(intervention),
         'date': (timezone.localtime(signe_le).strftime('%d/%m/%Y %H:%M')
                  if signe_le else ''),
     }
 
 
-def _telephone_imprime(inst, numero=None):
+def _telephone_imprime(inst, numero):
     """ACHT1516 — un document imprimé circule : numéro d'un client opposé
-    absent. ``numero`` : celui du client ; sans lui, le contact sur site."""
+    absent. ``numero`` est TOUJOURS donné par l'appelant : aucun repli d'un
+    champ sur un autre (un client sans téléphone n'imprime rien, jamais le
+    numéro du contact sur site — P47-02)."""
     from .journee_terrain import telephone_servi_au_terrain
-    if numero is None:
-        numero = getattr(inst, 'contact_site_telephone', '')
     return telephone_servi_au_terrain(inst, None, numero or '') or ''
 
 
@@ -267,12 +298,12 @@ def _acces_au_site(inst, public):
     if public:
         return {'contact_site_nom': '', 'contact_site_telephone': '',
                 'acces_instructions': '', 'horaires_acces': ''}
-    # P47-01 — un profil sans le droit des montants lit ces textes comme à
-    # l'écran : même point de masque, seule l'expression est remplacée.
-    from core.texte_libre import sans_montant
+    # Document remis au client : ni montant écrit, ni mention interne.
+    from core.texte_libre import pour_document as sans_montant
     return {
         'contact_site_nom': sans_montant(getattr(inst, 'contact_site_nom', '') or ''),
-        'contact_site_telephone': _telephone_imprime(inst),
+        'contact_site_telephone': _telephone_imprime(
+            inst, getattr(inst, 'contact_site_telephone', '')),
         'acces_instructions': sans_montant(getattr(inst, 'acces_instructions', '') or ''),
         'horaires_acces': sans_montant(getattr(inst, 'horaires_acces', '') or ''),
     }

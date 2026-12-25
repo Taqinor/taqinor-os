@@ -293,7 +293,7 @@ def phrase_finie(phrase):
 
 def date_de_pose_dite(faits):
     """S3 — LA date de pose que la carte sert (``date_pose``) : le début RÉEL
-    d'une pose commencée (``debuts_reels_de_pose``), comme
+    d'une pose commencée ou finie (``debuts_reels_de_pose``), comme
     ``entete_chantier.equipe_pose`` (fiche, page du client) ; sans fait réel,
     la date PRÉVUE retenue, jamais dite comme un début. La journée du jour et
     la prochaine se disent dans la phrase de l'état, jamais ici."""
@@ -512,17 +512,19 @@ def _ajouter_pose_passee(faits, chantiers, par, jour):
 DOSSIER_A_RENSEIGNER = 'à renseigner'
 
 
-def verdict_du_dossier(statut, refuse=False):
+def verdict_du_dossier(statut, refuse=False, non_concerne=False):
     """``(en règle ?, détail)`` : LA règle de l'état du dossier réseau, pour la
-    fiche, la carte et ``services.compute_chantier_readiness``. ``statut`` :
-    celui du dossier réglementaire, à défaut la saisie du chantier. « Non
-    concerné » est la valeur PAR DÉFAUT du champ, donc l'absence de donnée :
-    « à renseigner », jamais un vert (l'Aperçu suggère au même moment une
-    déclaration ou un accord ; la loi 82-21 n'exempte aucune installation)."""
+    fiche, la carte, le Matériel, le Planning, la Réception et
+    ``services.compute_chantier_readiness``. ``statut`` : celui du dossier
+    réglementaire, à défaut la saisie du chantier. DEUX états distincts :
+    « Non concerné » dit par quelqu'un (``non_concerne`` :
+    ``dossier_reseau.dit_non_concerne``) n'est jamais un manque ; la même
+    valeur restée PAR DÉFAUT est l'absence de donnée, « à renseigner », jamais
+    un vert."""
     from .services import _STATUTS_CHANTIER_APPROUVES, RAISON_DOSSIER_REFUSE
     Dossier = Installation.DossierStatut
     if statut == Dossier.NON_CONCERNE and not refuse:
-        return False, DOSSIER_A_RENSEIGNER
+        return (True, str(Dossier.NON_CONCERNE.label)) if non_concerne else (False, DOSSIER_A_RENSEIGNER)
     mot = RAISON_DOSSIER_REFUSE if refuse else str(Dossier(statut).label)
     if not refuse and statut in _STATUTS_CHANTIER_APPROUVES:
         return True, mot
@@ -535,6 +537,7 @@ def dossiers_en_lot(chantiers):
     ``services.etat_dossier_8221``, qui lit un chantier à la fois : le dossier
     réglementaire le plus récent du devis, de la même société ; à défaut la
     saisie chantier."""
+    from .dossier_reseau import dit_non_concerne
     from .services import STATUT_DOSSIER_VERS_CHANTIER
     statuts = {}
     avec_devis = [c for c in chantiers if c.devis_id and c.company_id]
@@ -554,7 +557,7 @@ def dossiers_en_lot(chantiers):
             c.dossier_statut if reglementaire is None
             else STATUT_DOSSIER_VERS_CHANTIER.get(
                 reglementaire, Installation.DossierStatut.A_DEPOSER),
-            reglementaire == 'refuse')
+            reglementaire == 'refuse', dit_non_concerne(c))
     return out
 
 
@@ -581,27 +584,45 @@ def _reserves_ouvertes(chantiers):
     return ouvertes
 
 
-def _series_onduleur(chantiers):
-    """``{pk: [n° de série]}`` des onduleurs du PARC (``sav.Equipement``) posés
-    sur ces chantiers, une requête. Mêmes exclusions que
-    ``sav.selectors.equipements_series_du_chantier`` (remplacé, sans série),
-    plus le matériel mis au rebut ; « onduleur » = le rôle du produit, la règle
-    de l'entête de la fiche (``entete_chantier._genre``)."""
+def _series_onduleur(chantiers, user=None):
+    """``{pk: [n° de série]}`` des onduleurs de ces chantiers, deux requêtes :
+    ceux du PARC (``sav.Equipement``, ni remplacé, ni au rebut), puis ceux
+    RELEVÉS sur une intervention non annulée et pas encore au parc, si ``user``
+    lit les séries relevées (``recherche_serie`` : la même union que le filtre
+    ``serie`` de la liste). Un numéro que le parc de CE chantier connaît suit le
+    parc : l'onduleur remplacé ne revient pas par son relevé. « Onduleur » = le
+    rôle du produit (``entete_chantier._genre``) ; relevé sans produit : omis."""
     from .entete_chantier import _genre
+    from .recherche_serie import lit_les_series, series_relevees
     societe = {c.pk: c.company_id for c in chantiers}
     if not societe:
         return {}
     Equipement = django_apps.get_model('sav', 'Equipement')
-    series = {}
+    series, connus = {}, set()
+    produit = ('produit__categorie', 'produit__fiche_technique')
     for e in (Equipement.objects
               .filter(installation_id__in=societe, company_id__in=set(societe.values()),
-                      produit__isnull=False, mis_au_rebut=False)
-              .exclude(statut=Equipement.Statut.REMPLACE)
+                      produit__isnull=False)
               .exclude(numero_serie__isnull=True).exclude(numero_serie='')
-              .select_related('produit__categorie', 'produit__fiche_technique')
-              .order_by('id')):
-        if e.company_id == societe[e.installation_id] and _genre(e.produit) == 'onduleur':
+              .select_related(*produit).order_by('id')):
+        if e.company_id != societe[e.installation_id]:
+            continue
+        connus.add((e.installation_id, e.numero_serie.strip().upper()))
+        if (e.statut != Equipement.Statut.REMPLACE and not e.mis_au_rebut
+                and _genre(e.produit) == 'onduleur'):
             series.setdefault(e.installation_id, []).append(e.numero_serie)
+    if not lit_les_series(user):
+        return series
+    for r in (series_relevees()
+              .filter(intervention__installation_id__in=societe, produit__isnull=False,
+                      company_id__in=set(societe.values()))
+              .select_related('intervention', *produit).order_by('id')):
+        pk, numero = r.intervention.installation_id, r.numero_serie.strip()
+        if (not numero or r.company_id != societe[pk] or (pk, numero.upper()) in connus
+                or _genre(r.produit) != 'onduleur'):
+            continue
+        connus.add((pk, numero.upper()))
+        series.setdefault(pk, []).append(numero)
     return series
 
 
@@ -733,17 +754,23 @@ def _ajouter_jours_de_pose(faits, chantiers, par, jour):
     """Complète ``faits`` pour la carte d'un chantier en cours : « jour N sur
     M » de la pose du jour et prochaine journée (jours PRÉVUS), début RÉEL de
     la pose (``debuts_reels_de_pose``). En lot par société ; aucune requête
-    sans chantier en cours. ``par`` ne porte que les poses datées : le début
-    réel, qui lit aussi les poses sans date, fait sa propre lecture."""
+    sans chantier en cours ni posé. ``par`` ne porte que les poses datées : le
+    début réel, qui lit aussi les poses sans date, fait sa propre lecture. Pose
+    FINIE : le début réel seul, celui de l'en-tête (``periode_pose``)."""
+    from .periode_pose import pose_finie
     from .selectors_lot import (
         debuts_reels_de_pose, jour_sur_total, jours_de_pose_par_chantier,
     )
     en_cours = [c for c in chantiers if not c.annule
                 and Installation.canonical_statut(c.statut) == Installation.Statut.EN_COURS]
-    for societe in {c.company_id for c in en_cours}:
+    posees = [c for c in chantiers if pose_finie(c)]
+    for societe in {c.company_id for c in en_cours + posees}:
         lignes = [c for c in en_cours if c.company_id == societe]
         jours_pose = jours_de_pose_par_chantier(societe, [c.pk for c in lignes])
-        debuts = debuts_reels_de_pose(societe, [c.pk for c in lignes])
+        finies = [c for c in posees if c.company_id == societe]
+        debuts = debuts_reels_de_pose(societe, [c.pk for c in lignes + finies])
+        for c in finies:
+            faits[c.pk]['debut_pose'] = debuts.get(c.pk)
         for c in lignes:
             poses = sorted(par.get(c.pk, ()), key=lambda p: (p.date_prevue, p.pk))
             du_jour = next((p for p in poses if p.date_prevue == jour), None)
@@ -760,6 +787,9 @@ def pose_commencee(chantier):
     debut_pose}`` ; ``{}`` hors « En cours » ou annulé."""
     from core.dates import aujourd_hui_local
     from .date_de_pose import poses_par_chantier
+    if chantier.annule or (Installation.canonical_statut(chantier.statut)
+                           != Installation.Statut.EN_COURS):
+        return {}
     faits = {chantier.pk: {}}
     _ajouter_jours_de_pose(faits, [chantier], poses_par_chantier([chantier]), aujourd_hui_local())
     return faits[chantier.pk]
@@ -829,7 +859,7 @@ def cartes_de_la_page(chantiers, user=None):
     """``{pk: {equipe_nom, equipe_initiale, materiel_resume, …}}`` pour une page
     de chantiers (instances), en nombre constant de requêtes. ``user`` : qui
     regarde ; sans lui, la tranche due n'est pas nommée (« Solde à
-    encaisser »)."""
+    encaisser ») et les séries relevées ne sont pas dites."""
     from core.dates import aujourd_hui_local
     from .date_de_pose import poses_par_chantier
     from .materiel_chantiers import chantiers_en_manque
@@ -843,7 +873,7 @@ def cartes_de_la_page(chantiers, user=None):
     livraisons = _livraisons_prevues(chantiers)  # une requête groupée
     actifs = [c for c in chantiers if not c.annule]
     reserves = _reserves_ouvertes(actifs) if actifs else {}
-    series = _series_onduleur(chantiers)
+    series = _series_onduleur(chantiers, user)
     muets = _jours_sans_nouvelle(actifs, aujourd_hui)
     faits, etats = _faits_et_etats(
         chantiers, aujourd_hui, materiel, par, livraisons, user, reserves)
@@ -870,7 +900,7 @@ def cartes_de_la_page(chantiers, user=None):
             # À tout statut (réserve retirée jamais comptée) ; 0 = aucune,
             # ``None`` = pas mesuré (chantier annulé).
             'reserves_ouvertes': None if chantier.annule else reserves.get(chantier.pk, 0),
-            # N° de série des onduleurs au parc ; liste vide = aucun saisi.
+            # Onduleurs du parc et relevés sur les interventions ; [] = aucun saisi.
             'series_onduleur': series.get(chantier.pk, [])}
     return cartes
 

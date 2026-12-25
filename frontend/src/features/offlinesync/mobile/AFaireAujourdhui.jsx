@@ -110,7 +110,7 @@ export default function AFaireAujourdhui({ exclure = [] }) {
         ? safe(() => reportingApi.approbationsEnAttente(undefined, SILENCIEUX), (r) => r.data?.items)
         : rien(),
       veut('intervention')
-        ? safe(() => installationsApi.getMaTournee(today, SILENCIEUX), (r) => r.data?.stops)
+        ? safe(() => installationsApi.getMaTournee(today, { ...SILENCIEUX, sansRepli: true }), (r) => r.data?.stops)
         : rien(),
       veut('facture')
         ? safe(() => reportingApi.getNotifications(SILENCIEUX), (r) => r.data?.factures_impayees) // AERR — la clé servie (reporting/search.py)

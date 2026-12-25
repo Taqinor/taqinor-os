@@ -333,15 +333,16 @@ class LienWhatsappTests(TestCase):
         self.assertEqual(reponses[2].status_code, 200, reponses[2].content)
 
     def test_cles_de_droit_servies_par_profil(self):
-        """``peut_valider``, ``peut_annuler``, ``peut_redater`` : faux pour le
-        Technicien, vrais pour le bureau, sur la fiche et sur la liste."""
+        """``peut_valider``, ``peut_annuler``, ``peut_redater`` et (P47-07)
+        ``peut_partager_rapport`` : faux pour le Technicien, vrais pour le
+        bureau, sur la fiche et sur la liste."""
         iv = self._intervention()
         for user, attendu in ((self.technicien, False), (self.directeur, True)):
             fiche = _auth(user).get(f'{INTERVENTIONS}{iv.pk}/').json()
             liste = _auth(user).get(INTERVENTIONS).json()
             lignes = liste['results'] if isinstance(liste, dict) else liste
             ligne = next(x for x in lignes if x['id'] == iv.pk)
-            for cle in ('peut_valider', 'peut_annuler', 'peut_redater'):
+            for cle in ('peut_valider', 'peut_annuler', 'peut_redater', 'peut_partager_rapport'):
                 self.assertIs(fiche[cle], attendu, (user.username, cle))
                 self.assertIs(ligne[cle], attendu, (user.username, cle))
 

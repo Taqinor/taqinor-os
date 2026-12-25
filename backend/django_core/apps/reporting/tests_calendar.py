@@ -185,6 +185,52 @@ class TestCalendar(TestCase):
         self.assertEqual((pose.date_prevue, pose.rdv_reschedule_count),
                          (self._jour(3), 0))
 
+    def test_gel_de_statut_jamais_une_impasse_pour_le_directeur(self):
+        """Le directeur peut tout (03/12/2026) — chantier clôturé, déjà posé,
+        annulé : le Responsable lit le refus de l'équipe ; le Directeur lit le
+        même refus MARQUÉ, puis écrit avec l'en-tête de passe-outre, la trace
+        et le motif. Échouerait sans la correction : 409 pour le Directeur
+        avec ou sans passe-outre."""
+        from core import passe_outre
+        from django.apps import apps as django_apps
+        AuditLog = django_apps.get_model('audit', 'AuditLog')
+        directeur = User.objects.create_user(
+            username='cal_dir', password='x', role_legacy='admin', company=self.company)
+        jeton = f'Bearer {AccessToken.for_user(directeur)}'
+        api_dir, api_outre = APIClient(), APIClient()
+        api_dir.credentials(HTTP_AUTHORIZATION=jeton)
+        api_outre.credentials(HTTP_AUTHORIZATION=jeton,
+                              **{'HTTP_' + passe_outre.ENTETE.upper().replace('-', '_'): passe_outre.VALEUR})
+        cas = (('CH-GA', {'annule': True}, 'chantier_annule'),
+               ('CH-GC', {'statut': Installation.Statut.CLOTURE}, 'chantier_cloture'),
+               ('CH-GP', {'statut': Installation.Statut.INSTALLE}, 'chantier_deja_pose'))
+        for reference, etat, code in cas:
+            inst = self._chantier(reference=reference, date_pose_prevue=self._jour(3), **etat)
+            corps = {'type': 'pose', 'id': inst.pk, 'date': self._jour(6).isoformat(),
+                     'motif_passe_outre': 'Date corrigée après coup'}
+            url = '/api/django/reporting/calendar/reschedule/'
+            # Responsable : refus lisible, rien de marqué, rien d'écrit.
+            resp = self.api.post(url, corps, format='json')
+            self.assertEqual(resp.status_code, 409, resp.data)
+            self.assertEqual(resp.data['code'], code)
+            self.assertTrue(resp.data['detail'])
+            self.assertNotIn(passe_outre.CLE, resp.data)
+            # Directeur sans l'en-tête : même refus, marqué pour lui.
+            resp = api_dir.post(url, corps, format='json')
+            self.assertEqual(resp.status_code, 409, resp.data)
+            self.assertEqual(resp.data[passe_outre.CLE], passe_outre.VALEUR)
+            inst.refresh_from_db()
+            self.assertEqual(inst.date_pose_prevue, self._jour(3))
+            # Directeur avec l'en-tête : la date s'écrit, avec sa trace.
+            resp = api_outre.post(url, corps, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            inst.refresh_from_db()
+            self.assertEqual(inst.date_pose_prevue, self._jour(6))
+            trace = AuditLog.objects.filter(
+                detail__startswith=passe_outre.PREFIXE_JOURNAL, object_id=str(inst.pk)).last()
+            self.assertIsNotNone(trace)
+            self.assertIn('Date corrigée après coup', trace.detail)
+
     def test_glisser_la_pose_sur_une_absence_refuse_et_annule_tout(self):
         """Le 409 de la garde d'absence sort tel quel, et la date du chantier
         écrite juste avant est annulée avec lui. Échouerait sans la
@@ -286,14 +332,15 @@ class TestCalendar(TestCase):
 
     def test_technicien_borne_a_sa_portee(self):
         """ACHT136 (C-ACHT-VER4-031) — l'agenda d'un Technicien a la portée de
-        ses listes : i1 seule, aucune pose de C2 ; l'admin voit tout."""
+        ses listes : i1, et la pose de C2 dont il est le technicien, jamais i2 ;
+        l'admin voit tout."""
         p = self._portee()
 
         def vus(user):
             r = self._api_de(user).get('/api/django/reporting/calendar/')
             self.assertEqual(r.status_code, 200, r.data)
             return {e['id'] for e in r.data['events'] if e['type'] in ('pose', 'intervention')}
-        self.assertEqual(vus(p['t1']), {f"intervention-{p['i1'].pk}"})
+        self.assertEqual(vus(p['t1']), {f"intervention-{p['i1'].pk}", f"pose-{p['c2'].pk}"})
         self.assertEqual(vus(p['admin']), {
             f"intervention-{p['i1'].pk}", f"intervention-{p['i2'].pk}", f"pose-{p['c2'].pk}"})
         autre = User.objects.create_user(

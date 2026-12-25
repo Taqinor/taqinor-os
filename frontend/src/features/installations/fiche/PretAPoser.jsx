@@ -56,28 +56,14 @@ function pointDuClient(c) {
   return { cle: 'confirmation_client', ok, libelle: LE_CLIENT_A_CONFIRME, valeur }
 }
 
-// « Non concerné » est aussi la valeur de départ du régime : quand la fiche suggère une
-// déclaration (`regime_suggere` servi), personne n'a tranché. Rien n'est coché en vert.
-const aTrancher = (p, suggere) => p?.cle === 'dossier_82_21' && p.ok === true
-  && /^non concerné\.?$/i.test(String(p.valeur ?? '').trim())
-  && Boolean(suggere?.code) && suggere.code !== 'non_concerne'
-
-// T7-5 — point matériel acquis SANS nombre : le serveur n'a compté aucun article
-// (`comptes_materiel` : liste vide, faite de prestations ou de lignes libres). Jamais
-// « Matériel complet » : rien à livrer si toute la liste est au catalogue, sinon liste à renseigner.
-const sansArticle = (p) => p?.cle === 'materiel' && p.ok === true && texteValeur(p.valeur) === null
-const direMateriel = (p, bom) => (Array.isArray(bom) && bom.length > 0 && bom.every((l) => l?.produit_id)
-  ? { ...p, libelle: 'Aucun matériel à livrer' } : { ...p, ok: false, libelle: 'Liste du matériel', valeur: 'à renseigner' })
-
-export default function PretAPoser({ pretAPoser = null, bom = null, regimeSuggere = null, confirmation = null, onConfirmer, occupe = false, refus = null }) {
-  const recus = Array.isArray(pretAPoser?.points) ? pretAPoser.points : []
-  const servis = recus.map((p) => (aTrancher(p, regimeSuggere) ? { ...p, ok: false, valeur: 'à renseigner' }
-    : sansArticle(p) ? direMateriel(p, bom) : p))
-  const decoches = recus.filter((p, i) => p?.ok === true && servis[i].ok === false).length
+/* T10-1 — chaque point est LU tel que servi (`pret_a_poser` : libellé, acquis, valeur) :
+   ni le dossier réseau ni le matériel ne sont rejugés ici. */
+export default function PretAPoser({ pretAPoser = null, confirmation = null, onConfirmer, occupe = false, refus = null }) {
+  const servis = Array.isArray(pretAPoser?.points) ? pretAPoser.points : []
   const dejaServi = servis.some((p) => p?.libelle === LE_CLIENT_A_CONFIRME)
   const client = pretAPoser && !dejaServi ? pointDuClient(confirmation) : null
   const points = client ? [...servis, client] : servis
-  const fait = Number.isInteger(pretAPoser?.nombre_ok) ? pretAPoser.nombre_ok - decoches + (client?.ok ? 1 : 0)
+  const fait = Number.isInteger(pretAPoser?.nombre_ok) ? pretAPoser.nombre_ok + (client?.ok ? 1 : 0)
     : points.filter((p) => p?.ok === true).length
   const total = Number.isInteger(pretAPoser?.total) ? pretAPoser.total + (client ? 1 : 0) : points.length
   const peutCocher = Boolean(onConfirmer) && confirmation?.peut_confirmer === true && confirmation.etat !== 'confirmee'

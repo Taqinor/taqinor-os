@@ -38,6 +38,7 @@ from .models import (
 )
 from core import texte_libre
 from . import field_capture, field_services, intervention_activity
+from .selectors_portee import interventions_de_terrain
 
 
 # Plafond de lot : borne défensive contre un terminal qui aurait accumulé des
@@ -111,14 +112,19 @@ def _suffixe(payload):
 # ── Résolution scopée société des cibles ─────────────────────────────────────
 #
 # ACHT27 (C-ACHT-025) — la cible est résolue par le MÊME sélecteur que le
-# viewset (`selectors.scoper_interventions` / `scoper_chantiers`, portée
-# Feature F) : une op sur une intervention ou un chantier invisible pour
-# l'utilisateur revient « inconnu » sans rien écrire.
-def _intervention(company, payload, user=None):
+# viewset (`selectors_portee.interventions_de_terrain`, équipe comprise ;
+# `scoper_chantiers`, portée Feature F) : une op sur une intervention ou un
+# chantier invisible pour l'utilisateur revient « inconnu » sans rien écrire.
+# Consommation et réserve gardent, comme en ligne, la portée du bureau.
+def _portee_du_bureau(qs, user):
+    """``selectors.scoper_interventions``, importé à l'appel (pas de cycle)."""
     from .selectors import scoper_interventions
+    return scoper_interventions(qs, user)
+
+
+def _intervention(company, payload, user=None, portee=interventions_de_terrain):
     iv_id = payload.get('intervention')
-    qs = scoper_interventions(
-        Intervention.objects.filter(company=company), user)
+    qs = portee(Intervention.objects.filter(company=company), user)
     iv = qs.filter(id=iv_id).select_related('installation').first()
     if iv is None:
         raise FieldOpError('Intervention inconnue.')
@@ -306,7 +312,7 @@ def _h_consommation_ligne(company, user, payload):
     """F11 — pose la quantité réellement utilisée d'une ligne de consommation
     (last-write-wins : on remplace, jamais d'incrément). Ne valide PAS la
     réconciliation (la validation reste une action en ligne explicite)."""
-    iv = _intervention(company, payload, user)
+    iv = _intervention(company, payload, user, _portee_du_bureau)
     cons = field_capture.ensure_consommation(iv)
     if not field_capture.consommation_modifiable(cons):  # ACHT30
         raise FieldOpError(field_capture.MESSAGE_CONSOMMATION_VALIDEE)
@@ -320,7 +326,7 @@ def _h_consommation_ligne(company, user, payload):
         raise FieldOpConflit(conflicts.MESSAGE, {
             'ligne': ligne.id,
             'quantite_utilisee': str(ligne.quantite_utilisee),
-            'justification': texte_libre.sans_montant(ligne.justification, user),
+            'justification': texte_libre.sans_montant(ligne.justification, user, ligne, 'justification'),
             'date_modification': ligne.date_modification.isoformat(),
         })
     from decimal import Decimal, InvalidOperation
@@ -335,13 +341,16 @@ def _h_consommation_ligne(company, user, payload):
     sortie = {}
     if 'justification' in payload:
         nouvelle = (payload.get('justification') or '').strip()
-        if texte_libre.servi_masque(ligne.justification, user) and nouvelle != ligne.justification:
-            # Servie masquée à ce profil : jamais écrasée, quelle que soit la
-            # retouche envoyée ; la quantité, elle, est posée. L'op le dit.
-            sortie = {'champs_ignores': ['justification'],
-                      'motif_champs_ignores': texte_libre.REFUS_REECRITURE}
-        else:
+        if texte_libre.ecrire(ligne, 'justification', nouvelle, user):
+            if nouvelle != ligne.justification:
+                from .auteurs_textes import noter_retouche
+                noter_retouche(ligne, 'justification', user)   # il en devient l'auteur
             ligne.justification = nouvelle
+        else:
+            # Elle porte un montant réservé au bureau : jamais écrasée, quoi
+            # que ce profil envoie ; la quantité, elle, est posée. L'op le dit.
+            sortie = {'champs_ignores': [
+                {'champ': 'justification', 'motif': texte_libre.MOTIF_RESERVE}]}
     ligne.save(update_fields=[
         'quantite_utilisee', 'justification', 'date_modification'])
     return dict(sortie, ligne=ligne.id,
@@ -350,13 +359,10 @@ def _h_consommation_ligne(company, user, payload):
 
 def _h_reserve(company, user, payload):
     """F16 — crée une réserve (punch-list). Idempotente par sa clé d'op."""
-    iv = _intervention(company, payload, user)
+    iv = _intervention(company, payload, user, _portee_du_bureau)
     if not field_capture.intervention_modifiable(iv):  # ACHT30
         raise FieldOpError(field_capture.MESSAGE_INTERVENTION_VALIDEE)
     from .models import Reserve
-    if 'description' in payload.get('_champs_ignores', ()):
-        # Texte recopié d'une réserve lue masquée : jamais une réserve VIDE.
-        raise FieldOpError(texte_libre.REFUS_REECRITURE)
     reserve = Reserve.objects.create(
         company=company, intervention=iv,
         description=_texte_borne((payload.get('description') or '').strip(),
@@ -425,7 +431,9 @@ def _h_terminer(company, user, payload):
     le terminal peut la rejouer après avoir téléversé la photo manquante."""
     from .services import TransitionRefusee, changer_statut_intervention
 
-    iv = _intervention(company, payload, user)
+    # Valider est une écriture du bureau : l'équipe n'y ouvre rien de plus.
+    iv = _intervention(company, payload, user, *(
+        [_portee_du_bureau] if payload.get('statut') == Intervention.Statut.VALIDEE else []))
     statut = (payload.get('statut') or Intervention.Statut.TERMINEE)
     if statut not in Intervention.Statut.values:
         raise FieldOpError('Statut inconnu.')
@@ -587,18 +595,12 @@ def _apply_one(company, user, op):
             payload['_client_ts'] = saisie
         if op.get('base_updated_at') and not payload.get('base_updated_at'):
             payload['base_updated_at'] = op.get('base_updated_at')
-    # N° 11 — un texte masqué n'est jamais réécrit sur l'original, hors ligne
-    # non plus : l'élément est accepté, le champ qui porte la mention garde
-    # sa valeur d'origine, et le journal de l'opération le dit.
-    payload, ignores = texte_libre.sans_reecriture(payload, user)
-    if ignores and isinstance(payload, dict):
-        payload['_champs_ignores'] = tuple(ignores)
+    # N° 11 — hors ligne non plus, un champ réservé au bureau n'est jamais
+    # écrasé : chaque geste en décide sur la valeur EN BASE
+    # (``texte_libre.ecrire``), l'élément est accepté, son résultat le dit.
     try:
         with transaction.atomic():
             result = handler(company, user, payload)
-            if ignores and isinstance(result, dict):
-                result = dict(result, motif_champs_ignores=texte_libre.REFUS_REECRITURE, champs_ignores=sorted(
-                    set(ignores) | set(result.get('champs_ignores') or ())))
             FieldOp.objects.create(
                 company=company, client_op_id=op_id, op_type=op_type,
                 target_type=target_type,

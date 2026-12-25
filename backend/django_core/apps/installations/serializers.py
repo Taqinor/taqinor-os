@@ -23,7 +23,8 @@ from core.unicite import UniciteEn409Mixin
 from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
 from .carte_chantier import champ_de_carte
-from .champs_detail import ComplementDetail
+from .champs_detail import ComplementDetail, PeutSupprimerTexteLu, SonDuMemoSerializer
+from .serializers_droits import DroitsDuDetailMixin
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
 from core.texte_libre import SansMontantMixin
@@ -577,12 +578,12 @@ _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
 _CLES_DETAIL_ET_LISTE = ('peut_modifier', 'date_pose')
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
 _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action',
-                          'peut_remplir', 'etat_fiche', *_CLES_COMPLEMENTS_DETAIL)
+                          'peut_remplir', 'peut_lire_confirmation', 'etat_fiche', *_CLES_COMPLEMENTS_DETAIL)
 
 
 class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu404Mixin,  # id inconnu → 404 (ENF11)
                              ChampsStrictsEntiersMixin, SameCompanyFKSerializerMixin, CustomDataObjetMixin,  # ACSV113
-                             serializers.ModelSerializer):
+                             DroitsDuDetailMixin, serializers.ModelSerializer):
     # ASEC32 — technicien responsable d'une autre société = id absent (400).
     # ENF17 — + client, lead (FK cross-app bornées).
     # CI #993 api-fuzz — texte/booléen/décimal/entier stricts (``0`` pour un
@@ -646,9 +647,6 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
     # Rejeu N2 — CE compte peut-il écrire CE chantier ? Règle même du PATCH
     # (``InstallationViewSet.peut_modifier_le_chantier``) ; DÉTAIL seulement.
     peut_modifier = serializers.SerializerMethodField()
-    # ACHT1432 — CE compte peut-il remplir les cases de terrain de CE chantier
-    # (``InstallationViewSet.peut_remplir_le_chantier``) ; DÉTAIL seulement.
-    peut_remplir = serializers.SerializerMethodField()
     # G14 (revue chantier 26/10/2026) — phrases CONSULTATIVES à lire avant de
     # clôturer (solde non facturé / non encaissé, réception définitive, séries
     # manquantes au parc, pack incomplet). Liste de textes, ``null`` en liste
@@ -871,12 +869,6 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
                         None)
         return bool(regle(obj)) if regle is not None else False
 
-    @extend_schema_field(serializers.BooleanField())
-    def get_peut_remplir(self, obj):
-        regle = getattr(self.context.get('view'), 'peut_remplir_le_chantier',
-                        None)
-        return bool(regle(obj)) if regle is not None else False
-
     @extend_schema_field(serializers.DictField())  # {en_retard, jours|null}
     def get_retard(self, obj):
         from core.dates import aujourd_hui_local
@@ -1096,22 +1088,15 @@ class MaterielConsommationSerializer(SansMontantMixin, serializers.ModelSerializ
 
 
 # ── F13/F14 — mémo vocal ──────────────────────────────────────────────────────
-class VoiceMemoSerializer(SansMontantMixin, serializers.ModelSerializer):
-    audio_url = serializers.SerializerMethodField()
+class VoiceMemoSerializer(SonDuMemoSerializer, SansMontantMixin, serializers.ModelSerializer):  # P49-01
     created_by_nom = NomPersonneLu(source='created_by')  # ACHT1503
+    peut_supprimer = PeutSupprimerTexteLu('transcript')  # P48-01
 
     class Meta:
         model = VoiceMemo
-        fields = ['id', 'intervention', 'cible', 'audio', 'audio_url',
-                  'transcript', 'transcrit', 'created_by_nom', 'date_creation']
-        read_only_fields = ['intervention', 'audio', 'transcrit',
-                            'date_creation']
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_audio_url(self, obj):
-        if not obj.audio_id:
-            return None
-        return f'/api/django/records/attachments/{obj.audio_id}/download/'
+        fields = ['id', 'intervention', 'cible', 'audio', 'audio_url', 'audio_reserve', 'transcript',
+                  'transcrit', 'created_by_nom', 'date_creation', 'peut_supprimer']
+        read_only_fields = ['intervention', 'audio', 'transcrit', 'date_creation']
 
 
 # ── F16 — réserve (punch-list) ────────────────────────────────────────────────

@@ -65,8 +65,8 @@ class PrestationContratSerializer(SansMontantMixin, serializers.ModelSerializer)
 
 
 class _PrixVidesIgnores:
-    """D-ACAL-165 — placé APRÈS ``SansMontantMixin``, dont le refus
-    d'écriture reste le premier passage."""
+    """D-ACAL-165 — placé APRÈS ``SansMontantMixin``, qui écarte d'abord
+    les champs réservés."""
 
     def _prix_caches(self):
         user = getattr(self.context.get('request'), 'user', None)

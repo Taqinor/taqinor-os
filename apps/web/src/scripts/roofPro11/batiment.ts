@@ -113,7 +113,7 @@ function estMesure(v: unknown): v is number {
 }
 
 const fmt1 = (n: number): string =>
-  n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 
 /**
  * E110-9 — la valeur d'un CHAMP en mètres : TOUTES ses décimales, virgule française. Ces champs
@@ -168,6 +168,10 @@ export function hauteurExtrusion(batiment?: Batiment | null): HauteurExtrusion {
     nonMesure,
   };
 }
+
+/** W1 — une provenance seule ne voyage pas (le contrat CALX84 la veut absente sans hauteur) : l'écran le dit. */
+export const provenanceSansHauteur = (b?: Batiment | null): string | null =>
+  b?.source?.trim() && !estMesure(b.hauteurM) ? 'Saisissez la hauteur pour garder sa provenance.' : null;
 
 /**
  * CALX100 — la mention d'ÉCRAN du couple étages × hauteur d'étage, ou `null` si l'un des

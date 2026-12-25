@@ -490,6 +490,8 @@ export interface ZonesDeps {
   setStatus?: (msg: string) => void;
   /** ACAL410 — appelé à chaque rendu de la liste des pans (les puces « Forme du toit » s'y recalent). */
   apresRendu?: () => void;
+  /** BATIMENT-AFFICHE — relire le panneau Bâtiment après un rattachement du pan. */
+  relireBatiment?: () => void;
   /** ACAL554 — active un pan (« Voir » : charge et re-pave) ; absent, le report de réglages est indisponible. */
   selectArea?: (id: string) => void;
   /** ACAL728 — accès solaire moyen (0..1) du calcul VIVANT du pan actif ; absent, l'enregistré sert. */
@@ -1367,6 +1369,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const trimmed = buildingId.trim();
     a.buildingId = trimmed ? trimmed : undefined;
     renderAreasPanel();
+    deps.relireBatiment?.(); // BATIMENT-AFFICHE — sinon le panneau garde l'ancien bâtiment
   }
 
   return {
