@@ -104,3 +104,51 @@ corrigé (`3106a3ce61`), le document n'est lu que si le défilement allait parti
 **Contrôles sur la tête** : page + calepinage + API, 146 fichiers / 4 793 tests verts ; lint propre sur
 calepinage, pages ventes, API et e2e ; gardes de forme, de placement, d'erreurs d'écran et de contrats
 d'API vertes. Non relancés : suite frontend entière, `apps/web`, parcours e2e autres que ceux cités, CI.
+
+## Suite du 25/12 (par-dessus `origin/lot69/integration-85`, f78e8e23f9)
+
+**`origin/main` (235d6c3b2a) n'est PAS fusionné** : la fusion heurte l'assemblage lui-même, hors de mon
+terrain (`services/empreinte_livrable.py` : le rendu n° 7 n'a pas la même empreinte des deux côtés, plus le
+n° 8 ; `docs/CODEMAP.md`). Choisir une empreinte demande de refiger le rendu : à trancher par l'assembleur.
+Conséquence : `python scripts/ci_guards.py backend-lint-fast` sort 4 gardes en échec sur f78e8e23f9 seul
+(arrondis monétaires, registre des passe-outre et son test — base de comparaison en retard sur `main` ;
+`lint-imports` absent de ce poste). Aucune ne vient de cette branche.
+
+**Les huit commits écartés** :
+- cartes de l'étape Électrique (`24d9a645c0`) et nombre d'onduleurs : déjà couverts par le code retenu
+  (tests existants de `DecisionsElectriques` et `EtapeElectrique.carteOnduleur`) — rien refait ;
+- dérogation « Passer outre » restée sans réponse : refaite (`ecf8ed88b1`) ;
+- affectation manuelle des chaînes : refaite (`2b7dff63b9`). À RELIRE : le travail retenu avait choisi de
+  ne jamais relire une affectation ; une affectation manuelle non vide est maintenant relue (centres ajoutés
+  par le serveur ignorés) ; liste vidée et « Raccorder automatiquement » restent sans relecture ;
+- écriture électrique retrouvée mais non relue (`8a2b80e056`) : couverte par construction, sans test dédié ;
+- variante, renvoi après panne, mise à jour du devis : refaits (`3c0e61cfd5`) ; reste : le message flottant
+  global de délai n'est pas supprimé sur ces deux écritures ;
+- ACAL1641 : déjà corrigé par la base autrement (`93f774e679`) — rien refait.
+
+**(1) Téléphone en paysage** (`dce44dc848`, CSS seul, sous requête paysage, hauteur ≤ 520, largeur ≤ 1023).
+MESURÉ par Playwright, plus haut rectangle libre du plan en % de la hauteur : 844×390, de 3-42 % (Guidé),
+9-17 % (Expert) à 55-69 % sur chaque vue à plan ; 812×375 : 54-69 % ; 932×430 : 63-73 %. Portrait 390×844 :
+0 capture différente sur 19 ; 1440×900 : 3 sur 19 (chargement, même disposition). RESTE : 667×375 sous
+l'objectif (Panneaux Guidé 30 %, brouillon proposé 2 %, Électrique 43 %), dernier bouton en partie sous la
+poignée, boussole cachée par le lecteur de soleil en brouillon. Les mesures 812 / 932 et la non-régression
+précèdent une dernière retouche. Non vu : vrai téléphone, imagerie réelle.
+
+**(2) Test instable « lecture seule → aucun brouillon »** (`ebdb0b52eb`) : la course est dans le TEST. Un
+cas précédent qui envoie un brouillon laissait sa marque de poste dans le stockage local et le cas lecture
+seule la comptait. Reproduit en ramenant le sondage à 50 ms ; le harnais efface désormais les clés de
+brouillon entre deux cas. 30/30 au repos, 30/30 sous charge (sous-ensemble de cas, pas le fichier entier).
+Aucun chemin du produit ne démarre le brouillon en lecture seule (lecture du code).
+
+**(3) Tâches ACAL ouvertes du terrain** : 57 lues, 2 retenues, aucune à construire — ACAL2146 et ACAL2177
+sont codées et testées, il reste à les voir à l'écran (verdicts B au registre). 15 recettes en direct non
+jugées. Vu au passage, non corrigé : « version 2 » écrit en dur (`ToitureDesign.jsx`, `devis_retenu.py`).
+
+**Huit tests rouges trouvés sur la base d'assemblage**, aucun défaut du produit : deux fichiers de
+référence de la page en retard d'un attribut (`7dc8e02f54`, cause 7215e9b2fb) ; six cas du balayage en
+lecture seule, deux boutons de navigation venus de deux branches fusionnées (`930854586f`). À ARBITRER : ce
+dernier admet « Régler : … » et « Versions de la pose » comme gestes de lecture sur un dossier archivé.
+
+**Contrôles sur la tête** : page + calepinage + API, 146 fichiers / 5 116 tests verts ; lint, gardes de
+forme, de placement, d'erreurs d'écran et de contrats d'API. Non relancés : suite entière, `apps/web`,
+Django, e2e, CI.
