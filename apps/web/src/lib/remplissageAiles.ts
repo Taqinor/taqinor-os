@@ -1,10 +1,19 @@
-// Lot 69 — pose par ailes d'un contour en L / en T : une grille par aile convexe au lieu d'une
-// grille unique pour toute la forme. PUR (mètres locaux). Les règles de pose restent celles du
-// moteur appelant : chaque cellule est jugée par SON test, sur le contour ENTIER.
-import { findReflexVertexIndex, splitIntoConvexWings } from '../scripts/roofPro11/ailes';
-import { makeCellTests } from './estimatorBrainGeom';
-import { projectRingENU } from './roofGrid';
-import { pointInPolygon, type LngLat } from './roof';
+// Lot 69 — pose par ailes d'un contour en L / en T : deux grilles au lieu d'une seule pour toute la
+// forme (l'autre découpe, en ailes convexes, est dans `remplissageAilesConvexes.ts`). PUR (mètres locaux). Les règles de pose restent celles du moteur appelant : chaque panneau
+// est jugé par SON test, sur le contour ENTIER.
+//
+// Le toit est COUPÉ d'un trait droit, le long des rangées ou en travers ; chaque côté reçoit sa propre
+// grille (portrait ou paysage), et l'écart réglementaire sépare les deux. Une marge plus petite ne fait
+// jamais perdre de panneaux À CETTE COUPE, par construction : les rangées essayées sont fixes par rapport au TOIT
+// (jamais par rapport aux marges), les colonnes sont comptées sur les bandes libres exactes
+// (`bandesLibres.ts`), et toutes les coupes sont comparées. Réduire une marge n'enlève donc aucune pose.
+import { findReflexVertexIndex } from '../scripts/roofPro11/ailes';
+import { remplirAilesConvexes } from './remplissageAilesConvexes';
+import { bandesDansLeToit, horsObstacles, obstacleEnBandes, type Bande, type ToitEnBandes } from './bandesLibres';
+import { PAS_DEPART_M } from './departRangees';
+import { makeCellTests, makeClearanceAt } from './estimatorBrainGeom';
+import { projectRingENU, ringUVBounds, uvToENU } from './roofGrid';
+import { type LngLat } from './roof';
 import { extremityTotalM, type PerimeterSetbacks } from './roofPro2';
 
 type Pt = [number, number];
@@ -28,177 +37,217 @@ export interface EntreeAiles<O extends string> {
   azimutDeg: number;
   poses: PoseAile<O>[];
   jeuColonneM: number;
-  /** Recul du départ du balayage : bouts de rangée, puis bas/haut. */
+  /** Marge aux bords EXTRÊMES du toit : bouts de rangée (les deux), puis bas et haut. */
   lateralM: number;
   extremiteM: number;
-  /** Débord autorisé au bout des rangées (0 sinon). */
+  /** Marge à TOUTE rive, coin rentrant compris. Absente : la plus petite des deux marges ci-dessus. */
+  acrotereM?: number;
   debordM?: number;
-  /** La règle du moteur (rive, obstacles) : les 4 coins puis le centre. */
+  tolM?: number;
+  obstructions?: Pt[][];
+  degagementDe?: (i: number) => number;
+  /** La règle du moteur (rive, obstacles) : les 4 coins puis le centre. Elle a le dernier mot. */
   cellulePosable: (coins: Pt[], centre: Pt) => boolean;
 }
 
-interface Rect {
-  u0: number;
-  u1: number;
-  v0: number;
-  v1: number;
-  jeuV: number;
-}
-
 const EPS = 1e-6;
-const MAX_CELLULES = 4000;
-const CRANS_MARGE_M = [0.5, 1, 1.5];
+/** Arrondi des calculs de colonnes : bien plus fin que le micron laissé à la règle exacte. */
+const ARRONDI = 1e-9;
+/** Coins rentrants dont l'altitude sert de repère aux rangées (borne du calcul sur un contour très découpé). */
+const MAX_REPERES = 4;
 
-/** Borne DURE du temps de calcul (lot 69) : au-delà de ce nombre de panneaux en pose unique, les ailes ne sont pas
- *  tentées (le balayage des départs coûte trop cher devant le moteur, et l'écran se fige). */
+/** Borne DURE du temps de calcul (lot 69), le balayage des départs coûtant cher devant le moteur : au-delà de ce nombre
+ *  de panneaux en pose unique, aucune aile n'est tentée ; la coupe en deux grilles ne l'est pas non plus sur un toit dont
+ *  la SURFACE en logerait davantage. */
 export const BUDGET_PANNEAUX = 300;
 
-/** Une aile déjà posée : ses panneaux et leur enveloppe. */
-interface AilePosee {
-  rects: Rect[];
-  env: Rect;
+/** Une rangée : son bord bas et les positions possibles du bord gauche d'un panneau. */
+interface Rangee {
+  v0: number;
+  bandes: Bande[];
 }
 
-function enveloppe(rects: Rect[]): Rect {
-  const e = { ...rects[0] };
-  for (const r of rects) {
-    e.u0 = Math.min(e.u0, r.u0);
-    e.u1 = Math.max(e.u1, r.u1);
-    e.v0 = Math.min(e.v0, r.v0);
-    e.v1 = Math.max(e.v1, r.v1);
-    e.jeuV = Math.max(e.jeuV, r.jeuV);
-  }
-  return e;
+/** Un côté de la coupe : une grille (pose, rangées, colonne de référence) limitée à [de, a] le long des rangées. */
+interface Cote<O extends string> {
+  pose: PoseAile<O>;
+  rangees: Rangee[];
+  phase: number;
+  de: number;
+  a: number;
 }
 
-/** Les départs d'un balayage : une valeur par phase distincte (au mm), ramenée au plus bas permis. */
-function departs(ancres: number[], pas: number, bas: number): number[] {
+/** Pour chaque nombre de panneaux `n`, le côté qui le loge en laissant le plus de place à l'autre.
+ *  `bord` est compté depuis le côté lui-même : plus petit = moins de place prise. */
+type Frontiere<O extends string> = { bord: number; cote: Cote<O> }[];
+
+function noter<O extends string>(f: Frontiere<O>, n: number, bord: number, cote: () => Cote<O>): void {
+  if (n > 0 && (!f[n] || bord < f[n].bord - EPS)) f[n] = { bord, cote: cote() };
+}
+
+/** Les départs de rangée essayés : tous les 5 cm depuis chaque repère du TOIT, vers le haut (bord bas du panneau) et
+ *  vers le bas (bord haut). Une marge multiple de 5 cm est ainsi serrée au plus juste contre chaque rive. */
+function departsFixes(reperes: number[], profondeur: number, pas: number): number[] {
   const vus = new Map<number, number>();
-  for (const a of ancres) {
-    const d = a - Math.floor((a - bas) / pas + EPS) * pas;
-    const cle = Math.round(d * 1000);
-    if (!vus.has(cle)) vus.set(cle, d);
+  for (let k = 0; k * PAS_DEPART_M < pas; k++) {
+    for (const r of reperes) {
+      for (const v of [r + k * PAS_DEPART_M, r - k * PAS_DEPART_M - profondeur]) {
+        const d = v - reperes[0] - Math.floor((v - reperes[0]) / pas + EPS) * pas;
+        const cle = Math.round(d * 1000);
+        if (!vus.has(cle)) vus.set(cle, reperes[0] + d);
+      }
+    }
   }
   return [...vus.values()];
 }
 
-/** La meilleure pose par ailes (au plus 3 ailes), ou `[]` si le contour est convexe. */
-export function remplirParAiles<O extends string>(e: EntreeAiles<O>): PanneauAile<O>[] {
+/** Les colonnes de référence qui comptent, une par position dans l'entraxe `pas`. */
+function phases(bords: number[], pas: number): number[] {
+  const vus = new Map<number, number>();
+  for (const b of bords) {
+    const cle = Math.round((b - Math.floor(b / pas + ARRONDI) * pas) / ARRONDI);
+    if (!vus.has(cle)) vus.set(cle, b);
+  }
+  return [...vus.values()];
+}
+
+/** Rangs des colonnes de la grille passant par `phase` qui tombent dans la bande. */
+const rangs = ([a, b]: Bande, phase: number, pas: number): [number, number] => [Math.ceil((a - phase) / pas - ARRONDI), Math.floor((b - phase) / pas + ARRONDI)];
+
+/** Coupe le long des rangées : ce que logent les k premières, et les k dernières, avec une seule grille. */
+function couperEnTravers<O extends string>(pose: PoseAile<O>, rangees: Rangee[], pas: number, bas: Frontiere<O>, haut: Frontiere<O>): void {
+  const partout = { de: -Infinity, a: Infinity };
+  for (const phase of phases(rangees.flatMap((r) => r.bandes.map((b) => b[0])), pas)) {
+    const comptes = rangees.map((r) => r.bandes.reduce((n, b) => { const [i, j] = rangs(b, phase, pas); return n + Math.max(0, j - i + 1); }, 0));
+    let n = 0;
+    comptes.forEach((c, i) => {
+      n += c;
+      if (c) noter(bas, n, rangees[i].v0 + pose.profondeurM, () => ({ pose, rangees: rangees.slice(0, i + 1), phase, ...partout }));
+    });
+    n = 0;
+    for (let i = comptes.length - 1; i >= 0; i--) {
+      n += comptes[i];
+      if (comptes[i]) noter(haut, n, -rangees[i].v0, () => ({ pose, rangees: rangees.slice(i), phase, ...partout }));
+    }
+  }
+}
+
+/** Coupe en travers des rangées : ce que logent les colonnes de gauche (`sens` 1) ou de droite (-1), cumulées depuis la rive. */
+function couperEnLong<O extends string>(pose: PoseAile<O>, rangees: Rangee[], pas: number, sens: 1 | -1, f: Frontiere<O>): void {
+  const bandes = rangees.flatMap((r) => r.bandes);
+  for (const phase of phases(bandes.map((b) => b[sens > 0 ? 0 : 1]), pas)) {
+    const parColonne = new Map<number, number>();
+    for (const b of bandes) {
+      const [i, j] = rangs(b, phase, pas);
+      for (let k = i; k <= j; k++) parColonne.set(k, (parColonne.get(k) ?? 0) + 1);
+    }
+    let n = 0;
+    for (const k of [...parColonne.keys()].sort((x, y) => sens * (x - y))) {
+      n += parColonne.get(k)!;
+      const u0 = phase + k * pas;
+      noter(f, n, sens > 0 ? u0 + pose.largeurM : -u0, () => ({ pose, rangees, phase, ...(sens > 0 ? { de: -Infinity, a: u0 + EPS } : { de: u0 - EPS, a: Infinity }) }));
+    }
+  }
+}
+
+/** La paire de côtés qui loge le plus en laissant `jeu` entre eux (un côté peut rester seul). */
+function assembler<O extends string>(p: Frontiere<O>, q: Frontiere<O>, jeu: number, mieux: { n: number; cotes: Cote<O>[] }): void {
+  for (let i = p.length - 1; i >= 0; i--) {
+    if (i && !p[i]) continue;
+    for (let j = q.length - 1; i + j > mieux.n && j >= 0; j--) {
+      if (j && !q[j]) continue;
+      if (i && j && p[i].bord + jeu > -q[j].bord + EPS) continue;
+      mieux.n = i + j;
+      mieux.cotes = [...(i ? [p[i].cote] : []), ...(j ? [q[j].cote] : [])];
+      break;
+    }
+  }
+}
+
+/** Le toit dans le repère des rangées, avec ses bornes ; un micron en deçà de la règle exacte, qui a le dernier mot. */
+function enRepere<O extends string>(e: EntreeAiles<O>) {
   const az = (e.azimutDeg * Math.PI) / 180;
   const s: Pt = [Math.sin(az), Math.cos(az)];
   const u: Pt = [-s[1], s[0]];
-  const enu = (x: number, y: number): Pt => [u[0] * x + s[0] * y, u[1] * x + s[1] * y];
-  const uDe = (p: Pt) => p[0] * u[0] + p[1] * u[1];
-  const vDe = (p: Pt) => p[0] * s[0] + p[1] * s[1];
-  const borne = (a: number[]) => [Math.min(...a), Math.max(...a)] as const;
-  const [uMin, uMax] = borne(e.anneau.map(uDe));
-  const [vMin, vMax] = borne(e.anneau.map(vDe));
-  const juges = new Map<string, boolean>(); // le verdict d'une cellule ne dépend que de sa place et de sa pose
-  const posable = (u0: number, v0: number, pose: PoseAile<O>, centre: Pt) => {
-    const cle = `${pose.orient} ${Math.round(u0 * 1000)} ${Math.round(v0 * 1000)}`;
-    let ok = juges.get(cle);
-    if (ok === undefined) {
-      const u1 = u0 + pose.largeurM;
-      const v1 = v0 + pose.profondeurM;
-      ok = e.cellulePosable([enu(u0, v0), enu(u1, v0), enu(u1, v1), enu(u0, v1)], centre);
-      juges.set(cle, ok);
-    }
-    return ok;
+  const enUV = ([x, y]: Pt): Pt => [x * u[0] + y * u[1], x * s[0] + y * s[1]];
+  const b = ringUVBounds(e.anneau, u, s);
+  const jeu = (e.debordM ?? 0) + (e.tolM ?? 1e-3) - EPS;
+  const ring = e.anneau.map(enUV);
+  const toit: ToitEnBandes = {
+    ring,
+    obstacles: (e.obstructions ?? []).map((o) => obstacleEnBandes(o.map(enUV))),
+    degagementDe: (i) => (e.degagementDe?.(i) ?? 0) + EPS,
+    margeM: (e.acrotereM ?? Math.min(e.lateralM, e.extremiteM)) - jeu,
+    gauche: b.uMin + e.lateralM - jeu,
+    droite: b.uMax - e.lateralM + jeu,
   };
-
-  const passe = (lateralM: number, extremiteM: number) => {
-    const uBas = uMin + lateralM;
-    const uHaut = uMax - lateralM + (e.debordM ?? 0);
-    const vBas = vMin + extremiteM;
-    const vHaut = vMax - extremiteM;
-
-    const poserAile = (aile: Pt[], pose: PoseAile<O>, deja: AilePosee[]) => {
-      const [a0, a1] = borne(aile.map(uDe));
-      const [b0, b1] = borne(aile.map(vDe));
-      const pasU = pose.largeurM + e.jeuColonneM;
-      const pasV = pose.pasRangeeM;
-      const jeuV = pasV - pose.profondeurM;
-      const basU = Math.max(uBas, a0 - pose.largeurM / 2);
-      const basV = Math.max(vBas, b0 - pose.profondeurM / 2);
-      // Ancres : les deux bords de l'aile, puis contre les panneaux des ailes déjà posées.
-      const us = departs(
-        [Math.max(uBas, a0 + lateralM), a1 - lateralM - pose.largeurM,
-          ...deja.flatMap(({ env: r }) => [r.u1 + e.jeuColonneM, r.u0 - e.jeuColonneM - pose.largeurM])],
-        pasU, basU,
-      );
-      const vs = departs(
-        [Math.max(vBas, b0 + extremiteM), b1 - extremiteM - pose.profondeurM,
-          ...deja.flatMap(({ env: r }) => [r.v1 + Math.max(jeuV, r.jeuV), r.v0 - Math.max(jeuV, r.jeuV) - pose.profondeurM])],
-        pasV, basV,
-      );
-      let mieux: { rects: Rect[]; panneaux: PanneauAile<O>[] } = { rects: [], panneaux: [] };
-      if (((a1 - basU) / pasU + 1) * ((b1 - basV) / pasV + 1) > MAX_CELLULES) return mieux;
-      for (const v of vs) {
-        for (const du of us) {
-          const rects: Rect[] = [];
-          const panneaux: PanneauAile<O>[] = [];
-          for (let v0 = v; v0 <= b1 && v0 + pose.profondeurM <= vHaut + 1e-3; v0 += pasV) {
-            const v1 = v0 + pose.profondeurM;
-            for (let u0 = du; u0 <= a1; u0 += pasU) {
-              const u1 = u0 + pose.largeurM;
-              if (u1 > uHaut + 1e-3) break;
-              const centre = enu(u0 + pose.largeurM / 2, v0 + pose.profondeurM / 2);
-              if (!pointInPolygon(centre, aile)) continue;
-              const h = e.jeuColonneM - EPS;
-              const touche = (r: Rect) => {
-                const g = Math.max(jeuV, r.jeuV) - EPS;
-                return u0 < r.u1 + h && r.u0 < u1 + h && v0 < r.v1 + g && r.v0 < v1 + g;
-              };
-              if (deja.some((a) => touche(a.env) && a.rects.some(touche))) continue;
-              if (!posable(u0, v0, pose, centre)) continue;
-              rects.push({ u0, u1, v0, v1, jeuV });
-              panneaux.push({ cx: centre[0], cy: centre[1], orient: pose.orient });
-            }
-          }
-          if (panneaux.length > mieux.panneaux.length) mieux = { rects, panneaux };
-        }
-      }
-      return mieux;
-    };
-
-    let meilleur: PanneauAile<O>[] = [];
-    // Les deux découpes possibles d'un coin rentrant : le contour lu dans un sens, puis dans l'autre.
-    for (const sens of [e.anneau, [...e.anneau].reverse()]) {
-      const ailes = splitIntoConvexWings(sens);
-      if (ailes.length < 2 || ailes.length > 3) continue;
-      for (const ordre of permutations(ailes)) {
-        const deja: AilePosee[] = [];
-        const panneaux: PanneauAile<O>[] = [];
-        for (const aile of ordre) {
-          let mieux = poserAile(aile, e.poses[0], deja);
-          for (const pose of e.poses.slice(1)) {
-            const essai = poserAile(aile, pose, deja);
-            if (essai.panneaux.length > mieux.panneaux.length) mieux = essai;
-          }
-          if (mieux.rects.length) deja.push({ rects: mieux.rects, env: enveloppe(mieux.rects) });
-          panneaux.push(...mieux.panneaux);
-        }
-        if (panneaux.length > meilleur.length) meilleur = panneaux;
-      }
-    }
-    return meilleur;
-  };
-
-  // Une pose tenable avec une marge plus grande le reste avec une plus petite : on essaie aussi les marges
-  // supérieures (crans de 0,5 m), pour qu'en réduire une ne fasse pas perdre de panneaux (O106-3). Les verdicts de cellule
-  // sont mémorisés ci-dessus, seuls les nouveaux départs coûtent.
-  const auDessus = (m: number) => CRANS_MARGE_M.filter((x) => x > m + EPS);
-  let choix = passe(e.lateralM, e.extremiteM);
-  for (const [l, x] of [...auDessus(e.lateralM).map((l) => [l, e.extremiteM]), ...auDessus(e.extremiteM).map((x) => [e.lateralM, x])]) {
-    const essai = passe(l, x);
-    if (essai.length > choix.length) choix = essai;
-  }
-  return choix;
+  // Un coin rentrant ou une fente passe ENTRE les coins d'un panneau : chaque arête compte aussi comme un obstacle.
+  // Un débord autorisé fait dépasser le panneau du contour : ce contrôle ne s'applique qu'à un toit sans débord.
+  const rives: ToitEnBandes = { ...toit, obstacles: (e.debordM ?? 0) > 0 ? [] : ring.map((a, i) => obstacleEnBandes([a, ring[(i + 1) % ring.length]])), degagementDe: () => Math.max(0, toit.margeM) };
+  const [vDebut, vFin] = [b.vMin + e.extremiteM - jeu, b.vMax - e.extremiteM + jeu];
+  const rentrants = ring.filter((_, i) => estRentrant(ring, i)).map((p) => p[1]).slice(0, MAX_REPERES);
+  return { toENU: uvToENU(u, s), toit, rives, vDebut, vFin, reperes: [b.vMin, b.vMax, ...rentrants] };
 }
 
-function permutations<T>(a: T[]): T[][] {
-  if (a.length < 2) return [a];
-  return a.flatMap((x, i) => permutations([...a.slice(0, i), ...a.slice(i + 1)]).map((r) => [x, ...r]));
+function estRentrant(ring: Pt[], i: number): boolean {
+  const virage = (k: number) => {
+    const [a, b, c] = [ring[(k + ring.length - 1) % ring.length], ring[k], ring[(k + 1) % ring.length]];
+    return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+  };
+  return virage(i) * aireSignee(ring) < 0;
+}
+
+function aireSignee(ring: Pt[]): number {
+  return ring.reduce((t, a, k) => { const b = ring[(k + 1) % ring.length]; return t + (a[0] * b[1] - b[0] * a[1]) / 2; }, 0);
+}
+
+/** Les positions libres de la rangée posée en `v0`. */
+function rangeeEn<O extends string>(r: ReturnType<typeof enRepere>, pose: PoseAile<O>, v0: number): Rangee {
+  const { largeurM: w, profondeurM: d } = pose;
+  const dedans = bandesDansLeToit(r.toit, v0, v0 + d, w);
+  // Marge nulle : le contour peut toucher le panneau, pas y entrer de plus d'un millimètre.
+  const m = r.toit.margeM > 0 ? 0 : 1e-3;
+  const auxRives = dedans.length ? horsObstacles(r.rives, dedans.map(([a, b]): Bande => [a + m, b + m]), v0 + m, v0 + d - m, w - 2 * m).map(([a, b]): Bande => [a - m, b - m]) : [];
+  return { v0, bandes: auxRives.length ? horsObstacles(r.toit, auxRives, v0, v0 + d, w) : [] };
+}
+
+/** La meilleure pose en deux grilles, ou `[]` si le contour est convexe. */
+export function remplirParAiles<O extends string>(e: EntreeAiles<O>): PanneauAile<O>[] {
+  if (findReflexVertexIndex(e.anneau) < 0) return [];
+  const r = enRepere(e);
+  const enTravers = e.poses.map((): [Frontiere<O>, Frontiere<O>] => [[], []]);
+  const [gauche, droite]: [Frontiere<O>, Frontiere<O>] = [[], []];
+  e.poses.forEach((pose, i) => {
+    const pas = pose.largeurM + e.jeuColonneM;
+    for (const depart of departsFixes(r.reperes, pose.profondeurM, pose.pasRangeeM)) {
+      const rangees: Rangee[] = [];
+      for (let v0 = depart + Math.ceil((r.vDebut - depart) / pose.pasRangeeM) * pose.pasRangeeM; v0 + pose.profondeurM <= r.vFin; v0 += pose.pasRangeeM) rangees.push(rangeeEn(r, pose, v0));
+      couperEnTravers(pose, rangees, pas, ...enTravers[i]);
+      couperEnLong(pose, rangees, pas, 1, gauche);
+      couperEnLong(pose, rangees, pas, -1, droite);
+    }
+  });
+  const mieux: { n: number; cotes: Cote<O>[] } = { n: 0, cotes: [] };
+  const jeuV = (p: PoseAile<O>) => p.pasRangeeM - p.profondeurM;
+  enTravers.forEach(([bas], i) => enTravers.forEach(([, haut], j) => assembler(bas, haut, Math.max(jeuV(e.poses[i]), jeuV(e.poses[j])), mieux)));
+  assembler(gauche, droite, e.jeuColonneM, mieux);
+  return mieux.cotes.flatMap((c) => panneauxDuCote(e, r.toENU, c));
+}
+
+function panneauxDuCote<O extends string>(e: EntreeAiles<O>, toENU: (u: number, v: number) => Pt, c: Cote<O>): PanneauAile<O>[] {
+  const { largeurM: w, profondeurM: d, orient } = c.pose;
+  const pas = w + e.jeuColonneM;
+  return c.rangees.flatMap(({ v0, bandes }) => bandes.flatMap((b) => {
+    const [i, j] = rangs(b, c.phase, pas);
+    const out: PanneauAile<O>[] = [];
+    for (let k = i; k <= j; k++) {
+      const u0 = c.phase + k * pas;
+      if (u0 < c.de || u0 > c.a) continue;
+      const centre = toENU(u0 + w / 2, v0 + d / 2);
+      const coins = [toENU(u0, v0), toENU(u0 + w, v0), toENU(u0 + w, v0 + d), toENU(u0, v0 + d)];
+      if (e.cellulePosable(coins, centre)) out.push({ cx: centre[0], cy: centre[1], orient });
+    }
+    return out;
+  }));
 }
 
 /** Le contour a-t-il un coin rentrant ? (jugé en mètres : le seuil de `ailes.ts` est métrique). */
@@ -247,7 +296,8 @@ function degageDuContour(anneau: Pt[], coins: Pt[], marge: number): boolean {
   });
 }
 
-/** La pose par ailes si elle loge STRICTEMENT plus que `deja`, sinon `deja` tel quel. */
+/** La pose par ailes si elle loge STRICTEMENT plus que `deja`, sinon `deja` tel quel : la plus fournie de la coupe en
+ *  deux grilles et des ailes convexes (à égalité, la coupe). */
 export function auMieuxDesAiles<T extends { cx: number; cy: number }, O extends string>(
   deja: T[],
   pan: PanAPaver,
@@ -255,31 +305,54 @@ export function auMieuxDesAiles<T extends { cx: number; cy: number }, O extends 
 ): T[] | PanneauAile<O>[] {
   if (deja.length > BUDGET_PANNEAUX || pan.anneau.length < 4 || findReflexVertexIndex(pan.anneau) < 0) return deja;
   const t = makeCellTests(pan.anneau, pan.obstructions, pan.degagementsM, pan.degagementM, pan.retraits.parapetM, pan.debordM, pan.tolM);
-  const ailes = remplirParAiles({
+  const entree: EntreeAiles<O> = {
     anneau: pan.anneau,
     azimutDeg: pan.azimutDeg,
     poses,
     jeuColonneM: pan.jeuColonneM,
     lateralM: pan.retraits.lateralM,
     extremiteM: extremityTotalM(pan.retraits),
+    acrotereM: pan.retraits.parapetM,
     debordM: pan.debordM,
+    tolM: pan.tolM,
+    obstructions: pan.obstructions,
+    degagementDe: makeClearanceAt(pan.degagementsM, pan.degagementM),
     // Un débord autorisé fait dépasser le panneau du contour : le contrôle des sommets ne s'applique qu'à un toit sans débord.
     cellulePosable: (coins, centre) => t.cellInside(coins) && !t.hitsObstruction([...coins, centre])
       && (pan.debordM > 0 || degageDuContour(pan.anneau, coins, pan.retraits.parapetM - pan.tolM)),
-  });
+  };
+  const capacite = Math.abs(aireSignee(pan.anneau)) / Math.min(...poses.map((p) => (p.largeurM + pan.jeuColonneM) * p.pasRangeeM));
+  const coupe = capacite > BUDGET_PANNEAUX ? [] : remplirParAiles(entree);
+  const convexes = remplirAilesConvexes(entree);
+  const ailes = convexes.length > coupe.length ? convexes : coupe;
   return ailes.length > deja.length ? ailes : deja;
 }
 
-/** La pose « Mixte » : les ailes si elles logent plus que la meilleure pose unique (`parAiles`), sinon l'ancien mélange
- *  rangée par rangée — que le remplissage AUTOMATIQUE ne retient jamais (ses rangées peuvent être trop serrées). */
-export function panneauxMixtes<T extends { cx: number; cy: number }, O extends string>(
-  unique: T[],
+/** Les deux grilles « mixtes » d'un toit plat, calculées seulement si elles sont lues. `ailes` : la pose par ailes si elle
+ *  loge plus que la meilleure pose unique — la seule que le remplissage AUTOMATIQUE retient. `mixte` : la plus fournie des
+ *  trois, avec l'ancien mélange rangée par rangée (que l'automatique ne retient jamais : ses rangées peuvent être trop serrées). */
+export function grillesMixtes<P extends { cx: number; cy: number }, G extends { count: number; panels: P[] }, O extends string>(
+  unique: G,
   pan: PanAPaver,
   poses: PoseAile<O>[],
-  ancien: () => T[],
-): { panels: T[]; parAiles?: true } {
-  const ailes = auMieuxDesAiles(unique, pan, poses);
-  return ailes === unique ? { panels: ancien() } : { panels: ailes as T[], parAiles: true };
+  enGrille: (panels: P[], parAiles?: true) => G,
+  ancien: () => P[],
+): { readonly ailes: G | undefined; readonly mixte: G } {
+  let parAiles: { grille?: G } | undefined;
+  let mixte: G | undefined;
+  const lireAiles = () => {
+    if (!parAiles) {
+      const panels = auMieuxDesAiles(unique.panels, pan, poses);
+      parAiles = { grille: panels === unique.panels ? undefined : enGrille(panels as P[], true) };
+    }
+    return parAiles.grille;
+  };
+  const lireMixte = () => {
+    const deja = lireAiles() ?? unique;
+    const panels = ancien();
+    return panels.length > deja.count ? enGrille(panels) : deja;
+  };
+  return { get ailes() { return lireAiles(); }, get mixte() { return (mixte ??= lireMixte()); } };
 }
 
 /** La pose par ailes mise en grille (cotes de la pose dominante) si elle loge plus que `meilleure`, sinon rien. */

@@ -12,7 +12,7 @@ import { panneauxDesAutresPans } from './poseEnregistree'; // P102-07
 import { cibleDeLAtelier, posesDuDossier } from './affichageErp'; // T4-X8-012 (une cible)
 import { createLayoutState, type LayoutState } from '../../lib/layoutVariability'; // ACAL1900
 import { resnapEnMasse } from './layoutResnap'; // ACAL1900 — même re-snap que W79
-import { checkRect, FREE_EDGE_EPS_M, hardViolationsFor, panelCornersFor, rectOfPanel, toUV, type FreeGeom, type FreeLayoutState, type FreePanel } from '../../lib/freeLayout'; // ACAL2032
+import { checkRect, FREE_EDGE_EPS_M, hardViolationsFor, panelCornersFor, poseArrivante, rectOfPanel, toUV, type FreeGeom, type FreeLayoutState, type FreePanel } from '../../lib/freeLayout'; // ACAL2032
 import type { LayoutPlan } from './types'; // ACAL2032
 import { DEG2M, DEG2RAD } from './constants'; // ACAL2032
 import { estLePlus } from './affichageErp'; // T4-X8-012
@@ -95,9 +95,11 @@ export function tenirPoseLibre(etat: FreeLayoutState, g: FreeGeom, plan: Pick<La
     if (!v.ok) { aReposer.push(q); continue; }
     gardes.panels.push(q); coinsGardes.push(v.coins); boites.push(v.b);
   }
-  const libres = plan.grid.panels.filter((c) => tient(c));
+  // Lot 69 — si les panneaux portent leur pose, une case la porte aussi (la sienne, à défaut la dominante du pan).
+  const dominante = poseArrivante(g, etat.panels);
+  const libres = plan.grid.panels.map((c) => ({ cx: c.cx, cy: c.cy, face: c.face, orient: dominante && (c.orient ?? dominante) })).filter((c) => tient(c));
   const remis = aReposer.length ? remettreSurLePlan(createLayoutState(aReposer, aReposer.length), libres) : null;
-  const deplaces = remis ? [...remis.occupied].map((i) => ({ cx: remis.cells[i].cx, cy: remis.cells[i].cy, ...(remis.cells[i].face ? { face: remis.cells[i].face } : {}) })) : [];
+  const deplaces = remis ? [...remis.occupied].map((i) => ({ cx: remis.cells[i].cx, cy: remis.cells[i].cy, ...(remis.cells[i].face ? { face: remis.cells[i].face } : {}), ...(libres[i].orient ? { orient: libres[i].orient } : {}) })) : [];
   return { etat: { panels: [...gardes.panels, ...deplaces] }, gardes: gardes.panels.length, deplaces: deplaces.length, retires: aReposer.length - deplaces.length };
 }
 

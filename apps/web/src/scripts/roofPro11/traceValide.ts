@@ -3,6 +3,8 @@
 // encore, la juger refusait des coins légitimes selon le coin par lequel on commençait.
 import { metresParDegre } from '../../lib/geo';
 import type { LngLat } from '../../lib/roof';
+import { DOUBLE_TAP_PX } from './constants';
+import { pointsProches } from './snap';
 
 type Pt = [number, number];
 
@@ -48,6 +50,44 @@ function distincts(m: readonly Pt[]): number[] {
   return m.map((_, i) => i).filter((i) => i === 0 || ecartM(m[i], m[i - 1]) >= CONTACT_M);
 }
 
+/** `p` répète-t-il EXACTEMENT le dernier coin (à 1 cm : Entrée deux fois au clavier) ? Il n'est alors jamais posé. */
+export function repeteLeDernier(coins: readonly LngLat[], p: LngLat): boolean {
+  return coins.length > 0 && distincts(enMetres([coins[coins.length - 1], p])).length < 2;
+}
+
+/** Les coins de l'anneau fermé : ni répétition, ni retour écrit sur le premier. */
+function anneau(m: readonly Pt[]): number[] {
+  const id = distincts(m);
+  if (id.length > 1 && ecartM(m[id[id.length - 1]], m[0]) < CONTACT_M) id.pop();
+  return id;
+}
+
+/** Contour qu'on peut fermer ou transmettre : au moins 3 coins distincts et simple (une aire nulle
+ *  replie un côté sur un autre, donc n'est pas simple). */
+export function contourFermable(coins: readonly LngLat[]): boolean {
+  return coins.length >= 3 && anneau(enMetres(coins)).length >= 3 && refusContour(coins) === null;
+}
+
+/** Même endroit de l'ÉCRAN, par la règle de l'atelier (`pointsProches`, `DOUBLE_TAP_PX`) : la main bouge de quelques
+ *  pixels entre les deux `click` d'un double-clic. `mParPx` : mètres par pixel (0 = zoom illisible, jamais proche). */
+export function memeEndroit(a: LngLat | undefined, b: LngLat | undefined, mParPx: number): boolean {
+  if (!a || !b || !(mParPx > 0)) return false;
+  const [, [x, y]] = enMetres([a, b]);
+  return pointsProches({ x: 0, y: 0 }, { x: x / mParPx, y: y / mParPx }, DOUBLE_TAP_PX);
+}
+
+/** Les coins au geste « terminer », sans celui qu'il a répété. `secondClicPose` : le 2ᵉ `click` du double-clic a posé un
+ *  coin ; proche du précédent, il est retiré. Ensuite un dernier coin proche du précédent ne part que s'il empêche de
+ *  FERMER : un petit côté légitime reste, quel que soit le zoom. */
+export function sansCoinRepete(coins: readonly LngLat[], mParPx: number, secondClicPose: boolean): LngLat[] {
+  const fin = coins.length;
+  const n = secondClicPose && memeEndroit(coins[fin - 2], coins[fin - 1], mParPx) ? fin - 1 : fin;
+  for (let k = n; k >= 3 && coins.slice(k, n).every((c) => memeEndroit(coins[k - 1], c, mParPx)); k--) {
+    if (contourFermable(coins.slice(0, k))) return coins.slice(0, k);
+  }
+  return coins.slice(0, n);
+}
+
 /** Le refus du coin `p` posé après `coins`, ou `null` s'il est posable. */
 export function refusCoin(coins: readonly LngLat[], p: LngLat): string | null {
   if (coins.length < 2) return null;
@@ -73,8 +113,7 @@ export function refusCoin(coins: readonly LngLat[], p: LngLat): string | null {
 export function refusContour(coins: readonly LngLat[]): string | null {
   if (coins.length < 3) return null;
   const m = enMetres(coins);
-  const id = distincts(m);
-  if (id.length > 1 && ecartM(m[id[id.length - 1]], m[0]) < CONTACT_M) id.pop();
+  const id = anneau(m);
   const n = id.length;
   if (n < 3) return null;
   const bout = (k: number): number => id[k % n];

@@ -1072,7 +1072,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
         ? freePosed.map((p) => ({
             cx: p.cx,
             cy: p.cy,
-            ...(p.face ? { face: p.face } : {}),
+            ...(p.face ? { face: p.face } : {}), ...(p.orient ? { orient: p.orient } : {}), // Lot 69 — sa pose propre
             // CALX113 câblage — l'orientation PROPRE du panneau (rotation/symétrie) voyage
             // avec lui ; jamais écrite quand personne ne l'a donnée.
             ...(typeof p.angleDeg === 'number' && Number.isFinite(p.angleDeg)

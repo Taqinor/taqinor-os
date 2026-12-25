@@ -103,7 +103,7 @@ import {
 } from '../lib/applianceConsumption';
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; import { rendreBesoinAuto } from './roofPro11/besoinRouvert'; // O106-6
+import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree, relacherSensFige } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; import { rendreBesoinAuto } from './roofPro11/besoinRouvert'; // O106-6
 import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; import { phraseBesoinRefuse } from './roofPro11/affichageErp'; // ACAL1966 ; lot 69
 
 import {
@@ -120,6 +120,7 @@ import {
   anneauxObstruction, // CALX103/104 câblage — la FORME réelle d'un obstacle fait foi
 } from './roofPro11/types';
 import {
+  DOUBLE_TAP_PX,
   GOLD,
   MOROCCO_CENTER,
   PITCH_VIEW,
@@ -2917,7 +2918,6 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   // Deux taps proches dans le temps ET l'espace = « terminer » ; deux taps éloignés = deux
   // coins distincts (tracé rapide) → on les pose tous les deux, jamais d'oubli.
   const TAP_FINISH_MS = 300;
-  const DOUBLE_TAP_PX = 24;
 
   /** Pose IMMÉDIATEMENT le sommet en attente (annule le délai anti-dblclick). Sert quand un
    *  second tap distinct arrive vite : le coin déjà capté ne doit pas être jeté (W77). */
@@ -3440,7 +3440,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     const dy = res.panels[0].cy - poses[0].cy;
     ctx.pushWorkshopHistory?.(); // CAL100 — le geste devient annulable
     if (layoutEditor.isFreeMode()) {
-      layoutEditor.hydrateLayout(res.panels.map((p) => ({ cx: p.cx, cy: p.cy })), undefined, 'free');
+      layoutEditor.hydrateLayout(res.panels, undefined, 'free');
       direPriorite(
         `Priorité « ${libellePriorite(priorite)} » appliquée — ${fmt(res.count)} modules, `
           + 'compte inchangé. Ctrl+Z revient au placement précédent.',
@@ -3564,7 +3564,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   document.querySelectorAll<HTMLButtonElement>('[data-orient]').forEach((b) => {
     b.addEventListener('click', () => {
       if (!changerSensSiPermis(ctx, b.dataset.orient as OrientMode, axisChangeAllowed, setStatus)) return; // PV28 ; W35 « Auto »/re-clic → AUTO ; lot 21 mémorisé sur le pan, refus dit à l'écran
-      renderActive();
+      relacherSensFige(ctx); renderActive(); if (layoutEditor.isFreeMode()) { freeState = null; layoutEditor.setFreeMode(true); } // pose libre : remplacement confirmé — le document tient la pose affichée
     });
   });
   // W34 — Groupe AZIMUT (plein sud / aligné toit) = sous-axe de l'orientation.
@@ -4201,7 +4201,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
       if (poses.length) {
         const aimantes = poses.map((p, i) => {
           const cible = layoutEditor.freeSnapCandidate(i, p.cx, p.cy);
-          return { cx: cible.cx, cy: cible.cy };
+          return { ...p, cx: cible.cx, cy: cible.cy };
         });
         ctx.pushWorkshopHistory?.();
         layoutEditor.hydrateLayout(aimantes, undefined, 'free');

@@ -3241,7 +3241,7 @@ export interface ViewerPanel {
    * dans le sens OPPOSÉ pour la face 'E' (roofPro11/scene3d.ts : `signedTilt =
    * face === 'E' ? -tilt : tilt`). Absente en famille sud (tilt simple).
    */
-  face?: RoofLayoutPanelFace; /** P97-01 — montée (m) d'un module au-dessus du bas de sa table au sol. */ z?: number;
+  face?: RoofLayoutPanelFace; orient?: ViewerPanelPose; /** Pose mixte : le sens de CE module. P97-01 — montée (m) d'un module au-dessus du bas de sa table au sol. */ z?: number;
 }
 
 /** Pose d'un panneau dans le calepinage : grand côté dans la pente (portrait)
@@ -3480,7 +3480,7 @@ export function realZonePanels(
     // WJ130 — la FACE du chevron Est-Ouest suit le panneau jusqu'au rendu :
     // c'est elle qui donne le SENS d'inclinaison (dos à dos), exactement comme
     // dans roofPro11/scene3d.ts. Jamais inventée : seulement recopiée.
-    panels.push(p.face ? { x, y, face: p.face } : { x, y });
+    panels.push({ x, y, ...(p.face && { face: p.face }), ...(p.orient && { orient: p.orient }) }); // pose mixte
     if (panels.length >= VIEWER_MAX_PANELS) break;
   }
   if (panels.length === 0) return null;
@@ -3489,7 +3489,7 @@ export function realZonePanels(
   // c'est ce qui faisait dessiner au site des rectangles tournés de 90° par
   // rapport à l'ERP. Mesure non concluante (colonne unique, pavage mixte) →
   // pose de repli historique, positions toujours exactes.
-  const pose = inferPanelPose(g) ?? defaultViewerPose(zone.roofType);
+  const pose = (g.panelOrientation === 'mixed' ? undefined : g.panelOrientation) ?? inferPanelPose(g) ?? defaultViewerPose(zone.roofType); // écrite d'abord, comme la 3D
   const tilt = g.tiltDeg * VIEWER_DEG2RAD;
   const alongM = pose === 'portrait' ? VIEWER_PANEL_SHORT_M : VIEWER_PANEL_LONG_M;
   const slopeM = pose === 'portrait' ? VIEWER_PANEL_LONG_M : VIEWER_PANEL_SHORT_M;
