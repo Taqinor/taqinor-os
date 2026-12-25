@@ -5154,3 +5154,28 @@ Optionnel : un chantier vidé de son client (par l'API seulement, Administrateur
 devis et le reçu de A ; dès que B est posé : 404 / 404.
 Non vérifié : la suite complète, la CI, le rendu dans un navigateur ; pour le devis signé en ligne, la copie figée a été
 posée par la sonde.
+
+## Lane rendue : `lot69/cloud-lien-suivi-client-2` @ `d46f1ba390` (les deux restes du lien de suivi)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS.** Deux commits au-dessus de `a475c8d499` (qui, elle, PEUT
+ENTRER dès maintenant). `main` inchangé (`c53c5a64fc`).
+
+- **Reste 1, corrigé selon la lane** (`a82dd4a595`, `ventes/selectors_portail.py::_facturee_a_la_vente`) : le client
+  retrouve le reçu d'un acompte réglé par son organisme payeur ; le reçu de l'ancien client reste en 404. Test rouge
+  (404) puis vert ; deux mutations rouges.
+- **Reste 2, corrigé selon la lane** (`d46f1ba390`, `installations/partage_rapport.py::_signe_par_un_autre_client`) : un
+  compte rendu d'intervention signé par l'ancien client ne sort plus pour le nouveau (404, retiré de la liste) ; le
+  bureau le garde. Test rouge (200) puis vert.
+- **Comment la règle décide** : le signataire n'étant qu'un nom libre, elle lit le journal d'audit (premier changement de
+  client après la signature), par `core/audit_registry.py`.
+- **Limites dites par la lane** : le journal n'est écrit que pendant les requêtes HTTP, en « au mieux » ; s'il est purgé
+  (rétention de 365 jours au moins), un ancien compte rendu redevient ouvert ; les comptes rendus NON signés ne sont pas
+  couverts.
+- Tests annoncés : 173 / 173 et 328 / 328 ; 30 chantiers sur 30 sans changement de client gardent page, devis, reçu et
+  compte rendu ; flake8, lint-imports 22, migrations, cloisonnement, placement, forme : verts.
+- À changer ailleurs (non fait) : `InterventionLiensPublicsPanel.jsx::raisonDuBlocage` affiche « annulé ou terminé depuis
+  plus de 90 jours » quand le blocage vient d'un changement de client.
+
+Points que le banc fait casser : l'ancien client pris pour un « payeur tiers » ; le client changé par un chemin qui
+n'écrit pas au journal (tâche, admin, fusion de doublons) ; l'aller-retour A → B → A ; ce que la lane a ajouté à `core`
+(couche de base sous contrat) ; le coût en requêtes de la page publique ; le reste 2 rejoué en rouge sur `main` seul.
