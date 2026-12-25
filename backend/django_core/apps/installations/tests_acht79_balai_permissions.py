@@ -85,6 +85,27 @@ def _utilisateur(nom, permissions):
     return user
 
 
+class ConsentementsGpsParProfilTests(SimpleTestCase):
+    """D-CHL5-68 (fondateur, 25/12/2026) — les accords de localisation GPS se
+    lisent chez les responsables, les administrateurs et le Directeur ; un
+    technicien ne lit et ne donne que le sien."""
+    LECTEURS = {'Directeur', 'Administrateur', 'Responsable', 'Technicien responsable'}
+
+    def test_par_role_systeme(self):
+        from apps.installations.views.gps_tracking import GpsConsentRecordViewSet as V
+        for nom, codes in CANONICAL_SYSTEM_ROLES:
+            if nom.startswith('Portail'):
+                continue
+            for action, methode in (('list', 'GET'), ('retrieve', 'GET'), ('create', 'POST')):
+                with self.subTest(profil=nom, action=action):
+                    self.assertIs(
+                        _autorise(V, action, methode, _utilisateur(nom, codes)),
+                        nom in self.LECTEURS)
+        technicien = _utilisateur('Technicien', TECHNICIEN_PERMISSIONS)
+        self.assertTrue(_autorise(V, 'mon_consentement', 'GET', technicien))
+        self.assertTrue(_autorise(V, 'mon_consentement_accepter', 'POST', technicien))
+
+
 def _actions_ecriture(viewset):
     sorties = [(nom, methode) for nom, methode in STD.items()
                if hasattr(viewset, nom)]
@@ -157,7 +178,8 @@ class BalaiPermissionsTests(SimpleTestCase):
         self.assertEqual(sorted(lues['Commercial']), ['InstallationViewSet'])
         self.assertEqual(sorted({v.__name__ for v in vues} - lues['Directeur']), [])
         self.assertLessEqual({v.__name__ for v in vues} - lues['Technicien'],
-                             {'ReceptionNonFactureeViewSet'})
+                             # D-CHL5-68 : les accords GPS des collègues.
+                             {'ReceptionNonFactureeViewSet', 'GpsConsentRecordViewSet'})
 
 
 class FuiteListesTechnicienTests(TestCase):
