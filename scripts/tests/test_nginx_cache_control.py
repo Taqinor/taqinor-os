@@ -354,10 +354,12 @@ class FrontPagesClientTests(unittest.TestCase):
     HTML brut un titre neutre et un « Chargement », jamais le titre de l'ERP."""
 
     MOTIF = "^/intervention(-rapport)?/"
+    AUTRES = ("^/(acte|pre-visite|rdv|payer|depot-tiers|salle-vente|e|suivi"
+              "|fournisseur/lien|ged/(signature|signataire|depot|partage)|portail)/")
 
-    def _filtres(self):
+    def _filtres(self, cherche=MOTIF):
         enfants = next(e for args, e in (
-            (d[1], d[2]) for d in _directives_front() if d[0] == "location") if args[-1] == self.MOTIF)
+            (d[1], d[2]) for d in _directives_front() if d[0] == "location") if args[-1] == cherche)
         return enfants, [d[1] for d in enfants if d[0] == "sub_filter"]
 
     def test_seules_les_pages_du_client_sont_reecrites(self):
@@ -366,21 +368,29 @@ class FrontPagesClientTests(unittest.TestCase):
             self.assertRegex(uri, motif)
         for uri in ("/", "/login", "/interventions", "/interventions/12", "/chantiers", "/index.html"):
             self.assertNotRegex(uri, motif)
+            self.assertNotRegex(uri, self.AUTRES)
+        for uri in ("/acte/abc", "/pre-visite/abc", "/suivi/abc", "/e/abc", "/rdv/abc", "/payer/abc",
+                    "/depot-tiers/abc", "/ged/partage/abc", "/portail/client/devis"):
+            self.assertRegex(uri, self.AUTRES)
+        for uri in ("/ged", "/ged/documents/4", "/equipements", "/fournisseurs/4", "/portail"):
+            self.assertNotRegex(uri, self.AUTRES)
 
     def test_chaque_texte_remplace_existe_dans_index_html(self):
         # Sans correspondance, nginx ne remplace rien et ne dit rien.
-        html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
-        enfants, filtres = self._filtres()
-        self.assertEqual(len(filtres), 3)
-        for avant, apres in filtres:
-            self.assertEqual(html.count(avant), 1, avant)
-            html = html.replace(avant, apres)
-        self.assertIn("<title>Votre installation solaire</title>", html)
-        self.assertIn("Chargement de votre page…", html)
-        for interdit in ("ERP", "CRM"):
-            visibles = re.sub(r"<!--.*?-->", "", html, flags=re.S)
-            self.assertNotIn(interdit, visibles)
-        self.assertIn(("add_header", ["Cache-Control", "no-cache"], None), enfants)
+        for motif, titre in ((self.MOTIF, "Votre installation solaire"), (self.AUTRES, "Votre espace en ligne")):
+            with self.subTest(motif=motif):
+                html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
+                enfants, filtres = self._filtres(motif)
+                self.assertEqual(len(filtres), 3)
+                for avant, apres in filtres:
+                    self.assertEqual(html.count(avant), 1, avant)
+                    html = html.replace(avant, apres)
+                self.assertIn(f"<title>{titre}</title>", html)
+                self.assertIn("Chargement de votre page…", html)
+                for interdit in ("ERP", "CRM"):
+                    visibles = re.sub(r"<!--.*?-->", "", html, flags=re.S)
+                    self.assertNotIn(interdit, visibles)
+                self.assertIn(("add_header", ["Cache-Control", "no-cache"], None), enfants)
 
 
 # ── ADEP106 — jeton du calendrier abonné de Tâches hors des journaux ─────────
