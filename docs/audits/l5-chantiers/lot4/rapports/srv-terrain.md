@@ -67,10 +67,10 @@ Rien n'est en cours : aucun sous-agent ne tourne, aucun fichier non commité. Le
 | Point | État | Commits |
 |---|---|---|
 | Départ (fusion des réponses du 24/12, conflit résolu) | fait | 923e783cd4 |
-| 1 — `peut_supprimer` photos et séries | fait | 7fd0529d31 et le suivant (contrat d'API) |
-| 2 — son réservé : route générique, import GED | fait | les trois commits `fix(records)`, `fix(ged)`, `test(ged)` + d3f64ebd44 |
-| 3 — refus clair du mémo retouché | fait, règle inchangée | commit `fix(chantiers)` du refus du mémo |
-| 4 — dates dites au client | fait | commit `fix(chantiers)` des dates dites au client |
+| 1 — `peut_supprimer` photos et séries | fait | 7c7044bc83, bcc5d64818 |
+| 2 — son réservé : route générique, import GED | fait | bf7f8543f9, f3a3d4e2b7, dac5f93564, d3f64ebd44 |
+| 3 — refus clair du mémo retouché | fait, règle inchangée | ec024af5f0 |
+| 4 — dates dites au client | fait | 96056c8a4a |
 | 5 — date d'envoi du bon | NON fait : aucun champ ; migration décrite plus haut | — |
 | 6 — fichiers de la réception dans la portée de la fiche | fait | f0742c2e0d |
 
