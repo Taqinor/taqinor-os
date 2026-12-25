@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import logging
 
+from core import passe_outre
+
 logger = logging.getLogger(__name__)
 
 
@@ -36,6 +38,11 @@ def apply_role_to_user(user, role_id) -> bool:
         return False
     role = role_for_company(role_id, getattr(user, 'company_id', None))
     if role is None or user.role_id == role.id:
+        return False
+    # D-CHL5-71 — l'annuaire externe n'a pas d'auteur connu : jamais le rôle
+    # du Directeur, sinon un Administrateur l'obtiendrait par un groupe.
+    if passe_outre.attribution_refusee(None, role):
+        logger.warning('Rôle « %s » non attribué : %s', role.nom, passe_outre.REFUS_ATTRIBUTION)
         return False
     # NTSEC20 — séparation des tâches : une règle SoD CRITIQUE bloque
     # l'attribution qui créerait le cumul interdit. Optionnel & fail-open :
