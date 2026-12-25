@@ -1195,6 +1195,22 @@ class ListeDesDevisCasCTest(SimpleTestCase):
                 self.assertNotIn('surfaces au sol non comptées', ligne['motif'])
                 self.assertEqual(ligne['motif'], '; '.join((commande.MOTIF_C_RACINE, commande.MOTIF_C_SANS_PRIX)))
 
+    def test_pan_existant_vide_ou_hors_de_la_racine_ne_fait_pas_le_motif_surfaces_ou_existants(self):
+        """Un pan « existant » sans module, ou dont la racine ne compte pas les modules, n'explique aucun écart :
+        le résidu de la racine garde SON motif."""
+        from apps.calepinage.management.commands import lister_devis_deux_productions as commande
+
+        toit = {'id': 'z', 'label': 'z', 'geometry': {'count': 8, 'kwc': 5.76, 'azimuthDeg': 180, 'tiltDeg': 15}}
+        for cas, modules in (('existant vide', 0), ('existant hors de la racine', 10)):
+            with self.subTest(cas=cas):
+                existant = {'id': 'e', 'label': 'e', 'existant': True,
+                            'geometry': {'count': modules, 'kwc': modules * 0.55, 'azimuthDeg': 90, 'tiltDeg': 15}}
+                layout = {'modules': [{'id': 'a', 'produitId': 1, 'pmaxWc': 715}], 'panelWatt': 715,
+                          'zones': [copy.deepcopy(toit), existant], 'result': {'panels': 8, 'kwc': 5.76}}
+                ligne = commande.ligne_c({'devis': 7}, layout)
+                self.assertEqual((ligne['kwc_actuel'], ligne['kwc_juste']), (5.76, 5.72))
+                self.assertEqual(ligne['motif'], '; '.join((commande.MOTIF_C_RACINE, commande.MOTIF_C_SANS_PRIX)))
+
 
 class GardeProductionNulleTest(SimpleTestCase):
     """Lot 70 (garde de récursion de ``selectors_devis.production_nulle_du_calepinage``) — servir le résultat relit la
