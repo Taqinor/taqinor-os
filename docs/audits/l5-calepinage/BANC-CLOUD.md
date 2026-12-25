@@ -2458,3 +2458,26 @@ Le commit `2c50edeac3` (`cloud8-preuves`) ajoute 27 archives de traces Playwrigh
 - Optionnel : un obstacle hors du toit n'a pas de boîte 3D, donc disparaît de la vue client (lu, non joué).
 
 Sans régression par ailleurs : cas (a) à (e) identiques ; repaint 10 pour 10 crans du curseur, aucune boucle. Suites 300/300, 209/211 (2 rouges connus), 96/96 ; `check` et `build` rc 0 ; gros fichiers inchangés. Non vérifié : navigateur réel, effet de C2 sur un PDF.
+
+## ASSEMBLAGE `lot69/integration-86` @ `e364843d26` — juge Opus : **PAS PRÊT, 18 points bloquants** (10 anciens, tous non levés + 2 tests rouges du lot 69 + 6 apportés par les deux fusions refusées)
+
+**Ce qu'un utilisateur voit de neuf (mesuré dans Chromium, vraie coque, toucher réel)**
+1. **Téléphone, dossier fermé + 1 avertissement** : l'écran ne montre que « 2 alertes » / « 3 alertes ». « Lecture seule » et « Réviser », « Dossier archivé » et « Restaurer », « Passer outre » ont disparu — boutons visibles sur **0 point sur 27** (390 × 844, 360 × 740, 360 × 640), 27/27 seulement après avoir déplié. Sur `091e03c848` : « Réviser » 27/27.
+2. **Téléphone, brouillon non enregistré + 1 avertissement — défaut NEUF, créé par la fusion des deux branches** : « Reprendre » est couvert par « +1 alerte », et toucher « Détail » ouvre « Effacer » ; sans avertissement, « Détail » ouvre « Reprendre ». `telephone.css` (`preuves-03` : colonnes 1/2/3) et `56-coque-responsive.css` l. 2170-2202 (`restes-87` : colonnes 2/3/4) placent les mêmes boutons. Chacune des deux branches seule est saine. Atténuation : « Effacer » demande confirmation (lu). **`cloud-restes-87-corrige` ne corrige PAS cette collision** (arbre fusionné construit et mesuré : fermeture rétablie 27/27, brouillon toujours cassé). Lane du banc lancée → `lot69/cloud-brouillon-telephone`.
+3. Rouvrir l'exemple du contrat de l'estimateur puis l'enregistrer change sa production (11 935 → 12 767 kWh/an) ; un même devis à deux modules se lit 8,58 ou 8,605 kWc selon l'écran.
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| `restes-87` fusionnée à `744084efb1` (refusée telle quelle) | bandeaux de fermeture repliés : **PRÉSENT** | Chromium, ci-dessus |
+| `preuves-03-defauts` fusionnée à `727d01942a` (refusée, 0 commit depuis) | 4 motifs **NON LEVÉS** | contrat estimateur ACAL31 : 2 rouges apportés (`moduleId` ×2, `annualKwh` ×2) ; ACAL1312 rouge apporté (`@media` dans `telephone.css`) ; deux kWc serveur 8,58 / 8,605 ; 3,6 → 3,575 sans décision |
+| 2 goldens, 3 OpenAPI, 4 `setbacksPV63`, 9 seuils, 10 `Rail.usage` | **NON LEVÉS** | 3 échecs ; rc 1 ; 2/44 ; rc 1 ; 6/69 |
+| 5-8 `preuves-04` | **NON LEVÉS** | devis envoyé 2 × 20 → 4 × 10, câble 30 → 22 m |
+| 17 tailles (`main` / `091` / tête) | **AGGRAVÉ** | `56-coque-responsive.css` 2 096 / 2 169 / **2 202** ; `electrical_service.py` 1 998 / 2 001 / 2 001 ; `offres_tailles.py` 2 199 / 2 204 / 2 204 |
+| 2 tests Django du lot 69 | **NON LEVÉS** | verts sur `main` (77/77) |
+| `VERSION_RENDU` | cohérent | `main` 7, tête 8 |
+
+Tests du delta : Django 187 (4 échecs + 1 erreur, tous ci-dessus) ; vitest 853/853 hors rouges connus.
+
+**Branches du banc** : aucune n'est dans la tête. `cloud-banc86` `db5489f070` : 0 conflit, **prenable** (lève les points 2, 3, 4, 10 et les 2 tests Django). `cloud-restes-87-corrige` : **ne pas la fusionner entière** (elle ramène tout `integration-85`, 652 fichiers, et les traces à jetons) — reprendre `07d9db2243`, `6e5842657c`, `01e1a83f31` ; branche propre en cours (`lot69/cloud-restes-87-propre`).
+
+Non vérifié : `estimatorRuntimePro10Pro11` entier, suites complètes, vrai téléphone.
