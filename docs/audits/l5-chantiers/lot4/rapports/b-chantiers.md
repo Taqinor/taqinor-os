@@ -44,3 +44,14 @@ hors tests. Côté serveur, l'identifiant ne reste que dans les journaux enregis
 
 - Recherche par numéro de série : 3,5 à 10,8 s mesurées par le relecteur sur une pile chargée.
 - « Aucun relevé. » à côté de « 96/222 relevés » (onglet « N° série ») : autre écran, non reproduit au tour 8.
+
+## Passation (arrêt de la session cloud, la suite se fait en local)
+
+Tout est commité et poussé ; aucun travail en cours, aucun point commencé à moitié.
+
+Reste à faire :
+- Jouer le test Django `tests_carte_chantier.py::test_retard_en_cours_dit_le_jour_de_reprise` (`e9cb381fa0`) et le reste de la suite serveur : rien n'en a tourné ici.
+- Jouer la suite vitest entière, puis regarder les cinq corrections à l'écran sur la pile.
+- Refusionner `dev-l5-chantiers-lot3`, qui a avancé depuis la création de la branche.
+- C10-1 : attend la réponse à la question 1. Si oui, changer le filtre `mine` de `InstallationViewSet.get_queryset` (`views/installation.py`).
+- Questions 1 à 5 : sans réponse de Reda à cette date.
