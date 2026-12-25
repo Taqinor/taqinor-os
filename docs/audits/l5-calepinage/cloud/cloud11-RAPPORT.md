@@ -18,7 +18,6 @@ Ce fichier est réécrit à chaque fin de tour.
 - ACAL2158 (reste) — FAITE, 34b60c050f : « Pompe retenue · 1,1 kW » (`PompagePanel.jsx`, `formatNumber`). EXÉCUTÉ : `PompagePanel.test.jsx` rouge 1/74 chez la lane puis vert 74/74 ; rejoué vert 74/74 par l'orchestrateur après fusion.
 - ACAL2146 (b) — FAITE, a3300cc9cc : `agent_actions.py::PUBLIER_DEVIS.confirm_summary` dit qu'un devis envoyé reste intact et qu'une version en brouillon porte la mise à jour. EXÉCUTÉ par la lane : `test_api_liste.ActionsDeclareesTest` rouge 1/4 puis vert 4/4 (non rejoué par l'orchestrateur). Vu sans être traité : le libellé de la même action dit encore « version 2 » en dur.
 - ACAL2146 (c) — DÉJÀ FAITE sur main : `BoutonDevis.jsx:207 messageEnvoyeVersion(version)` ; `vitest BoutonDevis.test.jsx -t version` 10 passés (lane). Aucun test d'écran ne joue une version 3.
-- ACAL2146 (a) (l'aperçu annonce « Câble solaire 60 → 120 » et 83 800 MAD, la version 2 créée garde 60 et 82 900) : NON TRAITÉE ce tour.
 - ACAL2164 (accords) — FAITE EN PARTIE, 7f7339452d : « 1 posé », « 1 panneau », « 1 couvre » dans `apps/web/src/scripts/roofPro11/affichageErp.ts` et `optimizer.ts`. EXÉCUTÉ : rouge 5 puis vert chez la lane ; `optimizer.test.ts` + `motifPanVide.test.ts` rejoués verts 186/186 par l'orchestrateur. RESTE : « 1 panneaux » dans `chiffresVariante.ts` (l. ~134-138) et `zones.ts` (l. ~635, 700, 717), fichiers modifiés en vol (integration-85, cloud5b, cloud6b) : à corriger après leur fusion. ATTENTION à l'assemblage : `optimizer.ts` est aussi modifié par cloud4b-suite et integration-85 (conflit possible, lignes de phrases seulement).
 - ACAL2166 (consigne du tracé à 390 px) — NON CONSTRUITE : le bandeau est refait en vol (bloc « T109-6 » de `56-coque-responsive.css` sur integration-85 et cloud4b à 7b) et la preuve est une mesure à l'écran. RAISONNÉ, non mesuré : l'état « Modifications non enregistrées » en colonne hausse la 2e rangée d'environ 44 à 60 px ; correctif proposé après fusion : `.cal-barre-enregistrement { min-height: 60px; justify-content: flex-end; }` dans ce bloc, à mesurer à 390 × 844.
 - Gardes de la lane : `lint-imports` 22 contrats tenus ; `ci_guards` backend-lint-fast 58/59 (seul échec : `lint-imports` hors PATH, rejoué à part) ; `forme_code` et `test_placement` inopérantes sur clone superficiel : NON vérifiées ; eslint / tsc non lancés sur les `.ts` d'`apps/web`.
@@ -39,13 +38,17 @@ EXÉCUTÉ sur main 235d6c3b2a : backend 311 + 60 tests sans base, 235 avec base 
 - Pompe non comparée (D-ACAL-322) — NON CONSTRUITE, déjà écrite ailleurs : commit 3911d5ec37 de `lot69/cloud2-choix-article-restes` (version retenue par `CLOUD7-TRI.md` l. 317 ; `cloud7-pompe` est la rivale écartée). Absente de main et d'integration-85. À fusionner par l'orchestrateur : `git merge-tree` avec integration-85 donne 4 conflits (`calepinage_ecarts_devis.json`, `ecart_devis.py`, `empreinte_livrable.py`, `rapport/__init__.py`).
 - Gardes de la lane : backend-lint-fast 59 OK, stage-names OK, `lint-imports` 22 tenus, eslint et flake8 propres ; ses deux commits fusionnent sans conflit avec integration-85. NON rejoué : les parcours `L74.2178-*`.
 
+### ACAL2146 (suite) — lane sonnet, fusionnée ici
+- (a) aperçu à 83 800 MAD, version 2 créée à 82 900 — DÉJÀ FAIT EN VOL, rien construit : commit a23a8e4764, ancêtre d'`origin/lot69/integration-85` (`_apercu_de_ventes(..., version_suivante=…)` dans `services/devis_resync_apercu.py` et `ventes/domain/apercu_resynchro.py` : l'aperçu joue sur la version suivante). Test nommé là-bas : `test_api_generer_devis.py::LongueurDeCableAuDevisTest::test_devis_envoye_le_total_montre_est_le_total_ecrit_dans_la_version_suivante` — LU dans le diff, NON exécuté ; le défaut n'a pas été reproduit sur main.
+- Libellé de l'action d'assistant qui disait « version 2 » en dur — FAITE, 9554bc58b3 (`agent_actions.py`). EXÉCUTÉ par la lane : `ActionsDeclareesTest` rouge puis 4 OK. La carte de l'assistant est régénérée par l'orchestrateur (`python scripts/assistant_carte_erp.py`, `--check` : « OK : carte de l'ERP à jour ») et commitée ici. À REFAIRE après l'assemblage avec d'autres branches.
+- Vu, non édité (fichier écrit à la main, hors lane) : `backend/fastapi_ia/assistant/capacites.yml` l. 17 dit encore « une version 2 est créée ».
+
 ## Lanes en cours (aucun résultat encore : rien ci-dessous n'est prouvé)
 | Lane | Tâches | Modèle |
 |---|---|---|
 | 1 | ADEV46 (test nommé absent sur main, sélecteur présent), ADEV116 | sonnet |
 | 2 | ADEV163 (neuf lecteurs des lignes d'une option) | sonnet |
 | 5 | ACAL2159 (champ au sol à 25° lu 20° par l'étude), ACAL2150 (vérification) | sonnet |
-| 8 | ACAL2146 (a) : aperçu à 83 800 MAD, version 2 créée à 82 900 ; libellé « version 2 » en dur | sonnet |
 | 7 | ACAL2167 (recul), ACAL1917, ACAL1641 (reste) | sonnet |
 
 ## Constats de l'orchestrateur (lus sur le dépôt, exécutés par git grep, pas par test)
