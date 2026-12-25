@@ -1657,7 +1657,7 @@ describe('ACAL1807 — au téléphone, le brouillon reste entier, les AUTRES ale
 
 describe('Au téléphone, la carte d’abord — bande repliée avec un bandeau de fermeture : compacte, gestes à 8 px', () => {
   // La feuille du téléphone seule, ses règles « ≤ 600 px » posées à plat : la cascade dit ce qui s'applique.
-  const poserTelephone = (deplie, repriseEcartee = false) => {
+  const poserTelephone = (deplie, repriseEcartee = false, bandeaux = null) => {
     const style = document.createElement('style')
     document.head.appendChild(style)
     style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/59-coque-telephone.css`, 'utf8')
@@ -1665,8 +1665,8 @@ describe('Au téléphone, la carte d’abord — bande repliée avec un bandeau 
       .flatMap((r) => Array.from(r.cssRules).map((x) => x.cssText)).join('\n')
     const directeur = { raison_lecture_seule: 'Devis accepté.', calepinage: { devis_lie: { id: 7, statut: 'accepte', conception_franchissable: true } } }
     render(<MemoryRouter><div className="cal-coque"><div className="cal-coque-alertes" data-deplie={deplie}>
-      <div className="cal-coque-alertes-contenu"><BandeauDevisLie contexte={directeur} onPasserOutre={() => {}} />
-        <BandeauBrouillon brouillon={{ layout: { zones: [] }, horodatage: '2026-12-24T10:00:00Z', repriseEcartee }} /></div>
+      <div className="cal-coque-alertes-contenu"><p className="sr-only">Prêt</p>{bandeaux ?? <><BandeauDevisLie contexte={directeur} onPasserOutre={() => {}} />
+        <BandeauBrouillon brouillon={{ layout: { zones: [] }, horodatage: '2026-12-24T10:00:00Z', repriseEcartee }} /></>}</div>
       <button type="button" className="cal-coque-alertes-plus">En savoir plus</button>
     </div></div></MemoryRouter>)
     return style
@@ -1705,5 +1705,22 @@ describe('Au téléphone, la carte d’abord — bande repliée avec un bandeau 
     const depliee = poserTelephone('1', true)
     expect(css(document.querySelector('.cal-brouillon-titre'), 'white-space')).not.toEqual(['nowrap'])
     depliee.remove()
+  })
+
+  const LECTURE = <BandeauxAtelier key="ls" estCalepinage status="" contexte={{ raison_lecture_seule: 'Devis accepté.' }} siteLocalise lectureSeule />
+  // `BandeauxAtelier` pose lui-même son annonce `sr-only` : le bandeau n'est jamais le premier enfant de la bande.
+  const motifLecture = () => screen.getByTestId('pv20-lecture-seule').querySelector('p[role="status"]')
+
+  it('lecture seule SEULE, repliée : le motif passe à la ligne sous le titre, jamais coupé', () => {
+    const style = poserTelephone('0', false, LECTURE)
+    expect(css(motifLecture(), 'white-space', 'overflow', 'text-overflow', 'flex-basis')).toEqual(['normal', 'visible', 'clip', '100%'])
+    style.remove()
+  })
+
+  it('jumeau, dossier archivé : le SECOND bandeau « Lecture seule » garde titre et motif sur la même ligne', () => {
+    const style = poserTelephone('0', false, [<BandeauArchive key="ar" contexte={{ archive: true }} calepinageId={1} />, LECTURE])
+    expect(css(motifLecture(), 'white-space', 'flex-grow', 'flex-basis')).toEqual(['nowrap', '1', '0px'])
+    expect(css(motifLecture().previousElementSibling, 'flex-grow', 'flex-basis')).toEqual(['0', 'auto'])
+    style.remove()
   })
 })
