@@ -31,7 +31,7 @@ import {
 import { estConflit } from './offline/outbox'
 import { makeOpId, notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
 import { useFieldOutbox } from './offline/useFieldOutbox'
-import { errorMessageFrom, toastWithUndo } from '../../lib/toast'
+import { toastWithUndo } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
 import { suivreEnvoi } from './offline/envoisEnCours'
 import ConsentementGpsBloquant, { consentementBloquant } from './ConsentementGpsBloquant'
@@ -59,7 +59,7 @@ import { brouillonDuMot, etatJournee, finDeJourneeLe } from './terrain/etatJourn
 import { garderDepuisImage, lireVignette } from './terrain/vignettes'
 import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
 import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, renvoyerRefus, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
-import { raisonEchec } from './terrain/raisonEchec'
+import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import { ecritureOuverte } from './ecritures'
 import { readCache } from '../offlinesync/readCache'
 import { surTourneeTardive } from '../offlinesync/lectureRapide'
@@ -1494,7 +1494,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       if (!r.queued) { onChanged?.(); await load(); return }
       setItems((p) => p.map((it) => (it.cle === item.cle ? { ...it, fait: true } : it)))
       toast.success(QUEUED_MSG)
-    } catch (err) { if (err?.response?.status !== 401) await direRefus(cible, errorMessageFrom(err, 'Mise à jour impossible.'), err) }
+    } catch (err) { if (err?.response?.status !== 401) await direRefus(cible, phraseDuRefus(err, 'Mise à jour impossible.'), err) }
     finally { setBusy(false); setCoche(null) }
   }
   // Pastille « N en échec » : tout ce qui a été refusé repart, puis l'écran relit ce que le serveur a pris.

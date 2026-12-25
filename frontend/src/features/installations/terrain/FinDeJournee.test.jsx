@@ -750,6 +750,13 @@ describe('Fin de journée — terminer, rouvrir et recharger, file qui se vide',
       expect(journeeTermineeIci(stop)).toBeNull()
     })
 
+    it('retour refusé sur un champ : la phrase du serveur, sans le nom technique', async () => {
+      withOfflineFallback.mockRejectedValue({ response: { status: 400, data: { retour_depot_le: ['L’heure est dans le futur.'] } } })
+      ouvrir(arret())
+      await terminer()
+      expect(await screen.findByText('Retour au dépôt non enregistré : L’heure est dans le futur.')).toBeInTheDocument()
+    })
+
     it('confirmation annulée : ni mot, ni retour ; le texte dit ce qui se passe', async () => {
       confirmer.mockResolvedValue(false)
       ouvrir(arret())

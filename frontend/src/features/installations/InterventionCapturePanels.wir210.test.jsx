@@ -233,7 +233,7 @@ describe('FichePanel', () => {
     await user.type(await screen.findByLabelText(/Tension DC/), '235,4')
     await user.tab()
     await waitFor(() => expect(api.renseignerFiche).toHaveBeenCalledWith(42, 12, '235,4'))
-    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toBe('« Tension DC » attend un nombre.')
   })
 
   // Comportement voulu changé (tour 2) : l'onglet vide dit désormais pourquoi.

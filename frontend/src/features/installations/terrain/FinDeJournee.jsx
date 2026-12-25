@@ -5,7 +5,6 @@ import installationsApi from '../../../api/installationsApi'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import MicDicteeButton from '../../../components/MicDicteeButton'
 import { waHref } from '../../../lib/contactLinks'
-import { apiErrorMessage } from '../../../lib/apiError'
 import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import {
   withOfflineFallback, FIELD_OPS, BINARY_OPS, filerChoixPhotos, oublierChoixPhotos, filerMot, laisserMot,
@@ -22,7 +21,7 @@ import { etatJournee, journeeTermineeIci, noterJourneeTerminee, motEnvoyeId } fr
 import { arretAvecSaisies, useSaisiesEnAttente } from './saisiesEnAttente'
 import { makeOpId } from '../../../lib/offlineOutbox'
 import { useConfirm } from '../../../providers/confirm-context'
-import { raisonEchec } from './raisonEchec'
+import { phraseDuRefus, raisonEchec } from './raisonEchec'
 
 /* ACHT1361 — téléphone « Fin de journée » (maquette TelPhotos.dc.html, 390 × 844),
    ouverte depuis « Ma journée ». Le compte rendu se remplit seul depuis
@@ -495,7 +494,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     try {
       if (await envoyerPhoto(stop.id, fichier, 'chantier_nettoye', { apresEnvoi: rafraichir })) setNettoyeIci(true)
     }
-    catch (err) { setRefus(`Photo du chantier nettoyé non enregistrée : ${sansPoint(apiErrorMessage(err, 'réessayez'))}.`) }
+    catch (err) { setRefus(`Photo du chantier nettoyé non enregistrée : ${sansPoint(phraseDuRefus(err, 'réessayez'))}.`) }
     finally { setBusy(false) }
   }
   const ckJour = b.checklist_jour
@@ -623,7 +622,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
       lireIssue(await Promise.resolve(onTerminee?.(jourIntermediaire ? null : stop)).catch(() => null))
     } catch (err) {
       verrou.current = false
-      setRefus(`Retour au dépôt non enregistré : ${sansPoint(apiErrorMessage(err, 'réessayez'))}.`)
+      setRefus(`Retour au dépôt non enregistré : ${sansPoint(phraseDuRefus(err, 'réessayez'))}.`)
     } finally { setBusy(false) }
   }
 
@@ -646,7 +645,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
       setApercu({ message, url, wa_url: r?.data?.wa_url ?? '' })
     } catch (err) {
       setRefus(err?.response?.status === 409
-        ? apiErrorMessage(err, 'Ce client a demandé à ne plus être contacté.')
+        ? phraseDuRefus(err, 'Ce client a demandé à ne plus être contacté.')
         : err?.response?.status === 403
         ? 'Vous n’avez pas le droit d’envoyer ce compte rendu au client : demandez à votre responsable.'
         : `Compte rendu : lien non disponible (${sansPoint(raisonEchec(err, 'réessayez'))}).`)
