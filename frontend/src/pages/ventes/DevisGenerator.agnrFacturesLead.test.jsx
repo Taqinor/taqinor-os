@@ -634,6 +634,34 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     expect(panneauxEnvoyes(await creer(clic, vue))).toEqual([3])
   }, 90000)
 
+  it('A composé, ÉCHANGÉ, brouillon repris, puis lead B : aucune quantité de A ne passe sur B', async () => {
+    const avant = await ouvrir(LEAD_E, [LEAD_N])
+    composeFidele(avant.compose)
+    await avant.solder(rend(6, 7))
+    await avant.clic(auto())
+    await avant.solder(rend(6, 7))
+    await echanger(avant.clic, /^Panneau/, /Panneau Canadien Solar 715W/)
+    await echanger(avant.clic, /^Onduleur réseau/, /Onduleur réseau 5kW/)
+    const cle = `taqinor:draft:devis:lead:${LEAD_E.id}`
+    await waitFor(() => expect(localStorage.getItem(cle)).toMatch(/Canadien Solar 715W/), { timeout: 5000 })
+    const garde = localStorage.getItem(cle)
+    avant.vue.unmount()
+    // La clé lue au montage est « devis:new » : c’est là que le brouillon est proposé.
+    localStorage.removeItem(cle)
+    localStorage.setItem('taqinor:draft:devis:new', garde)
+    const { clic, solder, compose, stable, vue } = await ouvrir(LEAD_E, [LEAD_N])
+    composeFidele(compose)
+    const panneauxAffiches = () => [...document.querySelectorAll('[data-line-key] input')].map((x) => x.value).join('|')
+    await clic(boutons().find((b) => /Reprendre le brouillon/.test(b.textContent)))
+    expect(panneauxAffiches()).toMatch(/Panneau Canadien/)
+    await choisir(LEAD_N.id, stable)
+    expect(panneauxAffiches()).not.toMatch(/Panneau Canadien/)
+    await solder(rend(3, 3))
+    await clic(auto())
+    await solder(rend(3, 3))
+    expect(panneauxEnvoyes(await creer(clic, vue))).toEqual([3])
+  }, 90000)
+
   it('A composé puis lignes AJOUTÉES à la main : elles suivent le vendeur sur B', async () => {
     const { clic, solder, compose, stable } = await ouvrir(LEAD_E, [LEAD_N])
     composeFidele(compose)

@@ -53,6 +53,9 @@ export const withKeys = (rows) => rows.map(r => ({
   // envoyé au serveur) : une recomposition retire une ligne composée hier et
   // absente aujourd'hui, mais garde une ligne ajoutée à la main.
   compose: !!r.compose,
+  // Marqueur d'ÉCRAN « produit échangé sur une ligne composée » : un brouillon
+  // repris doit encore la retirer quand on passe à un autre lead.
+  echange: !!r.echange,
   // ERR-AGNR42 — base légale d'une ligne à TVA 0 % : sans elle, toute
   // recomposition (Auto-remplir) la vidait alors que le 0 % survivait.
   tvaBaseLegale: r.tvaBaseLegale ?? '',
