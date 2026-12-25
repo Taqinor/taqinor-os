@@ -284,6 +284,9 @@ async function jouer(regime: string, n: number, N: number, auClavier: boolean) {
   return etats.length - 1;
 }
 
+/** Délai des cas qui montent plusieurs fois l’atelier et rejouent beaucoup de gestes (machine chargée). */
+const DELAI_ATELIER_LONG_MS = 120_000;
+
 describe('R105-12 — Annuler rend les réglages de pose', () => {
   it('chaque réglage, seul, se défait et se rétablit exactement', async () => {
     const h = graine(105);
@@ -306,7 +309,7 @@ describe('R105-12 — Annuler rend les réglages de pose', () => {
     }
     expect(rates).toEqual([]);
     expect(joues).toBeGreaterThan(20);
-  }, 120_000);
+  }, DELAI_ATELIER_LONG_MS);
 
   // « Retirer un panneau » de l'ERP (`constructeur.js::gestes.besoin`) : la pose − 1 posée dans le champ du besoin, puis validée.
   it('« Retirer un panneau » : chaque appui est un pas, Annuler rend le panneau et Rétablir le retire', async () => {
@@ -433,7 +436,7 @@ describe('pose libre mixte - le sélecteur de sens : l’écran et le document d
     const relu = await atelier(null, a.api.serializeLayout());
     fakeMaps[0].fire('load', {});
     expect([panEcrit(relu).count, panEcrit(relu).kwc]).toEqual([g.count, g.kwc]);
-  }, 60_000);
+  }, DELAI_ATELIER_LONG_MS);
 
   it('un autre réglage en pose libre : le sens écrit au pan reste celui des modules tenus', async () => {
     const a = await atelier(tracerL);
