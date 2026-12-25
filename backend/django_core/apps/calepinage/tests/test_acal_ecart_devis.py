@@ -121,6 +121,23 @@ class EcartDevisTest(BaseApiCalepinage):
                 self.assertNotIn('révision', html)
                 self.assertIn('brouillon' if langue == 'fr' else 'still a draft', html)
 
+    def test_acal2150_la_carte_de_l_assistant_ne_recoit_aucun_ecart_a_zero(self):
+        """``resume_compact`` (carte du Copilote) : un écart arrondi à 0,0 % n'est pas servi (``null``)."""
+        from apps.calepinage.services.assistant import resume_compact
+
+        calepinage = self._calepinage()
+        # P50 devis + 0,4 kWh : deux chiffres différents, un écart de 0,0 %.
+        for production, attendu in ((P50 - 0.4, None), (PRODUCTION_DEVIS, 50.9)):
+            with self.subTest(production=production):
+                self.devis.etude_params = {'production_annuelle': production, 'production_source': 'saisie'}
+                self.devis.save()
+                frais = Calepinage.objects.get(pk=calepinage.pk)
+                servi = resultat_calepinage(frais, materiel=MATERIEL)
+                with mock.patch('apps.calepinage.selectors.resultat_servi', return_value=servi):
+                    devis = resume_compact(frais)['devis']
+                self.assertEqual(devis['id'], self.devis.pk)
+                self.assertEqual(devis['ecart_pct'], attendu)
+
     def test_resultat_publie_ecart_devis(self):
         resultat = resultat_calepinage(self._calepinage(), materiel=MATERIEL)
         self.assertTrue(resultat['simule'])
@@ -211,6 +228,13 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertNotIn(self.client_a.nom, sortie.getvalue() + fin.getvalue())
         self.devis.refresh_from_db()
         self.assertEqual(self.devis.etude_params['production_annuelle'], PRODUCTION_DEVIS)
+        # ACAL2149 — bornée à la société demandée : une autre société ne voit aucun de ces devis.
+        ailleurs = io.StringIO()
+        with mock.patch('apps.calepinage.services.electrique.resultat_calepinage',
+                        side_effect=avec_le_materiel_de_l_essai):
+            call_command('lister_devis_deux_productions', company_id=self.autre.pk, stdout=ailleurs,
+                         stderr=io.StringIO())
+        self.assertEqual(list(csv.DictReader(io.StringIO(ailleurs.getvalue()))), [])
 
     def test_lot69_liste_des_tables_ombrage_perimees_lecture_seule(self):
         """Lot 69 (ombrage-perime) — ``lister_tables_ombrage_perimees`` liste le calepinage dont un pan porte une table
@@ -552,6 +576,23 @@ class EcartDevisSansRenduTest(SimpleTestCase):
                 self.assertEqual(ecart['ecart_pct'], 0.0)
                 self.assertEqual(ecart['mention'], '')
         self.assertEqual(self._ecart(4000.0)['mention'], MENTION_ECART_DEVIS_BROUILLON)
+
+    def test_acal2150_le_rapport_n_imprime_aucune_ligne_d_ecart_a_zero(self):
+        """Deux chiffres différents au kWh mais un écart de 0,0 % : le rapport garde les deux productions,
+        sans ligne « Écart simulation / devis » ni note vide."""
+        from apps.calepinage.services.documents.libelles_document import libelle
+
+        ecart = self._ecart(Decimal('4809'))
+        self.assertEqual(ecart['ecart_pct'], 0.0)
+        for langue, figures in (('fr', ('4\u202f809', '4\u202f808')), ('en', ('4,809', '4,808'))):
+            with self.subTest(langue=langue):
+                html = html_de_section({'resultat': {'ecart_devis': ecart}, 'langue': langue})
+                for figure in figures:
+                    self.assertIn(figure, html)
+                self.assertNotIn(libelle('prod_ecart_devis', langue), html)
+                self.assertNotIn('<p class="note"></p>', html)
+        autre = html_de_section({'resultat': {'ecart_devis': self._ecart(4000.0)}})
+        self.assertIn(libelle('prod_ecart_devis', 'fr'), autre)
 
     def test_la_phrase_porte_la_figure_du_devis_sans_rendu(self):
         ecart = self._ecart(Decimal('3628'))
@@ -1045,6 +1086,42 @@ class ListeDesDevisCasCTest(SimpleTestCase):
         'poseSurfaces': [{'id': 'TERRAIN', 'kind': 'sol', 'label': 'Champ au sol', 'moduleWc': 550,
                           'rowAzimuthDeg': 180, 'tiltDeg': 25, 'engine': {'modules': 18}}],
     }
+
+    def test_acal2149_option_batterie_onduleur_du_moteur_contre_onduleur_du_calepinage(self):
+        """ACAL2149 (décision B, D-ACAL-311) — devis à option batterie : listé quand l'onduleur du moteur
+        n'est pas celui que lit le calepinage ; la valeur future n'est donnée que sur une simulation à jour."""
+        from apps.calepinage.management.commands.lister_devis_deux_productions import (
+            MOTIF_B_NON_SIMULE, lignes_du_devis,
+        )
+
+        module = 'apps.calepinage.management.commands.lister_devis_deux_productions.'
+        base = 'apps.calepinage.selectors_devis.'
+        calepinage = SimpleNamespace(pk=7, company_id=1, company=SimpleNamespace(pk=1))
+        devis = {'devis': 5, 'reference': 'DEV-5', 'statut': 'envoye', 'date_envoi': None,
+                 'onduleur_du_moteur': 11}
+
+        def lire(option, du_calepinage, perime=False):
+            with mock.patch(base + 'devis_et_onduleur_du_moteur', return_value=devis), \
+                    mock.patch(base + 'conception_retenue_du_devis_id',
+                               return_value=dict(option, production_annuelle_kwh=10000.0)), \
+                    mock.patch(base + 'productible_pose_servi',
+                               return_value={'p50_kwh': 9000.0, 'complete': True, 'perime': perime}), \
+                    mock.patch(base + 'tolerance_kwc_calepinage', return_value=0.1), \
+                    mock.patch(base + 'devis_lu_par_pk', return_value=None), \
+                    mock.patch(module + '_onduleur_lu_par_le_calepinage', return_value=du_calepinage):
+                return lignes_du_devis(5, calepinage)
+
+        for option in ({'option': 'avec'}, {'option': 'sans', 'deux_options': True}):
+            with self.subTest(option=option):
+                [ligne] = lire(option, 22)
+                self.assertEqual((ligne['cas'], float(ligne['valeur_actuelle_kwh']),
+                                  float(ligne['valeur_future_kwh'])), ('B', 10000.0, 9000.0))
+                self.assertEqual(ligne['motif'], 'onduleur du moteur 11, onduleur lu par le calepinage 22')
+        [perimee] = lire({'option': 'avec'}, 22, perime=True)
+        self.assertEqual(perimee['valeur_future_kwh'], '')
+        self.assertIn(MOTIF_B_NON_SIMULE, perimee['motif'])
+        self.assertEqual(lire({'option': 'avec'}, 11), [])  # même onduleur : rien à lister
+        self.assertEqual(lire({'option': 'sans'}, 22), [])  # sans option batterie : rien
 
     def test_toit_et_sol_liste_les_deux_kwc_sans_prix_invente(self):
         from apps.calepinage.management.commands.lister_devis_deux_productions import (

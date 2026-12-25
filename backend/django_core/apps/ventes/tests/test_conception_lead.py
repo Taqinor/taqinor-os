@@ -24,7 +24,9 @@ from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
 
-from apps.ventes.tests._conception_fixtures import _absents_sans_mode_meteo, _reglages_de_la_societe
+from apps.ventes.tests._conception_fixtures import (
+    _absents_sans_mode_meteo, _recommandee, _reglages_de_la_societe,
+)
 
 DOSSIER = Path(__file__).resolve().parents[1] / 'contract_samples'
 CONTRAT = DOSSIER / 'conception_lead.json'
@@ -33,7 +35,7 @@ CONTRAT = DOSSIER / 'conception_lead.json'
 CLES_RESULTAT = {
     'etat', 'refus', 'marche', 'option_retenue', 'valeurs', 'blocs',
     'suppositions', 'entrees_utilisees', 'empreinte', 'niveau_regles',
-    'version_moteur',
+    'version_moteur', 'livrabilite',
 }
 #: Ce que la version RANGÉE ajoute (§4, §5) ; ``lead`` / ``calepinage`` /
 #: ``empreinte_pose`` : le porteur et la pose utilisée (ADEV131).
@@ -64,7 +66,7 @@ VALEURS_SOLAIRES = {
 }
 #: La table §2 en agricole (la pompe remplace taille / matériel / bilan).
 VALEURS_POMPAGE = {'nb_panneaux', 'puissance_kwc', 'pompe', 'variateur', 'm3_jour'}
-CLES_CORPS_APERCU = {'lead', 'calepinage', 'entrees', 'imposes', 'investissement'}
+CLES_CORPS_APERCU = {'lead', 'calepinage', 'devis', 'entrees', 'imposes', 'investissement'}
 #: ADEV137 — la forme des champs imposés de ``POST devis/auto/`` (celle du moteur).
 CLES_IMPOSES = {'nb_panneaux', 'panneau_produit_id', 'onduleur_produit_id', 'onduleur_kw',
                 'onduleur_phase', 'batterie_produit_id', 'batterie_kwh'}
@@ -167,7 +169,7 @@ class ContratConceptionLeadTests(SimpleTestCase):
         self.assertEqual(set(apercu['corps']['imposes']), CLES_IMPOSES)
         from apps.ventes.domain.composition_imposee import CHAMPS_IMPOSES
         self.assertEqual(CLES_IMPOSES, set(CHAMPS_IMPOSES))  # une seule forme : celle du moteur
-        self.assertEqual(set(apercu['reponse']), CLES_RESULTAT)
+        self.assertEqual(set(apercu['reponse']), CLES_RESULTAT | {'sur_la_pose'})
         # Une valeur tapée et non enregistrée n'est jamais dite « du lead ».
         for champ, entree in apercu['reponse']['entrees_utilisees'].items():
             self.assertIn(entree['source'], SOURCES_ENTREE | {'saisie'}, champ)
@@ -1239,7 +1241,7 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
         resultat = self._calculer(company, lead, toit=toit)
         self.assertEqual((resultat.etat, resultat.absents),
                          ('complet', _absents_sans_mode_meteo(nom.startswith('agr_'))), resultat.refus)
-        etude_params = dict(resultat.etude_params)
+        etude_params = dict(resultat.etude_params, **_recommandee(resultat, resultat.etude_params))
         if appel.get('journal'):  # un appelant À JOURNAL fait ranger ses suppositions
             etude_params.update(cles_rapides(resultat.journal))
         photo = {'etude_params': etude_params, 'lignes': _photo_des_lignes(resultat.lignes),
@@ -1256,7 +1258,7 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
 
     def _forme_du_contrat(self, resultat):
         sortie = resultat.sortie()
-        self.assertEqual(set(sortie), CLES_RESULTAT)
+        self.assertEqual(set(sortie), CLES_RESULTAT - {'livrabilite'})  # servie, pas du moteur
         self.assertEqual(_cles_interdites(_json(sortie)) + _cles_interdites(_json(resultat.etude_params))
                          + _cles_interdites(_json(resultat.conception_electrique))
                          + _cles_interdites(_json(resultat.journal)), [])
@@ -2386,7 +2388,7 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
         reponse = api.post(URL_APERCU, {'lead': lead.pk, 'entrees': {'facture_hiver': 3600}}, format='json')
         self.assertEqual(reponse.status_code, 200, reponse.content[:300])
         tapee = reponse.json()
-        self.assertEqual(set(tapee), CLES_RESULTAT)
+        self.assertEqual(set(tapee), CLES_RESULTAT | {'sur_la_pose'})
         self.assertEqual(tapee['entrees_utilisees']['facture_hiver'], {'valeur': 3600.0, 'source': 'saisie'})
         with CaptureQueriesContext(connection) as requetes:
             fiche, _refus = apercu_conception(lead, company)
@@ -2429,7 +2431,7 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
         reponse = api.post(URL_APERCU, corps, format='json')
         self.assertEqual(reponse.status_code, 200, reponse.content[:300])  # avant : 400 « Porteur requis »
         sans_lead = reponse.json()
-        self.assertEqual(set(sans_lead), CLES_RESULTAT)
+        self.assertEqual(set(sans_lead), CLES_RESULTAT | {'sur_la_pose'})
         self.assertEqual(sans_lead['entrees_utilisees']['facture_hiver'], {'valeur': 1800.0, 'source': 'saisie'})
         par_lead, _refus = apercu_conception(lead, company)
         self.assertEqual(sans_lead['valeurs'], par_lead['valeurs'])  # un seul moteur, un seul chiffre
@@ -2583,7 +2585,8 @@ class PariteStockeeTests(_emprunt(RelanceConceptionTests, '_relancer'),
         rangee = ConceptionLead.objects.get(pk=relance.conception.pk)
         self.assertEqual(rangee.etat, 'complet', rangee.refus)
         self.assertEqual(_cles_interdites(rangee.blocs) + _cles_interdites(rangee.valeurs), [])
-        stockes = json.loads(json.dumps(_normaliser_figeage(rangee.blocs), default=str))
+        stockes = json.loads(json.dumps(
+            _normaliser_figeage(dict(rangee.blocs, **_recommandee(rangee, rangee.blocs))), default=str))
 
         golden = json.loads((DOSSIER_FIGEAGE / f'{nom}.json').read_text(encoding='utf-8'))
         ecarts = _ecarts_figeage(_sans_journal(golden['etude_params']), stockes, '$.blocs')

@@ -14,7 +14,7 @@ import {
 } from '../../../../features/ventes/solar'
 import { consoAnnuelleDepuisFactures } from '../../../../features/ventes/calc/tarifs.js'
 import {
-  lignesAffichables, verdictBatteriePourTaille, falaiseAffichable, glitchAnnuel,
+  lignesAffichables, verdictOptionAvec, falaiseAffichable, glitchAnnuel,
   donneesHorairesDeConception, serieEconomiesMensuelles,
 } from '../../../../features/ventes/etudeHorairePreviewPur'
 import { toucheNbPanneauxPourComposition } from '../../../../features/ventes/quote/sizingReducer'
@@ -154,6 +154,7 @@ export function useApercuEtude(ctx) {
   const calepinagePose = calepinageDuDevis?.a_jour === true && !dirty ? calepinageDuDevis.id : null
   const corpsConception = corpsApercuConception({
     leadId, modeInstallation, fHiver, fEte, consommation: consommationImposee, calepinage: calepinagePose,
+    devis: editId,
     investissement: { sans: totals?.totalSans, avec: totals?.totalAvec },
     clientId, ville: sansLead.ville,
   })
@@ -173,6 +174,8 @@ export function useApercuEtude(ctx) {
   // La conception affichée est-elle l'APERÇU de cet écran (payback sur ses lignes) ?
   // La version rangée porte le payback d'un devis de RÉFÉRENCE : jamais affiché ici.
   const surApercu = conceptionEcran.apercuServi
+  // MAJEUR1 — le serveur dit si l'aperçu lit la pose du calepinage du lead (devis neuf : l'écran n'en nomme aucun).
+  const surPoseDuLead = surApercu && conceptionEcran.conception?.sur_la_pose === true
 
   // E7d (revue lot 4, M3) — UNE SOURCE PAR BLOC. Le graphe mensuel, la falaise,
   // le verdict batterie, le tableau de dimensionnement ET la recommandation de
@@ -259,15 +262,19 @@ export function useApercuEtude(ctx) {
   const apercuProductionKwhAvec = (chiffres && valeursServies.sans && valeursServies.avec
     && chiffres.productionAvec !== chiffres.productionSans) ? chiffres.productionAvec : null
   const apercuEcoSans = chiffres?.ecoSans ?? null
-  // CJ2b — le moteur dit, POUR LA TAILLE CHIFFRÉE (le kWc de l'option avec de la
-  // MÊME conception), si l'option batterie est électriquement livrable ; sinon
-  // les cartes « Avec batterie » affichent la raison, aucun montant.
-  const kwcAvecServi = (valeursServies.avec || valeursServies.sans)?.puissance_kwc?.valeur ?? null
-  const verdictBatterieServeur = etudeHoraireAnnuelAvec
-    ? verdictBatteriePourTaille(lignesAffichables(etudeHoraireDonneesPourAvec?.dimensionnement), kwcAvecServi)
-    : null
+  // CJ2b / MAJEUR1 — le moteur dit si l'option batterie est livrable à SA taille
+  // (`livrabilite`, le verdict que lit aussi la fiche du lead) ; sinon les cartes
+  // « Avec batterie » affichent la raison, aucun montant.
+  const verdictBatterieServeur = verdictOptionAvec(conceptionEcran.conception)
   const batterieInvendableServeur = verdictBatterieServeur
     ? !verdictBatterieServeur.vendable : false
+  // MAJEUR1f — le conseil « Auto » est l'option SERVIE (`livrabilite.option` : une batterie choisie dans la pose ou
+  // sur la fiche reste) ; `option` nulle (l'aperçu « avec » seul, non livrable, que personne n'a choisi) : « sans ».
+  const optionServie = conceptionEcran.conception?.livrabilite?.option
+  // MAJEUR1i — un devis enregistré, sans retouche : l'option que SON document recommande, servie avec lui.
+  const optionDuDocument = dirty ? null : editDevis?.option_recommandee
+  const conseilSansServi = optionDuDocument ? optionDuDocument === 'Sans batterie'
+    : optionServie ? optionServie === 'sans' : batterieInvendableServeur
   // E7d (CI e2e figures-parite) — les deux options montrées, la conception n'en sert
   // qu'une (nombre de panneaux imposé : le moteur chiffre une option) : l'option avec
   // batterie n'est pas chiffrée — l'écran le DIT, jamais les chiffres de l'option sans.
@@ -308,8 +315,8 @@ export function useApercuEtude(ctx) {
     ? { modele: modeleServi, chargement: conceptionEcran.chargement, message: refusConception || null,
         champ: refusDesigne?.champ || conceptionEcran.champErreur || null, reessayer: conceptionEcran.reessayer,
         perimee: conceptionEcran.perimee, delai: conceptionEcran.delai,
-        surApercu, surPose: surApercu && calepinagePose != null,
-        estimation: surApercu && calepinageDuDevis?.id != null && calepinagePose == null }
+        surApercu, surPose: surApercu && calepinagePose != null, surPoseDuLead,
+        estimation: surApercu && calepinageDuDevis?.id != null && calepinagePose == null && !surPoseDuLead }
     : null
 
   // QJR35 — sans facture réelle ni chiffre servi, un chiffre affiché est étiqueté « exemple ».
@@ -334,7 +341,7 @@ export function useApercuEtude(ctx) {
     etudeHoraireLignes, etudeHoraireSourceLabel, etudeHoraireFalaise, etudeHoraireGlitch,
     etudeHoraireEstimationConso, ligneStockageOuverte, setLigneStockageOuverte,
     apercuProductionKwh, apercuProductionKwhAvec, apercuEcoSans, verdictBatterieServeur,
-    batterieInvendableServeur, apercuEcoAvec, apercuPaybackSans, apercuPaybackAvec, apercuPaybackSansJamais,
+    batterieInvendableServeur, conseilSansServi, apercuEcoAvec, apercuPaybackSans, apercuPaybackAvec, apercuPaybackSansJamais,
     apercuPaybackAvecJamais, signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent,
     apercuAvecAbsent,
     champVille: {

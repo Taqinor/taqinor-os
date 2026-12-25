@@ -1,4 +1,4 @@
-import { useReducer, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
 import { useConfirmDialog } from '../../../ui/confirm'
@@ -6,11 +6,12 @@ import { useDirtyGuard, confirmLeaveIfDirty } from '../../../ui/useDirtyGuard'
 import {
   reducer, initState, getField, isDirty, dirtyKeys, isSuggested, signatureCharge,
   toPayload, currentFields,
+  CLES_DETAIL_CALCULEES,
 } from './draftCore'
 import { refusEtape } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
 import { toastWithUndo } from '../../../lib/toast'
-import { getPrefetched } from './leadPrefetch'
+import { getPrefetched, clearPrefetched } from './leadPrefetch'
 import { relireConceptionLead } from './useConceptionLead'
 import fieldLabels from './fieldLabels'
 import { ecrireStockage, retirerStockage } from '../../../lib/stockageBestEffort.js'
@@ -54,6 +55,22 @@ function writeMirror(id, data) {
 function clearMirror(id) {
   retirerStockage('session', MIRROR_PREFIX + id)
 }
+// Après un enregistrement : seules les valeurs ENVOYÉES quittent le miroir, une frappe plus récente y reste.
+function retirerDuMiroir(id, envoye) {
+  const miroir = readMirror(id)
+  if (!miroir) return
+  const reste = Object.entries(miroir.draft).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(envoye[k]))
+  if (reste.length) writeMirror(id, { ...miroir, draft: Object.fromEntries(reste) })
+  else clearMirror(id)
+}
+
+// MAJEUR2 — le suivi des échanges d'UN lead : numéros de la dernière lecture demandée, posée et échouée, nombre
+// d'écritures parties, nombre encore en attente de réponse, fin de la dernière demandée, et l'écriture de champs EN FILE
+// (une au plus, sans valeur : son corps est lu quand elle part).
+function suiviDe(suivis, id) {
+  if (!suivis.has(id)) suivis.set(id, { lecture: 0, posee: 0, echec: 0, ecritures: 0, enAttente: 0, fin: null, enFile: null })
+  return suivis.get(id)
+}
 
 // LW24 — voisin déjà pré-chargé en idle (cf. leadPrefetch.js) : premier rendu
 // INSTANTANÉ avec la donnée COMPLÈTE en cache, superposée à la ligne partielle
@@ -89,16 +106,30 @@ function messageChampErreur(data) {
 }
 
 export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUserId = null, onSaved, onFieldErrors, onFieldsSaved } = {}) {
-  const [state, dispatch] = useReducer(reducer, undefined, () => {
+  const [state, afficher] = useState(() => {
     const effectiveLead = withPrefetched(lead, mode)
     const id = effectiveLead && effectiveLead.id != null ? effectiveLead.id : null
     const restoredDraft = (mode === 'edit' && id != null) ? readMirror(id) : null
     return initState({ lead: effectiveLead, mode, currentUserId, lastVille: readLastVille(), restoredDraft })
   })
+  // MAJEUR2 — UN état par lead. `stateRef` est l'état de la fiche affichée, à jour dès l'action (l'écran suit au rendu) ;
+  // `quitteesRef` garde celui des fiches quittées dont une écriture est encore attendue.
+  const stateRef = useRef(state)
+  const quitteesRef = useRef(new Map())
+  const dispatch = useCallback((action) => {
+    stateRef.current = reducer(stateRef.current, action)
+    afficher(stateRef.current)
+  }, [])
+  const etatDe = useCallback((id) => (
+    stateRef.current.leadId === id ? stateRef.current : quitteesRef.current.get(id)), [])
+  // La réponse d'un lead va à l'état de CE lead, affiché ou quitté.
+  const agir = useCallback((id, action) => {
+    if (stateRef.current.leadId === id) dispatch(action)
+    else if (quitteesRef.current.has(id)) quitteesRef.current.set(id, reducer(quitteesRef.current.get(id), action))
+  }, [dispatch])
 
   // Refs pour des callbacks STABLES (jamais de closure périmée ni de timer de
   // debounce réarmé à chaque rendu du parent).
-  const stateRef = useRef(state)
   const leadRef = useRef(lead)
   const onSavedRef = useRef(onSaved)
   const onFieldErrorsRef = useRef(onFieldErrors)
@@ -109,7 +140,6 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // Les lecteurs (debounce, leaveGuard, timers) tournent tous APRÈS commit,
   // donc voient toujours la dernière valeur committée.
   useEffect(() => {
-    stateRef.current = state
     leadRef.current = lead
     onSavedRef.current = onSaved
     onFieldErrorsRef.current = onFieldErrors
@@ -124,87 +154,122 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   const setOpenedAt = (id, at) => {
     if (openedAtRef.current.id === id && at) openedAtRef.current = { id, at }
   }
-  // Suivi du lead/mode chargé, pour ne LOAD_LEAD qu'à un vrai changement.
-  const loadedRef = useRef(lead && lead.id != null ? lead.id : null)
-  const loadedModeRef = useRef(mode)
+  const visiteRef = useRef(0)  // +1 à chaque fiche chargée : une demande de sortie ne vaut que pour SA visite
 
   // Filet navigateur (beforeunload) — même contrat que les 7 adoptants VX166.
   useDirtyGuard(isDirty(state))
 
-  const abandonneRef = useRef(false)  // AERR166 — « Abandonner » : rien ne repart au démontage
-  const setField = useCallback((key, value) => {
-    abandonneRef.current = false  // AERR166 — une nouvelle frappe re-part au démontage
-    dispatch({ type: 'SET_FIELD', key, value })
-  }, [])
+  const setField = useCallback((key, value) => { dispatch({ type: 'SET_FIELD', key, value }) }, [dispatch])
 
-  // ── flush : le PATCH partiel (blueprint D2#3) ────────────────────────────
-  const flightRef = useRef(null)
+  // MAJEUR2 — l'ordre des réponses est tenu PAR LEAD. Les écritures d'un lead se suivent (une à la fois) ; une lecture
+  // n'est posée que si aucune écriture de CE lead n'est partie entre son départ et son retour. D'où : une réponse
+  // ne vaut que pour son lead, et rien de plus ancien que l'état affiché n'est posé.
+  // `tache` s'exécute quand son tour vient ; elle compte pour attendue jusqu'à ce que sa réponse soit posée.
+  const suivisRef = useRef(new Map())
+  const mettreEnFile = useCallback((id, tache) => {
+    const suivi = suiviDe(suivisRef.current, id)
+    const precedente = suivi.enAttente ? suivi.fin : null
+    suivi.enAttente += 1
+    const travail = (async () => {
+      try {
+        if (precedente) await precedente
+        return await tache()
+      } finally {
+        suivi.enAttente -= 1
+        if (!suivi.enAttente) quitteesRef.current.delete(id)   // le miroir garde ce qui n'est pas enregistré
+      }
+    })()
+    suivi.fin = travail.then(() => {}, () => {})  // la fin seule : l'échec est traité par l'appelant
+    return travail
+  }, [])
+  // Le PATCH lui-même, appelé seulement depuis une tâche de la file.
+  const patcher = useCallback(async (id, corps) => {
+    suiviDe(suivisRef.current, id).ecritures += 1
+    try {
+      return (await crmApi.updateLead(id, corps)).data
+    } finally {
+      clearPrefetched(id)  // LW24 — la copie pré-chargée date d'avant l'écriture
+    }
+  }, [])
+  // Rend la fiche posée, ou `null` quand cette lecture n'a plus d'objet : fiche quittée, ou lecture plus récente qui
+  // prend le relais. Pas de boucle : chaque GET de plus suppose une écriture locale de plus, et seule la dernière
+  // lecture demandée est rejouée. Un échec de la dernière lecture est dit à l'écran (`state.nonRelue`).
+  const relire = useCallback(async (id, config) => {
+    const suivi = suiviDe(suivisRef.current, id)
+    const numero = ++suivi.lecture
+    for (;;) {
+      while (suivi.enAttente) await suivi.fin
+      if (stateRef.current.leadId !== id) return null
+      const { ecritures } = suivi
+      if (numero !== suivi.lecture) return null  // une lecture plus récente est en route
+      let res
+      try {
+        res = (await (config ? crmApi.getLead(id, config) : crmApi.getLead(id))).data
+      } catch (err) {
+        if (numero === suivi.lecture && stateRef.current.leadId === id) {
+          suivi.echec = numero
+          dispatch({ type: 'RELECTURE', id, echec: true })
+        }
+        throw err
+      }
+      if (stateRef.current.leadId !== id || numero < suivi.posee) return null
+      if (ecritures !== suivi.ecritures) continue
+      suivi.posee = numero
+      dispatch({ type: 'SET_SERVER', res })
+      dispatch({ type: 'RELECTURE', id, echec: suivi.echec > numero })
+      if (res) setOpenedAt(res.id, res.date_modification)
+      return res
+    }
+  }, [dispatch])
+
+  // ── L'écriture des champs d'un lead (blueprint D2#3 : PATCH partiel) ──────
   // R43-7 — champs du dernier refus (400/409) : le succès SUIVANT efface aussi leur alerte, même si le champ n'est plus
   // envoyé (valeur remise à celle du serveur) — sinon « … plage de 0 h » survivait à l'enregistrement réussi.
   const refusesRef = useRef([])
-  const flush = useCallback(async ({ force = false, checkStale = false } = {}) => {
-    let st = stateRef.current
-    if (st.mode !== 'edit') return true          // création = pas d'autosave
-    // Un flush déjà en vol ? On l'ATTEND puis on ré-évalue (critique Fable #4 :
-    // « return true » mentait — leaveGuard fermait avec des frappes-en-vol
-    // jamais envoyées). Boucle bornée : chaque tour attend un vrai vol.
-    for (let i = 0; i < 5 && st.inflight && flightRef.current; i += 1) {
-      await flightRef.current.catch(() => {})
-      st = stateRef.current
-    }
-    let keys = dirtyKeys(st)
+  // Au départ : le corps est ce que l'utilisateur veut MAINTENANT pour ce lead. Rend `true` si tout est enregistré.
+  const envoyerChamps = useCallback(async (id) => {
+    const affichee = () => stateRef.current.leadId === id
+    const etat = etatDe(id)
+    let keys = etat ? dirtyKeys(etat) : []
     if (!keys.length) return true
     // Règle métier (critique Fable #6) : « perdu » sans motif ne part JAMAIS —
     // l'ancien formulaire bloquait la soumission ; en autosauvegarde on retient
     // la clé et on marque le champ motif jusqu'à ce qu'il soit rempli.
-    if (keys.includes('perdu') && getField(st, 'perdu')
-        && !String(getField(st, 'motif_perte') || '').trim()) {
+    if (keys.includes('perdu') && getField(etat, 'perdu')
+        && !String(getField(etat, 'motif_perte') || '').trim()) {
       keys = keys.filter((k) => k !== 'perdu')
-      onFieldErrorsRef.current?.({ motif_perte: 'Motif requis pour marquer le lead perdu.' })
+      if (affichee()) onFieldErrorsRef.current?.({ motif_perte: 'Motif requis pour marquer le lead perdu.' })
       if (!keys.length) return false
     }
-    // Garde stale (VX243c) — uniquement sur les flushs manuels / de sortie
-    // (jamais un GET par frappe débouncée). Un échec de vérif ne bloque JAMAIS.
-    if (checkStale && !force && st.leadId != null) {
-      try {
-        const latest = (await crmApi.getLead(st.leadId)).data
-        const latestAt = latest && latest.date_modification
-        if (latestAt && openedAtRef.current.id === st.leadId
-            && openedAtRef.current.at && latestAt !== openedAtRef.current.at) {
-          dispatch({
-            type: 'SET_STALE',
-            theirs: (latest && (latest.updated_by_nom || latest.archived_by_nom)) || null,
-            at: latestAt,
-          })
-          return false
-        }
-      } catch { console.warn('useLeadDraft (setOpenedAt) : best-effort : ne jamais bloquer une sauvegarde légitime') }
-    }
+    const signature = signatureCharge(etat)   // ALEA18 — charge telle que tentée
+    if (!affichee() && etat.refused === signature) return false  // refusée depuis que la fiche est quittée : le miroir la garde
     const subset = {}
-    for (const k of keys) subset[k] = st.draft[k]
-    const signature = signatureCharge(st)   // ALEA18 — charge telle que tentée
-    dispatch({ type: 'FLUSH_START', keys })
-    const flight = crmApi.updateLead(st.leadId, toPayload(subset)).then((r) => r.data)
-    flightRef.current = flight
+    for (const k of keys) subset[k] = etat.draft[k]
+    agir(id, { type: 'FLUSH_START', keys })
     try {
-      const res = await flight
-      dispatch({ type: 'FLUSH_SUCCESS', res })
+      const res = await patcher(id, toPayload(subset))
+      agir(id, { type: 'FLUSH_SUCCESS', res })
       // ALEA18 — un enregistrement réussi EFFACE l'erreur périmée sous les
       // champs qu'il vient d'écrire (jamais celle d'un champ non envoyé).
-      onFieldsSavedRef.current?.([...new Set([...keys, ...refusesRef.current])])
-      refusesRef.current = []
+      if (affichee()) {
+        onFieldsSavedRef.current?.([...new Set([...keys, ...refusesRef.current])])
+        refusesRef.current = []
+      }
       // Écho serveur pour NOTRE lead uniquement (une réponse d'un autre lead
       // est jetée par le réducteur, on ne touche alors ni le miroir ni onSaved).
-      if (res && res.id === st.leadId) {
-        setOpenedAt(st.leadId, res.date_modification)
-        clearMirror(st.leadId)
-        relireConceptionLead(st.leadId)  // R5A-N6 — une fiche enregistrée peut créer/périmer la conception : relue une fois
+      if (res && res.id === id) {
+        setOpenedAt(id, res.date_modification)
+        retirerDuMiroir(id, subset)
+        relireConceptionLead(id)  // R5A-N6 — une fiche enregistrée peut créer/périmer la conception : relue une fois
+        // MAJEUR2 — le PATCH n'embarque pas les blocs calculés (gardés à l'écran) : relus sans bloquer ni toaster.
+        if (CLES_DETAIL_CALCULEES.some((c) => etat.server && c in etat.server && !(c in res))) {
+          relire(id, { suppressErrorToast: true })
+            .catch(() => console.warn('useLeadDraft (flush) : relecture du détail impossible — valeurs gardées'))
+        }
         onSavedRef.current?.(res)
       }
       return true
     } catch (err) {
-      // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (le brouillon local de A garde sa saisie).
-      if (stateRef.current.leadId !== st.leadId) return false
       // RÈGLE FONDATEUR 08/09/2026 — le message NOMME le champ fautif quand la
       // réponse 400 en porte un exploitable (messageChampErreur ci-dessus) ;
       // sinon on retombe sur le générique historique (detail, ou le message
@@ -219,25 +284,68 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       const refuse400 = err?.response?.status === 400 || err?.response?.status === 409
       const champErreur = refuse400 ? messageChampErreur(err.response.data) : null
       const message = champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
-      dispatch({ type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null })
-      if (refuse400) refusesRef.current = keys
+      agir(id, { type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null })
+      // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (l'état de A et sa copie locale gardent sa saisie).
+      if (!affichee()) return false
       toast.error(message)
+      if (refuse400) refusesRef.current = keys
       // Erreurs PAR CHAMP d'un 400 DRF (critique Fable #6) : sans ce relais,
       // l'utilisateur ne savait jamais QUEL champ bloquait l'autosauvegarde.
       if (refuse400 && err.response.data) {
         onFieldErrorsRef.current?.(err.response.data)
       }
       return false
-    } finally {
-      if (flightRef.current === flight) flightRef.current = null
     }
-  }, [])
+  }, [agir, etatDe, patcher, relire])
+  // Jamais plus d'UNE écriture de champs en file par lead : une demande de plus rejoint celle qui attend, puisqu'elle
+  // enverra de toute façon la dernière valeur voulue.
+  const enregistrer = useCallback((id) => {
+    const suivi = suiviDe(suivisRef.current, id)
+    if (suivi.enFile) return suivi.enFile
+    let partie = false
+    const envoi = mettreEnFile(id, () => {
+      partie = true
+      suivi.enFile = null
+      return envoyerChamps(id)
+    })
+    if (!partie) suivi.enFile = envoi
+    return envoi
+  }, [mettreEnFile, envoyerChamps])
+
+  // ── flush : enregistrer la fiche affichée ────────────────────────────────
+  const flush = useCallback(async ({ force = false, checkStale = false } = {}) => {
+    const { mode: modeFiche, leadId: id } = stateRef.current
+    if (modeFiche !== 'edit' || !isDirty(stateRef.current)) return true   // création = pas d'autosave
+    // Garde stale (VX243c) — uniquement sur les flushs manuels / de sortie
+    // (jamais un GET par frappe débouncée). Un échec de vérif ne bloque JAMAIS.
+    if (checkStale && !force && id != null) {
+      const suivi = suiviDe(suivisRef.current, id)
+      while (suivi.enAttente) await suivi.fin     // nos propres écritures changent `date_modification`
+      if (!isDirty(etatDe(id) ?? {})) return true
+      const { ecritures } = suivi
+      try {
+        const latest = (await crmApi.getLead(id)).data
+        const latestAt = latest && latest.date_modification
+        // Une écriture de cette fiche partie entre-temps : la date lue ne dit plus rien d'un autre utilisateur.
+        if (ecritures === suivi.ecritures && latestAt && openedAtRef.current.id === id
+            && openedAtRef.current.at && latestAt !== openedAtRef.current.at) {
+          agir(id, {
+            type: 'SET_STALE',
+            theirs: (latest && (latest.updated_by_nom || latest.archived_by_nom)) || null,
+            at: latestAt,
+          })
+          return false
+        }
+      } catch { console.warn('useLeadDraft (setOpenedAt) : best-effort : ne jamais bloquer une sauvegarde légitime') }
+    }
+    return enregistrer(id)
+  }, [agir, etatDe, enregistrer])
 
   // « Réessayer » (bandeau d'erreur) et « Enregistrer quand même » (bandeau stale).
   const retry = useCallback(() => flush({ force: true }), [flush])
-  const saveAnyway = useCallback(() => { dispatch({ type: 'CLEAR_STALE' }); return flush({ force: true }) }, [flush])
-  const dismissStale = useCallback(() => dispatch({ type: 'CLEAR_STALE' }), [])
-  const clearRestored = useCallback(() => dispatch({ type: 'CLEAR_RESTORED' }), [])
+  const saveAnyway = useCallback(() => { dispatch({ type: 'CLEAR_STALE' }); return flush({ force: true }) }, [dispatch, flush])
+  const dismissStale = useCallback(() => dispatch({ type: 'CLEAR_STALE' }), [dispatch])
+  const clearRestored = useCallback(() => dispatch({ type: 'CLEAR_RESTORED' }), [dispatch])
 
   // ── leaveGuard : flush-puis-agir pour TOUTES les sorties (blueprint D2#5) ──
   const leaveGuard = useCallback(async (action) => {
@@ -250,7 +358,12 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     if (!isDirty(st)) { action?.(); return true }
     // Sortie = flush AVEC garde de fraîcheur (VX243c — critique Fable #3 :
     // checkStale n'avait AUCUN appelant, le bandeau stale était mort).
+    // MAJEUR2 — la sortie demandée ici ne vaut que pour cette visite : fiche changée entre-temps, il n'y a plus ni action
+    // à faire, ni question à poser, ni saisie à abandonner (celle de la fiche quittée est déjà en file).
+    const visite = visiteRef.current
+    const quittee = () => visiteRef.current !== visite
     const ok = await flush({ checkStale: true })
+    if (quittee()) return false
     if (ok) { action?.(); return true }
     if (stateRef.current.stale) {
       // Conflit de fraîcheur détecté : on RESTE — le bandeau stale s'affiche
@@ -265,14 +378,12 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       cancelLabel: 'Rester',
       destructive: true,
     })
-    if (abandonner) {
-      abandonneRef.current = true
-      clearMirror(stateRef.current.leadId)
-      action?.()
-      return true
-    }
-    return false
-  }, [flush])
+    if (!abandonner || quittee()) return false
+    dispatch({ type: 'ABANDONNER' })             // AERR166 — rien ne repart au démontage
+    clearMirror(st.leadId)
+    action?.()
+    return true
+  }, [dispatch, flush])
 
   // ── changeStage : action du StageControl (blueprint D2#4) ─────────────────
   // `stage` n'entre jamais dans le draft : on vide d'abord les éditions en
@@ -287,6 +398,11 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // entrées (menu d'étape LW16 et raccourcis « 1-4 » LW23), exactement comme
   // le 400 est géré ici et non au point d'appel. Le marqueur est write-only
   // côté serveur : il n'est jamais persisté sur le lead.
+  const ecrireEtape = useCallback((id, corps) => mettreEnFile(id, async () => {
+    const res = await patcher(id, corps)
+    agir(id, { type: 'SET_SERVER', res })
+    if (res) setOpenedAt(res.id, res.date_modification)
+  }), [agir, mettreEnFile, patcher])
   const changeStage = useCallback(async (newStage, { confirmeRecul = false, parcRaison } = {}) => {
     const st = stateRef.current
     const prev = getField(st, 'stage')
@@ -296,9 +412,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       const corps = { stage: newStage }
       if (confirmeRecul) corps.confirme_recul = true
       if (parcRaison) corps.parc_raison = parcRaison
-      const res = (await crmApi.updateLead(st.leadId, corps)).data
-      dispatch({ type: 'SET_SERVER', res })
-      if (res) setOpenedAt(res.id, res.date_modification)
+      await ecrireEtape(st.leadId, corps)
       onSavedRef.current?.()
       // AERR119 (D-AERR-2) — avancée (touches 1-4 / menu) : « Annuler » comme le kanban
       // (marqueur `undo`, LB39) ; recul confirmé, Froid avec raison, sortie de Signé : sans.
@@ -308,9 +422,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
         message: `Lead « ${nom} » → ${STAGE_LABELS[newStage] ?? newStage}`,
         onUndo: async () => {
           try {
-            const r = (await crmApi.updateLead(st.leadId, { stage: prev, undo: true })).data
-            dispatch({ type: 'SET_SERVER', res: r })
-            if (r) setOpenedAt(r.id, r.date_modification)
+            await ecrireEtape(st.leadId, { stage: prev, undo: true })
             onSavedRef.current?.()
           } catch { toast.error('Annulation impossible — vérifiez votre connexion.') }
         },
@@ -324,7 +436,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       const detail = refusEtape(err?.response?.data)
       toast.error(detail || "Échec du changement d'étape — réessayez.")
     }
-  }, [flush])
+  }, [flush, ecrireEtape])
 
   // LW25/LW24 — GET complet systématique à l'ouverture (skeleton pendant le
   // vol côté LeadWorkspace) ET rejoué en arrière-plan à chaque navigation
@@ -336,11 +448,9 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   const loadFresh = useCallback(async (id) => {
     if (id == null) return
     try {
-      const res = (await crmApi.getLead(id)).data
-      dispatch({ type: 'SET_SERVER', res })
-      if (res && res.id === id) setOpenedAt(id, res.date_modification)
-    } catch { console.warn('useLeadDraft (setOpenedAt) : best-effort — le premier rendu (ligne/cache) reste affiché') }
-  }, [])
+      await relire(id)
+    } catch { console.warn('useLeadDraft (loadFresh) : fiche non relue — le premier rendu reste affiché, avec un avertissement') }
+  }, [relire])
 
   // Recharge la vérité serveur sans toucher au draft (après devis/facture/fusion).
   const refreshServer = useCallback(async () => {
@@ -349,16 +459,18 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     try {
       // ACAL1243 — relecture best-effort (souvent après un envoi RÉUSSI) : un délai
       // dépassé ne doit pas toaster « La connexion a expiré » pour une action qui a abouti.
-      const res = (await crmApi.getLead(st.leadId, { suppressErrorToast: true })).data
-      dispatch({ type: 'SET_SERVER', res })
-      if (res) setOpenedAt(res.id, res.date_modification)
-      relireConceptionLead(st.leadId)  // R5A-N6 — devis/facture/fusion : la conception rangée a pu changer
-      onSavedRef.current?.()
-    } catch { console.warn('useLeadDraft (setOpenedAt) : best-effort') }
-  }, [])
+      await relire(st.leadId, { suppressErrorToast: true })
+    } catch { console.warn('useLeadDraft (refreshServer) : fiche non relue — avertissement affiché sur la fiche') }
+    // Le geste a abouti même si la relecture échoue : la conception et la liste du parent sont relues quand même.
+    relireConceptionLead(st.leadId)  // R5A-N6 — devis/facture/fusion : la conception rangée a pu changer
+    onSavedRef.current?.()
+  }, [relire])
 
   // Écriture ponctuelle générique (ex. StageControl/point-write d'un autre lane).
-  const patchServer = useCallback((res) => dispatch({ type: 'SET_SERVER', res }), [])
+  const patchServer = useCallback((res) => {
+    if (res?.id != null) suiviDe(suivisRef.current, res.id).ecritures += 1
+    dispatch({ type: 'SET_SERVER', res })
+  }, [dispatch])
 
   // LW12 — reset « créer un autre » : rebâtit les défauts VX93 frais (owner=moi,
   // dernière ville mémorisée) et vide le draft — customData inclus par
@@ -368,16 +480,27 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       type: 'LOAD_LEAD',
       payload: { lead: null, mode: 'create', currentUserId, lastVille: readLastVille() },
     })
-  }, [currentUserId])
+  }, [currentUserId, dispatch])
 
   const createPayload = useCallback(() => toPayload(currentFields(stateRef.current)), [])
 
   // ── LOAD_LEAD à chaque VRAI changement de lead/mode (navigation) ──────────
   useEffect(() => {
     const id = leadRef.current && leadRef.current.id != null ? leadRef.current.id : null
-    if (loadedRef.current === id && loadedModeRef.current === mode) return
-    loadedRef.current = id
-    loadedModeRef.current = mode
+    const quittee = stateRef.current
+    if (quittee.leadId === id && quittee.mode === mode) return
+    visiteRef.current += 1
+    // MAJEUR2 — une écriture de la fiche quittée est encore attendue : son état est gardé, elle y lira ses valeurs.
+    if (quittee.mode === 'edit' && suivisRef.current.get(quittee.leadId)?.enAttente) {
+      quitteesRef.current.set(quittee.leadId, quittee)
+    }
+    const reprise = mode === 'edit' ? quitteesRef.current.get(id) : null
+    if (reprise) {
+      quitteesRef.current.delete(id)
+      openedAtRef.current = { id, at: reprise.server.date_modification }
+      dispatch({ type: 'REPRENDRE', etat: reprise })
+      return
+    }
     const restoredDraft = (mode === 'edit' && id != null) ? readMirror(id) : null
     // LW24 — navigation J/K vers un voisin déjà pré-chargé : premier rendu
     // instantané avec la donnée complète en cache (cf. withPrefetched
@@ -391,7 +514,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     // On lit `leadRef.current` (jamais `lead` directement) pour ne recharger
     // qu'à un VRAI changement d'id/mode (un simple re-rendu du parent ne doit
     // pas clobberer les éditions en cours — cf. commentaire liveLead LeadForm).
-  }, [lead?.id, mode, currentUserId])
+  }, [lead?.id, mode, currentUserId, dispatch])
 
   // ── Autosauvegarde débouncée (édition seulement) ─────────────────────────
   // `dirty` dérivé des seules tranches listées en deps — jamais `state` entier
@@ -425,7 +548,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     onFieldsSavedRef.current?.([...refusesRef.current])
     refusesRef.current = []
     dispatch({ type: 'REFUS_RESOLU' })
-  }, [state.draft, state.inflight])
+  }, [state.draft, state.inflight, dispatch])
 
   // ── AERR108 — démontage / changement de lead : le brouillon part ───────────
   // Une frappe de < 1,5 s suivie d'un démontage (raccourci, clic de menu,
@@ -435,7 +558,6 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   useEffect(() => { flushRef.current = flush })
   useEffect(() => () => {
     const st = stateRef.current
-    if (abandonneRef.current) { abandonneRef.current = false; return }
     if (st.mode !== 'edit' || !isDirty(st)) return
     if (st.refused && st.refused === signatureCharge(st)) return  // ALEA18
     if (st.restored && !st.touched) return  // R5A-N5b — brouillon restauré, aucun geste : rien ne part, le miroir le garde
@@ -445,7 +567,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // ── Miroir sessionStorage (défense anti-perte) ───────────────────────────
   useEffect(() => {
     if (state.mode !== 'edit' || state.leadId == null) return
-    if ((draftDirty && !abandonneRef.current) || state.composer.note) {
+    if (draftDirty || state.composer.note) {
       writeMirror(state.leadId, { draft: state.draft, note: state.composer.note })
     } else {
       clearMirror(state.leadId)

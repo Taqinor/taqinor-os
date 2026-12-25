@@ -3,6 +3,7 @@ import { telechargerBlob } from './exportImage'
 import { motifDuRefusBlob } from './motifRefusBlob'
 import { svgTexteEnPng } from './documents/deposerImage'
 import { fuseauMaroc, heureMaroc } from '../../lib/dateLocale'
+import { volts } from './electrique/tensionsChaines'
 import { chainesServies } from './electrique/resumeRaccordement'
 // La géométrie du schéma en blocs, sa table d'organes et ses coupes appartiennent au site (`apps/web/src/lib/schemaEnBlocs.ts`,
 // alias `@rooflib`) : l'atelier, la fiche devis et la page client dessinent avec le MÊME code.
@@ -343,4 +344,20 @@ export function lignesCartouche(detail) {
     { libelle: 'Version', valeur: version },
     { libelle: 'Auteur', valeur: auteur },
   ].filter((l) => l.valeur)
+}
+
+/** ACAL1831 — « N × Wc · NNN V par temps froid » (`Schema.dc.html` l. 137) : la tension servie par `evaluer-electrique`
+    (`chaines[]`). `cle` : le numéro que porte le plan (`chaine_affichee` sur le document, `chaine` sinon). Une chaîne
+    sans tension, ou dont le compte de panneaux diffère, garde son texte : rien n'est inventé ni attribué à une autre. */
+export function avecTensionsFroides(plan, evaluees, cle) {
+  if (!plan || !Array.isArray(evaluees)) return plan
+  return {
+    ...plan,
+    chaines: plan.chaines.map((c) => {
+      const servie = evaluees.find((l) => (l?.[cle] ?? l?.chaine) === c.chaine && l.nombre_modules === c.nombre)
+      return servie?.voc_froid_v > 0
+        ? { ...c, detail: [c.detail, `${volts(servie.voc_froid_v)} par temps froid`].filter(Boolean).join(' · ') }
+        : c
+    }),
+  }
 }

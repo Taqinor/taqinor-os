@@ -25,7 +25,10 @@ from html import escape
 from core.calepinage.geometrie import point_dans_polygone
 
 from .chaines import COULEUR_NON_AFFECTE
-from .planche_chaines import _boite_du_texte, ecarter_du_cadre, reporter_hors_du_cadre
+from .planche_chaines import (
+    ECART_CADRE_MM, _boite_du_texte, _decalages_hors_du_cadre, _poses_de_lettre_dans_la_marge, ecarter_du_cadre,
+    reporter_hors_du_cadre,
+)
 from .planche_mentions import (
     NOMS_D_OBSTACLES, _coins_d_obstacle, _cotes_d_obstacle, _dessin_d_obstacle, _noms_des_obstacles,
     _texte_de_degagement, annoter_degagements,
@@ -40,7 +43,9 @@ from .planche import (
 #: La feuille A4 paysage (mm) : le dessin à gauche, la colonne de légende à
 #: droite, le pied en bas.
 FORMAT_A4_MM = (297.0, 210.0)
-CADRE_DESSIN_MM = (10.0, 24.0, 196.0, 148.0)
+#: ACAL2162 — le cadre du dessin se lit PARTOUT ``(x0, y0, x1, y1)`` ; seule ``_transformation`` attend une largeur et
+#: une hauteur, calculées à son appel. Lu des deux façons, il plaçait deux traits inexistants (x = 196, y = 148).
+CADRE_DESSIN_MM = (10.0, 24.0, 206.0, 172.0)
 COLONNE_X_MM = 214.0
 
 #: Les règles de page ajoutées au HTML du plan de pose (A4 paysage nommée).
@@ -450,6 +455,9 @@ def _numeros_de_modules(modules_du_pan, vers_feuille, positions=None):
 
 def _segment_dans_la_boite(a, b, boite):
     x0, y0, x1, y1 = boite
+    if (a[0] <= x0 and b[0] <= x0) or (a[0] >= x1 and b[0] >= x1) or (a[1] <= y0 and b[1] <= y0) \
+            or (a[1] >= y1 and b[1] >= y1):
+        return False  # d'un seul côté de la boîte : écarté sans calcul
     if any(x0 < p[0] < x1 and y0 < p[1] < y1 for p in (a, b)):
         return True
     coins = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
@@ -655,6 +663,199 @@ def _relier_le_rappel(groupe):
     return groupe[:rappel.start()] + neuf + groupe[rappel.end():]
 
 
+def _valeur_dans_la_marge(reporte, groupe, cote, textes, segments, polygones):
+    """ACAL2162 — la valeur que ``reporter_hors_du_cadre`` a retirée de ``groupe`` (elle recoupait le cadre) se pose
+    dans la marge de la feuille, du côté de sa cote d'abord, reliée à elle par un trait de rappel. Ces marges pleines,
+    elle garde sa place et ``_valeurs_reliees_a_leur_cote`` lui en trouve une libre : une cote ne sort jamais sans sa
+    valeur."""
+    valeur = re.search(r'<text ([^>]*)>([^<]* m)</text>', groupe)
+    ligne = re.search(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"', reporte)
+    if valeur is None or ligne is None or valeur.group(2) in reporte:
+        return reporte
+    attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', valeur.group(1)))
+    boite = _boite_du_texte(attrs, valeur.group(2))
+    x1, y1, x2, y2 = (float(v) for v in ligne.groups())
+    ancre = ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
+    deja = list(textes) + _boites_des_textes(reporte)
+    trouvee = None
+    for cote_essaye in [cote] + [c for c in 'NSEO' if c != cote]:
+        for pose in _poses_de_lettre_dans_la_marge(boite, cote_essaye, CADRE_DESSIN_MM, ECART_CADRE_MM):
+            bout = _bout_du_rappel(ancre, pose)
+            if not (1.0 <= pose[0] and pose[2] <= COLONNE_X_MM - 1.0 and 0.0 <= pose[1] and pose[3] <= FORMAT_A4_MM[1]
+                    and _libre(pose, deja, segments, polygones)):
+                continue
+            if any(_segment_dans_la_boite(ancre, bout, b) for b in deja):
+                continue
+            trouvee = pose
+            break
+        if trouvee:
+            break
+    trouvee = trouvee or boite
+    bout = _bout_du_rappel(ancre, trouvee)
+    x, y = trouvee[0] + float(attrs['x']) - boite[0], trouvee[1] + float(attrs['y']) - boite[1]
+    corps = re.sub(r'\bx="[^"]*"', 'x="%s"' % _n(x), valeur.group(1), 1)
+    corps = re.sub(r'\by="[^"]*"', 'y="%s"' % _n(y), corps, 1)
+    corps = re.sub(r'rotate\(-90 [^)]*\)', 'rotate(-90 %s %s)' % (_n(x), _n(y)), corps)
+    rappel = '' if 'data-rappel="1"' in reporte else (
+        '<line x1="%s" y1="%s" x2="%s" y2="%s"%s stroke="%s" stroke-width="%s" />'
+        % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), _MARQUE_RAPPEL, NOIR, _n(TRAIT_COTE)))
+    return reporte.replace('</g>', '%s<text %s>%s</text></g>' % (rappel, corps, valeur.group(2)))
+
+
+def _bout_du_rappel(ancre, boite):
+    """Le point de ``boite`` le plus proche de ``ancre`` : là où finit le trait de rappel."""
+    return (min(max(ancre[0], boite[0]), boite[2]), min(max(ancre[1], boite[1]), boite[3]))
+
+
+_PAS_FEUILLE_MM = 2.0
+
+
+#: ACAL2162 — jusqu'à cet écart, la valeur se lit sur sa cote sans trait de rappel : 0,8 mm (est/ouest) ou 1,2 mm
+#: (nord/sud) à sa place normale ; à 4 mm, une autre valeur (3,2 mm de haut) tiendrait entre la valeur et sa cote.
+_ECART_SANS_RAPPEL_MM = 4.0
+#: Le blanc (mm) gardé autour d'un texte reposé : ni trait, ni module, ni autre texte ne le touche.
+_BLANC_MM = 0.5
+#: Le prix, en mm de rappel, de ce qui gêne la lecture : un texte de cote mal posé (sur un trait, un module, un autre
+#: texte), un texte barré par le rappel, le trait d'une autre cote coupé, un module traversé, une valeur plus près
+#: d'une autre cote que de la sienne.
+_PRIX_RECOUVERT, _PRIX_TEXTE_BARRE, _PRIX_COTE_COUPEE, _PRIX_MODULE, _PRIX_DOUTE = 2000.0, 400.0, 40.0, 15.0, 10.0
+
+
+def _ecart_au_trait(boite, trait):
+    """La distance (mm) d'une boîte au trait d'une cote, horizontal ou vertical (longueur nulle comprise)."""
+    (ax, ay), (bx, by) = trait
+    return math.hypot(max(boite[0] - max(ax, bx), min(ax, bx) - boite[2], 0.0),
+                      max(boite[1] - max(ay, by), min(ay, by) - boite[3], 0.0))
+
+
+def _lignes_de_cote(groupe):
+    """Tous les traits d'une cote, le sien d'abord (longueur nulle comprise), puis son rappel."""
+    return [((float(a), float(b)), (float(c), float(d))) for a, b, c, d in re.findall(
+        r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"', groupe)]
+
+
+def _prix_de_la_pose(valeur, scene, relie=False):
+    """``(prix, bout)`` d'une valeur posée en ``valeur`` : ``bout`` est la fin du trait de rappel, ``None`` quand la
+    valeur se lit sans lui (au plus ``_ECART_SANS_RAPPEL_MM`` de sa cote, et aucune autre cote plus proche).
+    ``relie`` : la valeur a déjà son rappel."""
+    ecart = _ecart_au_trait(valeur, scene['trait'])
+    doute = any(_ecart_au_trait(valeur, t) < ecart + 0.05 for t in scene['voisins'])
+    if ecart <= _ECART_SANS_RAPPEL_MM and not doute and not relie:
+        return ecart, None
+    ancre = scene['ancre']
+    bout = _bout_du_rappel(ancre, valeur)
+    autour = (min(ancre[0], bout[0]), min(ancre[1], bout[1]), max(ancre[0], bout[0]), max(ancre[1], bout[1]))
+    barres = sum(1 for b in scene['textes'] if _segment_dans_la_boite(ancre, bout, b))
+    coupees = sum(1 for a, b in scene['traits'] if _segments_se_croisent(ancre, bout, a, b))
+    traverses = sum(1 for p, emprise in scene['modules'] if _boites_se_recoupent(autour, emprise) and any(
+        _segments_se_croisent(ancre, bout, p[i], p[(i + 1) % len(p)]) for i in range(len(p))))
+    return (math.dist(ancre, bout) + _PRIX_TEXTE_BARRE * barres + _PRIX_COTE_COUPEE * coupees
+            + _PRIX_MODULE * traverses + _PRIX_DOUTE * doute), bout
+
+
+def _meilleure_pose(taille, scene, prix):
+    """La pose ``(valeur, lettre, bout)`` la moins chère de la feuille, si elle coûte moins que ``prix`` ; sinon
+    ``None``. Toute place retenue est LIBRE (ni texte, ni trait, ni module, à l'écart du cadre), la lettre contre sa
+    valeur. Les places s'essaient de la plus proche de la cote à la plus lointaine : la distance est un prix plancher,
+    la recherche s'arrête quand elle atteint le meilleur prix trouvé."""
+    largeur, hauteur = taille
+    bord, lettre_l, meilleure = COLONNE_X_MM - 1.0, 0.6 * 3.2, None
+    (ax, ay), (bx, by) = scene['trait']  # horizontal ou vertical : l'écart se calcule axe par axe
+
+    def pas(debut, fin, cote, bas, haut):
+        """Les ``(écart au trait, début)`` d'un axe, au pas de la feuille, à moins de ``prix`` du trait."""
+        essais = [debut + _PAS_FEUILLE_MM * i for i in range(int((fin - debut - cote) // _PAS_FEUILLE_MM) + 1)]
+        ecarts = [(max(v - haut, bas - v - cote, 0.0), v) for v in essais]
+        return [e for e in ecarts if e[0] < prix]
+
+    colonnes = pas(1.0, bord, largeur, min(ax, bx), max(ax, bx))
+    rangees = pas(_HAUT_LIBRE_MM, _BAS_LIBRE_MM, hauteur, min(ay, by), max(ay, by))
+    poses = [(math.hypot(ex, ey), x, y) for ex, x in colonnes for ey, y in rangees]
+
+    def libre(boite):
+        large = (boite[0] - _BLANC_MM, boite[1] - _BLANC_MM, boite[2] + _BLANC_MM, boite[3] + _BLANC_MM)
+        return (1.0 <= boite[0] and boite[2] <= bord and _HAUT_LIBRE_MM <= boite[1] and boite[3] <= _BAS_LIBRE_MM
+                and not _decalages_hors_du_cadre(boite, CADRE_DESSIN_MM, ECART_CADRE_MM)
+                and _libre(large, scene['textes'], scene['obstacles'],
+                           [p for p, emprise in scene['modules'] if _boites_se_recoupent(large, emprise)]))
+
+    for distance, x, y in sorted(poses):
+        if distance >= prix:
+            break
+        v = (x, y, x + largeur, y + hauteur)
+        cout, bout = _prix_de_la_pose(v, scene) if libre(v) else (prix, None)
+        if cout >= prix:
+            continue
+        for lx, ly in ((v[2] + 1.0, v[3] - 3.2), (v[0] - 1.0 - lettre_l, v[3] - 3.2),
+                       (v[0], v[3] + 1.0), (v[0], v[1] - 1.0 - 3.2)):
+            lettre = (lx, ly, lx + lettre_l, ly + 3.2)
+            if libre(lettre) and not (bout and _segment_dans_la_boite(scene['ancre'], bout, lettre)):
+                prix, meilleure = cout, (v, lettre, bout)
+                break
+    return meilleure
+
+
+def _groupe_repose(groupe, textes, pose, ancre):
+    """Le groupe d'une cote redessiné : ``textes`` (valeur, lettre) aux boîtes de ``pose``, et son trait de rappel."""
+    valeur, lettre, bout = pose
+    for m, boite in sorted(zip(textes, (valeur, lettre)), key=lambda t: -t[0].start()):
+        attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', m.group(1)))
+        avant = _boite_du_texte(attrs, m.group(2))
+        x, y = _n(float(attrs['x']) + boite[0] - avant[0]), _n(float(attrs['y']) + boite[1] - avant[1])
+        corps = re.sub(r'\bx="[^"]*"', 'x="%s"' % x, m.group(1), 1)
+        corps = re.sub(r'\by="[^"]*"', 'y="%s"' % y, corps, 1)
+        corps = re.sub(r'rotate\(-90 [^)]*\)', 'rotate(-90 %s %s)' % (x, y), corps)
+        groupe = '%s<text %s>%s</text>%s' % (groupe[:m.start()], corps, m.group(2), groupe[m.end():])
+    groupe = _RAPPEL.sub('', groupe)
+    if bout is None:
+        return groupe
+    rappel = '<line x1="%s" y1="%s" x2="%s" y2="%s"%s stroke="%s" stroke-width="%s" />' % (
+        _n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), _MARQUE_RAPPEL, NOIR, _n(TRAIT_COTE))
+    return _relier_le_rappel(groupe.replace('</g>', rappel + '</g>'))
+
+
+def _textes_et_boites(groupe):
+    """Les ``(texte trouvé, boîte)`` d'un groupe SVG, dans l'ordre d'écriture."""
+    return [(m, _boite_du_texte(dict(re.findall(r'([\w-]+)="([^"]*)"', m.group(1))), m.group(2)))
+            for m in re.finditer(r'<text ([^>]*)>([^<]*)</text>', groupe)]
+
+
+def _valeurs_reliees_a_leur_cote(groupes, des_zones, numeros, fixes, modules):
+    """ACAL2162 (3e passe) — toutes les cotes posées, chaque valeur se lit sur SA cote : contre elle, ou reliée à elle
+    par un trait de rappel, quel que soit le chemin qui l'a déplacée. Une valeur éloignée, ou plus près d'une autre
+    cote que de la sienne, prend la place libre la moins chère de la feuille (``_meilleure_pose``) ; une valeur bien
+    placée ne bouge pas. Deux passages : le second voit les rappels tracés par le premier."""
+    groupes = dict(groupes)
+    emprises = [(p, (min(q[0] for q in p), min(q[1] for q in p), max(q[0] for q in p), max(q[1] for q in p)))
+                for p in modules]
+    for cote in list(groupes) * 2:
+        groupe = groupes[cote]
+        textes = sorted(_textes_et_boites(groupe), key=lambda t: len(t[0].group(2)) == 1)  # la valeur, puis la lettre
+        autres = [g for c, g in groupes.items() if c != cote]
+        lus = [(_lignes_de_cote(g), _textes_et_boites(g)) for g in autres + des_zones]
+        trait = _lignes_de_cote(groupe)[0]
+        traits = [t for lignes, _t in lus for t in lignes]
+        scene = {
+            'trait': trait, 'ancre': ((trait[0][0] + trait[1][0]) / 2.0, (trait[0][1] + trait[1][1]) / 2.0),
+            # une autre cote de MÊME valeur ne fait pas lire une fausse distance
+            'voisins': [lignes[0] for lignes, t in lus if lignes and textes[0][0].group(2) not in [
+                m.group(2) for m, _b in t]],
+            'textes': list(numeros) + [b for _l, t in lus for _m, b in t], 'traits': traits,
+            'obstacles': list(fixes) + traits + [trait], 'modules': emprises}
+        valeur, lettre = textes[0][1], textes[1][1]
+        relie = _MARQUE_RAPPEL in groupe
+        prix, bout = _prix_de_la_pose(valeur, scene, relie)
+        prix += _PRIX_TEXTE_BARRE * bool(bout and _segment_dans_la_boite(scene['ancre'], bout, lettre))
+        prix += _PRIX_RECOUVERT * sum(1 for b, reste in ((valeur, [lettre]), (lettre, [])) if not _libre(
+            b, scene['textes'] + reste, scene['obstacles'], modules)
+            or _decalages_hors_du_cadre(b, CADRE_DESSIN_MM, 0.0))
+        pose = _meilleure_pose((valeur[2] - valeur[0], valeur[3] - valeur[1]), scene, prix)
+        if pose or (bout and not relie):
+            groupes[cote] = _groupe_repose(groupe, [m for m, _b in textes], pose or (valeur, lettre, bout),
+                                           scene['ancre'])
+    return list(groupes.values())
+
+
 def _valeur_courte_dans_le_contour(trace, cote, a, b, demi):
     """ACAL1935 — une cote plus courte que son texte (``2 × demi`` mm) ne centre plus sa valeur sur son segment : le
     trait de rive (au bout ``b``) la traversait. La valeur se pose contre la rive, DEHORS quand elle et sa lettre
@@ -713,7 +914,7 @@ def _cotes_dessinees(distances, zones, vers_feuille, numeros=(), rives=(), modul
 def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, modules):
     """Le corps de ``_cotes_dessinees`` : ``fixes`` (rives et contours de zone) et ``modules`` sont des obstacles
     pour les valeurs."""
-    morceaux, des_zones = [], []
+    morceaux, des_zones = {}, []
     for zone in zones:
         xs = [p[0] for p in zone['points']]
         ys = [p[1] for p in zone['points']]
@@ -774,19 +975,21 @@ def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, module
             '</text></g>' % (cote, trace, _n(lx), _n(ly), NOIR, cote), CADRE_DESSIN_MM,
             lambda boite: 1.0 <= boite[0] and boite[2] <= COLONNE_X_MM - 1.0 and 0.0 <= boite[1]
             and boite[3] <= FORMAT_A4_MM[1] and _libre(boite, obstacles, fixes + autres, modules))
-        # Lot 69 (D6) — sans place libre à la taille normale : la lettre passe dans la marge de la feuille, la valeur
-        # est lue dans la légende des mesures.
+        # Lot 69 (D6) — sans place libre à la taille normale : la lettre passe dans la marge de la feuille ; ACAL2162,
+        # la valeur aussi, avec son trait de rappel (lue dans la seule légende quand la marge est pleine elle aussi).
         posees += [b for b in _boites_des_textes(trace)] + [_boite_de_texte(lx, ly, 3.2, 1)]
-        morceau = _relier_le_rappel(reporter_hors_du_cadre(
+        reporte = reporter_hors_du_cadre(
             groupe, CADRE_DESSIN_MM, cote,
             lambda boite: 1.0 <= boite[0] and boite[2] <= COLONNE_X_MM - 1.0 and 0.0 <= boite[1]
-            and boite[3] <= FORMAT_A4_MM[1]))
+            and boite[3] <= FORMAT_A4_MM[1])
+        morceau = _relier_le_rappel(_valeur_dans_la_marge(
+            reporte, groupe, cote, obstacles, fixes + autres + traits[cote], modules))
         # P102-22 — ET là où ils FINISSENT (après l'écartement du cadre) : la cote suivante s'écrivait sur la valeur
         # que le cadre avait fait descendre.
         posees += [_boite_du_texte(dict(re.findall(r'([\w-]+)="([^"]*)"', m.group(1))), m.group(2))
                    for m in re.finditer(r'<text ([^>]*)>([^<]*)</text>', morceau)]
-        morceaux.append(morceau)
-    return morceaux + des_zones
+        morceaux[cote] = morceau
+    return _valeurs_reliees_a_leur_cote(morceaux, des_zones, numeros, fixes, modules) + des_zones
 
 
 #: ACAL2172 — la légende écrit le sens en toutes lettres ; le dessin garde la lettre.
@@ -1016,7 +1219,7 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
     vers_feuille, echelle = _transformation(
         _etendue_avec_reperes(
             _etendue_du_pan(pan, modules_du_pan, cotes_de_zones), reperes),
-        CADRE_DESSIN_MM)
+        CADRE_DESSIN_MM[:2] + (CADRE_DESSIN_MM[2] - CADRE_DESSIN_MM[0], CADRE_DESSIN_MM[3] - CADRE_DESSIN_MM[1]))
     nom = _libelle_de_pan(pan)
     titre = '%s — plan de pose' % (
         nom if nom.lower().startswith('pan') else 'Pan %s' % nom)

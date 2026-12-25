@@ -9,7 +9,7 @@ import { PARAM_ONGLET } from '../atelier/onglets'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import { estProfilDepart, MENTION_PUBLIEE, referenceLisible } from '../reglages/profilDepart'
 import {
-  abonnerPeremptionDatee, devisRecuServi, estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, peremptionDateeMontee,
+  abonnerPeremptionDatee, devisQuiAnnonce, devisRecuServi, estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, peremptionDateeMontee,
   phraseSimulationARefaire, simulationARefaire, valeurDuReglage,
 } from './BandeauProvenanceProduction.helpers'
 import { plansDesPans, productionHorsPose } from '../productionDeLaPose' // P08-1
@@ -146,7 +146,7 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
           </Link>
         </span>
       )}
-      <EcartDevis ecart={data?.ecart_devis} borneHaute={borneHaute} sansProduction={sansProduction} />
+      <EcartDevis annonce={devisQuiAnnonce(data)} borneHaute={borneHaute} sansProduction={sansProduction} />
       {/* R77 — état de lecture neutre : tant que `GET resultat/` n'a pas répondu, la taille de la pose est inconnue et la ligne
           disait « Conception du lead … » avant de changer de phrase. Rien de chiffré avant la lecture (échec : l'ancienne ligne). */}
       {!(enLecture && !data) && !annonceDansEtape && (
@@ -312,15 +312,16 @@ function DevisAnnonce({ chiffrage, p50, plans = [], dejaDit = false, borneHaute 
    `GET resultat/` porte `ecart_devis` (ACAL104, contrat
    `calepinage_resultat.json`) : la production IMPRIMÉE au client (moteur du
    devis) et l'écart au P50 de l'étude. AUCUN calcul ici : les deux nombres
-   sont affichés tels que servis ; `null` ⇒ rien.
+   sont affichés tels que servis ; `null` ⇒ rien. ACAL2015b / D-ACAL-275 —
+   « imprimée au client » est celle du devis ENVOYÉ, nommé (`devisQuiAnnonce`).
    ========================================================================== */
-function EcartDevis({ ecart, borneHaute = null, sansProduction = false }) {
-  if (!ecart) return null
-  const pct = ecart.ecart_pct
+function EcartDevis({ annonce, borneHaute = null, sansProduction = false }) {
+  if (!annonce) return null
+  const { reference, kwh, pct } = annonce
   return (
     <span className="block" data-testid="acal-ecart-devis">
-      {'Devis : '}
-      {formatNumber(ecart.production_devis_kwh, { decimals: 0 })}
+      {`Devis ${reference ? `${reference} ` : ''}: `}
+      {formatNumber(kwh, { decimals: 0 })}
       {' kWh/an (production imprimée au client)'}
       {/* ACAL2150 — un écart arrondi à 0,0 % n'est pas un écart (le serveur n'y joint aucune mention) : « identique ». */}
       {sansProduction && ' — écart non calculé'}

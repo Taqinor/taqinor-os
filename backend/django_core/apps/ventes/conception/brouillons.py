@@ -285,6 +285,24 @@ def _imposition_de_la_version(version, lead, company, devis=None, option=None):
         nb_de_la_pose=demande.get('nb_panneaux'))[0]
 
 
+def _garde_les_deux_options(version, imposition, option):
+    """MAJEUR1m — un module désigné vaut pour les deux options (D-ACAL-109) : quand ``version`` en porte deux et que
+    le brouillon n'en garde pas une seule (``option``), sa recomposition reste à deux options, comme la conception.
+    Un onduleur ou une batterie désignés restent à une option (``etape_composer.composer`` refuse le contraire)."""
+    return (imposition is not None and not option and len(version.valeurs or {}) == 2
+            and imposition.onduleur_impose is None and imposition.batterie_imposee is None)
+
+
+def _taille_avec_de_la_version(version, decision):
+    """MAJEUR1m — la taille de l'option « avec batterie » de ``version`` quand elle n'est pas celle de l'option
+    « sans » (sans pose, chaque option a son propre compte) ; ``None`` : la même pour les deux."""
+    nombre = ((version.valeurs.get('avec') or {}).get('nb_panneaux') or {}).get('valeur')
+    if not nombre or int(nombre) == decision.panneaux:
+        return None
+    return {'nb_panneaux': int(nombre), 'panel_watt': decision.watt,
+            'kwc': round(int(nombre) * decision.watt / 1000, 2)}
+
+
 def _batterie_du_devis_pour_l_hybride(demande, devis, company):
     """R27-3 — ``{'batterie_produit_id': …}`` de la batterie du devis quand la demande
     impose un onduleur hybride sans batterie ; ``{}`` sinon (rien n'est deviné)."""
@@ -386,10 +404,16 @@ def _recomposer_residentiel(devis, version, user):
     # Relecture E6 M5 — l'imposition de la version (matériel désigné) passe à la recomposition.
     option = _option_gardee(devis, version)  # lot 61 : un brouillon à une option la garde
     imposition = _imposition_de_la_version(version, lead, company, devis, option=option)
+    deux_options = _garde_les_deux_options(version, imposition, option)
     decision = decider_taille_residentielle(
-        lead=lead, company=company, scenario=option or getattr(imposition, 'scenario', None), imposition=imposition,
-        plafond_toit=None, dimensionner=R.dimensionneur_de_la_conception(version),
+        lead=lead, company=company, imposition=imposition, plafond_toit=None,
+        scenario='les_deux' if deux_options else option or getattr(imposition, 'scenario', None),
+        dimensionner=R.dimensionneur_de_la_conception(version),
         batterie_a_taille=R.batterie_de_la_conception(version))
+    if deux_options and decision.deux_options:
+        avec = _taille_avec_de_la_version(version, decision)
+        if avec:  # à tailles différentes la composition lit le panneau préféré : le module désigné, aux deux options
+            decision = replace(decision, optimum_avec=avec, panneau_prefere_id=imposition.panneau_id)
     structure_produit_id, structure_type = verifier_composition_residentielle(
         decision, lead=lead, company=company, taux_tva=devis.taux_tva, imposition=imposition)
     intention = R.intention_auto_residentielle(
@@ -404,6 +428,7 @@ def _recomposer_residentiel(devis, version, user):
     if pose:
         intention = replace(intention, cible=replace(intention.cible, pose_cablee=pose))
     avertissements = list(appliquer(devis, intention).get('avertissements') or [])
+    devis.refresh_from_db()
     R._poser_marqueur_impose(devis, imposition)  # comme la création : les recompositions ne la défont pas
     return avertissements
 
@@ -554,8 +579,9 @@ def _rafraichir_les_brouillons_sans_pointeur(version):
                 if verrou is None or est_retouche(verrou):
                     continue
                 avant = _economies_portees(verrou)
-                appliquer(verrou, IntentionDevis(mode=MODE_RAFRAICHIR, origine=ORIGINE_AUTO, company=verrou.company,
-                                                 lead=verrou.lead, mode_installation='residentiel'))
+                appliquer(verrou, IntentionDevis(
+                    mode=MODE_RAFRAICHIR, origine=ORIGINE_AUTO, company=verrou.company, lead=verrou.lead,
+                    mode_installation='residentiel'))
                 verrou.refresh_from_db()
                 _noter_les_etudes_suivies(verrou, avant, version)
                 rafraichis.append(pk)

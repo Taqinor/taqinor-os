@@ -16,7 +16,7 @@ import { formatNumber, formatMAD } from '../../../lib/format'
 import {
   balayageStockageAffichable, LIBELLES_MOIS,
 } from '../../../features/ventes/etudeHorairePreview'
-import { facturesRecaleesAffichables, motivationAffichable } from '../../../features/ventes/etudeHorairePreviewPur'
+import { facturesRecaleesAffichables, motivationAffichable, phraseNonLivrable } from '../../../features/ventes/etudeHorairePreviewPur'
 import { moteur } from '../../../features/ventes/quote/valeur'
 import { SAISON_LABELS, fmtNum } from '../../../features/ventes/quote/ecranDefauts.js'
 import CarteMetrique, { GenCardHeader } from './CarteMetrique'
@@ -438,6 +438,8 @@ export default function ApercuSimulation({
               Conception du moteur unique{roi.chargement ? ' — calcul en cours…' : ''} :{' '}
               {roi.surPose
                 ? 'chiffres de la pose simulée du calepinage, ceux du devis enregistré.'
+                : roi.surPoseDuLead
+                  ? 'chiffres de la pose simulée du calepinage de ce lead (aperçu, rien n’est enregistré).'
                 : roi.estimation
                   ? 'Estimation sur les lignes de l’écran, qui ne sont plus celles de la pose simulée du calepinage '
                     + '(le devis enregistré garde ses chiffres).'
@@ -547,8 +549,7 @@ export default function ApercuSimulation({
                   {batterieInvendableServeur ? (
                     <p className="text-xs text-muted-foreground"
                        data-testid="etude-horaire-batterie-invendable">
-                      Option batterie non livrable pour cette taille :{' '}
-                      {verdictBatterieServeur.raison}
+                      {phraseNonLivrable(verdictBatterieServeur)}
                     </p>
                   ) : (
                     <>

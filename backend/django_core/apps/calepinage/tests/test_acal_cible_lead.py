@@ -642,3 +642,32 @@ class OptionRetenueTest(SimpleTestCase):
         self.assertEqual(option_retenue(None), (None, {}))
         self.assertEqual(option_retenue({'option_retenue': 'sans', 'valeurs': None}), ('sans', {}))
         self.assertEqual(option_retenue({'option_retenue': 'avec', 'valeurs': {'sans': {'x': 1}}}), ('avec', {}))
+
+    def test_majeur1d_les_ecrans_ne_disent_jamais_retenue_une_batterie_non_livrable(self):
+        """MAJEUR1d — la cible et les Résultats (``calepinage`` transmis) lisent le verdict de la fiche du lead ;
+        une batterie que le vendeur a écrite dans la pose reste, et le schéma du devis (sans ``calepinage``) aussi."""
+        from types import SimpleNamespace as N
+        from unittest import mock
+
+        from apps.calepinage.services.devis_retenu import bloc_conception, option_retenue
+
+        table = {o: {'nb_panneaux': {'valeur': n}, 'production_annuelle': {'valeur': n * 900}}
+                 for o, n in (('sans', 10), ('avec', 14))}
+        conception = {'etat': 'complet', 'option_retenue': 'avec', 'valeurs': table,
+                      'livrabilite': {'option': 'sans', 'avec': {'livrable': False}}}
+
+        def pose(scenario=None):
+            return N(pk=1, company=None, lead_id=None, roof_layout={'scenario': scenario} if scenario else {})
+
+        self.assertEqual(option_retenue(conception, pose()), ('sans', table['sans']))
+        self.assertEqual(option_retenue(conception, pose('batterie')), ('avec', table['avec']))
+        self.assertEqual(option_retenue(conception), ('avec', table['avec']))
+        seule = dict(conception, valeurs={'avec': table['avec']}, livrabilite={'option': None, 'avec': {}})
+        self.assertEqual(option_retenue(seule, pose()), (None, table['avec']))
+        with mock.patch.multiple('apps.calepinage.services.devis_retenu',
+                                 conception_du_calepinage=lambda c: conception, _devis_envoye_lie=lambda c: None,
+                                 _phrases_des_designations=lambda c: []), \
+                mock.patch.multiple('apps.calepinage.services.equipements', devis_lie_et_pose=lambda c: None,
+                                    conception_en_recalcul=lambda c, d: False):
+            servi = bloc_conception(pose())
+        self.assertEqual((servi['option'], servi['nb_panneaux'], servi['production_annuelle_kwh']), ('sans', 10, 9000))

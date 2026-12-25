@@ -135,13 +135,7 @@ export function lignesAffichables(dimensionnement) {
       ? `taille de ce devis (${options.includes('sans') && options.includes('avec') ? 'sans et avec'
         : options.includes('avec') ? 'avec' : 'sans'} batterie)`
       : ''
-    // L'option avec batterie que le devis VEND n'est jamais dite « non livrable » à sa taille :
-    // sans raison du serveur, la ligne dit que le moteur ne l'a pas chiffrée.
-    const bloquants = Array.isArray(ligne.verdicts_bloquants_avec) && ligne.verdicts_bloquants_avec.length
-    const duDevis = !batterieVendable && options.includes('avec') && !bloquants
-    const raison = !duDevis ? raisonBatterie
-      : (raisonStockageRefuse(ligne.stockage_refuse, { duDevis: true })
-        || 'Batterie de ce devis non chiffrée à cette taille par le balayage du moteur.')
+    const raison = !batterieVendable && options.includes('avec') ? raisonOptionAvec(ligne) : raisonBatterie
     return {
       ...ligne,
       batterieVendable,
@@ -175,6 +169,15 @@ export function raisonStockageRefuse(refus, { duDevis = false } = {}) {
   return `${duDevis ? 'Batterie de ce devis' : 'Pas de batterie à cette taille'} : en ${mois}, le surplus `
     + `solaire d’une journée ne remplirait la batterie de ${formatNumber(capacite, { maxDecimals: 1 })} kWh qu’à `
     + `${formatNumber(ratio * 100, { decimals: 0 })} %.`
+}
+
+/** La raison d'une option avec batterie que le devis VEND, à SA taille : les verdicts bloquants du serveur,
+ *  sinon le refus du palier de stockage ; jamais « non livrable » sans raison (le moteur ne l'a pas chiffrée). */
+function raisonOptionAvec(refus) {
+  const bloquants = refus?.verdicts_bloquants_avec
+  if (Array.isArray(bloquants) && bloquants.length) return bloquants.join(' ')
+  return raisonStockageRefuse(refus?.stockage_refuse, { duDevis: true })
+    || 'Batterie de ce devis non chiffrée à cette taille par le balayage du moteur.'
 }
 
 const CRITERES_MOTS = {
@@ -369,40 +372,20 @@ export function facturesRecaleesAffichables(detail, corps = {}) {
 }
 
 /**
- * CJ2b — verdict batterie du moteur POUR LA TAILLE RÉELLEMENT CHIFFRÉE.
- *
- * Le tableau de dimensionnement dit, taille par taille, si l'option batterie
- * est électriquement livrable. Le vendeur, lui, chiffre UNE taille : c'est
- * SON verdict qu'il faut appliquer aux cartes de comparaison en haut de
- * l'écran, sinon elles continuent d'annoncer une économie « avec batterie »
- * pour une installation que le catalogue ne peut pas livrer (le trou réel
- * exhumé par CJ2a : panneau 710 Wc + hybride 5 kW mono, Isc 18,6 A > 17,0 A).
- *
- * `null` quand le moteur ne dit rien sur cette taille (aucun tableau, ou
- * aucune ligne assez proche) : l'écran garde alors son comportement d'avant —
- * on ne fabrique pas un verdict par défaut, ni dans un sens ni dans l'autre.
- *
- * `tolerance` en kWc : le vendeur peut avoir tapé une puissance qui ne tombe
- * pas exactement sur un palier du catalogue.
+ * MAJEUR1 — LE verdict de l'option avec batterie, à SA taille : `{ vendable, raison }`, lu sur `livrabilite`
+ * SERVI par le moteur (`conception/livrabilite.py`), la même clé pour la fiche du lead et l'écran de devis.
+ * `null` quand le moteur ne dit rien de cette taille : aucun verdict par défaut, ni dans un sens ni dans l'autre.
  */
-export function verdictBatteriePourTaille(lignes, kwc, tolerance = 0.4) {
-  const cible = Number(kwc)
-  if (!Array.isArray(lignes) || !lignes.length || !(cible > 0)) return null
-  let meilleure = null
-  let ecartMin = Infinity
-  for (const ligne of lignes) {
-    const ecart = Math.abs(Number(ligne?.kwc) - cible)
-    if (Number.isFinite(ecart) && ecart < ecartMin) {
-      ecartMin = ecart
-      meilleure = ligne
-    }
-  }
-  if (!meilleure || ecartMin > tolerance) return null
-  return {
-    vendable: meilleure.batterieVendable === true,
-    raison: meilleure.raisonBatterie || '',
-    kwc: meilleure.kwc,
-  }
+export function verdictOptionAvec(conception) {
+  const avec = conception?.livrabilite?.avec
+  if (!avec) return null
+  const vendable = avec.livrable === true
+  return { vendable, raison: vendable ? '' : raisonOptionAvec(avec) }
+}
+
+/** La phrase d'une option avec batterie non livrable, la même sur la fiche du lead et l'écran de devis ; `null` sinon. */
+export function phraseNonLivrable(verdict) {
+  return verdict && !verdict.vendable ? `Option batterie non livrable pour cette taille : ${verdict.raison}` : null
 }
 
 //: Les suppositions du moteur que l'écran devis montre telles quelles (la consommation).

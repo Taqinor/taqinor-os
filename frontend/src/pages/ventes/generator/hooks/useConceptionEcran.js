@@ -33,6 +33,7 @@ const tape = (v) => (v === null || v === undefined ? '' : String(v).trim())
 export function corpsApercuConception({
   leadId, modeInstallation, fHiver, fEte, nbPanneaux = 0, consommation = null, investissement = null, calepinage = null,
   clientId = null, ville = '',
+  devis = null,
 }) {
   if (!modeInstallation || modeInstallation === 'agricole') return null
   const entrees = {}
@@ -57,7 +58,10 @@ export function corpsApercuConception({
   if (!lead && tape(ville)) entrees.ville = tape(ville)
   const client = !lead && Number(clientId) ? { client: Number(clientId) } : {}
   // Rejeu 25 — `calepinage` : celui du devis quand ses lignes sont celles de la pose (le moteur lit la pose simulée).
+  // MAJEUR1i — `devis` : le devis ouvert ; d'autres panneaux que ceux de la pose se jugent sur la production de CE
+  // devis, celle de son document, jamais sur celle d'un toit supposé.
   return { lead, calepinage: lead && calepinage ? Number(calepinage) : null, entrees, imposes, ...client,
+    ...(lead && devis ? { devis: Number(devis) } : {}),
     ...(Object.keys(prix).length ? { investissement: prix } : {}) }
 }
 
@@ -114,6 +118,15 @@ export function concordeAvecLesLignes(conception, composition) {
   return Object.entries(valeurs).every(([opt, table]) => memes(table, composition[opt]))
 }
 
+/** MAJEUR1c — les colonnes « avec batterie » d'une ligne du tableau des tailles : à la taille de l'option avec
+ *  batterie, elles viennent de l'aperçu qui l'a calculée (sa batterie, ses économies, son verdict). */
+const COLONNES_AVEC = ['batterie_disponible', 'batterie_kwh', 'economie_avec_mad', 'cout_avec_ttc',
+  'payback_avec_annees', 'taux_autoconso_avec', 'couverture_avec', 'residuel_avec_kwh_mois', 'residuel_kwh_mois',
+  'tranche_apres_avec', 'tranche_apres', 'remplissage', 'balayage_stockage', 'stockage_refuse',
+  'verdicts_bloquants_avec', 'lignes_avec']
+const colonnesAvec = (ligne) => (ligne.taille_du_devis?.includes('avec')
+  ? Object.fromEntries(COLONNES_AVEC.filter((c) => c in ligne).map((c) => [c, ligne[c]])) : {})
+
 /** Revue finale du lot — le tableau des tailles des DEUX aperçus imposés : chaque
  *  taille (panneaux) une fois — la ligne du premier aperçu qui la porte —, les
  *  options `taille_du_devis` des deux réunies, triées par taille. `null` sans
@@ -126,7 +139,7 @@ function reunirTableaux(tSans, tAvec) {
     if (!deja) { parTaille.set(ligne?.panneaux, ligne); continue }
     const options = [...(deja.taille_du_devis || []), ...(ligne.taille_du_devis || [])]
       .filter((o, i, liste) => liste.indexOf(o) === i)
-    if (options.length) parTaille.set(ligne.panneaux, { ...deja, taille_du_devis: options })
+    if (options.length) parTaille.set(ligne.panneaux, { ...deja, ...colonnesAvec(ligne), taille_du_devis: options })
   }
   return [...parTaille.values()].sort((a, b) => (Number(a?.panneaux) || 0) - (Number(b?.panneaux) || 0))
 }
@@ -145,6 +158,8 @@ export function reunirOptions(sans, avec) {
   return {
     ...sans,
     option_retenue: avec.option_retenue === 'avec' ? 'avec' : sans.option_retenue,
+    sur_la_pose: sans.sur_la_pose === true && avec.sur_la_pose === true,
+    livrabilite: avec.livrabilite ?? null, // MAJEUR1 — le verdict de l'option avec, celui de SON aperçu
     valeurs: { sans: sans.valeurs?.sans || premiere(sans), avec: avec.valeurs?.avec || premiere(avec) },
     blocs: { ...(sans.blocs || {}), etude_horaire_sans: sans.blocs?.etude_horaire,
       etude_horaire: avec.blocs?.etude_horaire,
