@@ -84,10 +84,12 @@ _SANS_RESEAU = contextvars.ContextVar('temperatures_sans_reseau', default=None)
 
 class _EtatSansReseau:
     """Ce que le mode a constaté : ``manques`` = années types ABSENTES du
-    cache, donc non demandées à PVGIS."""
+    cache, donc non demandées à PVGIS. ``sans_ecriture`` : le mode n'écrit pas
+    non plus le cache partagé."""
 
-    def __init__(self):
+    def __init__(self, sans_ecriture=False):
         self.manques = 0
+        self.sans_ecriture = sans_ecriture
 
     def refuser(self, url, timeout_s):
         """Le transport du mode : compte le manque, n'ouvre aucune connexion."""
@@ -96,7 +98,7 @@ class _EtatSansReseau:
 
 
 @contextlib.contextmanager
-def temperatures_sans_reseau():
+def temperatures_sans_reseau(*, sans_ecriture=False):
     """Lane I4 — sous ce mode, :func:`temperatures_tmy` répond du cache SEUL.
 
     Une année type en cache (partagé, puis du processus) est servie comme aujourd'hui ; absente des deux, AUCUNE
@@ -104,8 +106,11 @@ def temperatures_sans_reseau():
     lui-même : ``ClientPvgis._appeler`` lit d'abord le cache), le manque est
     compté sur l'état rendu (``etat.manques``) et la réponse est ``None``. Une
     LISTE s'y place : elle ne touche jamais le réseau (même patron que
-    ``devis_retenu.lecture_de_liste``)."""
-    etat = _EtatSansReseau()
+    ``devis_retenu.lecture_de_liste``).
+
+    ``sans_ecriture`` (lot 69, commande en lecture seule) : une année type servie
+    par le cache du processus n'est pas non plus recopiée au cache partagé."""
+    etat = _EtatSansReseau(sans_ecriture)
     jeton = _SANS_RESEAU.set(etat)
     try:
         yield etat
@@ -151,7 +156,8 @@ def temperatures_tmy(lat, lon, *, client=None, base=BASE_PAR_DEFAUT):
     if _temperatures_lisibles(partage):
         return dict(partage)
     resultat = _temperatures_du_client(lat, lon, client, base)
-    if cle and resultat is not None:
+    mode = _SANS_RESEAU.get()
+    if cle and resultat is not None and not (mode and mode.sans_ecriture):
         cache_systeme.set(None, cle, resultat, TTL_PARTAGE_S)
     return resultat
 

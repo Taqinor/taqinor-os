@@ -248,8 +248,12 @@ def lignes_du_devis(devis_id, calepinage):
     dont la porte met le premier calcul du lead en file. En liste : la version rangée telle quelle, sans relance."""
     from apps.calepinage.selectors_devis import productible_seul
     from apps.calepinage.services.devis_retenu import lecture_de_liste
+    from apps.calepinage.services.temperatures_tmy import temperatures_sans_reseau
+    from apps.parametres.pvgis_profils import sans_reseau
 
-    with productible_seul(), lecture_de_liste():
+    # Lecture de production : PVGIS n'est lu que de ses caches (les deux clients), sans appel ni écriture. Les
+    # températures de repli n'entrent ni dans le P50 rangé ni dans son empreinte : la liste n'en dépend pas.
+    with productible_seul(), lecture_de_liste(), temperatures_sans_reseau(sans_ecriture=True), sans_reseau():
         return _lignes_du_devis(devis_id, calepinage)
 
 
