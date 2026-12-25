@@ -1332,7 +1332,6 @@ class PieceVenteTests(SimpleTestCase):
                     acte, lecture_de(acte, vente_pure())), set())
 
 
-from apps.documents.contrats.rendu import html_de
 # ── L'étape du chantier (D-ACTR-3) ──────────────────────────────────────────
 
 ETAPE_PV = ("Le chantier n'est pas encore « Installé » : en signant ce "
@@ -1525,3 +1524,144 @@ class SignatureVenteDuJourTests(TestCase):
         Avoir.objects.filter(pk=avoir.pk).update(statut=Avoir.Statut.ANNULEE)
         self.assertEqual(self._dits(acte), [RESTE.format(
             K.C.montant('4320'), K.C.montant('5520'))])
+
+
+# ── Garanties : durée tapée, détail arabe ───────────────────────────────────
+
+class DureeDeGarantieTapeeTests(SimpleTestCase):
+    """Sur l'acte de clôture, la durée imprimée et la date de fin disent la
+    même chose."""
+
+    LIBELLE = "10 ans + 5 ans d'extension"
+
+    def _onduleur(self, mois, langue):
+        e = Ecran(T.CLOTURE, reception_signee=date(2026, 12, 5))
+        ligne = next(g for g in e.lire()['garanties']
+                     if g['cle'] == 'onduleur')
+        e.enregistrer({'garanties': [
+            {**ligne, 'duree_mois': mois, 'duree_libelle': self.LIBELLE,
+             'fin': None}]})
+        contenu = e.lire(langue)
+        return contenu, next(g for g in contenu['garanties']
+                             if g['cle'] == 'onduleur')
+
+    def _imprime(self, contenu):
+        """Le texte de l'acte, sans balises (l'arabe isole les chiffres)."""
+        return unescape(re.sub(r'<[^>]+>', '', html_de(contenu)))
+
+    def test_duree_tapee_prime_sur_le_libelle_produit(self):
+        """Défaut attrapé : 60 mois tapés, l'acte imprimait « 10 ans + 5 ans
+        d'extension » avec une fin à cinq ans."""
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                contenu, ligne = self._onduleur(60, langue)
+                self.assertEqual((ligne['duree_libelle'], ligne['duree_mois'],
+                                  ligne['fin']), ('', 60, '2031-12-05'))
+                texte = self._imprime(contenu)
+                self.assertNotIn('extension', texte)
+                self.assertIn(K.C.duree_mois(60, langue), texte)
+
+    def test_sans_mois_le_libelle_reste(self):
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                contenu, ligne = self._onduleur(None, langue)
+                self.assertEqual((ligne['duree_libelle'], ligne['fin']),
+                                 (self.LIBELLE, None))
+                self.assertIn(self.LIBELLE, self._imprime(contenu))
+
+
+class GarantiesVenteArabeTests(SimpleTestCase):
+    """L'acte arabe imprime le détail que la vente fournit, comme le
+    français."""
+
+    def _lecture(self, chantier, detail='80 % garanti'):
+        from apps.ventes.quote_engine.i18n_labels import libelle
+        traduit = {'80 % garanti': libelle(
+            'res_gar_pct_garanti', 'ar').format(pct='80 %')}
+
+        class Lecture(LecturePure):
+            def garanties_vente(self, langue):
+                return [
+                    {'designation': 'Performance' if langue == 'fr'
+                     else 'الأداء', 'duree': '25 ans',
+                     'detail': detail if langue == 'fr'
+                     else traduit.get(detail, '')},
+                    {'designation': 'Coffret', 'duree': '2 ans',
+                     'detail': detail}]
+        return Lecture(chantier, vente_pure())
+
+    def test_pourcentage_de_performance_garde_en_arabe(self):
+        acte = acte_pur(T.CONTRAT)
+        lecture = self._lecture(acte.chantier)
+        lignes = {g['cle']: g['detail']
+                  for g in K._garanties_vente(lecture, 'ar')}
+        defaut = K._DETAILS_AR['panneaux_performance']
+        self.assertRegex(lignes['panneaux_performance'],
+                         r'^' + defaut.rstrip('.') + r' \(.*80 %.*\)\.$')
+        # Une ligne que l'ERP ne connaît pas reste sans détail, comme en
+        # français.
+        self.assertEqual(lignes['coffret'], '')
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                contenu = K.construire_contenu(acte, langue, lecture)
+                ligne = next(g for g in contenu['garanties']
+                             if g['cle'] == 'panneaux_performance')
+                self.assertIn('80 %', ligne['detail'])
+
+    def test_sans_detail_le_texte_par_defaut_seul(self):
+        lecture = self._lecture(acte_pur(T.CONTRAT).chantier, '')
+        ligne = next(g for g in K._garanties_vente(lecture, 'ar')
+                     if g['cle'] == 'panneaux_performance')
+        self.assertEqual(ligne['detail'],
+                         K._DETAILS_AR['panneaux_performance'])
+
+
+# ── Raison sociale « à confirmer » (client société) ─────────────────────────
+
+RAISON_SOCIALE_A_CONFIRMER = (
+    "La raison sociale du client est à confirmer : l'acte nommerait « Karim "
+    'Alaoui » comme société. Corrigez la fiche client avant d\'émettre.')
+
+
+class RaisonSocialePureTests(SimpleTestCase):
+
+    def test_avertissement_seulement_societe_a_confirmer(self):
+        for type_client, drapeau, attendu in (
+                ('entreprise', True, True), ('entreprise', False, False),
+                ('entreprise', None, False), ('particulier', True, False)):
+            for type_acte, variante in CINQ_ACTES:
+                with self.subTest(type_client=type_client, drapeau=drapeau,
+                                  acte=type_acte):
+                    chantier = chantier_pur()
+                    chantier.client.type_client = type_client
+                    chantier.client.nom = 'Karim Alaoui'
+                    chantier.client.contact_nom = 'Karim Alaoui'
+                    if drapeau is not None:
+                        chantier.client.raison_sociale_a_confirmer = drapeau
+                    acte = acte_pur(type_acte, variante, chantier=chantier)
+                    self.assertEqual(
+                        RAISON_SOCIALE_A_CONFIRMER in K.avertissements(
+                            acte, lecture=lecture_de(acte, vente_pure())),
+                        attendu)
+
+
+class RaisonSocialeTests(TestCase):
+
+    def test_raison_sociale_a_confirmer_avertit_avant_emission(self):
+        v = Vente(self, entreprise=True)
+        client = v.client
+        client.nom = client.contact_nom = 'Karim Alaoui'
+        client.raison_sociale_a_confirmer = True
+        client.save()
+
+        def dossier():
+            r = api(v.user).get(DOSSIER.format(v.chantier.pk))
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+            self.assertTrue(r.data['actes'])
+            return [a['avertissements'] for a in r.data['actes']]
+        for phrases in dossier():
+            self.assertIn(RAISON_SOCIALE_A_CONFIRMER, phrases)
+        client.raison_sociale_a_confirmer = False
+        client.save()
+        for phrases in dossier():
+            self.assertNotIn(RAISON_SOCIALE_A_CONFIRMER, phrases)
