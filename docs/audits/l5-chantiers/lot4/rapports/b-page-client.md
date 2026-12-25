@@ -79,4 +79,10 @@ La question 1 est close : oui. Construit au-dessus de `dev-l5-chantiers-lot4-fin
 - Défaut trouvé et corrigé (`templates/pdf/recu.html`) : le reçu d'une avance laissait vide la colonne « Facture réglée ».
 - Tests dans `ventes/tests/test_xfac1_avances.py` (`tests_suivi_client.py` est à deux lignes du plafond de 2 000) : chargés, **non exécutés**, faute de base ici. La règle a seulement été jouée avec des requêtes simulées.
 
-Reste ouverte : la question 2 (ligne des garanties, D-CHL5-48).
+## 7. Réponse de Reda (25/12/2026) : « Ajouter la ligne » (D-CHL5-48, option b)
+
+La page dit « Garanties et notices : remises le jour de la réception », mot pour mot comme la maquette, sous « Vos documents ». La ligne disparaît dès que le chantier est réceptionné : la promesse n'aurait plus de sens. Les durées de garantie saisies gardent leur propre ligne. Test rouge avant, vert après ; l'ancien test qui interdisait cette phrase suit la décision (la phrase « Nous vous écrivons à chaque étape » reste interdite, D-CHL5-24).
+
+À faire par la session du lot : consigner la réponse dans ACHT1948 et `docs/audits/decisions.yml` (D-CHL5-48), non touchés ici.
+
+Signalé, non corrigé, déjà là avant cette ligne : `e2e/installations-suivi-client-tailles.spec.js` a 9 échecs sur 21 dans `dev-l5-chantiers-lot4-final` (mêmes 9 rejoués sans ce changement), tous dans le cas « confirmée, formulaire ouvert, équipe en route », sur le bloc du haut `ch-suivi__une`. Il était vert à 21 au début du lot 4. Cause mesurée à 390 : seul le halo décoratif (`ch-suivi__lueur`, 140 px) dépasse la carte devenue plus courte (124 px), aucun texte n'est coupé. Le contrôle est à ajuster, ou le halo à borner. Le neuvième (`firstChild`) cherche la plage horaire dans la page « en route », qui ne l'écrit pas dans ce cas : non analysé plus loin.

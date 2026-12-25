@@ -579,6 +579,13 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         ) : (
           <p className="ch-suivi__vide">Aucun document à consulter pour le moment.</p>
         )}
+        {/* Décision du 25/12/2026 — promesse de la maquette, dite tant que la réception n'est pas faite. */}
+        {rang != null && etapes.findIndex((e) => e.cle === 'receptionne') >= rang && (
+          <p className="ch-suivi__remise">
+            <Icone taille={16} trait={1.9} d="M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17zM12 7.5V12l3 2" />
+            <span>Garanties et notices{NB}: remises le jour de la réception</span>
+          </p>
+        )}
         {garanties && (
           <p className="ch-suivi__garanties">
             <Icone taille={16} trait={1.9} d="M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17zM12 7.5V12l3 2" />

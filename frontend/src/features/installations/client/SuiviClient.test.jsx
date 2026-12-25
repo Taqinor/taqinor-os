@@ -100,7 +100,7 @@ describe('SuiviClient — ACHT1371', () => {
 
   it('ACHT1406 — aucune promesse d’envoi non tenue (« Nous vous écrivons à chaque étape » absente)', () => {
     const { container } = render(<SuiviClient suivi={SUIVI} />)
-    expect(container.textContent).not.toMatch(/Nous vous écrivons|le jour même|remises le jour de la réception/)
+    expect(container.textContent).not.toMatch(/Nous vous écrivons|le jour même/)
   })
 
   it('relecture 1 — pied en bas de l’écran, date jamais coupée, lien réduit à « Proposer une »', () => {
@@ -715,6 +715,22 @@ describe('SuiviClient — ACHT1406 / ACHT1903, nouvelles, photos relues et garan
     cleanup()
     render(<SuiviClient suivi={SUIVI} />)
     expect(document.querySelector('.ch-suivi__garanties')).toBeNull()
+  })
+
+  // Décision du 25/12/2026 — la phrase de la maquette, tant qu'elle est encore vraie.
+  it('« Garanties et notices » : promise jusqu’à la réception, plus après ; les durées saisies restent', () => {
+    const ligne = (cle) => {
+      const i = SUIVI.etapes.findIndex((x) => x.cle === cle)
+      const etapes = SUIVI.etapes.map((x, k) => ({ ...x, etat: k < i ? 'fait' : k === i ? 'en_cours' : 'a_venir' }))
+      render(<SuiviClient suivi={{ ...SUIVI, garanties: GARANTIES, etapes, etape_courante: i + 1 }} />)
+      const texte = document.querySelector('.ch-suivi__remise')?.textContent.replace(/\s/g, ' ') ?? null
+      expect(document.querySelector('.ch-suivi__garanties')).not.toBeNull()
+      cleanup()
+      return texte
+    }
+    const phrase = 'Garanties et notices : remises le jour de la réception'
+    expect(['signe', 'planifie', 'en_cours', 'installe'].map(ligne)).toEqual([phrase, phrase, phrase, phrase])
+    expect(['receptionne', 'cloture'].map(ligne)).toEqual([null, null])
   })
 })
 
