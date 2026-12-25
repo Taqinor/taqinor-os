@@ -3175,3 +3175,16 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 - **Faux dans le rapport de la lane** : « le chantier reçoit la ville figée » — `installations/services.py:940-943` ne lit que le lead (hérité).
 - Mutations toutes tuées (5) ; 0 assertion retirée. vitest 126/0 (17 fichiers), Django 118/0, contrat d'API, imports, flake8, eslint, build, 4 gardes. Conflit unique avec `main` : `useCompositionEcran.js`, résolution documentée confirmée.
 - Non vérifié : OpenAPI `--strict` et `test_conception_lead` (coupés par la charge), `node --test` complet.
+
+## CONTRE-VÉRIFIÉE (Opus) : `lot69/cloud-chiffres-sur-main` @ `52e429194d` — **PEUT ENTRER DANS `main`** (le sens du correctif est juste, l'argent est stable, aucun test échoué) ; 1 défaut interne apporté en cours de correction (lane)
+
+**CHIFFRE VU D'UN CLIENT : aucun ne change sur un devis existant — 42 devis fabriqués par `main`, relus `main` puis tête : 0 écart** (lignes, HT / TVA / TTC, étude, prix au kWc, HTML complet et une page, JSON public).
+
+- **Le kWc juste est 8,58** : la pose « 7 × 715 + 5 × 720 » rejouée par la création donne la ligne vendue `Panneau 715W × 12`, 8,58 kWc ; 8,605 vient du 720 W constant de l'outil (`roofPro2.ts:25`). Le correctif n'est donc pas à l'envers.
+- 18 poses × 5 lecteurs : seule la resynchronisation bouge, et elle égale `lire_layout` partout à la tête. Cas notable : fiche 550 W + pan sans fiche : 6,65 → 7,15 (13 × 550 vendus).
+- **À dire au fondateur (à trancher)** : **au palier d'onduleur, une resynchronisation qui bascule réseau ↔ batterie sort désormais 2 400 ou 2 900 MAD de moins** (13 → 14 panneaux de 710 W : onduleur 10 kW → 8 kW ; TTC 83 300 → 80 400, ou 62 300 → 59 900 = ce que donne la création directe). C'est `main` qui surdimensionnait. Sans bascule : aucun changement. Palier de câble : non montré.
+- **Constat 1 — CORRECTION, préexistant (fichier interdit)** : `ventes/tasks.py::zones_etude_du_devis` simule sur le kWc du troisième lecteur (`geometrie.py::extract_roof_config`) : **P50 du JSON public 8 037,2 au lieu de 7 981,4 ; 12 007,0 au lieu de 11 972,1** ; le PDF tolère 1 % d'écart (cas forcé : « P50 9 055 » à côté de « Production 8 992 »). Le JSON public porte aussi 5,76 et 5,72 pour la même pose ; aucun affichage du 5,76 trouvé dans la page client (code lu). Remède : dans `extract_roof_config`, nombre × fiche par pan, comme `lire_layout`.
+- **Constat 2 — CORRECTION, interne, apporté par la branche** : la commande de diagnostic `lister_devis_deux_productions.py:203` liste 18 devis sur 42 en « cas C » (0 sur `main`) avec un motif faux (« surfaces au sol non comptées… »). Lane lancée.
+- Optionnel, préexistant : après réseau → batterie, la resynchronisation garde le Smart Meter et la clé Wifi Huawei avec un onduleur Deye, et met 5 kWh là où la création met 10.
+- Tests : le test neuf est rouge sur `main` (3 sous-cas sur 6) et rouge sans le correctif ; 878 tests, 0 échec ; flake8, imports 22, aucune migration ; `resynchronisation.py` 1 993 → 1 994.
+- Non vérifié : page client rendue en navigateur ; palier sur devis envoyé ; nombre de devis réels touchés.
