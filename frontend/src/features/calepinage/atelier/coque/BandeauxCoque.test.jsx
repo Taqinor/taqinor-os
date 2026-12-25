@@ -1654,3 +1654,33 @@ describe('ACAL1807 — au téléphone, le brouillon reste entier, les AUTRES ale
     expect(atelier).toContain("[data-testid='cal-bandeau-lecture-seule']:has(> a) { --cal-fermeture-retrait: 0px; }")
   })
 })
+
+describe('Au téléphone, la carte d’abord — bande repliée avec un bandeau de fermeture : compacte, gestes à 8 px', () => {
+  // La feuille du téléphone seule, ses règles « ≤ 600 px » posées à plat : la cascade dit ce qui s'applique.
+  const poserTelephone = (deplie) => {
+    const style = document.createElement('style')
+    document.head.appendChild(style)
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/59-coque-telephone.css`, 'utf8')
+    style.textContent = Array.from(style.sheet.cssRules).filter((r) => r.media?.mediaText === '(max-width: 600px)')
+      .flatMap((r) => Array.from(r.cssRules).map((x) => x.cssText)).join('\n')
+    const directeur = { raison_lecture_seule: 'Devis accepté.', calepinage: { devis_lie: { id: 7, statut: 'accepte', conception_franchissable: true } } }
+    render(<MemoryRouter><div className="cal-coque"><div className="cal-coque-alertes" data-deplie={deplie}>
+      <div className="cal-coque-alertes-contenu"><BandeauDevisLie contexte={directeur} onPasserOutre={() => {}} />
+        <BandeauBrouillon brouillon={{ layout: { zones: [] }, horodatage: '2026-12-24T10:00:00Z' }} /></div>
+      <button type="button" className="cal-coque-alertes-plus">En savoir plus</button>
+    </div></div></MemoryRouter>)
+    return style
+  }
+  const css = (el, ...props) => props.map((p) => getComputedStyle(el).getPropertyValue(p))
+
+  it('repliée : le motif sur une ligne, les gestes côte à côte à 8 px, « En savoir plus » à hauteur du titre', () => {
+    const style = poserTelephone('0')
+    const bandeau = screen.getByTestId('cal-devis-fige-directeur')
+    expect(css(bandeau.querySelector('p'), 'white-space', 'text-overflow')).toEqual(['nowrap', 'ellipsis'])
+    const rangee = screen.getByTestId('cal-passer-outre-bandeau').parentElement
+    expect(css(rangee, 'display', 'gap')).toEqual(['flex', '8px'])
+    expect(css(screen.getByTestId('cal-passer-outre-bandeau'), 'min-height')).toEqual(['44px'])
+    expect(css(document.querySelector('.cal-coque-alertes-plus'), 'position', 'top')).toEqual(['absolute', '0px'])
+    style.remove()
+  })
+})
