@@ -286,10 +286,10 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             qs = qs.filter(technicien_responsable_id=technicien)
         if type_inst:
             qs = qs.filter(type_installation=type_inst)
-        # N9 — « Mes chantiers » : ceux dont l'utilisateur courant est
-        # l'installateur responsable (résolu côté serveur, jamais du corps).
+        # N9 — « Mes chantiers » : dont je suis responsable, ou où je pose (ACHT1916).
         if params.get('mine') in ('1', 'true', 'only'):
-            qs = qs.filter(technicien_responsable=self.request.user)
+            from ..selectors_portee import mes_chantiers
+            qs = mes_chantiers(qs, self.request.user)
         # Annulé = drapeau, pas une étape (comme « Perdu »). Par défaut on
         # montre tout ; ?annule=only / ?annule=sans pour filtrer côté UI.
         if self.action == 'list':
