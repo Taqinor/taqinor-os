@@ -387,7 +387,7 @@ describe('ACHT1380 — Réception avec le client', () => {
   it('ACHT1428 — réception trop tôt, Directeur : bouton actif, la demande d\'émission part au serveur', async () => {
     preparer({ inst: chantier({ statut: 'signe' }) })
     documentsApi.emettreActe.mockResolvedValue({ data: {} })
-    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['journal_activite_voir'] })
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir'] })
     const bouton = await screen.findByRole('button', { name: 'Faire signer la réception' })
     expect(bouton).toBeEnabled()
     expect(screen.getByText('Signer ici').closest('button')).toBeEnabled()
@@ -406,7 +406,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     const detail = 'Le PV de réception ne peut pas encore être émis : le chantier est à l\'étape « Signé » et la pose n\'est pas terminée.'
     preparer({ inst: chantier({ statut: 'signe' }) })
     documentsApi.emettreActe.mockRejectedValue({ response: { status: 409, data: { detail, passe_outre: 'directeur' } }, config: {} })
-    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['journal_activite_voir'] })
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir'] })
     const bouton = await screen.findByRole('button', { name: 'Faire signer la réception' })
     fireEvent.click(bouton)
     fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
@@ -860,7 +860,7 @@ describe('ACHT1380 — Réception avec le client', () => {
 
   // E7 — une réserve close (levée ou retirée) : « Modifier » au Directeur seul, le serveur la garde de même.
   it.each([
-    ['Directeur', ['journal_activite_voir', 'installation_gerer'], true],
+    ['Directeur', ['passe_outre_directeur', 'journal_activite_voir', 'installation_gerer'], true],
     ['Responsable', ['installation_gerer'], false],
   ])('E7 · réserve close, compte %s : « Modifier » offert = %s', async (roleNom, permissions, offert) => {
     const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
@@ -1727,7 +1727,7 @@ describe('ACHT1380 — Réception avec le client', () => {
    et le vrai dialogue commun ; seul le transport est simulé (409 marqué pour le Directeur, 200 avec l'en-tête). */
 describe('Réception — réserve gardée par le serveur, chaîne réelle du passe-outre', () => {
   const EQUIPE = { user: { id: 1 }, role: 'responsable', role_nom: 'Responsable', permissions: ['installation_gerer'] }
-  const DIRECTEUR = { ...EQUIPE, role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }
+  const DIRECTEUR = { ...EQUIPE, role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir', 'installation_gerer'] }
   const PV_SIGNE = {
     corps: { verrouillee: 'Le PV de réception est signé : seul le Directeur peut encore modifier une réserve.' },
     effet: "Le PV de réception signé garde l'ancien texte : la liste du chantier dira autre chose que le PV tant qu'il n'est pas refait signer.",

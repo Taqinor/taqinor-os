@@ -1497,12 +1497,12 @@ describe('DevisList — QJR639 : pas de « Supprimer » sur un accepté', () => 
   }
 
   // Passe-outre du directeur (03/12/2026) — le Directeur (rôle fin portant
-  // `journal_activite_voir`) se voit offrir « Supprimer » à tout statut sur la
+  // `passe_outre_directeur`) se voit offrir « Supprimer » à tout statut sur la
   // version en vigueur ; le serveur décide.
   for (const [statut, id] of [['accepte', 76], ['envoye', 77], ['expire', 78]]) {
     it(`${statut} vu par le Directeur : « Supprimer » est proposé`, async () => {
       const reference = `DEV-${statut.toUpperCase()}-PO`
-      renderList({ role: 'admin', permissions: ['journal_activite_voir'],
+      renderList({ role: 'admin', permissions: ['passe_outre_directeur'],
                    devis: [{ ...base, id, reference, statut }] })
       await menuDe(reference)
       expect(screen.getByRole('menuitem', { name: /Supprimer/ })).toBeInTheDocument()

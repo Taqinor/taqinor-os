@@ -836,7 +836,7 @@ describe('InstallationsPage (CHT28)', () => {
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
     cleanup()
 
-    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }, coque)
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir', 'installation_gerer'] }, coque)
     await screen.findByText('Villa Saut')
     expect(annonce()).not.toMatch(/reste à «/)
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
@@ -862,7 +862,7 @@ describe('InstallationsPage (CHT28)', () => {
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
     cleanup()
 
-    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }, coque)
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir', 'installation_gerer'] }, coque)
     await screen.findByText('Villa Recul')
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
     await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(74, { statut: 'materiel_commande' }))
@@ -915,7 +915,7 @@ describe('InstallationsPage (CHT28)', () => {
     const refus = documentContrat('installations', 'chantier_changer_statut').exemple_409_saut_arrete_par_une_condition
     mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
     mocks.updateInstallation.mockRejectedValue({ config: { method: 'patch', _passeOutre: true }, response: { status: 409, data: refus } })
-    const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }, { plein: true })
+    const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir', 'installation_gerer'] }, { plein: true })
     await screen.findByText('Villa Motif')
     await act(async () => { mocks.dnd.onDragEnd({ active: { data: { current: { inst } } }, over: { id: 'planifie' } }) })
     await waitFor(() => expect(container.querySelector('.kb-recul-msg')).toHaveTextContent(`Villa Motif reste à l’étape « Signé » : ${refus.detail}`))
@@ -929,7 +929,7 @@ describe('InstallationsPage (CHT28)', () => {
     const inst = { id: 79, reference: 'CH-79', client_nom: 'Villa Saut', statut: 'signe' }
     mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
     mocks.updateInstallation.mockRejectedValue({ response: { status: 409, data: refus } })
-    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] })
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir', 'installation_gerer'] })
     const select = (await screen.findAllByLabelText(/Changer le statut du chantier CH-79/))[0]
     await act(async () => { fireEvent.change(select, { target: { value: 'en_cours' } }) })
     expect(mocks.updateInstallation).toHaveBeenCalledWith(79, { statut: 'en_cours' })
