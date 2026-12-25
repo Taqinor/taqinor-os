@@ -1051,26 +1051,35 @@ def crediter_trop_percu_en_avance(facture, avoir, *, user=None):
     dû, ni sans client. Appelé sous le verrou de la facture. Renvoie l'avance
     ou None."""
     from decimal import Decimal
-    from django.utils import timezone
     from apps.facturation.models import decomposition_du
-    from ..models import Paiement
 
     d = decomposition_du(facture)
     trop_percu = (d['paye'] + d['retenues'] + d['avoirs'] + d['abandons']
                   - d['facture'] - d['notes_debit'])
-    montant = min(trop_percu, d['paye'], Decimal(str(avoir.total_ttc)))
+    return sortir_en_avance(
+        facture, min(trop_percu, d['paye'], Decimal(str(avoir.total_ttc))),
+        reference=avoir.reference,
+        note=f'Trop-perçu après avoir {avoir.reference}', user=user)
+
+
+def sortir_en_avance(facture, montant, *, reference, note, user=None):
+    """``montant`` quitte la facture (Paiement négatif) et devient une avance
+    non affectée de son client. Rien au centime près, ni sans client."""
+    from decimal import Decimal
+    from django.utils import timezone
+    from ..models import Paiement
+
     if montant <= Decimal('0.01') or facture.client_id is None:
         return None
-    note = f'Trop-perçu après avoir {avoir.reference}'
     jour = timezone.localdate()
     enregistrer_paiement(
         porte=False, facture=facture, client=facture.client, montant=-montant, user=user,
         date_paiement=jour, mode=Paiement.Mode.AUTRE,
-        reference=avoir.reference, note=note)
+        reference=reference, note=note)
     return enregistrer_avance(
         company=facture.company, client=facture.client, montant=montant,
         date_paiement=jour, mode=Paiement.Mode.AUTRE,
-        reference=avoir.reference, note=f'{note} (facture {facture.reference})',
+        reference=reference, note=f'{note} (facture {facture.reference})',
         created_by=user)
 
 

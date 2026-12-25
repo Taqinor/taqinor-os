@@ -52,6 +52,8 @@ from django.db.models import ProtectedError
 
 from core.conflit_etat import ConflitEtat
 
+from .reemission import NOTE_TROP_PERCU as _NOTE_REEMISSION
+
 _SUFFIXE = re.compile(r'-(\d+)$')
 
 #: Les quatre refus de l'équipe, mot pour mot (``perform_destroy``).
@@ -156,8 +158,7 @@ _PARTIS = (
     ('paiements', 'paiement', 'paiements', False),
     ('avoirs', 'avoir', 'avoirs', False),
     ('notes_debit', 'note de débit', 'notes de débit', True),
-    ('avances_nees', 'avance de trop-perçu née de ses avoirs',
-     'avances de trop-perçu nées de ses avoirs', True),
+    ('avances_nees', 'avance de trop-perçu', 'avances de trop-perçu', True),
     ('retenues_subies', 'retenue à la source', 'retenues à la source', True),
     ('abandons_creance', 'abandon de créance', 'abandons de créance', False),
     ('promesses_paiement', 'promesse de paiement', 'promesses de paiement', True),
@@ -177,11 +178,12 @@ def inventaire(facture):
                if p.statut not in Paiement.STATUTS_NON_COMPTES]
     avoirs = list(facture.avoirs.all())
     avances_nees = []
-    for avoir in avoirs:
+    for note, piece in ((_NOTE_REEMISSION, facture),
+                        *((_NOTE_AVOIR, avoir) for avoir in avoirs)):
         avances_nees += list(Paiement.objects.filter(
             company_id=facture.company_id, facture__isnull=True,
-            reference=avoir.reference,
-            note__startswith=f'Trop-perçu après avoir {avoir.reference}'))
+            reference=piece.reference,
+            note__startswith=f'{note}{piece.reference}'))
     affectations = [a for a in facture.affectations_paiement.select_related(
         'paiement') if a.paiement.statut not in Paiement.STATUTS_NON_COMPTES]
     retenues = list(facture.retenues_subies.all())
@@ -248,8 +250,10 @@ def blocage(facture, inv):
             'pas être supprimée. Annulez-la plutôt.')}
     for avance in inv['avances_nees']:
         if avance.affectations.exists():
+            origine = ("l'avoir" if avance.note.startswith(_NOTE_AVOIR)
+                       else 'la réémission de')
             return {'detail': (
-                f"L'avance née de l'avoir {avance.reference} a été utilisée "
+                f"L'avance née de {origine} {avance.reference} a été utilisée "
                 'sur une autre facture : défaites cet usage avant de supprimer '
                 'la facture.')}
     from apps.stock.selectors import mouvements_par_reference
@@ -375,7 +379,7 @@ REFUS_PAIEMENT_SEUL = ('Un paiement ne se supprime pas : rejetez-le ou '
                        'annulez sa saisie.')
 #: La note que ``portail.services`` pose sur un paiement encaissé au portail.
 _NOTE_PORTAIL = 'Paiement encaissé au portail client'
-_NOTE_TROP_PERCU = 'Trop-perçu après avoir '
+_NOTE_AVOIR = 'Trop-perçu après avoir '
 
 
 def _date_fr(jour):
@@ -396,7 +400,11 @@ def blocage_paiement(paiement):
         return ('Ce paiement figure sur '
                 f"{phrase_remise(remise, 'de le supprimer')}")
     note = paiement.note or ''
-    if note.startswith(_NOTE_TROP_PERCU):
+    if note.startswith(_NOTE_REEMISSION):
+        return ('Ce paiement est le trop-perçu né de la réémission de la '
+                f'facture {paiement.reference} : il part avec la facture '
+                f'{paiement.reference}.')
+    if note.startswith(_NOTE_AVOIR):
         return (f'Ce paiement est le trop-perçu né de l\'avoir '
                 f'{paiement.reference} : il part avec cet avoir (annulez ou '
                 'supprimez l\'avoir).')
@@ -551,7 +559,7 @@ def trop_percu_de_avoir(avoir):
     from apps.facturation.models import Paiement
     return list(Paiement.objects.filter(
         company_id=avoir.company_id, reference=avoir.reference,
-        note__startswith=f'{_NOTE_TROP_PERCU}{avoir.reference}'))
+        note__startswith=f'{_NOTE_AVOIR}{avoir.reference}'))
 
 
 def blocage_avoir(avoir, trop_percu, trace):
