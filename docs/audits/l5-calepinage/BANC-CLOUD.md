@@ -4584,3 +4584,38 @@ l'arbre abîmé par l'orchestratrice : vertes une fois refaites.
 **Non vérifié** : tout le contenu de `8ae6cd6c0d` hors conflits ; le lot de gardes `stage-names` arrêté à 123 étapes sur
 198 (122 vertes) ; `backend-lint-fast` en groupe ; le résultat de la vraie CI. Mesures :
 `/tmp/claude-0/s/435173082571/scratchpad/juges/m84-out` (banc seulement).
+
+## Lane rendue : `lot69/cloud-restes-90-sur-main` @ `987db4eb59` (générateur de devis : taille conseillée, lignes du vendeur)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS. Ne pas reprendre avant le verdict.**
+Bâtie sur `lot69/cloud-restes-90-corrige` (`2099c60a36`, jugée « ne peut pas être reprise en l'état ») avec une fusion
+de `main` à `e943c9a68d`. `main` relevé par le banc à l'écriture : `3eab225eb4`.
+
+**Chiffres d'un devis créé (argent vu par un client)**, annoncés par la lane, pas encore revérifiés :
+
+| Geste du vendeur | Avant (`2099c60a36`) | Après |
+|---|---|---|
+| 12 mois tapés puis « Estimer 12 mois », conseil de 6 | 10 panneaux / 73 500 | 6 (suit le conseil ; 8 / 70 000 quand le moteur conseille 8) |
+| Facture effacée, hiver compris | 10 / 73 500 | 3 / 61 300 |
+| Lead A → lead B avec des lignes ajoutées à la main | lignes effacées | lignes gardées ; un produit échangé est retiré, même après reprise d'un brouillon |
+| Édition d'un devis de 8, un mois vidé | 6 | 8 |
+
+Commits : `5d8f127e14`, `1040e82269`, `2c7beacf0d`, `8372500ef1` + `7828e8ae75` (les quatre défauts) ; `bae5bb3bfb`
+(brouillon repris : sans lui 3 + 6 panneaux) ; `5191063fd3` (fusion de `main`) ; `28a8057875` (changer de client laissait
+l'étude du client précédent « à jour ») ; `1983b4ded3` + `ee1e8fb5f5` (gestes déplacés dans un nouveau
+`generator/gestesTailleFactures.js`) ; `987db4eb59` (test A1).
+`DevisGenerator.jsx` : 2 264 lignes sur `main`, 2 250 sur la tête.
+Tests annoncés : vitest du générateur 565 / 594 au premier passage sous charge, les 11 fichiers en échec verts seuls
+avec délai allongé sauf 2 (A1, corrigé ; une garde rouge une fois puis verte) ; **la suite entière n'a pas été rejouée
+d'un tenant après le dernier commit** ; `node --test` 4 765 verts ; build, gardes de forme et de placement verts.
+
+Points que le banc fait casser avant tout verdict :
+
+1. **La lane a changé les assertions d'un test existant (A1, `987db4eb59`) et le dit « à valider »** : chaque assertion
+   modifiée est relue (fige un comportement voulu, ou desserre).
+2. Un test neuf du réducteur « passait déjà sur le code inchangé » : il ne prouve rien.
+3. Aveux : « hiver puis Estimer » crée encore 10 / 73 500 et « un mois puis Estimer » 6 / 66 500 alors que le champ
+   montre 6 et le conseil 10 ; en édition, une conso réelle tapée puis effacée aussitôt donne 6 là où `main` garde 8.
+4. **Panneau ajouté à la main sur le lead A puis lead B : le devis porte DEUX lignes de panneaux (3 + 4, écran 66 600)** :
+   kWc, onduleur, étude et PDF sont-ils cohérents avec 7 panneaux ?
+5. Non vérifié par la lane : un vrai navigateur (moteur simulé), eslint du test A1, la tête actuelle de `main`.
