@@ -894,3 +894,23 @@ class ExigibleReceptionTests(SimpleTestCase):
                         exigible_maintenant='100000.00', restera_ensuite='0.00')
                     self.assertEqual(E.ecarts_de_vente(
                         acte, lecture_de(acte, vente)), set())
+
+
+class FriseExigibleTests(SimpleTestCase):
+
+    def test_toute_tranche_exigible_dite_a_regler(self):
+        """L'encadré réclame la somme des tranches que la frise dit
+        « À régler » : l'acompte impayé n'y manque jamais."""
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                c = Ecran(T.LIVRAISON, T.RESTE_A_REGLER,
+                          vente=vente_pure(prix='110400')).lire(langue)
+                self.assertEqual([t['statut'] for t in c['echeancier']],
+                                 ['exigible', 'exigible', 'a_venir'])
+                self.assertEqual([t['reste_ttc'] for t in c['echeancier']],
+                                 ['33120.00', '66240.00', '11040.00'])
+                self.assertEqual(c['paiement']['exigible_maintenant'],
+                                 '99360.00')
+                self.assertEqual(sum(
+                    Decimal(t['reste_ttc']) for t in c['echeancier']
+                    if t['statut'] == 'exigible'), Decimal('99360.00'))
