@@ -22,6 +22,8 @@ from html import escape
 
 from django.utils import timezone
 
+from core.texte_libre import pour_document
+
 from . import qualification as vocabulaire
 
 from . import annotation as annotation_photo
@@ -70,29 +72,19 @@ def _e(valeur):
     return escape(str(valeur if valeur is not None else ''))
 
 
-#: AVIS60 (D-VIS-4) — un montant tapé dans un champ LIBRE (remarque de
-#: mesure, nom, adresse) : un nombre accolé à une devise, dans les deux sens
-#: (« 45 000 DH », « 1.200,50 MAD », « 300€ », « € 300 », « MAD 9000 »).
-_DEVISE = r'(?:DHS?|MAD|dirhams?|EUR|euros?)\b|€'
-# ``\s`` (motif str) couvre déjà les espaces insécables U+00A0 / U+202F.
-_NOMBRE = r"\d(?:[\d\s.,']*\d)?"
-_MONTANT = re.compile(
-    rf'(?:{_NOMBRE}\s*(?:{_DEVISE}))|(?:(?:{_DEVISE})\s*{_NOMBRE})',
-    re.IGNORECASE)
-MONTANT_RETIRE = '(montant retiré)'
-
-
-def _sans_montant(texte):
-    """Le texte libre sans aucun montant : le compte rendu part au client et
-    ne porte AUCUN prix (D-VIS-4), quel que soit ce que le terrain a tapé."""
-    if texte is None:
-        return ''
-    return _MONTANT.sub(MONTANT_RETIRE, str(texte))
-
-
 def _libre(valeur):
-    """Un texte saisi (jamais un libellé du gabarit), échappé et sans montant."""
-    return _e(_sans_montant(valeur))
+    """Un texte saisi (jamais un libellé du gabarit), échappé et sans montant :
+    ce document part au client (D-VIS-4), quel que soit qui l'imprime."""
+    return _e(pour_document('' if valeur is None else str(valeur)))
+
+
+def _annotation_client(annotation):
+    """La couche d'annotation telle que le client la reçoit : sans montant."""
+    if not isinstance(annotation, dict):
+        return annotation
+    return dict(annotation, formes=[
+        dict(f, texte=pour_document(f['texte'])) if isinstance(f, dict) and f.get('texte') else f
+        for f in annotation.get('formes') or []])
 
 
 def _data_uri(octets, mime):
@@ -149,7 +141,7 @@ def _vignette(octets, annotation=None, largeur_max=None):
             if image.width > largeur_max:
                 hauteur = max(1, round(image.height * largeur_max / image.width))
                 image = image.resize((largeur_max, hauteur))
-            image = annotation_photo.dessiner(image, annotation)
+            image = annotation_photo.dessiner(image, _annotation_client(annotation))
             sortie = io.BytesIO()
             image.save(sortie, 'JPEG', quality=70)
             return sortie.getvalue()
@@ -313,7 +305,7 @@ def html_compte_rendu(visite):
              ('Date et créneau', _creneau(agregat)),
              ('Technicien', technicien)]
     tableau = ''.join(f'<tr><td class="k">{_e(k)}</td>'
-                      f'<td>{_libre(v or "—")}</td></tr>' for k, v in infos)
+                      f'<td>{_libre(v) or "—"}</td></tr>' for k, v in infos)
     signature = ''
     if agregat.get('signature'):
         image = _image(visite.signature_client_key)

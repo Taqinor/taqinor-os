@@ -13,6 +13,7 @@ from rest_framework import serializers
 
 from core.champs_stricts import ChaineStricte, IdInconnu404Mixin
 from core.serializers import CompanyScopedRelationsMixin
+from core.texte_libre import SansMontantMixin
 
 from .models import VisiteTerrain
 from .services import DUREE_MAX, DUREE_MIN
@@ -21,7 +22,8 @@ from .services import DUREE_MAX, DUREE_MIN
 _MESSAGE_DUREE = f'Durée de visite : entre {DUREE_MIN} et {DUREE_MAX} minutes.'
 
 
-class VisiteTerrainSerializer(IdInconnu404Mixin, CompanyScopedRelationsMixin, serializers.ModelSerializer):
+class VisiteTerrainSerializer(SansMontantMixin, IdInconnu404Mixin, CompanyScopedRelationsMixin,
+                              serializers.ModelSerializer):
     """Entête d'une visite : lead, commercial, date prévue, notes."""
 
     class Meta:

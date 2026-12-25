@@ -33,3 +33,18 @@ def sons_reserves_au_bureau(company=None):
     if company is not None:
         memos = memos.filter(audio__company=company)
     return {memo.audio_id for memo in memos.iterator() if son_reserve(memo, _SANS_AUCUN_DROIT)}
+
+
+def cles_des_sons_reserves(user):
+    """Les clés de stockage des sons de mémos réservés pour ``user``, dans sa
+    société : une copie dans la GED se reconnaît au fichier qu'elle partage.
+    Vide, et aucune requête, pour qui voit les montants."""
+    from core import texte_libre
+
+    from .field_services import son_reserve
+    from .models import VoiceMemo
+    if not texte_libre.masque(user):
+        return set()
+    memos = (VoiceMemo.objects.filter(audio__company_id=user.company_id)
+             .exclude(transcript='').select_related('audio'))
+    return {memo.audio.file_key for memo in memos.iterator() if son_reserve(memo, user)}
