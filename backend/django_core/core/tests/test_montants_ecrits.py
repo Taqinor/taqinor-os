@@ -92,6 +92,13 @@ DEUX = [
  ("Retenue de 900 DH (signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim)",
   "(signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim)"),
  ("Onduleur rayé, retenue de 900 DH.", "Onduleur rayé."),
+ # RC10-1 — la phrase reste une phrase : ni « : » en tête, ni « Tant que … » orphelin.
+ ("900 DH retenus : goulotte à refermer côté cour", "Goulotte à refermer côté cour"),
+ ("Retenue de 900 DH : goulotte à refermer", "Goulotte à refermer"),
+ ("Retenue de 900 DH tant que le coffret AC n'est pas fermé", "Le coffret AC n'est pas fermé"),
+ ("Joint à refaire, retenue de 900 DH tant qu'il fuit", "Joint à refaire, il fuit"),
+ ("Tant que le coffret n'est pas fermé, ne rien brancher, retenue de 900 DH",
+  "Tant que le coffret n'est pas fermé, ne rien brancher"),
 ]
 
 

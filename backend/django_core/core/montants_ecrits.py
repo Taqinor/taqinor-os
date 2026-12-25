@@ -332,7 +332,7 @@ def _propre(texte):
         texte = re.sub(r"\s+(?:et|mais|puis)\s+(?=(?:et|mais|puis)\s)", ' ', texte, flags=re.IGNORECASE)
         texte = re.sub(r"\(\s*\)", '', texte)
         texte = re.sub(r"[ \t]+\n|\n[ \t]+", '\n', texte)
-    texte = re.sub(r"^(?:[\s,;.!?–—-]|(?:et|mais|puis)\s)+", '', texte, flags=re.IGNORECASE)
+    texte = re.sub(r"^(?:[\s,;:.!?–—-]|(?:et|mais|puis)\s)+", '', texte, flags=re.IGNORECASE)
     texte = re.sub(r"[\s,;–—-]+$", '', texte)
     texte = re.sub(r"[\s,;–—-]+(?=\s\()", '', texte)
     return texte[:1].upper() + texte[1:]
@@ -345,6 +345,9 @@ _RETENUE = re.compile(
     re.IGNORECASE)
 #: Ce qui explique la retenue (« car le coffret est bruyant ») dit le défaut.
 _RAISON = re.compile(r"\b(?:car|parce\s+qu(?:e\s+|['’]\s*)|puisqu(?:e\s+|['’]\s*))\s*", re.IGNORECASE)
+#: RC10-1 — « retenue de 900 DH tant que le coffret n'est pas fermé » : sans la
+#: retenue, « tant que » ne porte plus rien ; le défaut se lit seul.
+_TANT_QUE = re.compile(r"^\s*tant\s+qu(?:e\s+|['’]\s*)", re.IGNORECASE)
 _VIDE = re.compile(
     r"\b(?:on|nous|sur|pour|le|la|les|du|de|des|au|aux|solde|facture|prix|total|[àa]|est|sera|seront|a|[ée]t[ée]"
     r"|et|mais|puis|car)\b", re.IGNORECASE)
@@ -373,6 +376,8 @@ def _sans_orphelins(texte):
             # Le montant ouvrait la proposition : son complément (« sur le
             # coffret ») ne garde que l'objet nommé.
             partie = re.sub(r"^\s*(?:(?:sur|pour)\s+)+", ' ', partie, flags=re.IGNORECASE)
+        if not _RETENUE.sub('', texte[debut:ici]).strip():
+            partie = _TANT_QUE.sub(' ', partie)
         if not _DEFAUT.search(partie) and _sans_mots(partie):
             partie = ''
         suite = texte[raison.end():fin] if raison else ''
