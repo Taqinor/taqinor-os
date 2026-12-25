@@ -63,6 +63,9 @@ describe('CH5 EtapesChantierSection', () => {
     expect(screen.getByDisplayValue('Mise en service')).toBeInTheDocument()
     // Le badge « Bloquant » apparaît pour l'étape de mise en service.
     expect(screen.getByText('Bloquant')).toBeInTheDocument()
+    // ACHT1929 — aucun mot anglais à l'écran.
+    expect(screen.getByText('Étapes du chantier')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/\bgates?\b/i)
   })
 
   it('montre les commandes de configuration au Directeur', async () => {
