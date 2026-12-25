@@ -78,3 +78,16 @@ Fichiers hors de Ma journée, touchés pour le point 3 : `extra_docs.py` (fiche 
 1. Quand un montant est retiré du PDF du compte rendu, écrire « [montant retiré] » à sa place ? Oui / non (non = la phrase reste coupée, comme aujourd'hui).
 2. Téléphone partagé : envoyer au nom du technicien précédent ses positions restées en attente ? Oui / non (non = elles sont effacées).
 3. Garder la ligne « Suivi actif » dans Ma journée ? Oui / non.
+
+## 7. Arrêt et reprise
+
+Travail arrêté le 25/12/2026, repris par la session locale. Tout est commité ; aucun point n'est à moitié fait.
+
+Reste à faire :
+1. Plier la branche (conflits au §5), puis jouer les tests avec base du §4 : aucun n'a tourné.
+2. Lancer `check_forme_code.py` sur un clone complet.
+3. Rejouer sur la pile : `rev_technicien2` (journée vide), un membre d'équipe après le retour au dépôt, l'Admin Ventes en Réception (chantier 73), le lien du compte rendu avant et après la fin de l'intervention 4.
+4. Ouvrir les PDF du chantier 75 : bon de livraison, PV, dossier, attestation, fiche de remise, compte rendu.
+5. Corriger « Remis au client le », qui peut donner le lendemain entre 23 h et minuit.
+6. Vérifier que l'Admin Ventes peut faire « Ajouter », « Générer le pack de remise » et « Faire signer la réception » (rejeu 13, « à vérifier ») : non regardé ici.
+7. Obtenir les réponses aux trois questions du §6 : aucune n'a encore de réponse.
