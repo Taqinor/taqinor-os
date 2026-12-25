@@ -120,3 +120,13 @@ Rien n'est changé tant que Reda n'a pas dit laquelle des deux réponses vaut ; 
 | ACHT1958 (D-CHL5-57) | 9fda5db450, dbcdfec779 | Avant émission, l'acte nomme les textes où un montant est tapé à la main | 4 joués sans base | un montant dans un article, le quitus ou les réserves du PV reste REFUSÉ (règle `montant_fige` antérieure) |
 | D3, D4, D5 | 8247022b92, 1b2b8de2a4 | Archive : même portée que la fiche ; « Aperçu » seulement si le compte peut ouvrir ; le pack compte ce que la liste marque | 112 d'écran et 3 sans base joués, 2 écrits | preuve en direct |
 | ACHT1922 | 4d0894ac55, b6a9363b9b | Quatre tournures de plus masquées ; « Coffret DH 63 » reste lisible | 17 joués | « Il manque 1 800 » reste lisible : la règle P46-03 du dépôt (« une quantité n'est jamais réservée ») contredit la tâche ; rien n'est changé |
+
+### Suites d'un devis accepté modifié par le Directeur
+
+| Tâche | Commit | Ce qui change | Tests | Reste |
+|---|---|---|---|---|
+| APOD80 | 3fa414bc2b | La modification est annoncée aux autres modules (`devis_modifie_apres_acceptation`) | 1 écrit non joué | preuve en direct |
+| APOD25 | 6b37a55f03 | La commission encore à payer suit le nouveau prix | 4 écrits non joués | l'état « PAYÉ » de la tâche n'existe pas dans le modèle |
+| APOD41 | bb498e359e | L'avoir de correction se calcule depuis la version acceptée, par taux de TVA | 2 écrits non joués | 65 lignes au lieu de 45 |
+| APOD60 | f1eed85e40 | La vente facturée au-delà du prix convenu nomme la facture à corriger | 1 écrit non joué | une lecture de plus par devis surfacturé dans les listes |
+| Contrat à l'ancien prix | db418754f0 | Un acte émis redevient brouillon et son lien client ne vaut plus ; un acte signé ne bouge pas | 7 joués sans base | un matériel changé SANS changement de prix laisse l'acte émis signable avec l'ancien matériel |

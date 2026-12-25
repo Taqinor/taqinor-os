@@ -511,7 +511,7 @@ class PasseOutreDirecteurDevisTests(TestCase):
         notes = DevisActivity.objects.filter(
             devis=devis, body__startswith='Passe-outre du directeur')
         url = f'/api/django/ventes/devis/{devis.id}/'
-        url_ligne = f'/api/django/ventes/lignes-devis/{ligne.id}/'
+        url_ligne = f'/api/django/ventes/devis-lignes/{ligne.id}/'
         for adresse, corps, lignes in (
                 (url, {'note': 'A'}, 0),
                 (url_ligne, {'quantite': '1'}, 0),
