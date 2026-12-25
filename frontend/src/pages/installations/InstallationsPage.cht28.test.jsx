@@ -855,10 +855,10 @@ describe('InstallationsPage (CHT28)', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
-  // Tour 4 (C4-2) — « Passer outre » confirmé, puis second refus (contrat, `saut_motive`) : jamais muet.
+  // Tour 4 (C4-2) — « Passer outre » confirmé, puis refus d'une étape traversée (contrat) : jamais muet.
   it('second refus après « Passer outre » : la raison du serveur s’affiche et reste', async () => {
     const inst = { id: 77, reference: 'CH-77', client_nom: 'Villa Motif', statut: 'signe' }
-    const refus = documentContrat('installations', 'chantier_changer_statut').saut_motive.exemple_409_sans_motif
+    const refus = documentContrat('installations', 'chantier_changer_statut').exemple_409_saut_arrete_par_une_condition
     mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
     mocks.updateInstallation.mockRejectedValue({ config: { method: 'patch', _passeOutre: true }, response: { status: 409, data: refus } })
     const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }, { plein: true })
@@ -867,11 +867,10 @@ describe('InstallationsPage (CHT28)', () => {
     await waitFor(() => expect(container.querySelector('.kb-recul-msg')).toHaveTextContent(`Villa Motif reste à l’étape « Signé » : ${refus.detail}`))
   })
 
-  // Même règle au sélecteur de la vue Kanban : « Annuler » du passe-outre ne redit rien, un motif réclamé se dit.
-  it.each([['exemple', null], ['saut_motive', 'exemple_409_sans_motif']])('sélecteur du Kanban, Directeur : refus %s', async (cle, variante) => {
+  // Même règle au sélecteur de la vue Kanban : « Annuler » du passe-outre ne redit rien, un refus non franchissable se dit.
+  it.each([['exemple', false], ['exemple_409_saut_arrete_par_une_condition', true]])('sélecteur du Kanban, Directeur : refus %s', async (cle, dit) => {
     localStorage.setItem('taqinor.chantiers.view', 'kanban')
-    const bloc = documentContrat('installations', 'chantier_changer_statut')[cle]
-    const refus = variante ? bloc[variante] : bloc
+    const refus = documentContrat('installations', 'chantier_changer_statut')[cle]
     const erreur = vi.spyOn(toast, 'error')
     const inst = { id: 79, reference: 'CH-79', client_nom: 'Villa Saut', statut: 'signe' }
     mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
@@ -880,7 +879,7 @@ describe('InstallationsPage (CHT28)', () => {
     const select = (await screen.findAllByLabelText(/Changer le statut du chantier CH-79/))[0]
     await act(async () => { fireEvent.change(select, { target: { value: 'en_cours' } }) })
     expect(mocks.updateInstallation).toHaveBeenCalledWith(79, { statut: 'en_cours' })
-    if (variante) expect(erreur).toHaveBeenCalledWith(refus.detail)
+    if (dit) expect(erreur).toHaveBeenCalledWith(refus.detail)
     else expect(erreur).not.toHaveBeenCalled()
     erreur.mockRestore()
   })

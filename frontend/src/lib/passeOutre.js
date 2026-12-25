@@ -59,14 +59,13 @@ const enPhrase = (texte) => (/[.!?…]$/.test(texte) ? texte : `${texte}.`)
 /** Le texte du dialogue — une seule formulation pour tout l'ERP : la phrase
  *  du refus, la conséquence si le serveur en annonce une, et la trace, dite
  *  une fois (C5-2 : l'effet servi dit souvent déjà où le geste est inscrit). */
-export function texteDuDialogue(message, effet = '', motifExige = false) {
+export function texteDuDialogue(message, effet = '') {
   return {
     title: 'Passer outre en tant que directeur ?',
     description: [message && enPhrase(message), effet && enPhrase(effet),
       !/\binscrite?s?\b/i.test(effet) && "Le geste sera inscrit au journal d'activité."].filter(Boolean).join(' '),
-    // Décision du fondateur (24/12/2026) — le motif est proposé, jamais obligatoire ; il ne le devient que
-    // si le SERVEUR vient de le réclamer (`motif_requis`), faute de quoi il refuserait encore.
-    motif: motifExige ? true : 'facultatif',
+    // Décision du fondateur (25/12/2026) — le motif est proposé, jamais obligatoire : tracé s'il est écrit.
+    motif: 'facultatif',
     confirmLabel: 'Passer outre',
     cancelLabel: 'Annuler',
     destructive: true,
@@ -77,9 +76,8 @@ const motifEcrit = (v) => (typeof v === 'string' ? v.trim() : '')
 
 let demander = null
 
-/** Branche la question (appelé par `ConfirmProvider`). `poser(message, effet, motifExige)`
- *  rend une promesse — `{motif}` (vide permis s'il n'est pas exigé, ou vrai) si le
- *  Directeur a confirmé. Rend la fonction qui débranche. */
+/** Branche la question (appelé par `ConfirmProvider`). `poser(message, effet)` rend une
+ *  promesse — `{motif}` (vide permis) ou vrai si le Directeur a confirmé. Rend la fonction qui débranche. */
 export function brancherDemandePasseOutre(poser) {
   demander = typeof poser === 'function' ? poser : null
   return () => { if (demander === poser) demander = null }
@@ -91,14 +89,13 @@ let file = Promise.resolve()
 
 /** Pose la question au Directeur, après celles déjà en attente. Sans dialogue
  *  branché, ou s'il échoue : « non » (le refus du serveur tient). Rend le motif
- *  écrit, ou vrai si le dialogue n'en a pas rendu ; faux sinon. `motifExige` :
- *  le serveur a réclamé le motif, un dialogue confirmé sans lui vaut « non ». */
-export function demanderPasseOutre(message, effet = '', motifExige = false) {
+ *  écrit, ou vrai si le Directeur a confirmé sans en écrire ; faux sinon. */
+export function demanderPasseOutre(message, effet = '') {
   const poser = () => {
     if (!demander) return false
     try {
-      return Promise.resolve(demander(message, effet, motifExige))
-        .then((v) => motifEcrit(v?.motif) || v === true || (!motifExige && typeof v?.motif === 'string'), () => false)
+      return Promise.resolve(demander(message, effet))
+        .then((v) => motifEcrit(v?.motif) || v === true || typeof v?.motif === 'string', () => false)
     } catch {
       return false
     }
@@ -129,8 +126,7 @@ function ecrireDansCorps(config, champ, valeur) {
 /** Pose l'en-tête sur une config axios (rejeu de l'intercepteur, ou écran qui
  *  l'envoie d'emblée après sa propre confirmation). Rend la config.
  *  Décision du fondateur (25/12/2026) — le motif est facultatif, mais ÉCRIT il part
- *  TOUJOURS avec le geste, dans `motif_passe_outre`, sans attendre que le serveur le
- *  réclame : il est tracé au journal, jamais perdu. */
+ *  TOUJOURS avec le geste, dans `motif_passe_outre` : le serveur l'inscrit au journal. */
 export function avecPasseOutre(config = {}, motif = '') {
   const entetes = config.headers
   if (entetes && typeof entetes.set === 'function') {
@@ -140,8 +136,7 @@ export function avecPasseOutre(config = {}, motif = '') {
   }
   config._passeOutre = true
   if (motifEcrit(motif)) {
-    config._motifPasseOutre = motifEcrit(motif)
-    if (ecrireDansCorps(config, CHAMP_MOTIF_PASSE_OUTRE, config._motifPasseOutre)) config._motifDansCorps = true
+    if (ecrireDansCorps(config, CHAMP_MOTIF_PASSE_OUTRE, motifEcrit(motif))) config._motifDansCorps = true
   }
   return config
 }
@@ -157,22 +152,4 @@ export function rejeuSansMotif(error) {
   if (!dit.includes(CHAMP_MOTIF_PASSE_OUTRE)) return null
   config._motifRetire = true
   return ecrireDansCorps(config, CHAMP_MOTIF_PASSE_OUTRE, undefined) ? config : null
-}
-
-/** Le serveur demande-t-il le motif d'un passe-outre déjà confirmé, pas encore envoyé ? */
-export function motifDemande(error) {
-  const champ = error?.response?.data?.motif_requis
-  return error?.response?.status === 409 && typeof champ === 'string' && Boolean(champ)
-    && Boolean(error.config?._passeOutre) && !error.config._motifEnvoye
-}
-
-/** Un serveur qui EXIGE un motif pour un geste (règle métier de ce geste, pas du dialogue)
- *  le dit par un 409 `motif_requis` qui nomme SON champ : le motif y part aussi. Rend la
- *  config à rejouer, ou `null` (rien à compléter). */
-export function rejeuAvecMotif(error) {
-  const config = error?.config
-  const champ = error?.response?.data?.motif_requis
-  if (!motifDemande(error) || !config._motifPasseOutre) return null
-  config._motifEnvoye = true // une seule fois : un second refus est un vrai refus
-  return ecrireDansCorps(config, champ, config._motifPasseOutre) ? config : null
 }

@@ -3,12 +3,12 @@
 // Run : npx vitest run src/providers/ConfirmProvider.alternative.test.jsx
 import { useEffect } from 'react'
 import { describe, it, expect } from 'vitest'
-import { render, screen, act, waitFor } from '@testing-library/react'
+import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import ConfirmProvider from './ConfirmProvider'
 import { useConfirm } from './confirm-context'
-import { avecPasseOutre, demanderPasseOutre } from '../lib/passeOutre'
+import { demanderPasseOutre } from '../lib/passeOutre'
 import { AxiosError } from 'axios'
 import api from '../api/axios'
 import { exempleContrat } from '../test/fixtures/contractSamples'
@@ -31,7 +31,7 @@ function monter() {
   render(<ConfirmProvider><Sonde /></ConfirmProvider>)
 }
 
-describe('P42-05 — « Passer outre » offre un motif, jamais exigé par l’écran', () => {
+describe('P42-05 — « Passer outre » offre un motif, jamais exigé', () => {
   it('motif facultatif : bouton actif sans motif ; le motif écrit est rendu ; champ vide au dialogue suivant', async () => {
     monter()
     let p
@@ -55,22 +55,21 @@ describe('P42-05 — « Passer outre » offre un motif, jamais exigé par l’é
   })
 
   /* Le vrai client (`api/axios.js`) devant un serveur qui suit le contrat `chantier_changer_statut` :
-     en-tête absent → refus marqué ; en-tête sans motif → il le demande ; les deux → 200. */
+     en-tête absent → refus marqué ; en-tête, avec ou sans motif → 200 (décision du 25/12/2026). */
   const servir = () => {
     const recues = []
-    const sansMotif = exempleContrat('installations', 'chantier_changer_statut', 'saut_motive').exemple_409_sans_motif
     const premier = exempleContrat('installations', 'chantier_changer_statut', 'exemple')
     const adapter = async (config) => {
       const corps = JSON.parse(config.data)
       const marque = config.headers.get('X-Taqinor-Passe-Outre') ?? null
       recues.push({ marque, corps })
-      const data = marque ? (corps.motif_passe_outre ? { ok: true } : sansMotif) : premier
+      const data = marque ? { ok: true } : premier
       const status = data.ok ? 200 : 409
       const response = { status, data, headers: {}, config, statusText: '' }
       if (status === 200) return response
       throw new AxiosError('refus', 'ERR_BAD_REQUEST', config, null, response)
     }
-    return { recues, adapter, sansMotif }
+    return { recues, adapter }
   }
 
   it('le saut confirmé part avec la marque ET le motif, après une seule question', async () => {
@@ -84,34 +83,17 @@ describe('P42-05 — « Passer outre » offre un motif, jamais exigé par l’é
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
-  it('motif laissé vide : le geste repart ; si le serveur le réclame, sa phrase est posée et là le motif est exigé', async () => {
+  it('motif laissé vide : le geste repart avec la seule marque, sans seconde question', async () => {
     monter()
-    const { recues, adapter, sansMotif } = servir()
+    const { recues, adapter } = servir()
     const p = api.patch('/installations/chantiers/7/', { statut: 'installe' }, { adapter })
     await userEvent.click(await screen.findByRole('button', { name: 'Passer outre' }))
-    await waitFor(() => expect(screen.getByRole('alertdialog')).toHaveTextContent(sansMotif.detail))
-    expect(recues.at(-1)).toEqual({ marque: 'directeur', corps: { statut: 'installe' } })
-    expect(screen.getByRole('button', { name: 'Passer outre' })).toBeDisabled()
-    await userEvent.type(screen.getByRole('textbox', { name: 'Motif (obligatoire)' }), 'Rattrapage')
-    await userEvent.click(screen.getByRole('button', { name: 'Passer outre' }))
     expect((await p).data).toEqual({ ok: true })
-    expect(recues).toHaveLength(3)
-  })
-
-  it('le serveur demande un motif jamais écrit : le dialogue s’ouvre avec sa phrase ; Annuler laisse le refus', async () => {
-    monter()
-    const { recues, adapter, sansMotif } = servir()
-    const envoyer = () => api.patch('/installations/chantiers/7/', { statut: 'installe' }, avecPasseOutre({ adapter }))
-    let p = envoyer()
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent(sansMotif.detail)
-    await userEvent.type(screen.getByRole('textbox', { name: /Motif/ }), 'Rattrapage')
-    await userEvent.click(screen.getByRole('button', { name: 'Passer outre' }))
-    expect((await p).data).toEqual({ ok: true })
-    expect(recues.at(-1).corps.motif_passe_outre).toBe('Rattrapage')
-
-    p = envoyer().catch((e) => e.response.status)
-    await userEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
-    expect(await p).toBe(409)
+    expect(recues).toEqual([
+      { marque: null, corps: { statut: 'installe' } },
+      { marque: 'directeur', corps: { statut: 'installe' } },
+    ])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
   it('une confirmation ordinaire n’a pas de champ motif', async () => {

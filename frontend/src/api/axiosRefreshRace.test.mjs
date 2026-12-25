@@ -20,7 +20,7 @@ import { estPanneDeRefresh, reprendreApresPanne } from './refreshCoordinator.js'
 import {
   ENTETE_PASSE_OUTRE, avecPasseOutre, brancherDemandePasseOutre,
   demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, messageDuRefus,
-  texteDuDialogue, rejeuAvecMotif,
+  texteDuDialogue,
   CHAMP_MOTIF_PASSE_OUTRE, rejeuSansMotif,
 } from '../lib/passeOutre.js'
 
@@ -227,24 +227,21 @@ test('axios.js : le refus de gel marqué est proposé puis rejoué avec l’en-t
   assert.match(src, /if \(estRefusFranchissable\(error\)\) \{/)
   assert.match(src, /await demanderPasseOutre\(messageDuRefus\(error\), effetDuPasseOutre\(error\)\)/)
   assert.match(src, /return api\(avecPasseOutre\(originalRequest, motif\)\)/)
-  assert.match(src, /if \(motifDemande\(error\)\) \{/)
   assert.match(src, /const sansMotif = rejeuSansMotif\(error\)\n\s+if \(sansMotif\) return api\(sansMotif\)/)
 })
 
-test('P42-05 puis décision du 25/12/2026 : le motif écrit part TOUJOURS dans le corps rejoué, et où le serveur le nomme', async () => {
+test('P42-05 puis décision du 25/12/2026 : le motif écrit part TOUJOURS dans le corps rejoué, jamais exigé', async () => {
   const debrancher = brancherDemandePasseOutre(() => ({ motif: '  Pose en avance ' }))
   const motif = await demanderPasseOutre('Une étape à la fois.')
   debrancher()
   assert.equal(motif, 'Pose en avance')
-  // Motif facultatif (décision du fondateur) ; exigé seulement quand le serveur vient de le réclamer.
+  // Motif facultatif (décision du fondateur) : laissé vide, la confirmation vaut oui.
   assert.equal(texteDuDialogue('Figé.').motif, 'facultatif')
-  assert.equal(texteDuDialogue('Figé.', '', true).motif, true)
   const vide = brancherDemandePasseOutre(() => ({ motif: ' ' }))
   assert.equal(await demanderPasseOutre('Figé.'), true)
-  assert.equal(await demanderPasseOutre('Figé.', '', true), false)
   vide()
 
-  // Décision du 25/12/2026 : écrit, le motif part dès le premier rejeu, sans attendre `motif_requis`.
+  // Décision du 25/12/2026 : écrit, le motif part dès le premier rejeu.
   const config = avecPasseOutre({ data: '{"statut":"installe"}' }, motif)
   assert.deepEqual(config.data, { statut: 'installe', [CHAMP_MOTIF_PASSE_OUTRE]: 'Pose en avance' })
   assert.equal(CHAMP_MOTIF_PASSE_OUTRE, 'motif_passe_outre')
@@ -259,20 +256,10 @@ test('P42-05 puis décision du 25/12/2026 : le motif écrit part TOUJOURS dans l
   assert.deepEqual(rejeuSansMotif(strict({ motif_passe_outre: ["Champ inconnu : il ne s'écrit pas ici."] }, cfgStrict)).data, { toit: 1 })
   assert.equal(rejeuSansMotif(strict({ motif_passe_outre: ['Champ inconnu.'] }, cfgStrict)), null)
   assert.equal(rejeuSansMotif(strict({ motif_passe_outre: ['Champ inconnu.'] }, avecPasseOutre({ data: '{"toit":1}' }))), null)
-  const second = refusDeGel({ passe_outre: 'directeur', motif_requis: 'motif_passe_outre' }, config)
-  assert.deepEqual(rejeuAvecMotif(second).data, { statut: 'installe', motif_passe_outre: 'Pose en avance' })
-  assert.equal(rejeuAvecMotif(second), null) // jamais deux fois
-
-  // Refus sans demande de motif, ou sans passe-outre confirmé : rien ne repart.
-  assert.equal(rejeuAvecMotif(refusDeGel({ passe_outre: 'directeur' }, avecPasseOutre({}, 'x'))), null)
-  assert.equal(rejeuAvecMotif(refusDeGel({ motif_requis: 'motif_passe_outre' }, { data: '{}' })), null)
-  // Même code d'erreur ailleurs (`code: "motif_requis"`, paiements) : ce n'est pas cette demande.
-  assert.equal(rejeuAvecMotif(refusDeGel({ code: 'motif_requis' }, avecPasseOutre({}, 'x'))), null)
   // Envoi de fichier : le champ s'ajoute au formulaire.
   const form = new FormData()
   form.set('statut', 'installe')
-  const rejoue = rejeuAvecMotif(refusDeGel({ motif_requis: 'motif_passe_outre' }, avecPasseOutre({ data: form }, 'x')))
-  assert.equal(rejoue.data.get('motif_passe_outre'), 'x')
+  assert.equal(avecPasseOutre({ data: form }, 'x').data.get('motif_passe_outre'), 'x')
 })
 
 test('passe-outre : deux questions en vol se suivent, la seconde ne ferme pas la première', async () => {

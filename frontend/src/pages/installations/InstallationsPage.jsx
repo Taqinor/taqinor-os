@@ -464,9 +464,9 @@ export default function InstallationsPage() {
   const changeStatusStrict = (inst, statut) =>
     dispatch(updateInstallation({ id: inst.id, data: { statut } })).unwrap()
       .catch((err) => {
-        // « Annuler » du dialogue « Passer outre » (refus marqué, motif non réclamé) : rien n'a échoué.
+        // « Annuler » du dialogue « Passer outre » (refus marqué) : rien n'a échoué.
         throw Object.assign(new Error(raisonRefus(err, 'Changement de statut impossible.')),
-          { sansSuite: err?.passe_outre === 'directeur' && !err.motif_requis })
+          { sansSuite: err?.passe_outre === 'directeur' })
       })
   // Tour 4 (C4-10) — la réponse d'une écriture n'a pas l'état de la carte : elle garde ses autres
   // clés et dit « Mise à jour… » jusqu'à la relecture, jamais une ligne vide ni l'ancien verdict.
