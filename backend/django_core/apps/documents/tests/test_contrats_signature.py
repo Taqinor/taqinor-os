@@ -114,6 +114,116 @@ class LienDeLaVersionEmiseTests(TestCase):
             self.assertEqual(self._statuts(v2), (404, 404, 404))
 
 
+def _signer_sans_base(acte_lu, acte_en_base, geste, **corps):
+    """Le geste de signature sans base : le verrou rend ``acte_en_base``,
+    l'enregistrement et le dépôt des PDF sont remplacés. Rend
+    ``(refus ou None, signature posée ?)``."""
+    gestes = {'signer/': lambda: S.signer_sur_place(
+                  acte_lu, signature_client=SIG, signataire_nom='Y. EXEMPLE',
+                  **corps),
+              'marquer-signe/': lambda: S.marquer_signe_papier(
+                  acte_lu, signataire_nom='Y. EXEMPLE', **corps)}
+    with mock.patch.object(S, 'transaction'), \
+            mock.patch.object(S, '_verrouiller', return_value=acte_en_base), \
+            mock.patch.object(S, 'deposer_pdfs', return_value=[]) as depot, \
+            mock.patch.object(S, '_poser_signature') as pose:
+        try:
+            gestes[geste]()
+        except S.ErreurActe as refus:
+            depot.assert_not_called()
+            return refus, pose.called
+    return None, pose.called
+
+
+class VersionMontreeTests(SimpleTestCase):
+    """ACTR34 — sans base : la version est comparée à l'acte VERROUILLÉ."""
+
+    GESTES = ('signer/', 'marquer-signe/')
+
+    @staticmethod
+    def _acte(version, statut=T.EMIS):
+        return mock.Mock(version=version, type=T.CONTRAT, statut=statut,
+                         emis_le=None, chantier=mock.Mock(annule=False))
+
+    def test_version_perimee_jugee_apres_le_verrou(self):
+        for geste in self.GESTES:
+            with self.subTest(geste=geste):
+                # La vue avait lu la version 1 ; un collègue vient de
+                # régénérer : le verrou rend la version 2.
+                refus, pose = _signer_sans_base(
+                    self._acte(1), self._acte(2), geste, version=1)
+                self.assertEqual(
+                    (refus.code, refus.statut_http, pose),
+                    (T.CODE_DOCUMENT_MODIFIE, 409, False))
+                self.assertEqual(refus.detail, charger_echantillon(
+                    'acte_public.json')['exemple_409_document_modifie'][
+                        'detail'])
+
+    def test_version_en_vigueur_signee(self):
+        for geste in self.GESTES:
+            with self.subTest(geste=geste):
+                self.assertEqual(_signer_sans_base(
+                    self._acte(1), self._acte(2), geste, version=2),
+                    (None, True))
+
+    def test_deja_signe_se_dit_avant_la_version(self):
+        for geste in self.GESTES:
+            with self.subTest(geste=geste):
+                refus, pose = _signer_sans_base(
+                    self._acte(1), self._acte(2, T.SIGNE), geste, version=1)
+                self.assertEqual((refus.code, pose),
+                                 (T.CODE_DEJA_SIGNE, False))
+
+    def test_version_obligatoire_dans_les_deux_corps(self):
+        from apps.documents import serializers_contrats as Z
+        for classe, corps in (
+                (Z.CorpsSignerSerializer, {'signature_client': SIG,
+                                           'signataire_nom': 'Y'}),
+                (Z.CorpsMarquerSigneSerializer, {'signataire_nom': 'Y'})):
+            with self.subTest(corps=classe.__name__):
+                for version in ({}, {'version': None}, {'version': 'x'},
+                                {'version': 0}):
+                    lu = classe(data={**corps, **version})
+                    self.assertFalse(lu.is_valid(), version)
+                    self.assertEqual(set(lu.errors), {'version'})
+                self.assertTrue(
+                    classe(data={**corps, 'version': 1}).is_valid())
+
+
+class VersionPerimeeParLesRoutesTests(TestCase):
+    def test_sur_place_et_papier_refusent_une_version_perimee(self):
+        v = Vente(self)
+        corps = {'signer/': {'signature_client': SIG,
+                             'signataire_nom': 'Youssef EXEMPLE'},
+                 'marquer-signe/': {'signataire_nom': 'Youssef EXEMPLE'}}
+        client = api(v.user)
+        for geste, type_acte in (('signer/', T.CONTRAT),
+                                 ('marquer-signe/', T.RECEPTION)):
+            with self.subTest(geste=geste), \
+                    mock.patch.object(S, '_deposer_langue', return_value=[]):
+                acte = figer(v.acte(type_acte), T.EMIS, version=2)
+                url = ACTE.format(acte.pk) + geste
+                with mock.patch('apps.documents.contrats.rendu.pdf_de'
+                                ) as rendu:
+                    for envoi, attendu in (
+                            ({'version': 1}, (409, T.CODE_DOCUMENT_MODIFIE)),
+                            ({}, (400, T.CODE_CONTENU_INVALIDE))):
+                        r = client.post(url, {**corps[geste], **envoi},
+                                        format='json')
+                        self.assertEqual((r.status_code, r.data['code']),
+                                         attendu, r.data)
+                    rendu.assert_not_called()
+                acte.refresh_from_db()
+                self.assertEqual((acte.statut, acte.version, acte.signe_le),
+                                 (T.EMIS, 2, None))
+                with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                                return_value=b'%PDF-1.4 acte temoin'):
+                    r = client.post(url, {**corps[geste], 'version': 2},
+                                    format='json')
+                self.assertEqual((r.status_code, r.data['statut']),
+                                 (200, T.SIGNE), r.data)
+
+
 class LienWhatsappDitToutTests(TestCase):
     def setUp(self):
         self.v = Vente(self)
@@ -226,7 +336,7 @@ class DateDeSignaturePapierTests(TestCase):
         with mock.patch.object(S, 'deposer_pdfs', return_value=[]):
             return api(self.v.user).post(
                 ACTE.format(self.acte.pk) + 'marquer-signe/',
-                {'signataire_nom': 'Youssef EXEMPLE',
+                {'signataire_nom': 'Youssef EXEMPLE', 'version': 1,
                  'signe_le': jour.isoformat()}, format='json')
 
     def test_date_papier_avant_emission_refusee(self):

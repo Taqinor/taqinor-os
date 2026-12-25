@@ -1489,7 +1489,7 @@ class PasseOutreDirecteurPdfTests(TestCase):
             ACTE.format(acte.pk) + 'emettre/').status_code, 200)
         self.assertEqual(self.api.post(
             ACTE.format(acte.pk) + 'marquer-signe/',
-            {'signataire_nom': 'Youssef EXEMPLE'},
+            {'signataire_nom': 'Youssef EXEMPLE', 'version': 1},
             format='json').status_code, 200)
         url = ACTE.format(acte.pk) + 'regenerer/'
         r = self.dir.post(url)
@@ -1565,16 +1565,18 @@ class ApiContratsPdfTests(TestCase):
         self.assertEqual((r.status_code, r.data['code']), (409, T.CODE_ACTE_FIGE))
         r = self.api.post(ACTE.format(acte.pk) + 'marquer-signe/',
                           {'signataire_nom': 'Youssef EXEMPLE',
-                           'signe_le': '2099-01-01'}, format='json')
+                           'signe_le': '2099-01-01', 'version': 1},
+                          format='json')
         self.assertEqual((r.status_code, r.data['code']),
                          (400, T.CODE_CONTENU_INVALIDE))  # date future
         r = self.api.post(ACTE.format(acte.pk) + 'marquer-signe/',
-                          {'signataire_nom': 'Youssef EXEMPLE'}, format='json')
+                          {'signataire_nom': 'Youssef EXEMPLE', 'version': 1},
+                          format='json')
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data['statut'], T.SIGNE)
         self.assertEqual(r.data['mode_signature'], 'papier')
         r = self.api.post(ACTE.format(acte.pk) + 'signer/',
-                          {'signature_client': SIG,
+                          {'signature_client': SIG, 'version': 1,
                            'signataire_nom': 'Youssef EXEMPLE'}, format='json')
         self.assertEqual((r.status_code, r.data['code']), (409, T.CODE_DEJA_SIGNE))
         cloture = self.v.acte(T.CLOTURE)
@@ -1623,7 +1625,7 @@ class ApiContratsPdfTests(TestCase):
         # Signé : la preuve ne se régénère pas.
         self.assertEqual(self.api.post(
             ACTE.format(acte.pk) + 'marquer-signe/',
-            {'signataire_nom': 'Youssef EXEMPLE'},
+            {'signataire_nom': 'Youssef EXEMPLE', 'version': 2},
             format='json').status_code, 200)
         r = self.api.post(url)
         self.assertEqual((r.status_code, r.data['code']),
@@ -1686,7 +1688,7 @@ class ApiContratsPdfTests(TestCase):
             ACTE.format(acte.pk) + 'emettre/').status_code, 200)
         self.assertEqual(self.api.post(
             ACTE.format(acte.pk) + 'marquer-signe/',
-            {'signataire_nom': 'Signataire TEMOIN'},
+            {'signataire_nom': 'Signataire TEMOIN', 'version': 2},
             format='json').status_code, 200)
         self.assertTrue(
             self.api.get(ACTE.format(acte.pk)).data['peut_envoyer'])

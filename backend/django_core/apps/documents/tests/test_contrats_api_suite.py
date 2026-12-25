@@ -152,19 +152,22 @@ class ReponsesConformesAuSchemaTests(TestCase):
         self._conforme(400, 'post', acte.pk, 'signer/',
                        data={'signature_client': SIG}, **json_)
         self._conforme(200, 'post', acte.pk, 'signer/',
-                       data={'signature_client': SIG,
+                       data={'signature_client': SIG, 'version': 3,
                              'signataire_nom': 'Youssef EXEMPLE'}, **json_)
         self._conforme(409, 'post', acte.pk, 'marquer-signe/',
-                       data={'signataire_nom': 'Youssef EXEMPLE'}, **json_)
+                       data={'signataire_nom': 'Youssef EXEMPLE',
+                             'version': 3}, **json_)
         self._conforme(200, 'get', acte.pk)
         self._conforme(200, 'get', self.v.chantier.pk, None)
         livraison = self.v.acte(T.LIVRAISON, T.RESTE_A_REGLER)
         self._conforme(200, 'post', livraison.pk, 'emettre/')
         self._conforme(400, 'post', livraison.pk, 'marquer-signe/',
                        data={'signataire_nom': 'Youssef EXEMPLE',
-                             'signe_le': '2099-01-01'}, **json_)
+                             'signe_le': '2099-01-01', 'version': 1},
+                       **json_)
         self._conforme(200, 'post', livraison.pk, 'marquer-signe/',
-                       data={'signataire_nom': 'Youssef EXEMPLE'}, **json_)
+                       data={'signataire_nom': 'Youssef EXEMPLE',
+                             'version': 1}, **json_)
         self._conforme(409, 'post', self.v.acte(T.CLOTURE).pk, 'emettre/')
         Installation.objects.filter(pk=self.v.chantier.pk).update(annule=True)
         self._conforme(409, 'get', self.v.chantier.pk, None)

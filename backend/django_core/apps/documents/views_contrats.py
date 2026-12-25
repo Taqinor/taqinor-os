@@ -482,6 +482,7 @@ class ActeMarquerSigneView(_ActeVue):
             acte, avertissements = services.marquer_signe_papier(
                 acte, signataire_nom=corps.validated_data['signataire_nom'],
                 signe_le=signe_le.isoformat() if signe_le else None,
+                version=corps.validated_data['version'],
                 user=request.user, ip=_ip(request), agent=_agent(request),
                 sans_montant=_sans_montant(request))
         except services.ErreurActe as exc:

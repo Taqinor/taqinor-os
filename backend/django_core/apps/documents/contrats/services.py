@@ -685,7 +685,17 @@ def _valider_nom(nom):
     return nom[:150]
 
 
-def _garde_signature(acte):
+def _refus_document_modifie():
+    return ErreurActe(
+        T.CODE_DOCUMENT_MODIFIE,
+        'Ce document a été mis à jour depuis votre lecture : rechargez '
+        'la page, relisez-le, puis signez.')
+
+
+def _garde_signature(acte, version=None):
+    """Les refus d'une signature recueillie par l'équipe, acte VERROUILLÉ.
+    ``version`` : celle que l'écran affichait ; un acte réémis entre-temps
+    n'est pas signé (il ne dit plus ce que le client a lu)."""
     _garde_chantier(acte)
     if acte.statut == T.SIGNE:
         raise ErreurActe(T.CODE_DEJA_SIGNE, 'Cet acte est déjà signé.')
@@ -695,6 +705,8 @@ def _garde_signature(acte):
     if acte.statut != T.EMIS:
         raise ErreurActe(T.CODE_ETAT,
                          "Émettez l'acte avant de le faire signer.")
+    if version is not None and version != acte.version:
+        raise _refus_document_modifie()
 
 
 #: Ce que le PDF imprime sous la signature du client, selon la façon dont
@@ -747,15 +759,16 @@ def _poser_signature(acte, *, nom, image, mode, signe_le, user, ip, agent,
 
 
 def signer_sur_place(acte, *, signature_client, signataire_nom, lieu='',
-                     user=None, ip='', agent='', sans_montant=False):
-    """Émis → signé, signature tracée sur place. Rend
-    ``(acte, avertissements)``."""
+                     version=None, user=None, ip='', agent='',
+                     sans_montant=False):
+    """Émis → signé, signature tracée sur place, sur la ``version`` que
+    l'écran affichait. Rend ``(acte, avertissements)``."""
     _valider_trace(signature_client)
     nom = _valider_nom(signataire_nom)
     lieu = (lieu or '').strip()[:120] if isinstance(lieu, str) else ''
     with transaction.atomic():
         acte = _verrouiller(acte)
-        _garde_signature(acte)
+        _garde_signature(acte, version)
         _passer_sans_montant(acte, sans_montant)
         _poser_signature(acte, nom=nom, image=signature_client,
                          mode='sur_place', signe_le=timezone.now(), user=user,
@@ -763,10 +776,10 @@ def signer_sur_place(acte, *, signature_client, signataire_nom, lieu='',
     return acte, deposer_pdfs(acte, user, apres_signature=True)
 
 
-def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
-                         ip='', agent='', sans_montant=False):
-    """Émis → signé, signature sur papier (date du jour par défaut). Rend
-    ``(acte, avertissements)``."""
+def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, version=None,
+                         user=None, ip='', agent='', sans_montant=False):
+    """Émis → signé, signature sur papier (date du jour par défaut), sur la
+    ``version`` que l'écran affichait. Rend ``(acte, avertissements)``."""
     nom = _valider_nom(signataire_nom)
     jour, quand = None, timezone.now()
     if signe_le not in (None, ''):
@@ -781,7 +794,7 @@ def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
         quand = timezone.make_aware(datetime.combine(jour, time(12, 0)))
     with transaction.atomic():
         acte = _verrouiller(acte)
-        _garde_signature(acte)
+        _garde_signature(acte, version)
         emis = timezone.localdate(acte.emis_le) if acte.emis_le else None
         if jour and emis and jour < emis:
             from .rendu import composants as C
@@ -823,10 +836,7 @@ def _garde_distance(acte, langue, empreinte_lue, sans_montant=False):
                          'Ce document vous est remis : il ne se signe pas.')
     contenu = contenu_du_lien(acte, langue, sans_montant)
     if not empreinte_lue or empreinte_lue != empreinte(contenu):
-        raise ErreurActe(
-            T.CODE_DOCUMENT_MODIFIE,
-            'Ce document a été mis à jour depuis votre lecture : rechargez '
-            'la page, relisez-le, puis signez.')
+        raise _refus_document_modifie()
 
 
 def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
