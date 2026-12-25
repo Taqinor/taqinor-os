@@ -761,6 +761,14 @@ class ActionsDeclareesTest(SimpleTestCase):
 
         return {a.key: a for a in agent_actions.ACTIONS}
 
+    def test_acal2146_la_confirmation_de_publication_dit_la_version_2(self):
+        """D-ACAL-314 — la confirmation ne promet plus une correction en
+        place : le devis envoyé reste intact, une nouvelle version le remplace."""
+        resume = self._actions()['calepinage.publier_devis'].confirm_summary
+        self.assertNotIn('corrigé en place', resume)
+        self.assertIn('un devis déjà envoyé reste intact', resume)
+        self.assertIn('nouvelle version en brouillon', resume)
+
     def test_lecture_internes_et_gardees_par_calepinage_voir(self):
         actions = self._actions()
         for cle in ('calepinage.du_lead', 'calepinage.resume',
@@ -796,6 +804,12 @@ class ActionsDeclareesTest(SimpleTestCase):
         self.assertEqual(len(registry.all_actions()), avant)
         for cle in self._actions():
             self.assertIn(cle, {a.key for a in registry.all_actions()})
+
+    def test_acal2146_le_libelle_de_publication_ne_fige_pas_le_numero_de_version(self):
+        """Un devis déjà en version 2 crée une version 3 : le libellé ne nomme aucun numéro."""
+        libelle = self._actions()['calepinage.publier_devis'].label
+        self.assertNotIn('version 2', libelle)
+        self.assertIn('une nouvelle version est créée', libelle)
 
 
 class ConfirmationTailleAssistantTest(SimpleTestCase):
