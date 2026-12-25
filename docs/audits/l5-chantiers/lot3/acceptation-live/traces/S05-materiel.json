@@ -1,0 +1,443 @@
+{
+ "date": "2026-12-25",
+ "poses_7_jours": {
+  "jours": 6,
+  "libelle": "6 jours d'intervention",
+  "prets": 3,
+  "avec_manque": 3,
+  "par_jour": [
+   {
+    "date": "2026-12-25",
+    "etat": "pret",
+    "manques": 0,
+    "nb_poses": 2,
+    "nb_interventions": 5
+   },
+   {
+    "date": "2026-12-26",
+    "etat": "pret",
+    "manques": 0,
+    "nb_poses": 1,
+    "nb_interventions": 1
+   },
+   {
+    "date": "2026-12-27",
+    "etat": "manque",
+    "manques": 2,
+    "nb_poses": 2,
+    "nb_interventions": 3
+   },
+   {
+    "date": "2026-12-28",
+    "etat": "manque",
+    "manques": 2,
+    "nb_poses": 1,
+    "nb_interventions": 2
+   },
+   {
+    "date": "2026-12-29",
+    "etat": "manque",
+    "manques": 0,
+    "nb_poses": 3,
+    "nb_interventions": 3
+   },
+   {
+    "date": "2026-12-30",
+    "etat": "pret",
+    "manques": 0,
+    "nb_poses": 1,
+    "nb_interventions": 1
+   }
+  ]
+ },
+ "complets": {
+  "nombre": 5,
+  "chantiers": [
+   {
+    "installation_id": 68,
+    "client": "Omar Tazi"
+   },
+   {
+    "installation_id": 69,
+    "client": "Youssef Bennani"
+   },
+   {
+    "installation_id": 71,
+    "client": "Villa Idrissi"
+   },
+   {
+    "installation_id": 78,
+    "client": "Villa El Amrani"
+   },
+   {
+    "installation_id": 79,
+    "client": "Boulangerie Nour"
+   }
+  ]
+ },
+ "en_attente_livraison": {
+  "nombre": 1,
+  "chantiers": [
+   {
+    "installation_id": 80,
+    "client": "Ferme Aït Lahcen",
+    "livraison_prevue": "2026-12-28"
+   }
+  ]
+ },
+ "manques_a_commander": {
+  "articles": 2,
+  "chantiers": 1,
+  "par_chantier": [
+   {
+    "installation_id": 70,
+    "client": "Riad Fassi",
+    "articles": 2
+   }
+  ]
+ },
+ "chantiers": [
+  {
+   "installation_id": 68,
+   "reference": "CHT-202612-0001",
+   "client": "Omar Tazi",
+   "ville": "Casablanca",
+   "date_pose": "2026-12-25",
+   "equipe": "Hamza Chef",
+   "note": null,
+   "livraison_prevue": null,
+   "designations": [
+    "Onduleur réseau 10kW",
+    "Onduleur hybride 5kW",
+    "Panneau mono 550W",
+    "Batterie 5 kWh",
+    "Structures acier",
+    "Socles",
+    "Accessoires",
+    "Tableau De Protection AC/DC",
+    "Installation",
+    "Transport"
+   ],
+   "avertissement": "Dossier réseau (loi 82-21) à renseigner",
+   "articles_ok": 8,
+   "articles_total": 8,
+   "manque": [],
+   "etat": "complet",
+   "ligne_etat": "Complet, attend l'acompte",
+   "geste": null,
+   "prochaine_journee": "2026-12-25"
+  },
+  {
+   "installation_id": 70,
+   "reference": "CHT-202612-0003",
+   "client": "Riad Fassi",
+   "ville": "Fès",
+   "date_pose": "2026-12-27",
+   "equipe": "Équipe Hamza",
+   "note": null,
+   "livraison_prevue": null,
+   "designations": [
+    "Panneau mono 550W",
+    "Onduleur hybride 5kW",
+    "Kit fixation toiture",
+    "Coffret AC 25 A",
+    "Câble solaire 6 mm² (au mètre)",
+    "Installation et mise en service"
+   ],
+   "avertissement": "Dossier réseau (loi 82-21) à renseigner",
+   "articles_ok": 3,
+   "articles_total": 5,
+   "manque": [
+    {
+     "designation": "Coffret AC 25 A",
+     "quantite": 1,
+     "unite": "unité"
+    },
+    {
+     "designation": "Câble solaire 6 mm² (au mètre)",
+     "quantite": 20,
+     "unite": "unité"
+    }
+   ],
+   "etat": "a_commander",
+   "ligne_etat": "À commander",
+   "geste": "commander_manques",
+   "prochaine_journee": "2026-12-27"
+  },
+  {
+   "installation_id": 69,
+   "reference": "CHT-202612-0002",
+   "client": "Youssef Bennani",
+   "ville": "Casablanca",
+   "date_pose": "2026-12-29",
+   "equipe": "Équipe Hamza",
+   "note": null,
+   "livraison_prevue": null,
+   "designations": [
+    "Panneau mono 550W",
+    "Onduleur hybride 5kW",
+    "Kit fixation toiture",
+    "Structures acier",
+    "Tableau De Protection AC/DC",
+    "Installation et mise en service"
+   ],
+   "avertissement": "Dossier réseau (loi 82-21) à renseigner",
+   "articles_ok": 5,
+   "articles_total": 5,
+   "manque": [],
+   "etat": "complet",
+   "ligne_etat": "Complet, déjà sorti du stock",
+   "geste": null,
+   "prochaine_journee": "2026-12-29"
+  },
+  {
+   "installation_id": 80,
+   "reference": "CHT-202612-0013",
+   "client": "Ferme Aït Lahcen",
+   "ville": "Berrechid",
+   "date_pose": "2026-12-29",
+   "equipe": "Hamza Poseur",
+   "note": null,
+   "livraison_prevue": "2026-12-28",
+   "designations": [
+    "Pompe immergée solaire 10 CV",
+    "Variateur de pompe solaire",
+    "Panneau mono 550W",
+    "Kit fixation toiture",
+    "Installation et mise en service"
+   ],
+   "avertissement": null,
+   "articles_ok": 2,
+   "articles_total": 4,
+   "manque": [],
+   "etat": "en_route",
+   "ligne_etat": "Pompe immergée solaire 10 CV et Variateur de pompe solaire attendus le 28 déc.",
+   "geste": "donner_nouvelles",
+   "prochaine_journee": "2026-12-29"
+  },
+  {
+   "installation_id": 71,
+   "reference": "CHT-202612-0004",
+   "client": "Villa Idrissi",
+   "ville": "Mohammedia",
+   "date_pose": null,
+   "equipe": null,
+   "note": null,
+   "livraison_prevue": null,
+   "designations": [
+    "Panneau mono 550W",
+    "Onduleur hybride 5kW",
+    "Kit fixation toiture",
+    "Structures acier",
+    "Tableau De Protection AC/DC",
+    "Installation et mise en service"
+   ],
+   "avertissement": "Dossier réseau (loi 82-21) à renseigner",
+   "articles_ok": 5,
+   "articles_total": 5,
+   "manque": [],
+   "etat": "complet",
+   "ligne_etat": "Complet, déjà sorti du stock",
+   "geste": "fixer_date_pose",
+   "prochaine_journee": null
+  },
+  {
+   "installation_id": 78,
+   "reference": "CHT-202612-0011",
+   "client": "Villa El Amrani",
+   "ville": "Témara",
+   "date_pose": null,
+   "equipe": null,
+   "note": null,
+   "livraison_prevue": null,
+   "designations": [
+    "Panneau mono 550W",
+    "Onduleur hybride 5kW",
+    "Kit fixation toiture",
+    "Installation et mise en service"
+   ],
+   "avertissement": "Loi 82-21 : Dossier requis non approuvé (À déposer).",
+   "articles_ok": 3,
+   "articles_total": 3,
+   "manque": [],
+   "etat": "complet",
+   "ligne_etat": "Complet, attend l'acompte",
+   "geste": null,
+   "prochaine_journee": null
+  },
+  {
+   "installation_id": 79,
+   "reference": "CHT-202612-0012",
+   "client": "Boulangerie Nour",
+   "ville": "Salé",
+   "date_pose": null,
+   "equipe": null,
+   "note": null,
+   "livraison_prevue": null,
+   "designations": [
+    "Panneau mono 550W",
+    "Onduleur réseau 10kW",
+    "Kit fixation toiture",
+    "Structures acier",
+    "Installation et mise en service"
+   ],
+   "avertissement": null,
+   "articles_ok": 4,
+   "articles_total": 4,
+   "manque": [],
+   "etat": "complet",
+   "ligne_etat": "Complet, attend l'acompte",
+   "geste": null,
+   "prochaine_journee": null
+  },
+  {
+   "installation_id": 81,
+   "reference": "CHT-202612-0014",
+   "client": "Villa Opposée — test",
+   "ville": "Rabat",
+   "date_pose": null,
+   "equipe": null,
+   "note": null,
+   "livraison_prevue": null,
+   "designations": [
+    "Installation et mise en service"
+   ],
+   "avertissement": "Dossier réseau (loi 82-21) à renseigner",
+   "articles_ok": null,
+   "articles_total": null,
+   "manque": [],
+   "etat": "sans_nomenclature",
+   "geste": null,
+   "ligne_etat": "Nomenclature vide : à renseigner",
+   "prochaine_journee": null
+  },
+  {
+   "installation_id": 82,
+   "reference": "CHT-202612-0015",
+   "client": "Maison Sans Nouvelle — test",
+   "ville": "Salé",
+   "date_pose": null,
+   "equipe": null,
+   "note": null,
+   "livraison_prevue": null,
+   "designations": [
+    "Installation et mise en service"
+   ],
+   "avertissement": "Dossier réseau (loi 82-21) à renseigner",
+   "articles_ok": null,
+   "articles_total": null,
+   "manque": [],
+   "etat": "sans_nomenclature",
+   "geste": null,
+   "ligne_etat": "Nomenclature vide : à renseigner",
+   "prochaine_journee": null
+  }
+ ],
+ "deja_sur_chantier": [
+  {
+   "installation_id": 72,
+   "reference": "CHT-202612-0005",
+   "client": "Hôtel Al Kasbah",
+   "ville": "Marrakech",
+   "equipe": "Équipe Karim",
+   "jour": null,
+   "jours_total": null,
+   "series": {
+    "releves": 0,
+    "attendues": 67
+   },
+   "date_pose": "2026-12-21",
+   "prochaine_journee": "2026-12-28",
+   "pourcentage": 0,
+   "demande": null,
+   "designations": [
+    "Panneau mono 550W",
+    "Onduleur réseau 10kW",
+    "Kit fixation toiture",
+    "Structures acier",
+    "Tableau De Protection AC/DC",
+    "Installation et mise en service"
+   ]
+  },
+  {
+   "installation_id": 73,
+   "reference": "CHT-202612-0006",
+   "client": "Usine Atlas Plast",
+   "ville": "Mohammedia",
+   "equipe": "Équipe Hamza",
+   "jour": 2,
+   "jours_total": 4,
+   "series": {
+    "releves": 96,
+    "attendues": 222
+   },
+   "date_pose": "2026-12-24",
+   "prochaine_journee": "2026-12-25",
+   "pourcentage": 43,
+   "demande": null,
+   "designations": [
+    "Panneau mono 550W",
+    "Onduleur réseau 10kW",
+    "Kit fixation toiture",
+    "Crochets de toit inox",
+    "Structures acier",
+    "Tableau De Protection AC/DC",
+    "Installation et mise en service"
+   ]
+  }
+ ],
+ "a_commander": [
+  {
+   "produit_id": 22803,
+   "designation": "Coffret AC 25 A",
+   "quantite": 1,
+   "unite": "unité",
+   "fournisseur_nom": "Dépôt Électrique Atlas",
+   "stock_total": 0,
+   "chantiers": [
+    {
+     "installation_id": 70,
+     "client": "Riad Fassi"
+    }
+   ],
+   "origine": "nomenclature",
+   "demande_id": null
+  },
+  {
+   "produit_id": 22804,
+   "designation": "Câble solaire 6 mm² (au mètre)",
+   "quantite": 20,
+   "unite": "unité",
+   "fournisseur_nom": "Câblerie du Nord",
+   "stock_total": 0,
+   "chantiers": [
+    {
+     "installation_id": 70,
+     "client": "Riad Fassi"
+    }
+   ],
+   "origine": "nomenclature",
+   "demande_id": null
+  }
+ ],
+ "demandes_terrain": [],
+ "tronque": null,
+ "a_charger": {
+  "jour": "2026-12-26",
+  "equipes": [
+   {
+    "equipe_id": 1,
+    "equipe": "Équipe Hamza",
+    "initiale": "H",
+    "chantier": "Usine Atlas Plast — Mohammedia",
+    "installation_id": 73,
+    "intervention_id": 5,
+    "type_libelle": "Pose",
+    "jour_rang": 3,
+    "jour_total": 4,
+    "source": "deja_sorti",
+    "lignes": []
+   }
+  ]
+ }
+}

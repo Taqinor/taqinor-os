@@ -1,0 +1,261 @@
+{
+ "profil": "rev_technicien",
+ "parcours": "S12",
+ "debut": "2026-12-25T02:26:55.214Z",
+ "connexion_ms": 2713,
+ "gestes": [
+  {
+   "nom": "ouvrir Sur le toit",
+   "vu": {
+    "jour": [
+     "jour 2 sur 4"
+    ],
+    "courante": "Sécurité",
+    "etapes": [
+     "Arrivée : Arrivée, faite : 08:12. Rouvrir",
+     "Pose et photos : 3 Pose et photos à venir Photos demandées, check-list, numér",
+     "Fin de journée : 4 Fin de journée à venir Chantier nettoyé, photo, note pour ",
+     "Signature du client : 5 Signature du client à venir Le dernier jour seulement"
+    ]
+   },
+   "ms": 5180,
+   "url": "/ma-journee/sur-le-toit/4",
+   "texte": "Usine Atlas Plast | Pose · jour 2 sur 4 | Tout est envoyé | 2 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | 2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Échelle / échafaudage stable et vérifié | Protections collectives ou harnais, et formation au travail en hauteur | Levage (nacelle, grue) : périmètre balisé | Toiture fragile (fibrociment, lanterneaux) : cheminements protégés | Plan de prévention et coactivité avec l'exploitant | Habilitation électrique du personnel (référentiel à confirmer) | Coupure et consignation coordonnées avec l'exploitant | Permis de feu en cas de point chaud | Extincteur à portée | Signer les consignes | 3 | Pose et photos | à venir | Photos demandées, check-list, numéros de série | 4 | Fin de journée | à venir | Ch",
+   "dh": [],
+   "capture": "S12-01-ouvrir-Sur-le-toit.png",
+   "reponses_api_lues": 10,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "étape 1 Arrivée",
+   "vu": {
+    "geste": "clic",
+    "courante": "Sécurité",
+    "url": "ma-journee/sur-le-toit/4",
+    "lu": "2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Éc",
+    "avis": []
+   },
+   "ms": 6512,
+   "url": "/ma-journee/sur-le-toit/4",
+   "texte": "Usine Atlas Plast | Pose · jour 2 sur 4 | Tout est envoyé | 2 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | 2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Échelle / échafaudage stable et vérifié | Protections collectives ou harnais, et formation au travail en hauteur | Levage (nacelle, grue) : périmètre balisé | Toiture fragile (fibrociment, lanterneaux) : cheminements protégés | Plan de prévention et coactivité avec l'exploitant | Habilitation électrique du personnel (référentiel à confirmer) | Coupure et consignation coordonnées avec l'exploitant | Permis de feu en cas de point chaud | Extincteur à portée | Signer les consignes | 3 | Pose et photos | à venir | Photos demandées, check-list, numéros de série | 4 | Fin de journée | à venir | Ch",
+   "dh": [],
+   "capture": "S12-02-étape-1-Arrivée.png",
+   "reponses_api_lues": 12,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "étape 2 Sécurité",
+   "vu": {
+    "geste": "étape courante ou sans bouton",
+    "courante": "Sécurité",
+    "url": "ma-journee/sur-le-toit/4",
+    "lu": "2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Éc",
+    "avis": []
+   },
+   "ms": 10730,
+   "url": "/ma-journee/sur-le-toit/4",
+   "texte": "Usine Atlas Plast | Pose · jour 2 sur 4 | Tout est envoyé | 2 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | 2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Échelle / échafaudage stable et vérifié | Protections collectives ou harnais, et formation au travail en hauteur | Levage (nacelle, grue) : périmètre balisé | Toiture fragile (fibrociment, lanterneaux) : cheminements protégés | Plan de prévention et coactivité avec l'exploitant | Habilitation électrique du personnel (référentiel à confirmer) | Coupure et consignation coordonnées avec l'exploitant | Permis de feu en cas de point chaud | Extincteur à portée | Signer les consignes | 3 | Pose et photos | à venir | Photos demandées, check-list, numéros de série | 4 | Fin de journée | à venir | Ch",
+   "dh": [],
+   "capture": "S12-03-étape-2-Sécurité.png",
+   "reponses_api_lues": 9,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "étape 3 Pose et photos",
+   "vu": {
+    "geste": "étape courante ou sans bouton",
+    "courante": "Sécurité",
+    "url": "ma-journee/sur-le-toit/4",
+    "lu": "2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Éc",
+    "avis": []
+   },
+   "ms": 10525,
+   "url": "/ma-journee/sur-le-toit/4",
+   "texte": "Usine Atlas Plast | Pose · jour 2 sur 4 | Tout est envoyé | 2 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | 2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Échelle / échafaudage stable et vérifié | Protections collectives ou harnais, et formation au travail en hauteur | Levage (nacelle, grue) : périmètre balisé | Toiture fragile (fibrociment, lanterneaux) : cheminements protégés | Plan de prévention et coactivité avec l'exploitant | Habilitation électrique du personnel (référentiel à confirmer) | Coupure et consignation coordonnées avec l'exploitant | Permis de feu en cas de point chaud | Extincteur à portée | Signer les consignes | 3 | Pose et photos | à venir | Photos demandées, check-list, numéros de série | 4 | Fin de journée | à venir | Ch",
+   "dh": [],
+   "capture": "S12-04-étape-3-Pose-et-photos.png",
+   "reponses_api_lues": 9,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "étape 4 Fin de journée",
+   "vu": {
+    "geste": "étape courante ou sans bouton",
+    "courante": "Sécurité",
+    "url": "ma-journee/sur-le-toit/4",
+    "lu": "2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Éc",
+    "avis": []
+   },
+   "ms": 10756,
+   "url": "/ma-journee/sur-le-toit/4",
+   "texte": "Usine Atlas Plast | Pose · jour 2 sur 4 | Tout est envoyé | 2 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | 2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Échelle / échafaudage stable et vérifié | Protections collectives ou harnais, et formation au travail en hauteur | Levage (nacelle, grue) : périmètre balisé | Toiture fragile (fibrociment, lanterneaux) : cheminements protégés | Plan de prévention et coactivité avec l'exploitant | Habilitation électrique du personnel (référentiel à confirmer) | Coupure et consignation coordonnées avec l'exploitant | Permis de feu en cas de point chaud | Extincteur à portée | Signer les consignes | 3 | Pose et photos | à venir | Photos demandées, check-list, numéros de série | 4 | Fin de journée | à venir | Ch",
+   "dh": [],
+   "capture": "S12-05-étape-4-Fin-de-journée.png",
+   "reponses_api_lues": 9,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "étape 5 Signature du client",
+   "vu": {
+    "geste": "ligne absente",
+    "courante": "Sécurité",
+    "url": "ma-journee/sur-le-toit/4",
+    "lu": "2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Éc",
+    "avis": []
+   },
+   "ms": 6497,
+   "url": "/ma-journee/sur-le-toit/4",
+   "texte": "Usine Atlas Plast | Pose · jour 2 sur 4 | Tout est envoyé | 2 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | 2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Échelle / échafaudage stable et vérifié | Protections collectives ou harnais, et formation au travail en hauteur | Levage (nacelle, grue) : périmètre balisé | Toiture fragile (fibrociment, lanterneaux) : cheminements protégés | Plan de prévention et coactivité avec l'exploitant | Habilitation électrique du personnel (référentiel à confirmer) | Coupure et consignation coordonnées avec l'exploitant | Permis de feu en cas de point chaud | Extincteur à portée | Signer les consignes | 3 | Pose et photos | à venir | Photos demandées, check-list, numéros de série | 4 | Fin de journée | à venir | Ch",
+   "dh": [],
+   "capture": "S12-06-étape-5-Signature-du-client.png",
+   "reponses_api_lues": 9,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "saisir un n° de série de panneau",
+   "vu": {
+    "ou": "ma journée",
+    "ouvrir": "clic",
+    "comp": "Panneau mono 550W (96/216)",
+    "ajouter": "clic",
+    "avant": 96,
+    "apres": 97,
+    "enregistre": true,
+    "a_lecran": true,
+    "avis": [
+     "N° de série enregistré."
+    ]
+   },
+   "ms": 22083,
+   "url": "/ma-journee",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Bonjour Hamza | Vendredi 25 décembre | Tout est envoyé | Maintenant | Sur site depuis 08:12 | Usine Atlas Plast | Mohammedia · pose, jour 2 sur 4 | Check-list du jour | (6 cochés aujourd’hui) | 6 / 11 | Itinéraire | Appeler le client | À faire sur ce chantier | Suivi actif | Suivi actif. Pourquoi ? | Photos du jour | 6 | prises | Check-list | 5 | points restants | Numéros de série | 97 | sur 222 | Ensuite | Aujourd’hui · Omar Tazi | Demain sam. 26 · Usine Atlas Plast, jour 3 | À charger demain matin | Rien, tout est déjà sorti | Voir la liste | Il me manque du matériel | Continuer le chantier | Ma journée | Mes chantiers | Plus | Numér",
+   "dh": [],
+   "capture": "S12-07-saisir-un-n-de-série-de-panneau.png",
+   "reponses_api_lues": 50,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/installations/positions-techniciens/ping/ 201 {\"lat\":33.686,\"lng\":-7.383,\"accuracy_m\":0,\"captured_at\":\"2026-12-25T02:26:52.657Z\",\"intervention\":4}",
+    "POST /api/django/installations/interventions/4/ajouter-serial/ 201 ----…\r\nContent-Disposition: form-data; name=\"client_op_id\"\r\n\r\n016d…\r\n----…\r\nContent-Disposition: fo"
+   ]
+  },
+  {
+   "nom": "photo chantier nettoyé",
+   "vu": {
+    "avant": "| Chantier nettoyé : | prendre la photo | Pour le cl",
+    "geste": "posé",
+    "apres": "| Chantier nettoyé, photo prise | Pour le client | 0",
+    "photo_servie": true,
+    "envoyer": null
+   },
+   "ms": 11337,
+   "url": "/ma-journee/fin-de-journee/4",
+   "texte": "Fin de journée | Usine Atlas Plast · jour 2 sur 4 | Ven. 25 déc. | Aujourd'hui | rempli par l'appli | 97 | panneaux posés | 7 | photos | 1 h 18 | sur site | Check-list : 6 sur 11 · 6 cochés aujourd'hui | Au total : 97 sur 222 appareils relevés | Chantier nettoyé, photo prise | Pour le client | 0 sur 3 choisies | Choisissez 3 photos. Le bureau les relit avant de les montrer au client. | Un mot pour demain | Dicter | Tout est envoyé. | Terminer la journée | Enregistre votre retour au dépôt et le mot pour demain.",
+   "dh": [],
+   "capture": "S12-08-photo-chantier-nettoyé.png",
+   "reponses_api_lues": 16,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/installations/interventions/4/ajouter-photo/ 201 ----…\r\nContent-Disposition: form-data; name=\"file\"; filename=\"nettoye.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n����\u0000\u0010JFIF\u0000\u0001\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000��\u0001�ICC_PROFILE\u0000\u0001\u0001\u0000\u0000\u0001�\u0000\u0000\u0000\u0000\u00040\u0000\u0000mntrRGB XYZ"
+   ]
+  },
+  {
+   "nom": "écrire une note",
+   "vu": {
+    "detail": "absent",
+    "champs_texte_au_detail": 0,
+    "voie": "api (aucun champ de note écrite trouvé au code du terrain)",
+    "s": 201,
+    "relue": true
+   },
+   "ms": 11443,
+   "url": "/ma-journee/sur-le-toit/4",
+   "texte": "Usine Atlas Plast | Pose · jour 2 sur 4 | Tout est envoyé | 2 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | 2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Échelle / échafaudage stable et vérifié | Protections collectives ou harnais, et formation au travail en hauteur | Levage (nacelle, grue) : périmètre balisé | Toiture fragile (fibrociment, lanterneaux) : cheminements protégés | Plan de prévention et coactivité avec l'exploitant | Habilitation électrique du personnel (référentiel à confirmer) | Coupure et consignation coordonnées avec l'exploitant | Permis de feu en cas de point chaud | Extincteur à portée | Signer les consignes | 3 | Pose et photos | à venir | Photos demandées, check-list, numéros de série | 4 | Fin de journée | à venir | Ch",
+   "dh": [],
+   "capture": "S12-09-écrire-une-note.png",
+   "reponses_api_lues": 9,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "lien du rapport",
+   "vu": {
+    "lien_ecran": false,
+    "outils": "absent",
+    "route": {
+     "s": 403,
+     "d": "Le lien du compte-rendu est envoyé au client par le bureau. Écrivez une note sur l'intervention : le bureau la lit."
+    }
+   },
+   "ms": 4384,
+   "url": "/ma-journee/sur-le-toit/4",
+   "texte": "Usine Atlas Plast | Pose · jour 2 sur 4 | Tout est envoyé | 2 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | 2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Échelle / échafaudage stable et vérifié | Protections collectives ou harnais, et formation au travail en hauteur | Levage (nacelle, grue) : périmètre balisé | Toiture fragile (fibrociment, lanterneaux) : cheminements protégés | Plan de prévention et coactivité avec l'exploitant | Habilitation électrique du personnel (référentiel à confirmer) | Coupure et consignation coordonnées avec l'exploitant | Permis de feu en cas de point chaud | Extincteur à portée | Signer les consignes | 3 | Pose et photos | à venir | Photos demandées, check-list, numéros de série | 4 | Fin de journée | à venir | Ch",
+   "dh": [],
+   "capture": "S12-10-lien-du-rapport.png",
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Pour le client : 3 photos puis une 4e",
+   "vu": {
+    "photos": 5,
+    "choisies": [
+     "0:clic",
+     "1:clic",
+     "2:clic"
+    ],
+    "trois": "3 sur 3 choisies",
+    "quatre": "clic",
+    "refus": "Au plus 3 photos pour le client : retirez-en une d’abord.",
+    "retenues": 3
+   },
+   "ms": 13389,
+   "url": "/ma-journee/fin-de-journee/4",
+   "texte": "Fin de journée | Usine Atlas Plast · jour 2 sur 4 | Ven. 25 déc. | Aujourd'hui | rempli par l'appli | 97 | panneaux posés | 7 | photos | 1 h 18 | sur site | Check-list : 6 sur 11 · 6 cochés aujourd'hui | Au total : 97 sur 222 appareils relevés | Chantier nettoyé, photo prise | Pour le client | 3 sur 3 choisies | Au plus 3 photos pour le client : retirez-en une d’abord. | 1 | Chantier | 2 | 3 | Voir les 2 autres | Un mot pour demain | Dicter | Tout est envoyé. | Terminer la journée | Le client verra les photos relues par le bureau.",
+   "dh": [],
+   "capture": "S12-11-Pour-le-client-3-photos-puis-une-4e.png",
+   "reponses_api_lues": 15,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/installations/interventions/4/photos-client/ 200 {\"photos\":[155]}",
+    "POST /api/django/installations/interventions/4/photos-client/ 200 {\"photos\":[155,150]}",
+    "POST /api/django/installations/interventions/4/photos-client/ 200 {\"photos\":[155,150,149]}"
+   ]
+  },
+  {
+   "nom": "la 4e par la route",
+   "vu": {
+    "s": 400,
+    "d": "{\"photos\":[\"Assurez-vous que ce champ n'a pas plus de 3 éléments.\"],\"error\":{\"code\":\"validation_error\",\"message\":\"Assurez-vous que ce champ n'a pas plus de 3 éléments.\",\"",
+    "choisies": [
+     155,
+     150,
+     149
+    ],
+    "apres": [
+     155,
+     150,
+     149
+    ]
+   },
+   "ms": 1233,
+   "url": "/ma-journee/fin-de-journee/4",
+   "texte": "Fin de journée | Usine Atlas Plast · jour 2 sur 4 | Ven. 25 déc. | Aujourd'hui | rempli par l'appli | 97 | panneaux posés | 7 | photos | 1 h 18 | sur site | Check-list : 6 sur 11 · 6 cochés aujourd'hui | Au total : 97 sur 222 appareils relevés | Chantier nettoyé, photo prise | Pour le client | 3 sur 3 choisies | Au plus 3 photos pour le client : retirez-en une d’abord. | 1 | Chantier | 2 | 3 | Voir les 2 autres | Un mot pour demain | Dicter | Tout est envoyé. | Terminer la journée | Le client verra les photos relues par le bureau.",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [],
+ "fin": "2026-12-25T02:28:50.437Z"
+}

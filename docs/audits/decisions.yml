@@ -9665,3 +9665,288 @@ decisions:
     date: "2026-12-23"
     source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; réponse complémentaire de la nuit du 23 au 24/12 : oui, avec trace"
     taches: [ACHT1528]
+  - id: D-CHL5-40
+    question: "Ciel et température du jour au Planning, et chantier sans position : Le Planning doit-il montrer le ciel et la température de chaque jour ?"
+    options:
+      - cle: a
+        texte: "Non : seuls les jours à risque sont dits (aujourd'hui)"
+      - cle: b
+        texte: "Oui, pour les chantiers dont la position est connue"
+      - cle: c
+        texte: "Oui, et la ville sert de position quand elle manque"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1940]
+  - id: D-CHL5-41
+    question: "Dossier réseau (loi 82-21) manquant avant la pose : Un dossier 82-21 manquant doit-il empêcher de fixer la pose ?"
+    options:
+      - cle: a
+        texte: "Non : il avertit seulement (aujourd'hui)"
+      - cle: b
+        texte: "Oui, le Directeur passe outre"
+      - cle: c
+        texte: "Oui, mais seulement pour la mise en service"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1941]
+  - id: D-CHL5-42
+    question: "Dictée à la Réception et sur le toit : La dictée doit-elle exister à la Réception, et sans réseau sur le toit ?"
+    options:
+      - cle: a
+        texte: "Non : écrire suffit, et la dictée du toit reste avec réseau (aujourd'hui)"
+      - cle: b
+        texte: "Oui à la Réception, avec réseau"
+      - cle: c
+        texte: "Oui aux deux, la note sans réseau étant enregistrée puis transcrite plus tard"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1942]
+  - id: D-CHL5-43
+    question: "Prévenir le client quand une réserve est levée : Le client doit-il être prévenu quand une réserve est levée ?"
+    options:
+      - cle: a
+        texte: "Non (aujourd'hui)"
+      - cle: b
+        texte: "Le bureau reçoit un message WhatsApp prêt à envoyer en un toucher"
+      - cle: c
+        texte: "Envoi automatique"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1943]
+  - id: D-CHL5-44
+    question: "Dossier du client après la signature : Après la signature, le dossier part-il au client par WhatsApp ?"
+    options:
+      - cle: a
+        texte: "Non : il est au portail, rien n'est promis (aujourd'hui)"
+      - cle: b
+        texte: "Le bureau reçoit un message prêt à envoyer en un toucher"
+      - cle: c
+        texte: "Envoi automatique"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1944]
+  - id: D-CHL5-45
+    question: "Notice et numéros de série dans la remise : Ces deux pièces font-elles partie de ce qui est remis au client ?"
+    options:
+      - cle: a
+        texte: "Non (aujourd'hui)"
+      - cle: b
+        texte: "Les numéros de série seulement, tirés des scans"
+      - cle: c
+        texte: "Les deux, la notice étant un document que vous fournissez"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1945]
+  - id: D-CHL5-46
+    question: "Créer l'accès du client depuis la Réception : Faut-il pouvoir créer l'accès du client depuis la Réception ?"
+    options:
+      - cle: a
+        texte: "Non : depuis la fiche du client (aujourd'hui)"
+      - cle: b
+        texte: "Oui, en un bouton réservé au bureau"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1946]
+  - id: D-CHL5-47
+    question: "Devis signé et reçu d'acompte sur le lien de suivi : Un lien ouvert sans compte peut-il donner des documents avec des montants ?"
+    options:
+      - cle: a
+        texte: "Non : ils restent au portail avec compte (aujourd'hui)"
+      - cle: b
+        texte: "Oui, le client connaît déjà ces montants"
+      - cle: c
+        texte: "Oui, après un code reçu au téléphone"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1947]
+  - id: D-CHL5-48
+    question: "Ligne « Garanties et notices » de la page du client : Faut-il promettre cette remise au client ?"
+    options:
+      - cle: a
+        texte: "Non (aujourd'hui)"
+      - cle: b
+        texte: "Oui, telle que la maquette la dit"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1948]
+  - id: D-CHL5-49
+    question: "Type de client et puissance d'un pompage sur les cartes : Faut-il distinguer Commerce et Industrie, et dire le pompage en CV ?"
+    options:
+      - cle: a
+        texte: "Non : libellés d'aujourd'hui"
+      - cle: b
+        texte: "Le pompage en CV seulement"
+      - cle: c
+        texte: "Les deux, avec un champ Commerce ou Industrie à remplir"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1949]
+  - id: D-CHL5-50
+    question: "Lien « Tableau complet » sous les chantiers : Garde-t-on le lien « Tableau complet » ?"
+    options:
+      - cle: a
+        texte: "Oui (aujourd'hui)"
+      - cle: b
+        texte: "Non, la vue Liste suffit"
+      - cle: c
+        texte: "Oui, mais rangé dans « Plus »"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1950]
+  - id: D-CHL5-51
+    question: "Heure de départ du dépôt : Faut-il enregistrer une heure de départ du dépôt ?"
+    options:
+      - cle: a
+        texte: "Non : la ligne reste absente (aujourd'hui)"
+      - cle: b
+        texte: "Oui, saisie au Planning pour chaque pose"
+      - cle: c
+        texte: "Oui, une heure unique par société, dans les réglages"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1951]
+  - id: D-CHL5-52
+    question: "Fin prévue quand une pose est reportée par une confirmation : Tout report doit-il effacer l'ancienne fin prévue ?"
+    options:
+      - cle: a
+        texte: "Oui, partout"
+      - cle: b
+        texte: "Non : seul le Planning le fait (aujourd'hui)"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1952]
+  - id: D-CHL5-53
+    question: "Positions GPS sur un téléphone partagé : Que faire des positions en attente quand un autre technicien se connecte ?"
+    options:
+      - cle: a
+        texte: "Les supprimer"
+      - cle: b
+        texte: "Les garder et ne les envoyer que sous leur auteur"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1953]
+  - id: D-CHL5-54
+    question: "Arrêt et mention du suivi GPS : Le suivi s'arrête-t-il à la fin de la journée, avec la mention « Suivi actif » pendant le relevé ?"
+    options:
+      - cle: a
+        texte: "Oui aux deux (aujourd'hui)"
+      - cle: b
+        texte: "Arrêt oui, mention retirée"
+      - cle: c
+        texte: "Suivi jusqu'au retour au dépôt"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1954]
+  - id: D-CHL5-55
+    question: "Responsable du chantier après une nouvelle date : Une nouvelle date doit-elle changer le responsable du chantier ?"
+    options:
+      - cle: a
+        texte: "Oui (aujourd'hui)"
+      - cle: b
+        texte: "Non : seul le technicien de la pose change"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1955]
+  - id: D-CHL5-56
+    question: "Désignation d'une ligne de facture née au chantier : Que doit écrire la facture quand la désignation vient du chantier ?"
+    options:
+      - cle: a
+        texte: "La désignation saisie, telle quelle (aujourd'hui)"
+      - cle: b
+        texte: "La désignation sans aucun montant écrit dedans"
+      - cle: c
+        texte: "Le nom du catalogue, toujours"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1957]
+  - id: D-CHL5-57
+    question: "Montant tapé à la main sur un acte : Que faire d'un montant tapé à la main sur un acte, et des actes déjà émis ?"
+    options:
+      - cle: a
+        texte: "Rien : ce que le bureau écrit s'imprime, les actes émis ne bougent pas (aujourd'hui)"
+      - cle: b
+        texte: "Avertir le bureau avant émission, sans toucher aux actes émis"
+      - cle: c
+        texte: "Retirer le montant de la version du technicien, y compris à la réimpression d'un acte ancien"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1958]
+  - id: D-CHL5-58
+    question: "Nouvelle « Votre pose est planifiée. » sur la page du client : Faut-il la remettre, sans date ?"
+    options:
+      - cle: a
+        texte: "Non : la date de pose est déjà en haut de la page (aujourd'hui)"
+      - cle: b
+        texte: "Oui, sans date"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1962]
+  - id: D-CHL5-59
+    question: "Photos de l'aperçu « Ce que voit le client » avant l'envoi du lien : Veut-on, dans l'aperçu, une adresse de photo ouvrable sans compte pendant une heure ?"
+    options:
+      - cle: a
+        texte: "Oui, une heure"
+      - cle: b
+        texte: "Oui, mais dix minutes"
+      - cle: c
+        texte: "Non : l'aperçu dit « photo visible après l'envoi du lien »"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1963]
+  - id: D-CHL5-60
+    question: "Mémo du bureau supprimé par le Technicien : Le Technicien peut-il supprimer un mémo écrit par le bureau ?"
+    options:
+      - cle: a
+        texte: "Oui s'il ne porte aucun montant (aujourd'hui)"
+      - cle: b
+        texte: "Non : chacun ne supprime que les siens, le bureau tous"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1965]
+  - id: D-CHL5-61
+    question: "Appeler ou écrire à un client opposé depuis le CRM : Que doit offrir la fiche commerciale pour un client opposé ?"
+    options:
+      - cle: a
+        texte: "L'appel et WhatsApp restent (aujourd'hui)"
+      - cle: b
+        texte: "Ils restent, avec un avertissement à confirmer"
+      - cle: c
+        texte: "Ils disparaissent, comme dans les Chantiers"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1969]
+  - id: D-CHL5-62
+    question: "Numéro d'un client opposé sur les documents hors terrain : Sur quels documents hors terrain (PV de réception, bon de livraison, documents SAV, documents de vente, export CRM) le numéro doit-il disparaître ?"
+    options:
+      - cle: a
+        texte: "Aucun : ces documents sont contractuels ou internes (aujourd'hui)"
+      - cle: b
+        texte: "Le PV de réception, le bon de livraison et les documents SAV"
+      - cle: c
+        texte: "Tous, export CRM compris"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1975]

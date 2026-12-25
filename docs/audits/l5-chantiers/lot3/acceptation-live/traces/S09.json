@@ -1,0 +1,143 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S09",
+ "debut": "2026-12-25T02:01:00.588Z",
+ "connexion_ms": 2639,
+ "gestes": [
+  {
+   "nom": "identifiants /chantiers?id=73",
+   "vu": {
+    "ids": []
+   },
+   "ms": 9604,
+   "url": "/chantiers?id=73",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout e",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 294 000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "560 DH"
+   ],
+   "capture": "S09-01-identifiants-chantiers-id-73.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "identifiants /interventions?installation=73",
+   "vu": {
+    "ids": []
+   },
+   "ms": 9134,
+   "url": "/interventions?installation=73",
+   "texte": "Chantiers | Vendredi 25 décembre | Aujourd'hui | C",
+   "dh": [],
+   "capture": "S09-02-identifiants-interventions-installation-73.png",
+   "reponses_api_lues": 6,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "identifiants /planification",
+   "vu": {
+    "ids": []
+   },
+   "ms": 9286,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout es",
+   "dh": [],
+   "capture": "S09-03-identifiants-planification.png",
+   "reponses_api_lues": 13,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "identifiants /chantiers",
+   "vu": {
+    "ids": []
+   },
+   "ms": 8657,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout e",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S09-04-identifiants-chantiers.png",
+   "reponses_api_lues": 8,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "identifiants /chantiers/aujourdhui",
+   "vu": {
+    "ids": []
+   },
+   "ms": 8772,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout e",
+   "dh": [
+    " DH",
+    "420 DH"
+   ],
+   "capture": "S09-05-identifiants-chantiers-aujourdhui.png",
+   "reponses_api_lues": 14,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "identifiants /chantiers/materiel",
+   "vu": {
+    "ids": []
+   },
+   "ms": 9498,
+   "url": "/chantiers/materiel",
+   "texte": "Matériel | Vendredi 25 décembre | Ctrl K | Tout es",
+   "dh": [],
+   "capture": "S09-06-identifiants-chantiers-materiel.png",
+   "reponses_api_lues": 6,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "liste réassigner",
+   "vu": {
+    "n": 0,
+    "out": []
+   },
+   "ms": 7677,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout e",
+   "dh": [],
+   "capture": "S09-07-liste-réassigner.png",
+   "reponses_api_lues": 8,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "montant @ /installations/chantiers/73/argent/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/",
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/",
+  "total_ttc @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/68/argent/",
+  "montant @ /installations/chantiers/70/argent/",
+  "montant @ /installations/chantiers/80/argent/"
+ ],
+ "fin": "2026-12-25T02:02:04.127Z"
+}

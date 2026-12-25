@@ -1,0 +1,48 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S19-envoi",
+ "debut": "2026-12-25T02:34:27.444Z",
+ "connexion_ms": 2811,
+ "gestes": [
+  {
+   "nom": "envoyer le bon : 78 avance",
+   "vu": {
+    "envois": [],
+    "statut": "signe",
+    "fil": []
+   },
+   "ms": 8096,
+   "url": "/chantiers?id=78",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH",
+    "960 DH"
+   ],
+   "capture": "S19-envoi-01-envoyer-le-bon-78-avance.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "total_ttc @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/80/argent/",
+  "montant @ /installations/chantiers/68/argent/",
+  "montant @ /installations/chantiers/70/argent/",
+  "montant @ /installations/chantiers/78/argent/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/",
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/"
+ ],
+ "fin": "2026-12-25T02:34:42.028Z"
+}
