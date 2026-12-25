@@ -853,5 +853,12 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       expect(Boolean(vus.fil.onNoter)).toBe(offert)
       expect(vus.fil.onDeposer).toBeTypeOf('function')
     })
+
+    it.each(cas('joindre'))('dépôt de fichier dans le fil (%s)', async (_nom, ecritures, offert) => {
+      ouvrir({ servi: { ...detail, ecritures } })
+      await screen.findByTestId('bloc-fil')
+      expect(Boolean(vus.fil.onDeposer)).toBe(offert)
+      expect(vus.fil.onNoter).toBeTypeOf('function')
+    })
   })
 })
