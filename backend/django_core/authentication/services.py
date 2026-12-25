@@ -160,6 +160,28 @@ def sieges_utilises(company):
     return CustomUser.objects.filter(company=company, is_active=True).count()
 
 
+# D-CHL5-73 — même code que l'attribution du rôle (D-CHL5-71).
+CODE_REINIT_DIRECTEUR = 'role_directeur'
+REFUS_REINIT_DIRECTEUR = (
+    'Seul un Directeur réinitialise le mot de passe d\'un Directeur : '
+    'demandez à un autre Directeur.')
+
+
+def exiger_reinitialisation(acteur, cible):
+    """D-CHL5-73 — 403 ``role_directeur`` quand un non-Directeur réinitialise le
+    mot de passe d'un Directeur (il prendrait son compte, donc ses pouvoirs).
+    Un Directeur dont le rôle est suspendu par un accès d'urgence le reste : la
+    révocation le lui rendra."""
+    from core.passe_outre import est_directeur
+    if est_directeur(acteur):
+        return
+    from apps.identity.selectors import retrouvera_role_directeur
+    if est_directeur(cible) or retrouvera_role_directeur(cible):
+        from rest_framework.exceptions import PermissionDenied
+        raise PermissionDenied({
+            'detail': REFUS_REINIT_DIRECTEUR, 'code': CODE_REINIT_DIRECTEUR})
+
+
 # ── ASEC3 — Réinitialisation du mot de passe par un gérant ───────────────────
 def reinitialiser_mot_de_passe(acteur, cible, nouveau):
     """SEULE voie d'écriture du hash d'un AUTRE compte par l'API.
@@ -172,7 +194,6 @@ def reinitialiser_mot_de_passe(acteur, cible, nouveau):
 
     Retourne la liste des erreurs de politique (vide = réinitialisé)."""
     from authentication.password_policy import validate_new_password
-    from authentication.role_tiers import exiger_reinitialisation
     from authentication.selectors import revoke_user_sessions
 
     exiger_reinitialisation(acteur, cible)

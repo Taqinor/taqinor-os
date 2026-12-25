@@ -71,7 +71,8 @@ class RouteTests(TestCase):
     def _reinitialiser(self, acteur, cible):
         api = APIClient()
         api.force_authenticate(acteur)
-        return api.post(f'/api/django/users/{cible.pk}/reinitialiser-mot-de-passe/', {'password': NOUVEAU}, format='json')
+        return api.post(f'/api/django/users/{cible.pk}/reinitialiser-mot-de-passe/',
+                        {'password': NOUVEAU}, format='json')
 
     def test_administrateur_refuse_sur_un_directeur(self):
         reponse = self._reinitialiser(self.admin, self.directeur)
@@ -84,7 +85,8 @@ class RouteTests(TestCase):
     def test_directeur_retrograde_pendant_un_acces_d_urgence(self):
         role_utilisateur = Role.objects.create(company=self.societe, nom='Utilisateur', permissions=[])
         octroi = BreakGlassGrant.objects.create(
-            company=self.societe, user=self.directeur, motif='x', role_id_avant=str(self.directeur.role_id),
+            company=self.societe, user=self.directeur, motif='x',
+            role_id_avant=str(self.directeur.role_id),
             active_jusqu_a=timezone.now() - timedelta(minutes=1))
         User.objects.filter(pk=self.directeur.pk).update(role=role_utilisateur)
         self.directeur.refresh_from_db()

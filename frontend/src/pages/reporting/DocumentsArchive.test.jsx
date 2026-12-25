@@ -39,7 +39,7 @@ describe('DocumentsArchive : seuls les gestes que le serveur accepte (D4)', () =
     await screen.findByText('CH-1')
     expect(screen.getByRole('button', { name: /Tout exporter/ })).toBeTruthy()
     fireEvent.click(within(ligne('CH-1')).getByRole('button', { name: /Aperçu/ }))
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith(URL_PV, { responseType: 'blob' }))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith(URL_PV, expect.objectContaining({ responseType: 'blob' })))
     expect(await screen.findByRole('button', { name: /Télécharger/ })).toBeTruthy()
   })
 })

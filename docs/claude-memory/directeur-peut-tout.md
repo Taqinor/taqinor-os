@@ -87,8 +87,8 @@ légal, le journal de stock (une erreur se corrige par un mouvement).
   transmise à la DGI.
 - **Devis.** Version en vigueur acceptée, refusée ou expirée : le Directeur la corrige sur place (lignes,
   lots, en-tête, étude, lignes électriques, reprise des valeurs du lead), sans V2 ; elle garde son statut, sa
-  référence et son lien client. Sur un accepté : le chantier, les factures et les actes déjà émis ne changent
-  pas ; le bon de commande et les tranches non facturées suivent le nouveau total ; la signature du client
+  référence et son lien client. Sur un accepté : le chantier, les factures et les actes signés ne changent
+  pas ; un acte émis non signé que la vente ne confirme plus redevient un brouillon (APOD80) ; le bon de commande et les tranches non facturées suivent le nouveau total ; la signature du client
   reste celle du contenu signé (le contrôle de signature dira « contenu changé », et l'exemplaire signé ne se
   produit plus s'il ne l'avait pas déjà été : le dialogue le dit). Suppression à tout statut tant que rien n'en dépend ; sinon le refus garde la phrase de
   l'équipe et ajoute, pour le seul Directeur, ce qui retient le devis (bon de commande, facture, chantier,
