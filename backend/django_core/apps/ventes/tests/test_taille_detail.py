@@ -816,6 +816,14 @@ class ADEV163LecteursSansEtiquetteTests(_BaseDeuxOptions):
             ot._carte_du_devis(contexte, data, 'avec')
         self.assertEqual(paye.call_args.kwargs['cout_onduleur_ttc'], attendu['avec'])
 
+    def test_batterie_lignes(self):
+        from apps.ventes.horaire.batterie_lignes import (
+            banque_batterie_du_devis, capacite_batterie_du_devis)
+        self.assertIsNone(capacite_batterie_du_devis(self.devis, 'sans'))
+        self.assertIsNone(banque_batterie_du_devis(self.devis, 'sans'))
+        self.assertEqual(banque_batterie_du_devis(self.devis, 'avec')['nb_packs'], 2)
+        self.assertGreater(capacite_batterie_du_devis(self.devis, 'avec'), 0)
+
     def test_etude_ci_batterie_option_avec(self):
         from apps.ventes.domain.etude_ci_batterie import option_imposee_des_lignes
         par_nom = {li.designation: li.produit_id for li in self.devis.lignes.all()}
