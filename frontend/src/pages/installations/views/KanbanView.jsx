@@ -52,7 +52,7 @@ const DROP_ANIMATION_REDUCED = { duration: 1, easing: 'linear' }
 export function StatusMover({ inst, onChangeStatus, sautDirecteur = false }) {
   if (!onChangeStatus) return null
   const current = canonicalStatus(inst.statut)
-  const options = etapesOffertes({ statut: current, annule: inst.annule }, sautDirecteur)
+  const options = etapesOffertes({ ...inst, statut: current }, sautDirecteur)
   const stop = (e) => e.stopPropagation()
   return (
     <div

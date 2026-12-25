@@ -106,7 +106,9 @@ export function adjacentStatuses(from) {
 // Le Directeur : toutes, en avant comme en arrière (le serveur marque son refus « passe-outre » et
 // lui demande de confirmer), sauf les deux cas que le serveur refuse à tous : chantier annulé, et
 // Clôturé (il se rouvre d'un pas, avec un motif). Règle unique du champ, du kanban et du dépôt.
-export function etapesOffertes({ statut, annule = false } = {}, directeur = false) {
+// `etapes_permises` (codes d'étape, pour CE compte) : servie, elle remplace la règle écrite ici.
+export function etapesOffertes({ statut, annule = false, etapes_permises: permises } = {}, directeur = false) {
+  if (Array.isArray(permises)) return INSTALLATION_STATUSES.filter((s) => s === statut || permises.includes(s))
   const ici = canonicalStatus(statut)
   if (!directeur || annule || canonicalRank(statut) < 0 || ici === 'cloture') return adjacentStatuses(statut)
   return INSTALLATION_STATUSES.filter((s) => s === statut || s !== ici)

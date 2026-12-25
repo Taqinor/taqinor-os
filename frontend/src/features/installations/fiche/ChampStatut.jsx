@@ -8,10 +8,11 @@ import { INSTALLATION_STATUSES, adjacentStatuses, etapesOffertes, statusLabel } 
    comme en arrière (`etapesOffertes`) ; la requête part, le serveur refuse le saut
    en le marquant, et le dialogue commun « Passer outre » (lib/passeOutre.js), motif
    facultatif, fait le reste : aucune règle ni dialogue écrits ici. */
-export default function ChampStatut({ statut, valeur, annule = false, onChange }) {
+export default function ChampStatut({ statut, valeur, annule = false, permises, onChange }) {
   const directeur = useEstDirecteurSansStore()
-  const offerts = etapesOffertes({ statut, annule }, directeur)
-  const saute = offerts.length > adjacentStatuses(statut).length
+  const offerts = etapesOffertes({ statut, annule, etapes_permises: permises }, directeur)
+  const voisines = adjacentStatuses(statut)
+  const saute = offerts.some((s) => !voisines.includes(s))
   return (
     <FormField label="Statut" htmlFor="ch-statut">
       <Select value={valeur ?? ''} disabled={annule}
