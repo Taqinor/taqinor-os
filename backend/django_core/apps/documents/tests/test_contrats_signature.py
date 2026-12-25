@@ -10,6 +10,7 @@ from unittest import mock
 from django.test import TestCase
 
 from apps.documents.contrats import liens as L
+from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
 from apps.documents.tests.test_contrats_api import ACTE, api, figer
 from apps.documents.tests.test_contrats_dossier import (
@@ -149,3 +150,192 @@ class AvertissementsDuGesteTests(TestCase):
         self.assertEqual(montants_lus(
             json.dumps(r.data, ensure_ascii=False), 'fr',
             r.data['contenu']), [])
+
+
+class RienDInterneAuClientTests(TestCase):
+    """Les notes d'accès du chantier (contact sur site, téléphone, consignes,
+    horaires) servent l'équipe : aucune n'entre dans un acte, ni dans le
+    détail servi à l'écran, ni sur la page publique que le client ouvre."""
+
+    INTERNES = {
+        'contact_site_nom': 'Gardien ZZ-INTERNE-NOM',
+        'contact_site_telephone': '+212600990099',
+        'acces_instructions': 'Code du portail ZZ-INTERNE-4471',
+        'horaires_acces': 'ZZ-INTERNE après 18 h seulement',
+    }
+
+    def setUp(self):
+        self.v = Vente(self)
+        type(self.v.chantier).objects.filter(pk=self.v.chantier.pk).update(
+            **self.INTERNES)
+        self.api = api(self.v.user)
+
+    def _sans_interne(self, texte, ou):
+        for champ, valeur in self.INTERNES.items():
+            self.assertNotIn(valeur, texte, f'{champ} lu dans {ou}')
+
+    def test_aucune_note_d_acces_dans_un_acte_ni_sur_sa_page_publique(self):
+        import json
+
+        from rest_framework.test import APIClient
+
+        for type_acte in T.TYPES:
+            for acte in self.v.actes().filter(type=type_acte):
+                with self.subTest(type=type_acte, variante=acte.variante):
+                    r = self.api.get(ACTE.format(acte.pk))
+                    self.assertEqual(r.status_code, 200, r.data)
+                    self._sans_interne(
+                        json.dumps(r.data, default=str, ensure_ascii=False),
+                        'le détail')
+                    fige = figer(acte, T.EMIS)
+                    for langue, contenu in (('fr', fige.contenu),
+                                            ('ar', fige.contenu_ar)):
+                        self._sans_interne(
+                            json.dumps(contenu, default=str,
+                                       ensure_ascii=False),
+                            f'le contenu figé ({langue})')
+                        etat = APIClient().get(L.CHEMIN_PUBLIC.format(
+                            jeton=L.jeton_public(fige, langue)) + 'etat/')
+                        self.assertEqual(etat.status_code, 200, etat.data)
+                        self._sans_interne(
+                            json.dumps(etat.data, default=str,
+                                       ensure_ascii=False),
+                            f'la page publique ({langue})')
+
+
+class OppositionPorteeParLeChantierTests(TestCase):
+    def test_opposition_du_lead_du_chantier_seul_est_dite(self):
+        """Le lead n'est lié qu'au chantier (ni au devis, ni au client, et
+        sous un autre numéro) : l'opposition est dite quand même."""
+        from apps.crm.models import Lead
+
+        v = Vente(self)
+        acte = figer(v.acte(T.CONTRAT), T.EMIS)
+        lead = Lead.objects.create(
+            company=v.company, nom='AUTRE', prenom='Nom',
+            telephone='+212600000001', ne_plus_contacter=True)
+        type(v.chantier).objects.filter(pk=v.chantier.pk).update(lead=lead)
+        r = api(v.user).post(ACTE.format(acte.pk) + 'whatsapp/', {},
+                             format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIs(r.data['client_oppose'], True)
+
+
+class UneSeuleVersionAuPortailTests(TestCase):
+    """Le portail du client ne garde que la version en vigueur d'un acte :
+    jamais la version à montants à côté de la version sans montant, jamais
+    rien d'un acte annulé — même si un retrait passé a raté."""
+
+    def setUp(self):
+        self.v = Vente(self)
+
+    def _partages(self, acte):
+        """Nombre de partages au client, par version et par langue."""
+        from apps.ged import services as ged
+        from apps.ged.models import AclGed
+        compte = {}
+        for sans in (False, True):
+            for langue in T.LANGUES:
+                document = ged.find_document_by_source(
+                    acte.company, source_id=acte.pk,
+                    source_type=S.source_ged(acte, langue, sans_montant=sans))
+                compte[sans, langue] = AclGed.objects.filter(
+                    document=document, client_id=self.v.client.pk,
+                ).count() if document else 0
+        return compte
+
+    def _repartager_tout(self, acte):
+        """Simule un retrait raté : les deux versions partagées à la fois."""
+        from apps.ged import services as ged
+        for sans in (False, True):
+            for langue in T.LANGUES:
+                ged.partager_document_avec_client_portail(
+                    ged.find_document_by_source(
+                        acte.company, source_id=acte.pk,
+                        source_type=S.source_ged(
+                            acte, langue, sans_montant=sans)),
+                    self.v.client.pk)
+
+    def test_version_remplacee_seule_la_derniere_reste(self):
+        acte, _ = S.emettre(self.v.acte(T.RECEPTION), self.v.user)
+        self.assertEqual(self._partages(acte), {
+            (False, 'fr'): 1, (False, 'ar'): 1,
+            (True, 'fr'): 0, (True, 'ar'): 0})
+        acte, _ = S.regenerer(acte, self.v.user, sans_montant=True)
+        self.assertEqual(self._partages(acte), {
+            (False, 'fr'): 0, (False, 'ar'): 0,
+            (True, 'fr'): 1, (True, 'ar'): 1})
+        self._repartager_tout(acte)
+        acte, _ = S.regenerer(acte, self.v.user)
+        self.assertEqual(self._partages(acte), {
+            (False, 'fr'): 1, (False, 'ar'): 1,
+            (True, 'fr'): 0, (True, 'ar'): 0})
+
+    def test_acte_annule_aucune_version_ne_reste(self):
+        acte, _ = S.emettre(self.v.acte(T.RECEPTION), self.v.user)
+        acte, _ = S.regenerer(acte, self.v.user, sans_montant=True)
+        self._repartager_tout(acte)
+        self.v.desaccepter()
+        acte.refresh_from_db()
+        self.assertEqual(acte.statut, T.ANNULE)
+        self.assertEqual(set(self._partages(acte).values()), {0})
+
+
+class PortailApresCorbeilleTests(TestCase):
+    """Par la route « Mes documents » du portail : un acte dont le PDF est
+    passé par la corbeille puis a été redéposé ne laisse rien au client une
+    fois annulé ; un acte jamais passé par la corbeille se comporte comme
+    avant."""
+
+    PORTAIL = '/api/django/portail/mes-documents/'
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+
+        from apps.portail.services import provisionner_compte_portail_client
+        self.v = Vente(self)
+        compte, _ = provisionner_compte_portail_client(
+            self.v.company, self.v.client.pk)
+        compte.must_change_password = False
+        compte.save(update_fields=['must_change_password'])
+        self.portail = APIClient()
+        self.portail.force_authenticate(user=compte)
+        self.acte, _ = S.emettre(self.v.acte(T.CONTRAT), self.v.user)
+
+    def _vus(self):
+        """Les documents de l'acte que le client voit au portail."""
+        r = self.portail.get(self.PORTAIL)
+        self.assertEqual(r.status_code, 200, r.content)
+        return [ligne['id'] for ligne in r.json()['results']
+                if self.acte.reference in ligne['nom']]
+
+    def test_corbeille_puis_nouveau_depot_puis_annulation_rien_ne_reste(self):
+        from apps.ged import services as ged
+
+        anciens = self._vus()
+        self.assertEqual(len(anciens), len(T.LANGUES))
+        for langue in T.LANGUES:
+            ged.mettre_en_corbeille(
+                S.document_ged(self.acte, langue), self.v.user)
+        self.assertEqual(self._vus(), [])
+        self.assertEqual(S.deposer_pdfs(self.acte, self.v.user), [])
+        nouveaux = self._vus()
+        self.assertEqual(len(nouveaux), len(T.LANGUES))
+        self.assertFalse(set(nouveaux) & set(anciens))
+        self.v.desaccepter()
+        self.acte.refresh_from_db()
+        self.assertEqual(self.acte.statut, T.ANNULE)
+        self.assertEqual(self._vus(), [])
+        # L'ancien document, restauré, ne revient pas partagé non plus.
+        from apps.ged.models import Document
+        for document in Document.objects.filter(pk__in=anciens):
+            ged.restaurer_de_corbeille(document, self.v.user)
+        self.assertEqual(self._vus(), [])
+
+    def test_sans_corbeille_annulation_puis_retablissement_inchanges(self):
+        vus = self._vus()
+        self.assertEqual(len(vus), len(T.LANGUES))
+        self.v.desaccepter()
+        self.assertEqual(self._vus(), [])
+        self.v.accepter()
+        self.assertEqual(sorted(self._vus()), sorted(vus))

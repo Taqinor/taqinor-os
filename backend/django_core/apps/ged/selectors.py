@@ -419,6 +419,27 @@ def cle_stockage_referencee(cle):
 # (``AclGed.herite``/``folder``), qui resterait un canal invisible pour ce
 # critère (hors périmètre de cette tâche — l'héritage sert la GED interne).
 
+def documents_par_source(company, *, source_type, source_id, vivants=True):
+    """TOUS les documents déposés pour cet objet métier source (liste, plus
+    ancien d'abord), bornés à la société. ``services.find_document_by_source``
+    n'en rend qu'un, le plus ancien, corbeille comprise : après une mise en
+    corbeille suivie d'un nouveau dépôt, c'est l'ancien. ``vivants=True``
+    (défaut) écarte la corbeille — le premier de la liste est alors le
+    document que ``deposit_document(versionner_si_modifie=True)`` versionne ;
+    ``vivants=False`` les rend tous (retirer un partage partout, y compris
+    sur un document qu'on restaurerait de la corbeille). Lecture pure."""
+    from .services import SOURCE_ID_KEY, SOURCE_TYPE_KEY
+    if company is None or source_type is None or source_id is None:
+        return []
+    qs = Document.objects.filter(
+        company=company,
+        custom_data__contains={SOURCE_TYPE_KEY: source_type,
+                               SOURCE_ID_KEY: source_id})
+    if vivants:
+        qs = qs.filter(supprime_le__isnull=True)
+    return list(qs.order_by('id'))
+
+
 def documents_partages_client_portail(company, client_id):
     """Documents GED partagés EXPLICITEMENT avec ``client_id`` (QuerySet, plus
     récent d'abord). ``company``/``client_id`` absents → queryset vide."""
