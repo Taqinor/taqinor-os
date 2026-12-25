@@ -7,20 +7,16 @@ même pour qui a « Voir le journal ». La liste des champs est celle qui ferme
 déjà l'écran des Paramètres (``montants_reglages.CHAMPS_ADMINISTRATEUR``).
 
 Une ligne fermée est ABSENTE (ni nom, ni date, ni compte) : une ligne vide
-dirait déjà que la valeur a changé."""
+dirait déjà que la valeur a changé. Aucun réglage ne porte aujourd'hui un coût,
+un prix d'achat ou une marge ; ``tests_journal_montants.py`` refuse qu'il en
+arrive un sans qu'il soit fermé ici."""
 from core.passe_outre import est_directeur
 
 from .montants_reglages import CHAMPS_ADMINISTRATEUR
 
-#: Aucun réglage de la société ne porte aujourd'hui un coût, un prix d'achat ou
-#: une marge d'argent ; ``tests_journal_montants.py`` refuse qu'il en arrive un
-#: sans qu'il soit rangé ici.
-CHAMPS_JOURNAL_DIRECTEUR = CHAMPS_ADMINISTRATEUR
-
-
 def champs_fermes(user):
     """Les champs de réglage dont ``user`` ne lit pas l'historique."""
-    return frozenset() if est_directeur(user) else CHAMPS_JOURNAL_DIRECTEUR
+    return frozenset() if est_directeur(user) else CHAMPS_ADMINISTRATEUR
 
 
 def lignes_lisibles(lignes, user):

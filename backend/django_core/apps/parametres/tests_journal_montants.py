@@ -8,10 +8,9 @@ from openpyxl import load_workbook
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.parametres.journal_montants import (
-    CHAMPS_JOURNAL_DIRECTEUR, champs_fermes, lignes_lisibles,
-)
+from apps.parametres.journal_montants import champs_fermes, lignes_lisibles
 from apps.parametres.models import SettingsAuditLog
+from apps.parametres.montants_reglages import CHAMPS_ADMINISTRATEUR
 from apps.parametres.views_profile import _PROFILE_AUDIT_FIELDS
 from apps.parametres.views_tariff import _TARIFF_AUDIT_FIELDS
 from apps.roles.models import Role
@@ -36,26 +35,26 @@ def compte(permissions, **champs):
 class RegleSansBaseTests(SimpleTestCase):
     def test_le_directeur_seul_lit_ces_champs(self):
         self.assertEqual(champs_fermes(compte(DIRECTEUR_PERMISSIONS)), frozenset())
-        self.assertEqual(champs_fermes(compte(LECTEUR)), CHAMPS_JOURNAL_DIRECTEUR)
+        self.assertEqual(champs_fermes(compte(LECTEUR)), CHAMPS_ADMINISTRATEUR)
         self.assertLessEqual(
             {'commission_mode', 'commission_valeur', 'prix_cible_kwc_defaut'},
-            CHAMPS_JOURNAL_DIRECTEUR)
+            CHAMPS_ADMINISTRATEUR)
 
     def test_la_requete_ecarte_les_lignes(self):
         lignes = SettingsAuditLog.objects.all()
         self.assertIs(lignes_lisibles(lignes, compte(DIRECTEUR_PERMISSIONS)), lignes)
         sql = str(lignes_lisibles(lignes, compte(LECTEUR)).query)
         self.assertIn('NOT', sql)
-        for champ in CHAMPS_JOURNAL_DIRECTEUR:
+        for champ in CHAMPS_ADMINISTRATEUR:
             self.assertIn(champ, sql)
 
     def test_un_reglage_de_cout_ne_peut_pas_arriver_sans_etre_ferme(self):
         audites = set(_PROFILE_AUDIT_FIELDS) | set(_TARIFF_AUDIT_FIELDS)
-        self.assertLessEqual(CHAMPS_JOURNAL_DIRECTEUR, audites)
+        self.assertLessEqual(CHAMPS_ADMINISTRATEUR, audites)
         suspects = {c for c in audites if re.search(
             r'cout|achat|marge|commission|prix_cible|reward', c)}
         self.assertEqual(
-            suspects - CHAMPS_JOURNAL_DIRECTEUR - MARGE_QUI_N_EST_PAS_DE_L_ARGENT,
+            suspects - CHAMPS_ADMINISTRATEUR - MARGE_QUI_N_EST_PAS_DE_L_ARGENT,
             set())
 
 
