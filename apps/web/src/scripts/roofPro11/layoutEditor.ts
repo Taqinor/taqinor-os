@@ -97,7 +97,7 @@ import {
   type RectUV,
   type Vec2,
 } from '../../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, FREE_STEP_M, chercherPlaceLibre, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
+import { DEFAULT_FREE_MARGINS, FREE_STEP_M, chercherPlaceLibre, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree, repaverSiAzimutChange } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
 import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
@@ -1811,7 +1811,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       `Vous avez placé ${count} panneaux à la main. Cette action recalcule la disposition et remplacera votre placement. Continuer ?`,
     );
     if (!ok && layoutNoteEl) layoutNoteEl.textContent = 'Modification annulée — votre disposition est conservée.';
-    return ok;
+    if (ok) repaverSiAzimutChange(ctx, reenterCustomLayout); return ok;
   }
 
   /** Entrée/sortie du mode personnalisation. */

@@ -298,3 +298,21 @@ export function completerVerrousPoseLibre(locks: AxisLocks, ctx: Parameters<type
 export function freeStateFromCenters(centers: readonly FreePanel[]): FreeLayoutState {
   return freeStateFrom(centers);
 }
+
+/** Une puce Famille ou Azimut re-résout le plan SANS `recalc` : en placement libre, les panneaux tournaient sur place
+ *  (chevauchements, modules hors toit, enregistrés tels quels). À appeler AVANT la re-résolution ; une fois le geste
+ *  fini, si l'orientation du plan n'est plus celle de la pose figée, la pose est remise sur le nouveau plan par
+ *  `repaver` (le chemin d'un obstacle ou d'un redessin, qui dit combien de modules sont retirés). */
+export function repaverSiAzimutChange(
+  ctx: { freeMode?: boolean; layoutPlan?: LayoutPlan | null; poseLibreFigee?: PoseLibreFigee | null },
+  repaver: (centres: [], origineAvant?: readonly [number, number]) => void,
+): void {
+  const pin = ctx.poseLibreFigee, origine = ctx.layoutPlan?.pack.origin;
+  if (!ctx.freeMode || !pin) return;
+  queueMicrotask(() => {
+    const plan = ctx.layoutPlan;
+    if (!plan || ctx.poseLibreFigee !== pin) return; // un recalcul l'a déjà reposée
+    if (plan.family === pin.family && Math.abs(plan.pack.azimuthDeg - (pin.azimuthDeg ?? plan.pack.azimuthDeg)) <= 0.5) return;
+    repaver([], origine);
+  });
+}

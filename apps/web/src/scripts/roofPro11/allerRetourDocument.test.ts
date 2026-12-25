@@ -445,6 +445,28 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     expect(enregistrer(api).zones[0].geometry).toMatchObject({ family: 'south', azimuthDeg: 180 });
   }, DELAI_REBALAYAGES);
 
+  it('pose libre : une puce qui change l’azimut refait la pose au lieu de faire tourner les modules sur place', async () => {
+    vi.stubGlobal('confirm', () => true);
+    const api = await ouvrir(documentDe([{ ...pan('z1', 'flat', rectangle(9, 7)), neededAuto: false, neededPanels: 20 }]), '2500', true);
+    for (const s of ['[data-orient="portrait"]', '[data-family="eastwest"]', '#rp9-layout-toggle', '#rp9-layout-mode-free']) cliquer(s);
+    const depart = enregistrer(api).zones[0].geometry as unknown as { count: number };
+    const pose = async (puce: string) => {
+      cliquer(puce);
+      await Promise.resolve(); // la pose est refaite à la fin du geste
+      const zone = enregistrer(api).zones[0];
+      const geo = zone.geometry as unknown as { azimuthDeg: number; count: number; kwc: number; panels: unknown[] };
+      expect(fautes(zone)).toEqual([]);
+      expect(geo.count).toBe(geo.panels.length);
+      expect(geo.kwc).toBeCloseTo(geo.count * 0.72, 6);
+      return geo;
+    };
+    const sud = await pose('[data-azimuth="south"]');
+    expect(sud.azimuthDeg).toBe(180);
+    expect(sud.count).toBeLessThan(depart.count);
+    expect(document.body.textContent).toContain(`${depart.count - sud.count} retiré`);
+    expect((await pose('[data-family="eastwest"]')).azimuthDeg).toBe(90);
+  }, DELAI_REBALAYAGES);
+
   /* Reprise — un geste qui re-pave après la réouverture vaut le même geste sur un dossier jamais enregistré : le compte de
      la pose rouverte n'est ni un besoin, ni un plafond. */
   const cliquer = (sel: string) => (document.querySelector(sel) as HTMLElement).click();
