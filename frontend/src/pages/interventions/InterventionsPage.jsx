@@ -269,8 +269,8 @@ function confirmerStatutFinal(confirm, it, statut) {
 }
 
 // Le champ et son bouton vont ensemble : le parent ne les pose pas si le serveur refusera la note.
-function AjoutNote({ interventionId, onAjoutee }) {
-  const [note, setNote] = useState('')
+// Le brouillon vit dans la fiche : changer d'onglet démonte ce champ sans perdre la note.
+function AjoutNote({ interventionId, note, setNote, onAjoutee }) {
   const [busy, setBusy] = useState(false)
   const addNote = async () => {
     const body = note.trim()
@@ -299,6 +299,7 @@ function AjoutNote({ interventionId, onAjoutee }) {
 function DetailSheet({ intervention, users, onClose, onChanged }) {
   const { confirm } = useConfirmDialog()
   const [hist, setHist] = useState([])
+  const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   // VX225 — raison de blocage EXACTE renvoyée par le backend
   // (`transition_block_reason`, field_services.py) sur un 400 de changement
@@ -528,7 +529,7 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
                 </ul>
               )}
             {ecritureOuverte(intervention, 'noter') && (
-              <AjoutNote interventionId={intervention.id} onAjoutee={reloadHist} />
+              <AjoutNote interventionId={intervention.id} note={note} setNote={setNote} onAjoutee={reloadHist} />
             )}
           </div>
         </div>

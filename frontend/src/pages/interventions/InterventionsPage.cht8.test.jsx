@@ -480,6 +480,16 @@ describe('InterventionsPage — ACHT1529', () => {
       expect(installationsApi.noterIntervention).toHaveBeenCalledWith(42, 'Chien')
     })
 
+    it('note commencée : elle reste quand on change d’onglet puis revient', async () => {
+      rendre(interv(BUREAU), 'liste')
+      const fiche = await screen.findByRole('dialog')
+      fireEvent.change(within(fiche).getByPlaceholderText('Ajouter une note…'), { target: { value: 'Chien' } })
+      fireEvent.mouseDown(within(fiche).getByRole('tab', { name: 'Signature' }), { button: 0 })
+      await waitFor(() => expect(within(fiche).queryByPlaceholderText('Ajouter une note…')).toBeNull())
+      fireEvent.mouseDown(within(fiche).getByRole('tab', { name: 'Détail' }), { button: 0 })
+      expect(await within(fiche).findByPlaceholderText('Ajouter une note…')).toHaveValue('Chien')
+    })
+
     // La réponse d'une écriture ne porte pas `ecritures` : les droits déjà lus restent.
     it('après un changement de statut, les droits déjà lus sont gardés', async () => {
       rendre(interv({ ...BUREAU, ecritures: { statut: false } }), 'liste')
