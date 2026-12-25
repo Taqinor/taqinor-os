@@ -530,6 +530,22 @@ class TestControleBranche(unittest.TestCase):
         with self.assertRaisesRegex(cb.NonJuge, 'aucun changement'):
             self.controler(base='HEAD')
 
+    def test_rouge_serveur_vert_rejoue_seul_range_a_part(self):
+        neufs = {'django': {'apps.x.tests.test_y.Z.test_pk': 'collision'}, 'frontend': {'x.test.js › a': 'lent'}}
+        with mock.patch.object(cb, 'jouer', return_value=({}, [], '')):
+            confirmes, a_part, rates = cb.ecarter_instables(None, [], None, neufs)
+        self.assertEqual((confirmes, rates), ({'django': {}, 'frontend': {}}, []))
+        self.assertEqual(a_part, {'django': ['apps.x.tests.test_y.Z.test_pk'], 'frontend': ['x.test.js › a']})
+
+    def test_copie_en_fins_de_ligne_de_la_ci(self):
+        self.ecrire('CLAUDE.md', 'un\ndeux\n')
+        self.commettre()
+        (self.depot / 'CLAUDE.md').write_bytes(b'un\r\ndeux\r\n')
+        cb.git(self.depot, 'config', 'core.autocrlf', 'true')
+        with mock.patch.object(cb, 'retirer_liens'):
+            cb.placer(self.depot, cb.git(self.depot, 'rev-parse', 'HEAD'))
+        self.assertNotIn('\r', cb.lire_brut(self.depot / 'CLAUDE.md') + cb.lire_brut(self.depot / 'garde.py'))
+
     def test_garde_et_test_casses_par_la_branche_rouges_et_nommes(self):
         self.ecrire('b.txt', 'mauvais')
         self.ecrire('frontend/x.test.js', 'mauvais')
@@ -551,7 +567,7 @@ class TestControleBranche(unittest.TestCase):
         self.ecrire('frontend/x.test.js', 'bon aussi')
         etat, texte = self.controler()
         self.assertEqual(etat, cb.VERT, texte)
-        self.assertIn('hors de cause (2)', texte)
+        self.assertIn('non départagés ici (2)', texte)
         cache = list((self.racine / 'outils' / 'bases').glob('*.json'))
         self.assertEqual(len(cache), 1)
         # Deuxième contrôle : la base est lue au cache, plus rien n'y est rejoué.

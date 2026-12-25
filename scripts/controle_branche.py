@@ -65,18 +65,23 @@ MAX_FICHIERS = 150  # au-delà, la ligne de commande Windows devient trop longue
 MAX_CITATIONS = 60  # un module nommé par plus de tests (« services », « devis »…) ferait tout jouer
 DELAI_GARDE, DELAI_SUITE = 900, 7200
 VERT, ROUGE, NON_JUGE = 'vert', 'rouge', 'non jugé'
+# Un contrôle modifié ne relit pas les rouges de base d'avant : ils pouvaient venir de ses propres réglages.
+VERSION = hashlib.sha256(Path(__file__).read_bytes().replace(b'\r', b'')).hexdigest()[:8]
 CODES = {VERT: 0, ROUGE: 1, NON_JUGE: 2}
 
 REGLAGES_SQLITE = '''"""Réglages jetables de controle_branche.py : aucun service, aucune vraie base."""
 from erp_agentique.settings.dev import *  # noqa: F401,F403
 from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.search import SearchVector
+from django.core.cache import cache
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.lookups import Exact
+from django.test import SimpleTestCase
 
 DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}
 PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
 CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
-CELERY_TASK_ALWAYS_EAGER = True
+CELERY_TASK_ALWAYS_EAGER = False  # comme la CI : mise en file, jamais exécutée dans la requête
 CELERY_BROKER_URL = 'memory://'
 CELERY_RESULT_BACKEND = 'cache+memory://'
 
@@ -93,6 +98,18 @@ MIGRATION_MODULES = _SansMigrations()
 for _nom in ('constraint_sql', 'create_sql', 'remove_sql'):
     setattr(ExclusionConstraint, _nom, lambda self, model, editor: None)
 KeyTextTransform.register_lookup(Exact)
+# L'index plein texte n'existe pas ici : son échec empoisonnerait la transaction du test.
+SearchVector.as_sqlite = lambda self, compiler, connection, **k: ('NULL', [])
+# SQLite redonne les mêmes numéros à chaque test : un marqueur de cache y serait pris pour le leur.
+_preparer = SimpleTestCase._pre_setup.__func__
+
+
+def _cache_vide(cls):
+    cache.clear()
+    _preparer(cls)
+
+
+SimpleTestCase._pre_setup = classmethod(_cache_vide)
 '''
 # WeasyPrint réclame des bibliothèques absentes de Windows : l'import passe, tout rendu échoue.
 DOUBLURE_WEASYPRINT = '''class _Absent:
@@ -160,6 +177,11 @@ def abreger(noms, limite=4, largeur=150):
 def marque(branche):
     """Un nom de branche rendu utilisable comme nom de fichier."""
     return re.sub(r'[^A-Za-z0-9._-]+', '-', branche)
+
+
+def lire_brut(chemin):
+    """Le texte avec ses vraies fins de ligne ; vide si le fichier manque."""
+    return Path(chemin).read_bytes().decode('utf-8', 'replace') if Path(chemin).exists() else ''
 
 
 def lire(chemin):
@@ -242,11 +264,15 @@ def retirer_liens(copie):
 
 
 def placer(copie, sha):
-    """Met la copie dédiée sur un commit, sans rien garder du contrôle précédent."""
+    """Met la copie dédiée sur un commit, sans rien garder du contrôle précédent.
+
+    Fins de ligne LF comme en CI : en CRLF, des goldens sont rouges ici même sur la base et cachent les vrais."""
     if not (Path(copie) / '.git').exists():
-        git(RACINE, 'worktree', 'add', '--detach', str(copie), sha)
+        git(RACINE, 'worktree', 'add', '--no-checkout', '--detach', str(copie), sha)
     retirer_liens(copie)
-    git(copie, 'checkout', '--quiet', '--force', '--detach', sha)
+    if '\r\n' in lire_brut(Path(copie) / 'CLAUDE.md'):  # copie d'avant : tout est réécrit une fois
+        git(copie, 'read-tree', '--empty')
+    git(copie, '-c', 'core.autocrlf=false', 'checkout', '--quiet', '--force', '--detach', sha)
     git(copie, 'clean', '-fdq')
 
 
@@ -652,16 +678,16 @@ def rouges_de_la_base(controle, seulement, options, changes, cache):
 
 
 def ecarter_instables(controle, changes, options, neufs):
-    """Rejoue seuls, sur la branche, les tests rouges nouveaux. Rend (rouges confirmés, instables, non jugés)."""
+    """Rejoue seuls, sur la branche, les rouges nouveaux. Rend (confirmés, instables par famille, non jugés)."""
     seulement = a_rejouer({f: n for f, n in neufs.items() if f not in ('gardes', 'serveur')})
     if not any(seulement.values()):
-        return neufs, [], []
+        return neufs, {}, []
     encore, rates, _ = jouer(controle, changes, options, seulement)
     if rates:  # rejeu en panne : le premier rouge reste rouge
-        return neufs, [], [f'rejeu sur la branche : {n}' for n in rates]
+        return neufs, {}, [f'rejeu sur la branche : {n}' for n in rates]
     confirmes = {f: noms if f in ('gardes', 'serveur', 'eslint') else
                  {n: m for n, m in noms.items() if n in encore.get(f, {})} for f, noms in neufs.items()}
-    return confirmes, [n for f, noms in neufs.items() for n in noms if n not in confirmes[f]], []
+    return confirmes, {f: [n for n in noms if n not in confirmes[f]] for f, noms in neufs.items()}, []
 
 
 def controler(copie, tete, options, sorties, principal, outils):
@@ -677,27 +703,31 @@ def controler(copie, tete, options, sorties, principal, outils):
         placer(copie, ancetre)
         base = Controle(copie, sorties / 'base', principal, outils, options.jobs, options.base)
         (outils / 'bases').mkdir(parents=True, exist_ok=True)
-        deja, rates = rouges_de_la_base(base, seulement, options, changes, outils / 'bases' / f'{ancetre}.json')
+        cache = outils / 'bases' / f'{ancetre}-{VERSION}.json'
+        deja, rates = rouges_de_la_base(base, seulement, options, changes, cache)
         non_juges += rates
     neufs = {f: {n: m for n, m in noms.items() if n not in deja} for f, noms in rouges.items()}
     placer(copie, tete)
     neufs, instables, rates = ecarter_instables(
         Controle(copie, sorties / 'rejeu', principal, outils, 1, options.base), changes, options, neufs)
     non_juges += rates
+    ordre = instables.pop('django', [])
+    instables = [n for noms in instables.values() for n in noms]
     anciens = [n for noms in rouges.values() for n in noms if n in deja]
     gardes = [f'{n} — {m}' for f in ('gardes', 'serveur') for n, m in neufs.get(f, {}).items()]
     tests = [f'{n} — {m}' for f, noms in neufs.items() if f not in ('gardes', 'serveur') for n, m in noms.items()]
     lignes = [f'Joué : {len(changes)} fichiers changés, {joue}.']
     for titre, noms, limite in ((f'Gardes rouges ({len(gardes)})', gardes, 4),
                                 (f'Tests rouges NOUVEAUX ({len(tests)})', tests, 5),
-                                (f'Rouges aussi sur la base, hors de cause ({len(anciens)})', anciens, 2),
+                                (f'Rouges aussi sur la base, non départagés ici ({len(anciens)})', anciens, 2),
+                                (f"DÉPENDENT DE L'ORDRE ou des numéros de fiche, à corriger ({len(ordre)})", ordre, 3),
                                 (f'INSTABLES, rouges puis verts rejoués seuls ({len(instables)})', instables, 3),
                                 (f'NON JUGÉ ({len(non_juges)})', non_juges, 3)):
         if noms:
             lignes.append(f'{titre} : {abreger(noms, limite)}')
     detail = [f'NOUVEAU  {n}' for n in gardes + tests] + [f'base     {n}' for n in anciens] + [
-        f'instable {n}' for n in instables] + [f'non jugé {n}' for n in non_juges]
-    return ROUGE if gardes or tests else NON_JUGE if non_juges else VERT, lignes, detail
+        f'ordre    {n}' for n in ordre] + [f'instable {n}' for n in instables] + [f'non jugé {n}' for n in non_juges]
+    return ROUGE if gardes or tests or ordre else NON_JUGE if non_juges else VERT, lignes, detail
 
 
 def traiter(branche, options, outils, resultats, principal):
