@@ -4035,3 +4035,37 @@ affichée (identique sur `main`) ; cliquer la ligne exacte du plan servi affiche
 **Non vérifié** : trois bancs lents arrêtés à 20 min sous charge (`obstaclesUi` 1 rouge sur 179, ACAL2167, message non lu ;
 `estimatorRuntimePro10Pro11` et `layoutHistoryCAL100` sans résultat ; aucun comparé à `main`) ; devis créé de bout en bout,
 PDF, vrai navigateur. Sondes : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv42-out/` (`q4.ts` rejoue le défaut).
+
+## Lane rendue : `lot69/cloud-restes-91-ville` @ `fa7f478662` (ville d'un devis envoyé sans lead)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS. Ne pas reprendre avant le verdict.**
+2 commits (`f2d81a6f8a`, `fa7f478662`) sur `7ca1e2fd47` (`lot69/cloud-restes-91-sur-main`, jugée NE PEUT PAS ENTRER pour ce
+seul défaut). Si le verdict est bon, c'est CETTE branche qui porte restes-91 sur `main`.
+
+Ce que la lane annonce (pas encore revérifié par le banc) :
+
+| 23 devis envoyés, écarts avec `main` | PDF à la lecture | page à la lecture | PDF réenregistré | page réenregistrée |
+|---|---|---|---|---|
+| avant (`7ca1e2fd47`) | 0 | 5 | 4 | 5 |
+| après (`fa7f478662`) | 0 | 0 | 0 | 0 |
+
+- `f2d81a6f8a` : hors brouillon (envoyé, accepté, refusé, expiré) seule la ville figée `ville_calcul.reference` compte ;
+  le brouillon lit toujours `site.ville`. Rouge puis vert : `test_pdf_ville_figee` 27 tests, 8 échecs → 27 OK.
+- `fa7f478662` : le cas voisin donné comme « optionnel » est bien atteignable par l'API de `main` (brouillon avec lead,
+  lead retiré par PATCH, lignes passées en résidentiel, envoi). Au réenregistrement : 176 649 → 180 817 kWh et économie
+  21 121 → 12 635 avant correctif ; identique à `main` après. Rouge puis vert : 29 tests, 1 échec → 29 OK.
+- Tests rejoués : 26 modules, 922 tests, tous OK (dont `conception_lead` 219, `pvcompat` 72, `pv18` 69, `pv78` 49).
+  flake8, lint-imports 22/0, forme, placement : OK. Aucun test retiré ni affaibli.
+
+Points que le banc fait casser avant tout verdict :
+
+1. **Écart voulu de la branche, avoué** : sur un devis parti sans lead, une ville que le vendeur CHOISIT le rechiffre
+   (sonde : 8 447 → 9 454 kWh ; `main` ignorait le choix). C'est un chiffre d'un devis déjà envoyé qui change par un geste
+   du vendeur : quels statuts le permettent (un accepté ?), est-ce tracé, quelle décision l'autorise.
+2. Passage brouillon → envoyé : la ville est-elle figée à l'envoi, de sorte que les chiffres vus juste avant l'envoi soient
+   ceux du document envoyé.
+3. Non vérifié par la lane : CI complète ; création d'installation depuis un devis accepté (seulement par un test) ; chemin
+   `conception/moteur` sur un devis parti ; un résidentiel parti sans lead, avec ville mais sans factures, auquel on ajoute
+   les factures ensuite, ne reçoit pas cette ville dans les études (comme `main`).
+
+Signature : les commits portent les deux lignes demandées (« Claude Fable 5.2 ») ; la lane tourne sur Sonnet et le dit.
