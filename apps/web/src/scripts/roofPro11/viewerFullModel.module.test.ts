@@ -327,6 +327,22 @@ describe('un module tourné à la main n’efface pas le sens des autres', () =>
     }
   });
 
+  // Modules couchés posés au pas de L'AUTRE sens (geste « Symétrie » en diagonale) : leur emprise est échangée.
+  const trame = (pas: number, rang: number, x0: number, extra: { angleDeg?: number }) => [0, 1].flatMap((r) => [0, 1, 2].map((c) => ({ cx: x0 + c * pas, cy: -r * rang, ...extra })));
+
+  it('ancien document : un pan entièrement à 90° au pas de l’autre sens garde son sens', () => {
+    for (const [sens, pas, rang] of [['portrait', 2.298, 1.2], ['landscape', 1.154, 2.3]] as const) {
+      for (const angleDeg of [90, 270, -90]) expect(inferPanelPose(geo({ moduleId: 'm580', panels: trame(pas, rang, 0, { angleDeg }) }), COTES_580)).toBe(sens);
+    }
+  });
+
+  it('ancien document : la moitié à 90° au pas de l’autre sens ne renverse pas le pan', () => {
+    for (const [sens, pas, rang, autrePas, autreRang] of [['portrait', 1.154, 2.3, 2.298, 1.2], ['landscape', 2.298, 1.2, 1.154, 2.3]] as const) {
+      const panels = [...trame(pas, rang, 0, {}), ...trame(autrePas, autreRang, 3 * pas + 2.5, { angleDeg: 90 })];
+      expect(inferPanelPose(geo({ moduleId: 'm580', panels }), COTES_580)).toBe(sens);
+    }
+  });
+
   it('ancien document sans sens écrit : le plan 2D suit les positions qui prouvent le sens', () => {
     for (const [pas, rang, largeur] of [[1.154, 2.3, '1.134'], [2.298, 1.2, '2.278']] as const) {
       const g = poseeAvecUnTourne(pas, rang);
