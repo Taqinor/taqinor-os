@@ -2126,3 +2126,15 @@ De 600 à 639 px en scène courte le lien prend trois rangées au lieu d'une.
 **CORRECTION restante (héritée, ne bloque pas la reprise ; lane du banc lancée sur cette branche)** : « Comparer les poses » — `matrix.ts::renderMatrixRow` (l. 275) → `optimizer.ts::renderConfig` (l. 702) n'appelle jamais `rejugerChiffrage`. Conception sud 20°, clic sur la ligne Est-Ouest 10° : l'Est-Ouest est dessiné mais la carte et le Total gardent « 8 919 kWh/an » et 12 599 MAD du plein sud. Vu par le commercial (la vue client juge les pans enregistrés).
 
 Optionnel : dans Résultats la phrase dit « votre pose » même quand une autre pose est à l'écran. Contre `integration-86` : 2 conflits (`empreinte_livrable.py`, CODEMAP), les mêmes qu'avec 85 seul. Non vérifié : navigateur, toit en pente.
+
+## `lot69/cloud-onduleurs-annexe-2` @ `63f353cd12` — les deux défauts de la contre-vérification corrigés (lane du banc ; contre-vérification Opus du delta lancée — **reprendre `43faf16a38`, déjà vérifiée, ou attendre**)
+
+**AFFICHAGE (dit par la lane, sonde de 82 devis : 0 montant, 0 ligne, 0 option changés sur 82 ; 40 acceptés / signés : 0 différence)**
+- C&I brouillon / envoyé, 12 devis : 4 → 2, 8 → 4, 18 → 9, deux options (2, 6) → (1, 3), et **disjoncteur sans `role_ci` 4 → 2** (nouveau).
+- **RÉSIDENTIEL : le nombre d'onduleurs affiché change sur 12 devis sur 60** (8 avant, + 4 par le rôle déduit) quand un coffret / disjoncteur à fiche de protection est nommé « onduleur » : (sans, avec) (1, 2) → (1, 1) × 6, (2, 2) → (1, 1) × 2, (2, —) → (1, —) × 2, (2, 1) → (1, 1) × 2. Aucun montant.
+
+- D1 `1976bfaf7a` : le compte lit aussi le rôle déduit de la fiche (`stock/selectors.py::role_ci_pour`), module neuf `apps/ventes/domain/compte_onduleurs.py:25` ; test rouge (4 ≠ 2) → vert.
+- D2 `e67d4ea969` : une fiche à `ac_kw` > 0 reste un onduleur (l. 26) ; tests rouges → verts.
+- `63f353cd12` : `role_au_compte` sorti de `classe_ligne.py` (D1 cassait `lint-imports`) — **les deux commits intermédiaires sont donc rouges sur ce garde ; ne pas les reprendre isolément.**
+- Tests : 731 (schéma, bordereau, conception, classification, calepinage) + 574 (`test_quote_engine` hors pdf / slow), verts ; aucun golden modifié ; gardes verts ; `electrical_service.py` 1 999 lignes ; aucun conflit avec `integration-86`.
+- À surveiller (demandé à la contre-vérification) : la déduction du rôle par la fiche ne doit pas faire disparaître un vrai onduleur ; `docs/CODEMAP.md` ne cite pas le module neuf.
