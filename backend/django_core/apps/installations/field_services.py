@@ -528,6 +528,21 @@ def intervention_photos(intervention):
             .order_by('-created_at', 'id'))
 
 
+def images_du_chantier(chantier):
+    """Les IMAGES jointes à ce chantier ou à l'une de ses interventions, dans sa
+    société : les seules qu'une réserve peut porter, et que ses routes servent."""
+    from django.contrib.contenttypes.models import ContentType
+    from django.db.models import Q
+    from apps.records.models import Attachment
+    from .models import Installation
+    types = ContentType.objects.get_for_models(Installation, Intervention)
+    return Attachment.objects.filter(
+        Q(content_type=types[Installation], object_id=chantier.pk)
+        | Q(content_type=types[Intervention],
+            object_id__in=chantier.interventions.values('pk')),
+        company_id=chantier.company_id, mime__startswith='image/')
+
+
 #: Attribut où `precharger_photos` dépose les pièces jointes d'une intervention.
 PHOTOS_PRECHARGEES_ATTR = '_photos_precharges'
 

@@ -384,6 +384,7 @@ class PhotoReserveView(ReserveDuChantierMixin, APIView):
         from apps.records.serializers import resolve_target
         from .. import activity
         from ..selectors_recette import ligne_reserve
+        from .intervention_liens import photo_a_joindre
         chantier = self._chantier(request, pk)
         photo_id = oa.corps_valide(PhotoReserveRequete, request)['photo']
         ct, _obj = resolve_target('installations.installation', chantier.id, chantier.company)
@@ -391,12 +392,9 @@ class PhotoReserveView(ReserveDuChantierMixin, APIView):
             reserve = self._reserve_verrouillee(chantier, rid)
             if getattr(reserve, 'retiree_le', None):  # champ du lot srv-terrain
                 raise ConflitEtat({'detail': 'Réserve retirée : elle ne reçoit plus de photo.'})
-            photo = Attachment.objects.filter(
-                pk=photo_id, company=chantier.company, content_type=ct,
-                object_id=chantier.id, mime__startswith='image/').first()
-            if photo is None:
-                raise ConflitEtat({'detail': 'Photo introuvable sur ce chantier.'})
-            reserve.photo = photo
+            reserve.photo = photo_a_joindre(Attachment.objects.filter(
+                company=chantier.company, content_type=ct,
+                object_id=chantier.id, mime__startswith='image/'), photo_id, request.user)
             reserve.save(update_fields=['photo', 'date_modification'])
             activity.log_note(chantier, request.user,
                               f'Photo jointe à la réserve : {reserve.description}')
@@ -458,20 +456,26 @@ class ModifierReserveRequete(serializers.Serializer):
     responsable = oa.ChaineStricte(required=False, allow_blank=True, max_length=120)
 
 
-def _refuser_reserve_close(reserve, request, chantier):
-    """RC7-3 — une réserve levée ou retirée ne se modifie plus : 409 en clair,
-    que le Directeur seul franchit par le passe-outre commun."""
+def refuser_reserve_close(reserve, request, chantier):
+    """RC7-3 — une réserve levée ou retirée, ou celle d'un chantier annulé, ne
+    se modifie plus, par la fiche du chantier comme par l'intervention
+    (``chantier`` : ``None`` si elle n'en a pas) : 409 en clair, que le
+    Directeur seul franchit par le passe-outre commun."""
+    annule = chantier is not None and chantier.annule
     if reserve.retiree_le:
         phrase = f'Réserve retirée le {timezone.localtime(reserve.retiree_le):%d/%m/%Y} : elle ne se modifie plus.'
     elif reserve.statut == Reserve.Statut.RESOLUE:
         phrase = ('Réserve levée' + (f' le {timezone.localtime(reserve.resolue_le):%d/%m/%Y}'
                                      if reserve.resolue_le else '') + ' : elle ne se modifie plus.')
+    elif annule:
+        phrase = 'Chantier annulé : une réserve ne se modifie plus.'
     else:
         return
+    ou = f" du chantier {'annulé ' if annule else ''}{chantier.reference}" if chantier is not None else ''
     passe_outre.franchir(
         {'detail': phrase}, request=request, objet=reserve,
         effet="Le texte de la réserve change, son état reste le même.",
-        geste=f"Modification d'une réserve close du chantier {chantier.reference}")
+        geste=f"Modification d'une réserve{' close' if phrase.startswith('Réserve') else ''}{ou}")
 
 
 def refuser_modification_pv_signe(reserve, request, chantier):
@@ -508,7 +512,7 @@ class ModifierReserveView(ReserveDuChantierMixin, APIView):
         corps = oa.corps_valide(ModifierReserveRequete, request)
         with transaction.atomic():
             reserve = self._reserve_verrouillee(chantier, rid)
-            _refuser_reserve_close(reserve, request, chantier)
+            refuser_reserve_close(reserve, request, chantier)
             refuser_modification_pv_signe(reserve, request, chantier)
             avant, etait_bloquante = reserve.description, reserve.bloquante
             bloquante = corps.get('bloquante', etait_bloquante)

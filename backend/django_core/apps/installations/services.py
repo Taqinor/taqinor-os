@@ -1329,7 +1329,8 @@ def consume_reservations(installation, user):
     Pour chaque réservation ACTIVE non encore consommée, crée UN MouvementStock
     SORTIE (mécanisme de stock existant) et décrémente `Produit.quantite_stock`.
     IDEMPOTENT : le drapeau `consomme` verrouille — repasser par « Installé » ne
-    crée aucun mouvement supplémentaire. Renvoie le nombre de SKU consommés.
+    crée aucun mouvement supplémentaire. Renvoie le nombre de produits qui ont
+    quitté le stock (ni stock vide, ni prestation : ``produits_sortis``).
 
     CHT5 — une consommation PARTIELLE (stock en main insuffisant) soldait la
     réservation `consomme=True` en silence. Le manque est désormais tracé :
@@ -1341,10 +1342,10 @@ def consume_reservations(installation, user):
     from apps.stock.services import (
         mouvement_type_sortie, record_stock_movement,
     )
+    from .field_capture import produits_sortis
     from .sortie_quarantaine import detail_manques, sortie_hors_quarantaine
 
-    consumed = 0
-    manques = []
+    sorties, manques = {}, []
     with transaction.atomic():
         reservations = (
             StockReservation.objects
@@ -1383,14 +1384,14 @@ def consume_reservations(installation, user):
             resa.consomme = True
             resa.date_consommation = timezone.now()
             resa.save(update_fields=['consomme', 'date_consommation'])
-            consumed += 1
+            sorties[resa.produit_id] = sorties.get(resa.produit_id, 0) + qte_sortie
     if manques:
         from . import activity
         detail = detail_manques(manques)
         activity.log_note(
             installation, user,
             f"Consommation stock incomplète — {detail}.")
-    return consumed
+    return len(produits_sortis(installation, sorties))
 
 
 def release_reservations(installation, produits=None):

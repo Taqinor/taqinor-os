@@ -5,7 +5,7 @@ de même nom de ``entete_chantier.complements_detail``, calculée une fois par
 fiche (``InstallationSerializer._complements``). Une méthode par clé n'est plus
 nécessaire.
 
-``PeutSupprimerTexteLu`` : le droit d'effacer la ligne qui porte un texte libre ;
+``PeutSupprimerMemo`` : le droit d'effacer un mémo vocal ;
 ``PeutSupprimerSerie`` : celui d'effacer un relevé de n° de série.
 
 ``SonDuMemo``, ``SonReserve`` : l'adresse du son d'un mémo vocal, ou le fait
@@ -21,18 +21,16 @@ class ComplementDetail(serializers.SerializerMethodField):
 
 
 @extend_schema_field(serializers.BooleanField())
-class PeutSupprimerTexteLu(serializers.ReadOnlyField):
-    """P48-01 — qui peut modifier le texte ``champ`` peut supprimer sa ligne :
-    la règle même du serveur (``core.texte_libre.reserve``), servie à l'écran.
-    À poser sur un sérialiseur ``SansMontantMixin`` (il connaît le lecteur)."""
+class PeutSupprimerMemo(serializers.ReadOnlyField):
+    """P48-01 — le verdict de la route ``supprimer-memo`` elle-même, servi à
+    l'écran (``views.intervention_liens.memo_supprimable``)."""
 
-    def __init__(self, champ, **kwargs):
-        self.champ = champ
+    def __init__(self, **kwargs):
         super().__init__(source='*', **kwargs)
 
-    def to_representation(self, objet):
-        from core import texte_libre
-        return not texte_libre.reserve(objet, self.champ, self.parent._lecteur())
+    def to_representation(self, memo):
+        from .views.intervention_liens import memo_supprimable
+        return memo_supprimable(memo, self.context)
 
 
 @extend_schema_field(serializers.BooleanField())

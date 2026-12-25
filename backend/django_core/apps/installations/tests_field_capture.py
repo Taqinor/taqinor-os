@@ -668,6 +668,15 @@ class TestReserves(_Base):
         r = self.api.post(f'{self.url}/resoudre-reserve/', {
             'reserve': rid, 'resolution': 'Câble posé'}, format='json')
         self.assertEqual(r.data['statut'], 'resolue')
+        # Rouverte : une ligne au fil du chantier, comme pour la levée ; déjà
+        # ouverte : aucune de plus.
+        for _ in range(2):
+            r = self.api.post(f'{self.url}/resoudre-reserve/', {
+                'reserve': rid, 'statut': 'ouverte'}, format='json')
+            self.assertEqual(r.data['statut'], 'ouverte')
+        self.assertEqual(
+            list(self.inst.activites.filter(field='reserve').order_by('id').values_list('body', flat=True)),
+            ['Réserve levée : Câble manquant', 'Réserve rouverte : Câble manquant'])
 
     def test_reserve_ou_photo_inconnue_404(self):
         # api-fuzz-full 27/10 (ENF11) : id entier absent = 404, plus un 400.
