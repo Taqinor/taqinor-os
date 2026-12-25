@@ -805,7 +805,7 @@ export default function MaterielChantiers(props) {
             <section className="mat-sept" aria-label="Poses des 7 prochains jours">
               <span>Poses des 7 prochains jours</span>
               {p7.jours > 0 ? (
-                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} de pose, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
+                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{(p7.libelle ?? '').replace(/^\d+\s*/, '')}, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
               ) : <p className="mat-sept__total">Aucune pose prévue dans les 7 prochains jours.</p>}
               {/* Au-delà de cinq jours, la date perd son point et la pastille se resserre : une ligne chacune. */}
               <ul className={p7.par_jour.length > 5 ? 'mat-sept__serre' : undefined}>{p7.par_jour.map((j) => (
