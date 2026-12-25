@@ -325,7 +325,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
       const autre = data.detail ?? surNumero
         ?? (Array.isArray(data.designation) ? data.designation[0] : data.designation)
         ?? data.caracteristiques
-      toast.error(autre ? String(autre) : 'Enregistrement impossible.')
+      toast.error(autre ? String(autre) : apiErrorMessage(err, 'Enregistrement impossible.'))
     } finally { setBusy(false) }
   }
   const suppression = useSuppressionAvecMotif(

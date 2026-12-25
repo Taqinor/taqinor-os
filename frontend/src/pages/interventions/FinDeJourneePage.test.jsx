@@ -132,6 +132,14 @@ describe('sur les écrans de « Ma journée », seul l’écran dit ses pannes',
     await Promise.allSettled([api.get('/core/jobs-status/')])
     expect(toasts).toHaveLength(2)
   })
+
+  it('numéro de série déjà relevé : le message commun se tait, la feuille le dit', async () => {
+    api.defaults.adapter = async (config) => {
+      throw new AxiosError('409', 'ERR_BAD_REQUEST', config, null, { status: 409, data: { numero_serie: ['N° de série déjà relevé.'] }, headers: {}, config })
+    }
+    await expect(installationsApi.ajouterSerial(4, { designation: 'Onduleur', numero_serie: 'SN-1' })).rejects.toMatchObject({ response: { status: 409 } })
+    expect(toasts).toEqual([])
+  })
 })
 
 describe('Page gardée quand le réseau tombe', () => {
