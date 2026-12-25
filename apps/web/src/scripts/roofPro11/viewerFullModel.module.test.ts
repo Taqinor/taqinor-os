@@ -199,15 +199,22 @@ describe('pose mixte - les rectangles du plan 2D (panelQuadsLngLat) suivent le s
   });
 });
 
+// `three` est déclaré sans types (src/types/three-shim.d.ts) : la seule forme lue ici, écrite localement.
+type MaillageInstancie = {
+  isInstancedMesh?: boolean; count: number;
+  geometry: { parameters: { width: number; height: number } };
+  getMatrixAt(i: number, m: unknown): void;
+};
+
 describe('pose mixte - la visionneuse simplifiée (repli de la proposition) suit le sens de chaque module', () => {
   it.each(L_MIXTES)('$nom : zéro chevauchement, chaque module à ses cotes', (cas) => {
     const g = docMixte(cas);
     const zone = buildViewerModel(parseRoofLayout(layoutBrut({ ...g })))!.zones[0];
     const racine = new THREE.Group();
     buildZone(racine, zone, [], null, false);
-    const im = racine.children.find((o) => (o as THREE.InstancedMesh).isInstancedMesh) as THREE.InstancedMesh;
+    const im = (racine.children as MaillageInstancie[]).find((o) => o.isInstancedMesh)!;
     expect(im.count).toBe(g.panels.length);
-    const boite = (im.geometry as THREE.BoxGeometry).parameters;
+    const boite = im.geometry.parameters;
     const m = new THREE.Matrix4();
     const rects: Rect[] = g.panels.map((p, i) => {
       im.getMatrixAt(i, m);
@@ -255,8 +262,8 @@ describe('pose portrait écrite au pan seulement - plan 2D et repli dessinent co
     expect([zone.panelPose, zone.panelAlongM, zone.panelSlopeM]).toEqual(['portrait', PANEL2_SHORT_M, PANEL2_LONG_M]);
     const racine = new THREE.Group();
     buildZone(racine, zone, [], null, false);
-    const im = racine.children.find((o) => (o as THREE.InstancedMesh).isInstancedMesh) as THREE.InstancedMesh;
-    const boite = (im.geometry as THREE.BoxGeometry).parameters;
+    const im = (racine.children as MaillageInstancie[]).find((o) => o.isInstancedMesh)!;
+    const boite = im.geometry.parameters;
     const m = new THREE.Matrix4();
     const rects: Rect[] = g.panels.map((_p, i) => {
       im.getMatrixAt(i, m);
