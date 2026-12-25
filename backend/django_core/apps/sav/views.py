@@ -980,7 +980,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         'categorie_equipement',
     ).prefetch_related('interventions__technicien').all()
     serializer_class = TicketSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [textes_reserves.RechercheSansMontant, filters.OrderingFilter]
     search_fields = [
         'reference', 'description', 'client__nom', 'client__prenom',
         'installation__reference',
