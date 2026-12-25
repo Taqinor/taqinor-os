@@ -1262,6 +1262,27 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
     expect(await screen.findByTestId('cal-ecart-batterie')).toHaveTextContent(/Calepinage — mettre à jour le devis ?Aucune/)
   })
 
+  it('mise à jour réussie, plus aucun écart au serveur : la question part sans attendre « J’ai lu »', async () => {
+    let ecrit = false // la carte se remonte et se relit PENDANT l'écriture : elle lit alors l'état d'avant
+    calepinageApi.calepinages.ecartsDevis.mockReset()
+    calepinageApi.calepinages.ecartsDevis.mockImplementation(() => Promise.resolve({ data: ecrit ? SANS_ECART : ECARTS }))
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU_2178 })
+    let repondre
+    calepinageApi.calepinages.syncDevis.mockImplementationOnce(() => new Promise((ok) => { repondre = ok }))
+    monter(brouillon(2185))
+    await screen.findByTestId('cal-ecarts-devis')
+    fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    fireEvent.click(await screen.findByTestId('cal-devis-resync-confirmer'))
+    await waitFor(() => expect(repondre).toBeTypeOf('function'))
+    expect(await screen.findByTestId('cal-ecarts-devis')).toBeInTheDocument()
+    await act(async () => {
+      ecrit = true
+      repondre({ data: { detail: 'Devis mis à jour.', avertissements: ['Un point à lire.'] } })
+    })
+    expect(await screen.findByRole('button', { name: /J.ai lu/ })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByTestId('cal-ecarts-devis')).toBeNull())
+  })
+
   it('un refus du serveur est dit sur la carte, qui relit les différences', async () => {
     calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
     calepinageApi.calepinages.arbitrerDevis.mockRejectedValue({ response: { status: 409, data: { jeton: 'Le devis a changé.' } } })

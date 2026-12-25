@@ -773,7 +773,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
             {autrePompe && <div data-testid="cal-pompage-pompe">
               <dd className="text-sm text-foreground">{valeur(pompe?.nom)}</dd>
               <dt className="text-xs font-semibold uppercase tracking-wide mt-0.5 text-muted-foreground">
-                {pompeDevis ? 'Autre pompe proposée par le calcul' : 'Pompe retenue'}{pompe?.pompe_kw != null ? ` · ${pompe.pompe_kw} kW` : ''}
+                {pompeDevis ? 'Autre pompe proposée par le calcul' : 'Pompe retenue'}{pompe?.pompe_kw != null ? ` · ${formatNumber(pompe.pompe_kw)} kW` : ''}
                 <Pourquoi cle="pompage.pompe" valeurs={resultat} />
               </dt>
             </div>}
