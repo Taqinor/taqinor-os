@@ -452,6 +452,36 @@ class ContratLot3PlanningTests(TestCase):
             (lundi.isoformat(), a.pk, iv.pk, 'pose', ['pluie']))
         self.assertEqual(risque['texte'],
                          f'Pluie annoncée lundi {lundi.day} à Fès : pose à revoir (Riad Fassi).')
+        self.assertEqual((risque['source'], meteo['par_ville']), ('site', []))
+
+    def test_sans_position_la_meteo_est_celle_de_la_ville_et_le_dit(self):
+        """Décision du 24/12/2026 — sans position : la prévision de la ville,
+        marquée ``source: ville`` ; prévision absente ou ville inconnue : le
+        chantier n'est pas dit lu."""
+        from django.core.cache import cache
+        from apps.installations import weather
+        from core.dates import aujourd_hui_local
+        auj = aujourd_hui_local()
+        lundi = auj + datetime.timedelta(days=7 - auj.weekday())
+        mardi = lundi + datetime.timedelta(days=1)
+        riad = self._chantier('Riad Fassi', gps_lat=None, gps_lng=None)   # Fès
+        inconnu = self._chantier('Ferme', gps_lat=None, gps_lng=None)
+        Installation.objects.filter(pk=inconnu.pk).update(site_ville='Zzz')
+        for jour in (lundi, mardi):
+            self._interv(riad, jour)
+            self._interv(inconnu, jour, equipe=False)
+        point = weather.point_meteo(None, None, 'Fès')
+        cle = weather.cle_prevision(point['lat'], point['lng'], lundi)
+        cache.set(cle, {'precipitation_mm': 9.0, 'windgusts_kmh': 0.0}, 60)
+        self.addCleanup(cache.delete, cle)
+        meteo = self._get(debut=lundi).data['meteo']
+        self.assertEqual(meteo['par_ville'],
+                         [{'date': lundi.isoformat(), 'installation_id': riad.pk}])
+        risque, = meteo['risques']
+        self.assertEqual((risque['installation_id'], risque['source'], risque['ville']),
+                         (riad.pk, 'ville', 'Fès'))
+        self.assertEqual(risque['texte'], f'Pluie annoncée lundi {lundi.day} à Fès '
+                                          '(météo de la ville) : pose à revoir (Riad Fassi).')
 
     def test_acht1901_meteo_bureau_seulement_et_jamais_sur_un_travail_passe(self):
         """ACHT1901 (D-CHL5-2, critique S1 et M1) — le rôle Technicien reçoit
