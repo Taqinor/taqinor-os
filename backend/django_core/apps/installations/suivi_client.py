@@ -413,7 +413,8 @@ def _documents_de_la_vente(installation, request, jeton, date_signature):
         if voit_montants_vente(getattr(request, 'user', None)):
             jeton = _jeton_servi(installation)
     from apps.ventes.selectors_portail import documents_du_chantier
-    vente = documents_du_chantier(installation.devis_id, installation.company)
+    vente = documents_du_chantier(
+        installation.devis_id, installation.company, installation.client_id)
     if vente is None:
         return []
     if vente['devis_id'] != installation.devis_id:  # révision acceptée depuis

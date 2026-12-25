@@ -256,7 +256,8 @@ class DevisSignePublicView(_DocumentDeLaVentePublicView):
 
     def _lire(self, installation):
         from apps.ventes.selectors_portail import pdf_devis_signe
-        return pdf_devis_signe(installation.devis_id, installation.company)
+        return pdf_devis_signe(
+            installation.devis_id, installation.company, installation.client_id)
 
 
 class RecuAcomptePublicView(_DocumentDeLaVentePublicView):
@@ -264,7 +265,8 @@ class RecuAcomptePublicView(_DocumentDeLaVentePublicView):
 
     def _lire(self, installation):
         from apps.ventes.selectors_portail import pdf_recu_acompte
-        return pdf_recu_acompte(installation.devis_id, installation.company)
+        return pdf_recu_acompte(
+            installation.devis_id, installation.company, installation.client_id)
 
 
 class DatePosePubliqueView(_EntetesPublicsMixin, APIView):

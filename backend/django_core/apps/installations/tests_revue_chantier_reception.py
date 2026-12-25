@@ -34,7 +34,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Client, Lead
 from apps.installations.models import (
-    CommissioningRecord, Installation, InstallationActivity, JalonProjet,
+    CommissioningRecord, Installation, InstallationActivity, Intervention,
+    JalonProjet,
 )
 from apps.installations.nom_client import nom_personne_trace
 from apps.installations.services import (
@@ -405,6 +406,80 @@ class PortailDocumentsRemiseTests(TestCase):
                 pass
         self.assertEqual(rappels, [])
         self.assertEqual(len(mail.outbox), 0)
+
+
+class LienDeSuiviClientChangeTests(TestCase):
+    """D-CHL5-66 — le chantier passe de A à B : le lien de suivi n'ouvre plus
+    ni le devis signé ni le reçu d'acompte de A ; rien avant réémission."""
+
+    def setUp(self):
+        self.company = make_company()
+        self.api = auth(make_user(self.company))
+        self.a, self.b = make_client(self.company), make_client(self.company)
+        self.devis_a = self._devis(self.a)
+        self.inst = make_installation(
+            self.company, self.a, devis=self.devis_a,
+            statut=Installation.Statut.PLANIFIE)
+        self.jeton = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE,
+            date_prevue=date.today()).ensure_lien_client_token()
+
+    def _devis(self, client):
+        return Devis.objects.create(
+            company=self.company, reference=f'DEV-RCR-{next(_seq)}',
+            client=client, statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20'))
+
+    def _acompte(self, devis):
+        facture = Facture.objects.create(
+            company=self.company, devis=devis, client=devis.client,
+            type_facture=Facture.TypeFacture.ACOMPTE,
+            statut=Facture.Statut.PAYEE, montant_ttc=Decimal('100'),
+            reference=f'FAC-RCR-{next(_seq)}')
+        return Paiement.objects.create(
+            company=self.company, facture=facture, montant=Decimal('100'),
+            date_paiement=date.today(), mode='virement')
+
+    def _servi(self):
+        """(lignes annoncées, devis rendu ou statut, reçu rendu ou statut)."""
+        base = f'/api/django/public/installations/intervention/{self.jeton}/'
+        with patch('apps.ventes.quote_engine.generate_premium_devis_pdf',
+                   return_value='devis/moteur.pdf') as moteur, \
+                patch('apps.ventes.utils.pdf.download_pdf',
+                      return_value=b'%PDF-devis'), \
+                patch('apps.ventes.utils.pdf.generate_recu_pdf',
+                      return_value=b'%PDF-recu') as recu:
+            page = APIClient().get(base)
+            devis = APIClient().get(f'{base}devis-signe/')
+            acompte = APIClient().get(f'{base}recu-acompte/')
+        self.assertEqual(page.status_code, 200, page.content)
+        return (
+            [d['libelle'] for d in page.json()['suivi_client']['documents']],
+            moteur.call_args.args[0] if devis.status_code == 200
+            else devis.status_code,
+            recu.call_args.args[0].pk if acompte.status_code == 200
+            else acompte.status_code)
+
+    def _passer_a(self, client):
+        r = self.api.patch(
+            f'{BASE}/{self.inst.pk}/', {'client': client.pk}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def test_le_client_change_puis_reemission(self):
+        paiement_a = self._acompte(self.devis_a)
+        tout = ['Devis accepté', "Reçu de l'acompte"]
+        sain = (tout, self.devis_a.pk, paiement_a.pk)
+        self.assertEqual(self._servi(), sain)
+        self._passer_a(self.b)
+        self.assertEqual(self._servi(), ([], 404, 404))
+        # Réémis au nom de B (révision acceptée) : son devis, jamais
+        # l'acompte resté au nom de A sur la version remplacée.
+        devis_b = self._devis(self.b)
+        Devis.objects.filter(pk=self.devis_a.pk).update(
+            superseded_by=devis_b, is_active=False)
+        self.assertEqual(self._servi(), (['Devis accepté'], devis_b.pk, 404))
+        paiement_b = self._acompte(devis_b)
+        self.assertEqual(self._servi(), (tout, devis_b.pk, paiement_b.pk))
 
 
 class ChatterCreationTests(TestCase):
