@@ -451,9 +451,9 @@ def _emettre_document_produit(source, company, pdf_bytes, reference, *,
                 'annee': date.year if date else '',
                 'reference': reference,
                 'client': getattr(client, 'nom', '') or '',
-                # APOD23 : un numéro repris pour un autre client ouvre un
-                # nouveau document GED, jamais une version du sien.
-                'client_id': getattr(client, 'pk', None),
+                # APOD81 : un numéro repris pour un autre client ouvre un
+                # nouveau document GED. Un bordereau n'a pas de client.
+                **({'client_id': client.pk} if client else {}),
             },
             uploaded_by=uploaded_by)
         return any(r is not None for _recepteur, r in reponses)  # ACEL92 : vrai = routé

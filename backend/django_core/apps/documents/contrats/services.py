@@ -451,6 +451,9 @@ def modifier(acte, surcharges, user=None, langue='fr', passe_outre=False):
         _franchir_gels_modification(acte, contrat if contrat_gele else None,
                                     passe_outre)
         reemettre = acte.statut == T.EMIS
+        # Lu avant que la réouverture n'efface qui a signé, et quand.
+        rouvert = (H.phrase_reouverture(acte) if acte.statut == T.SIGNE
+                   else '')
         if acte.statut != T.BROUILLON:
             _tracer(acte, "Modification d'un acte "
                     + ('signé (rouvert)' if acte.statut == T.SIGNE
@@ -468,7 +471,9 @@ def modifier(acte, surcharges, user=None, langue='fr', passe_outre=False):
             _poser_duree_au_chantier(acte, garanties)
         if reemettre:
             acte, depot = emettre(acte, user, trace='')
+            H.noter_geste(acte, 'modifié et réémis', user)
             avertissements += depot
+        H.noter(acte, rouvert, user)
     acte.avertissements_depot = avertissements
     return acte
 
@@ -544,14 +549,18 @@ def _porter_garanties_au_contrat_fige(contrat, garanties, user=None):
     ``ErreurActe`` : la transaction de l'appelant défait tout. Rend les
     avertissements du dépôt."""
     reemettre = contrat.statut == T.EMIS
+    rouvert = '' if reemettre else H.phrase_reouverture(contrat)
     _tracer(contrat, 'Durée de garantie du certificat portée au contrat '
             + ('signé (rouvert)' if contrat.statut == T.SIGNE
                else 'émis (réémis)'), user)
     _remettre_en_brouillon(contrat, user)
     _porter_garanties_au_contrat(contrat, garanties)
     if not reemettre:
+        H.noter(contrat, rouvert, user)
         return []
-    _contrat, avertissements = emettre(contrat, user, trace='')
+    contrat, avertissements = emettre(contrat, user, trace='')
+    H.noter_geste(contrat, 'réémis avec les durées de garantie du certificat',
+                  user)
     return avertissements
 
 

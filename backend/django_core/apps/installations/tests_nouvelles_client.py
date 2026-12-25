@@ -36,6 +36,25 @@ class JourDeVisiteDitAuClientTests(SimpleTestCase):
         self.assertIsNone(self._jour(prevue=date(2026, 12, 8)))
 
 
+class DerniereVisiteDesLeadsTests(SimpleTestCase):
+    """« Sans nouvelle depuis N jours » : une visite réalisée puis annulée ne
+    vaut pas une nouvelle (la requête, lue sans base)."""
+
+    def test_la_requete_ecarte_la_visite_annulee(self):
+        from django.db.models.query import QuerySet
+
+        from apps.visites.selectors_delais import dernieres_visites_par_lead
+        lues = []
+
+        def lire(qs):
+            lues.append(str(qs.query))
+            qs._result_cache = []
+        with mock.patch.object(QuerySet, '_fetch_all', lire):
+            self.assertEqual(dernieres_visites_par_lead(None, [1]), {})
+        self.assertEqual(len(lues), 1)
+        self.assertRegex(lues[0], r'NOT \(\S+"statut" = annulee\)')
+
+
 class NouvellesApresLaPoseTests(SimpleTestCase):
     """ACHT1981 — la pose passée, « Dernières nouvelles » garde ses faits datés."""
 

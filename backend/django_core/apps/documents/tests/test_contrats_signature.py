@@ -1549,6 +1549,43 @@ class HistoriqueDesGestesPurTests(SimpleTestCase):
                 self.assertEqual(self._une(geste, _ActeDuFil(statut)),
                                  (u, nom + fin))
 
+    def _modifier(self, acte, surcharges, contrat=None):
+        with mock.patch.object(S.G, 'valider_surcharges',
+                               lambda _t, corps, _l: corps), \
+                mock.patch.object(S.K, 'personnaliser', lambda *_a: {}), \
+                mock.patch.object(S.K, 'garanties_du_contrat_changees',
+                                  lambda *_a: True), \
+                mock.patch.object(S.PO, 'est_directeur', lambda _u: True), \
+                mock.patch.object(S, '_contrat_du_chantier',
+                                  lambda _a: contrat), \
+                mock.patch.object(S, '_porter_garanties_au_contrat'):
+            S.modifier(acte, surcharges, self.AGENT, passe_outre=True)
+
+    def test_modification_par_passe_outre(self):
+        """Un acte émis est modifié et réémis, un acte signé rouvert ; la
+        correction d'un brouillon ne dit rien."""
+        nom = f'CTR-1 ({T.TITRES[T.CONTRAT]}, version '
+        signe = ('1) rouvert, signé par Y. EXEMPLE le 4 décembre 2026.')
+        for statut, fin in ((T.EMIS, '2) modifié et réémis.'),
+                            (T.SIGNE, signe)):
+            with self.subTest(statut):
+                self.assertEqual(
+                    self._une(lambda a: self._modifier(a, {}),
+                              _ActeDuFil(statut)), (self.AGENT, nom + fin))
+        self.assertEqual(self._lignes(lambda a: self._modifier(a, {}),
+                                      _ActeDuFil(T.BROUILLON)), [])
+        # Les durées du certificat, portées au contrat émis ou signé.
+        for statut, fin in (
+                (T.EMIS, '2) réémis avec les durées de garantie du '
+                         'certificat.'), (T.SIGNE, signe)):
+            contrat, certificat = _ActeDuFil(statut), _ActeDuFil(T.BROUILLON)
+            contrat.avant, certificat.type = contrat.version, T.CLOTURE
+            with self.subTest('garantie', statut=statut):
+                self.assertEqual(self._une(
+                    lambda a, c=contrat: self._modifier(
+                        a, {'garanties': []}, c), certificat),
+                    (self.AGENT, nom + fin))
+
     def test_reouverture_automatique_sans_auteur(self):
         auteur, texte = self._une(
             lambda a: S._rouvrir_si_perime(a, None, self.AGENT))

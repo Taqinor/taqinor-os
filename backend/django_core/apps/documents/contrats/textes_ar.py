@@ -121,6 +121,8 @@ FORMES_CTX = {
     'part_financeur': '80 000,00 درهم',
     # Ce que le Client doit encore, sans la part de l'organisme financeur.
     'reste_client': '9 850,00 درهم',
+    # Ce que le Client devra à la réception, sans les échéances suivantes.
+    'reste_a_la_reception': '9 850,00 درهم',
 }
 
 
@@ -347,6 +349,31 @@ def _contrat_installation(ctx, options):
 
 # ── Acte 2 — Procès-verbal de livraison ─────────────────────────────────────
 
+#: La part que l'organisme financeur règle (livraison et réception).
+_PART_DU_FINANCEUR = (
+    "يُؤدّى مبلغ {part_financeur} من طرف الجهة المموِّلة عند التسلُّم "
+    "الموقَّع، كما ينصّ على ذلك {piece_vente}.")
+
+
+def _reste_apres_livraison(options):
+    """Jumeau arabe de ``textes._reste_apres_livraison`` (mêmes cas, même
+    ordre)."""
+    if not options.get('_reste_partage'):
+        return ("يصبح باقي الثمن، أي {reste_a_regler}، مستحق الأداء عند "
+                "تسلُّم الأشغال.")
+    phrases = []
+    if options.get('_du_a_la_reception'):
+        phrases.append("يصبح مبلغ {reste_a_la_reception} مستحق الأداء عند "
+                       "تسلُّم الأشغال.")
+    if options.get('_du_plus_tard'):
+        phrases.append("أما باقي الثمن الواجب على الزبون، وقدره "
+                       "{reste_client}، فيُؤدّى في الآجال المبيَّنة في "
+                       "{piece_vente}.")
+    if options.get('_part_financeur'):
+        phrases.append(_PART_DU_FINANCEUR)
+    return ' '.join(phrases)
+
+
 def _pv_livraison(ctx, options, variante):
     arts = [
         ('constat', 'ما يثبته هذا المحضر', [
@@ -369,8 +396,7 @@ def _pv_livraison(ctx, options, variante):
         arts.append(('paiement', 'الأداء', [
             "تؤكد {societe} أنها حصّلت إلى غاية اليوم {total_regle}، أي "
             "{pourcentage_regle} من الثمن. ولا شيء يُؤدّى عند التسليم.",
-            "يصبح باقي الثمن، أي {reste_a_regler}، مستحق الأداء عند تسلُّم "
-            "الأشغال.",
+            _reste_apres_livraison(options),
         ]))
     else:
         arts.append(('paiement', 'أداء هذه المرحلة', [
@@ -402,8 +428,7 @@ def _solde_du_prix(options):
               "الذي لا يزال مستحقًا إلى غاية اليوم، يُؤدّى عند توقيع هذا "
               "المحضر.")
     if options.get('_part_financeur'):
-        du += (" يُؤدّى مبلغ {part_financeur} من طرف الجهة المموِّلة عند "
-               "التسلُّم الموقَّع، كما ينصّ على ذلك {piece_vente}.")
+        du += ' ' + _PART_DU_FINANCEUR
     paragraphes = [du]
     if not (options.get('_prix_regle') or options.get('_rien_a_la_signature')):
         # Une part ne se retient que sur une somme due à la signature.

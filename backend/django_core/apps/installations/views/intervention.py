@@ -1860,7 +1860,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         request=oa.body(
             'ModifierReserveInterventionRequete',
             reserve=oa.i(True), description=oa.s(), assignee=oa.i(null=True)),
-        responses=ReserveSerializer,
+        responses={200: ReserveSerializer, 409: oa.OBJ},
     )
     @action(detail=True, methods=['post'], url_path='modifier-reserve',
             permission_classes=[IsResponsableOrAdmin])
@@ -1871,17 +1871,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if reserve is None:
             return Response({'detail': 'Réserve inconnue.'},
                             status=oa.statut_inconnu(request.data.get('reserve')))
-        fields = []
-        if 'description' in request.data:
-            reserve.description = intervention_liens.description_ecrite(reserve, request)
-            fields.append('description')
-        if 'assignee' in request.data:
-            from authentication.models import CustomUser
-            reserve.assignee = CustomUser.objects.filter(
-                id=oa.id_ou_none(request.data.get('assignee')), company=interv.company).first()
-            fields.append('assignee')
-        if fields:
-            reserve.save(update_fields=fields)
+        reserve = intervention_liens.modifier_la_reserve(reserve, interv, request)
         return Response(ReserveSerializer(
             reserve, context={'request': request}).data)
 

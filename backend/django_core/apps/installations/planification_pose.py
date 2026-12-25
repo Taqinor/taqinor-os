@@ -28,7 +28,7 @@ from core import audit_registry
 from core.dates import aujourd_hui_local
 
 from . import activity, intervention_activity
-from .date_de_pose import _choisir, date_fixee
+from .date_de_pose import _choisir, date_fixee, date_saisie
 
 MOTIF_ASSISTANT = "Planifiée par l'assistant"
 MOTIF_AGENDA = 'Agenda — glisser-déposer'
@@ -166,6 +166,38 @@ def jours_a_ecrire(poses, jours):
     return sorted(((par_id[pk], jour) for pk, jour in jours), key=lambda x: x[1])
 
 
+def jalons_a_ecrire(interventions, jalons):
+    """ACHT1935 — ``[(intervention, date)]`` des jalons qui suivent la pose
+    (raccordement, mise en service…), dans l'ordre demandé. Un jalon donné deux
+    fois, annulé, absent du chantier ou qui est une journée de pose refuse le
+    TOUT ; l'avancement ne refuse rien, comme sur la fiche."""
+    if len({pk for pk, _ in jalons}) < len(jalons):
+        raise PoseRefusee(409, 'jalons', 'jalon_en_double',
+                          "Un même rendez-vous est donné deux fois : rien n'a été déplacé.")
+    par_id = {i.pk: i for i in interventions
+              if not i.annulee and i.type_intervention != i.Type.POSE}
+    if any(pk not in par_id for pk, _ in jalons):
+        raise PoseRefusee(409, 'jalons', 'jalon_introuvable',
+                          "Un des rendez-vous qui suivent la pose n'est plus sur ce chantier : "
+                          "rien n'a été déplacé. Rechargez le planning.")
+    return [(par_id[pk], jour) for pk, jour in jalons]
+
+
+def _deplacer_jalons(inst, user, jalons):
+    """Chaque jalon par le service unique ``replanifier`` (compteur,
+    confirmation remise à zéro, gardes, fil), dans la transaction de l'appelant."""
+    from .models import Intervention
+    from .services import replanifier
+    if not jalons:
+        return
+    lues = Intervention.objects.select_for_update().filter(
+        company_id=inst.company_id, installation_id=inst.pk, pk__in=[pk for pk, _ in jalons])
+    for jalon, jour in jalons_a_ecrire(lues, jalons):
+        avant = copy.copy(jalon)
+        replanifier(jalon, jour, MOTIF_PLANNING, user)
+        intervention_activity.log_changes(avant, jalon, user)
+
+
 def _pose_ouverte(poses):
     """Parmi ``poses`` (:func:`_poses_actives`), la pose ouverte (à préparer /
     prête) la plus tôt datée, ou ``None`` s'il n'y a aucune pose ; 409 si les poses existantes ont toutes
@@ -227,12 +259,31 @@ def effacer_fin_caduque(inst, date_pose, user):
     return True
 
 
+def date_du_chantier_suivie(saisie, avant, apres, jour):
+    """La nouvelle ``date_pose_prevue`` d'un chantier dont une pose vient d'être
+    déplacée, ou ``None`` si elle reste. ``avant`` / ``apres`` : dates de ses
+    poses actives. Elle suit quand elle ÉTAIT le premier jour de pose, ou la
+    date de pose retenue au jour ``jour`` (règle ``date_de_pose`` : une reprise
+    après une journée faite). Une date choisie à part des poses, l'estampille
+    (``saisie`` à ``None``) et le déplacement d'une journée suivante n'y
+    touchent pas ; un déplacement défait la ramène."""
+    def retenue(dates):
+        return min((d for d in dates if d >= jour), default=max(dates))
+    if saisie is None:
+        return None
+    for lire in (min, retenue):
+        if saisie == lire(avant):
+            return lire(apres) if lire(apres) != saisie else None
+    return None
+
+
 def deplacement_a_suivre(intervention, champs):
-    """À lire AVANT l'enregistrement : la nouvelle date si celui-ci déplace une
-    pose active au-delà de la fin saisie de son chantier, sinon ``None``. Une
-    pose créée, ou datée pour la première fois, ne déplace rien. Une journée
-    AJOUTÉE après la fin peut encore glisser : tant qu'une autre pose du
-    chantier reste avant la fin, la fin saisie tient (Kasbah)."""
+    """À lire AVANT l'enregistrement, ``None`` si celui-ci ne déplace pas une
+    pose active de façon à toucher son chantier ; sinon ``{'ancienne',
+    'nouvelle', 'efface_fin', 'suit'}``. Une pose créée, ou datée pour la première
+    fois, ne déplace rien. ``efface_fin`` : la pose passe au-delà de la fin
+    saisie. Une journée AJOUTÉE après la fin peut encore glisser : tant qu'une
+    autre pose du chantier reste avant la fin, la fin saisie tient (Kasbah)."""
     if intervention._state.adding or (champs is not None and 'date_prevue' not in champs):
         return None
     modele = type(intervention)
@@ -242,39 +293,64 @@ def deplacement_a_suivre(intervention, champs):
     poses = modele.objects.filter(
         company_id=intervention.company_id, type_intervention=modele.Type.POSE,
         annulee=False, date_prevue__isnull=False)
-    avant = (poses.filter(pk=intervention.pk, installation__date_pose_fin_prevue__lt=nouvelle)
-             .exclude(date_prevue=nouvelle)
-             .values('date_prevue', 'installation_id',
+    avant = (poses.filter(pk=intervention.pk).exclude(date_prevue=nouvelle)
+             .values('date_prevue', 'installation_id', 'installation__date_pose_prevue',
                      'installation__date_pose_fin_prevue').first())
     if avant is None:
         return None
-    fin = avant['installation__date_pose_fin_prevue']
-    if avant['date_prevue'] > fin and poses.filter(
+    ancienne, debut, fin = (avant['date_prevue'], avant['installation__date_pose_prevue'],
+                            avant['installation__date_pose_fin_prevue'])
+    efface_fin = fin is not None and fin < nouvelle and not (
+        ancienne > fin and poses.filter(
             installation_id=avant['installation_id'],
-            date_prevue__lte=fin).exclude(pk=intervention.pk).exists():
+            date_prevue__lte=fin).exclude(pk=intervention.pk).exists())
+    # La pose quitte la date du chantier, ou passe avant : tranché sous verrou.
+    suit = debut is not None and (ancienne == debut or nouvelle < debut)
+    if not (efface_fin or suit):
         return None
-    return nouvelle
+    return {'ancienne': ancienne, 'nouvelle': nouvelle, 'efface_fin': efface_fin, 'suit': suit}
 
 
-def suivre_deplacement(intervention, nouvelle):
-    """La pose vient d'être déplacée à la date ``nouvelle`` : la fin caduque du
-    chantier est effacée. L'auteur est celui de la requête (aucun hors
+def suivre_deplacement(intervention, deplacement):
+    """La pose vient d'être déplacée (:func:`deplacement_a_suivre`) : la date
+    de pose du chantier suit (:func:`date_du_chantier_suivie`), comme depuis le
+    planning et l'agenda, et sa fin caduque est effacée. Un chantier annulé ou
+    déjà posé garde sa date. L'auteur est celui de la requête (aucun hors
     requête)."""
     from .models import Installation
     user = getattr(audit_registry.current_request(), 'user', None)
     if not getattr(user, 'is_authenticated', False):
         user = None
+    ancienne, nouvelle = deplacement['ancienne'], deplacement['nouvelle']
     with transaction.atomic():
         inst = Installation.objects.select_for_update().filter(
             pk=intervention.installation_id, company_id=intervention.company_id).first()
         if inst is None:
             return
-        if effacer_fin_caduque(inst, nouvelle, user):
-            inst.save(update_fields=['date_pose_fin_prevue'])
-    # L'exemplaire tenu par l'intervention ne réécrira pas l'ancienne fin.
+        avant, champs = copy.copy(inst), []
+        if deplacement['efface_fin'] and effacer_fin_caduque(inst, nouvelle, user):
+            champs.append('date_pose_fin_prevue')
+        if deplacement['suit'] and _gel_de_statut(inst) is None:
+            modele = type(intervention)
+            autres = list(modele.objects.filter(
+                company_id=inst.company_id, installation_id=inst.pk,
+                type_intervention=modele.Type.POSE, annulee=False, date_prevue__isnull=False,
+            ).exclude(pk=intervention.pk).values_list('date_prevue', flat=True))
+            suivie = date_du_chantier_suivie(
+                date_saisie(inst), [ancienne, *autres], [nouvelle, *autres],
+                aujourd_hui_local())
+            if suivie is not None:
+                inst.date_pose_prevue = suivie
+                champs.append('date_pose_prevue')
+        if champs:
+            inst.save(update_fields=champs)
+        if 'date_pose_prevue' in champs:
+            activity.log_changes(avant, inst, user)
+    # L'exemplaire tenu par l'intervention ne réécrira pas les anciennes dates.
     tenu = intervention._state.fields_cache.get('installation')
     if tenu is not None:
-        tenu.date_pose_fin_prevue = inst.date_pose_fin_prevue
+        for champ in champs:
+            setattr(tenu, champ, getattr(inst, champ))
 
 
 def _ecrire_chantier(inst, user, date_pose, date_fin, tech):
@@ -402,11 +478,12 @@ def deplacer_pose_par_l_agenda(inst, user, date_pose, aujourdhui=None):
 
 
 def deplacer_jours(inst, user, jours, *, technicien_id=None, equipe_id=EQUIPE_NON_DITE,
-                   aujourdhui=None):
+                   jalons=(), aujourdhui=None):
     """ACHT1935 — déplace ENSEMBLE les jours d'une pose (``jours`` : couples
-    ``(id d'intervention, date)``) et la date du chantier : une seule
-    transaction, donc un refus (:class:`PoseRefusee`, ou le 409 ``date_prevue``
-    des gardes de ``replanifier``) ne laisse aucun jour déplacé."""
+    ``(id d'intervention, date)``), la date du chantier et les ``jalons`` qui
+    suivent la pose (mêmes couples) : une seule transaction, donc un refus
+    (:class:`PoseRefusee`, ou le 409 ``date_prevue`` des gardes de
+    ``replanifier``) ne laisse rien déplacé."""
     from . import garde_absence
     from .models import Equipe, Installation
     with transaction.atomic():
@@ -434,4 +511,5 @@ def deplacer_jours(inst, user, jours, *, technicien_id=None, equipe_id=EQUIPE_NO
                 garde_absence.tracer(pose, garde_absence.garder_pose(
                     inst.company, pose.type_intervention, pose.equipe_ref, jour))
             intervention_activity.log_changes(avant, pose, user)
+        _deplacer_jalons(inst, user, jalons)
     return inst

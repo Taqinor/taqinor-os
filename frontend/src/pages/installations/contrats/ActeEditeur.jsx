@@ -74,12 +74,12 @@ const LIBELLE_DUREE_FIGEE = {
 // ce que l'enregistrement fait au contrat.
 const AIDE_GARANTIES_DIRECTEUR = {
   emis: 'Le contrat est émis : une durée modifiée ici lui sera portée, et il sera réémis en version suivante.',
-  signe: 'Le contrat est signé : une durée modifiée ici lui sera portée, et il redeviendra un brouillon à faire signer de nouveau (la version signée reste conservée).',
+  signe: 'Le contrat est signé : une durée modifiée ici lui sera portée, et il redeviendra un brouillon à faire signer de nouveau ; ses PDF signés sont retirés du portail du client jusqu’à sa nouvelle signature ; sa version signée et sa preuve restent conservées.',
 }
 // Ce que fait l'enregistrement d'un acte émis ou signé par le Directeur.
 const AIDE_ACTE_DIRECTEUR = {
   emis: 'Cet acte est émis : en enregistrant, vous passez outre — il sera réémis en version suivante avec vos modifications.',
-  signe: 'Cet acte est signé : en enregistrant, vous passez outre — il redevient un brouillon à faire signer de nouveau ; la version signée et sa preuve restent conservées.',
+  signe: 'Cet acte est signé : en enregistrant, vous passez outre — il redevient un brouillon à faire signer de nouveau ; ses PDF signés sont retirés du portail du client jusqu’à sa nouvelle signature ; la version signée et sa preuve restent conservées.',
 }
 
 /** Les champs d'une section. `v` = brouillon courant, `m` = fixe la valeur. */

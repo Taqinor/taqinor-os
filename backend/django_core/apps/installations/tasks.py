@@ -583,16 +583,14 @@ def _seuil_purge_brouillon_jours(company):
     """Seuil d'ancienneté (jours) des brouillons à archiver, par société.
 
     Lu sur ``stock.AchatsParametres`` — le porteur EXISTANT des réglages
-    Procure-to-Pay par société — via ``django.apps.apps.get_model`` : aucune
-    arête d'import vers ``stock`` au chargement (frontière cross-app
-    CLAUDE.md, même patron que ``selectors.py``). Tant que le réglage n'est pas
+    Procure-to-Pay par société — par le sélecteur de ``stock``
+    (``parametres_achats``, frontière cross-app). Tant que le réglage n'est pas
     posé sur ce modèle, on retombe sur ``PURGE_BROUILLON_JOURS_DEFAUT`` — la
     tâche n'a donc jamais besoin de son propre référentiel.
     """
     try:
-        from django.apps import apps as django_apps
-        modele = django_apps.get_model('stock', 'AchatsParametres')
-        params = modele.objects.filter(company=company).first()
+        from apps.stock.selectors_fournisseur import parametres_achats
+        params = parametres_achats(company)
     except Exception:  # pragma: no cover - app stock absente/non migrée
         logger.warning("seuil purge brouillon jours : échec ignoré, comportement dégradé", exc_info=True)
         return PURGE_BROUILLON_JOURS_DEFAUT

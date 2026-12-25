@@ -215,7 +215,7 @@ describe('Éditeur d’un acte', () => {
     },
   )
 
-  it.each([['emis', /réémis en version suivante/], ['signe', /à faire signer de nouveau/]])(
+  it.each([['emis', /réémis en version suivante/], ['signe', /à faire signer de nouveau ; ses PDF signés sont retirés du portail du client jusqu’à sa nouvelle signature ; sa version signée et sa preuve restent conservées/]])(
     'passe-outre du directeur — clôture, contrat %s : la durée se tape quand même et part au serveur',
     async (origine, effet) => {
       const detail = cloture(origine)
@@ -247,6 +247,13 @@ describe('Éditeur d’un acte', () => {
     expect(screen.queryByText(/n’est plus modifiable/)).toBeNull()
     await salir(user)
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled()
+  })
+
+  it('passe-outre du directeur — un acte signé : la note dit que ses PDF signés quittent le portail du client', async () => {
+    documentsApiMock.acte.mockResolvedValue({ data: { ...acte(), statut: 'signe', peut_modifier: false } })
+    monter({ estDirecteur: true })
+    expect(await screen.findByText(/^Cet acte est signé/)).toHaveTextContent(
+      'il redevient un brouillon à faire signer de nouveau ; ses PDF signés sont retirés du portail du client jusqu’à sa nouvelle signature ; la version signée et sa preuve restent conservées.')
   })
 
   it('demande confirmation avant de changer de langue avec des modifications en cours', async () => {

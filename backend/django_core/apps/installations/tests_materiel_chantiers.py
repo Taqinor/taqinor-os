@@ -84,6 +84,24 @@ class MaterielChantiersTests(TestCase):
         self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
         return r.data
 
+    def _cinq_lignes(self, ref, en_route=2, statut=Installation.Statut.SIGNE):
+        """5 lignes au catalogue : les ``en_route`` dernières sont à stock nul,
+        couvertes par un bon ENVOYÉ ; plus une ligne libre, jamais comptée."""
+        produits = [Produit.objects.create(
+            company=self.company, nom=f'{ref} article {i}', sku=f'{ref}-{i}',
+            prix_vente=Decimal('10'), quantite_stock=0 if i >= 5 - en_route else 50)
+            for i in range(5)]
+        inst = self._chantier(
+            ref, [{'produit_id': p.id, 'designation': p.nom, 'quantite': 2.0} for p in produits]
+            + [{'produit_id': None, 'designation': 'Ligne libre', 'quantite': 1.0}], statut=statut)
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-{ref}', fournisseur=self.four,
+            statut=BonCommandeFournisseur.Statut.ENVOYE, chantier_origine=inst)
+        for p in produits[5 - en_route:]:
+            LigneBonCommandeFournisseur.objects.create(
+                bon_commande=bon, produit=p, quantite=2, prix_achat_unitaire=Decimal('5'))
+        return inst
+
     def test_cles_du_contrat_aucun_prix_manque_compte_depuis_le_besoin(self):
         self._chantier('CH-M-1', self._bom(), pose=self.demain)
         data = self._get()
@@ -820,24 +838,7 @@ class CompteUniqueMaterielTests(TestCase):
     _chantier = MaterielChantiersTests._chantier
     _bom = MaterielChantiersTests._bom
     _get = MaterielChantiersTests._get
-
-    def _cinq_lignes(self, ref, en_route=2, statut=Installation.Statut.SIGNE):
-        """5 lignes au catalogue : les ``en_route`` dernières sont à stock nul,
-        couvertes par un bon ENVOYÉ ; plus une ligne libre, jamais comptée."""
-        produits = [Produit.objects.create(
-            company=self.company, nom=f'{ref} article {i}', sku=f'{ref}-{i}',
-            prix_vente=Decimal('10'), quantite_stock=0 if i >= 5 - en_route else 50)
-            for i in range(5)]
-        inst = self._chantier(
-            ref, [{'produit_id': p.id, 'designation': p.nom, 'quantite': 2.0} for p in produits]
-            + [{'produit_id': None, 'designation': 'Ligne libre', 'quantite': 1.0}], statut=statut)
-        bon = BonCommandeFournisseur.objects.create(
-            company=self.company, reference=f'BCF-{ref}', fournisseur=self.four,
-            statut=BonCommandeFournisseur.Statut.ENVOYE, chantier_origine=inst)
-        for p in produits[5 - en_route:]:
-            LigneBonCommandeFournisseur.objects.create(
-                bon_commande=bon, produit=p, quantite=2, prix_achat_unitaire=Decimal('5'))
-        return inst
+    _cinq_lignes = MaterielChantiersTests._cinq_lignes
 
     def test_mat1_trois_recues_deux_en_route_meme_compte_partout(self):
         """ROUGE sans la correction : la carte servait ``lignes_ok`` = 5
@@ -1464,6 +1465,30 @@ class SansBaseTests(SimpleTestCase):
                 inst, [{'designation': 'Câble 6'}], {1: cable, 2: pose})
         self.assertEqual(lues, ['Câble', 'Rails', 'Câble 6'])
         self.assertEqual(regle.call_count, 5)  # LA règle du stock, pas une copie
+
+    def test_seul_ce_qui_sort_du_stock_est_annonce(self):
+        """Ni une prestation, ni une ligne hors catalogue, ni ce que la vente a
+        déjà sorti ; borné au stock en main."""
+        from types import SimpleNamespace as N
+        from apps.installations import field_capture
+
+        def ligne(pk, stock, qte, applique=False):
+            return N(id=pk, produit_id=pk, produit=N(quantite_stock=Decimal(stock)) if pk else None,
+                     quantite_utilisee=Decimal(qte), stock_applique=applique)
+        lignes = [ligne(1, 50, 12), ligne(2, 4, 5), ligne(3, 9, 1), ligne(4, 9, 3), ligne(None, 0, 2),
+                  ligne(5, 9, 0), ligne(6, 0, 2), ligne(7, 9, 2, applique=True)]
+        cons = N(valide=False, intervention=N(installation=N(company_id=1, bom=[])),
+                 lignes=N(select_related=lambda *_a: N(all=lambda: lignes)))
+        deja = {'cumul': {4: Decimal(0)}, 'sorti': {4: Decimal(3)}}
+        with mock.patch.object(field_capture, '_deja_sorti_vente', return_value=deja), mock.patch(
+                'apps.installations.carte_chantier.prestations_parmi', return_value={3}) as regle:
+            self.assertEqual(field_capture.sorties_prevues(cons), [
+                {'ligne': 1, 'quantite': Decimal(12)}, {'ligne': 2, 'quantite': Decimal(4)}])
+            self.assertEqual(field_capture.produits_sortis(
+                cons.intervention.installation, {1: Decimal(12), 3: Decimal(1), 4: Decimal(0)}), {1})
+            regle.assert_called_with(cons.intervention.installation, {1, 3})
+            cons.valide = True
+            self.assertEqual(field_capture.sorties_prevues(cons), [])
 
     def test_t10_2_une_seule_tournure(self):
         def phrase(valeur, ok=False):

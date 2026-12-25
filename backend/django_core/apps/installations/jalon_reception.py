@@ -19,13 +19,13 @@ _STATUT_JALON_SUIVI = {
 }
 #: ACHT1514 (D-CHL5-23) — clés d'échéance de la vente (``prochaines_echeances``,
 #: ``cle`` sans son suffixe ``#n``) que l'étape rend EXIGIBLES : la tranche
-#: matériel à « Matériel commandé », la tranche pose à « Installé ».
-#: ACHT1533 (Reda 24/12/2026) — à « Installé », c'est la tranche « mise en
-#: service » quand l'échéancier en a une ; sinon rien (le solde reste dû à la
+#: matériel à « Matériel commandé ».
+#: ACHT1533 (Reda 24/12/2026) — à « Installé », la SEULE tranche « mise en
+#: service », quand l'échéancier en a une ; sinon rien (le solde reste dû à la
 #: réception).
 CLES_TRANCHE_PAR_PHASE = {
     'appro': ('materiel', 'livraison_materiel'),
-    'pose': ('mise_en_service', 'pose', 'installation'),
+    'pose': ('mise_en_service',),
 }
 #: ACHT1533 — champ de ``JalonProjet`` qui porte la CLÉ de l'échéance rendue
 #: exigible (texte court, vide autorisé). Sa migration est portée par le lot

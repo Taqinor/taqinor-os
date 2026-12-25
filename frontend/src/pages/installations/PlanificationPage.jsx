@@ -1212,7 +1212,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
   const fin = jours[jours.length - 1]
   const jalons = !date ? [] : suite?.lignes ? jalonsLus(suite.lignes, fin) : jalonsAvant(cible.jalon ? [cible.jalon] : [], fin)
   // « Remettre » rend aussi leur date à ceux qui avaient suivi la pose ; sinon, même écart qu'avant.
-  const rendus = cible.jalons_avant && date === cible.date ? cible.jalons_avant.filter((x) => x.date > fin && x.date >= todayISO()) : []
+  const rendus = cible.jalons_avant && date === cible.date ? cible.jalons_avant.filter((x) => x.date > fin && x.date >= todayISO() && (suite?.lignes ?? [x]).some((l) => l.id === x.id && !l.annulee)) : []
   const ancienneFin = ouvertes.length > 0 ? ouvertes.map((x) => x.date_prevue).sort().at(-1) : cible.ancienne_date
   const suivent = jalons.length > 0 && jalons.every((x) => x.id != null && NON_COMMENCEES.includes(x.statut))
     ? jalons.map((x) => ({ ...x, vers: jalonDeplace(x.date, ancienneFin, fin) })) : []
@@ -1245,17 +1245,18 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
     const aNommer = (x) => Number(tech) > 0 && Number(tech) !== (x?.technicien ?? null)
     let datee = false
     let jalonEnCours = null
+    const jalonsVers = [...aSuivre.filter((x) => !rendus.some((r) => r.id === x.id)), ...rendus.map((r) => ({ ...r, vers: r.date }))]
     try {
-      // Plusieurs jours : UN appel, tous bougent ou aucun, avec leur équipe (`deplacer-pose`).
+      // Plusieurs jours : UN appel, tous bougent ou aucun, avec leur équipe et ce qui suit la pose (`deplacer-pose`).
       const { data } = await (plusieurs
-        ? installationsApi.deplacerPose(cible.installation_id, { jours: ouvertes.map((x, i) => ({ intervention: x.id, date: jours[i] })), ...(ouvertes.some(aNommer) ? { technicien: Number(tech) } : {}), ...(equipeVisee !== undefined ? { equipe: equipeVisee } : {}) })
+        ? installationsApi.deplacerPose(cible.installation_id, { jours: ouvertes.map((x, i) => ({ intervention: x.id, date: jours[i] })), ...(ouvertes.some(aNommer) ? { technicien: Number(tech) } : {}), ...(equipeVisee !== undefined ? { equipe: equipeVisee } : {}), ...(jalonsVers.length ? { jalons: jalonsVers.map((x) => ({ intervention: x.id, date: x.vers })) } : {}) })
         : installationsApi.planifierPose(cible.installation_id, { date_pose_prevue: date, ...(aNommer(lue) ? { technicien: Number(tech) } : {}) })) ?? {}
       datee = true
       const pose = data?.planning?.intervention_pose?.id ?? cible.intervention_id
       if (!plusieurs && pose != null && equipeVisee !== undefined && equipeVisee !== (lue?.equipe_ref ?? null)) {
         await installationsApi.updateIntervention(pose, { equipe_ref: equipeVisee }, { suppressErrorToast: true })
       }
-      for (const x of [...aSuivre, ...rendus.map((r) => ({ ...r, vers: r.date }))]) {
+      for (const x of plusieurs ? [] : jalonsVers) {
         jalonEnCours = x
         await installationsApi.updateIntervention(x.id, { date_prevue: x.vers }, { suppressErrorToast: true })
       }

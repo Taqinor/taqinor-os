@@ -206,6 +206,23 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     expect(api.updateIntervention).not.toHaveBeenCalled()
   })
 
+  it('ACHT1935 · le raccordement qui suit une pose de deux jours part dans le même appel', async () => {
+    const chantier = deuxJours()
+    const { data } = await api.getInterventions()
+    api.getInterventions.mockResolvedValue({ data: [...data, { id: 390, type_intervention: 'raccordement', type_intervention_display: 'Raccordement', statut: 'a_preparer', date_prevue: '2026-12-26' }] })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    fireEvent.change(await screen.findByLabelText('Premier jour de la pose'), { target: { value: '2026-12-26' } })
+    await userEvent.click(await screen.findByLabelText(/^Déplacer aussi son raccordement/))
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    await waitFor(() => expect(api.deplacerPose).toHaveBeenCalledTimes(1))
+    expect(api.deplacerPose.mock.calls[0]).toEqual([chantier, {
+      jours: [{ intervention: 303, date: '2026-12-26' }, { intervention: 304, date: '2026-12-28' }],
+      jalons: [{ intervention: 390, date: expect.stringMatching(/^2026-12-(29|30|31)$/) }] }])
+    await waitFor(() => expect(document.querySelector('.pl-placee')).not.toBeNull())
+    expect(api.updateIntervention).not.toHaveBeenCalled()
+  })
+
   it('un jour refusé : rien n’a bougé, la raison est dite et aucun bandeau n’annonce la pose déplacée', async () => {
     deuxJours()
     api.deplacerPose.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Karim est en congé ce jour-là.' } } })
@@ -336,6 +353,23 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     expect(api.updateIntervention).not.toHaveBeenCalled()
     expect(document.querySelector('.pl-placee')).toBeNull()
     expect(dit).not.toHaveBeenCalled()
+  })
+
+  const EN_DOUBLE = 'Un même jour de pose est donné deux fois : rien n’a été déplacé.'
+  const MANQUANTS = 'Cette pose a d’autres jours, absents de la demande (28/12/2026) : rien n’a été déplacé. Rechargez le planning.'
+  it.each([
+    ['jour_en_double', 409, { detail: EN_DOUBLE, field: 'jours', code: 'jour_en_double' }, EN_DOUBLE],
+    ['jours_manquants', 409, { detail: MANQUANTS, field: 'jours', code: 'jours_manquants' }, MANQUANTS],
+    ['corps par champ', 400, { jours: ['Donnez au moins un jour.'] }, 'Jours : Donnez au moins un jour.'],
+  ])('refus du déplacement (%s) : le motif du serveur est dit tel quel, précédé du champ quand il est nommé', async (_, status, data, motif) => {
+    deuxJours()
+    api.deplacerPose.mockRejectedValueOnce({ response: { status, data } })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    fireEvent.change(await screen.findByLabelText('Premier jour de la pose'), { target: { value: '2026-12-26' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    expect((await screen.findByRole('alert')).textContent).toBe(`${motif} Ouvrir la fiche du chantier`)
+    expect(document.querySelector('.pl-placee')).toBeNull()
   })
 
   it('tour 4 (M5) · jours de la pose illisibles : rien n’est écrit, jamais une moitié', async () => {

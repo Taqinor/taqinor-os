@@ -18,7 +18,9 @@ from rest_framework_simplejwt.tokens import AccessToken
 from core.dates import aujourd_hui_local
 from apps.installations.date_de_pose import fin_de_pose, marquer_estampille
 from apps.installations.models import Installation, InstallationActivity, Intervention
-from apps.installations.planification_pose import _ecrire_chantier, planifier_pose
+from apps.installations.planification_pose import (
+    _ecrire_chantier, date_du_chantier_suivie, planifier_pose,
+)
 from apps.installations.retard_chantier import retard_du_chantier
 from apps.installations.selectors_lot import chantiers_en_retard_qs
 from apps.installations.services import appliquer_replanification_masse, replanifier
@@ -49,6 +51,30 @@ class RegleRetardTests(SimpleTestCase):
         inst = _chantier(debut=J - datetime.timedelta(days=3))
         self.assertEqual(retard_du_chantier(inst, J),
                          {'en_retard': True, 'jours': 3})
+
+    def test_la_date_du_chantier_suit_son_premier_jour_de_pose(self):
+        """Décision pure : (saisie, avant, après) → nouvelle date ou rien."""
+        def j(n):
+            return None if n is None else J + datetime.timedelta(days=n)
+        cas = [
+            (3, [3], [6], 6),             # la seule pose reportée
+            (3, [3, 4], [6, 4], 4),       # premier jour repoussé après le suivant
+            (4, [6, 4], [3, 4], 3),       # … puis défait
+            (3, [3, 4], [3, 7], None),    # journée suivante
+            (2, [3], [6], None),          # date choisie à part des poses
+            (None, [3], [6], None),       # estampille, ou aucune date
+            (3, [3, 3], [6, 3], None),    # une autre équipe pose toujours ce jour-là
+            (3, [-4, 3], [-4, 5], 5),     # reprise après une journée faite
+            (-4, [-4, 3], [2, 3], 2),     # premier jour manqué, reporté
+            (-4, [-4, -3, 3], [-4, -3, 4], None),  # Kasbah
+            # Le planning écrit la date AVANT les poses : rien de plus à suivre.
+            (4, [3, 4], [4, 4], None), (4, [4, 4], [4, 5], None),
+            (2, [3, 4], [2, 4], None), (2, [2, 4], [2, 3], None),
+        ]
+        for saisie, avant, apres, attendu in cas:
+            with self.subTest(saisie=saisie, avant=avant, apres=apres):
+                self.assertEqual(date_du_chantier_suivie(
+                    j(saisie), [j(n) for n in avant], [j(n) for n in apres], J), j(attendu))
 
     def test_la_fin_prevue_prime_sur_le_debut(self):
         """Mutant « lire date_pose_prevue avant date_pose_fin_prevue » ⇒ échec :
@@ -248,6 +274,52 @@ class RetardServiTests(TestCase):
                 self.assertNotIn(inst.pk, self._retards_requete())
                 self.assertEqual(InstallationActivity.objects.filter(
                     installation=inst, body__startswith='Fin de pose prévue le').count(), 1)
+
+    def test_la_date_du_chantier_suit_la_pose_reportee_par_tout_chemin(self):
+        """Le planning et l'agenda faisaient suivre ``date_pose_prevue`` ; un
+        report écrit sur l'intervention (fiche, rendez-vous, masse, service) la
+        laissait à l'ancien jour. ROUGE AVANT pour ces quatre chemins."""
+        jour = aujourd_hui_local()
+        cible = jour + datetime.timedelta(days=6)
+        for deplacer in (self._par_service, self._par_rendez_vous, self._par_masse,
+                         self._par_fiche, self._par_agenda, self._par_planifier_la_pose):
+            with self.subTest(chemin=deplacer.__name__):
+                inst = self._cree(3)
+                self._pose(inst, 3)
+                deplacer(Intervention.objects.get(installation=inst), cible)
+                inst.refresh_from_db()
+                self.assertEqual(inst.date_pose_prevue, cible)
+                self.assertEqual(InstallationActivity.objects.filter(
+                    installation=inst, field='date_pose_prevue').count(), 1)
+
+    def test_la_date_du_chantier_ne_suit_pas_ce_qui_n_est_pas_son_premier_jour(self):
+        """Une journée suivante, une date choisie à part, l'estampille et un
+        chantier déjà posé gardent leur date."""
+        jour = aujourd_hui_local()
+
+        def date_apres(inst, de, vers):
+            iv = Intervention.objects.get(
+                installation=inst, date_prevue=jour + datetime.timedelta(days=de))
+            self._par_fiche(iv, jour + datetime.timedelta(days=vers))
+            inst.refresh_from_db()
+            return (inst.date_pose_prevue - jour).days
+        deux = self._cree(3)
+        self._pose(deux, 3, 4)
+        self.assertEqual(date_apres(deux, 4, 7), 3)      # journée suivante
+        self.assertEqual(date_apres(deux, 3, 9), 7)      # premier jour : le suivant
+        self.assertEqual(date_apres(deux, 9, 3), 3)      # défait : il revient
+        a_part = self._cree(2)
+        self._pose(a_part, 3)
+        self.assertEqual(date_apres(a_part, 3, 6), 2)
+        estampille = self._cree(3)
+        marquer_estampille(estampille)
+        estampille.save(update_fields=['custom_data'])
+        self._pose(estampille, 3)
+        self.assertEqual(date_apres(estampille, 3, 6), 3)
+        pose = self._cree(3)
+        self._pose(pose, 3)
+        Installation.objects.filter(pk=pose.pk).update(statut=Installation.Statut.INSTALLE)
+        self.assertEqual(date_apres(pose, 3, 6), 3)
 
     def test_journee_ajoutee_ou_datee_apres_la_fin_garde_le_retard(self):
         """Kasbah — une journée AJOUTÉE à J+3 après une fin saisie à J−2, puis

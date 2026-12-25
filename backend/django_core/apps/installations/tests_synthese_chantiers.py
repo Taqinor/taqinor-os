@@ -1895,23 +1895,24 @@ class ContratLot3SyntheseTests(TestCase):
 
     def test_acht1904_visite_technique_recente_vaut_nouvelle(self):
         """ACHT1904 (D-CHL5-5) — une visite technique réalisée il y a deux
-        jours remet le compteur à zéro ; une visite seulement prévue, ou celle
-        d'il y a dix jours, non. Ce test fige la règle : il tomberait si
+        jours remet le compteur à zéro ; une visite seulement prévue, annulée, ou
+        celle d'il y a dix jours, non. Ce test fige la règle : il tomberait si
         ``dernieres_nouvelles`` cessait de lire ``visites.VisiteTerrain``."""
         from django.utils import timezone
         from apps.visites.models import VisiteTerrain
 
-        def visite(jours):
+        def visite(jours, statut=VisiteTerrain.Statut.TERMINEE):
             lead = self._lead()
             VisiteTerrain.objects.create(
-                company=self.company, lead=lead, date_prevue=self.jour,
+                company=self.company, lead=lead, date_prevue=self.jour, statut=statut,
                 date_realisee=(timezone.now() - timedelta(days=jours)
                                if jours is not None else None))
             return self._vieux_chantier(12, lead=lead)
-        recente, prevue, ancienne = visite(2), visite(None), visite(10)
+        recente, prevue, ancienne = visite(2), visite(None, 'brouillon'), visite(10)
+        annulee = visite(2, VisiteTerrain.Statut.ANNULEE)
         sans = self._sans_nouvelle()
         self.assertNotIn(recente.pk, sans)
-        self.assertEqual((sans[prevue.pk]['jours'], sans[ancienne.pk]['jours']), (12, 10))
+        self.assertEqual([sans[c.pk]['jours'] for c in (prevue, ancienne, annulee)], [12, 10, 12])
 
     def test_acht1904_message_appel_joint_et_passage_d_etape_valent_nouvelle(self):
         """ACHT1904 — un WhatsApp noté au CRM, un appel où le client a été

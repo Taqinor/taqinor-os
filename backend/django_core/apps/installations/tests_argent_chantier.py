@@ -836,6 +836,32 @@ class ReceptionChantierTests(TestCase):
         r = self._modifier(self.directeur, reserve, corps, **entete)
         self.assertEqual((r.status_code, r.data.get('description')), (200, 'Rayure légère'))
 
+    def test_rc7_3_pv_signe_meme_regle_depuis_l_intervention(self):
+        from core import passe_outre
+        from .models import Intervention, Reserve
+        bureau = User.objects.create_user(
+            username='bureau-rc73-iv', password='x', company=self.company, role_legacy=User.ROLE_RESPONSABLE)
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose', created_by=bureau)
+        reserve = Reserve.objects.create(company=self.company, intervention=iv, description='Rayure')
+        entete = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+        def envoi(user, texte, **entetes):
+            return _auth(user).post(f'/api/django/installations/interventions/{iv.id}/modifier-reserve/',
+                                    {'reserve': reserve.id, 'description': texte}, format='json', **entetes)
+        self.assertEqual(envoi(bureau, 'Rayure légère').status_code, 200)
+        self._signer_le_pv()
+        for user, entetes in ((bureau, {}), (bureau, entete), (self.directeur, {})):
+            r = envoi(user, 'Autre', **entetes)
+            self.assertEqual(r.status_code, 409, getattr(r, 'data', None))
+            self.assertIn('Le PV de réception est signé', str(r.data['verrouillee']))
+            self.assertEqual(passe_outre.CLE in r.data, user == self.directeur)
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.description, 'Rayure légère')
+        self.assertEqual(envoi(self.directeur, 'Autre', **entete).status_code, 200)
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.description, 'Autre')
+
     def test_rc7_3_bloquante_apres_definitive_409(self):
         import datetime
         type(self.inst).objects.filter(pk=self.inst.pk).update(

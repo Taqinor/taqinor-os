@@ -493,8 +493,8 @@ def _active_reservations():
 # trois sources qui vivent dans D'AUTRES apps, sans JAMAIS importer leurs
 # modèles (règle de modularité CLAUDE.md, contrat import-linter) :
 #   * devis du programme (``ProjetDevis`` → ``ventes.Devis``) — montant contracté
-#     CLIENT (HT/TTC), lu via ``apps.get_model('ventes', 'Devis')`` (lecture
-#     ORM, aucune arête d'import au chargement) ;
+#     CLIENT (HT/TTC), lu via ``apps.ventes.selectors_listes``
+#     (import LOCAL à la fonction) ;
 #   * coûts fournisseur rattachés (``BudgetEngagement`` → BCF / facture
 #     fournisseur) — engagé = montant commandé du BCF, dépensé = montant facturé,
 #     lus via ``apps.stock.selectors`` (import LOCAL à la fonction) ;
@@ -514,18 +514,17 @@ def _dec(value):
 
 
 def _devis_totaux_programme(projet):
-    """(Σ total HT, Σ total TTC) des devis rattachés au programme. Lu via
-    ``apps.get_model`` — aucune arête d'import vers ``ventes`` au chargement. Un
+    """(Σ total HT, Σ total TTC) des devis rattachés au programme. Lu par le
+    sélecteur de ``ventes`` (import LOCAL), borné à la société du programme. Un
     devis introuvable / illisible dégrade à 0."""
     from decimal import Decimal
-    from django.apps import apps as django_apps
+    from apps.ventes.selectors_listes import devis_de_la_societe
     devis_ids = list(projet.devis.values_list('devis_id', flat=True))
     if not devis_ids:
         return Decimal('0'), Decimal('0')
-    devis_model = django_apps.get_model('ventes', 'Devis')
     total_ht = Decimal('0')
     total_ttc = Decimal('0')
-    for devis in devis_model.objects.filter(id__in=devis_ids):
+    for devis in devis_de_la_societe(projet.company_id, devis_ids):
         try:
             total_ht += _dec(devis.total_ht)
             total_ttc += _dec(devis.total_ttc)
@@ -564,12 +563,10 @@ def _engagements_fournisseur(budget, company):
 
 def _facture_fournisseur_ht(company, facture_id):
     """Montant HT d'une facture fournisseur scopée société (0 si introuvable).
-    Lu via ``apps.get_model`` — aucune arête d'import vers ``stock`` au
-    chargement."""
+    Lu par le sélecteur d'``achats`` (import LOCAL)."""
     from decimal import Decimal
-    from django.apps import apps as django_apps
-    model = django_apps.get_model('achats', 'FactureFournisseur')
-    fac = model.objects.filter(id=facture_id, company=company).first()
+    from apps.achats.selectors import facture_fournisseur_de
+    fac = facture_fournisseur_de(company, facture_id)
     if fac is None:
         return Decimal('0')
     return _dec(fac.montant_ht)
@@ -611,7 +608,7 @@ def budget_projet_synthese(budget):
 
     Le ``depassement`` est vrai quand le dépensé total dépasse le budget total
     majoré du seuil (``budget × (1 + seuil/100)``). Lecture seule, import-linter
-    safe (lectures cross-app via sélecteurs / ``apps.get_model``)."""
+    safe (lectures cross-app via les sélecteurs des apps cibles)."""
     from decimal import Decimal
     company = budget.company
     projet = budget.projet
@@ -674,29 +671,25 @@ def budget_projet_synthese(budget):
 # main-d'œuvre des chantiers) → marge brute + marge %. Il RÉUTILISE l'agrégation
 # des coûts réels de FG294 (``_engagements_fournisseur`` + ``_main_oeuvre_reelle``)
 # et lit les apps ``ventes``/``stock`` SANS importer leurs modèles
-# (``apps.get_model`` + ``apps.stock.selectors`` — import-linter safe). Toute
+# (sélecteurs des apps cibles, imports LOCAUX — import-linter safe). Toute
 # donnée manquante DÉGRADE proprement à 0 ; AUCUN statut n'est touché.
 
 def _factures_revenu_programme(projet, company):
     """(Σ revenu HT, Σ revenu TTC) des factures CLIENT émises sur les devis du
-    programme. Lu via ``apps.get_model('facturation', 'Facture')`` — aucune
-    arête d'import vers ``facturation`` au chargement (ODX17 — Facture a
+    programme. Lu par le sélecteur de ``facturation`` (import
+    LOCAL ; ODX17 — Facture a
     déménagé de ``ventes`` vers ``facturation``, même table physique). Les
     factures ANNULÉES sont exclues (elles ne sont pas un revenu). Une facture
     introuvable / illisible dégrade à 0. Le revenu est scopé société (jamais
     la facture d'une autre société)."""
     from decimal import Decimal
-    from django.apps import apps as django_apps
+    from apps.facturation.selectors import factures_non_annulees_des_devis
     devis_ids = list(projet.devis.values_list('devis_id', flat=True))
     if not devis_ids:
         return Decimal('0'), Decimal('0')
-    facture_model = django_apps.get_model('facturation', 'Facture')
     revenu_ht = Decimal('0')
     revenu_ttc = Decimal('0')
-    factures = (facture_model.objects
-                .filter(devis_id__in=devis_ids, company=company)
-                .exclude(statut='annulee'))
-    for facture in factures:
+    for facture in factures_non_annulees_des_devis(company, devis_ids):
         try:
             revenu_ht += _dec(facture.total_ht)
             revenu_ttc += _dec(facture.total_ttc)
@@ -722,7 +715,7 @@ def projet_pnl(projet):
       ``devise`` ; ``revenu`` (ht/ttc) ; ``couts`` (par catégorie + total) ;
       ``marge_brute`` (revenu HT − coûts) ; ``marge_pct`` (marge / revenu HT,
       0 si revenu nul) ; ``main_oeuvre_jours_reels``. Lecture seule, import-linter
-      safe (lectures cross-app via ``apps.get_model`` / ``apps.stock.selectors``).
+      safe (lectures cross-app via les sélecteurs des apps cibles).
     """
     from decimal import Decimal
     company = projet.company
@@ -1709,12 +1702,11 @@ def rfq_comparatif(rfq):
 
 def bcf_montant_achat(company, bcf_id):
     """FG312 — total d'achat HT d'un bon de commande fournisseur scopé société
-    (0 si introuvable). Lu via ``apps.get_model`` — aucune arête d'import vers
-    ``stock`` au chargement. Montant INTERNE."""
+    (0 si introuvable). Lu par le sélecteur de ``stock`` (import LOCAL).
+    Montant INTERNE."""
     from decimal import Decimal
-    from django.apps import apps as django_apps
-    model = django_apps.get_model('achats', 'BonCommandeFournisseur')
-    bcf = model.objects.filter(id=bcf_id, company=company).first()
+    from apps.stock.selectors import get_bon_commande_fournisseur
+    bcf = get_bon_commande_fournisseur(company, bcf_id)
     if bcf is None:
         return Decimal('0')
     return _dec(bcf.total_achat)

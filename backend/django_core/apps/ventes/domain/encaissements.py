@@ -1689,6 +1689,7 @@ def annuler_saisie_paiement(*, paiement, motif, user=None):
     from django.utils import timezone
 
     from apps.ventes.models import Paiement
+    from core.events import reste_du_facture_augmente
 
     motif = (motif or '').strip()
     if not motif:
@@ -1729,5 +1730,8 @@ def annuler_saisie_paiement(*, paiement, motif, user=None):
                 Paiement.Statut.ENCAISSE, Paiement.Statut.ANNULE_SAISIE)
             recalculer_statut_paiement(facture, user=user,
                                        source='annulation_saisie_paiement')
+            reste_du_facture_augmente.send(
+                sender=Paiement, facture=facture, company=facture.company,
+                source='annulation_saisie_paiement')
     paiement.refresh_from_db()
     return paiement
