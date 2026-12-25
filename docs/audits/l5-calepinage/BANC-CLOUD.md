@@ -2667,3 +2667,14 @@ Non vérifié : la page de proposition dans un navigateur (sonde au niveau des f
 - 6. Effet de bord mineur à 600 px pile (bandeau 81 → 97 px ; boutons sains).
 - Hérités de l'assemblage, hors lane, à régler : `ToitureDesign.golden` 2 rouges (`data-alerte-nom` absent de la référence) ; `Rail.usage` 6/69.
 - Non vérifié : vrai téléphone, arbre fusionné avec `cloud-banc86` au navigateur, 12 des 15 fichiers `ToitureDesign*`.
+
+## `lot69/cloud-restes-91-corrige` @ `e1a8f58a9a` (= `restes-91` `7f20966203` + 5 commits du banc) — lane du banc ; **contre-vérification Opus lancée, non reprenable avant son verdict (des goldens ont été régénérés)**
+
+- `32195dbefc` + `5e7a13d945` — un devis **sans lead** rouvert redonne « Ville » et « Phases du compteur » (`CarteLeadClient.jsx:171`, `useVilleSansLead.js:61`, `ChampVilleSansLead.jsx:10`), et l'écran dit la ville retenue (« … (fiche du client) » / « … (au dernier enregistrement : X) »). `DevisGeneratorEditEnvoye.test.jsx` rouge 5/9 → 9/9.
+- `fa02a9b3e5` — la liste des leads en tableau grise « Devis auto » comme les cartes (`ListView.jsx:526`) ; rouge 1/9 → 9/9.
+- `0c941f6c28` — **goldens SPL40/41 régénérés** ((a), (d), « brouillon local » dits déjà rouges au départ) ; `PaybackMoteur` : l'attente du test a changé. **À contre-vérifier ligne par ligne.**
+- `e1a8f58a9a` — la clé `lieu` cassait le contrat ADEV152 : servie seulement sur demande.
+- Comptes de la lane : vitest 519 verts + 24 rouges, les 6 fichiers rouges « rejoués verts » (stabilité à vérifier) ; leads 116/116 ; `node --test` 489/489 ; eslint, flake8, gardes OK. **Commits signés « Claude Sonnet 5.6 »** malgré la consigne.
+- Conflit avec `integration-86` : un seul, `useCompositionEcran.js` ; résolution proposée par la lane (5 lignes : `body.lead` ; sinon `body.phase = phaseSansLead` ; `body.devis = Number(editId)`) — à jouer.
+- **À TRANCHER, relevé par la lane** : sur un devis envoyé sans ville saisie, l'aperçu à l'écran se complète avec la ville du client alors que le document ne la suit pas (deux chiffres pour une valeur).
+- Non vérifié : navigateur, chiffres de bout en bout, tests après fusion.
