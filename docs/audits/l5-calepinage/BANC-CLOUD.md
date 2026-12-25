@@ -3747,3 +3747,56 @@ Ce que la lane avoue, donné à casser :
 3. Non vérifié : navigateur réel, `allerRetourDocument`, suites hors des 26 fichiers, eslint d'apps/web.
 4. Écart : deux connexions sortantes refusées par le proxy (`workers.cloudflare.com`, `telemetry.astro.build`) pendant une
    attente, origine non établie.
+
+## Vérificateur Opus : l'écart de 54 cm serveur / éditeur sur toit plat à châssis
+
+**Verdict : VRAI DÉFAUT DU PRODUIT, présent dans `main` f0d34ca399, mais PAS sur les 3 documents signalés** (là l'écart
+venait de la sonde du vérificateur précédent). Une lane corrige sur `lot69/cloud-pose-libre-azimut`.
+
+**Ce que voit un poseur** : sur certains toits plats, il rouvre un dossier en placement libre, l'enregistre sans rien
+toucher, et la pose plein sud devient est-ouest. Chaque module tourne d'un quart sur son centre ; la planche et le DXF
+montrent des modules qui se chevauchent et sortent du toit.
+
+**Exemple chiffré** : toit 9 × 7 m, besoin 20, puce Portrait, inclinaison recommandée, placement libre. Document créé et
+sérialisé par l'atelier, puis donné au serveur.
+
+| | Azimut | Modules | Paires qui se chevauchent |
+|---|---|---|---|
+| Enregistré la 1re fois | 180 | 12 (8,64 kWc) | 0 |
+| Rouvert sans geste, resérialisé | 90 | 12 (8,64 kWc) | 10 |
+
+Les coins bougent de 538,54 mm, des modules débordent du contour de 0,38 m. Le serveur dessine fidèlement ce document faux.
+L'atelier affiche pourtant « 12 panneaux reposés à l'identique ».
+
+**Cause (trace des appels au solveur)**
+
+- Le premier pavage tient « south ». Un redessin d'ombrage suit : `roof-tool-pro11.ts:1543` →
+  `poseRejouee.ts::redessinerEnTenant` l. 241, où `|| ctx.freeMode` repave sans tenir la pose.
+- `optimizer.ts::buildFlatLocks` n'a alors que le sens et l'inclinaison : `freeMode.ts::PoseLibreFigee` ne porte ni famille
+  ni azimut. Le solveur choisit est-ouest (20 modules contre 12) ; les centres ne sont pas revérifiés.
+- Depuis quand : la l. 241 date de `1dc1b69e17` (23/12/2026), mais le redessin repavait déjà sans protection avant ;
+  `0243dd5502` (06/12) a figé le sens et l'inclinaison en oubliant la famille.
+
+**Étendue**
+
+- Atelier réel (jsdom), réouverture seule : 1 toit sur 5 bascule. Une section Horizon appliquée en séance bascule aussi.
+- Atelier réel, obstacle de 2 m au centre : l'azimut change sur 4 toits sur 5 (2 en est-ouest, 2 de 180 à 168,5) ; la note
+  dit les modules déplacés ou retirés, pas le changement d'azimut.
+- Solveur seul, inclinaison recommandée : 6 cas sur 126 au redessin, 20 sur 126 avec l'obstacle. Grille 5 à 30° : 190 sur
+  504, majorant. Aucun cas quand le besoin est petit ; ça bascule quand il approche ou dépasse la capacité du toit.
+
+**Les 3 documents d'origine** (R20x8, 720 Wc, 30°, portrait) : l'écart de 538,54 mm est reproduit, mais c'est la SONDE qui
+est fausse (`zzlib.ts::relire` ne tient ni la famille ni le besoin) ; le serveur est juste (0,0 mm contre un oracle écrit à
+la main). Dans l'atelier réel ces 3 documents restent sud à la réouverture.
+
+**`c8c65980cb` (`cloud-pose-en-l-cotes`) ne corrige pas ce défaut.** Il en corrige un autre, vu au passage : sur `main`, un
+seul module tourné fait omettre `panelOrientation` (`orientationDocument.ts::orientationEmise`) et la planche perd les
+contours de tout le pan (0 sur 12, contre 12 sur 12 sur `c8c65980cb`).
+
+**Remède décrit** (donné à la lane) : famille et azimut dans `PoseLibreFigee` ; verrou d'orientation déduit de la pose
+figée ; une puce Famille ou Azimut cliquée reprend la main ; `allerRetourDocument.test.ts` l. 325 ne compare que les
+centres (angle mort) : comparer toute la géométrie.
+
+**Non vérifié** : vrai navigateur, brouillon automatique, effet sur la production et le devis ; site public mesuré à la
+réouverture seulement (même bascule sur 9 × 7) ; le remède n'a pas été essayé. Sorties :
+`/tmp/claude-0/s/435173082571/scratchpad/juges/cv40-out/` (banc seulement).
