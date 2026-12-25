@@ -38,6 +38,8 @@ import GpsTrackingToggle, { MesPositionsDuJour, viderTamponsGpsEnAttente } from 
 const watchPosition = vi.fn()
 const clearWatch = vi.fn()
 let enLigne = true
+let compte = 5
+const lireCompte = () => compte
 
 const interv = (extra) => ({
   id: 7, statut: 'en_route', installation_reference: 'CH-2026-007',
@@ -50,6 +52,7 @@ beforeEach(() => {
   for (const f of [pingPosition, pingPositionsBatch, getMonConsentementGps,
     accepterConsentementGps, getMesPositions, watchPosition, clearWatch]) f.mockReset()
   enLigne = true
+  compte = 5
   window.localStorage.clear()
   getMonConsentementGps.mockResolvedValue(reponseContrat('installations', 'gps_mon_consentement'))
   vi.stubGlobal('navigator', {
@@ -67,7 +70,7 @@ afterEach(() => {
 
 describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', () => {
   it("n'affiche rien et ne suit pas hors session d'intervention ouverte", () => {
-    render(<GpsTrackingToggle intervention={interv({ statut: 'prete' })} />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv({ statut: 'prete' })} />)
     expect(screen.queryByTestId('gps-tracking-toggle')).not.toBeInTheDocument()
     expect(watchPosition).not.toHaveBeenCalled()
   })
@@ -75,7 +78,7 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
   it("avec un consentement actif, démarre seul et affiche la puce discrète « Suivi actif »", async () => {
     watchPosition.mockImplementation((success) => { success(position); return 42 })
     pingPosition.mockResolvedValue({ data: {} })
-    render(<GpsTrackingToggle intervention={interv()} />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} />)
 
     expect(watchPosition).toHaveBeenCalledTimes(1)
     expect(watchPosition.mock.calls[0][2]).toEqual(
@@ -99,7 +102,7 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
 
   it('haute précision seulement sur site', () => {
     watchPosition.mockReturnValue(1)
-    render(<GpsTrackingToggle intervention={interv({ statut: 'sur_site' })} />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv({ statut: 'sur_site' })} />)
     expect(watchPosition.mock.calls[0][2]).toEqual(
       expect.objectContaining({ enableHighAccuracy: true }))
   })
@@ -107,7 +110,7 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
   it("« Pourquoi ? » ouvre la notice servie par le serveur dans une fenêtre", async () => {
     const user = userEvent.setup()
     watchPosition.mockReturnValue(1)
-    render(<GpsTrackingToggle intervention={interv()} />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} />)
     await user.click(screen.getByRole('button', { name: /Pourquoi/ }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     const notice = await screen.findByTestId('gps-notice')
@@ -117,7 +120,7 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
 
   it("appareil qui refuse la géolocalisation : puce orange « Suivi interrompu », aucun ping", () => {
     watchPosition.mockImplementation((_ok, echec) => { echec({ code: 1 }); return 8 })
-    render(<GpsTrackingToggle intervention={interv()} />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} />)
     const puce = screen.getByTestId('gps-suivi-puce')
     expect(puce.textContent).toContain('Suivi interrompu — autorisez la géolocalisation')
     expect(puce.className).toContain('text-warning')
@@ -130,7 +133,7 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
     const user = userEvent.setup()
     watchPosition.mockReturnValue(5)
     accepterConsentementGps.mockResolvedValue({ data: {} })
-    render(<GpsTrackingToggle intervention={interv({ gps_consentement: 'a_accepter' })} />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv({ gps_consentement: 'a_accepter' })} />)
 
     expect(await screen.findByTestId('gps-carte-accord')).toBeInTheDocument()
     expect(await screen.findByTestId('gps-notice')).toBeInTheDocument()
@@ -143,7 +146,7 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
   })
 
   it("consentement absent : ligne discrète, aucun suivi", () => {
-    render(<GpsTrackingToggle intervention={interv({ gps_consentement: 'absent' })} />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv({ gps_consentement: 'absent' })} />)
     expect(screen.getByTestId('gps-non-active').textContent)
       .toContain('Suivi de position non activé pour vous')
     expect(watchPosition).not.toHaveBeenCalled()
@@ -152,7 +155,7 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
   it('un 403 serveur coupe le suivi (clearWatch) et le dit', async () => {
     watchPosition.mockImplementation((success) => { success(position); return 42 })
     pingPosition.mockRejectedValue({ response: { status: 403 } })
-    render(<GpsTrackingToggle intervention={interv()} />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} />)
     await waitFor(() => expect(clearWatch).toHaveBeenCalledWith(42))
     expect(await screen.findByText(/refusé par le serveur/)).toBeInTheDocument()
   })
@@ -162,7 +165,7 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
     let rappel
     watchPosition.mockImplementation((success) => { rappel = success; return 3 })
     pingPositionsBatch.mockResolvedValue({ data: { enregistrees: 1, doublons: 0 } })
-    render(<GpsTrackingToggle intervention={interv()} />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} />)
 
     act(() => { rappel(position) })
     expect(pingPosition).not.toHaveBeenCalled()
@@ -181,10 +184,10 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
     pingPositionsBatch.mockResolvedValue({ data: { enregistrees: 1, doublons: 0 } })
     pingPosition.mockResolvedValue({ data: {} })
     const now = vi.spyOn(Date, 'now').mockReturnValue(1767225600000)
-    render(<GpsTrackingToggle intervention={interv()} />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} />)
 
     act(() => { rappel(position) })
-    expect(window.localStorage.getItem('gps-tampon-7')).not.toBeNull()
+    expect(window.localStorage.getItem('gps-tampon-5-7')).not.toBeNull()
 
     enLigne = true
     now.mockReturnValue(1767225600000 + 61 * 1000) // throttle 60 s passé
@@ -193,18 +196,18 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
     expect(pingPositionsBatch).toHaveBeenCalledTimes(1)
     expect(pingPositionsBatch.mock.invocationCallOrder[0])
       .toBeLessThan(pingPosition.mock.invocationCallOrder[0])
-    expect(window.localStorage.getItem('gps-tampon-7')).toBeNull()
+    expect(window.localStorage.getItem('gps-tampon-5-7')).toBeNull()
     now.mockRestore()
   })
 
   it('F3 : reprend au montage le tampon laissé dans localStorage et l\'envoie', async () => {
     const garde = [{ lat: 33.5, lng: -7.6, accuracy_m: 9, captured_at: '2026-10-26T09:00:00.000Z' }]
-    window.localStorage.setItem('gps-tampon-7', JSON.stringify(garde))
+    window.localStorage.setItem('gps-tampon-5-7', JSON.stringify(garde))
     watchPosition.mockReturnValue(1)
     pingPositionsBatch.mockResolvedValue({ data: { enregistrees: 1, doublons: 0 } })
-    render(<GpsTrackingToggle intervention={interv()} />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} />)
     await waitFor(() => expect(pingPositionsBatch).toHaveBeenCalledWith(7, garde))
-    await waitFor(() => expect(window.localStorage.getItem('gps-tampon-7')).toBeNull())
+    await waitFor(() => expect(window.localStorage.getItem('gps-tampon-5-7')).toBeNull())
   })
 
   it('F3 : session fermée hors ligne ⇒ le tampon survit au démontage puis part depuis « Ma journée »', async () => {
@@ -212,18 +215,18 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
     let rappel
     watchPosition.mockImplementation((success) => { rappel = success; return 3 })
     pingPositionsBatch.mockResolvedValue({ data: { enregistrees: 1, doublons: 0 } })
-    const { unmount } = render(<GpsTrackingToggle intervention={interv()} />)
+    const { unmount } = render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} />)
     act(() => { rappel(position) })
     unmount()
     expect(pingPositionsBatch).not.toHaveBeenCalled()
-    expect(JSON.parse(window.localStorage.getItem('gps-tampon-7'))).toHaveLength(1)
+    expect(JSON.parse(window.localStorage.getItem('gps-tampon-5-7'))).toHaveLength(1)
 
     enLigne = true
-    await viderTamponsGpsEnAttente()
+    await viderTamponsGpsEnAttente(null, lireCompte)
     expect(pingPositionsBatch).toHaveBeenCalledWith(7, [
       expect.objectContaining({ lat: 33.5, lng: -7.6 }),
     ])
-    expect(window.localStorage.getItem('gps-tampon-7')).toBeNull()
+    expect(window.localStorage.getItem('gps-tampon-5-7')).toBeNull()
   })
 
   it('ACHT1521 — journée finie : suivi coupé, aucune position envoyée, la puce le dit ; un nouveau départ le relance', async () => {
@@ -231,11 +234,11 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
     watchPosition.mockImplementation((success) => { rappel = success; return 42 })
     pingPosition.mockResolvedValue({ data: {} })
     const surSite = interv({ statut: 'sur_site' })
-    const { rerender } = render(<GpsTrackingToggle intervention={surSite} />)
+    const { rerender } = render(<GpsTrackingToggle lireCompte={lireCompte} intervention={surSite} />)
     expect(watchPosition).toHaveBeenCalledTimes(1)
     expect(rappel).toBeTypeOf('function')
 
-    rerender(<GpsTrackingToggle intervention={surSite} journeeFinie />)
+    rerender(<GpsTrackingToggle lireCompte={lireCompte} intervention={surSite} journeeFinie />)
     expect(clearWatch).toHaveBeenCalledWith(42)
     expect(watchPosition).toHaveBeenCalledTimes(1)
     expect(pingPosition).not.toHaveBeenCalled()
@@ -243,7 +246,7 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
     expect(puce).toHaveTextContent('Suivi arrêté · journée terminée')
     expect(puce).not.toHaveTextContent(/Suivi actif|interrompu/)
 
-    rerender(<GpsTrackingToggle intervention={surSite} />)
+    rerender(<GpsTrackingToggle lireCompte={lireCompte} intervention={surSite} />)
     expect(watchPosition).toHaveBeenCalledTimes(2)
     expect(screen.getByTestId('gps-suivi-puce')).toHaveTextContent('Suivi actif')
   })
@@ -253,9 +256,9 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
     let rappel
     watchPosition.mockImplementation((success) => { rappel = success; return 3 })
     pingPositionsBatch.mockResolvedValue({ data: { enregistrees: 1, doublons: 0 } })
-    const { rerender } = render(<GpsTrackingToggle intervention={interv()} />)
+    const { rerender } = render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} />)
     act(() => { rappel(position) })
-    rerender(<GpsTrackingToggle intervention={interv()} journeeFinie />)
+    rerender(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} journeeFinie />)
     enLigne = true
     act(() => { window.dispatchEvent(new Event('online')) })
     await waitFor(() => expect(pingPositionsBatch).toHaveBeenCalledTimes(1))
@@ -271,30 +274,85 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
     const APRES = point('2026-10-26T10:01:00.000Z')
     beforeEach(() => { pingPositionsBatch.mockReset(); pingPositionsBatch.mockResolvedValue({ data: {} }) })
     it('suivi monté : le tampon d’avant la fin part, celui d’après est jeté', async () => {
-      window.localStorage.setItem('gps-tampon-7', JSON.stringify([AVANT, APRES]))
-      render(<GpsTrackingToggle intervention={interv({ suivi_arrete_le: FIN })} journeeFinie />)
+      window.localStorage.setItem('gps-tampon-5-7', JSON.stringify([AVANT, APRES]))
+      render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv({ suivi_arrete_le: FIN })} journeeFinie />)
       await waitFor(() => expect(pingPositionsBatch).toHaveBeenCalledTimes(1))
       expect(pingPositionsBatch).toHaveBeenCalledWith(7, [AVANT])
-      await waitFor(() => expect(window.localStorage.getItem('gps-tampon-7')).toBeNull())
+      await waitFor(() => expect(window.localStorage.getItem('gps-tampon-5-7')).toBeNull())
       expect(pingPosition).not.toHaveBeenCalled()
     })
     it('suivi démonté : même règle par arrêt, et la fin du technicien pour un arrêt absent de la tournée', async () => {
-      window.localStorage.setItem('gps-tampon-8', JSON.stringify([AVANT, APRES]))
-      window.localStorage.setItem('gps-tampon-9', JSON.stringify([APRES]))
-      window.localStorage.setItem('gps-tampon-10', JSON.stringify([APRES]))
+      window.localStorage.setItem('gps-tampon-5-8', JSON.stringify([AVANT, APRES]))
+      window.localStorage.setItem('gps-tampon-5-9', JSON.stringify([APRES]))
+      window.localStorage.setItem('gps-tampon-5-10', JSON.stringify([APRES]))
       await viderTamponsGpsEnAttente({
         journee_terminee_le: FIN,
         stops: [{ id: 8, journee_terminee_le: FIN, suivi_arrete_le: null }, { id: 10, journee_terminee_le: null, suivi_arrete_le: null }],
-      })
+      }, lireCompte)
       expect(pingPositionsBatch.mock.calls).toEqual(expect.arrayContaining([[8, [AVANT]], [10, [APRES]]]))
       expect(pingPositionsBatch).toHaveBeenCalledTimes(2)
-      expect(window.localStorage.getItem('gps-tampon-9')).toBeNull()
+      expect(window.localStorage.getItem('gps-tampon-5-9')).toBeNull()
+    })
+  })
+
+  describe('ACHT1953 — téléphone partagé : chacun ses positions', () => {
+    const CLE = 'gps-tampon-5-7'
+    const garde = [{ lat: 33.5, lng: -7.6, accuracy_m: 9, captured_at: '2026-10-26T09:00:00.000Z' }]
+    beforeEach(() => { watchPosition.mockReturnValue(1); pingPositionsBatch.mockResolvedValue({ data: {} }) })
+
+    it('sous un autre compte rien ne part et rien n’est perdu ; elles partent au retour de leur auteur', async () => {
+      window.localStorage.setItem(CLE, JSON.stringify(garde))
+      compte = 6
+      const { unmount } = render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} />)
+      await viderTamponsGpsEnAttente(null, lireCompte)
+      unmount()
+      expect(pingPositionsBatch).not.toHaveBeenCalled()
+      expect(JSON.parse(window.localStorage.getItem(CLE))).toEqual(garde)
+      compte = 5
+      await viderTamponsGpsEnAttente(null, lireCompte)
+      expect(pingPositionsBatch.mock.calls).toEqual([[7, garde]])
+      expect(window.localStorage.getItem(CLE)).toBeNull()
+    })
+
+    it('déconnexion pendant le suivi : le démontage n’envoie rien sous la session suivante', async () => {
+      enLigne = false
+      let rappel
+      watchPosition.mockImplementation((success) => { rappel = success; return 3 })
+      const { unmount } = render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} />)
+      act(() => { rappel(position) })
+      enLigne = true
+      compte = 6
+      act(() => { window.dispatchEvent(new Event('online')) })
+      unmount()
+      expect(pingPositionsBatch).not.toHaveBeenCalled()
+      expect(JSON.parse(window.localStorage.getItem(CLE))).toHaveLength(1)
+    })
+
+    it('le compte change entre deux lots, ou la session expire : le reste attend son auteur', async () => {
+      const trente = Array.from({ length: 30 }, (_, i) => ({ ...garde[0], captured_at: new Date(1767225600000 + i * 60000).toISOString() }))
+      window.localStorage.setItem(CLE, JSON.stringify(trente))
+      pingPositionsBatch.mockImplementationOnce(async () => { compte = 6; return { data: {} } })
+      await viderTamponsGpsEnAttente(null, lireCompte)
+      expect(pingPositionsBatch).toHaveBeenCalledTimes(1)
+      compte = 5
+      pingPositionsBatch.mockRejectedValueOnce({ response: { status: 401 } })
+      await viderTamponsGpsEnAttente(null, lireCompte)
+      expect(JSON.parse(window.localStorage.getItem(CLE))).toEqual(trente.slice(20))
+    })
+
+    it('tampon d’avant, sans auteur connu : jamais envoyé, retiré ; sans compte lu, rien ne bouge', async () => {
+      window.localStorage.setItem('gps-tampon-7', JSON.stringify(garde))
+      await viderTamponsGpsEnAttente()
+      expect(window.localStorage.getItem('gps-tampon-7')).not.toBeNull()
+      await viderTamponsGpsEnAttente(null, lireCompte)
+      expect(window.localStorage.getItem('gps-tampon-7')).toBeNull()
+      expect(pingPositionsBatch).not.toHaveBeenCalled()
     })
   })
 
   it('démonter arrête watchPosition (clearWatch)', () => {
     watchPosition.mockReturnValue(99)
-    const { unmount } = render(<GpsTrackingToggle intervention={interv()} />)
+    const { unmount } = render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} />)
     unmount()
     expect(clearWatch).toHaveBeenCalledWith(99)
   })
@@ -316,7 +374,7 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
 
   it('actif : « Suivi actif » sur une ligne, libellé entier lu et en infobulle', () => {
     watchPosition.mockReturnValue(1)
-    render(<GpsTrackingToggle intervention={interv()} compact />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} compact />)
     const puce = puceCompacte('Suivi actif', 'Suivi actif')
     expect(puce.getAttribute('title')).toContain('intervention CH-2026-007')
   })
@@ -324,7 +382,7 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
   it('refusé : texte court, libellé entier, et la marche à suivre en tête du dialogue', async () => {
     const user = userEvent.setup()
     watchPosition.mockImplementation((_ok, echec) => { echec({ code: 1 }); return 8 })
-    render(<GpsTrackingToggle intervention={interv()} compact />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} compact />)
     puceCompacte('GPS à autoriser', 'Suivi interrompu — autorisez la géolocalisation')
     await user.click(screen.getByRole('button', { name: /Pourquoi/ }))
     expect(await screen.findByRole('dialog')).toHaveTextContent(
@@ -333,20 +391,20 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
 
   it('appareil sans GPS : texte court et libellé entier', () => {
     vi.stubGlobal('navigator', { onLine: true })
-    render(<GpsTrackingToggle intervention={interv()} compact />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} compact />)
     puceCompacte('Pas de GPS',
       'Suivi interrompu — géolocalisation indisponible sur cet appareil')
   })
 
   it('tour 3 — journée finie : plus de suivi, plus de puce', () => {
-    render(<GpsTrackingToggle intervention={interv()} journeeFinie compact />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} journeeFinie compact />)
     expect(screen.queryByTestId('gps-suivi-puce')).not.toBeInTheDocument()
     expect(watchPosition).not.toHaveBeenCalled()
   })
 
   it('tour 3 (J4) — toute la puce est le bouton « Pourquoi ? », 44 px de large au moins', () => {
     watchPosition.mockReturnValue(1)
-    render(<GpsTrackingToggle intervention={interv()} compact />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} compact />)
     const bouton = within(screen.getByTestId('gps-suivi-puce')).getByRole('button', { name: /Suivi actif.*Pourquoi/ })
     expect(bouton).toHaveClass('min-w-11')
     expect(bouton).toHaveTextContent('Suivi actif')
@@ -355,7 +413,7 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
   it('refus du serveur : la phrase lue ne porte qu’un seul point', async () => {
     watchPosition.mockImplementation((success) => { success(position); return 42 })
     pingPosition.mockRejectedValue({ response: { status: 409 } })
-    render(<GpsTrackingToggle intervention={interv()} compact />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} compact />)
     const lu = () => screen.getByTestId('gps-suivi-puce').querySelector('.sr-only').textContent
     await waitFor(() => expect(lu()).toContain('n\'est plus en cours'))
     expect(lu()).toContain('n\'est plus en cours. Pourquoi ?')
@@ -366,7 +424,7 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
     const user = userEvent.setup()
     watchPosition.mockImplementation((success) => { success(position); return 42 })
     pingPosition.mockRejectedValue({ response: { status: 403 } })
-    render(<GpsTrackingToggle intervention={interv()} compact />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} compact />)
     await waitFor(() => expect(clearWatch).toHaveBeenCalledWith(42))
     const puce = puceCompacte('Suivi interrompu', 'Suivi interrompu')
     expect(puce.getAttribute('title')).toMatch(/refusé par le serveur/)
@@ -383,7 +441,7 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
     let echouer
     watchPosition.mockImplementation((ok, echec) => { rappel = ok; echouer = echec; return 4 })
     pingPosition.mockResolvedValue({ data: {} })
-    render(<GpsTrackingToggle intervention={interv()} compact />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} compact />)
     act(() => { echouer({ code: 2 }) })
     const puce = puceCompacte('Position indisponible', 'Suivi actif')
     expect(puce.getAttribute('title')).toContain('Position momentanément indisponible.')
@@ -393,7 +451,7 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
   })
 
   it('suivi non activé : la ligne tient sur une ligne', () => {
-    render(<GpsTrackingToggle intervention={interv({ gps_consentement: 'absent' })} compact />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv({ gps_consentement: 'absent' })} compact />)
     const ligne = screen.getByTestId('gps-non-active')
     expect(ligne).toHaveClass('whitespace-nowrap')
     expect(ligne.querySelector('.truncate'))
@@ -403,7 +461,7 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
 
   it('sans « compact », le refus dit toujours le texte entier, sur le rendu actuel', () => {
     watchPosition.mockImplementation((_ok, echec) => { echec({ code: 1 }); return 8 })
-    render(<GpsTrackingToggle intervention={interv()} />)
+    render(<GpsTrackingToggle lireCompte={lireCompte} intervention={interv()} />)
     const puce = screen.getByTestId('gps-suivi-puce')
     expect(puce).toHaveClass('flex-wrap')
     expect(puce).not.toHaveClass('whitespace-nowrap')

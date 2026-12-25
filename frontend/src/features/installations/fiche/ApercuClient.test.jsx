@@ -94,8 +94,8 @@ describe('ApercuClient — « Ce que voit le client »', () => {
     expect(css).toMatch(/\.chantiers-v2\.ch-apercu \.chantiers-v2\.ch-suivi\s*\{\s*min-height:\s*0;\s*\}/)
   })
 
-  it('décision du 24/12 — la photo relue est lue par la session, en image locale ; une photo illisible est dite en mots, jamais cassée', async () => {
-    const adresse = (n) => `/api/django/installations/chantiers/101/photos-client/${n}/fichier/`
+  it('ACHT1963 — la photo relue est lue à son adresse signée, en image locale ; une photo illisible est dite en mots, jamais cassée', async () => {
+    const adresse = (n) => `/api/django/public/installations/photo-client/WzEs${n}XQ:1vYabc:signature/`
     const ligne = (n) => ({ type: 'photo', date: '2026-12-22', texte: 'Photo de votre chantier', photo_url: adresse(n) })
     api.getSuiviClient = vi.fn(() => Promise.resolve({ data: { ...suivi.data, nouvelles: [ligne(1), ligne(2)] } }))
     api.getPhotoApercuClient = vi.fn((url) => (url === adresse(1)

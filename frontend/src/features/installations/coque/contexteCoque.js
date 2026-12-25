@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
 import installationsApi from '../../../api/installationsApi'
 import { estAutoriseEntree } from '../../../router/moduleGating'
 
@@ -13,6 +13,19 @@ export const useCoqueChantiers = () => useContext(ContexteCoque)
 /* L5 coque-cadre — vrai quand la coque remplit la fenêtre (vue du rail, bureau) :
    son en-tête porte alors le titre et la date, l'écran ne les redit pas. */
 export const useCadrePlein = () => Boolean(useContext(ContexteCoque)?.plein)
+
+/* ACHT1950 — un écran range un geste à lui dans « Plus » (le rail au bureau, la barre du bas au
+   téléphone) tant que `actif` ; il en sort quand l'écran se ferme. `entree` = {label, icon}, constante. */
+export function useGesteDansPlus(entree, actif, agir) {
+  const poser = useContext(ContexteCoque)?.poserGeste
+  const dernier = useRef(agir)
+  useEffect(() => { dernier.current = agir })
+  useEffect(() => {
+    if (!poser || !actif) return undefined
+    poser({ ...entree, onClick: () => dernier.current() })
+    return () => poser(null)
+  }, [poser, actif, entree])
+}
 
 /* Une vue du rail s'affiche dès que l'utilisateur a le DROIT de l'ouvrir : la garde
    de SA route (celle du routeur), jamais plus large. Sans route déclarée (config

@@ -683,7 +683,8 @@ describe('InstallationsPage (CHT28)', () => {
         puissance_kwc: 37, date_pose: '2027-03-12', equipe_nom: 'Équipe Essai', materiel_resume: { libelle: 'complet', etat: 'complet', manques: 0 },
         etat_carte: { niveau: 'a_surveiller', libelle: 'Acompte attendu' } },
     ] } })
-    const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'admin', permissions: ['installation_export'] }, { plein: true })
+    const poserGeste = vi.fn()
+    const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'admin', permissions: ['installation_export'] }, { plein: true, poserGeste })
     await screen.findByText('Signé Un')
     fireEvent.click(within(screen.getByRole('group', { name: 'Choisir la vue' })).getByRole('button', { name: 'Liste' }))
     const lignes = await waitFor(() => {
@@ -701,7 +702,11 @@ describe('InstallationsPage (CHT28)', () => {
     expect(within(vues).getByRole('button', { name: 'Liste' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: /Exporter Excel/ })).toBeNull()
     expect(screen.queryByText(/Entonnoir/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Tableau complet' }))
+    // ACHT1950 — plus de lien au pied : l'écran le range dans « Plus », et l'en retire une fois le tableau ouvert.
+    expect(screen.queryByRole('button', { name: 'Tableau complet' })).toBeNull()
+    expect(poserGeste.mock.lastCall[0]).toMatchObject({ label: 'Tableau complet' })
+    act(() => poserGeste.mock.lastCall[0].onClick())
+    expect(poserGeste).toHaveBeenLastCalledWith(null)
     expect(await screen.findByRole('button', { name: /Exporter Excel/ })).toBeInTheDocument()
     expect(container.querySelector('.cte-ecran')).toBeNull()
     for (const vue of ['Par étape', 'Liste', 'Tableau', 'Kanban', 'Calendrier']) {

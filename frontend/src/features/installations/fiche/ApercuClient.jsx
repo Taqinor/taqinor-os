@@ -12,8 +12,8 @@ import SuiviClient from '../client/SuiviClient'
    (`SuiviClient`) : l'aperçu ne peut plus dire autre chose que le client. Le prochain
    passage vient de la même réponse (`prochain_passage`). */
 
-/* Les photos relues, lues par la SESSION de l'employé (le client n'a peut-être pas encore son lien) :
-   chaque adresse servie devient une image locale. Une photo illisible est comptée et dite en mots,
+/* ACHT1963 — les photos relues, lues dès l'ouverture à leur adresse signée (dix minutes ; le client n'a
+   peut-être pas encore son lien) : chacune devient une image locale, visible au-delà. Une photo illisible est comptée et dite en mots,
    jamais montrée cassée. `adresses` reçoit les images à libérer à la fermeture. */
 async function avecPhotos(suivi, adresses) {
   if (!Array.isArray(suivi?.nouvelles)) return { suivi, manquantes: 0 }
