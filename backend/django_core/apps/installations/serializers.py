@@ -300,6 +300,13 @@ class InstallationActivitySerializer(SansMontantMixin, serializers.ModelSerializ
     def get_user_nom(self, obj):
         return nom_personne(obj.user)  # ACHT1430
 
+    def to_representation(self, instance):
+        from .activity import CITE_TELEPHONE, corps_lu
+        data = super().to_representation(instance)
+        if instance.field == CITE_TELEPHONE:
+            data['body'] = corps_lu(instance, getattr(self.context.get('request'), 'user', None))
+        return data
+
 
 class InterventionSerializer(SansMontantMixin, PoseEquipePresenteMixin,  # Planning tour 2 (G1) : équipe absente
                              ClientNomInterventionMixin, SansJetonsPublicsMixin,  # ALEC37

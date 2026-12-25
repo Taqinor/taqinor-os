@@ -142,6 +142,7 @@ def _precision_perimee(installation, activites, precisions):
 
 
 def _journal(installation, user=None):
+    from .activity import corps_lu
     from .services import _MARQUEUR_SOLDE_VENTE
     from core.texte_libre import sans_montant
 
@@ -156,7 +157,7 @@ def _journal(installation, user=None):
         if a.field == _MARQUEUR_SOLDE_VENTE or a.id in fondues:
             continue
         if a.kind == 'note':
-            yield _entree(f'note-{a.id}', 'note', a.created_at, lu(a.body) or 'Note',
+            yield _entree(f'note-{a.id}', 'note', a.created_at, lu(corps_lu(a, user)) or 'Note',
                           auteur=_nom(a.user))
         elif a.kind == 'creation':
             yield _entree(f'creation-{a.id}', 'creation', a.created_at,

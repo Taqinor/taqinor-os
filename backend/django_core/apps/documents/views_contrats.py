@@ -547,16 +547,20 @@ class ActeWhatsappView(_ActeVue):
         message = liens.message_whatsapp(acte, langue, url)
         # Trace au journal du chantier : qui a préparé l'envoi de quel acte,
         # et vers quel numéro (jamais dans le jeton : il est dans l'adresse).
+        # Le numéro n'y est lu que par qui voit celui de la fiche.
         from apps.installations import activity
+        oppose = liens.client_oppose(acte.chantier, telephone)
         activity.log_note(
             acte.chantier, request.user,
             f'Lien WhatsApp préparé pour {acte.reference or T.TITRES[acte.type]}'
             f' ({T.TITRES[acte.type]}, version {acte.version}), pour le '
-            f'{telephone}.')
+            f'{telephone}.' + (
+                " Le client a demandé à ne plus être contacté : l'agent en a "
+                'été averti.' if oppose else ''),
+            cite=activity.CITE_TELEPHONE)
         return Response({'wa_url': build_wa_url(telephone, message),
                          'phone': telephone, 'message': message, 'url': url,
                          'signable': liens.signable_a_distance(acte),
                          'duree_jours': liens.DUREE_JOURS,
                          # D-ACTR-12 : rien n'est refusé, l'écran avertit.
-                         'client_oppose': liens.client_oppose(
-                             acte.chantier, telephone)})
+                         'client_oppose': oppose})

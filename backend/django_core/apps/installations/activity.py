@@ -3,6 +3,7 @@ Journal d'activité (chatter) d'un chantier — strictement le même patron que
 apps/crm/activity.py. Une entrée par champ suivi modifié, libellés français,
 utilisateur et société posés côté serveur.
 """
+import re
 from operator import attrgetter
 
 from .models import Installation, InstallationActivity
@@ -92,6 +93,24 @@ def log_changes(old: Installation, new: Installation, user):
             old_value=_display(old, field, old_val),
             new_value=_display(new, field, new_val),
         )
+
+
+#: Marque (``field``) d'une note qui recopie le numéro du client.
+CITE_TELEPHONE = 'telephone'
+
+
+def corps_lu(ligne, user=None):
+    """Le texte d'une ligne du journal tel que ``user`` (défaut : le lecteur de
+    la requête) le lit : le numéro du client y est masqué sans
+    ``client_pii_voir``, comme sur la fiche."""
+    from core.texte_libre import lecteur
+    corps = ligne.body
+    if getattr(ligne, 'field', None) != CITE_TELEPHONE or not corps:
+        return corps
+    user = lecteur(user)
+    if user is None or getattr(user, 'can_view_client_pii', False):
+        return corps
+    return re.sub(r'\+?\d{9,15}', '•••', corps)
 
 
 def log_note(inst: Installation, user, body: str, cite: str = '') -> InstallationActivity:
