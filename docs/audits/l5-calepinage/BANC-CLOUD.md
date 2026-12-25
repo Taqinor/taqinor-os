@@ -2930,3 +2930,17 @@ Non vérifié : ce qui est déployé ; justesse du golden C&I réécrit ; vrai t
 - ciq117 28, pv41 49, pv47 22, empreinte 12, `test_conception_lead` 219 : OK ; flake8, `lint-imports` 22, 3 gardes OK.
 - **À signaler** : le proxy a noté 2 connexions refusées vers PVGIS pendant la dernière commande de la lane (tests avec proxy mort + push) ; origine non établie ; refusées, donc aucun appel abouti.
 - Rappel : cette branche corrige le devis C&I annoncé à 4 onduleurs au lieu de 2, toujours présent dans `main` `29793b5c2c`.
+
+## `lot69/cloud11-fin-de-liste` @ `f427c19b71` — juge Opus, fusion jouée sur `main` `29793b5c2c` : **PEUT ENTRER, SANS `287bdededa`** (revert propre sur la fusion : 2 fichiers, −49 lignes ; ensuite `test_calx46` 30 OK). Aucun autre commit ne bloque.
+
+**ARGENT : 39 devis sur 39 identiques entre la base et la tête** (lignes, HT / TTC, étude, HTML du PDF, données de `/proposal`) ; 26 envoyés ou acceptés, aucun ne change. 18 lectures de devis à 2 options aux étiquettes effacées : identiques.
+
+- **`287bdededa` : toujours là, aucune décision ne le porte.** Il ne change pas le devis, **il fait taire l'écart** : batterie 10 kWh désignée au calepinage, Dyness dans la conception — lignes et TTC 93 300 identiques, mais sur le brouillon `a_jour` passe de False à True et la phrase « 16 515 MAD par an au devis, 17 389 pour la conception » disparaît. D-ACAL-321 (22/12) veut que tout désaccord du devis soit montré et choisi, jamais tu. **Question au fondateur : la conception du lead doit-elle reprendre la batterie désignée ?** (D-ACAL-164 et 333 ne le disent pas.) Même commit : « Mettre à jour » d'un tel brouillon périmé répond maintenant « inchangé » (16 515 au lieu de 16 865) ; et à batterie de même produit l'alerte reste allumée (13 829 contre 17 389).
+- **Commits neufs depuis `7a6533b1e1`** (12 commits, +356 / −72 ; tests de la tête sur le produit d'avant : 5 rouges / 19 ; sur la tête : 103 OK) :
+  - `9db4200544` (ADEV116) — V1 acceptée puis révisée : devis acceptés comptés 6 → 7, kWc signés 37,4 → 44 ; V2 acceptée : pas de double compte.
+  - `d5e35e352a`, `baa2c7fb98`, `5a7d5c42c0` (ADEV163) — provision onduleur de la carte 46 000 → 28 000 (vue par le test seul) ; batterie côté « sans » : 5 / 10 / 15 kWh → aucune ; équipements lus 10 → 8, onduleurs retenus 2 → 1.
+- Les corrections de forme du banc (`03327e6ad2`) ne sont pas reprises mais **refaites à l'identique** (seule différence : `motPanneaux` dans `affichageErp.ts`).
+- **Aucun conflit** avec `main` `29793b5c2c`, `integration-86`, `cloud-banc86`. 0 migration, 0 secret, 0 fichier interdit, 0 test affaibli.
+- Tests sur la fusion : Django 261 + 214 + 613 + 171 + 25 OK ; vitest 222 OK ; apps/web 60/60 rejoué (9 délais sous charge) ; eslint, flake8, builds, `lint-imports`, OpenAPI strict OK. Rouges apportés : aucun. À la main : `optimizer.ts` 2 039 → 2 041 lignes brutes, `selectors_calepinage.py` 1 999 → 2 003 (le garde l'admet).
+- Optionnel : « 1 panneaux » (`chiffresVariante.ts:134-138`, `zones.ts:621,703`).
+- Non vérifié : `e124980a76` (angle saisi, champ au sol) sur devis envoyés ; argent mesuré sur la tête, pas sur la fusion.
