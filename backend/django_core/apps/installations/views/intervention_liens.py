@@ -13,6 +13,7 @@ from authentication.permissions import IsResponsableOrAdmin
 from ..droits_intervention import (
     MESSAGE_RESERVE_AU_BUREAU, droits_intervention, refus_de_role,
 )
+from ..ecritures_ouvertes import ecritures_des_interventions
 from ..permissions import la_route_accepte, peut_modifier_la_fiche
 from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
@@ -187,7 +188,15 @@ class JourChantierMixin:
         data['jour_chantier'] = jour_sur_total(interv, jours_de_pose_par_chantier(
             interv.company, {interv.installation_id}))
         data.update(droits_intervention(request.user))  # ACHT1529
+        data['ecritures'] = ecritures_des_interventions([interv], request.user)[interv.pk]
         return Response(data)
+
+    _page_servie = ()
+
+    def paginate_queryset(self, queryset):
+        page = super().paginate_queryset(queryset)
+        self._page_servie = page or ()
+        return page
 
     def list(self, request, *args, **kwargs):
         """ACHT1529 — chaque ligne de la liste porte ``peut_valider``,
@@ -198,9 +207,12 @@ class JourChantierMixin:
         lignes = corps.get('results') if isinstance(corps, dict) else corps
         if isinstance(lignes, list):
             droits = droits_intervention(request.user)
+            ecritures = ecritures_des_interventions(self._page_servie, request.user)
             for ligne in lignes:
                 if isinstance(ligne, dict):
                     ligne.update(droits)
+                    if ligne.get('id') in ecritures:
+                        ligne['ecritures'] = ecritures[ligne['id']]
         return reponse
 
 

@@ -19,6 +19,7 @@ from __future__ import annotations
 import copy
 from types import SimpleNamespace
 
+from django.core.exceptions import EmptyResultSet
 from rest_framework.exceptions import NotAuthenticated, PermissionDenied
 from rest_framework.permissions import BasePermission
 
@@ -233,23 +234,37 @@ def la_route_accepte(vue, action, user, *, methode='POST', corps=None):
     return _gardes_passees(route.check_permissions, route.request)
 
 
-def les_objets_ouverts(vue, action, user, pks, *, methode='POST', corps=None):
+def les_objets_ouverts(vue, action, user, pks, *, methode='POST', corps=None, lues=None):
     """Parmi ``pks``, ceux que l'écriture ``action`` de ``vue`` accepte de
     ``user`` : ses gardes (403) ET sa portée (404), lue dans le
     ``get_queryset`` de la route. UNE requête de portée pour toute une page,
-    aucune si les gardes refusent. L'état de l'objet (409) n'est pas jugé."""
+    aucune si les gardes refusent ; ``lues`` (dict) garde les portées déjà
+    lues, pour juger plusieurs actions des mêmes ``pks``. L'état de l'objet
+    (409) n'est pas jugé."""
     pks = {pk for pk in pks if pk is not None}
     route = _route_d_ecriture(vue, action, user, methode, corps)
     if not pks or not _gardes_passees(route.check_permissions, route.request):
         return set()
-    return set(route.get_queryset().prefetch_related(None).order_by()
-               .filter(pk__in=pks).values_list('pk', flat=True))
+    portee = (route.get_queryset().prefetch_related(None).order_by()
+              .filter(pk__in=pks).values_list('pk', flat=True))
+    lues = {} if lues is None else lues
+    try:
+        cle = str(portee.query)
+    except EmptyResultSet:
+        return set()
+    if cle not in lues:
+        lues[cle] = frozenset(portee)
+    return set(lues[cle])
 
 
-def la_route_ouvre(vue, action, user, objet, *, methode='POST', corps=None):
+def la_route_ouvre(vue, action, user, objet, *, methode='POST', corps=None, lues=None):
     """Le même jugement pour UN objet, garde d'objet de la route comprise
     (``check_object_permissions``) : faux ⇔ la route répond 403 ou 404."""
-    if not les_objets_ouverts(vue, action, user, [objet.pk], methode=methode, corps=corps):
-        return False
+    return objet.pk in les_objets_ouverts(
+        vue, action, user, [objet.pk], methode=methode, corps=corps, lues=lues,
+    ) and garde_d_objet_passee(vue, action, user, objet, methode=methode, corps=corps)
+
+
+def garde_d_objet_passee(vue, action, user, objet, *, methode='POST', corps=None):
     route = _route_d_ecriture(vue, action, user, methode, corps)
     return _gardes_passees(route.check_object_permissions, route.request, objet)
