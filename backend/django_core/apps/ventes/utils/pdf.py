@@ -305,21 +305,13 @@ def _mention_capital(context, facture):
     la bande légale. Facture ÉMISE : forme et capital lus de l'instantané
     SEUL (absents ⇒ rien d'imprimé, jamais le capital du jour) ; brouillon :
     profil vivant."""
-    from html import unescape
-
-    from apps.ventes.quote_engine.identite import mentions_legales
+    from .mentions_societe import poser_mention_capital
     if facture.statut != 'brouillon':
         figee = (facture.identite_vendeur
                  if isinstance(facture.identite_vendeur, dict) else {})
         for cle in CLES_CAPITAL_FIGE:
             context[cle] = figee.get(cle) or ''
-    forme = (context.get('entreprise_forme_juridique') or '').strip()
-    capital = (context.get('entreprise_capital_social') or '').strip()
-    lignes = (mentions_legales(
-        {'nom': context.get('entreprise_nom') or '', 'forme_juridique': forme,
-         'capital_social': capital}, gras=None) if forme or capital else None)
-    context['entreprise_mention_capital'] = unescape(lignes[0]) if lignes else ''
-    return context
+    return poser_mention_capital(context)
 
 
 def _company_context(company=None):
@@ -1264,7 +1256,8 @@ def generate_recu_pdf(paiement):
     client = paiement.facture.client if paiement.facture_id else paiement.client
     client_nom = ''
     if client is not None:
-        client_nom = f"{client.nom} {client.prenom or ''}".strip()
+        from apps.installations.nom_client import nom_affiche_client
+        client_nom = nom_affiche_client(client.prenom, client.nom)
 
     affectations = list(paiement.affectations.select_related('facture').all()) \
         if paiement.facture_id is None else []
@@ -1277,7 +1270,8 @@ def generate_recu_pdf(paiement):
     else:
         solde_restant = paiement.montant_disponible
 
-    context = _company_context(company=company)
+    from .mentions_societe import poser_mention_capital
+    context = poser_mention_capital(_company_context(company=company))
     context['paiement'] = paiement
     # APDF30 — numéro imprimé = séquence de la société (jamais `paiement.id`).
     context['numero_recu'] = assurer_numero_recu(paiement)

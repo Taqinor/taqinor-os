@@ -41,7 +41,9 @@ def _resume_systeme(systeme, langue='fr'):
     kwc = systeme.get('puissance_kwc')
     valeur = (f'{c.nombre(kwc, 2).rstrip("0").rstrip(",")}{c.INSECABLE}'
               f'{libelle("kwc", langue)}'
-              if kwc else libelle('installation_solaire', langue))
+              if kwc else libelle(
+                  'puissance_a_renseigner' if systeme.get('puissance_a_renseigner')
+                  else 'installation_solaire', langue))
     return valeur, c.esc(systeme.get('resume') or '')
 
 

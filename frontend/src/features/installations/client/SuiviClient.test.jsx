@@ -165,10 +165,10 @@ describe('SuiviClient — ACHT1371', () => {
   })
 
   it('document annoncé sans adresse (aperçu avant le lien du client) : nommé, daté, jamais un lien mort', () => {
-    render(<SuiviClient suivi={{ ...SUIVI, documents: [{ libelle: 'Devis signé', date: '2026-12-01', url: null }, { libelle: "Reçu de l'acompte", date: null, url: null }] }} />)
+    render(<SuiviClient suivi={{ ...SUIVI, documents: [{ libelle: 'Devis accepté', date: '2026-12-01', url: null }, { libelle: "Reçu de l'acompte", date: null, url: null }] }} />)
     const docs = screen.getByRole('region', { name: 'Vos documents' })
     expect(within(docs).getAllByRole('listitem')).toHaveLength(2)
-    expect(within(docs).getByText(/Devis signé/)).toBeInTheDocument()
+    expect(within(docs).getByText(/Devis accepté/)).toBeInTheDocument()
     expect(within(docs).getAllByText('Sur la page du client')).toHaveLength(2)
     expect(within(docs).queryByRole('link')).toBeNull()
     expect(within(docs).queryByText(/Aucun document|Télécharger|Ouvrir/)).toBeNull()
@@ -179,7 +179,7 @@ describe('SuiviClient — ACHT1371', () => {
     const docs = screen.getByRole('region', { name: 'Vos documents' })
     expect(within(docs).queryAllByRole('link')).toHaveLength(0)
     expect(within(docs).getByText(/Aucun document/)).toBeInTheDocument()
-    expect(within(docs).queryByText(/Devis signé|acompte/i)).toBeNull()
+    expect(within(docs).queryByText(/Devis accepté|acompte/i)).toBeNull()
     cleanup()
     render(<SuiviClient suivi={{ ...SUIVI, documents: [DOCUMENT] }} />)
     const lien = within(screen.getByRole('region', { name: 'Vos documents' })).getByRole('link')
@@ -192,13 +192,13 @@ describe('SuiviClient — ACHT1371', () => {
   })
 
   // Décision du 25/12/2026 — leurs prix sont dans les deux PDF, jamais sur la page.
-  it('devis signé et reçu de l’acompte : deux liens, aucun montant sur la page', () => {
+  it('devis accepté et reçu de l’acompte : deux liens, aucun montant sur la page', () => {
     const servis = ['exemple_document_devis_signe', 'exemple_document_recu_acompte']
       .map((cle) => exempleContrat('installations', 'chantier_suivi_client', cle))
     const { container } = render(<SuiviClient suivi={{ ...SUIVI, documents: [...servis, DOCUMENT] }} />)
     const liens = within(screen.getByRole('region', { name: 'Vos documents' })).getAllByRole('link')
     expect(liens.map((l) => l.getAttribute('href'))).toEqual([...servis, DOCUMENT].map((d) => d.url))
-    expect(liens[0]).toHaveTextContent(/Devis signé.*1.*déc.*Télécharger$/)
+    expect(liens[0]).toHaveTextContent(/Devis accepté.*1.*déc.*Télécharger$/)
     expect(liens[1]).toHaveTextContent(/Reçu de l'acompte.*2.*déc.*Télécharger$/)
     // pictogramme : un ticket pour le reçu, une feuille pour les autres
     const traits = liens.map((l) => l.querySelector('.ch-suivi__doc-picto path').getAttribute('d'))

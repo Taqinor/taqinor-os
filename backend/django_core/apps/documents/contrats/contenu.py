@@ -284,6 +284,12 @@ class Lecture:
             return _composants(self.chantier)
         return self._une_fois('composants', lire)
 
+    def puissance(self):
+        """``(kwc, à renseigner)`` : la puissance VENDUE, jamais la taille
+        souhaitée du prospect."""
+        from apps.documents.puissance_acte import puissance_de_l_acte
+        return self._une_fois('puissance', lambda: puissance_de_l_acte(self.chantier))
+
     def garanties_vente(self, langue):
         def lire():
             from apps.ventes.utils.garanties import garanties_de_la_vente
@@ -616,9 +622,10 @@ def _bloc_systeme(chantier, lecture):
         f'{lg["quantite"]} × {lg["designation"]}' for lg in lignes[:3])
     batterie = any('batter' in (lg['designation'] or '').lower()
                    for lg in lignes)
-    kwc = chantier.puissance_installee_kwc
+    kwc, a_renseigner = lecture.puissance()
     return {
         'puissance_kwc': None if kwc is None else f'{_q(kwc):f}',
+        **({'puissance_a_renseigner': True} if a_renseigner else {}),
         'resume': resume,
         'avec_batterie': batterie,
         'lignes': lignes,

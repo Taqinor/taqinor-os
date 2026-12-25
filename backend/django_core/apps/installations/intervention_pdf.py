@@ -343,7 +343,8 @@ def compte_rendu_pdf(intervention, prenoms=False):
     ``prenoms`` : porte publique du client — intervenants par leur prénom."""
     inst = intervention.installation
     client = getattr(inst, 'client', None)
-    context = _company_context(company=intervention.company)
+    from apps.ventes.utils.mentions_societe import poser_mention_capital
+    context = poser_mention_capital(_company_context(company=intervention.company))
     context.update({
         'intervention': intervention,
         'type_intervention': intervention.get_type_intervention_display(),

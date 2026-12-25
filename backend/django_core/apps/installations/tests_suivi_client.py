@@ -171,7 +171,7 @@ class SuiviClientTests(TestCase):
         self.assertEqual(corps['pose']['confirmation_client']['etat'], 'a_confirmer')  # ACHT1902
         # Décision du 25/12/2026 : le devis signé ; pas de reçu sans acompte.
         self.assertEqual(corps['documents'], [{
-            'libelle': 'Devis signé', 'date': '2026-12-01',
+            'libelle': 'Devis accepté', 'date': '2026-12-01',
             'url': f'{PUBLIC}{self.token}/devis-signe/'}])
         self.assertEqual(corps['equipe'], {'chef_prenom': 'Hamza', 'effectif': 1})
         # ACHT1502 — lead sans commercial : aucun conseiller (l'auteur du
@@ -310,7 +310,7 @@ class SuiviClientTests(TestCase):
         public = self._public()
         documents = public.json()['suivi_client']['documents']
         self.assertEqual(documents, [
-            {'libelle': 'Devis signé', 'date': '2026-12-01', 'url': f'{PUBLIC}{self.token}/devis-signe/'},
+            {'libelle': 'Devis accepté', 'date': '2026-12-01', 'url': f'{PUBLIC}{self.token}/devis-signe/'},
             {'libelle': "Reçu de l'acompte", 'date': '2026-12-02', 'url': f'{PUBLIC}{self.token}/recu-acompte/'}])
         self.assertEqual(self._personnel().json(), public.json()['suivi_client'])
         for cle, servi in zip(('exemple_document_devis_signe', 'exemple_document_recu_acompte'), documents):
@@ -386,7 +386,7 @@ class SuiviClientTests(TestCase):
         self._acompte(montant='-500.00')
         self._acompte(type_facture='solde')
         self.assertEqual([d['libelle'] for d in self._public().json()['suivi_client']['documents']],
-                         ['Devis signé'])
+                         ['Devis accepté'])
         self._refuse('recu-acompte')
 
     def test_recu_absent_quand_la_facture_d_acompte_est_annulee(self):
@@ -396,7 +396,7 @@ class SuiviClientTests(TestCase):
         Facture.objects.filter(pk=paiement.facture_id).update(statut=Facture.Statut.ANNULEE)
         self._refuse('recu-acompte')
         self.assertEqual([d['libelle'] for d in self._public().json()['suivi_client']['documents']],
-                         ['Devis signé'])
+                         ['Devis accepté'])
 
     def test_chantier_ou_intervention_annules_ne_servent_plus_ces_pdf(self):
         self._acompte()
@@ -421,7 +421,7 @@ class SuiviClientTests(TestCase):
         self._acompte()
         r = self._personnel(user=self.chef)
         self.assertEqual((r.status_code, [(d['libelle'], d['url']) for d in r.json()['documents']]),
-                         (200, [('Devis signé', None), ("Reçu de l'acompte", None)]))
+                         (200, [('Devis accepté', None), ("Reçu de l'acompte", None)]))
         self.assertEqual(len(self._personnel().json()['documents']), 2)
 
     def test_autre_societe_404(self):

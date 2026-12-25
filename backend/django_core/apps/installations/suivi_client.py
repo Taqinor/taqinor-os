@@ -47,6 +47,10 @@ MOTS_DU_CLIENT = {
 
 LIBELLE_MATERIEL_RECU = 'Matériel reçu'
 
+#: Le PDF remis garde son cadre « Bon pour accord » vide (moteur de devis) : il
+#: ne s'appelle pas « signé » tant qu'il ne montre pas la signature.
+LIBELLE_DEVIS = 'Devis accepté'
+
 CLES = ('societe', 'client_nom', 'salutation_client', 'etape_courante', 'etapes',
         'pose', 'prochain_passage', 'equipe', 'nouvelles', 'garanties', 'documents',
         'conseiller')
@@ -396,7 +400,7 @@ def _jeton_servi(installation):
 
 
 def _documents_de_la_vente(installation, request, jeton, date_signature):
-    """« Devis signé » et « Reçu de l'acompte », sans montant ni référence.
+    """« Devis accepté » et « Reçu de l'acompte », sans montant ni référence.
 
     ``jeton`` : celui de la page publique ouverte. Sans lui (aperçu du bureau),
     les mêmes lignes que le client, avec un jeton encore servi et seulement
@@ -414,7 +418,7 @@ def _documents_de_la_vente(installation, request, jeton, date_signature):
         return []
     if vente['devis_id'] != installation.devis_id:  # révision acceptée depuis
         date_signature = _iso(vente['date_acceptation'])
-    docs = [{'libelle': 'Devis signé', 'date': date_signature,
+    docs = [{'libelle': LIBELLE_DEVIS, 'date': date_signature,
              'url': jeton and URL_DOCUMENT.format(jeton=jeton, document='devis-signe')}]
     if vente['acompte_le']:
         docs.append({'libelle': "Reçu de l'acompte", 'date': _iso(vente['acompte_le']),

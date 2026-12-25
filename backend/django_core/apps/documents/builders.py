@@ -55,6 +55,7 @@ _BON_LIVRAISON_LIBELLES = {
         'livre_a': 'Livré à',
         'date_livraison': 'Date de livraison',
         'puissance': 'Puissance',
+        'a_renseigner': 'à renseigner',
         'designation': 'Désignation',
         'quantite': 'Quantité',
         'aucun_article': 'Aucun article rattaché à ce chantier.',
@@ -69,6 +70,7 @@ _BON_LIVRAISON_LIBELLES = {
         'livre_a': 'التسليم إلى',
         'date_livraison': 'تاريخ التسليم',
         'puissance': 'القدرة',
+        'a_renseigner': 'تُحدَّد لاحقًا',
         'designation': 'البيان',
         'quantite': 'الكمية',
         'aucun_article': 'لا يوجد أي عنصر مرتبط بهذا الورش.',
@@ -93,6 +95,7 @@ _PV_RECEPTION_LIBELLES = {
                   "d'installation du système photovoltaïque réalisé par"),
         'intro_fin': 'pour le client ci-dessus.',
         'puissance': 'Puissance',
+        'a_renseigner': 'à renseigner',
         'type': 'Type',
         'raccordement': 'Raccordement',
         'mise_en_service': 'Mise en service',
@@ -120,6 +123,7 @@ _PV_RECEPTION_LIBELLES = {
         'intro': 'يثبت هذا المحضر استلام أشغال تركيب النظام الكهروضوئي المنجز من طرف',
         'intro_fin': 'لفائدة الزبون المذكور أعلاه.',
         'puissance': 'القدرة',
+        'a_renseigner': 'تُحدَّد لاحقًا',
         'type': 'النوع',
         'raccordement': 'الربط',
         'mise_en_service': 'التشغيل',
@@ -201,8 +205,11 @@ def _systeme_summary(chantier):
         chantier.get_type_installation_display()
         if chantier.type_installation else None
     )
+    from .puissance_acte import puissance_de_l_acte
+    kwc, a_renseigner = puissance_de_l_acte(chantier)
     return {
-        'puissance_kwc': chantier.puissance_installee_kwc,
+        'puissance_kwc': kwc,
+        'puissance_a_renseigner': a_renseigner,
         'type_installation': type_label,
         'raccordement': (
             chantier.get_raccordement_display()
@@ -1194,10 +1201,12 @@ def generate_attestation(chantier, attestation_type, date_emission=None):
         raise ValueError(f"Type d'attestation inconnu : {attestation_type}")
     ctx = _base_context(chantier)
 
-    puissance = (
-        f"de {nombre_compact(chantier.puissance_installee_kwc)} kWc"
-        if chantier.puissance_installee_kwc is not None else ""
-    )
+    systeme = ctx['systeme']
+    puissance = ''
+    if systeme['puissance_kwc'] is not None:
+        puissance = f"de {nombre_compact(systeme['puissance_kwc'])} kWc"
+    elif systeme['puissance_a_renseigner']:
+        puissance = "(puissance à renseigner)"
     client = chantier.client
     client_nom = ctx['client'].get('nom_complet', '')
     site = (adresse_et_ville(chantier.site_adresse, chantier.site_ville)

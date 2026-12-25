@@ -459,11 +459,11 @@ class FilChantierTests(TestCase):
         self.assertNotIn('message_client', self._genres(r))
 
     def test_compteurs_non_mesures(self):
-        # Le devis accepté du chantier : « Devis signé », seul document que la
+        # Le devis accepté du chantier : « Devis accepté », seul document que la
         # page du client liste ici ; un chantier annulé ne lui en montre aucun.
         vide = CONTRAT['exemple_vide']['compteurs']
         page = _auth(self.directeur).get(f'{BASE}{self.inst.id}/suivi-client/').data
-        self.assertEqual([d['libelle'] for d in page['documents']], ['Devis signé'])
+        self.assertEqual([d['libelle'] for d in page['documents']], ['Devis accepté'])
         r = self._fil(self.directeur)
         self.assertEqual(r.data['compteurs'], {**vide, 'documents': len(page['documents'])})
         Installation.objects.filter(pk=self.inst.pk).update(annule=True)

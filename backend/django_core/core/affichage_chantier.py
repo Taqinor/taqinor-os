@@ -8,7 +8,7 @@ import re
 import unicodedata
 from decimal import Decimal, InvalidOperation
 
-from core.formats_fr import formater_nombre
+from core.formats_fr import formater_montant, formater_nombre
 
 
 def nombre_compact(valeur):
@@ -27,6 +27,11 @@ def nombre_compact(valeur):
         return str(valeur)
     texte = formater_nombre(nombre, decimales=3, grouper=False)
     return texte.rstrip('0').rstrip(',')
+
+
+def montant_dh(valeur):
+    """« 294000.00 » → « 294 000,00 DH », le format des actes remis au client."""
+    return formater_montant(valeur, 'DH')
 
 
 def _comparable(texte):

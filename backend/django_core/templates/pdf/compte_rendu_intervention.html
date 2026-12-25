@@ -208,7 +208,12 @@
     </div>
   </div>
 
-  <div class="footer">{{ entreprise_nom }}{% if entreprise_telephone %} — {{ entreprise_telephone }}{% endif %}</div>
+  <div class="footer">
+    <strong>{{ entreprise_nom }}</strong>
+    {% if entreprise_adresse %} — {{ entreprise_adresse }}{% endif %}
+    {% if entreprise_telephone %} — {{ entreprise_telephone }}{% endif %}<br />
+    {% include "_mentions_societe.html" %}
+  </div>
 
 </div>
 </body>
