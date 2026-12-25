@@ -673,6 +673,30 @@ describe('FinDeJournee (ACHT1361)', () => {
     ouvrir.mockRestore()
   })
 
+  it('client opposé : le motif servi est dit, aucun geste d’envoi', () => {
+    const refuse = reponseContrat('installations', 'ma_tournee_journee', 'exemple_contact_refuse').data
+    const stop = { ...duBureau(arret('exemple')), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00Z' }
+    const { rerender } = render(<FinDeJournee stop={{ ...stop, contact_site: refuse, contact_site_telephone: null }} date={DATE} onRetour={() => {}} />)
+    expect(screen.getByText(`Pas d’envoi au client. ${refuse.motif}.`)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Envoyer le compte rendu/ })).not.toBeInTheDocument()
+    // Sans droit d'envoi, rien n'est proposé : rien n'est à expliquer.
+    rerender(<FinDeJournee stop={{ ...stop, contact_site: refuse, ecritures: {} }} date={DATE} onRetour={() => {}} />)
+    expect(screen.queryByText(/Pas d’envoi au client/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['numéro reconnu par le serveur', { wa_url: 'https://wa.me/212661000000?text=x', motif: null }, 'Au client, par WhatsApp. Rien ne part sans vous.', true],
+    ['aucun numéro', { wa_url: null, motif: 'Aucun numéro de contact sur la fiche' }, 'Aucun numéro de contact sur la fiche. Copiez le lien pour le lui transmettre.', false],
+  ])('aperçu du compte rendu, %s : la phrase vient de la réponse du serveur, jamais « choisissez le contact »', async (_cas, rep, phrase, ouvrable) => {
+    installationsApi.getLienRapportIntervention.mockResolvedValue({ data: { url: 'https://x.ma/intervention-rapport/abc', ...rep } })
+    const stop = { ...duBureau(arret('exemple')), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00Z' }
+    render(<FinDeJournee stop={{ ...stop, contact_site_telephone: ouvrable ? null : '0661000000' }} date={DATE} onRetour={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: /Envoyer le compte rendu/ }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent(phrase)
+    expect(document.body).not.toHaveTextContent(/Choisissez le contact/)
+    expect(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }).disabled).toBe(!ouvrable)
+  })
+
   it.each([
     ['lien absent', { data: {} }, /Le lien du compte rendu n’est pas disponible/],
     ['403', { reject: { response: { status: 403, data: { detail: 'Forbidden' } } } }, /Vous n’avez pas le droit d’envoyer ce compte rendu/],

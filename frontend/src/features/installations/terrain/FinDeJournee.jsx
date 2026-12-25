@@ -4,7 +4,6 @@ import { Camera, Check, ChevronLeft, CloudUpload, FileText, Minus, TriangleAlert
 import installationsApi from '../../../api/installationsApi'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import MicDicteeButton from '../../../components/MicDicteeButton'
-import { waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import {
   withOfflineFallback, FIELD_OPS, BINARY_OPS, filerChoixPhotos, oublierChoixPhotos, filerMot, laisserMot,
@@ -427,6 +426,21 @@ function GesteFin({ stop, enSuspens, fini, busy, onRetour, onStatut }) {
     </button>)
 }
 
+/* Le serveur dit si le client accepte d'être contacté : opposé, on dit le motif servi, sans geste d'envoi. */
+function CompteRenduClient({ stop, onEnvoyer }) {
+  const motif = stop.contact_site?.motif
+  if (motif) return <p className="ch-fin__aide">Pas d’envoi au client. {sansPoint(motif)}.</p>
+  return (
+    <button type="button" className="ch-fin__secondaire" onClick={onEnvoyer}>
+      <FileText className="size-5" aria-hidden="true" /> Envoyer le compte rendu au client
+    </button>
+  )
+}
+
+/* Le destinataire est choisi par le serveur ; sans numéro utilisable, il dit pourquoi et le lien reste à copier. */
+const versQui = (apercu) => (apercu?.wa_url ? 'Au client, par WhatsApp. Rien ne part sans vous.'
+  : `${sansPoint(apercu?.motif || 'Pas de lien WhatsApp pour ce client')}. Copiez le lien pour le lui transmettre.`)
+
 export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter }) {
   // Brouillon par arrêt et par jour : Retour ou rechargement ne le perd pas.
   const cleMot = `taqinor.fin-mot.${stop.id}`
@@ -642,7 +656,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
       }
       const message = `Bonjour, voici le compte rendu de notre intervention : ${url}`
       // ACRM50 : le lien WhatsApp vient du serveur, qui refuse (409) un client opposé.
-      setApercu({ message, url, wa_url: r?.data?.wa_url ?? '' })
+      setApercu({ message, url, wa_url: r?.data?.wa_url ?? '', motif: r?.data?.motif })
     } catch (err) {
       setRefus(err?.response?.status === 409
         ? phraseDuRefus(err, 'Ce client a demandé à ne plus être contacté.')
@@ -781,14 +795,12 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           </p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}
         {(fini || enSuspens) && !technicien && ecritureOuverte(stop, 'lien_rapport') && (
-          <button type="button" className="ch-fin__secondaire" onClick={envoyerCompteRendu}>
-            <FileText className="size-5" aria-hidden="true" /> Envoyer le compte rendu au client
-          </button>)}
+          <CompteRenduClient stop={stop} onEnvoyer={envoyerCompteRendu} />)}
       </footer>
       </div>
 
       <ApercuWhatsAppDialog apercu={apercu} titre="Envoyer le compte rendu"
-        description={waHref(stop.contact_site_telephone) ? 'Au contact sur site, par WhatsApp. Rien ne part sans vous.' : 'Choisissez le contact dans WhatsApp. Rien ne part sans vous.'}
+        description={versQui(apercu)}
         onFermer={() => setApercu(null)}
         onOuvrir={() => { window.open(apercu.wa_url, '_blank', 'noopener'); setApercu(null) }} />
     </div>
