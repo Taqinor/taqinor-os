@@ -1070,8 +1070,8 @@ def consigner_ville_calcul(devis, *, choisie=False):
     laquelle les études viennent d'être chiffrées (``ville_effective`` du lead
     du devis) et la ville tapée qui l'accompagne. N'écrit que si elle a
     changé ; best-effort, jamais le statut (règle #4). ``choisie`` : le vendeur
-    vient de CHOISIR cette ville — sans ce choix, un devis parti sans lead qui
-    n'avait pas de ville figée n'en reçoit pas (R11-20)."""
+    vient de CHOISIR cette ville — sans ce choix, la ville d'un devis parti
+    sans lead n'est jamais écrite ni réécrite (R11-20)."""
     from apps.crm.selectors import lead_du_devis
     try:
         valeur = ville_calcul_du_devis(devis, choisie=choisie)
@@ -1083,8 +1083,8 @@ def consigner_ville_calcul(devis, *, choisie=False):
         figee = (getattr(devis, 'etude_params', None) or {}).get('ville_calcul')
         if figee == valeur:
             return valeur
-        if not figee and not choisie and devis.statut != 'brouillon' and lead_du_devis(devis) is None:
-            return None
+        if not choisie and devis.statut != 'brouillon' and lead_du_devis(devis) is None:
+            return figee
         ecrire_etude(devis, proprietaire=PIPELINE, ville_calcul=valeur)
         return valeur
     except Exception:  # noqa: BLE001 — la consignation ne bloque rien (D-ENF22-BLE001)
@@ -1104,7 +1104,13 @@ def ville_calcul_du_devis(devis, *, choisie=False):
     if lead is None:
         site = ((devis.etude_params or {}).get('site') or {}) if choisie else {}
         ville = str(site.get('ville') or '').strip() or site_location_for_devis(devis)['site_ville']
-        return {'ville': ville, 'reference': ville} if ville else None
+        if not ville:
+            return None
+        valeur = {'ville': ville, 'reference': ville}
+        if (choisie and devis.statut != 'brouillon' and not (devis.etude_params or {}).get('etude_horaire')
+                and (devis.mode_installation or 'residentiel') == 'residentiel'):
+            valeur['choisie'] = True  # elle doit chiffrer un devis parti qui n'avait aucun bloc horaire
+        return valeur
     return {'ville': (getattr(lead, 'ville', '') or '').strip(),
             'reference': ville_effective(lead)}
 

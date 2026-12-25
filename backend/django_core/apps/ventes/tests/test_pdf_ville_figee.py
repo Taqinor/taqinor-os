@@ -300,6 +300,25 @@ class VilleFigeeAuChiffrage(TestCase):
                 apres = self._reenregistrer(devis, site={'ville': 'Agadir'})
                 self.assertEqual(apres.etude_params.get('ville_calcul'), {'ville': 'Agadir', 'reference': 'Agadir'})
 
+    def test_parti_ville_figee_sans_bloc_horaire_reenregistre_ne_change_rien(self):
+        """Lead retiré du brouillon après le chiffrage C&I, puis résidentiel et envoyé : ville figée, aucun bloc
+        horaire. Le réenregistrement ne calcule pas ce bloc et ne réécrit pas la ville."""
+        figee = {'ville': 'Douar X', 'reference': 'Agadir'}
+        devis = self._parti_sans_ville_figee('envoye', 'sans bloc', marche='residentiel', site={'ville': 'Agadir'})
+        Devis.objects.filter(pk=devis.pk).update(etude_params=dict(devis.etude_params, ville_calcul=figee))
+        avant = self._lu(devis)
+        apres = self._reenregistrer(devis, site={'ville': 'Agadir'})
+        self.assertNotIn('etude_horaire', apres.etude_params)
+        self.assertEqual(apres.etude_params['ville_calcul'], figee)
+        self.assertEqual(self._lu(apres), avant)
+
+    def test_parti_residentiel_le_vendeur_choisit_une_ville_elle_chiffre(self):
+        devis = self._parti_sans_ville_figee('envoye', 'choix res', marche='residentiel')
+        apres = self._reenregistrer(devis, site={'ville': 'Agadir'})
+        self.assertIn('etude_horaire', apres.etude_params)
+        chiffres = self._chiffres(apres)
+        self.assertEqual(self._chiffres(self._reenregistrer(apres, site={'ville': 'Agadir'})), chiffres)
+
     def test_parti_sans_ville_figee_le_vendeur_choisit_une_ville(self):
         devis = self._parti_sans_ville_figee('envoye', 'choix')
         apres = self._reenregistrer(devis, site={'ville': 'Agadir'})
