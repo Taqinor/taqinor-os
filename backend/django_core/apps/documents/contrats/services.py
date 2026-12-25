@@ -686,6 +686,10 @@ def _trace_visible(octets, dims):
     with Image.open(io.BytesIO(octets), formats=['PNG']) as image:
         if image.size != dims:
             raise ValueError('dimensions contradictoires')
+        # Le moteur de PDF règle Pillow pour compléter en silence une image
+        # tronquée : ce contrôle des blocs, lui, la refuse toujours.
+        image.verify()
+    with Image.open(io.BytesIO(octets), formats=['PNG']) as image:
         rouge, vert, bleu, alpha = image.convert('RGBA').split()
     sombre = ImageChops.darker(ImageChops.darker(rouge, vert), bleu)
     encre = ImageChops.multiply(sombre.point(lambda v: 255 * (v < 255)),

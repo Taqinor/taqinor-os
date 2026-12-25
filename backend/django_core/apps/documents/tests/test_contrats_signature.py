@@ -394,11 +394,14 @@ class TraceVisibleTests(SimpleTestCase):
                             ('en-tête seul', entier[:33]),
                             ('tronquée', entier[:len(entier) // 2]),
                             ('sans en-tête', entier[:8] + entier[33:])):
-            with self.subTest(image=nom):
-                self.assertEqual(
-                    self._refus('data:image/png;base64,'
-                                + base64.b64encode(octets).decode()),
-                    'Signature : image illisible.')
+            # Vrai dès que le moteur de PDF est chargé (réglage du processus).
+            for complete in (False, True):
+                with self.subTest(image=nom, complete=complete), mock.patch(
+                        'PIL.ImageFile.LOAD_TRUNCATED_IMAGES', complete):
+                    self.assertEqual(
+                        self._refus('data:image/png;base64,'
+                                    + base64.b64encode(octets).decode()),
+                        'Signature : image illisible.')
 
     def test_une_image_geante_n_est_jamais_decodee(self):
         """Refusée sur ses dimensions annoncées, avant tout décodage ; un
