@@ -44,12 +44,12 @@ class EmissionRefusee(Exception):
     Porte ``motif`` (le message français) pour que les vues le renvoient tel
     quel dans un 400 sans jamais reformuler la règle métier."""
 
-    def __init__(self, motif, champ=None, etat=False):
+    def __init__(self, motif, champ=None, etat=False, code=None):
         super().__init__(motif)
         self.motif = motif
         # api-fuzz — ``etat`` : le refus tient à l'ÉTAT des données (version
         # remplacée, vente déjà facturée), pas au corps : l'écran répond 409.
-        self.etat = etat
+        self.etat, self.code = etat, code
         # CIQ217 — le champ fautif (p. ex. ``client.ice``), pour l'afficher
         # sous le champ ; None pour les refus qui ne visent aucun champ.
         self.champ = champ
@@ -124,6 +124,9 @@ def emettre_facture(facture, *, user=None, source='', exiger_lignes=False,
         raise EmissionRefusee(
             'La facture doit contenir au moins une ligne.')
     verifier_ice_client_entreprise(facture)
+    from apps.facturation.reemission import refus_total_sous_le_paye
+    if motif := refus_total_sous_le_paye(facture):
+        raise EmissionRefusee(motif, etat=True, code='total_sous_le_paye')
     from .facturation_vente import verrouiller_emission
     with transaction.atomic():  # ATOT58 — vente verrouillée de la borne à ÉMISE
         verrouiller_emission(facture, statut)
