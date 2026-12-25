@@ -1,16 +1,134 @@
-PRÊT À JUGER 23d76949db (tête du code ; ce rapport est le commit suivant). Réserves : base de test posée sans migrations de données, attente de PVGIS mesurée mais non traitée (décision), marge de la borne de la planche en CI non prouvée.
+PRÊT À JUGER 7501579dee (tête du code ; ce rapport est le commit suivant). Réserves : base de test posée sans les migrations de données ; attente de PVGIS réduite mais pas supprimée (décision) ; marge de la borne de la planche en CI non prouvée ; `ToitureDesign.golden.test.jsx` non lancé (aucun fichier frontend touché).
 
 # Cloud 9 — lenteurs (lot69) — rapport
 
-Base : `origin/main` 235d6c3b2. Branche : `lot69/cloud9-lenteurs`. Rien n'est coché, aucune PR.
-État au 25/12/2026, 02 h UTC.
+Branche `lot69/cloud9-lenteurs`, fusionnée avec `origin/main` f0d34ca399 (lots 82 et 83). Rien n'est coché, aucune PR,
+aucune fusion, aucun déploiement, aucun appel à PVGIS. État au 25/12/2026.
 
-| Point | Résultat | Preuve d'identité | Exécuté / raisonné |
+## Ce tour-ci (relance du 25/12)
+
+| Fait | Commit | Vérifié par |
+|---|---|---|
+| Fusion de `origin/main` f0d34ca399, 2 conflits résolus (`views/electrique.py`, `empreinte_livrable.py`) | e37d51d0ba | contrôle ci-dessous |
+| Références d'identité régénérées par le code de `main` SEUL, bornes de requêtes remesurées et resserrées, script de mesure des lectures au dépôt | 18ea973757 | 13 tests d'identité et de bornes verts |
+| Plan par défaut de l'aperçu sans les comparaisons facultatives (`comparer=False`) | 7501579dee | `SansAppelFacultatifTest`, dans le contrôle |
+
+Rendu : `VERSION_RENDU` reste 8 (celle de `main`), aucun golden régénéré : la branche ne change aucun octet de sortie.
+La valeur figée `EMPREINTE_DU_RENDU[8]` est refigée (e28ae3ad…, `main` : e249585c…) parce que la garde hache le CODE
+qui imprime ; `garde_rendu.py` ne demande aucune montée de version.
+
+## Mesures avant → après, après la fusion (toutes exécutées ce tour)
+
+**Planche de 2 000 modules** — `python docs/audits/l5-calepinage/cloud/cloud9_mesure_planche.py <930d66a9f0> <f0d34ca399> .`
+(charge 0,4 ; meilleur / médiane / moyenne en ms, 3 tours) :
+
+| Code | Tour 1 | Tour 2 | Tour 3 | Octets |
+|---|---|---|---|---|
+| 930d66a9f0 (référence) | 2,5 / 2,6 / 2,6 | 2,5 / 2,7 / 2,7 | 2,6 / 2,9 / 3,2 | 121 882 |
+| `main` f0d34ca399 (avant) | 7,5 / 7,9 / 7,9 | 5,8 / 6,0 / 6,0 | 7,4 / 7,6 / 7,7 | 123 148 |
+| branche (après) | 4,9 / 5,2 / 5,2 | 5,0 / 5,3 / 5,4 | 5,0 / 5,4 / 5,8 | 123 148 |
+
+Le tour 2 de `main` à 5,8 ms est un des deux régimes de cette machine (voir plus bas), pas un autre code.
+`test_cal224_perf` (borne de 30 ms en moyenne, parité des 96 feuilles) : 7 tests verts, 3 lancements sur 3.
+
+**Lectures de l'étape Électrique et aperçu** — `cd backend/django_core; DB_NAME=<base> python
+../../docs/audits/l5-calepinage/cloud/cloud9_mesure_lectures.py [racine du code]`, 5 appels, charge ~0,8, PVGIS coupé.
+Avant = `main` f0d34ca399, après = e37d51d0ba. Meilleur ms ; médiane ms ; requêtes SQL.
+
+| Dossier « conception » | Meilleur | Médiane | SQL |
 |---|---|---|---|
-| 1. Planche 2 000 modules | 7,5 → 4,9 ms (meilleur), ×1,5 ; référence 2,5 | 96 feuilles au même SHA-256, vert avant et après | exécuté |
-| 2a. Aperçu du générateur | SQL 176 → 37 ; calcul 2,3 → 1,05 s (résidentiel) | 5 goldens + 23 aperçus avant / après identiques | exécuté |
-| 2b. Lectures de l'étape Électrique | SQL 149 → 74 (configurations), 158 → 71 (évaluer) | 2 030 réponses avant / après identiques | exécuté |
-| Les 58 s et les > 20 s de la revue | non reproduits ; PVGIS muet = 102 s d'aperçu (horloge simulée) | sans objet | mesuré à horloge simulée, NON traité (décision) |
+| resultat | 168 → 136 | 179 → 154 | 94 → 53 |
+| entree-electrique | 179 → 150 | 202 → 159 | 96 → 61 |
+| configurations-onduleur | 295 → 168 | 318 → 174 | 157 → 62 |
+| raccordement | 238 → 141 | 246 → 146 | 117 → 54 |
+| troncons | 165 → 122 | 179 → 131 | 87 → 49 |
+| equipements | 15 → 14 | 15 → 15 | 5 → 5 |
+| apercu-devis | 132 → 110 | 150 → 113 | 69 → 41 |
+| pret-a-envoyer | 211 → 147 | 232 → 149 | 102 → 56 |
+| evaluer-electrique | 323 → 151 | 333 → 159 | 165 → 57 |
+| evaluer-electrique, essai | 182 → 129 | 206 → 139 | 90 → 52 |
+
+| Dossier « saisi » | Meilleur | Médiane | SQL |
+|---|---|---|---|
+| resultat | 87 → 93 | 88 → 96 | 37 → 34 |
+| entree-electrique | 107 → 106 | 114 → 109 | 43 → 41 |
+| configurations-onduleur | 177 → 95 | 191 → 102 | 96 → 37 |
+| raccordement | 124 → 93 | 128 → 96 | 54 → 33 |
+| troncons | 64 → 68 | 67 → 70 | 26 → 25 |
+| equipements | 36 → 34 | 38 → 35 | 14 → 12 |
+| apercu-devis | 25 → 22 | 26 → 26 | 9 → 9 |
+| pret-a-envoyer | 174 → 139 | 175 → 143 | 74 → 54 |
+| evaluer-electrique | 298 → 157 | 305 → 159 | 146 → 58 |
+| evaluer-electrique, essai | 94 → 82 | 98 → 84 | 42 → 29 |
+| conception-electrique | 40 → 41 | 41 → 45 | 12 → 12 |
+
+| Aperçu du générateur | Meilleur | Médiane | SQL |
+|---|---|---|---|
+| résidentiel libre | 897 → 544 | 961 → 607 | 176 → 37 |
+| saisies de l'écran | 2268 → 1063 | 2321 → 1153 | 180 → 41 |
+| 9 panneaux imposés | 1256 → 750 | 1564 → 792 | 155 → 40 |
+| commercial, deux options | 919 → 851 | 1039 → 986 | 79 → 76 |
+| agricole | 120 → 98 | 122 → 101 | 29 → 27 |
+
+Rien à gagner, dit tel quel : `resultat`, `troncons` et `conception-electrique` du dossier « saisi » (± le bruit),
+`equipements`, commerce / industrie et agricole (un seul calcul légitime).
+
+**Plan par défaut de l'aperçu (attente de PVGIS)** — `DB_NAME=<base> python manage.py test
+apps.calepinage.tests.test_plan_par_defaut` (dans le contrôle : vert). Appels réseau par aperçu, comptés sur un faux
+transport au vrai client : module non bifacial 6 → 1 ; bifacial 6 → 2 (7 → 2 si PVGIS refuse la série à 0°) ; année
+type 2 → 1. Le dict ENTIER rendu est égal avec et sans les comparaisons dans 7 cas (monofacial, bifacial au modèle
+horaire, bifacial en repli, année type, année type bifaciale, horizon, bifacial + horizon). Sans la ligne du produit
+la garde échoue (7 sous-tests, dit par la lane, non rejoué par moi). Le gain en SECONDES n'est pas mesuré (aucun
+appel réel permis) : il vaut le nombre d'appels retirés × la latence de PVGIS.
+
+## Contrôle complet après fusion (une fois, tête 7501579dee, un seul script, sortie résumée)
+
+```
+check_forme_code --base origin/main : exit 0 ; OK — forme du code conforme (C20).
+check_test_placement : exit 0 ; OK — placement des tests conforme (AMET84).
+codemap_fingerprint --check : exit 0 ; plan fingerprint OK (7d827af7…)
+garde_rendu : exit 0 ; VERSION_RENDU 8 : e28ae3ad… ; fichiers modifiés : 0
+flake8 calepinage+ventes : exit 0 ; 0 ligne
+lint-imports : exit 0 ; Contracts: 22 kept, 0 broken.
+tests (11 modules calepinage et ventes touchés) : exit 0 ; Ran 639 tests in 805.051s ; OK
+ci_guards backend-lint-fast : exit 0
+ci_guards stage-names : exit 1 ; UN seul pas rouge : QAH11
+tests voisins du plan par défaut (4 modules) : Ran 140 tests in 136.528s ; OK
+```
+
+- QAH11 (`scripts.tests.test_nightly_qa_scripts`) : 1 échec, `test_message_suit_le_journal_du_serveur`, 7 tests
+  sautés faute de `pwsh`. MÊME échec, même nom, sur `origin/main` f0d34ca399 pur dans cette machine (rejoué) : il
+  ne vient pas de la branche.
+- `node --test "src/**/*.test.mjs"` (bloc du job frontend-static) : 4 587 tests, 17 échecs sur la branche ET sur
+  `origin/main` pur, MÊMES 17 noms (listes comparées par `diff`) ; pas de `node_modules` ici. La branche ne modifie
+  aucun fichier de `frontend/` ni d'`apps/web/` (`git diff --name-only origin/main HEAD` : 0).
+- `ToitureDesign.golden.test.jsx` : NON lancé (il lui faut `npm ci` et vitest) ; même raison, aucun fichier frontend.
+- Modules de test : `test_pv78_conception_lead`, `test_conception_lead`, `test_calx390_budgets_requetes`,
+  `test_cal224_perf`, `test_cal171_planche`, `test_acal_empreinte_livrable`, `test_cal174_endpoints_planche`,
+  `test_acal_materiel_electrique`, `test_acal_cible_lead`, `test_plan_par_defaut`, `test_calx5_simulation` ; puis
+  `test_acal_refus_nommes`, `test_chiffrage_conception`, `test_qf3_method_block`, `test_regles_calcul_nouveaux_rendus`.
+- Non comparés par noms à `main` : inutile, tout est vert. Sur `main` pur, mes bornes sont rouges comme attendu
+  (ex. « 176 not less than or equal to 40 », « 858 != 0 : 1144 compositions, 286 distinctes », evaluer 165 > 57).
+
+## Réserves du rapport précédent, une par une
+
+| Réserve | État |
+|---|---|
+| Base de test sans migrations de données (`migrate --run-syncdb`) | RESTE. 2 424 migrations : 1 326 après 95 min ici. La CI du lot fera foi. |
+| Attente de PVGIS mesurée, non traitée | LEVÉE EN PARTIE : 6 appels → 1 par aperçu (7501579dee). RESTE : PVGIS muet coûte encore 5 s de températures + 3 essais × 30 s de la série du pan ; délais, mémoire d'un échec, tâche de fond = décision du fondateur (la réponse pourrait différer). |
+| Marge de la borne de la planche en CI non prouvée | RESTE. Ici 5,2 ms de moyenne pour une borne de 30 ; la CI mesurait 36,4 et 32,8 avant un gain de ×1,5. Repli : `git revert c402366ad3` (retour au meilleur de 20). |
+| Mesures pas rejouables au dépôt | LEVÉE pour la planche et les lectures (deux scripts au dépôt). RESTE pour le tableau « PVGIS muet / lent » (horloge simulée, scripts hors dépôt) ; le compte d'appels, lui, est un test. |
+| Bornes de requêtes à resserrer | LEVÉE (18ea973757) : `REQUETES_MAX` remesuré après la fusion. |
+| Temps des lectures pas mesurés au calme | LEVÉE : tableaux ci-dessus. |
+| `dump.rdb` de Redis commité par erreur (c36679048f), retiré ensuite | RESTE dans l'historique de la branche (données d'essai seulement) ; un squash l'efface. Pas de réécriture d'historique permise ici. |
+| Empreinte du rendu refigée sans montée de version | Information, pas un défaut : voir plus haut. |
+| Non couverts par les relectures adverses : pompage, appel d'offres, `apercu-devis/?surfaces=`, pose réellement simulée, lead avec GPS | RESTE, non repris ce tour. |
+| Défaut préexistant : `temperature_min_c` de 80 en base → erreur 500 | RESTE, hors mission, non traité. |
+
+Non vérifié ce tour : les relectures adverses (2 030 réponses, 23 aperçus) datent d'AVANT la fusion de `main` ; après
+la fusion, l'identité tient par les tests figés (références produites par `main` seul), pas par une nouvelle relecture.
+
+# Détail par point (écrit avant la fusion ; base d'alors : `main` 235d6c3b2, chiffres d'alors)
 
 ## 1. Planche de 2 000 modules — TRAITÉ, sur la branche
 
@@ -119,7 +237,7 @@ dépôt, PAS encore rejouables au dépôt) :
 - Appels faits puis jetés par l'aperçu : tout sauf la série de référence (autre base, série horizontale pour un module
   non bifacial, PVcalc, NASA POWER).
 
-**Ce qui pourrait être gagné sans changer la réponse, PAS fait** : appeler le plan par défaut avec `comparer=False`
+**Ce qui pouvait être gagné sans changer la réponse — FAIT depuis (7501579dee, voir en tête)** ; texte d'origine : appeler le plan par défaut avec `comparer=False`
 (paramètre existant de `simuler_calepinage`, déjà employé par le balayage). Vérifié par deux agents sur un cas : plan
 identique, 7 appels → 2, 4 → 2 s à 1 s par appel ; à 15 s par appel, environ 20 s au lieu de 45 (calculé). Non fait
 parce que non prouvé pour un module bifacial (la série horizontale y sert) ni sur un plan complet, et parce que cela
@@ -140,23 +258,3 @@ aperçu montrerait la production de la ville) ; lire les températures sans rés
   est lu une fois pour tous les rôles) : NON remesuré, les bornes de requêtes pourraient être resserrées.
 - Bissection des commits fautifs : faite pour la planche seulement. Pour l'aperçu et l'Électrique, aucun commit
   n'a été cherché : la lenteur vue en revue ne vient pas d'une régression de calcul mais de l'attente du réseau.
-
-## Contrôle complet (une fois, sur 0260d7537d, résumé)
-
-- `python scripts/ci_guards.py backend-lint-fast` : exit 0.
-- `python scripts/ci_guards.py stage-names` : 2 rouges, tous deux de l'environnement de la session : QAH11 (`pwsh`
-  absent de la machine) et la garde de propriété, à cause d'un `dump.rdb` de Redis commité par erreur dans
-  c36679048f et retiré au commit suivant ; `python scripts/check_ownership.py` rejoué seul ensuite : OK. Le fichier
-  reste dans l'historique de la branche (file d'attente des tests, données d'essai seulement) : un squash l'efface.
-- `lint-imports` : 22 contrats tenus, 0 rompu.
-- Tests des modules touchés (13 modules ventes et calepinage, dont `test_conception_lead` entier) : 565 tests, OK.
-- Gardes de forme (C20) et de placement des tests (AMET84) : OK. Pour cela les preuves vivent dans des modules
-  existants : `test_cal224_perf.py`, `test_calx390_budgets_requetes.py`, `test_pv78_conception_lead.py`.
-
-## Limites à connaître
-
-- Aucune base MIGRÉE n'a pu être construite : les 2 424 migrations n'étaient qu'à 1 326 après 95 min ; arrêtées.
-  Tous les tests avec base ont tourné sur une base posée par `migrate --run-syncdb` (sans les migrations de
-  données). La CI du lot fera foi.
-- `EMPREINTE_DU_RENDU[7]` refigée sans montée de version (voir point 1).
-- Rien n'est coché, aucune PR, aucun appel à PVGIS (un seul, au début, refusé par le proxy : rien reçu).
