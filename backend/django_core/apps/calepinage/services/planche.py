@@ -391,8 +391,8 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
         # rangée que le document porte, par centre : une structure PARALLÈLE
         # (``pan['modules']`` reste une liste de centres, clé de dict dans
         # les rangées, la fixation et le plan de câblage).
-        reperes, orients = {}, {}
-        modules = _modules_du_pan(geometrie, local, reperes, orients)
+        reperes, orients, tournes = {}, {}, set()
+        modules = _modules_du_pan(geometrie, local, reperes, orients, tournes)
         lu = devis[rang - 1]
         pan = {
             'repere': str(zone.get('id') or 'PAN-%d' % rang),
@@ -418,7 +418,7 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
                 geometrie.get('panelOrientation')
                 if geometrie.get('panelOrientation') in MODES_DE_POSE
                 else None),
-            'orientations_par_module': orients,
+            'orientations_par_module': orients, 'modules_tournes': tournes,
             # ACAL263 — le module de CE pan (catalogue puis repli kit).
             'module_m': _dimensions_module(roof_layout, zone),
             'batiment': str(zone.get('buildingId') or ''),
@@ -641,7 +641,7 @@ def _repere_du_panneau(panneau):
     return numero, rangee
 
 
-def _modules_du_pan(geometrie, local, reperes=None, orients=None):
+def _modules_du_pan(geometrie, local, reperes=None, orients=None, tournes=None):
     """Centres des modules POSÉS, en mètres dans le repère de la planche.
 
     ``panels`` porte des centres ENU relatifs à ``origin`` (``[lng, lat]``) :
@@ -649,7 +649,8 @@ def _modules_du_pan(geometrie, local, reperes=None, orients=None):
     décalages. Ce sont les cellules RÉELLEMENT OCCUPÉES (PV27) — jamais les
     ``count`` premières d'un pavage, qui effaceraient une édition manuelle.
     ``orients`` (ACAL601), quand il est donné, reçoit ``{centre: orient}``
-    pour les modules qui DÉCLARENT ``portrait`` ou ``landscape``.
+    pour les modules qui DÉCLARENT ``portrait`` ou ``landscape`` ; ``tournes``
+    les centres tournés à la main hors demi-tour (``angleDeg``).
     """
     panneaux = geometrie.get('panels')
     if not isinstance(panneaux, (list, tuple)):
@@ -669,6 +670,8 @@ def _modules_du_pan(geometrie, local, reperes=None, orients=None):
         centres.append(centre)
         if orients is not None and panneau.get('orient') in ORIENTATIONS:
             orients[centre] = panneau['orient']
+        if tournes is not None and (_nombre(panneau.get('angleDeg')) or 0) % 180:
+            tournes.add(centre)
         if reperes is not None:
             numero, rangee = _repere_du_panneau(panneau)
             if numero is not None or rangee is not None:
@@ -879,14 +882,15 @@ def coins_du_module(pan, centre):
     dans la pente : l'autre côté × cos(pente). Les axes sont ceux de
     ``rangees._axes`` : f = (sin az, cos az) (vers l'aval), u = (-cos az,
     sin az) (le long de la rangée). Sans cotes de module, azimut, pente ou
-    pose lisible (``mixed`` lit la pose du module), rien n'est rendu."""
+    pose lisible (``mixed`` lit la pose du module), ni pour un module tourné à
+    la main hors demi-tour, rien n'est rendu."""
     cotes = pan.get('module_m')
     azimut, pente = pan.get('azimut_deg'), pan.get('pente_deg')
     pose = pan.get('orientation_modules')
     if pose == 'mixed':
         pose = (pan.get('orientations_par_module') or {}).get(centre)
     if cotes is None or azimut is None or pente is None \
-            or pose not in ORIENTATIONS:
+            or pose not in ORIENTATIONS or centre in pan.get('modules_tournes', ()):
         return None
     grand, petit = max(cotes), min(cotes)
     rangee, autre = (petit, grand) if pose == 'portrait' else (grand, petit)

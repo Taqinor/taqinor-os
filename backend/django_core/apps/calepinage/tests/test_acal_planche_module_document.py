@@ -6,6 +6,7 @@ n'est plus qu'un repli quand le pan ne designe aucun modele du catalogue.
 Essais purs (aucune base).
 """
 import copy
+import re
 
 from django.test import SimpleTestCase
 
@@ -13,7 +14,7 @@ from apps.calepinage.services.documents.plan_cablage import _plan_de_cablage
 from apps.calepinage.services.export_dxf import _document_dxf
 from apps.calepinage.services.io_layout import module_du_pan
 from apps.calepinage.services.planche import (
-    VERT_MODULE_FOND, _dimensions_module, geometrie_de_planche, svg_de_planche,
+    VERT_MODULE_FOND, _dimensions_module, coins_du_module, geometrie_de_planche, svg_de_planche,
 )
 from apps.calepinage.services.planche_pan import MOTIF_SANS_ORIENTATION, _svgs_de_pans
 
@@ -189,3 +190,37 @@ class ModulesDessinesEgalentLaPoseTest(SimpleTestCase):
         feuille = _svgs_de_pans(layout, [])[0]
         self.assertIn('dimensions', feuille)
         self.assertNotIn('orientation du module non', feuille)
+
+
+class ModuleTourneALaMainTest(SimpleTestCase):
+    """``panels[].angleDeg`` : l'emprise droite d'un module tourné d'un quart de
+    tour (ou de biais) est fausse — la cote « Est : 0,01 m » imprimée au
+    poseur pour 0,55 m réel. Sans emprise, la feuille le dit."""
+
+    def _layout(self, angle):
+        zone = _zone(1, 3, azimut=180.0, pente=15.0, pose='landscape', module_id='produit-1')
+        zone['geometry']['panels'][1].update(cx=3.8, angleDeg=angle)
+        return _conception(zone)
+
+    def test_un_module_tourne_n_a_ni_emprise_ni_cote_aux_rives(self):
+        for angle in (90.0, 270.0, 30.0):
+            with self.subTest(angle):
+                geometrie = geometrie_de_planche(self._layout(angle))
+                pan = geometrie['pans'][0]
+                droit, tourne = pan['modules'][0], pan['modules'][1]
+                self.assertIsNotNone(coins_du_module(pan, droit))
+                self.assertIsNone(coins_du_module(pan, tourne))
+                feuille = _svgs_de_pans(self._layout(angle), [])[0]
+                texte = ' '.join(re.sub(r'<[^>]*>', ' ', feuille).split())  # la phrase est repliée
+                self.assertIn(MOTIF_SANS_ORIENTATION, texte)
+                self.assertNotIn('Est : ', texte)
+                espace = _document_dxf(geometrie).modelspace()
+                self.assertEqual(len(espace.query('LWPOLYLINE[layer=="MODULES"]')), 2)
+                self.assertEqual(len(espace.query('POINT[layer=="MODULES"]')), 1)
+
+    def test_un_demi_tour_garde_l_emprise_et_les_cotes(self):
+        for angle in (0, 180.0, -180.0):
+            with self.subTest(angle):
+                feuille = _svgs_de_pans(self._layout(angle), [])[0]
+                self.assertNotIn(MOTIF_SANS_ORIENTATION, feuille)
+                self.assertIn('Est : ', feuille)
