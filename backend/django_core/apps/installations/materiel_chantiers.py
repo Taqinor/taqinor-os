@@ -185,20 +185,26 @@ def _demande_servie(demandes):
             'quantite': ligne.get('quantite'), 'unite': ligne.get('unite')}
 
 
-def _designations(inst, lignes=()):
-    """Clé de recherche de l'écran : les désignations distinctes du matériel du
+def _designations(inst, lignes=(), produits=None):
+    """Clé de recherche de l'écran : les désignations distinctes du MATÉRIEL du
     chantier (nomenclature gelée, puis ``lignes`` d'approvisionnement déjà
-    lues). Aucune requête."""
+    lues). T6-3 — jamais une prestation : aucune liste ne la montre, chercher
+    « installation » rendait tous les chantiers. ``produits`` = ``{id: produit}``
+    (``_produits``) ; une ligne libre se reconnaît à son nom. Aucune requête."""
     from .field_services import _bom_lines
+    connus = produits or {}
+    materiel = [li for li in _bom_lines(inst) if not _est_prestation(
+        connus.get(li['produit_id']), li['nature'],
+        '' if li['produit_id'] else li['designation'])]
     return list(OrderedDict.fromkeys(
-        li['designation'] for li in [*_bom_lines(inst), *lignes] if li['designation']))
+        li['designation'] for li in [*materiel, *lignes] if li['designation']))
 
 
-def _est_prestation(produit, nature=None):
+def _est_prestation(produit, nature=None, designation=''):
     """Une prestation ne se charge pas et ne se commande pas : LA définition
     est celle du stock (``stock.selectors_prestation.est_prestation``)."""
     from apps.stock.selectors_prestation import est_prestation
-    return est_prestation(produit, nature)
+    return est_prestation(produit, nature, designation)
 
 
 def _produits(company, ids):
@@ -234,7 +240,8 @@ def _avertissement_dossier(preparation):
     """La phrase d'avertissement du dossier réseau 82-21, ou ``None``. Lue
     dans le point ``dossier_82_21`` de la préparation de la fiche
     (``carte_chantier.verdict_du_dossier``) : « Non concerné » dit par
-    quelqu'un est acquis, donc sans avertissement."""
+    quelqu'un est acquis, donc sans avertissement. T10-2 — UNE tournure :
+    « Dossier réseau (loi 82-21) » puis où il en est."""
     if not preparation:
         return None
     point = next((p for p in preparation['pret_a_poser']['points']
@@ -243,8 +250,13 @@ def _avertissement_dossier(preparation):
         return None
     detail = point.get('valeur') or ''
     if detail == DOSSIER_A_RENSEIGNER:
-        return f'Dossier réseau (loi 82-21) {detail}'
-    return f'Loi 82-21 : {detail}' if detail else 'Dossier réseau (loi 82-21) non approuvé'
+        suite = detail
+    else:
+        # « Dossier requis non approuvé (Déposé). » → le mot entre parenthèses.
+        mot = detail.partition('(')[2].strip(' ).').lower()
+        suite = {'à déposer': mot, 'déposé': 'déposé, pas encore approuvé',
+                 'dossier refusé': 'refusé'}.get(mot, 'non approuvé')
+    return f'Dossier réseau (loi 82-21) {suite}'
 
 
 def _pret_hors_dossier(appro, preparation):
@@ -259,7 +271,7 @@ def _pret_hors_dossier(appro, preparation):
 
 
 def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=None,
-             note=None, tout_sorti=False):
+             note=None, tout_sorti=False, produits=None):
     """Une ligne de ``chantiers[]`` + ses manques ; nomenclature vide ⇒ état dit.
     Matériel complet : « prêt à poser » n'est dit que si l'acompte est reçu, lu
     par ``selectors_lot.manques_avant_pose`` comme « À placer » du planning. Le
@@ -281,7 +293,7 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=Non
         'client': _client(inst), 'ville': _ville(inst),
         'date_pose': date_pose.isoformat() if date_pose else None,
         'equipe': equipe, 'note': note, 'livraison_prevue': None,
-        'designations': _designations(inst, lignes),
+        'designations': _designations(inst, lignes, produits),
         'avertissement': _avertissement_dossier(preparation),
     }
     if not compte:
@@ -507,7 +519,7 @@ def _a_charger(company, user, jour, base):
 
 
 def _en_pose(inst, interv, equipe, pose_du_jour, jours_pose, date_pose, demande=None,
-             prochaine=None):
+             prochaine=None, produits=None):
     """Lot 2, cohérence 7 — « jour N sur M » = ``selectors_lot.jour_sur_total``
     (LA règle) sur la pose du jour ; ``None`` sans pose datée aujourd'hui.
     NEUF-5 — ``date_pose`` = la date de la carte (``date_de_pose_dite``) ;
@@ -527,7 +539,7 @@ def _en_pose(inst, interv, equipe, pose_du_jour, jours_pose, date_pose, demande=
             'date_pose': date_pose.isoformat() if date_pose else None,
             'prochaine_journee': prochaine.isoformat() if prochaine else None,
             'pourcentage': pct, 'demande': demande,
-            'designations': _designations(inst)}
+            'designations': _designations(inst, produits=produits)}
 
 
 def _borne(qs, plafond):
@@ -581,6 +593,7 @@ def _bandeau(jours, comptes, sorties):
 
 def materiel_tous_chantiers(chantiers_qs, user, today=None):
     """``chantiers_qs`` = chantiers visibles de l'appelant (société + portée)."""
+    from .field_services import _bom_lines
     today = today or timezone.localdate()
     company = user.company
     # MAT-6 (D-CHL5-10) — le commercial lit les chantiers de SES ventes, la
@@ -636,11 +649,14 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     jours_pose = jours_de_pose_par_chantier(company, ids)  # une requête
     appros = {i.pk: approvisionnement_chantier(i, preparations[i.pk]) for i in a_venir}
     tout_sorti = _lignes_nomenclature(company, a_venir)[1]  # la règle de « À charger »
+    # T6-3 — les produits des nomenclatures, en une requête : trier les prestations.
+    produits = _produits(company, {li['produit_id'] for i in a_venir + en_pose
+                                   for li in _bom_lines(i) if li['produit_id']})
     for inst in a_venir:
         ligne, manques = _evaluer(
             inst, appros[inst.pk], equipes_pose.get(inst.pk), unite, dites[inst.pk],
             preparations[inst.pk], comptes[inst.pk], notes.get(inst.pk),
-            inst.pk in tout_sorti)
+            inst.pk in tout_sorti, produits)
         ligne['prochaine_journee'] = (
             prochaines[inst.pk].isoformat() if prochaines[inst.pk] else None)
         lignes_ch.append(ligne)
@@ -697,7 +713,8 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk),
                                        equipes_pose.get(i.pk),
                                        poses_du_jour.get(i.pk), jours_pose, dites[i.pk],
-                                       _demande_servie(demandes.get(i.pk)), prochaines[i.pk])
+                                       _demande_servie(demandes.get(i.pk)), prochaines[i.pk],
+                                       produits)
                               for i in en_pose],
         'a_commander': list(regroupe.values()),
         # À part : une ligne « terrain » n'a pas de produit et ne se commande

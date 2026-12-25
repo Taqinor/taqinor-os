@@ -337,9 +337,9 @@ function LigneChantier({ c, aujourdhui, onFait }) {
         {c.manque?.length > 0 && !sansListe
           ? <p title={`Manque : ${c.manque.map(deLigne).join(', ')}`}><strong className="mat-manque">Manque :</strong> {c.manque.map(deLigne).join(', ')}</p>
           : <p title={sansListe ? undefined : c.ligne_etat ?? undefined}>{sansListe ? 'Nomenclature vide : à renseigner' : (c.ligne_etat ?? '').replace(/pour (?=Équipe )/, "pour l'")}</p>}
-        {/* Le dossier réseau avertit, il ne retire ni l'état ni le geste (phrase servie). Dit sur une
-            ligne complète ; ailleurs, ce qui manque passe d'abord. */}
-        {c.avertissement && c.etat === 'complet' && <p className="mat-avertissement">{c.avertissement}</p>}
+        {/* Le dossier réseau avertit, il ne retire ni l'état ni le geste (phrase servie). Dit sur
+            chaque ligne, après ce qui manque (T10-1 : Riad Fassi). */}
+        {c.avertissement && <p className="mat-avertissement">{c.avertissement}</p>}
       </div>
       {sansListe ? <div className="mat-jauge mat-jauge--vide">à renseigner</div> : (
         <Jauge fait={c.articles_ok} total={c.articles_total} suffixe="articles" etat={c.etat} libelle={`${c.articles_ok} articles sur ${c.articles_total} prêts`} />

@@ -932,7 +932,7 @@ describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
   const avecDossier = (avertissement, plus) => reponse((d) => { Object.assign(d.chantiers.find((c) => c.installation_id === 102), { avertissement, ...plus }) })
   it.each([
     ['à renseigner', 'Dossier réseau (loi 82-21) à renseigner'],
-    ['déposé, pas encore approuvé', 'Loi 82-21 : Dossier requis non approuvé (Déposé).'],
+    ['déposé, pas encore approuvé', 'Dossier réseau (loi 82-21) déposé, pas encore approuvé'],
     ['« Non concerné » ou en règle', null],
   ])('T7-2 : dossier réseau %s, « Fixer la date » reste offert', async (_, avertissement) => {
     await rendre(avecDossier(avertissement))
@@ -948,6 +948,16 @@ describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
     expect(servi.map((c) => c.geste)).toContain('fixer_date_pose')
     const { container } = await rendre()
     expect([...container.querySelectorAll('.mat-avertissement')].map((p) => p.textContent)).toEqual(servi.map((c) => c.avertissement))
+  })
+
+  it.each(['a_commander', 'en_route', 'sans_nomenclature'])('T10-1 : l’avertissement se lit aussi sur une ligne « %s », après son état', async (etat) => {
+    const phrase = 'Dossier réseau (loi 82-21) à renseigner'
+    const servi = reponse((d) => { Object.assign(d.chantiers.find((c) => c.etat === etat) ?? d.chantiers[0], { etat, avertissement: phrase }) })
+    const { client } = servi.data.chantiers.find((c) => c.avertissement === phrase)
+    await rendre(servi)
+    const lignes = [...screen.getByRole('link', { name: new RegExp(`^${client}`) }).closest('li').querySelectorAll('.mat-ligne__texte > p')]
+    expect(lignes).toHaveLength(2)
+    expect(lignes[1].textContent).toBe(phrase)
   })
 
   it('T7-2 : l’acompte manque, la ligne garde la phrase servie et n’offre pas de date', async () => {
