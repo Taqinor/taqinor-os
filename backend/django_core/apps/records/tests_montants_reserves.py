@@ -303,6 +303,8 @@ class ParLaRouteTests(TestCase):
                     if corps is not None
                     else appel(f'{BASE}/attachments/{pk}/{suffixe}')
                     for pk in (son.pk, 999999999))
+                for r in (refus, inconnu):  # le seul écart permis : le numéro de la requête
+                    r.data['error'].pop('request_id')
                 self.assertEqual((refus.status_code, refus.data),
                                  (404, inconnu.data))
         efface.assert_not_called()

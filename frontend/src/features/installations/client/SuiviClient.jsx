@@ -125,6 +125,10 @@ function dureeDePose(pose) {
   return jours
 }
 
+const LigneDocument = ({ url, className, children }) => (url
+  ? <a className={className} href={url} target="_blank" rel="noopener noreferrer">{children}</a>
+  : <span className={className}>{children}</span>)
+
 function lignesEquipe(pose, equipe) {
   // prénom absent, vide ou qui n'est pas une personne (un rôle) → « Notre équipe »
   const chef = estPrenom(equipe?.chef_prenom) ? equipe.chef_prenom.trim() : null
@@ -543,8 +547,8 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         {documents.length > 0 ? (
           <ul className="ch-suivi__documents">
             {documents.map((doc) => (
-              <li key={doc.url}>
-                <a className="ch-suivi__document" href={doc.url} target="_blank" rel="noopener noreferrer">
+              <li key={doc.url ?? doc.libelle}>
+                <LigneDocument className="ch-suivi__document" url={doc.url}>
                   <span className="ch-suivi__doc-picto">
                     <Icone taille={16} trait={1.9} d={String(doc.url).endsWith('/recu-acompte/') ? TICKET : FEUILLE} />
                   </span>
@@ -559,13 +563,14 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                     )}
                   </span>
                   {/* Un PDF servi par l'API se télécharge ; un compte rendu est une page qui s'ouvre. */}
-                  {String(doc.url).includes('/api/') ? (
+                  {/* Sans adresse (aperçu du bureau, lien pas encore créé) : annoncé, il s'ouvre chez le client. */}
+                  {!doc.url ? <span className="ch-suivi__quand">Sur la page du client</span> : String(doc.url).includes('/api/') ? (
                     <span className="ch-suivi__ouvrir">
                       Télécharger
                       <Icone taille={16} trait={2.2} d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
                     </span>
                   ) : <span className="ch-suivi__ouvrir">Ouvrir</span>}
-                </a>
+                </LigneDocument>
               </li>
             ))}
           </ul>

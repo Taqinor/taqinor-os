@@ -1,13 +1,12 @@
 // Planning de la semaine (ACHT1331) — dates en français, recherche, rangement des cartes et
 // propositions. Fonctions PURES, sorties de PlanificationPage.jsx (moins de 2 000 lignes) :
 // aucun appel réseau, aucun rendu.
-import { getApiError } from '../../lib/apiError'
+import { getApiError, sansNomDeChamp } from '../../lib/apiError'
 import { deuxChiffres } from './PlanificationPage.helpers'
 
 // P43-03 — tout refus du serveur se dit par SA phrase (aide commune `getApiError`) : `detail`, puis
 // le premier champ refusé, puis l'enveloppe `error.message`. Jamais un objet ni un code à l'écran.
 // Le nom technique du champ que le serveur met parfois en tête (« date_pose_prevue : … ») ne se lit pas.
-const sansNomDeChamp = (phrase, champ) => (champ && phrase.startsWith(`${champ} : `) ? phrase.slice(champ.length + 3) : phrase)
 const CLES_MACHINE = ['code', 'field', 'error', 'passe_outre', 'passe_outre_effet']
 export function refusServeur(err, repli, libelles = {}) {
   const d = err?.response?.data

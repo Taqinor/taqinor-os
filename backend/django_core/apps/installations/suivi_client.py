@@ -220,9 +220,17 @@ def nouvelle_de_visite(installation):
 
 
 def _duree_jours(installation, debut, fin, faite=False):
-    """Durée de la pose : celle saisie, sinon comptée du début à la fin servis
-    (les deux jours compris) ; ``None`` sans l'un ni l'autre. Pose ``faite``
-    aux deux bouts connus : ses jours réels, pas la durée prévue."""
+    """Durée de la pose : les jours PLANIFIÉS, ceux du Planning et de la fiche
+    (``jours_de_pose_par_chantier``) : jamais un jour que personne n'a posé au
+    planning. Sans aucune pose datée : la durée saisie, sinon comptée du début
+    à la fin servis (les deux compris), sinon ``None``. Pose ``faite`` aux deux
+    bouts connus : ses jours réels."""
+    if not (faite and fin):
+        from .selectors_lot import jours_de_pose_par_chantier
+        planifies, _ = jours_de_pose_par_chantier(
+            installation.company, [installation.pk]).get(installation.pk, ((), None))
+        if planifies:
+            return len(planifies)
     if installation.duree_pose_jours and not (faite and fin):
         return installation.duree_pose_jours
     if debut is not None and fin is not None and fin >= debut:
@@ -349,15 +357,15 @@ def _documents_de_la_vente(installation, request, jeton, date_signature):
     """« Devis signé » et « Reçu de l'acompte », sans montant ni référence.
 
     ``jeton`` : celui de la page publique ouverte. Sans lui (aperçu du bureau),
-    les liens portent un jeton encore servi, et seulement pour qui a le droit
-    de voir les montants de vente : ces PDF portent des prix."""
+    les mêmes lignes que le client, avec un jeton encore servi et seulement
+    pour qui voit les montants de vente (ces PDF portent des prix) ; sinon
+    ``url`` est ``None`` : le document est annoncé, sans adresse."""
+    if installation.annule or not installation.devis_id:
+        return []
     if jeton is None:
         from .prochaine_action import voit_montants_vente
-        if not voit_montants_vente(getattr(request, 'user', None)):
-            return []
-        jeton = _jeton_servi(installation)
-    if not jeton or not installation.devis_id:
-        return []
+        if voit_montants_vente(getattr(request, 'user', None)):
+            jeton = _jeton_servi(installation)
     from apps.ventes.selectors_portail import documents_du_chantier
     vente = documents_du_chantier(installation.devis_id, installation.company)
     if vente is None:
@@ -365,10 +373,10 @@ def _documents_de_la_vente(installation, request, jeton, date_signature):
     if vente['devis_id'] != installation.devis_id:  # révision acceptée depuis
         date_signature = _iso(vente['date_acceptation'])
     docs = [{'libelle': 'Devis signé', 'date': date_signature,
-             'url': URL_DOCUMENT.format(jeton=jeton, document='devis-signe')}]
+             'url': jeton and URL_DOCUMENT.format(jeton=jeton, document='devis-signe')}]
     if vente['acompte_le']:
         docs.append({'libelle': "Reçu de l'acompte", 'date': _iso(vente['acompte_le']),
-                     'url': URL_DOCUMENT.format(jeton=jeton, document='recu-acompte')})
+                     'url': jeton and URL_DOCUMENT.format(jeton=jeton, document='recu-acompte')})
     return docs
 
 

@@ -298,7 +298,8 @@ class TestConsommation(_Base):
             type_mouvement=MouvementStock.TypeMouvement.SORTIE).exists())
 
     def test_une_prestation_n_est_pas_une_sortie_de_stock(self):
-        transport = make_produit(self.company, nom='Transport', stock=0)
+        from apps.stock.models import MouvementStock
+        transport = make_produit(self.company, nom='Transport', stock=3)
         cons = field_capture.ensure_consommation(self.interv)
         cons.lignes.create(company=self.company, produit=transport, designation='Transport',
                            quantite_prevue=1, quantite_utilisee=1, hors_nomenclature=True)
@@ -306,6 +307,9 @@ class TestConsommation(_Base):
         prevues = {s['ligne'] for s in r.data['sorties_prevues']}
         self.assertEqual(prevues, set(cons.lignes.exclude(produit=transport).values_list('id', flat=True)))
         self.assertEqual(field_capture.validate_consommation(cons, self.user), len(prevues))
+        self.assertFalse(MouvementStock.objects.filter(produit=transport).exists())
+        transport.refresh_from_db()
+        self.assertEqual(transport.quantite_stock, 3)
         r = self.api.get(f'{self.url}/consommation/')
         self.assertEqual(r.data['sorties_prevues'], [])
 

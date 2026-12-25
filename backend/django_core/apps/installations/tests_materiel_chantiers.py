@@ -502,7 +502,8 @@ class MaterielChantiersTests(TestCase):
             self.assertEqual(du_lot['resume'], {k: seul['resume'][k] for k in du_lot['resume']})
             self.assertEqual(materiel_chantiers._livraison(du_lot['bons_commande']),
                              materiel_chantiers._livraison(seul['bons_commande']))
-        self.assertEqual(lot[apres.pk]['lignes'][1]['fournisseur_nom'], 'Moins cher')
+        proposes = {li['produit_id']: li['fournisseur_nom'] for li in lot[apres.pk]['lignes']}
+        self.assertEqual(proposes, {self.coffret.id: 'Moins cher', self.cable.id: None})
         self.assertEqual([li['deja_sorti'] for li in lot[revenu.pk]['lignes']], [0, 1])
         poses = {c.pk: Intervention.objects.create(
             company=self.company, installation=c, type_intervention='pose',
@@ -1492,8 +1493,8 @@ class SansBaseTests(SimpleTestCase):
 
     def test_l_installation_ne_compte_que_ce_qui_sort_du_stock(self):
         """« N référence(s) sortie(s) du stock » : ni stock vide, ni prestation ;
-        deux réservations d'un produit : une référence. Les mouvements, eux,
-        s'écrivent tous, inchangés."""
+        deux réservations d'un produit : une référence. Une prestation
+        n'écrit aucun mouvement, même avec un stock saisi."""
         import contextlib
         from types import SimpleNamespace as N
         from apps.installations import services
@@ -1515,7 +1516,7 @@ class SansBaseTests(SimpleTestCase):
             resas.select_for_update.return_value.filter.return_value.select_related.return_value = lignes
             self.assertEqual(services.consume_reservations(chantier, None), 1)
         self.assertEqual([a.kwargs['quantite'] for a in sortie.call_args_list],
-                         [Decimal(12), Decimal(3), Decimal(0), Decimal(1)])
+                         [Decimal(12), Decimal(3), Decimal(0)])
         self.assertTrue(all(ligne.consomme for ligne in lignes))
         note.assert_called_once()   # le manque du produit 2, dit à part
 

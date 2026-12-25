@@ -5,6 +5,7 @@ de même nom de ``entete_chantier.complements_detail``, calculée une fois par
 fiche (``InstallationSerializer._complements``). Une méthode par clé n'est plus
 nécessaire.
 
+``CorpsDHistorique`` : une ligne de l'historique d'une intervention ;
 ``PeutSupprimerMemo`` : le droit d'effacer un mémo vocal ;
 ``PeutSupprimerSerie`` : celui d'effacer un relevé de n° de série.
 
@@ -12,6 +13,15 @@ nécessaire.
 qu'il est réservé au bureau ; ``SonDuMemoSerializer`` porte les deux."""
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+
+
+@extend_schema_field(serializers.CharField(allow_blank=True))
+class CorpsDHistorique(serializers.ReadOnlyField):
+    """Une ligne d'historique en clair : jamais la clé d'un créneau de photo."""
+
+    def to_representation(self, corps):
+        from .field_services import creneau_en_clair
+        return creneau_en_clair(corps)
 
 
 @extend_schema_field(serializers.DictField())
