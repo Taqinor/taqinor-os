@@ -14,7 +14,8 @@ from rest_framework.test import APIClient
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations import (
-    field_services, partage_rapport, public_views, selectors_recette, whatsapp_client,
+    entete_chantier, field_services, gps_tracking_service, partage_rapport, public_views,
+    selectors_recette, whatsapp_client,
 )
 from apps.installations.droits_intervention import (
     MESSAGE_COMPTE_RENDU_AU_BUREAU, MESSAGE_RESERVE_AU_BUREAU, message_du_refus,
@@ -117,6 +118,20 @@ class SonFermeALaReceptionTests(SimpleTestCase):
             memo.audio_id = None
             lu = selectors_recette._memo(memo, set())
             self.assertEqual((lu['url'], lu['audio_reserve']), (None, False))
+
+
+class AdresseDuSiteTests(SimpleTestCase):
+    def test_la_ville_une_seule_fois_et_jamais_perdue(self):
+        """La fiche suit la règle des documents : code postal ignoré, une rue
+        au nom d'une ville ne fait pas disparaître la vraie."""
+        for rue, ville, attendu in (
+                ('12 rue Atlas, Rabat', 'Rabat', '12 rue Atlas, Rabat'),
+                ('12 rue Atlas, 10000 Rabat', 'Rabat', '12 rue Atlas, 10000 Rabat'),
+                ('Casablanca, route de Rabat', 'Casablanca',
+                 'Casablanca, route de Rabat, Casablanca'),
+                ('', 'Rabat', 'Rabat'), (None, None, None)):
+            inst = SimpleNamespace(site_adresse=rue, site_ville=ville)
+            self.assertEqual(entete_chantier._adresse(inst), attendu)
 
 
 class _Socle(TestCase):
@@ -228,3 +243,19 @@ class SonDeLaReceptionTests(_Socle):
         Intervention.objects.filter(pk=self.iv.pk).update(technicien=None)
         servi, code = lu('Technicien')
         self.assertEqual((code, servi['url'], servi['audio_reserve']), (404, None, True))
+
+
+class JourneeDuMembreTests(_Socle):
+    def test_le_retour_au_depot_termine_aussi_la_journee_du_membre(self):
+        """Mutant : ne regarder que le technicien désigné ⇒ échec (``None``)."""
+        membre = User.objects.create_user(
+            username='l4b-membre', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        retour = timezone.now()
+        Intervention.objects.filter(pk=self.iv.pk).update(retour_depot_le=retour)
+        jour = timezone.localdate(retour)
+        lire = gps_tracking_service.journee_terminee_le
+        self.assertIsNone(lire(self.company, membre, jour=jour))
+        self.iv.equipe.add(membre)
+        self.assertEqual(lire(self.company, membre, jour=jour), retour)
+        self.assertEqual(lire(self.company, self.comptes['Technicien'], jour=jour), retour)
