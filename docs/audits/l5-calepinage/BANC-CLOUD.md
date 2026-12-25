@@ -3188,3 +3188,14 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 - Optionnel, préexistant : après réseau → batterie, la resynchronisation garde le Smart Meter et la clé Wifi Huawei avec un onduleur Deye, et met 5 kWh là où la création met 10.
 - Tests : le test neuf est rouge sur `main` (3 sous-cas sur 6) et rouge sans le correctif ; 878 tests, 0 échec ; flake8, imports 22, aucune migration ; `resynchronisation.py` 1 993 → 1 994.
 - Non vérifié : page client rendue en navigateur ; palier sur devis envoyé ; nombre de devis réels touchés.
+
+## `lot69/cloud-restes-90-corrige` @ `2099c60a36` — les 3 défauts du delta et le point 4 sont corrigés (lane du banc, 5 commits ; **contre-vérification Opus lancée — rien après `e62d02dbf0` n'est reprenable avant son verdict**)
+
+**CE QUI CHANGE DANS UN DEVIS CRÉÉ (annoncé par la lane)**
+- `d91eabfe6a` (n° 1, `useGabaritMarche.js:60-65`) — produits échangés sur le lead A puis lead B : au lieu d'un devis de 2 lignes puis de 9 panneaux, **« Créer » est refusé, puis « Auto-remplir » compose 3 panneaux (61 300)**. Le produit échangé n'est pas conservé (reparti du gabarit) ; les lignes libres restent. **Nouveau : une ligne de rôle composé AJOUTÉE à la main (ex. Smart Meter) n'est plus reportée non plus** — à examiner.
+- `0bc578743f` (n° 2) — facture réelle tapée puis effacée : champ 10 / devis 73 500 → **champ 3 / 61 300**.
+- `fe2a0f6061` + `2099c60a36` (n° 3) — sans lead, un seul mois tapé : « Dimensionnement en cours… » sans fin → « Aucune taille » (0 appel). Le second commit répare 3 tests ACAL1205 que la première version avait rougis.
+- `12b9413528` (point 4) — en édition d'un devis de 8 panneaux, « distributeur » et « Estimer » ne déplacent plus la taille (8 → 8).
+- Non-régression annoncée : règle d'or identique, H1 / H2 tenus, 7 instantanés identiques à l'octet, appels moteur 1 / 1 / 1 / 0 / 3.
+- vitest générateur 363/363 (60 fichiers) ; `DevisLineRow` 32 ; `node --test` 4 750 / 0 échec ; eslint, build, 4 gardes. `DevisGenerator.jsx` 2 265 → 2 265.
+- **Avoué, non traité** : après restauration d'un brouillon, les lignes de A resteraient au changement de lead (lu dans le code).
