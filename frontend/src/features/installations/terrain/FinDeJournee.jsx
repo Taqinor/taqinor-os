@@ -344,19 +344,83 @@ function EtatEnvoi({ choixEnFile, motNonParti, finie }) {
   )
 }
 
+// Le mot s'écrit au fil du chantier ; sans chantier, au fil de l'intervention.
+const motPossible = (stop) => ecritureOuverte(stop, stop.installation ? 'chantier_noter' : 'noter')
+
+function SaisieMot({ note, setNote }) {
+  return (
+    <div className="ch-fin__saisie">
+      <textarea aria-label="Note pour l'équipe de demain" rows={2} value={note}
+        placeholder="Ce qui reste à faire, ce qu'il faut prévoir…" onChange={(e) => setNote(e.target.value)} />
+      {/* fin-tel — « Dicter » a un libellé visible sous le micro. Le micro se
+          masque seul sans dictée ; le libellé le suit en CSS (:has), sans
+          dupliquer la détection (surface TERRAIN, cf. EZ15). */}
+      <span className="ch-fin__dictee">
+        <MicDicteeButton className="ch-fin__dicter" onTexte={(t) => setNote((n) => (n ? `${n} ${t}` : t))} />
+        {/* La feuille montre « Arrêter » tant que le bouton est enfoncé. */}
+        <span className="ch-fin__dictee-libelle" data-ecoute="non" aria-hidden="true">Dicter</span>
+        <span className="ch-fin__dictee-libelle" data-ecoute="oui" aria-hidden="true">Arrêter</span>
+      </span>
+    </div>
+  )
+}
+
+/* Rejeu 5 — journée terminée : plus de champ qui n'envoie rien ; le mot relu, ou son absence PROUVÉE. */
+function MotLu({ motConnu, motLaisse }) {
+  return (
+    <p className="ch-fin__echo">
+      {motConnu === MASQUE ? 'Votre mot est enregistré. Il contient un montant réservé au bureau, qui le lit en entier.'
+        : motConnu ? <>Mot laissé pour demain&nbsp;: «&nbsp;{motConnu}&nbsp;»</>
+        : motLaisse === null ? 'Aucun mot laissé pour demain.'
+          : motLaisse === false ? 'Le mot pour demain n’a pas pu être relu. Il reste dans l’historique du chantier.'
+            : 'Lecture du mot…'}
+    </p>
+  )
+}
+
+/* Écriture refusée à ce compte (`ouvert` faux) : ni champ ni envoi ; un mot déjà laissé reste lu, sinon rien. */
+function CarteMot({
+  refCarte, ouvert, note, setNote, busy, lecture, motGarde, motConnu, motLaisse, motEnFile, refusMot, aEnvoyer, onEnvoyer,
+}) {
+  if (!ouvert && !motGarde && !motConnu) return null
+  return (
+    <section ref={refCarte} aria-label="Un mot pour demain" className="ch-fin__carte ch-fin__mot">
+      <h2 className="ch-fin__h2">Un mot pour demain</h2>
+      {motGarde && !note ? (
+        <p className="ch-fin__echo">Votre mot pour demain&nbsp;: «&nbsp;{motGarde}&nbsp;»</p>
+      ) : lecture || !ouvert ? <MotLu motConnu={motConnu} motLaisse={motLaisse} />
+        : <SaisieMot note={note} setNote={setNote} />}
+      {motEnFile && (
+        <p className="ch-fin__note">{motEnFile.serverError ? `Mot refusé par le serveur (${sansPoint(motEnFile.serverError)}). Il reste sur le téléphone.`
+          : 'Gardé sur le téléphone, envoyé au retour du réseau.'}</p>)}
+      {ouvert && refusMot && <p role="alert" className="ch-fin__refus">{refusMot}</p>}
+      {aEnvoyer && (
+        <>
+          <p className="ch-fin__note">Mot gardé sur ce téléphone, pas encore envoyé : il ne part pas tout seul.</p>
+          <button type="button" className="ch-fin__secondaire" disabled={busy} onClick={onEnvoyer}>
+            Envoyer le mot
+          </button>
+        </>)}
+    </section>
+  )
+}
+
 export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter }) {
   // Brouillon par arrêt et par jour : Retour ou rechargement ne le perd pas.
   const cleMot = `taqinor.fin-mot.${stop.id}`
   const jourMot = date ?? todayLocalIso()
-  const [note, setNote] = useState(() => {
+  const [saisie, setNote] = useState(() => {
     const b = lireGarde(cleMot)
     return b?.jour === jourMot && typeof b.texte === 'string' ? b.texte : ''
   })
+  // Écriture refusée : un ancien brouillon ne part pas et n'est pas annoncé ; il reste sur le téléphone.
+  const motOuvert = motPossible(stop)
+  const note = motOuvert ? saisie : ''
   // Le dernier essai d'envoi { texte, cle } est gardé avec le brouillon : l'écran rouvert réessaie avec la même clé.
   const essaiMot = useRef(lireGarde(cleMot)?.essai ?? null)
   const garderBrouillon = useCallback((texte) => garder(cleMot,
     texte.trim() ? { jour: jourMot, texte, essai: essaiMot.current } : null), [cleMot, jourMot])
-  useEffect(() => { garderBrouillon(note) }, [garderBrouillon, note])
+  useEffect(() => { if (motOuvert) garderBrouillon(note) }, [garderBrouillon, motOuvert, note])
   // fin-tel — le mot parti reste lu en écho (« Votre mot pour demain : … »).
   const [motGarde, setMotGarde] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -460,8 +524,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     }
     // Le bandeau et le mot changent de hauteur après coup (file relue, réponse reçue).
     const suivi = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(degager)
-    suivi?.observe(carteMot.current)
-    suivi?.observe(bas.current)
+    for (const bloc of [carteMot.current, bas.current]) if (bloc) suivi?.observe(bloc)
     // La fenêtre de confirmation fige la page ; le geste se refait dès qu'elle la rend.
     const page = new MutationObserver(degager)
     page.observe(document.body, { attributes: true })
@@ -633,46 +696,9 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
 
         <PourLeClient interventionId={stop.id} choixGarde={choixGarde} onRetenues={setPhotosRetenues} />
 
-        <section ref={carteMot} aria-label="Un mot pour demain" className="ch-fin__carte ch-fin__mot">
-          <h2 className="ch-fin__h2">Un mot pour demain</h2>
-          {motGarde && !note ? (
-            <p className="ch-fin__echo">Votre mot pour demain&nbsp;: «&nbsp;{motGarde}&nbsp;»</p>
-          ) : fini && !refus && !refusMot && !motAEnvoyer ? (
-            /* Rejeu 5 — journée terminée : plus de champ qui n'envoie rien ; le mot relu, ou son absence PROUVÉE. */
-            <p className="ch-fin__echo">
-              {motConnu === MASQUE ? 'Votre mot est enregistré. Il contient un montant réservé au bureau, qui le lit en entier.'
-                : motConnu ? <>Mot laissé pour demain&nbsp;: «&nbsp;{motConnu}&nbsp;»</>
-                : motLaisse === null ? 'Aucun mot laissé pour demain.'
-                  : motLaisse === false ? 'Le mot pour demain n’a pas pu être relu. Il reste dans l’historique du chantier.'
-                    : 'Lecture du mot…'}
-            </p>
-          ) : (
-            <div className="ch-fin__saisie">
-              <textarea aria-label="Note pour l'équipe de demain" rows={2} value={note}
-                placeholder="Ce qui reste à faire, ce qu'il faut prévoir…" onChange={(e) => setNote(e.target.value)} />
-              {/* fin-tel — « Dicter » a un libellé visible sous le micro. Le micro se
-                  masque seul sans dictée ; le libellé le suit en CSS (:has), sans
-                  dupliquer la détection (surface TERRAIN, cf. EZ15). */}
-              <span className="ch-fin__dictee">
-                <MicDicteeButton className="ch-fin__dicter" onTexte={(t) => setNote((n) => (n ? `${n} ${t}` : t))} />
-                {/* La feuille montre « Arrêter » tant que le bouton est enfoncé. */}
-                <span className="ch-fin__dictee-libelle" data-ecoute="non" aria-hidden="true">Dicter</span>
-                <span className="ch-fin__dictee-libelle" data-ecoute="oui" aria-hidden="true">Arrêter</span>
-              </span>
-            </div>)}
-          {motEnFile && (
-            <p className="ch-fin__note">{motEnFile.serverError ? `Mot refusé par le serveur (${sansPoint(motEnFile.serverError)}). Il reste sur le téléphone.`
-              : 'Gardé sur le téléphone, envoyé au retour du réseau.'}</p>)}
-          {refusMot && !motAEnvoyer && <p role="alert" className="ch-fin__refus">{refusMot}</p>}
-          {motAEnvoyer && (
-            <>
-              {refusMot && <p role="alert" className="ch-fin__refus">{refusMot}</p>}
-              <p className="ch-fin__note">Mot gardé sur ce téléphone, pas encore envoyé : il ne part pas tout seul.</p>
-              <button type="button" className="ch-fin__secondaire" disabled={busy} onClick={envoyerMotApres}>
-                Envoyer le mot
-              </button>
-            </>)}
-        </section>
+        <CarteMot refCarte={carteMot} ouvert={motOuvert} note={note} setNote={setNote} busy={busy}
+          lecture={fini && !refus && !refusMot && !motAEnvoyer} motGarde={motGarde} motConnu={motConnu} motLaisse={motLaisse}
+          motEnFile={motEnFile} refusMot={refusMot} aEnvoyer={motAEnvoyer} onEnvoyer={envoyerMotApres} />
 
         {enSuspens && (
           <section aria-label="Intervention non terminée" className="ch-fin__carte">
@@ -731,7 +757,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           <p className="ch-fin__aide">
             {retourLe ? `Retour au dépôt enregistré à ${retourLe}.`
               : photosRetenues ? `Le client verra les photos relues par le bureau.${note.trim() ? ' Le mot part aussi.' : ''}`
-                : 'Enregistre votre retour au dépôt et le mot pour demain.'}
+                : `Enregistre votre retour au dépôt${motOuvert ? ' et le mot pour demain' : ''}.`}
           </p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}
         {(fini || enSuspens) && !technicien && ecritureOuverte(stop, 'lien_rapport') && (

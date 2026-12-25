@@ -1140,6 +1140,46 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
     })
   })
 
+  describe('mot pour demain que le serveur refusera à ce compte', () => {
+    const carte = () => screen.queryByRole('region', { name: 'Un mot pour demain' })
+    const saisie = () => screen.queryByLabelText("Note pour l'équipe de demain")
+    it.each([
+      ['accepté', { chantier_noter: true }, {}, true],
+      ['clé non servie', undefined, {}, true],
+      ['refusé', { chantier_noter: false }, {}, false],
+      ['refusé au chantier, arrêt sans chantier', { chantier_noter: false, noter: true }, { installation: null }, true],
+      ['refusé à l’intervention, arrêt sans chantier', { noter: false }, { installation: null }, false],
+    ])('%s : le champ et la carte', (_nom, ecritures, extra, ouvert) => {
+      ouvrir(arret({ ...extra, ecritures }))
+      expect(!!saisie()).toBe(ouvert)
+      expect(!!carte()).toBe(ouvert)
+      expect(!!screen.queryByText(/et le mot pour demain\./)).toBe(ouvert)
+    })
+
+    it('un ancien brouillon n’est ni envoyé ni annoncé, et reste sur le téléphone', async () => {
+      const stop = arret({ ecritures: { chantier_noter: false } })
+      const garde = JSON.stringify({ jour: JOUR, texte: 'Rangée nord', essai: null })
+      localStorage.setItem(`taqinor.fin-mot.${stop.id}`, garde)
+      ouvrir(stop)
+      expect(screen.queryByText(/Le mot pour demain partira/)).toBeNull()
+      await appuyer(/Terminer la journée/)
+      await waitFor(() => expect(installationsApi.retourDepotMuet).toHaveBeenCalledTimes(1))
+      expect(confirmer.mock.calls[0][0].description).not.toMatch(/mot pour demain/)
+      expect(installationsApi.noterMuet).not.toHaveBeenCalled()
+      expect(screen.queryByRole('button', { name: 'Envoyer le mot' })).toBeNull()
+      expect(localStorage.getItem(`taqinor.fin-mot.${stop.id}`)).toBe(garde)
+    })
+
+    it('un mot déjà laissé reste lu, sans champ', async () => {
+      const stop = arret({ ecritures: { chantier_noter: false } })
+      file.photos = [{ client_op_id: 'm1', op_type: 'intervention.mot_demain',
+        meta: { intervention: stop.id, chantier: 12, corps: 'Un mot pour demain : Rangée nord' } }]
+      ouvrir(stop)
+      expect(await screen.findByText(/Rangée nord/)).toBeInTheDocument()
+      expect(saisie()).toBeNull()
+    })
+  })
+
   describe('Tour 5 — Fin de journée', () => {
     it('T4-FIN-5 — la place de « Pour le client » est tenue pendant la lecture', async () => {
       let repondre
