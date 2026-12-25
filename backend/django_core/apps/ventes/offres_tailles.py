@@ -1880,7 +1880,7 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
             '« Concevoir la toiture (3D) », ou visez au plus %s panneaux.'
             % (int(contenance), nb_panneaux, int(contenance)))
 
-    plan = plan_de_taille(contexte, nb_panneaux, config)
+    plan = plan_de_taille(contexte, nb_panneaux, config) if ecrit_le_plan(devis, config) else None
     if refus := refus_du_plan(devis, plan, config):
         raise ApplicationImpossible(refus)
     pks_avant = {ligne.pk for ligne in devis.lignes.all()} if plan else set()
@@ -2089,6 +2089,6 @@ from apps.ventes.domain.application_taille import (  # noqa: E402 — fin de mod
     _porter_modules_batterie, _resume_applique, _substituer_sur_le_devis,
 )
 from apps.ventes.domain.plan_taille import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
-    avec_la_raison, cartes_sans_composition, compositions_de_la_carte, ecrire_plan, plan_de_la_carte, plan_de_taille,
-    refus_du_plan, sans_motif_vendeur,
+    avec_la_raison, cartes_sans_composition, compositions_de_la_carte, ecrire_plan, ecrit_le_plan, plan_de_la_carte,
+    plan_de_taille, refus_du_plan, sans_motif_vendeur,
 )

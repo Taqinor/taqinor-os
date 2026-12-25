@@ -751,13 +751,27 @@ def plan_de_la_carte(contexte, nb_panneaux, config=None):
     return plan_de_taille(contexte, nb_panneaux, config)
 
 
+def _d_avant(devis, config):
+    """La taille est-elle « d'avant » : règle EN SERVICE, et ``devis`` garde les cartes que son client a reçues ?"""
+    from apps.ventes.domain import regles_calcul
+    return (not regles_calcul.cartes_sur_les_lignes(devis, config)
+            and regles_calcul.instant_cartes_sur_les_lignes() is not None)
+
+
+def ecrit_le_plan(devis, config):
+    """« Appliquer » écrit-il le plan ? Non quand la règle n'est PAS ENCORE en service et le devis déjà parti :
+    l'écriture reste celle d'avant — recalculer la taille n'y changerait rien, il n'y a donc rien à refuser."""
+    from apps.ventes.domain import regles_calcul
+    return (regles_calcul.cartes_sur_les_lignes(devis, config)
+            or regles_calcul.instant_cartes_sur_les_lignes() is not None)
+
+
 def refus_du_plan(devis, plan, config):
     """La phrase qui interdit d'écrire ce plan, ou ``None``. Une taille D'AVANT la mise en service d'abord :
     sa carte garde le prix que le client a reçu, le plan écrirait un autre total."""
-    from apps.ventes.domain.regles_calcul import cartes_sur_les_lignes
     if plan is None:
         return None
-    return plan.blocage if cartes_sur_les_lignes(devis, config) else MSG_TAILLE_D_AVANT
+    return MSG_TAILLE_D_AVANT if _d_avant(devis, config) else plan.blocage
 
 
 def dire_les_tailles_d_avant(devis, bloc):
@@ -765,14 +779,13 @@ def dire_les_tailles_d_avant(devis, bloc):
     configuration à réenregistrer telle quelle (matériel choisi compris) pour la recalculer. Rien sur un devis
     qui ne reçoit plus de taille (accepté, signé) : il n'y a rien à recalculer."""
     from apps.ventes.domain.cable_dc import refus_du_geste_taille
-    from apps.ventes.domain.regles_calcul import cartes_sur_les_lignes
     from apps.ventes.offres_tailles import lire_config_stockee
     if not bloc or not _se_recompose(devis) or refus_du_geste_taille(devis):
         return bloc
     stockees = lire_config_stockee(devis)
     for offre in bloc.get('offres') or []:
         config = (stockees.get(offre.get('cle')) or {}).get('config')
-        if not offre.get('est_le_devis') and not cartes_sur_les_lignes(devis, config):
+        if not offre.get('est_le_devis') and _d_avant(devis, config):
             offre['a_recalculer'] = {
                 'raison': MSG_TAILLE_D_AVANT,
                 'config': config or {'nb_panneaux': offre['config']['nb_panneaux']}}
