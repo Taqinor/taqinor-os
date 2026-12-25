@@ -444,6 +444,7 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
   }, 90000)
 
   // Taille et lignes d’un devis CRÉÉ : la composition factice rend autant de panneaux que demandé.
+  const LEAD_N = { ...LEAD, id: 87, nom: 'Lead', prenom: 'N', facture_hiver: null, conso_mensuelle_kwh: null }
   const composeFidele = (compose) => compose.mockImplementation(async (corps) => {
     const ex = exempleContrat('ventes', 'devis_composition', 'exemple')
     return { data: { ...ex, lignes: ex.lignes.map((l) => (/panneau/i.test(l.designation)
@@ -452,6 +453,7 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
   const champPanneaux = () => [...document.querySelectorAll('label')]
     .filter((l) => /Nombre de panneaux/.test(l.textContent))
     .map((l) => document.getElementById(l.htmlFor))[0]
+  const choisir = async (id, stable) => { await choisirLead(id); await stable() }
   const creer = async (clic, vue) => {
     for (let i = 0; i < 3 && !vue.ventesApi.createDevisAtomic.mock.calls.length; i += 1) {
       await clic(boutons().find((b) => /Créer le devis/.test(b.textContent || '')))
@@ -506,5 +508,50 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     await stable()
     await solder(rend(10, 12))
     expect(panneaux()).toBe('10')
+  }, 90000)
+
+  it('H2 — lead A puis lead B sans facture : jamais la taille de A, B composé à la sienne', async () => {
+    const { clic, solder, compose, stable, vue } = await ouvrir(LEAD_E, [LEAD_N])
+    composeFidele(compose)
+    await solder(rend(6, 7))
+    await choisir(LEAD_N.id, stable)
+    expect(panneaux()).toBe('')
+    await clic(auto())
+    expect(compose).not.toHaveBeenCalled()
+    expect(texte()).toContain('Dimensionnement en cours')
+    await solder(rend(3, 3))
+    expect(panneaux()).toBe('3')
+    expect(compose).toHaveBeenCalledTimes(1)
+    expect(compose.mock.calls[0][0].kwc).toBe(2.13)
+    expect(panneauxEnvoyes(await creer(clic, vue))).toEqual([3])
+  }, 90000)
+
+  it('H2 — l’étude de B en panne : le champ reste vide et « Auto-remplir » refuse', async () => {
+    const { clic, solder, compose, stable } = await ouvrir(LEAD_E, [LEAD_N])
+    await solder(rend(6, 7))
+    await choisir(LEAD_N.id, stable)
+    await solder(echoue(DELAI))
+    await clic(auto())
+    expect(panneaux()).toBe('')
+    expect(compose).not.toHaveBeenCalled()
+  }, 90000)
+
+  it('H2 — taille de A « appliquée » depuis l’étude : elle ne suit pas vers B', async () => {
+    const { clic, solder, stable, appels } = await ouvrir(LEAD_E, [LEAD_N])
+    await solder(rend(6, 7))
+    await clic(appliquer())
+    await solder(rend(6, 7))
+    await choisir(LEAD_N.id, stable)
+    for (let n = 0; n < 3; n += 1) { await act(async () => { appels.forEach(rend(3, 3)) }); await stable() }
+    expect(panneaux()).toBe('3')
+  }, 90000)
+
+  it('H2 — taille TAPÉE par le vendeur : gardée au changement de lead', async () => {
+    const { solder, stable } = await ouvrir(LEAD_E, [LEAD_N])
+    await solder(rend(6, 7))
+    await taper(champPanneaux(), '13')
+    await choisir(LEAD_N.id, stable)
+    await solder(rend(3, 3))
+    expect(panneaux()).toBe('13')
   }, 90000)
 })

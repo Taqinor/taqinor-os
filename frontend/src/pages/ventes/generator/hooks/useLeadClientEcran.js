@@ -39,6 +39,7 @@ export function useLeadClientEcran(ctx) {
 
   // AGNR19 — `leadLu` : le lead déjà relu par son id (arrivée `?lead=`,
   // prop `leadId`) ; à défaut, la liste chargée (sélecteur).
+  const dernierLead = useRef(null) // H2 — le lead déjà appliqué à l'écran : un AUTRE ne reprend pas sa taille.
   const applyLead = (id, leadLu = null) => {
     setLeadId(id)
     setArriveeResolue(true)
@@ -46,12 +47,13 @@ export function useLeadClientEcran(ctx) {
     setClientId('') // le client est résolu côté serveur depuis le lead
     const lead = leadLu || leads.find(l => String(l.id) === String(id))
     if (!lead) return
+    const precedent = dernierLead.current ?? leadId
+    const autreLead = !!precedent && String(precedent) !== String(id)
+    dernierLead.current = id
     // QJR99 — les SEPT écritures gardées (mode, scénario, structure, tension,
     // alimentation pompe, taille souhaitée, dimensionnement par facture) sont
-    // devenues UNE transition `LEAD_APPLIQUE`. Chaque garde-fou « intact » y
-    // est écrit une fois, testé, et le bug QJR38 (« brancher sur le mode du
-    // rendu PRÉCÉDENT ») ne peut plus revenir : le mode visé EST dans l'état
-    // que la transition produit.
+    // devenues UNE transition `LEAD_APPLIQUE` : chaque garde-fou « intact » y est écrit une fois, et le
+    // mode visé EST dans l'état produit (bug QJR38 : brancher sur le mode du rendu PRÉCÉDENT).
     //
     // Ce qui reste ICI est tout ce que le reducer ne modélise PAS : le type
     // d'installation (autoconsommation par défaut), les champs pompe, la
@@ -80,8 +82,7 @@ export function useLeadClientEcran(ctx) {
     // bascule OFF → la valeur unique vaut hiver ET été
     const ete = (lead.ete_differente && lead.facture_ete)
       ? parseFloat(lead.facture_ete) : hiver
-    // CIQ126 — plus aucun balayage local : le résidentiel attend le moteur
-    // horaire, le C&I le moteur C&I serveur, l'agricole son kit serveur.
+    // CIQ126 — aucun balayage local : résidentiel = moteur horaire, C&I = moteur serveur, agricole = kit serveur.
     const sizingLocal = null
     // STKCAT10 — la liste des structures RÉELLEMENT sélectionnables voyage
     // avec l'action : le reducer valide contre ELLE l'id épinglé sur le lead
@@ -93,6 +94,7 @@ export function useLeadClientEcran(ctx) {
       lead,
       sizingLocal,
       structuresEligibles: structuresCatalogue.map((p) => p.id),
+      autreLead,
     })
     // OFFGRID — défaut dérivé du raccordement du lead : « aucun » (site
     // isolé) bascule le devis en hors réseau tant que le vendeur n'a pas

@@ -190,6 +190,16 @@ function poserPuissancePanneau(etat, valeur, { fixe }) {
   }
 }
 
+// H2 — changer de lead : la taille appartient au précédent, sauf TAPÉE par le vendeur (« Appliquer cette
+// taille » n'est pas une frappe). Le résidentiel attend alors l'étude du lead suivant.
+function sansTailleDuLeadPrecedent(etat) {
+  if (etat.touche.nbPanneaux && !etat.tailleDEtude) return etat
+  return {
+    ...etat, touche: { ...etat.touche, nbPanneaux: false }, tailleDEtude: false, nbPanneaux: '', kwcCible: '',
+    sizingInfo: null, tailleLead: null, motifMoteur: null, attenteMoteur: etat.modeInstallation === 'residentiel',
+  }
+}
+
 /** Pose un compte de panneaux SANS marquer le drapeau (pré-remplissages). */
 const poserPanneaux = (etat, n) => ({
   ...etat,
@@ -230,7 +240,7 @@ export function sizingReducer(etat = ETAT_INITIAL, action = {}) {
             nbPanneaux: valeur,
             kwcCible: kwcDepuisPanneaux(valeur, base.panelW),
             sizingInfo: null,
-            tailleLead: null,
+            tailleLead: null, tailleDEtude: false,
           }
         case 'kwcCible': {
           // `onKwcCibleChange` : bidirectionnel, mais la conversion ne
@@ -242,7 +252,7 @@ export function sizingReducer(etat = ETAT_INITIAL, action = {}) {
             ...avecTouche(suivant, 'nbPanneaux'),
             nbPanneaux: String(n),
             sizingInfo: null,
-            tailleLead: null,
+            tailleLead: null, tailleDEtude: false,
           }
         }
         case 'panelW':
@@ -290,7 +300,7 @@ export function sizingReducer(etat = ETAT_INITIAL, action = {}) {
         const modeLead = modeDepuisTypeInstallation(lead.type_installation)
         if (modeLead) s = appliquerMarche(s, modeLead)
       }
-      // 2. Le mode VISÉ est celui de l'état qu'on vient de produire.
+      if (action.autreLead) s = sansTailleDuLeadPrecedent(s) // 2. le mode VISÉ est celui qu'on vient de produire.
       const modeCible = s.modeInstallation
       // 3. Scénario du lead : un choix DÉJÀ FAIT (tunnel) — jamais en pompage.
       if (!s.touche.scenario && modeCible !== 'agricole') {
@@ -356,7 +366,7 @@ export function sizingReducer(etat = ETAT_INITIAL, action = {}) {
         ? panneauxPourKwc(tailleKwc, s.panelW) : 0
       if (fromTaille > 0) {
         s = poserPanneaux(s, fromTaille)
-        if (modeCible === 'residentiel') s = { ...s, tailleLead: tailleKwc }
+        if (modeCible === 'residentiel') s = { ...s, tailleLead: tailleKwc, attenteMoteur: false }
       }
       else if (!s.touche.nbPanneaux) s = { ...s, tailleLead: null }
       // 8. Facture : le résidentiel ATTEND le moteur serveur (U3-900, plus de
@@ -454,7 +464,7 @@ export function sizingReducer(etat = ETAT_INITIAL, action = {}) {
         kwcCible: ligne.kwc != null ? String(ligne.kwc) : '',
         nbPanneaux: String(ligne.panneaux),
         attenteMoteur: false,
-        tailleLead: null,
+        tailleLead: null, tailleDEtude: true,
       }
       if (ligne.panel_watt) s = { ...s, panelW: String(ligne.panel_watt), panelWFixe: true }
       // Relance la composition par le chemin EXACT de l'Auto-remplir.
