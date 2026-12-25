@@ -59,3 +59,27 @@ Branche `lane/l5ch4-srv-terrain`, tirée de `origin/dev-l5-chantiers-lot3` (e6b4
 ## Contrôles à la tête poussée
 
 Voir le message de commit et la sortie ci-dessous (ajoutée par l'orchestrateur de la lane à chaque poussée). Tests en base : AUCUN lancé dans cette session (ni Docker ni base) — tous les tests par les routes des six points attendent la CI.
+
+## PASSATION — arrêt de la session cloud (25/12/2026), reprise par la session locale
+
+Rien n'est en cours : aucun sous-agent ne tourne, aucun fichier non commité. Les SHA ci-dessous sont ceux de `lane/l5ch4-srv-terrain`.
+
+| Point | État | Commits |
+|---|---|---|
+| Départ (fusion des réponses du 24/12, conflit résolu) | fait | 923e783cd4 |
+| 1 — `peut_supprimer` photos et séries | fait | 7fd0529d31 et le suivant (contrat d'API) |
+| 2 — son réservé : route générique, import GED | fait | les trois commits `fix(records)`, `fix(ged)`, `test(ged)` + d3f64ebd44 |
+| 3 — refus clair du mémo retouché | fait, règle inchangée | commit `fix(chantiers)` du refus du mémo |
+| 4 — dates dites au client | fait | commit `fix(chantiers)` des dates dites au client |
+| 5 — date d'envoi du bon | NON fait : aucun champ ; migration décrite plus haut | — |
+| 6 — fichiers de la réception dans la portée de la fiche | fait | f0742c2e0d |
+
+(Les SHA exacts de chaque commit : `git log --oneline 923e783cd4..origin/lane/l5ch4-srv-terrain`.)
+
+**Ce qui n'a PAS tourné** : tout test en base (ni Docker ni base ici) — donc tous les tests par les routes des points 1, 2, 3, 4 et 6, et les suites existantes du suivi client, du portail, des chantiers et de la GED. Verts ici, à la dernière tête : 124 tests sans base, `flake8`, `lint-imports` (22 gardés, 0 cassé), `check_tests_source_regex`, `check_api_shapes`, `check_openapi_shapes`, `check_garde_contact`, `check_ownership`, `check_frontend_errors`. Rouge hérité, pas de ce lot : `check_forme_code` sur `documents/tests/test_contrats_api.py`.
+
+**Premier geste de la reprise** : lancer la CI (ou la base locale) sur cette branche ; risque nommé — les deux champs ajoutés au journal du chantier (point 4) peuvent faire rougir un test qui compte les lignes du fil.
+
+**Reste à faire, non commencé** : champ `date_envoi` du bon de commande (point 5) ; son réservé déjà importé dans la GED ; liste, fiche et suppression d'une pièce dans `records` sans la règle du son réservé ; compteur absent du journal de `ged/tasks.py` ; vignettes du fil et `intervention_pdf.py:99` encore à l'adresse générique ; `peut_supprimer` des mémos sans le droit d'écriture ; `ajouter-reserve` accepte toute pièce de la société comme photo ; `docs/openapi-schema.yml` à régénérer ; `installations/whatsapp_client.py` contraire à la décision confirmée « garder les messages » ; lot 3 : ligne « Départ du dépôt : à renseigner » de `MaJourneePage.jsx`, équipe en nom complet sur la page publique du compte rendu.
+
+**Questions** : FERMÉE — messages de chantier vers un client opposé : Reda a répondu « garder les messages » (25/12). OUVERTE, sans réponse — pour les bons déjà envoyés sans date d'envoi, la page du client garde-t-elle la date de commande ou ne dit-elle aucune date ?
