@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 
 from apps.ventes.balayage_adaptatif import monter_champ_ve, tableau_adaptatif
+from apps.ventes.domain.memo_calcul import copie_une_fois
 
 logger = logging.getLogger("apps.ventes.dimensionnement")
 
@@ -172,7 +173,6 @@ def balayer_tailles(*, company, conso_kwh_mensuelles, tranches,
         balayer_stockage_horaire,
         calculer_etude_horaire,
     )
-    from apps.ventes.domain.memo_calcul import copie_une_fois
     from apps.ventes.horaire.ve_nocturne import (
         equipements_sans_recharge_ve_nocturne,
         plancher_batterie_recharge_ve,
