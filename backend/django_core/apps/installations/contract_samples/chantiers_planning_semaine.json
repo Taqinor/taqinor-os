@@ -314,11 +314,18 @@
           "intervention_id": 302,
           "client": "Riad Fassi",
           "ville": "Fès",
+          "source": "site",
           "nature": "pose",
           "causes": [
             "pluie"
           ],
           "texte": "Pluie annoncée lundi 21 à Fès : pose à revoir (Riad Fassi)."
+        }
+      ],
+      "par_ville": [
+        {
+          "date": "2026-12-23",
+          "installation_id": 101
         }
       ]
     },

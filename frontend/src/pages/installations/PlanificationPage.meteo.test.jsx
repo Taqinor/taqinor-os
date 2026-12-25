@@ -91,6 +91,7 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T10:00:00') })
     try {
       const d = lot3()
+      d.meteo.par_ville = []
       const bennani = d.equipes[0].jours[2].cartes[0]
       const situee = { ...bennani, installation_id: 900, intervention_id: 900, client: 'Riad Situé', latitude: '34.0', longitude: '-5.0' }
       d.equipes[1].jours[4].cartes = [situee]
@@ -118,6 +119,28 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
       renderPage('responsable', droits)
       await screen.findByText('Semaine du 21 décembre')
       expect(etats().map((x) => x[2])).toEqual(['attente', 'vide', 'attente', 'vide', 'attente'])
+    } finally { vi.useRealTimers() }
+  })
+
+  it('sans position, la météo lue à la ville s’affiche et le dit ; un autre chantier non lu reste « à renseigner »', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T10:00:00') })
+    try {
+      const d = lot3()
+      servir(d)
+      const { unmount } = renderPage('responsable', droits)
+      const jour = (n) => document.querySelector(`.pl-meteo__jour[data-du="2026-12-${n}"]`)
+      await screen.findByText('Semaine du 21 décembre')
+      expect(jour(23)).toHaveTextContent('Aucun risque annoncé (météo de la ville)')
+      expect(jour(21)).not.toHaveTextContent('météo de la ville')
+      unmount()
+      const bennani = d.equipes[0].jours[2].cartes[0]
+      d.equipes[1].jours[2].cartes = [{ ...bennani, installation_id: 901, intervention_id: 901, client: 'Villa Sans Point' }]
+      d.meteo.risques.push({ ...d.meteo.risques[0], date: '2026-12-21', installation_id: 902, source: 'ville' })
+      servir(d)
+      renderPage('responsable', droits)
+      await screen.findByText('Semaine du 21 décembre')
+      expect(within(jour(23)).getByRole('button', { name: 'Météo inconnue pour 1 chantier. Renseigner la position : Villa Sans Point' })).toBeInTheDocument()
+      expect(jour(21)).toHaveTextContent('météo de la ville')
     } finally { vi.useRealTimers() }
   })
 
