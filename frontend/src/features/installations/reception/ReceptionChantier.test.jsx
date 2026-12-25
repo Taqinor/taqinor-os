@@ -266,7 +266,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     const identifiants = carte.querySelector('.ch-reception__identifiants')
     // Tour 3 (Y5) — la carte des identifiants est hors de la zone qui défile : toujours visible.
     expect(identifiants.closest('.ch-reception__defile')).toBeNull()
-    expect(identifiants.textContent).toBe("Identifiants de l'applicationpas encore créés. La création ne se fait pas depuis cet écran.")
+    expect(identifiants.textContent).toBe("Identifiants de l'applicationPas encore créés, à faire ailleurs.")
     expect(screen.queryByRole('button', { name: 'Créer maintenant' })).toBeNull()
     // Rien n'est retiré : les autres pièces et « Générer le pack de remise » restent joignables.
     // Rejeu G1 — plus de tiroir qui pousse le bouton doré hors de la fenêtre.
@@ -425,7 +425,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     preparer({ dos })
     monter({ role: 'user', role_nom: 'Technicien', permissions: ['installation_voir'] })
     expect(await screen.findByText(/Version sans montant/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Aperçu du procès-verbal (PDF)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le procès-verbal' }))
     await waitFor(() => expect(documentsApi.pdfActe).toHaveBeenCalledWith(pv.id))
     fireEvent.click(screen.getByRole('button', { name: 'Faire signer par WhatsApp' }))
     await waitFor(() => expect(documentsApi.whatsappActe).toHaveBeenCalledWith(pv.id, 'fr'))
@@ -446,7 +446,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     preparer({ dos: ferme })
     monter()
     await waitFor(() => expect(documentsApi.dossierContrats).toHaveBeenCalledTimes(2))
-    expect(screen.queryByRole('button', { name: /Aperçu du procès-verbal/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Voir le procès-verbal/ })).toBeNull()
   })
 
   // ACHT1405 écart 3 — à juger à l'écran ; la règle : la page est la fenêtre, hors du flux du document.
@@ -572,7 +572,7 @@ describe('ACHT1380 — Réception avec le client', () => {
   it('tour 4 · aperçu et envoi du procès-verbal sont dans « Remis au client », hors du bloc de signature', async () => {
     preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
     monter()
-    const apercu = await screen.findByRole('button', { name: 'Aperçu du procès-verbal (PDF)' })
+    const apercu = await screen.findByRole('button', { name: 'Voir le procès-verbal' })
     expect(apercu.closest('.ch-reception__docs')).not.toBeNull()
     expect(apercu.closest('.ch-reception__signature')).toBeNull()
     expect(apercu.closest('.ch-reception__defile')).toBeNull()
@@ -741,7 +741,7 @@ describe('ACHT1380 — Réception avec le client', () => {
   })
 
   // Tour 7, RC7-6 — seul le profil terrain (acte servi sans montant) est invité à demander au bureau.
-  it('tour 7 RC7-6 · identifiants manquants : « demandez-la au bureau » seulement pour le profil terrain', async () => {
+  it('tour 7 RC7-6 · identifiants manquants : « demandez-les au bureau » seulement pour le profil terrain', async () => {
     preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
     installationsApi.getPackRemise.mockResolvedValue({ data: { reference: null, complet: false, persiste: false, pieces: [
       { type: 'monitoring', libelle: 'Accès monitoring / application', reference: null, present: false, obligatoire: false, detail: '' },
@@ -749,7 +749,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     await screen.findByText(/Version sans montant/)
     const carte = document.querySelector('.ch-reception__identifiants')
-    expect(carte.textContent).toMatch(/demandez-la au bureau/)
+    expect(carte.textContent).toMatch(/demandez-les au bureau/)
   })
 
   // ACHT1405 « promesse après signature » — procès-verbal prêt à signer : la ligne sous le bouton ne porte aucun mot interne.

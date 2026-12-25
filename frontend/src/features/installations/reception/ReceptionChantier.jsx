@@ -431,7 +431,8 @@ export default function ReceptionChantier() {
   // `passe_outre` ouvre le dialogue commun (`lib/passeOutre.js`), rien n'est écrit ici.
   const peutSigner = gesteOuvert && (!tropTot || estDirecteur)
   const signeeLe = signee && acte.signe_le ? formatDate(acte.signe_le, { long: true }) : null
-  const explication = tropTot && !estDirecteur ? null : action === 'emettre'
+  // RC10-2 — réceptionné sans PV : le bandeau au-dessus dit déjà ce que fait le bouton, une seule fois.
+  const explication = (tropTot && !estDirecteur) || receptionneSansPv ? null : action === 'emettre'
     ? 'Deux temps : le procès-verbal de réception est préparé, puis le client le signe ici.'
     : action === 'signer' ? 'Après la signature : le procès-verbal signé est conservé dans le dossier du chantier.' : null
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
@@ -471,7 +472,7 @@ export default function ReceptionChantier() {
               <div><span className="ch-reception__rond" role="img" aria-label="manque" /><strong>Identifiants de l'application</strong></div>
               {/* « Créer maintenant » (maquette) : omis, aucune route ne crée l'accès depuis cet écran. */}
               {/* RC7-6 — la phrase dépend du profil : on n'envoie pas le bureau « demander au bureau ». */}
-              <p>{sansMontant ? 'pas encore créés. La création ne se fait pas depuis cet écran : demandez-la au bureau.' : 'pas encore créés. La création ne se fait pas depuis cet écran.'}</p>
+              <p>{sansMontant ? 'Pas encore créés : demandez-les au bureau.' : 'Pas encore créés, à faire ailleurs.'}</p>
             </div>
           ) : null
 
@@ -711,18 +712,23 @@ export default function ReceptionChantier() {
               {identifiantsManquants}
             </>
           ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
-          {pack && !pack.persiste && (
-            <button type="button" className="ch-reception__bouton" disabled={occupe}
-              onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
-          )}
           {refusDe('pack')}
           {/* Tour 4 — l'aperçu et l'envoi du procès-verbal sont des DOCUMENTS : rangés ici, ils ne
               poussent plus la zone de signature 48 px au-dessus de sa place dans la maquette. */}
-          {lisible && !annule ? (
+          {/* RC10-2 — un seul rang de liens (pack, procès-verbal, envoi) : la place gagnée va aux pièces. */}
+          {(pack && !pack.persiste) || (lisible && !annule) ? (
             <p className="ch-reception__note ch-reception__liens">
-              {acte.sans_montant ? <strong data-sans-montant="">Version sans montant</strong> : null}
-              <button type="button" className="ch-reception__lien" disabled={occupe} onClick={apercuActe}>Aperçu du procès-verbal (PDF)</button>
-              {acte.peut_envoyer ? <><button type="button" className="ch-reception__lien" disabled={occupe} onClick={envoyer}>{libelleAction('whatsapp', acte)}</button></> : null}
+              {pack && !pack.persiste ? (
+                <button type="button" className="ch-reception__lien" disabled={occupe}
+                  onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
+              ) : null}
+              {lisible && !annule ? (
+                <>
+                  <button type="button" className="ch-reception__lien" disabled={occupe} onClick={apercuActe}>Voir le procès-verbal</button>
+                  {acte.sans_montant ? <strong data-sans-montant="">Version sans montant</strong> : null}
+                  {acte.peut_envoyer ? <button type="button" className="ch-reception__lien" disabled={occupe} onClick={envoyer}>{libelleAction('whatsapp', acte)}</button> : null}
+                </>
+              ) : null}
             </p>
           ) : null}
         </section>
@@ -743,7 +749,7 @@ export default function ReceptionChantier() {
           {tropTot ? (
             <p id="reception-trop-tot" className={estDirecteur ? 'ch-reception__note' : 'ch-reception__refus'} role="status">
               {estDirecteur
-                ? `Le chantier est à l'étape « ${libelleEtape} » : la réception se fait normalement une fois la pose terminée (étape « ${STATUS_LABELS.installe} »). Vous pouvez la faire signer : il vous sera demandé de confirmer.`
+                ? `Chantier à l'étape « ${libelleEtape} », pose non terminée (« ${STATUS_LABELS.installe} ») : il vous sera demandé de confirmer.`
                 : `La réception n'est pas encore possible : le chantier est à l'étape « ${libelleEtape} ». Elle se fait avec le client une fois la pose terminée (étape « ${STATUS_LABELS.installe} »).`}
             </p>
           ) : null}

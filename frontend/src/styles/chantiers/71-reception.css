@@ -364,7 +364,7 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   /* RC8-1 — la vue se mesure en pourcentage de la zone, jamais en unité de conteneur : un navigateur
      donnait 0 à cette unité dès que la zone était à sa hauteur minimale, d'où la carte blanche. */
   .chantiers-v2 .ch-reception__docs > .ch-reception__defile {
-    flex: 1 1 96px; min-height: 96px; margin-top: 8px; overflow: hidden; /* RC8-2 : deux lignes au moins, pour que la signature garde sa place quand la carte est pleine */
+    flex: 1 1 96px; min-height: 96px; margin-top: 4px; overflow: hidden; /* RC8-2 : deux lignes au moins, pour que la signature garde sa place quand la carte est pleine */
   }
   .chantiers-v2 .ch-reception__vue {
     max-height: 100%; overflow-y: auto; scroll-snap-type: y proximity;
@@ -382,6 +382,9 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__pieces li .ch-reception__droit { flex: none; max-width: 60%; }
   .chantiers-v2 .ch-reception__pieces li strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chantiers-v2 .ch-reception__droite { gap: 0; }
+  /* RC10-2 — les blancs autour des liens rendus à la liste : une ligne de pièce de plus sous un bandeau. */
+  .chantiers-v2 .ch-reception__separateur { margin: 10px 0; }
+  .chantiers-v2 .ch-reception__docs > .ch-reception__liens { margin-top: 0; }
 }
 @media (max-width: 960px) {
   .chantiers-v2.ch-reception { grid-template-columns: minmax(0, 1fr); }
