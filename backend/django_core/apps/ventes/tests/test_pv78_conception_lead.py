@@ -1706,7 +1706,7 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
 
     def test_majeur1h_le_materiel_designe_ne_rend_pas_l_ancienne_etude(self):
         """Un module désigné au calepinage (composition imposée) : le brouillon né de la conception, recommandé « Sans
-        batterie », est recomposé par une autre facture (à une seule option, celle de la composition imposée). Poser le
+        batterie », est recomposé par une autre facture (à ses deux options, MAJEUR1m). Poser le
         marqueur du matériel APRÈS la recomposition ne remet ni l'étude ni la recommandation d'avant."""
         from apps.calepinage.services.electrique import CLE_ENTREE
         from apps.stock.models import Produit
@@ -1728,7 +1728,8 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
         self.assertEqual(relu.conception_source['version'], 2)
         self.assertEqual(marqueur(relu)['produits']['panneau'], module.pk)
         self.assertNotEqual(relu.etude_params['dimensionnement'], avant)
-        self.assertEqual(self._recommande(), (None, self.SANS))
+        self.assertIsNone(self._dit_le_moteur())
+        self.assertEqual(self._recommande(), (None, self.AVEC))
 
     def _conseil_de_l_ecran(self):
         """Le conseil « Auto » de l'écran RETOUCHÉ (``useConceptionEcran``) : l'aperçu libre ; si l'option avec
@@ -1822,3 +1823,50 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
         self.assertEqual(reponse.json()['quote']['etude']['recommended_option'], self.SANS)
         self.assertNotIn('recommended_option_auto', reponse.content.decode())
         self.assertIs(Devis.objects.get(pk=self.devis.pk).etude_params['recommended_option_auto'], True)
+
+    def test_majeur1m_le_brouillon_a_deux_options_au_module_designe_garde_ses_deux_options(self):
+        """Le module désigné au calepinage ; la facture change : la nouvelle version porte deux options, le brouillon
+        intact qui la suit aussi, à ses tailles et avec CE module. Le devis envoyé ne change pas."""
+        from apps.calepinage.services.electrique import CLE_ENTREE
+        from apps.stock.models import Produit
+        from apps.ventes.conception.brouillons import _comptes, _recomposer_residentiel
+        from apps.ventes.domain.composition_imposee import marqueur
+        from apps.ventes.models import ConceptionLead
+        from apps.ventes.services import build_devis_auto
+        from apps.ventes.tests.test_conception_lead import _photo_devis
+        from apps.ventes.utils.options import deux_options_declarees
+
+        def familles(devis):
+            return {(li.variante or '', mot) for li in devis.lignes.all()
+                    for mot in ('réseau', 'hybride', 'Batterie') if mot in li.designation}
+
+        module = Produit.objects.get(company=self.company, nom='Panneau Jinko 550W')
+        self._devis_genere(self.LIVRABLE, designe={CLE_ENTREE: {'module_produit': module.pk}})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.devis, envoye = (build_devis_auto(lead=self.lead, user=self.user, company=self.company)
+                                  for _ in range(2))
+        Devis.objects.filter(pk=envoye.pk).update(statut='envoye')
+        photo, avant = _photo_devis(envoye.pk), familles(self.devis)
+        self.assertTrue(deux_options_declarees(self.devis))
+        self._facture(1650)
+        version = ConceptionLead.objects.get(lead_id=self.lead.pk, courante=True)
+        self.assertEqual(set(version.valeurs), {'sans', 'avec'})
+        relu = Devis.objects.get(pk=self.devis.pk)
+        self.assertEqual(relu.conception_source['version'], version.version)
+        self.assertEqual(marqueur(relu)['produits']['panneau'], module.pk)
+        self.assertEqual(relu.etude_params['scenario'], 'Les deux (Sans + Avec)')
+        self.assertTrue(deux_options_declarees(relu))
+        self.assertEqual(familles(relu), avant)
+        panneaux = {li.produit_id for li in relu.lignes.all() if li.designation.startswith('Panneau')}
+        self.assertEqual(panneaux, {module.pk})
+        comptes = _comptes(relu)
+        self.assertEqual({o: comptes.get(o, comptes.get('')) for o in version.valeurs},
+                         {o: v['nb_panneaux']['valeur'] for o, v in version.valeurs.items()})
+        self.assertEqual(_photo_devis(envoye.pk), photo)
+        # À tailles différentes (possible sans pose), chaque option garde la sienne et le module désigné.
+        version.valeurs['avec']['nb_panneaux']['valeur'] = 14
+        _recomposer_residentiel(relu, version, None)
+        relu = Devis.objects.get(pk=self.devis.pk)
+        self.assertEqual((_comptes(relu), familles(relu)), ({'sans': 12, 'avec': 14}, avant))
+        panneaux = {li.produit_id for li in relu.lignes.all() if li.designation.startswith('Panneau')}
+        self.assertEqual(panneaux, {module.pk})
