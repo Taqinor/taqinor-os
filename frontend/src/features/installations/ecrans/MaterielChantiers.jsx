@@ -457,14 +457,15 @@ function DialogueCommande({ commande, onFermer, onFait }) {
   const [bilan, setBilan] = useState(null)
   const lancer = async () => {
     setEnvoi(true)
-    const bons = []; const refus = []
+    const bons = []; const refus = []; const raisons = []
     for (const c of commande) {
       try {
         const r = await installationsApi.commanderBesoin(c.installation_id, c.lignes.length ? { produits: c.lignes.map((l) => l.produit_id) } : {})
         bons.push(...(r.data?.bons_commande ?? []))
+        if (r.data?.statut_chantier === 'signe' && r.data.statut_raison) raisons.push(`${c.client} : ${r.data.statut_raison}`)
       } catch (e) { refus.push(`${c.client} : ${e?.response?.data?.detail || 'bons de commande non créés.'}`) }
     }
-    setEnvoi(false); setBilan({ bons, refus }); onFait()
+    setEnvoi(false); setBilan({ bons, refus, raisons }); onFait()
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
@@ -478,6 +479,7 @@ function DialogueCommande({ commande, onFermer, onFait }) {
             <p>{plur(bilan.bons.length, 'bon de commande créé en brouillon', 'bons de commande créés en brouillon')}</p>
             <ul>{bilan.bons.map((b) => <li key={b.id}><Link to="/stock/bons-commande-fournisseur" state={{ ouvrirBcfId: b.id }}>{b.reference}</Link> — {b.fournisseur_nom ?? 'fournisseur à choisir'}</li>)}</ul>
             {bilan.refus.map((m) => <p key={m} role="alert">{m}</p>)}
+            {bilan.raisons.map((m) => <p key={m}>{m}</p>)}
           </div>
         ) : (
           /* MAT-4 — chaque article avec son fournisseur et sa quantité. La quantité

@@ -146,6 +146,16 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     expect(mocks.commanderBesoin).toHaveBeenCalledWith(102, { produits: [90] })
   })
 
+  it('« Préparer la commande » dit pourquoi le chantier reste à « Signé »', async () => {
+    const raison = 'Un bon de commande au brouillon ne suffit pas.'
+    mocks.commanderBesoin.mockResolvedValue({ data: { bons_commande: [], statut_chantier: 'signe', statut_raison: raison } })
+    const { container } = await rendre(reponse())
+    const u = userEvent.setup()
+    await u.click(container.querySelector('.mat-bouton-or'))
+    await u.click(screen.getByRole('button', { name: 'Créer les bons en brouillon' }))
+    expect((await screen.findAllByText(new RegExp(raison))).length).toBeGreaterThan(0)
+  })
+
   it('lot 2 · un chantier complet qui « attend l’acompte » dit le texte servi, sans « Fixer la date »', async () => {
     await rendre(reponse((d) => {
       const c = d.chantiers.find((x) => x.etat === 'complet')
