@@ -166,6 +166,13 @@ export default function CarteLeadClient({
               {!leadId && <ChampVilleSansLead {...champVille} />}
             </div>
           )}
+
+          {/* R11-20 — devis sans lead ROUVERT : ville et phases restent corrigeables. */}
+          {champVille?.reouverture && (
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <ChampVilleSansLead {...champVille} />
+            </div>
+          )}
         </CardContent>
       </Card>
     </>

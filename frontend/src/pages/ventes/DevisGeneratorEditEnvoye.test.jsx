@@ -15,7 +15,9 @@ import { toast } from '../../ui/confirm'
 vi.mock('../../api/crmApi', async () => (await import('../../test/mocksApiDevis.js')).crmApiAvecLead())
 vi.mock('../../api/stockApi', async () => (await import('../../test/mocksApiDevis.js')).stockApiMock())
 vi.mock('../../api/parametresApi', async () => (await import('../../test/mocksApiDevis.js')).parametresApiMock())
-vi.mock('../../api/ventesApi', async () => (await import('../../test/mocksApiDevis.js')).ventesApiEdition())
+vi.mock('../../api/ventesApi', async () => (await import('../../test/mocksApiDevis.js')).ventesApiEdition({
+  apercuConception: vi.fn(() => Promise.reject(new Error('aucun aperçu'))),
+}))
 
 import crmApi from '../../api/crmApi'
 import stockApi from '../../api/stockApi'
@@ -63,5 +65,51 @@ describe('QJR532 — un devis envoyé se corrige sur place', () => {
     await waitFor(() => expect(erreur).toHaveBeenCalledWith('Devis accepté : révisez-le'))
     await screen.findByText('APRES-ENREGISTREMENT')
     expect(ventesApi.patchDevis).not.toHaveBeenCalled()
+  })
+})
+
+// R11-20 — devis SANS lead rouvert : la ville et les phases restent corrigeables
+// (brouillon comme envoyé, même règle que le reste du formulaire), et la ville
+// prise chez le client est DITE.
+describe('R11-20 — devis sans lead rouvert : « Ville » et « Phases du compteur »', () => {
+  const ouvrir = (variante, etudeParams, villeDuClient = '') => {
+    const rouvert = devisRouvert(variante)
+    Object.assign(rouvert.data, { lead: null, lead_nom: '', client: 7, client_nom: 'Client de test',
+      mode_installation: 'residentiel', etude_params: etudeParams })
+    ventesApi.getDevisById.mockResolvedValue(rouvert)
+    ventesApi.apercuConception.mockResolvedValue({ data: { etat: 'complet', valeurs: {},
+      lieu: { villes: ['Agadir', 'Oujda'], ville_du_client: villeDuClient } } })
+    renderEdition(rouvert.data.id)
+    return rouvert
+  }
+  const enregistrer = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer les modifications/ }))
+    await waitFor(() => expect(ventesApi.replaceLignesDevis).toHaveBeenCalled())
+    return ventesApi.replaceLignesDevis.mock.calls.at(-1)[2].etude_params
+  }
+
+  it.each(['exemple_brouillon', 'exemple_envoye'])('%s : les deux champs, valeurs enregistrées, modifiables', async (v) => {
+    ouvrir(v, { site: { ville: 'Agadir' }, phases: 'triphase' })
+    const ville = await screen.findByLabelText('Ville')
+    await waitFor(() => expect(ville).toHaveTextContent('Agadir'))
+    expect(screen.getByLabelText('Phases du compteur')).toHaveTextContent('Triphasé')
+    await userEvent.click(ville)
+    await userEvent.click(await screen.findByRole('option', { name: 'Oujda' }, { timeout: 5000 }))
+    expect((await enregistrer()).site).toEqual({ ville: 'Oujda' })
+  })
+
+  it('ville effacée : l’ancienne ne reste pas enregistrée', async () => {
+    ouvrir('exemple_brouillon', { site: { ville: 'Agadir' } })
+    await waitFor(async () => expect(await screen.findByLabelText('Ville')).toHaveTextContent('Agadir'))
+    await userEvent.click(screen.getByRole('button', { name: 'Effacer la sélection' }))
+    expect((await enregistrer()).site).toBeNull()
+  })
+
+  it('devis avec lead : aucun des deux champs', async () => {
+    ventesApi.getDevisById.mockResolvedValue(devisRouvert('exemple_brouillon'))
+    renderEdition(devisRouvert('exemple_brouillon').data.id)
+    await screen.findByRole('button', { name: /Enregistrer les modifications/ })
+    expect(screen.queryByLabelText('Ville')).toBeNull()
+    expect(screen.queryByLabelText('Phases du compteur')).toBeNull()
   })
 })

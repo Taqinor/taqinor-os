@@ -458,6 +458,9 @@ class VilleSansLeadTests(_tcl._emprunt(_tcl.FigeageDevisAutoTests, 'setUp', '_pa
         reponse = api.post(_tcl.URL_APERCU, {'client': situe.pk, 'entrees': base}, format='json')
         self.assertEqual(reponse.status_code, 200, reponse.content[:300])
         self.assertEqual(reponse.json()['etat'], 'complet')
+        # La ville prise au client est SERVIE (l'écran la dit), avec la liste du champ.
+        self.assertEqual(reponse.json()['lieu']['ville_du_client'], 'Casablanca')
+        self.assertIn('Casablanca', reponse.json()['lieu']['villes'])
 
         muet = Client.objects.create(company=company, nom='Client sans ville')
         refus = api.post(_tcl.URL_APERCU, {'client': muet.pk, 'entrees': base}, format='json')
@@ -474,6 +477,12 @@ class VilleSansLeadTests(_tcl._emprunt(_tcl.FigeageDevisAutoTests, 'setUp', '_pa
                           format='json')
         self.assertEqual(saisie.status_code, 200, saisie.content[:300])
         self.assertEqual(saisie.json()['valeurs'], reponse.json()['valeurs'])
+        self.assertEqual(saisie.json()['lieu']['ville_du_client'], '')
+        # Devis rouvert sans facture : le champ demande son lieu seul, il est servi.
+        nu = api.post(_tcl.URL_APERCU, {'client': situe.pk, 'entrees': {'type_installation': 'residentiel'}},
+                      format='json')
+        self.assertEqual(nu.status_code, 200, nu.content[:300])
+        self.assertIn('Casablanca', nu.json()['lieu']['villes'])
 
         _autre, lead_b = self._autre_societe()
         etranger = Client.objects.create(company=lead_b.company, nom='Ailleurs', adresse='Casablanca')

@@ -23,7 +23,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
 from apps.ventes.conception.champs import CHAMPS_ENTREES
-from apps.ventes.conception.ville_sans_lead import completer_la_ville, villes_du_moteur
+from apps.ventes.conception.ville_sans_lead import completer_la_ville, dire_le_lieu
 from apps.ventes.domain.composition_imposee import CHAMPS_IMPOSES
 from authentication.permissions import HasPermissionOrLegacy, IsAnyRole
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
@@ -135,7 +135,7 @@ def apercu_conception(request):
     if inconnus:
         return Response({'detail': 'Champ imposé inconnu : %s.' % ', '.join(inconnus), 'champ': inconnus[0]},
                         status=400)
-    sans_porteur = lead is None and calepinage is None
+    sans_porteur, tapees = lead is None and calepinage is None, entrees
     if sans_porteur:  # R11-20 — la ville du client choisi, borné à la société de l'appelant
         entrees, trouve = completer_la_ville(company, _entier(corps.get('client')) or None, entrees)
         if not trouve:
@@ -149,9 +149,7 @@ def apercu_conception(request):
         return Response({'detail': exc.message, 'champ': exc.field or 'calepinage'}, status=409)
     if refus is not None:
         return Response({'detail': refus['message'], 'code': refus['code'], 'champ': refus['champ']}, status=409)
-    if sans_porteur and (sortie.get('refus') or {}).get('champ') == 'ville':  # R11-20 — la liste du champ « Ville »
-        sortie['refus'] = dict(sortie['refus'], villes=villes_du_moteur())
-    return Response(sortie)
+    return Response(dire_le_lieu(sortie, tapees, entrees) if sans_porteur else sortie)  # R11-20
 
 
 def _lead_visible(user, company, lead_id):

@@ -47,3 +47,15 @@ def completer_la_ville(company, client_id, entrees):
         return entrees, True
     ville = ville_de_calcul_du_client(client)
     return (dict(entrees, ville=ville) if ville else entrees), True
+
+
+def dire_le_lieu(sortie, tapees, completees):
+    """Ce que le générateur affiche sans lead : la liste du champ « Ville » et la
+    ville prise au client quand le champ est vide (``''`` sinon). La liste
+    accompagne aussi un refus de lieu."""
+    villes = villes_du_moteur()
+    du_client = '' if str(tapees.get('ville') or '').strip() else str(completees.get('ville') or '')
+    sortie = dict(sortie, lieu={'villes': villes, 'ville_du_client': du_client})
+    if (sortie.get('refus') or {}).get('champ') == 'ville':
+        sortie['refus'] = dict(sortie['refus'], villes=villes)
+    return sortie

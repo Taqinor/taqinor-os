@@ -386,8 +386,13 @@ export function usePersistanceDevis(ctx) {
     const n = multiMode === 'multiplier' ? parseInt(nombreProprietes, 10) : 1
     choix.nombre_proprietes = (Number.isFinite(n) && n > 1) ? n : null
     // R11-20 — sans lead, la ville et les phases saisies restent avec le devis.
-    if (!leadId && sansLead.ville) choix.site = { ville: sansLead.ville }
-    if (!leadId && modeInstallation === 'residentiel' && sansLead.phase) choix.phases = sansLead.phase
+    // Vidée à la réouverture : `null` retire l'ancienne (sinon elle restait).
+    if (!leadId && (sansLead.ville || sansLead.villeEffacee)) {
+      choix.site = sansLead.ville ? { ville: sansLead.ville } : null
+    }
+    if (!leadId && modeInstallation === 'residentiel' && (sansLead.phase || sansLead.phaseEffacee)) {
+      choix.phases = sansLead.phase || null
+    }
     return choix
   }
 

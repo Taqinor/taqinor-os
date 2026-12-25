@@ -25,6 +25,7 @@ import { consommationImposeeDeEtat } from '../../../../features/ventes/quote/eta
 import {
   chiffresConception, compositionDesLignes, corpsApercuConception, useConceptionEcran,
 } from './useConceptionEcran'
+import { useChampDeLaVille } from './useVilleSansLead'
 
 export function useApercuEtude(ctx) {
   const {
@@ -170,6 +171,10 @@ export function useApercuEtude(ctx) {
   } : null
   const conceptionEcran = useConceptionEcran({ leadId, corps: corpsConception, composition })
   const chiffres = chiffresConception(conceptionEcran.conception)
+  const champVille = useChampDeLaVille({
+    sansLead, conception: conceptionEcran.conception, refus: conceptionEcran.conception?.etat === 'refus' ? conceptionEcran.conception.refus : null,
+    apercuDemande: Boolean(corpsConception), modeInstallation, leadId, clientId, editId, editDevis,
+  })
   // La conception affichée est-elle l'APERÇU de cet écran (payback sur ses lignes) ?
   // La version rangée porte le payback d'un devis de RÉFÉRENCE : jamais affiché ici.
   const surApercu = conceptionEcran.apercuServi
@@ -336,9 +341,6 @@ export function useApercuEtude(ctx) {
     batterieInvendableServeur, apercuEcoAvec, apercuPaybackSans, apercuPaybackAvec, apercuPaybackSansJamais,
     apercuPaybackAvecJamais, signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent,
     apercuAvecAbsent,
-    champVille: {
-      refus: refusDesigne, value: sansLead.ville, onChange: sansLead.setVille,
-      phase: sansLead.phase, onPhase: modeInstallation === 'residentiel' ? sansLead.setPhase : null,
-    },
+    champVille,
   }
 }
