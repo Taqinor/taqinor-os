@@ -15,6 +15,20 @@ MESSAGE_RESERVE_AU_BUREAU = (
 MESSAGE_COMPTE_RENDU_AU_BUREAU = (
     "Le compte rendu est réservé au bureau : demandez à votre responsable ou au "
     "Directeur. Sur le terrain, écrivez une note sur l'intervention.")
+_DEMANDEZ = "est réservé au bureau : demandez à votre responsable ou au Directeur."
+#: ACHT1979 — la phrase du refus pour chaque geste essayé.
+GESTES_AU_BUREAU = {
+    'valider': f"Valider une intervention {_DEMANDEZ} Sur le terrain, vous changez "
+               "son statut jusqu'à « Terminée ».",
+    'redater': f"Changer la date d'une intervention {_DEMANDEZ}",
+    'modifier': f"Modifier une intervention {_DEMANDEZ}",
+    'annuler': f"Annuler une intervention {_DEMANDEZ}",
+    'supprimer': "Supprimer une intervention est réservé au Directeur : demandez au Directeur.",
+    'creer': f"Créer ou planifier une intervention {_DEMANDEZ}",
+}
+#: Les actions du viewset qui sont, à elles seules, un geste.
+_GESTE_DE_L_ACTION = {'annuler': 'annuler', 'destroy': 'supprimer', 'create': 'creer',
+                      'confirmer_rdv': 'redater', 'replanifier_en_masse': 'redater'}
 CLES = ('peut_valider', 'peut_annuler', 'peut_redater', 'peut_partager_rapport')
 
 
@@ -33,16 +47,21 @@ def droits_intervention(user):
     return dict.fromkeys(CLES, gere_les_interventions(user))
 
 
-def message_du_refus(champs=()):
-    """P48-04 — la phrase d'un refus au rôle Technicien, selon les ``champs``
-    envoyés : le compte rendu (seul, ou avec le statut) est nommé ; envoyé avec
-    d'autres champs du bureau, il s'ajoute à la phrase générale."""
+def message_du_refus(champs=(), action=None):
+    """P48-04, ACHT1979 — la phrase d'un refus au rôle Technicien : le geste de
+    l'``action``, sinon chaque geste que portent les ``champs`` envoyés (le corps
+    de la modification). Un statut du terrain envoyé avec ne se nomme pas."""
+    if action in _GESTE_DE_L_ACTION:
+        return GESTES_AU_BUREAU[_GESTE_DE_L_ACTION[action]]
+    statut = champs.get('statut') if hasattr(champs, 'get') else None
     champs = set(champs)
-    if 'compte_rendu' not in champs:
-        return MESSAGE_RESERVE_AU_BUREAU
-    if champs <= {'compte_rendu', 'statut'}:
-        return MESSAGE_COMPTE_RENDU_AU_BUREAU
-    return f'{MESSAGE_COMPTE_RENDU_AU_BUREAU} {MESSAGE_RESERVE_AU_BUREAU}'
+    phrases = [MESSAGE_COMPTE_RENDU_AU_BUREAU] if 'compte_rendu' in champs else []
+    for geste, essaye in (('valider', statut == 'validee'),
+                          ('redater', 'date_prevue' in champs),
+                          ('modifier', champs - {'compte_rendu', 'statut', 'date_prevue'})):
+        if essaye:
+            phrases.append(GESTES_AU_BUREAU[geste])
+    return ' '.join(phrases) or MESSAGE_RESERVE_AU_BUREAU
 
 
 def refus_de_role(message):
@@ -52,9 +71,7 @@ def refus_de_role(message):
     return {'detail': message, 'code': CODE_DROIT_MANQUANT}
 
 
-MESSAGE_PLANIFIER_AU_BUREAU = (
-    "Créer ou planifier une intervention est réservé au bureau : demandez à "
-    "votre responsable ou au Directeur.")
+MESSAGE_PLANIFIER_AU_BUREAU = GESTES_AU_BUREAU['creer']
 
 
 class PlanifierAuBureau:

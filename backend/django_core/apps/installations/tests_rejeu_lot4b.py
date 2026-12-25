@@ -18,7 +18,8 @@ from apps.installations import (
     partage_rapport, public_views, tests_synthese_chantiers, whatsapp_client,
 )
 from apps.installations.droits_intervention import (
-    MESSAGE_COMPTE_RENDU_AU_BUREAU, MESSAGE_RESERVE_AU_BUREAU, message_du_refus,
+    GESTES_AU_BUREAU, MESSAGE_COMPTE_RENDU_AU_BUREAU, MESSAGE_RESERVE_AU_BUREAU,
+    message_du_refus,
 )
 from apps.installations.models import Installation, Intervention, Reserve, VoiceMemo
 from apps.records.models import Attachment
@@ -75,11 +76,13 @@ class PhraseDuRefusTests(SimpleTestCase):
     def test_phrase_selon_les_champs(self):
         for champs in ({'compte_rendu'}, {'compte_rendu', 'statut'}):
             self.assertEqual(message_du_refus(champs), MESSAGE_COMPTE_RENDU_AU_BUREAU)
-        for champs in ((), {'statut'}, {'date_prevue', 'statut'}):
+        for champs in ((), {'statut'}):
             self.assertEqual(message_du_refus(champs), MESSAGE_RESERVE_AU_BUREAU)
+        # ACHT1979 — la date changée est nommée, seule ou avec le compte rendu.
+        self.assertEqual(message_du_refus({'date_prevue', 'statut'}), GESTES_AU_BUREAU['redater'])
         mixte = message_du_refus({'compte_rendu', 'date_prevue'})
         self.assertIn(MESSAGE_COMPTE_RENDU_AU_BUREAU, mixte)
-        self.assertIn(MESSAGE_RESERVE_AU_BUREAU, mixte)
+        self.assertIn(GESTES_AU_BUREAU['redater'], mixte)
 
 
 class UnSonNEstPasUnePhotoTests(SimpleTestCase):
@@ -270,7 +273,7 @@ class CompteRenduAuBureauTests(_Socle):
                          (MESSAGE_COMPTE_RENDU_AU_BUREAU, 'droit_manquant'))
         r = self._api('Technicien').patch(
             self.url, {'date_prevue': '2027-01-05'}, format='json')
-        self.assertEqual((r.status_code, r.data['detail']), (403, MESSAGE_RESERVE_AU_BUREAU))
+        self.assertEqual((r.status_code, r.data['detail']), (403, GESTES_AU_BUREAU['redater']))
         r = self._api('Technicien').post(
             f'{self.url}noter/', {'body': 'Pose finie.'}, format='json')
         self.assertEqual(r.status_code, 201, r.data)
