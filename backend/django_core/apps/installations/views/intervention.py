@@ -1029,7 +1029,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             'url': f'/api/django/installations/interventions/{interv.pk}/photos/{att.id}/fichier/',
             'slot': slot_cle, 'phase': phase,
             'peut_supprimer': att.id in intervention_liens.photos_supprimables(self, interv, [att]),
-            **geo,
+            'lat': geo['lat'], 'lng': geo['lng'], 'accuracy_m': geo['accuracy_m'],
+            'horodatage_serveur': geo['horodatage_serveur'], 'client_ts': geo['client_ts'],
         }, status=status.HTTP_201_CREATED)
 
     def _motif_suppression(self, interv):
