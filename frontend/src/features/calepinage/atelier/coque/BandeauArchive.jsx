@@ -8,7 +8,7 @@ export default function BandeauArchive({ contexte, calepinageId, onRecharger = n
   const peutRestaurer = calepinageId != null && contexte.permissions?.peut_modifier !== false
 
   return (
-    <div className="cal-alerte-entiere" data-testid="cal-dossier-archive" data-ton="info" role="status">
+    <div className="cal-alerte-entiere cal-bandeau-fermeture" data-testid="cal-dossier-archive" data-ton="info" role="status">
       <p><strong>Dossier archivé</strong></p>
       <p>{peutRestaurer
         ? 'Ce dossier est dans la corbeille : il se lit, mais ne se modifie pas. Restaurez-le pour reprendre la conception.'
