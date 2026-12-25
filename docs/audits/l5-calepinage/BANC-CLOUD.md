@@ -4997,3 +4997,35 @@ en gardant l'ancienne en historique. `main` fait déjà cela à chaque cran (12,
 **Optionnel** : le document 37 → 35 à la réouverture, défaut déjà présent (et pire) sur `main`.
 **Non vérifié** : la fusion réelle sur `c53c5a64fc` (la lane la fait) ; `layoutHistoryCAL100` en entier (le cas lent et 8
 voisins joués, verts) ; la vraie CI. Écarts du vérificateur : deux lots de plus de 4 minutes, des lots lancés en même temps.
+
+## Lane rendue : `lot69/cloud-lenteurs-sur-main` @ `d1e198e463` (lectures du calepinage : cache borné à la requête)
+
+**État : NE PEUT PAS ENTRER en l'état : elle est bâtie sur l'ANCIEN `main` f0d34ca399 et a 4 fichiers en conflit avec
+`c53c5a64fc`** (`empreinte_livrable.py`, `conception/moteur.py`, `conception/service.py`,
+`test_pv78_conception_lead.py`). Une lane la porte sur le `main` du jour → `lot69/cloud-lenteurs-sur-main-2` ; la
+contre-vérification Opus se fera sur ce port (pas sur une tête périmée).
+
+Ce que la lane annonce sur l'ancien `main` (pas revérifié) :
+
+- 3 commits : `a10b1a9007` (reprise par squash de `cloud-lenteurs-sur-86`, 34 fichiers), `a147816474` (3 références
+  d'aperçu résidentiel), `d1e198e463` (mesure de perf de la planche).
+- Ni `dump.rdb`, ni zip, ni `env.sh` dans l'arbre ni dans l'historique de la branche (0 et 0) ; les rapports
+  `docs/audits/l5-calepinage/cloud` de la branche d'origine sont retirés.
+- Correction 1 : 3 références rouges puis vertes ; le seul ajout est le bloc de l'alerte « Orientation supposée plein
+  sud » que `main` avait introduit ; aucun chiffre ni désignation existant ne bouge.
+- Correction 2 : **le squash avait pris une mesure de perf AFFAIBLIE (moyenne de 5) ; le « meilleur de 20 » de `main` est
+  restauré**, borne de 30 ms inchangée ; `cal224` 7 / 7 quatre fois.
+- Tests : pv78 60 / 60 ; 186 modules sans budget : 4 813 tests + 5 lents rejoués seuls ; 23 modules à budget de requêtes
+  joués seuls : 1 301 OK ; ordre inversé : 198 OK sur un sous-ensemble seulement.
+- 1 rouge, propre au banc : `calx215 …derogation…` (base nommée sans base réelle), rouge aussi sur f0d34ca399 dans les
+  mêmes conditions, 15 / 15 avec une base existante. flake8, lint-imports 22 / 0, `makemigrations --check`, OpenAPI
+  strict : OK.
+
+Points que le banc fait vérifier sur le port :
+
+1. Un cache ne doit jamais faire lire à un devis la valeur d'un autre : chaque fonction mise en cache, sa clé et les
+   entrées qu'elle lit, face à ce que `main` a ajouté au calcul depuis (module écrit, batterie imposée, pompe choisie).
+2. Aucun chiffre ne change : 60 devis lus par `main` et par le port.
+3. Le gain en requêtes SQL, lecture par lecture, existe-t-il encore sur le `main` du jour ?
+4. La branche ne doit prendre aucun cran de rendu ; aucun budget de requêtes relevé.
+Non vérifié par la lane : CI, frontend, fusion avec le nouveau `main`.
