@@ -558,8 +558,9 @@ class VenteSerialisableTests(SimpleTestCase):
         import pickle
         self.v = Vente.__new__(Vente)
         self.v.test, self.v.repere = self, 'vente'
-        copie = pickle.loads(pickle.dumps(self))
-        self.assertEqual((copie.v.repere, copie.v.test), ('vente', None))
+        self.assertEqual(self.v.__getstate__(), {'test': None, 'repere': 'vente'})
+        # Le parcours même de Django : RecursionError tant que le cycle existe.
+        self.assertIn(b'vente', pickle.dumps(self))
 
 
 class NumeroDuClientDuChantierTests(TestCase):
