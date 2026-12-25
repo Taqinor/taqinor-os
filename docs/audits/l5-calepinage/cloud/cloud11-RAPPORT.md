@@ -1,4 +1,4 @@
-PAS PRÊT : les huit lanes ont rendu et sont assemblées (tête de code 1f045dc236) ; le contrôle complet (gardes, lint, garde de rendu, tests des modules touchés comparés à main) tourne, son résumé n'est pas encore lu.
+PRÊT À JUGER 01dc28f59 (tête de code ; ce rapport est le commit suivant)
 
 # Cloud 11 « fin de liste » — rapport (branche `lot69/cloud11-fin-de-liste`, partie de main 235d6c3b2a)
 
@@ -75,6 +75,29 @@ EXÉCUTÉ sur main 235d6c3b2a : backend 311 + 60 tests sans base, 235 avec base 
 - EXÉCUTÉ par la lane : 257 tests (`taille_detail`, `offres_tailles`, `role_range`, `amot29`, `amot31`) et 322 tests du calepinage à budgets de requêtes, verts, sur une base MIGRÉE.
 - RAISONNÉ seulement : sur un devis à deux options non étiquetées déjà lié à un calepinage, l'équipement lu change, donc `services/empreinte_livrable.py` peut dire le livrable périmé ; `lignes_produits_calepinage` fait des requêtes en plus.
 - Hors liste, non modifiés, mériteraient une tâche : `dimensionnement_devis.py::facteur_remise_du_devis` lit « avec » sur la seule étiquette ; `puissance_batterie_du_devis` n'est filtrée par aucune option.
+
+## Contrôle complet, lancé une fois sur la branche assemblée (25/12/2026) — le vérificateur n'a pas à le relancer
+Base de comparaison : `origin/main` 235d6c3b2a. Historique complet récupéré (le clone n'est plus superficiel).
+| Contrôle | Résultat |
+|---|---|
+| `ci_guards.py backend-lint-fast` | vert |
+| `lint-imports` | 22 contrats tenus, 0 cassé |
+| flake8 (fichiers Python touchés), eslint (fichiers `frontend` touchés) | verts |
+| `check_forme_code.py --base origin/main` (C20) | ROUGE sur 1f045dc236 (trois fichiers de plus de 2 000 lignes grossissaient : `optimizer.test.ts`, `optimizer.ts`, `selectors_calepinage.py`), corrigé par 01dc28f59, VERT ensuite |
+| `check_test_placement.py --base origin/main` (AMET84) | vert sur 01dc28f59, aucun fichier de test neuf |
+| `garde_rendu.py` | vert, VERSION_RENDU 7 inchangée : aucune impression de document ne change, la version 12 n'est pas prise |
+| `assistant_carte_erp.py --check` | vert |
+| Tests Django des fichiers de test touchés, base MIGRÉE | 261 verts sur 1f045dc236 ; après 01dc28f59 : `test_taille_detail`, `test_offres_tailles`, `test_calx46_calepinage_du_devis` 263 verts |
+| vitest `frontend` (fichiers de test touchés) | 221 verts |
+| vitest `apps/web` (fichiers de test touchés) | 246 verts, avant et après 01dc28f59 |
+| `ci_guards.py stage-names` | 3 échecs sur 1f045dc236 : C20 (corrigé, ci-dessus) ; `check_stages.py` : TOUS ses constats sont sous `.claude/worktrees/` (copies de travail des lanes sur cette machine, absentes du dépôt), 0 constat hors de ce dossier ; QAH11 `test_nightly_qa_scripts` : `pwsh` absent de cette machine (non rejoué ailleurs) |
+NON lancé : eslint et `tsc` sur `apps/web` ; les specs e2e (aucune pile ici) ; les suites entières des apps.
+
+## Ce que le vérificateur doit regarder en premier
+1. 287bdededa (ACAL2178, alerte batterie) : palliatif, deux chiffres d'économie restent visibles ; à garder ou à retirer.
+2. e124980a76 (angle saisi du champ au sol) : change l'angle d'étude d'un brouillon ; « envoyés et signés intouchés » est raisonné, pas testé.
+3. ADEV163 : trois lecteurs changent ce qu'ils lisent sur un devis à deux options non étiquetées ; le livrable d'un calepinage lié peut se dire périmé.
+4. Conflits attendus à l'assemblage avec integration-85 et cloud4b à 7b : `optimizer.ts`, `useAtelierBoot.test.js`.
 
 ## Constats de l'orchestrateur (lus sur le dépôt, exécutés par git grep, pas par test)
 - `origin/lot69/integration-85` est 303 commits devant main et corrige déjà ACAL2150 (`rapport/production.py` : `if pct != 0`) et ACAL2160 (phrase du mode Expert) : non refaits ici.
