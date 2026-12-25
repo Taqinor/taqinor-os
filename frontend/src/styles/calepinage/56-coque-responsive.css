@@ -857,6 +857,13 @@
   }
 }
 
+/* ACAL1830 (maquette v2, 1 440 × 900) — la place est là : la légende des chaînes se pose en bas à gauche (bas 28 px) et la barre
+   d'actions se centre dans ce qui reste à sa droite (les deux sont sœurs dans le calque de la carte : rien ne se recouvre). */
+@media (min-width: 1440px) {
+  .cal-coque .cel-legende { bottom: 28px; max-width: 176px; max-height: calc(100% - 28px - 16px - 62px - 16px); padding: 8px 16px; }
+  .cal-coque .cel-legende ~ .cel-barre { left: calc(16px + 176px + 8px); }
+}
+
 /* R44-1 / ACAL2118 (rejeu 9, 820 × 1 180, étape Raccordement) — la valeur du câble (« aucun cheminement tracé sur ce plan »)
    restait sur une ligne : elle sortait de la pastille et passait sous la pile de zoom. Elle passe à la ligne dans la pastille.
    La barre d'actions (zone libre de 344 px) passait sur TROIS rangées et recouvrait la légende des chaînes et la note d'état :

@@ -869,6 +869,30 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     await waitFor(() => expect(section.open).toBe(true))
   })
 
+  it('ACAL1830 — carte à un seul point : « et 2 autres » sur sa ligne de détail, « Régler » 72 px, légende en bas à gauche', async () => {
+    const base = pret()
+    const ok = base.controles.find((c) => c.code === 'tension_froid')
+    const point = (code) => ({ ...ok, code, libelle: `Point ${code}`, etat: 'a_regler', valeur_texte: 'à confirmer',
+      cible: { etape: 'electrique', onglet: 'cheminement-cables', champ: '' } })
+    const { readFileSync } = await import('node:fs')
+    const lire = (f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')
+    const style = document.createElement('style')
+    style.textContent = lire('53-etape-electrique.css')
+    document.head.appendChild(style)
+    try {
+      servirEtape({ p: pret([point('premier'), point('deuxieme'), point('troisieme'), ok]) })
+      rendreEtape()
+      const lien = await screen.findByTestId('cal-pret-autres')
+      expect(lien.closest('.cel-pret-detail')).toBeTruthy()
+      const carte = lien.closest('.cel-pret-carte')
+      expect(getComputedStyle(carte).paddingTop).toBe('12px')
+      expect(getComputedStyle(within(carte).getByRole('button', { name: 'Régler' })).minWidth).toBe('72px')
+      expect(lire('56-coque-responsive.css')).toMatch(/@media \(min-width: 1440px\) \{\s*\.cal-coque \.cel-legende \{ bottom: 28px;/)
+    } finally {
+      style.remove()
+    }
+  })
+
   it('ACAL1830 — sous-titre de l’onduleur : « 2 entrées · proposé pour 12 panneaux » servi, jamais « En stock »', async () => {
     servirEtape()
     rendreEtape()
