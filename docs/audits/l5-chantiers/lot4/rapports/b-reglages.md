@@ -243,3 +243,118 @@ Questions fermées pour le fondateur, sans réponse à ce jour :
    dans le code), (b) laissés ouverts au Technicien ?
 
 En attendant, le choix le plus prudent est tenu : aucune donnée ni aucun droit ouvert, et rien changé sur ces cinq points.
+
+## 6. Boutons du relevé corrigés
+
+Règle unique : la lecture que l'écran fait déjà sert un drapeau calculé par les gardes de la route d'écriture ; l'écran retire
+le bouton quand il vaut `false` ; absent, l'écran se comporte comme avant. Socle : `686e920ec9` (`S/permissions.py`, `S/ecritures_ouvertes.py`,
+clé `ecritures` du chantier, de l'intervention et de chaque arrêt de Ma journée ; `I/ecritures.js`). Les 35 cas ont leur
+correction ; mêmes préfixes de chemin qu'à la section 5. Le drapeau juge les refus 403 et 404, jamais un refus d'état (409).
+
+| # | Commit | Où | Drapeau |
+|---|---|---|---|
+| 1 | `aa312195d6` | `I/fiche/FicheChantier.jsx:230` | `noter` |
+| 2 | `6f4742f732` | `I/fiche/FicheChantier.jsx:230`, `FilChantier.jsx` | `joindre` |
+| 3 | `0c12e9f957` | `P/installations/ChantierPhotos.jsx:106` | `joindre` |
+| 4 | `04eabd986b` | `P/installations/ChantierChecklist.jsx:63` | `cocher_checklist` |
+| 5 | `e728cafdf3` | `P/installations/ChantierChecklist.jsx:66` | `checklist_photo` et `joindre` |
+| 6 | `a5f9e30d40` | `P/installations/ChantierGateTimeline.jsx:276, 277, 932` | `reserves`, `lever_reserve`, `recette`, `recette_pompage` |
+| 7 | `94481da803` | `P/installations/ChantierGateTimeline.jsx:1047` | `pack_remise` ; l'échec se lit sous le bouton |
+| 8 | `93bb27705e` | `P/installations/InstallationDetail.jsx:1627` | `recette`, `recette_pompage` |
+| 9 | `c38703c052` | `P/installations/InstallationDetail.jsx:1745`, `A/sav/serializers.py` (`get_peut_supprimer`) | `peut_supprimer` |
+| 10 | `7d284a4098` | `I/fiche/FicheChantier.jsx:178` | `planifier_pose` |
+| 11 | `f794bca038` | `S/views/confirmation_pose.py:76, 104` | `peut_confirmer`, portée comprise |
+| 12 | `f960fb7f7e` | `I/fiche/FicheChantier.jsx:55` | `lien_whatsapp` |
+| 13 | `6620cfe50a`, `c81384db20` | `S/views/demande_achat.py` (`get_paginated_response`), `P/installations/DemandesAchatList.jsx:79, 90-94, 809-812` | `peut_creer`, `ecritures` |
+| 14 | `5c66b1dd30` | `I/InterventionCapturePanels.jsx:338` | `peut_supprimer` de la ligne, `ajouter_serial` |
+| 15 | `89f0b9d595` | `I/InterventionFieldExecution.jsx:383` | `commander_manques` |
+| 16 | `7761145a27`, `d1e8ffb2f7`, `b51b8d2ce1`, `967d20a302`, `d5d3b346c0`, `a9c16582cb`, `20639d7b5a`, `9c46e26be4` | `P/interventions/InterventionsPage.jsx:96` ; `I/InterventionCapturePanels.jsx:1006, 1073` ; `I/InterventionFieldExecution.jsx:354, 376, 402, 532, 722, 1239, 1457, 1458, 1574` ; `I/SignatureClientPanel.jsx:32` | un drapeau par geste |
+| 17 | `3feda0175d` | `I/terrain/FinDeJournee.jsx:348` | `chantier_noter`, ou `noter` sans chantier |
+| 18 | `70794e8111` | `I/InterventionCapturePanels.jsx:792, 804, 813` | gestes des mémos |
+| 19 | `cf46042833` | `I/InterventionCapturePanels.jsx:619, 620, 676` | gestes de la consommation |
+| 20 | `872de52c1c` | `I/InterventionCapturePanels.jsx:866, 892` | gestes des réserves |
+| 21 | `2deb2fd3bf` | `I/InterventionCapturePanels.jsx:934, 948` | gestes du retour d'outillage |
+| 22 | `509b97a60f` | `I/InterventionFieldExecution.jsx:1294, 1456` | `chantier_cocher_checklist` |
+| 23 | `2f88e867c0` | `I/InterventionLiensPublicsPanel.jsx:107-110`, `I/terrain/FinDeJournee.jsx:773` | `lien_client`, `lien_rapport`, `couper_lien_rapport` |
+| 24 | `7c01d71526`, `247fac1817` | `P/interventions/InterventionsPage.jsx:531` | `noter` |
+| 25 | `14d7d38133` | `I/InterventionFieldExecution.jsx:514-516` | `depart_depot`, `checkin`, `position` ; notice GPS non acceptée : une phrase mène à Ma journée |
+| 26 | `5bca461744` | `I/reception/ReceptionChantier.jsx` | `pack_remise` |
+| 27 | `80c19c5086` | `S/views/chantier_fiche.py` (`reception`) | `peut_ajouter_reserve`, `peut_lever_reserve` ; le pack lui-même est réglé par `5bca461744` |
+| 28, 29 | `4454bc08ce` | `A/reporting/calendar.py:121, 136, 146` | `editable`, vrai seulement si la route accepte |
+| 30 | `f82b33e649` | `P/interventions/MaJourneePage.jsx:698, 1464, 1482`, `I/terrain/FinDeJournee.jsx:411, 416` | `statut`, `valider`, `depart_depot`, `checkin`, `retour` |
+| 31 | `252ef2d716` | `S/carte_chantier.py` (`cartes_de_la_liste`) | `peut_modifier`, portée comprise |
+| 32 | `d6983ed4a4` | `S/planning_semaine.py` (`_dire_ce_qui_se_deplace`) | `peut_modifier`, portée comprise |
+| 33 | `059c99624d` | `S/views/intervention.py` (`calendrier`), `P/installations/PlanificationPage.jsx:98, 319` | `redater` |
+| 34 | `bbc8b614ed` | `P/interventions/InterventionsPage.jsx:94` | `peut_valider` et `valider` |
+| 35 | `db05afbbbc` | `S/synthese_chantiers.py` (`_retirer_les_gestes_refuses`) | geste servi seulement si la route accepte |
+
+Hors relevé, même défaut : relire une photo du client (`ac9651b6c6`, `S/views/photos_client.py`), « prendre la photo » de Fin
+de journée (`c7ac44cda2`), photo d'une réserve à la réception (`f6674e3c56`).
+
+**Reste, non corrigé** :
+- « Changer de phase » une photo : l'écran suit la garde du dépôt, la route `phase/` (`A/records/views.py:1236`) n'exige que la
+  lecture de la cible. L'écran est donc plus strict que la route ; c'est la route qu'il faudrait resserrer.
+- Fiche de recette EXISTANTE : son PATCH (`S/views/commissioning.py`) ne juge ni la portée ni le chantier, alors que le bouton
+  suit le POST. Un compte hors portée n'a plus le bouton, mais la route directe l'accepterait. À resserrer aussi. Sans le
+  bouton, les essais de cette fiche ne se lisent plus dans ce panneau ; le résultat reste affiché.
+- « Autre besoin non prévu, Nouvelle demande d'achat » (Préparation) reste un lien : un lecteur arrive sur la liste en lecture seule.
+- Planning : un seul drapeau pour redater et retirer ; un chantier dont une pose est à un autre compte est figé en entier.
+- Pack de remise : en cas d'échec, le message sous le bouton s'ajoute au message général.
+- `P/CalendarPage.jsx:78` garde une ancienne règle propre au Technicien, tenue par un test.
+
+## 7. Quatre restes transverses
+
+**1. Tests instables à minuit.** Cause : les tests posaient une heure du jour calculée depuis l'heure réelle ; juste après minuit,
+l'arrivée tombait la veille. Le comportement servi n'a pas changé. `fbc62cc354` (`tests_journee_terrain.py:444`, celui signalé),
+`abf5347377` (`tests_revue_chantier_gps.py:265`), `3b0d95ab52` (`tests_acht43_parite_checkin.py:51`). Logique rejouée sans base
+à 00:05, 00:10, 12:00 et 23:30.
+Vu en passant, non corrigé : `S/gps_tracking_service.py:203` ne regarde que le jour courant ; une journée terminée à 23:55
+n'empêche plus une position après minuit.
+
+**2. « jour N sur M ».** Le serveur était juste. Le Maroc est à GMT toute l'année depuis le 20/09/2026 ; un téléphone dont la base
+de fuseaux est ancienne se croit à GMT+1, donc demain dès 23 h. `25453b90e4` : `todayLocalIso()` donne le jour du Maroc sur tout
+poste, et `materiel_chantiers.py`, `suivi_client.py`, `planification_pose.py` et Ma journée passent par la seule fonction
+`core.dates.aujourd_hui_local()`. `a8e90a6a16` : la semaine servie par défaut. `bc9c0453b8` : Planification, Chantiers (retard, poses à
+venir, calendrier) et suivi GPS. Rejoué : avant, une pose du jour était dite en retard à 23 h 30 sur un tel poste.
+Test serveur à 23 h 30 : `test_jour_n_sur_m_a_23h30_le_meme_que_ma_journee`. Écran : `dateLocale.test.mjs`, `statuses.test.mjs`.
+Limite : l'heure est celle de Casablanca pour toutes les sociétés ; `CompanyProfile.fuseau_horaire` existe mais cette fonction ne le lit pas.
+
+**3. Pied de page des PDF.** Rien à changer : `31f60dd6e7`, déjà dans le lot, corrige le décalage, testé dans
+`A/documents/tests/test_aud308_date_generation.py`. Rejoué ici : 23:30 le 25/12/2026 s'imprime 23:30, même avec une horloge
+système à +1 ; un document du 01/07/2026 à 23:30 UTC s'imprime 02/07 à 00:30, l'heure légale d'alors. Même limite de fuseau qu'au point 2.
+
+**4. Pièces jointes.** Oui, le montant se lisait. Relevé (`A/records/views.py`, garde commune : société et lecture de la cible) :
+
+| Route | Avant | Maintenant, pour un compte sans le droit des prix |
+|---|---|---|
+| `attachments/`, `attachments/<id>/`, `attachments/all/`, `<id>/phase/` | nom entier | montant masqué dans le nom |
+| `<id>/download/`, document | servi | 404 si le nom porte un montant réservé |
+| `<id>/download/`, image | servie, nom entier | servie, nom masqué |
+| `<id>/download/`, son d'un mémo réservé | déjà 404 | inchangé |
+
+La légende n'est rendue par aucune de ces routes. L'auteur du dépôt garde son fichier et son nom. `75fa8e91e0` pour ces routes ;
+`2137e370ff` pour les noms à tirets bas (« acompte_12000.pdf »), le fil du chantier, les photos de l'intervention et des réserves,
+et l'adresse des photos de l'intervention, qui refuse un document réservé (403).
+Limites : un nom comme « devis 45000.pdf », sans devise ni mot d'argent reconnu, n'est pas détecté ; un document au nom neutre
+dont le CONTENU porte un prix reste téléchargeable ; un document refusé garde son lien dans la liste (404 au clic).
+Non corrigé, hors de `records` : la GED recopie le nom brut (`migrate_attachments_to_ged`) et ses listes de documents n'ont pas ce
+masque ; `A/calepinage/services/photos.py:344` rend le nom brut. Les rôles qui les lisent n'ont pas été rejoués.
+
+## 8. Vérifications des sections 6 et 7
+
+Sur la branche avec le lot 3 à jour (`03c2fac56e`) :
+- drapeaux `ecritures` contre les vraies gardes : 504 comparaisons, 0 écart ; Planning 84, liste 24, calendrier des techniciens 14,
+  demandes d'achat 49, photos du client et fiche 30 chacune, équipements 18 : 0 écart (sans base, requêtes simulées) ;
+- vitest des écrans Chantiers, Interventions, hors ligne et Calendrier : 2 150 tests réussis ; `node --test` : 35 réussis ;
+- sans base : 149 tests du module, seule erreur le module `factory` absent d'ici ; 46 tests des montants réservés OK ;
+- `check_forme_code` contre `origin/main` et contre le lot, `check_stages`, `check_api_shapes`, `check_choices_declares`,
+  `check_date_jour_utc`, `check_platform`, `check_duplicats_litteraux`, empreinte du CODEMAP, flake8, `lint-imports` (22 gardés), eslint : OK ;
+- `check_ownership` : 1 refus, présent à l'identique dans le lot 3 : ACHT1908 (`PLAN_AUDIT_CHANTIERS.md:762`) cite un fichier de
+  « stock ». Plan non touché ici.
+
+Pendant ces contrôles, un test hors ligne (`T4-TOIT-5`) a échoué une fois sur la suite complète, puis réussi trois fois seul et à
+chaque suite complète suivante. Cause non trouvée.
+
+**N'a PAS tourné** : aucun test avec base, y compris tous les tests serveur « drapeau faux si et seulement si la route refuse » et
+celui de 23 h 30 ; les tests à nombre de requêtes figé (Planning lit une portée de plus, la liste une requête de plus par page) ;
+aucun navigateur ; `docs/openapi-schema.yml`, à régénérer (`ecritures`, `peut_supprimer`).
