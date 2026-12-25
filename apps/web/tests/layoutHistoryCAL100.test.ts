@@ -163,7 +163,7 @@ for (const cible of [document, window] as EventTarget[]) {
   cible.addEventListener = (...a: Parameters<EventTarget['addEventListener']>) => { ecoutes.push(() => cible.removeEventListener(...a)); poser(...a); };
 }
 
-async function atelier() {
+async function atelier(tracer: (() => void) | null = () => traceRoof(fakeMaps[0], 18), relu?: unknown) {
   for (const retirer of ecoutes.splice(0)) retirer();
   vi.resetModules(); // l'outil ne se monte qu'une fois par module
   vi.stubGlobal('fetch', () => new Promise(() => {})); // aucun appel réseau : le productible reste la table du dépôt
@@ -178,11 +178,11 @@ async function atelier() {
   });
   FakeMap.prototype.getCanvas = () => document.createElement('canvas') as never;
   let api: RoofToolApi | null = null;
-  (await loadTool())({ maptilerKey: 'test', reducedMotion: true, onApiReady: (a: RoofToolApi) => { api = a; } } as never);
+  (await loadTool())({ maptilerKey: 'test', reducedMotion: true, onApiReady: (a: RoofToolApi) => { api = a; },
+    ...(relu ? { hydrate: { devis: { id: 9, geometrie: { roof_layout: relu }, cibleVendue: false } } } : {}) } as never);
   fakeMaps[0].fire('load', {});
   couche.mockRestore();
-  setBill('3000');
-  traceRoof(fakeMaps[0], 18);
+  if (tracer) { setBill('3000'); tracer(); }
   const ctx = capte.ctx as Ctx;
   champ('rp9-pitch-range').value = String(ctx.pitchDeg); champ('rp9-overhang-input').value = '0'; // comme la page les pose
   const editeur = capte.editeur as LayoutEditor;
@@ -371,4 +371,75 @@ describe('N4 — la bulle nomme le toit effacé ou rétabli', () => {
   it('toit en place : seul l’obstacle est nommé', () => {
     expect(decrireEcartObstacles(snap({ vertices: coins, closed: true }), toit)).toBe('obstacle remis (cheminée)');
   });
+});
+
+// Un L 13 × 12 (aile 7 × 6) : sa pose automatique est MIXTE (par ailes).
+const tracer = (coins: number[][]) => () => {
+  const K = 111319.49 * Math.cos((33.5 * Math.PI) / 180);
+  vi.useFakeTimers();
+  for (const [x, y] of coins) {
+    fakeMaps[0].fire('click', { lngLat: { lng: -7.6 + x / K, lat: 33.5 + y / 111319.49 }, point: { x: 0, y: 0 } });
+    vi.advanceTimersByTime(241);
+  }
+  vi.useRealTimers();
+  q('#rp9-finish').click();
+};
+const tracerL = tracer([[0, 0], [13, 0], [13, 6], [6, 6], [6, 12], [0, 12]]);
+type PanEcrit = { count: number; kwc: number; panelOrientation?: string; panels: { orient?: string }[] };
+const panEcrit = (a: Atelier) => (a.api.serializeLayout() as unknown as { zones: { geometry: PanEcrit }[] }).zones[0].geometry;
+const texte = (id: string) => document.getElementById(id)!.textContent!;
+/** Le sens que la planche serveur dessine (`planche.py` : celui du pan, sauf `mixed`) est celui de chaque module. */
+const sensLus = (g: PanEcrit) => g.panels.every((p) => (g.panelOrientation === 'mixed' ? !!p.orient : !p.orient || p.orient === g.panelOrientation));
+
+describe('pose libre mixte - le sélecteur de sens : l’écran et le document disent le même pan', () => {
+  it.each(['landscape', 'portrait'])('puce « %s » : même nombre et même kWc à l’écran, au document et à la réouverture', async (sens) => {
+    const a = await atelier(tracerL);
+    a.editeur.setLayoutMode(true);
+    a.editeur.setFreeMode(true);
+    expect(panEcrit(a).panelOrientation).toBe('mixed');
+    q(`[data-orient="${sens}"]`).click();
+    const g = panEcrit(a);
+    expect(g.panels).toHaveLength(g.count);
+    expect(sensLus(g)).toBe(true);
+    for (const id of ['rp9-reco-panels', 'rp9-areas-total-panels']) expect(texte(id)).toContain(`${g.count} ×`);
+    expect(texte('rp9-layout-count')).toBe(String(g.count));
+    expect(texte('rp9-reco-kwc')).toContain(g.kwc.toFixed(2).replace('.', ','));
+    const relu = await atelier(null, a.api.serializeLayout());
+    fakeMaps[0].fire('load', {});
+    expect(panEcrit(relu).count).toBe(g.count);
+    expect(panEcrit(relu).kwc).toBeCloseTo(g.kwc, 6);
+  }, 60_000);
+
+  it.each([
+    ['13 × 12, aile 7 × 6', 'portrait', tracerL],
+    ['13 × 12, aile 7 × 6', 'landscape', tracerL],
+    ['16 × 14, aile 7 × 6', 'portrait', tracer([[0, 0], [16, 0], [16, 8], [9, 8], [9, 14], [0, 14]])],
+    ['16 × 14, aile 7 × 6', 'landscape', tracer([[0, 0], [16, 0], [16, 8], [9, 8], [9, 14], [0, 14]])],
+    ['14 × 11, aile 6 × 5', 'portrait', tracer([[0, 0], [14, 0], [14, 6], [8, 6], [8, 11], [0, 11]])],
+    ['14 × 11, aile 6 × 5', 'landscape', tracer([[0, 0], [14, 0], [14, 6], [8, 6], [8, 11], [0, 11]])],
+  ])('L %s : « %s » puis « Auto » rend la pose automatique d’origine', async (_toit, sens, trace) => {
+    const a = await atelier(trace);
+    const origine = panEcrit(a);
+    a.editeur.setLayoutMode(true);
+    a.editeur.setFreeMode(true);
+    q(`[data-orient="${sens}"]`).click();
+    q('[data-orient="auto"]').click();
+    const g = panEcrit(a);
+    expect([g.count, g.kwc, g.panelOrientation]).toEqual([origine.count, origine.kwc, origine.panelOrientation]);
+    expect(g.panels).toHaveLength(g.count);
+    expect(sensLus(g)).toBe(true);
+    expect(texte('rp9-layout-count')).toBe(String(g.count));
+    expect(texte('rp9-reco-kwc')).toContain(g.kwc.toFixed(2).replace('.', ','));
+    const relu = await atelier(null, a.api.serializeLayout());
+    fakeMaps[0].fire('load', {});
+    expect([panEcrit(relu).count, panEcrit(relu).kwc]).toEqual([g.count, g.kwc]);
+  }, 60_000);
+
+  it('un autre réglage en pose libre : le sens écrit au pan reste celui des modules tenus', async () => {
+    const a = await atelier(tracerL);
+    a.editeur.setLayoutMode(true);
+    a.editeur.setFreeMode(true);
+    q('[data-family="eastwest"]').click();
+    expect(sensLus(panEcrit(a))).toBe(true);
+  }, 60_000);
 });

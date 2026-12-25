@@ -48,6 +48,8 @@ export interface FreePanel {
   cx: number;
   cy: number;
   face?: 'E' | 'W';
+  /** Lot 69 — pose PROPRE du module (pan à pose mixte) ; absente = pose dominante du pan. */
+  orient?: 'portrait' | 'landscape';
   /** CAL80 — rotation propre du panneau (degrés), EN PLUS de l'axe de rangée (g.u/g.s) :
    *  0/absent = panneau aligné sur la rangée, comportement INCHANGÉ (le rectangle axé
    *  reste le chemin rapide partout ailleurs dans ce module — `rectOfPanel`/`checkRect`
@@ -81,6 +83,20 @@ export interface FreeGeom {
   ringENU: Vec2[];
   /** Obstacles (empreinte + dégagement). */
   obstacles: FreeObstacle[];
+  /** Lot 69 — le même module tourné d'un quart : ses cotes (`widthM`/`depthM` ci-dessus sont celles de la pose dominante). */
+  autrePose?: { orient: 'portrait' | 'landscape'; widthM: number; depthM: number };
+}
+
+/** Lot 69 — la géométrie d'UN panneau : ses cotes suivent SA pose (la dominante du pan à défaut). */
+export function geomDe(g: FreeGeom, p: { orient?: FreePanel['orient'] }): FreeGeom {
+  return p.orient && p.orient === g.autrePose?.orient ? { ...g, widthM: g.autrePose.widthM, depthM: g.autrePose.depthM } : g;
+}
+
+/** Lot 69 — la pose écrite sur un panneau qui ARRIVE (ajouté, ou remis sur le plan) : la dominante du pan dès que les
+ *  panneaux déjà là portent la leur ; sinon aucune (un pan à pose unique reste enregistré comme avant). */
+export function poseArrivante(g: FreeGeom, panels: readonly { orient?: FreePanel['orient'] }[]): FreePanel['orient'] {
+  if (!g.autrePose || !panels.some((p) => p.orient)) return undefined;
+  return g.autrePose.orient === 'portrait' ? 'landscape' : 'portrait';
 }
 
 /** Marges RELÂCHABLES, en mètres. */
@@ -147,9 +163,9 @@ export function rectAt(g: FreeGeom, cu: number, cv: number): RectUV {
 }
 
 /** Rectangle (u, v) d'un panneau donné en ENU. */
-export function rectOfPanel(g: FreeGeom, p: { cx: number; cy: number }): RectUV {
+export function rectOfPanel(g: FreeGeom, p: { cx: number; cy: number; orient?: FreePanel['orient'] }): RectUV {
   const [cu, cv] = toUV(g, p.cx, p.cy);
-  return rectAt(g, cu, cv);
+  return rectAt(geomDe(g, p), cu, cv);
 }
 
 const rectCorners = (r: RectUV): Vec2[] => [
@@ -329,7 +345,7 @@ export function checkPanelAt(
   margins: FreeMargins,
 ): FreeCheck {
   const [cu, cv] = toUV(g, cx, cy);
-  return checkRect(state, g, rectAt(g, cu, cv), margins, new Set([idx]));
+  return checkRect(state, g, rectAt(geomDe(g, state.panels[idx] ?? {}), cu, cv), margins, new Set([idx]));
 }
 
 // ═══════════ CAL80 — rotation LIBRE d'un panneau ou d'une sélection ═══════════
@@ -435,7 +451,7 @@ export function checkPanelRotation(
   if (idx < 0 || idx >= state.panels.length) return { ok: false, violations: ['outline'], hard: true, edgeM: 0, panelM: null };
   const p = state.panels[idx];
   const [cu, cv] = toUV(g, p.cx, p.cy);
-  const corners = panelCornersUV(g, cu, cv, angleDeg);
+  const corners = panelCornersUV(geomDe(g, p), cu, cv, angleDeg);
   const violations: FreeViolation[] = [];
   const ringUV = g.ringENU.map(([x, y]) => toUV(g, x, y));
 
@@ -468,7 +484,7 @@ export function checkPanelRotation(
     if (i === idx) continue;
     const other = state.panels[i];
     const otherCorners = other.angleDeg
-      ? panelCornersUV(g, ...toUV(g, other.cx, other.cy), other.angleDeg)
+      ? panelCornersUV(geomDe(g, other), ...toUV(g, other.cx, other.cy), other.angleDeg)
       : rectCorners(rectOfPanel(g, other));
     const sep = polySeparation(corners, otherCorners);
     if (panelM === null || sep < panelM) panelM = sep;
@@ -574,7 +590,7 @@ export function placeFreePanels(
   const positions: { cx: number; cy: number }[] = [];
   for (const w of wanted) {
     const [cu, cv] = toUV(g, w.cx, w.cy);
-    const r = rectAt(g, cu, cv);
+    const r = rectAt(geomDe(g, state.panels[w.index]), cu, cv);
     const chk = checkRect(state, g, r, margins, ignore, placed);
     if (!chk.ok) return { ok: false, positions: [], blocked: chk, blockedIndex: w.index };
     placed.push(r);
@@ -665,7 +681,8 @@ export function addFreePanel(
   const [cu, cv] = toUV(g, cx, cy);
   const check = checkRect(state, g, rectAt(g, cu, cv), margins);
   if (!check.ok) return { ok: false, index: -1, check };
-  state.panels.push(face ? { cx, cy, face } : { cx, cy });
+  const orient = poseArrivante(g, state.panels);
+  state.panels.push({ cx, cy, ...(face ? { face } : {}), ...(orient ? { orient } : {}) });
   return { ok: true, index: state.panels.length - 1, check };
 }
 
@@ -769,15 +786,17 @@ export function snapCandidateForPanel(
     if (v < vMin) vMin = v;
     if (v > vMax) vMax = v;
   }
-  const hw = g.widthM / 2;
-  const hd = g.depthM / 2;
+  const moi = geomDe(g, state.panels[idx] ?? {});
+  const hw = moi.widthM / 2;
+  const hd = moi.depthM / 2;
   const uTargets: number[] = [uMin + hw, uMax - hw];
   const vTargets: number[] = [vMin + hd, vMax - hd];
   for (let i = 0; i < state.panels.length; i++) {
     if (i === idx) continue;
     const [ou, ov] = toUV(g, state.panels[i].cx, state.panels[i].cy);
-    uTargets.push(ou - hw - hw, ou + hw + hw);
-    vTargets.push(ov - hd - hd, ov + hd + hd);
+    const lui = geomDe(g, state.panels[i]);
+    uTargets.push(ou - lui.widthM / 2 - hw, ou + lui.widthM / 2 + hw);
+    vTargets.push(ov - lui.depthM / 2 - hd, ov + lui.depthM / 2 + hd);
   }
   const nearest = (value: number, targets: number[]): { v: number; snapped: boolean } => {
     let best = value;
@@ -867,9 +886,9 @@ export function freeStateFrom(panels: readonly FreePanel[]): FreeLayoutState {
 // (déplacés depuis `layoutEditor.ts`, sans changement : centre ET angle propre changés ensemble)
 
 /** 4 coins (u, v) d'un panneau EXISTANT, à sa position/angle ACTUELS. */
-export function panelCornersFor(g: FreeGeom, p: Pick<FreePanel, 'cx' | 'cy' | 'angleDeg'>): Vec2[] {
+export function panelCornersFor(g: FreeGeom, p: Pick<FreePanel, 'cx' | 'cy' | 'angleDeg' | 'orient'>): Vec2[] {
   const [cu, cv] = toUV(g, p.cx, p.cy);
-  return p.angleDeg ? panelCornersUV(g, cu, cv, p.angleDeg) : rectCorners(rectAt(g, cu, cv));
+  return p.angleDeg ? panelCornersUV(geomDe(g, p), cu, cv, p.angleDeg) : rectCorners(rectAt(geomDe(g, p), cu, cv));
 }
 
 /** Un coin du panneau est hors contour, OU une arête du contour traverse le panneau (le cas
@@ -919,6 +938,7 @@ export interface CopiePanneau {
   v: number;
   angleDeg?: number;
   face?: FreePanel['face'];
+  orient?: FreePanel['orient'];
 }
 
 /** TOUT OU RIEN : valide TOUTES les copies (contour, panneaux existants, copies déjà
@@ -933,7 +953,7 @@ export function placerCopiesToutOuRien(
   const placed: Vec2[][] = [];
   const news: FreePanel[] = [];
   for (const c of copies) {
-    const corners = panelCornersUV(g, c.u, c.v, c.angleDeg ?? 0);
+    const corners = panelCornersUV(geomDe(g, c), c.u, c.v, c.angleDeg ?? 0);
     const violations = hardViolationsFor(g, ringUV, corners, others, placed);
     if (violations.length) return { ok: false, violations };
     placed.push(corners);
@@ -941,6 +961,7 @@ export function placerCopiesToutOuRien(
     const p: FreePanel = { cx, cy };
     if (c.angleDeg) p.angleDeg = c.angleDeg;
     if (c.face) p.face = c.face;
+    if (c.orient) p.orient = c.orient;
     news.push(p);
   }
   return { ok: true, news };
