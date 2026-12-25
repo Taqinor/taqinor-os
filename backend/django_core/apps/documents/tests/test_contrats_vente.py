@@ -1470,12 +1470,12 @@ class EtatFacturePursTests(SimpleTestCase):
                 self.assertNotIn('cible_facturee', str(c))
 
     def test_acompte_facture_au_dessus_du_convenu(self):
-        """Payé au montant convenu, il manque la différence facturée."""
-        c = self._lire(vente_facturee('110400', '34000', '33120'))
-        self.assertEqual([t['reste_ttc'] for t in c['echeancier']],
-                         ['880.00', '66240.00', '10160.00'])
-        self.assertEqual(c['echeancier'][0]['statut'], 'exigible')
-        self.assertEqual(c['paiement']['exigible_maintenant'], '67120.00')
+        """Payé au montant convenu : il manque un écart d'arrondi facturé,
+        jamais 880 DH sur une ligne imprimée et payée en entier."""
+        for facture, restes in (('33200', ['80.00', '66240.00', '10960.00']),
+                                ('34000', ['0.00', '66240.00', '11040.00'])):
+            c = self._lire(vente_facturee('110400', facture, '33120'))
+            self.assertEqual([t['reste_ttc'] for t in c['echeancier']], restes)
 
     def test_tranche_reglee_exige_le_montant_facture(self):
         acte = acte_pur(T.LIVRAISON, T.TRANCHE_REGLEE)

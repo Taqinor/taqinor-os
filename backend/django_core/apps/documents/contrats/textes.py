@@ -279,6 +279,9 @@ def _reste_apres_livraison(options):
     aux échéances suivantes, puis par l'organisme financeur. Drapeaux :
     ``etapes_paiement.restes_de_reception`` ; sans eux, tout le reste est dû
     à la réception."""
+    if options.get('_prix_regle'):
+        return ("Le Client ne doit plus rien à {societe} au titre du prix du "
+                "{piece_vente}.")
     if not options.get('_reste_partage'):
         return ("Le reste du prix, soit {reste_a_regler}, sera exigible à la "
                 "réception des travaux.")

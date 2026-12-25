@@ -436,11 +436,22 @@ def pdf_devis_signe(devis_id, company):
     from .public_views import _octets_pdf_signe
     octets = _octets_pdf_signe(devis)
     if octets is None:
-        from .domain.pdf_signe import options_du_dernier_rendu
+        from .domain.pdf_signe import (
+            FORMAT_POSSIBLE_SANS_ONDULEUR, FRAGMENT_REFUS_SANS_ONDULEUR, options_du_dernier_rendu,
+        )
         from .quote_engine import clean_pdf_options, generate_premium_devis_pdf
         from .utils.pdf import download_pdf
-        octets = download_pdf(generate_premium_devis_pdf(
-            devis.pk, clean_pdf_options(options_du_dernier_rendu(devis)), persist=False))
+        options = clean_pdf_options(options_du_dernier_rendu(devis))
+        try:
+            cle = generate_premium_devis_pdf(devis.pk, options, persist=False)
+        except ValueError as refus:
+            # Devis sans onduleur (pompage…) : le document à options est refusé,
+            # le format une page reste possible. Jamais un lien mort au client.
+            if FRAGMENT_REFUS_SANS_ONDULEUR not in str(refus):
+                raise
+            cle = generate_premium_devis_pdf(
+                devis.pk, {**options, 'pdf_mode': FORMAT_POSSIBLE_SANS_ONDULEUR}, persist=False)
+        octets = download_pdf(cle)
     return octets, f'Devis_{devis.reference}.pdf'
 
 

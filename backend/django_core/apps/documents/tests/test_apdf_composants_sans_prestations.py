@@ -256,3 +256,25 @@ class DesignationSansMontantTests(SimpleTestCase):
             lignes = builders._composants(chantier)
         self.assertEqual([c['designation'] for c in lignes],
                          ['Coffret DH 63', 'Nacelle élévatrice', 'Onduleur Deye 12K'])
+
+
+class PrestationEnCategorieGeneriqueTests(SimpleTestCase):
+    """Garde du lot 4, m2 : « Installation et mise en service » rangée dans une
+    catégorie fourre-tout était listée comme matériel. ROUGE sans la règle
+    commune (``stock.selectors_prestation.est_prestation``)."""
+
+    def test_le_nom_decide_quand_la_categorie_est_generique(self):
+        from apps.documents import builders
+
+        def produit(nom, famille, role=None):
+            return SimpleNamespace(nom=nom, marque='', role_devis=role,
+                                   categorie=SimpleNamespace(type_equipement=famille))
+        service = 'Installation et mise en service'
+        for famille in ('accessoire', 'protection'):
+            with self.subTest(famille):
+                self.assertTrue(builders._est_service(produit(service, famille), 'materiel', service))
+        for nom, famille, role in (('Coffret AC', 'accessoire', None),
+                                   ('Kit installation', 'panneau', None),
+                                   (service, 'accessoire', 'structure')):
+            with self.subTest(nom, famille=famille):
+                self.assertFalse(builders._est_service(produit(nom, famille, role), 'materiel', nom))
