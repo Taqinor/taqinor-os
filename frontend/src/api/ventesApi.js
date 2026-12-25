@@ -98,8 +98,8 @@ const ventesApi = {
   // (`apps/ventes/domain/etude_schema.py`) est la seule porte : une clé
   // inconnue ou une clé DÉRIVÉE dont l'écran n'est pas propriétaire ressort en
   // 400 français, jamais en silence.
-  patchEtudeParams: (id, cles) =>
-    api.patch(`/ventes/devis/${id}/etude-params/`, cles),
+  patchEtudeParams: (id, cles, config) =>
+    api.patch(`/ventes/devis/${id}/etude-params/`, cles, config),
   // QJR214 — client HTTP du REGISTRE de surcharges (`domain.overrides`,
   // QJR58/QJR216) : GET/PATCH `/ventes/devis/<pk>/overrides/`, DELETE `…/<chemin>/` (contrat
   // `apps/ventes/contract_samples/devis_overrides.json`). PATCH = FUSION du
@@ -111,16 +111,16 @@ const ventesApi = {
   // Refus CLIENT-SIDE d'un chemin hors liste blanche, AVANT le réseau —
   // miroir du 400 serveur, jamais un round-trip pour découvrir un chemin
   // qu'`overrides.js` sait déjà refuser.
-  poserOverrides: (id, patch) => {
+  poserOverrides: (id, patch, config) => {
     const refuses = cheminsRefuses(patch)
     if (refuses.length) {
       return Promise.reject(new TypeError('ventesApi.poserOverrides : chemin(s) '
         + `hors liste blanche du contrat QJR1 — ${refuses.join(', ')}.`))
     }
-    return api.patch(`/ventes/devis/${id}/overrides/`, patch)
+    return api.patch(`/ventes/devis/${id}/overrides/`, patch, config)
   },
-  regenererOverride: (id, chemin) =>
-    api.delete(`/ventes/devis/${id}/overrides/${encodeURIComponent(chemin)}/`),
+  regenererOverride: (id, chemin, config) =>
+    api.delete(`/ventes/devis/${id}/overrides/${encodeURIComponent(chemin)}/`, config),
   deleteDevis: (id) => api.delete(`/ventes/devis/${id}/`),
   // VNT45 (D-VNT-3) — « Facturer la vente » : aperçu (plan, prochaine tranche,
   // acompte proposé, état de la vente) puis création de la facture d'une nature
