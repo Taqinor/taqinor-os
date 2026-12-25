@@ -274,24 +274,28 @@ def _sites_exposes(company, debut, fin):
     ``debut`` et ``fin``, un travail exposé à la météo : intervention non
     annulée (pose ou électricité), ou ``date_pose_prevue`` d'un chantier non
     annulé avant « En cours » (pose datée sans intervention). Deux requêtes,
-    un couple ``(lat, lng)`` par travail (doublons compris)."""
+    un couple ``(lat, lng)`` par travail (doublons compris) ; sans position,
+    celui de la ville (``weather.point_meteo``), le même que lit l'écran."""
+    from itertools import chain
+
     from . import weather
     from .models import Installation, Intervention
     from .selectors_lot import statuts_avant_pose
 
-    yield from (
+    par_intervention = (
         Intervention.objects.actives()
         .filter(company=company, date_prevue__range=(debut, fin),
-                type_intervention__in=(weather.NATURE_POSE, *weather.TYPES_ELECTRIQUES),
-                installation__gps_lat__isnull=False,
-                installation__gps_lng__isnull=False)
-        .values_list('installation__gps_lat', 'installation__gps_lng'))
-    yield from (
+                type_intervention__in=(weather.NATURE_POSE, *weather.TYPES_ELECTRIQUES))
+        .values_list('installation__gps_lat', 'installation__gps_lng', 'installation__site_ville'))
+    par_date = (
         Installation.objects
         .filter(company=company, annule=False, statut__in=statuts_avant_pose(),
-                date_pose_prevue__range=(debut, fin),
-                gps_lat__isnull=False, gps_lng__isnull=False)
-        .values_list('gps_lat', 'gps_lng'))
+                date_pose_prevue__range=(debut, fin))
+        .values_list('gps_lat', 'gps_lng', 'site_ville'))
+    for lat, lng, ville in chain(par_intervention, par_date):
+        point = weather.point_meteo(lat, lng, ville)
+        if point['source']:
+            yield point['lat'], point['lng']
 
 
 def _alimenter_previsions(aujourdhui):

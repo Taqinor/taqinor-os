@@ -1386,6 +1386,42 @@ class PhotosClientTests(TestCase):
         self._choisir([a.pk, b.pk])
         self.assertEqual(set(PhotoClient.objects.values_list('etat', flat=True)), {'retiree'})
 
+    def test_apercu_du_bureau_lit_la_photo_par_la_session(self):
+        """Décision du 24/12/2026 — le client n'a pas encore de lien servi :
+        l'adresse publique répond 404, l'aperçu montre pourtant la photo, par la
+        session et dans la portée de la fiche. Mutant : servir l'adresse
+        publique dans l'aperçu, ou une photo non acceptée ⇒ échec."""
+        from unittest import mock
+
+        from authentication.models import Company
+        from apps.installations.models import PhotoClient
+        a, b = self._photo(), self._photo(nom='b.jpg')
+        self._choisir([a.pk, b.pk])
+        pa, pb = (PhotoClient.objects.get(attachment=x) for x in (a, b))
+        self.assertEqual(self._relire(pa.pk, 'accepter').status_code, 200)
+        publique = f'{self.PHOTO_PUBLIQUE}{pa.token}/'
+        self.assertEqual([n['photo_url'] for n in self._nouvelles_photo()], [publique])
+        Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
+
+        corps = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/suivi-client/').json()
+        url = f'{BASE}{self.inst.pk}/photos-client/{pa.pk}/fichier/'
+        self.assertEqual([n['photo_url'] for n in corps['nouvelles'] if n['type'] == 'photo'], [url])
+        self.assertNotIn(pa.token, json.dumps(corps))
+        autre = Company.objects.create(slug=f'conf-pose-x-{next(_seq)}', nom='Autre')
+        call_command('init_roles', verbosity=0)
+        etranger = self._user('Directeur', company=autre)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            self.assertEqual(APIClient().get(publique).status_code, 404)
+            r = _auth(self.directeur).get(url)
+            self.assertEqual((r.status_code, r.content, r['Content-Type']), (200, b'image', 'image/jpeg'))
+            self.assertIn(APIClient().get(url).status_code, (401, 403))  # sans session
+            self.assertEqual(_auth(etranger).get(url).status_code, 404)  # autre société
+            for photo_id in (pb.pk, 0, 10 ** 12):  # non relue, inconnues
+                self.assertEqual(_auth(self.directeur).get(
+                    f'{BASE}{self.inst.pk}/photos-client/{photo_id}/fichier/').status_code, 404)
+            self.assertEqual(self._relire(pa.pk, 'retirer').status_code, 200)
+            self.assertEqual(_auth(self.directeur).get(url).status_code, 404)
+
     def test_photo_publique_meme_garde_que_la_page(self):
         """Critique M2 — intervention annulée, lien du client coupé ou expiré :
         la photo acceptée n'est plus servie (404 neutre), comme la page."""
