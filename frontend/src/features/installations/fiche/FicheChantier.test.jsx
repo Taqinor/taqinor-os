@@ -841,4 +841,17 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Photos' }))
     expect(await screen.findByText(/réservées à l’équipe du chantier et au Directeur : demandez-les au responsable/)).toBeInTheDocument()
   })
+
+  // `ecritures` : la réponse de la route pour CE compte. Faux = refus certain ; clé absente = serveur d'avant.
+  describe('un geste que le serveur refusera n’est pas offert', () => {
+    const DROITS = [['faux', { X: false }, false], ['vrai', { X: true }, true], ['clé absente', {}, true], ['sans réponse', undefined, true]]
+    const cas = (cle) => DROITS.map(([nom, e, offert]) => [nom, e && ('X' in e ? { [cle]: e.X } : e), offert])
+
+    it.each(cas('noter'))('note du fil (%s)', async (_nom, ecritures, offert) => {
+      ouvrir({ servi: { ...detail, ecritures } })
+      await screen.findByTestId('bloc-fil')
+      expect(Boolean(vus.fil.onNoter)).toBe(offert)
+      expect(vus.fil.onDeposer).toBeTypeOf('function')
+    })
+  })
 })

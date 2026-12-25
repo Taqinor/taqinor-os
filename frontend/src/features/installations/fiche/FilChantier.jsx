@@ -100,7 +100,7 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
   const [erreurNote, setErreurNote] = useState(null)
   // L'appelant sait qu'une note est en cours de frappe ; dernier rappel gardé
   // en référence pour ne signaler que les changements (et le démontage).
-  const saisie = texte.trim() !== ''
+  const saisie = Boolean(onNoter) && texte.trim() !== ''
   const signaler = useRef(onSaisie)
   useEffect(() => { signaler.current = onSaisie })
   useEffect(() => {
@@ -171,6 +171,15 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
     }
   }
 
+  // La note et le dépôt sont deux droits : la zone suit ce qui est permis, l'un sans l'autre compris.
+  const zone = {
+    style: styles.note, className: 'ch-fil__note',
+    ...(onDeposer ? {
+      'data-survol': survol ? 'oui' : undefined,
+      onDragOver: (ev) => { ev.preventDefault(); setSurvol(true) }, onDragLeave: () => setSurvol(false), onDrop: deposer,
+    } : {}),
+  }
+
   return (
     <section className="ch-carte ch-fil" aria-label="Le fil du chantier">
       <div style={styles.tete}>
@@ -187,17 +196,13 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
         </Puces>
       </div>
       {onNoter ? (
-        <form noValidate onSubmit={noter} style={styles.note} className="ch-fil__note"
-              data-survol={onDeposer && survol ? 'oui' : undefined}
-              onDragOver={onDeposer ? (ev) => { ev.preventDefault(); setSurvol(true) } : undefined}
-              onDragLeave={onDeposer ? () => setSurvol(false) : undefined}
-              onDrop={onDeposer ? deposer : undefined}>
+        <form noValidate onSubmit={noter} {...zone}>
           <input aria-label="Écrire une note sur ce chantier" style={styles.champ}
                  placeholder={onDeposer && !isMobile ? 'Écrire une note, ou glisser une photo ou un document ici' : 'Écrire une note…'}
                  value={texte} onChange={(e) => setTexte(e.target.value)} />
           <button type="submit" className="ch-fil__noter" style={styles.noter} disabled={envoi || !texte.trim()}>Noter</button>
         </form>
-      ) : null}
+      ) : onDeposer && !isMobile ? <div {...zone}>Glisser une photo ou un document ici</div> : null}
       {erreurNote ? <p role="alert" style={{ ...styles.erreur, margin: '6px 0 0' }}>{erreurNote}</p> : null}
       {depot ? <p role="status" style={styles.depot}>{depot}</p> : null}
       {enTete}
