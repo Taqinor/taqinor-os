@@ -112,6 +112,17 @@ layout_finalise = django.dispatch.Signal()
 # d'ici là, réservé dans ``core.event_coverage.ALLOWED_UNCONSUMED``.
 devis_revise = django.dispatch.Signal()
 
+# APOD80 — Émis quand le CONTENU d'un devis ACCEPTÉ a été changé sur place
+# (passe-outre du Directeur) : une fois par geste, jamais sur un enregistrement
+# identique. Émetteur unique :
+# ``apps.ventes.domain.modifiabilite.fin_de_geste_devis``, en ``send_robust``,
+# parfois DANS la transaction du geste : un abonné travaille en ``on_commit``.
+# Arguments : devis, user. Aucun statut n'est écrit (règle #4). Abonné :
+# documents (un acte émis non signé que la vente dément redevient un
+# brouillon). L'échéancier convenu a son propre signal
+# (``echeancier_vente_modifie``).
+devis_modifie_apres_acceptation = django.dispatch.Signal()
+
 # Émis au refus d'un devis (FG44).
 # Arguments : devis, user, motif_refus.
 # Abonné optionnellement par crm pour marquer le lead perdu (→ COLD + perdu).
@@ -159,6 +170,7 @@ __all__ = [
     'devis_sent',
     'layout_finalise',
     'devis_revise',
+    'devis_modifie_apres_acceptation',
     'devis_refused',
     'devis_expired',
     'document_pdf_generated',

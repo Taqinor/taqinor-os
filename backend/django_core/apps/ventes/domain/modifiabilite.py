@@ -259,14 +259,16 @@ def gel_du_geste(devis, geste):
 
 def effet_edition_passe_outre(devis):
     """La conséquence, dite au Directeur avant son oui. Lue dans le code :
-    BOM du chantier, lignes de facture et actes émis sont COPIÉS à leur
-    création ; le bon de commande lit les totaux du devis et le plan de
+    BOM du chantier, lignes de facture et actes signés sont COPIÉS à leur
+    création ; un acte émis non signé est repris par ``apps.documents``
+    (APOD80, ``devis_modifie_apres_acceptation``) ; le bon de commande lit les totaux du devis et le plan de
     facturation calcule les tranches non facturées sur son TTC courant. Un
     devis signé électroniquement n'arrive jamais ici (:func:`gel_du_geste`)."""
     if getattr(devis, 'statut', None) == _ACCEPTE:
         effet = ('Il reste accepté, même référence. Le chantier, les factures '
-                 'et les actes déjà émis ne changent pas ; le bon de commande '
-                 'et les tranches non facturées suivent le nouveau total, et '
+                 'et les actes signés ne changent pas ; un acte émis non '
+                 'signé que la vente ne confirme plus redevient un brouillon ; '
+                 'le bon de commande et les tranches non facturées suivent le nouveau total, et '
                  'la signature du client reste celle du contenu signé.')
         return effet
     return (f'Il reste « {_libelle_statut(devis)} », même référence et même '
@@ -908,12 +910,13 @@ def controler_echeancier_vente(devis, entries, *, figer_brouillons=True,
 #     ... écritures ...
 #     fin_de_geste_devis(devis, user, avant=avant, objet='…')
 #
-# ``debut`` ne fait rien hors ENVOYÉ (rend ``None``) ; sur un envoyé il prend
+# ``debut`` ne fait rien hors ENVOYÉ et ACCEPTÉ (rend ``None``) ; sur un envoyé il prend
 # l'instantané (dédoublonné : un contenu identique au dernier n'en crée pas un
 # second) et rend l'empreinte VISIBLE. ``fin`` compare : SEULEMENT si un
 # contenu visible a changé, ``consigner_correction_apres_envoi`` écrit la
-# trace. Aucun événement core ici (``devis_corrige_apres_envoi`` relève de
-# QJR660). Le statut n'est JAMAIS écrit (règle #4).
+# trace. Aucun événement core sur un envoyé (``devis_corrige_apres_envoi``
+# relève de QJR660) ; sur un ACCEPTÉ, ``debut`` rend l'empreinte sans
+# instantané et ``fin`` émet ``devis_modifie_apres_acceptation`` (APOD80). Le statut n'est JAMAIS écrit (règle #4).
 
 #: Les champs d'une ligne que le client voit (jamais ``prix_achat``, jamais
 #: l'id — replace-lines recrée les lignes, un id neuf n'est pas un changement).
@@ -1168,26 +1171,33 @@ def empreinte_contenu_signable(devis, synthese=None, link=None):
     return hashlib.sha256(brut.encode('utf-8')).hexdigest()
 
 
-def _est_envoye(devis):
+def _statut_en_base(devis):
     from apps.ventes.models import Devis
-    statut = (Devis.objects.filter(pk=getattr(devis, 'pk', None))
-              .values_list('statut', flat=True).first())
-    return statut == Devis.Statut.ENVOYE
+    return (Devis.objects.filter(pk=getattr(devis, 'pk', None))
+            .values_list('statut', flat=True).first())
+
+
+def _est_envoye(devis):
+    return _statut_en_base(devis) == _ENVOYE
 
 
 def debut_de_geste_devis(devis, user=None):
-    """AVANT la première écriture d'un geste. Hors ENVOYÉ → ``None`` (rien à
-    tracer). Sur un envoyé : instantané de l'état vu par le client
-    (dédoublonné) + l'empreinte visible, à rendre à :func:`fin_de_geste_devis`.
+    """AVANT la première écriture d'un geste. Hors ENVOYÉ et ACCEPTÉ →
+    ``None`` (rien à tracer). Sur un envoyé : instantané de l'état vu par le
+    client (dédoublonné) + l'empreinte visible, à rendre à
+    :func:`fin_de_geste_devis`. Sur un accepté (APOD80) : l'empreinte seule.
     Ne lève jamais : la trace ne bloque pas une écriture."""
     if devis is None or getattr(devis, 'pk', None) is None:
         return None
     try:
-        if not _est_envoye(devis):
+        statut = _statut_en_base(devis)
+        if statut not in (_ENVOYE, _ACCEPTE):
             return None
         from apps.ventes.models import Devis
-        from apps.ventes.domain.historique_config import capturer_configuration_devis
         frais = Devis.objects.get(pk=devis.pk)
+        if statut == _ACCEPTE:
+            return empreinte_visible(frais)
+        from apps.ventes.domain.historique_config import capturer_configuration_devis
         capturer_configuration_devis(frais, user=user, avant_correction=True)
         return empreinte_visible(frais)
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
@@ -1212,11 +1222,15 @@ def fin_de_geste_devis(devis, user=None, *, avant=None, objet=''):
     """APRÈS les écritures d'un geste. Si ``avant`` (l'empreinte de
     :func:`debut_de_geste_devis`) diffère de l'empreinte courante, consigne
     la correction ; sinon rien (un enregistrement sans changement réel
-    n'écrit ni chatter ni marqueur). Rend l'activité créée ou ``None``."""
+    n'écrit ni chatter ni marqueur). Rend l'activité créée ou ``None``.
+
+    APOD80 — sur un ACCEPTÉ (passe-outre du Directeur), le même changement
+    n'écrit rien : il émet ``devis_modifie_apres_acceptation``."""
     if avant is None or devis is None:
         return None
     try:
-        if not _est_envoye(devis):
+        statut = _statut_en_base(devis)
+        if statut not in (_ENVOYE, _ACCEPTE):
             return None
         apres = empreinte_visible(devis)
         changes = [cle for cle in ('lignes', 'entete', 'note', 'option',
@@ -1225,6 +1239,12 @@ def fin_de_geste_devis(devis, user=None, *, avant=None, objet=''):
         if _etude_comparee(avant, objet) != _etude_comparee(apres, objet):
             changes.append('etude')
         if not changes:
+            return None
+        if statut == _ACCEPTE:
+            from apps.ventes.models import Devis
+            from core.events import devis_modifie_apres_acceptation
+            devis_modifie_apres_acceptation.send_robust(
+                sender=Devis, devis=devis, user=user)
             return None
         resume = ', '.join(_LIBELLES[c] for c in changes)
         if objet in _OBJETS_NOMMES:
