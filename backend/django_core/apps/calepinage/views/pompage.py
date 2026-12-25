@@ -96,19 +96,24 @@ SANS_POMPE_AU_DEVIS = 'aucun devis de pompage de ce lead ne porte de pompe : le 
 POMPE_DU_DEVIS_SANS_DROIT = 'garder la pompe du devis demande le droit de lire les devis : le calcul a choisi la sienne'
 
 
-def _choisir_la_pompe(calepinage, corps, hmt_m, debit_souhaite, avertissements):
+def _choisir_la_pompe(calepinage, corps, hmt_m, debit_souhaite, avertissements, user=None):
     """``(choix, type_pompe, alim)`` — ``selection_pompe`` sur le catalogue de la société, ou sur la SEULE pompe du
     devis quand l'utilisateur la garde (``pompe_gardee: 'devis'``). Elle passe les mêmes contrôles ; si elle ne
     convient pas, ``choix['phrase']`` dit pourquoi et aucune autre pompe ne prend sa place. Le devis n'est que lu."""
     from apps.stock.selectors import produits_par_type_equipement
 
+    from ..services import devis as _devis
     from ..services.ecart_devis import pompe_du_devis
 
+    lit_les_devis = _devis.lit_les_devis  # lu à l'appel : la garde reste remplaçable en test
     vivier = [_produit_pompage(p) for p in produits_par_type_equipement(
         calepinage.company, 'pompe', avec_prix=False)]
     type_pompe, alim = corps.get('type_pompe'), corps.get('alim')
-    gardee = None
-    if corps.get('pompe_gardee') == 'devis':
+    gardee, garder = None, corps.get('pompe_gardee') == 'devis'
+    if garder and not lit_les_devis(user):  # D-ACAL-106 — jamais nommée à qui ne lit pas les devis
+        garder = False
+        avertissements.append(POMPE_DU_DEVIS_SANS_DROIT)
+    if garder:
         vendue = pompe_du_devis(calepinage) or {}
         gardee = next((p for p in vivier if p['id'] == vendue.get('produit')), None)
         if gardee is None:
@@ -532,13 +537,8 @@ def pompage(self, request, pk=None):
             'aucune pompe ne peut être choisie sur sa courbe.')
 
     # ── 2. La pompe, puis le variateur assorti ─────────────────────────────
-    if corps.get('pompe_gardee') == 'devis':
-        from ..services.devis import lit_les_devis
-        if not lit_les_devis(request.user):
-            corps = dict(corps, pompe_gardee='calcul')
-            avertissements.append(POMPE_DU_DEVIS_SANS_DROIT)
     choix, type_pompe, alim = _choisir_la_pompe(
-        calepinage, corps, hmt['hmt_m'], debit_souhaite, avertissements)
+        calepinage, corps, hmt['hmt_m'], debit_souhaite, avertissements, request.user)
 
     pompe_servie = None
     variateur_servi = None
