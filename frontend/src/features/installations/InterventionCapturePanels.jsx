@@ -1070,12 +1070,17 @@ export function FichePanel({ intervention, onChanged }) {
   if (!releve?.valeurs?.length) {
     return <PanelUnavailable label="Aucune fiche à remplir pour ce type d'intervention." />
   }
+  const peutRemplir = ecritureOuverte(intervention, 'renseigner_fiche')
+  const lue = (v) => (v.champ_type === 'case' ? (v.valeur === 'true' ? 'Oui' : 'Non') : v.valeur || '—')
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
       {releve.valeurs.map((v) => (
         <div key={v.id} className="flex flex-col gap-1 rounded border border-border p-2">
-          {v.champ_type === 'case' ? (
+          {!peutRemplir ? (<>
+            <span className="text-muted-foreground">{v.champ_libelle}{v.champ_unite ? ` (${v.champ_unite})` : ''}{v.champ_obligatoire ? ' *' : ''}</span>
+            <span className="whitespace-pre-wrap break-words">{lue(v)}</span>
+          </>) : v.champ_type === 'case' ? (
             <label className="flex items-center gap-2">
               <Checkbox checked={v.valeur === 'true'} onCheckedChange={(c) => envoyer(v, c ? 'true' : 'false')} />
               <span>{v.champ_libelle}{v.champ_obligatoire ? ' *' : ''}</span>

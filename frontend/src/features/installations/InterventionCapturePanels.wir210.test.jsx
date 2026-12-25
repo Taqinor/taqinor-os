@@ -777,6 +777,33 @@ describe('Gestes des panneaux — absents quand le serveur les refusera', () => 
       expect(screen.queryByText(/^(Coché|Non coché|Consignes non signées)$/)).toBeNull()
     })
   })
+
+  describe('FichePanel', () => {
+    const monter = async (ecritures) => {
+      api.getFiche.mockResolvedValue({ data: { id: 1, valeurs: [
+        { id: 7, champ_libelle: 'Terre faite', champ_type: 'case', valeur: 'true' },
+        { id: 8, champ_libelle: 'Tension', champ_type: 'nombre', champ_unite: 'V', valeur: '231' },
+        { id: 9, champ_libelle: 'Observation', champ_type: 'texte', valeur: '' },
+      ] } })
+      render(<FichePanel intervention={{ id: 12, ecritures }} />)
+      await screen.findByText('Tension (V)')
+    }
+
+    it('saisie refusée : les valeurs se lisent, sans champ ni case', async () => {
+      await monter({ renseigner_fiche: false })
+      expect(document.querySelector('input, textarea, [role="checkbox"]')).toBeNull()
+      expect(screen.getByText('Oui')).toBeInTheDocument()
+      expect(screen.getByText('231')).toBeInTheDocument()
+      expect(screen.getByText('—')).toBeInTheDocument()
+    })
+
+    it.each(OUVERTS('renseigner_fiche'))('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(screen.getByRole('checkbox')).toBeChecked()
+      expect(screen.getByLabelText('Tension (V)')).toHaveValue('231')
+      expect(screen.getByLabelText('Observation')).toBeInTheDocument()
+    })
+  })
 })
 
 // Dernier bloc du fichier : il fait tomber le réseau pour TOUTES les doublures.
