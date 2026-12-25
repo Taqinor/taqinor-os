@@ -5,7 +5,8 @@ de même nom de ``entete_chantier.complements_detail``, calculée une fois par
 fiche (``InstallationSerializer._complements``). Une méthode par clé n'est plus
 nécessaire.
 
-``PeutSupprimerTexteLu`` : le droit d'effacer la ligne qui porte un texte libre.
+``PeutSupprimerTexteLu`` : le droit d'effacer la ligne qui porte un texte libre ;
+``PeutSupprimerSerie`` : celui d'effacer un relevé de n° de série.
 
 ``SonDuMemo``, ``SonReserve`` : l'adresse du son d'un mémo vocal, ou le fait
 qu'il est réservé au bureau ; ``SonDuMemoSerializer`` porte les deux."""
@@ -32,6 +33,19 @@ class PeutSupprimerTexteLu(serializers.ReadOnlyField):
     def to_representation(self, objet):
         from core import texte_libre
         return not texte_libre.reserve(objet, self.champ, self.parent._lecteur())
+
+
+@extend_schema_field(serializers.BooleanField())
+class PeutSupprimerSerie(serializers.ReadOnlyField):
+    """Le verdict de la route ``supprimer-serial`` elle-même, servi à l'écran
+    (``views.intervention_liens.serie_supprimable``)."""
+
+    def __init__(self, **kwargs):
+        super().__init__(source='*', **kwargs)
+
+    def to_representation(self, serie):
+        from .views.intervention_liens import serie_supprimable
+        return serie_supprimable(serie, self.context)
 
 
 @extend_schema_field(serializers.CharField(allow_null=True))

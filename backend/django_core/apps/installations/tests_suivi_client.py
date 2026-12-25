@@ -15,6 +15,7 @@ import json
 from datetime import date, time, timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
@@ -1386,6 +1387,42 @@ class PhotosClientTests(TestCase):
         self._choisir([a.pk, b.pk])
         self.assertEqual(set(PhotoClient.objects.values_list('etat', flat=True)), {'retiree'})
 
+    def test_apercu_du_bureau_lit_la_photo_par_la_session(self):
+        """Décision du 24/12/2026 — le client n'a pas encore de lien servi :
+        l'adresse publique répond 404, l'aperçu montre pourtant la photo, par la
+        session et dans la portée de la fiche. Mutant : servir l'adresse
+        publique dans l'aperçu, ou une photo non acceptée ⇒ échec."""
+        from unittest import mock
+
+        from authentication.models import Company
+        from apps.installations.models import PhotoClient
+        a, b = self._photo(), self._photo(nom='b.jpg')
+        self._choisir([a.pk, b.pk])
+        pa, pb = (PhotoClient.objects.get(attachment=x) for x in (a, b))
+        self.assertEqual(self._relire(pa.pk, 'accepter').status_code, 200)
+        publique = f'{self.PHOTO_PUBLIQUE}{pa.token}/'
+        self.assertEqual([n['photo_url'] for n in self._nouvelles_photo()], [publique])
+        Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
+
+        corps = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/suivi-client/').json()
+        url = f'{BASE}{self.inst.pk}/photos-client/{pa.pk}/fichier/'
+        self.assertEqual([n['photo_url'] for n in corps['nouvelles'] if n['type'] == 'photo'], [url])
+        self.assertNotIn(pa.token, json.dumps(corps))
+        autre = Company.objects.create(slug=f'conf-pose-x-{next(_seq)}', nom='Autre')
+        call_command('init_roles', verbosity=0)
+        etranger = self._user('Directeur', company=autre)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            self.assertEqual(APIClient().get(publique).status_code, 404)
+            r = _auth(self.directeur).get(url)
+            self.assertEqual((r.status_code, r.content, r['Content-Type']), (200, b'image', 'image/jpeg'))
+            self.assertIn(APIClient().get(url).status_code, (401, 403))  # sans session
+            self.assertEqual(_auth(etranger).get(url).status_code, 404)  # autre société
+            for photo_id in (pb.pk, 0, 10 ** 12):  # non relue, inconnues
+                self.assertEqual(_auth(self.directeur).get(
+                    f'{BASE}{self.inst.pk}/photos-client/{photo_id}/fichier/').status_code, 404)
+            self.assertEqual(self._relire(pa.pk, 'retirer').status_code, 200)
+            self.assertEqual(_auth(self.directeur).get(url).status_code, 404)
+
     def test_photo_publique_meme_garde_que_la_page(self):
         """Critique M2 — intervention annulée, lien du client coupé ou expiré :
         la photo acceptée n'est plus servie (404 neutre), comme la page."""
@@ -1738,3 +1775,57 @@ class ContratLot3FormeTests(SimpleTestCase):
                          {'reponse', 'date', 'date_proposee'})
         self.assertEqual(set(contrat['exemple_requete_publique_confirmer']), {'reponse', 'date'})
         self.assertEqual(set(contrat['exemple_requete_telephone']), {'date'})
+
+
+class SaisieDuJourDuClicTests(SimpleTestCase):
+    """Une date réelle saisie le jour même du clic est retenue ; la date que le
+    clic remplit seul ne l'est pas (journal : l'estampille suit le statut)."""
+
+    CHAMPS = {'Installé': 'date_pose_reelle', 'Réceptionné': 'date_reception'}
+
+    def _clics(self, *lignes):
+        from apps.installations.jours_reels import _jours_estampilles
+        quand = timezone.now()
+        return _jours_estampilles(
+            [(1, champ, valeur, quand) for champ, valeur in lignes], self.CHAMPS)
+
+    def test_date_remplie_par_le_clic_n_est_pas_une_saisie(self):
+        jour = timezone.localdate()
+        clics = self._clics(('statut', 'Installé'), ('date_pose_reelle', jour.isoformat()))
+        self.assertEqual(clics, {(1, 'date_pose_reelle', jour)})
+
+    def test_date_saisie_avant_le_clic_du_meme_jour_est_retenue(self):
+        jour = timezone.localdate()
+        clics = self._clics(('date_pose_reelle', jour.isoformat()), ('statut', 'Installé'))
+        self.assertEqual(clics, set())
+
+    def test_saisie_d_un_autre_champ_ne_prouve_rien(self):
+        jour = timezone.localdate()
+        clics = self._clics(('date_reception', jour.isoformat()), ('statut', 'Installé'))
+        self.assertEqual(clics, {(1, 'date_pose_reelle', jour)})
+
+    def _compte_rendu(self, lignes, **champs):
+        from unittest.mock import patch
+
+        from apps.installations.jours_reels import jour_du_compte_rendu
+        interv = SimpleNamespace(pk=7, company_id=1, **{
+            'arrivee_site_le': None, 'date_realisee': None, **champs})
+        cible = 'apps.installations.jours_reels.InterventionActivity.objects'
+        with patch(cible) as objets:
+            objets.filter.return_value.order_by.return_value.values_list.return_value = [
+                (7, champ, valeur, timezone.now()) for champ, valeur in lignes]
+            return jour_du_compte_rendu(interv)
+
+    def test_compte_rendu_clic_arrivee_saisie(self):
+        jour = timezone.localdate()
+        valide = str(Intervention.Statut.VALIDEE.label)
+        saisie = ('date_realisee', jour.isoformat())
+        self.assertIsNone(self._compte_rendu(
+            [('statut', valide), saisie], date_realisee=jour))
+        self.assertEqual(self._compte_rendu(
+            [saisie, ('statut', valide)], date_realisee=jour), jour.isoformat())
+        arrivee = timezone.now() - timedelta(days=8)
+        self.assertEqual(
+            self._compte_rendu([], date_realisee=jour, arrivee_site_le=arrivee),
+            timezone.localtime(arrivee).date().isoformat())
+        self.assertIsNone(self._compte_rendu([]))

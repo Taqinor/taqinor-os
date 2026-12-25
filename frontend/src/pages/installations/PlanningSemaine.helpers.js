@@ -322,8 +322,9 @@ export const CAUSES_METEO = { pluie: 'Pluie', vent: 'Vent fort' }
 export const causesDe = (risques) => [...new Set(risques.flatMap((r) => r.causes ?? []))].map((k) => CAUSES_METEO[k]).filter(Boolean)
 
 // Décision du 24/12 — la bande météo ne disparaît jamais sans le dire, jour par jour : risque
-// annoncé, météo inconnue dès qu'UN chantier du jour n'a pas de position (jamais la météo d'une
-// autre ville, jamais « aucun risque » pour un chantier qu'on n'a pas pu lire, PLA6-M1), prévision
+// annoncé, météo inconnue dès qu'UN chantier du jour n'a ni position ni prévision lue à sa ville
+// (`meteo.par_ville`, servi et écrit « météo de la ville »), jamais la météo d'une autre ville,
+// jamais « aucun risque » pour un chantier qu'on n'a pas pu lire (PLA6-M1), prévision
 // pas encore lue (huit jours, aujourd'hui compris), ou aucun risque annoncé. Les jours voisins
 // de même état se rejoignent. Ni ciel ni température : le serveur ne les sert pas.
 export const JOURS_DE_PREVISION = 7
@@ -334,14 +335,16 @@ export function bandeMeteo(data, aujourdhui) {
   return (data.jours ?? []).reduce((l, { date }, i) => {
     const risques = (data.meteo?.risques ?? []).filter((r) => r.date === date)
     const chantiers = [...new Map(cartes.filter((c) => c.date === date).map((c) => [c.installation_id, c])).values()]
-    const sans = chantiers.filter((c) => c.latitude === null || c.longitude === null)
+    const lus = new Set((data.meteo?.par_ville ?? []).filter((x) => x.date === date).map((x) => x.installation_id))
+    const sans = chantiers.filter((c) => (c.latitude === null || c.longitude === null) && !lus.has(c.installation_id))
+    const parVille = lus.size > 0
     const etat = risques.length ? 'risque' : !chantiers.length || date < aujourdhui ? 'vide' : date > horizon ? 'attente'
       : sans.length ? 'sans' : data.meteo ? 'calme' : 'attente'
     const avant = l[l.length - 1]
-    if (avant?.etat === etat && etat !== 'risque') {
+    if (avant?.etat === etat && etat !== 'risque' && avant.parVille === parVille) {
       avant.fin = i
       avant.sans.push(...sans.filter((c) => !avant.sans.some((x) => x.installation_id === c.installation_id)))
-    } else l.push({ etat, debut: i, fin: i, risques, sans: [...sans] })
+    } else l.push({ etat, debut: i, fin: i, risques, sans: [...sans], parVille })
     return l
   }, [])
 }

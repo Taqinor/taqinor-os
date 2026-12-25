@@ -91,28 +91,29 @@ def signature_de_reception(installation):
     }
 
 
-def _piece(piece):
-    """``{id, url, nom}`` d'une pièce jointe ; l'URL est celle que sert
-    ``records``, jamais une adresse fabriquée ici. ``None`` sans pièce."""
-    from apps.records.serializers import AttachmentSerializer
+def _photo(piece, base):
+    """``{id, url, nom}`` de la photo d'une réserve, servie sous ``base``
+    (l'adresse de la réserve sur le chantier) dans la portée de la réception
+    (``views.fichiers_reserves``). ``None`` sans photo."""
     if piece is None:
         return None
-    return {'id': piece.pk, 'url': AttachmentSerializer().get_url(piece),
-            'nom': piece.filename}
+    return {'id': piece.pk, 'url': f'{base}/photo/fichier/', 'nom': piece.filename}
 
 
-def _memo(memo):
+def _memo(memo, base):
     """La note dictée d'une réserve ; ``transcription`` ``None`` tant qu'il
     n'y a aucun texte (le libellé « Non transcrit… » n'en est pas un).
     ``audio_reserve`` : un son existe, réservé au bureau (``url`` ``None``)."""
-    from .field_services import son_reserve, url_son_memo
+    from .field_services import son_reserve
     from .swappable import TRANSCRIPTION_NON_CONFIGUREE
     from core.texte_libre import sans_montant
     if memo is None:
         return None
     texte = (memo.transcript or '').strip()
-    return {'id': memo.pk, 'url': url_son_memo(memo),
-            'audio_reserve': son_reserve(memo),
+    reserve = son_reserve(memo)
+    return {'id': memo.pk,
+            'url': f'{base}/memos/{memo.pk}/fichier/' if memo.audio_id and not reserve else None,
+            'audio_reserve': reserve,
             'transcription': (sans_montant(texte)
                               if texte != TRANSCRIPTION_NON_CONFIGUREE and texte else None)}
 
@@ -223,14 +224,16 @@ def pv_reception_signe(installation):
     return bool(installation.signe_le) or acte_de_reception_signe(installation) is not None
 
 
-def ligne_reserve(reserve):
+def ligne_reserve(reserve, chantier_id):
     """ACHT1509 — une réserve telle que l'écran Réception la lit : le bloc
     ``reserves`` de ``recette_ci.json`` plus l'intervention d'où elle vient
-    (``None`` : posée sur le chantier), sa photo et sa note dictée."""
+    (``None`` : posée sur le chantier), sa photo et sa note dictée, aux
+    adresses de CE chantier : qui lit la réception ouvre les deux."""
     from .services import reserve_contrat
+    base = f'/api/django/installations/chantiers/{chantier_id}/reserves/{reserve.pk}'
     return {**reserve_contrat(reserve), 'intervention': reserve.intervention_id,
-            'photo': _piece(reserve.photo),
-            'memo': _memo(reserve.memo)}
+            'photo': _photo(reserve.photo, base),
+            'memo': _memo(reserve.memo, base)}
 
 
 def reserves_de_reception(installation):
@@ -238,7 +241,7 @@ def reserves_de_reception(installation):
     interventions), pièces chargées : une seule requête."""
     from .services import reserves_chantier_qs
     pieces = ['photo', 'memo'] + (['retiree_par'] if retrait_disponible() else [])
-    return [ligne_reserve(r) for r in reserves_chantier_qs(installation)
+    return [ligne_reserve(r, installation.pk) for r in reserves_chantier_qs(installation)
             .select_related(*pieces)]
 
 

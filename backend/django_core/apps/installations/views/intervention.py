@@ -12,7 +12,7 @@ from core.conflit_etat import ConflitEtat
 from core.viewsets import CompanyScopedModelViewSet
 from django.utils import timezone
 
-from .. import activity, intervention_activity
+from .. import activity, auteurs_textes, intervention_activity
 from ..listes_prechargees import PhotosPrechargeesListeMixin  # APRF40
 from ..models import (
     Installation,
@@ -917,10 +917,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         slots = field_services.active_shotlist(interv.company)
         by_slot = field_services.pieces_lisibles_par_creneau(interv, request.user)
         metas = field_services.metas_photos_intervention(interv)
+        supprimables = intervention_liens.photos_supprimables(
+            self, interv, [att for pieces in by_slot.values() for att in pieces])
 
         def photo_payload(att):
-            # Revue chantier 26/10/2026 — géoloc + horodatages (additif).
-            geo = field_services.meta_photo_payload(metas.get(att.id))
             return {
                 'id': att.id,
                 'filename': field_services.display_filename(att),
@@ -928,10 +928,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 'mime': att.mime,
                 'created_at': att.created_at,
                 'uploaded_by_nom': nom_client.nom_personne(att.uploaded_by),
-                'lat': geo['lat'], 'lng': geo['lng'],
-                'accuracy_m': geo['accuracy_m'],
-                'horodatage_serveur': geo['horodatage_serveur'],
-                'client_ts': geo['client_ts'],
+                'peut_supprimer': att.id in supprimables,
+                # Revue chantier 26/10/2026 — géoloc + horodatages (additif).
+                **field_services.meta_photo_payload(metas.get(att.id)),
             }
 
         groups = {'avant': [], 'pendant': [], 'apres': []}
@@ -1029,10 +1028,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             'filename': field_services.display_filename(att),
             'url': f'/api/django/installations/interventions/{interv.pk}/photos/{att.id}/fichier/',
             'slot': slot_cle, 'phase': phase,
-            'lat': geo['lat'], 'lng': geo['lng'],
-            'accuracy_m': geo['accuracy_m'],
-            'horodatage_serveur': geo['horodatage_serveur'],
-            'client_ts': geo['client_ts'],
+            'peut_supprimer': att.id in intervention_liens.photos_supprimables(self, interv, [att]),
+            'lat': geo['lat'], 'lng': geo['lng'], 'accuracy_m': geo['accuracy_m'],
+            'horodatage_serveur': geo['horodatage_serveur'], 'client_ts': geo['client_ts'],
         }, status=status.HTTP_201_CREATED)
 
     def _motif_suppression(self, interv):
@@ -1048,15 +1046,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 status=status.HTTP_409_CONFLICT)
         return motif, None
 
-    def _tracer_suppression(self, interv, libelle, motif):
-        """ACHT41 — ligne d'historique « <libellé> — motif : … — par <nom> »
-        (aucune suppression de preuve ne laisse l'historique muet)."""
+    def _tracer_suppression(self, interv, libelle, motif, efface=('', None)):
+        """ACHT41 — « <libellé> — motif : … — par <nom> », puis ``efface`` (``texte_efface``)."""
         user = self.request.user
         nom = nom_client.nom_personne_trace(user) or '?'
-        corps = libelle
-        if motif:
-            corps += f" — motif : {motif}"
-        intervention_activity.log_note(interv, user, f"{corps} — par {nom}")
+        corps = libelle + (f" — motif : {motif}" if motif else '')
+        intervention_activity.log_note(interv, user, f"{corps} — par {nom}{efface[0]}", field=efface[1])
 
     @oa.extend_schema(request=oa.body('SupprimerPhotoRequete', photo=oa.i(True)), responses={204: None})
     @action(detail=True, methods=['post'], url_path='supprimer-photo',
@@ -1289,9 +1284,6 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if serial is None:  # api-fuzz-full 27/10 (ENF11) : id entier absent → 404
             return Response({'detail': 'Relevé inconnu.'},
                             status=oa.statut_inconnu(request.data.get('serial')))
-        if serial.pousse_parc:  # ACHT37
-            return Response({'detail': field_capture.MESSAGE_SERIE_AU_PARC},
-                            status=status.HTTP_409_CONFLICT)
         motif, refus = self._motif_suppression(interv)  # ACHT41
         if refus is not None:
             return refus
@@ -1665,8 +1657,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if memo.audio_id:
             delete_attachment(memo.audio.file_key, liberee_par=(memo.audio,))  # ADOC200
             memo.audio.delete()
+        efface = auteurs_textes.texte_efface(memo, 'transcript')
         memo.delete()
-        self._tracer_suppression(interv, 'Mémo vocal supprimé', motif)
+        self._tracer_suppression(interv, 'Mémo vocal supprimé', motif, efface)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # ── F15 — temps d'équipe ─────────────────────────────────────────────────

@@ -1257,8 +1257,13 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
         """B1 — relaie le fichier via Django (MÊME ORIGINE), authentifié par le
         cookie, au lieu d'une URL présignée pointant vers l'hôte interne MinIO
         (injoignable depuis le navigateur → icône fichier cassé). Sert en
-        ligne (inline) pour que PDF et images s'ouvrent dans le navigateur."""
+        ligne (inline) pour que PDF et images s'ouvrent dans le navigateur.
+        Le son d'un mémo réservé au bureau pour ce compte : le 404 d'une pièce
+        inexistante."""
+        from apps.installations.selectors_sons import piece_est_un_son_reserve
         att = self.get_object()  # déjà borné à la société par get_queryset
+        if piece_est_un_son_reserve(att.pk, request.user):
+            raise Http404
         data, err = fetch_attachment(att.file_key)
         if err:
             return Response({'detail': err}, status=status.HTTP_404_NOT_FOUND)
