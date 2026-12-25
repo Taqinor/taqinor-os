@@ -11,6 +11,7 @@ import { createOptimizer } from './optimizer';
 import { createConsumption, type ConsumptionDom } from './consumption';
 import { CONS_WINDOW_HTML } from './consumptionMarkup';
 import { createZones } from './zones';
+import { createMatrix } from './matrix';
 import { chiffresDeLaPose } from './chiffresVariante';
 import { phraseVerdictOmbrage } from './verdictOmbrage';
 import { cePanEstLeSite, kwcDuSite } from './tailleConception';
@@ -288,7 +289,8 @@ describe('ACAL2150 — l’écart arrondi à 0 % ne porte aucune mention', () =>
 describe('P08-1 — la production d’une conception plein sud n’est pas celle d’une pose Est-Ouest', () => {
   const conception = (source: string) => ({ kwc: { valeur: 5.76, etat: 'servi' }, production_annuelle_kwh: { valeur: 8919, etat: 'servi', source },
     economie_annee1_mad: { valeur: 12599, etat: 'servi', option: 'sans_batterie' }, plan_conception: { inclinaison_deg: 20, azimut_deg: 180 } });
-  const ecran = (famille: 'south' | 'eastwest', source = 'standard_ville') => {
+  // `lignes` : les lignes de « Comparer les poses » cliquées l’une après l’autre ; sinon la pose vient des réglages.
+  const ecran = (famille: 'south' | 'eastwest', source = 'standard_ville', lignes: Array<['south' | 'eastwest', number]> = []) => {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
     vi.useFakeTimers(); // inclinaison verrouillée : l’affinage PVGIS débattu ne part jamais
@@ -297,9 +299,20 @@ describe('P08-1 — la production d’une conception plein sud n’est pas celle
       const { ctx, deps } = montagePlat(rectRing(12, 9), { chiffrage: conception(source), jugerLaPose: productionHorsPose, rendementPvgis: null }, 8);
       Object.assign(ctx.sel, { family: famille, tilt: famille === 'eastwest' ? 10 : 20 }); // 20° plein sud : le plan servi de la conception
       ['family', 'tilt'].forEach((k) => ctx.pinned.add(k as never));
-      createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never).liveResolveFlat();
+      const opt = createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never);
+      opt.liveResolveFlat();
       const texte = (id: string) => doc.getElementById(id)?.textContent ?? '';
-      return { kwc: texte('rp9-reco-kwc'), prod: texte('rp9-reco-prod'), eco: texte('rp9-reco-savings') };
+      const lire = () => ({ kwc: texte('rp9-reco-kwc'), prod: texte('rp9-reco-prod'), eco: texte('rp9-reco-savings') });
+      if (!lignes.length) return lire();
+      Object.assign(ctx, { matrixSort: { key: 'annualKwh', dir: 'desc' }, matrixFilter: 'all' });
+      const matrix = createMatrix(ctx, { renderConfig: opt.renderConfig, monthlyBill: () => 800, obstructionRings: () => [], obstructionClearances: () => [] } as never);
+      matrix.recomputeMatrix();
+      let vu = lire();
+      for (const [fam, incl] of lignes) {
+        matrix.renderMatrixRow(ctx.matrixResult!.rows.find((r) => r.family === fam && r.azimuthAxis === 'south' && Math.round(r.tiltDeg) === incl && r.placedCount === 8)!);
+        vu = { ...lire(), total: texteTotalProduction(30000, 5.76, true, ctx.opts.chiffrage) } as typeof vu;
+      }
+      return vu;
     } finally { vi.useRealTimers(); g.document = avant; }
   };
 
@@ -317,6 +330,13 @@ describe('P08-1 — la production d’une conception plein sud n’est pas celle
   });
   it('conception calculée sur la pose enregistrée : ses chiffres restent, Est-Ouest compris', () => {
     expect(ecran('eastwest', 'calepinage_enregistre').prod).toBe(`${fr(8919)} kWh/an · estimation`);
+  });
+  it('la ligne Est-Ouest choisie dans « Comparer les poses » est jugée comme la même pose choisie par les réglages', () => {
+    expect(ecran('south', 'standard_ville', [['eastwest', 10]])).toEqual({ ...ecran('eastwest'), total: expect.not.stringContaining(fr(8919)) });
+  });
+  it('« Comparer les poses » puis retour à la ligne du plan chiffré : ses chiffres reviennent', () => {
+    expect(ecran('south', 'standard_ville', [['eastwest', 10], ['south', 20]])).toEqual({
+      kwc: '5,76 kWc', prod: `${fr(8919)} kWh/an · estimation`, eco: `${fmtMad(12599)}/an`, total: `${fr(8919)} kWh/an · estimation` });
   });
 });
 

@@ -1978,6 +1978,45 @@ describe('parcours atelier ERP pro-11 — zoom max de la carte et puce « Toit p
     expect(types()).toEqual(['flat']);
     expect([puce('flat').getAttribute('aria-pressed'), puce('pitched').getAttribute('aria-pressed')]).toEqual(['true', 'false']);
   }, 60000);
+
+  // P08-1 — la conception servie est calculée plein sud 20° : une ligne du comparatif ne reprend ses chiffres que si elle est
+  // cette pose. Le Total « Zones » est repeint au clic, pas seulement la carte.
+  it('P08-1 — clic sur une ligne de « Comparer les poses » : la carte ET le Total ne disent que les chiffres de la pose affichée', async () => {
+    const { productionHorsPose } = (await import('../../../frontend/src/features/calepinage/productionDeLaPose' as string)) as { productionHorsPose: unknown };
+    const init = await loadTool();
+    const bloc = { kwc: { valeur: 5.76, etat: 'servi' }, production_annuelle_kwh: { valeur: 8919, etat: 'servi', source: 'standard_ville' },
+      economie_annee1_mad: { valeur: 12599, etat: 'servi', option: 'sans_batterie' }, plan_conception: { inclinaison_deg: 20, azimut_deg: 180 } };
+    let api: import('../src/scripts/roofPro11/types').RoofToolApi | null = null;
+    init({ maptilerKey: 'test', reducedMotion: true, rendementPvgis: null, jugerLaPose: productionHorsPose, chiffrage: bloc,
+      onApiReady: (a: unknown) => { api = a as typeof api; } } as never);
+    fakeMaps[0].fire('load', {});
+    setBill('1500');
+    traceRoof(fakeMaps[0], 16);
+    const besoin = document.getElementById('rp9-need-input') as HTMLInputElement;
+    besoin.value = '8';
+    besoin.dispatchEvent(new window.Event('input', { bubbles: true }));
+    besoin.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await flush();
+    const cliquer = (fam: string, incl: number) => {
+      const ligne = Array.from(document.querySelectorAll<HTMLElement>('#rp9-compare td[data-pose]')).find((td) => {
+        const p = JSON.parse(td.dataset.pose!) as Record<string, string>;
+        return p.fam === fam && p.incl === String(incl) && p.axe === 'south' && p.n === '8';
+      });
+      expect(ligne, `ligne ${fam} ${incl}°`).toBeDefined();
+      ligne!.parentElement!.click();
+    };
+    const vu = () => [txt('rp9-reco-prod'), txt('rp9-areas-total-prod')].map((t) => t.replace(/[\u202f\u00a0]/g, ' '));
+    cliquer('south', 20);
+    api!.majChiffrage(bloc as never); // « Enregistrer » la pose plein sud 20° : le bloc servi est le sien
+    for (const t of vu()) expect(t).toContain('8 919 kWh/an');
+    cliquer('eastwest', 10);
+    for (const t of vu()) {
+      expect(t).not.toContain('8 919');
+      expect(t).toContain('votre pose Est-Ouest 10°');
+    }
+    cliquer('south', 20);
+    for (const t of vu()) expect(t).toContain('8 919 kWh/an');
+  }, 60000);
 });
 
 

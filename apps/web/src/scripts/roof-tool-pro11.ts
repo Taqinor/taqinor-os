@@ -1291,7 +1291,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   // V6 — MATRICE (toit plat). `renderConfig`/`monthlyBill` injectés en wrappers
   // paresseux (déclarés plus bas, référencés à l'exécution).
   const matrix = createMatrix(ctx, {
-    renderConfig: (o) => optimizer.renderConfig(o),
+    renderConfig: (o) => { optimizer.renderConfig(o); if (opts?.chiffrage !== undefined) renderAreasPanel(); }, // P08-1 — le Total relit le bloc jugé pour la ligne choisie
     monthlyBill: () => monthlyBill(),
     obstructionRings, obstructionClearances, setbacksOf, // demande croisée — retraits/dégagements du balayage, comme buildMatrix
   });

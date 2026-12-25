@@ -269,9 +269,16 @@ export interface PlanDePose { azimutDeg: number; inclinaisonDeg: number; estOues
 export interface PoseNonSimulee { pose: string; phrase: string; phraseEconomie: string }
 export type JugeDeLaPose = (q: { chiffrage: ChiffrageAtelier; plans: PlanDePose[] }) => PoseNonSimulee | null;
 
+/** P08-1 — la pose à l'écran sur le pan actif : la ligne choisie dans « Comparer les poses » (`configAffichee`), sinon le
+ *  gagnant du solveur vivant (qui la remet à `null`). L'azimut de la ligne dit lui-même si elle est plein sud (180). */
+function poseALecran(ctx: Pick<Ctx, 'configAffichee' | 'liveResult'>) {
+  const o = ctx.configAffichee;
+  return o ? { family: o.family, tiltDeg: o.tiltDeg, azimuthDeg: o.azimuthDeg, orientation: 'aligned', placedCount: o.grid.count } : ctx.liveResult?.winner;
+}
+
 /** P08-1 — les plans POSÉS du dossier, zone par zone : la zone active à l'écran, les autres telles qu'elles ont été gardées
  *  (document relu, sinon dernier rendu). Un pan existant (déjà construit) n'est pas la pose à estimer. */
-export function plansPoses(ctx: Pick<Ctx, 'areas' | 'activeAreaId' | 'closed' | 'roofType' | 'pitchDeg' | 'facingAzimuthDeg' | 'liveResult'>): PlanDePose[] {
+export function plansPoses(ctx: Pick<Ctx, 'areas' | 'activeAreaId' | 'closed' | 'roofType' | 'pitchDeg' | 'facingAzimuthDeg' | 'liveResult' | 'configAffichee'>): PlanDePose[] {
   const plans: PlanDePose[] = [];
   const poser = (famille: string, inclinaisonDeg: number, azimutDeg: number) => {
     if (famille !== 'eastwest') plans.push({ azimutDeg, inclinaisonDeg });
@@ -279,7 +286,7 @@ export function plansPoses(ctx: Pick<Ctx, 'areas' | 'activeAreaId' | 'closed' | 
   };
   for (const a of ctx.areas) {
     if (a.id === ctx.activeAreaId) {
-      const w = ctx.liveResult?.winner;
+      const w = poseALecran(ctx);
       if (!ctx.closed) continue;
       if (ctx.roofType === 'pitched') poser('south', ctx.pitchDeg, ctx.facingAzimuthDeg);
       else if (w && w.placedCount > 0) poser(w.family, w.tiltDeg, w.orientation === 'aligned' ? w.azimuthDeg ?? 180 : 180);
@@ -319,7 +326,7 @@ export function chiffrageDeLaPose(e: { brut?: ChiffrageAtelier | null; pose?: st
  *  (zones.ts) le relit dans `ctx.opts`. `e` : l'état des économies que l'optimiseur tient pour ce `ctx`. */
 export function rejugerChiffrage(ctx: Parameters<typeof plansPoses>[0] & Pick<Ctx, 'opts'>, e: Parameters<typeof chiffrageDeLaPose>[0] & { chiffrage: ChiffrageAtelier | null | undefined }, adopter: boolean): void {
   const juger = ctx.opts?.jugerLaPose;
-  e.chiffrage = chiffrageDeLaPose(e, ctx.roofType === 'pitched' ? null : signatureDePose(ctx.liveResult?.winner), adopter, juger && ((c) => juger({ chiffrage: c, plans: plansPoses(ctx) })));
+  e.chiffrage = chiffrageDeLaPose(e, ctx.roofType === 'pitched' ? null : signatureDePose(poseALecran(ctx)), adopter, juger && ((c) => juger({ chiffrage: c, plans: plansPoses(ctx) })));
   if (ctx.opts) ctx.opts.chiffrage = e.chiffrage;
 }
 
