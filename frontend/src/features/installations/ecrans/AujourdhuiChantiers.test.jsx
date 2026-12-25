@@ -1,7 +1,7 @@
 // Nouveau fichier car : vue neuve
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -656,6 +656,44 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     for (const zone of ['.ch-auj__regler > .ch-auj__liste', '.ch-auj__terrain > .ch-auj__cartes', '.ch-auj__semaine > .ch-auj__jours']) expect(container.querySelector(zone)).not.toBeNull()
     expect(container.querySelector('.ch-auj__semaine > .ch-auj__bouton--plein').textContent).toBe('Ouvrir le planning')
     expect(container.querySelector('.ch-auj__regler > .ch-auj__note')).not.toBeNull()
+  })
+
+  // Neuf lignes de 57 px : la zone est mesurée comme dans le navigateur (place offerte, puis `max-height` posée).
+  it.each([
+    ['500 px : la 9e serait coupée', 500, '456px', '↓ 1 ligne plus bas'],
+    ['380 px : la 7e serait coupée', 380, '342px', '↓ 3 lignes plus bas'],
+    ['600 px : tout se voit', 600, '', null],
+  ])('hauteur — %s : la liste s\'arrête au bas d\'une ligne entière et le pied dit combien suivent', async (_cas, place, hauteur, suite) => {
+    const H = 57
+    const estListe = (e) => e.classList.contains('ch-auj__liste')
+    const vue = (e) => (estListe(e) ? Math.min(place, 9 * H, Number.parseFloat(e.style.maxHeight) || Infinity) : 0)
+    const espions = [
+      vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function lire() { return vue(this) }),
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function lire() { return estListe(this) ? 9 * H : 0 }),
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function lire() {
+        const rang = this.parentElement && estListe(this.parentElement) ? [...this.parentElement.children].indexOf(this) : -1
+        const top = rang < 0 ? 0 : rang * H - this.parentElement.scrollTop
+        return { top, bottom: top + (rang < 0 ? 0 : H), left: 0, right: 0, width: 0, height: H, x: 0, y: top }
+      }),
+    ]
+    try {
+      const d = exemple()
+      delete d.synthese.a_encaisser
+      const modele = d.a_regler.find((l) => l.genre === 'manque')
+      d.a_regler = Array.from({ length: 9 }, (_, i) => ({ ...modele, installation_id: 400 + i, reference: `CHT-${400 + i}`, titre: `Client ${i} — Fès` }))
+      rendre(d)
+      const liste = regler().querySelector('.ch-auj__liste')
+      expect(liste.children).toHaveLength(9)
+      expect(liste.style.maxHeight).toBe(hauteur)
+      const bouton = regler().querySelector('.ch-auj__suite')
+      expect(bouton?.textContent ?? null).toBe(suite)
+      if (!suite) return
+      liste.scrollTo = vi.fn(({ top }) => { liste.scrollTop = top; fireEvent.scroll(liste) })
+      await userEvent.setup().click(bouton)
+      expect(liste.scrollTo).toHaveBeenCalledWith({ top: Number.parseFloat(hauteur), behavior: 'smooth' })
+      expect(regler().querySelector('.ch-auj__suite').textContent).toBe('↑ Revenir en haut')
+    } finally { espions.forEach((e) => e.mockRestore()) }
+    expect(regle(".ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste")).toMatch(/margin-bottom:\s*12px/)
   })
 
   it('montants non servis : aucune ligne d\'argent, et l\'écran ne dit pas « rien d\'autre »', async () => {
