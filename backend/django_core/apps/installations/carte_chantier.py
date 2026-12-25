@@ -905,6 +905,21 @@ def cartes_de_la_page(chantiers, user=None):
     return cartes
 
 
+def cartes_de_la_liste(page, user):
+    """Les cartes de la LISTE, avec ``peut_modifier`` : le verdict du PATCH de
+    CHAQUE chantier (droits du compte ET portée d'écriture), en une requête pour
+    la page. L'équipe se lit plus large qu'elle ne s'écrit : un Technicien
+    responsable voit ses collègues, et leur chantier lui répond 404."""
+    from .ecritures_ouvertes import _vue_de_la_route
+    from .permissions import les_objets_ouverts
+    cartes = cartes_de_la_page(page, user)
+    ouverts = les_objets_ouverts(
+        _vue_de_la_route('installation-detail'), 'partial_update', user, list(cartes), methode='PATCH')
+    for pk, carte in cartes.items():
+        carte['peut_modifier'] = pk in ouverts
+    return cartes
+
+
 def etat_de_la_fiche(chantier, user=None):
     """L'état de la CARTE (``{'niveau', 'libelle'}``, ``None`` si annulé) pour
     l'entête de la fiche : même calcul, donc même couleur des deux côtés. Le
