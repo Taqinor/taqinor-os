@@ -481,3 +481,31 @@ class DureeEtDocumentsTests(SimpleTestCase):
         self.assertEqual(len(bureau), 2)
         self.assertEqual({d['url'] for d in bureau}, {None})
         self.assertNotIn(None, {d['url'] for d in client})
+
+
+class DevisSigneSansOnduleurTests(SimpleTestCase):
+    """Garde du lot 4, m1 : la page du client propose « Devis signé », et un
+    devis de pompage (aucun onduleur) répondait 404."""
+
+    def _lire(self, *effets):
+        from apps.ventes import selectors_portail
+        devis = SimpleNamespace(pk=80, reference='DEV-80', statut='accepte', signature=None,
+                                pdf_render_meta=None)
+        with mock.patch.object(selectors_portail, '_devis_signe_du_chantier', return_value=devis), \
+                mock.patch('apps.ventes.quote_engine.generate_premium_devis_pdf',
+                           side_effect=effets) as moteur, \
+                mock.patch('apps.ventes.utils.pdf.download_pdf', return_value=b'%PDF') as lu:
+            return selectors_portail.pdf_devis_signe(80, None), moteur, lu
+
+    def test_le_format_une_page_repond(self):
+        refus = ValueError("Devis DEV-80 : aucune option ne contient d'onduleur — "
+                           'génération du PDF à options refusée (règle de sécurité).')
+        rendu, moteur, lu = self._lire(refus, 'une-page.pdf')
+        self.assertEqual(rendu, (b'%PDF', 'Devis_DEV-80.pdf'))
+        lu.assert_called_once_with('une-page.pdf')
+        premier, second = (a.args[1] for a in moteur.call_args_list)
+        self.assertEqual(second, {**premier, 'pdf_mode': 'onepage'})
+
+    def test_un_autre_refus_n_est_pas_contourne(self):
+        with self.assertRaisesRegex(ValueError, 'aucun repli'):
+            self._lire(ValueError('aucun repli legacy pour un devis commercial'))

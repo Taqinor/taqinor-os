@@ -314,7 +314,12 @@ def _est_service(produit, nature=None, designation=''):
         return True
     if nature == 'service':
         return True
-    return _role_de_ligne(produit, designation) in ROLES_PRESTATION
+    if _role_de_ligne(produit, designation) in ROLES_PRESTATION:
+        return True
+    # La règle commune du besoin : une catégorie fourre-tout (« accessoire »,
+    # « protection ») ne dit pas ce qu'est l'article, son nom le dit.
+    from apps.stock.selectors_prestation import est_prestation
+    return est_prestation(produit, nature, designation)
 
 
 def _composants(chantier, services=False):

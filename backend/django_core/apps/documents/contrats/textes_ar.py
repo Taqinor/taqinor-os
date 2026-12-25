@@ -358,6 +358,9 @@ _PART_DU_FINANCEUR = (
 def _reste_apres_livraison(options):
     """Jumeau arabe de ``textes._reste_apres_livraison`` (mêmes cas, même
     ordre)."""
+    if options.get('_prix_regle'):
+        return ("لم يعد الزبون مدينًا بأي مبلغ لفائدة {societe} برسم ثمن "
+                "{piece_vente}.")
     if not options.get('_reste_partage'):
         return ("يصبح باقي الثمن، أي {reste_a_regler}، مستحق الأداء عند "
                 "تسلُّم الأشغال.")
