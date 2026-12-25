@@ -729,3 +729,14 @@ test('D-ACAL-169 — un compte de panneaux déjà TAPÉ garde son 710 : le défa
   assert.equal(tape.kwcCible, '8.52')
   assert.equal(tape.panelWFixe, true)           // la composition enverra donc 710, jamais le choix du serveur
 })
+
+test('CONSO_EFFACEE : la taille d’étude périmée repart vide et attend le moteur ; une taille TAPÉE tient', () => {
+  const moteur = red({ ...ETAT_INITIAL, attenteMoteur: true },
+    { type: 'MOTEUR_A_REPONDU', recommandation: { panneaux: 10, kwc: 7.1 } })
+  const efface = red(moteur, { type: 'CONSO_EFFACEE' })
+  assert.equal(efface.nbPanneaux, '')
+  assert.equal(efface.kwcCible, '')
+  assert.equal(efface.attenteMoteur, true)
+  const tape = red(ETAT_INITIAL, { type: 'SAISI', champ: 'nbPanneaux', valeur: '13' })
+  assert.equal(red(tape, { type: 'CONSO_EFFACEE' }), tape)
+})

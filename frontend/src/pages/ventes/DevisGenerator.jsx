@@ -1364,26 +1364,21 @@ export default function DevisGenerator({
   // AGNR17 — frappe / collage du VENDEUR sur hiver / été : saisie protégée.
   const saisirFHiver = (v) => { setFHiver(v); setFacturesTapees(true); setAvisFactures(null) }
   const saisirFEte = (v) => { setFEte(v); setFacturesTapees(true); setAvisFactures(null) }
+  // Facture d’hiver EFFACÉE (création) : ses mois dérivés repartent avec elle, la taille d’étude aussi.
+  const oublierFactureHiver = () => {
+    if (editId || !(parseFloat(fHiver) > 0)) return
+    if (!provenanceMois.includes('tapee')) { setMonthly(DEFAULT_MONTHLY_BILLS); setProvenanceMois(Array(12).fill('exemple')) }
+    dispatchSizing({ type: 'CONSO_EFFACEE' })
+  }
   const syncBillEstimator = (hiverVal, eteVal) => {
     const hiver = parseFloat(hiverVal) || 0
     const ete = parseFloat(eteVal) || 0
-    if (hiver <= 0) return
-    // N3 — un nombre de panneaux TAPÉ À LA MAIN (`touche.nbPanneaux`, le MÊME
-    // garde-fou « intact » qu'applyLead/applySiteProfile ci-dessus) n'est plus
-    // jamais re-forcé par le redimensionnement automatique déclenché par la
-    // frappe sur les factures : il ne se resynchronise qu'via une recomposition
-    // EXPLICITE (« Auto-remplir », ou en retouchant nbPanneaux/kwcCible
-    // eux-mêmes). Les factures (monthly), elles, restent toujours à jour.
-    //
-    // QJR99 — un montant de facture tapé à l'écran est un PRÉ-REMPLISSAGE de
-    // profil énergétique comme un autre : il emprunte la MÊME transition que
-    // le profil site (`PROFIL_SITE_APPLIQUE`), qui porte déjà le garde-fou N3,
-    // le choix résidentiel-attend-le-moteur / autres-marchés-balayage-local, et
-    // l'effacement du justificatif. Une seule règle, trois appelants — plus
-    // trois copies à garder d'accord. U3-MOTEUR : en résidentiel, chaque frappe
-    // relance le dry-run serveur (le corps d'aperçu porte `fHiver`/`fEte`) et
-    // c'est SA recommandation qui remplit le nombre de panneaux ; aucun palier
-    // chiffré à l'écran ne s'y substitue, donc aucun balayage local à résoudre.
+    if (hiver <= 0) return oublierFactureHiver()
+    // N3 — un nombre de panneaux TAPÉ (`touche.nbPanneaux`) n'est jamais re-forcé par la frappe sur les factures :
+    // seuls un geste explicite (« Auto-remplir », nbPanneaux/kwcCible) le changent ; les mois restent à jour.
+    // QJR99 — un montant tapé passe par la MÊME transition que le profil site (`PROFIL_SITE_APPLIQUE`, qui porte
+    // ce garde). U3-MOTEUR : en résidentiel, chaque frappe relance le dry-run serveur et SA recommandation
+    // remplit le nombre de panneaux : aucun balayage local.
     if (!sizing.touche.nbPanneaux) {
       // CIQ126 — plus aucun balayage local (voir applyLead).
       const sizingLocal = null

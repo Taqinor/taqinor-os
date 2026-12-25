@@ -526,6 +526,23 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     expect(panneauxEnvoyes(await creer(clic, vue))).toEqual([6])
   }, 90000)
 
+  it('lead sans facture : « Facture Hiver » tapée puis EFFACÉE revient à la taille du lead, sans les mois dérivés', async () => {
+    const { clic, solder, retaper, compose, vue } = await ouvrir(LEAD_N, [])
+    composeFidele(compose)
+    await solder(rend(3, 3))
+    await retaper('5000')
+    await solder(rend(10, 12))
+    expect(panneaux()).toBe('10')
+    await retaper('')
+    expect(panneaux()).toBe('')
+    expect(mois()).toEqual(DEFAULT_MONTHLY_BILLS)
+    await solder(rend(3, 3))
+    expect(panneaux()).toBe('3')
+    await clic(auto())
+    await solder(rend(3, 3))
+    expect(panneauxEnvoyes(await creer(clic, vue))).toEqual([3])
+  }, 90000)
+
   it('H2 — lead A puis lead B sans facture : jamais la taille de A, B composé à la sienne', async () => {
     const { clic, solder, compose, stable, vue } = await ouvrir(LEAD_E, [LEAD_N])
     composeFidele(compose)
