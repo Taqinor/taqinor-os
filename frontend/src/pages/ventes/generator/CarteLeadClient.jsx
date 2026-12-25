@@ -168,7 +168,7 @@ export default function CarteLeadClient({
 
           {/* R11-20 — aussi sur un devis ROUVERT sans lead : la ville et les phases s'y voient et s'y corrigent. */}
           {!leadId && (
-            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <div className="mt-3 grid gap-4 empty:hidden sm:grid-cols-2">
               <ChampVilleSansLead {...champVille} />
             </div>
           )}
