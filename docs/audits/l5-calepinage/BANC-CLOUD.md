@@ -5067,3 +5067,41 @@ Points que le banc fait casser :
 3. Un chantier sans fiche client n'est pas bloqué : peut-on vider le client pour rouvrir le devis de l'ancien ?
 4. Le client d'un devis signé peut-il être changé (Directeur en passe-outre) ?
 5. Les appelants internes du bureau ne doivent pas perdre le devis signé.
+
+## Lane rendue : `lot69/cloud-ville-figee-sur-main` @ `e4cf55c860` (la correction du bloquant de `main`, portée sur `c53c5a64fc`)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS.** C'est la branche qui lève le bloquant de `main` (devis
+sans lead déjà envoyé qui change de chiffres). Commit du correctif : `3018af1f02`, plus des fusions de `main` sans conflit.
+Le défaut est présent sur `main` seul à `7c806cd318`, `8ae6cd6c0d` et `3eab225eb4` (remesuré par la lane).
+
+**Chiffre client (annoncé, pas encore revérifié)** : un devis sans lead déjà envoyé, réenregistré à l'identique, reste à
+8 447 kWh/an (`main` seul : 9 235).
+
+| Jeu (devis faits et envoyés par l'ancien `main`) | `main` `3eab225eb4` : lecture / réenregistrement | Branche |
+|---|---|---|
+| 48 devis | 15 pages / 34 pages, 33 PDF, 27 productions | 0 / identique à ce que fait l'ancien `main` lui-même |
+| 9 devis sans lead | 4 / 5 pages, 5 PDF, 5 productions | 0 / 0 |
+| 2 voisins (industriel passé en résidentiel) | 0 / 2 (176 649 → 180 817 ; 85 053 → 87 060) | 0 / 0 |
+
+- Rouge puis vert : `test_pdf_ville_figee` : 12 échecs sur 29 sur `main` seul, 29 OK sur la branche ; mutation : 9 échecs.
+- Brouillons : 24 / 24 inchangés après envoi puis réenregistrement.
+- 4 fichiers, +215 / −27 : `crm/devis_selectors.py` 1 088 → 1 093, `ventes/domain/pipeline.py` 1 482 → 1 499,
+  `ventes/views/devis_edition.py` 839 → 854, `test_pdf_ville_figee.py` 365 → 516.
+- Gardes de forme et de placement, flake8, lint-imports 22 / 0, `makemigrations --check` : OK sur `c53c5a64fc`.
+- Tests : 29 modules complets sur les 94 qui importent les fichiers touchés : 930 OK ; les autres interrompus faute de
+  temps (408 tests passés, aucun échec affiché).
+
+Points que le banc fait casser :
+
+1. **La lane a RETIRÉ un test de `main`**, `test_sans_lead_la_ville_de_l_adresse_reste_apres_l_envoi` (il exigeait que la
+   ville du site reste « Agadir » après l'envoi), « remplacé par dix tests ». Selon une sonde, la fonction de lieu rend
+   aussi `None` après un envoi réel pour un résidentiel sans facture : **la ville disparaît-elle d'un PDF, de la page
+   client ou du chantier créé à l'acceptation ?** La correction doit figer les chiffres sans effacer un libellé qu'un
+   client voyait. À trancher par exécution sur trois têtes.
+2. « L'ancien `main` change déjà 6 pages sur 48 au réenregistrement (C&I et agricoles avec lead) » : à vérifier, et dire
+   si ce sont des chiffres vus par un client.
+3. Sur 6 cas agricoles le bloc `kit` stocké change « sans effet sur la page » : PDF agricole à vérifier.
+4. 65 modules de tests non rejoués en entier.
+5. Historique : la lane a refait sa dernière fusion (non poussée) parce qu'elle manquait des lignes de signature : vérifier
+   que la branche distante n'a subi aucune réécriture.
+Non vérifié par la lane : l'écran (champ « Ville »), la CI.
