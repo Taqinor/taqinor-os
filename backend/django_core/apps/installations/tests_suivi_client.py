@@ -873,7 +873,7 @@ class SuiviClientTests(TestCase):
 
     def test_salutation_neutre_sans_civilite_ni_prenom(self):
         """Société (ou personne) sans prénom ni civilité : ``appel`` nul, la
-        page écrit « Bonjour, » ; jamais « Bonjour Coopérative »."""
+        page écrit « Bonjour » ; jamais « Bonjour Coopérative »."""
         Client.objects.filter(pk=self.inst.client_id).update(prenom='', nom='Coopérative Atlas')
         salut = self._public().json()['suivi_client']['salutation_client']
         self.assertIsNone(salut['appel'])
@@ -1931,6 +1931,22 @@ class ContratLot3FormeTests(SimpleTestCase):
         self.assertIs(_rapport_publiable(rapport()), True)
         self.assertIs(_rapport_publiable(rapport(annulee=True)), False)
         self.assertIs(_rapport_publiable(rapport(chantier_annule=True)), False)
+
+    def test_salutation_personne_societe_ou_rien(self):
+        """L'appel suit le type du client enregistré, jamais un nom deviné."""
+        from types import SimpleNamespace
+        from . import suivi_client
+        for prenom, nom, contact, a_confirmer, attendu in (
+                ('Riad', 'Fassi', None, None, 'Riad'), ('', 'Tazi', None, None, None),
+                ('Ferme', 'Atlas', None, None, None), ('', '', None, None, None),
+                ('', 'Atlas SARL', 'Nadia El Fassi', False, 'Nadia El Fassi'),
+                ('', 'Atlas SARL', ' ', False, None), ('Atlas', 'SARL', None, False, None),
+                ('', 'Omar Tazi', None, True, 'Omar Tazi')):
+            client = SimpleNamespace(
+                prenom=prenom, nom=nom, contact_nom=contact, raison_sociale_a_confirmer=a_confirmer,
+                type_client='particulier' if a_confirmer is None else 'entreprise')
+            lue = suivi_client._salutation(SimpleNamespace(client=client, company=None, lead_id=None))
+            self.assertEqual(lue['appel'], attendu, (prenom, nom, contact))
 
     def test_suivi_client_cles_du_lot_3(self):
         exemple = CONTRAT['exemple']

@@ -25,6 +25,9 @@ Rejeu N3 — une arrivée enregistrée (``arrivee_site_le``) ne fait plus sauter
 l'étape : elle sert seulement ``pose.equipe_sur_place`` (arrivée AUJOURD'HUI
 sur une intervention de pose non annulée, pas encore rentrée au dépôt)."""
 
+import re
+import unicodedata
+
 from core.dates import aujourd_hui_local
 
 from .date_de_pose import intervention_de_pose
@@ -254,12 +257,37 @@ def _de_l_entete(nom, installation):
     return selecteur(installation) if selecteur is not None else None
 
 
+#: Premier mot d'une raison sociale saisie à la place d'un prénom sur un client
+#: resté « particulier ». Un vrai prénom (« Riad ») n'a pas sa place ici.
+MOTS_DE_SOCIETE = frozenset(
+    'hotel usine ferme cooperative societe ste sarl sa entreprise ets etablissement '
+    'etablissements groupe domaine ecole clinique pharmacie boulangerie restaurant cafe '
+    'villa residence syndic association atelier station garage centre complexe maison '
+    'immeuble appartement bureau bureaux magasin dar palais mosquee hammam lotissement '
+    'chantier depot hangar'.split())
+
+
+def _mots(texte):
+    """Les mots de ``texte``, en minuscules et sans accent."""
+    plat = unicodedata.normalize('NFD', texte or '').encode('ascii', 'ignore').decode()
+    return re.findall(r'[a-z0-9]+', plat.lower())
+
+
 def _salutation(installation):
-    """Salutation de l'en-tête (ACHT1501), rendue NEUTRE quand ni civilité ni
-    prénom ne sont connus : ``appel`` ``None`` (« Bonjour, »), jamais
-    « Bonjour Coopérative » ni un nom de famille seul."""
+    """Salutation de l'en-tête (ACHT1501) ; ``appel`` ``None`` = « Bonjour » seul.
+
+    Entreprise (``type_client``) : la personne « à l'attention de », sinon
+    personne ; la civilité du lead n'est jamais mise devant une raison sociale.
+    Particulier : ni un nom de famille seul, ni « Bonjour Coopérative »."""
     lue = _de_l_entete('salutation_client', installation)
-    if lue and not (lue.get('civilite') or lue.get('prenom')):
+    if not lue:
+        return lue
+    client = getattr(installation, 'client', None)
+    if getattr(client, 'type_client', None) == 'entreprise':
+        contact = client.contact_nom or (client.nom if client.raison_sociale_a_confirmer else '')
+        return {**lue, 'civilite': None, 'prenom': None, 'appel': (contact or '').strip() or None}
+    prenom = lue.get('prenom')
+    if not lue.get('civilite') and (not prenom or MOTS_DE_SOCIETE.intersection(_mots(prenom)[:1])):
         lue = {**lue, 'appel': None}
     return lue
 
