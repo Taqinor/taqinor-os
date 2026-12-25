@@ -311,6 +311,14 @@ export function chiffrageDeLaPose(e: { brut?: ChiffrageAtelier | null; pose?: st
   return { ...e.brut, production_annuelle_kwh: retire, economie_annee1_mad: retire, couverture_pct: retire, autoconsommation_pct: retire, simulation: null } as ChiffrageAtelier;
 }
 
+/** P08-1 — le bloc servi relu pour LA pose à l'écran (toutes les zones), jugée par la fonction de la page hôte ; le Total
+ *  (zones.ts) le relit dans `ctx.opts`. */
+export function rejugerChiffrage(ctx: Parameters<typeof plansPoses>[0] & Pick<Ctx, 'opts'>, e: Parameters<typeof chiffrageDeLaPose>[0] & { chiffrage?: ChiffrageAtelier | null }, adopter: boolean): void {
+  const juger = ctx.opts?.jugerLaPose;
+  e.chiffrage = chiffrageDeLaPose(e, ctx.roofType === 'pitched' ? null : signatureDePose(ctx.liveResult?.winner), adopter, juger && ((c) => juger({ chiffrage: c, plans: plansPoses(ctx) })));
+  if (ctx.opts) ctx.opts.chiffrage = e.chiffrage;
+}
+
 /** ACAL1418 — le Total « Production estimée » : la production SERVIE à kWc égal (comme la carte), sinon l'estimation du
  *  navigateur, DITE « estimation » dans l'ERP. Site public (`erp` faux) : le texte d'avant. */
 export function texteTotalProduction(annualKwh: number, kwc: number | null, erp: boolean, chiffrage: ChiffrageAtelier | null | undefined, part: number | null = null): string {
