@@ -2436,3 +2436,25 @@ Le commit `2c50edeac3` (`cloud8-preuves`) ajoute 27 archives de traces Playwrigh
 - Tout ce qu'elle prétend réparer est rouge avant, vert à sa tête : 2 tests Django (77 verts), `Rail.usage` 69/69, `cadrageToit` + `estimatorPreviewPro11` 136/136, 3 goldens, **`check_seuils_electriques` rc 1 → 0** par des commentaires de provenance dans `tensions_dc.py` (aucune valeur changée ; la source citée n'a pas été jugée sur le fond — la règle des 1 000 V reste à confirmer par le fondateur). Aucun test retiré ni sauté, aucun seuil relevé. Aucun conflit avec `e364843d26`.
 - Elle ne remet pas toute la CI au vert : `setbacksPV63` (2) et OpenAPI `--strict` restent rouges.
 - **Recoupe les corrections du banc** sur `cloud-banc86` (`704563addf`, `41db1f5bf0`, `db5489f070` : mêmes choix — doublure complétée, deux noms déclarés, golden « 6 à 19 ») : l'orchestrateur prend l'une ou l'autre, pas les deux sans conflit.
+
+## CONTRE-VÉRIFIÉE (Opus) : `lot69/cloud-restes-89-corrige` @ `2f9ca54628` — **le delta « Comparer les poses » NE PEUT PAS être repris en l'état** (une régression apportée par le banc) ; les deux attentes de tests sont LÉGITIMES ; **`fec3e3db85` reste la tête reprenable** (code seulement : la branche porte les traces à jetons, voir l'alerte)
+
+**Les deux attentes de tests changées (`c5e1f0db97`) : LÉGITIMES.** `2ab96b32ed` (ACAL1839) dit « obstacles en teinte de présentation, zones et empreintes masquées » et « 2e pan posé sur son plan » ; son propre test exige `rp9-obs`. Sonde : 25 calques masqués, 24 rendus à la sortie (le 25ᵉ restait masqué avant aussi) ; les obstacles restent dessinés en boîtes 3D. Assertions 183 → 185 et 349 → 349, 0 test sauté ; 8 mutations rouges. `main` n'a pas `2ab96b32ed` (85 et 86 l'ont) ; `ci-81` fait la même mise à jour (`9a70a5a8c9`), avec une assertion de plus — y garder sa version.
+
+**« Comparer les poses », lignes cliquées (conception servie plein sud 20°, 248 lignes sur deux toits)**
+
+| Ligne cliquée | Carte | Total, production | Total, kWc / panneaux | Document enregistré |
+|---|---|---|---|---|
+| le plan chiffré, même nombre | chiffre | chiffre | la ligne | la ligne |
+| autre plan, même nombre (71) | phrase | phrase | la ligne | la ligne |
+| MÊME plan, moins de panneaux (3) | 9 × 720 W, 6,48 kWc, « — » | **8 919 kWh/an, 12 599 MAD** | **12 / 8,64 : ceux du gagnant** | 9 / 6,48 |
+| autre plan, moins de panneaux (171) | « — » | phrase | **12 / 8,64 : ceux du gagnant** | la ligne |
+
+**Constats**
+- **C1 — CORRECTION, APPORTÉ par `d93a7127bb` (banc)** : une pose Est-Ouest 10° enregistrée et chiffrée, clic sur SA propre ligne → 8 919 kWh/an et 12 599 MAD deviennent « au prochain enregistrement », alors que la pose n'a pas changé. Cause : `affichageErp.ts::poseALecran` force `orientation:'aligned'` et `signatureDePose` ne ramène à `south` que l'azimut 180. Aucun test neuf ne couvre ce cas.
+- **C2 — CORRECTION, HÉRITÉ de `main`** (rejoué sur `main`, 85 et le parent) : `zones.ts::liveActiveResult` lit le gagnant — le Total montre panneaux, kWc, kWh et MAD d'une AUTRE pose à côté du dessin. Le document enregistré a la bonne pose, **mais `result.annualKwh` reste celui du gagnant (13 052 kWh pour 9 panneaux comme pour 12)** ; lu côté serveur : `cles_etude_du_layout` le range dans l'étude et `production_attendue_pour_devis` (monitoring) le relit.
+- **C3 — CORRECTION, hérité** : pose enregistrée à 195°, clic sur la ligne 165° de même inclinaison et même kWc → 8 919 kWh/an reste affiché (`signatureDePose` ne porte pas l'azimut).
+- **C4 — CORRECTION, code non touché** : `prodWindow.ts::prodConfigFromState` lit le gagnant ; au clic, aucun recalcul — « Affiner ma consommation » s'appuie sur sud 20° × 12 pour un dessin Est-Ouest ou à 11 panneaux.
+- Optionnel : un obstacle hors du toit n'a pas de boîte 3D, donc disparaît de la vue client (lu, non joué).
+
+Sans régression par ailleurs : cas (a) à (e) identiques ; repaint 10 pour 10 crans du curseur, aucune boucle. Suites 300/300, 209/211 (2 rouges connus), 96/96 ; `check` et `build` rc 0 ; gros fichiers inchangés. Non vérifié : navigateur réel, effet de C2 sur un PDF.
