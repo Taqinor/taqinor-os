@@ -2888,3 +2888,23 @@ Non vérifié : ce qui est déployé ; justesse du golden C&I réécrit ; vrai t
 - 3D sur les 104 poses visées : 26 fausses → 0 ; identité sans module tourné : mixtes 532/532, portrait 308/308, paysage 308/308.
 - **Hérité de `main`, à trancher** : le panneau tourné est dessiné DROIT partout (2D, planche, 3D) ; il ne recouvre aucun voisin sur les 104 poses.
 - Tests neufs probants (4 rouges avant, 3 mutations rouges). Tout vert : build, check, 218, 1 341, 23, 44, 145, 75, 58, 448 ; Django 115 + 271 + 16 + 23 ; 4 gardes. `proposition.ts` 5 352 = 5 352.
+
+## `ci-82` = `dev-lot82` @ `8d5716e0f7` — juge Opus : **NE POUVAIT PAS ENTRER en l'état — et elle est ENTRÉE** (PR #1734, `main` `29793b5c2c`, arbre identique). Aucun montant client modifié : **une PR corrective suffit**, pas de motif d'annulation
+
+**ARGENT : 75 devis relus (72 faits par `aa975e1b81` + 3 de l'ancien `main` ; brouillon / envoyé / accepté) : 0 différent** — lignes, totaux, étude, électrique, HTML, `/proposal`.
+
+**Apporté par cette PR, faux, vu au TÉLÉPHONE (mesuré Chromium)**
+- **(b) Brouillon + avertissement : toucher « Détail » ouvre « Effacer », « Reprendre » ouvre « N alertes » (6 cas sur 6)** ; sans avertissement, « Détail » ouvre « Reprendre » (3/3). Sur le `main` d'avant : chaque bouton ouvrait sa cible (4/4). Une confirmation protège l'effacement. Cause : `56-coque-responsive.css`, bloc ACAL1807.
+- **(a) Dès 2 bandeaux, « Réviser », « Restaurer », « Passer outre » disparaissent derrière « N alertes »** (27 touchers invisibles sur 36 ; `BandeauxCoque.jsx::useRepliAlertes`, absent du `main` d'avant).
+- **(f) Deux kWc pour une même pose** : 8,58 (`pans_poses.py::_pan_de_toit`) et 8,605 (`resynchronisation.py::kwc_vendu_du_layout`, jumeau non mis à jour) ; avant : 8,605 partout. Aucun effet vu sur la proposition client (6 devis mixtes).
+- **Attentes de tests desserrées sans décision citée** (5) : `test_cal211_plan_pose` × 3 (`Equal` → `GreaterEqual`, pointe de flèche plus exigée), `test_calx310_plan_cablage` × 2 (17 pas → ≥ 12) ; ordre DXF 6,5,1… → 1..6.
+
+**Hérité, toujours là** : M1 chevauchement 3D client 8/24 (178 paires) ; M2 étude d'un ENVOYÉ réécrite (2 × 20 → 4 × 10, QDC1 14 → 28 A) ; M3 tracé du site public 42 rouges / 135 ; M4 onduleurs C&I 4 au lieu de 2 ; (e) carte de taille = prix appliqué dans **12 cas sur 63** (9 → 24 panneaux : 101 500 affichés, 75 700 écrits).
+
+**Réglé par la PR** : contrat ACAL31, ACAL1312 ; le devis auto dit l'orientation supposée.
+
+- Composition : 47 commits ; contient `integration-86` `6c28719792` (soit `restes-86` jugée bonne, et `restes-87`, `restes-88`, `preuves-03-defauts` **refusées toutes trois par le banc**) ; aucune des 14 branches de correction du banc. 0 secret, 0 migration.
+- **Rouges : 1, propre au banc** (pwsh absent). Verts : Django 704, vitest 612, apps/web 207, gardes 59/59 et 197/198, flake8, `lint-imports`, OpenAPI strict. **Aucun test de `main` ne voit (a), (b), (f), M1 à M4, (e).**
+- `apps/web` se déploie seul à chaque fusion : M1 et M3 concernent le site public. Déploiement de l'ERP non vérifié.
+
+**Corrections du banc pour ce `main`** : (a) + (b) → lane `cloud-telephone-sur-main` (en cours) ; M1 + M3 + M2 partiel → `cloud-sur-main` `a73d9a5f88` (contre-vérification en cours) ; M4 → `cloud-onduleurs-annexe-2` (lane des doublures en cours) ; (f) + (e) → lane lancée sur `cloud-chiffres-sur-main`.
