@@ -198,11 +198,15 @@ class CorpsSignerSerializer(serializers.Serializer):
     signataire_nom = serializers.CharField(max_length=150)
     lieu = serializers.CharField(max_length=120, required=False,
                                  allow_blank=True, default='')
+    #: La version que l'écran affichait (``version`` du détail) : un acte
+    #: réémis entre-temps est refusé (409 ``document_modifie``).
+    version = serializers.IntegerField(min_value=1)
 
 
 class CorpsMarquerSigneSerializer(serializers.Serializer):
     signataire_nom = serializers.CharField(max_length=150)
     signe_le = serializers.DateField(required=False, allow_null=True)
+    version = serializers.IntegerField(min_value=1)
 
 
 class CorpsSignerPublicSerializer(serializers.Serializer):

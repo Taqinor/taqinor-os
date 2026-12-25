@@ -5,14 +5,21 @@ client) et après (ce que le geste a raté, à part du résumé permanent).
 Module à part : ``test_contrats_api.py`` et ``test_contrats_dossier.py`` sont
 au plafond des 2 000 lignes.
 """
+import base64
 import hashlib
+import io
+import json
+import zlib
 from datetime import datetime, time, timedelta
 from unittest import mock
 
-from django.test import TestCase
+from django.core import signing
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
+from rest_framework.test import APIClient, APIRequestFactory
 
 from apps.documents.contrats import liens as L
+from apps.documents.contrats import selectors
 from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
 from apps.documents.tests.test_contrats_api import ACTE, api, figer
@@ -22,6 +29,398 @@ from apps.documents.tests.test_contrats_dossier import (
 
 DEPOT_RATE = ("Le PDF n'a pas pu être rangé dans les documents du chantier : "
               "l'acte reste émis.")
+
+
+class JetonLieALaVersionTests(SimpleTestCase):
+    """ACTR33 — sans base : le jeton nomme la version émise, et le lien ne
+    sert l'acte que tant qu'il porte cette version."""
+
+    def _acte(self, version=1):
+        return mock.Mock(pk=7, version=version, type=T.CONTRAT, statut=T.EMIS,
+                         chantier=mock.Mock(annule=False))
+
+    def _du_lien(self, acte, version):
+        """Ce que le sélecteur sert quand la base rend ``acte``."""
+        from apps.documents.models import ActeContractuel
+        with mock.patch.object(ActeContractuel, 'objects') as objets:
+            objets.select_related().filter().first.return_value = acte
+            return selectors.acte_du_lien_public(acte.pk, version)
+
+    def test_le_jeton_nomme_la_version_emise(self):
+        for version in (1, 2):
+            for langue in T.LANGUES:
+                with self.subTest(version=version, langue=langue):
+                    self.assertEqual(L.lire_jeton(L.jeton_public(
+                        self._acte(version), langue)), (7, langue, version))
+
+    def test_un_jeton_sans_version_lisible_est_refuse(self):
+        for corps in ({'a': 7, 'l': 'fr'}, {'a': 7, 'l': 'fr', 'v': None},
+                      {'a': 7, 'l': 'fr', 'v': 'x'}, [7, 'fr', 1]):
+            with self.subTest(corps=corps):
+                self.assertIsNone(L.lire_jeton(signing.dumps(
+                    corps, salt=L._SEL).replace(':', '.')))
+
+    def test_l_acte_ne_se_sert_que_dans_la_version_du_lien(self):
+        for statut in (T.EMIS, T.SIGNE):
+            with self.subTest(statut=statut):
+                acte = self._acte(version=2)
+                acte.statut = statut
+                self.assertIsNone(self._du_lien(acte, 1))
+                self.assertIs(self._du_lien(acte, 2), acte)
+
+
+class LienDeLaVersionEmiseTests(TestCase):
+    """ACTR33 — par les routes : l'ancien lien ne revit jamais."""
+
+    def setUp(self):
+        self.v = Vente(self)
+        self.api = api(self.v.user)
+        self.acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+
+    def _statuts(self, jeton):
+        """Ce que répondent ``etat/``, le PDF et ``signer/`` (corps vide)."""
+        base = L.CHEMIN_PUBLIC.format(jeton=jeton)
+        client = APIClient()
+        return (client.get(base + 'etat/').status_code,
+                client.get(base).status_code,
+                client.post(base + 'signer/', {}, format='json').status_code)
+
+    def _geste(self, geste):
+        r = self.api.post(ACTE.format(self.acte.pk) + geste)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.acte.refresh_from_db()
+
+    def test_lien_mort_apres_reemission_et_regeneration(self):
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=b'%PDF-1.4 acte temoin'), \
+                mock.patch.object(S, '_deposer_langue', return_value=[]):
+            v1 = L.jeton_public(self.acte)
+            # Le corps vide de ``signer/`` : 400 sur un lien vivant.
+            self.assertEqual(self._statuts(v1), (200, 200, 400))
+            self._geste('rouvrir/')
+            self._geste('emettre/')
+            self.assertEqual((self.acte.statut, self.acte.version),
+                             (T.EMIS, 2))
+            self.assertEqual(self._statuts(v1), (404, 404, 404))
+            v2 = L.jeton_public(self.acte)
+            self.assertEqual(self._statuts(v2), (200, 200, 400))
+            self._geste('regenerer/')
+            self.assertEqual(self.acte.version, 3)
+            self.assertEqual(self._statuts(v2), (404, 404, 404))
+            v3 = L.jeton_public(self.acte)
+            etat = APIClient().get(
+                L.CHEMIN_PUBLIC.format(jeton=v3) + 'etat/')
+            self.assertEqual((etat.status_code, etat.data['version']),
+                             (200, 3))
+            # Signé : le lien de SA version le sert toujours.
+            S.marquer_signe_papier(self.acte, signataire_nom='Y. EXEMPLE')
+            self.assertEqual(self._statuts(v3), (200, 200, 400))
+            self.assertEqual(self._statuts(v2), (404, 404, 404))
+
+
+def _signer_sans_base(acte_lu, acte_en_base, geste, **corps):
+    """Le geste de signature sans base : le verrou rend ``acte_en_base``,
+    l'enregistrement et le dépôt des PDF sont remplacés. Rend
+    ``(refus ou None, signature posée ?)``."""
+    gestes = {'signer/': lambda: S.signer_sur_place(
+                  acte_lu, signature_client=SIG, signataire_nom='Y. EXEMPLE',
+                  **corps),
+              'marquer-signe/': lambda: S.marquer_signe_papier(
+                  acte_lu, signataire_nom='Y. EXEMPLE', **corps)}
+    with mock.patch.object(S, 'transaction'), \
+            mock.patch.object(S, '_verrouiller', return_value=acte_en_base), \
+            mock.patch.object(S, 'deposer_pdfs', return_value=[]) as depot, \
+            mock.patch.object(S, '_poser_signature') as pose:
+        try:
+            gestes[geste]()
+        except S.ErreurActe as refus:
+            depot.assert_not_called()
+            return refus, pose.called
+    return None, pose.called
+
+
+class VersionMontreeTests(SimpleTestCase):
+    """ACTR34 — sans base : la version est comparée à l'acte VERROUILLÉ."""
+
+    GESTES = ('signer/', 'marquer-signe/')
+
+    @staticmethod
+    def _acte(version, statut=T.EMIS):
+        return mock.Mock(version=version, type=T.CONTRAT, statut=statut,
+                         emis_le=None, chantier=mock.Mock(annule=False))
+
+    def test_version_perimee_jugee_apres_le_verrou(self):
+        for geste in self.GESTES:
+            with self.subTest(geste=geste):
+                # La vue avait lu la version 1 ; un collègue vient de
+                # régénérer : le verrou rend la version 2.
+                refus, pose = _signer_sans_base(
+                    self._acte(1), self._acte(2), geste, version=1)
+                self.assertEqual(
+                    (refus.code, refus.statut_http, pose),
+                    (T.CODE_DOCUMENT_MODIFIE, 409, False))
+                self.assertEqual(refus.detail, charger_echantillon(
+                    'acte_public.json')['exemple_409_document_modifie'][
+                        'detail'])
+
+    def test_version_en_vigueur_signee(self):
+        for geste in self.GESTES:
+            with self.subTest(geste=geste):
+                self.assertEqual(_signer_sans_base(
+                    self._acte(1), self._acte(2), geste, version=2),
+                    (None, True))
+
+    def test_deja_signe_se_dit_avant_la_version(self):
+        for geste in self.GESTES:
+            with self.subTest(geste=geste):
+                refus, pose = _signer_sans_base(
+                    self._acte(1), self._acte(2, T.SIGNE), geste, version=1)
+                self.assertEqual((refus.code, pose),
+                                 (T.CODE_DEJA_SIGNE, False))
+
+    def test_version_obligatoire_dans_les_deux_corps(self):
+        from apps.documents import serializers_contrats as Z
+        for classe, corps in (
+                (Z.CorpsSignerSerializer, {'signature_client': SIG,
+                                           'signataire_nom': 'Y'}),
+                (Z.CorpsMarquerSigneSerializer, {'signataire_nom': 'Y'})):
+            with self.subTest(corps=classe.__name__):
+                for version in ({}, {'version': None}, {'version': 'x'},
+                                {'version': 0}):
+                    lu = classe(data={**corps, **version})
+                    self.assertFalse(lu.is_valid(), version)
+                    self.assertEqual(set(lu.errors), {'version'})
+                self.assertTrue(
+                    classe(data={**corps, 'version': 1}).is_valid())
+
+
+class VersionPerimeeParLesRoutesTests(TestCase):
+    def test_sur_place_et_papier_refusent_une_version_perimee(self):
+        v = Vente(self)
+        corps = {'signer/': {'signature_client': SIG,
+                             'signataire_nom': 'Youssef EXEMPLE'},
+                 'marquer-signe/': {'signataire_nom': 'Youssef EXEMPLE'}}
+        client = api(v.user)
+        for geste, type_acte in (('signer/', T.CONTRAT),
+                                 ('marquer-signe/', T.RECEPTION)):
+            with self.subTest(geste=geste), \
+                    mock.patch.object(S, '_deposer_langue', return_value=[]):
+                acte = figer(v.acte(type_acte), T.EMIS, version=2)
+                url = ACTE.format(acte.pk) + geste
+                with mock.patch('apps.documents.contrats.rendu.pdf_de'
+                                ) as rendu:
+                    for envoi, attendu in (
+                            ({'version': 1}, (409, T.CODE_DOCUMENT_MODIFIE)),
+                            ({}, (400, T.CODE_CONTENU_INVALIDE))):
+                        r = client.post(url, {**corps[geste], **envoi},
+                                        format='json')
+                        self.assertEqual((r.status_code, r.data['code']),
+                                         attendu, r.data)
+                    rendu.assert_not_called()
+                acte.refresh_from_db()
+                self.assertEqual((acte.statut, acte.version, acte.signe_le),
+                                 (T.EMIS, 2, None))
+                with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                                return_value=b'%PDF-1.4 acte temoin'):
+                    r = client.post(url, {**corps[geste], 'version': 2},
+                                    format='json')
+                self.assertEqual((r.status_code, r.data['statut']),
+                                 (200, T.SIGNE), r.data)
+
+
+def _jeton_du(quand, acte):
+    """Le jeton du lien public d'``acte``, préparé à l'instant ``quand``."""
+    with mock.patch('django.core.signing.time.time',
+                    return_value=quand.timestamp()):
+        return L.jeton_public(acte)
+
+
+class DateDuLienTests(SimpleTestCase):
+    """ACTR37 — sans base : la date du lien se lit dans le jeton signé et
+    entre dans la preuve de la signature."""
+
+    def test_la_date_du_lien_est_celle_du_jeton(self):
+        quand = timezone.now().replace(microsecond=0) - timedelta(days=4)
+        jeton = _jeton_du(quand, mock.Mock(pk=7, version=1, type=T.CONTRAT))
+        self.assertEqual(L.lire_jeton(jeton), (7, 'fr', 1))
+        lu = datetime.fromisoformat(L.lien_prepare_le(jeton))
+        self.assertIsNotNone(lu.tzinfo)
+        self.assertEqual(lu, quand)
+
+    def test_la_signature_a_distance_garde_la_date_du_lien(self):
+        with mock.patch.object(S, 'transaction'), \
+                mock.patch.object(S, '_verrouiller'), \
+                mock.patch.object(S, '_garde_distance'), \
+                mock.patch.object(S, '_passer_sans_montant'), \
+                mock.patch.object(S, 'deposer_pdfs', return_value=[]), \
+                mock.patch.object(S, '_poser_signature') as pose:
+            S.signer_a_distance(
+                mock.Mock(), signature_client=SIG, signataire_nom='Y',
+                empreinte_lue='e' * 64,
+                lien_prepare_le='2026-12-01T09:00:00+00:00')
+        self.assertEqual(pose.call_args.kwargs['lecture'], {
+            'langue_lue': 'fr', 'empreinte_lue': 'e' * 64,
+            'consentement': True,
+            'lien_prepare_le': '2026-12-01T09:00:00+00:00'})
+
+
+class PdfPublicEnPanneTests(SimpleTestCase):
+    """ACTR39 — sans base : un rendu qui casse ne sort jamais en 500."""
+
+    DETAIL = ("Le document n'a pas pu être préparé : réessayez dans un "
+              "instant.")
+
+    def _lire(self, acte):
+        """Le GET du PDF public quand le lien mène à ``acte`` et que le rendu
+        lève une erreur qui en dit trop."""
+        from apps.documents import public_views as P
+        with mock.patch.object(P.ActePublicPdfView, 'throttle_classes', []), \
+                mock.patch.object(P, '_acte_du_jeton', return_value=(
+                    acte, 'fr' if acte else None)), \
+                mock.patch.object(S, 'pdf_de_l_acte', side_effect=RuntimeError(
+                    'chemin interne /srv/secret')):
+            return P.ActePublicPdfView.as_view()(
+                APIRequestFactory().get('/'), token='jeton').render()
+
+    def test_pdf_public_rendu_en_panne_503(self):
+        import types
+
+        from django.urls import include, path
+        from drf_spectacular.generators import SchemaGenerator
+        from jsonschema import Draft4Validator
+
+        from apps.documents.tests.test_contrats_api_suite import _schema_json
+        with self.assertLogs('apps.documents.public_views', 'ERROR') as notes:
+            r = self._lire(mock.Mock(pk=7, reference='CTR-1'))
+        self.assertIn('RuntimeError', notes.output[0])
+        self.assertIn('acte 7', notes.output[0])
+        self.assertEqual((r.status_code, r.data),
+                         (503, {'detail': self.DETAIL}))
+        self.assertNotIn('secret', r.content.decode())
+        self.assertEqual(
+            (r['X-Robots-Tag'], r['Cache-Control'],
+             r['X-Content-Type-Options']),
+            ('noindex, nofollow, noarchive', 'private, no-store', 'nosniff'))
+        urls = types.ModuleType('urlconf_pdf_public_acte')
+        urls.urlpatterns = [path('api/django/public/documents/',
+                                 include('apps.documents.public_urls'))]
+        schema = SchemaGenerator(urlconf=urls).get_schema(
+            request=None, public=True)
+        declare = schema['paths'][L.CHEMIN_PUBLIC.format(jeton='{token}')][
+            'get']['responses']
+        self.assertIn('application/pdf', declare['200']['content'])
+        self.assertEqual(list(Draft4Validator(_schema_json(
+            declare['503']['content']['application/json']['schema'],
+            schema['components']['schemas'])).iter_errors(
+                json.loads(r.content))), [])
+
+    def test_un_lien_mort_reste_404(self):
+        r = self._lire(None)
+        self.assertEqual((r.status_code, r.data), (404, charger_echantillon(
+            'acte_public.json')['exemple_404']))
+
+
+def _png(taille, fond, trait=None, mode='RGBA', epaisseur=1, **options):
+    """Un vrai PNG en data-URL : un fond et, si ``trait``, une diagonale."""
+    from PIL import Image, ImageDraw
+    image = Image.new(mode, taille, fond)
+    if trait is not None:
+        ImageDraw.Draw(image).line(
+            (5, 5, taille[0] - 5, taille[1] - 5), fill=trait, width=epaisseur)
+    sortie = io.BytesIO()
+    image.save(sortie, 'PNG', **options)
+    return ('data:image/png;base64,'
+            + base64.b64encode(sortie.getvalue()).decode())
+
+
+def _entete(largeur, hauteur):
+    """Le bloc d'en-tête PNG (IHDR, somme de contrôle comprise)."""
+    corps = (b'IHDR' + largeur.to_bytes(4, 'big') + hauteur.to_bytes(4, 'big')
+             + b'\x08\x06\x00\x00\x00')
+    return (13).to_bytes(4, 'big') + corps + zlib.crc32(corps).to_bytes(
+        4, 'big')
+
+
+#: Cadre de signature de la page publique, rien dessiné dessus.
+TRACES_VIDES = {
+    'transparent': lambda: _png((600, 180), (0, 0, 0, 0)),
+    'transparent, couleur cachée': lambda: _png((600, 180), (200, 10, 10, 0)),
+    'blanc opaque': lambda: _png((600, 180), (255, 255, 255, 255)),
+    'blanc translucide': lambda: _png((600, 180), (255, 255, 255, 90)),
+    'blanc sans transparence': lambda: _png((600, 180), 'white', mode='RGB'),
+    'palette déclarée transparente': lambda: _png(
+        (600, 180), 0, mode='P', transparency=0),
+}
+
+
+class TraceVisibleTests(SimpleTestCase):
+    """ACTR40 — sans base : seul un tracé VIDE (ou illisible) est refusé."""
+
+    def _refus(self, signature):
+        with self.assertRaises(S.ErreurActe) as leve:
+            S._valider_trace(signature)
+        self.assertEqual((leve.exception.code, leve.exception.statut_http),
+                         (T.CODE_CONTENU_INVALIDE, 400))
+        return leve.exception.detail
+
+    def test_un_trace_vide_est_refuse(self):
+        for nom, image in TRACES_VIDES.items():
+            with self.subTest(trace=nom):
+                self.assertEqual(self._refus(image()),
+                                 'Signature : le tracé est vide.')
+
+    def test_un_vrai_trace_passe(self):
+        traces = {
+            'témoin 1 × 1 translucide': SIG,
+            'fin, noir, fond transparent': _png(
+                (600, 180), (0, 0, 0, 0), (0, 0, 0, 255)),
+            'fin, gris clair, fond blanc': _png(
+                (600, 180), 'white', (225, 225, 225), mode='RGB'),
+            'gris presque effacé, fond transparent': _png(
+                (600, 180), (0, 0, 0, 0), (120, 120, 120, 12)),
+            'une seule couleur (bleu)': _png(
+                (600, 180), 'white', (0, 0, 255), mode='RGB'),
+            'niveaux de gris': _png((600, 180), 255, 90, mode='L'),
+            'grand cadre': _png((5800, 540), (0, 0, 0, 0), (10, 20, 60, 255)),
+        }
+        for nom, image in traces.items():
+            with self.subTest(trace=nom):
+                S._valider_trace(image)
+
+    def test_une_image_illisible_est_refusee(self):
+        entier = base64.b64decode(_png(
+            (600, 180), 'white', 'black', mode='RGB').split(',')[1])
+        for nom, octets in (('signature PNG seule', entier[:8]),
+                            ('en-tête seul', entier[:33]),
+                            ('tronquée', entier[:len(entier) // 2]),
+                            ('sans en-tête', entier[:8] + entier[33:])):
+            # Vrai dès que le moteur de PDF est chargé (réglage du processus).
+            for complete in (False, True):
+                with self.subTest(image=nom, complete=complete), mock.patch(
+                        'PIL.ImageFile.LOAD_TRUNCATED_IMAGES', complete):
+                    self.assertEqual(
+                        self._refus('data:image/png;base64,'
+                                    + base64.b64encode(octets).decode()),
+                        'Signature : image illisible.')
+
+    def test_une_image_geante_n_est_jamais_decodee(self):
+        """Refusée sur ses dimensions annoncées, avant tout décodage ; un
+        second en-tête, géant, ne passe pas derrière un premier modeste."""
+        from PIL import ImageFile
+        magie = b'\x89PNG\r\n\x1a\n'
+        bon = base64.b64decode(SIG.split(',')[1])[33:]
+        with mock.patch.object(ImageFile.ImageFile, 'load') as decodage:
+            for octets, detail in (
+                    (magie + _entete(60000, 60000) + bon,
+                     'Signature : image trop grande.'),
+                    (magie + _entete(9000, 10) + bon,
+                     'Signature : image trop grande.'),
+                    (magie + _entete(600, 180) + _entete(9000, 9000) + bon,
+                     'Signature : image illisible.')):
+                self.assertEqual(
+                    self._refus('data:image/png;base64,'
+                                + base64.b64encode(octets).decode()), detail)
+        decodage.assert_not_called()
 
 
 class LienWhatsappDitToutTests(TestCase):
@@ -45,6 +444,76 @@ class LienWhatsappDitToutTests(TestCase):
         self.assertEqual(donnees['duree_jours'], L.DUREE_JOURS)
         with mock.patch.object(L, 'DUREE_JOURS', 7):
             self.assertEqual(self._preparer()['duree_jours'], 7)
+
+    def _signer_depuis_le_lien(self, image):
+        return APIClient().post(
+            L.CHEMIN_PUBLIC.format(jeton=L.jeton_public(self.acte))
+            + 'signer/', {
+                'signataire_nom': 'Youssef EXEMPLE',
+                'signature_client': image, 'consentement': True,
+                'empreinte': S.empreinte(self.acte.contenu)}, format='json')
+
+    def test_trace_transparent_ou_blanc_refuse(self):
+        """ACTR40 — sur place comme depuis le lien, un tracé vide répond 400
+        et l'acte reste émis ; le tracé témoin signe."""
+        for nom, image in TRACES_VIDES.items():
+            image = image()
+            for r in (self._signer_depuis_le_lien(image),
+                      self.api.post(ACTE.format(self.acte.pk) + 'signer/', {
+                          'signataire_nom': 'Youssef EXEMPLE', 'version': 1,
+                          'signature_client': image}, format='json')):
+                with self.subTest(trace=nom):
+                    self.assertEqual(
+                        (r.status_code, r.data['code'], r.data['detail']),
+                        (400, T.CODE_CONTENU_INVALIDE,
+                         'Signature : le tracé est vide.'))
+        self.acte.refresh_from_db()
+        self.assertEqual((self.acte.statut, self.acte.signature_client),
+                         (T.EMIS, ''))
+        with mock.patch.object(S, 'deposer_pdfs', return_value=[]):
+            self.assertEqual(
+                self._signer_depuis_le_lien(SIG).status_code, 200)
+
+    def test_signer_a_distance_historique_en_panne_garde_la_signature(self):
+        """La ligne d'historique ne se pose pas (panne) : la signature, déjà
+        enregistrée, est rendue au client — jamais une erreur pour un document
+        bien signé. Un tracé aux dimensions d'un vrai cadre passe."""
+        with mock.patch.object(S, 'deposer_pdfs', return_value=[]), \
+                mock.patch('apps.installations.activity.log_note',
+                           side_effect=RuntimeError('panne')), \
+                self.assertLogs('apps.documents.public_views', 'WARNING'):
+            r = self._signer_depuis_le_lien(_png(
+                (3000, 540), (0, 0, 0, 0), (0, 0, 0, 255), epaisseur=3))
+        self.assertEqual((r.status_code, r.data['statut']), (200, T.SIGNE))
+        self.acte.refresh_from_db()
+        self.assertEqual(self.acte.statut, T.SIGNE)
+        self.assertFalse(self.v.chantier.activites.filter(
+            body__contains='signé à distance').exists())
+
+    def test_signature_distance_rattachee_au_lien(self):
+        """ACTR37 — la ligne du lien nomme le numéro et la version ; l'acte
+        signé quatre jours après garde la date du lien dans sa preuve."""
+        donnees = self._preparer()
+        ligne = self.v.chantier.activites.get(
+            body__contains='Lien WhatsApp préparé').body
+        self.assertIn(donnees['phone'], ligne)
+        self.assertIn('version 1', ligne)
+        jeton = donnees['url'].rsplit('/', 1)[-1]
+        self.assertNotIn(donnees['phone'], str(signing.loads(
+            jeton.replace('.', ':'), salt=L._SEL)))
+        quand = timezone.now().replace(microsecond=0) - timedelta(days=4)
+        with mock.patch.object(S, 'deposer_pdfs', return_value=[]):
+            r = APIClient().post(
+                L.CHEMIN_PUBLIC.format(jeton=_jeton_du(quand, self.acte))
+                + 'signer/', {
+                    'signataire_nom': 'Youssef EXEMPLE',
+                    'signature_client': SIG, 'consentement': True,
+                    'empreinte': S.empreinte(self.acte.contenu)},
+                format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.acte.refresh_from_db()
+        self.assertEqual(datetime.fromisoformat(
+            self.acte.preuve['lien_prepare_le']), quand)
 
     def test_whatsapp_dit_l_opposition_sans_refuser(self):
         """ACTR47 (D-ACTR-12) — un client « ne plus contacter » : le lien est
@@ -136,7 +605,7 @@ class DateDeSignaturePapierTests(TestCase):
         with mock.patch.object(S, 'deposer_pdfs', return_value=[]):
             return api(self.v.user).post(
                 ACTE.format(self.acte.pk) + 'marquer-signe/',
-                {'signataire_nom': 'Youssef EXEMPLE',
+                {'signataire_nom': 'Youssef EXEMPLE', 'version': 1,
                  'signe_le': jour.isoformat()}, format='json')
 
     def test_date_papier_avant_emission_refusee(self):
@@ -369,8 +838,6 @@ class RienDInterneAuClientTests(TestCase):
     def test_aucune_note_d_acces_dans_un_acte_ni_sur_sa_page_publique(self):
         import json
 
-        from rest_framework.test import APIClient
-
         for type_acte in T.TYPES:
             for acte in self.v.actes().filter(type=type_acte):
                 with self.subTest(type=type_acte, variante=acte.variante):
@@ -482,8 +949,6 @@ class PortailApresCorbeilleTests(TestCase):
     PORTAIL = '/api/django/portail/mes-documents/'
 
     def setUp(self):
-        from rest_framework.test import APIClient
-
         from apps.portail.services import provisionner_compte_portail_client
         self.v = Vente(self)
         compte, _ = provisionner_compte_portail_client(
