@@ -7,10 +7,12 @@ import { formatDate, formatNumber, toNumber } from '../../../lib/format'
 import { downloadBlob } from '../../../utils/downloadBlob'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import SignatureActeDialog from '../../../pages/installations/contrats/SignatureActeDialog'
+import { champsMontantReserve, TEXTE_MONTANT_RESERVE } from '../../../lib/champsIgnores'
 import { estRefusFranchissable } from '../../../lib/passeOutre'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '../../../pages/installations/contrats/outils'
 import ModifierReserve from './ModifierReserve'
+import lireReception from './lireReception'
 import pointsRecette from './pointsRecette'
 import { STATUS_LABELS, canonicalRank, canonicalStatus, peutAjouterReserve, peutLeverReserve } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
@@ -34,7 +36,6 @@ const ETAT_ACTE = { brouillon: 'À faire avec le client', emis: 'À faire avec l
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 const jourFr = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' }) : null)
 const dateFr = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null)
-const lire = (r) => (r.status === 'fulfilled' ? r.value?.data ?? null : null)
 
 const PUCE = { oui: '✓', non: '✕', vide: '…', info: 'i' }
 // Pictos de la maquette (traits, couleur du texte courant).
@@ -144,13 +145,14 @@ const RANG_INSTALLE = canonicalRank('installe')
 const RANG_RECEPTIONNE = canonicalRank('receptionne')
 // Rejeu 2 N2 — une page sans chantier (absent, hors portée) garde toujours une sortie :
 // la liste des chantiers, ou l'écran d'où l'on vient.
-function SansChantier({ children }) {
+function SansChantier({ children, onReessayer }) {
   const navigate = useNavigate()
   return (
     <main className="chantiers-v2 ch-reception">
       <div className="ch-reception__sans">
         <p role="alert">{children}</p>
         <p className="ch-reception__sortie">
+          {onReessayer ? <button type="button" onClick={onReessayer}>Réessayer</button> : null}
           <Link to="/chantiers">Retour aux chantiers</Link>
           <button type="button" onClick={() => navigate(-1)}>Revenir en arrière</button>
         </p>
@@ -196,14 +198,16 @@ export default function ReceptionChantier() {
   // RC6-8, RC6-10 — l'amorce de la maquette en entier, sauf au téléphone où elle serait coupée.
   const [etroit] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 480px)')?.matches)
   // RC5-1 — « Lever », « Retirer » et « Modifier » répondent tout de suite : l'état voulu s'affiche avant la
-  // réponse du serveur, avec sa phrase ; s'il refuse, la réserve revient et son refus se lit.
+  // réponse du serveur, avec sa phrase ; s'il refuse, son refus se lit et la liste est RELUE (la réserve a pu être levée
+  // ailleurs entre-temps). Un texte que le serveur a gardé (`champs_ignores`) se dit : il n'est pas « modifié ».
   const [optimiste, setOptimiste] = useState({})
   const [faite, setFaite] = useState(null)
   const gesteReserve = async (r, etat, phrase, appel) => {
     const oublier = () => setOptimiste((o) => Object.fromEntries(Object.entries(o).filter(([cle]) => cle !== String(r.id))))
     setOptimiste((o) => ({ ...o, [r.id]: etat }))
     setFaite(phrase)
-    await geste('reserves', appel, () => { oublier(); setFaite(null) })
+    const dire = (rendu) => { if (champsMontantReserve(rendu?.data).length) setFaite(TEXTE_MONTANT_RESERVE) }
+    await geste('reserves', () => appel().then(dire), (err) => { oublier(); setFaite(null); if (err?.response) charger() })
     oublier()
   }
   const [echeance, setEcheance] = useState('')
@@ -232,27 +236,9 @@ export default function ReceptionChantier() {
   const file = useFieldOutbox()
   const aEnvoyer = (file?.pending ?? 0) + (file?.pendingPhotos ?? 0)
 
-  // Rejeu lot 2 V6 — le chantier d'abord : s'il n'est pas lisible pour ce
-  // profil (404), les lectures qui en dépendent ne partent pas (elles
-  // répondaient 403 et empilaient chacune le même toast).
-  const charger = useCallback(() => installationsApi.getInstallation(id).then((x) => Promise.allSettled([
-    x, installationsApi.getReservesChantier(id),
-    installationsApi.getPackRemise(id), documentsApi.dossierContrats(id),
-    // Rejeu direct 5 — sans le droit de lire les ventes, l'argent n'est pas demandé (pas de 403 en console).
-    peutLireVentes ? installationsApi.getChantierArgent(id) : Promise.resolve({ data: null }),
-    // Temps B — date de pose, équipe, signature, photo et mémo des réserves (contrat chantier_reception).
-    installationsApi.getChantierReception(id),
-  ]), (err) => (err?.response ? null : 'coupee')).then(async (r) => {
-    // Relecture coupée (réseau) : l'écran garde ce qu'il montrait ; il ne dit pas le chantier « introuvable ».
-    if (!Array.isArray(r)) { const etat = { inst: null }; setD((avant) => (r === 'coupee' && avant?.inst ? avant : etat)); return etat }
-    const inst = lire(r[0])
-    const recette = inst ? await (inst.type_installation === 'agricole'
-      ? installationsApi.getRecettePompage(id) : installationsApi.getRecette(id)).then((x) => x.data, () => null) : null
-    const etat = { inst, recette, reserves: Array.isArray(lire(r[1])) ? lire(r[1]) : [], pack: lire(r[2]),
-      dossier: lire(r[3]), argent: lire(r[4]), reception: lire(r[5]),
-      // Rejeu G2 — les DEUX lectures des réserves refusées : l'écran ne sait rien, il n'affirme rien.
-      reservesRefusees: r[1].status === 'rejected' && r[5].status === 'rejected', erreurDossier: r[3].status === 'rejected' ? await detailErreur(r[3].reason) : null }
-    setD(etat)
+  // Relecture sans réponse (réseau, délai, panne) : l'écran garde ce qu'il montrait ; il ne dit pas le chantier « introuvable ».
+  const charger = useCallback(() => lireReception(id, peutLireVentes).then((etat) => {
+    setD((avant) => (etat.sansReponse && avant?.inst ? avant : etat))
     return etat
   }), [id, peutLireVentes])
 
@@ -265,7 +251,7 @@ export default function ReceptionChantier() {
     setRefus((e) => ({ ...e, [zone]: null }))
     let suivant = null
     try { const rendu = await appel(); suivant = puis?.(rendu); setEchec(null); await charger() } catch (err) {
-      siEchec?.()
+      siEchec?.(err)
       noterRefus(zone, err)
       // RC4-4 — sans réponse du serveur (réseau coupé), le geste n'est PAS enregistré : l'en-tête le dit et offre « Réessayer ».
       if (!err?.response) setEchec({ quoi, rejouer: () => geste(zone, appel, siEchec, { puis, quoi }) })
@@ -283,6 +269,7 @@ export default function ReceptionChantier() {
 
   if (!id) return <SansChantier>Aucun chantier indiqué : ouvrez la réception depuis l'onglet Jalons du chantier.</SansChantier>
   if (!d) return <main className="chantiers-v2 ch-reception"><p role="status">Chargement de la réception…</p></main>
+  if (d.sansReponse) return <SansChantier onReessayer={() => { setD(null); charger() }}>Le serveur n'a pas répondu : la réception n'a pas pu être ouverte. Attendez un instant, puis réessayez.</SansChantier>
   if (!d.inst) return <SansChantier>Ce chantier est introuvable ou vous n'y avez pas accès.</SansChantier>
 
   const { inst, pack, dossier, argent } = d
@@ -689,7 +676,7 @@ export default function ReceptionChantier() {
           ) : null}
           {refusDe('reserves')}
           <div className="ch-reception__pied">
-            <span role="status">{versRemise ? 'Aucune autre réserve : la suite, ce sont les documents remis, puis la signature.' : "Rien d'autre à noter ? Passez aux documents remis."}</span>
+            <span role="status">{versRemise ? 'Aucune autre réserve : la suite, ce sont les documents remis, puis la signature.' : <>Rien d&apos;autre à noter ? Passez aux documents remis<span className="ch-reception__a-droite">, à droite</span>.</>}</span>
             <button type="button" className="ch-reception__bouton" onClick={versDocuments}>Aucune autre réserve</button>
           </div>
                     </>

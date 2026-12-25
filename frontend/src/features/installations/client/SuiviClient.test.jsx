@@ -90,12 +90,9 @@ describe('SuiviClient — ACHT1371', () => {
     expect(screen.getByText('Bonjour,')).toBeInTheDocument()
   })
 
-  it('ACHT1406 — titre d’onglet : la page publique se nomme ; l’aperçu interne ne touche pas l’onglet', () => {
+  it('ACHT1406 — le suivi affiché ne touche jamais l’onglet : seule la page publique le nomme', () => {
     document.title = 'Onglet ERP'
-    const { unmount } = render(<SuiviClient suivi={SUIVI} />)
-    const attendu = SUIVI.societe?.nom ? `Suivi de votre installation · ${SUIVI.societe.nom}` : 'Suivi de votre installation'
-    expect(document.title).toBe(attendu)
-    unmount()
+    render(<SuiviClient suivi={SUIVI} />)
     expect(document.title).toBe('Onglet ERP')
     render(<SuiviClient suivi={SUIVI} niveauTitre={3} />)
     expect(document.title).toBe('Onglet ERP')
@@ -130,7 +127,19 @@ describe('SuiviClient — ACHT1371', () => {
     const pastille = /\.chantiers-v2 \.ch-suivi__ici\s*\{([^}]*)\}/.exec(css)[1]
     expect(pastille).toMatch(/flex:\s*none/)
     expect(pastille).toMatch(/white-space:\s*nowrap/)
-    expect(css).toMatch(/\.chantiers-v2 \.ch-suivi__libelle\s*\{\s*min-width:\s*0;\s*\}/)
+    expect(/\.chantiers-v2 \.ch-suivi__libelle\s*\{([^}]*)\}/.exec(css)[1]).toMatch(/min-width:\s*0/)
+    // Le trait suit la hauteur de la ligne, d'une puce à la suivante : aucun trou sous un libellé de deux ou trois lignes.
+    expect(/\.chantiers-v2 \.ch-suivi__etape\s*\{([^}]*)\}/.exec(css)[1]).toMatch(/align-items:\s*flex-start/)
+    const trait = /\.chantiers-v2 \.ch-suivi__etape:not\(:last-child\)::before\s*\{([^}]*)\}/.exec(css)[1]
+    expect(trait).toMatch(/top:\s*10px;\s*bottom:\s*-10px/)
+    expect(trait).not.toMatch(/height:/)
+  })
+
+  it('PC12-01 — date dans un libellé : le jour et le mois restent sur la même ligne', () => {
+    const etapes = EXEMPLE.etapes.map((e, i) => (i === 5 ? { ...e, libelle: 'Mise en service, prévue le 28 septembre' } : e))
+    render(<SuiviClient suivi={{ ...EXEMPLE, etapes }} />)
+    const liste = screen.getByRole('region', { name: 'Les étapes de votre installation' })
+    expect(liste.textContent).toContain('Mise en service, prévue le 28\u00a0septembre')
   })
 
   it('relecture 2, T2-4 — la plage horaire est insécable', () => {
@@ -181,11 +190,40 @@ describe('SuiviClient — ACHT1371', () => {
     expect(liens.map((l) => l.getAttribute('href'))).toEqual([...servis, DOCUMENT].map((d) => d.url))
     expect(liens[0]).toHaveTextContent(/Devis signé.*1.*déc.*Télécharger$/)
     expect(liens[1]).toHaveTextContent(/Reçu de l'acompte.*2.*déc.*Télécharger$/)
+    // pictogramme : un ticket pour le reçu, une feuille pour les autres
+    const traits = liens.map((l) => l.querySelector('.ch-suivi__doc-picto path').getAttribute('d'))
+    expect(traits[1]).toBe('M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6')
+    expect(traits[2]).toBe(traits[0])
+    expect(traits[0]).not.toBe(traits[1])
     // maquette : flèche de 16 px après le mot ; le compte rendu, lui, ouvre une page
     expect(liens.map((l) => l.querySelectorAll('.ch-suivi__ouvrir svg').length)).toEqual([1, 1, 0])
     expect(liens[2]).toHaveTextContent(/Ouvrir$/)
     liens.forEach((l) => expect(l).toHaveAttribute('rel', 'noopener noreferrer'))
     expect(container.textContent).not.toMatch(/\bDH\b|MAD|€|prix|marge|montant/i)
+  })
+
+  it('téléphone étroit : l’air entre les blocs se resserre, jamais les cibles du doigt', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const etroit = css.split('@media (max-width: 379px) {')[1].split('@media')[0]
+    const px = (motif) => Number(motif.exec(etroit)?.[1])
+    expect(px(/\.chantiers-v2\.ch-suivi \{ gap: (\d+)px/)).toBe(8)
+    // l'en-tête reprend sur sa marge l'espace entre les blocs
+    expect(px(/\.ch-suivi__entete \{[^}]*margin-bottom: -(\d+)px/)).toBe(8)
+    expect(etroit).not.toMatch(/\.ch-suivi__(document|appel|autre|confirmer) \{[^}]*height/)
+  })
+
+  it('la date d’un document qui passe à la ligne n’a pas de point médian en tête de ligne', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, documents: [exempleContrat('installations', 'chantier_suivi_client', 'exemple_document_recu_acompte')] }} />)
+    const quand = screen.getByRole('link', { name: /Reçu de l'acompte/ }).querySelector('.ch-suivi__quand')
+    expect(quand.closest('.ch-suivi__doc-nom').textContent).toBe("Reçu de l'acompte ·\u00a02\u00a0déc.")
+    expect(quand.querySelector('.ch-suivi__point').textContent).toBe('·\u00a0')
+    expect(quand.previousSibling).toHaveClass('ch-suivi__blanc')
+    // le point est posé dans l'espace AVANT la date : en tête de ligne il sort du nom, qui le coupe
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const regle = (nom) => new RegExp(`\\.${nom} \\{([^}]*)\\}`).exec(css)[1]
+    expect(regle('ch-suivi__doc-nom')).toMatch(/overflow: hidden/)
+    expect(regle('ch-suivi__doc-nom \\.ch-suivi__quand')).toMatch(/position: relative; display: inline-block/)
+    expect(regle('ch-suivi__point')).toMatch(/position: absolute; right: 100%/)
   })
 })
 
@@ -466,7 +504,7 @@ describe('SuiviClient — relecture 3', () => {
       cleanup()
       return t
     }
-    for (const p of ['Maison', 'Immeuble', 'Dar', 'Hôtel', 'Usine', 'Ferme', 'Coopérative', 'École']) expect(salue(p)).toBe('Bonjour,')
+    for (const p of ['Maison', 'Immeuble', 'Riad', 'Dar', 'Hôtel', 'Usine', 'Ferme', 'Coopérative', 'École']) expect(salue(p)).toBe('Bonjour,')
     expect(salue('Youssef')).toBe('Bonjour Youssef')
     expect(salue('Salima')).toBe('Bonjour Salima')
     expect(salue('Ferme', 'M.')).toBe('Bonjour M. Atlas')

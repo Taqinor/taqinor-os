@@ -16,10 +16,13 @@ function formulairePhoto(file, slot, phase, geo) {
   return fd
 }
 
+// L'écran dit lui-même le refus, en clair : le message commun nommait en plus le champ technique.
+const MUET = { suppressErrorToast: true }
+
 const installationsApi = {
   // Chantiers
   getInstallations: (params) => api.get('/installations/chantiers/', { params }),
-  getInstallation: (id) => api.get(`/installations/chantiers/${id}/`),
+  getInstallation: (id, config) => api.get(`/installations/chantiers/${id}/`, config),
   // ACAL589 — plan de pose (SVG) du calepinage retenu, pour le terrain ;
   // contrat `installations/calepinage_plan_pose.json`.
   getPlanPose: (id) => api.get(`/installations/chantiers/${id}/plan-pose/`),
@@ -252,7 +255,7 @@ const installationsApi = {
       { headers: { 'Content-Type': 'multipart/form-data' } })
   },
   supprimerPhoto: (id, photo, motif) =>
-    api.post(`/installations/interventions/${id}/supprimer-photo/`, motif ? { photo, motif } : { photo }),
+    api.post(`/installations/interventions/${id}/supprimer-photo/`, motif ? { photo, motif } : { photo }, MUET),
 
   // F7/F8 — Créneaux de shot list (Paramètres → Documentation terrain).
   getShotlistSlots: () => api.get('/installations/shotlist-slots/'),
@@ -294,7 +297,7 @@ const installationsApi = {
   modifierSerial: (id, payload) =>
     api.post(`/installations/interventions/${id}/modifier-serial/`, payload),
   supprimerSerial: (id, serial, motif) =>
-    api.post(`/installations/interventions/${id}/supprimer-serial/`, motif ? { serial, motif } : { serial }),
+    api.post(`/installations/interventions/${id}/supprimer-serial/`, motif ? { serial, motif } : { serial }, MUET),
 
   // ── F10 — Annotation d'une photo (dessin + légende) ──
   annoterPhoto: (id, payload) =>
@@ -306,7 +309,7 @@ const installationsApi = {
   ajouterLigneConsommation: (id, payload) =>
     api.post(`/installations/interventions/${id}/ajouter-ligne-consommation/`, payload),
   modifierLigneConsommation: (id, payload) =>
-    api.post(`/installations/interventions/${id}/modifier-ligne-consommation/`, payload),
+    api.post(`/installations/interventions/${id}/modifier-ligne-consommation/`, payload, MUET),
   supprimerLigneConsommation: (id, ligne, motif) =>
     api.post(`/installations/interventions/${id}/supprimer-ligne-consommation/`, motif ? { ligne, motif } : { ligne }),
   validerConsommation: (id) =>
@@ -326,7 +329,7 @@ const installationsApi = {
   modifierMemo: (id, memo, transcript) =>
     api.post(`/installations/interventions/${id}/modifier-memo/`, { memo, transcript }),
   supprimerMemo: (id, memo, motif) =>
-    api.post(`/installations/interventions/${id}/supprimer-memo/`, motif ? { memo, motif } : { memo }),
+    api.post(`/installations/interventions/${id}/supprimer-memo/`, motif ? { memo, motif } : { memo }, MUET),
 
   // ── F15 — Temps d'équipe ──
   getCrewTime: (id) => api.get(`/installations/interventions/${id}/crew-time/`),
@@ -356,7 +359,7 @@ const installationsApi = {
   // ACSV91 — fiche d'intervention (relevé du gabarit) : lecture + saisie par champ.
   getFiche: (id) => api.get(`/installations/interventions/${id}/fiche/`),
   renseignerFiche: (id, valeurId, valeur) =>
-    api.post(`/installations/interventions/${id}/renseigner-fiche/`, { valeur_id: valeurId, valeur }),
+    api.post(`/installations/interventions/${id}/renseigner-fiche/`, { valeur_id: valeurId, valeur }, MUET),
   // ── FG69 — signature client sur le compte-rendu d'intervention ──
   signerClient: (id, { signature_client, signataire_nom }) =>
     api.post(`/installations/interventions/${id}/signer-client/`,

@@ -72,6 +72,10 @@
       linear-gradient(var(--auj-ombre), transparent) top / 100% 12px no-repeat scroll,
       linear-gradient(transparent, var(--auj-ombre)) bottom / 100% 12px no-repeat scroll;
   }
+  /* La liste s'arrête au bas d'une ligne entière (`useLignesEntieres`) : jamais collée au pied,
+     et le défilement se pose en haut d'une ligne. */
+  .ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste { margin-bottom: 12px; scroll-snap-type: y proximity; }
+  .ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste > li { scroll-snap-align: start; }
   .ch-coque[data-cadre='plein'] :is(.ch-auj__tete, .ch-auj__note, .ch-auj__titre, .ch-auj__bouton--plein) { flex: none; }
   .ch-coque[data-cadre='plein'] .ch-auj__meteo-zone { flex: 0 1 auto; min-height: 44px; max-height: 40%; overflow-y: auto; }
 }
@@ -222,7 +226,13 @@
 }
 .chantiers-v2 .ch-auj__bouton--plein { margin-top: auto; width: 100%; }
 .chantiers-v2 .ch-auj__autres { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; border-top: 1px solid var(--ch-filet); font-weight: 600; color: var(--ch-refus); }
-.chantiers-v2 .ch-auj__note { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); font-size: 13px; color: var(--ch-texte-3); }
+.chantiers-v2 .ch-auj__note { display: flex; align-items: center; gap: 12px; margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); font-size: 13px; color: var(--ch-texte-3); }
+.chantiers-v2 .ch-auj__note > p { flex: 1 1 auto; min-width: 0; margin: 0; }
+/* Combien de lignes suivent : 44 px à viser, sans hauteur de plus dans le pied. */
+.chantiers-v2 .ch-auj__suite {
+  flex: none; min-width: 124px; min-height: var(--ch-cible); margin-block: -12px; padding: 0; border: 0; background: transparent;
+  font: inherit; font-weight: 600; text-align: right; white-space: nowrap; color: var(--ch-lien); cursor: pointer;
+}
 
 /* Sur le terrain. */
 .chantiers-v2 .ch-auj__equipe { padding: 16px; border-radius: 16px; background: var(--ch-fond); }

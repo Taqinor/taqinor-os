@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
@@ -7,7 +7,7 @@ import CoqueChantiers from '../coque/CoqueChantiers'
 import { useCadrePlein } from '../coque/contexteCoque'
 import { AJourModule, ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
 import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
-import { formatNumber, toNumber } from '../../../lib/format'
+import { formatNumber, normalizePhoneE164, toNumber } from '../../../lib/format'
 import { frenchError } from '../../../lib/frenchError'
 import { normalise } from '../../../lib/apps/appSearch'
 import { useAppVisibility } from '../../../lib/apps/ActiveAppContext'
@@ -17,6 +17,7 @@ import { statusLabel } from '../statuses'
 import { estAutoriseEntree } from '../../../router/moduleGating'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import { GesteCommander } from './MaterielChantiers'
+import { PAS_WHATSAPP } from '../fiche/useContactClient'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../sav/useDroitMetier'
@@ -156,6 +157,22 @@ function GesteNouvelles({ l, vers, className, onFait }) {
 const SANS_CONTACT = 'WhatsApp indisponible : pas de contact de site sur ce chantier.'
 const lienVersQuelquun = (data) => /wa\.me\/\d/.test(data?.wa_url ?? '')
 const motifDuRefus = (err) => frenchError(err, 'Ce client ne peut pas être contacté.')
+/* Pourquoi on ne peut pas écrire au client, `null` si on peut ou si on ne sait pas. L'opposition est
+   servie à tous (`client_site.motif`) ; le numéro, seulement à qui voit les coordonnées : pour les
+   autres, le serveur seul sait s'il y en a un, et sa route répond. */
+async function motifSansContact(id, voitNumero) {
+  try {
+    const site = (await installationsApi.getInstallation(id, { suppressErrorToast: true }))?.data?.client_site
+    if (!site) return null
+    if (site.motif) return site.motif
+    if (site.telephone) return normalizePhoneE164(site.telephone) ? null : PAS_WHATSAPP
+    if (voitNumero) return SANS_CONTACT
+    const { data } = await installationsApi.getLienWhatsappChantier(id, '')
+    return lienVersQuelquun(data) ? null : data?.motif || SANS_CONTACT
+  } catch (err) {
+    return err?.response?.status === 409 ? motifDuRefus(err) : null
+  }
+}
 // AU7-2 — pas de libellé provisoire : ce qui n'est pas encore su se dit, bouton inactif.
 const EnVerification = ({ className }) => <button type="button" className={`${className} ch-auj__bouton--attente`} disabled aria-busy="true">Vérification…</button>
 
@@ -168,18 +185,18 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
   const [garde, setGarde] = useState(false)
   const idMotif = useId()
   const permis = responsable && gerer
-  // AU6-3 — le refus se sait AVANT l'appui : la même lecture, gardée par le serveur, à l'affichage.
-  // Tant qu'elle n'a pas répondu, « Vérification… » : jamais actif par défaut. En échec elle ne dit
-  // rien : l'appui la refait, et dit alors son erreur.
+  const voitNumero = useDroitMetier('client_pii_voir')
+  // AU6-3 — le refus se sait AVANT l'appui, lu dans ce que le chantier sert : aucun lien n'est
+  // demandé pour un client opposé ou sans numéro. Tant que la lecture n'a pas répondu,
+  // « Vérification… » : jamais actif par défaut. En échec elle ne dit rien : l'appui demande le lien.
   useEffect(() => {
     if (!permis) return undefined
     let vivant = true
-    Promise.resolve().then(() => installationsApi.getLienWhatsappChantier(id, ''))
-      .then((r) => { if (vivant && r?.data && !lienVersQuelquun(r.data)) setMotif(r.data.motif || SANS_CONTACT) })
-      .catch((err) => { if (vivant && err?.response?.status === 409) setMotif(motifDuRefus(err)) })
+    motifSansContact(id, voitNumero)
+      .then((m) => { if (vivant && m) setMotif(m) })
       .finally(() => { if (vivant) setGarde(true) })
     return () => { vivant = false }
-  }, [permis, id])
+  }, [permis, voitNumero, id])
   if (!permis) return <Link to={vers} state={DEPUIS_ICI} className={className}>{repli}</Link>
   const ouvrir = async () => {
     setOccupe(true)
@@ -530,6 +547,50 @@ function Gestes({ l, vers, cible, ...reste }) {
   return <div className="ch-auj__gestes">{bouton}<BoutonRegler l={l.aussi} vers={versAussi} {...reste} or={false} /></div>
 }
 
+/* La liste défile dans son cadre : elle s'arrête au bas d'une ligne ENTIÈRE, jamais au milieu, et
+   le pied dit combien de lignes suivent. `plusBas` : `null` quand tout se voit. Une ligne dépliée
+   (les tranches), trop haute pour être retirée d'un bloc, garde toute la place. */
+const LIGNE_TROP_HAUTE = 96
+const basDesLignes = (ul) => {
+  const haut = ul.getBoundingClientRect().top - ul.scrollTop
+  return [...ul.children].map((li) => li.getBoundingClientRect().bottom - haut)
+}
+
+function useLignesEntieres(n) {
+  const cadre = useRef(null)
+  const [plusBas, setPlusBas] = useState(null)
+  const zone = () => cadre.current?.querySelector('.ch-auj__liste')
+  const compter = useCallback(() => {
+    const ul = zone()
+    const vu = ul ? ul.scrollTop + ul.clientHeight : 0
+    setPlusBas(ul && ul.scrollHeight > ul.clientHeight + 1 ? basDesLignes(ul).filter((bas) => bas > vu + 1).length : null)
+  }, [])
+  useLayoutEffect(() => {
+    const ul = zone()
+    if (!ul) return undefined
+    const ajuster = () => {
+      const position = ul.scrollTop
+      ul.style.maxHeight = ''
+      const place = ul.clientHeight
+      const entier = Math.max(0, ...basDesLignes(ul).filter((bas) => bas <= place + 1))
+      if (ul.scrollHeight > place + 1 && entier > 0 && place - entier < LIGNE_TROP_HAUTE) ul.style.maxHeight = `${entier}px`
+      ul.scrollTop = position
+      compter()
+    }
+    ajuster()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    let image = 0
+    const suivi = new ResizeObserver(() => { cancelAnimationFrame(image); image = requestAnimationFrame(ajuster) })
+    for (const e of [cadre.current, ...cadre.current.children, ...ul.children]) suivi.observe(e)
+    return () => { cancelAnimationFrame(image); suivi.disconnect() }
+  }, [n, compter])
+  const avancer = () => {
+    const ul = zone()
+    ul.scrollTo({ top: plusBas ? ul.scrollTop + ul.clientHeight : 0, behavior: 'smooth' })
+  }
+  return { cadre, plusBas, compter, avancer }
+}
+
 // AU6-2 — le technicien ne redate rien : ni ligne « à déplacer », ni « (à déplacer) » dans sa semaine.
 // L'absence de son équipe et ses conflits, des faits, restent dits.
 function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
@@ -541,15 +602,16 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
   const n = lignes.length
   const autres = autresARegler(donnees, lignes)
   const rienDAutre = toutEstDit(donnees, planning, argent, lignes)
+  const { cadre, plusBas, compter, avancer } = useLignesEntieres(n)
   return (
-    <section className="ch-auj__panneau ch-auj__regler" aria-label="À régler maintenant">
+    <section ref={cadre} className="ch-auj__panneau ch-auj__regler" aria-label="À régler maintenant">
       <div className="ch-auj__tete">
         <h2 className="ch-auj__titre">À régler maintenant</h2>
         {n > 1 ? <span className="ch-auj__sous">{n}, du plus urgent au moins urgent</span> : null}
       </div>
       {n === 0 ? (autres > 0 ? null : <p className="ch-auj__rien">Rien à régler pour l&apos;instant.</p>) : (
         // Tour 12 (6) — au-delà de cinq lignes, elles se resserrent, comme les cartes du terrain.
-        <ul className="ch-auj__liste" data-serre={n > 5 ? 'oui' : undefined}>
+        <ul className="ch-auj__liste" data-serre={n > 5 ? 'oui' : undefined} onScroll={compter}>
           {lignes.map((l, i) => (l.argent ? <LigneArgent key="argent" argent={l.argent} cible={cible} /> : (
             <li key={`${l.genre}-${l.cle ?? l.installation_id}`} className="ch-auj__ligne">
               <span className="ch-auj__point" data-genre={l.genre} data-niveau={l.etat?.niveau} aria-hidden="true" />
@@ -568,7 +630,14 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
           <Link to="/chantiers" state={DEPUIS_ICI} className="ch-auj__lien-action">Voir les chantiers</Link>
         </p>
       ) : null}
-      <p className="ch-auj__note">Une ligne disparaît dès qu&apos;elle est réglée.{rienDAutre ? ' Rien d\'autre ne demande votre attention.' : ''}</p>
+      <div className="ch-auj__note">
+        <p>Une ligne disparaît dès qu&apos;elle est réglée.{rienDAutre ? ' Rien d\'autre ne demande votre attention.' : ''}</p>
+        {plusBas === null ? null : (
+          <button type="button" className="ch-auj__suite" onClick={avancer}>
+            {plusBas ? `↓ ${plusBas} ${pluriel(plusBas, 'ligne')} plus bas` : '↑ Revenir en haut'}
+          </button>
+        )}
+      </div>
     </section>
   )
 }
@@ -905,7 +974,7 @@ function Recherche({ donnees, voirPlanning }) {
 function OutilsBandeau({ chargeA, donnees, voirPlanning }) {
   return (<>
     <Recherche donnees={donnees} voirPlanning={voirPlanning} />
-    <AJourModule heure={chargeA instanceof Date ? heureMaroc(chargeA) : null} />
+    <AJourModule lueA={chargeA} />
   </>)
 }
 

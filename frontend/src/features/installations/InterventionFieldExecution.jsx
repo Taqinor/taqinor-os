@@ -26,12 +26,12 @@ import { dateHeureMaroc, formatDate, formatNumber } from '../../lib/format'
 import { telHref } from '../../lib/contactLinks'
 import { downloadVCard } from '../../lib/vcard'
 import {
-  withOfflineFallback, FIELD_OPS, BINARY_OPS, queuePhoto, OutboxQuotaError, binaryOutbox, fieldOutbox, remettreRefus,
+  withOfflineFallback, FIELD_OPS, BINARY_OPS, queuePhoto, OutboxQuotaError, binaryOutbox, fieldOutbox,
 } from './offline/fieldOutbox'
 import { estConflit } from './offline/outbox'
 import { makeOpId, notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
 import { useFieldOutbox } from './offline/useFieldOutbox'
-import { errorMessageFrom, toastWithUndo } from '../../lib/toast'
+import { toastWithUndo } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
 import { suivreEnvoi } from './offline/envoisEnCours'
 import ConsentementGpsBloquant, { consentementBloquant } from './ConsentementGpsBloquant'
@@ -58,8 +58,8 @@ import { phraseEquipements, phraseTicketsSav } from './fiche/phrases'
 import { brouillonDuMot, etatJournee, finDeJourneeLe } from './terrain/etatJournee'
 import { garderDepuisImage, lireVignette } from './terrain/vignettes'
 import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
-import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
-import { raisonEchec } from './terrain/raisonEchec'
+import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, renvoyerRefus, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
+import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import { ecritureOuverte } from './ecritures'
 import { readCache } from '../offlinesync/readCache'
 import { surTourneeTardive } from '../offlinesync/lectureRapide'
@@ -404,6 +404,63 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
   )
 }
 
+// Écrans plein écran (sans barre) : tant que la journée se lit, ou si elle n'est pas lue, le retour reste offert.
+export const RetourMaJournee = () => (
+  <Link to="/ma-journee" className="inline-flex min-h-12 items-center underline">Retour à Ma journée</Link>)
+export const JourneeEnLecture = () => (
+  <div className="flex flex-col items-start gap-1 p-4 text-sm">
+    <p role="status" className="flex items-center gap-2"><Spinner className="size-4" /> Chargement…</p>
+    <RetourMaJournee />
+  </div>)
+
+// Pourquoi une lecture manque : « reserve » (403, relire ne changera rien) ou « echec » ; `null` = lue.
+const manqueDe = (lecture) => (lecture.status === 'fulfilled' ? null
+  : lecture.reason?.response?.status === 403 ? 'reserve' : 'echec')
+const lignesDe = (lecture) => {
+  const rows = lecture.status === 'fulfilled' ? lecture.value : []
+  return Array.isArray(rows) ? rows : (rows?.results ?? [])
+}
+const RIEN_LU = { equipements: [], tickets: [], dateMes: null, ticketsSav: null, parc: null, manques: {} }
+
+function useInfosClient(installationId) {
+  const [infos, setInfos] = useState(RIEN_LU)
+  const [loading, setLoading] = useState(true)
+  const [essai, setEssai] = useState(0)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load-on-mount loading state (D-ENF22)
+    if (!installationId) { setLoading(false); return undefined }
+    let alive = true
+    setLoading(true)
+    const toutes = (lire, filtres) => fetchAllPages((page, { page_size: pageSize } = {}) =>
+      lire({ installation: installationId, ...filtres, page, page_size: pageSize }, { suppressErrorToast: true }).then((r) => r.data))
+    Promise.allSettled([
+      toutes(savApi.getEquipements), toutes(savApi.getTickets, { ouvert: 'tous' }),
+      installationsApi.getInstallation(installationId),
+    ]).then(([eq, tk, inst]) => {
+      if (!alive) return
+      const fiche = inst.status === 'fulfilled' ? inst.value.data : null
+      setInfos({
+        equipements: lignesDe(eq), tickets: lignesDe(tk),
+        dateMes: fiche?.date_mise_en_service ?? null,
+        ticketsSav: fiche?.tickets_sav ?? null, // P47-05 : { nombre, visibles, code, motif }
+        parc: fiche?.equipements_parc ?? null, // même forme ; absent = rien n'est affirmé
+        manques: { equipements: manqueDe(eq), tickets: manqueDe(tk), fiche: manqueDe(inst) },
+      })
+    }).finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
+  }, [installationId, essai])
+  return { ...infos, loading, relire: () => setEssai((n) => n + 1) }
+}
+
+const RESERVES = 'réservés : votre profil ne permet pas de les lire.'
+// La phrase servie d'abord ; sans elle, une lecture refusée ou ratée n'est jamais dite « aucun ».
+const phraseDuParc = ({ parc, equipements, manques }) =>
+  phraseEquipements(parc, equipements.length, 'Aucun équipement enregistré.')
+    ?? { reserve: `Équipements ${RESERVES}`, echec: 'Équipements non chargés.' }[manques.equipements] ?? null
+const phraseDesTickets = ({ ticketsSav, tickets, manques }) => (!ticketsSav && manques.tickets === 'reserve'
+  ? `Tickets SAV ${RESERVES}`
+  : phraseTicketsSav(ticketsSav, tickets.length, 'Aucun ticket SAV ouvert.') ?? 'Aucun ticket SAV ouvert.')
+
 // ── VX107 — Résumé client LECTURE SEULE (garantie + dernier ticket SAV +
 //    mise en service). « C'est encore sous garantie ? Vous êtes déjà venus ? »
 //    répondu sur site sans appeler le bureau ni ouvrir la fiche de 1 600 lignes.
@@ -411,39 +468,8 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
 //    nouvelle, ZÉRO écriture. (Migre vers RecordShell quand ARC46 atterrira.)
 function ClientInfoPanel({ intervention }) {
   const installationId = intervention.installation
-  const [equipements, setEquipements] = useState([])
-  const [tickets, setTickets] = useState([])
-  const [dateMes, setDateMes] = useState(null)
-  const [equipNonLus, setEquipNonLus] = useState(false) // une lecture ratée n'est jamais dite « aucun »
-  const [ticketsSav, setTicketsSav] = useState(null) // P47-05 : { nombre, visibles, code, motif }
-  const [parc, setParc] = useState(null) // `equipements_parc`, même forme ; absent = rien n'est affirmé
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- load-on-mount loading state (D-ENF22)
-    if (!installationId) { setLoading(false); return undefined }
-    let alive = true
-    setLoading(true)
-    Promise.allSettled([
-      fetchAllPages((page, { page_size: pageSize } = {}) =>
-        savApi.getEquipements({ installation: installationId, page, page_size: pageSize }).then((r) => r.data)),
-      fetchAllPages((page, { page_size: pageSize } = {}) =>
-        savApi.getTickets({ installation: installationId, ouvert: 'tous', page, page_size: pageSize }).then((r) => r.data)),
-      installationsApi.getInstallation(installationId),
-    ]).then(([eq, tk, inst]) => {
-      if (!alive) return
-      setEquipNonLus(eq.status === 'rejected')
-      const enListe = (rows) => (Array.isArray(rows) ? rows : (rows?.results ?? []))
-      if (eq.status === 'fulfilled') setEquipements(enListe(eq.value))
-      if (tk.status === 'fulfilled') setTickets(enListe(tk.value))
-      if (inst.status === 'fulfilled') {
-        setDateMes(inst.value.data?.date_mise_en_service ?? null)
-        setTicketsSav(inst.value.data?.tickets_sav ?? null)
-        setParc(inst.value.data?.equipements_parc ?? null)
-      }
-    }).finally(() => { if (alive) setLoading(false) })
-    return () => { alive = false }
-  }, [installationId])
+  const infos = useInfosClient(installationId)
+  const { equipements, tickets, dateMes, loading, relire } = infos
 
   if (!installationId) return null
   if (loading) return (
@@ -453,8 +479,7 @@ function ClientInfoPanel({ intervention }) {
   )
 
   const mainEq = equipements[0]
-  const phraseParc = phraseEquipements(parc, equipements.length, 'Aucun équipement enregistré.')
-    ?? (equipNonLus ? 'Équipements non chargés.' : null)
+  const phraseParc = phraseDuParc(infos)
   // Dernier ticket OUVERT (le plus récent) — jamais un ticket clos.
   const lastOpen = [...tickets]
     .filter((t) => TICKET_OPEN_STATUSES.includes(t.statut))
@@ -499,7 +524,7 @@ function ClientInfoPanel({ intervention }) {
           </span>
         ) : (
           <span className="text-muted-foreground">
-            {phraseTicketsSav(ticketsSav, tickets.length, 'Aucun ticket SAV ouvert.') ?? 'Aucun ticket SAV ouvert.'}
+            {phraseDesTickets(infos)}
           </span>
         )}
       </div>
@@ -509,6 +534,11 @@ function ClientInfoPanel({ intervention }) {
           <Clock className="size-3.5 shrink-0" aria-hidden="true" />
           <span>Mise en service le {formatDate(dateMes)}</span>
         </div>
+      )}
+      {Object.values(infos.manques).includes('echec') && (
+        <Button variant="outline" className="min-h-12 self-start" onClick={relire}>
+          <RotateCw className="size-4" aria-hidden="true" /> Réessayer
+        </Button>
       )}
     </div>
   )
@@ -667,8 +697,8 @@ export function TrajetPanel({ intervention, onChanged }) {
                 </a>
               )}
               {/* VX246(d) — bouton discret : enregistre le contact (.vcf) dans le
-                  carnet d'adresses du téléphone d'un appui. */}
-              <button type="button"
+                  carnet d'adresses du téléphone d'un appui ; sans numéro servi, il n'y a rien à enregistrer. */}
+              {telHref(intervention.contact_site_telephone) && <button type="button"
                 className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                 title="Enregistrer le contact (.vcf)"
                 onClick={() => downloadVCard({
@@ -677,7 +707,7 @@ export function TrajetPanel({ intervention, onChanged }) {
                 })}>
                 <UserPlus size={13} aria-hidden="true" />
                 vCard
-              </button>
+              </button>}
             </span>
           )}
           {intervention.horaires_acces && <span>Horaires : {intervention.horaires_acces}</span>}
@@ -1464,11 +1494,14 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       if (!r.queued) { onChanged?.(); await load(); return }
       setItems((p) => p.map((it) => (it.cle === item.cle ? { ...it, fait: true } : it)))
       toast.success(QUEUED_MSG)
-    } catch (err) { if (err?.response?.status !== 401) await direRefus(cible, errorMessageFrom(err, 'Mise à jour impossible.'), err) }
+    } catch (err) { if (err?.response?.status !== 401) await direRefus(cible, phraseDuRefus(err, 'Mise à jour impossible.'), err) }
     finally { setBusy(false); setCoche(null) }
   }
   // Pastille « N en échec » : tout ce qui a été refusé repart, puis l'écran relit ce que le serveur a pris.
-  const reessayer = async () => { await remettreRefus(); await flush(); recharger() }
+  const reessayer = async () => {
+    const prises = await renvoyerRefus(saisies.ops, flush, stop.installation)
+    setItems((l) => pointsAvecCoches(l, prises)); recharger()
+  }
 
   const arrivee = heureDe(stop.arrivee_site_le)
   const consignes = safety?.items ?? []
@@ -1773,10 +1806,10 @@ export function SurLeToitPage() {
       <Button variant="outline" className="min-h-12" onClick={charger}>
         <RotateCw className="size-4" aria-hidden="true" /> Réessayer
       </Button>
-      <Link to="/ma-journee" className="underline">Ma journée</Link>
+      <RetourMaJournee />
     </div>
   )
-  if (stop === null) return <p className="p-4 text-sm"><Spinner className="size-4" /> Chargement…</p>
+  if (stop === null) return <JourneeEnLecture />
   if (!stop) return <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée. <Link to="/ma-journee" className="underline">Ma journée</Link></p>
   return <><AppLockGate /><SurLeToit intervention={stop} onChanged={charger} retour="/ma-journee" /></>
 }

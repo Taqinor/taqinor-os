@@ -2,6 +2,7 @@
 // n'est calculé ici — le serveur sert des chaînes décimales (« 98500.00 »),
 // on les met en forme pour la lecture, sans jamais les convertir en nombre.
 import { toast } from '../../../ui'
+import { fuseauMaroc, heureMaroc } from '../../../lib/dateLocale'
 
 /** « 98500.00 » → « 98 500,00 DH » (chaîne en entrée, chaîne en sortie). */
 export function formaterDh(montant) {
@@ -19,17 +20,13 @@ export function dateCourte(valeur) {
   const d = new Date(valeur)
   if (Number.isNaN(d.getTime())) return String(valeur)
   return new Intl.DateTimeFormat('fr-FR', {
-    day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Casablanca',
+    day: '2-digit', month: '2-digit', year: 'numeric', timeZone: fuseauMaroc(d),
   }).format(d)
 }
 
 /** Horodatage ISO → « 10:32 » (heure du Maroc). */
 export function heureCourte(valeur) {
-  const d = new Date(valeur)
-  if (!valeur || Number.isNaN(d.getTime())) return ''
-  return new Intl.DateTimeFormat('fr-FR', {
-    hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca',
-  }).format(d)
+  return valeur ? heureMaroc(valeur) : ''
 }
 
 /** Date ISO (« 2037-01-23 ») → forme lisible dans la langue (affichage seul, rien n'est recalculé). */

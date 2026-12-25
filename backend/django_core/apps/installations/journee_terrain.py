@@ -207,6 +207,33 @@ def masquer_contact_refuse(data, intervention, contexte):
         data['contact_site_nom'] = None
 
 
+def demandes_du_compte(company, user, installation_ids):
+    """``{installation_id: {designation, quantite, autres}}`` : la demande de
+    matériel que CE compte a envoyée pour le chantier et qui attend encore une
+    décision. ``autres`` = ses autres articles en attente. Une requête, aucun
+    prix ; une demande approuvée, refusée ou archivée n'y est plus."""
+    from .models import DemandeAchat
+    lues = {}
+    for iid, libre, produit, quantite in (
+            DemandeAchat.objects.filter(
+                company=company, created_by=user, archivee=False,
+                chantier_id__in=[i for i in installation_ids if i],
+                statut=DemandeAchat.Statut.SOUMISE, lignes__quantite__gt=0)
+            .order_by('-date_creation', '-pk', 'lignes__pk')
+            .values_list('chantier_id', 'lignes__designation',
+                         'lignes__produit__nom', 'lignes__quantite')):
+        designation = (libre or '').strip() or produit
+        if not designation:
+            continue
+        if iid in lues:
+            lues[iid]['autres'] += 1
+            continue
+        entiere = quantite == int(quantite)
+        lues[iid] = {'designation': designation, 'autres': 0,
+                     'quantite': int(quantite) if entiere else float(quantite)}
+    return lues
+
+
 def calculer_arrets(company, interventions, user=None):
     """``{intervention_id: {photos_demandees, checklist, series, bilan_du_jour,
     contact_site}}`` ; ``user`` : le compte qui lit (coordonnées client)."""
@@ -227,6 +254,8 @@ def calculer_arrets(company, interventions, user=None):
     # Lue par le seul compte qui ouvre SA journée ; la synthèse appelle sans compte.
     ecritures = ecritures_des_interventions(interventions, user) if user is not None else {}
     fins = _fins(company, interventions, user) if user is not None else {}
+    demandes = (demandes_du_compte(company, user, {i.installation_id for i in interventions})
+                if user is not None else {})
     # ACHT1342 / critique C4 : « jour N sur M », la règle unique.
     jours_pose = jours_de_pose_par_chantier(
         company, {i.installation_id for i in interventions})
@@ -246,6 +275,7 @@ def calculer_arrets(company, interventions, user=None):
         out[iv.pk] = {
             'jour_chantier': jour_sur_total(iv, jours_pose),
             'contact_site': contact,
+            'demande_materiel': demandes.get(iv.installation_id),
             'photos_client': pour_le_client[iv.pk],
             # ACHT1529 — gestes du bureau : une valeur par compte, aucune requête.
             'peut_valider': droits['peut_valider'], 'peut_annuler': droits['peut_annuler'],

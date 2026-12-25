@@ -208,7 +208,9 @@ def _prochaine(installation, faits, montants, ecrire=False, tout_pret=False):
         libelle, geste = 'Régler le conflit au planning', 'ouvrir_planning'
         detail = TexteLu(phrase_finie(phrase))
     elif cle == 'demander_acompte':
+        # Pourquoi maintenant : la phrase de la carte, sans montant.
         libelle, geste = "Demander l'acompte", 'demander_acompte'
+        detail = TexteLu(phrase_finie(phrase))
     elif cle == 'commander_manques':
         libelle, geste = 'Commander le matériel manquant', 'commander_manques'
         detail = f"{faits['manques']} référence(s) en pénurie."
@@ -235,8 +237,8 @@ def _prochaine(installation, faits, montants, ecrire=False, tout_pret=False):
         libelle, geste = phrase, 'ouvrir_planning'
     elif cle == 'fixer_reception':
         libelle, geste = 'Fixer la réception avec le client', 'fixer_reception'
-        if installation.date_reception:
-            detail = phrase_finie(f'Réception notée le {_jour(installation.date_reception)}')
+        notee = installation.date_reception
+        detail = TexteLu(phrase_finie(f'Réception notée le {_jour(notee)}' if notee else phrase))
     elif cle == 'facturer_etape':
         # La tranche vraiment due, celle que la carte nomme, et elle seule :
         # sans ``ventes_voir`` la carte n'en nomme aucune, la fiche non plus

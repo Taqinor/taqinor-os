@@ -712,6 +712,14 @@ describe('MaJourneePage (ACHT1341)', () => {
       expect(await screen.findByRole('dialog', { name: 'Il me manque du matériel' })).toBeInTheDocument()
     })
 
+    it('demande déjà envoyée, écran rechargé : l’arrêt servi la redit, avec « Autre demande »', async () => {
+      const demande = exempleContrat('installations', 'ma_tournee_journee', 'exemple_demande_materiel')
+      await ecran({ demande_materiel: { ...demande, autres: 2 } })
+      const reponse = screen.getByText('Demande de matériel envoyée : 3 × Crochet de toit et 2 autres articles')
+      expect(within(reponse.closest('.ch-journee__manque-rang')).getByRole('button', { name: /autre demande/ })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Il me manque du matériel' })).toBeNull()
+    })
+
     it('journée finie, GPS refusé : rien à l’écran', async () => {
       refuserGps()
       await ecran({ retour_depot_le: '2026-12-22T17:42:00Z', journee_terminee_le: '2026-12-22T17:42:00Z' })

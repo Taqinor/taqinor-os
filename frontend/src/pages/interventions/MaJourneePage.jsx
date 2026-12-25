@@ -27,7 +27,7 @@ import installationsApi from '../../api/installationsApi'
 import { premiereErreurDeLaCoupure } from '../../lib/apiError'
 import { deLigne, mesure } from '../../features/installations/libelleArticle'
 import {
-  Skeleton, Spinner, EmptyState, Badge, StatusPill, StatusAccentCard, Button,
+  Skeleton, EmptyState, Badge, StatusPill, StatusAccentCard, Button,
   Sheet, SheetContent, SheetHeader, SheetTitle,
   Tabs, TabsList, TabsTrigger, TabsContent,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
@@ -54,7 +54,7 @@ import ConsentementGpsBloquant, {
   consentementBloquant,
 } from '../../features/installations/ConsentementGpsBloquant'
 import {
-  PreparationPanel, TrajetPanel, PhotosPanel, VoletSurPlace,
+  PreparationPanel, TrajetPanel, PhotosPanel, VoletSurPlace, JourneeEnLecture, RetourMaJournee,
 } from '../../features/installations/InterventionFieldExecution'
 import {
   SerialsPanel, ConsommationPanel, MemosPanel, ReservesPanel,
@@ -63,6 +63,7 @@ import {
 import { SignatureClientPanel } from '../../features/installations/SignatureClientPanel'
 import ChantierChecklist from '../installations/ChantierChecklist'
 import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
+import { direDemande } from '../../features/installations/terrain/direDemande'
 import BarreJournee from '../../features/installations/terrain/BarreJournee'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import { cleOnboarding } from '../../features/offlinesync/aideTerrain'
@@ -884,7 +885,7 @@ export default function MaJourneePage() {
     // NTMOB27 — réseau indisponible : on sert la dernière tournée mise en
     // cache (LECTURE SEULE) avec son bandeau d'ancienneté, au lieu d'un écran
     // vide « aucune intervention » qui ferait croire à une journée libre.
-    .catch((e) => Promise.all([readCache.get('tournee', today), readCache.get('demain', today)])
+    .catch((e) => Promise.all(['tournee', 'demain'].map((cle) => readCache.get(cle, today).catch(() => null))) // copie illisible = sans copie
       .then(([entree, garde]) => {
         setARelire(!(e?.response?.status < 500))
         if (!e?.response) premiereErreurDeLaCoupure() // dite par l'écran
@@ -1094,9 +1095,11 @@ export default function MaJourneePage() {
   const demainPlusieurs = (materielDemain?.chantiers?.length ?? demain?.installations?.length ?? 0) > 1
   // Rejeu P4 n°1 (6) — la réponse (envoyée, ou refus en clair) prend la PLACE du bouton, à la même
   // hauteur : l'écran tient toujours en 844 px.
-  const besoin = courant && (manqueInfo ? (
+  // La demande envoyée se relit sur l'arrêt servi : elle reste dite après un rechargement.
+  const manqueDit = manqueInfo ?? direDemande(courant?.demande_materiel)
+  const besoin = courant && (manqueDit ? (
     <div className="ch-journee__manque-rang">
-      <p role="status" className="ch-journee__info" title={manqueInfo}><span>{manqueInfo}</span></p>
+      <p role="status" className="ch-journee__info" title={manqueDit}><span>{manqueDit}</span></p>
       <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}
         aria-label="Il me manque du matériel : autre demande">Autre demande</button>
     </div>
@@ -1704,10 +1707,13 @@ export function FinDeJourneePage() {
     <>
       <AppLockGate />
       {rows === null ? (
-        <p className="flex items-center gap-2 p-4 text-sm"><Spinner className="size-4" /> Chargement…</p>
+        <JourneeEnLecture />
       ) : !stop && nonLue ? (
-        <p role="status" className="p-4 text-sm">Journée non chargée : pas de réseau, ou serveur injoignable.{' '}
-          <button type="button" className="min-h-12 underline" onClick={load}>Réessayer</button></p>
+        <div className="flex flex-col items-start p-4 text-sm">
+          <p role="status">Journée non chargée : pas de réseau, ou serveur injoignable.{' '}
+            <button type="button" className="min-h-12 underline" onClick={load}>Réessayer</button></p>
+          <RetourMaJournee />
+        </div>
       ) : !stop ? (
         <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée.{' '}
           <Link to="/ma-journee" className="underline">Ma journée</Link></p>

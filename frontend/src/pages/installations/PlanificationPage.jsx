@@ -48,7 +48,7 @@ import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
   jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
-  refusServeur,
+  refusServeur, auLarge, direArret,
 } from './PlanningSemaine.helpers'
 import { Alerte, BandeEquipe, BandeMeteo, Coche, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
 import RechercheAilleurs from './PlanningRecherche'
@@ -1231,7 +1231,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
       setRefus({ champ: 'Date de pose', texte: `cette pose est déjà ${duAu(jours)}, rien n’a été changé. Choisissez un autre jour ou une autre personne.` })
       return
     }
-    const fait = aMoitie ? { ...aMoitie, date, jours } : { jours, jalons_avant: aSuivre.length ? aSuivre.map(({ id, type, date: d }) => ({ id, type, date: d })) : undefined, jours_avant: ouvertes.map((x) => ({ id: x.id, date: x.date_prevue })), installation_id: cible.installation_id, reference: cible.reference, client: cible.client, intervention_id: cible.intervention_id, date, avant }
+    const fait = aMoitie ? { ...aMoitie, partie: undefined, date, jours } : { jours, jalons_avant: aSuivre.length ? aSuivre.map(({ id, type, date: d }) => ({ id, type, date: d })) : undefined, jours_avant: ouvertes.map((x) => ({ id: x.id, date: x.date_prevue })), installation_id: cible.installation_id, reference: cible.reference, client: cible.client, intervention_id: cible.intervention_id, date, avant }
     // Redonner sa pose à la même personne ne s'écrit pas : le serveur en ferait aussi le
     // responsable du chantier, à la place de celui qui l'est (relecture du tour 5).
     const aNommer = (x) => Number(tech) > 0 && Number(tech) !== (x?.technicien ?? null)
@@ -1266,9 +1266,9 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
       setApercu({ fait, reference: cible.reference, message, url: null, tel: Boolean(lien && !lien.includes('wa.me/?')), wa_url: lien ?? '' })
     } catch (err) {
       const dit = refusServeur(err, '', CHAMPS_REFUS)
-      if (datee) setAMoitie(fait)
-      setRefus(jalonEnCours ? { texte: `La pose est déplacée, mais pas ${nomJalon(jalonEnCours)} (${dateLongue(jalonEnCours.date)}) : ${dit.texte || 'réessayez.'}` } : datee ? { texte: `La date du ${dateLongue(date)} est enregistrée, mais pas l’équipe${nomEquipe ? ` (${nomEquipe})` : ''} : ${dit.texte || 'réessayez.'}` }
-        : dit.texte ? dit : { texte: 'la planification n’a pas abouti, réessayez.' })
+      const arret = datee ? direArret({ jour: date, jalon: jalonEnCours, equipe: nomEquipe, raison: dit.texte || 'réessayez.' }) : null
+      if (arret) setAMoitie({ ...fait, partie: arret })
+      setRefus(arret ? { texte: arret } : dit.texte ? dit : { texte: 'la planification n’a pas abouti, réessayez.' })
     } finally { setEnvoi(false) }
   }
   if (apercu) {
@@ -1531,7 +1531,7 @@ export function PlanningSemaine() {
     installationsApi.getPlanningSemaine(debut)
       .then(({ data: d }) => {
         if (!vivant) return
-        setData(sansMotifs(d)); setErreur(null); setEnMaj(false); setEnRoute(null); setLuA(heureMaroc(Date.now()))
+        setData(sansMotifs(d)); setErreur(null); setEnMaj(false); setEnRoute(null); setLuA(Date.now())
       })
       .catch(() => { if (vivant) { setEnRoute(null); setErreur('Le planning de la semaine n’a pas pu être lu.') } })
     return () => { vivant = false }
@@ -1684,13 +1684,13 @@ export function PlanningSemaine() {
   const outils = (
     <>
       <ChampRechercheModule valeur={recherche} onChange={setRecherche} libelle="Rechercher dans le planning" placeholder="Chantier, équipe, ville ou référence" />
-      <AJourModule heure={luA} />
+      <AJourModule lueA={luA} />
     </>
   )
   return (
     <div className="pl-planning" ref={cadre}>
       {plein ? <DansEnteteModule>{outils}</DansEnteteModule> : null}
-      <section className="pl-semaine" aria-label={mois ? 'Planning du mois' : 'Planning de la semaine'}>
+      <section className="pl-semaine" data-large={auLarge([...equipes, ...ajoutees])} aria-label={mois ? 'Planning du mois' : 'Planning de la semaine'}>
         {!plein && <div className="pl-outils">{outils}</div>}
         <div className="pl-barre">
           <button type="button" className="pl-nav" aria-label={mois ? 'Mois précédent' : 'Semaine précédente'} aria-disabled={(!mois && enRoute) ? true : undefined} onClick={() => tourner(-1)}><Fleche d="M15 18l-6-6 6-6" /></button>
@@ -1712,7 +1712,7 @@ export function PlanningSemaine() {
         )}
         {placee && !placee.retiree && (
           <div className="pl-placee" role="status">
-            <span>{`${placee.client} : pose ${placee.avant && placee.avant.date === placee.date ? 'gardée le' : placee.avant ? `déplacée du ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)} au` : 'placée le'} ${abrege(placee.date)} ${quantieme(placee.date)} ${moisFr(placee.date)}.`}{placee.avant && placee.avant.date !== placee.date && placee.avant.date < todayISO() ? ' L’ancien jour est passé.' : ''}{placee.jours?.length > 1 ? ` La pose finit le ${dateLongue(placee.jours[placee.jours.length - 1])}.` : ''}</span>
+            <span>{placee.partie ? `${placee.client} : ${minuscule(placee.partie)}` : `${placee.client} : pose ${placee.avant && placee.avant.date === placee.date ? 'gardée le' : placee.avant ? `déplacée du ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)} au` : 'placée le'} ${abrege(placee.date)} ${quantieme(placee.date)} ${moisFr(placee.date)}.`}{!placee.partie && placee.avant && placee.avant.date !== placee.date && placee.avant.date < todayISO() ? ' L’ancien jour est passé.' : ''}{!placee.partie && placee.jours?.length > 1 ? ` La pose finit le ${dateLongue(placee.jours[placee.jours.length - 1])}.` : ''}</span>
             {placee.avant && placee.avant.date >= todayISO()
               ? <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, replanifier: true, date: placee.avant.date, technicien_id: placee.avant.technicien_id, nom_personne: placee.avant.nom_personne, equipe_id: placee.avant.equipe_id, ancienne_date: placee.date })}>{placee.avant.date === placee.date ? 'Remettre comme avant' : `Remettre au ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)}`}</button>
               : <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, jours_avant: undefined, replanifier: true, ancienne_date: placee.date })}>Changer la date</button>}
@@ -1755,7 +1755,7 @@ export function PlanningSemaine() {
             )}
         </div>
       </section>
-      <div className="pl-cote" data-aise={equipes.length <= 4 && (data.a_placer ?? []).length <= 2 ? 'oui' : undefined}>
+      <div className="pl-cote" data-large={auLarge(equipes, data.a_placer, conflits)} data-aise={equipes.length <= 4 && (data.a_placer ?? []).length <= 2 ? 'oui' : undefined}>
         {conflit && (
           <section className="pl-conflit" aria-label="Conflit à régler">
             <span className="pl-conflit__sur"><Alerte />{conflits.length === 1 ? `Un conflit ${jourFr(conflit.date)} ${quantieme(conflit.date)}` : `${conflits.length} conflits, le premier ${jourFr(conflit.date)} ${quantieme(conflit.date)}`}</span>
@@ -1778,7 +1778,7 @@ export function PlanningSemaine() {
                 <Coche taille={18} />{`Régler le conflit de ${jourFr(conflit.date)}`}
               </button>
             )}
-            {conflits.slice(1, 3).map((k) => <p key={`${k.genre}${k.date}${k.ligne ?? ''}${(k.cartes ?? []).join('-')}`} className="pl-conflit__texte">{`Aussi : ${phraseConflit(k, cartesServies)} ${jourFr(k.date)} ${quantieme(k.date)}.${remedesDe([data]).find((x) => x.conflit === k)?.pris ? ' Son créneau sera cherché une fois le premier conflit réglé.' : ''}`}</p>)}
+            {conflits.slice(1, 3).map((k) => <p key={`${k.genre}${k.date}${k.ligne ?? ''}${(k.cartes ?? []).join('-')}`} className="pl-conflit__texte pl-conflit__texte--aussi">{`Aussi : ${phraseConflit(k, cartesServies)} ${jourFr(k.date)} ${quantieme(k.date)}.${remedesDe([data]).find((x) => x.conflit === k)?.pris ? ' Son créneau sera cherché une fois le premier conflit réglé.' : ''}`}</p>)}
             {conflits.length > 3 && <p className="pl-conflit__texte">{`Et ${conflits.length - 3} ${pluriel(conflits.length - 3, 'autre')}, encadrés en rouge dans la grille.`}</p>}
             {!isMobile && !peutPlanifier && <p className="pl-conflit__texte">{`Lecture seule avec votre compte : un responsable des chantiers règle ce conflit${(data.a_placer ?? []).length > 0 ? ' et fixe les dates' : ''}.`}</p>}
             {remede && isMobile && <p className="pl-conflit__texte">Lecture seule sur téléphone : la replanification se fait au bureau.</p>}
@@ -1875,7 +1875,7 @@ export function PlanningSemaine() {
               <div key={ch.equipe_id ?? (ch.technicien_id ? `t${ch.technicien_id}` : 'sans')} className="pl-charge__equipe" role="img"
                 aria-label={`${ch.nom} : ${[nombre, compte].filter((x) => x != null).join(' ')}${long ? `, ${long}` : ''}${enDoubleLe ? `, ${enDoubleLe} en double` : ''}${poseAbsent ? `, ${poseAbsent}` : ''}`}>
                 <div className="pl-charge__ligne"><span>{ch.nom}</span>{nombre != null && <strong>{nombre}</strong>}
-                  <em>{[compte, plage].filter(Boolean).join(' · ')}</em></div>
+                  <em>{[compte, plage].filter(Boolean).join(' · ').replace(/\. (\d)/g, '.\u00a0$1')}</em></div>
                 <div className="pl-charge__barre">
                   {jours.map((j) => <span key={j.date} data-etat={surAbsence.includes(j.date) ? 'absence' : doubles.has(j.date) ? 'double' : occupes.has(j.date) ? 'occupe' : absents.has(j.date) ? 'indisponible' : 'libre'} />)}
                 </div>

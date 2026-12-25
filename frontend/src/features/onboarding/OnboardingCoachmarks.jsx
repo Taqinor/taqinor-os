@@ -17,6 +17,7 @@ import { X, ArrowRight, ArrowLeft, Check } from 'lucide-react'
 // tout ce que le barrel touche (dont datatable -> recharts/pdfjs-dist)
 // finirait en `<link rel="modulepreload">` sur chaque page, `/login` inclus.
 import { Button } from '../../ui/Button'
+import { useAccueilOuvert } from '../../components/accueilOuvert'
 import { GLOBAL_SHORTCUTS } from '../../providers/shortcuts'
 import {
   shouldAutoOpenCoachmarks, markCoachmarksSeen, REPLAY_EVENT,
@@ -85,7 +86,10 @@ const STEPS = [
 const PAD = 8 // marge du halo autour de la cible
 
 export default function OnboardingCoachmarks() {
-  const [open, setOpen] = useState(() => shouldAutoOpenCoachmarks())
+  const [guideOuvert, setOpen] = useState(() => shouldAutoOpenCoachmarks())
+  // Une seule fenêtre à la fois : le guide attend que l'accueil soit fermé, sans être marqué vu.
+  const accueilOuvert = useAccueilOuvert()
+  const open = guideOuvert && !accueilOuvert
   const [step, setStep] = useState(0)
   const [rect, setRect] = useState(null)
   // VX247(a) — palier machine ('normal'/'responsable'/'admin'), même source

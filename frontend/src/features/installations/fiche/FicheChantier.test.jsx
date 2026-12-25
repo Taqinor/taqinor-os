@@ -8,7 +8,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
-import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 /* ACHT1200 — la fiche v2 se rend DANS le dialogue gardé, au-dessus de « Tout le
    détail » : les 7 onglets restent rendus (mutant « fiche à la place des
@@ -453,6 +453,18 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
   })
 
+  it('conflit d’équipe du jour : la fiche dit la phrase d’Aujourd’hui en tête et sous « Régler le conflit au planning »', async () => {
+    const { detail: phrase } = documentContrat('installations', 'chantiers_aujourdhui').exemple_ligne_conflit
+    ouvrir({ servi: { ...detail, retard: null, etat_fiche: { niveau: 'a_regler', libelle: phrase.replace(/\.$/, '') },
+      prochaine_action: { cle: 'regler_conflit', libelle: 'Régler le conflit au planning', detail: phrase, geste: 'ouvrir_planning' } } })
+    await screen.findByTestId('bloc-fil')
+    const etat = document.querySelector('.ch-bandeau .cte-etat')
+    expect(etat.textContent).toBe(`à régler : ${phrase.replace(/\.$/, '')}`)
+    expect(etat).toHaveClass('cte-etat--a_regler')
+    expect(screen.getByText('Régler le conflit au planning')).toBeInTheDocument()
+    expect(screen.getByText(phrase)).toBeInTheDocument()
+  })
+
   it('un geste SERVI a toujours son bouton, même quand la fiche ne se modifie pas', async () => {
     api.getLienWhatsappChantier = vi.fn(() => Promise.resolve({ data: { wa_url: 'https://wa.me/212600000000?text=' } }))
     ouvrir({ servi: { ...detail, peut_modifier: false, prochaine_action: { ...ACTION, geste: 'envoyer_rappel_whatsapp' } } })
@@ -755,13 +767,13 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       api.getLienWhatsappChantier = vi.fn()
       ouvrir({ servi: servi({ peut_appeler: true, motif: null }), auth: { role: 'normal', role_nom: nom, permissions: codes } })
       await vi.waitFor(() => expect(contact()?.appeler).toBe(`tel:${telephone}`))
-      expect(contact()).toMatchObject({ whatsapp: 'https://wa.me/212600000000', motif: null, refus: null })
+      expect(contact()).toMatchObject({ whatsapp: expect.any(Function), motif: null, refus: null })
       expect(api.getLienWhatsappChantier).not.toHaveBeenCalled()
     })
 
     it.each([
       ['Maison Opposée', OPPOSE, { appeler: null, whatsapp: null, refus: MOTIF }],
-      ['Maison Sans Nouvelle', { peut_appeler: true, motif: null }, { appeler: `tel:${telephone}`, whatsapp: 'https://wa.me/212600000000', refus: null }],
+      ['Maison Sans Nouvelle', { peut_appeler: true, motif: null }, { appeler: `tel:${telephone}`, whatsapp: expect.any(Function), refus: null }],
     ])('D-CHL5-5 — fiche de « %s », neuf jours sans nouvelle : seul le refus ferme le contact, jamais le silence', async (client_nom, site, attendu) => {
       ouvrir({ servi: { ...servi(site), client_nom, sans_nouvelle_jours: 9 }, auth: DIRECTEUR })
       await vi.waitFor(() => expect(contact()).toMatchObject(attendu))
@@ -771,6 +783,46 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       ouvrir({ servi: servi({ telephone: '1234', peut_appeler: true, motif: null }), auth: DIRECTEUR })
       await vi.waitFor(() => expect(contact()?.appeler).toBe('tel:1234'))
       expect(contact()).toMatchObject({ whatsapp: null, refus: null, motif: expect.stringContaining('WhatsApp') })
+    })
+
+    const appuyer = async (lien) => {
+      const onglet = { opener: window, location: { href: '' }, close: vi.fn() }
+      const open = vi.spyOn(window, 'open').mockReturnValue(onglet)
+      api.getLienWhatsappChantier = vi.fn(lien)
+      ouvrir({ servi: servi({ peut_appeler: true, motif: null }), auth: DIRECTEUR })
+      await userEvent.click(await screen.findByRole('button', { name: 'Écrire sur WhatsApp' }))
+      expect(api.getLienWhatsappChantier).toHaveBeenCalledWith(101, '')
+      open.mockRestore()
+      return onglet
+    }
+
+    it('« Écrire sur WhatsApp » ouvre le lien rendu par le serveur', async () => {
+      const onglet = await appuyer(() => Promise.resolve({ data: { wa_url: 'https://wa.me/212699999999' } }))
+      await vi.waitFor(() => expect(onglet.location.href).toBe('https://wa.me/212699999999'))
+      expect(contact()).toMatchObject({ motif: null, refus: null })
+    })
+
+    it('client opposé depuis l’ouverture de la fiche : le serveur refuse à l’appui, tous les gestes se ferment', async () => {
+      const onglet = await appuyer(() => Promise.reject({ response: { status: 409, data: { detail: MOTIF } } }))
+      await vi.waitFor(() => expect(contact()).toMatchObject({ appeler: null, whatsapp: null, motif: MOTIF, refus: MOTIF }))
+      expect(onglet.close).toHaveBeenCalledTimes(1)
+      expect(onglet.location.href).toBe('')
+      expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
+      expect(liensDeContact()).toHaveLength(0)
+    })
+
+    it('panne à l’appui : c’est dit, le geste reste possible', async () => {
+      const onglet = await appuyer(() => Promise.reject({ response: { status: 500, data: {} } }))
+      await vi.waitFor(() => expect(contact().motif).toBeTruthy())
+      expect(onglet.close).toHaveBeenCalledTimes(1)
+      expect(contact()).toMatchObject({ appeler: `tel:${telephone}`, whatsapp: expect.any(Function), refus: null })
+    })
+
+    it('`ecritures.lien_whatsapp` servi faux : l’appel reste, aucun geste WhatsApp', async () => {
+      ouvrir({ servi: { ...servi({ peut_appeler: true, motif: null }), ecritures: { lien_whatsapp: false } }, auth: { ...DIRECTEUR, role: 'normal', role_nom: 'Technicien' } })
+      await vi.waitFor(() => expect(contact()?.appeler).toBe(`tel:${telephone}`))
+      expect(contact()).toMatchObject({ ecrire: false, whatsapp: null, motif: null, refus: null })
+      expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
     })
 
     it.each([[undefined], [false], [null]])('garde absente ou muette (peut_appeler : %s) : gestes fermés, et c’est dit', async (peut_appeler) => {

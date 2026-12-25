@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
 import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
-import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import PiedContact, { Icone } from './PiedContact'
 
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844).
@@ -23,6 +22,9 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const NOMBRES = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix']
 const NB = '\u00a0'
+// pictogrammes des documents : le reçu de l'acompte est un ticket, les autres une feuille
+const FEUILLE = 'M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4'
+const TICKET = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
 
 function lireDate(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '')
@@ -43,6 +45,8 @@ function heure(hhmm) {
   if (!m) return null
   return `${Number(m[1])}${NB}h${m[2] === '00' ? '' : `${NB}${m[2]}`}`
 }
+// PC12-01 — « prévue le 28 septembre » à la fin d'un libellé servi : le jour ne quitte pas le mois.
+const dateInsecable = (texte) => (typeof texte === 'string' ? texte.replace(/(\d(?:er)?) (\p{L}+)$/u, `$1${NB}$2`) : texte)
 // Relecture 2, T2-4 — « entre 9 h et 10 h » ne se coupe jamais en fin de ligne.
 const plage = (debut, fin) => `entre${NB}${debut}${NB}et${NB}${fin}`
 // fid-tel-2 — un « prénom » qui est un rôle (« Responsable », « Admin »…) n'est
@@ -424,12 +428,8 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const appel = appelClient(s.salutation_client)
   const Titre = `h${niveauTitre}`
   const Sous = `h${Math.min(niveauTitre + 1, 6)}`
-  // ACHT1406 — onglet nommé sur la page publique seulement (niveau 1) ; l'aperçu
-  // interne (niveau 3, fiche) laisse l'onglet de l'ERP tel quel. Marque = nom servi.
   // Phrase « Nous vous écrivons à chaque étape… » de la maquette OMISE (D-CHL5-24,
   // Reda 23/12/2026) : aucun envoi automatique ni avis de date changée n'existe.
-  useDocumentTitle(niveauTitre === 1
-    ? `Suivi de votre installation${s.societe?.nom ? ` · ${s.societe.nom}` : ''}` : null)
 
   const enRoute = !!arrivee && arrivee.en_route !== false
   const surPlace = !enRoute && s.pose?.equipe_sur_place === true
@@ -521,7 +521,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                 aria-current={e.etat === 'en_cours' ? 'step' : undefined}>
                 <Puce etat={e.etat} />
                 <span className="ch-suivi__libelle">
-                  {e.libelle}
+                  {dateInsecable(e.libelle)}
                   {/* PC3-12 — « Matériel reçu le 15 déc. » */}
                   {date && <span className="ch-suivi__quand">{e.libelle === 'Matériel reçu' ? ' le ' : ' · '}{date}</span>}
                 </span>
@@ -562,12 +562,17 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
               <li key={doc.url}>
                 <a className="ch-suivi__document" href={doc.url} target="_blank" rel="noopener noreferrer">
                   <span className="ch-suivi__doc-picto">
-                    <Icone taille={16} trait={1.9} d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4" />
+                    <Icone taille={16} trait={1.9} d={String(doc.url).endsWith('/recu-acompte/') ? TICKET : FEUILLE} />
                   </span>
                   <span className="ch-suivi__doc-nom">
                     {doc.libelle}
-                    {/* PC3-13 — le point médian passe à la ligne AVEC sa date */}
-                    {dateCourte(doc.date) && <span className="ch-suivi__quand"> ·{NB}{dateCourte(doc.date)}</span>}
+                    {/* PC3-13 — le point médian suit sa date ; si elle passe à la ligne, il disparaît */}
+                    {dateCourte(doc.date) && (
+                      <>
+                        <span className="ch-suivi__blanc"> </span>
+                        <span className="ch-suivi__quand"><span className="ch-suivi__point">·{NB}</span>{dateCourte(doc.date)}</span>
+                      </>
+                    )}
                   </span>
                   {/* Un PDF servi par l'API se télécharge ; un compte rendu est une page qui s'ouvre. */}
                   {String(doc.url).includes('/api/') ? (

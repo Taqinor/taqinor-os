@@ -337,11 +337,20 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__etapes { flex: none; }
   .chantiers-v2 .ch-reception__gauche > .ch-carte { display: flex; flex-direction: column; min-height: 0; }
   .chantiers-v2 .ch-reception__verifs { flex: 0 1 auto; padding: 18px 22px; }
-  .chantiers-v2 .ch-reception__verifs .ch-reception__grille { min-height: 0; overflow-y: auto; }
+  .chantiers-v2 .ch-reception__verifs .ch-reception__grille {
+    min-height: 0; overflow-y: auto; /* l'ombre du bas dit qu'il reste des essais à lire */
+    background:
+      linear-gradient(var(--ch-surface), var(--ch-surface)) bottom / 100% 28px no-repeat local,
+      linear-gradient(transparent, color-mix(in srgb, var(--ch-texte-1) 16%, transparent)) bottom / 100% 14px no-repeat scroll;
+  }
   .chantiers-v2 .ch-reception__verifs[data-dense='oui'] .ch-reception__grille li { min-height: 44px; padding: 3px 0; }
   .chantiers-v2 .ch-reception__vide { flex-direction: row; align-items: center; }
   .chantiers-v2 .ch-reception__vide .ch-reception__note { flex: 1 1 auto; }
-  .chantiers-v2 .ch-reception__reserves { flex: 1 1 0; min-height: 336px; }
+  .chantiers-v2 .ch-reception__reserves { flex: 1 1 0; }
+  /* Une réserve notée se lit en entier avec ses gestes (108 px, comme la maquette) : la carte garde 352 px,
+     c'est la grille des essais qui défile. Le parent est dans le sélecteur pour passer devant « min-height: 0 ». */
+  .chantiers-v2 .ch-reception__gauche > .ch-reception__reserves:has(.ch-reception__reserve) { min-height: 352px; }
+  .chantiers-v2 .ch-reception__liste li { flex: none; }
   .chantiers-v2 .ch-reception__reserves > * { flex: none; }
   .chantiers-v2 .ch-reception__reserves > .ch-reception__ajout { margin-bottom: 12px; }
   .chantiers-v2 .ch-reception__reserves > .ch-reception__pied { margin-top: auto; }
@@ -383,11 +392,19 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__pieces li strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chantiers-v2 .ch-reception__droite { gap: 0; }
   /* RC10-2 — les blancs autour des liens rendus à la liste : une ligne de pièce de plus sous un bandeau. */
-  .chantiers-v2 .ch-reception__separateur { margin: 10px 0; }
+  .chantiers-v2 .ch-reception__separateur { margin: 0 0 6px; }
+  .chantiers-v2 .ch-reception__signature .ch-reception__apres { line-height: 19px; }
   .chantiers-v2 .ch-reception__docs > .ch-reception__liens { margin-top: 0; }
+  /* Fenêtre basse (tablette sous la barre du navigateur) : les trois cartes n'y tiennent pas, c'est la colonne qui défile. */
+  @media (max-height: 759px) {
+    .chantiers-v2 .ch-reception__gauche { overflow-y: auto; margin: -4px; padding: 4px; }
+    .chantiers-v2 .ch-reception__gauche > .ch-carte { flex: none; }
+  }
 }
 @media (max-width: 960px) {
   .chantiers-v2.ch-reception { grid-template-columns: minmax(0, 1fr); }
+  /* Les documents passent sous les réserves : la phrase ne dit plus « à droite ». */
+  .chantiers-v2 .ch-reception__a-droite { display: none; }
   .chantiers-v2 .ch-reception__etapes ol,
   .chantiers-v2 .ch-reception__grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -444,4 +461,8 @@ body[data-scroll-locked]:has(.chantiers-v2.ch-reception) { overflow: clip visibl
 /* RC8-4 — téléphone : le compte des réserves passe à la ligne au lieu de déborder jusqu'au bord de la carte. */
 @media (max-width: 480px) {
   .chantiers-v2 .ch-reception__reserves .ch-reception__tete { flex-wrap: wrap; row-gap: 4px; }
+  /* Même carte du dessus : le titre des essais tenait un mot par ligne et son bilan sortait de la carte à 360 px. */
+  .chantiers-v2 .ch-reception__verifs .ch-reception__tete { flex-wrap: wrap; row-gap: 4px; }
+  .chantiers-v2 .ch-reception__verifs .ch-reception__titre { flex-basis: 100%; }
+  .chantiers-v2 .ch-reception__grille { grid-template-columns: minmax(0, 1fr); }
 }

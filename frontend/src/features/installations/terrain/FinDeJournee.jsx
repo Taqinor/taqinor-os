@@ -4,8 +4,6 @@ import { Camera, Check, ChevronLeft, CloudUpload, FileText, Minus, TriangleAlert
 import installationsApi from '../../../api/installationsApi'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import MicDicteeButton from '../../../components/MicDicteeButton'
-import { waHref } from '../../../lib/contactLinks'
-import { apiErrorMessage } from '../../../lib/apiError'
 import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import {
   withOfflineFallback, FIELD_OPS, BINARY_OPS, filerChoixPhotos, oublierChoixPhotos, filerMot, laisserMot,
@@ -22,7 +20,7 @@ import { etatJournee, journeeTermineeIci, noterJourneeTerminee, motEnvoyeId } fr
 import { arretAvecSaisies, useSaisiesEnAttente } from './saisiesEnAttente'
 import { makeOpId } from '../../../lib/offlineOutbox'
 import { useConfirm } from '../../../providers/confirm-context'
-import { raisonEchec } from './raisonEchec'
+import { phraseDuRefus, raisonEchec } from './raisonEchec'
 
 /* ACHT1361 — téléphone « Fin de journée » (maquette TelPhotos.dc.html, 390 × 844),
    ouverte depuis « Ma journée ». Le compte rendu se remplit seul depuis
@@ -428,6 +426,21 @@ function GesteFin({ stop, enSuspens, fini, busy, onRetour, onStatut }) {
     </button>)
 }
 
+/* Le serveur dit si le client accepte d'être contacté : opposé, on dit le motif servi, sans geste d'envoi. */
+function CompteRenduClient({ stop, onEnvoyer }) {
+  const motif = stop.contact_site?.motif
+  if (motif) return <p className="ch-fin__aide">Pas d’envoi au client. {sansPoint(motif)}.</p>
+  return (
+    <button type="button" className="ch-fin__secondaire" onClick={onEnvoyer}>
+      <FileText className="size-5" aria-hidden="true" /> Envoyer le compte rendu au client
+    </button>
+  )
+}
+
+/* Le destinataire est choisi par le serveur ; sans numéro utilisable, il dit pourquoi et le lien reste à copier. */
+const versQui = (apercu) => (apercu?.wa_url ? 'Au client, par WhatsApp. Rien ne part sans vous.'
+  : `${sansPoint(apercu?.motif || 'Pas de lien WhatsApp pour ce client')}. Copiez le lien pour le lui transmettre.`)
+
 export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter }) {
   // Brouillon par arrêt et par jour : Retour ou rechargement ne le perd pas.
   const cleMot = `taqinor.fin-mot.${stop.id}`
@@ -495,7 +508,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     try {
       if (await envoyerPhoto(stop.id, fichier, 'chantier_nettoye', { apresEnvoi: rafraichir })) setNettoyeIci(true)
     }
-    catch (err) { setRefus(`Photo du chantier nettoyé non enregistrée : ${sansPoint(apiErrorMessage(err, 'réessayez'))}.`) }
+    catch (err) { setRefus(`Photo du chantier nettoyé non enregistrée : ${sansPoint(phraseDuRefus(err, 'réessayez'))}.`) }
     finally { setBusy(false) }
   }
   const ckJour = b.checklist_jour
@@ -537,7 +550,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const duree = b.duree_sur_site_min ?? (ecoule > 0 ? ecoule : null)
   // La dérivation du statut compare AVANT/APRÈS : l'essai repart d'un arrêt sans retour.
   const avantRetour = { ...stop, retour_depot_le: null }
-  // Le bas collé peut couvrir la fin de la carte : quand un refus ou le mot vient d'apparaître, la page se dégage.
+  // Le bas grandit avec un refus : quand il vient d'apparaître, le corps défile pour garder le mot en vue.
   const carteMot = useRef(null)
   const bas = useRef(null)
   const aDegager = !!(refus || refusMot || motGarde || (fini && motConnu))
@@ -546,7 +559,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     const degager = () => {
       if (!carteMot.current || !bas.current) return
       const couvert = carteMot.current.getBoundingClientRect().bottom - bas.current.getBoundingClientRect().top
-      if (couvert > 0) window.scrollBy?.({ top: couvert + 8 })
+      if (couvert > 0) carteMot.current.parentElement.scrollBy?.({ top: couvert + 8 })
     }
     // Le bandeau et le mot changent de hauteur après coup (file relue, réponse reçue).
     const suivi = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(degager)
@@ -623,7 +636,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
       lireIssue(await Promise.resolve(onTerminee?.(jourIntermediaire ? null : stop)).catch(() => null))
     } catch (err) {
       verrou.current = false
-      setRefus(`Retour au dépôt non enregistré : ${sansPoint(apiErrorMessage(err, 'réessayez'))}.`)
+      setRefus(`Retour au dépôt non enregistré : ${sansPoint(phraseDuRefus(err, 'réessayez'))}.`)
     } finally { setBusy(false) }
   }
 
@@ -643,10 +656,10 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
       }
       const message = `Bonjour, voici le compte rendu de notre intervention : ${url}`
       // ACRM50 : le lien WhatsApp vient du serveur, qui refuse (409) un client opposé.
-      setApercu({ message, url, wa_url: r?.data?.wa_url ?? '' })
+      setApercu({ message, url, wa_url: r?.data?.wa_url ?? '', motif: r?.data?.motif })
     } catch (err) {
       setRefus(err?.response?.status === 409
-        ? apiErrorMessage(err, 'Ce client a demandé à ne plus être contacté.')
+        ? phraseDuRefus(err, 'Ce client a demandé à ne plus être contacté.')
         : err?.response?.status === 403
         ? 'Vous n’avez pas le droit d’envoyer ce compte rendu au client : demandez à votre responsable.'
         : `Compte rendu : lien non disponible (${sansPoint(raisonEchec(err, 'réessayez'))}).`)
@@ -782,14 +795,12 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           </p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}
         {(fini || enSuspens) && !technicien && ecritureOuverte(stop, 'lien_rapport') && (
-          <button type="button" className="ch-fin__secondaire" onClick={envoyerCompteRendu}>
-            <FileText className="size-5" aria-hidden="true" /> Envoyer le compte rendu au client
-          </button>)}
+          <CompteRenduClient stop={stop} onEnvoyer={envoyerCompteRendu} />)}
       </footer>
       </div>
 
       <ApercuWhatsAppDialog apercu={apercu} titre="Envoyer le compte rendu"
-        description={waHref(stop.contact_site_telephone) ? 'Au contact sur site, par WhatsApp. Rien ne part sans vous.' : 'Choisissez le contact dans WhatsApp. Rien ne part sans vous.'}
+        description={versQui(apercu)}
         onFermer={() => setApercu(null)}
         onOuvrir={() => { window.open(apercu.wa_url, '_blank', 'noopener'); setApercu(null) }} />
     </div>

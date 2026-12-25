@@ -15,6 +15,9 @@ const RETOUR_GMT_MAROC = Date.UTC(2026, 8, 20, 1)
 /** P94-08 — le fuseau à demander à `Intl` pour lire `instant` à l'heure du Maroc, quelle que soit la base du navigateur. */
 export const fuseauMaroc = (instant) => (new Date(instant).getTime() >= RETOUR_GMT_MAROC ? 'UTC' : FUSEAU_MAROC)
 
+/** Le fuseau d'une société pour lire `instant` : celui du Maroc passe par `fuseauMaroc`, tout autre reste tel quel. */
+export const fuseauSociete = (instant, timeZone = FUSEAU_MAROC) => (timeZone === FUSEAU_MAROC ? fuseauMaroc(instant) : timeZone)
+
 /** P94-08 — « HH:MM » à l'heure du Maroc (celle des documents), jamais celle du poste ; '' pour un instant illisible. */
 export function heureMaroc(instant) {
   const d = new Date(instant)
@@ -52,8 +55,9 @@ export function dateDuJourMaroc() {
 export function dateHeureSociete(instant, timeZone = FUSEAU_MAROC) {
   const d = new Date(instant)
   if (Number.isNaN(d.getTime())) return ''
-  const jour = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone })
-  const heure = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone })
+  const zone = fuseauSociete(d, timeZone)
+  const jour = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: zone })
+  const heure = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: zone })
   return `${jour} à ${heure}`
 }
 

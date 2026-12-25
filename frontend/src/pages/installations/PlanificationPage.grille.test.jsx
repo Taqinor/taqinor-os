@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { screen, cleanup, fireEvent, within } from '@testing-library/react'
+import { screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react'
 import { api, preparer, appliquerFeuille, style, surLaCase, carteDe, renderPage, droits, lot3, avantLot3, cartesDe, poseLongue, servir, surDeuxLignes, lignePersonne, bandeDe, ouvrirRemede, deuxSemaines, poseSurAbsence, kasbah, sansConflit } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
 import PlanificationPage from './PlanificationPage'
@@ -358,14 +358,17 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(await screen.findByText(/^Équipe Hamza : relecture T4 formation le mercredi 23 décembre\./)).toBeInTheDocument()
   })
 
-  it('tour 4 (F1, F4, F5, F2) · renvoi à côté de la pastille, bouton et légende sur une ligne, titre dégagé', async () => {
+  it('tour 4 (F1, F4, F5, F2) · renvoi sous le nom, bouton et légende sur une ligne, titre dégagé', async () => {
     const d = lot3()
     deuxSemaines(d)
     renderPage('responsable', droits)
     const renvoi = await screen.findByRole('button', { name: 'Riad Fassi proposé ici le mar. 29 décembre' })
     appliquerFeuille()
-    expect(renvoi.parentElement).toBe(renvoi.closest('.pl-bande').querySelector('.pl-equipe__initiale').parentElement)
-    expect(style(renvoi).marginTop).toBe('-5px')
+    // Le nom reste contre la pastille : le renvoi se lit après lui, et ses 44 px n'agrandissent pas la ligne.
+    expect(document.querySelector('.pl-equipe__tete').children).toHaveLength(1)
+    expect(renvoi.closest('.pl-bande').querySelector('.pl-equipe__nom').compareDocumentPosition(renvoi) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(style(renvoi).marginTop).toBe('-14px')
+    expect(style(renvoi).minHeight).toBe('var(--ch-cible)')
     expect(style(screen.getByRole('button', { name: 'Changer la date : Riad Fassi' })).whiteSpace).toBe('nowrap')
     for (const x of document.querySelectorAll('.pl-legende > span')) expect(style(x).whiteSpace).toBe('nowrap')
     expect(document.querySelector('.pl-legende__alerte')).toHaveAttribute('data-court', 'Conflit')
@@ -399,7 +402,7 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(style(geste.querySelector('svg')).display).toBe('block')
     expect(style(geste).height).toBe('var(--ch-cible)')
     // Le dernier texte de la carte laisse la place du signe.
-    expect(style(carteDe('Riad Fassi').lastElementChild).paddingRight).toBe('20px')
+    expect([...document.styleSheets].flatMap((f) => [...f.cssRules]).some((r) => r.selectorText?.endsWith(':last-child::after') && r.style.width === '20px')).toBe(true)
   })
 
   it('tour 5 (F1, mois) · une semaine du mois est haute comme son jour le plus chargé : aucun texte coupé', async () => {
@@ -419,5 +422,69 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     // jsdom ne calcule pas `env()` : on vérifie que la règle d'ici vise bien la fenêtre commune.
     expect([...appliquerFeuille().cssRules].some((r) => r.selectorText?.startsWith('body:has(.pl-page)') && commune.matches(r.selectorText))).toBe(true)
     commune.remove()
+  })
+
+  // Les règles « au large » valent sous une double condition que jsdom n'évalue pas : elles sont levées d'ici.
+  const auLargeAussi = () => {
+    const feuille = appliquerFeuille()
+    for (const regle of [...feuille.cssRules]) {
+      if (!regle.media?.mediaText.includes('min-height: 880px')) continue
+      for (const r of regle.cssRules) feuille.insertRule(r.cssText, feuille.cssRules.length)
+    }
+  }
+
+  it('semaine peu chargée · chaque carte prend la hauteur de la maquette, sans couper un texte plus long', async () => {
+    const d = lot3()
+    d.equipes = d.equipes.slice(0, 3)
+    d.a_placer = d.a_placer.slice(0, 2).map((p) => ({ ...p, avertissement_dossier: null }))
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    auLargeAussi()
+    const hauteurs = { '.pl-conflit': '232px', '.pl-charge': '208px', '.pl-pile[data-conflit="oui"] .pl-carte': '62px', '.pl-pile:not([data-conflit]) .pl-carte': '86px', '.pl-indispo': '86px', '.pl-placer__item[data-prete="oui"]': '91px', '.pl-placer__item[data-prete="non"]': '109px' }
+    for (const [sel, haut] of Object.entries(hauteurs)) {
+      const carte = document.querySelector(sel)
+      expect(carte, sel).toBeTruthy()
+      expect(style(carte).minHeight, sel).toBe(haut)
+      // Un minimum, jamais une hauteur fixe : un texte plus long agrandit la carte.
+      expect(['', 'auto'], sel).toContain(style(carte).height)
+      expect(['', 'none'], sel).toContain(style(carte).maxHeight)
+    }
+  })
+
+  it('semaine chargée · à quatre équipes, les cartes restent serrées', async () => {
+    const d = lot3()
+    while (d.equipes.length < 4) d.equipes.push({ ...d.equipes[1], equipe_id: 90 + d.equipes.length, nom: `Équipe ${90 + d.equipes.length}` })
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    auLargeAussi()
+    expect(document.querySelector('.pl-semaine')).not.toHaveAttribute('data-large')
+    expect(style(document.querySelector('.pl-pile[data-conflit="oui"] .pl-carte')).minHeight).not.toBe('62px')
+  })
+
+  it('la suite d’une pose déjà commencée ne dit que son rang, le reste est dans l’infobulle', async () => {
+    const d = sansConflit()
+    const c = d.equipes.flatMap((e) => e.jours.flatMap((j) => j.cartes)).find((x) => x.client === 'Riad Fassi')
+    Object.assign(c, { jour_rang: 4, jour_total: 4 })
+    servir(d)
+    renderPage('responsable', droits)
+    const carte = await waitFor(() => { const x = carteDe('Riad Fassi'); expect(x).toBeTruthy(); return x })
+    expect(carte).toHaveTextContent(/jour 4 sur 4/i)
+    expect(carte).not.toHaveTextContent('Fès')
+    expect(carte).toHaveAttribute('title', expect.stringContaining('Fès'))
+  })
+
+  it('cinq équipes · les espaces de la première colonne se serrent, pastille et nom gardent leur taille', async () => {
+    const d = lot3()
+    while (d.equipes.length < 5) d.equipes.push({ ...d.equipes[1], equipe_id: 80 + d.equipes.length, nom: `Équipe ${80 + d.equipes.length}` })
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
+    const bande = bandeDe('Équipe 84')
+    expect(style(bande.querySelector('.pl-equipe')).paddingTop).toBe('4px')
+    expect(style(bande.querySelector('.pl-equipe__initiale')).width).toBe('34px')
+    expect(style(document.querySelector('.pl-indispo__retirer')).minHeight).toBe('var(--ch-cible)')
   })
 })

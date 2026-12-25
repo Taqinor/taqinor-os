@@ -206,6 +206,21 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     expect(api.updateIntervention).not.toHaveBeenCalled()
   })
 
+  it('un jour refusé : rien n’a bougé, la raison est dite et aucun bandeau n’annonce la pose déplacée', async () => {
+    deuxJours()
+    api.deplacerPose.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Karim est en congé ce jour-là.' } } })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    fireEvent.change(await screen.findByLabelText('Premier jour de la pose'), { target: { value: '2026-12-28' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Karim est en congé ce jour-là.')
+    expect(alerte).not.toHaveTextContent('est enregistrée')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.querySelector('.pl-placee')).toBeNull()
+  })
+
   it('F-10 · « Garder » nomme le technicien qui tient déjà la pose ; deux techniciens : aucun nom avancé', async () => {
     deuxJours()
     const { unmount } = renderPage('responsable', droits)

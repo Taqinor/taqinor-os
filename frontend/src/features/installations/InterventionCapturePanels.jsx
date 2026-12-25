@@ -29,10 +29,10 @@ import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbo
 import { suivreEnvoi } from './offline/envoisEnCours'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
-import { apiErrorMessage, estEcritureExpiree } from '../../lib/apiError'
+import { estEcritureExpiree } from '../../lib/apiError'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
-import { raisonEchec } from './terrain/raisonEchec'
+import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import { lireSecurite, lireSeries, lireSeriesAttendues } from './terrain/copieTerrain'
 import { useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 
@@ -143,10 +143,12 @@ export function useSuppressionAvecMotif(supprimer, apres) {
       setAttente(null); setMotif('')
       await apres()
     } catch (err) {
-      const message = apiErrorMessage(err, 'Suppression impossible.')
+      const message = phraseDuRefus(err, 'Suppression impossible.')
       if (!texte && err?.response?.status === 409 && /motif/i.test(message)) {
         setAttente({ cible, message })
-      } else { toastEchecSansFile(err, 'Suppression non effectuée', 'Suppression impossible.') }
+      } else if (err?.response?.status !== 401) {
+        toast.error(sansReponse(err) ? `Suppression non effectuée : ${raisonEchec(err)}.` : message)
+      }
     } finally { setBusy(false) }
   }
   const champ = attente && (
@@ -326,10 +328,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
       const surNumero = Array.isArray(data.numero_serie)
         ? data.numero_serie[0] : data.numero_serie
       if (surNumero && !data.detail) { setErreurNumero(String(surNumero)); return }
-      const autre = data.detail
-        ?? (Array.isArray(data.designation) ? data.designation[0] : data.designation)
-        ?? data.caracteristiques
-      toast.error(autre ? String(autre) : apiErrorMessage(err, 'Enregistrement impossible.'))
+      toast.error(phraseDuRefus(err, 'Enregistrement impossible.'))
     } finally { setBusy(false) }
   }
   const suppression = useSuppressionAvecMotif(
@@ -555,7 +554,10 @@ export function ConsommationPanel({ intervention, onChanged }) {
       if (r.queued) toast.success(QUEUED_MSG)
       else await load()
       return r
-    } catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.'); return null } finally { setBusy(false) }
+    } catch (err) {
+      if (err?.response?.status !== 401) toast.error(phraseDuRefus(err, 'Mise à jour impossible.'))
+      return null
+    } finally { setBusy(false) }
   }
   // Quitter le champ sans changer la valeur n'envoie rien (« 216 » = « 216.00 »).
   const saisirUtilisee = async (li, valeur) => {
@@ -1063,7 +1065,7 @@ export function FichePanel({ intervention, onChanged }) {
     } catch (err) {
       const message = sansReponse(err)
         ? `Valeur non enregistrée : ${raisonEchec(err)}.`
-        : apiErrorMessage(err, 'Enregistrement impossible.')
+        : phraseDuRefus(err, 'Enregistrement impossible.')
       setErreurs((e) => ({ ...e, [v.id]: message }))
     }
   }
