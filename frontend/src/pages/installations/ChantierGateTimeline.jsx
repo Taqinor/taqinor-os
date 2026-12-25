@@ -13,6 +13,7 @@ import { CheckCircle2, Circle, Lock, ClipboardCheck, PackageCheck } from 'lucide
 import installationsApi from '../../api/installationsApi'
 import { ecritureOuverte } from '../../features/installations/ecritures'
 import { estRefusFranchissable } from '../../lib/passeOutre'
+import { apiErrorMessage } from '../../lib/apiError'
 import {
   Button, Badge, HelpTip, Spinner, Progress, NextActionBanner,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -853,6 +854,7 @@ export default function ChantierGateTimeline({ installationId, installation, onA
   // CH4 — pack de remise client.
   const [pack, setPack] = useState(null)
   const [packBusy, setPackBusy] = useState(false)
+  const [packErreur, setPackErreur] = useState(null)
 
   // AGR613 — chantier agricole : recette POMPAGE (IEC 62253) à la place de la
   // fiche IEC 62446-1 du PV raccordé.
@@ -941,10 +943,11 @@ export default function ChantierGateTimeline({ installationId, installation, onA
 
   const genererPack = async () => {
     setPackBusy(true)
+    setPackErreur(null)
     try {
       const r = await installationsApi.genererPackRemise(installationId)
       setPack(r.data)
-    } catch { console.warn('ChantierGateTimeline (genererPack) : 403 si non Responsable/Admin') }
+    } catch (err) { setPackErreur(apiErrorMessage(err, "Le pack de remise n'a pas pu être généré.")) }
     finally { setPackBusy(false) }
   }
 
@@ -1041,11 +1044,12 @@ export default function ChantierGateTimeline({ installationId, installation, onA
               : 'À préparer'}
           </Badge>
         )}
-        {!pack?.persiste && (
+        {!pack?.persiste && ecritureOuverte(installation, 'pack_remise') && (
           <Button size="sm" variant="outline" className="ml-auto" loading={packBusy} onClick={genererPack}>
             Générer le pack de remise
           </Button>
         )}
+        {packErreur && <p className="form-error w-full" role="alert">{packErreur}</p>}
       </div>
       {/* ACHT1380 — mêmes gestes, rangés sur un écran tablette face au client. */}
       <a href={`/chantiers/reception?id=${installationId}`} data-testid="ch6-reception"
