@@ -22,7 +22,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.installations.models import (
-    ChantierChecklistItem, ComponentSerial, Installation, Intervention,
+    ChantierChecklistItem, ComponentSerial, Equipe, Installation, Intervention,
     InterventionPreparation, PreparationMaterielLigne, ShotListSlot,
 )
 from apps.records.models import Attachment
@@ -76,9 +76,9 @@ class JourneeTerrainTests(TestCase):
     def _iv(self, inst=None, jour=None, **kw):
         return Intervention.objects.create(
             company=self.company, installation=inst or self.inst,
-            statut=Intervention.Statut.PRETE, technicien=self.user,
-            date_prevue=jour or self.jour,
-            **{'type_intervention': Intervention.Type.POSE, **kw})
+            statut=Intervention.Statut.PRETE, date_prevue=jour or self.jour,
+            **{'type_intervention': Intervention.Type.POSE,
+               'technicien': self.user, **kw})
 
     def _photo(self, cible, nom='x.jpg', mime='image/jpeg'):
         Attachment.objects.create(
@@ -594,19 +594,24 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(self._lire()['demain']['a_charger'])  # pas de prépa
         prep = InterventionPreparation.objects.create(
             company=self.company, intervention=veille)
-        for nom, qte, charge in (('Panneau', 60, False), ('Rail', 4, False),
-                                 ('Vis', 9, True)):
+        from apps.stock.models import Produit
+        cable = Produit.objects.create(
+            company=self.company, nom='Câble 6 mm²', sku=f'JT-CAB-{next(_seq)}',
+            prix_vente='9', unite_stock='m')
+        for nom, qte, charge, produit in (
+                ('Panneau', 60, False, None), ('Câble 6 mm²', 30, False, cable),
+                ('Vis', 9, True, None)):
             PreparationMaterielLigne.objects.create(
                 company=self.company, preparation=prep, designation=nom,
-                quantite_requise=qte, charge=charge)
+                quantite_requise=qte, charge=charge, produit=produit)
         demain = self._lire()['demain']
         # ACHT1342 — aucune heure de départ prévue n'est stockée : null.
         self.assertIsNone(demain['heure_depart_depot'])
         self.assertEqual(demain['installation'], self.inst.pk)
         self.assertEqual(demain['date'], str(self.jour + timedelta(days=1)))
         self.assertEqual(demain['a_charger'], [
-            {'designation': 'Panneau', 'quantite': 60},
-            {'designation': 'Rail', 'quantite': 4}])
+            {'designation': 'Panneau', 'quantite': 60, 'unite': 'u'},
+            {'designation': 'Câble 6 mm²', 'quantite': 30, 'unite': 'm'}])
 
     def test_jour_chantier_rang_parmi_les_jours_de_pose(self):
         """ACHT1342 — n = rang du jour parmi les jours de pose distincts du
@@ -672,6 +677,15 @@ class JourneeTerrainTests(TestCase):
             self._iv(inst=self._chantier(f'JT-j{next(_seq)}'))
         self.assertEqual(mesurer(), avec_1)
 
+    def test_demain_sortie_confiee_a_l_equipe_seule(self):
+        """ACHT1926 — aucun technicien désigné : la sortie de mon équipe est
+        quand même ma journée de demain ; celle d'une autre équipe, non."""
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Atlas')
+        iv = self._iv(jour=self.jour + timedelta(days=1), technicien=None, equipe_ref=equipe)
+        self.assertIsNone(self._lire()['demain'])
+        equipe.membres.add(self.user)
+        self.assertEqual(self._lire()['demain']['installation'], iv.installation_id)
+
     def test_demain_d_un_autre_technicien_absent(self):
         autre = User.objects.create_user(
             username=f'jt-x-{next(_seq)}', password='x', company=self.company,
@@ -730,6 +744,19 @@ class ContratLot3FormeTests(SimpleTestCase):
             self.assertIsInstance(arret['bilan_du_jour']['chantier_nettoye'], bool)
         self.assertIsNone(vide['bilan_du_jour']['panneaux_poses'])
         self.assertIsInstance(plein['bilan_du_jour']['panneaux_poses'], int)
+
+    def test_a_charger_demain_dit_l_unite(self):
+        """ACHT1926 — « 30 m » de câble, « 60 u » sans article au catalogue."""
+        from apps.installations.journee_terrain import ligne_a_charger
+        from apps.stock.models import Produit
+        cable = PreparationMaterielLigne(
+            designation='Câble', quantite_requise=30, produit=Produit(unite_stock='m'))
+        libre = PreparationMaterielLigne(designation='Panneau', quantite_requise=60)
+        self.assertEqual([ligne_a_charger(x) for x in (cable, libre)], [
+            {'designation': 'Câble', 'quantite': 30, 'unite': 'm'},
+            {'designation': 'Panneau', 'quantite': 60, 'unite': 'u'}])
+        for ligne in CONTRAT['exemple']['demain']['a_charger']:
+            self.assertEqual(set(ligne), set(ligne_a_charger(libre)))
 
     def test_arret_ecritures_memes_cles_que_le_serveur(self):
         from apps.installations.ecritures_ouvertes import DE_L_INTERVENTION

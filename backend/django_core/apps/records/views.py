@@ -10,6 +10,7 @@ from datetime import timedelta
 
 from django.db import models
 from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -1266,7 +1267,8 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
         # Même refus pour un document dont le NOM porte un montant réservé.
         if (piece_est_un_son_reserve(att.pk, request.user)
                 or document_reserve_au_bureau(att, request.user)):
-            raise Http404
+            # Le refus même d'un numéro inconnu, mot pour mot.
+            get_object_or_404(Attachment.objects.none())
         data, err = fetch_attachment(att.file_key)
         if err:
             return Response({'detail': err}, status=status.HTTP_404_NOT_FOUND)

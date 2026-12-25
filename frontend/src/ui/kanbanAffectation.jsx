@@ -26,7 +26,7 @@ export function ColonneStatut({ col, vide, children }) {
       <header className="kb-col-header">
         <div className="kb-col-title-row">
           <span className="kb-col-title">{col.label}</span>
-          <span className="kb-col-count">{col.items.length}</span>
+          <span className="kb-col-count">{col.compte ?? col.items.length}</span>
         </div>
       </header>
       <div className="kb-col-body">

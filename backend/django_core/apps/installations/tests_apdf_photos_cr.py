@@ -66,7 +66,9 @@ class PhotosCompteRenduPdfTests(TestCase):
             uploaded_by=self.user)
 
     def _fake_fetch(self, key):
-        return _jpeg((200, 30, 30)), None
+        # Une couleur par photo : deux images identiques ne comptent qu'une fois
+        # dans le PDF quand elles tombent sur la même page.
+        return _jpeg((200, 30, 10 * int(key.rsplit('/', 1)[-1]))), None
 
     def test_images_embarquees(self):
         self._photo(1)

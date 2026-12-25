@@ -118,6 +118,7 @@
       "comparatif": {"familles_diff": ["panneau", "onduleur"]}
     },
     "resync_apres_envoi": null,
+    "modifie_apres_acceptation": null,
     "options_proposees": [
       {"libelle": "Extension garantie 10 ans", "prix_ttc": 3200.0}
     ],
@@ -331,6 +332,7 @@
     "variants": [],
     "gammes": null,
     "resync_apres_envoi": null,
+    "modifie_apres_acceptation": null,
     "options_proposees": null,
     "lignes_structure": null,
     "niveau_masque": ["nomenclature_kit", "dimensionnement_electrique"],
@@ -388,6 +390,7 @@
     "variants": [],
     "gammes": null,
     "resync_apres_envoi": null,
+    "modifie_apres_acceptation": null,
     "options_proposees": null,
     "lignes_structure": null,
     "niveau_masque": [],

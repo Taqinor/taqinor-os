@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5443, operations: 8321, components: 4180}
+counts: {paths: 5445, operations: 8323, components: 4182}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1788,6 +1788,7 @@ operations:
 - post /api/django/installations/chantiers/{id}/confirmation-date-pose/ -> django_installations_chantiers_confirmation_date_pose_create
 - get /api/django/installations/chantiers/{id}/cout/ -> django_installations_chantiers_cout_retrieve
 - post /api/django/installations/chantiers/{id}/creer-interventions-standard/ -> django_installations_chantiers_creer_interventions_standard_create
+- post /api/django/installations/chantiers/{id}/deplacer-pose/ -> django_installations_chantiers_deplacer_pose_create
 - get /api/django/installations/chantiers/{id}/etapes/ -> django_installations_chantiers_etapes_retrieve
 - get /api/django/installations/chantiers/{id}/etat-assistant/ -> django_installations_chantiers_etat_assistant_retrieve
 - get /api/django/installations/chantiers/{id}/fil/ -> django_installations_chantiers_fil_retrieve
@@ -5995,6 +5996,7 @@ operations:
 - post /api/v1/installations/chantiers/{id}/confirmation-date-pose/ -> v1_installations_chantiers_confirmation_date_pose_create
 - get /api/v1/installations/chantiers/{id}/cout/ -> v1_installations_chantiers_cout_retrieve
 - post /api/v1/installations/chantiers/{id}/creer-interventions-standard/ -> v1_installations_chantiers_creer_interventions_standard_create
+- post /api/v1/installations/chantiers/{id}/deplacer-pose/ -> v1_installations_chantiers_deplacer_pose_create
 - get /api/v1/installations/chantiers/{id}/etapes/ -> v1_installations_chantiers_etapes_retrieve
 - get /api/v1/installations/chantiers/{id}/etat-assistant/ -> v1_installations_chantiers_etat_assistant_retrieve
 - get /api/v1/installations/chantiers/{id}/fil/ -> v1_installations_chantiers_fil_retrieve
@@ -11062,6 +11064,7 @@ components:
 - DensiteEnum
 - Departement
 - DepartementRequest
+- DeplacerPoseRequeteRequest
 - DepotConsignation
 - DepotConsignationRequest
 - DepotPublic
@@ -11699,6 +11702,7 @@ components:
 - IssueEnum
 - JalonChantierPortail
 - JeuEnum
+- JourDeplaceRequest
 - JournalAcces
 - JournalAuditPage
 - JournalAuditSection

@@ -499,7 +499,7 @@ export default function ReceptionChantier() {
               </span>
             ) : file.online === false ? (
               <span className="ch-reception__enregistre" data-etat="hors-ligne" role="status">Hors ligne : rien ne part pour l'instant</span>
-            ) : (
+            ) : reservesInconnues ? null : (
               <span className="ch-reception__enregistre"><Svg taille={18} trait={2.4}><path d="M20 6L9 17l-5-5" /></Svg>Tout est enregistré<span className="ch-reception__sur-tablette"> sur la tablette</span></span>
             )}
             {aEnvoyer > 0 ? (

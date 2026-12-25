@@ -1,6 +1,6 @@
 # Lot 4, écrans : tâches ouvertes et écarts du verdict 1
 
-Branche `lane/l5ch4c-ecrans`, partie de `42a4922390`, lot `dev-l5-chantiers-lot4-final` replié deux fois. Aucune PR, aucune case cochée, aucune migration.
+Branche `lane/l5ch4c-ecrans`, partie de `42a4922390`, lot `dev-l5-chantiers-lot4-final` replié trois fois (la dernière à `d41cf21b61`). Aucune PR, aucune case cochée, aucune migration.
 
 Mesures faites en rendu local avec des données d'essai, jamais sur la pile réelle. Les tests serveur qui demandent une base sont écrits mais **non joués** : `tests_journee_terrain`, `tests_prochaine_action`.
 
@@ -43,15 +43,15 @@ Deux choix antérieurs du Planning changent à cause du verdict, à regarder au 
 | ACHT1401, 1402, 1404, 1405, 1406, 1408 | Les écarts nommés sont traités ci-dessus et ci-dessous ; le verdict FIDÈLE ou PROCHE revient à un relecteur neuf | |
 | ACHT1429 | RÉGLÉ : le guide attend la fermeture de l'accueil | `fa06cbc39c` |
 | ACHT1508 | Déjà construite sur la branche | |
-| ACHT1916 | RÉGLÉ pour C5-4, C10-2, C10-3. OUVERT C10-1 : sens de « Mes chantiers », attend Reda | `e9cb381fa0`, `96ab4913c8`, `08ac2efca6` |
+| ACHT1916 | RÉGLÉ pour C5-4, C10-2, C10-3. C10-1 livré par le lot (`97a2d2ab0f`) | `e9cb381fa0`, `96ab4913c8`, `08ac2efca6` |
 | ACHT1917 | RÉGLÉ | `f35f0a420e`, `573be353e0`, `5a40f97b10` |
 | ACHT1918 | RÉGLÉ, sauf : renvoi automatique (une saisie sortie de la file a pu être abandonnée, la dire faite serait faux) ; T5-TOIT-4 attend Reda | `37b19f1163`, `1e3c42abcc`, `c36b8faf4e`, `52a45a288e` |
 | ACHT1925 | RÉGLÉ | `ed9d3cdd72`, `e95f8d3df8`, `7d32fc4640`, `47465032ab`, `fac140e0a2` |
 | ACHT1926 | Écran déjà construit | |
-| ACHT1929 | RÉGLÉ : « Cette étape est bloquée ». Le mot « gate » reste dans `EtapesChantierSection.jsx:128` et `views/installation.py` (728, 1938, 1964) | `f724dcdf16` |
+| ACHT1929 | RÉGLÉ : « Cette étape est bloquée ». Relevé sur mon départ : le mot « gate » reste dans `EtapesChantierSection.jsx:128` et `views/installation.py` (728, 1938, 1964) | `f724dcdf16` |
 | ACHT1931 | RÉGLÉ. Raison du refus déjà construite ; titre dégagé. **Effet dans tout l'ERP** : 20 px de marge en haut des fenêtres et volets qui gardent la marge du kit | `dfeaece79a`, `38294da4bc` |
 | ACHT1932 | Déjà construite | `ce2439c499`, `a5e0c80908` |
-| ACHT1935 | RÉGLÉ à l'écran : les jours changés et les jours restés sont nommés. OUVERT : déplacement en une fois, route serveur à créer | `dd961fc99f` |
+| ACHT1935 | RÉGLÉ : le lot a livré le déplacement en une fois (`3a047cad83`). Un jour refusé laisse tout en place et la raison se lit. Mon texte « jours restés » n'a plus d'objet, retiré à la fusion ; reste ce qui sert encore : si l'équipe ou le raccordement n'a pas suivi, le bandeau le redit une fois la fenêtre fermée | `dd961fc99f` |
 | ACHT1964 | Déjà construite | `ac989b52f5`, `bf6c0e1146` |
 | ACHT1968 | RÉGLÉ | `ea2b403d00`, `97f4e738bf`, `d4533b705a` |
 | ACHT1970 | RÉGLÉ : l'écran lit `etapes_offertes` | `e62ba77d72` |
@@ -65,7 +65,7 @@ Deux choix antérieurs du Planning changent à cause du verdict, à regarder au 
 | ACHT1982 | RÉGLÉ à l'écran | `06d8e88ce9` |
 | ACHT1959 | Aucune ligne ouverte à ce numéro dans les deux plans | |
 | Refus dits deux fois sur le téléphone | RÉGLÉ : une seule phrase, sans nom de champ technique | `6f4b8e603c` |
-| ACHT1910, 1911, 1923, 1924, 1927, 1961, 1966, 1967, 1971, 1976, 1979, 1983, 1533, 1908 | Côté serveur, hors de cette demande | |
+| ACHT1910, 1911, 1923, 1924, 1927, 1961, 1966, 1967, 1971, 1976, 1979, 1983, 1533, 1908 | Côté serveur, hors de cette demande (plusieurs livrées par le lot depuis) | |
 | ACHT1999 | Acceptation en direct, à jouer par l'orchestrateur | |
 | ACHT1940 à 1955, 1962, 1963, 1965, 1975 | Attendent une décision de Reda, non touchées | |
 
@@ -89,7 +89,7 @@ Deux choix antérieurs du Planning changent à cause du verdict, à regarder au 
 
 ## Vu, laissé hors de cette demande
 
-- Rejeu 1, défaut 1 : une journée terminée reste « Sur site » dans Interventions. Défaut 3 : une prestation dite « matériel posé » au client. Défaut 4 : 404 du Technicien sur le chantier 70.
+- Rejeu 1, défauts 1, 3 et 4 : traités par le lot (`7d340377c0`, `4336d07b54`), non refaits ici.
 - Une réserve ouverte reste modifiable après la signature du PV et sur un chantier annulé (serveur).
 - Contrôle « 5 sur 6 » affiché en vert même avec un essai non conforme.
 - Journée finie : « prendre la photo » est encore proposé.

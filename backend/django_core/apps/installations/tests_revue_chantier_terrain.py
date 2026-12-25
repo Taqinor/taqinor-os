@@ -191,6 +191,7 @@ class SerialsAttendusTests(_Base):
                 series_du_chantier(self.company, self.inst)
             return len(ctx)
         self.inst.refresh_from_db()
+        requetes()  # la première lecture charge la société du chantier, gardée ensuite
         avant = requetes()
         for n in range(4):
             produit = make_produit(self.company, f'Batterie {n}', 5)

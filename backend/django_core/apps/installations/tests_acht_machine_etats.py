@@ -129,7 +129,8 @@ class SautDEtapesReglesTests(SimpleTestCase):
         cible = self.S.INSTALLE
         for ecrit_par_lui, motif in (('', ''), ('   ', ''),
                                      ('  Chantier posé en avance  ',
-                                      'Chantier posé en avance')):
+                                      'Chantier posé en avance'),
+                                     ('Posé hier.', 'Posé hier.')):
             with self.subTest(motif=ecrit_par_lui), mock.patch(
                     'apps.installations.services.changer_statut_chantier',
                     return_value={'nouveau': cible}) as ecrit, \
@@ -148,7 +149,8 @@ class SautDEtapesReglesTests(SimpleTestCase):
                     self.assertIn(attendu, geste)
                 texte = note.call_args.args[2]
                 if motif:
-                    self.assertTrue(texte.endswith(f' — motif : {motif}.'))
+                    # ACHT1982 : un motif fini par un point n'en a pas deux.
+                    self.assertTrue(texte.endswith(f" — motif : {motif.rstrip('.')}."), texte)
                 else:
                     self.assertNotIn('motif :', texte)
 

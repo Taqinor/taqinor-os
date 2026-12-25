@@ -430,6 +430,7 @@ const NON_LU: Readonly<Record<string, string>> = {
   'synthese_agricole': 'AGR308 — synthèse d’un devis de pompage, servie par `synthese_agricole(data)` (la même fonction que le PDF) : sa forme complète est `exemple_agricole.synthese_agricole` ; lue par la page agricole (AGW300+), jamais par le lecteur typé du devis.',
   'niveau_masque[]': 'Liste de ce que le niveau `standard` a retiré : servie au rendu serveur pour l’expliquer au client, hors périmètre du lecteur typé.',
   'resync_apres_envoi': 'Drapeau de resynchronisation après envoi : lu par le frontmatter pour son bandeau, pas par `lireProposal`.',
+  'modifie_apres_acceptation': 'APOD77 — date d’une modification du devis après son acceptation, `null` quand aucune n’est enregistrée : la page ne l’affiche pas encore (APOD76), et jamais le lecteur typé.',
   // ── QJR536 (contrat QJR501) ──────────────────────────────────────────────
   'remplace_par': 'Version qui remplace ce devis : lue par `resolveRemplacement` / `resolveOfferState` (état « retirée », plus de signature, lien vers la version en vigueur) dans le frontmatter — jamais par le lecteur typé du devis. Garde propre : `tests/propositionRemplacee.test.ts`.',
 

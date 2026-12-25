@@ -17,12 +17,13 @@ import io
 import itertools
 from datetime import date, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import fitz
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -420,6 +421,147 @@ class DocumentsSignesFigesTests(TestCase):
         self.chantier.refresh_from_db()
         builders.aligner_partage_portail_chantier(self.chantier)
         self.assertEqual({d.pk for d in partages(self.company, b)}, {pv.pk, bl.pk})
+
+    def _deposer_acte(self, acte, sans_montant=False):
+        """Le PDF français et arabe de l'acte, rangé et partagé à son client."""
+        acte.sans_montant = sans_montant
+        for langue, contenu in (('fr', acte.contenu), ('ar', acte.contenu_ar)):
+            octets = f'%PDF-1.4 {acte.pk} {langue} {sans_montant}'.encode()
+            self.assertEqual(S._deposer_langue(acte, langue, contenu, octets), [])
+        S.remettre_au_portail(acte)
+        return {S.document_ged(acte, langue).pk for langue in T.LANGUES}
+
+    def test_pv_definitif_et_actes_suivent_le_client(self):
+        """APOD21 (C-APOD-026) — le client du chantier passe de A à B : le PV
+        de réception définitive et le contrat en vigueur (fr et ar) passent au
+        portail de B avec le PV et le bon de livraison ; annulé : personne ;
+        réactivé : B. Un acte brouillon ou annulé n'est jamais partagé, et une
+        seule version (avec ou sans montant) l'est."""
+        from apps.documents.models import ActeContractuel
+        from apps.ged.models import AclGed, Document
+        from apps.ged.selectors import documents_partages_client_portail as partages
+        v = Vente(self)
+        self.chantier, self.company = v.chantier, v.company
+        Installation.objects.filter(pk=v.chantier.pk).update(
+            statut=Installation.Statut.INSTALLE,
+            date_reception_definitive=date(2026, 11, 6))
+        self._signer()
+        builders.figer_documents_signes(self.chantier)
+        builders.pv_reception_definitive_pour_client(self.chantier)
+        contrat = figer(v.acte(T.CONTRAT), T.SIGNE)
+        avec_montant = self._deposer_acte(contrat)
+        ActeContractuel.objects.filter(pk=contrat.pk).update(sans_montant=True)
+        contrat.refresh_from_db()
+        attendus = self._deposer_acte(contrat, sans_montant=True) | {
+            self._document(source).pk for source in (
+                builders.SOURCE_PV_RECEPTION, builders.SOURCE_BON_LIVRAISON,
+                builders.SOURCE_PV_RECEPTION_DEFINITIVE)}
+        self.assertEqual(len(attendus), 5)
+        annule = figer(v.acte(T.RECEPTION), T.EMIS)
+        self._deposer_acte(annule)
+        ActeContractuel.objects.filter(pk=annule.pk).update(statut=T.ANNULE)
+
+        def portail(client_id):
+            return {d.pk for d in partages(self.company, client_id)}
+
+        def aligner(**champs):
+            Installation.objects.filter(pk=self.chantier.pk).update(**champs)
+            self.chantier = Installation.objects.get(pk=self.chantier.pk)
+            builders.aligner_partage_portail_chantier(self.chantier)
+
+        a = v.client.pk
+        b = Client.objects.create(company=self.company, nom='Alaoui', prenom='Sara').pk
+        for document in Document.objects.filter(pk__in=avec_montant):
+            # Reste d'un retrait raté : l'autre version est encore partagée.
+            ged_services.partager_document_avec_client_portail(document, a)
+        suivis = attendus | avec_montant
+        self.assertTrue(suivis <= portail(a))
+        aligner(client_id=b)
+        self.assertEqual((portail(a) & suivis, portail(b)), (set(), attendus))
+        lignes = set(AclGed.objects.filter(company=self.company).values_list('pk', flat=True))
+        aligner()  # second appel : aucune ligne retirée ni refaite
+        self.assertEqual(set(AclGed.objects.filter(
+            company=self.company).values_list('pk', flat=True)), lignes)
+        aligner(annule=True)
+        self.assertEqual((portail(a) & suivis, portail(b)), (set(), set()))
+        aligner(annule=False)
+        self.assertEqual((portail(a) & suivis, portail(b)), (set(), attendus))
+        ActeContractuel.objects.filter(pk=contrat.pk).update(statut=T.BROUILLON)
+        aligner()
+        self.assertEqual(portail(b), {
+            self._document(source).pk for source in (
+                builders.SOURCE_PV_RECEPTION, builders.SOURCE_BON_LIVRAISON,
+                builders.SOURCE_PV_RECEPTION_DEFINITIVE)})
+
+
+class PartagePortailDuChantierTests(SimpleTestCase):
+    """APOD21 — sans base : la GED est remplacée par un dictionnaire
+    « document → clients qui le voient au portail »."""
+
+    A, B = 1, 2
+
+    def setUp(self):
+        self.portail = {}
+        self.actes = []
+        self.chantier = SimpleNamespace(
+            pk=7, reference='CH-1', company='co', client_id=self.B, annule=False,
+            actes_contractuels=SimpleNamespace(all=lambda: self.actes))
+
+        def retirer(document, *, sauf_client_id=None):
+            if document is not None:
+                self.portail[document] &= {sauf_client_id}
+
+        def par_source(company, *, source_type, source_id, vivants=True):
+            cles = [f'{source_type}|{source_id}|corbeille', f'{source_type}|{source_id}']
+            return [c for c in cles[vivants:] if c in self.portail]
+
+        for cible, faux in (
+                ('apps.ged.services.retirer_partage_client_portail', retirer),
+                ('apps.ged.services.partager_document_avec_client_portail',
+                 lambda document, client_id: self.portail[document].add(client_id)),
+                ('apps.ged.selectors.documents_par_source', par_source),
+                ('apps.documents.builders._document_ged',
+                 lambda c, source: source if source in self.portail else None)):
+            p = patch(cible, side_effect=faux)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def _acte(self, pk, statut, sans_montant=False):
+        acte = SimpleNamespace(pk=pk, type=T.CONTRAT, statut=statut, company='co',
+                               sans_montant=sans_montant, chantier=self.chantier)
+        self.actes.append(acte)
+        cles = {}
+        for langue in T.LANGUES:
+            for variante in (False, True):
+                cle = f'{S.source_ged(acte, langue, sans_montant=variante)}|{pk}'
+                cles[langue, variante] = cle
+                self.portail[cle] = {self.A}
+                self.portail[cle + '|corbeille'] = {self.A}
+        return cles
+
+    def _vus_par(self, client):
+        return {d for d, clients in self.portail.items() if client in clients}
+
+    def test_le_pv_definitif_et_les_actes_en_vigueur_suivent_le_client(self):
+        sources = {builders.SOURCE_PV_RECEPTION, builders.SOURCE_BON_LIVRAISON,
+                   builders.SOURCE_PV_RECEPTION_DEFINITIVE}
+        self.portail = {source: {self.A} for source in sources}
+        signe = self._acte(1, T.SIGNE)
+        emis = self._acte(2, T.EMIS, sans_montant=True)
+        self._acte(3, T.BROUILLON)
+        self._acte(4, T.ANNULE)
+        attendus = sources | {signe[lg, False] for lg in T.LANGUES} | {
+            emis[lg, True] for lg in T.LANGUES}
+        for _ in range(2):  # le second passage ne change rien
+            builders.aligner_partage_portail_chantier(self.chantier)
+            self.assertEqual(self._vus_par(self.A), set())
+            self.assertEqual(self._vus_par(self.B), attendus)
+        self.chantier.annule = True
+        builders.aligner_partage_portail_chantier(self.chantier)
+        self.assertEqual(self._vus_par(self.B), set())
+        self.chantier.annule = False
+        builders.aligner_partage_portail_chantier(self.chantier)
+        self.assertEqual(self._vus_par(self.B), attendus)
 
 
 class ActeRangeSeulementSiLaGedLePorteTests(TestCase):

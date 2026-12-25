@@ -915,6 +915,7 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
       api.getInterventionPublique.mockResolvedValue({ data: { statut: 'planifiee', suivi_client: SUIVI } })
       rendre()
       await screen.findByRole('heading', { level: 1 })
+      // Le titre se pose dans un effet, juste après l'affichage du suivi.
       await waitFor(() => expect(document.title).toBe(`Suivi de votre installation · ${SUIVI.societe.nom}`))
     } finally { cleanup(); document.title = avant }
   })

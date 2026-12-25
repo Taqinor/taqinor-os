@@ -424,7 +424,7 @@ class TestCalendar(TestCase):
         sien = self._chantier(reference='CH-TR', technicien_responsable=resp,
                               date_pose_prevue=jour, date_mise_en_service=jour)
         equipe = Equipe.objects.create(company=self.company, nom='Équipe cal', chef=p['t2'])
-        equipe.membres.add(resp)
+        equipe.membres.add(resp, viewer)
         lu = self._chantier(reference='CH-EQ', technicien_responsable=p['t2'],
                             created_by=p['admin'],
                             date_pose_prevue=jour, date_mise_en_service=jour)

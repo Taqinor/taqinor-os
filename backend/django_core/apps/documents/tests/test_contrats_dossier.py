@@ -185,8 +185,8 @@ class CycleDeVieTests(TestCase):
         v = Vente(self)
         ActeContractuel.objects.filter(pk=v.acte(T.CONTRAT).pk).update(
             statut=T.SIGNE, signataire_nom='Youssef EXEMPLE')
-        ActeContractuel.objects.filter(
-            pk=v.acte(T.RECEPTION).pk).update(statut=T.EMIS)
+        ActeContractuel.objects.filter(pk=v.acte(T.RECEPTION).pk).update(
+            statut=T.EMIS, contenu=K.contenu_de(v.acte(T.RECEPTION), 'fr'))
         v.desaccepter()
         statuts = dict(v.actes().values_list('type', 'statut'))
         self.assertEqual(statuts[T.CONTRAT], T.SIGNE)

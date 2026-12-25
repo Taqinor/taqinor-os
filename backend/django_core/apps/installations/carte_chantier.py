@@ -17,8 +17,6 @@ soldée, consommation terrain) est retranché comme l'écran Matériel
 """
 from datetime import date as date_iso
 
-from django.apps import apps as django_apps
-
 from .models import Installation, StockReservation
 
 
@@ -83,19 +81,9 @@ def _lectures_groupees(chantiers, produit_ids):
             active=True, consomme=False, company_id__in=societes,
             produit_id__in=produit_ids).values_list('produit_id', 'quantite'):
         assemblage[pid] = assemblage.get(pid, 0) + (qte or 0)
-    bcf = django_apps.get_model('achats', 'BonCommandeFournisseur')
-    ligne = django_apps.get_model('achats', 'LigneBonCommandeFournisseur')
-    en_commande = {}
-    for cid, pid, qte, recue in ligne.objects.filter(
-            bon_commande__company_id__in=societes,
-            bon_commande__statut=bcf.Statut.ENVOYE,
-            bon_commande__chantier_origine_id__in=ids_chantiers,
-            produit_id__in=produit_ids,
-    ).values_list('bon_commande__chantier_origine_id', 'produit_id',
-                  'quantite', 'quantite_recue'):
-        cle = (cid, pid)
-        en_commande[cle] = en_commande.get(cle, 0) + max((qte or 0) - (recue or 0), 0)
-    return stock, reservations, assemblage, en_commande
+    from apps.achats.selectors import quantites_en_route_des_chantiers
+    return (stock, reservations, assemblage,
+            quantites_en_route_des_chantiers(societes, ids_chantiers, produit_ids))
 
 
 def _deja_sorties_en_lot(chantiers, quantites):
@@ -213,6 +201,17 @@ def _sans_prestations(chantiers, quantites):
     return restantes
 
 
+def prestations_parmi(chantier, produit_ids):
+    """ACHT1982 — ceux de ``produit_ids`` que ``comptes_materiel`` ne compte pas
+    parce que ce sont des prestations (la règle de ``_sans_prestations``) ; une
+    requête, aucune sans produit."""
+    from apps.stock.selectors_prestation import sans_prestations
+
+    from .materiel_chantiers import _produits
+    connus = _produits(chantier.company_id, set(produit_ids))
+    return set(connus) - set(sans_prestations(connus, chantier.bom))
+
+
 def comptes_materiel(chantiers):
     """MAT-1 — LA source de l'état du matériel d'un chantier, en lot :
     ``{pk: {total, prets, en_route, manques, etat} ou None}``, en nombre
@@ -268,17 +267,11 @@ def resumes_materiel(chantiers):
 def _livraisons_prevues(chantiers):
     """``{pk: date}`` : plus proche date de livraison prévue des BCF ENVOYÉS
     dont le chantier est l'origine du besoin (une requête groupée)."""
-    from django.db.models import Min
+    from apps.achats.selectors import livraisons_prevues_des_chantiers
     if not chantiers:
         return {}
-    bcf = django_apps.get_model('achats', 'BonCommandeFournisseur')
-    return dict(bcf.objects.filter(
-        company_id__in={c.company_id for c in chantiers},
-        statut=bcf.Statut.ENVOYE,
-        chantier_origine_id__in=[c.pk for c in chantiers],
-        date_livraison_prevue__isnull=False,
-    ).values('chantier_origine_id').annotate(
-        d=Min('date_livraison_prevue')).values_list('chantier_origine_id', 'd'))
+    return livraisons_prevues_des_chantiers(
+        {c.company_id for c in chantiers}, [c.pk for c in chantiers])
 
 
 def _pluriel(n, singulier, pluriel):
@@ -539,6 +532,16 @@ def verdict_du_dossier(statut, refuse=False, non_concerne=False):
     return False, 'déposé, pas encore approuvé' if statut == Dossier.DEPOSE else 'à déposer'
 
 
+def raison_du_dossier(statut):
+    """ACHT1982 — le refus d'étape quand le dossier 82-21 n'est pas en règle
+    (``None`` s'il l'est) :
+    la tournure de la fiche et de l'écran Matériel (« Dossier réseau
+    (loi 82-21) à déposer. »), jamais une seconde."""
+    from .selectors_lot import DOSSIER_RESEAU
+    ok, detail = verdict_du_dossier(statut)
+    return None if ok else phrase_finie(f'{DOSSIER_RESEAU} {detail}')
+
+
 def dossiers_en_lot(chantiers):
     """``{pk: (en règle ?, détail)}`` du dossier 82-21, en UNE requête au plus :
     ``verdict_du_dossier`` sur la même source que
@@ -550,14 +553,9 @@ def dossiers_en_lot(chantiers):
     statuts = {}
     avec_devis = [c for c in chantiers if c.devis_id and c.company_id]
     if avec_devis:
-        # Du plus ancien au plus récent : le dernier écrit l'emporte.
-        for societe, devis_id, statut in (
-                django_apps.get_model('ventes', 'RegulatoryDossier').objects
-                .filter(company_id__in={c.company_id for c in avec_devis},
-                        devis_id__in={c.devis_id for c in avec_devis})
-                .order_by('created_at', 'id')
-                .values_list('company_id', 'devis_id', 'statut')):
-            statuts[(societe, devis_id)] = statut
+        from apps.ventes.selectors_reglementaire import statuts_des_dossiers_8221
+        statuts = statuts_des_dossiers_8221(
+            {c.company_id for c in avec_devis}, {c.devis_id for c in avec_devis})
     out = {}
     for c in chantiers:
         reglementaire = statuts.get((c.company_id, c.devis_id))
@@ -600,24 +598,19 @@ def _series_onduleur(chantiers, user=None):
     ``serie`` de la liste). Un numéro que le parc de CE chantier connaît suit le
     parc : l'onduleur remplacé ne revient pas par son relevé. « Onduleur » = le
     rôle du produit (``entete_chantier._genre``) ; relevé sans produit : omis."""
+    from apps.sav.selectors_chantier import equipements_a_numero_de_serie
     from .entete_chantier import _genre
     from .recherche_serie import lit_les_series, series_relevees
     societe = {c.pk: c.company_id for c in chantiers}
     if not societe:
         return {}
-    Equipement = django_apps.get_model('sav', 'Equipement')
     series, connus = {}, set()
     produit = ('produit__categorie', 'produit__fiche_technique')
-    for e in (Equipement.objects
-              .filter(installation_id__in=societe, company_id__in=set(societe.values()),
-                      produit__isnull=False)
-              .exclude(numero_serie__isnull=True).exclude(numero_serie='')
-              .select_related(*produit).order_by('id')):
+    for e, en_service in equipements_a_numero_de_serie(set(societe.values()), societe):
         if e.company_id != societe[e.installation_id]:
             continue
         connus.add((e.installation_id, e.numero_serie.strip().upper()))
-        if (e.statut != Equipement.Statut.REMPLACE and not e.mis_au_rebut
-                and _genre(e.produit) == 'onduleur'):
+        if en_service and _genre(e.produit) == 'onduleur':
             series.setdefault(e.installation_id, []).append(e.numero_serie)
     if not lit_les_series(user):
         return series

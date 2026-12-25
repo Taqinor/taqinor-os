@@ -1,11 +1,12 @@
 import { todayLocalIso } from '../../../lib/dateLocale'
-import { interventionStatusLabel } from '../statuses'
+import { interventionEtatLabel, interventionStatusLabel } from '../statuses'
 import { dateLongue } from './dates'
 
 /* Nommer une intervention sans ambiguïté : son type, sa date, son état. Un
    chantier porte souvent plusieurs poses ; « Pose » seul a fait annuler la
    mauvaise. Tout vient des valeurs servies. */
 export const etatIntervention = (iv) => (iv?.annulee ? 'Annulée'
+  : iv?.rentree_au_depot ? interventionEtatLabel(iv)
   : iv?.statut_display ?? (iv?.statut ? interventionStatusLabel(iv.statut) : 'à renseigner'))
 
 export function nommerIntervention(iv) {

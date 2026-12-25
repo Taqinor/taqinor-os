@@ -6635,10 +6635,9 @@ def router_document_module(source, *, company, file, filename='',
 
     Sans réglage ACTIF pour cette `source`+société : no-op strict, renvoie
     `None` (comportement actuel inchangé — c'est la voie normale tant qu'un
-    admin n'a rien configuré). IDEMPOTENT par `reference` : si un document de
-    la société (quel que soit son dossier — ASOC50) porte cette référence (dans
-    `custom_data['routage_reference']`), le document existant est renvoyé sans
-    créer de doublon.
+    admin n'a rien configuré). IDEMPOTENT par `reference` : le document de la
+    société déjà routé pour cette pièce (quel que soit son dossier — ASOC50) est
+    renvoyé sans doublon, jamais celui d'un autre client (`routage_source`).
 
     ADOC61 / D-ADOC-2 — un rendu au contenu DIFFÉRENT de la version en vigueur
     devient une NOUVELLE VERSION du même document (`versionner_si_modifie`) ;
@@ -6660,6 +6659,7 @@ def router_document_module(source, *, company, file, filename='',
 
     from apps.records.storage import store_attachment
 
+    from . import routage_source
     try:
         file.seek(0)
     except Exception:  # pragma: no cover - flux non repositionnable.
@@ -6674,24 +6674,21 @@ def router_document_module(source, *, company, file, filename='',
             raise ValueError(err_)
         return meta_
 
-    if reference:
-        if (existant := Document.objects.filter(  # ASOC50 — clé (société, référence), jamais le dossier
-            company=company, supprime_le__isnull=True,
-            custom_data__routage_reference=reference,
-        ).order_by('id').first()) is not None:
-            if folder is not None:  # dossier cible changé : déplacé (no-op s'il est le même)
-                move_document(existant, folder)
-            versionner_si_modifie(
-                existant, contenu, filename=filename, uploaded_by=uploaded_by,
-                stocker=_stocker)
-            return existant
+    # Clé (société, référence, client), jamais le dossier (ASOC50, APOD23).
+    if (existant := routage_source.document_deja_route(company, reference, contexte)) is not None:
+        if folder is not None:  # dossier cible changé : déplacé (no-op s'il est le même)
+            move_document(existant, folder)
+        versionner_si_modifie(
+            existant, contenu, filename=filename, uploaded_by=uploaded_by,
+            stocker=_stocker)
+        return existant
 
     meta = _stocker()
 
     document = Document.objects.create(
         company=company, folder=folder,
         nom=filename or meta.get('filename', ''),
-        custom_data={'routage_reference': reference, 'routage_source': source} if reference else {},  # ACHT1433
+        custom_data=routage_source.etiquettes(source, reference, contexte),
         created_by=uploaded_by,
     )
     add_version(

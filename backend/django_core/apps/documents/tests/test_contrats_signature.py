@@ -14,10 +14,13 @@ from datetime import datetime, time, timedelta
 from unittest import mock
 
 from django.core import signing
+from django.core.cache.backends.locmem import LocMemCache
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient, APIRequestFactory
+from rest_framework.throttling import SimpleRateThrottle
 
+from apps.documents import public_views as V
 from apps.documents.contrats import liens as L
 from apps.documents.contrats import selectors
 from apps.documents.contrats import services as S
@@ -26,6 +29,7 @@ from apps.documents.tests.test_contrats_api import ACTE, api, figer
 from apps.documents.tests.test_contrats_dossier import (
     SIG, Vente, charger_echantillon,
 )
+from apps.ventes.public.noyau import PublicLinkRateThrottle
 
 DEPOT_RATE = ("Le PDF n'a pas pu être rangé dans les documents du chantier : "
               "l'acte reste émis.")
@@ -1020,3 +1024,302 @@ class PortailApresCorbeilleTests(TestCase):
         self.assertEqual(self._vus(), [])
         self.v.accepter()
         self.assertEqual(sorted(self._vus()), sorted(vus))
+
+
+class NomDuSignataireTests(SimpleTestCase):
+    """ACTR41 — un autre nom que celui du client : l'historique avertit, la
+    signature n'est jamais bloquée."""
+
+    def _notes(self, tape, client, type_client='particulier'):
+        acte = mock.Mock(
+            type=T.CONTRAT, reference='CTR-1', version=1, signataire_nom=tape,
+            contenu={'client': {'type': type_client, 'nom_complet': client}})
+        with mock.patch.object(V, 'transaction', mock.MagicMock()), \
+                mock.patch('apps.installations.activity.log_note') as note:
+            V._tracer_au_chantier(acte)
+        return [a.args[2] for a in note.call_args_list]
+
+    def test_nom_different_averti_une_seule_fois(self):
+        for tape, client in (('Mickey Mouse', 'Ahmed Alaoui'),
+                             ('Michel Dupont', 'Hassan El Fassi'),
+                             ('محمد بناني', 'أحمد العلوي')):
+            with self.subTest(tape=tape):
+                notes = self._notes(tape, client)
+                self.assertEqual(len(notes), 2)
+                self.assertIn('signé à distance', notes[0])
+                self.assertEqual(
+                    notes[1], f"Signé sous le nom {tape} : le client de "
+                              f"l'acte est {client}, vérifiez")
+
+    def test_meme_nom_autrement_ecrit_sans_avertissement(self):
+        for tape, client in (('ahmed ALAOUI', 'Ahmed Alaoui'),
+                             ('A. Alaoui', 'Ahmed Alaoui'),
+                             ('ALAOUI Meryem', 'Méryem Alaoui'),
+                             ('Benali-Idrissi', 'Sara Idrissi'),
+                             # Hamza, voyelles, allongement, ta marbouta.
+                             ('احمد', 'أَحْمَد العلوي'),
+                             ('فاطمه', 'فـاطمة بناني')):
+            with self.subTest(tape=tape):
+                self.assertEqual(len(self._notes(tape, client)), 1)
+
+    def test_societe_ou_client_sans_nom_jamais_averti(self):
+        self.assertEqual(
+            len(self._notes('Mickey Mouse', 'SOLAIRE SARL', 'entreprise')), 1)
+        self.assertEqual(len(self._notes('Mickey Mouse', '')), 1)
+
+
+class NomDuSignataireParLeLienTests(TestCase):
+    """ACTR41 — par la route publique."""
+
+    def test_nom_different_du_client_averti_sans_bloquer(self):
+        v = Vente(self)
+        for type_acte, nom, averti in ((T.CONTRAT, 'Mickey Mouse', 1),
+                                       (T.RECEPTION, 'y. exemple', 1)):
+            acte = figer(v.acte(type_acte), T.EMIS)
+            base = L.CHEMIN_PUBLIC.format(jeton=L.jeton_public(acte))
+            lu = APIClient().get(base + 'etat/').data['empreinte']
+            with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                            return_value=b'%PDF-1.4 acte temoin'), \
+                    mock.patch.object(S, '_deposer_langue', return_value=[]):
+                r = APIClient().post(base + 'signer/', {
+                    'signataire_nom': nom, 'signature_client': SIG,
+                    'consentement': True, 'empreinte': lu}, format='json')
+            self.assertEqual((r.status_code, r.data['statut']),
+                             (200, T.SIGNE), r.data)
+            # Le second acte, signé du nom du client, n'ajoute rien.
+            self.assertEqual(v.chantier.activites.filter(
+                body__contains='Signé sous le nom').count(), averti)
+        self.assertEqual(
+            v.chantier.activites.get(body__contains='Signé sous').body,
+            "Signé sous le nom Mickey Mouse : le client de l'acte est "
+            'Youssef EXEMPLE, vérifiez')
+
+
+class LieuDeSignatureTests(SimpleTestCase):
+    """ACTR42 — le lieu tapé à la signature est rangé avec elle : le contenu
+    lu par le client reste celui de l'empreinte."""
+
+    def _signe(self, lieu, geste=None):
+        contenus = [{'langue': langue, 'lieu': 'Bouskoura', 'articles': [],
+                     'signatures': {'client': None, 'societe': None}}
+                    for langue in T.LANGUES]
+        acte = mock.Mock(type=T.CONTRAT, statut=T.EMIS, signe_le=None,
+                         preuve={}, contenu=contenus[0], contenu_ar=contenus[1])
+        geste = geste or S._poser_signature
+        geste(acte, nom='Y. EXEMPLE', image=SIG, mode='sur_place',
+              signe_le=timezone.now(), user=None, ip='', agent='', lieu=lieu)
+        return acte
+
+    def _verifier(self, acte, lieu):
+        for contenu, cle in ((acte.contenu, 'empreinte_sha256'),
+                             (acte.contenu_ar, 'empreinte_sha256_ar')):
+            client = contenu['signatures']['client']
+            self.assertEqual(client.get('lieu'), lieu)
+            self.assertEqual('lieu' in client, lieu is not None)
+            # Ce que le client a lu, retrouvé en ôtant sa seule signature.
+            lu = {**contenu, 'signatures': {**contenu['signatures'],
+                                            'client': None}}
+            self.assertEqual(lu['lieu'], 'Bouskoura')
+            self.assertEqual(S.empreinte(lu), acte.preuve[cle])
+
+    def test_lieu_de_signature_hors_contenu_lu(self):
+        self._verifier(self._signe('Casablanca'), 'Casablanca')
+        self._verifier(self._signe(''), None)
+
+    def test_le_pdf_imprime_le_lieu_de_la_signature(self):
+        from apps.documents.contrats.rendu import html_de
+        contenu = charger_echantillon(
+            'acte_contractuel.json')['exemple']['contenu']
+        contenu['lieu'] = 'Bouskoura'
+        contenu['signatures']['client'] = {
+            'image': SIG, 'nom': 'Y. EXEMPLE', 'signe_le': '2026-12-04',
+            'preuve': ' · signé sur place'}
+        # Signé avant ce changement : le lieu du contenu, comme toujours.
+        self.assertIn('Fait à Bouskoura, le', html_de(contenu))
+        contenu['signatures']['client']['lieu'] = 'Casablanca'
+        html = html_de(contenu)
+        self.assertIn('Fait à Casablanca, le', html)
+        self.assertNotIn('Fait à Bouskoura', html)
+
+
+class LieuDeSignatureParLaRouteTests(TestCase):
+    def test_lieu_tape_sur_place_hors_du_contenu_lu(self):
+        v = Vente(self)
+        acte = figer(v.acte(T.CONTRAT), T.EMIS)
+        lu = acte.contenu['lieu']
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=b'%PDF-1.4 acte temoin'), \
+                mock.patch.object(S, '_deposer_langue', return_value=[]):
+            r = api(v.user).post(ACTE.format(acte.pk) + 'signer/', {
+                'signature_client': SIG, 'signataire_nom': 'Youssef EXEMPLE',
+                'lieu': 'Casablanca', 'version': 1}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        acte.refresh_from_db()
+        for contenu, cle in ((acte.contenu, 'empreinte_sha256'),
+                             (acte.contenu_ar, 'empreinte_sha256_ar')):
+            self.assertEqual(contenu['lieu'], lu)
+            self.assertEqual(
+                contenu['signatures']['client'].pop('lieu'), 'Casablanca')
+            contenu['signatures']['client'] = None
+            self.assertEqual(S.empreinte(contenu), acte.preuve[cle])
+
+
+class DebitParJetonTests(SimpleTestCase):
+    """ACTR43 — le débit d'un lien se compte aussi par jeton seul."""
+
+    def setUp(self):
+        cache = LocMemCache('debit-acte-public', {})
+        cache.clear()
+        self.addCleanup(cache.clear)
+        for patch in (mock.patch.object(SimpleRateThrottle, 'cache', cache),
+                      # Lien mort : la vue répond 404 sans lire la base.
+                      mock.patch.object(V, '_acte_du_jeton',
+                                        return_value=(None, None))):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def _etat(self, jeton, adresse):
+        return V.ActePublicEtatView.as_view()(APIRequestFactory().get(
+            '/', REMOTE_ADDR=adresse), token=jeton).status_code
+
+    def test_debit_par_jeton_quelle_que_soit_l_adresse(self):
+        with mock.patch.object(V.JetonActePublicThrottle, 'rate', '2/minute'):
+            self.assertEqual(self._etat('jeton-a', '198.51.100.1'), 404)
+            self.assertEqual(self._etat('jeton-a', '198.51.100.1'), 404)
+            self.assertEqual(self._etat('jeton-a', '203.0.113.7'), 429)
+            # Le lien d'un autre client n'en souffre pas.
+            self.assertEqual(self._etat('jeton-b', '203.0.113.7'), 404)
+
+    def test_le_seau_par_adresse_et_jeton_reste(self):
+        self.assertIn(PublicLinkRateThrottle,
+                      V.ActePublicSignerView.throttle_classes)
+        self.assertEqual(V.JetonActePublicThrottle().get_rate(), '60/minute')
+        cle = V.JetonActePublicThrottle().get_cache_key(
+            None, mock.Mock(kwargs={'token': 'jeton-secret'}))
+        self.assertNotIn('jeton-secret', cle)
+
+
+NON_RANGE = ("Le PDF {} n'est pas rangé dans les documents du chantier : "
+             "téléchargez l'acte pour le ranger de nouveau.")
+
+
+class PdfNonRangeTests(SimpleTestCase):
+    """ACTR62 — un PDF absent de la GED reste dit au rechargement."""
+
+    def _acte(self, **champs):
+        return mock.Mock(**{
+            'pk': 7, 'type': T.CONTRAT, 'statut': T.EMIS, 'version': 2,
+            'signe_le': None, 'sans_montant': False,
+            'contenu': {'langue': 'fr'}, 'contenu_ar': {'langue': 'ar'},
+            **champs})
+
+    def _document(self, acte, contenu, **marque):
+        return mock.Mock(custom_data={
+            'empreinte_sha256': S.empreinte(contenu), 'niveau_rendu': 1,
+            'acte_version': acte.version, 'acte_statut': acte.statut,
+            **marque})
+
+    def test_une_phrase_par_langue_non_rangee(self):
+        acte = self._acte()
+        fr = self._document(acte, acte.contenu)
+        ar = self._document(acte, acte.contenu_ar)
+        for documents, attendues in (
+                # Rendu d'un niveau dépassé (1) : rangé quand même.
+                ({(7, 'fr'): fr, (7, 'ar'): ar}, []),
+                ({(7, 'ar'): ar}, ['français']),
+                ({(7, 'fr'): fr}, ['arabe']),
+                ({}, ['français', 'arabe']),
+                # La GED n'a pas répondu : rien d'affirmé.
+                (None, [])):
+            with self.subTest(attendues=attendues):
+                self.assertEqual(selectors.pdfs_non_ranges(acte, documents),
+                                 [NON_RANGE.format(x) for x in attendues])
+
+    def test_ancienne_marque_ou_acte_sans_arabe(self):
+        acte = self._acte(contenu_ar=None)
+        for marque in ({'acte_version': 1}, {'acte_statut': T.SIGNE},
+                       {'empreinte_sha256': 'b' * 64}):
+            with self.subTest(marque=marque):
+                document = self._document(acte, acte.contenu, **marque)
+                self.assertEqual(
+                    selectors.pdfs_non_ranges(acte, {(7, 'fr'): document}),
+                    [NON_RANGE.format('français')])
+        self.assertEqual(selectors.pdfs_non_ranges(
+            self._acte(statut=T.BROUILLON), {}), [])
+
+    def test_une_seule_lecture_de_la_ged_pour_tout_le_dossier(self):
+        actes = [self._acte(pk=pk, statut=statut) for pk, statut in (
+            (1, T.SIGNE), (2, T.EMIS), (3, T.BROUILLON))]
+        source = S.source_ged(actes[0], 'ar')
+        ancien, recent, autre = (
+            mock.Mock(custom_data={'source_type': type_, 'source_id': pk})
+            for type_, pk in ((source, 1), (source, 1), ('autre', 2)))
+        with mock.patch('apps.ged.selectors.documents_for_company') as lire:
+            lignes = lire.return_value.filter.return_value.only.return_value
+            lignes.order_by.return_value = [ancien, recent, autre]
+            self.assertEqual(S.documents_ged_des_actes(actes),
+                             {(1, 'ar'): ancien})
+            lire.assert_called_once_with(actes[0].company)
+            self.assertEqual(S.documents_ged_des_actes(actes[2:]), {})
+            lire.assert_called_once()
+            lire.side_effect = RuntimeError('GED en panne')
+            with self.assertLogs(S.logger, 'WARNING'):
+                self.assertIsNone(S.documents_ged_des_actes(actes))
+
+
+class PdfNonRangeParLaRouteTests(TestCase):
+    def test_depot_ged_rate_reste_dit_au_rechargement(self):
+        from apps.documents.tests.test_contrats_api import DOSSIER
+        v = Vente(self)
+        client, vrai = api(v.user), S._deposer_langue
+        acte = v.acte(T.CONTRAT)
+
+        def lu():
+            """Les phrases du dossier ; le détail dit les mêmes."""
+            r = client.get(DOSSIER.format(v.chantier.pk))
+            resume = next(a for a in r.data['actes'] if a['id'] == acte.pk)
+            detail = client.get(ACTE.format(acte.pk)).data
+            for servi in (resume, detail):
+                self.assertEqual(servi['avertissements'],
+                                 resume['avertissements'])
+            return resume['avertissements']
+
+        for langue, dite in (('fr', 'français'), ('ar', 'arabe')):
+            def rater(acte_, langue_, *reste, _ratee=langue, **options):
+                return ([DEPOT_RATE] if langue_ == _ratee
+                        else vrai(acte_, langue_, *reste, **options))
+            with self.subTest(langue=langue), mock.patch(
+                    'apps.documents.contrats.rendu.pdf_de',
+                    side_effect=lambda contenu: b'%PDF-1.4 '
+                    + S.empreinte(contenu).encode()):
+                with mock.patch.object(S, '_deposer_langue',
+                                       side_effect=rater):
+                    r = client.post(ACTE.format(acte.pk) + 'emettre/')
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(lu(), [NON_RANGE.format(dite)])
+                r = client.get(ACTE.format(acte.pk) + 'pdf/',
+                               {'langue': langue})
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual(lu(), [])
+                r = client.post(ACTE.format(acte.pk) + 'rouvrir/')
+                self.assertEqual(r.status_code, 200, r.data)
+
+
+class DateDEmissionTests(TestCase):
+    def test_emettre_fige_la_date_d_emission(self):
+        """ACTR65 : le jour de l'émission, pas la date tapée du document."""
+        from datetime import date, datetime
+        from unittest import mock
+        from zoneinfo import ZoneInfo
+        v = Vente(self)
+        acte = v.acte(T.CONTRAT)
+        acte.date_document = date(2030, 1, 1)
+        acte.save(update_fields=['date_document'])
+        for jour in (24, 25):
+            instant = datetime(2026, 11, jour, 12, tzinfo=ZoneInfo('Africa/Casablanca'))
+            with mock.patch('django.utils.timezone.now', return_value=instant):
+                acte, _ = S.emettre(acte, v.user)
+            acte.refresh_from_db()
+            for contenu in (acte.contenu, acte.contenu_ar):
+                self.assertEqual(contenu['emis_le'], f'2026-11-{jour}')
+            acte = S.rouvrir(acte, v.user)

@@ -801,6 +801,11 @@ _VUES_DU_CHANTIER = (
 OCTROIS_LECTURE = {
     # Commercial → les chantiers de ses ventes.
     ('installations', 'InstallationViewSet'): frozenset({'ventes_voir'}),
+    # P410-01 — la photo et le son d'une réserve, à qui lit la réception de ce
+    # chantier (Admin Ventes, décision du 19/12/2026). Le Commercial, lecteur de
+    # l'état seul, reste refusé avant (``LectureDeLEtatSeulement``).
+    **{('installations', vue): frozenset({'ventes_voir'})
+       for vue in ('PhotoReserveChantierView', 'SonReserveChantierView')},
     # Technicien → devis / dossier / recette de SON chantier
     # (InstallationDetail.jsx les lit).
     **{('ventes', vue): frozenset({'installation_voir'})

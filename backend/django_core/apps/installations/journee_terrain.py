@@ -306,6 +306,13 @@ def calculer_arrets(company, interventions, user=None):
     return out
 
 
+def ligne_a_charger(ligne):
+    """ACHT1926 — un article à charger, avec son unité (même règle que le
+    Matériel, ``materiel_chantiers._a_charger``) : « 30 m », jamais « 30 »."""
+    return {'designation': ligne.designation, 'quantite': ligne.quantite_requise,
+            'unite': (ligne.produit.unite_stock if ligne.produit else '') or 'u'}
+
+
 def demain(company, technicien, jour):
     """Première intervention du lendemain du technicien : chantier et lignes de
     la préparation pas encore chargées ; ``installations`` = tous ses chantiers
@@ -322,7 +329,7 @@ def demain(company, technicien, jour):
         interventions_actives(company, lendemain, lendemain).prefetch_related(None),
         technicien)
                   .select_related('installation', 'installation__client')
-                  .prefetch_related('preparation__materiel')
+                  .prefetch_related('preparation__materiel__produit')
                   .order_by('id'))
     if not toutes:
         return None
@@ -346,6 +353,5 @@ def demain(company, technicien, jour):
         # l'écran n'affiche alors pas « Départ du dépôt à ».
         'heure_depart_depot': None,
         'a_charger': None if prep is None else [
-            {'designation': m.designation, 'quantite': m.quantite_requise}
-            for m in prep.materiel.all() if not m.charge],
+            ligne_a_charger(m) for m in prep.materiel.all() if not m.charge],
     }

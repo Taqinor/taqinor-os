@@ -6,7 +6,8 @@ que les interventions.
 
 Route : ``POST chantiers/{id}/planifier-pose/`` (contrat
 ``contract_samples/chantier_planifier_pose.json``) ; le glisser de l'agenda
-passe par :func:`deplacer_pose_par_l_agenda`. Règles :
+passe par :func:`deplacer_pose_par_l_agenda`, les jours d'une pose de plusieurs
+jours par :func:`deplacer_jours`. Règles :
 
 * le STATUT du chantier ne change JAMAIS ici (son seul écrivain reste
   ``services.changer_statut_chantier`` ; la date est posée d'abord, le
@@ -31,6 +32,9 @@ from .date_de_pose import _choisir, date_fixee
 
 MOTIF_ASSISTANT = "Planifiée par l'assistant"
 MOTIF_AGENDA = 'Agenda — glisser-déposer'
+MOTIF_PLANNING = 'Planning'
+#: « L'équipe n'est pas donnée » (``None`` donné = sans équipe).
+EQUIPE_NON_DITE = object()
 
 
 class PoseRefusee(Exception):
@@ -135,6 +139,19 @@ def _pose_commencee():
     return PoseRefusee(409, 'intervention_pose', 'pose_commencee',
                        "La pose de ce chantier a déjà commencé : elle se "
                        "replanifie depuis l'intervention, à l'écran.")
+
+
+def jours_a_ecrire(poses, jours):
+    """ACHT1935 — ``[(pose, date)]``, le premier jour en tête, pour les couples
+    ``(id, date)`` demandés ; un jour introuvable ou commencé refuse le TOUT."""
+    par_id = {p.pk: p for p in poses}
+    if any(pk not in par_id for pk, _ in jours):
+        raise PoseRefusee(409, 'jours', 'jour_introuvable',
+                          "Un des jours n'est plus une journée de pose de ce chantier : "
+                          "rien n'a été déplacé. Rechargez le planning.")
+    if not all(_est_ouverte(par_id[pk]) for pk, _ in jours):
+        raise _pose_commencee()
+    return sorted(((par_id[pk], jour) for pk, jour in jours), key=lambda x: x[1])
 
 
 def _pose_ouverte(poses):
@@ -272,7 +289,7 @@ def _ecrire_chantier(inst, user, date_pose, date_fin, tech):
 
 
 def _ecrire_pose(inst, user, pose, date_pose, tech, *, motif=MOTIF_ASSISTANT,
-                 trace_chantier=False):
+                 trace_chantier=False, equipe_dite=EQUIPE_NON_DITE):
     """Déplace la pose ouverte (service unique ``replanifier`` : compteur de
     reports, confirmation du rendez-vous remise à zéro, trace) ou crée la pose
     (même effets que la création à l'écran). Le technicien affecté est
@@ -289,6 +306,8 @@ def _ecrire_pose(inst, user, pose, date_pose, tech, *, motif=MOTIF_ASSISTANT,
         ancien, ancienne_equipe = pose.technicien_id, pose.equipe_ref_id
         if tech is not None and tech.pk != ancien:
             pose.equipe_ref = equipe
+        if equipe_dite is not EQUIPE_NON_DITE:
+            pose.equipe_ref = equipe_dite
         replanifier(pose, date_pose, motif, user,
                     technicien_id=tech.pk if tech is not None else None,
                     trace_chantier=trace_chantier)
@@ -367,4 +386,40 @@ def deplacer_pose_par_l_agenda(inst, user, date_pose, aujourdhui=None):
         if pose is not None:
             _ecrire_pose(inst, user, pose, date_pose, None, motif=MOTIF_AGENDA,
                          trace_chantier=divergent)
+    return inst
+
+
+def deplacer_jours(inst, user, jours, *, technicien_id=None, equipe_id=EQUIPE_NON_DITE,
+                   aujourdhui=None):
+    """ACHT1935 — déplace ENSEMBLE les jours d'une pose (``jours`` : couples
+    ``(id d'intervention, date)``) et la date du chantier : une seule
+    transaction, donc un refus (:class:`PoseRefusee`, ou le 409 ``date_prevue``
+    des gardes de ``replanifier``) ne laisse aucun jour déplacé."""
+    from . import garde_absence
+    from .models import Equipe, Installation
+    with transaction.atomic():
+        inst = Installation.objects.select_for_update().get(pk=inst.pk)
+        a_ecrire = jours_a_ecrire(_poses_actives(inst), jours)
+        (premiere, debut), fin = a_ecrire[0], a_ecrire[-1][1]
+        fin = fin if len(a_ecrire) > 1 else None
+        _verifier_chantier(inst, debut, fin, aujourdhui or aujourd_hui_local(), user)
+        tech, equipe = _technicien(inst.company_id, technicien_id), equipe_id
+        if equipe_id not in (None, EQUIPE_NON_DITE):
+            equipe = Equipe.objects.filter(pk=equipe_id, company_id=inst.company_id).first()
+            if equipe is None:
+                raise PoseRefusee(409, 'equipe', 'equipe_inconnue', 'equipe : équipe inconnue.')
+        for pose, _ in a_ecrire:
+            _garde_acompte(inst, pose)
+        # Redonner la pose à la même personne n'en fait pas le responsable du chantier.
+        change = tech is not None and tech.pk != premiere.technicien_id
+        _ecrire_chantier(inst, user, debut, fin, tech if change else None)
+        for pose, jour in a_ecrire:
+            avant = copy.copy(pose)
+            _ecrire_pose(inst, user, pose, jour, tech, motif=MOTIF_PLANNING, equipe_dite=equipe)
+            if (jour, pose.technicien_id) == (avant.date_prevue, avant.technicien_id) and (
+                    pose.equipe_ref_id != avant.equipe_ref_id):
+                # Seule l'équipe change : ``replanifier`` n'a rien eu à juger.
+                garde_absence.tracer(pose, garde_absence.garder_pose(
+                    inst.company, pose.type_intervention, pose.equipe_ref, jour))
+            intervention_activity.log_changes(avant, pose, user)
     return inst

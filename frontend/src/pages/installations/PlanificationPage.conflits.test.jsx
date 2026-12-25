@@ -342,7 +342,11 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     await ouvrirRemede()
     await screen.findByLabelText(/^Déplacer aussi son raccordement/)
     await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('La pose est déplacée, mais pas son raccordement (mardi 22 décembre) : Vous n’avez pas ce droit.')
+    const phrase = 'a pose est déplacée, mais pas son raccordement (mardi 22 décembre) : Vous n’avez pas ce droit.'
+    expect(await screen.findByRole('alert')).toHaveTextContent(`L${phrase}`)
+    // Fenêtre fermée, le bandeau redit ce qui n'a pas suivi : jamais « pose déplacée » tout court.
+    await userEvent.click(screen.getAllByRole('button', { name: 'Fermer' }).find((b) => b.classList.contains('pl-bouton')))
+    await waitFor(() => expect(document.querySelector('.pl-placee')).toHaveTextContent(`l${phrase}`))
   })
 
   it('tour 6 (M3) · un créneau où l’équipe est déjà prise n’est pas proposé : le panneau dit pourquoi', async () => {
