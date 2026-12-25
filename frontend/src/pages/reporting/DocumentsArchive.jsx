@@ -39,7 +39,7 @@ export default function DocumentsArchive({ kind, id }) {
           : await reportingApi.getArchiveClient(id)
         if (alive) setData(r.data)
       } catch {
-        if (alive) setError('Archive indisponible.')
+        if (alive) setError('La liste des documents n’a pas pu être lue. Réessayez dans un instant, ou demandez au bureau.')
       }
       if (alive) setLoading(false)
     }
@@ -132,13 +132,16 @@ export default function DocumentsArchive({ kind, id }) {
                 key: 'action',
                 header: '',
                 align: 'right',
-                cell: (d) => ((d.has_pdf ?? !!d.download_url) ? (
+                cell: (d) => (!(d.has_pdf ?? !!d.download_url) ? (
+                  // L863 — bon de commande sans PDF : affordance claire.
+                  <span className="text-xs text-muted-foreground">Pas de PDF</span>
+                ) : d.peut_ouvrir === false ? (
+                  // Le serveur refuserait ce document à ce compte : pas de bouton qui échoue.
+                  <span className="text-xs text-muted-foreground">Pas accessible avec votre compte</span>
+                ) : (
                   <Button variant="outline" size="sm" onClick={() => setApercu(d)}>
                     <Eye /> Aperçu
                   </Button>
-                ) : (
-                  // L863 — bon de commande sans PDF : affordance claire.
-                  <span className="text-xs text-muted-foreground">Pas de PDF</span>
                 )),
               },
             ]}
