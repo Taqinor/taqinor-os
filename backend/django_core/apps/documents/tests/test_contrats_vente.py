@@ -10,6 +10,7 @@ Run :
         -Modules "apps.documents.tests.test_contrats_vente"
 """
 from contextlib import nullcontext
+from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
@@ -21,16 +22,18 @@ from django.utils import timezone
 from apps.documents import receivers as R
 from apps.documents.contrats import contenu as K
 from apps.documents.contrats import ecarts_vente as E
+from apps.documents.contrats import etapes_paiement as EP
 from apps.documents.contrats import liens as L
+from apps.documents.contrats import piece_vente as PV
 from apps.documents.contrats import selectors as Sel
 from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
 from apps.documents.tests.test_contrats_api import DOSSIER, api, figer
 from apps.documents.tests.test_contrats_dossier import (
-    CINQ_ACTES, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
+    CINQ_ACTES, Ecran, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
 )
 from apps.installations.models import Installation
-from apps.ventes.models import Avoir, Devis, LigneDevis, Paiement
+from apps.ventes.models import Avoir, Devis, Facture, LigneDevis, Paiement
 from core.events import (
     avoir_annule, devis_accepted, echeancier_vente_modifie, facture_annulee,
     paiement_rejete,
@@ -702,3 +705,420 @@ class QuitusNonSoldeTests(TestCase):
                               company=avoir.company)
             avoir.delete()
         self._rouvert(quitus)
+
+
+# ── La durée de la garantie de pose écrite au chantier à l'émission ─────────
+
+GARANTIE_36 = [{'cle': 'installation', 'duree_mois': 36}]
+
+
+class DureeDePosePurTests(SimpleTestCase):
+
+    def _emettre(self, acte, *, modele=None, refus=None):
+        """Les écritures demandées au service du chantier pendant l'émission :
+        ``[(société, chantier, mois)]``."""
+        acte.pk, acte.chantier_id, acte.company_id = 11, acte.chantier.pk, 1
+        acte.save = mock.Mock()
+        modeles = {T.CONTRAT: SimpleNamespace(
+            surcharges={'garanties': modele}, surcharges_ar={})} if modele else {}
+        ecrites = []
+
+        def poser(*args):
+            ecrites.append(args)
+            return True
+        with mock.patch.object(S.transaction, 'atomic', nullcontext), \
+                mock.patch.object(S, '_verrouiller', lambda a: a), \
+                mock.patch.object(S, 'motif_refus_emission',
+                                  lambda *_a: refus), \
+                mock.patch.object(S, 'deposer_pdfs', return_value=[]), \
+                mock.patch.object(S.K, 'Lecture', lambda c: LecturePure(
+                    c, vente_pure(), modeles=modeles)), \
+                mock.patch('apps.installations.services_garantie.'
+                           'poser_garantie_installation_mois', poser):
+            S.emettre(acte)
+        return ecrites
+
+    def test_la_duree_imprimee_s_ecrit_sur_un_chantier_sans_duree(self):
+        """Défaut attrapé : le contrat signé disait « 24 mois » et la fiche
+        du chantier restait vide (le SAV ne comptait aucune garantie)."""
+        acte = acte_pur(T.CONTRAT)
+        self.assertEqual(self._emettre(acte), [(1, 7, 24)])
+        self.assertEqual(acte.chantier.garantie_installation_mois, 24)
+        self.assertEqual(self._emettre(acte_pur(T.CONTRAT),
+                                       modele=GARANTIE_36), [(1, 7, 36)])
+
+    def test_une_duree_deja_posee_n_est_jamais_ecrasee(self):
+        for modele in (None, GARANTIE_36):
+            for mois in (12, 36):
+                with self.subTest(modele=modele, mois=mois):
+                    chantier = chantier_pur(garantie_installation_mois=mois)
+                    self.assertEqual(self._emettre(
+                        acte_pur(T.CONTRAT, chantier=chantier),
+                        modele=modele), [])
+
+    def test_seul_le_contrat_ecrit_et_un_refus_n_ecrit_rien(self):
+        self.assertEqual(self._emettre(acte_pur(T.CLOTURE)), [])
+        acte = acte_pur(T.CONTRAT)
+        with self.assertRaises(S.ErreurActe):
+            self._emettre(acte, refus=(T.CODE_MONTANT_FIGE, 'refusé'))
+        self.assertIsNone(acte.chantier.garantie_installation_mois)
+
+
+class DureeDePoseTests(TestCase):
+
+    def setUp(self):
+        self.v = Vente(self)
+        self.api = api(self.v.user)
+
+    def _emettre(self):
+        return self.api.post('/api/django/documents/actes/{}/emettre/'.format(
+            self.v.acte(T.CONTRAT).pk))
+
+    def _mois(self):
+        return Installation.objects.get(
+            pk=self.v.chantier.pk).garantie_installation_mois
+
+    def _traces(self):
+        """Les lignes du journal qui disent la durée du chantier."""
+        from apps.audit.models import AuditLog
+        return [c for ligne in AuditLog.objects.filter(
+                    content_type__app_label='installations',
+                    content_type__model='installation',
+                    object_id=str(self.v.chantier.pk))
+                for c in ligne.changes or []
+                if c['field'] == 'garantie_installation_mois']
+
+    def test_emettre_contrat_ecrit_la_duree_de_pose_au_chantier(self):
+        self.assertIsNone(self._mois())
+        r = self._emettre()
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(self._mois(), 24)
+        self.assertEqual([str(c['new']) for c in self._traces()], ['24'])
+
+    def test_duree_du_modele_de_la_societe(self):
+        from apps.documents.models import ModeleActe
+        ModeleActe.objects.create(company=self.v.company, type=T.CONTRAT,
+                                  surcharges={'garanties': GARANTIE_36})
+        self.assertEqual(self._emettre().status_code, 200)
+        self.assertEqual(self._mois(), 36)
+
+    def test_duree_deja_posee_gardee(self):
+        Installation.objects.filter(pk=self.v.chantier.pk).update(
+            garantie_installation_mois=36)
+        self.assertEqual(self._emettre().status_code, 200)
+        self.assertEqual(self._mois(), 36)
+        self.assertEqual(self._traces(), [])
+
+    def test_emission_refusee_laisse_le_chantier_intact(self):
+        contrat = self.v.acte(T.CONTRAT)
+        articles = [dict(a, paragraphes=a['paragraphes']
+                         + ['Frais de dossier : 12 345,67 DH.'])
+                    if a['cle'] == 'objet' else a
+                    for a in K.construire_contenu(contrat)['articles']]
+        S.modifier(contrat, {'articles': articles}, self.v.user)
+        r = self._emettre()
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_MONTANT_FIGE))
+        self.assertIsNone(self._mois())
+
+
+# ── Les jalons tardifs ne sont pas dus à la réception ───────────────────────
+
+JALONS = ('commande', 'livraison_materiel', 'mise_en_service',
+          'reception_definitive', 'liberation_retenue')
+
+
+def vente_a_jalons(prix, pcts, paye):
+    """Une vente aux jalons d'une installation industrielle."""
+    return vente_pure(prix=prix, pcts=pcts, cles_=JALONS[:len(pcts)],
+                      paiements=[('2026-12-02', paye)])
+
+
+class ExigibleReceptionTests(SimpleTestCase):
+
+    def _lire(self, vente, langue='fr', type_acte=T.RECEPTION, variante=''):
+        c = Ecran(type_acte, variante, vente=vente).lire(langue)
+        return ([t['statut'] for t in c['echeancier']], c['paiement'], c)
+
+    def test_jalons_tardifs_hors_de_l_exigible(self):
+        """Défaut attrapé : le PV de réception faisait reconnaître
+        « 100 000,00 DH … payable à la signature » d'un jalon que le contrat
+        dit dû à la réception définitive."""
+        for prix, pcts, paye, tardif in (
+                ('1000000', (30, 40, 20, 10), '900000', '100000.00'),
+                ('500000', (30, 40, 20, 5, 5), '450000', '50000.00')):
+            for langue in T.LANGUES:
+                with self.subTest(pcts=pcts, langue=langue):
+                    statuts, p, c = self._lire(
+                        vente_a_jalons(prix, pcts, paye), langue)
+                    self.assertEqual(statuts, ['regle'] * 3
+                                     + ['a_venir'] * (len(pcts) - 3))
+                    self.assertEqual(
+                        (p['exigible_maintenant'], p['restera_ensuite'],
+                         p['reste_a_regler']), ('0.00', tardif, tardif))
+                    solde = next(a for a in c['articles']
+                                 if a['cle'] == 'solde')
+                    self.assertNotIn(K.C.montant(tardif, langue=langue),
+                                     '\n'.join(solde['paragraphes']))
+
+    def test_mise_en_service_impayee_seule_exigible(self):
+        statuts, p, _c = self._lire(
+            vente_a_jalons('500000', (30, 40, 20, 5, 5), '350000'))
+        self.assertEqual(statuts, ['regle', 'regle', 'exigible',
+                                   'a_venir', 'a_venir'])
+        self.assertEqual((p['exigible_maintenant'], p['restera_ensuite']),
+                         ('100000.00', '50000.00'))
+
+    def test_residentiel_et_quitus_inchanges(self):
+        statuts, p, _c = self._lire(
+            vente_pure(paiements=[('2026-12-02', '90000')]))
+        self.assertEqual(statuts, ['regle', 'regle', 'exigible'])
+        self.assertEqual((p['exigible_maintenant'], p['restera_ensuite']),
+                         ('10000.00', '0.00'))
+        # Le quitus compte tout le prix, jalons tardifs compris.
+        statuts, p, _c = self._lire(
+            vente_a_jalons('1000000', (30, 40, 20, 10), '900000'),
+            type_acte=T.CLOTURE)
+        self.assertEqual(statuts[-1], 'exigible')
+        self.assertEqual(p['exigible_maintenant'], '100000.00')
+
+    def test_seuls_des_jalons_tardifs_le_dernier_reste_exigible(self):
+        vente = vente_pure(pcts=(50, 50), cles_=JALONS[3:])
+        statuts, p, _c = self._lire(vente)
+        self.assertEqual(statuts, ['exigible', 'exigible'])
+        self.assertEqual(p['exigible_maintenant'], '100000.00')
+
+    def test_un_acte_emis_hier_n_est_pas_rouvert(self):
+        """Un PV émis quand le jalon tardif s'imprimait « À régler » : ni sa
+        somme exigible ni ses statuts ne sont comparés à la vente."""
+        vente = vente_a_jalons('1000000', (30, 40, 20, 10), '900000')
+        for type_acte, variante in CINQ_ACTES:
+            for statut in (T.EMIS, T.SIGNE):
+                with self.subTest(type_acte, variante=variante, statut=statut):
+                    acte = acte_fige(type_acte, variante, statut, vente=vente)
+                    for tranche in acte.contenu['echeancier']:
+                        tranche['statut'] = 'exigible'
+                    acte.contenu['paiement'].update(
+                        exigible_maintenant='100000.00', restera_ensuite='0.00')
+                    self.assertEqual(E.ecarts_de_vente(
+                        acte, lecture_de(acte, vente)), set())
+
+
+class FriseExigibleTests(SimpleTestCase):
+
+    def test_toute_tranche_exigible_dite_a_regler(self):
+        """L'encadré réclame la somme des tranches que la frise dit
+        « À régler » : l'acompte impayé n'y manque jamais."""
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                c = Ecran(T.LIVRAISON, T.RESTE_A_REGLER,
+                          vente=vente_pure(prix='110400')).lire(langue)
+                self.assertEqual([t['statut'] for t in c['echeancier']],
+                                 ['exigible', 'exigible', 'a_venir'])
+                self.assertEqual([t['reste_ttc'] for t in c['echeancier']],
+                                 ['33120.00', '66240.00', '11040.00'])
+                self.assertEqual(c['paiement']['exigible_maintenant'],
+                                 '99360.00')
+                self.assertEqual(sum(
+                    Decimal(t['reste_ttc']) for t in c['echeancier']
+                    if t['statut'] == 'exigible'), Decimal('99360.00'))
+
+
+def vente_facturee(prix, facture, paye=None, *, statut='emise', cle='t1',
+                   unite='pct'):
+    """La vente 30 / 60 / 10 dont l'acompte porte une facture de ``facture``
+    (``cle`` : la clé que porte la facture)."""
+    vente = vente_pure(prix=prix, paiements=[('2026-12-02', paye)]
+                       if paye else [])
+    tranches = vente['tranches']
+    EP.poser_cibles_facturees(tranches, {
+        'factures_parts': [(SimpleNamespace(pk=7, cle_tranche=cle), 1)],
+        'tranches': [{
+            'cle': t['cle'], 'unite': unite,
+            'statut': 'a_faire' if i else statut,
+            'facture_id': None if i else 7,
+            'montant_ttc': t['montant'] if i else Decimal(facture),
+        } for i, t in enumerate(tranches)]})
+    return vente
+
+
+class EtatFacturePursTests(SimpleTestCase):
+    """D-ACTR-6 : l'état et le dû suivent la facture, les montants imprimés
+    restent ceux de l'échéancier convenu."""
+
+    def _lire(self, vente, langue='fr', variante=T.RESTE_A_REGLER,
+              type_acte=T.LIVRAISON):
+        return Ecran(type_acte, variante, vente=vente).lire(langue)
+
+    def test_acompte_facture_sous_le_convenu_et_paye(self):
+        """Défaut attrapé : acompte facturé 33 024 et payé, « Acompte À
+        régler » pour les 96 DH qui manquaient au convenu."""
+        vente = vente_facturee('110400', '33024', '33024')
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                c = self._lire(vente, langue)
+                lignes, p = c['echeancier'], c['paiement']
+                self.assertEqual([t['statut'] for t in lignes],
+                                 ['regle', 'exigible', 'a_venir'])
+                self.assertEqual(lignes[0]['regle_le'], '2026-12-02')
+                self.assertEqual([t['montant_ttc'] for t in lignes],
+                                 ['33120.00', '66240.00', '11040.00'])
+                self.assertEqual([t['reste_ttc'] for t in lignes],
+                                 ['0.00', '66240.00', '11136.00'])
+                # 99 264 facturés jusqu'au matériel, moins 33 024 payés.
+                self.assertEqual(p['exigible_maintenant'], '66240.00')
+                self.assertEqual(p['restera_ensuite'], '11136.00')
+                self.assertEqual(p['reste_a_regler'], '77376.00')
+                self.assertNotIn('cible_facturee', str(c))
+
+    def test_acompte_facture_au_dessus_du_convenu(self):
+        """Payé au montant convenu, il manque la différence facturée."""
+        c = self._lire(vente_facturee('110400', '34000', '33120'))
+        self.assertEqual([t['reste_ttc'] for t in c['echeancier']],
+                         ['880.00', '66240.00', '10160.00'])
+        self.assertEqual(c['echeancier'][0]['statut'], 'exigible')
+        self.assertEqual(c['paiement']['exigible_maintenant'], '67120.00')
+
+    def test_tranche_reglee_exige_le_montant_facture(self):
+        acte = acte_pur(T.LIVRAISON, T.TRANCHE_REGLEE)
+        vente = vente_facturee('110400', '33024', '99264')
+        self.assertIsNone(K.paiement_suppose(acte, vente))
+        self.assertEqual(
+            self._lire(vente, variante=T.TRANCHE_REGLEE)['paiement'][
+                'total_regle'], '99264.00')
+        self.assertEqual(
+            K.paiement_suppose(acte, vente_facturee('110400', '33024',
+                                                    '99263'))['cible'],
+            Decimal('99264.00'))
+
+    def test_sans_facture_qui_porte_la_tranche_rien_ne_change(self):
+        """Brouillon, facture sans clé, tranche convenue en dirhams : le
+        convenu fait foi, comme sans aucune facture."""
+        temoin = vente_pure(prix='110400', paiements=[('2026-12-02', '33024')])
+        for cas in ({'statut': 'brouillon'}, {'cle': ''},
+                    {'unite': 'montant'}):
+            with self.subTest(cas):
+                self.assertEqual(
+                    vente_facturee('110400', '33024', '33024', **cas), temoin)
+
+    def test_aucun_ecart_nouveau(self):
+        """Un acte émis avant la facture ne se rouvre pas."""
+        for type_acte, variante in CINQ_ACTES:
+            for statut in (T.EMIS, T.SIGNE):
+                with self.subTest(type_acte, variante=variante, statut=statut):
+                    acte = acte_fige(type_acte, variante, statut,
+                                     vente=vente_pure(prix='110400'))
+                    self.assertEqual(E.ecarts_de_vente(acte, lecture_de(
+                        acte, vente_facturee('110400', '33024', '33024'))),
+                        set())
+
+
+class EtatFactureTests(TestCase):
+
+    def test_etat_lu_sur_le_montant_facture(self):
+        """Même règle sur une vraie facture d'acompte : 16 464 émis et payés
+        pour 16 560 convenus (vente de 55 200)."""
+        v = Vente(self)
+        tranche = v.plan()['tranches'][0]
+        ttc = Decimal('16464.00')
+        montants = {'statut': Facture.Statut.EMISE, 'montant_ttc': ttc,
+                    'montant_ht': Decimal('13720.00'),
+                    'montant_tva': Decimal('2744.00')}
+        # Une seule facture vivante par tranche : le brouillon d'acompte de
+        # l'acceptation, s'il existe, devient la facture émise.
+        if tranche['facture_id']:
+            Facture.objects.filter(pk=tranche['facture_id']).update(**montants)
+            facture = Facture.objects.get(pk=tranche['facture_id'])
+        else:
+            facture = Facture.objects.create(
+                company=v.company, reference='FAC-ETAT-FACTURE',
+                devis=v.devis, client=v.client, taux_tva=Decimal('20'),
+                cle_tranche=tranche['cle'], **montants)
+        Paiement.objects.create(
+            company=v.company, facture=facture, montant=ttc,
+            date_paiement=date(2026, 12, 2), mode='virement')
+        self.assertEqual(v.plan()['tranches'][0]['montant_ttc'], ttc)
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                c = K.construire_contenu(
+                    v.acte(T.LIVRAISON, T.RESTE_A_REGLER), langue)
+                self.assertEqual([t['statut'] for t in c['echeancier']],
+                                 ['regle', 'exigible', 'a_venir'])
+                self.assertEqual(c['echeancier'][0]['regle_le'], '2026-12-02')
+                self.assertEqual([t['montant_ttc'] for t in c['echeancier']],
+                                 ['16560.00', '33120.00', '5520.00'])
+                self.assertEqual(c['paiement']['exigible_maintenant'],
+                                 '33120.00')
+
+
+class PieceVenteTests(SimpleTestCase):
+    """D-ACTR-4 : contrat émis, sinon devis accepté."""
+
+    SOLDEE = [('2026-12-02', '100000')]
+    PIECES = {
+        'fr': ('devis DEV-202611-0042',
+               'contrat CTR-2026-11-0007 du 24 novembre 2026'),
+        'ar': ('عرض الأثمان DEV-202611-0042',
+               'العقد CTR-2026-11-0007 المؤرَّخ في 24 نونبر 2026'),
+    }
+
+    def _textes(self, langue, **lecture):
+        """Les textes de la réception, de la livraison et du quitus."""
+        def lire(type_acte, variante='', vente=None):
+            return Ecran(type_acte, variante, vente=vente,
+                         **lecture).lire(langue)
+        sortie = {
+            a['cle']: '\n'.join(a['paragraphes'])
+            for a in lire(T.LIVRAISON, T.RESTE_A_REGLER)['articles']}
+        sortie.update({a['cle']: '\n'.join(a['paragraphes'])
+                       for a in lire(T.RECEPTION)['articles']})
+        cloture = lire(T.CLOTURE, vente=vente_pure(paiements=self.SOLDEE))
+        sortie.update({'cloture_' + a['cle']: '\n'.join(a['paragraphes'])
+                       for a in cloture['articles']})
+        return {**sortie, 'quitus': '\n'.join(cloture['quitus'])}
+
+    def test_sans_contrat_emis_les_actes_citent_le_devis(self):
+        """Défaut attrapé : contrat resté brouillon, la réception renvoyait à
+        « contrat CTR-… », une pièce que le client n'a jamais reçue."""
+        for langue, (devis, _contrat) in self.PIECES.items():
+            textes = self._textes(langue)
+            for cle, texte in textes.items():
+                with self.subTest(langue=langue, cle=cle):
+                    self.assertNotIn('CTR-', texte)
+            for cle in ('propriete', 'paiement', 'portee', 'solde', 'quitus'):
+                with self.subTest(langue=langue, cite=cle):
+                    self.assertEqual(textes[cle].count(devis), 1)
+        textes = self._textes('fr')
+        self.assertIn('les travaux prévus au devis DEV-202611-0042, que '
+                      "l'installation y est conforme", textes['portee'])
+        self.assertIn('reste du prix du devis DEV-202611-0042 encore dû',
+                      textes['solde'])
+
+    def test_contrat_emis_les_actes_le_citent_date(self):
+        for langue, (devis, contrat) in self.PIECES.items():
+            textes = self._textes(langue, date_contrat=date(2026, 11, 24))
+            for cle in ('propriete', 'paiement', 'portee', 'solde', 'quitus'):
+                with self.subTest(langue=langue, cle=cle):
+                    self.assertEqual(textes[cle].count(contrat), 1)
+                    self.assertEqual(textes[cle].count(devis),
+                                     1 if cle == 'portee' else 0)
+        self.assertIn(
+            'contrat CTR-2026-11-0007 du 24 novembre 2026 et au devis '
+            'DEV-202611-0042',
+            self._textes('fr', date_contrat=date(2026, 11, 24))['portee'])
+
+    def test_sans_devis_ni_contrat_a_preciser(self):
+        self.assertEqual(PV.reperes('CTR-1', None, None),
+                         {'piece_vente': 'devis à préciser',
+                          'et_au_devis': ''})
+
+    def test_acte_deja_emis_jamais_rouvert(self):
+        """Émis hier avec l'ancienne phrase : son texte figé n'est pas un
+        écart avec la vente."""
+        for type_acte, variante in CINQ_ACTES:
+            with self.subTest(type_acte, variante=variante):
+                acte = acte_fige(type_acte, variante, T.EMIS)
+                for a in acte.contenu.get('articles') or []:
+                    a['paragraphes'] = ['Prévu au contrat CTR-2026-11-0007.']
+                self.assertEqual(E.ecarts_de_vente(
+                    acte, lecture_de(acte, vente_pure())), set())

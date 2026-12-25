@@ -24,7 +24,9 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.utils import timezone
 
 from . import ecarts_vente as E
+from . import etapes_paiement as EP
 from . import faits_chantier as F
+from . import piece_vente as PV
 from . import types as T
 # Les textes personnalisés (gabarits, alignement, validation) vivent dans
 # ``gabarits`` : services, sélecteurs et tests les importent de là.
@@ -311,8 +313,8 @@ class Lecture:
             'montant': _s(p['montant']),
             '_key': (libelles.get(p['facture_id']) or ('', ''))[1],
         } for p in paiements_des_factures([f.pk for f in factures])]
-        tranches = tranches_convenues(plan['tranches'],
-                                      plan['prix_convenu_ttc'])
+        tranches = EP.poser_cibles_facturees(tranches_convenues(
+            plan['tranches'], plan['prix_convenu_ttc']), plan)
         paye = _q(solde['paye'])
         return {
             'prix_ttc': _q(plan['prix_convenu_ttc']),
@@ -339,6 +341,7 @@ def tranches_convenues(tranches_plan, prix):
     « Acompte 96,00 DH · 0,1 % » dans tous les actes) ni ``cible_cumul_ttc``
     (le TTC déjà facturé s'y substitue au convenu : une facture d'acompte
     d'un autre montant ou un acompte réglé déplaçait toutes les tranches).
+    Le facturé ne sert qu'à l'état : ``etapes_paiement.cible_due``.
     ``couverte`` : une facture porte déjà la tranche (D-ACTR-14)."""
     from apps.ventes.utils.echeancier import UNITE_MONTANT
     prix = max(ZERO, _q(prix or ZERO))
@@ -436,6 +439,8 @@ def _horizon(type_acte, tranches):
         return 0
     if type_acte == T.LIVRAISON:
         return index_livraison(tranches)
+    if type_acte == T.RECEPTION:
+        return EP.index_reception(tranches)
     return len(tranches) - 1
 
 
@@ -460,7 +465,8 @@ def situation(type_acte, variante, vente):
         ZERO, prix - paye - max(ZERO, restant))
     effectif = paye
     if variante == T.TRANCHE_REGLEE and tranches:
-        effectif = max(paye, tranches[index_livraison(tranches)]['cible'])
+        effectif = max(paye, EP.cible_due(
+            tranches[index_livraison(tranches)]))
     horizon = _horizon(type_acte, tranches)
     # Date à laquelle le cumul ENREGISTRÉ a couvert chaque cible.
     cumul, datés = ZERO, []
@@ -474,7 +480,8 @@ def situation(type_acte, variante, vente):
     # (``AvoirsPursTests`` : le dû d'une étape = cible − payé, borné au
     # reste). Somme des restes = reste ; somme des « à régler » = exigible.
     reste = max(ZERO, prix - effectif - deduit)
-    restes = [max(ZERO, min(t['montant'], t['cible'] - effectif)) for t in tranches]
+    restes = [max(ZERO, min(du, EP.cible_due(t) - effectif))
+              for t, du in zip(tranches, EP.montants_dus(tranches))]
     en_trop = sum(restes, ZERO) - reste
     for i in reversed(range(len(restes))):
         retire = min(restes[i], max(ZERO, en_trop))
@@ -483,12 +490,12 @@ def situation(type_acte, variante, vente):
     etats = []
     for i, t in enumerate(tranches):
         if not restes[i]:
-            regle_le = next((d for c, d in datés if c >= t['cible']), None)
+            regle_le = next((d for c, d in datés if c >= EP.cible_due(t)), None)
             etats.append({'statut': 'regle', 'regle_le': regle_le, 'reste': ZERO})
         else:
             etats.append({'statut': 'exigible' if horizon is not None and i <= horizon else 'a_venir',
                           'regle_le': None, 'reste': restes[i]})
-    cible = tranches[horizon]['cible'] if tranches else prix
+    cible = EP.cible_due(tranches[horizon]) if tranches else prix
     exigible = du_a_l_etape({**vente, 'paye': effectif}, cible, reste)
     # Ce qui restera après cette étape : le reste moins l'exigible (encadré
     # « reste à régler » = exigible + restera, toujours).
@@ -1162,6 +1169,8 @@ def _contexte(contenu, vente, langue, refs, lecture=None):
     ctx['contrat_du'] = (_CONTRAT_DU[langue].format(
         date=C.date_longue(date_contrat, langue=langue)) if date_contrat
         else '')
+    ctx.update(PV.reperes(refs[T.CONTRAT], date_contrat,
+                          chantier.get('devis_reference'), langue))
     accepte = C.date_longue(chantier.get('devis_accepte_le'), langue=langue)
     if langue == 'ar':
         ctx['devis_accepte_le'] = (f'، الذي قبله الزبون بتاريخ {accepte}'
@@ -1788,7 +1797,7 @@ def avertissements(acte, contenu=None, lecture=None):
     tranches = vente['tranches']
     if acte.type == T.LIVRAISON and tranches:
         i = index_livraison(tranches)
-        cible = tranches[i]['cible']
+        cible = EP.cible_due(tranches[i])
         if livraison_sans_etape(tranches):
             sortie.append(
                 "Aucune étape de l'échéancier ne correspond à la commande ni "
@@ -1916,7 +1925,7 @@ def paiement_suppose(acte, vente):
     if (acte.type != T.LIVRAISON or acte.variante != T.TRANCHE_REGLEE
             or not vente or not vente['tranches']):
         return None
-    cible = vente['tranches'][index_livraison(vente['tranches'])]['cible']
+    cible = EP.cible_due(vente['tranches'][index_livraison(vente['tranches'])])
     if vente['paye'] >= cible:
         return None
     return {'cible': cible, 'paye': vente['paye']}

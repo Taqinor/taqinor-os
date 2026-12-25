@@ -607,6 +607,9 @@ def emettre(acte, user=None, sans_montant=False):
         acte.emis_par = user if getattr(user, 'pk', None) else None
         acte.save(update_fields=['contenu', 'contenu_ar', 'statut', 'emis_le',
                                  'emis_par', 'sans_montant', 'updated_at'])
+        # Une durée déjà posée au chantier n'est jamais écrasée.
+        if acte.type == T.CONTRAT and not acte.chantier.garantie_installation_mois:
+            _poser_duree_au_chantier(acte, acte.contenu.get('garanties'))
     return acte, deposer_pdfs(acte, user)
 
 

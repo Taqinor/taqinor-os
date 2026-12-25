@@ -284,7 +284,7 @@ def _pv_livraison(ctx, options, variante):
     if options.get('reserve_propriete', True):
         arts.append(('propriete', 'Propriété', [
             "Le matériel reste la propriété de {societe} jusqu'au paiement "
-            "complet du prix, comme prévu au contrat {contrat_reference}.",
+            "complet du prix, comme prévu au {piece_vente}.",
         ]))
     if variante == 'tranche_reglee':
         arts.append(('paiement', 'Paiement', [
@@ -296,7 +296,7 @@ def _pv_livraison(ctx, options, variante):
         ]))
     else:
         arts.append(('paiement', 'Paiement de cette étape', [
-            "Selon l'échéancier du contrat {contrat_reference}, les sommes "
+            "Selon l'échéancier du {piece_vente}, les sommes "
             "dues à la date de ce procès-verbal s'élèvent à "
             "{exigible_maintenant} ({exigible_lettres}). Le Client reconnaît "
             "avoir reçu le matériel listé ci-dessus et devoir cette somme à "
@@ -314,11 +314,11 @@ def _pv_reception(ctx, options):
     arts = [
         ('portee', 'Ce que vaut la réception', [
             "En signant, le Client reconnaît que {societe} a achevé les "
-            "travaux prévus au contrat {contrat_reference}{contrat_du} et au "
-            "devis {devis_reference}, que l'installation est conforme à ces "
+            "travaux prévus au {piece_vente}{et_au_devis}, que l'installation "
+            "y est conforme"
             # RC6-1 — « fonctionne » seulement si la mise en service est datée.
-            + ("documents et fonctionne, " if options.get('mise_en_service_datee', True)
-               else "documents, ")
+            + (" et fonctionne, " if options.get('mise_en_service_datee', True)
+               else ", ")
             + "et qu'il n'a constaté aucun défaut "
             "apparent en dehors des réserves écrites ci-dessus.",
             _GARDE_RECEPTION + _GARDE_TRANSFERT + " "
@@ -336,7 +336,7 @@ def _pv_reception(ctx, options):
         ('solde', 'Solde du prix', [
             "Le Client reconnaît devoir à {societe} la somme de "
             "{exigible_maintenant} ({exigible_lettres}), reste du prix du "
-            "contrat {contrat_reference} encore dû à ce jour, payable à la "
+            "{piece_vente} encore dû à ce jour, payable à la "
             "signature du présent procès-verbal.",
             "Si des réserves sont inscrites, les parties chiffrent "
             "ci-dessus, d'un commun accord, la part du solde retenue jusqu'à "
@@ -420,9 +420,9 @@ def quitus_par_defaut(ctx, options=None):
         # jamais le prix (revue 1, S2).
         "{societe} atteste avoir reçu de {client} la somme totale de "
         "**{total_regle}** ({total_regle_lettres}), en règlement complet du "
-        "prix de l'installation objet du contrat "
-        "{contrat_reference}.{ecart_regle}",
-        "Le Client est quitte envers {societe} du prix de ce contrat."
+        "prix de l'installation objet du "
+        "{piece_vente}.{ecart_regle}",
+        "Le Client est quitte envers {societe} de ce prix."
         + (" La propriété de l'ensemble du matériel lui est "
            "définitivement acquise." if reserve else ""),
     )]
