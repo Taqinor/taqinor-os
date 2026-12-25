@@ -11,7 +11,7 @@
 // Ne touche PAS à InstallationDetail.jsx / InstallationsPage.jsx (Group CH
 // possède la refonte du statut/stepper) : ce module est une surface neuve,
 // autonome, réutilisant le kit ui/ existant (Card, Tabs, DataTable, Select…).
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor,
   useDraggable, useDroppable, useSensor, useSensors,
@@ -1076,7 +1076,9 @@ function DialogueRetirer({ cible, onFerme, onFait }) {
   )
 }
 
-function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
+// `onPret` (tour 9) : rien ne s'affiche tant que les premières lectures n'ont pas répondu, en échec
+// compris ; la fenêtre s'ouvre alors une fois, avec tout son contenu.
+function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret = null }) {
   const [saisie, setDate] = useState(null)
   const [choisi, setTech] = useState('')
   const [comptes, setComptes] = useState(null)
@@ -1084,6 +1086,8 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
   const [envoi, setEnvoi] = useState(false)
   const [apercu, setApercu] = useState(null)
   const [equipes, setEquipes] = useState([])
+  const [equipesLues, setEquipesLues] = useState(false)
+  const [montre, setMontre] = useState(!onPret)
   const [tous, setTous] = useState(false)
   // La date est écrite mais l'équipe a été refusée : fermer doit relire la grille.
   const [aMoitie, setAMoitie] = useState(null)
@@ -1140,19 +1144,22 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
   const date = saisie ?? (ouvertes.length > 0 && poses.length > 1 && cible.date === cible.ancienne_date ? ouvertes[0].date_prevue : cible.date || '')
   const jours = !date ? [] : !plusieurs ? [date] : !origine && !datees.length ? joursSuivis(ouvertes.length, date) : joursDeplaces(ouvertes.map((x) => (origine ? avantDe.get(x.id) : x.date_prevue)), date)
   const [semaines, setSemaines] = useState([])
+  const [lundisLus, setLundisLus] = useState(null)
   const lundis = [...new Set(jours.map(lundiDe))].join(',')
   useEffect(() => {
     let vivant = true
     const lire = async () => Promise.all(lundis.split(',').filter(Boolean).map(async (l) => (await installationsApi.getPlanningSemaine(l)).data ?? {}))
-    lire().catch(() => []).then((l) => { if (vivant) setSemaines(l) })
+    lire().catch(() => []).then((l) => { if (vivant) { setSemaines(l); setLundisLus(lundis) } })
     return () => { vivant = false }
   }, [lundis])
   const absences = semaines.flatMap((s) => s.indisponibilites ?? [])
   useEffect(() => {
     let vivant = true
-    lireEquipes().then((l) => { if (vivant) setEquipes(l) })
+    lireEquipes().then((l) => { if (vivant) { setEquipes(l); setEquipesLues(true) } })
     return () => { vivant = false }
   }, [])
+  const pret = suite !== null && equipesLues && lundisLus === lundis && (!peutLister || comptes !== null)
+  useEffect(() => { if (pret && !montre) { setMontre(true); onPret?.() } }, [pret, montre, onPret])
   const compte = compteDuPropose(cible.technicien_id, [nomPropose, nomCourt], comptes ?? [])
   // L'écran a promis quelqu'un que la liste ne permet pas de désigner : le choix est
   // DEMANDÉ, jamais « garder le technicien actuel » en silence.
@@ -1278,6 +1285,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
     )
   }
   const retirable = onRetirer && suite && cible.ancienne_date && !cible.conflit && !envoi && !aMoitie && !ecrit
+  if (!montre) return null
   // Pendant l'écriture la fenêtre reste : fermée, elle laissait une grille d'avant (PLA6-F1).
   const fermer = () => { if (ecrit) rendre(ecrit, Boolean(onEcrit)); else if (envoi) return; else if (aMoitie) rendre(aMoitie); else onFerme() }
   return (
@@ -1439,14 +1447,16 @@ function DialogueIndisponibilite({ equipes, depart, onFerme, onFait }) {
 // Le geste « planifier ce chantier » pour les autres vues (Aujourd'hui, Matériel) :
 // le bouton ouvre CE dialogue ; sans les droits (ou au téléphone), il devient le
 // lien « Ouvrir le planning », qui dit ce qu'il fait — ou rien (`sansRepli`).
-export function GestePlanifier({ cible, libelle, className, onFait, sansRepli = false }) {
+export function GestePlanifier({ cible, libelle, className, onFait, sansRepli = false, attendre = false }) {
   const peut = usePeutPlanifier()
   const [ouvert, setOuvert] = useState(false)
+  const [prepare, setPrepare] = useState(false)
+  const pret = useCallback(() => setPrepare(false), [])
   if (!peut) return sansRepli ? null : <Link to="/planification" className={className}>Ouvrir le planning</Link>
   return (
     <>
-      <button type="button" className={className} onClick={() => setOuvert(true)}>{libelle}</button>
-      {ouvert && <DialoguePlanifier cible={cible} onFerme={() => setOuvert(false)} onFait={() => { setOuvert(false); onFait?.() }} />}
+      <button type="button" className={className} aria-busy={prepare || undefined} onClick={() => { if (attendre && !ouvert) setPrepare(true); setOuvert(true) }}>{prepare ? 'Préparation…' : libelle}</button>
+      {ouvert && <DialoguePlanifier onPret={attendre ? pret : null} cible={cible} onFerme={() => setOuvert(false)} onFait={() => { setOuvert(false); onFait?.() }} />}
     </>
   )
 }

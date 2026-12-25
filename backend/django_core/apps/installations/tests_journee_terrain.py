@@ -8,7 +8,7 @@ Run :
 """
 import itertools
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -458,9 +458,16 @@ class JourneeTerrainTests(TestCase):
         court depuis l'arrivée (calculée par ``_duree_sur_site``)."""
         from apps.installations.journee_terrain import _duree_sur_site
         iv = self._iv()
-        maintenant = timezone.now()
+        # Heure fixe : « il y a 45 minutes » lu à l'horloge était HIER quand le
+        # test tournait juste après minuit (« None != 45 »).
+        maintenant = datetime(2026, 12, 24, 15, 0, tzinfo=dt_timezone.utc)
         iv.arrivee_site_le, iv.retour_depot_le = maintenant - timedelta(minutes=45), None
         self.assertEqual(_duree_sur_site(iv, maintenant), 45)
+        # 23 h 30 au Maroc (GMT) : toujours le jour même ; passé minuit, plus.
+        soir = datetime(2026, 12, 24, 23, 30, tzinfo=dt_timezone.utc)
+        iv.arrivee_site_le = soir - timedelta(minutes=45)
+        self.assertEqual(_duree_sur_site(iv, soir), 45)
+        self.assertIsNone(_duree_sur_site(iv, soir + timedelta(minutes=45)))
         iv.arrivee_site_le = maintenant - timedelta(days=2)  # arrivée d'un autre jour
         self.assertIsNone(_duree_sur_site(iv, maintenant))
         iv.arrivee_site_le = None

@@ -26,7 +26,7 @@ export default function PrechargementTournee() {
   useEffect(() => {
     if (!sessionOuverte || !peutLireTournee) return
     const maintenant = new Date()
-    const jour = todayLocalIso(maintenant)
+    const jour = todayLocalIso()
     const decision = doitPrecharger({
       enLigne: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
       heure: maintenant.getHours(),

@@ -203,7 +203,7 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
 // fin-ecrans (Main-N1) — bandeau de la maquette : recherche Ctrl K et « Tout est à jour » à l'heure réelle.
 describe('fin-ecrans — bandeau d\'Aujourd\'hui', () => {
   it('« Tout est à jour » porte l\'heure du chargement ; aucun « Nouveau chantier »', () => {
-    rendre(exemple(), { chargeA: new Date(2026, 11, 19, 8, 41) })
+    rendre(exemple(), { chargeA: new Date(Date.UTC(2026, 11, 19, 8, 41)) })
     expect(screen.getByText('Tout est à jour · 08:41')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Nouveau chantier/ })).toBeNull()
   })
@@ -788,7 +788,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     d.a_regler.splice(3, 0, sansAcompte(301, 'Ferme Aït Lahcen — Berrechid', 'Pose prévue le 28 déc., acompte non reçu'),
       sansAcompte(aujourdhui.installation_id, 'Omar Tazi — Casablanca', 'Pose prévue le 18 déc.'),
       { ...sansAcompte(302, 'École — Kénitra', 'Solde à encaisser'), etat: { niveau: 'a_surveiller', libelle: 'Solde à encaisser' } })
-    d.a_regler.unshift(LIGNE('conflit'))
+    d.a_regler.unshift({ ...LIGNE('conflit'), installation_id: 999 }) // un autre chantier : rien à joindre
     rendre(d)
     expect(genres()).toEqual(['conflit', 'acompte', 'retard', 'manque', 'acompte', 'reception', 'a_encaisser', 'client_sans_nouvelle'])
     expect(titres()[1]).toBe('Omar Tazi — Casablanca')
@@ -810,6 +810,23 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     await Promise.resolve()
     expect(within(regler()).getByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
     expect(regler().textContent).not.toMatch(/\d\s*DH/)
+  })
+
+  it('tour 12 (7) — conflit, acompte et matériel d\'un même chantier : une ligne, le geste du conflit, les autres à un clic', async () => {
+    argentServi(null)
+    const d = exemple()
+    const conflit = LIGNE('conflit')
+    const manque = { ...LIGNE('manque_a_regler'), installation_id: conflit.installation_id, titre: conflit.titre }
+    d.a_regler = [conflit, sansAcompte(conflit.installation_id, conflit.titre, 'Pose prévue le 21 déc., acompte non reçu'), manque]
+    rendre(d)
+    expect(titres().filter((x) => x === conflit.titre)).toHaveLength(1)
+    const ligne = within(regler()).getByText(conflit.titre).closest('li')
+    expect(ligne.querySelector('.ch-auj__detail').textContent).toContain(conflit.detail)
+    expect(ligne.querySelector('.ch-auj__detail').textContent).toMatch(/acompte non reçu.*articles manquent/)
+    expect(within(ligne).queryByRole('button', { name: 'Commander les manques' })).toBeNull()
+    await userEvent.setup().click(within(ligne).getByRole('button', { name: 'Acompte et matériel' }))
+    expect(await within(ligne).findByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
+    expect(within(ligne).getByRole('button', { name: 'Commander les manques' })).toBeInTheDocument()
   })
 
   it('AU5-3 — acompte et matériel d\'un même chantier : une ligne, deux gestes, « 2 articles manquent » une fois', () => {
@@ -869,7 +886,17 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     rendre(d)
     const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
     expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('1 chantier')
-    expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : prêt, dossier réseau non approuvé')
+    expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : date à fixer, dossier réseau non approuvé')
+  })
+
+  it('T12-AU-1 — un chantier déjà daté et un sans date : la tuile nomme celui qui attend sa date', () => {
+    const d = exemple()
+    const [sansDate] = d.synthese.prets_a_dater.chantiers
+    d.synthese.prets_a_poser = { nombre: 1, chantiers: [{ ...sansDate, installation_id: 990, client: 'Youssef Bennani', avertissement_dossier: null, resume: 'Matériel complet, acompte reçu, date et équipe fixées' }] }
+    rendre(d)
+    const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
+    expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('2 chantiers')
+    expect(tuile.querySelector('.ch-auj__pied').textContent).toMatch(/^Villa Idrissi : date à fixer/)
   })
 
   it('tour 9 (2) — client opposé : le motif sur une ligne, entier en infobulle, dans la hauteur d\'un bouton', async () => {
@@ -887,28 +914,77 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
   it('tour 9 (3) — une personne seule : des mots neutres ; une équipe garde son accord', () => {
     const dit = (statut, nb, chargeA) => { const d = exemple(); d.sur_le_terrain = [{ ...d.sur_le_terrain[1], statut, nb_poseurs: nb, etat_libelle: null, ...(chargeA ? {} : { arrivee_prevue: null }) }]; const v = rendre(d, { chargeA }); const e = v.container.querySelector('.ch-auj__etat').textContent; v.unmount(); return e }
     expect(dit('pas_parti', null)).toBe('Pas encore en route')
-    expect(dit('pas_parti', null, new Date(2026, 11, 18, 12, 48))).toBe('Arrivée prévue à 09:20, pas encore en route')
+    expect(dit('pas_parti', null, new Date(Date.UTC(2026, 11, 18, 12, 48)))).toBe('Arrivée prévue à 09:20, pas encore en route')
     expect(dit('rentre', null)).toBe('De retour au dépôt')
     expect(dit('pas_parti', 2)).toBe('Pas encore partie')
   })
 
+  it('tour 12 (8) — carte pointillée d\'une équipe sans chantier : le trait de la maquette, 20 % du texte', () => {
+    expect(regle('.chantiers-v2 .ch-auj__equipe--libre')).toContain('border: 1px dashed color-mix(in srgb, var(--ch-texte-1) 20%, transparent)')
+  })
+
+  it('tour 12 (4) — « Voir le détail » : le motif de refus se lit en entier', () => {
+    expect(regle('.chantiers-v2 .ch-auj__tranche .ch-auj__refus')).toContain('height: auto')
+    expect(regle('.chantiers-v2 .ch-auj__tranche .ch-auj__motif')).toContain('white-space: normal')
+  })
+
+  it('tour 12 (6) — au-delà de cinq lignes, « À régler maintenant » se resserre', () => {
+    const d = exemple()
+    const serre = (n) => {
+      d.a_regler = Array.from({ length: n }, (_, i) => ({ ...LIGNE('retard'), installation_id: 800 + i }))
+      d.synthese.a_encaisser = null
+      const v = rendre(d)
+      const lu = regler().querySelector('.ch-auj__liste').dataset.serre
+      v.unmount()
+      return lu
+    }
+    expect(serre(5)).toBeUndefined()
+    expect(serre(6)).toBe('oui')
+    expect(regle(".chantiers-v2 .ch-auj__liste[data-serre='oui'] .ch-auj__ligne")).toContain('padding: 6px 0')
+  })
+
+  it('tour 12 (1) — une pose d\'un seul jour se dit « pose », sans « jour 1 sur 1 »', () => {
+    const d = exemple()
+    Object.assign(d.sur_le_terrain[0], { jour: 1, jours_total: 1, libelle: 'Pose' })
+    const { container } = rendre(d)
+    expect(container.querySelector('.ch-auj__equipe .ch-auj__lien-discret').textContent).toBe(`${d.sur_le_terrain[0].chantier} · pose`)
+  })
+
   it('tour 9 (4, 5) — « jour N sur M » ne se coupe pas ; un état long prend sa propre ligne', () => {
     const d = exemple()
-    Object.assign(d.sur_le_terrain[0], { jour: 1, jours_total: 1 })
+    Object.assign(d.sur_le_terrain[0], { jour: 1, jours_total: 2 })
     Object.assign(d.sur_le_terrain[1], { arrivee_prevue: null, etat_libelle: 'en route depuis 08:35, attendue à 09:00, pas d\'arrivée notée' })
     const { container } = rendre(d)
-    expect(screen.getByText('jour 1 sur 1')).toHaveClass('ch-auj__insecable')
+    expect(screen.getByText('jour 1 sur 2')).toHaveClass('ch-auj__insecable')
     expect(regle('.chantiers-v2 .ch-auj__insecable')).toContain('white-space: nowrap')
     expect(container.querySelector('.ch-auj__etat[data-statut="en_route"]').dataset.long).toBe('oui')
     expect(regle(".chantiers-v2 .ch-auj__etat[data-long='oui']")).toContain('flex: 1 0 100%')
   })
 
+  it('tour 9 (6) — « Replanifier » attend ses lectures, puis s\'ouvre une fois, complet', async () => {
+    let repondre
+    installationsApi.getInterventions = vi.fn(() => new Promise((ok) => { repondre = ok }))
+    try {
+      const d = exemple()
+      d.jours = []
+      rendre(d)
+      await userEvent.setup().click(within(regler()).getByRole('button', { name: 'Replanifier et prévenir' }))
+      expect(await within(regler()).findByRole('button', { name: 'Préparation…' })).toHaveAttribute('aria-busy', 'true')
+      await waitFor(() => expect(repondre).toBeTypeOf('function'))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      repondre({ data: { results: [1, 2].map((id) => ({ id, type_intervention: 'pose', date_prevue: `2099-12-0${id}`, statut: 'a_preparer', installation: 104 })), next: null } })
+      const dialogue = await screen.findByRole('dialog')
+      expect(within(dialogue).getByText(/Premier jour de la pose/)).toBeInTheDocument() // les jours lus, dès l'ouverture
+      expect(screen.queryByText('Préparation…')).toBeNull()
+    } finally { delete installationsApi.getInterventions }
+  })
+
   it('AU7-3 — heure prévue dépassée : « attendue depuis », ou « pas encore partie » ; jamais « arrivée vers »', () => {
     const etat = (chargeA, statut = 'en_route') => { const d = exemple(); d.sur_le_terrain[1].statut = statut; const v = rendre(d, { chargeA }); const e = v.container.querySelector(`.ch-auj__etat[data-statut="${statut}"]`).textContent; v.unmount(); return e }
-    expect(etat(new Date(2026, 11, 18, 8, 50))).toBe('En route · arrivée vers 09:20')
-    expect(etat(new Date(2026, 11, 18, 11, 5))).toBe('En route · attendue depuis 09:20')
-    expect(etat(new Date(2026, 11, 18, 12, 48), 'pas_parti')).toBe('Prévue à 09:20, pas encore partie')
-    expect(etat(new Date(2026, 11, 18, 8, 50), 'pas_parti')).toBe('Pas encore partie')
+    expect(etat(new Date(Date.UTC(2026, 11, 18, 8, 50)))).toBe('En route · arrivée vers 09:20')
+    expect(etat(new Date(Date.UTC(2026, 11, 18, 11, 5)))).toBe('En route · attendue depuis 09:20')
+    expect(etat(new Date(Date.UTC(2026, 11, 18, 12, 48)), 'pas_parti')).toBe('Prévue à 09:20, pas encore partie')
+    expect(etat(new Date(Date.UTC(2026, 11, 18, 8, 50)), 'pas_parti')).toBe('Pas encore partie')
   })
 
   it('AU7-1, AU7-3 — le dernier fait réel servi : arrivée non notée, rentrée, travail terminé', () => {
@@ -920,7 +996,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
       { equipe_id: 3, nom: 'Équipe Karim', statut: 'terminee', etat_libelle: 'travail terminé' }] }
     const { container } = rendre(d)
     expect(container.querySelector('.ch-auj__etat[data-statut="en_route"]').textContent).toBe('En route depuis 08:35, attendue à 09:00, pas d\'arrivée notée')
-    expect(screen.getByRole('region', { name: 'Équipes sorties' }).querySelector('.ch-auj__pied').textContent).toBe('Karim : travail terminé · Hamza : rentrée')
+    expect(screen.getByRole('region', { name: 'Équipes sorties' }).querySelector('.ch-auj__pied').textContent).toBe('Karim\u00a0:\u00a0travail\u00a0terminé · Hamza\u00a0:\u00a0rentrée')
     const libre = [...container.querySelectorAll('.ch-auj__equipe--libre')].map((x) => x.textContent)
     expect(libre).toHaveLength(1) // Hamza a déjà sa carte du jour
     expect(libre[0]).toContain('Travail terminé')
@@ -1224,9 +1300,9 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
     const d = exemple()
     d.equipes_sorties = { sorties: 1, total: 3, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }, { equipe_id: 2, nom: 'Équipe Youssef', statut: 'dispo' }, { equipe_id: 3, nom: 'Équipe Karim', statut: 'dispo' }] }
     d.sur_le_terrain[1].statut = 'pas_parti'
-    expect(pied('Équipes sorties', d)).toBe('Karim : sans chantier · Youssef : pas encore partie')
+    expect(pied('Équipes sorties', d)).toBe('Karim\u00a0:\u00a0sans\u00a0chantier · Youssef\u00a0:\u00a0pas\u00a0encore\u00a0partie')
     d.sur_le_terrain[1].statut = 'rentre'
-    expect(pied('Équipes sorties', d)).toBe('Karim : sans chantier · Youssef : rentrée')
+    expect(pied('Équipes sorties', d)).toBe('Karim\u00a0:\u00a0sans\u00a0chantier · Youssef\u00a0:\u00a0rentrée')
     d.equipes_sorties = { sorties: 1, total: 1, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }] }
     expect(pied('Équipes sorties', d)).toBe('Toutes les équipes sont sorties')
     d.synthese.prets_a_poser = { nombre: 0, chantiers: [] }
