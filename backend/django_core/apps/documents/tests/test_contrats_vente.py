@@ -9,9 +9,11 @@ Run :
     powershell -File scripts/test-backend.ps1 -RestoreDb \
         -Modules "apps.documents.tests.test_contrats_vente"
 """
+import re
 from contextlib import nullcontext
 from datetime import date
 from decimal import Decimal
+from html import unescape
 from types import SimpleNamespace
 from unittest import mock
 
@@ -1319,6 +1321,10 @@ class DureeDeGarantieTapeeTests(SimpleTestCase):
         return contenu, next(g for g in contenu['garanties']
                              if g['cle'] == 'onduleur')
 
+    def _imprime(self, contenu):
+        """Le texte de l'acte, sans balises (l'arabe isole les chiffres)."""
+        return unescape(re.sub(r'<[^>]+>', '', html_de(contenu)))
+
     def test_duree_tapee_prime_sur_le_libelle_produit(self):
         """Défaut attrapé : 60 mois tapés, l'acte imprimait « 10 ans + 5 ans
         d'extension » avec une fin à cinq ans."""
@@ -1327,9 +1333,9 @@ class DureeDeGarantieTapeeTests(SimpleTestCase):
                 contenu, ligne = self._onduleur(60, langue)
                 self.assertEqual((ligne['duree_libelle'], ligne['duree_mois'],
                                   ligne['fin']), ('', 60, '2031-12-05'))
-                html = html_de(contenu)
-                self.assertNotIn('extension', html)
-                self.assertIn(K.C.esc(K.C.duree_mois(60, langue)), html)
+                texte = self._imprime(contenu)
+                self.assertNotIn('extension', texte)
+                self.assertIn(K.C.duree_mois(60, langue), texte)
 
     def test_sans_mois_le_libelle_reste(self):
         for langue in T.LANGUES:
@@ -1337,4 +1343,4 @@ class DureeDeGarantieTapeeTests(SimpleTestCase):
                 contenu, ligne = self._onduleur(None, langue)
                 self.assertEqual((ligne['duree_libelle'], ligne['fin']),
                                  (self.LIBELLE, None))
-                self.assertIn(K.C.esc(self.LIBELLE), html_de(contenu))
+                self.assertIn(self.LIBELLE, self._imprime(contenu))
