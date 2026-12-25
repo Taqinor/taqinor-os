@@ -86,6 +86,31 @@ class RefusNommeLeGesteTests(SimpleTestCase):
         self.assertTrue(phrase.startswith('Valider une intervention est réservé'), phrase)
         self.assertNotIn('nnuler', phrase)
 
+    def test_pv_signe_la_reserve_ne_se_modifie_plus_depuis_l_intervention(self):
+        """RC7-3 — la règle de la fiche chantier, par la porte de l'équipe."""
+        import contextlib
+        from types import SimpleNamespace as N
+        from apps.installations.views.intervention import InterventionViewSet
+        from core.conflit_etat import ConflitEtat
+        reserve = mock.MagicMock(description='Rayure', pk=7)
+        type(reserve).objects = mock.Mock()
+        type(reserve).objects.select_for_update().get.return_value = reserve
+        lue = mock.patch('apps.installations.views.intervention_liens.reserve_en_vigueur', return_value=reserve)
+        vue = InterventionViewSet()
+        vue.get_object = lambda: N(pk=3, company=None, installation=N(pk=1, reference='CH-1'))
+        requete = N(data={'reserve': 7, 'description': 'Autre texte'}, META={}, headers={},
+                    user=N(is_authenticated=True, is_superuser=False, role_id=None, pk=2, role_legacy='responsable'))
+        with lue, mock.patch('django.db.transaction.atomic', contextlib.nullcontext), mock.patch(
+                'apps.installations.selectors_recette.pv_reception_signe', return_value=True), mock.patch(
+                'core.passe_outre.accorde', return_value=False), mock.patch(
+                'apps.installations.views.intervention.ReserveSerializer'), mock.patch(
+                'apps.installations.selectors_recette.refuser_reserve_retiree', side_effect=lambda r, _g: r), mock.patch(
+                'apps.installations.views.intervention_liens.description_ecrite', return_value='Autre texte'):
+            with self.assertRaises(ConflitEtat) as refus:
+                vue.modifier_reserve(requete, pk=3)
+        self.assertIn('Le PV de réception est signé', str(refus.exception.detail))
+        reserve.save.assert_not_called()
+
 
 class RoutesSoeursParProfilTests(TestCase):
     JOUR = datetime.date.today() + datetime.timedelta(days=12)

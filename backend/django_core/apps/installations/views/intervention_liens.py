@@ -423,6 +423,32 @@ def reserve_en_vigueur(interv, pk, geste):
         interv.reserves.filter(id=oa.id_ou_none(pk)).first(), geste)
 
 
+def modifier_la_reserve(reserve, interv, request):
+    """F16 — écrit la description et l'``assignee`` envoyés, sur la réserve
+    relue SOUS VERROU ; PV de réception signé : la règle de la fiche du
+    chantier (``refuser_modification_pv_signe``). Renvoie la réserve relue."""
+    from django.db import transaction
+    from authentication.models import CustomUser
+    from ..selectors_recette import refuser_reserve_retiree
+    from .commissioning import refuser_modification_pv_signe
+    champs = [c for c in ('description', 'assignee') if c in request.data]
+    if not champs:
+        return reserve
+    with transaction.atomic():
+        reserve = refuser_reserve_retiree(
+            type(reserve).objects.select_for_update().get(pk=reserve.pk, intervention=interv),
+            'modification')
+        if interv.installation is not None:
+            refuser_modification_pv_signe(reserve, request, interv.installation)
+        if 'description' in champs:
+            reserve.description = description_ecrite(reserve, request)
+        if 'assignee' in champs:
+            reserve.assignee = CustomUser.objects.filter(
+                id=oa.id_ou_none(request.data.get('assignee')), company=interv.company).first()
+        reserve.save(update_fields=champs)
+    return reserve
+
+
 def devis_de_reserve(reserve, interv, user):
     """XFSM18/ACNC34 — devis de réparation d'une réserve, garde jugée sur la
     réserve relue SOUS VERROU (deux clics croisés : un seul devis). Renvoie
