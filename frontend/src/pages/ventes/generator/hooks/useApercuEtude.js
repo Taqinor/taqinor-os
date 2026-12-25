@@ -154,6 +154,7 @@ export function useApercuEtude(ctx) {
   const calepinagePose = calepinageDuDevis?.a_jour === true && !dirty ? calepinageDuDevis.id : null
   const corpsConception = corpsApercuConception({
     leadId, modeInstallation, fHiver, fEte, consommation: consommationImposee, calepinage: calepinagePose,
+    devis: editId,
     investissement: { sans: totals?.totalSans, avec: totals?.totalAvec },
   })
   // E7d — la composition des LIGNES par option montrée (compte, panneau, onduleur,
@@ -269,7 +270,10 @@ export function useApercuEtude(ctx) {
   // MAJEUR1f — le conseil « Auto » est l'option SERVIE (`livrabilite.option` : une batterie choisie dans la pose ou
   // sur la fiche reste) ; `option` nulle (l'aperçu « avec » seul, non livrable, que personne n'a choisi) : « sans ».
   const optionServie = conceptionEcran.conception?.livrabilite?.option
-  const conseilSansServi = optionServie ? optionServie === 'sans' : batterieInvendableServeur
+  // MAJEUR1i — un devis enregistré, sans retouche : l'option que SON document recommande, servie avec lui.
+  const optionDuDocument = dirty ? null : editDevis?.option_recommandee
+  const conseilSansServi = optionDuDocument ? optionDuDocument === 'Sans batterie'
+    : optionServie ? optionServie === 'sans' : batterieInvendableServeur
   // E7d (CI e2e figures-parite) — les deux options montrées, la conception n'en sert
   // qu'une (nombre de panneaux imposé : le moteur chiffre une option) : l'option avec
   // batterie n'est pas chiffrée — l'écran le DIT, jamais les chiffres de l'option sans.

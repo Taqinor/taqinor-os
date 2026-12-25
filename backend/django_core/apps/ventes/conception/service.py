@@ -320,7 +320,7 @@ class SaisieRefusee(ValueError):
 
 
 def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, saisies=None, imposes=None,
-                      investissement=None):
+                      investissement=None, devis=None):
     """ADEV137/ADEV152 — la sortie du moteur (contrat, clés ``CLES_SORTIE``)
     pour des valeurs TAPÉES et non enregistrées, SANS AUCUNE ÉCRITURE : le
     porteur (lead, ou calepinage sans lead) est copié en mémoire, ses colonnes
@@ -329,7 +329,9 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
     (``composition_imposee.CHAMPS_IMPOSES``, résidentiel). Rend ``(sortie,
     refus du porteur)`` ; ``SaisieRefusee`` pour une saisie hors liste ou
     illisible. E7d (M1) : ``investissement`` = ``{option: MAD TTC de vente}`` des
-    lignes de l'écran, le prix du payback de chaque option (``valeurs._payback``)."""
+    lignes de l'écran, le prix du payback de chaque option (``valeurs._payback``).
+    MAJEUR1i : ``devis`` = le devis ouvert ; la pose écartée par la saisie, le calcul se fait sur SA
+    production (celle de son étude et de son document), pas sur le plan par défaut d'un toit supposé."""
     import copy
 
     from django.core.exceptions import ValidationError
@@ -377,7 +379,8 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
                                                 imposition_du_corps(imposes or {}) or None)
         try:
             resultat = calculer_conception(copie, company, imposes=composition, investissement=prix,
-                                           calepinage_id=pk, souple=souple)
+                                           calepinage_id=pk, souple=souple,
+                                           devis_ouvert=devis if lu is not None and pk is None else None)
         except SimulationEnCours:
             if nomme:
                 raise

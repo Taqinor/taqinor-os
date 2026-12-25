@@ -805,7 +805,8 @@ export function usePersistanceDevis(ctx) {
     // relit. Sans `onEnregistre` : `onDone` comme avant ; la création appelle
     // toujours `onDone` (le panneau bascule alors sur l'aperçu).
     if (embedded && enEdition && onEnregistre) {
-      setEditDevis(d => (d && jetonRef.current ? { ...d, updated_at: jetonRef.current } : d))
+      // MAJEUR1i — l'option du document chargé n'est plus celle du devis enregistré : l'aperçu la redit.
+      setEditDevis(d => (d ? { ...d, updated_at: jetonRef.current || d.updated_at, option_recommandee: null } : d))
       setVersionHistorique(n => n + 1)
       toast.success('Modifications enregistrées.')
       if (res.devisCree?.alertes?.length) {

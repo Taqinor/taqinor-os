@@ -1729,3 +1729,81 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
         self.assertEqual(marqueur(relu)['produits']['panneau'], module.pk)
         self.assertNotEqual(relu.etude_params['dimensionnement'], avant)
         self.assertEqual(self._recommande(), (None, self.SANS))
+
+    def _conseil_de_l_ecran(self):
+        """Le conseil « Auto » de l'écran RETOUCHÉ (``useConceptionEcran``) : l'aperçu libre ; si l'option avec
+        batterie du devis n'a pas son nombre de panneaux, l'aperçu imposé, sans la pose, jugé sur CE devis."""
+        from apps.ventes.domain.classe_ligne import role_de_ligne
+
+        def apercu(calepinage, imposes):
+            reponse = self.api.post('/api/django/ventes/conception/apercu/', {
+                'lead': self.lead.pk, 'devis': self.devis.pk, 'calepinage': calepinage, 'entrees': {},
+                'imposes': imposes}, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.content[:400])
+            return reponse.json()
+
+        roles = {}
+        for ligne in Devis.objects.get(pk=self.devis.pk).lignes.select_related('produit'):
+            if ligne.type_ligne == 'produit' and (ligne.variante or '') in ('', 'avec'):
+                roles.setdefault(role_de_ligne(ligne, lambda: '') or '', ligne)
+        panneaux = int(roles['panneau'].quantite)
+        rendu = apercu(self.calepinage.pk, {})
+        if rendu['valeurs']['avec']['nb_panneaux']['valeur'] != panneaux:
+            rendu = apercu(None, {
+                'nb_panneaux': panneaux, 'panneau_produit_id': roles['panneau'].produit_id,
+                'onduleur_produit_id': roles['onduleur_hybride'].produit_id,
+                'batterie_produit_id': roles['batterie'].produit_id})
+        verdict = rendu['livrabilite'] or {}
+        sans = verdict['option'] == 'sans' if verdict.get('option') else (
+            (verdict.get('avec') or {}).get('livrable') is False)
+        return self.SANS if sans else self.AVEC
+
+    def test_majeur1i_l_ecran_et_le_document_disent_la_meme_option_a_toute_taille(self):
+        """Les 29 tailles de la sonde du juge, saisies à la main sur une pose de 12 panneaux, menu sur « Auto » :
+        l'aperçu de l'écran, le détail servi et le document disent la même option."""
+        tailles = (3, 5, 8, 9, 10, 11, 13, 15, 18, 22, 27, 34)
+        for facture, panneaux in ((self.LIVRABLE, tailles), (self.NON_LIVRABLE, tailles), (700, tailles[:5])):
+            self._devis_genere(facture)
+            for nombre in panneaux:
+                with self.subTest(facture=facture, panneaux=nombre):
+                    lignes = self.api.get(self.url).json()['lignes']
+                    for ligne in lignes:
+                        if 'jinko' in (ligne['designation'] or '').lower():
+                            ligne['quantite'] = nombre
+                    self._poster('replace-lines/', {'lignes': lignes, 'etude_params': {
+                        'scenario': 'Les deux (Sans + Avec)', 'recommended_option': self.AUTO}})
+                    document = self._recommande()[1]
+                    self.assertEqual((self._conseil_de_l_ecran(), self.api.get(self.url).json().get('option_recommandee')),
+                                     (document, document))
+
+    def test_majeur1i_l_apercu_ne_lit_que_le_devis_de_ce_lead_et_de_cette_societe(self):
+        """Un devis d'une autre société est introuvable ; un identifiant illisible est refusé ; le devis d'un autre
+        lead ne juge pas celui de l'écran."""
+        from apps.ventes.conception import moteur
+        from authentication.models import Company
+
+        self._devis_genere(self.LIVRABLE)
+        autre_lead = Lead.objects.create(company=self.company, nom='Autre', ville=self.modele.ville,
+                                         facture_hiver=self.LIVRABLE)
+        lus, calculer = [], moteur.calculer_conception
+
+        def espion(*args, **kwargs):
+            lus.append(kwargs.get('devis_ouvert'))
+            return calculer(*args, **kwargs)
+
+        def apercu(devis):
+            return self.api.post('/api/django/ventes/conception/apercu/', {
+                'lead': self.lead.pk, 'devis': devis, 'calepinage': None, 'entrees': {},
+                'imposes': {'nb_panneaux': 11}}, format='json')
+
+        with mock.patch.object(moteur, 'calculer_conception', espion):
+            self.assertEqual(apercu('x').status_code, 400)
+            self.assertEqual(apercu(self.devis.pk + 9999).status_code, 404)
+            self.assertEqual(apercu(self.devis.pk).status_code, 200)
+            self.assertEqual(lus[-1], self.devis)
+            Devis.objects.filter(pk=self.devis.pk).update(lead=autre_lead)
+            self.assertEqual(apercu(self.devis.pk).status_code, 200)
+            self.assertIsNone(lus[-1])
+        Devis.objects.filter(pk=self.devis.pk).update(company=Company.objects.create(
+            nom='Autre société', slug='autre-societe-majeur1i'))
+        self.assertEqual(apercu(self.devis.pk).status_code, 404)

@@ -523,6 +523,26 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     }
   }, 60000)
 
+  it('MAJEUR1i — devis enregistré : le conseil est l’option de SON document ; retouché, celle de l’aperçu, jugé sur ce devis', async () => {
+    for (const [document_, verdict, attendu, retouche] of [['Avec batterie', REFUS_BATTERIE, CONSEIL_AVEC, CONSEIL_SANS],
+      ['Sans batterie', LIVRABLE, CONSEIL_SANS, CONSEIL_AVEC]]) {
+      ventesApi.apercuConception.mockClear()
+      ventesApi.getDevisById.mockResolvedValue(deuxOptions({}, { option_recommandee: document_ }))
+      servir(verdict)
+      const { container, unmount } = renderEdition()
+      await waitFor(() => expect(ventesApi.apercuConception.mock.calls.some(([c]) => c.imposes?.nb_panneaux === 8)).toBe(true),
+        { timeout: 8000 })
+      expect(ventesApi.apercuConception.mock.calls.every(([c]) => c.devis === 336)).toBe(true)
+      await waitFor(() => expect(badge(container), document_).toEqual(attendu), { timeout: 5000 })
+      await waitFor(async () => {
+        const quantite = container.querySelector('td[data-label="Qté"] input')
+        await act(async () => { fireEvent.change(quantite, { target: { value: quantite.value === '7' ? '6' : '7' } }) })
+        expect(badge(container), `${document_} retouché`).toEqual(retouche)
+      }, { timeout: 8000, interval: 400 })
+      unmount()
+    }
+  }, 60000)
+
   it('MAJEUR1 — « Les deux » : l’écran affiche le verdict de l’aperçu « avec », jamais celui de l’aperçu « sans »', async () => {
     const devis = devisRouvert(RANGEE.lead)
     devis.data.etude_params = { scenario: 'Les deux' }

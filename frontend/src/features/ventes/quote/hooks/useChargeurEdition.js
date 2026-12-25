@@ -104,6 +104,8 @@ export function useChargeurEdition(ctx) {
                      // MAJEUR1e — le devis porte-t-il une option CHOISIE (et non rangée par le serveur) ?
                      option_choisie: Boolean(d.etude_params?.recommended_option)
                        && !d.etude_params.recommended_option_auto,
+                     // MAJEUR1i — l'option que le document de ce devis recommande.
+                     option_recommandee: d.option_recommandee ?? null,
                      // ADEV123/ADEV125 — les suppositions DITES à la création du
                      // devis automatique (contrat devis_journal_auto.json).
                      // Lot 69 : suivies de la ville de production supposée, servie par le serveur.
