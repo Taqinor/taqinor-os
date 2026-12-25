@@ -50,7 +50,7 @@ import {
   jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
   refusServeur, auLarge, direArret, direRelus, direSansMessage, joursPerimes,
 } from './PlanningSemaine.helpers'
-import { Alerte, BandeEquipe, BandeMeteo, Coche, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
+import { Alerte, BandeEquipe, BandeMeteo, Coche, PiedAPlacer, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
 import RechercheAilleurs from './PlanningRecherche'
 import DialoguePosition from './PlanningPosition'
 import { dateDuJourMaroc, heureMaroc, todayLocalIso } from '../../lib/dateLocale'
@@ -1830,7 +1830,7 @@ export function PlanningSemaine() {
               </div>
             )
           })}
-          {(placables.length > 0 || retirable) && <p className="pl-placer__aide">{placables.length > 0 && <span>Glissez une carte sur un jour libre de la grille.</span>}{retirable && <span>Glissez ici une pose de la grille pour lui retirer sa date.</span>}</p>}
+          <PiedAPlacer glisser={placables.length > 0} retirable={retirable} nb={(data.a_placer ?? []).length} />
         </section>
         <section className="pl-charge" aria-label="Charge de la semaine">
           <h2 className="pl-cote__titre">Charge de la semaine</h2>

@@ -355,6 +355,14 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 .chantiers-v2 .pl-dialogue__case { display: flex; align-items: center; gap: 10px; min-height: var(--ch-cible); font-size: 13px; font-weight: 600; cursor: pointer; }
 .chantiers-v2 .pl-dialogue__case input { flex: 0 0 auto; width: 18px; height: 18px; accent-color: var(--ch-navy); }
 .chantiers-v2 .pl-placer__aide > span { display: block; }
+/* Des cartes sous le bord : le nombre se lit au bas du cadre. Hauteur nulle, il ne déplace aucune carte. */
+.chantiers-v2 .pl-placer__reste { display: block; position: sticky; bottom: -8px; z-index: 1; flex: none; height: 0; }
+.chantiers-v2 .pl-placer__reste > button {
+  position: absolute; inset: auto 0 0; box-sizing: border-box; height: 36px; min-height: 0; padding: 14px 0 4px; border: 0; cursor: pointer;
+  background: linear-gradient(to bottom, transparent, var(--ch-surface) 40%); color: var(--ch-texte-1); font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center;
+}
+.chantiers-v2 .pl-placer__reste > button::before { content: ''; position: absolute; inset: -8px 0 0; }
+.chantiers-v2 .pl-placer__reste > button:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: -2px; }
 .chantiers-v2 .pl-dialogue__retirer { margin-right: auto; }
 .chantiers-v2 .pl-dialogue__pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
 .chantiers-v2 .pl-dialogue__encours { flex: 1 1 auto; font-size: 13px; color: var(--ch-texte-2); }
@@ -414,10 +422,19 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   /* Quatre équipes et deux cartes au plus (`data-aise`) : la place ne manque pas, les cartes de droite
      gardent les espaces de la maquette. */
   .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer { padding: 16px 20px 12px; }
+  .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer__reste { bottom: -12px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer__item { padding: 9px 14px 9px 10px; margin-bottom: 8px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-charge { padding: 16px 20px 8px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-charge__equipe { gap: 5px; margin-bottom: 8px; }
   .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-charge__equipe { gap: 2px; margin-bottom: 6px; }
+  /* Cinq équipes et plus sous un conflit : une équipe sans jour pris tient sur une ligne, sa barre vide au
+     bout, et les lignes se serrent. Tout reste écrit ; la place rendue va à « À placer ». */
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) .pl-charge__ligne { line-height: 16px; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) :is(.pl-charge__double, .pl-charge__absence) { line-height: 14px; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) { flex-direction: row; align-items: center; gap: 10px; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) > .pl-charge__ligne { flex: 1 1 auto; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) .pl-charge__ligne em { min-width: 0; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) > .pl-charge__barre { flex: 0 0 140px; }
   /* Des bandes plus serrées : toutes les lignes de la semaine à l'écran. Les lignes du haut (barre,
      jours, météo) et la légende gardent, elles, les hauteurs de la maquette (T12-PLA-1). */
   .ch-coque[data-cadre='plein'] .pl-equipe { gap: 4px; padding: 8px 8px 6px 0; }
