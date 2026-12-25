@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2';
 import { buildViewerModel, parseRoofLayout, type RoofLayoutZoneGeometry } from '../../lib/proposition';
 import { buildViewerFullPlan, gridFromGeometry } from './viewerFullModel';
+import { orientationEmise } from './orientationDocument';
 import { PLAN_DEG2M, modulesDuDocument, panelQuadsLngLat } from './modulesGeo';
 import { buildZone } from './viewerOnly';
 
@@ -265,5 +266,33 @@ describe('pose portrait écrite au pan seulement - plan 2D et repli dessinent co
       });
     });
     expect(pairesEnChevauchement(rects)).toBe(0);
+  });
+});
+
+// Un module du catalogue de 1,134 m de large, quatre colonnes sur deux rangées ; le dernier module est tourné à la main.
+const M580 = { id: 'm580', longueurMm: 2278, largeurMm: 1134, pmaxWc: 580 };
+const poseeAvecUnTourne = (pas: number, rang: number, extra: Partial<RoofLayoutZoneGeometry> = {}) => {
+  const droits = [0, 1].flatMap((r) => [0, 1, 2, 3].map((c) => ({ cx: c * pas, cy: -r * rang })));
+  const panels = [...droits, { cx: 4 * pas + 0.4, cy: -rang, angleDeg: 90 }];
+  return geo({ moduleId: 'm580', tiltDeg: 0, flush: false, count: panels.length, panels, ...extra });
+};
+/** Les rectangles du plan 2D de l'ERP (le VRAI `modulesDuDocument`), en mètres dans le repère du pan. */
+function planErp(g: RoofLayoutZoneGeometry): Rect[] {
+  const kx = PLAN_DEG2M * Math.cos((g.origin[1] * Math.PI) / 180);
+  const [pan] = modulesDuDocument(layoutBrut({ ...g }, { modules: [M580] }));
+  return pan.quads.map((q) => q.map(([lng, lat]) => [(lng - g.origin[0]) * kx, (lat - g.origin[1]) * PLAN_DEG2M] as Pt));
+}
+const largeurs = (rects: Rect[]) => [...new Set(rects.map((r) => Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]).toFixed(3)))];
+const droitsDe = (g: RoofLayoutZoneGeometry, rects: Rect[]) => rects.filter((_, i) => !g.panels[i].angleDeg);
+
+describe('un module tourné à la main n’efface pas le sens des autres', () => {
+  it('écrit par l’atelier puis relu par le plan 2D : les autres restent en portrait, sans chevauchement', () => {
+    const brut = poseeAvecUnTourne(1.154, 2.3);
+    const g = { ...brut, ...orientationEmise({ panelOrientation: 'portrait' }, brut.panels) };
+    expect(g.panelOrientation).toBe('portrait');
+    const rects = droitsDe(g, planErp(g));
+    expect(largeurs(rects)).toEqual(['1.134']);
+    expect(pairesEnChevauchement(rects)).toBe(0);
+    expect(g.panels.at(-1)!.angleDeg).toBe(90);
   });
 });

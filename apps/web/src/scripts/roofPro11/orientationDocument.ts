@@ -13,18 +13,18 @@ const estPose = (v: unknown): v is PoseModule => v === 'portrait' || v === 'land
 
 /**
  * `{ panelOrientation }` à émettre pour un pan, ou `{}` (clé omise) quand elle serait inventée :
- * pose absente ou inconnue, aucun module posé, pavage mixte dont un module n'a pas d'`orient`, ou
- * placement libre où un module porte une rotation propre non nulle (`angleDeg`, CALX113).
+ * pose absente ou inconnue, aucun module posé, ou pavage mixte dont un module n'a pas d'`orient`.
+ * Un module tourné à la main (`angleDeg`, CALX113) n'efface rien : son angle s'ajoute à SA pose, les autres
+ * gardent la leur ; sans le sens écrit, les lecteurs les couchaient tous en paysage.
  * En `mixed`, l'appelant écrit `orient` sur CHAQUE module (`panelOrientation === 'mixed'`).
  * Quand CHAQUE module porte son `orient` (placement libre, pavage mixte), ce sont eux qui disent la pose : la
  * grille re-pavée par un réglage peut en annoncer une autre, que la planche dessinerait sur les modules tenus.
  */
 export function orientationEmise(
   grille: { panelOrientation?: unknown } | null | undefined,
-  panneaux: ReadonlyArray<{ orient?: unknown; angleDeg?: unknown }>,
+  panneaux: ReadonlyArray<{ orient?: unknown }>,
 ): { panelOrientation?: PoseDuPan } {
   if (!panneaux.length) return {};
-  if (panneaux.some((p) => typeof p.angleDeg === 'number' && Number.isFinite(p.angleDeg) && p.angleDeg !== 0)) return {};
   const tousOrientes = panneaux.every((p) => estPose(p.orient));
   const sens = new Set(panneaux.map((p) => p.orient));
   const pose = tousOrientes ? (sens.size === 1 ? panneaux[0].orient : 'mixed') : grille?.panelOrientation;

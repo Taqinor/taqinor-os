@@ -727,10 +727,10 @@ describe('ACAL608 — la pose du pan (`panelOrientation`, `orient`) écrite à l
     expect(g.panels.every((p) => !('orient' in p))).toBe(true);
   });
 
-  it('placement libre : `angleDeg` non nul ⇒ clé omise ; sans rotation ⇒ écrite', () => {
-    const pl = plan('landscape', trois);
-    expect('panelOrientation' in sortie(pl, [{ cx: 0, cy: 0, angleDeg: 12 }])).toBe(false);
-    expect(sortie(pl, [{ cx: 0, cy: 0 }, { cx: 1, cy: 0, angleDeg: 0 }]).panelOrientation).toBe('landscape');
+  it('placement libre : un module tourné (`angleDeg`) n’efface pas le sens du pan', () => {
+    const pl = plan('portrait', trois), g = sortie(pl, [{ cx: 0, cy: 0, angleDeg: 90 }, { cx: 2, cy: 0 }]);
+    expect([g.panelOrientation, g.panels[0].angleDeg, 'angleDeg' in g.panels[1]]).toEqual(['portrait', 90, false]);
+    expect(sortie(plan('landscape', trois), [{ cx: 0, cy: 0 }, { cx: 1, cy: 0, angleDeg: 0 }]).panelOrientation).toBe('landscape');
   });
 });
 
