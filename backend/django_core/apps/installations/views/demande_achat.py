@@ -39,7 +39,7 @@ from ..models import (
     DemandeAchat, DemandeAchatLigne, EtapeApprobationAchat,
     RegleApprobationAchat,
 )
-from ..permissions import PeutApprouverDemandeAchat
+from ..permissions import PeutApprouverDemandeAchat, la_route_accepte
 from ..serializers import (
     DemandeAchatSerializer, DemandeAchatLigneSerializer,
     EtapeApprobationAchatSerializer, RegleApprobationAchatSerializer,
@@ -90,6 +90,10 @@ def _exiger_brouillon(demande):
 
 #: ACHT12 — seul champ d'en-tête modifiable hors brouillon (épingle terrain).
 CHAMPS_ENTETE_LIBRES = frozenset({'epinglee'})
+
+#: Les écritures de la liste dont chaque ligne dit si le compte les a.
+ECRITURES_SERVIES = ('soumettre', 'approuver', 'refuser', 'approuver_etape',
+                     'rejeter_etape', 'generer_bcf')
 
 
 def _toucher_demande(demande):
@@ -198,6 +202,21 @@ class DemandeAchatViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, ChatterViewSetMi
             voulu = params.get('archivees') in ('1', 'true', 'True')
             qs = qs.filter(archivee=voulu)
         return qs
+
+    # La liste dit ce que ce compte peut écrire : `peut_creer` sur l'enveloppe,
+    # `ecritures` par demande (faux ⇔ la route répond 403). Les gardes ne
+    # regardent que le compte et la portée est la société, déjà celle de la
+    # page : un seul jugement par page. L'état de la demande (409) n'est pas jugé.
+    def list(self, request, *args, **kwargs):
+        reponse = super().list(request, *args, **kwargs)
+        if isinstance(reponse.data, dict) and 'results' in reponse.data:
+            vue, user = type(self), request.user
+            reponse.data['peut_creer'] = la_route_accepte(vue, 'create', user)
+            ecritures = {
+                cle: la_route_accepte(vue, cle, user) for cle in ECRITURES_SERVIES}
+            for ligne in reponse.data['results']:
+                ligne['ecritures'] = dict(ecritures)
+        return reponse
 
     def _check_all_tenant(self, serializer):
         company = self.request.user.company

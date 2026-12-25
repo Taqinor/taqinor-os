@@ -482,3 +482,65 @@ describe('DemandesAchatList — rejeu lot 2 R4 (un 403 n’est pas une liste vid
     expect(estAutoriseEntree(entree, 'responsable', [])).toBe(true)
   })
 })
+
+describe('DemandesAchatList — boutons selon le droit servi par la liste', () => {
+  const demande = (plus) => ({
+    id: 7, reference: 'DA-202607-0007', objet: 'Fixations', statut: 'brouillon', priorite: 'haute',
+    chantier: null, bon_commande: null, lignes: [], note: '', ...plus,
+  })
+  const servir = (enveloppe, rows) => installationsApi.getDemandesAchat.mockResolvedValue({
+    data: { count: rows.length, next: null, previous: null, results: rows, ...enveloppe } })
+  const cas = [['faux', false], ['vrai', true], ['non servi', undefined]]
+
+  it.each(cas)('« Nouvelle demande » : `peut_creer` %s', async (_, valeur) => {
+    servir(valeur === undefined ? {} : { peut_creer: valeur }, [])
+    render(<DemandesAchatList />, { wrapper: makeWrapper() })
+    expect((await screen.findAllByText("Aucune demande d'achat"))[0]).toBeInTheDocument()
+    const boutons = screen.queryAllByRole('button', { name: /Nouvelle demande/ })
+    if (valeur === false) {
+      expect(boutons).toHaveLength(0)
+      expect(screen.queryByText(/avec « Nouvelle demande »/)).toBeNull()
+      expect(screen.getByText(/Lecture seule/)).toBeInTheDocument()
+    } else {
+      expect(boutons.length).toBeGreaterThan(0)
+      expect(screen.queryByText(/Lecture seule/)).toBeNull()
+    }
+  })
+
+  it('le lien « ?chantier= » n’ouvre pas de formulaire à qui ne peut pas créer', async () => {
+    servir({ peut_creer: false }, [demande()])
+    render(<DemandesAchatList />, {
+      wrapper: makeWrapper({ initialEntries: ['/chantiers/demandes-achat?chantier=5'] }) })
+    await screen.findAllByText('DA-202607-0007')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByLabelText('Objet')).toBeNull()
+  })
+
+  const actions = [
+    ['soumettre', 'brouillon', /Soumettre pour approbation/],
+    ['approuver', 'soumise', /^Approuver$/],
+    ['refuser', 'soumise', /^Refuser$/],
+    ['generer_bcf', 'approuvee', /Générer le BCF/],
+  ]
+  it.each(actions.flatMap((a) => cas.map((c) => [...a, ...c])))(
+    'détail : %s (demande %s, %s), droit %s', async (cle, statut, nom, _, valeur) => {
+      servir({}, [demande({ statut, ...(valeur === undefined ? {} : { ecritures: { [cle]: valeur } }) })])
+      render(<DemandesAchatList />, { wrapper: makeWrapper() })
+      fireEvent.click((await screen.findAllByText('DA-202607-0007'))[0])
+      await screen.findByRole('dialog')
+      expect(screen.queryAllByRole('button', { name: nom })).toHaveLength(valeur === false ? 0 : 1)
+    })
+
+  it('étapes : « Rejeter » et « Approuver l’étape » suivent chacun leur droit', async () => {
+    installationsApi.approuverDemandeAchat.mockRejectedValue({
+      response: { status: 409, data: { detail: 'validez les étapes via « approuver-etape ».' } } })
+    installationsApi.getEtapesApprobationDA.mockResolvedValue({
+      data: [{ id: 3, niveau: 1, statut: 'en_attente', statut_display: 'En attente', approbateur_nom: null }] })
+    servir({}, [demande({ statut: 'soumise', ecritures: { approuver_etape: true, rejeter_etape: false } })])
+    render(<DemandesAchatList />, { wrapper: makeWrapper() })
+    fireEvent.click((await screen.findAllByText('DA-202607-0007'))[0])
+    fireEvent.click(await screen.findByRole('button', { name: /^Approuver$/ }))
+    expect(await screen.findByRole('button', { name: /Approuver l.étape/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Rejeter/ })).toBeNull()
+  })
+})
