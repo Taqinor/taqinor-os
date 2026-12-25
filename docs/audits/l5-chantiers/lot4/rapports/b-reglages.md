@@ -1,7 +1,7 @@
 # Lot 4, lane b : montants servis hors du module Chantiers
 
 Branche `lane/l5ch4b-reglages`, tirée de `origin/dev-l5-chantiers-lot3` (`137d610aa7`), qui y a été refusionnée
-(`cd45cec818`) avant la poussée. Aucune PR, aucune fusion dans le lot, aucun déploiement.
+avant chaque poussée. Aucune PR, aucune fusion dans le lot, aucun déploiement.
 
 | Point | SHA | État |
 |---|---|---|
@@ -9,8 +9,12 @@ Branche `lane/l5ch4b-reglages`, tirée de `origin/dev-l5-chantiers-lot3` (`137d6
 | 2. Montants dans les textes de visite | `fe13365799` | corrigé ; tests par la route écrits, non lancés |
 | 3. Boutons de contact d'un lead opposé | aucun | relevé et question seulement |
 | 4. Son d'un mémo réservé, copié dans les documents | `cea1b28be5` | corrigé ; tests par la route écrits, non lancés |
+| 5. Demande de signature sur un document caché | `83642a9e61` | corrigé ; test par la route écrit, non lancé |
+| 6. Boutons d'écriture offerts puis refusés | aucun | relevé seulement (section 5) |
 
-`origin/lane/l5ch4-srv-terrain` (`a09677cce9`) est fusionnée dans cette branche, avec le lot 3 à jour (`def50bce0`).
+`origin/lane/l5ch4-srv-terrain` (`a09677cce9`) est fusionnée dans cette branche, avec le lot 3 (`5ed2daa95e`, fusion
+`57e009613`). Les deux avaient corrigé la même corbeille de photo : il reste une seule règle (`refus_photo`), et les
+gardes de la route sont lues par `permissions.la_route_accepte`.
 
 ## 1. Réglages d'argent de la société
 
@@ -115,20 +119,95 @@ Précédents : D-ACVI-7 (message de devis, visite ou cadence refusé) et D-ACVI-
   qui l'a déposé. Une autre copie du même fichier est écartée aussi.
 - Tests par la route, cinq profils : `apps/ged/tests/test_wir73_beat_task.py`.
 
-**Contournement restant, non corrigé** : créer une demande de signature (`apps/ged/views.py:3233` et `:3362`) borne le
-document à la société, pas à ce que le compte voit. D'après le code, un Technicien responsable qui devine le numéro
-d'un document caché pourrait donc le lire par le lien de signature. Cela vaut pour tout document caché, pas seulement les sons.
-Le partage public, lui, exige déjà un document visible.
+**Demande de signature** (`demandes-signature/` et `creer-multi/`) : le document est cherché parmi ceux que le compte
+voit. Caché ou inconnu, la réponse est la même (404, « Document inconnu. ») et rien n'est créé. Test par la route :
+`apps/ged/tests/test_permissions_contract.py`. Restent bornés à la société seule, sans lecture du contenu : l'archivage
+légal (`apps/ged/views.py:2899`) et le gel légal (`:3007`), qui disent donc encore si un numéro existe. Non corrigés.
+
+## 5. Relevé : boutons d'écriture offerts à un profil que la route refuse
+
+Lecture seule, sur `83642a9e61`. 35 cas distincts. Droits (403) : gardes réelles des routes jouées en mémoire avec les
+rôles semés. Portée (404) : requête SQL des vraies fonctions, sans appel réel sur une base. Côté écran : lu dans le code.
+Les comptes sans rôle fin et les rôles créés à la main n'ont pas été examinés.
+
+- **Lecteurs** : Viewer et Utilisateur. **Hors portée** : Technicien ou Technicien responsable qui lit la fiche par son
+  équipe, alors que ni lui ni les siens n'en sont responsables, désignés ou créateurs. La lecture est large, l'écriture stricte.
+- Chemins : `P/` = `frontend/src/pages/`, `I/` = `frontend/src/features/installations/`, `S/` = `backend/django_core/apps/installations/`,
+  `A/` = `backend/django_core/apps/`.
+
+### Fiche du chantier et demandes d'achat (écran Matériel : aucun cas)
+
+| # | Bouton | Profils | Écran | Route et garde | Réponse | Drapeau lu |
+|---|---|---|---|---|---|---|
+| 1 | Fil : écrire une note | Lecteurs, Admin Ventes ; hors portée | `I/fiche/FicheChantier.jsx:128`, `FilChantier.jsx:189` | `noter/`, `S/views/installation.py:390` | 403 ; 404 | aucun |
+| 2 | Fil : déposer un fichier | Lecteurs ; Admin Ventes | `I/fiche/FicheChantier.jsx:132`, `FilChantier.jsx:192` | `records/attachments/`, `A/records/views.py`, `A/records/serializers.py:106` | 403 ; 404 | aucun |
+| 3 | Photos : ajouter, changer de phase | Lecteurs | `P/installations/ChantierPhotos.jsx:370, 422` | même garde que 2 | 403 | aucun |
+| 4 | Check-list : cocher | Lecteurs, Admin Ventes ; membre d'équipe non désigné | `P/installations/ChantierChecklist.jsx:128, 246` | `cocher-checklist/`, `S/views/installation.py:390`, `S/selectors_portee.py:126` | 403 ; 404 | aucun |
+| 5 | Check-list : photo d'une étape | Lecteurs, Admin Ventes ; hors portée (le fichier est déposé, PUIS 404) | `P/installations/ChantierChecklist.jsx:171, 262` | `checklist-photo/`, `S/views/installation.py:1043` | 403 ; 404 | aucun |
+| 6 | Fiche de recette et pompage : ouvrir, enregistrer, relevé I-V, réserves | Lecteurs, Admin Ventes ; hors portée | `P/installations/ChantierGateTimeline.jsx:358, 390, 449, 718, 984` | `recette/`, `reserves/`, `lever/` : `S/views/installation.py:338` ; `S/views/commissioning.py:104, 292` | 403 ; 404 | aucun |
+| 7 | Générer le pack de remise (échec MUET) | Lecteurs, Admin Ventes ; hors portée | `P/installations/ChantierGateTimeline.jsx:941, 1039` | `pack-remise/`, `S/views/installation.py:338` | 403 ; 404 | aucun |
+| 8 | Noter mes relevés | hors portée | `P/installations/InstallationDetail.jsx:1627` | `recette/`, même garde | 404 | code de rôle, pas `peut_remplir` |
+| 9 | Équipement : Supprimer | Technicien responsable, toujours | `P/installations/InstallationDetail.jsx:589, 1744` | `sav/equipements/<id>/`, `A/sav/views.py:439` | 403 | `equipement_gerer`, la route exige un administrateur |
+| 10 | Replanifier la pose (ordinateur) | Technicien responsable hors portée | `I/fiche/FicheChantier.jsx:198` | `planifier-pose/`, `S/views/assistant.py:141` | 404 | codes de rôle, pas `peut_modifier` |
+| 11 | Noter l'appel | Technicien responsable hors portée | `I/fiche/PretAPoser.jsx:69` | `confirmation-date-pose/`, `S/confirmation_pose.py:54` | 404 | `peut_confirmer`, calculé sans la portée |
+| 12 | Rappel par WhatsApp (GET, rien n'est écrit) | Technicien responsable hors portée | `I/fiche/FicheChantier.jsx:222` | `lien-whatsapp/`, `S/views/assistant.py:179` | 404 | geste servi, calculé sans la portée |
+| 13 | Demandes d'achat : créer, soumettre | Lecteurs | `P/installations/DemandesAchatList.jsx:469, 664, 781` | `demandes-achat/`, `S/views/demande_achat.py:163` | 403 | aucun |
+
+### Intervention
+
+| # | Bouton | Profils | Écran | Route et garde | Réponse | Drapeau lu |
+|---|---|---|---|---|---|---|
+| 14 | Corbeille d'un n° de série | les deux techniciens si la désignation porte un montant écrit par un autre ; tous si déjà au parc (409) | `I/InterventionCapturePanels.jsx:485` | `supprimer-serial/`, `S/views/intervention_liens.py:330` | 403 ; 409 | aucun, alors que `peut_supprimer` est servi |
+| 15 | Commander les manques | les deux techniciens, Responsable | `I/InterventionFieldExecution.jsx:341` | `commander-manques/`, `S/views/intervention.py:300` | 403 | aucun |
+| 16 | Statut (glisser, menu), note et toutes les écritures des panneaux | Lecteurs | `P/interventions/InterventionsPage.jsx:129, 152, 396, 463, 517` | `S/views/intervention.py:337` | 403 | aucun, sauf « Validée », valider la consommation et le lien du compte rendu |
+| 17 | Un mot pour demain | techniciens affectés, chantier hors portée | `I/terrain/FinDeJournee.jsx:489` | `chantiers/<id>/noter/`, `S/views/installation.py:263` | 404 | aucun |
+| 18 | Mémos : enregistrer, corriger, supprimer | hors portée | `I/InterventionCapturePanels.jsx:764, 777, 790` | `S/selectors_portee.py:81` | 404 | corbeille seule, sans la portée |
+| 19 | Consommé : quantité, ajouter, valider | hors portée | `I/InterventionCapturePanels.jsx:541, 671, 680` | idem | 404 | `peut_valider`, sans la portée |
+| 20 | Réserves : ajouter, résoudre | hors portée | `I/InterventionCapturePanels.jsx:862, 876` | idem | 404 | aucun |
+| 21 | Outils : rendu, confirmer le retour | hors portée | `I/InterventionCapturePanels.jsx:922, 929` | idem | 404 | aucun |
+| 22 | Sur le toit : cocher | hors portée | `I/InterventionFieldExecution.jsx:1319, 1463` | `cocher-checklist/`, `S/selectors_portee.py:126` | 404 | aucun |
+| 23 | Liens de suivi et du compte rendu | hors portée | `P/interventions/InterventionsPage.jsx:428, 463` | `S/selectors_portee.py:81` | 404 | `peut_partager_rapport`, sans la portée |
+| 24 | Ajouter la note | Technicien, intervention d'un collègue | `P/interventions/InterventionsPage.jsx:517` | `S/views/intervention_liens.py:169` | 403 | aucun |
+| 25 | Départ dépôt, Check-in | technicien n'ayant pas accepté la notice GPS | `I/InterventionFieldExecution.jsx:626, 630` | `S/views/intervention.py:830, 882` | 403 | aucun (Ma journée bloque avant) |
+
+### Réception et Planning
+
+| # | Bouton | Profils | Écran | Route et garde | Réponse | Drapeau lu |
+|---|---|---|---|---|---|---|
+| 26 | Générer le pack de remise | Lecteurs, Admin Ventes | `I/reception/ReceptionChantier.jsx:655` | `pack-remise/`, `S/views/installation.py:338` | 403 | aucun |
+| 27 | Le même | hors portée | idem | `S/views/installation.py:263` | 404 | aucun |
+| 28 | Calendrier général : glisser | Lecteurs, Commercial terrain | `P/CalendarPage.jsx:78, 195` | `reporting/calendar/reschedule`, `A/reporting/calendar.py:35` | 403 | `editable`, toujours vrai |
+| 29 | Le même | Technicien responsable hors portée | idem | `A/reporting/calendar.py:411, 424` | 404 | `editable`, toujours vrai |
+| 30 | Ma journée : statut, arrivée | Lecteurs nommés dans l'équipe (rare) | `P/interventions/MaJourneePage.jsx:697, 1488, 1544` | `S/views/intervention.py:378` | 403 | aucun |
+| 31 | Chantiers : glisser étape ou date, action groupée | Technicien responsable hors portée | `P/installations/InstallationsPage.jsx:173, 209` | PATCH, `S/views/installation.py:263` | 404 | `peut_modifier` de la liste, sans la portée |
+| 32 | Planning semaine : redater, retirer | idem | `P/installations/PlanificationPage.jsx:1507, 1622` | `planifier-pose/`, PATCH | 404 | `peut_modifier`, sans la portée (`S/planning_semaine.py:607`) |
+| 33 | Calendrier par technicien : glisser | idem | `P/installations/PlanificationPage.jsx:314, 368, 434` | PATCH, `S/views/intervention.py:219` | 404 | `technicien_assign` seul |
+| 34 | Déposer sur « Validée » | idem | `P/interventions/InterventionsPage.jsx:608` | PATCH, `S/selectors_portee.py:81` | 404 | `peut_valider`, sans la portée |
+| 35 | Aujourd'hui : Replanifier, Donner des nouvelles | idem | `I/ecrans/AujourdhuiChantiers.jsx:142, 170, 237` | `S/views/chantier_synthese.py:61`, `planifier-pose/` | 404 | `geste` servi, sans la portée |
+
+**Pour corriger ensuite** :
+- le refus de portée est un choix écrit du serveur : cacher le bouton, ne pas élargir la route sans décision du fondateur ;
+- `peut_remplir`, déjà servi par la fiche, suit la règle des routes pour 1 et 5 à 8 ; pour 4 il est trop étroit : le
+  technicien désigné a le droit de cocher et le perdrait.
+
+**Vu en passant, côté serveur, non corrigé** : `gps-consentements/` accepte le rôle Technicien pour lister, créer et révoquer le
+consentement d'un collègue de la société (gardes jouées pour chaque rôle ; `S/views/gps_tracking.py:206`), alors que le
+commentaire réserve ces gestes au responsable et à l'administrateur. La liste des positions passe la même garde, bornée à la
+portée du compte (`:300`). Aucun écran n'y mène le Technicien.
 
 ## Vérifications
 
-Lancé sur la branche, `lane/l5ch4-srv-terrain` et lot 3 compris :
-- 20 tests sans base des sept modules touchés : OK ; 100 tests de ces modules exigent la base et n'ont pas tourné ;
-- flake8 (120 colonnes) : OK ; `lint-imports` : 22 gardés, 0 cassé ;
-- `check_api_shapes`, `check_duplicats_litteraux`, `check_ownership`, `check_platform` : OK ;
-- `check_forme_code` contre `origin/main` : OK. Contre `dev-l5-chantiers-lot3` : ÉCHEC, deux constats
-  (`apps/installations/selectors.py` et `serializers.py`, +2 lignes chacun), fichiers modifiés par `lane/l5ch4-srv-terrain` seule ;
-- empreinte de structure du CODEMAP : PÉRIMÉE, déjà sur `lane/l5ch4-srv-terrain` seule (le lot 3 est à jour).
+Lancé sur `83642a9e61`, lot 3 (`5ed2daa95e`) compris :
+- `check_forme_code` contre `origin/main` ET contre `dev-l5-chantiers-lot3` : OK ; `selectors.py` et `serializers.py` sont
+  revenus sous leur limite sans changer de comportement ; empreinte du CODEMAP : OK ;
+- flake8 (120 colonnes) sur les fichiers modifiés, `lint-imports` (22 gardés, 0 cassé), `check_api_shapes`, `check_duplicats_litteraux`, `check_ownership`,
+  `check_platform` : OK ;
+- vitest, `ReceptionChantier` et `InterventionFieldExecution.materiel` : 87 tests OK ;
+- sans base : les deux routes de signature rendent 404 « Document inconnu. » quand le document n'est pas visible (visibilité
+  simulée) ; `peut_supprimer` d'une photo et d'un relevé joué pour les 15 rôles semés ; l'adresse de la photo d'une réserve.
+
+Lancé sur `cea1b28be5`, AVANT cette fusion : 20 tests sans base des sept modules touchés OK ; leurs 100 tests avec base n'ont
+pas tourné.
 
 Lancé dans chaque lane avant l'intégration, rapporté par elle : rejeu sans base des vraies vues pour les rôles semés
 (réglages : 15 clés pour Directeur, Commercial responsable et Commercial, 0 pour les deux techniciens ; visites :
@@ -138,7 +217,8 @@ Lancé dans chaque lane avant l'intégration, rapporté par elle : rejeu sans ba
 - `ReglagesArgentParLaRouteTests` (8 tests) et les classes avec base de `visites/tests/test_montants_reserves.py` ;
 - `test_visite_compte_rendu_calque.py` (adapté), `GelSelecteursTests` de `test_l5_gel.py`, les suites existantes des deux
   applications, l'offline et le CRM ;
-- les tests avec base de `ged/tests/test_wir73_beat_task.py` et les suites existantes de la GED ;
+- les tests avec base de `ged/tests/test_wir73_beat_task.py` et `test_permissions_contract.py`, ceux des corbeilles
+  (`installations/tests_montants_reserves.py`, `tests_argent_chantier.py`) et les suites existantes de la GED ;
 - le vrai rendu WeasyPrint ;
 - `docs/openapi-schema.yml` : non régénéré, `champs_ignores` n'y est pas décrit pour ces routes.
 
@@ -149,7 +229,7 @@ Lancé dans chaque lane avant l'intégration, rapporté par elle : rejeu sans ba
 ## Reste à faire et questions
 
 1. Lancer avec la base les tests de la liste « N'a PAS tourné ».
-2. Fusionner la branche dans le lot, poser les deux lignes « Nouveau fichier car : », rafraîchir le CODEMAP.
+2. Fusionner la branche dans le lot, poser les deux lignes « Nouveau fichier car : ».
 3. Régénérer `docs/openapi-schema.yml` si `champs_ignores` doit y être décrit.
 
 Questions fermées pour le fondateur, sans réponse à ce jour :
@@ -159,4 +239,7 @@ Questions fermées pour le fondateur, sans réponse à ce jour :
 3. Total TTC du devis dans une visite, lu par le Technicien responsable et le Commercial terrain : (a) laissé (D-ACAL-106),
    (b) retiré au Technicien responsable seul, (c) retiré aux deux ?
 4. Réglages d'argent vides à l'écran pour le Technicien responsable : (a) afficher « réservé » (recommandé), (b) laisser vides ?
-5. Demande de signature sur un document que le compte ne voit pas : (a) refusée comme un document inconnu (recommandé), (b) laissée ?
+5. Consentements GPS : (a) réservés au responsable, à l'administrateur et au Directeur (recommandé, règle déjà écrite
+   dans le code), (b) laissés ouverts au Technicien ?
+
+En attendant, le choix le plus prudent est tenu : aucune donnée ni aucun droit ouvert, et rien changé sur ces cinq points.
