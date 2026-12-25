@@ -26,7 +26,8 @@ Ce qui n'en est pas un : un mot d'argent SANS nombre introduit (« Prix du
 câble à revoir, rangée 3 panneau 12 ») ; « remise en état » (pas une remise
 d'argent) ; un nombre suivi d'un nom d'objet ou d'un mois (« avoir 3 câbles »,
 « doit poser 4 chevrons », « le 15 janvier ») ; « doit revenir le 15 » ; un
-téléphone, même après « prix convenu » ; « montant » pièce de structure
+téléphone, même après « prix convenu » ; un MODÈLE de matériel (« Onduleur Deye
+12K ») ; la RÉFÉRENCE collée devant un montant (« B51 900 DH » : 900 DH) ; « montant » pièce de structure
 (« Montant 45 tordu ») ; un rang ou une référence (« Tranche 2
 du chantier », « semaine 12 », « Facture ONEE 45872 ») ; un nombre nu ailleurs
 (« 96 panneaux », « 3 jours », « 10 mm² », une date, « 15 % du solde ») ; un
@@ -131,7 +132,8 @@ _QUANTITE = re.compile(
     r"|promise?s|comptants?|esp[èe]ces|des|les|ces|ses|mes|tes|nos|vos|d[èe]s|pas|ils|cas|bas|ttc)\b)"
     r"(?:[^\W\d_]{2,}[sx]\b|janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre"
     r"|novembre|d[ée]cembre|c[âa]ble|chevron|tuile|rail|crochet|panneau|module|onduleur|batterie|coffret"
-    r"|disjoncteur|rang[ée]e|[ée]tage)\b",
+    r"|disjoncteur|rang[ée]e|[ée]tage|boulon|[ée]crou|rondelle|cheville|cosse|connecteur|collier|tige|profil[ée]"
+    r"|goulotte|m[èe]tre|rouleau|touret|carton|fusible)\b",
     re.IGNORECASE)
 #: Un téléphone n'est jamais un montant.
 _TELEPHONE = re.compile(r"(?:\+|00)?(?:212)?0?[5-8]\d{8}(?!\d)|0\d(?:[ .]\d\d){4}")
@@ -196,12 +198,60 @@ def _est_une_date(texte, debut, fin):
     return bool(_MOIS.match(texte, fin) or _AVANT_UN_JOUR.search(texte, max(0, debut - 12), debut))
 
 
+#: Le calibre d'un MODÈLE d'onduleur (« Onduleur Deye 12K ») : une marque, au
+#: plus trois mots de type, puis le nombre et un K CAPITAL. Listes FERMÉES : une
+#: batterie, un onduleur sans marque, un prénom ou « à » entre les deux, un
+#: « 12k » minuscule (la façon d'écrire une somme) restent des montants.
+_CALIBRE = re.compile(
+    rf"\b(?:deye|huawei|veichi|growatt|sungrow|solis|goodwe|sma|fronius|victron|sofar|solax|schneider|ingeteam|kstar)"
+    rf"(?:[{_ESP}]+(?:onduleurs?|variateurs?|hybrides?|sun|solaires?|r[ée]seau|triphas[ée]s?|monophas[ée]s?"
+    rf"|basse\s+tension|haute\s+tension)){{0,3}}[{_ESP}]+$", re.IGNORECASE)
+_NOMBRE_K = re.compile(r"\d+(?:[.,]\d+)?K")
+
+
+def _est_un_calibre(texte, debut, fin):
+    """« 12K » de « Onduleur Deye 12K » : le modèle, pas une somme. Dans le
+    doute c'en est une : dès qu'un mot d'argent est dans la proposition
+    (« Onduleur Deye 12K vendu ») ou suit le nombre (« 12K cash »)."""
+    if not _NOMBRE_K.fullmatch(texte, debut, fin) or not _CALIBRE.search(texte, 0, debut):
+        return False
+    depart = max((m.end() for m in _DEBUT_DE_PROPOSITION.finditer(texte, 0, debut)), default=0)
+    borne = _DEBUT_DE_PROPOSITION.search(texte, fin)
+    arrivee = borne.start() if borne else len(texte)
+    return not (_A_PAYER.match(texte, fin) or _MOT_D_ARGENT.search(texte, depart, arrivee)
+                or _VERBE_D_ARGENT.search(texte, depart, arrivee))
+
+
+#: Une RÉFÉRENCE collée au premier groupe d'un nombre (« B51 900 DH »,
+#: « F-2026-0042 900 DH ») : une à trois capitales, puis des chiffres. Un mot
+#: d'argent, une devise ou un petit mot collé par erreur (« DE51 900 DH »)
+#: n'en est pas une : le nombre reste entier.
+_REFERENCE = re.compile(
+    r"(?<![^\W_])(?!(?:DH|DHS|MAD|EUR|USD|KDH|TTC|HT|TVA|A|DE|DU|DES|LE|LA|LES|UN|UNE|ET|OU|EN|AU|AUX|SUR|PAR"
+    r"|NET|PU|PT|PX|TOT|DUE?)(?![A-Z]))(?:[A-Z]{1,3}|[A-Z]{1,3}-(?:\d+-)+)$")
+_PREMIER_GROUPE = re.compile(rf"\d+[{_ESP}]+(?=\d)")
+
+
+def _avec_devise(texte):
+    """``(début, fin, nombre, correspondance)`` de chaque somme écrite avec sa
+    devise — la référence collée au premier groupe n'en fait pas partie, un
+    calibre de matériel n'en est pas une."""
+    for m in AVEC_DEVISE.finditer(texte):
+        debut, nombre = m.start(), m.group('n') or m.group('n2')
+        if m.group('n') and debut == m.start('n') and _REFERENCE.search(texte, 0, debut):
+            groupe = _PREMIER_GROUPE.match(texte, debut, m.end('n'))
+            if groupe:
+                debut, nombre = groupe.end(), nombre[groupe.end() - debut:]
+        if not _est_un_calibre(texte, debut, m.end()):
+            yield debut, m.end(), nombre, m
+
+
 def portees(texte):
     """Les portées ``(début, fin)`` de chaque montant écrit de ``texte``,
     dans l'ordre, sans chevauchement."""
     if not isinstance(texte, str) or not texte:
         return []
-    trouvees = [m.span() for m in AVEC_DEVISE.finditer(texte)]
+    trouvees = [(debut, fin) for debut, fin, _nombre, _m in _avec_devise(texte)]
     for mots, lien in ((_MOT_D_ARGENT, _INTRODUIT), (_VERBE_D_ARGENT, _GOUVERNE)):
         for mot in mots.finditer(texte):
             fin = _FIN_DE_PROPOSITION.search(texte, mot.end())
@@ -245,8 +295,8 @@ def montants_en_dirhams(texte):
     """Les montants en DIRHAMS écrits en chiffres dans ``texte`` (Decimal),
     par la même détection (« 5 KDH » = 5 000)."""
     sortie = []
-    for m in AVEC_DEVISE.finditer(str(texte or '')):
-        nombre, devise = m.group('n') or m.group('n2'), (m.group('d') or m.group('d2') or '').lower()
+    for _debut, _fin, nombre, m in _avec_devise(str(texte or '')):
+        devise = (m.group('d') or m.group('d2') or '').lower()
         if nombre and not devise.startswith(('eu', '€')):
             mille = devise.startswith('k') or bool(m.group('k'))
             sortie.append(_valeur(nombre) * (1000 if mille else 1))

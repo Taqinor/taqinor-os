@@ -123,6 +123,51 @@ class ContreVerificationAdverseTests(SimpleTestCase):
         self.assertEqual([t for t in ('Payé 40 000 sur 81 000',) if len(M.portees(t)) != 2], [])
 
 
+class ProduitOuMontantTests(SimpleTestCase):
+    """Un nom de produit ou une référence n'est pas un montant ; un nombre
+    suivi d'une devise en est un. Colonnes : texte, lecture interne, document
+    du client."""
+    TABLE = (
+        # Le modèle d'un onduleur : lisible (ROUGE sans la correction).
+        ('Onduleur Deye 12K', 'Onduleur Deye 12K', 'Onduleur Deye 12K'),
+        ('Onduleur hybride Deye 12K triphasé', 'Onduleur hybride Deye 12K triphasé',
+         'Onduleur hybride Deye 12K triphasé'),
+        ('Onduleur Deye 12K 900 DH', 'Onduleur Deye 12K [x]', 'Onduleur Deye 12K'),
+        # … et rien d'autre : une somme écrite « 12k » reste cachée.
+        ('Onduleur Deye 12k', 'Onduleur Deye [x]', 'Onduleur Deye'),
+        ('Onduleur Deye à 12K', 'Onduleur Deye à [x]', 'Onduleur Deye à'),
+        ('Onduleur Deye 12K vendu', 'Onduleur Deye [x] vendu', 'Onduleur Deye vendu'),
+        ('Prix onduleur Deye 12K', 'Prix onduleur Deye [x]', ''),
+        ('Onduleur Deye 12K cash', 'Onduleur Deye [x] cash', 'Onduleur Deye'),
+        ('Batterie Dyness 12K', 'Batterie Dyness [x]', 'Batterie Dyness'),
+        ('Karim 12K', 'Karim [x]', 'Karim'),
+        # La référence collée devant le montant reste entière (ROUGE : « B »).
+        ('B51 900 DH', 'B51 [x]', 'B51'), ('Modèle B51 1 900,50 DH', 'Modèle B51 [x]', 'Modèle B51'),
+        ('F-2026-0042 900 DH', 'F-2026-0042 [x]', 'F-2026-0042'),
+        # Un petit mot, une devise ou un mot d'argent collé n'est pas une référence.
+        ('PAR51 900 DH', 'PAR[x]', 'PAR'), ('A51 900 DH', 'A[x]', ''), ('PU51 900 DH', 'PU[x]', 'PU'),
+        ('TOTAL51 900 DH', 'TOTAL[x]', ''), ('soit 51 900 DH', 'soit [x]', ''),
+        # P46-03 : une quantité n'est jamais réservée au bureau ; la somme, si.
+        ('Il manque 1 800', 'Il manque 1 800', 'Il manque 1 800'),
+        ('Il manque 1 800 m de câble', 'Il manque 1 800 m de câble', 'Il manque 1 800 m de câble'),
+        ('Reste 1 800 boulon à poser', 'Reste 1 800 boulon à poser', 'Reste 1 800 boulon à poser'),
+        ('Il manque 1 800 DH', 'Il manque [x]', 'Il manque'),
+        ('Il manque 1 800 sur le règlement', 'Il manque [x] sur le règlement', 'Il manque'),
+        # Sans devise ni mot d'argent : lisible, question posée au fondateur.
+        ('Location nacelle 900', 'Location nacelle 900', 'Location nacelle 900'),
+    )
+
+    def test_table(self):
+        for texte, lecture, document in self.TABLE:
+            with self.subTest(texte=texte):
+                self.assertEqual(M.sans_montant(texte, '[x]', expression=True), lecture)
+                self.assertEqual(M.sans_proposition(texte), document)
+
+    def test_la_somme_lue_est_celle_du_montant_seul(self):
+        """ROUGE sans la correction : 51 900 lus pour « B51 900 DH »."""
+        self.assertEqual([int(v) for v in M.montants_en_dirhams('B51 900 DH, puis 51 900 DH')], [900, 51900])
+
+
 class DatesTests(SimpleTestCase):
     """Une date n'est jamais un montant ; « dû » (accent) reste un mot d'argent."""
 
