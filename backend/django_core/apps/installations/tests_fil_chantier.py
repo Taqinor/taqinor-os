@@ -22,7 +22,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Client, Lead
-from apps.installations.models import InstallationActivity
+from apps.installations.models import Installation, InstallationActivity
 from apps.installations.services import create_installation_from_devis
 from apps.roles.models import Role
 from apps.ventes.models import Devis
@@ -75,7 +75,6 @@ class PhrasesDuFilTests(SimpleTestCase):
         from django.utils import timezone
 
         from apps.installations import carte_chantier, fil_chantier
-        from apps.installations.models import Installation
         produits = {pk: SimpleNamespace(pk=pk, nom=nom, role_devis=role, categorie=None)
                     for pk, nom, role in ((1, 'Panneau 550 W', ''), (2, 'Onduleur 5 kW', ''),
                                           (3, 'Transport', 'transport'))}
@@ -366,7 +365,7 @@ class FilChantierTests(TestCase):
         non proposée au client n'était pas comptée. Mutants : le son d'un mémo,
         un PDF, un autre chantier ou une autre société comptés ⇒ échec."""
         from django.contrib.contenttypes.models import ContentType
-        from apps.installations.models import Installation, Intervention
+        from apps.installations.models import Intervention
         from apps.records.models import Attachment
 
         def pose(inst):
@@ -460,8 +459,15 @@ class FilChantierTests(TestCase):
         self.assertNotIn('message_client', self._genres(r))
 
     def test_compteurs_non_mesures(self):
+        # Le devis accepté du chantier : « Devis signé », seul document que la
+        # page du client liste ici ; un chantier annulé ne lui en montre aucun.
+        vide = CONTRAT['exemple_vide']['compteurs']
+        page = _auth(self.directeur).get(f'{BASE}{self.inst.id}/suivi-client/').data
+        self.assertEqual([d['libelle'] for d in page['documents']], ['Devis signé'])
         r = self._fil(self.directeur)
-        self.assertEqual(r.data['compteurs'], CONTRAT['exemple_vide']['compteurs'])
+        self.assertEqual(r.data['compteurs'], {**vide, 'documents': len(page['documents'])})
+        Installation.objects.filter(pk=self.inst.pk).update(annule=True)
+        self.assertEqual(self._fil(self.directeur).data['compteurs'], vide)
         self.assertEqual(r.data['page'], 1)
         self.assertEqual(r.data['suite'], 0)
 
