@@ -153,6 +153,12 @@ revision_abandonnee = django.dispatch.Signal()
 # devis n'est écrit (règle #4).
 conception_recalculee = django.dispatch.Signal()
 
+# APOD80 — Émis par ``apps.ventes.domain.modifiabilite`` quand un devis ACCEPTÉ
+# est réellement modifié (passe-outre du Directeur) : une fois par geste, dans
+# sa transaction, après l'écriture de ``modifie_apres_acceptation``. Arguments :
+# devis (relu, toujours accepté), user (ou ``None``). Aucun statut n'est écrit.
+devis_modifie_apres_acceptation = django.dispatch.Signal()
+
 __all__ = [
     'devis_accepted',
     'devis_acceptation_annulee',
@@ -164,4 +170,5 @@ __all__ = [
     'document_pdf_generated',
     'revision_abandonnee',
     'conception_recalculee',
+    'devis_modifie_apres_acceptation',
 ]
