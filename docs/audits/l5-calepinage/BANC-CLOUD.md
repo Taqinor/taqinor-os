@@ -4450,3 +4450,52 @@ module de moins sur 2 toits pour plus de kWh.
 relectures croisées, vitesse. Faits avant et non refaits : pose automatique, pose directe, cotes, pans inclinés.
 **Non vérifié** : sur `8ae6cd6c0d`, les mesures de pose, de scène 3D et de cotes n'ont pas été refaites (ni le moteur ni
 la planche n'y changent) : la lane de port les refait ; rien n'a été vu dans un vrai navigateur.
+
+## Contre-vérification Opus : `lot69/cloud-pose-libre-azimut` @ `1db9328988`
+
+**Verdict : PEUT ENTRER DANS MAIN.** Le défaut est corrigé partout où il a été mesuré, aucune régression géométrique.
+Fusion à blanc : 0 fichier en conflit sur `7c806cd318` et sur `8ae6cd6c0d`. Une lane ajoute les restes ci-dessous et porte
+la branche sur le dernier `main` → `lot69/cloud-pose-libre-azimut-2` (pas encore rendue) ; `1db9328988` est reprenable en
+l'état sans attendre.
+
+Ce que voit un poseur : sur un toit plat en placement libre, rouvrir puis enregistrer garde la pose plein sud (azimut 180,
+12 modules, aucun chevauchement). Avant, elle partait en est-ouest avec 10 paires qui se chevauchaient.
+
+| Point | Verdict | Mesure du vérificateur (`main` → branche) |
+|---|---|---|
+| Périmètre | VRAI | 7 fichiers, +160 / −27, tous dans `apps/web` ; aucun interdit, aucun test neuf |
+| Atelier réel, 12 toits | VRAI | réouverture : 1 → 0 bascule, 10 → 0 paires, 2 → 0 hors toit ; ombrage, horizon, annuler, zones : idem ; après obstacle au centre 5 → 0, en coin 2 → 0 |
+| Coût, 72 cas toit × obstacle | VRAI | `main` change l'azimut 14 fois sur 72, la branche 0 ; 5 cas perdent, 8 gagnent, 59 égaux ; total 1 283 → 1 293 modules ; pire perte −3 (7 × 10 : 10 → 7), meilleur gain +10 |
+| Puces Famille / Azimut | VRAI | toujours prises, depuis les trois familles, dossier neuf ou rouvert, et tiennent au redessin |
+| Anciens documents, incliné, automatique | VRAI, sauf cas limites | aucune exception ; 30 / 30 identiques à `main` ; 3 cas limites basculent encore (un seul panneau sans famille ni azimut ; est-ouest sans famille ni face ; document sans inclinaison ni sens), déjà faux sur `main` |
+| Serveur | VRAI | planche 12 modules, DXF 12 contours, 0 chevauchement, azimut 180 |
+| Tests | VRAI, avec réserve | allerRetour 61 / 61, optimizer 151 / 151, layoutEditor 109 / 109, suite 38 / 38, userJourney 56 / 57 (le 57e : délai de 90 s sous charge, vert seul) ; `npm run check` 0 dépassement. Le total « 178 » de la lane n'a pas été retrouvé (113 / 113 comptés) |
+| Mutations | PARTIEL | verrou retiré : 2 rouges ; relecture des panneaux retirée : 1 rouge ; azimut est-ouest seul retiré : 0 rouge (reste C) |
+
+Les 5 cas qui perdent des modules étaient géométriquement VALIDES sur `main`, mais à un autre azimut que celui choisi, sans
+que l'atelier le dise. La branche dit combien de modules sont retirés (« plus de place sur le toit ») et le kWc du
+document suit.
+
+**Défaut trouvé dans `main` (préexistant, identique sur la branche)** : en placement libre, cliquer une puce qui change
+l'azimut fait tourner les modules SUR PLACE : 16 à 18 paires qui se chevauchent sur 20 modules, jusqu'à 4 hors du toit ;
+l'atelier compte 20 modules / 14,4 kWc et les enregistre sans avertir. Donné à la lane (correction seulement si locale).
+
+**À la fusion avec le toit en L** (lu dans le code, non exécuté) : `freeMode.ts::relacherSensFige` de `cloud-sur-main-2`
+reconstruit `{areaId, tiltDeg}` et effacerait la famille et l'azimut figés ici : le défaut pourrait revenir. 1 fichier en
+conflit avec `cloud-sur-main-2` (`freeMode.ts`), 4 avec `cloud-pose-en-l-cotes`. **Les deux branches ne doivent pas
+entrer l'une après l'autre sans rejouer la sonde de réouverture** : le banc fera cet assemblage quand les deux ports
+seront rendus.
+
+**Restes donnés à la lane** : (C) le branchement de l'azimut est-ouest de `completerVerrousPoseLibre` n'est couvert par
+aucun test ; (D) les cas neufs d'`allerRetour` sont à 30 s alors que `main` a porté ses cas lents à 120 s ; (E)
+l'assertion « aucun chevauchement après obstacle » a disparu quand le cas a été déplacé de fichier (le banc la fait
+remettre : un test ne perd pas une assertion en changeant de fichier).
+
+**À trancher par le fondateur** : après un obstacle, tenir l'azimut choisi quitte à perdre jusqu'à 3 modules, ou proposer
+l'autre azimut quand il en garde plus ? Aucune règle écrite trouvée. Avis du vérificateur : tenir l'azimut et afficher
+« un autre azimut en garderait N ».
+
+**Refait après le redémarrage du banc** : arbre recréé, build relancé, 5 tranches de la grille sur 12 (bilan identique),
+userJourney, suite et allerRetour en entier, mutation azimut.
+**Non vérifié** : un vrai navigateur (atelier joué sous jsdom) ; parcours serveur avec base ; tests sur la fusion avec
+`8ae6cd6c0d` (seule l'absence de conflit est vue).
