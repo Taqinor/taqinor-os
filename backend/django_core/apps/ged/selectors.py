@@ -98,6 +98,33 @@ def _voit_montants_vente(user):
     return user.can_view_sale_prices and 'ventes_voir' in (user.role.permissions or [])
 
 
+def _sans_les_sons_reserves(qs, user):
+    """``qs`` sans les sons de mémos réservés au bureau pour ``user``, importés
+    des pièces jointes. Mémo ou pièce supprimés depuis : plus rien ne dit si le
+    son portait un montant, seul qui l'a déposé le garde. Le fichier fait foi,
+    donc une copie du document est écartée aussi."""
+    from apps.installations.selectors_sons import cles_des_sons_reserves
+    from apps.records.models import Attachment
+    from core.texte_libre import masque
+
+    from .models import PieceJointeImportee
+    if not user.company_id or not masque(user):
+        return qs
+    versions = DocumentVersion.objects.filter(company_id=user.company_id)
+    cles = cles_des_sons_reserves(user)
+    cles.update(versions.filter(
+        mime__startswith='audio/',
+        document_id__in=PieceJointeImportee.objects.filter(
+            company_id=user.company_id, document__isnull=False).exclude(
+            attachment_id__in=Attachment.objects.filter(
+                company_id=user.company_id).values('pk')).values('document_id'),
+    ).exclude(uploaded_by_id=user.pk, uploaded_by__isnull=False).values_list('file_key', flat=True))
+    cles.discard('')
+    if not cles:
+        return qs
+    return qs.exclude(pk__in=versions.filter(file_key__in=cles).values('document_id'))
+
+
 def documents_visible_to_user(user):
     """GED8 + GED19 — Documents d'une société filtrés par l'ACL coffre-fort + GED19.
 
@@ -119,6 +146,7 @@ def documents_visible_to_user(user):
     qs = Document.objects.filter(supprime_le__isnull=True)
     if user.company_id:
         qs = qs.filter(company_id=user.company_id)
+    qs = _sans_les_sons_reserves(qs, user)
     if getattr(user, 'is_admin_role', False) or user.is_superuser:
         return qs
     # Couche 1 — ACL coffre-fort (GED8).
@@ -372,6 +400,7 @@ def documents_corbeille(user):
     qs = Document.objects.filter(supprime_le__isnull=False)
     if user.company_id:
         qs = qs.filter(company_id=user.company_id)
+    qs = _sans_les_sons_reserves(qs, user)
     if getattr(user, 'is_admin_role', False) or user.is_superuser:
         return qs
     # Couche 1 — ACL coffre-fort (GED8), comme `documents_visible_to_user`.
