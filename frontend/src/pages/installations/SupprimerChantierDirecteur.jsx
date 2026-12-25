@@ -21,7 +21,9 @@ import { canonicalStatus } from '../../features/installations/statuses'
 // Étapes où la suppression est permise à l'équipe (miroir AUD304 côté serveur :
 // `views/installation.py::_STATUTS_SUPPRESSION_AUTORISEE`) — n'ouvre ni ne ferme
 // rien : elle choisit seulement s'il faut confirmer ici ou laisser le serveur demander.
-const ETAPES_SANS_GEL = ['signe', 'materiel_commande', 'planifie']
+// APOD13 — exportée : comparée au contrat partagé `chantier_suppression_etapes.json`.
+// eslint-disable-next-line react-refresh/only-export-components
+export const ETAPES_SANS_GEL = ['signe', 'materiel_commande', 'planifie']
 
 export default function SupprimerChantierDirecteur({ installation, onDeleted }) {
   const estDirecteur = useEstDirecteur()

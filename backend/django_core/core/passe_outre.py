@@ -53,7 +53,8 @@ PREFIXE_JOURNAL = 'Passe-outre du directeur'
 def est_directeur(user):
     """Le compte porte-t-il l'autorité « Directeur » ?
 
-    Même règle que ``installations.services.est_directeur`` (AUD326) :
+    UNIQUE source de la règle (APOD10 : ``installations.services``, la
+    configuration des étapes et le dossier contractuel la lisent ici) :
     superuser toujours ; rôle fin → il porte ``journal_activite_voir``, le
     droit réservé au Directeur ; compte hérité sans rôle fin → palier
     administrateur (le propriétaire)."""
