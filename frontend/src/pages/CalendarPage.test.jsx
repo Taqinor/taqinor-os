@@ -22,6 +22,10 @@ vi.mock('../api/crmApi', () => ({ default: { getAssignableUsers: vi.fn() } }))
 const navigateMock = vi.fn()
 vi.mock('react-router-dom', async (orig) => ({ ...(await orig()), useNavigate: () => navigateMock }))
 
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { resolveCss } from '../test/readCss.mjs'
+import { DialogContent, Dialog, DialogTitle } from '../ui/Dialog'
 import reportingApi from '../api/reportingApi'
 import crmApi from '../api/crmApi'
 import CalendarPage from './CalendarPage'
@@ -30,6 +34,12 @@ import { ConfirmProvider } from '../providers/ConfirmProvider'
 
 const ANCIEN = 'https://erp.example.invalid/ics/ancien'
 const NOUVEAU = 'https://erp.example.invalid/ics/nouveau'
+
+// La marge haute qu'une fenêtre reçoit de la coquille : la dernière règle qui la vise.
+const COQUILLE = resolveCss(join(dirname(fileURLToPath(import.meta.url)), '../styles/deploy/02-coquille.css')).replace(/\/\*[\s\S]*?\*\//g, '')
+const margeHaute = (fenetre) => [...COQUILLE.matchAll(/(?:^|\})\s*(\.safe-top[^{]*)\{([^}]*)(?=\})/g)]
+  .filter(([, cible]) => cible.trim().replace(/:where\(([^)]*)\)/g, '$1').split(',').some((s) => fenetre.matches(s.trim())))
+  .map(([, , corps]) => corps.match(/padding-top:\s*([^;]+);/)?.[1]).filter(Boolean).at(-1)
 
 // ADRG113 — l'écran lit les droits (useCanListAssignableUsers) : store auth réel.
 const ADMIN = { role: 'admin', role_nom: 'Directeur', permissions: [] }
@@ -49,6 +59,13 @@ function rendre(auth = ADMIN) {
       </MemoryRouter>
     </Provider>,
   )
+}
+
+async function ouvrirAbonnementPuisFenetre() {
+  const user = userEvent.setup()
+  await ouvrirAbonnement(user)
+  await user.click(screen.getByRole('button', { name: 'Régénérer le lien' }))
+  return user
 }
 
 async function ouvrirAbonnement(user) {
@@ -183,6 +200,9 @@ describe('CalendarPage : glisser refusé par le serveur', () => {
     ['chantier clôturé', { response: { status: 409, data: {
       detail: 'Ce chantier est clôturé : sa pose ne se planifie plus.', field: 'chantier', code: 'chantier_cloture' } } },
     'Ce chantier est clôturé : sa pose ne se planifie plus.'],
+    ['personne absente ce jour-là', { response: { status: 409, data: {
+      detail: 'Karim est en congé du 14 au 16 : la pose ne peut pas être fixée ce jour-là. Choisissez une autre date.', code: 'absence' } } },
+    'Karim est en congé du 14 au 16 : la pose ne peut pas être fixée ce jour-là. Choisissez une autre date.'],
     ['refus sans raison servie', { response: { status: 409, data: {} } }, 'Replanification impossible.'],
   ])('%s : la phrase est affichée, la carte reste à sa date', async (_cas, refus, phrase) => {
     const date = `${new Date().toISOString().slice(0, 8)}12`
@@ -198,6 +218,16 @@ describe('CalendarPage : glisser refusé par le serveur', () => {
     await waitFor(() => expect(screen.getByText(phrase)).toHaveAttribute('role', 'alert'))
     expect(within(caseDu(container, '12')).getByText('Pose — CH-1')).toBeInTheDocument()
     expect(within(caseDu(container, '14')).queryByText('Pose — CH-1')).toBeNull()
+  })
+})
+
+describe('CalendarPage : le titre d’une fenêtre ne touche plus le haut', () => {
+  it('la fenêtre commune garde sa marge de 20 px ; une fenêtre sans marge voulue reste sans marge', async () => {
+    const user = await ouvrirAbonnementPuisFenetre()
+    expect(margeHaute(await screen.findByRole('alertdialog'))).toBe('max(1.25rem, env(safe-area-inset-top))')
+    await user.keyboard('{Escape}')
+    render(<Dialog open><DialogContent className="p-0"><DialogTitle>Plein bord</DialogTitle></DialogContent></Dialog>)
+    expect(margeHaute(await screen.findByRole('dialog', { name: 'Plein bord' }))).toBe('env(safe-area-inset-top)')
   })
 })
 
