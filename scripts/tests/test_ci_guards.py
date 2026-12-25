@@ -20,18 +20,26 @@ verrouille :
 """
 from __future__ import annotations
 
+import argparse
 import io
+import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
 
 import ci_guards  # noqa: E402 — après sys.path/setup() (D-ENF22)
 import ci_fast_gate_steps  # noqa: E402 — après sys.path/setup() (D-ENF22)
+from scripts import controle_branche as cb  # noqa: E402 — après sys.path/setup() (D-ENF22)
 
 _SCRIPT_RE = re.compile(r"python\s+(?:-\S+\s+)*scripts/([\w_]+\.py)")
 _UNITTEST_RE = re.compile(r"python\s+-m\s+unittest\s+scripts\.tests\.([\w_]+)")
@@ -420,6 +428,186 @@ class TypeDeCleTests(unittest.TestCase):
                     sans_type.append(nom)
         self.assertGreater(lisant, 40)  # la detection ne s'est pas videe
         self.assertEqual(sans_type, [], "ajoutez `TYPE_DE_CLE = \"par_symbole\"` (ou par_ligne) apres les imports")
+
+
+# --- Outils « scripts plutôt que tokens » (25/12/2026) : contrôle, assemblage, rapports cloud ---
+GARDES = '''GARDES = {
+    'stage-names': [('Garde A', 'python garde.py a.txt', '.')],
+    'backend-lint-fast': [('Garde B', 'python garde.py b.txt', '.'),
+                          ('Test outil', 'python -m unittest scripts.tests.test_outil', '.')],
+}
+'''
+TEST_OUTIL = """import os
+if os.path.exists('reglage_outil.txt'):
+    raise SystemExit('réglage refusé')
+"""
+GARDE = "import pathlib, sys\nsys.exit('mauvais' in pathlib.Path(sys.argv[1]).read_text())\n"
+# Faux vitest : un fichier *.test.js qui contient « mauvais » est rouge ; « panne » = aucun rapport.
+VITEST = '''
+import fs from 'node:fs'; import path from 'node:path';
+const a = process.argv.slice(2), sortie = a.find((x) => x.startsWith('--outputFile=')).slice(13);
+const r = fs.readdirSync('.').filter((f) => f.endsWith('.test.js')).map((f) => {
+  const t = fs.readFileSync(f, 'utf8'); if (t.includes('panne')) process.exit(3);
+  const rouge = t.includes('mauvais');
+  return { name: path.resolve(f), status: rouge ? 'failed' : 'passed',
+    assertionResults: [{ status: rouge ? 'failed' : 'passed', fullName: 'compte',
+      failureMessages: ['attendu 1'] }] }; });
+fs.writeFileSync(sortie, JSON.stringify({ testResults: r }));
+process.exit(r.some((x) => x.status === 'failed') ? 1 : 0);
+'''
+ESLINT = """
+import fs from 'node:fs'; const a = process.argv; fs.writeFileSync(a[a.indexOf('-o') + 1], '[]');
+"""
+
+
+@unittest.skipUnless(shutil.which('git') and shutil.which('node'), 'git et node requis')
+class TestControleBranche(unittest.TestCase):
+    def setUp(self):
+        dossier = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(dossier.cleanup)
+        self.racine = Path(dossier.name).resolve()
+        self.depot, self.sorties = self.racine / 'depot', self.racine / 'sorties'
+        self.sorties.mkdir()
+        self.ecrire('scripts/ci_guards.py', GARDES)
+        self.ecrire('garde.py', GARDE)
+        self.ecrire('scripts/tests/test_outil.py', TEST_OUTIL)
+        self.ecrire('.gitignore', 'node_modules\n__pycache__\n')
+        for nom in ('a.txt', 'b.txt', 'frontend/x.test.js', 'frontend/y.test.js'):
+            self.ecrire(nom, 'bon')
+        self.ecrire('frontend/package-lock.json', json.dumps({'packages': {}}))
+        self.ecrire('frontend/node_modules/.package-lock.json', json.dumps({'packages': {}}))
+        self.ecrire('frontend/node_modules/vitest/vitest.mjs', VITEST)
+        self.ecrire('frontend/node_modules/eslint/bin/eslint.js', ESLINT)
+        cb.git(self.depot, 'init', '--quiet', '--initial-branch=base')
+        self.commettre()
+        cb.git(self.depot, 'checkout', '--quiet', '-b', 'branche')
+
+    def ecrire(self, nom, texte):
+        chemin = self.depot / nom
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        chemin.write_text(texte, encoding='utf-8')
+
+    def commettre(self):
+        cb.git(self.depot, 'add', '-A')
+        cb.git(self.depot, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.hooksPath=/dev/null',
+               'commit', '--quiet', '-m', 'essai')
+
+    def controler(self, base='base'):
+        self.commettre()
+        self.ecrire('frontend/node_modules/vitest/vitest.mjs', VITEST)
+        options = argparse.Namespace(jobs=2, complet=False, base=base, sans_django=True)
+        tete = cb.git(self.depot, 'rev-parse', 'HEAD')
+        # Ici le dépôt sert aussi de copie : ses faux node_modules sont un vrai dossier, à ne pas retirer.
+        with mock.patch.object(cb, 'retirer_liens'):
+            etat, lignes, _ = cb.controler(self.depot, tete, options, self.sorties, self.depot, self.racine / 'outils')
+        return etat, '\n'.join(lignes)
+
+    def test_branche_saine_verte(self):
+        self.ecrire('frontend/x.test.js', 'bon aussi')
+        etat, texte = self.controler()
+        self.assertEqual(etat, cb.VERT, texte)
+        self.assertIn('2 gardes', texte)
+        self.assertIn('2 fichiers de test frontend', texte)
+
+    def test_garde_et_test_casses_par_la_branche_rouges_et_nommes(self):
+        self.ecrire('b.txt', 'mauvais')
+        self.ecrire('frontend/x.test.js', 'mauvais')
+        etat, texte = self.controler()
+        self.assertEqual(etat, cb.ROUGE, texte)
+        self.assertIn('Garde B', texte)
+        self.assertNotIn('Garde A', texte)
+        self.assertIn('frontend/x.test.js', texte)
+        self.assertIn('compte — attendu 1', texte)
+        self.assertNotIn('hors de cause', texte)
+
+    def test_rouge_deja_sur_la_base_non_impute(self):
+        cb.git(self.depot, 'checkout', '--quiet', 'base')
+        self.ecrire('a.txt', 'mauvais')
+        self.ecrire('frontend/y.test.js', 'mauvais')
+        self.commettre()
+        cb.git(self.depot, 'branch', '--force', 'branche', 'base')
+        cb.git(self.depot, 'checkout', '--quiet', 'branche')
+        self.ecrire('frontend/x.test.js', 'bon aussi')
+        etat, texte = self.controler()
+        self.assertEqual(etat, cb.VERT, texte)
+        self.assertIn('hors de cause (2)', texte)
+        cache = list((self.racine / 'outils' / 'bases').glob('*.json'))
+        self.assertEqual(len(cache), 1)
+        # Deuxième contrôle : la base est lue au cache, plus rien n'y est rejoué.
+        cb.git(self.depot, 'checkout', '--quiet', 'branche')
+        shutil.rmtree(self.sorties / 'base')
+        self.ecrire('frontend/x.test.js', 'encore bon')
+        self.assertEqual(self.controler()[0], cb.VERT)
+        self.assertEqual(list((self.sorties / 'base').iterdir()), [])
+
+    def test_panne_de_vitest_jamais_verte(self):
+        self.ecrire('frontend/x.test.js', 'panne')
+        etat, texte = self.controler()
+        self.assertEqual(etat, cb.NON_JUGE, texte)
+        self.assertIn('aucun rapport', texte)
+
+    def test_dependances_d_une_autre_version_non_jugees(self):
+        self.ecrire('frontend/package-lock.json',
+                    json.dumps({'packages': {'node_modules/z': {'version': '2.0.0'}}}))
+        etat, texte = self.controler()
+        self.assertEqual(etat, cb.NON_JUGE, texte)
+        self.assertIn('npm ci', texte)
+
+    def test_test_d_outil_joue_seulement_si_concerne(self):
+        self.ecrire('b.txt', 'bon aussi')
+        self.assertEqual(self.controler()[0], cb.VERT)
+        self.ecrire('reglage_outil.txt', 'x')
+        etat, texte = self.controler()
+        self.assertEqual(etat, cb.ROUGE, texte)
+        self.assertIn('Test outil', texte)
+
+    def test_delai_depasse_non_juge(self):
+        with self.assertRaises(cb.NonJuge):
+            cb.lancer(['node', '-e', 'setInterval(() => {}, 1000)'], self.racine, self.racine / 'long.log', 1)
+
+    def test_file_dans_l_ordre_et_places_mortes_retirees(self):
+        file = self.racine / 'file'
+        premiere, seconde = cb.Place(file, 'une'), cb.Place(file, 'deux')
+        self.assertEqual([b for _, b in cb.places(file)], ['une', 'deux'])
+        premiere.rendre()
+        seconde.attendre()
+        self.assertEqual([b for _, b in cb.places(file)], ['deux'])
+        # Un programme mort laisse son fichier sans verrou : sa place est retirée.
+        seconde.verrou.fermer()
+        cb.os.utime(seconde.chemin, (0, 0))
+        self.assertEqual(cb.places(file), [])
+
+    def test_verrou_refuse_a_un_autre_programme(self):
+        chemin = self.racine / 'verrou'
+        code = ('import sys; from scripts.controle_branche import Verrou; '
+                'sys.exit(0 if Verrou(sys.argv[1]).essayer() else 7)')
+        verrou = cb.Verrou(chemin)
+        self.assertTrue(verrou.essayer())
+        commande = [cb.sys.executable, '-c', code, str(chemin)]
+        self.assertEqual(subprocess.run(commande, cwd=cb.RACINE, check=False).returncode, 7)
+        verrou.fermer()
+        self.assertEqual(subprocess.run(commande, cwd=cb.RACINE, check=False).returncode, 0)
+
+    def test_retirer_liens_ne_vide_pas_la_cible(self):
+        cible = self.racine / 'principal'
+        (cible / 'apps/web/node_modules').mkdir(parents=True)
+        (cible / 'apps/web/node_modules/garder.txt').write_text('x', encoding='utf-8')
+        copie = self.racine / 'copie'
+        (copie / 'apps/web').mkdir(parents=True)
+        cb.lier(copie, 'apps/web', cible)
+        self.assertTrue((copie / 'apps/web/node_modules/garder.txt').exists())
+        cb.retirer_liens(copie)
+        self.assertFalse((copie / 'apps/web/node_modules').exists())
+        self.assertTrue((cible / 'apps/web/node_modules/garder.txt').exists())
+
+    def test_rouges_django_lus_par_nom(self):
+        barre, trait = '=' * 70, '-' * 70
+        texte = (f'E\n{barre}\nFAIL: test_a (apps.x.tests.test_y.Cas.test_a)\n{trait}\nTraceback\n  File "f"\n'
+                 f'AssertionError: 1 != 2\n\n{barre}\nERROR: apps.x.tests.test_z (unittest.loader._FailedTest'
+                 f'.apps.x.tests.test_z)\n{trait}\nImportError: Failed to import\n\n{trait}\nRan 2 tests in 1s\n')
+        rouges = cb.rouges_django(texte)
+        self.assertEqual(rouges['apps.x.tests.test_y.Cas.test_a'], 'AssertionError: 1 != 2')
+        self.assertEqual(cb.a_rejouer({'django': rouges})['django'], ['apps.x.tests.test_y', 'apps.x.tests.test_z'])
 
 
 if __name__ == "__main__":
