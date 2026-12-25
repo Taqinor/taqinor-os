@@ -300,7 +300,8 @@ export default function LeadWorkspace({
   }, [draft, refreshHistorique])
   // MAJEUR2 — en pleine page la fiche reste ouverte après « Signé » : elle se relit (puis `onSaved`) ; en fenêtre
   // elle est déjà fermée, seule la liste est prévenue.
-  const apresSigne = () => (variant === 'page' ? apresGesteRelance() : onSaved?.())
+  const apresSigne = useCallback(
+    () => (variant === 'page' ? apresGesteRelance() : onSaved?.()), [variant, apresGesteRelance, onSaved])
   // PV22 — « Concevoir la toiture (3D) » : la liste des brouillons à départager
   // (plusieurs candidats) et le message SERVEUR quand le dimensionnement
   // automatique est refusé. `null` = aucun dialogue ouvert.

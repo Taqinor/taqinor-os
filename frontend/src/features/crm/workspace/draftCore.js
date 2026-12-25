@@ -537,7 +537,7 @@ export function initState({
 // rechargement. Une clé ABSENTE de la réponse est conservée ; une clé
 // PRÉSENTE (même vide) fait foi — le serveur reste la seule vérité.
 // MAJEUR2 — les blocs CALCULÉS du détail (conception/calepinage, bandeaux, entrées) sont gardés de même, puis
-// relus au serveur après l'enregistrement (useLeadDraft.flush). Miroir de `LeadSerializer.get_fields`.
+// relus au serveur après l'enregistrement (useLeadDraft.flush).
 export const CLES_DETAIL_CALCULEES = [
   'conception', 'provenance_site', 'reponses_meta', 'entrees_pompage', 'identite_entreprise', 'entrees_ci',
   'indicateurs_internes', 'incoherence_segment', 'segment_suggere',

@@ -194,7 +194,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // Rend la fiche posée, ou `null` quand cette lecture n'a plus d'objet : fiche quittée, ou lecture plus récente qui
   // prend le relais. Pas de boucle : chaque GET de plus suppose une écriture locale de plus, et seule la dernière
   // lecture demandée est rejouée. Un échec de la dernière lecture est dit à l'écran (`state.nonRelue`).
-  const relire = useCallback(async (id, ...options) => {
+  const relire = useCallback(async (id, config) => {
     const suivi = suiviDe(suivisRef.current, id)
     const numero = ++suivi.lecture
     for (;;) {
@@ -204,7 +204,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       if (numero !== suivi.lecture) return null  // une lecture plus récente est en route
       let res
       try {
-        res = (await crmApi.getLead(id, ...options)).data
+        res = (await (config ? crmApi.getLead(id, config) : crmApi.getLead(id))).data
       } catch (err) {
         if (numero === suivi.lecture && stateRef.current.leadId === id) {
           suivi.echec = numero
@@ -285,7 +285,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       const champErreur = refuse400 ? messageChampErreur(err.response.data) : null
       const message = champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
       agir(id, { type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null })
-      // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (l'état et le miroir de A gardent sa saisie).
+      // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (l'état de A et sa copie locale gardent sa saisie).
       if (!affichee()) return false
       toast.error(message)
       if (refuse400) refusesRef.current = keys
