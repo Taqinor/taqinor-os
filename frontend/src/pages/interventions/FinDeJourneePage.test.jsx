@@ -115,6 +115,33 @@ describe('un geste gardé dans la file ne déclenche jamais « Connexion perdue 
   })
 })
 
+describe('sur les écrans de « Ma journée », seul l’écran dit ses pannes', () => {
+  const ADRESSE = window.location.pathname
+  afterEach(() => window.history.replaceState({}, '', ADRESSE))
+
+  it.each([['réseau coupé', 'ERR_NETWORK'], ['délai dépassé', 'ECONNABORTED']])('%s : une lecture de fond ne lève aucun message, une écriture se dit', async (_nom, code) => {
+    api.defaults.adapter = async (config) => { throw new AxiosError('sans réponse', code, config) }
+    window.history.replaceState({}, '', '/ma-journee')
+    await Promise.allSettled([api.get('/notifications/attention-summary/'), api.get('/core/jobs-status/')])
+    expect(toasts).toEqual([])
+    await Promise.allSettled([api.post('/installations/essai/', {})])
+    expect(toasts).toHaveLength(1)
+    // Ailleurs dans l'ERP, la même lecture se dit comme avant.
+    finDeCoupure()
+    window.history.replaceState({}, '', '/chantiers')
+    await Promise.allSettled([api.get('/core/jobs-status/')])
+    expect(toasts).toHaveLength(2)
+  })
+
+  it('numéro de série déjà relevé : le message commun se tait, la feuille le dit', async () => {
+    api.defaults.adapter = async (config) => {
+      throw new AxiosError('409', 'ERR_BAD_REQUEST', config, null, { status: 409, data: { numero_serie: ['N° de série déjà relevé.'] }, headers: {}, config })
+    }
+    await expect(installationsApi.ajouterSerial(4, { designation: 'Onduleur', numero_serie: 'SN-1' })).rejects.toMatchObject({ response: { status: 409 } })
+    expect(toasts).toEqual([])
+  })
+})
+
 describe('Page gardée quand le réseau tombe', () => {
   const TITRE = `Fin de journée de ${ARRET.id}`
 

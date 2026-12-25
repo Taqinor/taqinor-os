@@ -1,3 +1,4 @@
+import savApi from '../../api/savApi'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -92,7 +93,6 @@ vi.mock('./offline/OfflineSyncIndicator', () => ({ default: () => <div data-test
 
 import { PreparationPanel, PhotosPanel, SurLeToit, TrajetPanel } from './InterventionFieldExecution'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
-import sav from '../../api/savApi'
 
 const INTERVENTION = { id: 11 }
 
@@ -602,7 +602,7 @@ describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a
     expect(await screen.findByText('Infos client')).toBeInTheDocument()
     expect(screen.queryByText(/Aucun équipement/)).toBeNull()
     unmount()
-    sav.getEquipements.mockRejectedValueOnce({ response: { status: 403 } })
+    savApi.getEquipements.mockRejectedValueOnce({ response: { status: 403 } })
     infos(servi('exemple_vide'))
     expect(await screen.findByText('Infos client')).toBeInTheDocument()
     expect(screen.queryByText(/Aucun équipement/)).toBeNull()
@@ -612,7 +612,6 @@ describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a
 describe('Infos client — P49-04 : la ligne du ticket passe à la ligne, jamais hors du cadre', () => {
   it('une longue description est rendue entière, sans coupe sur une seule ligne', async () => {
     const longue = 'Onduleur en défaut depuis la coupure de courant du quartier, à vérifier sur place'
-    const { default: savApi } = await import('../../api/savApi')
     savApi.getTickets.mockResolvedValueOnce({ data: [
       { id: 4, reference: 'SAV-202612-0004', statut: 'nouveau', description: longue },
     ] })
@@ -651,5 +650,18 @@ describe('PhotosPanel — P410-02 / P410-03', () => {
     expect(screen.getAllByRole('button', { name: /^Voir la photo/ })).toHaveLength(1)
     expect(screen.queryByRole('img', { name: /memo|note/ })).toBeNull()
     expect(screen.queryByText('Hors créneau')).toBeNull()
+  })
+})
+
+describe('Infos client — réseau coupé', () => {
+  it('réseau coupé : ni « aucun équipement » ni « aucun ticket », la panne est dite', async () => {
+    const coupe = new Error('Network Error')
+    savApi.getEquipements.mockRejectedValueOnce(coupe)
+    savApi.getTickets.mockRejectedValueOnce(coupe)
+    api.getInstallation.mockRejectedValue(coupe)
+    render(<MemoryRouter><TrajetPanel intervention={{ id: 11, installation: 73 }} /></MemoryRouter>)
+    expect(await screen.findByText('Équipements non chargés.')).toBeInTheDocument()
+    expect(screen.getByText('Tickets SAV non chargés.')).toBeInTheDocument()
+    expect(screen.queryByText(/^Aucun /)).toBeNull()
   })
 })

@@ -29,6 +29,7 @@ function refusEnClair(err) {
 export default function ManqueMateriel({ stop, libelleIntervention, ouvert, onFermer, onEnvoyee }) {
   const enLigne = useEnLigne()
   const [materiel, setMateriel] = useState([])
+  const [nonLu, setNonLu] = useState(false)
   const [designation, setDesignation] = useState('')
   const [quantite, setQuantite] = useState('1')
   const [note, setNote] = useState('')
@@ -42,8 +43,8 @@ export default function ManqueMateriel({ stop, libelleIntervention, ouvert, onFe
     if (!ouvert || !stop?.id) return undefined
     let vivant = true
     installationsApi.getPreparation(stop.id)
-      .then((r) => { if (vivant) setMateriel((r?.data?.materiel ?? []).filter(estArticle)) })
-      .catch(() => { if (vivant) setMateriel([]) })
+      .then((r) => { if (vivant) { setNonLu(false); setMateriel((r?.data?.materiel ?? []).filter(estArticle)) } })
+      .catch(() => { if (vivant) { setNonLu(true); setMateriel([]) } })
     return () => { vivant = false }
   }, [ouvert, stop?.id])
 
@@ -102,6 +103,7 @@ export default function ManqueMateriel({ stop, libelleIntervention, ouvert, onFe
             <div><dt>Intervention</dt><dd>{libelleIntervention || '—'}</dd></div>
           </dl>
           {!enLigne && <p role="status" className="ch-manque__refus">{HORS_LIGNE}</p>}
+          {enLigne && nonLu && <p role="status">Liste du chantier non chargée : écrivez la désignation.</p>}
           {materiel.length > 0 && (
             <label className="ch-manque__champ">
               <span>Choisir dans le matériel du chantier</span>

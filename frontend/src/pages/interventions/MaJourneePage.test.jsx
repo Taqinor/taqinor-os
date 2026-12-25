@@ -683,6 +683,15 @@ describe('MaJourneePage (ACHT1341)', () => {
       expect(regle('.chantiers-v2 .ch-journee__h2-rang')).toMatch(/flex-wrap: nowrap/)
     })
 
+    it('manque : liste du chantier non chargée, l’écran le dit et la désignation reste libre', async () => {
+      await ecran()
+      installationsApi.getPreparation.mockRejectedValue(new Error('réseau'))
+      await userEvent.click(screen.getByRole('button', { name: /Il me manque du matériel/ }))
+      const feuille = await screen.findByRole('dialog', { name: 'Il me manque du matériel' })
+      expect(await within(feuille).findByText('Liste du chantier non chargée : écrivez la désignation.')).toBeInTheDocument()
+      expect(within(feuille).getByRole('textbox', { name: 'Désignation' })).toBeEnabled()
+      installationsApi.getPreparation.mockResolvedValue({ data: {} })
+    })
     it('manque envoyé : la réponse remplace le bouton, à la même hauteur ; « Autre demande » rouvre la feuille', async () => {
       installationsApi.createDemandeAchat.mockResolvedValue({ data: { id: 41 } })
       installationsApi.createDemandeAchatLigne.mockResolvedValue({ data: { id: 1 } })

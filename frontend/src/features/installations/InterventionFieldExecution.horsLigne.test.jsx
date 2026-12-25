@@ -489,9 +489,32 @@ describe('Envois, images et gestes refusés', () => {
       toit()
       await waitFor(() => expect(dore()).toHaveAccessibleDescription('Photo possible une fois les consignes lues.'))
       expect(dore()).toBeDisabled()
+      // Le panneau lit les consignes APRÈS l'écran : le serveur ne se rétablit qu'une fois son échec affiché.
+      const reessayer = await screen.findByRole('button', { name: 'Réessayer' })
       api.getSafety.mockResolvedValue({ data: { signe: true, items: [] } })
-      await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+      await userEvent.click(reessayer)
       await waitFor(() => expect(dore()).toBeEnabled())
+    })
+    it('consignes ratées par l’écran, lues par le panneau juste après : le bouton s’ouvre sans « Réessayer »', async () => {
+      api.getSafety.mockRejectedValueOnce({ response: { status: 500, data: {} } })
+      toit()
+      await waitFor(() => expect(dore()).toBeEnabled())
+      expect(api.getSafety).toHaveBeenCalledTimes(2)
+      expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+    })
+    it('corbeille d’un relevé et d’une photo : cachée si le serveur la refuserait, offerte sinon', async () => {
+      const lignes = [{ peut_supprimer: false }, { peut_supprimer: true }, {}]
+      api.getSerials.mockResolvedValue({ data: lignes.map((l, i) => ({ id: i, numero_serie: `SN-${i}`, ...l })) })
+      const vue = render(<SerialsPanel intervention={ARRET} />)
+      expect(await screen.findByText('SN-0')).toBeInTheDocument()
+      expect(screen.getAllByTitle('Supprimer').map((b) => b.getAttribute('aria-label')))
+        .toEqual(['Supprimer le numéro SN-1', 'Supprimer le numéro SN-2'])
+      vue.unmount()
+      api.getPhotos.mockResolvedValue(PHOTOS([slot('rails', 'Rails', lignes.map((l, i) => ({ ...PRISE, id: i, filename: `p${i}.jpg`, ...l })))]))
+      render(<MemoryRouter><PhotosPanel intervention={ARRET} /></MemoryRouter>)
+      expect(await screen.findByRole('button', { name: 'Voir la photo p0.jpg' })).toBeInTheDocument()
+      expect(screen.getAllByTitle('Supprimer la photo').map((b) => b.getAttribute('aria-label')))
+        .toEqual(['Supprimer la photo p1.jpg', 'Supprimer la photo p2.jpg'])
     })
     it('T4-TOIT-6 et G8 — chevron dans « Check-list » ; « Arrivée » s’ouvre sur place et mène au détail', async () => {
       const { container } = toit()

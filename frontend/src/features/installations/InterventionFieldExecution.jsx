@@ -387,6 +387,7 @@ function ClientInfoPanel({ intervention }) {
   const [equipements, setEquipements] = useState([])
   const [tickets, setTickets] = useState([])
   const [dateMes, setDateMes] = useState(null)
+  const [equipNonLus, setEquipNonLus] = useState(false) // une lecture ratée n'est jamais dite « aucun »
   const [ticketsSav, setTicketsSav] = useState(null) // P47-05 : { nombre, visibles, code, motif }
   const [loading, setLoading] = useState(true)
 
@@ -403,6 +404,7 @@ function ClientInfoPanel({ intervention }) {
       installationsApi.getInstallation(installationId),
     ]).then(([eq, tk, inst]) => {
       if (!alive) return
+      setEquipNonLus(eq.status === 'rejected')
       const enListe = (rows) => (Array.isArray(rows) ? rows : (rows?.results ?? []))
       if (eq.status === 'fulfilled') setEquipements(enListe(eq.value))
       if (tk.status === 'fulfilled') setTickets(enListe(tk.value))
@@ -432,6 +434,12 @@ function ClientInfoPanel({ intervention }) {
       <span className="font-medium">Infos client</span>
       {/* Garantie du matériel principal. Liste vide : rien n'est dit, le serveur ne sert ni compte
           ni motif (comme `tickets_sav`) qui distingue « aucun » de « réservé ». */}
+      {!mainEq && equipNonLus && (
+        <div className="flex items-center gap-1.5 text-muted-foreground">
+          <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>Équipements non chargés.</span>
+        </div>
+      )}
       {mainEq && (
         <div className="flex items-center gap-1.5">
           <ShieldCheck className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -1261,9 +1269,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const enPrep = useRef(new Set())
   const rang = useRef(0)
 
+  // Lues par cet écran ou par le panneau des consignes : une lecture réussie de l'un débloque l'autre.
+  const consignesLues = useCallback((data) => { setSafety(data); setSecuriteEnPanne(false) }, [])
   // Un échec ne vide jamais ce qui est affiché : dernières valeurs, sinon la copie du téléphone.
   const load = useCallback(() => Promise.all([
-    lireSecurite(id, (data) => { setSafety(data); setSecuriteEnPanne(false) }).then((r) => { setSafety(r.data); setSecuriteEnPanne(false) })
+    lireSecurite(id, consignesLues).then((r) => consignesLues(r.data))
       .catch((err) => setSecuriteEnPanne(!!err?.response)).finally(() => setSecuriteLue(true)),
     (async () => {
       // Ce qui avait déjà quitté le téléphone AVANT cette lecture y figure : seul cela sort de la liste.
@@ -1292,7 +1302,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           ? 'Check-list du chantier non accessible avec votre profil : prévenez votre responsable.'
           : 'Check-list du chantier non chargée (réseau) : elle reviendra au prochain rechargement.')
       }),
-  ]), [id, stop.installation])
+  ]), [id, stop.installation, consignesLues])
   useEffect(() => { load() }, [load])
   const recharger = useCallback(() => { load(); onChanged?.() }, [load, onChanged])
   // L'écran se relit seul : au retour du réseau, puis quand la file diminue.
@@ -1563,7 +1573,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           <h1><span className="ch-toit__puce">{courant + 1}</span>{ETAPES_TOIT[courant][0]}
             {(courant !== 1 || safety) && <small>En cours</small>}</h1>
           {courant === 0 && <TrajetPanel intervention={stop} onChanged={recharger} />}
-          {courant === 1 && <SafetyPanel intervention={stop} onChanged={recharger} />}
+          {courant === 1 && <SafetyPanel intervention={stop} onChanged={recharger} onLu={consignesLues} />}
           {courant === 2 && pose}
         </section>
         {/* fin-tel A — le détail s'ouvre ICI, en plein écran, avec un retour.

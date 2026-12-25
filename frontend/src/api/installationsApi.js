@@ -287,8 +287,9 @@ const installationsApi = {
     }
     if (capture_source) fd.append('capture_source', capture_source)
     if (file) fd.append('file', file)
+    // Muet : la feuille dit elle-même le refus (il s'affichait deux fois, dont « Numero serie : … »).
     return api.post(`/installations/interventions/${id}/ajouter-serial/`, fd,
-      { headers: { 'Content-Type': 'multipart/form-data' } })
+      { headers: { 'Content-Type': 'multipart/form-data' }, suppressErrorToast: true })
   },
   modifierSerial: (id, payload) =>
     api.post(`/installations/interventions/${id}/modifier-serial/`, payload),

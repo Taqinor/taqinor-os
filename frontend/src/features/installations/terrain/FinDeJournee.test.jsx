@@ -616,6 +616,20 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(await screen.findByText(/n’a pas pu être relu/)).toBeInTheDocument()
       expect(screen.queryByText(/Aucun mot laissé/)).not.toBeInTheDocument()
     })
+    it('réseau muet : le mot déjà relu ici reste affiché, sans attendre ; la réponse tardive le remplace', async () => {
+      const ouvrir = () => render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
+      const lignes = (texte) => ({ data: [mot(3, '2026-12-18T17:29:00Z', `Un mot pour demain : ${texte}`)] })
+      installationsApi.getHistoriqueMuet.mockResolvedValueOnce(lignes('Rangée nord.'))
+      const vue = ouvrir()
+      await screen.findByText('Mot laissé pour demain : « Rangée nord. »')
+      vue.unmount()
+      let repondre
+      installationsApi.getHistoriqueMuet.mockReturnValueOnce(new Promise((ok) => { repondre = ok }))
+      ouvrir()
+      expect(await screen.findByText('Mot laissé pour demain : « Rangée nord. »', {}, { timeout: 3000 })).toBeInTheDocument()
+      await act(async () => { repondre(lignes('Rangée sud.')) })
+      expect(await screen.findByText('Mot laissé pour demain : « Rangée sud. »')).toBeInTheDocument()
+    })
   })
 
   it('fix-tel S2 — « 148 séries relevées · total à renseigner » (total null)', () => {
@@ -779,6 +793,24 @@ describe('Fin de journée — terminer, rouvrir et recharger, file qui se vide',
       expect(new Set(installationsApi.noterMuet.mock.calls.map((c) => c[2])).size).toBe(1)
       expect(localStorage.getItem(`taqinor.fin-mot.${stop.id}`)).toBeNull()
       expect(journeeTermineeIci(stop)).toMatchObject({ mot: 'Manque un connecteur.' })
+    })
+
+    it('un mot envoyé d’ici remplace la copie du mot relu avant lui : rouverte sans réseau, c’est lui qui s’affiche', async () => {
+      const stop = arret()
+      await readCache.put('mot-demain', 'chantier-12', [{ id: 1, body: 'Un mot pour demain : Ancien mot.', created_at: `${DATE}T08:00:00Z` }])
+      installationsApi.noterMuet.mockResolvedValue({ data: {} })
+      withOfflineFallback.mockImplementation(enFile(stop))
+      const premier = ouvrir(stop)
+      await userEvent.type(champ(), 'Mot récent.')
+      await terminer()
+      await waitFor(async () => expect((await readCache.get('mot-demain', 'chantier-12')).data).toEqual([]))
+      premier.unmount()
+      installationsApi.getHistoriqueMuet.mockRejectedValueOnce(new Error('réseau'))
+      ouvrir(stop)
+      expect(await screen.findByText('Mot laissé pour demain : « Mot récent. »')).toBeInTheDocument()
+      await waitFor(() => expect(installationsApi.getHistoriqueMuet).toHaveBeenCalled())
+      await act(async () => {})
+      expect(screen.queryByText(/Ancien mot/)).not.toBeInTheDocument()
     })
 
     it('l’ordre des photos choisies survit au rechargement, sans rappeler une photo retirée du choix', async () => {

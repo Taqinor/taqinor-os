@@ -319,14 +319,14 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
       if (!r.queued) { await load(); onChanged?.() }
     } catch (err) {
       const data = err?.response?.data || {}
-      // Doublon / numéro refusé : affiché sous le champ, pas seulement en toast.
+      // Doublon / numéro refusé : dit UNE fois, sous le champ ; le reste passe en message.
       const surNumero = Array.isArray(data.numero_serie)
         ? data.numero_serie[0] : data.numero_serie
-      if (surNumero) setErreurNumero(String(surNumero))
-      const autre = data.detail ?? surNumero
+      if (surNumero && !data.detail) { setErreurNumero(String(surNumero)); return }
+      const autre = data.detail
         ?? (Array.isArray(data.designation) ? data.designation[0] : data.designation)
         ?? data.caracteristiques
-      toast.error(autre ? String(autre) : 'Enregistrement impossible.')
+      toast.error(autre ? String(autre) : apiErrorMessage(err, 'Enregistrement impossible.'))
     } finally { setBusy(false) }
   }
   const suppression = useSuppressionAvecMotif(
@@ -483,15 +483,17 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
               {s.plaque_url && (
                 <a href={s.plaque_url} target="_blank" rel="noreferrer"
                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[13px] underline">plaque</a>)}
-              <button type="button" disabled={busy || suppression.busy} onClick={() => setASupprimer(s.id)}
-                title="Supprimer" className={CORBEILLE} aria-expanded={aSupprimer === s.id}
-                aria-label={s.numero_serie
-                  ? `Supprimer le numéro ${s.numero_serie}`
-                  : `Supprimer le relevé ${s.designation || s.produit_nom || ''}`.trim()}>
-                <Trash2 className="size-4" aria-hidden="true" />
-              </button>
+              {/* Le droit servi : une corbeille que le serveur refuserait n'est pas proposée. Clé absente = proposée. */}
+              {s.peut_supprimer !== false && (
+                <button type="button" disabled={busy || suppression.busy} onClick={() => setASupprimer(s.id)}
+                  title="Supprimer" className={CORBEILLE} aria-expanded={aSupprimer === s.id}
+                  aria-label={s.numero_serie
+                    ? `Supprimer le numéro ${s.numero_serie}`
+                    : `Supprimer le relevé ${s.designation || s.produit_nom || ''}`.trim()}>
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </button>)}
             </div>
-            {aSupprimer === s.id && (
+            {aSupprimer === s.id && s.peut_supprimer !== false && (
               <div role="group" aria-label="Confirmer la suppression" className="flex w-full items-center justify-end gap-2">
                 <span className="flex-1">Supprimer ce relevé ?</span>
                 <Button type="button" variant="outline" className="min-h-[44px]" onClick={() => setASupprimer(null)}>Garder</Button>
@@ -934,7 +936,8 @@ export function ToolReturnPanel({ intervention, onChanged }) {
 }
 
 // ── F18 — Consignes de sécurité (sign-off) ───────────────────────────────────
-export function SafetyPanel({ intervention, onChanged }) {
+// `onLu` : l'écran hôte lit les mêmes consignes de son côté ; ce que ce panneau a pu lire vaut aussi pour lui.
+export function SafetyPanel({ intervention, onChanged, onLu }) {
   const id = intervention.id
   const [data, setData] = useState(null)
   const [copieDu, setCopieDu] = useState(null)
@@ -942,10 +945,10 @@ export function SafetyPanel({ intervention, onChanged }) {
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(() => lireSecurite(id)
-    .then((r) => { setData(r.data); setCopieDu(r.copieDu) })
+    .then((r) => { setData(r.data); setCopieDu(r.copieDu); onLu?.(r.data) })
     // Lecture ratée sans copie : on garde ce qui est à l'écran ; un refus, lui, le retire.
     .catch((err) => { if (estRefus(err)) setData(null) })
-    .finally(() => setLoading(false)), [id])
+    .finally(() => setLoading(false)), [id, onLu])
   useEffect(() => { load() }, [load])
   const { ops } = useSaisiesEnAttente(load)
   const coches = new Map(enFile(ops, FIELD_OPS.COCHER_SAFETY, id).map((p) => [p.cle, !!p.coche]))

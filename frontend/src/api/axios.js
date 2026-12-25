@@ -209,7 +209,11 @@ api.interceptors.response.use(
     // L53 — Bridge global : toute requête échouée surface un toast d'erreur FR,
     // sauf si l'appelant a explicitement opté pour la gestion locale
     // (`config.suppressErrorToast = true`) ou s'il s'agit d'une annulation.
-    if (!originalRequest.suppressErrorToast && !axios.isCancel?.(error)) {
+    // T9-FIN-2 — sur « Ma journée » et ses écrans, une LECTURE sans réponse (cloche, compteurs relus en fond) ne lève
+    // rien : ils datent eux-mêmes leurs données gardées, et le message couvrait l'arrêt en cours. Une écriture se dit.
+    const lectureDeFondTerrain = !error.response && (originalRequest.method || 'get') === 'get'
+      && globalThis.location?.pathname?.startsWith('/ma-journee')
+    if (!originalRequest.suppressErrorToast && !lectureDeFondTerrain && !axios.isCancel?.(error)) {
       // VX55 — un timeout (ECONNABORTED, `timeout: 20000` ci-dessus) est
       // distinct d'une annulation volontaire (AbortController, cf. thunks
       // {signal}) : celle-ci ne doit PAS toaster (l'écran a changé/démonté),
