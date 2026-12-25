@@ -2491,3 +2491,30 @@ Non vérifié : `estimatorRuntimePro10Pro11` entier, suites complètes, vrai té
 - **Reste visible (dit par la lane, « hérité »)** : un document sans `panelOrientation` — dont une pose libre avec un module tourné à la main — reste dessiné en paysage au plan 2D : 7 documents libres sur 114 (134 paires). À qualifier : la tête écrit-elle elle-même de tels documents ? (demandé à la contre-vérification). 33 documents de sonde gardent 82 à 99 mm d'écart avec la 3D (cause déduite, non prouvée).
 - Hérités non corrigés (à trancher) : inclinaison / est-ouest / marge gardent les positions après la confirmation « remplacera votre placement » ; 2 documents libres changent d'azimut à la réouverture.
 - Gros fichiers inchangés (4 409 / 5 352 / 3 030 / 2 040 / 3 165). Vitest 172 fichiers, 7 283 verts (1 rouge de `dist` périmé, 137/137 après build) ; `allerRetourDocument` 58/58 ; frontend 226/226 ; `check`, `build`, gardes rc 0 ; aucun conflit avec 86.
+
+## Quatre têtes neuves jugées sur `integration-86` @ `e364843d26` (juge Opus) : **une seule peut entrer**
+
+### `lot69/cloud-fin-de-liste-corrige` @ `03327e6ad2` — **PEUT ENTRER, tout de suite SANS `287bdededa`** (un `git revert` de ce commit est propre : 30 tests et 8 gardes verts) ; avec lui, pas avant la réponse du fondateur
+
+- Aucun conflit, aucune migration, 8 gardes rc 0, aucun rouge apporté. Le commit du banc est un pur déplacement. Django 189 + 395, frontend 222, web 35 + 151, tous verts ; tests probants (4 + 3 + 7 rouges sur le produit de 86).
+- Seul commit produit du delta : `e124980a76` — l'étude d'un champ au sol prend l'inclinaison saisie (25°) au lieu des 20° supposés ; les devis envoyés gardent leur plan rangé (lu).
+- **`287bdededa`, sondé** (batterie désignée 16 kWh, conception calculée avec 10 kWh) : sans lui, le brouillon est « en écart » avec la phrase « 25 871 MAD par an au devis, 21 997 pour la conception du calepinage » ; avec lui, « à jour », aucune phrase — **et la phrase destinée à l'équipe disparaît aussi sur les devis envoyés et acceptés**, ce que le message du commit ne dit pas. Le client ne voit que 25 871 (page publique). Le commercial lit 21 997 sur la fiche du lead et au générateur, 25 871 au devis, et plus rien ne lui signale l'écart. **Question au fondateur : « la conception d'un lead reprend-elle la batterie désignée au calepinage ? »**
+
+### `lot69/cloud9-lenteurs` @ `0260d7537d` — **NE PEUT PAS ENTRER en l'état** (fond sain ; à refaire sur 86 — lane du banc lancée → `lot69/cloud-lenteurs-sur-86`)
+
+- **2 560 planches identiques à l'octet** entre 86 et la fusion ; 5 aperçus de devis identiques ; `e7e90e0225` n'a perdu aucun test ; `test_cal224_perf` 3/3 ; mémoires limitées à un calcul, société dans les clés. 86 seul fait 176 requêtes pour l'aperçu du devis (borne de la branche : 40) et 1 144 compositions pour 286 distinctes.
+- Rouges apportés : `test_split_devis_domaine::test_regions_deplacees_fideles` (empreintes à refiger) ; `test_calx390_budgets_requetes`, 15 sous-tests sur la fusion — 7 par une référence figée sur `main` (régénérée, identique sur 86 et la fusion), **8 par des bornes de requêtes dépassées de 1 à 3** (consigne à la lane : aucune borne relevée).
+- **À retirer : `backend/django_core/dump.rdb`** (262 Ko, `c36679048f`), copie du Redis de la machine de l'auteur, dans un dépôt public ; pas de secret évident vu (non ouvert par le banc). Il restera dans l'historique de la branche.
+- 2 conflits mécaniques (`views/electrique.py`, `empreinte_livrable.py`).
+
+### `lot69/cloud7b-suite` @ `6b1e13cec0` — **NE PEUT PAS ENTRER** : 4 motifs non levés sur 6, un garde rouge sur la fusion, un conflit de fond
+
+- Levés : `check_frontend_query_params`, `check_tests_source_regex`. Non levés : `etapes/autoconsommation.py` (+24, interdit) ; `geometrie.py::batterie_choisie` (+8, interdit ; D-ACAL-366 « à confirmer ») ; `ComparerModules.test.jsx` (attendus retournés, une assertion supprimée, identifiants absents du registre) ; `calepinage/services/devis.py` 2 000 lignes sur la fusion (`check_forme_code` rc 1).
+- 8 conflits dont un de fond : `EtapeResultats.jsx::DevisAnnonce` — 86 et la branche ont chacune écrit leur version d'ACAL2015. `VERSION_RENDU` 10 contre 8.
+- ACAL1831 (tension par temps froid sur le schéma) : valeur calculée par le serveur, frontend seul ; un schéma déjà envoyé ne change pas (prouvé par le diff, pas par sonde) ; l'écran ne dit pas la température.
+
+### `lot69/preuves-05-defauts` @ `e0c97285aa` — **NE PEUT PAS ENTRER** : 4 motifs sur 4 non levés
+
+- **Rapport d'un devis ENVOYÉ qui se contredit, rejoué** : sur 2 poses sur 7, « 5 panneaux ne sont raccordés à aucun onduleur » mais la section électrique passe à 1 hors chaîne, « 14 et 8 » → « 9 et 8 », 15,62 → 18,46 kWc (seconde pose : 3 → 1, 17,04 → 18,46). Sur 86, les chiffres concordent.
+- `chaines.py::_repli_sans_partition_egale` sans décision ; `simulation.py` interdit ; test affaibli (`assertGreaterEqual`).
+- La note neuve (« Le raccordement actuel laisse 1 panneau hors chaîne ; la production affichée date d'avant. ») n'est servie qu'à l'écran de l'équipe ; elle prévient sans corriger le rapport.
