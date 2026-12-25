@@ -1291,6 +1291,12 @@ describe('Dossier archivé — dit dès l’ouverture, avec le geste qui le rend
     expect(onRecharger).not.toHaveBeenCalled()
   })
 
+  // T1 — sans cette classe, au téléphone, le motif tenait sur une ligne qui sortait de l'écran (x = 691 sur 360 px).
+  it.each([[true], [false]])('porte la classe des bandeaux de fermeture (droit de restaurer : %s)', (peut_modifier) => {
+    ouvrir({ ...ARCHIVE, permissions: { peut_modifier } })
+    expect(screen.getByTestId('cal-dossier-archive').classList.contains('cal-bandeau-fermeture')).toBe(true)
+  })
+
   it('sans le droit de modifier : le bandeau, sans le bouton ; dossier actif : aucun bandeau', () => {
     ouvrir({ ...ARCHIVE, permissions: { peut_modifier: false } })
     expect(screen.getByTestId('cal-dossier-archive')).toHaveTextContent('Demandez sa restauration')
