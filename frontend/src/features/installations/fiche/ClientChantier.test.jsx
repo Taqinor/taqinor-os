@@ -1,6 +1,6 @@
 // Nouveau fichier car : composant neuf
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
 import ClientChantier from './ClientChantier'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
@@ -22,17 +22,19 @@ const detail = {
 }
 
 // Réponse du serveur « joignable » (useContactClient) pour un numéro.
-const joignable = (tel, wa) => ({ present: true, appeler: `tel:${tel}`, whatsapp: `https://wa.me/${wa}`, motif: null, refus: null })
-const CONTACT = joignable('0661234567', '212661234567')
+const joignable = (tel, whatsapp = vi.fn()) => ({ present: true, ecrire: true, appeler: `tel:${tel}`, whatsapp, motif: null, refus: null })
+const CONTACT = joignable('0661234567')
 
 describe('ACHT1204 — ClientChantier', () => {
-  it('nom, adresse, consignes et trois boutons avec leurs liens', () => {
+  it('nom, adresse, consignes et trois gestes ; « WhatsApp » demande son lien à l’appui, sans adresse wa.me écrite', () => {
     render(<ClientChantier installation={detail} contact={CONTACT} />)
     expect(screen.getByRole('heading', { name: 'Bennani Youssef' })).toBeInTheDocument()
     expect(screen.getByText(/14, rue des Orangers, Californie, Casablanca/)).toBeInTheDocument()
     expect(screen.getByText(/Sonner au portail vert/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Appeler' })).toHaveAttribute('href', 'tel:0661234567')
-    expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/212661234567')
+    expect(document.querySelector('a[href*="wa.me"]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'WhatsApp' }))
+    expect(CONTACT.whatsapp).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('link', { name: 'Itinéraire' }).getAttribute('href'))
       .toBe(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent('14, rue des Orangers, Californie, Casablanca')}`)
     expect(screen.queryByText(/suivi par/)).toBeNull()
@@ -41,14 +43,14 @@ describe('ACHT1204 — ClientChantier', () => {
 
   it('client_site servi (contrat chantier_pret_a_poser) : la personne en titre, la ville une seule fois', () => {
     const { client_site: site } = reponseContrat('installations', 'chantier_pret_a_poser').data
-    render(<ClientChantier installation={{ ...detail, client_nom: 'Villa Bennani — Casablanca', client_site: site }} contact={joignable(site.telephone, '212600000000')} />)
+    render(<ClientChantier installation={{ ...detail, client_nom: 'Villa Bennani — Casablanca', client_site: site }} contact={joignable(site.telephone)} />)
     expect(screen.getByRole('heading', { name: site.nom })).toBeInTheDocument()
     expect(screen.getByText(`suivi par ${site.suivi_par}`)).toBeInTheDocument()
     const infos = screen.getByText(/rue des Orangers/)
     expect(infos.textContent.match(/Casablanca/g)).toHaveLength(1)
     expect(infos).toHaveTextContent(site.acces)
     expect(screen.getByRole('link', { name: 'Appeler' })).toHaveAttribute('href', `tel:${site.telephone}`)
-    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['+212 6 61 00 00 00', 'Appeler', 'WhatsApp', 'Itinéraire'])
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['+212 6 61 00 00 00', 'Appeler', 'Itinéraire'])
     expect(screen.getByRole('link', { name: `Appeler ${site.suivi_par}, +212 6 61 00 00 00` })).toHaveAttribute('href', 'tel:+212661000000')
   })
 
@@ -96,6 +98,12 @@ describe('ACHT1204 — ClientChantier', () => {
       expect(screen.getByRole('button', { name: nom })).toHaveAccessibleDescription(motif)
     }
     expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Itinéraire'])
+  })
+
+  it('sans le droit d’écrire au client : « WhatsApp » n’est pas proposé, « Appeler » reste', () => {
+    render(<ClientChantier installation={detail} contact={{ ...joignable('0661234567', null), ecrire: false }} />)
+    expect(screen.queryByText('WhatsApp')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Appeler' })).toBeInTheDocument()
   })
 
   it('sans réponse du serveur : le numéro seul n’ouvre aucun geste', () => {
