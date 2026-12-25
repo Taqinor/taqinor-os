@@ -695,7 +695,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
                 ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> sur <strong>{stop.series.total}</strong> appareils relevés</>
                 : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> {b.series_total === 1 ? 'appareil relevé' : 'appareils relevés'} · total <strong>{A_RENSEIGNER}</strong></>}
             </Ligne>
-            {b.chantier_nettoye != null && (
+            {b.chantier_nettoye != null && (nettoye || ecritureOuverte(stop, 'ajouter_photo')) && (
               <Ligne fait={nettoye}>
                 {nettoye ? 'Chantier nettoyé, photo prise' : (
                   <span className="ch-fin__nettoye">

@@ -576,6 +576,14 @@ describe('FinDeJournee (ACHT1361)', () => {
       await waitFor(() => expect(within(auj).getByRole('button', { name: 'prendre la photo' })).toBeEnabled())
       expect(within(auj).queryByText('Chantier nettoyé, photo prise')).not.toBeInTheDocument()
     })
+    it('ajout de photo refusé par le serveur : la ligne à faire disparaît, la photo déjà prise se lit', () => {
+      const { unmount } = render(<FinDeJournee stop={avecEcritures(avecBilan({ chantier_nettoye: false }), { ajouter_photo: false })} date={DATE} onRetour={() => {}} />)
+      expect(screen.queryByRole('button', { name: 'prendre la photo' })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Photo du chantier nettoyé')).not.toBeInTheDocument()
+      unmount()
+      render(<FinDeJournee stop={avecEcritures(avecBilan({ chantier_nettoye: true }), { ajouter_photo: false })} date={DATE} onRetour={() => {}} />)
+      expect(screen.getByText('Chantier nettoyé, photo prise')).toBeInTheDocument()
+    })
     it('clé non servie (ancien serveur) : aucune ligne « Chantier nettoyé », rien d’inventé', () => {
       render(<FinDeJournee stop={avecBilan({ chantier_nettoye: undefined })} date={DATE} onRetour={() => {}} />)
       expect(screen.getByRole('region', { name: "Aujourd'hui" })).not.toHaveTextContent(/Chantier nettoyé/)
