@@ -15,7 +15,9 @@ import { ContexteCoque } from './contexteCoque'
 import PanneauEtape from './PanneauEtape'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import BarreProjet from './BarreProjet'
+import { exempleContrat } from '../../../../test/fixtures/contractSamples'
 import calepinageApi from '../../../../api/calepinageApi'
 import { Combobox } from '../../../../ui/Combobox'
 import BandeauDevisLie from './BandeauDevisLie'
@@ -1600,5 +1602,86 @@ describe('ACAL1807 — au téléphone, le brouillon reste entier, les AUTRES ale
     expect(bloc).toContain('min-height: 44px')
     expect(bloc).toContain("[data-repli='brouillon']")
     expect(bloc).toContain("[data-repli='cote']")
+  })
+})
+
+describe('FERMETURE — sous-titre « — enregistré : … » : le chiffre enregistré ne se coupe pas', () => {
+  it('le sous-titre qui porte la mention est marqué, et la feuille 56b le laisse passer à la ligne', () => {
+    render(<MemoryRouter><BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa"
+      sousTitre="20 panneaux · 14,20 kWc — enregistré : 21 panneaux · 14,91 kWc" onExpert={() => {}} /></MemoryRouter>)
+    expect(screen.getByTestId('cal-projet-sous-titre')).toHaveAttribute('data-enregistre', '1')
+    const feuille = readFileSync('src/styles/calepinage/56b-coque-fermeture.css', 'utf8')
+    expect(feuille).toMatch(/\.cal-projet-sous-titre\[data-enregistre\] \{[^}]*white-space: normal/)
+  })
+})
+
+/* UN-CHIFFRE-ENTETE (rejeu 3, 4a) — entre l'enregistrement et la relecture de `resultat/`, la réponse tenue est celle de
+   l'ANCIENNE pose : l'en-tête ne la dit pas quand la pose à l'écran est autre (la règle de l'étape Panneaux, `autrePose`). */
+describe('UN-CHIFFRE-ENTETE — après l’enregistrement, l’en-tête ne dit plus la pose servie d’avant', () => {
+  const api = { resultat: vi.fn(), get: vi.fn() }
+  // La coque montée lit l'API : ici chaque lecture répond vide, sauf `resultat/` et le détail, pilotés par le test.
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    for (const espace of [calepinageApi.calepinages, calepinageApi.parametres]) {
+      for (const [nom, f] of Object.entries(espace)) {
+        if (typeof f === 'function') vi.spyOn(espace, nom).mockImplementation(() => Promise.resolve({ data: {} }))
+      }
+    }
+    vi.spyOn(calepinageApi.calepinages, 'resultat').mockImplementation((...a) => api.resultat(...a))
+    vi.spyOn(calepinageApi.calepinages, 'get').mockImplementation((...a) => api.get(...a))
+    vi.spyOn(calepinageApi.calepinages, 'parcours').mockImplementation(() => Promise.resolve({ data: { etapes: [], manque: [] } }))
+  })
+  afterEach(() => vi.restoreAllMocks())
+  it.each([
+    ['autre compte', 14, 9.94],
+    ['même compte, autre module', 12, 6],
+  ])('%s : rien de l’ancienne pose pendant la relecture, puis la nouvelle', async (_nom, panneaux, kwc) => {
+    const exemple = exempleContrat('calepinage', 'calepinage_resultat', 'exemple') // 12 panneaux · 8,64 kWc
+    let servir
+    api.resultat.mockResolvedValue({ data: exemple })
+    api.get.mockResolvedValue({ data: { ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), layout_nb_panneaux: panneaux } })
+    let pose = { panneaux: 12, kwc: 8.64 }
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: {
+      panels: Array.from({ length: pose.panneaux }, () => ({})), count: pose.panneaux, kwc: pose.kwc } }] }) }
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    const coque = (le, modifiee) => (
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/1']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+              enregistreLe={le} ecranProps={{ builderApi }}
+              enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: le, modifiee, hydratee: true }} />
+          )} /></Routes>
+        </MemoryRouter>
+      </Provider>
+    )
+    const sousTitre = () => screen.queryByTestId('cal-projet-sous-titre')?.textContent ?? ''
+    const { rerender } = render(coque('2026-12-24T09:00:00Z', false))
+    await waitFor(() => expect(sousTitre()).toMatch(/8,64 kWc/))
+    pose = { panneaux, kwc }
+    rerender(coque('2026-12-24T09:00:00Z', true)) // le geste, pas encore enregistré : la nouvelle pose est à l'écran
+    await waitFor(() => expect(sousTitre()).toMatch(new RegExp(`${kwc.toFixed(2).replace('.', ',')} kWc.*enregistré :`)), { timeout: 5_000 })
+    api.resultat.mockImplementation(() => new Promise((r) => { servir = r }))
+    rerender(coque('2026-12-24T09:05:00Z', false))
+    expect(sousTitre()).not.toMatch(/8,64/)
+    await waitFor(() => expect(servir).toBeTypeOf('function'))
+    await act(async () => { servir({ data: { ...exemple, pose: { ...exemple.pose, total_modules: panneaux, kwc } } }) })
+    await waitFor(() => expect(sousTitre()).toMatch(new RegExp(`${panneaux} panneaux · ${kwc.toFixed(2).replace('.', ',')} kWc`)))
+  }, 30_000)
+})
+
+/* TEL-390 (rejeu 3, point 8) — au téléphone, la poignée qui porte les valeurs prend la largeur de son texte (96 px sinon :
+   le résumé débordait à droite, 413 px pour 390) ; « N à régler » passe sous lui s'il manque de place. */
+describe('TEL-390 — le résumé de la poignée tient dans l’écran', () => {
+  let css = ''
+  const regles = (selecteur) => css.split('\n').filter((l) => l.trim().startsWith(`${selecteur} {`)).join(' ')
+  it('la poignée suit la largeur du texte et passe à la ligne au besoin', async () => {
+    const { readFileSync } = await import('node:fs')
+    css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    expect(regles('.cal-coque .cal-tiroir-poignee:has(.cal-tiroir-resume)')).toMatch(/[{;] width: auto;/)
+    expect(regles('.cal-coque .cal-tiroir-poignee:has(.cal-tiroir-resume)')).toContain('flex-wrap: wrap')
   })
 })
