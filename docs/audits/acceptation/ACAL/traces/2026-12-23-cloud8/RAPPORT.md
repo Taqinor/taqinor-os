@@ -4,6 +4,12 @@ Branche `lot69/cloud8-preuves`. Aucune tâche n'est cochée par cette session. P
 `pile/bouchon_pvgis.py`) : aucun chiffre de production n'est prouvé, seulement des écrans, phrases, états et égalités.
 
 ## FAIT FOI
+sha joué : f0d34ca399 (`origin/main`, lots 82 et 83) — tête du code 789c08823d. Le rapport à lire est désormais
+`docs/audits/l5-calepinage/cloud/cloud8-RAPPORT.md` (verdict par tâche, contrôles, réserves). Enregistrement :
+`docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md`, 27 tâches couvertes. Nouveau défaut du produit établi : ACAL2178
+(`BoutonDevis.jsx::syncConfirmee`, la question « Quel matériel garder ? » reste après la mise à jour du devis).
+
+## Historique (lot 81, 728c389e12 — remplacé par ce qui précède)
 sha joué : 728c389e12 (`origin/main`, lot 81) — rejeu complet du 25/12/2026, 13 specs l'une après l'autre sur une pile propre, 144 étapes, 32 rouges. Tableau : `sorties-728c389e1/TABLEAU.md` ; sorties brutes à côté ; traces Playwright des étapes couvertes : `playwright-728c389e1/` ; enregistrement : `../../2026-12-25-728c389e1.md`. Le rejeu du lot 80 (235d6c3b2a, 40 rouges) reste à côté (`sorties-235d6c3b2/`, `../../2026-12-25-235d6c3b2.md`).
 
 Changements du lot 80 au lot 81 (étapes passées de rouge à vert, aucune de vert à rouge) : pans superposés `L74.P102-01-DEVIS-APPROBATEUR`, `-NON-APPROBATEUR`, `-CORRIGE` (le serveur refuse maintenant) ; `C7.2146`, `P81.ACAL2146-ecran`, `P81.ACAL2146-variante` ; `P81.ACAL2167-voir-pan-a-la-main` ; `P76.montrer-client`.

@@ -1,0 +1,1 @@
+Test-determinism guard: no sleeps / unfrozen live-clock assertions found.

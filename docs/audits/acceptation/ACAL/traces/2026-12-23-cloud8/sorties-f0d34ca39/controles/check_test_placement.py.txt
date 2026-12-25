@@ -1,0 +1,17 @@
+check_test_placement : origin/main (merge-base f0d34ca39) → e8aecb859 : 15 fichier(s) de test neuf(s), tâche(s) cochée(s) : aucune
+check_test_placement : ÉCHEC — 15 fichier(s) de test mal placé(s)
+  - frontend/e2e/acceptation/acal11.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal12.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal13.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal14.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal15.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal16.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal17.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal18.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal19.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal20.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal21.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal22.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal23.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal24.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »
+  - frontend/e2e/acceptation/acal25.spec.js : fichier de test neuf sans « Nouveau fichier car : » — ajouter le test à un module existant, ou citer ce chemin sur une tâche cochée avec « Nouveau fichier car : »

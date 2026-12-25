@@ -1,0 +1,2 @@
+check_forme_code : origin/main (merge-base f0d34ca39) → e8aecb859 : 913 fichier(s), 0 symbole(s) déplacé(s), tâche(s) cochée(s) : aucune
+check_forme_code : OK — forme du code conforme (C20).
