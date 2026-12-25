@@ -107,8 +107,8 @@ function LienPublic({
   )
 }
 
-// Terminée mais pas partageable : annulée, ou close depuis plus de 90 jours (règle du serveur).
-const raisonDuBlocage = ({ statut }) => (['terminee', 'validee'].includes(statut)
+// Fermé au client : annulée (même jamais faite), ou terminée depuis plus de 90 jours (règle du serveur).
+const raisonDuBlocage = ({ statut, annulee }) => (annulee === true || ['terminee', 'validee'].includes(statut)
   ? 'Le client ne peut plus ouvrir ce compte-rendu : intervention ou chantier annulé, ou terminé depuis plus de 90 jours.'
   : 'Disponible quand l’intervention est terminée.')
 

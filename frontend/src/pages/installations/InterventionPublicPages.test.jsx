@@ -216,7 +216,10 @@ describe('InterventionLiensPublicsPanel — WIR264 boutons « Partager »', () =
 
   it.each([
     ['en cours', { statut: 'en_cours', rapport_partageable: false }, /Disponible quand l’intervention est terminée/],
+    ['planifiée', { statut: 'planifiee', annulee: false, rapport_partageable: false }, /Disponible quand l’intervention est terminée/],
     ['annulée', { statut: 'validee', annulee: true, rapport_partageable: false }, /intervention ou chantier annulé/],
+    ['annulée avant d’être faite', { statut: 'planifiee', annulee: true, rapport_partageable: false }, /intervention ou chantier annulé/],
+    ['terminée depuis plus de 90 jours', { statut: 'terminee', annulee: false, rapport_partageable: false }, /terminé depuis plus de 90 jours/],
   ])('P48-02 — %s : pas de lien mort à envoyer, la raison est dite, « Couper » reste', async (_nom, etat, raison) => {
     render(<InterventionLiensPublicsPanel intervention={{ id: 42, peut_partager_rapport: true, ...etat }} />)
     expect(screen.getByRole('button', { name: /Générer le lien du compte-rendu/ })).toBeDisabled()
