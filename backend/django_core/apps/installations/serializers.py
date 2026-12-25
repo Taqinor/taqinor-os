@@ -1023,8 +1023,9 @@ class ComponentSerialSerializer(SameCompanyFKSerializerMixin,
     def get_plaque_url(self, obj):
         if not obj.plaque_attachment_id:
             return None
-        return (f'/api/django/records/attachments/'
-                f'{obj.plaque_attachment_id}/download/')
+        # Portée de l'intervention (``views.fichiers_reserves.PlaqueSerieView``).
+        return (f'/api/django/installations/interventions/{obj.intervention_id}'
+                f'/serials/{obj.pk}/plaque/fichier/')
 
 
 # ── F10 — annotation de photo ────────────────────────────────────────────────
@@ -1127,7 +1128,10 @@ class ReserveSerializer(SansMontantMixin, SameCompanyFKSerializerMixin, serializ
     def get_photo_url(self, obj):
         if not obj.photo_id:
             return None
-        return f'/api/django/records/attachments/{obj.photo_id}/download/'
+        # Portée de la fiche qui la montre (``views.fichiers_reserves``).
+        fiche = (f'interventions/{obj.intervention_id}' if obj.intervention_id
+                 else f'chantiers/{obj.installation_id}')
+        return f'/api/django/installations/{fiche}/reserves/{obj.pk}/photo/fichier/'
 
     @extend_schema_field(serializers.DictField(allow_null=True))
     def get_retrait(self, obj):

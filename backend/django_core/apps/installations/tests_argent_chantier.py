@@ -533,16 +533,17 @@ class ReceptionChantierTests(TestCase):
             audio=self._piece('note.webm', 'audio/webm'),
             transcript='Non transcrit — service non configuré')
         photo = self._piece('goulotte.jpg', 'image/jpeg')
-        Reserve.objects.create(company=self.company, intervention=pose,
-                               description='Goulotte à refixer', photo=photo, memo=memo)
+        reserve = Reserve.objects.create(company=self.company, intervention=pose,
+                                         description='Goulotte à refixer', photo=photo, memo=memo)
+        base = f'/api/django/installations/chantiers/{self.inst.id}/reserves/{reserve.id}'
         ligne = self._reception()['reserves'][0]
         self.assertEqual(ligne['intervention'], pose.id)
         self.assertEqual(ligne['photo'], {
             'id': photo.id, 'nom': 'goulotte.jpg',
-            'url': f'/api/django/records/attachments/{photo.id}/download/'})
+            'url': f'{base}/photo/fichier/'})
         self.assertEqual(ligne['memo'], {
             'id': memo.id, 'transcription': None, 'audio_reserve': False,
-            'url': f'/api/django/installations/interventions/{pose.id}/memos/{memo.id}/fichier/'})
+            'url': f'{base}/memos/{memo.id}/fichier/'})
         VoiceMemo.objects.filter(pk=memo.pk).update(audio=None, transcript='La goulotte se décolle.')
         ligne = self._reception()['reserves'][0]
         self.assertEqual(ligne['memo'], {

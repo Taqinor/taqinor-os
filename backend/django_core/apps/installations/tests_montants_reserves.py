@@ -448,6 +448,88 @@ class AutresLecteursTests(_Socle, TestCase):
             self.assertEqual(_api(self.tech).get(
                 f'{BASE}/interventions/{autre.id}/memos/{memo.id}/fichier/').status_code, 404)
 
+    def _hors_de_portee(self):
+        """Un Technicien d'un autre chantier et le Directeur d'une autre société."""
+        ailleurs = Company.objects.create(nom='P45B', slug='co-p45b')
+        return (
+            User.objects.create_user(
+                username='tech-ailleurs', password='x', company=self.company, role=self.tech.role),
+            User.objects.create_user(
+                username='dir-ailleurs', password='x', company=ailleurs, role_legacy='admin'))
+
+    def _fichier(self, user, url):
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'son', None)):
+            return _api(user).get(url)
+
+    def test_qui_lit_la_reception_ouvre_la_photo_et_le_son(self):
+        """L'intervention passe à un autre technicien : celui du chantier lit
+        toujours la réception, donc ses fichiers."""
+        voisin, etranger = self._hors_de_portee()
+        Intervention.objects.filter(pk=self.iv.pk).update(technicien=self.resp)
+        memo = self._memo_sonore('Goulotte à refixer.', self.resp)
+        reserve = Reserve.objects.create(
+            company=self.company, intervention=self.iv, description='Goulotte',
+            photo=self._piece('goulotte.jpg', 'image/jpeg'), memo=memo)
+        self.assertEqual(self._fichier(
+            self.tech, f'{BASE}/interventions/{self.iv.id}/memos/{memo.id}/fichier/').status_code, 404)
+        for user in (self.tech, self.resp, self.directeur):
+            lu = _api(user).get(f'{BASE}/chantiers/{self.inst.id}/reception/')
+            self.assertEqual(lu.status_code, 200, lu.data)
+            ligne = {r['id']: r for r in lu.data['reserves']}[reserve.id]
+            for piece, mime in (('photo', 'image/jpeg'), ('memo', 'audio/webm')):
+                r = self._fichier(user, ligne[piece]['url'])
+                self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
+                self.assertEqual(r['Content-Type'], mime)
+        for user in (voisin, etranger):
+            self.assertEqual(_api(user).get(
+                f'{BASE}/chantiers/{self.inst.id}/reception/').status_code, 404)
+            for piece in ('photo', 'memo'):
+                self.assertEqual(self._fichier(user, ligne[piece]['url']).status_code, 404, user.username)
+
+    def test_son_reserve_refuse_aussi_par_la_reception(self):
+        memo = self._memo_sonore(TEXTE, self.resp)
+        reserve = Reserve.objects.create(
+            company=self.company, installation=self.inst, description='Goulotte', memo=memo)
+        base = f'{BASE}/chantiers/{self.inst.id}/reserves/{reserve.id}'
+        r = self._fichier(self.tech, f'{base}/memos/{memo.id}/fichier/')
+        self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+        self.assertEqual(r.data['code'], 'droit_manquant')
+        self.assertEqual(self._fichier(
+            self.resp, f'{base}/memos/{memo.id}/fichier/').status_code, 200)
+        # Désigné comme « photo » de la réserve, il ne sort pas davantage.
+        Reserve.objects.filter(pk=reserve.pk).update(photo=memo.audio_id)
+        self.assertEqual(self._fichier(self.tech, f'{base}/photo/fichier/').status_code, 404)
+
+    def test_qui_lit_l_intervention_ouvre_la_plaque_et_la_photo_de_reserve(self):
+        from apps.installations.models import ComponentSerial
+        serie = ComponentSerial.objects.create(
+            company=self.company, intervention=self.iv, designation='Onduleur', numero_serie='SN-1',
+            created_by=self.resp, plaque_attachment=self._piece('plaque.jpg', 'image/jpeg'))
+        reserve = Reserve.objects.create(
+            company=self.company, intervention=self.iv, description='Goulotte',
+            photo=self._piece('goulotte.jpg', 'image/jpeg'))
+        base = f'{BASE}/interventions/{self.iv.id}'
+        for user in (self.tech, self.resp, self.directeur):
+            urls = [
+                {x['id']: x for x in _api(user).get(f'{base}/serials/').data}[serie.id]['plaque_url'],
+                {x['id']: x for x in _api(user).get(f'{base}/reserves/').data}[reserve.id]['photo_url']]
+            for url in urls:
+                r = self._fichier(user, url)
+                self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
+                self.assertEqual(r['Content-Type'], 'image/jpeg')
+        for user in self._hors_de_portee():
+            for url in urls:
+                self.assertEqual(self._fichier(user, url).status_code, 404, user.username)
+        # Une pièce d'un autre chantier, désignée par la réserve, ne sort pas.
+        autre = Installation.objects.create(
+            company=self.company, reference='CH-P45-B', created_by=self.resp)
+        ailleurs = Intervention.objects.create(
+            company=self.company, installation=autre, type_intervention='controle', created_by=self.resp)
+        piece = self._piece('autre.jpg', 'image/jpeg')
+        type(piece).objects.filter(pk=piece.pk).update(object_id=ailleurs.pk)
+        Reserve.objects.filter(pk=reserve.pk).update(photo=piece)
+        self.assertEqual(self._fichier(self.tech, urls[1]).status_code, 404)
+
     def _supprimer(self, user, geste, **corps):
         """``supprimer-photo`` / ``supprimer-serial`` ; ``[le corps du 403]``."""
         with mock.patch('apps.records.storage.delete_attachment') as efface:
