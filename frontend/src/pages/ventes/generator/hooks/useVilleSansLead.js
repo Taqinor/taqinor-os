@@ -12,6 +12,9 @@ export function useSaisiesSansLead(clientId, enregistrees) {
   return {
     ville: propre.ville ?? reprise.ville ?? '',
     phase: propre.phase ?? reprise.phase ?? '',
+    // Vidée À LA MAIN : l'enregistrement envoie alors `null` (la clé rangée se retire).
+    villeVidee: propre.ville === '',
+    phaseVidee: propre.phase === '',
     setVille: poser('ville'),
     setPhase: poser('phase'),
   }

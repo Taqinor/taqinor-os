@@ -163,7 +163,13 @@ export default function CarteLeadClient({
                 <Label htmlFor="gen-adresse">Adresse</Label>
                 <Input id="gen-adresse" value={selectedClient?.adresse ?? ''} disabled placeholder="—" />
               </div>
-              {!leadId && <ChampVilleSansLead {...champVille} />}
+            </div>
+          )}
+
+          {/* R11-20 — aussi sur un devis ROUVERT sans lead : la ville et les phases s'y voient et s'y corrigent. */}
+          {!leadId && (
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <ChampVilleSansLead {...champVille} />
             </div>
           )}
         </CardContent>
