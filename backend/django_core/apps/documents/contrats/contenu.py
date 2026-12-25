@@ -1352,6 +1352,10 @@ def _finaliser(contenu):
         _completer_cles_garanties(contenu['garanties'])
         depart = ((contenu.get('reception') or {}).get('date')
                   if contenu['type'] == T.CLOTURE else None)
+        for g in contenu['garanties']:
+            if (g.get('duree_mois') or 0) > 0:
+                # Une seule durée par ligne : celle qui donne la date de fin.
+                g['duree_libelle'] = ''
         _dater_garanties(contenu['garanties'], depart)
     if 'delais' in contenu:
         contenu['delais'].pop('_resume', None)

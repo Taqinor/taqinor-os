@@ -1298,3 +1298,43 @@ class PieceVenteTests(SimpleTestCase):
                     a['paragraphes'] = ['Prévu au contrat CTR-2026-11-0007.']
                 self.assertEqual(E.ecarts_de_vente(
                     acte, lecture_de(acte, vente_pure())), set())
+
+
+# ── Garanties : durée tapée, détail arabe ───────────────────────────────────
+
+class DureeDeGarantieTapeeTests(SimpleTestCase):
+    """Sur l'acte de clôture, la durée imprimée et la date de fin disent la
+    même chose."""
+
+    LIBELLE = "10 ans + 5 ans d'extension"
+
+    def _onduleur(self, mois, langue):
+        e = Ecran(T.CLOTURE, reception_signee=date(2026, 12, 5))
+        ligne = next(g for g in e.lire()['garanties']
+                     if g['cle'] == 'onduleur')
+        e.enregistrer({'garanties': [
+            {**ligne, 'duree_mois': mois, 'duree_libelle': self.LIBELLE,
+             'fin': None}]})
+        contenu = e.lire(langue)
+        return contenu, next(g for g in contenu['garanties']
+                             if g['cle'] == 'onduleur')
+
+    def test_duree_tapee_prime_sur_le_libelle_produit(self):
+        """Défaut attrapé : 60 mois tapés, l'acte imprimait « 10 ans + 5 ans
+        d'extension » avec une fin à cinq ans."""
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                contenu, ligne = self._onduleur(60, langue)
+                self.assertEqual((ligne['duree_libelle'], ligne['duree_mois'],
+                                  ligne['fin']), ('', 60, '2031-12-05'))
+                html = html_de(contenu)
+                self.assertNotIn('extension', html)
+                self.assertIn(K.C.esc(K.C.duree_mois(60, langue)), html)
+
+    def test_sans_mois_le_libelle_reste(self):
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                contenu, ligne = self._onduleur(None, langue)
+                self.assertEqual((ligne['duree_libelle'], ligne['fin']),
+                                 (self.LIBELLE, None))
+                self.assertIn(K.C.esc(self.LIBELLE), html_de(contenu))
