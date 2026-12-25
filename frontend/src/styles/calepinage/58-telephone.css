@@ -669,9 +669,11 @@
 }
 .cal-coque .cal-client-soleil-lecture[aria-pressed='true'] { background: var(--cal-action); color: var(--cal-action-texte); }
 .cal-coque .cal-client-soleil-curseur { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 2px; align-self: end; }
-.cal-coque .cal-client-soleil-quand { font: 600 0.9375rem var(--cal-police-titre, var(--font-display)); line-height: 1.2; }
+.cal-coque .cal-client-soleil-quand { font: 600 0.9375rem var(--cal-police-titre, var(--font-display)); line-height: 1.2; white-space: nowrap; }
 .cal-client-soleil-etiquette { font-size: 0.75rem; color: var(--cal-texte-2); }
 .cal-coque .cal-client-soleil-piste { grid-column: 2; grid-row: 2; position: relative; min-width: 0; align-self: start; }
+/* ACAL1837 — en ligne, la boîte de texte du curseur ajoutait une ligne sous la piste : barre de 75 px au lieu de 66, libellé collé en haut. */
+.cal-coque .cal-client-soleil-piste > .cal-pan-heure { display: block; }
 .cal-coque .cal-client-soleil .cal-segmente { grid-column: 3; grid-row: 1 / span 2; border-radius: 13px; }
 .cal-coque .cal-client-soleil .cal-segmente > button { height: 44px; padding: 0 11px; border-radius: var(--cal-rayon-puce); font-size: 0.875rem; }
 /* Le bouton du curseur : blanc liseré d'or (maquette : 20 px, 3 px d'or) — celui de l'étape Panneaux reste or liseré de blanc. */
@@ -717,8 +719,9 @@
 }
 .cal-client-pilule i { width: 6px; height: 6px; border-radius: 3px; background: var(--cal-action); }
 .cal-client-marine-unite { margin-top: 6px; font: 500 0.9375rem var(--font-brand); color: var(--cal-bulle-texte); }
-.cal-client-marine-filet { height: 1px; margin: 12px 0; border: 0; background: color-mix(in srgb, var(--app-tile-glyph) 12%, transparent); }
-.cal-client-marine-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cal-client-marine-filet { height: 1px; margin: 10px 0; border: 0; background: color-mix(in srgb, var(--app-tile-glyph) 12%, transparent); }
+/* ACAL1837 / ACAL1838 — deux moitiés ; un libellé long (« …, sans la batterie du devis ») élargit sa colonne : deux lignes, pas trois. */
+.cal-client-marine-grille { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(calc(50% - 7px), max-content); gap: 14px; }
 .cal-client-marine-chiffre { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cal-client-marine-valeur { font: 700 1.875rem/1 var(--cal-police-titre, var(--font-display)); letter-spacing: -0.02em; white-space: nowrap; }
 /* Une valeur en mots (« calcul en cours ») passe à la ligne : jamais tronquée à 390 px. */
@@ -776,13 +779,13 @@
   .cal-client-marine-gros { order: 1; margin-top: 4px; font-size: 4.5rem; letter-spacing: -0.03em; }
   .cal-client-marine-unite { order: 2; margin-top: 6px; font-size: 1.125rem; }
   .cal-client-pilule { order: 3; align-self: flex-start; height: 26px; margin-top: 14px; padding: 0 11px; border-radius: 13px; }
-  .cal-client-marine-filet { margin: 22px 0; }
+  .cal-client-marine-filet { margin: 16px 0; }
   .cal-client-marine-grille { gap: 18px; }
   .cal-client-marine-valeur { font-size: 2.5rem; }
   /* ACAL2023 — une valeur en mots (« calcul en cours ») garde sa taille de texte au bureau : à 2,5 rem « calcul » ne tenait plus dans la colonne (≈ 150 px) de la carte à `overflow: hidden`. */
   .cal-client-marine-valeur-texte { font-size: 1.25rem; }
   .cal-client-marine-valeur small { font-size: 1.25rem; }
-  .cal-client-marine-mentions { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
+  .cal-client-marine-mentions { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
   .cal-client-nuit .cal-client-mention { padding: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--cal-bulle-texte); }
   /* Pourquoi « Envoyer le lien » est grisé : sous les boutons, entière (la maquette montre un bouton actif, le lien ne se prépare pas ici). */
   :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-raison {
@@ -794,7 +797,7 @@
   /* La barre du soleil, pleine largeur en bas (1384 × 76 à 1440) : lecture · « Soleil · 21 juin · 12 h » · curseur et repères · saison. */
   .cal-coque .cal-client-soleil {
     position: absolute; left: 28px; right: 28px; bottom: 28px; height: 76px; box-sizing: border-box; z-index: calc(var(--z-base) + 13);
-    grid-template-columns: 50px 118px minmax(0, 1fr) auto; grid-template-rows: auto; column-gap: 20px; row-gap: 0; padding: 0 18px 0 14px;
+    grid-template-columns: 50px 158px minmax(0, 1fr) auto; grid-template-rows: auto; column-gap: 20px; row-gap: 0; padding: 0 18px 0 14px;
     border-radius: var(--cal-rayon-carte); background: var(--cal-flottante-dense); border: 1px solid var(--cal-flottante-filet);
     box-shadow: var(--cal-ombre-outils); -webkit-backdrop-filter: var(--cal-flou); backdrop-filter: var(--cal-flou);
   }

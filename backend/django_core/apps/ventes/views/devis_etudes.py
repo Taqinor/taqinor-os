@@ -508,7 +508,7 @@ class DevisEtudesActionsMixin:
 
     @extend_schema(request=D.OffreTailleAppliquerRequest,
                    responses={200: D.OffresTaillesResponse,
-                              409: D.ErreurSyncLayout})
+                              409: D.ErreurTailleOuTotal})
     @action(detail=True, methods=['post'],
             url_path='offres-tailles/appliquer',
             permission_classes=[IsResponsableOrAdmin])
@@ -526,8 +526,11 @@ class DevisEtudesActionsMixin:
         ``sync_devis_from_layout`` qui décide, et un refus revient en 409
         (CI #997 fuzz : refus d'ÉTAT, plus 400) avec son motif EN FRANÇAIS
         (``revision_possible`` dit si « Réviser » est la bonne suite). Éco et
-        Max ne sont pas publiées : ce sont des explorations (400).
+        Max ne sont pas publiées : ce sont des explorations (400). Une longueur
+        de câble inhabituelle : 409 ``apercu_a_confirmer`` avec les deux totaux,
+        puis le même appel avec ``total_confirme``.
         """
+        from ..domain.cable_dc import ApercuAConfirmer
         from ..offres_tailles import ApplicationImpossible, appliquer_au_devis
         from ..utils.corps import valider_corps
 
@@ -567,9 +570,12 @@ class DevisEtudesActionsMixin:
                 from ..domain.composition_imposee import effacer_marqueur
                 effacer_marqueur(devis)
                 resume = appliquer_au_devis(devis, corps['cle'],
-                                            utilisateur=request.user)
+                                            utilisateur=request.user,
+                                            total_confirme=corps.get('total_confirme'))
                 # AGNR63 — lignes recomposées : re-base ou 409 (rollback).
                 rebaser_echeancier_ou_409(devis, ttc_avant=ttc_avant)
+        except ApercuAConfirmer as attente:
+            return Response(attente.corps, status=status.HTTP_409_CONFLICT)
         except ApplicationImpossible as erreur:
             # PAS de ``ValidationError`` ICI, ET C'EST DÉLIBÉRÉ. DRF passe le
             # detail d'une ``ValidationError`` par ``_get_error_details``, qui
@@ -608,15 +614,17 @@ _MAJ_ERREUR = inline_serializer('DevisMiseAJourConceptionErreur', {
 
 
 @extend_schema(
-    request=None,
+    request=D.TotalConfirmeRequest,
     responses={200: inline_serializer('DevisMiseAJourConceptionResponse', {
                    'devis_id': serializers.IntegerField(),
                    'appliquees': serializers.ListField(child=serializers.CharField()),
                    'non_appliquees': _MAJ_NOTES}),
-               403: _MAJ_ERREUR, 404: _MAJ_ERREUR, 409: _MAJ_ERREUR},
+               403: _MAJ_ERREUR, 404: _MAJ_ERREUR, 409: D.ErreurFigeOuTotal},
     summary='ADEV148 — réaligner un brouillon sur la conception courante de son lead',
     description=("Brouillon actif seulement (envoyé, accepté… : 409 « Réviser le devis »). Les quantités "
-                 "saisies à la main restent et sont nommées. Forme : apps/ventes/contract_samples/"
+                 "saisies à la main restent et sont nommées. Une longueur de câble inhabituelle : 409 "
+                 "« apercu_a_confirmer » avec les deux totaux, puis le même appel avec « total_confirme ». "
+                 "Forme : apps/ventes/contract_samples/"
                  "conception_lead.json (clé « mettre_a_jour_conception »). 404 hors société ou hors portée."))
 @api_view(['POST'])
 @permission_classes([IsAnyRole, HasPermissionOrLegacy('crm_voir'), _GardeReprendreLeLead])
@@ -627,16 +635,24 @@ def mettre_a_jour_conception(request, devis_id):
     from apps.crm.selectors import leads_visibles
 
     from ..conception.brouillons import MiseAJourRefusee, appliquer_a_la_demande
+    from ..domain.cable_dc import ApercuAConfirmer
     from ..models import Devis
+    from ..utils.corps import valider_corps
 
     company = getattr(request.user, 'company', None)
     devis = Devis.objects.filter(company=company, pk=devis_id).first() if company is not None else None
     if devis is None or not devis.lead_id or not leads_visibles(request.user, company).filter(
             pk=devis.lead_id).exists():
         return Response({'detail': 'Devis introuvable.'}, status=404)
+    corps = valider_corps(request, D.TotalConfirmeRequest)
     try:
         with transaction.atomic():
-            resultat = appliquer_a_la_demande(devis, request.user)
+            resultat = appliquer_a_la_demande(devis, request.user, total_confirme=corps.get('total_confirme'))
+    except ApercuAConfirmer as attente:
+        corps = attente.corps
+        return Response({'detail': corps['detail'], 'code': corps['code'],
+                         'ancien_total_ttc': corps['ancien_total_ttc'],
+                         'nouveau_total_ttc': corps['nouveau_total_ttc']}, status=409)
     except MiseAJourRefusee as exc:
         return Response({'detail': str(exc), 'code': 'reviser_le_devis'}, status=409)
     return Response(resultat)

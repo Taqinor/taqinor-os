@@ -50,10 +50,11 @@ import { anneauPosableParArete } from './estimatorBrainV7'; // CALX95 câblage
 export { PANEL2_WATT };
 export type { YieldSource };
 
+import { contourRentrant } from './remplissageAiles';
 const EVAL_EPS = 1e-6;
 
 /** Pose des panneaux (axe libre). */
-export type PitchedLayoutAxis = AxisOrient; // 'portrait' | 'landscape'
+export type PitchedLayoutAxis = AxisOrient | 'mixed'; // 'mixed' : pose par ailes d'un L / T (lot 69)
 /** Marge de rive (axe libre). */
 export type PitchedMarginAxis = 'keep' | 'remove';
 /** Rendement spécifique PVGIS (kWh/kWc/an) du plan (pente, face), pose 'building'. */
@@ -86,7 +87,7 @@ export interface PitchedLiveEval extends EvalProductionSourced {
   label: string;
 }
 
-const LAYOUT_FR: Record<PitchedLayoutAxis, string> = { portrait: 'portrait', landscape: 'paysage' };
+const LAYOUT_FR: Record<PitchedLayoutAxis, string> = { portrait: 'portrait', landscape: 'paysage', mixed: 'mixte' };
 const MARGIN_FR: Record<PitchedMarginAxis, string> = { keep: 'marge gardée', remove: 'pleine rive' };
 
 /** W48 — n'accepte qu'un rendement FINI ≥ 0 (rejette NaN/Infinity/négatif). */
@@ -165,7 +166,7 @@ function evalPitched(ctx: PitchedCtx, layout: PitchedLayoutAxis, margin: Pitched
     );
     ctx.packCache.set(key, pack);
   }
-  const grid = layout === 'portrait' ? pack.portrait : pack.landscape;
+  const grid = layout === 'mixed' ? pack.mixed ?? pack.best : layout === 'portrait' ? pack.portrait : pack.landscape;
   // W48 — borne défensive : un pavage ne rend JAMAIS un compte négatif/non entier/NaN.
   const fitCount = Number.isFinite(grid.count) && grid.count > 0 ? Math.floor(grid.count) : 0;
   // Pan orienté nord : on ne pose RIEN (honnêteté — surplus nord non rentable). Posé =
@@ -215,6 +216,14 @@ function solvePitchedConstrained(ctx: PitchedCtx, locks: PitchedLocks): { winner
       const e = evalPitched(ctx, layout, margin);
       rows.push(e);
       if (!winner || betterPitched(e, winner)) winner = e;
+    }
+  }
+  // Lot 69 — L / T : la pose par ailes, sur la SEULE marge gagnante (le pavage coûte cher), et jamais moins au résultat.
+  if (!locks.layout && contourRentrant(ctx.ring)) {
+    const e = evalPitched(ctx, 'mixed', winner!.margin);
+    if (e.pack.mixed) {
+      rows.push(e);
+      if (e.placedCount >= winner!.placedCount && e.annualKwh >= winner!.annualKwh && betterPitched(e, winner!)) winner = e;
     }
   }
   return { winner: winner!, rows };

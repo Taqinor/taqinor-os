@@ -14,6 +14,7 @@ from __future__ import annotations
 __all__ = ['ControleInvalide', 'controle_chaine']
 
 SOURCE = 'fiches module et onduleur'
+SOURCE_ORGANES_DC = 'fiche module et matériel DC courant ou du catalogue'
 
 
 class ControleInvalide(ValueError):
@@ -43,12 +44,19 @@ def _controle(code, libelle, valeur, borne, nom_borne, *, haut, bloquant):
 
 def _controler_chaine(module_specs, onduleur_specs, nombre_modules,
                       temperature_min_c, temperature_max_c, *,
-                      chaud_par_defaut=False):
+                      chaud_par_defaut=False, tensions_organes_dc=()):
     """Le verdict pur d'une chaîne de ``nombre_modules`` modules.
+
+    ``tensions_organes_dc`` : le matériel DC du catalogue. La limite est celle
+    du dessin (``core.electrique.tensions_dc``), la même fonction : elle borne la
+    fenêtre, et son contrôle ne paraît que si l'onduleur admet davantage.
 
     ACAL1545 — ``chaud_par_defaut`` : le chaud vient du repli du noyau, et les
     contrôles qui le lisent le disent dans leur ``source``."""
+    from types import SimpleNamespace
+
     from core.electrique.chaines import fenetre_admissible
+    from core.electrique.tensions_dc import limites_des_organes
 
     from .chaines import specs_module, specs_onduleur
 
@@ -61,7 +69,10 @@ def _controler_chaine(module_specs, onduleur_specs, nombre_modules,
                 'longueur_min': None, 'longueur_max': None,
                 'manquantes': manquantes}
     fenetre = fenetre_admissible(module, onduleur, temperature_min_c,
-                                 temperature_max_c)
+                                 temperature_max_c,
+                                 limites_organes=limites_des_organes(
+                                     SimpleNamespace(
+                                         tensions_organes_dc=tensions_organes_dc)))
     n = nombre_modules
     demarrage = ("tension de démarrage de l'onduleur"
                  if onduleur.v_demarrage_v is not None
@@ -85,6 +96,13 @@ def _controler_chaine(module_specs, onduleur_specs, nombre_modules,
                   onduleur.tension_demarrage_v, demarrage, haut=False,
                   bloquant=True),
     ]
+    if onduleur.v_max_abs > fenetre.limite_organes_v:
+        organes = _controle(
+            'organes_dc', 'Tension à vide à froid face au matériel DC',
+            n * fenetre.voc_froid_unitaire_v, fenetre.limite_organes_v,
+            'tension assignée du matériel DC disponible', haut=True,
+            bloquant=True)
+        controles.insert(1, dict(organes, source=SOURCE_ORGANES_DC))
     if chaud_par_defaut:
         from core.electrique.types import fr
 
@@ -169,6 +187,8 @@ def controle_chaine(company, corps):
     """``_controler_chaine`` sur les fiches du stock de ``company``."""
     from apps.stock.selectors import get_produit_scoped, specs_for_produit
 
+    from .produits_de_page import tensions_organes_dc
+
     corps = corps if isinstance(corps, dict) else {}
     tmin, tmax, repli_chaud = _temperatures(corps)
     nombre_modules = corps.get('nombre_modules')
@@ -194,4 +214,6 @@ def controle_chaine(company, corps):
         fiches[champ] = specs_for_produit(produit) or {}
     return _controler_chaine(fiches['module_produit'],
                              fiches['onduleur_produit'], nombre_modules, tmin,
-                             tmax, chaud_par_defaut=repli_chaud)
+                             tmax, chaud_par_defaut=repli_chaud,
+                             tensions_organes_dc=tensions_organes_dc(
+                                 company, fiches['onduleur_produit']))

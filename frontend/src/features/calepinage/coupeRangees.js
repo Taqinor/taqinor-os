@@ -43,12 +43,13 @@ export const MOTIF_MODULE_NON_RENSEIGNE = (
 )
 
 /**
- * Le pas inter-rangées MESURÉ sur les panneaux déjà posés (m, centre à centre),
- * projetés sur l'axe d'empilement des rangées (perpendiculaire aux rangées,
- * donné par l'azimut de pose). On prend le plus petit écart entre deux
- * projections consécutives DISTINCTES — même principe que
- * `pasInterRangeeMesure` (`scene3d.ts`). Moins de deux rangées distinctes, ou
- * azimut absent, ⇒ `null` (non mesurable), jamais une valeur de remplacement.
+ * Le pas inter-rangées MESURÉ sur les panneaux déjà posés (m, centre à centre) :
+ * le plus petit écart, sur l'axe d'empilement (donné par l'azimut de pose), entre
+ * deux panneaux de rangées distinctes QUI SE FONT FACE. Sur un toit en L, les
+ * ailes ont chacune leurs rangées, décalées entre elles : leur décalage n'est
+ * pas un pas. « Face à face » = écart le long de la rangée plus court que le
+ * plus petit pas de colonne mesuré (aucune cote de module supposée). Aucune
+ * paire, ou azimut absent, ⇒ `null` (non mesurable), jamais un remplacement.
  */
 export function pasRangeeMesure(panels, azimuthDeg) {
   if (!Array.isArray(panels) || panels.length < 2 || !Number.isFinite(azimuthDeg)) return null
@@ -57,18 +58,20 @@ export function pasRangeeMesure(panels, azimuthDeg) {
   // convention que `layoutProRows2` (`s = [sin(az), cos(az)]`).
   const sx = Math.sin(azRad)
   const sy = Math.cos(azRad)
-  const projections = panels
+  // Arrondi au millimètre : le bruit flottant d'une même rangée ne fait pas un écart.
+  const mm = (x) => Math.round(x * 1000) / 1000
+  const pts = panels
     .filter((p) => Number.isFinite(p?.cx) && Number.isFinite(p?.cy))
-    .map((p) => p.cx * sx + p.cy * sy)
-  if (projections.length < 2) return null
-  // Arrondi au millimètre pour regrouper les panneaux d'une MÊME rangée (le
-  // placement peut porter un bruit flottant infime) sans jamais fusionner deux
-  // rangées réellement distinctes.
-  const v = Array.from(new Set(projections.map((p) => Math.round(p * 1000) / 1000))).sort((a, b) => a - b)
-  if (v.length < 2) return null
+    .map((p) => ({ u: mm(p.cx * sy - p.cy * sx), v: mm(p.cx * sx + p.cy * sy) }))
+  let colonne = Infinity
+  for (const a of pts) {
+    for (const b of pts) if (a.v === b.v && b.u > a.u) colonne = Math.min(colonne, b.u - a.u)
+  }
   let min = Infinity
-  for (let i = 1; i < v.length; i++) min = Math.min(min, v[i] - v[i - 1])
-  return Number.isFinite(min) && min > 0 ? min : null
+  for (const a of pts) {
+    for (const b of pts) if (b.v > a.v && Math.abs(b.u - a.u) < colonne - 0.005) min = Math.min(min, b.v - a.v)
+  }
+  return Number.isFinite(min) ? mm(min) : null
 }
 
 /**

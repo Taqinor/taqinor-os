@@ -69,6 +69,7 @@ export { PANEL2_WATT };
 const DEG2RAD = Math.PI / 180;
 import { WGS84_RADIUS } from './geo';
 import { projectRingENU } from './roofGrid';
+import { grilleDesAiles } from './remplissageAiles';
 import { departageBase, packFlat, type EvalProduction } from './estimatorBrainCommun';
 const DEG2M = DEG2RAD * WGS84_RADIUS;
 const MAX_CELLS = 200000;
@@ -437,6 +438,8 @@ export interface FlushPack {
   portrait: FlushGrid;
   landscape: FlushGrid;
   best: FlushGrid;
+  /** Lot 69 — pose par ailes (L / T), présente UNIQUEMENT quand elle loge plus que `best`. */
+  mixed?: FlushGrid;
 }
 
 /**
@@ -602,6 +605,16 @@ export function packFlushPlane(
   const portrait = buildGrid('portrait', moduleLongM, moduleCourtM, ringENU, obsENU);
   const landscape = buildGrid('landscape', moduleCourtM, moduleLongM, ringENU, obsENU);
   const best = portrait.count >= landscape.count ? portrait : landscape;
+  const pose = (orient: AxisOrient, slopeLenM: number, largeurM: number) => ({ orient, largeurM, profondeurM: slopeLenM * Math.cos(beta), pasRangeeM: slopeLenM * Math.cos(beta) + FLUSH_MAINTENANCE_GAP_M });
+  // PARESSEUX : le pavage par ailes coûte bien plus que les deux poses uniques, il n'est calculé que s'il est lu.
+  let ailes: { grille?: FlushGrid } | undefined;
+  const parAiles = () => (ailes ??= { grille: grilleDesAiles(
+    best,
+    { portrait, landscape },
+    moduleWatt,
+    { anneau: ringENU, azimutDeg: facingAzimuthDeg, obstructions: obsENU, degagementsM: opts.obstructionClearancesM ?? plane.obstructionClearancesM, degagementM: clearanceM, retraits: setbacks, debordM: overhangM, tolM: EDGE_EPS_M, jeuColonneM: PANEL_SIDE_GAP_M },
+    [pose('portrait', moduleLongM, moduleCourtM), pose('landscape', moduleCourtM, moduleLongM)],
+  ) }).grille;
 
   return {
     origin: [olng, olat],
@@ -617,6 +630,7 @@ export function packFlushPlane(
     portrait,
     landscape,
     best,
+    get mixed() { return parAiles(); },
   };
 }
 

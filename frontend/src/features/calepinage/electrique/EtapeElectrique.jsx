@@ -20,7 +20,7 @@ import {
   DELAIS_RELECTURE_MS, PLAFOND_RECALCUL_MS, signalerPoseDifferente, suiteDeRelectures, usePhraseDuRefus,
 } from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
-import { AvisConflit, AvisLectureSeule } from './AvisSaisies'
+import { AlerteEcriture, AvisConflit, AvisLectureSeule } from './AvisSaisies'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu, { EcartOnduleurDuDevis } from './DevisRetenu'
@@ -152,23 +152,27 @@ function NombreOnduleurs({ id, entree, lectureSeule, onApplique }) {
   const enregistre = String(entree?.entree?.nombre_onduleurs ?? '')
   // La frappe vaut pour l'entrée lue : une entrée relue reprend la parole.
   const [frappe, setFrappe] = useState(null)
-  const [enCours, setEnCours] = useState(false)
+  const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(id, { relire: onApplique })
   const [refus, setRefus] = useState(null)
   const texte = frappe != null && frappe.entree === entree ? frappe.texte : enregistre
   const enregistrer = (evenement) => {
     evenement.preventDefault()
     const saisi = texte.trim()
     const valeur = saisi === '' ? null : Number.isFinite(Number(saisi)) ? Number(saisi) : saisi
-    setEnCours(true)
     setRefus(null)
-    calepinageApi.calepinages.enregistrerEntreeElectrique(id, { nombre_onduleurs: valeur })
-      .then(() => { toastSuccess('Nombre d’onduleurs enregistré'); return onApplique() })
-      .catch((err) => {
+    ecrire({
+      corps: { nombre_onduleurs: valeur }, depart: { nombre_onduleurs: entree?.entree?.nombre_onduleurs ?? null },
+      lecture: entree, geste: true, config: { suppressErrorToast: true },
+      apres: (res, retrouve) => {
+        if (!retrouve) toastSuccess('Nombre d’onduleurs enregistré') // retrouvé : le geste l'a déjà annoncé
+        return onApplique()
+      },
+      refus: (err, phrase) => {
         const parChamp = refusParChamp(err?.response?.data)
-        setRefus(parChamp.nombre_onduleurs || Object.values(parChamp)[0]
+        setRefus(phrase || parChamp.nombre_onduleurs || Object.values(parChamp)[0]
           || 'Nombre d’onduleurs non enregistré : le serveur a refusé ce choix.')
-      })
-      .finally(() => setEnCours(false))
+      },
+    })
   }
   return (
     <form className="cel-nombre" noValidate onSubmit={enregistrer}>
@@ -181,7 +185,8 @@ function NombreOnduleurs({ id, entree, lectureSeule, onApplique }) {
           Enregistrer
         </button>
       </div>
-      {refus && <p role="alert" className="cel-refus">{refus}</p>}
+      <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
+      {refus && <AlerteEcriture className="cel-refus">{refus}</AlerteEcriture>}
     </form>
   )
 }
@@ -279,7 +284,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
         </select>
       </div>
       <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
-      {refus && <p role="alert" className="cel-refus">{refus}</p>}
+      {refus && <AlerteEcriture className="cel-refus">{refus}</AlerteEcriture>}
       {entree && <NombreOnduleurs id={id} entree={entree} lectureSeule={lectureSeule} onApplique={onApplique} />}
       {proposeServi && (
         <p role="status" data-testid="cal-elec-onduleur-propose" className="cel-devis-retenu">{`proposé par le calcul : ${proposeServi}`}</p>

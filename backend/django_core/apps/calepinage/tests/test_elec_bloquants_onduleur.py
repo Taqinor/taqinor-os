@@ -256,6 +256,48 @@ class ControleChaineSansDessinTest(SimpleTestCase):
         self.assertEqual(self._voc(reponse)['source'],
                          'fiches module et onduleur')
 
+    def _controle_materiel(self, nombre, organes=()):
+        """Le contrôle complet sur un onduleur 1100 V, ``organes`` au catalogue."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services.controle_chaine import controle_chaine
+
+        fiches = {1: self.MODULE_22, 2: dict(ONDULEUR, v_max_abs=1100.0,
+                                             mppt_v_max=1000.0)}
+        with mock.patch('apps.stock.selectors.get_produit_scoped',
+                        side_effect=lambda _c, pk: SimpleNamespace(pk=pk)), \
+                mock.patch('apps.stock.selectors.specs_for_produit',
+                           side_effect=lambda p: fiches[p.pk]), \
+                mock.patch('apps.stock.selectors_organes_dc.tensions_organes_dc',
+                           return_value=organes):
+            return controle_chaine(SimpleNamespace(pk=1), {
+                'module_produit': 1, 'onduleur_produit': 2,
+                'nombre_modules': nombre, 'temperature_min_c': -5.0})
+
+    def test_onduleur_1100_v_le_materiel_dc_borne_la_chaine(self):
+        # 20 × 53,51 = 1 070,2 V : sous les 1 100 V de l'onduleur, au-dessus
+        # des 1 000 V du matériel DC courant ⇒ le même refus que le dessin.
+        reponse = self._controle_materiel(20)
+        organes = next(c for c in reponse['controles']
+                       if c['code'] == 'organes_dc')
+        self.assertIs(self._voc(reponse)['conforme'], True)
+        self.assertIs(organes['conforme'], False)
+        self.assertTrue(organes['bloquant'])
+        self.assertAlmostEqual(organes['valeur'], 1070.2, places=1)
+        self.assertIn('1 000 V', organes['borne'])
+        self.assertEqual(reponse['verdict'], 'bloquant')
+        # ⌊1000 / 53,51⌋ = 18, et non ⌊1100 / 53,51⌋ = 20.
+        self.assertEqual(reponse['longueur_max'], 18)
+
+    def test_materiel_dc_1500_v_au_catalogue_ne_borne_plus(self):
+        reponse = self._controle_materiel(
+            20, (('sectionneur', 1500.0), ('parafoudre', 1500.0)))
+        self.assertEqual(reponse['verdict'], 'conforme')
+        self.assertEqual(reponse['longueur_max'], 20)
+        self.assertNotIn('organes_dc',
+                         [c['code'] for c in reponse['controles']])
+
     def test_fiche_incomplete_indeterminee(self):
         onduleur = {cle: v for cle, v in ONDULEUR.items()
                     if cle != 'v_max_abs'}

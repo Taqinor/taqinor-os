@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AvisConflit } from './AvisSaisies'
+import { AlerteEcriture, AvisConflit } from './AvisSaisies'
 import { corpsSansBatterie, refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 
@@ -61,7 +61,7 @@ export default function CarteBatterie({ id, entree, lectureSeule, onApplique }) 
           Retirer la batterie
         </button>
         {avis}
-        {refus && <p role="alert" className="cel-refus">{refus}</p>}
+        {refus && <AlerteEcriture className="cel-refus">{refus}</AlerteEcriture>}
       </section>
     )
   }
@@ -110,7 +110,7 @@ export default function CarteBatterie({ id, entree, lectureSeule, onApplique }) 
         <p className="cel-choix-ligne">Aucune batterie dans le catalogue de la société.</p>
       )}
       {avis}
-      {refus && <p role="alert" className="cel-refus">{refus}</p>}
+      {refus && <AlerteEcriture className="cel-refus">{refus}</AlerteEcriture>}
     </section>
   )
 }

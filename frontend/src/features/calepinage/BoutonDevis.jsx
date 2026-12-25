@@ -1011,7 +1011,8 @@ function BoutonDevisCalepinageRendu({
   // (annonce de la version suivante) : le calepinage suit la version créée, relue avec sa référence et son id ;
   // brouillon : plus rien à changer. Sinon `null` (rien n'est affirmé).
   // Lot 69 (version2-duree) — une version 2 se relit 3 minutes (toutes les 10 s) avant tout message d'échec.
-  const relireSyncSansReponse = (annonce) => (annonce?.remplace ? relireCreationVersion : relireApresEcriture)(async () => {
+  // L'atelier quitté (l'époque des issues avance) arrête la relecture ; le portail remonté, non.
+  const relireSyncSansReponse = (annonce, epoqueDuGeste) => (annonce?.remplace ? relireCreationVersion : relireApresEcriture)(async () => {
     const params = selection.surfaces_chiffrees ? { surfaces: selection.surfaces_chiffrees.join(',') } : null
     try {
       const res = await calepinageApi.calepinages.apercuResync(calepinageId,
@@ -1025,7 +1026,7 @@ function BoutonDevisCalepinageRendu({
     } catch {
       return null // la relecture échoue aussi : rien n'est affirmé
     }
-  }, (relu) => relu != null)
+  }, (relu) => relu != null, { poursuivre: () => epoqueIssuesDevis(calepinageId) === epoqueDuGeste })
 
   const syncConfirmee = async (corps = {}) => {
     if (apercuResync) {
@@ -1042,6 +1043,7 @@ function BoutonDevisCalepinageRendu({
     const config = corps.apercu_confirme && passeOutreGeste.current
       ? avecPasseOutre({ suppressErrorToast: true }) : { suppressErrorToast: true }
     const annonce = annonceSync.current
+    const epoqueDuGeste = epoqueIssuesDevis(calepinageId)
     // Lot 69 (version2-duree) — créer la version 2 a son propre délai (celui du serveur) et sa phrase d'attente ; une
     // réponse qui manque est relue avant d'être dite (pas de toast « La réponse n'est pas arrivée » pendant la relecture).
     const creationVersion = corps.apercu_confirme && annonce?.remplace ? (annonce.version ?? 'nouvelle') : null
@@ -1053,7 +1055,7 @@ function BoutonDevisCalepinageRendu({
           // ACAL1439 : une coupure du réseau garde son toast ; le délai dépassé d'une création de version est relu, pas dit.
           if (!creationVersion || err?.code !== 'ECONNABORTED') direSansReponse(err)
           if (err?.response || err?.code === 'ERR_CANCELED' || !corps.apercu_confirme) throw err
-          const relu = await relireSyncSansReponse(annonce)
+          const relu = await relireSyncSansReponse(annonce, epoqueDuGeste)
           if (relu) return { data: { inchange: false, avertissements: [], ...relu } }
           throw Object.assign(new Error(MESSAGE_SYNC_NON_CONFIRMEE),
             { response: { status: 0, data: { detail: MESSAGE_SYNC_NON_CONFIRMEE } } })

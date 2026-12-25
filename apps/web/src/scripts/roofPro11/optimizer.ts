@@ -19,6 +19,7 @@
  * DOM RESTENT dans l'entrée et appellent ces fonctions via l'objet renvoyé.
  * L'état partagé (sélection/verrous/affinages PVGIS/caches) passe par `ctx`.
  */
+import { accorderRecommandee, variantRowKey, VARIANT_TITLES } from './matrix';
 import {
   packConfig,
   productionKwh,
@@ -115,7 +116,7 @@ import { lignesSensDePose, afficherSensDePose, marquerSensDePose } from './orien
 import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la pose rognée est rendue, mémorisée et exportée telle que dessinée
 import { maxDuSolveur, panneauxDeCouverture, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903, ACAL1505
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
-import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, estTraceTropGrand, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
+import { memoParCle } from './memoParCle'; import { communeGardee, horsRejeu } from './recouvrementPans'; import { autreSensDe, causeDuPanVide, contourPanENU, estTraceTropGrand, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2'; import { peindreMargeAppliquee } from './alignementRangees'; // lot 64 (ACAL547)
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
 import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { panneauxDesAutresPans } from './poseEnregistree'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; import { horsTenue, horsTenueSi } from './poseRejouee'; import { sousLaMarge, tenirLAnnonce } from './poseAnnoncee'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11, O106-6
@@ -148,18 +149,6 @@ export interface VariantCard {
   annualKwh: number;
   /** La ligne du balayage dont la carte est le reflet (source des verrous au clic). */
   row: MatrixEvalV6;
-}
-
-const VARIANT_TITLES: Record<VariantCardId, string> = {
-  'couvre-besoin': 'Couvre le besoin',
-  'south-max': 'Densité maximale (plein sud)',
-  eastwest: 'Est-Ouest dos à dos',
-  aligned: 'Aligné sur le toit',
-};
-
-/** Clé d'identité d'une ligne de balayage (dédoublonnage des cartes). */
-function variantRowKey(r: MatrixEvalV6): string {
-  return `${r.family}|${r.tiltDeg}|${Math.round(r.azimuthDeg * 10)}|${r.orientation}|${r.margin}`;
 }
 
 /**
@@ -199,7 +188,7 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined, cibl
     {
       id: 'south-max',
       // Densité = le plus de panneaux qui TIENNENT (fitCount, pas le nombre posé, plafonné au besoin). À égalité, le plus productif.
-      row: pick((r) => r.family === 'south', (r) => r.fitCount),
+      row: result?.maxInconnu ? null : pick((r) => r.family === 'south', (r) => r.fitCount), // lot 69 — sur un contour rentrant, aucune ligne n’est le maximum
       reason: (r) => phraseDensiteMax({ ...r, placedCount: r.fitCount }), // lot 66 — la carte dit et pose ce qui TIENT : un seul nombre (ACAL1919)
     },
     {
@@ -609,12 +598,12 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   const BESOIN_PLAFOND = clampNeeded(Number.MAX_SAFE_INTEGER); let plusVivant: LiveSolveResult['winner'] | null = null; const gagnantAuPlafond = () => resoudreVivant({ ...buildFlatLocks(), need: BESOIN_PLAFOND, needImposedZero: false }).winner; // O106-3 — le gagnant « Le plus », et celui de la résolution en cours
   /** ACAL1903 — le maximum que « + » ATTEINT : le gagnant vivant (mêmes verrous, besoin non plafonné) RE-PAVÉ et passé au seuil
    *  d'accès solaire comme au rendu (`paveDuGagnant`, `poseSousSeuil`), sa production écrêtée + dératée comme la carte. */
-  const maxSensCarte = (): MaxDuToit | null => horsTenue(ctx, () => { // O106-6 — jamais sous les verrous d'une pose rouverte
+  const maxSensCarte = (rejoue = communeGardee(ctx)): MaxDuToit | null => horsRejeu(ctx, () => horsTenue(ctx, () => { // lot 69 — jamais la partie commune gardée par un rejeu, que le clic laisse vide // O106-6 — jamais sous les verrous d'une pose rouverte
     if (ctx.roofType === 'pitched') return ctx.closed ? maxDuSolveur(gagnantPlus(), (g) => g.annualKwh * facteurDerateAnnuel(ctx)) : null; // lot 59 — en pente, LE gagnant du clic « Le plus » (`plusEnPente`) : l'objectif en kWh se borne à l'annonce de la carte
-    const w = derniereNote?.pack ? plusVivant ?? gagnantAuPlafond() : null;
+    const w = derniereNote?.pack ? (rejoue ? null : plusVivant) ?? gagnantAuPlafond() : null;
     const pose = w ? poseSousSeuil(paveDuGagnant(w).grid, false, BESOIN_PLAFOND).placed : undefined; // rejeu 23 — LE re-pavage du clic (écarts réglés compris), jamais le compte du solveur ; rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose
     return maxDuSolveur(w, (g) => clipDcAcKwh(g.annualKwh, effectiveDcAcRatio(g.family)) * facteurDerateAnnuel(ctx), pose);
-  });
+  }));
   const placedFor = (grid: PanelGrid, besoin = ctx.neededPanels): number =>
     besoin > 0
       ? Math.max(0, Math.min(besoin, grid.count))
@@ -659,7 +648,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (needPlusEl) needPlusEl.disabled = !editable || ctx.neededPanels >= 400;
     if (!needNoteEl) return; // ACAL1514 — `data-tiennent` = le compte de la carte « Le plus » (re-résolu à chaque nouvelle pose seulement)
     if (ctx.roofType === 'flat' && (maxMemo?.pack !== pack || maxMemo.garde !== poseAGarder(ctx))) maxMemo = { pack, garde: poseAGarder(ctx), n: pack && ctx.closed ? maxSensCarte()?.n ?? null : null };
-    const tient = ctx.roofType === 'flat' ? maxMemo?.n ?? null : ctx.closed ? capacite : null; if (tient == null) delete needNoteEl.dataset.tiennent; else needNoteEl.dataset.tiennent = String(tient); // ACAL1917 — en pente aussi la carte « Le plus » se chiffre dès l'ouverture, par ce que SON clic pose (`plusEnPente`)
+    const tient = ctx.roofType === 'flat' ? maxMemo?.n ?? null : !ctx.closed ? null : communeGardee(ctx) ? Math.min(capacite, horsRejeu(ctx, plusEnPente)) : capacite; if (tient == null) delete needNoteEl.dataset.tiennent; else needNoteEl.dataset.tiennent = String(tient); // ACAL1917 — en pente aussi la carte « Le plus » se chiffre dès l'ouverture, par ce que SON clic pose (`plusEnPente`)
     if (!active) {
       // CAL37 — trois situations DISTINCTES, jamais la phrase d'une autre : un devis
       // sans ligne panneau (cible vendue de zéro), un calepinage sans cible du tout
@@ -879,6 +868,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // que la pose ne les retienne ; sans seuil, `placedCount` vaut exactement
     // `placedFor(grid)` et `occupied` est absent — chiffres et 3D INCHANGÉS.
     const { placed: placedCount, grille, ecartes } = poseSousSeuil(grid);
+    if (isReco) ctx.poseAuto = placedCount; // lot 69 (D4) — la pose automatique telle qu'elle est DESSINÉE
     const gapScale = w.placedCount > 0 ? placedCount / w.placedCount : placedCount > 0 ? 1 : 0;
     renderScene(pack, grille ?? grid, w.tiltDeg, w.family, placedCount, false); // lot 13 — la grille retenue (plan, compte, état = la pose dessinée)
     majNoteChassis(pack, grid, poseDessineeDuPanActif(ctx) ?? placedCount); // ACAL1523 ; lot 22 — le nombre POSÉ (la pose DESSINÉE en disposition personnalisée, comme `syncNeedControl`), jamais la capacité du pan, comme renderConfig
@@ -1057,7 +1047,10 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     ctx.useRecommended = !hasLocks;
     mapWinnerToSel(res.winner);
     if (azimuthGroup) azimuthGroup.hidden = !res.hasAlignedChoice;
+    const geometrieLibre = !(locks.orientation || locks.tiltDeg != null || locks.layout || locks.margin);
+    ctx.poseAuto = geometrieLibre ? res.winner.placedCount : res.globalWinner.placedCount; // lot 69 (D4)
     renderLiveWinner(res, !hasLocks); plusVivant = null;
+    accorderRecommandee(ctx);
     updateLiveBadges(res);
     syncChips(); peindreMargeAppliquee(document, ctx.sel.margin, keepSetbacks()); // lot 64 (ACAL547) — les retraits disent la marge posée
     marquerSensDePose(ctx.pinned.has('orient') && ctx.sel.orient !== 'auto' ? ctx.sel.orient : null, ctx.sel.orient); // lot 20 — « Au mieux » reste le choix enfoncé
@@ -1334,7 +1327,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const slopeLenM = fg.orientation === 'portrait' ? PANEL2_LONG_M : PANEL2_SHORT_M;
     const rowWidthM = fg.orientation === 'portrait' ? PANEL2_SHORT_M : PANEL2_LONG_M;
     return {
-      panelOrientation: fg.orientation,
+      panelOrientation: (fg.panels as PanelGrid['panels']).some((p) => p.orient) ? 'mixed' : fg.orientation, // lot 69 : pose par ailes
       count: fg.count,
       kwc: fg.kwc,
       rowPitchM: fg.rowPitchM,

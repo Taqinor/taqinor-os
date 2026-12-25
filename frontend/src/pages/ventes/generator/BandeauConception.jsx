@@ -2,7 +2,8 @@
 // BANDEAU « La conception a changé » de l'écran devis.
 //
 // Un brouillon RETOUCHÉ à la main garde ses valeurs quand la conception du lead
-// bouge (voulu) : le serveur le liste dans `brouillons_a_mettre_a_jour` de la
+// bouge (voulu), comme un brouillon dont une longueur de câble inhabituelle change le
+// total : le serveur le liste dans `brouillons_a_mettre_a_jour` de la
 // conception servie (`GET conception/<lead>/`). Le bandeau le DIT et propose
 // « Mettre à jour » (`POST devis/<id>/mettre-a-jour-conception/`, ADEV148), puis
 // dit ce qui a été appliqué et ce qui ne l'a pas été (les quantités tapées sont
@@ -13,8 +14,10 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ventesApi from '../../../api/ventesApi'
 import { Button } from '../../../ui'
+import { useConfirmDialog } from '../../../ui/confirm'
 import { comptePanneauxOption } from '../../../features/ventes/solar'
 import { reviserEtOuvrir } from '../../../features/ventes/reviserDevis'
+import { avecTotalConfirme } from '../../../features/ventes/totalAConfirmer'
 import { conceptionRangee } from './hooks/useConceptionEcran'
 
 const PARTIS = ['envoye', 'accepte']
@@ -63,6 +66,7 @@ function useConceptionRelue(leadId, devisId, tour, jeton) {
 //: `avantRechargement` (T4-X6-012) : appelé avant de relire un brouillon qui a suivi.
 export default function BandeauConception({ devis, onMisAJour, avantMiseAJour = null, avantRechargement = null }) {
   const navigate = useNavigate()
+  const { confirm } = useConfirmDialog()
   const [enCours, setEnCours] = useState(false)
   const [resultat, setResultat] = useState(null)
   const [erreur, setErreur] = useState('')
@@ -87,8 +91,10 @@ export default function BandeauConception({ devis, onMisAJour, avantMiseAJour = 
     setEnCours(true)
     setErreur('')
     try {
-      const { data } = await ventesApi.mettreAJourConception(devis.id)
-      setResultat(data)
+      const reponse = await avecTotalConfirme((corps) => (corps
+        ? ventesApi.mettreAJourConception(devis.id, corps) : ventesApi.mettreAJourConception(devis.id)), confirm)
+      if (!reponse) return  // nouveau total non confirmé : le brouillon garde ses valeurs
+      setResultat(reponse.data)
       if (onMisAJour) await onMisAJour()
       setTour((t) => t + 1)
     } catch (err) {
