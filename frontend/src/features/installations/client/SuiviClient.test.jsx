@@ -205,6 +205,16 @@ describe('SuiviClient — ACHT1371', () => {
     expect(container.textContent).not.toMatch(/\bDH\b|MAD|€|prix|marge|montant/i)
   })
 
+  it('téléphone étroit : l’air entre les blocs se resserre, jamais les cibles du doigt', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const etroit = css.split('@media (max-width: 379px) {')[1].split('@media')[0]
+    const px = (motif) => Number(motif.exec(etroit)?.[1])
+    expect(px(/\.chantiers-v2\.ch-suivi \{ gap: (\d+)px/)).toBe(8)
+    // l'en-tête reprend sur sa marge l'espace entre les blocs
+    expect(px(/\.ch-suivi__entete \{[^}]*margin-bottom: -(\d+)px/)).toBe(8)
+    expect(etroit).not.toMatch(/\.ch-suivi__(document|appel|autre|confirmer) \{[^}]*height/)
+  })
+
   it('la date d’un document qui passe à la ligne n’a pas de point médian en tête de ligne', () => {
     render(<SuiviClient suivi={{ ...SUIVI, documents: [exempleContrat('installations', 'chantier_suivi_client', 'exemple_document_recu_acompte')] }} />)
     const quand = screen.getByRole('link', { name: /Reçu de l'acompte/ }).querySelector('.ch-suivi__quand')

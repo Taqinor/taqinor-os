@@ -364,6 +364,11 @@
 .chantiers-v2 a.ch-suivi__confirmer { flex: none; text-decoration: none; }
 /* Relecture 2, T2-5 — téléphones étroits : le bouton et le pied restent sur leurs lignes */
 @media (max-width: 379px) {
+  /* écran souvent plus court (360 × 740) : l'air se resserre, les cibles restent à 48 px */
+  .chantiers-v2.ch-suivi { gap: 8px; }
+  .chantiers-v2 .ch-suivi__entete { min-height: 40px; margin-bottom: -8px; }
+  .chantiers-v2 .ch-suivi__une { padding: 14px 18px; }
+  .chantiers-v2 .ch-suivi__carte { padding-top: 11px; padding-bottom: 10px; }
   .chantiers-v2 .ch-suivi__confirmer { gap: 6px; padding: 0 6px; }
   .chantiers-v2 .ch-suivi__appel { gap: 5px; padding: 0 9px; }
 }
