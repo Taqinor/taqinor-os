@@ -12,6 +12,8 @@ export const RELECTURE_EN_PANNE = 'Saisies non enregistrées : ces réglages ont
 export const SANS_RESEAU = 'Non enregistré : pas de réseau.'
 export const SANS_REPONSE = 'Le serveur n’a pas répondu à temps : l’enregistrement n’est pas confirmé.'
 export const ERREUR_SERVEUR = 'Le serveur a rencontré une erreur : l’enregistrement n’est pas confirmé.'
+/* ELEC-GARDE — l'accès retiré (403 / 404) fait partir le formulaire : la saisie non enregistrée est dite. */
+export const SAISIE_PERDUE = 'L’accès n’est plus possible : votre saisie en cours n’a pas été enregistrée.'
 /* Un délai dépassé ou une panne n'est pas un refus : l'écran RELIT le serveur avant de dire quoi que ce soit. */
 export const RETROUVE = 'La réponse n’est pas arrivée ; relu sur le serveur : votre saisie est bien enregistrée.'
 export const PAS_RETROUVE = 'La réponse n’est pas arrivée ; relu sur le serveur : votre saisie n’apparaît pas enregistrée. Réessayez.'

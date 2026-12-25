@@ -6,7 +6,7 @@ import { toastSuccess } from '../../../lib/toast'
 import { Badge, Button, Card, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import { AvisConflit, AvisRelecture } from './AvisSaisies'
-import { lectureRelancable, memeReglage } from './ecritureElectrique'
+import { SAISIE_PERDUE, lectureRelancable, memeReglage } from './ecritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import { ROLES, libelleProvenance, libelleChampManquant } from './MaterielElectrique.helpers'
@@ -39,6 +39,7 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
   const [erreurLecture, setErreurLecture] = useState(null) // { relancable } : la dernière lecture a échoué
   const [idLu, setIdLu] = useState(null) // le calepinage du contenu affiché : jamais gardé pour un autre
   const [choix, setChoix] = useState(null)
+  const [accepte, setAccepte] = useState(null) // la désignation acceptée depuis la dernière lecture réussie
   const [erreurs, setErreurs] = useState({})
 
   const saisie = useRef({ choix: null, bloc: null })
@@ -63,6 +64,7 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
       setBloc(lu)
       setIdLu(id)
       setChoix(reste)
+      setAccepte(null)
       setErreurLecture(null)
     })
     .catch((err) => setErreurLecture({ relancable: lectureRelancable(err) })), [id])
@@ -82,11 +84,15 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
     evenement?.preventDefault?.()
     setErreurs({})
     const designations = (affiche) => Object.fromEntries(ROLES.map((role) => [role.champ, valeur(role, affiche)]))
+    const corps = designations(courant)
     ecrire({
-      corps: designations(courant),
+      corps,
       depart: designations(null),
       lecture: bloc,
-      apres: () => lire().then(() => surEnregistre?.()), // T4-X7-011 : la liste « Prêt à envoyer ? » se relit
+      apres: () => {
+        setAccepte(corps)
+        return lire().then(() => surEnregistre?.()) // T4-X7-011 : la liste « Prêt à envoyer ? » se relit
+      },
       refus: (err, phrase) => {
         const parChamp = refusParChamp(err?.response?.data)
         setErreurs(Object.keys(parChamp).length
@@ -106,7 +112,10 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
   // Une relecture en échec garde le contenu lu (marqué « pas à jour ») ; sans rien à garder, l'échec se dit seul.
   const garde = erreurLecture?.relancable && bloc && idLu === id
   if (erreurLecture && !garde) {
-    const texte = 'Matériel électrique indisponible.'
+    // ELEC-GARDE — le formulaire part avec l'accès (403 / 404) : un choix non enregistré est dit.
+    const perdue = !erreurLecture.relancable && bloc && idLu === id && Object.entries(choix ?? {})
+      .some(([champ, v]) => !memeReglage(v, accepte && champ in accepte ? accepte[champ] : bloc.entree?.[champ]))
+    const texte = `Matériel électrique indisponible.${perdue ? ` ${SAISIE_PERDUE}` : ''}`
     return (
       <>
         <RetourAtelier calepinageId={id} cle="materiel-electrique" />

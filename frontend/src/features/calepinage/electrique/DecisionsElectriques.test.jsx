@@ -399,6 +399,7 @@ describe('DecisionsElectriques — relecture en échec (ELEC-GARDE)', () => {
     expect(await screen.findByTestId('acal154-erreur')).toBeInTheDocument()
     expect(screen.queryByTestId('acal154-formulaire')).toBeNull()
     expect(screen.queryByTestId('acal154-pas-a-jour')).toBeNull()
+    expect(screen.getByTestId('acal154-erreur')).not.toHaveTextContent('saisie')
   })
 
   it('première lecture en échec : dite en clair avec « Réessayer », qui relit', async () => {
@@ -453,6 +454,17 @@ describe('DecisionsElectriques — « Réessayer » garde la saisie (ELEC-GARDE)
     await userEvent.click(screen.getByTestId('acal154-enregistrer'))
     expect(await screen.findByTestId('acal153-conflit')).toBeInTheDocument()
     expect(etat.entree.protections).toEqual(ailleurs)
+  })
+
+  it.each([403, 404])('%s au « Réessayer » : la saisie non enregistrée est dite, jamais perdue en silence', async (status) => {
+    await perimer()
+    calepinageApi.calepinages.entreeElectrique.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('refus'), { response: { status, data: {} } })
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('acal154-erreur')).toHaveTextContent(
+      'Décisions électriques indisponibles. L’accès n’est plus possible : votre saisie en cours n’a pas été enregistrée.')
+    expect(screen.queryByTestId('acal154-formulaire')).toBeNull()
   })
 
   it('un champ enregistré puis retouché après l’échec n’est pas pris pour un conflit', async () => {

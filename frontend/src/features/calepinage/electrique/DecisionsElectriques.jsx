@@ -5,7 +5,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import { AvisConflit, AvisRelecture } from './AvisSaisies'
-import { lectureRelancable, rapprocherCorps } from './ecritureElectrique'
+import { SAISIE_PERDUE, lectureRelancable, rapprocherCorps } from './ecritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import { TERRE_CHAMPS, corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
@@ -23,6 +23,10 @@ import { motifFermeture } from '../conflitEcriture'
    ========================================================================== */
 
 const idChamp = (cle) => `acal154-champ-${cle}`
+
+/* ELEC-GARDE — le formulaire tel qu'on le compare : une ligne ajoutée et restée vide n'est pas une saisie. */
+const forme = (etat) => JSON.stringify(etat, (cle, v) => (
+  Array.isArray(v) ? v.filter((ligne) => Object.values(ligne).some((x) => String(x).trim() !== '')) : v))
 
 /** Le message du serveur le plus précis pour une ligne : `<prefixe>.<champ>` puis le préfixe. */
 function refusDeLigne(erreurs, prefixes, champ) {
@@ -59,6 +63,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
   const [lecture, setLecture] = useState(null)
   const entree = lecture?.entree ?? {}
   const [etat, setEtat] = useState(null)
+  const [enregistre, setEnregistre] = useState(null) // le formulaire tel que le serveur l'a : lu ou accepté
   const [erreurLecture, setErreurLecture] = useState(null) // { relancable } : la dernière lecture a échoué
   const [idLu, setIdLu] = useState(null) // le calepinage du contenu affiché : jamais gardé pour un autre
   const [erreurs, setErreurs] = useState({})
@@ -74,6 +79,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
       const lu = res?.data ?? {}
       const relu = depuisEntree(lu.entree ?? {})
       const { etat: ici, lecture: avant } = saisie.current
+      setEnregistre(relu)
       if (garderSaisie) {
         const base = depuisEntree(avant.entree ?? {})
         const { corps, conflits } = rapprocherCorps({ corps: ici, base, depart: base, lue: relu })
@@ -133,6 +139,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
       apres: () => {
         // Accepté : c'est désormais la base de ce qui se retouche, même si la relecture échoue.
         setLecture((l) => ({ ...l, entree: { ...l.entree, ...corps } }))
+        setEnregistre(etat)
         return lire().then(() => surEnregistre?.()) // T4-X7-011 : la liste « Prêt à envoyer ? » se relit
       },
       refus: (err, phrase) => setErreurs(messageErreur(err, phrase ?? 'Décisions non enregistrées : le serveur n’a pas accepté la saisie.')),
@@ -142,7 +149,9 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
   // Une relecture en échec garde le contenu lu (marqué « pas à jour ») ; sans rien à garder, l'échec se dit seul.
   const garde = erreurLecture?.relancable && etat && idLu === id
   if (erreurLecture && !garde) {
-    const texte = 'Décisions électriques indisponibles.'
+    // ELEC-GARDE — le formulaire part avec l'accès (403 / 404) : une saisie non enregistrée est dite.
+    const perdue = !erreurLecture.relancable && etat && idLu === id && forme(etat) !== forme(enregistre)
+    const texte = `Décisions électriques indisponibles.${perdue ? ` ${SAISIE_PERDUE}` : ''}`
     return (
       <>
         <RetourAtelier calepinageId={id} cle="decisions-electriques" />

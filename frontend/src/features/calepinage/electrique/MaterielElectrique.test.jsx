@@ -301,6 +301,7 @@ describe('MaterielElectrique — relecture en échec (ELEC-GARDE)', () => {
     expect(await screen.findByTestId('acal149-erreur')).toBeInTheDocument()
     expect(screen.queryByTestId('acal149-panneau')).toBeNull()
     expect(screen.queryByTestId('acal149-pas-a-jour')).toBeNull()
+    expect(screen.getByTestId('acal149-erreur')).not.toHaveTextContent('saisie')
   })
 
   it('première lecture en échec : dite en clair avec « Réessayer », qui relit', async () => {
@@ -333,6 +334,26 @@ describe('MaterielElectrique — « Réessayer » garde la désignation non enre
     await waitFor(() => expect(screen.queryByTestId('acal149-pas-a-jour')).toBeNull())
     expect(document.getElementById('acal149-champ-onduleur_produit')).toHaveValue('')
     expect(module()).toHaveValue('4112')
+  })
+
+  it.each([403, 404])('%s au « Réessayer » : le choix refusé est dit non enregistré, jamais perdu en silence', async (status) => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique
+      .mockResolvedValueOnce({ data: {} })
+      .mockRejectedValue({ response: { status: 400, data: { onduleur_produit: 'Produit hors société.' } } })
+    calepinageApi.calepinages.entreeElectrique
+      .mockResolvedValueOnce({ data: EXEMPLE })
+      .mockRejectedValueOnce(new Error('réseau'))
+      .mockRejectedValue({ response: { status, data: {} } })
+    rendre()
+    await screen.findByTestId('acal149-formulaire')
+    await userEvent.selectOptions(document.getElementById('acal149-champ-module_produit'), '4112')
+    await screen.findByTestId('acal149-pas-a-jour')
+    await userEvent.selectOptions(document.getElementById('acal149-champ-onduleur_produit'), '')
+    await screen.findByTestId('acal149-erreur-onduleur_produit')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('acal149-erreur')).toHaveTextContent(
+      'Matériel électrique indisponible. L’accès n’est plus possible : votre saisie en cours n’a pas été enregistrée.')
+    expect(screen.queryByTestId('acal149-panneau')).toBeNull()
   })
 })
 
