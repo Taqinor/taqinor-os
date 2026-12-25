@@ -308,7 +308,8 @@ class AutresLecteursTests(_Socle, TestCase):
             for url, reserve in self._son_servi(user, memo):
                 self.assertTrue(url.endswith(f'/memos/{memo.id}/fichier/'), url)
                 self.assertIs(reserve, False)
-            self.assertIn(memo.audio_id, self._pieces_de_la_galerie(user))
+            # P410-03 — un son n'est pas une photo : il se lit par ``memos/``.
+            self.assertNotIn(memo.audio_id, self._pieces_de_la_galerie(user))
             for r in self._ecoutes(user, memo):
                 self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
 
@@ -329,7 +330,7 @@ class AutresLecteursTests(_Socle, TestCase):
             for url, reserve in self._son_servi(self.tech, memo):
                 self.assertTrue(url)
                 self.assertIs(reserve, False)
-            self.assertIn(memo.audio_id, self._pieces_de_la_galerie(self.tech))
+            self.assertNotIn(memo.audio_id, self._pieces_de_la_galerie(self.tech))
             self.assertEqual([r.status_code for r in self._ecoutes(self.tech, memo)], [200, 200])
 
     def test_p49_01_qui_lit_le_memo_l_entend(self):

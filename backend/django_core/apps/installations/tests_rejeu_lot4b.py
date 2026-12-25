@@ -12,7 +12,7 @@ from rest_framework.test import APIClient
 
 from authentication.models import Company
 from apps.crm.models import Client
-from apps.installations import partage_rapport, public_views, whatsapp_client
+from apps.installations import field_services, partage_rapport, public_views, whatsapp_client
 from apps.installations.droits_intervention import (
     MESSAGE_COMPTE_RENDU_AU_BUREAU, MESSAGE_RESERVE_AU_BUREAU, message_du_refus,
 )
@@ -75,6 +75,30 @@ class PhraseDuRefusTests(SimpleTestCase):
         mixte = message_du_refus({'compte_rendu', 'date_prevue'})
         self.assertIn(MESSAGE_COMPTE_RENDU_AU_BUREAU, mixte)
         self.assertIn(MESSAGE_RESERVE_AU_BUREAU, mixte)
+
+
+class UnSonNEstPasUnePhotoTests(SimpleTestCase):
+    """P410-03 — la carte des photos ignore l'enregistrement d'un mémo."""
+
+    def setUp(self):
+        def piece(pk, nom, mime):
+            return SimpleNamespace(pk=pk, filename=nom, mime=mime)
+        self.iv = SimpleNamespace(**{field_services.PHOTOS_PRECHARGEES_ATTR: [
+            piece(1, 'slot:toit|toit.jpg', 'image/jpeg'),
+            piece(2, 'memo.webm', 'audio/webm'),
+            piece(3, 'slot:onduleur|son.ogg', 'audio/ogg'),
+            piece(4, 'releve.pdf', 'application/pdf')]})
+
+    def test_galerie_sans_le_son(self):
+        self.assertEqual(
+            {cle: [p.pk for p in pieces]
+             for cle, pieces in field_services.photos_by_slot(self.iv).items()},
+            {'toit': [1], '': [4]})
+
+    def test_un_son_ne_couvre_pas_une_photo_obligatoire(self):
+        creneaux = [SimpleNamespace(cle=cle, obligatoire=True) for cle in ('toit', 'onduleur')]
+        self.assertEqual(
+            field_services.missing_required_shots(self.iv, slots=creneaux), creneaux[1:])
 
 
 class _Socle(TestCase):
