@@ -18,11 +18,11 @@ import { createLayoutEditor } from './layoutEditor';
 import { creerBarreSelection } from './barreSelection';
 import { creerAnnulerAtelier } from './annulerAtelier';
 import { glisserAimante } from './reperesAlignement';
-import { DEFAULT_FREE_MARGINS, freeGeomFrom } from './freeMode';
+import { DEFAULT_FREE_MARGINS, auSensChoisi, freeGeomFrom } from './freeMode';
 import { type Ctx } from './context';
 import { type LayoutPlan } from './types';
 import { createLayoutState } from '../../lib/layoutVariability';
-import { placeFreePanels, type FreePanel } from '../../lib/freeLayout';
+import { addFreePanel, placeFreePanels, type FreePanel } from '../../lib/freeLayout';
 import { carteEditeurFactice, depsEditeur, rectRing } from './harnaisAtelier';
 import { viderCollage } from './collage'; // ACAL553
 import { afficherCauseGlisse, natureSilhouette, placerBulleCause, silhouetteDuLot, silhouetteGeoJSON, peindreSilhouette, texteDeMesure, zoneLibreDe, zoneVisibleDe, Z_CAUSE_GLISSE } from './silhouetteGlisse'; // ACAL551
@@ -35,6 +35,9 @@ import { poserPlansEnregistres } from './poseEnregistree'; // P102-01
 import { serializeLayout } from './prefill'; // ACAL1528 — le document relu après un collage
 import { packFlushPlane } from '../../lib/estimatorBrainV3'; // Lot 69 (R1)
 import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2'; // Lot 69 (R1)
+import { packConfig } from '../../lib/estimatorBrainV2'; // Lot 69 — poses mélangées
+import { solveLive } from '../../lib/estimatorBrainV7';
+import { tenirPoseLibre } from './panExistant';
 import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // Lot 69 (R1)
 import { celluleDessinee, poseMasqueeSurCoque } from './poseMasquee';
 
@@ -1828,5 +1831,125 @@ describe('E110-12 — « + » en pose libre : le refus dit sa cause', () => {
     expect(refus(1.2, [])).toContain('retrait de rive');
     expect(refus(4, [], true)).toContain('obstacles');
     expect(refus(1.05, [{ cx: 0, cy: 0.5 }, { cx: 0, cy: -0.5 }])).toContain('aucun endroit libre');
+  });
+});
+
+// Lot 69 — pose par ailes (portrait ET paysage sur un même pan) puis « Placement libre » : chaque panneau garde SA pose.
+describe('Lot 69 — le placement libre garde l’orientation de chaque panneau', () => {
+  type Pt = [number, number];
+  type Pan = { cx: number; cy: number; orient?: 'portrait' | 'landscape' };
+  type Geo = { mode?: string; count: number; tiltDeg: number; origin: Pt; azimuthDeg: number; panelOrientation?: string; panels: Pan[] };
+  const LAT = 33.5;
+  const lngLat = ([x, y]: Pt): Pt => [-7.6 + x / (111319.49 * Math.cos((LAT * Math.PI) / 180)), LAT + y / 111319.49];
+  const enL = (W: number, H: number, w: number, d: number): Pt[] => ([[W, H], [0, H], [0, d], [w, d], [w, 0], [W, 0]] as Pt[]).map(([x, y]) => lngLat([-x, -y]));
+
+  /** Les L que la pose automatique (à plat, retrait 0,5 m) remplit dans les DEUX sens. */
+  function posesMelangees(): { nom: string; plan: LayoutPlan }[] {
+    const out: { nom: string; plan: LayoutPlan }[] = [];
+    const setbacksM = { lateralM: 0.5, extremityM: 0.5, parapetM: 0.5 };
+    for (const [W, H, w, d] of [16, 14, 18, 15, 13, 12].flatMap((W) => [14, 11, 13, 12].flatMap((H) =>
+      [[7, 6], [5, 5], [6, 4]].map(([w, d]) => [W, H, w, d])))) {
+      const ring = enL(W, H, w, d);
+      const g = solveLive(ring, LAT, 100000, [], {}, { setbacksM }).winner;
+      if (g.layout !== 'mixed') continue;
+      const pack = packConfig(ring, LAT, { family: g.family, tiltDeg: g.tiltDeg, azimuthDeg: g.azimuthDeg, setbacksM });
+      const grid = (g.parAiles && pack.ailes) || pack.mixed!;
+      if (new Set(grid.panels.map((p) => p.orient)).size < 2) continue;
+      out.push({ nom: `L ${W}×${H} encoche ${w}×${d}`, plan: { pack, grid, tiltDeg: g.tiltDeg, family: g.family, flush: false } });
+      if (out.length === 14) break;
+    }
+    return out;
+  }
+
+  function atelier(plan: LayoutPlan) {
+    const { map } = makeMap();
+    const ctx = makeFreeCtx(plan, []);
+    Object.assign(ctx, {
+      freeMode: false, freeState: null, layoutOptimalCount: plan.grid.panels.length, activeAreaId: 'z1',
+      areas: [{ id: 'z1', label: 'Zone 1', vertices: [], obstacles: [], roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180, neededPanels: plan.grid.panels.length, neededAuto: false }],
+      neededPanels: plan.grid.panels.length, neededAuto: false,
+    });
+    const editor = createLayoutEditor(ctx, makeDeps(map));
+    const document_ = () => serializeLayout(ctx, null).zones[0].geometry as unknown as Geo;
+    return { editor, ctx, document_ };
+  }
+
+  /** Paires de rectangles RÉELS (cotes du module selon SA pose) qui se recouvrent, lus comme un lecteur du document. */
+  function chevauchements(geo: Geo, plan: LayoutPlan): number {
+    const cos = Math.cos((geo.tiltDeg * Math.PI) / 180), a = (geo.azimuthDeg * Math.PI) / 180;
+    const rowAxis: Pt = [Math.cos(a), -Math.sin(a)], stack: Pt = [Math.sin(a), Math.cos(a)];
+    const dominant = plan.grid.slopeLenM >= plan.grid.rowWidthM ? 'portrait' : 'landscape';
+    const r = geo.panels.map((p) => {
+      const portrait = (p.orient ?? dominant) === 'portrait';
+      return {
+        u: p.cx * rowAxis[0] + p.cy * rowAxis[1], v: p.cx * stack[0] + p.cy * stack[1],
+        w: portrait ? PANEL2_SHORT_M : PANEL2_LONG_M, d: (portrait ? PANEL2_LONG_M : PANEL2_SHORT_M) * cos,
+      };
+    });
+    let n = 0;
+    r.forEach((p, i) => r.slice(i + 1).forEach((q) => {
+      if ((p.w + q.w) / 2 - Math.abs(p.u - q.u) > 1e-3 && (p.d + q.d) / 2 - Math.abs(p.v - q.v) > 1e-3) n += 1;
+    }));
+    return n;
+  }
+  const lu = (g: Geo) => g.panels.map((p) => `${p.cx.toFixed(6)} ${p.cy.toFixed(6)} ${p.orient}`).sort();
+
+  it('entrée, enregistrement, relecture, sortie puis retour : mêmes panneaux, mêmes poses, aucun chevauchement', () => {
+    const cas = posesMelangees();
+    expect(cas.length).toBeGreaterThanOrEqual(12);
+    expect(cas[0].nom).toBe('L 16×14 encoche 7×6');
+    const fautes: string[] = [];
+    for (const { nom, plan } of cas) {
+      const a = atelier(plan);
+      const avant = a.document_();
+      a.editor.setFreeMode(true);
+      const libre = a.document_();
+      const relu = atelier(plan);
+      relu.editor.hydrateLayout(libre.panels, libre.origin, 'free');
+      const rouvert = relu.document_();
+      a.editor.setFreeMode(false);
+      a.editor.setFreeMode(true);
+      const retour = a.document_();
+      if (chevauchements(avant, plan)) fautes.push(`${nom} auto : chevauchement`);
+      for (const [etape, g] of [['libre', libre], ['rouvert', rouvert], ['retour', retour]] as const) {
+        const n = chevauchements(g, plan);
+        if (n) fautes.push(`${nom} ${etape} : ${n} paires en chevauchement (${g.count} panneaux)`);
+        if (g.mode !== 'free' || g.panelOrientation !== 'mixed') fautes.push(`${nom} ${etape} : ${g.mode} ${g.panelOrientation}`);
+        if (lu(g).join() !== lu(avant).join()) fautes.push(`${nom} ${etape} : panneaux ou poses perdus`);
+      }
+    }
+    expect(fautes).toEqual([]);
+  }, 240000);
+
+
+  it('document d’avant (aucune pose par panneau) : relu et réenregistré tel quel', () => {
+    const { plan } = posesMelangees()[0];
+    const a = atelier(plan);
+    a.editor.setFreeMode(true);
+    const neuf = a.document_();
+    const ancien = { ...neuf, panelOrientation: undefined, panels: neuf.panels.map(({ cx, cy }) => ({ cx, cy })) };
+    const relu = atelier(plan);
+    relu.editor.hydrateLayout(ancien.panels, ancien.origin, 'free');
+    const rouvert = relu.document_();
+    expect(rouvert.panels.map(({ cx, cy }) => ({ cx, cy }))).toStrictEqual(ancien.panels); // au bit près (la numérotation n/rangee s’ajoute, comme avant)
+    expect(rouvert.panels.some((p) => 'orient' in p)).toBe(false);
+    expect(rouvert.panelOrientation).toBeUndefined();
+  });
+
+  it('panneau ajouté : la pose dominante ; panneau remis sur le plan après un re-pavage : la pose de sa case', () => {
+    const { plan } = posesMelangees()[0];
+    const a = atelier(plan);
+    a.editor.setFreeMode(true);
+    const g = freeGeomFrom(plan, [])!, st = a.ctx.freeState!;
+    const dominante = plan.grid.slopeLenM >= plan.grid.rowWidthM ? 'portrait' : 'landscape';
+    const oter = st.panels.findIndex((p) => p.orient === dominante);
+    const [ote] = st.panels.splice(oter, 1);
+    expect(addFreePanel(st, g, ote.cx, ote.cy, { setbackM: 0, gapM: 0 }).ok).toBe(true);
+    expect(st.panels[st.panels.length - 1].orient).toBe(dominante);
+    const [sorti] = st.panels.splice(0, 1); // poussé hors du toit : il revient sur la seule case libre, la sienne
+    const tenu = tenirPoseLibre({ panels: [...st.panels, { ...sorti, cx: sorti.cx + 100 }] }, g, plan);
+    expect(tenu.deplaces).toBe(1);
+    expect(tenu.etat.panels[tenu.etat.panels.length - 1]).toEqual(sorti);
+    expect(auSensChoisi(tenu.etat, 'portrait').panels.some((p) => p.orient)).toBe(false); // le sélecteur l'emporte
   });
 });

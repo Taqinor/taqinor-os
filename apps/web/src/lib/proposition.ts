@@ -3241,7 +3241,7 @@ export interface ViewerPanel {
    * dans le sens OPPOSÉ pour la face 'E' (roofPro11/scene3d.ts : `signedTilt =
    * face === 'E' ? -tilt : tilt`). Absente en famille sud (tilt simple).
    */
-  face?: RoofLayoutPanelFace; /** P97-01 — montée (m) d'un module au-dessus du bas de sa table au sol. */ z?: number;
+  face?: RoofLayoutPanelFace; orient?: ViewerPanelPose; /** Pose mixte : le sens de CE module. P97-01 — montée (m) d'un module au-dessus du bas de sa table au sol. */ z?: number;
 }
 
 /** Pose d'un panneau dans le calepinage : grand côté dans la pente (portrait)
@@ -3337,42 +3337,41 @@ const VIEWER_POSE_PITCH_TOL_M = 0.15;
  * pour TOUTES les rangées. Le plus petit écart NON NUL entre deux projections
  * `u` distinctes vaut donc exactement ce pas (deux colonnes voisines occupées
  * suffisent), et il n'est jamais plus PETIT que lui. On le compare aux deux pas
- * théoriques et on tranche.
+ * théoriques (`cotes` du module posé, repli 720 W) et on tranche. Les modules droits (0°, 180°) et couchés (90°) sont aussi mesurés à part.
  *
  * Renvoie `null` (l'appelant garde alors la pose de repli) dès que la mesure
  * n'est pas concluante : une seule colonne occupée, ou un pas qui ne tombe sur
  * aucun des deux (pavage MIXTE PV62, où la pose change de rangée en rangée et
  * n'est de toute façon pas exportée). Pur, ne jette jamais.
  */
-export function inferPanelPose(g: RoofLayoutZoneGeometry): ViewerPanelPose | null {
-  if (g.panels.length < 2) return null;
+export function inferPanelPose(g: RoofLayoutZoneGeometry, cotes?: { longM: number; courtM: number } | null, classe?: 0 | 90): ViewerPanelPose | null {
   const az = g.azimuthDeg * VIEWER_DEG2RAD;
   // Axe des rangées, MÊME convention que packCells : f = [sin az, cos az]
   // (direction de visée), u = [-f[1], f[0]].
   const ux = -Math.cos(az);
   const uy = Math.sin(az);
+  const tour = (p: { angleDeg?: number }) => Math.round(Math.abs(p.angleDeg ?? 0)) % 180; // 90,00000000000006 = 90
   const us: number[] = [];
   for (const p of g.panels) {
-    const u = p.cx * ux + p.cy * uy;
+    const u = classe === undefined || tour(p) === classe ? p.cx * ux + p.cy * uy : NaN;
     if (Number.isFinite(u)) us.push(u);
   }
-  if (us.length < 2) return null;
   us.sort((a, b) => a - b);
-  let minGap = Infinity;
-  for (let i = 1; i < us.length; i++) {
-    const gap = us[i] - us[i - 1];
-    // Écarts ~0 = panneaux d'une MÊME colonne (rangées empilées, ou les deux
-    // versants d'un chevron Est-Ouest) : ils ne mesurent pas le pas de colonne.
-    if (gap > 1e-3 && gap < minGap) minGap = gap;
-  }
-  if (!Number.isFinite(minGap)) return null;
-  const portraitPitch = VIEWER_PANEL_SHORT_M + VIEWER_PANEL_SIDE_GAP_M;
-  const landscapePitch = VIEWER_PANEL_LONG_M + VIEWER_PANEL_SIDE_GAP_M;
-  const dP = Math.abs(minGap - portraitPitch);
+  // Écarts ~0 = panneaux d'une MÊME colonne (rangées empilées, ou les deux
+  // versants d'un chevron Est-Ouest) : ils ne mesurent pas le pas de colonne.
+  const minGap = Math.min(...us.slice(1).map((u, i) => u - us[i]).filter((gap) => gap > 1e-3));
+  const portraitPitch = (cotes?.courtM ?? VIEWER_PANEL_SHORT_M) + VIEWER_PANEL_SIDE_GAP_M;
+  const landscapePitch = (cotes?.longM ?? VIEWER_PANEL_LONG_M) + VIEWER_PANEL_SIDE_GAP_M;
+  const dP = Math.abs(minGap - portraitPitch); // Infinity (aucun écart) : ni l'un ni l'autre
   const dL = Math.abs(minGap - landscapePitch);
-  if (dP <= VIEWER_POSE_PITCH_TOL_M && dP <= dL) return 'portrait';
-  if (dL <= VIEWER_POSE_PITCH_TOL_M) return 'landscape';
-  return null;
+  const lu = dP <= VIEWER_POSE_PITCH_TOL_M && dP <= dL ? 'portrait' : dL <= VIEWER_POSE_PITCH_TOL_M ? 'landscape' : null;
+  if (classe !== undefined) return lu;
+  const droits = inferPanelPose(g, cotes, 0);
+  const couches = inferPanelPose(g, cotes, 90); // pas LU sur les modules à 90° : leur emprise est échangée
+  const col = g.panels.filter((p) => !tour(p)).map((p) => p.cx * ux + p.cy * uy); // droits : aucun, ou une seule colonne (≥ 2) → les couchés disent le sens
+  const muets = col.length === 0 || (col.length > 1 && Math.max(...col) - Math.min(...col) <= 1e-3);
+  if (muets && couches && landscapePitch - portraitPitch > VIEWER_POSE_PITCH_TOL_M) return couches === 'portrait' ? 'landscape' : 'portrait';
+  return droits && droits !== couches ? droits : (lu ?? droits); // les deux d'accord = même trame : tous les centres
 }
 
 /**
@@ -3480,7 +3479,7 @@ export function realZonePanels(
     // WJ130 — la FACE du chevron Est-Ouest suit le panneau jusqu'au rendu :
     // c'est elle qui donne le SENS d'inclinaison (dos à dos), exactement comme
     // dans roofPro11/scene3d.ts. Jamais inventée : seulement recopiée.
-    panels.push(p.face ? { x, y, face: p.face } : { x, y });
+    panels.push({ x, y, ...(p.face && { face: p.face }), ...(p.orient && { orient: p.orient }) }); // pose mixte
     if (panels.length >= VIEWER_MAX_PANELS) break;
   }
   if (panels.length === 0) return null;
@@ -3489,7 +3488,7 @@ export function realZonePanels(
   // c'est ce qui faisait dessiner au site des rectangles tournés de 90° par
   // rapport à l'ERP. Mesure non concluante (colonne unique, pavage mixte) →
   // pose de repli historique, positions toujours exactes.
-  const pose = inferPanelPose(g) ?? defaultViewerPose(zone.roofType);
+  const pose = (g.panelOrientation === 'mixed' ? undefined : g.panelOrientation) ?? inferPanelPose(g) ?? defaultViewerPose(zone.roofType); // écrite d'abord, comme la 3D
   const tilt = g.tiltDeg * VIEWER_DEG2RAD;
   const alongM = pose === 'portrait' ? VIEWER_PANEL_SHORT_M : VIEWER_PANEL_LONG_M;
   const slopeM = pose === 'portrait' ? VIEWER_PANEL_LONG_M : VIEWER_PANEL_SHORT_M;

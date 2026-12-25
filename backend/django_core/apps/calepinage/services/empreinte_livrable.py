@@ -92,7 +92,10 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: leur place (lot 69, obstacles).
 #: 8 (24/12/2026) : le dessin du schéma porte les sections des câbles de la
 #: nomenclature, avec ou sans cheminement tracé.
-VERSION_RENDU = 8
+#: 9 (25/12/2026) : un module tourné à la main (hors demi-tour) est dessiné à
+#: son angle, et les distances aux bords sont prises sur cette emprise. (8 est
+#: pris par la branche principale : schéma et sections des câbles.)
+VERSION_RENDU = 9
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -100,6 +103,7 @@ VERSION_RENDU = 8
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
+    9: '8ebc529e22f427f840cdb67114ef21d224367738317c973fd1e5397c8452269f',
     8: 'e249585cb09b511a0cb07616b497d5e8b48d1bd81ece7487ec8857bef843ef5b',
     7: '060cbac416bc726f9ec07c493db0b7c1bb15142d9cd7fc893b7111b74ca0af7b',
     6: '9a67901a48ef58ac68b288fc37206df71adcbfa72cf6a5834196e116afdf5ad7',

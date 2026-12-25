@@ -251,7 +251,7 @@ function evalOne(
   azimuthDeg: number,
   tiltDeg: number,
   layout: LayoutAxis,
-  margin: MarginAxis,
+  margin: MarginAxis, ailesSeules = false, // lot 69 : la pose par ailes, jamais l'ancien mélange
 ): LiveConfigEval {
   const setbackM = margin === 'keep' ? ctx.defaultSetbackM : 0;
   // PV63 — marge GARDÉE : les trois retraits saisis ; PLEINE RIVE : tout à zéro.
@@ -287,7 +287,7 @@ function evalOne(
     ctx.cache.set(key, pack);
   }
   // PV62 — pose MIXTE : grille dédiée (repli sur la meilleure uniforme si le mixte perd).
-  const grid = layout === 'mixed' ? pack.mixed ?? pack.best : layout === 'portrait' ? pack.portrait : pack.landscape;
+  const grid = layout === 'mixed' ? (ailesSeules ? pack.ailes : pack.mixed) ?? pack.best : layout === 'portrait' ? pack.portrait : pack.landscape;
   // W48 — borne défensive : un pavage ne rend JAMAIS un compte négatif/non entier/NaN.
   const fitCount = Number.isFinite(grid.count) && grid.count > 0 ? Math.floor(grid.count) : 0;
   // Posé = min(besoin, ce qui tient) ≤ besoin, plafond TOUJOURS respecté, jamais < 0.
@@ -379,7 +379,7 @@ function avecAiles(ctx: SolveCtx, base: LiveConfigEval, tiltVerrouille: number |
   let mieux = base;
   for (const tiltDeg of tiltCandidates(ctx, tiltVerrouille, base.orientation)) {
     for (const { family, azimuthDeg } of familyAzes(base.orientation, ctx.roofAz)) {
-      const e = evalOne(ctx, base.orientation, family, azimuthDeg, tiltDeg, 'mixed', base.margin);
+      const e = evalOne(ctx, base.orientation, family, azimuthDeg, tiltDeg, 'mixed', base.margin, true);
       // jamais moins AU RÉSULTAT que sans les ailes : ni un panneau ni un kWh de moins.
       if (e.parAiles && e.placedCount >= base.placedCount && e.annualKwh >= base.annualKwh && betterLive(e, mieux)) mieux = e;
     }
