@@ -1,32 +1,68 @@
-PRÊT À JUGER f25076690c (tête de code ; ce rapport est le commit suivant)
+PRÊT À JUGER e8db866e3b (tête de code ; ce rapport est le commit suivant) — le lot se juge en DEUX parties : « reste » (peut entrer seul) et « pompe (P9) »
 
-## Tour du 25/12 (relance de l'orchestrateur) — ce qui a changé depuis 01dc28f59
-- `origin/main` f0d34ca399 (lots 82 et 83) fusionné : a85fe16465. Un conflit, la ligne d'import de `apps/web/src/scripts/roofPro11/optimizer.ts` (celle de main, plus `motPanneaux`). Les trois erreurs `tsc` de `optimizer.ts` et `affichageErp.ts` sont identiques sur main (comparées sur une copie de main).
-- ACAL2178, pompe à garder (D-ACAL-322) — FAITE par report du commit 3911d5ec37 de `lot69/cloud2-choix-article-restes` : 73a52c4688 (lane opus), fusion 55a2a93a16. Trois conflits résolus en gardant tout main (`ecart_devis.py`, `empreinte_livrable.py`, `rapport/__init__.py`).
-- LE RENDU CHANGE : le rapport d'étude du pompage imprime une ligne « Pompe du devis » et une phrase quand le devis et le calcul portent deux pompes. `VERSION_RENDU` passe de 8 à 12 (`garde_rendu.py` : `VERSION_RENDU 12 : ec17c611edfe…`), test de l'empreinte aligné : 51595e0be5. À regeler si une autre branche prend une version entre-temps.
-- Défaut de droit trouvé dans le commit reporté, CORRIGÉ : 930e31cd2c puis f25076690c. `POST …/pompage/` avec `pompe_gardee: 'devis'` servait la pompe du devis à un compte qui ne lit pas les devis. Test rouge d'abord (`test_dacal322_sans_droit_de_lire_les_devis_la_pompe_du_devis_n_est_pas_servie` : `990 != 1001`), puis vert : le calcul choisit sa pompe et un avertissement le dit.
-- Empreinte du CODEMAP réécrite (fichier neuf `pompage/ChoixPompe.jsx`) : f25076690c.
-- Liste ouverte relue sur le nouveau main : aucune tâche nouvelle dans la moitié fin. Toujours PAS sur main, donc non refaits : ACAL2150 (PDF « 0,0 % », sur integration-85), reste d'ACAL2164 dans `zones.ts` / `chiffresVariante.ts` (modifiés par cloud5b, cloud6b, integration-85). Règle des 1 000 V : non touchée.
+## Tour du 25/12 (verdict du vérificateur) — ce qui a changé depuis b5b8f8db66
+
+| Demande | Fait | Commit | Preuve exécutée ce tour |
+|---|---|---|---|
+| C1 — la phrase sur les droits ne s'imprime plus dans le rapport du client | oui | c1ddf68aec | `apps/calepinage/tests/test_agr125_parite_devis.py::test_dacal322_sans_droit_de_lire_les_devis_la_pompe_du_devis_n_est_pas_servie` : rouge avant (la phrase était dans la page), vert après, en français et en anglais |
+| C2 — la pompe lue est celle du devis LIÉ | oui | c1ddf68aec | `…::test_dacal322_la_pompe_lue_est_celle_du_devis_lie_pas_du_plus_recent` (deux devis sur le lead, puis devis lié d'une autre société) : rouge avant, vert après |
+| C5 — annuler 287bdededa | oui, par `git revert` | b892ebece6 | 2 fichiers, 49 lignes retirées ; l'alerte « conception à rejouer » revient telle que sur main. Le commit d'annulation ne porte pas les lignes d'attribution (pas d'`--amend`) |
+| ACAL2164 — accords restants | oui | e8db866e3b | `apps/web/src/scripts/roofPro11/motifPanVide.test.ts::la ligne de chiffres dit « 1 panneau », estimée ou posée, et « 2 panneaux »` : rouge avant (« 1 panneaux »), vert après |
+
+C2, détail : `services/ecart_devis.py::pompe_du_devis` lit le devis lié et lui seul quand il existe (nouveau lecteur `apps/ventes/selectors_pompage.py::pompe_du_devis_lie`, borné société) ; sans devis lié, la lecture de l'atelier reste celle du devis agricole courant du lead. Si le devis lié n'a pas de pompe, aucune pompe d'un autre devis n'est prêtée.
+
+## Les deux parties du lot
+
+- **Pompe (P9)** : 73a52c4688 (fusion 55a2a93a16), 51595e0be5, 930e31cd2c, f25076690c, c1ddf68aec. Elle seule change un document imprimé, donc elle seule porte la version de rendu.
+- **Reste** : tout le reste de la branche, dont e8db866e3b et l'annulation b892ebece6. Il n'imprime rien de neuf : sans la partie pompe, la version de rendu reste celle de main (8).
+- Je n'ai PAS vérifié par un essai que le reste se détache proprement de la pompe (aucune branche d'essai construite sans ces commits) ; les fichiers des deux parties sont disjoints à la lecture de `git show --stat`, sauf `docs/CODEMAP.md` (empreinte, à réécrire par `codemap_fingerprint.py --write`).
+
+## Version de rendu
+
+`garde_rendu.py` : `VERSION_RENDU 12 : 99cd0e0fb0c1d184c263fdd1bfbaaa93972ee713067e81a998be82044ca46265` (refigée après C1, test `test_le_code_de_rendu_ne_change_pas_sans_la_version` vert). Je n'ai pas pris 9 : lu ce tour sur `origin`, 9 est déjà sur `cloud4b-suite`, `cloud5b-suite` et `cloud-assemblage-sur-main`, 11 sur `cloud7b-suite`, 13 sur `cloud10-heures-erreurs`. 12 est le seul numéro libre ; l'assembleur renumérote et relance `garde_rendu.py` au moment de l'assemblage.
 
 ## Contrôles lancés ce tour (sorties)
-Sur a85fe16465 (après fusion de main), un seul passage :
-- `check_forme_code.py --base origin/main` : `OK — forme du code conforme (C20)` ; `check_test_placement.py` : `OK — placement des tests conforme (AMET84)`
-- `garde_rendu.py` : `VERSION_RENDU 8 : e249585cb09b…` (avant le report de la pompe)
-- `codemap_fingerprint.py --check` : OK ; `assistant_carte_erp.py --check` : OK ; `lint-imports` : `22 kept, 0 broken` ; flake8 et eslint : rc=0
-- `node --test "src/**/*.test.mjs"` (bloc du job frontend-static) : `tests 4767, pass 4764, fail 0`
-- vitest `frontend` (`ToitureDesign.golden.test.jsx` + fichiers de test touchés) : 3 fichiers, 222 verts ; vitest `apps/web` : 2 fichiers, 95 verts
-- Django, fichiers de test touchés, base migrée : `Ran 261 tests … OK`
-Sur f25076690c (après le report de la pompe), seulement ce que le report touche :
-- `check_forme_code.py` : rouge sur 930e31cd2c (`views/pompage.py::pompage` à 101 lignes logiques), corrigé, `OK` sur f25076690c ; `check_test_placement.py` : OK
-- `codemap_fingerprint.py --check` : OK après réécriture ; `garde_rendu.py` : `VERSION_RENDU 12 : ec17c611edfe…` ; `assistant_carte_erp.py --check` : OK ; `lint-imports` : 22 tenus
-- Django : `test_agr125_parite_devis` 33 verts ; avec `test_acal_empreinte_livrable` 45 verts ; `test_imports_croises_ventes` 5 verts
-- `PompagePanel.test.jsx` 77 verts ; `node --test e2eHooks.test.mjs` 3 verts
-NON relancés après le report de la pompe : le bloc `node --test` entier, `ToitureDesign.golden.test.jsx`, les 261 tests Django des autres fichiers (le report ne touche que le pompage et l'empreinte). Jamais lancés : eslint et `tsc` propres à `apps/web`, les specs e2e, les suites entières.
+
+Un seul contrôle, en arrière-plan, sur b892ebece6 (C1, C2 et l'annulation dedans ; origin/main f0d34ca399, inchangé à la fin du tour) :
+
+```
+check_forme_code rc=0 : OK — forme du code conforme (C20).
+check_test_placement rc=0 : OK — placement des tests conforme (AMET84).
+garde_rendu rc=0 : VERSION_RENDU 12 : 99cd0e0fb0c1d184c263fdd1bfbaaa93972ee713067e81a998be82044ca46265
+codemap_fingerprint --check rc=0 : docs/CODEMAP.md plan fingerprint OK
+carte_erp --check rc=0 : OK : carte de l'ERP à jour (30414 caractères).
+lint-imports rc=0 Contracts: 22 kept, 0 broken.
+flake8 rc=0
+eslint rc=0
+node --test src/**/*.test.mjs rc=0 : # tests 4767 # pass 4764 # fail 0
+vitest frontend (ToitureDesign.golden + fichiers touchés) rc=0 : Test Files 3 passed (3) Tests 225 passed (225)
+vitest apps/web rc=0 : Test Files 2 passed (2) Tests 95 passed (95)
+django (fichiers de test touchés, base migrée) rc=0 : Ran 276 tests in 49.217s OK
+```
+
+Après e8db866e3b (accords, trois fichiers de l'outil de toit), relancés seulement : `motifPanVide.test.ts` + `optimizer.test.ts` + `cibleAuto.test.ts` : 3 fichiers, 202 tests passés ; `check_forme_code` OK ; `check_test_placement` OK ; `codemap_fingerprint --check` OK. `allerRetourDocument.test.ts` entier : **59 passés, 1 échec** (« O106-6 … toit plat, « inclinaison » après réouverture », durée du fichier 294 s) ; ce cas rejoué seul passe (1 passé, 5,8 s). Je n'ai pas lu le message de l'échec : la cause (délai dépassé sous charge, comme au tour précédent, ou autre) n'est PAS établie ; le même fichier était vert dans le contrôle sur b892ebece6, avant les accords. `tsc` sur `apps/web` : aucune erreur sur les lignes changées (les erreurs listées existent sur main).
+
+## Tâches : preuve clause par clause (pour l'assemblage)
+
+Détail complet, avec `fichier::test` par clause : `docs/audits/l5-calepinage/cloud/cloud11-preuves-clauses.md` (relecteur neuf, lecture seule ; il a LU les assertions, le vert vient du contrôle ci-dessus). Rien n'est coché.
+
+| Tâche | Clauses du « fini quand » | Ce qui manque pour cocher |
+|---|---|---|
+| ACAL1917 | toutes prouvées par test de composant | le rejeu à l'écran : « Le plus », enregistrer, recharger (porté par ACAL2163, ouverte) |
+| ACAL2146 | toutes prouvées (le correctif a23a8e4764 est dans la branche) | le rejeu à l'écran sur un devis envoyé, puis l'assistant. « Ouverte » = un lien, pas une ouverture automatique |
+| ACAL2158 | toutes prouvées | ouvrir l'étude de pompage et le rapport. Vu, non corrigé : `core/pompage/tailles.py::hectares_irrigables` écrit « 52.3 » avec un point, aucun affichage trouvé |
+| ACAL2167 | toutes prouvées | « Voir » un pan automatique puis un pan réglé à la main. La ligne du plan cite `besoinDuPanVu.test.ts`, qui n'existe pas |
+| ACAL2164 | accords faits ce tour ; autres clauses prouvées en règles CSS | chaque écran en deux largeurs ; le zoom au téléphone n'a pas de test |
+| ACAL1641 | toutes prouvées | lire les bulles aux deux passages, dont un module non raccordé. Le texte réel est « Chaîne 1 · … » en tête de bulle |
+| ACAL2159 | prouvées, base et PVGIS simulés | un devis réel de champ au sol (jamais PVGIS depuis une session cloud) |
+| ACAL2178 | onduleur, batterie, choix de la pompe prouvés | NON COCHABLE : « garder la pompe du calcul » ne change pas le devis (l'écran dit de le modifier à la main) ; la structure est hors de l'arbitrage. Question : construire ces deux points, ou les noter hors périmètre de D-ACAL-321 ? |
 
 ## Réserves de ce tour
-- Pompe : le devis comparé est le devis agricole COURANT du lead, pas forcément celui lié au calepinage (lu, non testé) ; un lead à plusieurs devis agricoles peut voir comparer le mauvais.
-- Pompe : aucun écran ni PDF réel regardé.
-- Le choix « garder la pompe du devis » reste rangé dans la saisie même quand le droit manque (le calcul, lui, ne la lit pas).
+
+- Aucun écran ni PDF réel regardé : toutes les preuves sont des tests.
+- Les phrases de `zones.ts` et `layoutEditor.ts` écrites dans la page n'ont pas de test propre ; seuls les mots d'accord sont testés.
+- 287bdededa annulé : le défaut « Resynchroniser sans issue » relevé par cloud8 (devis à la batterie choisie) n'est plus traité sur cette branche ; il reste à corriger à la racine.
+- `apps/web` : ni eslint ni la suite entière n'ont été lancés.
 
 # Cloud 11 « fin de liste » — rapport (branche `lot69/cloud11-fin-de-liste`, partie de main 235d6c3b2a)
 
