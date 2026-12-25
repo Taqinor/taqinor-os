@@ -107,7 +107,6 @@ DETTE_FILTRE_EFFECTIF = frozenset({
     "backend/django_core/apps/reporting/archive.py::archive_chantier",
     "backend/django_core/apps/reporting/archive.py::archive_client",
     "backend/django_core/apps/reporting/calendar.py::calendar_events",
-    "backend/django_core/apps/reporting/calendar.py::calendar_reschedule",
     "backend/django_core/apps/reporting/commercial.py::commercial_dashboard",
     "backend/django_core/apps/reporting/commercial.py::win_loss_by_source",
     "backend/django_core/apps/reporting/geo.py::geo_points",
