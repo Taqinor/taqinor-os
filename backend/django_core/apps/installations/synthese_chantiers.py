@@ -432,10 +432,8 @@ def synthese(queryset, user, company, aujourd_hui=None):
 
     avant = [c for c in actifs if Installation.canonical_statut(c.statut) in _AVANT_INSTALLE]
     materiel = resumes_materiel(avant)
-    manquants = [c for c in avant if (materiel.get(c.pk) or {}).get('etat') == 'a_commander']
-    # Badge et filtre : LA source de l'écran Matériel (chantiers à venir). Un
-    # manque sur une pose en cours reste dit dans « À régler » (``manquants``).
-    en_manque = chantiers_en_manque(avant, materiel)
+    # Badge, filtre et « À régler » : LA source de l'écran Matériel, pose en cours comprise.
+    manquants = chantiers_en_manque(avant, materiel)
     # Même niveau que la carte et la fiche ; un retard y est « à régler ».
     faits, etats = niveaux_des_chantiers(actifs, jour, materiel, par, user)
     en_retard = {r['installation_id'] for r in retards}
@@ -482,8 +480,8 @@ def synthese(queryset, user, company, aujourd_hui=None):
                                 if voit_montants and s.value in par_etape_montant else None),
         } for s in Installation.STATUT_ORDER],
         'filtres': {'tous': en_cours, 'en_retard': len(retards),
-                    'materiel_manquant': len(en_manque), 'prets_a_poser': len(prets)},
-        'badge_materiel': len(en_manque),
+                    'materiel_manquant': len(manquants), 'prets_a_poser': len(prets)},
+        'badge_materiel': len(manquants),
         'retards': retards,
         'prets_a_poser': {'nombre': len(prets), 'chantiers': prets},
         'prets_a_dater': {'nombre': len(a_dater), 'chantiers': a_dater},

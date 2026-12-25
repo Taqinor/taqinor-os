@@ -327,3 +327,23 @@ Reste sur P3 : les écrans hors Chantiers qui appellent `formatDateTime` sans fu
 « Motif (facultatif) » du passe-outre (ACHT1970) : inchangé.
 
 Essais des cinq points : quatre rouges sur l'ancien code, plus celui de `formatDateTime` avec une base de fuseaux en retard ; verts après. Suite complète : 16 887 verts sur 16 888 ; le dernier (`EtapeElectrique.carteOnduleur`) attendait l'heure du poste, il attend l'heure du Maroc et passe, rejoué seul. Essais node : 4 770 verts. Aucun essai Django joué ici (Django absent de cette machine) : celui ajouté à `test_contrats_client_oppose.py` reste à jouer en CI.
+
+## Rejeu final 2 (25/12) : R2-14, R2-15, R2-07, R2-03, R2-09 et mineurs
+
+| Point | Correction | État |
+|---|---|---|
+| R2-14 | « Consommé » : les saisies partent l'une après l'autre, la réponse d'une ligne ne touche qu'elle, aucun champ n'est grisé pendant un envoi. Un échec se dit sur la ligne avec « Réessayer ». La validation attend les envois et s'arrête si une quantité n'est pas enregistrée ou attend encore le réseau | CONSTRUIT |
+| R2-15 | Le PDF du client dit « Matériel posé », désignation et quantité posée, comme sa page. Sa page ne reçoit plus non plus le prévu, l'écart ni la justification, qui y étaient servis sans être affichés. Le PDF du bureau garde tout | CONSTRUIT |
+| R2-07 | `carte_chantier.etape_utile` : un clôturé d'un devis accepté avec un reste est « à surveiller », « Clôturé, 4 800 DH dus » pour qui voit les ventes, sinon « Clôturé, reste dû » ; carte, ligne, en-tête et « Prochaine action » de la fiche | CONSTRUIT |
+| R2-03 | `chantiers_en_manque` compte aussi les poses en cours : carte, filtre, badge, « À commander maintenant » et « À régler » | CONSTRUIT |
+| R2-09 | L'archive lit la règle de la route du PDF (`documents/selectors.motif_du_refus`) : aucun papier de pose avant « Installé » ni sur un chantier annulé. Dates JJ/MM/AAAA à l'écran et dans l'Excel. Même effet sur l'archive d'un client | CONSTRUIT |
+| R2-08 | Recherche qui ne trouve qu'un clôturé : « 1 trouvé (clôturé) », sans « Aucun chantier », colonne dépliée | CONSTRUIT |
+| R2-10 | L'onglet « Documents & historique » liste les pièces jointes et les documents de la page du client | CONSTRUIT |
+| R2-11 | « Pack de remise généré : N pièces manquent encore, marquées dans la liste » | CONSTRUIT |
+| R2-12 | « Levée le 24 déc. » | PARTIEL : l'auteur n'est pas servi (`reserve_contrat`), il faut étendre le contrat |
+| R2-04, R2-05 | Refus de droit : le formulaire et la liste disparaissent, et la phrase parle de droit, plus de serveur | CONSTRUIT |
+| R2-13, R2-16, R2-17 | Portés au fondateur | NON TOUCHÉ |
+
+« À charger demain » garde sa règle : un article commandé mais pas arrivé y manque au camion, alors qu'il est « en route » ailleurs.
+
+Essais rouges sur l'ancien code, verts après : 9 d'écran, 5 Django sans base. À jouer en CI, avec base : `tests_materiel_chantiers`, `tests_synthese_chantiers`, `tests_carte_chantier`, `tests_rejeu_lot4b`, `tests_zfsm2_lien_rapport`, `reporting.tests_archive`, `documents.tests`.

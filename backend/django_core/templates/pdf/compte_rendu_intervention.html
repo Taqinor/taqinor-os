@@ -152,18 +152,19 @@
   </div>
 
   {# ACHT1910 — sans quantité validée, la section n'existe pas (comme sur la page du client). #}
+  {# Porte du client : ce qui est posé seulement ; le prévu et la justification restent au bureau. #}
   {% if consommation %}
   <div class="section">
-    <div class="section-title">Matériel réellement consommé</div>
+    <div class="section-title">{{ 'Matériel réellement consommé' if consommation_du_bureau else 'Matériel posé' }}</div>
     <table>
-      <thead><tr><th>Désignation</th><th class="text-right">Prévu</th><th class="text-right">Utilisé</th><th>Justification de l'écart</th></tr></thead>
+      <thead><tr><th>Désignation</th>{% if consommation_du_bureau %}<th class="text-right">Prévu</th>{% endif %}<th class="text-right">{{ 'Utilisé' if consommation_du_bureau else 'Posé' }}</th>{% if consommation_du_bureau %}<th>Justification de l'écart</th>{% endif %}</tr></thead>
       <tbody>
         {% for c in consommation %}
         <tr>
-          <td>{{ c.designation }}{% if c.hors_nomenclature %} <span class="muted">(hors devis)</span>{% endif %}</td>
-          <td class="text-right">{{ c.quantite_prevue|nombre_compact }}</td>
+          <td>{{ c.designation }}{% if consommation_du_bureau and c.hors_nomenclature %} <span class="muted">(hors devis)</span>{% endif %}</td>
+          {% if consommation_du_bureau %}<td class="text-right">{{ c.quantite_prevue|nombre_compact }}</td>{% endif %}
           <td class="text-right">{{ c.quantite_utilisee|nombre_compact }}</td>
-          <td>{% if c.variance != 0 %}{{ c.justification or '—' }}{% else %}—{% endif %}</td>
+          {% if consommation_du_bureau %}<td>{% if c.variance != 0 %}{{ c.justification or '—' }}{% else %}—{% endif %}</td>{% endif %}
         </tr>
         {% endfor %}
       </tbody>

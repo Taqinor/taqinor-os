@@ -209,7 +209,7 @@ def _serials_payload(intervention):
     ]
 
 
-def _consommation_payload(intervention):
+def _consommation_payload(intervention, public=False):
     """Matériel réellement consommé — désignation + quantités + justification.
     JAMAIS de prix d'achat ni de marge, ni de montant écrit à la main.
 
@@ -221,7 +221,11 @@ def _consommation_payload(intervention):
     ``MaterielConsommationSerializer``.
 
     Panneaux et onduleurs : jamais plus que les séries relevées sur le chantier,
-    quand il y en a (``selectors_lot.poses_au_plus``)."""
+    quand il y en a (``selectors_lot.poses_au_plus``).
+
+    ``public`` — porte du client (page et PDF de son lien) : ce qui est posé, et
+    rien d'autre. Le prévu, l'écart et la justification, écrite pour le bureau,
+    ne sortent pas."""
     from core.texte_libre import pour_document
     cons = getattr(intervention, 'consommation', None)
     if cons is None or not cons.valide:
@@ -241,6 +245,13 @@ def _consommation_payload(intervention):
         dites[id(li)] = min(li.quantite_utilisee, reste.get(li.produit_id, li.quantite_utilisee))
         if li.produit_id in reste:  # deux lignes d'un article : jamais deux fois ses séries
             reste[li.produit_id] -= dites[id(li)]
+    servies = [
+        li for li in lignes
+        if (li.produit_id in materiel if li.produit_id
+            else not est_prestation(None, designation=li.designation))]
+    if public:
+        return [{'designation': _designation_imprimee(li, du_devis=not li.hors_nomenclature),
+                 'quantite_utilisee': dites[id(li)]} for li in servies]
     return [
         {
             'designation': _designation_imprimee(li, du_devis=not li.hors_nomenclature),
@@ -250,9 +261,7 @@ def _consommation_payload(intervention):
             'justification': pour_document(li.justification),
             'hors_nomenclature': li.hors_nomenclature,
         }
-        for li in lignes
-        if (li.produit_id in materiel if li.produit_id
-            else not est_prestation(None, designation=li.designation))
+        for li in servies
     ]
 
 
@@ -368,7 +377,8 @@ def compte_rendu_pdf(intervention, prenoms=False):
         'equipe': _equipe_payload(intervention, prenoms),
         'photos': _photos_payload(intervention),
         'serials': _serials_payload(intervention),
-        'consommation': _consommation_payload(intervention),
+        'consommation': _consommation_payload(intervention, public=prenoms),
+        'consommation_du_bureau': not prenoms,
         'reserves': _reserves_payload(intervention, prenoms),
         'signature': _signature_payload(intervention),
     })

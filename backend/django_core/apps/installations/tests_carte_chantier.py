@@ -1450,6 +1450,32 @@ def _lectures_directes(source):
     return fautes
 
 
+class ClotureAvecResteDuTests(SimpleTestCase):
+    """Un chantier clôturé qui doit encore n'est jamais vert."""
+
+    def _faits(self, reste, voit):
+        from apps.installations.carte_chantier import _solde_du_cloture, etape_utile
+        clos = Installation(pk=9, statut=Installation.Statut.CLOTURE)
+        return etape_utile(clos, _solde_du_cloture({'reste_a_payer_ttc': reste}, voit))
+
+    def test_seuls_les_clotures_d_un_devis_accepte_sont_lus(self):
+        from apps.installations.carte_chantier import _clotures_vendus
+        statuts = Installation.Statut
+
+        def chantier(pk, statut=statuts.CLOTURE, annule=False, devis='accepte', societe=1):
+            return SimpleNamespace(pk=pk, statut=statut, annule=annule, company_id=1, devis_id=5,
+                                   devis=SimpleNamespace(company_id=societe, statut=devis))
+        lus = _clotures_vendus([
+            chantier(1), chantier(2, statut=statuts.RECEPTIONNE), chantier(3, annule=True),
+            chantier(4, devis='refuse'), chantier(5, societe=2)])
+        self.assertEqual([c.pk for c in lus], [1])
+
+    def test_le_reste_du_se_dit_montant_selon_le_droit(self):
+        self.assertEqual(self._faits('4800.00', True), (None, 'a_surveiller', 'Clôturé, 4 800 DH dus'))
+        self.assertEqual(self._faits('4800.00', False), (None, 'a_surveiller', 'Clôturé, reste dû'))
+        self.assertEqual(self._faits('0.00', True), (None, 'tout_va_bien', 'Clôturé'))
+
+
 class FrontiereDesLecturesTests(SimpleTestCase):
     """ACHT1983 — ces écrans lisent le stock, les achats, la vente, le SAV et
     les visites par les sélecteurs de ces apps, jamais par leurs modèles."""

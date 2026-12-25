@@ -238,13 +238,13 @@ describe('ACHT1380 — Réception avec le client', () => {
     await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(installationsApi.leverReserveChantier).not.toHaveBeenCalled()
     installationsApi.leverReserveChantier.mockResolvedValue({ data: { ...ajoutee, statut: 'levee' } })
-    installationsApi.getReservesChantier.mockResolvedValue({ data: [existante, { ...ajoutee, statut: 'levee' }] })
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [existante, { ...ajoutee, statut: 'levee', levee_le: '2026-12-24T10:00:00+00:00' }] })
     await gesteDansModifier(ajoutee, 'Lever')
     fireEvent.click(await screen.findByRole('button', { name: 'Lever la réserve' }))
     await vi.waitFor(() => expect(installationsApi.leverReserveChantier).toHaveBeenCalledWith(101, ajoutee.id))
     // écart 5 — une réserve levée reste lisible derrière « N levée(s) » (rien n'est retiré).
     fireEvent.click(await screen.findByRole('button', { name: '1 levée' }))
-    expect(await screen.findByText('Levée')).toBeInTheDocument()
+    expect(await screen.findByText('Levée le 24 déc.')).toBeInTheDocument()
     expect(screen.queryByText(/Réserve notée/)).toBeNull()
   })
 
@@ -296,9 +296,10 @@ describe('ACHT1380 — Réception avec le client', () => {
     // Rejeu G1 — plus de tiroir qui pousse le bouton doré hors de la fenêtre.
     expect(carte.querySelector('details')).toBeNull()
     expect(screen.queryByText('Autres pièces du dossier')).toBeNull()
-    installationsApi.genererPackRemise.mockResolvedValue({ data: {} })
+    installationsApi.genererPackRemise.mockResolvedValue({ data: { pieces: [{ present: false }, { present: true }, { present: false }] } })
     fireEvent.click(screen.getByText('Générer le pack de remise'))
     await vi.waitFor(() => expect(installationsApi.genererPackRemise).toHaveBeenCalledWith(101))
+    expect(await screen.findByText(/^Pack de remise généré : 2 pièces manquent encore/)).toHaveAttribute('role', 'status')
     unmount()
 
     // Sans durée servie : « à renseigner », case vide (jamais un chiffre inventé) ; accès présent : une ligne cochée.

@@ -211,11 +211,29 @@ class DocumentDuClientSansBaseTests(SimpleTestCase):
 
     def test_le_pdf_ne_dit_que_ce_qui_est_vrai(self):
         self.assertNotIn('Matériel réellement consommé', self._html())
-        self.assertIn('Matériel réellement consommé', self._html(consommation=self._payload(True)))
+        self.assertIn('Matériel réellement consommé', self._html(
+            consommation=self._payload(True), consommation_du_bureau=True))
         self.assertIn('Aucune photo enregistrée', self._html())
         avec = self._html(photos_non_reproduites=7)
         self.assertIn('7 photos non reproduites', avec)
         self.assertNotIn('Aucune photo enregistrée', avec)
+
+    def test_le_client_ne_lit_ni_le_prevu_ni_la_justification(self):
+        ligne = SimpleNamespace(
+            produit_id=None, designation='Câble 6 mm²', hors_nomenclature=True,
+            quantite_prevue=50, quantite_utilisee=60, variance=10,
+            justification='Erreur de métré du bureau')
+        iv = SimpleNamespace(consommation=SimpleNamespace(
+            valide=True, lignes=SimpleNamespace(select_related=lambda *a: [ligne])))
+        servies = intervention_pdf._consommation_payload(iv, public=True)
+        self.assertEqual(servies, [{'designation': 'Câble 6 mm²', 'quantite_utilisee': 60}])
+        client = self._html(consommation=servies)
+        self.assertIn('Matériel posé', client)
+        bureau = self._html(consommation=intervention_pdf._consommation_payload(iv),
+                            consommation_du_bureau=True)
+        for mot in ('Prévu</th>', 'Justification', 'Erreur de métré', 'hors devis'):
+            self.assertNotIn(mot, client)
+            self.assertIn(mot, bureau)
 
     def test_photo_hors_creneau_comptee_jamais_publiee(self):
         def piece(pk, mime):
@@ -322,10 +340,13 @@ class ConsommationDuClientTests(_Socle):
             self.assertNotIn('Rails du toit', html)
         cons = field_capture.ensure_consommation(Intervention.objects.get(pk=self.iv.pk))
         type(cons).objects.filter(pk=cons.pk).update(valide=True)
+        cons.lignes.update(justification='Erreur de métré du bureau')
         servies, rendus = self._pages()
-        self.assertEqual([li['designation'] for li in servies], ['Rails du toit'])
+        self.assertEqual([(li['designation'], set(li)) for li in servies],
+                         [('Rails du toit', {'designation', 'quantite_utilisee'})])
         for html in rendus:
             self.assertIn('Rails du toit', html)
+        self.assertEqual(['Erreur de métré' in html for html in rendus], [False, True])
 
 
 class CompteRenduAuBureauTests(_Socle):

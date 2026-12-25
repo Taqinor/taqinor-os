@@ -560,9 +560,9 @@ class SourcesUniquesMaterielTests(TestCase):
 
     def test_badge_materiel_une_seule_source_des_chantiers_en_manque(self):
         """S4 — le badge du menu et l'écran Matériel comptent les mêmes
-        chantiers : un « En cours » avec manque n'est pas « à commander avant
-        la pose ». ROUGE sans la correction : ``chantiers_en_manque`` n'existait
-        pas et Aujourd'hui comptait aussi l'« En cours » (2 contre 1 ici)."""
+        chantiers, pose en cours comprise : la carte d'un « En cours » dit
+        « 1 article manque », le filtre et « À commander maintenant » aussi.
+        ROUGE sans la correction : l'« En cours » en était absent."""
         from apps.installations.carte_chantier import resumes_materiel
         a_venir = self._chantier('CH-S4-V', self._bom())
         en_cours = self._chantier('CH-S4-C', self._bom(),
@@ -574,11 +574,11 @@ class SourcesUniquesMaterielTests(TestCase):
                          ['a_commander', 'a_commander', 'complet'])
         with self.assertNumQueries(0):
             en_manque = materiel_chantiers.chantiers_en_manque(chantiers, materiel)
-        self.assertEqual(en_manque, [a_venir])
+        self.assertEqual(en_manque, [a_venir, en_cours])
         manques = self._get()['manques_a_commander']
-        self.assertEqual(manques['chantiers'], 1)
-        self.assertEqual([m['installation_id'] for m in manques['par_chantier']],
-                         [a_venir.pk])
+        self.assertEqual(manques['chantiers'], 2)
+        self.assertCountEqual([m['installation_id'] for m in manques['par_chantier']],
+                              [a_venir.pk, en_cours.pk])
 
     def test_equipe_jamais_celle_d_une_intervention_annulee(self):
         """M3 — en pose, la première intervention (équipe A) est annulée, la
@@ -1458,6 +1458,16 @@ class AChargerSansPreparationTests(TestCase):
 
 class SansBaseTests(SimpleTestCase):
     """Verdict 10 — règles pures, sans base."""
+
+    def test_un_manque_en_pose_compte_comme_un_manque_a_venir(self):
+        from types import SimpleNamespace as N
+        statuts = Installation.Statut
+        a_commander = {'etat': 'a_commander'}
+        chantiers = [N(pk=pk, statut=statut, annule=False) for pk, statut in enumerate(
+            (statuts.SIGNE, statuts.EN_COURS, statuts.CLOTURE, statuts.EN_COURS), 1)]
+        self.assertEqual([c.pk for c in materiel_chantiers.chantiers_en_manque(
+            chantiers, {1: a_commander, 2: a_commander, 3: a_commander, 4: {'etat': 'complet'}})],
+            [1, 2])
 
     def test_acht1927_lignes_du_besoin(self):
         from types import SimpleNamespace as N

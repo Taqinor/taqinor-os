@@ -67,6 +67,7 @@ export default function PlansCommissionPage() {
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState(null)
+  const [refuse, setRefuse] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const [form, setForm] = useState(FORM_VIDE)
@@ -83,8 +84,10 @@ export default function PlansCommissionPage() {
     setErreur(null)
     toutesLesPages((params) => ventesApi.getPlansCommission(params))
       .then((rows) => setPlans(rows))
-      .catch((err) => setErreur(
-        messageErreur(err, 'Plans de commission indisponibles.')))
+      .catch((err) => {
+        setRefuse(err?.response?.status === 403)
+        setErreur(messageErreur(err, 'Plans de commission indisponibles.'))
+      })
       .finally(() => setLoading(false))
   }, [])
 
@@ -192,6 +195,7 @@ export default function PlansCommissionPage() {
         </p>
       )}
 
+      {!refuse && <>
       {/* ── Badge « plan appliqué » (résolution SERVEUR) ── */}
       <Card>
         <CardContent className="flex flex-wrap items-end gap-2 p-4">
@@ -370,6 +374,7 @@ export default function PlansCommissionPage() {
           </form>
         </CardContent>
       </Card>
+      </>}
     </div>
   )
 }

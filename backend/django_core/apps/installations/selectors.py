@@ -2581,7 +2581,7 @@ def intervention_rapport_public_payload(interv, request=None):
         'photos': intervention_pdf._photos_payload(
             interv, public_token=interv.lien_rapport_token, request=request),
         'serials': intervention_pdf._serials_payload(interv),
-        'consommation': intervention_pdf._consommation_payload(interv),
+        'consommation': intervention_pdf._consommation_payload(interv, public=True),
         'reserves': intervention_pdf._reserves_payload(interv),
         'signataire_nom': intervention_pdf._signataire_imprime(interv) or None,
         'signe_le': interv.signe_le.isoformat() if interv.signe_le else None,

@@ -22,8 +22,9 @@ l'acompte non reçu retire le geste d'un chantier complet.
 Le technicien et le commercial (ni ``stock_modifier`` ni ``achats_commander``)
 ne lisent que ``{date, a_charger}`` (ACHT1320, D-CHL5-10), chacun dans SA portée.
 
-« Chantier en manque » (badge « Matériel » du menu, écran Matériel) = UNE
-décision, ``chantiers_en_manque``.
+« Chantier en manque » (carte, filtre et badge « Matériel manquant », « À
+commander maintenant ») = UNE décision, ``chantiers_en_manque``, pose en cours
+comprise.
 
 MAT-1 — le compte d'un chantier (prêts, en route, manques) vient de
 ``carte_chantier.comptes_materiel``, la même source que la carte et la fiche.
@@ -79,14 +80,15 @@ CODES_VUE_APPRO = ('stock_modifier', 'achats_commander')
 
 def chantiers_en_manque(chantiers, materiel):
     """LA source du badge « Matériel » et de ``manques_a_commander`` : la liste
-    des chantiers de ``chantiers``, non annulés, dont le statut canonique est
-    « à venir » (``STATUTS_A_VENIR``) ET dont ``materiel[pk]['etat']`` vaut
-    ``a_commander``. ``materiel`` = forme de ``carte_chantier.resumes_materiel``
-    (``{pk: {..., 'etat': ...}}``, ``comptes_materiel`` porte le même ``etat``).
+    des chantiers de ``chantiers``, non annulés, à venir ou en pose, dont
+    ``materiel[pk]['etat']`` vaut ``a_commander``. Un article qui manque
+    pendant la pose se commande comme les autres : la carte dit « 1 article
+    manque », le filtre et l'écran le disent aussi. ``materiel`` = forme de
+    ``carte_chantier.resumes_materiel`` (``{pk: {..., 'etat': ...}}``, ``comptes_materiel`` porte le même ``etat``).
     Fonction pure : aucune requête."""
     return [c for c in chantiers
             if not c.annule
-            and Installation.canonical_statut(c.statut) in STATUTS_A_VENIR
+            and Installation.canonical_statut(c.statut) in STATUTS_A_VENIR + STATUTS_EN_POSE
             and (materiel.get(c.pk) or {}).get('etat') == 'a_commander']
 
 
@@ -296,7 +298,7 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=Non
         return dict(base, articles_ok=None, articles_total=None, manque=[],
                     etat='sans_nomenclature', geste=None,
                     ligne_etat='Nomenclature vide : à renseigner'), []
-    manques = [li for li, e in zip(lignes, etats) if e == 'manque']
+    manques = _manques(lignes)
     attente = [li for li, e in zip(lignes, etats) if e == 'en_route']
     nommes = [{'designation': li['designation'], 'quantite': li['manque'],
               'unite': unite(inst.company, li['produit_id'])} for li in manques]
@@ -334,6 +336,29 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=Non
     return dict(base, articles_ok=compte['prets'], articles_total=compte['total'], manque=nommes,
                 etat=etat, ligne_etat=ligne, livraison_prevue=livraison,
                 geste=geste), manques
+
+
+def _ajouter_manques(inst, manques, unite, regroupe, manques_par):
+    """Les articles manquants d'UN chantier : son compte (``manques_par``) et
+    les lignes « à commander », un article partagé sur une seule ligne."""
+    if not manques:
+        return
+    client = _client(inst)
+    manques_par.append({'installation_id': inst.pk, 'client': client, 'articles': len(manques)})
+    for li in manques:
+        r = regroupe.setdefault(li['produit_id'], {
+            'produit_id': li['produit_id'], 'designation': li['designation'],
+            'quantite': 0, 'unite': unite(inst.company, li['produit_id']),
+            'fournisseur_nom': li['fournisseur_nom'] or None,
+            'stock_total': li['stock_total'], 'chantiers': [],
+            'origine': 'nomenclature', 'demande_id': None})
+        r['quantite'] += li['manque']
+        r['chantiers'].append({'installation_id': inst.pk, 'client': client})
+
+
+def _manques(lignes):
+    return [li for li in lignes if etat_de_ligne(
+        li['requis'], li['deja_sorti'], li['disponible'], li.get('en_commande_envoye', 0)) == 'manque']
 
 
 def _portee_a_charger(company, user, jour, base):
@@ -713,21 +738,25 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     # À venir : jamais NULL en tête (les dates fixées d'abord, dans l'ordre).
     a_venir.sort(key=lambda i: (dates[i.pk] is None, dates[i.pk] or today, i.pk))
     lignes_ch, manques_par, regroupe = [], [], OrderedDict()
-    preparations = preparations_chantiers(a_venir, user)  # LA définition, en lot
     sorties = _sorties_des_7_jours(company, user, today, base)
     autres = {c.pk: c for _jour_sorti, c, _pose in sorties if c.pk not in set(ids)}
     # MAT-1 : LE compte, en lot (chantiers servis et ceux qui sortent sous 7 jours).
     comptes = comptes_materiel(a_venir + en_pose + list(autres.values()))
-    en_manque = {c.pk for c in chantiers_en_manque(a_venir, comptes)}
+    en_manque = {c.pk for c in chantiers_en_manque(a_venir + en_pose, comptes)}
+    pose_en_manque = [c for c in en_pose if c.pk in en_manque]
+    preparations = preparations_chantiers(a_venir + pose_en_manque, user)  # LA définition, en lot
     notes = _notes_de_livraison(company, [i.pk for i in a_venir])
     demandes = _demandes_en_attente(company, ids)
     jours_pose = jours_de_pose_par_chantier(company, ids)  # une requête
-    appros, series = approvisionnements(company, a_venir, preparations), series_en_lot(company, en_pose, interventions)
+    appros, series = (approvisionnements(company, a_venir + pose_en_manque, preparations),
+                      series_en_lot(company, en_pose, interventions))
     tout_sorti = _lignes_nomenclature(company, a_venir)[1]  # la règle de « À charger »
     # T6-3 — les produits des nomenclatures, en une requête : trier les prestations.
     produits = _produits(company, {li['produit_id'] for i in a_venir + en_pose
                                    for li in _bom_lines(i) if li['produit_id']})
     unite = _unites(produits)
+    for inst in pose_en_manque:  # l'équipe est déjà sur place : dits en premier
+        _ajouter_manques(inst, _manques(appros[inst.pk]['lignes']), unite, regroupe, manques_par)
     for inst in a_venir:
         ligne, manques = _evaluer(
             inst, appros[inst.pk], equipes_pose.get(inst.pk), unite, dites[inst.pk],
@@ -736,20 +765,8 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         ligne['prochaine_journee'] = (
             prochaines[inst.pk].isoformat() if prochaines[inst.pk] else None)
         lignes_ch.append(ligne)
-        if inst.pk not in en_manque:  # UNE décision, celle du badge
-            manques = []
-        if manques:
-            manques_par.append({'installation_id': inst.pk, 'client': ligne['client'],
-                                'articles': len(manques)})
-        for li in manques:
-            r = regroupe.setdefault(li['produit_id'], {
-                'produit_id': li['produit_id'], 'designation': li['designation'],
-                'quantite': 0, 'unite': unite(company, li['produit_id']),
-                'fournisseur_nom': li['fournisseur_nom'] or None,
-                'stock_total': li['stock_total'], 'chantiers': [],
-                'origine': 'nomenclature', 'demande_id': None})
-            r['quantite'] += li['manque']
-            r['chantiers'].append({'installation_id': inst.pk, 'client': ligne['client']})
+        if inst.pk in en_manque:  # UNE décision, celle du badge
+            _ajouter_manques(inst, manques, unite, regroupe, manques_par)
     # N8 — CHAQUE jour de pose de la fenêtre, à venir comme en cours (une pose
     # de plusieurs jours compte tous les siens), puis chaque autre sortie.
     par_jour = {}
