@@ -49,14 +49,24 @@ EXÉCUTÉ sur main 235d6c3b2a : backend 311 + 60 tests sans base, 235 avec base 
 - ACAL1917 — DÉJÀ FAITE sur main, rien changé : le test existant « deux cartes… au rechargement » est vert, une sonde temporaire à 4 relectures tardives aussi (retirée). Le rouge C7.1917 de cloud8 vient de la SPEC : sur `origin/lot69/cloud8-preuves`, `frontend/e2e/acceptation/acal15.spec.js`, la regex `CHIFFRES` attend panneaux, kWc puis %, alors que la carte écrit le % d'abord. À corriger par cloud8.
 - À L'ASSEMBLAGE : conflit à sec dans `optimizer.ts` avec integration-85, cloud5b et cloud6b, et dans `useAtelierBoot.test.js` avec cloud6b.
 - Gardes de la lane : backend-lint-fast RC=0 ; stage-names 3 échecs tous d'environnement (pwsh absent pour QAH11 ; `forme_code` C20 et `test_placement` AMET84 inopérantes sur clone superficiel ; règles C20 relues à la main : OK ; aucun fichier de test neuf) ; pas d'eslint dans `apps/web` ; `tsc` a des erreurs ailleurs (non comparées à main).
-- Rejeu par l'orchestrateur après fusion : en cours à l'écriture de ce rapport (machine chargée) ; résultat au prochain tour.
+
+### ACAL2159 (défaut relevé par cloud8 : champ au sol saisi à 25°, étude à 20° « supposée ») — lane sonnet, fusionnée ici, À JUGER par un vérificateur opus
+- FAITE, e124980a76 (`apps/ventes/domain/inclinaison_residentielle.py::plan_du_devis`) : quand la production vient de la pose réelle ET que tous les modules sont sur des surfaces de pose à la même inclinaison saisie, l'étude range cet angle (25°) et son libellé dit l'angle saisi, plus « supposé ». Angle non saisi, angles différents, PVGIS muet ou toit avec modules : 20° comme avant.
+- EXÉCUTÉ par la lane : test neuf dans `test_acal_orientation_pose.py` rouge (`{'angle_deg': 20, 'source': 'supposee_pose_reelle'}`) puis vert ; `OrientationPosee`, `ToitPlatAuCurseur`, `ToitPlatPartieDeux` 25/25 ; `test_regles_calcul_nouveaux_rendus.ReglesCalculTests` 60/60. NON exécutés : les 4 tests avec base (`ZonesEtudeDuDevisTest`). Non rejoué par l'orchestrateur.
+- RAISONNÉ seulement : un devis envoyé ou signé garde son étude rangée (elle est rendue avant ce code) ; un BROUILLON de champ au sol voit son angle d'étude changer au prochain calcul. Aucun gabarit d'impression touché, `garde_rendu` non lancée : à lancer à l'assemblage, puisque l'angle et son libellé peuvent s'imprimer sur le devis d'un brouillon.
+- ÉCART À CONNAÎTRE : le texte d'ACAL2159 dans le plan vise un AUTRE défaut (zone plate vide, `geometrie.py`, commit 8372d3e285, test déjà présent, tenu) ; ce commit-ci traite le défaut n° 2 du rapport cloud8, qui n'a pas de ligne de tâche à lui.
+- ACAL2150 (PDF qui imprime « Écart simulation / devis 0,0 % ») : DÉJÀ FAITE EN VOL sur integration-85 (2ff1dcaf99 `rapport/production.py`, 2187be2277 `assistant.py`, tests `test_acal2150_…` lus, non lancés) ; absente de main.
+
+### Rejeux de l'orchestrateur après fusion
+- `frontend` : `PompagePanel.test.jsx` 74/74, `AtelierPanneaux.test.jsx` 69/69, `useAtelierBoot.test.js` 78/78.
+- `apps/web` : `optimizer`, `allerRetourDocument`, `motifPanVide` = 245 verts, 1 rouge (`allerRetourDocument.test.ts`, « inclinaison après réouverture », arrêté à 32,9 s machine chargée) ; relancé seul : vert. Tenu pour un dépassement de délai sous charge, non comparé à main sous la même charge.
+- Aucun test Django rejoué par l'orchestrateur : le gabarit de base migrée n'était toujours pas prêt après 1 h 30 ; les lanes ont utilisé des bases sans migrations.
 
 ## Lanes en cours (aucun résultat encore : rien ci-dessous n'est prouvé)
 | Lane | Tâches | Modèle |
 |---|---|---|
 | 1 | ADEV46 (test nommé absent sur main, sélecteur présent), ADEV116 | sonnet |
 | 2 | ADEV163 (neuf lecteurs des lignes d'une option) | sonnet |
-| 5 | ACAL2159 (champ au sol à 25° lu 20° par l'étude), ACAL2150 (vérification) | sonnet |
 
 ## Constats de l'orchestrateur (lus sur le dépôt, exécutés par git grep, pas par test)
 - `origin/lot69/integration-85` est 303 commits devant main et corrige déjà ACAL2150 (`rapport/production.py` : `if pct != 0`) et ACAL2160 (phrase du mode Expert) : non refaits ici.
