@@ -493,6 +493,8 @@ def lignes_produits_calepinage(devis):
     """
     if devis is None:
         return []
+    from .domain.dimensionnement_devis import lignes_vendues_de_l_option
+    sans = {li.pk for li in lignes_vendues_de_l_option(devis, 'sans')}  # ADEV163
     return [
         {'produit': ligne.produit, 'designation': ligne.designation,
          'quantite': ligne.quantite}
@@ -501,6 +503,7 @@ def lignes_produits_calepinage(devis):
                       .exclude(variante='avec')
                       .select_related('produit')
                       .order_by('id'))
+        if ligne.pk in sans
     ]
 
 
@@ -714,7 +717,8 @@ def conception_retenue_du_devis(devis, lignes=None):
     from .domain.scenario import (
         SCENARIO_LES_DEUX, SCENARIO_SANS_BATTERIE, recommended_option_effective)
 
-    from .utils.options import familles_des_lignes, familles_servables
+    from .utils.options import (
+        AVEC_BATTERIE, SANS_BATTERIE, familles_des_lignes, familles_servables, filter_lines_for_option)
 
     etude = devis.etude_params if isinstance(devis.etude_params, dict) else {}
     # UNE lecture des lignes (produit joint) : budget de requêtes des écrans ;
@@ -735,6 +739,9 @@ def conception_retenue_du_devis(devis, lignes=None):
     else:
         option = 'avec' if avec_servable else 'sans'
     lignes_option = _lignes.lignes_de_variante(lignes, option)
+    if deux_options:  # ADEV163 — la règle des paniers, pas la seule étiquette
+        lignes_option = filter_lines_for_option(
+            lignes, SANS_BATTERIE if option == 'sans' else AVEC_BATTERIE, devis=devis)
     panneaux = [li for li in lignes_option
                 if _lignes._classe_ligne(li, _lignes._is_panel)]
     onduleurs = [li for li in lignes_option

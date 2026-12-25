@@ -844,3 +844,20 @@ class ADEV163LecteursSansEtiquetteTests(_BaseDeuxOptions):
         self.assertIsNone(ov.option_decrite_par_taille(list(self.devis.lignes.all())))
         self.assertEqual(ov.taille_par_option(self.devis), {})
         self.assertEqual(ov._autos_banque_batterie(self.devis)['taille.batterie_nb_modules'], 2)
+
+    def test_selectors_calepinage_equipement_option_sans(self):
+        from apps.ventes.selectors_calepinage import lignes_produits_calepinage
+        self.assertEqual(
+            [li['designation'] for li in lignes_produits_calepinage(self.devis)],
+            [self.PANNEAU, self.RESEAU])
+
+    def test_selectors_calepinage_conception(self):
+        from apps.ventes.selectors_calepinage import conception_retenue_du_devis
+        for option, reco, onduleur in (('sans', 'Sans batterie', self.RESEAU),
+                                       ('avec', 'Avec batterie', self.HYBRIDE)):
+            Devis.objects.filter(pk=self.devis.pk).update(etude_params={
+                'scenario': 'Les deux (Sans + Avec)', 'recommended_option': reco})
+            self.devis.refresh_from_db()
+            lu = conception_retenue_du_devis(self.devis)
+            self.assertEqual(lu['option'], option)
+            self.assertEqual([o['designation'] for o in lu['onduleurs']], [onduleur])
