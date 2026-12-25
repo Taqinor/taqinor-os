@@ -194,3 +194,14 @@ describe('ListView : marqueurs de la cellule Stade à travers l’undo', () => {
     expect(toastWithUndo).not.toHaveBeenCalled()
   })
 })
+
+describe('ListView — relevé du point d\'eau requis (R11-30)', () => {
+  it('« Devis auto » inactif avec la raison au survol, comme sur la carte', async () => {
+    const raison = 'niveau d\'eau du forage inconnu'
+    rendre({ lead: { ...LEAD, devis_auto: { pret: true, visite_point_eau_avant_devis: {
+      requise: true, motifs: [raison], motifs_detail: [] } } } })
+    const bouton = await screen.findByRole('button', { name: /Devis auto/ })
+    expect(bouton.disabled).toBe(true)
+    expect(bouton.title).toBe(`Relevé du point d'eau à faire avant le devis : ${raison}`)
+  })
+})

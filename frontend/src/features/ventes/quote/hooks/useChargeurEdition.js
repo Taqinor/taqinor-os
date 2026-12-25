@@ -101,6 +101,11 @@ export function useChargeurEdition(ctx) {
                      // « Batteries au départ » et sa case « une seule batterie » lisent
                      // l'état ENREGISTRÉ du devis (options, banque, prix calculé).
                      etude_params: etudeParamsBatteries(d.etude_params),
+                     // R11-20 — ville et phases saisies sur le générateur (devis sans lead).
+                     saisiesSansLead: {
+                       client: String(d.client ?? ''), ville: d.etude_params?.site?.ville,
+                       phase: d.etude_params?.phases, villeFigee: d.etude_params?.ville_calcul?.reference,
+                     },
                      // ADEV123/ADEV125 — les suppositions DITES à la création du
                      // devis automatique (contrat devis_journal_auto.json).
                      // Lot 69 : suivies de la ville de production supposée, servie par le serveur.

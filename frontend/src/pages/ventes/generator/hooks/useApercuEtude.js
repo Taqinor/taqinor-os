@@ -25,6 +25,7 @@ import { consommationImposeeDeEtat } from '../../../../features/ventes/quote/eta
 import {
   chiffresConception, compositionDesLignes, corpsApercuConception, useConceptionEcran,
 } from './useConceptionEcran'
+import { lieuDuCalcul, useChampDeLaVille } from './useVilleSansLead'
 
 export function useApercuEtude(ctx) {
   const {
@@ -32,7 +33,7 @@ export function useApercuEtude(ctx) {
     realBillMad, distributeur, baremeSociete, provenanceMois, leadDuDevis, leads,
     leadId, modeInstallation, clientsConnus, clientId, confirm, fHiver, fEte,
     sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals,
-    showSans, showAvec, editId, editDevis, dirty = false,
+    showSans, showAvec, editId, editDevis, dirty = false, sansLead,
   } = ctx
 
   // La capacité batterie se juge sur des lignes DIFFÉRÉES (la frappe reste instantanée).
@@ -155,6 +156,7 @@ export function useApercuEtude(ctx) {
   const corpsConception = corpsApercuConception({
     leadId, modeInstallation, fHiver, fEte, consommation: consommationImposee, calepinage: calepinagePose,
     investissement: { sans: totals?.totalSans, avec: totals?.totalAvec },
+    ...lieuDuCalcul({ editId, editDevis, clientId, ville: sansLead.ville }),
   })
   // E7d — la composition des LIGNES par option montrée (compte, panneau, onduleur,
   // batterie) : la conception servie doit la porter ; sinon l'aperçu est redemandé en
@@ -169,6 +171,10 @@ export function useApercuEtude(ctx) {
   } : null
   const conceptionEcran = useConceptionEcran({ leadId, corps: corpsConception, composition })
   const chiffres = chiffresConception(conceptionEcran.conception)
+  const champVille = useChampDeLaVille({
+    sansLead, conception: conceptionEcran.conception, refus: conceptionEcran.conception?.etat === 'refus' ? conceptionEcran.conception.refus : null,
+    apercuDemande: Boolean(corpsConception), modeInstallation, leadId, clientId, editId, editDevis,
+  })
   // La conception affichée est-elle l'APERÇU de cet écran (payback sur ses lignes) ?
   // La version rangée porte le payback d'un devis de RÉFÉRENCE : jamais affiché ici.
   const surApercu = conceptionEcran.apercuServi
@@ -336,5 +342,6 @@ export function useApercuEtude(ctx) {
     batterieInvendableServeur, apercuEcoAvec, apercuPaybackSans, apercuPaybackAvec, apercuPaybackSansJamais,
     apercuPaybackAvecJamais, signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent,
     apercuAvecAbsent,
+    champVille,
   }
 }

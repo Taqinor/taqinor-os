@@ -287,6 +287,22 @@ def _tracer_etude_reecrite(devis, user, activite):
         devis, user=user, objet='etude', resume='étude')
 
 
+def _ecrire_choix_ecran(devis, etude_in):
+    """Les choix d'écran de ``replace-lines``. R11-20 — l'écran renvoie la ville
+    rangée à chaque enregistrement : seule une ville qui CHANGE est un choix du
+    vendeur, et elle se fige même sur un devis parti qui n'en avait pas."""
+    from ..domain.etude_schema import ECRAN, ecrire
+
+    def ville():
+        return ((devis.etude_params or {}).get('site') or {}).get('ville')
+
+    avant = ville()
+    ecrire(devis, proprietaire=ECRAN, **etude_in)
+    if ville() and ville() != avant:
+        from ..domain.pipeline import consigner_ville_calcul
+        consigner_ville_calcul(devis, choisie=True)
+
+
 class _DevisModifie(APIException):
     """QJR545 — 409 ``{code: 'devis_modifie', detail, updated_at,
     updated_by_nom}`` : le devis a bougé depuis l'ouverture (verrou
@@ -634,8 +650,7 @@ class DevisEditionActionsMixin:
                 if entete_ser is not None:
                     entete_ser.save(updated_by=request.user)
                 if etude_in:
-                    from ..domain.etude_schema import ECRAN, ecrire
-                    ecrire(devis, proprietaire=ECRAN, **etude_in)
+                    _ecrire_choix_ecran(devis, etude_in)
                 # ERR-QAC-KWH-SAISI-INCOHERENT-FACTURES / ADEV27 — jugée sur
                 # la saisie ENTRANTE, sous la transaction : un kWh déclaré
                 # contredit n'écrit RIEN (rollback de l'en-tête et de l'étude).

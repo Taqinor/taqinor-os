@@ -129,6 +129,158 @@ class VilleFigeeAuChiffrage(TestCase):
         self.assertEqual(data['client_ville_libelle'],
                          'Douar X, près de Settat')
 
+    # ── R11-20 — devis SANS lead : la ville tapée sur le générateur reste avec le devis ──
+    def _sans_lead(self, client, etude):
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
+        lignes = []
+        for ordre, (nom, qte, prix) in enumerate((
+                ('Panneau Jinko 550W', 10, '1100'), ('Onduleur réseau Huawei 5kW', 1, '14000'))):
+            produit = Produit.objects.create(
+                company=self.company, nom=nom, sku='R1120-%s-%d' % (client.pk, ordre),
+                prix_vente=Decimal(prix), prix_achat=Decimal('1'), quantite_stock=10)
+            lignes.append({'produit': produit.id, 'designation': nom,
+                           'quantite': str(qte), 'prix_unitaire': prix})
+        cree = api.post('/api/django/ventes/devis/atomic/', {
+            'client': client.id, 'taux_tva': '20', 'mode_installation': 'residentiel',
+            'lignes': lignes, 'etude_params': etude}, format='json')
+        self.assertEqual(cree.status_code, 201, cree.content)
+        rouvert = api.get('/api/django/ventes/devis/%s/' % cree.data['id']).data
+        return rouvert, Devis.objects.get(pk=cree.data['id'])
+
+    def test_sans_lead_la_ville_tapee_est_rouverte_et_chiffree(self):
+        from apps.ventes.quote_engine.builder import build_quote_data
+        client = Client.objects.create(company=self.company, nom='R11-20')
+        rouvert, devis = self._sans_lead(client, {
+            'site': {'ville': 'Agadir'},
+            'factures_hiver_ete': {'hiver_mad': 900, 'ete_mad': 900, 'ete_differente': False}})
+        self.assertEqual(rouvert['etude_params']['site'], {'ville': 'Agadir'})
+        self.assertEqual(rouvert['etude_params'].get('ville_calcul'),
+                         {'ville': 'Agadir', 'reference': 'Agadir'})
+        _lead, temoin = self._devis('Agadir', '', statut='brouillon')
+        attendu = build_quote_data(self._chiffrer(temoin))
+        rendu = build_quote_data(devis)
+        self.assertEqual(rendu['client_city'], 'Agadir')
+        self.assertEqual(rendu['prod_kwh'], attendu['prod_kwh'])
+
+    def test_sans_lead_ni_saisie_la_ville_vient_de_l_adresse_du_client(self):
+        client = Client.objects.create(company=self.company, nom='R11-20 b',
+                                       adresse='12 rue des Orangers, Agadir')
+        rouvert, _devis = self._sans_lead(client, {})
+        self.assertEqual(rouvert['etude_params'].get('ville_calcul'),
+                         {'ville': 'Agadir', 'reference': 'Agadir'})
+
+    FACTURES = {'factures_hiver_ete': {'hiver_mad': 900, 'ete_mad': 900, 'ete_differente': False}}
+
+    def _envoyer(self, devis):
+        from apps.ventes.domain.envoi import mark_devis_sent
+        mark_devis_sent(devis=devis, user=self.user)
+        return Devis.objects.get(pk=devis.pk)
+
+    def _reenregistrer(self, devis, **etude):
+        """Le geste de l'écran : mêmes lignes, les seuls choix d'écran (+ ``etude``)."""
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
+        lignes = [{'produit': ligne.produit_id, 'designation': ligne.designation,
+                   'quantite': str(ligne.quantite), 'prix_unitaire': str(ligne.prix_unitaire)}
+                  for ligne in LigneDevis.objects.filter(devis=devis).order_by('pk')]
+        reponse = api.post('/api/django/ventes/devis/%s/replace-lines/' % devis.pk, {
+            'lignes': lignes, 'etude_params': dict({'nombre_proprietes': None}, **etude)}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        return Devis.objects.get(pk=devis.pk)
+
+    def _etude(self, devis):
+        etude = dict(devis.etude_params or {})
+        etude.pop('resync_apres_envoi', None)  # horodatage de la correction sur place
+        etude.pop('nombre_proprietes', None)
+        return etude
+
+    def test_sans_lead_envoye_reenregistre_a_l_identique_ne_change_rien(self):
+        for nom, saisie in (('ville du client', {}), ('ville saisie', {'site': {'ville': 'Agadir'}})):
+            with self.subTest(nom):
+                client = Client.objects.create(company=self.company, nom=nom, adresse='12 rue des Orangers, Agadir')
+                _rouvert, devis = self._sans_lead(client, dict(self.FACTURES, **saisie))
+                devis = self._envoyer(devis)
+                self.assertIn('etude_horaire', devis.etude_params)
+                avant, chiffres = self._etude(devis), self._chiffres(devis)
+                apres = self._reenregistrer(devis, **saisie)
+                self.assertEqual(self._etude(apres), avant)
+                self.assertEqual(self._chiffres(apres), chiffres)
+
+    def test_sans_lead_envoye_ville_effacee_garde_la_ville_figee(self):
+        """Un devis parti ne change pas de ville : ni ses chiffres, ni la ville qu'il affiche."""
+        client = Client.objects.create(company=self.company, nom='effacée', adresse='Bd Zerktouni, Casablanca')
+        _rouvert, devis = self._sans_lead(client, dict(self.FACTURES, site={'ville': 'Agadir'}))
+        devis = self._envoyer(devis)
+        chiffres = self._chiffres(devis)
+        apres = self._reenregistrer(devis, site=None)
+        self.assertNotIn('site', apres.etude_params)
+        self.assertEqual(apres.etude_params['ville_calcul'], {'ville': 'Agadir', 'reference': 'Agadir'})
+        self.assertIn('etude_horaire', apres.etude_params)
+        self.assertEqual(self._chiffres(apres), chiffres)
+
+    def test_sans_lead_brouillon_ville_effacee_sans_ville_client(self):
+        """Ville effacée et client sans ville : l'ancienne ne chiffre plus et n'est plus affichée."""
+        from apps.ventes.quote_engine.builder import build_quote_data
+        client = Client.objects.create(company=self.company, nom='sans ville')
+        _rouvert, temoin = self._sans_lead(client, dict(self.FACTURES))
+        autre = Client.objects.create(company=self.company, nom='sans ville b')
+        _rouvert, devis = self._sans_lead(autre, dict(self.FACTURES, site={'ville': 'Agadir'}))
+        apres = self._reenregistrer(devis, site=None)
+        self.assertNotIn('ville_calcul', apres.etude_params)
+        self.assertEqual(build_quote_data(apres)['client_city'], '')
+        self.assertEqual(self._chiffres(apres), self._chiffres(temoin))
+
+    def _parti_sans_ville_figee(self, statut, nom, **site):
+        """Un devis parti d'AVANT R11-20 : fait à la main, sans lead, C&I, sans ``ville_calcul`` ; son
+        profil (``site``) peut déjà porter une ville, que le document n'a jamais lue."""
+        client = Client.objects.create(company=self.company, nom=nom, adresse='12 rue X, Casablanca')
+        _rouvert, devis = self._sans_lead(client, dict(self.FACTURES))
+        etude = dict(devis.etude_params, **site)
+        for cle in ('ville_calcul', 'etude_horaire', 'etude_horaire_sans', 'dimensionnement'):
+            etude.pop(cle, None)
+        Devis.objects.filter(pk=devis.pk).update(etude_params=etude, mode_installation='industriel', statut=statut)
+        return Devis.objects.get(pk=devis.pk)
+
+    def _imprime_ville(self, devis):
+        from apps.ventes.quote_engine.builder import build_quote_data
+        data = build_quote_data(Devis.objects.get(pk=devis.pk))
+        return {cle: data.get(cle) for cle in (
+            'client_city', 'client_ville_libelle', 'client_address', 'prod_kwh', 'prod_kwh_sans')}
+
+    def test_parti_sans_ville_figee_ne_recoit_pas_la_ville_du_profil(self):
+        """Un devis parti ne change pas de ville : réenregistré à l'identique, ni titre ni production."""
+        from apps.ventes.domain.pipeline import rafraichir_etudes
+        site = {'ville': 'Agadir'}
+        for statut in ('envoye', 'accepte'):
+            with self.subTest(statut=statut):
+                devis = self._parti_sans_ville_figee(statut, 'main ' + statut, site=site)
+                avant = self._imprime_ville(devis)
+                if statut == 'envoye':
+                    self._reenregistrer(devis, site=site)
+                else:  # ses lignes sont figées : seul un recalcul des études l'atteint
+                    rafraichir_etudes(devis)
+                devis = Devis.objects.get(pk=devis.pk)
+                self.assertNotIn('ville_calcul', devis.etude_params)
+                self.assertEqual(self._imprime_ville(devis), avant)
+
+    def test_parti_sans_ville_figee_le_vendeur_choisit_une_ville(self):
+        devis = self._parti_sans_ville_figee('envoye', 'choix')
+        apres = self._reenregistrer(devis, site={'ville': 'Agadir'})
+        self.assertEqual(apres.etude_params.get('ville_calcul'), {'ville': 'Agadir', 'reference': 'Agadir'})
+        self.assertEqual(self._imprime_ville(apres)['client_city'], 'Agadir')
+        apres = self._reenregistrer(apres, site={'ville': 'Casablanca'})  # puis il la corrige
+        self.assertEqual(self._imprime_ville(apres)['client_city'], 'Casablanca')
+
+    def test_brouillon_sans_ville_figee_consigne_la_ville_du_profil(self):
+        devis = self._parti_sans_ville_figee('brouillon', 'brouillon', site={'ville': 'Agadir'})
+        apres = self._reenregistrer(devis, site={'ville': 'Agadir'})
+        self.assertEqual(apres.etude_params.get('ville_calcul'), {'ville': 'Agadir', 'reference': 'Agadir'})
+
     def _chiffres(self, devis):
         from apps.ventes.quote_engine.builder import build_quote_data
         data = build_quote_data(Devis.objects.get(pk=devis.pk))

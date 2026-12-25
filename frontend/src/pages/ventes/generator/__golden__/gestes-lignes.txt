@@ -51,6 +51,14 @@ Changer de client = créer un nouveau devis.
 Téléphone
 🛰️ Concevez la toiture en 3D — le devis est d'abord enregistré en brouillon.
 Concevoir en 3D
+Ville
+— Choisir la ville —
+Phases du compteur
+span]:line-clamp-1 [&amp;>span]:text-left" id="gen-phases">
+Non renseigné
+Non renseigné
+Monophasé
+Triphasé
 Factures Électriques
 Renseignez vos factures mensuelles (MAD) ou estimez-les via les montants hiver/été. Ces valeurs servent au calcul ROI dans le devis.
 Facture Hiver moy. (MAD/mois)
@@ -208,44 +216,45 @@ gen-num=DEV-202610-036
 #4=Auto
 gen-validite=2026-11-07
 gen-tel=
+#7=inconnu
 gen-hiver=
 gen-ete=
-#9=500
-#10=450
-#11=400
-#12=380
-#13=360
-#14=500
-#15=700
-#16=680
-#17=580
-#18=480
-#19=430
-#20=480
-#21=onee
+#10=500
+#11=450
+#12=400
+#13=380
+#14=360
+#15=500
+#16=700
+#17=680
+#18=580
+#19=480
+#20=430
+#21=480
+#22=onee
 gen-realbill=
-#23=mad
+#24=mad
 gen-kwc-cible=5.72
 gen-nbpanneaux=8
 gen-panelw=715
-#27=on [ ]
-#28=Panneau Canadien Solar 715W
+#28=on [ ]
+#29=Panneau Canadien Solar 715W
 line-qty=10
-#30=1210
-#31=10
+#31=1210
+#32=10
 Ligne optionnelle (add-on hors total)=on [ ]
-#33=Onduleur réseau 5kW Monophasé
+#34=Onduleur réseau 5kW Monophasé
 line-qty=1
-#35=10800
-#36=20
+#36=10800
+#37=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#38=
+#39=
 line-qty=0
-#40=0
-#41=20
+#41=0
+#42=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#43=0
-#44=
+#44=0
+#45=
 :id0:=
 gen-cond-retenue=on [ ]
 gen-cond-penaliteTaux=
@@ -256,7 +265,7 @@ gen-cond-cautionPlafond=
 gen-cond-referenceCommande=
 gen-cond-tiersPayeur=
 gen-cond-acompte-financeur=
-#55=
+#56=
 == APPELS ==
 {
   "crmApi.getClients": [
@@ -285,6 +294,20 @@ gen-cond-acompte-financeur=
   ],
   "parametresApi.getProfile": [
     []
+  ],
+  "ventesApi.apercuConception": [
+    [
+      {
+        "lead": null,
+        "calepinage": null,
+        "imposes": {},
+        "lieu": true,
+        "client": 9,
+        "entrees": {
+          "type_installation": "residentiel"
+        }
+      }
+    ]
   ],
   "ventesApi.getDevisById": [
     [

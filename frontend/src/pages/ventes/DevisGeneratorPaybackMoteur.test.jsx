@@ -200,9 +200,10 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     await act(async () => { fireEvent.change(container.querySelector('#gen-hiver'), { target: { value: '1400' } }) })
     await waitFor(() => expect(container.querySelector('[data-testid="apercu-conception-attente"]')?.textContent)
       .toContain('Calcul en cours'), { timeout: 5000 })
-    await waitFor(() => expect(ventesApi.apercuConception).toHaveBeenCalled(), { timeout: 5000 })
+    // R11-20 — à la réouverture, le champ « Ville » demande d'abord son lieu seul : on attend l'appel de la saisie.
+    await waitFor(() => expect(ventesApi.apercuConception.mock.calls.at(-1)?.[0]).toMatchObject(
+      { lead: null, calepinage: null, entrees: { facture_hiver: '1400', type_installation: 'residentiel' } }), { timeout: 5000 })
     const corps = ventesApi.apercuConception.mock.calls.at(-1)[0]
-    expect(corps).toMatchObject({ lead: null, calepinage: null, entrees: { facture_hiver: '1400', type_installation: 'residentiel' } })
     await act(async () => { repondre({ data: APERCU }) })
     await waitFor(() => expect(container.querySelector('[data-testid="bandeau-modele-conception"]')).not.toBeNull(),
       { timeout: 5000 })
