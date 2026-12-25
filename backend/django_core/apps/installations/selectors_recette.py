@@ -262,7 +262,9 @@ def reception_du_chantier(installation):
 
     ACHT1507 : ``date_pose`` et ``date_pose_fin`` = la règle unique de
     ``periode_pose`` (celle de l'en-tête de la fiche et de la page du client) ;
-    ``None`` sans source, jamais une date supposée."""
+    ``None`` sans source, jamais une date supposée. ``pv_signe`` = l'état que
+    lit le refus de ``ModifierReserveView`` : l'écran n'offre plus « Modifier »
+    qu'au Directeur."""
     from .periode_pose import periode_de_pose
     periode = periode_de_pose(installation)
     debut, fin = periode['debut'], periode['fin']
@@ -272,5 +274,6 @@ def reception_du_chantier(installation):
         'date_pose_fin': fin.isoformat() if fin else None,
         'equipe_nom': equipe_nom_du_chantier(installation),
         'signature': signature_de_reception(installation),
+        'pv_signe': pv_reception_signe(installation),
         'reserves': reserves_de_reception(installation),
     }

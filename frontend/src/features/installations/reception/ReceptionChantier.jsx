@@ -14,6 +14,7 @@ import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '..
 import ModifierReserve from './ModifierReserve'
 import lireReception from './lireReception'
 import pointsRecette from './pointsRecette'
+import useBrouillonsReserve from './useBrouillonsReserve'
 import { STATUS_LABELS, canonicalRank, canonicalStatus, peutAjouterReserve, peutLeverReserve } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
 import { ecritureOuverte } from '../ecritures'
@@ -222,6 +223,7 @@ export default function ReceptionChantier() {
   // ACHT1528 — retrait d'une réserve saisie par erreur : la réserve visée, son motif, le refus du motif vide.
   const [aRetirer, setARetirer] = useState(null)
   const [aModifier, setAModifier] = useState(null) // RC7-3
+  const saisies = useBrouillonsReserve()
   const [motif, setMotif] = useState('')
   const [motifRefuse, setMotifRefuse] = useState(false)
   // ACHT1509 — photo d'une réserve : la réserve visée par le sélecteur de fichier
@@ -265,7 +267,7 @@ export default function ReceptionChantier() {
       .then((l) => { if (vivant) setMessages(Object.fromEntries(l)) })
     return () => { vivant = false }
   }, [refus])
-  const refusDe = (zone) => (messages[zone] ? <p className="ch-reception__refus" role="alert">{messages[zone]}</p> : null)
+  const refusDe = (zone, suite) => (messages[zone] ? <><p className="ch-reception__refus" role="alert">{messages[zone]}</p>{suite ? <p className="ch-reception__note">{suite}</p> : null}</> : null)
 
   if (!id) return <SansChantier>Aucun chantier indiqué : ouvrez la réception depuis l'onglet Jalons du chantier.</SansChantier>
   if (!d) return <main className="chantiers-v2 ch-reception"><p role="status">Chargement de la réception…</p></main>
@@ -625,8 +627,8 @@ export default function ReceptionChantier() {
                     onClick={() => { setMotif(''); setMotifRefuse(false); setARetirer(r) }}>Retirer</button>
                 )}
                 {/* RC7-3 — mêmes droits que la création (`peut_remplir` servi). Levée ou retirée : au Directeur seul,
-                    par le dialogue « Passer outre » que le refus du serveur ouvre (E7). */}
-                {((!r.retrait && r.statut === 'ouverte') || estDirecteur) && inst.peut_remplir === true && (
+                    par le dialogue « Passer outre » que le refus du serveur ouvre (E7). Procès-verbal signé : de même. */}
+                {((!r.retrait && r.statut === 'ouverte' && !(reception.pv_signe ?? signee)) || estDirecteur) && inst.peut_remplir === true && (
                   <button type="button" className="ch-reception__bouton" disabled={occupe}
                     aria-label={`Modifier la réserve : ${r.description}`} onClick={() => setAModifier(r)}>Modifier</button>
                 )}
@@ -674,7 +676,7 @@ export default function ReceptionChantier() {
             <button type="submit" className="ch-reception__bouton" disabled={occupe || !texte.trim()}>Ajouter</button>
           </form>
           ) : null}
-          {refusDe('reserves')}
+          {refusDe('reserves', saisies.phrase)}
           <div className="ch-reception__pied">
             <span role="status">{versRemise ? 'Aucune autre réserve : la suite, ce sont les documents remis, puis la signature.' : <>Rien d&apos;autre à noter ? Passez aux documents remis<span className="ch-reception__a-droite">, à droite</span>.</>}</span>
             <button type="button" className="ch-reception__bouton" onClick={versDocuments}>Aucune autre réserve</button>
@@ -836,10 +838,10 @@ export default function ReceptionChantier() {
           if (r) gesteReserve(r, 'retiree', 'Réserve retirée.', () => installationsApi.retirerReserveChantier(id, r.id, raison))
         }} />
       {aModifier ? (
-        <ModifierReserve key={aModifier.id} reserve={aModifier} onFermer={() => setAModifier(null)}
+        <ModifierReserve key={aModifier.id} reserve={aModifier} brouillon={saisies.brouillons[aModifier.id]} onFermer={(abandon) => { setAModifier(null); if (abandon) saisies.oublier(aModifier.id) }}
           onEnregistrer={(corps) => {
             setNotee(null)
-            gesteReserve(aModifier, corps, 'Réserve modifiée.', () => installationsApi.modifierReserveChantier(id, aModifier.id, corps))
+            gesteReserve(aModifier, corps, 'Réserve modifiée.', () => saisies.envoyer(aModifier.id, corps, () => installationsApi.modifierReserveChantier(id, aModifier.id, corps)))
           }} />
       ) : null}
       <ApercuWhatsAppDialog apercu={wa} titre={<>{wa?.signable ? 'Faire signer' : 'Envoyer'} par WhatsApp — {wa?.reference}</>}
