@@ -61,3 +61,15 @@ Restes, non corrigés :
   La CI doit les juger.
 - Recouvrement possible à la fusion : `planning_semaine.py`, `PlanningSemaine.vues.jsx` et le contrat du Planning,
   aussi modifiés par d'autres branches du lot 4.
+
+## Passation (arrêt de la session cloud)
+
+La suite se fait dans la session locale. Code terminé à `835b172b09` ; les commits suivants ne touchent que ce rapport.
+
+Reste à faire :
+1. Jouer les tests avec base (CI ou poste local) : aucun n'a tourné ici.
+2. Reprendre la branche dans le lot, en entier, en surveillant le recouvrement sur les fichiers du Planning.
+3. Voir sur la pile de revue : la recherche et les avertissements du Matériel, la carte du Planning du 28, un bon de
+   livraison et un PV avec une ligne tapée à la main.
+4. Obtenir la réponse à la question fermée du point 3 (« Location nacelle 900 »), encore sans réponse.
+5. Décider des trois restes du point 4 (ligne liée à un produit puis retouchée, fiche de remise, transporteur et adresse).
