@@ -103,7 +103,7 @@ import {
 } from '../lib/applianceConsumption';
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; import { rendreBesoinAuto } from './roofPro11/besoinRouvert'; // O106-6
+import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree, relacherSensFige } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; import { rendreBesoinAuto } from './roofPro11/besoinRouvert'; // O106-6
 import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; import { phraseBesoinRefuse } from './roofPro11/affichageErp'; // ACAL1966 ; lot 69
 
 import {
@@ -3564,7 +3564,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   document.querySelectorAll<HTMLButtonElement>('[data-orient]').forEach((b) => {
     b.addEventListener('click', () => {
       if (!changerSensSiPermis(ctx, b.dataset.orient as OrientMode, axisChangeAllowed, setStatus)) return; // PV28 ; W35 « Auto »/re-clic → AUTO ; lot 21 mémorisé sur le pan, refus dit à l'écran
-      renderActive(); if (layoutEditor.isFreeMode()) { freeState = null; layoutEditor.setFreeMode(true); } // pose libre : remplacement confirmé — le document tient la pose affichée
+      relacherSensFige(ctx); renderActive(); if (layoutEditor.isFreeMode()) { freeState = null; layoutEditor.setFreeMode(true); } // pose libre : remplacement confirmé — le document tient la pose affichée
     });
   });
   // W34 — Groupe AZIMUT (plein sud / aligné toit) = sous-axe de l'orientation.

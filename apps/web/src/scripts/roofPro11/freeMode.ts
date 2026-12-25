@@ -228,6 +228,15 @@ export function phraseToitPoseLibre(
 }
 
 /**
+ * Un clic sur une puce de sens reprend la main sur le sens FIGÉ (l'inclinaison reste) : sans cela « Auto »
+ * repavait dans le sens de la puce précédente au lieu de chercher l'optimum. Nouvel objet : l'historique tient l'ancien.
+ */
+export function relacherSensFige(ctx: { poseLibreFigee?: PoseLibreFigee | null }): void {
+  const pin = ctx.poseLibreFigee;
+  if (pin?.sens) ctx.poseLibreFigee = { areaId: pin.areaId, tiltDeg: pin.tiltDeg };
+}
+
+/**
  * Les verrous que la pose libre FIGÉE impose au re-pavage du pan actif (sens, inclinaison sur toit plat). Vides sans
  * pose libre figée ou pour un autre pan. Le mode libre n'est PAS exigé : à la réouverture, la géométrie enregistrée est
  * posée AVANT le premier pavage (qui précède la reprise des panneaux libres). Elle est effacée en revenant aux

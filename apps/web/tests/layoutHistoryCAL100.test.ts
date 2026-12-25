@@ -374,16 +374,17 @@ describe('N4 — la bulle nomme le toit effacé ou rétabli', () => {
 });
 
 // Un L 13 × 12 (aile 7 × 6) : sa pose automatique est MIXTE (par ailes).
-const tracerL = () => {
+const tracer = (coins: number[][]) => () => {
   const K = 111319.49 * Math.cos((33.5 * Math.PI) / 180);
   vi.useFakeTimers();
-  for (const [x, y] of [[0, 0], [13, 0], [13, 6], [6, 6], [6, 12], [0, 12]]) {
+  for (const [x, y] of coins) {
     fakeMaps[0].fire('click', { lngLat: { lng: -7.6 + x / K, lat: 33.5 + y / 111319.49 }, point: { x: 0, y: 0 } });
     vi.advanceTimersByTime(241);
   }
   vi.useRealTimers();
   q('#rp9-finish').click();
 };
+const tracerL = tracer([[0, 0], [13, 0], [13, 6], [6, 6], [6, 12], [0, 12]]);
 type PanEcrit = { count: number; kwc: number; panelOrientation?: string; panels: { orient?: string }[] };
 const panEcrit = (a: Atelier) => (a.api.serializeLayout() as unknown as { zones: { geometry: PanEcrit }[] }).zones[0].geometry;
 const texte = (id: string) => document.getElementById(id)!.textContent!;
@@ -407,6 +408,31 @@ describe('pose libre mixte - le sélecteur de sens : l’écran et le document d
     fakeMaps[0].fire('load', {});
     expect(panEcrit(relu).count).toBe(g.count);
     expect(panEcrit(relu).kwc).toBeCloseTo(g.kwc, 6);
+  }, 60_000);
+
+  it.each([
+    ['13 × 12, aile 7 × 6', 'portrait', tracerL],
+    ['13 × 12, aile 7 × 6', 'landscape', tracerL],
+    ['16 × 14, aile 7 × 6', 'portrait', tracer([[0, 0], [16, 0], [16, 8], [9, 8], [9, 14], [0, 14]])],
+    ['16 × 14, aile 7 × 6', 'landscape', tracer([[0, 0], [16, 0], [16, 8], [9, 8], [9, 14], [0, 14]])],
+    ['14 × 11, aile 6 × 5', 'portrait', tracer([[0, 0], [14, 0], [14, 6], [8, 6], [8, 11], [0, 11]])],
+    ['14 × 11, aile 6 × 5', 'landscape', tracer([[0, 0], [14, 0], [14, 6], [8, 6], [8, 11], [0, 11]])],
+  ])('L %s : « %s » puis « Auto » rend la pose automatique d’origine', async (_toit, sens, trace) => {
+    const a = await atelier(trace);
+    const origine = panEcrit(a);
+    a.editeur.setLayoutMode(true);
+    a.editeur.setFreeMode(true);
+    q(`[data-orient="${sens}"]`).click();
+    q('[data-orient="auto"]').click();
+    const g = panEcrit(a);
+    expect([g.count, g.kwc, g.panelOrientation]).toEqual([origine.count, origine.kwc, origine.panelOrientation]);
+    expect(g.panels).toHaveLength(g.count);
+    expect(sensLus(g)).toBe(true);
+    expect(texte('rp9-layout-count')).toBe(String(g.count));
+    expect(texte('rp9-reco-kwc')).toContain(g.kwc.toFixed(2).replace('.', ','));
+    const relu = await atelier(null, a.api.serializeLayout());
+    fakeMaps[0].fire('load', {});
+    expect([panEcrit(relu).count, panEcrit(relu).kwc]).toEqual([g.count, g.kwc]);
   }, 60_000);
 
   it('un autre réglage en pose libre : le sens écrit au pan reste celui des modules tenus', async () => {
