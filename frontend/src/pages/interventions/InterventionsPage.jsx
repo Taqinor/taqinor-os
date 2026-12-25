@@ -65,6 +65,7 @@ import {
 // WIR264 — boutons « Partager » des deux liens publics (suivi + compte-rendu).
 import InterventionLiensPublicsPanel from '../../features/installations/InterventionLiensPublicsPanel'
 import { SignatureClientPanel } from '../../features/installations/SignatureClientPanel'
+import { ecritureOuverte } from '../../features/installations/ecritures'
 import OfflineSyncIndicator from '../../features/installations/offline/OfflineSyncIndicator'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { errorMessageFrom, toastWithUndo } from '../../lib/toast'
@@ -90,8 +91,9 @@ const typeLabel = (k) => TYPE_LABELS[k] ?? k ?? '—'
 // ACHT1529 — valider est un geste du bureau : l'écran ne l'offre que si le serveur sert
 // `peut_valider` vrai. Sans lui, « Validée » n'est pas proposée et une intervention déjà
 // validée se lit sans se changer. La date et l'annulation ne se changent pas sur cet écran.
-const peutValider = (it) => it?.peut_valider === true
-const statutFige = (it) => it?.statut === 'validee' && !peutValider(it)
+const peutValider = (it) => it?.peut_valider === true && ecritureOuverte(it, 'valider')
+// Le statut se lit sans se changer aussi quand le serveur refusera l'écriture à ce compte.
+const statutFige = (it) => !ecritureOuverte(it, 'statut') || (it?.statut === 'validee' && !peutValider(it))
 const statutsOfferts = (it) => INTERVENTION_STATUSES.filter((s) => s !== 'validee' || peutValider(it))
 
 function InterventionCard({ it, users, onReassign, onChangeStatus }) {
@@ -266,6 +268,34 @@ function confirmerStatutFinal(confirm, it, statut) {
     description: `${nom} passera à « ${label} » : le ticket SAV lié sera résolu.`, destructive: false })
 }
 
+// Le champ et son bouton vont ensemble : le parent ne les pose pas si le serveur refusera la note.
+// Le brouillon vit dans la fiche : changer d'onglet démonte ce champ sans perdre la note.
+function AjoutNote({ interventionId, note, setNote, onAjoutee }) {
+  const [busy, setBusy] = useState(false)
+  const addNote = async () => {
+    const body = note.trim()
+    if (!body) return
+    setBusy(true)
+    try {
+      await installationsApi.noterIntervention(interventionId, body)
+      setNote('')
+      await onAjoutee()
+      toast.success('Note ajoutée.')
+    } catch {
+      toast.error('Note non enregistrée — réessayez.')
+    } finally { setBusy(false) }
+  }
+  return (
+    <>
+      <Textarea value={note} onChange={(e) => setNote(e.target.value)}
+                placeholder="Ajouter une note…" rows={2} />
+      <Button size="sm" onClick={addNote} disabled={busy || !note.trim()}>
+        Ajouter la note
+      </Button>
+    </>
+  )
+}
+
 function DetailSheet({ intervention, users, onClose, onChanged }) {
   const { confirm } = useConfirmDialog()
   const [hist, setHist] = useState([])
@@ -326,20 +356,6 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
       onChanged?.()
     } catch (err) {
       toast.error(errorMessageFrom(err, 'Impossible de réassigner.'))
-    } finally { setBusy(false) }
-  }
-
-  const addNote = async () => {
-    const body = note.trim()
-    if (!body) return
-    setBusy(true)
-    try {
-      await installationsApi.noterIntervention(intervention.id, body)
-      setNote('')
-      await reloadHist()
-      toast.success('Note ajoutée.')
-    } catch {
-      toast.error('Note non enregistrée — réessayez.')
     } finally { setBusy(false) }
   }
 
@@ -512,11 +528,9 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
                   ))}
                 </ul>
               )}
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)}
-                      placeholder="Ajouter une note…" rows={2} />
-            <Button size="sm" onClick={addNote} disabled={busy || !note.trim()}>
-              Ajouter la note
-            </Button>
+            {ecritureOuverte(intervention, 'noter') && (
+              <AjoutNote interventionId={intervention.id} note={note} setNote={setNote} onAjoutee={reloadHist} />
+            )}
           </div>
         </div>
           </TabsContent>

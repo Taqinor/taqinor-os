@@ -64,6 +64,9 @@ const arret = (variante) => ({
   ...reponseContrat('installations', 'ma_tournee_journee', variante).data.stops[0],
   installation: 12, client_nom: 'Usine Atlas Plast', statut: 'sur_site', contact_site_telephone: '0661000000',
 })
+// L'exemple servi est celui d'un Technicien ; le bureau, lui, reçoit le lien du compte rendu.
+const avecEcritures = (stop, plus) => ({ ...stop, ecritures: { ...stop.ecritures, ...plus } })
+const duBureau = (stop) => avecEcritures(stop, { lien_rapport: true })
 const DATE = reponseContrat('installations', 'ma_tournee_journee').data.date
 // NEUF-C — le DERNIER jour de pose (ou un arrêt d'un jour) tente « Terminée ».
 const dernierJour = (stop) => ({ ...stop, jour_chantier: { n: stop.jour_chantier.total, total: stop.jour_chantier.total } })
@@ -418,9 +421,14 @@ describe('FinDeJournee (ACHT1361)', () => {
     })
   })
 
-  it.each([['Technicien', 0], ['Directeur', 1]])('lot 3 (ACHT1906, D-CHL5-15) — %s, journée terminée : le lien du compte rendu reste au bureau', async (role, attendu) => {
+  it.each([
+    ['Technicien', 'écriture acceptée', { lien_rapport: true }, 0],
+    ['Directeur', 'écriture acceptée', { lien_rapport: true }, 1],
+    ['Directeur', 'clé non servie', undefined, 1],
+    ['Directeur', 'écriture refusée', { lien_rapport: false }, 0],
+  ])('%s, %s, journée terminée : le lien du compte rendu reste au bureau', async (role, _cas, ecritures, attendu) => {
     const store = { getState: () => ({ auth: { role_nom: role } }), subscribe: () => () => {}, dispatch: () => {} }
-    render(<ReactReduxContext.Provider value={{ store }}><FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} /></ReactReduxContext.Provider>)
+    render(<ReactReduxContext.Provider value={{ store }}><FinDeJournee stop={{ ...arret('exemple'), ecritures }} date={DATE} onRetour={() => {}} /></ReactReduxContext.Provider>)
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
     await waitFor(() => expect(installationsApi.retourDepotMuet).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('button', { name: /Terminer la journée/ })).not.toBeInTheDocument())
@@ -493,7 +501,7 @@ describe('FinDeJournee (ACHT1361)', () => {
 
     it('C5 — lien du compte rendu sans réseau : même vérité', async () => {
       installationsApi.getLienRapportIntervention.mockRejectedValue(RESEAU)
-      render(<FinDeJournee stop={terminee()} date={DATE} onRetour={() => {}} />)
+      render(<FinDeJournee stop={duBureau(terminee())} date={DATE} onRetour={() => {}} />)
       await userEvent.click(screen.getByRole('button', { name: /Envoyer le compte rendu/ }))
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Compte rendu : lien non disponible (pas de réseau, ou serveur injoignable).')
@@ -630,7 +638,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   it('le compte rendu part au client en deux gestes (lien public + WhatsApp)', async () => {
     installationsApi.getLienRapportIntervention.mockResolvedValue({ data: { url: 'https://x.ma/intervention-rapport/abc', wa_url: 'https://wa.me/212661000000?text=intervention-rapport' } })
     const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
-    render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+    render(<FinDeJournee stop={duBureau(arret('exemple'))} date={DATE} onRetour={() => {}} />)
     // Action secondaire : proposée une fois la journée terminée.
     expect(screen.queryByRole('button', { name: /Envoyer le compte rendu/ })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
@@ -646,7 +654,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   ])('fix-tel S2 — compte rendu %s : message clair, jamais « undefined »', async (_cas, rep, attendu) => {
     if (rep.reject) installationsApi.getLienRapportIntervention.mockRejectedValue(rep.reject)
     else installationsApi.getLienRapportIntervention.mockResolvedValue(rep)
-    const stop = { ...arret('exemple'), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00Z' }
+    const stop = { ...duBureau(arret('exemple')), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00Z' }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     await userEvent.click(screen.getByRole('button', { name: /Envoyer le compte rendu/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent(attendu)
@@ -1129,6 +1137,85 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       file.photos = [garde(stop, 'Chantier archivé.')]
       ouvrir(stop)
       expect(await screen.findByText(/Mot refusé par le serveur \(Chantier archivé\)\. Il reste sur le téléphone\./)).toBeInTheDocument()
+    })
+  })
+
+  describe('mot pour demain que le serveur refusera à ce compte', () => {
+    const carte = () => screen.queryByRole('region', { name: 'Un mot pour demain' })
+    const saisie = () => screen.queryByLabelText("Note pour l'équipe de demain")
+    it.each([
+      ['accepté', { chantier_noter: true }, {}, true],
+      ['clé non servie', undefined, {}, true],
+      ['refusé', { chantier_noter: false }, {}, false],
+      ['refusé au chantier, arrêt sans chantier', { chantier_noter: false, noter: true }, { installation: null }, true],
+      ['refusé à l’intervention, arrêt sans chantier', { noter: false }, { installation: null }, false],
+    ])('%s : le champ et la carte', (_nom, ecritures, extra, ouvert) => {
+      ouvrir(arret({ ...extra, ecritures }))
+      expect(!!saisie()).toBe(ouvert)
+      expect(!!carte()).toBe(ouvert)
+      expect(!!screen.queryByText(/et le mot pour demain\./)).toBe(ouvert)
+    })
+
+    it('un ancien brouillon n’est ni envoyé ni annoncé, et reste sur le téléphone', async () => {
+      const stop = arret({ ecritures: { chantier_noter: false } })
+      const garde = JSON.stringify({ jour: JOUR, texte: 'Rangée nord', essai: null })
+      localStorage.setItem(`taqinor.fin-mot.${stop.id}`, garde)
+      ouvrir(stop)
+      expect(screen.queryByText(/Le mot pour demain partira/)).toBeNull()
+      await appuyer(/Terminer la journée/)
+      await waitFor(() => expect(installationsApi.retourDepotMuet).toHaveBeenCalledTimes(1))
+      expect(confirmer.mock.calls[0][0].description).not.toMatch(/mot pour demain/)
+      expect(installationsApi.noterMuet).not.toHaveBeenCalled()
+      expect(screen.queryByRole('button', { name: 'Envoyer le mot' })).toBeNull()
+      expect(localStorage.getItem(`taqinor.fin-mot.${stop.id}`)).toBe(garde)
+    })
+
+    it('un mot déjà laissé reste lu, sans champ', async () => {
+      const stop = arret({ ecritures: { chantier_noter: false } })
+      file.photos = [{ client_op_id: 'm1', op_type: 'intervention.mot_demain',
+        meta: { intervention: stop.id, chantier: 12, corps: 'Un mot pour demain : Rangée nord' } }]
+      ouvrir(stop)
+      expect(await screen.findByText(/Rangée nord/)).toBeInTheDocument()
+      expect(saisie()).toBeNull()
+    })
+  })
+
+  describe('fin de journée que le serveur refusera à ce compte', () => {
+    const bouton = (name) => screen.queryByRole('button', { name })
+    it.each([
+      ['accepté', { retour: true }, true],
+      ['clé non servie', undefined, true],
+      ['refusé', { retour: false }, false],
+    ])('retour %s : « Terminer la journée » et sa phrase', (_nom, ecritures, ouvert) => {
+      ouvrir(arret({ ecritures }))
+      expect(!!bouton(/Terminer la journée/)).toBe(ouvert)
+      expect(!!screen.queryByText(/Enregistre votre retour au dépôt/)).toBe(ouvert)
+    })
+
+    it('retour refusé, mot accepté : le mot part par son propre bouton', async () => {
+      ouvrir(arret({ ecritures: { retour: false, chantier_noter: true } }))
+      await userEvent.type(champ(), 'Rangée nord')
+      expect(screen.queryByText(/partira avec « Terminer la journée »/)).toBeNull()
+      await appuyer('Envoyer le mot')
+      await waitFor(() => expect(installationsApi.noterMuet).toHaveBeenCalledTimes(1))
+      expect(installationsApi.retourDepotMuet).not.toHaveBeenCalled()
+    })
+
+    it('retour déjà noté puis refusé : la journée finie reste dite', () => {
+      ouvrir(arret({ statut: 'terminee', retour_depot_le: `${JOUR}T17:30:00Z`, ecritures: { retour: false } }))
+      expect(bouton(/Journée terminée/)).toBeDisabled()
+      expect(screen.getByText(/Retour au dépôt enregistré à/)).toBeInTheDocument()
+    })
+
+    it.each([
+      ['accepté', { statut: true }, true],
+      ['clé non servie', undefined, true],
+      ['refusé', { statut: false }, false],
+    ])('statut %s : « Terminer l’intervention »', (_nom, ecritures, ouvert) => {
+      ouvrir(arret({ jour_chantier: { n: 4, total: 4 }, retour_depot_le: `${JOUR}T17:30:00Z`, ecritures }))
+      expect(screen.getByRole('alert')).toHaveTextContent('L’intervention n’est pas passée à « Terminée »')
+      expect(!!bouton('Terminer l’intervention')).toBe(ouvert)
+      expect(!!screen.queryByText(/le statut part quand le serveur/)).toBe(ouvert)
     })
   })
 
