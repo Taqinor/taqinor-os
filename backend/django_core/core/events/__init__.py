@@ -108,7 +108,7 @@ from .parked import (
 from .facturation import (
     payment_captured, document_produit, facture_paid, paiement_rejete, facture_emise,
     facture_payee, facture_annulee, bon_commande_cree, paiement_enregistre, avoir_cree,
-    avoir_annule,
+    avoir_annule, echeancier_vente_modifie, reste_du_facture_augmente,
 )
 from .devis import (
     devis_accepted, devis_acceptation_annulee, devis_sent, layout_finalise, devis_revise,
@@ -159,7 +159,7 @@ __all__ = [
     'appointment_effectue', 'salle_vente_signal_interet', 'meta_lead_captured',
     'lead_trace_toit_recu', 'intervention_completed', 'chantier_annule', 'chantier_receptionne',
     'ticket_resolu', 'equipement_remplace', 'calepinage_simule',
-    'revision_abandonnee',
+    'revision_abandonnee', 'echeancier_vente_modifie', 'reste_du_facture_augmente',
     # ACAL2010 — les trois signaux du moteur unique (D-ACAL-97).
     'lead_entrees_modifiees', 'pose_enregistree', 'conception_recalculee',
 ]

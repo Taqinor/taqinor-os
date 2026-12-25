@@ -99,8 +99,9 @@ def log_changes(old: Intervention, new: Intervention, user):
             )
 
 
-def log_note(interv: Intervention, user, body: str) -> InterventionActivity:
+def log_note(interv: Intervention, user, body: str, field=None) -> InterventionActivity:
+    """``field`` : marque d'un texte recopié (``auteurs_textes``)."""
     return InterventionActivity.objects.create(
         company=interv.company, intervention=interv, user=user,
-        kind=InterventionActivity.Kind.NOTE, body=body,
+        kind=InterventionActivity.Kind.NOTE, body=body, field=field,
     )

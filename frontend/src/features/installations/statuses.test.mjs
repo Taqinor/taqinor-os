@@ -174,6 +174,21 @@ test('nextBestAction : action FR par statut', () => {
   assert.equal(nextBestAction({ statut: 'signe', annule: true }), null)
 })
 
+test('à 23:30 au Maroc, un poste déjà passé à demain ne dit pas en retard la pose du jour', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-21T23:30:00Z') })
+  const ancien = process.env.TZ
+  process.env.TZ = 'Etc/GMT-1'
+  try {
+    const pose = (jour) => ({ statut: 'planifie', date_pose_prevue: jour })
+    assert.equal(isPoseEnRetard(pose('2026-12-21')), false)
+    assert.equal(isPoseEnRetard(pose('2026-12-20')), true)
+    assert.equal(upcomingPoses([pose('2026-12-21')], 7).length, 1)
+  } finally {
+    if (ancien === undefined) delete process.env.TZ
+    else process.env.TZ = ancien
+  }
+})
+
 test('upcomingPoses : planifiés à ≤ J+7', () => {
   const today = new Date('2026-06-19')
   const rows = [

@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   getRecetteRecord: vi.fn(),
   updateRecette: vi.fn(),
   ajouterReleveIv: vi.fn(),
+  getRecettePompage: vi.fn(),
   getPackRemise: vi.fn(),
   genererPackRemise: vi.fn(),
   getReservesChantier: vi.fn(),
@@ -303,6 +304,17 @@ describe('ChantierGateTimeline — CIQ636 recette C&I', () => {
     expect(panneau.queryByRole('button', { name: /^Lever/ })).toBeNull()
   })
 
+  // P410-04 — l'Admin Ventes lisait « Lever », puis le serveur lui répondait 403.
+  it.each([[false, 0], [true, 1], [undefined, 1]])('« Lever » et « Ajouter » suivent le droit servi par la fiche (%s)', async (droit, boutons) => {
+    const ouverte = { ...CI.reserves[0], statut: 'ouverte', retrait: null }
+    const dialog = await ouvrirModifier(userEvent.setup(), { ...CHANTIER_BT, peut_lever_reserve: droit, peut_ajouter_reserve: droit }, { ...CI, reserves: [ouverte] })
+    const panneau = within(within(dialog).getByTestId('recette-reserves'))
+    expect(panneau.getByText(ouverte.description)).toBeInTheDocument()
+    expect(panneau.queryAllByRole('button', { name: `Lever la réserve ${ouverte.description}` })).toHaveLength(boutons)
+    expect(panneau.queryAllByRole('button', { name: 'Ajouter la réserve' })).toHaveLength(boutons)
+    expect(panneau.queryAllByText('Votre compte ne peut pas ajouter de réserve.')).toHaveLength(1 - boutons)
+  })
+
   it('« conforme avec réserves » exige tous les essais vrais ET une réserve ouverte', async () => {
     const user = userEvent.setup()
     // Aucune réserve ouverte : le choix est refusé.
@@ -472,3 +484,70 @@ describe('ChantierGateTimeline — demandeRecette', () => {
   })
 })
 
+describe('ChantierGateTimeline — droits de recette et de réserves servis par le serveur', () => {
+  const BOUTON = { name: /(Ouvrir|Modifier) la fiche de recette/ }
+  const RESERVE = { ...exempleContrat('installations', 'recette_ci').reserves[0], description: 'Câble à fixer', statut: 'ouverte', retrait: null }
+  const chantier = (ecritures, type_installation = 'residentiel') => ({ id: 1, type_installation, ecritures })
+  const rendre = (installation, demandeRecette = 0) => (
+    <ChantierGateTimeline installationId={1} installation={installation} demandeRecette={demandeRecette} />)
+
+  beforeEach(() => {
+    api.getRecette.mockResolvedValue({ data: FICHE_CONFORME })
+    api.getRecettePompage.mockResolvedValue({ data: { installation: 1, record: null } })
+    api.getReservesChantier.mockResolvedValue({ data: [RESERVE] })
+  })
+
+  it.each([
+    ['fiche IEC 62446-1', 'residentiel', { recette: false, recette_pompage: true }],
+    ['fiche de pompage', 'agricole', { recette: true, recette_pompage: false }],
+  ])('%s refusée : ni bouton, ni ouverture sur demande', async (_nom, type, ecritures) => {
+    const { rerender } = render(rendre(chantier(ecritures, type)))
+    const bloc = await screen.findByTestId('ch6-recette')
+    await waitFor(() => expect(bloc).toHaveTextContent(type === 'agricole' ? 'Aucune fiche' : 'Conforme'))
+    expect(screen.queryByRole('button', BOUTON)).toBeNull()
+    rerender(rendre(chantier(ecritures, type), 1))
+    await waitFor(() => expect(screen.getByTestId('ch6-recette')).toBeInTheDocument())
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it.each([
+    ['fiche IEC 62446-1 permise', 'residentiel', { recette: true, recette_pompage: false }],
+    ['fiche IEC 62446-1, clé non servie', 'residentiel', undefined],
+    ['fiche de pompage permise', 'agricole', { recette: false, recette_pompage: true }],
+    ['fiche de pompage, clé non servie', 'agricole', undefined],
+  ])('%s : bouton présent', async (_nom, type, ecritures) => {
+    render(rendre(chantier(ecritures, type)))
+    expect(await screen.findByRole('button', BOUTON)).toBeInTheDocument()
+  })
+
+  const panneau = async (ecritures) => {
+    render(rendre(chantier(ecritures)))
+    await userEvent.setup().click(await screen.findByRole('button', BOUTON))
+    const p = within(await screen.findByTestId('recette-reserves'))
+    await p.findByText('Câble à fixer')
+    return {
+      ajouter: p.queryByRole('button', { name: 'Ajouter la réserve' }),
+      champ: p.queryByLabelText('Réserve à ajouter'),
+      lever: p.queryByRole('button', { name: 'Lever la réserve Câble à fixer' }),
+    }
+  }
+
+  it('réserves : ajout refusé, levée permise', async () => {
+    const { ajouter, champ, lever } = await panneau({ reserves: false, lever_reserve: true })
+    expect([ajouter, champ]).toEqual([null, null])
+    expect(lever).toBeInTheDocument()
+  })
+
+  it('réserves : levée refusée, ajout permis', async () => {
+    const { ajouter, champ, lever } = await panneau({ reserves: true, lever_reserve: false })
+    expect(ajouter).toBeInTheDocument()
+    expect(champ).toBeInTheDocument()
+    expect(lever).toBeNull()
+  })
+
+  it('réserves : droits non servis, les deux gestes sont là', async () => {
+    const { ajouter, lever } = await panneau(undefined)
+    expect(ajouter).toBeInTheDocument()
+    expect(lever).toBeInTheDocument()
+  })
+})

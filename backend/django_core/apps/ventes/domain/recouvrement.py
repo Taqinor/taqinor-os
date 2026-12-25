@@ -344,6 +344,7 @@ def reprendre_abandon_creance(facture, *, user=None, motif='',
     Renvoie l'abandon repris. Lève ``RepriseAbandonRefusee``."""
     from django.db import transaction
     from django.utils import timezone
+    from core.events import reste_du_facture_augmente
     from ..models import AbandonCreance, Facture
     motif = (motif or '').strip()
     if not motif:
@@ -385,6 +386,10 @@ def reprendre_abandon_creance(facture, *, user=None, motif='',
         from .encaissements import recalculer_statut_paiement
         recalculer_statut_paiement(
             locked, user=user, source='reprise_abandon')
+        # Le reste dû remonte : un quitus émis se relit.
+        reste_du_facture_augmente.send(
+            sender=AbandonCreance, facture=locked, company=locked.company,
+            source='reprise_abandon')
     return abandon
 
 

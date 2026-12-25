@@ -4,6 +4,7 @@ import { Button } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import installationsApi from '../../api/installationsApi'
 import { heureMaroc } from '../../lib/dateLocale'
+import { finDuSuivi } from './terrain/etatJournee'
 
 /* ============================================================================
    REVUE CHANTIER 26/10/2026 — le suivi devient AUTOMATIQUE (fondateur : « sans
@@ -83,7 +84,14 @@ function ecrireTampon(id, points) {
 // récent (F2 : le serveur juge chaque franchissement d'après le relevé
 // précédent). Un refus serveur (4xx) jette le lot (le renvoyer en boucle ne
 // servirait à rien), une coupure garde le reste. `persister` après chaque lot.
-async function envoyerTampon(id, tampon, persister) {
+// `fin` : la fin servie par le serveur. Un point pris après elle serait refusé
+// (409, et tout son lot avec lui) : il est jeté ici, ceux d'avant partent.
+async function envoyerTampon(id, tampon, persister, fin = null) {
+  if (fin && !estHorsLigne()) {
+    const limite = new Date(fin)
+    const gardes = tampon.filter((p) => !(new Date(p.captured_at) > limite))
+    if (gardes.length < tampon.length) { tampon.splice(0, tampon.length, ...gardes); persister() }
+  }
   tampon.sort((a, b) => String(a.captured_at).localeCompare(String(b.captured_at)))
   while (tampon.length && !estHorsLigne()) {
     const lot = tampon.slice(0, LOT_TAILLE)
@@ -99,9 +107,11 @@ async function envoyerTampon(id, tampon, persister) {
 
 /** Positions restées en attente pour une intervention dont la session s'est
  *  fermée hors ligne (composant démonté) : envoyées par « Ma journée » à
- *  l'ouverture et au retour du réseau. Ignore les tampons d'un suivi monté. */
+ *  l'ouverture et au retour du réseau. Ignore les tampons d'un suivi monté.
+ *  `tournee` : la réponse du serveur (`stops`, `journee_terminee_le`), qui dit
+ *  jusqu'à quand une position est encore acceptée. */
 // eslint-disable-next-line react-refresh/only-export-components -- helper pur co-localisé avec le tampon qu'il vide (D-ENF22)
-export async function viderTamponsGpsEnAttente() {
+export async function viderTamponsGpsEnAttente(tournee = null) {
   if (attenteEnCours || typeof window === 'undefined' || estHorsLigne()) return
   attenteEnCours = true
   try {
@@ -115,7 +125,9 @@ export async function viderTamponsGpsEnAttente() {
     for (const id of ids) {
       if (!/^\d+$/.test(id) || tamponsMontes.has(Number(id))) continue
       const tampon = lireTampon(id)
-      await envoyerTampon(Number(id), tampon, () => ecrireTampon(id, tampon))
+      const arret = tournee?.stops?.find((s) => String(s.id) === id)
+      const fin = arret ? finDuSuivi(arret) : tournee?.journee_terminee_le
+      await envoyerTampon(Number(id), tampon, () => ecrireTampon(id, tampon), fin)
       if (!tampon.length) ecrireTampon(id, tampon)
     }
   } finally { attenteEnCours = false }
@@ -218,6 +230,9 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
   const dernierEnvoiRef = useRef(0)
   const tamponRef = useRef([])
   const envoiLotRef = useRef(false)
+  const fin = finDuSuivi(intervention)
+  const finRef = useRef(fin)
+  useEffect(() => { finRef.current = fin }, [fin])
 
   const statut = intervention?.statut
   const sessionOuverte = STATUTS_SESSION_OUVERTE.includes(statut) && !intervention?.annulee
@@ -240,7 +255,7 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
     envoiLotRef.current = true
     try {
       await envoyerTampon(interventionId, tamponRef.current,
-        () => ecrireTampon(interventionId, tamponRef.current))
+        () => ecrireTampon(interventionId, tamponRef.current), finRef.current)
     } finally { envoiLotRef.current = false }
   }, [interventionId])
 
@@ -382,7 +397,7 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
             <span aria-hidden="true"
               className={`inline-block size-2 shrink-0 rounded-full ${interrompu ? 'bg-warning' : 'bg-success'}`} />
             <span className="min-w-0 truncate" aria-hidden="true">{libelleCourt}</span>
-            <span className="sr-only">{`${panne ? `${libelle} — ${panne}` : libelle}. Pourquoi ?`}</span>
+            <span className="sr-only">{`${panne ? `${libelle} — ${panne.replace(/\.$/, '')}` : libelle}. Pourquoi ?`}</span>
           </button>
         ) : (
           <>
@@ -431,7 +446,7 @@ export function MesPositionsDuJour() {
     const appel = installationsApi.getMesPositions?.()
     if (!appel) return undefined
     appel
-      .then((r) => { if (vivant) setPositions(Array.isArray(r?.data) ? r.data : []) })
+      .then((r) => { if (vivant) { setErreur(false); setPositions(Array.isArray(r?.data) ? r.data : []) } })
       .catch(() => { if (vivant) setErreur(true) })
     return () => { vivant = false }
   }, [ouvert, positions])
@@ -441,7 +456,7 @@ export function MesPositionsDuJour() {
       onToggle={(e) => setOuvert(e.currentTarget.open)}>
       <summary className="cursor-pointer font-medium">Mes positions du jour</summary>
       <div className="pt-2">
-        {erreur && <p className="text-warning">Chargement impossible.</p>}
+        {erreur && <p className="text-warning">Chargement impossible. Fermez puis rouvrez « Mes positions du jour » quand le réseau est revenu.</p>}
         {!erreur && positions === null && ouvert && <p className="text-muted-foreground">Chargement…</p>}
         {positions?.length === 0 && (
           <p className="text-muted-foreground">Aucune position relevée aujourd&apos;hui.</p>

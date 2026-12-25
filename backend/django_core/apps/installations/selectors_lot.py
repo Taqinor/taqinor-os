@@ -6,39 +6,155 @@ d'autres apps (``reporting.reports_chantier``,
 ``ventes.selectors_sorties_vente``), importent ce module directement."""
 
 
-def nb_series_attendues_chantiers(company, installations):
-    """ACHT1414 — ``{installation_id: nombre de séries attendues | None}`` en
-    LOT (``installations`` : objets avec ``bom`` et ``pk``) : même règle que
-    ``serials_attendus_intervention`` (``nb_attendus`` = somme des quantités
-    de la nomenclature gelée des produits porteurs de série, via
-    ``_quantites_bom``), sans une requête par chantier.
-
-    Porteur = produit de la société (archivé compris, comme
-    ``get_produit_scoped``) dont le type de catégorie n'est pas « hors parc »
-    (``sav.selectors.types_equipement_hors_parc`` ; catégorie absente ou non
-    typée : porteur), la règle de ``produits_porteurs_de_serie``. Critique
-    C3 : un câble ARCHIVÉ n'est donc plus compté.
-
-    Requêtes : une seule (produits de la société et type de leur catégorie).
-    ``None`` sans nomenclature gelée sur le chantier (le repli sur le gel du
-    devis demanderait une requête par chantier : le chiffre reste « à
-    renseigner ») ou sans produit porteur."""
+def porteurs_de_serie(company, produit_ids):
+    """LA règle « ce produit porte un n° de série », en une requête : produit
+    de la société (archivé compris) parmi ``produit_ids`` dont la catégorie
+    n'est pas « hors parc » (``sav.selectors.types_equipement_hors_parc`` :
+    prestation, câble, structure, protection, accessoire). Catégorie absente
+    ou non typée : porteur, comme au balayage du parc. Rend un queryset."""
     from apps.sav.selectors import types_equipement_hors_parc
     from apps.stock.selectors import produits_qs
+    return produits_qs(company).filter(id__in=list(produit_ids)).exclude(
+        categorie__type_equipement__in=list(types_equipement_hors_parc()))
+
+
+CHAMPS_RELEVE = ('id', 'produit_id', 'designation', 'numero_serie', 'intervention_id')
+
+
+def _numeros_du_chantier(porteurs, releves, parc):
+    """``{produit_id: [série]}`` des articles porteurs : relevés de TOUTES les
+    interventions du chantier (dicts ``CHAMPS_RELEVE``, par id), puis
+    équipements du parc déjà sériés ; un numéro (casse ignorée) ne compte
+    qu'une fois, le relevé d'abord. Un relevé sans produit dont la désignation
+    nomme un seul porteur compte pour lui, comme à la poussée au parc."""
+    from .selectors import produit_par_designation
+    vus, par_produit = set(), {}
+
+    def ajouter(produit_id, pk, numero, intervention, source):
+        numero = (numero or '').strip()
+        if not numero or numero.upper() in vus or produit_id is None:
+            return
+        vus.add(numero.upper())
+        par_produit.setdefault(produit_id, []).append({
+            'id': pk, 'numero_serie': numero,
+            'intervention': intervention, 'source': source})
+
+    for s in releves:
+        produit_id = s['produit_id']
+        if produit_id is None:
+            produit_id = getattr(
+                produit_par_designation(porteurs, s['designation']), 'pk', None)
+        ajouter(produit_id, s['id'], s['numero_serie'], s['intervention_id'], 'intervention')
+    for eq in parc:
+        ajouter(eq['produit_id'], eq['id'], eq['numero_serie'], None, 'parc')
+    return par_produit
+
+
+def _nb_releves(porteurs, numeros):
+    """Au total, un article ne compte jamais plus que son attendu."""
+    return sum(min(len(numeros.get(p.pk, ())), attendu) for p, attendu in porteurs)
+
+
+def series_du_chantier(company, installation):
+    """LE compte des séries d'un chantier, article par article : ``{complet,
+    nb_attendus, nb_releves, produits}``. Lu par la capture d'une intervention
+    (``selectors.serials_attendus_intervention``), le Matériel et la fiche
+    (``entete_chantier.series_chantier``). ``attendu`` = quantité de la
+    nomenclature gelée d'un porteur ; ``releve`` = ses numéros
+    (``_numeros_du_chantier``) ; au total, un article ne compte jamais plus
+    que son attendu. Aucun prix ; le nombre de requêtes ne dépend pas du
+    nombre d'articles."""
+    from apps.sav.selectors import equipements_series_du_chantier
+    from .models import ComponentSerial
+    from .selectors import produits_porteurs_de_serie
+    porteurs = produits_porteurs_de_serie(installation)
+    numeros = _numeros_du_chantier(
+        porteurs,
+        ComponentSerial.objects
+        .filter(company=company, intervention__installation=installation)
+        .exclude(numero_serie='').order_by('id').values(*CHAMPS_RELEVE),
+        equipements_series_du_chantier(company, installation.pk)) if porteurs else {}
+    produits = []
+    for produit, attendu in porteurs:
+        series = numeros.get(produit.pk, [])
+        produits.append({
+            'produit_id': produit.pk,
+            'sku': produit.sku or '',
+            'designation': produit.nom or '',
+            'marque': produit.marque or '',
+            'attendu': attendu,
+            'releve': len(series),
+            'manquant': max(attendu - len(series), 0),
+            'series': series,
+        })
+    return {
+        'complet': all(p['manquant'] == 0 for p in produits),
+        'nb_attendus': sum(p['attendu'] for p in produits),
+        'nb_releves': _nb_releves(porteurs, numeros),
+        'produits': produits,
+    }
+
+
+def poses_au_plus(installation, produits):
+    """``{produit_id: nombre de séries relevées sur le chantier}`` des panneaux
+    et des onduleurs de ``produits`` (décision du fondateur, 25/12/2026 : le
+    posé dit au client suit les numéros de série). Un genre sans aucune série
+    sur le chantier est absent : la quantité saisie reste dite."""
+    from apps.sav.selectors import equipements_series_du_chantier
+    from .entete_chantier import _genre
+    from .models import ComponentSerial
+    genres = {p.pk: (_genre(p), p) for p in produits}
+    vises = [(p, 0) for genre, p in genres.values() if genre]
+    if not vises:
+        return {}
+    numeros = _numeros_du_chantier(
+        vises,
+        ComponentSerial.objects
+        .filter(company=installation.company, intervention__installation=installation)
+        .exclude(numero_serie='').order_by('id').values(*CHAMPS_RELEVE),
+        equipements_series_du_chantier(installation.company, installation.pk))
+    suivis = {genres[p.pk][0] for p, _n in vises if numeros.get(p.pk)}
+    return {p.pk: len(numeros.get(p.pk, ())) for p, _n in vises
+            if genres[p.pk][0] in suivis}
+
+
+def _porteurs_par_chantier(company, installations):
+    """``{installation_id: [(produit, quantité attendue)]}`` en LOT
+    (``installations`` : objets avec ``bom`` et ``pk``) : la règle de
+    ``produits_porteurs_de_serie`` en une requête pour tous. Liste vide sans
+    nomenclature gelée sur le chantier (le repli sur le gel du devis
+    demanderait une requête par chantier) ou sans produit porteur (critique
+    C3 : un câble ARCHIVÉ n'est pas compté)."""
     from .selectors import _quantites_bom
-    quantites = {i.pk: _quantites_bom(i.bom or []) for i in installations
-                 if i.bom}
+    quantites = {i.pk: _quantites_bom(i.bom or []) for i in installations}
     ids = {pid for q in quantites.values() for pid in q}
-    hors_parc = set(types_equipement_hors_parc())
-    porteurs = {pid for pid, type_equipement in produits_qs(company).filter(
-        id__in=list(ids)).values_list('id', 'categorie__type_equipement')
-        if type_equipement not in hors_parc} if ids else set()
-    out = {i.pk: None for i in installations}
-    for inst_id, q in quantites.items():
-        total = sum(int(n) for pid, n in q.items()
-                    if pid in porteurs and n > 0)
-        out[inst_id] = total or None
-    return out
+    produits = {p.pk: p for p in porteurs_de_serie(company, ids)} if ids else {}
+    return {pk: [(produits[pid], int(n)) for pid, n in q.items()
+                 if pid in produits and n > 0] for pk, q in quantites.items()}
+
+
+def series_des_chantiers(company, installations, releves):
+    """Le compte de ``series_du_chantier`` en LOT pour « Ma journée » et
+    « Aujourd'hui » : ``{installation_id: {'releves', 'attendues'} | None}``
+    (``None`` : rien d'attendu, voir ``_porteurs_par_chantier``). ``releves`` :
+    ``{installation_id: [dict CHAMPS_RELEVE]}``, déjà lus par l'appelant.
+    Deux requêtes (articles, parc), quel que soit le nombre de chantiers."""
+    from apps.sav.selectors_chantier import equipements_series_des_chantiers
+    porteurs = _porteurs_par_chantier(company, installations)
+    parc = {}
+    for eq in equipements_series_des_chantiers(company, [pk for pk, x in porteurs.items() if x]):
+        parc.setdefault(eq['installation_id'], []).append(eq)
+    return {pk: {'releves': _nb_releves(x, _numeros_du_chantier(
+                     x, releves.get(pk, ()), parc.get(pk, ()))),
+                 'attendues': sum(n for _p, n in x)} if x else None
+            for pk, x in porteurs.items()}
+
+
+def nb_series_attendues_chantiers(company, installations):
+    """ACHT1414 — ``{installation_id: nombre de séries attendues | None}`` en
+    LOT, une requête : l'attendu de ``series_des_chantiers``."""
+    return {pk: sum(n for _p, n in x) or None
+            for pk, x in _porteurs_par_chantier(company, installations).items()}
 
 
 def dates_de_pose_chantiers(installations, jour=None):
@@ -99,6 +215,10 @@ def chantiers_en_retard_qs(company, aujourd_hui):
             .order_by('fin_prevue_retard', 'pk'))
 
 
+#: Le nom du dossier dans une phrase, le même que le point de la fiche.
+DOSSIER_RESEAU = 'Dossier réseau (loi 82-21)'
+
+
 def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
     """ACHT1425 — ``(prêt, raisons)``. Le verdict est CELUI DE LA FICHE
     (``prochaine_action.preparations_chantiers``, LA définition : acompte,
@@ -108,7 +228,7 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
 
     Critique C1 — un seul verdict, cohérent avec ses raisons : toute raison
     bloque, sauf deux mentions : « Nomenclature vide » (la fiche la dit « à
-    renseigner », sans bloquer, T7-5) et « Loi 82-21 : … » (le
+    renseigner », sans bloquer, T7-5) et « Dossier réseau (loi 82-21) … » (le
     dossier réseau avertit, il n'empêche pas « prêt »). Un manque compté ici
     (chantier « Installé » compris, que la fiche dit « posé ») n'est donc
     jamais « prêt »."""
@@ -131,10 +251,10 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
         raisons.append('Équipe à choisir' if manquants['date_equipe']['valeur']
                        else 'Date de pose non fixée')
     if 'dossier_82_21' in manquants:
-        detail = manquants['dossier_82_21']['valeur'] or ''
-        raisons.append(f'Loi 82-21 : {detail}'.rstrip())
+        detail = manquants['dossier_82_21']['valeur'] or 'non approuvé'
+        raisons.append(f'{DOSSIER_RESEAU} {detail}')
     bloquantes = [r for r in raisons
-                  if r != 'Nomenclature vide' and not r.startswith('Loi 82-21')]
+                  if r != 'Nomenclature vide' and not r.startswith(DOSSIER_RESEAU)]
     return pret['ok'] and not bloquantes, raisons
 
 
@@ -253,3 +373,16 @@ def debuts_reels_de_pose(company, installation_ids):
     """``{installation_id: premier jour réel}`` : la règle de ``jours_reels``."""
     from .jours_reels import jours_reels_de_pose
     return {pk: jours[0] for pk, jours in jours_reels_de_pose(company, installation_ids).items()}
+
+
+def dates_dites_des_jalons(company, chantier_id, jalons):
+    """ACHT1924 — ``{phase: date dite au client ou None}`` des jalons portail
+    ATTEINTS d'un chantier, par LA règle du portail
+    (``jours_reels.jalons_dits_au_client``) : jamais la date brute du jalon, qui
+    peut être le jour d'un clic. Lue par le suivi public du devis (ventes)."""
+    from .jours_reels import jalons_dits_au_client
+    dites = {}
+    for jalon, _libelle, jour in jalons_dits_au_client(company, chantier_id, jalons):
+        if jalon.atteint and jalon.cle_phase:
+            dites.setdefault(jalon.cle_phase, jour)
+    return dites

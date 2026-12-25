@@ -244,6 +244,9 @@
   text-align: center;
   cursor: pointer;
 }
+.chantiers-v2 .mat-geste:disabled { opacity: 0.6; cursor: default; }
+.chantiers-v2 .mat-refus { flex: none; width: 184px; }
+.chantiers-v2 .mat-refus p { margin: 4px 0 0; font-size: 12px; line-height: 1.35; color: var(--ch-texte-3); }
 .chantiers-v2 .mat-geste--vide { background: transparent; cursor: default; }
 .chantiers-v2 .mat-geste--large { width: 100%; margin-top: 12px; }
 .chantiers-v2 .mat-pied { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ch-texte-3); }
@@ -426,7 +429,8 @@
   .chantiers-v2 .mat-jauge { width: 112px; }
   .chantiers-v2 .mat-jauge > div:first-child { flex-wrap: wrap; white-space: nowrap; }
   .chantiers-v2 .mat-pastille { width: 104px; }
-  .chantiers-v2 .mat-geste { width: 156px; padding: 0 8px; font-size: 13px; }
+  .chantiers-v2 :is(.mat-geste, .mat-refus) { width: 156px; font-size: 13px; }
+  .chantiers-v2 .mat-geste { padding: 0 8px; }
   /* ACHT1403 (lot 3) : « Imprimer la liste de chargement » garde toute la largeur de sa carte. */
   .chantiers-v2 .mat-geste--large { width: 100%; }
 }
@@ -458,6 +462,7 @@
   .chantiers-v2 .mat-ligne__texte { flex-basis: calc(100% - 72px); }
   .chantiers-v2 .mat-ligne__texte p { white-space: normal; }
   .chantiers-v2 .mat-ligne > .mat-jauge { margin-left: 72px; }
+  .chantiers-v2 .mat-refus { width: 100%; }
   .chantiers-v2 .mat-geste { width: 100%; min-height: 48px; font-size: 14px; }
   /* Tour 4 (T4-J1) — le message prend sa ligne, le bouton passe dessous. */
   .chantiers-v2 .mat-erreur { flex-wrap: wrap; }

@@ -1,10 +1,14 @@
 import datetime
 from datetime import timedelta
+from types import SimpleNamespace
 
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
+from rest_framework.exceptions import NotAuthenticated, PermissionDenied
 from django.db import models
+from django.urls import resolve, reverse
 from django.utils import timezone
+from django.utils.functional import cached_property
 
 from core.champs_stricts import (
     ChaineStricte, ChampsStrictsEntiersMixin, ChampsStrictsMixin,
@@ -33,6 +37,21 @@ from .models import (
 
 # Fenêtre « garantie expirant bientôt » (jours).
 EXPIRING_SOON_DAYS = 90
+
+
+def _suppression_permise(user):
+    """``DELETE sav/equipements/<id>/`` laisse-t-elle passer ``user`` ? Les gardes
+    de la route elle-même (son ``check_permissions``) ; la vue est lue dans les
+    routes. L'état de l'appareil (409, encore référencé) n'est pas jugé."""
+    route = resolve(reverse('equipement-detail', args=[1])).func.cls()
+    route.action = 'destroy'
+    route.request = SimpleNamespace(
+        user=user, method='DELETE', data={}, query_params={}, authenticators=())
+    try:
+        route.check_permissions(route.request)
+    except (PermissionDenied, NotAuthenticated):
+        return False
+    return True
 
 
 class EquipementSerializer(SansMontantMixin, IdInconnu404Mixin,
@@ -77,6 +96,8 @@ class EquipementSerializer(SansMontantMixin, IdInconnu404Mixin,
     # ZMFG2 — catégorie de parc (libellé lecture).
     categorie_nom = serializers.CharField(
         source='categorie.nom', read_only=True, allow_null=True)
+    # Droit du compte qui lit : faux ⇔ la route de suppression lui répond 403.
+    peut_supprimer = serializers.SerializerMethodField()
 
     class Meta:
         model = Equipement
@@ -151,6 +172,16 @@ class EquipementSerializer(SansMontantMixin, IdInconnu404Mixin,
             raise ConflitEtat({'numero_serie': [
                 'Ce numéro de série existe déjà dans votre société.']})
         return value
+
+    @cached_property
+    def _peut_supprimer(self):
+        # Jugé une fois : la liste sert toutes ses lignes avec ce même sérialiseur.
+        user = getattr(self.context.get('request'), 'user', None)
+        return user is not None and _suppression_permise(user)
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_peut_supprimer(self, obj):
+        return self._peut_supprimer
 
     @extend_schema_field(serializers.IntegerField())
     def get_nb_tickets_ouverts(self, obj):

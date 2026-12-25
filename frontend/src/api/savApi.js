@@ -3,7 +3,7 @@ import api from './axios'
 // Après-vente : parc d'équipements + tickets SAV.
 const savApi = {
   // ── Équipements ──
-  getEquipements: (params) => api.get('/sav/equipements/', { params }),
+  getEquipements: (params, config) => api.get('/sav/equipements/', { params, ...config }),
   getEquipement: (id) => api.get(`/sav/equipements/${id}/`),
   createEquipement: (data) => api.post('/sav/equipements/', data),
   updateEquipement: (id, data) => api.patch(`/sav/equipements/${id}/`, data),
@@ -47,7 +47,7 @@ const savApi = {
   reactiverRebutEquipement: (id) => api.post(`/sav/equipements/${id}/reactiver-rebut/`),
 
   // ── Tickets SAV ──
-  getTickets: (params) => api.get('/sav/tickets/', { params }),
+  getTickets: (params, config) => api.get('/sav/tickets/', { params, ...config }),
   getTicket: (id) => api.get(`/sav/tickets/${id}/`),
   createTicket: (data) => api.post('/sav/tickets/', data),
   updateTicket: (id, data) => api.patch(`/sav/tickets/${id}/`, data),

@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from .. import activity
 from ..models import Installation, Intervention, TypeIntervention, Reserve
-from ..permissions import ACTIONS_FICHE_DU_BUREAU, FicheReserveeAuBureau  # ACHT1426
+from ..permissions import ACTIONS_FICHE_DU_BUREAU, FicheReserveeAuBureau, VoitLeCout  # ACHT1426
 from ..permissions import (  # ACHT1427
     ACTIONS_DE_L_ETAT, ECRITURES_DE_L_ETAT, LECTURES_VENTES_CONSERVEES, GardesDEntree, lit_seulement_l_etat)
 from ..serializers import (
@@ -98,12 +98,12 @@ def raison_blocage_suppression_chantier(inst):
 #: LECTURES de ``chantiers_du_compte`` : liste, accueil, une fiche (CRITIQUE I3).
 #: Rejeu C7 — + les onglets que lit l'écran du technicien et qui ne portent ni
 #: prix ni donnée d'achat : check-list, historique (même journal que ``fil``),
-#: étapes (gates), recette, pack de remise (GET seul ; leurs POST restent
+#: étapes (gates), recette, réception, réserves, pack de remise (GET seul ; leurs POST restent
 #: bornés). ``approvisionnement`` reste FERMÉ : fournisseurs, bons de commande
 #: et demandes d'achat sont des données d'achat.
 _LECTURES_DU_COMPTE = ('list', 'synthese', 'aujourdhui',
                        'retrieve', 'fil', 'suivi_client', 'argent', 'checklist',
-                       'historique', 'etapes', 'recette', 'pack_remise')
+                       'historique', 'etapes', 'recette', 'reception', 'reserves', 'pack_remise')
 #: Rejeu C7 — seul geste ouvert au technicien affecté (intervention non
 #: annulée) : cocher la check-list de SON chantier, comme la synchro terrain.
 _GESTES_DU_TECHNICIEN_AFFECTE = ('cocher_checklist',)
@@ -224,8 +224,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 interv for chantier in page
                 for interv in chantier.interventions.all())
             # ACHT1300 — équipe + résumé matériel de la page, requêtes constantes.
-            from ..carte_chantier import cartes_de_la_page
-            self._cartes_chantier = cartes_de_la_page(page, self.request.user)
+            from ..carte_chantier import cartes_de_la_liste
+            self._cartes_chantier = cartes_de_la_liste(page, self.request.user)
         return page
 
     def get_paginated_response(self, data):
@@ -286,10 +286,10 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             qs = qs.filter(technicien_responsable_id=technicien)
         if type_inst:
             qs = qs.filter(type_installation=type_inst)
-        # N9 — « Mes chantiers » : ceux dont l'utilisateur courant est
-        # l'installateur responsable (résolu côté serveur, jamais du corps).
+        # N9 — « Mes chantiers » : dont je suis responsable, ou où je pose (ACHT1916).
         if params.get('mine') in ('1', 'true', 'only'):
-            qs = qs.filter(technicien_responsable=self.request.user)
+            from ..selectors_portee import mes_chantiers
+            qs = mes_chantiers(qs, self.request.user)
         # Annulé = drapeau, pas une étape (comme « Perdu »). Par défaut on
         # montre tout ; ?annule=only / ?annule=sans pour filtrer côté UI.
         if self.action == 'list':
@@ -347,7 +347,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # ACHT1426 — décision fondateur 19/12/2026 : le Technicien remplit les
         # cases, la fiche (champs, dates, statut, annulation) reste au bureau.
         bureau = [FicheReserveeAuBureau()] if self.action in ACTIONS_FICHE_DU_BUREAU else []
-        if self.action == 'planifier_pose':  # CHTA5 — date + technicien + intervention de pose.
+        if self.action in ('planifier_pose', 'deplacer_pose'):  # CHTA5 — date + technicien + intervention de pose.
             return [IsResponsableOrAdmin(), DroitDeLaGrille('installation_gerer')(),
                     DroitDeLaGrille('intervention_gerer')(),
                     DroitDeLaGrille('technicien_assign', champ='technicien')()] + bureau
@@ -413,8 +413,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             affecter = [DroitDeLaGrille('technicien_assign', champ='technicien_responsable')]
             return [IsResponsableOrAdmin(), DroitDeLaGrille('installation_gerer')()] + droits_de_la_grille(
                 self, create=affecter, update=affecter, partial_update=affecter) + bureau
-        elif self.action == 'destroy':
-            return [IsAdminRole()]
+        elif self.action == 'cout':  # D-CHL5-65 — coût et marge : Directeur seul
+            return [VoitLeCout()]
         return [IsAdminRole()]
 
     def peut_modifier_le_chantier(self, chantier):
@@ -501,8 +501,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         PATCH écrits en base — le comportement d'avant, où les gates
         tournaient avant la sauvegarde."""
         from django.db import transaction
-        from rest_framework.exceptions import PermissionDenied
-        from ..services import est_directeur, verifier_reouverture_cloture
+        from ..serializers_gel_cloture import (
+            garder_reouverture, tracer_champs_geles)
 
         old = Installation.objects.get(pk=serializer.instance.pk)
         # Le statut ne passe PAS par le serializer : il est retiré du payload
@@ -529,15 +529,10 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             super().perform_update(serializer)
             inst = serializer.instance
             # Le directeur peut tout (03/12/2026) — champs gelés d'un chantier
-            # clôturé modifiés sur passe-outre (le sérialiseur l'a accordé) :
-            # une ligne au journal, ancien → nouveau, dans cette transaction.
+            # clôturé modifiés sur passe-outre (le sérialiseur l'a
+            # accordé) : UNE ligne au journal, dans cette transaction, écrite
+            # plus bas (seule, ou avec la réouverture du même PATCH).
             gel_franchi = getattr(serializer, 'passe_outre_gel_cloture', None)
-            if gel_franchi:
-                from core import passe_outre
-                passe_outre.tracer(
-                    inst, ('Modification des champs gelés du chantier clôturé '
-                           f'{inst.reference}'),
-                    request=self.request, changes=gel_franchi)
             # VX213 (b) — handoff AVAL : réassigner un chantier à un NOUVEAU
             # technicien le notifie (diff pré/post). Best-effort, ne lève
             # jamais ; uniquement sur un vrai changement de titulaire.
@@ -556,16 +551,15 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 aligner_partage_portail_chantier(inst)
             if nouveau_statut is None or nouveau_statut == old.statut:
                 # Pas de transition : le chatter trace les autres champs.
+                tracer_champs_geles(inst, self.request, gel_franchi)
                 activity.log_changes(old, inst, self.request.user)
                 return
             # AUD326 — la distinction 403 (autorité) / 400 (motif manquant)
             # est une décision HTTP : elle reste dans l'adaptateur, la RÈGLE
             # elle-même vit dans le service.
-            raison_reouverture = verifier_reouverture_cloture(
-                old, nouveau_statut, self.request.user, motif_reouverture)
-            if (raison_reouverture and motif_reouverture
-                    and not est_directeur(self.request.user)):
-                raise PermissionDenied({'detail': raison_reouverture, 'code': 'droit_manquant'})
+            # APOD16 — le Directeur passe par le passe-outre commun.
+            garder_reouverture(old, nouveau_statut, self.request,
+                               motif_reouverture, gel_franchi)
             # ACHT1500 — un pas par le service, ou le saut du Directeur ;
             # tout refus d'ÉTAT sort en 409 rangé sous `statut` (CI #997).
             # `etat_avant` : instantané d'AVANT la sauvegarde des autres
@@ -731,7 +725,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 inst, Installation.Statut.RECEPTIONNE, request, champs_supplementaires=champs)
         except TransitionRefusee as exc:  # ERR-ENF11 : refus d'état = 409
             return Response(
-                {'detail': 'Étape bloquée par un gate.',
+                {'detail': 'Cette étape est bloquée.',
                  'raisons': exc.raisons},
                 status=status.HTTP_409_CONFLICT)
         # Note de chatter explicite incluant les valeurs mesurées (production /
@@ -754,8 +748,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             permission_classes=[IsResponsableOrAdmin])
     def annuler(self, request, pk=None):
         """Annule le chantier (DRAPEAU avec motif — pas une étape)."""
-        from rest_framework.exceptions import PermissionDenied, ValidationError
-        from ..services import est_directeur, verifier_annulation_cloture
+        from ..serializers_gel_cloture import garder_annulation
 
         inst = self.get_object()
         motif = oa.corps_valide(
@@ -766,11 +759,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # sans motif ni autorité. La RÈGLE vit dans le service ; seule la
         # répartition HTTP 403 (autorité) / 400 (motif manquant) est décidée
         # ici — même adaptateur que la réouverture dans `perform_update`.
-        raison_cloture = verifier_annulation_cloture(inst, request.user, motif)
-        if raison_cloture:
-            if motif and not est_directeur(request.user):
-                raise PermissionDenied({'detail': raison_cloture, 'code': 'droit_manquant'})
-            raise ValidationError({'motif': [raison_cloture]})
+        # APOD16 — le Directeur passe par le passe-outre commun.
+        garder_annulation(inst, request, motif)
         if not inst.annule:
             inst.annule = True
             inst.motif_annulation = motif or None
@@ -1131,7 +1121,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         changements eux-mêmes sont désormais suivis (`TRACKED_FIELDS`)."""
         inst = self.get_object()
         if inst.annule:  # ACSV34 (D-ACSV-4) — rien écrit ni figé sur un chantier annulé
-            from apps.documents.views import MSG_CHANTIER_ANNULE
+            from apps.documents.selectors import MSG_CHANTIER_ANNULE
             return Response({'detail': MSG_CHANTIER_ANNULE}, status=status.HTTP_409_CONFLICT)
         # ADOC78 — data-URL PNG/JPEG base64 bornée seulement (plus aucune
         # URL http/file injectée dans <img src> du PV/BL, ni « null ») :
@@ -1644,12 +1634,12 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         parameters=[oa.qnombre('tarif_jour', mini=0, maxi=_TARIF_JOUR_MAX)],
         responses=oa.OBJ)
     @action(detail=True, methods=['get'], url_path='cout',
-            permission_classes=[IsAdminRole])
+            permission_classes=[VoitLeCout])
     def cout(self, request, pk=None):
         """FG71 — synthèse de coût / marge du chantier : main-d'œuvre
         (jours estimés/réels, coût si `?tarif_jour=` fourni), coût matériel prévu
         (BoM gelé) vs réel (consommation terrain validée), total du devis et
-        marge résultante. STRICTEMENT INTERNE — réservé admin : s'appuie sur les
+        marge résultante. STRICTEMENT INTERNE — réservé au Directeur : s'appuie sur les
         prix d'achat, qui ne doivent JAMAIS apparaître sur un document client."""
         from ..services import compute_chantier_cout
         inst = self.get_object()
@@ -1945,7 +1935,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         raisons = verifier_avancement_etape(inst, cible)
         if raisons:
             return Response(
-                {'detail': 'Étape bloquée par un gate.', 'raisons': raisons},
+                {'detail': 'Cette étape est bloquée.', 'raisons': raisons},
                 status=status.HTTP_409_CONFLICT)
         # ADAPTATEUR (AUD316) — ce chemin, l'écran de timeline poussé par le
         # produit, écrivait `statut` lui-même et ne tirait qu'une PARTIE de la
@@ -1971,7 +1961,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                     request.data.get('motif_derogation_8221') or '').strip())
         except TransitionRefusee as exc:
             return Response(
-                {'detail': 'Étape bloquée par un gate.',
+                {'detail': 'Cette étape est bloquée.',
                  'raisons': exc.raisons},
                 status=status.HTTP_409_CONFLICT)
         activity.log_note(

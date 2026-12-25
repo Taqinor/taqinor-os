@@ -25,6 +25,8 @@ from datetime import datetime, timedelta
 from django.db.models import Count, F, Min, Q
 from django.utils import timezone
 
+from core.texte_libre import sans_montant
+
 from . import selectors, services
 from . import visite_checklist as checklist
 from .models import VisiteTerrain
@@ -266,8 +268,9 @@ _PREFIXES_MANQUANT = {
 
 
 def tronquer(texte, borne):
-    """``texte`` rogné, et coupé à ``borne`` caractères au plus (« … » compris)."""
-    texte = (texte or '').strip()
+    """``texte`` rogné, et coupé à ``borne`` caractères au plus (« … » compris).
+    Un montant réservé en part AVANT la coupe, qui le rendrait indétectable."""
+    texte = sans_montant((texte or '').strip())
     return texte if len(texte) <= borne else texte[:max(borne - 1, 0)].rstrip() + '…'
 
 

@@ -57,8 +57,9 @@ function pointDuClient(c) {
 }
 
 /* T10-1 — chaque point est LU tel que servi (`pret_a_poser` : libellé, acquis, valeur) :
-   ni le dossier réseau ni le matériel ne sont rejugés ici. */
-export default function PretAPoser({ pretAPoser = null, confirmation = null, onConfirmer, occupe = false, refus = null }) {
+   ni le dossier réseau ni le matériel ne sont rejugés ici. PLA6-M2 — `onDossier` : le dossier réseau
+   pas en règle s'ouvre de sa ligne (celui que la carte du Planning annonce en menant ici). */
+export default function PretAPoser({ pretAPoser = null, confirmation = null, onConfirmer, onDossier, occupe = false, refus = null }) {
   const servis = Array.isArray(pretAPoser?.points) ? pretAPoser.points : []
   const dejaServi = servis.some((p) => p?.libelle === LE_CLIENT_A_CONFIRME)
   const client = pretAPoser && !dejaServi ? pointDuClient(confirmation) : null
@@ -79,7 +80,11 @@ export default function PretAPoser({ pretAPoser = null, confirmation = null, onC
             return (
               <li key={point?.cle || i} data-cle={point?.cle} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 {ok ? coche : rond}
-                <span style={{ flex: 1, fontWeight: ok ? undefined : 600 }}>{point?.libelle || 'À renseigner'}</span>
+                <span style={{ flex: 1, fontWeight: ok ? undefined : 600 }}>
+                  {!ok && onDossier && point?.cle === 'dossier_82_21'
+                    ? <button type="button" className="ch-pret__noter ch-pret__ouvrir" onClick={onDossier}>{point.libelle || 'Dossier réseau'}</button>
+                    : point?.libelle || 'À renseigner'}
+                </span>
                 {valeur ? (
                   <span style={ok ? { color: 'var(--ch-texte-3)', fontSize: 13 }
                     : { color: 'var(--ch-or-texte)', fontSize: 13, fontWeight: 600 }}>{valeur}</span>

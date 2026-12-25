@@ -1,7 +1,7 @@
 // Nouveau fichier car : composant partagé neuf (page publique à jeton + aperçu interne).
 import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -54,7 +54,7 @@ describe('SuiviClient — ACHT1371', () => {
     expect(screen.getByText("L'équipe de Hamza arrive entre 8 h et 9 h.")).toBeInTheDocument()
     expect(screen.getByText('Trois personnes, pendant deux jours.')).toBeInTheDocument()
     // Rejeu C12 — `client_nom` est un nom de famille sans civilité servie : « Bonjour, » seul.
-    expect(screen.getByText('Bonjour,')).toBeInTheDocument()
+    expect(screen.getByText('Bonjour')).toBeInTheDocument()
     expect(screen.queryByText(/Bennani/)).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByText(/Confirmer|autre date/)).toBeNull()
@@ -80,22 +80,19 @@ describe('SuiviClient — ACHT1371', () => {
     expect(screen.getByText('Date de votre pose : mercredi 23 décembre.')).toBeInTheDocument()
   })
 
-  it('rejeu C12 — salutation : « Bonjour, » seul, jamais « Bonjour, Tazi » ni M./Mme inventé', () => {
+  it('rejeu C12 — salutation : « Bonjour » seul, jamais « Bonjour, Tazi » ni M./Mme inventé', () => {
     render(<SuiviClient suivi={{ ...SUIVI, client_nom: 'Tazi' }} />)
-    expect(screen.getByText('Bonjour,')).toBeInTheDocument()
+    expect(screen.getByText('Bonjour')).toBeInTheDocument()
     expect(screen.queryByText(/Bonjour,? ?\S*Tazi/)).toBeNull()
     expect(screen.queryByText(/Bonjour (M\.|Mme|Monsieur|Madame)/)).toBeNull()
     cleanup()
     render(<SuiviClient suivi={{ ...SUIVI, client_nom: '  ' }} />)
-    expect(screen.getByText('Bonjour,')).toBeInTheDocument()
+    expect(screen.getByText('Bonjour')).toBeInTheDocument()
   })
 
-  it('ACHT1406 — titre d’onglet : la page publique se nomme ; l’aperçu interne ne touche pas l’onglet', () => {
+  it('ACHT1406 — le suivi affiché ne touche jamais l’onglet : seule la page publique le nomme', () => {
     document.title = 'Onglet ERP'
-    const { unmount } = render(<SuiviClient suivi={SUIVI} />)
-    const attendu = SUIVI.societe?.nom ? `Suivi de votre installation · ${SUIVI.societe.nom}` : 'Suivi de votre installation'
-    expect(document.title).toBe(attendu)
-    unmount()
+    render(<SuiviClient suivi={SUIVI} />)
     expect(document.title).toBe('Onglet ERP')
     render(<SuiviClient suivi={SUIVI} niveauTitre={3} />)
     expect(document.title).toBe('Onglet ERP')
@@ -125,6 +122,26 @@ describe('SuiviClient — ACHT1371', () => {
     expect(css).toMatch(/\.chantiers-v2\.ch-suivi > \*\s*\{\s*flex-shrink:\s*0;\s*\}/)
   })
 
+  it('PC12-01 — libellé sur deux lignes : « Vous êtes ici » ne rétrécit ni ne se coupe, c’est le libellé qui cède', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const pastille = /\.chantiers-v2 \.ch-suivi__ici\s*\{([^}]*)\}/.exec(css)[1]
+    expect(pastille).toMatch(/flex:\s*none/)
+    expect(pastille).toMatch(/white-space:\s*nowrap/)
+    expect(/\.chantiers-v2 \.ch-suivi__libelle\s*\{([^}]*)\}/.exec(css)[1]).toMatch(/min-width:\s*0/)
+    // Le trait suit la hauteur de la ligne, d'une puce à la suivante : aucun trou sous un libellé de deux ou trois lignes.
+    expect(/\.chantiers-v2 \.ch-suivi__etape\s*\{([^}]*)\}/.exec(css)[1]).toMatch(/align-items:\s*flex-start/)
+    const trait = /\.chantiers-v2 \.ch-suivi__etape:not\(:last-child\)::before\s*\{([^}]*)\}/.exec(css)[1]
+    expect(trait).toMatch(/top:\s*10px;\s*bottom:\s*-10px/)
+    expect(trait).not.toMatch(/height:/)
+  })
+
+  it('PC12-01 — date dans un libellé : le jour et le mois restent sur la même ligne', () => {
+    const etapes = EXEMPLE.etapes.map((e, i) => (i === 5 ? { ...e, libelle: 'Mise en service, prévue le 28 septembre' } : e))
+    render(<SuiviClient suivi={{ ...EXEMPLE, etapes }} />)
+    const liste = screen.getByRole('region', { name: 'Les étapes de votre installation' })
+    expect(liste.textContent).toContain('Mise en service, prévue le 28\u00a0septembre')
+  })
+
   it('relecture 2, T2-4 — la plage horaire est insécable', () => {
     const { container } = render(<SuiviClient suivi={SUIVI} />)
     expect(container.querySelector('.ch-suivi__detail').textContent).toContain('entre\u00a08\u00a0h\u00a0et\u00a09\u00a0h')
@@ -147,12 +164,22 @@ describe('SuiviClient — ACHT1371', () => {
     expect(detail({ duree_jours: 3 })).toContain('pendant trois jours')
   })
 
+  it('document annoncé sans adresse (aperçu avant le lien du client) : nommé, daté, jamais un lien mort', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, documents: [{ libelle: 'Devis accepté', date: '2026-12-01', url: null }, { libelle: "Reçu de l'acompte", date: null, url: null }] }} />)
+    const docs = screen.getByRole('region', { name: 'Vos documents' })
+    expect(within(docs).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(docs).getByText(/Devis accepté/)).toBeInTheDocument()
+    expect(within(docs).getAllByText('Sur la page du client')).toHaveLength(2)
+    expect(within(docs).queryByRole('link')).toBeNull()
+    expect(within(docs).queryByText(/Aucun document|Télécharger|Ouvrir/)).toBeNull()
+  })
+
   it('documents : seulement ceux servis', () => {
     render(<SuiviClient suivi={SUIVI} />)
     const docs = screen.getByRole('region', { name: 'Vos documents' })
     expect(within(docs).queryAllByRole('link')).toHaveLength(0)
     expect(within(docs).getByText(/Aucun document/)).toBeInTheDocument()
-    expect(within(docs).queryByText(/Devis signé|acompte/i)).toBeNull()
+    expect(within(docs).queryByText(/Devis accepté|acompte/i)).toBeNull()
     cleanup()
     render(<SuiviClient suivi={{ ...SUIVI, documents: [DOCUMENT] }} />)
     const lien = within(screen.getByRole('region', { name: 'Vos documents' })).getByRole('link')
@@ -163,6 +190,56 @@ describe('SuiviClient — ACHT1371', () => {
     const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8')
     expect(/\.ch-suivi__ouvrir\s*\{([^}]*)\}/.exec(css)[1]).toMatch(/color:\s*var\(--ch-lien\)/)
   })
+
+  // Décision du 25/12/2026 — leurs prix sont dans les deux PDF, jamais sur la page.
+  it('devis accepté et reçu de l’acompte : deux liens, aucun montant sur la page', () => {
+    const servis = ['exemple_document_devis_signe', 'exemple_document_recu_acompte']
+      .map((cle) => exempleContrat('installations', 'chantier_suivi_client', cle))
+    const { container } = render(<SuiviClient suivi={{ ...SUIVI, documents: [...servis, DOCUMENT] }} />)
+    const liens = within(screen.getByRole('region', { name: 'Vos documents' })).getAllByRole('link')
+    expect(liens.map((l) => l.getAttribute('href'))).toEqual([...servis, DOCUMENT].map((d) => d.url))
+    expect(liens[0]).toHaveTextContent(/Devis accepté.*1.*déc.*Télécharger$/)
+    expect(liens[1]).toHaveTextContent(/Reçu de l'acompte.*2.*déc.*Télécharger$/)
+    // pictogramme : un ticket pour le reçu, une feuille pour les autres
+    const traits = liens.map((l) => l.querySelector('.ch-suivi__doc-picto path').getAttribute('d'))
+    expect(traits[1]).toBe('M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6')
+    expect(traits[2]).toBe(traits[0])
+    expect(traits[0]).not.toBe(traits[1])
+    // maquette : flèche de 16 px après le mot ; le compte rendu, lui, ouvre une page
+    expect(liens.map((l) => l.querySelectorAll('.ch-suivi__ouvrir svg').length)).toEqual([1, 1, 0])
+    expect(liens[2]).toHaveTextContent(/Ouvrir$/)
+    liens.forEach((l) => expect(l).toHaveAttribute('rel', 'noopener noreferrer'))
+    expect(container.textContent).not.toMatch(/\bDH\b|MAD|€|prix|marge|montant/i)
+  })
+
+  it('téléphone étroit : l’air entre les blocs se resserre, jamais les cibles du doigt', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const etroit = css.split('@media (max-width: 379px) {')[1].split('@media')[0]
+    const px = (motif) => Number(motif.exec(etroit)?.[1])
+    expect(px(/\.chantiers-v2\.ch-suivi \{ gap: (\d+)px/)).toBe(8)
+    // l'en-tête reprend sur sa marge l'espace entre les blocs
+    expect(px(/\.ch-suivi__entete \{[^}]*margin-bottom: -(\d+)px/)).toBe(8)
+    expect(etroit).not.toMatch(/\.ch-suivi__(document|appel|autre|confirmer) \{[^}]*height/)
+  })
+
+  it('les lignes de documents ont la hauteur de la maquette, 44 px, qui reste une cible du doigt', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8')
+    expect(css.slice(css.indexOf('.chantiers-v2 .ch-suivi__document {')).split('}')[0]).toMatch(/min-height: 44px/)
+  })
+
+  it('la date d’un document qui passe à la ligne n’a pas de point médian en tête de ligne', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, documents: [exempleContrat('installations', 'chantier_suivi_client', 'exemple_document_recu_acompte')] }} />)
+    const quand = screen.getByRole('link', { name: /Reçu de l'acompte/ }).querySelector('.ch-suivi__quand')
+    expect(quand.closest('.ch-suivi__doc-nom').textContent).toBe("Reçu de l'acompte ·\u00a02\u00a0déc.")
+    expect(quand.querySelector('.ch-suivi__point').textContent).toBe('·\u00a0')
+    expect(quand.previousSibling).toHaveClass('ch-suivi__blanc')
+    // le point est posé dans l'espace AVANT la date : en tête de ligne il sort du nom, qui le coupe
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const regle = (nom) => new RegExp(`\\.${nom} \\{([^}]*)\\}`).exec(css)[1]
+    expect(regle('ch-suivi__doc-nom')).toMatch(/overflow: hidden/)
+    expect(regle('ch-suivi__doc-nom \\.ch-suivi__quand')).toMatch(/position: relative; display: inline-block/)
+    expect(regle('ch-suivi__point')).toMatch(/position: absolute; right: 100%/)
+  })
 })
 
 describe('SuiviClient — ACHT1519, une date passée n’est jamais annoncée au futur', () => {
@@ -170,7 +247,7 @@ describe('SuiviClient — ACHT1519, une date passée n’est jamais annoncée au
   const carte = () => screen.getByRole('region', { name: 'Votre prochaine étape' })
   const le = (jour, suite) => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    try { vi.setSystemTime(new Date(2026, 11, jour, 10, 30)); suite() } finally { vi.useRealTimers() }
+    try { vi.setSystemTime(Date.UTC(2026, 11, jour, 10, 30)); suite() } finally { vi.useRealTimers() }
   }
 
   it('à venir : « est prévue », avec l’équipe et l’heure', () => {
@@ -183,8 +260,8 @@ describe('SuiviClient — ACHT1519, une date passée n’est jamais annoncée au
   it('passée et pas faite : « était prévue », date à fixer, ni heure, ni équipe, ni confirmation', () => le(24, () => {
     // une confirmation servie par erreur ne ferait pas confirmer une date passée
     const pose = { ...PASSEE, date_fin: '2026-12-23', confirmation_client: A_CONFIRMER }
-    render(<SuiviClient suivi={{ ...EXEMPLE, pose }} onRepondre={vi.fn()}
-      intervention={{ date_prevue: null, fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' }} />)
+    render(<SuiviClient onRepondre={vi.fn()}
+      suivi={{ ...EXEMPLE, pose, prochain_passage: { date_prevue: null, fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' } }} />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre pose était prévue mercredi 23 décembre')
     expect(carte()).toHaveTextContent('La nouvelle date est à fixer avec vous.')
     expect(carte()).not.toHaveTextContent(/est prévue|arrive|Arrivée|\d\s?h\b|personnes|s'occupe/)
@@ -231,11 +308,11 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
   const documents = () => screen.getByRole('region', { name: /documents/ })
   const le24 = (suite) => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    try { vi.setSystemTime(new Date(2026, 11, 24, 10, 30)); suite() } finally { vi.useRealTimers() }
+    try { vi.setSystemTime(Date.UTC(2026, 11, 24, 10, 30)); suite() } finally { vi.useRealTimers() }
   }
   // statut changé le 24 : c'est la date que portent alors l'étape et la nouvelle
   const nouvelle = (texte, date) => ({ type: 'etape', date, texte, photo_url: null })
-  const chantier = (n, pose, dates = {}) => ({ ...EXEMPLE, etape_courante: n,
+  const chantier = (n, pose, dates = {}, prochain_passage = null) => ({ ...EXEMPLE, etape_courante: n, prochain_passage,
     etapes: EXEMPLE.etapes.map((e, i) => ({ ...e, etat: i < n - 1 ? 'fait' : i === n - 1 ? 'en_cours' : 'a_venir',
       date: dates[i + 1] ?? null })),
     pose: { ...EXEMPLE.pose, a_venir: false, fenetre_debut: null, fenetre_fin: null, confirmation_client: null, ...pose } })
@@ -302,8 +379,7 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
   }))
 
   it('PC4-02 — pose de plusieurs jours : le jour en cours et le premier jour ; un seul jour : rien à compter', () => le24(() => {
-    render(<SuiviClient suivi={chantier(4, { date_debut: '2026-12-23', date_fin: '2026-12-26', commencee: true, jour: { n: 2, total: 4 } })}
-      intervention={{ date_prevue: '2026-12-24' }} />)
+    render(<SuiviClient suivi={chantier(4, { date_debut: '2026-12-23', date_fin: '2026-12-26', commencee: true, jour: { n: 2, total: 4 } }, {}, { date_prevue: '2026-12-24' })} />)
     expect(carte()).toHaveTextContent(/Aujourd'hui, jour 2 sur 4\..*Pose commencée mercredi 23\sdécembre\..*Fin de la pose prévue samedi 26\sdécembre\./)
     expect(carte()).not.toHaveTextContent(/Passage|revient/)
     cleanup()
@@ -313,7 +389,7 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
 
   it('PC5-02, PC5-04 — retour de l’équipe = `pose.prochain_jour` : la même carte sur tous les liens et dans l’aperçu', () => le24(() => {
     const rendu = (pose, lien) => {
-      render(<SuiviClient suivi={chantier(4, { commencee: true, jour: null, ...pose })} intervention={lien} />)
+      render(<SuiviClient suivi={chantier(4, { commencee: true, jour: null, ...pose }, {}, lien)} />)
       const t = carte().textContent.replace(/\s/g, ' ')
       cleanup()
       return t
@@ -357,7 +433,7 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
 
   it('PC4-04 — passage prévu sans heure : le jour seul ; jamais passé, jamais en double de la pose', () => le24(() => {
     const passage = (n, pose, date_prevue) => {
-      render(<SuiviClient suivi={chantier(n, pose)} intervention={{ date_prevue, fenetre_debut: null, fenetre_fin: null }} />)
+      render(<SuiviClient suivi={chantier(n, pose, {}, { date_prevue, fenetre_debut: null, fenetre_fin: null })} />)
       const m = /Passage prévu [^.]*\./.exec(carte().textContent.replace(/\s/g, ' '))
       cleanup()
       return m && m[0]
@@ -391,7 +467,7 @@ describe('SuiviClient — relecture 3', () => {
     confirmation_client: null }
   const a = (h, m, suite) => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    try { vi.setSystemTime(new Date(2026, 11, 23, h, m)); suite() } finally { vi.useRealTimers() }
+    try { vi.setSystemTime(Date.UTC(2026, 11, 23, h, m)); suite() } finally { vi.useRealTimers() }
   }
 
   it('PC3-05 — le titre dit la même étape que « Vous êtes ici » ; la pose à venir passe en ligne', () => {
@@ -435,17 +511,16 @@ describe('SuiviClient — relecture 3', () => {
     expect(carte()).toHaveTextContent('Toutes les étapes sont faites.')
   })
 
-  it('PC3-07 — une société n’est pas saluée par le début de sa raison sociale', () => {
-    const salue = (prenom, civilite = null) => {
-      render(<SuiviClient suivi={{ ...EXEMPLE, salutation_client: { civilite, prenom, nom: 'Atlas', appel: civilite ? `${civilite} Atlas` : prenom } }} />)
+  it('PC3-07 — l’appel servi est dit tel quel, « Riad » compris ; une entreprise par son contact', () => {
+    const salue = (salutation) => {
+      render(<SuiviClient suivi={{ ...EXEMPLE, salutation_client: { civilite: null, prenom: null, ...salutation } }} />)
       const t = screen.getByText(/^Bonjour/).textContent
       cleanup()
       return t
     }
-    for (const p of ['Maison', 'Immeuble', 'Dar', 'Hôtel', 'Usine', 'Ferme', 'Coopérative', 'École']) expect(salue(p)).toBe('Bonjour,')
-    expect(salue('Youssef')).toBe('Bonjour Youssef')
-    expect(salue('Salima')).toBe('Bonjour Salima')
-    expect(salue('Ferme', 'M.')).toBe('Bonjour M. Atlas')
+    expect(salue({ prenom: 'Riad', nom: 'Fassi', appel: 'Riad' })).toBe('Bonjour Riad')
+    expect(salue({ nom: 'Atlas SARL', appel: 'Nadia El Fassi' })).toBe('Bonjour Nadia El Fassi')
+    expect(salue({ nom: 'Atlas SARL', appel: null })).toBe('Bonjour')
   })
 
   it('PC3-09 — une photo ou une étape faite ne porte jamais un jour futur', () => a(9, 0, () => {
@@ -472,8 +547,8 @@ describe('SuiviClient — relecture 3', () => {
     expect(rendu(13, 0)).toContain("est attendue aujourd'hui.")
     expect(rendu(16, 0, { fenetre_debut: '14:00:00', fenetre_fin: '15:00:00' })).toContain('est attendue cet après-midi.')
     a(10, 30, () => {
-      render(<SuiviClient suivi={{ ...EXEMPLE, pose: SANS_DATE }}
-        intervention={{ date_prevue: '2026-12-23', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00' }} />)
+      render(<SuiviClient suivi={{ ...EXEMPLE, pose: SANS_DATE,
+        prochain_passage: { date_prevue: '2026-12-23', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00' } }} />)
       expect(carte()).toHaveTextContent("L'équipe est attendue ce matin.")
     })
   })
@@ -656,11 +731,11 @@ describe('SuiviClient — ACHT1406 écart 3, la salutation', () => {
     expect(bonjour({ ...EXEMPLE.salutation_client, civilite: null, appel: 'Youssef' })).toBe('Bonjour Youssef')
   })
 
-  it('clé absente ou nulle, ou nom de famille seul → « Bonjour, » seul', () => {
-    expect(bonjour(undefined)).toBe('Bonjour,')
-    expect(bonjour(null)).toBe('Bonjour,')
-    expect(bonjour({ civilite: null, prenom: null, nom: null, appel: null })).toBe('Bonjour,')
-    expect(bonjour({ civilite: null, prenom: null, nom: 'Tazi', appel: 'Tazi' })).toBe('Bonjour,')
+  it('clé absente ou nulle, ou nom de famille seul → « Bonjour » seul, sans virgule', () => {
+    expect(bonjour(undefined)).toBe('Bonjour')
+    expect(bonjour(null)).toBe('Bonjour')
+    expect(bonjour({ civilite: null, prenom: null, nom: null, appel: null })).toBe('Bonjour')
+    expect(bonjour({ civilite: null, prenom: null, nom: 'Tazi', appel: null })).toBe('Bonjour')
   })
 })
 
@@ -668,7 +743,7 @@ describe('SuiviClient — ACHT1406 écart 4, le pied joint le conseiller', () =>
   it('numéro du conseiller servi : WhatsApp et Appeler vont à lui ; sinon à la société', () => {
     render(<SuiviClient suivi={{ ...SUIVI, conseiller: EXEMPLE.conseiller }} />)
     const pied = screen.getByRole('contentinfo')
-    expect(pied).toHaveTextContent('Salma,')
+    expect(pied).toHaveTextContent('Salma,votre conseillère')
     expect(within(pied).getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/212600000000')
     expect(within(pied).getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212600000000')
     cleanup()
@@ -682,7 +757,7 @@ describe('SuiviClient — ACHT1406 écart 4, le pied joint le conseiller', () =>
     expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')
     cleanup()
     render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Salma' } }} />)
-    expect(screen.getByRole('contentinfo')).toHaveTextContent('Salma,')
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('Salma,votre contact')
     expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')
   })
 
@@ -715,35 +790,51 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     expect(screen.queryByText(/Technicien|Arrivée estimée/)).toBeNull()
   })
 
-  it('fid-tel-2 — la fenêtre servie à la racine est dite quand la pose ne la sert pas', async () => {
-    const suivi = { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null } }
+  it('fid-tel-2 — la fenêtre du prochain passage servi est dite quand la pose ne la sert pas', async () => {
+    const suivi = { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null },
+      prochain_passage: { date_prevue: '2026-12-23', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00' } }
     api.getInterventionPublique.mockResolvedValue({ data: {
-      statut: 'planifiee', technicien_nom: 'Hamza', eta_minutes: null, distance_km: null,
-      date_prevue: '2026-12-23', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00', suivi_client: suivi,
+      statut: 'planifiee', technicien_nom: 'Hamza', eta_minutes: null, distance_km: null, suivi_client: suivi,
     } })
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
-      vi.setSystemTime(new Date(2026, 11, 22, 10, 0))
+      vi.setSystemTime(Date.UTC(2026, 11, 22, 10, 0))
       rendre()
       expect(await screen.findByText('Arrivée prévue mercredi 23 décembre, entre 9 h et 10 h.')).toBeInTheDocument()
     } finally { vi.useRealTimers() }
   })
 
-  it('ACHT1406 écart 5 — une arrivée prévue un jour passé n’est jamais dite ; le jour même, elle l’est', async () => {
-    const suivi = { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null } }
-    const reponse = { data: {
+  it('à 23 h 30 au Maroc, un téléphone réglé ailleurs dit encore la visite du jour', async () => {
+    api.getInterventionPublique.mockResolvedValue({ data: {
       statut: 'planifiee', eta_minutes: null, distance_km: null,
-      date_prevue: '2026-12-21', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00', suivi_client: suivi,
+      suivi_client: { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null },
+        prochain_passage: { date_prevue: '2026-12-21', fenetre_debut: '22:00:00', fenetre_fin: '23:45:00' } },
+    } })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.stubEnv('TZ', 'Etc/GMT-1')
+    try {
+      vi.setSystemTime(Date.UTC(2026, 11, 21, 23, 30))
+      expect(new Date().getDate()).toBe(22) // ce poste se croit demain
+      rendre()
+      expect(await screen.findByText(/Arrivée prévue/)).toBeInTheDocument()
+    } finally { vi.unstubAllEnvs(); vi.useRealTimers() }
+  })
+
+  it('ACHT1406 écart 5 — une arrivée prévue un jour passé n’est jamais dite ; le jour même, elle l’est', async () => {
+    const suivi = { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null },
+      prochain_passage: { date_prevue: '2026-12-21', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00' } }
+    const reponse = { data: {
+      statut: 'planifiee', eta_minutes: null, distance_km: null, suivi_client: suivi,
     } }
     api.getInterventionPublique.mockResolvedValue(reponse)
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
-      vi.setSystemTime(new Date(2026, 11, 22, 10, 0))
+      vi.setSystemTime(Date.UTC(2026, 11, 22, 10, 0))
       rendre()
       await screen.findByRole('heading', { level: 1 })
       expect(screen.queryByText(/Arrivée prévue/)).toBeNull()
       cleanup()
-      vi.setSystemTime(new Date(2026, 11, 21, 7, 0))
+      vi.setSystemTime(Date.UTC(2026, 11, 21, 7, 0))
       rendre()
       expect(await screen.findByText('Arrivée prévue lundi 21 décembre, entre 9 h et 10 h.')).toBeInTheDocument()
     } finally { vi.useRealTimers() }
@@ -796,14 +887,15 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 
-  it('PC4-04 — une visite déjà commencée ou finie n’est plus « prévue »', async () => {
+  it('PC4-04 — le passage dit est celui du chantier, jamais la visite du lien', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
-      vi.setSystemTime(new Date(2026, 11, 23, 10, 0))
+      vi.setSystemTime(Date.UTC(2026, 11, 23, 10, 0))
       const etapes = EXEMPLE.etapes.map((e, i) => ({ ...e, etat: i < 4 ? 'fait' : i === 4 ? 'en_cours' : 'a_venir' }))
       const suivi_client = { ...EXEMPLE, etape_courante: 5, etapes, pose: { ...EXEMPLE.pose, date_debut: '2026-12-10', a_venir: false } }
-      for (const [statut, dit] of [['prete', true], ['terminee', false]]) {
-        api.getInterventionPublique.mockResolvedValue({ data: { statut, date_prevue: '2026-12-23', suivi_client } })
+      const passage = { date_prevue: '2026-12-23', fenetre_debut: null, fenetre_fin: null, en_route: false }
+      for (const [prochain_passage, dit] of [[passage, true], [null, false]]) {
+        api.getInterventionPublique.mockResolvedValue({ data: { statut: 'prete', date_prevue: '2026-12-23', suivi_client: { ...suivi_client, prochain_passage } } })
         rendre()
         const carte = await screen.findByRole('region', { name: 'Votre prochaine étape' })
         expect(carte.textContent.includes("Passage prévu aujourd'hui.")).toBe(dit)
@@ -837,7 +929,8 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
       api.getInterventionPublique.mockResolvedValue({ data: { statut: 'planifiee', suivi_client: SUIVI } })
       rendre()
       await screen.findByRole('heading', { level: 1 })
-      expect(document.title).toBe(`Suivi de votre installation · ${SUIVI.societe.nom}`)
+      // Le titre se pose dans un effet, juste après l'affichage du suivi.
+      await waitFor(() => expect(document.title).toBe(`Suivi de votre installation · ${SUIVI.societe.nom}`))
     } finally { cleanup(); document.title = avant }
   })
 

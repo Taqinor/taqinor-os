@@ -79,4 +79,7 @@ class VarianteConfigJournalTests(TestCase):
         resp = api.put(URL, {'variante_pct': '15'}, format='json')
         self.assertEqual(resp.status_code, 200, resp.content)
         # CLAUSE PERSISTANCE — relu par GET : seule la valeur autorisée.
+        # D-CHL5-69 : ce rôle ne voit pas les montants, la clé lui est absente.
+        self.assertNotIn('variante_pct', api.get(URL).data)
+        api.force_authenticate(commercial_resp)
         self.assertEqual(Decimal(api.get(URL).data['variante_pct']), Decimal('15'))

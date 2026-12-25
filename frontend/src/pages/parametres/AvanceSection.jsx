@@ -13,9 +13,10 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   CarteContenu,
 } from '../../ui'
+import useAccesMontant from '../../features/parametres/useAccesMontant'
 import reportingApi from '../../api/reportingApi'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
-import { SectionTitle, Field, CarteSection, SelectTypeChamp } from './peComponents'
+import { SectionTitle, Field, ChampMontant, CarteSection, SelectTypeChamp } from './peComponents'
 import { BoutonActifInactif, BoutonSupprimerLigne } from './EtatsSection'
 import { CHAMP_ECART_RECETTE, erreurDuChamp } from './peConstants'
 import {
@@ -180,6 +181,7 @@ export default function AvanceSection({
 }) {
   // ALEC28 (D-ALEC-3) — le journal des réglages exige `journal_activite_voir`.
   const voitJournal = useHasPermission('journal_activite_voir')
+  const accesMontant = useAccesMontant()
   const lireChantiers = useCanLireInterventions()
   // L787 — impact inline de l'économie : production annuelle d'1 kWc valorisée
   // au tarif ONEE, recalculée en direct à l'édition (repère pédagogique ;
@@ -259,11 +261,11 @@ export default function AvanceSection({
             Le tarif ONEE ne sert que de repli quand le client n'a pas de
             distributeur connu (sinon la grille du distributeur s'applique).
           </p>
-          <Field label="Seuil d'approbation de remise (%)" htmlFor="pe-discount-thr">
+          <ChampMontant label="Seuil d'approbation de remise (%)" htmlFor="pe-discount-thr">
             <Input id="pe-discount-thr" type="number" step="any"
                    name="discount_approval_threshold" placeholder="vide = désactivé"
                    value={form.discount_approval_threshold} onChange={set} />
-          </Field>
+          </ChampMontant>
           <SeuilsEtReglagesCiFields form={form} set={set} erreur={profileError}
                                     seuilsSources={profile?.seuils_sources} />
           <EcartRecettePompageField form={form} set={set} erreur={profileError} />
@@ -275,10 +277,12 @@ export default function AvanceSection({
           Ils viennent des textes ; une surcharge ne se saisit que par choix
           délibéré de la société.
         </p>
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          Au-delà de ce seuil de remise, un devis exige l'approbation d'un
-          administrateur avant l'envoi. Vide = désactivé (défaut).
-        </p>
+        {accesMontant === 'visible' && (
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            Au-delà de ce seuil de remise, un devis exige l'approbation d'un
+            administrateur avant l'envoi. Vide = désactivé (défaut).
+          </p>
+        )}
       </CarteContenu>
 
       {/* FG22 — Politique de sécurité (mot de passe & verrouillage), par
@@ -337,16 +341,16 @@ export default function AvanceSection({
             modifiez pas. Chaque changement est tracé (journal d'audit).
           </p>
           <div className="pe-grid-2">
-            <Field label="Prix cible /kWc par défaut (MAD)" htmlFor="pe-prix-cible">
+            <ChampMontant administrateur label="Prix cible /kWc par défaut (MAD)" htmlFor="pe-prix-cible">
               <Input id="pe-prix-cible" type="number" step="any"
                      name="prix_cible_kwc_defaut" placeholder="vide = aucun"
                      value={form.prix_cible_kwc_defaut} onChange={set} />
-            </Field>
-            <Field label="Limite de remise conseillée (%)" htmlFor="pe-remise-max">
+            </ChampMontant>
+            <ChampMontant label="Limite de remise conseillée (%)" htmlFor="pe-remise-max">
               <Input id="pe-remise-max" type="number" step="any"
                      name="remise_max_pct" placeholder="vide = aucune"
                      value={form.remise_max_pct} onChange={set} />
-            </Field>
+            </ChampMontant>
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">
             Le productible et le tarif ONEE (ci-dessus) pilotent les économies

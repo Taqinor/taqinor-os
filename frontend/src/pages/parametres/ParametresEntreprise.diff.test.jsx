@@ -165,3 +165,53 @@ describe('APAR16 — 409 : Recharger garde la saisie de A', () => {
     expect(screen.queryByRole('button', { name: 'Recharger les valeurs du serveur' })).toBeNull()
   })
 })
+
+describe('Réglages d’argent selon le profil (D-CHL5-67, D-CHL5-69)', () => {
+  const COMMERCIAL = ['ventes_voir', 'prix_vente_voir', 'parametres_voir', 'parametres_modifier']
+  const ouvrir = async (auth, onglet, profil = {}) => {
+    definirProfil({ ...PROFIL, ...profil })
+    rendreParametresEntreprise({ role: 'responsable', ...auth })
+    fireEvent.click((await screen.findAllByRole('button', { name: onglet }))[0])
+  }
+  // Le bloc d'un réglage : son libellé et ce qui est écrit dessous.
+  const bloc = (libelle) => screen.getByText(libelle).parentElement.textContent
+  const AVANCE = ["Seuil d'approbation de remise (%)", 'Prix cible /kWc par défaut (MAD)', 'Limite de remise conseillée (%)']
+  afterEach(() => { cleanup(); updateProfile.mockReset() })
+
+  it('Commercial responsable : remise et seuil lisibles, prix cible « réservé » et jamais renvoyé', async () => {
+    updateProfile.mockResolvedValue({ data: PROFIL })
+    await ouvrir({ role_nom: 'Commercial responsable', permissions: COMMERCIAL }, 'Avancé',
+      { remise_max_pct: '12', discount_approval_threshold: '8' })
+    expect(await screen.findByLabelText(AVANCE[2])).toHaveValue(12)
+    expect(screen.getByLabelText(AVANCE[0])).toHaveValue(8)
+    expect(bloc(AVANCE[1])).toBe(`${AVANCE[1]}réservé`)
+    fireEvent.change(screen.getByLabelText(AVANCE[2]), { target: { name: 'remise_max_pct', value: '10' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Enregistrer/ }))
+    await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1))
+    expect(updateProfile.mock.calls[0][0]).toEqual({ remise_max_pct: 10, updated_at: PROFIL.updated_at })
+  })
+  it('Technicien responsable : « réservé » partout, variantes et prestations comprises', async () => {
+    const auth = { role_nom: 'Technicien responsable', permissions: ['parametres_voir', 'installation_gerer'] }
+    await ouvrir(auth, 'Avancé')
+    await screen.findByText(AVANCE[0])
+    for (const l of AVANCE) expect(bloc(l)).toBe(`${l}réservé`)
+    cleanup()
+    await ouvrir(auth, /^Devis/)
+    for (const l of ['% de variation par défaut des variantes', 'Prestations commerce et industrie',
+      'Contrôle interne du prix au kWc (commerce et industrie)']) {
+      expect(bloc(l)).toBe(`${l}réservé`)
+    }
+  })
+  it('Technicien : les lignes n’existent pas', async () => {
+    const auth = { role_nom: 'Technicien', permissions: ['parametres_voir', 'installation_gerer'] }
+    await ouvrir(auth, 'Avancé')
+    await screen.findByText('Logique de devis (avancé)')
+    for (const l of AVANCE) expect(screen.queryByText(l)).toBeNull()
+    expect(screen.queryByText(/exige l'approbation/)).toBeNull()
+    cleanup()
+    await ouvrir(auth, /^Devis/)
+    await screen.findByLabelText('Validité du devis (jours)')
+    expect(screen.queryByText(/variation par défaut/)).toBeNull()
+    expect(screen.queryByText(/^\s*(Prestations commerce|Contrôle interne du prix)/)).toBeNull()
+  })
+})

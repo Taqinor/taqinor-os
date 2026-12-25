@@ -1,0 +1,36 @@
+{
+ "etape": "c12b",
+ "taches": [
+  "ACHT1956"
+ ],
+ "sha_servi": "6e13a39126",
+ "date": "2026-12-25T13:29:38.362Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_technicien",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "réponse du serveur",
+   "attendu": "lue",
+   "lu": "{\"http\":200,\"retour_terrain\":\"budget [montant réservé au bureau], prévoir 12 panneaux le 30/12/2026\",\"champs_ignores\":[{\"champ\":\"retour_terrain\",\"motif\":\"montant_reserve_au_bureau\"}]}",
+   "ok": true
+  },
+  {
+   "quoi": "l’écran dit que le texte n’a pas été modifié, jamais « Envoyé »",
+   "attendu": "« Ce texte contient un montant réservé au bureau : il n’a pas été modifié. » et le texte servi",
+   "lu": "{\"champ\":\"Portail bloqué, passer par la cour.\",\"etat\":[\"Retour terrain : Envoyé \"]}",
+   "ok": false
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c12b….png",
+  "c12b….png",
+  "c12b….png"
+ ],
+ "notes": [
+  "après rechargement, le champ porte : budget [montant réservé au bureau], prévoir 12 panneaux le 30/12/2026"
+ ],
+ "verdict": "FAIL"
+}

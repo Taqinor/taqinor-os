@@ -171,6 +171,30 @@ class ConfigPackageTests(TestCase):
         self.assertEqual(len(diff2['roles_custom']['ajouts']), 0)
         self.assertEqual(len(diff2['roles_custom']['modifications']), 0)
 
+    def test_import_passe_outre_reserve_au_directeur(self):
+        """APOD1 — un package n'octroie (ni ne retire) le passe-outre que
+        dans les mains d'un Directeur ; refus nommé, aucun rôle écrit."""
+        from django.core.management import call_command
+        from apps.roles.models import Role
+        call_command('init_roles', verbosity=0)
+        contenu = {'roles_custom': [
+            {'nom': 'A', 'permissions': ['crm_voir']},
+            {'nom': 'X', 'permissions': ['crm_voir', 'passe_outre_directeur']}]}
+        roles = Role.objects.filter(company=self.company, nom__in=['A', 'X'])
+        for nom, statut in (('Administrateur', 400), ('Directeur', 200)):
+            with self.subTest(profil=nom):
+                api = APIClient()
+                api.force_authenticate(User.objects.create_user(
+                    username=f'apod1-{nom}', password='pw', company=self.company,
+                    role=Role.objects.get(company=self.company, nom=nom)))
+                r = api.post('/api/django/adminops/config-packages/appliquer/',
+                             {'contenu': contenu}, format='json')
+                self.assertEqual(r.status_code, statut, r.content)
+                if statut == 400:
+                    self.assertEqual(r.json()['roles_custom'], [
+                        'Seul le Directeur octroie le passe-outre.'])
+                self.assertEqual(roles.count(), 0 if statut == 400 else 2)
+
     def test_permission_hors_catalogue_refusee(self):
         """APUB53 — un rôle importé ne porte que des codes au motif du rôle
         (``RoleSerializer``) : ``code_inexistant`` → 400 nommé, en

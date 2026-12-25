@@ -7,6 +7,7 @@ from core.champs_stricts import (
 )
 from rest_framework import serializers
 
+from apps.parametres.montants_reglages import CLES_ARGENT_REGLE, SansClesArgentMixin
 from core.conflit_etat import ConflitEtat
 from core.mixins import SameCompanyFKSerializerMixin
 from core.parseurs import ObjetJSON
@@ -68,8 +69,10 @@ class SeuilDecimal(DecimalSouple):
     ``null`` en silence) ; ``null`` reste le « non renseigné » publié."""
 
 
-class AutomationRuleSerializer(ChampsStrictsSansDecimalMixin,
+class AutomationRuleSerializer(SansClesArgentMixin, ChampsStrictsSansDecimalMixin,
                                serializers.ModelSerializer):
+    cles_argent = CLES_ARGENT_REGLE  # D-CHL5-69
+
     def _valider_corps_email(self, attrs):
         """AMSG68 — une action ``send_email`` porte son texte (``body``,
         ``message`` ou ``template``) : sans corps, l'e-mail partirait vide. Publié

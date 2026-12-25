@@ -15,6 +15,7 @@ import { formatDate } from '../../lib/format'
 import { compressPhotoForUpload } from '../preferences/prefs'
 import DataSaverThumb from '../../features/pwa/DataSaverThumb'
 import { apparierAvantApres } from './apparierPhotos'
+import { ecritureOuverte } from '../../features/installations/ecritures'
 import {
   Button,
   IconButton,
@@ -44,6 +45,9 @@ const PHASES = [
   { key: 'pendant', label: 'Pendant' },
   { key: 'apres', label: 'Après' },
 ]
+
+// Photos d'intervention sans phase (hors shot list, ou créneau retiré) : la pastille « Photos » les compte.
+const SANS_PHASE = { key: '', label: 'Autres photos des interventions', lecture: true }
 
 const isImage = (a) => (a.mime ?? '').startsWith('image/')
 
@@ -99,8 +103,10 @@ function BeforeAfterCompare({ before, after, index, label }) {
   )
 }
 
-export default function ChantierPhotos({ installationId }) {
+export default function ChantierPhotos({ installationId, installation }) {
   const isAdmin = useIsAdmin()
+  // Droit servi par le serveur : sans lui, ni dépôt ni changement de phase ; les photos restent lisibles.
+  const peutJoindre = ecritureOuverte(installation, 'joindre')
   const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [busyPhase, setBusyPhase] = useState(null)
@@ -153,12 +159,16 @@ export default function ChantierPhotos({ installationId }) {
       .then((rows) => {
         const list = Array.isArray(rows) ? rows : (rows?.results ?? [])
         return Promise.all(list.map((interv) => installationsApi.getPhotos(interv.id)
-          .then((pr) => ({ interv, groupes: pr.data?.groupes ?? {} }))
-          .catch(() => ({ interv, groupes: {} }))))
+          .then((pr) => ({
+            interv,
+            groupes: pr.data?.groupes ?? {},
+            sansPhase: [...(pr.data?.autres ?? []).flatMap((c) => c.photos ?? []), ...(pr.data?.sans_creneau ?? [])],
+          }))
+          .catch(() => ({ interv, groupes: {}, sansPhase: [] }))))
       })
       .then((entries) => {
         const flat = []
-        entries.forEach(({ interv, groupes }) => {
+        entries.forEach(({ interv, groupes, sansPhase }) => {
           const when = interv.date_realisee || interv.date_prevue
           const originLabel = [interv.type_intervention_display, when ? formatDate(when) : null]
             .filter(Boolean).join(' — ') || 'Intervention'
@@ -179,6 +189,9 @@ export default function ChantierPhotos({ installationId }) {
               })
             })
           })
+          sansPhase.filter(isImage).forEach((photo) => flat.push({
+            ...photo, phase: SANS_PHASE.key, origin: 'intervention', interventionId: interv.id, originLabel,
+          }))
         })
         setInterventionPhotos(flat)
       })
@@ -245,12 +258,14 @@ export default function ChantierPhotos({ installationId }) {
     ...interventionPhotos.filter((p) => p.phase === key),
   ]
 
-  // VX44 — compteur de complétion : total de fichiers + nombre de phases
+  // VX44 — compteur de complétion : total de photos (images seulement, un PDF n'en est pas une) + nombre de phases
   // couvertes (avant/pendant/après), pour voir d'un coup d'œil ce qu'il reste
   // à documenter sans quitter l'écran. Reste volontairement scopé au chantier
   // (sa propre obligation documentaire) — les photos d'intervention ne sont
   // pas SA documentation, seulement visibles en galerie unifiée à côté.
-  const totalFiles = items.length
+  const totalPhotos = items.filter(isImage).length
+  const photosInterventions = interventionPhotos.filter(isImage).length
+  const groupes = interventionPhotos.some((p) => p.phase === SANS_PHASE.key) ? [...PHASES, SANS_PHASE] : PHASES
   const phasesCouvertes = PHASES.filter((p) => byPhase(p.key).length > 0).length
 
   // N4/APX27 — visionneuse : images de la phase, chantier + interventions
@@ -310,7 +325,9 @@ export default function ChantierPhotos({ installationId }) {
       <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
         <Images className="size-3.5" aria-hidden="true" />
         <span>
-          {totalFiles} photo{totalFiles > 1 ? 's' : ''} · {phasesCouvertes}/{PHASES.length} phase
+          {totalPhotos} photo{totalPhotos > 1 ? 's' : ''}
+          {photosInterventions > 0 && ` du chantier · ${photosInterventions} photo${photosInterventions > 1 ? 's' : ''} des interventions`}
+          {' · '}{phasesCouvertes}/{PHASES.length} phase
           {phasesCouvertes > 1 ? 's' : ''} couverte{phasesCouvertes > 1 ? 's' : ''}
         </span>
       </div>
@@ -344,13 +361,13 @@ export default function ChantierPhotos({ installationId }) {
 
       {view === 'galerie' && (
         <div className="flex flex-wrap gap-4">
-          {PHASES.map((p) => {
+          {groupes.map((p) => {
             const atts = byPhaseAll(p.key)
             // VX44 — le nudge « À compléter » reste l'obligation PROPRE du
             // chantier (comme le compteur d'en-tête ci-dessus) : une phase
             // documentée uniquement par une intervention liée n'éteint pas
             // l'incitation, sinon la galerie unifiée masquerait un vrai trou.
-            const chantierManquant = byPhase(p.key).length === 0
+            const chantierManquant = !p.lecture && byPhase(p.key).length === 0
             return (
               <div key={p.key} className="min-w-[220px] flex-1">
                 <div className="mb-1.5 flex items-center justify-between">
@@ -364,16 +381,20 @@ export default function ChantierPhotos({ installationId }) {
                       </span>
                     )}
                   </strong>
-                  <input ref={fileRefs[p.key]} type="file" className="sr-only"
-                         accept="application/pdf,image/png,image/jpeg,image/webp"
-                         capture="environment"
-                         onChange={(e) => { upload(p.key, e.target.files?.[0]); e.target.value = '' }} />
-                  <Button type="button" size="sm" variant="outline"
-                          loading={busyPhase === p.key}
-                          onClick={() => fileRefs[p.key].current?.click()}>
-                    {busyPhase === p.key ? null : <Plus />}
-                    {busyPhase === p.key ? 'Envoi…' : 'Ajouter'}
-                  </Button>
+                  {peutJoindre && !p.lecture && (
+                    <>
+                      <input ref={fileRefs[p.key]} type="file" className="sr-only"
+                             accept="application/pdf,image/png,image/jpeg,image/webp"
+                             capture="environment"
+                             onChange={(e) => { upload(p.key, e.target.files?.[0]); e.target.value = '' }} />
+                      <Button type="button" size="sm" variant="outline"
+                              loading={busyPhase === p.key}
+                              onClick={() => fileRefs[p.key].current?.click()}>
+                        {busyPhase === p.key ? null : <Plus />}
+                        {busyPhase === p.key ? 'Envoi…' : 'Ajouter'}
+                      </Button>
+                    </>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {atts.length === 0 && (
@@ -417,7 +438,7 @@ export default function ChantierPhotos({ installationId }) {
                         <Badge tone="info" className="max-w-16 truncate text-[10px]" title={a.originLabel}>
                           {a.originLabel}
                         </Badge>
-                      ) : (
+                      ) : peutJoindre && (
                         /* L5 — sélecteur de phase : re-tague la pièce sans ré-upload. */
                         <Select value={a.phase || 'avant'}
                                 onValueChange={(v) => movePhase(a, v)}>

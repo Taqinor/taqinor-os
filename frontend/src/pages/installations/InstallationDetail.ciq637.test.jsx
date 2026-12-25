@@ -209,6 +209,24 @@ describe('InstallationDetail — CIQ637 dérogation et réception définitive', 
     expect(mocks.updateInstallation.mock.calls[0][1]).not.toHaveProperty('motif_derogation_8221')
   })
 
+  it('Responsable : le refus se lit, sans le champ réservé au Directeur (étape et réception définitive)', async () => {
+    mocks.updateInstallation.mockRejectedValueOnce({
+      response: { data: { statut: ['Aucune convention de raccordement signée.'] } },
+    })
+    mocks.prononcerReceptionDefinitive.mockRejectedValueOnce({ response: { data: { detail: 'Réserve non levée.' } } })
+    const user = userEvent.setup()
+    renderDetail(CHANTIER, { role: 'responsable', role_nom: 'Technicien responsable',
+      permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer', 'users_voir'], user: { portee: 'interne' } })
+    await user.selectOptions(await screen.findByLabelText('Statut'), 'materiel_commande')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    expect(await screen.findByTestId('ch6-blocked-reasons')).toHaveTextContent('Aucune convention de raccordement signée.')
+    expect(screen.queryByLabelText('Motif de dérogation (Directeur)')).toBeNull()
+    await user.click(screen.getByRole('tab', { name: /Jalons/ }))
+    await user.click(await screen.findByRole('button', { name: 'Prononcer la réception définitive' }))
+    expect(await screen.findByTestId('reception-refus')).toHaveTextContent('Réserve non levée.')
+    expect(screen.queryByLabelText('Motif de dérogation (Directeur)')).toBeNull()
+  })
+
   it('le refus de la réception définitive affiche les réserves ouvertes', async () => {
     const detail = 'Réception définitive impossible : réserve(s) non levée(s) : '
       + 'Étiquette manquante ; Peinture à reprendre.'

@@ -25,6 +25,7 @@ from django.template.loader import get_template
 from django.utils import timezone
 from django.utils.html import escape
 
+from apps.installations.nom_client import nom_affiche_client
 from apps.ventes.utils.pdf import _company_context
 # XSTK18 — réutilise (lecture seule, aucune écriture) les utilitaires AR déjà
 # vendored pour la facture legacy (XSAL13, `apps/ventes/utils/libelles_ar.py`) :
@@ -34,6 +35,7 @@ from apps.ventes.utils.pdf import _company_context
 # `_company_context` ci-dessus (déjà cross-app) — jamais un import de
 # `apps.ventes.models`/`views`.
 from apps.ventes.utils.libelles_ar import document_langue
+from core.affichage_chantier import adresse_et_ville, nombre_compact
 from core.pdf import render_pdf
 
 logger = logging.getLogger(__name__)
@@ -53,6 +55,7 @@ _BON_LIVRAISON_LIBELLES = {
         'livre_a': 'Livré à',
         'date_livraison': 'Date de livraison',
         'puissance': 'Puissance',
+        'a_renseigner': 'à renseigner',
         'designation': 'Désignation',
         'quantite': 'Quantité',
         'aucun_article': 'Aucun article rattaché à ce chantier.',
@@ -67,6 +70,7 @@ _BON_LIVRAISON_LIBELLES = {
         'livre_a': 'التسليم إلى',
         'date_livraison': 'تاريخ التسليم',
         'puissance': 'القدرة',
+        'a_renseigner': 'تُحدَّد لاحقًا',
         'designation': 'البيان',
         'quantite': 'الكمية',
         'aucun_article': 'لا يوجد أي عنصر مرتبط بهذا الورش.',
@@ -91,6 +95,7 @@ _PV_RECEPTION_LIBELLES = {
                   "d'installation du système photovoltaïque réalisé par"),
         'intro_fin': 'pour le client ci-dessus.',
         'puissance': 'Puissance',
+        'a_renseigner': 'à renseigner',
         'type': 'Type',
         'raccordement': 'Raccordement',
         'mise_en_service': 'Mise en service',
@@ -98,6 +103,7 @@ _PV_RECEPTION_LIBELLES = {
         'designation': 'Désignation',
         'quantite': 'Qté',
         'verifications': 'Réception — vérifications',
+        'reserves_ouvertes': 'Réserves ouvertes',
         'le_client': 'Le client',
         'l_installateur': "L'installateur",
         'mention': 'Mention manuscrite « Bon pour accord »',
@@ -117,6 +123,7 @@ _PV_RECEPTION_LIBELLES = {
         'intro': 'يثبت هذا المحضر استلام أشغال تركيب النظام الكهروضوئي المنجز من طرف',
         'intro_fin': 'لفائدة الزبون المذكور أعلاه.',
         'puissance': 'القدرة',
+        'a_renseigner': 'تُحدَّد لاحقًا',
         'type': 'النوع',
         'raccordement': 'الربط',
         'mise_en_service': 'التشغيل',
@@ -124,6 +131,7 @@ _PV_RECEPTION_LIBELLES = {
         'designation': 'البيان',
         'quantite': 'الكمية',
         'verifications': 'الاستلام — عمليات التحقق',
+        'reserves_ouvertes': 'التحفظات غير المرفوعة',
         'le_client': 'الزبون',
         'l_installateur': 'المركّب',
         'mention': 'عبارة بخط اليد « موافق »',
@@ -197,8 +205,11 @@ def _systeme_summary(chantier):
         chantier.get_type_installation_display()
         if chantier.type_installation else None
     )
+    from .puissance_acte import puissance_de_l_acte
+    kwc, a_renseigner = puissance_de_l_acte(chantier)
     return {
-        'puissance_kwc': chantier.puissance_installee_kwc,
+        'puissance_kwc': kwc,
+        'puissance_a_renseigner': a_renseigner,
         'type_installation': type_label,
         'raccordement': (
             chantier.get_raccordement_display()
@@ -218,6 +229,9 @@ def _client_block(client):
     return {
         'nom': client.nom,
         'prenom': getattr(client, 'prenom', '') or '',
+        # Le même ordre que les écrans : prénom puis nom.
+        'nom_complet': nom_affiche_client(
+            getattr(client, 'prenom', ''), client.nom),
         'email': getattr(client, 'email', '') or '',
         'telephone': getattr(client, 'telephone', '') or '',
         'adresse': getattr(client, 'adresse', '') or '',
@@ -249,12 +263,16 @@ def _ligne_composant(designation, quantite, produit, marque='', devis=None):
     D-ACAL-356 — la garantie est celle que ``devis`` imprime, comme sur la fiche
     de remise (``ventes.selectors_sorties_vente.garantie_vendue_du_devis``)."""
     from apps.ventes.selectors_sorties_vente import garantie_vendue_du_devis
+    from core.texte_libre import designation_pour_document
     garantie = garantie_vendue_du_devis(devis, produit)
     marque = (marque or '').strip() or (
         (getattr(produit, 'marque', None) or '').strip() if produit else '')
     return {
-        'designation': designation or (
-            getattr(produit, 'nom', '') if produit else ''),
+        # Une ligne libre tapée avec son prix s'imprime sans le montant ; celle
+        # d'un produit du catalogue, mot pour mot.
+        'designation': designation_pour_document(
+            designation, getattr(produit, 'nom', '') if produit else '', du_devis=True)
+        or ('—' if designation else ''),
         'quantite': quantite,
         'marque': marque,
         'garantie': garantie or DEFAULT_GARANTIE,
@@ -303,7 +321,12 @@ def _est_service(produit, nature=None, designation=''):
         return True
     if nature == 'service':
         return True
-    return _role_de_ligne(produit, designation) in ROLES_PRESTATION
+    if _role_de_ligne(produit, designation) in ROLES_PRESTATION:
+        return True
+    # La règle commune du besoin : une catégorie fourre-tout (« accessoire »,
+    # « protection ») ne dit pas ce qu'est l'article, son nom le dit.
+    from apps.stock.selectors_prestation import est_prestation
+    return est_prestation(produit, nature, designation)
 
 
 def _composants(chantier, services=False):
@@ -725,6 +748,36 @@ def _pv_ci_fragment(chantier):
     return html
 
 
+def _reserves_ouvertes_pv(chantier, langue='fr'):
+    """Les réserves OUVERTES imprimées par le PV d'un chantier NON industriel
+    (l'industriel a son tableau, ``_pv_ci_fragment``) : les lignes mêmes du PV
+    de réception du dossier contractuel, sans leur montant."""
+    if _pv_ci(chantier) is not None:
+        return []
+    figees = getattr(chantier, '_reserves_pv_signees', None)
+    if figees is not None:  # re-rendu de secours : l'état signé, pas le vivant
+        return figees
+    from apps.installations.selectors_recette import reserves_pour_acte
+
+    from .contrats.faits_chantier import reserves_imprimees
+    try:
+        return reserves_imprimees(reserves_pour_acte(chantier)[0], langue)
+    except Exception:  # pragma: no cover - défensif (PV jamais bloqué)
+        logger.exception('Réserves ouvertes du PV indisponibles (chantier %s)', chantier.pk)
+        return []
+
+
+def _reserves_ouvertes_fragment(chantier, langue='fr'):
+    """La liste des réserves ouvertes du PV ; '' sans réserve ouverte (le PV
+    est alors strictement inchangé)."""
+    lignes = _reserves_ouvertes_pv(chantier, langue)
+    if not lignes:
+        return ''
+    return '<div class="section-title">{}</div><ul class="reserves">{}</ul>'.format(
+        escape(_libelle_traduit(_PV_RECEPTION_LIBELLES, 'reserves_ouvertes', langue)),
+        ''.join('<li dir="auto">{}</li>'.format(escape(ligne)) for ligne in lignes))
+
+
 def generate_pv_reception(chantier, fige_le=None, definitive=False):
     """N21 — Procès-verbal de réception des travaux.
 
@@ -747,17 +800,18 @@ def generate_pv_reception(chantier, fige_le=None, definitive=False):
     if chantier.signature_client and not definitive:  # ACSV32 : la définitive n'a pas le trait de la provisoire
         ctx['signature_client'] = chantier.signature_client
         ctx['signataire_nom'] = chantier.signataire_nom or None
-        ctx['signe_le'] = chantier.signe_le
+        ctx['signe_le'] = chantier.signe_le and timezone.localtime(chantier.signe_le)
         ctx['empreinte_signature'] = empreinte_signature(chantier)
         # ADOC70 — gel tardif (chantier signé avant le gel en GED) : la mention
         # « figé le …, après la signature du … » remplace l'empreinte.
         if fige_le is not None:
-            ctx['fige_le'] = fige_le
+            ctx['fige_le'] = timezone.localtime(fige_le)
     # NTI18N30 — client `langue_document='ar'` (NTI18N4, repli société) : PV
     # RTL par le gabarit dédié (patron XSTK18) ; le FR garde son gabarit et
     # son contexte inchangés (byte-identique).
     template_name = 'document_pv_reception.html'
-    if document_langue(chantier.client, company=chantier.company) == 'ar':
+    langue = document_langue(chantier.client, company=chantier.company)
+    if langue == 'ar':
         ctx['L'] = lambda cle: _libelle_traduit(_PV_RECEPTION_LIBELLES, cle, 'ar')
         ctx['doc_titre'] = ctx['L']('titre_definitive' if definitive else 'titre')
         template_name = 'document_pv_reception_ar.html'
@@ -768,7 +822,8 @@ def generate_pv_reception(chantier, fige_le=None, definitive=False):
                           _recette_pompage_fragment(chantier))
     # CIQ631 — chantier industriel : recette + réserves ouvertes ; signataire
     # nommé et co-signataire (fragments vides ailleurs : PV identique).
-    fragment = _pv_ci_fragment(chantier) + _signataire_ci_fragment(chantier)
+    fragment = (_pv_ci_fragment(chantier) + _reserves_ouvertes_fragment(chantier, langue)
+                + _signataire_ci_fragment(chantier))
     if definitive:
         date_def = getattr(chantier, 'date_reception_definitive', None)
         fragment = '<p>Réception définitive prononcée le {}.</p>'.format(
@@ -1146,18 +1201,16 @@ def generate_attestation(chantier, attestation_type, date_emission=None):
         raise ValueError(f"Type d'attestation inconnu : {attestation_type}")
     ctx = _base_context(chantier)
 
-    puissance = (
-        f"de {chantier.puissance_installee_kwc} kWc"
-        if chantier.puissance_installee_kwc is not None else ""
-    )
+    systeme = ctx['systeme']
+    puissance = ''
+    if systeme['puissance_kwc'] is not None:
+        puissance = f"de {nombre_compact(systeme['puissance_kwc'])} kWc"
+    elif systeme['puissance_a_renseigner']:
+        puissance = "(puissance à renseigner)"
     client = chantier.client
-    client_nom = (
-        f"{client.nom} {getattr(client, 'prenom', '') or ''}".strip()
-        if client else ""
-    )
-    site = ", ".join(
-        p for p in (chantier.site_adresse, chantier.site_ville) if p
-    ) or (getattr(client, 'adresse', '') or "")
+    client_nom = ctx['client'].get('nom_complet', '')
+    site = (adresse_et_ville(chantier.site_adresse, chantier.site_ville)
+            or getattr(client, 'adresse', '') or "")
 
     corps = cfg['corps'].format(
         entreprise_nom=ctx['entreprise_nom'],
@@ -1196,6 +1249,8 @@ GEL_TARDIF_SEUIL = timedelta(hours=1)
 EMPREINTE_KEY = 'empreinte_signature'
 EMPREINTE_GEL_KEY = 'empreinte_gel'  # ACSV30
 PV_CI_SIGNE_KEY = 'pv_ci_signe'  # ACSV30
+CLIENT_DU_GEL_KEY = 'client_id'  # la fiche client au nom de qui le document est figé
+RESERVES_SIGNEES_KEY = 'reserves_signees'  # réserves ouvertes imprimées par le PV signé
 
 
 def _aujourdhui():
@@ -1214,13 +1269,12 @@ def _source_attestation(attestation_type):
 
 def _document_ged(chantier, source_type):
     """Document GED déjà déposé pour ce document de chantier, hors corbeille
-    (un document en corbeille n'est jamais servi), ou None."""
-    from apps.ged import services as ged_services
-    document = ged_services.find_document_by_source(
+    (un document en corbeille n'est jamais servi et n'en cache pas un vivant,
+    redéposé depuis), ou None."""
+    from apps.ged.selectors import documents_par_source
+    documents = documents_par_source(
         chantier.company, source_type=source_type, source_id=chantier.pk)
-    if document is None or getattr(document, 'supprime_le', None):
-        return None
-    return document
+    return documents[0] if documents else None
 
 
 def _octets_en_vigueur(document):
@@ -1280,17 +1334,23 @@ def _servir_signe(chantier, *, source_type, nom, render, maintenant=None):
             # Octets illisibles : re-rendu de secours sous l'état C&I SIGNÉ.
             pv_ci_signe = meta_gelee.get(PV_CI_SIGNE_KEY)
             chantier._pv_ci_signe = pv_ci_signe
+            # Gelé avant que le PV ne liste ses réserves : il n'en listait pas.
+            if source_type == SOURCE_PV_RECEPTION:
+                chantier._reserves_pv_signees = meta_gelee.get(RESERVES_SIGNEES_KEY) or []
     maintenant = maintenant or timezone.now()
     signe_le = getattr(chantier, 'signe_le', None)
     tardif = bool(signe_le and maintenant - signe_le > GEL_TARDIF_SEUIL)
     pdf = render(chantier, maintenant if tardif else None)
     if pv_ci_signe is None:  # 1re gel : état C&I signé, relu en cas de secours
         pv_ci_signe = _pv_ci_en_json(_pv_ci(chantier))
-    _deposer_fige(
-        chantier, source_type=source_type, nom=nom, pdf=pdf,
-        meta={EMPREINTE_KEY: empreinte, EMPREINTE_GEL_KEY: gel,
-              PV_CI_SIGNE_KEY: pv_ci_signe,
-              'fige_le': maintenant.isoformat(), 'gel_tardif': tardif})
+    meta = {EMPREINTE_KEY: empreinte, EMPREINTE_GEL_KEY: gel,
+            PV_CI_SIGNE_KEY: pv_ci_signe,
+            CLIENT_DU_GEL_KEY: getattr(chantier, 'client_id', None),
+            'fige_le': maintenant.isoformat(), 'gel_tardif': tardif}
+    if source_type == SOURCE_PV_RECEPTION:
+        meta[RESERVES_SIGNEES_KEY] = _reserves_ouvertes_pv(
+            chantier, document_langue(chantier.client, company=chantier.company))
+    _deposer_fige(chantier, source_type=source_type, nom=nom, pdf=pdf, meta=meta)
     _partager_au_client_portail(chantier, source_type)
     return pdf
 
@@ -1307,7 +1367,7 @@ def _partager_au_client_portail(chantier, source_type):
         return None
     try:
         document = _document_ged(chantier, source_type)
-        if document is None:
+        if document is None or _fige_pour_un_autre(document, client_id):
             return None
         from apps.ged import services as ged_services
         return ged_services.partager_document_avec_client_portail(
@@ -1319,21 +1379,74 @@ def _partager_au_client_portail(chantier, source_type):
         return None
 
 
+def _fige_pour_un_autre(document, client_id):
+    """Le PV ou le bon de livraison figé porte le nom d'un AUTRE client : la
+    fiche notée au gel (``CLIENT_DU_GEL_KEY``) n'est pas ``client_id``. Rien de
+    noté (document ancien, jamais partagé à un autre) : faux."""
+    note = (getattr(document, 'custom_data', None) or {}).get(CLIENT_DU_GEL_KEY)
+    return note is not None and note != client_id
+
+
+def _noter_client_du_gel(document):
+    """Un document figé avant que la fiche ne soit notée la reçoit : le seul
+    client qui le lit au portail est celui pour qui il a été figé. Des fiches
+    fusionnées ont déjà déplacé ce partage : la note le suit."""
+    from apps.ged.selectors import clients_du_portail
+    lecteurs = clients_du_portail(document)
+    if len(lecteurs) != 1:
+        return
+    meta = document.custom_data or {}
+    if meta.get(CLIENT_DU_GEL_KEY) not in lecteurs:
+        document.custom_data = {**meta, CLIENT_DU_GEL_KEY: lecteurs[0]}
+        document.save(update_fields=['custom_data'])
+
+
 def aligner_partage_portail_chantier(chantier):
-    """ACSV33 — PV et BL figés partagés avec le seul client COURANT d'un
-    chantier non annulé : tout autre client perd la lecture, un chantier annulé
-    n'en partage aucun. Idempotent, best-effort (journalisé, ne lève jamais)."""
+    """ACSV33 — PV (provisoire et définitif), BL et actes en vigueur ne sont lus
+    que par le client COURANT d'un chantier non annulé, et seulement s'ils ont
+    été figés à SON nom (décision du fondateur, 25/12/2026) : tout autre client
+    perd la lecture, un chantier annulé n'en partage aucun. Idempotent,
+    best-effort (journalisé, ne lève jamais)."""
     from apps.ged import services as ged_services
     garder = None if chantier.annule else getattr(chantier, 'client_id', None)
-    for source_type in (SOURCE_PV_RECEPTION, SOURCE_BON_LIVRAISON):
+    for source_type in (SOURCE_PV_RECEPTION, SOURCE_BON_LIVRAISON,
+                        SOURCE_PV_RECEPTION_DEFINITIVE):
         try:
+            document = _document_ged(chantier, source_type)
+            _noter_client_du_gel(document)
             ged_services.retirer_partage_client_portail(
-                _document_ged(chantier, source_type), sauf_client_id=garder)
+                document, sauf_client_id=garder)
         except Exception:
             logger.exception('ACSV33 — retrait du partage portail impossible (%s, chantier %s)',
                              source_type, chantier.pk)
         if garder:
             _partager_au_client_portail(chantier, source_type)
+    _aligner_partage_actes(chantier, garder)
+
+
+def _aligner_partage_actes(chantier, garder):
+    """APOD21 — les PDF fr/ar des actes suivent le client ``garder`` : un acte
+    émis ou signé à SON nom n'est lu que par lui et dans sa seule version en
+    vigueur ; au nom d'un autre, brouillon, annulé, ou sans client à garder :
+    par personne."""
+    from apps.ged import selectors as ged_lecture, services as ged_services
+
+    from .contrats import identite_client as IC, services as S, types as T
+    try:
+        for acte in chantier.actes_contractuels.all():
+            if not (garder and acte.statut in (T.EMIS, T.SIGNE)) or IC.autre_client(acte):
+                S.retirer_du_portail(acte)
+                continue
+            for langue in T.LANGUES:
+                S._retirer_version_du_portail(acte, langue, not acte.sans_montant)
+                vivant = S.document_ged(acte, langue)
+                for document in ged_lecture.documents_par_source(
+                        acte.company, source_type=S.source_ged(acte, langue), source_id=acte.pk, vivants=False):
+                    ged_services.retirer_partage_client_portail(
+                        document, sauf_client_id=garder if document == vivant else None)
+            S.remettre_au_portail(acte)
+    except Exception:
+        logger.exception('APOD21 — partage portail des actes impossible (chantier %s)', chantier.pk)
 
 
 def _servir_pv(chantier, maintenant=None):
@@ -1371,7 +1484,8 @@ def pv_reception_definitive_pour_client(chantier):
     _deposer_fige(
         chantier, source_type=SOURCE_PV_RECEPTION_DEFINITIVE,
         nom=f'PV de réception définitive {chantier.reference}', pdf=pdf,
-        meta={'date_reception_definitive': str(
+        meta={CLIENT_DU_GEL_KEY: getattr(chantier, 'client_id', None),
+              'date_reception_definitive': str(
             chantier.date_reception_definitive)})
     _partager_au_client_portail(chantier, SOURCE_PV_RECEPTION_DEFINITIVE)
     return pdf

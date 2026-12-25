@@ -81,7 +81,7 @@ describe('ChantierGateTimeline (CH6)', () => {
 
   it("appelle avancer-etape et affiche les raisons d'un 400 bloqué", async () => {
     api.avancerEtape.mockRejectedValue({
-      response: { data: { detail: 'Étape bloquée par un gate.', raisons: ['Checklist incomplète.'] } },
+      response: { data: { detail: 'Cette étape est bloquée.', raisons: ['Checklist incomplète.'] } },
     })
     render(<ChantierGateTimeline installationId={1} />)
     await waitFor(() => expect(api.getEtapesChantier).toHaveBeenCalled())
@@ -199,5 +199,44 @@ describe('ChantierGateTimeline — mots de l’écran', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aide — étapes à valider' }))
     expect((await screen.findAllByText('étape indicative')).length).toBeGreaterThan(0)
     expect(document.body.textContent).not.toMatch(/\bgates?\b/i)
+  })
+})
+
+describe('ChantierGateTimeline — pack de remise', () => {
+  const BOUTON = { name: 'Générer le pack de remise' }
+  const rendre = (ecritures) => render(
+    <ChantierGateTimeline installationId={1} installation={{ id: 1, ecritures }} />)
+
+  it('génération refusée par le serveur : aucun bouton, l’état du pack reste lisible', async () => {
+    api.getPackRemise.mockResolvedValue({
+      data: { installation: 1, pieces: [{ present: true }, { present: false }], complet: false, persiste: false },
+    })
+    rendre({ pack_remise: false })
+    const bloc = await screen.findByTestId('ch6-pack-remise')
+    await waitFor(() => expect(bloc).toHaveTextContent('1/2 pièce(s)'))
+    expect(screen.queryByRole('button', BOUTON)).toBeNull()
+  })
+
+  it.each([['permise', { pack_remise: true }], ['non servie', undefined]])('génération %s : bouton présent', async (_cas, ecritures) => {
+    rendre(ecritures)
+    expect(await screen.findByRole('button', BOUTON)).toBeInTheDocument()
+  })
+
+  it('la génération échoue : le motif du serveur s’affiche, puis s’efface à la réussite', async () => {
+    api.genererPackRemise.mockRejectedValueOnce({
+      response: { status: 409, data: { detail: 'La recette n’est pas passée.' } },
+    })
+    rendre({ pack_remise: true })
+    fireEvent.click(await screen.findByRole('button', BOUTON))
+    expect(await screen.findByRole('alert')).toHaveTextContent('La recette n’est pas passée.')
+    fireEvent.click(screen.getByRole('button', BOUTON))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('échec sans motif du serveur : l’écran le dit quand même', async () => {
+    api.genererPackRemise.mockRejectedValueOnce({ response: { status: 400, data: {} } })
+    rendre({ pack_remise: true })
+    fireEvent.click(await screen.findByRole('button', BOUTON))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le pack de remise n\'a pas pu être généré.')
   })
 })

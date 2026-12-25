@@ -10,6 +10,7 @@ import ScoreBadge from '../ScoreBadge'
 import { PRIORITE_LABELS } from '../stages'
 import { toastInfo } from '../../../lib/toast'
 import { formatDate } from '../../../lib/format'
+import { fuseauMaroc } from '../../../lib/dateLocale'
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import PanneauProposerVisite from './PanneauProposerVisite'
@@ -142,7 +143,7 @@ function messageProchaineTouche(prochaine) {
   if (Number.isNaN(t)) return null
   const quand = new Intl.DateTimeFormat('fr-FR', {
     day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
-    timeZone: 'Africa/Casablanca',
+    timeZone: fuseauMaroc(t),
   }).format(t)
   // SUIVI-BLOCAGE (30/09/2026) — une ÉTAPE posée par le moteur (« Préparer et
   // envoyer le devis », « Planifier la visite »…) porte le canal « appel »
@@ -172,7 +173,7 @@ function heureDue(etape) {
   if (Number.isNaN(t)) return null
   if (t <= Date.now()) return 'maintenant'
   return new Intl.DateTimeFormat('fr-FR', {
-    hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca',
+    hour: '2-digit', minute: '2-digit', timeZone: fuseauMaroc(t),
   }).format(t)
 }
 
@@ -183,7 +184,7 @@ function jourMoisCasablanca(iso) {
   const t = new Date(iso).getTime()
   if (Number.isNaN(t)) return null
   return new Intl.DateTimeFormat('fr-FR', {
-    day: '2-digit', month: '2-digit', timeZone: 'Africa/Casablanca',
+    day: '2-digit', month: '2-digit', timeZone: fuseauMaroc(t),
   }).format(t)
 }
 
@@ -275,7 +276,7 @@ function heureTraite(iso) {
   const t = new Date(iso).getTime()
   if (Number.isNaN(t)) return null
   return new Intl.DateTimeFormat('fr-FR', {
-    hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca',
+    hour: '2-digit', minute: '2-digit', timeZone: fuseauMaroc(t),
   }).format(t)
 }
 

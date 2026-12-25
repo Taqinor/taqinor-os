@@ -447,6 +447,12 @@
 .safe-top {
   padding-top: env(safe-area-inset-top);
 }
+/* ACHT1931 — hors encoche `env()` vaut 0 : la règle ci-dessus, hors calque, effaçait la marge haute du
+   kit (`p-5`) et collait le titre au bord. Qui garde `p-5` garde ses 20 px ; qui pose `p-0` ou `p-2` reste
+   inchangé. `:where` ne pèse rien : une feuille d'écran qui règle sa marge gagne comme avant. */
+.safe-top:where(.p-5) {
+  padding-top: max(1.25rem, env(safe-area-inset-top));
+}
 
 /* VX189(c) — sections HORS-ÉCRAN de Dashboard/Rapports (listes/texte, sous
    le pli) : `content-visibility: auto` saute le paint/layout du contenu tant

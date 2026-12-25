@@ -82,6 +82,7 @@ LIBELLES = {
         # Mots communs des actes.
         'kwc': 'kWc',
         'installation_solaire': 'Installation solaire',
+        'puissance_a_renseigner': 'Puissance à renseigner',
         'conditions_particulieres': 'Conditions particulières',
         'conditions_particulieres_intro': (
             'Ce qui a été convenu en plus pour votre chantier ; ces lignes '
@@ -89,6 +90,7 @@ LIBELLES = {
         'convenu_entre_nous': 'Convenu entre nous',
         'votre_installation': 'Votre installation',
         'date_a_porter': 'Date à porter',
+        'non_renseignee': 'Non renseignée',
         'vos_garanties': 'Vos garanties',
         'paye_integralement': 'Payé intégralement',
         # Acte 1 — contrat.
@@ -185,6 +187,13 @@ LIBELLES = {
         'regle_totalite': (
             'Vous avez réglé la totalité du prix. Il ne reste rien à payer.'),
         'solde_a_regler': 'Solde à régler à la réception',
+        'reste_plus_tard': 'Reste du prix, à régler plus tard',
+        'rien_a_la_signature': (
+            "Aucune somme n'est due à la signature de ce procès-verbal. Ce "
+            'reste se règle aux échéances convenues.'),
+        'restera_plus_tard': (
+            'Il restera ensuite <b>{montant}</b>, à régler aux échéances '
+            'convenues.'),
         'ce_que_reception_change': 'Ce que la réception change',
         'mention_reception': 'Lu et approuvé, bon pour réception.',
         # Acte 4 — clôture.
@@ -225,6 +234,13 @@ LIBELLES = {
             'Ce document deviendra votre quitus et votre certificat de '
             'garantie dès que le prix sera réglé en totalité. Il reste '
             "aujourd'hui <b>{reste}</b> à régler."),
+        # Clôture en brouillon d'un chantier sans devis : aucun montant connu.
+        'chapeau_cloture_sans_vente': (
+            'Ce document deviendra votre quitus et votre certificat de '
+            'garantie dès que le prix sera réglé en totalité.'),
+        'quitus_sans_vente': (
+            'Le quitus sera établi lorsque le prix aura été payé en '
+            'totalité.'),
         'attestation_du': 'Le paiement du prix',
         'certificat_intro_du': (
             'Garanties prévues au contrat, à compter de la réception des '
@@ -295,6 +311,7 @@ LIBELLES = {
             'يتم التوقيع عبر الرابط المتوصَّل به، أو بعين المكان.'),
         'kwc': 'kWc',
         'installation_solaire': 'منظومة شمسية',
+        'puissance_a_renseigner': 'القدرة: تُحدَّد لاحقًا',
         'conditions_particulieres': 'الشروط الخاصة',
         'conditions_particulieres_intro': (
             'ما اتُّفق عليه زيادةً لورشكم؛ وتُقدَّم هذه السطور على البنود '
@@ -302,6 +319,7 @@ LIBELLES = {
         'convenu_entre_nous': 'المتفق عليه بيننا',
         'votre_installation': 'منظومتكم',
         'date_a_porter': 'يُدوَّن التاريخ',
+        'non_renseignee': 'غير مُبيَّن',
         'vos_garanties': 'ضماناتكم',
         'paye_integralement': 'مؤدّى بالكامل',
         'h1_contrat': 'عقد تركيب منظومة شمسية كهروضوئية',
@@ -385,6 +403,12 @@ LIBELLES = {
         'solde_installation': 'باقي ثمن منظومتكم',
         'regle_totalite': 'أدّيتم الثمن بكامله. لم يبقَ شيء للأداء.',
         'solde_a_regler': 'باقي الثمن الواجب أداؤه عند التسلُّم',
+        'reste_plus_tard': 'باقي الثمن، يُؤدّى لاحقًا',
+        'rien_a_la_signature': (
+            'لا يُستحق أي مبلغ عند توقيع هذا المحضر. ويُؤدّى هذا الباقي في '
+            'الآجال المتفق عليها.'),
+        'restera_plus_tard': (
+            'سيبقى بعد ذلك <b>{montant}</b>، يُؤدّى في الآجال المتفق عليها.'),
         'ce_que_reception_change': 'ما يغيّره التسلُّم',
         'mention_reception': 'قُرئ وصودق عليه، صالح للتسلُّم.',
         'h1_cloture': 'إبراء الذمة وشهادة الضمان',
@@ -417,6 +441,10 @@ LIBELLES = {
         'chapeau_cloture_du': (
             'ستصبح هذه الوثيقة إبراءً للذمة وشهادةً للضمان فور أداء الثمن '
             'بكامله. ويبقى إلى غاية اليوم <b>{reste}</b> للأداء.'),
+        'chapeau_cloture_sans_vente': (
+            'ستصبح هذه الوثيقة إبراءً للذمة وشهادةً للضمان فور أداء الثمن '
+            'بكامله.'),
+        'quitus_sans_vente': 'سيُحرَّر إبراء الذمة عند أداء الثمن بكامله.',
         'attestation_du': 'أداء الثمن',
         'certificat_intro_du': (
             'الضمانات المنصوص عليها في العقد، ابتداءً من تسلُّم الأشغال '

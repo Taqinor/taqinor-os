@@ -31,6 +31,7 @@ def annuler_intervention_motivee(interv, user, motif):
     from core.conflit_etat import ConflitEtat
 
     from . import activity
+    from .carte_chantier import phrase_finie
     from .models import Intervention
     if not motif:
         raise ValidationError({'motif': ["Indiquez le motif de l'annulation."]})
@@ -50,7 +51,7 @@ def annuler_intervention_motivee(interv, user, motif):
             f"Annulation d'une intervention {etat} "
             f"({interv.get_type_intervention_display()} n° {interv.pk})",
             user=user, motif=motif)
-    annuler_intervention(interv, user, motif, f'Intervention annulée — motif : {motif}.')
+    annuler_intervention(interv, user, motif, phrase_finie(f'Intervention annulée — motif : {motif}'))
     if interv.installation_id:
         activity.log_note(interv.installation, user,
                           f'Intervention annulée : {interv.get_type_intervention_display()} — {motif}')

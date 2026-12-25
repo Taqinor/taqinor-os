@@ -14,7 +14,7 @@ import CONTRAT from '../../../../backend/django_core/apps/installations/contract
 
 /* Revue chantier 26/10/2026 — la fiche lit UNE réponse « approvisionnement » :
    carte « Prêt à poser ? » + bannière « Commander le matériel » (Aperçu), onglet
-   Matériel & BC, séries attendues filtrées par `serie_attendue`, et le bouton
+   Matériel & BC, et le bouton
    « Créer les interventions standard » de l'onglet Interventions. */
 
 beforeAll(polyfillResizeObserver)
@@ -46,10 +46,12 @@ vi.mock('../../features/installations/offline/OfflineSyncIndicator', async () =>
 
 // L'onglet Matériel monte le picker d'équipements (permissions) : le harnais
 // partagé n'a pas de tranche `auth`, on la fournit ici.
+const DROITS = ['installation_voir', 'installation_gerer', 'intervention_gerer', 'achats_commander'] // ADRG21
+let droits = [...DROITS]
 const nouveauStore = () => configureStore({
   reducer: {
     stock: (state = { produits: [{ id: 1, nom: 'Panneau' }] }) => state,
-    auth: (state = { permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer', 'achats_commander'], role_nom: 'admin' }) => state, // ADRG21
+    auth: (state = { permissions: droits, role_nom: 'admin' }) => state,
   },
 })
 const arbre = (installation, store) => (
@@ -62,6 +64,15 @@ const arbre = (installation, store) => (
   </Provider>
 )
 const rendre = (installation) => render(arbre(installation, nouveauStore()))
+
+const SERIES = {
+  nb_attendus: 12,
+  nb_releves: 7,
+  lignes: [
+    { produit_id: 34, designation: 'Panneau Canadian Solar 710W', attendu: 10, releve: 7 },
+    { produit_id: 35, designation: 'Onduleur 10 kW', attendu: 2, releve: 0 },
+  ],
+}
 
 const CHANTIER = {
   id: 43,
@@ -78,6 +89,7 @@ const CHANTIER = {
 }
 
 beforeEach(() => {
+  droits = [...DROITS]
   mocks.getApprovisionnement.mockResolvedValue({ data: CONTRAT.exemple })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -109,17 +121,14 @@ describe('InstallationDetail — approvisionnement', () => {
     expect(screen.queryByRole('button', { name: 'Calculer le besoin' })).toBeNull()
   })
 
-  it('« Nomenclature vs séries capturées » ne garde que les articles à numéro de série', async () => {
+  it('Séries : les lignes et le total sont ceux du serveur, pas un compte de l\'écran', async () => {
     const user = userEvent.setup()
-    rendre(CHANTIER)
+    rendre({ ...CHANTIER, series_chantier: SERIES })
     await user.click(await screen.findByRole('tab', { name: /Matériel/ }))
-    await screen.findByRole('button', { name: /Commander les manques/ })
-    // Le câble (serie_attendue=false) n'est plus attendu ; le panneau l'est : 0/10 rouge.
-    const entete = screen.getByText('Nomenclature vs séries capturées')
-    const bloc = entete.closest('div')
-    expect(bloc.textContent).toContain('Panneau Canadian Solar 710W')
+    const bloc = await screen.findByRole('region', { name: 'Nomenclature vs séries capturées' })
+    const lignes = within(bloc).getAllByRole('row').slice(1).map((r) => r.textContent)
+    expect(lignes).toEqual(['Panneau Canadian Solar 710W107/10', 'Onduleur 10 kW20/2', 'Total127/12'])
     expect(bloc.textContent).not.toContain('Câble solaire')
-    expect(bloc.textContent).toContain('0/10')
   })
 })
 
@@ -136,6 +145,44 @@ describe('InstallationDetail — rejeu N2 technicien affecté', () => {
     await user.click(onglet)
     expect(screen.queryByRole('button', { name: /Commander les manques/ })).toBeNull()
     expect(document.body.textContent).not.toMatch(/matches the given query/)
+  })
+
+  it('peut_modifier faux : les mêmes séries, jamais les crochets ni la prestation', async () => {
+    const user = userEvent.setup()
+    rendre({
+      ...CHANTIER, peut_modifier: false, series_chantier: SERIES,
+      bom: [...CHANTIER.bom, { produit_id: 40, designation: 'Crochets de toit', quantite: 24 },
+        { produit_id: 41, designation: 'Installation et mise en service', quantite: 1 }],
+    })
+    await user.click(await screen.findByRole('tab', { name: /Matériel/ }))
+    const bloc = await screen.findByRole('region', { name: 'Nomenclature vs séries capturées' })
+    expect(bloc.textContent).toContain('7/12')
+    expect(bloc.textContent).not.toMatch(/Crochets|mise en service|Câble/)
+  })
+
+  it('séries fermées à ce compte : c\'est dit, jamais un zéro', async () => {
+    const user = userEvent.setup()
+    rendre({ ...CHANTIER, series_chantier: null })
+    await user.click(await screen.findByRole('tab', { name: /Matériel/ }))
+    expect(await screen.findByText('Les numéros de série ne sont pas ouverts à votre compte.')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Nomenclature vs séries capturées' })).toBeNull()
+  })
+
+  it('parc vide : la phrase parle du parc, pas des relevés', async () => {
+    const user = userEvent.setup()
+    droits.push('equipement_voir')
+    rendre({ ...CHANTIER, series_chantier: SERIES })
+    await user.click(await screen.findByRole('tab', { name: /Matériel/ }))
+    expect(await screen.findByText(/^Parc SAV : aucun équipement pour l’instant\./)).toBeTruthy()
+    expect(screen.queryByText(/Aucun équipement enregistré/)).toBeNull()
+  })
+
+  it('parc fermé à ce compte : c\'est dit, jamais « aucun »', async () => {
+    const user = userEvent.setup()
+    rendre({ ...CHANTIER, series_chantier: SERIES })
+    await user.click(await screen.findByRole('tab', { name: /Matériel/ }))
+    expect(await screen.findByText('Le parc SAV n’est pas ouvert à votre compte.')).toBeTruthy()
+    expect(screen.queryByText(/aucun équipement/i)).toBeNull()
   })
 
   it('peut_modifier vrai : « Mettre à jour » reste proposé', async () => {
@@ -212,7 +259,7 @@ describe('InstallationDetail — AERR91 changement de chantier', () => {
     fireEvent.change(screen.getByDisplayValue('Rabat'), { target: { value: 'Salé' } })
     fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledTimes(1))
-    expect(mocks.updateInstallation).toHaveBeenCalledWith(2, { site_ville: 'Salé' })
+    expect(mocks.updateInstallation).toHaveBeenCalledWith(2, { site_ville: 'Salé' }, { suppressErrorToast: true })
   })
 
   it('AERR171 — date de mise en service de CH-001 absente sur CH-002', async () => {

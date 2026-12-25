@@ -10,19 +10,21 @@ import { updateInstallation } from '../../features/installations/store/installat
 import ChampStatut from '../../features/installations/fiche/ChampStatut'
 import ChampsDeLaFiche from '../../features/installations/fiche/ChampsDeLaFiche'
 import PastilleReserves, { ListeReserves } from '../../features/installations/fiche/PastilleReserves'
-import useReservesOuvertes, { questionReception } from '../../features/installations/fiche/useReservesOuvertes'
+import useReservesOuvertes, { accordDeCloture, questionReception } from '../../features/installations/fiche/useReservesOuvertes'
 import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../features/installations/fiche/sortieFiche'
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
 import ChoixTechnicien from '../../features/installations/fiche/ChoixTechnicien'
 import TableInterventions from '../../features/installations/fiche/TableInterventions'
+import { refusDeSaisie } from '../../features/installations/fiche/refusDeSaisie'
 import { valeurDossier } from '../../features/installations/fiche/dossierReseau'
 import { ANCRES_APERCU } from '../../features/installations/fiche/ancresApercu'
 import { pourAnnulation } from '../../features/installations/fiche/interventions'
+import SeriesDuChantier, { ParcSansLigne } from '../../features/installations/fiche/SeriesDuChantier'
 import PhotosReservees from '../../features/installations/fiche/PhotosReservees'
 import useContactClient from '../../features/installations/fiche/useContactClient'
 import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
-import { phraseTicketsSav } from '../../features/installations/fiche/phrases'
+import { phraseEquipements, phraseTicketsSav } from '../../features/installations/fiche/phrases'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
 import installationsApi from '../../api/installationsApi'
@@ -60,6 +62,7 @@ import {
 } from '../../features/installations/statuses'
 import ProduitPicker from '../../components/ProduitPicker'
 import OwnerChain from '../../components/OwnerChain'
+import DocumentsDuChantier from '../../features/installations/fiche/DocumentsDuChantier'
 import ChantierChecklist from './ChantierChecklist'
 // Revue chantier 26/10/2026 — onglet « Matériel & BC » : besoin, commandes,
 // réceptions et verdict « prêt à poser » d'UNE seule réponse serveur.
@@ -75,6 +78,7 @@ import ChantierPhotos from './ChantierPhotos'
 import ContratsChantier from './contrats/ContratsChantier' // dossier contractuel (4 actes)
 import RecurrencesInterventionSection from './RecurrencesInterventionSection' // ACEL46
 import SupprimerChantierDirecteur from './SupprimerChantierDirecteur' // passe-outre du Directeur (03/12/2026)
+import ChampClientChantier from './ChampClientChantier' // APOD11 — client d'un chantier clôturé, Directeur seul
 // NTMOB16 — signature client tracée sur le bon de livraison chantier.
 import SignatureLivraisonDialog from './SignatureLivraisonDialog'
 import AnnulerInterventionDialog from '../../features/installations/AnnulerInterventionDialog'
@@ -158,6 +162,9 @@ function MiniTable({ head, children }) {
     </TableauDefilant>
   )
 }
+
+// Longueur acceptée par le serveur (`Installation.horaires_acces`).
+const HORAIRES_MAX = 200
 
 const Hint = ({ children }) => (children ? <p className="text-sm text-muted-foreground">{children}</p> : null)
 
@@ -568,6 +575,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     numero_serie: eq.numero_serie ?? '',
     statut: eq.statut ?? 'en_service',
   })
+  const apresGesteParc = () => { loadEquipements(); refreshInstallation() } // les séries servies suivent le parc
   const saveEditEquip = async () => {
     if (!editEquip) return
     setEditEquipBusy(true)
@@ -578,7 +586,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       })
       setEditEquip(null)
       setActionError(null)
-      loadEquipements()
+      apresGesteParc()
     } catch (err) {
       setActionError(actionMsg(err, "Édition de l'équipement impossible."))
     } finally { setEditEquipBusy(false) }
@@ -588,7 +596,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     try {
       await savApi.deleteEquipement(eq.id)
       setActionError(null)
-      loadEquipements()
+      apresGesteParc()
     } catch (err) {
       setActionError(actionMsg(err, "Suppression de l'équipement impossible."))
     }
@@ -607,7 +615,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       })
       setEquip(equipBlank())
       setActionError(null)
-      loadEquipements()
+      apresGesteParc()
     } catch (err) {
       setActionError(actionMsg(err, "Ajout de l'équipement impossible."))
     } finally { setEquipBusy(false) }
@@ -638,10 +646,16 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
 
   const handleSave = async (e) => {
     e?.preventDefault?.()
-    setSaving(true)
     setSaveError(null)
     setEnregistre(false)
     setStatutBlockedReasons(null)
+    // T10-3 — trop long : dit UNE fois, dans les mots de l'écran, et rien ne part (le refus du serveur se lisait trois fois).
+    const horaires = String(fields.horaires_acces ?? '').length
+    if (horaires > HORAIRES_MAX) {
+      setSaveError(`Horaires d'accès : ${horaires} signes, ${HORAIRES_MAX} au plus. Raccourcissez-les, ou écrivez le détail dans les consignes d'accès.`)
+      return
+    }
+    setSaving(true)
     try {
       const nullable = (v) => (v === '' || v === undefined) ? null : v
       // ACHT57 — SEUL le diff des champs modifiés depuis l'ouverture part au
@@ -651,15 +665,16 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         Object.entries(fields)
           .filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(initialFields[k]))
           .map(([k, v]) => [k, nullable(v)]))
+      if (data.statut === 'cloture' && !await accordDeCloture(id, confirmerMes)) return
       if (motifDerogation.trim()) data.motif_derogation_8221 = motifDerogation.trim()
       if (motifAcompte.trim()) data.motif_override_acompte = motifAcompte.trim()
       if (motifReouverture.trim()) data.motif_reouverture = motifReouverture.trim()
-      const maj = await dispatch(updateInstallation({ id, data })).unwrap()
+      // T10-3 — le refus est dit UNE fois, à côté du bouton : pas de message global en plus.
+      const maj = await dispatch(updateInstallation({ id, data, config: { suppressErrorToast: true } })).unwrap()
       setMotifDerogation('')
       setMotifAcompte('')
       setMotifReouverture('')
-      // C4 — l'appelant qui garde la fiche ouverte (`onEnregistre`) : la fiche
-      // suit ce que le serveur a accepté, dit « Enregistré. » et reste là.
+      // C4 — l'appelant qui garde la fiche ouverte (`onEnregistre`) : la fiche suit le serveur, dit « Enregistré. » et reste là.
       // Sans lui (parc installé), comportement historique : `onSaved` ferme.
       if (onEnregistre) {
         setCurrent((c) => ({ ...c, ...(maj && typeof maj === 'object' ? maj : data) }))
@@ -670,24 +685,19 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         onSaved?.()
       }
     } catch (err) {
-      // « Annuler » du passe-outre : le champ Statut revient à la valeur du chantier.
-      if (err?.passe_outre === 'directeur') setFields((f) => ({ ...f, statut: initialFields.statut }))
       // CHT22 — une transition de statut refusée par les gates CH2 renvoie
       // `{statut: [raisons...]}` (`views/installation.py:perform_update` →
       // `ValidationError({'statut': exc.raisons})`) : mêmes raisons FR que
       // celles listées par le stepper CH6, rendues dans le MÊME format
       // (ch6-blocked-reasons) plutôt qu'un message brut sérialisé.
-      // APOD12 — un 409 marqué `passe_outre` n'arrive ici qu'après « Annuler » du dialogue
-      // commun : aucun refus à l'écran, même quand il porte la clé `statut`.
+      // APOD12 — un 409 marqué `passe_outre` n'arrive ici qu'après « Annuler » du dialogue commun : aucun refus, le statut revient.
       const raisons = Array.isArray(err?.statut) ? err.statut : null
-      if (err?.passe_outre === 'directeur') return
+      if (err?.passe_outre === 'directeur') { setFields((f) => ({ ...f, statut: initialFields.statut })); return }
       if (raisons && raisons.length > 0) {
         setStatutBlockedReasons(raisons)
       } else {
-        // ERR61 — message FR lisible plutôt qu'un objet d'erreur brut sérialisé.
-        // Le thunk rejette avec `err.response.data ?? err.message` ; on reconstruit
-        // la forme attendue par `errorMessageFrom` (qui lit `error.response.data`).
-        setSaveError(sansAnglaisBrut(errorMessageFrom({ response: { data: err } }, 'Enregistrement impossible.'), HORS_PORTEE))
+        // ERR61 — message FR lisible, jamais l'objet d'erreur brut.
+        setSaveError(sansAnglaisBrut(refusDeSaisie(err, 'Enregistrement impossible.'), HORS_PORTEE))
       }
     } finally {
       setSaving(false)
@@ -831,7 +841,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       setActionError(null)
       onSaved?.()
     } catch (err) {
-      setActionError(actionMsg(err, 'Passage à « Réceptionné » impossible.'))
+      setActionError(err?.passe_outre === 'directeur' ? null : actionMsg(err, 'Passage à « Réceptionné » impossible.')) // APOD12
     } finally { setReceptBusy(false) }
   }
 
@@ -1003,28 +1013,6 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     ? bomProduits.filter((p) => typeOfProduit(p) === equipSlot)
     : bomProduits
 
-  // N8 — réconciliation : pour chaque ligne BOM, nb de séries capturées.
-  // Revue chantier 26/10/2026 — seuls les articles qui PORTENT un n° de série
-  // (`serie_attendue` servi par /approvisionnement/ : jamais câble, prestation,
-  // socle) sont attendus ici ; sans réponse serveur, toute la nomenclature.
-  const seriesAttendues = appro?.lignes
-    ? new Set(appro.lignes.filter((l) => l.serie_attendue).map((l) => String(l.produit_id)))
-    : null
-  // Tant que /approvisionnement/ charge, on ne sait pas encore quels articles
-  // portent une série : liste vide (jamais la nomenclature entière un instant).
-  const bomReconciliation = (approLoading && !seriesAttendues ? [] : bom)
-    .filter((l) => !seriesAttendues || seriesAttendues.has(String(l.produit_id)))
-    .map((l) => {
-    const captured = equipements.filter(
-      (eq) => String(eq.produit) === String(l.produit_id)).length
-    return {
-      produit_id: l.produit_id,
-      designation: l.designation,
-      attendu: l.quantite ?? null,
-      captured,
-    }
-  })
-
   // N7 — équipement : produit choisi, garantie manquante, n° série en doublon.
   const equipProduit = produits.find((p) => String(p.id) === String(equip.produit))
   const garantieManquante = equipProduit
@@ -1142,6 +1130,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // action). « Mettre à jour » n'est or que s'il y a des modifications non
   // enregistrées ; « Annuler le chantier » est un contour discret (même nom,
   // même confirmation). Hors fiche v2, rendu inchangé.
+  // Les raisons d'une étape refusée vivent sous « Statut » (Aperçu) : depuis un autre onglet, on y renvoie.
+  const refusDit = statutBlockedReasons && tab !== 'apercu'
+    ? 'Rien n’a été enregistré : le changement d’étape est refusé, les raisons sont dans l’onglet « Aperçu ».' : saveError
   const gestesDuChantier = (<>
       <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
       {peutGerer && !current.annule && (
@@ -1161,6 +1152,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   const actions = (<>
     {fiche && isMobile && <div className="ch-fiche__gestes">{gestesDuChantier}</div>}
     <FormActions className={fiche ? 'ch-fiche__actions' : undefined}>
+      {refusDit && (
+        <p role="alert" className="min-w-0 flex-1 basis-full text-sm text-destructive [overflow-wrap:anywhere] sm:basis-0">{refusDit}</p>
+      )}
       {!(fiche && isMobile) && gestesDuChantier}
       <Button variant="outline" onClick={fermer}>Fermer</Button>
       {enregistre && !dirty && !saving && (
@@ -1356,16 +1350,14 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <FormField label="Type" htmlFor="ch-type">
                   <Input id="ch-type" value={current.type_installation_display ?? '—'} readOnly />
                 </FormField>
-                <FormField label="Client" htmlFor="ch-cli">
-                  <Input id="ch-cli" value={current.client_nom ?? '—'} readOnly />
-                </FormField>
+                <ChampClientChantier installation={current} onSaved={refreshInstallation} />
                 <FormField label="Devis" htmlFor="ch-dev">
                   <Input id="ch-dev" value={current.devis_reference ?? '—'} readOnly />
                 </FormField>
                 <FormField label="Technicien" htmlFor="ch-tec">
                   <Input id="ch-tec" value={current.technicien_nom ?? '—'} readOnly />
                 </FormField>
-                <ChampStatut statut={current.statut} valeur={fields.statut} annule={!!current.annule}
+                <ChampStatut statut={current.statut} valeur={fields.statut} annule={!!current.annule} servies={current.etapes_offertes}
                   onChange={(v) => set('statut', v)} />
                 <FormField label="Adresse du site" htmlFor="ch-adr" className="sm:col-span-2">
                   <Input id="ch-adr" value={fields.site_adresse ?? ''} onChange={(e) => set('site_adresse', e.target.value)} />
@@ -1429,11 +1421,11 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <RaisonsBlocageGate raisons={statutBlockedReasons}>
                   {/* CIQ621/CIQ630 — un Directeur peut passer outre avec un
                       motif, journalisé ; il part au prochain enregistrement. */}
-                  <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-derogation">
+                  {estDirecteur && <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-derogation">
                     Motif de dérogation (Directeur)
                     <Input id="ch-derogation" value={motifDerogation}
                            onChange={(e) => setMotifDerogation(e.target.value)} />
-                  </label>
+                  </label>}
                   {statutBlockedReasons.some((r) => /acompte/i.test(r)) && (
                     <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-acompte">
                       Motif (acompte non reçu)
@@ -1444,11 +1436,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   {(canonicalStatus(current.statut) === 'cloture'
                     || statutBlockedReasons.some((r) => /r[ée]ouverture/i.test(r))) && champMotifReouverture}
                 </RaisonsBlocageGate>
-              ) : saveError && (
-                <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
-                  {saveError}
-                </div>
-              )}
+              ) : null}
             </Section>
             {/* ── Dossier réglementaire loi 82-21 / Article 33 (N40/N42) ── */}
             <Section icon={ScrollText} title="Dossier réglementaire (loi 82-21)">
@@ -1578,7 +1566,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 </>
               )}
               </ChampsDeLaFiche>
-              <Hint>Joignez les pièces du dossier dans « Photos &amp; fichiers » ci-dessous.</Hint>
+              <Hint>Joignez les pièces du dossier dans l’onglet « Photos ».</Hint>
             </Section>
             </TabsContent>
 
@@ -1610,9 +1598,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {/* FG386/N91/F21 — état de la synchro terrain hors-ligne (silencieux
                   si en ligne et file vide). */}
               <OfflineSyncIndicator />
-              <Hint>Un numéro de série s’enregistre quand vous cochez son étape.</Hint>
+              {current.ecritures?.cocher_checklist !== false && <Hint>Un numéro de série s’enregistre quand vous cochez son étape.</Hint>}
               <div id="ch-checklist">
-              <ChantierChecklist installationId={id} produits={produits}
+              <ChantierChecklist installationId={id} installation={current} produits={produits}
                                  series={equipements.map((eq) => eq.numero_serie).filter(Boolean)}
                                  onChanged={() => { refreshInstallation(); loadEquipements() }} />
               </div>
@@ -1624,7 +1612,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <Hint>Mise en service enregistrée le {formatDate(current.date_mise_en_service)}.</Hint>
               )}
               <MiseEnService installation={current} mes={mes} setMes={setMes} busy={mesBusy} onEnregistrer={saveMes}
-                peutGerer={peutGerer} peutRelever={grilleGerer} onOuvrirRecette={() => setDemandeRecette((n) => n + 1)} />
+                peutGerer={peutGerer} peutRelever={grilleGerer && current.ecritures?.[current.type_installation === 'agricole' ? 'recette_pompage' : 'recette'] !== false} onOuvrirRecette={() => setDemandeRecette((n) => n + 1)} />
               {current.type_installation === 'industriel' && (
                 <div className="flex flex-col gap-1" data-testid="reception-definitive">
                   {current.date_reception_definitive ? (
@@ -1648,7 +1636,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                       {receptionRefus}
                     </div>
                   )}
-                  {receptionRefus && !current.annule && (
+                  {receptionRefus && !current.annule && estDirecteur && (
                     <Input aria-label="Motif de dérogation (Directeur)" placeholder="Motif de dérogation (Directeur)"
                            value={motifDefinitive} onChange={(e) => setMotifDefinitive(e.target.value)} />
                   )}
@@ -1670,38 +1658,11 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             />}
             {/* ── Équipements (parc) ── */}
             <Section icon={Package} title="Équipements">
-              {/* N8 — réconciliation nomenclature gelée vs séries capturées. */}
-              {bomReconciliation.length > 0 && (
-                <div className="rounded-lg border border-border p-2">
-                  <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Nomenclature vs séries capturées
-                  </p>
-                  <MiniTable head={['Composant', 'Attendu', 'Capturés']}>
-                    {bomReconciliation.map((b) => {
-                      // 0 capturé = rouge, partiel (3/10) = ambre, complet = vert.
-                      const manque = b.captured === 0
-                      const partiel = !manque && b.attendu != null && b.captured < b.attendu
-                      const tonCompte = manque
-                        ? 'text-destructive'
-                        : partiel ? 'text-warning-foreground' : 'text-success-text'
-                      return (
-                        <tr key={b.produit_id ?? b.designation}
-                            className={`border-t border-border ${manque ? 'bg-destructive/5' : partiel ? 'bg-warning/10' : ''}`}>
-                          <td className="px-3 py-2">{b.designation}</td>
-                          <td className="px-3 py-2">{b.attendu ?? '—'}</td>
-                          <td className="px-3 py-2">
-                            <strong className={tonCompte}>
-                              {b.attendu != null ? `${b.captured}/${b.attendu}` : b.captured}
-                            </strong>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </MiniTable>
-                </div>
-              )}
+              <SeriesDuChantier series={current.series_chantier} />
               {equipements.length === 0 ? (
-                <Hint>Aucun équipement enregistré sur ce chantier.</Hint>
+                phraseEquipements(current.equipements_parc, 0, null)
+                  ? <Hint>{phraseEquipements(current.equipements_parc, 0, null)}</Hint>
+                  : <ParcSansLigne ouvert={voitEquipements || current.equipements_parc?.nombre === 0} />
               ) : (
                 <MiniTable head={['Produit', 'N° série', 'Posé le', 'Statut', 'Garantie', '']}>
                   {equipements.map((eq) => {
@@ -1742,9 +1703,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                               <Button size="sm" variant="outline" onClick={() => startEditEquip(eq)}>
                                 Éditer
                               </Button>
-                              <Button size="sm" variant="ghost" onClick={() => deleteEquip(eq)}>
+                              {eq.peut_supprimer !== false && <Button size="sm" variant="ghost" onClick={() => deleteEquip(eq)}>
                                 Supprimer
-                              </Button>
+                              </Button>}
                             </span>
                           )}
                         </td>
@@ -1812,7 +1773,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             <TabsContent value="photos" className="flex flex-col gap-4">
             {/* ── Photos & fichiers avant/pendant/après (N5) ── */}
             <Section icon={Camera} title="Photos & fichiers">
-              <PhotosReservees><ChantierPhotos installationId={id} /></PhotosReservees>
+              <PhotosReservees><ChantierPhotos installationId={id} installation={current} /></PhotosReservees>
             </Section>
             </TabsContent>
 
@@ -1960,6 +1921,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             </TabsContent>
 
             <TabsContent value="documents" className="flex flex-col gap-4">
+            <DocumentsDuChantier id={current.id} />
             {/* ── Documents après-vente (PDF régénérés à la demande) ── */}
             <Section icon={FileText} title="Documents après-vente">
               <div className="flex flex-wrap gap-2">
@@ -1998,10 +1960,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                         onClick={() => openDocument('attestation', `attestation-fin-travaux-${current.reference}.pdf`, 'Attestation de fin de travaux', 'fin_travaux')}>
                   Attestation de fin de travaux
                 </Button>
-                <Button size="sm" variant="outline"
-                        onClick={() => navigate(`/reporting/archive/chantier/${current.id}`)}>
-                  Archive documentaire
-                </Button>
+                <Button size="sm" variant="outline" onClick={() => navigate(`/reporting/archive/chantier/${current.id}`)}>Archive documentaire</Button>
               </div>
             </Section>
             {/* ── Historique (chatter) ── */}

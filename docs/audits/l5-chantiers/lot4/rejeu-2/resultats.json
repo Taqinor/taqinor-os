@@ -1,0 +1,164 @@
+{
+ "sha": "b13448bbf3",
+ "sha_source": "code-courant de la pile",
+ "date": "2026-12-25",
+ "groupe": "ACHT",
+ "etapes": [
+  {
+   "id": "P1",
+   "verdict": "PASS",
+   "trace": "P1b.json",
+   "raison": "Liste, vues, onglets, note et aperçu client joués sans 4xx."
+  },
+  {
+   "id": "P2",
+   "verdict": "PASS",
+   "trace": "P2-technicien.json",
+   "raison": "Cinq profils conformes."
+  },
+  {
+   "id": "P2-responsable",
+   "verdict": "PASS",
+   "trace": "P2-responsable.json",
+   "raison": "Toutes les actions, aucun 4xx."
+  },
+  {
+   "id": "P2-technicien",
+   "verdict": "PASS",
+   "trace": "P2-technicien.json",
+   "raison": "Quatre chantiers, aucun montant, actes à montants fermés avec la raison."
+  },
+  {
+   "id": "P2-commercial",
+   "verdict": "PASS",
+   "trace": "P2-commercial.json",
+   "raison": "Aucun montant, accès refusés en clair ; pas de chantier à lui dans le semis."
+  },
+  {
+   "id": "P2-adminventes",
+   "verdict": "PASS",
+   "trace": "P2-adminventes.json",
+   "raison": "Quinze chantiers, aucun 4xx, pas de bouton de pack."
+  },
+  {
+   "id": "P2-directeur",
+   "verdict": "PASS",
+   "trace": "P2-directeur.json",
+   "raison": "Aucun 4xx ; lit seul un coût total de chantier, à trancher."
+  },
+  {
+   "id": "P3",
+   "verdict": "PASS",
+   "trace": "P3-textes.json",
+   "raison": "Écrans du bureau concordants ; la page client du 80 diffère (défaut 1)."
+  },
+  {
+   "id": "P4",
+   "verdict": "PASS",
+   "trace": "P4-journee.json",
+   "raison": "Journée terminée sans 4xx ; Sur le toit au-delà de Sécurité non joué (signature)."
+  },
+  {
+   "id": "P5",
+   "verdict": "PASS",
+   "trace": "P5.json",
+   "raison": "Six pages sans prix ni identifiant ; lien faux clair."
+  },
+  {
+   "id": "P6",
+   "verdict": "PASS",
+   "trace": "P6b.json",
+   "raison": "Réserve ajoutée, levée, retirée avec motif ; rien signé."
+  },
+  {
+   "id": "P7",
+   "verdict": "PASS",
+   "trace": "P7-directeur.json",
+   "raison": "Saut refusé au Responsable ; passe-outre du Directeur tracé."
+  },
+  {
+   "id": "R1",
+   "verdict": "PASS",
+   "trace": "PT1-adminventes.json",
+   "raison": "Pas de bouton de pack pour l'Admin Ventes."
+  },
+  {
+   "id": "R2",
+   "verdict": "PASS",
+   "trace": "FIN-tech.json",
+   "raison": "Aucune position envoyée après la fin."
+  },
+  {
+   "id": "R3",
+   "verdict": "PASS",
+   "trace": "FIN-tech.json",
+   "raison": "96/222 partout où le compte est visible ; Sur le toit non jouable."
+  },
+  {
+   "id": "R4",
+   "verdict": "PASS",
+   "trace": "FIN-tech.json",
+   "raison": "Confirmation de l'application avant la corbeille."
+  },
+  {
+   "id": "R5",
+   "verdict": "PASS",
+   "trace": "PT5v.json",
+   "raison": "Rien d'annoncé posé avant validation."
+  },
+  {
+   "id": "R6",
+   "verdict": "PASS",
+   "trace": "P2-technicien.json",
+   "raison": "Encart d'avis absent pour Technicien et Commercial."
+  },
+  {
+   "id": "H1",
+   "verdict": "OK",
+   "trace": "DERN-bureau.json",
+   "raison": "Rentrée au dépôt sur tous les écrans."
+  },
+  {
+   "id": "H2",
+   "verdict": "OK",
+   "trace": "FIN-bureau.json",
+   "raison": "Heures identiques."
+  },
+  {
+   "id": "H3",
+   "verdict": "OK",
+   "trace": "PT5v-client-3-valide.pdf",
+   "raison": "Service absent du compte rendu client."
+  },
+  {
+   "id": "H4",
+   "verdict": "OK",
+   "trace": "P2-technicien.json",
+   "raison": "Réception 70 sans 404."
+  },
+  {
+   "id": "H5",
+   "verdict": "OK",
+   "trace": "P4.json",
+   "raison": "Demande encore affichée après rechargement."
+  },
+  {
+   "id": "H6",
+   "verdict": "NON_JOUABLE",
+   "trace": null,
+   "raison": "Aucun PV signé dans le semis ; signer est interdit."
+  },
+  {
+   "id": "H7",
+   "verdict": "PARTIEL",
+   "trace": "PT7p.json",
+   "raison": "Tout ou rien OK ; le refus de date passée écrit date_pose_prevue."
+  },
+  {
+   "id": "H8",
+   "verdict": "PARTIEL",
+   "trace": "P2-technicien.json",
+   "raison": "Montants OK ; masquage du numéro non jouable."
+  }
+ ]
+}

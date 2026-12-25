@@ -8,8 +8,9 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   toast,
 } from '../../ui'
+import useAccesMontant from '../../features/parametres/useAccesMontant'
 import ventesApi from '../../api/ventesApi'
-import { SectionTitle, Field } from './peComponents'
+import { SectionTitle, Field, ChampMontant } from './peComponents'
 import PrestationsCiTable from './PrestationsCiTable'
 import {
   JALONS_SOCIETE, jalonsDuMode, sommeJalons,
@@ -99,6 +100,7 @@ export default function DevisSection({
   })
 
   const erreurEcheancier = messageServeur(profileError, 'payment_terms')
+  const accesMontant = useAccesMontant()
   const [variantePct, setVariantePct] = useState('')
   const [variantePctSaving, setVariantePctSaving] = useState(false)
 
@@ -110,6 +112,7 @@ export default function DevisSection({
   }, [])
 
   useEffect(() => {
+    if (accesMontant !== 'visible') return undefined
     let vivant = true
     ventesApi.getVarianteConfig()
       .then((r) => {
@@ -123,7 +126,7 @@ export default function DevisSection({
       })
       .catch(() => { /* silencieux : le champ reste vide, rien n'est cassé */ })
     return () => { vivant = false }
-  }, [])
+  }, [accesMontant])
 
   const enregistrerVariantePct = async () => {
     setVariantePctSaving(true)
@@ -211,7 +214,7 @@ export default function DevisSection({
           )}
           {/* WIR225/QG9 — % de variation par défaut des variantes de devis. */}
           <div className="pe-grid-2 mt-2.5">
-            <Field label="% de variation par défaut des variantes"
+            <ChampMontant label="% de variation par défaut des variantes"
                    htmlFor="pe-variante-pct">
               <div className="flex items-center gap-2">
                 <Input id="pe-variante-pct" type="number" step="any" min="0" max="100"
@@ -233,7 +236,7 @@ export default function DevisSection({
                 {!peutReglerVariante
                   && ' Réservé au droit « Modifier les paramètres ».'}
               </p>
-            </Field>
+            </ChampMontant>
           </div>
           <div className="pe-grid-2 mt-2.5">
             <Field label="Validité du devis (jours)" htmlFor="pe-validity">
@@ -306,6 +309,13 @@ export default function DevisSection({
               )
             })}
           </div>
+          {accesMontant === 'reserve' && (
+            <div id="prestations-ci" className="mt-4 grid gap-2.5">
+              <ChampMontant label="Prestations commerce et industrie" />
+              <ChampMontant label="Contrôle interne du prix au kWc (commerce et industrie)" />
+            </div>
+          )}
+          {accesMontant === 'visible' && (<>
           {/* CIQ106 — « Prestations C&I » : une ligne par prestation (fixe,
               par kWc, par panneau, source, date). Champ vide = « prix à
               renseigner », aucune valeur suggérée ; saisie libre step="any". */}
@@ -355,6 +365,7 @@ export default function DevisSection({
                      onChange={e => setBandeCi('date', e.target.value)} />
             </Field>
           </div>
+          </>)}
           {/* Q5 (fondateur, 20/08/2026) — délais commerciaux INDICATIFS.
               Ils étaient codés en dur dans les renderers PDF et rendus dans la
               boîte « Conditions », où ils se lisaient comme contractuels. Ils

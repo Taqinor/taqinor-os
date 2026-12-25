@@ -1,0 +1,74 @@
+{
+ "etape": "k03",
+ "taches": [
+  "ACTR10",
+  "ACTR64"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T16:55:16.999Z",
+ "gestes": [
+  {
+   "quoi": "ACTR10 : les 140 000 sont dus par l’organisme",
+   "attendu": "/140 ?000,00 DH.{0,40}réglée par l'organisme financeur à la réception signée/i ; SANS /reconnaît devoir/i ; SANS /Retard de paiement/i",
+   "lu": {
+    "trouve": [
+     "…du prix du devis DEV-ZK-08. La somme de 140 000,00 DH est réglée par l'organisme financeur à la réception signée, comme le prévoit le devis DEV-ZK-08. Jusqu'au paiement complet, le matériel reste la p…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR10 : même attribution en arabe",
+   "attendu": "/140 ?000/ ; /الجهة المموّ?ِ?ّ?لة/",
+   "lu": {
+    "trouve": [
+     "…026-12-25 | | solde | باقي الثمن | 70 | 140000.00 | 140000.00 | عند تسلُّم الأشغال | a_venir | | | 60000.00 | 30 | 0.00 | | 140000.00 | 140000.00 | يُقرّ الزبون بأنه مدين بهذا المبلغ لـ TAQINOR Démo ب…",
+     "…-08. يُؤدّى مبلغ 140 000,00 درهم من طرف الجهة المموِّلة عند التسلُّم الموقَّع، كما ينصّ على ذلك عرض الأثمان DEV-ZK-08. | إلى حين الأداء الكامل، تبقى المعدات في ملكية TAQINOR Démo. | true…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR64 : pourcentage garanti en français",
+   "attendu": "NN,N % garanti",
+   "lu": "87,4",
+   "ok": true
+  },
+  {
+   "quoi": "ACTR64 : le même pourcentage en arabe",
+   "attendu": "87,4 %",
+   "lu": " ضمان الصانع | قدرة مضمونة مع مرور الوقت، وفق منحنى الصانع (87,4 % مضمون). | | panneaux_produit | ال",
+   "ok": true
+  },
+  {
+   "quoi": "contrat arabe rendu en PDF",
+   "attendu": "/87,4/",
+   "lu": {
+    "trouve": [
+     "…ة مضمونة مع مرور الوقت، وفق منحنى الصانع87,4 % .)مضمون الألواح ضمان الصانع 12 سنة.عيوب التصنيع والمواد العاكس ضمان الصانع 10 سنوات.عيوب التصنيع؛ إصلاح أو استبدال التركيب ضمانTAQINOR Démo سنتان.التركيب…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k03-….png",
+  "k03-reception-financee.pdf",
+  "k03-reception-financee-p1.png",
+  "k03-….png",
+  "k03-05-apercu-contrat-garanties.png",
+  "k03-….png",
+  "k03-contrat-garanties-ar.pdf",
+  "k03-contrat-garanties-ar-p1.png"
+ ],
+ "verdict": "PASS"
+}

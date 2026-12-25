@@ -532,6 +532,24 @@ def retirer_empreintes_opposition(company, le):
         cible, company=company).exclude(garder).delete()
 
 
+def lecteur_des_clients_opposes(company_id):
+    """Pour toute une liste de clients : ``oppose(client) -> bool``, deux
+    requêtes en tout. Opposé = une de ses fiches porte « ne plus contacter »,
+    ou son contact est à la liste d'opposition (fiche non rattachée, effacée)."""
+    from .models import EmpreinteOpposition, Lead
+
+    ids = set(Lead.objects.filter(
+        company_id=company_id, ne_plus_contacter=True,
+        client_id__isnull=False).values_list('client_id', flat=True))
+    empreintes = set(EmpreinteOpposition.objects.filter(
+        company_id=company_id).values_list('nature', 'empreinte'))
+
+    def oppose(client):
+        return client.pk in ids or bool(
+            empreintes and empreintes & empreintes_contact(client.email, client.telephone))
+    return oppose
+
+
 def porte_une_opposition(company_id, email=None, telephone=None,
                          whatsapp=None):
     """ACRM62 — ce contact porte-t-il une empreinte d'opposition de la

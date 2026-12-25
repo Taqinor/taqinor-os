@@ -7,6 +7,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { toast } from '../../ui'
+import RaisonsBlocageGate from '../../ui/RaisonsBlocageGate'
 import crmApi from '../../api/crmApi'
 import installationsReducer from '../../features/installations/store/installationsSlice'
 import { STATUS_COLORS } from '../../features/installations/statuses'
@@ -37,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   toastWithUndo: vi.fn(),
   getChantiersSynthese: vi.fn(),
   getInstallation: vi.fn(),
+  getChantierArgent: vi.fn(),
   dnd: null,
   plan: null,
 }))
@@ -63,6 +65,7 @@ vi.mock('../../api/installationsApi', async () => ({
     deplacerChantier: (id, statut) => mocks.updateInstallation(id, { statut }),
     getChantiersSynthese: (...args) => mocks.getChantiersSynthese(...args),
     getInstallation: (...args) => mocks.getInstallation(...args),
+    getChantierArgent: (...args) => mocks.getChantierArgent(...args),
     // Appelés au montage de InstallationDetail (deep-link) — voir
     // InstallationDetail.cht20/21/22.test.jsx pour le même patron.
   },
@@ -92,7 +95,7 @@ vi.mock('../../components/MapView', async (importOriginal) => {
 })
 
 import InstallationsPage from './InstallationsPage'
-import { documentContrat, registrePermissions } from '../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat, registrePermissions } from '../../test/fixtures/contractSamples'
 
 function makeStore(auth = { user: { id: 1 }, role: 'admin' }) {
   return configureStore({
@@ -265,7 +268,7 @@ describe('InstallationsPage (CHT28)', () => {
     fireEvent.click(within(dialogue).getByRole('button', { name: 'Ouvrir tout le détail' }))
     fireEvent.change(within(dialogue).getByLabelText('Notes'), { target: { value: 'RAS' } })
     fireEvent.click(within(dialogue).getByRole('button', { name: 'Mettre à jour' }))
-    await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(41, { notes: 'RAS' }))
+    await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(41, { notes: 'RAS' }, { suppressErrorToast: true }))
     expect(await within(screen.getByRole('dialog')).findByText('Enregistré.')).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeVisible()
     expect(sonde.loc.search).toBe('?id=41')
@@ -475,6 +478,18 @@ describe('InstallationsPage (CHT28)', () => {
     expect(screen.queryAllByText('CH-L5-071')).toHaveLength(0)
   })
 
+  it('rejeu final P3 — Clôturé repliée garde son montant : le total est la somme des colonnes visibles', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 0, results: [] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: {
+      en_cours: 1, a_encaisser: { montant_ttc: '45500.00', nb_etapes: 2, tranches: [] },
+      par_etape: [{ cle: 'signe', libelle: 'Signé', nombre: 1, a_encaisser_ttc: '14000.00' },
+        { cle: 'cloture', libelle: 'Clôturé', nombre: 23, a_encaisser_ttc: '31500.00' }],
+    } })
+    renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByRole('button', { name: 'Déplier la colonne Clôturé' })
+    expect(screen.getByRole('region', { name: /^Clôturé/ }).textContent.replace(/\s/g, ' ')).toContain('31 500 DH à encaisser')
+  })
+
   // Fin de lot L5 — glisser Signé → Matériel commandé REFUSÉ par le serveur :
   // la raison en clair au-dessus du tableau, la carte reste dans Signé, on relit.
   it('Par étape : glisser refusé par le serveur ⇒ refus dit en clair, carte remise dans sa colonne', async () => {
@@ -521,6 +536,24 @@ describe('InstallationsPage (CHT28)', () => {
       expect(container.querySelector('.kb-recul-msg')).toBeNull()
     }
     expect(within(screen.getByRole('region', { name: /^Signé/ })).getByText('Villa Issue')).toBeInTheDocument()
+  })
+
+  it('déposer sur Clôturé : la fenêtre dit ce qu’il reste à encaisser ; confirmer clôture quand même', async () => {
+    const inst = { id: 82, reference: 'CH-82', client_nom: 'Villa Soldes', statut: 'receptionne' }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: null })
+    mocks.getChantierArgent.mockResolvedValue({ data: exempleContrat('installations', 'chantier_argent', 'exemple') })
+    mocks.updateInstallation.mockClear()
+    mocks.updateInstallation.mockResolvedValue({ data: { ...inst, statut: 'cloture' } })
+    renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByText('Villa Soldes')
+    await act(async () => { mocks.dnd.onDragEnd({ active: { data: { current: { inst } } }, over: { id: 'cloture' } }) })
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite.textContent.replaceAll('\u00a0', ' ')).toContain('Il reste 43 400 DH à encaisser sur ce chantier.')
+    expect(boite).toHaveTextContent('le chantier sera verrouillé')
+    expect(mocks.updateInstallation).not.toHaveBeenCalled()
+    fireEvent.click(within(boite).getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(82, { statut: 'cloture' }))
   })
 
   it.each(['kenitra', 'KÉNITRA', 'ecole al', 'CH-75'])('A5 — la recherche « %s » trouve École Al Manar à Kénitra, et elle seule', async (q) => {
@@ -803,7 +836,7 @@ describe('InstallationsPage (CHT28)', () => {
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
     cleanup()
 
-    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }, coque)
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir', 'installation_gerer'] }, coque)
     await screen.findByText('Villa Saut')
     expect(annonce()).not.toMatch(/reste à «/)
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
@@ -829,7 +862,7 @@ describe('InstallationsPage (CHT28)', () => {
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
     cleanup()
 
-    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }, coque)
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir', 'installation_gerer'] }, coque)
     await screen.findByText('Villa Recul')
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
     await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(74, { statut: 'materiel_commande' }))
@@ -855,16 +888,54 @@ describe('InstallationsPage (CHT28)', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
-  // Tour 4 (C4-2) — « Passer outre » confirmé, puis second refus (contrat, `saut_motive`) : jamais muet.
+  // Un Technicien responsable lit les chantiers de son équipe : seuls les siens se déplacent.
+  it.each(['etape', 'kanban', 'calendrier'])('`peut_modifier` servi par chantier : faux ne se glisse pas, vrai et absent oui (vue %s)', async (vue) => {
+    localStorage.setItem('taqinor.chantiers.view', vue)
+    const nom = 'Technicien responsable'
+    const permissions = Object.fromEntries(registrePermissions().registres_roles.CANONICAL_SYSTEM_ROLES)[nom]
+    const jour = new Date()
+    const datePose = `${jour.getFullYear()}-${String(jour.getMonth() + 1).padStart(2, '0')}-15`
+    const inst = (id, plus) => ({ id, reference: `CH-${id}`, client_nom: `Villa ${id}`, statut: 'signe', date_pose: datePose, date_pose_prevue: datePose, ...plus })
+    mocks.getInstallations.mockResolvedValue({ data: { count: 3, results: [inst(81, { peut_modifier: false }), inst(82, { peut_modifier: true }), inst(83)] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: null })
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: nom, permissions }, vue === 'etape' ? { plein: true } : null)
+    const texte = (id) => (vue === 'calendrier' ? `CH-${id}` : `Villa ${id}`)
+    const glissable = (id) => {
+      const carte = screen.getByText(texte(id)).closest('button')
+      return vue === 'calendrier' ? carte.getAttribute('draggable') === 'true' : carte.hasAttribute('aria-roledescription')
+    }
+    await screen.findByText(texte(81))
+    expect([81, 82, 83].map(glissable)).toEqual([false, true, true])
+    if (vue === 'kanban') expect(screen.getAllByLabelText(/Changer le statut du chantier/)).toHaveLength(2)
+  })
+
+  // Tour 4 (C4-2) — « Passer outre » confirmé, puis refus d'une étape traversée (contrat) : jamais muet.
   it('second refus après « Passer outre » : la raison du serveur s’affiche et reste', async () => {
     const inst = { id: 77, reference: 'CH-77', client_nom: 'Villa Motif', statut: 'signe' }
-    const refus = documentContrat('installations', 'chantier_changer_statut').saut_motive.exemple_409_sans_motif
+    const refus = documentContrat('installations', 'chantier_changer_statut').exemple_409_saut_arrete_par_une_condition
     mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
     mocks.updateInstallation.mockRejectedValue({ config: { method: 'patch', _passeOutre: true }, response: { status: 409, data: refus } })
-    const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }, { plein: true })
+    const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir', 'installation_gerer'] }, { plein: true })
     await screen.findByText('Villa Motif')
     await act(async () => { mocks.dnd.onDragEnd({ active: { data: { current: { inst } } }, over: { id: 'planifie' } }) })
     await waitFor(() => expect(container.querySelector('.kb-recul-msg')).toHaveTextContent(`Villa Motif reste à l’étape « Signé » : ${refus.detail}`))
+  })
+
+  // Même règle au sélecteur de la vue Kanban : « Annuler » du passe-outre ne redit rien, un refus non franchissable se dit.
+  it.each([['exemple', false], ['exemple_409_saut_arrete_par_une_condition', true]])('sélecteur du Kanban, Directeur : refus %s', async (cle, dit) => {
+    localStorage.setItem('taqinor.chantiers.view', 'kanban')
+    const refus = documentContrat('installations', 'chantier_changer_statut')[cle]
+    const erreur = vi.spyOn(toast, 'error')
+    const inst = { id: 79, reference: 'CH-79', client_nom: 'Villa Saut', statut: 'signe' }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    mocks.updateInstallation.mockRejectedValue({ response: { status: 409, data: refus } })
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir', 'installation_gerer'] })
+    const select = (await screen.findAllByLabelText(/Changer le statut du chantier CH-79/))[0]
+    await act(async () => { fireEvent.change(select, { target: { value: 'en_cours' } }) })
+    expect(mocks.updateInstallation).toHaveBeenCalledWith(79, { statut: 'en_cours' })
+    if (dit) expect(erreur).toHaveBeenCalledWith(refus.detail)
+    else expect(erreur).not.toHaveBeenCalled()
+    erreur.mockRestore()
   })
 
   // Tour 4 (C4-10) — entre l'écriture et la relecture : la carte dit qu'elle se met à jour, garde
@@ -889,6 +960,25 @@ describe('InstallationsPage (CHT28)', () => {
     await act(async () => { relire() })
     expect(await within(colonne).findByText(reussie ? 'Matériel en route' : 'État à relire')).toBeInTheDocument()
     expect(screen.queryByText('Mise à jour…')).toBeNull()
+  })
+
+  it('C10-3 — une référence tapée n’est jamais appelée « numéro de série », et ne lance pas cette recherche', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [{ id: 5, reference: 'CHT-202612-0005', client_nom: 'Villa Cinq', statut: 'installe' }] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: null })
+    const emplacement = document.createElement('div')
+    document.body.append(emplacement)
+    try {
+      renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }, { plein: true, emplacementRecherche: emplacement })
+      await screen.findByText('Villa Cinq')
+      const champ = within(emplacement).getByRole('searchbox')
+      fireEvent.change(champ, { target: { value: 'CHT-202612-0010' } })
+      expect(await screen.findByText(/ne correspond à ces filtres/)).toBeInTheDocument()
+      await act(async () => { await new Promise((ok) => { setTimeout(ok, 400) }) })
+      expect(screen.queryByText(/numéro de série/)).toBeNull()
+      expect(mocks.getInstallations).not.toHaveBeenCalledWith(expect.objectContaining({ serie: expect.anything() }))
+      fireEvent.change(champ, { target: { value: 'cht-202612-0005' } })
+      expect(await screen.findByText('Villa Cinq')).toBeInTheDocument()
+    } finally { emplacement.remove() }
   })
 
   it.each([
@@ -1050,4 +1140,10 @@ describe('InstallationsPage · ACHT1400 : filtre et badge partagés par les vues
     expect(within(screen.getByText('Villa Neuve').closest('button')).getByText('Nouveau')).toBeInTheDocument()
     expect(within(screen.getByText('Villa Tard').closest('button')).queryByText('Nouveau')).toBeNull()
   })
+})
+
+it('étape refusée : le bandeau dit « Cette étape est bloquée » et les raisons, sans mot de code', () => {
+  render(<RaisonsBlocageGate raisons={['Acompte non reçu']} />)
+  expect(screen.getByRole('alert')).toHaveTextContent(/^Cette étape est bloquée\s:• Acompte non reçu$/)
+  expect(screen.getByRole('alert')).not.toHaveTextContent(/gate/i)
 })

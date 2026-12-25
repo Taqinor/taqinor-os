@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
-import useDocumentTitle from '../../../hooks/useDocumentTitle'
+import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import PiedContact, { Icone } from './PiedContact'
 
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844).
@@ -22,6 +22,9 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const NOMBRES = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix']
 const NB = '\u00a0'
+// pictogrammes des documents : le reçu de l'acompte est un ticket, les autres une feuille
+const FEUILLE = 'M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4'
+const TICKET = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
 
 function lireDate(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '')
@@ -42,6 +45,8 @@ function heure(hhmm) {
   if (!m) return null
   return `${Number(m[1])}${NB}h${m[2] === '00' ? '' : `${NB}${m[2]}`}`
 }
+// PC12-01 — « prévue le 28 septembre » à la fin d'un libellé servi : le jour ne quitte pas le mois.
+const dateInsecable = (texte) => (typeof texte === 'string' ? texte.replace(/(\d(?:er)?) (\p{L}+)$/u, `$1${NB}$2`) : texte)
 // Relecture 2, T2-4 — « entre 9 h et 10 h » ne se coupe jamais en fin de ligne.
 const plage = (debut, fin) => `entre${NB}${debut}${NB}et${NB}${fin}`
 // fid-tel-2 — un « prénom » qui est un rôle (« Responsable », « Admin »…) n'est
@@ -51,35 +56,19 @@ const ROLES = new Set(['responsable', 'admin', 'administrateur', 'administratric
   'conseiller', 'conseillère', 'utilisateur', 'utilisatrice', 'support', 'equipe', 'équipe'])
 const estPrenom = (p) => typeof p === 'string' && p.trim() !== '' && !ROLES.has(p.trim().toLowerCase())
 
-// ACHT1406 écart 3 / ACHT1501 — `salutation_client` = { civilite, prenom, nom, appel }
-// (entete_chantier.salutation_client) : « M. Bennani », à défaut le prénom. Rejeu C12
-// tient : un nom de famille seul (ni civilité ni prénom) → « Bonjour » seul, et
-// `client_nom` n'est jamais lu pour saluer.
-// Relecture 3, PC3-07 — le « prénom » d'une société est le début de sa raison sociale
-// (« Hôtel », « Ferme »…) et le contrat ne sert pas le type du client : ces mots ne
-// sont jamais salués, la page dit « Bonjour, » seul.
-const SOCIETES = new Set(['hotel', 'usine', 'ferme', 'cooperative', 'societe', 'ste', 'sarl', 'sa', 'entreprise', 'ets',
-  'etablissement', 'etablissements', 'groupe', 'domaine', 'ecole', 'clinique', 'pharmacie', 'boulangerie', 'restaurant',
-  'cafe', 'riad', 'villa', 'residence', 'syndic', 'association', 'atelier', 'station', 'garage', 'centre', 'complexe',
-  // PC6-02 — noms de lieu
-  'maison', 'immeuble', 'appartement', 'bureau', 'bureaux', 'magasin', 'dar', 'palais', 'mosquee', 'hammam', 'lotissement',
-  'chantier', 'depot', 'hangar'])
-const estSociete = (p) => SOCIETES.has(p.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[\s.'’-]/)[0])
-function appelClient(salutation) {
-  const texte = (v) => (typeof v === 'string' ? v.trim() : '')
-  if (!texte(salutation?.civilite) && !texte(salutation?.prenom)) return null
-  if (!texte(salutation.civilite) && estSociete(texte(salutation.prenom))) return null
-  return texte(salutation.appel) || null
-}
+// ACHT1406 écart 3 / ACHT1501 — le serveur décide qui saluer (`salutation_client.appel` :
+// « M. Bennani », le prénom, ou la personne à joindre dans l'entreprise). Nul : « Bonjour »
+// seul, sans virgule ; `client_nom` n'est jamais lu pour saluer.
+const appelClient = (salutation) => (typeof salutation?.appel === 'string' ? salutation.appel.trim() : '')
 
 // fid-tel-2 — l'intervention du lien (racine de la page publique) porte sa
 // fenêtre d'arrivée : dite quand la pose ne la sert pas déjà. Rien sans heure.
 // ACHT1406 écart 5 — une arrivée « prévue » un jour déjà passé n'est jamais dite
 // (le lien vit jusqu'au lendemain de la date prévue) : la ligne est omise.
 function isoLocal(decalageJours = 0) {
-  const n = new Date()
-  n.setDate(n.getDate() + decalageJours)
-  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`
+  const n = new Date(`${todayLocalIso()}T00:00:00Z`) // le jour du serveur, jamais celui du téléphone
+  n.setUTCDate(n.getUTCDate() + decalageJours)
+  return todayLocalIso(n, 'UTC')
 }
 const aujourdhuiIso = () => isoLocal(0)
 // Relecture 3, PC3-09 — ce qui est déjà arrivé ne porte jamais un jour futur : date tue.
@@ -87,11 +76,10 @@ const datePassee = (iso) => (lireDate(iso) && iso.slice(0, 10) <= aujourdhuiIso(
 // PC3-10 — le jour même, une fois l'heure de fin du créneau passée, le créneau n'est
 // plus annoncé : « ce matin », « cet après-midi », sinon « aujourd'hui ». `null` avant.
 function momentAttendu(jourIso, debut, fin) {
-  const n = new Date()
-  const hhmm = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
+  const hhmm = heureMaroc(Date.now())
   if (!heure(fin) || (jourIso || '').slice(0, 10) !== aujourdhuiIso() || hhmm < fin.slice(0, 5)) return null
-  if (n.getHours() < 12) return 'ce matin'
-  return (debut || fin) >= '12' && n.getHours() < 18 ? 'cet après-midi' : "aujourd'hui"
+  if (hhmm < '12') return 'ce matin'
+  return (debut || fin) >= '12' && hhmm < '18' ? 'cet après-midi' : "aujourd'hui"
 }
 function ligneFenetre(intervention) {
   const debut = heure(intervention?.fenetre_debut)
@@ -137,6 +125,10 @@ function dureeDePose(pose) {
   return jours
 }
 
+const LigneDocument = ({ url, className, children }) => (url
+  ? <a className={className} href={url} target="_blank" rel="noopener noreferrer">{children}</a>
+  : <span className={className}>{children}</span>)
+
 function lignesEquipe(pose, equipe) {
   // prénom absent, vide ou qui n'est pas une personne (un rôle) → « Notre équipe »
   const chef = estPrenom(equipe?.chef_prenom) ? equipe.chef_prenom.trim() : null
@@ -181,7 +173,7 @@ function Puce({ etat }) {
    relue par le bureau (D-CHL5-4), servie par un jeton propre à la photo. Les
    photos d'un même jour tiennent sur UNE ligne, comme la maquette. Rien n'est
    inventé : sans ligne servie, le bloc n'existe pas. */
-const urlSure = (u) => (typeof u === 'string' && (/^\/(?!\/)/.test(u) || /^https:\/\//.test(u)) ? u : null)
+const urlSure = (u) => (typeof u === 'string' && (/^\/(?!\/)/.test(u) || /^(https:\/\/|blob:)/.test(u)) ? u : null)
 function lignesNouvelles(nouvelles) {
   const lignes = []
   for (const n of Array.isArray(nouvelles) ? nouvelles : []) {
@@ -407,9 +399,11 @@ function lignesDeLEtape(etapes, rang, datePose) {
    un bloc « Votre intervention » ajouté, avec le nom d'un compte : bloc retiré. */
 /* fid-tel-2 — `intervention` (facultatif) : { date_prevue, fenetre_debut,
    fenetre_fin } de l'intervention du lien, servis à la racine de la page publique. */
-export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, intervention = null,
-  onRepondre = null }) {
+export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, onRepondre = null }) {
   const s = suivi || {}
+  // Le prochain passage est choisi par le SERVEUR, une fois pour l'aperçu du bureau et pour
+  // chaque lien du client : aucune page n'en choisit un autre.
+  const intervention = s.prochain_passage ?? null
   const { etapes, nouvelles: servies } = avecLeJourDeLaPose(Array.isArray(s.etapes) ? s.etapes : [],
     Array.isArray(s.nouvelles) ? s.nouvelles : [], s.pose)
   const documents = Array.isArray(s.documents) ? s.documents : []
@@ -424,14 +418,10 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const appel = appelClient(s.salutation_client)
   const Titre = `h${niveauTitre}`
   const Sous = `h${Math.min(niveauTitre + 1, 6)}`
-  // ACHT1406 — onglet nommé sur la page publique seulement (niveau 1) ; l'aperçu
-  // interne (niveau 3, fiche) laisse l'onglet de l'ERP tel quel. Marque = nom servi.
   // Phrase « Nous vous écrivons à chaque étape… » de la maquette OMISE (D-CHL5-24,
   // Reda 23/12/2026) : aucun envoi automatique ni avis de date changée n'existe.
-  useDocumentTitle(niveauTitre === 1
-    ? `Suivi de votre installation${s.societe?.nom ? ` · ${s.societe.nom}` : ''}` : null)
 
-  const enRoute = !!arrivee && arrivee.en_route !== false
+  const enRoute = arrivee ? arrivee.en_route !== false : intervention?.en_route === true
   const surPlace = !enRoute && s.pose?.equipe_sur_place === true
   // ACHT1519 — `pose.a_venir` faux : le premier jour prévu est passé et le chantier n'en est
   // pas à la pose. Jamais « est prévue » ni une heure. « À fixer » n'est dit que si le DERNIER
@@ -440,7 +430,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const finPassee = !(lireDate(s.pose?.date_fin) && s.pose.date_fin.slice(0, 10) >= aujourdhuiIso())
   let titre
   if (enRoute) {
-    titre = arrivee.eta_minutes != null
+    titre = arrivee?.eta_minutes != null
       ? `Votre équipe arrive, dans environ ${arrivee.eta_minutes} minutes`
       : 'Votre équipe est en route'
   } else titre = titreDeLEtape(courante, datePose, passee)
@@ -480,7 +470,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   // par entete_chantier.conseiller_du_chantier) ; sinon le numéro de la société.
   const e164 = (prenom ? normalizePhoneE164(s.conseiller?.telephone) : null) || normalizePhoneE164(s.societe?.telephone)
   const nomContact = prenom ? `${prenom},` : s.societe?.nom || null
-  const roleContact = prenom ? 'suit votre dossier' : 'votre installateur'
+  const roleContact = prenom ? s.conseiller.role || 'votre contact' : 'votre installateur'
 
   return (
     <div className="chantiers-v2 ch-suivi">
@@ -495,7 +485,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
           <circle cx="172" cy="24" r="86" fill="none" stroke="currentColor" strokeOpacity="0.08" />
         </svg>
         <div className="ch-suivi__une-corps">
-          <span className="ch-suivi__bonjour">{appel ? `Bonjour ${appel}` : 'Bonjour,'}</span>
+          <span className="ch-suivi__bonjour">{`Bonjour ${appel}`.trim()}</span>
           <Titre className="ch-suivi__titre">{titre}</Titre>
           {lignes.length > 0 && (
             <p className="ch-suivi__detail">{lignes.map((l) => <span key={l}>{l}</span>)}</p>
@@ -521,7 +511,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                 aria-current={e.etat === 'en_cours' ? 'step' : undefined}>
                 <Puce etat={e.etat} />
                 <span className="ch-suivi__libelle">
-                  {e.libelle}
+                  {dateInsecable(e.libelle)}
                   {/* PC3-12 — « Matériel reçu le 15 déc. » */}
                   {date && <span className="ch-suivi__quand">{e.libelle === 'Matériel reçu' ? ' le ' : ' · '}{date}</span>}
                 </span>
@@ -559,18 +549,30 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         {documents.length > 0 ? (
           <ul className="ch-suivi__documents">
             {documents.map((doc) => (
-              <li key={doc.url}>
-                <a className="ch-suivi__document" href={doc.url} target="_blank" rel="noopener noreferrer">
+              <li key={doc.url ?? doc.libelle}>
+                <LigneDocument className="ch-suivi__document" url={doc.url}>
                   <span className="ch-suivi__doc-picto">
-                    <Icone taille={16} trait={1.9} d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4" />
+                    <Icone taille={16} trait={1.9} d={String(doc.url).endsWith('/recu-acompte/') ? TICKET : FEUILLE} />
                   </span>
                   <span className="ch-suivi__doc-nom">
                     {doc.libelle}
-                    {/* PC3-13 — le point médian passe à la ligne AVEC sa date */}
-                    {dateCourte(doc.date) && <span className="ch-suivi__quand"> ·{NB}{dateCourte(doc.date)}</span>}
+                    {/* PC3-13 — le point médian suit sa date ; si elle passe à la ligne, il disparaît */}
+                    {dateCourte(doc.date) && (
+                      <>
+                        <span className="ch-suivi__blanc"> </span>
+                        <span className="ch-suivi__quand"><span className="ch-suivi__point">·{NB}</span>{dateCourte(doc.date)}</span>
+                      </>
+                    )}
                   </span>
-                  <span className="ch-suivi__ouvrir">Ouvrir</span>
-                </a>
+                  {/* Un PDF servi par l'API se télécharge ; un compte rendu est une page qui s'ouvre. */}
+                  {/* Sans adresse (aperçu du bureau, lien pas encore créé) : annoncé, il s'ouvre chez le client. */}
+                  {!doc.url ? <span className="ch-suivi__quand">Sur la page du client</span> : String(doc.url).includes('/api/') ? (
+                    <span className="ch-suivi__ouvrir">
+                      Télécharger
+                      <Icone taille={16} trait={2.2} d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
+                    </span>
+                  ) : <span className="ch-suivi__ouvrir">Ouvrir</span>}
+                </LigneDocument>
               </li>
             ))}
           </ul>

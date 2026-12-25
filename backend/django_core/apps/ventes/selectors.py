@@ -639,7 +639,7 @@ def devis_milestones(token):
 
     # 3) et 4) Matériel / Installation — D-ADOC-3 : lus des jalons portail
     #    SYNCHRONISÉS du chantier (phases `appro` / `pose`), la MÊME ligne que
-    #    « Mes chantiers » (portail.selectors.jalons_du_chantier). Pas de
+    #    « Mes chantiers », datée par la même règle (ACHT1924). Pas de
     #    chantier, ou chantier annulé ⇒ rien n'est fait. Cross-app via
     #    sélecteurs uniquement.
     chantier = None
@@ -652,15 +652,13 @@ def devis_milestones(token):
     jalons_phase = {}
     if chantier is not None and not getattr(chantier, 'annule', False):
         try:
+            from apps.installations.selectors_lot import dates_dites_des_jalons
             from apps.portail.selectors import jalons_du_chantier
-            for j in jalons_du_chantier(devis.company, chantier.id):
-                if j.cle_phase in ('appro', 'pose') and j.atteint:
-                    jalons_phase.setdefault(j.cle_phase, j)
+            jalons_phase = dates_dites_des_jalons(
+                devis.company, chantier.id, jalons_du_chantier(devis.company, chantier.id))
         except Exception:  # noqa: BLE001 — best-effort (D-ENF22-BLE001)
             logger.warning("selectors.devis_milestones : erreur ignorée (mode dégradé)", exc_info=True)
             jalons_phase = {}
-    j_appro = jalons_phase.get('appro')
-    j_pose = jalons_phase.get('pose')
 
     # 5) Facturé — au moins une facture HORS brouillon / annulée.
     # AUD114 — `bc.factures` N'EXISTE PAS : l'accesseur inverse de
@@ -684,11 +682,11 @@ def devis_milestones(token):
          'done': bool(acompte_recu),
          'date': _iso_jalon(getattr(paiement, 'date_paiement', None))},
         {'key': 'materiel', 'label': 'Matériel commandé',
-         'done': j_appro is not None,
-         'date': _iso_jalon(getattr(j_appro, 'date_jalon', None))},
+         'done': 'appro' in jalons_phase,
+         'date': _iso_jalon(jalons_phase.get('appro'))},
         {'key': 'installation', 'label': 'Installation',
-         'done': j_pose is not None,
-         'date': _iso_jalon(getattr(j_pose, 'date_jalon', None))},
+         'done': 'pose' in jalons_phase,
+         'date': _iso_jalon(jalons_phase.get('pose'))},
         {'key': 'facture', 'label': 'Facturé',
          'done': facture is not None,
          'date': _iso_jalon(getattr(facture, 'date_emission', None))},

@@ -17,7 +17,7 @@ Run :
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.db.models import Sum
+from django.db.models import F, Sum
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -190,8 +190,9 @@ class FactureSortieUniqueTests(TestCase):
         from apps.installations.models import Intervention
         intervention = Intervention.objects.create(
             company=self.company, installation=inst)
-        field_capture.validate_consommation(
-            field_capture.ensure_consommation(intervention), self.user)
+        cons = field_capture.ensure_consommation(intervention)
+        cons.lignes.update(quantite_utilisee=F('quantite_prevue'))
+        field_capture.validate_consommation(cons, self.user)
 
     def _installe(self, devis, inst):
         inst.refresh_from_db()

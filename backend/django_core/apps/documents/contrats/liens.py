@@ -8,13 +8,17 @@ compte : le client y lit le PDF et, pour un acte émis signable à distance
 (``signable_a_distance``), y trace sa signature.
 
 Le jeton est signé (``django.core.signing``, sel propre à ce module) et ne
-nomme qu'UN acte et une langue ; il vit ``DUREE_JOURS`` jours. Aucune table :
-le lien suit l'acte. Il sert la version EN VIGUEUR tant que l'acte est émis ou
-signé, et plus rien dès que l'acte est rouvert (brouillon) ou annulé, ou que
-son chantier est annulé.
+nomme qu'UN acte, dans UNE version, et une langue ; il vit ``DUREE_JOURS``
+jours. Aucune table : le lien suit l'acte. Il sert la version pour laquelle il
+a été préparé tant qu'elle est émise ou signée, et plus rien dès que l'acte
+est rouvert, régénéré ou annulé, ou que son chantier est annulé : un acte
+ré-émis (version suivante) se remet par un nouveau lien.
 """
+from datetime import datetime, timezone
+
 from django.core import signing
 
+from . import identite_client as IC
 from . import types as T
 
 _SEL = 'documents.contrats.lien-public'
@@ -57,8 +61,10 @@ _SALUTS = {'fr': ('Bonjour {nom},', 'Bonjour,'),
 
 
 def envoyable(acte):
-    """L'acte peut-il être remis au client ? Émis ou signé, chantier vivant."""
-    return acte.statut in STATUTS_ENVOYABLES and not acte.chantier.annule
+    """L'acte peut-il être remis au client ? Émis ou signé, chantier vivant,
+    et établi au nom du client d'aujourd'hui (``identite_client``)."""
+    return (acte.statut in STATUTS_ENVOYABLES and not acte.chantier.annule
+            and not IC.autre_client(acte))
 
 
 def signable_a_distance(acte):
@@ -70,11 +76,12 @@ def signable_a_distance(acte):
 
 
 def jeton_public(acte, langue=T.LANGUE_DEFAUT, sans_montant=False):
-    """Jeton du lien public de ``acte`` dans ``langue``. ``sans_montant``
+    """Jeton du lien public de ``acte``, dans sa version du moment
+    (ACTR33) et dans ``langue``. ``sans_montant``
     (D-CHL5-18, lien remis par qui ne voit pas les prix de vente) : la page,
     le PDF et la signature du lien sont ceux de la version sans montant ; la
     marque n'est posée que dans ce cas (les autres jetons sont inchangés)."""
-    donnees = {'a': acte.pk, 'l': langue}
+    donnees = {'a': acte.pk, 'l': langue, 'v': acte.version}
     if sans_montant and acte.type in T.TYPES_SANS_MONTANT:
         donnees['s'] = 1
     brut = signing.dumps(donnees, salt=_SEL)
@@ -85,18 +92,19 @@ def jeton_public(acte, langue=T.LANGUE_DEFAUT, sans_montant=False):
 
 
 def lire_jeton(jeton):
-    """``(id de l'acte, langue)`` d'un jeton valide, sinon ``None`` (absent,
-    altéré, expiré, de forme inattendue). Jamais d'exception : un jeton est
-    une entrée non fiable."""
+    """``(id de l'acte, langue, version)`` d'un jeton valide, sinon ``None``
+    (absent, altéré, expiré, sans version, de forme inattendue). Jamais
+    d'exception : un jeton est une entrée non fiable."""
     try:
         donnees = signing.loads(str(jeton or '').replace('.', ':'),
                                 salt=_SEL, max_age=_AGE_MAX_S)
         acte_id, langue = int(donnees['a']), donnees['l']
+        version = int(donnees['v'])
     except (signing.BadSignature, KeyError, TypeError, ValueError):
         return None
     if langue not in T.LANGUES:
         return None
-    return acte_id, langue
+    return acte_id, langue, version
 
 
 def jeton_sans_montant(jeton):
@@ -110,23 +118,54 @@ def jeton_sans_montant(jeton):
     return isinstance(donnees, dict) and donnees.get('s') == 1
 
 
+def lien_prepare_le(jeton):
+    """Quand le lien de ce jeton (déjà lu valide par ``lire_jeton``) a été
+    préparé, en ISO : l'horodatage que la signature du jeton couvre déjà."""
+    secondes = signing.b62_decode(jeton.split('.')[-2])
+    return datetime.fromtimestamp(secondes, timezone.utc).isoformat()
+
+
 def telephone_du_client(chantier):
     """Numéro auquel écrire : le premier numéro EXPLOITABLE parmi celui du
     devis de la vente (WhatsApp du lead, puis téléphone) et le téléphone de
     la fiche client ; ``''`` si aucun ne l'est. Un numéro mal saisi sur le
-    lead ne cache donc pas le bon numéro de la fiche client."""
+    lead ne cache donc pas le bon numéro de la fiche client. Chantier passé
+    à un AUTRE client que celui du devis : le numéro du devis est écarté
+    (l'acte est au nom du client du chantier, lui seul le signe)."""
     from apps.ventes.utils.phone import normalize_phone_e164
     candidats = []
     devis = getattr(chantier, 'devis', None)
-    if devis is not None:
+    client = getattr(chantier, 'client', None)
+    if devis is not None and (client is None or devis.client_id == client.pk):
         from apps.ventes.utils.whatsapp import devis_recipient_phone
         candidats.append(devis_recipient_phone(devis))
-    client = getattr(chantier, 'client', None)
     candidats.append(getattr(client, 'telephone', '') if client else '')
     for numero in candidats:
         if numero and normalize_phone_e164(numero):
             return numero
     return ''
+
+
+def client_oppose(chantier, numero=''):
+    """Le client du chantier a-t-il demandé à ne plus être contacté ?
+    D-ACTR-12 : la remise d'un acte reste permise, l'écran AVERTIT l'agent.
+    Vrai quand le lead du chantier, celui de la vente ou la fiche client
+    est marqué « ne plus contacter », ou qu'une opposition de la société
+    porte sur l'e-mail du client, son téléphone ou le numéro retenu pour
+    l'envoi. Lu par les
+    sélecteurs du CRM (même règle que le SAV). Lecture pure."""
+    from apps.crm.selectors import peut_contacter, porte_une_opposition
+    client = getattr(chantier, 'client', None)
+    devis = getattr(chantier, 'devis', None)
+    # Le chantier porte son propre lead : l'opposition peut n'être que là.
+    for porteur in (chantier, devis, client):
+        if porteur is not None and not peut_contacter(porteur):
+            return True
+    return bool(porte_une_opposition(
+        chantier.company_id,
+        email=getattr(client, 'email', None) or None,
+        telephone=getattr(client, 'telephone', None) or None,
+        whatsapp=numero or None))
 
 
 def message_whatsapp(acte, langue, lien):

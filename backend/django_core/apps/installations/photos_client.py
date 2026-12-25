@@ -28,6 +28,7 @@ MESSAGE_PHOTO_ETRANGERE = "Cette photo n'est pas une photo de cette intervention
 MESSAGE_ANNULEE = 'Intervention annulée : aucune photo à choisir.'
 TEXTE_NOUVELLE = 'Photo de votre chantier'
 URL_PUBLIQUE = '/api/django/public/installations/photo-client/{token}/'
+URL_BUREAU = '/api/django/installations/chantiers/{chantier}/photos-client/{photo}/fichier/'
 
 
 class ChoixRefuse(Exception):
@@ -111,11 +112,19 @@ def photos_du_chantier(installation, peut_relire=False):
 
 
 def nombre_de_photos(installation):
-    """Tour 5, N-2 — combien de photos la galerie de la fiche montre
-    (``photos_du_chantier``) : le compteur « Photos » du fil les ajoute à
-    celles jointes au chantier (les siennes sont jointes aux interventions,
-    donc jamais comptées deux fois)."""
-    return _du_chantier(installation).count()
+    """Les photos des INTERVENTIONS du chantier (annulées comprises : elles
+    existent), que le compteur « Photos » du fil ajoute à celles jointes au
+    chantier. Une photo est une image (``_images``) : le son d'un mémo n'en est
+    pas une. Celles choisies pour le client en font partie, donc jamais
+    comptées deux fois. Une requête."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.records.models import Attachment
+    return Attachment.objects.filter(
+        company_id=installation.company_id, mime__startswith='image/',
+        content_type=ContentType.objects.get_for_model(Intervention),
+        object_id__in=Intervention.objects.filter(
+            installation=installation, company_id=installation.company_id).values('pk')).count()
 
 
 def relire(installation, photo_id, accepter, user):
@@ -165,10 +174,7 @@ def nouvelles_du_chantier(installation):
     from django.utils import timezone
     aujourd_hui = timezone.localdate()
     lignes = []
-    photos = (PhotoClient.objects
-              .filter(installation=installation, company_id=installation.company_id,
-                      etat=PhotoClient.Etat.ACCEPTEE, intervention__annulee=False,
-                      intervention__date_prevue__isnull=False)
+    photos = (_acceptees(installation)
               .order_by('intervention__date_prevue', 'id')
               .values_list('token', 'intervention__date_prevue', 'relue_le'))
     for token, jour, relue in photos:
@@ -177,6 +183,36 @@ def nouvelles_du_chantier(installation):
         lignes.append({'type': 'photo', 'date': jour.isoformat(), 'texte': TEXTE_NOUVELLE,
                        'photo_url': URL_PUBLIQUE.format(token=token)})
     return lignes
+
+
+def _acceptees(installation):
+    """Les photos que la page du client montre (``nouvelles_du_chantier``)."""
+    return _du_chantier(installation).filter(
+        etat=PhotoClient.Etat.ACCEPTEE, intervention__annulee=False,
+        intervention__date_prevue__isnull=False)
+
+
+def apercu_du_bureau(installation, suivi):
+    """Décision du 24/12/2026 — l'aperçu « Ce que voit le client » lit ses
+    photos par la SESSION de l'employé (``URL_BUREAU``) : tant que le client n'a
+    pas de lien servi, l'adresse publique répond 404. La page publique, elle,
+    ne change pas ; aucune adresse signée n'existe."""
+    lignes = [n for n in suivi['nouvelles'] if n['type'] == 'photo']
+    if lignes:
+        ids = {URL_PUBLIQUE.format(token=token): pk for token, pk in
+               _acceptees(installation).values_list('token', 'pk')}
+        for ligne in lignes:
+            photo = ids.get(ligne['photo_url'])
+            if photo:  # sinon retirée à l'instant : l'adresse publique, qui répond 404
+                ligne['photo_url'] = URL_BUREAU.format(chantier=installation.pk, photo=photo)
+    return suivi
+
+
+def photo_de_l_apercu(installation, photo_id):
+    """La pièce jointe d'une photo ACCEPTÉE de CE chantier, sinon ``None``."""
+    photo = (_acceptees(installation).select_related('attachment')
+             .filter(pk=photo_id, attachment__mime__startswith='image/').first())
+    return photo.attachment if photo else None
 
 
 def photo_de_l_intervention(intervention, attachment_id):

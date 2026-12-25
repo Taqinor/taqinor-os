@@ -23,6 +23,8 @@ import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { useConfirmDialog, toast } from '../../ui/confirm'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { frenchError } from '../../lib/frenchError'
+import { useEstDirecteur } from '../../hooks/useHasPermission'
+import { roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
 
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
 // qu'il tait, est dit ici (jamais deux toasts pour une erreur).
@@ -53,6 +55,7 @@ const isAdminRole = (r) => {
 
 export default function UsersManagement() {
   const currentUsername = useSelector(s => s.auth.user?.username)
+  const estDirecteur = useEstDirecteur()
   const navigate = useNavigate()
   const { confirm: askConfirm } = useConfirmDialog()
   const [users, setUsers] = useState([])
@@ -527,7 +530,9 @@ export default function UsersManagement() {
                     </SelectTrigger>
                     <SelectContent>
                       {roles.map(r => (
-                        <SelectItem key={r.id} value={String(r.id)}>{roleOptionLabel(r)}</SelectItem>
+                        <SelectItem key={r.id} value={String(r.id)} disabled={roleReserve(r, estDirecteur)}>
+                          {roleOptionLabel(r)}{roleReserve(r, estDirecteur) && SUFFIXE_RESERVE}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -715,7 +720,10 @@ export default function UsersManagement() {
                           accès administrateur). */}
                       {!editUser.is_protected && <SelectItem value="__none__">—</SelectItem>}
                       {(editUser.is_protected ? roles.filter(isAdminRole) : roles).map(r => (
-                        <SelectItem key={r.id} value={String(r.id)}>{roleOptionLabel(r)}</SelectItem>
+                        <SelectItem key={r.id} value={String(r.id)}
+                                    disabled={roleReserve(r, estDirecteur, editUser.role)}>
+                          {roleOptionLabel(r)}{roleReserve(r, estDirecteur, editUser.role) && SUFFIXE_RESERVE}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>

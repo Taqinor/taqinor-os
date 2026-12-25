@@ -1,5 +1,7 @@
+import savApi from '../../api/savApi'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 
@@ -145,6 +147,95 @@ describe('PreparationPanel — ERR-QAH-CHANTIERS-PREPARATION-MATERIEL-DISAPPEARS
   })
 })
 
+// Une écriture servie `false` retire son bouton ; servie `true` ou non servie (copie ancienne), rien ne change.
+const PRESENT_OU_NON = [['refusée', false, 0], ['ouverte', true, 1], ['non servie', undefined, 1]]
+const servies = (cles, valeur) => (valeur === undefined ? { ecritures: undefined }
+  : { ecritures: Object.fromEntries(cles.map((c) => [c, valeur])) })
+
+describe('PreparationPanel — écritures servies', () => {
+  const LISTE = {
+    ...prepPayload([1]), nb_manques: 1, outils: [{ id: 5, libelle: 'Perceuse', coche: true }],
+  }
+  LISTE.materiel[1].manquant = true
+  const ouvrir = async (droits, liste = LISTE) => {
+    api.getPreparation.mockResolvedValue({ data: liste })
+    render(<MemoryRouter><PreparationPanel intervention={{ id: 11, installation: 12, ...droits }} /></MemoryRouter>)
+    await screen.findByText('Ligne 2')
+  }
+
+  it.each(PRESENT_OU_NON)('« Commander les manques » %s : le manque reste lu', async (_cas, valeur, n) => {
+    await ouvrir(servies(['commander_manques'], valeur))
+    expect(screen.queryAllByRole('button', { name: /Commander les manques/ })).toHaveLength(n)
+    expect(screen.getByText('Manquant')).toBeInTheDocument()
+    expect(screen.queryAllByText(/^Lignes manquantes : 1$/)).toHaveLength(1 - n)
+    // Une autre écriture refusée ne touche pas la demande d'achat, simple lien.
+    expect(screen.getByRole('button', { name: /Nouvelle demande d'achat/ })).toBeInTheDocument()
+  })
+
+  it.each(PRESENT_OU_NON)('coches du matériel et de l’outillage %s : l’état de chaque ligne reste lu', async (_cas, valeur, n) => {
+    await ouvrir(servies(['cocher_materiel', 'cocher_outil'], valeur))
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(n * 11)
+    expect(screen.queryAllByText('Chargé')).toHaveLength((1 - n) * 2)
+    expect(screen.queryAllByText('À charger')).toHaveLength((1 - n) * 9)
+    expect(screen.getByText('Perceuse')).toBeInTheDocument()
+  })
+
+  it('chaque coche suit sa clé : outillage seul refusé, le matériel se coche encore', async () => {
+    await ouvrir({ ecritures: { cocher_materiel: true, cocher_outil: false } })
+    expect(screen.getAllByRole('checkbox')).toHaveLength(10)
+    expect(screen.getAllByText('Chargé')).toHaveLength(1)
+  })
+
+  it.each(PRESENT_OU_NON)('« Confirmer « Tout est chargé » » %s : le bouton et sa consigne vont ensemble', async (_cas, valeur, n) => {
+    await ouvrir(servies(['confirmer_charge'], valeur))
+    expect(screen.queryAllByRole('button', { name: 'Confirmer « Tout est chargé »' })).toHaveLength(n)
+    expect(screen.queryAllByText(/est requise avant de quitter/)).toHaveLength(n)
+  })
+
+  it('déjà confirmée, confirmation refusée à ce compte : « Tout est chargé » se lit, sans bouton', async () => {
+    await ouvrir(servies(['confirmer_charge'], false), { ...LISTE, tout_charge: true })
+    expect(screen.getByText('Tout est chargé')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tout est chargé/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('TrajetPanel — écritures servies', () => {
+  const PHRASE = /^Acceptez d'abord la notice de position dans/
+  const ecran = (droits) => <MemoryRouter><TrajetPanel intervention={{ id: 11, ...droits }} /></MemoryRouter>
+  const nombre = (name) => screen.queryAllByRole('button', { name }).length
+
+  it.each([['depart_depot', 'Départ dépôt', 'Check-in (arrivée)'], ['checkin', 'Check-in (arrivée)', 'Départ dépôt'],
+    ['retour', 'Retour dépôt', 'Départ dépôt']])(
+    '%s : son bouton suit sa clé, l’autre geste reste', (cle, bouton, autre) => {
+      for (const [, valeur, n] of PRESENT_OU_NON) {
+        const { unmount } = render(ecran(servies([cle], valeur)))
+        expect(nombre(bouton)).toBe(n)
+        expect(nombre(autre)).toBe(1)
+        expect(screen.queryByText(PHRASE)).not.toBeInTheDocument()
+        unmount()
+      }
+    })
+
+  it('notice de position pas acceptée : la phrase et son lien à la place des deux boutons, qui reviennent à la relecture', () => {
+    const { rerender } = render(ecran({ ecritures: { depart_depot: true, checkin: true, position: false } }))
+    expect(nombre('Départ dépôt') + nombre('Check-in (arrivée)')).toBe(0)
+    // Le retour ne relève pas la position : il reste.
+    expect(nombre('Retour dépôt')).toBe(1)
+    expect(screen.getByText(PHRASE)).toHaveTextContent("Acceptez d'abord la notice de position dans « Ma journée ».")
+    expect(screen.getByRole('link', { name: 'Ma journée' })).toHaveAttribute('href', '/ma-journee')
+    rerender(ecran({ ecritures: { depart_depot: true, checkin: true, position: true } }))
+    expect(nombre('Départ dépôt') + nombre('Check-in (arrivée)')).toBe(2)
+    expect(screen.queryByText(PHRASE)).not.toBeInTheDocument()
+  })
+
+  it('gestes refusés à ce compte : accepter la notice n’y changerait rien, la phrase ne se montre pas', () => {
+    render(ecran({ ecritures: { depart_depot: false, checkin: false, position: false } }))
+    expect(screen.queryByText(PHRASE)).not.toBeInTheDocument()
+    // Les heures notées restent lues.
+    expect(screen.getByText('Arrivée sur site')).toBeInTheDocument()
+  })
+})
+
 describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
   it('intervention terminée : 409 affiché, motif saisi, renvoi avec motif', async () => {
     const user = userEvent.setup()
@@ -156,8 +247,9 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
       .mockRejectedValueOnce({ response: { status: 409, data: {
         detail: 'Intervention terminée : indiquez le motif de la suppression.' } } })
       .mockResolvedValueOnce({ data: null })
-    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    render(<ConfirmProvider><MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter></ConfirmProvider>)
     await user.click(await screen.findByTitle('Supprimer la photo'))
+    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
     expect(await screen.findByText(
       'Intervention terminée : indiquez le motif de la suppression.')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Motif de la suppression'), 'Doublon')
@@ -165,6 +257,50 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
     await waitFor(() => expect(api.supprimerPhoto).toHaveBeenCalledTimes(2))
     expect(api.supprimerPhoto.mock.calls[0]).toEqual([11, 9, ''])
     expect(api.supprimerPhoto.mock.calls[1]).toEqual([11, 9, 'Doublon'])
+  })
+
+  it('P410-03 — le son d’un mémo n’est pas une photo : ni vignette, ni corbeille', async () => {
+    const son = { id: 21, url: 'http://x/m.wav', filename: 'm.wav', mime: 'audio/wav', created_at: null }
+    const image = { id: 22, url: 'http://x/t.jpg', filename: 't.jpg', mime: 'image/jpeg', created_at: null }
+    api.getPhotos.mockResolvedValue({ data: { groupes: {}, autres: [{ cle: 'vieux', photos: [son] }], sans_creneau: [son, image], obligatoires_manquants: [] } })
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Supprimer la photo t.jpg' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /m\.wav/ })).toBeNull()
+  })
+
+  it('photo d’un créneau retiré : la confirmation dit son nom, jamais « chantier_nettoye »', async () => {
+    api.getPhotos.mockResolvedValue({ data: { groupes: {}, obligatoires_manquants: [], autres: [{ cle: 'chantier_nettoye', libelle: 'chantier_nettoye',
+      photos: [{ id: 23, url: 'http://x/n.jpg', filename: 'n.jpg', mime: 'image/jpeg', created_at: null, peut_supprimer: true }] }] } })
+    render(<ConfirmProvider><MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter></ConfirmProvider>)
+    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer la photo n.jpg' }))
+    expect(await screen.findByText(/Chantier nettoyé/)).toBeInTheDocument()
+    expect(screen.queryByText(/chantier_nettoye/)).toBeNull()
+  })
+
+  it('la corbeille demande d’abord ; « Garder » ne supprime rien, « Supprimer » supprime et le dit', async () => {
+    const user = userEvent.setup()
+    const native = vi.spyOn(window, 'confirm')
+    const onChanged = vi.fn()
+    toasts.success.mockClear(); api.supprimerPhoto.mockReset()
+    api.supprimerPhoto.mockResolvedValue({ data: null })
+    api.getPhotos.mockResolvedValue({ data: {
+      groupes: { avant: [{ cle: 's1', libelle: 'Toit', photos: [
+        { id: 9, url: 'http://x/p.jpg', filename: 'p.jpg', created_at: '2026-12-25T08:12:00Z' }] }] },
+      autres: [], obligatoires_manquants: [] } })
+    render(<ConfirmProvider><MemoryRouter><PhotosPanel intervention={{ id: 11 }} onChanged={onChanged} /></MemoryRouter></ConfirmProvider>)
+    await user.click(await screen.findByTitle('Supprimer la photo'))
+    expect(await screen.findByText(/^Photo « Toit » du 25\/12\/2026/)).toBeInTheDocument()
+    expect(api.supprimerPhoto).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Garder' }))
+    await waitFor(() => expect(screen.queryByText('Supprimer cette photo ?')).not.toBeInTheDocument())
+    expect(api.supprimerPhoto).not.toHaveBeenCalled()
+    await user.click(screen.getByTitle('Supprimer la photo'))
+    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+    expect(api.supprimerPhoto.mock.calls).toEqual([[11, 9, '']])
+    expect(toasts.success).toHaveBeenCalledWith('Photo supprimée.')
+    expect(native).not.toHaveBeenCalled()
+    native.mockRestore()
   })
 })
 
@@ -178,6 +314,20 @@ describe('PhotosPanel — rejeu P4-1', () => {
     expect(within(gestes).getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['Photo', 'Rafale', 'Caméra'])
     expect(gestes).toHaveClass('flex-wrap')
     expect(gestes.closest('[data-tete-creneau]')).toHaveClass('flex-wrap')
+  })
+  it.each(PRESENT_OU_NON)('ajout de photo %s : les gestes de prise vont ensemble, la photo prise se voit toujours', async (_cas, valeur, n) => {
+    api.getPhotos.mockResolvedValue(avecPhoto)
+    const { container } = render(<MemoryRouter><PhotosPanel intervention={{ id: 11, ...servies(['ajouter_photo'], valeur) }} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Voir la photo p.jpg' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: /^(Photo|Rafale|Caméra)$/ })).toHaveLength(n * 3)
+    expect(container.querySelectorAll('input[type=file]')).toHaveLength(n * 2)
+    expect(screen.getByText('Obligatoire')).toBeInTheDocument()
+  })
+  it.each(PRESENT_OU_NON)('photos non chargées, ajout %s : « Prendre une photo sans emplacement » suit la clé', async (_cas, valeur, n) => {
+    api.getPhotos.mockRejectedValue(new Error('Network Error'))
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 987, ...servies(['ajouter_photo'], valeur) }} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: 'Prendre une photo sans emplacement' })).toHaveLength(n)
   })
   it('défaut 1 — image en 404 : dite en clair, sur la vignette et en grand, jamais une image cassée', async () => {
     api.getPhotos.mockResolvedValue(avecPhoto)
@@ -356,7 +506,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
 
   it('lot 3 (ACHT1521, R5-3) — journée terminée : le temps 4 ne dit plus « à venir », il dit l’heure du retour', async () => {
     const { container } = render(<MemoryRouter>
-      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00Z', journee_terminee_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     const temps4 = container.querySelector('[data-etape="Fin de journée"]')
     expect(temps4).toHaveAttribute('data-etat', 'fait')
@@ -368,10 +518,13 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.getByRole('link', { name: /Fin de journée/ })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
   })
 
-  it('rejeu P4-1 (défaut 8) — journée finie, sécurité non signée : plus de geste de travail, l’état réel de chaque temps', async () => {
+  it.each([
+    ['', '2026-12-18T17:05:00Z'],
+    [', retour noté avant l’heure d’arrivée', '2026-12-18T02:37:00Z'],
+  ])('rejeu P4-1 (défaut 8) — journée finie%s, sécurité non signée : plus de geste de travail, l’état réel de chaque temps', async (_cas, fin) => {
     api.getSafety.mockResolvedValue({ data: { signe: false, items: [{ cle: 'harnais', libelle: 'Harnais', coche: false }] } })
     const { container } = render(<MemoryRouter>
-      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: fin, journee_terminee_le: fin }} /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: 'Sécurité : non signée. Ouvrir' })).toBeInTheDocument()
     expect(container.querySelector('.ch-toit__compte').textContent).toBe('Journée terminée')
     expect(container.querySelector('.ch-toit__courante')).toBeNull()
@@ -419,6 +572,70 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(api.cocherChecklistMuet).toHaveBeenCalledWith(12, { cle: 'a', fait: false })
   })
 
+  // `ecritures` de l'arrêt, une clé changée ; non servie : l'arrêt gardé avant ces drapeaux.
+  const arretServi = (cle, valeur) => ({ ...STOP, ecritures: valeur === undefined ? undefined : { ...STOP.ecritures, [cle]: valeur } })
+
+  it.each(PRESENT_OU_NON)('check-list %s : cases sur l’écran et dans la liste entière, les étapes se lisent toujours', async (_cas, valeur, n) => {
+    const { container } = render(<MemoryRouter><SurLeToit intervention={arretServi('chantier_cocher_checklist', valeur)} /></MemoryRouter>)
+    // Les deux points suivants, sur l'écran.
+    expect(await screen.findByText('Câbles attachés')).toHaveTextContent(n ? /^Câbles attachés$/ : /^Câbles attachésÀ faire$/)
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(n * 2)
+    expect(container.querySelector('[data-compteur="checklist"]')).toHaveTextContent('11 / 11')
+    // La liste entière.
+    const nom = `Check-list : 11 sur 11. Voir tout${n ? ', cocher ou décocher' : ''}`
+    await userEvent.click(screen.getByRole('button', { name: nom }))
+    const volet = await screen.findByRole('dialog', { name: 'Check-list' })
+    const faite = await within(volet).findByText('Rails posés')
+    expect(within(volet).queryAllByRole('checkbox')).toHaveLength(n * 4)
+    if (!n) {
+      expect(faite).toHaveTextContent('Rails posés Fait')
+      expect(within(volet).getAllByText('À faire')).toHaveLength(3)
+      expect(volet).not.toHaveTextContent(/coche/i)
+    }
+  })
+
+  it.each(PRESENT_OU_NON)('ajout de photo %s : bouton or et tuiles à prendre suivent la clé, les photos prises s’ouvrent', async (_cas, valeur, n) => {
+    file.photos = []
+    const { container } = render(<MemoryRouter><SurLeToit intervention={arretServi('ajouter_photo', valeur)} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Voir la photo Rails' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: 'Prendre la photo suivante' })).toHaveLength(n)
+    expect(screen.queryAllByRole('button', { name: /^(Étiquettes|Vue d'ensemble)/ })).toHaveLength(n * 2)
+    expect(container.querySelectorAll('input[type=file]')).toHaveLength(n)
+    // Ce qui manque se lit toujours.
+    expect(screen.getByText('Étiquettes').closest('.ch-toit__tuile')).toHaveTextContent(n ? 'Étiquettessuivante' : 'Étiquettesà prendre')
+  })
+
+  it('photo refusée à ce compte, avant l’arrivée : pas de « Photo possible une fois… » sans bouton photo', async () => {
+    render(<MemoryRouter><SurLeToit intervention={{ ...arretServi('ajouter_photo', false), arrivee_site_le: null }} /></MemoryRouter>)
+    await screen.findByRole('button', { name: 'Note vocale' })
+    expect(screen.queryByText(/Photo possible/)).not.toBeInTheDocument()
+  })
+
+  it.each(PRESENT_OU_NON)('« Scanner » et la note vocale %s : chacun suit sa clé, le compte des séries reste lu', async (_cas, valeur, n) => {
+    for (const [cle, bouton, autre] of [['ajouter_serial', 'Scanner', 'Note vocale'], ['ajouter_memo', 'Note vocale', 'Scanner']]) {
+      const { container, unmount } = render(<MemoryRouter><SurLeToit intervention={arretServi(cle, valeur)} /></MemoryRouter>)
+      await screen.findByText('3 sur 3')
+      expect(screen.queryAllByRole('button', { name: bouton })).toHaveLength(n)
+      expect(screen.getByRole('button', { name: autre })).toBeInTheDocument()
+      expect(container.querySelector('[data-compteur="series"]')).toHaveTextContent('148 / 216 appareils')
+      unmount()
+    }
+  })
+
+  it.each(PRESENT_OU_NON)('hors ligne, note vocale %s : « La dictée demande le réseau » ne se dit qu’avec le micro', async (_cas, valeur, n) => {
+    file.etat = { online: false }
+    render(<MemoryRouter><SurLeToit intervention={arretServi('ajouter_memo', valeur)} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(screen.queryAllByText(/La dictée demande le réseau/)).toHaveLength(n)
+  })
+
+  it.each(PRESENT_OU_NON)('signature du client %s, avant le dernier jour : la règle se lit, le passage outre suit la clé', async (_cas, valeur, n) => {
+    const stop = { ...arretServi('signer_client', valeur), jour_chantier: { n: 2, total: 4 }, signe_le: null }
+    render(<MemoryRouter initialEntries={['/ma-journee/sur-le-toit/31?detail=signature']}><SurLeToit intervention={stop} /></MemoryRouter>)
+    expect(await screen.findByText('Le client signe le dernier jour.')).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: "Faire signer aujourd'hui quand même" })).toHaveLength(n)
+  })
+
   it('verdict tour 1 — le Retour du téléphone depuis le détail ramène à « Sur le toit », pas à Ma journée', async () => {
     const Retour = () => { const n = useNavigate(); return <button type="button" onClick={() => n(-1)}>Retour du téléphone</button> }
     render(<MemoryRouter initialEntries={['/ma-journee', '/ma-journee/sur-le-toit/31']} initialIndex={1}>
@@ -461,7 +678,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
 
   it('rejeu P4-1 (défaut 8) — dernier jour, retour noté sans « Terminée » : les gestes restent pour compléter', async () => {
     const { container } = render(<MemoryRouter>
-      <SurLeToit intervention={{ ...STOP, jour_chantier: { n: 4, total: 4 }, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
+      <SurLeToit intervention={{ ...STOP, jour_chantier: { n: 4, total: 4 }, retour_depot_le: '2026-12-18T17:05:00Z', journee_terminee_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     expect(container.querySelector('.ch-toit__or')).toHaveTextContent('Prendre la photo suivante')
   })
@@ -573,8 +790,8 @@ describe('PhotosPanel — verdict P4 n°1 (G4)', () => {
 })
 
 describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a compté zéro', () => {
-  const infos = (ticketsSav) => {
-    api.getInstallation.mockResolvedValue({ data: { tickets_sav: ticketsSav } })
+  const infos = (ticketsSav, autres) => {
+    api.getInstallation.mockResolvedValue({ data: { tickets_sav: ticketsSav, ...autres } })
     return render(<MemoryRouter><TrajetPanel intervention={{ id: 11, installation: 73 }} /></MemoryRouter>)
   }
   const servi = (variante) => exempleContrat('installations', 'chantier_pret_a_poser', variante).tickets_sav
@@ -593,5 +810,105 @@ describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a
     infos(undefined)
     expect(await screen.findByText('Tickets SAV non chargés.')).toBeInTheDocument()
     expect(screen.queryByText('Aucun ticket SAV ouvert.')).toBeNull()
+  })
+
+  it.each([
+    ['réservé', { nombre: 3, visibles: 0, code: 'droit_manquant', motif: '3 équipements — réservés au SAV' }, 'Équipements : 3 équipements — réservés au SAV.'],
+    ['zéro', { nombre: 0, visibles: 0, code: null, motif: null }, 'Aucun équipement enregistré.'],
+  ])('`equipements_parc` servi, %s : la phrase vient du serveur', async (_cas, equipements_parc, phrase) => {
+    infos(servi('exemple_vide'), { equipements_parc })
+    expect(await screen.findByText(phrase)).toBeInTheDocument()
+  })
+
+  it('liste d’équipements vide ou refusée : jamais « Aucun équipement enregistré. »', async () => {
+    const { unmount } = infos(servi('exemple_vide'))
+    expect(await screen.findByText('Infos client')).toBeInTheDocument()
+    expect(screen.queryByText(/Aucun équipement/)).toBeNull()
+    unmount()
+    savApi.getEquipements.mockRejectedValueOnce({ response: { status: 403 } })
+    infos(servi('exemple_vide'))
+    expect(await screen.findByText('Infos client')).toBeInTheDocument()
+    expect(screen.queryByText(/Aucun équipement/)).toBeNull()
+  })
+
+  it('lectures refusées (403) : « réservés », sans « Réessayer » qui ne changerait rien', async () => {
+    savApi.getEquipements.mockRejectedValueOnce({ response: { status: 403 } })
+    savApi.getTickets.mockRejectedValueOnce({ response: { status: 403 } })
+    infos(undefined)
+    expect(await screen.findByText('Équipements réservés : votre profil ne permet pas de les lire.')).toBeInTheDocument()
+    expect(screen.getByText('Tickets SAV réservés : votre profil ne permet pas de les lire.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+    expect(screen.queryByText(/^Aucun/)).toBeNull()
+    // L'écran le dit : le message commun d'erreur se tait.
+    for (const lire of [savApi.getEquipements, savApi.getTickets]) expect(lire).toHaveBeenLastCalledWith(expect.anything(), { suppressErrorToast: true })
+  })
+
+  it('lecture ratée : l’échec est dit, « Réessayer » relit et rend la vraie phrase', async () => {
+    savApi.getEquipements.mockRejectedValueOnce({ response: { status: 500 } })
+    infos(servi('exemple_vide'))
+    expect(await screen.findByText('Équipements non chargés.')).toBeInTheDocument()
+    api.getInstallation.mockResolvedValue({ data: {
+      tickets_sav: servi('exemple_vide'), equipements_parc: { nombre: 0, visibles: 0, code: null, motif: null } } })
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Aucun équipement enregistré.')).toBeInTheDocument()
+    expect(screen.queryByText('Équipements non chargés.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+})
+
+describe('Infos client — P49-04 : la ligne du ticket passe à la ligne, jamais hors du cadre', () => {
+  it('une longue description est rendue entière, sans coupe sur une seule ligne', async () => {
+    const longue = 'Onduleur en défaut depuis la coupure de courant du quartier, à vérifier sur place'
+    savApi.getTickets.mockResolvedValueOnce({ data: [
+      { id: 4, reference: 'SAV-202612-0004', statut: 'nouveau', description: longue },
+    ] })
+    api.getInstallation.mockResolvedValue({ data: {} })
+    render(<MemoryRouter><TrajetPanel intervention={{ id: 11, installation: 73 }} /></MemoryRouter>)
+    const texte = await screen.findByText((_, el) => el.tagName === 'SPAN' && el.textContent === `— ${longue}`)
+    expect(texte.className).toContain('min-w-0')
+    expect(texte.className).not.toContain('truncate')
+    expect(texte.parentElement.className).toContain('flex-wrap')
+  })
+})
+
+describe('PhotosPanel — P410-02 / P410-03', () => {
+  const photos = { data: { groupes: { avant: [{ cle: 's1', libelle: 'Toit', phase: 'avant', obligatoire: true, photos: [
+    { id: 9, url: 'http://x/p.jpg', filename: 'p.jpg', mime: 'image/jpeg', uploaded_by_nom: 'Rachid Tazi', created_at: null },
+    { id: 10, url: 'http://x/m.webm', filename: 'memo.webm', mime: 'audio/webm', created_at: null }] }] },
+    autres: [], obligatoires_manquants: [],
+    sans_creneau: [{ id: 12, url: 'http://x/n.m4a', filename: 'note.m4a', mime: 'audio/mp4', created_at: null }] } }
+
+  it('supprimer demande une confirmation qui nomme la photo ; refusée, elle ne supprime rien', async () => {
+    const user = userEvent.setup()
+    api.getPhotos.mockResolvedValue(photos)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    await user.click(await screen.findByRole('button', { name: 'Supprimer la photo p.jpg' }))
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(confirm.mock.calls[0][0]).toContain('« Toit » de Rachid Tazi : p.jpg')
+    expect(api.supprimerPhoto).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it('un son n’est jamais montré parmi les photos', async () => {
+    api.getPhotos.mockResolvedValue(photos)
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    await screen.findByRole('button', { name: 'Voir la photo p.jpg' })
+    expect(screen.getAllByRole('button', { name: /^Voir la photo/ })).toHaveLength(1)
+    expect(screen.queryByRole('img', { name: /memo|note/ })).toBeNull()
+    expect(screen.queryByText('Hors créneau')).toBeNull()
+  })
+})
+
+describe('Infos client — réseau coupé', () => {
+  it('réseau coupé : ni « aucun équipement » ni « aucun ticket », la panne est dite', async () => {
+    const coupe = new Error('Network Error')
+    savApi.getEquipements.mockRejectedValueOnce(coupe)
+    savApi.getTickets.mockRejectedValueOnce(coupe)
+    api.getInstallation.mockRejectedValue(coupe)
+    render(<MemoryRouter><TrajetPanel intervention={{ id: 11, installation: 73 }} /></MemoryRouter>)
+    expect(await screen.findByText('Équipements non chargés.')).toBeInTheDocument()
+    expect(screen.getByText('Tickets SAV non chargés.')).toBeInTheDocument()
+    expect(screen.queryByText(/^Aucun /)).toBeNull()
   })
 })

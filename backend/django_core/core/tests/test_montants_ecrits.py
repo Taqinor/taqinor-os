@@ -92,6 +92,13 @@ DEUX = [
  ("Retenue de 900 DH (signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim)",
   "(signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim)"),
  ("Onduleur rayé, retenue de 900 DH.", "Onduleur rayé."),
+ # RC10-1 — la phrase reste une phrase : ni « : » en tête, ni « Tant que … » orphelin.
+ ("900 DH retenus : goulotte à refermer côté cour", "Goulotte à refermer côté cour"),
+ ("Retenue de 900 DH : goulotte à refermer", "Goulotte à refermer"),
+ ("Retenue de 900 DH tant que le coffret AC n'est pas fermé", "Le coffret AC n'est pas fermé"),
+ ("Joint à refaire, retenue de 900 DH tant qu'il fuit", "Joint à refaire, il fuit"),
+ ("Tant que le coffret n'est pas fermé, ne rien brancher, retenue de 900 DH",
+  "Tant que le coffret n'est pas fermé, ne rien brancher"),
 ]
 
 
@@ -121,6 +128,66 @@ class ContreVerificationAdverseTests(SimpleTestCase):
                 pris = ' '.join(texte[a:b] for a, b in M.portees(texte))
                 self.assertIn(somme, pris)
         self.assertEqual([t for t in ('Payé 40 000 sur 81 000',) if len(M.portees(t)) != 2], [])
+
+
+class ProduitOuMontantTests(SimpleTestCase):
+    """Un nom de produit ou une référence n'est pas un montant ; un nombre
+    suivi d'une devise en est un. Colonnes : texte, lecture interne, document
+    du client."""
+    TABLE = (
+        # Le modèle d'un onduleur : lisible (ROUGE sans la correction).
+        ('Onduleur Deye 12K', 'Onduleur Deye 12K', 'Onduleur Deye 12K'),
+        ('Onduleur hybride Deye 12K triphasé', 'Onduleur hybride Deye 12K triphasé',
+         'Onduleur hybride Deye 12K triphasé'),
+        ('Onduleur Deye 12K 900 DH', 'Onduleur Deye 12K [x]', 'Onduleur Deye 12K'),
+        # … et rien d'autre : une somme écrite « 12k » reste cachée.
+        ('Onduleur Deye 12k', 'Onduleur Deye [x]', 'Onduleur Deye'),
+        ('Onduleur Deye à 12K', 'Onduleur Deye à [x]', 'Onduleur Deye à'),
+        ('Onduleur Deye 12K vendu', 'Onduleur Deye [x] vendu', 'Onduleur Deye vendu'),
+        ('Prix onduleur Deye 12K', 'Prix onduleur Deye [x]', ''),
+        ('Onduleur Deye 12K cash', 'Onduleur Deye [x] cash', 'Onduleur Deye'),
+        ('Batterie Dyness 12K', 'Batterie Dyness [x]', 'Batterie Dyness'),
+        ('Karim 12K', 'Karim [x]', 'Karim'),
+        # La référence collée devant le montant reste entière (ROUGE : « B »).
+        ('B51 900 DH', 'B51 [x]', 'B51'), ('Modèle B51 1 900,50 DH', 'Modèle B51 [x]', 'Modèle B51'),
+        ('F-2026-0042 900 DH', 'F-2026-0042 [x]', 'F-2026-0042'),
+        # Un petit mot, une devise ou un mot d'argent collé n'est pas une référence.
+        ('PAR51 900 DH', 'PAR[x]', 'PAR'), ('A51 900 DH', 'A[x]', ''), ('PU51 900 DH', 'PU[x]', 'PU'),
+        ('TOTAL51 900 DH', 'TOTAL[x]', ''), ('soit 51 900 DH', 'soit [x]', ''),
+        ('MC4 900 DH', 'MC4 [x]', 'MC4'), ('Disjoncteur C16 900 DH', 'Disjoncteur C16 [x]', 'Disjoncteur C16'),
+        # P46-03 : une quantité n'est jamais réservée au bureau ; la somme, si.
+        ('Il manque 1 800', 'Il manque 1 800', 'Il manque 1 800'),
+        ('Il manque 1 800 m de câble', 'Il manque 1 800 m de câble', 'Il manque 1 800 m de câble'),
+        ('Reste 1 800 boulon à poser', 'Reste 1 800 boulon à poser', 'Reste 1 800 boulon à poser'),
+        ('Il manque 1 800 DH', 'Il manque [x]', 'Il manque'),
+        ('Il manque 1 800 sur le règlement', 'Il manque [x] sur le règlement', 'Il manque'),
+        # Sans devise ni mot d'argent : lisible, question posée au fondateur.
+        ('Location nacelle 900', 'Location nacelle 900', 'Location nacelle 900'),
+    )
+
+    def test_table(self):
+        for texte, lecture, document in self.TABLE:
+            with self.subTest(texte=texte):
+                self.assertEqual(M.sans_montant(texte, '[x]', expression=True), lecture)
+                self.assertEqual(M.sans_proposition(texte), document)
+
+    def test_aucune_fuite_dans_le_doute(self):
+        """Contre-vérification adverse : un mot collé n'est pas une référence,
+        « 45K » écrit parmi des prix est un prix. Aucun chiffre ne reste."""
+        for texte in ('CLIENT A DONNE CHQ20 000 DH', 'SOLDE EST15 000 DH A ENCAISSER', 'RESTE MT7 500 DH',
+                      "C'EST7 500 DH", 'P.U7 500 DH', 'VIR7 500 DH', 'NON7 500 DH', 'B20 000 DH',
+                      'Prix onduleurs : Deye 12K, Huawei 15K', 'Prix onduleurs :\nDeye 45K\nHuawei 50K',
+                      'Tarifs : panneaux 900 DH, onduleur Deye 45K', 'Client négocie : onduleur Huawei 45K, Deye 40K',
+                      'Onduleur Deye 45K au lieu de 50K', 'Acheté onduleur Deye 45K', 'Offre onduleur Deye 45K',
+                      'Onduleur Deye 45K la pièce', 'Onduleur Deye 45K net', 'Onduleur Deye 45K + batterie 30K',
+                      'Deye 45K', 'Payé 4 500 goulotte', 'Avance 2 000 carton de tuile', 'Solde 4 500 boulon'):
+            with self.subTest(texte=texte):
+                self.assertNotRegex(M.sans_montant(texte, '[x]', expression=True), r'\d')
+        self.assertEqual([int(v) for v in M.montants_en_dirhams('CHQ20 000 DH, RESTE MT7 500 DH')], [20000, 7500])
+
+    def test_la_somme_lue_est_celle_du_montant_seul(self):
+        """ROUGE sans la correction : 51 900 lus pour « B51 900 DH »."""
+        self.assertEqual([int(v) for v in M.montants_en_dirhams('B51 900 DH, puis 51 900 DH')], [900, 51900])
 
 
 class DatesTests(SimpleTestCase):

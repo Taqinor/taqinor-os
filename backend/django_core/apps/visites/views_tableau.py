@@ -20,6 +20,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from authentication.permissions import HasPermissionOrLegacy
+from core.texte_libre import LectureSansMontantMixin
 
 from . import selectors
 from .selectors_tableau import INDICATEURS_TABLEAU, PERIODES_TABLEAU, SANS_TECHNICIEN
@@ -39,7 +40,7 @@ def _periode(request):
     return int(brut)
 
 
-class TableauDeBordView(APIView):
+class TableauDeBordView(LectureSansMontantMixin, APIView):
     """Les chiffres du tableau de bord des visites de la société."""
 
     permission_classes = [HasPermissionOrLegacy('visites_valider')]
@@ -68,7 +69,7 @@ class TableauDeBordView(APIView):
             request.user.company, _periode(request)))
 
 
-class TableauDeBordListeView(APIView):
+class TableauDeBordListeView(LectureSansMontantMixin, APIView):
     """Les visites derrière un chiffre du tableau de bord."""
 
     permission_classes = [HasPermissionOrLegacy('visites_valider')]
