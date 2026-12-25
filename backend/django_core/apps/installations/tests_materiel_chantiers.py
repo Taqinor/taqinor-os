@@ -443,7 +443,7 @@ class MaterielChantiersTests(TestCase):
         """ACHT1927 — les lectures en lot rendent, chantier par chantier, ce que
         rendent ``approvisionnement_chantier`` et ``serials_attendus_intervention``."""
         from apps.installations.approvisionnement_lot import (
-            approvisionnements, series_relevees,
+            approvisionnements, series_en_lot,
         )
         from apps.installations.models import (
             ComponentSerial, Intervention, StockReservation,
@@ -492,7 +492,7 @@ class MaterielChantiersTests(TestCase):
         ComponentSerial.objects.create(
             company=self.company, intervention=poses[apres.pk], produit=self.coffret,
             designation='Coffret AC', numero_serie='SN-L')
-        series = series_relevees(self.company, chantiers, poses)
+        series = series_en_lot(self.company, chantiers, poses)
         for pk, iv in poses.items():
             s = serials_attendus_intervention(iv)
             self.assertEqual(series.get(pk), {'releves': s['nb_releves'], 'attendues': s['nb_attendus']}

@@ -84,7 +84,7 @@ def approvisionnements(company, chantiers, preparations):
     return out
 
 
-def series_relevees(company, chantiers, interventions):
+def series_en_lot(company, chantiers, interventions):
     """``{pk: {releves, attendues} | None}`` des chantiers de ``interventions``
     (``{pk: intervention}``) : le compte de ``serials_attendus_intervention``."""
     from .models import ComponentSerial

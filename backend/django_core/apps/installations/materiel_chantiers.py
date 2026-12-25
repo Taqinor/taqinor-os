@@ -44,7 +44,7 @@ from .models import (
     DemandeAchat, Installation, Intervention, Livraison, PreparationMaterielLigne,
 )
 from .permissions import lit_seulement_l_etat
-from .approvisionnement_lot import approvisionnements, series_relevees
+from .approvisionnement_lot import approvisionnements, series_en_lot
 from .prochaine_action import EQUIPE_A_CHOISIR, _jour, preparations_chantiers
 from .carte_chantier import (
     _ajouter_jours_de_pose, _anterieures, _deja_sorties_en_lot,
@@ -634,7 +634,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     notes = _notes_de_livraison(company, [i.pk for i in a_venir])
     demandes = _demandes_en_attente(company, ids)
     jours_pose = jours_de_pose_par_chantier(company, ids)  # une requête
-    appros, series = approvisionnements(company, a_venir, preparations), series_relevees(company, en_pose, interventions)
+    appros, series = approvisionnements(company, a_venir, preparations), series_en_lot(company, en_pose, interventions)
     tout_sorti = _lignes_nomenclature(company, a_venir)[1]  # la règle de « À charger »
     # T6-3 — les produits des nomenclatures, en une requête : trier les prestations.
     produits = _produits(company, {li['produit_id'] for i in a_venir + en_pose
