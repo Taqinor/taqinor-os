@@ -976,7 +976,7 @@ class CompteUniqueMaterielTests(TestCase):
                 ('complet', "Complet, prêt à poser dès qu'une date est fixée",
                  'fixer_date_pose'))
         self.assertEqual(lignes[depose.pk]['avertissement'],
-                         'Loi 82-21 : Dossier requis non approuvé (Déposé).')
+                         'Dossier réseau (loi 82-21) non approuvé (Déposé)')
         self.assertIsNone(lignes[libre.pk]['avertissement'])
         self.assertEqual(lignes[vide.pk]['avertissement'],
                          'Dossier réseau (loi 82-21) à renseigner')

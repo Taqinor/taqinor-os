@@ -520,15 +520,16 @@ def verdict_du_dossier(statut, refuse=False, non_concerne=False):
     « Non concerné » dit par quelqu'un (``non_concerne`` :
     ``dossier_reseau.dit_non_concerne``) n'est jamais un manque ; la même
     valeur restée PAR DÉFAUT est l'absence de donnée, « à renseigner », jamais
-    un vert."""
-    from .services import _STATUTS_CHANTIER_APPROUVES, RAISON_DOSSIER_REFUSE
+    un vert. Le détail suit « Dossier réseau » : « à renseigner » ou « non
+    approuvé (Déposé) », les mots mêmes de ``avertissement_dossier``."""
+    from .services import _STATUTS_CHANTIER_APPROUVES
     Dossier = Installation.DossierStatut
     if statut == Dossier.NON_CONCERNE and not refuse:
         return (True, str(Dossier.NON_CONCERNE.label)) if non_concerne else (False, DOSSIER_A_RENSEIGNER)
-    mot = RAISON_DOSSIER_REFUSE if refuse else str(Dossier(statut).label)
+    mot = 'Refusé' if refuse else str(Dossier(statut).label)
     if not refuse and statut in _STATUTS_CHANTIER_APPROUVES:
         return True, mot
-    return False, f'Dossier requis non approuvé ({mot}).'
+    return False, f'non approuvé ({mot})'
 
 
 def dossiers_en_lot(chantiers):

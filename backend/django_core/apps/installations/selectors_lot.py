@@ -99,6 +99,10 @@ def chantiers_en_retard_qs(company, aujourd_hui):
             .order_by('fin_prevue_retard', 'pk'))
 
 
+#: Le nom du dossier dans une phrase, le même que le point de la fiche.
+DOSSIER_RESEAU = 'Dossier réseau (loi 82-21)'
+
+
 def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
     """ACHT1425 — ``(prêt, raisons)``. Le verdict est CELUI DE LA FICHE
     (``prochaine_action.preparations_chantiers``, LA définition : acompte,
@@ -108,7 +112,7 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
 
     Critique C1 — un seul verdict, cohérent avec ses raisons : toute raison
     bloque, sauf deux mentions : « Nomenclature vide » (la fiche la dit « à
-    renseigner », sans bloquer, T7-5) et « Loi 82-21 : … » (le
+    renseigner », sans bloquer, T7-5) et « Dossier réseau (loi 82-21) … » (le
     dossier réseau avertit, il n'empêche pas « prêt »). Un manque compté ici
     (chantier « Installé » compris, que la fiche dit « posé ») n'est donc
     jamais « prêt »."""
@@ -131,10 +135,10 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
         raisons.append('Équipe à choisir' if manquants['date_equipe']['valeur']
                        else 'Date de pose non fixée')
     if 'dossier_82_21' in manquants:
-        detail = manquants['dossier_82_21']['valeur'] or ''
-        raisons.append(f'Loi 82-21 : {detail}'.rstrip())
+        detail = manquants['dossier_82_21']['valeur'] or 'non approuvé'
+        raisons.append(f'{DOSSIER_RESEAU} {detail}')
     bloquantes = [r for r in raisons
-                  if r != 'Nomenclature vide' and not r.startswith('Loi 82-21')]
+                  if r != 'Nomenclature vide' and not r.startswith(DOSSIER_RESEAU)]
     return pret['ok'] and not bloquantes, raisons
 
 

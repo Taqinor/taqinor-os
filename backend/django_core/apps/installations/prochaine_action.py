@@ -205,6 +205,8 @@ def _prochaine(installation, faits, montants, ecrire=False):
         detail = faits['dossier_detail']
         if detail == DOSSIER_A_RENSEIGNER:
             libelle, detail = 'Renseigner le dossier réseau', None
+        elif detail:
+            detail = phrase_finie(f'Dossier réseau {detail}')
     elif cle == 'fixer_date_pose':
         libelle = "Choisir l'équipe de pose" if date else 'Fixer la date de pose'
         geste = 'fixer_date_pose'

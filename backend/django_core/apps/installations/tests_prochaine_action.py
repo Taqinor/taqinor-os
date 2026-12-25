@@ -350,7 +350,7 @@ class ProchaineActionTests(TestCase):
                 (Regime.NON_CONCERNE, Statut.NON_CONCERNE, False, 'à renseigner'),
                 (Regime.DECLARATION_BT, Statut.NON_CONCERNE, False, 'à renseigner'),
                 (Regime.DECLARATION_BT, Statut.DEPOSE, False,
-                 'Dossier requis non approuvé (Déposé).'),
+                 'non approuvé (Déposé)'),
                 (Regime.DECLARATION_BT, Statut.APPROUVE, True, 'Approuvé')):
             with self.subTest(regime=regime, statut=statut):
                 Installation.objects.filter(pk=self.inst.pk).update(

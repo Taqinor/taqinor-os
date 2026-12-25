@@ -186,7 +186,7 @@ class RejeuDroitsTour7Tests(TestCase):
         envoyer(custom_data={})  # la réponse n'est pas effaçable par ce champ
         self.assertEqual(lire()[:2], (True, 'Non concerné'))
         envoyer(dossier_statut='a_deposer')
-        self.assertEqual(lire()[:2], (False, 'Dossier requis non approuvé (À déposer).'))
+        self.assertEqual(lire()[:2], (False, 'non approuvé (À déposer)'))
 
     def test_sans_numero_pas_d_appel_et_pas_de_motif(self):
         Client.objects.filter(pk=self.client_fiche.pk).update(telephone=None)
