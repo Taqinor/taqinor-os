@@ -31,11 +31,18 @@ Branche poussée : `claude/focused-ritchie-d22ac9`, partie de `origin/dev-l5-cha
 
 ## Relecture de sécurité
 
-Relecture adverse de D-CHL5-73 lancée, résultat pas encore reçu.
+Relecture adverse de D-CHL5-73 : verdict **partiel**. Les deux gestes directs sont fermés, aucun appel légitime cassé. Tout est lu dans le code, aucun enchaînement n'a été exécuté. Restent ouverts :
+
+- **F1, bloquant.** Accès d'urgence accordé à un second compte : ce compte a les pouvoirs du Directeur et peut donner le rôle pour de bon (`identity/breakglass.py`, question 1).
+- **F2.** Un Administrateur retire d'abord le rôle à un Directeur (fiche du compte, revue d'accès ou rôle par défaut d'une fonction), puis réinitialise son mot de passe : la règle ne le protège plus. Rien ne protège non plus le dernier Directeur (`est_dernier_proprietaire` compte aussi les Administrateurs). Question 4.
+- **F3, à prouver par un test.** Si le rôle d'avant est supprimé pendant l'accès d'urgence, la révocation échouerait en silence et l'accès ne finirait pas.
+- **F4.** La révocation rend le rôle d'avant, même si un Directeur l'a changé entre-temps.
+
+Donner le rôle système Administrateur pendant l'accès d'urgence, au lieu de vider le rôle, fermerait F1 et F3 (avis du relecteur).
 
 ## Trouvé hors périmètre, non corrigé
 
-1. **Prioritaire.** Le journal général semble laisser lire un prix d'achat à qui a « Voir le journal » : `CHAMPS_SOUS_DROIT` (`apps/audit/serializers.py`) ne ferme ni `stock.produit.prix_achat` ni les prix fournisseurs. Lu, pas exécuté.
+1. **Prioritaire.** Le journal général semble laisser lire un prix d'achat à qui a « Voir le journal » : `CHAMPS_SOUS_DROIT` (`apps/audit/serializers.py`) ne ferme ni `stock.produit.prix_achat` ni les prix fournisseurs, alors que le journal enregistre bien l'ancien et le nouveau prix d'achat (`tests_astk_modeles_suivis_catalogue.py`, tarif fournisseur). Lu, pas exécuté.
 2. `support_bundle_view` (`apps/adminops/views.py`) trie sur `created_at`, champ absent du modèle.
 3. Un Commercial qui n'a que `ventes_voir` ouvre la page du chantier mais son archive répond 403.
 4. Le Technicien voit encore, dans l'archive, le type, la référence et la date des devis et factures, sans montant ni lien.
@@ -46,3 +53,4 @@ Relecture adverse de D-CHL5-73 lancée, résultat pas encore reçu.
 1. **Accès d'urgence accordé à un second compte.** Un Administrateur peut encore devenir Directeur en l'accordant à un autre compte qu'il contrôle. Options : l'accès d'urgence donne les droits d'Administrateur, et un Directeur dépanné garde son rôle (recommandé) ; seul un Directeur l'accorde ; laisser. *Hypothèse : rien n'est changé.*
 2. **Colonne d'ACHT1984.** Une colonne sur les lignes « Consommé » dit si la quantité vient des numéros de série ou d'une saisie ; les consommations déjà validées ne bougent pas. Options : ajouter la colonne (recommandé) ; pas maintenant. *Hypothèse : pas construit.*
 3. **Branche.** Pousser aussi sur `lane/l5ch5-serveur`. *Hypothèse : non, tout est sur `claude/focused-ritchie-d22ac9`.*
+4. **Retirer le rôle Directeur.** Options : seul un Directeur retire ce rôle, et jamais au dernier (recommandé) ; laisser. *Hypothèse : rien n'est changé.*
