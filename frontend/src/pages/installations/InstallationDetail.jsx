@@ -18,6 +18,7 @@ import TableInterventions from '../../features/installations/fiche/TableInterven
 import { valeurDossier } from '../../features/installations/fiche/dossierReseau'
 import { ANCRES_APERCU } from '../../features/installations/fiche/ancresApercu'
 import { pourAnnulation } from '../../features/installations/fiche/interventions'
+import SeriesDuChantier, { ParcSansLigne } from '../../features/installations/fiche/SeriesDuChantier'
 import PhotosReservees from '../../features/installations/fiche/PhotosReservees'
 import useContactClient from '../../features/installations/fiche/useContactClient'
 import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
@@ -568,6 +569,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     numero_serie: eq.numero_serie ?? '',
     statut: eq.statut ?? 'en_service',
   })
+  const apresGesteParc = () => { loadEquipements(); refreshInstallation() } // les séries servies suivent le parc
   const saveEditEquip = async () => {
     if (!editEquip) return
     setEditEquipBusy(true)
@@ -578,7 +580,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       })
       setEditEquip(null)
       setActionError(null)
-      loadEquipements()
+      apresGesteParc()
     } catch (err) {
       setActionError(actionMsg(err, "Édition de l'équipement impossible."))
     } finally { setEditEquipBusy(false) }
@@ -588,7 +590,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     try {
       await savApi.deleteEquipement(eq.id)
       setActionError(null)
-      loadEquipements()
+      apresGesteParc()
     } catch (err) {
       setActionError(actionMsg(err, "Suppression de l'équipement impossible."))
     }
@@ -607,7 +609,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       })
       setEquip(equipBlank())
       setActionError(null)
-      loadEquipements()
+      apresGesteParc()
     } catch (err) {
       setActionError(actionMsg(err, "Ajout de l'équipement impossible."))
     } finally { setEquipBusy(false) }
@@ -1002,28 +1004,6 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   const equipProduits = equipSlot
     ? bomProduits.filter((p) => typeOfProduit(p) === equipSlot)
     : bomProduits
-
-  // N8 — réconciliation : pour chaque ligne BOM, nb de séries capturées.
-  // Revue chantier 26/10/2026 — seuls les articles qui PORTENT un n° de série
-  // (`serie_attendue` servi par /approvisionnement/ : jamais câble, prestation,
-  // socle) sont attendus ici ; sans réponse serveur, toute la nomenclature.
-  const seriesAttendues = appro?.lignes
-    ? new Set(appro.lignes.filter((l) => l.serie_attendue).map((l) => String(l.produit_id)))
-    : null
-  // Tant que /approvisionnement/ charge, on ne sait pas encore quels articles
-  // portent une série : liste vide (jamais la nomenclature entière un instant).
-  const bomReconciliation = (approLoading && !seriesAttendues ? [] : bom)
-    .filter((l) => !seriesAttendues || seriesAttendues.has(String(l.produit_id)))
-    .map((l) => {
-    const captured = equipements.filter(
-      (eq) => String(eq.produit) === String(l.produit_id)).length
-    return {
-      produit_id: l.produit_id,
-      designation: l.designation,
-      attendu: l.quantite ?? null,
-      captured,
-    }
-  })
 
   // N7 — équipement : produit choisi, garantie manquante, n° série en doublon.
   const equipProduit = produits.find((p) => String(p.id) === String(equip.produit))
@@ -1670,38 +1650,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             />}
             {/* ── Équipements (parc) ── */}
             <Section icon={Package} title="Équipements">
-              {/* N8 — réconciliation nomenclature gelée vs séries capturées. */}
-              {bomReconciliation.length > 0 && (
-                <div className="rounded-lg border border-border p-2">
-                  <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Nomenclature vs séries capturées
-                  </p>
-                  <MiniTable head={['Composant', 'Attendu', 'Capturés']}>
-                    {bomReconciliation.map((b) => {
-                      // 0 capturé = rouge, partiel (3/10) = ambre, complet = vert.
-                      const manque = b.captured === 0
-                      const partiel = !manque && b.attendu != null && b.captured < b.attendu
-                      const tonCompte = manque
-                        ? 'text-destructive'
-                        : partiel ? 'text-warning-foreground' : 'text-success-text'
-                      return (
-                        <tr key={b.produit_id ?? b.designation}
-                            className={`border-t border-border ${manque ? 'bg-destructive/5' : partiel ? 'bg-warning/10' : ''}`}>
-                          <td className="px-3 py-2">{b.designation}</td>
-                          <td className="px-3 py-2">{b.attendu ?? '—'}</td>
-                          <td className="px-3 py-2">
-                            <strong className={tonCompte}>
-                              {b.attendu != null ? `${b.captured}/${b.attendu}` : b.captured}
-                            </strong>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </MiniTable>
-                </div>
-              )}
+              <SeriesDuChantier series={current.series_chantier} />
               {equipements.length === 0 ? (
-                <Hint>Aucun équipement enregistré sur ce chantier.</Hint>
+                <ParcSansLigne ouvert={voitEquipements} />
               ) : (
                 <MiniTable head={['Produit', 'N° série', 'Posé le', 'Statut', 'Garantie', '']}>
                   {equipements.map((eq) => {
