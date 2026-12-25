@@ -26,9 +26,8 @@ from .models import Activity
 
 def nom_lu(piece, user=None):
     """Le nom de fichier de ``piece`` tel que ``user`` (défaut : le lecteur de la
-    requête) le lit : entier pour qui a
-    le droit des prix et pour qui l'a déposé, sinon sans le montant. Dans un nom
-    de fichier « _ » tient lieu d'espace (« acompte_12000.pdf »), et le créneau
+    requête) le lit : entier pour qui a le droit des prix et pour qui l'a déposé,
+    sinon sans le montant. Dans un nom de fichier « _ » tient lieu d'espace (« acompte_12000.pdf »), et le créneau
     d'une photo de terrain (« slot:panneaux_en_pose|… ») n'en fait pas partie :
     ses mots changeraient le verdict."""
     complet = piece.filename or ''

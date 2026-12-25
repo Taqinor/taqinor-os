@@ -22,6 +22,7 @@ from rest_framework.response import Response
 from authentication.permissions import LectureDuModule
 
 from core.champs_stricts import date_ou_400
+from core.dates import aujourd_hui_local
 
 import datetime
 
@@ -95,7 +96,7 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
         seule (planifier reste ``planifier-pose``). Défaut : le lundi courant."""
         debut = date_ou_400(request.query_params.get('debut'), 'debut')
         if debut is None:
-            aujourd_hui = datetime.date.today()
+            aujourd_hui = aujourd_hui_local()
             debut = aujourd_hui - datetime.timedelta(days=aujourd_hui.weekday())
         return Response(planning_semaine.planning_semaine(
             request.user.company, self.get_queryset(), request.user, debut))
