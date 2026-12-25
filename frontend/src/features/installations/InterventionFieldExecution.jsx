@@ -413,6 +413,54 @@ export const JourneeEnLecture = () => (
     <RetourMaJournee />
   </div>)
 
+// Pourquoi une lecture manque : « reserve » (403, relire ne changera rien) ou « echec » ; `null` = lue.
+const manqueDe = (lecture) => (lecture.status === 'fulfilled' ? null
+  : lecture.reason?.response?.status === 403 ? 'reserve' : 'echec')
+const lignesDe = (lecture) => {
+  const rows = lecture.status === 'fulfilled' ? lecture.value : []
+  return Array.isArray(rows) ? rows : (rows?.results ?? [])
+}
+const RIEN_LU = { equipements: [], tickets: [], dateMes: null, ticketsSav: null, parc: null, manques: {} }
+
+function useInfosClient(installationId) {
+  const [infos, setInfos] = useState(RIEN_LU)
+  const [loading, setLoading] = useState(true)
+  const [essai, setEssai] = useState(0)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load-on-mount loading state (D-ENF22)
+    if (!installationId) { setLoading(false); return undefined }
+    let alive = true
+    setLoading(true)
+    const toutes = (lire, filtres) => fetchAllPages((page, { page_size: pageSize } = {}) =>
+      lire({ installation: installationId, ...filtres, page, page_size: pageSize }).then((r) => r.data))
+    Promise.allSettled([
+      toutes(savApi.getEquipements), toutes(savApi.getTickets, { ouvert: 'tous' }),
+      installationsApi.getInstallation(installationId),
+    ]).then(([eq, tk, inst]) => {
+      if (!alive) return
+      const fiche = inst.status === 'fulfilled' ? inst.value.data : null
+      setInfos({
+        equipements: lignesDe(eq), tickets: lignesDe(tk),
+        dateMes: fiche?.date_mise_en_service ?? null,
+        ticketsSav: fiche?.tickets_sav ?? null, // P47-05 : { nombre, visibles, code, motif }
+        parc: fiche?.equipements_parc ?? null, // même forme ; absent = rien n'est affirmé
+        manques: { equipements: manqueDe(eq), tickets: manqueDe(tk), fiche: manqueDe(inst) },
+      })
+    }).finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
+  }, [installationId, essai])
+  return { ...infos, loading, relire: () => setEssai((n) => n + 1) }
+}
+
+const RESERVES = 'réservés : votre profil ne permet pas de les lire.'
+// La phrase servie d'abord ; sans elle, une lecture refusée ou ratée n'est jamais dite « aucun ».
+const phraseDuParc = ({ parc, equipements, manques }) =>
+  phraseEquipements(parc, equipements.length, 'Aucun équipement enregistré.')
+    ?? { reserve: `Équipements ${RESERVES}`, echec: 'Équipements non chargés.' }[manques.equipements] ?? null
+const phraseDesTickets = ({ ticketsSav, tickets, manques }) => (!ticketsSav && manques.tickets === 'reserve'
+  ? `Tickets SAV ${RESERVES}`
+  : phraseTicketsSav(ticketsSav, tickets.length, 'Aucun ticket SAV ouvert.') ?? 'Aucun ticket SAV ouvert.')
+
 // ── VX107 — Résumé client LECTURE SEULE (garantie + dernier ticket SAV +
 //    mise en service). « C'est encore sous garantie ? Vous êtes déjà venus ? »
 //    répondu sur site sans appeler le bureau ni ouvrir la fiche de 1 600 lignes.
@@ -420,39 +468,8 @@ export const JourneeEnLecture = () => (
 //    nouvelle, ZÉRO écriture. (Migre vers RecordShell quand ARC46 atterrira.)
 function ClientInfoPanel({ intervention }) {
   const installationId = intervention.installation
-  const [equipements, setEquipements] = useState([])
-  const [tickets, setTickets] = useState([])
-  const [dateMes, setDateMes] = useState(null)
-  const [equipNonLus, setEquipNonLus] = useState(false) // une lecture ratée n'est jamais dite « aucun »
-  const [ticketsSav, setTicketsSav] = useState(null) // P47-05 : { nombre, visibles, code, motif }
-  const [parc, setParc] = useState(null) // `equipements_parc`, même forme ; absent = rien n'est affirmé
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- load-on-mount loading state (D-ENF22)
-    if (!installationId) { setLoading(false); return undefined }
-    let alive = true
-    setLoading(true)
-    Promise.allSettled([
-      fetchAllPages((page, { page_size: pageSize } = {}) =>
-        savApi.getEquipements({ installation: installationId, page, page_size: pageSize }).then((r) => r.data)),
-      fetchAllPages((page, { page_size: pageSize } = {}) =>
-        savApi.getTickets({ installation: installationId, ouvert: 'tous', page, page_size: pageSize }).then((r) => r.data)),
-      installationsApi.getInstallation(installationId),
-    ]).then(([eq, tk, inst]) => {
-      if (!alive) return
-      setEquipNonLus(eq.status === 'rejected')
-      const enListe = (rows) => (Array.isArray(rows) ? rows : (rows?.results ?? []))
-      if (eq.status === 'fulfilled') setEquipements(enListe(eq.value))
-      if (tk.status === 'fulfilled') setTickets(enListe(tk.value))
-      if (inst.status === 'fulfilled') {
-        setDateMes(inst.value.data?.date_mise_en_service ?? null)
-        setTicketsSav(inst.value.data?.tickets_sav ?? null)
-        setParc(inst.value.data?.equipements_parc ?? null)
-      }
-    }).finally(() => { if (alive) setLoading(false) })
-    return () => { alive = false }
-  }, [installationId])
+  const infos = useInfosClient(installationId)
+  const { equipements, tickets, dateMes, loading, relire } = infos
 
   if (!installationId) return null
   if (loading) return (
@@ -462,8 +479,7 @@ function ClientInfoPanel({ intervention }) {
   )
 
   const mainEq = equipements[0]
-  const phraseParc = phraseEquipements(parc, equipements.length, 'Aucun équipement enregistré.')
-    ?? (equipNonLus ? 'Équipements non chargés.' : null)
+  const phraseParc = phraseDuParc(infos)
   // Dernier ticket OUVERT (le plus récent) — jamais un ticket clos.
   const lastOpen = [...tickets]
     .filter((t) => TICKET_OPEN_STATUSES.includes(t.statut))
@@ -508,7 +524,7 @@ function ClientInfoPanel({ intervention }) {
           </span>
         ) : (
           <span className="text-muted-foreground">
-            {phraseTicketsSav(ticketsSav, tickets.length, 'Aucun ticket SAV ouvert.') ?? 'Aucun ticket SAV ouvert.'}
+            {phraseDesTickets(infos)}
           </span>
         )}
       </div>
@@ -518,6 +534,11 @@ function ClientInfoPanel({ intervention }) {
           <Clock className="size-3.5 shrink-0" aria-hidden="true" />
           <span>Mise en service le {formatDate(dateMes)}</span>
         </div>
+      )}
+      {Object.values(infos.manques).includes('echec') && (
+        <Button variant="outline" className="min-h-12 self-start" onClick={relire}>
+          <RotateCw className="size-4" aria-hidden="true" /> Réessayer
+        </Button>
       )}
     </div>
   )
