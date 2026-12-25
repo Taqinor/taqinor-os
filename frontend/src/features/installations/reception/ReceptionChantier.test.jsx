@@ -1046,4 +1046,13 @@ describe('ACHT1380 — Réception avec le client', () => {
     await screen.findByText(sansPhoto.description)
     expect(screen.queryByRole('button', { name: /Photo|photo/ })).toBeNull()
   })
+
+  it('P410-04 — « Lever » absent quand le serveur dit qu\'il le refusera à ce compte', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const ouverte = { ...recu.reserves?.[0], id: 91, description: 'Goulotte fendue', statut: 'ouverte', retrait: null }
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [ouverte], peut_lever_reserve: false } })
+    monter()
+    expect(await screen.findByText('Goulotte fendue')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Lever' })).toBeNull()
+  })
 })

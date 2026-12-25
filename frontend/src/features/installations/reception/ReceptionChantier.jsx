@@ -268,6 +268,8 @@ export default function ReceptionChantier() {
   const reserves = toutes.filter((r) => !r.retrait)
   // Le serveur dit si CE compte peut retirer maintenant (bureau avant signature, Directeur après, jamais le Technicien).
   const peutRetirer = reception.peut_retirer_reserve === true
+  // P410-04 — « Lever » absent quand le serveur dit qu'il le refusera à ce compte.
+  const peutLever = reception.peut_lever_reserve !== false
   const reservesInconnues = d.reservesRefusees === true
   // Qui remplit les cases du chantier joint une photo (`peut_remplir` servi par la fiche).
   const peutPhoto = inst.peut_remplir === true && !annule
@@ -558,7 +560,7 @@ export default function ReceptionChantier() {
                   </small></span>
                 {/* Gardé (E4) : « Lever » et « Retirer » au lieu du « Modifier » de la maquette. Le retrait est demandé (ACHT1528) ;
                       aucune route ne modifie une réserve de chantier. */}
-                {!r.retrait && r.statut === 'ouverte' && (
+                {!r.retrait && r.statut === 'ouverte' && peutLever && (
                   <button type="button" className="ch-reception__bouton" disabled={occupe}
                     onClick={() => setALever(r)}>Lever</button>
                 )}
