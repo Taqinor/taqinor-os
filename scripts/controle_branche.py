@@ -19,8 +19,10 @@ vivent à côté du dépôt principal (`../taqinor-controle/`). Un programme mor
 CE QUI EST JOUÉ, dans cette copie dédiée (jamais celle d'un agent), selon les fichiers changés :
   * les gardes de `scripts/ci_guards.py` (flake8, lint-imports, forme, placement, CODEMAP…) ; les
     tests DES outils ne sont joués que si la branche touche, hors produit, un fichier qu'ils nomment ;
-  * eslint des fichiers changés ; vitest et node:test liés aux fichiers changés, plus les tests qui
-    citent un fichier changé par son nom ;
+  * eslint des fichiers changés ; vitest lié aux fichiers changés, plus les tests qui citent un fichier
+    changé par son nom ; dès qu'un fichier de `frontend/` change, même un .css, TOUS les tests de logique
+    pure du job `frontend-static` (`node --test "src/**/*.test.mjs"`). La copie est un commit propre :
+    « SPL280 (c) css_golden --base HEAD », rouge sur un arbre non commité, n'y donne pas de faux rouge ;
   * côté serveur : migrations manquantes, schéma OpenAPI, empreinte du rendu, puis les tests Django
     changés ou qui nomment un module changé — SANS Docker, sur SQLite en mémoire.
 Tout rouge est comparé PAR NOM à la base commune ; les verdicts de la base sont gardés par commit.
@@ -33,6 +35,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import hashlib
+import html
 import importlib.util
 import json
 import os
@@ -53,6 +56,11 @@ SOURCES_ECRAN = ('.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.astro', '.json'
 CONFIG_ECRAN = re.compile(r'(package(-lock)?\.json|(vite|vitest)\.config\.\w+)$')
 PRODUIT = ('frontend/', 'apps/', 'backend/', 'docs/')  # les vraies gardes, toutes jouées, les couvrent
 TEST_OUTIL = re.compile(r'unittest (scripts\.tests\.\w+)')
+# Tests de logique pure et contrôle d'alertes du job `frontend-static` : toujours tous, c'est rapide.
+NODE_TESTS = ('src/**/*.test.mjs', 'scripts/check_no_alert_parametres.test.mjs')
+GARDES_ECRAN = {f'frontend {nom}': (f'node {option}scripts/{nom}.mjs', 'frontend') for nom, option in (
+    ('check_no_danger', ''), ('check_hex', ''), ('check_dockerfile_context', '--test '))}
+CAS_NODE = re.compile(r'<testcase name="([^"]*)"[^<]*? file="([^"]*)" failure="([^"]*)"')
 MAX_FICHIERS = 150  # au-delà, la ligne de commande Windows devient trop longue
 MAX_CITATIONS = 60  # un module nommé par plus de tests (« services », « devis »…) ferait tout jouer
 DELAI_GARDE, DELAI_SUITE = 900, 7200
@@ -301,13 +309,14 @@ class Controle:
         spec = importlib.util.spec_from_file_location('ci_guards_controle', self.copie / 'scripts/ci_guards.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        return {nom: (commande, dossier) for job in JOBS_GARDES for nom, commande, dossier in module.GARDES[job]}
+        ecran = {n: g for n, g in GARDES_ECRAN.items() if (self.copie / 'frontend' / g[0].split()[-1]).exists()}
+        return ecran | {nom: garde for job in JOBS_GARDES for nom, *garde in module.GARDES[job]}
 
     def garde_utile(self, commande, changes):
         """Une garde l'est toujours ; le test D'UN outil, seulement s'il nomme un fichier changé."""
         test = TEST_OUTIL.search(commande)
         if not test:
-            return True
+            return not commande.startswith('node ') or any(c.startswith(('frontend/', 'apps/web/')) for c in changes)
         source = self.copie / (test.group(1).replace('.', '/') + '.py')
         if not source.exists():
             return True
@@ -384,15 +393,19 @@ class Controle:
         return rouges, joues
 
     def node_test(self, fichiers):
-        """Les *.test.mjs de l'atelier, joués par node:test et non par vitest."""
-        if not fichiers:
-            return {}
+        """node:test, avec la commande du job `frontend-static` : rend (rouges, nombre de tests joués)."""
+        rapport = self.sorties / 'node-test.xml'
+        code = lancer(['node', '--test', '--test-reporter=junit', f'--test-reporter-destination={rapport}', *fichiers],
+                      self.copie / 'frontend', rapport.with_suffix('.log'), DELAI_SUITE)
+        texte = lire(rapport) if rapport.exists() else ''
         rouges = {}
-        for rang, fichier in enumerate(fichiers):
-            journal = self.sorties / f'node-test-{rang}.log'
-            if lancer(['node', '--test', fichier], self.copie / 'frontend', journal, DELAI_GARDE):
-                rouges[f'frontend/{fichier}'] = premiere_erreur(lire(journal))
-        return rouges
+        for nom, fichier, message in CAS_NODE.findall(texte):
+            chemin = os.path.relpath(html.unescape(fichier), (self.copie / 'frontend').resolve()).replace(os.sep, '/')
+            rouges[f'frontend/{chemin} › {html.unescape(nom)}'] = premiere_ligne(html.unescape(message))
+        joues = texte.count('<testcase ')
+        if (code and not rouges) or not joues:
+            raise NonJuge(f'node:test interrompu (code {code}, {rapport.stem}.log)')
+        return rouges, joues
 
     # Serveur -----------------------------------------------------------------
     def python_django(self):
@@ -516,15 +529,18 @@ def rouges_django(texte):
 
 # ── Assemblage du verdict ────────────────────────────────────────────────────
 
-def jouer_ecran(controle, ecran, propres, citant, entier, rouges, tenter):
+def jouer_ecran(controle, ecran, propres, citant, entier, rejeu, rouges, tenter):
     """eslint, node:test et vitest d'une application d'écran ; remplit `rouges` et rend ce qui a été joué."""
     lier(controle.copie, ecran, dependances(controle.copie, ecran, controle.principal, controle.outils,
                                             controle.sorties / f'npm-{marque(ecran)}.log'))
-    noeud = {f for f in {*citant, *propres} if ecran == 'frontend' and f.endswith('.test.mjs')}
+    purs, noeud = 0, {f for f in {*citant, *propres} if ecran == 'frontend' and f.endswith('.test.mjs')}
     if ecran == 'frontend':
         scripts = [f for f in propres if f.endswith(('.js', '.jsx', '.mjs', '.cjs'))]
         rouges['eslint'] = tenter(lambda: controle.eslint(scripts)) or {}
-        rouges['node'] = tenter(lambda: controle.node_test(sorted(noeud))) or {}
+        tous = [f for f in NODE_TESTS if '*' in f or (controle.copie / ecran / f).exists()]
+        logique = sorted(noeud) if rejeu else tous
+        rouges['node'], purs = (tenter(lambda: controle.node_test(logique)) if logique else None) or ({}, 0)
+    propres = [f for f in propres if f not in noeud]
     faits, joues = {}, set()
     if entier:
         faits, joues = controle.vitest(ecran, ['run'], 'entier')
@@ -536,7 +552,7 @@ def jouer_ecran(controle, ecran, propres, citant, entier, rouges, tenter):
         faits.update(plus)
         joues |= encore
     rouges[ecran] = faits
-    return f'{len(joues) + len(noeud)} fichiers de test {ecran}'
+    return f'{len(joues)} fichiers de test {ecran}' + (f' et {purs} tests node:test' if purs else '')
 
 
 def jouer(controle, changes, options, seulement=None):
@@ -574,11 +590,12 @@ def jouer(controle, changes, options, seulement=None):
         else:
             entier, propres = False, []
             citant = [f for f in seulement[ecran] if (controle.copie / ecran / f).exists()]
-        if not (propres or citant or entier):
+        touche = seulement is None and any(c.startswith(ecran + '/') for c in changes)  # même une seule suppression
+        if not (propres or citant or entier or touche):
             continue
 
         tenter(lambda ecran=ecran, propres=propres, citant=citant, entier=entier: joue.append(
-            jouer_ecran(controle, ecran, propres, citant, entier, rouges, tenter)))
+            jouer_ecran(controle, ecran, propres, citant, entier, seulement is not None, rouges, tenter)))
 
     serveur = any(c.startswith('backend/django_core/') for c in changes)
     if serveur and not options.sans_django:
