@@ -1052,7 +1052,7 @@ describe('UN-CHIFFRE-CLIENT — `resultat/` sans réponse : l’écran client le
   it('la panne de lecture se dit dans une notice lisible, à la place de la carte des chiffres', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
-    style.textContent = ['49-jetons-v2.css', '58-telephone.css', '56-coque-responsive.css']
+    style.textContent = ['49-jetons-v2.css', '58-telephone.css', '56-coque-responsive.css', '56b-coque-fermeture.css']
       .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(style)
     try {

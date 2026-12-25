@@ -107,11 +107,11 @@ describe('BarreProjet — ACAL2139 : titre et sous-titre portent leur texte enti
 })
 
 describe('FERMETURE — sous-titre « — enregistré : … » : le chiffre enregistré ne se coupe pas', () => {
-  it('le sous-titre qui porte la mention est marqué, et la feuille 56 le laisse passer à la ligne', () => {
+  it('le sous-titre qui porte la mention est marqué, et la feuille 56b le laisse passer à la ligne', () => {
     render(<MemoryRouter><BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa"
       sousTitre="20 panneaux · 14,20 kWc — enregistré : 21 panneaux · 14,91 kWc" onExpert={() => {}} /></MemoryRouter>)
     expect(screen.getByTestId('cal-projet-sous-titre')).toHaveAttribute('data-enregistre', '1')
-    const feuille = readFileSync('src/styles/calepinage/56-coque-responsive.css', 'utf8')
+    const feuille = readFileSync('src/styles/calepinage/56b-coque-fermeture.css', 'utf8')
     expect(feuille).toMatch(/\.cal-projet-sous-titre\[data-enregistre\] \{[^}]*white-space: normal/)
   })
 })

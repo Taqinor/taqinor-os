@@ -625,7 +625,7 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
     })
     render(
       <MemoryRouter>
-        <BoutonDevis calepinageId={1} detail={exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')} />
+        <BoutonDevis calepinageId={1} detail={{ ...exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide'), layout_nb_panneaux: 20 }} />
         <AffectationChaines calepinageId={1} />
       </MemoryRouter>,
     )
