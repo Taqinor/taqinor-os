@@ -21,12 +21,13 @@
 
 const vide = (v) => v === null || v === undefined || v === ''
 
-/** Nombre servi → texte français, sans arrondi ni rognage (« 8.4 » → « 8,4 »). */
+/** Nombre servi → texte français, sans arrondi (« 8.4 » → « 8,4 ») ; les zéros de fin de la base ne se disent pas (« 12.000 » → « 12 »). */
 export function nombre(v) {
   if (vide(v)) return null
   const n = Number(v)
   if (!Number.isFinite(n)) return String(v)
-  const [ent, dec] = String(v).split('.')
+  const [ent, fin = ''] = String(v).split('.')
+  const dec = /^\d+$/.test(fin) ? fin.replace(/0+$/, '') : fin
   const groupes = String(Math.abs(Math.trunc(Number(ent)))).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')
   return `${n < 0 ? '−' : ''}${groupes}${dec ? `,${dec}` : ''}`
 }
@@ -51,6 +52,18 @@ const IEC_BOOLEENS = [
 ]
 const IEC_MESURES = ['continuite_terre_ohm', 'isolement_mohm', 'production_test_kw', 'production_attendue_kw']
 
+/** Les deux essais des câbles (sens de branchement, isolation) sur une ligne : l'essai refusé ou pas encore saisi est nommé. */
+function pointCables(f, compte) {
+  const essais = [['sens', f.polarite_ok], ['isolation', f.isolement_ok]]
+  const dire = (valeurs, mot) => {
+    const noms = essais.filter(([, v]) => valeurs.includes(v)).map(([nom]) => nom)
+    return noms.length ? `${noms.join(' et ')} ${mot}${noms.length > 1 && mot === 'non conforme' ? 's' : ''}` : null
+  }
+  const reste = [dire([false], 'non conforme'), dire([null, undefined], 'à renseigner')].filter(Boolean).join(', ')
+  return point('cables', 'Branchement et isolation des câbles', etatBooleens(essais.map(([, v]) => v)),
+    compte, avecUnite(f.isolement_mohm, 'MΩ'), reste ? reste[0].toUpperCase() + reste.slice(1) : null)
+}
+
 function pointsIec(f) {
   // Points IEC : rendus dès qu'UN essai ou une mesure est saisi (les vides
   // disent alors « À renseigner ») ; aucun s'ils sont tous vides.
@@ -63,8 +76,7 @@ function pointsIec(f) {
     point('documents', 'Documents du dossier', etatBooleens(docs.map((c) => f[c])), sur(docs, 'présents')),
     point('visuel', "Contrôle visuel de l'installation", etatBooleens(visuel.map((c) => f[c])), sur(visuel, 'points vus')),
     point('continuite', 'Mise à la terre vérifiée', etatVerdict(f.continuite_terre_ok), avecUnite(f.continuite_terre_ohm, 'Ω')),
-    point('polarite', 'Câbles branchés dans le bon sens', etatVerdict(f.polarite_ok)),
-    point('isolement', 'Isolation des câbles vérifiée', etatVerdict(f.isolement_ok), avecUnite(f.isolement_mohm, 'MΩ')),
+    pointCables(f, sur(['polarite_ok', 'isolement_ok'], 'vérifiés')),
     point('production', "Production d'essai", etatVerdict(f.performance_ok),
       avecUnite(f.production_test_kw, 'kW relevés'), avecUnite(f.production_attendue_kw, 'kW attendus')),
     point('securite', "Coupure d'urgence et étiquettes de sécurité", etatBooleens(securite.map((c) => f[c])), sur(securite, 'vérifiés')),

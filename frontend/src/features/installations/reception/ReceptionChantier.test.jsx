@@ -131,6 +131,21 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.getByRole('button', { name: 'Revenir en arrière' })).toBeInTheDocument()
   })
 
+  it.each([
+    ['délai dépassé', { code: 'ECONNABORTED' }],
+    ['serveur en panne', { response: { status: 503 } }],
+  ])('première lecture sans réponse utile (%s) : jamais « introuvable », « Réessayer » ouvre la réception', async (_, panne) => {
+    preparer()
+    installationsApi.getInstallation.mockRejectedValueOnce(panne)
+    monter()
+    expect(await screen.findByText(/Le serveur n'a pas répondu/)).toBeInTheDocument()
+    expect(screen.queryByText(/introuvable/)).toBeNull()
+    expect(screen.getByRole('link', { name: 'Retour aux chantiers' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByRole('button', { name: 'Faire signer la réception' })).toBeInTheDocument()
+    expect(screen.queryByText(/n'a pas répondu/)).toBeNull()
+  })
+
   it('affiche le reste à régler SERVI par argent, tel quel', async () => {
     preparer()
     monter()
@@ -711,6 +726,42 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.queryByRole('button', { name: /^Modifier la réserve/ })).toBeNull()
   })
 
+  // Deux tablettes : la réserve levée ailleurs entre-temps. Le refus se lit ET la carte se remet à jour.
+  it('« Modifier » refusé (409, levée ailleurs) : le refus se lit et la liste relue ne propose plus de la modifier', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const rendue = reponseContrat('installations', 'chantier_reserve_modifier').data
+    const avant = { ...rendue, description: 'Rayure sur le cadre', bloquante: false, date_echeance: null, responsable: '' }
+    preparer({ inst: chantier({ peut_remplir: true }) })
+    installationsApi.getChantierReception
+      .mockResolvedValueOnce({ data: { ...recu, reserves: [avant] } })
+      .mockResolvedValue({ data: { ...recu, reserves: [{ ...avant, statut: 'resolue' }] } })
+    installationsApi.modifierReserveChantier.mockRejectedValue({ response: { status: 409, data: { detail: 'Réserve levée le 24/12/2026 : elle ne se modifie plus.' } }, config: {} })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: `Modifier la réserve : ${avant.description}` }))
+    fireEvent.change(await screen.findByLabelText('Texte de la réserve'), { target: { value: 'Rayure au panneau 4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByRole('button', { name: '1 levée' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Modifier la réserve/ })).toBeNull()
+    expect(await screen.findByText(/elle ne se modifie plus/)).toBeInTheDocument()
+    expect(screen.queryByText('Réserve modifiée.')).toBeNull()
+  })
+
+  // Le serveur répond 200 mais garde un texte qui porte un montant réservé au bureau (`champs_ignores`).
+  it('« Modifier » : texte gardé par le serveur, l\'écran ne dit pas « Réserve modifiée. » mais pourquoi', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const rendue = reponseContrat('installations', 'chantier_reserve_modifier').data
+    preparer({ inst: chantier({ peut_remplir: true }) })
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [rendue] } })
+    installationsApi.modifierReserveChantier.mockResolvedValue({ data: { ...rendue, champs_ignores: [{ champ: 'description', motif: 'montant_reserve_au_bureau' }] } })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: `Modifier la réserve : ${rendue.description}` }))
+    fireEvent.change(await screen.findByLabelText('Texte de la réserve'), { target: { value: 'Rayure au panneau 5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByText(/montant réservé au bureau : il n'a pas été modifié/)).toBeInTheDocument()
+    expect(await screen.findByText(rendue.description)).toBeInTheDocument()
+    expect(screen.queryByText('Réserve modifiée.')).toBeNull()
+  })
+
   // E7 — une réserve close (levée ou retirée) : « Modifier » au Directeur seul, le serveur la garde de même.
   it.each([
     ['Directeur', ['journal_activite_voir', 'installation_gerer'], true],
@@ -1184,6 +1235,82 @@ describe('ACHT1380 — Réception avec le client', () => {
     const telephone = feuille.slice(feuille.indexOf('/* RC12-1'), feuille.indexOf('/* RC8-4'))
     expect(telephone).toMatch(/max-width: 480px/)
     expect(telephone).toMatch(/__etapes small \{ white-space: normal; overflow: visible/)
+  })
+
+  it('tablette · avec des essais saisis, une réserve se lit en entier : la carte garde 352 px et la grille des essais défile', () => {
+    // Le sélecteur porte le parent : sans lui, « min-height: 0 » des cartes de gauche l'emportait et la liste tombait à 54 px.
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__gauche > .ch-reception__reserves:has(.ch-reception__reserve)')).toMatch(/min-height: 352px/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__liste li')).toMatch(/flex: none/)
+    const basse = tablette.slice(tablette.indexOf('@media (max-height: 759px)'))
+    expect(regle(basse, '.chantiers-v2 .ch-reception__gauche')).toMatch(/overflow-y: auto/)
+  })
+
+  it('téléphone · le bilan des essais passe sous son titre et les essais se lisent sur une colonne', () => {
+    const telephone = feuille.slice(feuille.indexOf('/* RC8-4'))
+    expect(telephone).toMatch(/max-width: 480px/)
+    expect(regle(telephone, '.chantiers-v2 .ch-reception__verifs .ch-reception__tete')).toMatch(/flex-wrap: wrap/)
+    expect(regle(telephone, '.chantiers-v2 .ch-reception__verifs .ch-reception__titre')).toMatch(/flex-basis: 100%/)
+    expect(regle(telephone, '.chantiers-v2 .ch-reception__grille')).toMatch(/grid-template-columns: minmax\(0, 1fr\)/)
+  })
+
+  it('tablette · les blancs autour du filet et du paragraphe rendent sa place à la sixième pièce remise', () => {
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__separateur')).toMatch(/margin: 0 0 6px/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__signature .ch-reception__apres')).toMatch(/line-height: 19px/)
+  })
+
+  // Une fiche de la norme entièrement remplie, telle que la route de la recette la sert (décimales de la base comprises).
+  const recetteNorme = (plus = {}) => ({ data: { installation: 75, record: {
+    id: 31, date_essai: '2026-12-25', resultat: 'conforme',
+    doc_dossier_ok: true, doc_schema_ok: true, doc_datasheets_ok: true,
+    visuel_structure_ok: true, visuel_cablage_ok: true, visuel_terre_ok: true,
+    continuite_terre_ok: true, continuite_terre_ohm: '12.000', polarite_ok: true, isolement_ok: true, isolement_mohm: '25.00',
+    production_test_kw: '6.20', production_attendue_kw: '6.40', performance_ok: true,
+    securite_coupure_ok: true, securite_signalisation_ok: true, ...plus } } })
+  const lignesDesEssais = async (plus) => {
+    preparer()
+    installationsApi.getRecette.mockResolvedValue(recetteNorme(plus))
+    const { unmount } = monter()
+    await screen.findByText('Mise à la terre vérifiée')
+    const lu = [...document.querySelectorAll('.ch-reception__grille li')].map((li) => li.textContent)
+    const bilan = document.querySelector('.ch-reception__bilan').textContent
+    unmount()
+    return { lu, bilan, cables: lu.find((t) => t.includes('des câbles')) }
+  }
+
+  it('essais de la norme · six lignes sur trois rangs ; la ligne des câbles porte ses deux essais et nomme celui qui manque', async () => {
+    const tout = await lignesDesEssais()
+    expect(tout.lu).toHaveLength(6)
+    // Aucune heure de fin n'est servie : le jour des essais, jamais « fini à ».
+    expect(tout.bilan).toBe('6 sur 6 · essais du 25 déc.')
+    expect(tout.cables).toMatch(/2 sur 2 vérifiés · 25.* MΩ · Conforme$/)
+    const refuse = await lignesDesEssais({ isolement_ok: false })
+    expect(refuse.cables).toMatch(/^✕.*1 sur 2 vérifiés · 25.* MΩ · Isolation non conforme$/)
+    expect(refuse.bilan).toMatch(/^5 sur 6/)
+    const attente = await lignesDesEssais({ polarite_ok: null, isolement_ok: null, isolement_mohm: null })
+    expect(attente.cables).toMatch(/0 sur 2 vérifiés · Sens et isolation à renseigner$/)
+    // Un essai refusé et l'autre pas encore saisi : les deux se disent.
+    const mixte = await lignesDesEssais({ polarite_ok: false, isolement_ok: null })
+    expect(mixte.cables).toMatch(/^✕.*Sens non conforme, isolation à renseigner$/)
+  })
+
+  it('essais de la norme · une mesure se lit sans zéros inutiles, un vrai chiffre reste entier', async () => {
+    const { lu } = await lignesDesEssais({ production_test_kw: '1200.50' })
+    const texte = lu.join(' | ')
+    expect(texte).toMatch(/vérifiée12 Ω/)
+    expect(texte).toMatch(/ 25 MΩ/)
+    expect(texte).toMatch(/1\s200,5 kW relevés · 6,4 kW attendus/)
+    expect((await lignesDesEssais({ continuite_terre_ohm: '0.105', isolement_mohm: '100.00' })).lu.join(' | ')).toMatch(/0,105 Ω.* 100 MΩ/)
+  })
+
+  it('« Passez aux documents remis, à droite. » : « à droite » ne se dit que si les documents y sont', async () => {
+    preparer()
+    monter()
+    const cote = await screen.findByText(', à droite')
+    expect(cote.closest('[role="status"]').textContent).toBe("Rien d'autre à noter ? Passez aux documents remis, à droite.")
+    // Une seule colonne (téléphone, tablette debout) : les documents sont dessous.
+    const uneColonne = feuille.slice(feuille.indexOf('@media (max-width: 960px)'), feuille.indexOf('/* ACHT1442'))
+    expect(uneColonne).toMatch(/\.chantiers-v2\.ch-reception \{ grid-template-columns: minmax\(0, 1fr\)/)
+    expect(regle(uneColonne, '.chantiers-v2 .ch-reception__a-droite')).toMatch(/display: none/)
   })
 
   it('ACHT1405 temps B · date de pose et équipe dans l\'en-tête, photo et note dictée de la réserve, tracé de la signature', async () => {
