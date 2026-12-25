@@ -1549,7 +1549,9 @@ class DossiersElectriques(TestCase):
 
     def setUp(self):
         cache.clear()
+        # Types de contenu gardés par processus, préchargés : le compte ne dépend pas de l'ordre des tests.
         ContentType.objects.get_for_model(Calepinage)
+        ContentType.objects.get_for_model(Devis)
         file_ = mock.patch('celery.app.task.Task.apply_async')
         file_.start()
         self.addCleanup(file_.stop)
