@@ -12,7 +12,7 @@ import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '../../../pages/installations/contrats/outils'
 import ModifierReserve from './ModifierReserve'
 import pointsRecette from './pointsRecette'
-import { STATUS_LABELS, canonicalRank, canonicalStatus } from '../statuses'
+import { STATUS_LABELS, canonicalRank, canonicalStatus, peutLeverReserve } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
 import useEstDirecteurSansStore from '../../calepinage/useEstDirecteurSansStore'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
@@ -308,7 +308,7 @@ export default function ReceptionChantier() {
   // Le serveur dit si CE compte peut retirer maintenant (bureau avant signature, Directeur après, jamais le Technicien).
   const peutRetirer = reception.peut_retirer_reserve === true
   // P410-04 — « Lever » absent quand le serveur dit qu'il le refusera à ce compte.
-  const peutLever = reception.peut_lever_reserve !== false
+  const peutLever = peutLeverReserve(reception)
   const reservesInconnues = d.reservesRefusees === true
   // Qui remplit les cases du chantier joint une photo (`peut_remplir` servi par la fiche).
   const peutPhoto = inst.peut_remplir === true && !annule

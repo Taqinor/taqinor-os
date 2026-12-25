@@ -19,7 +19,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
+from authentication.permissions import LectureDuModule
 
 from core.champs_stricts import date_ou_400
 
@@ -48,6 +48,15 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
         from .confirmation_pose import ConfirmationDatePoseView
         vue = ConfirmationDatePoseView()
         return all(p.has_permission(self.request, vue) for p in vue.get_permissions())
+
+    def peut_lever_une_reserve(self):
+        """P410-04 — ``peut_lever_reserve`` de la réception ET du détail : les
+        permissions mêmes de la route ``reserves/<id>/lever/``, jugées comme une
+        ÉCRITURE (la lecture en cours laisserait passer qui lit le module)."""
+        from .installation import _RequeteEcriture
+        route = type(self)()
+        route.action, route.request = 'lever_reserve', _RequeteEcriture(self.request)
+        return all(p.has_permission(route.request, route) for p in route.get_permissions())
 
     @oa.extend_schema(responses=oa.OBJ)
     @action(detail=True, methods=['get'], url_path='argent',
@@ -126,21 +135,9 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
             retrait_disponible() and self.peut_modifier_le_chantier(installation)
             and (passe_outre.est_directeur(request.user)
                  or not pv_reception_signe(installation)))
-        # P410-04 — la permission même de ``lever_reserve`` : l'écran n'offre
-        # « Lever » qu'à qui le serveur l'acceptera.
-        # Jugée comme une ÉCRITURE : la lecture en cours (GET) passerait la
-        # permission pour tout compte qui lit le module.
-        from types import SimpleNamespace
-        ecriture = SimpleNamespace(user=request.user, method='POST')
-        # Les DEUX gardes de la route (``get_permissions`` : palier + grille).
-        from apps.roles.permissions import DroitDeLaGrille
-        peut_lever = (
-            IsResponsableOrAdmin().has_permission(ecriture, self)
-            and DroitDeLaGrille('installation_gerer')().has_permission(
-                ecriture, self))
         peut_cocher = self.peut_remplir_le_chantier(installation) and (
             not installation.annule or passe_outre.est_directeur(request.user))
         return Response({**reception_du_chantier(installation),
                          'remise': bloc_remise(installation, peut_cocher),
                          'peut_retirer_reserve': bool(peut_retirer),
-                         'peut_lever_reserve': bool(peut_lever)})
+                         'peut_lever_reserve': self.peut_lever_une_reserve()})

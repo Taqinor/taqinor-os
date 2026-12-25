@@ -303,6 +303,15 @@ describe('ChantierGateTimeline — CIQ636 recette C&I', () => {
     expect(panneau.queryByRole('button', { name: /^Lever/ })).toBeNull()
   })
 
+  // P410-04 — l'Admin Ventes lisait « Lever », puis le serveur lui répondait 403.
+  it.each([[false, 0], [true, 1], [undefined, 1]])('« Lever » suit le droit servi par la fiche (%s)', async (peut_lever_reserve, boutons) => {
+    const ouverte = { ...CI.reserves[0], statut: 'ouverte', retrait: null }
+    const dialog = await ouvrirModifier(userEvent.setup(), { ...CHANTIER_BT, peut_lever_reserve }, { ...CI, reserves: [ouverte] })
+    const panneau = within(within(dialog).getByTestId('recette-reserves'))
+    expect(panneau.getByText(ouverte.description)).toBeInTheDocument()
+    expect(panneau.queryAllByRole('button', { name: `Lever la réserve ${ouverte.description}` })).toHaveLength(boutons)
+  })
+
   it('« conforme avec réserves » exige tous les essais vrais ET une réserve ouverte', async () => {
     const user = userEvent.setup()
     // Aucune réserve ouverte : le choix est refusé.

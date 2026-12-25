@@ -518,6 +518,8 @@ export function refusDuGlisser(inst, versStatut) {
 /* ACHT1528 — réserve RETIRÉE (saisie par erreur) : le serveur garde son `statut` et
    remplit `retrait` = {le, par, motif}. Elle n'est plus ni ouverte ni levée. */
 export const estReserveOuverte = (r) => !r.retrait && r.statut === 'ouverte'
+/* P410-04 — le serveur dit s'il refusera « Lever » à ce compte (fiche et réception, même clé) ; clé absente : offert. */
+export const peutLeverReserve = (servi) => servi?.peut_lever_reserve !== false
 export const libelleRetrait = ({ le, par, motif }) => [
   `Retirée${le ? ` le ${formatDate(String(le).slice(0, 10))}` : ''}`,
   par ? `par ${par}` : null, motif ? `· motif : ${motif}` : null,

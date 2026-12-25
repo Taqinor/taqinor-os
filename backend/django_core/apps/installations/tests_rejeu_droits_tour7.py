@@ -122,6 +122,23 @@ class RejeuDroitsTour7Tests(TestCase):
             self.assertIs(servi, nom != 'Admin Ventes', nom)
             self.assertEqual(r.status_code, 200 if servi else 403, (nom, r.data))
 
+    # ── P410-04 — « Lever » n'est offert qu'à qui la route l'accepte ──────
+    def test_droit_de_lever_egal_a_la_route_sur_la_fiche_et_la_reception(self):
+        """Mutant : servir ``True`` à tous, ou juger la lecture en cours ⇒ échec
+        pour l'Admin Ventes."""
+        from apps.installations.models import Reserve
+        for nom in PROFILS:
+            with self.subTest(profil=nom):
+                reserve = Reserve.objects.create(
+                    company=self.company, installation=self.inst, description=f'Trappe {nom}')
+                fiche = self._fiche(nom)['peut_lever_reserve']
+                self.assertIs(self._fiche(nom, 'reception/')['peut_lever_reserve'], fiche)
+                self.assertIs(fiche, nom != 'Admin Ventes')
+                api = APIClient()
+                api.force_authenticate(self.comptes[nom])
+                r = api.post(f'{BASE}{self.inst.pk}/reserves/{reserve.pk}/lever/', {}, format='json')
+                self.assertEqual(r.status_code, 200 if fiche else 403, r.data)
+
     # ── « Planifié » dit une seule fois au fil ────────────────────────────
     def test_passage_a_planifie_une_seule_ligne_au_fil(self):
         """Un geste, UNE ligne : au journal (``historique/``) comme au fil.

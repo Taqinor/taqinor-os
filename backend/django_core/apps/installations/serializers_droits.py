@@ -13,6 +13,15 @@ class DroitsDuDetailMixin(serializers.Serializer):
     # la route (``ChantierFicheMixin.peut_lire_la_confirmation``).
     peut_lire_confirmation = serializers.SerializerMethodField()
 
+    # P410-04 — CE compte peut-il lever une réserve ? Règle même de la route
+    # (``ChantierFicheMixin.peut_lever_une_reserve``), lue aussi par la réception.
+    peut_lever_reserve = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_peut_lever_reserve(self, obj):
+        regle = getattr(self.context.get('view'), 'peut_lever_une_reserve', None)
+        return bool(regle()) if regle is not None else False
+
     @extend_schema_field(serializers.BooleanField())
     def get_peut_remplir(self, obj):
         regle = getattr(self.context.get('view'), 'peut_remplir_le_chantier', None)
