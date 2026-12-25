@@ -223,6 +223,17 @@ describe('LeadCard — Devis auto (ALEA63)', () => {
   })
 })
 
+describe('LeadCard — relevé du point d\'eau requis (R11-30)', () => {
+  it('ni « Prêt à deviser » ni « Devis auto » actif, la raison au survol', () => {
+    monter(lead({ devis_auto: { pret: true, visite_point_eau_avant_devis: {
+      requise: true, motifs: ["niveau d'eau du forage inconnu"], motifs_detail: [] } } }))
+    expect(screen.queryByRole('img', { name: 'Prêt à deviser en 1 clic' })).toBeNull()
+    const bouton = screen.getByRole('button', { name: 'Devis auto' })
+    expect(bouton.disabled).toBe(true)
+    expect(bouton.title).toBe("Relevé du point d'eau à faire avant le devis : niveau d'eau du forage inconnu")
+  })
+})
+
 describe('AERR135 — réassignation refusée', () => {
   it('refus 400 : ni Responsable modifié ni Annuler', async () => {
     toasts.withUndo.mockClear()

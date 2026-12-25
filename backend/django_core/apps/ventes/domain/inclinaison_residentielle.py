@@ -34,7 +34,9 @@ séries PVGIS lues à un plan sans table sont RANGÉES avec l'étude
 cache ni du réseau (revue du 03/12/2026, constat 2).
 
 Une base de production de la POSE RÉELLE (``horaire.productible_pose``) sert :
-la fiche ne s'applique pas (comportement d'avant), source ``SOURCE_POSE_REELLE``.
+la fiche ne s'applique pas (comportement d'avant), source ``SOURCE_POSE_REELLE`` ;
+tous les modules sur des surfaces de pose à la même inclinaison saisie : cet angle
+(ACAL2159), sinon la supposée.
 Commercial, industriel, agricole : hors champ (leur propre ``pente_deg``).
 Lectures de la fiche et sondes PVGIS mémorisées le temps d'une requête
 (``core.request_cache``) : une page publique ne les paie qu'une fois.
@@ -307,9 +309,15 @@ def plan_du_devis(devis):
         from .pose_dessinee import angle_de_la_forme
         return _plan(angle_de_la_forme(base, angle, lambda a: a in TABLES_PAR_ANGLE
                                        or _pvgis_repond(a, *_lieu(devis))), SOURCE_POSE_DESSINEE)
-    if base:  # constat 4 : la pose réelle sert, la fiche ne s'applique pas
-        return _plan(angle, SOURCE_POSE_REELLE)
     surfaces = plan_des_surfaces_de_pose(devis, angle)
+    if base:  # constat 4 : la pose réelle sert, la fiche ne s'applique pas
+        # ACAL2159 — tous les modules sur des surfaces de pose : l'angle SAISI (appliqué), jamais la supposée.
+        # ``inclinaison_fiche_deg`` (seule clé d'angle rangée avec le bloc) marque la saisie ; l'orientation
+        # est celle de la simulation : aucune ``orientation_ecartee``.
+        if surfaces is not None and surfaces['source'] == SOURCE_CALEPINAGE:
+            saisie = surfaces['angle_deg']
+            return _plan(saisie, SOURCE_POSE_REELLE, inclinaison_fiche_deg=saisie)
+        return _plan(angle, SOURCE_POSE_REELLE)
     if surfaces is not None:
         return surfaces
     try:
@@ -383,6 +391,8 @@ def _libelle(devis, plan):
     bloc = devis.etude_params.get('etude_horaire') or {}
     if bloc.get('inclinaison_deg') is None:
         return LIBELLE_AVANT_0312
+    if plan['source'] == SOURCE_POSE_REELLE and plan.get('inclinaison_fiche_deg') == plan['angle_deg']:
+        return LIBELLES_SOURCE[SOURCE_CALEPINAGE]  # ACAL2159 : angle saisi, pas supposé
     return LIBELLES_SOURCE.get(plan['source'], LIBELLES_SOURCE[SOURCE_SUPPOSEE])
 
 

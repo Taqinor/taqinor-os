@@ -760,7 +760,7 @@ class TestCompletionDuKit(TestCase):
         self.assertNotIn('configuration supposée', phrase)
 
     def test_sync_layout_sans_calepinage_lie_garde_la_configuration_supposee(self):
-        self.assertIn('configuration supposée, aucune pose relue (16 panneaux',
+        self.assertIn('configuration supposée, aucune pose relue (15 panneaux',
                       self._couples_a_la_resynchro(lie=False))
 
     # ── (a) Le kit COMPLET est ajouté, l'existant n'est pas touché ──────────

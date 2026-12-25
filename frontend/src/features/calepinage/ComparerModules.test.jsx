@@ -358,6 +358,14 @@ describe('ACAL1829 — bornes chiffrées de la légende d’ensoleillement', () 
     expect(document.querySelector('.cal-pan-degrade').style.background).toMatch(new RegExp(`${rgb(0.9).replace(/[()]/g, '\\$&')} 100%\\)$`))
   })
 
+  it('légende chiffrée par l’accès le plus bas servi (étendue étroite : rampe entière)', async () => {
+    monterPoseEnregistree({ carte: true, builderApi: document_([
+      { geometry: { panels: [{}, {}, {}], solarAccess: { values: [0.95, 0.97, 0.98] } } },
+    ]) })
+    await waitFor(() => expect(bornes()).toHaveTextContent('accès solaire 95 %accès solaire 98 %'))
+    expect(document.querySelector('.cal-pan-degrade').style.background).toContain(`${rgb(1)} 100%`)
+  })
+
   it('ACAL1829 — sans accès par module : les mots seuls, aucun chiffre', async () => {
     monterPoseEnregistree({ carte: true, builderApi: document_([{ geometry: { panels: [{}, {}] } }]) })
     await waitFor(() => expect(bornes()).toHaveTextContent('OmbragéPlein soleil'))

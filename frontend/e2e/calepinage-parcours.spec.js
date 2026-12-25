@@ -922,10 +922,13 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
     const pied = el.querySelector('.cdoc-pret > .cdoc-pied')
     const lignes = [...el.querySelectorAll('.cdoc-pret [data-testid^="cal-pret-ligne-"]')].filter((l) => l.offsetParent)
     const derniere = lignes[lignes.length - 1]
+    // Écran en cours de remplacement (détaché de son cadre entre la résolution et la lecture) : « pas prêt », le poll relit.
+    if (!cadre || !pied || !derniere) return { pret: false, scroll: Number.POSITIVE_INFINITY, devisLie: false }
     const plis = [...el.querySelectorAll('.cdoc-groupe-replie > summary')]
     const dernierPli = plis[plis.length - 1]
     const bas = Math.max(derniere?.getBoundingClientRect().bottom ?? 0, dernierPli?.getBoundingClientRect().bottom ?? 0)
     return {
+      pret: true,
       scroll: cadre.scrollHeight - cadre.clientHeight,
       cadre: cadre.clientHeight,
       jeuAuPied: pied.getBoundingClientRect().top - bas,
@@ -963,12 +966,16 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
     ['bandeau « Carte indisponible » compris (cadre de 728 px)', await context.newPage(), false],
   ]) {
     await ouvrir(p, { fondDeRepli })
-    await expect.poll(async () => (await mesure(p)).scroll, { message: `défilement interne, ${nom} (px)` }).toBeLessThanOrEqual(0)
-    const m = await mesure(p)
+    let m // la lecture qui satisfait le poll est celle qu'on vérifie : une relecture pourrait tomber sur un écran « pas prêt »
+    await expect.poll(async () => (m = await mesure(p)).scroll, { message: `défilement interne, ${nom} (px)` }).toBeLessThanOrEqual(0)
+    expect(m.pret, `${nom} : écran mesuré dans son cadre`).toBe(true)
     expect(m.jeuAuPied, `${nom} : la dernière ligne est entièrement au-dessus du pied (px entre les deux)`).toBeGreaterThanOrEqual(0)
     expect(m.tronques, `${nom} : titre(s) ou note tronqués`).toEqual([])
     expect(m.detailsTronques, `${nom} : aucun détail tronqué`).toEqual([])
   }
+  // Une lecture relayée (`route.fetch`) encore en vol à la fermeture ne doit pas rougir le test.
+  for (const p of context.pages()) await p.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 // Lot 52 (ACAL1725, téléphone court) — « Prêt à envoyer ? » avec QUINZE contrôles dont DOUZE à régler (≥ 9) : à 1440 × 900 la carte

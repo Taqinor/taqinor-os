@@ -73,6 +73,17 @@ export function missingChampPourLead(champ, state) {
 // l'envoi du devis, ne rien avoir planifié est normal — on ne le signale pas.
 const ETAPES_RELANCE_ATTENDUE = [QUOTE_SENT_STAGE, FOLLOW_UP_STAGE]
 
+/* R11-30 — relevé du point d'eau requis (D-AGR-4) : le bloc SERVI que le moteur
+   suit pour refuser (`devis_auto.visite_point_eau_avant_devis`). `null` sinon. */
+export function releveEauRequis(devisAuto) {
+  const bloc = devisAuto?.visite_point_eau_avant_devis
+  if (!bloc?.requise) return null
+  return {
+    message: `Relevé du point d'eau à faire avant le devis : ${(bloc.motifs ?? []).join(', ')}`,
+    champs: (bloc.motifs_detail ?? []).map(({ champ, libelle }) => ({ champ, label: libelle })),
+  }
+}
+
 /**
  * chipsAComplete — ce que le bandeau doit montrer, ou RIEN.
  *
@@ -90,7 +101,8 @@ export function chipsAComplete(state) {
   // (1) Ce qui bloque le devis automatique — libellés FR tels que le serveur
   // les écrit, pour que l'écran et l'API disent exactement la même chose ;
   // cible résolue par le NOM DU CHAMP servi (QJR601).
-  for (const { champ, label } of state?.server?.devis_auto?.manquants_detail ?? []) {
+  const devisAuto = state?.server?.devis_auto
+  for (const { champ, label } of [...(devisAuto?.manquants_detail ?? []), ...(releveEauRequis(devisAuto)?.champs ?? [])]) {
     const cible = missingFieldTarget(missingChampPourLead(champ, state), getField(state, 'type_installation'))
     chips.push({
       id: `devis:${champ}`,

@@ -76,7 +76,10 @@
         "etude_params": {
           "scenario": "Sans batterie",
           "recommended_option": "Sans batterie",
-          "nombre_proprietes": null
+          "nombre_proprietes": null,
+          "site": {
+            "ville": "Kénitra"
+          }
         }
       }
     ]

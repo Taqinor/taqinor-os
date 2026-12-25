@@ -25,6 +25,10 @@ def _res():
     return creation_auto_residentiel
 
 
+#: Lot 69 — les ``source`` d'une taille que le moteur n'a pas choisie : seule la batterie reste à retenir.
+SOURCES_TAILLE_ARRETEE = ('composition_imposee', 'taille_demandee')
+
+
 @dataclass
 class DecisionResidentielle:
     """Taille, options et layout arrêtés pour un devis résidentiel."""
@@ -95,13 +99,15 @@ def _taille_residentielle(lead, company, target_kwc, imposition, journal, dimens
 
 
 def decider_taille_residentielle(*, lead, company, target_kwc=None, scenario=None,
-                                 plafond_toit=None, imposition=None, dimensionner=None):
+                                 plafond_toit=None, imposition=None, dimensionner=None,
+                                 batterie_a_taille=None):
     """Contrôle kWh déclaré / factures, taille (:func:`_taille_residentielle`),
     options et batterie souhaitée, site isolé, optimum « avec » (L-2OPT),
     plafond physique du toit et zone du tracé client. Lève ``AutoDevisError``.
     ``dimensionner`` : le moteur horaire (défaut
     ``taille._panneaux_dimensionnement_horaire``) — le devis automatique passe
-    le nom de SON module, cible des ``patch`` de ses tests."""
+    le nom de SON module, cible des ``patch`` de ses tests. ``batterie_a_taille`` (lot 69) :
+    la batterie d'une taille déjà arrêtée (défaut ``taille.optimum_avec_a_taille``)."""
     from apps.ventes.domain.creation_auto import SCENARIOS_DEMANDABLES
     from apps.ventes.domain.geometrie import zone_toit_depuis_contour
     from apps.ventes.domain.taille import AutoDevisError, phase_et_isolement_pour_composer
@@ -144,6 +150,9 @@ def decider_taille_residentielle(*, lead, company, target_kwc=None, scenario=Non
         optimum_avec = None
     panneaux, kwc, optimum_avec = _plafond_du_toit(lead, plafond_toit, panneaux, kwc, watt, optimum_avec,
                                                    journal)
+    if source in SOURCES_TAILLE_ARRETEE and (avec_batterie or deux_options):
+        optimum_avec = _batterie_de_la_taille_arretee(
+            lead, company, phase, panneaux, kwc, watt, imposition, batterie_a_taille)
     layout = {'result': {'panels': panneaux, 'kwc': kwc}, 'panelWatt': watt,
               'scenario': 'avec_batterie' if avec_batterie else 'reseau'}
     # AUTO-PIPELINE — le tracé du client devient la zone du calepinage.
@@ -160,6 +169,20 @@ def decider_taille_residentielle(*, lead, company, target_kwc=None, scenario=Non
         choix_batterie=choix_batterie, avec_batterie=avec_batterie, deux_options=deux_options,
         phase=phase, hors_reseau=hors_reseau, layout=layout, journal=journal,
         panneau_prefere_id=auto.prefere(watt))
+
+
+def _batterie_de_la_taille_arretee(lead, company, phase, panneaux, kwc, watt, imposition, batterie_a_taille):
+    """Lot 69 — un nombre de panneaux imposé, posé ou demandé en kWc garde SA taille, et sa batterie est celle
+    que le moteur retient à cette taille (jamais une seconde règle). Une batterie imposée reste souveraine."""
+    if getattr(imposition, 'batterie_imposee', None) is not None:
+        return None
+    if batterie_a_taille is None:
+        from apps.ventes.domain.taille import optimum_avec_a_taille as batterie_a_taille
+    optimum = batterie_a_taille(lead=lead, company=company, phase=phase, nb_panneaux=panneaux, panel_watt=watt,
+                                panneau_id=getattr(imposition, 'panneau_id', None))
+    if not (optimum or {}).get('batterie_kwh'):
+        return None
+    return {'nb_panneaux': panneaux, 'kwc': kwc, 'panel_watt': watt, 'batterie_kwh': optimum['batterie_kwh']}
 
 
 def _motif_defaut_non_retenu(company, auto, watt, phase):

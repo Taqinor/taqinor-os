@@ -257,6 +257,60 @@ class ResultatTaille(tuple):
         return self
 
 
+def _arguments_du_balayage_du_lead(entrees, phase, panneau=None):
+    """Les arguments de ``recommander_taille`` lus des ``EntreesMoteur`` d'un lead : UNE traduction pour la
+    taille libre (:func:`_panneaux_dimensionnement_horaire`) et pour la batterie d'une taille donnée
+    (:func:`optimum_avec_a_taille`)."""
+    return dict(
+        company=entrees.company, conso_kwh_mensuelles=entrees.conso_kwh_mensuelles,
+        ville=entrees.ville, lat=entrees.lat, lon=entrees.lon,
+        occupation=entrees.occupation, equipements=entrees.equipements,
+        phase=phase, source_conso=entrees.source_conso,
+        jour_reference=entrees.jour_reference,
+        angle_deg=getattr(entrees, 'angle_deg', None),  # fondateur 03/12/2026 : l'inclinaison de la fiche
+        # QJR606 — la gamme portée par les entrées (``None`` sur un lead).
+        gamme_nom_devis=entrees.gamme_nom_devis,
+        # QJR46 — le barème de la SOCIÉTÉ, celui que le devis appliquera.
+        tranches=entrees.tranches,
+        charges_fixes_mad=entrees.charges_fixes_mad,
+        # ERR-QJR605 — site isolé : le tableau compose off-grid.
+        hors_reseau=entrees.hors_reseau,
+        **({'panneau': panneau} if panneau is not None else {}))  # D-ACAL-169
+
+
+def optimum_avec_a_taille(*, lead, company, phase, nb_panneaux, panel_watt, panneau_id=None):
+    """Lot 69 — la batterie que LE moteur retient quand le nombre de panneaux est déjà arrêté (imposé, posé au
+    calepinage ou demandé en kWc), sous la forme de :func:`_recommandation_avec_rendue` ; ``None`` quand rien ne
+    se calcule (sans facture, sans lieu) ou qu'aucune capacité ne se remplit chaque jour : la composition garde
+    alors sa règle kWc/5, comme pour une taille libre.
+
+    Même balayage, même choix que la taille libre : si son optimum « avec » tombe sur ``nb_panneaux``, c'est LUI ;
+    sinon la même doctrine (``choisir_recommandation_avec``) sur la seule ligne de cette taille. Sans cela une
+    taille imposée retombait sur kWc/5, et la batterie changeait à taille égale. Ne lève jamais."""
+    try:
+        from apps.ventes.dimensionnement import choisir_recommandation_avec, recommander_taille
+        from apps.ventes.domain.entrees import entrees_depuis_lead
+        from apps.ventes.domain.panneau_defaut import DU_DEVIS, PanneauAuto
+
+        entrees = entrees_depuis_lead(lead, company)
+        if not (entrees and entrees.conso_kwh_mensuelles):
+            return None
+        panneau = PanneauAuto(produit_id=panneau_id, watt=panel_watt, source=DU_DEVIS) if panneau_id else None
+        arguments = _arguments_du_balayage_du_lead(entrees, phase, panneau)
+        libre = recommander_taille(**arguments)
+        retenue = libre.get('recommandation_avec')
+        if int((retenue or {}).get('panneaux') or 0) != nb_panneaux:
+            lignes = [li for li in libre.get('tableau') or () if li.get('panneaux') == nb_panneaux] or [
+                li for li in recommander_taille(
+                    **arguments, min_panneaux=nb_panneaux, max_panneaux=nb_panneaux).get('tableau') or ()
+                if li.get('panneaux') == nb_panneaux]
+            retenue = choisir_recommandation_avec(lignes)[0]
+        return _recommandation_avec_rendue(retenue)
+    except Exception:  # noqa: BLE001 — la règle kWc/5 de la composition reste (D-ENF22-BLE001)
+        logger.warning('batterie de la taille arrêtée indisponible', exc_info=True)
+        return None
+
+
 def _panneaux_dimensionnement_horaire(*, lead, company, phase, panneau=None):
     """``(nb_panneaux, panel_watt, source, avec)`` recommandés par le moteur.
 
@@ -321,21 +375,7 @@ def _panneaux_dimensionnement_horaire(*, lead, company, phase, panneau=None):
         if not conso:
             return ResultatTaille((0, None, MOTIF_FACTURE_ABSENTE, None))
 
-        resultat = recommander_taille(
-            company=entrees.company, conso_kwh_mensuelles=conso,
-            ville=entrees.ville, lat=entrees.lat, lon=entrees.lon,
-            occupation=entrees.occupation, equipements=entrees.equipements,
-            phase=phase, source_conso=entrees.source_conso,
-            jour_reference=entrees.jour_reference,
-            angle_deg=getattr(entrees, 'angle_deg', None),  # fondateur 03/12/2026 : l'inclinaison de la fiche
-            # QJR606 — la gamme portée par les entrées (``None`` sur un lead).
-            gamme_nom_devis=entrees.gamme_nom_devis,
-            # QJR46 — le barème de la SOCIÉTÉ, celui que le devis appliquera.
-            tranches=entrees.tranches,
-            charges_fixes_mad=entrees.charges_fixes_mad,
-            # ERR-QJR605 — site isolé : le tableau compose off-grid.
-            hors_reseau=entrees.hors_reseau,
-            **({'panneau': panneau} if panneau is not None else {}))  # D-ACAL-169
+        resultat = recommander_taille(**_arguments_du_balayage_du_lead(entrees, phase, panneau))
         recommandation = resultat.get('recommandation')
         if not recommandation:
             # Le tableau est vide pour DEUX raisons distinctes, et le
