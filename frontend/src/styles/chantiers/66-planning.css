@@ -163,6 +163,8 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 .chantiers-v2 .pl-meteo__titre small { font-size: 12px; }
 .chantiers-v2 :is(.pl-meteo__court > span, .pl-meteo__saisir) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chantiers-v2 .pl-meteo__court { min-width: 0; display: flex; }
+.chantiers-v2 .pl-meteo__ciel { flex: 0 0 auto; color: var(--ch-texte-3); }
+.chantiers-v2 .pl-meteo__ciel[data-ciel='soleil'] { color: var(--ch-or); }
 .chantiers-v2 .pl-meteo__risque i { position: absolute; font-style: normal; }
 .chantiers-v2 .pl-grille[aria-busy='true'] { opacity: 0.55; }
 .chantiers-v2 .pl-nav[aria-disabled='true'] { opacity: 0.55; cursor: progress; }

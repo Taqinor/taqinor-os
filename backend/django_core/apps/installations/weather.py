@@ -28,6 +28,13 @@ logger = logging.getLogger(__name__)
 
 _OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 _TIMEOUT_S = 8
+_CHAMPS_DU_JOUR = 'precipitation_sum,windgusts_10m_max,weather_code,temperature_2m_max'
+#: ACHT1940 — ciel du jour, d'après le code météo WMO de la source. Un code
+#: absent de cette table n'a pas de mot : le ciel n'est pas dit.
+_CIEL_PAR_CODE = {code: ciel for ciel, codes in {
+    'soleil': (0, 1), 'nuageux': (2, 3), 'brouillard': (45, 48),
+    'pluie': (51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82),
+    'neige': (71, 73, 75, 77, 85, 86), 'orage': (95, 96, 99)}.items() for code in codes}
 
 # Seuils — pluie cumulée (mm) et rafale de vent (km/h) sur le jour.
 SEUIL_PLUIE_MM = 5
@@ -101,16 +108,49 @@ def _fetch_json(url, params):
         return None
 
 
+def _ciel_et_temperature(daily, rang):
+    """ACHT1940 — code du ciel et température maximale du jour ``rang`` ; une
+    valeur que la source n'a pas donnée n'a pas de clé."""
+    lu = {}
+    for cle, champ in (('code_ciel', 'weather_code'), ('temperature_max_c', 'temperature_2m_max')):
+        valeurs = daily.get(champ) or []
+        if rang < len(valeurs) and valeurs[rang] is not None:
+            lu[cle] = valeurs[rang]
+    return lu
+
+
+def ciel_du_jour(prevision):
+    """ACHT1940 — ``(ciel, temperature_c)`` d'une prévision lue : mot-clé du
+    ciel et degrés arrondis ; ``None`` pour ce qui n'est pas connu."""
+    degres = prevision.get('temperature_max_c')
+    return (_CIEL_PAR_CODE.get(prevision.get('code_ciel')),
+            None if degres is None else round(degres))
+
+
+def ciels_par_jour(lus):
+    """ACHT1940 — le ciel des travaux LUS (liste ``lus`` de ``risques_meteo``) :
+    une ligne par jour et par lieu, les lignes identiques réunies, jamais une
+    moyenne entre deux villes. Ni ciel ni température connus : aucune ligne."""
+    lignes = {(t['jour'], t.get('source') or 'site', t.get('ville') or '', *ciel_du_jour(t['prevision']))
+              for t in lus}
+    connues = [x for x in lignes if x[3] is not None or x[4] is not None]
+    connues.sort(key=lambda x: (*x[:3], x[3] or '', x[4] if x[4] is not None else -100))
+    return [{'date': jour.isoformat(), 'ville': ville or None, 'source': source,
+             'ciel': ciel, 'temperature_c': degres}
+            for jour, source, ville, ciel, degres in connues]
+
+
 def fetch_forecast(lat, lng, target_date):
     """Prévision quotidienne (pluie cumulée mm, rafale de vent max km/h) pour
     ``target_date`` (date) au point (lat, lng). Renvoie
-    {"precipitation_mm": float, "windgusts_kmh": float} ou None si le point
+    {"precipitation_mm": float, "windgusts_kmh": float}, avec ``code_ciel`` et
+    ``temperature_max_c`` quand la source les donne, ou None si le point
     GPS manque, la date est hors couverture, ou l'API échoue."""
     if lat is None or lng is None or target_date is None:
         return None
     data = _fetch_json(_OPEN_METEO_URL, {
         'latitude': float(lat), 'longitude': float(lng),
-        'daily': 'precipitation_sum,windgusts_10m_max',
+        'daily': _CHAMPS_DU_JOUR,
         'timezone': 'Africa/Casablanca',
         'start_date': target_date.isoformat(),
         'end_date': target_date.isoformat(),
@@ -128,6 +168,7 @@ def fetch_forecast(lat, lng, target_date):
     prevision = {
         'precipitation_mm': precip,
         'windgusts_kmh': vent,
+        **_ciel_et_temperature(daily, 0),
     }
     _memoriser(lat, lng, target_date, prevision)   # ACHT1901 — lue sans réseau ensuite
     return prevision
@@ -142,7 +183,7 @@ def memoriser_previsions(lat, lng, debut, nb_jours=8):
         return 0
     data = _fetch_json(_OPEN_METEO_URL, {
         'latitude': float(lat), 'longitude': float(lng),
-        'daily': 'precipitation_sum,windgusts_10m_max',
+        'daily': _CHAMPS_DU_JOUR,
         'timezone': 'Africa/Casablanca',
         'start_date': debut.isoformat(),
         'end_date': (debut + timedelta(days=nb_jours - 1)).isoformat(),
@@ -150,13 +191,14 @@ def memoriser_previsions(lat, lng, debut, nb_jours=8):
     daily = (data or {}).get('daily') or {}
     ranges = 0
     try:
-        for jour, precip, vent in zip(daily.get('time') or [],
-                                      daily.get('precipitation_sum') or [],
-                                      daily.get('windgusts_10m_max') or []):
+        for rang, (jour, precip, vent) in enumerate(zip(
+                daily.get('time') or [], daily.get('precipitation_sum') or [],
+                daily.get('windgusts_10m_max') or [])):
             if precip is None and vent is None:
                 continue
             _memoriser(lat, lng, date.fromisoformat(jour),
-                       {'precipitation_mm': precip, 'windgusts_kmh': vent})
+                       {'precipitation_mm': precip, 'windgusts_kmh': vent,
+                        **_ciel_et_temperature(daily, rang)})
             ranges += 1
     except (TypeError, ValueError):
         return ranges
@@ -207,7 +249,7 @@ def risques_meteo(travaux, lus=None):
     dépasse un seuil, enrichis de ``nature``, ``causes`` et ``texte`` (clés
     ``ville`` et ``client`` lues si présentes) ; ``connues`` = nombre de
     travaux exposés dont une prévision est en cache (ajoutés à la liste
-    ``lus`` si elle est donnée). UN aller-retour au cache, aucun appel réseau ;
+    ``lus`` si elle est donnée, avec leur ``prevision``). UN aller-retour au cache, aucun appel réseau ;
     cache en panne = rien de connu."""
     exposes = []
     for t in travaux:
@@ -229,9 +271,9 @@ def risques_meteo(travaux, lus=None):
             continue
         connues += 1
         if lus is not None:
-            lus.append(t)
+            lus.append({**t, 'prevision': previsions[cle]})
         if causes:
-            risques.append({**t, 'nature': nature, 'causes': causes,
+            risques.append({**t, 'prevision': previsions[cle], 'nature': nature, 'causes': causes,
                             'texte': _texte_risque(causes, t['jour'], t.get('ville'),
                                                    nature, t.get('client'), t.get('source'))})
     return risques, connues
