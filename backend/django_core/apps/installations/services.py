@@ -2830,9 +2830,7 @@ def creer_reserve_chantier(installation, user, *, description, origine,
         created_by=user)
     activity.log_note(
         installation, user,
-        f"Réserve ajoutée ({reserve.get_origine_display()}"
-        + (", bloquante" if reserve.bloquante else "")
-        + f") : {description}")
+        f"Réserve {'bloquante ' if reserve.bloquante else ''}ajoutée : {description}")
     return reserve
 
 

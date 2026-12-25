@@ -45,7 +45,7 @@ from .models import (
 from .permissions import lit_seulement_l_etat
 from .prochaine_action import EQUIPE_A_CHOISIR, _jour, preparations_chantiers
 from .carte_chantier import (
-    DOSSIER_A_RENSEIGNER, _ajouter_jours_de_pose, _anterieures, _deja_sorties_en_lot,
+    _ajouter_jours_de_pose, _anterieures, _deja_sorties_en_lot,
     _lectures_groupees, _statuts_avant_installe, compte_des_lignes, comptes_materiel,
     date_de_pose_dite, etat_de_ligne, initiale_equipe,
 )
@@ -241,10 +241,7 @@ def _avertissement_dossier(preparation):
                   if p['cle'] == 'dossier_82_21'), None)
     if point is None or point['ok']:
         return None
-    detail = point.get('valeur') or ''
-    if detail == DOSSIER_A_RENSEIGNER:
-        return f'Dossier réseau (loi 82-21) {detail}'
-    return f'Loi 82-21 : {detail}' if detail else 'Dossier réseau (loi 82-21) non approuvé'
+    return f"Dossier réseau (loi 82-21) {point.get('valeur') or 'non approuvé'}"
 
 
 def _pret_hors_dossier(appro, preparation):

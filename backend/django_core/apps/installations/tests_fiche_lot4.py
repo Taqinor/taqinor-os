@@ -71,6 +71,18 @@ class FicheLot4Tests(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual((r.data['reserves_ouvertes'], r.data['sans_nouvelle_jours']), (1, None))
 
+    # ── point 5 : les mots de la maquette ─────────────────────────────────
+    def test_reserve_ajoutee_sans_le_nom_interne_de_son_origine(self):
+        """ROUGE sans la correction : « Réserve ajoutée (Recette) : … »."""
+        inst = self._chantier(statut=Installation.Statut.INSTALLE)
+        for bloquante, attendu in ((False, 'Réserve ajoutée : Goulotte à refixer'),
+                                   (True, 'Réserve bloquante ajoutée : Goulotte à refixer')):
+            r = self.api.post(f'{BASE}{inst.pk}/reserves/', {
+                'description': 'Goulotte à refixer', 'origine': 'recette',
+                'bloquante': bloquante}, format='json')
+            self.assertEqual(r.status_code, 201, r.data)
+            self.assertEqual(self._fiche(inst, 'fil/')['entrees'][0]['titre'], attendu)
+
     def test_la_carte_n_est_calculee_qu_une_fois_par_fiche(self):
         """Mutant : une carte recalculée par clé ⇒ trois calculs ⇒ échec."""
         inst = self._chantier()

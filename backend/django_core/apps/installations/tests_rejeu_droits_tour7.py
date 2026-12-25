@@ -137,12 +137,12 @@ class RejeuDroitsTour7Tests(TestCase):
         lignes = [e for e in self._fiche('Directeur', 'fil/')['entrees']
                   if 'Planifié' in e['titre']]
         self.assertEqual([(e['genre'], e['detail']) for e in lignes],
-                         [('statut', 'Date de pose à fixer')])
+                         [('statut', 'Date à fixer')])
         historique = self._fiche('Directeur', 'historique/')
         dites = [a for a in historique
                  if 'Planifié' in f'{a["new_value"] or ""}{a["body"] or ""}']
         self.assertEqual([(a['kind'], a['body']) for a in dites],
-                         [('modification', 'Date de pose à fixer')])
+                         [('modification', 'Date à fixer')])
         # Ancien couple de lignes (changement nu, puis note du même geste).
         self.inst.activites.filter(field='statut').update(
             body=None, user=self.comptes['Directeur'])
@@ -214,7 +214,7 @@ class RejeuDroitsTour7Tests(TestCase):
         envoyer(custom_data={})  # la réponse n'est pas effaçable par ce champ
         self.assertEqual(lire()[:2], (True, 'Non concerné'))
         envoyer(dossier_statut='a_deposer')
-        self.assertEqual(lire()[:2], (False, 'Dossier requis non approuvé (À déposer).'))
+        self.assertEqual(lire()[:2], (False, 'à déposer'))
 
     def test_sans_numero_pas_d_appel_et_pas_de_motif(self):
         Client.objects.filter(pk=self.client_fiche.pk).update(telephone=None)
