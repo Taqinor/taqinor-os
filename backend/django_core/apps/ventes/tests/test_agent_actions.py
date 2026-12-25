@@ -1312,6 +1312,26 @@ class TailleComposeeSurDemandeTest(_BaseVenteAssistant):
         self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
         self.assertEqual(self._quantites(devis)[self.PANNEAU], 10)
 
+    def test_batterie_tapee_jamais_ecrasee(self):
+        """Une autre banque est REFUSÉE (brouillon et envoyé) ; la banque tapée, elle, passe."""
+        from apps.ventes.domain.modifiabilite import ttc_du_devis
+        devis = self._composer()
+        devis.lignes.filter(designation=self.BATTERIE).update(quantite_manuelle=True)
+        for statut in (Devis.Statut.BROUILLON, Devis.Statut.ENVOYE):
+            with self.subTest(statut=statut):
+                Devis.objects.filter(pk=devis.pk).update(statut=statut)
+                avant, total = self._quantites(devis), ttc_du_devis(devis)
+                apercu = self._apercu(devis, nb=10)
+                self.assertEqual(apercu.status_code, 200, apercu.data)
+                for refus in (self._apercu(devis, nb=10, batterie_nb_modules=2),
+                              self._ecrire(devis, apercu, nb=10, batterie_nb_modules=2)):
+                    self.assertEqual(refus.status_code, 409, refus.data)
+                    self.assertEqual(refus.data['code'], 'taille_impossible')
+                    self.assertIn('a été saisie à la main', refus.data['detail'])
+                self._rien_ecrit(devis, avant)
+                self.assertEqual(ttc_du_devis(Devis.objects.get(pk=devis.pk)), total)
+                self.assertEqual(self._apercu(devis, nb=10, batterie_nb_modules=1).status_code, 200)
+
     def test_accepte_refuse_avec_la_phrase_de_revision(self):
         devis = self._composer()
         avant = self._quantites(devis)

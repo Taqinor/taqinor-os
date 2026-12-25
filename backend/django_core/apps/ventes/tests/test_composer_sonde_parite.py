@@ -823,6 +823,26 @@ class CarteSansPrixTests(_BasePrixCarte):
                     self.assertEqual(carte, total)
                     self.assertEqual({int(li.quantite) for li in batteries.all()}, {tapee})
 
+    def test_batterie_verrouillee_sans_panneau_vendu(self):
+        """Sans panneau vendu, aucun plan : la banque réglée écrasait la quantité tapée (1 → 5 modules)."""
+        from apps.ventes.domain.modifiabilite import ttc_du_devis
+        for champs in ({}, {'statut': 'envoye', 'date_envoi': timezone.now()}):
+            for optionnels in (True, False):
+                with self.subTest(optionnels=optionnels, statut=champs.get('statut', 'brouillon')):
+                    devis = self.dossier(12, 'avec', **champs)
+                    panneaux = devis.lignes.filter(designation__startswith='Panneau')
+                    panneaux.update(optionnelle=True) if optionnels else panneaux.delete()
+                    batterie = devis.lignes.filter(designation__startswith='Batterie')
+                    batterie.update(quantite_manuelle=True)
+                    tapee = int(batterie.get().quantite)
+                    devis = self.regler(devis, 14, batterie_nb_modules=tapee + 4)
+                    avant, total = list(devis.lignes.order_by('pk').values()), ttc_du_devis(devis)
+                    with self.assertRaisesMessage(
+                            ot.ApplicationImpossible, 'ne suit pas une banque de %d modules' % (tapee + 4)):
+                        self.appliquer(devis)
+                    self.assertEqual(list(devis.lignes.order_by('pk').values()), avant)
+                    self.assertEqual(ttc_du_devis(self.relire(devis)), total)
+
     def test_substitution_sur_un_onduleur_remise(self):
         devis = self.poser_tailles(self.dossier(12), 10, 16)
         devis.lignes.filter(designation__startswith='Onduleur').update(remise=Decimal('10'))

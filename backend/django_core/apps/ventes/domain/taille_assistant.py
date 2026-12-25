@@ -205,7 +205,7 @@ def _recomposer_impose(devis, nb_panneaux, modules, utilisateur):
     « corrigé après envoi » sur un envoyé. Statut jamais écrit (règle #4)."""
     from apps.ventes.models import DevisActivity
     from apps.ventes.offres_tailles import (
-        _compter_panneaux_du_devis, _porter_modules_batterie)
+        ApplicationImpossible, _compter_panneaux_du_devis, _porter_modules_batterie)
     from .composition_imposee import marqueur_retaille, poser_marqueur
     from .etudes import rafraichir_etudes_du_devis
     from .modifiabilite import debut_de_geste_devis, fin_de_geste_devis
@@ -217,7 +217,11 @@ def _recomposer_impose(devis, nb_panneaux, modules, utilisateur):
     avant_geste = debut_de_geste_devis(devis, utilisateur)
     resynchro = _reconcilier_au_compte(devis, imposition, modules, utilisateur)
     devis.refresh_from_db()
-    modules_poses = _porter_modules_batterie(devis, modules)
+    try:
+        modules_poses = _porter_modules_batterie(devis, modules)
+    except ApplicationImpossible as erreur:  # quantité tapée : :func:`mesurer` annule tout
+        raise TailleRefusee(erreur.detail, field='batterie_nb_modules',
+                            code='taille_impossible') from erreur
     rafraichir_etudes_du_devis(devis)
     poser_marqueur(devis, nouveau_marqueur)
     DevisActivity.objects.create(

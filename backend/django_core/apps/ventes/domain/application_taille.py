@@ -22,7 +22,9 @@ def _porter_modules_batterie(devis, modules):
     la garde de prix négocié : un prix unitaire négocié reste intact.
 
     Plusieurs lignes batterie (rare) : seule la PLUS GROSSE bouge, même règle
-    que la ligne dominante des panneaux.
+    que la ligne dominante des panneaux. Sa quantité TAPÉE par le vendeur
+    (``lignes.poser_quantite``) refuse le geste, avec la phrase de la carte :
+    ``ApplicationImpossible``, sous la transaction de l'appelant.
 
     Lecteurs en aval — une ligne BATTERIE : son rôle RANGÉ d'abord
     (``domain.classe_ligne.est``), sinon les mots-clés d'hier.
@@ -31,7 +33,9 @@ def _porter_modules_batterie(devis, modules):
 
     from apps.ventes.domain.classe_ligne import est
     from apps.ventes.domain.dimensionnement_devis import lignes_vendues
-    from apps.ventes.domain.lignes import porter_quantite
+    from apps.ventes.domain.lignes import porter_quantite, poser_quantite
+    from apps.ventes.domain.plan_taille import MSG_BATTERIE_VERROUILLEE
+    from apps.ventes.offres_tailles import ApplicationImpossible
     from apps.ventes.services import _is_battery
 
     if not modules:
@@ -47,7 +51,10 @@ def _porter_modules_batterie(devis, modules):
     dominante = max(candidats, key=lambda li: _num(getattr(li, 'quantite', 0)))
     if int(_num(getattr(dominante, 'quantite', 0))) == int(modules):
         return int(modules)
-    porter_quantite(dominante, _Decimal(str(int(modules))))
+    voulue = _Decimal(str(int(modules)))
+    if not poser_quantite(dominante, voulue):
+        raise ApplicationImpossible(MSG_BATTERIE_VERROUILLEE % (dominante.designation, int(modules)))
+    porter_quantite(dominante, voulue)
     return int(modules)
 
 
