@@ -282,7 +282,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(regle(feuille, '.chantiers-v2 .ch-reception__piece')).toMatch(/cursor: default/)
     expect(carte.querySelector('.ch-reception__pieces input, .ch-reception__pieces button')).toBeNull()
     // La pièce « monitoring » absente devient la carte de la maquette, sans bouton mort.
-    expect(carte.querySelector('.ch-reception__facultatives').textContent).toBe('En plus, hors compte : 0 pièce facultative remise sur 2.')
+    expect(carte.textContent).not.toMatch(/hors compte/)
     const identifiants = carte.querySelector('.ch-reception__identifiants')
     // Tour 3 (Y5) — la carte des identifiants est hors de la zone qui défile : toujours visible.
     expect(identifiants.closest('.ch-reception__defile')).toBeNull()
@@ -306,7 +306,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     const seconde = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
     const lignes = [...seconde.querySelectorAll('.ch-reception__piece')]
-    expect(lignes.map(sansCase)).toEqual(['Garantie des panneauxà renseigner', "Garantie de l'onduleurà renseigner", 'Garantie de poseà renseigner', "Identifiants de l'applicationCompte créé"])
+    expect(lignes.map(sansCase)).toEqual(['Garantie des panneauxà renseigner', "Garantie de l'onduleurà renseigner", 'Garantie de poseà renseigner', "Identifiants de l'applicationfacultatifCompte créé"])
     expect(lignes.map((li) => li.dataset.present)).toEqual(['non', 'non', 'non', 'oui'])
     expect(seconde.querySelector('.ch-reception__detail').textContent).toBe('Garantie non renseignée : Panneau mono 550W')
     expect(seconde.querySelector('.ch-reception__identifiants')).toBeNull()
@@ -1108,7 +1108,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.getByRole('checkbox', { name: 'Garantie des panneaux : remis au client' })).toBeChecked()
     expect(pose).not.toBeChecked()
     expect(screen.queryByRole('checkbox', { name: /Schéma/ })).toBeNull()
-    expect(carte.textContent).toContain('Numéros de série15 sur 15 relevés')
+    expect(carte.textContent).toContain('Numéros de sériefacultatif15 sur 15 relevés')
     expect(screen.getByRole('checkbox', { name: "Notice simple d'utilisation : remis au client" })).toBeEnabled()
 
     // Refus du serveur : sa phrase s'affiche, la case revient.
@@ -1176,6 +1176,24 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect((await lignes({ panneaux: null, onduleur: null, sans_vente: true }))[0]).toEqual(['à renseigner', 'aucun devis lié au chantier'])
   })
 
+  it('un seul compte en tête ; chaque pièce hors du compte dit « facultatif » sur sa ligne, remise ou non', async () => {
+    preparer({ inst: chantier({ garantie_installation_mois: 36 }) })
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [
+      { type: 'garanties', libelle: 'Garanties', reference: null, present: true, obligatoire: true },
+      { type: 'datasheets', libelle: 'Fiches techniques', reference: null, present: true, obligatoire: false },
+      { type: 'note_structure', libelle: 'Note de structure', reference: null, present: false, obligatoire: false },
+    ] } })
+    installationsApi.getChantierReception.mockResolvedValue({ data: reponseContrat('installations', 'chantier_reception').data })
+    monter()
+    await screen.findByRole('group', { name: 'Pièces remises' })
+    const facultatives = [...document.querySelectorAll('.ch-reception__piece')].filter((li) => li.textContent.includes('facultatif'))
+    expect(facultatives.map((li) => li.querySelector('strong').textContent)).toEqual(
+      ["Notice simple d'utilisation", 'Numéros de série', 'Fiches techniques', 'Vérification de la solidité du support'])
+    const section = document.getElementById('reception-documents')
+    expect(section.querySelector('.ch-reception__tete').textContent).toContain('1 sur 3')
+    expect(section.textContent).not.toMatch(/hors compte/)
+  })
+
   it('RC8-5 · les pièces se nomment en mots du client, la loi et la norme en petit', async () => {
     preparer()
     installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [
@@ -1199,7 +1217,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     const vue = await screen.findByRole('group', { name: 'Pièces remises' })
     expect(within(vue).getByText('Garantie non renseignée : Onduleur 5 kW')).toBeInTheDocument()
-    expect(within(vue).getByText(/^En plus, hors compte/)).toBeInTheDocument()
+    expect(within(vue).getByText('facultatif')).toBeInTheDocument()
     expect(within(vue).queryByRole('button', { name: 'Générer le pack de remise' })).toBeNull()
   })
 

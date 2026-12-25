@@ -81,6 +81,9 @@ const garantieMateriel = (cle, libelle, p, garanties) => {
     sous: servie || !garanties ? null : garanties.sans_vente ? 'aucun devis lié au chantier' : 'à saisir : Stock, fiche du produit' }
 }
 const horsCompte = (p) => p.reference === 'Non concerné'
+// Une pièce hors du compte le dit SUR sa ligne : l'en-tête ne porte qu'un compte, celui des pièces attendues.
+const FACULTATIF = 'facultatif'
+const petitMot = (...mots) => mots.filter(Boolean).join(' · ') || null
 function rangerPieces(pieces, inst, garanties) {
   const principales = []
   const autres = []
@@ -96,7 +99,7 @@ function rangerPieces(pieces, inst, garanties) {
       )
     } else if (p.type === 'monitoring') {
       identifiants = p
-      if (p.present) principales.push({ cle: p.type, libelle: "Identifiants de l'application", coche: true, droite: p.reference || null })
+      if (p.present) principales.push({ cle: p.type, libelle: "Identifiants de l'application", coche: true, sous: p.obligatoire === false ? FACULTATIF : null, droite: p.reference || null })
     } else if (horsCompte(p)) {
       autres.push({ cle: p.type, libelle: MOTS_DU_CLIENT[p.type] ?? p.libelle, coche: false, sans: true, droite: 'non concerné' })
     } else {
@@ -105,8 +108,8 @@ function rangerPieces(pieces, inst, garanties) {
       const petit = p.type === 'commissioning' && norme ? `norme ${norme}` : p.type === 'dossier_8221' ? 'loi 82-21' : null
       const libelle = MOTS_DU_CLIENT[p.type] ?? p.libelle
       const ligne = { compte: p.obligatoire !== false, cle: p.type, libelle, coche: !!p.present,
-        droite: p.present ? (p.reference || null) : (p.obligatoire ? 'manque' : 'facultatif'),
-        sous: (p.present ? null : (p.detail || null)) || petit }
+        droite: p.present ? (p.reference || null) : (p.obligatoire ? 'manque' : FACULTATIF),
+        sous: (p.present ? null : (p.detail || null)) || petitMot(petit, p.present && p.obligatoire === false ? FACULTATIF : null) }
       if (p.type === 'as_built' || p.type === 'garanties') principales.push(ligne)
       else autres.push(ligne)
     }
@@ -119,8 +122,8 @@ function rangerPieces(pieces, inst, garanties) {
 /* Lot 4 — la notice et les numéros de série de la maquette, servis par `remise` (chantier_reception.json).
    Hors du compte : le pack ne les exige pas. Sans produit à numéro de série : aucune ligne. */
 const lignesDeRemise = (remise) => [
-  { cle: 'notice', libelle: "Notice simple d'utilisation", coche: !!remise.notice, droite: remise.notice ? null : 'à joindre' },
-  remise.numeros_serie ? { cle: 'numeros_serie', libelle: 'Numéros de série', coche: remise.numeros_serie.releves >= remise.numeros_serie.attendus,
+  { cle: 'notice', libelle: "Notice simple d'utilisation", coche: !!remise.notice, sous: FACULTATIF, droite: remise.notice ? null : 'à joindre' },
+  remise.numeros_serie ? { cle: 'numeros_serie', libelle: 'Numéros de série', sous: FACULTATIF, coche: remise.numeros_serie.releves >= remise.numeros_serie.attendus,
     droite: `${remise.numeros_serie.releves} sur ${remise.numeros_serie.attendus} relevés` } : null,
 ].filter(Boolean)
 // Ordre de la maquette : les garanties, la notice, le schéma, les numéros de série, les identifiants.
@@ -360,14 +363,11 @@ export default function ReceptionChantier() {
   // Rejeu G7 — UNE lecture : le compte est celui des PIÈCES servies par le pack (les garanties
   // sont une pièce, lue en trois lignes), moins celles que le serveur dit « Non concerné ».
   // Tour 3 (Y3) — seules les pièces OBLIGATOIRES comptent (une facultative absente n'est pas un
-  // manque) ; les facultatives sont dites à part, sous la liste.
+  // manque) ; une facultative le dit sur sa ligne : UN seul compte à l'écran.
   // Tour 4 (RC4-6) — le compte se lit sur les LIGNES obligatoires visibles (les garanties font trois lignes).
   const comptees = lignes.filter((l) => l.compte)
   const totalLignes = comptees.length
   const remises = comptees.filter(estRemise).length
-  // Lot 4 — avec les cases, « N sur M » compte ce qui est REMIS ; ce qui n'est pas encore au dossier se dit à part.
-  const facultatives = remise ? lignes.filter((l) => !l.compte && !l.sans) : pieces.filter((p) => !horsCompte(p) && p.obligatoire === false)
-  const facultativesRemises = facultatives.filter((p) => (remise ? estRemise(p) : p.present)).length
   const acte = dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte) ?? null
   const sansMontant = !!acte?.sans_montant // profil terrain : le serveur lui sert l'acte sans montant
   const action = acte && !annule ? actionPrincipale(acte) : null
@@ -711,7 +711,6 @@ export default function ReceptionChantier() {
                 <ul className="ch-reception__pieces">{lignes.map((l) => lignePiece(l, cocherPiece))}</ul>
                 {/* RC10-2 — les précisions suivent la liste DANS la zone qui défile : dessous, elles lui prenaient deux lignes. */}
                 {remis.detail ? <p className="ch-reception__detail" title={remis.detail}>{remis.detail}</p> : null}
-                {facultatives.length ? <p className="ch-reception__note ch-reception__facultatives">{`En plus, hors compte : ${facultativesRemises} pièce${facultativesRemises > 1 ? 's' : ''} facultative${facultativesRemises > 1 ? 's' : ''} remise${facultativesRemises > 1 ? 's' : ''} sur ${facultatives.length}.`}</p> : null}
               </div></div>
               {auDossier && remise.peut_cocher === true ? <p className="ch-reception__note ch-reception__liens"><button type="button" className="ch-reception__lien" onClick={() => setACocher(true)}>Noter les pièces remises une à une</button></p> : null}
               {/* Tour 3 (Y5) — la carte des identifiants sort du défilement : toujours visible. */}
