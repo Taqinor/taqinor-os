@@ -3909,3 +3909,35 @@ Ce que la lane avoue, donné à casser :
 4. « Pan existant compté » repose sur une heuristique (plus de la moitié de la puissance des pans existants).
 5. Hors de ses fichiers : `docs/audits/l5-calepinage/CLOUD7-LEVEES.md` l. 51-52 est périmé pour cette commande ;
    `lister_tables_ombrage_perimees` a probablement le même défaut (non vérifié).
+
+## Lane rendue : `lot69/cloud-telephone-carte-2` @ `e52497a820` (motif « Lecture seule » et refus lisibles au téléphone)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS. Ne pas reprendre avant le verdict.**
+4 commits sur `309a4327fd` : `e562549e45` (motif), `f28a9c69b5` (refus), `e8c1d75219` (commentaire l. 8), `e52497a820`
+(attentes des tests). Diff : `59-coque-telephone.css` (56 → 62 lignes) et `BandeauxCoque.test.jsx` (1 709 → 1 735).
+
+Ce que la lane annonce (pas encore revérifié par le banc) :
+
+- Au téléphone, le motif « Lecture seule » se lit en entier : « Vous consultez ce calepinage : seul un compte qui gère les
+  calepinages (commercial ou direction) peut le modifier. » Le refus de « Restaurer le dossier » aussi (336 px visibles sur
+  336, contre 336 sur 894 avant).
+- Hauteur de carte repliée, avant → après, à 360×640 : ls0 333 → 318 ; ls1-3 333 → 282 ; br-ls 250 → 214 ; nd0 280 → 274 ;
+  nd1-3 280 → 244 ; br-nd 188 → 170. Minimum sur 43 états inchangé (160 px). États sous 120 px : 0 à 360×640 et au-dessus.
+- Vrais touchers aux 4 tailles : 264 par taille, 0 raté ; « Détail » 43/43 sans effacer ; écart minimal 8 px.
+- CSS compilé hors `@media (max-width: 600px)` identique à `309a4327fd` ; gardes CSS 163/163 ; eslint 0 ; feuille 56
+  inchangée (2 201 lignes).
+- Tests : 113/113 sur le fichier des bandeaux ; chaque règle retirée fait rougir un test. Vitest atelier 1 677/1 678 :
+  l'échec (`PanneauBatterie.test.jsx`, focus après refus, fichier non touché) est tombé sous forte charge et repasse seul
+  103/103.
+
+Ce que la lane avoue, donné à casser :
+
+1. Ses deux premiers commits sont ROUGES seuls sur 2 tests (attentes mal écrites : jsdom rend `0%` et non `0px`, espion
+   mal posé), corrigés par le 4e commit. À vérifier : le 4e ne desserre aucune attente préexistante.
+2. **Restent coupés par « … », « comme avant »** : « Ce dossier est dans la corbeille : il se lit… », « LECTURE SEULE
+   Calepinage archivé : restaurez-le ava… » et le motif « devis figé ». À trancher par le vérificateur : sont-ils entiers
+   sur `main` ? Si oui, c'est le même défaut que le bloquant.
+3. À 320×568, 19 états sur 43 restent sous 120 px, avant comme après (br-nd passe de 116 à 98).
+4. Coût du refus entier : tant qu'il est affiché, la carte passe de 244 à 190 px (ar0) et de 172 à 118 px (br-ar-0) à
+   360×640 ; à 320×568 de 100 à 80 px, la bande défilant de 21 px.
+5. Non vérifié : appareil réel et Safari ; message 409 réel du serveur (simulé) ; largeurs 599 / 600 / 601 px à l'écran.
