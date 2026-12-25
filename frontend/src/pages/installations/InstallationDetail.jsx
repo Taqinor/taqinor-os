@@ -1742,9 +1742,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                               <Button size="sm" variant="outline" onClick={() => startEditEquip(eq)}>
                                 Éditer
                               </Button>
-                              <Button size="sm" variant="ghost" onClick={() => deleteEquip(eq)}>
+                              {eq.peut_supprimer !== false && <Button size="sm" variant="ghost" onClick={() => deleteEquip(eq)}>
                                 Supprimer
-                              </Button>
+                              </Button>}
                             </span>
                           )}
                         </td>
