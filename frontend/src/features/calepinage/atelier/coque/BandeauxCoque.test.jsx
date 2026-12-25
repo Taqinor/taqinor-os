@@ -1719,16 +1719,17 @@ describe('Au téléphone, la carte d’abord — bande repliée avec un bandeau 
 
   it('jumeau, dossier archivé : le SECOND bandeau « Lecture seule » garde titre et motif sur la même ligne', () => {
     const style = poserTelephone('0', false, [<BandeauArchive key="ar" contexte={{ archive: true }} calepinageId={1} />, LECTURE])
-    expect(css(motifLecture(), 'white-space', 'flex-grow', 'flex-basis')).toEqual(['nowrap', '1', '0px'])
+    expect(css(motifLecture(), 'white-space', 'flex-grow', 'flex-basis')).toEqual(['nowrap', '1', '0%'])
     expect(css(motifLecture().previousElementSibling, 'flex-grow', 'flex-basis')).toEqual(['0', 'auto'])
     style.remove()
   })
 
   it('repliée : le refus de « Restaurer le dossier » se lit en entier', async () => {
-    calepinageApi.calepinages.restaurerCorbeille.mockRejectedValue({ response: { status: 409, data: { detail: 'Restauration impossible.' } } })
+    const refus = vi.spyOn(calepinageApi.calepinages, 'restaurerCorbeille').mockRejectedValue({ response: { status: 409, data: { detail: 'Restauration impossible.' } } })
     const style = poserTelephone('0', false, <BandeauArchive contexte={{ archive: true }} calepinageId={1} />)
     await act(async () => { fireEvent.click(screen.getByTestId('cal-dossier-restaurer')) })
     expect(css(screen.getByTestId('cal-dossier-archive-refus'), 'white-space', 'overflow', 'text-overflow')).toEqual(['normal', 'visible', 'clip'])
     style.remove()
+    refus.mockRestore()
   })
 })
