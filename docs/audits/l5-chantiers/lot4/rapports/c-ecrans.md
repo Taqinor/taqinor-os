@@ -1,6 +1,6 @@
 # Lot 4, écrans : tâches ouvertes et écarts du verdict 1
 
-Branche `lane/l5ch4c-ecrans`, partie de `42a4922390`, lot `dev-l5-chantiers-lot4-final` replié trois fois (la dernière à `d41cf21b61`). Aucune PR, aucune case cochée, aucune migration.
+Branche `lane/l5ch4c-ecrans`, partie de `42a4922390`, lot `dev-l5-chantiers-lot4-final` replié quatre fois (la dernière à `74cd2fce16`). Aucune PR, aucune case cochée, aucune migration.
 
 Mesures faites en rendu local avec des données d'essai, jamais sur la pile réelle. Les tests serveur qui demandent une base sont écrits mais **non joués** : `tests_journee_terrain`, `tests_prochaine_action`.
 
@@ -98,13 +98,9 @@ Deux choix antérieurs du Planning changent à cause du verdict, à regarder au 
 
 ## Contrôles
 
-- `npx vitest run`, écran entier : 16 722 sur 16 723 (1 172 fichiers). Le seul rouge, dans `AujourdhuiChantiers.test.jsx`, attendait l'ancien appel ; test corrigé, le dossier `ecrans` rejoué ensuite : 208 sur 208, à l'heure de Tokyo et en UTC.
+- `npx vitest run`, écran entier, après la dernière fusion : 16 744 sur 16 744 (1 172 fichiers). Le dossier des écrans rejoué à l'heure de Tokyo : 208 sur 208.
 - `node --test` : 4 768 réussis sur 4 771, 0 échec, 3 non exécutés. `eslint src` : aucun refus.
 - `lint-imports` 22 sur 22, `compileall`, `flake8` à 120, `check_forme_code` et 16 autres gardes : OK.
 - `demandes_du_compte` : requête compilée et résultat vérifié sans base ; son test avec base reste à jouer en CI.
 
-Rouges **du lot**, sans rapport avec cette branche (fichiers identiques à ceux du lot) :
-
-- `test_gel_l5_chantiers.py` : l'empreinte de `acte_public.json` n'est plus celle du gel.
-- `check_ancres_taches` : ACTR40 cite un test introuvable dans `test_contrats_api.py`.
-- `check_test_placement` : treize fichiers de test neufs, les cinq ci-dessus et huit du serveur.
+Les deux rouges du lot vus au premier passage (gel de `acte_public.json`, ancre d'ACTR40) ont disparu à la fusion. Reste `check_test_placement` : treize fichiers de test neufs, les cinq ci-dessus et huit du serveur, à citer au cochage.
