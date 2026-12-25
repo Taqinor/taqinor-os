@@ -17,7 +17,7 @@ from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse
 from rest_framework import serializers, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -553,7 +553,7 @@ class RemiseClientView(ReserveDuChantierMixin, APIView):
                 pk=chantier.pk, company=request.user.company)
             ligne = remise_client.pieces_a_remettre(chantier).get(corps['piece'])
             if ligne is None:
-                raise ValidationError({'piece': 'Pièce inconnue pour ce chantier.'})
+                raise NotFound('Pièce inconnue pour ce chantier.')
             libelle, au_dossier = ligne
             if corps['remis'] and not au_dossier:
                 raise ConflitEtat({'detail': (

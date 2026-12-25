@@ -23,6 +23,7 @@ ses PDF restent en GED.
 import base64
 import binascii
 import hashlib
+import io
 import json
 import logging
 from datetime import datetime, time
@@ -666,11 +667,39 @@ def _valider_trace(signature):
                  or dims[0] * dims[1] > PIXELS_MAX_SIGNATURE):
         raise ErreurActe(T.CODE_CONTENU_INVALIDE,
                          'Signature : image trop grande.', 400)
+    try:
+        visible = _trace_visible(octets, dims)
+    except Exception:  # noqa: BLE001 — image venue d'un client sans compte
+        raise ErreurActe(T.CODE_CONTENU_INVALIDE,
+                         'Signature : image illisible.', 400)
+    if not visible:
+        raise ErreurActe(T.CODE_CONTENU_INVALIDE,
+                         'Signature : le tracé est vide.', 400)
+
+
+def _trace_visible(octets, dims):
+    """Ce PNG porte-t-il au moins un pixel ni transparent ni blanc ? Un trait
+    fin, gris ou presque effacé suffit. Lève si l'image ne se lit pas, ou si
+    le lecteur lui trouve d'autres dimensions que ``dims``, celles que
+    l'appelant a bornées (un second en-tête peut en annoncer de géantes)."""
+    from PIL import Image, ImageChops
+    with Image.open(io.BytesIO(octets), formats=['PNG']) as image:
+        if image.size != dims:
+            raise ValueError('dimensions contradictoires')
+        # Le moteur de PDF règle Pillow pour compléter en silence une image
+        # tronquée : ce contrôle des blocs, lui, la refuse toujours.
+        image.verify()
+    with Image.open(io.BytesIO(octets), formats=['PNG']) as image:
+        rouge, vert, bleu, alpha = image.convert('RGBA').split()
+    sombre = ImageChops.darker(ImageChops.darker(rouge, vert), bleu)
+    encre = ImageChops.multiply(sombre.point(lambda v: 255 * (v < 255)),
+                                alpha.point(lambda v: 255 * (v > 0)))
+    return encre.getbbox() is not None
 
 
 def _dimensions_png(octets):
     """(largeur, hauteur) qu'annonce l'en-tête d'un PNG, ou None s'il n'en a
-    pas (image tronquée : elle ne se dessine pas, donc ne coûte rien)."""
+    pas (image tronquée : ``_trace_visible`` la refuse comme illisible)."""
     if len(octets) < 24 or octets[12:16] != b'IHDR':
         return None
     return (int.from_bytes(octets[16:20], 'big'),
@@ -685,7 +714,17 @@ def _valider_nom(nom):
     return nom[:150]
 
 
-def _garde_signature(acte):
+def _refus_document_modifie():
+    return ErreurActe(
+        T.CODE_DOCUMENT_MODIFIE,
+        'Ce document a été mis à jour depuis votre lecture : rechargez '
+        'la page, relisez-le, puis signez.')
+
+
+def _garde_signature(acte, version=None):
+    """Les refus d'une signature recueillie par l'équipe, acte VERROUILLÉ.
+    ``version`` : celle que l'écran affichait ; un acte réémis entre-temps
+    n'est pas signé (il ne dit plus ce que le client a lu)."""
     _garde_chantier(acte)
     if acte.statut == T.SIGNE:
         raise ErreurActe(T.CODE_DEJA_SIGNE, 'Cet acte est déjà signé.')
@@ -695,6 +734,8 @@ def _garde_signature(acte):
     if acte.statut != T.EMIS:
         raise ErreurActe(T.CODE_ETAT,
                          "Émettez l'acte avant de le faire signer.")
+    if version is not None and version != acte.version:
+        raise _refus_document_modifie()
 
 
 #: Ce que le PDF imprime sous la signature du client, selon la façon dont
@@ -747,15 +788,16 @@ def _poser_signature(acte, *, nom, image, mode, signe_le, user, ip, agent,
 
 
 def signer_sur_place(acte, *, signature_client, signataire_nom, lieu='',
-                     user=None, ip='', agent='', sans_montant=False):
-    """Émis → signé, signature tracée sur place. Rend
-    ``(acte, avertissements)``."""
+                     version=None, user=None, ip='', agent='',
+                     sans_montant=False):
+    """Émis → signé, signature tracée sur place, sur la ``version`` que
+    l'écran affichait. Rend ``(acte, avertissements)``."""
     _valider_trace(signature_client)
     nom = _valider_nom(signataire_nom)
     lieu = (lieu or '').strip()[:120] if isinstance(lieu, str) else ''
     with transaction.atomic():
         acte = _verrouiller(acte)
-        _garde_signature(acte)
+        _garde_signature(acte, version)
         _passer_sans_montant(acte, sans_montant)
         _poser_signature(acte, nom=nom, image=signature_client,
                          mode='sur_place', signe_le=timezone.now(), user=user,
@@ -763,10 +805,10 @@ def signer_sur_place(acte, *, signature_client, signataire_nom, lieu='',
     return acte, deposer_pdfs(acte, user, apres_signature=True)
 
 
-def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
-                         ip='', agent='', sans_montant=False):
-    """Émis → signé, signature sur papier (date du jour par défaut). Rend
-    ``(acte, avertissements)``."""
+def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, version=None,
+                         user=None, ip='', agent='', sans_montant=False):
+    """Émis → signé, signature sur papier (date du jour par défaut), sur la
+    ``version`` que l'écran affichait. Rend ``(acte, avertissements)``."""
     nom = _valider_nom(signataire_nom)
     jour, quand = None, timezone.now()
     if signe_le not in (None, ''):
@@ -781,7 +823,7 @@ def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
         quand = timezone.make_aware(datetime.combine(jour, time(12, 0)))
     with transaction.atomic():
         acte = _verrouiller(acte)
-        _garde_signature(acte)
+        _garde_signature(acte, version)
         emis = timezone.localdate(acte.emis_le) if acte.emis_le else None
         if jour and emis and jour < emis:
             from .rendu import composants as C
@@ -823,19 +865,18 @@ def _garde_distance(acte, langue, empreinte_lue, sans_montant=False):
                          'Ce document vous est remis : il ne se signe pas.')
     contenu = contenu_du_lien(acte, langue, sans_montant)
     if not empreinte_lue or empreinte_lue != empreinte(contenu):
-        raise ErreurActe(
-            T.CODE_DOCUMENT_MODIFIE,
-            'Ce document a été mis à jour depuis votre lecture : rechargez '
-            'la page, relisez-le, puis signez.')
+        raise _refus_document_modifie()
 
 
 def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
-                      empreinte_lue='', ip='', agent='', sans_montant=False):
+                      empreinte_lue='', lien_prepare_le='', ip='', agent='',
+                      sans_montant=False):
     """Émis → signé par le client lui-même, depuis le lien public reçu par
     WhatsApp (sans compte : aucun utilisateur). ``empreinte_lue`` est celle
     du document que sa page affichait : un acte refait entre-temps n'est pas
-    signé. Rend ``(acte, avertissements)`` ; ``LienPublicMort`` si l'acte ne
-    se montre plus."""
+    signé. ``lien_prepare_le`` : la date du lien, gardée par la preuve. Rend
+    ``(acte, avertissements)`` ; ``LienPublicMort`` si l'acte ne se montre
+    plus."""
     _valider_trace(signature_client)
     nom = _valider_nom(signataire_nom)
     with transaction.atomic():
@@ -846,7 +887,8 @@ def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
             acte, nom=nom, image=signature_client, mode=T.MODE_DISTANCE,
             signe_le=timezone.now(), user=None, ip=ip, agent=agent,
             lecture={'langue_lue': langue, 'empreinte_lue': empreinte_lue,
-                     'consentement': True})
+                     'consentement': True,
+                     'lien_prepare_le': lien_prepare_le})
     return acte, deposer_pdfs(acte, None, apres_signature=True)
 
 

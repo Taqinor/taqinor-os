@@ -259,17 +259,19 @@ def acte_de_la_societe(company, pk):
             .filter(company=company, pk=pk).first())
 
 
-def acte_du_lien_public(acte_id):
+def acte_du_lien_public(acte_id, version):
     """L'acte que nomme un jeton de lien public DÉJÀ vérifié
     (``liens.lire_jeton`` : signé par ce serveur pour cet acte, non expiré),
     ou None s'il ne se remet plus au client (rouvert, annulé, chantier
-    annulé, supprimé). Sans société à filtrer : le jeton ne désigne qu'un
-    acte, et l'appelant est un client sans compte."""
+    annulé, supprimé) ou s'il n'est plus dans la ``version`` pour laquelle
+    le lien a été préparé (régénéré, rouvert puis ré-émis : ACTR33). Sans
+    société à filtrer : le jeton ne désigne qu'un acte, et l'appelant est un
+    client sans compte."""
     from ..models import ActeContractuel
     acte = (ActeContractuel.objects
             .select_related('chantier', 'chantier__company')
             .filter(pk=acte_id).first())
-    if acte is None or not L.envoyable(acte):
+    if acte is None or acte.version != version or not L.envoyable(acte):
         return None
     return acte
 

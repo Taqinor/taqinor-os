@@ -1826,7 +1826,8 @@ class MontantsDesActesParRoleTests(TestCase):
             self.assertFalse(livraison.sans_montant)
             self.assertTrue(livraison.contenu['prix']['total_ttc'])
             r = tech.post(ACTE.format(livraison.pk) + 'marquer-signe/',
-                          {'signataire_nom': 'Omar Tazi'}, format='json')
+                          {'signataire_nom': 'Omar Tazi',
+                           'version': livraison.version}, format='json')
             self.assertEqual(r.status_code, 200, r.data)
         livraison.refresh_from_db()
         self.assertEqual(livraison.statut, T.SIGNE)
