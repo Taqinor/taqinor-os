@@ -16,6 +16,9 @@ _PORTE_PAR = {
     'photoannotation': {'caption': 'created_by_id'},
 }
 
+#: Décision du 24/12/2026 : le journal garde les DEUX textes d'une retouche.
+_TEXTES_GARDES = {'voicememo'}
+
 
 def _marque(objet, champ):
     return f'{objet._meta.model_name}:{objet.pk}:{champ}'[:100]
@@ -33,17 +36,32 @@ def _journal_de(objet):
     return ('InstallationActivity', 'installation_id', chantier) if chantier else None
 
 
-def noter_retouche(objet, champ, user):
+def noter_retouche(objet, champ, user, textes=None):
     """Trace QUI vient d'écrire ``objet.champ`` : c'est ce qui le désigne
-    auteur (il relit son texte en clair). Sans journal où l'écrire : rien."""
+    auteur (il relit son texte en clair). Sans journal où l'écrire : rien.
+    ``textes`` = ``(ancien, nouveau)`` : un mémo garde les deux dans sa ligne
+    d'historique (montants masqués à la lecture, comme toute ligne marquée)."""
     from django.apps import apps
     journal = _journal_de(objet)
     if journal is None or getattr(user, 'pk', None) is None or objet.pk is None:
         return
     modele, cle, cible = journal
+    ligne = {'kind': 'note', 'body': f'Texte modifié : {objet._meta.verbose_name} ({champ}).'}
+    if textes and objet._meta.model_name in _TEXTES_GARDES:
+        ancien, nouveau = (texte or '—' for texte in textes)
+        ligne = {'kind': 'modification', 'field_label': str(objet._meta.verbose_name),
+                 'old_value': ancien, 'new_value': nouveau}
     apps.get_model('installations', modele).objects.create(
-        company_id=objet.company_id, user=user, kind='note', field=_marque(objet, champ),
-        body=f'Texte modifié : {objet._meta.verbose_name} ({champ}).', **{cle: cible})
+        company_id=objet.company_id, user=user, field=_marque(objet, champ),
+        **ligne, **{cle: cible})
+
+
+def texte_efface(objet, champ):
+    """À lire AVANT la suppression : ``(suite, marque)`` de sa ligne
+    d'historique. ``suite`` cite le texte effacé ; ``marque`` la dit recopiée,
+    donc sans montant pour quiconque n'a pas le droit de les lire."""
+    texte = (getattr(objet, champ, None) or '').strip()
+    return (f' — texte effacé : « {texte} »' if texte else ' — sans texte'), _marque(objet, champ)
 
 
 def _par_retouche(objet, champ):
