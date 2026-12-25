@@ -109,12 +109,9 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
         IDENTIQUE à la clé ``suivi_client`` du lien public, sauf l'adresse des
         photos (lues par la session) ; autre société ou hors portée ⇒ 404."""
         from ..photos_client import apercu_du_bureau
-        from ..suivi_client import documents_sans_lien, suivi_client
+        from ..suivi_client import suivi_client
         chantier = self.get_object()
-        suivi = suivi_client(chantier, request)
-        return Response({
-            **apercu_du_bureau(chantier, suivi),
-            **documents_sans_lien(chantier, request, suivi['etapes'][0]['date'])})
+        return Response(apercu_du_bureau(chantier, suivi_client(chantier, request)))
 
     @oa.extend_schema(responses=oa.OBJ)
     @action(detail=True, methods=['get'], url_path='reception',

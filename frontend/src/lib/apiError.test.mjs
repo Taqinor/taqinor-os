@@ -12,6 +12,14 @@ test('getApiError: detail simple', () => {
   assert.deepEqual(getApiError(err), { message: 'Client requis', fieldErrors: undefined })
 })
 
+test('getApiError: le nom technique du champ en tête du refus ne se lit pas', () => {
+  const err = { response: { status: 409, data: { detail: "date_pose_prevue : la date est passée ; choisissez aujourd'hui ou plus tard.", field: 'date_pose_prevue', code: 'date_passee' } } }
+  assert.equal(getApiError(err).message, "La date est passée ; choisissez aujourd'hui ou plus tard.")
+  // Une phrase qui ne commence pas par CE champ reste telle quelle.
+  const autre = { response: { status: 409, data: { detail: 'Acompte : pas encore encaissé.', field: 'date_prevue' } } }
+  assert.equal(getApiError(autre).message, 'Acompte : pas encore encaissé.')
+})
+
 test('getApiError: non_field_errors', () => {
   const err = { response: { status: 400, data: { non_field_errors: ['Combinaison déjà utilisée'] } } }
   assert.equal(getApiError(err).message, 'Combinaison déjà utilisée')
@@ -181,12 +189,4 @@ test('getApiError: calepinage — aucun crochet, aucun point entre deux mots, au
     // Sans libellé de métier connu : la phrase servie SEULE (« Tension nominale v : … » était une clé humanisée).
     assert.equal(texte, data.detail ?? Object.values(data)[0][0])
   }
-})
-
-test('getApiError: une phrase servie avec la clé technique en tête porte le libellé, ou la phrase seule', () => {
-  const dire = (detail) => getApiError({ response: { status: 409, data: { detail } } }).message
-  assert.equal(dire('date_pose_prevue : la date est passée ; choisissez aujourd’hui.'), 'Date de pose : la date est passée ; choisissez aujourd’hui.')
-  assert.equal(dire('intervention_pose : introuvable.'), 'Introuvable.')
-  assert.equal(dire('Date de pose : la date est passée.'), 'Date de pose : la date est passée.')
-  assert.equal(dire('technicien : compte inconnu.'), 'technicien : compte inconnu.')
 })

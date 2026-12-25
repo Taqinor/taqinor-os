@@ -448,3 +448,57 @@ APOD81 l'est maintenant. Les trois sont à relire.
 - `PlanificationPage.report.test.jsx` « refus du déplacement (jours_manquants) » : aligné dans `65b6de3937`
   (la relecture des jours peut suivre le motif), écran vert ici.
 - Shards 3, 4, 6, 7 des tests serveur, e2e 2 et api-fuzz : annulés par un pli plus récent, donc sans verdict.
+
+## Rejeu 2 (pile `b13448bbf3`) : les sept points
+
+« Sans base » = joué ici, rouge avant et vert après. Les tests avec base sont écrits ou alignés mais **non joués ici** : la CI les jouera.
+
+| Point | État | Cause et preuve |
+|---|---|---|
+| 1. « Pendant deux jours » pour un seul jour planifié | CONSTRUIT `086307dd57` | La durée saisie, puis la fin prévue, passaient avant le planning. Dès qu'un jour de pose est daté, la page compte les jours planifiés ; pose finie : ses jours réels. Sans base : `DureeEtDocumentsTests` |
+| 2. Aperçu « Aucun document » avant le lien du client | CONSTRUIT `086307dd57` | L'aperçu vidait la liste sans lien servi. Il annonce les mêmes lignes ; sans lien, ou pour qui ne voit pas les montants, le document est nommé sans adresse (« Sur la page du client »). Sans base et écran |
+| 3. « date_pose_prevue » dans un refus | CONSTRUIT `1e4c4b868b` | L'écran du téléphone lisait la phrase brute. La règle vit dans `lib/apiError.js` : tout écran qui passe par cette aide la suit (téléphone, agenda, messages). Phrase du serveur inchangée : un exemple gelé la cite. Écran, avec cet exemple gelé |
+| 4. « chantier_nettoye » dans l'historique | CONSTRUIT `086307dd57` | La ligne écrivait la clé. Elle écrit le nom ; les anciennes lignes se lisent avec leur nom, sans réécrire la base. Sans base |
+| 5. « Sortir du stock » une prestation | CONSTRUIT `26e067e4cb` (annonce), `086307dd57` (mouvement) | `f199526015` ne couvrait que la note « Installé ». L'annonce était corrigée par `26e067e4cb`, absent de la pile rejouée. Il restait un vrai défaut : une prestation avec un stock saisi sortait quand même. « Consommé » et « Installé » n'écrivent plus aucun mouvement pour elle, et soldent sa réservation. Sans base pour « Installé » ; avec base, non joué, pour « Consommé » |
+| 6. Deux comptes de « posé », et l'équipe | INSTRUIT, rien changé | Voir dessous |
+| 7. `test_technicien_ne_valide_pas_par_la_synchro_hors_ligne` | CONSTRUIT `032f1368e5` | Absent des échecs de la CI 51751215725, dont les huit morceaux serveur ont fini |
+
+### Point 6 : 216 panneaux au client, 96 sur 222 à la fiche
+
+**Cause.** `field_capture.ensure_consommation` préremplit chaque ligne avec le prévu moins ce qu'un « Consommé » précédent a déjà
+posé. Validée sans retouche, la ligne dit donc « tout est posé ». C'est elle que lisent le compte rendu du client et le stock. La
+fiche, elle, compte les numéros de série relevés. L'écran prévient déjà quand il y a moins de numéros que d'appareils, sans bloquer.
+
+**Laquelle fait foi (recommandation).** « Consommé » validé : c'est la seule quantité qu'une personne déclare, pour tous les
+articles, et celle qui sort du stock. Les numéros sont un relevé pour la garantie : un numéro oublié ne veut pas dire un panneau non posé.
+Le défaut est le préremplissage, pas la source.
+
+| Préremplir | Effet | Coût |
+|---|---|---|
+| À zéro | Rien n'est affirmé sans saisie | Une justification est exigée dès que l'utilisé diffère du prévu : toutes les lignes en demanderaient une, câbles et visserie compris |
+| Au compte des numéros, pour les seuls articles qui en portent (recommandé) | Panneaux et onduleurs suivent le relevé, le reste garde le prévu | La quantité est figée à la première ouverture : il faut la suivre tant que personne ne l'a retouchée, donc savoir si elle l'a été (une colonne, donc une migration, ou une règle plus fragile). Une pose sur plusieurs jours demanderait une justification chaque jour : à alléger aussi |
+
+**À trancher par Reda** : garder le préremplissage au prévu, ou suivre les numéros pour les appareils qui en portent.
+
+**Équipe du chantier 68.** La liste Interventions affiche `equipe_noms`, l'ancienne liste de personnes cochées sur l'intervention.
+Le Planning, la fiche et la page du client lisent l'équipe nommée (`equipe_ref`), son chef, et l'équipe héritée du chantier. Deux
+champs, deux réponses. Correction proposée, non faite : servir à la liste la lecture du Planning. Elle touche la liste, le détail et le tableau.
+
+### Trois rouges serveur de la CI 51751215725 (tête `146e413290`)
+
+Première passe serveur complète : six morceaux sur huit verts, trois tests rouges dans les morceaux 6 et 7. Les trois
+viennent du test, pas du produit ; alignés dans `3eef9793d6`, non joués ici (base requise).
+
+| Test | Cause |
+|---|---|
+| `test_un_champ_reserve_est_ignore_le_reste_est_enregistre` | Il modifiait une réserve levée, ce que la règle refuse désormais. Il lit une réserve ouverte |
+| `test_lot_memes_valeurs_que_chantier_par_chantier` | « Câble » se range après « Coffret » (accent) : il lisait le fournisseur du câble. Il cherche par article |
+| `test_son_reserve_absent_et_introuvable_sans_le_droit_des_prix` | Chaque réponse porte un numéro de requête unique : retiré de la comparaison |
+
+`stage-names` : toujours AMET84, quinze fichiers de test neufs à citer par des tâches cochées (geste du pli).
+
+### À savoir
+
+- Le Planning (« Jour N sur M ») prend toujours le plus grand de la durée saisie et des jours planifiés, et la fiche montre la fin
+  prévue saisie. Si une durée saisie dépasse les jours planifiés, ces écrans et la page du client peuvent encore différer : non changé.
+- `duree_jours` compte des jours planifiés ; `url` d'un document peut être `null` dans l'aperçu : écrit dans `chantier_suivi_client.json`.

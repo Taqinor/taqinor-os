@@ -70,7 +70,7 @@ export function getApiError(error, fallback = 'Une erreur est survenue.') {
 
   if (data && typeof data === 'object') {
     if (typeof data.detail === 'string' && data.detail.trim()) {
-      return { message: sansCleTechnique(data.detail), fieldErrors: fieldErrorsFrom(data) }
+      return { message: phraseDuRefus(data), fieldErrors: fieldErrorsFrom(data) }
     }
     if (Array.isArray(data.non_field_errors) && data.non_field_errors.length) {
       return { message: String(data.non_field_errors[0]), fieldErrors: fieldErrorsFrom(data) }
@@ -89,12 +89,20 @@ export function getApiError(error, fallback = 'Une erreur est survenue.') {
   return { message: fallback }
 }
 
+// Le nom technique du champ que le serveur met parfois en tête (« date_pose_prevue : … »,
+// avec `field`) ne se lit pas. UNE règle, pour toute phrase de refus de l'application.
+export const sansNomDeChamp = (phrase, champ) => (
+  typeof champ === 'string' && champ && phrase.startsWith(`${champ} : `) ? phrase.slice(champ.length + 3) : phrase)
+
+function phraseDuRefus({ detail, field }) {
+  const phrase = sansNomDeChamp(detail, field)
+  return phrase === detail ? detail : phrase.charAt(0).toUpperCase() + phrase.slice(1)
+}
+
 // Libellés d'ÉCRAN des champs de texte libre du raccordement (mêmes mots que
 // `electrique/Raccordement.helpers.js::CHAMPS` et que le refus serveur, qui commence par eux) :
 // sans cette table la clé serait humanisée (« Dispositif limitation injection »).
 const LIBELLES_ECRAN = {
-  date_pose_prevue: 'Date de pose',
-  date_pose_fin_prevue: 'Fin de pose',
   source_limite: 'La source de la limite',
   source_cos_phi: 'La source du cos φ',
   plafond_injection_justification: 'La justification du plafond',
@@ -107,16 +115,6 @@ function libelleChamp(cle) {
   if (Object.hasOwn(LIBELLES_ECRAN, cle)) return LIBELLES_ECRAN[cle]
   const connu = Object.hasOwn(fieldLabels, cle) ? fieldLabels[cle]?.label : null
   return connu || (cle.charAt(0).toUpperCase() + cle.slice(1)).replace(/_/g, ' ')
-}
-
-// Une phrase servie qui commence par la clé technique du champ (« date_pose_prevue : la date est passée ») :
-// le libellé de l'écran prend sa place ; clé sans libellé connu, la phrase seule.
-function sansCleTechnique(phrase) {
-  const [entete, cle] = phrase.match(/^\s*([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\s*:\s*(?=\S)/) ?? []
-  if (!entete) return phrase
-  const suite = phrase.slice(entete.length)
-  const libelle = Object.hasOwn(LIBELLES_ECRAN, cle) ? LIBELLES_ECRAN[cle] : Object.hasOwn(fieldLabels, cle) && fieldLabels[cle]?.label
-  return libelle ? `${libelle} : ${suite}` : suite.charAt(0).toUpperCase() + suite.slice(1)
 }
 
 // ACAL2062 (D-ACAL-228) — une requête du calepinage (`/calepinage/…`) ne fabrique JAMAIS de préfixe depuis la clé

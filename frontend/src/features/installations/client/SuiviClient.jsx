@@ -125,6 +125,10 @@ function dureeDePose(pose) {
   return jours
 }
 
+const LigneDocument = ({ url, className, children }) => (url
+  ? <a className={className} href={url} target="_blank" rel="noopener noreferrer">{children}</a>
+  : <span className={className}>{children}</span>)
+
 function lignesEquipe(pose, equipe) {
   // prénom absent, vide ou qui n'est pas une personne (un rôle) → « Notre équipe »
   const chef = estPrenom(equipe?.chef_prenom) ? equipe.chef_prenom.trim() : null
@@ -388,11 +392,6 @@ function lignesDeLEtape(etapes, rang, datePose) {
   ].filter(Boolean)
 }
 
-// Sans adresse (aperçu du bureau avant la création du lien client) : la pièce est nommée, rien ne s'ouvre.
-const LigneDocument = ({ url, children }) => (url
-  ? <a className="ch-suivi__document" href={url} target="_blank" rel="noopener noreferrer">{children}</a>
-  : <div className="ch-suivi__document" data-sans-lien="">{children}</div>)
-
 /* fin-ecrans T2-5 — `arrivee` (facultatif) : { en_route, eta_minutes, distance_km }
    de l'intervention du jour. En route (défaut quand `en_route` n'est pas dit), la
    carte du haut le dit d'abord ; minutes et distance ne viennent que du serveur,
@@ -401,7 +400,7 @@ const LigneDocument = ({ url, children }) => (url
 /* fid-tel-2 — `intervention` (facultatif) : { date_prevue, fenetre_debut,
    fenetre_fin } de l'intervention du lien, servis à la racine de la page publique. */
 export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, intervention = null,
-  onRepondre = null, noteDocuments = null }) {
+  onRepondre = null }) {
   const s = suivi || {}
   const { etapes, nouvelles: servies } = avecLeJourDeLaPose(Array.isArray(s.etapes) ? s.etapes : [],
     Array.isArray(s.nouvelles) ? s.nouvelles : [], s.pose)
@@ -549,9 +548,9 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
           <ul className="ch-suivi__documents">
             {documents.map((doc) => (
               <li key={doc.url ?? doc.libelle}>
-                <LigneDocument url={doc.url}>
+                <LigneDocument className="ch-suivi__document" url={doc.url}>
                   <span className="ch-suivi__doc-picto">
-                    <Icone taille={16} trait={1.9} d={String(doc.url).endsWith('/recu-acompte/') || (!doc.url && /^Reçu/.test(doc.libelle)) ? TICKET : FEUILLE} />
+                    <Icone taille={16} trait={1.9} d={String(doc.url).endsWith('/recu-acompte/') ? TICKET : FEUILLE} />
                   </span>
                   <span className="ch-suivi__doc-nom">
                     {doc.libelle}
@@ -564,20 +563,20 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                     )}
                   </span>
                   {/* Un PDF servi par l'API se télécharge ; un compte rendu est une page qui s'ouvre. */}
-                  {doc.url && (String(doc.url).includes('/api/') ? (
+                  {/* Sans adresse (aperçu du bureau, lien pas encore créé) : annoncé, il s'ouvre chez le client. */}
+                  {!doc.url ? <span className="ch-suivi__quand">Sur la page du client</span> : String(doc.url).includes('/api/') ? (
                     <span className="ch-suivi__ouvrir">
                       Télécharger
                       <Icone taille={16} trait={2.2} d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
                     </span>
-                  ) : <span className="ch-suivi__ouvrir">Ouvrir</span>)}
+                  ) : <span className="ch-suivi__ouvrir">Ouvrir</span>}
                 </LigneDocument>
               </li>
             ))}
           </ul>
-        ) : !noteDocuments && (
+        ) : (
           <p className="ch-suivi__vide">Aucun document à consulter pour le moment.</p>
         )}
-        {noteDocuments && <p className="ch-suivi__vide">{noteDocuments}</p>}
         {garanties && (
           <p className="ch-suivi__garanties">
             <Icone taille={16} trait={1.9} d="M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17zM12 7.5V12l3 2" />

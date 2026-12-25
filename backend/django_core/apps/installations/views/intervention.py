@@ -1022,7 +1022,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 interv, att, request.data))
         intervention_activity.log_note(
             interv, request.user,
-            f"Photo ajoutée{(' — ' + slot_cle) if slot_cle else ''}.")
+            f"Photo ajoutée{(' — ' + field_services.libelle_creneau(slot_cle, interv.company)) if slot_cle else ''}.")
         return Response({
             'id': att.id,
             'filename': field_services.display_filename(att),
@@ -1068,7 +1068,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         motif, refus = self._motif_suppression(interv)  # ACHT41
         if refus is not None:
             return refus
-        slot = field_services._slot_of_attachment(att)
+        slot = field_services.libelle_creneau(field_services._slot_of_attachment(att), interv.company)
         delete_attachment(att.file_key, liberee_par=(att,))  # ADOC200
         att.delete()
         self._tracer_suppression(

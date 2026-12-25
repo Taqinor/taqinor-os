@@ -1342,6 +1342,7 @@ def consume_reservations(installation, user):
     from apps.stock.services import (
         mouvement_type_sortie, record_stock_movement,
     )
+    from .carte_chantier import prestations_parmi
     from .field_capture import produits_sortis
     from .sortie_quarantaine import detail_manques, sortie_hors_quarantaine
 
@@ -1353,9 +1354,10 @@ def consume_reservations(installation, user):
             .filter(installation=installation, active=True, consomme=False)
             .select_related('produit')
         )
+        prestations = prestations_parmi(installation, {r.produit_id for r in reservations})
         for resa in reservations:
-            if resa.quantite <= 0:
-                # Rien à sortir : on marque consommée pour ne pas la rejouer.
+            if resa.quantite <= 0 or resa.produit_id in prestations:
+                # Rien à sortir (une prestation n'est pas du stock) : on marque consommée pour ne pas la rejouer.
                 resa.consomme = True
                 resa.date_consommation = timezone.now()
                 resa.save(update_fields=['consomme', 'date_consommation'])
@@ -1369,12 +1371,11 @@ def consume_reservations(installation, user):
             # conforme) ne sort jamais au nom du chantier.
             qte_sortie, en_q = sortie_hors_quarantaine(
                 installation.company, produit, qte_avant, resa.quantite)
-            qte_apres = qte_avant - qte_sortie
             record_stock_movement(
                 company=installation.company, produit=produit,
                 type_mouvement=mouvement_type_sortie(),
                 quantite=qte_sortie,
-                quantite_avant=qte_avant, quantite_apres=qte_apres,
+                quantite_avant=qte_avant, quantite_apres=qte_avant - qte_sortie,
                 reference=installation.reference,
                 note=_note_consommation_n14(installation),
                 created_by=user)
@@ -1387,10 +1388,9 @@ def consume_reservations(installation, user):
             sorties[resa.produit_id] = sorties.get(resa.produit_id, 0) + qte_sortie
     if manques:
         from . import activity
-        detail = detail_manques(manques)
         activity.log_note(
             installation, user,
-            f"Consommation stock incomplète — {detail}.")
+            f"Consommation stock incomplète — {detail_manques(manques)}.")
     return len(produits_sortis(installation, sorties))
 
 

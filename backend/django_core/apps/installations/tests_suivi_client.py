@@ -352,7 +352,8 @@ class SuiviClientTests(TestCase):
         Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=date.today() - timedelta(days=5))
         for document in ('devis-signe', 'recu-acompte'):
             self._refuse(document)  # lien expiré
-        self.assertEqual(self._personnel().json()['documents'], [])  # l'aperçu ne promet pas un lien mort
+        # L'aperçu annonce les mêmes documents, sans promettre un lien mort.
+        self.assertEqual([d['url'] for d in self._personnel().json()['documents']], [None, None])
         Installation.objects.filter(pk=self.inst.pk).update(
             statut=Installation.Statut.PLANIFIE, date_reception=None)
         Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
@@ -419,7 +420,8 @@ class SuiviClientTests(TestCase):
         l'adresse. Le lien du client, lui, suffit au client."""
         self._acompte()
         r = self._personnel(user=self.chef)
-        self.assertEqual((r.status_code, r.json()['documents']), (200, []))
+        self.assertEqual((r.status_code, [(d['libelle'], d['url']) for d in r.json()['documents']]),
+                         (200, [('Devis signé', None), ("Reçu de l'acompte", None)]))
         self.assertEqual(len(self._personnel().json()['documents']), 2)
 
     def test_autre_societe_404(self):
@@ -902,11 +904,14 @@ class SuiviClientTests(TestCase):
 
     # ── rejeu de la page publique (C1, clés non servies) ─────────────────
     def test_duree_comptee_du_debut_a_la_fin_quand_elle_n_est_pas_saisie(self):
-        Installation.objects.filter(pk=self.inst.pk).update(duree_pose_jours=None)
-        pose = self._public().json()['suivi_client']['pose']
-        self.assertEqual(pose['duree_jours'], 2)  # J+3 et J+4, les deux compris
-        Installation.objects.filter(pk=self.inst.pk).update(duree_pose_jours=5)
-        self.assertEqual(self._public().json()['suivi_client']['pose']['duree_jours'], 5)
+        """Un seul jour au planning : un jour pour le client, quoi que disent
+        la fin prévue (J+4) et la durée saisie ; sans pose datée, elles comptent."""
+        def duree(saisie):
+            Installation.objects.filter(pk=self.inst.pk).update(duree_pose_jours=saisie)
+            return self._personnel().json()['pose']['duree_jours']
+        self.assertEqual((duree(None), duree(5)), (1, 1))
+        Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=None)
+        self.assertEqual((duree(None), duree(5)), (2, 5))
 
     def test_date_de_signature_enregistree_ou_absente_jamais_la_creation(self):
         """ACHT1520 — ROUGE sans la correction : sans date de signature, la

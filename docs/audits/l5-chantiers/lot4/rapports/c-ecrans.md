@@ -95,9 +95,9 @@ Numéros des fichiers `verdicts-2/`. Les SHA sont ceux de la branche.
 
 | Point | État |
 |---|---|
-| Nom technique dans un refus | FERMÉ (`fd5ef61f96`) : tout écran qui passe par l'aide commune écrit « Date de pose : … » ; clé inconnue, la phrase seule. Le Planning le faisait déjà. Le bouton reste actif sous l'avis jaune : l'avis prévient, le serveur juge |
-| Codes dans l'historique d'intervention | FERMÉ à l'écran (`2a506ab6b0`), y compris les lignes déjà enregistrées : libellé servi par `photos/`, sinon la clé en mots. Une ligne déjà en clair n'est pas touchée : la correction du serveur s'ajoute sans conflit. Même règle dans la confirmation de suppression d'une photo |
-| Aperçu « Aucun document » | FERMÉ (`5733b24dcc`) : clé additive `documents_sans_lien`, au bureau seul. Lien pas encore créé : pièces nommées, sans adresse. Compte sans les montants : une phrase, ni nom ni date. Lien éteint : rien n'est promis. La page du client ne change pas |
+| Nom technique dans un refus | FERMÉ par la session serveur (`1e4c4b868b`) : une règle unique dans `apiError.js`. Ma version, faite en même temps, est retirée. Le bouton reste actif sous l'avis jaune : l'avis prévient, le serveur juge |
+| Codes dans l'historique d'intervention | FERMÉ par la session serveur (`086307dd57`), lignes déjà enregistrées comprises ; ma version est retirée. Reste de moi (`2a506ab6b0`) : la confirmation de suppression d'une photo dit « Chantier nettoyé », jamais sa clé |
+| Aperçu « Aucun document » | FERMÉ par la session serveur (`086307dd57`) : pièce nommée et datée, « Sur la page du client », sans lien. Ma version est retirée. À savoir : un compte sans les prix lit maintenant le nom et la date du reçu d'acompte, jamais le montant |
 | Quitus redevenu brouillon | FERMÉ (`b92f767ed5`) : la carte dit que la version émise ne vaut plus ; la raison est la phrase du serveur (reste dû). Vaut aussi pour les autres actes rouverts |
 | Acte signé qui demande un avenant | Déjà juste : prochaine action et raison lues, aucun bouton. Test ajouté (`b92f767ed5`) |
 | Réserve d'un chantier annulé ou close | Déjà juste : « Modifier » n'existe que dans la Réception, absent pour l'équipe si le chantier est annulé, la réserve levée ou retirée, ou le PV signé ; le Directeur le garde, avec le passe-outre du serveur |
@@ -179,7 +179,7 @@ Deux choix du Planning relus contre la maquette, gardés : la carte étirée se 
 
 ## Contrôles
 
-- Dernière passe : `vitest` des écrans touchés 2 400 sur 2 400 ; les 4 tests d'écran neufs et celui de l'aide des refus échouent sur l'ancien code ; tests serveur sans base 220, dont une seule erreur de chargement déjà connue (`tests_xmfg18_revision_kit`, module absent du poste) ; `lint-imports` 22 sur 22 ; `eslint`, `check_forme_code`, `check_api_shapes`, `check_choices_declares`, `check_ownership` OK. Tests avec base non joués ici.
+- Dernière passe : `vitest` des écrans touchés 2 400 sur 2 400 ; les tests neufs des Contrats et de la galerie échouent sur l'ancien code ; tests serveur sans base 220, dont une seule erreur de chargement déjà connue (`tests_xmfg18_revision_kit`, module absent du poste) ; `lint-imports` 22 sur 22 ; `eslint`, `check_forme_code`, `check_api_shapes`, `check_choices_declares`, `check_ownership` OK. Tests avec base non joués ici.
 
 - `npx vitest run`, écran entier, après la dernière fusion : 16 768 sur 16 768 (1 172 fichiers). Le dossier des écrans rejoué à l'heure de Tokyo : 208 sur 208.
 - `node --test` : 4 768 réussis sur 4 771, 0 échec, 3 non exécutés. `eslint src` : aucun refus.

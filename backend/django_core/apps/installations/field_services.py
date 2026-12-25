@@ -16,6 +16,7 @@ F5–F8 — services du module d'exécution terrain (interventions).
 
 Tout est company-scopé ; la société est posée côté serveur. Additif.
 """
+import re
 from math import asin, cos, radians, sin, sqrt
 
 from django.utils import timezone
@@ -633,6 +634,22 @@ def encode_slot_filename(slot_cle, filename):
     if not slot_cle:
         return filename
     return f'{_SLOT_PREFIX}{slot_cle}{_SLOT_SEP}{filename}'
+
+
+def libelle_creneau(cle, company=None):
+    """Le nom d'un créneau de photo en clair, jamais sa clé : celui de la
+    société si elle est donnée, sinon celui du standard, sinon les mots de la clé."""
+    slot = (ShotListSlot.objects.filter(company=company, cle=cle).first()
+            if company is not None and cle else None)
+    connus = {CRENEAU_CHANTIER_NETTOYE: 'Chantier nettoyé', **{c: nom for c, nom, *_ in DEFAULT_SHOTLIST}}
+    return (slot and slot.libelle) or connus.get(cle) or (cle or '').replace('_', ' ')
+
+
+def creneau_en_clair(corps):
+    """Une ligne d'historique déjà écrite avec la clé du créneau (« Photo
+    ajoutée — chantier_nettoye. ») se lit avec son nom ; aucune requête."""
+    return re.sub(r'^(Photo (?:ajoutée|supprimée) — )(\w+)(?=[ .]|$)',
+                  lambda m: m[1] + libelle_creneau(m[2]), corps or '')
 
 
 def _slot_of_attachment(att):

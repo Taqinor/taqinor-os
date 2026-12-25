@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 const api = vi.hoisted(() => ({}))
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
@@ -37,24 +37,6 @@ describe('ApercuClient — « Ce que voit le client »', () => {
     expect(within(boite).getByText('Aucun document à consulter pour le moment.')).toBeInTheDocument()
     expect(boite.querySelector('.ch-suivi').textContent).not.toMatch(/DH|MAD|€|prix|marge|\d[\d\s\u00a0\u202f]*[.,]\d{2}\b/i)
     expect(within(boite).queryByRole('textbox')).toBeNull()
-  })
-
-  it('documents que le client voit et que l’aperçu ne peut pas ouvrir : nommés sans lien, ou dits en une phrase', async () => {
-    const lire = async (tues) => {
-      api.getSuiviClient = vi.fn(() => Promise.resolve({ data: { ...suivi.data, documents: [], documents_sans_lien: tues } }))
-      render(<ApercuClient id={68} ouvert onFermer={() => {}} />)
-      const boite = screen.getByRole('dialog', { name: 'Ce que voit le client' })
-      await within(boite).findByText(/^Bonjour/)
-      expect(within(boite).queryByText(/Aucun document/)).toBeNull()
-      expect(within(boite).queryAllByRole('link', { name: /Devis|Reçu/ })).toHaveLength(0)
-      return boite
-    }
-    let boite = await lire(exempleContrat('installations', 'chantier_suivi_client', 'exemple_documents_sans_lien'))
-    expect(boite.querySelector('.ch-suivi__documents [data-sans-lien]')).toHaveTextContent(/^Devis signé/)
-    expect(within(boite).getByText("Le client le télécharge dès qu'il a son lien de suivi.")).toBeInTheDocument()
-    cleanup()
-    boite = await lire({ motif: 'montants_reserves', documents: [] })
-    expect(within(boite).getByText(/des documents qui portent des prix : ils ne s'affichent pas avec votre profil/)).toBeInTheDocument()
   })
 
   it('rejeu P5 — l\'aperçu rend EXACTEMENT ce que rend la page publique pour la même réponse', async () => {

@@ -194,44 +194,6 @@ class DocumentDuClientSansBaseTests(SimpleTestCase):
         self.assertEqual((sum(map(len, groupes.values())), non_reproduites), (0, 2))
 
 
-class DocumentsSansLienTests(SimpleTestCase):
-    """L'aperçu du bureau ne dit pas « Aucun document » quand la page du
-    client en montre un."""
-
-    def _dit(self, *, voit=True, jeton=None, visites=(False,), annule=False,
-             vente=True):
-        from apps.installations import prochaine_action, suivi_client
-        from apps.ventes import selectors_portail
-        inst = SimpleNamespace(annule=annule, devis_id=7, company=None, company_id=1)
-        lues = [SimpleNamespace(lien_client_expire=e) for e in visites]
-        servie = {'devis_id': 7, 'date_acceptation': None,
-                  'acompte_le': date(2026, 12, 2)} if vente else None
-        with mock.patch.object(prochaine_action, 'voit_montants_vente', return_value=voit), \
-                mock.patch.object(suivi_client, '_jeton_servi', return_value=jeton), \
-                mock.patch.object(suivi_client, 'Intervention') as Modele, \
-                mock.patch.object(selectors_portail, 'documents_du_chantier', return_value=servie):
-            Modele.objects.select_related.return_value.filter.return_value = lues
-            return suivi_client.documents_sans_lien(
-                inst, SimpleNamespace(user=None), '2026-12-01')
-
-    def test_pieces_nommees_sans_adresse_tant_que_le_lien_n_existe_pas(self):
-        self.assertEqual(self._dit(), {'documents_sans_lien': {
-            'motif': 'lien_a_creer',
-            'documents': [{'libelle': 'Devis signé', 'date': '2026-12-01'},
-                          {'libelle': "Reçu de l'acompte", 'date': '2026-12-02'}]}})
-
-    def test_sans_les_montants_ni_nom_ni_date(self):
-        for jeton in (None, 'jeton'):
-            self.assertEqual(self._dit(voit=False, jeton=jeton), {'documents_sans_lien': {
-                'motif': 'montants_reserves', 'documents': []}})
-
-    def test_rien_a_ajouter(self):
-        for cas in (dict(jeton='jeton'), dict(annule=True), dict(vente=False),
-                    dict(visites=()), dict(visites=(True, True))):
-            with self.subTest(cas):
-                self.assertEqual(self._dit(**cas), {})
-
-
 class _Socle(TestCase):
     def setUp(self):
         self.company = Company.objects.create(slug='rejeu-l4b', nom='Rejeu L4B')
@@ -478,3 +440,44 @@ class ChantiersPosesEntreTests(TestCase):
                 chantiers, self.jour, self.jour + timedelta(days=7), self.jour)
         self.assertEqual([(i.pk, d) for i, d in lus],
                          [(avancee.pk, dedans), (saisi.pk, dedans)])
+
+
+class DureeEtDocumentsTests(SimpleTestCase):
+    """Rejeu 2 du lot 4 — sans base : la durée des jours planifiés, et les
+    mêmes documents dans l'aperçu que chez le client."""
+
+    def test_la_duree_est_celle_des_jours_au_planning(self):
+        from datetime import date
+        from types import SimpleNamespace as N
+        from unittest import mock
+
+        from apps.installations.suivi_client import _duree_jours
+        inst = N(pk=80, company=None, duree_pose_jours=None)
+        mardi, mercredi = date(2026, 12, 29), date(2026, 12, 30)
+        with mock.patch('apps.installations.selectors_lot.jours_de_pose_par_chantier',
+                        return_value={80: ([mardi], None)}) as lus:
+            self.assertEqual(_duree_jours(inst, mardi, mercredi), 1)
+            self.assertEqual(_duree_jours(inst, mardi, mercredi, faite=True), 2)
+            lus.return_value = {}
+            self.assertEqual(_duree_jours(inst, mardi, mercredi), 2)
+
+    def test_l_apercu_annonce_les_documents_du_client_avant_son_lien(self):
+        from datetime import date
+        from types import SimpleNamespace as N
+        from unittest import mock
+
+        from apps.installations import suivi_client
+        inst = N(pk=68, company=None, devis_id=4, annule=False)
+        vente = {'devis_id': 4, 'date_acceptation': None, 'acompte_le': date(2026, 12, 2)}
+        with mock.patch('apps.ventes.selectors_portail.documents_du_chantier', return_value=vente), \
+                mock.patch('apps.installations.prochaine_action.voit_montants_vente', return_value=True), \
+                mock.patch.object(suivi_client, '_jeton_servi', return_value=None):
+            bureau = suivi_client._documents_de_la_vente(inst, None, None, '2026-12-01')
+            client = suivi_client._documents_de_la_vente(inst, None, 'abc', '2026-12-01')
+            inst.annule = True
+            self.assertEqual(suivi_client._documents_de_la_vente(inst, None, None, None), [])
+        self.assertEqual([(d['libelle'], d['date']) for d in bureau],
+                         [(d['libelle'], d['date']) for d in client])
+        self.assertEqual(len(bureau), 2)
+        self.assertEqual({d['url'] for d in bureau}, {None})
+        self.assertNotIn(None, {d['url'] for d in client})

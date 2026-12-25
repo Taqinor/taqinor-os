@@ -922,6 +922,8 @@ class AutresLecteursTests(_Socle, TestCase):
 
     def test_un_champ_reserve_est_ignore_le_reste_est_enregistre(self):
         reserve = Reserve.objects.get(intervention=self.iv)
+        # Levée, elle ne se modifie plus du tout : la règle se lit sur une ouverte.
+        Reserve.objects.filter(pk=reserve.pk).update(statut='ouverte')
         url = f'{BASE}/interventions/{self.iv.id}/modifier-reserve/'
         # Texte masqué renvoyé tel quel, mention effacée, tout autre texte,
         # vide : jamais un refus, l'original reste, la réponse le dit.

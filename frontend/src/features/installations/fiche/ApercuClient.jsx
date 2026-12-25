@@ -41,20 +41,6 @@ async function avecPhotos(suivi, adresses) {
   }
 }
 
-/* Les pièces que la page du client montre et que l'aperçu ne peut pas ouvrir (`documents_sans_lien`,
-   servi au bureau seul) : nommées sans lien, ou dites en une phrase quand le compte ne voit pas les prix. */
-function avecPieces(suivi) {
-  const { documents_sans_lien: tues, ...page } = suivi
-  if (!tues) return { page, note: null }
-  const pieces = (tues.documents ?? []).map((d) => ({ ...d, url: null }))
-  return {
-    page: { ...page, documents: [...pieces, ...(page.documents ?? [])] },
-    note: tues.motif === 'montants_reserves'
-      ? 'Le client trouve ici des documents qui portent des prix : ils ne s\'affichent pas avec votre profil.'
-      : `Le client ${pieces.length > 1 ? 'les' : 'le'} télécharge dès qu'il a son lien de suivi.`,
-  }
-}
-
 // Monté à l'ouverture (la fiche le rend quand on le demande) : chaque ouverture relit.
 export default function ApercuClient({ id, ouvert = true, onFermer }) {
   const [etat, setEtat] = useState({ statut: 'chargement', suivi: null, visite: null })
@@ -75,7 +61,6 @@ export default function ApercuClient({ id, ouvert = true, onFermer }) {
     return () => { vivant = false; liberer() }
   }, [id, ouvert])
 
-  const { page, note } = etat.statut === 'pret' ? avecPieces(etat.suivi) : {}
   return (
     <Dialog open={ouvert} onOpenChange={(o) => { if (!o) onFermer?.() }}>
       <DialogContent showClose={false} className="chantiers-v2 ch-apercu">
@@ -87,7 +72,7 @@ export default function ApercuClient({ id, ouvert = true, onFermer }) {
         {etat.statut === 'refus' && <p className="ch-apercu__texte" role="alert">Vous n&apos;avez pas accès à la page de suivi de ce chantier.</p>}
         {etat.statut === 'erreur' && <p className="ch-apercu__texte" role="alert">La page du client n&apos;a pas pu être chargée. Réessayez dans un instant.</p>}
         {etat.statut === 'vide' && <p className="ch-apercu__texte">Rien n&apos;est encore montré au client pour ce chantier.</p>}
-        {etat.statut === 'pret' && <SuiviClient suivi={page} niveauTitre={3} noteDocuments={note}
+        {etat.statut === 'pret' && <SuiviClient suivi={etat.suivi} niveauTitre={3}
           intervention={etat.visite} arrivee={etat.visite?.statut === 'en_route' ? { en_route: true } : null} />}
         {etat.statut === 'pret' && etat.manquantes > 0 && <p className="ch-apercu__texte" role="status">
           {etat.manquantes > 1 ? `${etat.manquantes} photos n'ont pas pu être chargées ici.` : "Une photo n'a pas pu être chargée ici."}</p>}
