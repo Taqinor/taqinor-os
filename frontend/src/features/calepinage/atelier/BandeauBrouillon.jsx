@@ -17,6 +17,8 @@ export default function BandeauBrouillon({ brouillon, nom = '', onReprendre, onE
   const { titre, quand, lieu } = libelleBrouillonPropose(brouillon, { nom })
   const perime = brouillon.perime === true
   const resume = resumerBrouillon(brouillon, ETAPES).texte
+  // ACAL1807 — au téléphone les gestes tiennent sur une rangée : la suite du libellé n'est lue que par le lecteur d'écran.
+  const long = (texte) => <span className="cal-brouillon-long">{texte}</span>
   return (
     <div className="cal-brouillon-bandeau cal-alerte-entiere rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
       data-testid="cal-brouillon-bandeau" data-perime={perime || undefined}>
@@ -49,17 +51,17 @@ export default function BandeauBrouillon({ brouillon, nom = '', onReprendre, onE
       <button type="button" className="mt-1 text-xs font-semibold text-primary-text underline sm:hidden"
         data-testid="cal-brouillon-detail-toggle" aria-expanded={detailOuvert}
         onClick={() => setDetailOuvert((o) => !o)}>
-        {detailOuvert ? 'Masquer le détail' : 'Voir le détail'}
+        {detailOuvert ? <>Masquer {long('le détail')}</> : <>{long('Voir le')} <span className="cal-brouillon-court">détail</span></>}
       </button>
       <div className="cal-brouillon-actions mt-2 flex flex-wrap gap-2 sm:mt-3 sm:gap-3">
         <button type="button" onClick={onReprendre} data-testid="cal-brouillon-reprendre"
           className="cal-brouillon-bouton inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text">
           {/* Téléphone (cycle 108) — la date du brouillon se lit dans le titre du bandeau, jamais sur le bouton. */}
-          {perime ? 'Reprendre mon brouillon sur la nouvelle version' : 'Reprendre le brouillon'}
+          Reprendre {long(perime ? 'mon brouillon sur la nouvelle version' : 'le brouillon')}
         </button>
         <button type="button" onClick={onEffacer} data-testid="cal-brouillon-ignorer"
           className="cal-brouillon-bouton inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold text-muted-foreground sm:px-5 sm:py-3 sm:text-base">
-          Effacer ce brouillon
+          Effacer {long('ce brouillon')}
         </button>
       </div>
     </div>
