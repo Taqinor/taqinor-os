@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2';
-import { buildViewerModel, parseRoofLayout, type RoofLayoutZoneGeometry } from '../../lib/proposition';
+import { buildViewerModel, inferPanelPose, parseRoofLayout, type RoofLayoutZoneGeometry } from '../../lib/proposition';
 import { buildViewerFullPlan, gridFromGeometry } from './viewerFullModel';
+import { orientationEmise } from './orientationDocument';
 import { PLAN_DEG2M, modulesDuDocument, panelQuadsLngLat } from './modulesGeo';
 import { buildZone } from './viewerOnly';
 
@@ -265,5 +266,92 @@ describe('pose portrait écrite au pan seulement - plan 2D et repli dessinent co
       });
     });
     expect(pairesEnChevauchement(rects)).toBe(0);
+  });
+});
+
+// Un module du catalogue de 1,134 m de large, quatre colonnes sur deux rangées ; le dernier module est tourné à la main.
+const M580 = { id: 'm580', longueurMm: 2278, largeurMm: 1134, pmaxWc: 580 };
+const COTES_580 = { longM: 2.278, courtM: 1.134 };
+const poseeAvecUnTourne = (pas: number, rang: number, extra: Partial<RoofLayoutZoneGeometry> = {}) => {
+  const droits = [0, 1].flatMap((r) => [0, 1, 2, 3].map((c) => ({ cx: c * pas, cy: -r * rang })));
+  const panels = [...droits, { cx: 4 * pas + 0.4, cy: -rang, angleDeg: 90 }];
+  return geo({ moduleId: 'm580', tiltDeg: 0, flush: false, count: panels.length, panels, ...extra });
+};
+/** Les rectangles du plan 2D de l'ERP (le VRAI `modulesDuDocument`), en mètres dans le repère du pan. */
+function planErp(g: RoofLayoutZoneGeometry): Rect[] {
+  const kx = PLAN_DEG2M * Math.cos((g.origin[1] * Math.PI) / 180);
+  const [pan] = modulesDuDocument(layoutBrut({ ...g }, { modules: [M580] }));
+  return pan.quads.map((q) => q.map(([lng, lat]) => [(lng - g.origin[0]) * kx, (lat - g.origin[1]) * PLAN_DEG2M] as Pt));
+}
+const largeurs = (rects: Rect[]) => [...new Set(rects.map((r) => Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]).toFixed(3)))];
+const droitsDe = (g: RoofLayoutZoneGeometry, rects: Rect[]) => rects.filter((_, i) => !g.panels[i].angleDeg);
+
+describe('un module tourné à la main n’efface pas le sens des autres', () => {
+  it('écrit par l’atelier puis relu par le plan 2D : les autres restent en portrait, sans chevauchement', () => {
+    const brut = poseeAvecUnTourne(1.154, 2.3);
+    const g = { ...brut, ...orientationEmise({ panelOrientation: 'portrait' }, brut.panels) };
+    expect(g.panelOrientation).toBe('portrait');
+    const rects = droitsDe(g, planErp(g));
+    expect(largeurs(rects)).toEqual(['1.134']);
+    expect(pairesEnChevauchement(rects)).toBe(0);
+    expect(g.panels.at(-1)!.angleDeg).toBe(90);
+  });
+
+  it('ancien document sans sens écrit : la 3D le retrouve aux cotes du module posé', () => {
+    const portrait = poseeAvecUnTourne(1.154, 2.3);
+    expect(inferPanelPose(portrait, COTES_580)).toBe('portrait');
+    expect(inferPanelPose(poseeAvecUnTourne(2.298, 1.2), COTES_580)).toBe('landscape');
+    expect(gridFromGeometry(portrait, [M580]).rowWidthM).toBeCloseTo(1.134, 6);
+  });
+
+  const SENS = [['portrait', 1.154, 2.3, 1.134], ['landscape', 2.298, 1.2, 2.278]] as const;
+  const tourner = (g: RoofLayoutZoneGeometry, angle: (i: number) => number) => ({ ...g, panels: g.panels.map((p, i) => ({ ...p, angleDeg: angle(i) })) });
+
+  it('ancien document : un pan entièrement tourné à 180° garde son sens', () => {
+    for (const [sens, pas, rang, largeur] of SENS) {
+      const g = tourner(poseeAvecUnTourne(pas, rang), () => 180);
+      expect(inferPanelPose(g, COTES_580)).toBe(sens);
+      expect(gridFromGeometry(g, [M580]).rowWidthM).toBeCloseTo(largeur, 6);
+    }
+  });
+
+  it('ancien document : un seul module droit ne suffit pas, les autres centres mesurent le pas', () => {
+    for (const [sens, pas, rang] of SENS) expect(inferPanelPose(tourner(poseeAvecUnTourne(pas, rang), (i) => (i ? 90 : 0)), COTES_580)).toBe(sens);
+  });
+
+  it('ancien document : un module tourné hors trame ne brouille pas la mesure des droits', () => {
+    for (const [sens, pas, rang] of SENS) {
+      const g = poseeAvecUnTourne(pas, rang);
+      const panels = [...g.panels.slice(0, -1), { cx: pas + 0.4, cy: -2 * rang, angleDeg: 90 }];
+      expect(inferPanelPose({ ...g, panels }, COTES_580)).toBe(sens);
+    }
+  });
+
+  // Modules couchés posés au pas de L'AUTRE sens (geste « Symétrie » en diagonale) : leur emprise est échangée.
+  const trame = (pas: number, rang: number, x0: number, extra: { angleDeg?: number }) => [0, 1].flatMap((r) => [0, 1, 2].map((c) => ({ cx: x0 + c * pas, cy: -r * rang, ...extra })));
+
+  it('ancien document : un pan entièrement à 90° au pas de l’autre sens garde son sens', () => {
+    for (const [sens, pas, rang] of [['portrait', 2.298, 1.2], ['landscape', 1.154, 2.3]] as const) {
+      for (const angleDeg of [90, 270, -90]) expect(inferPanelPose(geo({ moduleId: 'm580', panels: trame(pas, rang, 0, { angleDeg }) }), COTES_580)).toBe(sens);
+    }
+  });
+
+  it('ancien document : la moitié à 90° au pas de l’autre sens ne renverse pas le pan', () => {
+    for (const [sens, pas, rang, autrePas, autreRang] of [['portrait', 1.154, 2.3, 2.298, 1.2], ['landscape', 2.298, 1.2, 1.154, 2.3]] as const) {
+      const panels = [...trame(pas, rang, 0, {}), ...trame(autrePas, autreRang, 3 * pas + 2.5, { angleDeg: 90 })];
+      expect(inferPanelPose(geo({ moduleId: 'm580', panels }), COTES_580)).toBe(sens);
+    }
+  });
+
+  it('ancien document sans sens écrit : le plan 2D suit les positions qui prouvent le sens', () => {
+    for (const [pas, rang, largeur] of [[1.154, 2.3, '1.134'], [2.298, 1.2, '2.278']] as const) {
+      const g = poseeAvecUnTourne(pas, rang);
+      expect(largeurs(droitsDe(g, planErp(g)))).toEqual([largeur]);
+      expect(pairesEnChevauchement(droitsDe(g, planErp(g)))).toBe(0);
+    }
+  });
+
+  it('positions qui ne prouvent rien (modules espacés) : le repli paysage reste', () => {
+    expect(largeurs(planErp(poseeAvecUnTourne(3, 3)))).toEqual(['2.278']);
   });
 });

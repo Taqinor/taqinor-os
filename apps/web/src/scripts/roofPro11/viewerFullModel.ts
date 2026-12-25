@@ -185,11 +185,11 @@ export function gridFromGeometry(
   g: RoofLayoutZoneGeometry,
   modules?: readonly RoofLayoutModule[] | null,
 ): PanelGrid {
-  const pose = poseEcrite(g) ?? inferPanelPose(g) ?? fallbackPose(g); // fondateur 05/12/2026 : l'écrite d'abord
   // ACAL262 — cotes du MODULE de ce pan (`moduleSelect.cotesPourPan`, la même
   // règle que l'atelier) ; repli PANEL2_* UNIQUEMENT sans module (ancien devis,
   // module absent de la liste ou à cotes incomplètes) — jamais un refus bloquant.
   const cotes = cotesDuModuleDuPan(g.moduleId, modules);
+  const pose = poseEcrite(g) ?? inferPanelPose(g, cotes) ?? fallbackPose(g); // fondateur 05/12/2026 : l'écrite d'abord
   const longM = cotes ? cotes.longM : PANEL2_LONG_M;
   const courtM = cotes ? cotes.courtM : PANEL2_SHORT_M;
   const watt = cotes ? cotes.watt : PANEL2_WATT;

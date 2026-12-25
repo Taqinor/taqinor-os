@@ -214,6 +214,24 @@ def _dessin_d_obstacle(obstacle, vers_feuille, **style):
         _n(x), _n(y), _n(r), trace[trace.index(' fill='):])
 
 
+def rectangle_du_module(centre, azimut_deg, demi_rangee, demi_pente, angle_deg=0.0):
+    """Les 4 coins ``(x, y)`` (Est, Nord) d'un module, à SON angle.
+
+    Mêmes axes et même sens que l'atelier (``freeLayout.ts::geomAxes`` et
+    ``panelCornersUV``) : ``u`` le long de la rangée, ``f`` vers l'aval,
+    ``angleDeg`` tourne de ``u`` vers ``f`` le rectangle déjà projeté."""
+    angle, tourne = math.radians(azimut_deg), math.radians(angle_deg)
+    u = (-math.cos(angle), math.sin(angle))
+    f = (math.sin(angle), math.cos(angle))
+    cos, sin = math.cos(tourne), math.sin(tourne)
+    coins = []
+    for sr, sp in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        a, b = sr * demi_rangee, sp * demi_pente
+        a, b = a * cos - b * sin, a * sin + b * cos
+        coins.append((centre[0] + a * u[0] + b * f[0], centre[1] + a * u[1] + b * f[1]))
+    return tuple(coins)
+
+
 def _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module):
     """Le pourtour de chaque module sur la feuille (son seul centre quand l'emprise n'est pas connue)."""
     modules = []
