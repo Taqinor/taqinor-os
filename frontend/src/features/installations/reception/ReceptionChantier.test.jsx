@@ -830,9 +830,9 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     const carte = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
     expect(carte.querySelector('.ch-reception__compte').textContent).toBe('0 sur 4')
-    const ligne = [...carte.querySelectorAll('.ch-reception__piece')].find((li) => li.textContent.includes('82-21'))
+    const ligne = [...carte.querySelectorAll('.ch-reception__piece')].find((li) => li.textContent.includes('Dossier administratif'))
     expect(ligne.dataset.present).toBe('sans')
-    expect(ligne.textContent).toBe('—Dossier réglementaire loi 82-21non concerné')
+    expect(ligne.textContent).toBe("—Dossier administratif de l'installationnon concerné")
     expect(document.querySelector('[data-etape="documents"] small').textContent).toMatch(/^0 sur 4 · 4 manquent$/)
   })
 
@@ -996,6 +996,119 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(await screen.findByRole('checkbox', { name: 'Garantie de pose : remis au client' })).toBeDisabled()
     expect(screen.getByText('à joindre')).toBeInTheDocument()
     expect(screen.queryByText('Numéros de série')).toBeNull()
+  })
+
+  it('PV déjà signé et aucune coche : l\'ancien compte (pièces au dossier), jamais « 0 sur N » ; les cases s\'ouvrent d\'un geste ; une coche posée fait foi', async () => {
+    const lue = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    preparer({ inst: chantier({ garantie_installation_mois: 36 }) })
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [
+      { type: 'garanties', libelle: 'Garanties matériel & production', reference: null, present: true, obligatoire: true },
+      { type: 'as_built', libelle: 'Dossier as-built / schéma unifilaire', reference: null, present: false, obligatoire: true },
+    ] } })
+    const servir = (remise) => installationsApi.getChantierReception.mockResolvedValue({ data: { ...lue, remise: { ...lue.remise, ...remise } } })
+    const compte = () => document.querySelector('.ch-reception__compte').textContent
+    servir({ compte_presentes: true })
+    monter()
+    const ouvrir = await screen.findByRole('button', { name: 'Noter les pièces remises une à une' })
+    expect(compte()).toBe('3 sur 4')
+    expect(screen.queryByRole('checkbox', { name: /remis au client/ })).toBeNull()
+    fireEvent.click(ouvrir)
+    expect(screen.getByRole('checkbox', { name: 'Garantie de pose : remis au client' })).not.toBeChecked()
+    cleanup()
+    const { remis } = reponseContrat('installations', 'chantier_reception').data.remise
+    servir({ compte_presentes: false, remis })
+    monter()
+    expect(await screen.findByRole('checkbox', { name: 'Garantie des panneaux : remis au client' })).toBeChecked()
+    expect(compte()).toBe('1 sur 4')
+    expect(screen.queryByRole('button', { name: 'Noter les pièces remises une à une' })).toBeNull()
+  })
+
+  it('RC8-5 · les pièces se nomment en mots du client, la loi et la norme en petit', async () => {
+    preparer()
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [
+      { type: 'dossier_8221', libelle: 'Dossier réglementaire loi 82-21', reference: 'Approuvé', present: true, obligatoire: true },
+      { type: 'pv_mise_sous_tension', libelle: 'PV de mise sous tension', reference: null, present: false, obligatoire: false },
+      { type: 'note_structure', libelle: 'Note de structure', reference: null, present: false, obligatoire: false },
+    ] } })
+    monter()
+    await screen.findByText('Compte rendu de mise en marche')
+    expect([...document.querySelectorAll('.ch-reception__piece strong')].map((x) => x.textContent)).toEqual(
+      ["Dossier administratif de l'installation", 'Compte rendu de mise en marche', 'Vérification de la solidité du support'])
+    expect(screen.getByText('loi 82-21').tagName).toBe('SMALL')
+  })
+
+  it('RC10-2 · les précisions des pièces défilent AVEC la liste, elles ne lui prennent plus sa place', async () => {
+    preparer()
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: false, pieces: [
+      { type: 'garanties', libelle: 'Garanties matériel & production', reference: null, present: false, obligatoire: true, detail: 'Garantie non renseignée : Onduleur 5 kW' },
+      { type: 'datasheets', libelle: 'Fiches techniques des équipements', reference: null, present: false, obligatoire: false },
+    ] } })
+    monter()
+    const vue = await screen.findByRole('group', { name: 'Pièces remises' })
+    expect(within(vue).getByText('Garantie non renseignée : Onduleur 5 kW')).toBeInTheDocument()
+    expect(within(vue).getByText(/^En plus, hors compte/)).toBeInTheDocument()
+    expect(within(vue).queryByRole('button', { name: 'Générer le pack de remise' })).toBeNull()
+  })
+
+  it('RC10-3 · réseau coupé pendant la photo : la réserve est là et dite notée, « Réessayer » n\'envoie que la photo', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const { data: ligne } = reponseContrat('installations', 'chantier_reserve_photo')
+    const creee = { ...ligne, id: 40, description: 'Cache du coffret', photo: null }
+    const coupure = Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
+    const photo = new File(['x'], 'coffret.jpg', { type: 'image/jpeg' })
+    const saisir = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Photo' }))
+      fireEvent.change(screen.getByLabelText('Photo de la réserve'), { target: { files: [photo] } })
+      fireEvent.change(screen.getByLabelText('Ajouter une réserve'), { target: { value: creee.description } })
+      fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
+    }
+    const entete = () => document.querySelector('.ch-reception__entete')
+    preparer()
+    installationsApi.ajouterReserveChantier.mockImplementation(async () => {
+      installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [creee] } })
+      return { data: creee }
+    })
+    recordsApi.uploadAttachment.mockResolvedValue({ data: { id: 77 } })
+    installationsApi.joindrePhotoReserveChantier.mockRejectedValueOnce(coupure)
+    installationsApi.joindrePhotoReserveChantier.mockResolvedValue({ data: ligne })
+    monter()
+    await saisir()
+    await waitFor(() => expect(entete().textContent).toMatch(/La photo n'est pas enregistrée/))
+    expect(document.querySelector('.ch-reception__reserve strong').textContent).toBe(creee.description)
+    expect(screen.getByText(/^Réserve notée : « Cache du coffret »/)).toBeInTheDocument()
+    fireEvent.click(within(entete()).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(entete().textContent).toMatch(/Tout est enregistré/))
+    // La photo déjà envoyée n'est pas renvoyée, la réserve n'est pas recréée.
+    expect(installationsApi.ajouterReserveChantier).toHaveBeenCalledTimes(1)
+    expect(recordsApi.uploadAttachment).toHaveBeenCalledTimes(1)
+    expect(installationsApi.joindrePhotoReserveChantier).toHaveBeenCalledTimes(2)
+    cleanup()
+
+    // Coupée AVANT la création : rien n'est noté ; « Réessayer » crée la réserve, puis envoie sa photo.
+    vi.clearAllMocks()
+    preparer()
+    installationsApi.ajouterReserveChantier.mockReset()
+    installationsApi.ajouterReserveChantier.mockRejectedValueOnce(coupure)
+    installationsApi.ajouterReserveChantier.mockResolvedValue({ data: creee })
+    installationsApi.joindrePhotoReserveChantier.mockResolvedValue({ data: ligne })
+    monter()
+    await saisir()
+    await waitFor(() => expect(entete().textContent).toMatch(/Le dernier geste n'est pas enregistré/))
+    expect(recordsApi.uploadAttachment).not.toHaveBeenCalled()
+    fireEvent.click(within(entete()).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(installationsApi.joindrePhotoReserveChantier).toHaveBeenCalledWith(101, 40, 77))
+    expect(installationsApi.ajouterReserveChantier).toHaveBeenCalledTimes(2)
+    cleanup()
+
+    // Relecture coupée elle aussi : l'écran garde ce qu'il montrait, jamais « introuvable ».
+    preparer()
+    monter()
+    await screen.findByRole('textbox', { name: 'Ajouter une réserve' })
+    installationsApi.getInstallation.mockRejectedValue(coupure)
+    fireEvent.change(screen.getByLabelText('Ajouter une réserve'), { target: { value: 'Vis' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
+    expect(await screen.findByText(/^Réserve notée : « Vis »/)).toBeInTheDocument()
+    expect(screen.queryByText(/introuvable/)).toBeNull()
   })
 
   it('lot 4 RC12-1 · sous 480 px, l\'état d\'un temps passe à la ligne au lieu d\'être coupé', () => {
