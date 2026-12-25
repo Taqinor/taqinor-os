@@ -470,20 +470,26 @@ class TestPasseOutreSuppressionFacture(TestCase):
         self.assertEqual(champs['notes_debit']['old'], note.reference)
         self.assertIn('total_ttc', champs)
 
-    def test_numero_le_plus_haut_de_la_serie_est_repris(self):
-        """L'effet dit la vérité de ``numeroter_a_l_emission`` : le plus haut
-        numéro du seau courant, libéré, est celui que la série redonne."""
+    def test_numero_de_fin_de_serie_laisse_un_trou(self):
+        """APOD75 — le compteur des factures ne recule jamais : le numéro de
+        la dernière facture émise, supprimée, n'est jamais redonné."""
         from core.numbering import next_reference
-        reference = next_reference(Facture, 'FAC', self.company)
+        reference = next_reference(
+            Facture, 'FAC', self.company, monotonic=True)
         facture = self._facture(reference=reference)
+        phrase = (f'Son numéro {reference} ne sera réattribué à aucune '
+                  'facture : il laissera un trou dans la numérotation.')
         r = self.api_dir.delete(self._url(facture))
         self.assertEqual(r.status_code, 409, r.data)
-        self.assertIn(f'Son numéro {reference} sera repris par la prochaine '
-                      'facture émise.', r.data['passe_outre_effet'])
+        self.assertIn(phrase, r.data['passe_outre_effet'])
+        self.assertNotIn('sera repris', r.data['passe_outre_effet'])
+        pk = facture.pk
         r = self.api_dir.delete(self._url(facture), **ENTETE)
         self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
-        self.assertEqual(next_reference(Facture, 'FAC', self.company),
-                         reference)
+        self.assertIn(phrase, [c['new'] for c in self._journal(pk).get().changes])
+        self.assertNotEqual(
+            next_reference(Facture, 'FAC', self.company, monotonic=True),
+            reference)
 
     def test_brouillon_provisoire_sans_dependance_inchange(self):
         """Le cas de l'équipe ne passe par aucun passe-outre : pas de

@@ -101,8 +101,7 @@ def _compte(n, singulier, pluriel):
 #: Les mots de ``phrase_numero`` par type de pièce (clé de ``numbering_config``) :
 #: (pronom, repris par…, réattribué à… de la même période, réattribué à aucun…).
 _PIECES = {
-    'facture': ('Elle', 'la prochaine facture émise', 'une prochaine facture',
-                'aucune facture'),
+    'facture': ('Elle', '', '', 'aucune facture'),
     'avoir': ('Il', 'le prochain avoir émis', 'un prochain avoir',
               'aucun avoir'),
 }
@@ -110,12 +109,10 @@ _PIECES = {
 
 def phrase_numero(facture, cle='facture'):
     """Ce que devient le numéro de la pièce supprimée (une facture, ou un avoir
-    avec ``cle='avoir'``) — la vérité de ``numeroter_a_l_emission`` /
-    ``create_numbered`` (→ ``core.numbering.next_reference``) : le prochain
-    numéro est le PLUS HAUT UTILISÉ + 1 du seau de la période courante, sans
-    compteur persistant (``monotonic=False``). Libéré, le plus haut numéro du
-    seau courant est donc REPRIS ; tout autre numéro (plus bas, ou d'une
-    période passée) laisse un trou."""
+    avec ``cle='avoir'``). Une FACTURE est numérotée par un compteur qui ne
+    recule jamais (APOD36) : son numéro laisse toujours un trou. Un avoir prend
+    le PLUS HAUT UTILISÉ + 1 du seau de la période courante : libéré, le plus
+    haut numéro du seau est REPRIS ; tout autre laisse un trou."""
     from core.numbering import est_reference_provisoire, next_reference
     from apps.ventes.utils.company_settings import numbering_config
     pronom, prochaine, une, aucune = _PIECES[cle]
@@ -123,6 +120,10 @@ def phrase_numero(facture, cle='facture'):
     if est_reference_provisoire(reference):
         return (f"{pronom} n'a pas de numéro légal : la numérotation n'est pas "
                 'touchée.')
+    trou = (f'Son numéro {reference} ne sera réattribué à {aucune} : '
+            'il laissera un trou dans la numérotation.')
+    if cle == 'facture':
+        return trou
     modele = type(facture)
     cfg = numbering_config(facture.company, cle)
     seau = next_reference(
@@ -147,8 +148,7 @@ def phrase_numero(facture, cle='facture'):
         if numero > autres:
             return (f'Son numéro {reference} redeviendra libre : la '
                     f'numérotation le réattribuera à {une} de la même période.')
-    return (f'Son numéro {reference} ne sera réattribué à {aucune} : '
-            'il laissera un trou dans la numérotation.')
+    return trou
 
 
 #: Ce qui part avec la facture : (clé, singulier, pluriel, féminin).
