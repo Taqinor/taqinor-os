@@ -422,6 +422,21 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     expect(resultat(api)).toEqual(attendu);
   });
 
+  // ACAL2167 — sans facture, « Voir » un autre pan puis revenir ne laisse pas sur la note le nombre de la pose rejouée.
+  it.each(['pitched', 'flat'])('%s : « Voir » un autre pan puis revenir laisse la note du pan inchangée', async (toit) => {
+    const doc = documentDe([pan('z1', toit, rectangle(10, 8)), pan('z2', toit, rectangle(8, 6, 0, 40))]);
+    const enregistre = enregistrer(await ouvrir(doc, ''));
+    const api = await ouvrir(enregistre, '');
+    // La relecture du chiffrage (simulation automatique, « Enregistrer ») repeint la note avec le besoin rendu au pan.
+    (api as unknown as { majChiffrage: (c: null) => void }).majChiffrage(null);
+    const note = () => document.getElementById('rp9-need-note')!.textContent;
+    const avant = note();
+    expect(avant).toContain('Aucune cible de puissance');
+    voir('z2');
+    voir('z1');
+    expect(note()).toBe(avant);
+  });
+
   /* R1 — le toit à deux pans (12 × 9 m, pan sud posé, pan nord vide par nature), sans facture : avant comme après
      réouverture, mêmes cotes et mêmes comptes, la cause du pan vide dite, et les panneaux du pan sud toujours dessinés
      quand on regarde le pan nord, même après être passé par l'étape Toit (pose masquée). */
