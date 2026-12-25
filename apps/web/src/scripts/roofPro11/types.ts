@@ -165,6 +165,8 @@ export interface InitOptions {
   /** MAJEUR1 — LA phrase d'une batterie non livrable, la même que la fiche du lead et l'écran de devis, donnée par la page hôte
    *  (`etudeHorairePreviewPur.js::phraseNonLivrable`) ; `null` quand elle est livrable. Absente (site public) : rien n'est dit. */
   phraseNonLivrable?: (chiffrage: ChiffrageAtelier | null) => string | null;
+  /** P08-1 — LA fonction de la page hôte qui dit si la production servie est celle de la pose à l'écran (absente : rien n'est jugé). */
+  jugerLaPose?: import('./affichageErp').JugeDeLaPose;
   /** ACAL80 — point de rendement PVGIS (URL) ; `null` = aucune requête (l'ERP n'a pas la
    *  route `/api/roof-yield` d'apps/web : repli sur la table committée). Absent = le défaut
    *  `/api/roof-yield` des pages publiques. */

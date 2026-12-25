@@ -15,6 +15,8 @@ import { type Appliance } from '../../lib/applianceConsumption';
 import { type LngLat } from '../../lib/roof';
 import { DEG2M_GEO, DEG2RAD_GEO } from '../../lib/geo';
 import { type LayoutEditorDeps } from './layoutEditor';
+import { Group } from 'three';
+import { type Scene3d } from './scene3d';
 
 /** Racine du dépôt, cherchée en remontant depuis le dossier de travail de vitest. */
 export function racineDepot(): string {
@@ -229,4 +231,13 @@ export function ctxChemineeAuSud(panels: { cx: number; cy: number }[]): Ctx {
     centroid: [-7.6, LAT], centroidLat: LAT, prodPerKwc: null, shadeFactors: null,
     layoutPlan: { grid: { panels, kwc: 1 } },
   } as unknown as Ctx;
+}
+
+/** Accroche une scène HORS NAVIGATEUR (le moteur de rendu y échoue) et rend le groupe posé
+ *  dans sa racine : `groupe.parent` donne ce que la scène dessine. */
+export function accrocherScene(scene: Scene3d, map: unknown): Group {
+  try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* aucun moteur de rendu hors navigateur */ }
+  const groupe = new Group();
+  scene.setCoucheElectrique(groupe);
+  return groupe;
 }

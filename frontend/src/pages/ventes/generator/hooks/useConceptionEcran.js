@@ -10,6 +10,8 @@
 // partent TELS QUE TAPÉS (jamais arrondis, jamais corrigés ici).
 import { useEffect, useState } from 'react'
 import ventesApi from '../../../../api/ventesApi'
+import { estDelaiDepasse } from '../../../../features/calepinage/delaiReseau'
+import { MESSAGE_DELAI_DEPASSE } from '../../../../lib/apiError'
 import {
   appartientAuPanierAvec, appartientAuPanierSans, isBattery, isHybridInverter,
   isOffgridInverter, isPanel, isReseauInverter, texteClassement, _produitDeLigne,
@@ -193,7 +195,9 @@ export const conceptionRangee = (data) => (data?.etat && !['aucune', 'en_calcul'
  *  E7d (M3) — les clés de la garde de péremption du dimensionnement
  *  (`decisionSizing`) : `cleCourante` (ce qui est à l'écran), `cleServie` /
  *  `cleErreur` (ce qui a produit la réponse ou l'échec) ; un lead SANS version
- *  rangée (404) est prévisualisé sur ses seules colonnes (corps vide). */
+ *  rangée (404) est prévisualisé sur ses seules colonnes (corps vide).
+ *  Un DÉLAI dépassé n'est pas un refus : les derniers chiffres restent, et `perimee` (`heure` du dernier calcul
+ *  réussi, `null` pour la version rangée) les marque « pas à jour ». */
 export function useConceptionEcran({ leadId, corps, composition = null }) {
   const [rangee, setRangee] = useState({ lead: null, donnees: null })
   const [apercu, setApercu] = useState({ donnees: null, chargement: false, erreur: null, cle: '' })
@@ -243,19 +247,25 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
         const [premier, second] = reponses.map((r) => (r?.data?.etat ? r.data : null))
         const donnees = premier && second ? reunirOptions(premier, second) : premier
         if (!ctrl.signal.aborted) {
-          setApercu((a) => ({ donnees, chargement: false, erreur: null, cle,
+          setApercu((a) => ({ donnees, chargement: false, erreur: null, cle, porteur: leadId, luA: new Date(),
             libre: cle === cleLibre ? { cle, donnees } : a.libre }))
         }
       } catch (err) {
         if (ctrl.signal.aborted) return
+        if (estDelaiDepasse(err)) {
+          // La dernière réponse réussie (et sa clé) reste ; celle d'un autre lead n'est jamais reprise.
+          setApercu((a) => ({ ...a, donnees: a.porteur === leadId ? a.donnees : null, chargement: false, champ: null,
+            erreur: MESSAGE_DELAI_DEPASSE, delai: true, cleErreur: cle }))
+          return
+        }
         const detail = err?.response?.data?.detail
-        setApercu((a) => ({ donnees: null, chargement: false, cle, champ: err?.response?.data?.champ || null,
+        setApercu((a) => ({ donnees: null, chargement: false, cle, cleErreur: cle, champ: err?.response?.data?.champ || null,
           erreur: typeof detail === 'string' ? detail : APERCU_INDISPONIBLE, libre: a.libre }))
       }
     }
     const lancer = async () => {
       if (!cle) { setApercu({ donnees: null, chargement: false, erreur: null, cle: '', libre: null }); return }
-      setApercu((a) => ({ ...a, chargement: true, erreur: null }))
+      setApercu((a) => ({ ...a, chargement: true, erreur: null, delai: false }))
       minuterie = setTimeout(demander, DELAI_APERCU_MS)
     }
     lancer()
@@ -265,14 +275,18 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
   const surRangee = !cle && Boolean(servie)
   // E7d (revue lot 4, M2) — une saisie dont l'aperçu a ÉCHOUÉ ne retombe jamais sur la
   // version rangée comme si elle était à jour : aucune conception, l'erreur est dite.
-  const echec = Boolean(cle) && Boolean(apercu.erreur) && apercu.cle === cle
+  const echec = Boolean(cle) && Boolean(apercu.erreur) && apercu.cleErreur === cle
+  const retard = echec && Boolean(apercu.delai)
+  const refuse = echec && !retard
   return {
-    conception: echec ? null : (apercu.donnees ?? servie), servie, chargement: apercu.chargement,
-    apercuServi: !echec && Boolean(cle) && Boolean(apercu.donnees),
-    erreur: apercu.erreur, champErreur: echec ? (apercu.champ || null) : null, compteImpose: Boolean(impose),
+    conception: refuse ? null : (apercu.donnees ?? servie), servie, chargement: apercu.chargement,
+    apercuServi: !refuse && Boolean(cle) && Boolean(apercu.donnees),
+    perimee: retard && (apercu.donnees ?? servie) ? { heure: apercu.donnees ? apercu.luA : null } : null,
+    delai: retard,
+    erreur: apercu.erreur, champErreur: refuse ? (apercu.champ || null) : null, compteImpose: Boolean(impose),
     reessayer: echec ? () => setEssai((n) => n + 1) : null,
     cleCourante: cle || (surRangee ? 'rangee' : null),
     cleServie: apercu.donnees ? apercu.cle : (surRangee ? 'rangee' : null),
-    cleErreur: apercu.erreur ? apercu.cle : null,
+    cleErreur: apercu.erreur ? apercu.cleErreur : null,
   }
 }

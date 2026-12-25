@@ -155,16 +155,16 @@ def _distance_au_segment(p, a, b):
     return math.hypot(p[0] - (ax + t * dx), p[1] - (ay + t * dy))
 
 
-def _numero_degage(centre, trace, perp, nb_car):
+def _numero_degage(centre, segments, perp, nb_car):
     """Le centre (x, y) du numéro d'un module : au plus près du centre, hors du liseré de la flèche
-    (``trace`` : les points de la feuille de la chaîne)."""
+    (``segments`` : les segments tirés de la flèche, sur la feuille)."""
     demi_l = 0.3 * _CORPS_NUMERO * nb_car
     demi_h = _CORPS_NUMERO / 2.0
     rayon = _DEMI_LISERE + math.hypot(demi_l, demi_h)
     for decalage in _DECALAGES_DU_NUMERO:
         x, y = centre[0] + perp[0] * decalage, centre[1] + perp[1] * decalage
         milieu = (x, y + 3.2 - demi_h)
-        if all(_distance_au_segment(milieu, a, b) >= rayon for a, b in zip(trace, trace[1:])):
+        if all(_distance_au_segment(milieu, a, b) >= rayon for a, b in segments):
             return x, y
     return centre[0] + perp[0] * _DECALAGES_DU_NUMERO[1], centre[1] + perp[1] * _DECALAGES_DU_NUMERO[1]
 
@@ -172,18 +172,23 @@ def _numero_degage(centre, trace, perp, nb_car):
 def _positions_des_numeros(modules_du_pan, chaines, vers_feuille):
     """``{id(module): (x, y)}`` — le point du numéro de chaque module : son centre, décalé hors de la flèche
     de sa chaîne quand elle le traverse (une chaîne d'un module n'a pas de flèche)."""
+    from .documents.plan_cablage import troncons
+
     positions = {}
     for chaine in chaines:
         lot = chaine['modules']
         if len(lot) < 2:
             continue
         trace = [vers_feuille(m['centre']) for m in lot]
-        for rang, module in enumerate(lot):
-            voisin = trace[rang + 1] if rang + 1 < len(lot) else trace[rang - 1]
-            dx, dy = voisin[0] - trace[rang][0], voisin[1] - trace[rang][1]
-            longueur = math.hypot(dx, dy) or 1.0
-            positions[id(module)] = _numero_degage(trace[rang], trace, (-dy / longueur, dx / longueur),
-                                                   len(_numero(module)))
+        coupes = troncons(lot, trace)
+        segments = [(trace[i], trace[j]) for c in coupes for i, j in zip(c, c[1:])]
+        for coupe in coupes:
+            for place, rang in enumerate(coupe):
+                suivant = coupe[place + 1] if place + 1 < len(coupe) else coupe[place - 1]
+                dx, dy = trace[suivant][0] - trace[rang][0], trace[suivant][1] - trace[rang][1]
+                longueur = math.hypot(dx, dy) or 1.0
+                positions[id(lot[rang])] = _numero_degage(
+                    trace[rang], segments, (-dy / longueur, dx / longueur), len(_numero(lot[rang])))
     return positions
 
 

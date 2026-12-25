@@ -14,6 +14,14 @@
   min-width: 0;
 }
 .ch-coque .ch-coque__ecran { flex: 1 1 auto; min-width: 0; }
+/* Un seul fond, celui de la maquette, sous TOUT le module. Plein cadre, la coque couvre déjà
+   la fenêtre et suit la hauteur de son contenu ; DANS le cadre de l'ERP (téléphone), son ombre
+   remplit les marges du cadre, qui la coupe à ses bords. Les jetons --ch-* n'existent que sous
+   .chantiers-v2 : le fond part donc de la coque, jamais de la page. La zone des vues perd le
+   gris-bleu des écrans de leads (.lp-view-area). */
+.chantiers-v2.ch-coque { background: var(--ch-fond); }
+.chantiers-v2.ch-coque:not([data-cadre='plein']) { box-shadow: 0 0 0 100vmax var(--ch-fond); }
+.chantiers-v2.ch-coque .lp-view-area { background: transparent; }
 
 .ch-coque .ch-rail {
   position: sticky;
@@ -56,7 +64,7 @@
   font-weight: 600;
   box-shadow: var(--ch-actif-ombre);
 }
-.ch-coque .ch-rail__vue[aria-current='page'] svg { stroke: var(--ch-actif-picto); }
+.ch-coque .ch-rail__vue[aria-current='page'] svg { stroke: var(--ch-actif-picto); stroke-width: 2; }
 .ch-coque .ch-rail__vue:focus-visible,
 .ch-coque .ch-rail__lien:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 .ch-coque .ch-rail__badge {
@@ -101,6 +109,7 @@
   font-size: 14px;
   text-decoration: none;
 }
+.ch-coque .ch-rail__sortie { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--ch-filet); }
 .ch-coque .ch-rail__lien[aria-current='page'] { background: var(--ch-surface-2); font-weight: 600; }
 @media (hover: hover) {
   .ch-coque .ch-rail__vue:not([aria-current='page']):hover,
@@ -120,7 +129,11 @@
   grid-template-rows: auto 1fr;
   align-items: start;
   gap: 16px;
+  /* #root est une ligne flex bornée à la fenêtre (01-base.css) : étirée, la coque s'arrêtait à
+     900 px, son fond et le rail collant avec elle. Alignée au début, elle suit son contenu. */
+  align-self: flex-start;
   min-height: 100vh;
+  min-height: 100dvh;
   box-sizing: border-box;
   padding: 16px;
   background: var(--ch-fond);
@@ -156,27 +169,26 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 0 10px 0 6px;
+  padding: 0 10px 0 18px;
   border-radius: var(--ch-rayon-entete);
   background: var(--ch-surface);
   box-shadow: var(--ch-ombre-posee);
   color: var(--ch-texte-1);
-}
-.ch-coque .ch-entete__apps {
-  width: var(--ch-cible);
-  height: var(--ch-cible);
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--ch-rayon-puce);
-  color: var(--ch-texte-2);
 }
 .ch-coque .ch-entete__titre { font: 600 16px/1.2 var(--ch-police-titre); letter-spacing: -0.01em; white-space: nowrap; }
 .ch-coque .ch-entete__date { font-size: 13px; color: var(--ch-texte-2); white-space: nowrap; }
 .ch-coque .ch-entete__espace { flex: 1 1 auto; }
 .ch-coque .ch-entete__outils { display: flex; align-items: center; gap: 14px; }
 .ch-coque .ch-entete__outils:empty { display: none; }
+/* ACHT1525 — place du bouton « Nouveau chantier » de la maquette (non affiché) : 168 px + l'écart
+   de 14 px, « Tout est à jour » compris (139 px), posent la recherche à x = 699 sur 1440. L'état d'envoi et le geste
+   propre à l'écran (« Autres vues ») s'y posent. */
+.ch-coque .ch-entete__reserve { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+@media (min-width: 1200px) {
+  .ch-coque .ch-entete__reserve { min-width: 168px; }
+  /* Place tenue tant que l'heure n'est pas connue : la recherche ne saute pas. */
+  .ch-coque .ch-entete__ajour { min-width: 139px; }
+}
 .ch-coque .ch-entete__champ {
   width: 380px;
   height: var(--ch-cible);
@@ -196,14 +208,32 @@
   .ch-coque .ch-entete { flex-wrap: wrap; row-gap: 8px; padding-block: 6px; }
   .ch-coque .ch-entete__outils { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; row-gap: 6px; }
   .ch-coque .ch-entete__champ { width: auto; flex: 1 1 220px; min-width: 0; }
-  .ch-coque .ch-entete__outils .ch-auj__recherche { flex: 1 1 0; min-width: 0; }
-  .ch-coque .ch-entete__outils .ch-auj__touche { display: none; }
 }
+/* Souris : mesures exactes de la maquette (40 px, 14 px). Au doigt : 44 px, texte 16 px. */
+@media (hover: hover) and (pointer: fine) {
+  .ch-coque .ch-entete .ch-entete__champ { height: 40px; }
+  .chantiers-v2.ch-coque .ch-entete .ch-entete__champ input { min-height: 0; font-size: 14px; }
+}
+.ch-coque .ch-entete__ajour { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ch-ok); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ch-coque .ch-entete__ajour:empty { visibility: hidden; }
 .ch-coque .ch-entete__champ:focus-within { box-shadow: 0 0 0 2px var(--ch-texte-1); }
-.ch-coque .ch-entete__outils .mat-recherche { margin-left: 0; }
-.ch-coque .ch-entete__apps:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
-@media (hover: hover) {
-  .ch-coque .ch-entete__apps:hover { background: var(--ch-surface-2); color: var(--ch-texte-1); }
+/* ACHT1525 — pastille « Ctrl K » de la maquette (22 px, fond de la surface, 12 px gras). */
+.ch-coque .ch-entete__touche {
+  flex: none;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--ch-surface);
+  color: var(--ch-texte-3);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .ch-coque .ch-entete__touche { display: none; }
 }
 
 /* ACHT1102 — bandeau d'en-tête d'un chantier (maquette Fiche, cibles ≥ 44 px). */
@@ -422,4 +452,13 @@
 @media (max-width: 767px) {
   .chantiers-v2 .ch-prochaine { padding: 18px; }
   .chantiers-v2 .ch-carte { padding: 16px; }
+}
+
+/* T6-J6 — au téléphone, sur les écrans qui portent la barre de « Ma journée », le titre se lit en entier.
+   Lui cèdent la place les seuls éléments que cette barre offre déjà : le menu (« Plus »), l'emblème
+   (« Toutes les apps » de « Plus ») et le fil d'Ariane (« Mes chantiers »). Un titre long passe à deux lignes. */
+body:has(> .ch-barre-ecran) .header { padding-inline: 12px; }
+body:has(> .ch-barre-ecran) :is(.header-menu-btn, .header-brand, .breadcrumbs) { display: none; }
+body:has(> .ch-barre-ecran) .header-title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal;
 }

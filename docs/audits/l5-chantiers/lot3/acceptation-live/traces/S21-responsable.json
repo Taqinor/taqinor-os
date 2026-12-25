@@ -1,0 +1,45 @@
+{
+ "profil": "rev_responsable",
+ "parcours": "S21-responsable",
+ "debut": "2026-12-25T02:42:02.992Z",
+ "connexion_ms": 2723,
+ "gestes": [
+  {
+   "nom": "responsable : 79 Signé vers Installé, refus",
+   "vu": {
+    "geste": "glissé",
+    "ecran": [
+     "Chantiers dans :Signé · 3Matériel commandé · 3Planifié · 3En cours · 2Installé · 2Réceptionné · 2",
+     "Mouvement impossible : un chantier ne peut avancer ou reculer que d'une étape à la fois. | Fermer"
+    ],
+    "dialogue": [],
+    "passer_outre": 0,
+    "statut": "signe",
+    "route": {
+     "s": 409,
+     "d": "Passage de Signé à Installé refusé : un pas à la fois."
+    }
+   },
+   "ms": 11248,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 3 | 61 200 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu |",
+   "dh": [
+    "200 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S21-responsable-01-responsable-79-Signé-vers-Installé-refus.png",
+   "reponses_api_lues": 9,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/"
+ ],
+ "fin": "2026-12-25T02:42:14.371Z"
+}

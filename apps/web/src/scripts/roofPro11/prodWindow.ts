@@ -30,7 +30,7 @@ import {
 import { PANEL_KWC, type PerKwcProduction, type ScaledProduction, type SpecificDateProfile } from '../../lib/productionEngine';
 import { facteurDerateAnnuel } from './optimizer'; // lot 10 — LE dérate de la carte de la pose
 import { clipDcAcKwh, effectiveDcAcRatio, type ConfigFamily } from '../../lib/estimatorBrainV2';
-import { catalogueAvecModulesDuDocument, estRefus, kwcDuPan, lireModulesDisponibles, resoudreModuleDuPan } from './moduleSelect'; // demande croisée
+import { catalogueAvecModulesDuDocument, estRefus, kwcDuPan, lireModulesDisponibles, moduleIdDuPan, resoudreModuleDuPan } from './moduleSelect'; // demande croisée
 import { occupiedCount } from '../../lib/layoutVariability';
 import { type Ctx } from './context';
 import { type Graphs } from './graphs';
@@ -170,7 +170,7 @@ export function createProdWindow(ctx: Ctx, dom: ProdWindowDom, deps: ProdWindowD
   /** Demande croisée — kWc d'UN panneau : le module DÉSIGNÉ du pan actif, même résolution que le bandeau (layoutEditor,
    *  ACAL1520) ; sans choix ou sans puissance renseignée : le défaut de l'atelier (720 W). */
   const kwcParPanneau = (): number => {
-    const m = resoudreModuleDuPan(catalogueAvecModulesDuDocument(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument).catalogue, ctx.activeArea?.()?.moduleId);
+    const m = resoudreModuleDuPan(catalogueAvecModulesDuDocument(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument).catalogue, moduleIdDuPan(ctx.activeArea?.(), ctx.modulesDuDocument, ctx.documentRelu?.panelWatt));
     return (!estRefus(m) && kwcDuPan(1, m)) || PANEL_KWC;
   };
 

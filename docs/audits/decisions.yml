@@ -9336,9 +9336,9 @@ decisions:
         texte: "Réutiliser les absences RH existantes s'il en existe"
       - cle: c
         texte: "Ne rien afficher"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    reponse: a
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; équipe, du, au, motif ; affiché sur Planning et Aujourd'hui (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1900]
 
   - id: D-CHL5-2
@@ -9346,9 +9346,11 @@ decisions:
     options:
       - cle: a
         texte: "Seuil et gestes à fixer par le fondateur (question ouverte, aucune option préparée)"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+      - cle: b
+        texte: "Pluie annoncée ou vent > 40 km/h, pour une pose ou un travail électrique ; bureau seulement, rien au client"
+    reponse: b
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; seuils proposés par l'orchestrateur et acceptés par Reda (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1901]
 
   - id: D-CHL5-3
@@ -9360,9 +9362,9 @@ decisions:
         texte: "Le responsable coche la confirmation reçue par téléphone"
       - cle: c
         texte: "Les deux"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    reponse: c
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; une autre date proposée par le client devient une tâche du responsable (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1902]
 
   - id: D-CHL5-4
@@ -9374,9 +9376,9 @@ decisions:
         texte: "Le bureau choisit seul"
       - cle: c
         texte: "Rien n'est envoyé"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    reponse: a
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; rien n'est envoyé automatiquement : les photos relues paraissent sur la page de suivi, le bureau prévient par WhatsApp en un toucher (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1903]
 
   - id: D-CHL5-5
@@ -9386,9 +9388,9 @@ decisions:
         texte: "N = 7 jours (proposé par la maquette) ; comptent : un message au client, un appel noté, une visite, un passage d'étape"
       - cle: b
         texte: "Autre N ou autre définition, à dicter"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    reponse: a
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; N = 7 jours confirmé (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1904]
 
   - id: D-CHL5-6
@@ -9398,9 +9400,9 @@ decisions:
         texte: "Une seule règle : la fin de pose prévue, sinon la date de pose prévue, est passée ; statut avant Installé ; chantier non annulé — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
       - cle: pose_seule
         texte: "La date de pose prévue seule (règle du cockpit CHT27 aujourd'hui)"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : une seule fonction (`installations/retard_chantier.py::retard_du_chantier`) à changer, rien de stocké ; les comptes « en retard » affichés changent"
+    reponse: fin_sinon_pose
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; choix de l'orchestrateur confirmé, rien à changer (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1000, ACHT1992]
 
   - id: D-CHL5-7
@@ -9410,9 +9412,9 @@ decisions:
         texte: "Elle reste le dialogue `/chantiers?id=` en plein cadre, le détail replié — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
       - cle: route_propre
         texte: "Une route propre `/chantiers/:id`"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : une route et le déplacement du composant ; aucun lien client touché"
+    reponse: dialogue_plein_cadre
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; choix de l'orchestrateur confirmé (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1200]
 
   - id: D-CHL5-8
@@ -9422,9 +9424,9 @@ decisions:
         texte: "Oui, en plein cadre comme la maquette — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
       - cle: coque_classique
         texte: "Non, dans la coque habituelle avec le menu latéral"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : un réglage de la coque ; rien de stocké"
+    reponse: plein_cadre
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; choix de l'orchestrateur confirmé (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1105]
 
   - id: D-CHL5-9
@@ -9434,9 +9436,9 @@ decisions:
         texte: "« Par étape » — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
       - cle: liste
         texte: "La liste à plat"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : la valeur par défaut d'un sélecteur de vue ; rien de stocké"
+    reponse: par_etape
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; choix de l'orchestrateur confirmé (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1301]
 
   - id: D-CHL5-10
@@ -9446,9 +9448,9 @@ decisions:
         texte: "Seulement « à charger » — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
       - cle: tout_sans_prix
         texte: "Toutes les colonnes, prix d'achat masqués"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : un filtre de droits à élargir ; aucun prix d'achat n'est montré dans les deux cas"
+    reponse: a_charger_seul
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; choix de l'orchestrateur confirmé (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1320, ACHT1321]
 
   - id: D-CHL5-11
@@ -9458,9 +9460,9 @@ decisions:
         texte: "Seulement les tranches dues d'acompte et de solde — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
       - cle: toutes_tranches
         texte: "Toutes les tranches dues, intermédiaires comprises"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : un filtre sur le type de tranche ; le montant affiché change, aucune facture n'est touchée"
+    reponse: acompte_et_solde
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; choix de l'orchestrateur confirmé (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1391, ACHT1991]
 
   - id: D-CHL5-12
@@ -9472,9 +9474,9 @@ decisions:
         texte: "L'afficher et ouvrir la vente à signer"
       - cle: c
         texte: "Créer un chantier sans vente"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : un bouton à ajouter ; rien n'a été créé sans vente"
+    reponse: a
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; « Nouveau chantier » n'est pas affiché ; écart « gardé » avec la maquette, rien à construire (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1905]
 
   - id: D-CHL5-13
@@ -9484,9 +9486,9 @@ decisions:
         texte: "Non : ni sélecteur de photos pour le client ni confirmation de date ; D-CHL5-1 à 5 restent ouvertes — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
       - cle: construire
         texte: "Les construire tout de suite"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : deux écrans manquants à bâtir après la réponse à D-CHL5-3 et D-CHL5-4 ; rien n'est envoyé au client entre-temps"
+    reponse: construire
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; répondu par conséquence de D-CHL5-3 et D-CHL5-4 : les deux se construisent (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1902, ACHT1903]
 
   - id: D-CHL5-14
@@ -9496,9 +9498,9 @@ decisions:
         texte: "Première lettre du nom sans le mot « Équipe » (« Équipe Ben Ali » → « B », `installations/carte_chantier.py::initiale_equipe`) — défaut appliqué par l'orchestrateur en l'absence du fondateur, à confirmer, réversible"
       - cle: dernier_mot
         texte: "Première lettre du dernier mot"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 1 L5 Chantiers (19/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; coût si c'est faux : une fonction (`initiale_equipe`) ; affichage seul"
+    reponse: premier_mot
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; Reda a d'abord demandé « why not the full name ? », puis a choisi « pastille comme la maquette » ; le nom complet reste écrit ailleurs (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1391, ACHT1423]
 
   - id: D-CHL5-15
@@ -9510,9 +9512,9 @@ decisions:
         texte: "Noter seulement"
       - cle: c
         texte: "Ni l'un ni l'autre"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    reponse: b
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; le lien du rapport reste au bureau (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1906]
 
   - id: D-CHL5-16
@@ -9524,9 +9526,9 @@ decisions:
         texte: "Marque de la société sur tout 404 de suivi, jeton connu ou non"
       - cle: c
         texte: "Marque seulement pour un jeton expiré connu"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    reponse: a
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; confirmé, rien à construire (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1907]
 
   - id: D-CHL5-17
@@ -9538,9 +9540,9 @@ decisions:
         texte: "Garder le brouillon suffisant (aujourd'hui)"
       - cle: c
         texte: "Exiger un BCF envoyé couvrant tout le besoin"
-    reponse: ouverte
-    date: "2026-12-19"
-    source: "question ouverte du lot 1 L5 Chantiers (19/12/2026), écrite dans la tâche GATED ; aucun défaut appliqué, rien n'est construit avant la réponse du fondateur"
+    reponse: a
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; un brouillon ne suffit plus (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: [ACHT1908]
 
   - id: D-CHL5-18
@@ -9589,10 +9591,10 @@ decisions:
         texte: "Non : « un pas à la fois » est une règle d'ordre (chaque étape déclenche ses effets : stock sorti à « Installé », garantie à « Réceptionné »), pas un gel par statut ; le Directeur avance étape par étape comme tout le monde — comportement actuel, figé par le gel K10"
       - cle: passe_outre_directeur
         texte: "Oui : le Directeur peut sauter des étapes par le dialogue « Passer outre », avec une ligne au journal (demande de rejouer les effets de chaque étape sautée)"
-    reponse: ouverte
-    date: "2026-12-22"
-    source: "question ouverte par le rejeu en direct n° 2 du lot 2 L5 Chantiers (22/12/2026) ; rien changé : `services.raison_machine_etats` (D-ACHT-2), `test_gel_l5_chantiers.py::test_saut_en_avant_409_texte_exact`, `docs/audits/l5-chantiers/lot1/GEL-K10.md` point 2"
-    taches: []
+    reponse: passe_outre_directeur
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; ligne au journal, effets de chaque étape sautée rejoués ; tout autre profil garde le 409 « un pas à la fois » (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
+    taches: [ACHT1500]
 
   - id: D-CHL5-22
     question: "Le Technicien peut-il ÉMETTRE un acte du dossier (bon de livraison, PV) depuis la fiche ?"
@@ -9601,9 +9603,9 @@ decisions:
         texte: "Oui, comme aujourd'hui : le droit d'écriture sur le chantier suffit, l'acte émis par lui est la version sans montant (D-CHL5-18) ; un test existant l'attend"
       - cle: bureau_seul
         texte: "Non : émettre un acte est un geste du bureau ; le technicien le fait seulement signer"
-    reponse: ouverte
-    date: "2026-12-22"
-    source: "question ouverte par le rejeu en direct du lot 2 L5 Chantiers (22/12/2026) au regard de D-CHL5-19 (« juste remplir les cases ») ; rien changé : `ActeEmettreView::_droits`, contrat `peut_emettre: true`"
+    reponse: statu_quo_emet
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; confirmé : le Technicien émet, version sans montant (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: []
 
   - id: D-CHL5-23
@@ -9613,10 +9615,10 @@ decisions:
         texte: "Comme aujourd'hui : seulement quand son jalon est marqué atteint (seule la réception le marque automatiquement) ; la colonne reste vide avant"
       - cle: jalon_par_etape
         texte: "Atteindre l'étape marque le jalon : « matériel commandé » rend la tranche matériel exigible, « installé » la tranche pose — la colonne se remplit dès ces étapes, comme sur la maquette"
-    reponse: ouverte
-    date: "2026-12-22"
-    source: "question ouverte par la lane de cohérence du lot 2 L5 Chantiers (22/12/2026) : la maquette montre un montant à encaisser dès « Planifié » ; rien changé (`synthese_chantiers::_a_encaisser`, règle du contrat `chantiers_a_facturer`)"
-    taches: []
+    reponse: jalon_par_etape
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; « Matériel commandé » rend la tranche matériel exigible, « Installé » la tranche pose (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
+    taches: [ACHT1514]
 
   - id: D-CHL5-24
     question: "La page publique de suivi promet-elle « Nous vous écrivons à chaque étape » ?"
@@ -9625,9 +9627,9 @@ decisions:
         texte: "Non tant qu'aucun message automatique n'existe : la phrase de la maquette n'est pas reprise — défaut appliqué au lot 2"
       - cle: construire_les_messages
         texte: "Oui : construire l'envoi d'un message au client à chaque étape (WhatsApp ou courriel), puis afficher la phrase"
-    reponse: ouverte
-    date: "2026-12-22"
-    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 2 L5 Chantiers (22/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda"
+    reponse: pas_de_promesse
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; confirmé : la phrase reste omise, écart « gardé » (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
     taches: []
 
   - id: D-CHL5-25
@@ -9637,7 +9639,340 @@ decisions:
         texte: "À l'écran : prénom et nom, à défaut le courriel, à défaut « un membre de l'équipe » ; jamais l'identifiant de connexion. Dans un journal ENREGISTRÉ (fil, trace d'intervention) : prénom et nom, à défaut l'identifiant, pour ne jamais effacer l'auteur — défaut appliqué au lot 2"
       - cle: identifiant_partout
         texte: "L'identifiant de connexion partout, comme avant"
+    reponse: courriel_puis_neutre
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; confirmé ; dans un journal enregistré, l'identifiant reste le repli (`docs/audits/l5-chantiers/lot3/DECISIONS-2312.md`)"
+    taches: [ACHT1430, ACHT1503]
+
+  - id: D-CHL5-26
+    question: "Le bordereau de remise reste-t-il caché au Technicien ?"
+    options:
+      - cle: reste_cache
+        texte: "Oui : le Technicien ne voit pas le bordereau de remise"
+      - cle: visible
+        texte: "Non : le montrer au Technicien"
+    reponse: reste_cache
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; oui, statu quo"
+    taches: []
+
+  - id: D-CHL5-27
+    question: "Le serveur refuse-t-il l'émission du PV de réception avant l'étape « Installé » ?"
+    options:
+      - cle: refus_directeur_passe_outre
+        texte: "Oui : refus en mots clairs avant « Installé » ; le Directeur passe outre"
+      - cle: ecran_seul
+        texte: "Non : seul l'écran retient l'émission"
+    reponse: refus_directeur_passe_outre
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; oui, le Directeur passe outre"
+    taches: [ACHT1428]
+
+  - id: D-CHL5-28
+    question: "Les pages du menu « Plus » du module Chantiers passent-elles en plein cadre ?"
+    options:
+      - cle: plein_cadre
+        texte: "Oui : plein cadre avec le rail des Chantiers, une seule navigation"
+      - cle: coque_classique
+        texte: "Non : elles gardent la coque classique"
+    reponse: plein_cadre
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; oui"
+    taches: [ACHT1523]
+
+  - id: D-CHL5-29
+    question: "Peut-on retirer une réserve saisie par erreur à la Réception ?"
+    options:
+      - cle: oui_avec_trace
+        texte: "Oui, avec trace : le bureau avant la signature du PV, le seul Directeur après ; retrait marqué, ligne au journal, rien d'effacé en base"
+      - cle: non
+        texte: "Non : une réserve se lève seulement"
+    reponse: oui_avec_trace
+    date: "2026-12-23"
+    source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; réponse complémentaire de la nuit du 23 au 24/12 : oui, avec trace"
+    taches: [ACHT1528]
+  - id: D-CHL5-40
+    question: "Ciel et température du jour au Planning, et chantier sans position : Le Planning doit-il montrer le ciel et la température de chaque jour ?"
+    options:
+      - cle: a
+        texte: "Non : seuls les jours à risque sont dits (aujourd'hui)"
+      - cle: b
+        texte: "Oui, pour les chantiers dont la position est connue"
+      - cle: c
+        texte: "Oui, et la ville sert de position quand elle manque"
     reponse: ouverte
-    date: "2026-12-22"
-    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 2 L5 Chantiers (22/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; `apps/installations/nom_client.py::nom_personne` et `::nom_personne_trace` ; le vrai remède est de renseigner prénom et nom sur les comptes"
-    taches: [ACHT1430]
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1940]
+  - id: D-CHL5-41
+    question: "Dossier réseau (loi 82-21) manquant avant la pose : Un dossier 82-21 manquant doit-il empêcher de fixer la pose ?"
+    options:
+      - cle: a
+        texte: "Non : il avertit seulement (aujourd'hui)"
+      - cle: b
+        texte: "Oui, le Directeur passe outre"
+      - cle: c
+        texte: "Oui, mais seulement pour la mise en service"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1941]
+  - id: D-CHL5-42
+    question: "Dictée à la Réception et sur le toit : La dictée doit-elle exister à la Réception, et sans réseau sur le toit ?"
+    options:
+      - cle: a
+        texte: "Non : écrire suffit, et la dictée du toit reste avec réseau (aujourd'hui)"
+      - cle: b
+        texte: "Oui à la Réception, avec réseau"
+      - cle: c
+        texte: "Oui aux deux, la note sans réseau étant enregistrée puis transcrite plus tard"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1942]
+  - id: D-CHL5-43
+    question: "Prévenir le client quand une réserve est levée : Le client doit-il être prévenu quand une réserve est levée ?"
+    options:
+      - cle: a
+        texte: "Non (aujourd'hui)"
+      - cle: b
+        texte: "Le bureau reçoit un message WhatsApp prêt à envoyer en un toucher"
+      - cle: c
+        texte: "Envoi automatique"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1943]
+  - id: D-CHL5-44
+    question: "Dossier du client après la signature : Après la signature, le dossier part-il au client par WhatsApp ?"
+    options:
+      - cle: a
+        texte: "Non : il est au portail, rien n'est promis (aujourd'hui)"
+      - cle: b
+        texte: "Le bureau reçoit un message prêt à envoyer en un toucher"
+      - cle: c
+        texte: "Envoi automatique"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1944]
+  - id: D-CHL5-45
+    question: "Notice et numéros de série dans la remise : Ces deux pièces font-elles partie de ce qui est remis au client ?"
+    options:
+      - cle: a
+        texte: "Non (aujourd'hui)"
+      - cle: b
+        texte: "Les numéros de série seulement, tirés des scans"
+      - cle: c
+        texte: "Les deux, la notice étant un document que vous fournissez"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1945]
+  - id: D-CHL5-46
+    question: "Créer l'accès du client depuis la Réception : Faut-il pouvoir créer l'accès du client depuis la Réception ?"
+    options:
+      - cle: a
+        texte: "Non : depuis la fiche du client (aujourd'hui)"
+      - cle: b
+        texte: "Oui, en un bouton réservé au bureau"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1946]
+  - id: D-CHL5-47
+    question: "Devis signé et reçu d'acompte sur le lien de suivi : Un lien ouvert sans compte peut-il donner des documents avec des montants ?"
+    options:
+      - cle: a
+        texte: "Non : ils restent au portail avec compte (aujourd'hui)"
+      - cle: b
+        texte: "Oui, le client connaît déjà ces montants"
+      - cle: c
+        texte: "Oui, après un code reçu au téléphone"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1947]
+  - id: D-CHL5-48
+    question: "Ligne « Garanties et notices » de la page du client : Faut-il promettre cette remise au client ?"
+    options:
+      - cle: a
+        texte: "Non (aujourd'hui)"
+      - cle: b
+        texte: "Oui, telle que la maquette la dit"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1948]
+  - id: D-CHL5-49
+    question: "Type de client et puissance d'un pompage sur les cartes : Faut-il distinguer Commerce et Industrie, et dire le pompage en CV ?"
+    options:
+      - cle: a
+        texte: "Non : libellés d'aujourd'hui"
+      - cle: b
+        texte: "Le pompage en CV seulement"
+      - cle: c
+        texte: "Les deux, avec un champ Commerce ou Industrie à remplir"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1949]
+  - id: D-CHL5-50
+    question: "Lien « Tableau complet » sous les chantiers : Garde-t-on le lien « Tableau complet » ?"
+    options:
+      - cle: a
+        texte: "Oui (aujourd'hui)"
+      - cle: b
+        texte: "Non, la vue Liste suffit"
+      - cle: c
+        texte: "Oui, mais rangé dans « Plus »"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1950]
+  - id: D-CHL5-51
+    question: "Heure de départ du dépôt : Faut-il enregistrer une heure de départ du dépôt ?"
+    options:
+      - cle: a
+        texte: "Non : la ligne reste absente (aujourd'hui)"
+      - cle: b
+        texte: "Oui, saisie au Planning pour chaque pose"
+      - cle: c
+        texte: "Oui, une heure unique par société, dans les réglages"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1951]
+  - id: D-CHL5-52
+    question: "Fin prévue quand une pose est reportée par une confirmation : Tout report doit-il effacer l'ancienne fin prévue ?"
+    options:
+      - cle: a
+        texte: "Oui, partout"
+      - cle: b
+        texte: "Non : seul le Planning le fait (aujourd'hui)"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1952]
+  - id: D-CHL5-53
+    question: "Positions GPS sur un téléphone partagé : Que faire des positions en attente quand un autre technicien se connecte ?"
+    options:
+      - cle: a
+        texte: "Les supprimer"
+      - cle: b
+        texte: "Les garder et ne les envoyer que sous leur auteur"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1953]
+  - id: D-CHL5-54
+    question: "Arrêt et mention du suivi GPS : Le suivi s'arrête-t-il à la fin de la journée, avec la mention « Suivi actif » pendant le relevé ?"
+    options:
+      - cle: a
+        texte: "Oui aux deux (aujourd'hui)"
+      - cle: b
+        texte: "Arrêt oui, mention retirée"
+      - cle: c
+        texte: "Suivi jusqu'au retour au dépôt"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1954]
+  - id: D-CHL5-55
+    question: "Responsable du chantier après une nouvelle date : Une nouvelle date doit-elle changer le responsable du chantier ?"
+    options:
+      - cle: a
+        texte: "Oui (aujourd'hui)"
+      - cle: b
+        texte: "Non : seul le technicien de la pose change"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1955]
+  - id: D-CHL5-56
+    question: "Désignation d'une ligne de facture née au chantier : Que doit écrire la facture quand la désignation vient du chantier ?"
+    options:
+      - cle: a
+        texte: "La désignation saisie, telle quelle (aujourd'hui)"
+      - cle: b
+        texte: "La désignation sans aucun montant écrit dedans"
+      - cle: c
+        texte: "Le nom du catalogue, toujours"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1957]
+  - id: D-CHL5-57
+    question: "Montant tapé à la main sur un acte : Que faire d'un montant tapé à la main sur un acte, et des actes déjà émis ?"
+    options:
+      - cle: a
+        texte: "Rien : ce que le bureau écrit s'imprime, les actes émis ne bougent pas (aujourd'hui)"
+      - cle: b
+        texte: "Avertir le bureau avant émission, sans toucher aux actes émis"
+      - cle: c
+        texte: "Retirer le montant de la version du technicien, y compris à la réimpression d'un acte ancien"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1958]
+  - id: D-CHL5-58
+    question: "Nouvelle « Votre pose est planifiée. » sur la page du client : Faut-il la remettre, sans date ?"
+    options:
+      - cle: a
+        texte: "Non : la date de pose est déjà en haut de la page (aujourd'hui)"
+      - cle: b
+        texte: "Oui, sans date"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1962]
+  - id: D-CHL5-59
+    question: "Photos de l'aperçu « Ce que voit le client » avant l'envoi du lien : Veut-on, dans l'aperçu, une adresse de photo ouvrable sans compte pendant une heure ?"
+    options:
+      - cle: a
+        texte: "Oui, une heure"
+      - cle: b
+        texte: "Oui, mais dix minutes"
+      - cle: c
+        texte: "Non : l'aperçu dit « photo visible après l'envoi du lien »"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1963]
+  - id: D-CHL5-60
+    question: "Mémo du bureau supprimé par le Technicien : Le Technicien peut-il supprimer un mémo écrit par le bureau ?"
+    options:
+      - cle: a
+        texte: "Oui s'il ne porte aucun montant (aujourd'hui)"
+      - cle: b
+        texte: "Non : chacun ne supprime que les siens, le bureau tous"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1965]
+  - id: D-CHL5-61
+    question: "Appeler ou écrire à un client opposé depuis le CRM : Que doit offrir la fiche commerciale pour un client opposé ?"
+    options:
+      - cle: a
+        texte: "L'appel et WhatsApp restent (aujourd'hui)"
+      - cle: b
+        texte: "Ils restent, avec un avertissement à confirmer"
+      - cle: c
+        texte: "Ils disparaissent, comme dans les Chantiers"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1969]
+  - id: D-CHL5-62
+    question: "Numéro d'un client opposé sur les documents hors terrain : Sur quels documents hors terrain (PV de réception, bon de livraison, documents SAV, documents de vente, export CRM) le numéro doit-il disparaître ?"
+    options:
+      - cle: a
+        texte: "Aucun : ces documents sont contractuels ou internes (aujourd'hui)"
+      - cle: b
+        texte: "Le PV de réception, le bon de livraison et les documents SAV"
+      - cle: c
+        texte: "Tous, export CRM compris"
+    reponse: ouverte
+    date: "2026-12-24"
+    source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
+    taches: [ACHT1975]

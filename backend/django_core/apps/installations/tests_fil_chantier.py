@@ -157,6 +157,118 @@ class FilChantierTests(TestCase):
         self.technicien.first_name, self.technicien.last_name = 'Hamza', 'Chef'
         self.assertEqual(champ.to_representation(self.technicien), 'Hamza Chef')
 
+    def _nommer_le_technicien(self):
+        self.technicien.first_name, self.technicien.last_name = 'Hamza', 'Chef'
+        self.technicien.username = 'compte.interne'  # introuvable ailleurs dans les réponses
+        self.technicien.save(update_fields=['first_name', 'last_name', 'username'])
+
+    def test_acht1503_les_quinze_champs_nom_servent_le_nom_de_la_personne(self):
+        """ACHT1503 (D-CHL5-25) — chaque champ ``*_nom`` d'une personne sert
+        prénom et nom, à défaut le courriel : jamais l'identifiant."""
+        from apps.installations import serializers as s
+        self._nommer_le_technicien()
+        for classe, cle in (
+                (s.InterventionPreparationSerializer, 'confirme_par_nom'),
+                (s.MaterielConsommationSerializer, 'valide_par_nom'),
+                (s.VoiceMemoSerializer, 'created_by_nom'),
+                (s.ReserveSerializer, 'assignee_nom'),
+                (s.SafetyCheckItemSerializer, 'coche_par_nom'),
+                (s.SafetySignoffSerializer, 'signe_par_nom'),
+                (s.ProjetSerializer, 'responsable_nom'),
+                (s.ProjetTacheSerializer, 'assigne_nom'),
+                (s.EtapeApprobationAchatSerializer, 'approbateur_nom'),
+                (s.OrdreAssemblageSerializer, 'responsable_nom'),
+                (s.EtapeOrdreSerializer, 'fait_par_nom'),
+                (s.LotPrelevementSerializer, 'operateur_nom'),
+                (s.GpsConsentRecordSerializer, 'technicien_nom'),
+                (s.PositionTechnicienSerializer, 'technicien_nom'),
+                (s.GeofenceAlertSerializer, 'technicien_nom')):
+            with self.subTest(champ=f'{classe.__name__}.{cle}'):
+                champ = classe().fields[cle]
+                # L'objet lu porte la personne sous la relation du champ.
+                objet = SimpleNamespace(**{champ.source: self.technicien})
+                self.assertEqual(
+                    champ.to_representation(champ.get_attribute(objet)), 'Hamza Chef')
+                self.assertNotEqual(
+                    champ.to_representation(self.commercial), self.commercial.username)
+
+    def test_acht1503_les_lecteurs_nomment_la_personne_jamais_l_identifiant(self):
+        """ACHT1503 — planning, charge, conflits, alertes GPS, synthèse,
+        assistant, photos, calendrier, Gantt et bon d'assemblage : chacun est
+        exécuté et dit « Hamza Chef », jamais l'identifiant du compte."""
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.installations import (
+            activity_kitting, assembly_pdf, gps_tracking_service, planification_lot,
+            selectors, selectors_assistant, synthese_chantiers,
+        )
+        from apps.installations.models import Intervention, Kit, OrdreAssemblage
+        from apps.records.models import Attachment
+        from apps.stock.models import EmplacementStock
+        self._nommer_le_technicien()
+        lundi = date(2026, 12, 21)
+        camion = EmplacementStock.objects.create(company=self.company, nom='Camionnette A')
+        poses = [Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            technicien=self.technicien, date_prevue=lundi, camionnette=camion,
+            created_by=self.directeur) for _ in range(2)]
+        Attachment.objects.create(
+            company=self.company, content_type=ContentType.objects.get_for_model(Intervention),
+            object_id=poses[0].pk, file_key='k/1503', filename='p.jpg', mime='image/jpeg',
+            uploaded_by=self.technicien)
+        ordre = OrdreAssemblage.objects.create(
+            company=self.company, reference='ASM-1503', responsable=self.technicien,
+            kit=Kit.objects.create(company=self.company, nom='Coffret'))
+        activity_kitting.log_creation(ordre, self.technicien)
+        api = _auth(self.directeur)
+
+        def lire(chemin, **params):
+            r = api.get(f'/api/django/installations/{chemin}', params)
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+            return r.data
+
+        def propositions():
+            ctx = planification_lot.contexte_planification(
+                self.company, [self.technicien], lundi, 1)
+            return planification_lot.propositions_chantier(self.inst, ctx, lundi, 1, 3)
+
+        def alerte_gps():
+            with mock.patch.object(gps_tracking_service, '_notifier_responsables') as notifier:
+                gps_tracking_service._notifier_sortie_perimetre(SimpleNamespace(
+                    intervention=poses[0], technicien=self.technicien,
+                    distance_site_km=4, rayon_attendu_km=1))
+            return notifier.call_args.args[1:]
+
+        def bon_d_assemblage():
+            with mock.patch.object(assembly_pdf, '_render_html', return_value='') as rendu, \
+                    mock.patch.object(assembly_pdf, '_html_to_pdf', return_value=b''):
+                assembly_pdf.bon_assemblage_pdf(ordre)
+            return rendu.call_args.args[1]['responsable']
+
+        lecteurs = {
+            'charge': lambda: selectors.plan_de_charge_equipes(self.company, lundi, lundi),
+            'nivellement': lambda: selectors.nivellement_charge(
+                self.company, lundi, lundi)['surcharges'],
+            'conflits': lambda: selectors.conflits_affectation(self.company, lundi, lundi),
+            'camionnettes': lambda: selectors.planning_camionnettes(self.company, lundi, lundi),
+            'créneaux': propositions,
+            'alerte GPS': alerte_gps,
+            'synthèse': lambda: synthese_chantiers._nom_technicien(self.technicien),
+            'assistant': lambda: selectors_assistant._nom(self.technicien),
+            'photos': lambda: lire(f'interventions/{poses[0].pk}/photos/'),
+            'calendrier': lambda: [
+                ligne['technicien'] for ligne in lire('interventions/calendrier/')],
+            'Gantt': lambda: lire('chantiers/gantt/'),
+            "journal d'assemblage": lambda: list(
+                ordre.activites.values_list('body', flat=True)),
+            "bon d'assemblage": bon_d_assemblage,
+        }
+        for nom, lecteur in lecteurs.items():
+            with self.subTest(lecteur=nom):
+                texte = json.dumps(lecteur(), default=str, ensure_ascii=False)
+                self.assertIn('Hamza Chef', texte)
+                self.assertNotIn(self.technicien.username, texte)
+
     def test_entree_photo_sert_quatre_vignettes_et_le_compte_entier(self):
         """ACHT1413 — 9 photos du jour : le titre dit 9, quatre vignettes."""
         from django.contrib.contenttypes.models import ContentType
@@ -178,6 +290,66 @@ class FilChantierTests(TestCase):
         autre = next(e for e in r.data['entrees'] if e['genre'] == 'note')
         self.assertIsNone(autre['vignettes'])
         self.assertEqual(r.data['compteurs']['photos'], 9)
+
+    def test_n2_le_compteur_photos_compte_celles_de_la_galerie(self):
+        """Tour 5, N-2 — ROUGE sans la correction : « Photos 0 » au-dessus de
+        trois photos. Celles que la galerie montre (choisies pour le client,
+        jointes à l'intervention) s'ajoutent à celles jointes au chantier."""
+        from django.contrib.contenttypes.models import ContentType
+        from apps.installations.models import Intervention, PhotoClient
+        from apps.records.models import Attachment
+        pose = Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            technicien=self.technicien)
+
+        def joindre(objet, cle):
+            return Attachment.objects.create(
+                company=self.company, object_id=objet.pk,
+                content_type=ContentType.objects.get_for_model(objet),
+                file_key=f'k/{cle}', filename=f'{cle}.jpg', mime='image/jpeg',
+                uploaded_by=self.technicien)
+        for n in range(3):
+            PhotoClient.objects.create(
+                company=self.company, installation=self.inst, intervention=pose,
+                attachment=joindre(pose, f'n2-{n}'), choisie_par=self.technicien,
+                token=f'n2-{self.inst.pk}-{n}')
+        galerie = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/photos-client/')
+        self.assertEqual(galerie.status_code, 200)
+        self.assertEqual(len(galerie.json()['photos']), 3)
+        self.assertEqual(self._fil(self.directeur).data['compteurs']['photos'], 3)
+        joindre(self.inst, 'n2-chantier')
+        self.assertEqual(self._fil(self.directeur).data['compteurs']['photos'], 4)
+
+    def _solde(self, ref, produit, qte, body, user=None):
+        return InstallationActivity.objects.create(
+            company=self.company, installation=self.inst, user=user or self.directeur,
+            kind=InstallationActivity.Kind.NOTE, field='reservation_soldee_vente',
+            old_value=ref, new_value=f'{produit}:{qte}', body=body)
+
+    def test_acht1505_sorties_par_la_vente_regroupees_par_jour_et_par_cause(self):
+        """Six lignes de magasinier → une ligne lisible ; le journal
+        enregistré garde ses six lignes."""
+        lignes = [self._solde('DEV-L5-01', p, 1, f'Réservation SKU-{p} soldée par DEV-L5-01 '
+                              '(1 déjà sorti(s) par la vente).') for p in range(1, 7)]
+        self._solde('DEV-L5-02', 9, 2, 'Réservation SKU-9 soldée par DEV-L5-02 '
+                    '(2 déjà sorti(s) par la vente, reste 3 réservé(s)).')
+        self._solde('DEV-L5-01', 1, -1, 'Réservation rouverte : SKU-1')
+        r = self._fil(self.directeur)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        sorties = {e['id']: e for e in r.data['entrees'] if e['id'].startswith('sortie-')}
+        self.assertEqual(len(sorties), 3)
+        une = sorties[f'sortie-{lignes[-1].id}']
+        self.assertEqual(une['genre'], 'materiel')
+        self.assertEqual(une['titre'], 'Matériel sorti du stock : 6 lignes')
+        self.assertEqual(une['detail'], 'Sortie faite par la vente DEV-L5-01 : '
+                         "rien d'autre à sortir du stock pour ces articles")
+        textes = ' | '.join(f"{e['titre']} {e['detail']}" for e in r.data['entrees'])
+        self.assertNotIn('soldée', textes)
+        self.assertIn('Matériel sorti du stock : 1 ligne ', textes)
+        self.assertIn('le reste est encore réservé', textes)
+        self.assertIn('Matériel rendu au stock : 1 ligne ', textes)
+        self.assertEqual(self.inst.activites.filter(
+            field='reservation_soldee_vente').count(), 8)
 
     def test_technicien_sans_entree_paiement(self):
         a, b = _avec_un_acompte()
@@ -257,3 +429,36 @@ class FilChantierTests(TestCase):
         lève : 400 en clair, jamais 500."""
         for page in ('²', '٣', '0', '-1'):
             self.assertEqual(self._fil(self.directeur, page=page).status_code, 400, page)
+
+    def test_pastille_materiel_meme_compte_que_l_ecran_materiel(self):
+        """La pastille du fil et l'écran Matériel lisent LA même source. ROUGE
+        sans la correction : la pastille comptait les lignes du bon fournisseur
+        (ici 1 / 1) quand l'écran disait 1 / 2."""
+        from apps.stock.models import (
+            BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur,
+            Produit,
+        )
+        four = Fournisseur.objects.create(company=self.company, nom='Atlas Elec')
+        coffret, cable = [Produit.objects.create(
+            company=self.company, nom=nom, sku=f'FIL-{next(_seq)}',
+            prix_vente=Decimal('10'), prix_achat=Decimal('5'), quantite_stock=stock)
+            for nom, stock in (('Coffret AC', 0), ('Câble 6', 100))]
+        self.inst.bom = [
+            {'produit_id': coffret.id, 'designation': 'Coffret', 'quantite': 1.0},
+            {'produit_id': cable.id, 'designation': 'Câble', 'quantite': 10.0}]
+        self.inst.save(update_fields=['bom'])
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-FIL-{next(_seq)}', fournisseur=four,
+            statut=BonCommandeFournisseur.Statut.BROUILLON,
+            chantier_origine=self.inst)
+        LigneBonCommandeFournisseur.objects.create(
+            bon_commande=bon, produit=coffret, quantite=1, quantite_recue=1,
+            prix_achat_unitaire=Decimal('5'))
+        ecran = _auth(self.directeur).get(f'{BASE}materiel/')
+        self.assertEqual(ecran.status_code, 200, ecran.data)
+        ligne = next(c for c in ecran.data['chantiers']
+                     if c['installation_id'] == self.inst.id)
+        self.assertEqual((ligne['articles_ok'], ligne['articles_total']), (1, 2))
+        fil = self._fil(self.directeur)
+        self.assertEqual(fil.data['compteurs']['materiel'],
+                         {'recu': ligne['articles_ok'], 'total': ligne['articles_total']})

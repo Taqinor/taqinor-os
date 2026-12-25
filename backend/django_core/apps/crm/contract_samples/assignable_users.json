@@ -1,0 +1,34 @@
+{
+  "endpoint": "GET /api/django/crm/assignable-users/",
+  "forme_serveur": "partielle",
+  "pourquoi": "ACHT1504 (Chantiers L5 lot 3, 23/12/2026) — le choix du technicien du Planning écrivait « Youssef · homonyme 1 sur 2 » : la route ne servait que le prénom et l'identifiant. Clés ADDITIVES `last_name` (nom de famille, chaîne vide s'il n'est pas saisi) et `nom` (LE nom à afficher, règle D-CHL5-25 : prénom et nom, sinon courriel, sinon « un membre de l'équipe » ; jamais l'identifiant de connexion). Les clés d'avant (`id`, `username`, `first_name`, `poste`, `avatar_url`) sont inchangées, leurs lecteurs aussi (suivi commercial, délégation, calepinage, paramètres, planification, suivi GPS). Une ligne est bâtie par `crm.selectors.ligne_assignable` (une seule définition). Liste bornée à la société de l'appelant, comptes actifs, palier responsable. La route rend une LISTE : `exemple` est UNE ligne de cette liste, `exemple_homonymes` deux lignes au même prénom que le nom distingue.",
+  "exemple": {
+    "id": 12,
+    "username": "demo_tech",
+    "first_name": "Youssef",
+    "last_name": "Technicien",
+    "nom": "Youssef Technicien",
+    "poste": null,
+    "avatar_url": null
+  },
+  "exemple_homonymes": [
+    {
+      "id": 12,
+      "username": "demo_tech",
+      "first_name": "Youssef",
+      "last_name": "Technicien",
+      "nom": "Youssef Technicien",
+      "poste": null,
+      "avatar_url": null
+    },
+    {
+      "id": 13,
+      "username": "demo_tech2",
+      "first_name": "Youssef",
+      "last_name": "Ouazzani",
+      "nom": "Youssef Ouazzani",
+      "poste": "Chef d'équipe",
+      "avatar_url": null
+    }
+  ]
+}

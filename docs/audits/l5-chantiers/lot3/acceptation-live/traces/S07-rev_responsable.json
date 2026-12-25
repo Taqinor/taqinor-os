@@ -1,0 +1,102 @@
+{
+ "profil": "rev_responsable",
+ "parcours": "S07-rev_responsable",
+ "debut": "2026-12-25T02:07:22.613Z",
+ "connexion_ms": 2883,
+ "gestes": [
+  {
+   "nom": "saisie Équipe Karim au garage",
+   "vu": {
+    "ouvre": "clic",
+    "enregistre": "clic",
+    "dialogue_apres": "fermé"
+   },
+   "ms": 41119,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipe Karim indisponible. | Masquer | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | Météo sur les sites | Position à renseigner | Aucun risque annoncé | Pluie · Fès | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | Pluie annoncée | 2 manquent | Client à confirmer | Changer la date | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | équipe Karim au garage jusqu’au sam. 26 | Libre | Libre | Li",
+   "dh": [],
+   "capture": "S07-rev_responsable-01-saisie-Équipe-Karim-au-garage.png",
+   "reponses_api_lues": 41,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/installations/equipes/3/indisponibilites/ 201 {\"du\":\"2026-12-25\",\"au\":\"2026-12-26\",\"type\":\"conge\",\"motif\":\"Équipe Karim au garage\"}"
+   ]
+  },
+  {
+   "nom": "planning sans recharger",
+   "vu": {
+    "ecran": " même jour | K | Équipe Karim | 3 poseurs | équipe Karim au garage jusqu’au sam. 26 | Libre | Libre | Libre | Libre | Équipe Karim au garage | Toute l’équipe | Retirer | Hôtel Al Kasbah | Marrakech · Pose | Jour 2 sur 4 | En retar",
+    "cases": [
+     "Équipe Karim au garage"
+    ]
+   },
+   "ms": 928,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipe Karim indisponible. | Masquer | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | Météo sur les sites | Position à renseigner | Aucun risque annoncé | Pluie · Fès | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | Pluie annoncée | 2 manquent | Client à confirmer | Changer la date | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | équipe Karim au garage jusqu’au sam. 26 | Libre | Libre | Li",
+   "dh": [],
+   "capture": "S07-rev_responsable-02-planning-sans-recharger.png",
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "planning JSON",
+   "vu": {
+    "eq": 3,
+    "indispo": [
+     {
+      "e": "Équipe Karim",
+      "du": "2026-12-25",
+      "au": "2026-12-26",
+      "m": "Équipe Karim au garage",
+      "j": [
+       "2026-12-25",
+       "2026-12-26"
+      ]
+     }
+    ]
+   },
+   "ms": 1775,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipe Karim indisponible. | Masquer | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | Météo sur les sites | Position à renseigner | Aucun risque annoncé | Pluie · Fès | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | Pluie annoncée | 2 manquent | Client à confirmer | Changer la date | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | équipe Karim au garage jusqu’au sam. 26 | Libre | Libre | Li",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "aujourdhui dit indisponible",
+   "vu": {
+    "par": "clic",
+    "ecran": "orties | 2 | équipes sur 3 | Équipe Karim : Équipe Karim au garage jusqu'à samedi 26 | Prêts à poser | 1 | chantier | Villa Idrissi : prêt, dossier réseau à renseigner | À encaisser | 1 384 420 | DH | 18 étapes",
+    "json": [
+     {
+      "et": null,
+      "m": "Équipe Karim au garage",
+      "j": "2026-12-26"
+     }
+    ]
+   },
+   "ms": 4617,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Chantiers | Chantiers en cours | 15 | dont 11 à l'heure, 3 à régler et 1 en retard | 4 | Signé | 2 | Matériel commandé | 3 | Planifié | 2 | En cours | 2 | Installé | 2 | Réceptionné | 0 | Clôturé | Équipes sorties | 2 | équipes sur 3 | Équipe Karim : Équipe Karim au garage jusqu'à samedi 26 | Prêts à poser | 1 | chantier | Villa Idrissi : prêt, dossier réseau à renseigner | À encaisser | 1 384 420 | DH | 18 étapes atteintes, pas encore payées | À régler maintenant | 10, du plus urgent au moins urgent | Usine Atlas Plast — Mohammedia | Conflit aujourd'hui : Hamza Chef aussi sur Omar Tazi — Casablanca. | Ouvrir le planning | Riad Fassi — Fès | Conflit dimanche : Équipe Hamza aussi sur Usine Atlas Plast — Mohammedia. | Ouvrir ",
+   "dh": [
+    " DH",
+    "420 DH"
+   ],
+   "capture": "S07-rev_responsable-04-aujourdhui-dit-indisponible.png",
+   "reponses_api_lues": 10,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "total_ttc @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/70/argent/",
+  "montant @ /installations/chantiers/68/argent/",
+  "montant @ /installations/chantiers/80/argent/"
+ ],
+ "fin": "2026-12-25T02:08:11.424Z"
+}

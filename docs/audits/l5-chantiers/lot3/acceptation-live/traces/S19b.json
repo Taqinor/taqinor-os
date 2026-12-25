@@ -1,0 +1,32 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S19b",
+ "debut": "2026-12-25T02:42:35.212Z",
+ "connexion_ms": 2888,
+ "gestes": [
+  {
+   "nom": "79 : bon en brouillon, puis envoyé",
+   "vu": {
+    "avant": "installe",
+    "generer": [
+     404,
+     "{\"detail\":\"Ressource introuvable.\",\"error\":{\"code\":\"not_found\",\"message\":\"Ressource introuvable.\",\"fields\":null,\"request_id\":\"e29eb0a817c74f7bbd89297adbdb7ccd\"}}"
+    ],
+    "apres_brouillon": "installe",
+    "ids": []
+   },
+   "ms": 3162,
+   "url": "/apps",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | DI",
+   "dh": [],
+   "reponses_api_lues": 7,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/"
+ ],
+ "fin": "2026-12-25T02:42:38.385Z"
+}

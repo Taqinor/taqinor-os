@@ -95,6 +95,29 @@ class TestLienClientToken(TestCase):
         resp2 = self.api.get(f'{BASE}/interventions/{self.interv.id}/lien-client/')
         self.assertEqual(resp1.data['token'], resp2.data['token'])
 
+    def test_lien_client_refuse_a_un_client_oppose(self):
+        """Client opposé au contact : 409, aucun lien fabriqué, une ligne au
+        fil ; opposition levée : le lien est rendu, et la page qu'il ouvre
+        lui-même reste lisible s'il s'oppose ensuite."""
+        url = f'{BASE}/interventions/{self.interv.id}/lien-client/'
+        lead = Lead.objects.filter(pk=self.inst.lead_id)
+        lead.update(ne_plus_contacter=True)
+        resp = self.api.get(url)
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertEqual(dict(resp.data), {
+            'detail': 'Ce client a demandé à ne plus être contacté.',
+            'code': 'client_oppose'})
+        self.interv.refresh_from_db()
+        self.assertFalse(self.interv.lien_client_token)
+        self.assertEqual(self.inst.activites.filter(
+            body__contains='non envoyé : client opposé au contact').count(), 1)
+        lead.update(ne_plus_contacter=False)
+        resp = self.api.get(url)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        lead.update(ne_plus_contacter=True)
+        pub = APIClient().get(f"{PUBLIC_BASE}/intervention/{resp.data['token']}/")
+        self.assertEqual(pub.status_code, 200, pub.content)
+
     def test_public_page_no_login(self):
         token = self.interv.ensure_lien_client_token()
         pub = APIClient()
@@ -139,6 +162,10 @@ class TestLienClientToken(TestCase):
         self.interv.date_prevue = date.today() - timedelta(days=5)
         self.interv.save(update_fields=['date_prevue'])
         pub = APIClient()
+        # PC5-01 — chantier pas encore réceptionné : le lien reste servi.
+        self.assertEqual(pub.get(f'{PUBLIC_BASE}/intervention/{token}/').status_code, 200)
+        type(self.inst).objects.filter(pk=self.inst.pk).update(
+            statut='receptionne', date_reception=date.today() - timedelta(days=5))
         resp = pub.get(f'{PUBLIC_BASE}/intervention/{token}/')
         self.assertEqual(resp.status_code, 404)
 
@@ -158,7 +185,7 @@ class TestLienClientToken(TestCase):
         la clôture puis rend 404 une fois l'intervention Terminée / Validée."""
         sans_date = Intervention.objects.create(
             company=self.company, installation=self.inst,
-            type_intervention='pose', created_by=self.user,
+            type_intervention='controle', created_by=self.user,
             technicien=self.user, date_prevue=None)
         token = sans_date.ensure_lien_client_token()
         pub = APIClient()
@@ -169,6 +196,20 @@ class TestLienClientToken(TestCase):
             resp = pub.get(f'{PUBLIC_BASE}/intervention/{token}/')
             self.assertEqual(resp.status_code, 404, statut)
             self.assertEqual(resp.data['detail'], 'Lien invalide ou expiré.')
+        # Une POSE sans date garde la page du client jusqu'à la réception, un
+        # jour de grâce compris. Mutant : l'éteindre à « Terminée » ⇒ échec.
+        Intervention.objects.filter(pk=sans_date.pk).update(type_intervention='pose')
+        chantier = type(self.inst).objects.filter(pk=self.inst.pk)
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            date_prevue=date.today() - timedelta(days=9))
+        for champs, code in (
+                ({'statut': 'installe'}, 200),
+                ({'statut': 'receptionne', 'date_reception': date.today()}, 200),
+                ({'date_reception': date.today() - timedelta(days=2)}, 404)):
+            chantier.update(**champs)
+            resp = pub.get(f'{PUBLIC_BASE}/intervention/{token}/')
+            self.assertEqual(resp.status_code, code, champs)
+        chantier.update(statut='installe', date_reception=None)
         # Une intervention DATÉE garde la règle « lendemain de la date prévue ».
         Intervention.objects.filter(pk=self.interv.pk).update(
             statut=Intervention.Statut.TERMINEE)

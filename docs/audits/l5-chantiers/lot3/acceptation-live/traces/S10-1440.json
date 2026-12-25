@@ -1,0 +1,237 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S10-1440",
+ "debut": "2026-12-25T02:02:06.990Z",
+ "connexion_ms": 2820,
+ "gestes": [
+  {
+   "nom": "Plus /interventions",
+   "vu": {
+    "main": [
+     108,
+     1316
+    ],
+    "vw": 1440,
+    "rails": [
+     "Aujourd'hui|Chantiers|Planning|Matériel|1|chantier avec un manque|Parc posé|Plus"
+    ],
+    "err": false
+   },
+   "ms": 7592,
+   "url": "/interventions",
+   "texte": "Chantiers | Vendredi 25 décembre | Aujourd'hui | C",
+   "dh": [],
+   "capture": "S10-1440-01-Plus-interventions.png",
+   "reponses_api_lues": 6,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /planification/suivi-gps",
+   "vu": {
+    "main": [
+     108,
+     1316
+    ],
+    "vw": 1440,
+    "rails": [
+     "Aujourd'hui|Chantiers|Planning|Matériel|1|chantier avec un manque|Parc posé|Plus"
+    ],
+    "err": false
+   },
+   "ms": 7747,
+   "url": "/planification/suivi-gps",
+   "texte": "Chantiers | Vendredi 25 décembre | Aujourd'hui | C",
+   "dh": [],
+   "capture": "S10-1440-02-Plus-planification-suivi-gps.png",
+   "reponses_api_lues": 6,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /chantiers/demandes-achat",
+   "vu": {
+    "main": [
+     108,
+     1316
+    ],
+    "vw": 1440,
+    "rails": [
+     "Aujourd'hui|Chantiers|Planning|Matériel|1|chantier avec un manque|Parc posé|Plus"
+    ],
+    "err": false
+   },
+   "ms": 7846,
+   "url": "/chantiers/demandes-achat",
+   "texte": "Chantiers | Vendredi 25 décembre | Aujourd'hui | C",
+   "dh": [],
+   "capture": "S10-1440-03-Plus-chantiers-demandes-achat.png",
+   "reponses_api_lues": 8,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /chantiers/approvisionnement",
+   "vu": {
+    "main": [
+     108,
+     1316
+    ],
+    "vw": 1440,
+    "rails": [
+     "Aujourd'hui|Chantiers|Planning|Matériel|1|chantier avec un manque|Parc posé|Plus"
+    ],
+    "err": false
+   },
+   "ms": 7450,
+   "url": "/chantiers/approvisionnement",
+   "texte": "Chantiers | Vendredi 25 décembre | Aujourd'hui | C",
+   "dh": [],
+   "capture": "S10-1440-04-Plus-chantiers-approvisionnement.png",
+   "reponses_api_lues": 5,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /chantiers/import",
+   "vu": {
+    "main": [
+     108,
+     1316
+    ],
+    "vw": 1440,
+    "rails": [
+     "Aujourd'hui|Chantiers|Planning|Matériel|1|chantier avec un manque|Parc posé|Plus",
+     "Dossiers d'import|Aucun dossier d'import|Créez le premier dossier suivi."
+    ],
+    "err": false
+   },
+   "ms": 7558,
+   "url": "/chantiers/import",
+   "texte": "Chantiers | Vendredi 25 décembre | Aujourd'hui | C",
+   "dh": [],
+   "capture": "S10-1440-05-Plus-chantiers-import.png",
+   "reponses_api_lues": 5,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /parc",
+   "vu": {
+    "main": [
+     108,
+     1316
+    ],
+    "vw": 1440,
+    "rails": [
+     "Aujourd'hui|Chantiers|Planning|Matériel|1|chantier avec un manque|Parc posé|Plus"
+    ],
+    "err": false
+   },
+   "ms": 7390,
+   "url": "/parc",
+   "texte": "Parc posé | Vendredi 25 décembre | Aujourd'hui | C",
+   "dh": [],
+   "capture": "S10-1440-06-Plus-parc.png",
+   "reponses_api_lues": 5,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /atelier",
+   "vu": {
+    "main": [
+     108,
+     1316
+    ],
+    "vw": 1440,
+    "rails": [
+     "Aujourd'hui|Chantiers|Planning|Matériel|1|chantier avec un manque|Parc posé|Plus"
+    ],
+    "err": false
+   },
+   "ms": 8572,
+   "url": "/atelier",
+   "texte": "Chantiers | Vendredi 25 décembre | Aujourd'hui | C",
+   "dh": [],
+   "capture": "S10-1440-07-Plus-atelier.png",
+   "reponses_api_lues": 7,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /atelier/kits",
+   "vu": {
+    "main": [
+     108,
+     1316
+    ],
+    "vw": 1440,
+    "rails": [
+     "Aujourd'hui|Chantiers|Planning|Matériel|1|chantier avec un manque|Parc posé|Plus",
+     "Kits|Aucun kit|Créez le premier kit d'assemblage."
+    ],
+    "err": false
+   },
+   "ms": 7063,
+   "url": "/atelier/kits",
+   "texte": "Chantiers | Vendredi 25 décembre | Aujourd'hui | C",
+   "dh": [],
+   "capture": "S10-1440-08-Plus-atelier-kits.png",
+   "reponses_api_lues": 6,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /production",
+   "vu": {
+    "main": [
+     108,
+     1316
+    ],
+    "vw": 1440,
+    "rails": [
+     "Aujourd'hui|Chantiers|Planning|Matériel|1|chantier avec un manque|Parc posé|Plus",
+     "Relevés|Vue parc|Analytique O&M|Garanties|CO₂|Nettoyages|Rapports O&M|Portail client|Abonn"
+    ],
+    "err": false
+   },
+   "ms": 8208,
+   "url": "/production",
+   "texte": "Chantiers | Vendredi 25 décembre | Aujourd'hui | C",
+   "dh": [],
+   "capture": "S10-1440-09-Plus-production.png",
+   "reponses_api_lues": 6,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Plus /outillage",
+   "vu": {
+    "main": [
+     108,
+     1316
+    ],
+    "vw": 1440,
+    "rails": [
+     "Aujourd'hui|Chantiers|Planning|Matériel|1|chantier avec un manque|Parc posé|Plus"
+    ],
+    "err": false
+   },
+   "ms": 8482,
+   "url": "/outillage",
+   "texte": "Chantiers | Vendredi 25 décembre | Aujourd'hui | C",
+   "dh": [],
+   "capture": "S10-1440-10-Plus-outillage.png",
+   "reponses_api_lues": 6,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "prix_achat @ /stock/catalogue-achat/",
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/"
+ ],
+ "fin": "2026-12-25T02:03:25.720Z"
+}

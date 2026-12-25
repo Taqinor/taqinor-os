@@ -1384,33 +1384,58 @@ def bon_livraison_pour_client(chantier):
     return _servir_bl(chantier)
 
 
-def figer_documents_signes(chantier, maintenant=None):
-    """ADOC70 — fige en GED le PV de réception et le bon de livraison d'un
-    chantier signé (à appeler au geste de signature — ADOC71 — ; sinon le
-    premier téléchargement fige). Idempotent : une empreinte déjà figée
-    n'ajoute rien. Renvoie ``{'pv_reception': bytes, 'bon_livraison': bytes}``
-    ({} si le chantier n'est pas signé)."""
+def _pv_reception_peut_exister(chantier):
+    """ACHT1532 — le PV de réception n'existe qu'à partir de « Installé » :
+    même règle que l'émission de l'acte (``installations.regles_etape``)."""
+    from apps.installations.regles_etape import raison_pv_reception_avant_installe
+    return raison_pv_reception_avant_installe(chantier) is None
+
+
+def figer_bon_livraison_signe(chantier, maintenant=None):
+    """ACHT1532 — geste « signer-client » : fige en GED et partage au portail
+    du client le SEUL bon de livraison, à toute étape. Aucun PV de réception
+    n'est créé ni partagé ici ; un PV déjà figé n'est ni refait ni retiré.
+    Idempotent. Renvoie les octets, ou None si le chantier n'est pas signé."""
     if not getattr(chantier, 'signature_client', None):
-        return {}
-    figes = {
-        'pv_reception': _servir_pv(chantier, maintenant=maintenant),
-        'bon_livraison': _servir_bl(chantier, maintenant=maintenant),
-    }
+        return None
+    pdf = _servir_bl(chantier, maintenant=maintenant)
     # G5/G6 — même quand l'empreinte était déjà figée (rien de redéposé),
     # le client du chantier reçoit l'accès « Mes documents » (idempotent).
-    _partager_au_client_portail(chantier, SOURCE_PV_RECEPTION)
     _partager_au_client_portail(chantier, SOURCE_BON_LIVRAISON)
+    return pdf
+
+
+def figer_documents_signes(chantier, maintenant=None):
+    """ADOC70 — fige en GED le bon de livraison d'un chantier signé et, à
+    partir de « Installé » seulement (ACHT1532), son PV de réception. Sert au
+    passe-outre sur une recette verrouillée ; le geste de signature appelle
+    ``figer_bon_livraison_signe``. Idempotent : une empreinte déjà figée
+    n'ajoute rien. Renvoie ``{'pv_reception': bytes, 'bon_livraison': bytes}``
+    (sans ``pv_reception`` avant « Installé » ; {} si le chantier n'est pas
+    signé)."""
+    if not getattr(chantier, 'signature_client', None):
+        return {}
+    figes = {}
+    if _pv_reception_peut_exister(chantier):
+        figes['pv_reception'] = _servir_pv(chantier, maintenant=maintenant)
+        _partager_au_client_portail(chantier, SOURCE_PV_RECEPTION)
+    figes['bon_livraison'] = figer_bon_livraison_signe(
+        chantier, maintenant=maintenant)
     return figes
 
 
 def pv_signe_est_fige(chantier):
     """Passe-outre du directeur (03/12/2026) — ``True`` quand rien ne peut
     réécrire le PV de réception SIGNÉ : aucune signature du client rangée sur
-    le chantier (rien à figer), ou PV figé en GED sous l'état signé courant ET
-    relisible (la version que ``_servir_signe`` sert telle quelle). ``False`` :
+    le chantier (rien à figer), chantier avant « Installé » (ACHT1532 : seul le
+    bon de livraison est signé, aucun PV à protéger), ou PV figé en GED sous
+    l'état signé courant ET relisible (la version que ``_servir_signe`` sert
+    telle quelle). ``False`` :
     jamais figé (``_deposer_fige`` avale la panne de stockage), gel d'un état
     signé antérieur, ou octets illisibles (re-rendu de secours)."""
     if not getattr(chantier, 'signature_client', None):
+        return True
+    if not _pv_reception_peut_exister(chantier):
         return True
     document = _document_ged(chantier, SOURCE_PV_RECEPTION)
     if document is None:

@@ -1,0 +1,142 @@
+{
+ "profil": "rev_technicien",
+ "parcours": "S11",
+ "debut": "2026-12-25T02:26:27.775Z",
+ "connexion_ms": 2914,
+ "gestes": [
+  {
+   "nom": "ma journée",
+   "vu": {
+    "bonjour": true,
+    "checklist": true,
+    "itineraire": true,
+    "appeler": true,
+    "aFaire": true,
+    "ensuite": true,
+    "manque": true,
+    "jour": [
+     "jour 2 sur 4"
+    ],
+    "or": [
+     "Continuer le chantier"
+    ]
+   },
+   "ms": 7713,
+   "url": "/ma-journee",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Bonjour Hamza | Vendredi 25 décembre | Tout est envoyé | Maintenant | Sur site depuis 08:12 | Usine Atlas Plast | Mohammedia · pose, jour 2 sur 4 | Check-list du jour | (6 cochés aujourd’hui) | 6 / 11 | Itinéraire | Appeler le client | À faire sur ce chantier | Suivi actif | Suivi actif. Pourquoi ? | Photos du jour | 6 | prises | Check-list | 5 | points restants | Numéros de série | 96 | sur 222 | Ensuite | Aujourd’hui · Omar Tazi | Demain sam. 26 · Usine Atlas Plast, jour 3 | À charger demain matin | Rien, tout est déjà sorti | Voir la liste | Il me manque du matériel | Continuer le chantier | Ma journée | Mes chantiers | Plus",
+   "dh": [],
+   "capture": "S11-01-ma-journée.png",
+   "reponses_api_lues": 35,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/installations/positions-techniciens/ping/ 201 {\"lat\":33.686,\"lng\":-7.383,\"accuracy_m\":0,\"captured_at\":\"2026-12-25T02:26:25.012Z\",\"intervention\":4}"
+   ]
+  },
+  {
+   "nom": "appeler le client, sans appeler",
+   "vu": {
+    "liens": 1,
+    "premier": "Appeler le client, Usine Atlas Plast",
+    "numero": "tel:+212600000704",
+    "depart": null
+   },
+   "ms": 920,
+   "url": "/ma-journee",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Bonjour Hamza | Vendredi 25 décembre | Tout est envoyé | Maintenant | Sur site depuis 08:12 | Usine Atlas Plast | Mohammedia · pose, jour 2 sur 4 | Check-list du jour | (6 cochés aujourd’hui) | 6 / 11 | Itinéraire | Appeler le client | À faire sur ce chantier | Suivi actif | Suivi actif. Pourquoi ? | Photos du jour | 6 | prises | Check-list | 5 | points restants | Numéros de série | 96 | sur 222 | Ensuite | Aujourd’hui · Omar Tazi | Demain sam. 26 · Usine Atlas Plast, jour 3 | À charger demain matin | Rien, tout est déjà sorti | Voir la liste | Il me manque du matériel | Continuer le chantier | Ma journée | Mes chantiers | Plus",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "JSON de la journée",
+   "vu": {
+    "s": 200,
+    "arrets": [
+     2,
+     4
+    ],
+    "heure_depart_depot": null,
+    "demain": {
+     "d": "2026-12-26",
+     "j": {
+      "n": 3,
+      "total": 4
+     }
+    },
+    "contact": {
+     "nom": "Usine Atlas Plast",
+     "telephone": "+212600000704",
+     "peut_appeler": true,
+     "motif": null
+    },
+    "jour": {
+     "n": 2,
+     "total": 4
+    },
+    "ident": [],
+    "interne": []
+   },
+   "ms": 1217,
+   "url": "/ma-journee",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Bonjour Hamza | Vendredi 25 décembre | Tout est envoyé | Maintenant | Sur site depuis 08:12 | Usine Atlas Plast | Mohammedia · pose, jour 2 sur 4 | Check-list du jour | (6 cochés aujourd’hui) | 6 / 11 | Itinéraire | Appeler le client | À faire sur ce chantier | Suivi actif | Suivi actif. Pourquoi ? | Photos du jour | 6 | prises | Check-list | 5 | points restants | Numéros de série | 96 | sur 222 | Ensuite | Aujourd’hui · Omar Tazi | Demain sam. 26 · Usine Atlas Plast, jour 3 | À charger demain matin | Rien, tout est déjà sorti | Voir la liste | Il me manque du matériel | Continuer le chantier | Ma journée | Mes chantiers | Plus",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fin de journée vierge, avant saisie",
+   "vu": {
+    "panneaux": " 4 | Ven. 25 déc. | Aujourd'hui | rempli par l'appli | 96 | panneaux posés | 6 |…",
+    "appareils": "t : 6 sur 11 · 6 cochés aujourd'hui | Au total : 96 sur 222 appareils relevés | …",
+    "nettoyage": "| Chantier nettoyé : | prendre la photo | Pour le client | 0 s",
+    "json": {
+     "panneaux_poses": 96,
+     "chantier_nettoye": false,
+     "series_total": 96
+    }
+   },
+   "ms": 6709,
+   "url": "/ma-journee/fin-de-journee/4",
+   "texte": "Fin de journée | Usine Atlas Plast · jour 2 sur 4 | Ven. 25 déc. | Aujourd'hui | rempli par l'appli | 96 | panneaux posés | 6 | photos | 1 h 18 | sur site | Check-list : 6 sur 11 · 6 cochés aujourd'hui | Au total : 96 sur 222 appareils relevés | Chantier nettoyé : | prendre la photo | Pour le client | 0 sur 3 choisies | Choisissez 3 photos. Le bureau les relit avant de les montrer au client. | Un mot pour demain | Dicter | Tout est envoyé. | Terminer la journée | Enregistre votre retour au dépôt et le mot pour demain.",
+   "dh": [],
+   "capture": "S11-04-fin-de-journée-vierge-avant-saisie.png",
+   "reponses_api_lues": 13,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "hors ligne, une note de demain non envoyée (compteur)",
+   "vu": {
+    "avant": null,
+    "hors_ligne": "r Hamza | Hors ligne · vendredi 25 décembre | Hors ligne | Maintenant ",
+    "compteur": null
+   },
+   "ms": 7468,
+   "url": "/ma-journee",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Bonjour Hamza | Vendredi 25 décembre | Tout est envoyé | Maintenant | Sur site depuis 08:12 | Usine Atlas Plast | Mohammedia · pose, jour 2 sur 4 | Check-list du jour | (6 cochés aujourd’hui) | 6 / 11 | Itinéraire | Appeler le client | À faire sur ce chantier | Suivi actif | Suivi actif. Pourquoi ? | Photos du jour | 6 | prises | Check-list | 5 | points restants | Numéros de série | 96 | sur 222 | Ensuite | Aujourd’hui · Omar Tazi | Demain sam. 26 · Usine Atlas Plast, jour 3 | À charger demain matin | Rien, tout est déjà sorti | Voir la liste | Il me manque du matériel | Continuer le chantier | Ma journée | Mes chantiers | Plus",
+   "dh": [],
+   "capture": "S11-05-hors-ligne-une-note-de-demain-non-envoyée-compteur.png",
+   "reponses_api_lues": 35,
+   "http": [
+    "ECHEC RESEAU GET /api/django/core/health/live/ net::ERR_INTERNET_DISCONNECTED",
+    "ECHEC RESEAU GET /api/django/core/health/live/ net::ERR_INTERNET_DISCONNECTED",
+    "ECHEC RESEAU GET /api/django/installations/gps-consentements/mon-consentement/ net::ERR_INTERNET_DISCONNECTED",
+    "ECHEC RESEAU POST /api/django/reporting/problemes-client/ net::ERR_INTERNET_DISCONNECTED"
+   ],
+   "console": [
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+   ],
+   "ecrit": [
+    "POST /api/django/installations/positions-techniciens/ping/ 201 {\"lat\":33.686,\"lng\":-7.383,\"accuracy_m\":0,\"captured_at\":\"2026-12-25T02:26:25.012Z\",\"intervention\":4}"
+   ]
+  }
+ ],
+ "argentServi": [],
+ "fin": "2026-12-25T02:26:52.107Z"
+}

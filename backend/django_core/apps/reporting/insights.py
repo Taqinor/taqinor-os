@@ -26,6 +26,7 @@ from .services import borner_portee  # ALEC22 — portée du rôle
 from apps.roles.permissions import DroitDeLaGrille  # ASEC50
 from apps.audit.views import CanViewActivityLog  # ADRG69
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL
+from core.texte_libre import masque, sans_montant
 from .query_params import DATE_OU_VIDE, date_param, entier_param
 from apps.crm.exports import build_xlsx_response
 from drf_spectacular.types import OpenApiTypes
@@ -192,15 +193,26 @@ def _field_change(label, old_value, new_value):
     return f'{label} : {old} → {new}'
 
 
-def _activity_summary(act):
-    """Résumé lisible d'une entrée de chatter (LeadActivity & co.)."""
+def _avant_apres(ligne, user):
+    """Avant / après d'une ligne de journal, montants réservés au bureau ; une
+    ligne de COÛT est retirée sans le droit (c'est un prix, pas un texte)."""
+    if getattr(ligne, 'field', None) == 'cout' and masque(user):
+        return '', ''
+    return (sans_montant(ligne.old_value, user, ligne, 'old_value'),
+            sans_montant(ligne.new_value, user, ligne, 'new_value'))
+
+
+def _activity_summary(act, user=None):
+    """Résumé lisible d'une entrée de chatter (LeadActivity & co.), tel que
+    ``user`` le lit (montants réservés au bureau)."""
     kind = getattr(act, 'kind', '')
     if kind == 'note':
-        return (act.body or 'Note').strip()
+        return (sans_montant(act.body, user, act, 'body') or 'Note').strip()
     if kind == 'creation':
         return 'Création'
     return _field_change(
-        act.field_label or act.field, act.old_value, act.new_value)
+        act.field_label or act.field,
+        *(_avant_apres(act, user)))
 
 
 def _username(user):
@@ -289,7 +301,7 @@ def audit_log(request):
                 # Lien profond : type de route + id (None = pas de cible).
                 'object_type': _TYPE_ROUTE.get(type_key),
                 'object_id': obj_id,
-                'summary': _activity_summary(act),
+                'summary': _activity_summary(act, request.user),
             })
 
     # Pour limiter le coût, on borne chaque source à `limit` entrées récentes.
@@ -325,7 +337,7 @@ def audit_log(request):
                 continue
             summary = _field_change(
                 log.field_label or log.field or log.section,
-                log.old_value, log.new_value)
+                *(_avant_apres(log, request.user)))
             items.append({
                 'date': log.timestamp.isoformat(),
                 'user': _username(log.user),

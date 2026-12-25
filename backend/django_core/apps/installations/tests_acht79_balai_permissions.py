@@ -410,6 +410,8 @@ class LectureDeLEtatBalaiTests(SimpleTestCase):
                     ('InstallationViewSet', 'retrieve', 'GET'),
                     # Outil de facturation des ventes, servi avant ACHT1427.
                     ('InstallationViewSet', 'a_facturer', 'GET'),
+                    # D-CHL5-10 (23/12/2026) : « à charger » seulement, sur SES ventes.
+                    ('InstallationViewSet', 'materiel', 'GET'),
                     # ASEC11 gardée : lancer le chantier depuis SON devis accepté.
                     ('InstallationViewSet', 'creer_depuis_devis', 'POST')}
         for nom in ('Commercial', 'Commercial responsable'):
@@ -525,7 +527,7 @@ class LectureDeLEtatCommercialTests(TestCase):
         lectures = [k + s for s in ('argent/', 'fil/', 'suivi-client/', 'historique/', 'checklist/',
                                     'etapes/', 'reserves/', 'lien-whatsapp/', 'etat-assistant/')]
         lectures += [self.BASE + s for s in (
-            'chantiers/synthese/', 'chantiers/aujourdhui/', 'chantiers/materiel/',
+            'chantiers/synthese/', 'chantiers/aujourdhui/',
             'chantiers/planning-semaine/', 'chantiers/gantt/', 'interventions/',
             'tournee-livraison/?jour=2026-12-19', 'meteo/?lat=33.5&lon=-7.6')]
         for url in lectures:

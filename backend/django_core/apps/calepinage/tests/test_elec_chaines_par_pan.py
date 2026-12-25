@@ -509,6 +509,7 @@ class Deye20kTrenteCinqModulesTest(SimpleTestCase):
 
         class _Fenetre:
             temp_froid_c, temp_chaud_c = -5.0, 70.0
+            limites_organes = (('sectionneur', 850.0),)
 
         def chaine(repere, mppt, voc, vmp_froid, vmp_chaud, isc, imp):
             # La plus longue chaîne a la plus forte tension (jugée à froid),

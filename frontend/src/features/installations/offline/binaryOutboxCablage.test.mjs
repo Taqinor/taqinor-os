@@ -45,7 +45,7 @@ test('la file binaire vit dans l’outbox EXISTANT (jamais un 2ᵉ module)', () 
 test('rejeu par l’endpoint multipart EXISTANT (aucun endpoint nouveau)', () => {
   const uploader = FIELD.slice(FIELD.indexOf('async function binaryUploader'),
     FIELD.indexOf('export const binaryOutbox'))
-  assert.match(uploader, /installationsApi\.ajouterPhoto\(/)
+  assert.match(uploader, /installationsApi\.ajouterPhotoMuet\(/)
   assert.equal(uploader.includes('api.post('), false)
 })
 
@@ -61,7 +61,8 @@ test('ArrayBuffer, jamais Blob (IndexedDB Safari instable)', () => {
 test('la photo est COMPRESSÉE avant d’entrer en file (VX77)', () => {
   // `filerPhoto` ne reçoit que `toSend`, le blob déjà compressé.
   assert.match(PANEL, /const toSend = await compressPhotoForUpload\(/)
-  assert.match(PANEL, /filerPhoto\(toSend, \{ intervention: id, slot \}\)/)
+  assert.match(PANEL, /const \[blob, geo\] = await Promise\.all\(\[compressPhotoForUpload\(file\)/)
+  assert.match(PANEL, /queuePhoto\(blob, \{ intervention: id, slot, geo, clientOpId \}\)/)
   assert.equal(/filerPhoto\(file[,)]/.test(PANEL), false,
     'la photo brute (4-8 Mo) ne doit jamais être filée')
 })
@@ -82,7 +83,7 @@ test('quota : message clair, jamais un échec muet', () => {
 test('UN badge, compteur exact (actions + photos) et honnêteté iOS', () => {
   assert.match(HOOK, /pendingPhotos/)
   assert.match(BADGE, /const enAttente = pending \+ pendingPhotos/)
-  assert.match(BADGE, /photo\(s\) en attente d’envoi/)
+  assert.match(BADGE, /accord\(pendingPhotos, 'photo'\)\} en attente d’envoi/)
   assert.match(BADGE, /Safari peut les effacer après ~7 jours/)
   // Le badge ne se tait plus tant qu'une photo attend.
   assert.match(BADGE, /pending === 0 && pendingPhotos === 0 && !hasFailed\) return null/)

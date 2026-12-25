@@ -141,6 +141,16 @@ class LigneParModele(TestCase):
                 'modules': [_module('m550', self.p550, 550)],
                 'zones': pans[::-1] if inverse else pans}
 
+    def test_creation_pan_sans_fiche_a_un_autre_watt_garde_son_panneau(self):
+        # 8 × 550 désigné + 5 × 450 annoncés sans ``moduleId`` : la seule
+        # fiche déclarée (550 W) n'est pas celle des 5.
+        r = self._from_layout(self._mixte(5))
+        self.assertEqual(r.status_code, 201, r.data)
+        lignes, ttc = self._lignes_panneau(r.data['id'])
+        self.assertEqual(lignes, sorted([(self.p550.pk, 8),
+                                         (self.p450.pk, 5)]))
+        self.assertEqual(ttc, Decimal('50100.00'))
+
     def _lignes_panneau(self, devis_id):
         devis = Devis.objects.get(pk=devis_id)
         return sorted((li.produit_id, int(li.quantite))

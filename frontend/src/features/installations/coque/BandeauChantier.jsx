@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 /* ACHT1102 — bandeau d'en-tête d'un chantier (maquette Fiche). Props pures :
    rien n'est chargé ni calculé ici. Le retard est celui SERVI (`retard`
-   { en_retard, jours }) ; une donnée absente s'affiche « à renseigner ». */
+   { en_retard, jours }) ; `etat` (la ligne d'état de la carte) le remplace ; une donnée absente s'affiche « à renseigner ». */
 
 const A_RENSEIGNER = 'à renseigner'
 const Svg = ({ children, plein = false, taille = 20 }) => (
@@ -20,12 +20,13 @@ function etatDelai(retard) {
 }
 
 export default function BandeauChantier({
-  entete = null, reference = null, retard = null, annule = false,
-  retourVers = '/chantiers', onApercuClient, gestes = [],
+  entete = null, reference = null, retard = null, etat = null, annule = false,
+  retourVers = '/chantiers', onApercuClient, action = null, gestes = [],
 }) {
   const [menuOuvert, setMenuOuvert] = useState(false)
   const idMenu = useId()
   const zone = useRef(null)
+  const boutonMenu = useRef(null)
   const lieu = [entete?.client, entete?.ville].filter(Boolean).join(' — ')
   const sousLigne = [reference, entete?.type_libelle, entete?.resume_materiel].filter(Boolean).join(' · ')
   const delai = etatDelai(retard)
@@ -33,15 +34,23 @@ export default function BandeauChantier({
   useEffect(() => {
     if (!menuOuvert) return undefined
     const clic = (e) => { if (zone.current && !zone.current.contains(e.target)) setMenuOuvert(false) }
-    const touche = (e) => { if (e.key === 'Escape') setMenuOuvert(false) }
+    // Capture sur `window` : passe avant le dialogue Radix (capture sur `document`),
+    // sinon Échap fermerait toute la fiche au lieu du seul menu.
+    const touche = (e) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      setMenuOuvert(false)
+      boutonMenu.current?.focus()
+    }
     document.addEventListener('mousedown', clic)
-    document.addEventListener('keydown', touche)
-    return () => { document.removeEventListener('mousedown', clic); document.removeEventListener('keydown', touche) }
+    window.addEventListener('keydown', touche, true)
+    return () => { document.removeEventListener('mousedown', clic); window.removeEventListener('keydown', touche, true) }
   }, [menuOuvert])
 
   return (
     <header className="ch-bandeau">
-      <Link to={retourVers} className="ch-bandeau__retour" aria-label="Retour aux chantiers">
+      <Link to={retourVers} className="ch-bandeau__retour" aria-label={retourVers === '/chantiers' ? 'Retour aux chantiers' : 'Retour à l’écran précédent'}>
         <Svg><path d="M15 18l-6-6 6-6" /></Svg>
       </Link>
       <span className="ch-bandeau__filet" aria-hidden="true" />
@@ -52,7 +61,7 @@ export default function BandeauChantier({
       <span className="ch-bandeau__espace" />
       {annule ? (
         <span className="ch-bandeau__pastille">Annulé</span>
-      ) : (
+      ) : etat || (
         <span className="ch-bandeau__delai" data-ton={delai.ton}>
           {delai.ton === 'ok' && <Svg taille={16}><path d="M20 6L9 17l-5-5" /></Svg>}
           {delai.ton === 'retard' && <Svg taille={16}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg>}
@@ -65,10 +74,11 @@ export default function BandeauChantier({
           Ce que voit le client
         </button>
       )}
+      {action}
       {gestes.length > 0 && (
         <div className="ch-bandeau__autres" ref={zone}>
           <button
-            type="button" className="ch-bandeau__bouton ch-bandeau__bouton--carre"
+            ref={boutonMenu} type="button" className="ch-bandeau__bouton ch-bandeau__bouton--carre"
             aria-label={`Autres actions : ${gestes.map((g) => g.libelle.toLowerCase()).join(', ')}`}
             aria-expanded={menuOuvert} aria-controls={idMenu}
             onClick={() => setMenuOuvert((v) => !v)}

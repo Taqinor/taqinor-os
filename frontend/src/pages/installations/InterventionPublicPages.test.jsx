@@ -98,27 +98,27 @@ describe('InterventionSuiviPublicPage — WIR264/XFSM7', () => {
     expect(screen.getByTestId('suivi-eta')).not.toHaveTextContent('12.4')
   })
 
-  it('suivi_client : « Votre intervention » absent quand il n\'apprend rien', async () => {
+  it('ACHT1406 écart 2 — suivi_client : aucun bloc « Votre intervention », jamais le nom d\'un compte', async () => {
+    api.getInterventionPublique.mockResolvedValue({ data: {
+      ...SUIVI, eta_minutes: null, distance_km: 12.4, suivi_client: { etapes: [] },
+    } })
+    const { container } = renderRoute('/intervention/JETON', '/intervention/:token', <InterventionSuiviPublicPage />)
+    // « en route » et la distance servie sont dits par la carte du haut
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Votre équipe est en route')
+    expect(screen.getByText(/^Votre équipe est à environ 12,4\skm\.$/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Votre intervention' })).toBeNull()
+    expect(container.textContent).not.toMatch(/Technicien|Youssef|Statut/)
+  })
+
+  it('ACHT1406 écart 2 — suivi_client sans rien à apprendre : le titre du suivi, aucun bloc ajouté', async () => {
     api.getInterventionPublique.mockResolvedValue({ data: {
       statut: 'planifiee', statut_display: 'Planifiée', technicien_nom: 'Youssef B.',
       eta_minutes: null, distance_km: null, suivi_client: { etapes: [] },
     } })
-    renderRoute('/intervention/JETON', '/intervention/:token', <InterventionSuiviPublicPage />)
+    const { container } = renderRoute('/intervention/JETON', '/intervention/:token', <InterventionSuiviPublicPage />)
     expect(await screen.findByText('Votre installation solaire', { selector: 'h1' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Votre intervention' })).toBeNull()
-  })
-
-  it('suivi_client : « Votre intervention » présent quand le technicien est en route', async () => {
-    api.getInterventionPublique.mockResolvedValue({ data: {
-      ...SUIVI, eta_minutes: null, distance_km: null, suivi_client: { etapes: [] },
-    } })
-    renderRoute('/intervention/JETON', '/intervention/:token', <InterventionSuiviPublicPage />)
-    const bloc = await screen.findByRole('region', { name: 'Votre intervention' })
-    expect(bloc).toHaveTextContent('Technicien : Youssef B.')
-    // fin-ecrans T2-5 — « en route » est dit par la carte du haut, pas répété dans le bloc
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre équipe est en route')
-    expect(bloc).not.toHaveTextContent('en route')
-    expect(bloc).not.toHaveTextContent('Statut')
+    expect(container.textContent).not.toMatch(/Technicien|Youssef/)
   })
 })
 
@@ -135,7 +135,7 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
     expect(screen.getByTestId('rapport-consommation')).toHaveTextContent('Câble 6mm²')
     expect(screen.getByTestId('rapport-reserves')).toHaveTextContent('Reprise étanchéité')
     expect(screen.getByTestId('rapport-signature')).toHaveTextContent('M. Client')
-    expect(screen.getByRole('link', { name: /Télécharger le compte-rendu/ }))
+    expect(screen.getByRole('link', { name: /Télécharger le compte rendu/ }))
       .toHaveAttribute('href', RAPPORT.pdf_url)
     // ERR-CHT-RAPPORT-PUBLIC-EQUIPE — les techniciens nommés, comme le PDF.
     expect(screen.getByTestId('rapport-equipe'))
@@ -151,6 +151,44 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a été révoqué/)
   })
 
+  it('PC3-04 — mise en forme de la page du client (compte rendu, refus, panne), plus de page nue', async () => {
+    const ouvre = () => renderRoute('/intervention-rapport/JETON', '/intervention-rapport/:token', <InterventionRapportPublicPage />)
+    const { container, unmount } = ouvre()
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Maintenance')
+    expect(container.querySelector('.chantiers-v2.ch-suivi')).not.toBeNull()
+    expect(container.querySelector('.ui-root')).toBeNull()
+    expect(screen.getByRole('link', { name: /Télécharger/ })).toHaveClass('ch-suivi__confirmer')
+    expect(container.querySelector('[data-testid="rapport-photos-avant"] img')).toHaveAttribute('src', RAPPORT.photos.avant[0].url)
+    expect(document.title).toBe('Compte rendu d’intervention')
+    unmount()
+    api.getInterventionRapportPublic.mockRejectedValue({ response: { status: 503 } })
+    const panne = ouvre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Un souci de notre côté')
+    expect(screen.queryByText(/révoqué/)).toBeNull()
+    expect(panne.container.querySelector('.chantiers-v2.ch-suivi')).not.toBeNull()
+    panne.unmount()
+    // PC4-06 — aucune réponse : la connexion du lecteur, pas « notre côté »
+    api.getInterventionRapportPublic.mockRejectedValue(new Error('Network Error'))
+    ouvre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vérifiez votre connexion internet, puis réessayez.')
+    expect(document.body.textContent).not.toMatch(/notre côté|révoqué/)
+  })
+
+  it('PC3-04 — marque et contact de la société si le serveur les sert ; sinon ni l’un ni l’autre', async () => {
+    const ouvre = () => renderRoute('/intervention-rapport/JETON', '/intervention-rapport/:token', <InterventionRapportPublicPage />)
+    api.getInterventionRapportPublic.mockResolvedValue({ data: RAPPORT })
+    const sans = ouvre()
+    await screen.findByRole('heading', { level: 1 })
+    expect(sans.container.querySelector('footer')).toBeNull()
+    sans.unmount()
+    const societe = { nom: 'Atlas Solaire', telephone: '0522000000' }
+    api.getInterventionRapportPublic.mockResolvedValue({ data: { ...RAPPORT, societe } })
+    ouvre()
+    expect(await screen.findAllByText('Atlas Solaire')).toHaveLength(2) // en-tête et pied
+    expect(screen.getByRole('link', { name: 'Appeler' })).toHaveAttribute('href', 'tel:+212522000000')
+    expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/212522000000')
+  })
+
   it('équipe absente → « Non renseignée. », comme le PDF', async () => {
     api.getInterventionRapportPublic.mockResolvedValue({ data: { ...RAPPORT, equipe: [] } })
     renderRoute('/intervention-rapport/JETON', '/intervention-rapport/:token',
@@ -162,7 +200,8 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
 describe('InterventionLiensPublicsPanel — WIR264 boutons « Partager »', () => {
   it('génère les DEUX liens de page (jetons distincts)', async () => {
     const user = userEvent.setup()
-    render(<InterventionLiensPublicsPanel intervention={{ id: 42 }} />)
+    render(<InterventionLiensPublicsPanel intervention={{ id: 42, peut_partager_rapport: true }} />)
+    expect(screen.getByRole('button', { name: 'Couper le lien' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Générer le lien de suivi/ }))
     await waitFor(() => expect(api.getLienClientIntervention).toHaveBeenCalledWith(42))
@@ -174,4 +213,14 @@ describe('InterventionLiensPublicsPanel — WIR264 boutons « Partager »', () =
     expect(await screen.findByLabelText('Partager le compte-rendu signé'))
       .toHaveValue('https://erp.example.ma/intervention-rapport/T2')
   })
+
+  // P47-07 — le Technicien voyait ces deux gestes puis recevait un refus (403).
+  it.each([['droit refusé', { peut_partager_rapport: false }], ['droit non servi', {}]])(
+    'compte-rendu, %s : ni « Générer » ni « Couper », le suivi reste offert', (_nom, droits) => {
+      render(<InterventionLiensPublicsPanel intervention={{ id: 42, ...droits }} />)
+      expect(screen.queryByText('Partager le compte-rendu signé')).toBeNull()
+      expect(screen.queryByRole('button', { name: /Générer le lien du compte-rendu/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Couper le lien' })).toBeNull()
+      expect(screen.getByRole('button', { name: /Générer le lien de suivi/ })).toBeInTheDocument()
+    })
 })

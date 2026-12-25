@@ -42,6 +42,9 @@ import math
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
+from core.electrique.tensions_dc import (
+    FUSIBLE, PARAFOUDRE, SECTIONNEUR, texte_organe,
+)
 from core.electrique.types import (
     COTE_AC, COTE_COMMUN, COTE_DC, Protection, REGIME_TT, fr, fr_a)
 
@@ -357,7 +360,9 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
                 repere="F1",
                 cote=COTE_DC,
                 designation="Fusible gPV de chaîne, sur les deux pôles (+ et −)",
-                calibre="%s A / 1000 V DC" % fr(calibre_fusible, 0),
+                calibre="%s A / %s" % (
+                    fr(calibre_fusible, 0),
+                    texte_organe(entree, FUSIBLE, resultat_chaines.chaines)),
                 quantite=2 * nb_chaines,
                 regle_source=(
                     "IEC 62548 §7.3.3 — protection exigée dès %d chaînes en "
@@ -388,7 +393,8 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
             repere="PDC1",
             cote=COTE_DC,
             designation=designation_dc,
-            calibre="1000 V DC, In 20 kA, Up ≤ 4 kV",
+            calibre="%s, In 20 kA, Up ≤ 4 kV" % texte_organe(
+                entree, PARAFOUDRE, resultat_chaines.chaines),
             quantite=max(1, nb_onduleurs),
             regle_source="UTE C 15-712-1 — %s" % raison,
         ))
@@ -409,8 +415,9 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
             repere="QDC1",
             cote=COTE_DC,
             designation="Interrupteur-sectionneur DC en amont de l'onduleur",
-            calibre="1000 V DC, %s"
-                    % fr_a(_courant_dc_total(resultat_chaines), 0),
+            calibre="%s, %s" % (
+                texte_organe(entree, SECTIONNEUR, resultat_chaines.chaines),
+                fr_a(_courant_dc_total(resultat_chaines), 0)),
             quantite=max(1, nb_onduleurs),
             regle_source=("UTE C 15-712-1 §5.4 / IEC 62548 §5.3 — l'onduleur "
                           "doit pouvoir être isolé de son champ en charge"),

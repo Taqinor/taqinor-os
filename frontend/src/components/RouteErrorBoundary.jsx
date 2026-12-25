@@ -6,14 +6,24 @@ import { AlertTriangle } from 'lucide-react'
 // `<link rel="modulepreload">` sur chaque page, `/login` inclus.
 import { Button } from '../ui/Button'
 import { captureException } from '../lib/monitoring'
-import { GENRES, signalerErreurScript } from '../lib/journalProblemes'
+import { estErreurChunk, estHorsLigne, GENRES, signalerErreurScript } from '../lib/journalProblemes'
 import { sessionEstActive } from '../providers/session-bridge'
+import EcranHorsLigne from './EcranHorsLigne'
 
 // VX206 — identifiant support « horodatage court » quand le monitoring
 // distant est no-op (pas de DSN) : toujours quelque chose de transmissible,
 // jamais un écran de récupération muet.
 function shortTimestamp() {
   return new Date().toTimeString().slice(0, 8)
+}
+
+// `lazy()` rejoue son échec à chaque retour sur l'écran : un échec né hors ligne le reste, même
+// une fois le réseau revenu, pour que l'écran se recharge au lieu de dire « erreur ».
+const nesHorsLigne = new WeakSet()
+function estNeHorsLigne(error) {
+  if (!estErreurChunk(error)) return false
+  if (estHorsLigne()) nesHorsLigne.add(error)
+  return nesHorsLigne.has(error)
 }
 
 /* L880 — Error-boundary de route GLOBALE.
@@ -33,14 +43,16 @@ function shortTimestamp() {
 export default class RouteErrorBoundary extends Component {
   constructor(props) {
     super(props)
-    this.state = { error: null, eventId: null }
+    this.state = { error: null, eventId: null, horsLigne: false }
   }
 
   static getDerivedStateFromError(error) {
-    return { error }
+    // Écran jamais ouvert, demandé sans réseau : ce n'est pas une panne (tour 4, T4-J1).
+    return { error, horsLigne: estNeHorsLigne(error) }
   }
 
   componentDidCatch(error, info) {
+    if (this.state.horsLigne) return
     console.error('[RouteErrorBoundary]', error, info?.componentStack)
     // ERR-JPB-ECRAN-JAMAIS-EMIS — React 19 n'envoie une erreur capturée ni à
     // `window.error` ni à `unhandledrejection` : sans cette ligne, un écran
@@ -53,6 +65,7 @@ export default class RouteErrorBoundary extends Component {
 
   render() {
     if (!this.state.error) return this.props.children
+    if (this.state.horsLigne) return <EcranHorsLigne />
     return (
       <div
         role="alert"

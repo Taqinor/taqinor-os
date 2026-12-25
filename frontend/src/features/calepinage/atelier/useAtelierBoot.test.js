@@ -14,6 +14,7 @@ import {
   pousserAffectationAtelier, // L66R-G1-02
 } from './useAtelierBoot'
 import ventesApi from '../../../api/ventesApi'
+import { detailAvecUnPan } from '../../../test/detailAvecUnPan'
 import { useResolutionDevis, RAISON_LECTURE_SEULE_DROIT } from './useResolutionDevis'
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
 import { useReprisesBrouillon } from './useAtelierAnnexes'
@@ -814,7 +815,7 @@ describe('ACAL1957 — après generer-devis, le contexte relu porte la cible du 
     const { MemoryRouter } = await import('react-router-dom')
     const userEvent = (await import('@testing-library/user-event')).default
     const { default: BoutonDevis } = await import('../BoutonDevis')
-    const DETAIL = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+    const DETAIL = detailAvecUnPan().data // un pan posé : sans aucun panneau, le bouton est inactif
     calepinageApi.calepinages.designContext = vi.fn(() => Promise.resolve({ data: CTX }))
     calepinageApi.calepinages.genererDevis = vi.fn(() => Promise.resolve({ data: { devis: 46, reference: 'DEV-2611-0046' } }))
     const setContexte = vi.fn()
@@ -836,7 +837,7 @@ describe('ACAL1957 — après generer-devis, le contexte relu porte la cible du 
    à la déconnexion) puis rouvrir le MÊME calepinage ne montre plus « Devis … créé » ; une réponse arrivée après la
    fermeture ne repose rien. Vrais `useAtelierBoot` et `BoutonDevis`. */
 describe('Revue ACAL1946 — quitter l’atelier oublie l’issue du devis', () => {
-  const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const DETAIL_VIDE = detailAvecUnPan().data // sans devis lié, mais un pan posé
   async function ouvrir() {
     const { createElement: h } = await import('react')
     const { render } = await import('@testing-library/react')

@@ -1435,7 +1435,8 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
         self.assertEqual({code: champ for code, (champ, _v) in dites.items()},
                          {'suppose_presence': 'occupation_jour', 'suppose_ete_egal_hiver': 'facture_ete',
                           'suppose_kwh_depuis_facture': 'conso_mensuelle_kwh',
-                          'suppose_30_plein_sud': 'inclinaison_deg', 'froid_suppose': 'gps_lat',
+                          'suppose_30_plein_sud': 'inclinaison_deg', 'suppose_orientation': 'orientation',
+                          'froid_suppose': 'gps_lat',
                           'plan_par_defaut_non_simule': 'calepinage'})  # bascule 15 : plan dit non simulé
         self.assertEqual(dites['suppose_presence'][1], 'presence_jour')
         self.assertEqual(dites['suppose_ete_egal_hiver'][1], 1800.0)
@@ -1468,8 +1469,8 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
         la production à 30° plein sud reste dite, et le plan par défaut refusé (bascule 15,
         aucun mode météo choisi) est dit non simulé ; ADNV4 : le kWh déclaré, répété ×12, est dit."""
         dites = self._suppositions(self._calculer(*self._cas('res_kwh_declare_ete_different')))
-        self.assertEqual(set(dites), {'suppose_30_plein_sud', 'froid_suppose', 'plan_par_defaut_non_simule',
-                                      'suppose_kwh_identique_chaque_mois'})
+        self.assertEqual(set(dites), {'suppose_30_plein_sud', 'suppose_orientation', 'froid_suppose',
+                                      'plan_par_defaut_non_simule', 'suppose_kwh_identique_chaque_mois'})
 
     def test_cles_d_achat_retirees_de_tout_ce_que_le_resultat_expose(self):
         """Relecture ADEV134, point 5 : le retrait récursif (liste
