@@ -34,12 +34,30 @@ export function useSecurites(ids) {
   return { lues, relire }
 }
 
+const verdictDe = (fiche, relire) => {
+  const motif = motifPhotoSecurite(fiche)
+  return { motif, ferme: !fiche.lu || !!motif, enPanne: !fiche.safety && fiche.enPanne, relire }
+}
+
 /** Pour un écran d'intervention. `id` nul (bureau, hors intervention) : aucune lecture, la photo est libre.
     `ferme` couvre aussi le temps de la lecture. */
 export function usePhotoSecurite(id) {
   const { lues, relire } = useSecurites(id == null ? [] : [id])
   if (id == null) return { motif: null, ferme: false, enPanne: false, relire }
-  const fiche = lues[id] ?? JAMAIS_LUE
-  const motif = motifPhotoSecurite(fiche)
-  return { motif, ferme: !fiche.lu || !!motif, enPanne: !fiche.safety && fiche.enPanne, relire }
+  return verdictDe(lues[id] ?? JAMAIS_LUE, relire)
+}
+
+const AUCUN = []
+/** « Fin de journée » (D-CHL5-76) : `securite`, celle de l'arrêt affiché, et `alerte`, la phrase qui nomme les chantiers
+    du jour restés sans signature ('' s'il n'y en a pas). Un arrêt où l'équipe n'est pas passée ne compte pas ; des
+    consignes qui n'ont pas pu être lues ne sont pas dites « non signées ». */
+export function useSecuriteDuJour(stop, arrets = AUCUN) {
+  const duJour = [stop, ...arrets.filter((a) => String(a.id) !== String(stop.id) && (a.arrivee_site_le || a.retour_depot_le))]
+  const { lues, relire } = useSecurites(duJour.map((a) => a.id))
+  const sans = duJour.filter((a) => lues[a.id]?.safety && !lues[a.id].safety.signe)
+    .map((a) => a.client_nom || a.installation_reference || 'intervention du jour')
+  return {
+    securite: verdictDe(lues[stop.id] ?? JAMAIS_LUE, relire),
+    alerte: sans.length ? `Sécurité non signée : ${[...new Set(sans)].join(', ')}. ` : '',
+  }
 }

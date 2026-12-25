@@ -1733,7 +1733,7 @@ export function FinDeJourneePage() {
         <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée.{' '}
           <Link to="/ma-journee" className="underline">Ma journée</Link></p>
       ) : (
-        <FinDeJournee stop={stop} date={today} indiceStatut={indiceStatut}
+        <FinDeJournee stop={stop} arretsDuJour={rows} date={today} indiceStatut={indiceStatut}
           onRetour={() => navigate('/ma-journee')} onTerminee={onFieldChanged}
           onCompleter={(s) => navigate(`/ma-journee/sur-le-toit/${s.id}`)} />
       )}

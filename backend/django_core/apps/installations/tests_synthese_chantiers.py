@@ -592,6 +592,23 @@ class SyntheseChantiersTests(TestCase):
         for cle in ('detail', 'bouton', 'geste'):
             self.assertEqual(lignes[0][cle], attendu[cle])
 
+    def test_journee_finie_sans_signature_de_la_securite(self):
+        """D-CHL5-76 — échoue sans la correction : aucune ligne."""
+        from apps.installations.models import SafetySignoff
+        autre, retour = _societe('acht1310-secu'), datetime.now(fuseau.utc)
+        sans, refermee, signee, _vieille, _en_cours, _ailleurs = ivs = [
+            Intervention.objects.create(
+                company=co, installation=self._chantier(company=co), type_intervention='pose',
+                date_prevue=self.jour - timedelta(days=10), retour_depot_le=fin)
+            for co, fin in ((self.company, retour),) * 3 + (
+                (self.company, retour - timedelta(days=9)), (self.company, None), (autre, retour))]
+        for i in ivs[1:3]:
+            SafetySignoff.objects.create(company=self.company, intervention=i, signe=i is signee)
+        lignes = [x for x in self._get('aujourdhui')['a_regler'] if x['genre'] == 'securite_non_signee']
+        self.assertEqual({x['installation_id'] for x in lignes}, {sans.installation_id, refermee.installation_id})
+        attendu = AUJOURDHUI['exemple_ligne_securite_non_signee']
+        self.assertEqual({**lignes[0], **{k: attendu[k] for k in ('installation_id', 'reference', 'titre')}}, attendu)
+
     def test_conflits_de_la_semaine_identiques_au_planning(self):
         """« Hamza Chef » sur deux travaux le même jour : le Planning le dit,
         Aujourd'hui disait « Rien d'autre ne demande votre attention ». Échoue

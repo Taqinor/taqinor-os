@@ -14,7 +14,7 @@ import { suivreEnvoi } from '../offline/envoisEnCours'
 import { readCache } from '../../offlinesync/readCache'
 import { copieDeTournee, surTourneeTardive } from '../../offlinesync/lectureRapide'
 import { lireAvecCopie, lirePhotos, lirePhotosClient } from './copieTerrain'
-import { usePhotoSecurite } from './photoSecurite'
+import { useSecuriteDuJour } from './photoSecurite'
 import AvisPhotoSecurite from './AvisPhotoSecurite'
 import { ImageChantier, PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
 import { interventionStatusLabel } from '../statuses'
@@ -458,7 +458,7 @@ function CompteRenduClient({ stop, onEnvoyer }) {
 const versQui = (apercu) => (apercu?.wa_url ? 'Au client, par WhatsApp. Rien ne part sans vous.'
   : `${sansPoint(apercu?.motif || 'Pas de lien WhatsApp pour ce client')}. Copiez le lien pour le lui transmettre.`)
 
-export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter }) {
+export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter, arretsDuJour }) {
   // Brouillon par arrêt et par jour : Retour ou rechargement ne le perd pas.
   const cleMot = `taqinor.fin-mot.${stop.id}`
   const jourMot = date ?? todayLocalIso()
@@ -510,7 +510,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   // lot 3 (ACHT1517) — « Chantier nettoyé, photo prise » : la photo EST la preuve
   // (créneau `chantier_nettoye`). Clé absente = ligne omise ; faux = la photo se
   // prend ICI, par le geste photo existant (file hors ligne comprise).
-  const securite = usePhotoSecurite(stop.id)
+  const { securite, alerte } = useSecuriteDuJour(stop, arretsDuJour)
   const [nettoyeIci, setNettoyeIci] = useState(false)
   const nettoyeEnFile = saisies.photos.filter((o) => String(o.meta?.intervention) === String(stop.id)
     && o.meta?.slot === 'chantier_nettoye')
@@ -638,7 +638,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     const ok = await confirmer({
       title: 'Terminer la journée ?',
       // Un retour noté depuis un autre téléphone ne se remplace pas sans le dire.
-      description: `${retourLe ? `Un retour est déjà noté à ${retourLe} : il sera remplacé. ` : ''}Votre retour au dépôt est noté et votre position n’est plus relevée.${note.trim() ? ' Le mot pour demain part avec ; sans réseau, il partira tout seul.' : ''}`,
+      description: `${alerte}${retourLe ? `Un retour est déjà noté à ${retourLe} : il sera remplacé. ` : ''}Votre retour au dépôt est noté et votre position n’est plus relevée.${note.trim() ? ' Le mot pour demain part avec ; sans réseau, il partira tout seul.' : ''}`,
       confirmLabel: 'Terminer',
       destructive: false,
     })
