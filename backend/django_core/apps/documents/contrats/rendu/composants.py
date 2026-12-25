@@ -733,7 +733,9 @@ def signatures(contenu, *, mention_client, client_signe=True,
     langue = langue_de(contenu)
     client = contenu.get('client') or {}
     sig = contenu.get('signatures') or {}
-    lieu = esc(contenu.get('lieu')) or '<span class="trou">&nbsp;</span>'
+    # ACTR42 : le lieu tapé à la signature passe avant celui du contenu lu.
+    lieu = (esc((sig.get('client') or {}).get('lieu') or contenu.get('lieu'))
+            or '<span class="trou">&nbsp;</span>')
     quand = (esc(date_longue(contenu.get('date_document'), langue))
              or '<span class="trou">&nbsp;</span>')
     fait = libelle('fait_a', langue, lieu=lieu, quand=quand)

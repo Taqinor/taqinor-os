@@ -806,12 +806,12 @@ def _poser_signature(acte, *, nom, image, mode, signe_le, user, ip, agent,
     trace = f'{_MENTIONS_DE_SIGNATURE[mode]} · empreinte {sha[:16]}'
     signature = {'image': image or None, 'nom': nom, 'signe_le': jour,
                  'preuve': trace}
+    if lieu:  # ACTR42 : avec la signature, jamais dans le contenu lu
+        signature['lieu'] = lieu
     for contenu in (fr, ar):
         if not contenu:
             continue
         contenu.setdefault('signatures', {})['client'] = dict(signature)
-        if lieu:
-            contenu['lieu'] = lieu
     acte.contenu = fr
     acte.contenu_ar = ar or None
     acte.statut = T.SIGNE

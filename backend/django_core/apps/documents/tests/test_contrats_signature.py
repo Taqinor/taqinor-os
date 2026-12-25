@@ -1090,3 +1090,72 @@ class NomDuSignataireParLeLienTests(TestCase):
             v.chantier.activites.get(body__contains='Signé sous').body,
             "Signé sous le nom Mickey Mouse : le client de l'acte est "
             'Youssef EXEMPLE, vérifiez')
+
+
+class LieuDeSignatureTests(SimpleTestCase):
+    """ACTR42 — le lieu tapé à la signature est rangé avec elle : le contenu
+    lu par le client reste celui de l'empreinte."""
+
+    def _signe(self, lieu, geste=None):
+        contenus = [{'langue': langue, 'lieu': 'Bouskoura', 'articles': [],
+                     'signatures': {'client': None, 'societe': None}}
+                    for langue in T.LANGUES]
+        acte = mock.Mock(type=T.CONTRAT, statut=T.EMIS, signe_le=None,
+                         preuve={}, contenu=contenus[0], contenu_ar=contenus[1])
+        geste = geste or S._poser_signature
+        geste(acte, nom='Y. EXEMPLE', image=SIG, mode='sur_place',
+              signe_le=timezone.now(), user=None, ip='', agent='', lieu=lieu)
+        return acte
+
+    def _verifier(self, acte, lieu):
+        for contenu, cle in ((acte.contenu, 'empreinte_sha256'),
+                             (acte.contenu_ar, 'empreinte_sha256_ar')):
+            client = contenu['signatures']['client']
+            self.assertEqual(client.get('lieu'), lieu)
+            self.assertEqual('lieu' in client, lieu is not None)
+            # Ce que le client a lu, retrouvé en ôtant sa seule signature.
+            lu = {**contenu, 'signatures': {**contenu['signatures'],
+                                            'client': None}}
+            self.assertEqual(lu['lieu'], 'Bouskoura')
+            self.assertEqual(S.empreinte(lu), acte.preuve[cle])
+
+    def test_lieu_de_signature_hors_contenu_lu(self):
+        self._verifier(self._signe('Casablanca'), 'Casablanca')
+        self._verifier(self._signe(''), None)
+
+    def test_le_pdf_imprime_le_lieu_de_la_signature(self):
+        from apps.documents.contrats.rendu import html_de
+        contenu = charger_echantillon(
+            'acte_contractuel.json')['exemple']['contenu']
+        contenu['lieu'] = 'Bouskoura'
+        contenu['signatures']['client'] = {
+            'image': SIG, 'nom': 'Y. EXEMPLE', 'signe_le': '2026-12-04',
+            'preuve': ' · signé sur place'}
+        # Signé avant ce changement : le lieu du contenu, comme toujours.
+        self.assertIn('Fait à Bouskoura, le', html_de(contenu))
+        contenu['signatures']['client']['lieu'] = 'Casablanca'
+        html = html_de(contenu)
+        self.assertIn('Fait à Casablanca, le', html)
+        self.assertNotIn('Fait à Bouskoura', html)
+
+
+class LieuDeSignatureParLaRouteTests(TestCase):
+    def test_lieu_tape_sur_place_hors_du_contenu_lu(self):
+        v = Vente(self)
+        acte = figer(v.acte(T.CONTRAT), T.EMIS)
+        lu = acte.contenu['lieu']
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=b'%PDF-1.4 acte temoin'), \
+                mock.patch.object(S, '_deposer_langue', return_value=[]):
+            r = api(v.user).post(ACTE.format(acte.pk) + 'signer/', {
+                'signature_client': SIG, 'signataire_nom': 'Youssef EXEMPLE',
+                'lieu': 'Casablanca', 'version': 1}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        acte.refresh_from_db()
+        for contenu, cle in ((acte.contenu, 'empreinte_sha256'),
+                             (acte.contenu_ar, 'empreinte_sha256_ar')):
+            self.assertEqual(contenu['lieu'], lu)
+            self.assertEqual(
+                contenu['signatures']['client'].pop('lieu'), 'Casablanca')
+            contenu['signatures']['client'] = None
+            self.assertEqual(S.empreinte(contenu), acte.preuve[cle])

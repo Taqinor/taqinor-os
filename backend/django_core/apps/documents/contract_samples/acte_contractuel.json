@@ -1638,7 +1638,7 @@
     "contenu.brouillon : true pour un acte non émis (son PDF porte « PROJET — document non émis » sur chaque page) ; false dans un contenu figé (émis, signé). articles_personnalises (détail) : les cle des articles qui portent un texte propre dans la langue servie.",
     "Tout montant de contenu est une chaîne décimale ; contenu.prix.total_en_lettres vient de core.nombre_lettres.",
     "contenu.echeancier[].statut ∈ regle | exigible | a_venir, calculé par le serveur depuis les paiements enregistrés (variante tranche_reglee : supposé réglé jusqu'à la tranche de livraison pour l'aperçu ; son émission est refusée 409 paiement_non_enregistre tant que l'encaissement n'est pas enregistré).",
-    "contenu.signatures.client = null tant que l'acte n'est pas signé, puis {image, nom, signe_le, preuve}.",
+    "contenu.signatures.client = null tant que l'acte n'est pas signé, puis {image, nom, signe_le, preuve, lieu?} (lieu : celui tapé à la signature sur place, absent sinon ; il passe avant contenu.lieu dans « Fait à … », et contenu.lieu garde ce que le client a lu).",
     "Un acte signé ne se rouvre pas ; un acte émis non signé se rouvre (version + 1 à la ré-émission).",
     "?langue=ar sert le MÊME schéma (mêmes clés, mêmes natures) : seuls les textes changent (contenu.langue = 'ar') ; les montants, dates, références et noms propres sont identiques dans les deux langues. sections_personnalisees et sections_modifiables valent pour la langue servie.",
     "contenu.reserves = liste de chaînes (une réserve par ligne) ; une ligne de garanties ajoutée arrive avec cle vide : le serveur lui en donne une ; contenu.options.delai_execution_jours fixe delais.date_limite quand celle-ci n'est pas personnalisée.",
