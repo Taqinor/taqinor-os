@@ -445,6 +445,6 @@ APOD81 l'est maintenant. Les trois sont à relire.
   une base : non joué ici. Preuve sans base : `_h_terminer` lève bien cette phrase, elle dit à qui s'adresser et
   l'ancienne n'y est plus. Autres lecteurs de l'ancienne phrase (`git grep "Valider, annuler"`) : aucun écran ; seul
   `tests_rejeu_lot4b.py` la lit, comme repli de `message_du_refus`, toujours juste.
-- `PlanificationPage.report.test.jsx` « refus du déplacement (jours_manquants) » : aligné dans `8581c571d9` et la suite
+- `PlanificationPage.report.test.jsx` « refus du déplacement (jours_manquants) » : aligné dans `65b6de3937`
   (la relecture des jours peut suivre le motif), écran vert ici.
 - Shards 3, 4, 6, 7 des tests serveur, e2e 2 et api-fuzz : annulés par un pli plus récent, donc sans verdict.
