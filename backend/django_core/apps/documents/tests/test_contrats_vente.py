@@ -17,6 +17,7 @@ from unittest import mock
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
+from apps.documents import receivers as R
 from apps.documents.contrats import contenu as K
 from apps.documents.contrats import ecarts_vente as E
 from apps.documents.contrats import liens as L
@@ -29,7 +30,7 @@ from apps.documents.tests.test_contrats_dossier import (
 )
 from apps.installations.models import Installation
 from apps.ventes.models import Devis, LigneDevis
-from core.events import devis_accepted
+from core.events import devis_accepted, echeancier_vente_modifie
 
 
 # ── Sans base : le comparateur et la préparation du dossier ─────────────────
@@ -204,6 +205,37 @@ class PreparerDossierPurTests(SimpleTestCase):
         self.assertEqual(acte.statut, T.EMIS)
 
 
+class AbonnesDeLaVentePursTests(SimpleTestCase):
+    """Un abonné ne travaille qu'APRÈS le commit, et ne casse jamais la
+    vente."""
+
+    def _envoyer(self, abonne, **kwargs):
+        """Les fonctions que l'abonné a remises à ``on_commit``."""
+        apres = []
+        with mock.patch('core.events._transaction.atomic', nullcontext), \
+                mock.patch.object(R.transaction, 'on_commit', apres.append):
+            abonne(sender=None, **kwargs)
+        return apres
+
+    def test_echeancier_reecrit_prepare_le_dossier_apres_le_commit(self):
+        devis, user = SimpleNamespace(pk=3), SimpleNamespace(pk=5)
+        with mock.patch.object(R, 'preparer_dossier_du_devis') as preparer:
+            apres = self._envoyer(R._rouvrir_actes_on_echeancier_vente_modifie,
+                                  devis=devis, user=user)
+            preparer.assert_not_called()
+            for geste in apres:
+                geste()
+        preparer.assert_called_once_with(devis, user)
+
+    def test_abonnes_poses_une_fois(self):
+        for signal, uid in (
+                (echeancier_vente_modifie,
+                 'documents_rouvrir_actes_on_echeancier_vente_modifie'),
+        ):
+            self.assertEqual(
+                [cle[0] for cle, *_ in signal.receivers].count(uid), 1, uid)
+
+
 AVENANT = 'Faire signer un avenant au contrat'
 PHRASE_PRIX = ("Cet acte signé dit {} ; la vente dit aujourd'hui {} : faites "
                "signer un avenant.")
@@ -364,6 +396,33 @@ class VenteChangeeTests(TestCase):
         self.assertNotEqual(self.v.devis.echeancier, avant)
         self._intact(contrat)
         self._dossier()
+        self._intact(contrat)
+
+    def _reecrire(self, *parts):
+        """Réécrit l'échéancier ; rend ce qui attend le commit."""
+        from apps.ventes.domain.facturation_vente import (
+            modifier_echeancier_vente)
+        self.v.devis.refresh_from_db()
+        with self.captureOnCommitCallbacks() as rappels:
+            modifier_echeancier_vente(
+                self.v.devis, tranches(self.v.devis, *parts), user=self.v.user)
+        return rappels
+
+    def test_echeancier_reecrit_rouvre_le_contrat_emis(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        # Le brouillon d'acompte de l'acceptation fige sa tranche (30 %).
+        rappels = self._reecrire(30, 50, 20)
+        self._intact(contrat)  # rien avant le commit de la vente
+        with mock.patch.object(S, 'retirer_du_portail') as retrait:
+            for rappel in rappels:
+                rappel()
+        retrait.assert_called_once()
+        self._rouvert(contrat)  # aucune lecture du dossier entre-temps
+
+    def test_echeancier_identique_ne_rouvre_rien(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        for rappel in self._reecrire(30, 60, 10):
+            rappel()
         self._intact(contrat)
 
     def _reaccepter(self, remise):

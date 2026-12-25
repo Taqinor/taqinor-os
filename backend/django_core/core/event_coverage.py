@@ -166,7 +166,8 @@ ALLOWED_UNCONSUMED = {
     # ACAL2010 (D-ACAL-97) — les signaux du moteur unique étaient réservés ici
     # avant leurs abonnés : ``lead_entrees_modifiees`` et ``pose_enregistree``
     # sont RETIRÉS par ADEV139 (abonné vivant ``apps/ventes/conception/receivers.py``).
-    "echeancier_vente_modifie",         # documents — retirée par ACTR5
+    # ACTR5 — ``echeancier_vente_modifie`` RETIRÉ : abonné vivant (documents,
+    # un acte émis qui ne porte plus l'échéancier redevient un brouillon).
 }
 
 # APAR43 — signaux qui ont un abonné VIVANT mais AUCUN émetteur statique dans

@@ -9,6 +9,9 @@ app métier au chargement : le chantier d'un devis est lu par
   préparés. Jamais dans la transaction de signature, jamais bloquant : une
   erreur est journalisée et n'annule rien (une vraie signature ne tombe
   jamais pour un contrat).
+- ``echeancier_vente_modifie`` → après le commit aussi, le dossier est repris :
+  un acte émis qui ne porte plus l'échéancier redevient un brouillon, sans
+  attendre une lecture du dossier (D-ACTR-1).
 - ``devis_acceptation_annulee`` et ``chantier_annule`` → les actes non signés
   passent « annulé » (best-effort, point de sauvegarde) ; une ré-acceptation
   les rétablit (``preparer_dossier``).
@@ -20,7 +23,7 @@ from django.dispatch import receiver
 
 from core.events import (
     abonne_best_effort, chantier_annule, devis_acceptation_annulee,
-    devis_accepted,
+    devis_accepted, echeancier_vente_modifie,
 )
 
 logger = logging.getLogger(__name__)
@@ -63,6 +66,14 @@ def _preparer_dossier_on_devis_accepted(sender, devis, user=None, **kwargs):
     except Exception:  # noqa: BLE001 — jamais bloquant pour la vente
         logger.exception('contrats : préparation différée impossible '
                          '(devis %s)', getattr(devis, 'pk', None))
+
+
+@receiver(echeancier_vente_modifie,
+          dispatch_uid='documents_rouvrir_actes_on_echeancier_vente_modifie')
+@abonne_best_effort
+def _rouvrir_actes_on_echeancier_vente_modifie(sender, devis, user=None,
+                                               **kwargs):
+    transaction.on_commit(lambda: preparer_dossier_du_devis(devis, user))
 
 
 @receiver(devis_acceptation_annulee,
