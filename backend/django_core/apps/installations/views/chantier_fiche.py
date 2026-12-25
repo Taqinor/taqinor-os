@@ -115,8 +115,9 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
     def reception(self, request, pk=None):
         """Lot 3 — ce que lit l'écran « Réception avec le client » : date de
         pose et équipe, signature, réserves (contrat
-        ``chantier_reception.json``) ; autre société ou hors portée ⇒ 404."""
+        ``chantier_reception.json``), pièces remises ; autre société ou hors portée ⇒ 404."""
         from core import passe_outre
+        from ..remise_client import bloc_remise
         from ..selectors_recette import (
             pv_reception_signe, reception_du_chantier, retrait_disponible)
         installation = self.get_object()
@@ -128,6 +129,9 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
         # P410-04 — la permission même de ``lever_reserve`` : l'écran n'offre
         # « Lever » qu'à qui le serveur l'acceptera.
         peut_lever = IsResponsableOrAdmin().has_permission(request, self)
+        peut_cocher = self.peut_remplir_le_chantier(installation) and (
+            not installation.annule or passe_outre.est_directeur(request.user))
         return Response({**reception_du_chantier(installation),
+                         'remise': bloc_remise(installation, peut_cocher),
                          'peut_retirer_reserve': bool(peut_retirer),
                          'peut_lever_reserve': bool(peut_lever)})

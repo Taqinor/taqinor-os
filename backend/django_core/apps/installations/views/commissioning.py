@@ -514,3 +514,45 @@ class ModifierReserveView(ReserveDuChantierMixin, APIView):
                     f"Réserve modifiée : {'' if reecrite else avant + ' '}{', '.join(faits)}",
                     cite=citer_la_retouche(reserve, 'description', request.user) if reecrite else 'reserve')
         return Response(ligne_reserve(reserve))
+
+
+class RemiseClientRequete(serializers.Serializer):
+    """Lot 4 — ``{piece, remis}`` : la ligne cochée, et son nouvel état."""
+    piece = serializers.CharField(max_length=60)
+    remis = oa.BooleenStrict()
+
+
+class RemiseClientView(ReserveDuChantierMixin, APIView):
+    """Lot 4 — ``POST chantiers/<pk>/remise-client/`` ``{piece, remis}``
+    (contrat ``contract_samples/chantier_remise_client.json``) : coche ou
+    décoche une pièce remise au client. Case de terrain, mêmes droits que
+    joindre une photo à une réserve ; une ligne au journal par geste."""
+    permission_classes = [IsResponsableOrAdmin, DroitDeLaGrille('installation_gerer')]
+
+    @oa.extend_schema(
+        request=RemiseClientRequete,
+        responses={200: oa.OBJ, 400: oa.OBJ, 403: oa.OBJ, 404: oa.OBJ, 409: oa.OBJ})
+    def post(self, request, pk):
+        from .. import remise_client
+        chantier = self._chantier(request, pk)
+        corps = oa.corps_valide(RemiseClientRequete, request)
+        with transaction.atomic():
+            # Deux tablettes, un geste : le second attend et ne réécrit rien.
+            chantier = Installation.objects.select_for_update(of=('self',)).get(
+                pk=chantier.pk, company=request.user.company)
+            ligne = remise_client.pieces_a_remettre(chantier).get(corps['piece'])
+            if ligne is None:
+                raise ValidationError({'piece': 'Pièce inconnue pour ce chantier.'})
+            libelle, au_dossier = ligne
+            if corps['remis'] and not au_dossier:
+                raise ConflitEtat({'detail': (
+                    f"« {libelle} » n'est pas encore au dossier du chantier : "
+                    "ajoutez-la avant de la noter remise.")})
+            if chantier.annule:
+                passe_outre.franchir(
+                    {'detail': 'Chantier annulé : la remise au client ne se note plus.'},
+                    request=request, objet=chantier,
+                    effet='La remise est notée sur un chantier annulé.',
+                    geste=f'Remise au client notée sur le chantier annulé {chantier.reference}')
+            remise_client.noter(chantier, corps['piece'], libelle, corps['remis'], request.user)
+        return Response(remise_client.bloc_remise(chantier, True))

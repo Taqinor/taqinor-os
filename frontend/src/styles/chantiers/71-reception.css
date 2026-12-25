@@ -67,6 +67,11 @@
 .chantiers-v2 .ch-reception__pieces li > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
 .chantiers-v2 .ch-reception__pieces strong { font-weight: 500; }
 .chantiers-v2 .ch-reception__pieces small { display: block; font-size: 12px; color: var(--ch-texte-2); }
+/* Lot 4 — la case de la maquette (22 px, verte), toute la ligne se touche. */
+.chantiers-v2 .ch-reception__coche { flex: 1 1 auto; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.chantiers-v2 .ch-reception__coche:has(input:disabled) { cursor: default; }
+.chantiers-v2 .ch-reception__coche > input { flex: none; margin: 0; width: 22px; height: 22px; accent-color: var(--ch-ok); }
+.chantiers-v2 .ch-reception__coche > input + span { flex: 1 1 auto; min-width: 0; }
 /* ACHT1405 écart 6 — à droite de la ligne : la durée ou la référence, en gris
    (maquette « 25 ans ») ; « manque » en or, sans mot rouge à chaque ligne. */
 .chantiers-v2 .ch-reception__droit {
@@ -426,6 +431,12 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
    au téléphone la page y était coupée, et son défilement retombait à 0. Ici <body> ne coupe jamais en hauteur : la
    position ne bouge pas. Le verrou arrête toujours la molette et le doigt ; la barre de défilement reste, donc sans marge. */
 body[data-scroll-locked]:has(.chantiers-v2.ch-reception) { overflow: clip visible !important; margin-right: 0 !important; }
+
+/* RC12-1 — téléphone : « En cours · aucun essai » se lit en entier, sur deux lignes au besoin. */
+@media (max-width: 480px) {
+  .chantiers-v2 .ch-reception__etapes strong,
+  .chantiers-v2 .ch-reception__etapes small { white-space: normal; overflow: visible; text-overflow: clip; }
+}
 
 /* RC8-4 — téléphone : le compte des réserves passe à la ligne au lieu de déborder jusqu'au bord de la carte. */
 @media (max-width: 480px) {

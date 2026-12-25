@@ -18,7 +18,7 @@ vi.mock('../../../api/installationsApi', () => ({
   default: {
     getInstallation: vi.fn(), getRecette: vi.fn(), getRecettePompage: vi.fn(),
     getReservesChantier: vi.fn(), ajouterReserveChantier: vi.fn(), leverReserveChantier: vi.fn(),
-    retirerReserveChantier: vi.fn(), modifierReserveChantier: vi.fn(), joindrePhotoReserveChantier: vi.fn(),
+    retirerReserveChantier: vi.fn(), modifierReserveChantier: vi.fn(), noterRemiseClient: vi.fn(), joindrePhotoReserveChantier: vi.fn(),
     getPackRemise: vi.fn(), genererPackRemise: vi.fn(), getChantierArgent: vi.fn(), getChantierReception: vi.fn(),
   },
 }))
@@ -947,6 +947,56 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(document.querySelector('[data-etape="documents"] .ch-reception__barre').style.getPropertyValue('--reception-part')).toBe('50%')
     const une = feuille.slice(feuille.indexOf('.chantiers-v2 .ch-reception__etapes strong,'))
     expect(une.slice(0, une.indexOf('}'))).toMatch(/white-space: nowrap; overflow: hidden; text-overflow: ellipsis/)
+  })
+
+  it('lot 4 · « Remis au client » : les cases se cochent, la notice et les numéros de série se lisent ; refus : la case revient et le dit', async () => {
+    const lue = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const { remise } = reponseContrat('installations', 'chantier_reception').data
+    preparer({ inst: chantier({ garantie_installation_mois: 36 }) })
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [
+      { type: 'garanties', libelle: 'Garanties matériel & production', reference: null, present: true, obligatoire: true },
+      { type: 'as_built', libelle: 'Dossier as-built / schéma unifilaire', reference: null, present: false, obligatoire: true },
+    ] } })
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...lue, remise } })
+    monter()
+    const pose = await screen.findByRole('checkbox', { name: 'Garantie de pose : remis au client' })
+    const carte = pose.closest('section')
+    const compte = () => carte.querySelector('.ch-reception__compte').textContent
+    // Une seule garantie notée remise par le contrat ; le schéma manque : pas de case, « manque ».
+    expect(compte()).toBe('1 sur 4')
+    expect(document.querySelector('[data-etape="documents"] small').textContent).toBe('1 sur 4 · 1 manque')
+    expect(screen.getByRole('checkbox', { name: 'Garantie des panneaux : remis au client' })).toBeChecked()
+    expect(pose).not.toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: /Schéma/ })).toBeNull()
+    expect(carte.textContent).toContain('Numéros de série15 sur 15 relevés')
+    expect(screen.getByRole('checkbox', { name: "Notice simple d'utilisation : remis au client" })).toBeEnabled()
+
+    // Refus du serveur : sa phrase s'affiche, la case revient.
+    installationsApi.noterRemiseClient.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Chantier annulé.' } } })
+    fireEvent.click(pose)
+    expect(installationsApi.noterRemiseClient).toHaveBeenCalledWith(101, 'garantie-pose', true)
+    expect(await screen.findByText('Chantier annulé.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Garantie de pose : remis au client' })).not.toBeChecked())
+
+    // Accepté : la case reste, relue du serveur, et le compte suit.
+    installationsApi.noterRemiseClient.mockResolvedValue(reponseContrat('installations', 'chantier_remise_client'))
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...lue, remise: { ...remise, remis: { ...remise.remis, 'garantie-pose': remise.remis['garantie-panneaux'] } } } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Garantie de pose : remis au client' }))
+    await waitFor(() => expect(compte()).toBe('2 sur 4'))
+    cleanup()
+
+    // Sans le droit : les cases se lisent, éteintes ; sans notice ni série servies : « à joindre », aucune ligne de séries.
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...lue, remise: { ...lue.remise, peut_cocher: false } } })
+    monter()
+    expect(await screen.findByRole('checkbox', { name: 'Garantie de pose : remis au client' })).toBeDisabled()
+    expect(screen.getByText('à joindre')).toBeInTheDocument()
+    expect(screen.queryByText('Numéros de série')).toBeNull()
+  })
+
+  it('lot 4 RC12-1 · sous 480 px, l\'état d\'un temps passe à la ligne au lieu d\'être coupé', () => {
+    const telephone = feuille.slice(feuille.indexOf('/* RC12-1'), feuille.indexOf('/* RC8-4'))
+    expect(telephone).toMatch(/max-width: 480px/)
+    expect(telephone).toMatch(/__etapes small \{ white-space: normal; overflow: visible/)
   })
 
   it('ACHT1405 temps B · date de pose et équipe dans l\'en-tête, photo et note dictée de la réserve, tracé de la signature', async () => {

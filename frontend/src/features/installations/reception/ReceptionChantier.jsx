@@ -97,15 +97,36 @@ function rangerPieces(pieces, inst) {
   principales.sort((a, b) => rang(a) - rang(b))
   return { principales, autres, identifiants, detail }
 }
-const lignePiece = (l) => (
-  <li key={l.cle} className="ch-reception__piece" data-present={l.sans ? 'sans' : l.coche ? 'oui' : 'non'}>
-    {/* RC6-5 — un ÉTAT lu, pas une case : aucune route ne garde une coche de remise, donc rien ici ne ressemble
-        à une case à cocher (pastille ronde si la pièce est au dossier, tiret sinon ; jamais de curseur de main). */}
-    <span className="ch-reception__puce ch-reception__case" aria-hidden="true">{l.coche ? '✓' : '—'}</span>
-    <span><strong>{l.libelle}</strong>{l.sous ? <small>{l.sous}</small> : null}</span>
-    {l.droite ? <span className="ch-reception__droit">{l.droite}</span> : null}
-  </li>
-)
+/* Lot 4 — la notice et les numéros de série de la maquette, servis par `remise` (chantier_reception.json).
+   Hors du compte : le pack ne les exige pas. Sans produit à numéro de série : aucune ligne. */
+const lignesDeRemise = (remise) => [
+  { cle: 'notice', libelle: "Notice simple d'utilisation", coche: !!remise.notice, droite: remise.notice ? null : 'à joindre' },
+  remise.numeros_serie ? { cle: 'numeros_serie', libelle: 'Numéros de série', coche: remise.numeros_serie.releves >= remise.numeros_serie.attendus,
+    droite: `${remise.numeros_serie.releves} sur ${remise.numeros_serie.attendus} relevés` } : null,
+].filter(Boolean)
+// Ordre de la maquette : les garanties, la notice, le schéma, les numéros de série, les identifiants.
+const rangLigne = (l) => (l.cle.startsWith('garantie') ? 0 : ['notice', 'as_built', 'numeros_serie', 'monitoring'].indexOf(l.cle) + 1)
+/* Une pièce au dossier porte la CASE de la maquette dès que le serveur garde les coches (`remise`) ; sinon, et pour
+   une pièce qui manque (on ne remet pas ce qui n'existe pas), un ÉTAT lu : pastille ronde ou tiret (RC6-5). */
+const lignePiece = (l, cocher) => {
+  const texte = (
+    <>
+      <span><strong>{l.libelle}</strong>{l.sous ? <small>{l.sous}</small> : null}</span>
+      {l.droite ? <span className="ch-reception__droit">{l.droite}</span> : null}
+    </>
+  )
+  return (
+    <li key={l.cle} className="ch-reception__piece" data-present={l.sans ? 'sans' : l.coche ? 'oui' : 'non'}>
+      {l.cochable ? (
+        <label className="ch-reception__coche">
+          <input type="checkbox" checked={l.remis} disabled={!cocher} aria-label={`${l.libelle} : remis au client`}
+            onChange={(e) => cocher?.(l, e.target.checked)} />
+          {texte}
+        </label>
+      ) : <><span className="ch-reception__puce ch-reception__case" aria-hidden="true">{l.coche ? '✓' : '—'}</span>{texte}</>}
+    </li>
+  )
+}
 
 // Rejeu direct — la réception se fait une fois la pose terminée (« Installé »).
 const RANG_INSTALLE = canonicalRank('installe')
@@ -176,6 +197,7 @@ export default function ReceptionChantier() {
   }
   const [echeance, setEcheance] = useState('')
   const [responsable, setResponsable] = useState('')
+  const [coches, setCoches] = useState({}) // cases « Remis au client » : l'état voulu, avant la réponse
   const [aSigner, setASigner] = useState(false)
   const [suite, setSuite] = useState(null)
   const [notee, setNotee] = useState(null)
@@ -303,7 +325,17 @@ export default function ReceptionChantier() {
   // Rejeu (2) — UNE liste, comme la maquette : toutes les pièces servies se lisent sans tiroir, et
   // le compte suit les LIGNES visibles (« 4 sur 6 » = quatre cases cochées sous les yeux). L'accès
   // à l'application qui manque compte pour une ligne.
-  const lignes = [...remis.principales, ...remis.autres]
+  const remise = reception.remise ?? null
+  const lignes = [...remis.principales, ...(remise ? lignesDeRemise(remise) : [])].sort((a, b) => rangLigne(a) - rangLigne(b)).concat(remis.autres).map((l) => {
+    const note = coches[l.cle] ?? !!remise?.remis?.[l.cle]
+    return { ...l, cochable: !!remise && !l.sans && (l.coche || note), remis: note }
+  })
+  const estRemise = (l) => (remise ? l.remis : l.coche)
+  const cocherPiece = remise?.peut_cocher === true && !occupe ? (l, valeur) => {
+    const oublier = () => setCoches((c) => Object.fromEntries(Object.entries(c).filter(([cle]) => cle !== l.cle)))
+    setCoches((c) => ({ ...c, [l.cle]: valeur }))
+    geste('pack', () => installationsApi.noterRemiseClient(id, l.cle, valeur), oublier).then(oublier)
+  } : null
   // Rejeu G7 — UNE lecture : le compte est celui des PIÈCES servies par le pack (les garanties
   // sont une pièce, lue en trois lignes), moins celles que le serveur dit « Non concerné ».
   // Tour 3 (Y3) — seules les pièces OBLIGATOIRES comptent (une facultative absente n'est pas un
@@ -311,9 +343,10 @@ export default function ReceptionChantier() {
   // Tour 4 (RC4-6) — le compte se lit sur les LIGNES obligatoires visibles (les garanties font trois lignes).
   const comptees = lignes.filter((l) => l.compte)
   const totalLignes = comptees.length
-  const remises = comptees.filter((l) => l.coche).length
-  const facultatives = pieces.filter((p) => !horsCompte(p) && p.obligatoire === false)
-  const facultativesRemises = facultatives.filter((p) => p.present).length
+  const remises = comptees.filter(estRemise).length
+  // Lot 4 — avec les cases, « N sur M » compte ce qui est REMIS ; ce qui n'est pas encore au dossier se dit à part.
+  const facultatives = remise ? lignes.filter((l) => !l.compte && !l.sans) : pieces.filter((p) => !horsCompte(p) && p.obligatoire === false)
+  const facultativesRemises = facultatives.filter((p) => (remise ? p.remis : p.present)).length
   const acte = dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte) ?? null
   const sansMontant = !!acte?.sans_montant // profil terrain : le serveur lui sert l'acte sans montant
   const action = acte && !annule ? actionPrincipale(acte) : null
@@ -383,18 +416,19 @@ export default function ReceptionChantier() {
   // ACHT1405 écart 7 — chaque temps tient sur UNE ligne (maquette : « Fait · 6 sur 6 »,
   // « En cours · 1 notée », « 6 sur 7 · 1 manque », « À faire avec le client ») : mots courts.
   const manquantes = totalLignes - remises
+  const absentes = comptees.filter((l) => !l.coche).length
   // Rejeu G5 — ce que le dialogue de signature annonce avant de continuer (rien d'inventé :
   // les comptes de cet écran ; des réserves non lues sont dites non disponibles).
   const rappels = [
     juges.length === 0 ? "Aucun essai n'est saisi pour ce chantier." : null,
     reservesInconnues ? 'Les réserves ne sont pas disponibles pour votre compte.' : null,
     ouvertes.length ? `${pluriel(ouvertes.length, 'réserve')} ouverte${ouvertes.length > 1 ? 's' : ''} : ${ouvertes.length > 1 ? 'elles restent' : 'elle reste'} à lever après la signature.` : null,
-    pieces.length && manquantes ? `${manquantes} pièce${manquantes > 1 ? 's' : ''} obligatoire${manquantes > 1 ? 's' : ''} du dossier ${manquantes > 1 ? 'manquent' : 'manque'} encore.` : null,
+    pieces.length && absentes ? `${absentes} pièce${absentes > 1 ? 's' : ''} obligatoire${absentes > 1 ? 's' : ''} du dossier ${absentes > 1 ? 'manquent' : 'manque'} encore.` : null,
   ].filter(Boolean)
   const etapes = [
     ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'aucun essai'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
     ['reserves', 'Réserves', reservesInconnues ? 'non disponibles' : ouvertes.length ? pluriel(ouvertes.length, 'ouverte') : (reserves.length ? 'toutes levées' : (versRemise ? 'aucune' : 'aucune notée')), !reservesInconnues && ouvertes.length === 0 && (reserves.length > 0 || versRemise)],
-    ['documents', 'Documents remis', pieces.length ? `${remises} sur ${totalLignes}${manquantes ? ` · ${manquantes} manque${manquantes > 1 ? 'nt' : ''}` : ''}` : 'pack à préparer', pieces.length > 0 && manquantes === 0],
+    ['documents', 'Documents remis', pieces.length ? `${remises} sur ${totalLignes}${absentes ? ` · ${absentes} manque${absentes > 1 ? 'nt' : ''}` : ''}` : 'pack à préparer', pieces.length > 0 && manquantes === 0],
     ['signature', 'Signature', annule ? 'Chantier annulé' : receptionneSansPv ? 'Réceptionné sans PV' : (ETAT_ACTE[acte?.statut] ?? 'Acte à préparer'), acte?.statut === 'signe'],
   ]
   // Part faite des documents : la barre du temps 3 se remplit d'autant (maquette : or sur 86 %).
@@ -593,7 +627,6 @@ export default function ReceptionChantier() {
             if (description) {
               setNotee(null); setFaite(null)
               geste('reserves', async () => {
-                // Gardé : le journal dit « (Recette) » ; le changer se décide au serveur (voir le rapport, tour 5).
                 const creee = (await installationsApi.ajouterReserveChantier(id, { description, origine: ORIGINES_RESERVE[0].value, bloquante: false, date_echeance: echeance || null, responsable: responsable.trim() }))?.data
                 setTexte(''); setEcheance(''); setResponsable('')
                 // La réserve est notée ; sa photo part ensuite (un refus de la photo se lit sous le champ).
@@ -633,8 +666,8 @@ export default function ReceptionChantier() {
       <aside className="ch-reception__droite" aria-label="Remise et signature" data-courant={courant === 'documents' || courant === 'signature' ? 'oui' : 'non'}>
         {/* ACHT1405 écart 6 — « Remis au client aujourd'hui » à la forme de la maquette :
             les garanties avec leur durée, le schéma, puis la carte « Identifiants de
-            l'application ». Tout vient des pièces SERVIES du pack (présentes ou non) :
-            aucune route ne garde une coche « remis », la case se LIT. Les pièces que
+            l'application ». Tout vient des pièces SERVIES du pack (présentes ou non) ;
+            les coches « remis » sont celles du journal du chantier (lot 4). Les pièces que
             la maquette ne montre pas suivent dans la MÊME liste (plus de tiroir : il
             poussait le bouton doré hors de la fenêtre), puis « Générer le pack de remise ». */}
         <section id="reception-documents" className="ch-reception__docs" aria-labelledby="reception-documents-titre" tabIndex={-1}>
@@ -647,7 +680,7 @@ export default function ReceptionChantier() {
               {/* Rejeu E11/G6 — seule CETTE zone défile (ombre en bas tant qu'il reste des lignes,
                   atteignable au clavier) ; « Générer le pack de remise » reste dessous, toujours visible. */}
               <div className="ch-reception__defile"><div className="ch-reception__vue" role="group" aria-label="Pièces remises" tabIndex={0}>
-                <ul className="ch-reception__pieces">{lignes.map(lignePiece)}</ul>
+                <ul className="ch-reception__pieces">{lignes.map((l) => lignePiece(l, cocherPiece))}</ul>
               </div></div>
               {remis.detail ? <p className="ch-reception__detail" title={remis.detail}>{remis.detail}</p> : null}
               {facultatives.length ? <p className="ch-reception__note ch-reception__facultatives">{`En plus, hors compte : ${facultativesRemises} pièce${facultativesRemises > 1 ? 's' : ''} facultative${facultativesRemises > 1 ? 's' : ''} remise${facultativesRemises > 1 ? 's' : ''} sur ${facultatives.length}.`}</p> : null}

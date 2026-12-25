@@ -13,7 +13,8 @@ from django.utils import timezone
 
 from apps.crm.models import Lead
 from apps.installations import carte_chantier
-from apps.installations.models import Installation, Reserve
+from apps.installations.models import DocumentProjet, Installation, Reserve
+from apps.installations.tests_argent_chantier import ArgentChantierTests, _auth
 from apps.installations.tests_carte_chantier import BASE, CarteChantierTests
 
 CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
@@ -109,3 +110,86 @@ class FicheLot4Tests(TestCase):
         for _ in range(4):
             self._reserve(self._chantier())
         self.assertEqual(compter(6), avec_2)
+
+
+class RemiseClientTests(TestCase):
+    """Point 7 — « Remis au client aujourd'hui » : les cases de la maquette se
+    cochent, et le journal du chantier les garde."""
+    setUp = ArgentChantierTests.setUp
+    _user = ArgentChantierTests._user
+    MODELE = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                         / 'chantier_remise_client.json').read_text(encoding='utf-8'))
+
+    def _remise(self, user=None):
+        r = _auth(user or self.directeur).get(f'{BASE}{self.inst.pk}/reception/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data['remise']
+
+    def _noter(self, user, piece='garantie-pose', remis=True, **entetes):
+        return _auth(user).post(f'{BASE}{self.inst.pk}/remise-client/',
+                                {'piece': piece, 'remis': remis}, format='json', **entetes)
+
+    def _garantie_de_pose(self):
+        Installation.objects.filter(pk=self.inst.pk).update(garantie_installation_mois=36)
+
+    def test_cocher_puis_decocher_garde_la_trace(self):
+        self._garantie_de_pose()
+        self.assertEqual(self._remise()['remis'], {})
+        r = self._noter(self.technicien)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(set(r.data), set(self.MODELE['exemple']))
+        self.assertEqual(set(r.data['remis']['garantie-pose']), {'le', 'par'})
+        self.assertEqual(self._remise()['remis'], r.data['remis'])
+        self.assertEqual(self._noter(self.technicien).status_code, 200)  # déjà coché
+        lignes = self.inst.activites.filter(field='remise_client:garantie-pose')
+        self.assertEqual(lignes.count(), 1)
+        fil = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/fil/').data['entrees']
+        self.assertIn('Garantie de pose : Pas remis → Remis au client', [e['titre'] for e in fil])
+        self.assertEqual(self._noter(self.directeur, remis=False).data['remis'], {})
+        self.assertEqual(lignes.count(), 2)  # rien d'effacé
+
+    def test_une_piece_absente_du_dossier_ne_se_remet_pas(self):
+        for piece in ('garantie-pose', 'notice', 'numeros_serie'):
+            r = self._noter(self.directeur, piece)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertIn("n'est pas encore au dossier", r.data['detail'])
+        self.assertEqual(self._noter(self.directeur, 'inconnue').status_code, 400)
+        self.assertEqual(self._remise()['remis'], {})
+
+    def test_notice_et_numeros_de_serie(self):
+        from apps.sav.models import Equipement
+        remise = self._remise()
+        self.assertIsNone(remise['notice'])
+        self.assertEqual(remise['numeros_serie'], {'releves': 0, 'attendus': 3})
+        produit_id = self.inst.bom[0]['produit_id']
+        for n in range(3):
+            Equipement.objects.create(company=self.company, installation=self.inst,
+                                      produit_id=produit_id, numero_serie=f'L4-{n}')
+        DocumentProjet.objects.create(company=self.company, installation=self.inst,
+                                      type_doc='manuel_om', titre='Notice simple')
+        remise = self._remise()
+        self.assertEqual(remise['numeros_serie'], {'releves': 3, 'attendus': 3})
+        self.assertEqual(remise['notice'], {'titre': 'Notice simple'})
+        for piece in ('notice', 'numeros_serie'):
+            self.assertEqual(self._noter(self.directeur, piece).status_code, 200)
+
+    def test_droits_portee_et_chantier_annule(self):
+        self._garantie_de_pose()
+        self.assertEqual(self._noter(self.commercial).status_code, 403)
+        self.assertEqual(self._noter(self._user('Technicien')).status_code, 404)
+        self.assertIs(self._remise(self.technicien)['peut_cocher'], True)
+        Installation.objects.filter(pk=self.inst.pk).update(annule=True)
+        self.assertIs(self._remise(self.technicien)['peut_cocher'], False)
+        self.assertEqual(self._noter(self.technicien).status_code, 409)
+        self.assertEqual(self._noter(self.directeur).status_code, 409)
+        r = self._noter(self.directeur, HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertEqual(r.status_code, 200, r.data)
+
+    def test_une_autre_societe_recoit_404(self):
+        self._garantie_de_pose()
+        directeur, chantier = self.directeur, self.inst
+        ArgentChantierTests.setUp(self)  # une seconde société, ses comptes
+        self.inst, voisin = chantier, self.directeur
+        self.assertNotEqual(voisin.company_id, directeur.company_id)
+        self.assertEqual(self._noter(voisin).status_code, 404)
+        self.assertEqual(self._remise(directeur)['remis'], {})
