@@ -188,6 +188,20 @@ describe('InstallationDetail — ACHT3 gestes refusés masqués', () => {
     expect(screen.getByText('412')).toBeInTheDocument()
   })
 
+  it.each([
+    ['refusée', 'residentiel', { recette: false, recette_pompage: true }, false],
+    ['de pompage refusée', 'agricole', { recette: true, recette_pompage: false }, false],
+    ['permise', 'residentiel', { recette: true, recette_pompage: false }, true],
+    ['de pompage permise', 'agricole', { recette: false, recette_pompage: true }, true],
+  ])('Technicien, fiche de recette %s : « Noter mes relevés » suit le droit servi', async (_cas, type_installation, ecritures, offert) => {
+    const user = userEvent.setup()
+    rendre({ id: 25, reference: 'CH-25', statut: 'installe', annule: false, mes_tension: '412', peut_modifier: false, peut_remplir: true, type_installation, ecritures },
+      { role: 'normal', role_nom: 'Technicien', permissions: ['chantiers_voir', 'installation_gerer', 'intervention_gerer'] })
+    await ouvrirJalons(user)
+    expect(await screen.findByText('412')).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: 'Noter mes relevés' })).toHaveLength(offert ? 1 : 0)
+  })
+
   // G2 (ACHT1529) — redater ou annuler une intervention : bureau seul.
   it('interventions : « Éditer » et « Annuler l\'intervention » suivent les clés de droit servies', async () => {
     const user = userEvent.setup()

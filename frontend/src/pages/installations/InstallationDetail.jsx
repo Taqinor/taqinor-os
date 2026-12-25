@@ -1624,7 +1624,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <Hint>Mise en service enregistrée le {formatDate(current.date_mise_en_service)}.</Hint>
               )}
               <MiseEnService installation={current} mes={mes} setMes={setMes} busy={mesBusy} onEnregistrer={saveMes}
-                peutGerer={peutGerer} peutRelever={grilleGerer} onOuvrirRecette={() => setDemandeRecette((n) => n + 1)} />
+                peutGerer={peutGerer} peutRelever={grilleGerer && current.ecritures?.[current.type_installation === 'agricole' ? 'recette_pompage' : 'recette'] !== false} onOuvrirRecette={() => setDemandeRecette((n) => n + 1)} />
               {current.type_installation === 'industriel' && (
                 <div className="flex flex-col gap-1" data-testid="reception-definitive">
                   {current.date_reception_definitive ? (
