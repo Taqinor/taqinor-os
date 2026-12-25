@@ -1011,9 +1011,8 @@ const lireEquipes = async () => {
   try { const l = await toutesLesPages((params) => installationsApi.getEquipesTerrain(params, { suppressErrorToast: true }), { actif: true }); return Array.isArray(l) ? l : [] } catch { return [] }
 }
 
-// `cible.equipe_id` : l'équipe ANNONCÉE (remède, ligne où la carte est déposée). Une pose déjà datée
-// la reçoit avec sa date (`deplacer-pose`) ; à la première date, `planifier-pose` ne la pose pas :
-// elle s'écrit ensuite, sinon la pose s'afficherait sur la ligne de la personne (tour 3, G3).
+// `cible.equipe_id` : l'équipe ANNONCÉE (remède, ligne où la carte est déposée). `deplacer-pose` l'écrit avec
+// la date ; `planifier-pose` (première date) non : elle s'écrit ensuite, sinon la pose irait à la personne (G3).
 // `cible.replanifier` : le chantier a déjà une date (en cours, en retard, conflit) —
 // le dialogue dit « Replanifier la pose », le geste est le même.
 // `onEcrit` : appelé dès que la pose est écrite, avant le message au client, pour relire la grille
@@ -1246,8 +1245,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
     // ACHT1935 — les jours DÉJÀ datés que l'on déplace ; liste non lue : le jour de la carte.
     const aBouger = datees.length || plusieurs ? ouvertes : !suite?.lignes && cible.ancienne_date && cible.intervention_id != null ? [{ ...lue, id: cible.intervention_id }] : []
     const enUnAppel = aBouger.length > 0
-    let datee = false
-    let jalonEnCours = null
+    let [datee, jalonEnCours] = [false, null]
     const jalonsVers = [...aSuivre.filter((x) => !rendus.some((r) => r.id === x.id)), ...rendus.map((r) => ({ ...r, vers: r.date }))]
     try {
       // Pose déjà datée : UN appel, tout bouge ou rien, avec son équipe et ce qui la suit (`deplacer-pose`).
