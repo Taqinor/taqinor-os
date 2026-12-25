@@ -644,3 +644,25 @@ class MessagesDuRejeuFinalTests(SimpleTestCase):
         with mock.patch.object(suivi_client, '_documents_de_la_vente', return_value=[{}, {}]), \
                 mock.patch.object(suivi_client, '_comptes_rendus', return_value=[{}]):
             self.assertEqual(suivi_client.nombre_de_documents_du_client(None), 3)
+
+
+class SocieteDuLienTests(SimpleTestCase):
+    """ACHT1932 — l'aperçu du lien partagé dit le nom de la société (profil),
+    lu par ``frontend/nginx.conf`` ; lien non servi : le 404 neutre."""
+
+    def _lire(self, chemin, interv, nom='Atlas "Solaire" & Fils'):
+        from django.test import Client
+        with mock.patch.object(public_views, '_intervention_du_lien_client', return_value=interv), \
+                mock.patch.object(public_views, '_intervention_du_rapport', return_value=interv), \
+                mock.patch.object(public_views.PublicApercuThrottle, 'allow_request', return_value=True), \
+                mock.patch('apps.installations.suivi_client._societe', return_value={'nom': nom}):
+            return Client().get(f'/api/django/public/installations/{chemin}/{"j" * 32}/societe/', HTTP_HOST='localhost')
+
+    def test_nom_echappe_pour_les_deux_liens(self):
+        for chemin in ('intervention', 'intervention-rapport'):
+            r = self._lire(chemin, SimpleNamespace(company=None))
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.content.decode(), 'Atlas &quot;Solaire&quot; &amp; Fils — ')
+            self.assertEqual(r['Cache-Control'], 'private, no-store')
+            self.assertEqual(self._lire(chemin, SimpleNamespace(company=None), None).content, b'')
+            self.assertEqual(self._lire(chemin, None).status_code, 404)
