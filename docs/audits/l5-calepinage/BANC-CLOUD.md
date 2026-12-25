@@ -3055,3 +3055,14 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 - **Hérité de `main`, à trancher** : sur le plan 2D de l'ERP, les panneaux portrait d'un ancien document sans sens écrit sont dessinés couchés et se chevauchent (304 sur 608).
 - Tests probants (4 mutations rouges) ; 1 assertion retirée (7 → 8), légitime. vitest 70 + 192 + 1 341 + 145 ; Django 30 + 259 + 132 + 26 ; flake8, imports 22, 4 gardes. `planche.py` 1 995 lignes.
 - Non vérifié : rendu WeasyPrint final (HTML et SVG seulement).
+
+## `lot69/cloud-chiffres-sur-main` @ `52e429194d` (sur `main` `29793b5c2c`) — un seul kWc par pose (lane du banc ; **contre-vérification Opus lancée — ne pas reprendre avant son verdict**) ; la carte de taille reste NON corrigée
+
+**Aucun prix, total, ligne ni PDF ne change : 24 devis de `main` relus, 24/24 identiques.**
+
+- **Deux kWc (apporté par la PR #1734)** : la lane tient 8,58 pour juste (12 modules × 715 Wc) et 8,605 (= 7 × 715 + 5 × 720) pour faux. Cause : `apps/ventes/domain/resynchronisation.py::kwc_vendu_du_layout` lisait la racine `result.kwc`, non mise à jour par `b6ee0d9d16` puis `91a750d8a4` ; il lit maintenant `geometrie.lire_layout` dès qu'un pan a une fiche module. Test (6 poses) rouge → vert (8,605 ≠ 8,58 ; 5,76 ≠ 5,72 ; 6,0 ≠ 5,5). **Le vérificateur doit d'abord trancher lequel des deux chiffres est le vrai** (une pose à deux modèles de module ferait de 8,605 la vraie puissance posée).
+- Avec « +1 panneau » puis resynchronisation : seul le kWc rendu au vendeur change (9,28 → 9,23 ; 26,87 → 26,27) sur 12 devis brouillon / envoyé ; lignes, TTC, HTML, études : 0 écart.
+- **Troisième lecteur NON corrigé (fichier interdit)** : `apps/ventes/domain/geometrie.py::extract_roof_config` diverge encore sur 2 poses sur 6 (8,605 ≠ 8,58 ; 5,76 ≠ 5,72). **Le JSON public `roof_layout` d'un devis envoyé porte 5,76 quand la page affiche 5,68** — identique sur `main` ; affichage côté client non vérifié.
+- **Carte de taille (prix affiché ≠ prix écrit, 12 cas sur 63) : ARRÊTÉ, non repris.** `af18f5501f` ne s'applique pas seul : il dépend d'une chaîne de 10 commits de `cloud6b-suite` (crée `domain/plan_taille.py`, `domain/application_taille.py`, touche `offres_tailles.py`, `regles_calcul.py`, `views/devis_etudes.py`, `DevisOffresTailles.jsx`), dont le barème de transport n'est pas audité. Ce défaut reste donc dans `main` ; le juge de `cloud6b-suite` (en cours) dira si la chaîne est reprenable.
+- Tests : 342, 183, 302, 171, 86 + 77 + 30 + 26 OK ; flake8, imports 22, `makemigrations`, 5 gardes. `resynchronisation.py` 1 993 → 1 994 lignes.
+- Quatrième signalement PVGIS (2 tentatives refusées, fabrication de devis lancée sans la coupure) : même cause, consigne déjà durcie.
