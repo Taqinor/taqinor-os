@@ -199,6 +199,13 @@ test('avecPasseOutre pose l’en-tête sur un objet simple et sur des AxiosHeade
   assert.equal(axiosLike._passeOutre, true)
 })
 
+test('avecPasseOutre rend le droit au refresh : `_retry` faux, `_passeOutre` vrai', () => {
+  // La session a expiré pendant le dialogue : le rejeu doit pouvoir la rafraîchir.
+  const config = avecPasseOutre({ _retry: true })
+  assert.equal(config._retry, false)
+  assert.equal(config._passeOutre, true)
+})
+
 test('sans dialogue branché la réponse est non', async () => {
   assert.equal(await demanderPasseOutre('Figé.'), false)
 })

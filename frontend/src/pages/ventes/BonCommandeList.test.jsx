@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import ventesReducer from '../../features/ventes/store/ventesSlice'
 
@@ -17,6 +18,7 @@ vi.mock('../../api/ventesApi', () => ({
     getBonsCommande: vi.fn(() => Promise.resolve({ data: [] })),
     livrerPartielBC: vi.fn(),
     getBonCommandePdf: vi.fn(),
+    patchBonCommande: vi.fn(),
   },
 }))
 // La liste ne doit toucher aucun réseau au montage — on neutralise le thunk
@@ -27,6 +29,7 @@ vi.mock('../../features/ventes/store/ventesSlice', async (importOriginal) => {
   return { ...actual, fetchBonsCommande: () => ({ type: 'ventes/fetchBonsCommande/noop' }) }
 })
 
+import crmApi from '../../api/crmApi'
 import ventesApi from '../../api/ventesApi'
 import BonCommandeList from './BonCommandeList'
 
@@ -47,18 +50,18 @@ const BC_AVEC_RELIQUAT = {
   ],
 }
 
-function makeStore(bonsCommande = []) {
+function makeStore(bonsCommande = [], auth = {}) {
   return configureStore({
-    reducer: { ventes: ventesReducer },
+    reducer: { ventes: ventesReducer, auth: () => auth },
     preloadedState: {
       ventes: { devis: [], bonsCommande, factures: [], loading: false, error: null, pdfLoading: false },
     },
   })
 }
 
-function renderPage(bonsCommande) {
+function renderPage(bonsCommande, auth) {
   return render(
-    <Provider store={makeStore(bonsCommande)}>
+    <Provider store={makeStore(bonsCommande, auth)}>
       <MemoryRouter><BonCommandeList /></MemoryRouter>
     </Provider>,
   )
@@ -120,5 +123,59 @@ describe('BonCommandeList — ZSAL8 PDF', () => {
     renderPage([BC_AVEC_RELIQUAT])
     fireEvent.click(screen.getByRole('button', { name: 'PDF' }))
     await waitFor(() => expect(ventesApi.getBonCommandePdf).toHaveBeenCalledWith(1))
+  })
+})
+
+describe('BonCommandeList — client d\'un BC confirmé (passe-outre)', () => {
+  const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['passe_outre_directeur'] }
+  const RESPONSABLE = { role: 'responsable', role_nom: 'Responsable', permissions: ['ventes_creer'] }
+
+  async function ouvrirEdition(auth) {
+    crmApi.getClients.mockResolvedValue({ data: [
+      { id: 5, nom: 'Client Test' }, { id: 6, nom: 'Autre Client' },
+    ] })
+    const user = userEvent.setup()
+    renderPage([BC_AVEC_RELIQUAT], auth)
+    await user.click(screen.getByRole('button', { name: 'Éditer' }))
+    const dialog = await screen.findByRole('dialog')
+    return { user, dialog, champ: within(dialog).getByRole('combobox') }
+  }
+
+  async function choisirAutreClient(user, champ) {
+    await user.click(champ)
+    await user.click(await screen.findByRole('option', { name: /Autre Client/ }))
+  }
+
+  it('le Directeur change le client d\'un BC confirmé', async () => {
+    ventesApi.patchBonCommande.mockResolvedValue({ data: { ...BC_AVEC_RELIQUAT, client: 6 } })
+    const { user, dialog, champ } = await ouvrirEdition(DIRECTEUR)
+    expect(champ).toBeEnabled()
+    await choisirAutreClient(user, champ)
+    await user.click(within(dialog).getByRole('button', { name: 'Mettre à jour' }))
+    await waitFor(() => expect(ventesApi.patchBonCommande).toHaveBeenCalledWith(
+      1, expect.objectContaining({ client: 6 })))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('« Annuler » au passe-outre : formulaire ouvert, aucune erreur', async () => {
+    ventesApi.patchBonCommande.mockRejectedValue({
+      response: { status: 409, data: {
+        detail: 'Un bon de commande confirmé ne change plus de devis ni de client.',
+        passe_outre: 'directeur',
+      } },
+    })
+    const { user, dialog, champ } = await ouvrirEdition(DIRECTEUR)
+    await choisirAutreClient(user, champ)
+    const bouton = within(dialog).getByRole('button', { name: 'Mettre à jour' })
+    await user.click(bouton)
+    await waitFor(() => expect(ventesApi.patchBonCommande).toHaveBeenCalled())
+    await waitFor(() => expect(bouton).toBeEnabled())
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('un responsable voit le champ Client désactivé', async () => {
+    const { champ } = await ouvrirEdition(RESPONSABLE)
+    expect(champ).toBeDisabled()
   })
 })
