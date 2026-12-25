@@ -2678,3 +2678,19 @@ Non vérifié : la page de proposition dans un navigateur (sonde au niveau des f
 - Conflit avec `integration-86` : un seul, `useCompositionEcran.js` ; résolution proposée par la lane (5 lignes : `body.lead` ; sinon `body.phase = phaseSansLead` ; `body.devis = Number(editId)`) — à jouer.
 - **À TRANCHER, relevé par la lane** : sur un devis envoyé sans ville saisie, l'aperçu à l'écran se complète avec la ville du client alors que le document ne la suit pas (deux chiffres pour une valeur).
 - Non vérifié : navigateur, chiffres de bout en bout, tests après fusion.
+
+## CONTRE-VÉRIFIÉE (Opus) : `lot69/cloud-pose-en-l-corrige` @ `eae7e793ec` — **PEUT ÊTRE REPRISE** (aucune régression apportée par le delta) ; un défaut hérité reste ouvert (lane lancée) ; conflit avec le nouveau `main` (`remplissageAiles.ts`, traité par la lane `cloud-sur-main`)
+
+| Sondes du vérificateur | ancien `main` | `53e3422502` | tête |
+|---|---|---|---|
+| Plan 2D, 268 documents portrait écrits par `main` | **268 faux, 14 627 paires, écart 882 mm** | — | **0 paire, 0 hors pan, 0,0 mm** |
+| Plan 2D, 268 documents paysage | référence | — | identiques 308/308 pans |
+| Pose libre, portrait → Auto / paysage → Auto / les deux | 9/9 | 2/9, 0/9, 0/9 | **25/25 partout** |
+| Portrait avec UN panneau tourné à la main (40 documents) | 40 faux, 541 paires | — | **40 faux, 541 paires** |
+
+- Établi aussi : l'écart « 82–99 mm » que le banc avait rapporté est un artefact de sonde (module sans `pmaxWc`) — 0,0 mm avec un module complet. 192 poses mixtes (532 pans) : 0 chevauchement en 3D, 2D et repli. Sélecteur : écran = document = relu 50/50. Serveur réel : 228 documents, 0 erreur. Tests neufs probants (8/10 rouges avant, mutations rouges). Vitest tout vert (114, 1 217, 145, 151, 218, 75, 58), build et check rc 0. Sans conflit avec `integration-86` `6c28719792` ni `cloud-banc86`.
+1. **CORRECTION, vue d'un client (héritée de `main`, mais encore ÉCRITE par la tête)** : dès qu'un module du pan est tourné à la main, `orientationDocument.ts::orientationEmise` n'écrit pas `panelOrientation` et `modulesGeo.ts::modulesDuDocument` devine « paysage » : plan 2D faux pour les modules non tournés — portrait 40/40, auto 8/31, paysage 0/33 (104 poses libres sur 228 ont 1 à 5 modules tournés). 3D client : 26/104 avec un module de 1,134 m (`proposition.ts::inferPanelPose` ne connaît que les cotes du 720 W). **« Seulement de vieux documents », écrit par le banc, était faux.** Lane lancée.
+3. **À TRANCHER (apporté par la branche, dès `53e3422502`)** : pose LIBRE rouverte sur un toit plat — le document garde **52 modules / 37,44 kWc**, la carte affiche **« 46 × 720 W, 33,12 kWc »** ; le recalcul verrouillé diffère sur 19 poses sur 228. Vu sans WebGL, sur un seul toit.
+4. À trancher (hérité) : changer l'inclinaison en pose libre garde les positions — écran = document 0/9 (1/9 sur `main`), avec chevauchements.
+5. À trancher (hérité) : la visionneuse de repli dessine toujours des boîtes 2384 × 1303 ; sens désormais juste 616/616 pans, mais paires en hausse (portrait 19 478 → 21 217).
+- Non vérifié : rendu WebGL réel ; sondes « main » faites sur l'ancien `main`.
