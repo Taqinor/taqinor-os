@@ -806,13 +806,17 @@ def etat_et_action(chantier, retard, faits):
     serveur) passe devant la phrase de l'étape ; sinon la carte dit l'étape
     utile (``etape_utile``), la même que la fiche. Le petit bouton « Matériel
     à commander » suit les manques, quelle que soit l'étape."""
+    from .entete_chantier import _jour
     if chantier.annule:
         return None, None
     action = ({'libelle': 'Matériel à commander', 'geste': 'commander_manques'}
               if faits['manques'] else None)
     if retard and retard.get('en_retard'):
         jours = _pluriel(retard['jours'], 'jour', 'jours')
-        return {'niveau': 'a_regler', 'libelle': f'En retard de {jours}'}, action
+        # C5-4 : la prochaine journée planifiée d'une pose en cours, sauf si l'équipe y est aujourd'hui.
+        suite = faits.get('prochaine_pose') if not faits.get('pose_du_jour') else None
+        reprise = f', reprise le {_jour(suite)}' if suite else ''
+        return {'niveau': 'a_regler', 'libelle': f'En retard de {jours}{reprise}'}, action
     _cle, niveau, libelle = etape_utile(chantier, faits)
     return {'niveau': niveau, 'libelle': libelle}, action
 

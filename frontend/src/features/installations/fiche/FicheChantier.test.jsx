@@ -751,6 +751,14 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       expect(api.getLienWhatsappChantier).not.toHaveBeenCalled()
     })
 
+    it.each([
+      ['Maison Opposée', OPPOSE, { appeler: null, whatsapp: null, refus: MOTIF }],
+      ['Maison Sans Nouvelle', { peut_appeler: true, motif: null }, { appeler: `tel:${telephone}`, whatsapp: 'https://wa.me/212600000000', refus: null }],
+    ])('D-CHL5-5 — fiche de « %s », neuf jours sans nouvelle : seul le refus ferme le contact, jamais le silence', async (client_nom, site, attendu) => {
+      ouvrir({ servi: { ...servi(site), client_nom, sans_nouvelle_jours: 9 }, auth: DIRECTEUR })
+      await vi.waitFor(() => expect(contact()).toMatchObject(attendu))
+    })
+
     it('numéro sans WhatsApp possible : l’appel reste, WhatsApp est fermé avec son motif', async () => {
       ouvrir({ servi: servi({ telephone: '1234', peut_appeler: true, motif: null }), auth: DIRECTEUR })
       await vi.waitFor(() => expect(contact()?.appeler).toBe('tel:1234'))

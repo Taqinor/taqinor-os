@@ -352,6 +352,38 @@ class CarteChantierTests(TestCase):
                 date_livraison_prevue=datetime.date(2026, 12, jour))
         self.assertEqual(self._liste()[inst.pk]['livraison_prevue'], '2026-12-22')
 
+    def test_retard_en_cours_dit_le_jour_de_reprise(self):
+        """C5-4 (Hôtel Al Kasbah) — pose en cours, fin prévue dépassée de 2
+        jours, journée planifiée à J+3 : la carte et la fiche disent la
+        reprise. Aucune reprise dite sans journée à venir, ni quand une pose
+        est prévue aujourd'hui même, ni pour une pose annulée."""
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.models import Intervention
+        from core.dates import aujourd_hui_local
+        jour = aujourd_hui_local()
+
+        def cree(*decalages, annulee=None):
+            inst = self._chantier()
+            Installation.objects.filter(pk=inst.pk).update(
+                statut=Installation.Statut.EN_COURS,
+                date_pose_prevue=jour - datetime.timedelta(days=4),
+                date_pose_fin_prevue=jour - datetime.timedelta(days=2))
+            for n in decalages:
+                Intervention.objects.create(
+                    company=self.company, installation=inst, type_intervention='pose',
+                    date_prevue=jour + datetime.timedelta(days=n), annulee=n == annulee)
+            return inst
+        reprise = f'En retard de 2 jours, reprise le {_jour(jour + datetime.timedelta(days=3))}'
+        for nom, inst, attendu in (
+                ('à venir', cree(-4, -3, 3), reprise),
+                ('rien à venir', cree(-4, -3), 'En retard de 2 jours'),
+                ('pose du jour', cree(-4, 0, 3), 'En retard de 2 jours'),
+                ('annulée', cree(-4, -3, 3, annulee=3), 'En retard de 2 jours')):
+            with self.subTest(cas=nom):
+                etat = {'niveau': 'a_regler', 'libelle': attendu}
+                self.assertEqual(self._liste()[inst.pk]['etat_carte'], etat)
+                self.assertEqual(self.api.get(f'{BASE}{inst.pk}/').data['etat_fiche'], etat)
+
     def test_carte_lit_acompte_et_equipe_de_la_pose_comme_la_fiche(self):
         """Rejeu R5 (Omar Tazi) — chantier signé posé au planning par un
         technicien, acompte non reçu : la carte ne dit plus « tout va bien »
