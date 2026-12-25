@@ -733,6 +733,14 @@ MOTS_ANGLAIS = (
     'measurements', 'real', 'with', 'than', 'should', 'between', 'and', 'for', 'is', 'are', 'by', 'first', 'year')
 
 
+#: ACAL2153 — mots-outils anglais qu'aucune phrase française n'écrit : un motif n'en porte aucun, MÊME entre
+#: guillemets (un titre de page anglais, court, n'en a pas ; une phrase citée en a toujours).
+MOTS_OUTILS_ANGLAIS = (
+    'the', 'of', 'and', 'is', 'are', 'be', 'been', 'was', 'were', 'to', 'by', 'for', 'with', 'from', 'this', 'that',
+    'these', 'it', 'its', 'not', 'at', 'than', 'which', 'when', 'if', 'can', 'may', 'should', 'must', 'will', 'we',
+    'you', 'your', 'their', 'has', 'have', 'each', 'between')
+
+
 def _textes_servis(noeud, chemin=''):
     """Les chaînes d'un fichier de données servi, avec leur chemin, hors adresses et clés techniques."""
     if isinstance(noeud, dict):
@@ -784,3 +792,11 @@ class TextesServisDesReglagesTest(SimpleTestCase):
             phrase = re.sub(r'https?://\S+', '', phrase)
             trouves += [f'{cle} : {m.group(0)}' for m in interdit.finditer(phrase)]
         self.assertEqual(trouves, [])
+
+    def test_acal2153_aucun_motif_ne_porte_de_phrase_anglaise_meme_entre_guillemets(self):
+        import re
+        anglais = re.compile(r'(?<![\w-])(%s)(?![\w-])' % '|'.join(MOTS_OUTILS_ANGLAIS), re.IGNORECASE)
+        motifs = [(ligne['cle'], ligne['motif']) for ligne in self._donnees('profil_depart')['sans_source']]
+        self.assertGreaterEqual(len(motifs), 60)
+        trouves = [(cle, sorted(set(anglais.findall(re.sub(r'https?://\S+', '', motif))))) for cle, motif in motifs]
+        self.assertEqual([t for t in trouves if t[1]], [])

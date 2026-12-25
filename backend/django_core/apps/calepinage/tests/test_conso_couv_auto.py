@@ -817,6 +817,49 @@ class CalepinageDeLeadTest(unittest.TestCase):
             self.assertIn('la consommation de la conception du lead a changé', motif)
             self.assertIsNone(blocs['autoconsommation'])  # rien à imprimer à côté du motif
 
+    def test_acal2024_simulation_sans_consommation_le_service_lit_les_taux_de_la_conception(self):
+        """ACAL2024 — simulation à jour faite SANS consommation (bloc omis), conception du lead complète
+        à la puissance de la pose : l'atelier sert SES deux taux (avant : « non calculée »). Les énergies
+        restent absentes et le motif reste servi ; une autre puissance ou une batterie : rien."""
+        from unittest import mock
+
+        from apps.calepinage.services.electrique import resultat_calepinage
+        from apps.calepinage.services.etapes import autoconsommation as etape
+        from apps.calepinage.services.rapport.autoconsommation import taux_du_rapport
+        from apps.calepinage.tests.test_calx190_autoconsommation import contexte_de_test, serie_de_test
+        from apps.calepinage.tests.test_calx70_resultat_sert_la_simulation import (
+            LAYOUT, MATERIEL, _Calepinage, _document_simule, _empreinte_du_document)
+
+        contexte = dict(contexte_de_test(), consommation=None)
+        _serie, omis = etape.bloc_autoconsommation(serie_de_test(), contexte)
+        self.assertIsNone(omis['taux_couverture'])
+        depose = dict(_document_simule(_empreinte_du_document(LAYOUT)), consommation=None)
+        depose['autoconsommation'] = omis
+        porteur = _Calepinage(LAYOUT, resultat=depose)
+        pans = resultat_calepinage(porteur, materiel=MATERIEL)['pose']['pans']
+        kwc = etape.kwc_des_pans_poses(pans)
+        self.assertIsNotNone(kwc)
+        conception = {'taux_autoconsommation': 0.7748, 'taux_couverture': 0.6397, 'version': 4,
+                      'panneaux': 8, 'kwc': kwc, 'batterie': False, 'marche': 'residentiel'}
+
+        def servir(lue):
+            with mock.patch.object(etape, 'taux_de_la_conception', return_value=lue):
+                return resultat_calepinage(porteur, materiel=MATERIEL)
+
+        servi = servir(conception)
+        bloc = servi['autoconsommation']
+        self.assertEqual((bloc['taux_source'], bloc['taux_autoconsommation'], bloc['taux_couverture']),
+                         ('conception', 0.7748, 0.6397))
+        self.assertIsNone(bloc['energie'])
+        self.assertEqual(bloc['motif_absence'], omis['motif_absence'])
+        self.assertIn('conception du lead (version 4, 8 panneaux)', bloc['definition'])
+        self.assertNotIn('pose simulée', bloc['definition'])
+        # Le rapport ne change pas : aucun taux de la conception, le motif seul.
+        self.assertIsNone(taux_du_rapport(servi)['autoconsommation']['taux_couverture'])
+        for autre in (dict(conception, kwc=kwc + 1.0), dict(conception, batterie=True),
+                      dict(conception, kwc=None), None):
+            self.assertIsNone(servir(autre)['autoconsommation']['taux_couverture'])
+
     def test_r95_reprise_sans_conso_de_conception_le_bloc_ne_change_pas_de_forme(self):
         """Consommation importée, saisie, ou calepinage sans lead : aucune clé ajoutée."""
         from apps.calepinage.services.etapes import autoconsommation as etape

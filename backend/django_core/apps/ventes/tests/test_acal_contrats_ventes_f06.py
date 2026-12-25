@@ -11,7 +11,9 @@ La moitié servie de ``source_entree`` (conception électrique) est livrée par
 ACAL165 : la clé vit désormais DANS ``exemple`` (comparé à la sortie réelle par
 ``test_pv41_conception_electrique``) ; ce test en garde les valeurs admises.
 """
+import ast
 import json
+import re
 from decimal import Decimal
 from pathlib import Path
 
@@ -23,6 +25,9 @@ from core.electrique.types import (
     EntreeElectrique, GroupePan, SpecModule, SpecOnduleur)
 
 SAMPLES = Path(__file__).resolve().parents[1] / 'contract_samples'
+BACKEND = SAMPLES.parents[2]
+DEPOT = BACKEND.parents[1]
+BOUTON_CONSO = 'Affiner ma consommation'
 
 CLES_FICHE_BATTERIE = {
     'rendement_ar_pct', 'dod_pct', 'source', 'simulation_omise_motif'}
@@ -164,3 +169,95 @@ class ExempleEtudeHoraireEcretage(SimpleTestCase):
                 self.assertIn('17,6 A', phrase)
                 self.assertIn('13,5 A', phrase)
                 self.assertNotIn('répartir', phrase)
+
+
+def _chaines_json(valeur):
+    if isinstance(valeur, str):
+        yield valeur
+    elif isinstance(valeur, list):
+        for element in valeur:
+            yield from _chaines_json(element)
+    elif isinstance(valeur, dict):
+        for cle, element in valeur.items():
+            if not cle.endswith('_note'):  # note de contrat, destinée au développeur
+                yield from _chaines_json(element)
+
+
+def _chaines_python(source):
+    arbre = ast.parse(source)
+    docs = {id(n.value) for n in ast.walk(arbre) if isinstance(n, ast.Expr)}
+    return [n.value for n in ast.walk(arbre)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs]
+
+
+def _lignes_ecran(source):
+    sans_blocs = re.sub(r'/\*.*?\*/', '', source, flags=re.S)
+    return [re.sub(r'(^|\s)//.*$', '', ligne) for ligne in sans_blocs.splitlines()]
+
+
+def _textes_qui_citent(motif):
+    """``(fichier, texte)`` de chaque texte SERVI citant ``motif`` : chaînes Python (hors docstrings),
+    JSON de données et de contrat, code d'écran (hors commentaires, tests et le panneau lui-même)."""
+    sources = [(racine, '*.py', _chaines_python) for racine in (BACKEND / 'apps', BACKEND / 'core')]
+    sources += [(BACKEND / 'apps', '*.json', lambda s: list(_chaines_json(json.loads(s))))]
+    sources += [(DEPOT / ecran, ext, _lignes_ecran) for ecran in ('frontend/src', 'apps/web/src')
+                for ext in ('*.js', '*.jsx', '*.ts', '*.tsx', '*.astro')]
+    for racine, extension, lire in sources:
+        for chemin in sorted(racine.rglob(extension)):
+            nom = chemin.name
+            if ({'tests', 'migrations', 'node_modules', '__golden__'} & set(chemin.parts)
+                    or nom.startswith('test') or '.test.' in nom or nom.endswith('.schema.json')
+                    or nom == 'consumptionMarkup.ts'):
+                continue
+            if extension == '*.json' and not {'data', 'contract_samples'} & set(chemin.parts):
+                continue
+            source = chemin.read_text(encoding='utf-8')
+            if motif not in source:
+                continue
+            for texte in lire(source):
+                if motif in texte:
+                    yield chemin, texte
+
+
+class TextesConsommationDuReleveTests(SimpleTestCase):
+    """TEXTES — aucune « étape Consommation » n'existe au calepinage : le relevé CSV s'importe et se
+    remplace dans « Affiner ma consommation », à l'étape Panneaux, visible en mode Expert seulement."""
+
+    def test_le_message_du_releve_nomme_le_vrai_endroit(self):
+        from apps.ventes.conception.consommation_imposee import MESSAGE_RELEVE
+        self.assertIn('« Reprendre du lead »', MESSAGE_RELEVE)
+        self.assertIn('« Affiner ma consommation » à l\'étape Panneaux du calepinage, en mode Expert.',
+                      MESSAGE_RELEVE)
+        self.assertIn('(« Affiner ma consommation », étape Panneaux, en mode Expert)',
+                      (SAMPLES / 'conception_lead.json').read_text(encoding='utf-8'))
+
+    def test_un_texte_servi_qui_cite_le_bouton_dit_l_etape_et_le_mode(self):
+        """Le panneau est masqué en mode Guidé : toutes les sources servies sont balayées."""
+        fautifs = [
+            '%s : %s' % (chemin.relative_to(DEPOT), texte[:90])
+            for chemin, texte in _textes_qui_citent(BOUTON_CONSO)
+            if 'étape Panneaux' not in texte.replace('’', "'") or 'mode Expert' not in texte]
+        self.assertEqual(fautifs, [])
+
+    def test_les_textes_ecrits_hors_python_suivent_la_formule(self):
+        from core.calepinage.lieux_atelier import lieu_affiner_consommation
+        for relatif in ('backend/django_core/apps/calepinage/data/explications.json',
+                        'backend/django_core/apps/calepinage/contract_samples/calepinage_resultat.json'):
+            with self.subTest(fichier=relatif):
+                texte = (DEPOT / relatif).read_text(encoding='utf-8').replace('’', "'")
+                self.assertIn(lieu_affiner_consommation(), texte)
+
+    def test_aucun_texte_servi_ne_cite_une_etape_consommation(self):
+        apps_dir = SAMPLES.parents[1]
+        fautifs = []
+        for chemin in sorted(apps_dir.rglob('*.py')):
+            if {'tests', 'migrations'} & set(chemin.parts) or chemin.name.startswith('test'):
+                continue
+            for noeud in ast.walk(ast.parse(chemin.read_text(encoding='utf-8'))):
+                if isinstance(noeud, ast.Constant) and isinstance(noeud.value, str) \
+                        and 'étape Consommation' in noeud.value:
+                    fautifs.append(str(chemin.relative_to(apps_dir)))
+        for chemin in sorted(apps_dir.glob('*/contract_samples/*.json')):
+            if 'étape Consommation' in chemin.read_text(encoding='utf-8'):
+                fautifs.append(str(chemin.relative_to(apps_dir)))
+        self.assertEqual(fautifs, [])

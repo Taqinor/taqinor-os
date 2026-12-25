@@ -91,6 +91,40 @@ class ChiffrerConceptionTest(SimpleTestCase):
         self.assertEqual(bloc['economie_annee1_mad']['option'], 'avec_batterie')
         self.assertEqual(bloc['production_annuelle_kwh']['source'], cc.SOURCE_VILLE)
 
+    REFUS = {'livrable': False, 'stockage_refuse': None, 'verdicts_bloquants_avec': ['chargée qu’à 28,6 %']}
+
+    def _non_livrable(self, **valeurs):
+        """Une conception à deux options, la batterie retenue par le moteur et non livrable à sa taille."""
+        avec = _conception(option='avec', economie=7300.0, autoconso=0.81, couverture=0.74)
+        sans = _conception(option='sans')
+        return dict(avec, valeurs=dict(avec['valeurs'], **sans['valeurs']),
+                    livrabilite={'option': 'sans', 'avec': dict(self.REFUS)}, **valeurs)
+
+    def test_majeur1b_batterie_non_livrable_l_economie_est_celle_de_l_option_livrable(self):
+        """MAJEUR1b — l'atelier lit le verdict de la fiche du lead : batterie non livrable ⇒ les économies (et la
+        part) de l'option livrable, et le verdict servi à côté. Mutant « option du moteur telle quelle » : rouge."""
+        bloc, _ = self._chiffrer(self._non_livrable())
+        self.assertEqual((bloc['economie_annee1_mad']['valeur'], bloc['economie_annee1_mad']['option']),
+                         (5100.0, 'sans_batterie'))
+        self.assertEqual((bloc['autoconsommation_pct']['valeur'], bloc['couverture_pct']['valeur']), (62.0, 55.0))
+        self.assertEqual(bloc['livrabilite']['avec'], self.REFUS)
+        self.assertEqual(set(bloc), set(CONTRAT['exemple_batterie_non_livrable']))
+
+    def test_majeur1d_la_batterie_choisie_par_le_vendeur_est_gardee_avec_son_verdict(self):
+        """MAJEUR1d — la batterie CHOISIE dans la pose, ou écrite sur la fiche du lead, n'est jamais retirée : ses
+        chiffres restent et le verdict est servi à côté. Seule, sans choix : aucune option n'est dite retenue."""
+        pose = _calepinage()
+        pose.roof_layout = dict(LAYOUT, scenario='batterie')
+        bloc, _ = self._chiffrer(self._non_livrable(), calepinage=pose)
+        self.assertEqual((bloc['economie_annee1_mad']['valeur'], bloc['economie_annee1_mad']['option']),
+                         (7300.0, 'avec_batterie'))
+        self.assertIs(bloc['livrabilite']['avec']['livrable'], False)
+        seule = dict(_conception(option='avec', economie=7300.0),
+                     livrabilite={'option': None, 'avec': dict(self.REFUS)})
+        bloc, _ = self._chiffrer(seule)
+        self.assertEqual((bloc['economie_annee1_mad']['valeur'], bloc['economie_annee1_mad']['option']),
+                         (7300.0, None))
+
     def test_p08_1_le_plan_de_la_conception_ville_est_servi(self):
         """P08-1 — une production « ville » résidentielle dit sur quel plan l'étude l'a calculée
         (inclinaison RANGÉE, plein sud = 180° boussole) ; l'atelier la compare à la pose. Lecture seule."""
@@ -302,7 +336,7 @@ class ChiffrerConceptionTest(SimpleTestCase):
 
 
 class ACAL1239AtelierPuisDevisEnBaseTest(
-        _tcl._emprunt(_tcl.RelanceConceptionTests, '_relancer'),
+        _tcl._emprunt(_tcl.RelanceConceptionTests, '_relancer'), _tcl._emprunt(_tcl.ServirConceptionTests, '_api'),
         _tcl._emprunt(_tcl.FigeageDevisAutoTests, *_tcl._FABRIQUES), TestCase):
     """ACAL1239 — en base : lead résidentiel avec factures, calepinage de 8 panneaux SANS devis ⇒
     l'économie année 1 de ``chiffrer_conception`` ; puis « Générer le devis »
@@ -312,9 +346,10 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
 
     KWH_KWC = [110.0, 120.0, 150.0, 165.0, 180.0, 185.0, 190.0, 180.0, 155.0, 135.0, 115.0, 105.0]
 
-    def _atelier_puis_devis(self, relire=False):
+    def _atelier_puis_devis(self, relire=False, scenario='batterie'):
         """Le parcours : (chiffrage de l'atelier sans devis, devis généré, données de son PDF) ;
-        ``relire`` ajoute les secondes lectures (atelier avec devis lié deux fois, PDF une seconde fois)."""
+        ``relire`` ajoute les secondes lectures (atelier avec devis lié deux fois, PDF une seconde fois).
+        ``scenario`` : l'option que le vendeur a écrite dans la pose, ``None`` s'il n'a rien choisi."""
         from apps.calepinage.models import Calepinage
         from apps.calepinage.services.devis import generer_devis
         from apps.ventes.coherence.contexte import rendu_sans_reseau
@@ -326,7 +361,7 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
         company, lead = self._cas('res_facture_dirhams')
         _reglages_de_la_societe(company)
         user = self._utilisateur(company)
-        layout = {'scenario': 'batterie', 'panelWatt': 550, 'result': {'panels': 8, 'kwc': 4.4}}
+        layout = {'panelWatt': 550, 'result': {'panels': 8, 'kwc': 4.4}, **({'scenario': scenario} if scenario else {})}
         calepinage = Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Toit ACAL1239',
                                                roof_layout=layout, layout_hash=layout_hash(layout))
         servi = {'perime': False, 'motif': '', 'source': 'calepinage_enregistre', 'kwc_simule': None,
@@ -340,8 +375,10 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
                 pile.enter_context(mock.patch('apps.calepinage.selectors_devis.' + nom, return_value=servi))
             self._relancer(lead, company, _tcl._declencheur('pose_enregistree'), calepinage_id=calepinage.pk)
             atelier = services.chiffrer_conception(calepinage=calepinage, company=company)
+            self.ecrans = [self._les_deux_ecrans(user, lead, calepinage)]
             with self.captureOnCommitCallbacks(execute=True):
                 devis, cree = generer_devis(calepinage, user=user, confirmer_taille=True)
+            self.ecrans.append(self._les_deux_ecrans(user, lead, calepinage))
             with rendu_sans_reseau():
                 rendu = build_quote_data(devis, {})
                 relus = []
@@ -359,7 +396,8 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
         atelier, devis, rendu, (relu_1, relu_2, pdf_relu) = self._atelier_puis_devis(relire=True)
         self.assertEqual(relu_1, relu_2)
         self.assertEqual(relu_1['economie_annee1_mad']['etat'], 'servi', relu_1)
-        self.assertEqual(relu_1['economie_annee1_mad']['option'], 'avec_batterie', relu_1)  # D-ACAL-109
+        self.assertEqual(relu_1['economie_annee1_mad']['option'], 'avec_batterie', relu_1)  # choix du vendeur
+        self._la_batterie_choisie_dit_son_verdict(relu_1)
         self.assertEqual(round(relu_1['economie_annee1_mad']['valeur']), rendu['eco_a_ann'])
         self.assertEqual(round(relu_1['economie_annee1_mad']['valeur']),
                          round(atelier['economie_annee1_mad']['valeur']))
@@ -374,9 +412,81 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
         self.assertEqual(devis.lignes.get(designation='Panneau Jinko 550W').quantite, 8)
         self.assertEqual(atelier['production_annuelle_kwh']['source'], 'calepinage_enregistre', atelier)
         self.assertEqual(economie['etat'], 'servi', atelier)
-        self.assertEqual(economie['option'], 'avec_batterie', atelier)  # même option des deux côtés
+        self.assertEqual(economie['option'], 'avec_batterie', atelier)  # choix écrit du vendeur, gardé
+        self._la_batterie_choisie_dit_son_verdict(atelier)
         self.assertEqual(round(economie['valeur']), quote['eco_a_ann'])
         self.assertEqual(round(atelier['production_annuelle_kwh']['valeur']), quote['prod_kwh'])
+        self.assertNotEqual((devis.etude_params or {}).get('recommended_option'), 'Sans batterie')
+
+    def _la_batterie_choisie_dit_son_verdict(self, chiffrage):
+        """MAJEUR1d — le vendeur a écrit « batterie » : son choix reste, le verdict du moteur et sa raison
+        sont servis à côté (jamais une batterie muette, jamais retirée sans le dire)."""
+        verdict = chiffrage['livrabilite']
+        self.assertIs(verdict['avec']['livrable'], False, verdict)
+        self.assertTrue(verdict['avec']['verdicts_bloquants_avec'] or verdict['avec']['stockage_refuse'], verdict)
+
+    def test_majeur1d_batterie_non_livrable_ni_l_atelier_ni_le_devis_ne_la_retiennent(self):
+        """MAJEUR1d — le vendeur n'a RIEN choisi et la batterie n'est pas livrable à cette taille : l'atelier
+        montre « sans batterie », et le devis généré garde ses deux options en recommandant la même, avec la
+        même économie. Relire ne change rien."""
+        from apps.ventes.utils.options import deux_options_declarees
+
+        atelier, devis, rendu, (relu, _relu_2, pdf_relu) = self._atelier_puis_devis(relire=True, scenario=None)
+        devis.refresh_from_db()
+        self._la_batterie_choisie_dit_son_verdict(atelier)
+        self.assertTrue(deux_options_declarees(devis))
+        self.assertEqual(devis.etude_params.get('recommended_option'), 'Sans batterie')
+        self.assertEqual((rendu['recommended'], pdf_relu['recommended']), ('Sans batterie',) * 2)
+        for lu in (atelier, relu):
+            self.assertEqual(lu['economie_annee1_mad']['option'], 'sans_batterie', lu)
+            self.assertEqual(round(lu['economie_annee1_mad']['valeur']), rendu['eco_s_ann'])
+
+    def _les_deux_ecrans(self, user, lead, calepinage):
+        """Les réponses que lisent la fiche du lead et l'atelier, sur le MÊME dossier."""
+        lues = [self._api(user).get('/api/django/' + url) for url in (
+            'ventes/conception/%d/' % lead.pk, 'calepinage/calepinages/%d/design-context/' % calepinage.pk)]
+        self.assertEqual([lu.status_code for lu in lues], [200, 200])
+        return [lu.json() for lu in lues]
+
+    def _meme_dossier_meme_verdict(self, scenario, option, libelle):
+        """D-ACAL-366 — même lead, même calepinage, avant puis après « Générer le devis » : la fiche du lead et
+        l'atelier disent la même option retenue, le même verdict et les mêmes économies ; le devis recommande la
+        même."""
+        _atelier, _devis, rendu, _relus = self._atelier_puis_devis(scenario=scenario)
+        for moment, (fiche, atelier) in zip(('avant', 'après'), self.ecrans):
+            with self.subTest(moment=moment):
+                economie, verdict = atelier['chiffrage']['economie_annee1_mad'], fiche['livrabilite']
+                self.assertIs(verdict['avec']['livrable'], False, verdict)
+                self.assertEqual(atelier['chiffrage']['livrabilite'], verdict)
+                self.assertEqual((verdict['option'], economie['option']), (option, option + '_batterie'))
+                self.assertEqual(economie['valeur'], fiche['valeurs'][option]['economies_annuelles']['valeur'])
+        self.assertEqual(rendu['recommended'], libelle)
+
+    def test_majeur1d_fiche_et_atelier_du_meme_dossier_batterie_jamais_retenue_seule(self):
+        self._meme_dossier_meme_verdict(None, 'sans', 'Sans batterie')
+
+    def test_majeur1d_fiche_et_atelier_du_meme_dossier_batterie_choisie_par_le_vendeur(self):
+        self._meme_dossier_meme_verdict('batterie', 'avec', 'Avec batterie')
+
+    def test_majeur1d_un_devis_envoye_n_est_jamais_reecrit(self):
+        """MAJEUR1d — la recommandation ne se corrige que sur un brouillon : un devis envoyé, accepté, refusé
+        ou expiré garde sa version rangée au caractère près, comme un choix écrit par le vendeur."""
+        from apps.ventes.conception.recommandation import recommander_l_option_livrable
+        from apps.ventes.models import Devis
+
+        _atelier, devis, _rendu, _relus = self._atelier_puis_devis(scenario=None)
+        etude = dict(Devis.objects.get(pk=devis.pk).etude_params)
+        for cle in ('recommended_option', 'recommended_option_auto'):  # un devis d'avant : aucune recommandation
+            etude.pop(cle, None)
+        for statut in ('envoye', 'accepte', 'refuse', 'expire'):
+            Devis.objects.filter(pk=devis.pk).update(statut=statut, etude_params=etude)
+            photo = _tcl._photo_devis(devis.pk)
+            recommander_l_option_livrable(Devis.objects.get(pk=devis.pk))
+            self.assertEqual(_tcl._photo_devis(devis.pk), photo, statut)
+        choisi = dict(etude, recommended_option='Avec batterie')
+        Devis.objects.filter(pk=devis.pk).update(statut='brouillon', etude_params=choisi)
+        recommander_l_option_livrable(Devis.objects.get(pk=devis.pk))
+        self.assertEqual(Devis.objects.get(pk=devis.pk).etude_params, choisi)
 
 
 class R27FactureCorrigeeApresLaSimulationTest(

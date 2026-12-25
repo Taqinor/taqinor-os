@@ -596,6 +596,11 @@ describe('ACAL413 — un filet pour les effacements de masse', () => {
     viderObstaclesAnnulable(ctx);
     expect(ctx.obstacles).toEqual([]);
     expect(autrePan).toHaveLength(1);
+    // ACAL2165 — le bouton affiché porte ce libellé : l'outil l'écrit à la mise en place, quel que soit le texte de la page.
+    document.body.innerHTML = '<button id="rp9-obstacle-clear">Effacer les obstacles</button>';
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} } } as never;
+    createObstaclesUi({ obstacles: [], environment: [] } as unknown as Ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {} });
+    expect(document.getElementById('rp9-obstacle-clear')!.textContent).toBe('Effacer les obstacles de ce pan');
   });
   it('sans obstacle : rien n’est photographié ni vidé', () => {
     const piles: number[] = [];

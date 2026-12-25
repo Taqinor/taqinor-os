@@ -18,7 +18,8 @@ vi.mock('sonner', async (importOriginal) => {
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({
   default: (props) => <div data-testid="panneau-devis" data-kwc={props.targetKwc ?? ''} />,
 }))
-vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
+const signe = vi.hoisted(() => ({ props: null }))
+vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: (props) => { signe.props = props; return null } }))
 
 // IdentityRail réel n'est encore qu'un placeholder (LW14-18 pas construit) —
 // on l'intercepte pour exposer le contrat `onAction` à des boutons de test,
@@ -30,6 +31,7 @@ vi.mock('./IdentityRail', async () => (await import('../../../test/leadWorkspace
     [['set-field', { key: 'batterie_souhaitee', value: 'les_deux' }], 'set-field-batterie'],
     [['open-devis', 'auto'], 'open-devis-auto'],
     [['relance-arreter'], 'relance-arreter'],
+    [['signe'], 'signe'],
   ]))
 
 vi.mock('../../../api/crmApi', async () => (await import('../../../test/leadWorkspaceMocks')).crmApiLeadWorkspace())
@@ -154,5 +156,35 @@ describe("AERR117 — onAction('relance-arreter') : boîte maison, aucun window.
     await waitFor(() => expect(crmApi.arreterCadence).toHaveBeenCalledWith(1, { motif: 'Client injoignable' }))
     expect(prompt).not.toHaveBeenCalled()
     prompt.mockRestore()
+  })
+})
+
+/* MAJEUR2 — en pleine page la fiche reste ouverte après « Signé » : `onSaved` recharge la ligne de la page, que le moteur
+   ignore pour un lead déjà ouvert. La fiche se relit donc elle-même (étape, cadence, historique). */
+describe('MAJEUR2 — « Signé » en pleine page : la fiche ouverte se relit', () => {
+  const ouvrirSigne = async (props) => {
+    renderLeadWorkspace({ lead: LEAD_A, ...props })
+    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByText('signe'))
+  }
+
+  it.each([['onAccepted'], ['onFailed']])('%s : GET de la fiche, puis la page est prévenue', async (retour) => {
+    const onSaved = vi.fn()
+    await ouvrirSigne({ variant: 'page', onSaved })
+    signe.props.onConfirmed()
+    signe.props[retour]()
+    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+  })
+
+  it('en fenêtre, la fiche se ferme au clic : aucune relecture, la liste est prévenue', async () => {
+    const onSaved = vi.fn()
+    const onClose = vi.fn()
+    await ouvrirSigne({ onSaved, onClose })
+    signe.props.onConfirmed()
+    signe.props.onAccepted()
+    expect(onClose).toHaveBeenCalled()
+    expect(onSaved).toHaveBeenCalled()
+    expect(crmApi.getLead).toHaveBeenCalledTimes(1)
   })
 })

@@ -1656,12 +1656,12 @@ describe('DevisList — CIQ324 : acceptation C&I (identité d\'entreprise)', () 
 // T4-U1-014 — deux options : aucune présélection, sauf l'option que le DEVIS recommande (etude_params.recommended_option),
 // dite « recommandée par le devis » ; sans recommandation, « Confirmer » attend un choix.
 describe('DevisList — acceptation à deux options (T4-U1-014)', () => {
-  function ouvrir(id, etude) {
+  function ouvrir(id, etude, servi = {}) {
     renderList({
       loading: false,
       permissions: ['ventes_valider'],
       devis: [{
-        id, reference: `DEV-U1014-${id}`, client_nom: 'ACME', statut: 'envoye',
+        ...servi, id, reference: `DEV-U1014-${id}`, client_nom: 'ACME', statut: 'envoye',
         date_creation: '2026-07-01', total_ttc: 5000, nb_options: 2, version: 1,
         mode_installation: 'residentiel', etude_params: etude,
       }],
@@ -1691,6 +1691,12 @@ describe('DevisList — acceptation à deux options (T4-U1-014)', () => {
     expect(screen.getByRole('radio', { name: /Sans batterie/ })).not.toBeChecked()
     expect(screen.getByTestId('accept-option-recommandee')).toHaveTextContent('recommandée par le devis')
     expect(screen.getByRole('button', { name: /Confirmer l'acceptation/ })).not.toBeDisabled()
+  })
+
+  it('MAJEUR1j — devis resté sur « Auto » : l’option recommandée SERVIE (celle du document) est cochée', async () => {
+    ouvrir(14003, {}, { option_recommandee: 'Avec batterie', etude_resume: { recommended_option: null } })
+    expect(await screen.findByRole('radio', { name: /Avec batterie/ })).toBeChecked()
+    expect(screen.getByTestId('accept-option-recommandee')).toHaveTextContent('recommandée par le devis')
   })
 })
 

@@ -24,7 +24,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import ListeManques from './ListeManques'
 import PanneauProduction, { AlerteConceptionRefusee, BoutonCalculer } from './PanneauProduction'
 import { publierConceptionRefusee } from './refusPublie'
-import { raisonPartAbsente } from './chiffresServis'
+import { champDeLaConsommation, raisonPartAbsente } from './chiffresServis'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import DiagrammePertes from './DiagrammePertes'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
@@ -707,6 +707,14 @@ describe('Expert — Production et diagramme de pertes suivent la lecture publi�
     await screen.findByTestId('r27-deja-a-jour')
     act(() => publierResultat(1, perime()))
     expect(screen.queryByTestId('r27-deja-a-jour')).toBeNull()
+  })
+})
+
+describe('TEXTES — le repli sans lead nomme le vrai lieu de l’atelier', () => {
+  it('cite « Affiner ma consommation » à l’étape Panneaux, en mode Expert, jamais une étape Consommation', () => {
+    const { texte } = champDeLaConsommation({ autoconsommation: {} })
+    expect(texte).toContain('« Affiner ma consommation » à l’étape Panneaux, en mode Expert')
+    expect(texte).not.toContain('étape Consommation')
   })
 })
 

@@ -99,6 +99,8 @@ class ResultatConception:
     #: défaut sert de BASE aux études (même chemin que la pose), puis ce que le plan suppose
     #: (pente, pose, production du toit supposé), ajouté aux suppositions. Jamais servis.
     plan_a_produire: object = None
+    #: MAJEUR1i — le devis enregistré que l'aperçu rejuge à une autre taille : sa production. Jamais servi.
+    devis_ouvert: object = None
     suppositions_plan: list = field(default_factory=list)
     #: Reste d'ACAL2020 — résidentiel : la forme 24 h (somme = 1) de la consommation que le
     #: moteur horaire a utilisée (occupation + équipements), servie par ``valeurs``.
@@ -115,7 +117,7 @@ class ResultatConception:
 
 
 def calculer_conception(lead, company, *, entrees=None, toit=None, imposes=None, investissement=None,
-                        calepinage_id=None, souple=False):
+                        calepinage_id=None, souple=False, devis_ouvert=None):
     """La conception du ``lead`` (de ``company`` seulement), SANS ÉCRITURE.
 
     ``entrees`` : ``EntreesConception`` déjà lues (sinon ``entrees_pour``) ;
@@ -147,7 +149,8 @@ def calculer_conception(lead, company, *, entrees=None, toit=None, imposes=None,
     if porte is not lead:  # une consommation imposée : les entrées se relisent sur la copie
         lead, entrees = porte, None
     with reglages_lus_sans_creer(company):
-        return _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_id, souple)
+        return _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_id, souple,
+                         devis_ouvert)
 
 
 def separer_consommation(imposes):
@@ -193,7 +196,8 @@ def reglages_lus_sans_creer(company):
         yield
 
 
-def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_id=None, souple=False):
+def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_id=None, souple=False,
+              devis_ouvert=None):
     from apps.ventes.conception.entrees import entrees_pour
     from apps.ventes.domain.regles_calcul import REGLES_COURANTES
 
@@ -218,6 +222,8 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
         resultat.designations_ecartees = designations_ecartees(company, calepinage_id)
     if pose is not None and pose['complete']:
         resultat.pose_a_produire = (calepinage_id, pose)
+    elif devis_ouvert is not None:
+        resultat.devis_ouvert = devis_ouvert
     elif plan_par_defaut_ouvert(calepinage_id, entrees.marche):
         resultat.plan_a_produire = lead
     refus = refus_localisation(lead, entrees.marche, situe_par_la_pose=bool(pose and pose['complete']))
@@ -482,6 +488,7 @@ def _base_de_la_pose(resultat, devis, company):
     production, autoconsommation, couverture, économies et blocs copiés au devis en
     viennent TOUS. Une lecture qui échoue autrement est DITE absente (production de la ville)."""
     if resultat.pose_a_produire is None:
+        devis.devis_ouvert = resultat.devis_ouvert  # MAJEUR1i : lu par ``horaire/productible_pose.py``
         if resultat.plan_a_produire is not None:  # ADEV155, niveau 15 seulement
             _base_du_plan(resultat, devis, company)
         return

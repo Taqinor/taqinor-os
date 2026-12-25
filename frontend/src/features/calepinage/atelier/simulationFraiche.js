@@ -149,7 +149,7 @@ export function chiffrageAvecSimulation(chiffrage, p50, duree = null, kwc = null
 }
 
 // ACAL1353 — le résultat partagé vit dans `resultatPartage.js` (sans moteur du toit) ; réexporté ici tel quel.
-export { declarerSource, ecouterResultat, publierResultat, relireResultatPartage, simulationPerimee, sourceCourante, useSimulationPerimee } from './resultatPartage'
+export { declarerSource, dernierResultat, ecouterResultat, oublierResultatsLus, publierResultat, relireResultatPartage, simulationPerimee, sourceCourante, useSimulationPerimee } from './resultatPartage'
 import { declarerSource, ecouterResultat, relireResultatPartage } from './resultatPartage'
 
 /* Lot 23 / O-2 (rejeu R85) — la simulation servie est celle du document ENREGISTRÉ. Tant que la scène à l'écran en

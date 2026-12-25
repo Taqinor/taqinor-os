@@ -188,7 +188,9 @@ export function devisVersEtat(d, { bareme = null, produits: catalogue = [] } = {
   if (e.gamme && typeof e.gamme === 'object' && e.gamme.nom) etat.gammeNom = String(e.gamme.nom)
 
   // QJR524 — l'option recommandée ENREGISTRÉE (repli : clé legacy).
-  const reco = [e.recommended_option, e.recommended_choice].find(v => RECOS.includes(v))
+  // MAJEUR1e — une option rangée par le serveur (`recommended_option_auto`) n'est pas un choix du vendeur.
+  const reco = e.recommended_option_auto ? 'Auto'
+    : [e.recommended_option, e.recommended_choice].find(v => RECOS.includes(v))
   if (reco) etat.recommendedChoice = reco
   else if (e.recommended_choice === 'Auto') etat.recommendedChoice = 'Auto'
 
@@ -297,12 +299,18 @@ export function devisVersEtat(d, { bareme = null, produits: catalogue = [] } = {
 }
 
 /** Les CHOIX du commercial (QF7) — `nombre_proprietes` part à `null` hors ×N
- *  (règle Z2 : la clé est retirée). */
-export function choixDeEtat(etat, { recommended } = {}) {
+ *  (règle Z2 : la clé est retirée).
+ *  MAJEUR1e — l'option recommandée ne part que CHOISIE. « Auto » part à `null` : la
+ *  recommandation reste au serveur, jamais figée sur le conseil affiché (`recommended`).
+ *  Un devis PARTI (`devisServi`) ne perd pas la sienne : clé omise, sauf un choix rangé
+ *  que le vendeur ramène à « Auto », où la valeur affichée part. */
+export function choixDeEtat(etat, { recommended, devisServi } = {}) {
   const choix = {}
   if (etat.scenario) choix.scenario = etat.scenario
-  const reco = recommended ?? (RECOS.includes(etat.recommendedChoice) ? etat.recommendedChoice : null)
-  if (reco) choix.recommended_option = reco
+  const parti = Boolean(devisServi?.statut) && devisServi.statut !== 'brouillon'
+  if (RECOS.includes(etat.recommendedChoice)) choix.recommended_option = etat.recommendedChoice
+  else if (etat.recommendedChoice === 'Auto' && !parti) choix.recommended_option = null
+  else if (parti && devisServi.option_choisie && recommended) choix.recommended_option = recommended
   const n = etat.multiMode === 'multiplier' ? parseInt(etat.nombreProprietes, 10) : 1
   choix.nombre_proprietes = (Number.isFinite(n) && n > 1) ? n : null
   return choix
@@ -473,7 +481,7 @@ export function etatVersEcritures(etat, vif = {}) {
 
   const farm = etat.farm || {}
   const etude = projeterEtudeMarche(etat.mode, {
-    choix: choixDeEtat(etat, { recommended: vif.recommended }),
+    choix: choixDeEtat(etat, vif),
     entrees: vif.entrees ?? entreesDeEtat(etat),
     categorie: etat.categorieCommerciale,
     pompageEntrees: etat.mode === 'agricole' ? entreesPompageEcran(etat) : undefined,

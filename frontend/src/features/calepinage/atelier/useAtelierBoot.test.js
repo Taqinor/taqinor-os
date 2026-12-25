@@ -332,6 +332,11 @@ describe('F6 — cadrage du toit par l’atelier ERP', () => {
         setLoadError: rien, setStatus: rien, setSceneHydratee: rien, setRepereErreur: rien,
       }))
       await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalledTimes(1))
+      // MAJEUR1b — la page hôte donne à l'atelier LA phrase du verdict (fiche du lead, écran de devis), rien sans verdict.
+      const { phraseNonLivrable } = initRoofToolPro8.mock.calls[0][0]
+      expect(phraseNonLivrable({ livrabilite: { avec: { livrable: false, verdicts_bloquants_avec: ['chargée qu’à 28,6 %'] } } }))
+        .toBe('Option batterie non livrable pour cette taille : chargée qu’à 28,6 %')
+      expect([phraseNonLivrable(CHIFFRAGE), phraseNonLivrable(null)]).toEqual([null, null])
       initRoofToolPro8.mock.calls[0][0].onHydrationTerminee()
       expect(cadrerToit).toHaveBeenCalledTimes(1)
       expect(cadrerToit).toHaveBeenCalledWith({

@@ -278,3 +278,17 @@ test('Lot 73 : téléphone, le pied de Résultats n’est pas épinglé et les 1
   assert.equal(auTelephoneRes('.cal-res-defile > .cal-res-graphe, .cal-res-defile > .cal-res-mois-noms')['min-width'], 'calc(36px + 12 * 44px)')
   assert.ok(/\.cal-res-defile \{ display: contents; \}/.test(feuilleRes('calepinage/54-etape-resultats.css')))
 })
+
+// ACAL1828 — ToitSombre.dc.html, écarts (2) et (4) : les valeurs des jetons sont dites par themeAtelier.test.mjs ; ici, les
+// RÈGLES qui les posent sur l'étape active et sur le panneau (sans elles, l'or et le #121a3f radius 20 ne sont nulle part).
+test('ACAL1828 : l’étape active prend --cal-actif, le panneau --cal-surface et, au bureau, --cal-rayon-panneau', () => {
+  const coque = lireBlocs(readFileSync(new URL('../../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ''))
+  const dans = (blocs, selecteur) => Object.assign({}, ...blocs.filter((b) => b.selecteur === selecteur).map((b) => b.declarations))
+  const active = dans(coque, ".cal-coque .cal-rail-etape[aria-current='step']")
+  assert.equal(active.background, 'var(--cal-actif)')
+  assert.equal(active.color, 'var(--cal-actif-texte)')
+  assert.equal(dans(coque, '.cal-coque .cal-panneau-etape').background, 'var(--cal-surface)')
+  const bureau = lireBlocs(css).filter((b) => /^@media \(min-width: \d+px\)$/.test(b.selecteur)).flatMap((b) => b.enfants)
+  assert.equal(dans(bureau, '.cal-coque .cal-panneau-etape')['border-radius'], 'var(--cal-rayon-panneau)')
+})
