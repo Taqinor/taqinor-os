@@ -89,8 +89,7 @@ class Vente:
         self.company = Company.objects.create(
             slug=slug or f'ctr-co-{n}', nom=f'Contrats Co {n}')
         self.user = User.objects.create_user(
-            username=f'ctr-resp-{n}', password='x', company=self.company,
-            role_legacy='responsable')
+            username=f'ctr-resp-{n}', password='x', company=self.company, role_legacy='responsable')
         self.client = Client.objects.create(
             company=self.company, nom='EXEMPLE', prenom='Youssef',
             telephone='+212611223344', email=f'client{n}@exemple.ma',
@@ -138,8 +137,7 @@ class Vente:
 
     def payer(self, montant, jour=date(2026, 12, 2)):
         """Une facture émise + un paiement encaissé de ``montant``."""
-        n = next(_seq)
-        montant = Decimal(montant)
+        n, montant = next(_seq), Decimal(montant)
         ht = (montant / Decimal('1.2')).quantize(Decimal('0.01'))
         facture = Facture.objects.create(
             company=self.company, reference=f'FAC-CTR-{n}', devis=self.devis,
