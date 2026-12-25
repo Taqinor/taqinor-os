@@ -1538,7 +1538,7 @@ export function PlanningSemaine() {
     installationsApi.getPlanningSemaine(debut)
       .then(({ data: d }) => {
         if (!vivant) return
-        setData(sansMotifs(d)); setErreur(null); setEnMaj(false); setEnRoute(null); setLuA(heureMaroc(Date.now()))
+        setData(sansMotifs(d)); setErreur(null); setEnMaj(false); setEnRoute(null); setLuA(Date.now())
       })
       .catch(() => { if (vivant) { setEnRoute(null); setErreur('Le planning de la semaine n’a pas pu être lu.') } })
     return () => { vivant = false }
@@ -1691,7 +1691,7 @@ export function PlanningSemaine() {
   const outils = (
     <>
       <ChampRechercheModule valeur={recherche} onChange={setRecherche} libelle="Rechercher dans le planning" placeholder="Chantier, équipe, ville ou référence" />
-      <AJourModule heure={luA} />
+      <AJourModule lueA={luA} />
     </>
   )
   return (

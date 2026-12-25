@@ -45,10 +45,6 @@ import VueEtatChantiers from './views/VueEtatChantiers'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import useEstTelephone from '../../hooks/useEstTelephone'
 
-// ACHT1400 — « Tout est à jour · HH:MM » de la maquette : heure RÉELLE de la fin
-// du dernier chargement réussi, jamais une heure inventée ; rien avant.
-const heureFr = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-
 const VIEW_KEY = 'taqinor.chantiers.view'
 const VALID_VIEWS = ['etape', 'liste', 'carte', 'tableau', 'kanban', 'calendrier']
 
@@ -318,6 +314,7 @@ export default function InstallationsPage() {
   const dispatch = useDispatch()
   const { items, loading, error, vue, vueLue } = useSelector(s => s.installations)
   useDocumentTitle('Chantiers — Tous les chantiers') // titre d'onglet de la maquette Chantiers
+  // ACHT1400 — « Tout est à jour » : l'instant RÉEL de la fin du dernier chargement réussi ; rien avant.
   const [chargeA, setChargeA] = useState(null)
   // ACHT1427 — vue SERVIE (`vue: "etat"`) : lecture de l'état seulement. L'écran
   // lit ce drapeau, jamais le rôle ; la coque garde son en-tête et son rail, qui
@@ -793,7 +790,7 @@ export default function InstallationsPage() {
           {/* Le numéro de série n'est promis que si le compte lit les chantiers (droit du module) et que le serveur ne l'a pas ignoré. */}
           <ChampRechercheModule libelle="Rechercher un chantier" placeholder={litLesSeries && !parSerie.ignoree ? 'Client, ville, référence ou numéro de série' : 'Client, ville ou référence'}
             valeur={filters.q} onChange={(q) => setFilters((f) => ({ ...f, q }))} />
-          <AJourModule heure={chargeA && heureFr(chargeA)} />
+          <AJourModule lueA={chargeA} />
         </DansEnteteModule>
       )}
 

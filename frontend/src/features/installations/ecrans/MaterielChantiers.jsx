@@ -506,7 +506,7 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
   const champ = { libelle: 'Rechercher un article, un chantier ou un fournisseur', placeholder: 'Article, chantier ou fournisseur' }
   // Plein cadre : LE champ du module (pastille « Ctrl K » qui y pose le curseur, ACHT1525).
   const recherche = !sansRecherche && (plein ? <div className="mat-champ"><ChampRechercheModule valeur={q} onChange={setQ} {...champ} /></div> : <label className="mat-recherche"><Search size={18} aria-hidden="true" /><input type="search" aria-label={champ.libelle} placeholder={champ.placeholder} value={q} onChange={(e) => setQ(e.target.value)} /></label>)
-  const ajour = <AJourModule heure={a && a.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} />
+  const ajour = <AJourModule lueA={a} />
   if (plein) return <><h1 className="sr-only">Matériel</h1><DansEnteteModule>{recherche}{ajour}</DansEnteteModule></>
   return (
     <header className="mat-entete">

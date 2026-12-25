@@ -905,7 +905,7 @@ function Recherche({ donnees, voirPlanning }) {
 function OutilsBandeau({ chargeA, donnees, voirPlanning }) {
   return (<>
     <Recherche donnees={donnees} voirPlanning={voirPlanning} />
-    <AJourModule heure={chargeA instanceof Date ? heureMaroc(chargeA) : null} />
+    <AJourModule lueA={chargeA} />
   </>)
 }
 
