@@ -419,14 +419,15 @@ def cle_de_pose(confirmation):
 
 
 def avertissement_dossier(faits):
-    """« dossier réseau à renseigner » / « dossier réseau non approuvé », ``None``
+    """« dossier réseau à renseigner » / « refusé » / « non approuvé », ``None``
     quand il est en règle. Le dossier 82-21 AVERTIT, il n'empêche jamais
     « prêt » et ne met jamais un chantier « à régler » : ces mots suivent la
     phrase de l'étape (carte, fiche) et sont servis à part (synthèse, Planning)."""
     if faits['dossier_ok']:
         return None
-    vide = faits.get('dossier_detail') == DOSSIER_A_RENSEIGNER
-    return f"dossier réseau {'à renseigner' if vide else 'non approuvé'}"
+    detail = faits.get('dossier_detail')
+    court = detail if detail in (DOSSIER_A_RENSEIGNER, DOSSIER_REFUSE) else 'non approuvé'
+    return f'dossier réseau {court}'
 
 
 def _etape_avant_pose(chantier, faits):
@@ -510,6 +511,7 @@ def _ajouter_pose_passee(faits, chantiers, par, jour):
 
 #: Tour 5, N-1 — ni dossier réglementaire, ni statut saisi sur le chantier.
 DOSSIER_A_RENSEIGNER = 'à renseigner'
+DOSSIER_REFUSE = 'refusé'
 
 
 def verdict_du_dossier(statut, refuse=False, non_concerne=False):
@@ -520,14 +522,16 @@ def verdict_du_dossier(statut, refuse=False, non_concerne=False):
     « Non concerné » dit par quelqu'un (``non_concerne`` :
     ``dossier_reseau.dit_non_concerne``) n'est jamais un manque ; la même
     valeur restée PAR DÉFAUT est l'absence de donnée, « à renseigner », jamais
-    un vert. Le détail suit « Dossier réseau » : « à renseigner » ou « non
-    approuvé (Déposé) », les mots mêmes de ``avertissement_dossier``."""
+    un vert. Le détail suit « Dossier réseau » : « à renseigner »,
+    « refusé » ou « non approuvé (Déposé) », les mots mêmes de ``avertissement_dossier``."""
     from .services import _STATUTS_CHANTIER_APPROUVES
     Dossier = Installation.DossierStatut
     if statut == Dossier.NON_CONCERNE and not refuse:
         return (True, str(Dossier.NON_CONCERNE.label)) if non_concerne else (False, DOSSIER_A_RENSEIGNER)
-    mot = 'Refusé' if refuse else str(Dossier(statut).label)
-    if not refuse and statut in _STATUTS_CHANTIER_APPROUVES:
+    if refuse:
+        return False, DOSSIER_REFUSE
+    mot = str(Dossier(statut).label)
+    if statut in _STATUTS_CHANTIER_APPROUVES:
         return True, mot
     return False, f'non approuvé ({mot})'
 

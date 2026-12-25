@@ -463,7 +463,7 @@ export function EtatCarte({ inst, sansDate, carte = false }) {
   const relance = jours && `Client sans nouvelle depuis ${jours}`
   const courte = carte && niveau === 'a_regler'
   // Tour 8 (C8-2) — sur la carte, l'avertissement du dossier réseau, servi au bout de la phrase, prend sa propre ligne.
-  const [, sansDossier, dossier] = (carte && /^(.+), (dossier réseau (?:à renseigner|non approuvé))$/.exec(phrase ?? '')) || [null, phrase]
+  const [, sansDossier, dossier] = (carte && /^(.+), (dossier réseau (?:à renseigner|refusé|non approuvé))$/.exec(phrase ?? '')) || [null, phrase]
   // Tour 7 (C6-2) — chantier planifié servi SANS date de pose (`date_pose` nul) : dit en seconde ligne quand la
   // phrase parle d'autre chose, tant que le serveur ne liste pas lui-même les autres manques.
   const sansDatePose = canonicalStatus(inst.statut) === 'planifie' && inst.date_pose === null

@@ -128,6 +128,24 @@ class RaisonSansBaseTests(SimpleTestCase):
             'date ou une autre personne.')
 
 
+class DossierReseauMemesMotsTests(SimpleTestCase):
+    """Dossier 82-21 : la fiche (``verdict_du_dossier``) et le Planning
+    (``avertissement_dossier``) disent la même chose, refus compris."""
+
+    def test_fiche_et_planning_disent_les_memes_mots(self):
+        from apps.installations.carte_chantier import (
+            avertissement_dossier, verdict_du_dossier)
+        for args, fiche, planning in (
+                (('non_concerne',), 'à renseigner', 'dossier réseau à renseigner'),
+                (('depose',), 'non approuvé (Déposé)', 'dossier réseau non approuvé'),
+                (('depose', True), 'refusé', 'dossier réseau refusé')):
+            with self.subTest(args=args):
+                ok, detail = verdict_du_dossier(*args)
+                self.assertEqual((ok, detail), (False, fiche))
+                self.assertEqual(avertissement_dossier(
+                    {'dossier_ok': ok, 'dossier_detail': detail}), planning)
+
+
 class RemedesDistinctsTests(SimpleTestCase):
     """Tour 3 du Planning (G4) — deux conflits de la semaine ne reçoivent
     jamais le même créneau en remède."""
