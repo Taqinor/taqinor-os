@@ -575,8 +575,8 @@ describe('PhotosPanel — verdict P4 n°1 (G4)', () => {
 })
 
 describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a compté zéro', () => {
-  const infos = (ticketsSav) => {
-    api.getInstallation.mockResolvedValue({ data: { tickets_sav: ticketsSav } })
+  const infos = (ticketsSav, autres) => {
+    api.getInstallation.mockResolvedValue({ data: { tickets_sav: ticketsSav, ...autres } })
     return render(<MemoryRouter><TrajetPanel intervention={{ id: 11, installation: 73 }} /></MemoryRouter>)
   }
   const servi = (variante) => exempleContrat('installations', 'chantier_pret_a_poser', variante).tickets_sav
@@ -595,6 +595,14 @@ describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a
     infos(undefined)
     expect(await screen.findByText('Tickets SAV non chargés.')).toBeInTheDocument()
     expect(screen.queryByText('Aucun ticket SAV ouvert.')).toBeNull()
+  })
+
+  it.each([
+    ['réservé', { nombre: 3, visibles: 0, code: 'droit_manquant', motif: '3 équipements — réservés au SAV' }, 'Équipements : 3 équipements — réservés au SAV.'],
+    ['zéro', { nombre: 0, visibles: 0, code: null, motif: null }, 'Aucun équipement enregistré.'],
+  ])('`equipements_parc` servi, %s : la phrase vient du serveur', async (_cas, equipements_parc, phrase) => {
+    infos(servi('exemple_vide'), { equipements_parc })
+    expect(await screen.findByText(phrase)).toBeInTheDocument()
   })
 
   it('liste d’équipements vide ou refusée : jamais « Aucun équipement enregistré. »', async () => {

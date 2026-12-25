@@ -54,7 +54,7 @@ import {
 } from '../ged/capture'
 import { garantieLabel, garantieColor } from '../sav/equipement'
 import { TICKET_OPEN_STATUSES, TICKET_STATUS_LABELS } from '../sav/ticketStatuses'
-import { phraseTicketsSav } from './fiche/phrases'
+import { phraseEquipements, phraseTicketsSav } from './fiche/phrases'
 import { brouillonDuMot, etatJournee, finDeJourneeLe } from './terrain/etatJournee'
 import { garderDepuisImage, lireVignette } from './terrain/vignettes'
 import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
@@ -388,6 +388,7 @@ function ClientInfoPanel({ intervention }) {
   const [tickets, setTickets] = useState([])
   const [dateMes, setDateMes] = useState(null)
   const [ticketsSav, setTicketsSav] = useState(null) // P47-05 : { nombre, visibles, code, motif }
+  const [parc, setParc] = useState(null) // `equipements_parc`, même forme ; absent = rien n'est affirmé
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -409,6 +410,7 @@ function ClientInfoPanel({ intervention }) {
       if (inst.status === 'fulfilled') {
         setDateMes(inst.value.data?.date_mise_en_service ?? null)
         setTicketsSav(inst.value.data?.tickets_sav ?? null)
+        setParc(inst.value.data?.equipements_parc ?? null)
       }
     }).finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
@@ -422,6 +424,7 @@ function ClientInfoPanel({ intervention }) {
   )
 
   const mainEq = equipements[0]
+  const phraseParc = phraseEquipements(parc, equipements.length, 'Aucun équipement enregistré.')
   // Dernier ticket OUVERT (le plus récent) — jamais un ticket clos.
   const lastOpen = [...tickets]
     .filter((t) => TICKET_OPEN_STATUSES.includes(t.statut))
@@ -430,8 +433,14 @@ function ClientInfoPanel({ intervention }) {
   return (
     <div className="flex flex-col gap-1.5 rounded border border-border bg-muted/40 p-2 text-[12.5px]">
       <span className="font-medium">Infos client</span>
-      {/* Garantie du matériel principal. Liste vide : rien n'est dit, le serveur ne sert ni compte
-          ni motif (comme `tickets_sav`) qui distingue « aucun » de « réservé ». */}
+      {/* Garantie du matériel principal. Liste vide : la phrase de `equipements_parc` (compte ou motif) ;
+          sans cette clé rien n'est dit, « aucun » et « réservé » ne se distinguent pas. */}
+      {!mainEq && phraseParc && (
+        <div className="flex items-center gap-1.5 text-muted-foreground">
+          <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>{phraseParc}</span>
+        </div>
+      )}
       {mainEq && (
         <div className="flex items-center gap-1.5">
           <ShieldCheck className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />

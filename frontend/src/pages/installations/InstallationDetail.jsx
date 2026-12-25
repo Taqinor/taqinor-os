@@ -22,7 +22,7 @@ import PhotosReservees from '../../features/installations/fiche/PhotosReservees'
 import useContactClient from '../../features/installations/fiche/useContactClient'
 import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
-import { phraseTicketsSav } from '../../features/installations/fiche/phrases'
+import { phraseEquipements, phraseTicketsSav } from '../../features/installations/fiche/phrases'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
 import installationsApi from '../../api/installationsApi'
@@ -221,6 +221,7 @@ const ALL_NONE = '__none__'
 // Rejeu N2 — le 404 de DRF (« No Installation matches the given query. ») n'atteint
 // jamais l'écran : il devient une phrase française.
 const MATERIEL_INDISPONIBLE = 'Matériel indisponible pour le moment.'
+const AUCUN_EQUIPEMENT = 'Aucun équipement enregistré sur ce chantier.'
 const HORS_PORTEE = "Vous ne pouvez pas modifier ce chantier : il n'est pas dans votre portée."
 const sansAnglaisBrut = (message, repli) =>
   (/^No .* matches the given query\.?$/.test(String(message || '')) ? repli : message)
@@ -1701,7 +1702,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 </div>
               )}
               {equipements.length === 0 ? (
-                <Hint>{voitEquipements ? 'Aucun équipement enregistré sur ce chantier.' : 'Équipements : votre compte n’a pas le droit de les voir.'}</Hint>
+                <Hint>{phraseEquipements(current.equipements_parc, 0, AUCUN_EQUIPEMENT) ?? (voitEquipements ? AUCUN_EQUIPEMENT : 'Équipements : votre compte n’a pas le droit de les voir.')}</Hint>
               ) : (
                 <MiniTable head={['Produit', 'N° série', 'Posé le', 'Statut', 'Garantie', '']}>
                   {equipements.map((eq) => {
