@@ -74,7 +74,7 @@ photo et son auteur, avec « Garder » et « Photo supprimée. ».
 | `py_compile`, `flake8`, eslint, à chaque pli | OK (un import inutile au pli 13, corrigé au 15) |
 | `lint-imports`, à chaque pli et à la fin | 22 gardés, 0 cassé |
 | `check_forme_code.py --base origin/main`, à la fin | OK |
-| `ci_guards.py backend-lint-fast`, avant le pli 22 | 59 gardes, aucun échec |
+| `ci_guards.py backend-lint-fast`, après le pli 22 | 59 gardes, aucun échec |
 | `ci_guards.py stage-names`, avant le pli 22 | 198 gardes, 2 échecs (ci-dessous) |
 | `npx vitest run` complet, au pli 21 | 1 172 fichiers, 16 643 tests, tous verts |
 | vitest des dossiers Chantiers et des tests touchés, au pli 22 | 86 fichiers, 2 131 tests, tous verts |
