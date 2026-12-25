@@ -31,7 +31,8 @@ def est_tiers(tranche):
 
 
 def part_reclamee(etats, tranches, exigible):
-    """La somme demandée au CLIENT à la réception : ``exigible`` moins la
+    """La somme demandée au CLIENT à la livraison ou à la réception (la part
+    du financeur n'est due qu'à la réception signée) : ``exigible`` moins la
     part du financeur prise dans le cumul (une tranche du Client la suit).
     Cette part passe « à venir » dans ``etats``."""
     for etat, tranche in zip(etats, tranches):
@@ -39,6 +40,15 @@ def part_reclamee(etats, tranches, exigible):
             etat['statut'] = 'a_venir'
             exigible -= etat['reste']
     return exigible
+
+
+def cible_client(tranches, i):
+    """Ce que le CLIENT doit avoir payé en tout pour avoir réglé la tranche
+    ``i`` : sa cible due, moins la part de l'organisme financeur prise dans
+    le cumul. Zéro quand la tranche est la sienne et la première."""
+    return cible_due(tranches[i]) - sum(
+        (du for t, du in zip(tranches[:i + 1], montants_dus(tranches))
+         if est_tiers(t)), Decimal('0'))
 
 
 def restes_de_reception(contenu, tranches):
@@ -87,11 +97,17 @@ def _restes_apres_livraison(contenu, tranches):
             a_la_reception += reste
     if plus_tard + part <= 0:
         return {}
-    contenu['paiement'].update(reste_a_la_reception=str(a_la_reception),
-                               reste_plus_tard=str(plus_tard + part))
+    paiement = contenu['paiement']
+    # Rien d'encaissé ni rien à payer : l'acte ne fait reconnaître aucune dette
+    # et ne confirme aucun encaissement.
+    dit = ('total_regle' if contenu.get('variante') == T.TRANCHE_REGLEE
+           else 'exigible_maintenant')
+    paiement.update(reste_a_la_reception=str(a_la_reception),
+                    reste_plus_tard=str(plus_tard + part))
     contenu['options'].update(
         _reste_partage=True, _du_a_la_reception=a_la_reception > 0,
-        _du_plus_tard=plus_tard > 0, _part_financeur=part > 0)
+        _du_plus_tard=plus_tard > 0, _part_financeur=part > 0,
+        _rien_a_la_livraison=Decimal(str(paiement.get(dit) or 0)) <= 0)
     return {'part_financeur': part, 'reste_client': plus_tard,
             'reste_a_la_reception': a_la_reception}
 

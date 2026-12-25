@@ -429,7 +429,13 @@ def titre_acte(type_acte, variante, vente):
     if not vente or not vente['tranches'] or not vente['prix_ttc']:
         return T.TITRE_TRANCHE_REGLEE_SANS_DEVIS
     i = index_livraison(vente['tranches'])
-    part = vente['tranches'][i]['cible'] / vente['prix_ttc'] * 100
+    cible = vente['tranches'][i]['cible']
+    if EP.cible_client(vente['tranches'], i) <= 0:
+        # Rien n'est dû par le Client : le titre dit le payé, s'il y en a.
+        cible = vente['paye']
+        if cible <= 0:
+            return T.TITRE_RESTE_A_REGLER
+    part = cible / vente['prix_ttc'] * 100
     return T.TITRE_TRANCHE_REGLEE.format(pourcentage=C.pourcent(part))
 
 
@@ -468,8 +474,8 @@ def situation(type_acte, variante, vente):
         ZERO, prix - paye - max(ZERO, restant))
     effectif = paye
     if variante == T.TRANCHE_REGLEE and tranches:
-        effectif = max(paye, EP.cible_due(
-            tranches[index_livraison(tranches)]))
+        effectif = max(paye, EP.cible_client(
+            tranches, index_livraison(tranches)))
     horizon = _horizon(type_acte, tranches)
     # Date à laquelle le cumul ENREGISTRÉ a couvert chaque cible.
     cumul, datés = ZERO, []
@@ -501,7 +507,7 @@ def situation(type_acte, variante, vente):
     cible = prix if not tranches else (
         ZERO if horizon is None else EP.cible_due(tranches[horizon]))
     exigible = du_a_l_etape({**vente, 'paye': effectif}, cible, reste)
-    if type_acte == T.RECEPTION:
+    if type_acte in (T.LIVRAISON, T.RECEPTION):
         exigible = EP.part_reclamee(etats, tranches, exigible)
     # Ce qui restera après cette étape : le reste moins l'exigible (encadré
     # « reste à régler » = exigible + restera, toujours).
@@ -1816,8 +1822,8 @@ def avertissements(acte, contenu=None, lecture=None):
     tranches = vente['tranches']
     if acte.type == T.LIVRAISON and tranches:
         i = index_livraison(tranches)
-        cible = EP.cible_due(tranches[i])
-        if livraison_sans_etape(tranches):
+        cible = EP.cible_client(tranches, i)
+        if livraison_sans_etape(tranches) and cible > 0:
             sortie.append(
                 "Aucune étape de l'échéancier ne correspond à la commande ni "
                 "à la livraison : la somme due à la livraison est la seule "
@@ -1945,7 +1951,8 @@ def paiement_suppose(acte, vente):
     if (acte.type != T.LIVRAISON or acte.variante != T.TRANCHE_REGLEE
             or not vente or not vente['tranches']):
         return None
-    cible = EP.cible_due(vente['tranches'][index_livraison(vente['tranches'])])
+    cible = EP.cible_client(vente['tranches'],
+                            index_livraison(vente['tranches']))
     if vente['paye'] >= cible:
         return None
     return {'cible': cible, 'paye': vente['paye']}
