@@ -293,7 +293,7 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     const { container } = rendreCoque('/planification', (<>
       <ActionEnteteModule><button type="button">Autres vues</button></ActionEnteteModule>
       <DansEnteteModule>
-        <AJourModule heure="08:41" />
+        <AJourModule lueA={Date.UTC(2026, 11, 25, 8, 41)} />
       </DansEnteteModule>
     </>))
     const entete = container.querySelector('.ch-entete')
@@ -308,7 +308,7 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
 
   it('heure pas encore connue : la place est tenue, rien n’est écrit', () => {
     mockMatchMedia(false)
-    const { container } = rendreCoque('/chantiers', <DansEnteteModule><AJourModule heure={null} /></DansEnteteModule>)
+    const { container } = rendreCoque('/chantiers', <DansEnteteModule><AJourModule lueA={null} /></DansEnteteModule>)
     expect(container.querySelector('.ch-entete__ajour')).toBeEmptyDOMElement()
   })
 

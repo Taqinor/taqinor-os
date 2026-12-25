@@ -9,7 +9,7 @@ import {
   Button, Input, Label, Textarea, Spinner, toast,
 } from '../../../ui'
 import documentsApi from '../../../api/documentsApi'
-import { dateLisible, detailErreur, formaterDh, formaterPourcent } from './outils'
+import { annoncerGeste, dateLisible, detailErreur, formaterDh, formaterPourcent } from './outils'
 import PiedDialogue from './PiedDialogue'
 import Confirmation from './Confirmation'
 import { useSoumission } from './useSoumission'
@@ -74,12 +74,12 @@ const LIBELLE_DUREE_FIGEE = {
 // ce que l'enregistrement fait au contrat.
 const AIDE_GARANTIES_DIRECTEUR = {
   emis: 'Le contrat est émis : une durée modifiée ici lui sera portée, et il sera réémis en version suivante.',
-  signe: 'Le contrat est signé : une durée modifiée ici lui sera portée, et il redeviendra un brouillon à faire signer de nouveau (la version signée reste conservée).',
+  signe: 'Le contrat est signé : une durée modifiée ici lui sera portée, et il redeviendra un brouillon à faire signer de nouveau ; ses PDF signés sont retirés du portail du client jusqu’à sa nouvelle signature ; sa version signée et sa preuve restent conservées.',
 }
 // Ce que fait l'enregistrement d'un acte émis ou signé par le Directeur.
 const AIDE_ACTE_DIRECTEUR = {
   emis: 'Cet acte est émis : en enregistrant, vous passez outre — il sera réémis en version suivante avec vos modifications.',
-  signe: 'Cet acte est signé : en enregistrant, vous passez outre — il redevient un brouillon à faire signer de nouveau ; la version signée et sa preuve restent conservées.',
+  signe: 'Cet acte est signé : en enregistrant, vous passez outre — il redevient un brouillon à faire signer de nouveau ; ses PDF signés sont retirés du portail du client jusqu’à sa nouvelle signature ; la version signée et sa preuve restent conservées.',
 }
 
 /** Les champs d'une section. `v` = brouillon courant, `m` = fixe la valeur. */
@@ -126,7 +126,7 @@ function ChampsSection({
         <>
           <p className="contrats-editeur__aide">
             Les montants et les pourcentages se changent sur la vente (l’échéancier du devis),
-            pas ici : un contrat ne doit jamais contredire les factures.
+            pas ici : une tranche facturée porte le montant de sa facture, l’écart va au solde.
           </p>
           {(contenu.echeancier ?? []).map((t) => (
             <div key={t.cle} className="contrats-editeur__tranche">
@@ -386,7 +386,7 @@ export default function ActeEditeur({
     await soumettre(async () => {
       const res = await documentsApi.modifierActe(acte.id, surcharges, langue)
       charger(res.data)
-      toast.success('Enregistré.', TOAST_HAUT)
+      annoncerGeste(res.data, 'Enregistré.', TOAST_HAUT)
       onSaved?.(res.data)
     })
   }
@@ -406,7 +406,7 @@ export default function ActeEditeur({
       setActe((a) => ({ ...a, ...detail }))
       setBase((b) => ({ ...b, [cle]: frais[cle] }))
       setBrouillon((b) => ({ ...b, [cle]: frais[cle] }))
-      toast.success('Texte par défaut rétabli.', TOAST_HAUT)
+      annoncerGeste(detail, 'Texte par défaut rétabli.', TOAST_HAUT)
       onSaved?.(detail)
     })
   }
@@ -552,12 +552,14 @@ export default function ActeEditeur({
           avant={(
             <>
               {acte && onApercu && (
-                <Button variant="ghost" className="contrats-acte__bouton" onClick={() => onApercu(langue)}>
+                <Button variant="ghost" className="contrats-acte__bouton disabled:pointer-events-auto" disabled={modifie}
+                        title={modifie ? 'Enregistrez d’abord vos modifications.' : undefined}
+                        onClick={() => onApercu(langue)}>
                   Aperçu (PDF)
                 </Button>
               )}
               {acte && acte.peut_enregistrer_modele && (
-                <Button variant="outline" className="contrats-acte__bouton" disabled={occupe || modifie}
+                <Button variant="outline" className="contrats-acte__bouton disabled:pointer-events-auto" disabled={occupe || modifie}
                         title={modifie ? 'Enregistrez d’abord vos modifications.' : undefined}
                         onClick={enregistrerModele}>
                   Enregistrer comme modèle de la société

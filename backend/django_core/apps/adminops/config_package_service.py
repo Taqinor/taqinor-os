@@ -16,6 +16,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.roles.serializers import MOTIF_CODE_PERMISSION
+from core import passe_outre
 from core.conflit_etat import ConflitEtat
 
 from .models import ConfigPackage, ConfigPackageApplication
@@ -236,6 +237,14 @@ def appliquer_import(company, contenu_importe, *, user=None):
     diff = previsualiser_import(company, contenu_importe)
 
     from apps.roles.models import Role
+    # APOD1 — avant toute écriture : seul un Directeur importe un rôle qui
+    # gagne ou perd le passe-outre (un rôle système n'est jamais réécrit).
+    actuels = {r.nom: r for r in Role.objects.filter(company=company)}
+    for role_data in contenu_importe.get('roles_custom', []):
+        actuel = actuels.get(role_data['nom'])
+        if not (actuel and actuel.est_systeme) and passe_outre.octroi_refuse(
+                user, actuel.permissions if actuel else [], role_data.get('permissions')):
+            raise serializers.ValidationError({'roles_custom': [passe_outre.REFUS_OCTROI]})
     for role_data in contenu_importe.get('roles_custom', []):
         # Lookup aligné sur l'unique (company, nom) ; ne JAMAIS écraser un rôle
         # système (est_systeme=True) — la structure importée ne touche que les

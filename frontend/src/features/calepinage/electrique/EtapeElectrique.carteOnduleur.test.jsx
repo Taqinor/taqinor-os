@@ -44,7 +44,7 @@ describe('CarteOnduleur sans modèle désigné', () => {
   it('liste relue hors délai : la liste lue reste, « pas à jour » avec l’heure de la dernière lecture et « Réessayer »', () => {
     const relire = vi.fn()
     render(<CarteOnduleur id={1} entree={{ materiel: {}, candidats: { onduleurs: [{ id: 7, libelle: 'Onduleur 5 kW', champs_manquants: [] }] } }}
-      entreeEtat={{ enCours: false, erreur: MESSAGE_DELAI_DEPASSE, lueA: new Date(2026, 0, 5, 14, 32), relire }}
+      entreeEtat={{ enCours: false, erreur: MESSAGE_DELAI_DEPASSE, lueA: new Date('2026-12-24T14:32:00Z'), relire }}
       configs={{ configurations: [] }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
     expect(screen.getByRole('alert')).toHaveTextContent('plus de temps que prévu')
     expect(screen.getByRole('alert')).toHaveTextContent('Pas à jour : dernière lecture réussie à 14:32.')

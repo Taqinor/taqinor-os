@@ -8,7 +8,10 @@ from unittest import mock
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.db import connection
+from django.http import Http404
 from django.test import SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from apps.roles.models import Role
@@ -19,14 +22,18 @@ from authentication.models import Company
 from core import texte_libre as T
 
 from . import services, views
-from .models import Activity, Comment
-from .serializers import ActivitySerializer, CommentSerializer
+from .models import Activity, Attachment, Comment
+from .selectors import document_reserve_au_bureau
+from .serializers import (
+    ActivitySerializer, AttachmentSerializer, CommentSerializer)
 
 User = get_user_model()
 BASE = '/api/django/records'
 TEXTE = 'Onduleur à refixer, retenue de 900 DH'
 MASQUE = f'Onduleur à refixer, retenue de {T.MENTION}'
 SANS_MONTANT = 'Code portail 4582, sonner à 9 h'
+DEVIS = 'devis 45 000 DH.pdf'
+DEVIS_MASQUE = f'devis {T.MENTION}.pdf'
 
 
 def _compte(*codes, **champs):
@@ -60,6 +67,31 @@ class SansBaseTests(SimpleTestCase):
                     self.assertEqual(tech[champ], lu, classe.__name__)
                     self.assertEqual(bureau[champ], texte, classe.__name__)
 
+    def test_nom_de_piece_jointe(self):
+        """(nom, type, déposée par) : ce que lit le technicien, et si le
+        fichier lui est refusé ; le bureau lit et reçoit tout."""
+        pdf, jpg = 'application/pdf', 'image/jpeg'
+        photo = 'reçu 900 DH.jpg'
+        for nom, mime, auteur, lu, refuse in (
+                (DEVIS, pdf, BUREAU.pk, DEVIS_MASQUE, True),
+                (DEVIS, '', None, DEVIS_MASQUE, True),
+                (DEVIS, pdf, TECH.pk, DEVIS, False),
+                ('acompte_12000.pdf', pdf, BUREAU.pk, f'acompte {T.MENTION}.pdf', True),
+                ('slot:panneaux_en_pose|acompte_12000.jpg', jpg, BUREAU.pk,
+                 f'slot:panneaux_en_pose|acompte {T.MENTION}.jpg', False),
+                ('acompte_12000.pdf', pdf, TECH.pk, 'acompte_12000.pdf', False),
+                ('IMG_20261225_143022.pdf', pdf, BUREAU.pk, 'IMG_20261225_143022.pdf', False),
+                (photo, jpg, BUREAU.pk, f'reçu {T.MENTION}.jpg', False),
+                ('PV-2026-0042.pdf', pdf, BUREAU.pk, 'PV-2026-0042.pdf', False)):
+            piece = Attachment(pk=7, filename=nom, mime=mime, uploaded_by_id=auteur)
+            piece._state.fields_cache['uploaded_by'] = None
+            for user, attendu in ((TECH, (lu, refuse)), (BUREAU, (nom, False))):
+                data = AttachmentSerializer(
+                    piece, context={'request': SimpleNamespace(user=user)}).data
+                self.assertEqual(
+                    (data['filename'], document_reserve_au_bureau(piece, user)),
+                    attendu, (nom, mime, user.username))
+
     def test_journal_la_ligne_de_cout_est_retiree(self):
         ligne = SimpleNamespace(kind='modification', field='cout', field_label='Coût',
                                 old_value='1200', new_value='1500')
@@ -89,6 +121,37 @@ class SansBaseTests(SimpleTestCase):
         reaffectation, reveil = self.notify.call_args_list
         self.assertEqual(reaffectation.kwargs['body'], MASQUE)
         self.assertIn(MASQUE, reveil.args[2])
+
+    def test_piece_d_un_son_reserve_introuvable_hors_du_telechargement(self):
+        """Fiche, suppression, retouche et phase : le 404 du téléchargement,
+        avant toute lecture ou écriture ; le bureau trouve la pièce."""
+        piece = Attachment(pk=7, filename='son.webm', file_key='a/son.webm')
+        regle = 'apps.installations.selectors_sons.piece_est_un_son_reserve'
+        with mock.patch('rest_framework.generics.GenericAPIView.get_object',
+                        return_value=piece), \
+                mock.patch(regle, side_effect=lambda pk, user: (
+                    pk == 7 and user is TECH)), \
+                mock.patch.object(views, 'delete_attachment') as efface:
+            for user in (TECH, BUREAU):
+                vue = views.AttachmentViewSet()
+                vue.request, vue.kwargs = SimpleNamespace(user=user, data={}), {'pk': 7}
+                vue.format_kwarg = None
+                if user is BUREAU:
+                    self.assertIs(vue.get_object(), piece)
+                    continue
+                for geste in (vue.retrieve, vue.destroy, vue.set_phase):
+                    with self.assertRaises(Http404, msg=geste.__name__):
+                        geste(vue.request)
+        efface.assert_not_called()
+
+    def test_listes_sans_les_sons_reserves(self):
+        cles = 'apps.installations.selectors_sons.cles_des_sons_reserves'
+        with mock.patch(cles, side_effect=lambda user: (
+                {'a/son.webm'} if user is TECH else set())):
+            toutes = Attachment.objects.all()
+            self.assertIn('a/son.webm',
+                          str(views.sans_sons_reserves(toutes, TECH).query))
+            self.assertIs(views.sans_sons_reserves(toutes, BUREAU), toutes)
 
 
 class ParLaRouteTests(TestCase):
@@ -136,6 +199,136 @@ class ParLaRouteTests(TestCase):
     def _activite(self, **corps):
         return self._creer(self.responsable, 'activities',
                            assigned_to=self.tech.pk, **corps)
+
+    def _piece(self, nom, mime, user):
+        return Attachment.objects.create(
+            company=self.company, object_id=self.ticket.pk, uploaded_by=user,
+            content_type=ContentType.objects.get_for_model(self.ticket),
+            file_key=f'attachments/{nom}', filename=nom, mime=mime, size=3)
+
+    def _telecharger(self, user, pk):
+        with mock.patch('apps.records.views.fetch_attachment',
+                        return_value=(b'pdf', None)) as lu:
+            r = self._api(user).get(f'{BASE}/attachments/{pk}/download/')
+        self.assertEqual(lu.called, r.status_code == 200)
+        return r
+
+    def _noms(self, user, pk):
+        """Le nom de la pièce, par chacune des routes qui le rendent."""
+        api = self._api(user)
+        detail = api.get(f'{BASE}/attachments/{pk}/')
+        toutes = api.get(f'{BASE}/attachments/all/')
+        self.assertEqual((detail.status_code, toutes.status_code), (200, 200))
+        return {self._lire(user, 'attachments', pk)['filename'], detail.data['filename'],
+                *(p['filename'] for p in toutes.data['results'] if p['id'] == pk)}
+
+    def test_document_reserve_refuse_au_technicien_servi_au_bureau(self):
+        devis = self._piece(DEVIS, 'application/pdf', self.responsable).pk
+        refus = self._telecharger(self.tech, devis)
+        self.assertEqual(refus.status_code, 404)
+        # Rien ne distingue ce refus d'une pièce inexistante.
+        self.assertEqual(refus.data['detail'],
+                         self._telecharger(self.tech, 999999999).data['detail'])
+        self.assertEqual(self._noms(self.tech, devis), {DEVIS_MASQUE})
+        recu = self._telecharger(self.responsable, devis)
+        self.assertEqual((recu.status_code, recu.content), (200, b'pdf'))
+        self.assertIn(DEVIS, recu['Content-Disposition'])
+        self.assertEqual(self._noms(self.responsable, devis), {DEVIS})
+
+    def test_qui_a_depose_le_document_le_garde(self):
+        devis = self._piece(DEVIS, 'application/pdf', self.tech).pk
+        recu = self._telecharger(self.tech, devis)
+        self.assertEqual(recu.status_code, 200)
+        self.assertIn(DEVIS, recu['Content-Disposition'])
+        self.assertEqual(self._noms(self.tech, devis), {DEVIS})
+
+    def test_photo_servie_sans_le_montant_de_son_nom(self):
+        photo = self._piece('reçu 900 DH.jpg', 'image/jpeg', self.responsable).pk
+        recu = self._telecharger(self.tech, photo)
+        self.assertEqual(recu.status_code, 200)
+        self.assertNotIn('900', recu['Content-Disposition'])
+        self.assertEqual(self._noms(self.tech, photo), {f'reçu {T.MENTION}.jpg'})
+
+    def test_liste_des_pieces_sans_requete_par_ligne(self):
+        def requetes():
+            with CaptureQueriesContext(connection) as lues:
+                self._api(self.tech).get(f'{BASE}/attachments/', self.cible)
+            return len(lues)
+        self._son(self.responsable)  # la règle du son réservé se lit une fois
+        self._piece(DEVIS, 'application/pdf', self.responsable)
+        requetes()   # les caches chauds, la mesure ne compte que la liste
+        une = requetes()
+        for _ in range(4):
+            self._piece(DEVIS, 'application/pdf', self.responsable)
+        self.assertEqual(requetes(), une)
+
+    def _son(self, auteur, transcript=TEXTE):
+        """La pièce jointe (sur le ticket) qui est le son d'une note vocale."""
+        chantier, _ = apps.get_model('installations', 'Installation').objects.get_or_create(
+            company=self.company, reference='CH-REC1',
+            defaults={'created_by': self.responsable})
+        inter = apps.get_model('installations', 'Intervention').objects.create(
+            company=self.company, installation=chantier, technicien=self.tech,
+            type_intervention='controle', created_by=self.responsable)
+        son = self._piece(f'son-{inter.pk}.webm', 'audio/webm', auteur)
+        apps.get_model('installations', 'VoiceMemo').objects.create(
+            company=self.company, intervention=inter, audio=son,
+            transcript=transcript, created_by=auteur)
+        return son
+
+    def _vus(self, user):
+        """(ids de la liste de la cible, sans cible, du centre ; compteur)."""
+        api = self._api(user)
+        listes = [api.get(f'{BASE}/attachments/', self.cible),
+                  api.get(f'{BASE}/attachments/'),
+                  api.get(f'{BASE}/attachments/all/')]
+        compte = api.get(f'{BASE}/attachments-count/', self.cible)
+        self.assertEqual({r.status_code for r in (*listes, compte)}, {200})
+        return ([{p['id'] for p in (r.data['results'] if isinstance(r.data, dict) else r.data)}
+                 for r in listes], compte.data['count'])
+
+    def test_son_reserve_absent_et_introuvable_sans_le_droit_des_prix(self):
+        gerant = self._compte('Gerant', [*TECHNICIEN_PERMISSIONS, 'roles_gerer'])
+        photo = self._piece('IMG.jpg', 'image/jpeg', self.responsable)
+        son = self._son(self.responsable)
+        self.assertEqual(self._vus(gerant), ([{photo.pk}] * 3, 1))
+        api = self._api(gerant)
+        with mock.patch('apps.records.views.delete_attachment') as efface:
+            for appel, suffixe, corps in (
+                    (api.get, '', None), (api.delete, '', None),
+                    (api.patch, '', {'filename': 'x'}),
+                    (api.patch, 'phase/', {'phase': 'avant'})):
+                refus, inconnu = (
+                    appel(f'{BASE}/attachments/{pk}/{suffixe}', corps, format='json')
+                    if corps is not None
+                    else appel(f'{BASE}/attachments/{pk}/{suffixe}')
+                    for pk in (son.pk, 999999999))
+                for r in (refus, inconnu):  # le seul écart permis : le numéro de la requête
+                    r.data['error'].pop('request_id')
+                self.assertEqual((refus.status_code, refus.data),
+                                 (404, inconnu.data))
+        efface.assert_not_called()
+        son.refresh_from_db()
+        self.assertTrue(son.filename.startswith('son-'))
+        self.assertEqual(son.phase, '')
+
+    def test_son_reserve_inchange_pour_le_bureau_et_l_auteur(self):
+        directeur = self._compte(
+            'Directeur', [*RESPONSABLE_PERMISSIONS, 'roles_gerer'])
+        gerant = self._compte('Gerant', [*TECHNICIEN_PERMISSIONS, 'roles_gerer'])
+        for auteur, lecteur in ((self.responsable, directeur), (gerant, gerant)):
+            son = self._son(auteur)
+            self.assertEqual(self._vus(lecteur), ([{son.pk}] * 3, 1))
+            api, url = self._api(lecteur), f'{BASE}/attachments/{son.pk}/'
+            self.assertEqual(api.get(url).data['size'], 3)
+            with mock.patch('apps.records.views.delete_attachment') as efface:
+                self.assertEqual(api.delete(url).status_code, 204)
+            efface.assert_called_once()
+
+    def test_son_sans_montant_reste_visible(self):
+        gerant = self._compte('Gerant', [*TECHNICIEN_PERMISSIONS, 'roles_gerer'])
+        son = self._son(self.responsable, transcript=SANS_MONTANT)
+        self.assertEqual(self._vus(gerant), ([{son.pk}] * 3, 1))
 
     def test_non_auteur_seul_le_montant_part(self):
         com = self._creer(self.responsable, 'comments', body=TEXTE)

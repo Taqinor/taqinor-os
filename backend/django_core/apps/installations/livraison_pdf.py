@@ -14,11 +14,12 @@ from .nom_client import nom_affiche_client
 
 def _lignes_payload(livraison):
     """Articles de la livraison — désignation + quantité SEULEMENT, jamais un
-    coût interne."""
+    coût interne ni un montant tapé dans la désignation (la règle du compte
+    rendu d'intervention)."""
+    from .intervention_pdf import _designation_imprimee
     return [
         {
-            'designation': ligne.designation or (
-                ligne.produit.nom if ligne.produit_id else '—'),
+            'designation': _designation_imprimee(ligne),
             'quantite': ligne.quantite,
         }
         for ligne in livraison.lignes.select_related('produit').all()

@@ -1,0 +1,103 @@
+{
+ "etape": "k04",
+ "taches": [
+  "ACTR61",
+  "ACTR63",
+  "ACTR60"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T16:56:14.151Z",
+ "gestes": [
+  {
+   "quoi": "rien émis : DEV-ZK-09",
+   "attendu": "brouillon",
+   "lu": "brouillon",
+   "ok": true
+  },
+  {
+   "quoi": "ACTR61 : raison sociale à confirmer",
+   "attendu": "/La raison sociale du client est à confirmer : l'acte nommerait « .+ » comme société\\. Corrigez la fiche client avant d'émettre\\./",
+   "lu": {
+    "trouve": [
+     "…il repartira alors en version suivante. La raison sociale du client est à confirmer : l'acte nommerait « ZK Raison À Confirmer — test » comme société. Corrigez la fiche client avant d'émettre. Annuler…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "rien émis : DEV-ZK-12",
+   "attendu": "brouillon",
+   "lu": "brouillon",
+   "ok": true
+  },
+  {
+   "quoi": "ACTR63 : pose non faite",
+   "attendu": "Le chantier n'est pas encore « Installé » : en signant ce procès-verbal, le client reconnaît une installation achevée et les garanties commencent ce jour.",
+   "lu": {
+    "trouve": [
+     "…il repartira alors en version suivante. Le chantier n'est pas encore « Installé » : en signant ce procès-verbal, le client reconnaît une installation achevée et les garanties commencent ce jour. Annul…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "rien émis : DEV-L5-07",
+   "attendu": "brouillon",
+   "lu": "brouillon",
+   "ok": true
+  },
+  {
+   "quoi": "ACTR63 : contre-épreuve, chantier installé",
+   "attendu": "/Émettre l'acte/ ; SANS pas encore « Installé »",
+   "lu": {
+    "trouve": [
+     "…z-les si le client lit l'arabe. Annuler Émettre l'acte…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR60 : devis cité, pas un contrat non émis (fr)",
+   "attendu": "DEV-L5-05 ; SANS /CTR-/",
+   "lu": {
+    "trouve": [
+     "…mo a achevé les travaux prévus au devis DEV-L5-05, que l'installation y est conforme, et qu'il n'a constaté aucun défaut apparent en dehors des réserves écrites ci-dessus. À la réception, la garde de …"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR60 : devis cité, pas un contrat non émis (ar)",
+   "attendu": "DEV-L5-05 ; SANS /CTR-/",
+   "lu": {
+    "trouve": [
+     "…مّت الأشغال المنصوص عليها في عرض الأثمانDEV-L5-05 ، .وبأن المنظومة مطابقة لذلك، وبأنه لم يلاحظ أي عيب ظاهر خارج التحفظات المكتوبة أعلاه عند التسلُّم، تنتقل حراسة المنظومة إلى الزبون. وترفع TAQINOR Dém…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k04-….png",
+  "k04-….png",
+  "k04-….png",
+  "k04-reception-L5-05-fr.pdf",
+  "k04-reception-L5-05-fr-p1.png",
+  "k04-reception-L5-05-ar.pdf",
+  "k04-reception-L5-05-ar-p1.png"
+ ],
+ "verdict": "PASS"
+}

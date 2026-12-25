@@ -5,14 +5,17 @@ plus par chantier. Nouveau fichier car : module neuf ``carte_chantier.py``.
 Run :
     python manage.py test apps.installations.tests_carte_chantier -v2
 """
+import ast
 import datetime
 import itertools
 import json
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -20,6 +23,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.installations.models import (
     Equipe, Installation, Intervention, StockReservation)
+from apps.roles.models import Role
+from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
 from apps.stock.models import BonCommandeFournisseur, Fournisseur, Produit
 
 User = get_user_model()
@@ -145,6 +150,12 @@ class CarteChantierTests(TestCase):
         self.assertIsNone(cartes[seule.pk]['materiel_resume'])
         self.assertEqual((ligne['etat'], ligne['articles_total'], ligne['manque']),
                          ('sans_nomenclature', None, []))
+        # T10-2 — la fiche dit la même chose : ni coche, ni « Aucun matériel à livrer ».
+        r = self.api.get(f'{BASE}{seule.pk}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        point = next(p for p in r.data['pret_a_poser']['points'] if p['cle'] == 'materiel')
+        self.assertEqual((point['ok'], point['libelle'], point['valeur']),
+                         (False, 'Liste du matériel', 'à renseigner'))
 
     def test_installation_et_transport_en_accessoires_hors_du_compte(self):
         """Riad Fassi (5 articles dont 3 en stock, plus l'installation) et Omar
@@ -271,8 +282,14 @@ class CarteChantierTests(TestCase):
         inst = self._chantier()
         r = self.api.get(f'{BASE}{inst.pk}/')
         self.assertEqual(r.status_code, 200)
+        # Les deux clés communes ont la même valeur au détail et à la liste.
+        from apps.installations.serializers import _CLES_DETAIL_ET_LISTE
+        ligne = self._liste()[inst.pk]
         for cle in CLES:
-            self.assertNotIn(cle, r.data)
+            if cle in _CLES_DETAIL_ET_LISTE:
+                self.assertEqual(r.data[cle], ligne[cle], cle)
+            else:
+                self.assertNotIn(cle, r.data)
 
     def test_requetes_constantes_quel_que_soit_le_nombre_de_chantiers(self):
         """Mutant : une requête de stock ou de réservation par ligne ⇒ échec."""
@@ -292,6 +309,33 @@ class CarteChantierTests(TestCase):
         for _ in range(7):
             self._chantier(requis=8)
         self.assertEqual(avec_3, compter())
+
+    def test_peut_modifier_faux_ssi_le_patch_de_ce_chantier_est_refuse(self):
+        """Le Technicien responsable LIT les chantiers de son équipe et ne modifie
+        que ceux qu'il porte. ROUGE sans la portée : vrai partout, puis un 404."""
+        def compte(nom):
+            role, _ = Role.objects.get_or_create(company=self.company, nom=nom, defaults={
+                'permissions': list(dict(CANONICAL_SYSTEM_ROLES)[nom])})
+            return User.objects.create_user(
+                username=f'liste-{next(_seq)}', password='x', company=self.company, role=role)
+        chef = compte('Technicien responsable')
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Portée')
+        equipe.membres.add(chef)
+        sien, bureau = self._chantier(), self._chantier()
+        Installation.objects.filter(pk=sien.pk).update(created_by=chef)
+        Installation.objects.filter(pk=bureau.pk).update(created_by=self.user)
+        Intervention.objects.create(
+            company=self.company, installation=bureau, created_by=self.user, equipe_ref=equipe,
+            type_intervention=Intervention.Type.POSE, date_prevue=datetime.date.today())
+        for user, attendu in ((compte('Directeur'), {sien.pk: True, bureau.pk: True}),
+                              (chef, {sien.pk: True, bureau.pk: False}), (compte('Technicien'), {})):
+            self.api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+            servis = {pk: ligne['peut_modifier'] for pk, ligne in self._liste().items()}
+            self.assertEqual(servis, attendu)
+            for pk, peut in servis.items():
+                # Un corps refusé (400) après les droits : rien n'est écrit.
+                code = self.api.patch(f'{BASE}{pk}/', {'date_pose_prevue': 'x'}, format='json').status_code
+                self.assertIs(peut, code not in (403, 404), (user.role.nom, pk, code))
 
     def test_cles_du_contrat_servies_ou_sous_leur_alias(self):
         inst = self._chantier()
@@ -345,6 +389,38 @@ class CarteChantierTests(TestCase):
                 reference=f'BCF-1300-{next(_seq)}', chantier_origine=inst,
                 date_livraison_prevue=datetime.date(2026, 12, jour))
         self.assertEqual(self._liste()[inst.pk]['livraison_prevue'], '2026-12-22')
+
+    def test_retard_en_cours_dit_le_jour_de_reprise(self):
+        """C5-4 (Hôtel Al Kasbah) — pose en cours, fin prévue dépassée de 2
+        jours, journée planifiée à J+3 : la carte et la fiche disent la
+        reprise. Aucune reprise dite sans journée à venir, ni quand une pose
+        est prévue aujourd'hui même, ni pour une pose annulée."""
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.models import Intervention
+        from core.dates import aujourd_hui_local
+        jour = aujourd_hui_local()
+
+        def cree(*decalages, annulee=None):
+            inst = self._chantier()
+            Installation.objects.filter(pk=inst.pk).update(
+                statut=Installation.Statut.EN_COURS,
+                date_pose_prevue=jour - datetime.timedelta(days=4),
+                date_pose_fin_prevue=jour - datetime.timedelta(days=2))
+            for n in decalages:
+                Intervention.objects.create(
+                    company=self.company, installation=inst, type_intervention='pose',
+                    date_prevue=jour + datetime.timedelta(days=n), annulee=n == annulee)
+            return inst
+        reprise = f'En retard de 2 jours, reprise le {_jour(jour + datetime.timedelta(days=3))}'
+        for nom, inst, attendu in (
+                ('à venir', cree(-4, -3, 3), reprise),
+                ('rien à venir', cree(-4, -3), 'En retard de 2 jours'),
+                ('pose du jour', cree(-4, 0, 3), 'En retard de 2 jours'),
+                ('annulée', cree(-4, -3, 3, annulee=3), 'En retard de 2 jours')):
+            with self.subTest(cas=nom):
+                etat = {'niveau': 'a_regler', 'libelle': attendu}
+                self.assertEqual(self._liste()[inst.pk]['etat_carte'], etat)
+                self.assertEqual(self.api.get(f'{BASE}{inst.pk}/').data['etat_fiche'], etat)
 
     def test_carte_lit_acompte_et_equipe_de_la_pose_comme_la_fiche(self):
         """Rejeu R5 (Omar Tazi) — chantier signé posé au planning par un
@@ -638,7 +714,6 @@ class PhraseDEtatUtileTests(TestCase):
         chaque lecteur ajoutait un point après un mois abrégé. Toutes les
         lignes d'« À régler » et la fiche passent par ``phrase_finie`` ; le
         mois est figé à décembre, abrégé avec son point."""
-        from unittest import mock
         from apps.installations import carte_chantier as cc
         self.assertEqual(cc.phrase_finie('Pose du 28 déc.'), 'Pose du 28 déc.')
         self.assertEqual(cc.phrase_finie('Pose à dater'), 'Pose à dater.')
@@ -1231,3 +1306,223 @@ class RechercheParSerieTests(TestCase):
         for _ in range(4):
             ajouter()
         self.assertEqual(avec_2, compter(6))
+
+
+class ConflitDEquipeTests(TestCase):
+    """RF-3 — le conflit d'équipe dit par Aujourd'hui et le Planning était tu
+    par la carte et par la fiche (« tout va bien »). Tout passe par les routes."""
+    setUp = CarteChantierTests.setUp
+    _chantier = CarteChantierTests._chantier
+    _liste = CarteChantierTests._liste
+    _compte = RechercheParSerieTests._compte
+
+    def _paire(self, equipe=None, dans=1, company=None, **champs):
+        """Deux chantiers, la même équipe le même jour."""
+        company = company or self.company
+        equipe = equipe or Equipe.objects.create(company=company, nom=f'Équipe {next(_seq)}')
+        chantiers = [self._chantier(company=company) for _ in range(2)]
+        for c in chantiers:
+            Intervention.objects.create(
+                company=company, installation=c, type_intervention='controle',
+                equipe_ref=equipe, date_prevue=timezone.localdate() + datetime.timedelta(days=dans),
+                **champs)
+        return equipe, chantiers
+
+    @staticmethod
+    def _demain():
+        jours = ('lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche')
+        return jours[(timezone.localdate() + datetime.timedelta(days=1)).weekday()]
+
+    def _aujourdhui(self, api=None):
+        r = (api or self.api).get(f'{BASE}aujourdhui/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data, [x for x in r.data['a_regler'] if x['genre'] == 'conflit']
+
+    def test_la_carte_la_fiche_et_aujourdhui_disent_le_meme_conflit(self):
+        """ROUGE sans la correction : la carte et la fiche n'en disaient rien,
+        et le chantier était compté « à l'heure »."""
+        equipe, (a, b) = self._paire()
+        libre = self._chantier()
+        liste = self._liste()
+        for chantier, autre in ((a, b), (b, a)):
+            with self.subTest(chantier=chantier.reference):
+                phrase = f'Conflit {self._demain()} : {equipe.nom} aussi sur {autre.reference}'
+                etat = {'niveau': 'a_regler', 'libelle': phrase}
+                fiche = self.api.get(f'{BASE}{chantier.pk}/').data
+                self.assertEqual(liste[chantier.pk]['etat_carte'], etat)
+                self.assertEqual(fiche['etat_fiche'], etat)
+                action = fiche['prochaine_action']
+                self.assertEqual((action['cle'], action['geste'], action['detail']),
+                                 ('regler_conflit', 'ouvrir_planning', f'{phrase}.'))
+        self.assertNotIn('Conflit', liste[libre.pk]['etat_carte']['libelle'])
+        accueil, (ligne,) = self._aujourdhui()   # UNE ligne pour les deux
+        self.assertEqual(set(ligne['installation_ids']), {a.pk, b.pk})
+        self.assertIn(ligne['detail'].rstrip('.'),
+                      {liste[c.pk]['etat_carte']['libelle'] for c in (a, b)})
+        self.assertEqual([x['genre'] for x in accueil['a_regler']
+                          if 'Conflit' in (x['detail'] or '')], ['conflit'])
+        synthese = accueil['synthese']
+        self.assertEqual(synthese['nb_a_regler'], sum(
+            1 for c in liste.values() if c['etat_carte']['niveau'] == 'a_regler'))
+        self.assertEqual(sum(p['nombre'] for p in synthese['parts']), synthese['en_cours'])
+
+    def test_le_retard_passe_devant_et_le_conflit_reste_dit(self):
+        _equipe, (a, _b) = self._paire()
+        Installation.objects.filter(pk=a.pk).update(
+            date_pose_prevue=timezone.localdate() - datetime.timedelta(days=4),
+            date_pose_fin_prevue=timezone.localdate() - datetime.timedelta(days=3))
+        carte = self._liste()[a.pk]
+        fiche = self.api.get(f'{BASE}{a.pk}/').data
+        self.assertEqual(fiche['etat_fiche'], carte['etat_carte'])
+        self.assertIs(carte['retard']['en_retard'], True)
+        self.assertNotIn('Conflit', carte['etat_carte']['libelle'])
+        self.assertEqual(len(self._aujourdhui()[1]), 1)
+
+    def test_ni_hors_fenetre_ni_annulee_ni_cloture_ni_autre_societe(self):
+        """Mutants : fenêtre retirée, annulées relues, société non filtrée."""
+        muets = [*self._paire(dans=8)[1], *self._paire(annulee=True)[1]]
+        _equipe, (clos, ouvert) = self._paire()
+        Installation.objects.filter(pk=clos.pk).update(statut=Installation.Statut.CLOTURE)
+        self._paire(company=_societe('rf3-ailleurs'))
+        liste = self._liste()
+        for c in (*muets, clos):
+            self.assertNotIn('Conflit', liste[c.pk]['etat_carte']['libelle'])
+        self.assertIn('Conflit', liste[ouvert.pk]['etat_carte']['libelle'])
+
+    def test_compte_borne_le_chantier_cache_n_est_pas_nomme(self):
+        """Mutant : nommer sans lire la portée ⇒ la référence de l'autre
+        chantier sort chez qui n'a pas le droit de l'ouvrir."""
+        from apps.roles.permissions_registre import SCOPE_SELF
+        user, api = self._compte(['installation_voir', SCOPE_SELF])
+        equipe, (sien, cache) = self._paire()
+        Installation.objects.filter(pk=sien.pk).update(technicien_responsable=user)
+        r = api.get(BASE)
+        ligne, = r.data['results'] if isinstance(r.data, dict) else r.data
+        phrase = f'Conflit {self._demain()} : {equipe.nom} aussi sur un autre chantier'
+        self.assertEqual((ligne['id'], ligne['etat_carte']['libelle']), (sien.pk, phrase))
+        accueil, (dite,) = self._aujourdhui(api)
+        self.assertEqual((dite['detail'], dite['installation_ids']), (f'{phrase}.', [sien.pk]))
+        self.assertEqual(accueil['synthese']['nb_a_regler'], 1)
+        for corps in (r, api.get(f'{BASE}{sien.pk}/'), api.get(f'{BASE}aujourdhui/')):
+            self.assertNotIn(cache.reference, corps.content.decode('utf-8'))
+
+    def test_requetes_constantes_sur_la_liste(self):
+        """Mutant : une lecture des conflits par chantier ⇒ la table des
+        interventions est lue plus souvent quand la liste grandit ⇒ échec."""
+        def compter(conflits):
+            with CaptureQueriesContext(connection) as ctx:
+                dits = [c for c in self._liste().values()
+                        if 'Conflit' in c['etat_carte']['libelle']]
+            self.assertEqual(len(dits), 2 * conflits)
+            return [sum(1 for q in ctx.captured_queries if f'FROM "{t}"' in q['sql'])
+                    for t in ('installations_intervention', 'installations_equipe')]
+        self._paire()
+        un = compter(1)
+        self.assertTrue(un[0], un)
+        for _ in range(4):
+            self._paire()
+        self.assertEqual(compter(5), un)
+
+
+def _lectures_directes(source):
+    """Les lignes de ``source`` qui ouvrent le modèle d'une AUTRE app :
+    ``get_model`` hors ``installations``, ou import de ``apps.<app>.models*``."""
+    fautes = []
+    for noeud in ast.walk(ast.parse(source)):
+        if isinstance(noeud, ast.Call):
+            nom = getattr(noeud.func, 'attr', getattr(noeud.func, 'id', None))
+            cible = noeud.args[0] if noeud.args else None
+            app = cible.value if isinstance(cible, ast.Constant) else None
+            if nom == 'get_model' and str(app).split('.')[0] != 'installations':
+                fautes.append((noeud.lineno, f'get_model({app!r})'))
+            continue
+        if isinstance(noeud, ast.Import):
+            modules = [a.name for a in noeud.names]
+        elif isinstance(noeud, ast.ImportFrom) and not noeud.level:
+            modules = [f'{noeud.module}.{a.name}' for a in noeud.names]
+        else:
+            continue
+        for module in modules:
+            bouts = module.split('.')
+            if (bouts[0] == 'apps' and len(bouts) > 2 and bouts[1] != 'installations'
+                    and bouts[2].startswith('models')):
+                fautes.append((noeud.lineno, module))
+    return fautes
+
+
+class ClotureAvecResteDuTests(SimpleTestCase):
+    """Un chantier clôturé qui doit encore n'est jamais vert."""
+
+    def _faits(self, reste, voit):
+        from apps.installations.carte_chantier import _solde_du_cloture, etape_utile
+        clos = Installation(pk=9, statut=Installation.Statut.CLOTURE)
+        return etape_utile(clos, _solde_du_cloture({'reste_a_payer_ttc': reste}, voit))
+
+    def test_seuls_les_clotures_d_un_devis_accepte_sont_lus(self):
+        from apps.installations.carte_chantier import _clotures_vendus
+        statuts = Installation.Statut
+
+        def chantier(pk, statut=statuts.CLOTURE, annule=False, devis='accepte', societe=1):
+            return SimpleNamespace(pk=pk, statut=statut, annule=annule, company_id=1, devis_id=5,
+                                   devis=SimpleNamespace(company_id=societe, statut=devis))
+        lus = _clotures_vendus([
+            chantier(1), chantier(2, statut=statuts.RECEPTIONNE), chantier(3, annule=True),
+            chantier(4, devis='refuse'), chantier(5, societe=2)])
+        self.assertEqual([c.pk for c in lus], [1])
+
+    def test_le_reste_du_se_dit_montant_selon_le_droit(self):
+        self.assertEqual(self._faits('4800.00', True), (None, 'a_surveiller', 'Clôturé, 4 800 DH dus'))
+        self.assertEqual(self._faits('4800.00', False), (None, 'a_surveiller', 'Clôturé, reste dû'))
+        self.assertEqual(self._faits('0.00', True), (None, 'tout_va_bien', 'Clôturé'))
+
+
+class FrontiereDesLecturesTests(SimpleTestCase):
+    """ACHT1983 — ces écrans lisent le stock, les achats, la vente, le SAV et
+    les visites par les sélecteurs de ces apps, jamais par leurs modèles."""
+    MODULES = ('argent_chantier', 'carte_chantier', 'planning_semaine',
+               'synthese_chantiers', 'approvisionnement_lot')
+    #: Mêmes interdits, sauf l'import des modèles du SOCLE (réglages,
+    #: notifications, pièces jointes), qui n'est pas une frontière de métier.
+    MODULES_AVEC_SOCLE = ('entete_chantier', 'selectors', 'tasks')
+    SOCLE = ('apps.parametres.', 'apps.notifications.', 'apps.records.')
+
+    def test_aucun_modele_d_une_autre_app(self):
+        dossier = Path(__file__).resolve().parent
+        for module in self.MODULES:
+            with self.subTest(module=module):
+                source = (dossier / f'{module}.py').read_text(encoding='utf-8')
+                self.assertEqual(_lectures_directes(source), [])
+        for module in self.MODULES_AVEC_SOCLE:
+            with self.subTest(module=module):
+                source = (dossier / f'{module}.py').read_text(encoding='utf-8')
+                self.assertEqual([faute for faute in _lectures_directes(source)
+                                  if not faute[1].startswith(self.SOCLE)], [])
+
+    def test_la_garde_voit_les_deux_facons_d_ouvrir_un_modele(self):
+        for ligne in ("apps.get_model('sav', 'Equipement')",
+                      "get_model('sav.Equipement')", 'apps.get_model(app, nom)',
+                      'from apps.sav.models import Equipement',
+                      'from apps.stock import models', 'import apps.stock.models_wms'):
+            self.assertTrue(_lectures_directes(ligne), ligne)
+        for ligne in ("apps.get_model('installations', 'Livraison')",
+                      'from .models import Installation',
+                      'from apps.sav.selectors_chantier import equipements_du_parc'):
+            self.assertEqual(_lectures_directes(ligne), [], ligne)
+
+    def test_les_series_de_la_carte_viennent_du_selecteur_du_sav(self):
+        """Hors service ou d'une autre société : jamais sur la carte."""
+        from apps.installations.carte_chantier import _series_onduleur
+
+        def equipement(numero, societe=7):
+            return SimpleNamespace(installation_id=1, company_id=societe,
+                                   numero_serie=numero, produit='onduleur')
+        with mock.patch('apps.sav.selectors_chantier.equipements_a_numero_de_serie',
+                        create=True, return_value=[
+                            (equipement('A-1'), True), (equipement('A-2'), False),
+                            (equipement('A-3', societe=8), True)]) as lecture, \
+                mock.patch('apps.installations.entete_chantier._genre', side_effect=str), \
+                mock.patch('apps.installations.recherche_serie.lit_les_series',
+                           return_value=False):
+            series = _series_onduleur([SimpleNamespace(pk=1, company_id=7)])
+        self.assertEqual(series, {1: ['A-1']})
+        lecture.assert_called_once_with({7}, {1: 7})

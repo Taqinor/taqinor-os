@@ -306,6 +306,31 @@ class RenduHtmlTests(unittest.TestCase):
                     self.assertNotIn(interdit, corps)
                 self.assertNotIn('paraphe', html)
 
+    def test_cadre_societe_imprime_la_vraie_date_d_emission(self):
+        """ACTR65 — « Émis électroniquement le … » porte le jour de l'émission
+        (``emis_le``, figé), « Fait à … le » la date du document ; un contenu
+        sans la clé (émis avant) garde la date du document aux deux."""
+        from apps.documents.contrats.rendu import composants
+        from apps.documents.contrats.rendu.libelles import libelle
+        for cle, langue, contenu in exemples_deux_langues():
+            contenu = {**contenu, 'brouillon': False,
+                       'date_document': '2030-01-01'}
+            document, emission = (composants.date_longue(jour, langue)
+                                  for jour in ('2030-01-01', '2026-12-05'))
+            for pose, attendue, autre in (
+                    ({'emis_le': '2026-12-05'}, emission, document),
+                    ({}, document, emission)):
+                with self.subTest(exemple=cle, langue=langue, pose=pose):
+                    bas = html_de({**contenu, **pose}).split(
+                        'class="signatures"')[1]
+                    fait_a, cadres = bas.split('</p>', 1)
+                    self.assertIn(texte_html(document), texte_html(fait_a))
+                    cadres = texte_html(cadres)
+                    self.assertIn(texte_html(libelle(
+                        'emis_le', langue, date=attendue)), cadres)
+                    self.assertNotIn(texte_html(libelle(
+                        'emis_le', langue, date=autre)), cadres)
+
     def test_cadre_societe_d_un_brouillon_ne_valide_rien(self):
         """Un brouillon n'est pas émis : son cadre le dit (« PROJET —
         document non émis ») et ne porte ni date d'émission ni engagement."""
@@ -369,6 +394,49 @@ class RenduHtmlTests(unittest.TestCase):
             libelle('etape_suivante'), 1)[0]
         self.assertIn(date_longue('2026-12-04'), carte)
         self.assertNotIn(libelle('date_a_porter'), carte)
+
+    def test_acte_signe_en_ligne_sans_ligne_a_remplir(self):
+        """ACTR66 — signé à l'écran (image présente), un acte n'imprime plus
+        de ligne à remplir au stylo : ni CIN, ni « Représentée par », ni
+        « Date à porter ». Non signé, ou signé sur papier (image nulle), les
+        lignes restent ; l'ICE à remplir reste dans tous les cas."""
+        from apps.documents.contrats.rendu.libelles import libelle
+        dates = {'pv_livraison': ('livraison', 'date'),
+                 'pv_reception': ('reception', 'date_mise_en_service')}
+        # Sans ``signe_le`` : sinon « Livré le » porte le jour de la signature
+        # (ACHT1448, test ci-dessus) et la mention ne sort jamais.
+        papier = {'image': None, 'nom': 'Youssef EL EXEMPLE', 'preuve': ''}
+        for type_acte, langue, entreprise in itertools.product(
+                ('contrat_installation', *dates), ('fr', 'ar'),
+                (False, True)):
+            contenu = (self._societe(type_acte, ice='', representant='')
+                       if entreprise else exemple(type_acte))
+            contenu['client']['cin'] = ''
+            contenu['langue'] = langue
+            if type_acte in dates:
+                bloc, champ = dates[type_acte]
+                contenu[bloc][champ] = None
+            manque = libelle('representee_par_a_remplir' if entreprise
+                             else 'cin_a_remplir', langue)
+            for cas, signature in (('non signé', None), ('papier', papier),
+                                   ('en ligne', dict(papier, image=SIG))):
+                with self.subTest(type_acte, langue=langue, cas=cas,
+                                  entreprise=entreprise):
+                    contenu['signatures']['client'] = signature
+                    texte = texte_html(html_de(contenu))
+                    en_ligne = cas == 'en ligne'
+                    self.assertEqual(manque in texte, not en_ligne)
+                    self.assertEqual(
+                        libelle('ice_a_remplir', langue) in texte, entreprise)
+                    if en_ligne and not entreprise:
+                        self.assertNotIn('……', texte)
+                    if type_acte in dates:
+                        self.assertEqual(
+                            libelle('date_a_porter', langue) in texte,
+                            not en_ligne)
+                        self.assertEqual(
+                            libelle('non_renseignee', langue) in texte,
+                            en_ligne)
 
 
 @tag('pdf')
@@ -561,8 +629,8 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
         from apps.documents.tests.test_contrats_dossier import (
             LecturePure, acte_pur, chantier_pur, vente_pure)
         phrases = {  # donnée → (langue → les phrases qu'elle seule autorise)
-            'service': {'fr': ('votre installation fonctionne', 'documents et fonctionne,'),
-                        'ar': ('ومنظومتكم تشتغل', 'الوثيقتين وتشتغل،')},
+            'service': {'fr': ('votre installation fonctionne', 'conforme et fonctionne,'),
+                        'ar': ('ومنظومتكم تشتغل', 'لذلك وتشتغل،')},
             'notices': {'fr': ('sont remises au Client ce jour',),
                         'ar': ('وتُسلَّم إلى الزبون في هذا اليوم دلائل الاستعمال',)}}
         for service in (False, True):
@@ -1129,6 +1197,16 @@ class BrouillonEtClotureHtmlTests(unittest.TestCase):
                 self.assertIn(libelle('attestation_du', langue), texte)
                 self.assertNotIn('class="signatures"', html_de(
                     cloture_non_soldee(langue)))
+        # Sans vente (ni prix ni paiement connus) : pas davantage affirmé.
+        for langue in ('fr', 'ar'):
+            contenu = cloture_non_soldee(langue)
+            contenu.update(paiement={}, prix={'total_ttc': None}, paiements=[])
+            with self.subTest('sans vente', langue=langue):
+                html = html_de(contenu)
+                for phrase in PAIEMENT_AFFIRME[langue]:
+                    self.assertNotIn(phrase, texte_html(html))
+                self.assertIn(libelle('quitus_sans_vente', langue), html)
+                self.assertNotIn('class="signatures"', html)
         payee = exemple('cloture_garanties')
         html = html_de(payee)
         self.assertIn(libelle('chapeau_cloture'), html)
@@ -1297,7 +1375,11 @@ class PorteeContratsParRoleTests(TestCase):
         for cle in montants:
             self.assertIsNone(r.data[cle], cle)
         self.assertFalse(any(a[g] for a in r.data['actes'] for g in gestes))
-        self.assertFalse(any(a['avertissements'] for a in r.data['actes']))
+        # ACTR63 : le seul avertissement servi est l'étape, sans montant.
+        dits = [(a['type'], d) for a in r.data['actes']
+                for d in a['avertissements']]
+        self.assertEqual([t for t, _d in dits], ['pv_reception'])
+        self.assertIn('pas encore « Installé »', dits[0][1])
         self.assertNotIn('DH', json.dumps(r.data, ensure_ascii=False))
         brouillon = next(a for a in r.data['actes']
                          if a['statut'] == T.BROUILLON)
@@ -1783,7 +1865,8 @@ class MontantsDesActesParRoleTests(TestCase):
             self.assertFalse(livraison.sans_montant)
             self.assertTrue(livraison.contenu['prix']['total_ttc'])
             r = tech.post(ACTE.format(livraison.pk) + 'marquer-signe/',
-                          {'signataire_nom': 'Omar Tazi'}, format='json')
+                          {'signataire_nom': 'Omar Tazi',
+                           'version': livraison.version}, format='json')
             self.assertEqual(r.status_code, 200, r.data)
         livraison.refresh_from_db()
         self.assertEqual(livraison.statut, T.SIGNE)

@@ -11,21 +11,20 @@
 import { useParams } from 'react-router-dom'
 import installationsApi from '../../api/installationsApi'
 // VX75 — tout horodatage passe par lib/format.js (jamais un toLocaleString nu).
-import { formatDateTime, formatNumber } from '../../lib/format'
+import { dateHeureMaroc, formatNumber } from '../../lib/format'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { usePagePublique } from './usePagePublique'
 import SuiviClient from '../../features/installations/client/SuiviClient'
+import { titreOnglet } from '../../features/installations/client/titreOnglet'
 import { avecHorsLigne, estHorsLigne, PHRASE_HORS_LIGNE, TITRE_HORS_LIGNE } from '../../features/installations/client/horsLigne'
 
 const lireSuivi = avecHorsLigne((token) => installationsApi.getInterventionPubliqueSilencieuse(token))
-// une visite déjà commencée ou finie n'est plus « prévue »
-const VISITE_ENTAMEE = new Set(['sur_site', 'terminee', 'validee'])
 
-// `formatDateTime` renvoie « — » sur une valeur vide/illisible : ici on veut
+// `dateHeureMaroc` renvoie « — » sur une valeur vide/illisible : ici on veut
 // masquer la ligne, donc on distingue explicitement l'absence.
 const fmtHeure = (iso) => {
   if (!iso) return null
-  const rendu = formatDateTime(iso)
+  const rendu = dateHeureMaroc(iso)
   return rendu === '—' ? null : rendu
 }
 
@@ -35,8 +34,8 @@ export default function InterventionSuiviPublicPage() {
   const { etat, data, panne, erreur } = usePagePublique(lireSuivi, token)
 
   // D-CHL5-16 — onglet neutre, sans marque ni « ERP » : chargement, lien refusé, panne,
-  // intervention sans suivi. Le suivi servi nomme lui-même l'onglet (SuiviClient).
-  useDocumentTitle(data?.suivi_client ? null : 'Suivi de votre intervention')
+  // intervention sans suivi. Le suivi servi porte le nom de la société.
+  useDocumentTitle(titreOnglet(data?.suivi_client))
 
   // ACHT1902 — la réponse du client à sa date de pose part avec le jeton du lien ;
   // le serveur rend le nouvel état (`confirmation_client`), rien n'est supposé ici.
@@ -108,8 +107,6 @@ export default function InterventionSuiviPublicPage() {
     return (
       <SuiviClient suivi={data.suivi_client}
         arrivee={apporte ? { en_route: enRoute, eta_minutes: data.eta_minutes, distance_km: data.distance_km } : null}
-        intervention={VISITE_ENTAMEE.has(data.statut) ? null
-          : { date_prevue: data.date_prevue, fenetre_debut: data.fenetre_debut, fenetre_fin: data.fenetre_fin }}
         onRepondre={repondre} />
     )
   }

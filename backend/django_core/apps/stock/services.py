@@ -473,12 +473,8 @@ def cheapest_prix_fournisseur(produit):
     None s'il n'existe aucun prix multi-fournisseur renseigné. AAPV16 —
     seuls les tarifs EN VIGUEUR (bornes nulles ouvertes, comme
     ``PrixFournisseur.est_en_vigueur``)."""
-    from django.db.models import Q
-    from django.utils import timezone
-    jour = timezone.localdate()
-    return (produit.prix_fournisseurs.filter(prix_achat__gt=0, fournisseur__is_archived=False)  # ASUP47
-            .filter(Q(date_debut__isnull=True) | Q(date_debut__lte=jour))
-            .filter(Q(date_fin__isnull=True) | Q(date_fin__gte=jour))
+    from .selectors_fournisseur import tarif_proposable
+    return (produit.prix_fournisseurs.filter(tarif_proposable())
             .select_related('fournisseur').order_by('prix_achat').first())
 
 

@@ -1,0 +1,133 @@
+{
+ "etape": "c21",
+ "taches": [
+  "ACHT1908"
+ ],
+ "sha_servi": "ac6e6096bd",
+ "date": "2026-12-25T18:11:05.487Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "au départ",
+   "attendu": "signe",
+   "lu": "signe",
+   "ok": true
+  },
+  {
+   "quoi": "« Commander les manques » offert",
+   "attendu": "bouton actif",
+   "lu": "Commander les manques (1)",
+   "ok": true
+  },
+  {
+   "quoi": "un bon en brouillon est créé",
+   "attendu": "201 et un bon de commande",
+   "lu": "{\"http\":201,\"bons\":[{\"id\":580,\"reference\":\"BCF-202612-0001\",\"fournisseur\":1169,\"fournisseur_nom\":\"Dépôt Électrique Atlas\",\"statut\":\"brouillon\",\"chantier_origine\":114,\"chantier_origine_reference\":\"CHT-202612-0047\",\"statut_display\":\"Brouillon\",\"date_commande\":null,\"note\":\"Besoin matériel — chantier CHT-202612-0047\",\"devise\":\"MAD\",\"taux_change\":\"1.000000\",\"date_livraison_prevue\":null,\"date_confirmee_fournisseur\":null,\"numero_confirmation_fournisseur\":\"\",\"revision\":0,\"emplacement_destination\":null,\"chantier_livraison\":null,\"created_by\":6164,\"created_by_username\":\"rev_directeur\",\"date_creation\":\"2026-12-25T18:11:31.421993Z\",\"date_mise_a_jour\":\"2026-12-25T18:11:31.422004Z\",\"lignes\":[{\"id\":608,\"pro",
+   "ok": true
+  },
+  {
+   "quoi": "le bon est au brouillon",
+   "attendu": "brouillon",
+   "lu": "brouillon",
+   "ok": true
+  },
+  {
+   "quoi": "avec un brouillon, l’étape reste « Signé »",
+   "attendu": "signe, « Signé » au bandeau",
+   "lu": "{\"serveur\":\"signe\",\"ecran\":\"ZC Commande — test — Casablanca | CHT-202612-0047 · Résidentiel · 4,4 kWc | à régler : | Acompte attendu, 1 article manque | Ce que voit le client\"}",
+   "ok": false
+  },
+  {
+   "quoi": "prêt : passer le bon à « envoyé »",
+   "attendu": "bon au brouillon, identifiant connu",
+   "lu": "BCF-202612-0001",
+   "ok": true
+  },
+  {
+   "quoi": "bon envoyé : « Matériel commandé »",
+   "attendu": "materiel_commande, « Matériel commandé » au bandeau",
+   "lu": "{\"serveur\":\"materiel_commande\",\"ecran\":\"ZC Commande — test — Casablanca | CHT-202612-0047 · Résidentiel · 4,4 kWc | à surveiller : | Acompte attendu | Ce que voit le client\"}",
+   "ok": false
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c21-rev_directeur-1440-avant.png",
+  "c21-….png",
+  "c21-….png",
+  "c21-rev_directeur-1440-bons.png",
+  "c21-….png"
+ ],
+ "notes": [
+  "préparation : GESTE joué : bon BCF-202612-0001 passé à « envoyé » → HTTP 200"
+ ],
+ "verdict": "FAIL",
+ "commande": {
+  "s": 201,
+  "j": {
+   "bons_commande": [
+    {
+     "id": 580,
+     "reference": "BCF-202612-0001",
+     "fournisseur": 1169,
+     "fournisseur_nom": "Dépôt Électrique Atlas",
+     "statut": "brouillon",
+     "chantier_origine": 114,
+     "chantier_origine_reference": "CHT-202612-0047",
+     "statut_display": "Brouillon",
+     "date_commande": null,
+     "note": "Besoin matériel — chantier CHT-202612-0047",
+     "devise": "MAD",
+     "taux_change": "1.000000",
+     "date_livraison_prevue": null,
+     "date_confirmee_fournisseur": null,
+     "numero_confirmation_fournisseur": "",
+     "revision": 0,
+     "emplacement_destination": null,
+     "chantier_livraison": null,
+     "created_by": 6164,
+     "created_by_username": "rev_directeur",
+     "date_creation": "2026-12-25T18:11:31.421993Z",
+     "date_mise_a_jour": "2026-12-25T18:11:31.422004Z",
+     "lignes": [
+      {
+       "id": 608,
+       "produit": 22803,
+       "produit_nom": "Coffret AC 25 A",
+       "produit_sku": "COF-AC",
+       "designation": "",
+       "sans_stock": false,
+       "quantite": 1,
+       "prix_achat_unitaire": "900.00",
+       "prix_achat_unitaire_devise": null,
+       "frais_annexes": "0.00",
+       "quantite_recue": 0,
+       "quantite_restante": 1,
+       "total_achat": "900.00"
+      }
+     ],
+     "total_achat": "900.00",
+     "est_entierement_recu": false,
+     "acomptes": [],
+     "livraisons_annoncees": [],
+     "acheteur": null,
+     "ref_fournisseur": null,
+     "note_bas_page": null,
+     "incoterm": null,
+     "conditions_paiement": null,
+     "nb_relances": 0,
+     "motif_annulation": null,
+     "lock_version": 0,
+     "nb_lignes": 1
+    }
+   ],
+   "sans_fournisseur": [],
+   "statut_chantier": "signe",
+   "statut_raison": "Le chantier reste à l'étape « Signé » : un bon de commande au brouillon ne suffit pas. Il passera à « Matériel commandé » quand un bon de commande fournisseur de ce chantier sera envoyé."
+  }
+ },
+ "url_bons": "http://127.0.0.1:5261/stock/bons-commande-fournisseur"
+}

@@ -582,6 +582,8 @@ def send_recu_email(paiement, *, user=None, to_email=None):
     l'enregistrement du paiement. NO-OP réseau sans clé d'envoi configurée
     (backend console) — même patron que ``send_document_email``. Consigne
     ``EmailLog``. Renvoie l'EmailLog créé, ou None si aucun destinataire."""
+    from core.affichage_chantier import montant_dh
+
     from .utils.pdf import generate_recu_pdf
 
     client = paiement.facture.client if paiement.facture_id else paiement.client
@@ -590,14 +592,15 @@ def send_recu_email(paiement, *, user=None, to_email=None):
                  else f'avance-{paiement.id}')
     nom_client = ''
     if client is not None:
-        nom_client = f"{client.nom} {getattr(client, 'prenom', '') or ''}".strip()
+        from apps.installations.nom_client import nom_affiche_client
+        nom_client = nom_affiche_client(getattr(client, 'prenom', ''), client.nom)
     salut = f'Bonjour {nom_client},' if nom_client else 'Bonjour,'
     sujet = f'Quittance de paiement — {reference}'
     signature = _signature(
         getattr(paiement, 'company', None), reference=reference)
     corps = (
         f"{salut}\n\nVeuillez trouver ci-joint votre quittance pour le "
-        f"règlement de {paiement.montant} MAD.\n\n"
+        f"règlement de {montant_dh(paiement.montant)}.\n\n"
         f"Cordialement,\n{signature}"
     )
 

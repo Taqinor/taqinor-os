@@ -1,0 +1,71 @@
+{
+ "etape": "k16",
+ "taches": [
+  "ACTR3"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T17:09:35.013Z",
+ "gestes": [
+  {
+   "quoi": "contrat signé au départ (k15 jouée)",
+   "attendu": "signe",
+   "lu": "signe",
+   "ok": true
+  },
+  {
+   "quoi": "V2 créée et acceptée",
+   "attendu": "200/201",
+   "lu": {
+    "s": 201
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR3 : prochaine action",
+   "attendu": "Faire signer un avenant au contrat",
+   "lu": {
+    "acte_id": 96,
+    "type": "contrat_installation",
+    "libelle": "Faire signer un avenant au contrat"
+   },
+   "ok": true
+  },
+  {
+   "quoi": "l’acte reste signé",
+   "attendu": "signe",
+   "lu": "signe",
+   "ok": true
+  },
+  {
+   "quoi": "ACTR3 : l’écart de prix est dit sur la carte",
+   "attendu": "/Cet acte signé dit 72 ?000,00 DH ; la vente dit aujourd'hui 69 ?000,00 DH : faites signer un avenant\\./",
+   "lu": {
+    "trouve": [
+     "… le 25/12/2026 à 17:09 par Mickey Mouse Cet acte signé dit 72 000,00 DH ; la vente dit aujourd'hui 69 000,00 DH : faites signer un avenant. Aperçu (PDF) Modifier Régénérer Rouvrir Envoyer par WhatsApp…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR3 : bandeau",
+   "attendu": "Faire signer un avenant au contrat",
+   "lu": {
+    "trouve": [
+     "…s : Français العربية Prochaine action : Faire signer un avenant au contrat 1 Étape 1 sur 4 Contrat d'installation CTR-202612-0018 Signé à distance le 25/12/2026 à 17:09 par Mickey Mouse Cet acte signé…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k16-01-avenant.png"
+ ],
+ "verdict": "PASS"
+}

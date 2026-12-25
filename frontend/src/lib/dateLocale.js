@@ -15,6 +15,9 @@ const RETOUR_GMT_MAROC = Date.UTC(2026, 8, 20, 1)
 /** P94-08 — le fuseau à demander à `Intl` pour lire `instant` à l'heure du Maroc, quelle que soit la base du navigateur. */
 export const fuseauMaroc = (instant) => (new Date(instant).getTime() >= RETOUR_GMT_MAROC ? 'UTC' : FUSEAU_MAROC)
 
+/** Le fuseau d'une société pour lire `instant` : celui du Maroc passe par `fuseauMaroc`, tout autre reste tel quel. */
+export const fuseauSociete = (instant, timeZone = FUSEAU_MAROC) => (timeZone === FUSEAU_MAROC ? fuseauMaroc(instant) : timeZone)
+
 /** P94-08 — « HH:MM » à l'heure du Maroc (celle des documents), jamais celle du poste ; '' pour un instant illisible. */
 export function heureMaroc(instant) {
   const d = new Date(instant)
@@ -24,14 +27,23 @@ export function heureMaroc(instant) {
 
 /**
  * Date du jour `AAAA-MM-JJ` a Casablanca.
+ * Sans argument, le jour est celui du serveur meme sur un telephone dont la base de fuseaux est en retard
+ * (`fuseauMaroc`) : entre 23 h et minuit il se croirait demain. Une date de calendrier donnee en argument
+ * (minuit au poste) garde le fuseau nomme, sinon elle reculerait d'un jour sur ce meme telephone.
  * @param {Date} [maintenant] instant de reference (defaut : maintenant) - injectable en test.
  */
-export function todayLocalIso(maintenant = new Date(), timeZone = FUSEAU_MAROC) {
+export function todayLocalIso(maintenant, timeZone = maintenant ? FUSEAU_MAROC : fuseauMaroc(Date.now())) {
   const parties = new Intl.DateTimeFormat('en-CA', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(maintenant)
+  }).formatToParts(maintenant ?? new Date())
   const get = (type) => parties.find((p) => p.type === type).value
   return `${get('year')}-${get('month')}-${get('day')}`
+}
+
+/** Le jour du Maroc en date de calendrier (midi au poste), pour les calculs de semaine et de mois : jamais le jour du poste. */
+export function dateDuJourMaroc() {
+  const [an, mois, jour] = todayLocalIso().split('-').map(Number)
+  return new Date(an, mois - 1, jour, 12)
 }
 
 /**
@@ -43,8 +55,9 @@ export function todayLocalIso(maintenant = new Date(), timeZone = FUSEAU_MAROC) 
 export function dateHeureSociete(instant, timeZone = FUSEAU_MAROC) {
   const d = new Date(instant)
   if (Number.isNaN(d.getTime())) return ''
-  const jour = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone })
-  const heure = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone })
+  const zone = fuseauSociete(d, timeZone)
+  const jour = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: zone })
+  const heure = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: zone })
   return `${jour} à ${heure}`
 }
 

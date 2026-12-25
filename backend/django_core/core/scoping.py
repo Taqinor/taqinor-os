@@ -23,6 +23,8 @@ assignés / qu'il a créés : ``visible_user_ids`` inclut toujours son propre id
 le narrowing par queryset filtre sur ``owner|created_by|assigné ∈ visible_ids``.
 Liste vide = rendu propre (aucune fuite, aucune erreur).
 """
+from contextlib import contextmanager
+from contextvars import ContextVar
 from importlib import import_module
 
 from django.db.models import Exists, OuterRef, Q
@@ -32,6 +34,7 @@ __all__ = [
     'subtree_user_ids',
     'peer_user_ids',
     'visible_user_ids',
+    'portee_memorisee',
     'scope_queryset',
     'scope_client_queryset',
 ]
@@ -108,8 +111,32 @@ def peer_user_ids(user):
     return ids
 
 
+_PORTEES = ContextVar('portees_memorisees', default=None)
+
+
+@contextmanager
+def portee_memorisee():
+    """Le temps du bloc, la portée d'un compte n'est lue qu'une fois en base :
+    juger dix routes pour une page ne relit pas dix fois la hiérarchie. Rien
+    n'en survit au bloc."""
+    jeton = _PORTEES.set({})
+    try:
+        yield
+    finally:
+        _PORTEES.reset(jeton)
+
+
 def visible_user_ids(user):
     """Ensemble d'ids dont ``user`` peut voir les enregistrements (soi inclus)."""
+    memo = _PORTEES.get()
+    if memo is None:
+        return _visible_user_ids(user)
+    if user.pk not in memo:
+        memo[user.pk] = _visible_user_ids(user)
+    return memo[user.pk]
+
+
+def _visible_user_ids(user):
     scope = record_scope_for(user)
     if scope == 'all':
         return None  # None = aucun filtrage par propriétaire (voit tout)

@@ -1,0 +1,76 @@
+{
+ "etape": "c11",
+ "taches": [
+  "ACHT1979",
+  "ACHT1982"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:20:46.573Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_technicien",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "valider l’intervention",
+   "attendu": "403 et une phrase qui nomme ce geste : /^Valider une intervention/",
+   "lu": "{\"http\":403,\"phrase\":\"Valider une intervention est réservé au bureau : demandez à votre responsable ou au Directeur. Sur le terrain, vous changez son statut jusqu'à « Terminée ».\"}",
+   "ok": true
+  },
+  {
+   "quoi": "changer la date",
+   "attendu": "403 et une phrase qui nomme ce geste : /^Changer la date d.une intervention/",
+   "lu": "{\"http\":403,\"phrase\":\"Changer la date d'une intervention est réservé au bureau : demandez à votre responsable ou au Directeur.\"}",
+   "ok": true
+  },
+  {
+   "quoi": "demander le lien du compte rendu",
+   "attendu": "403 et une phrase qui nomme ce geste : /compte.rendu/i",
+   "lu": "{\"http\":403,\"phrase\":\"Le lien du compte-rendu est envoyé au client par le bureau. Écrivez une note sur l'intervention : le bureau la lit.\"}",
+   "ok": true
+  },
+  {
+   "quoi": "rien n’a bougé",
+   "attendu": "même statut, même date",
+   "lu": "[\"sur_site\",\"2026-12-25\"]",
+   "ok": true
+  },
+  {
+   "quoi": "premier relevé accepté",
+   "attendu": "+1",
+   "lu": "{\"ouvrir\":\"clic\",\"ajouter\":\"clic\",\"avant\":96,\"apres\":97}",
+   "ok": true
+  },
+  {
+   "quoi": "même numéro deux fois : « N° de série déjà relevé. » une seule fois",
+   "attendu": "1 occurrence à l’écran",
+   "lu": "{\"ouvrir\":\"clic\",\"ajouter\":\"clic\",\"fois\":1,\"avis\":[\"N° de série déjà relevé.\"]}",
+   "ok": true
+  },
+  {
+   "quoi": "le doublon n’est pas enregistré",
+   "attendu": "97",
+   "lu": "97",
+   "ok": true
+  },
+  {
+   "quoi": "remise : plus aucun relevé d’essai",
+   "attendu": "96",
+   "lu": "96",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 POST /api/django/installations/interventions/4/ajouter-serial/ :: {\"numero_serie\":\"N° de série déjà relevé.\"}"
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "c11-….png"
+ ],
+ "notes": [
+  "consignes de sécurité de l’intervention 4 présentées comme signées dans CE navigateur seulement (aucune signature envoyée)",
+  "remise : relevé d’essai retiré → HTTP 204"
+ ],
+ "verdict": "PASS"
+}

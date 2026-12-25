@@ -54,6 +54,7 @@ import PerduPopover from '../PerduPopover'
 import { isSigneIntercept } from '../signeIntercept'
 import { allVisibleSelected } from '../../../../features/crm/bulk'
 import { catalogueCiBloque, raisonCatalogueCi } from '../../../../features/crm/workspace/devisTabLogique'
+import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
 import {
   Button, Checkbox, HelpTip, IconButton, StatusPill, Segmented,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
@@ -522,6 +523,7 @@ const ListRow = memo(function ListRow({
         {(() => {
           // Actions de ligne dans l'ordre — partagées entre l'affichage
           // boutons (desktop) et le menu « ⋯ » (mobile).
+          const releveEau = releveEauRequis(lead.devis_auto) // R11-30 — le moteur refuserait
           const actions = [
             {
               id: 'edit', label: 'Éditer',
@@ -535,11 +537,11 @@ const ListRow = memo(function ListRow({
             {
               id: 'devis', label: '⚡ Devis auto',
               // ALEA63 — prêt ET catalogue C&I prêt ; motif nommé sinon.
-              disabled: !lead.devis_auto?.pret || catalogueCiBloque(lead.devis_auto),
-              title: lead.devis_auto?.pret
+              disabled: !lead.devis_auto?.pret || Boolean(releveEau) || catalogueCiBloque(lead.devis_auto),
+              title: lead.devis_auto?.pret && !releveEau
                 ? (catalogueCiBloque(lead.devis_auto)
                   ? raisonCatalogueCi(lead.devis_auto) : 'Devis auto')
-                : (lead.devis_auto?.message ?? 'Devis auto indisponible'),
+                : (lead.devis_auto?.message ?? releveEau?.message ?? 'Devis auto indisponible'),
               onClick: () => onAutoQuote(lead),
             },
             lead.is_archived

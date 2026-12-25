@@ -12,6 +12,9 @@ import re
 from decimal import Decimal
 
 from apps.ventes.utils.references import create_with_reference
+# APOD10 — « qui est Directeur » : UNE règle, celle de `core.passe_outre` ;
+# le nom reste importable d'ici.
+from core.passe_outre import est_directeur
 from core.verrous import sous_verrou
 from .date_de_pose import date_de_pose, marquer_estampille
 from .listes_prechargees import relation
@@ -19,7 +22,7 @@ from core import texte_libre
 from . import garde_absence
 from .jalon_reception import (
     CLE_RECEPTION_DEFAITE, cle_du_jalon, jalons_non_factures,
-    publier_jalon_statut,
+    publier_jalon_statut, solde_deja_rappele,
 )
 from .models import (
     Installation, ChecklistTemplate, ChecklistEtapeModele,
@@ -1326,7 +1329,8 @@ def consume_reservations(installation, user):
     Pour chaque réservation ACTIVE non encore consommée, crée UN MouvementStock
     SORTIE (mécanisme de stock existant) et décrémente `Produit.quantite_stock`.
     IDEMPOTENT : le drapeau `consomme` verrouille — repasser par « Installé » ne
-    crée aucun mouvement supplémentaire. Renvoie le nombre de SKU consommés.
+    crée aucun mouvement supplémentaire. Renvoie le nombre de produits qui ont
+    quitté le stock (ni stock vide, ni prestation : ``produits_sortis``).
 
     CHT5 — une consommation PARTIELLE (stock en main insuffisant) soldait la
     réservation `consomme=True` en silence. Le manque est désormais tracé :
@@ -1338,10 +1342,11 @@ def consume_reservations(installation, user):
     from apps.stock.services import (
         mouvement_type_sortie, record_stock_movement,
     )
+    from .carte_chantier import prestations_parmi
+    from .field_capture import produits_sortis
     from .sortie_quarantaine import detail_manques, sortie_hors_quarantaine
 
-    consumed = 0
-    manques = []
+    sorties, manques = {}, []
     with transaction.atomic():
         reservations = (
             StockReservation.objects
@@ -1349,9 +1354,10 @@ def consume_reservations(installation, user):
             .filter(installation=installation, active=True, consomme=False)
             .select_related('produit')
         )
+        prestations = prestations_parmi(installation, {r.produit_id for r in reservations})
         for resa in reservations:
-            if resa.quantite <= 0:
-                # Rien à sortir : on marque consommée pour ne pas la rejouer.
+            if resa.quantite <= 0 or resa.produit_id in prestations:
+                # Rien à sortir (une prestation n'est pas du stock) : on marque consommée pour ne pas la rejouer.
                 resa.consomme = True
                 resa.date_consommation = timezone.now()
                 resa.save(update_fields=['consomme', 'date_consommation'])
@@ -1365,12 +1371,11 @@ def consume_reservations(installation, user):
             # conforme) ne sort jamais au nom du chantier.
             qte_sortie, en_q = sortie_hors_quarantaine(
                 installation.company, produit, qte_avant, resa.quantite)
-            qte_apres = qte_avant - qte_sortie
             record_stock_movement(
                 company=installation.company, produit=produit,
                 type_mouvement=mouvement_type_sortie(),
                 quantite=qte_sortie,
-                quantite_avant=qte_avant, quantite_apres=qte_apres,
+                quantite_avant=qte_avant, quantite_apres=qte_avant - qte_sortie,
                 reference=installation.reference,
                 note=_note_consommation_n14(installation),
                 created_by=user)
@@ -1380,14 +1385,13 @@ def consume_reservations(installation, user):
             resa.consomme = True
             resa.date_consommation = timezone.now()
             resa.save(update_fields=['consomme', 'date_consommation'])
-            consumed += 1
+            sorties[resa.produit_id] = sorties.get(resa.produit_id, 0) + qte_sortie
     if manques:
         from . import activity
-        detail = detail_manques(manques)
         activity.log_note(
             installation, user,
-            f"Consommation stock incomplète — {detail}.")
-    return consumed
+            f"Consommation stock incomplète — {detail_manques(manques)}.")
+    return len(produits_sortis(installation, sorties))
 
 
 def release_reservations(installation, produits=None):
@@ -2689,10 +2693,8 @@ def _gate_check_dossier(installation, stage=None):
     statut, refuse, _resume = etat_dossier_8221(installation)
     if refuse:
         return RAISON_DOSSIER_REFUSE
-    if statut in _STATUTS_CHANTIER_APPROUVES:
-        return None
-    return ("Dossier loi 82-21 requis non approuvé "
-            f"({Installation.DossierStatut(statut).label}).")
+    from .carte_chantier import raison_du_dossier
+    return raison_du_dossier(statut)
 
 
 #: CIQ623 — documents de sécurité chantier exigés (QHSE reste parqué).
@@ -2820,9 +2822,12 @@ def creer_reserve_chantier(installation, user, *, description, origine,
     from . import activity
     from .models import Reserve
     if bloquante and installation.date_reception_definitive:  # ACSV97
-        from core.conflit_etat import ConflitEtat
-        raise ConflitEtat(f'Réception définitive prononcée le {installation.date_reception_definitive:%d/%m/%Y} : '
-                          'ouvrez un ticket SAV.')
+        from core import passe_outre
+        passe_outre.franchir(
+            {'detail': f'Réception définitive prononcée le {installation.date_reception_definitive:%d/%m/%Y} : '
+                       'ouvrez un ticket SAV.'}, objet=installation,
+            effet='La réserve sera bloquante alors que la réception définitive est prononcée.',
+            geste=f'Réserve bloquante ajoutée au chantier {installation.reference}')
     reserve = Reserve.objects.create(
         company=installation.company, installation=installation,
         description=description, origine=origine, bloquante=bool(bloquante),
@@ -2830,9 +2835,7 @@ def creer_reserve_chantier(installation, user, *, description, origine,
         created_by=user)
     activity.log_note(
         installation, user,
-        f"Réserve ajoutée ({reserve.get_origine_display()}"
-        + (", bloquante" if reserve.bloquante else "")
-        + f") : {description}")
+        f"Réserve {'bloquante ' if reserve.bloquante else ''}ajoutée : {description}")
     return reserve
 
 
@@ -3061,22 +3064,6 @@ def _gates_non_satisfaits(installation, stages, i, j):
 # confirmation, même sur une société ayant pleinement configuré CH2. Le
 # chantier redevenait librement modifiable pendant que facturation, garantie et
 # parc en aval le considéraient toujours clos.
-
-def est_directeur(user):
-    """AUD326 — le compte porte-t-il l'autorité « Directeur » ?
-
-    MÊME règle que `views.stage_config.IsDirecteur` (dupliquée ici pour que la
-    couche service ne dépende pas d'un module de vues) : superuser toujours ;
-    rôle fin → il porte `journal_activite_voir` (le signal réservé Directeur) ;
-    compte hérité sans rôle fin → palier admin legacy (propriétaire)."""
-    if not (user and getattr(user, 'is_authenticated', False)):
-        return False
-    if getattr(user, 'is_superuser', False):
-        return True
-    if getattr(user, 'role_id', None):
-        return 'journal_activite_voir' in (user.role.permissions or [])
-    return bool(getattr(user, 'is_admin_role', False))
-
 
 #: Revue chantier 26/10/2026 (G14) — phrases FIXES des avertissements de
 #: clôture (consultatifs, jamais un blocage : le fondateur ferme parfois un
@@ -5938,7 +5925,7 @@ def _ordre_statuts_effectif(company):
     return [s for s in Installation.STATUT_ORDER if s in portes]
 
 
-def raison_machine_etats(installation, nouveau_statut):
+def raison_machine_etats(installation, nouveau_statut, ordre=None):
     """ACHT2 (D-ACHT-2) — table de transitions ADJACENTES du chantier, gardée
     par le serveur. Renvoie la raison française du refus, ou None.
 
@@ -5952,7 +5939,7 @@ def raison_machine_etats(installation, nouveau_statut):
         return None
     if getattr(installation, 'annule', False):
         return RAISON_CHANTIER_ANNULE
-    ordre = _ordre_statuts_effectif(installation.company)
+    ordre = _ordre_statuts_effectif(installation.company) if ordre is None else ordre
     if canon_old not in ordre or canon_new not in ordre:
         ordre = Installation.STATUT_ORDER
     if canon_old not in ordre or canon_new not in ordre:
@@ -6500,7 +6487,7 @@ def notifier_jalon_a_facturer(jalon, user=None):
     if devis is None:
         return False
     from apps.ventes.selectors import tranche_facturee
-    if tranche_facturee(devis, jalon.tranche_echeancier, cle_du_jalon(jalon)):
+    if tranche_facturee(devis, jalon.tranche_echeancier, cle_du_jalon(jalon)) or solde_deja_rappele(jalon):
         return False
     try:
         from apps.notifications.services import notify_many, resolve_recipients

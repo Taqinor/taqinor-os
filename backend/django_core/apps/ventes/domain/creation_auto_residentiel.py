@@ -7,6 +7,7 @@ ré-exporte ces noms. NOM DU LOGGER FIGÉ sur ``apps.ventes.services``.
 """
 from decimal import Decimal, ROUND_HALF_UP
 import logging
+import math
 
 from apps.ventes.domain.taille import _AUTO_PANEL_WATT
 
@@ -605,7 +606,8 @@ def _build_devis_auto_residentiel(*, lead, user, company, taux_tva=None,
         # Le moteur horaire lu dans CE module (cible des ``patch`` des tests) ;
         # ADEV142 — sa recommandation RANGÉE quand la conception est à jour.
         dimensionner=(_panneaux_dimensionnement_horaire if conception is None
-                      else dimensionneur_de_la_conception(conception, resultat_moteur)))
+                      else dimensionneur_de_la_conception(conception, resultat_moteur)),
+        batterie_a_taille=batterie_de_la_conception(conception))
     _verser_au_journal(journal_auto, decision.journal)
     structure_produit_id, structure_type = verifier_composition_residentielle(
         decision, lead=lead, company=company, taux_tva=taux_tva,
@@ -741,6 +743,24 @@ def dimensionneur_de_la_conception(conception, resultat_moteur=None):
              _recommandation_avec_rendue(avec)),
             hors_residentiel=any((ligne or {}).get('hors_residentiel') for ligne in (recommandation, avec)))
     return dimensionner
+
+
+def batterie_de_la_conception(conception):
+    """Lot 69 — le ``batterie_a_taille`` de ``decider_taille_residentielle`` d'un devis né de ``conception``
+    (ou qui la suit) : la batterie que la version a COMPOSÉE à cette taille, relue sans rappeler le moteur ;
+    une autre taille, ou aucune version : ``taille.optimum_avec_a_taille``. La capacité rangée est UTILE :
+    ramenée au multiple de 5 kWh au-dessus, l'unité de cible de la composition, elle rend le même nombre de
+    batteries."""
+    from apps.ventes.domain.taille import optimum_avec_a_taille
+
+    def batterie_a_taille(*, nb_panneaux, **contexte):
+        valeurs = (getattr(conception, 'valeurs', None) or {}).get('avec') or {}
+        bloc = (getattr(conception, 'blocs', None) or {}).get('etude_horaire') or {}
+        utile = float(bloc.get('batterie_kwh_utile') or 0)
+        if utile > 0 and (valeurs.get('nb_panneaux') or {}).get('valeur') == nb_panneaux:
+            return {'nb_panneaux': nb_panneaux, 'batterie_kwh': 5 * math.ceil(round(utile / 5, 6))}
+        return optimum_avec_a_taille(nb_panneaux=nb_panneaux, **contexte)
+    return batterie_a_taille
 
 
 def intention_auto_residentielle(decision, *, lead, company, taux_tva, user=None,

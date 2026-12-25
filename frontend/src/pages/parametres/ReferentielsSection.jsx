@@ -9,6 +9,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { Card, CardContent, Input, Button, IconButton, Switch, Spinner, Badge } from '../../ui'
+import useAccesMontant from '../../features/parametres/useAccesMontant'
 import { SectionTitle } from './peComponents'
 import CadenceRelanceEditor from './CadenceRelanceEditor'
 import { useConfirmDialog } from '../../ui/confirm'
@@ -93,6 +94,7 @@ function ConditionsList() {
   const { confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState(null)
   const [draft, setDraft] = useState({ libelle: '', delai_jours: '', escompte_pct: '' })
+  const accesEscompte = useAccesMontant()
 
   const load = () => fetchAllPages((page, o) => parametresApi.getConditionsPaiement({ page, ...o })
     .then(r => r?.data))
@@ -105,7 +107,7 @@ function ConditionsList() {
       await parametresApi.createConditionPaiement({
         libelle: draft.libelle.trim(),
         delai_jours: Number(draft.delai_jours) || 0,
-        escompte_pct: draft.escompte_pct || '0',
+        ...(accesEscompte === 'visible' && { escompte_pct: draft.escompte_pct || '0' }),
       })
       setDraft({ libelle: '', delai_jours: '', escompte_pct: '' })
       load()
@@ -133,7 +135,8 @@ function ConditionsList() {
             <div className="font-medium">{row.libelle} {!row.actif && <Badge>Inactif</Badge>}</div>
             <div className="text-sm text-muted-foreground">
               {row.delai_jours} j{row.fin_de_mois ? ' fin de mois' : ''}
-              {Number(row.escompte_pct) > 0 ? ` — escompte ${row.escompte_pct} %` : ''}
+              {accesEscompte === 'visible' && Number(row.escompte_pct) > 0 && ` — escompte ${row.escompte_pct} %`}
+              {accesEscompte === 'reserve' && ' — escompte réservé'}
             </div>
           </div>
           <Switch checked={row.actif} onCheckedChange={() => toggle(row)}
@@ -148,8 +151,10 @@ function ConditionsList() {
           onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
         <Input placeholder="Délai (j)" value={draft.delai_jours}
           onChange={e => setDraft(d => ({ ...d, delai_jours: e.target.value }))} />
-        <Input placeholder="Escompte %" value={draft.escompte_pct}
-          onChange={e => setDraft(d => ({ ...d, escompte_pct: e.target.value }))} />
+        {accesEscompte === 'visible' && (
+          <Input placeholder="Escompte %" value={draft.escompte_pct}
+            onChange={e => setDraft(d => ({ ...d, escompte_pct: e.target.value }))} />
+        )}
         <Button onClick={create}><Plus size={16} /> Ajouter</Button>
       </div>
     </div>

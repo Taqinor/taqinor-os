@@ -616,3 +616,42 @@ class PassageSansAuthentifierTests(SimpleTestCase):
                             and isinstance(noeud.value, ast.Name) and noeud.value.id == 'request'):
                         fautifs.append(f'{classe.name}.{methode.name}')
         self.assertEqual(fautifs, [])
+
+
+class CompleterTests(SimpleTestCase):
+    """P-1 — la saisie d'un compte qui lit le texte masqué s'ajoute."""
+
+    ANCIEN = 'Code 4521\nForfait 12 000 DH TTC, sonner\nChien'
+    LU = f'Code 4521\nForfait {T.MENTION}, sonner\nChien'
+
+    def test_ajouts_et_retouches(self):
+        for saisi, attendu in (
+                (self.LU, (self.ANCIEN, False)),
+                (self.ANCIEN, (self.ANCIEN, False)),
+                (f'{self.LU}\nToit propre', (f'{self.ANCIEN}\nToit propre', False)),
+                (f'Avant\n{self.LU}', (f'Avant\n{self.ANCIEN}', False)),
+                (self.LU.replace('Chien', 'Chien attaché'),
+                 (self.ANCIEN.replace('Chien', 'Chien attaché'), False)),
+                (f'{self.LU} et puis', (f'{self.ANCIEN} et puis', False)),
+                ('Toit propre', (f'{self.ANCIEN}\nToit propre', False)),
+                ('', (self.ANCIEN, True)),
+                ('Code 4521\nChien', (self.ANCIEN, True)),
+                (f'Prix {T.MENTION} vu', (f'{self.ANCIEN}\nPrix … vu', False))):
+            with self.subTest(saisi=saisi):
+                rendu = T.completer(self.ANCIEN, saisi)
+                self.assertEqual(rendu, attendu)
+                self.assertNotIn(T.MENTION, rendu[0])
+                self.assertIn('12 000 DH TTC', rendu[0])
+
+    def test_rejouer_un_ajout_ne_le_double_pas(self):
+        une_fois, _ = T.completer(self.ANCIEN, f'{self.LU}\nToit propre')
+        self.assertEqual(T.completer(une_fois, f'{self.LU}\nToit propre')[0], une_fois)
+        self.assertEqual(T.completer(une_fois, 'Toit propre')[0], une_fois)
+
+    def test_deux_lignes_a_montant(self):
+        ancien = 'Acompte 500 DH et 700 DH\nVu\nSolde 900 DH'
+        lu = f'Acompte {T.MENTION} et {T.MENTION}\nVu\nSolde {T.MENTION}'
+        self.assertEqual(T.completer(ancien, f'{lu}\nOK'), (f'{ancien}\nOK', False))
+        # Une des deux lignes effacée : tout l'ancien reste, l'ajout suit.
+        self.assertEqual(T.completer(ancien, f'Solde {T.MENTION}\nOK'),
+                         (f'{ancien}\nOK', False))

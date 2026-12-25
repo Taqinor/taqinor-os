@@ -29,6 +29,7 @@ import { useContext } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import { dayLabel } from '../../../../components/ChatterTimeline'
 import { entreeArbre } from './arbreEntree'
+import { fuseauSociete } from '../../../../lib/dateLocale'
 
 // Heure d'une entrée DANS LE FUSEAU DE LA SOCIÉTÉ (défaut Africa/Casablanca, comme useCompanyTimeZone et comme la
 // phrase « Recalculé le … à … » servie par le serveur) — jamais celui du poste : un même instant UTC doit donner la
@@ -37,7 +38,7 @@ const FUSEAU_DEFAUT = 'Africa/Casablanca'
 const heureCourte = (iso, timeZone = FUSEAU_DEFAUT) => {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone })
+  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: fuseauSociete(d, timeZone) })
 }
 
 export default function ArbreHistorique({ historique, chatterRecent }) {

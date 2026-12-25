@@ -1,0 +1,77 @@
+{
+ "etape": "c14",
+ "taches": [
+  "ACHT1972",
+  "ACHT1974"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:24:15.416Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_responsable",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "photo choisie : « Photo prête »",
+   "attendu": "/Photo prête/",
+   "lu": "Responsable | À lever avant le | Photo prête | Ajouter",
+   "ok": true
+  },
+  {
+   "quoi": "la réserve est montrée malgré la photo coupée",
+   "attendu": "/Joint de toiture à reprendre 17h23/",
+   "lu": "Ajouter une photo | Joint de toiture à reprendre 17h23 | Ouverte | Modifier",
+   "ok": true
+  },
+  {
+   "quoi": "la photo coupée est dite",
+   "attendu": "/La photo n'est pas enregistrée/",
+   "lu": " onduleur · pose le jeudi 24 déc. · équipe : à renseigner | La photo n'est pas enregistrée | Réessayer | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 1 ouverte | 3 Documents remis | 0 sur 5 · 4 manquent | 4 Signature | À faire avec le client | C",
+   "ok": true
+  },
+  {
+   "quoi": "« Réessayer » offert",
+   "attendu": "1",
+   "lu": "1",
+   "ok": true
+  },
+  {
+   "quoi": "« Réessayer » avec le réseau",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "la photo est jointe, la réserve n’est pas doublée",
+   "attendu": "1 réserve, 1 photo affichée à l’écran",
+   "lu": "{\"reserves\":1,\"photos\":[true]}",
+   "ok": true
+  },
+  {
+   "quoi": "première lecture sans réponse : dite",
+   "attendu": "/Le serveur n'a pas répondu/",
+   "lu": "Le serveur n'a pas répondu : la réception n'a pas pu être ouverte. Attendez un instant, puis réessayez. | Réessayer | Retour aux chantiers | Revenir en arrière | Le serveur met plus de temps que prévu",
+   "ok": true
+  },
+  {
+   "quoi": "jamais « introuvable »",
+   "attendu": "jamais /introuvable/i",
+   "lu": "absent",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [
+  "Failed to load resource: net::ERR_FAILED",
+  "Failed to load resource: net::ERR_TIMED_OUT"
+ ],
+ "captures": [
+  "c14-….png",
+  "c14-….png",
+  "c14-….png"
+ ],
+ "notes": [],
+ "verdict": "PASS",
+ "reserve_photo": [
+  {}
+ ]
+}

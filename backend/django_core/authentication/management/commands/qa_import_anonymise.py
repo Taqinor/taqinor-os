@@ -131,6 +131,8 @@ class Command(BaseCommand):
         admin = CustomUser.objects.create(
             username=ANON_USERNAME,
             email='anon_admin@taqinor.local',
+            # ACHT1976 — nom fictif, écrit ici : jamais lu dans l'instantané.
+            first_name='Compte', last_name='Anonymisé',
             role_legacy=CustomUser.ROLE_ADMIN,
             company=company,
             is_staff=True,

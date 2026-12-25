@@ -35,12 +35,13 @@ from core.champs_stricts import MOTIF_SANS_NUL, ChaineStricte, entier_ou_400
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from core.openapi_operations import mots_operation
 from core.permissions import ScopedPermission, _user_has_or_legacy
+from core.texte_libre import EcritureSansMentionMixin, LectureSansMontantMixin
 from core.viewsets import CompanyScopedModelViewSet
 
 from . import annotation as annotation_photo
 from . import assistant
 from . import qualification as vocabulaire_qualification
-from . import selectors, services, visite_checklist as checklist
+from . import selectors, services, textes_reserves, visite_checklist as checklist
 from .models import VisiteMedia, VisiteTerrain
 from .serializers import (
     VisiteAnnulerSerializer, VisiteRenvoiSerializer, VisiteTerrainSerializer)
@@ -390,7 +391,7 @@ class NotesVisiteSerializer(serializers.Serializer):
     retour_terrain = serializers.CharField(required=False, allow_blank=True)
 
 
-class VisiteTerrainViewSet(CompanyScopedModelViewSet):
+class VisiteTerrainViewSet(EcritureSansMentionMixin, CompanyScopedModelViewSet):
     """Visites techniques terrain — CRUD + actions de terrain (VT2/VT3/VT9)."""
 
     queryset = VisiteTerrain.objects.select_related('lead', 'commercial').all()
@@ -656,10 +657,13 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         if refus is not None:
             return refus
         # ALEA7 — les notes d'une visite TERMINÉE sont parties au CRM avec le
-        # retour terrain : un changement réel est refusé (renvoi BE).
+        # retour terrain : un changement réel est refusé (renvoi BE). Un
+        # texte réservé sera ignoré : ce n'est pas un changement.
         for champ in ('notes', 'retour_terrain'):
             if (champ in request.data and (request.data.get(champ) or '')
-                    != (getattr(visite, champ) or '')):
+                    != (getattr(visite, champ) or '')
+                    and not textes_reserves.sera_ignore(
+                        visite, champ, request.data.get(champ), request.user)):
                 refus = services.refus_transition(visite, 'notes')
                 if refus is not None:
                     return Response(refus,
@@ -826,7 +830,9 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         if media is None:
             return _erreur('media_id', 'Cette photo n’existe pas sur cette '
                                        'visite.', status.HTTP_404_NOT_FOUND)
-        propre, message = annotation_photo.valider(request.data.get('formes'))
+        propre, message = annotation_photo.valider(
+            textes_reserves.proteger_annotation(
+                media, request.data.get('formes'), request.user))
         if message:
             return _erreur('formes', message)
         annotation_photo.enregistrer(media, propre)
@@ -853,7 +859,7 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             return _erreur('categorie', 'La catégorie doit être un texte.')
         categorie = categorie.strip()
         visite, erreurs = services.enregistrer_mesures(
-            visite, categorie, request.data.get('valeurs'))
+            visite, categorie, request.data.get('valeurs'), request.user)
         if erreurs:
             # Une catégorie de l'union des gabarits mais étrangère à celui de
             # CETTE visite, ou des clés absentes de la catégorie (le
@@ -985,7 +991,7 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         if refus is not None:
             return Response(refus, status=status.HTTP_400_BAD_REQUEST)
         visite, erreurs = services.enregistrer_qualification(
-            visite, request.data)
+            visite, request.data, request.user)
         if erreurs:
             return Response({'erreurs': erreurs},
                             status=status.HTTP_400_BAD_REQUEST)
@@ -1315,7 +1321,7 @@ _marquer_en_cours = services.marquer_en_cours
 # ``GET /api/django/visites/ma-journee/`` -- un segment de MODULE, pas une
 # ressource du routeur, d'ou un ``path()`` explicite dans ``urls.py``.
 
-class MaJourneeView(APIView):
+class MaJourneeView(LectureSansMontantMixin, APIView):
     """Les visites du JOUR + celles EN RETARD de l'appelant.
 
     Portee, dans cet ordre et toujours cote serveur :
@@ -1377,7 +1383,7 @@ class MaJourneeView(APIView):
 # rien -- la garde est ici, cote serveur (AUD421 : la permission est NOMMEE sur
 # la vue, jamais devinee).
 
-class LeadsRechercheView(APIView):
+class LeadsRechercheView(LectureSansMontantMixin, APIView):
     """Recherche lead MINIMALE, bornee societe — contrat `leads_recherche`."""
 
     permission_classes = [HasPermissionOrLegacy('visites_valider')]

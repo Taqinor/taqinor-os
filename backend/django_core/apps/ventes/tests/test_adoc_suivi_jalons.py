@@ -10,13 +10,16 @@ import datetime
 import json
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
+from apps.installations.models import Installation, InstallationActivity, Intervention
 from apps.installations.services import create_installation_from_devis
 from apps.portail import selectors as portail_selectors
 from apps.portail.services import upsert_jalon_chantier
@@ -30,6 +33,39 @@ MONTH = timezone.now().strftime('%Y%m')
 CONTRAT = (Path(__file__).resolve().parents[1] / 'contract_samples'
            / 'suivi_public.json')
 CLES = ['accepte', 'acompte', 'materiel', 'installation', 'facture']
+
+
+class DateDesJalonsDuChantierTests(SimpleTestCase):
+    """ACHT1924 — le suivi public du devis date « Matériel » et « Installation »
+    par LA règle du portail (``jours_reels.jalons_dits_au_client``), jamais par
+    la date brute du jalon publié (le jour d'un clic)."""
+
+    def test_dates_lues_par_la_regle_unique(self):
+        from apps.ventes import selectors
+        clic = datetime.date(2026, 12, 24)
+        jalons = [SimpleNamespace(cle_phase=c, atteint=True, date_jalon=clic, libelle=c)
+                  for c in ('appro', 'pose')]
+        devis = SimpleNamespace(
+            company='co', reference='DEV-1', statut='accepte',
+            date_acceptation=datetime.date(2026, 12, 1), bon_commande=None)
+        lien = SimpleNamespace(is_valid=True, devis_id=1, devis=devis)
+        dits = [(jalons[0], 'appro', None), (jalons[1], 'pose', datetime.date(2026, 12, 20))]
+        with mock.patch.object(ShareLink, 'objects') as liens, \
+                mock.patch.object(Paiement, 'objects') as paiements, \
+                mock.patch.object(Facture, 'objects') as factures, \
+                mock.patch('apps.installations.selectors.installation_for_devis',
+                           return_value=SimpleNamespace(id=7, annule=False)), \
+                mock.patch('apps.portail.selectors.jalons_du_chantier', return_value=jalons), \
+                mock.patch('apps.installations.jours_reels.jalons_dits_au_client',
+                           return_value=dits):
+            liens.select_related().filter().first.return_value = lien
+            paiements.filter().exclude().order_by().first.return_value = None
+            factures.filter().exclude().order_by().first.return_value = None
+            corps = selectors.devis_milestones('jeton')
+        jal = {m['key']: (m['done'], m['date']) for m in corps['milestones']}
+        self.assertEqual(jal['materiel'], (True, None))
+        self.assertEqual(jal['installation'], (True, '2026-12-20'))
+        self.assertEqual(corps['mis_a_jour_le'], '2026-12-20')
 
 
 class SuiviJalonsTests(TestCase):
@@ -142,6 +178,31 @@ class SuiviJalonsTests(TestCase):
         self.assertEqual(ms['installation']['done'], ligne.atteint)
         self.assertEqual(ms['installation']['date'],
                          ligne.date_jalon.isoformat())
+
+    def test_jour_du_clic_jamais_servi_puis_jour_pointe(self):
+        """ACHT1924 — jalon publié par la synchronisation (même date que le
+        jalon interne) : le jour du clic « Installé » n'est pas une date dite ;
+        l'arrivée pointée sur la pose en est une, la même qu'au portail."""
+        aujourd_hui = timezone.localdate()
+        self.chantier.jalons.update_or_create(
+            company=self.company, phase='pose', defaults={'date_reelle': aujourd_hui})
+        self.chantier.date_pose_reelle = aujourd_hui
+        self.chantier.save(update_fields=['date_pose_reelle'])
+        InstallationActivity.objects.create(
+            company=self.company, installation=self.chantier, user=self.user,
+            kind=InstallationActivity.Kind.MODIFICATION, field='statut',
+            old_value=str(Installation.Statut.EN_COURS.label),
+            new_value=str(Installation.Statut.INSTALLE.label))
+        self._jalon('pose', aujourd_hui)
+        _, ms = self._get()
+        self.assertTrue(ms['installation']['done'])
+        self.assertIsNone(ms['installation']['date'])
+        hier = timezone.now() - datetime.timedelta(days=1)
+        Intervention.objects.create(
+            company=self.company, installation=self.chantier,
+            type_intervention=Intervention.Type.POSE, arrivee_site_le=hier)
+        _, ms = self._get()
+        self.assertEqual(ms['installation']['date'], timezone.localtime(hier).date().isoformat())
 
     def test_reponse_conforme_contrat(self):
         contrat = json.loads(CONTRAT.read_text(encoding='utf-8'))

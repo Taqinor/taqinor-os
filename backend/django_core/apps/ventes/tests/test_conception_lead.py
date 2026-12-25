@@ -152,7 +152,7 @@ class ContratConceptionLeadTests(SimpleTestCase):
                 for modif in dec['champs']:
                     self.assertEqual(set(modif), CLES_CHAMP_MODIFIE)
                 for ecart in ex['ecart_devis']:
-                    self.assertEqual(set(ecart), CLES_ECART)
+                    self.assertEqual(set(ecart), CLES_ECART | {'option'})
                     self.assertIn(ecart['valeur'], VALEURS_SOLAIRES | VALEURS_POMPAGE)
                 for brouillon in ex['brouillons_a_mettre_a_jour']:
                     self.assertEqual(set(brouillon), {'devis', 'reference', 'motif'})
@@ -2344,7 +2344,8 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
             self.assertNotEqual(ecart['devis'], ecart['conception'])
             self.assertEqual((ecart['devis_ref'], ecart['reviser_possible'], ecart['mise_a_jour_proposee'],
                               ecart['courante_refusee']), (devis.reference, True, False, False))
-        self.assertEqual(self._api(user).get(URL_CONCEPTION % lead.pk).json()['ecart_devis'], ecarts)
+        self.assertEqual(self._api(user).get(URL_CONCEPTION % lead.pk).json()['ecart_devis'],
+                         [dict(e, option='avec') for e in ecarts])
         Devis.objects.filter(pk=devis.pk).update(statut='accepte')
         photo_acceptee = _photo_devis(devis.pk)
         devis.refresh_from_db()
@@ -2677,7 +2678,9 @@ class RelanceEnTacheTests(_emprunt(RelanceConceptionTests, '_relancer'),
         self.assertEqual(courante.entrees_utilisees['facture_hiver'], {'valeur': 2800.0, 'source': 'lead'})
         self.assertEqual(courante.declencheur['origine'], 'lead_entrees_modifiees')
         self.assertEqual(courante.declencheur['champs'],
-                         [{'champ': 'facture_hiver', 'avant': 1800.0, 'apres': 2800.0}])
+                         [{'champ': 'facture_hiver', 'avant': 1800.0, 'apres': 2800.0},
+                          {'champ': 'batterie_retenue', 'avant': '10 kWh utiles pour 15 panneaux',
+                           'apres': '5 kWh utiles pour 18 panneaux'}])
         self.assertIsNone(courante.calcule_par)
 
         # Un événement sans changement d'empreinte : une tâche, aucune version.
@@ -3901,7 +3904,8 @@ class PariteDevisDepuisConceptionTests(_emprunt(RelanceConceptionTests, '_relanc
         nouveau = self._devis_auto(company, lead, user)
         from apps.ventes.models import ConceptionLead
         self.assertTrue(ConceptionLead.objects.get(lead=lead, courante=True).declencheur['raison'].endswith(
-            ' : Facture hiver 1 800 → 2 500 MAD'))
+            ' : Facture hiver 1 800 → 2 500 MAD'
+            ' ; Batterie 10 kWh utiles pour 15 panneaux → 5 kWh utiles pour 18 panneaux'))
         ancien = self._ancien_chemin(company, lead, user)
         self.assertEqual(_ecarts_figeage(_photo_du_devis(ancien), _photo_du_devis(nouveau)), [])
         rendus = []

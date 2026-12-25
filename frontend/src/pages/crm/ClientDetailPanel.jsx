@@ -21,6 +21,7 @@ import PlanComptePage from './comptes/PlanComptePage'
 // CRX36 — un seul formateur de date dans l'application (lib/format).
 import { formatDate, formatMAD } from '../../lib/format'
 import { telHref, waHref } from '../../lib/contactLinks'
+import { estOppose } from '../../features/crm/stages'
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
 
 // Panneau détail client (L4) — lecture seule : devis, factures et chantiers
@@ -95,6 +96,8 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
   // VX108 — tap-to-call : le panneau n'affichait jusqu'ici aucun téléphone.
   const tel = telHref(client.telephone)
   const wa = waHref(client.whatsapp)
+  // Personne opposée au contact : la clé vient du serveur, les deux gestes s'éteignent.
+  const oppose = estOppose(client)
 
   // VX245(c) — construit le message « relance » côté serveur (même
   // constructeur que RelancesPage/FactureList) puis montre un aperçu avant
@@ -148,7 +151,17 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
               ]}
             />
           )}
-          {(tel || wa) && (
+          {oppose && (
+            <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+              <Button size="sm" variant="outline" disabled aria-describedby="client-oppose-motif">Appeler</Button>
+              <Button size="sm" variant="outline" disabled aria-describedby="client-oppose-motif">WhatsApp</Button>
+              {client.telephone && <span>{client.telephone}</span>}
+              <p id="client-oppose-motif" role="status" className="w-full text-muted-foreground">
+                Contact refusé : la personne a demandé à ne plus être contactée.
+              </p>
+            </div>
+          )}
+          {!oppose && (tel || wa) && (
             <div className="mb-4 flex flex-wrap gap-3 text-sm">
               {tel && (
                 <a className="link-blue" href={tel} title="Appeler">

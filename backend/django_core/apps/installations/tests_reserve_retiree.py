@@ -134,10 +134,12 @@ class ReserveRetireeTests(TestCase):
         self.assertEqual(reserve.statut, Reserve.Statut.RESOLUE)
 
     def test_modifier_refuse(self):
+        """La phrase de la fiche du chantier (``refuser_reserve_close``)."""
         reserve = self._reserve()
-        self._refuse(self.api.post(
-            f'{self.iv}/modifier-reserve/',
-            {'reserve': reserve.id, 'description': 'Autre'}, format='json'), 'modification')
+        r = self.api.post(f'{self.iv}/modifier-reserve/',
+                          {'reserve': reserve.id, 'description': 'Autre'}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertRegex(r.data['detail'], r'^Réserve retirée le .* : elle ne se modifie plus\.$')
         reserve.refresh_from_db()
         self.assertEqual(reserve.description, 'Rayure sur le cadre')
 

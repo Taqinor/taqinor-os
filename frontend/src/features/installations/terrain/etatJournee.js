@@ -45,6 +45,17 @@ export function brouillonDuMot(id, jour = todayLocalIso()) {
   } catch { return null }
 }
 
+/* LE SERVEUR DÉCIDE — chaque arrêt de la tournée porte `journee_terminee_le` (fin de CET arrêt, `null` s'il continue) et
+   `suivi_arrete_le` (après cet instant, une position est refusée). Une clé présente fait foi, quelles que soient les
+   heures de départ et d'arrivée ; seule la note de ce téléphone s'y ajoute (retour pas encore parti). La comparaison
+   d'heures ci-dessous ne sert plus qu'à une copie gardée d'avant ces clés. */
+const estServi = (stop) => 'journee_terminee_le' in stop
+/** L'instant après lequel une position prise sur cet arrêt ne part plus (`null` : le suivi est ouvert). */
+export function finDuSuivi(stop) {
+  const fins = [stop?.journee_terminee_le, stop?.suivi_arrete_le].filter(Boolean)
+  return fins.length ? fins.reduce((a, b) => (new Date(a) <= new Date(b) ? a : b)) : null
+}
+
 /* Verdict du tour 3 — un autre téléphone n'a pas la note : il ne lit que les heures du serveur. Un départ POSTÉRIEUR
    au retour est une reprise seulement s'il a eu lieu ; un départ encore à venir ne rouvre pas la journée. Dix minutes
    de tolérance pour une horloge de téléphone en retard. */
@@ -55,7 +66,7 @@ const aRepris = ({ depart_depot_le: depart, retour_depot_le: retour }) => !!depa
 /* Rejeu P4-1 (défaut 8) — LA règle « la journée est-elle finie ? » d'un arrêt :
     - 'finie'  : intervention « Terminée », ou retour au dépôt noté un jour
       intermédiaire (jour N sur M, N < M : la pose reprend demain) ;
-    - 'retour' : retour noté, mais l'intervention n'est pas « Terminée » (dernier
+    - 'retour' : fin servie ou notée ici, mais l'intervention n'est pas « Terminée » (dernier
       jour, refus du serveur) : il reste des gestes à compléter ;
     - null     : la journée continue, ou a repris (départ du dépôt APRÈS le retour).
    Lue par « Ma journée », « Sur le toit » et « Fin de journée ». */
@@ -64,8 +75,7 @@ export function etatJournee(stop) {
   // Un statut absent ou inconnu a le rang le plus haut : il ne finit pas une journée.
   if (INTERVENTION_STATUSES.includes(stop.statut) && interventionStatusRank(stop.statut) >= interventionStatusRank('terminee')) return 'finie'
   const ici = journeeTermineeIci(stop)
-  if (!stop.retour_depot_le && !ici) return null
-  if (!ici && aRepris(stop)) return null
+  if (!ici && (estServi(stop) ? !stop.journee_terminee_le : !stop.retour_depot_le || aRepris(stop))) return null
   const jc = stop.jour_chantier
   return jc?.n > 0 && jc.n < jc.total ? 'finie' : 'retour'
 }
@@ -74,6 +84,7 @@ export function etatJournee(stop) {
     quand le serveur n'en connaît pas encore, ou seulement un retour d'avant le dernier départ. */
 export function finDeJourneeLe(stop) {
   if (!etatJournee(stop)) return null
+  if (estServi(stop)) return stop.journee_terminee_le ?? journeeTermineeIci(stop)?.fin ?? null
   const { retour_depot_le: retour, depart_depot_le: depart } = stop
   const perime = !retour || (depart && new Date(depart) > new Date(retour))
   return (perime ? journeeTermineeIci(stop)?.fin : null) ?? retour ?? null

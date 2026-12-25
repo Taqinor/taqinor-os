@@ -91,7 +91,7 @@
   </div>
 
   <div class="montant-block">
-    <div class="montant-chiffres">{{ "%.2f"|format(paiement.montant) }} MAD</div>
+    <div class="montant-chiffres">{{ paiement.montant|montant_dh }}</div>
     <div class="montant-lettres">{{ montant_lettres }}</div>
   </div>
 
@@ -136,7 +136,7 @@
       {% for a in affectations %}
       <tr>
         <td>{{ a.facture_reference }}</td>
-        <td class="text-right">{{ "%.2f"|format(a.montant) }} MAD</td>
+        <td class="text-right">{{ a.montant|montant_dh }}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -152,7 +152,7 @@
     <tbody>
       <tr>
         <td>{{ facture_reference }}</td>
-        <td class="text-right">{{ "%.2f"|format(paiement.montant) }} MAD</td>
+        <td class="text-right">{{ paiement.montant|montant_dh }}</td>
       </tr>
     </tbody>
   </table>
@@ -160,11 +160,11 @@
 
   <div class="solde-block">
     {{ _L("Solde restant dû") }}{% if facture_reference and not affectations %} {{ _L("sur") }} {{ facture_reference }}{% endif %} :
-    <strong>{{ "%.2f"|format(solde_restant) }} MAD</strong>
+    <strong>{{ solde_restant|montant_dh }}</strong>
   </div>{# VNT92 — reste dû sur la VENTE (etat_vente), absent sans devis : rendu d'hier octet pour octet. #}{% if reste_vente %}
   <div class="solde-block">
     {{ _L("Reste dû sur la vente") }} :
-    <strong>{{ reste_vente.reste_a_payer_ttc }} MAD</strong> ({{ _L("devis") }} {{ reste_vente.devis_reference }})
+    <strong>{{ reste_vente.reste_a_payer_ttc|montant_dh }}</strong> ({{ _L("devis") }} {{ reste_vente.devis_reference }})
   </div>{% endif %}
 
   {% if signature_uri %}
@@ -181,9 +181,7 @@
     <strong>{{ entreprise_nom }}</strong>
     {% if entreprise_adresse %} — {{ entreprise_adresse }}{% endif %}
     <div class="footer-legal">
-      {% if entreprise_ice %}ICE : {{ entreprise_ice }}{% endif %}
-      {% if entreprise_if %} | IF : {{ entreprise_if }}{% endif %}
-      {% if entreprise_rc %} | RC : {{ entreprise_rc }}{% endif %}
+      {% include "_mentions_societe.html" %}
       <br />{{ _L("Quittance générée automatiquement le") }} {{ now.strftime('%d/%m/%Y à %H:%M') }}
     </div>
   </div>

@@ -5,6 +5,7 @@ import { MESSAGE_DELAI_DEPASSE } from '../../../lib/apiError'
 import { estDelaiDepasse } from '../delaiReseau'
 import useResource from '../../../hooks/useResource'
 import { formatNumber } from '../../../lib/format'
+import { heureMaroc } from '../../../lib/dateLocale'
 import { toastSuccess } from '../../../lib/toast'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, ErrorBoundary, Spinner } from '../../../ui'
 import { SurCarte } from '../atelier/coque/emplacements'
@@ -296,7 +297,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
         <p role="alert" className="cel-refus">
           La liste des onduleurs n’a pas pu être lue.{' '}
           {entreeEtat.erreur === MESSAGE_DELAI_DEPASSE && `${MESSAGE_DELAI_DEPASSE} `}
-          {entree && entreeEtat.lueA && `Pas à jour : dernière lecture réussie à ${entreeEtat.lueA.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}. `}
+          {entree && entreeEtat.lueA && `Pas à jour : dernière lecture réussie à ${heureMaroc(entreeEtat.lueA)}. `}
           <button type="button" className="cel-lien" onClick={entreeEtat.relire}>Réessayer</button>
         </p>
       )}

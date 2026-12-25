@@ -65,6 +65,7 @@
    "adsengine_autonomy_toggle",
    "records_scope_equipe",
    "records_scope_sous_arbre",
+   "records_scope_soi",
    "qhse_voir",
    "qhse_gerer",
    "projet_voir",
@@ -96,6 +97,7 @@
    "calepinage_voir",
    "calepinage_gerer",
    "calepinage_approuver",
+   "calepinage_releve",
    "adminops_entites_gerer",
    "adminops_sandbox_creer",
    "adminops_config_package_exporter",
@@ -136,7 +138,19 @@
    "emettre_carte_achat",
    "fiabilite_voir",
    "fiabilite_administration",
-   "localisation_gerer"
+   "localisation_gerer",
+   "achats_commander",
+   "achats_receptionner",
+   "achats_payer",
+   "catalogue_prix_modifier",
+   "encaisser",
+   "integrations_gerer",
+   "modules_gerer",
+   "dsr_traiter",
+   "peut_reinitialiser_demo",
+   "taches_voir",
+   "prix_vente_voir",
+   "passe_outre_directeur"
   ],
   "RESPONSABLE_PERMISSIONS": [
    "stock_voir",
@@ -218,7 +232,18 @@
    "ux_vue_definir_defaut_role",
    "ux_corbeille_consulter",
    "ux_corbeille_restaurer",
-   "ux_edition_masse_executer"
+   "ux_edition_masse_executer",
+   "users_gerer",
+   "crm_export",
+   "crm_reassign",
+   "ventes_export",
+   "reporting_export",
+   "sav_reassign",
+   "technicien_assign",
+   "sav_export",
+   "installation_export",
+   "ventes_supprimer",
+   "prix_vente_voir"
   ],
   "UTILISATEUR_PERMISSIONS": [
    "stock_voir",
@@ -231,7 +256,8 @@
    "parametres_voir",
    "reporting_voir",
    "client_pii_voir",
-   "adsengine_view"
+   "adsengine_view",
+   "prix_vente_voir"
   ],
   "DIRECTEUR_PERMISSIONS": [
    "stock_voir",
@@ -327,6 +353,7 @@
    "calepinage_voir",
    "calepinage_gerer",
    "calepinage_approuver",
+   "calepinage_releve",
    "adminops_entites_gerer",
    "adminops_sandbox_creer",
    "adminops_config_package_exporter",
@@ -367,7 +394,19 @@
    "emettre_carte_achat",
    "fiabilite_voir",
    "fiabilite_administration",
-   "localisation_gerer"
+   "localisation_gerer",
+   "achats_commander",
+   "achats_receptionner",
+   "achats_payer",
+   "catalogue_prix_modifier",
+   "encaisser",
+   "integrations_gerer",
+   "modules_gerer",
+   "dsr_traiter",
+   "peut_reinitialiser_demo",
+   "taches_voir",
+   "prix_vente_voir",
+   "passe_outre_directeur"
   ],
   "ADMIN_PERMISSIONS": [
    "stock_voir",
@@ -461,6 +500,7 @@
    "calepinage_voir",
    "calepinage_gerer",
    "calepinage_approuver",
+   "calepinage_releve",
    "adminops_entites_gerer",
    "adminops_sandbox_creer",
    "adminops_config_package_exporter",
@@ -501,7 +541,18 @@
    "emettre_carte_achat",
    "fiabilite_voir",
    "fiabilite_administration",
-   "localisation_gerer"
+   "localisation_gerer",
+   "achats_commander",
+   "achats_receptionner",
+   "achats_payer",
+   "catalogue_prix_modifier",
+   "encaisser",
+   "integrations_gerer",
+   "modules_gerer",
+   "dsr_traiter",
+   "peut_reinitialiser_demo",
+   "taches_voir",
+   "prix_vente_voir"
   ],
   "COMMERCIAL_RESP_PERMISSIONS": [
    "crm_voir",
@@ -524,6 +575,7 @@
    "ventes_reassign",
    "calepinage_voir",
    "calepinage_gerer",
+   "calepinage_approuver",
    "stock_voir",
    "stock_creer",
    "equipement_voir",
@@ -561,7 +613,10 @@
    "ux_vue_definir_defaut_role",
    "ux_corbeille_consulter",
    "ux_corbeille_restaurer",
-   "ux_edition_masse_executer"
+   "ux_edition_masse_executer",
+   "encaisser",
+   "users_gerer",
+   "prix_vente_voir"
   ],
   "COMMERCIAL_PERMISSIONS": [
    "crm_voir",
@@ -601,13 +656,17 @@
    "adsengine_manage",
    "veille_ao_voir",
    "ux_vue_partager_equipe",
-   "ux_vue_definir_defaut_role"
+   "ux_vue_definir_defaut_role",
+   "records_scope_soi",
+   "encaisser",
+   "prix_vente_voir"
   ],
   "COMMERCIAL_TERRAIN_PERMISSIONS": [
    "visites_voir",
    "visites_creer",
    "visites_modifier",
-   "app_visites_voir"
+   "app_visites_voir",
+   "prix_vente_voir"
   ],
   "TECHNICIEN_RESP_PERMISSIONS": [
    "installation_voir",
@@ -661,7 +720,11 @@
    "ux_edition_masse_executer",
    "visites_voir",
    "visites_valider",
-   "records_scope_sous_arbre"
+   "calepinage_voir",
+   "calepinage_releve",
+   "records_scope_sous_arbre",
+   "achats_receptionner",
+   "users_gerer"
   ],
   "TECHNICIEN_PERMISSIONS": [
    "installation_voir",
@@ -693,7 +756,11 @@
    "btp_voir",
    "ux_vue_partager_equipe",
    "ux_vue_definir_defaut_role",
-   "records_scope_equipe"
+   "records_scope_equipe",
+   "visites_voir",
+   "visites_modifier",
+   "calepinage_voir",
+   "calepinage_releve"
   ],
   "VIEWER_PERMISSIONS": [
    "stock_voir",
@@ -713,7 +780,8 @@
    "kb_voir",
    "ged_voir",
    "adsengine_view",
-   "records_scope_equipe"
+   "records_scope_equipe",
+   "prix_vente_voir"
   ],
   "ADMIN_RH_PERMISSIONS": [
    "users_voir",
@@ -728,7 +796,8 @@
    "projet_voir",
    "qhse_voir",
    "ged_voir",
-   "ged_gerer"
+   "ged_gerer",
+   "prix_vente_voir"
   ],
   "ADMIN_VENTES_PERMISSIONS": [
    "crm_voir",
@@ -758,7 +827,8 @@
    "reporting_export",
    "kb_voir",
    "ged_voir",
-   "ged_gerer"
+   "ged_gerer",
+   "prix_vente_voir"
   ],
   "PORTAIL_CLIENT_PERMISSIONS": [
    "portail_client_acces"
@@ -855,6 +925,7 @@
    "calepinage_voir": "calepinage",
    "calepinage_gerer": "calepinage",
    "calepinage_approuver": "calepinage",
+   "calepinage_releve": "calepinage",
    "adminops_entites_gerer": "adminops",
    "adminops_sandbox_creer": "adminops",
    "adminops_config_package_exporter": "adminops",
@@ -887,7 +958,13 @@
    "approuver_demande_achat": "installations",
    "valider_dossier_fournisseur": "stock",
    "emettre_carte_achat": "stock",
-   "approuver_note_frais_direction": "frais"
+   "approuver_note_frais_direction": "frais",
+   "achats_commander": "stock",
+   "achats_receptionner": "stock",
+   "achats_payer": "stock",
+   "catalogue_prix_modifier": "stock",
+   "encaisser": "ventes",
+   "taches_voir": "taches"
   },
   "SYSTEM_ROLE_PERIMETRES": {
    "Admin RH": "rh",
@@ -992,6 +1069,7 @@
      "calepinage_voir",
      "calepinage_gerer",
      "calepinage_approuver",
+     "calepinage_releve",
      "adminops_entites_gerer",
      "adminops_sandbox_creer",
      "adminops_config_package_exporter",
@@ -1032,7 +1110,19 @@
      "emettre_carte_achat",
      "fiabilite_voir",
      "fiabilite_administration",
-     "localisation_gerer"
+     "localisation_gerer",
+     "achats_commander",
+     "achats_receptionner",
+     "achats_payer",
+     "catalogue_prix_modifier",
+     "encaisser",
+     "integrations_gerer",
+     "modules_gerer",
+     "dsr_traiter",
+     "peut_reinitialiser_demo",
+     "taches_voir",
+     "prix_vente_voir",
+     "passe_outre_directeur"
     ]
    ],
    [
@@ -1129,6 +1219,7 @@
      "calepinage_voir",
      "calepinage_gerer",
      "calepinage_approuver",
+     "calepinage_releve",
      "adminops_entites_gerer",
      "adminops_sandbox_creer",
      "adminops_config_package_exporter",
@@ -1169,7 +1260,18 @@
      "emettre_carte_achat",
      "fiabilite_voir",
      "fiabilite_administration",
-     "localisation_gerer"
+     "localisation_gerer",
+     "achats_commander",
+     "achats_receptionner",
+     "achats_payer",
+     "catalogue_prix_modifier",
+     "encaisser",
+     "integrations_gerer",
+     "modules_gerer",
+     "dsr_traiter",
+     "peut_reinitialiser_demo",
+     "taches_voir",
+     "prix_vente_voir"
     ]
    ],
    [
@@ -1195,6 +1297,7 @@
      "ventes_reassign",
      "calepinage_voir",
      "calepinage_gerer",
+     "calepinage_approuver",
      "stock_voir",
      "stock_creer",
      "equipement_voir",
@@ -1232,7 +1335,10 @@
      "ux_vue_definir_defaut_role",
      "ux_corbeille_consulter",
      "ux_corbeille_restaurer",
-     "ux_edition_masse_executer"
+     "ux_edition_masse_executer",
+     "encaisser",
+     "users_gerer",
+     "prix_vente_voir"
     ]
    ],
    [
@@ -1275,7 +1381,10 @@
      "adsengine_manage",
      "veille_ao_voir",
      "ux_vue_partager_equipe",
-     "ux_vue_definir_defaut_role"
+     "ux_vue_definir_defaut_role",
+     "records_scope_soi",
+     "encaisser",
+     "prix_vente_voir"
     ]
    ],
    [
@@ -1284,7 +1393,8 @@
      "visites_voir",
      "visites_creer",
      "visites_modifier",
-     "app_visites_voir"
+     "app_visites_voir",
+     "prix_vente_voir"
     ]
    ],
    [
@@ -1341,7 +1451,11 @@
      "ux_edition_masse_executer",
      "visites_voir",
      "visites_valider",
-     "records_scope_sous_arbre"
+     "calepinage_voir",
+     "calepinage_releve",
+     "records_scope_sous_arbre",
+     "achats_receptionner",
+     "users_gerer"
     ]
    ],
    [
@@ -1376,7 +1490,11 @@
      "btp_voir",
      "ux_vue_partager_equipe",
      "ux_vue_definir_defaut_role",
-     "records_scope_equipe"
+     "records_scope_equipe",
+     "visites_voir",
+     "visites_modifier",
+     "calepinage_voir",
+     "calepinage_releve"
     ]
    ],
    [
@@ -1399,7 +1517,8 @@
      "kb_voir",
      "ged_voir",
      "adsengine_view",
-     "records_scope_equipe"
+     "records_scope_equipe",
+     "prix_vente_voir"
     ]
    ],
    [
@@ -1484,7 +1603,18 @@
      "ux_vue_definir_defaut_role",
      "ux_corbeille_consulter",
      "ux_corbeille_restaurer",
-     "ux_edition_masse_executer"
+     "ux_edition_masse_executer",
+     "users_gerer",
+     "crm_export",
+     "crm_reassign",
+     "ventes_export",
+     "reporting_export",
+     "sav_reassign",
+     "technicien_assign",
+     "sav_export",
+     "installation_export",
+     "ventes_supprimer",
+     "prix_vente_voir"
     ]
    ],
    [
@@ -1500,7 +1630,8 @@
      "parametres_voir",
      "reporting_voir",
      "client_pii_voir",
-     "adsengine_view"
+     "adsengine_view",
+     "prix_vente_voir"
     ]
    ],
    [
@@ -1518,7 +1649,8 @@
      "projet_voir",
      "qhse_voir",
      "ged_voir",
-     "ged_gerer"
+     "ged_gerer",
+     "prix_vente_voir"
     ]
    ],
    [
@@ -1551,7 +1683,8 @@
      "reporting_export",
      "kb_voir",
      "ged_voir",
-     "ged_gerer"
+     "ged_gerer",
+     "prix_vente_voir"
     ]
    ],
    [
@@ -1609,7 +1742,8 @@
      "projet_voir",
      "qhse_voir",
      "ged_voir",
-     "ged_gerer"
+     "ged_gerer",
+     "prix_vente_voir"
     ]
    ],
    [
@@ -1642,7 +1776,8 @@
      "reporting_export",
      "kb_voir",
      "ged_voir",
-     "ged_gerer"
+     "ged_gerer",
+     "prix_vente_voir"
     ]
    ]
   ]
@@ -1665,6 +1800,7 @@
    "kb_voir",
    "paie_gerer",
    "paie_voir",
+   "prix_vente_voir",
    "projet_voir",
    "qhse_voir",
    "reporting_voir",
@@ -1687,6 +1823,7 @@
    "ged_gerer",
    "ged_voir",
    "kb_voir",
+   "prix_vente_voir",
    "reporting_export",
    "reporting_voir",
    "stock_export",

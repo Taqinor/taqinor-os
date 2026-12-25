@@ -161,8 +161,26 @@ function LigneFiche({ ligne }) {
   )
 }
 
+/** Version périmée : le contenu gardé est marqué « Recalcul en cours », puis « Relire » une fois les relectures épuisées. */
+function EtatRecalcul({ perimee, epuisee, leadId }) {
+  if (!perimee) return null
+  if (!epuisee) {
+    return (
+      <span className="text-xs text-warning" role="status" data-testid="carte-conception-recalcul">
+        Recalcul en cours
+      </span>
+    )
+  }
+  return (
+    <span className="flex items-center gap-2 text-xs text-warning" role="status" data-testid="carte-conception-recalcul-long">
+      Le recalcul n'est pas terminé.
+      <Button type="button" size="sm" variant="outline" onClick={() => relireConceptionLead(leadId)}>Relire</Button>
+    </span>
+  )
+}
+
 // `calepinage` : `{id, statut, reference}` SERVI par la fiche (`conception.calepinage`), jamais relu ici.
-export default function CarteConception({ leadId, creeLe = null, calepinage = null, delaiRelectureMs = 4000, maxRelectures = 6 }) {
+export default function CarteConception({ leadId, creeLe = null, calepinage = null, delaiRelectureMs = 4000, maxRelectures = 30 }) {
   // R5A-N6 — la conception est lue UNE fois par fiche (useConceptionLead, partagée avec l'onglet Devis) ; un 404 est l'état
   // calme « pas encore de conception », jamais rejoué. Seule une version PÉRIMÉE (réponse 200 « recalcul en cours ») est
   // relue, bornée ; « Relire » est une lecture de plus, jamais une chaîne.
@@ -189,7 +207,6 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
   if (lu.statut === 'erreur') statut = 'erreur'
   else if (lu.statut === 'attente') statut = 'absente'
   else if (lu.statut !== 'charge') statut = conception ? 'ok' : 'vide'
-  const etat = { epuisee }
   if (!leadId || statut === 'charge') return null
   const boite = 'mb-3 rounded-lg border border-border bg-card p-3 text-sm'
   const titre = <h3 className="mb-2 text-sm font-semibold text-foreground">Conception</h3>
@@ -233,6 +250,8 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
     return (
       <section className={boite} data-testid="carte-conception">
         {titre}
+        {/* R11-31 — après une correction, l'ancien refus reste lisible mais marqué « recalcul en cours ». */}
+        <EtatRecalcul perimee={perimee} epuisee={epuisee} leadId={leadId} />
         <p className="m-0 text-warning" data-testid="carte-conception-refus">
           {refus.message}{refus.objet ? ` (à corriger : ${refus.objet})` : ''}
         </p>
@@ -254,17 +273,7 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
     <section className={boite} data-testid="carte-conception">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="m-0 text-sm font-semibold text-foreground">Conception</h3>
-        {conception.perimee && !etat.epuisee && (
-          <span className="text-xs text-warning" role="status" data-testid="carte-conception-recalcul">
-            Recalcul en cours
-          </span>
-        )}
-        {conception.perimee && etat.epuisee && (
-          <span className="flex items-center gap-2 text-xs text-warning" role="status" data-testid="carte-conception-recalcul-long">
-            Le recalcul n'est pas terminé.
-            <Button type="button" size="sm" variant="outline" onClick={() => relireConceptionLead(leadId)}>Relire</Button>
-          </span>
-        )}
+        <EtatRecalcul perimee={perimee} epuisee={epuisee} leadId={leadId} />
       </div>
       <div className="flex flex-wrap gap-3">
         {colonnes.map(([cle, libelle]) => (

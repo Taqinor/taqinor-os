@@ -8,7 +8,7 @@ Run :
 """
 import itertools
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -22,7 +22,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.installations.models import (
-    ChantierChecklistItem, ComponentSerial, Installation, Intervention,
+    ChantierChecklistItem, ComponentSerial, Equipe, Installation, Intervention,
     InterventionPreparation, PreparationMaterielLigne, ShotListSlot,
 )
 from apps.records.models import Attachment
@@ -76,16 +76,16 @@ class JourneeTerrainTests(TestCase):
     def _iv(self, inst=None, jour=None, **kw):
         return Intervention.objects.create(
             company=self.company, installation=inst or self.inst,
-            statut=Intervention.Statut.PRETE, technicien=self.user,
-            date_prevue=jour or self.jour,
-            **{'type_intervention': Intervention.Type.POSE, **kw})
+            statut=Intervention.Statut.PRETE, date_prevue=jour or self.jour,
+            **{'type_intervention': Intervention.Type.POSE,
+               'technicien': self.user, **kw})
 
-    def _photo(self, cible, nom='x.jpg'):
+    def _photo(self, cible, nom='x.jpg', mime='image/jpeg'):
         Attachment.objects.create(
             company=self.company,
             content_type=ContentType.objects.get_for_model(type(cible)),
             object_id=cible.pk, file_key=f'k/{next(_seq)}', filename=nom,
-            mime='image/jpeg')
+            mime=mime)
 
     def _lire(self, jour=None):
         r = self.api.get(URL, {'date': str(jour or self.jour)})
@@ -110,6 +110,78 @@ class JourneeTerrainTests(TestCase):
                          set(exemple['stops'][0]['bilan_du_jour']))
         self.assertEqual(set(stop['series']),
                          set(exemple['stops'][0]['series']))
+
+    def test_demande_de_materiel_envoyee_relue_sur_l_arret(self):
+        """Envoyée depuis « Ma journée », elle se relit au rechargement ; celle
+        d'un collègue, un brouillon ou une demande décidée ne s'y lit pas."""
+        from apps.installations.models import DemandeAchat, DemandeAchatLigne
+        autre = User.objects.create_user(
+            username=f'jt-autre-{next(_seq)}', password='x', company=self.company,
+            role_legacy='technicien')
+
+        def demander(designation, quantite, auteur=self.user, statut='soumise'):
+            n = next(_seq)
+            da = DemandeAchat.objects.create(
+                company=self.company, reference=f'DA-JT-{n}', objet='Besoin non prévu',
+                chantier=self.inst, created_by=auteur, statut=statut)
+            DemandeAchatLigne.objects.create(
+                demande=da, designation=designation, quantite=quantite)
+            return da
+
+        self._iv()
+        lue = lambda: self._lire()['stops'][0]['demande_materiel']  # noqa: E731
+        demander('Câble du collègue', 5, auteur=autre)
+        demander('Brouillon', 1, statut='brouillon')
+        self.assertIsNone(lue())
+        da = demander('Crochet de toit', 3)
+        self.assertEqual(lue(), CONTRAT['exemple_demande_materiel'])
+        demander('Connecteur MC4', 1)
+        self.assertEqual(lue(), {'designation': 'Connecteur MC4', 'quantite': 1, 'autres': 1})
+        DemandeAchat.objects.filter(company=self.company).exclude(pk=da.pk).update(statut='refusee')
+        self.assertEqual(lue()['designation'], 'Crochet de toit')
+
+    # ── état servi par arrêt : la journée finie, sans recalcul à l'écran ───
+    def _a(self, heure, minute=0, jours=0):
+        midi = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0)
+        return midi.replace(hour=heure, minute=minute) - timedelta(days=jours)
+
+    def _fins(self):
+        return {s['id']: (s['journee_terminee_le'], s['suivi_arrete_le']) for s in self._lire()['stops']}
+
+    def test_retour_note_avant_l_arrivee_la_journee_de_l_arret_est_finie(self):
+        """Horloges décalées : retour 02:37, arrivée 08:12 — le serveur refusait
+        déjà toute position ; l'arrêt le dit. Finir l'un ne ferme pas l'autre."""
+        fin = self._a(2, 37)
+        a = self._iv(depart_depot_le=self._a(7, 30), arrivee_site_le=self._a(8, 12), retour_depot_le=fin)
+        b = self._iv(inst=self._chantier('JT-2'))
+        self.assertEqual(self._fins(), {a.pk: (fin.isoformat(),) * 2, b.pk: (None, fin.isoformat())})
+        # Nouveau départ, sur l'arrêt pas encore revenu : son suivi repart, l'autre reste fini.
+        Intervention.objects.filter(pk=b.pk).update(depart_depot_le=self._a(9))
+        fins = self._fins()
+        self.assertEqual(fins[b.pk], (None, None))
+        self.assertEqual(fins[a.pk][0], fin.isoformat())
+
+    def test_arret_reporte_apres_un_retour_de_la_veille_est_ouvert(self):
+        iv = self._iv(depart_depot_le=self._a(7, 30, 1), arrivee_site_le=self._a(8, 12, 1),
+                      retour_depot_le=self._a(17, 0, 1))
+        self.assertEqual(self._fins(), {iv.pk: (None, None)})
+
+    def test_le_bureau_dit_le_meme_etat_que_le_telephone(self):
+        """« Aujourd'hui » lisait l'ordre des heures : « sur site depuis 08:12 »
+        après une journée terminée (retour noté 02:37)."""
+        from apps.installations.synthese_chantiers import _journee
+
+        def etat(**heures):
+            j = _journee([Intervention(date_prevue=self.jour, statut='sur_site', **heures)], timezone.localtime())
+            return j['statut'], j['etat_libelle']
+        sorties = {'depart_depot_le': self._a(7, 30), 'arrivee_site_le': self._a(8, 12)}
+        self.assertEqual(etat(**sorties), ('sur_site', 'sur site depuis 08:12'))
+        self.assertEqual(etat(**sorties, retour_depot_le=self._a(2, 37)), ('rentre', 'rentrée à 02:37'))
+        # Reportée après le retour de la veille : ouverte de nouveau, un nouveau départ la remet en route.
+        self.assertEqual(etat(**sorties, retour_depot_le=self._a(17, 0, 1)), ('sur_site', 'sur site depuis 08:12'))
+        veille = {'depart_depot_le': self._a(7, 30, 1), 'arrivee_site_le': self._a(8, 12, 1),
+                  'retour_depot_le': self._a(17, 0, 1)}
+        self.assertEqual(etat(**veille), ('dispo', None))
 
     # ── ACHT1516 — « Appeler le client », derrière la règle de contact ────
     def _avec_contact(self, **lead_kw):
@@ -276,6 +348,18 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual((bilan['series_jour'], bilan['series_total']), (3, 2))
         self.assertIsNone(bilan['panneaux_poses'])
 
+    def test_les_sons_des_memos_ne_comptent_pas_comme_photos(self):
+        """RF2-3 : 2 images et 2 sons joints -> « 2 photos », en Fin de journée
+        comme sur « Aujourd'hui » (même ``bilan_du_jour.photos``)."""
+        iv = self._iv()
+        self._photo(iv, 'slot:avant|a.jpg')
+        self._photo(iv, 'b.png', mime='image/png')
+        self._photo(iv, 'memo-1.wav', mime='audio/wav')
+        self._photo(iv, 'memo-2.webm', mime='audio/webm')
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertEqual(stop['bilan_du_jour']['photos'], 2)
+        self.assertEqual(stop['photos_demandees'], {'faits': 1, 'total': 2})
+
     def test_checklist_du_jour_distincte_de_celle_du_chantier(self):
         """ACHT1416 : 5 points faits hier + 2 aujourd'hui sur 9 -> 2 le jour,
         7 pour le chantier ; la clé ``checklist`` garde son sens."""
@@ -325,6 +409,35 @@ class JourneeTerrainTests(TestCase):
                          serials_attendus_intervention(iv)['nb_attendus'])
         self.assertIsNone(stops[sans.pk]['series']['total'])
         self.assertIsNone(stops[sans.pk]['bilan_du_jour']['panneaux_poses'])
+
+    def test_series_relevees_le_compte_de_la_capture_et_de_la_fiche(self):
+        """Le parc compte, un numéro repris au parc ne compte qu'une fois, une
+        pièce sans numéro attendu (rail) ne compte pas, et un article ne
+        dépasse pas son attendu : 2 panneaux + 1 onduleur sur 3."""
+        from apps.installations.entete_chantier import series_chantier
+        from apps.installations.selectors import serials_attendus_intervention
+        from apps.sav.models import Equipement
+        iv = self._iv()
+        self._nomenclature(self.inst, [
+            ('Panneau', 'panneau', 2), ('Onduleur', 'onduleur', 1), ('Rail', 'structure', 30)])
+        panneau, onduleur, rail = [x['produit_id'] for x in self.inst.bom]
+        for produit_id, numero, nom in ((panneau, 'P1', ''), (panneau, 'P2', ''), (panneau, 'P3', ''),
+                                        (rail, 'R1', ''), (None, 'O1', 'onduleur')):
+            ComponentSerial.objects.create(
+                company=self.company, intervention=iv, produit_id=produit_id,
+                designation=nom, numero_serie=numero)
+        for produit_id, numero in ((onduleur, 'o1'), (panneau, 'P4')):
+            Equipement.objects.create(
+                company=self.company, installation=self.inst,
+                produit_id=produit_id, numero_serie=numero)
+        series = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)['series']
+        self.assertEqual((series['faits'], series['total']), (3, 3))
+        capture = serials_attendus_intervention(iv)
+        self.assertEqual((capture['nb_releves'], capture['nb_attendus']), (3, 3))
+        directeur = User.objects.create_user(
+            username=f'jt-d-{next(_seq)}', password='x', company=self.company, role_legacy='admin')
+        fiche = series_chantier(self.inst, directeur)
+        self.assertEqual((fiche['nb_releves'], fiche['nb_attendus']), (3, 3))
 
     # ── ACHT1517 — bilan du soir : panneaux posés, chantier nettoyé ───────
     def test_panneaux_poses_series_de_panneaux_de_cet_arret_seulement(self):
@@ -446,9 +559,16 @@ class JourneeTerrainTests(TestCase):
         court depuis l'arrivée (calculée par ``_duree_sur_site``)."""
         from apps.installations.journee_terrain import _duree_sur_site
         iv = self._iv()
-        maintenant = timezone.now()
+        # Heure fixe : « il y a 45 minutes » lu à l'horloge était HIER quand le
+        # test tournait juste après minuit (« None != 45 »).
+        maintenant = datetime(2026, 12, 24, 15, 0, tzinfo=dt_timezone.utc)
         iv.arrivee_site_le, iv.retour_depot_le = maintenant - timedelta(minutes=45), None
         self.assertEqual(_duree_sur_site(iv, maintenant), 45)
+        # 23 h 30 au Maroc (GMT) : toujours le jour même ; passé minuit, plus.
+        soir = datetime(2026, 12, 24, 23, 30, tzinfo=dt_timezone.utc)
+        iv.arrivee_site_le = soir - timedelta(minutes=45)
+        self.assertEqual(_duree_sur_site(iv, soir), 45)
+        self.assertIsNone(_duree_sur_site(iv, soir + timedelta(minutes=45)))
         iv.arrivee_site_le = maintenant - timedelta(days=2)  # arrivée d'un autre jour
         self.assertIsNone(_duree_sur_site(iv, maintenant))
         iv.arrivee_site_le = None
@@ -474,19 +594,24 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(self._lire()['demain']['a_charger'])  # pas de prépa
         prep = InterventionPreparation.objects.create(
             company=self.company, intervention=veille)
-        for nom, qte, charge in (('Panneau', 60, False), ('Rail', 4, False),
-                                 ('Vis', 9, True)):
+        from apps.stock.models import Produit
+        cable = Produit.objects.create(
+            company=self.company, nom='Câble 6 mm²', sku=f'JT-CAB-{next(_seq)}',
+            prix_vente='9', unite_stock='m')
+        for nom, qte, charge, produit in (
+                ('Panneau', 60, False, None), ('Câble 6 mm²', 30, False, cable),
+                ('Vis', 9, True, None)):
             PreparationMaterielLigne.objects.create(
                 company=self.company, preparation=prep, designation=nom,
-                quantite_requise=qte, charge=charge)
+                quantite_requise=qte, charge=charge, produit=produit)
         demain = self._lire()['demain']
         # ACHT1342 — aucune heure de départ prévue n'est stockée : null.
         self.assertIsNone(demain['heure_depart_depot'])
         self.assertEqual(demain['installation'], self.inst.pk)
         self.assertEqual(demain['date'], str(self.jour + timedelta(days=1)))
         self.assertEqual(demain['a_charger'], [
-            {'designation': 'Panneau', 'quantite': 60},
-            {'designation': 'Rail', 'quantite': 4}])
+            {'designation': 'Câble 6 mm²', 'quantite': 30, 'unite': 'm'}])
+        self.assertEqual(demain['a_charger_source'], 'preparation')
 
     def test_jour_chantier_rang_parmi_les_jours_de_pose(self):
         """ACHT1342 — n = rang du jour parmi les jours de pose distincts du
@@ -552,6 +677,15 @@ class JourneeTerrainTests(TestCase):
             self._iv(inst=self._chantier(f'JT-j{next(_seq)}'))
         self.assertEqual(mesurer(), avec_1)
 
+    def test_demain_sortie_confiee_a_l_equipe_seule(self):
+        """ACHT1926 — aucun technicien désigné : la sortie de mon équipe est
+        quand même ma journée de demain ; celle d'une autre équipe, non."""
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Atlas')
+        iv = self._iv(jour=self.jour + timedelta(days=1), technicien=None, equipe_ref=equipe)
+        self.assertIsNone(self._lire()['demain'])
+        equipe.membres.add(self.user)
+        self.assertEqual(self._lire()['demain']['installation'], iv.installation_id)
+
     def test_demain_d_un_autre_technicien_absent(self):
         autre = User.objects.create_user(
             username=f'jt-x-{next(_seq)}', password='x', company=self.company,
@@ -610,6 +744,22 @@ class ContratLot3FormeTests(SimpleTestCase):
             self.assertIsInstance(arret['bilan_du_jour']['chantier_nettoye'], bool)
         self.assertIsNone(vide['bilan_du_jour']['panneaux_poses'])
         self.assertIsInstance(plein['bilan_du_jour']['panneaux_poses'], int)
+
+    def test_a_charger_demain_dit_l_unite(self):
+        """ACHT1926 — « 30 m » de câble, « 60 u » de panneaux."""
+        from apps.installations.journee_terrain import ligne_a_charger
+        panneau = ('Panneau', 60, 'u', 1)
+        self.assertEqual([ligne_a_charger(x) for x in (('Câble', 30, 'm', 2), panneau)], [
+            {'designation': 'Câble', 'quantite': 30, 'unite': 'm'},
+            {'designation': 'Panneau', 'quantite': 60, 'unite': 'u'}])
+        for ligne in CONTRAT['exemple']['demain']['a_charger']:
+            self.assertEqual(set(ligne), set(ligne_a_charger(panneau)))
+
+    def test_arret_ecritures_memes_cles_que_le_serveur(self):
+        from apps.installations.ecritures_ouvertes import DE_L_INTERVENTION
+        attendues = {*DE_L_INTERVENTION, 'position', 'chantier_noter', 'chantier_cocher_checklist'}
+        for cas in ('exemple', 'exemple_sans_donnee'):
+            self.assertEqual(set(CONTRAT[cas]['stops'][0]['ecritures']), attendues)
 
     def test_aucune_cle_de_prix_dans_les_contrats_du_terrain(self):
         for nom in ('ma_tournee_journee.json', 'intervention_photos_client.json'):

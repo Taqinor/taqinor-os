@@ -1109,11 +1109,12 @@ const borneAcces = (a) => <>{Math.round(a * 100) >= 100 ? 'plein soleil ' : 'acc
     dégradé ni bornes : ils ne décrivent que des panneaux teintés), pour la rallumer sans connaître « Avancé ». */
 function LegendeSoleil({ carte, g, builderApi = null }) {
   const active = !!carte?.active
-  // Bornes chiffrées seulement quand l'accès par module est servi et qu'un panneau n'est pas en plein soleil ; sinon les mots
-  // et la rampe entière.
+  // Bornes chiffrées dès que l'accès par module est servi (le plus bas et le plus fort réellement servis) ; sinon, ou quand
+  // tous sont en plein soleil, les mots seuls.
   const servis = active ? accesServisPose(builderApi) : null
-  // Une étendue étroite (98 % → 100 %) rééchelonnée en une barre unie orange : la rampe entière de la maquette (bleu → or) reste alors, les mots seuls.
-  const chiffree = servis != null && servis.min < 1 && servis.max - servis.min >= ETENDUE_MIN_RAMPE
+  const chiffree = servis != null && Math.round(servis.min * 100) < 100
+  // Une étendue étroite (98 % → 100 %) rééchelonnée donnerait une barre unie orange : la rampe entière (bleu → or) reste alors.
+  const rampe = chiffree && servis.max - servis.min >= ETENDUE_MIN_RAMPE ? degrade(servis.min, servis.max) : degrade()
   return (
     <CarteFlottante className="cal-pan-legende" data-active={active ? 'oui' : 'non'}>
       <button type="button" className="cal-pan-legende-titre" aria-pressed={active}
@@ -1121,7 +1122,7 @@ function LegendeSoleil({ carte, g, builderApi = null }) {
         disabled={!carte} onClick={g.carteSoleil}>
         Ensoleillement de chaque panneau
       </button>
-      {active && <div className="cal-pan-degrade" style={{ background: chiffree ? degrade(servis.min, servis.max) : degrade() }} />}
+      {active && <div className="cal-pan-degrade" style={{ background: rampe }} />}
       {active && (
         <div className="cal-pan-legende-bornes">
           <span>{chiffree ? borneAcces(servis.min) : 'Ombragé'}</span>

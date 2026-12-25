@@ -354,3 +354,60 @@ describe('Pan ouest — un pan qui porte une pose ne dit jamais « 0 » ni « tr
     expect(tiennentSurPan(12, true)).toBe(0);
   });
 });
+
+// ACAL2164 — accords au singulier de la note « N posés / M » : un seul panneau posé se dit au singulier.
+describe('ACAL2164 — un panneau posé se dit « 1 posé », jamais « 1 posés »', () => {
+  const cible = { panneaux: 8, origine: 'Factures du lead' };
+  it('toutes les formes de la note', () => {
+    expect(texteSurDevis(1, 8, true, false, null)).toBe('1 posé / 8 à poser');
+    expect(texteSurDevis(1, 8, false, false, null)).toBe('1 posé / 8 au devis');
+    expect(texteSurDevis(1, 8, true, false, null, '', cible)).toBe('1 posé / 8 cible (Factures du lead) · 7 de moins que la cible');
+    expect(texteSurDevis(1, 1, true, false, null, '', cible, true)).toBe('1 posé / 1 saisi à la main · cible 8 (Factures du lead)');
+    expect(texteSurDevis(1, 400, true, false, null)).toBe('1 posé — le plus possible');
+    expect(texteSurDevis(4, 8, true, false, null)).toBe('4 posés / 8 à poser');
+  });
+});
+
+// ACAL2164 — accords au singulier : la note du besoin et la raison de la carte, à UN seul panneau posé.
+describe('ACAL2164 — « 1 panneau », jamais « 1 panneaux »', () => {
+  const ids = ['rp9-need-note', 'rp9-pitched-note', 'rp9-reco-why', 'rp9-reco-panels', 'rp9-reco-title'];
+  const textes = (roofType: 'flat' | 'pitched', verrou: boolean) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM(`<!doctype html><body>${ids.map((id) => `<p id="${id}"></p>`).join('')}</body>`).window.document;
+    try {
+      const { ctx, deps } = montagePlat(rectRing(10, 8), {}, 1);
+      Object.assign(ctx, { devisMode: false, roofType, pitchDeg: 22, facingAzimuthDeg: 180, pitchedYieldCache: new Map(), pitchedLocks: {},
+        ...(roofType === 'pitched' ? { areas: [], activeArea: () => null } : {}) });
+      if (verrou) ctx.pinned.add('orient');
+      const opt = createOptimizer(ctx, { ...deps, factureCarte: () => 0 } as unknown as Parameters<typeof createOptimizer>[1]);
+      if (roofType === 'flat') opt.liveResolveFlat(); else opt.liveResolvePitched();
+      return ids.map((id) => g.document!.getElementById(id)!.textContent ?? '').join(' | ');
+    } finally { g.document = avant; }
+  };
+  it.each([['flat', false], ['flat', true], ['pitched', false], ['pitched', true]] as const)('toit %s, choix tenu : %s', (toit, verrou) => {
+    const lu = textes(toit, verrou);
+    expect(lu).toContain('1 panneau');
+    expect(lu).not.toMatch(/\b1 (panneaux|couvrent|posés)\b/);
+  });
+});
+
+// ACAL2164 — le comparatif des variantes et les notes de la pose : mêmes accords à UN panneau.
+describe('ACAL2164 — la carte de variante et les notes de pose à un seul panneau', () => {
+  it('la ligne de chiffres dit « 1 panneau », estimée ou posée, et « 2 panneaux »', async () => {
+    const { texteChiffresVariante } = await import('./chiffresVariante');
+    const { motPanneaux, motPoses } = await import('./affichageErp');
+    const fmt = (n: number) => String(n);
+    const un = { count: 1, kwc: 0.7, annualKwh: 1200 };
+    const posee = { count: 1, kwc: 0.7, annualKwh: 1200, estimee: false };
+    for (const erp of [false, true, 'pompage'] as const) {
+      for (const p of [null, posee, { ...posee, estimee: true }]) {
+        const lu = texteChiffresVariante(un, p as never, null, fmt, fmt, erp);
+        expect(lu).toContain('1 panneau ·');
+        expect(lu).not.toContain('1 panneaux');
+      }
+    }
+    expect(texteChiffresVariante({ ...un, count: 2 }, null, null, fmt, fmt)).toContain('2 panneaux ·');
+    expect([motPanneaux(1), motPanneaux(2), motPoses(1), motPoses(0), motPoses(2)]).toEqual(['panneau', 'panneaux', 'posé', 'posé', 'posés']);
+  });
+});

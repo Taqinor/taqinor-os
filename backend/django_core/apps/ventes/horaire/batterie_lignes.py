@@ -41,6 +41,14 @@ def lignes_lues(devis):
     return vendues
 
 
+def _lignes_de_l_option(devis, option):
+    """ADEV163 — côté « sans », la règle des paniers (une batterie non étiquetée n'en est pas)."""
+    if option == 'sans':
+        from apps.ventes.domain.dimensionnement_devis import lignes_vendues_de_l_option
+        return lignes_vendues_de_l_option(devis, option)
+    return [li for li in lignes_lues(devis) if ligne_dans_option(li, option)]
+
+
 def capacite_batterie_du_devis(devis, option='avec'):
     """Capacité UTILE (kWh) réellement chiffrée sur UNE option, ou ``None``.
 
@@ -74,9 +82,7 @@ def capacite_batterie_du_devis(devis, option='avec'):
         from apps.ventes.services import classer_produit
         from apps.ventes.domain.classe_ligne import role_de_ligne  # rôle RANGÉ, puis mots-clés
         total = 0.0
-        for ligne in lignes_lues(devis):
-            if not ligne_dans_option(ligne, option):
-                continue
+        for ligne in _lignes_de_l_option(devis, option):
             designation = getattr(ligne, 'designation', '') or ''
             if role_de_ligne(ligne, lambda d=designation: classer_produit(d), devis=devis) != 'batterie':
                 continue
@@ -154,9 +160,7 @@ def banque_batterie_du_devis(devis, option='avec'):
         capacite_totale = 0.0
         nominal_total = 0.0
         nominal_complet = True
-        for ligne in lignes_lues(devis):
-            if not ligne_dans_option(ligne, option):
-                continue
+        for ligne in _lignes_de_l_option(devis, option):
             designation = getattr(ligne, 'designation', '') or ''
             if role_de_ligne(ligne, lambda d=designation: classer_produit(d), devis=devis) != 'batterie':
                 continue

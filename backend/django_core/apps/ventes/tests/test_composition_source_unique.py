@@ -241,6 +241,28 @@ class LeDryRunEtLaCreationNeDiverguentPas(_Base):
             ' '.join(li['designation'] for li in reponse.data['lignes']))
 
 
+class LeDryRunSansLeadLitLesPhasesDeLEcran(_Base):
+    """R11-20 — sans lead, le raccordement se saisit sur le générateur."""
+
+    slug = 'r1120-phases'
+
+    def test_sans_lead_le_refus_nomme_le_champ_de_l_ecran_et_la_saisie_compte(self):
+        for nom, sku in (('Onduleur réseau Huawei 10kW Triphasé', 'T10'),
+                         ('Onduleur hybride Deye 10kW Triphasé', 'H10')):
+            Produit.objects.create(company=self.company, nom=nom, sku='%s-%s' % (sku, self.company.pk),
+                                   prix_vente=Decimal('20000'), prix_achat=Decimal('1'), quantite_stock=10)
+        muet = self.api.post(COMPO_URL, {'kwc': 10, 'panel_watt': 710}, format='json')
+        self.assertEqual(muet.status_code, 200, muet.data)
+        dits = ' '.join(muet.data['avertissements'])
+        self.assertIn('choisissez « Phases du compteur » sur cet écran', dits)
+        self.assertNotIn('sur la fiche', dits)
+
+        mono = self.api.post(COMPO_URL, {'kwc': 10, 'panel_watt': 710, 'phase': 'monophase'}, format='json')
+        self.assertEqual(mono.status_code, 200, mono.data)
+        self.assertNotIn('Raccordement non renseigné', ' '.join(mono.data['avertissements']))
+        self.assertEqual([li['designation'] for li in mono.data['lignes'] if 'Triphasé' in li['designation']], [])
+
+
 class LesReglesMigreesViventCoteServeur(_Base):
     """Les trois règles qui n'existaient QUE dans solar.js y sont désormais."""
 

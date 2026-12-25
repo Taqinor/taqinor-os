@@ -7,7 +7,7 @@ import reportingApi from '../../api/reportingApi'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
 import { Button, Card, CardHeader, CardTitle, CardContent, Badge, Skeleton, EmptyState } from '../../ui'
 import { Table } from './Table'
-import { typeLabel, sortDocsDesc } from './archiveDocs'
+import { typeLabel, sortDocsDesc, dateLue } from './archiveDocs'
 
 // L865 — on réutilise le renderer PDF.js (canvas, même origine) du panneau
 // devis pour prévisualiser les documents d'archive INLINE, avec repli
@@ -162,7 +162,7 @@ export default function DocumentsArchive({ kind, id }) {
             columns={[
               { key: 'type', header: 'Type', cell: (d) => typeLabel(d) },
               { key: 'reference', header: 'Référence', cell: (d) => d.reference || '—' },
-              { key: 'date', header: 'Date', cellClassName: 'tabular-nums', cell: (d) => d.date || '—' },
+              { key: 'date', header: 'Date', cellClassName: 'tabular-nums', cell: (d) => dateLue(d.date) },
               {
                 key: 'action',
                 header: '',

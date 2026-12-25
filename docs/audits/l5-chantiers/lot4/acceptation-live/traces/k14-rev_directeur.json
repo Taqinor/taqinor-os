@@ -1,0 +1,100 @@
+{
+ "etape": "k14",
+ "taches": [
+  "ACTR42",
+  "ACTR38"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T17:07:45.400Z",
+ "gestes": [
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Contrat d'installation » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "CTR-202612-0019",
+    "version": 1
+   },
+   "ok": true
+  },
+  {
+   "quoi": "bouton prêt : Enregistrer la signature contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Enregistrer la signature contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "signé sur place",
+   "attendu": "signe",
+   "lu": {
+    "statut": "signe",
+    "par": "ZK Signature sur place — test",
+    "mode": "sur_place"
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR42 : le lieu tapé au bloc des signatures",
+   "attendu": "/Agadir/",
+   "lu": {
+    "trouve": [
+     "…cal CTR-202612-0019 page 5 sur 6 Fait à Agadir, le 25 décembre 2026, chaque partie en conservant un exemplaire. L E C L I E N T ZK Signature sur place — test Signé le 25 décembre 2026 par ZK Signature…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR38 : suite dans preuves-k.py (voir LISEZMOI)",
+   "attendu": null,
+   "lu": {
+    "acte": 91,
+    "document": 19
+   },
+   "ok": null
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k14-01-emission-dialogue.png",
+  "k14-02-emission-apres.png",
+  "k14-….png",
+  "k14-04-carte-signee.png",
+  "k14-contrat-signe-agadir.pdf",
+  "k14-contrat-signe-agadir-p1.png"
+ ],
+ "verdict": "PASS"
+}

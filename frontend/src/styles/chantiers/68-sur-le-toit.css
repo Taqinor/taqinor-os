@@ -52,18 +52,24 @@
   gap: 6px;
   min-height: 32px;
   padding: 0 11px 0 9px;
+  font-size: 13px;
+  font-weight: 600;
+}
+/* La pastille d'envoi (`PastilleEnvoi`), « Ma journée » et « Sur le toit » : l'or à ce qui attend. */
+.chantiers-v2 .ch-envoi {
   border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface));
   border-radius: 999px;
   background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
-  font-size: 13px;
-  font-weight: 600;
   white-space: nowrap;
-  color: color-mix(in srgb, var(--ch-or-texte) 66%, var(--ch-texte-1));
+  color: color-mix(in srgb, var(--ch-or-texte) 63%, var(--ch-texte-1));
 }
-.chantiers-v2 .ch-toit__envoi svg { color: var(--ch-or-texte); }
-/* Plus rien à envoyer : un constat neutre, coche verte ; l'or reste à ce qui attend. */
-.chantiers-v2 .ch-toit__envoi[data-etat='tout'] { border-color: var(--ch-filet); background: var(--ch-surface); color: var(--ch-texte-1); }
-.chantiers-v2 .ch-toit__envoi[data-etat='tout'] svg { color: var(--ch-ok); }
+.chantiers-v2 .ch-envoi svg { flex: none; color: var(--ch-or-texte); }
+/* Plus rien à envoyer : un constat neutre, coche verte ; sans réseau, un constat neutre. */
+.chantiers-v2 .ch-envoi[data-etat='tout'], .chantiers-v2 .ch-envoi[data-etat='hors-ligne'] { border-color: var(--ch-filet); background: var(--ch-surface); color: var(--ch-texte-1); }
+.chantiers-v2 .ch-envoi[data-etat='tout'] svg { color: var(--ch-ok); }
+.chantiers-v2 .ch-envoi[data-etat='hors-ligne'] svg { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-envoi[data-etat='echec'] { border: 2px solid var(--ch-refus); }
+.chantiers-v2 .ch-envoi[data-etat='echec'] svg { color: var(--ch-refus); }
 /* lot 3 (ACHT1407) — la pastille est un bouton quand un envoi attend : 32 px à
    l'œil (maquette), 48 px sous le pouce (zone d'appui étendue). */
 .chantiers-v2 button.ch-toit__envoi { position: relative; flex: none; }
