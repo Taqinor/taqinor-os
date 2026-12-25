@@ -295,4 +295,16 @@ describe('un module tourné à la main n’efface pas le sens des autres', () =>
     expect(pairesEnChevauchement(rects)).toBe(0);
     expect(g.panels.at(-1)!.angleDeg).toBe(90);
   });
+
+  it('ancien document sans sens écrit : le plan 2D suit les positions qui prouvent le sens', () => {
+    for (const [pas, rang, largeur] of [[1.154, 2.3, '1.134'], [2.298, 1.2, '2.278']] as const) {
+      const g = poseeAvecUnTourne(pas, rang);
+      expect(largeurs(droitsDe(g, planErp(g)))).toEqual([largeur]);
+      expect(pairesEnChevauchement(droitsDe(g, planErp(g)))).toBe(0);
+    }
+  });
+
+  it('positions qui ne prouvent rien (modules espacés) : le repli paysage reste', () => {
+    expect(largeurs(planErp(poseeAvecUnTourne(3, 3)))).toEqual(['2.278']);
+  });
 });

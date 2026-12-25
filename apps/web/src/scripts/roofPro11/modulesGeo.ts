@@ -66,6 +66,23 @@ type Obj = Record<string, unknown>;
 const estObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 const positif = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
+/** Document ancien SANS sens écrit : `true` seulement si les positions PROUVENT le portrait, c.-à-d. que les
+ *  modules non tournés (`angleDeg` absent ou nul) se chevauchent couchés en paysage et pas en portrait.
+ *  Non décidable (rien ne chevauche, ou les deux sens chevauchent) ⇒ `false` : le repli paysage reste. */
+function positionsProuventPortrait(panels: readonly Obj[], long: number, court: number, tiltDeg: number, azimuthDeg: number): boolean {
+  const a = azimuthDeg * PLAN_DEG2RAD;
+  const cosTilt = Math.cos(tiltDeg * PLAN_DEG2RAD);
+  const droits = panels
+    .filter((p) => !p.angleDeg)
+    .map((p) => ({ u: Number(p.cx) * Math.cos(a) - Number(p.cy) * Math.sin(a), v: Number(p.cx) * Math.sin(a) + Number(p.cy) * Math.cos(a), orient: p.orient }));
+  const chevauchent = (defaut: 'portrait' | 'landscape'): boolean => {
+    const poses = droits.map((p) => ((p.orient ?? defaut) === 'portrait' ? { ...p, w: court, d: long * cosTilt } : { ...p, w: long, d: court * cosTilt }));
+    // 1 cm de tolérance : deux modules jointifs ne se chevauchent pas.
+    return poses.some((p, i) => poses.slice(i + 1).some((q) => Math.abs(p.u - q.u) < (p.w + q.w) / 2 - 0.01 && Math.abs(p.v - q.v) < (p.d + q.d) / 2 - 0.01));
+  };
+  return chevauchent('landscape') && !chevauchent('portrait');
+}
+
 /** Les rectangles de modules de CHAQUE pan posé du document enregistré. Grand côté du module le long
  *  de la rangée, petit côté dans la pente (comme `roofPro2.cotesDePavage`). Dimensions `null` ou module
  *  introuvable au catalogue ⇒ ce pan est rendu SANS quadrilatère, avec son motif — jamais une
@@ -100,10 +117,13 @@ export function modulesDuDocument(document: unknown): ModulesDuPan[] {
       slopeLenM = Math.min(m.longueurMm, m.largeurMm) / 1000;
       moduleNomme = String(m.libelle ?? moduleId);
     }
+    const poses = (g.panels as unknown[]).filter(estObj).filter((p) => Number.isFinite(p.cx) && Number.isFinite(p.cy));
+    const tilt = Number(g.tiltDeg) || 0;
+    const azimut = Number(g.azimuthDeg) || 0;
     // Portrait écrit au pan = grand côté DANS LA PENTE, comme la 3D (`poseEcrite`) ; `orient` par panneau prime ensuite.
-    if (g.panelOrientation === 'portrait') [rowWidthM, slopeLenM] = [slopeLenM, rowWidthM];
-    const centres = (g.panels as unknown[]).filter(estObj).filter((p) => Number.isFinite(p.cx) && Number.isFinite(p.cy)) as unknown as { cx: number; cy: number }[];
-    const quads = panelQuadsLngLat(g.origin as unknown as LngLat, centres, slopeLenM, rowWidthM, Number(g.tiltDeg) || 0, Number(g.azimuthDeg) || 0);
+    const portrait = g.panelOrientation === 'portrait' || (g.panelOrientation === undefined && positionsProuventPortrait(poses, rowWidthM, slopeLenM, tilt, azimut));
+    if (portrait) [rowWidthM, slopeLenM] = [slopeLenM, rowWidthM];
+    const quads = panelQuadsLngLat(g.origin as unknown as LngLat, poses as unknown as { cx: number; cy: number }[], slopeLenM, rowWidthM, tilt, azimut);
     resultat.push({ panId, quads, moduleNomme });
   }
   return resultat;
