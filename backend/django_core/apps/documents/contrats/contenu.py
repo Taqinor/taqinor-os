@@ -362,6 +362,7 @@ def tranches_convenues(tranches_plan, prix):
             'montant': montant, 'cible': cumul,
             'pourcentage': _q(montant / prix * 100) if prix > 0 else ZERO,
             'couverte': t.get('statut') in ('brouillon', 'emise'),
+            'payeur': t.get('payeur'),
         })
     return sortie
 
@@ -495,8 +496,11 @@ def situation(type_acte, variante, vente):
         else:
             etats.append({'statut': 'exigible' if horizon is not None and i <= horizon else 'a_venir',
                           'regle_le': None, 'reste': restes[i]})
-    cible = EP.cible_due(tranches[horizon]) if tranches else prix
+    cible = prix if not tranches else (
+        ZERO if horizon is None else EP.cible_due(tranches[horizon]))
     exigible = du_a_l_etape({**vente, 'paye': effectif}, cible, reste)
+    if type_acte == T.RECEPTION:
+        exigible = EP.part_reclamee(etats, tranches, exigible)
     # Ce qui restera après cette étape : le reste moins l'exigible (encadré
     # « reste à régler » = exigible + restera, toujours).
     restera = max(ZERO, reste - exigible)
@@ -1215,6 +1219,8 @@ def _contexte(contenu, vente, langue, refs, lecture=None):
             paiement.get('exigible_maintenant'), langue)
         ctx['exigible_lettres'] = _lettres(
             paiement.get('exigible_maintenant'), langue)
+        ctx.update((k, _montant(v, langue)) for k, v in
+                   EP.restes_de_reception(contenu, vente['tranches']).items())
         i = index_livraison(vente['tranches'])
         if echeancier:
             ctx['libelle_tranche_livraison'] = echeancier[i]['libelle']
@@ -1351,6 +1357,8 @@ def _finaliser(contenu):
         contenu['delais'].pop('_resume', None)
         contenu['delais'].pop('_detail', None)
     contenu.pop('_garanties_du_contrat', None)
+    contenu['options'] = {k: v for k, v in contenu['options'].items()
+                          if not k.startswith('_')}
     return contenu
 
 

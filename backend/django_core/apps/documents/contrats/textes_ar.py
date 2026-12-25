@@ -117,6 +117,8 @@ FORMES_CTX = {
     # Prix − total réglé (la valeur de l'encadré), montant arabe.
     'reste_a_regler': '9 850,00 درهم',
     'exigible_maintenant': '59 100,00 درهم',
+    # Ce que l'organisme financeur doit encore, jamais dû par le Client.
+    'part_financeur': '80 000,00 درهم',
 }
 
 
@@ -406,7 +408,11 @@ def _pv_reception(ctx, options):
             "يقرّ الزبون بأن في ذمته لفائدة {societe} مبلغ "
             "{exigible_maintenant}، وهو باقي ثمن {piece_vente} "
             "الذي لا يزال مستحقًا إلى غاية اليوم، يُؤدّى عند توقيع هذا "
-            "المحضر.",
+            "المحضر."
+            # La part de l'organisme financeur n'est pas due par le Client.
+            + (" يُؤدّى مبلغ {part_financeur} من طرف الجهة المموِّلة عند "
+               "التسلُّم الموقَّع، كما ينصّ على ذلك {piece_vente}."
+               if options.get('_part_financeur') else ""),
             "إذا دُوِّنت تحفظات، يحدّد الطرفان أعلاه، باتفاق بينهما، مبلغ "
             "الجزء من باقي الثمن المحتجز إلى حين رفعها؛ ولا يجوز أن يتجاوز "
             "هذا الجزء قيمة الأشغال المتبقية. ويُؤدّى ما سوى هذا الجزء عند "

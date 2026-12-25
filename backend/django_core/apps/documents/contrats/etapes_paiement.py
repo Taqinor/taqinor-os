@@ -6,17 +6,52 @@ Module voisin de ``contenu.py`` : règles pures sur les tranches lues par
 """
 from decimal import Decimal
 
+from . import types as T
+
 #: Les jalons dus APRÈS la réception des travaux : jamais réclamés par le
 #: procès-verbal de réception, imprimés « À venir ».
 CLES_TRANCHE_TARDIVES = ('reception_definitive', 'liberation_retenue')
 
 
 def index_reception(tranches):
-    """Index de la dernière tranche due à la réception des travaux : la
-    dernière qui n'est pas un jalon tardif (toutes tardives : la dernière)."""
+    """Index de la dernière tranche que le CLIENT doit à la réception des
+    travaux : la dernière qui n'est ni un jalon tardif ni la part de
+    l'organisme financeur. Toutes tardives : la dernière ; aucune autre que
+    celle du financeur (et des tardives) : None."""
     dues = [i for i, t in enumerate(tranches)
-            if t['key'] not in CLES_TRANCHE_TARDIVES]
-    return dues[-1] if dues else len(tranches) - 1
+            if t['key'] not in CLES_TRANCHE_TARDIVES and not est_tiers(t)]
+    if dues:
+        return dues[-1]
+    return None if any(map(est_tiers, tranches)) else len(tranches) - 1
+
+
+def est_tiers(tranche):
+    """La tranche est réglée par l'organisme financeur, pas par le Client."""
+    return tranche.get('payeur') == 'tiers'
+
+
+def part_reclamee(etats, tranches, exigible):
+    """La somme demandée au CLIENT à la réception : ``exigible`` moins la
+    part du financeur prise dans le cumul (une tranche du Client la suit).
+    Cette part passe « à venir » dans ``etats``."""
+    for etat, tranche in zip(etats, tranches):
+        if est_tiers(tranche) and etat['statut'] == 'exigible':
+            etat['statut'] = 'a_venir'
+            exigible -= etat['reste']
+    return exigible
+
+
+def restes_de_reception(contenu, tranches):
+    """``{part_financeur}`` : ce que l'organisme financeur doit encore (somme
+    non réglée de ses tranches). Pose le drapeau interne qui imprime sa
+    phrase au procès-verbal de réception (``contenu._finaliser`` le retire)."""
+    if contenu['type'] != T.RECEPTION:
+        return {}
+    part = sum((Decimal(str(ligne.get('reste_ttc') or 0)) for ligne, tranche
+                in zip(contenu.get('echeancier') or [], tranches)
+                if est_tiers(tranche)), Decimal('0'))
+    contenu['options']['_part_financeur'] = part > 0
+    return {'part_financeur': part}
 
 
 def poser_cibles_facturees(tranches, plan):

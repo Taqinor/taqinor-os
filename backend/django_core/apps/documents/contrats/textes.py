@@ -337,7 +337,11 @@ def _pv_reception(ctx, options):
             "Le Client reconnaît devoir à {societe} la somme de "
             "{exigible_maintenant} ({exigible_lettres}), reste du prix du "
             "{piece_vente} encore dû à ce jour, payable à la "
-            "signature du présent procès-verbal.",
+            "signature du présent procès-verbal."
+            # La part de l'organisme financeur n'est pas due par le Client.
+            + (" La somme de {part_financeur} est réglée par l'organisme "
+               "financeur à la réception signée, comme le prévoit le "
+               "{piece_vente}." if options.get('_part_financeur') else ""),
             "Si des réserves sont inscrites, les parties chiffrent "
             "ci-dessus, d'un commun accord, la part du solde retenue jusqu'à "
             "leur levée ; elle ne peut dépasser la valeur des travaux qui "
