@@ -1003,26 +1003,31 @@ export function SafetyPanel({ intervention, onChanged }) {
   if (loading) return <PanelLoading label="des consignes de sécurité" />
   if (!data) return <PanelUnavailable label="Consignes indisponibles."
     onRetry={async () => { await load(); onChanged?.() }} />
+  const peutCocher = ecritureOuverte(intervention, 'cocher_safety')
+  const peutSigner = ecritureOuverte(intervention, 'signer_safety')
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
       {items.map((it) => (
         <label key={it.cle} className="flex items-center gap-2 rounded border border-border p-2">
-          <Checkbox checked={it.coche} disabled={busy || data.signe} aria-busy={gestes.has(it.cle) || undefined}
-            onCheckedChange={(v) => toggle(it.cle, !!v)} />
+          {peutCocher && <Checkbox checked={it.coche} disabled={busy || data.signe} aria-busy={gestes.has(it.cle) || undefined}
+            onCheckedChange={(v) => toggle(it.cle, !!v)} />}
           {/* lot 3 (ACHT1407 écart 1) — l'icône garde 16 × 16 quel que soit le texte. */}
           <ShieldCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0">{it.libelle}</span>
+          {!peutCocher && <Badge className="ml-auto shrink-0" tone={it.coche ? 'success' : 'warning'}>{it.coche ? 'Coché' : 'Non coché'}</Badge>}
         </label>
       ))}
       {data.signe
         ? <Badge tone="success">Signé par {data.signe_par_nom} le {dateHeureMaroc(data.signe_le)}</Badge>
-        : <Button size="sm" disabled={busy || gestes.size > 0 || coches.size > 0 || items.some((it) => !it.coche)} onClick={sign}>{signature}</Button>}
+        : peutSigner
+          ? <Button size="sm" disabled={busy || gestes.size > 0 || coches.size > 0 || items.some((it) => !it.coche)} onClick={sign}>{signature}</Button>
+          : <Badge tone="warning">Consignes non signées</Badge>}
       {/* Sous les cases : son arrivée ne les déplace pas sous le doigt. */}
-      {!data.signe && (copieDu || coches.size > 0) && (
+      {!data.signe && peutCocher && (copieDu || coches.size > 0) && (
         <p role="status" className="rounded border border-border p-2 text-[13px]">
           Sans réseau, les cases cochées sont gardées sur le téléphone et partent au retour du réseau.
-          La signature, elle, n'est pas gardée : signez quand le réseau est revenu.
+          {peutSigner && " La signature, elle, n'est pas gardée : signez quand le réseau est revenu."}
         </p>
       )}
     </div>

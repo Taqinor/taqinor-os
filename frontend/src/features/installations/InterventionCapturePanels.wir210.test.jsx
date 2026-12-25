@@ -745,6 +745,38 @@ describe('Gestes des panneaux — absents quand le serveur les refusera', () => 
       expect(bouton('Confirmer le retour')).toBeInTheDocument()
     })
   })
+
+  describe('SafetyPanel', () => {
+    const monter = async (ecritures) => {
+      api.getSafety.mockResolvedValue({ data: { signe: false, items: [
+        { cle: 'casque', libelle: 'Casque porté', coche: true }, { cle: 'harnais', libelle: 'Harnais attaché', coche: false },
+      ] } })
+      render(<SafetyPanel intervention={{ id: 12, ecritures }} />)
+      await screen.findByText('Casque porté')
+    }
+
+    it('cocher refusé : aucune case, l’état de chaque consigne se lit', async () => {
+      await monter({ cocher_safety: false, signer_safety: true })
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+      expect(screen.getByText('Coché')).toBeInTheDocument()
+      expect(screen.getByText('Non coché')).toBeInTheDocument()
+      expect(bouton('Signer les consignes')).toBeInTheDocument()
+    })
+
+    it('signature refusée : bouton absent, « non signées » dit, les cases restent', async () => {
+      await monter({ cocher_safety: true, signer_safety: false })
+      expect(bouton('Signer les consignes')).toBeNull()
+      expect(screen.getByText('Consignes non signées')).toBeInTheDocument()
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    })
+
+    it.each([[{ cocher_safety: true, signer_safety: true }], [{}], [undefined]])('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+      expect(bouton('Signer les consignes')).toBeInTheDocument()
+      expect(screen.queryByText(/^(Coché|Non coché|Consignes non signées)$/)).toBeNull()
+    })
+  })
 })
 
 // Dernier bloc du fichier : il fait tomber le réseau pour TOUTES les doublures.
