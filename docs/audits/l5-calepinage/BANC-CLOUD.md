@@ -2796,3 +2796,26 @@ Non vérifié : la page de proposition dans un navigateur (sonde au niveau des f
 - À 820 : « Réviser (nouvelle version) » et « Passer outre » collés (déjà avant). Non vérifié : appareil réel, CI ; mesures sur banc de page (carte factice).
 
 **État de `cloud-banc86` par rapport à l'assemblage `e364843d26`** : lève les 2 tests Django, OpenAPI, les bandeaux de fermeture au téléphone, la collision du brouillon, ACAL1312, « Dossier archivé » lisible. Restent, hérités de l'assemblage : ACAL31 (2 rouges), `ToitureDesign.golden` (2 rouges), `check_seuils_electriques`, 3 goldens `ci_fiches_completes`, et les défauts de `preuves-04`.
+
+## `lot69/cloud10-heures-erreurs` @ `30faeb51fc` — juge Opus (première fois), fusion locale avec `integration-86` `6c28719792` : **NE PEUT PAS ENTRER en l'état** — 2 gardes de CI rouges de son fait, et des devis ENVOYÉS / SIGNÉS changent de DATE à la relecture, sans décision ; le fond est bon
+
+Base réelle : l'ancien `main` `235d6c3b2a` (84 commits, 173 fichiers, +3 579 / −439). Sécurité : 0 fichier interdit (tête et historique), `2c50edeac3` non porté, 0 binaire.
+
+**ARGENT — 39 devis fabriqués sur la base, relus par la fusion** : lignes, HT / TVA / TTC et étude **39/39 identiques**. Tout identique 33/39. Les 6 autres sont tous envoyés ou acceptés, tous datés 18/09/2026 23:30 UTC :
+- schéma unifilaire de `/proposal`, 6 devis : cartouche « 18/09/2026 » → « 19/09/2026 » ;
+- 1 devis C&I **signé** : date de signature de l'entreprise 18/09 → 19/09 dans le PDF et sur la page, alors que le même PDF garde « Réf. devis … 18/09/2026 » — **deux dates pour un devis créé et signé au même instant**.
+- Sans décision : D-ACAL-120 (`decisions.yml:6028`) répond « Aucun changement de code maintenant ». Ne sont touchés que les devis créés ou signés entre 23:00 et 00:00 UTC avant le 20/09/2026.
+
+**Ce qu'elle fait**
+- « Heures » : dates et heures affichées ou imprimées à l'heure du Maroc. Django 21 rouges sur la base → verts ; `node --test` 16/16 dans 3 fuseaux. Sonde 18/09 23:30Z : « Émis le » 18/09 → 19/09 ; encaissement d'acompte 25/09 → 26/09.
+- « Erreurs » : une lecture en échec garde le contenu lu, le dit « pas à jour » et offre « Réessayer » (`commun/AvisLectureEnEchec.jsx`). vitest 59 fichiers : 98 rouges sur la base → 1 407/1 407. **Perte de données fermée** : lecture 503 sur « Livré et prévu » — le bouton envoyait 1 mois et effaçait les autres → bloqué, 0 écriture.
+- 0 migration, 0 fichier interdit, `ToitureDesign.jsx` 0 ligne, 0 test affaibli (4 assertions retirées lues), 0 test rouge apporté.
+
+**Constats**
+1. **CORRECTION** : `check_forme_code.py` rc 1 — 4 fichiers ≥ 2 000 lignes grossissent (`calepinage/services/electrique.py` 4 134, `ventes/electrical_service.py` 2 003, `ventes/selectors.py` 2 050, `EtapeResultats.test.jsx` 2 546).
+2. **CORRECTION** : `check_test_placement.py` rc 1 — 35 fichiers de test neufs sans « Nouveau fichier car : ».
+3. **CORRECTION ou décision du fondateur** : `ventes/domain/cycle_vie.py::signature_entreprise` et `ventes/electrical_service.py::rendre_schema_du_devis` redatent des documents envoyés ou signés, alors que `quote_engine/builder.py:1574` garde le jour UTC.
+4. À trancher : questions Q1 et Q2 de `heures-affichees.md` (17:51 ou 18:51 ; date en dur dans `fuseauMaroc`).
+5. Optionnel : `BonCommande.verifier_encaissement_acompte` compare encore au jour UTC.
+- Conflits : 4 avec `integration-86` (`empreinte_livrable.py` : `VERSION_RENDU` **13 contre 8** — garder 13 et les deux entrées, refiger ; son test ; `CODEMAP.md` ; `ApercuDocument.jsx`) ; 2 avec `main`.
+- Rouges hérités de l'assemblage : 5 Django (3 goldens, 1 pvcompat, 1 surface), `check_seuils_electriques`. Non vérifié : OpenAPI strict, navigateur, nombre de devis réels concernés par le constat 3.
