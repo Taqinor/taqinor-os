@@ -90,9 +90,10 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: le « Document as-built » s'appelle « Plan de recollement (as-built) ».
 #: 7 (24/12/2026) : le plan de pose dessine les obstacles à leur taille et à
 #: leur place (lot 69, obstacles).
-#: 8 (25/12/2026) : un module tourné à la main (hors demi-tour) n'est plus
-#: dessiné droit ni coté aux bords : il est figuré par son centre.
-VERSION_RENDU = 8
+#: 9 (25/12/2026) : un module tourné à la main (hors demi-tour) est dessiné à
+#: son angle, et les distances aux bords sont prises sur cette emprise. (8 est
+#: pris par la branche principale : schéma et sections des câbles.)
+VERSION_RENDU = 9
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -100,7 +101,7 @@ VERSION_RENDU = 8
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    8: 'b49f27fa8a591868da0cb03a76008275aed164cc3c7498289a19fb2d79075c51',
+    9: '80890b177b9e7ebcd9c2021fbbb6be9a803aba8ba5f56e61b458ed092061d5ae',
     7: 'e85d3dffffd41ea5de9a70f42dbbb7b2f14d4392463207ad11ff1301c6bfaa04',
     6: '9a67901a48ef58ac68b288fc37206df71adcbfa72cf6a5834196e116afdf5ad7',
     5: 'f0271ed683853628ee679dc7cf169137ae8ca15e30538069128e8350e40ccb40',
