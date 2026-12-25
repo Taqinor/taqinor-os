@@ -286,9 +286,9 @@
 }
 .chantiers-v2 .ch-suivi__doc-nom { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
 /* ACHT1406 — l'action d'un document : couleur de lien de la maquette, sans
-   soulignement au repos. Le mot reste « Ouvrir » : le lien servi ouvre une page
-   (compte rendu), il ne télécharge pas un fichier. */
-.chantiers-v2 .ch-suivi__ouvrir { font-size: 13px; font-weight: 600; color: var(--ch-lien); }
+   soulignement au repos. « Télécharger » et sa flèche pour un PDF ; « Ouvrir »
+   pour un compte rendu, qui est une page. */
+.chantiers-v2 .ch-suivi__ouvrir { flex: none; display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--ch-lien); }
 .chantiers-v2 .ch-suivi__vide { color: var(--ch-texte-3); }
 
 /* Bas : une personne à qui parler */

@@ -179,8 +179,11 @@ describe('SuiviClient — ACHT1371', () => {
     const { container } = render(<SuiviClient suivi={{ ...SUIVI, documents: [...servis, DOCUMENT] }} />)
     const liens = within(screen.getByRole('region', { name: 'Vos documents' })).getAllByRole('link')
     expect(liens.map((l) => l.getAttribute('href'))).toEqual([...servis, DOCUMENT].map((d) => d.url))
-    expect(liens[0]).toHaveTextContent(/Devis signé.*1.*déc.*Ouvrir/)
-    expect(liens[1]).toHaveTextContent(/Reçu de l'acompte.*2.*déc.*Ouvrir/)
+    expect(liens[0]).toHaveTextContent(/Devis signé.*1.*déc.*Télécharger$/)
+    expect(liens[1]).toHaveTextContent(/Reçu de l'acompte.*2.*déc.*Télécharger$/)
+    // maquette : flèche de 16 px après le mot ; le compte rendu, lui, ouvre une page
+    expect(liens.map((l) => l.querySelectorAll('.ch-suivi__ouvrir svg').length)).toEqual([1, 1, 0])
+    expect(liens[2]).toHaveTextContent(/Ouvrir$/)
     liens.forEach((l) => expect(l).toHaveAttribute('rel', 'noopener noreferrer'))
     expect(container.textContent).not.toMatch(/\bDH\b|MAD|€|prix|marge|montant/i)
   })
