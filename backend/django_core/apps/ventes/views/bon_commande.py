@@ -101,8 +101,7 @@ def _stock_sorti_pour_bc(bc):
     sous sa référence (« Livrer » et « Livrer partiellement » posent leurs
     sorties sous ``bc.reference`` — ``_sortir_reliquat_bc``, ``livrer_partiel``).
     Jamais deux fois le même matériel : plafonné à ce que la VENTE a encore
-    dehors (``sorties_de_la_vente``) moins ce qu'un retour de matériel de son
-    chantier a déjà rendu (entrée posée sous ``RETOUR-<chantier>``).
+    dehors (``plafonner_au_materiel_dehors``).
     Lecture par ``stock.selectors``, jamais les modèles stock."""
     from apps.stock.selectors import mouvements_par_reference
     from apps.stock.services import (
@@ -115,14 +114,8 @@ def _stock_sorti_pour_bc(bc):
                                  + signe[m.type_mouvement] * m.quantite)
             noms[m.produit_id] = getattr(m.produit, 'nom', '')
     if bc.devis_id:
-        from apps.installations.selectors_annulation import (
-            retours_valides_de_la_vente)
-        from ..selectors_sorties_vente import sorties_de_la_vente
-        dehors = sorties_de_la_vente(bc.devis_id, bc.company)
-        revenus = retours_valides_de_la_vente(bc.devis_id, bc.company)
-        for pid in net:
-            reste = dehors.get(pid, 0) - revenus.get(pid, 0)
-            net[pid] = min(net[pid], max(0, int(reste)))
+        from ..domain.annulation_facture import plafonner_au_materiel_dehors
+        net = plafonner_au_materiel_dehors(net, bc.devis_id, bc.company)
     return [(pid, noms[pid], qte) for pid, qte in sorted(net.items())
             if qte > 0]
 
