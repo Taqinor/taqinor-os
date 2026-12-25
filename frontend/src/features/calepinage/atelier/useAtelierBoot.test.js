@@ -19,6 +19,7 @@ import { useResolutionDevis, RAISON_LECTURE_SEULE_DROIT } from './useResolutionD
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
 import { useReprisesBrouillon } from './useAtelierAnnexes'
 import { appliquerSectionEcrite } from '../useDocumentCalepinage'
+import { publierResultat } from './resultatPartage'
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422
 import { resolveImageryProvider } from '@rooflib/roofConfig' // ACAL1754 — le résolveur de la carte, lu tel quel
 
@@ -978,6 +979,45 @@ describe('L66R-G1-02 — la teinte des chaînes au démarrage de l’atelier', (
   it('conception en recalcul : aucune teinte tirée de chaînes qui vont changer seules', async () => {
     const enRecalcul = { ...servi, conception: { ...(servi.conception ?? {}), en_recalcul: true } }
     expect(await pousser(enRecalcul)).toHaveBeenCalledWith(null, 'chaine')
+  })
+})
+
+// ACAL1641 — atelier ouvert pendant un recalcul de la conception : rien à teinter à l'hydratation, la table relue ensuite
+// (publiée par la coque) doit arriver à l'outil, sinon le survol d'un module ne dit jamais sa chaîne.
+describe('ACAL1641 — la table d’affectation arrivée après l’hydratation est poussée à l’outil', () => {
+  it('en recalcul à l’ouverture, puis servie : poussée une fois', async () => {
+    const servi = exempleContrat('calepinage', 'calepinage_resultat')
+    const enRecalcul = { ...servi, conception: { ...(servi.conception ?? {}), en_recalcul: true } }
+    calepinageApi.calepinages.designContext = vi.fn(() => Promise.resolve({ data: { ...CTX, carte: { available: true, maptilerKey: 'K' } } }))
+    calepinageApi.calepinages.modulesDisponibles = vi.fn(() => Promise.resolve({ data: null }))
+    calepinageApi.calepinages.brouillon = vi.fn(() => Promise.resolve({ data: null }))
+    calepinageApi.calepinages.resultat = vi.fn(() => Promise.resolve({ data: enRecalcul }))
+    calepinageApi.parametres.get.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+    const setAffectationChaines = vi.fn()
+    const builderApi = { current: { cadrerToit: () => true, setFond: () => {}, setAffectationChaines } }
+    const rien = () => {}
+    initRoofToolPro8.mockClear()
+    window.__taqinorRoofBooted = false
+    try {
+      const { unmount } = renderHook(() => useAtelierBoot({
+        cibleId: '2046', calepinageId: 2046, estCalepinage: true, builderApi, reducedMotion: false,
+        setBrouillonPropose: rien, setBuilderApiActuel: rien, setBuilderReady: rien, setContexte: rien,
+        setCatalogueIndisponible: rien, setContourMessage: rien, setHashBaseBrouillon: rien, setLead: rien,
+        setLoadError: rien, setStatus: rien, setSceneHydratee: rien, setRepereErreur: rien,
+      }))
+      await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalledTimes(1))
+      await act(async () => { initRoofToolPro8.mock.calls[0][0].onHydrationTerminee() })
+      await waitFor(() => expect(setAffectationChaines).toHaveBeenLastCalledWith(null, 'chaine'))
+      act(() => publierResultat(2046, enRecalcul)) // toujours en recalcul : rien à teinter
+      expect(setAffectationChaines).toHaveBeenCalledTimes(1)
+      act(() => publierResultat(2046, servi))
+      expect(setAffectationChaines).toHaveBeenLastCalledWith(servi.electrique.affectation, 'chaine')
+      act(() => publierResultat(2046, servi)) // une fois : les teintes suivantes sont celles de l'étape Électrique
+      expect(setAffectationChaines).toHaveBeenCalledTimes(2)
+      unmount()
+    } finally {
+      window.__taqinorRoofBooted = false
+    }
   })
 })
 

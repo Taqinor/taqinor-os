@@ -31,3 +31,15 @@ def phrase_devis_sans_variateur(lead_id, company):
     lu = cible_du_devis_agricole_du_lead(lead_id, company)
     etat = etat_du_devis_agricole(lu['devis']['id'], company) if lu else None
     return DEVIS_SANS_VARIATEUR if etat and not etat['variateur'] else None
+
+
+def pompe_du_devis_lie(devis_id, company):
+    """D-ACAL-322 — la pompe du devis ``devis_id`` (``{produit, designation, pompe_kw}``), ou
+    ``None`` : devis absent, d'une autre société, ou sans ligne de pompe. Aucun prix."""
+    from .models import Devis
+    from .selectors_calepinage import _pompe_du_devis
+
+    if not devis_id or company is None:
+        return None
+    devis = Devis.objects.filter(pk=devis_id, company=company).first()
+    return _pompe_du_devis(devis) if devis is not None else None

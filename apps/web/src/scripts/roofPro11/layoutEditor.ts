@@ -102,7 +102,7 @@ import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMes
 import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
 const DISPOSITION_PAS_PRETE = 'La disposition n’est pas prête. Fermez puis rouvrez « Modifier la disposition ».';
-import { motifPanExistant, direEcartALaPose, posesSurCible, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
+import { motifPanExistant, direEcartALaPose, posesSurCible, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, motPoses, suiteAuDevis, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
 import { EVT_POSE_RELUE } from './alignementRangees'; import { avecAutresPans, direPartage, direPoseAuPlusPres, interdirePartieCommune, rapporterAuPavage } from './poseCommune'; // ACAL1521, P102-01
 import { buildFallbackLayoutDom } from './layoutEditorFallbackDom'; // PV29
 import { estRefus, kwcDuPan, panneauDuPan } from './moduleSelect'; // ACAL1520 ; lot 22 (reprise)
@@ -803,7 +803,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     }
     setSelection([res.index]);
     if (layoutNoteEl) {
-      layoutNoteEl.textContent = `Panneau ajouté — ${fmt(st.panels.length)} posés. Le devis suivra ce nombre à l’enregistrement.`;
+      layoutNoteEl.textContent = `Panneau ajouté — ${fmt(st.panels.length)} ${motPoses(st.panels.length)}. Le devis suivra ce nombre à l’enregistrement.`;
     }
     renderCustomLayout();
     renderLayoutPanel();
@@ -821,7 +821,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     }
     setSelection([]);
     if (layoutNoteEl) {
-      layoutNoteEl.textContent = `Panneau retiré — ${fmt(st.panels.length)} posés. Le devis suivra ce nombre à l’enregistrement.`;
+      layoutNoteEl.textContent = `Panneau retiré — ${fmt(st.panels.length)} ${motPoses(st.panels.length)}. Le devis suivra ce nombre à l’enregistrement.`;
     }
     renderCustomLayout();
     renderLayoutPanel();
@@ -1874,7 +1874,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     recordHistory(); // PV26
     const r = addFirstEmpty(ctx.layoutState, layoutCap());
     if (r.ok) {
-      if (layoutNoteEl) layoutNoteEl.textContent = emptyIndices(ctx.layoutState).length ? `Panneau ajouté — ${r.count} posés.` : direPartage(ctx, `Panneau ajouté — ${r.count} posés.`); // P102-01 — « + » s'éteint ici
+      if (layoutNoteEl) layoutNoteEl.textContent = emptyIndices(ctx.layoutState).length ? `Panneau ajouté — ${r.count} ${motPoses(r.count)}.` : direPartage(ctx, `Panneau ajouté — ${r.count} ${motPoses(r.count)}.`); // P102-01 — « + » s'éteint ici
       renderCustomLayout();
       renderLayoutPanel();
     } else if (layoutNoteEl) {
@@ -1896,8 +1896,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       ctx.layoutSel = null;
       if (layoutNoteEl) {
         layoutNoteEl.textContent = ctx.neededPanels > 0 && !lePlusErp(ctx) && r.count < ctx.neededPanels
-          ? `Panneau retiré — ${r.count} posés. La disposition ne couvre plus tout le besoin (${fmt(ctx.neededPanels)}).`
-          : `Panneau retiré — ${r.count} posés.`;
+          ? `Panneau retiré — ${r.count} ${motPoses(r.count)}. La disposition ne couvre plus tout le besoin (${fmt(ctx.neededPanels)}).`
+          : `Panneau retiré — ${r.count} ${motPoses(r.count)}.`;
       }
       renderCustomLayout();
       renderLayoutPanel();
@@ -2629,8 +2629,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     setPanelHighlight(null);
     if (layoutNoteEl) {
       layoutNoteEl.textContent = ctx.neededPanels > 0 && !lePlusErp(ctx) && r.count < ctx.neededPanels
-        ? `Panneau supprimé — ${r.count} posés. La disposition ne couvre plus tout le besoin (${fmt(ctx.neededPanels)}).`
-        : `Panneau supprimé — ${r.count} posés.`;
+        ? `Panneau supprimé — ${r.count} ${motPoses(r.count)}. La disposition ne couvre plus tout le besoin (${fmt(ctx.neededPanels)}).`
+        : `Panneau supprimé — ${r.count} ${motPoses(r.count)}.`;
     }
     renderCustomLayout(); // recompute production/économies/couverture
     renderLayoutPanel();
