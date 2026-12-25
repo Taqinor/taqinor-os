@@ -10,8 +10,8 @@ ACHT1984 et les six tâches de fidélité.
 ## Lot 4 : état final (25/12/2026, PR #1735, branche `dev-l5-chantiers-lot4-final`)
 - Périmètre GELÉ par Reda le 25/12 (« Gèle le périmètre ») : plus aucune correction sauf défaut bloquant ou rouge de CI.
 - 81 tâches cochées par la PR, 33 laissées OUVERTES avec leur raison (table : `docs/plans/`, journaux du 25/12) :
-  - fidélité : ACHT1401, ACHT1404, ACHT1405, ACHT1406, ACHT1408.
-  - étape en direct en échec : ACHT1402, ACHT1908, ACHT1911, ACHT1924, ACHT1961, ACHT1971, ACHT1978, ACHT1981, APOD14, APOD15, APOD21, APOD22.
+  - fidélité : ACHT1401, ACHT1402, ACHT1404, ACHT1405, ACHT1406, ACHT1408.
+  - étape en direct en échec : ACHT1908, ACHT1911, ACHT1924, ACHT1961, ACHT1971, ACHT1978, ACHT1981, APOD14, APOD15, APOD21, APOD22.
   - aucune étape jouée (données ou comptes absents de la pile) : ACHT1533, ACHT1920, ACHT1927, ACHT1932, ACHT1966, APOD1, APOD10, APOD2, APOD20, APOD79.
   - autre : ACHT1968, ACHT1983, ACHT1984, ACTR4, ACTR71, APOD77.
   - Détail des étapes en échec : c09 (aucun PDF d'essai ne porte de lien public), c18 et c23 (préparation du script
