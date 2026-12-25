@@ -1657,7 +1657,7 @@ describe('ACAL1807 — au téléphone, le brouillon reste entier, les AUTRES ale
 
 describe('Au téléphone, la carte d’abord — bande repliée avec un bandeau de fermeture : compacte, gestes à 8 px', () => {
   // La feuille du téléphone seule, ses règles « ≤ 600 px » posées à plat : la cascade dit ce qui s'applique.
-  const poserTelephone = (deplie) => {
+  const poserTelephone = (deplie, repriseEcartee = false) => {
     const style = document.createElement('style')
     document.head.appendChild(style)
     style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/59-coque-telephone.css`, 'utf8')
@@ -1666,7 +1666,7 @@ describe('Au téléphone, la carte d’abord — bande repliée avec un bandeau 
     const directeur = { raison_lecture_seule: 'Devis accepté.', calepinage: { devis_lie: { id: 7, statut: 'accepte', conception_franchissable: true } } }
     render(<MemoryRouter><div className="cal-coque"><div className="cal-coque-alertes" data-deplie={deplie}>
       <div className="cal-coque-alertes-contenu"><BandeauDevisLie contexte={directeur} onPasserOutre={() => {}} />
-        <BandeauBrouillon brouillon={{ layout: { zones: [] }, horodatage: '2026-12-24T10:00:00Z' }} /></div>
+        <BandeauBrouillon brouillon={{ layout: { zones: [] }, horodatage: '2026-12-24T10:00:00Z', repriseEcartee }} /></div>
       <button type="button" className="cal-coque-alertes-plus">En savoir plus</button>
     </div></div></MemoryRouter>)
     return style
@@ -1693,5 +1693,17 @@ describe('Au téléphone, la carte d’abord — bande repliée avec un bandeau 
     expect(css(document.querySelector('.cal-coque-alertes-plus'), 'margin-top')).toEqual(['8px'])
     expect(css(screen.getByTestId('cal-brouillon-bandeau'), 'row-gap', 'column-gap')).toEqual(['8px', '8px'])
     style.remove()
+  })
+
+  it('reprise écartée : la ligne de date tient sur une ligne (la place du toit), entière une fois dépliée', () => {
+    const repliee = poserTelephone('0', true)
+    expect(css(document.querySelector('.cal-brouillon-titre'), 'white-space', 'text-overflow')).toEqual(['nowrap', 'ellipsis'])
+    // le contenu (« aucun panneau posé ») suit sur la même ligne, il ne repasse pas dessous
+    expect(css(document.querySelector('.cal-brouillon-resume'), 'white-space')).toEqual(['nowrap'])
+    repliee.remove()
+    cleanup()
+    const depliee = poserTelephone('1', true)
+    expect(css(document.querySelector('.cal-brouillon-titre'), 'white-space')).not.toEqual(['nowrap'])
+    depliee.remove()
   })
 })
