@@ -151,7 +151,8 @@ export function useSuppressionAvecMotif(supprimer, apres) {
   const champ = attente && (
     <div className="flex flex-col gap-1.5 rounded border border-border p-2" role="group">
       <span className="text-[12px] text-destructive">{attente.message}</span>
-      <Input aria-label="Motif de la suppression" placeholder="Motif de la suppression"
+      {/* Au téléphone, la corbeille touchée est loin de ce champ : il prend la main, donc l'écran y va. */}
+      <Input autoFocus aria-label="Motif de la suppression" placeholder="Motif de la suppression"
              value={motif} onChange={(e) => setMotif(e.target.value)} />
       <div className="flex gap-2">
         <Button size="sm" disabled={busy || !motif.trim()}

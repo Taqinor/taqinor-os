@@ -846,8 +846,16 @@ export function PhotosPanel({ intervention, onChanged }) {
   }
   const suppression = useSuppressionAvecMotif(
     (photoId, motif) => installationsApi.supprimerPhoto(id, photoId, motif),
-    async () => { await load(); onChanged?.() })
-  const remove = suppression.remove
+    async () => { toast.success('Photo supprimée.'); await load(); onChanged?.() })
+  // Une corbeille touchée par erreur ne supprime rien : l'écran demande d'abord, et dit le résultat.
+  const confirmer = useConfirm()
+  const remove = async (photo, creneau) => {
+    if (await confirmer({
+      title: 'Supprimer cette photo ?',
+      description: `${creneau || 'Photo'}${photo.created_at ? `, prise le ${dateHeureMaroc(photo.created_at)}` : ''}. Elle sera effacée définitivement ; l'historique de l'intervention garde la trace de la suppression.`,
+      confirmLabel: 'Supprimer', cancelLabel: 'Garder', destructive: true,
+    })) suppression.remove(photo.id)
+  }
 
   if (loading) return (
     <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
@@ -999,7 +1007,7 @@ export function PhotosPanel({ intervention, onChanged }) {
                   : (
                     <div className="flex flex-wrap gap-2">
                       {slot.photos.map((p) => (
-                        <PhotoThumb key={p.id} photo={p} onRemove={remove} busy={busy || suppression.busy} />
+                        <PhotoThumb key={p.id} photo={p} onRemove={(photo) => remove(photo, slot.libelle)} busy={busy || suppression.busy} />
                       ))}
                     </div>
                   )}
@@ -1016,7 +1024,7 @@ export function PhotosPanel({ intervention, onChanged }) {
           {photosHorsCreneau(data).map((slot) => (
             <div key={slot.cle} className="flex flex-wrap gap-2 rounded border border-border p-2">
               {slot.photos.map((p) => (
-                <PhotoThumb key={p.id} photo={p} onRemove={remove} busy={busy || suppression.busy} />
+                <PhotoThumb key={p.id} photo={p} onRemove={(photo) => remove(photo, slot.libelle)} busy={busy || suppression.busy} />
               ))}
             </div>
           ))}
@@ -1113,7 +1121,7 @@ function PhotoThumb({ photo, onRemove, busy }) {
       {/* P411-01 — pas de corbeille quand le serveur dit qu'il la refusera à ce compte. */}
       {photo.peut_supprimer !== false && (
         <button type="button" disabled={busy}
-          onClick={() => onRemove(photo.id)}
+          onClick={() => onRemove(photo)}
           title="Supprimer la photo" aria-label={`Supprimer la photo ${photo.filename ?? ''}`.trim()}
           className="absolute -right-3 -top-3 flex size-12 items-center justify-center disabled:opacity-50">
           {/* 24 px à l'œil, 48 px sous le doigt. */}

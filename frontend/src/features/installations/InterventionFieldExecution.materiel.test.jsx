@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 
@@ -245,8 +246,9 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
       .mockRejectedValueOnce({ response: { status: 409, data: {
         detail: 'Intervention terminée : indiquez le motif de la suppression.' } } })
       .mockResolvedValueOnce({ data: null })
-    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    render(<ConfirmProvider><MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter></ConfirmProvider>)
     await user.click(await screen.findByTitle('Supprimer la photo'))
+    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
     expect(await screen.findByText(
       'Intervention terminée : indiquez le motif de la suppression.')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Motif de la suppression'), 'Doublon')
@@ -254,6 +256,32 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
     await waitFor(() => expect(api.supprimerPhoto).toHaveBeenCalledTimes(2))
     expect(api.supprimerPhoto.mock.calls[0]).toEqual([11, 9, ''])
     expect(api.supprimerPhoto.mock.calls[1]).toEqual([11, 9, 'Doublon'])
+  })
+
+  it('la corbeille demande d’abord ; « Garder » ne supprime rien, « Supprimer » supprime et le dit', async () => {
+    const user = userEvent.setup()
+    const native = vi.spyOn(window, 'confirm')
+    const onChanged = vi.fn()
+    toasts.success.mockClear(); api.supprimerPhoto.mockReset()
+    api.supprimerPhoto.mockResolvedValue({ data: null })
+    api.getPhotos.mockResolvedValue({ data: {
+      groupes: { avant: [{ cle: 's1', libelle: 'Toit', photos: [
+        { id: 9, url: 'http://x/p.jpg', filename: 'p.jpg', created_at: '2026-12-25T08:12:00Z' }] }] },
+      autres: [], obligatoires_manquants: [] } })
+    render(<ConfirmProvider><MemoryRouter><PhotosPanel intervention={{ id: 11 }} onChanged={onChanged} /></MemoryRouter></ConfirmProvider>)
+    await user.click(await screen.findByTitle('Supprimer la photo'))
+    expect(await screen.findByText(/^Toit, prise le 25\/12\/2026/)).toBeInTheDocument()
+    expect(api.supprimerPhoto).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Garder' }))
+    await waitFor(() => expect(screen.queryByText('Supprimer cette photo ?')).not.toBeInTheDocument())
+    expect(api.supprimerPhoto).not.toHaveBeenCalled()
+    await user.click(screen.getByTitle('Supprimer la photo'))
+    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+    expect(api.supprimerPhoto.mock.calls).toEqual([[11, 9, '']])
+    expect(toasts.success).toHaveBeenCalledWith('Photo supprimée.')
+    expect(native).not.toHaveBeenCalled()
+    native.mockRestore()
   })
 })
 
