@@ -152,6 +152,13 @@ class RejeuDroitsTour7Tests(TestCase):
             [(e['genre'], e['detail'])
              for e in self._fiche('Directeur', 'fil/')['entrees'] if 'Planifié' in e['titre']],
             [('statut', 'Date de pose à fixer')])
+        # La pose reçoit sa date : la précision, périmée, se tait ; le changement reste.
+        r = api.patch(f'{BASE}{self.inst.pk}/', {'date_pose_prevue': '2027-01-08'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(
+            [(e['genre'], e['detail'])
+             for e in self._fiche('Directeur', 'fil/')['entrees'] if 'Planifié' in e['titre']],
+            [('statut', None)])
         # Une note seule, sans changement de statut du même geste, reste.
         self.inst.activites.filter(field='statut').delete()
         log_note(self.inst, self.comptes['Directeur'], f'{PASSAGE_A_PLANIFIE}seule')
