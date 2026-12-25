@@ -899,3 +899,17 @@
 @media (max-width: 640px) {
   body[data-cal-atelier] [data-sonner-toaster][data-y-position='top'] { top: calc(env(safe-area-inset-top, 0px) + 176px); }
 }
+
+/* Lot 69 (ACAL1807, N4) — au téléphone, le toit d'abord (anciennement atelier/coque/telephone.css). La rangée de gestes du
+   brouillon est posée par la SEULE feuille 56 : deux grilles sur les mêmes boutons les superposaient au doigt. */
+@media (max-width: 600px) {
+  /* ACAL1807 — étape Panneaux guidée : la poignée du tiroir dit déjà « panneaux · kWc · kWh » ; la carte posée sur le toit
+     ne les répète pas. Elle ne reste que pour ce que la poignée ne dit pas (une phrase, le total du site). */
+  .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce .cal-pan-puce-garde:not(.cal-pan-puce-ligne) { display: none; }
+  .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce:not(:has(.cal-pan-puce-phrase, .cal-pan-puce-ligne)) { display: none; }
+
+  /* Brouillon présent : « En savoir plus » garde sa propre rangée (remonté de 48 px, il couvrait « Voir le détail »). */
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-brouillon-bandeau) > .cal-coque-alertes-plus { margin: 0 0 0 auto; }
+  /* ACAL1807 — avec un brouillon, les marges du bandeau sont rendues au toit. */
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { padding-block: 2px !important; margin-top: 0; }
+}
