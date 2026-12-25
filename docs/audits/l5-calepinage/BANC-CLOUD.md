@@ -4669,3 +4669,38 @@ Django sauf le premier. Un test de verrou vu rouge deux fois venait du banc (lan
 **Non vérifié** : sur `3eab225eb4` (qui change 36 fichiers de `ventes` et `stock`, dont `views/devis.py`), seuls la fusion
 à blanc et le contrôle de taille sont faits : la sonde 63 cas est à rejouer après résolution (demandé à la lane) ; vitest
 n'a tourné sur aucun arbre fusionné. Journaux : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv45-out/` (banc seulement).
+
+## Lane rendue : `lot69/cloud-toit-en-l-sur-main` @ `57b0cde1c7` (le toit en L complet, porté sur `main` `3eab225eb4`)
+
+**État : PORT RENDU PAR LA LANE, CONTRE-VÉRIFICATION OPUS DU PORT EN COURS.** Le code porté (`f2db473178`) est déjà jugé
+« peut entrer, aucun défaut bloquant » ; reste à juger le port lui-même. Si le verdict est bon, c'est CETTE branche qu'il
+faut prendre pour le moteur de pose.
+
+- Commits : `c956969fb9` (fusion de `main` `8ae6cd6c0d`), `c2cc07bcee` (la garde de rendu couvre `planche_mentions.py`),
+  `57b0cde1c7` (fusion de `main` `3eab225eb4`, sans conflit).
+- Conflits : 2 fichiers, à la première fusion seulement, sur le numéro de cran (`empreinte_livrable.py` et son test).
+  **Cran pris : 14** (`main` est au 12 ; le 13 est laissé à la branche `cloud10`). Crans de `main` gardés à l'identique.
+- Garde renforcée, prouvée : doubler la largeur dans `rectangle_du_module` laissait la garde verte avant, la rend rouge après.
+
+| Mesure annoncée par la lane | Résultat |
+|---|---|
+| Perdants en automatique, 426 cas | 2 toits, −2 (18 → 17 et 34 → 33) ; 21 425 → 21 848 modules ; 204 cas gagnants. Calculé avant la dernière fusion ; après, seuls les sha256 des paquets ont été comparés (identiques) |
+| Toit en L, 24 cas, scène 3D | 0 paire qui se chevauche (rejoué sur la tête ; non mesuré sur `main`) |
+| Cotes fausses de plus de 1 cm, sur 416 | 0 sur la tête ; **133 sur `main` `3eab225eb4`** (l'ancien `main` en donnait 81) |
+
+- Tests annoncés verts : planche 121, mentions et DXF 64, golden 28 (avant la dernière fusion) ; empreinte et garde 40,
+  `makemigrations --check`, build, `npm run check`, flake8, lint-imports 22/0, forme et placement (sur la tête) ;
+  proposition 1 341, prefill + freeLayout 127, allerRetourDocument 60 (arbre fusionné) ; packMixed 26, setbacks 44,
+  viewerFull 117, tracé 166, layoutEditor 112.
+- Lignes `main` → tête : `optimizer.ts` 2 034 → 2 034 ; `proposition.ts` 5 352 → 5 351 ; `roof-tool-pro11.ts` 4 409 →
+  4 409 ; `planche.py` 1 991 → 1 990.
+
+Points que le banc fait casser :
+
+1. **Un test apporté par la branche est lent** : `layoutHistoryCAL100.test.ts`, « L 14 × 11, aile 6 × 5 » : 62 s dans son
+   lot pour une limite de 60 s (34,9 s seul, machine chargée). Risque de rouge intermittent en CI : à mesurer.
+2. « 133 cotes fausses sur `main` » contre 81 auparavant : le nouveau `main` a-t-il aggravé les cotes, ou la sonde
+   compte-t-elle autrement ?
+3. Fusions « sans conflit » relues pour les conflits de SENS avec ce que `main` a changé dans les mêmes fichiers.
+4. Ce que devient une planche déjà livrée quand le cran monte, dit en une phrase pour le fondateur.
+5. Planche, mentions et golden n'ont pas été rejoués après la dernière fusion ; la mesure des perdants non plus.
