@@ -25,6 +25,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { toastError } from '../../../lib/toast'
 import SaisiesElectriques from './SaisiesElectriques'
 import VerdictElectrique from './VerdictElectrique'
+import { phraseChaine } from './tensionsChaines'
 import { corpsDeSaisie, corpsModifie, depuisEntree } from './SaisiesElectriques.helpers'
 import { motifFermeture } from '../conflitEcriture'
 
@@ -579,5 +580,29 @@ describe('ELEC-EXPERT — le verdict indisponible dit sa raison', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByTestId('calx249-panneau')).toBeVisible()
     expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledTimes(2)
+  })
+})
+
+// ELEC-EXPERT — « 177 V < démarrage 160 V » : le seuil nommé est celui que le serveur dit franchi.
+describe('ELEC-EXPERT — Vmp à chaud : jamais « A < B » quand A ≥ B', () => {
+  const chaine = {
+    ...exempleContrat('calepinage', 'calepinage_evaluation_electrique').chaines[0],
+    vmp_chaud_v: 177, demarrage_v: 160, demarrage_conforme: true, mppt_min_v: 200, vmp_chaud_conforme: false,
+  }
+
+  it('la phrase de chaîne et la ligne du tableau nomment le bas de plage MPPT', async () => {
+    expect(phraseChaine(chaine)).toContain('Vmp à chaud 177 V < bas de plage MPPT 200 V (démarrage 160 V atteint)')
+    expect(phraseChaine(chaine)).not.toContain('< démarrage')
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { publication: null, manquantes: [], chaines: [chaine] } })
+    render(<MemoryRouter><VerdictElectrique calepinageId={12} /></MemoryRouter>)
+    const panneau = await screen.findByTestId('calx249-panneau')
+    expect(panneau).toHaveTextContent('Vmp à chaud / bas de plage MPPT')
+    expect(panneau).toHaveTextContent('177 V / 200 V — hors limite (démarrage 160 V atteint)')
+    expect(panneau).not.toHaveTextContent('177 V / 160 V')
+  })
+
+  it('sous le démarrage : le démarrage reste le seuil nommé', () => {
+    expect(phraseChaine({ ...chaine, vmp_chaud_v: 150, demarrage_conforme: false }))
+      .toContain('Vmp à chaud 150 V < démarrage 160 V')
   })
 })
