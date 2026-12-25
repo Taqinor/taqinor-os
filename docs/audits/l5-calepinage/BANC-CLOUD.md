@@ -3569,3 +3569,54 @@ droit de toucher `composition*.py`.
 
 **Non vérifié** : suite Django complète, rendu en navigateur, données de production ; PDF comparés sur leur HTML, pas sur le
 fichier final. Sorties : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv38-out/` (banc seulement).
+
+## Contre-vérification Opus : `lot69/cloud-pose-en-l-cotes` @ `c8c65980cb` (défaut C1)
+
+**Verdict : PEUT ÊTRE REPRISE.** Le défaut C1 est corrigé au serveur et dans l'éditeur ; aucune correction bloquante. Une
+obligation à la fusion (cran de rendu) et deux faits à dire au fondateur (châssis inclinés, re-pavage).
+Base `0fa4dda96c`, tête `c8c65980cb`. Sorties : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv37-out/` (banc seulement).
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| Fichiers | VRAI, liste de la lane incomplète | 8 fichiers, +137 / −26, aucun interdit ; la lane avait oublié `empreinte_livrable.py` (400 → 402 lignes). Gardes de forme et de placement : OK |
+| 3 assertions refaites | VRAI | recalculées à la main par le vérificateur : quart de tour 0,6515 / 1,15138 (avant 0,62930 / 1,192), rive Est 0,5485 m soit « 0,55 m ». Aucun test retiré ni sauté, aucun golden touché |
+| Cran 9 refigé | VRAI, sous condition | `main` est à `VERSION_RENDU = 8` : aucun document n'a été servi au cran 9 depuis `main` |
+| Mesure | VRAI | oracle 3D indépendant. Serveur, 416 cotes : 81 fausses de plus de 1 cm (56 documents) → **0**. Éditeur, 48 cas : écart maximal 397,9 mm → **0** |
+| Non-régression | VRAI | 660 plans (SVG, A4, DXF, cotes) identiques au sha256 à plat, non tournés et demi-tours |
+| DXF « 21 mm » | correctif VRAI, formulation de la lane trompeuse | sur la base l'écart bloc/contour vaut 0 : ce n'était pas un défaut d'origine, il n'apparaît qu'avec la nouvelle géométrie et l'ancien `export_dxf.py`. Tête : 0 partout |
+| Tests | VRAI | Django 610 passés, 0 échec ; `test_cal224_perf` 1 échec sur 6 aux DEUX têtes (borne non modifiée ; 14,6 → 14,1 ms). Vitest 34 fichiers : 1 548 / 1 554, les 6 rouges (5 délais de 60 s, 1 seuil de 500 ms) passent au rejeu |
+| Fusion à blanc dans f0d34ca399 | 3 fichiers en conflit | `remplissageAiles.ts`, `empreinte_livrable.py`, `test_acal_empreinte_livrable.py` : les mêmes que pour sa base seule |
+
+**Obligation à la fusion** : recalculer l'empreinte du cran 9 sur le code fusionné en gardant les références de `main`
+(`cloud-assemblage-sur-main` porte aussi un cran 9 ; `lot69/cloud7b-suite` a pris le 10).
+
+**À dire au fondateur (chiffres vus par un client ou un poseur)**
+
+1. **Documents déjà envoyés** : le dessin et les cotes d'un module tourné sur un pan incliné changent à la régénération
+   (D-ACAL-181 et accord du 21/12 ; les signés sont hors de portée).
+2. **Re-pavage : un devis peut perdre des panneaux, pas à la réouverture mais au premier recalcul.**
+   - Simple réouverture : 228 documents et 150 poses serrées, 0 module retiré, 0 déplacé, kWc identique.
+   - Au recalcul (taper la facture, appliquer une section du Rail : `roof-tool-pro11.ts::recalc` →
+     `panExistant.ts::tenirPoseLibre`) : sur les 228 documents, 0 retiré, 3 modules déplacés dans 2 documents. Sur 40 poses
+     serrées en quart de tour fabriquées par le vérificateur (jeu de 2 cm, pentes 10 à 30°) : 33 perdent des modules, contre
+     0 avant ; pire cas 52 → 24 modules, 30,16 → 13,92 kWc.
+   - Ces retraits sont justes physiquement : chaque pose qui perd des modules avait un vrai chevauchement (jusqu'à 28,5 cm)
+     ou un débord (jusqu'à 4,5 cm). L'atelier annonce le nombre de modules retirés ; rien n'est enregistré tout seul.
+3. **Toit plat à châssis inclinés : le commit change aussi leur géométrie**, par choix de la lane, sans décision écrite.
+   Coins déplacés jusqu'à 5,0 mm (5°), 20,6 (10°), 46,3 (15°), 182,0 (30°) ; 16 cotes sur 84 bougent de plus de 1 cm, dans
+   12 documents. **Question à trancher** : « tourner » un module sur châssis, est-ce le tourner dans le plan du châssis
+   (choix du commit) ou pivoter tout le châssis sur le toit ? Dans le second cas l'ancienne géométrie était la bonne pour
+   ces toits.
+
+**Optionnel** : la 3D (`scene3d.ts`, `viewerOnly.ts`) ne lit toujours pas `angleDeg` (reste connu, antérieur).
+
+**Non vérifié**
+
+- Combien de documents réels de production ont un module tourné sur pente.
+- Le parcours à l'écran dans un navigateur.
+- Trois documents de toit plat à châssis 30° montrent un écart serveur/éditeur d'environ 54 cm, DÉJÀ présent sur la base, y
+  compris sans module tourné (sens portrait/paysage ?). Défaut antérieur ou artefact de sonde : non tranché. Un vérificateur
+  Opus est lancé sur cette seule question.
+
+**Écart de consigne du vérificateur** : un `npm run build` lancé sans la coupure réseau ; deux connexions tentées
+(`workers.cloudflare.com`, `telemetry.astro.build`), refusées par le proxy (403).
