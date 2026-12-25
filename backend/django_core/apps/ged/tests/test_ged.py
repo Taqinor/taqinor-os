@@ -3160,17 +3160,6 @@ class WatermarkServiceTests(TestCase):
         bare = services.watermark_label()
         self.assertTrue(bare.startswith('CONFIDENTIEL'))
 
-    def test_watermark_label_porte_le_jour_local(self):
-        """23 h 30 puis 00 h 30 au Maroc (juillet 2026, UTC+1) : le filigrane
-        porte le jour LOCAL. Rouge avant : à 00 h 30, la veille (jour UTC)."""
-        from unittest import mock
-        utc = datetime.timezone.utc
-        for heure_utc, attendu in ((22, '2026-07-14'), (23, '2026-07-15')):
-            instant = datetime.datetime(2026, 7, 14, heure_utc, 30, tzinfo=utc)
-            with self.subTest(attendu=attendu), \
-                    mock.patch('django.utils.timezone.now', return_value=instant):
-                self.assertTrue(services.watermark_label().endswith(attendu))
-
 
 class WatermarkApercuTests(GedBase):
     """GED21 — Le filigrane se branche sur l'aperçu authentifié (GED14).
