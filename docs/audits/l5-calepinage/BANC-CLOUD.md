@@ -2376,3 +2376,10 @@ Non joué (arrêté à ma demande) : vitest `frontend` et `web`, `node --test`, 
 4. Optionnel : `mapDraw.ts`, `roof-tool-pro11.ts`, `constants.ts` du tracé public servent aussi à l'atelier ERP.
 
 Tailles (`main` | 86 | `cloud-banc86`) : `56-coque-responsive.css` 2 096 | 2 169 | 2 169 ; `electrical_service.py` 1 998 | 2 001 | 2 001 ; `ToitureDesign.jsx` 1 562 partout ; `captureBoot.ts` 655 | 655 | 668 (seul fichier que le banc grossit). CI hors Django lancée ; lane en cours sur les deux tests rouges hérités.
+
+## `lot69/cloud-banc86` @ `41db1f5bf0` — les deux tests rouges hérités du lot 69 sont verts (lane du banc) ; remise à jour sur `integration-86` `e364843d26` + bandeaux de fermeture lancée
+
+- `704563addf` — `test_mettre_a_jour_le_brouillon_relit_la_pose_du_calepinage` : **test périmé, produit inchangé.** La lecture de `devis.statut` vient de `526b88ac95` (un devis parti garde la longueur de câble vendue), voulue ; la doublure reçoit `statut='brouillon'`. Mutations : pose du calepinage non lue → rouge ; lue mais non appliquée → rouge.
+- `41db1f5bf0` — `test_la_surface_publique_est_exacte` : **liste de référence en retard, produit inchangé.** `lecture_sans_relance` et `relance_permise` (`7b3e214383`) sont appelés par `calepinage` via `apps.ventes.services` → surface publique voulue, déclarés.
+- 77 tests (1 erreur, 1 échec) → 77 verts ; `test_conception_lead` 219 ; flake8, `lint-imports` 22, forme, placement, duplicats rc 0.
+- **Ce que `check_seuils_electriques` attend pour les 1 000 V** (non touché, décision du fondateur) : sur `TENSION_ORGANE_DC_V` et `_TOLERANCE`, un commentaire de source reconnu (norme NF C / UTE C / IEC / EN, URL, « décision fondateur JJ/MM/AAAA », fiche, réglage société) sur la ligne ou juste au-dessus ; ou lire la valeur d'un réglage ; ou une entrée dans `scripts/seuils_electriques_exceptions.txt`, dont la croissance est réservée au fondateur.
