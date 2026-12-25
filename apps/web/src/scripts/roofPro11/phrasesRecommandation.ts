@@ -9,6 +9,9 @@ export interface LignePhrase {
   layoutLabel: string;
 }
 
+/** ACAL2164 — accord au singulier : « 1 panneau », « 4 panneaux ». */
+export const motPanneaux = (n: number): string => (n === 1 ? 'panneau' : 'panneaux');
+
 /** Carte « Densité maximale (plein sud) » : le nombre qui TIENT est dit comme tel, le nombre posé aussi s'il diffère. */
 export function phraseDensiteMax(r: LignePhrase): string {
   const lieu = `à ${r.tiltDeg}°, ${r.layoutLabel}`;

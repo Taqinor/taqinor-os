@@ -79,7 +79,7 @@ import {
   type MatrixV6Result,
 } from '../../lib/estimatorBrainV6';
 import { majNoteChassis, optionChassis } from './chassisPavage'; // ACAL585
-import { phraseDensiteMax } from './phrasesRecommandation'; // ACAL1919
+import { motPanneaux, phraseDensiteMax } from './phrasesRecommandation'; // ACAL1919, ACAL2164
 import { axesDepartage, distanceAuBord } from './departageGeometrie'; // CAL83
 import { FREE_EDGE_EPS_M, hardViolationsFor, type FreeGeom, type FreeObstacle } from '../../lib/freeLayout'; // R93 — tolérance « pile sur la rive »
 import {
@@ -156,9 +156,6 @@ const VARIANT_TITLES: Record<VariantCardId, string> = {
   eastwest: 'Est-Ouest dos à dos',
   aligned: 'Aligné sur le toit',
 };
-
-/** ACAL2164 — accord au singulier : « 1 panneau », « 4 panneaux ». */
-const motPanneaux = (n: number): string => (n === 1 ? 'panneau' : 'panneaux');
 
 /** Clé d'identité d'une ligne de balayage (dédoublonnage des cartes). */
 function variantRowKey(r: MatrixEvalV6): string {
