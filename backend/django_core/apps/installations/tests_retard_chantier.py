@@ -16,6 +16,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from core.dates import aujourd_hui_local
+from apps.installations import selectors_assistant
 from apps.installations.date_de_pose import fin_de_pose, marquer_estampille
 from apps.installations.models import Installation, InstallationActivity, Intervention
 from apps.installations.planification_pose import (
@@ -112,6 +113,30 @@ class RegleRetardTests(SimpleTestCase):
                 effacer_fin_au_patch(inst, ancien, champs, None)
                 self.assertIs(inst.date_pose_fin_prevue is None, efface)
                 self.assertEqual(save.call_count, int(efface))
+
+    def test_dater_n_ecrit_jamais_le_responsable(self):
+        """D-CHL5-55 — ce qui date une pose n'écrit que les dates du chantier ;
+        « qui pose » se lit sur l'intervention, le responsable à défaut."""
+        from types import SimpleNamespace
+        with patch.object(Installation, 'save') as save, patch(
+                'apps.installations.activity.log_changes'):
+            _ecrire_chantier(_chantier(debut=J), None, J + datetime.timedelta(days=1), None)
+        self.assertEqual(save.call_args.kwargs['update_fields'],
+                         ['date_pose_prevue', 'date_pose_fin_prevue', 'custom_data'])
+        chef, poseur = SimpleNamespace(pk=1), SimpleNamespace(pk=2)
+        for tech, poses_a, attendu in ((chef, poseur, poseur), (chef, None, chef),
+                                       (None, poseur, poseur), (None, None, None)):
+            with self.subTest(responsable=tech, pose=poses_a):
+                inst = SimpleNamespace(
+                    technicien_responsable=tech, technicien_responsable_id=tech and tech.pk,
+                    statut='planifie', date_pose_prevue=J, date_pose_fin_prevue=None,
+                    annule=False, custom_data=None)
+                pose = SimpleNamespace(pk=7, technicien=poses_a, statut='a_preparer',
+                                       technicien_id=poses_a and poses_a.pk, date_prevue=J)
+                self.assertIs(selectors_assistant._technicien(inst, pose), attendu)
+                self.assertEqual(
+                    'sans_technicien' in selectors_assistant.blocages_du_chantier(
+                        inst, J, False, [pose]), attendu is None)
 
     def test_la_fin_prevue_prime_sur_le_debut(self):
         """Mutant « lire date_pose_prevue avant date_pose_fin_prevue » ⇒ échec :
@@ -240,7 +265,7 @@ class RetardServiTests(TestCase):
         inst = self._cree(-6, -3)
         self._pose(inst, -5)
         self.assertEqual(retard_du_chantier(inst, jour), {'en_retard': True, 'jours': 3})
-        _ecrire_chantier(inst, self.user, jour + datetime.timedelta(days=2), None, None)
+        _ecrire_chantier(inst, self.user, jour + datetime.timedelta(days=2), None)
         self._pose(inst, 2)
         inst.refresh_from_db()
         self.assertIsNone(inst.date_pose_fin_prevue)

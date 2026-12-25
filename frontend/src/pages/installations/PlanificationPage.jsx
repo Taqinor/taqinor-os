@@ -1243,8 +1243,8 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
       return
     }
     const fait = aMoitie ? { ...aMoitie, partie: undefined, date, jours } : { jours, jalons_avant: aSuivre.length ? aSuivre.map(({ id, type, date: d }) => ({ id, type, date: d })) : undefined, jours_avant: ouvertes.map((x) => ({ id: x.id, date: x.date_prevue })), installation_id: cible.installation_id, reference: cible.reference, client: cible.client, intervention_id: cible.intervention_id, date, avant }
-    // Redonner sa pose à la même personne ne s'écrit pas : le serveur en ferait aussi le
-    // responsable du chantier, à la place de celui qui l'est (relecture du tour 5).
+    // Le technicien donné est celui de la pose, jamais le responsable du chantier (ACHT1955) :
+    // la même personne redonnée ne s'écrit pas.
     const aNommer = (x) => Number(tech) > 0 && Number(tech) !== (x?.technicien ?? null)
     // ACHT1935 — les jours DÉJÀ datés que l'on déplace ; liste non lue : le jour de la carte.
     const aBouger = datees.length || plusieurs ? ouvertes : !suite?.lignes && cible.ancienne_date && cible.intervention_id != null ? [{ ...lue, id: cible.intervention_id }] : []

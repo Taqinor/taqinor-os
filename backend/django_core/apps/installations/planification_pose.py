@@ -1,6 +1,6 @@
 """Copilote vague 2 (CHTA5, D-W2-CHT-1) — « planifie la pose » en UN geste
-confirmé : date de pose (et de fin) et technicien du CHANTIER, PUIS
-l'intervention de pose (créée, ou la pose ouverte déplacée). Sans elle, une
+confirmé : date de pose (et de fin) du CHANTIER, PUIS l'intervention de pose
+(créée, ou la pose ouverte déplacée) et son technicien. Sans elle, une
 date de pose ne met rien dans la journée de personne : « Ma journée » ne lit
 que les interventions.
 
@@ -12,6 +12,9 @@ jours par :func:`deplacer_jours`. Règles :
 * le STATUT du chantier ne change JAMAIS ici (son seul écrivain reste
   ``services.changer_statut_chantier`` ; la date est posée d'abord, le
   passage à « Planifié » reste un geste de l'écran) ;
+* le technicien donné est celui de l'INTERVENTION, jamais le responsable du
+  chantier, qui ne change que par le geste « changer le responsable »
+  (D-CHL5-55) ;
 * la garde d'acompte de l'écran (YSERV1 / ACSV12 : une pose DATÉE pour la
   première fois sur un chantier dont l'acompte exigé n'est pas encaissé) est
   appliquée telle quelle, SANS passe-outre : aucun motif n'entre ici ;
@@ -373,10 +376,9 @@ def suivre_deplacement(intervention, deplacement):
             setattr(tenu, champ, getattr(inst, champ))
 
 
-def _ecrire_chantier(inst, user, date_pose, date_fin, tech):
-    """Date(s) et technicien du chantier, tracés au chatter ; le nouveau
-    technicien responsable est notifié. Sans nouvelle fin, un report efface
-    l'ancienne (:func:`effacer_fin_caduque`)."""
+def _ecrire_chantier(inst, user, date_pose, date_fin):
+    """Date(s) du chantier, tracées au chatter. Sans nouvelle fin, un report
+    efface l'ancienne (:func:`effacer_fin_caduque`)."""
     avant = copy.copy(inst)
     inst.date_pose_prevue = date_pose
     if date_fin is not None:
@@ -384,16 +386,8 @@ def _ecrire_chantier(inst, user, date_pose, date_fin, tech):
     else:
         effacer_fin_caduque(inst, date_saisie(avant), date_pose, user)
     inst.custom_data = date_fixee(inst.custom_data)
-    champs = ['date_pose_prevue', 'date_pose_fin_prevue', 'custom_data']
-    nouveau = tech is not None and tech.pk != inst.technicien_responsable_id
-    if nouveau:
-        inst.technicien_responsable = tech
-        champs.append('technicien_responsable')
-    inst.save(update_fields=champs)
+    inst.save(update_fields=['date_pose_prevue', 'date_pose_fin_prevue', 'custom_data'])
     activity.log_changes(avant, inst, user)
-    if nouveau:
-        from .services import _notifier_chantier_assigne
-        _notifier_chantier_assigne(inst, tech)
 
 
 def _ecrire_pose(inst, user, pose, date_pose, tech, *, motif=MOTIF_ASSISTANT,
@@ -459,10 +453,15 @@ def planifier_pose(inst, user, *, date_pose, date_fin=None, technicien_id=None,
         inst = Installation.objects.select_for_update().get(pk=inst.pk)
         _verifier_chantier(inst, date_pose, date_fin, aujourdhui, user)
         tech = _technicien(inst.company_id, technicien_id)
+        if tech is not None and not creer_intervention:
+            raise PoseRefusee(
+                409, 'technicien', 'technicien_sans_intervention',
+                "technicien : il s'affecte à l'intervention de pose ; planifiez "
+                'la pose avec son intervention, ou sans technicien.')
         pose = _pose_ouverte(_poses_actives(inst)) if creer_intervention else None
         if creer_intervention:
             _garde_acompte(inst, pose)
-        _ecrire_chantier(inst, user, date_pose, date_fin, tech)
+        _ecrire_chantier(inst, user, date_pose, date_fin)
         if creer_intervention:
             if pose is None and tech is None and peut_assigner(user):
                 tech = inst.technicien_responsable
@@ -493,7 +492,7 @@ def deplacer_pose_par_l_agenda(inst, user, date_pose, aujourdhui=None):
         # chantier ne dirait pas d'où part la pose, le fil le dit en plus.
         divergent = (pose is not None and pose.date_prevue is not None
                      and inst.date_pose_prevue != pose.date_prevue)
-        _ecrire_chantier(inst, user, date_pose, None, None)
+        _ecrire_chantier(inst, user, date_pose, None)
         if pose is not None:
             _ecrire_pose(inst, user, pose, date_pose, None, motif=MOTIF_AGENDA,
                          trace_chantier=divergent)
@@ -512,7 +511,7 @@ def deplacer_jours(inst, user, jours, *, technicien_id=None, equipe_id=EQUIPE_NO
     with transaction.atomic():
         inst = Installation.objects.select_for_update().get(pk=inst.pk)
         a_ecrire = jours_a_ecrire(_poses_actives(inst), jours)
-        (premiere, debut), fin = a_ecrire[0], a_ecrire[-1][1]
+        debut, fin = a_ecrire[0][1], a_ecrire[-1][1]
         fin = fin if len(a_ecrire) > 1 else None
         _verifier_chantier(inst, debut, fin, aujourdhui or aujourd_hui_local(), user)
         tech, equipe = _technicien(inst.company_id, technicien_id), equipe_id
@@ -522,9 +521,7 @@ def deplacer_jours(inst, user, jours, *, technicien_id=None, equipe_id=EQUIPE_NO
                 raise PoseRefusee(409, 'equipe', 'equipe_inconnue', 'equipe : équipe inconnue.')
         for pose, _ in a_ecrire:
             _garde_acompte(inst, pose)
-        # Redonner la pose à la même personne n'en fait pas le responsable du chantier.
-        change = tech is not None and tech.pk != premiere.technicien_id
-        _ecrire_chantier(inst, user, debut, fin, tech if change else None)
+        _ecrire_chantier(inst, user, debut, fin)
         for pose, jour in a_ecrire:
             avant = copy.copy(pose)
             _ecrire_pose(inst, user, pose, jour, tech, motif=MOTIF_PLANNING,
