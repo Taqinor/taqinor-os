@@ -5029,3 +5029,41 @@ Points que le banc fait vérifier sur le port :
 3. Le gain en requêtes SQL, lecture par lecture, existe-t-il encore sur le `main` du jour ?
 4. La branche ne doit prendre aucun cran de rendu ; aucun budget de requêtes relevé.
 Non vérifié par la lane : CI, frontend, fusion avec le nouveau `main`.
+
+## Lane rendue : `lot69/cloud-lien-suivi-client` @ `a475c8d499` (hors calepinage : le lien de suivi après un changement de client)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS.** 3 commits sur `main` `c53c5a64fc`. Fichiers de la campagne
+chantiers : branche du banc, proposée à l'orchestrateur, à ne pas reprendre avant le verdict. La lane a vérifié que ni
+`main`, ni `dev-l5-chantiers-lot4-final`, ni `lane/l5ch5-detours-directeur` ne corrigeaient déjà ces défauts.
+
+**Défaut 1 (données d'un client montrées à un autre) : corrigé, annonce la lane** (`3a12b38682`)
+
+- `apps/ventes/selectors_portail.py::_devis_signe_du_chantier` : rien ne sort si le client du chantier diffère de celui du
+  devis. **Second trou trouvé par la lane** : `::_premier_acompte` : après une révision au nom du nouveau client, le reçu
+  de l'acompte payé par l'ancien serait sorti sur le lien du nouveau ; il est écarté.
+- Test `LienDeSuiviClientChangeTests` (fichier existant) : rouge avant ; vert après : sans changement 200 ; après A → B
+  404 / 404 ; après réémission, le devis de B puis son reçu. Deux mutations : rouges.
+- Tests annoncés : 171 + 104 + 10 verts ; aucune donnée de l'autre société sur 11 paramètres et 6 chemins ; flake8,
+  lint-imports 22 / 0, `makemigrations --check`, cloisonnement, forme, placement : OK.
+- Deux tests existants ont reçu `client_id=None` sur leurs chantiers factices (à relire par le vérificateur).
+
+**Défaut 2 (un technicien obtient le lien, qui ouvre le devis chiffré) : NON corrigé, laissé au fondateur.** La page
+publique est sans compte : elle ne sait pas qui clique. Aucune correction étroite ne garde à la fois l'envoi du lien par
+le technicien et l'ouverture du devis par le client. Options écrites par la lane :
+
+1. Accepter, et l'écrire comme exception à D-ACAL-165.
+2. Le technicien n'obtient plus le lien ; le bureau l'envoie.
+3. Deux liens : celui du technicien sans documents (nouvelle colonne en base).
+4. Le serveur envoie le message sans montrer l'adresse au technicien (fonction nouvelle).
+5. Un code demandé au client avant les PDF (contredit « sans code »).
+
+Points que le banc fait casser :
+
+1. **Le risque inverse** : une comparaison stricte de fiches peut retirer son devis à un client légitime (devis fait sur
+   le lead dont la fiche client a été créée après ; doublon de client non fusionné ; payeur différent du site) : 30
+   chantiers variés sans changement de client.
+2. Le reste de la page publique après le changement (nom, téléphone, montants ailleurs que dans les deux PDF), et les
+   autres documents du même lien.
+3. Un chantier sans fiche client n'est pas bloqué : peut-on vider le client pour rouvrir le devis de l'ancien ?
+4. Le client d'un devis signé peut-il être changé (Directeur en passe-outre) ?
+5. Les appelants internes du bureau ne doivent pas perdre le devis signé.
