@@ -55,6 +55,19 @@ describe('InstallationDetail — ACHT3 gestes refusés masqués', () => {
     expect(screen.queryByText('Date de mise en service')).toBeNull()
   })
 
+  // Contrat `chantier_etapes_offertes` : la fiche propose la liste servie, jamais la sienne.
+  it.each([
+    ['équipe, bon pas envoyé', 'signe', 'exemple_signe_sans_bon_envoye_equipe', ['signe'], /Aucune autre étape/],
+    ['équipe', 'materiel_commande', 'exemple_equipe', ['signe', 'materiel_commande', 'planifie'], /que d’une étape à la fois/],
+    ['Directeur, clôturé', 'cloture', 'exemple_cloture_directeur',
+      ['signe', 'materiel_commande', 'planifie', 'en_cours', 'installe', 'receptionne', 'cloture'], /Vous pouvez en sauter/],
+  ])('étapes servies, %s : le champ « Statut » ne propose qu’elles', async (_, statut, variante, attendues, aide) => {
+    rendre({ id: 6, reference: 'CH-6', statut, annule: false, ...exempleContrat('installations', 'chantier_etapes_offertes', variante) })
+    const champ = await screen.findByLabelText('Statut')
+    expect([...champ.options].map((o) => o.value).filter(Boolean)).toEqual(attendues)
+    expect(screen.getByText(aide)).toBeInTheDocument()
+  })
+
   it('garde actif sur installé', async () => {
     const user = userEvent.setup()
     rendre({ id: 3, reference: 'CH-3', statut: 'installe', annule: false })

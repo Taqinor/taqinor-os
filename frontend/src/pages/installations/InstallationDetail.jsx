@@ -1359,7 +1359,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <FormField label="Technicien" htmlFor="ch-tec">
                   <Input id="ch-tec" value={current.technicien_nom ?? '—'} readOnly />
                 </FormField>
-                <ChampStatut statut={current.statut} valeur={fields.statut} annule={!!current.annule} permises={current.etapes_permises}
+                <ChampStatut statut={current.statut} valeur={fields.statut} annule={!!current.annule} servies={current.etapes_offertes}
                   onChange={(v) => set('statut', v)} />
                 <FormField label="Adresse du site" htmlFor="ch-adr" className="sm:col-span-2">
                   <Input id="ch-adr" value={fields.site_adresse ?? ''} onChange={(e) => set('site_adresse', e.target.value)} />
