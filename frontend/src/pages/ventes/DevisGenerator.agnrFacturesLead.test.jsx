@@ -693,6 +693,7 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     ['cliquer « Estimer 12 mois »', async () => {
       await act(async () => { fireEvent.click(boutons().find((b) => b.textContent.includes('Estimer 12 mois'))) })
     }],
+    ['vider un mois', () => taper(document.querySelector('.gen-monthly-grid input'), '')],
   ])('édition d’un devis à 8 panneaux : %s laisse le champ à 8', async (_nom, geste) => {
     const vue = await monter(`/ventes/devis/nouveau?edit=${DEVIS_ETUDE_HORAIRE.id}`, { devis: DEVIS_ETUDE_HORAIRE, avant: ({ ventesApi }) => {
       // Le moteur servirait 6 panneaux : l'édition en tient 8.
