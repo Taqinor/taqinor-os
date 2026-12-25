@@ -325,3 +325,5 @@ Essais : 13 rouges sur l'ancien code, verts après, dans des fichiers existants.
 Reste sur P3 : les écrans hors Chantiers qui appellent `formatDateTime` sans fuseau (GED, portail, paramètres, SAV, visiteurs…) suivent encore le fuseau du poste ; de même les créneaux de quai, l'agenda des tâches et la date de synchronisation publicitaire, où l'heure est aussi saisie ou annoncée comme locale. Non repris : le changement toucherait la saisie.
 
 « Motif (facultatif) » du passe-outre (ACHT1970) : inchangé.
+
+Essais des cinq points : quatre rouges sur l'ancien code, plus celui de `formatDateTime` avec une base de fuseaux en retard ; verts après. Suite complète : 16 887 verts sur 16 888 ; le dernier (`EtapeElectrique.carteOnduleur`) attendait l'heure du poste, il attend l'heure du Maroc et passe, rejoué seul. Essais node : 4 770 verts. Aucun essai Django joué ici (Django absent de cette machine) : celui ajouté à `test_contrats_client_oppose.py` reste à jouer en CI.
