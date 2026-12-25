@@ -1422,7 +1422,7 @@ export default function DevisGenerator({
       return
     }
     setErrors(e => ({ ...e, bills: null }))
-    poserMoisDerives(estimerMois(hiver, ete))
+    poserMoisDerives(estimerMois(hiver, ete)); if (!editId) rouvrirTaille(hiver || ete)
   }
 
   const setMonth = (i, v) => {

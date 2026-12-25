@@ -510,6 +510,22 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     expect(panneaux()).toBe('10')
   }, 90000)
 
+  it('H1 — 12 mois tapés puis « Estimer 12 mois » : le champ suit le conseil, le devis est créé à cette taille', async () => {
+    const { clic, solder, compose, stable, vue } = await ouvrir()
+    composeFidele(compose)
+    await solder(rend(6, 7))
+    for (const champ of document.querySelectorAll('.gen-monthly-grid input')) await taper(champ, '5000')
+    await stable()
+    await solder(rend(10, 12))
+    expect(panneaux()).toBe('10')
+    await clic(boutons().find((b) => b.textContent.includes('Estimer 12 mois')))
+    await solder(rend(6, 7))
+    expect(panneaux()).toBe('6')
+    await clic(auto())
+    await solder(rend(6, 7))
+    expect(panneauxEnvoyes(await creer(clic, vue))).toEqual([6])
+  }, 90000)
+
   it('H2 — lead A puis lead B sans facture : jamais la taille de A, B composé à la sienne', async () => {
     const { clic, solder, compose, stable, vue } = await ouvrir(LEAD_E, [LEAD_N])
     composeFidele(compose)
