@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Circle, Lock, ClipboardCheck, PackageCheck } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
+import { ecritureOuverte } from '../../features/installations/ecritures'
 import { estRefusFranchissable } from '../../lib/passeOutre'
 import {
   Button, Badge, HelpTip, Spinner, Progress, NextActionBanner,
@@ -269,8 +270,10 @@ function ComparaisonRecette({ comparaison, energie }) {
   )
 }
 
-function ReservesPanel({ installationId, reserves: lues, illisibles = false, ficheOuverte, onChange }) {
+function ReservesPanel({ installationId, installation, reserves: lues, illisibles = false, ficheOuverte, onChange }) {
   const reserves = lues ?? []
+  const peutAjouter = ecritureOuverte(installation, 'reserves')
+  const peutLever = ecritureOuverte(installation, 'lever_reserve')
   const [desc, setDesc] = useState('')
   const [bloquante, setBloquante] = useState(false)
   const [echeance, setEcheance] = useState('')
@@ -351,7 +354,7 @@ function ReservesPanel({ installationId, reserves: lues, illisibles = false, fic
               {r.responsable && (
                 <span className="text-muted-foreground">responsable {r.responsable}</span>
               )}
-              {estReserveOuverte(r) && (
+              {peutLever && estReserveOuverte(r) && (
                 <Button type="button" size="sm" variant="outline" disabled={busy}
                         aria-label={`Lever la réserve ${r.description}`}
                         onClick={() => lever(r.id)}>
@@ -362,7 +365,7 @@ function ReservesPanel({ installationId, reserves: lues, illisibles = false, fic
           ))}
         </ul>
       )}
-      {ficheOuverte ? (
+      {peutAjouter && (ficheOuverte ? (
         <div className="grid gap-3 sm:grid-cols-4">
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label htmlFor="reserve-description">Réserve à ajouter</Label>
@@ -395,7 +398,7 @@ function ReservesPanel({ installationId, reserves: lues, illisibles = false, fic
         <p className="m-0 text-sm text-muted-foreground">
           Enregistrez d’abord la fiche pour y ajouter des réserves.
         </p>
-      )}
+      ))}
       {erreur && <p className="form-error" role="alert">{String(erreur)}</p>}
     </section>
   )
@@ -669,7 +672,7 @@ function RecetteDialog({
             {erreurSous('resultat')}
           </div>
 
-          <ReservesPanel installationId={installationId} reserves={reserves} illisibles={reservesIllisibles}
+          <ReservesPanel installationId={installationId} installation={installation} reserves={reserves} illisibles={reservesIllisibles}
                          ficheOuverte={Boolean(ficheId)} onChange={setReserves} />
 
           {/* ── Relevés I-V par string (FG275) ── */}
@@ -923,10 +926,13 @@ export default function ChantierGateTimeline({ installationId, installation, onA
   /* ACSV19 — IEC verrouillée ; le Directeur passe outre */
   const recetteVerrouillee = Boolean(recetteRecord?.verrouillee) && !agricole && !estDirecteur
 
+  // Droit servi avec le chantier : une fiche que le serveur refuserait ne s'ouvre pas.
+  const recettePermise = ecritureOuverte(installation, agricole ? 'recette_pompage' : 'recette')
+
   // Ajustement pendant le rendu : la demande attend la fin des lectures.
   if (demandeRecette !== demandeTraitee && !loading && recetteLuePour === installationId) {
     setDemandeTraitee(demandeRecette)
-    if (demandeRecette > demandeTraitee && !recetteVerrouillee) setRecetteOuverte(true)
+    if (demandeRecette > demandeTraitee && recettePermise && !recetteVerrouillee) setRecetteOuverte(true)
   }
 
   const libelleRecette = agricole
@@ -981,7 +987,7 @@ export default function ChantierGateTimeline({ installationId, installation, onA
             avec les mêmes essais pour correction. */}
         {recetteVerrouillee ? (
           <Badge tone="neutral" className="ml-auto">Recette verrouillée (PV signé)</Badge>
-        ) : (<Button
+        ) : recettePermise && (<Button
           size="sm"
           variant="outline"
           className="ml-auto"
