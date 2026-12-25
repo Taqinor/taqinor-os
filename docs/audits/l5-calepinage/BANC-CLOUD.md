@@ -2862,3 +2862,16 @@ Base réelle : l'ancien `main` `235d6c3b2a` (84 commits, 173 fichiers, +3 579 / 
 **Suite du banc** : lane lancée sur `lot69/cloud-telephone-sur-main` = `main` `29793b5c2c` + les seules corrections du téléphone (points 7 et 8), mesurées au navigateur avant / après. Le point 1 est traité par `cloud-sur-main` `a73d9a5f88` (contre-vérification en cours).
 
 Non vérifié : ce qui est déployé ; justesse du golden C&I réécrit ; vrai téléphone.
+
+## CONTRE-VÉRIFIÉE AU NAVIGATEUR (Opus) : `lot69/cloud-restes-91-corrige` @ `e1a8f58a9a` — **NE PEUT PAS être reprise telle quelle : un devis ENVOYÉ change de chiffres quand on le rouvre et l'enregistre sans rien toucher** (défaut de `restes-91`, non corrigé ; la lane du banc ouvre un second chemin) ; lane lancée
+
+**VU D'UN CLIENT** — devis envoyé, sans lead, ville non saisie, client avec ville : rouvrir + enregistrer sans rien toucher → **10 159 → 9 494 kWh/an, 10 357 → 9 309 MAD/an, retour 3,9 → 4,4 ans** (Agadir) ; l'étude horaire est perdue (bloc économies et graphique mensuel disparus) ; le document dit toujours « Agadir ».
+
+- **15 devis envoyés réenregistrés sans rien toucher** (8 faits par `restes-91`, 7 par `main`) : TTC et lignes 0 écart sur 15 ; **chiffres imprimés changés : 2 sur 15**. Acceptés : 409, diff 0.
+- **C1 (défaut de `restes-91`, rejoué avec front et back de `restes-91` : mêmes chiffres)** : `apps/crm/devis_selectors.py:862` `_ville_sans_lead` rend '' hors brouillon → étude recalculée sans ville ; `ventes/domain/pipeline.py:1067` garde l'ancienne `ville_calcul`.
+- **C2 (apporté par la lane du banc, `usePersistanceDevis.js:390`)** : effacer la ville d'un envoyé puis enregistrer → document 9 494 / 9 309 / 4,4, toujours marqué « Agadir », pendant que la simulation dit 9 511 / 10 443 / 3,9, sans phrase. Brouillon dont le client n'a pas de ville : champ vide, document resté « Agadir ».
+- **C3 (apporté par `restes-91`) — deux chiffres pour une valeur** sur un envoyé fait par `main` sans ville : simulation 10 159 kWh / 10 357 MAD / 3,9 ans ; carte de taille et PDF 9 292 / 9 088 / 4,5. `main` refusait l'aperçu et n'affichait qu'un chiffre (`useConceptionEcran.js:56`).
+- **À trancher** : brouillon fait par `main` réenregistré : 9 088 → 10 357 MAD, 4,5 → 3,9 ans, non annoncé ; envoyé industriel réenregistré : « , Kénitra » s'ajoute au titre et à l'adresse (effet de `restes-91`).
+- **Bon** : D1 / D2 (ville et phases reviennent à la réouverture ; phrase vraie dans 3 cas sur 4 — client sans ville : « Ville inconnue du moteur » alors que la carte affiche encore 9 292 kWh) ; D3 (« Devis auto » grisé, raison lisible) ; **goldens régénérés : 0 ligne non expliquée** — mais ils sont VERTS sur `main` et sur l'assemblage : c'est `restes-91` qui les avait rougis ; `PaybackMoteur` non affaibli ; contrat ADEV152 tenu (14 corps sans la clé : diff 0). Les « 24 rouges rejoués verts » de la lane : aucun rouge ici, 6 gros fichiers stables.
+- Conflit avec l'assemblage et `main` : `useCompositionEcran.js` seul ; **l'ordre compte** — `if` lead / `else if (phaseSansLead)`, PUIS `if (Number(editId) > 0)` ; l'autre ordre perd les phases en édition. Fusion jetable : 355 verts, 0 rouge.
+- vitest 353 verts, Django 40 OK, eslint, build, gardes rc 0 ; 0 secret.
