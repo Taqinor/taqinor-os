@@ -180,7 +180,12 @@
    posé que sur `.cte-ecran` (63-tous-les-chantiers.css) : mêmes valeurs ici. */
 .chantiers-v2 .ch-bandeau__etat { --cte-ambre-texte: rgb(91 74 18); --cte-ambre: rgb(201 154 43); min-width: 0; font-size: 12px; font-weight: 500; }
 .dark .chantiers-v2 .ch-bandeau__etat { --cte-ambre-texte: var(--ch-or-texte); --cte-ambre: var(--ch-or); }
-.chantiers-v2 .ch-bandeau__etat .cte-etat { display: flex; gap: 6px; margin: 0; padding: 0; }
+.chantiers-v2 .ch-bandeau__etat .cte-etat { display: flex; gap: 6px; margin: 0; padding: 0; font: inherit; }
+/* Entête : « tout va bien » porte une coche dessinée, pas le point des cartes. */
+.chantiers-v2 .ch-bandeau__etat .cte-etat--tout_va_bien .cte-forme { display: none; }
+.chantiers-v2 .ch-bandeau__etat .cte-etat--tout_va_bien::before {
+  content: ''; flex: none; width: 4px; height: 8px; margin: 3px 4px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
 /* Dialogues ouverts depuis la fiche (hors `.chantiers-v2`, en portail) :
    `.safe-top` global ramenait leur marge haute à 0, titre collé au bord. */
 body:has(.ch-fiche-dialogue) :is([role='dialog'], [role='alertdialog']).safe-top:not(.ch-fiche-dialogue) { padding-top: max(20px, env(safe-area-inset-top)); }

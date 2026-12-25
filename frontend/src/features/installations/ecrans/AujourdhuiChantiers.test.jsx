@@ -697,6 +697,8 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
       expect(regler().querySelector('.ch-auj__suite').textContent).toBe('↑ Revenir en haut')
     } finally { espions.forEach((e) => e.mockRestore()) }
     expect(regle(".ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste")).toMatch(/margin-bottom:\s*12px/)
+    // Le pied écrit ce qui reste plus bas : aucune bande grise en pleine carte au bord de la liste.
+    expect(regle(".ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste")).toMatch(/background:\s*none/)
   })
 
   it('montants non servis : aucune ligne d\'argent, et l\'écran ne dit pas « rien d\'autre »', async () => {
@@ -1034,10 +1036,10 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     } finally { delete installationsApi.getInterventions }
   })
 
-  it('AU7-3 — heure prévue dépassée : « attendue depuis », ou « pas encore partie » ; jamais « arrivée vers »', () => {
+  it('AU7-3 — heure prévue dépassée : « prévue à », ou « pas encore partie » ; jamais « arrivée vers »', () => {
     const etat = (chargeA, statut = 'en_route') => { const d = exemple(); d.sur_le_terrain[1].statut = statut; const v = rendre(d, { chargeA }); const e = v.container.querySelector(`.ch-auj__etat[data-statut="${statut}"]`).textContent; v.unmount(); return e }
     expect(etat(new Date(Date.UTC(2026, 11, 18, 8, 50)))).toBe('En route · arrivée vers 09:20')
-    expect(etat(new Date(Date.UTC(2026, 11, 18, 11, 5)))).toBe('En route · attendue depuis 09:20')
+    expect(etat(new Date(Date.UTC(2026, 11, 18, 11, 5)))).toBe('En route · prévue à 09:20')
     expect(etat(new Date(Date.UTC(2026, 11, 18, 12, 48)), 'pas_parti')).toBe('Prévue à 09:20, pas encore partie')
     expect(etat(new Date(Date.UTC(2026, 11, 18, 8, 50)), 'pas_parti')).toBe('Pas encore partie')
   })
