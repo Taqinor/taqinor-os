@@ -1277,7 +1277,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
       const dit = refusServeur(err, '', CHAMPS_REFUS)
       const arret = datee ? direArret({ jour: date, jalon: jalonEnCours, equipe: nomEquipe, raison: dit.texte || 'réessayez.' }) : null
       if (arret) setAMoitie({ ...fait, partie: arret })
-      setRefus(arret ? { texte: arret } : dit.texte ? { ...dit, texte: dit.texte + (joursPerimes(err) ? direRelus(await relireSuite(), ouvertes) : '') } : { texte: 'la planification n’a pas abouti, réessayez.' })
+      setRefus(arret ? { texte: arret } : dit.texte ? { ...dit, relus: joursPerimes(err) ? direRelus(await relireSuite(), ouvertes) : '' } : { texte: 'la planification n’a pas abouti, réessayez.' })
     } finally { setEnvoi(false) }
   }
   if (apercu) {
@@ -1345,6 +1345,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
               <Link to={`/chantiers?id=${cible.installation_id}`}>Ouvrir la fiche du chantier</Link>
             </p>
           )}
+          {refus?.relus && <p className="pl-dialogue__note" data-relus>{refus.relus}</p>}
           <div className="pl-dialogue__pied">
             {envoi && <span role="status" className="pl-dialogue__encours">{ecrit ? 'Pose enregistrée. Le message au client se prépare…' : 'Enregistrement en cours…'}</span>}
             {/* PLA8-F2 — offert une fois les jours lus : une pose commencée ne se retire plus, elle le dit. */}
