@@ -122,12 +122,18 @@ def lien_whatsapp_client(installation, message):
 def corps_lien_rapport(interv, request):
     """Réponse de ``lien-rapport`` : jeton, chemin, URL publique de la PAGE
     ``/intervention-rapport/<jeton>`` (WIR264) et lien WhatsApp du client (409
-    si opposé, ACRM50). Sans numéro utilisable, la page reste à copier :
+    si opposé, ACRM50). P48-02 — 409 aussi, AVANT tout jeton, quand la page
+    publique refuserait ce compte-rendu (``partage_rapport``). Sans numéro utilisable, la page reste à copier :
     ``wa_url`` est ``None`` et ``motif`` dit pourquoi."""
     from apps.crm.selectors import MOTIF_CONTACT_REFUSE
     from apps.ventes.services import public_url
     from core.conflit_etat import ConflitEtat
 
+    from .partage_rapport import motif_non_partageable
+
+    refus = motif_non_partageable(interv)
+    if refus:
+        raise ConflitEtat(refus)
     token = interv.ensure_lien_rapport_token()
     path = f'/intervention-rapport/{token}'
     url = public_url(path, request)  # AMSG69 — base publique
