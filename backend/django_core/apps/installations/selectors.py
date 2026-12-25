@@ -2589,7 +2589,7 @@ def intervention_rapport_public_payload(interv, request=None):
         'serials': intervention_pdf._serials_payload(interv),
         'consommation': intervention_pdf._consommation_payload(interv),
         'reserves': intervention_pdf._reserves_payload(interv),
-        'signataire_nom': interv.signataire_nom or None,
+        'signataire_nom': intervention_pdf._signataire_imprime(interv) or None,
         'signe_le': interv.signe_le.isoformat() if interv.signe_le else None,
         # AFAC94 — lien client ABSOLU (même constructeur que les photos).
         'pdf_url': intervention_pdf._public_url(

@@ -479,6 +479,47 @@ class AutresLecteursTests(_Socle, TestCase):
         # quel que soit le profil qui l'imprime (Directeur compris).
         self.assertEqual(directeur.count('900 DH') + directeur.count('4 500'), 0)
 
+    def test_b1_compte_rendu_du_bureau_sans_montant_dans_les_designations(self):
+        """Garde de fusion B1 — la désignation saisie à la main s'imprime sans
+        montant, quel que soit le profil ; celle du catalogue, mot pour mot."""
+        from apps.installations import intervention_pdf
+        from apps.installations.models import ComponentSerial
+        from apps.stock.models import Produit
+        coffret = Produit.objects.create(
+            company=self.company, nom='Coffret DH 63', sku='B1-COF', prix_vente=1, quantite_stock=1)
+        self._ligne(designation='Location nacelle 900 DH')
+        self._ligne(designation='Coffret DH 63', produit=coffret)
+        self._ligne(designation='Pose de nuit 900 DH', produit=coffret)
+        ComponentSerial.objects.create(
+            company=self.company, intervention=self.iv, designation='Batterie prêtée 900 DH',
+            numero_serie='DH900123', caracteristiques={'modele': 'B51, payé 900 DH', 'puissance_wc': 710,
+                                                       'fabricant': 'Dyness, payé 900 DH'})
+        ComponentSerial.objects.create(company=self.company, intervention=self.iv, produit=coffret)
+        self.assertCountEqual(
+            [li['designation'] for li in intervention_pdf._consommation_payload(self.iv)
+             if li['hors_nomenclature']],
+            ['Location nacelle', 'Coffret DH 63', 'Pose de nuit'])
+        series = {s['designation']: (s['numero_serie'], s['details'])
+                  for s in intervention_pdf._serials_payload(self.iv)}
+        self.assertEqual(set(series), {'Batterie prêtée', 'Coffret DH 63'})
+        self.assertEqual(series['Batterie prêtée'][0], 'DH900123')
+        self.assertIn('Modèle B51 · 710 Wc · Dyness', series['Batterie prêtée'][1])
+        self.assertNotIn('900', series['Batterie prêtée'][1])
+        rendus = []
+
+        def capter(html):
+            rendus.append(html)
+            return b'%PDF-test'
+        with mock.patch.object(intervention_pdf, '_html_to_pdf', side_effect=capter):
+            for user in (self.tech, self.directeur):
+                r = _api(user).get(f'{BASE}/interventions/{self.iv.id}/compte-rendu/')
+                self.assertEqual(r.status_code, 200, user.username)
+        self.assertEqual(len(rendus), 2)
+        for html in rendus:
+            self.assertNotIn('900', html.replace('DH900123', ''))
+            for garde in ('Location nacelle', 'Coffret DH 63', 'DH900123'):
+                self.assertIn(garde, html)
+
     def test_champs_libres_de_l_intervention(self):
         Intervention.objects.filter(pk=self.iv.pk).update(compte_rendu=TEXTE)
         self._un_lecteur(f'{BASE}/interventions/{self.iv.id}/')
