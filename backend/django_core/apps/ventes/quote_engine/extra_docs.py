@@ -26,6 +26,7 @@ from pathlib import Path
 
 from core.affichage_chantier import adresse_et_ville, nombre_compact
 from core.dates import aujourd_hui_local
+from core.texte_libre import designation_pour_document
 
 # Helpers visuels RÉUTILISÉS depuis le moteur premium (jamais modifié ici).
 from .generate_devis_premium import (
@@ -736,7 +737,11 @@ def _chantier_composants(chantier):
         marque = ((getattr(produit, "marque", None) or "").strip()
                   if produit else "")
         out.append({
-            "designation": ligne.designation,
+            # Ligne libre : sans son montant (même règle que le BL et le PV) ;
+            # produit du catalogue : mot pour mot.
+            "designation": designation_pour_document(
+                ligne.designation, getattr(produit, "nom", "") or "",
+                du_devis=True) or "—",
             "quantite": quantite,
             "marque": marque,
             "garantie": garantie_vendue(devis, produit) or DEFAULT_GARANTIE,

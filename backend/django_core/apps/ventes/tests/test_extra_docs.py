@@ -540,3 +540,34 @@ class FicheRemiseSansBaseTests(SimpleTestCase):
         self.assertNotIn('25/12/2026', sans)
         # La date de réception prime toujours.
         self.assertIn('Remis au client le 02/12/2026', avec)
+
+    def test_ligne_libre_sans_montant_produit_et_technique_mot_pour_mot(self):
+        """Même règle que le bon de livraison et le PV."""
+        from types import SimpleNamespace
+        from apps.ventes.quote_engine import extra_docs
+        coffret = SimpleNamespace(nom='Coffret DH 63', marque='')
+        renomme = SimpleNamespace(nom='Panneau 550 W', marque='Jinko')
+        technique = ('Onduleur Deye 12K triphasé',
+                     'Câble solaire 6 mm² - 1500 V DC', 'Batterie 5,12 kWh')
+        lignes = [('Location nacelle 900 DH', None), ('900 DH', None),
+                  ('Coffret DH 63', coffret), ('Panneau 550 W DH 2', renomme),
+                  *((texte, None) for texte in technique)]
+        vendues = [(SimpleNamespace(designation=texte, produit=produit), 1)
+                   for texte, produit in lignes]
+        with mock.patch('apps.documents.builders._equipements_poses',
+                        return_value=[]), \
+                mock.patch('apps.documents.builders._est_service',
+                           return_value=False), \
+                mock.patch('apps.ventes.utils.options.lignes_vendues',
+                           return_value=vendues), \
+                mock.patch.object(extra_docs, 'garantie_vendue',
+                                  return_value=''):
+            composants = extra_docs._chantier_composants(
+                SimpleNamespace(devis=SimpleNamespace()))
+        self.assertEqual(
+            [c['designation'] for c in composants],
+            ['Location nacelle', '—', 'Coffret DH 63', 'Panneau 550 W DH 2',
+             *technique])
+        self.assertNotIn('900', extra_docs.build_fiche_remise_html(
+            {}, {'nom': 'Client'}, {'reference': 'CH-1'}, composants
+        ).split('Équipements installés')[1])
