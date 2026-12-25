@@ -2420,3 +2420,19 @@ Le commit `2c50edeac3` (`cloud8-preuves`) ajoute 27 archives de traces Playwrigh
 - `plan_taille.py:3` « Règle du fondateur » sans identifiant ; 10 conflits sur `091e03c848`, 13 sur `e364843d26` (`EtapeToit.jsx` n'est pas mécanique).
 - **Le bon, confirmé** : `af18f5501f` — carte de taille = devis sur **63 cas sur 63** avec la branche, **0 sur 63 sur 86** (exemple : 86 affiche 97 500 et écrit 106 500 ; la branche 99 100 des deux côtés). **Ce défaut de 86 reste donc ouvert tant que ce correctif n'entre pas.**
 - Fusion locale : Django 512 verts, vitest 1 295, `node --test` 64, gardes rc 0 ; aucun test affaibli parmi ceux lus (7 fichiers sur 63). `useAtelierBoot.test.js` passé en fins de ligne CRLF (cache 22 lignes changées).
+
+## `lot69/restes-91` @ `a186ce0604` (+ `7f20966203`) — juge Opus : **NE PEUT PAS ENTRER en l'état** (un conflit piégé + les champs « Ville » / « Phases » absents à la réouverture) ; `aa03664b8d` reste reprenable ; lane du banc lancée → `lot69/cloud-restes-91-corrige`
+
+- **Argent** : 8 devis fabriqués par 86 puis relus et réenregistrés avec la fusion — TTC (30 900,00) et Transport (800,00) identiques partout.
+- **BLOQUANT (R11-20)** : `CarteLeadClient.jsx` n'affiche « Ville » et « Phases du compteur » que sous `!leadId && !editId`. Écran réel monté sur `?edit=` : aucun des deux champs, alors que le message du serveur (`moteur.py::MESSAGE_LOCALISATION_DEVIS_SANS_LEAD`) renvoie au « champ Ville du devis » et que le commit annonce l'affichage à la réouverture (son test ne monte que le composant). Une ville fausse n'est plus corrigeable après création.
+- **CHIFFRE VU D'UN CLIENT, non annoncé à l'écran** : un brouillon sans lead dont le client est à Agadir, réenregistré sans geste — production 8 447 → 9 235 kWh, **économies 8 869 → 5 528 MAD/an, retour 3,5 → 5,7 ans**. Effet voulu (la bonne ville est enfin lue). Devis envoyé sans ville saisie : inchangé ; accepté : 409.
+- **Conflit piégé contre 86** : `useCompositionEcran.js` — dans l'ordre du fichier, le `else if (phaseSansLead)` se rattache au `if (Number(editId) > 0)` de 86. Bon ordre : le `else if` juste après `if (selectedLead?.id)`, puis la ligne `editId`.
+- Entrées hostiles (ville inconnue, 5 000 caractères, dictionnaire, octet nul) : refus propre, jamais 500 ; client d'une autre société : 404. R11-31 : le recalcul s'arrête (16 appels en 60 s, 31 en 120 s, puis « Le recalcul n'est pas terminé » + « Relire »). Jumeau oublié : `ListView.jsx:538` laisse « Devis auto » actif en vue tableau.
+- Tests de la branche probants (5 + 4 rouges avant) ; Django 97 + 459 (4 échecs hérités) ; vitest 80 puis 38 ; `node --test` 314. `check_forme_code` rouge à `a186ce0604` (`DevisGenerator.jsx` +2), réparé par `7f20966203`. Aucun test affaibli.
+
+## `lot69/ci-81` @ `d850f6ab75` — juge Opus : **NE PEUT PAS ENTRER pour une espace** ; après elle, rien ne s'y oppose
+
+- Rouge apporté : `test_pvcompat_verdicts.py:1620:38 E127` → le flake8 de la CI rougit (garde `flake8 backend --max-line-length=120`). Correction : retirer une espace devant `statut='brouillon'`.
+- Tout ce qu'elle prétend réparer est rouge avant, vert à sa tête : 2 tests Django (77 verts), `Rail.usage` 69/69, `cadrageToit` + `estimatorPreviewPro11` 136/136, 3 goldens, **`check_seuils_electriques` rc 1 → 0** par des commentaires de provenance dans `tensions_dc.py` (aucune valeur changée ; la source citée n'a pas été jugée sur le fond — la règle des 1 000 V reste à confirmer par le fondateur). Aucun test retiré ni sauté, aucun seuil relevé. Aucun conflit avec `e364843d26`.
+- Elle ne remet pas toute la CI au vert : `setbacksPV63` (2) et OpenAPI `--strict` restent rouges.
+- **Recoupe les corrections du banc** sur `cloud-banc86` (`704563addf`, `41db1f5bf0`, `db5489f070` : mêmes choix — doublure complétée, deux noms déclarés, golden « 6 à 19 ») : l'orchestrateur prend l'une ou l'autre, pas les deux sans conflit.
