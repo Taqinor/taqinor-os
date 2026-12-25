@@ -93,3 +93,34 @@ class AttestationTest(SimpleTestCase):
                 self.assertNotIn('8.10', html)
                 self.assertIn('Omar Chraibi', html)
                 self.assertIn('8,1 kWc', html)
+
+
+class FicheDeRemiseTest(SimpleTestCase):
+    def test_puissance_quantite_site_et_nom(self):
+        from apps.ventes.quote_engine.extra_docs import build_fiche_remise_html
+        html = build_fiche_remise_html(
+            {'entreprise_nom': 'Co'}, {'nom': 'Chraibi', 'prenom': 'Omar'},
+            {'reference': 'CH-1', 'puissance_kwc': Decimal('8.10'),
+             'site_adresse': ADRESSE, 'site_ville': 'Rabat'},
+            [{'designation': 'Panneau', 'quantite': Decimal('14.00'),
+              'garantie': 'Garantie 12 ans'}])
+        self.assertIn('8,1 kWc', html)
+        self.assertIn('<td class="c">14</td>', html)
+        self.assertIn('Omar Chraibi', html)
+        self.assertEqual(html.count('Rabat'), 1)
+
+    def test_une_prestation_n_a_ni_ligne_ni_garantie_constructeur(self):
+        from apps.ventes.quote_engine import extra_docs
+
+        def ligne(designation):
+            return SimpleNamespace(designation=designation, produit=None)
+        vendues = [(ligne('Panneau 550W'), 14),
+                   (ligne('Installation et mise en service'), 1),
+                   (ligne('Transport'), 1)]
+        chantier = SimpleNamespace(devis=SimpleNamespace())
+        with mock.patch.object(builders, '_equipements_poses', return_value=[]), \
+                mock.patch('apps.ventes.utils.options.lignes_vendues',
+                           return_value=vendues), \
+                mock.patch.object(extra_docs, 'garantie_vendue', return_value=''):
+            composants_lus = extra_docs._chantier_composants(chantier)
+        self.assertEqual([c['designation'] for c in composants_lus], ['Panneau 550W'])
