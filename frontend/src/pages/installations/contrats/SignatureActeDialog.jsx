@@ -1,7 +1,7 @@
 // Signature sur place d'un acte : le client trace sa signature (SignaturePad,
 // le même composant que la livraison). Corps envoyé = `corps_signer` du contrat
 // (apps/documents/contract_samples/acte_contractuel.json) :
-// { signature_client, signataire_nom, lieu }.
+// { signature_client, signataire_nom, lieu, version }.
 import { useState } from 'react'
 import { PenLine } from 'lucide-react'
 import {
@@ -31,6 +31,8 @@ export default function SignatureActeDialog({ open, onOpenChange, acte, onSigned
       signature_client: signature,
       signataire_nom: nom.trim(),
       lieu: lieu.trim(),
+      // Version de la LIGNE montrée à l’agent, jamais celle du détail relu ici (ACTR30).
+      version: acte.version,
     }))
     if (data) {
       annoncerGeste(data, 'Signature enregistrée : l’acte est signé.')

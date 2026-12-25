@@ -195,6 +195,9 @@ CATALOG = {
     'avoir_annule': _e(
         'Un avoir est annulé.',
         ['instance', 'company']),
+    'echeancier_vente_modifie': _e(
+        "L'équipe réécrit l'échéancier convenu d'un devis accepté.",
+        ['devis', 'user']),
     'facture_fournisseur_creee': _e(
         'Une facture fournisseur est créée.',
         ['instance', 'company', 'user']),

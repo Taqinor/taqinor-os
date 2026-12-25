@@ -89,6 +89,7 @@ LIBELLES = {
         'convenu_entre_nous': 'Convenu entre nous',
         'votre_installation': 'Votre installation',
         'date_a_porter': 'Date à porter',
+        'non_renseignee': 'Non renseignée',
         'vos_garanties': 'Vos garanties',
         'paye_integralement': 'Payé intégralement',
         # Acte 1 — contrat.
@@ -302,6 +303,7 @@ LIBELLES = {
         'convenu_entre_nous': 'المتفق عليه بيننا',
         'votre_installation': 'منظومتكم',
         'date_a_porter': 'يُدوَّن التاريخ',
+        'non_renseignee': 'غير مُبيَّن',
         'vos_garanties': 'ضماناتكم',
         'paye_integralement': 'مؤدّى بالكامل',
         'h1_contrat': 'عقد تركيب منظومة شمسية كهروضوئية',

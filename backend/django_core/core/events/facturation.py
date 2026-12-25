@@ -204,6 +204,12 @@ avoir_cree = django.dispatch.Signal()
 # suppression d'écriture validée, COMPTA11).
 avoir_annule = django.dispatch.Signal()
 
+# ── ACTR1 — échéancier convenu d'une vente acceptée ──
+# Émis dans la transaction quand l'équipe réécrit l'échéancier d'un devis
+# ACCEPTÉ (jamais un acompte ni un montant de tranche tapés, D-ACTR-14).
+# Arguments : devis (ventes.Devis relu), user.
+echeancier_vente_modifie = django.dispatch.Signal()
+
 __all__ = [
     'payment_captured',
     'document_produit',
@@ -216,4 +222,5 @@ __all__ = [
     'paiement_enregistre',
     'avoir_cree',
     'avoir_annule',
+    'echeancier_vente_modifie',
 ]

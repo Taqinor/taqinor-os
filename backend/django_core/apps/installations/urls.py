@@ -8,7 +8,7 @@ from .views.confirmation_pose import ConfirmationDatePoseView, ConfirmationsDate
 from .views.chantier_synthese import NouvelleDonneeView  # ACHT1904 (S7)
 from .views.gps_tracking import InterventionPresenceView
 from .views.photos_client import (  # ACHT1903
-    PhotoInterventionView, PhotosClientChantierView, PhotosClientInterventionView,
+    PhotoApercuClientView, PhotoInterventionView, PhotosClientChantierView, PhotosClientInterventionView,
     RelirePhotoClientView, SonMemoInterventionView,
 )
 from .views.recurrence_intervention import RecurrenceInterventionViewSet  # ACEL46
@@ -208,6 +208,8 @@ urlpatterns = [
          SonMemoInterventionView.as_view(), name='installations-intervention-memo-fichier'),
     path('chantiers/<int:pk>/photos-client/', PhotosClientChantierView.as_view(),
          name='installations-chantier-photos-client'),
+    path('chantiers/<int:pk>/photos-client/<int:photo_id>/fichier/',  # aperçu du bureau
+         PhotoApercuClientView.as_view(), name='installations-chantier-photo-client-fichier'),
     path('chantiers/<int:pk>/photos-client/<int:photo_id>/relire/',
          RelirePhotoClientView.as_view(), name='installations-chantier-photo-client-relire'),
     # ACHT1904 (S7) — « Donner des nouvelles » enregistre le geste : la ligne

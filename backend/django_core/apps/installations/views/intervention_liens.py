@@ -222,8 +222,9 @@ def texte_garde(objet, champ, nouveau, request):
     from core import texte_libre
     from ..auteurs_textes import noter_retouche
     garde = texte_libre.garder(objet, champ, nouveau, request.user, request)
-    if garde != getattr(objet, champ, None):
-        noter_retouche(objet, champ, request.user)   # qui écrit devient l'auteur
+    ancien = getattr(objet, champ, None)
+    if garde != ancien:   # qui écrit devient l'auteur
+        noter_retouche(objet, champ, request.user, textes=(ancien, garde))
     return garde
 
 

@@ -5,15 +5,19 @@ client) et après (ce que le geste a raté, à part du résumé permanent).
 Module à part : ``test_contrats_api.py`` et ``test_contrats_dossier.py`` sont
 au plafond des 2 000 lignes.
 """
+import hashlib
+from datetime import datetime, time, timedelta
 from unittest import mock
 
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.documents.contrats import liens as L
+from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
 from apps.documents.tests.test_contrats_api import ACTE, api, figer
 from apps.documents.tests.test_contrats_dossier import (
-    Vente, charger_echantillon,
+    SIG, Vente, charger_echantillon,
 )
 
 DEPOT_RATE = ("Le PDF n'a pas pu être rangé dans les documents du chantier : "
@@ -68,6 +72,195 @@ class LienWhatsappDitToutTests(TestCase):
             company=autre.company, nom='EXEMPLE', prenom='Youssef',
             telephone='+212611223344', ne_plus_contacter=True)
         self.assertIs(self._preparer()['client_oppose'], False)
+
+
+class NumeroDuClientDuChantierTests(TestCase):
+    """ACTR36 — le chantier passé du client A au client B : l'acte, au nom de
+    B, ne part jamais au numéro du devis de A."""
+
+    def setUp(self):
+        from apps.crm.models import Client, Lead
+
+        self.v = Vente(self)
+        self.acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        lead = Lead.objects.create(
+            company=self.v.company, nom='EXEMPLE', prenom='Youssef',
+            whatsapp='+212661000001')
+        type(self.v.devis).objects.filter(pk=self.v.devis.pk).update(lead=lead)
+        self.client_b = Client.objects.create(
+            company=self.v.company, nom='SECOND', prenom='Client',
+            telephone='+212662000002')
+
+    def _preparer(self, client):
+        type(self.v.chantier).objects.filter(pk=self.v.chantier.pk).update(
+            client=client)
+        return api(self.v.user).post(
+            ACTE.format(self.acte.pk) + 'whatsapp/', {}, format='json')
+
+    def test_whatsapp_numero_du_client_du_chantier(self):
+        # Même client que le devis : le numéro du lead d'abord, inchangé.
+        for client, numero in ((self.v.client, '212661000001'),
+                               (self.client_b, '212662000002')):
+            with self.subTest(client=client.nom):
+                r = self._preparer(client)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(r.data['phone'], f'+{numero}')
+                self.assertTrue(r.data['wa_url'].startswith(
+                    f'https://wa.me/{numero}?'), r.data['wa_url'])
+
+    def test_nouveau_client_sans_numero_refuse_sans_repli_sur_l_ancien(self):
+        type(self.client_b).objects.filter(pk=self.client_b.pk).update(
+            telephone='')
+        r = self._preparer(self.client_b)
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_SANS_TELEPHONE))
+
+
+class DateDeSignaturePapierTests(TestCase):
+    """ACTR35 — un papier ne se signe pas avant le jour LOCAL d'émission de
+    la version signée (la date devient le départ des garanties)."""
+
+    def setUp(self):
+        self.v = Vente(self)
+        # Émis dix jours plus tôt, peu après minuit, heure locale : le jour
+        # UTC peut être la veille, il ne doit pas servir de borne.
+        self.jour = timezone.localdate() - timedelta(days=10)
+        self.acte = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        self._emis_le(timezone.make_aware(
+            datetime.combine(self.jour, time(0, 30))))
+
+    def _emis_le(self, quand):
+        type(self.acte).objects.filter(pk=self.acte.pk).update(emis_le=quand)
+
+    def _marquer(self, jour):
+        with mock.patch.object(S, 'deposer_pdfs', return_value=[]):
+            return api(self.v.user).post(
+                ACTE.format(self.acte.pk) + 'marquer-signe/',
+                {'signataire_nom': 'Youssef EXEMPLE',
+                 'signe_le': jour.isoformat()}, format='json')
+
+    def test_date_papier_avant_emission_refusee(self):
+        from apps.documents.contrats.rendu.composants import date_longue
+        r = self._marquer(self.jour - timedelta(days=1))
+        self.assertEqual((r.status_code, r.data['code']),
+                         (400, T.CODE_CONTENU_INVALIDE))
+        self.assertEqual(
+            r.data['detail'],
+            "La date de signature ne peut pas précéder l'émission du "
+            f'document ({date_longue(self.jour)}).')
+        self.acte.refresh_from_db()
+        self.assertEqual((self.acte.statut, self.acte.signe_le),
+                         (T.EMIS, None))
+
+    def test_date_papier_du_jour_d_emission_acceptee(self):
+        r = self._marquer(self.jour)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.acte.refresh_from_db()
+        self.assertEqual(self.acte.statut, T.SIGNE)
+        self.assertEqual(timezone.localdate(self.acte.signe_le), self.jour)
+
+    def test_date_papier_sans_date_d_emission_aucune_borne(self):
+        self._emis_le(None)
+        r = self._marquer(self.jour - timedelta(days=30))
+        self.assertEqual(r.status_code, 200, r.data)
+
+
+class PreuveDesigneLePdfSigneTests(TestCase):
+    """ACTR38 (D-ACTR-9) — la preuve nomme la version GED de chaque PDF
+    signé ; un PDF refait plus tard ne se fait jamais passer pour lui."""
+
+    RENDU = 'apps.documents.contrats.rendu.'
+
+    def setUp(self):
+        self.v = Vente(self)
+
+    def _rendu(self, octets):
+        """Un rendu remplacé, distinct par langue."""
+        return mock.patch(self.RENDU + 'pdf_de',
+                          side_effect=lambda contenu: self._pdf(
+                              octets, contenu.get('langue', 'fr')))
+
+    @staticmethod
+    def _pdf(octets, langue):
+        return b'%PDF-1.4 ' + octets + b' ' + langue.encode()
+
+    def _attendu(self, acte, octets, version):
+        return {langue: {
+            'document_id': S.document_ged(acte, langue).pk,
+            'version': version,
+            'sha256': hashlib.sha256(self._pdf(octets, langue)).hexdigest(),
+        } for langue in T.LANGUES}
+
+    def _signer_sur_place(self, acte):
+        return S.signer_sur_place(
+            acte, signature_client=SIG, signataire_nom='Youssef EXEMPLE',
+            user=self.v.user)
+
+    def _refaire(self, acte):
+        """Le niveau du rendu change : tous les PDF rangés sont refaits."""
+        from apps.documents.contrats.rendu import NIVEAU_RENDU
+        with mock.patch(self.RENDU + 'NIVEAU_RENDU', NIVEAU_RENDU + 1), \
+                self._rendu(b'refait'):
+            self.assertEqual(S.rafraichir_pdfs_ranges([acte]), (2, 0))
+
+    def test_preuve_designe_le_pdf_signe_apres_re_rendu(self):
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        with self._rendu(b'emis'):
+            self.assertEqual(S.deposer_pdfs(acte, self.v.user), [])
+        acte.refresh_from_db()
+        self.assertNotIn('pdf_signe', acte.preuve or {})
+        with self._rendu(b'signe'):
+            signe, avertissements = self._signer_sur_place(acte)
+        self.assertEqual(avertissements, [])
+        attendu = self._attendu(signe, b'signe', 2)
+        self.assertEqual(signe.preuve['pdf_signe'], attendu)
+        acte.refresh_from_db()
+        self.assertEqual(acte.preuve, signe.preuve)
+        self._refaire(acte)
+        document = S.document_ged(acte)
+        self.assertEqual(document.versions.count(), 3)
+        acte.refresh_from_db()
+        self.assertEqual(acte.preuve, signe.preuve)
+
+    def test_signatures_papier_et_a_distance_nomment_aussi_le_pdf(self):
+        papier = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        distance = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        with self._rendu(b'signe'):
+            S.marquer_signe_papier(papier, signataire_nom='Youssef EXEMPLE',
+                                   user=self.v.user)
+            S.signer_a_distance(
+                distance, signature_client=SIG,
+                signataire_nom='Youssef EXEMPLE',
+                empreinte_lue=S.empreinte(S.contenu_du_lien(distance, 'fr')))
+        for acte in (papier, distance):
+            with self.subTest(acte=acte.type):
+                acte.refresh_from_db()
+                self.assertEqual(acte.preuve['pdf_signe'],
+                                 self._attendu(acte, b'signe', 1))
+
+    def test_depot_rate_la_langue_manque_la_signature_reste(self):
+        from apps.ged import services as ged
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        source_fr, deposer = S.source_ged(acte, 'fr'), ged.deposit_document
+
+        def _panne_en_francais(**kw):
+            if kw['source_type'] == source_fr:
+                raise RuntimeError('GED en panne')
+            return deposer(**kw)
+
+        with self._rendu(b'signe'), mock.patch.object(
+                ged, 'deposit_document', side_effect=_panne_en_francais):
+            _signe, avertissements = self._signer_sur_place(acte)
+        self.assertEqual(len(avertissements), 1)
+        acte.refresh_from_db()
+        self.assertEqual(acte.statut, T.SIGNE)
+        self.assertEqual(set(acte.preuve['pdf_signe']), {'ar'})
+
+    def test_acte_signe_avant_ne_recoit_pas_la_cle_au_re_rendu(self):
+        acte = figer(self.v.acte(T.CONTRAT), T.SIGNE)
+        self._refaire(acte)
+        acte.refresh_from_db()
+        self.assertNotIn('pdf_signe', acte.preuve)
 
 
 class AvertissementsDuGesteTests(TestCase):
@@ -149,3 +342,216 @@ class AvertissementsDuGesteTests(TestCase):
         self.assertEqual(montants_lus(
             json.dumps(r.data, ensure_ascii=False), 'fr',
             r.data['contenu']), [])
+
+
+class RienDInterneAuClientTests(TestCase):
+    """Les notes d'accès du chantier (contact sur site, téléphone, consignes,
+    horaires) servent l'équipe : aucune n'entre dans un acte, ni dans le
+    détail servi à l'écran, ni sur la page publique que le client ouvre."""
+
+    INTERNES = {
+        'contact_site_nom': 'Gardien ZZ-INTERNE-NOM',
+        'contact_site_telephone': '+212600990099',
+        'acces_instructions': 'Code du portail ZZ-INTERNE-4471',
+        'horaires_acces': 'ZZ-INTERNE après 18 h seulement',
+    }
+
+    def setUp(self):
+        self.v = Vente(self)
+        type(self.v.chantier).objects.filter(pk=self.v.chantier.pk).update(
+            **self.INTERNES)
+        self.api = api(self.v.user)
+
+    def _sans_interne(self, texte, ou):
+        for champ, valeur in self.INTERNES.items():
+            self.assertNotIn(valeur, texte, f'{champ} lu dans {ou}')
+
+    def test_aucune_note_d_acces_dans_un_acte_ni_sur_sa_page_publique(self):
+        import json
+
+        from rest_framework.test import APIClient
+
+        for type_acte in T.TYPES:
+            for acte in self.v.actes().filter(type=type_acte):
+                with self.subTest(type=type_acte, variante=acte.variante):
+                    r = self.api.get(ACTE.format(acte.pk))
+                    self.assertEqual(r.status_code, 200, r.data)
+                    self._sans_interne(
+                        json.dumps(r.data, default=str, ensure_ascii=False),
+                        'le détail')
+                    fige = figer(acte, T.EMIS)
+                    for langue, contenu in (('fr', fige.contenu),
+                                            ('ar', fige.contenu_ar)):
+                        self._sans_interne(
+                            json.dumps(contenu, default=str,
+                                       ensure_ascii=False),
+                            f'le contenu figé ({langue})')
+                        etat = APIClient().get(L.CHEMIN_PUBLIC.format(
+                            jeton=L.jeton_public(fige, langue)) + 'etat/')
+                        self.assertEqual(etat.status_code, 200, etat.data)
+                        self._sans_interne(
+                            json.dumps(etat.data, default=str,
+                                       ensure_ascii=False),
+                            f'la page publique ({langue})')
+
+
+class OppositionPorteeParLeChantierTests(TestCase):
+    def test_opposition_du_lead_du_chantier_seul_est_dite(self):
+        """Le lead n'est lié qu'au chantier (ni au devis, ni au client, et
+        sous un autre numéro) : l'opposition est dite quand même."""
+        from apps.crm.models import Lead
+
+        v = Vente(self)
+        acte = figer(v.acte(T.CONTRAT), T.EMIS)
+        lead = Lead.objects.create(
+            company=v.company, nom='AUTRE', prenom='Nom',
+            telephone='+212600000001', ne_plus_contacter=True)
+        type(v.chantier).objects.filter(pk=v.chantier.pk).update(lead=lead)
+        r = api(v.user).post(ACTE.format(acte.pk) + 'whatsapp/', {},
+                             format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIs(r.data['client_oppose'], True)
+
+
+class UneSeuleVersionAuPortailTests(TestCase):
+    """Le portail du client ne garde que la version en vigueur d'un acte :
+    jamais la version à montants à côté de la version sans montant, jamais
+    rien d'un acte annulé — même si un retrait passé a raté."""
+
+    def setUp(self):
+        self.v = Vente(self)
+
+    def _partages(self, acte):
+        """Nombre de partages au client, par version et par langue."""
+        from apps.ged import services as ged
+        from apps.ged.models import AclGed
+        compte = {}
+        for sans in (False, True):
+            for langue in T.LANGUES:
+                document = ged.find_document_by_source(
+                    acte.company, source_id=acte.pk,
+                    source_type=S.source_ged(acte, langue, sans_montant=sans))
+                compte[sans, langue] = AclGed.objects.filter(
+                    document=document, client_id=self.v.client.pk,
+                ).count() if document else 0
+        return compte
+
+    def _repartager_tout(self, acte):
+        """Simule un retrait raté : les deux versions partagées à la fois."""
+        from apps.ged import services as ged
+        for sans in (False, True):
+            for langue in T.LANGUES:
+                ged.partager_document_avec_client_portail(
+                    ged.find_document_by_source(
+                        acte.company, source_id=acte.pk,
+                        source_type=S.source_ged(
+                            acte, langue, sans_montant=sans)),
+                    self.v.client.pk)
+
+    def test_version_remplacee_seule_la_derniere_reste(self):
+        acte, _ = S.emettre(self.v.acte(T.RECEPTION), self.v.user)
+        self.assertEqual(self._partages(acte), {
+            (False, 'fr'): 1, (False, 'ar'): 1,
+            (True, 'fr'): 0, (True, 'ar'): 0})
+        acte, _ = S.regenerer(acte, self.v.user, sans_montant=True)
+        self.assertEqual(self._partages(acte), {
+            (False, 'fr'): 0, (False, 'ar'): 0,
+            (True, 'fr'): 1, (True, 'ar'): 1})
+        self._repartager_tout(acte)
+        acte, _ = S.regenerer(acte, self.v.user)
+        self.assertEqual(self._partages(acte), {
+            (False, 'fr'): 1, (False, 'ar'): 1,
+            (True, 'fr'): 0, (True, 'ar'): 0})
+
+    def test_acte_annule_aucune_version_ne_reste(self):
+        acte, _ = S.emettre(self.v.acte(T.RECEPTION), self.v.user)
+        acte, _ = S.regenerer(acte, self.v.user, sans_montant=True)
+        self._repartager_tout(acte)
+        self.v.desaccepter()
+        acte.refresh_from_db()
+        self.assertEqual(acte.statut, T.ANNULE)
+        self.assertEqual(set(self._partages(acte).values()), {0})
+
+
+class PortailApresCorbeilleTests(TestCase):
+    """Par la route « Mes documents » du portail : un acte dont le PDF est
+    passé par la corbeille puis a été redéposé ne laisse rien au client une
+    fois annulé ; un acte jamais passé par la corbeille se comporte comme
+    avant."""
+
+    PORTAIL = '/api/django/portail/mes-documents/'
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+
+        from apps.portail.services import provisionner_compte_portail_client
+        self.v = Vente(self)
+        compte, _ = provisionner_compte_portail_client(
+            self.v.company, self.v.client.pk)
+        compte.must_change_password = False
+        compte.save(update_fields=['must_change_password'])
+        self.portail = APIClient()
+        self.portail.force_authenticate(user=compte)
+        self.acte, _ = S.emettre(self.v.acte(T.CONTRAT), self.v.user)
+
+    def _vus(self):
+        """Les documents de l'acte que le client voit au portail."""
+        r = self.portail.get(self.PORTAIL)
+        self.assertEqual(r.status_code, 200, r.content)
+        return [ligne['id'] for ligne in r.json()['results']
+                if self.acte.reference in ligne['nom']]
+
+    def test_corbeille_puis_nouveau_depot_puis_annulation_rien_ne_reste(self):
+        from apps.ged import services as ged
+
+        anciens = self._vus()
+        self.assertEqual(len(anciens), len(T.LANGUES))
+        for langue in T.LANGUES:
+            ged.mettre_en_corbeille(
+                S.document_ged(self.acte, langue), self.v.user)
+        self.assertEqual(self._vus(), [])
+        self.assertEqual(S.deposer_pdfs(self.acte, self.v.user), [])
+        nouveaux = self._vus()
+        self.assertEqual(len(nouveaux), len(T.LANGUES))
+        self.assertFalse(set(nouveaux) & set(anciens))
+        self.v.desaccepter()
+        self.acte.refresh_from_db()
+        self.assertEqual(self.acte.statut, T.ANNULE)
+        self.assertEqual(self._vus(), [])
+        # L'ancien document, restauré, ne revient pas partagé non plus.
+        from apps.ged.models import Document
+        for document in Document.objects.filter(pk__in=anciens):
+            ged.restaurer_de_corbeille(document, self.v.user)
+        self.assertEqual(self._vus(), [])
+
+    def test_deux_langues_regenere_puis_rouvert_rien_ne_reste(self):
+        """Émis en deux langues, un PDF passé par la corbeille, régénéré puis
+        ROUVERT : le portail ne sert plus rien de l'acte ; un document d'une
+        AUTRE société sous la même source garde son partage."""
+        from apps.ged import services as ged
+        from apps.ged.models import AclGed
+        autre = Vente(self)
+        self.assertNotEqual(autre.company.pk, self.v.company.pk)
+        voisin, _ = S.emettre(autre.acte(T.CONTRAT), autre.user)
+        document = S.document_ged(voisin)
+        document.custom_data = {**document.custom_data,
+                                ged.SOURCE_ID_KEY: self.acte.pk}
+        document.save(update_fields=['custom_data'])
+        ged.mettre_en_corbeille(S.document_ged(self.acte, 'fr'), self.v.user)
+        equipe = api(self.v.user)
+        r = equipe.post(ACTE.format(self.acte.pk) + 'regenerer/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(len(self._vus()), len(T.LANGUES))
+        r = equipe.post(ACTE.format(self.acte.pk) + 'rouvrir/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(self._vus(), [])
+        self.assertTrue(AclGed.objects.filter(
+            document=document, client_id=autre.client.pk).exists())
+
+    def test_sans_corbeille_annulation_puis_retablissement_inchanges(self):
+        vus = self._vus()
+        self.assertEqual(len(vus), len(T.LANGUES))
+        self.v.desaccepter()
+        self.assertEqual(self._vus(), [])
+        self.v.accepter()
+        self.assertEqual(sorted(self._vus()), sorted(vus))

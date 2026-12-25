@@ -452,6 +452,36 @@ class ContratLot3PlanningTests(TestCase):
             (lundi.isoformat(), a.pk, iv.pk, 'pose', ['pluie']))
         self.assertEqual(risque['texte'],
                          f'Pluie annoncée lundi {lundi.day} à Fès : pose à revoir (Riad Fassi).')
+        self.assertEqual((risque['source'], meteo['par_ville']), ('site', []))
+
+    def test_sans_position_la_meteo_est_celle_de_la_ville_et_le_dit(self):
+        """Décision du 24/12/2026 — sans position : la prévision de la ville,
+        marquée ``source: ville`` ; prévision absente ou ville inconnue : le
+        chantier n'est pas dit lu."""
+        from django.core.cache import cache
+        from apps.installations import weather
+        from core.dates import aujourd_hui_local
+        auj = aujourd_hui_local()
+        lundi = auj + datetime.timedelta(days=7 - auj.weekday())
+        mardi = lundi + datetime.timedelta(days=1)
+        riad = self._chantier('Riad Fassi', gps_lat=None, gps_lng=None)   # Fès
+        inconnu = self._chantier('Ferme', gps_lat=None, gps_lng=None)
+        Installation.objects.filter(pk=inconnu.pk).update(site_ville='Zzz')
+        for jour in (lundi, mardi):
+            self._interv(riad, jour)
+            self._interv(inconnu, jour, equipe=False)
+        point = weather.point_meteo(None, None, 'Fès')
+        cle = weather.cle_prevision(point['lat'], point['lng'], lundi)
+        cache.set(cle, {'precipitation_mm': 9.0, 'windgusts_kmh': 0.0}, 60)
+        self.addCleanup(cache.delete, cle)
+        meteo = self._get(debut=lundi).data['meteo']
+        self.assertEqual(meteo['par_ville'],
+                         [{'date': lundi.isoformat(), 'installation_id': riad.pk}])
+        risque, = meteo['risques']
+        self.assertEqual((risque['installation_id'], risque['source'], risque['ville']),
+                         (riad.pk, 'ville', 'Fès'))
+        self.assertEqual(risque['texte'], f'Pluie annoncée lundi {lundi.day} à Fès '
+                                          '(météo de la ville) : pose à revoir (Riad Fassi).')
 
     def test_acht1901_meteo_bureau_seulement_et_jamais_sur_un_travail_passe(self):
         """ACHT1901 (D-CHL5-2, critique S1 et M1) — le rôle Technicien reçoit
@@ -1185,3 +1215,24 @@ class UneSourceMesChantiersTests(TestCase):
                 self.assertEqual(vus & attendus, attendus)
                 vus = {e['id'] for e in self._lire(self._api(etranger), self.CALENDRIER)['events']}
                 self.assertEqual(vus & attendus, set())
+
+
+class SemaineParDefautTests(TestCase):
+    """Sans ``debut`` : la semaine du jour LOCAL, pas celle de l'horloge du système."""
+
+    def test_dimanche_23h30_puis_lundi_00h30(self):
+        company = _company()
+        call_command('init_roles', verbosity=0)
+        api = APIClient()
+        api.force_authenticate(User.objects.create_user(
+            username=f'l5-semaine-{next(_seq)}', password='x', company=company,
+            role=Role.objects.get(company=company, nom='Directeur')))
+        utc = datetime.timezone.utc
+        for instant, lundi in (
+                (datetime.datetime(2026, 7, 12, 22, 30, tzinfo=utc), '2026-07-06'),
+                (datetime.datetime(2026, 7, 12, 23, 30, tzinfo=utc), '2026-07-13')):
+            with self.subTest(lundi=lundi), \
+                    mock.patch('django.utils.timezone.now', return_value=instant):
+                r = api.get(URL)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(r.data['debut'], lundi)

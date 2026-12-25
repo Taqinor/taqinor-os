@@ -12,7 +12,7 @@ from core.conflit_etat import ConflitEtat
 from core.viewsets import CompanyScopedModelViewSet
 from django.utils import timezone
 
-from .. import activity, intervention_activity
+from .. import activity, auteurs_textes, intervention_activity
 from ..listes_prechargees import PhotosPrechargeesListeMixin  # APRF40
 from ..models import (
     Installation,
@@ -1047,15 +1047,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 status=status.HTTP_409_CONFLICT)
         return motif, None
 
-    def _tracer_suppression(self, interv, libelle, motif):
-        """ACHT41 — ligne d'historique « <libellé> — motif : … — par <nom> »
-        (aucune suppression de preuve ne laisse l'historique muet)."""
+    def _tracer_suppression(self, interv, libelle, motif, efface=('', None)):
+        """ACHT41 — « <libellé> — motif : … — par <nom> », puis ``efface`` (``texte_efface``)."""
         user = self.request.user
         nom = nom_client.nom_personne_trace(user) or '?'
-        corps = libelle
-        if motif:
-            corps += f" — motif : {motif}"
-        intervention_activity.log_note(interv, user, f"{corps} — par {nom}")
+        corps = libelle + (f" — motif : {motif}" if motif else '')
+        intervention_activity.log_note(interv, user, f"{corps} — par {nom}{efface[0]}", field=efface[1])
 
     @oa.extend_schema(request=oa.body('SupprimerPhotoRequete', photo=oa.i(True)), responses={204: None})
     @action(detail=True, methods=['post'], url_path='supprimer-photo',
@@ -1664,8 +1661,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if memo.audio_id:
             delete_attachment(memo.audio.file_key, liberee_par=(memo.audio,))  # ADOC200
             memo.audio.delete()
+        efface = auteurs_textes.texte_efface(memo, 'transcript')
         memo.delete()
-        self._tracer_suppression(interv, 'Mémo vocal supprimé', motif)
+        self._tracer_suppression(interv, 'Mémo vocal supprimé', motif, efface)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # ── F15 — temps d'équipe ─────────────────────────────────────────────────

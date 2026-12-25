@@ -114,14 +114,16 @@ def telephone_du_client(chantier):
     """Numéro auquel écrire : le premier numéro EXPLOITABLE parmi celui du
     devis de la vente (WhatsApp du lead, puis téléphone) et le téléphone de
     la fiche client ; ``''`` si aucun ne l'est. Un numéro mal saisi sur le
-    lead ne cache donc pas le bon numéro de la fiche client."""
+    lead ne cache donc pas le bon numéro de la fiche client. Chantier passé
+    à un AUTRE client que celui du devis : le numéro du devis est écarté
+    (l'acte est au nom du client du chantier, lui seul le signe)."""
     from apps.ventes.utils.phone import normalize_phone_e164
     candidats = []
     devis = getattr(chantier, 'devis', None)
-    if devis is not None:
+    client = getattr(chantier, 'client', None)
+    if devis is not None and (client is None or devis.client_id == client.pk):
         from apps.ventes.utils.whatsapp import devis_recipient_phone
         candidats.append(devis_recipient_phone(devis))
-    client = getattr(chantier, 'client', None)
     candidats.append(getattr(client, 'telephone', '') if client else '')
     for numero in candidats:
         if numero and normalize_phone_e164(numero):
@@ -132,14 +134,16 @@ def telephone_du_client(chantier):
 def client_oppose(chantier, numero=''):
     """Le client du chantier a-t-il demandé à ne plus être contacté ?
     D-ACTR-12 : la remise d'un acte reste permise, l'écran AVERTIT l'agent.
-    Vrai quand le lead de la vente (ou la fiche client) est marqué « ne plus
-    contacter », ou qu'une opposition de la société porte sur l'e-mail du
-    client, son téléphone ou le numéro retenu pour l'envoi. Lu par les
+    Vrai quand le lead du chantier, celui de la vente ou la fiche client
+    est marqué « ne plus contacter », ou qu'une opposition de la société
+    porte sur l'e-mail du client, son téléphone ou le numéro retenu pour
+    l'envoi. Lu par les
     sélecteurs du CRM (même règle que le SAV). Lecture pure."""
     from apps.crm.selectors import peut_contacter, porte_une_opposition
     client = getattr(chantier, 'client', None)
     devis = getattr(chantier, 'devis', None)
-    for porteur in (devis, client):
+    # Le chantier porte son propre lead : l'opposition peut n'être que là.
+    for porteur in (chantier, devis, client):
         if porteur is not None and not peut_contacter(porteur):
             return True
     return bool(porte_une_opposition(

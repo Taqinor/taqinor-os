@@ -1,6 +1,6 @@
 // « Signé sur papier » : le client a signé la version imprimée. On note son nom
 // et la date. Corps envoyé = `corps_marquer_signe` du contrat :
-// { signataire_nom, signe_le }.
+// { signataire_nom, signe_le, version }.
 import { useState } from 'react'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -37,6 +37,8 @@ export default function SignaturePapierDialog({ open, onOpenChange, acte, onDone
     const data = await soumettre(() => documentsApi.marquerActeSigne(acte.id, {
       signataire_nom: nom.trim(),
       signe_le: date,
+      // Version de la LIGNE montrée à l’agent, jamais celle du détail relu ici (ACTR30).
+      version: acte.version,
     }))
     if (data) {
       annoncerGeste(data, 'Acte marqué signé sur papier.')

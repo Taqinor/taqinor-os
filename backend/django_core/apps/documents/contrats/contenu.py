@@ -883,9 +883,9 @@ def montants_du_texte(texte):
 
 
 def montants_figes(acte, lecture=None):
-    """Les textes personnalisés de l'acte (articles, quitus ; français et
-    arabe) IMPRIMÉS qui écrivent un montant en dirhams dans leur texte
-    LITTÉRAL : ``[(nom du texte, [montants])]``, vide sinon.
+    """Les textes personnalisés de l'acte (articles, quitus, réserves écrites
+    à la main sur le PV de réception ; français et arabe) IMPRIMÉS qui
+    écrivent un montant en dirhams dans leur texte LITTÉRAL : ``[(nom du texte, [montants])]``, vide sinon.
 
     Règle du filet (revue 1, S1 ; contre-vérification M2) : avec
     l'alignement, une valeur que l'utilisateur n'a pas touchée redevient son
@@ -900,12 +900,20 @@ def montants_figes(acte, lecture=None):
     sortie = []
     for langue in T.LANGUES:
         surcharges = _surcharges_texte(acte, langue)
+        suffixe = ' (traduction arabe)' if langue == 'ar' else ''
+        if acte.type == T.RECEPTION:
+            # La ligne d'une réserve du chantier perd son montant au rendu.
+            montants = [m for ligne in surcharges.get('reserves') or []
+                        if not F.ligne_du_systeme(ligne)
+                        for m in montants_du_texte(ligne)]
+            if montants:
+                sortie.append((f'La liste des réserves{suffixe}',
+                               list(dict.fromkeys(montants))))
         quitus = isinstance(surcharges.get('quitus'), list)
         if not isinstance(surcharges.get('articles'), list) and not quitus:
             continue
         contenu, _ctx, interne = _construire(acte, langue, lecture,
                                              interne=True)
-        suffixe = ' (traduction arabe)' if langue == 'ar' else ''
         textes = [(f'L\'article « {rendu["titre"]} »{suffixe}',
                    [a['src_titre']] + list(a['src']))
                   for a, rendu in zip(interne['articles'], contenu['articles'])
@@ -1550,7 +1558,7 @@ def contenu_de(acte, langue='fr', lecture=None):
     marqué ``brouillon: True`` (le PDF d'un brouillon porte « PROJET —
     document non émis » sur chaque page ; un acte émis ou signé jamais)."""
     if acte.statut != T.BROUILLON:
-        fige = acte.contenu_ar if langue == 'ar' else acte.contenu
+        fige = F.contenu_fige(acte, langue)
         if fige:
             return fige
     contenu = construire_contenu(acte, langue, lecture)

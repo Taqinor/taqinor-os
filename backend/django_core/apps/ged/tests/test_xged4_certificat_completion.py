@@ -13,6 +13,7 @@ Couvre :
   * no-op silencieux si la demande n'est pas signée ;
   * un souci de rendu (WeasyPrint absent) ne bloque JAMAIS la signature.
 """
+import datetime
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -86,6 +87,17 @@ class CertificatContentTests(XGed4Base):
         d'erreur."""
         html = services._certificat_html(self.demande)
         self.assertIn('Non transmise', html)
+
+    def test_evenements_a_l_heure_du_maroc(self):
+        """Signé à 23 h 30 puis à 00 h 30 au Maroc (juillet 2026, UTC+1) : le
+        certificat imprime le jour et l'heure LOCAUX, jamais l'instant UTC."""
+        utc = datetime.timezone.utc
+        for heure_utc, attendu in ((22, '2026-07-14 23:30'), (23, '2026-07-15 00:30')):
+            with self.subTest(attendu=attendu):
+                self.demande.date_signature = datetime.datetime(
+                    2026, 7, 14, heure_utc, 30, tzinfo=utc)
+                self.assertIn(f'<li>Demande signée — {attendu}</li>',
+                              services._certificat_html(self.demande))
 
 
 class ClassementAutomatiqueTests(XGed4Base):

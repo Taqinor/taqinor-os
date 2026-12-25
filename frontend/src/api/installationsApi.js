@@ -39,6 +39,8 @@ const installationsApi = {
     api.get(`/installations/chantiers/${id}/fil/`, { params: { page }, suppressErrorToast: true }),
   // « Ce que voit le client » (contrat chantier_suivi_client) : lecture seule, refus dit dans l'aperçu.
   getSuiviClient: (id) => api.get(`/installations/chantiers/${id}/suivi-client/`, { suppressErrorToast: true }),
+  // Photo de l'aperçu : l'adresse est servie par `suivi-client/`, lue par la session (blob).
+  getPhotoApercuClient: (url) => api.get(url, { responseType: 'blob', suppressErrorToast: true }),
   miseEnService: (id, data) =>
     api.post(`/installations/chantiers/${id}/mise-en-service/`, data),
   annuler: (id, motif) => api.post(`/installations/chantiers/${id}/annuler/`, { motif }),

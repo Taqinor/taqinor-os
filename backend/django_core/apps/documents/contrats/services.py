@@ -34,6 +34,7 @@ from django.utils import timezone
 from core import passe_outre as PO
 
 from . import contenu as K
+from . import faits_chantier
 from . import gabarits as G
 from . import types as T
 
@@ -248,18 +249,32 @@ def remettre_au_portail(acte):
 def retirer_du_portail(acte):
     """Retire du portail client le PDF (français et arabe) d'un acte qui
     n'est plus en vigueur (rouvert, annulé) : le client ne voit jamais un
-    acte annulé ni deux livraisons contradictoires. Le document reste en GED
-    (l'historique ne se supprime pas). Best-effort."""
+    acte annulé ni deux livraisons contradictoires. Les DEUX versions du
+    document partent (avec et sans montant), quelle que soit celle que
+    l'acte porte aujourd'hui. Le document reste en GED (l'historique ne se
+    supprime pas). Best-effort."""
     for langue in T.LANGUES:
-        document = document_ged(acte, langue)
-        if document is None:
-            continue
-        try:
-            from apps.ged import services as ged_services
+        for sans_montant in (False, True):
+            _retirer_version_du_portail(acte, langue, sans_montant)
+
+
+def _retirer_version_du_portail(acte, langue, sans_montant):
+    """Retire du portail UNE version (avec ou sans montant) du PDF de
+    ``acte`` dans ``langue``. Best-effort."""
+    try:
+        from apps.ged import services as ged_services
+        # Tous les documents de cette version, corbeille comprise : un PDF
+        # mis en corbeille puis redéposé laisse DEUX documents, et celui
+        # qu'on restaurerait ne doit pas revenir partagé.
+        from apps.ged.selectors import documents_par_source
+        for document in documents_par_source(
+                acte.company, source_id=acte.pk, vivants=False,
+                source_type=source_ged(acte, langue,
+                                       sans_montant=sans_montant)):
             ged_services.retirer_partage_client_portail(document)
-        except Exception:  # noqa: BLE001 — partage best-effort
-            logger.exception('contrats : retrait du portail impossible '
-                             '(acte %s, %s)', acte.pk, langue)
+    except Exception:  # noqa: BLE001 — partage best-effort
+        logger.exception('contrats : retrait du portail impossible '
+                         '(acte %s, %s)', acte.pk, langue)
 
 
 # ── Gardes ──────────────────────────────────────────────────────────────────
@@ -552,8 +567,9 @@ def emettre(acte, user=None, sans_montant=False):
 def _retirer_les_montants(acte):
     """D-CHL5-18 — les contenus figés de ``acte`` deviennent leur version
     sans montant (sans sauvegarde)."""
-    acte.contenu = K.sans_montant(acte.contenu)
-    acte.contenu_ar = K.sans_montant(acte.contenu_ar) or None
+    fr, ar = (faits_chantier.contenu_fige(acte, k) for k in ('fr', 'ar'))
+    acte.contenu = K.sans_montant(fr)
+    acte.contenu_ar = K.sans_montant(ar) or None
     acte.sans_montant = True
 
 
@@ -692,8 +708,9 @@ def _poser_signature(acte, *, nom, image, mode, signe_le, user, ip, agent,
                      lieu='', lecture=None):
     """``lecture`` : ce que la preuve garde en plus quand le client a signé
     sans compte (langue et empreinte lues, consentement)."""
-    fr = acte.contenu or {}
-    ar = acte.contenu_ar or {}
+    # Ce que le client a LU (écran, PDF, lien) : c'est ce qu'il signe.
+    fr = faits_chantier.contenu_fige(acte, 'fr') or {}
+    ar = faits_chantier.contenu_fige(acte, 'ar') or {}
     sha = empreinte(fr)
     sha_ar = empreinte(ar) if ar else ''
     jour = timezone.localtime(signe_le).date().isoformat()
@@ -743,7 +760,7 @@ def signer_sur_place(acte, *, signature_client, signataire_nom, lieu='',
         _poser_signature(acte, nom=nom, image=signature_client,
                          mode='sur_place', signe_le=timezone.now(), user=user,
                          ip=ip, agent=agent, lieu=lieu)
-    return acte, deposer_pdfs(acte, user)
+    return acte, deposer_pdfs(acte, user, apres_signature=True)
 
 
 def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
@@ -751,7 +768,7 @@ def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
     """Émis → signé, signature sur papier (date du jour par défaut). Rend
     ``(acte, avertissements)``."""
     nom = _valider_nom(signataire_nom)
-    quand = timezone.now()
+    jour, quand = None, timezone.now()
     if signe_le not in (None, ''):
         jour = G._date(signe_le) if isinstance(signe_le, str) else None
         if jour is None or len(signe_le) != 10:
@@ -765,10 +782,17 @@ def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
     with transaction.atomic():
         acte = _verrouiller(acte)
         _garde_signature(acte)
+        emis = timezone.localdate(acte.emis_le) if acte.emis_le else None
+        if jour and emis and jour < emis:
+            from .rendu import composants as C
+            raise ErreurActe(
+                T.CODE_CONTENU_INVALIDE,
+                "La date de signature ne peut pas précéder l'émission du "
+                f'document ({C.date_longue(emis)}).', 400)
         _passer_sans_montant(acte, sans_montant)
         _poser_signature(acte, nom=nom, image='', mode='papier',
                          signe_le=quand, user=user, ip=ip, agent=agent)
-    return acte, deposer_pdfs(acte, user)
+    return acte, deposer_pdfs(acte, user, apres_signature=True)
 
 
 class LienPublicMort(Exception):
@@ -780,7 +804,7 @@ class LienPublicMort(Exception):
 def contenu_du_lien(acte, langue, sans_montant=False):
     """Le contenu figé que lit le client de ce lien : la version sans
     montant pour un lien remis sans montant (D-CHL5-18)."""
-    contenu = (acte.contenu_ar if langue == 'ar' else acte.contenu) or {}
+    contenu = faits_chantier.contenu_fige(acte, langue) or {}
     if (sans_montant and acte.type in T.TYPES_SANS_MONTANT
             and not contenu.get('sans_montant')):
         return K.sans_montant(contenu) or {}
@@ -823,43 +847,46 @@ def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
             signe_le=timezone.now(), user=None, ip=ip, agent=agent,
             lecture={'langue_lue': langue, 'empreinte_lue': empreinte_lue,
                      'consentement': True})
-    return acte, deposer_pdfs(acte, None)
+    return acte, deposer_pdfs(acte, None, apres_signature=True)
 
 
 # ── GED et portail ──────────────────────────────────────────────────────────
 
-def source_ged(acte, langue='fr'):
+def source_ged(acte, langue='fr', sans_montant=None):
     """La source GED du PDF figé. Version sans montant (D-CHL5-18) : un
     document à part, que ``ged.selectors`` montre à qui ne voit pas les prix
     de vente — ses versions n'ont jamais porté de montant."""
     gabarit = T.SOURCE_GED_AR if langue == 'ar' else T.SOURCE_GED
-    suffixe = T.SUFFIXE_SANS_MONTANT if acte.sans_montant else ''
+    if sans_montant is None:
+        sans_montant = acte.sans_montant
+    suffixe = T.SUFFIXE_SANS_MONTANT if sans_montant else ''
     return gabarit.format(type=acte.type) + suffixe
 
 
 def document_ged(acte, langue='fr'):
-    """Document GED de l'acte (hors corbeille) ou None."""
+    """Document GED VIVANT de l'acte (celui que le dépôt versionne), ou
+    None. Un ancien document resté en corbeille ne le cache pas."""
     try:
-        from apps.ged import services as ged_services
-        document = ged_services.find_document_by_source(
+        from apps.ged.selectors import documents_par_source
+        vivants = documents_par_source(
             acte.company, source_type=source_ged(acte, langue),
             source_id=acte.pk)
     except Exception:  # noqa: BLE001 — lecture GED best-effort
         logger.warning('contrats : lecture GED impossible (acte %s)',
                        acte.pk, exc_info=True)
         return None
-    if document is None or getattr(document, 'supprime_le', None):
-        return None
-    return document
+    return vivants[0] if vivants else None
 
 
-def deposer_pdfs(acte, user=None):
+def deposer_pdfs(acte, user=None, apres_signature=False):
     """Rend les PDF figés (français et arabe), les dépose en GED (nouvelle
     version si le contenu a changé) et les partage au portail du client.
-    Best-effort : rend la liste des avertissements (vide si tout est passé)."""
+    ``apres_signature`` (les trois signatures seulement) : la preuve nomme ces
+    PDF. Best-effort : rend la liste des avertissements (vide si tout passe)."""
     from .rendu import pdf_de
     avertissements = []
-    for langue, contenu in (('fr', acte.contenu), ('ar', acte.contenu_ar)):
+    for langue in T.LANGUES:
+        contenu = faits_chantier.contenu_fige(acte, langue)
         if not contenu:
             continue
         suffixe = ' (traduction arabe)' if langue == 'ar' else ''
@@ -872,11 +899,31 @@ def deposer_pdfs(acte, user=None):
                 f'Le PDF{suffixe} n\'a pas pu être produit : réessayez le '
                 f'téléchargement.')
             continue
-        avertissements += _deposer_langue(acte, langue, contenu, pdf, user)
+        avertissements += _deposer_langue(acte, langue, contenu, pdf, user,
+                                          apres_signature)
     return avertissements
 
 
-def _deposer_langue(acte, langue, contenu, pdf, user=None):
+def _noter_pdf_signe(acte, langue, document, sha):
+    """D-ACTR-9 : la preuve nomme la version GED du PDF signé. Un PDF refait
+    plus tard ne passe jamais ici. Relu sous verrou : rien d'autre ne bouge."""
+    try:
+        with transaction.atomic():
+            frais = _verrouiller(acte)
+            if (frais.statut, frais.version) != (T.SIGNE, acte.version):
+                return
+            version = document.versions.filter(checksum=sha).first().version
+            frais.preuve.setdefault('pdf_signe', {})[langue] = {
+                'document_id': document.pk, 'version': version, 'sha256': sha}
+            frais.save(update_fields=['preuve'])
+        acte.preuve = frais.preuve
+    except Exception:  # noqa: BLE001 — l'acte reste signé, le PDF rangé
+        logger.exception('contrats : PDF signé non noté dans la preuve '
+                         '(acte %s, %s)', acte.pk, langue)
+
+
+def _deposer_langue(acte, langue, contenu, pdf, user=None,
+                    apres_signature=False):
     """Dépose le PDF figé d'une langue en GED (marqué de la version, du statut,
     de l'empreinte du contenu et du niveau du rendu) et le partage au portail.
     La marque n'est posée que si la GED porte bien CE PDF. Best-effort : rend
@@ -917,6 +964,12 @@ def _deposer_langue(acte, langue, contenu, pdf, user=None):
         return [f'Le PDF{suffixe} n\'a pas pu être rangé dans les documents '
                 f'du chantier : l\'acte reste '
                 f'{acte.get_statut_display().lower()}.']
+    if apres_signature:
+        _noter_pdf_signe(acte, langue, document,
+                         ged_services.compute_checksum(pdf))
+    # Une seule version en vigueur au portail : l'autre (avec ou sans
+    # montant) n'y reste jamais à côté de celle qu'on vient de ranger.
+    _retirer_version_du_portail(acte, langue, not acte.sans_montant)
     if chantier.client_id:
         try:
             ged_services.partager_document_avec_client_portail(
@@ -956,8 +1009,8 @@ def pdf_de_l_acte(acte, langue='fr', deposer=True, sans_montant=False):
         vivant = K.contenu_de(acte, langue)
         if not vivant.get('sans_montant'):
             return pdf_de(K.sans_montant(vivant))
-    contenu = (acte.contenu_ar if langue == 'ar' else acte.contenu) \
-        if acte.statut in (T.EMIS, T.SIGNE) else None
+    contenu = (faits_chantier.contenu_fige(acte, langue)
+               if acte.statut in (T.EMIS, T.SIGNE) else None)
     if not contenu:
         return pdf_de(K.contenu_de(acte, langue))
     document = document_ged(acte, langue)
@@ -988,7 +1041,8 @@ def rafraichir_pdfs_ranges(actes):
     for acte in actes:
         if acte.statut not in (T.EMIS, T.SIGNE):
             continue
-        for langue, contenu in (('fr', acte.contenu), ('ar', acte.contenu_ar)):
+        for langue in T.LANGUES:
+            contenu = faits_chantier.contenu_fige(acte, langue)
             if not contenu:
                 continue
             document = document_ged(acte, langue)

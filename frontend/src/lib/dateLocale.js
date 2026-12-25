@@ -26,7 +26,7 @@ export function heureMaroc(instant) {
  * Date du jour `AAAA-MM-JJ` a Casablanca.
  * @param {Date} [maintenant] instant de reference (defaut : maintenant) - injectable en test.
  */
-export function todayLocalIso(maintenant = new Date(), timeZone = FUSEAU_MAROC) {
+export function todayLocalIso(maintenant = new Date(), timeZone = fuseauMaroc(maintenant)) {
   const parties = new Intl.DateTimeFormat('en-CA', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(maintenant)
