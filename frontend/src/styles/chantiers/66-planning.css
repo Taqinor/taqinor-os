@@ -153,9 +153,13 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 /* ACHT1901 — bande météo de la maquette (36 px sous la tête des jours) : chaque jour dit son
    état ; seul un jour à risque porte une pastille, que la carte concernée redit. */
 .chantiers-v2 .pl-grille[data-meteo='oui'] { grid-template-rows: 44px min-content; }
-.chantiers-v2 .pl-meteo__titre { box-sizing: border-box; min-height: 36px; display: flex; align-items: center; white-space: nowrap; font-size: 12px; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); }
-.chantiers-v2 .pl-meteo__jour { display: flex; align-items: center; min-width: 0; padding: 7px 8px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); font-size: 12px; }
-.chantiers-v2 .pl-meteo__dit { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; line-height: 1.2; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-meteo__titre { box-sizing: border-box; height: 37px; display: flex; flex-direction: column; justify-content: center; line-height: 1.25; white-space: nowrap; font-size: 12px; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-meteo__jour { display: flex; align-items: center; min-width: 0; height: 37px; box-sizing: border-box; padding: 0 8px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); font-size: 12px; }
+.chantiers-v2 .pl-meteo__dit { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; column-gap: 8px; line-height: 1.2; white-space: nowrap; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-meteo__titre small { font-size: 12px; }
+.chantiers-v2 :is(.pl-meteo__court, .pl-meteo__risque > span, .pl-meteo__saisir) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .pl-grille[aria-busy='true'] { opacity: 0.55; }
+.chantiers-v2 .pl-nav[aria-disabled='true'] { opacity: 0.55; cursor: progress; }
 /* Le lien garde 44 px au doigt sans agrandir la bande. */
 .chantiers-v2 .pl-meteo__risque {
   flex: 1 1 auto; min-width: 0; height: 26px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 8px;
@@ -163,7 +167,7 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   color: var(--ch-or-texte); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* La position se saisit d'ici : le lien prend toute la case, 44 px au doigt. */
-.chantiers-v2 .pl-meteo__saisir { flex: 1 1 auto; min-height: var(--ch-cible); margin: -11px 0; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; line-height: 1.2; color: var(--ch-or-texte); text-align: left; text-decoration: underline; cursor: pointer; }
+.chantiers-v2 .pl-meteo__saisir { flex: 1 1 auto; min-height: var(--ch-cible); margin: -11px 0; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; line-height: 1.2; white-space: nowrap; color: var(--ch-or-texte); text-align: left; text-decoration: underline; cursor: pointer; }
 .chantiers-v2 .pl-meteo__saisir:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
 .chantiers-v2 .pl-meteo__risque svg { flex: 0 0 auto; }
 .chantiers-v2 .pl-carte__alerte { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--ch-or-texte); }

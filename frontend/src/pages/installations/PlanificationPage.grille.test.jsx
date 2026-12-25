@@ -232,7 +232,7 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(vu('.pl-grille__jour').lineHeight).toBe('44px')
     expect(vu('.pl-legende').minHeight).toBe('48px')
     expect(vu('.pl-cote').gap).toBe('16px')
-    // Bande météo : 22 px de lien (44 au doigt moins deux débords de 11) et 7 px dessus, dessous.
+    // Bande météo : le lien garde 44 px au doigt dans une ligne de 36, par deux débords de 11.
     const saisir = [...cssRules].find((r) => r.selectorText === '.chantiers-v2 .pl-meteo__saisir').style
     expect(saisir.marginTop || saisir.margin).toMatch(/^-11px/)
     // Aucune règle du cadre plein ne resserre la tête des jours.
