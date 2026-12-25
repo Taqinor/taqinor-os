@@ -3148,7 +3148,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   function setNeeded(n: number) {
     neededPanels = clampNeeded(n); if (needInputEl) needInputEl.dataset.saisi = `${activeAreaId}:${neededPanels}`; freeMode = false; freeState = null; // rejeu 24 — un besoin est un geste RÉSEAU : la pose libre tenue cède la place à la pose que la carte annonce (sens figé gardé), enregistrée telle qu'affichée
     neededAuto = false; // figé sur le choix de l'utilisateur jusqu'au prochain changement de facture/tracé
-    renderActive();
+    renderActive(); if ($('rp9-compare')?.querySelector('tr[data-id]')) recomputeMatrix(ctx.poseAuto); // le tableau affiché suit le besoin : une ligne annonce ce que son clic pose
   }
   needMinusEl?.addEventListener('click', () => {
     if (neededPanels > 0) setNeeded((needInputEl?.dataset.lePlus ? Number((needInputEl.dataset.besoinFacture ?? '').replace(/\D/g, '')) || neededPanels : neededPanels) - 1); // T4-X8-012 — depuis « le plus » : le besoin affiché − 1

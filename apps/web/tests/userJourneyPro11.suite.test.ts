@@ -1790,4 +1790,23 @@ describe('suite pro-11 — la ligne choisie de « Comparer les poses » est la p
     await flush();
     sequence('rouvert', Math.round(doc(api).annualKwh));
   }, 180000);
+
+  it('le besoin change (saisie, +, −) — le tableau est recalculé : la ligne annonce ce que le clic pose', async () => {
+    const api = await monter([16, 16], '8', bloc(5.76, PS));
+    const champ = document.getElementById('rp9-need-input') as HTMLInputElement;
+    const gestes: Array<[string, number, () => void]> = [
+      ['saisie 12', 12, () => { champ.value = '12'; champ.dispatchEvent(new Event('input', { bubbles: true })); }],
+      ['+', 13, () => document.getElementById('rp9-need-plus')!.click()],
+      ['−', 12, () => document.getElementById('rp9-need-minus')!.click()],
+    ];
+    for (const [quoi, besoin, geste] of gestes) {
+      geste();
+      const l = ligne((x) => x.fam === 'eastwest' && x.incl === 10);
+      expect(l.n, `${quoi} : panneaux annoncés`).toBe(besoin);
+      cliquer(l.id);
+      const d = doc(api);
+      expect(d.geo.count, `${quoi} : panneaux posés`).toBe(l.n);
+      expect(Math.round(d.annualKwh), `${quoi} : document = ligne`).toBe(lignes().find((x) => x.id === l.id)!.kwh);
+    }
+  }, 180000);
 });
