@@ -1,0 +1,116 @@
+{
+ "sha": "42a4922390",
+ "sha_source": "COMMUN.md, non revérifié",
+ "date": "2026-12-25",
+ "groupe": "ACHT",
+ "etapes": [
+  {
+   "id": "P1",
+   "verdict": "PASS",
+   "trace": "P1b.json",
+   "raison": "Liste, vues, onglets, note et aperçu client joués sans 4xx ni erreur de console."
+  },
+  {
+   "id": "P2",
+   "verdict": "PASS",
+   "trace": "P2-technicien.json",
+   "raison": "Cinq profils conformes, plus de 403 sur le pack. Réserve mineure : 404 des réserves du chantier 70 pour le Technicien."
+  },
+  {
+   "id": "P2-responsable",
+   "verdict": "PASS",
+   "trace": "P2-responsable.json",
+   "raison": "Toutes les actions, montants visibles, aucun 4xx."
+  },
+  {
+   "id": "P2-technicien",
+   "verdict": "PASS",
+   "trace": "P2-technicien.json",
+   "raison": "Aucun montant ; contrat et quitus fermés ; BL et PV sans montant. Réserve mineure : Réception 70 partielle (404)."
+  },
+  {
+   "id": "P2-commercial",
+   "verdict": "PASS",
+   "trace": "P2-commercial.json",
+   "raison": "Aucun chantier à lui dans le semis, aucun montant, refus dits en clair ; vue d'un vrai chantier non vérifiable."
+  },
+  {
+   "id": "P2-adminventes",
+   "verdict": "PASS",
+   "trace": "P2-adminventes.json",
+   "raison": "Montants visibles, aucun 4xx, pack de remise non offert."
+  },
+  {
+   "id": "P2-directeur",
+   "verdict": "PASS",
+   "trace": "P2-directeur.json",
+   "raison": "Toutes les actions, aucun 4xx."
+  },
+  {
+   "id": "P3",
+   "verdict": "PASS",
+   "trace": "P3-textes.json",
+   "raison": "Mêmes chiffres sur Aujourd'hui, Liste, Planning et fiches."
+  },
+  {
+   "id": "P4",
+   "verdict": "FAIL",
+   "trace": "P4b.json",
+   "raison": "Tous les gestes passent sans 4xx ni erreur de console, mais Interventions dit encore « Sur site » après la fin de journée."
+  },
+  {
+   "id": "P5",
+   "verdict": "PASS",
+   "trace": "P5.json",
+   "raison": "Six pages publiques sans prix ni identifiant ; lien faux refusé en clair."
+  },
+  {
+   "id": "P6",
+   "verdict": "PASS",
+   "trace": "P6b.json",
+   "raison": "Réserve ajoutée, levée, retirée ; pièces manquantes dites ; rien signé."
+  },
+  {
+   "id": "P7",
+   "verdict": "PASS",
+   "trace": "P7-directeur.json",
+   "raison": "Saut refusé au Responsable, passe-outre du Directeur avec motif tracé."
+  },
+  {
+   "id": "POINT-1",
+   "verdict": "PASS",
+   "trace": "PT1-adminventes.json",
+   "raison": "Bouton absent quand le serveur refuse."
+  },
+  {
+   "id": "POINT-2",
+   "verdict": "FAIL",
+   "trace": "P4b.json",
+   "raison": "Positions corrigées (aucun envoi, aucun 409) ; « Sur site » reste dans Interventions."
+  },
+  {
+   "id": "POINT-3",
+   "verdict": "PASS",
+   "trace": "P4b.json",
+   "raison": "96 sur 222 sur fiche, Ma journée, Fin de journée ; Sur le toit n'affiche pas de compte sans signature des consignes."
+  },
+  {
+   "id": "POINT-4",
+   "verdict": "PASS",
+   "trace": "P4c.json",
+   "raison": "Dialogue de l'application, « Garder » garde, « Photo supprimée. »"
+  },
+  {
+   "id": "POINT-5",
+   "verdict": "PASS",
+   "trace": "PT5v.json",
+   "raison": "Rien avant validation, quantités validées après."
+  },
+  {
+   "id": "POINT-6",
+   "verdict": "PASS",
+   "trace": "montants.json",
+   "raison": "Aucun montant pour Technicien et Commercial, aucun prix d'achat à l'écran."
+  }
+ ]
+}
