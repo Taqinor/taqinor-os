@@ -4,6 +4,7 @@ Vérifie l'agrégation des documents d'un client et d'un chantier, l'isolation
 multi-tenant (404 inter-société), et la présence des URLs de téléchargement.
 """
 from decimal import Decimal
+from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
@@ -39,7 +40,9 @@ class PapiersDuChantierSansBaseTest(SimpleTestCase):
                                        (statuts.INSTALLE, False, 4), (statuts.CLOTURE, False, 4),
                                        (statuts.INSTALLE, True, 0)):
             chantier = Installation(pk=1, reference='CH-1', statut=statut, annule=annule)
-            self.assertEqual(len(_chantier_post_sale_docs(chantier)), nombre, (statut, annule))
+            with mock.patch('apps.reporting.archive.attestation_ouverte', return_value=True):
+                docs = _chantier_post_sale_docs(chantier, None)
+            self.assertEqual(len(docs), nombre, (statut, annule))
         self.assertEqual(
             [_date_lue(d) for d in ('2026-12-24T09:15:00+00:00', '2026-12-24', None)],
             ['24/12/2026', '24/12/2026', ''])

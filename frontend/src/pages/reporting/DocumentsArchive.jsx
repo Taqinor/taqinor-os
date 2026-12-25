@@ -8,6 +8,11 @@ import { Table } from './Table'
 import { typeLabel, sortDocsDesc, dateLue } from './archiveDocs'
 import PdfPreviewSheet from '../../features/ventes/PdfPreviewSheet'
 
+// D4 — le serveur dit par pièce si SA route s'ouvre à ce compte (`pdf_permis`) :
+// un aperçu qui serait refusé n'est pas offert.
+const aUnPdf = (d) => d.has_pdf ?? !!d.download_url
+const apercuOffert = (d) => aUnPdf(d) && d.pdf_permis !== false
+
 // N32 — Archive documentaire (par client ou par chantier). Composant
 // réutilisable : agrège tous les documents générés (devis, factures, avoirs,
 // bons de commande + documents post-vente) et pointe vers les endpoints de
@@ -97,7 +102,8 @@ export default function DocumentsArchive({ kind, id }) {
         <CardTitle>Documents</CardTitle>
         <div className="flex items-center gap-2">
           <Badge tone="neutral">{data.count}</Badge>
-          {data.documents.length > 0 && (
+          {/* D4 — l'export suit le droit que sa route exige. */}
+          {data.documents.length > 0 && data.export_permis !== false && (
             <Button variant="outline" size="sm" onClick={exportXlsx}
                     loading={exporting} disabled={exporting}>
               {!exporting && <Download />}
@@ -132,13 +138,15 @@ export default function DocumentsArchive({ kind, id }) {
                 key: 'action',
                 header: '',
                 align: 'right',
-                cell: (d) => ((d.has_pdf ?? !!d.download_url) ? (
+                cell: (d) => (apercuOffert(d) ? (
                   <Button variant="outline" size="sm" onClick={() => setApercu(d)}>
                     <Eye /> Aperçu
                   </Button>
                 ) : (
                   // L863 — bon de commande sans PDF : affordance claire.
-                  <span className="text-xs text-muted-foreground">Pas de PDF</span>
+                  <span className="text-xs text-muted-foreground">
+                    {aUnPdf(d) ? 'Non ouvert à votre profil' : 'Pas de PDF'}
+                  </span>
                 )),
               },
             ]}

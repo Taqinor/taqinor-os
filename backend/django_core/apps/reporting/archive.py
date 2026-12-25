@@ -20,12 +20,13 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from authentication.permissions import IsResponsableOrAdmin
+from .archive_droits import poser_les_droits  # D4
 from .gardes_lecture import lecture_source  # ADRG70
 from .services import borner_portee  # ALEC22 — portée du rôle
 from core.scoping import scope_client_queryset
 from apps.roles.permissions import DroitDeLaGrille  # ASEC50
 from apps.crm.models import Client
-from apps.documents.selectors import motif_du_refus
+from apps.documents.selectors import attestation_ouverte, motif_du_refus
 from apps.ventes.models import Devis, Facture, Avoir, BonCommande
 from apps.installations import selectors_portee
 from apps.installations.models import Installation
@@ -46,6 +47,11 @@ TYPE_LABELS = {
     'dossier_remise': 'Dossier de remise',
     'attestation': 'Attestation',
 }
+
+
+def _export_permis(request):
+    """Le droit de « Tout exporter », celui de la garde de la route."""
+    return DroitDeLaGrille('reporting_export')().has_permission(request, None)
 
 
 def _co(user):
@@ -142,7 +148,7 @@ def _bon_commande_docs(bc_qs):
     ]
 
 
-def _chantier_post_sale_docs(installation):
+def _chantier_post_sale_docs(installation, user):
     """Documents post-vente d'un chantier (régénérés à la demande) ; aucun tant
     que la route du document le refuserait (pas installé, annulé)."""
     if motif_du_refus(installation) is not None:
@@ -158,14 +164,16 @@ def _chantier_post_sale_docs(installation):
              f'{base}/bon-livraison/'),
         _doc('dossier_remise', 'Dossier de remise', ref, dt,
              f'{base}/dossier-remise/'),
-        _doc('attestation', 'Attestation', ref, dt,
-             f'{base}/attestation/'),
+        {**_doc('attestation', 'Attestation', ref, dt,
+                f'{base}/attestation/'),
+         'pdf_permis': attestation_ouverte(installation, user)},
     ]
 
 
 _ARCHIVE_ARCHIVE_CLIENT_REPONSE = inline_serializer('ArchiveArchiveClientReponse', {
     'client': drf_serializers.JSONField(allow_null=True),
     'count': drf_serializers.JSONField(allow_null=True),
+    'export_permis': drf_serializers.BooleanField(),
     'documents': drf_serializers.JSONField(allow_null=True),
 })
 
@@ -198,7 +206,7 @@ def archive_client(request, pk):
         BonCommande.objects.filter(**co, client_id=client.id))
     for inst in selectors_portee.chantiers_du_compte(
             Installation.objects.filter(**co, client_id=client.id), request.user):
-        docs += _chantier_post_sale_docs(inst)
+        docs += _chantier_post_sale_docs(inst, request.user)
 
     docs = _apply_filters(docs, request)
     if (request.query_params.get('export') or '').lower() == 'xlsx':
@@ -206,13 +214,15 @@ def archive_client(request, pk):
     return Response({
         'client': {'id': client.id, 'nom': str(client)},
         'count': len(docs),
-        'documents': docs,
+        'export_permis': _export_permis(request),
+        'documents': poser_les_droits(docs, request),
     })
 
 
 _ARCHIVE_ARCHIVE_CHANTIER_REPONSE = inline_serializer('ArchiveArchiveChantierReponse', {
     'chantier': drf_serializers.JSONField(allow_null=True),
     'count': drf_serializers.JSONField(allow_null=True),
+    'export_permis': drf_serializers.BooleanField(),
     'documents': drf_serializers.JSONField(allow_null=True),
 })
 
@@ -254,7 +264,7 @@ def archive_chantier(request, pk):
         if facture_ids:
             docs += _avoir_docs(
                 Avoir.objects.filter(**co, facture_id__in=facture_ids))
-    docs += _chantier_post_sale_docs(inst)
+    docs += _chantier_post_sale_docs(inst, request.user)
 
     docs = _apply_filters(docs, request)
     if (request.query_params.get('export') or '').lower() == 'xlsx':
@@ -265,5 +275,6 @@ def archive_chantier(request, pk):
             'client': str(inst.client) if inst.client else '',
         },
         'count': len(docs),
-        'documents': docs,
+        'export_permis': _export_permis(request),
+        'documents': poser_les_droits(docs, request),
     })
