@@ -854,18 +854,23 @@ def ville_de_calcul_du_client(client):
 
 
 def _ville_sans_lead(devis):
-    """R11-20 — la ville d'un devis sans lead : celle tapée sur le générateur
-    (``etude_params['site']``), sinon, tant que le devis est un brouillon, celle
-    du client. Un devis parti ne change pas de ville : il relit celle figée au
-    chiffrage (``etude_params['ville_calcul']``)."""
+    """R11-20 — la ville d'un devis sans lead. Sur un BROUILLON, celle tapée
+    sur le générateur (``etude_params['site']``), sinon celle du client. Tout
+    autre statut (envoyé, accepté, refusé, expiré) est un devis parti : SEULE
+    la ville FIGÉE à son chiffrage (``etude_params['ville_calcul']``) compte,
+    ni ``site`` (un document d'avant R11-20 peut en porter une qu'il n'a jamais
+    lue) ni la fiche d'aujourd'hui. Et en résidentiel, sans bloc horaire
+    rangé, il a été chiffré sans ville : les études n'en reçoivent pas, sauf
+    si le vendeur vient d'en choisir une (``ville_calcul['choisie']``)."""
     etude = getattr(devis, 'etude_params', None) or {}
-    saisie = str((etude.get('site') or {}).get('ville') or '').strip()
-    if saisie:
-        return saisie
     if getattr(devis, 'statut', None) != 'brouillon':
         figee = etude.get('ville_calcul') or {}
-        return str(figee.get('ville') or '').strip()
-    return ville_de_calcul_du_client(getattr(devis, 'client', None))
+        residentiel = (getattr(devis, 'mode_installation', None) or 'residentiel') == 'residentiel'
+        if residentiel and not (etude.get('etude_horaire') or figee.get('choisie')):
+            return ''
+        return str(figee.get('reference') or '').strip()
+    saisie = str((etude.get('site') or {}).get('ville') or '').strip()
+    return saisie or ville_de_calcul_du_client(getattr(devis, 'client', None))
 
 
 def site_location_for_devis(devis):

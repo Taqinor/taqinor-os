@@ -1065,18 +1065,26 @@ def rafraichir_etudes(verrou, *, force=False):
     return resultat
 
 
-def consigner_ville_calcul(devis):
+def consigner_ville_calcul(devis, *, choisie=False):
     """QJR591 — consigne dans ``etude_params['ville_calcul']`` la ville sur
     laquelle les études viennent d'être chiffrées (``ville_effective`` du lead
     du devis) et la ville tapée qui l'accompagne. N'écrit que si elle a
-    changé ; best-effort, jamais le statut (règle #4)."""
+    changé ; best-effort, jamais le statut (règle #4). ``choisie`` : le vendeur
+    vient de CHOISIR cette ville — sans ce choix, la ville d'un devis parti
+    sans lead n'est jamais écrite ni réécrite (R11-20)."""
+    from apps.crm.selectors import lead_du_devis
     try:
-        valeur = ville_calcul_du_devis(devis)
+        valeur = ville_calcul_du_devis(devis, choisie=choisie)
         if valeur is None:
+            # R11-20 — brouillon sans plus aucune ville : l'ancienne ne s'affiche plus.
+            if devis.statut == 'brouillon' and (devis.etude_params or {}).get('ville_calcul'):
+                ecrire_etude(devis, proprietaire=PIPELINE, ville_calcul=None)
             return None
-        if (getattr(devis, 'etude_params', None) or {}).get(
-                'ville_calcul') == valeur:
+        figee = (getattr(devis, 'etude_params', None) or {}).get('ville_calcul')
+        if figee == valeur:
             return valeur
+        if not choisie and devis.statut != 'brouillon' and lead_du_devis(devis) is None:
+            return figee
         ecrire_etude(devis, proprietaire=PIPELINE, ville_calcul=valeur)
         return valeur
     except Exception:  # noqa: BLE001 — la consignation ne bloque rien (D-ENF22-BLE001)
@@ -1085,15 +1093,24 @@ def consigner_ville_calcul(devis):
         return None
 
 
-def ville_calcul_du_devis(devis):
+def ville_calcul_du_devis(devis, *, choisie=False):
     """ADEV133 — la ``ville_calcul`` que :func:`consigner_ville_calcul`
     consigne ; aucune écriture. Sans lead (R11-20), la ville du devis
-    (générateur ou client), ``None`` quand il n'y en a pas."""
+    (générateur ou client), ``None`` quand il n'y en a pas. ``choisie`` : la
+    ville tapée est le choix que le vendeur vient de faire ; elle vaut aussi
+    sur un devis parti, dont le ``site`` rangé n'est sinon jamais lu."""
     from apps.crm.selectors import lead_du_devis, site_location_for_devis, ville_effective
     lead = lead_du_devis(devis)
     if lead is None:
-        ville = site_location_for_devis(devis)['site_ville']
-        return {'ville': ville, 'reference': ville} if ville else None
+        site = ((devis.etude_params or {}).get('site') or {}) if choisie else {}
+        ville = str(site.get('ville') or '').strip() or site_location_for_devis(devis)['site_ville']
+        if not ville:
+            return None
+        valeur = {'ville': ville, 'reference': ville}
+        if (choisie and devis.statut != 'brouillon' and not (devis.etude_params or {}).get('etude_horaire')
+                and (devis.mode_installation or 'residentiel') == 'residentiel'):
+            valeur['choisie'] = True  # elle doit chiffrer un devis parti qui n'avait aucun bloc horaire
+        return valeur
     return {'ville': (getattr(lead, 'ville', '') or '').strip(),
             'reference': ville_effective(lead)}
 
