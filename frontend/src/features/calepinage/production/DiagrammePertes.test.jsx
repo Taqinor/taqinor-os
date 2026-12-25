@@ -875,12 +875,12 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     monter({ manque: [{ code: 'fiche_panneau', cible: { produit_id: 42 } }] })
     expect(screen.getByTestId('acal700-ligne'))
       .toHaveTextContent('Absent de la fiche du panneau : Coefficient de température de Pmax (%/°C)')
-    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=42')
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=42&champ=temp_coeff_pmax_pct_c') // le lien porte le champ
     cleanup()
     // Le produit servi sur la ligne elle-même passe avant celui du parcours.
     aRenseigner.lignes = [{ ...ligne, cible: { ...ligne.cible, produit_id: 7 } }]
     monter({ manque: [{ code: 'fiche_panneau', cible: { produit_id: 42 } }] })
-    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=7')
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=7&champ=temp_coeff_pmax_pct_c') // le lien porte le champ
     cleanup()
     aRenseigner.lignes = [ligne]
     // Le parcours ne nomme aucun panneau : le catalogue, jamais un onglet sans le champ.

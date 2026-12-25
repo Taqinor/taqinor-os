@@ -1914,6 +1914,12 @@ describe('R26-9 — « Tracer le toit » d’un refus d’angle mène au pan NOM
     expect(cibleDuManque('plans', cible, 'Aucun pan de ce calepinage ne porte de modules.')).toEqual({ etape: 'toit', libelle: 'Tracer le toit' })
     expect(lienManque(1, { onglet: 'pente' })).toBe('/calepinage/1?onglet=pente')
   })
+
+  it('ACAL700 — la fiche produit d’une cible porte le champ servi ; sans champ, le lien nu', async () => {
+    const { lienManque } = await import('../production/lienManque')
+    expect(lienManque(1, { produit_id: 7, champ: 'vmp_v' })).toBe('/stock?produit=7&champ=vmp_v')
+    expect(lienManque(1, { produit_id: 7, champ: '' })).toBe('/stock?produit=7')
+  })
 })
 
 /* Lot 67 (point C) — un mot n'est jamais écrit en capitales pour insister ; seuls les sigles le sont. */

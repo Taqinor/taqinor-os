@@ -5,6 +5,11 @@ import { manqueClair } from './nomsPertes'
 
 const CHAMPS_FICHE_LEAD = { facture: 'facture_hiver' }
 
+/** ACAL700 — la fiche d'un produit au catalogue ; `champ` = la clé de fiche servie (`cible.champ`, `cle`) : `StockList`
+    ouvre la fiche SUR cette valeur (une clé qu'il ne connaît pas laisse la fiche s'ouvrir comme d'habitude). */
+export const lienFicheProduit = (produit, champ) => `/stock?produit=${encodeURIComponent(produit)}${
+  champ ? `&${PARAM_CHAMP}=${encodeURIComponent(champ)}` : ''}`
+
 /* Lien vers le champ exact d'une cible de parcours (ACAL397) : onglet +
    `champ`, ou l'écran des réglages. Partagé par « Ce qui manque encore »
    et l'état « résultat incomplet ». */
@@ -18,7 +23,7 @@ export function lienManque(calepinageId, cible) {
   }
   // R44-8 (rejeu 9) — la fiche technique d'un produit sans fiche s'ouvre sur SA fiche du catalogue (`StockList` lit
   // `?produit=`), comme « Pour un résultat complet » des Résultats ; pas sur l'onglet Matériel électrique.
-  if (cible?.produit_id != null) return `/stock?produit=${encodeURIComponent(cible.produit_id)}`
+  if (cible?.produit_id != null) return lienFicheProduit(cible.produit_id, cible.champ)
   const onglet = cible?.onglet || ''
   const champ = cible?.champ || ''
   if (onglet === 'reglages') {

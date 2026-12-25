@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Icone } from '../atelier/coque/primitives'
-import { lienManque, lienEtape, estOnduleurNonDesigne } from './lienManque'
+import { lienManque, lienEtape, lienFicheProduit, estOnduleurNonDesigne } from './lienManque'
 import { BandeauBorneHaute } from './BandeauProvenanceProduction'
 import { estIncomplet, periodeMeteo } from './BandeauProvenanceProduction.helpers'
 import { nomDePerte } from './nomsPertes'
@@ -43,7 +43,7 @@ const sansOnduleurDesigne = (parcours) => (parcours?.manque || []).some(estOndul
 function ficheDuPanneau(ligne, parcours) {
   const produit = ligne.cible?.produit_id
     ?? (parcours?.manque || []).find((m) => m.code === 'fiche_panneau')?.cible?.produit_id
-  return produit != null ? `/stock?produit=${produit}` : '/stock'
+  return produit != null ? lienFicheProduit(produit, ligne.cle) : '/stock'
 }
 const raisonDe = (ligne) => (ligne.motif || (ligne.nature === 'fiche_panneau' && ligne.cle
   ? `${RAISON.fiche_panneau} : ${libelleChamp(ligne.cle, 'panneau')}` : RAISON[ligne.nature]))
