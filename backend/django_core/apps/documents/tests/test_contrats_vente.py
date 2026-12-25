@@ -697,3 +697,118 @@ class QuitusNonSoldeTests(TestCase):
                               company=avoir.company)
             avoir.delete()
         self._rouvert(quitus)
+
+
+# ── La durée de la garantie de pose écrite au chantier à l'émission ─────────
+
+GARANTIE_36 = [{'cle': 'installation', 'duree_mois': 36}]
+
+
+class DureeDePosePurTests(SimpleTestCase):
+
+    def _emettre(self, acte, *, modele=None, refus=None):
+        """Les écritures demandées au service du chantier pendant l'émission :
+        ``[(société, chantier, mois)]``."""
+        acte.pk, acte.chantier_id, acte.company_id = 11, acte.chantier.pk, 1
+        acte.save = mock.Mock()
+        modeles = {T.CONTRAT: SimpleNamespace(
+            surcharges={'garanties': modele}, surcharges_ar={})} if modele else {}
+        ecrites = []
+
+        def poser(*args):
+            ecrites.append(args)
+            return True
+        with mock.patch.object(S.transaction, 'atomic', nullcontext), \
+                mock.patch.object(S, '_verrouiller', lambda a: a), \
+                mock.patch.object(S, 'motif_refus_emission',
+                                  lambda *_a: refus), \
+                mock.patch.object(S, 'deposer_pdfs', return_value=[]), \
+                mock.patch.object(S.K, 'Lecture', lambda c: LecturePure(
+                    c, vente_pure(), modeles=modeles)), \
+                mock.patch('apps.installations.services_garantie.'
+                           'poser_garantie_installation_mois', poser):
+            S.emettre(acte)
+        return ecrites
+
+    def test_la_duree_imprimee_s_ecrit_sur_un_chantier_sans_duree(self):
+        """Défaut attrapé : le contrat signé disait « 24 mois » et la fiche
+        du chantier restait vide (le SAV ne comptait aucune garantie)."""
+        acte = acte_pur(T.CONTRAT)
+        self.assertEqual(self._emettre(acte), [(1, 7, 24)])
+        self.assertEqual(acte.chantier.garantie_installation_mois, 24)
+        self.assertEqual(self._emettre(acte_pur(T.CONTRAT),
+                                       modele=GARANTIE_36), [(1, 7, 36)])
+
+    def test_une_duree_deja_posee_n_est_jamais_ecrasee(self):
+        for modele in (None, GARANTIE_36):
+            for mois in (12, 36):
+                with self.subTest(modele=modele, mois=mois):
+                    chantier = chantier_pur(garantie_installation_mois=mois)
+                    self.assertEqual(self._emettre(
+                        acte_pur(T.CONTRAT, chantier=chantier),
+                        modele=modele), [])
+
+    def test_seul_le_contrat_ecrit_et_un_refus_n_ecrit_rien(self):
+        self.assertEqual(self._emettre(acte_pur(T.CLOTURE)), [])
+        acte = acte_pur(T.CONTRAT)
+        with self.assertRaises(S.ErreurActe):
+            self._emettre(acte, refus=(T.CODE_MONTANT_FIGE, 'refusé'))
+        self.assertIsNone(acte.chantier.garantie_installation_mois)
+
+
+class DureeDePoseTests(TestCase):
+
+    def setUp(self):
+        self.v = Vente(self)
+        self.api = api(self.v.user)
+
+    def _emettre(self):
+        return self.api.post('/api/django/documents/actes/{}/emettre/'.format(
+            self.v.acte(T.CONTRAT).pk))
+
+    def _mois(self):
+        return Installation.objects.get(
+            pk=self.v.chantier.pk).garantie_installation_mois
+
+    def _traces(self):
+        """Les lignes du journal qui disent la durée du chantier."""
+        from apps.audit.models import AuditLog
+        return [c for ligne in AuditLog.objects.filter(
+                    content_type__app_label='installations',
+                    content_type__model='installation',
+                    object_id=str(self.v.chantier.pk))
+                for c in ligne.changes or []
+                if c['field'] == 'garantie_installation_mois']
+
+    def test_emettre_contrat_ecrit_la_duree_de_pose_au_chantier(self):
+        self.assertIsNone(self._mois())
+        r = self._emettre()
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(self._mois(), 24)
+        self.assertEqual([str(c['new']) for c in self._traces()], ['24'])
+
+    def test_duree_du_modele_de_la_societe(self):
+        from apps.documents.models import ModeleActe
+        ModeleActe.objects.create(company=self.v.company, type=T.CONTRAT,
+                                  surcharges={'garanties': GARANTIE_36})
+        self.assertEqual(self._emettre().status_code, 200)
+        self.assertEqual(self._mois(), 36)
+
+    def test_duree_deja_posee_gardee(self):
+        Installation.objects.filter(pk=self.v.chantier.pk).update(
+            garantie_installation_mois=36)
+        self.assertEqual(self._emettre().status_code, 200)
+        self.assertEqual(self._mois(), 36)
+        self.assertEqual(self._traces(), [])
+
+    def test_emission_refusee_laisse_le_chantier_intact(self):
+        contrat = self.v.acte(T.CONTRAT)
+        articles = [dict(a, paragraphes=a['paragraphes']
+                         + ['Frais de dossier : 12 345,67 DH.'])
+                    if a['cle'] == 'objet' else a
+                    for a in K.construire_contenu(contrat)['articles']]
+        S.modifier(contrat, {'articles': articles}, self.v.user)
+        r = self._emettre()
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_MONTANT_FIGE))
+        self.assertIsNone(self._mois())
