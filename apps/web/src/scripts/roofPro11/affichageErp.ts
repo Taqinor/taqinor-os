@@ -5,7 +5,7 @@ import { annualSavingsMad, degradationFactor, ANNUAL_DEGRADATION, LIFETIME_YEARS
 import { type CardData, type ChiffrageAtelier } from './types';
 import { type Ctx } from './context';
 import { memeTaille, phraseTailles, tailleDifferente } from './tailleConception'; // T4-X9 — LE prédicat de taille
-import { catalogueAvecModulesDuDocument, estRefus, lireModulesDisponibles, moduleIdDuPan, resoudreModuleDuPan } from './moduleSelect'; // T4-X8-012 (une cible)
+import { catalogueAvecModulesDuDocument, estRefus, kwcDuPan, lireModulesDisponibles, moduleIdDuPan, resoudreModuleDuPan, type ModuleDocument } from './moduleSelect'; // T4-X8-012 (une cible)
 
 /** ACAL2022 — ce que l'atelier ERP dit à la place d'un chiffre qu'il ne calcule plus : la production et l'économie sont celles de
  *  la conception SERVIE ; pendant le dessin (kWc posé ≠ kWc servi) il ne montre que panneaux et kWc posés. */
@@ -246,6 +246,12 @@ function texteBandeCarte(d: CardData, cible: number, erp: boolean, chiffrage: Ch
 export function productionServie(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null): number | null {
   const prod = serviNb(chiffrage?.production_annuelle_kwh);
   return prod != null && memeTaille(serviNb(chiffrage?.kwc), kwc) ? prod : null;
+}
+
+/** Le kWc qui porte la production d'un plan dessiné : `placed` modules à la puissance du module CHOISI du pan (celle du kWc
+ *  affiché). Sans choix : celle du pavage. Une ligne du tableau est pavée à 720 W, quel que soit le module posé. */
+export function kwcPose(grid: { count: number; kwc: number }, placed: number, module: ModuleDocument | null): number {
+  return (module ? kwcDuPan(placed, module) : null) ?? (grid.count > 0 ? (grid.kwc * placed) / grid.count : 0);
 }
 
 /** La ligne de « Comparer les poses » choisie (toujours identifiée par son `rowId`), sinon `null` : aucune ligne choisie. */

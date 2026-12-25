@@ -1713,4 +1713,26 @@ describe('suite pro-11 — la ligne choisie de « Comparer les poses » est la p
       expect(photo()).toEqual(origine);
     }
   }, 180000);
+
+  // Le module posé n'est pas celui du pavage (720 W) : la production de la ligne est celle de SA puissance, comme son kWc.
+  it.each([550, 620, 710])('module de %i W — la ligne cliquée (Sud, Est-Ouest) porte la production de cette puissance, à l’écran et au document', async (watt) => {
+    const { productionKwh } = await import('../src/lib/estimatorBrainV2');
+    const module = { id: `m-${watt}`, produitId: 40, libelle: `Module ${watt} W`, longueurMm: 2384, largeurMm: 1303, epaisseurMm: 35, poidsKg: 34, pmaxWc: watt, source: 'fiche produit du stock' };
+    // Sans bloc servi ni juge : la carte et le Total peignent l'estimation, le même chiffre que le document.
+    const api = await monter([16, 16], '8', bloc(5.76, PS), {
+      chiffrage: undefined, jugerLaPose: undefined,
+      modulesDisponibles: { calepinage: 1, champs_requis: [], motif_liste_vide: null, modules: [{ module, selectionnable: true, champs_manquants: [], motif: null }] },
+    });
+    for (const l of [ligne((x) => x.fam === 'south' && x.incl === 35 && x.az === 180 && x.n === 8), ligne((x) => x.fam === 'eastwest' && x.incl === 10 && x.n === 8)]) {
+      cliquer(l.id);
+      const attendu = Math.round(productionKwh(33.59, l.fam as 'south' | 'eastwest', l.incl, (8 * watt) / 1000, l.az - (l.fam === 'eastwest' ? 90 : 180)));
+      const d = doc(api);
+      expect([d.panels, Math.round(d.kwc * 100) / 100], l.id).toEqual([8, (8 * watt) / 1000]);
+      expect(Math.round(d.annualKwh), `document, ${l.id}`).toBe(attendu);
+      for (const v of [vu('reco'), vu('areas-total')]) {
+        expect([v.n, v.kwc], l.id).toEqual([8, (8 * watt) / 1000]);
+        expect(v.prod.replace(/ /g, ''), `écran, ${l.id}`).toContain(`${attendu}kWh`);
+      }
+    }
+  }, 180000);
 });
