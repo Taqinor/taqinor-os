@@ -80,12 +80,12 @@ class JourneeTerrainTests(TestCase):
             date_prevue=jour or self.jour,
             **{'type_intervention': Intervention.Type.POSE, **kw})
 
-    def _photo(self, cible, nom='x.jpg'):
+    def _photo(self, cible, nom='x.jpg', mime='image/jpeg'):
         Attachment.objects.create(
             company=self.company,
             content_type=ContentType.objects.get_for_model(type(cible)),
             object_id=cible.pk, file_key=f'k/{next(_seq)}', filename=nom,
-            mime='image/jpeg')
+            mime=mime)
 
     def _lire(self, jour=None):
         r = self.api.get(URL, {'date': str(jour or self.jour)})
@@ -275,6 +275,18 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual(bilan['checklist'], {'faits': 1, 'total': 2})
         self.assertEqual((bilan['series_jour'], bilan['series_total']), (3, 2))
         self.assertIsNone(bilan['panneaux_poses'])
+
+    def test_les_sons_des_memos_ne_comptent_pas_comme_photos(self):
+        """RF2-3 : 2 images et 2 sons joints -> « 2 photos », en Fin de journée
+        comme sur « Aujourd'hui » (même ``bilan_du_jour.photos``)."""
+        iv = self._iv()
+        self._photo(iv, 'slot:avant|a.jpg')
+        self._photo(iv, 'b.png', mime='image/png')
+        self._photo(iv, 'memo-1.wav', mime='audio/wav')
+        self._photo(iv, 'memo-2.webm', mime='audio/webm')
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertEqual(stop['bilan_du_jour']['photos'], 2)
+        self.assertEqual(stop['photos_demandees'], {'faits': 1, 'total': 2})
 
     def test_checklist_du_jour_distincte_de_celle_du_chantier(self):
         """ACHT1416 : 5 points faits hier + 2 aujourd'hui sur 9 -> 2 le jour,
