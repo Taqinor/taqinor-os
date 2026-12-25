@@ -21,6 +21,7 @@ import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-libra
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
 import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
+import { detailAvecUnPan } from '../../../test/detailAvecUnPan'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
@@ -625,7 +626,7 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
     })
     render(
       <MemoryRouter>
-        <BoutonDevis calepinageId={1} detail={exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')} />
+        <BoutonDevis calepinageId={1} detail={detailAvecUnPan().data} />
         <AffectationChaines calepinageId={1} />
       </MemoryRouter>,
     )
