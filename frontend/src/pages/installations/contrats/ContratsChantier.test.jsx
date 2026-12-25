@@ -347,6 +347,35 @@ describe('Onglet Contrats', () => {
     expect(await within(carte('Réception des travaux')).findByRole('alert')).toHaveTextContent(detail)
   })
 
+  it('acte régénéré ailleurs pendant la signature : le refus reste dans la fenêtre, le dossier est relu derrière', async () => {
+    documentsApiMock.acte.mockResolvedValue({ data: exempleContrat('documents', 'acte_contractuel') })
+    const detail = 'Cet acte a été modifié depuis son ouverture.'
+    documentsApiMock.marquerActeSigne.mockRejectedValue({ response: { status: 409, data: { code: 'document_modifie', detail } } })
+    const d = dossier()
+    const acte = d.actes.find((a) => a.titre === 'Réception des travaux')
+    Object.assign(acte, { statut: 'emis', peut_signer: true, version: 3 })
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+    const user = userEvent.setup()
+    monter()
+    await screen.findByText('Réception des travaux')
+    const relu = structuredClone(d)
+    relu.actes.find((a) => a.id === acte.id).version = 4
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: relu })
+    const signer = async () => {
+      await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Signé sur papier' }))
+      const nom = await screen.findByLabelText('Nom du signataire')
+      await user.clear(nom)
+      await user.type(nom, 'Client')
+      await user.click(screen.getByRole('button', { name: 'Marquer signé' }))
+    }
+    await signer()
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+    await waitFor(() => expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(2))
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    await signer()
+    expect(documentsApiMock.marquerActeSigne.mock.calls.map((c) => c[1].version)).toEqual([3, 4])
+  })
+
   it('refus sans réponse (réseau) d’un geste : le message s’affiche, le dossier n’est pas relu', async () => {
     documentsApiMock.emettreActe.mockRejectedValue(new Error('Network Error'))
     const user = userEvent.setup()

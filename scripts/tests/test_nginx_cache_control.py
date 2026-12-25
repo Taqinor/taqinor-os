@@ -377,7 +377,7 @@ class FrontPagesClientTests(unittest.TestCase):
 
     def test_chaque_texte_remplace_existe_dans_index_html(self):
         # Sans correspondance, nginx ne remplace rien et ne dit rien.
-        for motif, titre in ((self.MOTIF, "Votre installation solaire"), (self.AUTRES, "Votre espace en ligne")):
+        for motif, titre in ((self.MOTIF, "Suivi de votre installation"), (self.AUTRES, "Votre espace en ligne")):
             with self.subTest(motif=motif):
                 html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
                 enfants, filtres = self._filtres(motif)

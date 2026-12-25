@@ -469,6 +469,7 @@ function OngletContrats({
           open
           acte={aSigner}
           onOpenChange={(o) => { if (!o) setASigner(null) }}
+          onConflit={recharger}
           onSigned={() => { setASigner(null); recharger(); rechargerApercu?.() }}
         />
       )}
@@ -477,6 +478,7 @@ function OngletContrats({
           open
           acte={surPapier}
           onOpenChange={(o) => { if (!o) setSurPapier(null) }}
+          onConflit={recharger}
           onDone={() => { setSurPapier(null); recharger(); rechargerApercu?.() }}
         />
       )}

@@ -18,11 +18,11 @@ function jourLocal(d = new Date()) {
   return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`
 }
 
-export default function SignaturePapierDialog({ open, onOpenChange, acte, onDone }) {
+export default function SignaturePapierDialog({ open, onOpenChange, acte, onDone, onConflit }) {
   const { acte: detail } = useActeContenu(acte?.id, open)
   const [nomSaisi, setNomSaisi] = useState(null)
   const [date, setDate] = useState(() => jourLocal())
-  const { occupe, erreur, soumettre } = useSoumission()
+  const { occupe, erreur, soumettre } = useSoumission({ surConflit: onConflit })
 
   // ACTR45 — la date vit entre le jour d'émission de l'acte et aujourd'hui :
   // une faute d'année avancerait le départ des garanties imprimé.
