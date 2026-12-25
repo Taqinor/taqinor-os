@@ -130,3 +130,25 @@ class NumerotationConfigureeTests(TestCase):
                      'prix_unitaire': '10'}])
         self.assertTrue(devis.reference.endswith('0001'), devis.reference)
         self.assertEqual(devis.lignes.count(), 1)
+
+    def test_facture_supprimee_numero_jamais_redonne(self):
+        """APOD36 — supprimer la dernière facture numérotée ne rend pas son
+        numéro : la suivante prend le numéro d'après."""
+        from apps.ventes.models import Facture
+        from apps.ventes.utils.company_settings import numeroter_a_l_emission
+
+        def emettre():
+            facture = Facture.objects.create(
+                company=self.company, client=self.client_obj, reference='')
+            self.assertTrue(numeroter_a_l_emission(facture))
+            return facture
+        premiere, deuxieme = emettre(), emettre()
+        self.assertTrue(deuxieme.reference.endswith('0002'),
+                        deuxieme.reference)
+        Facture.objects.filter(pk=deuxieme.pk).delete()
+        troisieme = emettre()
+        self.assertTrue(troisieme.reference.endswith('0003'),
+                        troisieme.reference)
+        for facture, fin in ((premiere, '0001'), (troisieme, '0003')):
+            relue = Facture.objects.get(pk=facture.pk)
+            self.assertTrue(relue.reference.endswith(fin), relue.reference)
