@@ -81,11 +81,17 @@ def marque_preferee(company, gamme_nom, role):
     """
     from ..models import ParametresGammes, ROLES_AUTO_COMPOSITION
 
-    role = str(role or '').strip()
-    if role not in ROLES_AUTO_COMPOSITION:
+    if str(role or '').strip() not in ROLES_AUTO_COMPOSITION:
         return None
-    params = ParametresGammes.objects.filter(company=company).first()
-    if params is None:
+    return _marque_du_reglage(ParametresGammes.objects.filter(company=company).first(), gamme_nom, role)
+
+
+def _marque_du_reglage(params, gamme_nom, role):
+    """La règle de :func:`marque_preferee` sur un réglage DÉJÀ LU (``None`` : aucun réglage)."""
+    from ..models import ParametresGammes, ROLES_AUTO_COMPOSITION
+
+    role = str(role or '').strip()
+    if role not in ROLES_AUTO_COMPOSITION or params is None:
         return None
     nom = str(gamme_nom or '').strip()
     if not params.deux_gammes:
@@ -185,15 +191,17 @@ def carte_marques_composition(company, gamme_nom_devis=None):
     """U3 — la carte ``{rôle: marque}`` à donner à ``composition_residentielle``.
 
     ``composition_residentielle`` est PURE (elle ne requête rien) : c'est ici
-    que le réglage société est lu, et UNIQUEMENT via ``marque_preferee``, la
+    que le réglage société est lu, et UNIQUEMENT par la règle de ``marque_preferee``, la
     seule voie de lecture de ``ParametresGammes.marques``. Société sans réglage
     ⇒ carte vide ⇒ composition byte-identique à l'historique.
-    """
-    from ..models import ROLES_AUTO_COMPOSITION
 
-    carte = {}
+    Lot 69 — le réglage est lu UNE fois pour tous les rôles (une requête par rôle avant).
+    """
+    from ..models import ParametresGammes, ROLES_AUTO_COMPOSITION
+
+    params, carte = ParametresGammes.objects.filter(company=company).first(), {}
     for role in ROLES_AUTO_COMPOSITION:
-        marque = marque_preferee(company, gamme_nom_devis, role)
+        marque = _marque_du_reglage(params, gamme_nom_devis, role)
         if marque:
             carte[role] = marque
     return carte
