@@ -2740,3 +2740,16 @@ Non vérifié : la page de proposition dans un navigateur (sonde au niveau des f
 
 ## Têtes neuves vues à 05:00 UTC
 `main` `aa975e1b81` (PR #1725, chantiers lot 3) ; **`ci-82` = `dev-lot82` `8d5716e0f7` — juge Opus lancé** (les 4 défauts mesurés sur `main` y sont-ils levés ?) ; `cloud8-preuves` `21359ce871` ; `integration-85` `b8df659299`.
+
+## `lot69/cloud-sur-main` @ `a73d9a5f88` (= `main` `728c389e12` + tracé + pose en L + étude d'un envoyé) — les corrections du banc portées sur le nouveau `main` (lane du banc ; **contre-vérification Opus lancée, non reprenable avant son verdict**)
+
+**VU D'UN CLIENT** : sur les 24 toits en L, plus de chevauchement dans la 3D de la page client. **MAIS un POST `conception-electrique` réécrit toujours l'étude d'un devis ENVOYÉ** (2 × 20 → 4 × 10, QDC1 14 → 28 A).
+
+- `40211f88ac` — fusion de `cloud-trace-main` : tracé du site public **42 rouges / 135 → 135/135**.
+- `2dd322aece` — fusion de `cloud-pose-en-l-corrige` `eae7e793ec` : **8 cas / 178 paires → 0 / 0** ; panneaux posés sur les 24 cas, ancien `main` | `main` | fusion : **574 | 602 | 605** (aucun cas sous `main`).
+  - **Conflit `remplissageAiles.ts` résolu en prenant la version de la branche À LA PLACE de `fa2b774bec`** (commit de `main` : retrait latéral des deux côtés) — la consigne était de garder les deux ; la lane dit le retrait couvert par `setbacksPV63` 44/44, `packMixedPV62` et une sonde de marges (70 cas : 1 964 → 1 986 panneaux). **Contrepartie avouée : un toit en U (16 × 12, azimut 180, retrait 1 m) passe de 25 à 24 panneaux.** C'est le point central de la contre-vérification (≥ 200 toits : retrait tenu, monotonie, toits perdants).
+- `a73d9a5f88` — reprise de `2267b23402` : devis de l'ancien `main`, envoyé ou accepté — rafraîchissement et PATCH `etude-params` : **0 écart** (4 × 10 → 2 × 20 gardé) ; accepté : POST / PATCH 409 ; brouillon toujours recalculé. Tests 6 rouges / 10 → 10/10.
+  - **Reste, à trancher** : le POST « recalculer » sur un envoyé réécrit toujours l'étude — voulu par le commit (« recalcul explicite, D-QJR5-1 », tracé « corrigé après envoi »). Conformité à la décision écrite demandée à la contre-vérification.
+- Comptes de la lane : apps/web 44, 24, 27, 112, 19, 83, 52, 75 verts ; Django 219, 10, 72, 5, 12 ; build, check, OpenAPI strict, `lint-imports`, flake8, gardes OK ; `optimizer.ts` 2 039. `layoutHistoryCAL100` : 462 s (à comparer à `main`).
+- `a73d9a5f88` garde le co-auteur d'origine « Claude Opus 5.6 » (cherry-pick).
+- Fusion à blanc avec `main` `aa975e1b81` : sans conflit, non testée. Non vérifié : navigateur, CI.
