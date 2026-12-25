@@ -98,11 +98,13 @@ async function chercherParSerie(serie) {
   return { ids: ignoree ? AUCUN_ID : lignes.map((c) => c.id), ignoree }
 }
 
-// Même règle qu'« Aujourd'hui » : quatre signes au moins, dont un chiffre.
+// Même règle qu'« Aujourd'hui » : quatre signes au moins, dont un chiffre. Une référence de chantier ou de
+// devis (« CHT-202612-0010 ») n'est pas un numéro de série (C10-3).
+const REFERENCE = /^(cht|dev)-\d{6}(-\d*)?$/i
 function useChantiersParSerie(texte) {
   const [lu, setLu] = useState({ texte: '', ids: AUCUN_ID, echec: false })
   const [ignoree, setIgnoree] = useState(false)
-  const serie = !ignoree && texte.length >= 4 && /\d/.test(texte) ? texte : ''
+  const serie = !ignoree && texte.length >= 4 && /\d/.test(texte) && !REFERENCE.test(texte) ? texte : ''
   useEffect(() => {
     if (!serie) return undefined
     let perime = false

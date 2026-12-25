@@ -891,6 +891,25 @@ describe('InstallationsPage (CHT28)', () => {
     expect(screen.queryByText('Mise à jour…')).toBeNull()
   })
 
+  it('C10-3 — une référence tapée n’est jamais appelée « numéro de série », et ne lance pas cette recherche', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [{ id: 5, reference: 'CHT-202612-0005', client_nom: 'Villa Cinq', statut: 'installe' }] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: null })
+    const emplacement = document.createElement('div')
+    document.body.append(emplacement)
+    try {
+      renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }, { plein: true, emplacementRecherche: emplacement })
+      await screen.findByText('Villa Cinq')
+      const champ = within(emplacement).getByRole('searchbox')
+      fireEvent.change(champ, { target: { value: 'CHT-202612-0010' } })
+      expect(await screen.findByText(/ne correspond à ces filtres/)).toBeInTheDocument()
+      await act(async () => { await new Promise((ok) => { setTimeout(ok, 400) }) })
+      expect(screen.queryByText(/numéro de série/)).toBeNull()
+      expect(mocks.getInstallations).not.toHaveBeenCalledWith(expect.objectContaining({ serie: expect.anything() }))
+      fireEvent.change(champ, { target: { value: 'cht-202612-0005' } })
+      expect(await screen.findByText('Villa Cinq')).toBeInTheDocument()
+    } finally { emplacement.remove() }
+  })
+
   it.each([
     ['droit accordé', ['installation_voir'], false], ['numéro ignoré par le serveur', ['installation_voir'], true], ['sans droit du module', ['equipement_voir'], true],
   ])('C5-1 (tour 8) — recherche par numéro de série au serveur : %s', async (_, permissions, ignoree) => {
