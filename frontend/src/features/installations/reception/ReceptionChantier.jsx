@@ -13,7 +13,7 @@ import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '../../../pages/installations/contrats/outils'
 import ModifierReserve from './ModifierReserve'
 import lireReception from './lireReception'
-import pointsRecette from './pointsRecette'
+import pointsRecette, { bilanRecette } from './pointsRecette'
 import useBrouillonsReserve from './useBrouillonsReserve'
 import { STATUS_LABELS, canonicalRank, canonicalStatus, peutAjouterReserve, peutLeverReserve } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
@@ -326,8 +326,7 @@ export default function ReceptionChantier() {
   const signature = reception.signature ?? null
   const { fiche, points } = pointsRecette(d.recette, { agricole: inst.type_installation === 'agricole' })
   const resultat = fiche ? (RESULTAT[fiche.resultat] ?? 'Fiche de recette ouverte') : null
-  const juges = points.filter((p) => p.etat !== 'info')
-  const conformes = juges.filter((p) => p.etat === 'oui').length
+  const bilan = bilanRecette(points, fiche)
   const dateEssai = dateFr(fiche?.date_essai ?? fiche?.date_recette)
   const ouvertes = reserves.filter((r) => r.statut === 'ouverte')
   const levees = reserves.filter((r) => r.statut !== 'ouverte')
@@ -441,13 +440,13 @@ export default function ReceptionChantier() {
   // Rejeu G5 — ce que le dialogue de signature annonce avant de continuer (rien d'inventé :
   // les comptes de cet écran ; des réserves non lues sont dites non disponibles).
   const rappels = [
-    juges.length === 0 ? "Aucun essai n'est saisi pour ce chantier." : null,
+    !bilan.compte ? "Aucun essai n'est saisi pour ce chantier." : null,
     reservesInconnues ? 'Les réserves ne sont pas disponibles pour votre compte.' : null,
     ouvertes.length ? `${pluriel(ouvertes.length, 'réserve')} ouverte${ouvertes.length > 1 ? 's' : ''} : ${ouvertes.length > 1 ? 'elles restent' : 'elle reste'} à lever après la signature.` : null,
     pieces.length && absentes ? `${absentes} pièce${absentes > 1 ? 's' : ''} obligatoire${absentes > 1 ? 's' : ''} du dossier ${absentes > 1 ? 'manquent' : 'manque'} encore.` : null,
   ].filter(Boolean)
   const etapes = [
-    ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'aucun essai'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
+    ['verifier', 'Vérifier ensemble', bilan.compte ?? resultat ?? 'aucun essai', bilan.fait],
     ['reserves', 'Réserves', reservesInconnues ? 'non disponibles' : ouvertes.length ? pluriel(ouvertes.length, 'ouverte') : (reserves.length ? 'toutes levées' : (versRemise ? 'aucune' : 'aucune notée')), !reservesInconnues && ouvertes.length === 0 && (reserves.length > 0 || versRemise)],
     ['documents', 'Documents remis', pieces.length ? `${remises} sur ${totalLignes}${absentes ? ` · ${absentes} manque${absentes > 1 ? 'nt' : ''}` : ''}` : 'pack à préparer', pieces.length > 0 && manquantes === 0],
     ['signature', 'Signature', annule ? 'Chantier annulé' : receptionneSansPv ? 'Réceptionné sans PV' : (ETAT_ACTE[acte?.statut] ?? 'Acte à préparer'), acte?.statut === 'signe'],
@@ -534,13 +533,14 @@ export default function ReceptionChantier() {
           data-dense={points.length > 6 ? 'oui' : 'non'} aria-label="Ce que nous avons vérifié ensemble">
           <div className="ch-reception__tete">
             <h2 className="ch-reception__titre">Ce que nous avons vérifié ensemble</h2>
-            {juges.length || resultat || dateEssai ? (
-              <span className="ch-reception__bilan" data-fait={juges.length > 0 && conformes === juges.length ? 'oui' : 'non'}>
-                {juges.length > 0 && conformes === juges.length ? <Coche /> : null}
-                {[juges.length ? `${conformes} sur ${juges.length}` : resultat, dateEssai ? `essais du ${dateEssai}` : null].filter(Boolean).join(' · ')}
+            {bilan.compte || resultat || dateEssai ? (
+              <span className="ch-reception__bilan" data-fait={bilan.complet ? 'oui' : 'non'}>
+                {bilan.complet ? <Coche /> : null}
+                {[bilan.compte ?? resultat, dateEssai ? `essais du ${dateEssai}` : null].filter(Boolean).join(' · ')}
               </span>
             ) : null}
           </div>
+          {bilan.refuses ? <p className="ch-reception__note ch-reception__refuses">{bilan.refuses}</p> : null}
           {points.length ? (
             <ul className="ch-reception__grille">
               {points.map((p) => (

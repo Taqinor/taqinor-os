@@ -1308,6 +1308,24 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(mixte.cables).toMatch(/^✕.*Sens non conforme, isolation à renseigner$/)
   })
 
+  it.each([
+    ['tous conformes', {}, 'oui', '6 sur 6', null],
+    ['un refusé, fiche encore « conforme »', { continuite_terre_ok: false }, 'non', '5 sur 6', 'Non conforme : Mise à la terre vérifiée'],
+    ['un refusé, fiche « non conforme »', { continuite_terre_ok: false, resultat: 'non_conforme' }, 'non', '5 sur 6', 'Non conforme : Mise à la terre vérifiée'],
+    ['deux refusés', { continuite_terre_ok: false, performance_ok: false, resultat: 'non_conforme' }, 'non', '4 sur 6', "Non conformes : Mise à la terre vérifiée, Production d'essai"],
+    ['un pas encore saisi', { performance_ok: null }, 'non', '5 sur 6', null],
+  ])('contrôle des essais, %s : vert seulement si tout est conforme, et les essais refusés sont nommés', async (_, plus, vert, compte, nommes) => {
+    preparer()
+    installationsApi.getRecette.mockResolvedValue(recetteNorme(plus))
+    monter()
+    const carte = (await screen.findByText('Mise à la terre vérifiée')).closest('section')
+    const etape = document.querySelector('[data-etape="verifier"]')
+    expect(etape).toHaveAttribute('data-fait', vert)
+    expect(etape.querySelector('small').textContent).toBe(`${vert === 'oui' ? 'Fait' : 'En cours'} · ${compte}`)
+    expect(carte.querySelector('.ch-reception__bilan')).toHaveAttribute('data-fait', vert)
+    expect(carte.querySelector('.ch-reception__refuses')?.textContent ?? null).toBe(nommes)
+  })
+
   it('essais de la norme · une mesure se lit sans zéros inutiles, un vrai chiffre reste entier', async () => {
     const { lu } = await lignesDesEssais({ production_test_kw: '1200.50' })
     const texte = lu.join(' | ')
