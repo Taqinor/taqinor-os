@@ -12,6 +12,7 @@ Les deux GET sont des lectures pures : rien n'est écrit
 (``pdf_de_l_acte(deposer=False)``). Seul ``signer/`` écrit, par la même
 fonction que la signature sur place (``services._poser_signature``).
 """
+import hashlib
 import logging
 import re
 import unicodedata
@@ -23,6 +24,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from apps.ventes.public.noyau import (
@@ -58,12 +60,29 @@ def _lien_mort():
                     status=status.HTTP_404_NOT_FOUND)
 
 
+class JetonActePublicThrottle(SimpleRateThrottle):
+    """ACTR43 — débit PAR JETON, quelle que soit l'adresse (jumeau de
+    ``ged.PublicSignatureTokenThrottle``). Le jeton n'entre que haché au cache."""
+    scope = 'public_acte_jeton'
+    rate = '60/minute'
+
+    def get_rate(self):
+        return self.rate
+
+    def get_cache_key(self, request, view):
+        jeton = (view.kwargs or {}).get('token', '')
+        return self.cache_format % {
+            'scope': self.scope,
+            'ident': hashlib.sha256(jeton.encode()).hexdigest()}
+
+
 class _VueDuLienPublic(APIView):
     """Socle des routes du lien : sans compte, débit limité par IP et par
-    jeton, réponses jamais indexées ni mises en cache partagé."""
+    jeton, puis par jeton seul, réponses jamais indexées ni mises en cache
+    partagé."""
     permission_classes = [AllowAny]
     authentication_classes = []
-    throttle_classes = [PublicLinkRateThrottle]
+    throttle_classes = [PublicLinkRateThrottle, JetonActePublicThrottle]
 
     def finalize_response(self, request, response, *args, **kwargs):
         # Réponse publique (200 comme 404) : jamais indexée, jamais gardée en

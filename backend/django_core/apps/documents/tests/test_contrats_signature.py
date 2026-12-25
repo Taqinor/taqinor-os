@@ -14,9 +14,11 @@ from datetime import datetime, time, timedelta
 from unittest import mock
 
 from django.core import signing
+from django.core.cache.backends.locmem import LocMemCache
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient, APIRequestFactory
+from rest_framework.throttling import SimpleRateThrottle
 
 from apps.documents import public_views as V
 from apps.documents.contrats import liens as L
@@ -27,6 +29,7 @@ from apps.documents.tests.test_contrats_api import ACTE, api, figer
 from apps.documents.tests.test_contrats_dossier import (
     SIG, Vente, charger_echantillon,
 )
+from apps.ventes.public.noyau import PublicLinkRateThrottle
 
 DEPOT_RATE = ("Le PDF n'a pas pu être rangé dans les documents du chantier : "
               "l'acte reste émis.")
@@ -1159,3 +1162,38 @@ class LieuDeSignatureParLaRouteTests(TestCase):
                 contenu['signatures']['client'].pop('lieu'), 'Casablanca')
             contenu['signatures']['client'] = None
             self.assertEqual(S.empreinte(contenu), acte.preuve[cle])
+
+
+class DebitParJetonTests(SimpleTestCase):
+    """ACTR43 — le débit d'un lien se compte aussi par jeton seul."""
+
+    def setUp(self):
+        cache = LocMemCache('debit-acte-public', {})
+        cache.clear()
+        self.addCleanup(cache.clear)
+        for patch in (mock.patch.object(SimpleRateThrottle, 'cache', cache),
+                      # Lien mort : la vue répond 404 sans lire la base.
+                      mock.patch.object(V, '_acte_du_jeton',
+                                        return_value=(None, None))):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def _etat(self, jeton, adresse):
+        return V.ActePublicEtatView.as_view()(APIRequestFactory().get(
+            '/', REMOTE_ADDR=adresse), token=jeton).status_code
+
+    def test_debit_par_jeton_quelle_que_soit_l_adresse(self):
+        with mock.patch.object(V.JetonActePublicThrottle, 'rate', '2/minute'):
+            self.assertEqual(self._etat('jeton-a', '198.51.100.1'), 404)
+            self.assertEqual(self._etat('jeton-a', '198.51.100.1'), 404)
+            self.assertEqual(self._etat('jeton-a', '203.0.113.7'), 429)
+            # Le lien d'un autre client n'en souffre pas.
+            self.assertEqual(self._etat('jeton-b', '203.0.113.7'), 404)
+
+    def test_le_seau_par_adresse_et_jeton_reste(self):
+        self.assertIn(PublicLinkRateThrottle,
+                      V.ActePublicSignerView.throttle_classes)
+        self.assertEqual(V.JetonActePublicThrottle().get_rate(), '60/minute')
+        cle = V.JetonActePublicThrottle().get_cache_key(
+            None, mock.Mock(kwargs={'token': 'jeton-secret'}))
+        self.assertNotIn('jeton-secret', cle)
