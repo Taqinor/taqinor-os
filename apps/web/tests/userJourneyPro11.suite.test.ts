@@ -1624,6 +1624,32 @@ describe('suite pro-11 — la ligne choisie de « Comparer les poses » est la p
     for (const v of [vu('reco'), vu('areas-total')]) { expect(v.prod, quoi).toContain('8 919 kWh/an'); expect(v.eco, quoi).toContain('12 599 MAD'); }
   };
 
+  it('D-A — une ligne d’un AUTRE plan de même nombre : carte et Total ne gardent ni 8 919 kWh/an ni 12 599 MAD', async () => {
+    const api = await monter([16, 16], '8', bloc(5.76, PS));
+    const g = doc(api).geo;
+    servir(api, ligne((l) => l.fam === g.family && l.incl === g.tiltDeg && l.az === Math.round(g.azimuthDeg) && l.n === 8));
+    attendreServi('la pose servie');
+    const eo = ligne((l) => l.fam === 'eastwest' && l.incl === 10 && l.n === 8);
+    cliquer(eo.id);
+    attendreNonChiffre(vu('reco'), 'carte'); attendreNonChiffre(vu('areas-total'), 'Total');
+    expect(vu('areas-total')).toEqual(vu('reco'));
+    const d = doc(api);
+    expect([d.panels, Math.round(d.kwc * 100) / 100, d.geo.family, d.geo.tiltDeg]).toEqual([8, 5.76, 'eastwest', 10]);
+    // 7 347 = le chiffre de la CARTE de cette pose (tente Est-Ouest écrêtée), celui que la puce « Est-Ouest » enregistre aussi.
+    expect(Math.round(d.annualKwh), 'le document porte la production de la ligne dessinée').toBe(7347);
+  }, 120000);
+
+  it('C1 — Est-Ouest enregistrée et chiffrée, clic sur SA ligne : ses chiffres restent', async () => {
+    const api = await monter([16, 16], '8', bloc(5.76, PS));
+    document.querySelector<HTMLElement>('[data-family="eastwest"]')!.click(); await flush();
+    const g = doc(api).geo;
+    api().majChiffrage(bloc(5.76, [{ inclinaison_deg: g.tiltDeg, azimut_deg: 90 }, { inclinaison_deg: g.tiltDeg, azimut_deg: 270 }], 'calepinage_enregistre'));
+    attendreServi('la pose enregistrée');
+    cliquer(ligne((l) => l.fam === 'eastwest' && l.incl === g.tiltDeg && l.n === 8).id);
+    attendreServi('sa propre ligne');
+    expect(doc(api).geo).toMatchObject({ family: 'eastwest', tiltDeg: g.tiltDeg, count: 8 });
+  }, 120000);
+
   it('C2 — une ligne à moins de panneaux : Total et document disent 9 panneaux, 6,48 kWc et LEUR production', async () => {
     const api = await monter([9, 6], '12', bloc(5.76, PS));
     const g = doc(api);
@@ -1637,4 +1663,40 @@ describe('suite pro-11 — la ligne choisie de « Comparer les poses » est la p
     expect(Math.round(d.annualKwh)).toBe(neuf.kwh);
     expect(Math.round(d.annualKwh), 'la production de 9 panneaux n’est pas celle de 12').not.toBe(Math.round(douze));
   }, 120000);
+
+  it('C3 — source calepinage enregistré : la ligne à 165° ne reprend pas les chiffres de la pose à 195°', async () => {
+    const api = await monter([16, 16], '8', bloc(5.76, null, 'calepinage_enregistre'));
+    const a = ligne((l) => l.fam === 'south' && l.az === 195);
+    const b = ligne((l) => l.fam === 'south' && l.az === 165 && l.incl === a.incl && l.n === a.n);
+    cliquer(a.id); api().majChiffrage(bloc(Math.round(a.n * 72) / 100, null, 'calepinage_enregistre'));
+    attendreServi('la pose à 195°');
+    cliquer(b.id);
+    attendreNonChiffre(vu('reco'), 'carte à 165°'); attendreNonChiffre(vu('areas-total'), 'Total à 165°');
+    expect(Math.round(doc(api).annualKwh)).toBe(b.kwh);
+    cliquer(a.id);
+    attendreServi('retour à 195°');
+  }, 120000);
+
+  it('R5 — cinq allers-retours : les chiffres d’origine reviennent, le panneau Zones est repeint une fois par clic', async () => {
+    const api = await monter([16, 16], '8', bloc(5.76, PS));
+    const g = doc(api).geo;
+    const o = ligne((l) => l.fam === g.family && l.incl === g.tiltDeg && l.az === Math.round(g.azimuthDeg) && l.n === 8);
+    servir(api, o);
+    cliquer(o.id); // le document prend le chiffre servi au rendu suivant, pas à la poussée de l'hôte
+    const photo = () => ({ carte: vu('reco'), total: vu('areas-total'), doc: doc(api) });
+    const origine = photo();
+    expect(origine.doc.annualKwh).toBe(8919);
+    const eo = ligne((l) => l.fam === 'eastwest' && l.incl === 10 && l.n === 8);
+    const liste = document.getElementById('rp9-areas-list')!, html = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML')!;
+    let repeints = 0;
+    Object.defineProperty(liste, 'innerHTML', { configurable: true, get() { return html.get!.call(this); }, set(v) { repeints += 1; html.set!.call(this, v); } });
+    let ailleurs: ReturnType<typeof photo> | null = null;
+    for (let i = 0; i < 5; i += 1) {
+      repeints = 0; cliquer(eo.id); expect(repeints, 'un repaint par clic').toBe(1);
+      const a = photo(); if (ailleurs) expect(a).toEqual(ailleurs); ailleurs = a;
+      expect(Math.round(a.doc.annualKwh)).toBe(7347);
+      repeints = 0; cliquer(o.id); expect(repeints).toBe(1);
+      expect(photo()).toEqual(origine);
+    }
+  }, 180000);
 });

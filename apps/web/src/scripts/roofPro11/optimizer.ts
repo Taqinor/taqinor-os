@@ -702,7 +702,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   function renderConfig(o: RenderConfigOpts) {
     // CALX115 — la pose suit le seuil d'accès solaire SAISI ; sans seuil, `placed` vaut
     // exactement `placedFor(o.grid)` et `occupied` est absent (rendu d'aujourd'hui).
-    const { placed, grille, ecartes } = poseSousSeuil(o.grid); ctx.configAffichee = o; // R105-12
+    const { placed, grille, ecartes } = poseSousSeuil(o.grid); ctx.configAffichee = o; if (modeErp()) rejugerChiffrage(ctx, etatEco(ctx), false); // R105-12 ; le chiffrage servi est rejugé pour CETTE pose avant sa carte
     const kwc = o.grid.count > 0 ? (o.grid.kwc * placed) / o.grid.count : 0;
     // W1 : production à l'aspect réel (le rendement/panneau baisse honnêtement
     // quand l'array suit un toit tourné).
