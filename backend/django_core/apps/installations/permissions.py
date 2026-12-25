@@ -29,6 +29,17 @@ from core.permissions import _user_has_or_legacy
 PERM_APPROUVER_DEMANDE_ACHAT = 'approuver_demande_achat'
 
 
+class VoitLeCout(BasePermission):
+    """Coût, prix d'achat et marge d'un chantier : le Directeur seul (décision du
+    fondateur, 25/12/2026) — la règle du bloc « Coût prévu · dépensé »."""
+
+    message = 'Coût et marge du chantier : réservés au Directeur.'
+
+    def has_permission(self, request, view):
+        from .argent_chantier import voit_le_cout
+        return voit_le_cout(request.user)
+
+
 class PeutApprouverDemandeAchat(BasePermission):
     """``approuver_demande_achat`` — décider une étape du plan d'approbation
     d'une demande d'achat (NTP2P2, action ``approuver-etape``)."""

@@ -95,6 +95,29 @@ def series_du_chantier(company, installation):
     }
 
 
+def poses_au_plus(installation, produits):
+    """``{produit_id: nombre de séries relevées sur le chantier}`` des panneaux
+    et des onduleurs de ``produits`` (décision du fondateur, 25/12/2026 : le
+    posé dit au client suit les numéros de série). Un genre sans aucune série
+    sur le chantier est absent : la quantité saisie reste dite."""
+    from apps.sav.selectors import equipements_series_du_chantier
+    from .entete_chantier import _genre
+    from .models import ComponentSerial
+    genres = {p.pk: (_genre(p), p) for p in produits}
+    vises = [(p, 0) for genre, p in genres.values() if genre]
+    if not vises:
+        return {}
+    numeros = _numeros_du_chantier(
+        vises,
+        ComponentSerial.objects
+        .filter(company=installation.company, intervention__installation=installation)
+        .exclude(numero_serie='').order_by('id').values(*CHAMPS_RELEVE),
+        equipements_series_du_chantier(installation.company, installation.pk))
+    suivis = {genres[p.pk][0] for p, _n in vises if numeros.get(p.pk)}
+    return {p.pk: len(numeros.get(p.pk, ())) for p, _n in vises
+            if genres[p.pk][0] in suivis}
+
+
 def _porteurs_par_chantier(company, installations):
     """``{installation_id: [(produit, quantité attendue)]}`` en LOT
     (``installations`` : objets avec ``bom`` et ``pk``) : la règle de

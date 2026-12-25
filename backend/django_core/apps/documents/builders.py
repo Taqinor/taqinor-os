@@ -1240,6 +1240,7 @@ GEL_TARDIF_SEUIL = timedelta(hours=1)
 EMPREINTE_KEY = 'empreinte_signature'
 EMPREINTE_GEL_KEY = 'empreinte_gel'  # ACSV30
 PV_CI_SIGNE_KEY = 'pv_ci_signe'  # ACSV30
+CLIENT_DU_GEL_KEY = 'client_id'  # la fiche client au nom de qui le document est figé
 RESERVES_SIGNEES_KEY = 'reserves_signees'  # réserves ouvertes imprimées par le PV signé
 
 
@@ -1335,6 +1336,7 @@ def _servir_signe(chantier, *, source_type, nom, render, maintenant=None):
         pv_ci_signe = _pv_ci_en_json(_pv_ci(chantier))
     meta = {EMPREINTE_KEY: empreinte, EMPREINTE_GEL_KEY: gel,
             PV_CI_SIGNE_KEY: pv_ci_signe,
+            CLIENT_DU_GEL_KEY: getattr(chantier, 'client_id', None),
             'fige_le': maintenant.isoformat(), 'gel_tardif': tardif}
     if source_type == SOURCE_PV_RECEPTION:
         meta[RESERVES_SIGNEES_KEY] = _reserves_ouvertes_pv(
@@ -1356,7 +1358,7 @@ def _partager_au_client_portail(chantier, source_type):
         return None
     try:
         document = _document_ged(chantier, source_type)
-        if document is None:
+        if document is None or _fige_pour_un_autre(document, client_id):
             return None
         from apps.ged import services as ged_services
         return ged_services.partager_document_avec_client_portail(
@@ -1368,9 +1370,32 @@ def _partager_au_client_portail(chantier, source_type):
         return None
 
 
+def _fige_pour_un_autre(document, client_id):
+    """Le PV ou le bon de livraison figé porte le nom d'un AUTRE client : la
+    fiche notée au gel (``CLIENT_DU_GEL_KEY``) n'est pas ``client_id``. Rien de
+    noté (document ancien, jamais partagé à un autre) : faux."""
+    note = (getattr(document, 'custom_data', None) or {}).get(CLIENT_DU_GEL_KEY)
+    return note is not None and note != client_id
+
+
+def _noter_client_du_gel(document):
+    """Un document figé avant que la fiche ne soit notée la reçoit : le seul
+    client qui le lit au portail est celui pour qui il a été figé. Des fiches
+    fusionnées ont déjà déplacé ce partage : la note le suit."""
+    from apps.ged.selectors import clients_du_portail
+    lecteurs = clients_du_portail(document)
+    if len(lecteurs) != 1:
+        return
+    meta = document.custom_data or {}
+    if meta.get(CLIENT_DU_GEL_KEY) not in lecteurs:
+        document.custom_data = {**meta, CLIENT_DU_GEL_KEY: lecteurs[0]}
+        document.save(update_fields=['custom_data'])
+
+
 def aligner_partage_portail_chantier(chantier):
-    """ACSV33 — PV (provisoire et définitif), BL et actes en vigueur partagés
-    avec le seul client COURANT d'un chantier non annulé : tout autre client
+    """ACSV33 — PV (provisoire et définitif), BL et actes en vigueur ne sont lus
+    que par le client COURANT d'un chantier non annulé, et seulement s'ils ont
+    été figés à SON nom (décision du fondateur, 25/12/2026) : tout autre client
     perd la lecture, un chantier annulé n'en partage aucun. Idempotent,
     best-effort (journalisé, ne lève jamais)."""
     from apps.ged import services as ged_services
@@ -1378,8 +1403,10 @@ def aligner_partage_portail_chantier(chantier):
     for source_type in (SOURCE_PV_RECEPTION, SOURCE_BON_LIVRAISON,
                         SOURCE_PV_RECEPTION_DEFINITIVE):
         try:
+            document = _document_ged(chantier, source_type)
+            _noter_client_du_gel(document)
             ged_services.retirer_partage_client_portail(
-                _document_ged(chantier, source_type), sauf_client_id=garder)
+                document, sauf_client_id=garder)
         except Exception:
             logger.exception('ACSV33 — retrait du partage portail impossible (%s, chantier %s)',
                              source_type, chantier.pk)
@@ -1390,14 +1417,15 @@ def aligner_partage_portail_chantier(chantier):
 
 def _aligner_partage_actes(chantier, garder):
     """APOD21 — les PDF fr/ar des actes suivent le client ``garder`` : un acte
-    émis ou signé n'est lu que par lui et dans sa seule version en vigueur ;
-    brouillon, annulé, ou sans client à garder : par personne."""
+    émis ou signé à SON nom n'est lu que par lui et dans sa seule version en
+    vigueur ; au nom d'un autre, brouillon, annulé, ou sans client à garder :
+    par personne."""
     from apps.ged import selectors as ged_lecture, services as ged_services
 
-    from .contrats import services as S, types as T
+    from .contrats import identite_client as IC, services as S, types as T
     try:
         for acte in chantier.actes_contractuels.all():
-            if not (garder and acte.statut in (T.EMIS, T.SIGNE)):
+            if not (garder and acte.statut in (T.EMIS, T.SIGNE)) or IC.autre_client(acte):
                 S.retirer_du_portail(acte)
                 continue
             for langue in T.LANGUES:
@@ -1447,7 +1475,8 @@ def pv_reception_definitive_pour_client(chantier):
     _deposer_fige(
         chantier, source_type=SOURCE_PV_RECEPTION_DEFINITIVE,
         nom=f'PV de réception définitive {chantier.reference}', pdf=pdf,
-        meta={'date_reception_definitive': str(
+        meta={CLIENT_DU_GEL_KEY: getattr(chantier, 'client_id', None),
+              'date_reception_definitive': str(
             chantier.date_reception_definitive)})
     _partager_au_client_portail(chantier, SOURCE_PV_RECEPTION_DEFINITIVE)
     return pdf

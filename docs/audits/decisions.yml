@@ -9962,3 +9962,39 @@ decisions:
     date: "2026-12-24"
     source: "à poser à Reda ; constat relevé au lot 3 des écrans Chantiers (commit 85267443ff)"
     taches: [ACHT1975]
+  - id: D-CHL5-63
+    question: "Précise D-ACTR-6 : une tranche facturée à un autre montant que le convenu, que lit le client sur les actes ?"
+    options:
+      - cle: montant_facture_regle
+        texte: "Montant facturé, réglé : la ligne imprime le montant facturé, son état suit le payé contre ce montant, l'écart passe au solde final ; la somme des lignes reste le prix du contrat ; aucune borne d'arrondi"
+    reponse: montant_facture_regle
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: [ACTR12]
+  - id: D-CHL5-64
+    question: "« Consommé » prérempli avec tout le chantier : d'où vient le nombre de panneaux et d'onduleurs dit posé au client ?"
+    options:
+      - cle: numeros_de_serie
+        texte: "Numéros de série : le posé dit au client suit les séries relevées ; sans migration, le préremplissage part de zéro et le nombre dit ne dépasse jamais les séries relevées quand il y en a"
+    reponse: numeros_de_serie
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: [ACHT1984]
+  - id: D-CHL5-65
+    question: "Le Directeur garde-t-il le coût, les prix d'achat et la marge sur la fiche chantier ?"
+    options:
+      - cle: directeur_seul
+        texte: "Oui, Directeur seul : aucun autre profil, ni le client, ni aucun document"
+    reponse: directeur_seul
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: []
+  - id: D-CHL5-66
+    question: "Le client d'un chantier change : que deviennent les actes établis au nom de l'ancien ?"
+    options:
+      - cle: rien_avant_reemission
+        texte: "Rien au nouveau client avant réémission : un acte non signé se refait à son nom, un acte signé reste à l'ancien client dans l'historique du bureau, l'onglet Contrats dit pourquoi l'acte n'est pas envoyé"
+    reponse: rien_avant_reemission
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: [APOD21]

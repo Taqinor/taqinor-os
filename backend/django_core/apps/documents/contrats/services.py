@@ -39,6 +39,7 @@ from . import ecarts_vente as E
 from . import faits_chantier
 from . import gabarits as G
 from . import historique_chantier as H
+from . import identite_client as IC
 from . import modele_livraison as ML
 from . import types as T
 
@@ -293,8 +294,8 @@ def annuler_dossier(chantier, motif=''):
 
 def remettre_au_portail(acte):
     """Un acte émis rétabli (ré-acceptation) est de nouveau partagé au
-    portail du client. Best-effort."""
-    if not acte.chantier.client_id:
+    portail du client, jamais s'il est au nom d'un autre. Best-effort."""
+    if not acte.chantier.client_id or IC.autre_client(acte):
         return
     for langue in T.LANGUES:
         document = document_ged(acte, langue)
@@ -635,8 +636,10 @@ def emettre(acte, user=None, sans_montant=False, trace='émis'):
         acte.statut = T.EMIS
         acte.emis_le = timezone.now()
         acte.emis_par = user if getattr(user, 'pk', None) else None
+        acte.preuve = {**(acte.preuve or {}), IC.CLE_CLIENT: acte.chantier.client_id}
         acte.save(update_fields=['contenu', 'contenu_ar', 'statut', 'emis_le',
-                                 'emis_par', 'sans_montant', 'updated_at'])
+                                 'emis_par', 'preuve', 'sans_montant',
+                                 'updated_at'])
         # Une durée déjà posée au chantier n'est jamais écrasée.
         if acte.type == T.CONTRAT and not acte.chantier.garantie_installation_mois:
             _poser_duree_au_chantier(acte, acte.contenu.get('garanties'))
@@ -822,6 +825,8 @@ def _garde_signature(acte, version=None):
                          "Émettez l'acte avant de le faire signer.")
     if version is not None and version != acte.version:
         raise _refus_document_modifie()
+    if autre := IC.avertissement_autre_client(acte):
+        raise ErreurActe(T.CODE_ETAT, autre[0])
 
 
 #: Ce que le PDF imprime sous la signature du client, selon la façon dont
@@ -858,16 +863,16 @@ def _poser_signature(acte, *, nom, image, mode, signe_le, user, ip, agent,
     acte.signature_client = image or ''
     acte.mode_signature = mode
     # Les versions signées d'avant une réouverture par le Directeur restent.
-    anciennes = (acte.preuve or {}).get(T.CLE_VERSIONS_SIGNEES)
+    # La fiche client notée à l'émission aussi (``identite_client``).
+    gardees = {k: v for k, v in (acte.preuve or {}).items()
+               if k in (T.CLE_VERSIONS_SIGNEES, IC.CLE_CLIENT) and v}
     acte.preuve = {
         'empreinte_sha256': sha, 'empreinte_sha256_ar': sha_ar,
         'ip': (ip or '')[:64], 'agent': (agent or '')[:300],
         'utilisateur_id': getattr(user, 'pk', None), 'mode': mode,
         'enregistre_le': timezone.now().isoformat(),
-        **(lecture or {}),
+        **(lecture or {}), **gardees,
     }
-    if anciennes:
-        acte.preuve[T.CLE_VERSIONS_SIGNEES] = anciennes
     acte.save(update_fields=[
         'contenu', 'contenu_ar', 'statut', 'signe_le', 'signataire_nom',
         'signature_client', 'mode_signature', 'preuve', 'updated_at'])
@@ -1132,7 +1137,7 @@ def _deposer_langue(acte, langue, contenu, pdf, user=None,
     # Une seule version en vigueur au portail : l'autre (avec ou sans
     # montant) n'y reste jamais à côté de celle qu'on vient de ranger.
     _retirer_version_du_portail(acte, langue, not acte.sans_montant)
-    if chantier.client_id:
+    if chantier.client_id and not IC.autre_client(acte):
         try:
             ged_services.partager_document_avec_client_portail(
                 document, chantier.client_id)

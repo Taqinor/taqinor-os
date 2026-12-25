@@ -301,7 +301,9 @@ def ensure_consommation(intervention):
     """F11 — garantit la réconciliation matériel de l'intervention et amorce ses
     lignes depuis la nomenclature gelée (prévu). Idempotent : ne touche pas une
     réconciliation validée, conserve les quantités utilisées et lignes hors
-    nomenclature déjà saisies. Renvoie l'objet."""
+    nomenclature déjà saisies. Panneaux et onduleurs partent de ZÉRO (décision
+    du fondateur, 25/12/2026) : le posé se compte, il ne se recopie pas du
+    total du chantier. Renvoie l'objet."""
     company = intervention.company
     cons, _ = MaterielConsommation.objects.get_or_create(
         intervention=intervention, defaults={'company': company})
@@ -314,6 +316,8 @@ def ensure_consommation(intervention):
     deja_pose = _deja_pose_f11(intervention.installation)
     existing = {(li.produit_id, li.designation): li
                 for li in cons.lignes.filter(hors_nomenclature=False)}
+    comptes = _panneaux_et_onduleurs(
+        company, {cle[0] for cle in besoins if cle not in existing})
     seen = set()
     for i, ((produit_id, designation), qte) in enumerate(besoins.items()):
         key = (produit_id, designation)
@@ -323,7 +327,8 @@ def ensure_consommation(intervention):
             ligne = ConsommationLigne(
                 company=company, consommation=cons, produit_id=produit_id,
                 designation=designation, quantite_prevue=qte,
-                quantite_utilisee=max(qte - deja_pose.get(produit_id, 0), 0),
+                quantite_utilisee=(0 if produit_id in comptes else
+                                   max(qte - deja_pose.get(produit_id, 0), 0)),
                 ordre=i)
             ligne.save()
         elif li.quantite_prevue != qte or li.ordre != i:
@@ -335,6 +340,15 @@ def ensure_consommation(intervention):
         if key not in seen:
             li.delete()
     return cons
+
+
+def _panneaux_et_onduleurs(company, produit_ids):
+    """Parmi ``produit_ids``, les panneaux et les onduleurs (rôle du produit)."""
+    from apps.stock.selectors import produits_qs
+    from .entete_chantier import _genre
+    ids = {pid for pid in produit_ids if pid}
+    return {p.pk for p in produits_qs(company).filter(id__in=ids)
+            .select_related('categorie') if _genre(p)} if ids else set()
 
 
 def _deja_pose_f11(installation):

@@ -9,6 +9,7 @@ import itertools
 import json
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -259,6 +260,44 @@ class ArgentChantierTests(TestCase):
         r = self._argent(User.objects.get(pk=self.directeur.pk))
         self.assertEqual(r.status_code, 200, r.data)
         self.assertNotIn('cout', r.data)
+
+    def test_cout_prix_d_achat_et_marge_au_directeur_seul(self):
+        """Décision du fondateur (25/12/2026) : le Directeur garde le coût, les
+        prix d'achat et la marge du chantier ; aucun autre profil ne les lit,
+        ni sur la fiche ni par la synthèse. Défaut attrapé : l'Administrateur
+        lisait prix d'achat et marge par ``cout/``."""
+        fiche = f'{BASE}{self.inst.id}/'
+        r = _auth(self.directeur).get(f'{fiche}cout/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['materiel']['lignes_prevu'][0]['prix_achat'], 1000.0)
+        self.assertIn('marge', r.data)
+        self.assertEqual(self._argent(self.directeur).data['cout']['prevu'], '3000.00')
+        for nom in ('Administrateur', 'Responsable', 'Commercial responsable',
+                    'Commercial', 'Technicien responsable', 'Technicien'):
+            compte = _auth(self._user(nom))
+            with self.subTest(role=nom, route='cout/'):
+                self.assertIn(compte.get(f'{fiche}cout/').status_code, (403, 404))
+            for route in ('', 'argent/', 'materiel/', 'fil/'):
+                lu = json.dumps(getattr(compte.get(f'{fiche}{route}'), 'data', None), default=str)
+                with self.subTest(role=nom, route=route):
+                    for interdit in ('prix_achat', '"marge', '"cout"', '"cout_', '3000.00'):
+                        self.assertNotIn(interdit, lu)
+
+    def test_aucun_pdf_du_chantier_ne_porte_le_cout(self):
+        """Même tiré par le Directeur : ni coût, ni prix d'achat, ni marge."""
+        from apps.documents import builders
+        rendus = []
+
+        def capter(html, *a, **k):
+            rendus.append(html if isinstance(html, str) else str(html))
+            return b'%PDF-test'
+        with mock.patch.object(builders, '_html_to_pdf', side_effect=capter):
+            for generer in (builders.generate_pv_reception, builders.generate_bon_livraison):
+                generer(self.inst)
+        self.assertEqual(len(rendus), 2)
+        for html in rendus:
+            for interdit in ('prix_achat', 'arge brute', 'oût prévu', 'dépensé', '3000.00', '3 000,00', '1 000,00'):
+                self.assertNotIn(interdit, html)
 
     def test_administrateur_sans_cout(self):
         r = self._argent(self.admin)

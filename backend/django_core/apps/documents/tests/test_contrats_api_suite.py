@@ -260,20 +260,20 @@ class LienPublicConformeAuSchemaTests(TestCase):
             self._conforme(200, 'get', jeton)
 
 
-def vente_a_facture_partielle(prix, factures, paye):
+def vente_a_montants_factures(prix, factures, paye):
     """La vente 30 / 60 / 10 de ``prix`` : ``factures`` = les montants émis
     pour les premières tranches, ``paye`` = le total encaissé, au plus ancien."""
     paiements, reste = [], Decimal(paye)
-    for jour, montant in zip(('2026-12-01', '2026-12-16'), factures):
+    for jour, montant in zip(('2026-12-01', '2026-12-16', '2026-12-20'), factures):
         part = min(reste, Decimal(montant))
         reste -= part
         paiements += [(jour, str(part))] if part else []
     vente = vente_pure(prix=prix, paiements=paiements)
-    EP.poser_cibles_facturees(vente['tranches'], {
+    EP.poser_montants_factures(vente['tranches'], {
         'factures_parts': [(SimpleNamespace(pk=i, cle_tranche=f't{i + 1}'), 1)
                            for i in range(len(factures))],
         'tranches': [{
-            'cle': t['cle'], 'unite': 'pct',
+            'cle': t['cle'],
             'statut': 'emise' if i < len(factures) else 'a_faire',
             'facture_id': i if i < len(factures) else None,
             'montant_ttc': Decimal(factures[i]) if i < len(factures) else t['montant'],
@@ -281,54 +281,87 @@ def vente_a_facture_partielle(prix, factures, paye):
     return vente
 
 
-class TrancheRegleeTests(SimpleTestCase):
-    """Garde du lot 4, B1 : une tranche n'est dite réglée que si le payé
-    couvre le montant imprimé, à un arrondi près (D-ACTR-6)."""
+class TrancheFactureeAUnAutreMontantTests(SimpleTestCase):
+    """D-ACTR-6, précisée par le fondateur le 25/12/2026 : la ligne imprime le
+    montant FACTURÉ et son état suit le payé contre ce montant ; l'écart avec
+    le convenu passe au solde final. Somme des lignes = le contrat, somme des
+    restes = le reste total."""
 
-    #: Chantiers 75 et 76 : la livraison (60 %) facturée 40 % et payée.
+    #: (prix, factures, payé) → montants imprimés, restes, réclamé à la livraison.
     CAS = {
-        75: (vente_a_facture_partielle('81000', ('24300', '32400'), '56700'),
-             ['24300.00', '48600.00', '8100.00'],
-             ['0.00', '16200.00', '8100.00'], '24300.00'),
-        76: (vente_a_facture_partielle('70000', ('21000', '28000'), '49000'),
-             ['21000.00', '42000.00', '7000.00'],
-             ['0.00', '14000.00', '7000.00'], '21000.00'),
+        'livraison facturée 32 400 pour 48 600, payée': (
+            ('81000', ('24300', '32400'), '56700'),
+            ['24300.00', '32400.00', '24300.00'], ['0.00', '0.00', '24300.00'], '0.00'),
+        'acompte de 20 000 pour 33 120, payé': (
+            ('110400', ('20000',), '20000'),
+            ['20000.00', '66240.00', '24160.00'], ['0.00', '66240.00', '24160.00'], '66240.00'),
+        'écart de 96 DH': (
+            ('110400', ('33024',), '33024'),
+            ['33024.00', '66240.00', '11136.00'], ['0.00', '66240.00', '11136.00'], '66240.00'),
+        'facture payée en partie': (
+            ('81000', ('24300', '32400'), '44300'),
+            ['24300.00', '32400.00', '24300.00'], ['0.00', '12400.00', '24300.00'], '12400.00'),
+        'rien de facturé': (
+            ('81000', (), '0'),
+            ['24300.00', '48600.00', '8100.00'], ['24300.00', '48600.00', '8100.00'], '72900.00'),
+        'solde facturé 5 000 pour 8 100, payé': (
+            ('81000', ('24300', '48600', '5000'), '77900'),
+            ['24300.00', '48600.00', '8100.00'], ['0.00', '0.00', '3100.00'], '0.00'),
+        'facturé au-dessus : le solde baisse, puis la tranche à facturer': (
+            ('81000', ('34300',), '34300'),
+            ['34300.00', '46700.00', '0.00'], ['0.00', '46700.00', '0.00'], '46700.00'),
     }
 
-    def test_pv_des_deux_chantiers_ne_disent_pas_regle_ce_qui_ne_l_est_pas(self):
-        for pk, (vente, montants, restes, total) in self.CAS.items():
-            for type_acte, variante, etats, du in (
-                    (T.LIVRAISON, T.RESTE_A_REGLER, ['regle', 'exigible', 'a_venir'], restes[1]),
-                    (T.RECEPTION, '', ['regle', 'exigible', 'exigible'], total)):
+    def test_la_ligne_dit_le_facture_et_les_sommes_restent_vraies(self):
+        for cas, (vente, montants, restes, du) in self.CAS.items():
+            vente = vente_a_montants_factures(*vente)
+            for type_acte in (T.LIVRAISON, T.RECEPTION):
                 for langue in T.LANGUES:
-                    with self.subTest(pk, acte=type_acte, langue=langue):
+                    with self.subTest(cas, acte=type_acte, langue=langue):
+                        variante = T.RESTE_A_REGLER if type_acte == T.LIVRAISON else ''
                         c = Ecran(type_acte, variante, vente=vente).lire(langue)
                         lignes, p = c['echeancier'], c['paiement']
                         self.assertEqual([t['montant_ttc'] for t in lignes], montants)
-                        self.assertEqual([t['statut'] for t in lignes], etats)
                         self.assertEqual([t['reste_ttc'] for t in lignes], restes)
-                        self.assertEqual(sum(Decimal(t['reste_ttc']) for t in lignes),
-                                         Decimal(p['reste_a_regler']))
-                        self.assertEqual((p['reste_a_regler'], p['exigible_maintenant']),
-                                         (total, du))
+                        self.assertEqual([t['statut'] == 'regle' for t in lignes],
+                                         [r == '0.00' for r in restes])
+                        self.assertEqual(sum(map(Decimal, montants)), vente['prix_ttc'])
+                        self.assertEqual(sum(map(Decimal, restes)), Decimal(p['reste_a_regler']))
+                        if type_acte == T.LIVRAISON:
+                            self.assertEqual(p['exigible_maintenant'], du)
 
-    def test_version_tranche_reglee_refusee_tant_que_le_convenu_manque(self):
+    def test_tous_les_actes_impriment_le_facture(self):
+        """Contrat compris : même échéancier dans les cinq actes."""
+        from apps.documents.contrats.rendu import composants as C
+        vente = vente_a_montants_factures('81000', ('24300', '32400'), '81000')
+        for type_acte, variante in ((T.CONTRAT, ''), (T.LIVRAISON, T.TRANCHE_REGLEE),
+                                    (T.RECEPTION, ''), (T.CLOTURE, '')):
+            with self.subTest(type_acte):
+                c = Ecran(type_acte, variante, vente=vente).lire('fr')
+                self.assertEqual([t['montant_ttc'] for t in c['echeancier']],
+                                 ['24300.00', '32400.00', '24300.00'])
+                self.assertEqual([t['pourcentage'] for t in c['echeancier']], ['30', '40', '30'])
+        frise = C.frise(c['echeancier'], avec_etats=True).replace('\u202f', ' ').replace('\xa0', ' ')
+        self.assertIn('32 400,00 DH', frise)
+        self.assertNotIn('48 600', frise)
+
+    def test_version_tranche_reglee_des_que_le_facture_est_paye(self):
+        acte = acte_pur(T.LIVRAISON, T.TRANCHE_REGLEE)
+        self.assertIsNone(K.paiement_suppose(
+            acte, vente_a_montants_factures('81000', ('24300', '32400'), '56700')))
         self.assertEqual(
-            K.paiement_suppose(acte_pur(T.LIVRAISON, T.TRANCHE_REGLEE), self.CAS[75][0]),
-            {'cible': Decimal('72900.00'), 'paye': Decimal('56700')})
+            K.paiement_suppose(acte, vente_a_montants_factures(
+                '81000', ('24300', '32400'), '44300'))['cible'], Decimal('56700.00'))
 
-    def test_borne_de_l_arrondi(self):
-        """100 DH : encore un arrondi ; un centime de plus : une facture partielle."""
-        for facture, statut, reste in (('24200', 'regle', '0.00'),
-                                       ('24199.99', 'exigible', '100.01')):
-            vente = vente_a_facture_partielle('81000', (facture,), facture)
-            ligne = Ecran(T.LIVRAISON, T.RESTE_A_REGLER, vente=vente).lire('fr')['echeancier'][0]
-            self.assertEqual((ligne['statut'], ligne['reste_ttc']), (statut, reste))
-
-    def test_les_arrondis_ne_se_cumulent_pas_au_dela_de_la_borne(self):
-        vente = vente_a_facture_partielle('81000', ('24240', '48540'), '72780')
-        lignes = Ecran(T.RECEPTION, '', vente=vente).lire('fr')['echeancier']
-        self.assertEqual([t['reste_ttc'] for t in lignes], ['0.00', '120.00', '8100.00'])
+    def test_l_ecart_ne_va_jamais_a_l_organisme_financeur(self):
+        vente = vente_pure(prix='81000')
+        vente['tranches'][2]['payeur'] = 'tiers'
+        EP.poser_montants_factures(vente['tranches'], {
+            'factures_parts': [(SimpleNamespace(pk=1, cle_tranche='t1'), 1)],
+            'tranches': [{'cle': 't1', 'statut': 'emise', 'facture_id': 1,
+                          'montant_ttc': Decimal('20000')}]})
+        self.assertEqual([t['montant'] for t in vente['tranches']],
+                         [Decimal('20000'), Decimal('52900.00'), Decimal('8100.00')])
 
     def test_aucune_dette_reconnue_quand_rien_n_est_du(self):
         """m3 : « s'élèvent à 0,00 DH (). Le Client reconnaît […] devoir »."""

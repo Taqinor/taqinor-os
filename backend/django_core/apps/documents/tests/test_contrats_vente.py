@@ -864,6 +864,7 @@ class DureeDePosePurTests(SimpleTestCase):
         """Les écritures demandées au service du chantier pendant l'émission :
         ``[(société, chantier, mois)]``."""
         acte.pk, acte.chantier_id, acte.company_id = 11, acte.chantier.pk, 1
+        acte.preuve, acte.chantier.client_id = {}, 5
         acte.save = mock.Mock()
         modeles = {T.CONTRAT: SimpleNamespace(
             surcharges={'garanties': modele}, surcharges_ar={})} if modele else {}
@@ -883,6 +884,7 @@ class DureeDePosePurTests(SimpleTestCase):
                 mock.patch('apps.installations.services_garantie.'
                            'poser_garantie_installation_mois', poser):
             S.emettre(acte)
+        self.assertEqual(acte.preuve, {'client_id': 5})  # la fiche nommée
         return ecrites
 
     def test_la_duree_imprimee_s_ecrit_sur_un_chantier_sans_duree(self):
@@ -1422,17 +1424,16 @@ class FriseExigibleTests(SimpleTestCase):
                     if t['statut'] == 'exigible'), Decimal('99360.00'))
 
 
-def vente_facturee(prix, facture, paye=None, *, statut='emise', cle='t1',
-                   unite='pct'):
+def vente_facturee(prix, facture, paye=None, *, statut='emise', cle='t1'):
     """La vente 30 / 60 / 10 dont l'acompte porte une facture de ``facture``
     (``cle`` : la clé que porte la facture)."""
     vente = vente_pure(prix=prix, paiements=[('2026-12-02', paye)]
                        if paye else [])
     tranches = vente['tranches']
-    EP.poser_cibles_facturees(tranches, {
+    EP.poser_montants_factures(tranches, {
         'factures_parts': [(SimpleNamespace(pk=7, cle_tranche=cle), 1)],
         'tranches': [{
-            'cle': t['cle'], 'unite': unite,
+            'cle': t['cle'],
             'statut': 'a_faire' if i else statut,
             'facture_id': None if i else 7,
             'montant_ttc': t['montant'] if i else Decimal(facture),
@@ -1441,8 +1442,8 @@ def vente_facturee(prix, facture, paye=None, *, statut='emise', cle='t1',
 
 
 class EtatFacturePursTests(SimpleTestCase):
-    """D-ACTR-6 : l'état et le dû suivent la facture, les montants imprimés
-    restent ceux de l'échéancier convenu."""
+    """D-ACTR-6, précisée le 25/12/2026 : la ligne imprime le montant FACTURÉ,
+    l'état et le dû le suivent, l'écart passe au solde final."""
 
     def _lire(self, vente, langue='fr', variante=T.RESTE_A_REGLER,
               type_acte=T.LIVRAISON):
@@ -1459,23 +1460,23 @@ class EtatFacturePursTests(SimpleTestCase):
                 self.assertEqual([t['statut'] for t in lignes],
                                  ['regle', 'exigible', 'a_venir'])
                 self.assertEqual(lignes[0]['regle_le'], '2026-12-02')
-                self.assertEqual([t['montant_ttc'] for t in lignes],
-                                 ['33120.00', '66240.00', '11040.00'])
+                self.assertEqual([t['montant_ttc'] for t in lignes], ['33024.00', '66240.00', '11136.00'])
+                self.assertEqual([t['pourcentage'] for t in lignes], ['29.91', '60', '10.09'])
                 self.assertEqual([t['reste_ttc'] for t in lignes],
                                  ['0.00', '66240.00', '11136.00'])
-                # 99 264 facturés jusqu'au matériel, moins 33 024 payés.
                 self.assertEqual(p['exigible_maintenant'], '66240.00')
                 self.assertEqual(p['restera_ensuite'], '11136.00')
                 self.assertEqual(p['reste_a_regler'], '77376.00')
-                self.assertNotIn('cible_facturee', str(c))
+                self.assertNotIn('montant_convenu', str(c))
 
     def test_acompte_facture_au_dessus_du_convenu(self):
-        """Payé au montant convenu : il manque un écart d'arrondi facturé,
-        jamais 880 DH sur une ligne imprimée et payée en entier."""
-        for facture, restes in (('33200', ['80.00', '66240.00', '10960.00']),
-                                ('34000', ['0.00', '66240.00', '11040.00'])):
-            c = self._lire(vente_facturee('110400', facture, '33120'))
-            self.assertEqual([t['reste_ttc'] for t in c['echeancier']], restes)
+        """Payé au montant convenu : la ligne dit ce que la facture ajoute."""
+        c = self._lire(vente_facturee('110400', '34000', '33120'))
+        self.assertEqual([t['montant_ttc'] for t in c['echeancier']],
+                         ['34000.00', '66240.00', '10160.00'])
+        self.assertEqual([t['reste_ttc'] for t in c['echeancier']],
+                         ['880.00', '66240.00', '10160.00'])
+        self.assertEqual(c['echeancier'][0]['statut'], 'exigible')
 
     def test_tranche_reglee_exige_le_montant_facture(self):
         acte = acte_pur(T.LIVRAISON, T.TRANCHE_REGLEE)
@@ -1490,14 +1491,14 @@ class EtatFacturePursTests(SimpleTestCase):
             Decimal('99264.00'))
 
     def test_sans_facture_qui_porte_la_tranche_rien_ne_change(self):
-        """Brouillon, facture sans clé, tranche convenue en dirhams : le
-        convenu fait foi, comme sans aucune facture."""
+        """Brouillon, facture sans clé, facture corrigée à zéro : le convenu
+        fait foi, comme sans aucune facture."""
         temoin = vente_pure(prix='110400', paiements=[('2026-12-02', '33024')])
-        for cas in ({'statut': 'brouillon'}, {'cle': ''},
-                    {'unite': 'montant'}):
-            with self.subTest(cas):
+        for facture, cas in (('33024', {'statut': 'brouillon'}),
+                             ('33024', {'cle': ''}), ('0', {})):
+            with self.subTest(facture=facture, **cas):
                 self.assertEqual(
-                    vente_facturee('110400', '33024', '33024', **cas), temoin)
+                    vente_facturee('110400', facture, '33024', **cas), temoin)
 
     def test_aucun_ecart_nouveau(self):
         """Un acte émis avant la facture ne se rouvre pas."""
@@ -1544,7 +1545,7 @@ class EtatFactureTests(TestCase):
                                  ['regle', 'exigible', 'a_venir'])
                 self.assertEqual(c['echeancier'][0]['regle_le'], '2026-12-02')
                 self.assertEqual([t['montant_ttc'] for t in c['echeancier']],
-                                 ['16560.00', '33120.00', '5520.00'])
+                                 ['16464.00', '33120.00', '5616.00'])
                 self.assertEqual(c['paiement']['exigible_maintenant'],
                                  '33120.00')
 

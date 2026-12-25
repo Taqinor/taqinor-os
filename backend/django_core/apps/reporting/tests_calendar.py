@@ -250,6 +250,50 @@ class TestCalendar(TestCase):
         self.assertEqual((inst.date_pose_prevue, pose.date_prevue),
                          (self._jour(3), self._jour(3)))
 
+    def test_le_directeur_passe_outre_une_absence_avec_sa_trace(self):
+        """ACHT1931 — même absence, geste du Directeur : le refus lui est
+        MARQUÉ ; avec l'en-tête, la pose et la date du chantier bougent
+        ensemble et le journal garde qui, quoi et pourquoi."""
+        from core import passe_outre
+        from django.apps import apps as django_apps
+        from apps.installations.models import Equipe, IndisponibiliteRessource
+        AuditLog = django_apps.get_model('audit', 'AuditLog')
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Nord')
+        IndisponibiliteRessource.objects.create(
+            company=self.company, equipe=equipe,
+            date_debut=self._jour(6), date_fin=self._jour(6))
+        inst = self._chantier(reference='CH-AD', date_pose_prevue=self._jour(3))
+        pose = self._pose(inst, 3, equipe_ref=equipe)
+        directeur = User.objects.create_user(
+            username='cal_dir_abs', password='x', role_legacy='admin', company=self.company)
+        entete = {'HTTP_' + passe_outre.ENTETE.upper().replace('-', '_'): passe_outre.VALEUR}
+        corps = {'type': 'pose', 'id': inst.pk, 'date': self._jour(6).isoformat(),
+                 'motif_passe_outre': 'Renfort trouvé'}
+
+        def glisser(**entetes):
+            api = APIClient()
+            api.credentials(
+                HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(directeur)}', **entetes)
+            resp = api.post('/api/django/reporting/calendar/reschedule/', corps, format='json')
+            inst.refresh_from_db()
+            pose.refresh_from_db()
+            return resp
+        traces = AuditLog.objects.filter(detail__startswith=passe_outre.PREFIXE_JOURNAL)
+        resp = glisser()
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertEqual(resp.data[passe_outre.CLE], passe_outre.VALEUR)
+        self.assertEqual((inst.date_pose_prevue, pose.date_prevue),
+                         (self._jour(3), self._jour(3)))
+        self.assertFalse(traces.exists())
+        resp = glisser(**entete)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual((inst.date_pose_prevue, pose.date_prevue),
+                         (self._jour(6), self._jour(6)))
+        trace = traces.get()
+        self.assertEqual(trace.user_id, directeur.pk)
+        for attendu in ('malgré une absence déclarée', 'Équipe Nord', 'Renfort trouvé'):
+            self.assertIn(attendu, trace.detail)
+
     def test_reschedule_rejects_computed_type(self):
         resp = self.api.post(
             '/api/django/reporting/calendar/reschedule/',

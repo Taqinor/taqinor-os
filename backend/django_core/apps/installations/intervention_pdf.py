@@ -218,7 +218,10 @@ def _consommation_payload(intervention):
     sont le prévu recopié à la simple ouverture de l'onglet « Consommé »
     (``field_capture.ensure_consommation``) et rien ne distingue une quantité
     confirmée d'une quantité pré-remplie. L'écran du bureau, lui, lit
-    ``MaterielConsommationSerializer``."""
+    ``MaterielConsommationSerializer``.
+
+    Panneaux et onduleurs : jamais plus que les séries relevées sur le chantier,
+    quand il y en a (``selectors_lot.poses_au_plus``)."""
     from core.texte_libre import pour_document
     cons = getattr(intervention, 'consommation', None)
     if cons is None or not cons.valide:
@@ -230,12 +233,20 @@ def _consommation_payload(intervention):
     materiel = sans_prestations(
         {li.produit_id: li.produit for li in lignes if li.produit_id},
         getattr(getattr(intervention, 'installation', None), 'bom', None))
+    from .selectors_lot import poses_au_plus
+    reste = poses_au_plus(
+        intervention.installation, materiel.values()) if materiel else {}
+    dites = {}
+    for li in lignes:
+        dites[id(li)] = min(li.quantite_utilisee, reste.get(li.produit_id, li.quantite_utilisee))
+        if li.produit_id in reste:  # deux lignes d'un article : jamais deux fois ses séries
+            reste[li.produit_id] -= dites[id(li)]
     return [
         {
             'designation': _designation_imprimee(li, du_devis=not li.hors_nomenclature),
             'quantite_prevue': li.quantite_prevue,
-            'quantite_utilisee': li.quantite_utilisee,
-            'variance': li.variance,
+            'quantite_utilisee': dites[id(li)],
+            'variance': dites[id(li)] - (li.quantite_prevue or 0),
             'justification': pour_document(li.justification),
             'hors_nomenclature': li.hors_nomenclature,
         }

@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 
 from django.core import signing
 
+from . import identite_client as IC
 from . import types as T
 
 _SEL = 'documents.contrats.lien-public'
@@ -60,8 +61,10 @@ _SALUTS = {'fr': ('Bonjour {nom},', 'Bonjour,'),
 
 
 def envoyable(acte):
-    """L'acte peut-il être remis au client ? Émis ou signé, chantier vivant."""
-    return acte.statut in STATUTS_ENVOYABLES and not acte.chantier.annule
+    """L'acte peut-il être remis au client ? Émis ou signé, chantier vivant,
+    et établi au nom du client d'aujourd'hui (``identite_client``)."""
+    return (acte.statut in STATUTS_ENVOYABLES and not acte.chantier.annule
+            and not IC.autre_client(acte))
 
 
 def signable_a_distance(acte):

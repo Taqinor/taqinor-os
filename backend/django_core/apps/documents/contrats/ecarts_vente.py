@@ -17,7 +17,8 @@ def _echeancier_change(figees, vives):
     celle-ci porte le montant tapé de sa facture, ce n'est pas un changement
     de la vente (D-ACTR-14)."""
     return len(figees) != len(vives) or any(
-        _d(figee.get('montant_ttc')) != vive['montant']
+        _d(figee.get('montant_ttc')) not in (
+            vive['montant'], vive.get('montant_convenu'))
         for figee, vive in zip(figees[:-1], vives)
         if not vive.get('couverte'))
 

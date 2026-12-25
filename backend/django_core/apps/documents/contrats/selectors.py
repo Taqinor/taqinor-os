@@ -10,6 +10,7 @@ from . import ecarts_vente as E
 from . import gabarits as G
 from . import liens as L
 from . import faits_chantier
+from . import identite_client as IC
 from . import types as T
 
 
@@ -88,7 +89,8 @@ def _drapeaux(acte, lecture, actes_du_chantier, droits=None):
                           and acte.statut == T.BROUILLON),
         'peut_emettre': peut_emettre,
         'peut_signer': (not annule and acte.statut == T.EMIS
-                        and acte.type != T.CLOTURE),
+                        and acte.type != T.CLOTURE
+                        and not IC.autre_client(acte)),
         'peut_rouvrir': not annule and acte.statut == T.EMIS,
         # Remettre l'acte au client (WhatsApp) : qui émet un acte le remet.
         'peut_envoyer': not annule and L.envoyable(acte),
@@ -154,10 +156,12 @@ def resume_acte(acte, lecture, actes_du_chantier, *, documents,
         # l'étape du chantier (ACTR63), qui ne porte aucun montant et retient
         # celui qui fait signer un procès-verbal trop tôt.
         # ACTR62 : un PDF non rangé se dit à qui peut télécharger CET acte.
+        # Établi au nom de l'ancien client : dit à tous, sans aucun montant.
         'avertissements': (
-            (K.avertissements(acte, contenu_fr, lecture) if voit
-             else faits_chantier.avertissements_etape(acte) if ouvert
-             else [])
+            IC.avertissement_autre_client(acte)
+            + (K.avertissements(acte, contenu_fr, lecture) if voit
+               else faits_chantier.avertissements_etape(acte) if ouvert
+               else [])
             + (pdfs_non_ranges(acte, documents) if pdf_dit else [])),
         'peut_modifier': drapeaux['peut_modifier'],
         'peut_emettre': drapeaux['peut_emettre'],
@@ -312,7 +316,7 @@ def acte_du_lien_public(acte_id, version):
     client sans compte."""
     from ..models import ActeContractuel
     acte = (ActeContractuel.objects
-            .select_related('chantier', 'chantier__company')
+            .select_related('chantier', 'chantier__client', 'chantier__company')
             .filter(pk=acte_id).first())
     if acte is None or acte.version != version or not L.envoyable(acte):
         return None
