@@ -493,8 +493,8 @@ def _active_reservations():
 # trois sources qui vivent dans D'AUTRES apps, sans JAMAIS importer leurs
 # modèles (règle de modularité CLAUDE.md, contrat import-linter) :
 #   * devis du programme (``ProjetDevis`` → ``ventes.Devis``) — montant contracté
-#     CLIENT (HT/TTC), lu via ``apps.get_model('ventes', 'Devis')`` (lecture
-#     ORM, aucune arête d'import au chargement) ;
+#     CLIENT (HT/TTC), lu via ``apps.ventes.selectors_listes``
+#     (import LOCAL à la fonction) ;
 #   * coûts fournisseur rattachés (``BudgetEngagement`` → BCF / facture
 #     fournisseur) — engagé = montant commandé du BCF, dépensé = montant facturé,
 #     lus via ``apps.stock.selectors`` (import LOCAL à la fonction) ;
@@ -514,18 +514,17 @@ def _dec(value):
 
 
 def _devis_totaux_programme(projet):
-    """(Σ total HT, Σ total TTC) des devis rattachés au programme. Lu via
-    ``apps.get_model`` — aucune arête d'import vers ``ventes`` au chargement. Un
+    """(Σ total HT, Σ total TTC) des devis rattachés au programme. Lu par le
+    sélecteur de ``ventes`` (import LOCAL), borné à la société du programme. Un
     devis introuvable / illisible dégrade à 0."""
     from decimal import Decimal
-    from django.apps import apps as django_apps
+    from apps.ventes.selectors_listes import devis_de_la_societe
     devis_ids = list(projet.devis.values_list('devis_id', flat=True))
     if not devis_ids:
         return Decimal('0'), Decimal('0')
-    devis_model = django_apps.get_model('ventes', 'Devis')
     total_ht = Decimal('0')
     total_ttc = Decimal('0')
-    for devis in devis_model.objects.filter(id__in=devis_ids):
+    for devis in devis_de_la_societe(projet.company_id, devis_ids):
         try:
             total_ht += _dec(devis.total_ht)
             total_ttc += _dec(devis.total_ttc)
@@ -564,12 +563,10 @@ def _engagements_fournisseur(budget, company):
 
 def _facture_fournisseur_ht(company, facture_id):
     """Montant HT d'une facture fournisseur scopée société (0 si introuvable).
-    Lu via ``apps.get_model`` — aucune arête d'import vers ``stock`` au
-    chargement."""
+    Lu par le sélecteur d'``achats`` (import LOCAL)."""
     from decimal import Decimal
-    from django.apps import apps as django_apps
-    model = django_apps.get_model('achats', 'FactureFournisseur')
-    fac = model.objects.filter(id=facture_id, company=company).first()
+    from apps.achats.selectors import facture_fournisseur_de
+    fac = facture_fournisseur_de(company, facture_id)
     if fac is None:
         return Decimal('0')
     return _dec(fac.montant_ht)
@@ -611,7 +608,7 @@ def budget_projet_synthese(budget):
 
     Le ``depassement`` est vrai quand le dépensé total dépasse le budget total
     majoré du seuil (``budget × (1 + seuil/100)``). Lecture seule, import-linter
-    safe (lectures cross-app via sélecteurs / ``apps.get_model``)."""
+    safe (lectures cross-app via les sélecteurs des apps cibles)."""
     from decimal import Decimal
     company = budget.company
     projet = budget.projet
@@ -674,29 +671,25 @@ def budget_projet_synthese(budget):
 # main-d'œuvre des chantiers) → marge brute + marge %. Il RÉUTILISE l'agrégation
 # des coûts réels de FG294 (``_engagements_fournisseur`` + ``_main_oeuvre_reelle``)
 # et lit les apps ``ventes``/``stock`` SANS importer leurs modèles
-# (``apps.get_model`` + ``apps.stock.selectors`` — import-linter safe). Toute
+# (sélecteurs des apps cibles, imports LOCAUX — import-linter safe). Toute
 # donnée manquante DÉGRADE proprement à 0 ; AUCUN statut n'est touché.
 
 def _factures_revenu_programme(projet, company):
     """(Σ revenu HT, Σ revenu TTC) des factures CLIENT émises sur les devis du
-    programme. Lu via ``apps.get_model('facturation', 'Facture')`` — aucune
-    arête d'import vers ``facturation`` au chargement (ODX17 — Facture a
+    programme. Lu par le sélecteur de ``facturation`` (import
+    LOCAL ; ODX17 — Facture a
     déménagé de ``ventes`` vers ``facturation``, même table physique). Les
     factures ANNULÉES sont exclues (elles ne sont pas un revenu). Une facture
     introuvable / illisible dégrade à 0. Le revenu est scopé société (jamais
     la facture d'une autre société)."""
     from decimal import Decimal
-    from django.apps import apps as django_apps
+    from apps.facturation.selectors import factures_non_annulees_des_devis
     devis_ids = list(projet.devis.values_list('devis_id', flat=True))
     if not devis_ids:
         return Decimal('0'), Decimal('0')
-    facture_model = django_apps.get_model('facturation', 'Facture')
     revenu_ht = Decimal('0')
     revenu_ttc = Decimal('0')
-    factures = (facture_model.objects
-                .filter(devis_id__in=devis_ids, company=company)
-                .exclude(statut='annulee'))
-    for facture in factures:
+    for facture in factures_non_annulees_des_devis(company, devis_ids):
         try:
             revenu_ht += _dec(facture.total_ht)
             revenu_ttc += _dec(facture.total_ttc)
@@ -722,7 +715,7 @@ def projet_pnl(projet):
       ``devise`` ; ``revenu`` (ht/ttc) ; ``couts`` (par catégorie + total) ;
       ``marge_brute`` (revenu HT − coûts) ; ``marge_pct`` (marge / revenu HT,
       0 si revenu nul) ; ``main_oeuvre_jours_reels``. Lecture seule, import-linter
-      safe (lectures cross-app via ``apps.get_model`` / ``apps.stock.selectors``).
+      safe (lectures cross-app via les sélecteurs des apps cibles).
     """
     from decimal import Decimal
     company = projet.company
@@ -1709,12 +1702,11 @@ def rfq_comparatif(rfq):
 
 def bcf_montant_achat(company, bcf_id):
     """FG312 — total d'achat HT d'un bon de commande fournisseur scopé société
-    (0 si introuvable). Lu via ``apps.get_model`` — aucune arête d'import vers
-    ``stock`` au chargement. Montant INTERNE."""
+    (0 si introuvable). Lu par le sélecteur de ``stock`` (import LOCAL).
+    Montant INTERNE."""
     from decimal import Decimal
-    from django.apps import apps as django_apps
-    model = django_apps.get_model('achats', 'BonCommandeFournisseur')
-    bcf = model.objects.filter(id=bcf_id, company=company).first()
+    from apps.stock.selectors import get_bon_commande_fournisseur
+    bcf = get_bon_commande_fournisseur(company, bcf_id)
     if bcf is None:
         return Decimal('0')
     return _dec(bcf.total_achat)
@@ -2570,24 +2562,26 @@ def intervention_rapport_public_payload(interv, request=None):
     mêmes données que le PDF F19 (photos avant/après, réserves, matériel
     consommé SANS prix d'achat ni marge, signature), plus un lien de
     téléchargement du PDF. Aucune donnée interne."""
-    from . import intervention_pdf
+    from . import intervention_pdf, jours_reels
+    from .suivi_client import _societe
 
     inst = interv.installation
     return {
+        # PC3-04 — marque et contact, comme la page de suivi et comme le PDF.
+        'societe': _societe(interv.company),
         'statut': interv.statut,
         'statut_display': interv.get_statut_display(),
         'type_intervention_display': interv.get_type_intervention_display(),
         'chantier_reference': getattr(inst, 'reference', None),
         'site_ville': getattr(inst, 'site_ville', None),
-        'date_realisee': (
-            interv.date_realisee.isoformat() if interv.date_realisee else None),
+        'date_realisee': jours_reels.jour_du_compte_rendu(interv),
         'equipe': intervention_pdf._equipe_payload(interv),
         # APDF38 — URL tokenisées (route publique), plus le téléchargement
         # authentifié de ``records``.
         'photos': intervention_pdf._photos_payload(
             interv, public_token=interv.lien_rapport_token, request=request),
         'serials': intervention_pdf._serials_payload(interv),
-        'consommation': intervention_pdf._consommation_payload(interv),
+        'consommation': intervention_pdf._consommation_payload(interv, public=True),
         'reserves': intervention_pdf._reserves_payload(interv),
         'signataire_nom': intervention_pdf._signataire_imprime(interv) or None,
         'signe_le': interv.signe_le.isoformat() if interv.signe_le else None,
@@ -2993,11 +2987,11 @@ def prochain_jalon_client_portail(company, client_id):
     plus récent (non annulé) en premier."""
     from apps.portail.selectors import jalons_du_chantier
 
-    from .models import Installation
+    from . import jours_reels, models
 
     if company is None or not client_id:
         return None
-    chantiers = (Installation.objects
+    chantiers = (models.Installation.objects
                  .filter(company=company, client_id=client_id, annule=False)
                  .order_by('-date_creation')
                  .values_list('id', 'reference'))
@@ -3008,8 +3002,7 @@ def prochain_jalon_client_portail(company, client_id):
             return {
                 'chantier_id': chantier_id,
                 'chantier_reference': reference,
-                'libelle': jalon.libelle,
-                'date_jalon': jalon.date_jalon,
+                **jours_reels.jalon_dit(company, chantier_id, jalon),
             }
     return None
 
@@ -3146,8 +3139,8 @@ def recette_ci_portail(company, client_id, chantier_id):
     chantier = chantier_du_client_portail_obj(company, client_id, chantier_id)
     if chantier is None:
         return None
-    from .models import CommissioningRecord
-    record = CommissioningRecord.objects.filter(
+    from . import jours_reels, models
+    record = models.CommissioningRecord.objects.filter(
         installation=chantier).first()
     if record is None:
         return None
@@ -3169,7 +3162,7 @@ def recette_ci_portail(company, client_id, chantier_id):
              'date_echeance': (r.date_echeance.isoformat()
                                if r.date_echeance else None)}
             for rang, r in enumerate(reserves_ouvertes(chantier), start=1)],
-        'date_reception_provisoire': reception['date_reception_provisoire'],
+        'date_reception_provisoire': jours_reels.jour_de_reception_provisoire(chantier),
         'date_reception_definitive': reception['date_reception_definitive'],
     }
 
@@ -3510,26 +3503,17 @@ _LIBELLES_TYPE_SERIE = {
 
 def produits_porteurs_de_serie(installation):
     """``[(produit, quantité attendue)]`` — produits de la nomenclature gelée
-    (``quantites_nomenclature_chantier``) qui entreront au parc SAV, donc
-    PORTENT un n° de série (catégorie hors
-    ``sav.selectors.types_equipement_hors_parc`` ; une catégorie non typée
-    entre, comme au balayage du parc). Ordre de la nomenclature."""
-    from apps.sav.selectors import types_equipement_hors_parc
-    from apps.stock.selectors import get_produit_scoped
+    (``quantites_nomenclature_chantier``) qui PORTENT un n° de série
+    (``selectors_lot.porteurs_de_serie``, une requête pour tous). Ordre de la
+    nomenclature."""
+    from .selectors_lot import porteurs_de_serie
     if installation is None:
         return []
-    hors_parc = types_equipement_hors_parc()
-    out = []
-    for produit_id, qte in quantites_nomenclature_chantier(
-            installation).items():
-        produit = get_produit_scoped(installation.company, produit_id)
-        if produit is None or qte <= 0:
-            continue
-        categorie = getattr(produit, 'categorie', None)
-        if getattr(categorie, 'type_equipement', None) in hors_parc:
-            continue
-        out.append((produit, int(qte)))
-    return out
+    quantites = quantites_nomenclature_chantier(installation)
+    produits = {p.pk: p for p in porteurs_de_serie(
+        installation.company, quantites).select_related('categorie')}
+    return [(produits[pid], int(qte)) for pid, qte in quantites.items()
+            if pid in produits and qte > 0]
 
 
 def produit_par_designation(porteurs, designation):
@@ -3544,80 +3528,20 @@ def produit_par_designation(porteurs, designation):
 
 
 def serials_attendus_intervention(intervention):
-    """Contrat ``contract_samples/intervention_serials_attendus.json`` —
-    par produit porteur de série de la nomenclature gelée du chantier :
-    attendu (quantité), relevé (séries d'intervention ``ComponentSerial`` non
-    vides de TOUTES les interventions du chantier + équipements du parc déjà
-    sériés, dédoublonnés par n° casse ignorée), manquant, séries. Un relevé
-    sans ``produit`` dont la désignation désigne un seul produit porteur
-    compte pour ce produit (même règle que la poussée au parc). Aucun prix.
-    Lecture pure, bornée à la société de l'intervention."""
-    from apps.sav.selectors import equipements_series_du_chantier
-    from .models import ComponentSerial
+    """Contrat ``contract_samples/intervention_serials_attendus.json`` : le
+    compte des séries du CHANTIER de l'intervention
+    (``selectors_lot.series_du_chantier``, lu aussi par la fiche). Lecture
+    pure, bornée à la société de l'intervention. Aucun prix."""
+    from .selectors_lot import series_du_chantier
     inst = getattr(intervention, 'installation', None)
-    vide = {'intervention': intervention.pk,
-            'installation': getattr(inst, 'pk', None),
-            'complet': True, 'nb_attendus': 0, 'nb_releves': 0,
-            'produits': []}
-    if inst is None:
-        return vide
-    company = intervention.company
-    porteurs = produits_porteurs_de_serie(inst)
-    if not porteurs:
-        return vide
-    vus = set()
-    par_produit = {}
-    releves = (ComponentSerial.objects
-               .filter(company=company, intervention__installation=inst)
-               .exclude(numero_serie='').order_by('id'))
-    for s in releves:
-        numero = (s.numero_serie or '').strip()
-        cle = numero.upper()
-        if not numero or cle in vus:
-            continue
-        produit_id = s.produit_id
-        if produit_id is None:
-            match = produit_par_designation(porteurs, s.designation)
-            produit_id = getattr(match, 'pk', None)
-        if produit_id is None:
-            continue
-        vus.add(cle)
-        par_produit.setdefault(produit_id, []).append({
-            'id': s.pk, 'numero_serie': numero,
-            'intervention': s.intervention_id, 'source': 'intervention'})
-    for eq in equipements_series_du_chantier(company, inst.pk):
-        numero = (eq['numero_serie'] or '').strip()
-        cle = numero.upper()
-        if not numero or cle in vus:
-            continue
-        vus.add(cle)
-        par_produit.setdefault(eq['produit_id'], []).append({
-            'id': eq['id'], 'numero_serie': numero,
-            'intervention': None, 'source': 'parc'})
-    produits = []
-    nb_attendus = nb_releves = 0
-    for produit, attendu in porteurs:
-        series = par_produit.get(produit.pk, [])
-        releve = len(series)
-        nb_attendus += attendu
-        nb_releves += min(releve, attendu)
-        produits.append({
-            'produit_id': produit.pk,
-            'sku': produit.sku or '',
-            'designation': produit.nom or '',
-            'marque': produit.marque or '',
-            'attendu': attendu,
-            'releve': releve,
-            'manquant': max(attendu - releve, 0),
-            'series': series,
-        })
+    compte = series_du_chantier(intervention.company, inst)
     return {
         'intervention': intervention.pk,
-        'installation': inst.pk,
-        'complet': all(p['manquant'] == 0 for p in produits),
-        'nb_attendus': nb_attendus,
-        'nb_releves': nb_releves,
-        'produits': produits,
+        'installation': getattr(inst, 'pk', None),
+        'complet': compte['complet'],
+        'nb_attendus': compte['nb_attendus'],
+        'nb_releves': compte['nb_releves'],
+        'produits': compte['produits'],
     }
 
 

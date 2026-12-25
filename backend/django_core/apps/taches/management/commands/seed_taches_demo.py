@@ -60,6 +60,8 @@ from apps.taches.services.taches import attendre_tache, modifier_tache, terminer
 #: Société de démonstration et compte du semis (jamais une société réelle : `est_demo=True` exigé).
 SLUG_SOCIETE = 'demo-taches'
 NOM_COMPTE = 'demo_taches'
+#: ACHT1976 : nom fictif du compte (même règle que `seed_demo` : un nom déjà saisi n'est jamais touché).
+IDENTITE_COMPTE = {'first_name': 'Démo', 'last_name': 'Tâches'}
 NOM_ROLE = 'Test tâches demo_taches'
 VARIABLE_MOT_DE_PASSE = 'TACHES_DEMO_PASSWORD'
 #: Le jour du scénario (SCENARIO.md §1) : toutes les dates du scénario s'y rattachent.
@@ -543,7 +545,10 @@ class Command(BaseCommand):
         if cree:
             utilisateur = CustomUser.objects.create(
                 username=NOM_COMPTE, email=f'{NOM_COMPTE}@demo.local', company=societe,
-                role_legacy=CustomUser.ROLE_ADMIN, role=role)
+                role_legacy=CustomUser.ROLE_ADMIN, role=role, **IDENTITE_COMPTE)
+        elif not (utilisateur.first_name or utilisateur.last_name):
+            utilisateur.first_name, utilisateur.last_name = IDENTITE_COMPTE.values()
+            utilisateur.save(update_fields=list(IDENTITE_COMPTE))
         if not cree and (utilisateur.company_id != societe.pk or utilisateur.role_id != role.pk):
             utilisateur.company, utilisateur.role = societe, role
             utilisateur.save(update_fields=['company', 'role'])

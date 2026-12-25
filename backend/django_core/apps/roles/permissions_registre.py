@@ -683,6 +683,10 @@ ALL_PERMISSIONS = [
     # l'écriture d'un prix reste ``catalogue_prix_modifier``. NON élevé :
     # un Responsable peut le rendre à un rôle.
     'prix_vente_voir',
+    # ── APOD1 / D-APOD-1 (fondateur, 04/12 et 25/12/2026) — passer outre un gel
+    # par statut. Le rôle système « Directeur » seul ; octroyé ou retiré par un
+    # Directeur seulement (``core.passe_outre.octroi_refuse``). Migration 0017.
+    'passe_outre_directeur',
 ]
 
 # ───────────────────────────────────────────────────────────────────────────
@@ -801,6 +805,11 @@ _VUES_DU_CHANTIER = (
 OCTROIS_LECTURE = {
     # Commercial → les chantiers de ses ventes.
     ('installations', 'InstallationViewSet'): frozenset({'ventes_voir'}),
+    # P410-01 — la photo et le son d'une réserve, à qui lit la réception de ce
+    # chantier (Admin Ventes, décision du 19/12/2026). Le Commercial, lecteur de
+    # l'état seul, reste refusé avant (``LectureDeLEtatSeulement``).
+    **{('installations', vue): frozenset({'ventes_voir'})
+       for vue in ('PhotoReserveChantierView', 'SonReserveChantierView')},
     # Technicien → devis / dossier / recette de SON chantier
     # (InstallationDetail.jsx les lit).
     **{('ventes', vue): frozenset({'installation_voir'})
@@ -1026,7 +1035,7 @@ DIRECTEUR_PERMISSIONS = [
 # stockée du rôle « Administrateur » ne change pas (aucune réécriture au déploiement).
 ADMIN_PERMISSIONS = [
     p for p in DIRECTEUR_PERMISSIONS
-    if p not in ('journal_activite_voir', 'stock_creer')
+    if p not in ('journal_activite_voir', 'stock_creer', 'passe_outre_directeur')
 ]
 
 # Commercial responsable : CRM/Ventes/SAV complets, peut réassigner leads/
@@ -1530,6 +1539,9 @@ CODES_NON_OCTROYABLES = {
         'Commercial terrain', 'Technicien', 'Technicien responsable',
         ROLE_ADMIN_RH,
     }),
+    # APOD1 — tout rôle système sauf « Directeur ».
+    'passe_outre_directeur': frozenset(
+        nom for nom, _codes in CANONICAL_SYSTEM_ROLES if nom != 'Directeur'),
 }
 
 

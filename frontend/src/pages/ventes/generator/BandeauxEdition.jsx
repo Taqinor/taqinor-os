@@ -6,6 +6,7 @@
 // dans la coquille. Props nommées une par une, jamais de spread.
 import { Button, RelationCounters } from '../../../ui'
 import { formatDateTime, formatDate } from '../../../lib/format'
+import { heureMaroc } from '../../../lib/dateLocale'
 import BandeauConception from './BandeauConception'
 
 export default function BandeauxEdition({
@@ -158,13 +159,7 @@ export default function BandeauxEdition({
           role="status"
         >
           Brouillon enregistré à{' '}
-          {(() => {
-            try {
-              return new Date(savedAt).toLocaleTimeString('fr-FR', {
-                hour: '2-digit', minute: '2-digit',
-              })
-            } catch { return 'l’instant' }
-          })()}
+          {heureMaroc(savedAt) || 'l’instant'}
         </p>
       )}
       {refsLoading && (

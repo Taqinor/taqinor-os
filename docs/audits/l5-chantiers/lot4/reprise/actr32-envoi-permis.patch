@@ -1,0 +1,64 @@
+diff --git a/backend/django_core/apps/documents/contract_samples/acte_contractuel.json b/backend/django_core/apps/documents/contract_samples/acte_contractuel.json
+index c49571390f..1d6ac8e792 100644
+--- a/backend/django_core/apps/documents/contract_samples/acte_contractuel.json
++++ b/backend/django_core/apps/documents/contract_samples/acte_contractuel.json
+@@ -10,7 +10,7 @@
+     "POST /api/django/documents/actes/<int:pk>/signer/": "corps_signer ; signature tracée sur place ; rend le détail",
+     "POST /api/django/documents/actes/<int:pk>/marquer-signe/": "corps_marquer_signe ; signature sur papier ; rend le détail",
+     "POST /api/django/documents/actes/<int:pk>/modele/": "enregistre les sections texte de l'acte comme modèle de la société (Directeur) ; rend {detail}",
+-    "POST /api/django/documents/actes/<int:pk>/whatsapp/": "corps_whatsapp ; prépare la remise de l'acte au client par WhatsApp (le serveur n'envoie rien) ; rend exemple_whatsapp, dont le lien ouvre la page publique /acte/<jeton> où le client lit l'acte et, s'il est émis et signable à distance, le signe (acte_public.json) ; 409 etat_invalide sur un brouillon ou un acte annulé, client_oppose si le client a demandé à ne plus être contacté (aucun lien ; une ligne à l'historique du chantier), sans_telephone si le client n'a pas de numéro valide, chantier_annule ; mêmes droits que les autres gestes d'écriture d'un acte (peut_envoyer) ; D-ACAL-165 : 403 {detail} « Ce document porte des montants : il n'est pas visible avec votre profil. » pour un acte à montants (lisible false) lu sans le droit des prix de vente (ventes_voir + prix_vente_voir) ; D-CHL5-18 : livraison et réception remises par qui ne voit pas les prix de vente : le lien ouvre leur version sans montant (page, PDF, signature)",
++    "POST /api/django/documents/actes/<int:pk>/whatsapp/": "corps_whatsapp ; prépare la remise de l'acte au client par WhatsApp (le serveur n'envoie rien) ; rend exemple_whatsapp, dont le lien ouvre la page publique /acte/<jeton> où le client lit l'acte et, s'il est émis et signable à distance, le signe (acte_public.json) ; 409 etat_invalide sur un brouillon ou un acte annulé, sans_telephone si le client n'a pas de numéro valide, chantier_annule ; mêmes droits que les autres gestes d'écriture d'un acte (peut_envoyer) ; D-ACAL-165 : 403 {detail} « Ce document porte des montants : il n'est pas visible avec votre profil. » pour un acte à montants (lisible false) lu sans le droit des prix de vente (ventes_voir + prix_vente_voir) ; D-CHL5-18 : livraison et réception remises par qui ne voit pas les prix de vente : le lien ouvre leur version sans montant (page, PDF, signature)",
+     "GET /api/django/public/documents/acte/<str:token>/": "sans compte : le PDF (application/pdf) en vigueur de l'acte que nomme le jeton du lien préparé par whatsapp/ (un acte, une langue, 30 jours) ; 404 {detail} neutre si le jeton est altéré ou expiré, si l'acte est rouvert ou annulé, ou si le chantier est annulé ; la page publique, l'état et la signature à distance du même jeton : acte_public.json"
+   },
+   "pourquoi": "Un acte du dossier contractuel et son CONTENU : le dictionnaire que l'écran modifie et que le PDF imprime, à l'identique. Pour un brouillon le contenu est recalculé à chaque lecture (données vivantes de la vente + modèle de la société + personnalisations de l'acte) ; à l'émission il est figé avec le PDF. Aucun montant n'est modifiable ici : l'échéancier se corrige sur la vente (PUT ventes/devis/<id>/echeancier/), l'acte n'en personnalise que les mots (echeancier_textes).",
+@@ -1625,10 +1625,6 @@
+     "detail": "Le client n'a pas de numéro de téléphone valide : complétez sa fiche.",
+     "code": "sans_telephone"
+   },
+-  "exemple_409_client_oppose": {
+-    "detail": "Ce client a demandé à ne plus être contacté.",
+-    "code": "client_oppose"
+-  },
+   "exemple_409_envoi_brouillon": {
+     "detail": "Émettez l'acte avant de l'envoyer : un brouillon porte la mention PROJET.",
+     "code": "etat_invalide"
+diff --git a/backend/django_core/apps/documents/contrats/types.py b/backend/django_core/apps/documents/contrats/types.py
+index 6ede3be0b3..9e318619de 100644
+--- a/backend/django_core/apps/documents/contrats/types.py
++++ b/backend/django_core/apps/documents/contrats/types.py
+@@ -174,8 +174,6 @@ CODE_MONTANT_FIGE = 'montant_fige'
+ CODE_PAIEMENT_NON_ENREGISTRE = 'paiement_non_enregistre'
+ #: Envoi par WhatsApp : la fiche du client ne porte aucun numéro utilisable (409).
+ CODE_SANS_TELEPHONE = 'sans_telephone'
+-#: Envoi par WhatsApp : le client a demandé à ne plus être contacté (409).
+-CODE_CLIENT_OPPOSE = 'client_oppose'
+ #: Signature à distance : l'acte a été refait depuis la lecture du client (409).
+ CODE_DOCUMENT_MODIFIE = 'document_modifie'
+ 
+diff --git a/backend/django_core/apps/documents/views_contrats.py b/backend/django_core/apps/documents/views_contrats.py
+index 18a5b77db9..1e1b08a4db 100644
+--- a/backend/django_core/apps/documents/views_contrats.py
++++ b/backend/django_core/apps/documents/views_contrats.py
+@@ -517,8 +517,8 @@ class ActeWhatsappView(_ActeVue):
+     le geste écrit une ligne à l'historique du chantier. D-ACAL-165 : le
+     lien rendu ouvre l'acte et ses montants — refusé à qui ne les voit pas ;
+     D-CHL5-18 : livraison et réception, le lien ouvre leur version sans
+-    montant. Client opposé au contact : 409, aucun lien, une ligne à
+-    l'historique du chantier (``installations.whatsapp_client``)."""
++    montant. Client opposé au contact (D-ACTR-12) : l'envoi reste permis,
++    ``client_oppose`` le dit et l'écran avertit l'agent."""
+ 
+     @extend_schema(request=CorpsWhatsappSerializer,
+                    responses={200: EnvoiWhatsappSerializer, **_ERREURS})
+@@ -537,11 +537,6 @@ class ActeWhatsappView(_ActeVue):
+                 "mention PROJET." if acte.statut == T.BROUILLON
+                 else "Cet acte est annulé : il ne s'envoie pas.",
+                 status.HTTP_409_CONFLICT)
+-        from apps.installations.whatsapp_client import DETAILS_REFUS, refuser_envoi
+-        refus = refuser_envoi(acte.chantier, request.user,
+-                              f'{acte.reference or T.TITRES[acte.type]}')
+-        if refus:
+-            return _refus(refus, DETAILS_REFUS[refus], status.HTTP_409_CONFLICT)
+         telephone = liens.telephone_du_client(acte.chantier)
+         if not telephone:
+             # Le numéro vient de la fiche, pas du corps : refus d'état (409).

@@ -1,7 +1,8 @@
 """Vues publiques tokenisées de l'app Installations (SANS LOGIN)."""
-import datetime
+import logging
 
-from django.utils import timezone
+from django.http import HttpResponse
+from django.utils.html import escape
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -14,6 +15,9 @@ from rest_framework.views import APIView
 from core.champs_stricts import date_ou_400
 
 from .models import Intervention
+from .partage_rapport import rapport_partageable as _rapport_publiable
+
+logger = logging.getLogger(__name__)
 
 
 class PublicTokenThrottle(SimpleRateThrottle):
@@ -76,6 +80,7 @@ _SuiviInterventionPublic = inline_serializer('InterventionSuiviPublic', {
     'suivi_client': serializers.JSONField(),
 })
 _RapportInterventionPublic = inline_serializer('InterventionRapportPublic', {
+    'societe': serializers.JSONField(),  # {nom, telephone}
     'statut': serializers.CharField(),
     'statut_display': serializers.CharField(),
     'type_intervention_display': serializers.CharField(),
@@ -125,7 +130,7 @@ class InterventionLienClientPublicView(_EntetesPublicsMixin, APIView):
             payload['fenetre_fin'] = None
             payload['distance_km'] = None
             payload['eta_minutes'] = None
-        payload['suivi_client'] = suivi_client(interv.installation, request)
+        payload['suivi_client'] = suivi_client(interv.installation, request, jeton=token)
         return Response(payload)
 
 
@@ -174,6 +179,92 @@ def _intervention_du_lien_client(token):
             or interv.installation.annule):
         return None
     return interv
+
+
+def _intervention_du_rapport(token):
+    """L'intervention d'un lien de compte-rendu SERVI aujourd'hui, ou ``None``
+    (ACHT36 : un compte-rendu rouvert n'est plus servi)."""
+    interv = (Intervention.objects.select_related('installation')
+              .filter(lien_rapport_token=token).first())
+    return interv if interv is not None and _rapport_publiable(interv) else None
+
+
+class PublicApercuThrottle(PublicTokenThrottle):
+    """ACHT1932 — l'aperçu du lien ne consomme pas le plafond de la page."""
+    scope = 'installations_public_apercu'
+
+
+class SocieteDuLienPublicView(_EntetesPublicsMixin, APIView):
+    """ACHT1932 — le nom de la société (profil) d'un lien envoyé au client,
+    en texte échappé, suivi de « — » : ``frontend/nginx.conf`` le pose devant
+    le titre du HTML brut, que lit l'aperçu WhatsApp. Lien inconnu, coupé ou
+    expiré : le 404 neutre, donc aucune marque (D-CHL5-16)."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PublicApercuThrottle]
+    nosniff = True
+    rapport = False
+
+    @extend_schema(responses={(200, 'text/plain'): OpenApiTypes.STR})
+    def get(self, request, token):
+        interv = _intervention_du_rapport(token) if self.rapport else _intervention_du_lien_client(token)
+        if interv is None:
+            return Response({'detail': 'Lien invalide ou expiré.'}, status=status.HTTP_404_NOT_FOUND)
+        from .suivi_client import _societe
+        nom = _societe(interv.company)['nom']
+        return HttpResponse(f'{escape(nom)} — ' if nom else '', content_type='text/plain; charset=utf-8')
+
+
+class _DocumentDeLaVentePublicView(_EntetesPublicsMixin, APIView):
+    """Décision du fondateur (25/12/2026) — un PDF de la vente du chantier,
+    ouvert par le MÊME jeton que la page de suivi, sans code. L'adresse ne
+    porte aucun identifiant : le jeton donne le chantier, le chantier donne sa
+    vente. Lien coupé ou expiré, document absent ⇒ le 404 neutre."""
+    nosniff = True
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PublicTokenThrottle]
+
+    def _lire(self, installation):
+        """``(octets, nom de fichier)`` du document, ou ``None``."""
+        raise NotImplementedError
+
+    @extend_schema(responses={(200, 'application/pdf'): OpenApiTypes.BINARY})
+    def get(self, request, token):
+        interv = _intervention_du_lien_client(token)
+        try:
+            document = None if interv is None else self._lire(interv.installation)
+        except Exception:  # noqa: BLE001 — journalisé, jamais un 500 au client (D-ENF22-BLE001)
+            logger.warning('%s : rendu impossible (chantier %s)', type(self).__name__,
+                           interv.installation_id, exc_info=True)
+            return Response(
+                {'detail': 'Document indisponible pour le moment.'},
+                status=status.HTTP_404_NOT_FOUND)
+        if document is None:
+            return Response(
+                {'detail': 'Lien invalide ou expiré.'},
+                status=status.HTTP_404_NOT_FOUND)
+        from django.http import HttpResponse
+        octets, nom = document
+        resp = HttpResponse(octets, content_type='application/pdf')
+        resp['Content-Disposition'] = f'inline; filename="{nom}"'
+        return resp
+
+
+class DevisSignePublicView(_DocumentDeLaVentePublicView):
+    """``GET intervention/<token>/devis-signe/`` — le devis accepté."""
+
+    def _lire(self, installation):
+        from apps.ventes.selectors_portail import pdf_devis_signe
+        return pdf_devis_signe(installation.devis_id, installation.company)
+
+
+class RecuAcomptePublicView(_DocumentDeLaVentePublicView):
+    """``GET intervention/<token>/recu-acompte/`` — le reçu du premier acompte."""
+
+    def _lire(self, installation):
+        from apps.ventes.selectors_portail import pdf_recu_acompte
+        return pdf_recu_acompte(installation.devis_id, installation.company)
 
 
 class DatePosePubliqueView(_EntetesPublicsMixin, APIView):
@@ -234,10 +325,6 @@ class DatePosePubliqueView(_EntetesPublicsMixin, APIView):
                          confirmation_pose.confirmation_client(interv.installation)})
 
 
-#: APUB7 (D-APUB-4) — durée de vie du lien public après la clôture.
-DUREE_LIEN_RAPPORT_JOURS = 90
-
-
 class PhotoClientPubliqueView(_EntetesPublicsMixin, APIView):
     """ACHT1903 (D-CHL5-4) — une photo du chantier ACCEPTÉE par le bureau,
     servie au client par un jeton propre à la photo. Jeton inconnu, photo non
@@ -262,22 +349,6 @@ class PhotoClientPubliqueView(_EntetesPublicsMixin, APIView):
         return HttpResponse(data, content_type=att.mime or 'image/jpeg')
 
 
-def _rapport_publiable(interv):
-    """ACHT36 — le compte-rendu public n'est servi qu'en terminée/validée ;
-    APUB7 — et au plus 90 jours après la clôture (``cloturee_notifiee_le``,
-    repli ``date_realisee`` puis ``date_creation``), relu à chaque GET ;
-    jamais pour une intervention ou un chantier ANNULÉ."""
-    if interv.statut not in (
-            Intervention.Statut.TERMINEE, Intervention.Statut.VALIDEE):
-        return False
-    if interv.annulee or getattr(interv.installation, 'annule', False):
-        return False  # critique tour 3 (M1) — coupé dès l'annulation
-    ref = interv.cloturee_notifiee_le or interv.date_realisee or interv.date_creation
-    if isinstance(ref, datetime.datetime):
-        ref = timezone.localdate(ref)
-    return (timezone.localdate() - ref).days <= DUREE_LIEN_RAPPORT_JOURS
-
-
 class InterventionRapportPublicView(_EntetesPublicsMixin, APIView):
     """ZFSM2 — page publique tokenisée du compte-rendu d'intervention signé
     (F19) : photos avant/après, réserves, matériel consommé SANS prix
@@ -290,13 +361,8 @@ class InterventionRapportPublicView(_EntetesPublicsMixin, APIView):
 
     @extend_schema(responses=_RapportInterventionPublic)  # selectors.intervention_rapport_public_payload
     def get(self, request, token):
-        interv = (
-            Intervention.objects
-            .select_related('installation')
-            .filter(lien_rapport_token=token).first())
-        # ACHT36 — un compte-rendu rouvert (recul de statut) n'est plus servi
-        # tant que l'intervention n'est pas reclôturée.
-        if interv is None or not _rapport_publiable(interv):
+        interv = _intervention_du_rapport(token)
+        if interv is None:
             return Response(
                 {'detail': 'Lien invalide ou expiré.'},
                 status=status.HTTP_404_NOT_FOUND)

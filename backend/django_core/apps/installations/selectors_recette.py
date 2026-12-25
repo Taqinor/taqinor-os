@@ -91,28 +91,40 @@ def signature_de_reception(installation):
     }
 
 
-def _piece(piece):
-    """``{id, url, nom}`` d'une pièce jointe ; l'URL est celle que sert
-    ``records``, jamais une adresse fabriquée ici. ``None`` sans pièce."""
-    from apps.records.serializers import AttachmentSerializer
+def url_photo_reserve(reserve):
+    """L'adresse de la photo d'une réserve, dans la portée de la fiche qui la
+    montre (``views.fichiers_reserves``) ; ``None`` sans photo."""
+    if not reserve.photo_id:
+        return None
+    fiche = (f'interventions/{reserve.intervention_id}' if reserve.intervention_id
+             else f'chantiers/{reserve.installation_id}')
+    return f'/api/django/installations/{fiche}/reserves/{reserve.pk}/photo/fichier/'
+
+
+def _photo(piece, base):
+    """``{id, url, nom}`` de la photo d'une réserve, servie sous ``base``
+    (l'adresse de la réserve sur le chantier) dans la portée de la réception
+    (``views.fichiers_reserves``). ``None`` sans photo."""
     if piece is None:
         return None
-    return {'id': piece.pk, 'url': AttachmentSerializer().get_url(piece),
-            'nom': piece.filename}
+    from apps.records.selectors import nom_lu
+    return {'id': piece.pk, 'url': f'{base}/photo/fichier/', 'nom': nom_lu(piece)}
 
 
-def _memo(memo):
+def _memo(memo, base):
     """La note dictée d'une réserve ; ``transcription`` ``None`` tant qu'il
     n'y a aucun texte (le libellé « Non transcrit… » n'en est pas un).
     ``audio_reserve`` : un son existe, réservé au bureau (``url`` ``None``)."""
-    from .field_services import son_reserve, url_son_memo
+    from .field_services import son_reserve
     from .swappable import TRANSCRIPTION_NON_CONFIGUREE
     from core.texte_libre import sans_montant
     if memo is None:
         return None
     texte = (memo.transcript or '').strip()
-    return {'id': memo.pk, 'url': url_son_memo(memo),
-            'audio_reserve': son_reserve(memo),
+    reserve = son_reserve(memo)
+    return {'id': memo.pk,
+            'url': f'{base}/memos/{memo.pk}/fichier/' if memo.audio_id and not reserve else None,
+            'audio_reserve': reserve,
             'transcription': (sans_montant(texte)
                               if texte != TRANSCRIPTION_NON_CONFIGUREE and texte else None)}
 
@@ -223,23 +235,68 @@ def pv_reception_signe(installation):
     return bool(installation.signe_le) or acte_de_reception_signe(installation) is not None
 
 
-def ligne_reserve(reserve):
+def ligne_reserve(reserve, chantier_id):
     """ACHT1509 — une réserve telle que l'écran Réception la lit : le bloc
     ``reserves`` de ``recette_ci.json`` plus l'intervention d'où elle vient
-    (``None`` : posée sur le chantier), sa photo et sa note dictée."""
+    (``None`` : posée sur le chantier), sa photo et sa note dictée, aux
+    adresses de CE chantier : qui lit la réception ouvre les deux."""
     from .services import reserve_contrat
+    base = f'/api/django/installations/chantiers/{chantier_id}/reserves/{reserve.pk}'
     return {**reserve_contrat(reserve), 'intervention': reserve.intervention_id,
-            'photo': _piece(reserve.photo),
-            'memo': _memo(reserve.memo)}
+            'photo': _photo(reserve.photo, base),
+            'memo': _memo(reserve.memo, base)}
 
 
 def reserves_de_reception(installation):
     """Toutes les réserves du chantier (les siennes et celles de ses
-    interventions), pièces chargées : une seule requête."""
+    interventions), pièces chargées : une requête, plus une s'il y a des sons."""
     from .services import reserves_chantier_qs
     pieces = ['photo', 'memo'] + (['retiree_par'] if retrait_disponible() else [])
-    return [ligne_reserve(r) for r in reserves_chantier_qs(installation)
+    return [ligne_reserve(r, installation.pk) for r in reserves_chantier_qs(installation)
             .select_related(*pieces)]
+
+
+def garanties_de_reception(installation):
+    """Durées des garanties à dire au client : ``{panneaux, onduleur,
+    sans_vente}``. Une source, ``garanties_de_la_vente`` : celle du
+    procès-verbal, du contrat et de la facture. ``None`` quand la fiche du
+    produit vendu ne porte pas de durée, jamais une durée supposée ;
+    ``sans_vente`` : le chantier n'a aucun devis à lire. ``panneaux`` = la
+    garantie du produit (la garantie de production n'est pas elle). Deux
+    onduleurs aux durées différentes : les deux sont dites."""
+    from apps.ventes.utils.garanties import garanties_de_la_vente
+    devis = installation.devis
+    lues = garanties_de_la_vente(devis) if devis is not None else []
+
+    def durees(mot):
+        vues = [g['duree'] for g in lues if g['designation'].split(' (')[0] == mot]
+        return ' et '.join(dict.fromkeys(vues)) or None
+    return {'panneaux': durees('Panneaux'), 'onduleur': durees('Onduleur'),
+            'sans_vente': devis is None}
+
+
+def photo_chantier_nettoye(installation):
+    """La photo du créneau « Chantier nettoyé » la plus récente des
+    interventions non annulées du chantier : ``{id, url, ajoutee_le}``,
+    ``None`` sans photo. ``url`` = la route des photos d'intervention, qui
+    refuse le fichier à un compte hors de la portée ; ``ajoutee_le`` = le
+    jour de l'envoi, la seule heure qu'une pièce jointe garde sûrement."""
+    from django.contrib.contenttypes.models import ContentType
+    from django.utils import timezone
+
+    from apps.records.models import Attachment
+    from .field_services import CRENEAU_CHANTIER_NETTOYE, encode_slot_filename, url_photo
+    from .models import Intervention
+    piece = (Attachment.objects
+             .filter(content_type=ContentType.objects.get_for_model(Intervention),
+                     object_id__in=installation.interventions.actives().values('pk'),
+                     company=installation.company, mime__startswith='image/',
+                     filename__startswith=encode_slot_filename(CRENEAU_CHANTIER_NETTOYE, ''))
+             .order_by('-created_at', '-id').first())
+    if piece is None:
+        return None
+    return {'id': piece.pk, 'url': url_photo(piece.object_id, piece.pk),
+            'ajoutee_le': timezone.localtime(piece.created_at).isoformat(timespec='seconds')}
 
 
 def reception_du_chantier(installation):
@@ -248,7 +305,9 @@ def reception_du_chantier(installation):
 
     ACHT1507 : ``date_pose`` et ``date_pose_fin`` = la règle unique de
     ``periode_pose`` (celle de l'en-tête de la fiche et de la page du client) ;
-    ``None`` sans source, jamais une date supposée."""
+    ``None`` sans source, jamais une date supposée. ``pv_signe`` = l'état que
+    lit le refus de ``ModifierReserveView`` : l'écran n'offre plus « Modifier »
+    qu'au Directeur."""
     from .periode_pose import periode_de_pose
     periode = periode_de_pose(installation)
     debut, fin = periode['debut'], periode['fin']
@@ -258,5 +317,8 @@ def reception_du_chantier(installation):
         'date_pose_fin': fin.isoformat() if fin else None,
         'equipe_nom': equipe_nom_du_chantier(installation),
         'signature': signature_de_reception(installation),
+        'pv_signe': pv_reception_signe(installation),
         'reserves': reserves_de_reception(installation),
+        'garanties': garanties_de_reception(installation),
+        'chantier_nettoye': photo_chantier_nettoye(installation),
     }

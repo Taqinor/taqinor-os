@@ -7,11 +7,11 @@
     "POST /api/django/documents/actes/<int:pk>/emettre/": "fige le contenu et le PDF (statut emis) ; rend le détail ; D-CHL5-18 : une livraison ou une réception émise (ou signée, signer/ et marquer-signe/) par qui ne voit pas les prix de vente est figée dans sa version sans montant, dont le PDF rangé en GED lui est visible ; une émission par le bureau remet en vigueur la version à montants",
     "POST /api/django/documents/actes/<int:pk>/rouvrir/": "retour au brouillon d'un acte émis non signé ; rend le détail",
     "POST /api/django/documents/actes/<int:pk>/regenerer/": "refait un acte émis non signé avec les textes et les données du jour (version suivante), tout ou rien ; rend le détail ; 409 etat_invalide sur un brouillon, deja_signe sur un acte signé",
-    "POST /api/django/documents/actes/<int:pk>/signer/": "corps_signer ; signature tracée sur place ; rend le détail",
-    "POST /api/django/documents/actes/<int:pk>/marquer-signe/": "corps_marquer_signe ; signature sur papier ; rend le détail",
+    "POST /api/django/documents/actes/<int:pk>/signer/": "corps_signer ; signature tracée sur place ; version (obligatoire, 400 contenu_invalide sinon) = celle du détail affiché : 409 document_modifie si l'acte a été réémis entre-temps, rien n'est signé ; rend le détail",
+    "POST /api/django/documents/actes/<int:pk>/marquer-signe/": "corps_marquer_signe ; signature sur papier ; version (obligatoire, 400 contenu_invalide sinon) = celle du détail affiché : 409 document_modifie si l'acte a été réémis entre-temps, rien n'est signé ; rend le détail",
     "POST /api/django/documents/actes/<int:pk>/modele/": "enregistre les sections texte de l'acte comme modèle de la société (Directeur) ; rend {detail}",
-    "POST /api/django/documents/actes/<int:pk>/whatsapp/": "corps_whatsapp ; prépare la remise de l'acte au client par WhatsApp (le serveur n'envoie rien) ; rend exemple_whatsapp, dont le lien ouvre la page publique /acte/<jeton> où le client lit l'acte et, s'il est émis et signable à distance, le signe (acte_public.json) ; 409 etat_invalide sur un brouillon ou un acte annulé, client_oppose si le client a demandé à ne plus être contacté (aucun lien ; une ligne à l'historique du chantier), sans_telephone si le client n'a pas de numéro valide, chantier_annule ; mêmes droits que les autres gestes d'écriture d'un acte (peut_envoyer) ; D-ACAL-165 : 403 {detail} « Ce document porte des montants : il n'est pas visible avec votre profil. » pour un acte à montants (lisible false) lu sans le droit des prix de vente (ventes_voir + prix_vente_voir) ; D-CHL5-18 : livraison et réception remises par qui ne voit pas les prix de vente : le lien ouvre leur version sans montant (page, PDF, signature)",
-    "GET /api/django/public/documents/acte/<str:token>/": "sans compte : le PDF (application/pdf) en vigueur de l'acte que nomme le jeton du lien préparé par whatsapp/ (un acte, une langue, 30 jours) ; 404 {detail} neutre si le jeton est altéré ou expiré, si l'acte est rouvert ou annulé, ou si le chantier est annulé ; la page publique, l'état et la signature à distance du même jeton : acte_public.json"
+    "POST /api/django/documents/actes/<int:pk>/whatsapp/": "corps_whatsapp ; prépare la remise de l'acte au client par WhatsApp (le serveur n'envoie rien) ; rend exemple_whatsapp, dont le lien ouvre la page publique /acte/<jeton> où le client lit l'acte et, s'il est émis et signable à distance, le signe (acte_public.json) ; 409 etat_invalide sur un brouillon ou un acte annulé, sans_telephone si le client n'a pas de numéro valide, chantier_annule ; mêmes droits que les autres gestes d'écriture d'un acte (peut_envoyer) ; D-ACAL-165 : 403 {detail} « Ce document porte des montants : il n'est pas visible avec votre profil. » pour un acte à montants (lisible false) lu sans le droit des prix de vente (ventes_voir + prix_vente_voir) ; D-CHL5-18 : livraison et réception remises par qui ne voit pas les prix de vente : le lien ouvre leur version sans montant (page, PDF, signature)",
+    "GET /api/django/public/documents/acte/<str:token>/": "sans compte : le PDF (application/pdf) en vigueur de l'acte que nomme le jeton du lien préparé par whatsapp/ (un acte dans une version, une langue, 30 jours) ; 404 {detail} neutre si le jeton est altéré ou expiré, si l'acte est rouvert, refait dans une autre version ou annulé, ou si le chantier est annulé ; la page publique, l'état et la signature à distance du même jeton : acte_public.json"
   },
   "pourquoi": "Un acte du dossier contractuel et son CONTENU : le dictionnaire que l'écran modifie et que le PDF imprime, à l'identique. Pour un brouillon le contenu est recalculé à chaque lecture (données vivantes de la vente + modèle de la société + personnalisations de l'acte) ; à l'émission il est figé avec le PDF. Aucun montant n'est modifiable ici : l'échéancier se corrige sur la vente (PUT ventes/devis/<id>/echeancier/), l'acte n'en personnalise que les mots (echeancier_textes).",
   "corps_patch": {
@@ -44,11 +44,13 @@
   "corps_signer": {
     "signature_client": "data:image/png;base64,iVBORw0KGgo=",
     "signataire_nom": "Youssef EL EXEMPLE",
-    "lieu": "Bouskoura"
+    "lieu": "Bouskoura",
+    "version": 1
   },
   "corps_marquer_signe": {
     "signataire_nom": "Youssef EL EXEMPLE",
-    "signe_le": "2026-11-24"
+    "signe_le": "2026-11-24",
+    "version": 1
   },
   "corps_whatsapp": {
     "langue": "fr"
@@ -58,7 +60,9 @@
     "phone": "+212600000001",
     "message": "Bonjour M. Youssef EL EXEMPLE,\n\nVoici votre document « Contrat d'installation » (réf. CTR-2026-11-0007), à lire et à signer en ligne :\nhttps://erp.exemple.ma/acte/eyJhIjozMSwibCI6ImZyIn0.1tExEm.pLe-JeTon_dExemple\n\nCe lien reste valable 30 jours.\n\nTAQINOR",
     "url": "https://erp.exemple.ma/acte/eyJhIjozMSwibCI6ImZyIn0.1tExEm.pLe-JeTon_dExemple",
-    "signable": true
+    "signable": true,
+    "duree_jours": 30,
+    "client_oppose": false
   },
   "exemple": {
     "id": 31,
@@ -76,6 +80,7 @@
     "signataire_nom": "",
     "mode_signature": "",
     "avertissements": [],
+    "avertissements_geste": [],
     "peut_modifier": true,
     "peut_emettre": true,
     "peut_signer": false,
@@ -458,6 +463,7 @@
     "avertissements": [
       "La tranche « Livraison du matériel » n'est pas encore réglée : 59 100,00 DH restent à encaisser."
     ],
+    "avertissements_geste": [],
     "peut_modifier": true,
     "peut_emettre": true,
     "peut_signer": false,
@@ -681,14 +687,14 @@
           "cle": "propriete",
           "titre": "Propriété",
           "paragraphes": [
-            "Le matériel reste la propriété de TAQINOR jusqu'au paiement complet du prix, comme prévu au contrat CTR-2026-11-0007."
+            "Le matériel reste la propriété de TAQINOR jusqu'au paiement complet du prix, comme prévu au contrat CTR-2026-11-0007 du 24 novembre 2026."
           ]
         },
         {
           "cle": "paiement",
           "titre": "Paiement de cette étape",
           "paragraphes": [
-            "Selon l'échéancier du contrat CTR-2026-11-0007, les sommes dues à la date de ce procès-verbal s'élèvent à 59 100,00 DH (cinquante-neuf mille cent dirhams). Le Client reconnaît avoir reçu le matériel listé ci-dessus et devoir cette somme à TAQINOR.",
+            "Selon l'échéancier du contrat CTR-2026-11-0007 du 24 novembre 2026, les sommes dues à la date de ce procès-verbal s'élèvent à 59 100,00 DH (cinquante-neuf mille cent dirhams). Le Client reconnaît avoir reçu le matériel listé ci-dessus et devoir cette somme à TAQINOR.",
             "La pose est programmée dès l'encaissement de cette somme."
           ]
         }
@@ -713,6 +719,7 @@
     "avertissements": [
       "L'ERP n'a enregistré que 29 550,00 DH de paiements : cette version suppose 88 650,00 DH réglés."
     ],
+    "avertissements_geste": [],
     "peut_modifier": true,
     "peut_emettre": true,
     "peut_signer": false,
@@ -936,7 +943,7 @@
           "cle": "propriete",
           "titre": "Propriété",
           "paragraphes": [
-            "Le matériel reste la propriété de TAQINOR jusqu'au paiement complet du prix, comme prévu au contrat CTR-2026-11-0007."
+            "Le matériel reste la propriété de TAQINOR jusqu'au paiement complet du prix, comme prévu au contrat CTR-2026-11-0007 du 24 novembre 2026."
           ]
         },
         {
@@ -966,6 +973,7 @@
     "signataire_nom": "",
     "mode_signature": "",
     "avertissements": [],
+    "avertissements_geste": [],
     "peut_modifier": true,
     "peut_emettre": true,
     "peut_signer": false,
@@ -1185,7 +1193,7 @@
           "cle": "portee",
           "titre": "Ce que vaut la réception",
           "paragraphes": [
-            "En signant, le Client reconnaît que TAQINOR a achevé les travaux prévus au contrat CTR-2026-11-0007 du 24 novembre 2026 et au devis DEV-202611-0042, que l'installation est conforme à ces documents et fonctionne, et qu'il n'a constaté aucun défaut apparent en dehors des réserves écrites ci-dessus.",
+            "En signant, le Client reconnaît que TAQINOR a achevé les travaux prévus au contrat CTR-2026-11-0007 du 24 novembre 2026 et au devis DEV-202611-0042, que l'installation y est conforme et fonctionne, et qu'il n'a constaté aucun défaut apparent en dehors des réserves écrites ci-dessus.",
             "À la réception, la garde de l'installation passe au Client. TAQINOR lève les réserves éventuelles dans le délai indiqué ; leur levée est constatée par écrit et signée du Client.",
             "Les garanties prévues au contrat **commencent ce jour**. Les notices et les fiches techniques sont remises au Client ce jour ; le certificat de garantie récapitulatif lui est remis avec l'acte de clôture."
           ]
@@ -1194,7 +1202,7 @@
           "cle": "solde",
           "titre": "Solde du prix",
           "paragraphes": [
-            "Le Client reconnaît devoir à TAQINOR la somme de 9 850,00 DH (neuf mille huit cent cinquante dirhams), reste du prix du contrat CTR-2026-11-0007 encore dû à ce jour, payable à la signature du présent procès-verbal.",
+            "Le Client reconnaît devoir à TAQINOR la somme de 9 850,00 DH (neuf mille huit cent cinquante dirhams), reste du prix du contrat CTR-2026-11-0007 du 24 novembre 2026 encore dû à ce jour, payable à la signature du présent procès-verbal.",
             "Si des réserves sont inscrites, les parties chiffrent ci-dessus, d'un commun accord, la part du solde retenue jusqu'à leur levée ; elle ne peut dépasser la valeur des travaux qui restent à faire. Le reste est payable à la signature ; la part retenue est payable dans les huit jours qui suivent le constat écrit de la levée. Sans montant chiffré, aucune retenue ne s'applique.",
             "Jusqu'au paiement complet, le matériel reste la propriété de TAQINOR."
           ]
@@ -1227,6 +1235,7 @@
     "avertissements": [
       "Le prix n'est pas réglé en totalité : 68 950,00 DH restent dus. Le quitus ne peut pas être émis."
     ],
+    "avertissements_geste": [],
     "peut_modifier": true,
     "peut_emettre": false,
     "peut_signer": false,
@@ -1408,8 +1417,8 @@
         "reste_a_regler": "0.00"
       },
       "quitus": [
-        "TAQINOR atteste avoir reçu de M. Youssef EL EXEMPLE la somme totale de **98 500,00 DH** (quatre-vingt-dix-huit mille cinq cents dirhams), en règlement complet du prix de l'installation objet du contrat CTR-2026-11-0007.",
-        "Le Client est quitte envers TAQINOR du prix de ce contrat. La propriété de l'ensemble du matériel lui est définitivement acquise."
+        "TAQINOR atteste avoir reçu de M. Youssef EL EXEMPLE la somme totale de **98 500,00 DH** (quatre-vingt-dix-huit mille cinq cents dirhams), en règlement complet du prix de l'installation objet du contrat CTR-2026-11-0007 du 24 novembre 2026.",
+        "Le Client est quitte envers TAQINOR de ce prix. La propriété de l'ensemble du matériel lui est définitivement acquise."
       ],
       "paiements": [
         {
@@ -1616,10 +1625,6 @@
     "detail": "Le client n'a pas de numéro de téléphone valide : complétez sa fiche.",
     "code": "sans_telephone"
   },
-  "exemple_409_client_oppose": {
-    "detail": "Ce client a demandé à ne plus être contacté.",
-    "code": "client_oppose"
-  },
   "exemple_409_envoi_brouillon": {
     "detail": "Émettez l'acte avant de l'envoyer : un brouillon porte la mention PROJET.",
     "code": "etat_invalide"
@@ -1633,14 +1638,17 @@
     "contenu.brouillon : true pour un acte non émis (son PDF porte « PROJET — document non émis » sur chaque page) ; false dans un contenu figé (émis, signé). articles_personnalises (détail) : les cle des articles qui portent un texte propre dans la langue servie.",
     "Tout montant de contenu est une chaîne décimale ; contenu.prix.total_en_lettres vient de core.nombre_lettres.",
     "contenu.echeancier[].statut ∈ regle | exigible | a_venir, calculé par le serveur depuis les paiements enregistrés (variante tranche_reglee : supposé réglé jusqu'à la tranche de livraison pour l'aperçu ; son émission est refusée 409 paiement_non_enregistre tant que l'encaissement n'est pas enregistré).",
-    "contenu.signatures.client = null tant que l'acte n'est pas signé, puis {image, nom, signe_le, preuve}.",
+    "contenu.signatures.client = null tant que l'acte n'est pas signé, puis {image, nom, signe_le, preuve, lieu?} (lieu : celui tapé à la signature sur place, absent sinon ; il passe avant contenu.lieu dans « Fait à … », et contenu.lieu garde ce que le client a lu).",
     "Un acte signé ne se rouvre pas ; un acte émis non signé se rouvre (version + 1 à la ré-émission).",
     "?langue=ar sert le MÊME schéma (mêmes clés, mêmes natures) : seuls les textes changent (contenu.langue = 'ar') ; les montants, dates, références et noms propres sont identiques dans les deux langues. sections_personnalisees et sections_modifiables valent pour la langue servie.",
     "contenu.reserves = liste de chaînes (une réserve par ligne) ; une ligne de garanties ajoutée arrive avec cle vide : le serveur lui en donne une ; contenu.options.delai_execution_jours fixe delais.date_limite quand celle-ci n'est pas personnalisée.",
     "garanties_du_contrat (détail) : d'où viennent les lignes et les durées de garantie de l'acte — \"\" : l'acte règle les siennes (le contrat, ou une clôture sans contrat) ; sinon le statut du CONTRAT dont la clôture les reprend : brouillon (lignes et durées enregistrées sur la clôture sont portées au contrat : une garantie par chantier), emis ou signe (lecture seule à l'écran : seuls les textes de la clôture se modifient). Sur un acte autre que le contrat, options.reserve_propriete est celle du contrat (reçue, elle est ignorée : l'écran la montre en lecture seule).",
-    "avertissements signale une section de texte personnalisée en français dont la traduction arabe est restée au texte par défaut.",
+    "avertissements signale une section de texte personnalisée en français dont la traduction arabe est restée au texte par défaut, et un acte émis ou signé dont le PDF français ou arabe n'est pas rangé dans les documents du chantier (la phrase part une fois l'acte téléchargé, donc rangé de nouveau). Sur un brouillon, il signale aussi un client société dont la raison sociale reste à confirmer, avec le nom que l'acte imprimerait.",
     "À l'émission, l'acte français ET sa traduction arabe sont figés et déposés ; la signature est portée sur les deux PDF.",
-    "peut_envoyer (résumé et détail) = l'acte est émis ou signé, son chantier n'est pas annulé, et l'utilisateur a les droits d'écriture des actes. whatsapp/ n'envoie rien : l'écran montre exemple_whatsapp.message, puis ouvre wa_url. Le lien (url) ouvre la page publique /acte/<jeton> : elle montre la version en vigueur de l'acte tant qu'il reste émis ou signé ; rouvert, elle ne montre plus rien. Une ligne est écrite à l'historique du chantier.",
-    "exemple_whatsapp.signable = le client peut signer depuis ce lien : l'acte est émis et son type est contrat_installation, pv_livraison ou pv_reception (jamais le quitus). Le message le dit alors (« à lire et à signer en ligne ») ; sinon il remet le document (« pensez à enregistrer le document »). Signé à distance, l'acte porte mode_signature = distance, signe_le et signataire_nom (le nom tapé par le client) : l'écran affiche « Signé à distance le … par … ». mode_signature ∈ \"\" | sur_place | papier | distance."
+    "peut_envoyer (résumé et détail) = l'acte est émis ou signé, son chantier n'est pas annulé, et l'utilisateur a les droits d'écriture des actes. whatsapp/ n'envoie rien : l'écran montre exemple_whatsapp.message, puis ouvre wa_url. Le lien (url) ouvre la page publique /acte/<jeton> : elle montre la version de l'acte pour laquelle le lien a été préparé, tant qu'elle reste émise ou signée ; rouvert ou régénéré, elle ne montre plus rien, et l'acte ré-émis se remet par un nouveau lien. Une ligne est écrite à l'historique du chantier.",
+    "exemple_whatsapp.signable = le client peut signer depuis ce lien : l'acte est émis et son type est contrat_installation, pv_livraison ou pv_reception (jamais le quitus). Le message le dit alors (« à lire et à signer en ligne ») ; sinon il remet le document (« pensez à enregistrer le document »). Signé à distance, l'acte porte mode_signature = distance, signe_le et signataire_nom (le nom tapé par le client) : l'écran affiche « Signé à distance le … par … ». mode_signature ∈ \"\" | sur_place | papier | distance.",
+    "exemple_whatsapp.duree_jours = la durée de vie du lien public, en jours (liens.DUREE_JOURS) : l'écran la dit avant « Ouvrir WhatsApp », jamais un nombre écrit en dur.",
+    "exemple_whatsapp.client_oppose = le client du chantier a demandé à ne plus être contacté (drapeau du lead, ou opposition sur son e-mail, son téléphone ou le numéro retenu). Le serveur ne refuse rien (D-ACTR-12) : l'écran avertit l'agent avant « Ouvrir WhatsApp ».",
+    "avertissements_geste (détail) = les SEULS avertissements du geste qui vient d'être fait (émettre, régénérer, rouvrir, signer, marquer signé, enregistrer) : par exemple un PDF qui n'a pas pu être rangé. [] à la lecture (GET) et quand le geste n'a rien raté. avertissements garde le résumé permanent de l'acte, suivi de ceux du geste."
   ]
 }

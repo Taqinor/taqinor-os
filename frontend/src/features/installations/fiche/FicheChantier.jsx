@@ -25,6 +25,7 @@ import { todayLocalIso } from '../../../lib/dateLocale'
 import { MessageCircle } from 'lucide-react'
 import usePeutLireVentes from '../usePeutLireVentes'
 import { canonicalStatus } from '../statuses'
+import { ecritureOuverte } from '../ecritures'
 import { EtatCarte } from '../../../pages/installations/views/KanbanView'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 
@@ -37,6 +38,14 @@ import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 
 // Codes servis branchés sur une commande EXISTANTE de la fiche ; un code non
 // branché n'affiche aucun bouton (ProchaineAction).
+// Un chantier fini n'a plus de prochaine action : le bloc dit qu'il l'est.
+const finDuChantier = (inst) => {
+  if (inst.annule) return 'Chantier annulé'
+  if (canonicalStatus(inst.statut) !== 'cloture') return null
+  // Clôturé avec un reste dû : l'état servi le dit (« Clôturé, 4 800 DH dus »), jamais « rien à faire ».
+  const etat = inst.etat_fiche ?? inst.etat_carte
+  return etat?.niveau === 'a_surveiller' && etat.libelle ? etat.libelle : 'Chantier clôturé'
+}
 const GESTES_CONTACT = ['confirmer_pose', 'envoyer_rappel_whatsapp', 'donner_nouvelles']
 
 function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peutPlanning, rappeler, contact }) {
@@ -47,11 +56,10 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peu
   const planning = peutPlanning && { libelle: 'Ouvrir le planning', onClick: () => navigate('/planification') }
   const materiel = { libelle: 'Ouvrir le matériel', onClick: () => ouvrirOnglet?.('materiel') }
   // Ouvert par la garde servie (`client_site.peut_appeler`), jamais par le numéro seul.
-  const lienWa = contact?.whatsapp
-  const whatsapp = lienWa && { libelle: 'Écrire sur WhatsApp', onClick: () => window.open(lienWa, '_blank', 'noopener') }
+  const whatsapp = contact?.whatsapp && { libelle: 'Écrire sur WhatsApp', onClick: contact.whatsapp }
   // Maquette : « Confirmer la pose avec M. Bennani », bouton « Envoyer le rappel par WhatsApp ».
-  // Le serveur ne sert ce geste qu'à qui peut écrire au client : servi, il a toujours son bouton.
-  const rappel = !contact?.refus && { libelle: 'Envoyer le rappel par WhatsApp', onClick: rappeler, icone: <MessageCircle aria-hidden="true" /> }
+  // Sans le droit d'obtenir ce lien (`ecritures.lien_whatsapp`), pas de bouton : la phrase d'état dit qui agit.
+  const rappel = ecritureOuverte(installation, 'lien_whatsapp') && !contact?.refus && { libelle: 'Envoyer le rappel par WhatsApp', onClick: rappeler, icone: <MessageCircle aria-hidden="true" /> }
   return Object.fromEntries(Object.entries({
     ouvrir_planning: planning,
     fixer_date_pose: planning,
@@ -174,8 +182,9 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
   // Sans `entete` servi : le nom du client et la ville du site, la ville
   // n'étant pas redite quand le nom la porte déjà (« Villa Bennani — Casablanca »).
   const enPose = !installation.annule && canonicalStatus(installation.statut) === 'en_cours'
+  const peutReplanifier = enPose && ecritureOuverte(installation, 'planifier_pose')
   // Au téléphone, le bouton de l'en-tête s'efface (dialogue du planning fermé) : le geste vit dans « … ».
-  const peutRedater = isMobile && enPose && bureau && gerer && intervenir && Boolean(journee) && journee.peut_redater !== false
+  const peutRedater = isMobile && peutReplanifier && bureau && gerer && intervenir && Boolean(journee) && journee.peut_redater !== false
   const nomClient = installation.client_nom || null
   const ville = installation.site_ville || null
   const entete = installation.entete ?? {
@@ -195,7 +204,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
           </span>
         )} retourVers={retourVers || undefined}
         onApercuClient={() => setApercu(true)} gestes={[...(peutRedater ? [{ cle: 'replanifier', libelle: 'Replanifier la pose', onClick: () => setRedate(true) }] : []), ...gestesRares]}
-        action={enPose && !chargement && (
+        action={peutReplanifier && !chargement && (
           // Rejeu lot 2 R6 — la pose a commencé : « Replanifier la pose », pour qui planifie, dans la
           // rangée d'actions de l'en-tête (seul sur une rangée, il coupait la carte du client).
           // Rejeu 2 N3 — le dialogue part de la date que l'en-tête affiche (date de pose servie).
@@ -219,18 +228,19 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
           <div className="ch-fiche__haut">
             <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
               annule={Boolean(installation.annule)} complement={complement} />
-            <ProchaineAction action={actionServie}
+            <ProchaineAction action={actionServie} fin={finDuChantier(installation)}
               gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peutPlanning, rappeler: rappel.rappeler, contact })}
               occupe={rappel.occupe} refus={rappel.refus || (GESTES_CONTACT.includes(installation.prochaine_action?.geste) ? contact?.refus : null)} />
             {rappel.dialogue}
           </div>
           <div className="ch-fiche__bas">
-            <FilChantier fil={fil} etat={etatFil} onReessayer={reessayerFil} onNoter={onNoter} onDeposer={onDeposer} onVoirPlus={voirPlus} onSaisie={onSaisie}
+            <FilChantier fil={fil} etat={etatFil} onReessayer={reessayerFil} onNoter={ecritureOuverte(installation, 'noter') ? onNoter : undefined} onDeposer={ecritureOuverte(installation, 'joindre') ? onDeposer : undefined} onVoirPlus={voirPlus} onSaisie={onSaisie}
               materielPret={(installation.pret_a_poser?.points ?? []).find((p) => p?.cle === 'materiel')?.valeur ?? null}
               enTete={<PhotosDuClient id={id} actif={bureau} refusContact={contact?.refus ?? null} client={installation.client_site?.nom || nomClient} />}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
             <div className="ch-fiche__colonne">
               <PretAPoser pretAPoser={installation.pret_a_poser ?? null} confirmation={confirmationPose.confirmation}
+                onDossier={bureau && gerer && ouvrirOnglet ? () => ouvrirOnglet('dossier') : undefined}
                 onConfirmer={confirmationPose.confirmer} occupe={confirmationPose.occupe} refus={confirmationPose.refus} />
               {peutLireVentes && argent.etat === 'pret' && <ArgentChantier argent={argent.data} facturer={facturer} />}
               <ClientChantier installation={installation} contact={contact} />

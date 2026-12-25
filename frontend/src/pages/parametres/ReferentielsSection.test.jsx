@@ -38,6 +38,7 @@ import parametresApi from '../../api/parametresApi'
 import { ThemeProvider } from '../../design/ThemeProvider'
 import ReferentielsSection from './ReferentielsSection'
 import { toast } from '../../ui/confirm'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
 
 beforeEach(() => {
   parametresApi.getTauxTva.mockClear()
@@ -152,5 +153,29 @@ describe('WIR66 ReferentielsSection', () => {
     expect(await screen.findByText('Taux 51')).toBeInTheDocument()
     expect(await screen.findByText('Cond 51')).toBeInTheDocument()
     expect(await screen.findByText('Unité 51')).toBeInTheDocument()
+  })
+})
+
+describe('ReferentielsSection — escompte selon le profil (D-CHL5-69)', () => {
+  const conditions = async (auth) => {
+    // La clé `escompte_pct` n'est pas servie à ces profils.
+    parametresApi.getConditionsPaiement.mockResolvedValueOnce({
+      data: [{ id: 2, libelle: 'À 30 jours', delai_jours: 30, fin_de_mois: false, actif: true }] })
+    await act(async () => { renderAvecAuth(<ReferentielsSection />, auth, { theme: true }) })
+    return within(await screen.findByTestId('ref-conditions'))
+  }
+  it('Technicien responsable : « réservé », sans champ de saisie, et rien d’envoyé', async () => {
+    const bloc = await conditions({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['parametres_voir'] })
+    expect(bloc.getByText(/30 j — escompte réservé/)).toBeInTheDocument()
+    expect(bloc.queryByPlaceholderText('Escompte %')).toBeNull()
+    fireEvent.change(bloc.getByPlaceholderText('Libellé'), { target: { value: 'Comptant' } })
+    fireEvent.click(bloc.getByRole('button', { name: /Ajouter/ }))
+    await waitFor(() => expect(parametresApi.createConditionPaiement).toHaveBeenCalledWith({ libelle: 'Comptant', delai_jours: 0 }))
+  })
+  it('Technicien : aucune mention de l’escompte', async () => {
+    const bloc = await conditions({ role: 'normal', role_nom: 'Technicien', permissions: ['parametres_voir'] })
+    expect(bloc.getByText('30 j')).toBeInTheDocument()
+    expect(bloc.queryByText(/escompte/i)).toBeNull()
+    expect(bloc.queryByPlaceholderText('Escompte %')).toBeNull()
   })
 })

@@ -120,6 +120,10 @@ class DetailActeSerializer(ResumeActeSerializer):
     #: L'utilisateur peut-il enregistrer ces textes comme modèle de la
     #: société (Directeur) ?
     peut_enregistrer_modele = serializers.BooleanField()
+    #: Les seuls avertissements du geste qui vient d'être fait (un PDF non
+    #: rangé…) ; ``[]`` à la lecture. ``avertissements`` garde le résumé.
+    avertissements_geste = serializers.ListField(
+        child=serializers.CharField())
     langue = serializers.ChoiceField(choices=T.LANGUES)
     langues = serializers.ListField(child=serializers.CharField())
     sections_personnalisees = serializers.ListField(
@@ -152,6 +156,11 @@ class EnvoiWhatsappSerializer(serializers.Serializer):
     message = serializers.CharField()
     url = serializers.CharField()
     signable = serializers.BooleanField()
+    #: Durée de vie du lien public, en jours (``liens.DUREE_JOURS``).
+    duree_jours = serializers.IntegerField()
+    #: Le client a demandé à ne plus être contacté : l'écran avertit l'agent,
+    #: le serveur ne refuse rien (D-ACTR-12).
+    client_oppose = serializers.BooleanField()
 
 
 class EtatActePublicSerializer(serializers.Serializer):
@@ -189,11 +198,15 @@ class CorpsSignerSerializer(serializers.Serializer):
     signataire_nom = serializers.CharField(max_length=150)
     lieu = serializers.CharField(max_length=120, required=False,
                                  allow_blank=True, default='')
+    #: La version que l'écran affichait (``version`` du détail) : un acte
+    #: réémis entre-temps est refusé (409 ``document_modifie``).
+    version = serializers.IntegerField(min_value=1)
 
 
 class CorpsMarquerSigneSerializer(serializers.Serializer):
     signataire_nom = serializers.CharField(max_length=150)
     signe_le = serializers.DateField(required=False, allow_null=True)
+    version = serializers.IntegerField(min_value=1)
 
 
 class CorpsSignerPublicSerializer(serializers.Serializer):

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), noter: vi.fn(), equipes: vi.fn(), planifier: vi.fn(), intervention: vi.fn(), mobile: false, peutAcheter: true, peutEcrire: true, peutLire: true, demandes: vi.fn(), planning: vi.fn() }))
+const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), chantier: vi.fn(async () => ({ data: {} })), erreur: vi.fn(), noter: vi.fn(), equipes: vi.fn(), planifier: vi.fn(), intervention: vi.fn(), interventions: vi.fn(), deplacer: vi.fn(), mobile: false, peutAcheter: true, peutEcrire: true, peutLire: true, demandes: vi.fn(), planning: vi.fn() }))
 
 vi.mock('../../stock/useVoitPrixAchat', () => ({ usePermissionAchats: () => mocks.peutAcheter }))
 vi.mock('../../../hooks/useHasPermission', async (importer) => ({ ...(await importer()), useIsAdminOrResponsable: () => mocks.peutEcrire }))
@@ -22,11 +22,14 @@ vi.mock('../../../api/installationsApi', () => ({
     getDemandesAchat: (...a) => mocks.demandes(...a),
     getApprovisionnement: (...a) => mocks.appro(...a),
     getLienWhatsappChantier: (...a) => mocks.lien(...a),
+    getInstallation: (...a) => mocks.chantier(...a),
     noterNouvelleDonnee: (...a) => mocks.noter(...a),
     getEquipesTerrain: (...a) => mocks.equipes(...a),
     planifierPose: (...a) => mocks.planifier(...a),
     getPlanningSemaine: (...a) => mocks.planning(...a),
     updateIntervention: (...a) => mocks.intervention(...a),
+    getInterventions: (...a) => mocks.interventions(...a),
+    deplacerPose: (...a) => mocks.deplacer(...a),
   },
 }))
 
@@ -46,7 +49,7 @@ const reponse = (modif) => {
 }
 const page = (results) => ({ data: { count: results.length, next: null, previous: null, results } })
 const semaine = (cartes = [], a_placer = []) => ({ data: { equipes: [{ jours: cartes.map(({ date, ...c }) => ({ date, cartes: [c] })) }], a_placer } })
-beforeEach(() => { mocks.demandes.mockResolvedValue(page([])); mocks.planning.mockResolvedValue(semaine()) })
+beforeEach(() => { mocks.demandes.mockResolvedValue(page([])); mocks.planning.mockResolvedValue(semaine()); mocks.interventions.mockResolvedValue(page([])) })
 /* Attentes DÉRIVÉES de l'exemple de contrat : il change avec le serveur. */
 const manquesDe = (clients = () => true) => reponse().data.a_commander.filter((a) => a.chantiers.some((c) => clients(c.client)))
 const parChantierDe = (articles) => articles.reduce((m, a) => { a.chantiers.forEach((c) => m.set(c.installation_id, [...(m.get(c.installation_id) ?? []), a.produit_id])); return m }, new Map())
@@ -198,18 +201,18 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
 })
 
 describe('MaterielChantiers — rejeu 4 F2', () => {
-  it('pastille sans jour : « à dater » en une ligne ; « 1 jour de pose » au singulier, « 2 jours » au pluriel', async () => {
+  it('pastille sans jour : « à dater » en une ligne ; « 1 jour d’intervention » au singulier, « 2 jours » au pluriel', async () => {
     const { container } = await rendre(reponse((d) => {
       d.deja_sur_chantier[0].jour = null
       d.deja_sur_chantier[0].date_pose = null
-      d.poses_7_jours.jours = 1
+      Object.assign(d.poses_7_jours, { jours: 1, libelle: "1 jour d'intervention" })
     }))
     expect(container.querySelector('.mat-tuile--pose b').textContent).toBe('à dater')
     expect(container.textContent).not.toMatch(/jour à renseigner/)
-    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour de pose, /)
+    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour d'intervention, /)
     cleanup()
-    const deux = await rendre(reponse((d) => { d.poses_7_jours.jours = 2 }))
-    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours de pose, /)
+    const deux = await rendre(reponse((d) => Object.assign(d.poses_7_jours, { jours: 2, libelle: "2 jours d'intervention" })))
+    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours d'intervention, /)
   })
 })
 
@@ -227,10 +230,10 @@ describe('MaterielChantiers — NEUF-5 rejeu 3', () => {
 })
 
 describe('MaterielChantiers — NEUF-4 rejeu 3', () => {
-  it('le bandeau compte des JOURS de début de pose et le dit, avec le mot « prêt » de la maquette (verdict du lot 3)', async () => {
+  it('ACHT1926 : le bandeau reprend le mot du serveur, avec le mot « prêt » de la maquette (verdict du lot 3)', async () => {
     const { container } = await rendre()
     const bandeau = container.querySelector('.mat-sept')
-    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours de pose, 3 prêts et 2 avec un manque$/)
+    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours d'intervention, 3 prêts et 2 avec un manque$/)
     expect(bandeau.textContent).not.toMatch(/complet/)
     expect(bandeau.querySelector('.mat-sept__jour--pret').textContent).toMatch(/prêt$/)
   })
@@ -490,6 +493,21 @@ describe('MaterielChantiers — ACHT1403, verdict 1 du lot 3', () => {
     await vi.waitFor(() => expect(mocks.erreur).toHaveBeenCalledWith('Ce client ne veut plus être contacté.'))
   })
 
+  it('MAT-5 : client opposé, bouton désactivé et motif servi avant tout appui ; opposé depuis, au refus', async () => {
+    const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
+    mocks.chantier.mockResolvedValueOnce({ data: { client_site: { motif } } })
+    const vue = await rendre()
+    expect(await screen.findByText(motif)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Donner des nouvelles' })).toHaveProperty('disabled', true)
+    expect(mocks.lien).not.toHaveBeenCalled()
+    vue.unmount()
+    await rendre()
+    mocks.lien.mockRejectedValueOnce({ response: { status: 409, data: { detail: motif } } })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
+    expect(await screen.findByText(motif)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Donner des nouvelles' })).toHaveProperty('disabled', true)
+  })
+
   it('MAT-5 : sans le droit d’écrire au client, la ligne mène à la fiche et le dit', async () => {
     mocks.peutEcrire = false
     await rendre()
@@ -596,6 +614,27 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('La date est enregistrée, mais pas l’équipe : Équipe inconnue.'))
   })
 
+  it('ACHT1935 : pose déjà datée, tous ses jours et son équipe partent en un seul appel ; refusée, rien n’est écrit', async () => {
+    mocks.equipes.mockResolvedValue({ data: [{ id: 4, nom: 'Équipe Hamza', membres_noms: [] }] })
+    const jour = (id, date_prevue, plus) => ({ id, type_intervention: 'pose', statut: 'a_preparer', date_prevue, ...plus })
+    mocks.interventions.mockResolvedValue(page([jour(58, '2026-12-23'), jour(57, '2026-12-21'), jour(60, '2026-12-28', { type_intervention: 'mise_en_service' })]))
+    mocks.deplacer.mockRejectedValueOnce({ response: { status: 409, data: { date_prevue: ['Pose refusée : équipe indisponible.'] } } })
+    await rendre(datee())
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: 'Choisir l’équipe' }))
+    await u.click(await screen.findByRole('radio', { name: /Équipe Hamza/ }))
+    await u.click(screen.getByRole('button', { name: 'Enregistrer l’équipe' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('L’équipe n’a pas été enregistrée : Pose refusée : équipe indisponible.')
+    expect(mocks.deplacer).toHaveBeenLastCalledWith(102, { jours: [{ intervention: 57, date: '2026-12-21' }, { intervention: 58, date: '2026-12-23' }], equipe: 4 })
+    mocks.deplacer.mockResolvedValueOnce({ data: {} })
+    fireEvent.change(screen.getByLabelText('Date de pose'), { target: { value: '2026-12-22' } })
+    await u.click(screen.getByRole('button', { name: 'Enregistrer l’équipe' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(mocks.deplacer).toHaveBeenLastCalledWith(102, { jours: [{ intervention: 57, date: '2026-12-22' }, { intervention: 58, date: '2026-12-24' }], equipe: 4 })
+    expect(mocks.planifier).not.toHaveBeenCalled()
+    expect(mocks.intervention).not.toHaveBeenCalled()
+  })
+
   it('petits écarts : « équipe à choisir » une seule fois, « pour l’Équipe »', async () => {
     const r = datee()
     r.data.chantiers.find((c) => c.installation_id === 101).ligne_etat = 'Complet, rangé pour Équipe Hamza'
@@ -603,7 +642,7 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     expect(ligneDe(/Villa Idrissi/).textContent.match(/équipe à choisir/g)).toHaveLength(1)
     expect(within(ligneDe(/Villa Bennani/)).getByText("Complet, rangé pour l'Équipe Hamza")).toBeTruthy()
     expect(within(ligneDe(/Ferme Aït Lahcen/)).getByText('équipe à choisir')).toBeTruthy()
-    expect(container.querySelector('.mat-sept__total').textContent).toBe('5jours de pose, 3 prêts et 2 avec un manque')
+    expect(container.querySelector('.mat-sept__total').textContent).toBe("5jours d'intervention, 3 prêts et 2 avec un manque")
   })
 
   const TOUT_SORTI = [{ produit_id: 1, designation: 'Panneaux', requis: 216, deja_sorti: 216 }]
@@ -612,6 +651,14 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     r.data.a_charger.equipes[0].lignes = []
     return r
   }
+
+  it('rejeu final — une liste vide dit sa raison : tout est chargé, ou matériel à renseigner', async () => {
+    for (const [source, dit] of [['charge', /tout est chargé/], ['a_renseigner', /matériel à renseigner/]]) {
+      const { unmount } = await rendre(reponse((d) => { Object.assign(d.a_charger.equipes[0], { lignes: [], source }) }))
+      expect(screen.getByRole('region', { name: 'À charger demain matin' })).toHaveTextContent(dit)
+      unmount()
+    }
+  })
 
   it('verdict 3, n° 2 : sortie sans article → le matériel du CHANTIER ENTIER, nommé comme tel et déjà sorti', async () => {
     mocks.appro.mockResolvedValue({ data: { lignes: TOUT_SORTI } })
@@ -655,7 +702,7 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     const lien = () => screen.getByRole('link', { name: 'Voir la demande' }).getAttribute('href')
 
     it('dit la chose, la quantité et le moment ; le bouton ouvre CETTE demande ; aucun numéro interne ni prix', async () => {
-      mocks.demandes.mockResolvedValue(page([da({ id: 40, chantier: 999 }), da({ date_creation: '2026-12-18T08:10:00' })]))
+      mocks.demandes.mockResolvedValue(page([da({ id: 40, chantier: 999 }), da({ date_creation: '2026-12-18T08:10:00Z' })]))
       const { container } = await rendre(avec())
       expect(await screen.findByText('3 crochets de toit, demande de l’équipe ce matin')).toBeTruthy()
       expect(lien()).toBe('/chantiers/demandes-achat?da=31')
@@ -932,7 +979,7 @@ describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
   const avecDossier = (avertissement, plus) => reponse((d) => { Object.assign(d.chantiers.find((c) => c.installation_id === 102), { avertissement, ...plus }) })
   it.each([
     ['à renseigner', 'Dossier réseau (loi 82-21) à renseigner'],
-    ['déposé, pas encore approuvé', 'Loi 82-21 : Dossier requis non approuvé (Déposé).'],
+    ['déposé, pas encore approuvé', 'Dossier réseau (loi 82-21) déposé, pas encore approuvé'],
     ['« Non concerné » ou en règle', null],
   ])('T7-2 : dossier réseau %s, « Fixer la date » reste offert', async (_, avertissement) => {
     await rendre(avecDossier(avertissement))
@@ -948,6 +995,16 @@ describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
     expect(servi.map((c) => c.geste)).toContain('fixer_date_pose')
     const { container } = await rendre()
     expect([...container.querySelectorAll('.mat-avertissement')].map((p) => p.textContent)).toEqual(servi.map((c) => c.avertissement))
+  })
+
+  it.each(['a_commander', 'en_route', 'sans_nomenclature'])('T10-1 : l’avertissement se lit aussi sur une ligne « %s », après son état', async (etat) => {
+    const phrase = 'Dossier réseau (loi 82-21) à renseigner'
+    const servi = reponse((d) => { Object.assign(d.chantiers.find((c) => c.etat === etat) ?? d.chantiers[0], { etat, avertissement: phrase }) })
+    const { client } = servi.data.chantiers.find((c) => c.avertissement === phrase)
+    await rendre(servi)
+    const lignes = [...screen.getByRole('link', { name: new RegExp(`^${client}`) }).closest('li').querySelectorAll('.mat-ligne__texte > p')]
+    expect(lignes).toHaveLength(2)
+    expect(lignes[1].textContent).toBe(phrase)
   })
 
   it('T7-2 : l’acompte manque, la ligne garde la phrase servie et n’offre pas de date', async () => {

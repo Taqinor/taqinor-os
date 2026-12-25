@@ -268,8 +268,8 @@ class TestChaineSoldeQuittance(_BaseDocumentsLegacy):
         paiement = self._paiement()
         html = self._rendu_recu(paiement)
         montants = [
-            _montant(m) for m in
-            re.findall(r'>\s*([\d\s., \xa0]+)\s*MAD\s*<', html)]
+            _montant(re.sub(r'\s', '', m).replace(',', '.')) for m in
+            re.findall(r'>\s*([\d\s., \xa0]+)\s*DH\s*<', html)]
         self.assertIn(Decimal('10000.00'), montants)
         self.assertIn(self.facture.montant_du, montants)
         self.assertEqual(
@@ -291,7 +291,7 @@ class TestChaineSoldeQuittance(_BaseDocumentsLegacy):
         html = _render_html('recu.html', ctx)
         self.assertLess(html.index('Solde restant dû'),
                         html.index('Reste dû sur la vente'))
-        self.assertIn('<strong>9550.00 MAD</strong> (devis DEV-AUD108)', html)
+        self.assertIn('<strong>9 550,00 DH</strong> (devis DEV-AUD108)', re.sub(r'\s', ' ', html))
 
 
 class TestAucunPrixAchatDansLesCinqDocuments(_BaseDocumentsLegacy):

@@ -7,7 +7,7 @@
 //     filtre affiché) — utilisé par « Voir l'historique » sur TarificationSection.
 import { useEffect, useState } from 'react'
 import parametresApi from '../../api/parametresApi'
-import { formatDateTime } from '../../lib/format'
+import { dateHeureMaroc } from '../../lib/format'
 import {
   Badge, Button, EmptyState, Spinner,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
@@ -120,7 +120,7 @@ export default function SettingsAuditFeed({ section = null, limit = 50, classNam
                   </span>
                   <Badge tone="neutral">{row.section}</Badge>
                   <span className="ml-auto text-[11px] text-muted-foreground">
-                    {row.user_nom || '—'} · {formatDateTime(row.timestamp)}
+                    {row.user_nom || '—'} · {dateHeureMaroc(row.timestamp)}
                   </span>
                 </div>
                 {diff ? (

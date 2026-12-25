@@ -214,8 +214,11 @@ class ResteVenteRecuTests(TestCase):
         devis, acompte, paiement = self._acompte_paye()
         texte = self._rendre(paiement)
         self.assertIn(
-            f'Solde restant dû sur {acompte.reference} : 0.00 MAD', texte)
-        self.assertIn('Reste dû sur la vente : 34000.00 MAD', texte)
+            f'Solde restant dû sur {acompte.reference} : 0,00 DH', texte)
+        # Montants du reçu au format des autres documents (garde d'avant
+        # fusion du lot 4) : « 34 000,00 DH », plus « 34000.00 MAD ».
+        self.assertRegex(
+            texte, r'Reste dû sur la vente : 34\s000,00 DH')
         self.assertIn(f'(devis {devis.reference})', texte)
         etat = etat_vente(devis)
         self.assertEqual(Decimal(etat['reste_a_payer_ttc']),
@@ -230,7 +233,7 @@ class ResteVenteRecuTests(TestCase):
         html = self._html(paiement)
         self.assertIn(TEXTES_AR['Reste dû sur la vente'], html)
         self.assertNotIn('Reste dû sur la vente', html)
-        self.assertIn('34000.00 MAD', html)
+        self.assertRegex(html, r'34\s000,00\sDH')
 
     def test_paiement_sans_devis_recu_inchange(self):
         from apps.ventes.utils.pdf import reste_vente_recu

@@ -14,6 +14,7 @@ from rest_framework import serializers
 from .champs_url import UrlHttp
 from .erreurs_metier import refus_metier, regle_metier
 from .models import CompanyProfile
+from .montants_reglages import ecarter, retirer
 from .requetes_strictes import TypageStrictReglages
 from .validateurs_co2 import CHAMPS as CHAMPS_CO2, refus_facteur_co2
 import logging
@@ -656,6 +657,16 @@ class CompanyProfileSerializer(TypageStrictReglages, serializers.ModelSerializer
                     f"L'échéancier du mode « {mode} » dépasse 100 % "
                     f'(total {total}).')
         return value
+
+    def to_representation(self, instance):
+        return retirer(super().to_representation(instance),
+                       self.context.get('request'))
+
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            data = ecarter(data, self.context.get('request'),
+                           objet=self.instance)
+        return super().to_internal_value(data)
 
     @regle_metier
     def validate(self, attrs):

@@ -72,6 +72,15 @@ describe('écran demandé sans réseau', () => {
     await waitFor(() => expect(recharger).toHaveBeenCalledTimes(1))
   })
 
+  it.each([
+    ['timeout of 20000ms exceeded', /./], ['Request failed with status code 502', /^Erreur serveur/], ['La liste est réservée au bureau.', /^La liste est réservée au bureau\.$/],
+  ])('liste lente ou en panne, réseau présent : « %s » se dit en français', (error, attendu) => {
+    reseau.mockReturnValue(true)
+    const { container } = render(<PageErreurChargement title="Impossible de charger" error={error} onRetry={vi.fn()} />)
+    expect(container).not.toHaveTextContent(/timeout|exceeded|Request failed/)
+    expect(container.textContent.replace('Impossible de charger', '').replace('Réessayer', '')).toMatch(attendu)
+  })
+
   it('liste déjà ouverte puis relue sans réseau : dite « Hors ligne », relue au retour', () => {
     const relire = vi.fn()
     render(<PageErreurChargement title="Impossible de charger" error="Network Error" onRetry={relire} />)

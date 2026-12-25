@@ -38,12 +38,13 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
 - ``tickets_sav`` (P47-05) : ``sav.selectors_chantier.tickets_du_chantier``,
   le nombre des tickets du chantier pour tous les profils ; un refus de droit
   est dit (``code``, ``motif``), jamais servi comme une liste vide.
+- ``series_chantier`` : numéros de série relevés et attendus, article par
+  article ; ``None`` pour un compte qui ne lit pas les séries.
 - Page publique : ``salutation_client`` (ACHT1501) et
   ``conseiller_du_chantier`` (ACHT1502) sont appelées par ``suivi_client.py``
   (lot srv-terrain), qui ne lit pas le CRM lui-même.
 """
 from django.utils import timezone
-from django.apps import apps as django_apps
 
 from .date_de_pose import date_de_pose, equipe_de_pose, fin_de_pose, intervention_de_pose
 from .periode_pose import periode_de_pose
@@ -175,10 +176,9 @@ def _materiel(inst):
     ids = {ligne.get('produit_id') for ligne in bom if ligne.get('produit_id')}
     produits = {}
     if ids:
-        modele = django_apps.get_model('stock', 'Produit')
-        produits = {p.pk: (_genre(p), p) for p in modele.objects.filter(
-            company_id=inst.company_id, id__in=ids,
-        ).select_related('categorie', 'fiche_technique')}
+        from apps.stock.selectors_fiche_technique import produits_de_nomenclature
+        produits = {p.pk: (_genre(p), p)
+                    for p in produits_de_nomenclature(inst.company_id, ids)}
     totaux, puissances = {'panneau': 0, 'onduleur': 0}, []
     for ligne in bom:
         genre, produit = produits.get(ligne.get('produit_id'), (None, None))
@@ -376,10 +376,8 @@ def equipe_pose(inst, periode=None):
 
 
 def _adresse(inst):
-    rue, ville = _texte(inst.site_adresse), _texte(inst.site_ville)
-    if rue and ville and ville.lower() in [p.strip().lower() for p in rue.split(',')]:
-        return rue
-    return ', '.join(filter(None, [rue, ville])) or None
+    from core.affichage_chantier import adresse_et_ville
+    return adresse_et_ville(_texte(inst.site_adresse), _texte(inst.site_ville)) or None
 
 
 def client_site(inst, user):
@@ -410,11 +408,32 @@ def client_site(inst, user):
                 inst.gps_lat is not None and inst.gps_lng is not None))}
 
 
+def series_chantier(inst, user):
+    """Le compte des séries (``selectors_lot.series_du_chantier``) servi à la
+    fiche : une ligne par article qui porte un numéro, plafonnée à son attendu
+    pour que la somme des lignes SOIT le total. ``None`` : ce compte ne lit
+    pas les séries (``recherche_serie.lit_les_series``)."""
+    from .recherche_serie import lit_les_series
+    from .selectors_lot import series_du_chantier
+    if not lit_les_series(user):
+        return None
+    compte = series_du_chantier(inst.company, inst)
+    return {'nb_attendus': compte['nb_attendus'],
+            'nb_releves': compte['nb_releves'],
+            'lignes': [{'produit_id': p['produit_id'],
+                        'designation': p['designation'],
+                        'attendu': p['attendu'],
+                        'releve': min(p['releve'], p['attendu'])}
+                       for p in compte['produits']]}
+
+
 def complements_detail(inst, user):
-    from apps.sav.selectors_chantier import tickets_du_chantier  # P47-05
+    from apps.sav.selectors_chantier import equipements_du_parc, tickets_du_chantier  # P47-05
     periode = periode_de_pose(inst)
     etapes, rang = frise(inst, periode)
     return {'entete': entete(inst), 'frise': etapes, 'etape_rang': rang,
             'etape_total': len(etapes), 'equipe_pose': equipe_pose(inst, periode),
             'client_site': client_site(inst, user),
-            'tickets_sav': tickets_du_chantier(inst, user)}
+            'tickets_sav': tickets_du_chantier(inst, user),
+            'equipements_parc': equipements_du_parc(inst, user),
+            'series_chantier': series_chantier(inst, user)}

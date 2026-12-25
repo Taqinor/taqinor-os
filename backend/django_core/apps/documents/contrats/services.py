@@ -23,6 +23,7 @@ ses PDF restent en GED.
 import base64
 import binascii
 import hashlib
+import io
 import json
 import logging
 from datetime import datetime, time
@@ -34,7 +35,13 @@ from django.utils import timezone
 from core import passe_outre as PO
 
 from . import contenu as K
+from . import ecarts_vente as E
+from . import faits_chantier
 from . import gabarits as G
+from . import garantie_chantier as GC
+from . import historique_chantier as H
+from . import identite_client as IC
+from . import modele_livraison as ML
 from . import types as T
 
 logger = logging.getLogger(__name__)
@@ -68,8 +75,9 @@ class ErreurActe(Exception):
 
 #: Conséquence annoncée quand un acte SIGNÉ redevient un brouillon.
 EFFET_REOUVERTURE_SIGNE = ("L'acte redevient un brouillon à faire signer de "
-                           "nouveau ; la version signée et sa preuve restent "
-                           "conservées.")
+                           "nouveau ; ses PDF signés sont retirés du portail "
+                           "du client jusqu'à sa nouvelle signature ; la "
+                           "version signée et sa preuve restent conservées.")
 
 
 def _effet_reemission(acte):
@@ -87,8 +95,9 @@ def _effet_modification(acte):
 def _effet_garanties_au_contrat(contrat):
     if contrat.statut == T.SIGNE:
         return ("La garantie sera portée au contrat signé, qui redevient un "
-                "brouillon à faire signer de nouveau ; sa version signée et "
-                "sa preuve restent conservées.")
+                "brouillon à faire signer de nouveau ; ses PDF signés sont "
+                "retirés du portail du client jusqu'à sa nouvelle signature ; "
+                "sa version signée et sa preuve restent conservées.")
     return (f"La garantie sera portée au contrat, réémis en version "
             f"{contrat.version + 1}.")
 
@@ -133,9 +142,12 @@ def _archiver_version_signee(acte, user=None):
     return {T.CLE_VERSIONS_SIGNEES: historique}
 
 
-def _remettre_en_brouillon(acte, user=None):
+def _remettre_en_brouillon(acte, user=None, motif=''):
     """Émis ou signé → brouillon (acte verrouillé) ; ``version + 1`` à la
-    prochaine émission. Un acte signé archive d'abord sa version signée."""
+    prochaine émission. Un acte signé archive d'abord sa version signée.
+    ``motif`` : réouverture automatique, dite sans auteur au chantier (un
+    geste de l'équipe pose sa propre ligne)."""
+    texte = H.phrase_reouverture(acte, motif) if motif else ''
     champs = ['statut', 'contenu', 'contenu_ar', 'emis_le', 'emis_par',
               'version', 'updated_at']
     if acte.statut == T.SIGNE:
@@ -156,7 +168,23 @@ def _remettre_en_brouillon(acte, user=None):
     acte.save(update_fields=champs)
     acte.refresh_from_db(fields=['version'])
     retirer_du_portail(acte)
+    H.noter(acte, texte)
     return acte
+
+
+def _rouvrir_si_perime(acte, lecture, user=None):
+    """D-ACTR-1 : un acte ÉMIS que la vente d'aujourd'hui dément redevient
+    un brouillon, sans être réémis. Geste du système : ni passe-outre, ni
+    réglage. Il quitte le portail et son lien client ne vaut plus ; un acte
+    signé ne bouge jamais. L'état se relit sous le verrou (une signature a pu
+    passer entre-temps). Vrai si l'acte a été rouvert."""
+    if acte.statut != T.EMIS or not E.vente_a_change(acte, lecture):
+        return False
+    acte = _verrouiller(acte)
+    if acte.statut != T.EMIS or not E.vente_a_change(acte, lecture):
+        return False
+    _remettre_en_brouillon(acte, user, motif=H.LA_VENTE_A_CHANGE)
+    return True
 
 
 def _modele_acte():
@@ -168,12 +196,14 @@ def _modele_acte():
 
 def preparer_dossier(chantier, user=None):
     """Crée les cinq brouillons du chantier s'ils manquent, rétablit les actes
-    annulés (chantier non annulé), aligne la référence des brouillons.
+    annulés (chantier non annulé), aligne la référence des brouillons et
+    rouvre un acte émis que la vente d'aujourd'hui dément (D-ACTR-1).
     Idempotent. Rend la liste des actes du dossier."""
     if chantier is None or chantier.company_id is None:
         return []
     from ..models import ActeContractuel
     user = user if getattr(user, 'pk', None) else None
+    lecture = K.Lecture(chantier)
     with transaction.atomic():
         for type_acte, variante, _rang in T.LIGNES_DOSSIER:
             reference = K.reference_acte(type_acte, chantier.reference,
@@ -196,10 +226,46 @@ def preparer_dossier(chantier, user=None):
                 champs.append('reference')
             if champs:
                 acte.save(update_fields=champs + ['updated_at'])
-                if acte.statut == T.EMIS:
-                    remettre_au_portail(acte)
+            # Comparer AVANT de partager : un acte rétabli que la vente
+            # corrigée dément ne revient jamais au portail.
+            if (chantier.annule or acte.statut != T.EMIS
+                    or _rouvrir_si_perime(acte, lecture, user)):
+                continue
+            # Le solde a pu être rejeté pendant l'annulation du chantier.
+            if champs and _rouvrir_si_non_solde(acte, lecture) is None:
+                remettre_au_portail(acte)
     return list(ActeContractuel.objects.filter(
         company=chantier.company, chantier=chantier).order_by('id'))
+
+
+def rouvrir_quitus_non_solde(chantier):
+    """Le quitus ÉMIS atteste un paiement intégral : il redevient un
+    brouillon dès que la vente n'est plus soldée (même règle qu'à son
+    émission, ``motif_refus_emission``). Un quitus signé ne bouge pas. Rend
+    l'acte rouvert, ou None."""
+    if chantier is None or chantier.annule:
+        return None
+    with transaction.atomic():
+        acte = _modele_acte().objects.filter(
+            company=chantier.company, chantier=chantier, type=T.CLOTURE,
+            statut=T.EMIS).first()
+        return (None if acte is None
+                else _rouvrir_si_non_solde(acte, K.Lecture(chantier)))
+
+
+def _rouvrir_si_non_solde(acte, lecture):
+    """Le quitus émis, rouvert si la vente lue n'est pas soldée ; sinon (ou
+    tout autre acte) None. Dans une transaction : l'état est relu verrouillé."""
+    if acte.type != T.CLOTURE:
+        return None
+    acte = _verrouiller(acte)
+    if acte.statut != T.EMIS:
+        return None
+    refus = motif_refus_emission(acte, lecture)
+    if refus is None or refus[0] != T.CODE_SOLDE_NON_REGLE:
+        return None
+    _remettre_en_brouillon(acte, motif=H.VENTE_PAS_SOLDEE)
+    return acte
 
 
 def annuler_dossier(chantier, motif=''):
@@ -229,8 +295,8 @@ def annuler_dossier(chantier, motif=''):
 
 def remettre_au_portail(acte):
     """Un acte émis rétabli (ré-acceptation) est de nouveau partagé au
-    portail du client. Best-effort."""
-    if not acte.chantier.client_id:
+    portail du client, jamais s'il est au nom d'un autre. Best-effort."""
+    if not acte.chantier.client_id or IC.autre_client(acte):
         return
     for langue in T.LANGUES:
         document = document_ged(acte, langue)
@@ -248,18 +314,32 @@ def remettre_au_portail(acte):
 def retirer_du_portail(acte):
     """Retire du portail client le PDF (français et arabe) d'un acte qui
     n'est plus en vigueur (rouvert, annulé) : le client ne voit jamais un
-    acte annulé ni deux livraisons contradictoires. Le document reste en GED
-    (l'historique ne se supprime pas). Best-effort."""
+    acte annulé ni deux livraisons contradictoires. Les DEUX versions du
+    document partent (avec et sans montant), quelle que soit celle que
+    l'acte porte aujourd'hui. Le document reste en GED (l'historique ne se
+    supprime pas). Best-effort."""
     for langue in T.LANGUES:
-        document = document_ged(acte, langue)
-        if document is None:
-            continue
-        try:
-            from apps.ged import services as ged_services
+        for sans_montant in (False, True):
+            _retirer_version_du_portail(acte, langue, sans_montant)
+
+
+def _retirer_version_du_portail(acte, langue, sans_montant):
+    """Retire du portail UNE version (avec ou sans montant) du PDF de
+    ``acte`` dans ``langue``. Best-effort."""
+    try:
+        from apps.ged import services as ged_services
+        # Tous les documents de cette version, corbeille comprise : un PDF
+        # mis en corbeille puis redéposé laisse DEUX documents, et celui
+        # qu'on restaurerait ne doit pas revenir partagé.
+        from apps.ged.selectors import documents_par_source
+        for document in documents_par_source(
+                acte.company, source_id=acte.pk, vivants=False,
+                source_type=source_ged(acte, langue,
+                                       sans_montant=sans_montant)):
             ged_services.retirer_partage_client_portail(document)
-        except Exception:  # noqa: BLE001 — partage best-effort
-            logger.exception('contrats : retrait du portail impossible '
-                             '(acte %s, %s)', acte.pk, langue)
+    except Exception:  # noqa: BLE001 — partage best-effort
+        logger.exception('contrats : retrait du portail impossible '
+                         '(acte %s, %s)', acte.pk, langue)
 
 
 # ── Gardes ──────────────────────────────────────────────────────────────────
@@ -362,10 +442,10 @@ def modifier(acte, surcharges, user=None, langue='fr', passe_outre=False):
         # Le contrat AVANT l'acte (ordre de création du dossier) : deux
         # enregistrements ne se croisent jamais sur leurs verrous.
         contrat = (_contrat_du_chantier(acte) if acte.type == T.CLOTURE
-                   and isinstance(garanties, list) else None)
+                   and langue == 'fr' and 'garanties' in propre else None)
         acte = _verrouiller(acte)
         _garde_chantier(acte)
-        contrat_gele = (contrat is not None
+        contrat_gele = (contrat is not None and isinstance(garanties, list)
                         and contrat.statut in (T.EMIS, T.SIGNE)
                         and PO.est_directeur(user)
                         and K.garanties_du_contrat_changees(contrat,
@@ -373,24 +453,38 @@ def modifier(acte, surcharges, user=None, langue='fr', passe_outre=False):
         _franchir_gels_modification(acte, contrat if contrat_gele else None,
                                     passe_outre)
         reemettre = acte.statut == T.EMIS
+        # Lu avant que la réouverture n'efface qui a signé, et quand.
+        rouvert = (H.phrase_reouverture(acte) if acte.statut == T.SIGNE
+                   else '')
         if acte.statut != T.BROUILLON:
             _tracer(acte, "Modification d'un acte "
                     + ('signé (rouvert)' if acte.statut == T.SIGNE
                        else 'émis (réémis)'), user)
             _remettre_en_brouillon(acte, user)
         champ = 'surcharges_ar' if langue == 'ar' else 'surcharges'
+        affichees = (K.construire_contenu(acte).get('garanties') or []
+                     if acte.type == T.CONTRAT and isinstance(garanties, list)
+                     else None)
         setattr(acte, champ, K.personnaliser(acte, propre, langue))
         acte.save(update_fields=[champ, 'updated_at'])
-        if contrat is not None and contrat.statut == T.BROUILLON:
+        if contrat is not None and contrat.statut == T.BROUILLON \
+                and garanties is None:
+            GC.retablir(contrat, lignes=True)
+        elif contrat is not None and contrat.statut == T.BROUILLON:
             _porter_garanties_au_contrat(contrat, garanties)
         elif contrat_gele:
             avertissements += _porter_garanties_au_contrat_fige(
                 contrat, garanties, user)
         elif acte.type == T.CONTRAT and isinstance(garanties, list):
-            _poser_duree_au_chantier(acte, garanties)
+            GC.oublier_les_lignes(acte)
+            GC.poser(acte, garanties, affichees)
+        elif acte.type == T.CONTRAT and langue == 'fr' and 'garanties' in propre:
+            GC.retablir(acte)
         if reemettre:
-            acte, depot = emettre(acte, user)
+            acte, depot = emettre(acte, user, trace='')
+            H.noter_geste(acte, 'modifié et réémis', user)
             avertissements += depot
+        H.noter(acte, rouvert, user)
     acte.avertissements_depot = avertissements
     return acte
 
@@ -453,9 +547,11 @@ def _porter_garanties_au_contrat(contrat, garanties):
     lignes = K.garanties_portees_au_contrat(contrat, garanties)
     if lignes is None:
         return
+    affichees = K.construire_contenu(contrat).get('garanties') or []
+    GC.garder_les_lignes(contrat)
     contrat.surcharges = dict(contrat.surcharges or {}, garanties=lignes)
     contrat.save(update_fields=['surcharges', 'updated_at'])
-    _poser_duree_au_chantier(contrat, lignes)
+    GC.poser(contrat, lignes, affichees)
 
 
 def _porter_garanties_au_contrat_fige(contrat, garanties, user=None):
@@ -466,39 +562,19 @@ def _porter_garanties_au_contrat_fige(contrat, garanties, user=None):
     ``ErreurActe`` : la transaction de l'appelant défait tout. Rend les
     avertissements du dépôt."""
     reemettre = contrat.statut == T.EMIS
+    rouvert = '' if reemettre else H.phrase_reouverture(contrat)
     _tracer(contrat, 'Durée de garantie du certificat portée au contrat '
             + ('signé (rouvert)' if contrat.statut == T.SIGNE
                else 'émis (réémis)'), user)
     _remettre_en_brouillon(contrat, user)
     _porter_garanties_au_contrat(contrat, garanties)
     if not reemettre:
+        H.noter(contrat, rouvert, user)
         return []
-    _contrat, avertissements = emettre(contrat, user)
+    contrat, avertissements = emettre(contrat, user, trace='')
+    H.noter_geste(contrat, 'réémis avec les durées de garantie du certificat',
+                  user)
     return avertissements
-
-
-def _duree_de_pose(lignes):
-    """Les mois de la ligne ``installation`` d'une liste de garanties, ou
-    None (ligne absente, durée non chiffrée)."""
-    for g in lignes or []:
-        if isinstance(g, dict) and g.get('cle') == 'installation':
-            mois = g.get('duree_mois')
-            return mois if isinstance(mois, int) and mois > 0 else None
-    return None
-
-
-def _poser_duree_au_chantier(contrat, lignes):
-    """La durée de pose du CONTRAT écrite sur le chantier
-    (``Installation.garantie_installation_mois``, lu par le SAV et par
-    ``contenu._garantie_installation``) : contrat, certificat et chantier
-    disent la même."""
-    mois = _duree_de_pose(lignes)
-    if mois is None:
-        return
-    from apps.installations import services_garantie
-    if services_garantie.poser_garantie_installation_mois(
-            contrat.company_id, contrat.chantier_id, mois):
-        contrat.chantier.garantie_installation_mois = mois
 
 
 # ── Émettre / rouvrir ───────────────────────────────────────────────────────
@@ -513,13 +589,14 @@ def empreinte(contenu):
     return hashlib.sha256(_json_canonique(contenu or {})).hexdigest()
 
 
-def emettre(acte, user=None, sans_montant=False):
+def emettre(acte, user=None, sans_montant=False, trace='émis'):
     """Brouillon → émis : fige le contenu français et sa traduction arabe,
     rend et dépose les deux PDF en GED, les partage au portail du client.
     Rend ``(acte, avertissements)``. ``sans_montant`` (D-CHL5-18 : émis par
     qui ne voit pas les prix de vente) : livraison et réception sont figées
     dans leur version sans montant ; sinon la version à montants (une
-    émission du bureau remet donc celle-ci en vigueur)."""
+    émission du bureau remet donc celle-ci en vigueur). ``trace`` : le geste
+    dit à l'historique du chantier ('' : l'appelant dit le sien)."""
     with transaction.atomic():
         if acte.type == T.LIVRAISON:
             # Les deux variantes verrouillées (ordre stable) AVANT le
@@ -538,22 +615,32 @@ def emettre(acte, user=None, sans_montant=False):
             raise ErreurActe(*refus)
         acte.contenu = K.construire_contenu(acte, 'fr', lecture)
         acte.contenu_ar = K.construire_contenu(acte, 'ar', lecture)
+        # ACTR65 — le jour de l'émission, figé : le cadre de la société le dit.
+        acte.contenu['emis_le'] = acte.contenu_ar['emis_le'] = (
+            timezone.localdate().isoformat())
         acte.sans_montant = False
         if sans_montant and acte.type in T.TYPES_SANS_MONTANT:
             _retirer_les_montants(acte)
         acte.statut = T.EMIS
         acte.emis_le = timezone.now()
         acte.emis_par = user if getattr(user, 'pk', None) else None
+        acte.preuve = {**(acte.preuve or {}), IC.CLE_CLIENT: acte.chantier.client_id}
         acte.save(update_fields=['contenu', 'contenu_ar', 'statut', 'emis_le',
-                                 'emis_par', 'sans_montant', 'updated_at'])
+                                 'emis_par', 'preuve', 'sans_montant',
+                                 'updated_at'])
+        # Une durée déjà posée au chantier n'est jamais écrasée.
+        if acte.type == T.CONTRAT and not acte.chantier.garantie_installation_mois:
+            GC.poser(acte, acte.contenu.get('garanties'), None)
+    H.noter_geste(acte, trace, user)
     return acte, deposer_pdfs(acte, user)
 
 
 def _retirer_les_montants(acte):
     """D-CHL5-18 — les contenus figés de ``acte`` deviennent leur version
     sans montant (sans sauvegarde)."""
-    acte.contenu = K.sans_montant(acte.contenu)
-    acte.contenu_ar = K.sans_montant(acte.contenu_ar) or None
+    fr, ar = (faits_chantier.contenu_fige(acte, k) for k in ('fr', 'ar'))
+    acte.contenu = K.sans_montant(fr)
+    acte.contenu_ar = K.sans_montant(ar) or None
     acte.sans_montant = True
 
 
@@ -572,12 +659,13 @@ def _passer_sans_montant(acte, sans_montant):
 
 
 def rouvrir(acte, user=None, passe_outre=False,
-            geste="Réouverture d'un acte signé"):
+            geste="Réouverture d'un acte signé", trace=True):
     """Émis (non signé) → brouillon ; la ré-émission portera ``version + 1``.
 
     Signé : refusé à l'équipe ; passe-outre du directeur accordé → rouvert
     lui aussi, sa version signée et sa preuve conservées
-    (``preuve['versions_signees']``), à faire signer de nouveau."""
+    (``preuve['versions_signees']``), à faire signer de nouveau. ``trace``
+    faux : l'appelant pose lui-même la ligne du chantier."""
     from ..models import ActeContractuel
     with transaction.atomic():
         acte = (ActeContractuel.objects.select_for_update(of=('self',))
@@ -591,7 +679,9 @@ def rouvrir(acte, user=None, passe_outre=False,
             _tracer(acte, geste, user)
         elif acte.statut != T.EMIS:
             raise ErreurActe(T.CODE_ETAT, "Cet acte n'est pas émis.")
+        texte = H.phrase_reouverture(acte) if trace else ''
         _remettre_en_brouillon(acte, user)
+    H.noter(acte, texte, user)
     return acte
 
 
@@ -609,8 +699,9 @@ def regenerer(acte, user=None, passe_outre=False, sans_montant=False):
     try:
         with transaction.atomic():
             return emettre(rouvrir(acte, user, passe_outre=passe_outre,
-                                   geste="Régénération d'un acte signé"),
-                           user, sans_montant=sans_montant)
+                                   geste="Régénération d'un acte signé",
+                                   trace=False),
+                           user, sans_montant=sans_montant, trace='régénéré')
     except ErreurActe as exc:
         if exc.code == T.CODE_DEJA_SIGNE:
             raise ErreurActe(
@@ -618,8 +709,11 @@ def regenerer(acte, user=None, passe_outre=False, sans_montant=False):
                 'Cet acte est signé : il ne se régénère pas.',
                 effet=(f"L'acte est refait avec les textes et les données "
                        f"du jour et réémis (version {version + 1}), à faire "
-                       f"signer de nouveau ; la version signée et sa preuve "
-                       f"restent conservées.")) from exc
+                       f"signer de nouveau ; ses PDF signés sont retirés du "
+                       f"portail du client jusqu'à sa nouvelle signature : le "
+                       f"client y voit la version réémise (version "
+                       f"{version + 1}), non signée ; la version signée et sa "
+                       f"preuve restent conservées.")) from exc
         raise
 
 
@@ -650,11 +744,39 @@ def _valider_trace(signature):
                  or dims[0] * dims[1] > PIXELS_MAX_SIGNATURE):
         raise ErreurActe(T.CODE_CONTENU_INVALIDE,
                          'Signature : image trop grande.', 400)
+    try:
+        visible = _trace_visible(octets, dims)
+    except Exception:  # noqa: BLE001 — image venue d'un client sans compte
+        raise ErreurActe(T.CODE_CONTENU_INVALIDE,
+                         'Signature : image illisible.', 400)
+    if not visible:
+        raise ErreurActe(T.CODE_CONTENU_INVALIDE,
+                         'Signature : le tracé est vide.', 400)
+
+
+def _trace_visible(octets, dims):
+    """Ce PNG porte-t-il au moins un pixel ni transparent ni blanc ? Un trait
+    fin, gris ou presque effacé suffit. Lève si l'image ne se lit pas, ou si
+    le lecteur lui trouve d'autres dimensions que ``dims``, celles que
+    l'appelant a bornées (un second en-tête peut en annoncer de géantes)."""
+    from PIL import Image, ImageChops
+    with Image.open(io.BytesIO(octets), formats=['PNG']) as image:
+        if image.size != dims:
+            raise ValueError('dimensions contradictoires')
+        # Le moteur de PDF règle Pillow pour compléter en silence une image
+        # tronquée : ce contrôle des blocs, lui, la refuse toujours.
+        image.verify()
+    with Image.open(io.BytesIO(octets), formats=['PNG']) as image:
+        rouge, vert, bleu, alpha = image.convert('RGBA').split()
+    sombre = ImageChops.darker(ImageChops.darker(rouge, vert), bleu)
+    encre = ImageChops.multiply(sombre.point(lambda v: 255 * (v < 255)),
+                                alpha.point(lambda v: 255 * (v > 0)))
+    return encre.getbbox() is not None
 
 
 def _dimensions_png(octets):
     """(largeur, hauteur) qu'annonce l'en-tête d'un PNG, ou None s'il n'en a
-    pas (image tronquée : elle ne se dessine pas, donc ne coûte rien)."""
+    pas (image tronquée : ``_trace_visible`` la refuse comme illisible)."""
     if len(octets) < 24 or octets[12:16] != b'IHDR':
         return None
     return (int.from_bytes(octets[16:20], 'big'),
@@ -669,7 +791,17 @@ def _valider_nom(nom):
     return nom[:150]
 
 
-def _garde_signature(acte):
+def _refus_document_modifie():
+    return ErreurActe(
+        T.CODE_DOCUMENT_MODIFIE,
+        'Ce document a été mis à jour depuis votre lecture : rechargez '
+        'la page, relisez-le, puis signez.')
+
+
+def _garde_signature(acte, version=None):
+    """Les refus d'une signature recueillie par l'équipe, acte VERROUILLÉ.
+    ``version`` : celle que l'écran affichait ; un acte réémis entre-temps
+    n'est pas signé (il ne dit plus ce que le client a lu)."""
     _garde_chantier(acte)
     if acte.statut == T.SIGNE:
         raise ErreurActe(T.CODE_DEJA_SIGNE, 'Cet acte est déjà signé.')
@@ -679,6 +811,10 @@ def _garde_signature(acte):
     if acte.statut != T.EMIS:
         raise ErreurActe(T.CODE_ETAT,
                          "Émettez l'acte avant de le faire signer.")
+    if version is not None and version != acte.version:
+        raise _refus_document_modifie()
+    if autre := IC.avertissement_autre_client(acte):
+        raise ErreurActe(T.CODE_ETAT, autre[0])
 
 
 #: Ce que le PDF imprime sous la signature du client, selon la façon dont
@@ -692,20 +828,21 @@ def _poser_signature(acte, *, nom, image, mode, signe_le, user, ip, agent,
                      lieu='', lecture=None):
     """``lecture`` : ce que la preuve garde en plus quand le client a signé
     sans compte (langue et empreinte lues, consentement)."""
-    fr = acte.contenu or {}
-    ar = acte.contenu_ar or {}
+    # Ce que le client a LU (écran, PDF, lien) : c'est ce qu'il signe.
+    fr = faits_chantier.contenu_fige(acte, 'fr') or {}
+    ar = faits_chantier.contenu_fige(acte, 'ar') or {}
     sha = empreinte(fr)
     sha_ar = empreinte(ar) if ar else ''
     jour = timezone.localtime(signe_le).date().isoformat()
     trace = f'{_MENTIONS_DE_SIGNATURE[mode]} · empreinte {sha[:16]}'
     signature = {'image': image or None, 'nom': nom, 'signe_le': jour,
                  'preuve': trace}
+    if lieu:  # ACTR42 : avec la signature, jamais dans le contenu lu
+        signature['lieu'] = lieu
     for contenu in (fr, ar):
         if not contenu:
             continue
         contenu.setdefault('signatures', {})['client'] = dict(signature)
-        if lieu:
-            contenu['lieu'] = lieu
     acte.contenu = fr
     acte.contenu_ar = ar or None
     acte.statut = T.SIGNE
@@ -714,44 +851,46 @@ def _poser_signature(acte, *, nom, image, mode, signe_le, user, ip, agent,
     acte.signature_client = image or ''
     acte.mode_signature = mode
     # Les versions signées d'avant une réouverture par le Directeur restent.
-    anciennes = (acte.preuve or {}).get(T.CLE_VERSIONS_SIGNEES)
+    # La fiche client notée à l'émission aussi (``identite_client``).
+    gardees = {k: v for k, v in (acte.preuve or {}).items()
+               if k in (T.CLE_VERSIONS_SIGNEES, IC.CLE_CLIENT) and v}
     acte.preuve = {
         'empreinte_sha256': sha, 'empreinte_sha256_ar': sha_ar,
         'ip': (ip or '')[:64], 'agent': (agent or '')[:300],
         'utilisateur_id': getattr(user, 'pk', None), 'mode': mode,
         'enregistre_le': timezone.now().isoformat(),
-        **(lecture or {}),
+        **(lecture or {}), **gardees,
     }
-    if anciennes:
-        acte.preuve[T.CLE_VERSIONS_SIGNEES] = anciennes
     acte.save(update_fields=[
         'contenu', 'contenu_ar', 'statut', 'signe_le', 'signataire_nom',
         'signature_client', 'mode_signature', 'preuve', 'updated_at'])
 
 
 def signer_sur_place(acte, *, signature_client, signataire_nom, lieu='',
-                     user=None, ip='', agent='', sans_montant=False):
-    """Émis → signé, signature tracée sur place. Rend
-    ``(acte, avertissements)``."""
+                     version=None, user=None, ip='', agent='',
+                     sans_montant=False):
+    """Émis → signé, signature tracée sur place, sur la ``version`` que
+    l'écran affichait. Rend ``(acte, avertissements)``."""
     _valider_trace(signature_client)
     nom = _valider_nom(signataire_nom)
     lieu = (lieu or '').strip()[:120] if isinstance(lieu, str) else ''
     with transaction.atomic():
         acte = _verrouiller(acte)
-        _garde_signature(acte)
+        _garde_signature(acte, version)
         _passer_sans_montant(acte, sans_montant)
         _poser_signature(acte, nom=nom, image=signature_client,
                          mode='sur_place', signe_le=timezone.now(), user=user,
                          ip=ip, agent=agent, lieu=lieu)
-    return acte, deposer_pdfs(acte, user)
+    H.noter_geste(acte, f'signé sur place par {nom}', user)
+    return acte, deposer_pdfs(acte, user, apres_signature=True)
 
 
-def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
-                         ip='', agent='', sans_montant=False):
-    """Émis → signé, signature sur papier (date du jour par défaut). Rend
-    ``(acte, avertissements)``."""
+def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, version=None,
+                         user=None, ip='', agent='', sans_montant=False):
+    """Émis → signé, signature sur papier (date du jour par défaut), sur la
+    ``version`` que l'écran affichait. Rend ``(acte, avertissements)``."""
     nom = _valider_nom(signataire_nom)
-    quand = timezone.now()
+    jour, quand = None, timezone.now()
     if signe_le not in (None, ''):
         jour = G._date(signe_le) if isinstance(signe_le, str) else None
         if jour is None or len(signe_le) != 10:
@@ -764,11 +903,19 @@ def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
         quand = timezone.make_aware(datetime.combine(jour, time(12, 0)))
     with transaction.atomic():
         acte = _verrouiller(acte)
-        _garde_signature(acte)
+        _garde_signature(acte, version)
+        emis = timezone.localdate(acte.emis_le) if acte.emis_le else None
+        if jour and emis and jour < emis:
+            from .rendu import composants as C
+            raise ErreurActe(
+                T.CODE_CONTENU_INVALIDE,
+                "La date de signature ne peut pas précéder l'émission du "
+                f'document ({C.date_longue(emis)}).', 400)
         _passer_sans_montant(acte, sans_montant)
         _poser_signature(acte, nom=nom, image='', mode='papier',
                          signe_le=quand, user=user, ip=ip, agent=agent)
-    return acte, deposer_pdfs(acte, user)
+    H.noter_geste(acte, f'signé sur papier par {nom}', user)
+    return acte, deposer_pdfs(acte, user, apres_signature=True)
 
 
 class LienPublicMort(Exception):
@@ -780,7 +927,7 @@ class LienPublicMort(Exception):
 def contenu_du_lien(acte, langue, sans_montant=False):
     """Le contenu figé que lit le client de ce lien : la version sans
     montant pour un lien remis sans montant (D-CHL5-18)."""
-    contenu = (acte.contenu_ar if langue == 'ar' else acte.contenu) or {}
+    contenu = faits_chantier.contenu_fige(acte, langue) or {}
     if (sans_montant and acte.type in T.TYPES_SANS_MONTANT
             and not contenu.get('sans_montant')):
         return K.sans_montant(contenu) or {}
@@ -799,19 +946,18 @@ def _garde_distance(acte, langue, empreinte_lue, sans_montant=False):
                          'Ce document vous est remis : il ne se signe pas.')
     contenu = contenu_du_lien(acte, langue, sans_montant)
     if not empreinte_lue or empreinte_lue != empreinte(contenu):
-        raise ErreurActe(
-            T.CODE_DOCUMENT_MODIFIE,
-            'Ce document a été mis à jour depuis votre lecture : rechargez '
-            'la page, relisez-le, puis signez.')
+        raise _refus_document_modifie()
 
 
 def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
-                      empreinte_lue='', ip='', agent='', sans_montant=False):
+                      empreinte_lue='', lien_prepare_le='', ip='', agent='',
+                      sans_montant=False):
     """Émis → signé par le client lui-même, depuis le lien public reçu par
     WhatsApp (sans compte : aucun utilisateur). ``empreinte_lue`` est celle
     du document que sa page affichait : un acte refait entre-temps n'est pas
-    signé. Rend ``(acte, avertissements)`` ; ``LienPublicMort`` si l'acte ne
-    se montre plus."""
+    signé. ``lien_prepare_le`` : la date du lien, gardée par la preuve. Rend
+    ``(acte, avertissements)`` ; ``LienPublicMort`` si l'acte ne se montre
+    plus."""
     _valider_trace(signature_client)
     nom = _valider_nom(signataire_nom)
     with transaction.atomic():
@@ -822,44 +968,80 @@ def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
             acte, nom=nom, image=signature_client, mode=T.MODE_DISTANCE,
             signe_le=timezone.now(), user=None, ip=ip, agent=agent,
             lecture={'langue_lue': langue, 'empreinte_lue': empreinte_lue,
-                     'consentement': True})
-    return acte, deposer_pdfs(acte, None)
+                     'consentement': True,
+                     'lien_prepare_le': lien_prepare_le})
+    return acte, deposer_pdfs(acte, None, apres_signature=True)
 
 
 # ── GED et portail ──────────────────────────────────────────────────────────
 
-def source_ged(acte, langue='fr'):
+def source_ged(acte, langue='fr', sans_montant=None):
     """La source GED du PDF figé. Version sans montant (D-CHL5-18) : un
     document à part, que ``ged.selectors`` montre à qui ne voit pas les prix
     de vente — ses versions n'ont jamais porté de montant."""
     gabarit = T.SOURCE_GED_AR if langue == 'ar' else T.SOURCE_GED
-    suffixe = T.SUFFIXE_SANS_MONTANT if acte.sans_montant else ''
+    if sans_montant is None:
+        sans_montant = acte.sans_montant
+    suffixe = T.SUFFIXE_SANS_MONTANT if sans_montant else ''
     return gabarit.format(type=acte.type) + suffixe
 
 
 def document_ged(acte, langue='fr'):
-    """Document GED de l'acte (hors corbeille) ou None."""
+    """Document GED VIVANT de l'acte (celui que le dépôt versionne), ou
+    None. Un ancien document resté en corbeille ne le cache pas."""
     try:
-        from apps.ged import services as ged_services
-        document = ged_services.find_document_by_source(
+        from apps.ged.selectors import documents_par_source
+        vivants = documents_par_source(
             acte.company, source_type=source_ged(acte, langue),
             source_id=acte.pk)
     except Exception:  # noqa: BLE001 — lecture GED best-effort
         logger.warning('contrats : lecture GED impossible (acte %s)',
                        acte.pk, exc_info=True)
         return None
-    if document is None or getattr(document, 'supprime_le', None):
+    return vivants[0] if vivants else None
+
+
+def documents_ged_des_actes(actes):
+    """ACTR62 — ``document_ged`` de chaque acte émis ou signé, dans les deux
+    langues, en UNE lecture : ``{(acte.pk, langue): document}``. Le stockage
+    n'est pas lu. None si la GED ne répond pas : on ne sait pas, on ne dit
+    rien."""
+    voulus = {(source_ged(acte, langue), acte.pk): (acte.pk, langue)
+              for acte in actes if acte.statut in (T.EMIS, T.SIGNE)
+              for langue in T.LANGUES}
+    if not voulus:
+        return {}
+    try:
+        from apps.ged import selectors as ged
+        from apps.ged.services import SOURCE_ID_KEY, SOURCE_TYPE_KEY
+        trouves = {}
+        for document in ged.documents_for_company(actes[0].company).filter(
+                **{'supprime_le__isnull': True,
+                   f'custom_data__{SOURCE_TYPE_KEY}__in':
+                       sorted({source for source, _pk in voulus}),
+                   f'custom_data__{SOURCE_ID_KEY}__in':
+                       sorted({pk for _source, pk in voulus})},
+                ).only('pk', 'custom_data').order_by('id'):
+            source = (document.custom_data[SOURCE_TYPE_KEY],
+                      document.custom_data[SOURCE_ID_KEY])
+            if source in voulus:  # le plus ancien vivant est en vigueur
+                trouves.setdefault(voulus[source], document)
+        return trouves
+    except Exception:  # noqa: BLE001 — lecture GED best-effort
+        logger.warning('contrats : lecture GED impossible (dossier)',
+                       exc_info=True)
         return None
-    return document
 
 
-def deposer_pdfs(acte, user=None):
+def deposer_pdfs(acte, user=None, apres_signature=False):
     """Rend les PDF figés (français et arabe), les dépose en GED (nouvelle
     version si le contenu a changé) et les partage au portail du client.
-    Best-effort : rend la liste des avertissements (vide si tout est passé)."""
+    ``apres_signature`` (les trois signatures seulement) : la preuve nomme ces
+    PDF. Best-effort : rend la liste des avertissements (vide si tout passe)."""
     from .rendu import pdf_de
     avertissements = []
-    for langue, contenu in (('fr', acte.contenu), ('ar', acte.contenu_ar)):
+    for langue in T.LANGUES:
+        contenu = faits_chantier.contenu_fige(acte, langue)
         if not contenu:
             continue
         suffixe = ' (traduction arabe)' if langue == 'ar' else ''
@@ -872,11 +1054,31 @@ def deposer_pdfs(acte, user=None):
                 f'Le PDF{suffixe} n\'a pas pu être produit : réessayez le '
                 f'téléchargement.')
             continue
-        avertissements += _deposer_langue(acte, langue, contenu, pdf, user)
+        avertissements += _deposer_langue(acte, langue, contenu, pdf, user,
+                                          apres_signature)
     return avertissements
 
 
-def _deposer_langue(acte, langue, contenu, pdf, user=None):
+def _noter_pdf_signe(acte, langue, document, sha):
+    """D-ACTR-9 : la preuve nomme la version GED du PDF signé. Un PDF refait
+    plus tard ne passe jamais ici. Relu sous verrou : rien d'autre ne bouge."""
+    try:
+        with transaction.atomic():
+            frais = _verrouiller(acte)
+            if (frais.statut, frais.version) != (T.SIGNE, acte.version):
+                return
+            version = document.versions.filter(checksum=sha).first().version
+            frais.preuve.setdefault('pdf_signe', {})[langue] = {
+                'document_id': document.pk, 'version': version, 'sha256': sha}
+            frais.save(update_fields=['preuve'])
+        acte.preuve = frais.preuve
+    except Exception:  # noqa: BLE001 — l'acte reste signé, le PDF rangé
+        logger.exception('contrats : PDF signé non noté dans la preuve '
+                         '(acte %s, %s)', acte.pk, langue)
+
+
+def _deposer_langue(acte, langue, contenu, pdf, user=None,
+                    apres_signature=False):
     """Dépose le PDF figé d'une langue en GED (marqué de la version, du statut,
     de l'empreinte du contenu et du niveau du rendu) et le partage au portail.
     La marque n'est posée que si la GED porte bien CE PDF. Best-effort : rend
@@ -917,7 +1119,13 @@ def _deposer_langue(acte, langue, contenu, pdf, user=None):
         return [f'Le PDF{suffixe} n\'a pas pu être rangé dans les documents '
                 f'du chantier : l\'acte reste '
                 f'{acte.get_statut_display().lower()}.']
-    if chantier.client_id:
+    if apres_signature:
+        _noter_pdf_signe(acte, langue, document,
+                         ged_services.compute_checksum(pdf))
+    # Une seule version en vigueur au portail : l'autre (avec ou sans
+    # montant) n'y reste jamais à côté de celle qu'on vient de ranger.
+    _retirer_version_du_portail(acte, langue, not acte.sans_montant)
+    if chantier.client_id and not IC.autre_client(acte):
         try:
             ged_services.partager_document_avec_client_portail(
                 document, chantier.client_id)
@@ -929,18 +1137,20 @@ def _deposer_langue(acte, langue, contenu, pdf, user=None):
     return []
 
 
-def document_a_jour(document, acte, contenu):
+def document_a_jour(document, acte, contenu, avec_niveau=True):
     """Le document GED porte-t-il le PDF de CE contenu figé (même empreinte,
     même version, même statut), rendu au niveau en vigueur ? Un dépôt raté
     laisse en GED l'ancienne version : elle n'est alors jamais servie. Un PDF
     rangé avant un changement du rendu (niveau absent = 1) non plus : il est
-    refait depuis le contenu figé, qui ne bouge pas."""
+    refait depuis le contenu figé, qui ne bouge pas. ``avec_niveau=False`` :
+    le contenu seul (un PDF d'un rendu dépassé reste celui de l'acte)."""
     from .rendu import NIVEAU_RENDU
     marque = getattr(document, 'custom_data', None) or {}
     return (marque.get('empreinte_sha256') == empreinte(contenu)
             and marque.get('acte_version') == acte.version
             and marque.get('acte_statut') == acte.statut
-            and marque.get('niveau_rendu', 1) == NIVEAU_RENDU)
+            and (not avec_niveau
+                 or marque.get('niveau_rendu', 1) == NIVEAU_RENDU))
 
 
 def pdf_de_l_acte(acte, langue='fr', deposer=True, sans_montant=False):
@@ -956,8 +1166,8 @@ def pdf_de_l_acte(acte, langue='fr', deposer=True, sans_montant=False):
         vivant = K.contenu_de(acte, langue)
         if not vivant.get('sans_montant'):
             return pdf_de(K.sans_montant(vivant))
-    contenu = (acte.contenu_ar if langue == 'ar' else acte.contenu) \
-        if acte.statut in (T.EMIS, T.SIGNE) else None
+    contenu = (faits_chantier.contenu_fige(acte, langue)
+               if acte.statut in (T.EMIS, T.SIGNE) else None)
     if not contenu:
         return pdf_de(K.contenu_de(acte, langue))
     document = document_ged(acte, langue)
@@ -988,7 +1198,8 @@ def rafraichir_pdfs_ranges(actes):
     for acte in actes:
         if acte.statut not in (T.EMIS, T.SIGNE):
             continue
-        for langue, contenu in (('fr', acte.contenu), ('ar', acte.contenu_ar)):
+        for langue in T.LANGUES:
+            contenu = faits_chantier.contenu_fige(acte, langue)
             if not contenu:
                 continue
             document = document_ged(acte, langue)
@@ -1112,9 +1323,10 @@ def enregistrer_modele(acte, user=None):
     contenus = [K.construire_contenu(acte, 'fr', lecture),
                 K.construire_contenu(acte, 'ar', lecture)]
     valeurs = _valeurs_du_chantier(contenus)
-    ignores = []
-    fr = _modele_de_langue(acte, 'fr', valeurs, ignores)
-    ar = _modele_de_langue(acte, 'ar', valeurs, ignores)
+    ignores, propres = [], []
+    fr, ar = (ML.sans_textes_de_version(
+        _modele_de_langue(acte, langue, valeurs, ignores), acte.type, propres)
+        for langue in ('fr', 'ar'))
     ModeleActe.objects.update_or_create(
         company=acte.company, type=acte.type,
         defaults={'surcharges': fr, 'surcharges_ar': ar,
@@ -1124,6 +1336,9 @@ def enregistrer_modele(acte, user=None):
     if ignores:
         message += (' Non repris, car ils citent ce chantier : '
                     + ', '.join(dict.fromkeys(ignores)) + '.')
+    if propres:
+        message += (' Non repris, car ils sont propres à cette version de la '
+                    'livraison : ' + ', '.join(dict.fromkeys(propres)) + '.')
     return message
 
 

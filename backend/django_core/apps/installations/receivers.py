@@ -291,7 +291,8 @@ post_delete.connect(_perimer_les_reponses, sender='installations.Intervention',
                     dispatch_uid='acht1902-perimer-delete-intervention')
 
 
-# ── D-CHL5-6 — une pose déplacée au-delà de la fin saisie efface cette fin ──
+# ── D-CHL5-6 — une pose déplacée au-delà de la fin saisie efface cette fin, et
+# la date de pose du chantier suit son premier jour de pose ──
 # Seul point commun à tous les reports (fiche, rendez-vous, masse, agenda,
 # « Replanifier ») : l'enregistrement de l'intervention.
 
@@ -300,13 +301,13 @@ post_delete.connect(_perimer_les_reponses, sender='installations.Intervention',
 def _pose_deplacee_avant(sender, instance, raw=False, update_fields=None, **kwargs):
     """L'ancienne date n'est lisible en base qu'AVANT l'écriture."""
     from .planification_pose import deplacement_a_suivre
-    instance._pose_deplacee_au = None if raw else deplacement_a_suivre(instance, update_fields)
+    instance._pose_deplacee = None if raw else deplacement_a_suivre(instance, update_fields)
 
 
 @receiver(post_save, sender='installations.Intervention',
           dispatch_uid='dchl56-pose-deplacee-apres')
 def _pose_deplacee_apres(sender, instance, **kwargs):
-    nouvelle = instance.__dict__.pop('_pose_deplacee_au', None)
-    if nouvelle is not None:
+    deplacement = instance.__dict__.pop('_pose_deplacee', None)
+    if deplacement is not None:
         from .planification_pose import suivre_deplacement
-        suivre_deplacement(instance, nouvelle)
+        suivre_deplacement(instance, deplacement)

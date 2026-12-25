@@ -1,9 +1,10 @@
-import { createElement, useCallback, useEffect, useRef, useState } from 'react'
+import { createElement, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Check, FileText, Package, Printer, Search, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
+import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import { useCadrePlein } from '../coque/contexteCoque'
 import { AJourModule, ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
 import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
@@ -13,7 +14,7 @@ import useDroitMetier from '../../sav/useDroitMetier'
 import useLitChantiers from '../useLitChantiers'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
-import { decaler, lundiDe } from '../../../pages/installations/PlanningSemaine.helpers'
+import { decaler, joursDeplaces, joursOuverts, lundiDe, refusServeur } from '../../../pages/installations/PlanningSemaine.helpers'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { accord, de, deLigne, mesure, unite } from '../libelleArticle'
@@ -112,13 +113,29 @@ function Tuile({ c }) {
 const messageNouvelles = (c, aujourdhui) => ['Bonjour, nous revenons vers vous au sujet de votre installation solaire.',
   c.livraison_prevue && c.livraison_prevue >= aujourdhui && `La livraison du matériel attendu est prévue le ${jour(c.livraison_prevue, { weekday: 'long', day: 'numeric', month: 'long' })}.`,
   'N’hésitez pas à nous répondre ici pour toute question.'].filter(Boolean).join(' ')
+async function lireMotifOppose(id) {
+  try {
+    return (await installationsApi.getInstallation(id, { suppressErrorToast: true })).data.client_site?.motif || null
+  } catch { return null }
+}
 function GesteNouvelles({ c, libelle, aujourdhui, onFait }) {
   const message = messageNouvelles(c, aujourdhui)
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
   const [occupe, setOccupe] = useState(false)
-  if (!responsable || !gerer) return <Link className="mat-geste" to={fiche(c.installation_id)}>Ouvrir la fiche</Link>
+  // Client opposé : le motif servi par le chantier, lu avant l'appui ; une panne laisse le bouton,
+  // et le serveur refuse alors à l'appui.
+  const [motif, setMotif] = useState(null)
+  const idMotif = useId()
+  const permis = responsable && gerer
+  useEffect(() => {
+    if (!permis) return undefined
+    let vivant = true
+    lireMotifOppose(c.installation_id).then((m) => { if (vivant) setMotif(m) })
+    return () => { vivant = false }
+  }, [permis, c.installation_id])
+  if (!permis) return <Link className="mat-geste" to={fiche(c.installation_id)}>Ouvrir la fiche</Link>
   const ouvrir = async () => {
     setOccupe(true)
     try {
@@ -126,8 +143,9 @@ function GesteNouvelles({ c, libelle, aujourdhui, onFait }) {
       const lien = data?.wa_url ?? ''
       setApercu({ reference: c.reference, message, url: null, wa_url: lien, tel: Boolean(lien) && !lien.includes('wa.me/?') })
     } catch (e) {
-      const motif = e?.response?.data?.detail
-      toast.error(typeof motif === 'string' ? motif : 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.')
+      const refus = e?.response?.data?.detail
+      if (e?.response?.status === 409 && typeof refus === 'string') setMotif(refus)
+      else toast.error(typeof refus === 'string' ? refus : 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.')
     } finally { setOccupe(false) }
   }
   const ecrire = async () => {
@@ -138,10 +156,16 @@ function GesteNouvelles({ c, libelle, aujourdhui, onFait }) {
       await installationsApi.noterNouvelleDonnee(c.installation_id)
       await onFait?.()
     } catch (e) {
-      const motif = e?.response?.data?.detail
-      toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal.${typeof motif === 'string' ? ` ${motif}` : ''}`)
+      const detail = e?.response?.data?.detail
+      toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal.${typeof detail === 'string' ? ` ${detail}` : ''}`)
     } finally { setOccupe(false) }
   }
+  if (motif) return (
+    <div className="mat-refus">
+      <button type="button" className="mat-geste" disabled aria-describedby={idMotif}>{libelle}</button>
+      <p id={idMotif} role="status">{motif}</p>
+    </div>
+  )
   return (<>
     <button type="button" className="mat-geste" disabled={occupe} onClick={ouvrir}>{libelle}</button>
     <ApercuWhatsAppDialog apercu={apercu} titre={`Donner des nouvelles à ${c.client || 'ce client'}`}
@@ -191,14 +215,22 @@ function DialogueEquipe({ c, onFermer, onFait }) {
     setEnvoi(true); setRefus(null)
     let datee = false
     try {
-      const { data } = await installationsApi.planifierPose(c.installation_id, { date_pose_prevue: date })
-      datee = true
-      await installationsApi.updateIntervention(data.planning.intervention_pose.id, { equipe_ref: Number(equipe) }, { suppressErrorToast: true })
+      // ACHT1935 — pose déjà datée : ses jours et son équipe en UN appel, tout est écrit ou rien. Date non
+      // touchée : chaque jour garde la sienne. Sans aucun jour daté, `planifier-pose` crée d'abord la pose.
+      const poses = joursOuverts(await toutesLesPages((params) => installationsApi.getInterventions(params, { suppressErrorToast: true }), { installation: c.installation_id }))
+      const avant = poses.map((x) => x.date_prevue)
+      if (poses.length) {
+        const jours = date === c.date_pose ? avant : joursDeplaces(avant, date)
+        await installationsApi.deplacerPose(c.installation_id, { jours: poses.map((x, i) => ({ intervention: x.id, date: jours[i] })), equipe: Number(equipe) })
+      } else {
+        const { data } = await installationsApi.planifierPose(c.installation_id, { date_pose_prevue: date })
+        datee = true
+        await installationsApi.updateIntervention(data.planning.intervention_pose.id, { equipe_ref: Number(equipe) }, { suppressErrorToast: true })
+      }
       toast.success(`${equipes.find((x) => String(x.id) === equipe)?.nom} pose chez ${c.client || c.reference}.`)
       onFermer(); onFait?.()
     } catch (err) {
-      const motif = err?.response?.data?.detail ?? err?.response?.data?.equipe_ref?.[0]
-      const texte = typeof motif === 'string' ? motif : 'réessayez.'
+      const { texte } = refusServeur(err, 'réessayez.', { date_prevue: 'Date de pose', equipe_ref: 'Équipe' })
       setRefus(datee ? `La date est enregistrée, mais pas l’équipe : ${texte}` : `L’équipe n’a pas été enregistrée : ${texte}`)
       setEnvoi(false)
     }
@@ -337,9 +369,9 @@ function LigneChantier({ c, aujourdhui, onFait }) {
         {c.manque?.length > 0 && !sansListe
           ? <p title={`Manque : ${c.manque.map(deLigne).join(', ')}`}><strong className="mat-manque">Manque :</strong> {c.manque.map(deLigne).join(', ')}</p>
           : <p title={sansListe ? undefined : c.ligne_etat ?? undefined}>{sansListe ? 'Nomenclature vide : à renseigner' : (c.ligne_etat ?? '').replace(/pour (?=Équipe )/, "pour l'")}</p>}
-        {/* Le dossier réseau avertit, il ne retire ni l'état ni le geste (phrase servie). Dit sur une
-            ligne complète ; ailleurs, ce qui manque passe d'abord. */}
-        {c.avertissement && c.etat === 'complet' && <p className="mat-avertissement">{c.avertissement}</p>}
+        {/* Le dossier réseau avertit, il ne retire ni l'état ni le geste (phrase servie). Dit sur
+            chaque ligne, après ce qui manque (T10-1 : Riad Fassi). */}
+        {c.avertissement && <p className="mat-avertissement">{c.avertissement}</p>}
       </div>
       {sansListe ? <div className="mat-jauge mat-jauge--vide">à renseigner</div> : (
         <Jauge fait={c.articles_ok} total={c.articles_total} suffixe="articles" etat={c.etat} libelle={`${c.articles_ok} articles sur ${c.articles_total} prêts`} />
@@ -365,9 +397,10 @@ const OBJET_TERRAIN = /^Besoin non prévu — intervention #\d+$/
 function quandDemandee(iso, aujourdhui) {
   const t = new Date(iso ?? NaN)
   if (Number.isNaN(t.getTime())) return ''
-  if (t.toLocaleDateString('en-CA') !== aujourdhui) return ` le ${t.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}`
-  if (t.getHours() < 12) return ' ce matin'
-  return t.getHours() < 18 ? ' cet après-midi' : ' ce soir'
+  if (todayLocalIso(t, fuseauMaroc(t)) !== aujourdhui) return ` le ${t.toLocaleDateString('fr-FR', { timeZone: fuseauMaroc(t), weekday: 'short', day: 'numeric', month: 'short' })}`
+  const heure = Number(heureMaroc(t).slice(0, 2))
+  if (heure < 12) return ' ce matin'
+  return heure < 18 ? ' cet après-midi' : ' ce soir'
 }
 function texteDemande(demande, da, aujourdhui) {
   const lignes = da?.lignes?.length > 0 ? da.lignes : (demande.designation ? [demande] : [])
@@ -506,7 +539,7 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
   const champ = { libelle: 'Rechercher un article, un chantier ou un fournisseur', placeholder: 'Article, chantier ou fournisseur' }
   // Plein cadre : LE champ du module (pastille « Ctrl K » qui y pose le curseur, ACHT1525).
   const recherche = !sansRecherche && (plein ? <div className="mat-champ"><ChampRechercheModule valeur={q} onChange={setQ} {...champ} /></div> : <label className="mat-recherche"><Search size={18} aria-hidden="true" /><input type="search" aria-label={champ.libelle} placeholder={champ.placeholder} value={q} onChange={(e) => setQ(e.target.value)} /></label>)
-  const ajour = <AJourModule heure={a && a.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} />
+  const ajour = <AJourModule lueA={a} />
   if (plein) return <><h1 className="sr-only">Matériel</h1><DansEnteteModule>{recherche}{ajour}</DansEnteteModule></>
   return (
     <header className="mat-entete">
@@ -527,6 +560,8 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
    chantiers (technicien compris) le matériel du chantier entier, nommé comme tel.
    Pose datée sans équipe (`equipe` nul) : « équipe à choisir », comme dans la
    liste. `equipes` vide = personne ne sort demain. */
+// Pourquoi une sortie n'a rien à charger : la raison servie (`source`).
+const LISTE_VIDE = { deja_sorti: 'déjà sorti du stock', charge: 'tout est chargé', a_renseigner: 'matériel à renseigner' }
 const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.isInteger(e.jour_total) ? `jour ${e.jour_rang} sur ${e.jour_total}` : null].filter(Boolean).join(', ')
 /* Colonne de droite : ce qui dépasse de la zone est COMPTÉ dans le titre (« 1 de plus »)
    et le bord se fond ; jamais une coupe muette, et aucune hauteur prise à la liste. */
@@ -596,7 +631,7 @@ function SectionCharger({ a_charger, clients, reduite }) {
                 {listes.get(e).manquants.length > 0 && <span><span className="mat-manque">Manquant :</span> {listes.get(e).manquants.map(deLigne).join(', ')}</span>}
               </>
               : <>
-                <span>{[sortie(e), e.source === 'deja_sorti' ? 'déjà sorti du stock' : 'aucun article listé'].filter(Boolean).join(' · ')}</span>
+                <span>{[sortie(e), LISTE_VIDE[e.source] ?? 'aucun article listé'].filter(Boolean).join(' · ')}</span>
                 {litChantiers && e.installation_id && <button type="button" className="mat-equipe__ouvrir" onClick={() => setListe({ ...clients?.get(e.installation_id), installation_id: e.installation_id, client: clients?.get(e.installation_id)?.client ?? e.chantier, equipe: e.equipe, toutSorti: e.source === 'deja_sorti' })}>Voir le matériel du chantier</button>}
               </>}</div></div>
       ))}</div>
@@ -770,7 +805,7 @@ export default function MaterielChantiers(props) {
             <section className="mat-sept" aria-label="Poses des 7 prochains jours">
               <span>Poses des 7 prochains jours</span>
               {p7.jours > 0 ? (
-                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} de pose, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
+                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{(p7.libelle ?? '').replace(/^\d+\s*/, '')}, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
               ) : <p className="mat-sept__total">Aucune pose prévue dans les 7 prochains jours.</p>}
               {/* Au-delà de cinq jours, la date perd son point et la pastille se resserre : une ligne chacune. */}
               <ul className={p7.par_jour.length > 5 ? 'mat-sept__serre' : undefined}>{p7.par_jour.map((j) => (

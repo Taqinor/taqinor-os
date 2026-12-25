@@ -129,7 +129,7 @@ def _payer(company, facture):
 
 
 COMPLEMENTS = ('entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose',
-               'client_site', 'tickets_sav')
+               'client_site', 'tickets_sav', 'equipements_parc', 'series_chantier')
 
 
 def _point(pret, cle):
@@ -294,6 +294,8 @@ class ProchaineActionTests(TestCase):
         self.assertEqual(data['prochaine_action']['cle'], 'demander_acompte')
         self.assertEqual(data['prochaine_action']['geste'], 'demander_acompte')
         self.assertEqual(data['prochaine_action']['libelle'], "Demander l'acompte")
+        self.assertEqual(data['prochaine_action']['detail'],
+                         f'Pose prévue le {_jour(_jour_de_pose())}, acompte non reçu.')
 
     def test_date_sans_equipe_pas_pret_a_poser(self):
         """Rejeu R2 (villa Idrissi) — une date (``date_pose_prevue``) sans
@@ -350,7 +352,7 @@ class ProchaineActionTests(TestCase):
                 (Regime.NON_CONCERNE, Statut.NON_CONCERNE, False, 'à renseigner'),
                 (Regime.DECLARATION_BT, Statut.NON_CONCERNE, False, 'à renseigner'),
                 (Regime.DECLARATION_BT, Statut.DEPOSE, False,
-                 'Dossier requis non approuvé (Déposé).'),
+                 'déposé, pas encore approuvé'),
                 (Regime.DECLARATION_BT, Statut.APPROUVE, True, 'Approuvé')):
             with self.subTest(regime=regime, statut=statut):
                 Installation.objects.filter(pk=self.inst.pk).update(
@@ -727,6 +729,28 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         faits['tranche_due_cle'] = 'materiel#2'
         self.assertEqual(_prochaine(inst, faits, True)['libelle'], 'Facturer : Livraison')
 
+    def test_l_acompte_et_la_reception_disent_pourquoi(self):
+        """La fiche dit la raison sous le titre, avec les faits de la carte :
+        la même pour tous, donc jamais un montant. Échoue sans la correction :
+        aucun détail sous « Demander l'acompte » ni « Fixer la réception »."""
+        from apps.installations.prochaine_action import _prochaine
+        S = Installation.Statut
+        jour, il_y_a_8 = datetime.date(2026, 12, 24), datetime.date(2026, 12, 16)
+        base = {'jour': jour, 'date': None, 'acompte': False, 'manques': 0, 'etat_materiel': None}
+        for inst, faits, attendu in (
+                (Installation(statut=S.SIGNE), {}, 'Acompte attendu.'),
+                (Installation(statut=S.SIGNE), {'manques': 2}, 'Acompte attendu, 2 articles manquent.'),
+                (Installation(statut=S.PLANIFIE), {'date': datetime.date(2026, 12, 28)},
+                 'Pose prévue le 28 déc., acompte non reçu.'),
+                (Installation(statut=S.INSTALLE), {}, 'Installé, réception pas encore faite.'),
+                (Installation(statut=S.INSTALLE, date_pose_reelle=il_y_a_8), {},
+                 'Installé depuis 8 jours, réception pas encore faite.'),
+                (Installation(statut=S.INSTALLE, date_reception=jour), {}, 'Réception notée le 24 déc.')):
+            with self.subTest(attendu):
+                for montants in (True, False):
+                    action = _prochaine(inst, {**base, **faits}, montants)
+                    self.assertEqual(action['detail'], attendu)
+
     def test_mise_en_service_datee_dite_par_la_carte_et_la_fiche(self):
         """Agdal — chantier installé, mise en service prévue aujourd'hui.
         Échoue sans la correction : la carte disait « Installé, réception pas
@@ -842,6 +866,7 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         self.assertTrue(self.api.get(f'{BASE}{inst.pk}/').data['pret_a_poser']['ok'])
         pose = f'Pose prévue le {_jour(demain)}'
         verifier('confirmer_pose', 'a_surveiller', f'{pose}, à confirmer avec le client',
+                 'Tout est prêt de notre côté. '
                  f"Pose du {_jour(demain)} : le client n'a pas encore confirmé.")
         confirmation_pose.enregistrer_reponse(
             inst, demain, canal=Canal.LIEN_CLIENT, date_proposee=autre)
@@ -1053,7 +1078,8 @@ class ComplementsDetailTests(TestCase):
         for exemple in ('exemple', 'exemple_technicien_sans_ventes', 'exemple_vide'):
             attendu = contrat[exemple]
             self.assertLessEqual(set(attendu), set(data), exemple)
-            for cle in ('entete', 'client_site', 'retard', 'etat_fiche', 'tickets_sav'):
+            for cle in ('entete', 'client_site', 'retard', 'etat_fiche', 'tickets_sav',
+                        'equipements_parc', 'series_chantier'):
                 self.assertEqual(set(data[cle]), set(attendu[cle]), (exemple, cle))
             for etape, modele in zip(data['frise'], attendu['frise']):
                 self.assertEqual(set(etape), set(modele))

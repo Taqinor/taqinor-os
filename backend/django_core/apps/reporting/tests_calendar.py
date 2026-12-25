@@ -250,6 +250,50 @@ class TestCalendar(TestCase):
         self.assertEqual((inst.date_pose_prevue, pose.date_prevue),
                          (self._jour(3), self._jour(3)))
 
+    def test_le_directeur_passe_outre_une_absence_avec_sa_trace(self):
+        """ACHT1931 — même absence, geste du Directeur : le refus lui est
+        MARQUÉ ; avec l'en-tête, la pose et la date du chantier bougent
+        ensemble et le journal garde qui, quoi et pourquoi."""
+        from core import passe_outre
+        from django.apps import apps as django_apps
+        from apps.installations.models import Equipe, IndisponibiliteRessource
+        AuditLog = django_apps.get_model('audit', 'AuditLog')
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Nord')
+        IndisponibiliteRessource.objects.create(
+            company=self.company, equipe=equipe,
+            date_debut=self._jour(6), date_fin=self._jour(6))
+        inst = self._chantier(reference='CH-AD', date_pose_prevue=self._jour(3))
+        pose = self._pose(inst, 3, equipe_ref=equipe)
+        directeur = User.objects.create_user(
+            username='cal_dir_abs', password='x', role_legacy='admin', company=self.company)
+        entete = {'HTTP_' + passe_outre.ENTETE.upper().replace('-', '_'): passe_outre.VALEUR}
+        corps = {'type': 'pose', 'id': inst.pk, 'date': self._jour(6).isoformat(),
+                 'motif_passe_outre': 'Renfort trouvé'}
+
+        def glisser(**entetes):
+            api = APIClient()
+            api.credentials(
+                HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(directeur)}', **entetes)
+            resp = api.post('/api/django/reporting/calendar/reschedule/', corps, format='json')
+            inst.refresh_from_db()
+            pose.refresh_from_db()
+            return resp
+        traces = AuditLog.objects.filter(detail__startswith=passe_outre.PREFIXE_JOURNAL)
+        resp = glisser()
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertEqual(resp.data[passe_outre.CLE], passe_outre.VALEUR)
+        self.assertEqual((inst.date_pose_prevue, pose.date_prevue),
+                         (self._jour(3), self._jour(3)))
+        self.assertFalse(traces.exists())
+        resp = glisser(**entete)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual((inst.date_pose_prevue, pose.date_prevue),
+                         (self._jour(6), self._jour(6)))
+        trace = traces.get()
+        self.assertEqual(trace.user_id, directeur.pk)
+        for attendu in ('malgré une absence déclarée', 'Équipe Nord', 'Renfort trouvé'):
+            self.assertIn(attendu, trace.detail)
+
     def test_reschedule_rejects_computed_type(self):
         resp = self.api.post(
             '/api/django/reporting/calendar/reschedule/',
@@ -386,6 +430,87 @@ class TestCalendar(TestCase):
         self.assertEqual(p['i1'].date_prevue.isoformat(), cible)
         self.assertEqual(bouger(p['admin'], 'pose', p['c2']).status_code, 200)
         self.assertEqual(bouger(p['admin'], 'intervention', p['i2']).status_code, 200)
+
+    def _drapeaux(self, user):
+        r = self._api_de(user).get('/api/django/reporting/calendar/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return {(e['type'], e['obj_id']): e['editable'] for e in r.data['events']}
+
+    def _drapeau_dit_la_route(self, user):
+        """``editable`` faux ⇔ la route de report répond 403 ou 404, pour chaque
+        évènement que ``user`` lit ; rend les drapeaux lus AVANT les reports."""
+        lus = self._drapeaux(user)
+        for (type_key, pk), editable in lus.items():
+            statut = self._api_de(user).post(
+                '/api/django/reporting/calendar/reschedule/',
+                {'type': type_key, 'id': pk, 'date': self._jour(20).isoformat()},
+                format='json').status_code
+            self.assertEqual(editable, statut not in (403, 404),
+                             f'{user.username} {type_key} {pk} : {statut}')
+        return lus
+
+    def test_deplacable_ssi_la_route_de_report_l_accepte(self):
+        """Un évènement lu n'est offert au glisser que si la route l'accepte :
+        lecteur seul et Technicien sur l'intervention de son chantier : non ;
+        Technicien responsable : la sienne oui, celle qu'il lit par son équipe
+        seulement, non ; Administrateur : tout."""
+        from django.core.management import call_command
+        from apps.installations.models import Equipe, Intervention
+        from apps.roles.models import Role
+        p, jour = self._portee(), self._jour(4)
+        call_command('init_roles', verbosity=0)
+        roles = {r.nom: r for r in Role.objects.filter(company=self.company)}
+        resp = User.objects.create_user(
+            username='tr-cal', password='x', company=self.company,
+            role=roles['Technicien responsable'])
+        viewer = User.objects.create_user(
+            username='vw-cal', password='x', company=self.company, role=roles['Viewer'])
+        sien = self._chantier(reference='CH-TR', technicien_responsable=resp,
+                              date_pose_prevue=jour, date_mise_en_service=jour)
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe cal', chef=p['t2'])
+        equipe.membres.add(resp, viewer)
+        lu = self._chantier(reference='CH-EQ', technicien_responsable=p['t2'],
+                            created_by=p['admin'],
+                            date_pose_prevue=jour, date_mise_en_service=jour)
+        iv = Intervention.objects.create(
+            company=self.company, installation=lu, type_intervention='controle',
+            technicien=p['t2'], equipe_ref=equipe, date_prevue=jour)
+
+        admin = self._drapeaux(p['admin'])
+        self.assertTrue(admin and all(admin.values()), admin)
+        for user in (viewer, p['t1']):
+            lus = self._drapeau_dit_la_route(user)
+            self.assertTrue(lus)
+            self.assertFalse(any(lus.values()), lus)
+        lus = self._drapeau_dit_la_route(resp)
+        for type_key in ('pose', 'mise_en_service'):
+            self.assertIs(lus[type_key, sien.pk], True)
+            self.assertIs(lus[type_key, lu.pk], False)
+        self.assertIs(lus['intervention', iv.pk], False)
+        self._drapeau_dit_la_route(p['admin'])
+
+    def test_deplacable_activite_ssi_la_route_l_accepte(self):
+        p = self._activites()
+        for k in ('T', 'C', 'D'):
+            lus = self._drapeau_dit_la_route(p[k])
+            self.assertIn('activite', {t for t, _ in lus})
+
+    def test_deplacable_requetes_independantes_du_nombre_d_evenements(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        p = self._portee()
+
+        def requetes():
+            with CaptureQueriesContext(connection) as lues:
+                self._drapeaux(p['admin'])
+            return len(lues)
+        self._chantier(reference='CH-M0', date_mise_en_service=self._jour(3))
+        requetes()
+        avant = requetes()
+        for n in range(1, 4):
+            self._chantier(reference=f'CH-M{n}', date_mise_en_service=self._jour(3),
+                           date_pose_prevue=self._jour(3))
+        self.assertEqual(requetes(), avant)
 
     def _activites(self):
         """ACHT138/139 — Directeur D et son à-faire personnel P, Commercial C

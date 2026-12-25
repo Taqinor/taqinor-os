@@ -13,12 +13,38 @@ Aucune règle n'est recopiée : le report (snooze) est celui de
 autre (XKB4). ``records`` reste une app de FONDATION : aucun import d'une app
 métier ici.
 """
+import re
 from types import SimpleNamespace
 
 from django.db import models
 from django.utils import timezone
 
+from core.texte_libre import TexteLu, sans_montant
+
 from .models import Activity
+
+
+def nom_lu(piece, user=None):
+    """Le nom de fichier de ``piece`` tel que ``user`` (défaut : le lecteur de la
+    requête) le lit : entier pour qui a le droit des prix et pour qui l'a déposé,
+    sinon sans le montant. Dans un nom de fichier « _ » tient lieu d'espace (« acompte_12000.pdf »), et le créneau
+    d'une photo de terrain (« slot:panneaux_en_pose|… ») n'en fait pas partie :
+    ses mots changeraient le verdict."""
+    complet = piece.filename or ''
+    creneau = re.match(r'slot:[^|]*\||', complet).group()
+    nom = complet[len(creneau):]
+    lisible = nom.replace('_', ' ')
+    lu = sans_montant(lisible, user, piece, 'filename')
+    if lu != lisible:
+        return TexteLu(creneau + lu)
+    return TexteLu(complet) if isinstance(lu, TexteLu) else complet
+
+
+def document_reserve_au_bureau(piece, user):
+    """Le DOCUMENT dont le NOM porte un montant réservé pour ``user`` (« devis
+    45 000 DH.pdf ») ne lui est pas servi : son contenu est ce montant. Une
+    image reste servie, seul son nom est masqué : une photo sert au terrain."""
+    return not (piece.mime or '').startswith('image/') and nom_lu(piece, user) != (piece.filename or '')
 
 
 def _activites_de(user):

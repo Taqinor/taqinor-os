@@ -126,6 +126,19 @@ def dossier_8221_de_devis(company, devis_id):
             .order_by('-created_at', '-id').first())
 
 
+def statuts_des_dossiers_8221(societes, devis_ids):
+    """``{(company_id, devis_id): statut}`` du dossier 82-21 le plus récent de
+    chaque devis (``dossier_8221_de_devis`` lu EN LOT), une requête bornée à
+    ``societes`` (ids)."""
+    from .models import RegulatoryDossier
+    # Du plus ancien au plus récent : le dernier écrit l'emporte.
+    return {(societe, devis_id): statut for societe, devis_id, statut in (
+        RegulatoryDossier.objects
+        .filter(company_id__in=societes, devis_id__in=devis_ids)
+        .order_by('created_at', 'id')
+        .values_list('company_id', 'devis_id', 'statut'))}
+
+
 def dossier_8221_resume(company, devis_id):
     """CIQ617 — ``resume`` du dossier 82-21 de l'affaire, ou None si aucun
     dossier n'existe (le chantier garde alors sa saisie : ``source:

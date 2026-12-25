@@ -22,17 +22,20 @@ from collections import defaultdict
 
 from django.db.models import Exists, OuterRef, Q
 
-from core.scoping import visible_user_ids
+from core.scoping import portee_memorisee, visible_user_ids
 
 from . import selectors, weather
 from .date_de_pose import equipe_de_pose, est_estampillee, poses_retenues
+from .ecritures_ouvertes import _vue_de_la_route
 from .entete_chantier import equipes_des_chantiers
 from .indisponibilites import indisponibilites_actives
 from .models import Equipe, IndisponibiliteRessource, Installation, Intervention
 from .prochaine_action import preparations_chantiers
-from .carte_chantier import initiale_equipe, position_du_site, resumes_materiel
+from .carte_chantier import _livraisons_prevues, initiale_equipe, position_du_site, resumes_materiel
 from .nom_client import nom_personne
-from .permissions import lit_seulement_l_etat, peut_modifier_la_fiche
+from .permissions import (
+    les_objets_ouverts, lit_seulement_l_etat, peut_modifier_la_fiche,
+)
 from .selectors_lot import (
     jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose, statuts_avant_pose,
     verdict_de_pose,
@@ -169,12 +172,13 @@ def peut_saisir_indisponibilite(user):
 _TRAVAIL_FINI = ('terminee', 'validee')
 
 
-def meteo_des_travaux(interventions, datees=None, jour=None):
+def meteo_des_travaux(interventions, datees=None, jour=None, lus=None):
     """ACHT1901 — risques météo des travaux datés (poses, électricité), lus
     par le Planning et « Aujourd'hui » : ``(risques, connues)`` de
     ``weather.risques_meteo`` (cache seul, aucun appel réseau). ``datees`` =
     ``{jour: [chantier]}`` des poses datées sans intervention. Un site sans
-    position n'a pas de prévision : aucune entrée. Un travail déjà passé
+    position se lit à sa ville (``weather.point_meteo``, ``source``) ; ville
+    inconnue : aucune entrée. Un travail déjà passé
     (avant ``jour``, le jour métier par défaut) ou terminé n'est plus « à
     revoir » : il n'est pas lu."""
     from core.dates import aujourd_hui_local
@@ -184,21 +188,17 @@ def meteo_des_travaux(interventions, datees=None, jour=None):
         if iv.date_prevue < jour or iv.statut in _TRAVAIL_FINI:
             continue
         inst = iv.installation
-        latitude, longitude = position_du_site(inst)
         travaux.append({'jour': iv.date_prevue, 'type': iv.type_intervention,
-                        'lat': latitude, 'lng': longitude, 'installation_id': inst.id,
-                        'intervention_id': iv.id, 'client': _client(inst),
-                        'ville': inst.site_ville or None})
+                        'installation_id': inst.id, 'intervention_id': iv.id, 'client': _client(inst),
+                        **weather.point_meteo(*position_du_site(inst), inst.site_ville)})
     for jour_pose, chantiers in (datees or {}).items():
         if jour_pose < jour:
             continue
         for inst in chantiers:
-            latitude, longitude = position_du_site(inst)
             travaux.append({'jour': jour_pose, 'type': Intervention.Type.POSE.value,
-                            'lat': latitude, 'lng': longitude, 'installation_id': inst.id,
-                            'intervention_id': None, 'client': _client(inst),
-                            'ville': inst.site_ville or None})
-    risques, connues = weather.risques_meteo(travaux)
+                            'installation_id': inst.id, 'intervention_id': None, 'client': _client(inst),
+                            **weather.point_meteo(*position_du_site(inst), inst.site_ville)})
+    risques, connues = weather.risques_meteo(travaux, lus)
     risques.sort(key=lambda r: (r['jour'], r['installation_id'], r['intervention_id'] or 0))
     return risques, connues
 
@@ -213,17 +213,22 @@ def voit_la_meteo_a_risque(user):
 def _meteo(interventions, datees, user):
     """Clé ``meteo`` du planning : ``null`` tant qu'aucune prévision n'est
     connue pour la semaine (jamais « pas de risque » par défaut), et ``null``
-    pour qui n'est pas du bureau."""
+    pour qui n'est pas du bureau. ``par_ville`` : les chantiers sans position
+    dont la prévision LUE est celle de leur ville, jour par jour."""
     if not voit_la_meteo_a_risque(user):
         return None
-    risques, connues = meteo_des_travaux(interventions, datees)
+    lus = []
+    risques, connues = meteo_des_travaux(interventions, datees, lus=lus)
     if not connues:
         return None
     return {'seuil_pluie_mm': weather.SEUIL_PLUIE_MM, 'seuil_vent_kmh': weather.SEUIL_VENT_KMH,
             'risques': [{'date': r['jour'].isoformat(), 'installation_id': r['installation_id'],
                          'intervention_id': r['intervention_id'], 'client': r['client'],
-                         'ville': r['ville'], 'nature': r['nature'], 'causes': r['causes'],
-                         'texte': r['texte']} for r in risques]}
+                         'ville': r['ville'], 'source': r['source'],
+                         'nature': r['nature'], 'causes': r['causes'],
+                         'texte': r['texte']} for r in risques],
+            'par_ville': [{'date': jour.isoformat(), 'installation_id': pk} for jour, pk in sorted(
+                {(t['jour'], t['installation_id']) for t in lus if t['source'] == 'ville'})]}
 
 
 def _client(inst):
@@ -380,14 +385,14 @@ def _panneaux(company, chantiers):
     nomenclature GELÉE, même règle que l'entête de la fiche
     (``entete_chantier._materiel``), en UNE lecture du catalogue pour toute la
     semaine. ``None`` sans nomenclature ou sans panneau : jamais « 0 panneau »."""
-    from django.apps import apps as django_apps
+    from apps.stock.selectors import produits_qs
     from .entete_chantier import _genre
     boms = {i.pk: [li for li in (i.bom or []) if isinstance(li, dict) and li.get('produit_id')]
             for i in chantiers}
     ids = {li['produit_id'] for bom in boms.values() for li in bom}
     if not ids:
         return dict.fromkeys(boms)
-    panneaux = {p.pk for p in django_apps.get_model('stock', 'Produit').objects.filter(
+    panneaux = {p.pk for p in produits_qs().filter(
         company=company, id__in=ids).select_related('categorie', 'fiche_technique')
         if _genre(p) == 'panneau'}
     totaux = {}
@@ -407,7 +412,9 @@ def _complements(company, chantiers, user):
     """``{pk: {...}}`` : ce que la carte dit de son chantier, lu EN LOT aux
     sources des autres écrans, jamais recalculé ici : ``nb_panneaux``
     (nomenclature gelée), ``materiel_manques`` (``resumes_materiel``, la liste
-    des chantiers), ``retard_jours`` (``retard_du_chantier``) et
+    des chantiers), ``materiel_en_route`` (rien ne manque mais tout n'est pas
+    arrivé : ``{livraison_prevue}``, date ``null`` si le fournisseur ne l'a pas
+    dite ; ``null`` sinon), ``retard_jours`` (``retard_du_chantier``) et
     ``confirmation`` (``confirmations_date_pose``, ACHT1902)."""
     from core.dates import aujourd_hui_local
     from .confirmation_pose import confirmations_date_pose
@@ -419,12 +426,17 @@ def _complements(company, chantiers, user):
     jour = aujourd_hui_local()
     panneaux, resumes = _panneaux(company, chantiers), resumes_materiel(chantiers)
     poses = poses_par_chantier(chantiers)
+    en_route = {pk for pk, r in resumes.items() if r and r['etat'] == 'en_route'}
+    livraisons = _livraisons_prevues([c for c in chantiers if c.pk in en_route])
     # Même garde que la route des confirmations : pas au lecteur « état seulement ».
     confirmations = {} if lit_seulement_l_etat(user) else {
         f['installation']: {cle: f[cle] for cle in ('etat', 'date', 'date_proposee')}
         for f in confirmations_date_pose(chantiers, jour=jour)}
     return {i.pk: {'nb_panneaux': panneaux.get(i.pk),
                    'materiel_manques': (resumes.get(i.pk) or {}).get('manques'),
+                   'materiel_en_route': {
+                       'livraison_prevue': livraisons[i.pk].isoformat() if i.pk in livraisons else None,
+                   } if i.pk in en_route else None,
                    'retard_jours': retard_du_chantier(i, jour, poses.get(i.pk, []))['jours'],
                    'confirmation': confirmations.get(i.pk)} for i in chantiers}
 
@@ -435,11 +447,12 @@ def _cles_du_chantier(complement, est_une_pose):
     ``null`` sur une carte qui n'est pas une pose."""
     return {'nb_panneaux': complement['nb_panneaux'],
             'materiel_manques': complement['materiel_manques'],
+            'materiel_en_route': complement['materiel_en_route'],
             'retard_jours': complement['retard_jours'],
             'confirmation_client': complement['confirmation'] if est_une_pose else None}
 
 
-def _carte_sans_intervention(inst, peut_modifier, complement):
+def _carte_sans_intervention(inst, complement):
     """Carte d'une pose datée sans intervention : ``intervention_id`` et
     « jour N sur M » ``null`` (rien à compter), jamais en conflit (aucune
     affectation écrite)."""
@@ -450,12 +463,11 @@ def _carte_sans_intervention(inst, peut_modifier, complement):
             'type_libelle': Intervention.Type.POSE.label,
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
             'jour_rang': None, 'jour_total': None, 'conflit': False,
-            'peut_modifier': peut_modifier,
             'latitude': latitude, 'longitude': longitude,
             **_cles_du_chantier(complement, True)}
 
 
-def _a_placer(installations, user, peut=True):
+def _a_placer(installations, user):
     """Chantiers avant « En cours », non annulés, sans date de pose au sens
     de ``date_de_pose`` (règle unique, rejeu C1) : ni ``date_pose_prevue`` ni
     intervention de pose non annulée datée.
@@ -485,7 +497,7 @@ def _a_placer(installations, user, peut=True):
                     'puissance_kwc': _kwc(inst), 'prete': prete,
                     'prete_libelle': 'Prête, date de pose à fixer' if prete else None,
                     'avertissement_dossier': preparations[inst.pk].get('avertissement_dossier'),
-                    'manques': manques, 'peut_modifier': peut})
+                    'manques': manques})
     return res
 
 
@@ -583,7 +595,7 @@ def _noms_techniciens(company, par_equipe):
             for k in par_equipe if isinstance(k, str)}
 
 
-def _carte(iv, jours_pose, en_conflit, peut_modifier, complement):
+def _carte(iv, jours_pose, en_conflit, complement):
     inst = iv.installation
     jour = jour_sur_total(iv, jours_pose) or {}
     latitude, longitude = position_du_site(inst)
@@ -594,15 +606,36 @@ def _carte(iv, jours_pose, en_conflit, peut_modifier, complement):
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
             'jour_rang': jour.get('n'), 'jour_total': jour.get('total'),
             'conflit': iv.id in en_conflit,
-            'peut_modifier': peut_modifier,
             'latitude': latitude, 'longitude': longitude,
             **_cles_du_chantier(complement, iv.type_intervention == Intervention.Type.POSE)}
 
 
+def _dire_ce_qui_se_deplace(rows, a_placer, user):
+    """Pose ``peut_modifier`` sur chaque carte de ``rows`` et chaque « à placer »
+    (rendus tels quels). La semaine se LIT plus large qu'elle ne s'écrit (son
+    équipe, G1) : vrai seulement si les routes que l'écran appelle acceptent CE
+    chantier de CE compte. Changer la date = ``planifier-pose`` ; retirer = la
+    date de chaque pose, puis celle du chantier. Un jour de pose refusé fige
+    les autres : ils bougent ensemble. Une requête par portée distincte."""
+    cartes = [c for eq in rows for j in eq['jours'] for c in j['cartes']]
+    poses = {c['intervention_id']: c['installation_id'] for c in cartes
+             if c['intervention_id'] and c['type'] == Intervention.Type.POSE}
+    ids, lues = {c['installation_id'] for c in cartes + a_placer}, {}
+    chantier = _vue_de_la_route('installation-detail')
+    with portee_memorisee():
+        ouverts = les_objets_ouverts(chantier, 'planifier_pose', user, ids, lues=lues)
+        ouverts &= les_objets_ouverts(chantier, 'partial_update', user, ids, methode='PATCH',
+                                      corps={'date_pose_prevue': None}, lues=lues)
+        libres = les_objets_ouverts(_vue_de_la_route('intervention-detail'), 'partial_update', user,
+                                    poses, methode='PATCH', corps={'date_prevue': None}, lues=lues)
+    figes = {inst for iv, inst in poses.items() if iv not in libres}
+    for c in cartes + a_placer:
+        c['peut_modifier'] = c['installation_id'] in ouverts - figes
+    return a_placer
+
+
 def planning_semaine(company, installations, user, debut):
     """``installations`` = queryset de portée de l'écran (société + visibilité)."""
-    # ACHT1426 — même garde que l'écriture (``planifier-pose``), une fois.
-    peut = peut_modifier_la_fiche(user)
     # G5 — la semaine se lit sur sept jours ; le dernier n'est servi que s'il
     # porte une carte (une pose du dimanche n'était nulle part à l'écran).
     dimanche = debut + datetime.timedelta(days=NB_JOURS)
@@ -693,10 +726,10 @@ def planning_semaine(company, installations, user, debut):
                      'lecture_partielle': visibles is not None and not (
                          eid in mes_equipes or tech in visibles),
                      'jours': [{'date': j.isoformat(),
-                                'cartes': [_carte(iv, jours_pose, en_conflit, peut,
+                                'cartes': [_carte(iv, jours_pose, en_conflit,
                                                   complements[iv.installation_id])
                                            for iv in par_jour.get(j, [])]
-                                + [_carte_sans_intervention(i, peut, complements[i.pk])
+                                + [_carte_sans_intervention(i, complements[i.pk])
                                    for i in datees.get(j, [])]}
                                for j in jours]})
         occupes = sorted(set(par_jour) | set(datees))
@@ -723,7 +756,8 @@ def planning_semaine(company, installations, user, debut):
                                            if any(iv.id in en_conflit for iv in v)]})
     return {'debut': debut.isoformat(), 'jours': [{'date': j.isoformat()} for j in jours],
             'equipes': rows, 'conflits': conflits,
-            'a_placer': _a_placer(installations, user, peut), 'charge': charge,
+            'a_placer': _dire_ce_qui_se_deplace(rows, _a_placer(installations, user), user),
+            'charge': charge,
             'nb_prets_a_poser': nombre_prets_a_poser(prets, user),
             'indisponibilites': indisponibilites,
             'peut_saisir_indisponibilite': peut_saisir_indisponibilite(user),

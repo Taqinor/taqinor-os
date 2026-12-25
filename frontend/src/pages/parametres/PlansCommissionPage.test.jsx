@@ -166,5 +166,9 @@ describe('PlansCommissionPage — WIR282', () => {
     render(<PlansCommissionPage />)
     expect(await screen.findByTestId('plans-commission-erreur'))
       .toHaveTextContent(/Accès refusé/)
+    // Rien d'actif sous un refus : ni liste « vide », ni formulaire.
+    expect(screen.queryByText('Nouveau plan')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByText('Aucun plan de commission')).toBeNull()
   })
 })

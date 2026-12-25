@@ -49,6 +49,12 @@
    "required": false
   },
   {
+   "classe": "SerializerMethodField",
+   "nom": "ne_plus_contacter",
+   "read_only": true,
+   "required": false
+  },
+  {
    "classe": "ChaineStricte",
    "nom": "nom",
    "read_only": false,

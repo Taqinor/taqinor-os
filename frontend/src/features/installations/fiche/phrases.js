@@ -34,6 +34,16 @@ export function phraseTicketsSav(resume, nbLus, aucun) {
   return `${resume.nombre} ticket${resume.nombre > 1 ? 's' : ''} SAV sur ce chantier.`
 }
 
+/* Même forme pour le parc : `equipements_parc` { nombre, visibles, code, motif }. Clé absente :
+   `null`, l'appelant garde ce qu'il disait. */
+export function phraseEquipements(resume, nbLus, aucun) {
+  if (!resume) return null
+  if (resume.motif) return `Équipements : ${resume.motif}.`
+  if (nbLus > 0) return null
+  return resume.nombre === 0 ? aucun : Number.isInteger(resume.nombre)
+    ? `${resume.nombre} équipement${resume.nombre > 1 ? 's' : ''} sur ce chantier.` : null
+}
+
 // « Libellé : A → B » → sa phrase ; tout autre titre est rendu tel quel.
 export function phraseDuTitre(titre) {
   if (typeof titre !== 'string') return titre

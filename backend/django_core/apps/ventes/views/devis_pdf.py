@@ -21,6 +21,7 @@ from rest_framework.response import Response
 from ..models import Devis
 from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
 from apps.roles.permissions import IsInternalWriterOrPortalClientOwner
+from ..domain.pdf_signe import FORMAT_POSSIBLE_SANS_ONDULEUR, FRAGMENT_REFUS_SANS_ONDULEUR
 from ..gardes_lecture import LectureVentesHorsPortail
 import logging
 
@@ -32,13 +33,13 @@ logger = logging.getLogger(__name__)
 #: ne se rend jamais sans onduleur », ``quote_engine/builder.py``) lève un
 #: ``ValueError`` dont ce fragment est stable : c'est un refus tenant au
 #: CONTENU du devis (409), pas une panne (500). Le moteur n'est pas touché.
-FRAGMENT_REFUS_SANS_ONDULEUR = 'génération du PDF à options refusée'
+#: Fragment et format possible : ``domain/pdf_signe.py`` (lus aussi par la page
+#: de suivi du client).
 #: T4-X6-017 — une phrase de vendeur (aucun paramètre d'adresse) ; le format
 #: possible est servi en CHAMP (contrat ``devis_proposal_refus.json``).
 MSG_PROPOSITION_SANS_ONDULEUR = (
     "Aucune option de ce devis ne contient d'onduleur : le document à "
     "options ne peut pas être généré. Le format une page reste possible.")
-FORMAT_POSSIBLE_SANS_ONDULEUR = 'onepage'
 MSG_PROPOSITION_INDISPONIBLE = (
     'Génération de la proposition momentanément indisponible.')
 

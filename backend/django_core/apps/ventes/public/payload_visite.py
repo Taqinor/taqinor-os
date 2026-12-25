@@ -81,3 +81,10 @@ def visite_client(devis):
     ``a_demander``."""
     return {**_etat_visite(devis), 'signature_ouverte': signature_ouverte(devis),
             'jours_proposes': _jours_proposes(devis)}
+
+
+def modification_publique(etude_params):
+    """APOD77 — ``{"date": iso}`` ou ``None`` ; jamais l'instantané ni son id."""
+    marque = (etude_params or {}).get('modifie_apres_acceptation')
+    date = marque.get('date') if isinstance(marque, dict) else None
+    return {'date': date} if date else None

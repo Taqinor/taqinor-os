@@ -91,6 +91,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 // ADRG148 — rendu sous un store `auth` (le crochet `useCanListAssignableUsers`
 // lit le store) ; par défaut un responsable portant un code crm.
 const STORE_RESPONSABLE_CRM = {
+  user: { portee: 'interne' },
   role: 'responsable', role_nom: 'Commercial responsable', permissions: ['crm_voir', 'crm_modifier', 'installation_voir'],
 }
 const monter = (auth = STORE_RESPONSABLE_CRM) => renderAvecAuth(<SuiviGpsPage />, auth)
@@ -104,7 +105,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('SuiviGpsPage (WIR113)', () => {
   it('Technicien responsable : aucune lecture des utilisateurs assignables', async () => {
-    monter({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['installation_voir', 'installation_gerer'] })
+    monter({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['installation_voir', 'installation_gerer'], user: { portee: 'interne' } })
     expect(screen.getByRole('tab', { name: /Consentements/i })).toBeTruthy()
     expect(screen.getByRole('tab', { name: /Carte live/i })).toBeTruthy()
     expect(screen.getByRole('tab', { name: /Alertes géofence/i })).toBeTruthy()
@@ -326,5 +327,70 @@ describe('SuiviGpsPage (WIR113)', () => {
     await user.click(screen.getByRole('tab', { name: /Carte live/i }))
     expect(lire(await screen.findByLabelText('Tracé du technicien'))).toEqual(noms)
     expect(document.body.textContent).not.toMatch(/demo_|rev_/)
+  })
+
+  it('sans nom ni référence servis : aucun numéro interne écrit, les lignes restent distinguables', async () => {
+    const user = userEvent.setup()
+    const anonyme = (id, technicien, extra) => ({ id, technicien, technicien_nom: null, ...extra })
+    const fois = (mock, data) => {
+      const avant = mock.getMockImplementation()
+      mock.mockImplementation(() => Promise.resolve({ data }))
+      return () => mock.mockImplementation(avant)
+    }
+    const alertes = [71, 72].map((t, i) => anonyme(61 + i, t, { type_franchissement: 'sortie', distance_site_km: '3.20',
+      rayon_attendu_km: '1.00', created_at: '2026-07-18T10:00:00Z', acquittee: false, intervention: 912 + i }))
+    const rendre = [
+      fois(inst.getGpsConsentements, [71, 72, 72].map((t, i) => anonyme(41 + i, t, { is_active: true, consent_recorded_at: '2026-07-18T09:00:00Z' }))),
+      fois(inst.getCarteLivePositions, [anonyme(51, 71, { lat: '33.5', lng: '-7.5', captured_at: new Date().toISOString() })]),
+      fois(inst.getGeofenceAlertes, alertes),
+      fois(inst.getInstallations, [{ id: 801, reference: '', client_nom: 'Villa Bennani' }, { id: 802, reference: null }, { id: 803, reference: null }]),
+      fois(inst.getInterventions, { results: [{ id: 912, installation: 801, installation_reference: null, client_nom: 'Villa Bennani' }, { id: 913, installation: 802, installation_reference: null }] }),
+    ]
+    const aucunNumero = () => expect(document.body.textContent).not.toMatch(/#|\b(71|72|80[123]|91[23])\b/)
+    try {
+      monter()
+      const nomDe = async (id) => (await screen.findByTestId(id)).firstChild.textContent
+      expect([await nomDe('consentement-41'), await nomDe('consentement-42'), await nomDe('consentement-43')])
+        .toEqual(["un membre de l'équipe (1)", "un membre de l'équipe (2)", "un membre de l'équipe (2)"])
+      aucunNumero()
+      await user.click(screen.getByRole('tab', { name: /Carte live/i }))
+      expect(await screen.findByTestId('carte-live-ages')).toHaveTextContent(/^un membre de l'équipe · /)
+      aucunNumero()
+      await user.click(screen.getByRole('tab', { name: /Alertes géofence/i }))
+      expect([await nomDe('alerte-61'), await nomDe('alerte-62')]).toEqual(["un membre de l'équipe (1)", "un membre de l'équipe (2)"])
+      expect(screen.getAllByRole('link', { name: "Voir l'intervention" }).map((a) => a.getAttribute('href')))
+        .toEqual(['/interventions?id=912', '/interventions?id=913'])
+      aucunNumero()
+      await user.click(screen.getByRole('tab', { name: /Historique de présence/i }))
+      expect([await nomDe('presence-interv-912'), await nomDe('presence-interv-913')])
+        .toEqual(['Chantier sans référence · Villa Bennani', 'Chantier sans référence'])
+      const choix = screen.getByLabelText('Chantier')
+      await waitFor(() => expect([...choix.options].slice(1).map((o) => o.textContent)).toEqual(
+        ['Chantier sans référence · Villa Bennani', 'Chantier sans référence (1)', 'Chantier sans référence (2)']))
+      await user.selectOptions(choix, '801')
+      expect(await nomDe('presence-62-sortie')).toBe("un membre de l'équipe (2)")
+      aucunNumero()
+    } finally { rendre.forEach((f) => f()) }
+  })
+})
+
+describe('SuiviGpsPage — accords de localisation (D-CHL5-68)', () => {
+  const profil = (role, role_nom, permissions) => ({ role, role_nom, permissions, user: { portee: 'interne' } })
+  it.each([
+    ['Technicien', profil('normal', 'Technicien', ['installation_voir', 'installation_gerer'])],
+    ['Commercial responsable', profil('responsable', 'Commercial responsable', ['crm_voir', 'users_voir'])],
+  ])('%s : aucun accord demandé au serveur, la règle est dite', async (_, auth) => {
+    monter(auth)
+    expect(await screen.findByText('Accords réservés aux responsables, aux administrateurs et au Directeur.')).toBeInTheDocument()
+    expect(inst.getGpsConsentements).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Enregistrer un consentement/ })).toBeNull()
+  })
+  it.each([
+    ['Technicien responsable', profil('responsable', 'Technicien responsable', ['installation_voir', 'users_voir'])],
+    ['Directeur', profil('admin', 'Directeur', ['roles_gerer', 'installation_voir'])],
+  ])('%s : la liste est lue', async (_, auth) => {
+    monter(auth)
+    expect(await screen.findByRole('button', { name: /Enregistrer un consentement/ })).toBeInTheDocument()
+    expect(inst.getGpsConsentements).toHaveBeenCalled()
   })
 })

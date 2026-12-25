@@ -12,6 +12,7 @@ from rest_framework import serializers
 from core.conflit_etat import ConflitEtat
 from core.unicite import ConflitUnicite
 
+from .montants_reglages import SansClesArgentMixin
 from .requetes_strictes import TypageStrictParametres
 
 from .models_payment_terms import ConditionPaiement
@@ -112,7 +113,9 @@ class TauxTVASerializer(TypageStrictParametres, UniciteSocieteMixin, serializers
         return attrs
 
 
-class ConditionPaiementSerializer(TypageStrictParametres, UniciteSocieteMixin, serializers.ModelSerializer):
+class ConditionPaiementSerializer(SansClesArgentMixin, TypageStrictParametres, UniciteSocieteMixin,
+                                  serializers.ModelSerializer):
+    cles_argent = frozenset({'escompte_pct'})  # D-CHL5-69
     message_doublon = 'Cette condition existe déjà.'  # APAR37
 
     class Meta:

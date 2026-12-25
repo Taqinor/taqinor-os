@@ -70,7 +70,7 @@ export function getApiError(error, fallback = 'Une erreur est survenue.') {
 
   if (data && typeof data === 'object') {
     if (typeof data.detail === 'string' && data.detail.trim()) {
-      return { message: data.detail, fieldErrors: fieldErrorsFrom(data) }
+      return { message: phraseDuRefus(data), fieldErrors: fieldErrorsFrom(data) }
     }
     if (Array.isArray(data.non_field_errors) && data.non_field_errors.length) {
       return { message: String(data.non_field_errors[0]), fieldErrors: fieldErrorsFrom(data) }
@@ -87,6 +87,16 @@ export function getApiError(error, fallback = 'Une erreur est survenue.') {
     return { message: 'Erreur serveur. Réessayez ou contactez le support si le problème persiste.' }
   }
   return { message: fallback }
+}
+
+// Le nom technique du champ que le serveur met parfois en tête (« date_pose_prevue : … »,
+// avec `field`) ne se lit pas. UNE règle, pour toute phrase de refus de l'application.
+export const sansNomDeChamp = (phrase, champ) => (
+  typeof champ === 'string' && champ && phrase.startsWith(`${champ} : `) ? phrase.slice(champ.length + 3) : phrase)
+
+function phraseDuRefus({ detail, field }) {
+  const phrase = sansNomDeChamp(detail, field)
+  return phrase === detail ? detail : phrase.charAt(0).toUpperCase() + phrase.slice(1)
 }
 
 // Libellés d'ÉCRAN des champs de texte libre du raccordement (mêmes mots que

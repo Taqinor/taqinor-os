@@ -1,0 +1,147 @@
+{
+ "etape": "k17",
+ "taches": [
+  "ACTR66",
+  "ACTR77"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T17:09:53.817Z",
+ "gestes": [
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Livraison du matériel — reste à régler » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. La tranche « Livraison du matériel » n'est pas encore réglée : 36 000,00 DH restent à encaisser. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte reste",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte reste",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "LIV-202612-0028",
+    "version": 1
+   },
+   "ok": true
+  },
+  {
+   "quoi": "la page a bien reçu le tracé",
+   "attendu": false,
+   "lu": {
+    "cadre_vide": false
+   },
+   "ok": true
+  },
+  {
+   "quoi": "bouton prêt : Signer le document (page du client)",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Signer le document (page du client)",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "ACTR66 : PDF signé pris sur le lien du client",
+   "attendu": "/ZK Livraison/ ; /[Ss]ign[ée]/ ; SANS /……/ ; SANS /\\.{6,}/ ; SANS /\\bCIN\\b/ ; SANS /Représentée? par/ ; SANS /Date à porter/",
+   "lu": {
+    "trouve": [
+     "…nservant un exemplaire. L E C L I E N T ZK Livraison — test Signé le 25 décembre 2026 par ZK Livraison · signé à distance · empreinte d249f62c36d4b588 P O U R TAQ I N O R D É M O TAQINOR Démo Émis éle…",
+     "…re. L E C L I E N T ZK Livraison — test Signé le 25 décembre 2026 par ZK Livraison · signé à distance · empreinte d249f62c36d4b588 P O U R TAQ I N O R D É M O TAQINOR Démo Émis électroniquement le 25 …"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "signé à distance",
+   "attendu": "signe",
+   "lu": {
+    "statut": "signe",
+    "par": "ZK Livraison"
+   },
+   "ok": true
+  },
+  {
+   "quoi": "passe-outre du Directeur",
+   "attendu": null,
+   "lu": {
+    "pas": [
+     "motif",
+     "confirme:clic"
+    ],
+    "dialogue": "Passer outre en tant que directeur ? | Cet acte est déjà signé. L'acte redevient un brouillon à faire signer de nouveau ; ses PDF signés sont retirés du portail du client jusqu'à sa nouvelle signature ; la version signée et sa preuve restent conservées. Le ges"
+   },
+   "ok": null
+  },
+  {
+   "quoi": "message",
+   "attendu": null,
+   "lu": "",
+   "ok": null
+  },
+  {
+   "quoi": "l’acte signé redevient un brouillon",
+   "attendu": "brouillon",
+   "lu": "brouillon",
+   "ok": true
+  },
+  {
+   "quoi": "éditeur resté ouvert",
+   "attendu": 1,
+   "lu": 1,
+   "ok": true
+  },
+  {
+   "quoi": "ACTR77 : titre de l’aperçu",
+   "attendu": "(brouillon — mention PROJET)",
+   "lu": {
+    "trouve": [
+     "…riel — reste à régler — LIV-202612-0028 (brouillon — mention PROJET) CHT-202612-0028 ✕ Nouvel onglet Télécharger…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 PATCH /api/django/documents/actes/102/"
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "k17-01-emission-dialogue.png",
+  "k17-02-emission-apres.png",
+  "k17-03-client-avant-signature.png",
+  "k17-04-client-signe.png",
+  "k17-livraison-signee.pdf",
+  "k17-livraison-signee-p1.png",
+  "k17-07-directeur-enregistre.png",
+  "k17-08-apercu-sans-fermer.png"
+ ],
+ "verdict": "PASS"
+}
