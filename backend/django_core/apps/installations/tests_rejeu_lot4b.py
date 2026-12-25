@@ -194,6 +194,44 @@ class DocumentDuClientSansBaseTests(SimpleTestCase):
         self.assertEqual((sum(map(len, groupes.values())), non_reproduites), (0, 2))
 
 
+class DocumentsSansLienTests(SimpleTestCase):
+    """L'aperçu du bureau ne dit pas « Aucun document » quand la page du
+    client en montre un."""
+
+    def _dit(self, *, voit=True, jeton=None, visites=(False,), annule=False,
+             vente=True):
+        from apps.installations import prochaine_action, suivi_client
+        from apps.ventes import selectors_portail
+        inst = SimpleNamespace(annule=annule, devis_id=7, company=None, company_id=1)
+        lues = [SimpleNamespace(lien_client_expire=e) for e in visites]
+        servie = {'devis_id': 7, 'date_acceptation': None,
+                  'acompte_le': date(2026, 12, 2)} if vente else None
+        with mock.patch.object(prochaine_action, 'voit_montants_vente', return_value=voit), \
+                mock.patch.object(suivi_client, '_jeton_servi', return_value=jeton), \
+                mock.patch.object(suivi_client, 'Intervention') as Modele, \
+                mock.patch.object(selectors_portail, 'documents_du_chantier', return_value=servie):
+            Modele.objects.select_related.return_value.filter.return_value = lues
+            return suivi_client.documents_sans_lien(
+                inst, SimpleNamespace(user=None), '2026-12-01')
+
+    def test_pieces_nommees_sans_adresse_tant_que_le_lien_n_existe_pas(self):
+        self.assertEqual(self._dit(), {'documents_sans_lien': {
+            'motif': 'lien_a_creer',
+            'documents': [{'libelle': 'Devis signé', 'date': '2026-12-01'},
+                          {'libelle': "Reçu de l'acompte", 'date': '2026-12-02'}]}})
+
+    def test_sans_les_montants_ni_nom_ni_date(self):
+        for jeton in (None, 'jeton'):
+            self.assertEqual(self._dit(voit=False, jeton=jeton), {'documents_sans_lien': {
+                'motif': 'montants_reserves', 'documents': []}})
+
+    def test_rien_a_ajouter(self):
+        for cas in (dict(jeton='jeton'), dict(annule=True), dict(vente=False),
+                    dict(visites=()), dict(visites=(True, True))):
+            with self.subTest(cas):
+                self.assertEqual(self._dit(**cas), {})
+
+
 class _Socle(TestCase):
     def setUp(self):
         self.company = Company.objects.create(slug='rejeu-l4b', nom='Rejeu L4B')

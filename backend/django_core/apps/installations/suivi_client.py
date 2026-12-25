@@ -358,18 +358,48 @@ def _documents_de_la_vente(installation, request, jeton, date_signature):
         jeton = _jeton_servi(installation)
     if not jeton or not installation.devis_id:
         return []
+    return [{'libelle': libelle, 'date': date,
+             'url': URL_DOCUMENT.format(jeton=jeton, document=document)}
+            for libelle, date, document in _pieces_de_la_vente(installation, date_signature)]
+
+
+def _pieces_de_la_vente(installation, date_signature):
+    """``[(libellé, date, document)]`` des pièces de la vente montrées au client."""
     from apps.ventes.selectors_portail import documents_du_chantier
     vente = documents_du_chantier(installation.devis_id, installation.company)
     if vente is None:
         return []
     if vente['devis_id'] != installation.devis_id:  # révision acceptée depuis
         date_signature = _iso(vente['date_acceptation'])
-    docs = [{'libelle': 'Devis signé', 'date': date_signature,
-             'url': URL_DOCUMENT.format(jeton=jeton, document='devis-signe')}]
+    pieces = [('Devis signé', date_signature, 'devis-signe')]
     if vente['acompte_le']:
-        docs.append({'libelle': "Reçu de l'acompte", 'date': _iso(vente['acompte_le']),
-                     'url': URL_DOCUMENT.format(jeton=jeton, document='recu-acompte')})
-    return docs
+        pieces.append(("Reçu de l'acompte", _iso(vente['acompte_le']), 'recu-acompte'))
+    return pieces
+
+
+def documents_sans_lien(installation, request, date_signature):
+    """Aperçu du bureau SEUL : les pièces de la vente que la page du client
+    montre et que ``documents`` tait, dites sans adresse. ``{}`` quand il n'y a
+    rien à ajouter ; un lien éteint pour de bon n'est jamais promis.
+
+    ``lien_a_creer`` : aucun lien servi encore, les pièces sont nommées.
+    ``montants_reserves`` : ce compte ne voit pas les montants de vente, ni
+    nom ni date ne sortent."""
+    from .prochaine_action import voit_montants_vente
+    voit = voit_montants_vente(getattr(request, 'user', None))
+    if installation.annule or not installation.devis_id or (voit and _jeton_servi(installation)):
+        return {}
+    visites = Intervention.objects.select_related('installation').filter(
+        installation=installation, company_id=installation.company_id, annulee=False)
+    if all(visite.lien_client_expire for visite in visites):
+        return {}
+    pieces = _pieces_de_la_vente(installation, date_signature)
+    if not pieces:
+        return {}
+    return {'documents_sans_lien': {
+        'motif': 'lien_a_creer' if voit else 'montants_reserves',
+        'documents': [{'libelle': libelle, 'date': date} for libelle, date, _ in pieces]
+        if voit else []}}
 
 
 def _comptes_rendus(installation):

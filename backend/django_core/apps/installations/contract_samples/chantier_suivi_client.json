@@ -136,6 +136,16 @@
     "canal": null,
     "date_proposee": "2026-12-28"
   },
+  "documents_sans_lien_note": "Clé ADDITIVE de l'aperçu du bureau seul (`GET chantiers/<id>/suivi-client/`), jamais sur la page du client : les pièces de la vente que le client voit et que `documents` tait. ABSENTE quand il n'y a rien à ajouter. `motif` : `lien_a_creer` (aucun lien encore servi, pièces nommées sans adresse) ou `montants_reserves` (compte sans les montants de vente : `documents` vide, ni nom ni date).",
+  "exemple_documents_sans_lien": {
+    "motif": "lien_a_creer",
+    "documents": [
+      {
+        "libelle": "Devis signé",
+        "date": "2026-12-01"
+      }
+    ]
+  },
   "exemple_document": {
     "libelle": "Compte rendu d'intervention",
     "date": "2026-12-24",
