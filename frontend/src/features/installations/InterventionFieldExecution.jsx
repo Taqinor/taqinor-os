@@ -529,8 +529,10 @@ function GestesTrajet({ intervention, busy, onDepart, onArrivee, onRetour }) {
           <GesteHeure fait={arrivee} icone={Navigation} premier="Check-in (arrivée)" refaire="Changer l’heure d’arrivée"
             variant={arrivee ? 'outline' : undefined} onClick={onArrivee} disabled={busy} />
         )}
-        <GesteHeure fait={retour} icone={Truck} premier="Retour dépôt" refaire="Changer l’heure du retour dépôt"
-          onClick={onRetour} disabled={busy} />
+        {ecritureOuverte(intervention, 'retour') && (
+          <GesteHeure fait={retour} icone={Truck} premier="Retour dépôt" refaire="Changer l’heure du retour dépôt"
+            onClick={onRetour} disabled={busy} />
+        )}
       </div>
     </>
   )

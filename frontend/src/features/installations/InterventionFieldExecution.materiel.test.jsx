@@ -202,7 +202,8 @@ describe('TrajetPanel — écritures servies', () => {
   const ecran = (droits) => <MemoryRouter><TrajetPanel intervention={{ id: 11, ...droits }} /></MemoryRouter>
   const nombre = (name) => screen.queryAllByRole('button', { name }).length
 
-  it.each([['depart_depot', 'Départ dépôt', 'Check-in (arrivée)'], ['checkin', 'Check-in (arrivée)', 'Départ dépôt']])(
+  it.each([['depart_depot', 'Départ dépôt', 'Check-in (arrivée)'], ['checkin', 'Check-in (arrivée)', 'Départ dépôt'],
+    ['retour', 'Retour dépôt', 'Départ dépôt']])(
     '%s : son bouton suit sa clé, l’autre geste reste', (cle, bouton, autre) => {
       for (const [, valeur, n] of PRESENT_OU_NON) {
         const { unmount } = render(ecran(servies([cle], valeur)))
@@ -216,6 +217,8 @@ describe('TrajetPanel — écritures servies', () => {
   it('notice de position pas acceptée : la phrase et son lien à la place des deux boutons, qui reviennent à la relecture', () => {
     const { rerender } = render(ecran({ ecritures: { depart_depot: true, checkin: true, position: false } }))
     expect(nombre('Départ dépôt') + nombre('Check-in (arrivée)')).toBe(0)
+    // Le retour ne relève pas la position : il reste.
+    expect(nombre('Retour dépôt')).toBe(1)
     expect(screen.getByText(PHRASE)).toHaveTextContent("Acceptez d'abord la notice de position dans « Ma journée ».")
     expect(screen.getByRole('link', { name: 'Ma journée' })).toHaveAttribute('href', '/ma-journee')
     rerender(ecran({ ecritures: { depart_depot: true, checkin: true, position: true } }))
