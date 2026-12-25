@@ -726,6 +726,42 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.queryByRole('button', { name: /^Modifier la réserve/ })).toBeNull()
   })
 
+  // Deux tablettes : la réserve levée ailleurs entre-temps. Le refus se lit ET la carte se remet à jour.
+  it('« Modifier » refusé (409, levée ailleurs) : le refus se lit et la liste relue ne propose plus de la modifier', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const rendue = reponseContrat('installations', 'chantier_reserve_modifier').data
+    const avant = { ...rendue, description: 'Rayure sur le cadre', bloquante: false, date_echeance: null, responsable: '' }
+    preparer({ inst: chantier({ peut_remplir: true }) })
+    installationsApi.getChantierReception
+      .mockResolvedValueOnce({ data: { ...recu, reserves: [avant] } })
+      .mockResolvedValue({ data: { ...recu, reserves: [{ ...avant, statut: 'resolue' }] } })
+    installationsApi.modifierReserveChantier.mockRejectedValue({ response: { status: 409, data: { detail: 'Réserve levée le 24/12/2026 : elle ne se modifie plus.' } }, config: {} })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: `Modifier la réserve : ${avant.description}` }))
+    fireEvent.change(await screen.findByLabelText('Texte de la réserve'), { target: { value: 'Rayure au panneau 4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByRole('button', { name: '1 levée' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Modifier la réserve/ })).toBeNull()
+    expect(await screen.findByText(/elle ne se modifie plus/)).toBeInTheDocument()
+    expect(screen.queryByText('Réserve modifiée.')).toBeNull()
+  })
+
+  // Le serveur répond 200 mais garde un texte qui porte un montant réservé au bureau (`champs_ignores`).
+  it('« Modifier » : texte gardé par le serveur, l\'écran ne dit pas « Réserve modifiée. » mais pourquoi', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const rendue = reponseContrat('installations', 'chantier_reserve_modifier').data
+    preparer({ inst: chantier({ peut_remplir: true }) })
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [rendue] } })
+    installationsApi.modifierReserveChantier.mockResolvedValue({ data: { ...rendue, champs_ignores: [{ champ: 'description', motif: 'montant_reserve_au_bureau' }] } })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: `Modifier la réserve : ${rendue.description}` }))
+    fireEvent.change(await screen.findByLabelText('Texte de la réserve'), { target: { value: 'Rayure au panneau 5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByText(/montant réservé au bureau : il n'a pas été modifié/)).toBeInTheDocument()
+    expect(await screen.findByText(rendue.description)).toBeInTheDocument()
+    expect(screen.queryByText('Réserve modifiée.')).toBeNull()
+  })
+
   // E7 — une réserve close (levée ou retirée) : « Modifier » au Directeur seul, le serveur la garde de même.
   it.each([
     ['Directeur', ['journal_activite_voir', 'installation_gerer'], true],

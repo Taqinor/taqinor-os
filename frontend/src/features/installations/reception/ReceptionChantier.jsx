@@ -7,6 +7,7 @@ import { formatDate, formatNumber, toNumber } from '../../../lib/format'
 import { downloadBlob } from '../../../utils/downloadBlob'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import SignatureActeDialog from '../../../pages/installations/contrats/SignatureActeDialog'
+import { champsMontantReserve, TEXTE_MONTANT_RESERVE } from '../../../lib/champsIgnores'
 import { estRefusFranchissable } from '../../../lib/passeOutre'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '../../../pages/installations/contrats/outils'
@@ -197,14 +198,16 @@ export default function ReceptionChantier() {
   // RC6-8, RC6-10 — l'amorce de la maquette en entier, sauf au téléphone où elle serait coupée.
   const [etroit] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 480px)')?.matches)
   // RC5-1 — « Lever », « Retirer » et « Modifier » répondent tout de suite : l'état voulu s'affiche avant la
-  // réponse du serveur, avec sa phrase ; s'il refuse, la réserve revient et son refus se lit.
+  // réponse du serveur, avec sa phrase ; s'il refuse, son refus se lit et la liste est RELUE (la réserve a pu être levée
+  // ailleurs entre-temps). Un texte que le serveur a gardé (`champs_ignores`) se dit : il n'est pas « modifié ».
   const [optimiste, setOptimiste] = useState({})
   const [faite, setFaite] = useState(null)
   const gesteReserve = async (r, etat, phrase, appel) => {
     const oublier = () => setOptimiste((o) => Object.fromEntries(Object.entries(o).filter(([cle]) => cle !== String(r.id))))
     setOptimiste((o) => ({ ...o, [r.id]: etat }))
     setFaite(phrase)
-    await geste('reserves', appel, () => { oublier(); setFaite(null) })
+    const dire = (rendu) => { if (champsMontantReserve(rendu?.data).length) setFaite(TEXTE_MONTANT_RESERVE) }
+    await geste('reserves', () => appel().then(dire), (err) => { oublier(); setFaite(null); if (err?.response) charger() })
     oublier()
   }
   const [echeance, setEcheance] = useState('')
@@ -248,7 +251,7 @@ export default function ReceptionChantier() {
     setRefus((e) => ({ ...e, [zone]: null }))
     let suivant = null
     try { const rendu = await appel(); suivant = puis?.(rendu); setEchec(null); await charger() } catch (err) {
-      siEchec?.()
+      siEchec?.(err)
       noterRefus(zone, err)
       // RC4-4 — sans réponse du serveur (réseau coupé), le geste n'est PAS enregistré : l'en-tête le dit et offre « Réessayer ».
       if (!err?.response) setEchec({ quoi, rejouer: () => geste(zone, appel, siEchec, { puis, quoi }) })
