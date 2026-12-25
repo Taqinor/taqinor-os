@@ -1455,6 +1455,10 @@ class FrontiereDesLecturesTests(SimpleTestCase):
     les visites par les sélecteurs de ces apps, jamais par leurs modèles."""
     MODULES = ('argent_chantier', 'carte_chantier', 'planning_semaine',
                'synthese_chantiers', 'approvisionnement_lot')
+    #: Mêmes interdits, sauf l'import des modèles du SOCLE (réglages,
+    #: notifications, pièces jointes), qui n'est pas une frontière de métier.
+    MODULES_AVEC_SOCLE = ('entete_chantier', 'selectors', 'tasks')
+    SOCLE = ('apps.parametres.', 'apps.notifications.', 'apps.records.')
 
     def test_aucun_modele_d_une_autre_app(self):
         dossier = Path(__file__).resolve().parent
@@ -1462,6 +1466,11 @@ class FrontiereDesLecturesTests(SimpleTestCase):
             with self.subTest(module=module):
                 source = (dossier / f'{module}.py').read_text(encoding='utf-8')
                 self.assertEqual(_lectures_directes(source), [])
+        for module in self.MODULES_AVEC_SOCLE:
+            with self.subTest(module=module):
+                source = (dossier / f'{module}.py').read_text(encoding='utf-8')
+                self.assertEqual([faute for faute in _lectures_directes(source)
+                                  if not faute[1].startswith(self.SOCLE)], [])
 
     def test_la_garde_voit_les_deux_facons_d_ouvrir_un_modele(self):
         for ligne in ("apps.get_model('sav', 'Equipement')",

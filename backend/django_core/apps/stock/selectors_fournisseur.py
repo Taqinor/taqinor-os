@@ -419,3 +419,10 @@ def fournisseurs_les_moins_chers(catalogue):
     # Du plus cher au moins cher : le moins cher, écrit en dernier, reste.
     return dict(catalogue.filter(tarif_proposable(p))
                 .order_by('-' + p + 'prix_achat').values_list('pk', p + 'fournisseur__nom'))
+
+
+def parametres_achats(company):
+    """ACHT1983 — la ligne de réglages d'achat de ``company``, ou ``None``
+    tant qu'aucune n'est posée (jamais créée ici). Une requête, lecture seule."""
+    from .models import AchatsParametres
+    return AchatsParametres.objects.filter(company=company).first()
