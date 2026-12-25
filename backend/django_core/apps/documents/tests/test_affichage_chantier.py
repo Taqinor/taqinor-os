@@ -1,4 +1,4 @@
-"""Documents de chantier : nombres français.
+"""Documents de chantier : nombres français, ville non répétée.
 
 Sans base : règles, gabarits et attestation sur des objets factices.
 """
@@ -11,7 +11,7 @@ from django.test import SimpleTestCase
 
 from apps.documents import builders
 from apps.documents.contrats.rendu import composants
-from core.affichage_chantier import nombre_compact
+from core.affichage_chantier import adresse_et_ville, nombre_compact
 
 ADRESSE = 'Villa Chraibi, Souissi, Rabat'
 
@@ -43,8 +43,33 @@ class NombresTest(SimpleTestCase):
         self.assertIn('<td class="n">2,5</td>', html)
 
 
+class VilleSansDoublonTest(SimpleTestCase):
+    def test_ville_deja_en_fin_d_adresse(self):
+        for adresse in (ADRESSE, 'Souissi, RABAT ', 'Souissi, 10170 Rabat',
+                        'Souissi, Rabat, Maroc'):
+            self.assertEqual(
+                adresse_et_ville(adresse, 'Rabat'), adresse.strip())
+        self.assertEqual(
+            adresse_et_ville('Hay Riad, Kénitra', 'kenitra'),
+            'Hay Riad, Kénitra')
+
+    def test_rue_ou_quartier_homonyme_garde_la_ville(self):
+        self.assertEqual(
+            adresse_et_ville('Avenue Rabat', 'Rabat'), 'Avenue Rabat, Rabat')
+        self.assertEqual(
+            adresse_et_ville('Agdal, Rabat, Salé', 'Agdal'),
+            'Agdal, Rabat, Salé, Agdal')
+        self.assertEqual(adresse_et_ville('', 'Rabat'), 'Rabat')
+        self.assertEqual(adresse_et_ville(None, None), '')
+
+    def test_compte_rendu(self):
+        cr = get_template('compte_rendu_intervention.html').render(
+            {'site_adresse': ADRESSE, 'site_ville': 'Rabat', 'photos': {}})
+        self.assertEqual(cr.count('Rabat'), 1)
+
+
 class AttestationTest(SimpleTestCase):
-    def test_puissance(self):
+    def test_puissance_et_site(self):
         chantier = SimpleNamespace(
             company=None, reference='CH-1', statut=None,
             type_installation=None, raccordement=None,
@@ -63,5 +88,6 @@ class AttestationTest(SimpleTestCase):
             for type_attestation in builders.ATTESTATION_TYPES:
                 html = builders.generate_attestation(
                     chantier, type_attestation)
+                self.assertNotIn('Rabat, Rabat', html)
                 self.assertNotIn('8.10', html)
                 self.assertIn('8,1 kWc', html)

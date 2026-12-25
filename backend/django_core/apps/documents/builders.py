@@ -34,7 +34,7 @@ from apps.ventes.utils.pdf import _company_context
 # `_company_context` ci-dessus (déjà cross-app) — jamais un import de
 # `apps.ventes.models`/`views`.
 from apps.ventes.utils.libelles_ar import document_langue
-from core.affichage_chantier import nombre_compact
+from core.affichage_chantier import adresse_et_ville, nombre_compact
 from core.pdf import render_pdf
 
 logger = logging.getLogger(__name__)
@@ -1156,9 +1156,8 @@ def generate_attestation(chantier, attestation_type, date_emission=None):
         f"{client.nom} {getattr(client, 'prenom', '') or ''}".strip()
         if client else ""
     )
-    site = ", ".join(
-        p for p in (chantier.site_adresse, chantier.site_ville) if p
-    ) or (getattr(client, 'adresse', '') or "")
+    site = (adresse_et_ville(chantier.site_adresse, chantier.site_ville)
+            or getattr(client, 'adresse', '') or "")
 
     corps = cfg['corps'].format(
         entreprise_nom=ctx['entreprise_nom'],

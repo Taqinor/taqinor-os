@@ -81,7 +81,7 @@
       <div class="partie-detail">
         {% if client_telephone %}{{ client_telephone }}<br />{% endif %}
         {% if site_adresse %}{{ site_adresse }}<br />{% endif %}
-        {% if site_ville %}{{ site_ville }}{% endif %}
+        {{ site_ville|ville_manquante(site_adresse) }}
       </div>
     </div>
   </div>

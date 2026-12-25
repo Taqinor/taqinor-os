@@ -86,7 +86,7 @@
       <div class="partie-nom">{{ client.nom }} {{ client.prenom }}</div>
       <div class="partie-detail">
         {% if client.telephone %}{{ client.telephone }}<br />{% endif %}
-        {% if systeme.site_adresse %}{{ systeme.site_adresse }}{% if systeme.site_ville %}, {{ systeme.site_ville }}{% endif %}{% elif client.adresse %}{{ client.adresse }}{% endif %}
+        {% if systeme.site_adresse %}{{ systeme.site_adresse|adresse_et_ville(systeme.site_ville) }}{% elif client.adresse %}{{ client.adresse }}{% endif %}
       </div>
     </div>
   </div>
