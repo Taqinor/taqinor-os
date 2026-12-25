@@ -10,6 +10,7 @@ import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import { ecouterDevisGenere } from '../atelier/contexteAtelier'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
+import { phraseACompleter, useCompteACompleter } from '../atelier/parcoursGuide'
 import { libelleEtat } from '../electrique/etatVerdict'
 import { lienManque } from '../production/lienManque'
 import Pourquoi from './Pourquoi'
@@ -54,6 +55,7 @@ const ETAT_DOSSIER = { ok: 'pret', a_regler: 'a_completer', bloquant: 'bloquant'
 
 function pastille(controle) {
   if (controle.code === 'verdict_electrique') {
+    if (controle.phraseCompte) return { libelle: controle.phraseCompte, ton: TON.a_regler }
     const points = nombreDePointsDuDossier(controle) // R6-N3 — le champ structuré `points`, à défaut le texte servi
     const dossier = libelleEtat(ETAT_DOSSIER[controle.etat], points)
     if (dossier) return dossier
@@ -149,6 +151,7 @@ export default function PretAEnvoyer({
   // devis ». Le 201 (`annoncerDevisGenere`) relit la liste une fois de plus : elle lit alors le devis créé.
   useEffect(() => ecouterDevisGenere(calepinageId, () => { refetch() }), [calepinageId, refetch])
   const compte = useEtatLecturePret(calepinageId)
+  const aCompleter = useCompteACompleter(calepinageId) // ELEC-EXPERT — le compte unique (ACAL935)
   const cle = `${calepinageId}|${filtre ?? ''}`
   if (typeof lue?.pret === 'boolean' && !loading && DERNIERES_LECTURES.get(cle)?.data !== lue) {
     DERNIERES_LECTURES.set(cle, { data: lue, lueA: new Date() })
@@ -188,7 +191,11 @@ export default function PretAEnvoyer({
   }
 
   const servis = data.controles ?? []
-  const controles = filtre ? servis.filter((c) => groupeDuControle(c) === filtre) : servis
+  // ELEC-EXPERT — « Dossier électrique » dit la phrase du compte unique : le nombre de l'étape est nommé quand le total diffère.
+  const phraseCompte = !signe && aCompleter?.etape > 0 ? phraseACompleter(aCompleter) : null
+  const controles = (filtre ? servis.filter((c) => groupeDuControle(c) === filtre) : servis)
+    .map((c) => (phraseCompte && c.code === 'verdict_electrique' && c.etat === 'a_regler'
+      ? { ...c, valeur_texte: phraseCompte, phraseCompte } : c))
   const n = filtre
     ? controles.filter((c) => c.etat === 'bloquant' || c.etat === 'a_regler').length
     : Number(data.nombre_bloquants ?? 0) + Number(data.nombre_a_regler ?? 0)

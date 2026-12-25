@@ -1479,3 +1479,20 @@ describe('ACAL1943 — la marge du bouton de la carte Documents', () => {
     } finally { style.remove() }
   })
 })
+
+// ELEC-EXPERT — la ligne « Dossier électrique » dit le compte de `phraseACompleter` : jamais « 2 points » sans dire de quoi.
+describe('ELEC-EXPERT — « Dossier électrique » nomme le compte de son étape', () => {
+  const dossier = { ...ligne(modeleARegler, 'verdict_electrique'), libelle: 'Dossier électrique', valeur_texte: 'À compléter : 2 points' }
+
+  it.each([['la liste', 9201, {}], ['la présentation par étape', 9202, { groupes: true }]])(
+    '%s : les deux nombres, chacun sous son nom, une seule fois', async (_cas, id, props) => {
+      calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
+        dossier, ligne(modeleARegler, 'chutes_tension'), ligne(modeleARegler, 'ombrage_chiffre'),
+      ]))
+      monter({ calepinageId: id, ...props })
+      const rangee = await screen.findByTestId('cal-pret-ligne-verdict_electrique')
+      await waitFor(() => expect(rangee).toHaveTextContent('À compléter : 3 points au total · 2 à l’étape Électrique'))
+      expect(rangee.textContent.match(/À compléter/g)).toHaveLength(1)
+      expect(rangee).not.toHaveTextContent('À compléter : 2 points')
+    })
+})
