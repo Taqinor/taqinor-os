@@ -438,6 +438,37 @@ describe('TicketsPage — AERR32 liste gardée pendant/après une relecture', ()
   }, 60000)
 })
 
+/* P49-03 — un refus de droit (403, sans `sav_voir`) n'est pas une panne. */
+describe('TicketsPage — tickets réservés au SAV (P49-03)', () => {
+  function rendre(tickets, permissions) {
+    const store = configureStore({ reducer: {
+      tickets: (state = tickets) => state, auth: (state = { role: 'normal', permissions }) => state } })
+    render(<ThemeProvider><Provider store={store}><MemoryRouter><TicketsPage /></MemoryRouter></Provider></ThemeProvider>)
+  }
+  const REFUS = { items: [], loading: false, error: { detail: 'Accès réservé aux rôles du module.' }, refuse: true }
+
+  it('sans sav_voir : la phrase, ni « Réessayer » ni « 0 ticket »', async () => {
+    rendre(REFUS, ['crm_voir', 'ventes_voir'])
+    expect(await screen.findByText('Tickets SAV : réservés au SAV.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull()
+    expect(screen.queryByText(/0 ticket/)).toBeNull()
+    expect(screen.queryByText(/Chargement impossible/)).toBeNull()
+  }, 60000)
+
+  it('une vraie panne garde « Réessayer »', async () => {
+    rendre({ ...REFUS, error: 'Erreur réseau', refuse: false }, ['crm_voir'])
+    expect(await screen.findByRole('button', { name: /Réessayer/ })).toBeInTheDocument()
+    expect(screen.queryByText(/réservés au SAV/)).toBeNull()
+  }, 60000)
+
+  it('le store distingue le 403 de la panne', async () => {
+    const { default: reducer } = await vi.importActual('../../features/sav/store/ticketsSlice')
+    const apres = (statut) => reducer(undefined, {
+      type: 'tickets/fetchAll/rejected', payload: { detail: 'x' }, meta: { statut } }).refuse
+    expect([apres(403), apres(500), apres(undefined)]).toEqual([true, false, false])
+  })
+})
+
 /* T4-U2-016 — liste vide : avec le droit d'ouvrir un ticket, le chemin est un lien vers les chantiers ; sans, l'écran
    dit QUI peut (jamais un renvoi vers la fiche du chantier qui renvoie ici). */
 describe('TicketsPage — liste vide, qui peut ouvrir un ticket (T4-U2-016)', () => {

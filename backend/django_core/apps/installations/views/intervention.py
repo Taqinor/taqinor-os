@@ -3,7 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from authentication.permissions import (
-    HasPermissionOrLegacy, IsAnyRole, LectureDuModule, IsResponsableOrAdmin, IsAdminRole,
+    IsAnyRole, LectureDuModule, IsResponsableOrAdmin, IsAdminRole,
 )
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC50
 from core.champs_stricts import (
@@ -42,7 +42,7 @@ from ..serializers import (
 from ..services import enregistrer_reverification, lever_reserve_chantier
 from .. import field_services, journee_terrain
 from .. import field_capture
-from .. import field_sync
+from .. import field_sync, nom_client, selectors_recette
 from . import _openapi as oa, intervention_liens, livraison  # APUB6 : mixin hors fichier-mur (C20)
 from ..serializers import PhotoAnnotationSerializer
 
@@ -76,7 +76,7 @@ def dispatch_prefetches(prefixe=''):
         f'{prefixe}preparation__outils',
         Prefetch(
             f'{prefixe}reserves',
-            queryset=Reserve.objects.filter(statut=Reserve.Statut.OUVERTE),
+            queryset=Reserve.objects.filter(selectors_recette.filtre_reserves_ouvertes()),
             to_attr=RESERVES_OUVERTES_ATTR),
     )
 
@@ -215,9 +215,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             default=2, output_field=IntegerField()))
         # Portée de visibilité (Feature F) — interventions du technicien / de
         # son équipe. 'all' → inchangé.
-        # ACHT27 — même sélecteur que la synchro terrain (`field_sync`).
-        from ..selectors import scoper_interventions
-        qs = scoper_interventions(qs, self.request.user)
+        # ACHT27 — lectures et gestes de terrain : la portée de la synchro (`field_sync`).
+        from ..selectors_portee import interventions_de_l_action
+        qs = interventions_de_l_action(qs, self.request, self.action)
         params = self.request.query_params
         installation = params.get('installation')
         ticket = params.get('ticket')
@@ -275,7 +275,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                     request.user.is_superuser):
                 from rest_framework.exceptions import PermissionDenied
                 raise PermissionDenied(
-                    "Export réservé aux rôles responsable/admin.")
+                    {'detail': "Export réservé aux rôles responsable/admin.", 'code': 'droit_manquant'})
             from apps.records.xlsx import build_xlsx_response
             from .. import selectors as _selectors
 
@@ -300,7 +300,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if self.action == 'commander_manques':
             # ACHT54 — crée un BCF : `achats_commander` en plus du module.
             return [IsResponsableOrAdmin(),
-                    HasPermissionOrLegacy('achats_commander')()]
+                    DroitDeLaGrille('achats_commander')()]  # refus avec droit_manquant
         if self.action in READ_ACTIONS + [
             'historique', 'preparation', 'photos',
             # Lectures du module de capture F9–F19 + F23.
@@ -455,16 +455,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         # F3 — équipe par défaut = l'installateur du chantier quand aucune
         # équipe n'a été fournie (posé côté serveur) ; ACSV8 — ni technicien.
         if not interv.equipe.exists() and installation is not None and technicien is None:
-            installer = installation.technicien_responsable
-            if installer is not None:
-                interv.equipe.add(installer)
+            intervention_liens.installateur_par_defaut(  # affecté puis jugé (absence)
+                interv, installation.technicien_responsable, self.request)
         # Chatter PROPRE de l'intervention + trace dans le chatter du chantier.
         intervention_activity.log_creation(interv, self.request.user)
         if installation is not None:
-            activity.log_note(
-                installation, self.request.user,
-                f"Intervention ajoutée : "
-                f"{interv.get_type_intervention_display()}")
+            activity.log_intervention_ajoutee(interv, self.request.user)
         # AUD317 — la transition demandée à la création passe par le service
         # unique : mêmes gardes et MÊME cascade que le PATCH.
         if statut_demande is not None and statut_demande != interv.statut:
@@ -481,16 +477,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """YSERV1 / ACSV12 — une POSE DATÉE (création, ou PATCH qui la date ou
         en fait une pose) sur un chantier sans acompte encaissé : 409
         `date_prevue`, levable par `motif_override_acompte` (noté au chatter)."""
-        if installation is None or type_intervention != Intervention.Type.POSE or not date_prevue:
-            return
-        from ..services import verifier_gate_acompte_planification
-        raison = verifier_gate_acompte_planification(installation)
-        if raison:
-            motif_override = (self.request.data.get('motif_override_acompte') or '').strip()
-            if not motif_override:
-                raise ConflitEtat({'date_prevue': [raison]})
-            activity.log_note(installation, self.request.user,
-                              f'Intervention de pose planifiée sans acompte — motif : {motif_override}')
+        from .. import garde_acompte  # LA garde, commune à toutes les voies
+        garde_acompte.garder(installation, type_intervention, date_prevue, self.request,
+                             intervention_liens.motif_override_acompte(self.request))
 
     def perform_update(self, serializer):
         """ADAPTATEUR (AUD317) — le statut passe par le service unique.
@@ -545,6 +534,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                         rdv_reschedule_count=F('rdv_reschedule_count') - 1)
                     interv.refresh_from_db(fields=['rdv_reschedule_count'])
                     intervention_activity.log_note(interv, self.request.user, 'Déplacement annulé.')
+                    activity.log_rendez_vous_deplace(interv, old.date_prevue, self.request.user)
                 else:
                     enregistrer_report_rdv(interv, old.date_prevue, None, self.request.user)
             if nouveau_statut is None or nouveau_statut == old.statut:
@@ -609,10 +599,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         ``CommissioningRecord`` et ``PreuveLivraison``) — le signal générique
         `post_delete` journalise donc déjà toute suppression autorisée. Seule
         la garde manquait."""
-        message = self.destroy_guard_message(self.get_object())
-        if message:
-            return Response({'detail': message},
-                            status=status.HTTP_409_CONFLICT)
+        interv = self.get_object()  # refus marqué passable outre pour le Directeur
+        intervention_liens.garder_suppression(
+            interv, self.destroy_guard_message(interv), request)
         return super().destroy(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
@@ -847,7 +836,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         return Response(InterventionSerializer(
             interv, context={'request': request}).data)
 
-    @oa.extend_schema(responses={200: oa.OBJ, 409: oa.OBJ})  # intervention annulée
+    @oa.extend_schema(responses={200: oa.OBJ, 409: oa.OBJ})  # annulée, ou client opposé au contact
     @action(detail=True, methods=['get'], url_path='lien-client',
             permission_classes=[IsResponsableOrAdmin])
     def lien_client(self, request, pk=None):
@@ -865,13 +854,18 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return Response(
                 {'detail': field_services.MESSAGE_INTERVENTION_ANNULEE},
                 status=status.HTTP_409_CONFLICT)
-        from apps.ventes.services import public_url
+        # Un lien fait pour être envoyé au client : opposé au contact, aucun.
+        from ..whatsapp_client import DETAILS_REFUS, refuser_envoi
+        refus = refuser_envoi(interv.installation, request.user, 'Lien de suivi du technicien')
+        if refus:
+            return Response({'detail': DETAILS_REFUS[refus], 'code': refus},
+                            status=status.HTTP_409_CONFLICT)
         token = interv.ensure_lien_client_token()
         path = f'/intervention/{token}'
         return Response({
             'token': token,
             'path': path,
-            'url': public_url(path, request),  # AMSG69 — base publique
+            'url': field_services.url_page_client(path, request),  # adresse de l'écran
         })
 
     @oa.extend_schema(
@@ -921,23 +915,22 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         interv = self.get_object()
         field_services.seed_shotlist_slots(interv.company)
         slots = field_services.active_shotlist(interv.company)
-        by_slot = field_services.photos_by_slot(interv)
+        by_slot = field_services.pieces_lisibles_par_creneau(interv, request.user)
         metas = field_services.metas_photos_intervention(interv)
+        supprimables = intervention_liens.photos_supprimables(
+            self, interv, [a for atts in by_slot.values() for a in atts])
 
         def photo_payload(att):
-            # Revue chantier 26/10/2026 — géoloc + horodatages (additif).
-            geo = field_services.meta_photo_payload(metas.get(att.id))
             return {
                 'id': att.id,
                 'filename': field_services.display_filename(att),
-                'url': f'/api/django/records/attachments/{att.id}/download/',
+                'url': f'/api/django/installations/interventions/{interv.pk}/photos/{att.id}/fichier/',
                 'mime': att.mime,
                 'created_at': att.created_at,
-                'uploaded_by_nom': getattr(att.uploaded_by, 'username', None),
-                'lat': geo['lat'], 'lng': geo['lng'],
-                'accuracy_m': geo['accuracy_m'],
-                'horodatage_serveur': geo['horodatage_serveur'],
-                'client_ts': geo['client_ts'],
+                'uploaded_by_nom': nom_client.nom_personne(att.uploaded_by),
+                # Revue chantier 26/10/2026 — géoloc + horodatages (additif).
+                **field_services.meta_photo_payload(metas.get(att.id)),
+                'peut_supprimer': att.pk in supprimables,  # P411-01 : la règle de la route
             }
 
         groups = {'avant': [], 'pendant': [], 'apres': []}
@@ -1033,7 +1026,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         return Response({
             'id': att.id,
             'filename': field_services.display_filename(att),
-            'url': f'/api/django/records/attachments/{att.id}/download/',
+            'url': f'/api/django/installations/interventions/{interv.pk}/photos/{att.id}/fichier/',
             'slot': slot_cle, 'phase': phase,
             'lat': geo['lat'], 'lng': geo['lng'],
             'accuracy_m': geo['accuracy_m'],
@@ -1058,8 +1051,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """ACHT41 — ligne d'historique « <libellé> — motif : … — par <nom> »
         (aucune suppression de preuve ne laisse l'historique muet)."""
         user = self.request.user
-        nom = (getattr(user, 'get_full_name', lambda: '')()
-               or getattr(user, 'username', '?'))
+        nom = nom_client.nom_personne_trace(user) or '?'
         corps = libelle
         if motif:
             corps += f" — motif : {motif}"
@@ -1070,15 +1062,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             permission_classes=[IsResponsableOrAdmin])
     def supprimer_photo(self, request, pk=None):
         """F7 — supprime une photo de l'intervention (objet + enregistrement).
-        Corps : {"photo": <attachment_id>}."""
-        from django.contrib.contenttypes.models import ContentType
-        from apps.records.models import Attachment
+        Corps : {"photo": <attachment_id>}. 403 : pièce au texte réservé."""
         from apps.records.storage import delete_attachment
         interv = self.get_object()
-        ct = ContentType.objects.get_for_model(Intervention)
-        att = Attachment.objects.filter(
-            id=oa.id_ou_none(request.data.get('photo')), content_type=ct,
-            object_id=interv.id, company=interv.company).first()
+        att = intervention_liens.photo_a_supprimer(interv, request)
         if att is None:
             return Response({'detail': 'Photo inconnue.'},
                             status=oa.statut_inconnu(request.data.get('photo')))
@@ -1275,7 +1262,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             serial.serie_ocr = False
             fields += ['numero_serie', 'serie_ocr']
         if 'designation' in request.data:
-            serial.designation = (request.data.get('designation') or '').strip()
+            serial.designation = intervention_liens.texte_garde(
+                serial, 'designation', (request.data.get('designation') or '').strip(), request)
             fields.append('designation')
         if 'caracteristiques' in request.data:
             propre, erreur = field_capture.valider_caracteristiques(
@@ -1296,7 +1284,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     def supprimer_serial(self, request, pk=None):
         """F9 — supprime un relevé de n° de série. Corps : {"serial": <id>}."""
         interv = self.get_object()
-        serial = interv.serials.filter(id=oa.id_ou_none(request.data.get('serial'))).first()
+        serial = intervention_liens.serie_a_supprimer(interv, request)
         if serial is None:  # api-fuzz-full 27/10 (ENF11) : id entier absent → 404
             return Response({'detail': 'Relevé inconnu.'},
                             status=oa.statut_inconnu(request.data.get('serial')))
@@ -1349,7 +1337,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             ann.company = interv.company
         if isinstance(drawing, list):
             ann.drawing = drawing
-        ann.caption = request.data.get('caption', ann.caption) or ''
+        ann.caption = intervention_liens.texte_garde(
+            ann, 'caption', request.data.get('caption', ann.caption) or '', request)
         ann.probleme = bool(request.data.get('probleme', ann.probleme))
         ann.save()
         return Response(PhotoAnnotationSerializer(ann).data,
@@ -1408,7 +1397,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             quantite_utilisee=qte, hors_nomenclature=True,
             justification=oa.texte_corps(request, 'justification'),
             ordre=cons.lignes.count())
-        return Response(ConsommationLigneSerializer(ligne).data,
+        return Response(ConsommationLigneSerializer(intervention_liens.ligne_ajoutee(ligne, request.user)).data,
                         status=status.HTTP_201_CREATED)
 
     @oa.extend_schema(
@@ -1442,7 +1431,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             ligne.quantite_utilisee = _quantite_f11(request)
             fields.append('quantite_utilisee')
         if 'justification' in request.data:
-            ligne.justification = (request.data.get('justification') or '').strip()
+            ligne.justification = intervention_liens.texte_garde(
+                ligne, 'justification', (request.data.get('justification') or '').strip(), request)
             fields.append('justification')
         if 'justification_memo' in request.data:
             memo = interv.voice_memos.filter(
@@ -1468,7 +1458,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 status=status.HTTP_409_CONFLICT)
         # api-fuzz-full 27/10 (ENF11) : ligne inconnue → 404 (id entier) ;
         # ligne de la nomenclature = refus d'ÉTAT → 409 (les deux faisaient 400).
-        ligne = cons.lignes.filter(id=oa.id_ou_none(request.data.get('ligne'))).first()
+        ligne = intervention_liens.ligne_a_supprimer(cons, request)  # P49-02
         if ligne is None or not ligne.hors_nomenclature:
             return Response(
                 {'detail': 'Ligne inconnue.' if ligne is None else
@@ -1649,7 +1639,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return Response({'detail': 'Mémo inconnu.'},
                             status=oa.statut_inconnu(request.data.get('memo')))
         if 'transcript' in request.data:
-            memo.transcript = request.data.get('transcript') or ''
+            memo.transcript = intervention_liens.texte_garde(
+                memo, 'transcript', request.data.get('transcript') or '', request)
             memo.transcrit = True
             memo.save(update_fields=['transcript', 'transcrit'])
         return Response(VoiceMemoSerializer(
@@ -1660,10 +1651,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             permission_classes=[IsResponsableOrAdmin])
     def supprimer_memo(self, request, pk=None):
         """F13 — supprime un mémo vocal (objet audio + enregistrement). Corps :
-        {"memo": <id>}."""
+        {"memo": <id>}. P48-01 : 403 pour qui ne pourrait pas le modifier."""
         from apps.records.storage import delete_attachment
         interv = self.get_object()
-        memo = interv.voice_memos.filter(id=oa.id_ou_none(request.data.get('memo'))).first()
+        memo = intervention_liens.memo_a_supprimer(interv, request)
         if memo is None:
             return Response({'detail': 'Mémo inconnu.'},
                             status=oa.statut_inconnu(request.data.get('memo')))
@@ -1725,7 +1716,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return Response({'detail': 'Champ de fiche inconnu.'},
                             status=oa.statut_inconnu(request.data.get('valeur_id')))
         try:  # ACSV15 — valeur contrôlée par type, saisie tracée au chatter
-            valeur_obj.valeur = field_services.normaliser_valeur_fiche(valeur_obj.champ, request.data.get('valeur'))
+            valeur_obj.valeur = intervention_liens.texte_garde(
+                valeur_obj, 'valeur', field_services.normaliser_valeur_fiche(
+                    valeur_obj.champ, request.data.get('valeur')), request)
         except ValueError as exc:
             return Response({'valeur': [str(exc)]}, status=status.HTTP_400_BAD_REQUEST)
         valeur_obj.renseigne_le = timezone.now()
@@ -1743,7 +1736,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """F16 — réserves (punch-list) de l'intervention."""
         interv = self.get_object()
         return Response(ReserveSerializer(
-            interv.reserves.all(), many=True,
+            interv.reserves.select_related('retiree_par'), many=True,
             context={'request': request}).data)
 
     @oa.extend_schema(
@@ -1878,13 +1871,13 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     def modifier_reserve(self, request, pk=None):
         """F16 — édite une réserve (description, assignee). Corps : reserve, ..."""
         interv = self.get_object()
-        reserve = interv.reserves.filter(id=oa.id_ou_none(request.data.get('reserve'))).first()
+        reserve = intervention_liens.reserve_en_vigueur(interv, request.data.get('reserve'), 'modification')
         if reserve is None:
             return Response({'detail': 'Réserve inconnue.'},
                             status=oa.statut_inconnu(request.data.get('reserve')))
         fields = []
         if 'description' in request.data:
-            reserve.description = (request.data.get('description') or '').strip()
+            reserve.description = intervention_liens.description_ecrite(reserve, request)
             fields.append('description')
         if 'assignee' in request.data:
             from authentication.models import CustomUser
@@ -1907,7 +1900,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """F16 — résout (ou ré-ouvre) une réserve. Corps : reserve, resolution,
         [statut]."""
         interv = self.get_object()
-        reserve = interv.reserves.filter(id=oa.id_ou_none(request.data.get('reserve'))).first()
+        reserve = intervention_liens.reserve_en_vigueur(interv, request.data.get('reserve'), 'changement de statut')
         if reserve is None:
             return Response({'detail': 'Réserve inconnue.'},
                             status=oa.statut_inconnu(request.data.get('reserve')))
@@ -1916,7 +1909,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if statut == Reserve.Statut.RESOLUE:  # ACSV40 — une seule porte de levée (auteur, chatter, 409)
             lever_reserve_chantier(reserve, request.user, resolution=resolution)
         else:
-            reserve.statut, reserve.resolution, reserve.resolue_le = statut, resolution, None
+            reserve.statut, reserve.resolue_le = statut, None
+            reserve.resolution = intervention_liens.texte_garde(reserve, 'resolution', resolution, request)
             reserve.save(update_fields=['statut', 'resolution', 'resolue_le'])
         return Response(ReserveSerializer(
             reserve, context={'request': request}).data)
@@ -2409,7 +2403,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 u = techs.get(tech_id)
                 tech_data = {
                     'id': tech_id,
-                    'nom': getattr(u, 'get_full_name', lambda: '')() or getattr(u, 'username', str(tech_id)),
+                    'nom': nom_client.nom_personne(u) or str(tech_id),
                 }
             result.append({
                 'technicien': tech_data,
@@ -2472,7 +2466,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     @action(detail=False, methods=['get'], url_path='ma-tournee',
             permission_classes=[IsAnyRole])
     def ma_tournee(self, request):
-        """FG73 — interventions de la journée du technicien authentifié,
+        """FG73 — interventions de la journée du technicien authentifié (les
+        siennes et celles de son équipe : ``interventions_de_la_personne``),
         ordonnées géographiquement (plus proche voisin depuis le dépôt /
         position actuelle). Chaque arrêt inclut un lien « Itinéraire » Google Maps.
         Param optionnel : date (YYYY-MM-DD, défaut=aujourd'hui)."""
@@ -2480,16 +2475,19 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         company = request.user.company
         jour = str(date_ou_400(request.query_params.get('date'), 'date')
                    or localdate())
-        qs = (Intervention.objects.actives()  # ACHT51 — hors annulées
-              .filter(company=company, technicien=request.user, date_prevue=jour)
-              .select_related('installation', 'installation__client',
+        from ..selectors_portee import interventions_de_la_personne
+        qs = (interventions_de_la_personne(  # ACHT51 — hors annulées
+            Intervention.objects.actives().filter(company=company, date_prevue=jour),
+            request.user)
+              .select_related('installation', 'installation__client', 'installation__lead',
                               'technicien', 'camionnette')
               # AUD324 — mêmes préchargements que le kanban/le calendrier.
               .prefetch_related(*dispatch_prefetches()))
         intervs = list(qs)
         if not intervs:
-            return Response({'date': jour, 'stops': [], 'demain': journee_terrain.demain(
-                company, request.user, jour)})
+            return Response({'date': jour, 'stops': [], 'fuseau': journee_terrain.FUSEAU,
+                             'demain': journee_terrain.demain(company, request.user, jour),
+                             'journee_terminee_le': journee_terrain.terminee_le(company, request.user, jour)})
         # Nearest-neighbour depuis (0,0) si aucun dépôt GPS connu (dépôt = départ
         # du premier point disponible — on part de coordonnées nulles).
         depot_lat, depot_lng = 0.0, 0.0
@@ -2512,7 +2510,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             current_lng = float(best.installation.gps_lng or 0)
             remaining.remove(best)
         stops = []
-        complements = journee_terrain.calculer_arrets(company, ordered)  # ACHT1340
+        complements = journee_terrain.calculer_arrets(company, ordered, request.user)  # ACHT1340
         # AUD324 (suite) — UN SEUL contexte pour toute la passe de
         # sérialisation. Le cache de shot-list mémoïsé par
         # `InterventionSerializer._shotlist` vit dans le contexte : un
@@ -2539,8 +2537,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 'site_lng': float(lng) if lng else None,
                 **complements[iv.pk],
             })
-        return Response({'date': jour, 'stops': stops, 'demain': journee_terrain.demain(
-            company, request.user, jour)})
+        return Response({'date': jour, 'stops': stops, 'fuseau': journee_terrain.FUSEAU,
+                         'demain': journee_terrain.demain(company, request.user, jour),
+                         'journee_terminee_le': journee_terrain.terminee_le(company, request.user, jour)})
 
     # ── FG299 — plan de charge des équipes (capacité vs affecté) ─────────────
     @oa.extend_schema(

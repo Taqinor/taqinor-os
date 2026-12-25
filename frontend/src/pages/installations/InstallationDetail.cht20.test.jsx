@@ -64,6 +64,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
 })
 
 import InstallationDetail from './InstallationDetail'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 const CHANTIER = {
   id: 601,
@@ -167,5 +168,53 @@ describe('InstallationDetail — ACHT1447 : lectures SAV conditionnées au droit
     await waitFor(() => expect(mocks.getEquipements).toHaveBeenCalled())
     await waitFor(() => expect(mocks.getTickets).toHaveBeenCalled())
     await waitFor(() => expect(mocks.getContrats).toHaveBeenCalled())
+  })
+
+  // P47-05 — « Aucun ticket » ne se dit que si le serveur a compté zéro.
+  const AUCUN = 'Aucun ticket SAV sur ce chantier.'
+  const ADMIN_VENTES = { role: 'responsable', role_nom: 'Admin Ventes', permissions: ['installation_gerer'] }
+  const LECTEUR_SAV = { role: 'responsable', role_nom: 'Technicien', permissions: ['installation_gerer', 'sav_voir'] }
+  const sectionTickets = async (ticketsSav, auth) => {
+    renderInstallationDetail({ ...CHANTIER, tickets_sav: ticketsSav }, auth)
+    await userEvent.setup().click(await screen.findByRole('tab', { name: /Interventions/ }))
+    await screen.findByText(/Le suivi détaillé/)
+  }
+
+  it('P47-05 — sans le droit : le nombre et la raison servis, jamais « Aucun ticket »', async () => {
+    await sectionTickets({ nombre: 1, visibles: 0, code: 'droit_manquant', motif: '1 ticket — réservé au SAV' }, ADMIN_VENTES)
+    expect(screen.getByText('Tickets SAV : 1 ticket — réservé au SAV.')).toBeInTheDocument()
+    expect(screen.queryByText(AUCUN)).toBeNull()
+    expect(mocks.getTickets).not.toHaveBeenCalled()
+  })
+
+  it('P47-05 — ticket hors de la portée du lecteur : la raison servie, jamais « Aucun ticket »', async () => {
+    const { tickets_sav: resume } = exempleContrat('installations', 'chantier_pret_a_poser', 'exemple_technicien_sans_ventes')
+    await sectionTickets(resume, LECTEUR_SAV)
+    expect(screen.getByText(`Tickets SAV : ${resume.motif}.`)).toBeInTheDocument()
+    expect(screen.queryByText(AUCUN)).toBeNull()
+  })
+
+  it('P47-05 — zéro ticket compté : « Aucun ticket », même sans le droit de lecture SAV', async () => {
+    const { tickets_sav: resume } = exempleContrat('installations', 'chantier_pret_a_poser', 'exemple_vide')
+    await sectionTickets(resume, ADMIN_VENTES)
+    expect(screen.getByText(AUCUN)).toBeInTheDocument()
+  })
+
+  it('P47-05 — lecture en échec ou résumé absent : l\'écran n\'affirme rien', async () => {
+    mocks.getTickets.mockRejectedValue(new Error('réseau'))
+    await sectionTickets({ nombre: 1, visibles: 1, code: null, motif: null }, LECTEUR_SAV)
+    expect(screen.getByText('1 ticket SAV sur ce chantier.')).toBeInTheDocument()
+    cleanup()
+    await sectionTickets(undefined, ADMIN_VENTES)
+    expect(screen.getByText('Tickets SAV non chargés.')).toBeInTheDocument()
+    expect(screen.queryByText(AUCUN)).toBeNull()
+  })
+
+  it('P47-05 — tickets lus : le tableau, sans phrase', async () => {
+    mocks.getTickets.mockResolvedValue({ data: [{ id: 5, reference: 'SAV-0005', statut: 'nouveau', type: 'correctif' }] })
+    await sectionTickets({ nombre: 1, visibles: 1, code: null, motif: null }, LECTEUR_SAV)
+    expect(await screen.findByText('SAV-0005')).toBeInTheDocument()
+    expect(screen.queryByText('1 ticket SAV sur ce chantier.')).toBeNull()
+    expect(screen.queryByText(AUCUN)).toBeNull()
   })
 })

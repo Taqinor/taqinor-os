@@ -234,6 +234,13 @@ class TestCpdf1OptionAvecServie(SimpleTestCase):
     """CPDF1 — option « avec batterie » servie : production, énergie,
     argent et échéancier de CETTE option, jamais ceux de l'offre sans."""
 
+    def setUp(self):
+        # Le drapeau « règles d'avant » est une ContextVar posée sans être retirée :
+        # un test antérieur du même processus la laissait vraie (PR 1725, shard 1).
+        super().setUp()
+        from apps.ventes.quote_engine.montants import poser_regles_origine
+        poser_regles_origine(False)
+
     def _s(self, data):
         from apps.ventes.quote_engine.ci.synthese import synthese_ci
         return synthese_ci(data)
@@ -341,6 +348,13 @@ class TestEcheancierMadOptionAvec(SimpleTestCase):
     """ERR-AGNR-ECHEANCIER-CI — jalons calculés sur l'option servie : la tranche
     saisie en MAD garde son montant ; niveau d'avant : ce que le client a reçu."""
 
+    def setUp(self):
+        # Le drapeau « règles d'avant » est une ContextVar posée sans être retirée :
+        # un test antérieur du même processus la laissait vraie (PR 1725, shard 1).
+        super().setUp()
+        from apps.ventes.quote_engine.montants import poser_regles_origine
+        poser_regles_origine(False)
+
     JALONS = [
         {"jalon": "commande", "pct": 1.27, "montant_ttc": 6000.0},
         {"jalon": "livraison_materiel", "pct": 50, "montant_ttc": 236550.0},
@@ -367,6 +381,13 @@ class TestEcheancierMadOptionAvec(SimpleTestCase):
 class TestCpdf10EcheancierAuReliquat(SimpleTestCase):
     """CPDF10 — pourcentages imprimés = montants : le dernier jalon imprime
     le reliquat quand le réglage ne somme pas à 100."""
+
+    def setUp(self):
+        # Le drapeau « règles d'avant » est une ContextVar posée sans être retirée :
+        # un test antérieur du même processus la laissait vraie (PR 1725, shard 1).
+        super().setUp()
+        from apps.ventes.quote_engine.montants import poser_regles_origine
+        poser_regles_origine(False)
 
     def _s(self, data):
         from apps.ventes.quote_engine.ci.synthese import synthese_ci

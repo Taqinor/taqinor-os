@@ -26,9 +26,11 @@ import {
 import { signalerErreurRequete } from '../lib/journalProblemes'
 // COP-D2 — tampon de diagnostic en mémoire (assistant, « Signaler un bug »).
 import { noterRequete } from '../lib/tamponDiagnostic'
+// Tour 9 — la relecture qui suit une saisie de terrain acceptée attend la réponse, jamais la copie du téléphone.
+import { noterEcritureAcceptee } from '../features/offlinesync/lectureRapide'
 // Passe-outre du directeur (03/12/2026) — module pur, branché par ConfirmProvider.
 import {
-  avecPasseOutre, demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable,
+  avecPasseOutre, demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, motifDemande, rejeuAvecMotif,
   messageDuRefus,
 } from '../lib/passeOutre'
 
@@ -104,6 +106,7 @@ api.interceptors.response.use(
   (response) => {
     noterDansTampon(response.config, response)
     finDeCoupure() // AVIS342 — le serveur répond : la coupure est finie
+    if (response.config?.method !== 'get' && response.config?.url?.startsWith('/installations/')) noterEcritureAcceptee()
     return response
   },
   async (error) => {
@@ -176,10 +179,18 @@ api.interceptors.response.use(
     // requête ; un « non » laisse le refus tel quel, sans second message
     // par-dessus le dialogue.
     if (estRefusFranchissable(error)) {
-      if (await demanderPasseOutre(messageDuRefus(error), effetDuPasseOutre(error))) {
-        return api(avecPasseOutre(originalRequest))
-      }
+      const motif = await demanderPasseOutre(messageDuRefus(error), effetDuPasseOutre(error))
+      if (motif) return api(avecPasseOutre(originalRequest, motif))
       return Promise.reject(error)
+    }
+    // P42-05 — le serveur demande le motif (`motif_requis`) : il vient d'être écrit
+    // dans le dialogue, il part dans le champ qu'il nomme, sans seconde question.
+    // Requête partie avec l'en-tête sans dialogue : il s'ouvre, avec la phrase du serveur.
+    if (motifDemande(error)) {
+      const motif = originalRequest._motifPasseOutre
+        || await demanderPasseOutre(messageDuRefus(error), effetDuPasseOutre(error))
+      const motive = motif && rejeuAvecMotif({ ...error, config: avecPasseOutre(originalRequest, motif) })
+      return motive ? api(motive) : Promise.reject(error)
     }
 
     // YJPB1 — JOURNAL DES PROBLÈMES VÉCUS. Jusqu'ici, une requête sans
@@ -217,6 +228,9 @@ api.interceptors.response.use(
         toastError(MESSAGE_DELAI_DEPASSE, { id: ID_TOAST_EXPIRATION })
         return Promise.reject(error)
       }
+      // T4-FIN-2 — téléphone hors ligne, une LECTURE ratée ne lève rien : le bandeau « Hors ligne » le dit déjà, et
+      // l'écran garde ses données. Une écriture perdue, elle, se dit toujours.
+      if (!error.response && navigator.onLine === false && (originalRequest.method || 'get') === 'get') return Promise.reject(error)
       // AVIS342 — sans réponse : « Connexion perdue » une fois par coupure.
       if (!error.response && !premiereErreurDeLaCoupure()) return Promise.reject(error)
       const status = error.response?.status

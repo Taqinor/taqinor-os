@@ -1,0 +1,164 @@
+[
+ {
+  "id": 6159,
+  "username": "demo_admin",
+  "first_name": "Nadia",
+  "last_name": "Berrada",
+  "nom": "Nadia Berrada",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6161,
+  "username": "demo_portail",
+  "first_name": "Client",
+  "last_name": "Portail",
+  "nom": "Client Portail",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6160,
+  "username": "demo_resp",
+  "first_name": "Karim",
+  "last_name": "Tahiri",
+  "nom": "Karim Tahiri",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6162,
+  "username": "demo_tech",
+  "first_name": "Youssef",
+  "last_name": "Technicien",
+  "nom": "Youssef Technicien",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6163,
+  "username": "demo_tech2",
+  "first_name": "Hamza",
+  "last_name": "Ouazzani",
+  "nom": "Hamza Ouazzani",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6168,
+  "username": "rev_adminventes",
+  "first_name": "Adminventes",
+  "last_name": "",
+  "nom": "Adminventes",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6167,
+  "username": "rev_commercial",
+  "first_name": "Commercial",
+  "last_name": "",
+  "nom": "Commercial",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6164,
+  "username": "rev_directeur",
+  "first_name": "Directeur",
+  "last_name": "",
+  "nom": "Directeur",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6169,
+  "username": "rev_hamza2",
+  "first_name": "Anas",
+  "last_name": "Poseur",
+  "nom": "Anas Poseur",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6170,
+  "username": "rev_hamza3",
+  "first_name": "Mehdi",
+  "last_name": "Poseur",
+  "nom": "Mehdi Poseur",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6172,
+  "username": "rev_karim1",
+  "first_name": "Karim",
+  "last_name": "Poseur",
+  "nom": "Karim Poseur",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6173,
+  "username": "rev_karim2",
+  "first_name": "Rachid",
+  "last_name": "Poseur",
+  "nom": "Rachid Poseur",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6174,
+  "username": "rev_karim3",
+  "first_name": "Ilyas",
+  "last_name": "Poseur",
+  "nom": "Ilyas Poseur",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6165,
+  "username": "rev_responsable",
+  "first_name": "Responsable",
+  "last_name": "",
+  "nom": "Responsable",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6175,
+  "username": "rev_solo",
+  "first_name": "Hamza",
+  "last_name": "Poseur",
+  "nom": "Hamza Poseur",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6166,
+  "username": "rev_technicien",
+  "first_name": "Hamza",
+  "last_name": "Chef",
+  "nom": "Hamza Chef",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6176,
+  "username": "rev_technicien2",
+  "first_name": "Youssef",
+  "last_name": "Amrani",
+  "nom": "Youssef Amrani",
+  "poste": null,
+  "avatar_url": null
+ },
+ {
+  "id": 6171,
+  "username": "rev_youssef2",
+  "first_name": "Omar",
+  "last_name": "Poseur",
+  "nom": "Omar Poseur",
+  "poste": null,
+  "avatar_url": null
+ }
+]

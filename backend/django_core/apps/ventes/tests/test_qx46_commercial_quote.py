@@ -604,6 +604,13 @@ class TestAmot90EnergieMensuelle(SimpleTestCase):
     kWh du bilan horaire servi (``synthese_ci.energie.par_mois``) ; retirée
     par le rendu adaptatif quand la page déborde, jamais une page de plus."""
 
+    def setUp(self):
+        # Le drapeau « règles d'avant » est une ContextVar posée sans être retirée :
+        # un test antérieur du même processus la laissait vraie (PR 1725, shard 1).
+        super().setUp()
+        from apps.ventes.quote_engine.montants import poser_regles_origine
+        poser_regles_origine(False)
+
     def test_douze_mois_du_bilan_servis(self):
         data = _data_ci()
         bilan = data["etude"]["etude_ci"]["bilan"]["par_mois"]
@@ -825,6 +832,13 @@ class TestAmot91Hypotheses(SimpleTestCase):
     l'estimation », chaque rangée lue sur ``synthese_ci`` (tarif et sa date,
     indexation, dégradation, horizon, entretien, onduleur, base de
     production, règle de dimensionnement D-CIQ-2)."""
+
+    def setUp(self):
+        # Le drapeau « règles d'avant » est une ContextVar posée sans être retirée :
+        # un test antérieur du même processus la laissait vraie (PR 1725, shard 1).
+        super().setUp()
+        from apps.ventes.quote_engine.montants import poser_regles_origine
+        poser_regles_origine(False)
 
     def _p3(self, data):
         return _texte_ci(_pages_ci(data)[3])

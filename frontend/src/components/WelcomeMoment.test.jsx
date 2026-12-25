@@ -53,6 +53,24 @@ describe('VX156 — WelcomeMoment', () => {
     expect(screen.queryByText(/Bienvenue chez Taqinor/i)).not.toBeInTheDocument()
   })
 
+  // Tour 4 (T4-J6) — revenait à chaque connexion.
+  it('quitté sans « Commencer » : noté dès l’affichage, ne revient pas', async () => {
+    renderWith({ username: 'reda' })
+    await screen.findByText(/Bienvenue chez Taqinor/i)
+    expect(screen.getByRole('button', { name: 'Plus tard' })).toHaveClass('min-h-11')
+    cleanup()
+    renderWith({ username: 'reda' })
+    expect(screen.queryByText(/Bienvenue chez Taqinor/i)).not.toBeInTheDocument()
+  })
+
+  it('téléphone neuf : un compte ancien n’est plus accueilli, un compte récent l’est', async () => {
+    renderWith({ username: 'rachid', date_joined: '2024-01-10T08:00:00Z' })
+    expect(screen.queryByText(/Bienvenue chez Taqinor/i)).not.toBeInTheDocument()
+    cleanup()
+    renderWith({ username: 'neuf', date_joined: new Date().toISOString() })
+    expect(await screen.findByText(/Bienvenue chez Taqinor/i)).toBeInTheDocument()
+  })
+
   it('ne s’affiche pas tant qu’aucun utilisateur n’est connecté', () => {
     renderWith(undefined)
     expect(screen.queryByText(/Bienvenue chez Taqinor/i)).not.toBeInTheDocument()

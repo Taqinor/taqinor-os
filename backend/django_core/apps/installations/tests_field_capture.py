@@ -829,7 +829,9 @@ class TestSafety(_Base):
             'cle': cle, 'coche': True}, format='json')
         item = next(i for i in r.data['items'] if i['cle'] == cle)
         self.assertTrue(item['coche'])
-        self.assertEqual(item['coche_par_nom'], 'cap_resp')
+        # ACHT1503 (D-CHL5-25) — un NOM, plus jamais l'identifiant de connexion.
+        self.assertNotEqual(item['coche_par_nom'], 'cap_resp')
+        self.assertTrue(item['coche_par_nom'])
         # ACSV16 — signature refusée tant qu'un point manque.
         r = self.api.post(f'{self.url}/signer-safety/', {}, format='json')
         self.assertEqual(r.status_code, 409, r.data)

@@ -7,11 +7,20 @@ import { NO_TECH } from '../features/installations/statuses'
 /* Éléments PARTAGÉS des kanbans Chantiers / Interventions : colonne de statut
    (zone de dépôt) et réaffectation rapide du technicien. */
 
-/** Items « utilisateur » d'un Select (login, sinon nom, sinon #id). */
+/** ACHT1503 — le nom de la personne, jamais son identifiant de connexion :
+    le nom servi, sinon prénom et nom, sinon le courriel, sinon une formule. */
+export function libelleUtilisateur(u) {
+  return u?.nom?.trim()
+    || [u?.first_name, u?.last_name].filter(Boolean).join(' ').trim()
+    || u?.email?.trim()
+    || 'un membre de l’équipe'
+}
+
+/** Items « utilisateur » d'un Select (voir `libelleUtilisateur`). */
 export function ItemsUtilisateurs({ users }) {
   return (users ?? []).map((u) => (
     <SelectItem key={u.id} value={String(u.id)}>
-      {u.username ?? u.nom ?? `#${u.id}`}
+      {libelleUtilisateur(u)}
     </SelectItem>
   ))
 }

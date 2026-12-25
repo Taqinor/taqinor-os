@@ -30,6 +30,7 @@
  */
 import { originFrom } from '../api/origin.js'
 import { refreshSession } from '../api/refreshCoordinator.js'
+import { lireEtatReseau } from './sondeReseau.js'
 
 // LECTEUR DE SESSION : INJECTÉ par l'appelant (`deps.sessionEstActive`), jamais
 // importé ici. `providers/session-bridge` ouvre un `BroadcastChannel` au
@@ -94,7 +95,7 @@ export function _nombreSignaturesPourTests() {
 // et React tombe dans la boundary juste avant que le rechargement parte.
 const MOTIFS_CHUNK = /dynamically imported module|Importing a module script failed|Unable to preload CSS|Lazy element type must resolve|Minified React error #306\b/i
 
-function estErreurChunk(error) {
+export function estErreurChunk(error) {
   return error?.name === 'ChunkLoadError' || MOTIFS_CHUNK.test(String(error?.message || ''))
 }
 
@@ -307,6 +308,9 @@ export function installerViolationsCsp(deps = {}) {
   })
 }
 
+/** Hors ligne : dit par le navigateur, ou par la dernière sonde du bandeau général. */
+export const estHorsLigne = () => globalThis.navigator?.onLine === false || !lireEtatReseau()
+
 // Un seul rechargement par fenêtre : si le chunk manque ENCORE juste après, le
 // serveur n'a pas la version (déploiement cassé) et recharger bouclerait.
 const CLE_RECHARGEMENT_CHUNK = 'erp:rechargement-chunk'
@@ -329,13 +333,16 @@ function reserverRechargement(stockage, maintenant) {
  * ERR-JPB-ECRAN-JAMAIS-EMIS — `vite:preloadError` : un chunk `lazy` est
  * introuvable. Une ligne `ecran` `ChunkLoadError`, puis UN rechargement ; sinon
  * l'erreur suit son cours jusqu'à la boundary, qui affiche son écran.
- * `cible`/`stockage`/`recharger` sont des points d'injection pour les tests.
+ * HORS LIGNE, jamais de rechargement (tour 4, T4-J1) : recharger remplaçait l'application par la page
+ * d'erreur du navigateur. La boundary dit « Hors ligne » et l'application reste ouverte.
+ * `cible`/`stockage`/`recharger`/`horsLigne` sont des points d'injection pour les tests.
  */
 export function installerRechargementChunk(deps = {}) {
   const cible = 'cible' in deps ? deps.cible : globalThis.window
   if (!cible?.addEventListener) return
   cible.addEventListener('vite:preloadError', (event) => {
     try {
+      if ((deps.horsLigne || estHorsLigne)()) return
       signalerErreurScript(event?.payload || new Error('Importing a module script failed'), GENRES.ECRAN, deps)
       const stockage = deps.stockage || globalThis.sessionStorage
       const maintenant = (deps.maintenant || Date.now)()

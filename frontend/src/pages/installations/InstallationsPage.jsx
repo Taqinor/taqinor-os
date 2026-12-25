@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import { Download, ChevronLeft, ChevronRight, Link2 } from 'lucide-react'
-import { fetchInstallations, updateInstallation } from '../../features/installations/store/installationsSlice'
+import { fetchInstallations, updateInstallation, upsertInstallation } from '../../features/installations/store/installationsSlice'
 import {
   EMPTY_FILTERS,
   filterInstallations,
@@ -12,29 +12,34 @@ import {
   upcomingPoses,
   installerLoad,
   isNewlyAssigned,
+  datePoseDe,
 } from '../../features/installations/statuses'
 import importApi from '../../api/importApi'
 import installationsApi from '../../api/installationsApi'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
 import crmApi from '../../api/crmApi'
-import { useCanListAssignableUsers, useHasPermission } from '../../hooks/useHasPermission'
+import useDroitMetier from '../../features/sav/useDroitMetier'
+import { lireToutesLesPages } from '../../utils/fetchAllPages'
+import { useCanListAssignableUsers, useEstDirecteur, useHasPermission } from '../../hooks/useHasPermission'
 import { Button, Badge, Spinner, EmptyState, Card, StatusAccentCard, toast } from '../../ui'
 import PageErreurChargement from '../../components/PageErreurChargement'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import useStatutConfig from '../../features/parametres/useStatutConfig'
 import FilterBar from './FilterBar'
-import ListView from './views/ListView'
-import KanbanView, { VueParEtape } from './views/KanbanView'
+import ListView, { CarteChantiers, ListeChantiers } from './views/ListView'
+import KanbanView, { VueParEtape, estSituee } from './views/KanbanView'
 import InstallationsSkeleton from './views/InstallationsSkeleton'
 import { useConfirmDialog } from '../../ui/confirm'
 import { toastWithUndo } from '../../lib/toast'
+import { MESSAGE_ECRITURE_EXPIREE, estEcritureExpiree } from '../../lib/apiError'
+import { estRefusFranchissable } from '../../lib/passeOutre'
 import InstallationDetail from './InstallationDetail'
 import FicheChantier from '../../features/installations/fiche/FicheChantier'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
-import { DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
-import { useCadrePlein, useCoqueChantiers } from '../../features/installations/coque/contexteCoque'
+import { AJourModule, DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
+import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
 import VueEtatChantiers from './views/VueEtatChantiers'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import useEstTelephone from '../../hooks/useEstTelephone'
@@ -44,7 +49,7 @@ import useEstTelephone from '../../hooks/useEstTelephone'
 const heureFr = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
 const VIEW_KEY = 'taqinor.chantiers.view'
-const VALID_VIEWS = ['etape', 'liste', 'kanban', 'calendrier']
+const VALID_VIEWS = ['etape', 'liste', 'carte', 'tableau', 'kanban', 'calendrier']
 
 // VX218 — horodatage de la dernière visite de l'écran (localStorage), pour
 // distinguer un chantier NOUVELLEMENT confié d'un ancien (badge « Nouveau »).
@@ -76,6 +81,42 @@ function writeLastSeen(iso) {
   } catch { console.warn('InstallationsPage (writeLastSeen) : stockage indisponible') }
 }
 
+const sansAccents = (texte) => texte.normalize('NFD').replace(/\p{M}/gu, '')
+const sansAccentsDe = (inst) => Object.fromEntries(
+  Object.entries(inst).map(([cle, v]) => [cle, typeof v === 'string' ? sansAccents(v) : v]))
+
+// Tour 8 (C5-1) — recherche par numéro de série, faite par le SERVEUR sur les deux sources (relevés de la
+// pose et parc posé). Le nom du paramètre et la clé de refus de droit ne vivent qu'ici.
+const PARAM_SERIE = 'serie'
+const CLE_SERIE_IGNOREE = 'serie_ignoree'
+const AUCUN_ID = []
+async function chercherParSerie(serie) {
+  let ignoree = false
+  const lignes = await lireToutesLesPages((p) => installationsApi.getInstallations({ [PARAM_SERIE]: serie, ...p })
+    .then((r) => { if (r.data?.[CLE_SERIE_IGNOREE] === true) ignoree = true; return r }))
+  // Paramètre ignoré (droit absent) : la liste rendue n'est pas une réponse à ce numéro.
+  return { ids: ignoree ? AUCUN_ID : lignes.map((c) => c.id), ignoree }
+}
+
+// Même règle qu'« Aujourd'hui » : quatre signes au moins, dont un chiffre.
+function useChantiersParSerie(texte) {
+  const [lu, setLu] = useState({ texte: '', ids: AUCUN_ID, echec: false })
+  const [ignoree, setIgnoree] = useState(false)
+  const serie = !ignoree && texte.length >= 4 && /\d/.test(texte) ? texte : ''
+  useEffect(() => {
+    if (!serie) return undefined
+    let perime = false
+    const minuteur = setTimeout(() => {
+      chercherParSerie(serie).then(
+        (r) => { if (!perime) { setLu({ texte: serie, ids: r.ids, echec: false }); setIgnoree(r.ignoree) } },
+        () => { if (!perime) setLu({ texte: serie, ids: AUCUN_ID, echec: true }) })
+    }, 250)
+    return () => { perime = true; clearTimeout(minuteur) }
+  }, [serie])
+  const aJour = !serie || lu.texte === serie
+  return { ids: serie && aJour ? lu.ids : AUCUN_ID, enCours: !aJour, cherchee: Boolean(serie) && aJour, echec: aJour && lu.echec, ignoree }
+}
+
 // Fin de lot L5 — refus SERVEUR d'un glisser, dit en clair : la raison servie
 // (`statut`, `transition_block_reason`, `detail`) ou une phrase de repli, jamais
 // un code ni un message technique (« Network Error », HTML d'une 500…).
@@ -102,14 +143,14 @@ const serverParams = (filters) => {
   return p
 }
 
-// ── Calendrier (inline) — miroir de la vue CRM, posé sur date_pose_prevue ──
+// ── Calendrier (inline) — miroir de la vue CRM, posé sur la date de pose servie ──
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 const MAX_CHIPS_PER_DAY = 3
 const pad2 = (n) => String(n).padStart(2, '0')
 const localKey = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`
 
 function poseKey(it) {
-  const raw = it?.date_pose_prevue
+  const raw = datePoseDe(it) // ACHT1522 — la même date que la liste et la fiche
   if (!raw || typeof raw !== 'string') return null
   const [y, m, d] = raw.split('-').map((p) => parseInt(p, 10))
   if (!y || !m || !d) return null
@@ -277,12 +318,11 @@ export default function InstallationsPage() {
   useDocumentTitle('Chantiers — Tous les chantiers') // titre d'onglet de la maquette Chantiers
   const [chargeA, setChargeA] = useState(null)
   // ACHT1427 — vue SERVIE (`vue: "etat"`) : lecture de l'état seulement. L'écran
-  // lit ce drapeau, jamais le rôle ; la coque retire alors le rail des vues.
+  // lit ce drapeau, jamais le rôle ; la coque garde son en-tête et son rail, qui
+  // n'offre que les vues que ce lecteur peut ouvrir (garde de chaque route).
   const vueEtat = vue === 'etat'
-  const coqueChantiers = useCoqueChantiers()
-  const signalerVueEtat = coqueChantiers?.signalerVueEtat
-  useEffect(() => { signalerVueEtat?.(vueEtat) }, [signalerVueEtat, vueEtat])
   const currentUser = useSelector(s => s.auth?.user)
+  const role = useSelector(s => s.auth?.role)
 
   // L5 coque-cadre (S2) — dans le cadre plein (bureau), « Par étape » est la vue
   // par défaut ; hors cadre (téléphone) la Liste reste le défaut. Seul un CHOIX
@@ -299,10 +339,32 @@ export default function InstallationsPage() {
   // lot 2 — sur téléphone aussi, « Par étape » d'abord : la Liste (ancien écran)
   // y montrait les filtres avant le chantier du technicien.
   const telephone = useEstTelephone()
-  const view = vueChoisie ?? (plein || telephone ? 'etape' : 'liste')
+  const vueVoulue = vueChoisie ?? (plein || telephone ? 'etape' : 'tableau')
+  // Synthèse SERVIE (lue plus bas) : « Carte » n'existe qu'avec une position ; sans
+  // elle, « Par étape » s'affiche sans réécrire la préférence.
+  const [syntheseServeur, setSyntheseServeur] = useState(null)
+  const syntheseDemandee = useRef(0)
+  const syntheseLue = useRef(0)
+  const view = vueVoulue === 'carte' && !syntheseServeur?.positions?.some(estSituee) ? 'etape' : vueVoulue
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const enEtape = view === 'etape'
+  // Tour 6 (C6-3) — { id: statut visé } : la carte lâchée le dit tout de suite, sans changer de colonne.
+  const [enRoute, setEnRoute] = useState({})
+  // Verdict 1 (G4) — « Mes chantiers » relit le serveur : le dire jusqu'à la réponse.
+  const [attenteMine, setAttenteMine] = useState(false)
+  const basculerMine = () => {
+    setAttenteMine(true)
+    setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))
+  }
+  const toutRetirer = () => {
+    if (filters.mine !== EMPTY_FILTERS.mine) setAttenteMine(true)
+    setFilters(EMPTY_FILTERS)
+  }
+  // Pastille du cadre (En retard…), gardée d'une vue de la maquette à l'autre.
+  const [pastille, setPastille] = useState('tous')
+  // ACHT1400 — les vues de la maquette partagent le cadre (sans l'ancien en-tête).
+  const enCadre = enEtape || view === 'liste' || view === 'carte'
 
   // VX218 — badge « Nouveau » : chantiers assignés à moi depuis ma dernière
   // visite (lue UNE fois au montage — figée pour la session, sinon le badge
@@ -318,10 +380,28 @@ export default function InstallationsPage() {
   )
   const nouveauxIds = useMemo(() => new Set(nouveaux.map((it) => it.id)), [nouveaux])
 
+  const texteCherche = filters.q?.trim() ?? ''
+  const litLesSeries = useDroitMetier('installation_voir')
+  // Le droit du PATCH d'un chantier (`installation_gerer`) ; la liste ne sert `peut_modifier` faux
+  // qu'au Technicien, pas à un rôle sans ce code (Admin Ventes).
+  const peutGerer = useDroitMetier('installation_gerer')
+  const parSerie = useChantiersParSerie(vueEtat ? '' : texteCherche)
   const filtered = useMemo(() => {
-    const base = filterInstallations(items, filters)
-    return filters.nouveaux ? base.filter((it) => nouveauxIds.has(it.id)) : base
-  }, [items, filters, nouveauxIds])
+    // Verdict 3 (A5) — « kenitra » trouve « Kénitra » : la recherche lit les mêmes champs, sans accents des deux côtés.
+    let base = filterInstallations(items, { ...filters, q: '' })
+    if (texteCherche) {
+      // Tour 7 — « kasbah marrakech » : chaque mot est cherché dans tous les champs (nom, ville, référence…).
+      const trouves = new Set(sansAccents(texteCherche).split(/\s+/)
+        .reduce((reste, mot) => filterInstallations(reste, { q: mot }), base.map(sansAccentsDe)).map((it) => it.id))
+      base = base.filter((it) => trouves.has(it.id) || parSerie.ids.includes(it.id))
+    }
+    if (filters.nouveaux) base = base.filter((it) => nouveauxIds.has(it.id))
+    // Rejeu P43-03 — sans le droit de la route d'écriture, aucune carte n'est modifiable, dans aucune vue.
+    return peutGerer ? base : base.map((it) => ({ ...it, peut_modifier: false }))
+  }, [items, filters, texteCherche, parSerie.ids, nouveauxIds, peutGerer])
+
+  // Rien trouvé dans les noms et le parc répond encore : « Chargement… », jamais « aucun chantier ».
+  const serieEnCours = parSerie.enCours && filtered.length === 0
 
   // N13 — poses à venir (≤ 7 j), calculées à la lecture. La répartition par
   // étape + le retard viennent de la synthèse SERVIE (L5 coque-cadre, voir plus bas).
@@ -339,23 +419,35 @@ export default function InstallationsPage() {
   const peutExporter = useHasPermission('installation_export')
   // ADRG99 — (ré)affecter l'installateur : `technicien_assign` (route PATCH).
   const peutAffecter = useHasPermission('technicien_assign')
+  // ACHT1500 — Directeur : un saut d'étape au glisser part au serveur.
+  const sautDirecteur = useEstDirecteur()
   // ACHT1427 — attendre la vue servie : la vue « etat » n'affecte personne.
   const vueComplete = vueLue && !vueEtat
   useEffect(() => {
-    if (peutListerUsers && vueComplete) crmApi.getAssignableUsers().then(r => setUsers(r.data?.results ?? r.data ?? [])).catch(() => {})
+    if (peutListerUsers && vueComplete) crmApi.getAssignableUsers().then(r => setUsers(r.data ?? [])).catch(() => {})
   }, [peutListerUsers, vueComplete])
   const setView = (v) => {
     setVueChoisie(v)
-    // « Par étape » n'a pas de filtre de statut visible (ses colonnes SONT les
-    // statuts) : un statut choisi en Liste n'y vide jamais des colonnes en silence.
-    if (v === 'etape') setFilters((f) => (f.statut ? { ...f, statut: EMPTY_FILTERS.statut } : f))
+    // Les vues de la maquette n'ont pas de filtre de statut visible : un statut
+    // choisi en « Tableau » n'y cache jamais des chantiers en silence.
+    // Verdict 1 (G5) — l'ancien écran (Tableau, Kanban, Calendrier) s'ouvre pour la visite en
+    // cours ; seule une vue de la maquette est retenue pour la suivante.
+    if (v !== 'etape' && v !== 'liste' && v !== 'carte') return
+    setFilters((f) => (f.statut ? { ...f, statut: EMPTY_FILTERS.statut } : f))
     try { localStorage.setItem(VIEW_KEY, v) } catch { console.warn('InstallationsPage (InstallationsPage) : stockage indisponible') }
   }
 
   // Les filtres « annulés » et « Mes chantiers » sont des dimensions SERVEUR :
   // on refait l'appel quand ils changent (les autres filtres restent côté client).
+  // Rend les chantiers relus, ou null si la lecture a échoué.
+  // ACHT1400 / ACHT1522 — une écriture répond sans les clés de carte (`etat_carte`,
+  // `date_pose`…, servies par la liste seulement) : chaque geste réussi relit la liste.
   const refetch = () => Promise.resolve(dispatch(fetchInstallations(serverParams(filters))))
-    .then((a) => { if (a && !a.error) setChargeA(new Date()) })
+    .then((a) => {
+      if (!a || a.error) return null
+      setChargeA(new Date())
+      return a.payload?.results ?? null
+    })
   const { confirm } = useConfirmDialog()
 
   // N2 — glisser une carte change le statut ; un select réassigne l'installateur.
@@ -372,6 +464,20 @@ export default function InstallationsPage() {
   const changeStatusStrict = (inst, statut) =>
     dispatch(updateInstallation({ id: inst.id, data: { statut } })).unwrap()
       .catch((err) => { throw new Error(raisonRefus(err, 'Changement de statut impossible.')) })
+  // Tour 4 (C4-10) — la réponse d'une écriture n'a pas l'état de la carte : elle garde ses autres
+  // clés et dit « Mise à jour… » jusqu'à la relecture, jamais une ligne vide ni l'ancien verdict.
+  const poserCarte = (carte, libelle) => dispatch(upsertInstallation({ ...carte, action: null, etat_carte: { niveau: null, libelle } }))
+  const derniere = useRef({})
+  const deplacer = (inst, statut) => {
+    setEnRoute((r) => ({ ...r, [inst.id]: statut }))
+    return installationsApi.deplacerChantier(inst.id, statut).then((res) => {
+      derniere.current[inst.id] = { ...inst, ...res.data }
+      poserCarte(derniere.current[inst.id], 'Mise à jour…')
+    }).finally(() => setEnRoute((r) => ({ ...r, [inst.id]: undefined })))
+  }
+  const relire = (inst) => refetch().then((lus) => {
+    if (!lus && derniere.current[inst.id]) poserCarte(derniere.current[inst.id], 'État à relire')
+  })
   const reassignStrict = (inst, technicien) =>
     dispatch(updateInstallation({ id: inst.id, data: { technicien_responsable: technicien } })).unwrap()
       .catch((err) => { throw new Error(raisonRefus(err, 'Réassignation impossible.')) })
@@ -387,41 +493,69 @@ export default function InstallationsPage() {
     }))) return
     const avant = inst.statut
     const reussi = () => {
+      relire(inst)
       if (!effet) toastWithUndo({
         message: `${nom} passé à « ${statusLabel(statut)} ».`,
-        onUndo: () => changeStatusStrict(inst, avant).catch(() => { toast.error('Annulation impossible.'); refetch() }),
+        onUndo: () => deplacer(inst, avant).then(() => relire(inst)).catch(() => { toast.error('Annulation impossible.'); refetch() }),
       })
       return null
     }
     // Fin de lot L5 — glisser refusé par le serveur : la phrase revient à la vue
     // (bandeau au-dessus du tableau), la carte reste dans sa colonne, on relit.
     if (auGlisser) {
-      return dispatch(updateInstallation({ id: inst.id, data: { statut } })).unwrap()
+      // Verdict 3 (A3) — le bandeau est le SEUL message : la bulle d'erreur commune est tue pour cette requête.
+      return deplacer(inst, statut)
         .then(reussi)
-        .catch((err) => { refetch(); return refusEnClair(inst, err) })
+        .catch((err) => {
+          // « Annuler » du dialogue « Passer outre » : rien n'a échoué, aucun refus à redire (comme la fiche).
+          if (estRefusFranchissable(err)) return undefined
+          refetch()
+          return estEcritureExpiree(err) ? MESSAGE_ECRITURE_EXPIREE : refusEnClair(inst, err?.response?.data)
+        })
     }
     return changeStatusStrict(inst, statut).then(reussi)
       .catch((e) => { toast.error(e?.message || 'Changement de statut impossible.'); refetch() })
   }
   const onReassign = (inst, technicien) =>
-    reassignStrict(inst, technicien)
+    reassignStrict(inst, technicien).then(refetch)
       .catch(() => { toast.error('Réassignation impossible.'); refetch() })
   // N4 — replanifier la pose via glisser-déposer sur le calendrier (le serveur
   // journalise le changement de date dans le chatter).
   // AERR30 — toast nommé + « Annuler » (appel inverse, patron PlanificationPage).
   const replanifier = (inst, date) =>
     dispatch(updateInstallation({ id: inst.id, data: { date_pose_prevue: date } })).unwrap()
-  const onReschedule = (inst, dateKey) => {
+  // ACHT1522 — une intervention de pose datée fait foi (`date_pose` servie) : la
+  // date saisie du chantier ne la déplace pas. Le dire, sans rien laisser écrit,
+  // plutôt qu'annoncer un déplacement que le calendrier ne montre pas.
+  const jourMois = (iso) => iso.split('-').slice(1).reverse().join('/')
+  const poseTenue = (inst, date) => toast.error(
+    `La pose de ${inst.reference || `#${inst.id}`} reste au ${jourMois(date)} : une intervention de pose est planifiée ce jour-là. `
+    + 'Déplacez-la dans le Planning.')
+  const onReschedule = async (inst, dateKey) => {
     const avant = inst.date_pose_prevue ?? null
-    const [, m, d] = dateKey.split('-')
-    return replanifier(inst, dateKey).then(() => toastWithUndo({
-      message: `Pose de ${inst.reference || `#${inst.id}`} déplacée au ${d}/${m}`,
-      onUndo: () => replanifier(inst, avant).catch(() => { toast.error('Annulation impossible.'); refetch() }),
-    })).catch(() => { toast.error('Replanification impossible.'); refetch() })
+    const servie = datePoseDe(inst)
+    if (servie && servie !== avant) { poseTenue(inst, servie); return }
+    try {
+      await replanifier(inst, dateKey)
+      const relue = datePoseDe((await refetch())?.find((it) => it.id === inst.id))
+      if (relue && relue !== dateKey) {
+        await replanifier(inst, avant)
+        await refetch()
+        poseTenue(inst, relue)
+        return
+      }
+      toastWithUndo({
+        message: `Pose de ${inst.reference || `#${inst.id}`} déplacée au ${jourMois(dateKey)}`,
+        onUndo: () => replanifier(inst, avant).then(refetch).catch(() => { toast.error('Annulation impossible.'); refetch() }),
+      })
+    } catch { toast.error('Replanification impossible.'); refetch() }
   }
   useEffect(() => {
+    let perime = false // un filtre changé entre-temps : cette réponse ne lève plus l'attente
     Promise.resolve(dispatch(fetchInstallations(serverParams(filters))))
-      .then((a) => { if (a && !a.error) setChargeA(new Date()) })
+      .then((a) => { if (!perime && a && !a.error) setChargeA(new Date()) })
+      .finally(() => { if (!perime) setAttenteMine(false) })
+    return () => { perime = true }
     // intentionally narrow: only `annule`/`mine` are server-side dimensions
     // (see comment above); the other filter fields are applied client-side
     // and must NOT retrigger a server refetch.
@@ -433,7 +567,7 @@ export default function InstallationsPage() {
   // Fermer retire le paramètre pour ne pas ré-ouvrir la fiche. Un id absent des
   // chantiers chargés est signalé par un EmptyState inline (jamais page blanche).
   // Un chantier hors de la liste chargée (filtre « Mes chantiers », accès par l'assistant) est lu par son id.
-  const { wantedId, deepItem, deepLoading, clearDeepLink } = useDeepLinkId(
+  const { wantedId, deepItem, deepLoading } = useDeepLinkId(
     searchParams, setSearchParams, items,
     { fetchById: (id) => installationsApi.getInstallation(id), chargement: loading },
   )
@@ -446,16 +580,29 @@ export default function InstallationsPage() {
   // L5 coque-cadre — lus par TOUTES les vues : la Liste et « Par étape » montrent
   // le même chiffre par étape (avant : Liste « Clôturé 0 » recompté sur la page
   // chargée, Par étape « Clôturé 23 » servi).
-  const [syntheseServeur, setSyntheseServeur] = useState(null)
   useEffect(() => {
     // ACHT1427 — la synthèse n'est pas servie à la vue « etat » (403) : on attend la vue.
     if (!vueComplete) return undefined
-    let vivant = true
+    // Tour 4 (C4-10) — après un geste, la liste change deux fois (carte, puis relecture) : la
+    // première synthèse arrivée s'affiche tout de suite, seule une plus ancienne est écartée.
+    const rang = ++syntheseDemandee.current
+    const poser = (valeur) => { if (rang > syntheseLue.current) { syntheseLue.current = rang; setSyntheseServeur(valeur) } }
     Promise.resolve(installationsApi.getChantiersSynthese?.())
-      .then((r) => { if (vivant) setSyntheseServeur(r?.data ?? null) })
-      .catch(() => { if (vivant) setSyntheseServeur(null) })
-    return () => { vivant = false }
+      .then((r) => poser(r?.data ?? null))
+      .catch(() => poser(null))
+    return undefined
   }, [items, vueComplete])
+
+  // RC7-4 — `?onglet=` ne vaut que pour la fiche du lien : il part avec elle.
+  const clearDeepLink = () => {
+    if (!searchParams.has('id')) return
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.delete('id')
+      next.delete('onglet')
+      return next
+    }, { replace: true })
+  }
 
   // C3 — ouvrir une fiche POSE ?id=<pk> (entrée d'historique : « Précédent »
   // la ferme) ; fermer le retire. La fiche ouverte suit l'URL.
@@ -464,6 +611,7 @@ export default function InstallationsPage() {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
       next.set('id', String(it.id))
+      next.delete('onglet')
       return next
     })
   }
@@ -491,7 +639,10 @@ export default function InstallationsPage() {
   // la vue active (kanban / liste / calendrier). Le squelette ne s'affiche que
   // lors d'un PREMIER chargement (aucun chantier déjà à l'écran) — un refetch en
   // arrière-plan garde le tableau en place.
-  const firstLoad = loading && items.length === 0
+  // Tour 6 (C5-6) — l'écran a déjà été servi une fois : le cadre reste, avec ses cartes en attente.
+  const cadreGarde = Boolean(chargeA) && (enEtape || view === 'liste' || view === 'carte')
+  const relecture = cadreGarde && loading && items.length === 0
+  const firstLoad = loading && items.length === 0 && !cadreGarde
   const { showSpinner, showSkeleton } = useDelayedLoading(firstLoad)
   if (firstLoad && !showSkeleton) {
     // Phase imperceptible (rien) ou spinner discret — on ne monte pas encore le
@@ -509,6 +660,21 @@ export default function InstallationsPage() {
         )}
       </div>
     )
+  }
+
+  // Tour 3 — rien de servi : le dire, au lieu de colonnes vides. « Mes chantiers » ou un
+  // technicien (portée bornée par le serveur) : rien ne lui est confié.
+  let aucun = null
+  if (!loading && items.length === 0 && filters.annule === EMPTY_FILTERS.annule) {
+    if (filters.mine === 'only') aucun = 'Aucun chantier ne vous est confié pour le moment. « Tous » affiche les autres.'
+    else aucun = role === 'normal' ? 'Aucun chantier ne vous est confié pour le moment.' : 'Aucun chantier pour le moment.'
+  }
+
+  // Tour 8 (C5-1) — le serveur a cherché ce numéro : le dire, ou dire que la recherche n'a pas répondu.
+  if (!aucun && parSerie.cherchee && filtered.length === 0) {
+    aucun = parSerie.echec
+      ? 'La recherche par numéro de série n’a pas répondu. Réessayez dans un instant.'
+      : `0 chantier pour ce numéro de série : « ${texteCherche} ». Aucun client, ville ou référence ne correspond non plus.`
   }
 
   // L'erreur ne couvre tout l'écran QUE si rien n'est chargé (échec initial).
@@ -536,7 +702,7 @@ export default function InstallationsPage() {
           <Button size="sm" variant="outline" onClick={refetch}>Réessayer</Button>
         </div>
       )}
-      {!enEtape && (<>
+      {!enCadre && (<>
       <div className="page-header lp-header">
         <h2 className="flex flex-wrap items-center gap-2">
           Chantiers
@@ -604,6 +770,7 @@ export default function InstallationsPage() {
             options={[
               { value: 'etape', label: 'Par étape' },
               { value: 'liste', label: 'Liste' },
+              { value: 'tableau', label: 'Tableau' },
               { value: 'kanban', label: 'Kanban' },
               { value: 'calendrier', label: 'Calendrier' },
             ]} />
@@ -615,13 +782,12 @@ export default function InstallationsPage() {
 
       {/* L5 coque-cadre — vue par étape en plein cadre : la recherche de la liste
           (même filtre `q`, celui de FilterBar, masquée ici) passe dans l'en-tête du module. */}
-      {enEtape && (
+      {enCadre && (
         <DansEnteteModule>
-          {/* ACHT1400 — maquette « Client, ville, référence ou numéro de série » : le filtre
-              `q` ne lit pas le numéro de série, la phrase ne le promet donc pas. */}
-          <ChampRechercheModule libelle="Rechercher un chantier" placeholder="Client, ville ou référence"
+          {/* Le numéro de série n'est promis que si le compte lit les chantiers (droit du module) et que le serveur ne l'a pas ignoré. */}
+          <ChampRechercheModule libelle="Rechercher un chantier" placeholder={litLesSeries && !parSerie.ignoree ? 'Client, ville, référence ou numéro de série' : 'Client, ville ou référence'}
             valeur={filters.q} onChange={(q) => setFilters((f) => ({ ...f, q }))} />
-          {chargeA && <span className="cte-ajour">Tout est à jour · {heureFr(chargeA)}</span>}
+          <AJourModule heure={chargeA && heureFr(chargeA)} />
         </DansEnteteModule>
       )}
 
@@ -638,7 +804,7 @@ export default function InstallationsPage() {
 
       {/* N14 — synthèse par étape + nb en retard, lus dans la synthèse SERVIE
           (L5 coque-cadre) ; rien de servi → la rangée est omise (aucun chiffre inventé). */}
-      {!enEtape && Array.isArray(syntheseServeur?.par_etape) && syntheseServeur.par_etape.length > 0 && (
+      {!enCadre && Array.isArray(syntheseServeur?.par_etape) && syntheseServeur.par_etape.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 py-1 text-xs" data-testid="chantiers-synthese-liste">
           {syntheseServeur.par_etape.map((l) => (
             <button
@@ -681,17 +847,29 @@ export default function InstallationsPage() {
             <span className="sr-only" role="status" aria-live="polite">
               Chargement des chantiers…
             </span>
-            <InstallationsSkeleton view={view} />
+            <InstallationsSkeleton view={view === 'tableau' ? 'liste' : view} />
           </>
         )}
         {!showSkeleton && enEtape && (
-          <VueParEtape items={filtered} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
-            mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
+          <VueParEtape items={filtered} enRoute={enRoute} filtre={pastille} onFiltre={setPastille} sautDirecteur={sautDirecteur} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
+            mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
-            onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('liste') }}
-            onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
+            onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('tableau') }}
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} aucun={aucun} />
         )}
         {!showSkeleton && view === 'liste' && (
+          <ListeChantiers items={filtered} filtre={pastille} onFiltre={setPastille} nouveauxIds={nouveauxIds} synthese={syntheseServeur} onOpen={onOpen}
+            mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
+            restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} aucun={aucun} />
+        )}
+        {!showSkeleton && view === 'carte' && (
+          <CarteChantiers items={filtered} filtre={pastille} onFiltre={setPastille} synthese={syntheseServeur} onOpen={onOpen}
+            mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
+            restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} aucun={aucun} />
+        )}
+        {!showSkeleton && view === 'tableau' && (
           <ListView items={filtered} onOpen={onOpen} users={users}
                     onChangeStatus={onChangeStatus} onReassign={peutAffecter ? onReassign : undefined}
                     onChangeStatusStrict={changeStatusStrict}
@@ -699,7 +877,7 @@ export default function InstallationsPage() {
                     nouveauxIds={nouveauxIds} />
         )}
         {!showSkeleton && view === 'kanban' && (
-          <KanbanView items={filtered} onOpen={onOpen} onChangeStatus={onChangeStatus}
+          <KanbanView items={filtered} sautDirecteur={sautDirecteur} onOpen={onOpen} onChangeStatus={onChangeStatus}
                       users={users} onReassign={peutAffecter ? onReassign : undefined} nouveauxIds={nouveauxIds} />
         )}
         {!showSkeleton && view === 'calendrier' && (
@@ -718,7 +896,7 @@ export default function InstallationsPage() {
       </div>
 
       {detailItem && (
-        <InstallationDetail installation={detailItem} onClose={onClose} onSaved={onSaved} onEnregistre={onEnregistre}
+        <InstallationDetail installation={detailItem} onglet={searchParams.get('onglet') ?? undefined} onClose={onClose} onSaved={onSaved} onEnregistre={onEnregistre}
           fiche={(contexte) => <FicheChantier {...contexte} />} />
       )}
     </div>

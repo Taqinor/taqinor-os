@@ -1,6 +1,9 @@
 // Nouveau fichier car : FicheChantier.test souche les blocs ; ici les vrais blocs
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { act, render, screen, cleanup, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
@@ -19,10 +22,12 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 const servi = reponseContrat('installations', 'chantier_pret_a_poser').data
 const CLES = ['entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose', 'client_site', 'resume_materiel']
 
+const STORE = configureStore({ reducer: { auth: (s = { role: null, permissions: [] }) => s } })
+
 async function rendre(installation) {
   api.getChantierArgent = vi.fn(() => Promise.reject({ response: { status: 403 } }))
   api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
-  const { container } = render(<MemoryRouter><FicheChantier installation={installation} /></MemoryRouter>)
+  const { container } = render(<Provider store={STORE}><MemoryRouter><FicheChantier installation={installation} /></MemoryRouter></Provider>)
   await screen.findByRole('heading', { name: 'Le fil du chantier' })
   return container
 }
@@ -61,5 +66,21 @@ describe('Fiche v2 — clés du détail servies ou absentes', () => {
     const c = await rendre(minimal)
     expect(c.querySelector('.ch-bandeau').textContent).toContain('Villa Bennani — Casablanca')
     expect(screen.queryByText(/Casablanca — Casablanca/)).toBeNull()
+  })
+
+  it('F-1 — fil en chargement, en panne puis relu : trois états, jamais « Rien dans le fil » à tort', async () => {
+    let repondre
+    api.getChantierArgent = vi.fn(() => Promise.reject({ response: { status: 403 } }))
+    api.getChantierFil = vi.fn(() => new Promise((_ok, ko) => { repondre = ko }))
+    render(<Provider store={STORE}><MemoryRouter><FicheChantier installation={{ id: 101, statut: 'planifie', ...servi }} /></MemoryRouter></Provider>)
+    expect(await screen.findByText('Chargement du fil…')).toBeInTheDocument()
+    expect(screen.queryByText(/Rien dans le fil/)).toBeNull()
+    await act(async () => { repondre(new Error('500')) })
+    expect(screen.getByText('Le fil n’a pas pu être chargé.')).toBeInTheDocument()
+    expect(screen.queryByText(/Rien dans le fil/)).toBeNull()
+    api.getChantierFil = vi.fn(() => Promise.resolve({ data: { entrees: [], compteurs: {}, suite: 0, page: 1 } }))
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText(/Rien dans le fil pour l’instant/)).toBeInTheDocument()
+    expect(screen.queryByText(/pas pu être chargé/)).toBeNull()
   })
 })

@@ -146,7 +146,7 @@ describe('Layout — pré-chargement de la tournée selon le droit (ADRG122)', (
     renderLayout(<p>accueil</p>, TECHNICIEN)
     await waitFor(() => expect(installationsApi.getMaTournee).toHaveBeenCalledTimes(1))
     expect(installationsApi.getMaTournee)
-      .toHaveBeenCalledWith(todayLocalIso(MATIN), { suppressErrorToast: true })
+      .toHaveBeenCalledWith(todayLocalIso(MATIN), { suppressErrorToast: true, sansRepli: true })
   })
 
   it('Commercial, le matin : `ma-tournee` n’est jamais demandé', async () => {

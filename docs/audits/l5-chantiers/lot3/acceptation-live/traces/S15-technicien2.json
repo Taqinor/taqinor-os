@@ -1,0 +1,32 @@
+{
+ "profil": "rev_technicien2",
+ "parcours": "S15-technicien2",
+ "debut": "2026-12-25T02:23:19.445Z",
+ "connexion_ms": 2881,
+ "gestes": [
+  {
+   "nom": "cadre « Ajouter une photo » pour le technicien",
+   "vu": {
+    "s": 404,
+    "cadres": 0,
+    "retirer": 0,
+    "droits": {},
+    "url": "chantiers/reception?id=75"
+   },
+   "ms": 25276,
+   "url": "/chantiers/reception?id=75",
+   "texte": "Ce chantier est introuvable ou vous n'y avez pas accès. | Retour aux chantiers | Revenir en arrière",
+   "dh": [],
+   "capture": "S15-technicien2-01-cadre-Ajouter-une-photo-pour-le-technicien.png",
+   "reponses_api_lues": 5,
+   "http": [
+    "404 GET /api/django/installations/chantiers/75/ :: No Installation matches the given query."
+   ],
+   "console": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ]
+  }
+ ],
+ "argentServi": [],
+ "fin": "2026-12-25T02:23:44.824Z"
+}

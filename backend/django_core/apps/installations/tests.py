@@ -458,10 +458,25 @@ class TestStatusAndMES(TestCase):
         # ERR-QAH-CHANTIERS-INTERVENTION-DATE-REALISEE-AUTO — le compte rendu
         # seul ne tamponne plus la date réalisée (statut toujours a_preparer).
         self.assertIsNone(Intervention.objects.get(pk=iv_id).date_realisee)
-        # Suppression → note au chatter du chantier
+        # Supprimer une intervention est le geste du Directeur (règle du
+        # 03/12, tenue au serveur) : le Responsable d'origine lit 403 codé,
+        # rien n'est supprimé ni noté.
         r = self.api.delete(
             f'/api/django/installations/interventions/{iv_id}/')
+        self.assertEqual(r.status_code, 403, getattr(r, 'data', None))
+        self.assertEqual(r.data.get('code'), 'droit_manquant', r.data)
+        self.assertTrue(Intervention.objects.filter(pk=iv_id).exists())
+        self.assertFalse(InstallationActivity.objects.filter(
+            installation=self.inst, body__icontains='Intervention supprimée').exists())
+        # Suppression par le Directeur → note au chatter du chantier (une
+        # intervention ni signée ni validée : ni passe-outre ni motif exigés).
+        directeur = User.objects.create_user(
+            username='cht_dir_suppr', password='x', role_legacy='admin',
+            company=self.user.company)
+        r = auth(directeur).delete(
+            f'/api/django/installations/interventions/{iv_id}/')
         self.assertIn(r.status_code, (200, 204), getattr(r, 'data', None))
+        self.assertFalse(Intervention.objects.filter(pk=iv_id).exists())
         self.assertTrue(InstallationActivity.objects.filter(
             installation=self.inst, body__icontains='Intervention supprimée').exists())
 
