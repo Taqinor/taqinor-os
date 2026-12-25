@@ -329,6 +329,8 @@ class RecettePompageViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
 # ── ACHT1528 — retirer une réserve saisie par erreur ────────────────────────
 MESSAGE_RETRAIT_PV_SIGNE = ('Le PV de réception est signé : seul le Directeur '
                             'peut encore retirer une réserve.')
+MESSAGE_MODIFICATION_PV_SIGNE = ('Le PV de réception est signé : seul le Directeur '
+                                 'peut encore modifier une réserve.')
 MESSAGE_RETRAIT_INDISPONIBLE = "Le retrait d'une réserve n'est pas encore disponible."
 
 
@@ -485,12 +487,20 @@ class ModifierReserveView(ReserveDuChantierMixin, APIView):
     def post(self, request, pk, rid):
         from .. import activity
         from ..auteurs_textes import citer_la_retouche
-        from ..selectors_recette import ligne_reserve
+        from ..selectors_recette import ligne_reserve, pv_reception_signe
         chantier = self._chantier(request, pk)
         corps = oa.corps_valide(ModifierReserveRequete, request)
         with transaction.atomic():
             reserve = self._reserve_verrouillee(chantier, rid)
             _refuser_reserve_close(reserve, request, chantier)
+            if pv_reception_signe(chantier):
+                passe_outre.franchir(
+                    {'verrouillee': MESSAGE_MODIFICATION_PV_SIGNE}, request=request, objet=reserve,
+                    effet=("Le PV de réception signé garde l'ancien texte : la liste du chantier "
+                           "dira autre chose que le PV tant qu'il n'est pas refait signer."),
+                    geste=f"Modification d'une réserve du chantier {chantier.reference} "
+                          '(PV de réception signé)')
+                garder_le_pv_signe(chantier, MESSAGE_MODIFICATION_PV_SIGNE)
             avant, etait_bloquante = reserve.description, reserve.bloquante
             bloquante = corps.get('bloquante', etait_bloquante)
             if bloquante and not etait_bloquante and chantier.date_reception_definitive:

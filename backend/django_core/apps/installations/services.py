@@ -2821,9 +2821,12 @@ def creer_reserve_chantier(installation, user, *, description, origine,
     from . import activity
     from .models import Reserve
     if bloquante and installation.date_reception_definitive:  # ACSV97
-        from core.conflit_etat import ConflitEtat
-        raise ConflitEtat(f'Réception définitive prononcée le {installation.date_reception_definitive:%d/%m/%Y} : '
-                          'ouvrez un ticket SAV.')
+        from core import passe_outre
+        passe_outre.franchir(
+            {'detail': f'Réception définitive prononcée le {installation.date_reception_definitive:%d/%m/%Y} : '
+                       'ouvrez un ticket SAV.'}, objet=installation,
+            effet='La réserve sera bloquante alors que la réception définitive est prononcée.',
+            geste=f'Réserve bloquante ajoutée au chantier {installation.reference}')
     reserve = Reserve.objects.create(
         company=installation.company, installation=installation,
         description=description, origine=origine, bloquante=bool(bloquante),
