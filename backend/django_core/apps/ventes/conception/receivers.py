@@ -35,6 +35,8 @@ import hashlib
 import json
 import logging
 import uuid
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from core.events import lead_entrees_modifiees, pose_enregistree
 
@@ -50,6 +52,27 @@ EN_FILE, EN_COURS = 'en_file', 'en_cours'
 ORIGINES_GESTE = ('lead_entrees_modifiees', 'pose_enregistree')
 #: D-ACAL-324 — clé de l'état du contexte de pose : cette relance suit elle-même le bilan simulé.
 CLE_SUIVI_DU_BILAN = 'suit_le_bilan'
+#: Lot 69 — le juge d'une lecture en LECTURE SEULE (:func:`lecture_sans_relance`), ``None`` hors d'elle.
+_LECTURE_SANS_RELANCE = ContextVar('ventes_conception_lecture_sans_relance', default=None)
+
+
+@contextmanager
+def lecture_sans_relance(quand=None):
+    """Lot 69 — le bloc d'une lecture faite sans droit d'écrire (lecteur, dossier archivé ou figé) : la
+    conception est lue entière (« périmée » comprise) mais :func:`mettre_en_file` ne lance rien.
+    ``quand(lead_id=…, calepinage_id=…)`` : le juge, appelé SEULEMENT quand une relance de ce porteur
+    allait partir (aucun coût sinon), vrai = rien ne part ; absent, rien ne part du bloc."""
+    jeton = _LECTURE_SANS_RELANCE.set(quand or (lambda **_porteur: True))
+    try:
+        yield
+    finally:
+        _LECTURE_SANS_RELANCE.reset(jeton)
+
+
+def relance_permise(*, lead_id=None, calepinage_id=None):
+    """Faux dans une :func:`lecture_sans_relance` dont le juge retient ce porteur."""
+    juge = _LECTURE_SANS_RELANCE.get()
+    return juge is None or not juge(lead_id=lead_id, calepinage_id=calepinage_id)
 
 
 def cle_marqueur(lead_id=None, calepinage_id=None):
@@ -82,12 +105,18 @@ def _fusionner(anciens, nouveaux):
 
 
 def mettre_en_file(company_id, *, lead_id=None, calepinage_id=None, origine, champs=None,
-                   empreinte_pose=None, file=None):
+                   empreinte_pose=None, file=None, passe_outre=False):
     """UNE tâche de relance par ``(porteur, empreinte)`` ; rend ``'lancee'``,
     ``'deja_en_file'`` ou ``'echec'``. Ne lève jamais. ``file`` (lot 41) : la file Celery d'un
-    travail de masse (``'bulk'``), jamais devant le geste d'un commercial ; absente, celle de la tâche."""
+    travail de masse (``'bulk'``), jamais devant le geste d'un commercial ; absente, celle de la tâche.
+    Dans une :func:`lecture_sans_relance`, ni tâche ni marqueur : ``'deja_en_file'`` quand une relance
+    vit déjà (le lecteur la voit), sinon ``'lecture_seule'``. ``passe_outre`` : la pose vient d'être écrite par
+    le passe-outre du directeur sur un dossier figé ; le marqueur le garde pour SA tâche."""
     from django.core.cache import cache
 
+    if not relance_permise(lead_id=lead_id, calepinage_id=calepinage_id):
+        return 'deja_en_file' if relance_en_file(
+            company_id, lead_id=lead_id, calepinage_id=calepinage_id) else 'lecture_seule'
     if not company_id or not (lead_id or calepinage_id):
         return 'echec'
     try:
@@ -96,7 +125,7 @@ def mettre_en_file(company_id, *, lead_id=None, calepinage_id=None, origine, cha
         jeton = uuid.uuid4().hex
         marqueur = {'etat': EN_FILE, 'jeton': jeton, 'empreinte': empreinte, 'origine': origine,
                     'champs': list(champs or []), 'empreinte_pose': empreinte_pose,
-                    'calepinage_id': calepinage_id}
+                    'calepinage_id': calepinage_id, 'passe_outre': calepinage_id if passe_outre else None}
         if not cache.add(cle, marqueur, DUREE_MARQUEUR_S):
             present = cache.get(cle) or {}
             if present.get('etat') == EN_FILE:
@@ -108,7 +137,8 @@ def mettre_en_file(company_id, *, lead_id=None, calepinage_id=None, origine, cha
                                empreinte_pose=(empreinte_pose if empreinte_pose is not None
                                                else present.get('empreinte_pose')),
                                # Relecture E3 m-b — la pose regroupée garde son calepinage.
-                               calepinage_id=calepinage_id or present.get('calepinage_id'))
+                               calepinage_id=calepinage_id or present.get('calepinage_id'),
+                               passe_outre=marqueur['passe_outre'] or present.get('passe_outre'))
                 cache.set(cle, present, DUREE_MARQUEUR_S)
                 return 'deja_en_file'
             if present.get('etat') == EN_COURS and present.get('empreinte') == empreinte:
@@ -278,14 +308,16 @@ def executer_relance(company_id, *, lead_id=None, calepinage_id=None, origine, c
                      empreinte_pose=None, jeton=None):
     """Corps de ``tasks.task_relancer_conception`` : relit le porteur (de la
     société de l'événement seulement) et appelle ``relancer``. Rend ``{version,
-    ecrite}`` ou ``None`` (porteur disparu, échec). Ne lève jamais."""
+    ecrite}`` ou ``None`` (porteur disparu, échec). Ne lève jamais. Lot 69 — le résultat d'un
+    calepinage archivé ou figé par son devis n'est jamais refait ici, sauf la pose que le directeur
+    vient de modifier en passe-outre (dit par le marqueur de CETTE relance)."""
     from authentication.models import Company
 
     from apps.crm.selectors import get_company_lead, lead_efface
     from apps.ventes.conception.porte_calepinage import SimulationEnCours
     from apps.ventes.conception.service import relancer
 
-    cle = _cle(company_id, cle_marqueur(lead_id, calepinage_id))
+    cle, franchi = _cle(company_id, cle_marqueur(lead_id, calepinage_id)), None
     try:
         marqueur = _prendre(cle, jeton) if jeton else None
         if jeton and marqueur is None:
@@ -298,6 +330,7 @@ def executer_relance(company_id, *, lead_id=None, calepinage_id=None, origine, c
             origine, champs = marqueur.get('origine') or origine, marqueur.get('champs') or []
             empreinte_pose = marqueur.get('empreinte_pose', empreinte_pose)
             calepinage_id = marqueur.get('calepinage_id') or calepinage_id
+            franchi = marqueur.get('passe_outre')
         company = Company.objects.filter(pk=company_id).first()
         lead = get_company_lead(company, lead_id) if company is not None and lead_id else None
         if company is None or (lead_id and lead is None) or lead_efface(lead):
@@ -306,9 +339,10 @@ def executer_relance(company_id, *, lead_id=None, calepinage_id=None, origine, c
         # ADEV147 (relecture E4 M2) — le suivi des brouillons n'est plus fait
         # ici : toute version rangée (tâche, devis demandé, remplissage) met
         # en file ``task_suivre_la_conception`` (``service._annoncer_apres_validation``).
-        from apps.ventes.conception.porte_calepinage import contexte_de_pose
+        from apps.ventes.conception.porte_calepinage import CLE_GARDE_LE_GEL, CLE_PASSE_OUTRE, contexte_de_pose
         with contexte_de_pose(simuler=True) as etat:  # relecture E6 : la TÂCHE simule la pose, jamais une requête
-            etat[CLE_SUIVI_DU_BILAN] = True
+            etat[CLE_SUIVI_DU_BILAN] = etat[CLE_GARDE_LE_GEL] = True
+            etat[CLE_PASSE_OUTRE] = franchi
             relance = relancer(lead, company=company, declencheur={'origine': origine, 'champs': champs or []},
                                toit=toit, calepinage_id=calepinage_id)
             if not relance.ecrite:
@@ -395,9 +429,9 @@ def _sur_entrees_modifiees(sender, company_id=None, lead_id=None, champs=None, *
 
 
 def _sur_pose_enregistree(sender, company_id=None, calepinage_id=None, lead_id=None,
-                          empreinte_pose=None, **kwargs):
+                          empreinte_pose=None, passe_outre=False, **kwargs):
     mettre_en_file(company_id, lead_id=lead_id, calepinage_id=calepinage_id, origine='pose_enregistree',
-                   empreinte_pose=empreinte_pose or '')
+                   empreinte_pose=empreinte_pose or '', passe_outre=passe_outre)
 
 
 lead_entrees_modifiees.connect(_sur_entrees_modifiees, dispatch_uid='ventes_relancer_conception_lead')

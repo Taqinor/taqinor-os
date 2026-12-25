@@ -14,7 +14,7 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.db import connection
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from django.utils.timezone import localdate
@@ -97,7 +97,9 @@ class JourneeTerrainTests(TestCase):
         self._iv()
         data = self._lire()
         exemple = CONTRAT['exemple']
-        self.assertEqual(set(data), {'date', 'stops', 'demain'})
+        self.assertEqual(set(data), {'date', 'stops', 'demain', 'fuseau', 'journee_terminee_le'})
+        self.assertIsNone(data['journee_terminee_le'])
+        self.assertEqual(data['fuseau'], 'Africa/Casablanca')
         stop = data['stops'][0]
         for cle in exemple['stops'][0]:  # clés du contrat, dont les 4 neuves
             self.assertIn(cle, stop)
@@ -108,6 +110,110 @@ class JourneeTerrainTests(TestCase):
                          set(exemple['stops'][0]['bilan_du_jour']))
         self.assertEqual(set(stop['series']),
                          set(exemple['stops'][0]['series']))
+
+    # ── ACHT1516 — « Appeler le client », derrière la règle de contact ────
+    def _avec_contact(self, **lead_kw):
+        from apps.crm.models import Lead
+        lead = Lead.objects.create(company=self.company, nom='Atlas', **lead_kw)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            lead=lead, contact_site_nom='M. Atlas', contact_site_telephone='0612345678')
+        self._iv()
+        return self._lire()['stops'][0]
+
+    def test_contact_du_site_servi_pour_appeler_le_client(self):
+        stop = self._avec_contact()
+        self.assertEqual(stop['contact_site'], CONTRAT['exemple']['stops'][0]['contact_site'])
+        self.assertEqual(stop['contact_site_telephone'], '0612345678')
+
+    def test_contact_refuse_aucun_numero_par_aucune_cle(self):
+        """Mutant : servir le numéro malgré ``ne_plus_contacter`` ⇒ échec."""
+        stop = self._avec_contact(ne_plus_contacter=True)
+        self.assertEqual(stop['contact_site'], CONTRAT['exemple_contact_refuse'])
+        self.assertIsNone(stop['contact_site_telephone'])
+        self.assertIsNone(stop['contact_site_nom'])
+        self.assertNotIn('0612345678', json.dumps(stop, default=str))
+
+    def test_contact_refuse_aucun_numero_sur_la_liste_ni_la_fiche_d_intervention(self):
+        """ACHT1516 — UNE règle (``telephone_servi_au_terrain``) pour tout
+        lecteur hors Ma journée : ``GET interventions/``, ``GET
+        interventions/<id>/``, l'en-tête de la fiche et le compte rendu
+        imprimé. Client opposé : rien au Technicien ; le bureau garde le
+        numéro ; client joignable : le numéro sort."""
+        from django.core.management import call_command
+
+        from apps.installations.entete_chantier import client_site
+        from apps.installations.intervention_pdf import _telephone_imprime
+        from apps.installations.journee_terrain import telephone_servi_au_terrain
+        from apps.roles.models import Role
+        call_command('init_roles', verbosity=0)
+        self.user.role = Role.objects.get(company=self.company, nom='Technicien')
+        self.user.save(update_fields=['role'])
+        bureau = User.objects.create_user(
+            username=f'jt-bureau-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom='Directeur'))
+        base = URL.replace('ma-tournee/', '')
+        stop = self._avec_contact()
+        for url in (base, f"{base}{stop['id']}/"):
+            r = self.api.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            self.assertIn('0612345678', json.dumps(r.data, default=str), url)
+        inst = Installation.objects.select_related('lead', 'client').get(pk=self.inst.pk)
+        type(inst.lead).objects.filter(pk=inst.lead_id).update(ne_plus_contacter=True)
+        for url in (base, f"{base}{stop['id']}/"):
+            r = self.api.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            self.assertNotIn('0612345678', json.dumps(r.data, default=str), url)
+        inst = Installation.objects.select_related('lead', 'client').get(pk=self.inst.pk)
+        self.assertIsNone(telephone_servi_au_terrain(inst, self.user, '0612345678'))
+        self.assertEqual(telephone_servi_au_terrain(inst, bureau, '0612345678'), '0612345678')
+        self.assertIsNone(client_site(inst, self.user)['telephone'])
+        self.assertEqual(_telephone_imprime(inst, '0612345678'), '')
+        # Critique tour 4 — la fiche du chantier (détail et liste) ne sert pas
+        # non plus ce numéro au terrain ; le bureau, lui, le garde.
+        fiche = f'/api/django/installations/chantiers/{inst.pk}/'
+        from types import SimpleNamespace
+
+        from .serializers import InstallationSerializer
+        servi = InstallationSerializer(
+            inst, context={'request': SimpleNamespace(user=self.user)}).to_representation(inst)
+        self.assertIsNone(servi['contact_site_telephone'])
+        self.api.force_authenticate(bureau)
+        self.assertEqual(self.api.get(fiche).data['contact_site_telephone'], '0612345678')
+
+    def test_contact_refuse_aucun_numero_sur_le_rapport_de_production(self):
+        """ACHT1516 — le rapport de production, ouvert à tout lecteur du
+        module, passe par la même règle. Client opposé : aucun numéro, le reste
+        du document inchangé. Mutant : imprimer ``client.telephone`` brut ⇒
+        échec."""
+        from unittest import mock
+
+        from apps.crm.models import Client, Lead
+        from apps.installations.energy_report import render_energy_report_pdf
+        lead = Lead.objects.create(company=self.company, nom='Atlas')
+        client = Client.objects.create(
+            company=self.company, nom='Atlas', telephone='0661000000')
+        Installation.objects.filter(pk=self.inst.pk).update(
+            lead=lead, client=client, puissance_installee_kwc='5.50',
+            contact_site_nom='M. Atlas', contact_site_telephone='0612345678')
+
+        def rapport():
+            inst = Installation.objects.get(pk=self.inst.pk)
+            with mock.patch('apps.ventes.utils.pdf._html_to_pdf', side_effect=lambda html: html):
+                return render_energy_report_pdf(inst, {})
+        joignable = rapport()
+        self.assertIn('0661000000', joignable)
+        Lead.objects.filter(pk=lead.pk).update(ne_plus_contacter=True)
+        oppose = rapport()
+        for numero in ('0661000000', '0612345678'):
+            self.assertNotIn(numero, oppose)
+        self.assertEqual(oppose, joignable.replace('<br>0661000000', ''))
+
+    def test_sans_contact_null_et_nom_seul_sans_appel(self):
+        self._iv()
+        self.assertIsNone(self._lire()['stops'][0]['contact_site'])
+        Installation.objects.filter(pk=self.inst.pk).update(contact_site_nom='Gardien')
+        self.assertEqual(self._lire()['stops'][0]['contact_site'], {
+            'nom': 'Gardien', 'telephone': None, 'peut_appeler': False, 'motif': None})
 
     def test_client_nom_prenom_puis_nom(self):
         """ACHT1445 — « Omar Tazi », jamais « Tazi Omar » ; sans prénom, le
@@ -220,6 +326,64 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(stops[sans.pk]['series']['total'])
         self.assertIsNone(stops[sans.pk]['bilan_du_jour']['panneaux_poses'])
 
+    # ── ACHT1517 — bilan du soir : panneaux posés, chantier nettoyé ───────
+    def test_panneaux_poses_series_de_panneaux_de_cet_arret_seulement(self):
+        from apps.stock.models import Produit
+        iv = self._iv()
+        hier = self._iv(jour=localdate() - timedelta(days=1))
+        self._nomenclature(self.inst, [('Panneau 585', 'panneau', 4),
+                                       ('Onduleur 5k', 'onduleur', 1)])
+        panneau = Produit.objects.get(company=self.company, nom='Panneau 585')
+        onduleur = Produit.objects.get(company=self.company, nom='Onduleur 5k')
+        for n in ('P1', 'p1', 'P2'):  # 'p1' = doublon de 'P1'
+            ComponentSerial.objects.create(
+                company=self.company, intervention=iv, produit=panneau,
+                numero_serie=n)
+        ComponentSerial.objects.create(  # un onduleur n'est pas un panneau
+            company=self.company, intervention=iv, produit=onduleur,
+            numero_serie='OND1')
+        ComponentSerial.objects.create(  # série sans produit : type inconnu
+            company=self.company, intervention=iv, numero_serie='X1')
+        ComponentSerial.objects.create(  # posé la veille : pas ce soir
+            company=self.company, intervention=hier, produit=panneau,
+            numero_serie='P9')
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertEqual(stop['bilan_du_jour']['panneaux_poses'], 2)
+
+    def test_chantier_nettoye_seulement_par_la_photo_de_ce_creneau(self):
+        iv = self._iv()
+        autre = self._iv(inst=self._chantier('JT-N'))
+        self._photo(iv, 'slot:toiture_apres|a.jpg')
+        self._photo(autre, 'slot:chantier_nettoye|ailleurs.jpg')
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertIs(stop['bilan_du_jour']['chantier_nettoye'], False)
+        self._photo(iv, 'slot:chantier_nettoye|propre.jpg')
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertIs(stop['bilan_du_jour']['chantier_nettoye'], True)
+
+    # ── ACHT1529 — clés de droit des gestes du bureau ────────────────────
+    def test_cles_de_droit_servies_sur_chaque_arret(self):
+        self._iv()
+        stop = self._lire()['stops'][0]
+        for cle in ('peut_valider', 'peut_annuler', 'peut_redater'):
+            self.assertIsInstance(stop[cle], bool, cle)
+
+    # ── ACHT1903 — photos proposées pour le client ───────────────────────
+    def test_photos_client_comptees_par_arret(self):
+        from apps.installations.models import PhotoClient
+        iv = self._iv()
+        autre = self._iv(inst=self._chantier('JT-P'))
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertEqual(stop['photos_client'], {'choisies': 0, 'acceptees': 0, 'max': 3})
+        for cible, etat in ((iv, 'choisie'), (iv, 'acceptee'), (iv, 'retiree'), (autre, 'choisie')):
+            self._photo(cible, f'p{next(_seq)}.jpg')
+            PhotoClient.objects.create(
+                company=self.company, installation=cible.installation, intervention=cible,
+                attachment=Attachment.objects.order_by('-id').first(), etat=etat,
+                token=f'jeton-{next(_seq)}')
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertEqual(stop['photos_client'], {'choisies': 1, 'acceptees': 1, 'max': 3})
+
     def test_cable_archive_hors_parc_jamais_compte(self):
         """Critique C3 — un câble ARCHIVÉ (type hors parc) ne porte pas de
         série : 12 panneaux seulement, le chiffre de ``serials-attendus``."""
@@ -277,6 +441,33 @@ class JourneeTerrainTests(TestCase):
         stop = self._lire()['stops'][0]
         self.assertEqual(stop['bilan_du_jour']['duree_sur_site_min'], 490)
 
+    def test_duree_sur_site_des_l_arrivee_sans_retour_declare(self):
+        """Tour 2 — arrivée d'aujourd'hui, retour pas encore déclaré : la durée
+        court depuis l'arrivée (calculée par ``_duree_sur_site``)."""
+        from apps.installations.journee_terrain import _duree_sur_site
+        iv = self._iv()
+        maintenant = timezone.now()
+        iv.arrivee_site_le, iv.retour_depot_le = maintenant - timedelta(minutes=45), None
+        self.assertEqual(_duree_sur_site(iv, maintenant), 45)
+        iv.arrivee_site_le = maintenant - timedelta(days=2)  # arrivée d'un autre jour
+        self.assertIsNone(_duree_sur_site(iv, maintenant))
+        iv.arrivee_site_le = None
+        self.assertIsNone(_duree_sur_site(iv, maintenant))
+
+    def test_demain_dit_tous_les_chantiers_du_lendemain(self):
+        """Deux poses le lendemain : l'écran filtrait le « à charger » du
+        Matériel sur le seul premier chantier et disait « Rien » pour l'autre.
+        ``installations`` les porte tous, dans l'ordre, sans doublon."""
+        lendemain = self.jour + timedelta(days=1)
+        autre = self._chantier('JT-2')
+        self._iv(jour=lendemain)
+        self._iv(inst=autre, jour=lendemain)
+        self._iv(inst=autre, jour=lendemain,
+                 type_intervention=Intervention.Type.MISE_EN_SERVICE)
+        demain = self._lire()['demain']
+        self.assertEqual(demain['installation'], self.inst.pk)
+        self.assertEqual(demain['installations'], [self.inst.pk, autre.pk])
+
     def test_demain_chantier_et_a_charger(self):
         self.assertIsNone(self._lire()['demain'])  # rien demain
         veille = self._iv(jour=self.jour + timedelta(days=1))
@@ -310,6 +501,24 @@ class JourneeTerrainTests(TestCase):
         data = self._lire()
         self.assertEqual(data['stops'][0]['jour_chantier'], {'n': 2, 'total': 3})
         self.assertEqual(data['demain']['jour_chantier'], {'n': 3, 'total': 3})
+
+    def test_jour_chantier_servi_a_la_fiche_meme_valeur_que_ma_journee(self):
+        """ACHT1518 — ``GET interventions/<id>/`` : la valeur de l'arrêt."""
+        un = timedelta(days=1)
+        self._iv(jour=self.jour - un)
+        iv = self._iv()
+        self._iv(jour=self.jour + un)
+        controle = self._iv(jour=self.jour, type_intervention='controle')
+        base = '/api/django/installations/interventions/'
+        r = self.api.get(f'{base}{iv.pk}/')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertEqual(r.data['jour_chantier'], {'n': 2, 'total': 3})
+        arret = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertEqual(r.data['jour_chantier'], arret['jour_chantier'])
+        for cle in ('id', 'statut', 'installation', 'technicien', 'date_prevue'):
+            self.assertIn(cle, r.data)  # la fiche d'avant, aucune clé retirée
+        r = self.api.get(f'{base}{controle.pk}/')
+        self.assertIsNone(r.data['jour_chantier'])  # hors pose
 
     def test_jour_chantier_regle_unique_duree_prevue_et_jour_sans_pose(self):
         """Critique C4 — même scénario que planning et « Aujourd'hui » : pose
@@ -376,3 +585,48 @@ class JourneeTerrainTests(TestCase):
                 company=self.company, intervention=iv, numero_serie='Q')
         self.assertEqual(mesurer(), avec_1)
         self.assertEqual(avec_1, [1, 1])
+
+
+def _contrat(nom):
+    return json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                       / nom).read_text(encoding='utf-8'))
+
+
+class ContratLot3FormeTests(SimpleTestCase):
+    """Lot 3 — forme des contrats écrits AVANT le code (ACHT1516, ACHT1517,
+    ACHT1903) : les écrans lisent ces exemples."""
+
+    def test_arret_cles_du_lot_3(self):
+        plein, vide = (CONTRAT[c]['stops'][0] for c in ('exemple', 'exemple_sans_donnee'))
+        cles_contact = {'nom', 'telephone', 'peut_appeler', 'motif'}
+        self.assertEqual(set(plein['contact_site']), cles_contact)
+        self.assertEqual(set(CONTRAT['exemple_contact_refuse']), cles_contact)
+        self.assertIsNone(CONTRAT['exemple_contact_refuse']['telephone'])
+        self.assertIs(CONTRAT['exemple_contact_refuse']['peut_appeler'], False)
+        self.assertIsNone(vide['contact_site'])
+        for arret in (plein, vide):
+            self.assertEqual(set(arret['photos_client']), {'choisies', 'acceptees', 'max'})
+            self.assertEqual(arret['photos_client']['max'], 3)
+            self.assertIsInstance(arret['bilan_du_jour']['chantier_nettoye'], bool)
+        self.assertIsNone(vide['bilan_du_jour']['panneaux_poses'])
+        self.assertIsInstance(plein['bilan_du_jour']['panneaux_poses'], int)
+
+    def test_aucune_cle_de_prix_dans_les_contrats_du_terrain(self):
+        for nom in ('ma_tournee_journee.json', 'intervention_photos_client.json'):
+            for cle in _cles(_contrat(nom)):
+                for mot in MOTS_DE_PRIX:
+                    self.assertNotIn(mot, cle.lower(), (nom, cle))
+
+    def test_photos_client_forme(self):
+        contrat = _contrat('intervention_photos_client.json')
+        self.assertEqual(set(contrat['exemple']), {'intervention', 'max', 'peut_choisir', 'photos'})
+        self.assertEqual(contrat['exemple']['max'], 3)
+        for photo in contrat['exemple']['photos']:
+            self.assertEqual(set(photo), {'id', 'url', 'creneau', 'etat'})
+            self.assertIn(photo['etat'], (None, 'choisie', 'acceptee', 'retiree'))
+        self.assertLessEqual(len(contrat['exemple_requete_choisir']['photos']), 3)
+        self.assertEqual(set(contrat['exemple_bureau']), {'installation', 'peut_relire', 'photos'})
+        self.assertEqual(set(contrat['exemple_bureau']['photos'][0]), {
+            'id', 'intervention', 'jour', 'etat', 'url', 'choisie_par', 'choisie_le',
+            'relue_par', 'relue_le'})
+        self.assertEqual(set(contrat['exemple_requete_relire']), {'decision'})

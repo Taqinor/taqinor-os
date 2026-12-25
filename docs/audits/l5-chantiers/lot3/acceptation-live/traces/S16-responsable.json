@@ -1,0 +1,84 @@
+{
+ "profil": "rev_responsable",
+ "parcours": "S16-responsable",
+ "debut": "2026-12-25T02:23:47.929Z",
+ "connexion_ms": 2707,
+ "gestes": [
+  {
+   "nom": "image de la signature",
+   "vu": {
+    "image": 0,
+    "largeur": 0,
+    "alt": null,
+    "json": {
+     "signataire": "Direction Al Manar (essai)",
+     "signe_le": "2026-12-25T01:57:49+00:00",
+     "image": true
+    },
+    "peut_retirer": false,
+    "ouvertes": [
+     3
+    ]
+   },
+   "ms": 39073,
+   "url": "/chantiers/reception?id=77",
+   "texte": "Réception avec le client | Réception — École Al Manar, Kénitra | 42 panneaux · 23 kWc · 2 onduleurs · pose le lundi 30 nov. · équipe : à renseigner | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 1 ouverte | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | Réceptionné sans PV | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 1 réserve notée | Une réserve n'empêche pas de signer. | Ajouter une photo | Joint d'étanchéité de la souche de toit à reprendre | Responsable : Équipe Karim | Ouverte · à lever avant le 30 déc. | Lever | Photo | Ajouter | Rien d'autre à noter ? Passez aux documents remis. | Aucune autre réserve | Remis au client aujourd'hui | 0 sur 5 | — | Garantie des panneaux | à renseigner |",
+   "dh": [
+    "000 DH"
+   ],
+   "capture": "S16-responsable-01-image-de-la-signature.png",
+   "reponses_api_lues": 11,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "retrait refusé au responsable",
+   "vu": {
+    "bouton": 0,
+    "route": {
+     "s": 409,
+     "d": "Le PV de réception est signé : seul le Directeur peut encore retirer une réserve."
+    },
+    "intacte": true
+   },
+   "ms": 1209,
+   "url": "/chantiers/reception?id=77",
+   "texte": "Réception avec le client | Réception — École Al Manar, Kénitra | 42 panneaux · 23 kWc · 2 onduleurs · pose le lundi 30 nov. · équipe : à renseigner | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 1 ouverte | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | Réceptionné sans PV | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 1 réserve notée | Une réserve n'empêche pas de signer. | Ajouter une photo | Joint d'étanchéité de la souche de toit à reprendre | Responsable : Équipe Karim | Ouverte · à lever avant le 30 déc. | Lever | Photo | Ajouter | Rien d'autre à noter ? Passez aux documents remis. | Aucune autre réserve | Remis au client aujourd'hui | 0 sur 5 | — | Garantie des panneaux | à renseigner |",
+   "dh": [
+    "000 DH"
+   ],
+   "capture": "S16-responsable-02-retrait-refusé-au-responsable.png",
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "page publique de 77",
+   "vu": {
+    "s": 200,
+    "signature_texte": null,
+    "signature_json": null,
+    "images": [],
+    "essai": false,
+    "ident": [],
+    "courriel": [],
+    "interne": [],
+    "http": [],
+    "console": 0
+   },
+   "ms": 3981,
+   "url": "/chantiers/reception?id=77",
+   "texte": "Réception avec le client | Réception — École Al Manar, Kénitra | 42 panneaux · 23 kWc · 2 onduleurs · pose le lundi 30 nov. · équipe : à renseigner | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 1 ouverte | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | Réceptionné sans PV | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 1 réserve notée | Une réserve n'empêche pas de signer. | Ajouter une photo | Joint d'étanchéité de la souche de toit à reprendre | Responsable : Équipe Karim | Ouverte · à lever avant le 30 déc. | Lever | Photo | Ajouter | Rien d'autre à noter ? Passez aux documents remis. | Aucune autre réserve | Remis au client aujourd'hui | 0 sur 5 | — | Garantie des panneaux | à renseigner |",
+   "dh": [
+    "000 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "montant @ /installations/chantiers/77/argent/"
+ ],
+ "fin": "2026-12-25T02:24:32.421Z"
+}

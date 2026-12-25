@@ -1315,6 +1315,195 @@ class FactureCorrigeeApresLaSimulationTest(_Base):
         self.assertAlmostEqual(apres['consommation']['total_kwh'], 0.8 * avant['consommation']['total_kwh'],
                                delta=0.05)
 
+    def _figer(self):
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis, LigneDevis
+
+        devis = Devis.objects.create(
+            company=self.company, client=Client.objects.create(company=self.company, nom='Client gel'),
+            lead=self.lead, reference='DEV-LOT69-CONSO', statut='accepte',
+            etude_params={'kwc': 8.52, 'nb_panneaux': 12, 'production_annuelle': 14000})
+        LigneDevis.objects.create(devis=devis, designation='Panneau 710 W', quantite=12, prix_unitaire=1500)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=devis)
+
+    def _archiver(self):
+        from django.utils import timezone
+
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(archive_le=timezone.now())
+
+    def _facture_corrigee_puis(self, agir, poser):
+        """La pose simulée, ``poser()`` (geler, archiver), la facture corrigée et sa conception rangée,
+        puis ``agir()`` — matériel, réglages et météo doublés. Rend ``(ligne avant, ligne après)``."""
+        from unittest import mock
+
+        from django.core.cache import cache
+
+        from apps.ventes.conception import moteur
+
+        from . import test_calx5_simulation as calx5
+
+        def calcul(*_a, **_k):
+            return moteur.ResultatConception(marche='residentiel', entrees_utilisees={}, empreinte='c' * 64,
+                                             niveau_regles=14, option_retenue='sans', valeurs={'sans': {}},
+                                             blocs=self._blocs(0.8))
+
+        def ligne():
+            return Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
+        self.addCleanup(cache.clear)
+        reglages = dict(calx5.REGLAGES, imagerie={'fuseau': 'Africa/Casablanca'})
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=calx5.MATERIEL), \
+                mock.patch('apps.calepinage.services.electrique.parametres_societe', return_value=reglages), \
+                mock.patch.object(calx5.service, 'ClientPvgis', calx5._ClientRejoue), \
+                mock.patch.object(moteur, 'calculer_conception', side_effect=calcul):
+            self._ranger('residentiel', self._blocs(1.0))
+            self._simuler_et_relire()
+            poser()
+            self.lead.facture_hiver = Decimal('520')
+            self.lead.save()
+            self._ranger('residentiel', self._blocs(0.8))
+            cache.clear()
+            avant = ligne()
+            agir()
+            return avant, ligne()
+
+    def _tache_directe(self):
+        from apps.ventes.conception.receivers import executer_relance
+
+        executer_relance(self.company.pk, lead_id=self.lead.pk, origine='filet', champs=[])
+
+    def test_lot69_tache_lancee_sur_un_dossier_fige_resultat_inchange(self):
+        """Lot 69 — la tâche, d'où qu'elle vienne, n'écrit rien sous un devis ACCEPTÉ."""
+        avant, apres = self._facture_corrigee_puis(self._tache_directe, self._figer)
+        self.assertEqual(apres, avant)
+
+    def test_lot69_tache_lancee_sur_un_dossier_archive_resultat_inchange(self):
+        avant, apres = self._facture_corrigee_puis(self._tache_directe, self._archiver)
+        self.assertEqual(apres, avant)
+
+    def test_lot69_tache_lancee_sur_un_dossier_libre_re_simule(self):
+        avant, apres = self._facture_corrigee_puis(self._tache_directe, lambda: None)
+        self.assertNotEqual(apres['resultat'], avant['resultat'])
+
+    def test_lot69_pose_a_refaire_sur_un_dossier_fige_servie_telle_quelle(self):
+        """L'autre voie d'écriture de la tâche : la production de la pose demandée par le moteur."""
+        from apps.ventes.conception.porte_calepinage import CLE_GARDE_LE_GEL, contexte_de_pose, productible_de_la_pose
+
+        def demander():
+            with contexte_de_pose(simuler=True) as etat:
+                etat['forcer_pose'] = etat[CLE_GARDE_LE_GEL] = True
+                self.assertIsNotNone(productible_de_la_pose(self.company, self.calepinage.pk, None))
+        avant, apres = self._facture_corrigee_puis(demander, self._figer)
+        self.assertEqual(apres, avant)
+
+    def _suivre_les_taches(self, geste):
+        """``geste()`` puis les tâches de relance qu'il a mises en file, jouées comme le fait le worker (hors
+        de la requête). Rend ``(réponse, nombre de tâches)``."""
+        from unittest import mock
+
+        from apps.ventes import tasks as taches_ventes
+
+        with mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async') as relance, \
+                self.captureOnCommitCallbacks(execute=True):
+            reponse = geste()
+        for appel in relance.call_args_list:
+            taches_ventes.task_relancer_conception(**appel.kwargs['kwargs'])
+        return reponse, relance.call_count
+
+    def _enregistrer_la_pose(self, **entetes):
+        from apps.calepinage.services.layout import empreinte_document
+
+        self.calepinage.refresh_from_db()
+        document = copy.deepcopy(self.calepinage.roof_layout)
+        document['zones'][0]['geometry']['count'] -= 1
+        return self.api.post(f'{BASE}{self.calepinage.pk}/layout/', document, format='json',
+                             HTTP_IF_MATCH='"%s"' % empreinte_document(self.calepinage.roof_layout), **entetes)
+
+    def _simulation(self):
+        self.calepinage.refresh_from_db()
+        return self.calepinage.resultat['simulation']
+
+    def test_lot69_passe_outre_du_directeur_la_pose_modifiee_est_re_simulee(self):
+        """Lot 69 — le passe-outre est un GESTE d'écriture : la pose qu'il modifie sous un devis ACCEPTÉ est
+        re-simulée d'elle-même. Sans l'en-tête : refus, aucune tâche, rien d'écrit."""
+        from apps.ventes.tests.test_ydocf2_devis_freeze import ENTETE_PASSE_OUTRE
+
+        def geste():
+            avant = self._simulation()
+            refus, taches = self._suivre_les_taches(self._enregistrer_la_pose)
+            self.assertEqual((refus.status_code, taches), (409, 0), refus.data)
+            self.assertEqual(self._simulation(), avant)
+            reponse, taches = self._suivre_les_taches(lambda: self._enregistrer_la_pose(**ENTETE_PASSE_OUTRE))
+            self.assertEqual((reponse.status_code, taches), (200, 1), reponse.data)
+            self.assertNotEqual(self._simulation(), avant)
+        self._facture_corrigee_puis(geste, self._figer)
+
+    def test_lot69_passe_outre_ne_couvre_ni_une_lecture_ni_un_dossier_archive(self):
+        """La lecture du directeur (même en-tête) ne lance rien ; la tâche née d'une lecture n'écrit rien APRÈS
+        un passe-outre ; un dossier archivé entre le geste et sa tâche garde son résultat."""
+        from apps.ventes.tests.test_ydocf2_devis_freeze import ENTETE_PASSE_OUTRE
+
+        def geste():
+            avant = self._simulation()
+            lu, taches = self._suivre_les_taches(
+                lambda: self.api.get(f'{BASE}{self.calepinage.pk}/resultat/', **ENTETE_PASSE_OUTRE))
+            self.assertEqual((lu.status_code, taches), (200, 0))
+            self.assertEqual(self._simulation(), avant)
+
+            def modifier_puis_archiver():
+                reponse = self._enregistrer_la_pose(**ENTETE_PASSE_OUTRE)
+                self._archiver()
+                return reponse
+            reponse, taches = self._suivre_les_taches(modifier_puis_archiver)
+            self.assertEqual((reponse.status_code, taches), (200, 1), reponse.data)
+            self.assertEqual(self._simulation(), avant)
+            Calepinage.objects.filter(pk=self.calepinage.pk).update(archive_le=None)
+            self._tache_directe()
+            self.assertEqual(self._simulation(), avant)
+        self._facture_corrigee_puis(geste, self._figer)
+
+    def test_lot69_lecture_seule_la_conso_changee_ne_remet_rien_en_file(self):
+        """Lecteur, archivé, figé : « Calcul à refaire » est dit, sans attente promise ni relance ; et cette
+        lecture ne prive pas l'éditeur du dossier libre de la sienne."""
+        from unittest import mock
+
+        from django.contrib.auth import get_user_model
+        from django.core.cache import cache
+
+        from apps.calepinage.permissions import CAL_VOIR
+        from apps.roles.models import Role
+        from apps.ventes import tasks as taches_ventes
+
+        lecteur = self._client(get_user_model().objects.create_user(
+            username='conso_lecteur', password='x', company=self.company, role=Role.objects.create(
+                company=self.company, nom='conso_lecteur', permissions=[CAL_VOIR])))
+        editeur = self.api
+
+        def liberer():
+            Calepinage.objects.filter(pk=self.calepinage.pk).update(archive_le=None, devis=None)
+
+        def lire():
+            with mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async') as relance, \
+                    mock.patch('apps.ventes.selectors_conception._perimee', return_value=False):
+                for nom, api, poser in (('lecteur', lecteur, liberer), ('archivé', editeur, self._archiver),
+                                        ('figé', editeur, lambda: (liberer(), self._figer()))):
+                    with self.subTest(dossier=nom):
+                        poser()
+                        cache.clear()
+                        self.api = api
+                        servi = self._relire()
+                        self.assertTrue(servi['simulation_perimee'])
+                        self.assertFalse(servi['simulation_automatique']['en_cours'])
+                        self.assertEqual(relance.call_count, 0)
+                        relance.reset_mock()
+                liberer()
+                cache.clear()
+                self.api = lecteur
+                self._relire()
+                self.api = editeur
+                self.assertTrue(self._relire()['simulation_automatique']['en_cours'])
+                self.assertEqual(relance.call_count, 1)
+        self._facture_corrigee_puis(lire, lambda: None)
+
     def test_r28_1_la_lecture_dit_l_attente_et_remet_la_relance_en_file_une_fois(self):
         """R28-1 — la simulation servie périmée parce que la consommation de la conception a changé :
         ``GET resultat/`` dit l'attente (``simulation_automatique.en_cours``, sa raison) et, sans relance
@@ -1442,6 +1631,9 @@ class PoseSimuleeAvantLaConceptionTest(SimpleTestCase):
     def test_devis_envoye_ou_accepte_rien(self):
         self.assertEqual(self._relancer(verrous=(False, True))[0], 0)  # devis envoyé
         self.assertEqual(self._relancer(verrous=(True, False))[0], 0)  # devis accepté (e-signé compris) : figé
+        # Lot 69 — figé : jamais re-simulé non plus quand la conception lue a changé (R27-5).
+        autre = dict(self.SOURCE, version=0, empreinte='a' * 64)
+        self.assertEqual(self._relancer(simulee=autre, verrous=(True, False)), (0, [False]))
 
     def test_r27_5_inchange_devis_envoye_re_simule_comme_avant(self):
         # La garde « devis envoyé / accepté » ne vaut que pour le cas neuf : R27-5 (autre conception lue)

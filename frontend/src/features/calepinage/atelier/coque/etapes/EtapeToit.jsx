@@ -72,7 +72,7 @@ function Champ({ id, libelle, valeur, onChange, onBlur, desactive, lecture = fal
     la pose dans le vrai contrôle du script, qui la valide. Plusieurs pans (réponses n° 8 puis n° 2, 06/12) : les champs du
     haut sont ceux du TOIT ENTIER (lecture seule, vides faute de cotes connues) et la ligne « Pan sélectionné » porte deux
     champs, nommés « du pan », qui se modifient comme avant : même geste (`appliquerCotes`). */
-function Dimensions({ cotes, relire, pans = null }) {
+function Dimensions({ cotes, relire, pans = null, raison }) {
   const [brouillon, setBrouillon] = useState(null)
   const [tente, setTente] = useState(false) // Y2 — un champ vide ne se dit qu'après avoir demandé à poser la cote
   const toitEntier = cotes.mode === 'pan' && pans > 1
@@ -109,7 +109,7 @@ function Dimensions({ cotes, relire, pans = null }) {
       onChange={changer(cle)} onBlur={surSortie} desactive={off} lecture={lecture}
       erreur={lecture || off ? '' : refusCote(cle, v[cle], tente)} />))
   return (
-    <div className="cal-toit-bloc cal-toit-bloc-dimensions">
+    <div className="cal-toit-bloc cal-toit-bloc-dimensions" title={raison}>
       <SectionEtape titre="Dimensions">
         {fautifs.length > 0 && <p className="cal-toit-erreur" role="status">{`À corriger dans Dimensions : ${fautifs.join(' et ')}.`}</p>}
         <form noValidate onSubmit={appliquer} className="cal-toit-dimensions" data-testid="cal-toit-dimensions">
@@ -164,7 +164,7 @@ function penteAffichee(zone, pente, ferme, vivant = null) {
 
 const estExpert = () => document.querySelector('.cal-coque')?.dataset.expert === '1'
 
-function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, enregistreLe, pente, ferme, doc }) {
+function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, raisonFermes, enregistreLe, pente, ferme, doc }) {
   const { recharger } = doc
   const [message, setMessage] = useState(null)
   const [inconnue, setInconnue] = useState(false)
@@ -309,7 +309,8 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
       {entreeTerrain && (
         <p className="cal-toit-pente-texte" data-testid="cal-toit-entree-terrain">
           Pose au sol, sans toit ?{' '}
-          <button type="button" className="cal-bouton-contour" data-testid="cal-toit-entree-terrain-ouvrir" onClick={ouvrirTerrain}>
+          <button type="button" className="cal-bouton-contour" data-testid="cal-toit-entree-terrain-ouvrir" onClick={ouvrirTerrain}
+            disabled={Boolean(raisonFermes)} title={raisonFermes}>
             Dessiner un champ au sol
           </button>
         </p>
@@ -661,7 +662,7 @@ export default function EtapeToit({
       <div className="cal-toit-bloc cal-toit-bloc-forme">
         <SectionEtape titre="Forme" />
       </div>
-      <Dimensions cotes={ajout || outilsFermes ? { ...(ajout ?? etat).cotes, desactive: true } : etat.cotes} relire={relire} pans={etat.pans} />
+      <Dimensions cotes={ajout || outilsFermes ? { ...(ajout ?? etat).cotes, desactive: true } : etat.cotes} relire={relire} pans={etat.pans} raison={raisonFermes} />
     </>
   )
   const motifPied = horsEchelle ? MOTIF_ECHELLE : (etat.sansToit ? MOTIF_SANS_TOIT : null)
@@ -678,7 +679,7 @@ export default function EtapeToit({
       <div className="cal-toit-bloc cal-toit-bloc-pente">
         <SectionEtape titre={!etat.outils.ferme && doc.etat === 'ok' && estCalepinageAuSol(doc.document) ? 'Champ au sol' : 'Pente et orientation'}>
           <CartePente calepinageId={calepinageId} builderApi={builderApi} documentVivant={documentVivant}
-            lectureSeule={lectureSeule} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} doc={doc} />
+            lectureSeule={lectureSeule} raisonFermes={raisonFermes} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} doc={doc} />
         </SectionEtape>
       </div>
       <Obstacles obstacles={etat.obstacles} relire={relire} ferme={outilsFermes} raison={raisonFermes} />

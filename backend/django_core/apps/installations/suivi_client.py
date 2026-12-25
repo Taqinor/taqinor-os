@@ -5,12 +5,18 @@ la clé ``suivi_client`` du lien public « technicien en route » (sans compte).
 
 LISTE BLANCHE : seules les clés de ``CLES`` sortent ; aucun prix, aucune marge,
 aucun montant, aucun produit, aucun identifiant de connexion. Lecture seule :
-aucun jeton n'est créé ici. Confirmation de date (ACHT1902) et nouvelles
-(ACHT1903) attendent une décision : servies ``None`` / ``[]``.
+aucun jeton n'est créé ici. ACHT1520 : ``garanties`` (durées saisies sur le
+chantier, sinon rien) et ``nouvelles`` (passages d'étape datés, en mots du
+client) ; ``salutation_client`` et ``conseiller`` lisent les sélecteurs de
+l'en-tête de la fiche (ACHT1501 / ACHT1502), la règle n'est pas recopiée ici.
 
 Rejeu C1 — ``pose.date_debut`` et l'équipe viennent de ``date_de_pose`` (règle
 unique : intervention de pose non annulée la plus proche, sinon
-``date_pose_prevue``). Étape : celle du STATUT du chantier
+``date_pose_prevue``) ; dès l'étape « Pose », ``date_debut`` est le début RÉEL
+quand il est connu, puis ``date_fin`` le dernier jour réellement fait : la
+composition de la fiche du bureau (``periode_pose.periode_de_pose``),
+et « commencée » comme la date de l'étape ne viennent que de
+lui, jamais d'une date seulement prévue. Étape : celle du STATUT du chantier
 (``STATUT_ORDER``), rien d'autre — la fiche et le client disent la même étape.
 
 Rejeu N3 — une arrivée enregistrée (``arrivee_site_le``) ne fait plus sauter
@@ -18,33 +24,111 @@ l'étape : elle sert seulement ``pose.equipe_sur_place`` (arrivée AUJOURD'HUI
 sur une intervention de pose non annulée, pas encore rentrée au dépôt)."""
 from django.utils import timezone
 
-from .date_de_pose import date_de_pose, intervention_de_pose
+from core.dates import aujourd_hui_local
+
+from .date_de_pose import intervention_de_pose
 from .models import Installation, Intervention
 
 #: Les sept étapes dites avec les MOTS DU CLIENT (exception voulue de la
 #: maquette TelClient) ; ordre et clés = ``Installation.STATUT_ORDER``.
 MOTS_DU_CLIENT = {
-    'signe': ('Devis signé', 'date_signature'),
-    'materiel_commande': ('Matériel commandé', 'date_materiel_commande'),
-    'planifie': ('Pose planifiée', None),
-    'en_cours': ('Pose', 'date_pose_reelle'),
-    'installe': ('Mise en service', 'date_mise_en_service'),
-    'receptionne': ('Réception avec vous', 'date_reception'),
-    'cloture': ('Dossier complet et garanties', 'date_cloture'),
+    'signe': 'Devis signé',
+    'materiel_commande': 'Matériel commandé',
+    'planifie': 'Pose planifiée',
+    'en_cours': 'Pose',
+    'installe': 'Mise en service',
+    'receptionne': 'Réception avec vous',
+    'cloture': 'Dossier complet et garanties',
 }
 
-CLES = ('societe', 'client_nom', 'etape_courante', 'etapes', 'pose', 'equipe',
-        'nouvelles', 'documents', 'conseiller')
+LIBELLE_MATERIEL_RECU = 'Matériel reçu'
+
+CLES = ('societe', 'client_nom', 'salutation_client', 'etape_courante', 'etapes',
+        'pose', 'equipe', 'nouvelles', 'garanties', 'documents', 'conseiller')
+
+#: ACHT1520 — un passage d'étape dit au client (« Dernières nouvelles »).
+NOUVELLE_D_ETAPE = {
+    'signe': 'Votre devis est signé.',
+    'materiel_commande': 'Votre matériel est commandé.',
+    'en_cours': 'La pose a commencé.',
+    'installe': 'Votre installation est mise en service.',
+    'receptionne': 'La réception est faite avec vous.',
+    'cloture': 'Votre dossier est complet.',
+}
+MAX_NOUVELLES = 8
+
+#: ACHT1520 — garanties saisies sur le chantier (champ en mois, libellé client).
+GARANTIES = (
+    ('installation', 'Garantie de pose', 'garantie_installation_mois'),
+    ('etancheite', "Garantie d'étanchéité", 'garantie_etancheite_mois'),
+)
 
 
 def _iso(valeur):
     return valeur.isoformat() if valeur else None
 
 
+def _jour_en_lettres(jour):
+    """« 28 décembre »."""
+    from .synthese_chantiers import _MOIS
+    return f"{'1er' if jour.day == 1 else jour.day} {_MOIS[jour.month - 1]}"
+
+
 def _prenom(user):
-    """Prénom seul ; jamais l'identifiant de connexion ni un e-mail."""
-    prenom = (getattr(user, 'first_name', '') or '').strip() if user else ''
-    return prenom if prenom and '@' not in prenom else None
+    """Prénom seul, par la règle unique ``nom_public`` : jamais l'identifiant
+    de connexion ni un courriel, même saisis dans le champ prénom."""
+    return nom_public(user)
+
+
+def est_un_prenom(texte):
+    """Un prénom montré au client : ni « @ », ni point, ni chiffre (un
+    identifiant de connexion ou un courriel saisi dans le champ prénom n'en
+    est pas un)."""
+    texte = (texte or '').strip()
+    return bool(texte) and not any(c in '@.' or c.isdigit() for c in texte)
+
+
+def nom_public(user):
+    """ACHT1519 — une personne nommée au CLIENT : son PRÉNOM seul (rejeu C1 :
+    jamais le nom de famille, l'écran dit « L'équipe de Hamza »), sinon
+    ``None``. Jamais l'identifiant de connexion, un courriel (ni sa partie
+    avant « @ ») ni un repli sur la raison sociale : le bloc est alors omis."""
+    if user is None:
+        return None
+    nom = (getattr(user, 'first_name', '') or '').strip()
+    interdits = {(getattr(user, 'username', '') or '').strip().lower(),
+                 (getattr(user, 'email', '') or '').strip().lower(),
+                 (getattr(user, 'email', '') or '').split('@')[0].strip().lower()}
+    if not est_un_prenom(nom) or nom.islower() or nom.lower() in interdits - {''} \
+            or tire_de_l_identifiant(nom, user):
+        return None
+    return nom
+
+
+def tire_de_l_identifiant(prenom, compte):
+    """PC5-03 — LA règle de toutes les sorties vers le client (page, compte
+    rendu, équipe, conseiller) : le « prénom » d'un compte SANS nom de famille
+    qui n'est que le début de son identifiant ou de son courriel (« Rev » de
+    ``rev.chef``, « Hkarim » de ``hkarim``) est une saisie machinale, pas un
+    prénom renseigné — aucun nom n'est alors servi (« votre équipe », « votre
+    conseiller »). Avec un nom de famille, « Karim » de ``karim.benali`` est
+    bien un prénom."""
+    if compte is None or (getattr(compte, 'last_name', '') or '').strip():
+        return False
+    debut = (prenom or '').strip().lower()
+    return bool(debut) and any(
+        (identifiant or '').strip().lower().startswith(debut)
+        for identifiant in (getattr(compte, 'username', ''), getattr(compte, 'email', '')))
+
+
+def arrivee_a_venir(intervention, jour=None):
+    """ACHT1519 — vrai si l'arrivée de ``intervention`` est encore à venir :
+    datée d'aujourd'hui ou plus tard ET sans arrivée sur site enregistrée.
+    Jamais une « arrivée prévue » dans le passé."""
+    if intervention is None or intervention.date_prevue is None:
+        return False
+    return (intervention.date_prevue >= (jour or aujourd_hui_local())
+            and intervention.arrivee_site_le is None)
 
 
 def _equipe_sur_place(installation):
@@ -62,25 +146,155 @@ def _equipe_sur_place(installation):
     return False
 
 
-def _etapes(installation):
+def debut_reel_de_pose(installation):
+    """Le premier jour où la pose a RÉELLEMENT commencé, ``None`` sans fait :
+    la règle de ``selectors_lot.debuts_reels_de_pose`` (écrite une seule fois,
+    la même pour la carte et la fiche du bureau), lue pour UN chantier."""
+    from .selectors_lot import debuts_reels_de_pose
+    return debuts_reels_de_pose(installation.company_id, [installation.pk]).get(installation.pk)
+
+
+def _etapes(installation, debut_reel=None):
+    # Une date dite au client n'est jamais le jour d'un clic : la date réelle,
+    # sinon la date prévue dite « prévue », sinon aucune (``jours_reels``) ;
+    # sans date réelle, aucune nouvelle (ACHT1520). La frise du bureau, elle,
+    # garde le passage noté au journal.
+    from .jours_reels import dates_dites_au_client
+    dates, aujourd_hui = dates_dites_au_client(installation), aujourd_hui_local()
     canon = Installation.canonical_statut(installation.statut)
     ordre = [str(s) for s in Installation.STATUT_ORDER]
     rang = ordre.index(canon) if canon in ordre else 0
     tout_fait = canon == Installation.Statut.CLOTURE
-    etapes = []
+    etapes, derniere = [], None
     for i, cle in enumerate(ordre):
-        libelle, champ_date = MOTS_DU_CLIENT[cle]
+        libelle = MOTS_DU_CLIENT[cle]
         etat = 'fait' if i < rang or tout_fait else ('en_cours' if i == rang else 'a_venir')
-        date = _iso(getattr(installation, champ_date)) if champ_date else None
-        etapes.append({'cle': cle, 'libelle': libelle, 'etat': etat, 'date': date})
+        date, prevue = dates.get(cle, (None, None))
+        if cle == 'en_cours':
+            # PC3-02 — même premier jour que le bloc « pose » : le début RÉEL,
+            # sans lui aucune date (ni « La pose a commencé. »).
+            date = debut_reel if etat != 'a_venir' else None
+        if cle == 'materiel_commande' and etat != 'a_venir':
+            # Rejeu tour 2 — matériel entièrement reçu : la page le dit, avec
+            # la date de réception (« reçu le 15 déc. »), plus la commande.
+            from apps.achats.selectors import date_materiel_recu_du_chantier
+            recu = date_materiel_recu_du_chantier(installation)
+            if recu is not None:
+                libelle, date = LIBELLE_MATERIEL_RECU, recu
+        if prevue is not None and (prevue >= aujourd_hui if etat == 'a_venir' else date is None):
+            libelle = f'{libelle}, prévue le {_jour_en_lettres(prevue)}'
+        # ACHT1519 — chronologie croissante dans l'ordre des étapes : une date
+        # antérieure à une étape précédente, ou portée par une étape pas
+        # encore atteinte, est OMISE (jamais corrigée).
+        if date is not None and (etat == 'a_venir' or (derniere is not None and date < derniere)):
+            date = None
+        derniere = date or derniere
+        etapes.append({'cle': cle, 'libelle': libelle, 'etat': etat, 'date': _iso(date)})
     return rang + 1, etapes
+
+
+def garanties(installation):
+    """ACHT1520 — les garanties RÉELLEMENT saisies sur le chantier ; une durée
+    vide ou nulle n'a pas de ligne (rien d'inventé, aucun nom de produit)."""
+    lignes = []
+    for cle, libelle, champ in GARANTIES:
+        mois = getattr(installation, champ, None)
+        if mois and mois > 0:
+            lignes.append({'cle': cle, 'libelle': libelle, 'duree_mois': int(mois)})
+    return lignes
+
+
+def nouvelle_de_visite(installation):
+    """ACHT1520 — la visite technique FAITE avant le chantier, si elle existe
+    (lead lié, visite réalisée) : une ligne datée ; sinon rien."""
+    from apps.visites.selectors_delais import date_visite_faite_du_lead
+    jour = date_visite_faite_du_lead(installation.company, installation.lead_id)
+    if jour is None:
+        return []
+    return [{'type': 'visite', 'date': jour.isoformat(),
+             'texte': 'La visite technique est faite.', 'photo_url': None}]
+
+
+def _duree_jours(installation, debut, fin, faite=False):
+    """Durée de la pose : celle saisie, sinon comptée du début à la fin servis
+    (les deux jours compris) ; ``None`` sans l'un ni l'autre. Pose ``faite``
+    aux deux bouts connus : ses jours réels, pas la durée prévue."""
+    if installation.duree_pose_jours and not (faite and fin):
+        return installation.duree_pose_jours
+    if debut is not None and fin is not None and fin >= debut:
+        return (fin - debut).days + 1
+    return None
+
+
+def nouvelles(etapes, photos=()):
+    """ACHT1520 — « Dernières nouvelles » : les passages d'étape ATTEINTS et
+    DATÉS (dates déjà filtrées par ``_etapes``), plus les ``photos`` relues
+    (lignes prêtes, ACHT1903) ; de la plus récente à la plus ancienne, au plus
+    ``MAX_NOUVELLES``. Une étape sans date ne produit aucune ligne."""
+    lignes = [{'type': 'etape', 'date': e['date'],
+               'texte': ('Votre matériel est reçu.' if e['libelle'] == LIBELLE_MATERIEL_RECU
+                         else NOUVELLE_D_ETAPE[e['cle']]),
+               'photo_url': None}
+              for e in etapes
+              if e['date'] and e['etat'] != 'a_venir' and e['cle'] in NOUVELLE_D_ETAPE]
+    lignes += list(photos)
+    # Tri stable : à date égale, l'étape la plus avancée d'abord.
+    lignes.reverse()
+    lignes.sort(key=lambda ligne: ligne['date'], reverse=True)
+    return lignes[:MAX_NOUVELLES]
+
+
+def _de_l_entete(nom, installation):
+    """Appelle un sélecteur de ``entete_chantier`` (source unique de la fiche
+    ET de la page publique : ``salutation_client``, ``conseiller_du_chantier``).
+    ``None`` tant que le sélecteur n'est pas livré dans cette base de code."""
+    from . import entete_chantier
+    selecteur = getattr(entete_chantier, nom, None)
+    return selecteur(installation) if selecteur is not None else None
+
+
+def _salutation(installation):
+    """Salutation de l'en-tête (ACHT1501), rendue NEUTRE quand ni civilité ni
+    prénom ne sont connus : ``appel`` ``None`` (« Bonjour, »), jamais
+    « Bonjour Coopérative » ni un nom de famille seul."""
+    lue = _de_l_entete('salutation_client', installation)
+    if lue and not (lue.get('civilite') or lue.get('prenom')):
+        lue = {**lue, 'appel': None}
+    return lue
+
+
+def _conseiller(installation):
+    """ACHT1502 — ``{prenom, telephone}`` du conseiller : le commercial du lead
+    et lui seul (sélecteur de l'en-tête, la MÊME règle que la fiche). L'auteur
+    du devis n'est PAS un conseiller : sans commercial sur le lead, ``None``,
+    et la page dit le contact de la société (clé ``societe``), jamais un nom
+    de personne. ``telephone`` ``None`` sans numéro saisi. Jamais un
+    identifiant ni un courriel."""
+    lu = _de_l_entete('conseiller_du_chantier', installation) or {}
+    prenom = (lu.get('prenom') or '').strip()
+    # Tout en minuscules (« hkarim ») ou tiré de l'identifiant (« Hkarim ») :
+    # pas un prénom — l'écran dit alors « votre conseiller ».
+    if est_un_prenom(prenom) and not prenom.islower() \
+            and not _tire_de_l_identifiant(prenom, installation):
+        return {'prenom': prenom, 'telephone': (lu.get('telephone') or '').strip() or None}
+    return None
+
+
+def _tire_de_l_identifiant(prenom, installation):
+    """Le prénom du conseiller (commercial du lead) n'est que son identifiant
+    (``tire_de_l_identifiant``, la règle de toutes les sorties client)."""
+    from apps.crm.selectors import suivi_du_lead
+    return tire_de_l_identifiant(prenom, suivi_du_lead(
+        getattr(installation, 'company', None), getattr(installation, 'lead_id', None))['commercial'])
+
+
+def _chemin_compte_rendu(jeton):
+    return '/intervention-rapport/' + jeton
 
 
 def _documents(installation, request):
     """Seulement les comptes rendus dont le lien public EXISTE déjà et est
     servi aujourd'hui (même règle que la page publique du compte rendu)."""
-    from apps.ventes.services import public_url
-
     from .public_views import _rapport_publiable
     docs = []
     interventions = (Intervention.objects
@@ -92,7 +306,9 @@ def _documents(installation, request):
             docs.append({
                 'libelle': "Compte rendu d'intervention",
                 'date': _iso(interv.date_realisee),
-                'url': public_url(f'/intervention-rapport/{interv.lien_rapport_token}', request),
+                # PC3-03 — chemin RELATIF : la page du client l'ouvre sur sa
+                # propre origine (l'écran), jamais sur l'hôte du serveur.
+                'url': _chemin_compte_rendu(interv.lien_rapport_token),
             })
     return docs
 
@@ -104,35 +320,77 @@ def _societe(company):
             'telephone': ident.get('telephone') or None}
 
 
+def _equipe_montree(installation, pose, debut):
+    """``{chef_prenom, effectif}`` de qui pose, ``None`` sans personne : la
+    lecture du planning et de la fiche (``planning_semaine``), avec une pose ou
+    une date seule. Prénom du technicien, à défaut du chef d'équipe."""
+    from .planning_semaine import _qui_pose, equipes_heritees
+    from .selectors import membres_intervention
+    equipe = technicien = None
+    membres = set()
+    if pose is not None:
+        equipe, technicien = _qui_pose(
+            pose, equipes_heritees(installation.company, [pose], {}))
+        membres = set(membres_intervention(pose))
+    elif debut is not None:
+        equipe, technicien = equipes_heritees(
+            installation.company, [], {debut: [installation]}
+        ).get(installation.pk, (None, None))
+    if equipe is None and technicien is None and not membres:
+        return None
+    if not membres:
+        if equipe is not None:
+            membres = set(equipe.membres.values_list('pk', flat=True))
+        if technicien is not None:
+            membres.add(technicien.pk)
+    chef = technicien or (equipe.chef if equipe is not None else None)
+    return {'chef_prenom': _prenom(chef), 'effectif': len(membres)}
+
+
 def suivi_client(installation, request=None):
     """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``)."""
-    from .selectors import membres_intervention
+    from .confirmation_pose import confirmation_client
+    from .photos_client import nouvelles_du_chantier
 
-    etape_courante, etapes = _etapes(installation)
+    # PC3-02 — UNE période de pose pour toute la page, celle de l'en-tête de la
+    # fiche : jours réels dès qu'ils sont connus, sinon la date prévue.
+    # ACHT1519 — ``a_venir`` et les fenêtres : jamais dans le passé.
+    from .periode_pose import periode_de_pose
+    periode = periode_de_pose(installation)
+    en_cours, debut, fin = periode['en_cours'], periode['debut'], periode['fin']
+    etape_courante, etapes = _etapes(installation, debut_reel_de_pose(installation))
     pose_interv = intervention_de_pose(installation)
-    debut, fin = date_de_pose(installation), installation.date_pose_fin_prevue
-    devis = installation.devis if installation.devis_id else None
-    conseiller = _prenom(getattr(devis, 'created_by', None))
+    a_venir = None if debut is None else debut >= aujourd_hui_local()
+    fenetre = pose_interv if (a_venir and arrivee_a_venir(pose_interv)) else None
     client = installation.client if installation.client_id else None
     data = {
         'societe': _societe(installation.company),
         'client_nom': (getattr(client, 'nom', '') or '').strip() or None,
+        'salutation_client': _salutation(installation),
         'etape_courante': etape_courante,
         'etapes': etapes,
         'pose': {
             'date_debut': _iso(debut),
-            'date_fin': _iso(fin if fin and (debut is None or fin >= debut) else None),
-            'duree_jours': installation.duree_pose_jours,
-            'fenetre_debut': _iso(getattr(pose_interv, 'fenetre_debut', None)),
-            'fenetre_fin': _iso(getattr(pose_interv, 'fenetre_fin', None)),
-            'confirmation_client': None,  # ACHT1902 — décision attendue.
+            'date_fin': _iso(fin),
+            'periode': periode['periode'],  # « pose du 10 au 12 déc. », pose finie
+            'duree_jours': _duree_jours(installation, debut, fin, periode['faite']),
+            'fenetre_debut': _iso(getattr(fenetre, 'fenetre_debut', None)),
+            'fenetre_fin': _iso(getattr(fenetre, 'fenetre_fin', None)),
+            'a_venir': a_venir,
+            'commencee': bool(en_cours.get('debut_pose')),
+            'jour': en_cours.get('pose_du_jour'),  # {n, total} ou None
+            # PC5-02 — le prochain jour de présence est celui du CHANTIER (le
+            # prochain jour de pose planifié), le même quel que soit le lien.
+            'prochain_jour': _iso(en_cours.get('prochaine_pose')),
+            # ACHT1902 — source unique ``confirmation_pose`` (forme réduite).
+            'confirmation_client': confirmation_client(installation),
             'equipe_sur_place': _equipe_sur_place(installation),
         },
-        'equipe': ({'chef_prenom': _prenom(pose_interv.technicien),
-                    'effectif': len(membres_intervention(pose_interv))}
-                   if pose_interv is not None else None),
-        'nouvelles': [],  # ACHT1903 — décision attendue.
+        'equipe': _equipe_montree(installation, pose_interv, debut),
+        'nouvelles': nouvelles(etapes, [*nouvelle_de_visite(installation),
+                                        *nouvelles_du_chantier(installation)]),
+        'garanties': garanties(installation),
         'documents': _documents(installation, request),
-        'conseiller': {'prenom': conseiller} if conseiller else None,
+        'conseiller': _conseiller(installation),
     }
     return {cle: data[cle] for cle in CLES}

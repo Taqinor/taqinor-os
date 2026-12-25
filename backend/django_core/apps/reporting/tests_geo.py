@@ -67,6 +67,24 @@ class TestGeoPoints(TestCase):
         self.assertEqual(p['statut'], lead.stage)
         self.assertEqual(p['statut_label'], lead.get_stage_display())
 
+    def test_point_pose_prevue_dit_la_date_de_pose(self):
+        """Échouerait sans la correction : le point portait la colonne
+        ``date_pose_prevue`` et l'estampillé en avait un."""
+        colonne = date.today() + timedelta(days=20)
+        pose = date.today() + timedelta(days=9)
+        inst = self._chantier(reference='CH-IV', date_pose_prevue=colonne)
+        Intervention.objects.create(
+            company=self.company, installation=inst,
+            type_intervention='pose', date_prevue=pose)
+        self._chantier(reference='CH-EST', date_pose_prevue=colonne,
+                       custom_data={'date_pose_estampillee': str(colonne)})
+        resp = self.api.get(URL)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            [(p['id'], p['date']) for p in resp.data['points']
+             if p['id'].startswith('visite-pose-')],
+            [(f'visite-pose-{inst.id}', pose.isoformat())])
+
     def test_company_scoping_excludes_other_company(self):
         self._lead(nom='Mine')
         other_client = Client.objects.create(company=self.other, nom='B')

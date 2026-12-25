@@ -1,0 +1,1019 @@
+{
+ "sha": "5ed2daa95e2e9d40b23db6232e9f0f5891099282",
+ "date": "2026-12-25",
+ "groupe": "ACHT",
+ "verdict": "PASS",
+ "couvre": [
+  "ACHT1341",
+  "ACHT1342",
+  "ACHT1400",
+  "ACHT1403",
+  "ACHT1407",
+  "ACHT1500",
+  "ACHT1501",
+  "ACHT1502",
+  "ACHT1503",
+  "ACHT1504",
+  "ACHT1505",
+  "ACHT1506",
+  "ACHT1507",
+  "ACHT1509",
+  "ACHT1510",
+  "ACHT1511",
+  "ACHT1512",
+  "ACHT1513",
+  "ACHT1514",
+  "ACHT1515",
+  "ACHT1516",
+  "ACHT1517",
+  "ACHT1518",
+  "ACHT1519",
+  "ACHT1520",
+  "ACHT1521",
+  "ACHT1522",
+  "ACHT1523",
+  "ACHT1525",
+  "ACHT1527",
+  "ACHT1528",
+  "ACHT1529",
+  "ACHT1530",
+  "ACHT1531",
+  "ACHT1532",
+  "ACHT1900",
+  "ACHT1901",
+  "ACHT1902",
+  "ACHT1903",
+  "ACHT1904",
+  "ACHT1906",
+  "ACHT1909"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "T1341",
+   "taches": [
+    "ACHT1341"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S11.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Ma journée à 390 px : bonjour, carte du chantier, check-list, Itinéraire, Appeler le client, À faire, Ensuite, un seul bouton or « Continuer le chantier »."
+  },
+  {
+   "id": "T1342",
+   "taches": [
+    "ACHT1342"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S11.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Écran tenu à côté de TelJournee.png (verdict FIDÈLE, verdicts-8/TelJournee.md) ; rejoué sans écart."
+  },
+  {
+   "id": "T1400",
+   "taches": [
+    "ACHT1400"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S01.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Tous les chantiers : filtre « En retard » rend Hôtel Al Kasbah, la recherche « Kasbah » aussi ; verdict FIDÈLE (verdicts-10/Chantiers.md)."
+  },
+  {
+   "id": "T1403",
+   "taches": [
+    "ACHT1403"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S01.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Matériel : écran ouvert, même badge « 1 chantier avec un manque » ; verdict FIDÈLE (verdicts-10/Materiel.md)."
+  },
+  {
+   "id": "T1407",
+   "taches": [
+    "ACHT1407"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S12.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Sur le toit : « jour 2 sur 4 », étapes Arrivée faite, Sécurité en cours, Pose et photos, Fin de journée, Signature du client."
+  },
+  {
+   "id": "T1500",
+   "taches": [
+    "ACHT1500"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S21-directeur.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Directeur : 79 de Signé à Installé, 409 puis passe-outre avec motif exigé ; fil : Signé, Matériel commandé, Planifié, En cours, Installé dans l'ordre, sortie de stock, date de pose réelle, une ligne « Passe-outre du directeur ». Responsable refusé en clair."
+  },
+  {
+   "id": "T1501",
+   "taches": [
+    "ACHT1501"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S17.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "10": "NA"
+   },
+   "notes": "Fiche de 74 : civilité « Mme » ; page publique : « Bonjour Mme Agdal » ; 75 et 73 : civilité null, rien d'inventé."
+  },
+  {
+   "id": "T1502",
+   "taches": [
+    "ACHT1502"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S17.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "10": "NA"
+   },
+   "notes": "Fiche de 74 : suivi_par_telephone +212600000174 ; page publique : conseiller avec le même téléphone."
+  },
+  {
+   "id": "T1503",
+   "taches": [
+    "ACHT1503"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S09.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Six écrans lus (fiche, interventions, planning, liste, Aujourd'hui, Matériel) : aucun identifiant de connexion. Écart trouvé puis corrigé pendant le jeu (6b1be51732, sélecteur du technicien), rejoué propre."
+  },
+  {
+   "id": "T1504",
+   "taches": [
+    "ACHT1504"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S08.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Sélecteur « Technicien » de Planifier (71) : Hamza Ouazzani, Hamza Poseur, Hamza Chef distingués ; dialogue annulé, rien écrit."
+  },
+  {
+   "id": "T1505",
+   "taches": [
+    "ACHT1505"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S03-rev_directeur.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Fil de 69 lu, journal relu par la route historique."
+  },
+  {
+   "id": "T1506",
+   "taches": [
+    "ACHT1506"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S09.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Fil et écrans d'un chantier semé : des personnes nommées, aucun compte sans nom à l'écran. Les commandes seed_demo n'ont PAS été relancées deux fois sur cette pile (S24 non jouée) : couvert par les tests de la CI."
+  },
+  {
+   "id": "T1507",
+   "taches": [
+    "ACHT1507"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S15.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Réception de 75 : « pose le jeudi 17 déc. · Équipe Youssef », même date (2026-12-17) et même équipe que la fiche."
+  },
+  {
+   "id": "T1509",
+   "taches": [
+    "ACHT1509"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S15.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Réserve ajoutée : sa photo est montrée (480 px), une réserve avec mémo sert son lecteur, une réserve sans photo ni mémo ne sert pas les clés."
+  },
+  {
+   "id": "T1510",
+   "taches": [
+    "ACHT1510"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S03b-rev_directeur.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Fiche de 69 et de 71 : mêmes clés, null là où la donnée manque ; le Technicien reçoit la même forme sans clé d'argent."
+  },
+  {
+   "id": "T1511",
+   "taches": [
+    "ACHT1511"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S04.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Synthèse : 69, 70, 73 portent latitude et longitude, 71 sert null ; Carte : 4 marqueurs, « 11 chantiers sans position »."
+  },
+  {
+   "id": "T1512",
+   "taches": [
+    "ACHT1512"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S02.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Par étape : une phrase d'état par carte, la même que la prochaine action de la fiche (78, 80, 69, 73, 75, 76, 82)."
+  },
+  {
+   "id": "T1513",
+   "taches": [
+    "ACHT1513"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S05.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Planning et Matériel : mêmes poses aux mêmes jours (68 le 25, 70 le 27, 73 du 24 au 27) ; chargement de demain non vide."
+  },
+  {
+   "id": "T1514",
+   "taches": [
+    "ACHT1514"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S21-directeur.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Tranche matériel de 79 exigible une seule fois après « Matériel commandé » (75 000), retirée après le recul à Signé ; 78 : rien de dû pour la pose avant la réception. La tranche « mise en service » est portée par ACHT1533, laissée ouverte."
+  },
+  {
+   "id": "T1515",
+   "taches": [
+    "ACHT1515"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S11.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "heure_depart_depot = null, aucune ligne de départ à l'écran."
+  },
+  {
+   "id": "T1516",
+   "taches": [
+    "ACHT1516"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S13.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Client opposé (81) : aucun numéro à l'écran ni au JSON, « Contact refusé : la personne a demandé à ne plus être contactée » ; Atlas : numéro servi."
+  },
+  {
+   "id": "T1517",
+   "taches": [
+    "ACHT1517"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S22.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Fin de journée : 96 panneaux avant, 97 après la série saisie ; « Chantier nettoyé, photo prise » après la photo."
+  },
+  {
+   "id": "T1518",
+   "taches": [
+    "ACHT1518"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S12.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "« jour 2 sur 4 » sur Ma journée, Sur le toit et au Planning (jours 1 à 4) ; demain : jour 3 sur 4."
+  },
+  {
+   "id": "T1519",
+   "taches": [
+    "ACHT1519"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S17.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "10": "NA"
+   },
+   "notes": "Pages publiques de 74, 75, 73 : étapes dans l'ordre, aucune étape future faite, aucun identifiant ni courriel interne."
+  },
+  {
+   "id": "T1520",
+   "taches": [
+    "ACHT1520"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S17.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "10": "NA"
+   },
+   "notes": "73 : « Garantie de pose : 2 ans · Garantie d'étanchéité : 1 an » et dernières nouvelles datées ; 74 et 75 sans garanties : bloc omis."
+  },
+  {
+   "id": "T1521",
+   "taches": [
+    "ACHT1521"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S22.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "« Terminer la journée » confirmé : Ma journée dit « journée terminée », plus de « Continuer le chantier », étape Fin de journée « retour au dépôt noté »."
+  },
+  {
+   "id": "T1522",
+   "taches": [
+    "ACHT1522"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S04.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "70 est au dimanche 27 (jour de son intervention de pose) sur la carte du tableau, la liste, la fiche et le Planning, alors que la date prévue posée valait le 29. L'écran refait n'a pas de vue Calendrier propre : le Planning en tient lieu."
+  },
+  {
+   "id": "T1523",
+   "taches": [
+    "ACHT1523"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S10-1440.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Dix routes du menu « Plus » : plein cadre avec le seul rail des Chantiers à 1440, coquille de l'application à 390, aucune erreur."
+  },
+  {
+   "id": "T1525",
+   "taches": [
+    "ACHT1525"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S01.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "« Ctrl K » après le titre et même badge « Matériel » sur les quatre écrans du rail."
+  },
+  {
+   "id": "T1527",
+   "taches": [
+    "ACHT1527"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S05.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Charge chiffrée en jours par équipe ; conflit nommé par la personne (« Hamza Chef : deux chantiers ») ; légende de cinq états."
+  },
+  {
+   "id": "T1528",
+   "taches": [
+    "ACHT1528"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S16-directeur.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Avant signature : le Responsable retire avec motif, la réserve reste à l'historique (auteur, date, motif) et sort du compte des ouvertes. Chantier 77 à signature POSÉE en base (pas jouée) : Responsable 409 en clair, Technicien 403, Directeur par passe-outre avec motif."
+  },
+  {
+   "id": "T1529",
+   "taches": [
+    "ACHT1529"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S14-technicien.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Technicien sur SON intervention : valider, annuler, changer la date, confirmer le rendez-vous, replanifier en masse = 403 en clair, aucun des boutons. Responsable : date changée puis remise, intervention d'essai annulée avec motif."
+  },
+  {
+   "id": "T1530",
+   "taches": [
+    "ACHT1530"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S02.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "« À encaisser » : 18 étapes atteintes non payées, dont le solde 24 300 de 75 et 21 000 de 76, égaux à la route argent."
+  },
+  {
+   "id": "T1531",
+   "taches": [
+    "ACHT1531"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S20-directeur.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Sans bon envoyé : Responsable refusé en clair (409), Directeur 409 puis passe-outre, motif au journal."
+  },
+  {
+   "id": "T1532",
+   "taches": [
+    "ACHT1532"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S25.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Bon de livraison de 72 signé à l'essai : un document « Bon de livraison » créé, aucun procès-verbal créé ni partagé, statut inchangé."
+  },
+  {
+   "id": "T1900",
+   "taches": [
+    "ACHT1900"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S07-rev_responsable.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "« Équipe Karim au garage » du 25 au 26 : Planning et Aujourd'hui le disent aussitôt ; Technicien : pas de bouton, POST 403 en clair."
+  },
+  {
+   "id": "T1901",
+   "taches": [
+    "ACHT1901"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S06.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "10": "NA"
+   },
+   "notes": "Pluie posée en cache pour le 27 à Fès : « Pluie annoncée dimanche 27 à Fès : pose à revoir (Riad Fassi). » sur Planning et Aujourd'hui ; la page publique de 70 n'en dit rien."
+  },
+  {
+   "id": "T1902",
+   "taches": [
+    "ACHT1902"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S18.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "10": "NA"
+   },
+   "notes": "Client : « Confirmer cette date » enregistre qui, quand, canal, date ; « Proposer une autre date » crée une tâche sans bouger le planning ; accord par téléphone noté par le Responsable ; pose déplacée du 27 au 28 : la réponse repasse « à confirmer », l'ancienne reste au fil (S18b)."
+  },
+  {
+   "id": "T1903",
+   "taches": [
+    "ACHT1903"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S14-responsable.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "10": "NA"
+   },
+   "notes": "3 photos choisies par le technicien, la 4e refusée en clair ; le bureau en accepte 2 ; aperçu sans image cassée ; page du client : 2 photos."
+  },
+  {
+   "id": "T1904",
+   "taches": [
+    "ACHT1904"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S02.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Maison Sans Nouvelle (82) : « Client sans nouvelle depuis 9 jours » sur sa carte et dans À régler."
+  },
+  {
+   "id": "T1906",
+   "taches": [
+    "ACHT1906"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S12.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Note du technicien enregistrée (201) ; lien du rapport : 403 « envoyé au client par le bureau » ; note sur l'intervention d'un autre : 404 ; le Responsable a la note et le lien."
+  },
+  {
+   "id": "T1909",
+   "taches": [
+    "ACHT1909"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot3/acceptation-live/traces/S23-technicien.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "10": "NA"
+   },
+   "notes": "Technicien : « [montant réservé au bureau] » à la place de 12 000 DH (note), 900 DH (consommation), aucun montant en recherche ni au PDF du compte rendu (« Location nacelle (hors devis) ») ; dates, références, quantités, téléphone lisibles. Directeur : montants visibles."
+  }
+ ]
+}

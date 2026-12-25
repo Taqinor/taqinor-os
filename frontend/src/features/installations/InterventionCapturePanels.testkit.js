@@ -13,3 +13,9 @@ export const fieldOutboxMock = (outbox) => ({
 export const prefsMock = () => ({
   compressPhotoForUpload: vi.fn((f) => Promise.resolve(f)),
 })
+
+/* `../../ui` réel, seuls les deux toasts sont espionnés. */
+export const uiMock = async (importOriginal, toasts) => {
+  const actual = await importOriginal()
+  return { ...actual, toast: { ...actual.toast, success: toasts.success, error: toasts.error } }
+}

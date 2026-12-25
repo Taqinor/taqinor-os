@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import useDocumentCalepinage from '../useDocumentCalepinage'
 import { zonesDuDocument } from '../SaisiePente.helpers'
-import { AvisConflit } from './AvisSaisies'
+import { AlerteEcriture, AvisConflit } from './AvisSaisies'
 import { copieEntree, refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 
@@ -126,7 +126,7 @@ export default function ParcoursDuPan({ calepinageId, troncons = [], lectureSeul
         )
       })}
       {details.map((t) => <p key={t.id} className="text-xs text-muted-foreground" data-testid={`acal641-detail-${t.id}`}>{t.longueur_detail}</p>)}
-      {erreurs.parcours && <p role="alert" className="text-xs text-destructive">{erreurs.parcours}</p>}
+      {erreurs.parcours && <AlerteEcriture signal={erreurs} className="text-xs text-destructive">{erreurs.parcours}</AlerteEcriture>}
       <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
       {message && <p role="status" className="text-sm text-foreground">{message}</p>}
       {!lectureSeule && (

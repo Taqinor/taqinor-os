@@ -11,7 +11,7 @@ import {
 import { phrasesChaines } from '../electrique/tensionsChaines'
 import { etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
 import { reessayerRelecture, useEtatLecturePret } from '../commun/lecturePretAEnvoyer'
-import { AvisConflit } from '../electrique/AvisSaisies'
+import { AlerteEcriture, AvisConflit } from '../electrique/AvisSaisies'
 import { useEcritureElectrique } from '../electrique/useEcritureElectrique'
 import ImportAffectation from './ImportAffectation'
 import OutilsOnduleur from '../electrique/OutilsOnduleur'
@@ -215,7 +215,7 @@ export function BarreRaccordement({
         </div>
       )}
       {(arme || refus) && (
-        <div className="cel-barre-message" role={refus ? 'alert' : 'status'}>
+        <AlerteEcriture as="div" signal={refus} className="cel-barre-message" role={refus ? 'alert' : 'status'}>
           {arme && (
             <p>
               {nonEnregistre
@@ -227,7 +227,7 @@ export function BarreRaccordement({
           {refus && ficheIncomplete && typeof onOuvrirFiches === 'function' && (
             <button type="button" className="cel-barre-texte" onClick={onOuvrirFiches}>Ouvrir les fiches équipements</button>
           )}
-        </div>
+        </AlerteEcriture>
       )}
       {conflits && (
         <div className="cel-barre-message">
@@ -1015,13 +1015,14 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         {Object.entries(erreursChamp)
           .filter(([code]) => !['chaine', 'mppt', 'onduleur', 'optimiseur', 'selection'].includes(code))
           .map(([code, message]) => (
-            <p
+            <AlerteEcriture
               key={code}
+              signal={erreursChamp}
               className="text-sm text-destructive"
               data-testid={code === 'affectation_manuelle' ? 'cal234-erreur-affectation' : `cal234-erreur-${code}`}
             >
               {Array.isArray(message) ? message.join(' ') : String(message)}
-            </p>
+            </AlerteEcriture>
           ))}
       </section>
 

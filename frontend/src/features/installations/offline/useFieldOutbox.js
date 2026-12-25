@@ -11,11 +11,13 @@
 // du moteur généralisé : le badge d'en-tête reste UNIQUE et son compteur
 // comptabilise TOUT ce qui attend, quel que soit l'écran d'origine (décision
 // VX105 : jamais un 2ᵉ badge, jamais un 2ᵉ compteur).
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  discardModuleOp, flushModuleOutboxes, onOfflineOutboxChange, pendingModuleOps,
+  discardModuleOp, flushModuleOutboxes, notifyOfflineOutboxChange, onOfflineOutboxChange,
+  pendingModuleOps,
 } from '../../../lib/offlineOutbox'
-import { fieldOutbox, binaryOutbox } from './fieldOutbox'
+import { SANS_PHOTO, fieldOutbox, binaryOutbox, planifierReessai } from './fieldOutbox'
+import { useEnvoisEnCours } from './envoisEnCours'
 
 export function useFieldOutbox() {
   const [online, setOnline] = useState(
@@ -26,19 +28,28 @@ export function useFieldOutbox() {
   const [pendingPhotos, setPendingPhotos] = useState(0)
   const [failed, setFailed] = useState([])
   const [flushing, setFlushing] = useState(false)
+  // Envois partis en ligne, sans réponse : ils ne sont dans aucune file.
+  const enCours = useEnvoisEnCours()
 
+  // Deux lectures peuvent se croiser : une réponse plus ancienne n'écrase jamais une plus récente.
+  const lecture = useRef(0)
   const refreshCount = useCallback(async () => {
+    const rang = ++lecture.current
     try {
       const all = await fieldOutbox.pending()
       const fail = all.filter((op) => !!op.serverError)
       const bin = await binaryOutbox.pending()
       const binFail = bin.filter((op) => !!op.serverError)
+      // Un choix de photos ou un mot attend dans la file des photos, mais ce n'est pas une photo.
+      const autres = bin.filter((op) => !op.serverError && SANS_PHOTO.includes(op.op_type)).length
       // NTMOB1 — files des autres modules : MÊME compteur, MÊME badge.
       const mods = await pendingModuleOps().catch(() => [])
+      if (rang !== lecture.current) return
       const modFail = mods.filter((op) => !!op.serverError)
-      setPending((all.length - fail.length) + (mods.length - modFail.length))
-      setPendingPhotos(bin.length - binFail.length)
+      setPending((all.length - fail.length) + (mods.length - modFail.length) + autres)
+      setPendingPhotos(bin.length - binFail.length - autres)
       setFailed([...fail, ...binFail, ...modFail])
+      planifierReessai(all, bin)
     } catch { console.warn('useFieldOutbox (useFieldOutbox) : défensif') }
   }, [])
 
@@ -53,6 +64,8 @@ export function useFieldOutbox() {
       // écran », il synchronise son terminal).
       const mods = await flushModuleOutboxes().catch(() => null)
       await refreshCount()
+      // Les autres compteurs montés (badge, « Ma journée ») relisent la file vidée.
+      notifyOfflineOutboxChange()
       const sortie = bin ? { ...res, photos: bin } : res
       return mods ? { ...sortie, modules: mods } : sortie
     } finally {
@@ -89,6 +102,8 @@ export function useFieldOutbox() {
     if (typeof window !== 'undefined') {
       window.addEventListener('online', goOnline)
       window.addEventListener('offline', goOffline)
+      // Le réseau a pu tomber entre le premier rendu et l'écoute : l'événement est alors passé.
+      if (navigator.onLine === false) goOffline()
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.addEventListener('message', onSwMessage)
       }
@@ -108,7 +123,7 @@ export function useFieldOutbox() {
   }, [refreshCount, flush])
 
   return {
-    online, pending, pendingPhotos, failed, flushing, flush, refreshCount,
+    online, pending, pendingPhotos, failed, flushing, enCours, flush, refreshCount,
     discard, persistentPhotos: binaryOutbox.persistent,
   }
 }

@@ -227,11 +227,13 @@ def _rouvrir_reservation_on_facture_annulee(sender, instance, company,
 def _lever_reserves_on_ticket_resolu(sender, ticket, company, user=None,
                                      **kwargs):
     """ACSV66 — le ticket SAV né d'une réserve est résolu : la réserve est
-    levée (boucle évitée : une réserve déjà levée n'est pas retouchée)."""
+    levée (boucle évitée : une réserve déjà levée n'est pas retouchée ; une
+    réserve retirée ne l'est jamais — ACHT1528)."""
     from .models import Reserve
+    from .selectors_recette import filtre_reserves_ouvertes
     from .services import lever_reserve_chantier
-    for reserve in Reserve.objects.filter(ticket=ticket, company=company).exclude(
-            statut=Reserve.Statut.RESOLUE):
+    for reserve in Reserve.objects.filter(
+            filtre_reserves_ouvertes(), ticket=ticket, company=company):
         lever_reserve_chantier(
             reserve, user, resolution=f'Résolue par le ticket {ticket.reference}')
 
@@ -268,3 +270,43 @@ def _preuve_checklist_retiree(sender, instance, **kwargs):
     if instance.checklist_item_id:
         from .field_capture import preuve_checklist_retiree
         preuve_checklist_retiree(instance)
+
+
+# ── Critique du lot 3 (ACHT1902) — réponses à la date de pose ─────────────
+from django.db.models.signals import post_save, pre_save  # noqa: E402
+
+
+def _perimer_les_reponses(sender, instance, **kwargs):
+    """Critique du lot 3 (ACHT1902) — après chaque enregistrement d'un chantier
+    ou d'une intervention : une réponse dont la date n'est plus la date de
+    pose est marquée périmée (``confirmation_pose.perimer``)."""
+    from .confirmation_pose import perimer_apres_ecriture
+    perimer_apres_ecriture(instance)
+
+
+for _modele in ('installations.Installation', 'installations.Intervention'):
+    post_save.connect(_perimer_les_reponses, sender=_modele,
+                      dispatch_uid=f'acht1902-perimer-save-{_modele}')
+post_delete.connect(_perimer_les_reponses, sender='installations.Intervention',
+                    dispatch_uid='acht1902-perimer-delete-intervention')
+
+
+# ── D-CHL5-6 — une pose déplacée au-delà de la fin saisie efface cette fin ──
+# Seul point commun à tous les reports (fiche, rendez-vous, masse, agenda,
+# « Replanifier ») : l'enregistrement de l'intervention.
+
+@receiver(pre_save, sender='installations.Intervention',
+          dispatch_uid='dchl56-pose-deplacee-avant')
+def _pose_deplacee_avant(sender, instance, raw=False, update_fields=None, **kwargs):
+    """L'ancienne date n'est lisible en base qu'AVANT l'écriture."""
+    from .planification_pose import deplacement_a_suivre
+    instance._pose_deplacee_au = None if raw else deplacement_a_suivre(instance, update_fields)
+
+
+@receiver(post_save, sender='installations.Intervention',
+          dispatch_uid='dchl56-pose-deplacee-apres')
+def _pose_deplacee_apres(sender, instance, **kwargs):
+    nouvelle = instance.__dict__.pop('_pose_deplacee_au', None)
+    if nouvelle is not None:
+        from .planification_pose import suivre_deplacement
+        suivre_deplacement(instance, nouvelle)

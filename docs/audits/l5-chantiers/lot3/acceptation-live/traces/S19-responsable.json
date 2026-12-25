@@ -1,0 +1,52 @@
+{
+ "profil": "rev_responsable",
+ "parcours": "S19-responsable",
+ "debut": "2026-12-25T02:34:12.310Z",
+ "connexion_ms": 2875,
+ "gestes": [
+  {
+   "nom": "responsable : 78 à Matériel commandé à la main",
+   "vu": {
+    "gl": "glissé",
+    "ecran": [
+     "Chantiers dans :Signé · 4Matériel commandé · 2Planifié …",
+     "Villa El Amrani reste à l’étape « Signé » : Passage à «…"
+    ],
+    "passer_outre": 0,
+    "colonne": "Signé\n4 :: Villa El Amrani | Témara | Ré",
+    "route": {
+     "s": 409,
+     "d": "Passage à « Matériel commandé » refusé : aucun bon de c…"
+    },
+    "statut": "signe"
+   },
+   "ms": 12213,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S19-responsable-01-responsable-78-à-Matériel-commandé-à-la-main.png",
+   "reponses_api_lues": 12,
+   "http": [
+    "409 PATCH /api/django/installations/chantiers/78/ :: Passage à « Matériel commandé » refusé : aucun bon de commande fournisseur de ce chantier n'est envoyé. Créez le bon de commande depuis l'approvisionnement du chantier puis envoyez-le au fournisseur : le chantier passera"
+   ],
+   "console": [
+    "Failed to load resource: the server responded with a status of 409 (Conflict)"
+   ],
+   "ecrit": [
+    "PATCH /api/django/installations/chantiers/78/ 409 {\"statut\":\"materiel_commande\"}"
+   ]
+  }
+ ],
+ "argentServi": [
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/"
+ ],
+ "fin": "2026-12-25T02:34:24.592Z"
+}

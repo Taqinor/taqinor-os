@@ -90,8 +90,10 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: le « Document as-built » s'appelle « Plan de recollement (as-built) ».
 #: 7 (24/12/2026) : le plan de pose dessine les obstacles à leur taille et à
 #: leur place (lot 69, obstacles).
+#: 8 (24/12/2026) : le dessin du schéma porte les sections des câbles de la
+#: nomenclature, avec ou sans cheminement tracé.
 #: 9 (24/12/2026) : les panneaux sont numérotés sans trou sur le plan de pose,
-#: le plan de câblage et les chaînes (8 est pris par un autre lot en cours).
+#: le plan de câblage et les chaînes ; un pan câblé garde les siens.
 VERSION_RENDU = 9
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
@@ -100,7 +102,8 @@ VERSION_RENDU = 9
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    9: '41a013664f900543faa6b8781297ca715a419ec503af1f59f8bb5f35c1aba9e9',
+    9: '5b7476e42e2fb61f1983220369795420e261234476192d15273736b7b2e93aab',
+    8: 'e249585cb09b511a0cb07616b497d5e8b48d1bd81ece7487ec8857bef843ef5b',
     7: '060cbac416bc726f9ec07c493db0b7c1bb15142d9cd7fc893b7111b74ca0af7b',
     6: '9a67901a48ef58ac68b288fc37206df71adcbfa72cf6a5834196e116afdf5ad7',
     5: 'f0271ed683853628ee679dc7cf169137ae8ca15e30538069128e8350e40ccb40',

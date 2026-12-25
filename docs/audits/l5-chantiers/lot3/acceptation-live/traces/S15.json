@@ -1,0 +1,228 @@
+{
+ "profil": "rev_responsable",
+ "parcours": "S15",
+ "debut": "2026-12-25T02:22:08.636Z",
+ "connexion_ms": 2794,
+ "gestes": [
+  {
+   "nom": "en-tête de la Réception contre la fiche",
+   "vu": {
+    "reception": {
+     "pose": "ur · pose le jeudi 17 déc. · Équipe Youssef | Tout est enregistré",
+     "equipe": "c. · Équipe Youssef | Tout est enregistré | 1 Vérifier "
+    },
+    "json": {
+     "date": "2026-12-17"
+    },
+    "fiche_json": "2026-12-17",
+    "fiche": {
+     "pose": "ire, posé il y a 8 jours | Ce que voit le client | Aujourd'hui | ",
+     "equipe": "bre, Équipe Youssef | Signé | — étape faite | à renseig"
+    }
+   },
+   "ms": 15142,
+   "url": "/chantiers?id=75",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 32 400 DH",
+    " 24 300 DH",
+    "300 DH",
+    "000 DH",
+    "700 DH",
+    "300 DH"
+   ],
+   "capture": "S15-01-en-tête-de-la-Réception-contre-la-fiche.png",
+   "reponses_api_lues": 34,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "ajouter la réserve bloquante",
+   "vu": {
+    "voie": "api (l’écran Réception ne crée jamais de réserve bloquante)",
+    "s": 201,
+    "id": 4,
+    "avant": 2,
+    "apres": 3,
+    "a_lecran": true
+   },
+   "ms": 5985,
+   "url": "/chantiers/reception?id=75",
+   "texte": "Réception avec le client | Réception — Omar Chraibi, Rabat | 14 panneaux · 8,1 kWc · 1 onduleur · pose le jeudi 17 déc. · Équipe Youssef | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 3 ouvertes | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | À faire avec le client | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 3 réserves notées | Ajouter une photo | Goulotte du garage à refixer | Responsable : Équipe Karim | Ouverte · à lever avant le 29 déc. | Lever | Retirer | Ajouter une photo | Étiquetage du tableau AC à compléter | Responsable : Équipe Hamza | Ouverte · à lever avant le 31 déc. | Lever | Retirer | Ajouter une photo | Saisie de contrôle | Ouverte · bloquante · à lever avant le 1 janv. | ",
+   "dh": [
+    "300 DH"
+   ],
+   "capture": "S15-02-ajouter-la-réserve-bloquante.png",
+   "reponses_api_lues": 10,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "photo de la réserve, à l’écran",
+   "vu": {
+    "image": 1,
+    "largeur": 480,
+    "json": false,
+    "bloquante": true
+   },
+   "ms": 6218,
+   "url": "/chantiers/reception?id=75",
+   "texte": "Réception avec le client | Réception — Omar Chraibi, Rabat | 14 panneaux · 8,1 kWc · 1 onduleur · pose le jeudi 17 déc. · Équipe Youssef | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 3 ouvertes | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | À faire avec le client | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 3 réserves notées | Ajouter une photo | Goulotte du garage à refixer | Responsable : Équipe Karim | Ouverte · à lever avant le 29 déc. | Lever | Retirer | Ajouter une photo | Étiquetage du tableau AC à compléter | Responsable : Équipe Hamza | Ouverte · à lever avant le 31 déc. | Lever | Retirer | Saisie de contrôle | Ouverte · bloquante · à lever avant le 1 janv. | Lever | Retirer | Ph",
+   "dh": [
+    "300 DH"
+   ],
+   "capture": "S15-03-photo-de-la-réserve-à-l-écran.png",
+   "reponses_api_lues": 10,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/records/attachments/ 201 ----…\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\ninstallations.installation\r\n----…\r\nContent-Disposition: form-data; name=\"id",
+    "POST /api/django/installations/chantiers/75/reserves/4/photo/ 200 {\"photo\":153}"
+   ]
+  },
+  {
+   "nom": "réserve avec mémo",
+   "vu": {
+    "intervention": 15,
+    "memo": 201,
+    "reserve": 201,
+    "lecteur": 1,
+    "bloc": 0,
+    "json_memo": false
+   },
+   "ms": 6886,
+   "url": "/chantiers/reception?id=75",
+   "texte": "Réception avec le client | Réception — Omar Chraibi, Rabat | 14 panneaux · 8,1 kWc · 1 onduleur · pose le jeudi 17 déc. · Équipe Youssef | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 4 ouvertes | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | À faire avec le client | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 4 réserves notées | Ajouter une photo | Goulotte du garage à refixer | Responsable : Équipe Karim | Ouverte · à lever avant le 29 déc. | Lever | Retirer | Ajouter une photo | Étiquetage du tableau AC à compléter | Responsable : Équipe Hamza | Ouverte · à lever avant le 31 déc. | Lever | Retirer | Saisie de contrôle | Ouverte · bloquante · à lever avant le 1 janv. | Lever | Retirer | Aj",
+   "dh": [
+    "300 DH"
+   ],
+   "capture": "S15-04-réserve-avec-mémo.png",
+   "reponses_api_lues": 11,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "une réserve sans photo ni mémo",
+   "vu": {
+    "id": 1,
+    "d": "Goulotte du garage à refixer",
+    "cles_servies": false
+   },
+   "ms": 1083,
+   "url": "/chantiers/reception?id=75",
+   "texte": "Réception avec le client | Réception — Omar Chraibi, Rabat | 14 panneaux · 8,1 kWc · 1 onduleur · pose le jeudi 17 déc. · Équipe Youssef | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 4 ouvertes | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | À faire avec le client | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 4 réserves notées | Ajouter une photo | Goulotte du garage à refixer | Responsable : Équipe Karim | Ouverte · à lever avant le 29 déc. | Lever | Retirer | Ajouter une photo | Étiquetage du tableau AC à compléter | Responsable : Équipe Hamza | Ouverte · à lever avant le 31 déc. | Lever | Retirer | Saisie de contrôle | Ouverte · bloquante · à lever avant le 1 janv. | Lever | Retirer | Aj",
+   "dh": [
+    "300 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "retirer la réserve contrôle",
+   "vu": {
+    "ouvrir": "clic",
+    "champ_motif": 1,
+    "confirmer": "clic",
+    "ouvertes": 3,
+    "retrait": {
+     "le": "2026-12-25T02:22:50+00:00",
+     "par": "Responsable",
+     "motif": "Saisie par erreur pendant l’essai"
+    }
+   },
+   "ms": 10435,
+   "url": "/chantiers/reception?id=75",
+   "texte": "Réception avec le client | Réception — Omar Chraibi, Rabat | 14 panneaux · 8,1 kWc · 1 onduleur · pose le jeudi 17 déc. · Équipe Youssef | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 3 ouvertes | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | À faire avec le client | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 3 réserves notées | 1 retirée | Une réserve n'empêche pas de signer. | Ajouter une photo | Goulotte du garage à refixer | Responsable : Équipe Karim | Ouverte · à lever avant le 29 déc. | Lever | Retirer | Ajouter une photo | Étiquetage du tableau AC à compléter | Responsable : Équipe Hamza | Ouverte · à lever avant le 31 déc. | Lever | Retirer | Ajouter une photo | Saisie de contrôle ",
+   "dh": [
+    "300 DH"
+   ],
+   "capture": "S15-06-retirer-la-réserve-contrôle.png",
+   "reponses_api_lues": 19,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/installations/chantiers/75/reserves/4/retirer/ 200 {\"motif\":\"Saisie par erreur pendant l’essai\"}"
+   ]
+  },
+  {
+   "nom": "retirer la réserve mémo",
+   "vu": {
+    "ouvrir": "clic",
+    "champ_motif": 1,
+    "confirmer": "clic",
+    "ouvertes": 2,
+    "retrait": {
+     "le": "2026-12-25T02:23:00+00:00",
+     "par": "Responsable",
+     "motif": "Saisie par erreur pendant l’essai"
+    }
+   },
+   "ms": 10089,
+   "url": "/chantiers/reception?id=75",
+   "texte": "Réception avec le client | Réception — Omar Chraibi, Rabat | 14 panneaux · 8,1 kWc · 1 onduleur · pose le jeudi 17 déc. · Équipe Youssef | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 2 ouvertes | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | À faire avec le client | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 2 réserves notées | 2 retirées | Une réserve n'empêche pas de signer. | Ajouter une photo | Goulotte du garage à refixer | Responsable : Équipe Karim | Ouverte · à lever avant le 29 déc. | Lever | Retirer | Ajouter une photo | Étiquetage du tableau AC à compléter | Responsable : Équipe Hamza | Ouverte · à lever avant le 31 déc. | Lever | Retirer | Réserve retirée. | Photo | Ajouter | R",
+   "dh": [
+    "300 DH"
+   ],
+   "capture": "S15-07-retirer-la-réserve-mémo.png",
+   "reponses_api_lues": 18,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/installations/chantiers/75/reserves/5/retirer/ 200 {\"motif\":\"Saisie par erreur pendant l’essai\"}"
+   ]
+  },
+  {
+   "nom": "après retrait : comptes, fil, réception",
+   "vu": {
+    "ligne": "Retirée le 25 déc. par Responsable · motif : Saisie par…",
+    "fil": [
+     "Responsable · 2026-12-25T02:23 · Réserve retirée (saisi…",
+     "Responsable · 2026-12-25T02:22 · Réserve retirée (saisi…"
+    ],
+    "a_emettre": "le nom figure encore au JSON réception (lire S15-recept…",
+    "avant": 2,
+    "apres": 4
+   },
+   "ms": 8769,
+   "url": "/chantiers/reception?id=75",
+   "texte": "Réception avec le client | Réception — Omar Chraibi, Rabat | 14 panneaux · 8,1 kWc · 1 onduleur · pose le jeudi 17 déc. · Équipe Youssef | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 2 ouvertes | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | À faire avec le client | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 2 réserves notées | 2 retirées | Une réserve n'empêche pas de signer. | Ajouter une photo | Goulotte du garage à refixer | Responsable : Équipe Karim | Ouverte · à lever avant le 29 déc. | Lever | Retirer | Ajouter une photo | Étiquetage du tableau AC à compléter | Responsable : Équipe Hamza | Ouverte · à lever avant le 31 déc. | Lever | Retirer | Saisie de contrôle | Retirée le 25 déc",
+   "dh": [
+    "300 DH"
+   ],
+   "capture": "S15-08-après-retrait-comptes-fil-réception.png",
+   "reponses_api_lues": 11,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "aperçu du procès-verbal, sans émettre",
+   "vu": {
+    "telecharge": true,
+    "fichier": "S15-pv-apercu.pdf (chercher « Saisie de contrôle » : attendu absent)"
+   },
+   "ms": 2425,
+   "url": "/chantiers/reception?id=75",
+   "texte": "Réception avec le client | Réception — Omar Chraibi, Rabat | 14 panneaux · 8,1 kWc · 1 onduleur · pose le jeudi 17 déc. · Équipe Youssef | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 2 ouvertes | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | À faire avec le client | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 2 réserves notées | 2 retirées | Une réserve n'empêche pas de signer. | Ajouter une photo | Goulotte du garage à refixer | Responsable : Équipe Karim | Ouverte · à lever avant le 29 déc. | Lever | Retirer | Ajouter une photo | Étiquetage du tableau AC à compléter | Responsable : Équipe Hamza | Ouverte · à lever avant le 31 déc. | Lever | Retirer | Saisie de contrôle | Retirée le 25 déc",
+   "dh": [
+    "300 DH"
+   ],
+   "capture": "S15-09-aperçu-du-procès-verbal-sans-émettre.png",
+   "reponses_api_lues": 1,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "montant @ /installations/chantiers/75/argent/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/"
+ ],
+ "fin": "2026-12-25T02:23:16.518Z"
+}

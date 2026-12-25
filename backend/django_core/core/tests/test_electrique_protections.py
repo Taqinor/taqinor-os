@@ -8,9 +8,13 @@ seul endroit où une erreur de comparaison (``>`` au lieu de ``>=``) se voit.
 Aucune base de données : ``unittest`` pur.
 """
 
+import dataclasses
+import random
+import re
 import unittest
 
-from core.electrique.chaines import concevoir_chaines
+from core.electrique.cables import dimensionner_cables
+from core.electrique.chaines import _verdicts_tension, concevoir_chaines
 from core.electrique.onduleurs import dimensionner_onduleurs
 from core.electrique.protections import (
     MOTIF_REGIME_NON_PRECISE,
@@ -230,6 +234,120 @@ class SectionneurEtDisjoncteur(unittest.TestCase):
 
     def test_parafoudre_ac_present(self):
         self.assertIsNotNone(_repere(_protections(_entree()), "PAC1"))
+
+
+class TensionAssigneeDuMaterielDc(unittest.TestCase):
+    """Jamais un organe ou un câble dont la tension assignée est inférieure au
+    Voc à froid d'une chaîne : il est choisi plus haut, ou c'est BLOQUANT."""
+
+    CODE = "CH_VOC_FROID_AU_DESSUS_ORGANES_DC"
+
+    def _dossier(self, voc=49.0, longueur=21, catalogue=(), n_mppt=2,
+                 nb_modules=42, froid=4.2, v_max=1100.0, dc_m=15.0):
+        return EntreeElectrique(
+            module=SpecModule(vmp_v=voc * 0.84, voc_v=voc, isc_a=18.5,
+                              imp_a=17.4, pmax_wc=715.0,
+                              temp_coeff_voc_pct_c=-0.25,
+                              temp_coeff_pmax_pct_c=-0.29),
+            onduleur=SpecOnduleur(n_mppt=n_mppt, mppt_v_min=160.0,
+                                  mppt_v_max=1000.0, v_max_abs=v_max,
+                                  i_max_mppt_a=200.0, ac_kw=30.0, phases=3,
+                                  v_demarrage_v=180.0),
+            groupes=(GroupePan("Sud", nb_modules, 180.0, 15.0),),
+            dc_m=dc_m, ac_m=10.0, phases=3, temp_froid_c=froid,
+            longueur_chaine_forcee=longueur, tensions_organes_dc=catalogue)
+
+    def _sorties(self, entree, a_la_main=None):
+        chaines = concevoir_chaines(entree)
+        if a_la_main:
+            chaines = self._cable_a_la_main(entree, chaines, a_la_main)
+        protections = concevoir_protections(
+            entree, chaines, dimensionner_onduleurs(entree))
+        cables = dimensionner_cables(entree, chaines, protections)
+        textes = [p.calibre for p in protections.protections
+                  if p.repere in ("F1", "PDC1", "QDC1")]
+        textes += [c.designation for c in cables.cables if c.repere == "W1"]
+        return chaines, textes
+
+    def _bloquant(self, chaines):
+        return [v for v in chaines.verdicts if v.code == self.CODE]
+
+    def _cable_a_la_main(self, entree, chaines, nombre):
+        """Les mêmes chaînes portées à ``nombre`` panneaux par une saisie dans
+        l'atelier, jugées comme il les juge (``_verdicts_tension``)."""
+        f, verdicts = chaines.fenetre, []
+        posees = tuple(dataclasses.replace(
+            c, nb_modules=nombre, voc_froid_v=f.voc_froid_unitaire_v * nombre)
+            for c in chaines.chaines)
+        bloquants = _verdicts_tension(posees, entree.onduleur, f, [], verdicts)
+        return dataclasses.replace(chaines, chaines=posees,
+                                   bloquants=tuple(bloquants),
+                                   verdicts=tuple(verdicts))
+
+    def test_la_longueur_imposee_de_21_panneaux_est_refusee(self):
+        chaines, textes = self._sorties(self._dossier())
+        self.assertFalse(chaines.longueur_forcee_acceptee)
+        self.assertTrue(any("matériel DC de 1000 V" in b
+                            for b in chaines.bloquants), chaines.bloquants)
+
+    def test_le_dimensionnement_automatique_reste_sous_1000_v(self):
+        chaines, textes = self._sorties(self._dossier(longueur=None))
+        self.assertEqual(self._bloquant(chaines), [])
+        self.assertLessEqual(max(c.voc_froid_v for c in chaines.chaines), 1000)
+        self.assertEqual(sum(c.nb_modules for c in chaines.chaines), 42)
+
+    def test_21_panneaux_cables_a_la_main_sont_un_bloquant_dit(self):
+        entree = self._dossier(longueur=None)
+        verdict, = self._bloquant(self._sorties(entree, 21)[0])
+        self.assertEqual(verdict.statut, "bloquant")
+        for morceau in ("chaînes CH1, CH2, CH3 : 1082,5 V à 4 °C", "1000 V DC",
+                        "sectionneur, parafoudre",
+                        "réduisez à 19 panneaux par chaîne"):
+            self.assertIn(morceau, verdict.libelle)
+
+    def test_le_materiel_du_catalogue_assez_haut_est_choisi(self):
+        chaines, textes = self._sorties(self._dossier(catalogue=(
+            ("sectionneur", 1500.0), ("sectionneur", 1200.0),
+            ("parafoudre", 1500.0))))
+        self.assertTrue(chaines.longueur_forcee_acceptee)
+        self.assertEqual(self._bloquant(chaines), [])
+        self.assertTrue(any(t.startswith("1200 V DC, ") for t in textes))
+        self.assertTrue(any("H1Z2Z2-K 1500 V DC" in t for t in textes))
+
+    def test_sous_1000_v_les_textes_ne_changent_pas(self):
+        _chaines, textes = self._sorties(self._dossier(
+            longueur=14, catalogue=(("sectionneur", 1500.0),)))
+        self.assertIn("1000 V DC, In 20 kA, Up ≤ 4 kV", textes)
+        self.assertTrue(all("1000 V DC" in t for t in textes), textes)
+
+    def test_propriete_sur_200_chaines(self):
+        tirage = random.Random(1071)
+        au_dessus = 0
+        for _ in range(200):
+            entree = self._dossier(
+                voc=tirage.uniform(38.0, 53.0),
+                longueur=tirage.choice([None] + list(range(8, 30))),
+                n_mppt=tirage.choice([1, 2, 3]),
+                nb_modules=tirage.randrange(10, 140),
+                froid=tirage.uniform(-15.0, 15.0),
+                v_max=tirage.choice([0.0, 800.0, 1000.0, 1100.0, 1500.0]),
+                dc_m=tirage.choice([0.0, 5.0, 15.0]),
+                catalogue=tuple(
+                    (organe, tirage.choice([600.0, 1200.0, 1500.0]))
+                    for organe in ("sectionneur", "parafoudre", "fusible")
+                    if tirage.random() < 0.6))
+            nombre = tirage.choice([None] + list(range(8, 40)))
+            chaines, textes = self._sorties(entree, nombre)
+            voc = max(c.voc_froid_v for c in chaines.chaines)
+            au_dessus += voc > 1000.0
+            for texte in textes:
+                assignee = float(re.search(
+                    r"(\d+)(?:,\d+)? V DC", texte.replace("\u202f", "")
+                    .replace("\xa0", "")).group(1))
+                self.assertGreaterEqual(assignee + 1e-6, voc, texte)
+                if "à prévoir" in texte:
+                    self.assertTrue(chaines.bloquants, texte)
+        self.assertGreater(au_dessus, 80)
 
 
 class DifferentielEtTerre(unittest.TestCase):

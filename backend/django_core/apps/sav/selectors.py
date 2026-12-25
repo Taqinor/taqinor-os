@@ -19,9 +19,10 @@ CLAUDE.md — les lectures cross-app passent par les selectors de l'app cible).
 from django.utils import timezone
 
 from .models import (
-    Equipement, EquipeMaintenance, KbArticle, Ticket, TicketActivity,
-    TicketSatisfaction,
+    ContratMaintenance, Equipement, EquipeMaintenance, KbArticle, Ticket,
+    TicketActivity, TicketSatisfaction,
 )
+from .textes_reserves import sans_montant, valeur_historique
 
 
 def reconcile_serials_to_equipements(company, produit_id, serials):
@@ -235,7 +236,6 @@ def client_a_contrat_actif(client, company):
     (aucun objet exposé) — le point d'entrée que ``apps.sav.receivers``
     utilise pour décider de proposer (ou non) un contrat d'entretien à la
     réception d'un chantier."""
-    from .models import ContratMaintenance
 
     if client is None:
         return False
@@ -841,7 +841,9 @@ def tickets_similaires(ticket, *, limit=5):
             'produit_nom': getattr(cand.equipement, 'produit', None)
             and cand.equipement.produit.nom,
             'cause_nom': getattr(cand.cause, 'nom', None),
-            'resume_resolution': (cand.description or '')[:300],
+            # Masqué AVANT la coupe : un montant tronqué ne doit pas passer.
+            'resume_resolution': sans_montant(
+                cand.description or '', None, cand, 'description')[:300],
             'date_resolution': (
                 cand.date_resolution.isoformat()
                 if cand.date_resolution else None),
@@ -884,7 +886,7 @@ def pieces_compatibles(company, produit_equipement_id):
             'piece_id': piece.id,
             'nom': piece.nom,
             'sku': getattr(piece, 'sku', '') or '',
-            'note': cp.note,
+            'note': sans_montant(cp.note, None, cp, 'note'),
             'remplace_par_id': remplace_par.id if remplace_par else None,
             'remplace_par_nom': remplace_par.nom if remplace_par else None,
         })
@@ -1101,7 +1103,7 @@ def kb_articles_pertinents(company, texte, *, limit=3):
     scored.sort(key=lambda pair: (-pair[0], -pair[1].pk))
     return [
         {'id': art.id, 'titre': art.titre,
-         'extrait': (art.corps or '')[:300]}
+         'extrait': sans_montant(art.corps or '', None, art, 'corps')[:300]}
         for _score, art in scored[:limit]
     ]
 
@@ -1416,9 +1418,9 @@ def ticket_chatter_envelope(ticket):
         'kind': a.kind,
         'field': a.field or '',
         'field_label': a.field_label or '',
-        'old_value': a.old_value or '',
-        'new_value': a.new_value or '',
-        'body': a.body or '',
+        'old_value': valeur_historique(a, 'old_value'),
+        'new_value': valeur_historique(a, 'new_value'),
+        'body': sans_montant(a.body or '', None, a, 'body'),
         'user_username': a.user.username if a.user_id else None,
         'created_at': a.created_at,
         'source': 'sav.ticketactivity',
@@ -1646,7 +1648,7 @@ def journal_appels(company, *, date_debut=None, date_fin=None, issue=None,
         'issue_label': dict(TicketActivity.OUTCOMES).get(a.outcome, a.outcome),
         'utilisateur': getattr(a.user, 'username', None),
         'created_at': a.created_at,
-        'notes': a.body,
+        'notes': sans_montant(a.body, None, a, 'body'),
     } for a in qs]
 
 

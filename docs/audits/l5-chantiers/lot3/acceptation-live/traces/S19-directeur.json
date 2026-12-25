@@ -1,0 +1,99 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S19-directeur",
+ "debut": "2026-12-25T02:33:27.473Z",
+ "connexion_ms": 2902,
+ "gestes": [
+  {
+   "nom": "commander les manques de 78",
+   "vu": {
+    "avant": "signe",
+    "voie": "détail puis api",
+    "ouvrir": "absent",
+    "dialogue": "Chantier — CHT-202612-0011 | Villa El Amrani — Témara | CHT-202612-0011 · Résidentiel · 8 panneaux · 4,6 kWc ·…",
+    "creer": "pas de dialogue de commande",
+    "rep": {
+     "s": 409,
+     "bons": [],
+     "d": "Aucun manque à commander pour ce chantier."
+    },
+    "bons": [],
+    "apres": {
+     "statut": "signe"
+    }
+   },
+   "ms": 26890,
+   "url": "/chantiers?id=78",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH",
+    "960 DH"
+   ],
+   "capture": "S19-directeur-01-commander-les-manques-de-78.png",
+   "reponses_api_lues": 32,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "78 reste Signé, raison lue à l’écran",
+   "vu": {
+    "statut": "signe",
+    "ecran": null
+   },
+   "ms": 8176,
+   "url": "/chantiers?id=78",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH",
+    "960 DH"
+   ],
+   "capture": "S19-directeur-02-78-reste-Signé-raison-lue-à-l-écran.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "le brouillon dans la liste des bons",
+   "vu": {
+    "bons": [],
+    "url": "stock/bons-commande-fournisseur",
+    "visible": false
+   },
+   "ms": 6508,
+   "url": "/stock/bons-commande-fournisseur",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | STOCK | DIRECTEUR | Produits | Catégories & marques | Fournisseurs | Mouvements | Conformité fournisseurs | Commandes fournisseur | Modèles de commande | Réceptions fournisseur | Factures fournisseur | Retours fournisseur | Paiements fournisseur | Import OCR | Lots (FEFO) | Inventaires annuels | Revalorisations | Conditionnements | Nomenclatures (kits) | Tableau de bord entrepôt | Casiers | Poste scanner | Picking | Quais et rendez-vous | Expéditions | Qualité et rappels | Consignation | Remises arrière (RFA) | Dépôts tiers (3PL) | Toutes les apps | Déconnexion | STOCK | Stock | Bons de commande fournisseur | 1 | FR | Clair | Système | Sombre | R | rev_directeur | Bons de commande fournisseur | 1 bon(s) de commande | Modèles | Achats hors contrat | Nouveau bon de commande | Tous les statuts | En attente de réception (1) | Colonnes | 6/6 | E",
+   "dh": [
+    "500,00 MAD"
+   ],
+   "capture": "S19-directeur-03-le-brouillon-dans-la-liste-des-bons.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/78/argent/",
+  "prix_achat @ /stock/bons-commande-fournisseur/"
+ ],
+ "fin": "2026-12-25T02:34:09.391Z"
+}

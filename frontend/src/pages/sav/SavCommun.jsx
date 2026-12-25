@@ -2,15 +2,18 @@
 // équipements, contrats de maintenance, réclamations garantie). Chacune
 // existait en plusieurs copies recopiées à l'identique ; une seule ici.
 import { useState } from 'react'
-import { AlertTriangle, Check, ChevronRight, Download, RotateCcw, X } from 'lucide-react'
+import { AlertTriangle, Check, ChevronRight, Download, Lock, RotateCcw, X } from 'lucide-react'
 import importApi from '../../api/importApi'
+import { champsMontantReserve, TEXTE_MONTANT_RESERVE } from '../../lib/champsIgnores'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
 import BarcodeScanner from '../../features/pwa/BarcodeScanner'
 import {
   Button, Card, EmptyState, FormField, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
   Skeleton, Spinner,
 } from '../../ui'
+import { phraseTicketsSav } from '../../features/installations/fiche/phrases'
 import { TICKET_TYPES } from '../../features/sav/ticketStatuses'
+import useDroitMetier from '../../features/sav/useDroitMetier'
 
 // Passe-outre du directeur (03/12/2026) — « Supprimer le ticket », au seul Directeur.
 export { default as SupprimerTicketDirecteur } from './SupprimerTicketDirecteur'
@@ -29,12 +32,29 @@ export function CollapsibleSection({ icon: Icon, title, children }) {
   )
 }
 
+/** Sous un champ que l'enregistrement a laissé intact (`champs_ignores` de la réponse). */
+export function AvisMontantReserve({ reponse, champ }) {
+  if (!champsMontantReserve(reponse).includes(champ)) return null
+  return <p className="form-error" role="status">{TEXTE_MONTANT_RESERVE}</p>
+}
+
 /** Squelette de liste pendant le chargement. */
 export function SqueletteListe({ lignes = 5 }) {
   return (
     <Card className="space-y-2 p-4">
       {Array.from({ length: lignes }).map((_, i) => <Skeleton key={i} className="h-9 w-full" />)}
     </Card>
+  )
+}
+
+/** P49-03 — l'écran Tickets SAV d'un compte qui n'a pas le droit de les lire :
+    la phrase de la fiche du chantier, sans compte ni « Réessayer ». */
+export function TicketsReserves() {
+  return (
+    <div className="ui-root flex flex-col gap-5 p-1">
+      <h1 className="font-display text-2xl font-bold tracking-tight">Tickets SAV</h1>
+      <EmptyState icon={Lock} title={phraseTicketsSav({ motif: 'réservés au SAV' })} />
+    </div>
   )
 }
 
@@ -100,9 +120,12 @@ export function ScannerQrPleinEcran({ onDetected, onClose }) {
   )
 }
 
-/** Export Excel de la liste affichée (`cible` = cible d'import/export). */
+/** Export Excel de la liste affichée (`cible` = cible d'import/export).
+    P47-07 — absent sans `sav_export`, le droit que le serveur exige pour les deux cibles SAV. */
 export function BoutonExportExcel({ cible, ids }) {
   const [busy, setBusy] = useState(false)
+  const peutExporter = useDroitMetier('sav_export')
+  if (!peutExporter) return null
   return (
     <Button variant="outline" size="sm" disabled={busy}
             onClick={() => {

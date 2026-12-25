@@ -4,6 +4,7 @@ import TaqinorMark from '../ui/TaqinorMark'
 import { voice } from '../lib/voice'
 import { isPortalUser } from '../features/portail/portalScope'
 import { signalerAccueilOuvert } from './accueilOuvert'
+import { isNewUser } from '../features/onboarding/productTours'
 
 /* VX156 — LE MOMENT D'ACCUEIL : à la toute première connexion, un panneau
    one-shot (mot-symbole animé + phrase de mission + « Commencer »), affiché
@@ -32,6 +33,10 @@ function markSeen() {
   }
 }
 
+/* T4-J6 — « première connexion » : un compte de plus de 30 jours (même règle que les visites
+   guidées) n'est plus accueilli, même sur un téléphone neuf. Date non servie : comme avant. */
+const compteRecent = (user) => !user.date_joined || isNewUser(user)
+
 export default function WelcomeMoment() {
   // Ne s'affiche que pour un utilisateur connecté (première connexion réelle).
   const user = useSelector((s) => s.auth?.user)
@@ -42,8 +47,11 @@ export default function WelcomeMoment() {
   useEffect(() => {
     // ADOC120 — jamais « Bienvenue chez Taqinor » à un compte PORTAIL : un client
     // verrait la marque ERP par défaut à la place de celle de son prestataire.
+    if (!user || porteeEnAttente || isPortalUser(user) || !compteRecent(user) || seenAlready()) return
+    // Noté dès l'affichage : une page quittée ou rechargée avant « Commencer » ne le ramène pas.
+    markSeen()
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot welcome on first login (D-ENF22)
-    if (user && !porteeEnAttente && !isPortalUser(user) && !seenAlready()) setOpen(true)
+    setOpen(true)
   }, [user, porteeEnAttente])
 
   // C11 — tant que l'accueil est affiché, la visite guidée de l'écran attend.
@@ -53,10 +61,7 @@ export default function WelcomeMoment() {
     return () => signalerAccueilOuvert(false)
   }, [affiche])
 
-  const dismiss = () => {
-    markSeen()
-    setOpen(false)
-  }
+  const dismiss = () => setOpen(false)
 
   if (!open || isPortalUser(user)) return null
 
@@ -95,7 +100,7 @@ export default function WelcomeMoment() {
           <button
             type="button"
             onClick={dismiss}
-            className="text-xs text-muted-foreground hover:text-foreground"
+            className="min-h-11 px-4 text-sm text-muted-foreground hover:text-foreground"
           >
             {voice.welcome.skip}
           </button>

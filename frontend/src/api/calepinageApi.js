@@ -3,7 +3,7 @@ import { makeResourceFactory } from './resource'
 import { publierMateriel } from './calepinageMateriel'
 import { pivot } from './calepinage/_base'
 import { projet } from './calepinage/projet'
-import { simulation } from './calepinage/simulation'
+import { LECTURE_LENTE, simulation } from './calepinage/simulation'
 import { sorties } from './calepinage/sorties'
 
 // ACAL316 — l'en-tête If-Match d'une écriture COMPLÈTE du document (obligatoire côté serveur,
@@ -314,9 +314,10 @@ const calepinageApi = {
     // ACAL149 — la RELECTURE de l'entrée électrique enregistrée + le matériel
     // résolu et les candidats (contrat `calepinage_entree_electrique.json`).
     // Le POST reste `enregistrerEntreeElectrique` (au-dessus).
-    entreeElectrique: (id, config) => api.get(`${pivot(id)}entree-electrique/`, config),
+    // Lectures LOURDES (souvent plus de 20 s sur une pile chargée) : le délai des lectures lourdes.
+    entreeElectrique: (id, config) => api.get(`${pivot(id)}entree-electrique/`, { timeout: LECTURE_LENTE.timeout, ...config }),
     // ACAL617 (contrat calepinage_configurations_onduleur.json) — l'onduleur retenu et ses deux voisins, évalués à chaud ; lecture pure.
-    configurationsOnduleur: (id) => api.get(`${pivot(id)}configurations-onduleur/`), // ACAL
+    configurationsOnduleur: (id) => api.get(`${pivot(id)}configurations-onduleur/`, { timeout: LECTURE_LENTE.timeout }), // ACAL
     // ACAL628 (contrat calepinage_controle_chaine.json) — le verdict d'UNE chaîne sans dessin ; rien n'est écrit.
     controleChaine: (corps) => api.post('/calepinage/calepinages/controle-chaine/', corps), // ACAL
     // ACAL631 (contrat calepinage_import_affectation.json) — un plan de chaînes CSV verdicté ; rien n'est enregistré.

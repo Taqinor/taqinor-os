@@ -171,74 +171,23 @@ def _modules_du_plan(roof_layout, geometrie, affectation=None):
     return modules
 
 
-# ── P100-11 — le tracé d'une chaîne : de voisin en voisin ───────────────────
+# ── Le tracé d'une chaîne : l'ordre des NUMÉROS ────────────────────────────
 
-def _lignes_du_lot(points, axe):
-    """Les indices de ``points`` groupés en lignes parallèles à ``axe`` (vecteur unitaire), les
-    lignes dans l'ordre et chaque ligne parcourue le long de l'axe. Deux centres sont de la même
-    ligne à moins d'un demi-pas (le plus petit écart entre deux modules du lot)."""
-    ux, uy = axe
-    demi_pas = min(math.dist(a, b) for i, a in enumerate(points) for b in points[:i]) / 2.0
-    lignes = []
-    for travers, long, indice in sorted(
-            (y * ux - x * uy, x * ux + y * uy, i) for i, (x, y) in enumerate(points)):
-        if not lignes or travers - lignes[-1][0] > demi_pas:
-            lignes.append((travers, []))
-        lignes[-1][1].append((long, indice))
-    return [[indice for _long, indice in sorted(membres)] for _travers, membres in lignes]
-
-
-def _detour(points, ordre):
-    """La somme des carrés des pas de ``ordre`` : une seule diagonale à travers le champ pèse
-    plus que tous les pas entre voisins qu'elle remplace."""
-    return sum(math.dist(points[a], points[b]) ** 2 for a, b in zip(ordre, ordre[1:]))
-
-
-def _au_plus_court(points, lignes):
-    """Les ``lignes`` parcourues l'une après l'autre, chacune dans le sens qui mène le plus court
-    (les deux sens de chaque ligne sont suivis, le meilleur total est gardé)."""
-    chemins = [(0.0, lignes[0]), (0.0, lignes[0][::-1])]
-    for ligne in lignes[1:]:
-        chemins = [min(((cout + math.dist(points[chemin[-1]], points[sens[0]]) ** 2, chemin + sens)
-                        for cout, chemin in chemins), key=lambda c: c[0])
-                   for sens in (ligne, ligne[::-1])]
-    return min(chemins, key=lambda c: c[0])[1]
-
-
-def _de_voisin_en_voisin(points):
-    """L'ordre (indices) qui relie ``points`` de voisin en voisin : rangée par rangée, ou colonne
-    par colonne, une ligne sur deux en sens inverse. L'ordre reçu est gardé s'il est aussi court."""
-    recu = list(range(len(points)))
-    pas = [(math.dist(a, b), a, b) for i, a in enumerate(points) for b in points[:i]]
-    ecart, a, b = min(pas) if pas else (0.0, None, None)
-    if len(points) < 3 or ecart <= 0:
-        return recu
-    # Les deux plus proches voisins donnent la direction de la pose, pan tourné compris.
-    axe = ((b[0] - a[0]) / ecart, (b[1] - a[1]) / ecart)
-    retenu, cout = recu, _detour(points, recu)
-    for direction in (axe, (-axe[1], axe[0])):
-        lignes = _lignes_du_lot(points, direction)
-        ordre = _au_plus_court(points, lignes)
-        # Le même tracé se lit dans les deux sens : partir du bout le plus proche du premier numéro.
-        ordre = ordre if ordre.index(0) <= len(ordre) // 2 else ordre[::-1]
-        detour = _detour(points, ordre)
-        if detour < cout - 1e-6:
-            retenu, cout = ordre, detour
-    return retenu
-
-
-def _ranger_de_voisin_en_voisin(modules):
-    """P100-11 — le ``rang`` de chaque module dans sa chaîne suit le câble : de voisin en voisin.
-
-    L'affectation dit QUELS modules forment la chaîne ; ses lignes suivent l'ordre du DOCUMENT,
-    qui revient en tête à chaque rangée (ou colonne) : la flèche traversait alors le champ. Seul
-    cet ordre-là est relu ; une table rangée AUTREMENT porte un ordre voulu, gardé tel quel.
-    Pan par pan (une chaîne finit un pan avant le suivant) ; la flèche, « + », « − » et
-    l'attribut ``N`` du DXF lisent tous ce rang. Un module non dessiné garde le sien."""
+def _ranger_dans_l_ordre_des_numeros(modules):
+    """Le ``rang`` de chaque module dans sa chaîne suit les NUMÉROS imprimés (la légende dit « sens de
+    numérotation ») : pan par pan (une chaîne finit un pan avant le suivant), le numéro croissant ;
+    l'ordre du document n'est pas celui des numéros après un ajout à la main. Une table rangée
+    AUTREMENT que le document porte un ordre voulu, gardé tel quel. La flèche, « + », « − » et
+    l'attribut ``N`` du DXF lisent tous ce rang."""
     chaines = {}
     for module in modules:
         if module['rang'] is not None:
             chaines.setdefault(module['chaine'], []).append(module)
+
+    def numero(module):
+        texte = str(module['module']).rpartition('#')[2]
+        return (0, int(texte)) if texte.isdigit() else (1, 0)
+
     for lot in chaines.values():
         rangs = [m['rang'] for m in lot]
         if rangs != sorted(rangs):
@@ -246,10 +195,36 @@ def _ranger_de_voisin_en_voisin(modules):
         pans = {}
         for module in lot:
             pans.setdefault(module['pan'], []).append(module)
-        suite = [siens[i] for siens in pans.values()
-                 for i in _de_voisin_en_voisin([tuple(m['centre']) for m in siens])]
+        suite = [m for siens in pans.values() for m in sorted(siens, key=numero)]
         for module, rang in zip(suite, rangs):
             module['rang'] = rang
+            module['par_numeros'] = True
+
+
+def troncons(modules, points):
+    """Le tracé d'une chaîne coupé à chaque RETOUR de rangée : listes d'indices de ``points``.
+
+    P100-11 — un retour est un pas EN DIAGONALE de la pose dans un même pan (plus d'un demi-pas le
+    long des deux axes) : il n'est pas tiré, la flèche ne traverse pas le champ. Le pas et les axes
+    se lisent sur les deux centres les plus proches (pan tourné compris). Un ordre IMPOSÉ (table
+    rangée à la main, motif) n'est pas coupé : chacun de ses liens porte l'information."""
+    tout = [list(range(len(points)))]
+    paires = [(math.dist(a, b), a, b) for i, a in enumerate(points) for b in points[:i]]
+    ecart, a, b = min((p for p in paires if p[0] > 0), default=(0.0, None, None))
+    if len(points) < 3 or ecart <= 0:
+        return tout
+    ux, uy = (b[0] - a[0]) / ecart, (b[1] - a[1]) / ecart
+    coupes = [[0]]
+    for i in range(1, len(points)):
+        dx, dy = points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]
+        retour = (modules[i].get('pan') == modules[i - 1].get('pan')
+                  and modules[i].get('par_numeros', False)
+                  and min(abs(dx * ux + dy * uy), abs(dy * ux - dx * uy)) > ecart / 2.0)
+        if retour:
+            coupes.append([])
+        coupes[-1].append(i)
+    # Aucun tronçon de deux modules (pose en quinconce) : rien à couper, sinon plus de flèche.
+    return coupes if any(len(c) > 1 for c in coupes) else tout
 
 
 # ── Le plan : géométrie + affectation, rien de recalculé ───────────────────
@@ -331,7 +306,7 @@ def _plan_de_cablage(roof_layout, affectation):
             rang=rangs.get(module['module']),
             couleur=couleurs.get(chaine) if chaine is not None else None,
             manuel=ligne.get('source') == SOURCE_MANUELLE))
-    _ranger_de_voisin_en_voisin(modules)
+    _ranger_dans_l_ordre_des_numeros(modules)
 
     # « Non affectés » : tout module, dessiné ou seulement publié, sans chaîne.
     sans_chaine = {m['module'] for m in modules if m['chaine'] is None}
@@ -496,37 +471,43 @@ def signes_de_bout(premier, dernier, bouts):
 
 def _fleche_de_chaine(modules, vers_feuille, bouts=(True, True)):
     """ACAL643 / ACAL1719 — la flèche d'une chaîne : une ligne brisée par les
-    centres de ses modules, dans l'ordre du câble (leur ``rang``), en encre
-    foncée sur un liseré clair (jamais la teinte des modules qu'elle
-    traverse), pointe pleine sur le dernier, « + » au premier et « − » au
-    dernier."""
+    centres de ses modules, dans l'ordre de leur ``rang``, en encre foncée sur
+    un liseré clair (jamais la teinte des modules qu'elle traverse), une pointe
+    pleine au bout de chaque tronçon (``troncons`` : le retour de rangée n'est
+    pas tiré), « + » au premier module et « − » au dernier."""
     from ..planche import TRAIT_PAN, _n
 
     points = [vers_feuille(m['centre']) for m in modules]
-    (xa, ya), (xb, yb) = points[-2], points[-1]
-    longueur = math.hypot(xb - xa, yb - ya)
-    if longueur == 0:
-        return ''
-    ux, uy = (xb - xa) / longueur, (yb - ya) / longueur
     taille = 2.4
-    base = (xb - ux * taille, yb - uy * taille)
-    pointe = ' '.join('%s,%s' % (_n(x), _n(y)) for x, y in (
-        (xb, yb),
-        (base[0] - uy * taille / 2, base[1] + ux * taille / 2),
-        (base[0] + uy * taille / 2, base[1] - ux * taille / 2)))
-    trace = ' '.join('%s,%s' % (_n(x), _n(y)) for x, y in points)
-    bouts = signes_de_bout(points[0], points[-1], bouts)
-    return ('<g class="fleche-chaine" data-chaine="%s">'
+    traces = []
+    for troncon in troncons(modules, points):
+        if len(troncon) < 2:
+            continue
+        lus = [points[i] for i in troncon]
+        (xa, ya), (xb, yb) = lus[-2], lus[-1]
+        longueur = math.hypot(xb - xa, yb - ya)
+        if longueur == 0:
+            continue
+        ux, uy = (xb - xa) / longueur, (yb - ya) / longueur
+        base = (xb - ux * taille, yb - uy * taille)
+        pointe = ' '.join('%s,%s' % (_n(x), _n(y)) for x, y in (
+            (xb, yb),
+            (base[0] - uy * taille / 2, base[1] + ux * taille / 2),
+            (base[0] + uy * taille / 2, base[1] - ux * taille / 2)))
+        trace = ' '.join('%s,%s' % (_n(x), _n(y)) for x, y in lus)
+        traces.append(
             '<polyline points="%s" fill="none" stroke="%s" '
             'stroke-width="%s" stroke-linejoin="round" />'
             '<polyline points="%s" fill="none" stroke="%s" '
             'stroke-width="%s" />'
             '<polygon points="%s" fill="%s" stroke="%s" stroke-width="%s" />'
-            '%s</g>'
-            % (escape(str(modules[0]['chaine']), quote=True),
-               trace, _LISERE, _n(TRAIT_PAN * 6), trace, _NOIR,
-               _n(TRAIT_PAN * 3), pointe, _NOIR, _LISERE, _n(TRAIT_PAN),
-               bouts))
+            % (trace, _LISERE, _n(TRAIT_PAN * 6), trace, _NOIR,
+               _n(TRAIT_PAN * 3), pointe, _NOIR, _LISERE, _n(TRAIT_PAN)))
+    if not traces:
+        return ''
+    return ('<g class="fleche-chaine" data-chaine="%s">%s%s</g>'
+            % (escape(str(modules[0]['chaine']), quote=True), ''.join(traces),
+               signes_de_bout(points[0], points[-1], bouts)))
 
 
 def _lignes_de_legende(plan):

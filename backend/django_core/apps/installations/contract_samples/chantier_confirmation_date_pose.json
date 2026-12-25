@@ -1,0 +1,93 @@
+{
+  "endpoint": "GET /api/django/installations/chantiers/<int:pk>/confirmation-date-pose/",
+  "forme_serveur": "partielle",
+  "pourquoi": "ACHT1902 (D-CHL5-3, décision de Reda du 23/12/2026) — confirmation de la date de pose. Contrat écrit AVANT le code ; valeurs fictives. UNE source : `apps/installations/confirmation_pose.py` (`confirmation_date_pose(installation)` pour une fiche, `confirmations_date_pose(installations)` en lot, une requête), lue par la page publique (`pose.confirmation_client` de `chantier_suivi_client.json`, forme réduite sans personne), par les trois routes ci-dessous, et à brancher par les lots propriétaires dans « Prêt à poser ? » (point « Le client a confirmé »), la prochaine action (« Confirmer la date avec le client ») et le planning (carte « à confirmer par le client »). RÈGLES : une réponse vaut pour UNE date de pose (règle unique `date_de_pose.py`) ; si la date change, la réponse ne compte plus (`etat` revient à a_confirmer, rien n'est supprimé en base) ; la dernière réponse donnée pour la date en cours fait foi ; rien à confirmer (`etat` = sans_objet) sans date de pose, avec une date passée, ou dès que la pose est commencée (statut « en cours » et au-delà) ou le chantier annulé. FORME BUREAU (les trois routes authentifiées) : {installation, etat, date, confirmee_le, canal, par, date_proposee, proposee_le, tache, peut_confirmer} ; `etat` ∈ sans_objet / a_confirmer / confirmee / autre_date_proposee ; `date` = date de pose concernée ou `null` ; `confirmee_le`, `canal` ∈ lien_client / telephone, `par` seulement quand `etat` = confirmee : `par` = « le client » par le lien, sinon le NOM de la personne qui a coché (prénom et nom, D-CHL5-25, jamais un identifiant) ; `date_proposee` / `proposee_le` / `tache` (id de la tâche créée pour le responsable, `null` si elle n'a pas pu l'être) seulement quand `etat` = autre_date_proposee ; `peut_confirmer` = le compte peut cocher la confirmation par téléphone (même droit que planifier la pose : écriture du chantier par le bureau, le Technicien non) ET `etat` ≠ sans_objet. (1) `GET chantiers/<id>/confirmation-date-pose/` : lecture du module, société + portée, autre société ou hors portée ⇒ 404 ; le lecteur « état seulement » (Commercial) ⇒ 403 en clair. (2) `POST chantiers/<id>/confirmation-date-pose/` corps {date} (AAAA-MM-JJ, obligatoire) : le responsable coche une confirmation reçue par TÉLÉPHONE ; `date` doit être la date de pose en cours, sinon 409 « La date de pose a changé : … » (rien n'est écrit) ; `etat` sans_objet ⇒ 409 en clair ; idempotent (recocher la même date rend le même état, une seule ligne) ; 200 = forme bureau. (3) `GET chantiers/confirmations-date-pose/` : en lot pour le planning et les listes, {confirmations: [forme bureau, …]} des chantiers de la portée dont `etat` ≠ sans_objet, une requête de réponses pour tous. (4) PUBLIQUE, sans compte : `POST /api/django/public/installations/intervention/<token>/date-de-pose/` (jeton EXISTANT du lien « technicien en route », mêmes règles : inconnu, coupé, expiré, intervention ou chantier annulé ⇒ le même 404 neutre {detail: « Lien invalide ou expiré. »}, D-CHL5-16) ; corps {reponse, date, date_proposee} : `reponse` ∈ confirmer / autre_date ; `date` = la date de pose que le client a lue (AAAA-MM-JJ) ; `date_proposee` (AAAA-MM-JJ) obligatoire et seulement pour autre_date, strictement après aujourd'hui, au plus 180 jours plus tard, différente de `date` ; AUCUN champ libre (toute autre clé ⇒ 400) ; 400 dit le champ ; `date` qui n'est plus la date de pose, ou rien à confirmer ⇒ 409 {detail} en clair ; limite de débit propre 10/min par (IP, jeton) ; idempotente : la même réponse rejouée rend le même état sans rien créer de plus (une seule tâche par date proposée). 200 = {confirmation_client: forme réduite de `chantier_suivi_client.json`}. `autre_date` ne change RIEN au planning : une TÂCHE « Le client propose une autre date de pose » est créée sur le chantier pour son responsable (technicien responsable actif, sinon créateur actif), échéance le jour même, visible dans « Mes activités » (tâches de `records.Activity`, patron AMSG96). Aucun envoi vers l'extérieur.",
+  "exemple": {
+    "installation": 12,
+    "etat": "confirmee",
+    "date": "2026-12-23",
+    "confirmee_le": "2026-12-19T10:42:00+00:00",
+    "canal": "telephone",
+    "par": "Salma Idrissi",
+    "date_proposee": null,
+    "proposee_le": null,
+    "tache": null,
+    "peut_confirmer": true
+  },
+  "exemple_a_confirmer": {
+    "installation": 12,
+    "etat": "a_confirmer",
+    "date": "2026-12-23",
+    "confirmee_le": null,
+    "canal": null,
+    "par": null,
+    "date_proposee": null,
+    "proposee_le": null,
+    "tache": null,
+    "peut_confirmer": true
+  },
+  "exemple_autre_date": {
+    "installation": 12,
+    "etat": "autre_date_proposee",
+    "date": "2026-12-23",
+    "confirmee_le": null,
+    "canal": null,
+    "par": null,
+    "date_proposee": "2026-12-28",
+    "proposee_le": "2026-12-19T10:42:00+00:00",
+    "tache": 481,
+    "peut_confirmer": true
+  },
+  "exemple_sans_objet": {
+    "installation": 12,
+    "etat": "sans_objet",
+    "date": null,
+    "confirmee_le": null,
+    "canal": null,
+    "par": null,
+    "date_proposee": null,
+    "proposee_le": null,
+    "tache": null,
+    "peut_confirmer": false
+  },
+  "exemple_lot": {
+    "confirmations": [
+      {
+        "installation": 12,
+        "etat": "a_confirmer",
+        "date": "2026-12-23",
+        "confirmee_le": null,
+        "canal": null,
+        "par": null,
+        "date_proposee": null,
+        "proposee_le": null,
+        "tache": null,
+        "peut_confirmer": true
+      }
+    ]
+  },
+  "exemple_requete_telephone": {
+    "date": "2026-12-23"
+  },
+  "exemple_requete_publique_confirmer": {
+    "reponse": "confirmer",
+    "date": "2026-12-23"
+  },
+  "exemple_requete_publique_autre_date": {
+    "reponse": "autre_date",
+    "date": "2026-12-23",
+    "date_proposee": "2026-12-28"
+  },
+  "exemple_reponse_publique": {
+    "confirmation_client": {
+      "etat": "autre_date_proposee",
+      "date": "2026-12-23",
+      "confirmee_le": null,
+      "canal": null,
+      "date_proposee": "2026-12-28"
+    }
+  },
+  "exemple_erreur_409": {
+    "detail": "La date de pose a changé : elle est maintenant le 24/12/2026. Rechargez la page."
+  }
+}

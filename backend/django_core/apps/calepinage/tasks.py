@@ -505,6 +505,7 @@ def preparer_rapport_etude(job_id=None, company_id=None, calepinage_id=None,
     from core.models import BackgroundJob
 
     from .models import Calepinage
+    from .services.equipements import lecture_sans_relance
     from .services.rapport import RapportRefuse
 
     job = BackgroundJob.objects.filter(pk=job_id).first()
@@ -528,8 +529,8 @@ def preparer_rapport_etude(job_id=None, company_id=None, calepinage_id=None,
         return echec('resultat', motif_livraison)
     job.marquer_progression(5)
     try:
-        octets = preparation_rapport.octets_du_document(
-            calepinage, document, langue)
+        with lecture_sans_relance():  # Lot 69 — un document demandé par une lecture ne relance aucun calcul
+            octets = preparation_rapport.octets_du_document(calepinage, document, langue)
     except RapportRefuse as refus:
         return echec(refus.champ or 'resultat', str(refus))
     except Exception:  # l'issue est publiée, pas avalée
@@ -783,7 +784,7 @@ def _pose_malgre_le_refus_du_moteur(calepinage, relance, etat, echec, materiel_m
 def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
                                nature=NATURE_SIMULATION, reprise=None, forcer=False,
                                variante_id=None):
-    """ACAL2019 (niveau de règles 15) — le bouton « Relancer le moteur » hors requête :
+    """ACAL2019 (niveau de règles 15) — le bouton « Relancer la simulation » hors requête :
     UNE relance FORCÉE du moteur unique (``services.layout.relancer_le_moteur``), qui
     exécute la simulation de la pose (ADEV149) et écrit ``Calepinage.resultat`` ; le job
     publie la même charge que ``simuler_calepinage`` (``elements[0]`` + ``resultat``).

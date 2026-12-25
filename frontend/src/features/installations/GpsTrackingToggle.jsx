@@ -3,6 +3,7 @@ import { LocateFixed, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Button } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import installationsApi from '../../api/installationsApi'
+import { heureMaroc } from '../../lib/dateLocale'
 
 /* ============================================================================
    REVUE CHANTIER 26/10/2026 — le suivi devient AUTOMATIQUE (fondateur : « sans
@@ -189,14 +190,21 @@ function CarteAccord({ onAccepte }) {
       </p>
       <NoticeGeoloc notice={notice} />
       {erreur && <p className="text-[12px] text-warning" role="alert">{erreur}</p>}
-      <Button size="sm" onClick={accepter} loading={busy} disabled={busy}>
+      <Button className="min-h-11" onClick={accepter} loading={busy} disabled={busy}>
         J&apos;ai lu et j&apos;accepte
       </Button>
     </div>
   )
 }
 
-export default function GpsTrackingToggle({ intervention }) {
+/* ACHT1521 (lot 3) — `journeeFinie` : la journée de l'arrêt est finie alors que
+   son statut reste « Sur site » (jour intermédiaire, la pose reprend demain). La
+   règle appartient à l'appelant (« Ma journée »), jamais recopiée ici. Plus aucun
+   relevé n'est pris et la puce le dit ; les positions prises AVANT la fin et
+   gardées hors ligne partent encore, comme à toute fermeture de session (F3).
+   `compact` : puce d'une seule ligne pour le téléphone (texte court visible,
+   libellé entier pour les lecteurs d'écran et l'infobulle). */
+export default function GpsTrackingToggle({ intervention, journeeFinie = false, compact = false }) {
   // L'accord donné ICI bascule le suivi sans attendre le rechargement de la
   // tournée (le serveur, lui, le sait déjà).
   const [accepteIci, setAccepteIci] = useState(false)
@@ -217,7 +225,7 @@ export default function GpsTrackingToggle({ intervention }) {
   const consentement = (accepteIci && intervention?.gps_consentement === 'a_accepter')
     ? 'actif' : intervention?.gps_consentement
   const geoDisponible = typeof navigator !== 'undefined' && !!navigator.geolocation
-  const suivi = sessionOuverte && consentement === 'actif' && geoDisponible && !arrete
+  const suivi = sessionOuverte && !journeeFinie && consentement === 'actif' && geoDisponible && !arrete
 
   const garder = useCallback((point) => {
     const t = tamponRef.current
@@ -257,6 +265,8 @@ export default function GpsTrackingToggle({ intervention }) {
   // dans le corps de l'effet) — seul endroit où `Date.now()` est lu.
   const surPosition = useCallback((position) => {
     setGeoRefusee(false) // autorisation rétablie : la puce repasse au vert
+    // Compact : la panne passagère remplace le texte, un relevé doit la lever.
+    if (compact) setErreur(null)
     const maintenant = Date.now()
     if (maintenant - dernierEnvoiRef.current < PING_MIN_INTERVAL_MS) return
     dernierEnvoiRef.current = maintenant
@@ -287,7 +297,7 @@ export default function GpsTrackingToggle({ intervention }) {
       if (tamponRef.current.length) garder(point)
       else envoyerLive()
     })
-  }, [interventionId, garder, viderTampon])
+  }, [interventionId, garder, viderTampon, compact])
 
   useEffect(() => {
     if (!suivi) return undefined
@@ -309,13 +319,15 @@ export default function GpsTrackingToggle({ intervention }) {
 
   // Retour du réseau : on vide le tampon hors-ligne.
   useEffect(() => {
-    if (!suivi || typeof window === 'undefined') return undefined
+    if (!(suivi || journeeFinie) || typeof window === 'undefined') return undefined
     const enLigne = () => { viderTampon() }
     window.addEventListener('online', enLigne)
     return () => window.removeEventListener('online', enLigne)
-  }, [suivi, viderTampon])
+  }, [suivi, journeeFinie, viderTampon])
 
   if (!sessionOuverte || !consentement) return null
+  // Tour 3 — téléphone : plus de suivi, plus de puce (la maquette n'en montre pas).
+  if (compact && journeeFinie) return null
 
   const ref = intervention?.installation_reference || `#${interventionId}`
 
@@ -325,46 +337,80 @@ export default function GpsTrackingToggle({ intervention }) {
 
   if (consentement !== 'actif') {
     return (
-      <p className="flex items-center gap-1 text-[13px] text-muted-foreground"
+      <p className={`flex items-center gap-1 text-[13px] text-muted-foreground${compact ? ' min-w-0 max-w-full whitespace-nowrap' : ''}`}
         data-testid="gps-non-active">
-        <LocateFixed className="size-3.5" aria-hidden="true" />
-        Suivi de position non activé pour vous
+        <LocateFixed className={compact ? 'size-3.5 shrink-0' : 'size-3.5'} aria-hidden="true" />
+        {compact
+          ? <span className="min-w-0 truncate" title="Suivi de position non activé pour vous">Suivi GPS non activé</span>
+          : 'Suivi de position non activé pour vous'}
       </p>
     )
   }
 
   // 27/10/2026 — puce discrète : verte tant que le suivi tourne, orange dès
   // qu'il est interrompu (refus de l'appareil, appareil sans GPS, refus serveur).
-  const interrompu = !geoDisponible || geoRefusee || arrete
-  const libelle = !geoDisponible
+  const interrompu = !journeeFinie && (!geoDisponible || geoRefusee || arrete)
+  const libelle = journeeFinie
+    ? 'Suivi arrêté · journée terminée'
+    : !geoDisponible
     ? 'Suivi interrompu — géolocalisation indisponible sur cet appareil'
     : geoRefusee
       ? 'Suivi interrompu — autorisez la géolocalisation'
       : arrete ? 'Suivi interrompu' : 'Suivi actif'
+  const panne = geoDisponible && !journeeFinie ? erreur : null
+  const libelleCourt = journeeFinie
+    ? 'Suivi arrêté'
+    : !geoDisponible
+    ? 'Pas de GPS'
+    : geoRefusee
+      ? 'GPS à autoriser'
+      : arrete ? 'Suivi interrompu' : panne ? 'Position indisponible' : 'Suivi actif'
+  const titre = compact
+    ? `${libelle} — intervention ${ref}${panne ? ` — ${panne}` : ''}`
+    : `${journeeFinie ? 'Suivi de position arrêté' : interrompu ? 'Suivi de position interrompu' : 'Suivi de position actif'} — intervention ${ref}`
 
   return (
-    <div className="flex flex-col gap-0.5" data-testid="gps-tracking-toggle">
-      <p className={`flex w-fit flex-wrap items-center gap-1 text-[13px] ${interrompu ? 'text-warning' : 'text-muted-foreground'}`}
+    <div className={`flex flex-col gap-0.5${compact ? ' min-w-0' : ''}`} data-testid="gps-tracking-toggle">
+      <p className={`flex w-fit ${compact ? 'min-w-0 max-w-full flex-nowrap whitespace-nowrap' : 'flex-wrap'} items-center gap-1 text-[13px] ${interrompu ? 'text-warning' : 'text-muted-foreground'}`}
         role="status" data-testid="gps-suivi-puce"
-        title={`${interrompu ? 'Suivi de position interrompu' : 'Suivi de position actif'} — intervention ${ref}`}>
-        <span aria-hidden="true"
-          className={`inline-block size-2 rounded-full ${interrompu ? 'bg-warning' : 'bg-success'}`} />
-        {libelle}
-        <button type="button" className="text-primary underline underline-offset-2"
-          onClick={() => setPourquoi(true)} aria-haspopup="dialog">
-          Pourquoi ?
-        </button>
+        title={titre}>
+        {!compact && <span aria-hidden="true"
+          className={`inline-block size-2 rounded-full ${journeeFinie ? 'bg-muted-foreground' : interrompu ? 'bg-warning' : 'bg-success'}`} />}
+        {compact ? (
+          <button type="button" className="inline-flex min-w-11 max-w-full items-center justify-end gap-1.5"
+            onClick={() => setPourquoi(true)} aria-haspopup="dialog">
+            <span aria-hidden="true"
+              className={`inline-block size-2 shrink-0 rounded-full ${interrompu ? 'bg-warning' : 'bg-success'}`} />
+            <span className="min-w-0 truncate" aria-hidden="true">{libelleCourt}</span>
+            <span className="sr-only">{`${panne ? `${libelle} — ${panne}` : libelle}. Pourquoi ?`}</span>
+          </button>
+        ) : (
+          <>
+            {libelle}
+            <button type="button" className="text-primary underline underline-offset-2"
+              onClick={() => setPourquoi(true)} aria-haspopup="dialog">Pourquoi ?</button>
+          </>
+        )}
       </p>
-      {geoDisponible && erreur && (
+      {!compact && panne && (
         <p className="flex items-center gap-1 text-[13px] text-warning">
-          <ShieldAlert className="size-3" aria-hidden="true" /> {erreur}
+          <ShieldAlert className="size-3" aria-hidden="true" /> {panne}
         </p>
       )}
       {pourquoi && (
         <ResponsiveDialog open onOpenChange={(o) => { if (!o) setPourquoi(false) }}
           title={notice?.titre || 'Information sur la géolocalisation pendant vos interventions'}
-          className="sm:max-w-lg">
+          className="ch-notice-gps sm:max-w-lg">
           <div className="max-h-[70vh] overflow-y-auto px-1 pb-2">
+            {compact && geoRefusee && !journeeFinie && (
+              <p className="flex gap-2 pb-2 text-[14px] font-semibold text-foreground">
+                <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+                Autorisez la géolocalisation pour ce site dans les réglages de votre navigateur.
+              </p>
+            )}
+            {compact && panne && (
+              <p className="pb-2 text-[14px] font-semibold text-foreground" role="status">{panne}</p>
+            )}
             <NoticeGeoloc notice={notice} />
           </div>
         </ResponsiveDialog>
@@ -404,7 +450,7 @@ export function MesPositionsDuJour() {
           <ul className="flex flex-col gap-0.5">
             {positions.map((p) => (
               <li key={p.id}>
-                {new Date(p.captured_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                {heureMaroc(p.captured_at)}
                 {' — '}
                 {p.distance_site_km != null
                   ? `${p.distance_site_km} km du chantier${p.hors_perimetre ? ' (hors périmètre)' : ''}`
