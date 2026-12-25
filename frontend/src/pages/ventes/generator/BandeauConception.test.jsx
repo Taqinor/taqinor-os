@@ -20,6 +20,7 @@ import { conceptionRangee, corpsApercuConception } from './hooks/useConceptionEc
 import { useSaisiesSansLead } from './hooks/useVilleSansLead'
 import ChampVilleSansLead from './ChampVilleSansLead'
 import BandeauxEdition from './BandeauxEdition'
+import CarteLeadClient from './CarteLeadClient'
 
 const CONCEPTION = exempleContrat('ventes', 'conception_lead')
 const MISE_A_JOUR = documentContrat('ventes', 'conception_lead').mettre_a_jour_conception.reponse
@@ -302,5 +303,37 @@ describe('R11-20 — la ville d’un devis sans lead', () => {
     expect(screen.queryByText('Phases du compteur')).toBeNull()
     rerender(<ChampVilleSansLead refus={null} value="" onChange={() => {}} phase="" onPhase={() => {}} />)
     expect(screen.getByText('Phases du compteur')).toBeTruthy()
+  })
+})
+
+const rendreCarteClient = (props) => render(
+  <CarteLeadClient
+    clients={[]} saving={false} errors={{}} editDevis={{ client_nom: 'Client Essai' }}
+    leadId="" clientId="5" leadsListe={[]} selectedLead={null} selectedClient={null}
+    champVille={{ refus: null, value: 'Agadir', onChange: () => {}, phase: 'triphase', onPhase: () => {} }}
+    {...props}
+  />,
+)
+
+describe('R11-20 — devis SANS lead rouvert', () => {
+  it('« Ville » et « Phases du compteur » restent à l\'écran avec un editId', () => {
+    rendreCarteClient({ editId: 77 })
+    expect(screen.getByText('Ville')).toBeTruthy()
+    expect(screen.getByText('Phases du compteur')).toBeTruthy()
+  })
+
+  it('devis avec lead : aucun des deux champs', () => {
+    rendreCarteClient({ editId: 77, leadId: '12' })
+    expect(screen.queryByText('Ville')).toBeNull()
+    expect(screen.queryByText('Phases du compteur')).toBeNull()
+  })
+
+  it('une valeur vidée à la main est signalée, pas une valeur jamais saisie', () => {
+    const { result } = renderHook(() => useSaisiesSansLead('5', { client: '5', ville: 'Agadir', phase: 'triphase' }))
+    expect([result.current.villeVidee, result.current.phaseVidee]).toEqual([false, false])
+    act(() => result.current.setVille(''))
+    act(() => result.current.setPhase(''))
+    expect([result.current.ville, result.current.villeVidee]).toEqual(['', true])
+    expect([result.current.phase, result.current.phaseVidee]).toEqual(['', true])
   })
 })
