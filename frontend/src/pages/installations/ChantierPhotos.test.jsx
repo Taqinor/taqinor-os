@@ -91,6 +91,19 @@ describe('ChantierPhotos — galerie unifiée (APX27)', () => {
     expect(screen.getAllByRole('button', { name: 'Supprimer' })).toHaveLength(1)
   })
 
+  it('RF2-3 — le compteur ne compte que les images : un PDF ou un son n’est pas une photo', async () => {
+    recordsApiMock.getAttachments.mockResolvedValueOnce({
+      data: [
+        { id: 1, filename: 'toit.jpg', mime: 'image/jpeg', phase: 'avant', url: '/a/1' },
+        { id: 2, filename: 'plan.pdf', mime: 'application/pdf', phase: 'avant', url: '/a/2' },
+        { id: 3, filename: 'memo.webm', mime: 'audio/webm', phase: 'pendant', url: '/a/3' },
+      ],
+    })
+    renderPage()
+    await screen.findByAltText('toit.jpg')
+    expect(screen.getByText(/phases? couvertes?/)).toHaveTextContent(/^1 photo · 2\/3 phases couvertes$/)
+  })
+
   it('le compteur VX44 « À compléter » reste scopé au chantier — une photo d’intervention ne l’éteint pas', async () => {
     // Le chantier a lui-même documenté "pendant" et "après", mais RIEN en
     // "avant" — seule une intervention liée en fournit une.
