@@ -1,0 +1,211 @@
+$ ACCEPTATION_SHA=f0d34ca399 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal21.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21
+début 2026-12-25T13:20:29Z
+
+Running 17 tests using 1 worker
+
+  ✓   1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.3s)
+[2166-PHOTO] vignette hors ligne : {"src":"blob:http://localhost:4173/646d157d-bcfd-446e-940f-6f01769a7070","l":1200,"h":900,"affichee":114}
+  ✓   2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2166 et ACAL2167 — écrans du calepinage › P81.ACAL2166-photo-hors-ligne — ACAL2166 (4.9s)
+[2166-MONTANTS] bureau : 126 | panneaux | 89,46 | kWc de puissance | Les montants figurent dans le devis.
+[2166-MONTANTS] telephone : 126 | panneaux | 89,46 | kWc de puissance
+  ✓   3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2166 et ACAL2167 — écrans du calepinage › P81.ACAL2166-montants-vue-client — ACAL2166 (22.3s)
+[2166-SOLEIL] {"barre":{"haut":796,"bas":872,"h":76,"g":28,"d":1412,"milieu":834},"piste":{"haut":809,"bas":859,"h":50,"g":291,"d":1239.203125,"milieu":834},"curseur":{"haut":808,"bas":852,"h":44,"g":291,"d":1239.203125,"milieu":830},"reperes":{"haut":843,"bas":861,"h":18,"g":291,"d":1239.203125,"milieu":852},"libelles":["5 h","9 h","12 h","16 h","19 h"],"courant":"12 h"}
+  ✓   4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2166 et ACAL2167 — écrans du calepinage › P81.ACAL2166-piste-soleil — ACAL2166 (5.2s)
+[2166-TITRE] {"h":38.375,"interligne":19.2,"lignes":2,"haut":17.8125,"bas":56.1875,"barreHaut":16,"barreBas":76,"debordePage":0}
+  ✓   5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2166 et ACAL2167 — écrans du calepinage › P81.ACAL2166-titre-1100 — ACAL2166 (7.1s)
+[2166-TRACE] avant {"consigne":{"x":97.5,"y":583.84375,"width":195,"height":76},"texte":"1 · Localisez le toit : tapez l’adresse, puis touchez le premier coin","barre":{"x":195,"y":531.84375,"width":0,"height":0},"carteHaut":523.84375,"scene":989}
+[2166-TRACE] après, tout de suite {"consigne":{"x":97.5,"y":566.65625,"width":195,"height":96},"texte":"2 · Touchez la carte pour poser chaque coin, puis touchez le premier coin pour fermer","barre":{"x":104.5625,"y":514.65625,"width":180.875,"height":44},"carteHaut":506.65625,"scene":1089}
+[2166-TRACE] après {"consigne":{"x":97.5,"y":566.65625,"width":195,"height":96},"texte":"2 · Touchez la carte pour poser chaque coin, puis touchez le premier coin pour fermer","barre":{"x":104.5625,"y":514.65625,"width":180.875,"height":44},"carteHaut":506.65625,"scene":1089}
+[2166-TRACE] annulé {"consigne":{"x":97.5,"y":566.65625,"width":195,"height":76},"texte":"1 · Localisez le toit : tapez l’adresse, puis touchez le premier coin","barre":{"x":195,"y":514.65625,"width":0,"height":0},"carteHaut":506.65625,"scene":989}
+[2166-TRACE] reposé {"consigne":{"x":97.5,"y":566.65625,"width":195,"height":96},"texte":"2 · Touchez la carte pour poser chaque coin, puis touchez le premier coin pour fermer","barre":{"x":104.5625,"y":514.65625,"width":180.875,"height":44},"carteHaut":506.65625,"scene":1089}
+[2166-TRACE] coins [{"x":40,"y":674},{"x":90,"y":674},{"x":70,"y":618}]
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘   6 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2166 et ACAL2167 — écrans du calepinage › P81.ACAL2166-consigne-trace-telephone — ACAL2166 (23.3s)
+[2166-TRACE-BUREAU] {"avant":{"x":352.125,"y":396.65625,"width":427.75,"height":36},"apres":{"x":382.0234375,"y":396.65625,"width":367.953125,"height":36},"barre":{"x":475.5625,"y":724,"width":180.875,"height":44}}
+  ✓   7 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2166 et ACAL2167 — écrans du calepinage › P81.ACAL2166-consigne-trace-bureau — ACAL2166 (8.2s)
+[2167-AUTO] B0 {"actif":"z1","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"— panneaux · non calculé"}
+[2167-AUTO] A0 {"actif":"z1","neededAuto":true,"neededPanels":126,"poses":126,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"126 panneaux · 89,46 kWc"}
+[2167-AUTO] B1 {"actif":"z2","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"Aucune pose enregistrée · proposition de 126 panneaux, non comptée"}
+[2167-AUTO] B2 {"actif":"z1","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"126 posés / 126 à poser.","ligne":"— panneaux · non calculé"}
+[2167-AUTO] A2 {"actif":"z1","neededAuto":true,"neededPanels":126,"poses":126,"champ":"—","note":"126 posés / 126 à poser.","ligne":"126 panneaux · 89,46 kWc"}
+[2167-AUTO] B3 {"actif":"z2","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"Aucune pose enregistrée · proposition de 126 panneaux, non comptée"}
+  ✓   8 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2166 et ACAL2167 — écrans du calepinage › P81.ACAL2167-voir-pan-auto — ACAL2167 (21.7s)
+[2167-NEUF] B0 {"actif":"z1","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"— panneaux · non calculé"}
+[2167-NEUF] B1 {"actif":"z2","neededAuto":true,"poses":126,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"126 panneaux · 89,46 kWc"}
+[2167-NEUF] B2 {"actif":"z1","neededAuto":true,"poses":126,"champ":"—","note":"126 posés / 126 à poser.","ligne":"126 panneaux · 89,46 kWc"}
+[2167-NEUF] enregistré : [{"id":"z1","neededAuto":true,"neededPanels":126,"poses":126},{"id":"z2","neededAuto":true,"neededPanels":126,"poses":126}]
+  ✓   9 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2166 et ACAL2167 — écrans du calepinage › P81.ACAL2167-pan-neuf — ACAL2167 (12.5s)
+[2167-MAIN] B1 {"actif":"z2","neededAuto":false,"neededPanels":6,"poses":6,"champ":"6","note":"6 posés / 6 à poser — il reste de la place sur le toit, laissée libre.","ligne":"6 panneaux · 4,26 kWc"}
+[2167-MAIN] A {"actif":"z1","neededAuto":true,"poses":126,"champ":"—","note":"126 posés / 126 à poser.","ligne":"126 panneaux · 89,46 kWc"}
+[2167-MAIN] B2 {"actif":"z1","neededAuto":false,"neededPanels":6,"poses":6,"champ":"—","note":"126 posés / 126 à poser.","ligne":"6 panneaux · 4,26 kWc"}
+[2167-MAIN] B3 {"actif":"z2","neededAuto":false,"neededPanels":6,"poses":6,"champ":"6","note":"6 posés / 6 à poser — il reste de la place sur le toit, laissée libre.","ligne":"6 panneaux · 4,26 kWc"}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✓  10 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2166 et ACAL2167 — écrans du calepinage › P81.ACAL2167-voir-pan-a-la-main — ACAL2167 (31.3s)
+[cloud8-K] DEV-202612-0005 : {"toiture":{"kwc":0,"pans":[{"kwc":0,"label":"Toit plat","roof_type":"flat","azimut_deg":null,"surface_m2":79.5,"nb_panneaux":0,"orientation":"","inclinaison_deg":null,"source_orientation":"toit"}],"nb_pans":1,"azimut_deg":null,"surface_m2":79.5,"nb_panneaux":0,"inclinaison_deg":null,"orientation_principale":""},"horaire":{"inclinaison_deg":20,"azimut_deg":null,"inclinaison_source":"supposee_pose_reelle"}}
+[cloud8-K] PDF lu (5059 caractères) : Cloud8-K ACAL2159 MY30TBU0917 Casablanca Résidentielle I N G É N I E U R S S O L A I R E S · P E R F O R M A N C E G A R A N T I E 3 0 A N S · S U I V I E N T E M P S R É E L C E Q U E L E S O L A I R E C H A N G E P O U R V O U S −49 % sur votre facture d'électricité ≈ 3 000 MAD/mois aujourd'hui 1 520 MAD/mois soit 36 001 MAD/an → ≈ 18 244 MAD/an Montant recalculé au tarif par tranches à partir de votre consommation ; il peut différer légèrement de votre facture. É N E R G I E S O L A I R E de votre consommation annuelle assurée par le solaire (estimation) VOTRE FACTURE MOIS PAR MOIS — AVANT / APRÈS aujourd'hui avec TAQINOR Démo 17,04 kWc Puissance · 24 panneaux × 710 W 30 534 kWh/an Production estimée 17 757 MAD/an Économie calculée Et pour la planète : ≈ 25 tonnes de CO 2 évitées chaque année. R É F . D E V I S DEV-202612-0005 25/12/2026 Validité : jusqu’au 24/01/2027 · prix révisable au-delà P R O P O S I T I O N C O M M E R C I A L E — I N S T A L L A T I O N S O L A I R E Bonjour Cloud8-K, Votre facture d'électricité réduite d'environ 49 % — performance garantie 30 ans. V O T R E I N S T A L L A T I O N Sans batterie 62 600,00 MAD soit 3 674 MAD/kWc · TTC Rentabilisé en 3,5 ans Économie calculée ≈ 17 757 MAD/an 24 panneaux 710 W Onduleur réseau cloud8-K A 15.0kW Triphasé MY30TBU0917 Structures + installation complète Détail & équipement en page 2 TAQINOR Démo · demo@taqinor.local · +212 5 22 00 00 00 Page 1 / 3 · Réf. DEV-202612-0005 V O T R E I N S T A L L A T I O N Le détail de votre projet 17,04 kWc installés 24 panneaux · 710 W 30 534 kWh / an produits V O T R E É Q U I P E M E N T DÉSIGNATION QTÉ P.U. HT TVA TOTAL HT Onduleur réseau cloud8-K A 15.0kW Triphasé MY30TBU0917 1 1 500,00 20% 1 500,00 Panneau Canadian Solar 710W Canadian Solar 24 1 272,73 10% 30 545,52 Structures acier 24 375,00 20% 9 000,00 Socles 48 67,00 20% 3 216,00 Câble solaire Nexans 6 mm² (au mètre) Nexans 120 12,00 20% 1 440,00 Câble de terre Nexans 6 mm² (au mètre) Nexans 70 12,00 20% 840,00 Accessoires 1 1 667,00 20% 1 667,00 Tableau De Protection AC/DC 1 1 667,00 20% 1 667,00 Installation 1 4 000,00 20% 4 000,00 Transport 1 900,00 20% 900,00 Total — Sans batterie Sous-total HT 54 775,52 Arrondi commercial − 63,39 Total HT 54 712,13 TVA 10% 3 054,55 TVA 20% 4 833,32 TOTAL TTC 62 600,00 MAD TVA : 10% panneaux photovoltaïques · 20% autres équipements et prestations Rentabilité sur 25 ans gain cumulé — le point marque le retour sur investissement · remplacement onduleur provisionné en année 12 (1 800 MAD) R E TO U R S U R I N V E S T I S S E M E N T 3,5 ans l'installation se rembourse G A I N N E T S U R 2 5 A N S ≈ 354 000 MAD sans batterie — soit ≈ 5,7× votre investissement P E R F O R M A N C E G A R A N T I E 30 ans panneaux — 87,4 % garanti Projection à tarif électricité constant — toute hausse future du prix de l'électricité accélère votre rentabilité, votre coût solaire restant fixe. Le palier en année 12 : provision de remplacement de l'onduleur, déjà déduite. TAQINOR Démo · demo@taqinor.local · +212 5 22 00 00 00 Page 2 / 3 · Réf. DEV-202612-0005 C O N F I A N C E & E N G A G E M E N T Pourquoi TAQINOR Démo N O S G A R A N T I E S 2 ans — Installation · 12 ans — Panneaux · 30 ans — Performance (87,4 % garanti) Les garanties fabricant sont attachées au matériel : elles suivent votre installation, restent transférables avec le bien et demeurent valables quel que soit l'installateur. Conditions Prochaines étapes CONDITIONS GÉNÉRALES DU DEVIS Validité de l’offre : jusqu’au 24/01/2027 · Acompte à la commande : 30% · 60% à la réception du matériel · 10% après la mise en marche · TVA : 10% panneaux photovoltaïques · 20% autres équipements et prestations · Tarifs de référence : barème national de référence 1 Visite technique Gratuite, sans engagement sous 48-72 h (indicatif) 2 Signature du devis + acompte 30% 3 Installation 7-14 jours ouvrés (indicatif) 4 Mise en service tests + formation COMMENT NOUS CALCULONS VOS ÉCONOMIES Économies intégrées heure par heure : la production solaire de votre site (données PVGIS) confrontée à votre courbe de consommation, mois par mois, chaque mois valorisé au barème réel du distributeur. Le point de départ est VOTRE facture — c'est la méthode la plus fine de ce document. Facture actuelle ≈ 36 001 MAD/an → avec solaire ≈ 18 244 MAD/an → économie ≈ 17 757 MAD/an Montant recalculé au tarif par tranches à partir de votre consommation ; il peut différer légèrement de votre facture. Prêt à passer au solaire ? Validez votre devis en quelques clics, sans vous déplacer. Offre valable jusqu'au 24/01/2027. TAQINOR Démo · demo@taqinor.local · +212 5 22 00 00 00 · Estimations non contractuelles — hypothèses de calcul détaillées sur votre proposition en ligne. Bon pour accord Sans batterie BON POUR ACCORD — LE CLIENT Cloud8-K ACAL2159 MY30TBU0917 Nom, date, mention « Bon pour accord » & signature POUR TAQINOR DÉMO Cachet et signature Le devis fait foi dès réception de l'acompte TAQINOR Démo · demo@taqinor.local · +212 5 22 00 00 00 Page 3 / 3 · Réf. DEV-202612-0005
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘  11 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2159, ACAL2160 et ACAL2178 — devis et atelier › P81.ACAL2159-devis-champ-au-sol — ACAL2159 (55.2s)
+  ✓  12 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2159, ACAL2160 et ACAL2178 — devis et atelier › P81.ACAL2160-refus-devis — ACAL2160 (27.3s)
+[cloud8-K] panneau Optimiser : Balayage d’un pan à orientation libre (champ au sol, ombrière, toit plat à châssis). Rien n’est enregistré avant « Enregistrer le calepinage ». L’optimisation demande une année type ou une série horaire : si la météo de la société est réglée sur plusieurs années, passez la fenêtre météo à un an (Réglages simulation) avant de lancer. Champ n° Champ au sol (champ n° 1) Optimiser pour le mois de Toute l’année janvier février mars avril mai juin juillet août septembre octobre novembre décembre Inclinaison (°) min max pas Azimut (°, 180 = Sud) min max pas Lancer Inclinaison (°) Azimut (°, 180 = Sud) P50 (kWh) kWh/kWc 20 180 30 460 1 787,6 Pose actuelle 15 150 29 763 1 746,6 15 180 29 823 1 750,1 15 210 29 577 1 735,8 35 150 30 199 1 772,2 35 180 30 555 1 793,1 35 210 29 849 1 751,7 Optimum : Inclinaison (°) 35 · Azimut (°, 180 = Sud) 180 — 1 793,1 kWh/kWc Appliquer l’optimum
+  ✓  13 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2159, ACAL2160 et ACAL2178 — devis et atelier › P81.ACAL2160-refus-optimiser — ACAL2160 (13.8s)
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘  14 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2159, ACAL2160 et ACAL2178 — devis et atelier › P81.ACAL2160-refus-optimiser-expert — ACAL2160 (25.8s)
+  ✓  15 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2159, ACAL2160 et ACAL2178 — devis et atelier › P81.ACAL2178-garder-devis — ACAL2178 (1.3m)
+  ✓  16 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2159, ACAL2160 et ACAL2178 — devis et atelier › P81.ACAL2178-garder-calepinage — ACAL2178 (2.0m)
+[cloud8-K] barre à l'ouverture : Calepinages cloud8-K ACAL2178O MY310CQC566 — Casablanca 24 panneaux · 17,04 kWc · 1 onduleur 15,1 kW Montrer au client Enregistré à 13:29 Mode expert Guidé Expert Resynchroniser le devis
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✓  17 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2159, ACAL2160 et ACAL2178 — devis et atelier › P81.ACAL2178-ouverture — ACAL2178 (2.0m)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2166 et ACAL2167 — écrans du calepinage › P81.ACAL2166-consigne-trace-telephone — ACAL2166 
+
+    Error: la consigne du tracé ne bouge plus
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "la consigne n’a pas bougé à l’écran (haut) : 17.1875 px",
+    + ]
+
+       at acceptation/acal21.spec.js:555
+
+      553 |     await expect(terminer, 'trois coins posés au doigt').toBeEnabled({ timeout: 30_000 })
+      554 |     await expect(terminer, '« Terminer le tracé » visible').toBeVisible()
+    > 555 |     expect(bouge, 'la consigne du tracé ne bouge plus').toEqual([])
+          |                                                         ^
+      556 |   } finally {
+      557 |     aNettoyer.push(cal)
+      558 |   }
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal21.spec.js:555:57
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL216-02ba8--trace-telephone-—-ACAL2166-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL216-02ba8--trace-telephone-—-ACAL2166-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL216-02ba8--trace-telephone-—-ACAL2166-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL216-02ba8--trace-telephone-—-ACAL2166-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL216-02ba8--trace-telephone-—-ACAL2166-acceptation/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL216-02ba8--trace-telephone-—-ACAL2166-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL216-02ba8--trace-telephone-—-ACAL2166-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2159, ACAL2160 et ACAL2178 — devis et atelier › P81.ACAL2159-devis-champ-au-sol — ACAL2159 
+
+    Error: étude horaire : l’inclinaison saisie du champ au sol, jamais une supposée
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 3
+    + Received  + 4
+
+    - ObjectContaining {
+    -   "inclinaison_deg": 25,
+    -   "inclinaison_source": StringNotMatching /suppos/,
+    + Object {
+    +   "azimut_deg": null,
+    +   "inclinaison_deg": 20,
+    +   "inclinaison_source": "supposee_pose_reelle",
+      }
+
+       at acceptation/acal21.spec.js:986
+
+      984 |     expect(s.suppositions, 'toiture : aucune supposition').toBeNull()
+      985 |     // L'étude horaire rangée au devis : l'inclinaison SAISIE du champ (25°), jamais une supposée.
+    > 986 |     expect(s.horaire, 'étude horaire : l’inclinaison saisie du champ au sol, jamais une supposée').toEqual(
+          |                                                                                                    ^
+      987 |       expect.objectContaining({ inclinaison_deg: 25, inclinaison_source: expect.not.stringMatching(/suppos/) }))
+      988 |   } finally { await quitter(page); aNettoyer.push(c) }
+      989 | })
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal21.spec.js:986:100
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-507d0-vis-champ-au-sol-—-ACAL2159-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-507d0-vis-champ-au-sol-—-ACAL2159-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-507d0-vis-champ-au-sol-—-ACAL2159-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-507d0-vis-champ-au-sol-—-ACAL2159-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-507d0-vis-champ-au-sol-—-ACAL2159-acceptation/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-507d0-vis-champ-au-sol-—-ACAL2159-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-507d0-vis-champ-au-sol-—-ACAL2159-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2159, ACAL2160 et ACAL2178 — devis et atelier › P81.ACAL2160-refus-optimiser-expert — ACAL2160 
+
+    Error: le refus nomme le mode
+
+    expect(locator).toContainText(expected) failed
+
+    Locator: getByTestId('acal469-message')
+    Expected substring: "Expert"
+    Received string:    "L’optimum n’est pas appliqué : pour « Champ au sol », il manque « Module — puissance (Wc) ». Renseignez ces champs : ouvrez l’étape Toit, onglet « Terrain »."
+    Timeout: 15000ms
+
+    Call log:
+      - le refus nomme le mode getByTestId('acal469-message') with timeout 15000ms
+      - waiting for getByTestId('acal469-message')
+        34 × locator resolved to <p role="status" class="text-sm" data-testid="acal469-message">L’optimum n’est pas appliqué : pour « Champ au so…</p>
+           - unexpected value "L’optimum n’est pas appliqué : pour « Champ au sol », il manque « Module — puissance (Wc) ». Renseignez ces champs : ouvrez l’étape Toit, onglet « Terrain »."
+
+
+       at acceptation/acal21.spec.js:1079
+
+      1077 |     await expect(message, 'le refus nomme l’étape et l’onglet').toContainText('étape Toit, onglet « Terrain »')
+      1078 |     await capturer(page, 'P81-ACAL2160-refus-optimiser-expert', message)
+    > 1079 |     await expect(message, 'le refus nomme le mode').toContainText('Expert')
+           |                                                     ^
+      1080 |   } finally { await quitter(page); aNettoyer.push(c) }
+      1081 | })
+      1082 |
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal21.spec.js:1079:53
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-a3712-optimiser-expert-—-ACAL2160-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-a3712-optimiser-expert-—-ACAL2160-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-a3712-optimiser-expert-—-ACAL2160-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-a3712-optimiser-expert-—-ACAL2160-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-a3712-optimiser-expert-—-ACAL2160-acceptation/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-a3712-optimiser-expert-—-ACAL2160-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal21/acceptation-acal21-ACAL215-a3712-optimiser-expert-—-ACAL2160-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2166 et ACAL2167 — écrans du calepinage › P81.ACAL2166-consigne-trace-telephone — ACAL2166 
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2159, ACAL2160 et ACAL2178 — devis et atelier › P81.ACAL2159-devis-champ-au-sol — ACAL2159 
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2159, ACAL2160 et ACAL2178 — devis et atelier › P81.ACAL2160-refus-optimiser-expert — ACAL2160 
+  14 passed (10.0m)
+exit 1

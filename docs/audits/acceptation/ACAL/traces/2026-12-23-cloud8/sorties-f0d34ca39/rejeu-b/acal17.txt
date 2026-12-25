@@ -1,0 +1,336 @@
+$ ACCEPTATION_SHA=f0d34ca399 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal17.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17
+début 2026-12-25T13:03:40Z
+
+Running 15 tests using 1 worker
+
+  ✓   1 [setup] › e2e/auth.setup.js:9:1 › authenticate (2.9s)
+[2164-LISTE bureau light] {"vu":{"classe":"","attribut":"light","fond":"rgb(246, 248, 252)"},"n":20,"ex":[{"texte":"Modifié aujourd'hui à 13:03","coupe":0,"dansCarte":true,"recouvre":false},{"texte":"Modifié aujourd'hui à 12:54","coupe":0,"dansCarte":true,"recouvre":false}]}
+[2164-LISTE bureau dark] {"vu":{"classe":"dark","attribut":"dark","fond":"oklch(0.157 0.028 270)"},"n":20,"ex":[{"texte":"Modifié aujourd'hui à 13:03","coupe":0,"dansCarte":true,"recouvre":false},{"texte":"Modifié aujourd'hui à 12:54","coupe":0,"dansCarte":true,"recouvre":false}]}
+[2164-LISTE telephone light] {"vu":{"classe":"","attribut":"light","fond":"rgb(246, 248, 252)"},"n":20,"ex":[{"texte":"Modifié aujourd'hui à 13:03","coupe":0,"dansCarte":true,"recouvre":false},{"texte":"Modifié aujourd'hui à 12:54","coupe":0,"dansCarte":true,"recouvre":false}]}
+[2164-LISTE telephone dark] {"vu":{"classe":"dark","attribut":"dark","fond":"oklch(0.157 0.028 270)"},"n":20,"ex":[{"texte":"Modifié aujourd'hui à 13:03","coupe":0,"dansCarte":true,"recouvre":false},{"texte":"Modifié aujourd'hui à 12:54","coupe":0,"dansCarte":true,"recouvre":false}]}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘   2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-LISTE — ACAL2164 (10.0s)
+[2164-RELEVE bureau light] [{"qui":"div.cal-tel-saisie","ombre":"rgb(35, 66, 181) 0px 0px 0px 2px, rgb(246, 248, 252) 0px 0px 0px 4px","contour":"aucun"}]
+[2164-RELEVE bureau dark] [{"qui":"div.cal-tel-saisie","ombre":"oklch(0.859 0.0961 89) 0px 0px 0px 2px, oklch(0.157 0.028 270) 0px 0px 0px 4px","contour":"aucun"}]
+[2164-RELEVE telephone light] [{"qui":"div.cal-tel-saisie","ombre":"rgb(35, 66, 181) 0px 0px 0px 2px, rgb(246, 248, 252) 0px 0px 0px 4px","contour":"aucun"}]
+[2164-RELEVE telephone dark] [{"qui":"div.cal-tel-saisie","ombre":"oklch(0.859 0.0961 89) 0px 0px 0px 2px, oklch(0.157 0.028 270) 0px 0px 0px 4px","contour":"aucun"}]
+  ✓   3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-RELEVE — ACAL2164 (4.8s)
+[2164-TRACE 1440 light] {"terminer":{"x":402,"y":720,"d":541,"b":764},"barre":{"x":402,"y":720,"d":730,"b":764},"zoom":[{"x":962,"y":156,"d":1008,"b":245}],"boutons":[{"nom":"Zoomer","x":963,"y":157,"d":1007,"b":201,"libre":true},{"nom":"Dézoomer","x":963,"y":201,"d":1007,"b":245,"libre":true}],"largeur":1440}
+[2164-TRACE 1440 dark] {"terminer":{"x":402,"y":720,"d":541,"b":764},"barre":{"x":402,"y":720,"d":730,"b":764},"zoom":[{"x":962,"y":156,"d":1008,"b":245}],"boutons":[{"nom":"Zoomer","x":963,"y":157,"d":1007,"b":201,"libre":true},{"nom":"Dézoomer","x":963,"y":201,"d":1007,"b":245,"libre":true}],"largeur":1440}
+  ✓   4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-TRACE-BUREAU — ACAL2164 (11.5s)
+[2164-TRACE 390 light] {"terminer":{"x":12,"y":684,"d":170,"b":728},"barre":{"x":0,"y":675,"d":390,"b":736},"zoom":[{"x":332,"y":174,"d":378,"b":263}],"boutons":[{"nom":"Zoomer","x":333,"y":175,"d":377,"b":219,"libre":true},{"nom":"Dézoomer","x":333,"y":219,"d":377,"b":263,"libre":true}],"largeur":390}
+[2164-TRACE 390 dark] {"terminer":{"x":12,"y":684,"d":170,"b":728},"barre":{"x":0,"y":675,"d":390,"b":736},"zoom":[{"x":332,"y":174,"d":378,"b":263}],"boutons":[{"nom":"Zoomer","x":333,"y":175,"d":377,"b":219,"libre":true},{"nom":"Dézoomer","x":333,"y":219,"d":377,"b":263,"libre":true}],"largeur":390}
+  ✓   5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-TRACE-TEL — ACAL2164 (9.8s)
+[2164-FIXATION bureau light] [{"etiquette":"\"Règle appliquée : \"","texte":"longueur des rangées (m) × 2","coupe":0,"dedans":true,"visible":true},{"etiquette":"\"Règle appliquée : \"","texte":"modules posés × 4","coupe":0,"dedans":true,"visible":true}]
+[2164-FIXATION bureau dark] [{"etiquette":"\"Règle appliquée : \"","texte":"longueur des rangées (m) × 2","coupe":0,"dedans":true,"visible":true},{"etiquette":"\"Règle appliquée : \"","texte":"modules posés × 4","coupe":0,"dedans":true,"visible":true}]
+[2164-FIXATION telephone light] [{"etiquette":"\"Règle appliquée : \"","texte":"longueur des rangées (m) × 2","coupe":0,"dedans":true,"visible":true},{"etiquette":"\"Règle appliquée : \"","texte":"modules posés × 4","coupe":0,"dedans":true,"visible":true}]
+[2164-FIXATION telephone dark] [{"etiquette":"\"Règle appliquée : \"","texte":"longueur des rangées (m) × 2","coupe":0,"dedans":true,"visible":true},{"etiquette":"\"Règle appliquée : \"","texte":"modules posés × 4","coupe":0,"dedans":true,"visible":true}]
+  ✓   6 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-FIXATION — ACAL2164 (18.8s)
+[2164-ACCORDS] 3.2 x 2.4 m : 2 posé(s)
+[2164-ACCORDS] 3.6 x 2.8 m : 2 posé(s)
+[2164-ACCORDS] 4.2 x 3.2 m : 3 posé(s)
+[2164-ACCORDS] 3 x 3.6 m : 2 posé(s)
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘   7 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-ACCORDS — ACAL2164 (29.2s)
+onglet Allées : pas de bouton, lecture de la section à l’écran
+[2164-KWC bureau light 5] suggestion="absente"
+[2164-KWC bureau light 5] {"etape":["non enregistré : 5 panneaux · 3,60 kWc","3,60 kWc","3,6 kWc","5 panneaux · 3,6 kWc","Pan Mod. kWc Az. Pente m² Occ.","Total du site : 5 modules · 3,6 kWc","SURFACE MODULES · KWC · AIRE","5 panneaux · 3,60 kWc · —"],"comparatif":["3,6","3,6","3,6","3,6"],"allees":13,"suggestion":"absente","panneauAllees":"Allées et passages de maintenance—Allée technique — réglage sociétéAucune allée technique n’est réglée pour votre société : le moteur applique son allée par défaut — comportement d’aujourd’hui, inchangé.Pour ce calepinageLargeur d’allée de ce calepinage (m)Enregistrer pour ce calepinageChercher l’allée gratuiteRégler le défaut de la sociétéLe moteur n’a trouvé aucune allée plus large à compte constant pour ce relevé : l’allée réglée reste la meilleure connue.Contraintes du sitePropres à ce projet (assureur, sécurité incendie) : vides par défaut, jamais imposées. Toute valeur exige sa source.AssureurAucunFM GlobalAPSADAutreDégagement — Lanterneau (m)Dégagement — Exutoire de fumée (m)Dégagement — Joint de dilatation (m)Dégagement — Rive (m)Îlot maximal — longueur (m)Îlot maximal — largeur (m)Allée entre îlots (m)Source — documentSource — dateSource — référenceEnregistrer les contraintes"}
+onglet Allées : pas de bouton, lecture de la section à l’écran
+[2164-KWC bureau light 3] suggestion="absente"
+[2164-KWC bureau light 3] {"etape":["non enregistré : 3 panneaux · 2,16 kWc","2,16 kWc","Production et économie calculées pour la conception du lead : 11,36 kWc — votre pose en compte 2,16 kWc.","3 panneaux · 2,16 kWc","Pan Mod. kWc Az. Pente m² Occ.","Total du site : 3 modules · 2,16 kWc","SURFACE MODULES · KWC · AIRE","Conception du lead (11,36 kWc) : 17 858 kWh/an — production standard de la ville","3 panneaux · 2,16 kWc · —","11,36 kWc"],"comparatif":["2,16","2,16","2,16","2,16"],"allees":13,"suggestion":"absente","panneauAllees":"Allées et passages de maintenance—Allée technique — réglage sociétéAucune allée technique n’est réglée pour votre société : le moteur applique son allée par défaut — comportement d’aujourd’hui, inchangé.Pour ce calepinageLargeur d’allée de ce calepinage (m)Enregistrer pour ce calepinageChercher l’allée gratuiteRégler le défaut de la sociétéLe moteur n’a trouvé aucune allée plus large à compte constant pour ce relevé : l’allée réglée reste la meilleure connue.Contraintes du sitePropres à ce projet (assureur, sécurité incendie) : vides par défaut, jamais imposées. Toute valeur exige sa source.AssureurAucunFM GlobalAPSADAutreDégagement — Lanterneau (m)Dégagement — Exutoire de fumée (m)Dégagement — Joint de dilatation (m)Dégagement — Rive (m)Îlot maximal — longueur (m)Îlot maximal — largeur (m)Allée entre îlots (m)Source — documentSource — dateSource — référenceEnregistrer les contraintes"}
+onglet Allées : pas de bouton, lecture de la section à l’écran
+[2164-KWC bureau dark 5] suggestion="absente"
+[2164-KWC bureau dark 5] {"etape":["non enregistré : 5 panneaux · 3,60 kWc","3,60 kWc","Production et économie calculées pour la conception du lead : 11,36 kWc — votre pose en compte 3,60 kWc.","3,6 kWc","5 panneaux · 3,6 kWc","Pan Mod. kWc Az. Pente m² Occ.","Total du site : 5 modules · 3,6 kWc","SURFACE MODULES · KWC · AIRE","Conception du lead (11,36 kWc) : 17 858 kWh/an — production standard de la ville","5 panneaux · 3,60 kWc · —","11,36 kWc"],"comparatif":["3,6","3,6","3,6","3,6"],"allees":14,"suggestion":"absente","panneauAllees":"Allées et passages de maintenance—Allée technique — réglage sociétéAucune allée technique n’est réglée pour votre société : le moteur applique son allée par défaut — comportement d’aujourd’hui, inchangé.Pour ce calepinageLargeur d’allée de ce calepinage (m)Enregistrer pour ce calepinageChercher l’allée gratuiteRégler le défaut de la sociétéLe moteur n’a trouvé aucune allée plus large à compte constant pour ce relevé : l’allée réglée reste la meilleure connue.Contraintes du sitePropres à ce projet (assureur, sécurité incendie) : vides par défaut, jamais imposées. Toute valeur exige sa source.AssureurAucunFM GlobalAPSADAutreDégagement — Lanterneau (m)Dégagement — Exutoire de fumée (m)Dégagement — Joint de dilatation (m)Dégagement — Rive (m)Îlot maximal — longueur (m)Îlot maximal — largeur (m)Allée entre îlots (m)Source — documentSource — dateSource — référenceEnregistrer les contraintes"}
+onglet Allées : pas de bouton, lecture de la section à l’écran
+[2164-KWC bureau dark 3] suggestion="absente"
+[2164-KWC bureau dark 3] {"etape":["non enregistré : 3 panneaux · 2,16 kWc","2,16 kWc","Production et économie calculées pour la conception du lead : 11,36 kWc — votre pose en compte 2,16 kWc.","3 panneaux · 2,16 kWc","Pan Mod. kWc Az. Pente m² Occ.","Total du site : 3 modules · 2,16 kWc","SURFACE MODULES · KWC · AIRE","Conception du lead (11,36 kWc) : 17 858 kWh/an — production standard de la ville","3 panneaux · 2,16 kWc · —","11,36 kWc"],"comparatif":["2,16","2,16","2,16","2,16"],"allees":13,"suggestion":"absente","panneauAllees":"Allées et passages de maintenance—Allée technique — réglage sociétéAucune allée technique n’est réglée pour votre société : le moteur applique son allée par défaut — comportement d’aujourd’hui, inchangé.Pour ce calepinageLargeur d’allée de ce calepinage (m)Enregistrer pour ce calepinageChercher l’allée gratuiteRégler le défaut de la sociétéLe moteur n’a trouvé aucune allée plus large à compte constant pour ce relevé : l’allée réglée reste la meilleure connue.Contraintes du sitePropres à ce projet (assureur, sécurité incendie) : vides par défaut, jamais imposées. Toute valeur exige sa source.AssureurAucunFM GlobalAPSADAutreDégagement — Lanterneau (m)Dégagement — Exutoire de fumée (m)Dégagement — Joint de dilatation (m)Dégagement — Rive (m)Îlot maximal — longueur (m)Îlot maximal — largeur (m)Allée entre îlots (m)Source — documentSource — dateSource — référenceEnregistrer les contraintes"}
+onglet Allées : pas de bouton, lecture de la section à l’écran
+« Chercher l’allée gratuite » non cliquable ici
+[2164-KWC telephone light 5] suggestion="absente"
+[2164-KWC telephone light 5] {"etape":["non enregistré : 5 panneaux · 3,60 kWc"],"comparatif":["3,6","3,6","3,6","3,6"],"allees":3,"suggestion":"absente","panneauAllees":"Allées et passages de maintenance—Allée technique — réglage sociétéAucune allée technique n’est réglée pour votre société : le moteur applique son allée par défaut — comportement d’aujourd’hui, inchangé.Pour ce calepinageLargeur d’allée de ce calepinage (m)Enregistrer pour ce calepinageChercher l’allée gratuiteRégler le défaut de la sociétéContraintes du sitePropres à ce projet (assureur, sécurité incendie) : vides par défaut, jamais imposées. Toute valeur exige sa source.AssureurAucunFM GlobalAPSADAutreDégagement — Lanterneau (m)Dégagement — Exutoire de fumée (m)Dégagement — Joint de dilatation (m)Dégagement — Rive (m)Îlot maximal — longueur (m)Îlot maximal — largeur (m)Allée entre îlots (m)Source — documentSource — dateSource — référenceEnregistrer les contraintes"}
+onglet Allées : pas de bouton, lecture de la section à l’écran
+« Chercher l’allée gratuite » non cliquable ici
+[2164-KWC telephone light 3] suggestion="absente"
+[2164-KWC telephone light 3] {"etape":["non enregistré : 3 panneaux · 2,16 kWc"],"comparatif":["2,16","2,16","2,16","2,16"],"allees":3,"suggestion":"absente","panneauAllees":"Allées et passages de maintenance—Allée technique — réglage sociétéAucune allée technique n’est réglée pour votre société : le moteur applique son allée par défaut — comportement d’aujourd’hui, inchangé.Pour ce calepinageLargeur d’allée de ce calepinage (m)Enregistrer pour ce calepinageChercher l’allée gratuiteRégler le défaut de la sociétéContraintes du sitePropres à ce projet (assureur, sécurité incendie) : vides par défaut, jamais imposées. Toute valeur exige sa source.AssureurAucunFM GlobalAPSADAutreDégagement — Lanterneau (m)Dégagement — Exutoire de fumée (m)Dégagement — Joint de dilatation (m)Dégagement — Rive (m)Îlot maximal — longueur (m)Îlot maximal — largeur (m)Allée entre îlots (m)Source — documentSource — dateSource — référenceEnregistrer les contraintes"}
+onglet Allées : pas de bouton, lecture de la section à l’écran
+« Chercher l’allée gratuite » non cliquable ici
+[2164-KWC telephone dark 5] suggestion="absente"
+[2164-KWC telephone dark 5] {"etape":["non enregistré : 5 panneaux · 3,60 kWc"],"comparatif":["3,6","3,6","3,6","3,6"],"allees":3,"suggestion":"absente","panneauAllees":"Allées et passages de maintenance—Allée technique — réglage sociétéAucune allée technique n’est réglée pour votre société : le moteur applique son allée par défaut — comportement d’aujourd’hui, inchangé.Pour ce calepinageLargeur d’allée de ce calepinage (m)Enregistrer pour ce calepinageChercher l’allée gratuiteRégler le défaut de la sociétéContraintes du sitePropres à ce projet (assureur, sécurité incendie) : vides par défaut, jamais imposées. Toute valeur exige sa source.AssureurAucunFM GlobalAPSADAutreDégagement — Lanterneau (m)Dégagement — Exutoire de fumée (m)Dégagement — Joint de dilatation (m)Dégagement — Rive (m)Îlot maximal — longueur (m)Îlot maximal — largeur (m)Allée entre îlots (m)Source — documentSource — dateSource — référenceEnregistrer les contraintes"}
+onglet Allées : pas de bouton, lecture de la section à l’écran
+« Chercher l’allée gratuite » non cliquable ici
+[2164-KWC telephone dark 3] suggestion="absente"
+[2164-KWC telephone dark 3] {"etape":["non enregistré : 3 panneaux · 2,16 kWc"],"comparatif":["2,16","2,16","2,16","2,16"],"allees":3,"suggestion":"absente","panneauAllees":"Allées et passages de maintenance—Allée technique — réglage sociétéAucune allée technique n’est réglée pour votre société : le moteur applique son allée par défaut — comportement d’aujourd’hui, inchangé.Pour ce calepinageLargeur d’allée de ce calepinage (m)Enregistrer pour ce calepinageChercher l’allée gratuiteRégler le défaut de la sociétéContraintes du sitePropres à ce projet (assureur, sécurité incendie) : vides par défaut, jamais imposées. Toute valeur exige sa source.AssureurAucunFM GlobalAPSADAutreDégagement — Lanterneau (m)Dégagement — Exutoire de fumée (m)Dégagement — Joint de dilatation (m)Dégagement — Rive (m)Îlot maximal — longueur (m)Îlot maximal — largeur (m)Allée entre îlots (m)Source — documentSource — dateSource — référenceEnregistrer les contraintes"}
+  ✓   8 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-KWC — ACAL2164 (5.3m)
+[ACAL1641] banc : calepinage 1210 · matériel {"ok":true,"module":"Panneau Canadian Solar 710W","onduleur":"Onduleur hybride Deye 10kW Monophasé"} · simulation terminee
+[ACAL1641] atelier ouvert : modifié à l’ouverture false · pose stockée [[13,-4.999968872970867,-2.699980330852305],[14,-3.7999688729708674,-2.699980330852305],[15,-2.5999688729708677,-2.699980330852305],[16,-1.3999688729708675,-2.699980330852305],[17,-0.1999688729708673,-2.699980330852305],[18,1.0000311270291329,-2.699980330852305],[19,-4.999968872970867,0.3000196691476944],[20,-3.7999688729708674,0.3000196691476944],[21,-2.5999688729708677,0.3000196691476944],[22,-1.3999688729708675,0.3000196691476944],[23,-0.1999688729708673,0.3000196691476944],[24,1.0000311270291329,0.3000196691476944]]
+[ACAL1641] affectation servie avant : [["z1#13",1],["z1#14",1],["z1#15",1],["z1#16",1],["z1#17",1],["z1#18",1],["z1#19",2],["z1#20",2],["z1#21",2],["z1#22",2],["z1#23",2],["z1#24",2]]
+[ACAL1641] affectation servie après : [["z1#13",1],["z1#14",1],["z1#15",1],["z1#16",1],["z1#17",1],["z1#18",1],["z1#19",null],["z1#20",2],["z1#21",2],["z1#22",2],["z1#23",2],["z1#24",2]]
+[ACAL1641] lectures de /resultat/ par l'atelier [{"t":1501,"enRecalcul":false,"lignes":12},{"t":1510,"enRecalcul":false,"lignes":12},{"t":2708,"enRecalcul":false,"lignes":12},{"t":7212,"enRecalcul":false,"lignes":12}] · relu au moment du balayage {"enRecalcul":false,"lignes":12}
+[ACAL1641] toit {"x0":429.2000001185149,"x1":702.8000000790099,"y0":411.7787777798847,"y1":601.5337012429839} · têtes de bulle lues : ["Non raccordé","Chaîne 2"]
+[ACAL1641] caméra au balayage -7.5999332/33.5000111/20.458/0.0/0.0 · avant le geste -7.5999332/33.5000111/20.458/0.0/0.0
+[ACAL1641] bulle raccordée {"texte":"Chaîne 2 · Accès solaire 100 % (année entière) · Ombrage : aucune heure masquée pour ce module.","fond":"rgb(245, 244, 240)","couleur":"rgb(12, 19, 53)","opacite":"1"}
+[ACAL1641] bulle non raccordée {"texte":"Non raccordé · Accès solaire 100 % (année entière) · Ombrage : 1 heure(s) sur 288 masquée(s) par une obstruction, dès janvier.","fond":"rgb(245, 244, 240)","couleur":"rgb(12, 19, 53)","opacite":"1"}
+  ✓   9 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.1641-passage1 — ACAL1641, ACAL2165 (51.6s)
+[ACAL1641] banc : calepinage 1211 · matériel {"ok":true,"module":"Panneau Canadian Solar 710W","onduleur":"Onduleur hybride Deye 10kW Monophasé"} · simulation terminee
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘  10 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.1641-passage2 — ACAL1641, ACAL2165 (1.2m)
+  ✓  11 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2165-OBSTACLES — ACAL2165 (17.6s)
+[2165-ESTOUEST avant] {"figures":"Estimation (module du pan, 710 Wc) : 108 panneaux · 76,68 kWc · 103 111 kWh/an","raison":"Tente Est-Ouest à 10° : 108 panneaux, la densité sans rangées espacées."}
+[2165-ESTOUEST posé] 108 panneaux posés · {"figures":"108 panneaux · 76,68 kWc · production : voir le Total","raison":"Tente Est-Ouest à 10° : 108 panneaux, la densité sans rangées espacées."} · note "108 posés / 108 à poser."
+[2165-ESTOUEST besoin 6] {"figures":"6 panneaux · 4,26 kWc · production : voir le Total","raison":"Tente Est-Ouest à 10° : 108 panneaux, la densité sans rangées espacées."} · pressée true · tenait 108
+  ✓  12 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2165-ESTOUEST — ACAL2165 (16.2s)
+[2165-MONTRER] {"x0":18.64683699859624,"x1":371.0753134882207,"y0":305.4541745456909,"y1":520.8091586260118,"vue":[390,844],"carte":[390,642],"pitch":58.00000000000001}
+  ✓  13 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2165-MONTRER — ACAL2165 (12.5s)
+[2052] pose de l'original portée à 9 panneaux
+[2052] liste « Onduleur » : ["Onduleur hybride Deye 10kW Monophasé (Deye) · En stock","Onduleur hybride Deye 10kW Triphasé (Deye) · En stock","Onduleur hybride Deye 15kW Triphasé (Deye) · En stock","Onduleur hybride Deye 20kW Triphasé (Deye) · En stock","Onduleur hybride Deye 5kW Monophasé (Deye) · En stock","Onduleur hybride Deye 80kW Triphasé (Deye) · En stock","Onduleur réseau Huawei 100kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 10kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 150kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 15kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 20kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 25kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 50kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock"]
+[2052] désigné sur l'original : {"v":"16","t":"Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock"}
+[2052] copie 1216 (K2 — Maquettes my30h5r92 (copie))
+[2052] convient-meme-lead écran : Le devis portera : module Panneau Canadian Solar 710W · Onduleur réseau Huawei 5kW Monophasé
+[2052] convient-meme-lead api : {"onduleurs":["Onduleur réseau Huawei 5kW Monophasé"],"ecarts":[]} · marqueur null · stocké {"onduleur_repris":{"calepinage":1215,"onduleur_produit":16}}
+[2052] convient-meme-lead lisible après défilement : {"haut":617,"bas":649,"vus":[true,true,true]}
+[2052] ok convient-meme-lead : l'aperçu du devis se lit à l'écran après défilement
+[2052] ok convient-meme-lead : l'aperçu porte « Onduleur réseau Huawei 5kW Monophasé »
+[2052] ok convient-meme-lead : onduleur et raison relus identiques après rechargement
+[2052] devis 132 lignes ["Onduleur réseau Huawei 5kW Monophasé","Smart Meter","Wifi Dongle","Panneau Canadian Solar 710W","Câble solaire Nexans 6 mm² (au mètre)","Câble de terre Nexans 6 mm² (au mètre)","Accessoires","Tableau De Protection AC/DC","Installation","Transport"]
+[2052] ok devis de la copie : ligne « Onduleur réseau Huawei 5kW Monophasé »
+[2052] copie 1217 (K2 — Maquettes my30h5r92 (copie))
+[2052] convient-autre-lead écran : Le devis portera : module Panneau Canadian Solar 710W · Onduleur réseau Huawei 5kW Monophasé
+[2052] convient-autre-lead api : {"onduleurs":["Onduleur réseau Huawei 5kW Monophasé"],"ecarts":[]} · marqueur null · stocké {"onduleur_repris":{"calepinage":1215,"onduleur_produit":16}}
+[2052] convient-autre-lead lisible après défilement : {"haut":617,"bas":649,"vus":[true,true,true]}
+[2052] ok convient-autre-lead : l'aperçu du devis se lit à l'écran après défilement
+[2052] ok convient-autre-lead : l'aperçu porte « Onduleur réseau Huawei 5kW Monophasé »
+[2052] ok convient-autre-lead : onduleur et raison relus identiques après rechargement
+[2052] liste « Onduleur » : ["Onduleur hybride Deye 10kW Monophasé (Deye) · En stock","Onduleur hybride Deye 10kW Triphasé (Deye) · En stock","Onduleur hybride Deye 15kW Triphasé (Deye) · En stock","Onduleur hybride Deye 20kW Triphasé (Deye) · En stock","Onduleur hybride Deye 5kW Monophasé (Deye) · En stock","Onduleur hybride Deye 80kW Triphasé (Deye) · En stock","Onduleur réseau Huawei 100kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 10kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 150kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 15kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 20kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 25kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 50kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock"]
+[2052] désigné sur l'original : {"v":"196","t":"Onduleur hybride Deye 80kW Triphasé (Deye) · En stock"}
+[2052] copie 1218 (K2 — Maquettes my30h5r92 (copie))
+[2052] inadapte-autre-lead écran : Le devis portera : module Panneau Canadian Solar 710W · Onduleur réseau Huawei 10kW Triphasé L’onduleur « Onduleur hybride Deye 80kW Triphasé » de l’original n’est pas repris : il ne convient pas à cette pose : Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,08, sous le seuil bas de 1,00 réglé par la société (2,00 au plus, capacité publiée de l'onduleur). Le devis prend « Onduleur réseau Huawei 10kW Triphasé ».
+[2052] inadapte-autre-lead api : {"onduleurs":["Onduleur réseau Huawei 10kW Triphasé"],"ecarts":[]} · marqueur null · stocké {"onduleur_non_repris":{"raison":"il ne convient pas à cette pose : Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,08, sous le seuil bas de 1,00 réglé par la société (2,00 au plus, capacité publiée de l'onduleur)","calepinage":1215,"onduleur_produit":196}}
+[2052] inadapte-autre-lead lisible après défilement : {"haut":715,"bas":795,"vus":[true,true,true]}
+[2052] ok inadapte-autre-lead : l'aperçu du devis se lit à l'écran après défilement
+[2052] ok inadapte-autre-lead : la raison du refus est écrite dans l'aperçu
+[2052] ok inadapte-autre-lead : onduleur et raison relus identiques après rechargement
+[2052] copie 1219 (K2 — Maquettes my30h5r92 (copie))
+[2052] inadapte-meme-lead écran : Le devis portera : module Panneau Canadian Solar 710W · Onduleur réseau Huawei 10kW Triphasé L’onduleur « Onduleur hybride Deye 80kW Triphasé » de l’original n’est pas repris : il ne convient pas à cette pose : Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,08, sous le seuil bas de 1,00 réglé par la société (2,00 au plus, capacité publiée de l'onduleur). Le devis prend « Onduleur réseau Huawei 10kW Triphasé ».
+[2052] inadapte-meme-lead api : {"onduleurs":["Onduleur réseau Huawei 10kW Triphasé"],"ecarts":[]} · marqueur null · stocké {"onduleur_non_repris":{"raison":"il ne convient pas à cette pose : Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,08, sous le seuil bas de 1,00 réglé par la société (2,00 au plus, capacité publiée de l'onduleur)","calepinage":1215,"onduleur_produit":196}}
+[2052] inadapte-meme-lead lisible après défilement : {"haut":715,"bas":795,"vus":[true,true,true]}
+[2052] ok inadapte-meme-lead : l'aperçu du devis se lit à l'écran après défilement
+[2052] ok inadapte-meme-lead : la raison du refus est écrite dans l'aperçu
+[2052] ok inadapte-meme-lead : onduleur et raison relus identiques après rechargement
+  ✓  14 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2052 — ACAL2052 (4.6m)
+[2035] devis 133 ; écart servi {"devis":133,"reference":"DEV-202612-0005","production_devis_kwh":11531,"p50_calepinage_kwh":11531,"ecart_pct":0,"recu":true,"mention":""} motif «  »
+[2035] ok productions égales (écart 0 %)
+[2035] ACAL2035-resultats-un-seul : {"chiffre":"un-seul","texte":"Production de la conception : 11 531 kWh par an Onduleur désigné à la main « Onduleur hybride Deye 10kW Monophasé » Le devis envoyé DEV-202612-0005 porte le même chiffre."}
+[2035] ok Résultats, productions égales : un seul chiffre (data-chiffre=un-seul)
+[2035] ACAL2035-rapport-un-seul : null
+[2035] ok rapport, productions égales : un seul chiffre
+[2035] production du devis posée à 12453 sur ["etude_horaire"]
+[2035] ACAL2035-resultats-deux : {"chiffre":"deux","texte":"Production de la conception : 11 531 kWh par an Onduleur désigné à la main « Onduleur hybride Deye 10kW Monophasé » Devis DEV-202612-0005 envoyé : 12 453 kWh par an Le devis envoyé n’est pas modifié : « Réviser le devis » en crée une nouvelle version, copie de ce devis remise sur la conception du lead si elle a changé depuis. Votre pose n’y entre qu’en resynchronisant cette nouvelle version (étape Documents). Réviser le devis"}
+[2035] ok Résultats : deux chiffres (data-chiffre=deux)
+[2035] ACAL2035-rapport-deux : ["on, pas une garantie sur la durée de vie de l'installation. Production retenue par le devis DEV-202612-0005, déjà remise au client (kWh/an) 12 453 Production la première année (kWh/an) 11 531 Écart simulation / devis -7,4 % Deux chiffres : celui du devis déjà remis au client et"]
+[2035] ok rapport : « Production retenue par le devis »
+[2035] ok rapport : la simulation est nommée avec son chiffre
+[2035] ok rapport : le devis remis est nommé avec son chiffre
+[2035] ok rapport : la raison de l’écart est écrite
+[2035] ACAL2035-rapport-relu : ["on, pas une garantie sur la durée de vie de l'installation. Production retenue par le devis DEV-202612-0005, déjà remise au client (kWh/an) 12 453 Production la première année (kWh/an) 11 531 Écart simulation / devis -7,4 % Deux chiffres : celui du devis déjà remis au client et"]
+[2035] ok rapport régénéré après rechargement : mêmes productions
+[2035] proposition → 200 application/pdf
+[2035] ok proposition : le chiffre du devis
+[2035] ÉCART proposition : nomme l’autre chiffre (simulation) et la raison
+[2035] proposition, productions : [" MOIS — AVANT / APRÈS aujourd'hui avec TAQINOR Démo 8,52 kWc Puissance · 12 panneaux × 710 W 12 453 kWh/an Production estimée 9 414 MAD/an Économie calculée Et pour la planète : ≈ 10 tonnes de CO 2 évitées chaque année. R É F "]
+[2035] ACAL2035-avant-reviser : {"chiffre":"deux","texte":"Production de la conception : 11 531 kWh par an Onduleur désigné à la main « Onduleur hybride Deye 10kW Monophasé » Devis DEV-202612-0005 envoyé : 12 453 kWh par an Le devis envoyé n’est pas modifié : « Réviser le devis » en crée une nouvelle version, copie de ce devis remise sur la conception du lead si elle a changé depuis. Votre pose n’y entre qu’en resynchronisant cette nouvelle version (étape Documents). Réviser le devis"}
+[2035] après le clic : http://localhost:4173/ventes/devis/134/design
+[2035] révision 134 DEV-202612-0006 statut brouillon version 2 (avant 1)
+[2035] ok version suivante créée en brouillon
+[2035] ok devis envoyé identique avant / après
+[2035] ACAL2035-rapport-apres-revision : null
+[2035] après révision : null
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘  15 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2035 — ACAL2035 (2.3m)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-LISTE — ACAL2164 ──────────────────
+
+    Error: oracles durs 1-4 et 8
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 34
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "oracle": "2",
+    +     "texte": "GET http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/ → 404",
+    +   },
+    +   Object {
+    +     "oracle": "3",
+    +     "texte": "console.error : Failed to load resource: the server responded with a status of 404 (Not Found) (http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/)",
+    +   },
+    +   Object {
+    +     "oracle": "2",
+    +     "texte": "GET http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/ → 404",
+    +   },
+    +   Object {
+    +     "oracle": "3",
+    +     "texte": "console.error : Failed to load resource: the server responded with a status of 404 (Not Found) (http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/)",
+    +   },
+    +   Object {
+    +     "oracle": "2",
+    +     "texte": "GET http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/ → 404",
+    +   },
+    +   Object {
+    +     "oracle": "3",
+    +     "texte": "console.error : Failed to load resource: the server responded with a status of 404 (Not Found) (http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/)",
+    +   },
+    +   Object {
+    +     "oracle": "2",
+    +     "texte": "GET http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/ → 404",
+    +   },
+    +   Object {
+    +     "oracle": "3",
+    +     "texte": "console.error : Failed to load resource: the server responded with a status of 404 (Not Found) (http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/)",
+    +   },
+    + ]
+
+      142 |         return
+      143 |       }
+    > 144 |       expect(suivi.incidents, 'oracles durs 1-4 et 8').toEqual([])
+          |                                                        ^
+      145 |     })
+      146 |   }
+      147 | }
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:144:56
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2164-LISTE-—-ACAL2164-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2164-LISTE-—-ACAL2164-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2164-LISTE-—-ACAL2164-acceptation/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2164-LISTE-—-ACAL2164-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2164-LISTE-—-ACAL2164-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-ACCORDS — ACAL2164 ────────────────
+
+    Error: un pan qui ne tient qu’un panneau
+
+    expect(received).not.toBeNull()
+
+    Received: null
+
+       at acceptation/acal17.spec.js:470
+
+      468 |       await page.close()
+      469 |     }
+    > 470 |     expect(cal, 'un pan qui ne tient qu’un panneau').not.toBeNull()
+          |                                                          ^
+      471 |     for (const [nomTaille, taille] of [['bureau', BUREAU], ['telephone', TEL]]) {
+      472 |       for (const t of ['light', 'dark']) {
+      473 |         page = await neuve(context, suivi, page, BUREAU, t)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal17.spec.js:470:58
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2164-ACCORDS-—-ACAL2164-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2164-ACCORDS-—-ACAL2164-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2164-ACCORDS-—-ACAL2164-acceptation/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2164-ACCORDS-—-ACAL2164-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2164-ACCORDS-—-ACAL2164-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.1641-passage2 — ACAL1641, ACAL2165 ─────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ })
+    Expected: visible
+    Timeout: 60000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }) with timeout 60000ms
+      - waiting for getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ })
+
+
+       at acceptation/acal17.spec.js:622
+
+      620 |   console.log(`[ACAL1641] atelier ouvert : modifié à l’ouverture ${aEnregistrer} · pose stockée ${JSON.stringify(stockes.map((q) => [q.n, q.cx, q.cy]))}`)
+      621 |   const affectation = async () => (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/resultat/`, T), 'résultat')).electrique?.affectation || []
+    > 622 |   const avant = await affectation()
+          |                             ^
+      623 |   console.log(`[ACAL1641] affectation servie avant : ${JSON.stringify(avant.map((l) => [l.module, l.chaine]))}`)
+      624 |   expect(avant.length, 'l’affectation automatique est servie pour les modules posés').toBeGreaterThan(1)
+      625 |   expect(avant.every((l) => Number.isInteger(l.chaine)), 'chaque module a une chaîne avant le décâblage').toBe(true)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal17.spec.js:622:29
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-1641-passage2-—-ACAL1641-ACAL2165-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-1641-passage2-—-ACAL1641-ACAL2165-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-1641-passage2-—-ACAL1641-ACAL2165-acceptation/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-1641-passage2-—-ACAL1641-ACAL2165-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-1641-passage2-—-ACAL1641-ACAL2165-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2035 — ACAL2035 ────────────────────────
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "proposition : nomme l’autre chiffre (simulation) et la raison",
+    + ]
+
+       at acceptation/acal17.spec.js:1193
+
+      1191 |   } finally {
+      1192 |     await nettoyer(page, { lead: b.leadId })
+    > 1193 |   }
+           |    ^
+      1194 | })
+      1195 |
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal17.spec.js:1193:20
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2035-—-ACAL2035-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2035-—-ACAL2035-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2035-—-ACAL2035-acceptation/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2035-—-ACAL2035-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal17/acceptation-acal17-C7-2035-—-ACAL2035-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-LISTE — ACAL2164 ───────────────────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-ACCORDS — ACAL2164 ─────────────────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.1641-passage2 — ACAL1641, ACAL2165 ──────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2035 — ACAL2035 ─────────────────────────
+  11 passed (16.8m)
+exit 1

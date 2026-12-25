@@ -1,0 +1,96 @@
+$ ACCEPTATION_SHA=f0d34ca399 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal24.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal24
+début 2026-12-25T13:54:22Z
+
+Running 5 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.4s)
+[cloud8-K] calepinage 1255 simulé avec les réglages en place
+[ACAL2158] lignes de l'écran avec un point décimal : ["POMPE RETENUE · 1.1 KW"]
+[ACAL2158] pompe retenue : cloud8-K pompe immergée c8c my31xw5h1
+POMPE RETENUE · 1.1 KW
+[ACAL2158] alerte forage : Le forage ne donne pas assez d'eau pour ce besoin. Le forage ne donne que 12,5 m³/h : le débit de la pompe est plafonné à cette valeur, le volume pompé est réduit d’autant.
+[ACAL2158] « point au-dessus » présent à l'écran : false
+[ACAL2158] extrait du rapport : re 360 Octobre 372 Novembre 360 Décembre 372 TAQINOR Démo Rapport d'étude cloud8-K 2158 c8c my31xxin2 · 25/12/2026 · Version enregistrée le 25/12/2026 à 13:54 page 11 / 20 Pompage HMT saisie (m) 45,5 Débit souhaité (m³/h) 10,5 Heures de pompage par jour 7,0 Réservoir (m³) 80,0 Besoin (m³/jour) 60,0 HMT retenue (m) 45,5 Source de la HMT saisie Pompe cloud8-K pompe immergée c8c my31xw5h1 Puissance de la pompe (kW) 1,1 Point de fonctionnement : débit (m³/h) 16,8 Point de fonctionnement : HMT (m) 45,5 Variateur cloud8-K variateur c8c my31xw5h1 La pompe retenue est la plus petite pompe compatible dont la courbe atteint au moins le débit souhaité à cette HMT : à cette hauteur, elle débite davantage, c’est son point de fonctionnement. Mois Volume (m³) Couverture du besoin (%) janv. 3 282,9 176,5 févr. 3 138,8 186,8 mars 3 974,2 213,7 avr. 3 933,0 218,5 mai 4 082,7 219,5 juin 4 263,0 236,8 juil. 4 442,3 238,8 août 4 402,0 236,7 sept. 3 900,0 216,7 oct. 3 906,0 210,0 nov. 3 750,0 208,3 déc. 3 208,5 172,5 Source d'irradiation : PVGIS, table de la ville du site. Une couverture au-dessus de 100 % veut dire que le volume calculé du mois dépasse le besoin déclaré. Autonomie (jours) 1,3 Rendement du variateur non publié : production donnée en borne haute (aucune perte du variateur comptée). Volumes estimés : la puissance absorbée par la pompe est supposée proportionnelle au cube de sa vitesse (lois de similitude), faute de courbe de puissance publiée. Dimensionnement du 25/12/2026 13:54. • • TAQINOR Démo Rapport d'étude cloud8-K 2158 c8c my31xxin2 · 25/12/2026 · Version enregistrée le 25/12/2026 à 13:54 page 12 / 20 Ombrage Pan Accès solaire moyen (%) TOF TSRF PAN-SUD — 0,4582 — Ombrage électrique des chaînes non calculé : L'accès solaire de chaque panneau n'est pas calculé : lancez le calcul des ombres du toit, aucune ombre n'est supposée d'ici là. Champ manquant : « accès solaire de chaque module (ombrage) ». Matrice d’ombrage horaire (12 × 24) non disponible : aucune ombre n’a  (début section 442)
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2158 et ACAL2173 — pompage et liste › P81.ACAL2158-phrases-pompage — ACAL2158 (28.5s)
+[cloud8-K] calepinage 1256 simulé avec les réglages en place
+[ACAL2173] 49 calepinages simulés en 73 s
+[ACAL2173] 50 simulés, 50 portent l'onduleur retenu
+[ACAL2173] liste (Django, dans le processus) : {"statut":200,"durees":[2.787,2.787],"lignes":50,"files":[],"apercus":0}
+[ACAL2173] ancienne simulation sans la clé : {"retirees":1,"apercus_par_lecture":[0,0,0],"statuts":[200,200,200]}
+[ACAL2173] HTTP 2.738 s pour 50 lignes
+[ACAL2173 BUREAU] écran : compteur « 50 projets » en 2.937 s ; signaux visibles : []
+[ACAL2173 BUREAU] journal celery : 627927 -> 627927 octets ; lignes neuves « received » ou calepinage : []
+  ✓  3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2158 et ACAL2173 — pompage et liste › P81.ACAL2173-liste-bureau — ACAL2173 (1.8m)
+[ACAL2173] 50 simulés, 50 portent l'onduleur retenu
+[ACAL2173] liste (Django, dans le processus) : {"statut":200,"durees":[2.766,2.757],"lignes":50,"files":[],"apercus":0}
+[ACAL2173] ancienne simulation sans la clé : {"retirees":1,"apercus_par_lecture":[0,0,0],"statuts":[200,200,200]}
+[ACAL2173] HTTP 2.599 s pour 50 lignes
+[ACAL2173 TEL] écran : compteur « 50 projets » en 3.137 s ; signaux visibles : []
+[ACAL2173 TEL] journal celery : 627927 -> 627927 octets ; lignes neuves « received » ou calepinage : []
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✓  4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2158 et ACAL2173 — pompage et liste › P81.ACAL2173-liste-telephone — ACAL2173 (27.1s)
+[simulation] 1306 : échec serveur à l'essai 1, relancée
+[2150] devis 155 ; servi à l'identique : {"devis":155,"reference":"DEV-202612-0005","production_devis_kwh":9273.1,"p50_calepinage_kwh":9273.1,"ecart_pct":0,"recu":false,"mention":""} motif=«  »
+[2150] devis lié après génération : {"devis":155,"reference":"DEV-202612-0005","statut":"brouillon","a_jour":true} ; pose {"total_modules":8,"kwc":5.68,"puissance_module_wc":710,"pans":[{"pan":"PAN-SUD","modules":8,"kwc":5.68,"azimut_deg":180,"inclinaison_deg":15,"cle":"z1","module_id":"m1"}],"zones":{"aire_retiree_m2":0 ; désignations ["Onduleur désigné à la main « Onduleur réseau Huawei 10kW Triphasé » : il sert l'option sans batterie ; l'option avec batterie garde l'onduleur choisi par le moteur."]
+[2150] clés posées ["etude_horaire"] ; servi : {"devis":155,"reference":"DEV-202612-0005","production_devis_kwh":9275,"p50_calepinage_kwh":9273.1,"ecart_pct":0,"recu":true,"mention":""}
+[2150 P81-ACAL2150-ecran-zero] ["ction la première année · pose enregistrée 9 273 kWh 1 633 kWh par kWc · année moyenne (P50) De la consommation 64 % Le devis DEV-202612-0005 comporte une batterie : ces résultats sont calculés sans batterie"," Consommation comptée par an : 4 392 kWh au calepinage, d'après « saisie du calepinage » ; 18 930 kWh au devis DEV-202612-0005, d'après « fiche du lead : facture d'hiver et facture d'été »"," Devis DEV-202612-0005 envoyé le 25/12/2026 (option avec batterie) : 9 275 kWh par an Le devis envoyé n’est pas modifié : « Réviser le devis » en crée une nouvelle version, copie de ce devis remise sur la conceptio"," Réviser le devis Le devis DEV-202612-0005 annonce : 9 275 kWh/an (identique à l’étude technique) 4 points électriques restent à régler : le résul","ent de la première année, pas de temps du calcul, échauffement selon la pose, qualité des panneaux à la sortie d’usine, écarts entre panneaux, poussière sur les panneaux, câble entre l’onduleur et le tableau, pertes dans les câbles côté panneaux",", arrêts de l’installation, panneaux double face : écart de la face arrière)","n calculée avec l'onduleur choisi dans l'atelier (« Onduleur réseau Huawei 10kW Triphasé ») ; l'option avec batterie du devis porte un autre onduleur (« Onduleur hybride Deye 10kW Triphasé ») À vérifier : étape Électrique de l'atelier (onduleur)","s panneaux Aucune fourchette habituelle n'est affichée : la page publiée relue donne une règle de calcul (un quart de l'écart entre deux valeurs) mais aucune fourchette et une autre page n'a pas pu être lue (accès refusé par le site)","sont plus transmis à PVGIS : la chaîne de pertes les applique un à un ; un poste devenu calculable par la chaîne y sera écarté et le dira Enregistrer les postes de pertes Versions de la pose"]
+[2150 P81-ACAL2150-economie-zero] null
+[2150] contre-cas servi : {"devis":155,"reference":"DEV-202612-0005","production_devis_kwh":10015,"p50_calepinage_kwh":9273.1,"ecart_pct":-7.4,"recu":true,"mention":"Deux chiffres : celui du devis déjà remis au client et celui de la simulation de la pose, le plus réaliste. Le devis envoyé n'est pas modifié : une révision est proposée."}
+[2150 P81-ACAL2150-ecran-contre-cas] ["ction la première année · pose enregistrée 9 273 kWh 1 633 kWh par kWc · année moyenne (P50) De la consommation 64 % Le devis DEV-202612-0005 comporte une batterie : ces résultats sont calculés sans batterie"," Consommation comptée par an : 4 392 kWh au calepinage, d'après « saisie du calepinage » ; 18 930 kWh au devis DEV-202612-0005, d'après « fiche du lead : facture d'hiver et facture d'été »"," Devis DEV-202612-0005 envoyé le 25/12/2026 (option avec batterie) : 10 015 kWh par an Le devis envoyé n’est pas modifié : « Réviser le devis » en crée une nouvelle version, copie de ce devis remise sur la conceptio"," Réviser le devis Le devis DEV-202612-0005 annonce : 10 015 kWh/an (étude technique : −7,4 %) 4 points électriques restent à régler : le résultat ","ent de la première année, pas de temps du calcul, échauffement selon la pose, qualité des panneaux à la sortie d’usine, écarts entre panneaux, poussière sur les panneaux, câble entre l’onduleur et le tableau, pertes dans les câbles côté panneaux",", arrêts de l’installation, panneaux double face : écart de la face arrière)","n calculée avec l'onduleur choisi dans l'atelier (« Onduleur réseau Huawei 10kW Triphasé ») ; l'option avec batterie du devis porte un autre onduleur (« Onduleur hybride Deye 10kW Triphasé ») À vérifier : étape Électrique de l'atelier (onduleur)","s panneaux Aucune fourchette habituelle n'est affichée : la page publiée relue donne une règle de calcul (un quart de l'écart entre deux valeurs) mais aucune fourchette et une autre page n'a pas pu être lue (accès refusé par le site)","sont plus transmis à PVGIS : la chaîne de pertes les applique un à un ; un poste devenu calculable par la chaîne y sera écarté et le dira Enregistrer les postes de pertes Versions de la pose"]
+[2150 P81-ACAL2150-economie-contre-cas] ["e pertes du 25/12/2026 — voir la Production Devis : 10 015 kWh/an (production imprimée au client) — écart −7,4 % CALQUES Tracé client Obstacles Zones (interdites / réservées / préférées) Mesures Vue 3D Vue"," du document) — onduleur : remplacer en année 12 issue du devis Production année 1 : 10 015 kWh/an (méthode du devis)"," La simulation de l'atelier (P50) estime 9 273 kWh/an (écart −7,4 %, méthode du devis)"]
+[2150 rapport] ["ues non conformes Courant par entrée MPPT sous le courant admissible Ratio DC/AC face à la borne du devis ou de la société Écart avec PVGIS -16,4 % Couverture des besoins 64,3 % Simulation faite sans la batterie du devis DEV-","568 2 à vérifier Courant par entrée MPPT sous le courant admissible, Ratio DC/AC face à la borne du devis ou de la société Simulation faite sans la batterie du devis DEV-202612-0005 : la couverture et l'autoconsommation ne la","e d'exploitation, pas une garantie sur la durée de vie de l'installation. Production retenue par le devis DEV-202612-0005, déjà remise au client (kWh/an) 9 275 Production la première année (kWh/an) 9 273 Écart simulation / de","heure par heure de cette pose : sans batterie, ce calcul fait foi aussi pour la fiche du lead et le devis (quand il ne tient pas sur leurs factures, ils le disent et gardent douze journées moyennes). Taux d'autoconsommation ="," 491 Novembre 360 576 198 162 378 Décembre 372 517 198 174 319 Simulation faite sans la batterie du devis DEV-202612-0005 : la couverture et l'autoconsommation ne la comptent pas. TAQINOR Démo Rapport d'étude DEV-202612-0005 ","0,568 à vérifier Courant par entrée MPPT sous le courant admissible, Ratio DC/AC face à la borne du devis ou de la société Verdicts Contrôle Verdict Bloquant Source Détail Voc à froid sous la tension maximale admissible de l'","dule ne donne pas son NOCT ; le froid vient du fichier météo du site Ratio DC/AC face à la borne du devis ou de la société non conforme non fiche Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,57, sous le seui","l bas de 1,00 réglé par la société (la règle du devis n'a pas de borne basse, 1,35 au plus) — températures habituelles supposées pour le chaud seulement : la fiche du module","ocains et comparée aux réponses PVGIS enregistrées (PVcalc) et à pvlib ; mesure du 20/11/2026. Site Écart annuel contre PVcalc (%) Écart annuel contre pvlib (%) Total de notre calcul (kWh) Casablanca 8,19 -0,01 59,3 Marrakech"," 10,63 0,01 59,2 Oujda 9,49 -0,07 61,8 Agadir 8,34 -0,06 66,6 Écart mensuel contre PVcalc (%) Mois janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc. Casablanca 9,54 8,16 11,5","19 10,0 10,51 8,11 7,9 7,62 Agadir 8,74 10,78 7,23 8,29 6,12 7,59 9,64 8,69 9,34 7,22 8,86 9,35 Ces écarts sont informatifs : ils mesurent la distance entre notre chaîne de calcul et un outil de référence sur des sites types,","oduction d'une installation donnée. Aucune validation indépendante n'est revendiquée. Cette étude : écart de -16,4 % contre PVcalc, tolérance non saisie. TAQINOR Démo Rapport d'étude DEV-202612-0005 · 25/12/2026 page 19 / 23 "]
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✓  5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2150 — écart du devis › P81.ACAL2150-ecart-arrondi-zero — ACAL2150 (2.5m)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2158 et ACAL2173 — pompage et liste › P81.ACAL2158-phrases-pompage — ACAL2158 
+
+    Error: virgule française à l’écran
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "POMPE RETENUE · 1.1 KW",
+    + ]
+
+       at acceptation/acal24.spec.js:332
+
+      330 |     await capture(page, 'P81-ACAL2158-documents')
+      331 |     // Jugé en dernier : les clauses du rapport sont jouées même si l'écran porte encore un point décimal.
+    > 332 |     expect(phrasesAPoint, 'virgule française à l’écran').toEqual([])
+          |                                                          ^
+      333 |   } finally {
+      334 |     aNettoyer.push(cal)
+      335 |     aRetirer.push(materiel.pompe, materiel.variateur)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal24.spec.js:332:58
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal24/acceptation-acal24-ACAL215-bfd16--phrases-pompage-—-ACAL2158-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal24/acceptation-acal24-ACAL215-bfd16--phrases-pompage-—-ACAL2158-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal24/acceptation-acal24-ACAL215-bfd16--phrases-pompage-—-ACAL2158-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal24/acceptation-acal24-ACAL215-bfd16--phrases-pompage-—-ACAL2158-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal24/acceptation-acal24-ACAL215-bfd16--phrases-pompage-—-ACAL2158-acceptation/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal24/acceptation-acal24-ACAL215-bfd16--phrases-pompage-—-ACAL2158-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83b/res-acal24/acceptation-acal24-ACAL215-bfd16--phrases-pompage-—-ACAL2158-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › ACAL2158 et ACAL2173 — pompage et liste › P81.ACAL2158-phrases-pompage — ACAL2158 
+  4 passed (5.5m)
+exit 1

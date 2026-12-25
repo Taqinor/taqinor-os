@@ -602,9 +602,9 @@
   "taches": [
    "ACAL2173"
   ],
-  "verdict": "FAIL",
+  "verdict": "PASS",
   "base_verdict": null,
-  "corps": "FAIL",
+  "corps": "PASS",
   "trace": "docs/qa-explorer/captures/2026-12-25/ACCEPTATION-ACAL-L73.2173-TEL.jpg",
   "oracles": {
    "1": "PASS",
@@ -618,7 +618,7 @@
    "9": "NA",
    "10": "NA"
   },
-  "notes": "erreur : expect(received).toBe(expected) // Object.is equality"
+  "notes": ""
  },
  {
   "id": "L73.2166-PHOTO",
@@ -763,9 +763,9 @@
   "taches": [
    "ACAL2167"
   ],
-  "verdict": "FAIL",
+  "verdict": "PASS",
   "base_verdict": null,
-  "corps": "FAIL",
+  "corps": "PASS",
   "trace": "docs/qa-explorer/captures/2026-12-25/ACCEPTATION-ACAL-L73.2167-AUTO.jpg",
   "oracles": {
    "1": "PASS",
@@ -779,7 +779,7 @@
    "9": "NA",
    "10": "NA"
   },
-  "notes": "erreur : pan A inchangé par l’aller-retour"
+  "notes": ""
  },
  {
   "id": "L73.2167-NEUF",
@@ -901,15 +901,15 @@
   "taches": [
    "ACAL1917"
   ],
-  "verdict": "FAIL",
+  "verdict": "PASS",
   "base_verdict": null,
-  "corps": "FAIL",
+  "corps": "PASS",
   "trace": "docs/qa-explorer/captures/2026-12-25/ACCEPTATION-ACAL-C7.1917.jpg",
   "oracles": {
    "1": "PASS",
    "2": "PASS",
    "3": "PASS",
-   "4": "FAIL",
+   "4": "PASS",
    "5": "NA",
    "6": "NA",
    "7": "NA",
@@ -917,7 +917,7 @@
    "9": "NA",
    "10": "NA"
   },
-  "notes": "erreur : Cannot read properties of null (reading '0') ; oracle 4 — dialogue natif beforeunload : "
+  "notes": ""
  },
  {
   "id": "C7.2163",
@@ -1091,8 +1091,8 @@
   "trace": "docs/qa-explorer/captures/2026-12-25/ACCEPTATION-ACAL-L74.2178-ONDULEUR-DEVIS-BATTERIE-CALEPINAGE.jpg",
   "oracles": {
    "1": "PASS",
-   "2": "FAIL",
-   "3": "FAIL",
+   "2": "PASS",
+   "3": "PASS",
    "4": "PASS",
    "5": "NA",
    "6": "NA",
@@ -1101,7 +1101,7 @@
    "9": "NA",
    "10": "NA"
   },
-  "notes": "erreur : expect(received).toBeLessThan(expected) ; oracle 2 — POST http://localhost:4173/api/django/calepinage/calepinages/997/entree-electrique/ → 409 ; oracle 3 — console.error : Failed to load resource: the server responded with a status of 409 (Conflict) (http://localhost:4173/api/django/calepinage/calepinages/997/entree-electrique/)"
+  "notes": "erreur : le devis dit « à jour » après la mise à jour"
  },
  {
   "id": "L74.2178-ONDULEUR-CALEPINAGE-BATTERIE-DEVIS",
@@ -1338,14 +1338,14 @@
   "taches": [
    "ACAL2164"
   ],
-  "verdict": "FAIL",
+  "verdict": "PASS",
   "base_verdict": null,
   "corps": "PASS",
   "trace": "docs/qa-explorer/captures/2026-12-25/ACCEPTATION-ACAL-C7.2164-LISTE.jpg",
   "oracles": {
    "1": "PASS",
-   "2": "FAIL",
-   "3": "FAIL",
+   "2": "PASS",
+   "3": "PASS",
    "4": "PASS",
    "5": "NA",
    "6": "NA",
@@ -1354,7 +1354,7 @@
    "9": "NA",
    "10": "NA"
   },
-  "notes": "oracle 2 — GET http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/ → 404 ; oracle 3 — console.error : Failed to load resource: the server responded with a status of 404 (Not Found) (http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/) ; oracle 2 — GET http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/ → 404 ; oracle 3 — console.error : Failed to load resource: the server responded with a status of 404 (Not Found) (http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/) ; oracle 2 — GET http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/ → 404 ; oracle 3 — console.error : Failed to load resource: the server responded with a status of 404 (Not Found) (http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/) ; oracle 2 — GET http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/ → 404 ; oracle 3 — console.error : Failed to load resource: the server responded with a status of 404 (Not Found) (http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/)"
+  "notes": ""
  },
  {
   "id": "C7.2164-RELEVE",
@@ -1500,9 +1500,9 @@
    "ACAL1641",
    "ACAL2165"
   ],
-  "verdict": "FAIL",
+  "verdict": "PASS",
   "base_verdict": null,
-  "corps": "FAIL",
+  "corps": "PASS",
   "trace": "docs/qa-explorer/captures/2026-12-25/ACCEPTATION-ACAL-C7.1641-passage1.jpg",
   "oracles": {
    "1": "PASS",
@@ -1516,7 +1516,7 @@
    "9": "NA",
    "10": "NA"
   },
-  "notes": "erreur : expect(locator).toBeVisible() failed"
+  "notes": ""
  },
  {
   "id": "C7.1641-passage2",
@@ -1616,9 +1616,9 @@
   "taches": [
    "ACAL2052"
   ],
-  "verdict": "FAIL",
+  "verdict": "PASS",
   "base_verdict": null,
-  "corps": "FAIL",
+  "corps": "PASS",
   "trace": "docs/qa-explorer/captures/2026-12-25/ACCEPTATION-ACAL-C7.2052.jpg",
   "oracles": {
    "1": "PASS",
@@ -1632,7 +1632,7 @@
    "9": "NA",
    "10": "NA"
   },
-  "notes": "erreur : page.screenshot: Timeout 60000ms exceeded."
+  "notes": ""
  },
  {
   "id": "C7.2035",
@@ -2031,9 +2031,9 @@
   "taches": [
    "ACAL1253"
   ],
-  "verdict": "FAIL",
+  "verdict": "PASS",
   "base_verdict": null,
-  "corps": "FAIL",
+  "corps": "PASS",
   "trace": "docs/qa-explorer/captures/2026-12-25/ACCEPTATION-ACAL-P76.copie-onduleur.jpg",
   "oracles": {
    "1": "PASS",
@@ -2047,16 +2047,16 @@
    "9": "NA",
    "10": "NA"
   },
-  "notes": "erreur : onduleur désigné explicitement sur la copie"
+  "notes": ""
  },
  {
   "id": "P76.schema-sans-norme",
   "taches": [
    "ACAL1713"
   ],
-  "verdict": "FAIL",
+  "verdict": "PASS",
   "base_verdict": null,
-  "corps": "FAIL",
+  "corps": "PASS",
   "trace": "docs/qa-explorer/captures/2026-12-25/ACCEPTATION-ACAL-P76.schema-sans-norme.jpg",
   "oracles": {
    "1": "PASS",
@@ -2070,7 +2070,7 @@
    "9": "NA",
    "10": "NA"
   },
-  "notes": "erreur : rouvrir ⇒ mêmes textes"
+  "notes": ""
  },
  {
   "id": "P76.montrer-client",

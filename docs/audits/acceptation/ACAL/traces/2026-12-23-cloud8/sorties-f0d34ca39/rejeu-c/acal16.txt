@@ -1,0 +1,191 @@
+$ ACCEPTATION_SHA=f0d34ca399 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal16.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/rejeu83c/res-acal16
+début 2026-12-25T14:26:05Z
+
+Running 14 tests using 1 worker
+
+  ✓   1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.3s)
+[R105-7] écritures du second onglet : [409]
+[R105-7] Ces réglages ont été modifiés ailleurs (autre onglet ou autre personne). Votre saisie n’est pas enregistrée. Longueur de liaison DC (m) : 35,5 enregistré, 42 saisi ici « Garder ma saisie » remplace la valeur enregistrée. « Recharger » affiche les valeurs enregistrées et abandonne ce que vous avez saisi ici sans l’enregistrer. Recharger Garder ma saisie
+  ✓   2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.R105-7-MEME-CHAMP — R105-7 (24.6s)
+[R105-7] champs différents, écritures du second onglet : [409,200]
+  ✓   3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.R105-7-CHAMPS-DIFFERENTS — R105-7 (21.4s)
+[reseau] 26.7 s (14:27:25) → POST generer-devis
+[reseau] 57.9 s (14:27:56) ← 201 generer-devis
+[2178] devis né : {"id":166,"reference":"DEV-202612-0005","statut":"brouillon","total":"97600.00","materiel":["batterie A (avec) x1","onduleur A (avec) x1"],"toutes":[["Onduleur réseau Huawei 10kW Triphasé","1.00","sans"],["Smart Meter","1.00","sans"],["Wifi Dongle","1.00","sans"],["Onduleur hybride Deye 10kW Triphasé","1.00","avec"],["Panneau Canadian Solar 710W","14.00",""],["Batterie Dyness 10 kWh","1.00","avec"],["Structures acier","14.00",""],["Socles","28.00",""],["Câble solaire Nexans 6 mm² (au mètre)","60.00",""],["Câble de terre Nexans 6 mm² (au mètre)","55.00",""],["Accessoires","1.00",""],["Tableau De Protection AC/DC","1.00",""],["Installation","1.00",""],["Transport","1.00",""]]}
+[reseau] 72.1 s (14:28:10) ← 200 ecarts-devis : aucun ; 
+[reseau] 74.9 s (14:28:13) ← 200 ecarts-devis : onduleur ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur. Le contrôle électrique juge ceux du
+[reseau] 79.7 s (14:28:18) ← 200 ecarts-devis : onduleur+batterie ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur, batterie. Le contrôle électrique ju
+[reseau] 91.4 s (14:28:29) ← 200 ecarts-devis : onduleur+batterie ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur, batterie. Le contrôle électrique ju
+[2178] page devis : Quel matériel garder ? Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur, batterie. Le contrôle électrique juge ceux du calepinage tant que vous n’avez pas choisi. Onduleur Devis DEV-202612-0005 — garder le devis 1 × Onduleur hybride Deye 10kW Triphasé Marque : Deye Puissance : 10 kW Calepinage — mettre à jour le devis 1 × Onduleur hybride Deye 15kW Triphasé Marque : Deye Puissance : 15 kW « Garder le devis » désigne cet onduleur dans le calepinage. Batterie Devis DEV-202612-0005 — garder le devis 1 × Batterie Dyness 10 kWh Marque : Dyness Capacité nominale : 10,24 kWh Calepinage — mettre à jour le devis 1 × Batterie Dyness PowerBrick SC 16 kWh Marque : Dyness Capacité nominale : 16,08 kWh « Garder le devis » désigne cette batterie dans le calepinage. Garder ce choix et mettre à jour
+[reseau] 93.2 s (14:28:31) → POST arbitrer-devis
+[reseau] 94.8 s (14:28:33) ← 200 arbitrer-devis
+[reseau] 96.7 s (14:28:35) ← 200 ecarts-devis : batterie ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : batterie. Le contrôle électrique juge ceux du
+[reseau] 97.4 s (14:28:35) → GET apercu-resync
+[reseau] 105.3 s (14:28:43) ← 200 apercu-resync
+[2178] aperçu : Devis DEV-202612-0005 — Le devis brouillon sera mis à jour. Batterie Dyness 10 kWh → Batterie Dyness PowerBrick SC 16 kWh : quantité 1 → 1 · 25 000,00 MAD → 29 166,67 MAD HT Total TTC : 97 600,00 MAD → 102 600,00 MAD Sans batterie — Production : 18 335 kWh/an → 18 335 kWh/an Sans batterie — Économies : 16 757 MAD/an → 16 757 MAD/an Sans batterie — Retour sur investissement : 3,8 ans → 3,8 ans Avec batterie — Production : 18 335 kWh/an → 18 335 kWh/an Avec batterie — Économies : 22 007 MAD/an → à confirmer par la simulation Avec batterie — Retour sur investissement : 4,5 ans → à confirmer par la simulation La batterie suit la désignation de l’étape Électrique : « Batterie Dyness PowerBrick SC 16 kWh » (1 pack(s)). La vérification électrique se fait à la confirmation : si elle bloque, rien n’est écrit et l’écran dit pourquoi. Confirmer et resynchroniser Annuler
+[reseau] 106.0 s (14:28:44) → POST sync-devis
+[reseau] 135.4 s (14:29:13) ← 200 sync-devis
+[2178] confirmer (essai 1) → 200 en 30 s 
+[2178] devis final : [{"id":166,"reference":"DEV-202612-0005","statut":"brouillon","total":"102600.00","materiel":["batterie B (avec) x1","onduleur A (avec) x1"],"toutes":[["Onduleur réseau Huawei 10kW Triphasé","1.00","sans"],["Smart Meter","1.00","sans"],["Wifi Dongle","1.00","sans"],["Onduleur hybride Deye 10kW Triphasé","1.00","avec"],["Panneau Canadian Solar 710W","14.00",""],["Batterie Dyness PowerBrick SC 16 kWh","1.00","avec"],["Structures acier","14.00",""],["Socles","28.00",""],["Câble solaire Nexans 6 mm² (au mètre)","60.00",""],["Câble de terre Nexans 6 mm² (au mètre)","55.00",""],["Accessoires","1.00",""],["Tableau De Protection AC/DC","1.00",""],["Installation","1.00",""],["Transport","1.00",""]]}]
+[reseau] 142.6 s (14:29:21) ← 200 ecarts-devis : aucun ; 
+[2178] après la mise à jour : Calepinage de ce devis à rejouer cloud8-F PAR-ARTICLE MY333OC39 Ouvrir le calepinage L'économie annuelle n'est pas la même : 25 871 MAD par an au devis, 21 997 pour la conception du calepinage. Resynchroniser ; conception du lead : {"pk":1287,"etat":"complet","economies":{"avec":21997.19,"sans":16756.8}}
+[reseau] 322.0 s (14:32:20) → POST sync-devis
+[reseau] 327.4 s (14:32:25) ← 200 sync-devis
+[reseau] 328.3 s (14:32:26) → GET apercu-resync
+[reseau] 332.3 s (14:32:30) ← 200 apercu-resync
+[2178] second « Resynchroniser » → 200 {"inchange":true,"panneaux":14,"kwc":9.94,"scenario":"les_deux","batterie":true,"lignes_modifiees":0,"lignes_ajoutees":0,"avertissements":[],"electrique":{"verdict":"conforme","manquantes":[],"etat":"a_completer","points":4,"derogation":null}} ; écran : Calepinage de ce devis à rejouer cloud8-F PAR-ARTICLE MY333OC39 Ouvrir le calepinage L'économie annuelle n'est pas la même : 25 871 MAD par an au devis, 21 997 pour la conception du calepinage. Resynchroniser La resynchronisation n’a pas abouti. Ouvrez le calepinage pour la relancer.
+[reseau] 337.7 s (14:32:36) ← 200 ecarts-devis : aucun ; 
+[2178] après un second « Resynchroniser » : Calepinage de ce devis à rejouer cloud8-F PAR-ARTICLE MY333OC39 Ouvrir le calepinage L'économie annuelle n'est pas la même : 25 871 MAD par an au devis, 21 997 pour la conception du calepinage. Resynchroniser ; conception du lead : {"pk":1287,"etat":"complet","economies":{"avec":21997.19,"sans":16756.8}}
+[reseau] 526.1 s (14:35:44) ← 200 ecarts-devis : aucun ; 
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘   4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.2178-ONDULEUR-DEVIS-BATTERIE-CALEPINAGE — ACAL2178 (8.9m)
+[reseau] 23.6 s (14:36:20) → POST generer-devis
+[reseau] 51.0 s (14:36:47) ← 201 generer-devis
+[2178] devis né : {"id":167,"reference":"DEV-202612-0005","statut":"brouillon","total":"97600.00","materiel":["batterie A (avec) x1","onduleur A (avec) x1"],"toutes":[["Onduleur réseau Huawei 10kW Triphasé","1.00","sans"],["Smart Meter","1.00","sans"],["Wifi Dongle","1.00","sans"],["Onduleur hybride Deye 10kW Triphasé","1.00","avec"],["Panneau Canadian Solar 710W","14.00",""],["Batterie Dyness 10 kWh","1.00","avec"],["Structures acier","14.00",""],["Socles","28.00",""],["Câble solaire Nexans 6 mm² (au mètre)","60.00",""],["Câble de terre Nexans 6 mm² (au mètre)","55.00",""],["Accessoires","1.00",""],["Tableau De Protection AC/DC","1.00",""],["Installation","1.00",""],["Transport","1.00",""]]}
+[reseau] 63.4 s (14:36:59) ← 200 ecarts-devis : aucun ; 
+[reseau] 66.5 s (14:37:03) ← 200 ecarts-devis : onduleur ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur. Le contrôle électrique juge ceux du
+[reseau] 70.2 s (14:37:06) ← 200 ecarts-devis : onduleur+batterie ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur, batterie. Le contrôle électrique ju
+[reseau] 76.3 s (14:37:12) ← 200 ecarts-devis : onduleur+batterie ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur, batterie. Le contrôle électrique ju
+[reseau] 77.3 s (14:37:13) → POST arbitrer-devis
+[reseau] 82.0 s (14:37:18) ← 200 ecarts-devis : onduleur+batterie ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur, batterie. Le contrôle électrique ju
+[reseau] 82.6 s (14:37:19) ← 200 arbitrer-devis
+[reseau] 83.8 s (14:37:20) → GET apercu-resync
+[reseau] 85.6 s (14:37:22) ← 200 ecarts-devis : onduleur ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur. Le contrôle électrique juge ceux du
+[reseau] 95.9 s (14:37:32) ← 200 apercu-resync
+[2178] aperçu : Devis DEV-202612-0005 — Le devis brouillon sera mis à jour. Onduleur hybride Deye 10kW Triphasé → Onduleur hybride Deye 15kW Triphasé : quantité 1 → 1 · 23 333,33 MAD → 30 000,00 MAD HT Total TTC : 97 600,00 MAD → 105 600,00 MAD Sans batterie — Production : 18 335 kWh/an → 18 335 kWh/an Sans batterie — Économies : 16 757 MAD/an → 16 757 MAD/an Sans batterie — Retour sur investissement : 3,8 ans → 3,8 ans Avec batterie — Production : 18 335 kWh/an → 18 335 kWh/an Avec batterie — Économies : 22 007 MAD/an → 22 007 MAD/an Avec batterie — Retour sur investissement : 4,5 ans → 4,8 ans L’onduleur suit la désignation de l’étape Électrique : « Onduleur hybride Deye 15kW Triphasé » remplace « Onduleur hybride Deye 10kW Triphasé ». La vérification électrique se fait à la confirmation : si elle bloque, rien n’est écrit et l’écran dit pourquoi. Confirmer et resynchroniser Annuler
+[reseau] 96.3 s (14:37:32) → POST sync-devis
+[reseau] 97.6 s (14:37:34) ← 200 ecarts-devis : onduleur ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur. Le contrôle électrique juge ceux du
+[reseau] 112.1 s (14:37:48) ← 200 sync-devis
+[2178] confirmer (essai 1) → 200 en 16 s 
+[2178] devis final (inverse) : [{"id":167,"reference":"DEV-202612-0005","statut":"brouillon","total":"105600.00","materiel":["batterie A (avec) x1","onduleur B (avec) x1"],"toutes":[["Onduleur réseau Huawei 10kW Triphasé","1.00","sans"],["Smart Meter","1.00","sans"],["Wifi Dongle","1.00","sans"],["Onduleur hybride Deye 15kW Triphasé","1.00","avec"],["Panneau Canadian Solar 710W","14.00",""],["Batterie Dyness 10 kWh","1.00","avec"],["Structures acier","14.00",""],["Socles","28.00",""],["Câble solaire Nexans 6 mm² (au mètre)","60.00",""],["Câble de terre Nexans 6 mm² (au mètre)","55.00",""],["Accessoires","1.00",""],["Tableau De Protection AC/DC","1.00",""],["Installation","1.00",""],["Transport","1.00",""]]}]
+[2178] après la mise à jour : question encore là « Quel matériel garder ? Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur. Le contrôle électrique juge ceux du calepinage tant que vous n’avez pas choisi. Onduleur Devis DEV-202612-0005 — garder le devis 1 × Onduleur hybride De » ; serveur : 0 écart(s)
+[reseau] 170.8 s (14:38:47) ← 200 ecarts-devis : aucun ; 
+[reseau] 171.6 s (14:38:48) ← 200 ecarts-devis : aucun ; 
+[2178] après « J’ai lu » : question partie ; serveur : 0 écart(s)
+[reseau] 184.2 s (14:39:00) ← 200 ecarts-devis : aucun ; 
+[reseau] 186.6 s (14:39:03) ← 200 ecarts-devis : aucun ; 
+[2178] après rechargement : question partie ; serveur : 0 écart(s)
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘   5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.2178-ONDULEUR-CALEPINAGE-BATTERIE-DEVIS — ACAL2178 (3.2m)
+[P102-01] écran : Ce pan recouvre le pan « Zone 1 » sur 206,5 m² : un même endroit du toit ne peut porter qu’un pan. Corrigez le contour de l’un des deux. (aire attendue 206.5 m²)
+[P102-01] contrôle : {"code":"pans_superposes","libelle":"Pans sans superposition","etat":"bloquant","valeur_texte":"Le pan Zone 2 recouvre le pan Zone 1 sur 206,5 m²","cause":"Le pan Zone 2 recouvre le pan Zone 1 sur 206,5 m² : un même endroit ne peut porter des panneaux qu’une fois","geste":"Corrigez le contour du pan Zone 2 ou du pan Zone 1","cible":{"etape":"toit","onglet":"pente","champ":""},"seuil_source":null,"points":[]}
+  ✓   6 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-SUPERPOSES — P102-01 (10.2s)
+[P102-01] approbateur → 409 {"roof_layout":["Le pan Zone 2 recouvre le pan Zone 1 sur 206,5 m² : un même endroit ne peut porter des panneaux qu’une fois. Corrigez le contour du pan Zone 2 ou du pan Zone 1. Dans l’atelier, étape Toit : reprenez le contour, ou supprimez le pan en trop. Si l’un est un étage, donnez à chacun son bâtiment et la hauteur de ce bâtiment, avec sa provenance."]}
+[P102-01] devis du lead : []
+  ✓   7 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-DEVIS-APPROBATEUR — P102-01 (31.6s)
+[P102-01] non-approbateur : Devis bloqué : Puissance des panneaux face à l’onduleur, Pans sans superposition. Régler dans Électrique Un approbateur peut déroger.
+[P102-01] API directe, non-approbateur → 409 {"roof_layout":["Le pan Zone 2 recouvre le pan Zone 1 sur 206,5 m² : un même endroit ne peut porter des panneaux qu’une fois. Corrigez le contour du pan Zone 2 ou du pan Zone 1. Dans l’atelier, étape Toit : reprenez le contour, ou supprimez le pan en trop. Si l’un est un étage, donnez à chacun son bâtiment et la hauteur de ce bâtiment, avec sa provenance."]} ; devis du lead : []
+  ✓   8 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-DEVIS-NON-APPROBATEUR — P102-01 (30.6s)
+[P102-01] après un sommet : Ce pan recouvre le pan « Zone 1 » sur 86,4 m² : un même endroit du toit ne peut porter qu’un pan. Corrigez le contour de l’un des deux. (avant 206.5 m²)
+[P102-01] contrôle après correction : {"code":"pans_superposes","libelle":"Pans sans superposition","etat":"ok","valeur_texte":"Aucune superposition","cause":"","geste":"","cible":{"etape":"toit","onglet":"pente","champ":""},"seuil_source":null,"points":[]}
+  ✓   9 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-CORRIGE — P102-01 (19.6s)
+  ✓  10 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-COTE-A-COTE — P102-01 (4.2s)
+[R104-9] enregistrés 13 ; bandeau : Les chiffres de cette étape sont ceux de la pose enregistrée de 13 panneaux ; la pose à l’écran en compte 11, pas encore enregistrés. Enregistrez la pose, puis relancez la simulation pour voir ses résultats. ; heros avant « Production la première année 15 069 kWh 1 633 kWh par kWc · année moyenne (P50) », après « Production la première année · pose enregistrée 15 069 kWh 1 633 kWh par kWc · année moyenne (P50) »
+  ✓  11 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.R104-9-POSE-NON-ENREGISTREE — R104-9 (53.7s)
+[R104-9] enregistrés 13 ; bandeau : Les chiffres de cette étape sont ceux de la pose enregistrée de 13 panneaux ; la pose à l’écran en compte 11, pas encore enregistrés. Enregistrez la pose, puis relancez la simulation pour voir ses résultats. ; heros avant « Production la première année 15 069 kWh 1 633 kWh par kWc · année moyenne (P50) », après « Production la première année · pose enregistrée 15 069 kWh 1 633 kWh par kWc · année moyenne (P50) »
+[R104-9] étape restée ouverte : écran « Production la première année 12 751 kWh 1 633 kWh par kWc · année moyenne (P50) » ; serveur 12751 kWh pour 11 panneaux ; barre « Calepinages cloud8-F POSE MY33MNCM281 — Casablanca 11 panneaux · 7,81 kWc · onduleur en recalcul Montrer au client Simulation à jour · 14:42 Mode expert Guidé Expert Générer le devis »
+[R104-9] après un aller-retour par Panneaux : écran « Production la première année 12 751 kWh 1 633 kWh par kWc · année moyenne (P50) » ; serveur 12751 kWh pour 11 panneaux ; barre « Calepinages cloud8-F POSE MY33MNCM281 — Casablanca 11 panneaux · 7,81 kWc · onduleur en recalcul Montrer au client Simulation à jour · 14:42 Mode expert Guidé Expert Générer le devis »
+  ✓  12 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.R104-9-APRES-ENREGISTREMENT — R104-9 (1.1m)
+[P102-12] RESEAU : 9 textes coupés avant ; signé le 2026-12-24T00:58:36.784710+00:00 : 12341 octets, identique au dessin d’avant : true ; schema_electrique servi : true
+[P102-12] RESEAU : signé le 2026-12-24T02:03:36.784710+00:00 : identique au dessin du jour : true
+  ✓  13 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-12-SIGNE-RESEAU — P102-12 (2.4s)
+[P102-12] HYBRIDE : 9 textes coupés avant ; signé le 2026-12-24T00:58:36.784710+00:00 : 13321 octets, identique au dessin d’avant : true ; schema_electrique servi : true
+[P102-12] HYBRIDE : signé le 2026-12-24T02:03:36.784710+00:00 : identique au dessin du jour : true
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✓  14 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-12-SIGNE-HYBRIDE — P102-12 (1.7s)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.2178-ONDULEUR-DEVIS-BATTERIE-CALEPINAGE — ACAL2178 
+
+    Error: le devis dit « à jour » après la mise à jour
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 4
+
+    - Array []
+    + Array [
+    +   "après la mise à jour : Calepinage de ce devis à rejouer cloud8-F PAR-ARTICLE MY333OC39 Ouvrir le calepinage L'économie annuelle n'est pas la même : 25 871 MAD par an au devis, 21 997 pour la conception du calepinage. Resynchroniser",
+    +   "après un second « Resynchroniser » : Calepinage de ce devis à rejouer cloud8-F PAR-ARTICLE MY333OC39 Ouvrir le calepinage L'économie annuelle n'est pas la même : 25 871 MAD par an au devis, 21 997 pour la conception du calepinage. Resynchroniser",
+    + ]
+
+       at acceptation/acal16.spec.js:461
+
+      459 |     await expect(page.getByTestId('cal-elec-onduleur').locator('.cel-choix-nom').first()).toHaveText(c.onduleurs.A.nom, T)
+      460 |     await expect(page.getByTestId('cal-elec-batterie').locator('.cel-choix-nom').first()).toHaveText(c.batteries.B.nom, T)
+    > 461 |     expect(ecarts, 'le devis dit « à jour » après la mise à jour').toEqual([])
+          |                                                                    ^
+      462 |   } catch (e) { await page.getByTestId('cal-bloc-calepinage-devis').scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {}); await capturer(page, 'L74-ACAL2178-rouge').catch(() => {}); throw e
+      463 |   } finally { await quitter(page); await nettoyer(c) }
+      464 | })
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal16.spec.js:461:68
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83c/res-acal16/acceptation-acal16-L74-217-e2c9a-TERIE-CALEPINAGE-—-ACAL2178-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83c/res-acal16/acceptation-acal16-L74-217-e2c9a-TERIE-CALEPINAGE-—-ACAL2178-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83c/res-acal16/acceptation-acal16-L74-217-e2c9a-TERIE-CALEPINAGE-—-ACAL2178-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83c/res-acal16/acceptation-acal16-L74-217-e2c9a-TERIE-CALEPINAGE-—-ACAL2178-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83c/res-acal16/acceptation-acal16-L74-217-e2c9a-TERIE-CALEPINAGE-—-ACAL2178-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83c/res-acal16/acceptation-acal16-L74-217-e2c9a-TERIE-CALEPINAGE-—-ACAL2178-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.2178-ONDULEUR-CALEPINAGE-BATTERIE-DEVIS — ACAL2178 
+
+    Error: la question disparaît une fois le devis mis à jour
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "après la mise à jour : question encore posée (serveur : 0 écart)",
+    + ]
+
+       at acceptation/acal16.spec.js:501
+
+      499 |     await encorePosee('après rechargement')
+      500 |     await capturer(page, 'L74-ACAL2178-documents-relus')
+    > 501 |     expect(ecarts, 'la question disparaît une fois le devis mis à jour').toEqual([])
+          |                                                                          ^
+      502 |   } catch (e) { await capturer(page, 'L74-ACAL2178-rouge-inverse').catch(() => {}); throw e
+      503 |   } finally { await quitter(page); await nettoyer(c) }
+      504 | })
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal16.spec.js:501:74
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83c/res-acal16/acceptation-acal16-L74-217-27a99-E-BATTERIE-DEVIS-—-ACAL2178-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83c/res-acal16/acceptation-acal16-L74-217-27a99-E-BATTERIE-DEVIS-—-ACAL2178-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83c/res-acal16/acceptation-acal16-L74-217-27a99-E-BATTERIE-DEVIS-—-ACAL2178-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83c/res-acal16/acceptation-acal16-L74-217-27a99-E-BATTERIE-DEVIS-—-ACAL2178-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83c/res-acal16/acceptation-acal16-L74-217-27a99-E-BATTERIE-DEVIS-—-ACAL2178-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83c/res-acal16/acceptation-acal16-L74-217-27a99-E-BATTERIE-DEVIS-—-ACAL2178-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.2178-ONDULEUR-DEVIS-BATTERIE-CALEPINAGE — ACAL2178 
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.2178-ONDULEUR-CALEPINAGE-BATTERIE-DEVIS — ACAL2178 
+  12 passed (16.8m)
+exit 1

@@ -390,6 +390,10 @@ etape('L73.2170', ['ACAL2170'], async ({ page, context, suivi }) => {
     expect(mesure.noms.bas, 'les noms de mois sont dans l’écran').toBeLessThanOrEqual(mesure.ecran)
     if (mesure.pied) expect(mesure.noms.bas, 'les noms de mois sont au-dessus du pied').toBeLessThanOrEqual(mesure.pied.haut + 1)
   } finally {
+    // quitter l'écran avant de retirer le dossier : une page restée ouverte relit un calepinage supprimé (404)
+    await page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => {})
+    await page.goto('/calepinage').catch(() => {})
+    await page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => {})
     await nettoyer(cal)
   }
 })
