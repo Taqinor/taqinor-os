@@ -98,6 +98,7 @@ _PV_RECEPTION_LIBELLES = {
         'designation': 'Désignation',
         'quantite': 'Qté',
         'verifications': 'Réception — vérifications',
+        'reserves_ouvertes': 'Réserves ouvertes',
         'le_client': 'Le client',
         'l_installateur': "L'installateur",
         'mention': 'Mention manuscrite « Bon pour accord »',
@@ -124,6 +125,7 @@ _PV_RECEPTION_LIBELLES = {
         'designation': 'البيان',
         'quantite': 'الكمية',
         'verifications': 'الاستلام — عمليات التحقق',
+        'reserves_ouvertes': 'التحفظات غير المرفوعة',
         'le_client': 'الزبون',
         'l_installateur': 'المركّب',
         'mention': 'عبارة بخط اليد « موافق »',
@@ -725,6 +727,36 @@ def _pv_ci_fragment(chantier):
     return html
 
 
+def _reserves_ouvertes_pv(chantier, langue='fr'):
+    """Les réserves OUVERTES imprimées par le PV d'un chantier NON industriel
+    (l'industriel a son tableau, ``_pv_ci_fragment``) : les lignes mêmes du PV
+    de réception du dossier contractuel, sans leur montant."""
+    if _pv_ci(chantier) is not None:
+        return []
+    figees = getattr(chantier, '_reserves_pv_signees', None)
+    if figees is not None:  # re-rendu de secours : l'état signé, pas le vivant
+        return figees
+    from apps.installations.selectors_recette import reserves_pour_acte
+
+    from .contrats.faits_chantier import reserves_imprimees
+    try:
+        return reserves_imprimees(reserves_pour_acte(chantier)[0], langue)
+    except Exception:  # pragma: no cover - défensif (PV jamais bloqué)
+        logger.exception('Réserves ouvertes du PV indisponibles (chantier %s)', chantier.pk)
+        return []
+
+
+def _reserves_ouvertes_fragment(chantier, langue='fr'):
+    """La liste des réserves ouvertes du PV ; '' sans réserve ouverte (le PV
+    est alors strictement inchangé)."""
+    lignes = _reserves_ouvertes_pv(chantier, langue)
+    if not lignes:
+        return ''
+    return '<div class="section-title">{}</div><ul class="reserves">{}</ul>'.format(
+        escape(_libelle_traduit(_PV_RECEPTION_LIBELLES, 'reserves_ouvertes', langue)),
+        ''.join('<li dir="auto">{}</li>'.format(escape(ligne)) for ligne in lignes))
+
+
 def generate_pv_reception(chantier, fige_le=None, definitive=False):
     """N21 — Procès-verbal de réception des travaux.
 
@@ -747,17 +779,18 @@ def generate_pv_reception(chantier, fige_le=None, definitive=False):
     if chantier.signature_client and not definitive:  # ACSV32 : la définitive n'a pas le trait de la provisoire
         ctx['signature_client'] = chantier.signature_client
         ctx['signataire_nom'] = chantier.signataire_nom or None
-        ctx['signe_le'] = chantier.signe_le
+        ctx['signe_le'] = chantier.signe_le and timezone.localtime(chantier.signe_le)
         ctx['empreinte_signature'] = empreinte_signature(chantier)
         # ADOC70 — gel tardif (chantier signé avant le gel en GED) : la mention
         # « figé le …, après la signature du … » remplace l'empreinte.
         if fige_le is not None:
-            ctx['fige_le'] = fige_le
+            ctx['fige_le'] = timezone.localtime(fige_le)
     # NTI18N30 — client `langue_document='ar'` (NTI18N4, repli société) : PV
     # RTL par le gabarit dédié (patron XSTK18) ; le FR garde son gabarit et
     # son contexte inchangés (byte-identique).
     template_name = 'document_pv_reception.html'
-    if document_langue(chantier.client, company=chantier.company) == 'ar':
+    langue = document_langue(chantier.client, company=chantier.company)
+    if langue == 'ar':
         ctx['L'] = lambda cle: _libelle_traduit(_PV_RECEPTION_LIBELLES, cle, 'ar')
         ctx['doc_titre'] = ctx['L']('titre_definitive' if definitive else 'titre')
         template_name = 'document_pv_reception_ar.html'
@@ -768,7 +801,8 @@ def generate_pv_reception(chantier, fige_le=None, definitive=False):
                           _recette_pompage_fragment(chantier))
     # CIQ631 — chantier industriel : recette + réserves ouvertes ; signataire
     # nommé et co-signataire (fragments vides ailleurs : PV identique).
-    fragment = _pv_ci_fragment(chantier) + _signataire_ci_fragment(chantier)
+    fragment = (_pv_ci_fragment(chantier) + _reserves_ouvertes_fragment(chantier, langue)
+                + _signataire_ci_fragment(chantier))
     if definitive:
         date_def = getattr(chantier, 'date_reception_definitive', None)
         fragment = '<p>Réception définitive prononcée le {}.</p>'.format(
@@ -1196,6 +1230,7 @@ GEL_TARDIF_SEUIL = timedelta(hours=1)
 EMPREINTE_KEY = 'empreinte_signature'
 EMPREINTE_GEL_KEY = 'empreinte_gel'  # ACSV30
 PV_CI_SIGNE_KEY = 'pv_ci_signe'  # ACSV30
+RESERVES_SIGNEES_KEY = 'reserves_signees'  # réserves ouvertes imprimées par le PV signé
 
 
 def _aujourdhui():
@@ -1214,13 +1249,12 @@ def _source_attestation(attestation_type):
 
 def _document_ged(chantier, source_type):
     """Document GED déjà déposé pour ce document de chantier, hors corbeille
-    (un document en corbeille n'est jamais servi), ou None."""
-    from apps.ged import services as ged_services
-    document = ged_services.find_document_by_source(
+    (un document en corbeille n'est jamais servi et n'en cache pas un vivant,
+    redéposé depuis), ou None."""
+    from apps.ged.selectors import documents_par_source
+    documents = documents_par_source(
         chantier.company, source_type=source_type, source_id=chantier.pk)
-    if document is None or getattr(document, 'supprime_le', None):
-        return None
-    return document
+    return documents[0] if documents else None
 
 
 def _octets_en_vigueur(document):
@@ -1280,17 +1314,22 @@ def _servir_signe(chantier, *, source_type, nom, render, maintenant=None):
             # Octets illisibles : re-rendu de secours sous l'état C&I SIGNÉ.
             pv_ci_signe = meta_gelee.get(PV_CI_SIGNE_KEY)
             chantier._pv_ci_signe = pv_ci_signe
+            # Gelé avant que le PV ne liste ses réserves : il n'en listait pas.
+            if source_type == SOURCE_PV_RECEPTION:
+                chantier._reserves_pv_signees = meta_gelee.get(RESERVES_SIGNEES_KEY) or []
     maintenant = maintenant or timezone.now()
     signe_le = getattr(chantier, 'signe_le', None)
     tardif = bool(signe_le and maintenant - signe_le > GEL_TARDIF_SEUIL)
     pdf = render(chantier, maintenant if tardif else None)
     if pv_ci_signe is None:  # 1re gel : état C&I signé, relu en cas de secours
         pv_ci_signe = _pv_ci_en_json(_pv_ci(chantier))
-    _deposer_fige(
-        chantier, source_type=source_type, nom=nom, pdf=pdf,
-        meta={EMPREINTE_KEY: empreinte, EMPREINTE_GEL_KEY: gel,
-              PV_CI_SIGNE_KEY: pv_ci_signe,
-              'fige_le': maintenant.isoformat(), 'gel_tardif': tardif})
+    meta = {EMPREINTE_KEY: empreinte, EMPREINTE_GEL_KEY: gel,
+            PV_CI_SIGNE_KEY: pv_ci_signe,
+            'fige_le': maintenant.isoformat(), 'gel_tardif': tardif}
+    if source_type == SOURCE_PV_RECEPTION:
+        meta[RESERVES_SIGNEES_KEY] = _reserves_ouvertes_pv(
+            chantier, document_langue(chantier.client, company=chantier.company))
+    _deposer_fige(chantier, source_type=source_type, nom=nom, pdf=pdf, meta=meta)
     _partager_au_client_portail(chantier, source_type)
     return pdf
 

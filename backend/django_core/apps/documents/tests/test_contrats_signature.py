@@ -332,6 +332,30 @@ class PortailApresCorbeilleTests(TestCase):
             ged.restaurer_de_corbeille(document, self.v.user)
         self.assertEqual(self._vus(), [])
 
+    def test_deux_langues_regenere_puis_rouvert_rien_ne_reste(self):
+        """Émis en deux langues, un PDF passé par la corbeille, régénéré puis
+        ROUVERT : le portail ne sert plus rien de l'acte ; un document d'une
+        AUTRE société sous la même source garde son partage."""
+        from apps.ged import services as ged
+        from apps.ged.models import AclGed
+        autre = Vente(self)
+        self.assertNotEqual(autre.company.pk, self.v.company.pk)
+        voisin, _ = S.emettre(autre.acte(T.CONTRAT), autre.user)
+        document = S.document_ged(voisin)
+        document.custom_data = {**document.custom_data,
+                                ged.SOURCE_ID_KEY: self.acte.pk}
+        document.save(update_fields=['custom_data'])
+        ged.mettre_en_corbeille(S.document_ged(self.acte, 'fr'), self.v.user)
+        equipe = api(self.v.user)
+        r = equipe.post(ACTE.format(self.acte.pk) + 'regenerer/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(len(self._vus()), len(T.LANGUES))
+        r = equipe.post(ACTE.format(self.acte.pk) + 'rouvrir/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(self._vus(), [])
+        self.assertTrue(AclGed.objects.filter(
+            document=document, client_id=autre.client.pk).exists())
+
     def test_sans_corbeille_annulation_puis_retablissement_inchanges(self):
         vus = self._vus()
         self.assertEqual(len(vus), len(T.LANGUES))

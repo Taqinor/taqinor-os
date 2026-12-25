@@ -34,6 +34,7 @@ from django.utils import timezone
 from core import passe_outre as PO
 
 from . import contenu as K
+from . import faits_chantier
 from . import gabarits as G
 from . import types as T
 
@@ -566,8 +567,9 @@ def emettre(acte, user=None, sans_montant=False):
 def _retirer_les_montants(acte):
     """D-CHL5-18 — les contenus figés de ``acte`` deviennent leur version
     sans montant (sans sauvegarde)."""
-    acte.contenu = K.sans_montant(acte.contenu)
-    acte.contenu_ar = K.sans_montant(acte.contenu_ar) or None
+    fr, ar = (faits_chantier.contenu_fige(acte, k) for k in ('fr', 'ar'))
+    acte.contenu = K.sans_montant(fr)
+    acte.contenu_ar = K.sans_montant(ar) or None
     acte.sans_montant = True
 
 
@@ -706,8 +708,9 @@ def _poser_signature(acte, *, nom, image, mode, signe_le, user, ip, agent,
                      lieu='', lecture=None):
     """``lecture`` : ce que la preuve garde en plus quand le client a signé
     sans compte (langue et empreinte lues, consentement)."""
-    fr = acte.contenu or {}
-    ar = acte.contenu_ar or {}
+    # Ce que le client a LU (écran, PDF, lien) : c'est ce qu'il signe.
+    fr = faits_chantier.contenu_fige(acte, 'fr') or {}
+    ar = faits_chantier.contenu_fige(acte, 'ar') or {}
     sha = empreinte(fr)
     sha_ar = empreinte(ar) if ar else ''
     jour = timezone.localtime(signe_le).date().isoformat()
@@ -794,7 +797,7 @@ class LienPublicMort(Exception):
 def contenu_du_lien(acte, langue, sans_montant=False):
     """Le contenu figé que lit le client de ce lien : la version sans
     montant pour un lien remis sans montant (D-CHL5-18)."""
-    contenu = (acte.contenu_ar if langue == 'ar' else acte.contenu) or {}
+    contenu = faits_chantier.contenu_fige(acte, langue) or {}
     if (sans_montant and acte.type in T.TYPES_SANS_MONTANT
             and not contenu.get('sans_montant')):
         return K.sans_montant(contenu) or {}
@@ -874,7 +877,8 @@ def deposer_pdfs(acte, user=None):
     Best-effort : rend la liste des avertissements (vide si tout est passé)."""
     from .rendu import pdf_de
     avertissements = []
-    for langue, contenu in (('fr', acte.contenu), ('ar', acte.contenu_ar)):
+    for langue in T.LANGUES:
+        contenu = faits_chantier.contenu_fige(acte, langue)
         if not contenu:
             continue
         suffixe = ' (traduction arabe)' if langue == 'ar' else ''
@@ -974,8 +978,8 @@ def pdf_de_l_acte(acte, langue='fr', deposer=True, sans_montant=False):
         vivant = K.contenu_de(acte, langue)
         if not vivant.get('sans_montant'):
             return pdf_de(K.sans_montant(vivant))
-    contenu = (acte.contenu_ar if langue == 'ar' else acte.contenu) \
-        if acte.statut in (T.EMIS, T.SIGNE) else None
+    contenu = (faits_chantier.contenu_fige(acte, langue)
+               if acte.statut in (T.EMIS, T.SIGNE) else None)
     if not contenu:
         return pdf_de(K.contenu_de(acte, langue))
     document = document_ged(acte, langue)
@@ -1006,7 +1010,8 @@ def rafraichir_pdfs_ranges(actes):
     for acte in actes:
         if acte.statut not in (T.EMIS, T.SIGNE):
             continue
-        for langue, contenu in (('fr', acte.contenu), ('ar', acte.contenu_ar)):
+        for langue in T.LANGUES:
+            contenu = faits_chantier.contenu_fige(acte, langue)
             if not contenu:
                 continue
             document = document_ged(acte, langue)

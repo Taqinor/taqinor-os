@@ -106,6 +106,84 @@ class DocumentsSignesFigesTests(TestCase):
             site_adresse='99 boulevard Nouveau')
         self.chantier.refresh_from_db()
 
+    def _reserves(self):
+        """Deux réserves ouvertes (l'une chiffrée) et une levée."""
+        from apps.installations.models import Reserve
+        return [Reserve.objects.create(
+            company=self.company, installation=self.chantier,
+            description=description, statut=statut)
+            for description, statut in (
+                ('Goulotte fendue, retenue de 4 500 DH sur le sous-traitant',
+                 Reserve.Statut.OUVERTE),
+                ('Étiquette du coffret manquante', Reserve.Statut.OUVERTE),
+                ('Vis de rail desserrée', Reserve.Statut.RESOLUE))]
+
+    def _html_du_pv(self):
+        with patch('apps.documents.builders._html_to_pdf',
+                   return_value=b'%PDF-1.4 essai') as rendu:
+            self._get('pv-reception')
+        return rendu.call_args[0][0]
+
+    def test_pv_residentiel_liste_les_reserves_ouvertes_comme_le_pv_du_dossier(self):
+        """ROUGE AVANT : le PV après-vente d'un chantier résidentiel ne disait
+        aucune réserve. Mêmes lignes que le PV du dossier contractuel, sans
+        montant, en français comme en arabe ; la levée n'y est pas."""
+        from django.utils.html import escape
+
+        from apps.documents.contrats import faits_chantier as F
+        from apps.documents.contrats.contenu import Lecture
+        titres = {'fr': 'Réserves ouvertes', 'ar': 'التحفظات غير المرفوعة'}
+        self.assertNotIn(titres['fr'], self._html_du_pv())
+        self._reserves()
+        for langue, titre in titres.items():
+            Client.objects.filter(pk=self.chantier.client_id).update(langue_document=langue)
+            with self.subTest(langue=langue):
+                html = self._html_du_pv()
+                self.assertIn(titre, html)
+                acte = {'type': T.RECEPTION, 'langue': langue, 'reception': {}}
+                F.reserves_du_chantier(acte, Lecture(self.chantier))
+                self.assertEqual(len(acte['reserves']), 2)
+                for ligne in acte['reserves']:
+                    self.assertIn(escape(ligne), html)
+                self.assertNotIn('Vis de rail', html)
+                self.assertNotIn('4 500', html)
+
+    def test_pv_signe_garde_ses_reserves_apres_la_levee(self):
+        """Le PV signé est servi à l'octet ; si ses octets sont illisibles, le
+        re-rendu reprend les réserves SIGNÉES. Un gel d'avant cette liste n'en
+        gagne aucune."""
+        from apps.installations.models import Reserve
+        self._reserves()
+        self._signer()
+        signe = self._get('pv-reception')
+        Reserve.objects.filter(installation=self.chantier).update(
+            statut=Reserve.Statut.RESOLUE)
+        self.assertEqual(_sha(self._get('pv-reception')), _sha(signe))
+        with patch.object(builders, '_octets_en_vigueur', return_value=None), \
+                patch.object(builders, '_deposer_fige', return_value=None):
+            html = self._html_du_pv()
+            self.assertIn('Goulotte fendue', html)
+            self.assertNotIn('Vis de rail', html)
+            document = self._document(builders.SOURCE_PV_RECEPTION)
+            document.custom_data.pop(builders.RESERVES_SIGNEES_KEY)
+            document.save(update_fields=['custom_data'])
+            self.assertNotIn('Réserves ouvertes', self._html_du_pv())
+
+    def test_pv_en_corbeille_ne_cache_pas_le_pv_vivant(self):
+        """ROUGE AVANT : le PV redéposé après une mise en corbeille n'était
+        jamais retrouvé, donc refait à chaque téléchargement."""
+        self._signer()
+        self._get('pv-reception')
+        ancien = self._document(builders.SOURCE_PV_RECEPTION)
+        ged_services.mettre_en_corbeille(ancien, self.user)
+        self.assertIsNone(builders._document_ged(
+            self.chantier, builders.SOURCE_PV_RECEPTION))
+        self._get('pv-reception')
+        vivant = builders._document_ged(self.chantier, builders.SOURCE_PV_RECEPTION)
+        self.assertIsNotNone(vivant)
+        self.assertNotEqual(vivant.pk, ancien.pk)
+        self.assertTrue(builders.pv_signe_est_fige(self.chantier))
+
     def test_version_a_cle_d_une_autre_societe_jamais_servie(self):
         """ASEC81 (C-ASEC-VER4-030) — une version GED dont la clé porte l'id
         d'une AUTRE société n'est jamais lue (traitée comme non récupérable :

@@ -152,6 +152,116 @@ class PvReceptionParRouteTests(TestCase):
         self.assertEqual(fige.statut, T.EMIS)
         verifier(K.contenu_de(fige))
 
+    def _reserve_a_montant(self):
+        """Une réserve à montant, le chantier installé, et la ligne BRUTE
+        qu'un acte d'avant le retrait des montants gardait."""
+        from apps.documents.contrats import contenu as K
+        reserve = Reserve.objects.create(
+            company=self.v.company, installation=self.v.chantier,
+            description='Goulotte fendue, retenue de 4 500 DH sur le sous-traitant')
+        Installation.objects.filter(pk=self.v.chantier.pk).update(statut='installe')
+        brute = K.Lecture(self.v.chantier).reserves_ouvertes()[0][0]
+        self.assertIn('4 500 DH', brute)
+        return reserve, brute
+
+    def _lever(self, reserve):
+        Reserve.objects.filter(pk=reserve.pk).update(statut=Reserve.Statut.RESOLUE)
+
+    def _servi(self, acte, langue):
+        """Les réserves du détail et celles confiées au rendu du PDF."""
+        r = self.api.get(ACTE.format(acte.pk), {'langue': langue})
+        self.assertEqual(r.status_code, 200, r.data)
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=b'%PDF-1.4 essai') as rendu, \
+                mock.patch.object(S, 'document_ged', return_value=None), \
+                mock.patch.object(S, '_deposer_langue', return_value=[]):
+            pdf = self.api.get(ACTE.format(acte.pk) + 'pdf/', {'langue': langue})
+        self.assertEqual(pdf.status_code, 200)
+        return r.data['contenu']['reserves'], rendu.call_args[0][0]['reserves']
+
+    def test_brouillon_reserve_levee_ou_corrigee_l_ancien_montant_ne_sort_plus(self):
+        """ROUGE AVANT : la réserve levée ou corrigée, la ligne brute gardée
+        par l'acte passait pour écrite à la main et sortait avec « 4 500 DH »."""
+        reserve, brute = self._reserve_a_montant()
+        acte = self.v.acte(T.RECEPTION)
+        type(acte).objects.filter(pk=acte.pk).update(
+            surcharges={'reserves': [brute]}, surcharges_ar={'reserves': [brute]})
+
+        def corriger():
+            Reserve.objects.filter(pk=reserve.pk).update(description='Goulotte à refixer')
+        for geste, attendues in ((corriger, 2), (lambda: self._lever(reserve), 1)):
+            geste()
+            for langue in ('fr', 'ar'):
+                with self.subTest(attendues=attendues, langue=langue):
+                    for lignes in self._servi(acte, langue):
+                        self.assertEqual(len(lignes), attendues, lignes)
+                        self.assertIn('Goulotte fendue', lignes[-1])
+                        self.assertNotIn('500', ' '.join(lignes))
+                        self.assertNotIn('DH', ' '.join(lignes))
+
+    def test_reserve_corrigee_en_otant_le_montant_dite_une_seule_fois(self):
+        reserve, brute = self._reserve_a_montant()
+        acte = self.v.acte(T.RECEPTION)
+        type(acte).objects.filter(pk=acte.pk).update(surcharges={'reserves': [brute]})
+        propre = self._servi(acte, 'fr')[0][0]
+        Reserve.objects.filter(pk=reserve.pk).update(
+            description=propre.partition(' (signalée le ')[0])
+        for lignes in self._servi(acte, 'fr'):
+            self.assertEqual(lignes, [propre])
+
+    def _figer_brut(self, statut, brute):
+        """Un PV figé AVANT le retrait des montants : la ligne brute dedans."""
+        acte = figer(self.v.acte(T.RECEPTION), statut)
+        brut = {'reserves': [brute], 'reserves_chantier': [brute], 'reserves_ecrites': []}
+        type(acte).objects.filter(pk=acte.pk).update(
+            contenu={**acte.contenu, **brut}, contenu_ar={**acte.contenu_ar, **brut})
+        return self.v.acte(T.RECEPTION)
+
+    def test_emis_non_signe_l_ancien_montant_ne_sort_plus_et_ne_se_signe_pas(self):
+        """ROUGE AVANT : détail, PDF, puis contenu signé portaient « 4 500 DH »."""
+        reserve, brute = self._reserve_a_montant()
+        acte = self._figer_brut(T.EMIS, brute)
+        self._lever(reserve)
+        for langue in ('fr', 'ar'):
+            for lignes in self._servi(acte, langue):
+                self.assertEqual(len(lignes), 1, lignes)
+                self.assertIn('Goulotte fendue', lignes[0])
+                self.assertNotIn('500', lignes[0])
+        lu = self._servi(acte, 'fr')[0]
+        with mock.patch.object(S, 'deposer_pdfs', return_value=[]):
+            r = self.api.post(ACTE.format(acte.pk) + 'marquer-signe/',
+                              {'signataire_nom': 'Youssef EXEMPLE'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        signe = self.v.acte(T.RECEPTION)
+        self.assertEqual(signe.statut, T.SIGNE)
+        self.assertEqual(signe.contenu['reserves'], lu)
+        self.assertNotIn('4 500', str(signe.contenu_ar['reserves']))
+
+    def test_acte_signe_reste_identique_quand_la_reserve_est_levee(self):
+        reserve, brute = self._reserve_a_montant()
+        acte = self._figer_brut(T.SIGNE, brute)
+        self._lever(reserve)
+        for lignes in self._servi(acte, 'fr'):
+            self.assertEqual(lignes, [brute])
+        frais = self.v.acte(T.RECEPTION)
+        self.assertEqual((frais.contenu, frais.contenu_ar), (acte.contenu, acte.contenu_ar))
+
+    def test_reserve_tapee_a_la_main_avec_un_montant_refusee_a_l_emission(self):
+        """``montants_figes`` contrôle aussi les réserves écrites à la main."""
+        self._reserve_a_montant()
+        acte = self.v.acte(T.RECEPTION)
+        for champ, nom in (('surcharges', 'La liste des réserves cite'),
+                           ('surcharges_ar', 'La liste des réserves (traduction arabe)')):
+            type(acte).objects.filter(pk=acte.pk).update(**{
+                'surcharges': {}, 'surcharges_ar': {},
+                champ: {'reserves': ['Portail rayé, retenue de 900 DH']}})
+            with self.subTest(champ=champ):
+                r = self.dir.post(ACTE.format(acte.pk) + 'emettre/')
+                self.assertEqual((r.status_code, r.data['code']),
+                                 (409, T.CODE_MONTANT_FIGE), r.data)
+                self.assertIn(nom, r.data['detail'])
+                self.assertEqual(self.v.acte(T.RECEPTION).statut, T.BROUILLON)
+
     def test_acht1428_a_installe_le_pv_se_regenere_sans_passe_outre(self):
         acte = figer(self.v.acte(T.RECEPTION), T.EMIS)
         Installation.objects.filter(pk=self.v.chantier.pk).update(

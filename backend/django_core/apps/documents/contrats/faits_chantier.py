@@ -87,6 +87,65 @@ def lignes_ecrites(lignes, du_chantier):
     return [ligne for i, ligne in enumerate(lignes) if i not in du_systeme]
 
 
+#: Le suffixe que LE SYSTÈME pose à la ligne d'une réserve du chantier
+#: (``installations.selectors_recette.reserves_pour_acte``).
+SIGNALEE = re.compile(r'\(signalée le \d{2}/\d{2}/\d{4}[^()]*\)\s*$')
+
+
+def ligne_du_systeme(ligne):
+    """La ligne porte-t-elle la forme d'une réserve du CHANTIER ?"""
+    return isinstance(ligne, str) and bool(SIGNALEE.search(ligne))
+
+
+def reserves_imprimees(brutes, langue='fr'):
+    """Les réserves OUVERTES du chantier telles qu'un document remis au client
+    les imprime, sans leur montant — source unique du PV de réception du
+    dossier contractuel et du PV après-vente (``documents.builders``)."""
+    return [reserve_sans_montant(r, n, langue)
+            for n, r in enumerate(brutes, start=1)]
+
+
+def ecrites_relues(ecrites, ouvertes, langue='fr'):
+    """Une ligne BRUTE du chantier gardée par un acte d'avant le retrait des
+    montants n'est plus reconnue par ``lignes_ecrites`` dès que sa réserve est
+    levée, retirée ou corrigée. Elle reste imprimée, sans son montant — sauf
+    si elle ne ferait que répéter une ligne de ``ouvertes`` (réserve corrigée
+    en ôtant le montant). Toute autre ligne reste mot pour mot : un montant
+    tapé à la main est refusé à l'émission (``contenu.montants_figes``)."""
+    sortie = []
+    for ligne in ecrites or []:
+        if ligne_du_systeme(ligne) and porte_un_montant(ligne):
+            ligne = reserve_sans_montant(
+                ligne, len(ouvertes) + len(sortie) + 1, langue)
+            if ligne in ouvertes:
+                continue
+        sortie.append(ligne)
+    return sortie
+
+
+def contenu_fige(acte, langue='fr'):
+    """Le contenu figé d'un acte, tel qu'on le SERT. Un PV de réception émis,
+    non signé, figé avant le retrait des montants perd ceux des réserves du
+    chantier : l'écran, le PDF, le lien du client et son empreinte lisent tous
+    ceci, et la signature fige ce qui a été lu. Un acte SIGNÉ (même annulé
+    depuis) est rendu tel quel. Ne modifie pas l'acte."""
+    fige = acte.contenu_ar if langue == 'ar' else acte.contenu
+    if (not fige or acte.type != T.RECEPTION or acte.statut == T.SIGNE
+            or acte.signe_le):
+        return fige
+    sortie = dict(fige)
+    if 'reserves_ecrites' in fige:
+        ouvertes = reserves_imprimees(fige.get('reserves_chantier') or [], langue)
+        ecrites = ecrites_relues(fige['reserves_ecrites'], ouvertes, langue)
+        sortie.update(reserves_chantier=ouvertes, reserves_ecrites=ecrites,
+                      reserves=ouvertes + ecrites)
+    else:  # figé avant que l'acte ne distingue les lignes écrites à la main
+        for cle in ('reserves', 'reserves_chantier'):
+            if fige.get(cle):
+                sortie[cle] = ecrites_relues(fige[cle], (), langue)
+    return sortie
+
+
 def reserves_du_chantier(contenu, lecture):
     """PV de RÉCEPTION, contenu vivant : les réserves OUVERTES du chantier
     (celles de l'écran Réception) sont imprimées par l'acte, relues à chaque
@@ -102,9 +161,10 @@ def reserves_du_chantier(contenu, lecture):
     if contenu.get('type') != T.RECEPTION:
         return
     brutes, datees = lecture.reserves_ouvertes()  # jamais une lecture directe
-    ecrites = lignes_ecrites(contenu.get('reserves'), brutes)
-    ouvertes = [reserve_sans_montant(r, n, contenu.get('langue', 'fr'))
-                for n, r in enumerate(brutes, start=1)]
+    langue = contenu.get('langue', 'fr')
+    ouvertes = reserves_imprimees(brutes, langue)
+    ecrites = ecrites_relues(
+        lignes_ecrites(contenu.get('reserves'), brutes), ouvertes, langue)
     contenu['reserves_chantier'] = ouvertes
     contenu['reserves_ecrites'] = ecrites
     contenu['reserves'] = ouvertes + ecrites
