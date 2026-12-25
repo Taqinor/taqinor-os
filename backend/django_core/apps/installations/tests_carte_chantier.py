@@ -145,6 +145,12 @@ class CarteChantierTests(TestCase):
         self.assertIsNone(cartes[seule.pk]['materiel_resume'])
         self.assertEqual((ligne['etat'], ligne['articles_total'], ligne['manque']),
                          ('sans_nomenclature', None, []))
+        # T10-2 — la fiche dit la même chose : ni coche, ni « Aucun matériel à livrer ».
+        r = self.api.get(f'{BASE}{seule.pk}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        point = next(p for p in r.data['pret_a_poser']['points'] if p['cle'] == 'materiel')
+        self.assertEqual((point['ok'], point['libelle'], point['valeur']),
+                         (False, 'Liste du matériel', 'à renseigner'))
 
     def test_installation_et_transport_en_accessoires_hors_du_compte(self):
         """Riad Fassi (5 articles dont 3 en stock, plus l'installation) et Omar
