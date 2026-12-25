@@ -49,16 +49,14 @@ import { supplementsParArete } from '../../lib/roofSetbackEdge'; // CALX95 câbl
 // le catalogue de la société), on n'invente aucune dimension, et rien n'est passé au moteur
 // tant que personne n'a choisi — le balayage reste alors celui d'aujourd'hui, octet pour octet.
 import {
-  cotesPourPan,
   estRefus,
   lireModulesDisponibles,
-  catalogueAvecModulesDuDocument,
   kwcDuPan,
   MODULE_PAR_DEFAUT_ATELIER,
-  moduleIdDuPan, panneauDuPan, wattEnregistreDuPan,
+  cotesDuPan, moduleIdDuPan, panneauDuPan, wattEnregistreDuPan,
   type ModuleDocument,
 } from './moduleSelect';
-import { MODULE_ATELIER_PAR_DEFAUT, type Panel2Module } from '../../lib/roofPro2';
+import { type Panel2Module } from '../../lib/roofPro2';
 import { poserValeurCurseur } from './panVerrouille'; // D-ACAL-196 — une seule source pour la valeur remise
 import {
   recommendPitched,
@@ -451,14 +449,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
    * est déjà NOMMÉ par le sélecteur de `zones.ts`).
    */
   const cotesDuModuleDuPanActif = (): Panel2Module | undefined => {
-    const moduleId = ctx.activeArea()?.moduleId;
-    // Un pan posé sans fiche, à une autre puissance que l'atelier : cotes de l'atelier, SA puissance enregistrée.
-    const watt = wattEnregistreDuPan(ctx.activeArea(), ctx.modulesDuDocument, ctx.documentRelu?.panelWatt);
-    if (watt !== null) return { ...MODULE_ATELIER_PAR_DEFAUT, watt };
-    if (!moduleId) return undefined;
-    // ACAL30 — un module archivé (repris du document) se pave avec SES cotes, jamais le défaut.
-    const cotes = cotesPourPan(catalogueAvecModulesDuDocument(catalogueModules, ctx.modulesDuDocument).catalogue, moduleId);
-    return estRefus(cotes) ? undefined : cotes;
+    return cotesDuPan(ctx.activeArea(), catalogueModules, ctx.modulesDuDocument, ctx.documentRelu?.panelWatt);
   };
   /** ACAL851 — le module CHOISI du pan actif (même résolution que ses cotes), `null` sans choix. */
   const moduleDuPanActif = (): ModuleDocument | null => {

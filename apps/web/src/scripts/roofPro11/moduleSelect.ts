@@ -501,6 +501,24 @@ export function cotesPourPan(
 }
 
 /**
+ * CALX109 — les cotes à paver pour CE pan, ou `undefined` (l'option reste alors ABSENTE du solve). Un pan posé sans fiche,
+ * à une autre puissance que l'atelier : cotes de l'atelier, SA puissance enregistrée. ACAL30 — un module archivé (repris du
+ * document) se pave avec SES cotes, jamais le défaut.
+ */
+export function cotesDuPan(
+  pan: Parameters<typeof wattEnregistreDuPan>[0],
+  catalogue: Parameters<typeof catalogueAvecModulesDuDocument>[0],
+  modulesDuDocument: readonly unknown[] | null | undefined,
+  panelWatt: unknown,
+): Panel2Module | undefined {
+  const watt = wattEnregistreDuPan(pan, modulesDuDocument, panelWatt);
+  if (watt !== null) return { ...MODULE_ATELIER_PAR_DEFAUT, watt };
+  if (!pan?.moduleId) return undefined;
+  const cotes = cotesPourPan(catalogueAvecModulesDuDocument(catalogue, modulesDuDocument).catalogue, pan.moduleId);
+  return estRefus(cotes) ? undefined : cotes;
+}
+
+/**
  * CALX110 — le kWc d'UN pan : son nombre de modules × la puissance de SON module.
  * `null` quand la puissance n'est pas renseignée — jamais 0, qui se lirait « rien posé ».
  */
