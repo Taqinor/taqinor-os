@@ -21,12 +21,13 @@
 
 const vide = (v) => v === null || v === undefined || v === ''
 
-/** Nombre servi → texte français, sans arrondi ni rognage (« 8.4 » → « 8,4 »). */
+/** Nombre servi → texte français, sans arrondi (« 8.4 » → « 8,4 ») ; les zéros de fin de la base ne se disent pas (« 12.000 » → « 12 »). */
 export function nombre(v) {
   if (vide(v)) return null
   const n = Number(v)
   if (!Number.isFinite(n)) return String(v)
-  const [ent, dec] = String(v).split('.')
+  const [ent, fin = ''] = String(v).split('.')
+  const dec = /^\d+$/.test(fin) ? fin.replace(/0+$/, '') : fin
   const groupes = String(Math.abs(Math.trunc(Number(ent)))).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')
   return `${n < 0 ? '−' : ''}${groupes}${dec ? `,${dec}` : ''}`
 }

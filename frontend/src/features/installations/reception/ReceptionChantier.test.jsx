@@ -1293,6 +1293,15 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(mixte.cables).toMatch(/^✕.*Sens non conforme, isolation à renseigner$/)
   })
 
+  it('essais de la norme · une mesure se lit sans zéros inutiles, un vrai chiffre reste entier', async () => {
+    const { lu } = await lignesDesEssais({ production_test_kw: '1200.50' })
+    const texte = lu.join(' | ')
+    expect(texte).toMatch(/vérifiée12 Ω/)
+    expect(texte).toMatch(/ 25 MΩ/)
+    expect(texte).toMatch(/1\s200,5 kW relevés · 6,4 kW attendus/)
+    expect((await lignesDesEssais({ continuite_terre_ohm: '0.105', isolement_mohm: '100.00' })).lu.join(' | ')).toMatch(/0,105 Ω.* 100 MΩ/)
+  })
+
   it('ACHT1405 temps B · date de pose et équipe dans l\'en-tête, photo et note dictée de la réserve, tracé de la signature', async () => {
     const recu = reponseContrat('installations', 'chantier_reception')
     const [servie] = recu.data.reserves
