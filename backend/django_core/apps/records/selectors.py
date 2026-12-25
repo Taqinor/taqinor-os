@@ -18,7 +18,16 @@ from types import SimpleNamespace
 from django.db import models
 from django.utils import timezone
 
+from core.texte_libre import reserve
+
 from .models import Activity
+
+
+def document_reserve_au_bureau(piece, user):
+    """Le DOCUMENT dont le NOM porte un montant réservé pour ``user`` (« devis
+    45 000 DH.pdf ») ne lui est pas servi : son contenu est ce montant. Une
+    image reste servie, seul son nom est masqué : une photo sert au terrain."""
+    return not (piece.mime or '').startswith('image/') and reserve(piece, 'filename', user)
 
 
 def _activites_de(user):

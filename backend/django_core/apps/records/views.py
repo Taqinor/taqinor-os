@@ -39,6 +39,7 @@ from .openapi import (
     CibleModelField, CibleQuerySerializer, ParsersParActionMixin,
     SourceApprobationField, cible_corps_ou_400, cible_requete_ou_400, paginee,
 )
+from .selectors import document_reserve_au_bureau
 from .serializers import (
     ActivitySerializer, ActivityTypeSerializer, AttachmentSerializer,
     ChatterActivitySerializer, CommentSerializer, FollowerSerializer,
@@ -1226,7 +1227,7 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
         att = Attachment.objects.create(
             company=company, content_type=ct, object_id=oid,
             uploaded_by=request.user, phase=phase, **meta)
-        return Response(AttachmentSerializer(att).data,
+        return Response(AttachmentSerializer(att, context={'request': request}).data,
                         status=status.HTTP_201_CREATED)
 
     @extend_schema(request=_PHASE_CORPS, responses=AttachmentSerializer)
@@ -1249,7 +1250,7 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
                             status=status.HTTP_400_BAD_REQUEST)
         att.phase = phase
         att.save(update_fields=['phase'])
-        return Response(AttachmentSerializer(att).data)
+        return Response(AttachmentSerializer(att, context={'request': request}).data)
 
     @extend_schema(responses={(200, '*/*'): OpenApiTypes.BINARY})
     @action(detail=True, methods=['get'], url_path='download')
@@ -1262,14 +1263,17 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
         inexistante."""
         from apps.installations.selectors_sons import piece_est_un_son_reserve
         att = self.get_object()  # déjà borné à la société par get_queryset
-        if piece_est_un_son_reserve(att.pk, request.user):
+        # Même refus pour un document dont le NOM porte un montant réservé.
+        if (piece_est_un_son_reserve(att.pk, request.user)
+                or document_reserve_au_bureau(att, request.user)):
             raise Http404
         data, err = fetch_attachment(att.file_key)
         if err:
             return Response({'detail': err}, status=status.HTTP_404_NOT_FOUND)
         resp = HttpResponse(
             data, content_type=att.mime or 'application/octet-stream')
-        safe_name = (att.filename or 'fichier').replace('"', '')
+        nom = sans_montant(att.filename, request.user, att, 'filename')
+        safe_name = (nom or 'fichier').replace('"', '')
         resp['Content-Disposition'] = f'inline; filename="{safe_name}"'
         resp['X-Content-Type-Options'] = 'nosniff'
         return resp
@@ -1552,7 +1556,7 @@ def attachments_all(request):
     paginator = PageNumberPagination()
     paginator.page_size = 50
     page = paginator.paginate_queryset(qs, request)
-    ser = AttachmentSerializer(page, many=True)
+    ser = AttachmentSerializer(page, many=True, context={'request': request})
     return paginator.get_paginated_response(ser.data)
 
 
