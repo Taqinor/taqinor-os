@@ -1052,9 +1052,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """ACHT41 — « <libellé> — motif : … — par <nom> », puis ``efface`` (``texte_efface``)."""
         user = self.request.user
         nom = nom_client.nom_personne_trace(user) or '?'
-        corps = libelle
-        if motif:
-            corps += f" — motif : {motif}"
+        corps = libelle + (f" — motif : {motif}" if motif else '')
         intervention_activity.log_note(interv, user, f"{corps} — par {nom}{efface[0]}", field=efface[1])
 
     @oa.extend_schema(request=oa.body('SupprimerPhotoRequete', photo=oa.i(True)), responses={204: None})
