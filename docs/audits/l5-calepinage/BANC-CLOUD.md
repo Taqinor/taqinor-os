@@ -3308,3 +3308,37 @@ Points que la lane avoue et que le banc fait mesurer :
 5. Le push et `ls-remote` sont passés sans la coupure réseau (elle bloquait le push) ; aucun autre usage du réseau annoncé.
 
 À la fusion : `cloud-assemblage-sur-main` est aussi au cran 9 (à refiger) ; le cran 10 est déjà pris par `lot69/cloud7b-suite`.
+
+## Lane rendue : `lot69/cloud-restes-91-sur-main` @ `7ca1e2fd47` (restes-91 corrigé, porté sur `main` f0d34ca399)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS. Ne pas reprendre avant le verdict.**
+Fusion `--no-ff` de `2f7cbbf25e` (tête de `lot69/cloud-restes-91-corrige`) dans `main` f0d34ca399.
+
+**À savoir en premier : le portage n'est PAS complet.** La lane a trouvé que la branche d'origine modifie deux fichiers
+interdits (`apps/ventes/domain/composition.py`, `composition_residentielle.py`). Elle a gardé la version de `main` pour ces
+deux fichiers, donc :
+
+- R11-22 (commit `84b7723bed`) est retiré en entier, avec `compatibilites.py` et ses 2 fichiers de tests remis à `main`.
+  Effet annoncé : sans pose, l'alerte panneau/onduleur de l'écran vendeur peut encore citer un autre nombre de panneaux que
+  celui du devis (16 pour 15 tapés).
+- R11-20 (phrase « Phases du compteur ») est reconstruite ailleurs, dans `conception/ville_sans_lead.py`.
+- Le retrait est gardé en patch : `/tmp/claude-0/s/435173082571/scratchpad/banc/v/r91m/R11-22_non_porte.patch`
+  (`git apply --check` OK selon la lane ; tests avec le patch non rejoués).
+
+Le reste de ce que la lane annonce (pas encore revérifié par le banc) :
+
+- `main` n'a pas repris restes-91 : 12 commits absents.
+- **Rectification du banc : j'avais mesuré 16 conflits.** La lane n'en mesure qu'UN (`generator/hooks/useCompositionEcran.js`,
+  résolu en gardant le `else if (phaseSansLead)` de la branche puis le `body.devis = editId` de `main`). L'écart vient
+  probablement de ma mesure faite sur l'ancienne tête ; le contre-vérificateur remesure.
+- Un devis parti sans lead et réenregistré garde sa ville figée (25 tests verts).
+- Front : `node --test` 4 767 tests, 4 764 verts, 0 échec, 3 sautés ; `devisAutoRequis` 7/0 ; vitest générateur 80 fichiers,
+  717/717 ; eslint et build OK. `DevisGenerator.jsx` : 2 266 → 2 264 lignes.
+- Django, tous verts : `pdf_ville_figee` 25, `composition_source_unique` 57, `chiffrage_conception` 25, `pvcompat` 72,
+  `pv18` 69, `pv78` 49, pipelines 18+8+20+43+31+5+31, crm/ville/conception 231.
+- Gardes : forme du code, placement des tests, flake8, lint-imports 22/0, OpenAPI strict : OK. `makemigrations` joué SANS
+  base (avertissement) : à rejouer avec une vraie base.
+- Non vérifié par la lane : suite vitest complète, suite ventes complète, e2e, rendu visuel.
+
+À trancher par l'orchestrateur : R11-22 doit-il entrer malgré les deux fichiers interdits (l'interdit vient de la consigne
+du banc, pas forcément de la branche `restes-91` d'origine) ? Si oui, appliquer le patch ci-dessus et rejouer les tests.
