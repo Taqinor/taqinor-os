@@ -858,8 +858,8 @@ export function PhotosPanel({ intervention, onChanged }) {
   }
   const suppression = useSuppressionAvecMotif(
     (photoId, motif) => installationsApi.supprimerPhoto(id, photoId, motif),
-    async () => { await load(); onChanged?.() })
-  // P410-02 — un effacement se confirme en nommant la photo, comme un mémo.
+    async () => { toast.success('Photo supprimée.'); await load(); onChanged?.() })
+  // P410-02 — un effacement se confirme en nommant la photo, comme un mémo ; l'écran dit le résultat.
   const confirm = useConfirm()
   const remove = async (photo, libelle) => {
     const origine = [libelle && `« ${libelle} »`, photo.uploaded_by_nom && `de ${photo.uploaded_by_nom}`,
@@ -867,7 +867,7 @@ export function PhotosPanel({ intervention, onChanged }) {
     if (await confirm({
       title: 'Supprimer cette photo ?',
       description: `Photo ${origine ? `${origine} ` : ''}: ${photo.filename || 'sans nom de fichier'}. Elle sera effacée définitivement ; l'historique garde la trace de la suppression.`,
-      confirmLabel: 'Supprimer', cancelLabel: 'Annuler', destructive: true,
+      confirmLabel: 'Supprimer', cancelLabel: 'Garder', destructive: true,
     })) suppression.remove(photo.id)
   }
 

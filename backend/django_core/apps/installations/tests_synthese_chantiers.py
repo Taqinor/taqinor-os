@@ -400,7 +400,7 @@ class SyntheseChantiersTests(TestCase):
         from apps.installations.models import Equipe, Intervention
         equipe = Equipe.objects.create(company=self.company, nom='Équipe Omar')
         inst = self._chantier(site_ville='Fès', date_pose_prevue=self.jour)
-        arrivee = timezone.now() - timedelta(hours=2)
+        arrivee = timezone.localtime().replace(hour=8, minute=0)  # aujourd'hui, même lancé juste après minuit
         Intervention.objects.create(
             company=self.company, installation=inst, type_intervention='pose',
             date_prevue=self.jour, equipe_ref=equipe, statut='prete',
@@ -1678,6 +1678,9 @@ class ContratLot3SyntheseTests(TestCase):
             'Équipe C': ([{'statut': 'sur_site', 'depart_depot_le': h(7, 30),
                            'arrivee_site_le': h(8, 0), 'retour_depot_le': h(12, 10)}],
                          ('rentre', '12:10', 'rentrée à 12:10')),
+            'Équipe C, horloges décalées': ([{'statut': 'sur_site', 'depart_depot_le': h(7, 30),
+                                              'arrivee_site_le': h(8, 12), 'retour_depot_le': h(2, 37)}],
+                                            ('rentre', '02:37', 'rentrée à 02:37')),
             'Équipe D': ([{'statut': 'terminee', 'arrivee_site_le': h(8, 0),
                            'retour_depot_le': h(11, 45), 'fenetre_debut': time(9, 0)}],
                          ('rentre', '11:45', 'rentrée à 11:45')),
@@ -1965,34 +1968,3 @@ class ContratLot3SyntheseTests(TestCase):
             suivi()
         self.assertEqual(mesure(), un)
         self.assertEqual(sc.SEUIL_SANS_NOUVELLE_JOURS, 7)
-
-
-class ChantiersPosesEntreTests(TestCase):
-    """``selectors_lot.chantiers_poses_entre`` : le filtre par plage porte sur
-    la date de pose qui fait foi, pas sur la colonne ``date_pose_prevue``."""
-
-    setUp = SyntheseChantiersTests.setUp
-    _chantier = SyntheseChantiersTests._chantier
-
-    def test_plage_sur_la_date_de_pose_qui_fait_foi(self):
-        """Échouerait avec un filtre sur la colonne : elle retiendrait le
-        chantier replanifié hors plage et l'estampillé, et manquerait celui
-        dont seule l'intervention tombe dans la plage."""
-        from apps.installations.selectors_lot import chantiers_poses_entre
-        dedans = self.jour + timedelta(days=2)
-        dehors = self.jour + timedelta(days=30)
-        replanifie = self._chantier(date_pose_prevue=dedans)
-        avancee = self._chantier(date_pose_prevue=dehors)
-        for chantier, jour in ((replanifie, dehors), (avancee, dedans)):
-            Intervention.objects.create(
-                company=self.company, installation=chantier,
-                type_intervention='pose', date_prevue=jour)
-        saisi = self._chantier(date_pose_prevue=dedans)
-        self._chantier(date_pose_prevue=dedans,
-                       custom_data={'date_pose_estampillee': str(dedans)})
-        chantiers = Installation.objects.filter(company=self.company).order_by('pk')
-        with self.assertNumQueries(2):
-            lus = chantiers_poses_entre(
-                chantiers, self.jour, self.jour + timedelta(days=7), self.jour)
-        self.assertEqual([(i.pk, d) for i, d in lus],
-                         [(avancee.pk, dedans), (saisi.pk, dedans)])

@@ -37,6 +37,7 @@ parallèle comme demandé. Un relecteur neuf (opus, lecture seule) a relu l'ense
 | 19 | b-reglages (2e état) | `9c46e26be4` | `809558e51a` | |
 | 20 | lot 3 mis à jour | `7dfa626264` | `e3b63a77d5` | `decisions.yml` : les deux listes gardées, aucun numéro en double |
 | 21 | b-reglages (3e état) | `5bd0e3c146` | `394f36f460` | 14 fichiers, voir ci-dessous |
+| 22 | b-reglages (4e état, avec le lot 3 à `d99ffb3f28`) | `88d93dfed2` | `09e3b3d231` | 10 fichiers, voir ci-dessous |
 
 Au dernier relevé, toutes les branches `lane/l5ch4*` et le lot 3 sont contenus.
 
@@ -45,13 +46,22 @@ Au dernier relevé, toutes les branches `lane/l5ch4*` et le lot 3 sont contenus.
 `peut_lever_reserve`, et les `ecritures` de b-reglages : un bouton n'apparaît que si les deux l'acceptent. Panneau des
 liens : raison du blocage et droits d'écriture gardés ensemble. Réception : un seul bouton pour le pack de remise.
 
+**Pli 22.** Fin du suivi GPS : la règle en une requête de b-reglages, étendue au membre de l'équipe (règle de b-journee).
+Équipements de la fiche : le nombre et la raison servis d'abord, puis la phrase « Parc SAV » de b-reglages ; le compte
+des séries (`series_chantier`) s'ajoute à `equipements_parc`. Corbeille d'une photo : une seule question, qui nomme la
+photo et son auteur, avec « Garder » et « Photo supprimée. ».
+
 ## Corrections dues aux plis
 
+- Test d'heure de `dateLocale.test.mjs` retiré : il contredisait la règle retenue au pli 21 (une date donnée en argument
+  garde le fuseau nommé) et le cas « maintenant » est tenu par un autre test du même fichier. Reste possible : les écrans
+  qui passent un instant (dont l'historique, `ChatterTimeline.jsx`) se trompent d'un jour entre 23 h et minuit sur un
+  téléphone dont la base de fuseaux est périmée.
 - Deux formulaires d'API portaient le même nom : celui de l'intervention devient `ModifierReserveInterventionRequete`.
 - Deux tests du serveur périmés par la fusion (`tests_montants_reserves.py`, `tests_materiel_chantiers.py`), trouvés
   par le relecteur : attentes alignées sur la règle gardée.
 - `tests_suivi_client.py` dépassait 2 000 lignes : `SaisieDuJourDuClicTests` déplacée telle quelle dans
-  `tests_rejeu_lot4b.py`.
+  `tests_rejeu_lot4b.py`. Même geste au pli 22 pour `ChantiersPosesEntreTests` (`tests_synthese_chantiers.py`).
 - `reporting/calendar.py::calendar_reschedule` : la garde de cloisonnement reconnaît maintenant le filtre par société
   (`_portee_d_ecriture`) ; son exception devenue inutile est retirée, comme la garde le demande.
 - Renvois du plan vers des fonctions renommées : ACTR39, ACHT1961, ACHT1970, ACHT1978.
@@ -59,11 +69,25 @@ liens : raison du blocage et droits d'écriture gardés ensemble. Réception : u
 
 ## Commandes et résultats
 
-@@RESULTATS@@
+| Contrôle | Résultat |
+|---|---|
+| `py_compile`, `flake8`, eslint, à chaque pli | OK (un import inutile au pli 13, corrigé au 15) |
+| `lint-imports`, à chaque pli et à la fin | 22 gardés, 0 cassé |
+| `check_forme_code.py --base origin/main`, à la fin | OK |
+| `ci_guards.py backend-lint-fast`, après le pli 22 | 59 gardes, aucun échec |
+| `ci_guards.py stage-names`, avant le pli 22 | 198 gardes, 2 échecs (ci-dessous) |
+| `npx vitest run` complet, au pli 21 | 1 172 fichiers, 16 643 tests, tous verts |
+| vitest des dossiers Chantiers et des tests touchés, au pli 22 | 86 fichiers, 2 131 tests, tous verts |
+| tests `node --test`, au pli 22 | 4 770 joués, 4 767 verts, 0 échec, 3 non joués |
+| tests du serveur sans base, à la fin | 58 modules changés, 179 tests joués, 0 échec |
+| contrats d'API, schéma OpenAPI, empreinte de CODEMAP, à la fin | à jour |
+
+Les deux gardes rouges : `check_test_placement` (voir « Non vérifié ») et `test_nightly_qa_scripts`, qui échoue ici parce
+que `pwsh` n'est pas installé dans ce conteneur.
 
 ## Non vérifié
 
-- **1 212 tests du serveur demandent une base et ne sont PAS lancés.** Les comptes de requêtes en font partie.
+- **1 244 tests du serveur demandent une base et ne sont PAS lancés.** Les comptes de requêtes en font partie.
 - Aucun écran rejoué en direct.
 - `check_test_placement` est ROUGE : 13 fichiers de test neufs sans « Nouveau fichier car » sur une tâche cochée. C'est
   la tenue du plan par l'orchestrateur ; rien n'est coché ici.

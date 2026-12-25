@@ -63,6 +63,7 @@ from .carte_chantier import (
     position_du_site, resumes_materiel)
 from .conflits_chantier import a_dire_hors_conflit, lignes_des_conflits, phrase_du_conflit
 from .date_de_pose import FENETRE_JOURS, poses_par_chantier
+from .gps_tracking_service import fin_de_l_arret
 from .jalon_reception import _STATUT_JALON_SUIVI, CLES_TRANCHE_PAR_PHASE, TRANCHE_INTERMEDIAIRE
 from .models import Equipe, Installation, Intervention, JalonProjet
 from .nom_client import nom_personne
@@ -926,7 +927,7 @@ def _a_deplacer(intervention, en_conflit, absences, heritees):
     du chantier comprise."""
     from .planning_semaine import _qui_pose
     i = intervention
-    if not nature_exposee(i.type_intervention) or i.statut in _TERMINEES or i.retour_depot_le:
+    if not nature_exposee(i.type_intervention) or i.statut in _TERMINEES or _est_rentree(i):
         return False
     return (i.pk in en_conflit
             or _absence(_qui_pose(i, heritees)[0], i.date_prevue, absences) is not None)
@@ -1024,7 +1025,7 @@ def _poses_du_jour_sans_equipe(planifiees, datees, equipes_dites, jour, peut_pla
             continue
         if _nom_de_l_equipe(i, equipes_dites) is not None:
             couverts.add(i.installation_id)
-        elif i.statut not in _TERMINEES and not i.retour_depot_le:
+        elif i.statut not in _TERMINEES and not _est_rentree(i):
             sans[i.installation_id] = i.installation
     return [{'genre': 'pose_sans_equipe', 'installation_id': pk, 'reference': c.reference,
              'titre': _titre(c), 'detail': "Pose aujourd'hui sans équipe.",
@@ -1351,9 +1352,9 @@ def _fait_reel(intervention):
     jamais une heure prévue à la place."""
     statut = _statut_terrain(intervention)
     if statut == 'sur_site':
-        return statut, intervention.arrivee_site_le
+        return statut, _sorties_du_jour(intervention)[1]
     if statut == 'en_route':
-        return statut, intervention.depart_depot_le
+        return statut, _sorties_du_jour(intervention)[0]
     if statut == 'rentre' or _est_rentree(intervention):
         return 'rentre', intervention.retour_depot_le
     if intervention.statut in _TERMINEES:
@@ -1412,31 +1413,42 @@ def _journee(interventions, maintenant, feminin=True):
 
 
 def _est_rentree(intervention):
-    """Un retour au dépôt noté après le dernier départ et la dernière arrivée."""
-    retour = intervention.retour_depot_le
-    sorties = [x for x in (intervention.depart_depot_le, intervention.arrivee_site_le) if x]
-    return bool(retour) and all(retour >= x for x in sorties)
+    """La journée de cette intervention est finie : même état que celui servi au
+    technicien (``fin_de_l_arret``), jamais déduit de l'ordre des heures."""
+    return fin_de_l_arret(intervention) is not None
+
+
+def _sorties_du_jour(intervention):
+    """``(départ, arrivée)`` de la journée en cours : sur une intervention
+    reportée après un retour, une heure d'avant ce retour ne compte plus."""
+    retour = None if _est_rentree(intervention) else intervention.retour_depot_le
+    return tuple(None if x and retour and x <= retour else x
+                 for x in (intervention.depart_depot_le, intervention.arrivee_site_le))
 
 
 def _statut_terrain(intervention):
     """``sur_site`` / ``en_route`` / ``rentre`` / ``None`` : le statut, à défaut les
     horodatages réels (le check-in en ligne pose ``arrivee_site_le`` sans
     changer le statut ; le départ dépôt pose ``depart_depot_le``).
-    Rejeu N5 — un retour au dépôt noté après l'arrivée (ou sans arrivée)
-    clôt la journée de terrain : l'équipe n'est plus sortie. ACHT1444 —
+    Rejeu N5 — un retour au dépôt noté clôt la journée de terrain, même daté
+    avant l'arrivée (horloges décalées) : l'équipe n'est plus sortie. Reportée
+    ensuite, l'intervention attend un nouveau départ. ACHT1444 —
     arrivée puis retour sur une intervention non terminée : ``rentre``
     (« Rentré au dépôt »), jamais « Pas de chantier aujourd'hui »."""
     if _est_rentree(intervention):
         if intervention.arrivee_site_le and intervention.statut not in _TERMINEES:
             return 'rentre'
         return None
+    depart, arrivee = _sorties_du_jour(intervention)
+    if intervention.retour_depot_le and not (depart or arrivee):
+        return None
     if intervention.statut in ('sur_site', 'en_route'):
         return intervention.statut
     if intervention.statut in _TERMINEES:
         return None
-    if intervention.arrivee_site_le:
+    if arrivee:
         return 'sur_site'
-    if intervention.depart_depot_le:
+    if depart:
         return 'en_route'
     return None
 
@@ -1446,7 +1458,7 @@ def _pas_parti(intervention):
     ni terminée, ni close par un retour au dépôt (a_preparer / prete). Elle
     est montrée « sur le terrain aujourd'hui » avec son chantier, sans
     compter dans les équipes sorties ; ``None`` sinon."""
-    if intervention.statut in _TERMINEES or intervention.retour_depot_le:
+    if intervention.statut in _TERMINEES or _est_rentree(intervention):
         return None
     return 'pas_parti'
 

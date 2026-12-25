@@ -225,7 +225,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   })
 
   it('C8 — rouverte après un refus (retour noté, statut encore « À préparer ») : rien ne dit « terminée »', () => {
-    const stop = { ...dernierJour(arret('exemple')), statut: 'a_preparer', retour_depot_le: '2026-12-18T17:30:00Z' }
+    const stop = { ...dernierJour(arret('exemple')), statut: 'a_preparer', retour_depot_le: '2026-12-18T17:30:00Z', journee_terminee_le: '2026-12-18T17:30:00Z' }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)
     expect(screen.getByRole('alert')).toHaveTextContent(/Retour au dépôt noté à \d\d:\d\d\. L’intervention n’est pas passée à « Terminée » : elle est encore « À préparer »\./)
     expect(screen.queryByRole('button', { name: /Journée terminée/ })).not.toBeInTheDocument()
@@ -248,8 +248,11 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(document.body).not.toHaveTextContent('le dernier jour de pose')
   })
 
-  it('NEUF-C — jour intermédiaire rouvert après le retour : rien ne dit « pas passée à Terminée »', () => {
-    const stop = { ...arret('exemple'), retour_depot_le: '2026-12-18T17:30:00Z' }
+  it.each([
+    ['', '2026-12-18T17:30:00Z'],
+    [', noté avant l’heure d’arrivée', '2026-12-18T02:37:00Z'],
+  ])('NEUF-C — jour intermédiaire rouvert après le retour%s : rien ne dit « pas passée à Terminée »', (_cas, fin) => {
+    const stop = { ...arret('exemple'), arrivee_site_le: '2026-12-18T08:12:00Z', depart_depot_le: '2026-12-18T07:30:00Z', retour_depot_le: fin, journee_terminee_le: fin }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Journée terminée/ })).toBeDisabled()
@@ -610,7 +613,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   })
 
   describe('rejeu P4-1 (défaut 2) — rouverte après « Terminer » : le mot enregistré est relu dans l’historique du chantier', () => {
-    const rouverte = () => ({ ...arret('exemple'), installation: 12, retour_depot_le: '2026-12-18T17:30:00Z' })
+    const rouverte = () => ({ ...arret('exemple'), installation: 12, retour_depot_le: '2026-12-18T17:30:00Z', journee_terminee_le: '2026-12-18T17:30:00Z' })
     const mot = (id, created_at, body) => ({ id, kind: 'note', body, user_nom: 'Hamza Alami', created_at })
     it('le dernier mot du jour s’affiche ; ni celui de la veille, ni une note ordinaire', async () => {
       installationsApi.getHistoriqueMuet.mockResolvedValueOnce({ data: [
@@ -1252,7 +1255,7 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       ['clé non servie', undefined, true],
       ['refusé', { statut: false }, false],
     ])('statut %s : « Terminer l’intervention »', (_nom, ecritures, ouvert) => {
-      ouvrir(arret({ jour_chantier: { n: 4, total: 4 }, retour_depot_le: `${JOUR}T17:30:00Z`, ecritures }))
+      ouvrir(arret({ jour_chantier: { n: 4, total: 4 }, retour_depot_le: `${JOUR}T17:30:00Z`, journee_terminee_le: `${JOUR}T17:30:00Z`, ecritures }))
       expect(screen.getByRole('alert')).toHaveTextContent('L’intervention n’est pas passée à « Terminée »')
       expect(!!bouton('Terminer l’intervention')).toBe(ouvert)
       expect(!!screen.queryByText(/le statut part quand le serveur/)).toBe(ouvert)
@@ -1352,6 +1355,18 @@ describe('Journée finie ou non — la même réponse sur chaque écran', () => 
     it('statut absent ou inconnu : jamais « finie » (les gestes de travail restent)', () => {
       expect(etatJournee({ jour_chantier: { n: 2, total: 4 } })).toBeNull()
       expect(etatJournee({ statut: 'inconnu' })).toBeNull()
+    })
+    it('état servi par arrêt : il décide seul, quelles que soient les heures notées', () => {
+      const servi = { id: 4, statut: 'sur_site', depart_depot_le: '2026-12-18T07:30:00Z', arrivee_site_le: '2026-12-18T08:12:00Z', jour_chantier: { n: 2, total: 4 } }
+      const fin = '2026-12-18T02:37:00Z'
+      const finie = { ...servi, retour_depot_le: fin, journee_terminee_le: fin }
+      expect(etatJournee(finie)).toBe('finie')
+      expect(finDeJourneeLe(finie)).toBe(fin)
+      expect(etatJournee({ ...finie, jour_chantier: { n: 4, total: 4 } })).toBe('retour')
+      // Reportée après un retour de la veille : le serveur la dit ouverte.
+      const reprise = { ...servi, retour_depot_le: '2026-12-17T17:00:00Z', journee_terminee_le: null }
+      expect(etatJournee(reprise)).toBeNull()
+      expect(finDeJourneeLe(reprise)).toBeNull()
     })
     it('reparti du dépôt après le retour : la journée a repris', () => {
       expect(etatJournee({ statut: 'en_route', retour_depot_le: RETOUR, depart_depot_le: '2026-12-19T07:30:00', jour_chantier: { n: 2, total: 4 } })).toBeNull()

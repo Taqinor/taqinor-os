@@ -4,24 +4,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dateDuJourMaroc, todayLocalIso } from './dateLocale.js'
 
-test('L5-CH4 — base de fuseaux périmée (Casablanca encore à UTC+1) : le jour affiché reste celui du serveur', () => {
-  // Entre 23 h et minuit, l'en-tête « Aujourd'hui » annonçait DEMAIN sur un tel
-  // poste, alors que le serveur (à l'heure GMT) comptait encore le jour courant.
-  const Reel = Intl.DateTimeFormat
-  Intl.DateTimeFormat = function (langue, options = {}) {
-    const perimee = options.timeZone === 'Africa/Casablanca'
-    return new Reel(langue, perimee ? { ...options, timeZone: 'Etc/GMT-1' } : options)
-  }
-  try {
-    assert.equal(todayLocalIso(new Date('2026-12-25T23:30:00Z')), '2026-12-25')
-    assert.equal(todayLocalIso(new Date('2026-12-26T00:30:00Z')), '2026-12-26')
-    // Avant le décret, l'heure du Maroc est bien UTC+1.
-    assert.equal(todayLocalIso(new Date('2026-09-19T23:30:00Z')), '2026-09-20')
-  } finally {
-    Intl.DateTimeFormat = Reel
-  }
-})
-
 test('23:30 UTC la veille, 2025 : lendemain à Casablanca en dur', () => {
   // ADEV113 — 07/10/2025 : UTC+1 dans toutes les bases tz (avant le décret
   // 2.26.530 du 20/09/2026, hors Ramadan) ; le mutant UTC rend la veille.

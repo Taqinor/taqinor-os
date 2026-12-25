@@ -5,6 +5,8 @@ ne la devine pas. Chaque clé lit la règle portée par la vue ; hors vue ⇒ Fa
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from .champs_detail import ComplementDetail
+
 
 class EtapeOfferteSerializer(serializers.Serializer):
     statut = serializers.CharField()
@@ -41,6 +43,9 @@ class DroitsDuDetailMixin(serializers.Serializer):
     @extend_schema_field(serializers.BooleanField())
     def get_peut_ajouter_reserve(self, obj):
         return self._route_acceptee('reserves')
+
+    # Numéros de série relevés et attendus ; ``None`` = compte sans ce droit.
+    series_chantier = ComplementDetail()
 
     # Une valeur par écriture de la fiche : faux ⇔ la route refuse (403 ou 404).
     ecritures = serializers.SerializerMethodField()

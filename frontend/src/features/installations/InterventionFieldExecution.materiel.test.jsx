@@ -1,6 +1,7 @@
 import savApi from '../../api/savApi'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 
@@ -246,12 +247,9 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
       .mockRejectedValueOnce({ response: { status: 409, data: {
         detail: 'Intervention terminée : indiquez le motif de la suppression.' } } })
       .mockResolvedValueOnce({ data: null })
-    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
-    const question = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+    render(<ConfirmProvider><MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter></ConfirmProvider>)
     await user.click(await screen.findByTitle('Supprimer la photo'))
-    expect(question).toHaveBeenCalledTimes(1)
-    expect(api.supprimerPhoto).not.toHaveBeenCalled()
-    await user.click(screen.getByTitle('Supprimer la photo'))
+    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
     expect(await screen.findByText(
       'Intervention terminée : indiquez le motif de la suppression.')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Motif de la suppression'), 'Doublon')
@@ -259,7 +257,6 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
     await waitFor(() => expect(api.supprimerPhoto).toHaveBeenCalledTimes(2))
     expect(api.supprimerPhoto.mock.calls[0]).toEqual([11, 9, ''])
     expect(api.supprimerPhoto.mock.calls[1]).toEqual([11, 9, 'Doublon'])
-    question.mockRestore()
   })
 
   it('P410-03 — le son d’un mémo n’est pas une photo : ni vignette, ni corbeille', async () => {
@@ -269,6 +266,32 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
     render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: 'Supprimer la photo t.jpg' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /m\.wav/ })).toBeNull()
+  })
+
+  it('la corbeille demande d’abord ; « Garder » ne supprime rien, « Supprimer » supprime et le dit', async () => {
+    const user = userEvent.setup()
+    const native = vi.spyOn(window, 'confirm')
+    const onChanged = vi.fn()
+    toasts.success.mockClear(); api.supprimerPhoto.mockReset()
+    api.supprimerPhoto.mockResolvedValue({ data: null })
+    api.getPhotos.mockResolvedValue({ data: {
+      groupes: { avant: [{ cle: 's1', libelle: 'Toit', photos: [
+        { id: 9, url: 'http://x/p.jpg', filename: 'p.jpg', created_at: '2026-12-25T08:12:00Z' }] }] },
+      autres: [], obligatoires_manquants: [] } })
+    render(<ConfirmProvider><MemoryRouter><PhotosPanel intervention={{ id: 11 }} onChanged={onChanged} /></MemoryRouter></ConfirmProvider>)
+    await user.click(await screen.findByTitle('Supprimer la photo'))
+    expect(await screen.findByText(/^Photo « Toit » du 25\/12\/2026/)).toBeInTheDocument()
+    expect(api.supprimerPhoto).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Garder' }))
+    await waitFor(() => expect(screen.queryByText('Supprimer cette photo ?')).not.toBeInTheDocument())
+    expect(api.supprimerPhoto).not.toHaveBeenCalled()
+    await user.click(screen.getByTitle('Supprimer la photo'))
+    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+    expect(api.supprimerPhoto.mock.calls).toEqual([[11, 9, '']])
+    expect(toasts.success).toHaveBeenCalledWith('Photo supprimée.')
+    expect(native).not.toHaveBeenCalled()
+    native.mockRestore()
   })
 })
 
@@ -474,7 +497,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
 
   it('lot 3 (ACHT1521, R5-3) — journée terminée : le temps 4 ne dit plus « à venir », il dit l’heure du retour', async () => {
     const { container } = render(<MemoryRouter>
-      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00Z', journee_terminee_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     const temps4 = container.querySelector('[data-etape="Fin de journée"]')
     expect(temps4).toHaveAttribute('data-etat', 'fait')
@@ -486,10 +509,13 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.getByRole('link', { name: /Fin de journée/ })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
   })
 
-  it('rejeu P4-1 (défaut 8) — journée finie, sécurité non signée : plus de geste de travail, l’état réel de chaque temps', async () => {
+  it.each([
+    ['', '2026-12-18T17:05:00Z'],
+    [', retour noté avant l’heure d’arrivée', '2026-12-18T02:37:00Z'],
+  ])('rejeu P4-1 (défaut 8) — journée finie%s, sécurité non signée : plus de geste de travail, l’état réel de chaque temps', async (_cas, fin) => {
     api.getSafety.mockResolvedValue({ data: { signe: false, items: [{ cle: 'harnais', libelle: 'Harnais', coche: false }] } })
     const { container } = render(<MemoryRouter>
-      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: fin, journee_terminee_le: fin }} /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: 'Sécurité : non signée. Ouvrir' })).toBeInTheDocument()
     expect(container.querySelector('.ch-toit__compte').textContent).toBe('Journée terminée')
     expect(container.querySelector('.ch-toit__courante')).toBeNull()
@@ -643,7 +669,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
 
   it('rejeu P4-1 (défaut 8) — dernier jour, retour noté sans « Terminée » : les gestes restent pour compléter', async () => {
     const { container } = render(<MemoryRouter>
-      <SurLeToit intervention={{ ...STOP, jour_chantier: { n: 4, total: 4 }, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
+      <SurLeToit intervention={{ ...STOP, jour_chantier: { n: 4, total: 4 }, retour_depot_le: '2026-12-18T17:05:00Z', journee_terminee_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     expect(container.querySelector('.ch-toit__or')).toHaveTextContent('Prendre la photo suivante')
   })
@@ -819,7 +845,7 @@ describe('PhotosPanel — P410-02 / P410-03', () => {
     autres: [], obligatoires_manquants: [],
     sans_creneau: [{ id: 12, url: 'http://x/n.m4a', filename: 'note.m4a', mime: 'audio/mp4', created_at: null }] } }
 
-  it('supprimer demande une confirmation qui nomme la photo ; « Annuler » ne supprime rien', async () => {
+  it('supprimer demande une confirmation qui nomme la photo ; refusée, elle ne supprime rien', async () => {
     const user = userEvent.setup()
     api.getPhotos.mockResolvedValue(photos)
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
