@@ -682,6 +682,13 @@ class AutresLecteursTests(_Socle, TestCase):
         self._verdicts(self.resp, 'supprimer-serial', 'serial', {reserve: 204, au_parc: 409})
         self._verdicts(self._lecture_seule(), 'supprimer-serial', 'serial', {au_parc: 403})
 
+    def test_peut_supprimer_d_un_memo_suit_le_droit_d_ecrire(self):
+        memo = self._memo('Rail coupé au bon repère.', self.resp)
+        lecteur = self._lecture_seule()
+        self.assertIs(self._peut_supprimer(lecteur, memo), False)
+        self.assertEqual(self._supprimer_memo(lecteur, memo).status_code, 403)
+        self.assertIs(self._peut_supprimer(self.resp, memo), True)
+
     def test_photo_et_releve_neufs_portent_peut_supprimer(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
         meta = {'file_key': 'test/neuve.png', 'filename': 'neuve.png', 'size': 3, 'mime': 'image/png'}

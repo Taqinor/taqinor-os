@@ -112,6 +112,36 @@ class RefusNommeLeGesteTests(SimpleTestCase):
         reserve.save.assert_not_called()
 
 
+class ReservesEtMemosTests(SimpleTestCase):
+    """Ce que l'écran annonce est ce que la route fera ; une réserve suit la
+    même règle par la fiche du chantier et par l'intervention. Sans base."""
+
+    @staticmethod
+    def _requete(**data):
+        from types import SimpleNamespace as N
+        user = N(is_authenticated=True, is_superuser=False, role_id=None, pk=2, role_legacy='responsable')
+        return N(data=data, META={}, headers={}, user=user)
+
+    def test_la_corbeille_d_un_memo_suit_la_route(self):
+        """Sans le droit d'écrire l'intervention : pas de corbeille, même sur
+        un texte libre de tout montant ; la route n'est jugée qu'une fois."""
+        from types import SimpleNamespace as N
+        from apps.installations.models import VoiceMemo
+        from apps.installations.serializers import VoiceMemoSerializer
+        requete = self._requete()
+        requete.parser_context = {'view': N(request=requete)}
+        for ouverte, reserve, attendu in ((False, False, False), (True, False, True), (True, True, False)):
+            memo = VoiceMemo(pk=1, transcript='Rail coupé au bon repère.')
+            with self.subTest(ouverte=ouverte, reserve=reserve), mock.patch(
+                    'apps.installations.views.intervention_liens.la_route_accepte',
+                    return_value=ouverte) as route, mock.patch(
+                    'core.texte_libre.reserve', return_value=reserve):
+                champ = VoiceMemoSerializer(context={'request': requete}).fields['peut_supprimer']
+                self.assertIs(champ.to_representation(memo), attendu)
+                self.assertIs(champ.to_representation(memo), attendu)
+                route.assert_called_once_with(requete.parser_context['view'], 'supprimer_memo', requete.user)
+
+
 class RoutesSoeursParProfilTests(TestCase):
     JOUR = datetime.date.today() + datetime.timedelta(days=12)
     LIBRE = datetime.date.today() + datetime.timedelta(days=25)

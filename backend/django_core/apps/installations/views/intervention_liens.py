@@ -403,16 +403,28 @@ def photos_supprimables(vue, interv, pieces):
         if refus_photo(piece, memos.get(piece.pk, ()), user) is None)
 
 
-def serie_supprimable(serie, contexte):
-    """``peut_supprimer`` d'un relevé : l'entrée de ``supprimer-serial`` (jugée
-    une fois par réponse, gardée dans le ``contexte`` du sérialiseur), puis
-    ``refus_serie``. Hors requête : personne à qui montrer la corbeille."""
+def _supprimable(objet, contexte, action, refus):
+    """``peut_supprimer`` d'une ligne : l'entrée de la route ``action`` (jugée
+    une fois par réponse, gardée dans le ``contexte`` du sérialiseur), puis son
+    ``refus``. Hors requête : personne à qui montrer la corbeille."""
     vue = (getattr(contexte.get('request'), 'parser_context', None) or {}).get('view')
     if vue is None:
         return False
-    if 'role_supprime_serie' not in contexte:
-        contexte['role_supprime_serie'] = la_route_accepte(vue, 'supprimer_serial', vue.request.user)
-    return contexte['role_supprime_serie'] and refus_serie(serie, vue.request.user) is None
+    cle = f'role_{action}'
+    if cle not in contexte:
+        contexte[cle] = la_route_accepte(vue, action, vue.request.user)
+    return contexte[cle] and refus(objet, vue.request.user) is None
+
+
+def serie_supprimable(serie, contexte):
+    """``peut_supprimer`` d'un relevé : ce que fera ``supprimer-serial``."""
+    return _supprimable(serie, contexte, 'supprimer_serial', refus_serie)
+
+
+def memo_supprimable(memo, contexte):
+    """``peut_supprimer`` d'un mémo : ce que fera ``supprimer-memo`` (l'état de
+    l'intervention, 409, reste dit par la route, comme pour les photos)."""
+    return _supprimable(memo, contexte, 'supprimer_memo', refus_memo)
 
 
 def reserve_en_vigueur(interv, pk, geste):
