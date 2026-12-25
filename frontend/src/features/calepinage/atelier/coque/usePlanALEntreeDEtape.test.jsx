@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { act, renderHook, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { exempleContrat } from '../../../../test/fixtures/contractSamples'
 
 vi.mock('./cadrageZoneLibre', async (original) => ({ ...(await original()), cadrerDansZoneLibre: vi.fn() })) // le reste du module (seuils de la scène courte, Lot 48) reste vrai
@@ -23,6 +23,7 @@ import { cadrerDansZoneLibre } from './cadrageZoneLibre'
 import { usePlanALEntreeDEtape } from './usePlanALEntreeDEtape'
 import calepinageApi from '../../../../api/calepinageApi'
 import CoqueAtelier from './CoqueAtelier'
+import BandeauBrouillon from '../BandeauBrouillon'
 import { coqueSurRoute } from '../../__tests__/montageCoque'
 
 const builder = { appliquerVue: vi.fn() }
@@ -359,10 +360,10 @@ describe('Lot 69 — téléphone : carte de chiffres et bandeau de brouillon ren
     const lire = (f) => readFileSync(`${globalThis.process.cwd()}/src/${f}`, 'utf8')
     poser(lire('styles/calepinage/50-coque-atelier.css'))
     poser(lire('styles/calepinage/56-coque-responsive.css'))
-    const feuille = poser(lire('features/calepinage/atelier/coque/telephone.css'))
-    const regles = Array.from(feuille.sheet.cssRules)
-    expect(regles.map((r) => r.media?.mediaText)).toEqual(['(max-width: 600px)'])
-    feuille.textContent = Array.from(regles[0].cssRules).map((r) => r.cssText).join('\n')
+    const feuille = poser(lire('styles/calepinage/58-telephone.css'))
+    const blocs = Array.from(feuille.sheet.cssRules).filter((r) => r.media?.mediaText === '(max-width: 600px)')
+    expect(blocs).toHaveLength(1)
+    feuille.textContent = Array.from(blocs[0].cssRules).map((r) => r.cssText).join('\n')
   }
   const vu = (s) => getComputedStyle(document.querySelector(s)).display
   const puce = (dedans) => `<div class="cal-coque" data-etape="panneaux" data-expert="0" data-pl="1">
@@ -383,15 +384,69 @@ describe('Lot 69 — téléphone : carte de chiffres et bandeau de brouillon ren
     expect(vu('#chiffre')).toBe('none')
   })
 
-  it('bandeau du brouillon : les deux actions et « Voir le détail » sur une seule rangée', () => {
-    jouer()
-    document.body.innerHTML = `<div class="cal-coque" data-pl="1"><div class="cal-coque-alertes" data-deplie="0">
-      <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau"><p class="cal-brouillon-titre">Brouillon</p>
-      <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le détail</button>
-      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton" id="a">Reprendre</button>
-      <button class="cal-brouillon-bouton" id="b">Effacer</button></div></div></div></div></div>`
-    const rangee = (s) => getComputedStyle(document.querySelector(s))
-    for (const s of ['#a', '#b']) expect(rangee(s).gridRow || rangee(s).gridRowStart).toMatch(/^2/)
+  it('bandeau du brouillon : les deux actions et « Voir le détail » sur une seule rangée, chacun sa colonne', () => {
+    // 066e4d4213 (ACAL1807) : la rangée de gestes « détail · Reprendre · Effacer » est posée par la feuille 56.
+    const feuille = poser(readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8'))
+    feuille.textContent = Array.from(feuille.sheet.cssRules).filter((r) => r.media?.mediaText === '(max-width: 599px)')
+      .flatMap((r) => Array.from(r.cssRules).map((x) => x.cssText)).join('\n')
+    for (const [repli, colonnes] of [['', ['1', '2', '3']], ['brouillon', ['2', '3', '4']]]) {
+      document.body.innerHTML = `<div class="cal-coque" data-pl="1"><div class="cal-coque-alertes" data-deplie="0" ${repli ? `data-repli="${repli}"` : ''}>
+        <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau"><p class="cal-brouillon-titre">Brouillon</p>
+        <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le <span class="cal-brouillon-court">détail</span></button>
+        <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton" id="a">Reprendre</button>
+        <button class="cal-brouillon-bouton" id="b">Effacer</button></div></div></div></div></div>`
+      const pose = (s, p) => getComputedStyle(document.querySelector(s)).getPropertyValue(p)
+      const gestes = ["[data-testid='cal-brouillon-detail-toggle']", '#a', '#b']
+      expect([pose(gestes[0], 'grid-area').split('/')[0].trim(), pose('#a', 'grid-row'), pose('#b', 'grid-row')]).toEqual(['3', '3', '3'])
+      expect([pose(gestes[0], 'grid-column') || pose(gestes[0], 'grid-area').split('/')[1].trim(), pose('#a', 'grid-column'), pose('#b', 'grid-column')]).toEqual(colonnes)
+      // Alertes dépliées, le mot seul « Détail » ne faisait que 32 px de large : la cible garde 44 px dans les deux états.
+      document.querySelector('.cal-coque-alertes').setAttribute('data-deplie', '1')
+      expect(pose('.cal-brouillon-court', 'min-width')).toBe('44px')
+    }
+  })
+
+  it('reprise écartée : sa phrase occupe toute la largeur de la grille et se lit en entier, scène courte comprise', () => {
+    const feuille = poser(readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8'))
+    feuille.textContent = Array.from(feuille.sheet.cssRules).filter((r) => ['(max-width: 599px)', '(max-width: 639px)'].includes(r.media?.mediaText))
+      .flatMap((r) => Array.from(r.cssRules).map((x) => x.cssText)).join('\n')
+    const { container } = render(<div className="cal-coque" data-pl="1" data-scene-courte="1"><div className="cal-coque-alertes" data-deplie="0"><div className="cal-coque-alertes-contenu">
+      <BandeauBrouillon brouillon={{ layout: { zones: [] }, horodatage: '2026-12-24T10:00:00Z', repriseEcartee: true }} /></div></div></div>)
+    const bande = container.querySelector('.cal-coque-alertes')
+    for (const [repli, deplie] of [['', '0'], ['brouillon', '0'], ['brouillon', '1']]) {
+      bande.setAttribute('data-repli', repli)
+      bande.setAttribute('data-deplie', deplie)
+      const phrase = getComputedStyle(screen.getByTestId('cal-brouillon-reprise-ecartee'))
+      expect([phrase.getPropertyValue('grid-column'), phrase.getPropertyValue('white-space')]).toEqual(['1 / -1', 'normal'])
+      // Repliée, les gestes restent la DERNIÈRE rangée : sous eux, la phrase était recouverte par « +1 alerte ».
+      if (deplie === '0') {
+        const rang = (id) => getComputedStyle(screen.getByTestId(`cal-brouillon-${id}`)).getPropertyValue('grid-row')
+        expect(['reprise-ecartee', 'detail', 'detail-toggle', 'reprendre', 'ignorer'].map(rang)).toEqual(['2', '3 / 4', '4', '4', '4'])
+      }
+    }
+  })
+
+  it('bandeau du brouillon : UNE seule feuille place ses gestes (deux grilles les superposaient au doigt)', () => {
+    const racine = `${globalThis.process.cwd()}/src`
+    // Un sélecteur vise aussi le bandeau sans écrire « cal-brouillon » : on le confronte au vrai composant, états retirés.
+    render(<div className="cal-coque"><div className="cal-coque-alertes"><div className="cal-coque-alertes-contenu">
+      <BandeauBrouillon brouillon={{ quand: '2026-12-24T10:00:00Z', repriseEcartee: true }} />
+    </div></div></div>)
+    const bandeau = screen.getByTestId('cal-brouillon-bandeau')
+    const elements = [bandeau, ...bandeau.querySelectorAll('*')]
+    const sansEtats = (s) => s.replace(/:not\(\[data-(?!testid)[^\]]*\]\)/g, '')
+      .replace(/([^\s>+~(,])\[data-(?!testid)[^\]]*\]/g, '$1').replace(/\[data-(?!testid)[^\]]*\]/g, '*')
+    const vise = (selecteur) => selecteur.includes('cal-brouillon') || elements.some((e) => {
+      try { return e.matches(sansEtats(selecteur)) } catch { return false } // pseudo-élément : ne place rien
+    })
+    const placements = ['grid', 'grid-area', 'grid-column', 'grid-column-start', 'grid-column-end',
+      'grid-row', 'grid-row-start', 'grid-row-end', 'grid-template', 'grid-template-columns', 'grid-template-areas']
+    const placantes = ['features/calepinage/atelier/coque', 'styles/calepinage'].flatMap((d) => readdirSync(`${racine}/${d}`)
+      .filter((f) => f.endsWith('.css')).filter((f) => {
+        const places = (regles) => Array.from(regles).some((r) => (r.cssRules?.length ? places(r.cssRules)
+          : Boolean(r.selectorText) && placements.some((p) => r.style.getPropertyValue(p)) && vise(r.selectorText)))
+        return places(poser(readFileSync(`${racine}/${d}/${f}`, 'utf8')).sheet.cssRules)
+      }))
+    expect(placantes).toEqual(['56-coque-responsive.css'])
   })
 
   it('360 à 479 px, brouillon et autre alerte : « En savoir plus » ne remonte pas sur « Voir le détail »', () => {
@@ -402,7 +457,7 @@ describe('Lot 69 — téléphone : carte de chiffres et bandeau de brouillon ren
         .flatMap((r) => Array.from(r.cssRules).map((x) => x.cssText)).join('\n')
     }
     // La feuille du téléphone est posée la PREMIÈRE : elle doit l'emporter par sa priorité, pas par l'ordre d'import.
-    aplatir('features/calepinage/atelier/coque/telephone.css', '(max-width: 600px)')
+    aplatir('styles/calepinage/58-telephone.css', '(max-width: 600px)')
     aplatir('styles/calepinage/56-coque-responsive.css', '(min-width: 360px) and (max-width: 479px)')
     document.body.innerHTML = `<div class="cal-coque" data-pl="1"><div class="cal-coque-alertes" data-deplie="0">
       <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau"><p class="cal-brouillon-titre">Brouillon</p>

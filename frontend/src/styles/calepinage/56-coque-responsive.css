@@ -1517,12 +1517,8 @@
   /* M-1 (390 × 844) — la borne R45-2 « deux lignes » (`> * > p:first-child`) atteignait ce titre : la 3e ligne débordait sous le bouton. */
   display: block !important;
 }
-.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] {
-  grid-area: 1 / 2; justify-self: end; margin-top: 0;
-}
-.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] {
-  grid-area: 2 / 1 / 3 / -1; margin: 0 0 4px; white-space: normal !important; overflow: visible !important; max-width: none !important;
-}
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { grid-area: 1 / 2; justify-self: end; margin-top: 0; }
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { grid-area: 2 / 1 / 3 / -1; margin: 0 0 4px; white-space: normal !important; overflow: visible !important; max-width: none !important; }
 .cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau:has(> [data-testid='cal-brouillon-detail-toggle'][aria-expanded='false']) > [data-testid='cal-brouillon-detail'] {
   display: none !important;
 }
@@ -2182,9 +2178,7 @@
   .cal-coque .cal-coque-alertes[data-repli='cote'][data-deplie='0'] > .cal-coque-alertes-contenu { flex: 1 1 0; min-width: 0; }
   .cal-coque .cal-coque-alertes[data-repli='cote'][data-deplie='0'] > .cal-coque-alertes-resume { flex: 0 0 auto; }
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] > .cal-coque-alertes-resume { flex: 0 0 84px; align-self: flex-start; margin: -48px 0 0 12px; position: relative; }
-  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau {
-    grid-template-columns: auto minmax(0, 1fr) auto !important; gap: 2px 6px !important; padding-block: 2px !important;
-  }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { grid-template-columns: auto minmax(0, 1fr) auto !important; gap: 2px 6px !important; padding-block: 2px !important; }
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { grid-template-columns: 84px auto minmax(0, 1fr) auto !important; }
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau > .cal-brouillon-titre { grid-area: 1 / 1 / 2 / -1 !important; margin: 0; font-size: 0.6875rem; line-height: 16px !important; }
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-resume { display: inline; }
@@ -2197,6 +2191,11 @@
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { grid-column: 2 !important; }
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] .cal-brouillon-actions > .cal-brouillon-bouton:first-child { grid-column: 3 !important; }
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-column: 4 !important; }
+  /* Reprise écartée : sa phrase prend toute la largeur (sinon « Reprendre », écrasé sous « Effacer ») et, repliée, les gestes restent dessous. */
+  .cal-coque.cal-coque.cal-coque .cal-brouillon-bandeau > [data-testid='cal-brouillon-reprise-ecartee'] { grid-column: 1 / -1; white-space: normal !important; overflow: visible !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau > [data-testid='cal-brouillon-reprise-ecartee'] { grid-row: 2; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau > [data-testid='cal-brouillon-reprise-ecartee'] ~ [data-testid='cal-brouillon-detail'] { grid-row: 3 / 4 !important; }
+  .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau > [data-testid='cal-brouillon-reprise-ecartee'] ~ [data-testid='cal-brouillon-detail-toggle'], .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau > [data-testid='cal-brouillon-reprise-ecartee'] ~ .cal-brouillon-actions > .cal-brouillon-bouton { grid-row: 4 !important; }
   .cal-coque .cal-brouillon-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .cal-coque .cal-brouillon-court { display: inline-block; text-transform: capitalize; }
+  .cal-coque .cal-brouillon-court { display: inline-block; min-width: 44px; text-align: center; text-transform: capitalize; }
 }
