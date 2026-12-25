@@ -31,7 +31,8 @@ DETAILS_REFUS = {
 def refus_de_contact(installation):
     """``None`` si on peut écrire au client du chantier, sinon la clé de
     ``DETAILS_REFUS``. Garde illisible (pas de chantier, exception) : refus,
-    dit comme tel, jamais « opposé ». Lecture pure, ne lève jamais."""
+    dit comme tel, jamais « opposé ». Une liste appelle d'abord
+    ``partager_oppositions`` (ACHT1923). Lecture pure, ne lève jamais."""
     try:
         if installation is None:
             return CODE_CONTACT_NON_VERIFIE

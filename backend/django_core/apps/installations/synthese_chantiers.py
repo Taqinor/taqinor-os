@@ -934,6 +934,8 @@ def _poses_a_deplacer(interventions, absences, jour, peut_planifier, heritees, d
     équipe est absente ce jour-là : le premier, avec la raison. Un travail en
     conflit a déjà sa ligne ``conflit`` : elle n'est pas répétée. Une pose
     datée sans intervention (``datees``) suit la même règle."""
+    from apps.crm.selectors import partager_oppositions
+
     from .planning_semaine import _qui_pose
     from .whatsapp_client import refus_de_contact
     travaux = [(i.date_prevue, i.installation, i.get_type_intervention_display(),
@@ -941,6 +943,7 @@ def _poses_a_deplacer(interventions, absences, jour, peut_planifier, heritees, d
                for i in interventions if _a_deplacer(i, (), absences, heritees)]
     travaux += [(d, c, Intervention.Type.POSE.label, heritees.get(c.pk, (None, None))[0])
                 for d, chantiers in datees.items() for c in chantiers]
+    partager_oppositions(t[1] for t in travaux)  # ACHT1923
     lignes = {}
     for date, c, quoi, equipe in sorted(travaux, key=lambda t: t[0]):   # tri stable
         absence = _absence(equipe, date, absences)
@@ -1149,6 +1152,8 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     Client opposé au contact : le fait reste dit, jamais le geste de lui
     écrire (« Replanifier » sans « et prévenir » ; aucun « Donner des
     nouvelles »)."""
+    from apps.crm.selectors import partager_oppositions
+
     from .whatsapp_client import refus_de_contact
     a_regler = []
     faits = donnees.get('_faits', {})
@@ -1157,6 +1162,7 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     a_dire = {c.pk: (c, etat) for c, etat in a_dire_hors_conflit(
         donnees.get('_a_regler', ()), faits) if c.pk not in dits}
     par_pk = {c.pk: c for c in actifs}
+    partager_oppositions(actifs)  # ACHT1923
     for r in donnees['retards']:
         n = r['jours_retard']
         a_regler.append({
