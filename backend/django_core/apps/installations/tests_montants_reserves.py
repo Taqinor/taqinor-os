@@ -779,6 +779,7 @@ class AutresLecteursTests(_Socle, TestCase):
         cons = self._ligne(designation='Pose de nuit 900 DH', produit=coffret).consommation
         # ACHT1910 — le client ne lit que des quantités validées.
         type(cons).objects.filter(pk=cons.pk).update(valide=True)
+        self.iv.refresh_from_db()
         ComponentSerial.objects.create(
             company=self.company, intervention=self.iv, designation='Batterie prêtée 900 DH',
             numero_serie='DH900123', caracteristiques={'modele': 'B51, payé 900 DH', 'puissance_wc': 710,

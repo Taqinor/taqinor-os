@@ -538,14 +538,18 @@ def _juge(vue, action, url, api, facon):
     """La vraie route, ses vraies gardes et sa vraie portée ; seul le corps de
     l'action est remplacé par la lecture de l'objet (aucun effet, aucun 404
     d'un sous-objet absent du corps)."""
+    from rest_framework.parsers import JSONParser
     from rest_framework.response import Response
 
     def lire(self, request, *args, **kwargs):
         self.get_object()
         return Response({})
+    # Une route d'envoi de fichier ne lit pas de JSON (415 avant tout refus).
+    formats = getattr(getattr(vue, action), 'kwargs', {}).get('parser_classes') or [JSONParser]
+    corps = {'format': 'json' if JSONParser in formats else 'multipart'}
     with mock.patch.object(vue, action, lire):
         methode = getattr(api, facon.get('methode', 'POST').lower())
-        return methode(url, facon.get('corps') or {}, format='json').status_code
+        return methode(url, facon.get('corps') or {}, **corps).status_code
 
 
 class EcrituresOuvertesTests(TestCase):

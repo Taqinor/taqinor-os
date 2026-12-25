@@ -6,12 +6,13 @@ Technicien.
 
 * ``GET chantiers/<id>/reserves/<rid>/photo/fichier/`` et
   ``GET chantiers/<id>/reserves/<rid>/memos/<memo_id>/fichier/`` — portée de la
-  réception du chantier (``selectors.scoper_chantiers``) ;
+  réception du chantier (``selectors_portee.chantiers_du_compte``) ;
 * ``GET interventions/<id>/reserves/<rid>/photo/fichier/`` et
   ``GET interventions/<id>/serials/<sid>/plaque/fichier/`` — portée de
   l'intervention (``selectors_portee.interventions_de_terrain``).
 
 Hors portée, autre société, réserve ou relevé d'ailleurs, fichier absent : 404."""
+from django.http import Http404
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.views import APIView
 
@@ -63,6 +64,17 @@ def _servir_image(piece_id, chantier):
 
 
 class _ReserveDuChantierLue(ReserveDuChantierMixin):
+    def _chantier(self, request, pk):
+        """La portée de LECTURE : l'équipier qui lit la réception ouvre ses fichiers."""
+        from ..models import Installation
+        from ..selectors_portee import chantiers_du_compte
+        chantier = chantiers_du_compte(
+            Installation.objects.filter(company=request.user.company), request.user
+        ).filter(pk=pk).first() if pk <= oa.ID_MAX else None
+        if chantier is None:
+            raise Http404
+        return chantier
+
     def _reserve(self, request, pk, rid):
         from ..services import reserves_chantier_qs
         chantier = self._chantier(request, pk)

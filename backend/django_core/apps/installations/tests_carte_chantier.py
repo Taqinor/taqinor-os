@@ -279,8 +279,14 @@ class CarteChantierTests(TestCase):
         inst = self._chantier()
         r = self.api.get(f'{BASE}{inst.pk}/')
         self.assertEqual(r.status_code, 200)
+        # Les deux clés communes ont la même valeur au détail et à la liste.
+        from apps.installations.serializers import _CLES_DETAIL_ET_LISTE
+        ligne = self._liste()[inst.pk]
         for cle in CLES:
-            self.assertNotIn(cle, r.data)
+            if cle in _CLES_DETAIL_ET_LISTE:
+                self.assertEqual(r.data[cle], ligne[cle], cle)
+            else:
+                self.assertNotIn(cle, r.data)
 
     def test_requetes_constantes_quel_que_soit_le_nombre_de_chantiers(self):
         """Mutant : une requête de stock ou de réservation par ligne ⇒ échec."""
