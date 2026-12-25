@@ -24,6 +24,7 @@ import {
 import { dateHeureMaroc, formatNumber, toNumber } from '../../lib/format'
 import { libelleRetrait } from './statuses'
 import InterventionLecteurSon from './InterventionLecteurSon'
+import { ecritureOuverte } from './ecritures'
 import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
 import { suivreEnvoi } from './offline/envoisEnCours'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
@@ -42,10 +43,11 @@ const PHRASE_MONTANT = 'Ce texte contient un montant réservé au bureau : deman
 
 /** Tour 6 — texte libre enregistré en quittant le champ, SEULEMENT s'il a changé depuis la valeur chargée. Un texte
     dont un montant est masqué ne se réécrit pas d'ici : le renvoyer écraserait l'original. `onEnregistrer` rend
-    `false` si l'écriture a échoué : quitter le champ de nouveau réessaie. */
-function TexteLibre({ valeur, onEnregistrer, ...reste }) {
+    `false` si l'écriture a échoué : quitter le champ de nouveau réessaie. `ouvert` faux : le texte, sans champ. */
+function TexteLibre({ valeur, onEnregistrer, ouvert = true, ...reste }) {
   const servie = valeur ?? ''
   const envoyee = useRef(null)
+  if (!ouvert) return servie && <p className="mt-1.5 whitespace-pre-wrap break-words">{servie}</p>
   if (servie.includes(MENTION_MONTANT)) {
     return (
       <>
@@ -334,6 +336,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
     (sid, motif) => installationsApi.supprimerSerial(id, sid, motif), async () => { await load(); onChanged?.() })
   // Une corbeille touchée par erreur dans une longue liste ne supprime rien : la ligne demande d'abord.
   const [aSupprimer, setASupprimer] = useState(null)
+  const peutAjouter = ecritureOuverte(intervention, 'ajouter_serial')
 
   if (loading) return <PanelLoading label="des numéros de série" />
   if (estRefus(echec)) return <PanelUnavailable label="Numéros de série non chargés." onRetry={load} />
@@ -345,7 +348,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
           <span className="font-medium">Numéros de série non chargés.</span>
           <span className="text-muted-foreground">
             {`Les relevés déjà enregistrés ne sont pas affichés (${raisonEchec(echec, 'erreur du serveur')}). `}
-            Vous pouvez saisir : sans réseau, le numéro est gardé sur le téléphone et part au retour du réseau.
+            {peutAjouter && 'Vous pouvez saisir : sans réseau, le numéro est gardé sur le téléphone et part au retour du réseau.'}
           </span>
           <Button type="button" variant="outline" className="min-h-[44px] self-start" onClick={() => load()}>
             Réessayer
@@ -372,6 +375,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
           </div>
         </div>
       )}
+      {peutAjouter && (<>
       <p className="text-[12px] text-muted-foreground">
         Choisissez le composant, scannez ou saisissez son numéro de série et
         photographiez la plaque. Le numéro peut rester vide — il ne bloque
@@ -455,6 +459,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
           <Tag className="size-4" aria-hidden="true" /> Ajouter le relevé
         </Button>
       </div>
+      </>)}
       {suppression.champ}
       {aEnvoyer.map((p, rang) => (
         <div key={`file-${rang}`} data-testid="serie-a-envoyer"
@@ -612,12 +617,14 @@ export function ConsommationPanel({ intervention, onChanged }) {
 
   if (loading) return <PanelLoading label="du matériel consommé" />
   if (!data) return <PanelUnavailable label="Réconciliation indisponible." />
+  const peutCorriger = ecritureOuverte(intervention, 'modifier_ligne_consommation')
+  const peutValider = intervention.peut_valider !== false && ecritureOuverte(intervention, 'valider_consommation')
 
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-3 py-2 text-sm">
       {data.valide && <Badge tone="success">Validée — stock mis à jour</Badge>}
-      {!data.valide && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
+      {!data.valide && peutCorriger && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
         <p role="note" className="rounded border border-border p-2 text-[13px]">
           Les quantités « Utilisé » sont pré-remplies avec le prévu : corrigez-les avec ce qui a
           réellement été posé avant de valider.
@@ -631,12 +638,16 @@ export function ConsommationPanel({ intervention, onChanged }) {
             <span className="text-[12px] text-muted-foreground">Prévu : {toNumber(li.quantite_prevue) === null ? 'à renseigner' : formatNumber(li.quantite_prevue)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2">
-            <label className="text-[12px] text-muted-foreground">Utilisé</label>
-            <Input key={reprises[li.id] ?? 'servie'} className="w-24" type="number" step="any"
-              aria-label={`Utilisé : ${li.designation}`}
-              defaultValue={reprises[li.id] ?? toNumber(li.quantite_utilisee) ?? ''}
-              disabled={data.valide || busy}
-              onBlur={(e) => saisirUtilisee(li, e.target.value)} />
+            {peutCorriger ? (<>
+              <label className="text-[12px] text-muted-foreground">Utilisé</label>
+              <Input key={reprises[li.id] ?? 'servie'} className="w-24" type="number" step="any"
+                aria-label={`Utilisé : ${li.designation}`}
+                defaultValue={reprises[li.id] ?? toNumber(li.quantite_utilisee) ?? ''}
+                disabled={data.valide || busy}
+                onBlur={(e) => saisirUtilisee(li, e.target.value)} />
+            </>) : (
+              <span className="text-[13px]">Utilisé : {toNumber(li.quantite_utilisee) === null ? 'à renseigner' : formatNumber(li.quantite_utilisee)}</span>
+            )}
             {li.justification_requise && (
               <Badge tone="danger" className="flex items-center gap-1">
                 <AlertTriangle className="size-3" aria-hidden="true" /> Justifier l'écart
@@ -646,22 +657,24 @@ export function ConsommationPanel({ intervention, onChanged }) {
             && releves(li) < toNumber(affichees[li.id] ?? li.quantite_utilisee) && (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px]">
               <span>{formatNumber(releves(li))} {releves(li) > 1 ? 'numéros relevés' : 'numéro relevé'}</span>
-              <Button type="button" variant="outline" className="min-h-[44px]" disabled={busy}
-                aria-label={`Reprendre ${releves(li)} pour ${li.designation}`}
-                onClick={() => reprendre(li, releves(li))}>
-                Reprendre {formatNumber(releves(li))}
-              </Button>
+              {peutCorriger && (
+                <Button type="button" variant="outline" className="min-h-[44px]" disabled={busy}
+                  aria-label={`Reprendre ${releves(li)} pour ${li.designation}`}
+                  onClick={() => reprendre(li, releves(li))}>
+                  Reprendre {formatNumber(releves(li))}
+                </Button>
+              )}
             </div>
           )}
           {li.variance !== 0 && (
             <TexteLibre className="mt-1.5" rows={2} placeholder="Justification de l'écart"
-              valeur={li.justification} disabled={data.valide || busy}
+              valeur={li.justification} disabled={data.valide || busy} ouvert={peutCorriger}
               onEnregistrer={async (texte) => !!(await patchLigne(li, { ligne: li.id, justification: texte }))} />
           )}
         </div>
       ))}
 
-      {!data.valide && (
+      {!data.valide && ecritureOuverte(intervention, 'ajouter_ligne_consommation') && (
         <div className="flex flex-col gap-2 rounded border border-dashed border-border p-2">
           <span className="text-[12px] font-medium text-muted-foreground">Ligne hors devis (câble, vis, MC4…)</span>
           <Input ref={extraFirstRef} placeholder="Désignation" value={extra.designation}
@@ -676,7 +689,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
       )}
 
       {/* ACHT1529 — sans le droit servi, le geste est retiré ; clé absente : comme avant. */}
-      {!data.valide && (intervention.peut_valider === false
+      {!data.valide && (!peutValider
         ? <p className="text-[13px] text-muted-foreground">
             La validation, qui sort le matériel du stock, se fait au bureau.
           </p>
@@ -777,7 +790,7 @@ export function MemosPanel({ intervention, onChanged }) {
         ? <Button size="sm" variant="destructive" onClick={stop}>
             <Square className="size-4" aria-hidden="true" /> Arrêter l'enregistrement
           </Button>
-        : <Button size="sm" disabled={busy} onClick={start}>
+        : ecritureOuverte(intervention, 'ajouter_memo') && <Button size="sm" disabled={busy} onClick={start}>
             <Mic className="size-4" aria-hidden="true" /> Enregistrer un mémo
           </Button>}
       {suppression.champ}
@@ -789,7 +802,7 @@ export function MemosPanel({ intervention, onChanged }) {
               {m.audio_url && <InterventionLecteurSon src={m.audio_url} className="h-8 w-full min-w-0 max-w-[220px]" classeRepli="text-[12px] text-muted-foreground" />}
               {m.audio_reserve && <span className="text-[12px] text-muted-foreground">Enregistrement réservé au bureau</span>}
               {/* P48-01 — le droit servi : qui ne peut pas modifier ce mémo n'a pas de corbeille. */}
-              {m.peut_supprimer !== false && (
+              {m.peut_supprimer !== false && ecritureOuverte(intervention, 'supprimer_memo') && (
                 <button type="button" disabled={busy || suppression.busy} onClick={() => remove(m)}
                   title="Supprimer" className={CORBEILLE} aria-label={`Supprimer le mémo ${rang + 1}`}>
                   <Trash2 className="size-4" aria-hidden="true" />
@@ -798,7 +811,7 @@ export function MemosPanel({ intervention, onChanged }) {
             </div>
             {!m.transcrit && <Badge className="mt-1">Non transcrit</Badge>}
             <TexteLibre className="mt-1.5" rows={2} valeur={m.transcript}
-              placeholder="Transcription (éditable)"
+              placeholder="Transcription (éditable)" ouvert={ecritureOuverte(intervention, 'modifier_memo')}
               onEnregistrer={(texte) => saveTranscript(m.id, texte)} />
           </div>
         ))}
@@ -851,19 +864,21 @@ export function ReservesPanel({ intervention, onChanged }) {
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-3 py-2 text-sm">
-      <div className="flex flex-col gap-2 rounded border border-border p-2">
-        <Textarea rows={2} placeholder="Réserve à reprendre (câble manquant, réglage onduleur…)"
-          value={desc} onChange={(e) => setDesc(e.target.value)} />
-        <label className="flex items-center gap-2 text-[12px]">
-          <Checkbox checked={creerSuivi} onCheckedChange={(v) => setCreerSuivi(!!v)} />
-          Créer une intervention de suivi
-        </label>
-        <label className="flex items-center gap-2 text-[12px]">
-          <Checkbox checked={creerTicket} onCheckedChange={(v) => setCreerTicket(!!v)} />
-          Créer un ticket SAV
-        </label>
-        <Button size="sm" disabled={busy} onClick={add}>Ajouter la réserve</Button>
-      </div>
+      {ecritureOuverte(intervention, 'ajouter_reserve') && (
+        <div className="flex flex-col gap-2 rounded border border-border p-2">
+          <Textarea rows={2} placeholder="Réserve à reprendre (câble manquant, réglage onduleur…)"
+            value={desc} onChange={(e) => setDesc(e.target.value)} />
+          <label className="flex items-center gap-2 text-[12px]">
+            <Checkbox checked={creerSuivi} onCheckedChange={(v) => setCreerSuivi(!!v)} />
+            Créer une intervention de suivi
+          </label>
+          <label className="flex items-center gap-2 text-[12px]">
+            <Checkbox checked={creerTicket} onCheckedChange={(v) => setCreerTicket(!!v)} />
+            Créer un ticket SAV
+          </label>
+          <Button size="sm" disabled={busy} onClick={add}>Ajouter la réserve</Button>
+        </div>
+      )}
       {enVigueur.length === 0 && <span className="text-[12px] text-muted-foreground">Aucune réserve.</span>}
       {[...enVigueur, ...rows.filter((r) => r.retrait)].map((r) => (
           <div key={r.id} className="flex items-start justify-between gap-2 rounded border border-border p-2">
@@ -875,7 +890,7 @@ export function ReservesPanel({ intervention, onChanged }) {
                 {r.ticket && <span className="ml-1">· Ticket #{r.ticket}</span>}
               </div>
             </div>
-            {!r.retrait && r.statut !== 'resolue' && (
+            {!r.retrait && r.statut !== 'resolue' && ecritureOuverte(intervention, 'resoudre_reserve') && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => resolve(r.id)}>Résoudre</Button>)}
           </div>
       ))}
@@ -917,19 +932,23 @@ export function ToolReturnPanel({ intervention, onChanged }) {
   if (loading) return <PanelLoading label="du retour d'outillage" />
   if (echec) return <PanelUnavailable label="Retours d'outils non chargés." onRetry={load} />
   if (rows.length === 0) return <PanelUnavailable label="Aucun outil dans le kit de préparation." />
+  const peutCocher = ecritureOuverte(intervention, 'cocher_tool_return')
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
       {rows.map((tr) => (
         <label key={tr.id} className="flex items-center gap-2 rounded border border-border p-2">
-          <Checkbox checked={tr.rendu} disabled={busy}
-            onCheckedChange={(v) => toggle(tr.id, !!v)} />
+          {peutCocher && <Checkbox checked={tr.rendu} disabled={busy}
+            onCheckedChange={(v) => toggle(tr.id, !!v)} />}
           <Wrench className="size-4 text-muted-foreground" aria-hidden="true" />
           <span className="flex-1">{tr.outil_nom}</span>
           {!tr.rendu && <Badge tone="warning">Non rendu</Badge>}
+          {tr.rendu && !peutCocher && <Badge tone="success">Rendu</Badge>}
         </label>
       ))}
-      <Button size="sm" disabled={busy} onClick={confirm}>Confirmer le retour</Button>
+      {ecritureOuverte(intervention, 'confirmer_tool_return') && (
+        <Button size="sm" disabled={busy} onClick={confirm}>Confirmer le retour</Button>
+      )}
     </div>
     </ErrorBoundary>
   )
@@ -986,26 +1005,31 @@ export function SafetyPanel({ intervention, onChanged, onLu }) {
   if (loading) return <PanelLoading label="des consignes de sécurité" />
   if (!data) return <PanelUnavailable label="Consignes indisponibles."
     onRetry={async () => { await load(); onChanged?.() }} />
+  const peutCocher = ecritureOuverte(intervention, 'cocher_safety')
+  const peutSigner = ecritureOuverte(intervention, 'signer_safety')
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
       {items.map((it) => (
         <label key={it.cle} className="flex items-center gap-2 rounded border border-border p-2">
-          <Checkbox checked={it.coche} disabled={busy || data.signe} aria-busy={gestes.has(it.cle) || undefined}
-            onCheckedChange={(v) => toggle(it.cle, !!v)} />
+          {peutCocher && <Checkbox checked={it.coche} disabled={busy || data.signe} aria-busy={gestes.has(it.cle) || undefined}
+            onCheckedChange={(v) => toggle(it.cle, !!v)} />}
           {/* lot 3 (ACHT1407 écart 1) — l'icône garde 16 × 16 quel que soit le texte. */}
           <ShieldCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0">{it.libelle}</span>
+          {!peutCocher && <Badge className="ml-auto shrink-0" tone={it.coche ? 'success' : 'warning'}>{it.coche ? 'Coché' : 'Non coché'}</Badge>}
         </label>
       ))}
       {data.signe
         ? <Badge tone="success">Signé par {data.signe_par_nom} le {dateHeureMaroc(data.signe_le)}</Badge>
-        : <Button size="sm" disabled={busy || gestes.size > 0 || coches.size > 0 || items.some((it) => !it.coche)} onClick={sign}>{signature}</Button>}
+        : peutSigner
+          ? <Button size="sm" disabled={busy || gestes.size > 0 || coches.size > 0 || items.some((it) => !it.coche)} onClick={sign}>{signature}</Button>
+          : <Badge tone="warning">Consignes non signées</Badge>}
       {/* Sous les cases : son arrivée ne les déplace pas sous le doigt. */}
-      {!data.signe && (copieDu || coches.size > 0) && (
+      {!data.signe && peutCocher && (copieDu || coches.size > 0) && (
         <p role="status" className="rounded border border-border p-2 text-[13px]">
           Sans réseau, les cases cochées sont gardées sur le téléphone et partent au retour du réseau.
-          La signature, elle, n'est pas gardée : signez quand le réseau est revenu.
+          {peutSigner && " La signature, elle, n'est pas gardée : signez quand le réseau est revenu."}
         </p>
       )}
     </div>
@@ -1048,12 +1072,17 @@ export function FichePanel({ intervention, onChanged }) {
   if (!releve?.valeurs?.length) {
     return <PanelUnavailable label="Aucune fiche à remplir pour ce type d'intervention." />
   }
+  const peutRemplir = ecritureOuverte(intervention, 'renseigner_fiche')
+  const lue = (v) => (v.champ_type === 'case' ? ({ true: 'Oui', false: 'Non' }[v.valeur] ?? '—') : v.valeur || '—')
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
       {releve.valeurs.map((v) => (
         <div key={v.id} className="flex flex-col gap-1 rounded border border-border p-2">
-          {v.champ_type === 'case' ? (
+          {!peutRemplir ? (<>
+            <span className="text-muted-foreground">{v.champ_libelle}{v.champ_unite ? ` (${v.champ_unite})` : ''}{v.champ_obligatoire ? ' *' : ''}</span>
+            <span className="whitespace-pre-wrap break-words">{lue(v)}</span>
+          </>) : v.champ_type === 'case' ? (
             <label className="flex items-center gap-2">
               <Checkbox checked={v.valeur === 'true'} onCheckedChange={(c) => envoyer(v, c ? 'true' : 'false')} />
               <span>{v.champ_libelle}{v.champ_obligatoire ? ' *' : ''}</span>

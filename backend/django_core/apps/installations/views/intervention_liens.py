@@ -13,6 +13,7 @@ from authentication.permissions import IsResponsableOrAdmin
 from ..droits_intervention import (
     droits_intervention, message_du_refus, refus_de_role,
 )
+from ..ecritures_ouvertes import ecritures_des_interventions
 from ..partage_rapport import rapport_partageable
 from ..permissions import la_route_accepte, peut_modifier_la_fiche
 from core.texte_libre import EcritureSansMentionMixin
@@ -186,14 +187,17 @@ class JourChantierMixin:
             interv.company, {interv.installation_id}))
         data.update(droits_intervention(request.user))  # ACHT1529
         data['rapport_partageable'] = rapport_partageable(interv)  # P48-02
+        data['ecritures'] = ecritures_des_interventions([interv], request.user)[interv.pk]
         return Response(data)
+
+    _page_servie = ()
 
     def get_serializer(self, *args, **kwargs):
         serializer = super().get_serializer(*args, **kwargs)
         if kwargs.get('many') and getattr(self, 'action', None) == 'list':
-            # P48-02 — jugé sur les lignes déjà chargées (chantier joint) :
-            # ``list`` pose la valeur sur chacune, aucune requête de plus.
-            self._partageables = {i.pk: rapport_partageable(i) for i in serializer.instance}
+            # Les lignes déjà chargées (chantier joint) : ``list`` juge sur elles
+            # ``rapport_partageable`` (P48-02) et ``ecritures``.
+            self._page_servie = serializer.instance
         return serializer
 
     def list(self, request, *args, **kwargs):
@@ -206,10 +210,13 @@ class JourChantierMixin:
         lignes = corps.get('results') if isinstance(corps, dict) else corps
         if isinstance(lignes, list):
             droits = droits_intervention(request.user)
-            partageables = getattr(self, '_partageables', {})
+            partageables = {i.pk: rapport_partageable(i) for i in self._page_servie}
+            ecritures = ecritures_des_interventions(self._page_servie, request.user)
             for ligne in lignes:
                 if isinstance(ligne, dict):
                     ligne.update(droits, rapport_partageable=partageables.get(ligne.get('id'), False))
+                    if ligne.get('id') in ecritures:
+                        ligne['ecritures'] = ecritures[ligne['id']]
         return reponse
 
 
@@ -375,8 +382,9 @@ def serie_a_supprimer(interv, request):
 
 def photos_supprimables(vue, interv, pieces):
     """Les identifiants des ``pieces`` de l'intervention dont ``supprimer-photo``
-    acceptera la suppression (``peut_supprimer``) : l'entrée de la route, puis
-    ``refus_photo``. Mémos et légendes lus en une requête chacun."""
+    acceptera la suppression (``peut_supprimer``) : les gardes de la route
+    (``permissions.la_route_accepte``), puis ``refus_photo``. Mémos et légendes
+    lus en une requête chacun ; aucune pour qui voit les montants."""
     from django.db.models import prefetch_related_objects
 
     from core import texte_libre

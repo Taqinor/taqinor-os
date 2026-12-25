@@ -199,6 +199,7 @@ def calculer_arrets(company, interventions, user=None):
     contact_site}}`` ; ``user`` : le compte qui lit (coordonnées client)."""
     from .field_services import active_shotlist
     from .droits_intervention import droits_intervention
+    from .ecritures_ouvertes import ecritures_des_interventions
     from .photos_client import compteurs_par_intervention
     if not interventions:
         return {}
@@ -211,6 +212,8 @@ def calculer_arrets(company, interventions, user=None):
     # ACHT1903 — photos proposées pour le client : une requête pour tous.
     pour_le_client = compteurs_par_intervention(company, [i.pk for i in interventions])
     droits = droits_intervention(user)
+    # Lue par le seul compte qui ouvre SA journée ; la synthèse appelle sans compte.
+    ecritures = ecritures_des_interventions(interventions, user) if user is not None else {}
     # ACHT1342 / critique C4 : « jour N sur M », la règle unique.
     jours_pose = jours_de_pose_par_chantier(
         company, {i.installation_id for i in interventions})
@@ -234,6 +237,7 @@ def calculer_arrets(company, interventions, user=None):
             # ACHT1529 — gestes du bureau : une valeur par compte, aucune requête.
             'peut_valider': droits['peut_valider'], 'peut_annuler': droits['peut_annuler'],
             'peut_redater': droits['peut_redater'],
+            **({'ecritures': ecritures[iv.pk]} if iv.pk in ecritures else {}),
             'photos_demandees': _paire(couverts, len(obligatoires)),
             'checklist': checklist,
             'series': {'jour': series_jour[iv.pk], 'faits': cumul,

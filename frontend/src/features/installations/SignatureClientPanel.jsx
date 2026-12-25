@@ -15,6 +15,7 @@ import { Button, Input, toast } from '../../ui'
 import { formatDateTime } from '../../lib/format'
 import { withOfflineFallback, FIELD_OPS } from './offline/fieldOutbox'
 import SignaturePad from './SignaturePad'
+import { ecritureOuverte } from './ecritures'
 
 const QUEUED_MSG = 'Hors ligne — signature enregistrée, synchro au retour du réseau.'
 
@@ -27,7 +28,9 @@ export function SignatureClientPanel({ intervention, onChanged }) {
   const [resign, setResign] = useState(false)
 
   const dejaSignee = !!intervention.signe_le
-  const showPad = !dejaSignee || resign
+  // Sans le droit de faire signer, la signature déjà prise reste lisible.
+  const peutSigner = ecritureOuverte(intervention, 'signer_client')
+  const showPad = peutSigner && (!dejaSignee || resign)
 
   const enregistrer = async () => {
     if (!sig) { toast.error('Faites signer le client avant d’enregistrer.'); return }
@@ -71,7 +74,11 @@ export function SignatureClientPanel({ intervention, onChanged }) {
           className="max-h-32 w-full rounded border border-border bg-white object-contain" />
       )}
 
-      {dejaSignee && !resign && (
+      {!dejaSignee && !peutSigner && (
+        <p className="text-muted-foreground">Le client n’a pas encore signé.</p>
+      )}
+
+      {peutSigner && dejaSignee && !resign && (
         <Button size="sm" variant="outline" onClick={() => setResign(true)}>
           <PenLine className="size-4" aria-hidden="true" /> Re-signer
         </Button>

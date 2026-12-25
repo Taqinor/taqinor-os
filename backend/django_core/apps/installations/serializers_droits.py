@@ -42,6 +42,15 @@ class DroitsDuDetailMixin(serializers.Serializer):
     def get_peut_ajouter_reserve(self, obj):
         return self._route_acceptee('reserves')
 
+    # Une valeur par écriture de la fiche : faux ⇔ la route refuse (403 ou 404).
+    ecritures = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.DictField(child=serializers.BooleanField()))
+    def get_ecritures(self, obj):
+        from .ecritures_ouvertes import ecritures_du_chantier
+        request = self.context.get('request')
+        return ecritures_du_chantier(obj, request.user) if request is not None else {}
+
     @extend_schema_field(serializers.BooleanField())
     def get_peut_remplir(self, obj):
         regle = getattr(self.context.get('view'), 'peut_remplir_le_chantier', None)

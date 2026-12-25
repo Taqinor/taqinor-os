@@ -249,6 +249,36 @@ class GedPermissionContractTests(TestCase):
             self.assertEqual(auth(user).get(
                 f'{BASE}/demandes-signature/{demande.pk}/').status_code, 200)
 
+    def test_demande_de_signature_sur_un_document_cache_repond_inconnu(self):
+        """Même réponse qu'un document inconnu, aucune demande créée : le lien
+        de signature ne donne pas à lire ce que l'appelant ne voit pas."""
+        from apps.ged.models import DemandeSignatureDocument
+        technicien = self._role_livre('Technicien responsable', 'sig-tech')
+        directeur = self._role_livre('Directeur', 'sig-dir')
+        cache = Document.objects.create(
+            company=self.co, folder=self.folder, nom='Acte.pdf', created_by=technicien,
+            custom_data={'source_type': 'documents.acte_contractuel'})
+        inconnu = Document.objects.order_by('-pk').first().pk + 1000
+
+        def demander(user, route, document):
+            corps = ({'destinataires': [{'nom': 'Sara'}]} if route == 'creer-multi/'
+                     else {'signataire_nom': 'Sara', 'signataire_email': 'sara@client.ma'})
+            return auth(user).post(f'{BASE}/demandes-signature/{route}',
+                                   {'document': document, **corps}, format='json')
+
+        self.assertEqual(
+            auth(technicien).get(f'{BASE}/documents/{cache.pk}/').status_code, 404)
+        for route in ('', 'creer-multi/'):
+            with self.subTest(route=route or 'create'):
+                refus, reference = (demander(technicien, route, pk) for pk in (cache.pk, inconnu))
+                self.assertEqual((refus.status_code, reference.status_code), (404, 404))
+                self.assertEqual(refus.data, reference.data)
+                self.assertFalse(DemandeSignatureDocument.objects.filter(document=cache).exists())
+                for user, visible in ((technicien, self.doc), (directeur, cache)):
+                    r = demander(user, route, visible.pk)
+                    self.assertEqual(r.status_code, 201, getattr(r, 'data', None))
+                DemandeSignatureDocument.objects.all().delete()
+
     def test_coordonnees_signataires_sans_client_pii(self):
         from apps.ged.models import SignataireDemande
         rh = self._role_livre('Admin RH', 'alec43-rh')

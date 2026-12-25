@@ -5,6 +5,7 @@ n'échoit jamais à une personne absente (installateur par défaut, membre ajout
 à la main, ticket SAV, récurrence), ``mise-en-service`` marque son refus de
 rang pour le Directeur, et chaque refus de rôle porte ``droit_manquant``."""
 import datetime
+from unittest import mock
 
 from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
@@ -19,7 +20,9 @@ from apps.installations.models import (
     RecurrenceIntervention,
 )
 from apps.roles.models import Role
-from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+from apps.roles.permissions_registre import (
+    CANONICAL_SYSTEM_ROLES, TECHNICIEN_PERMISSIONS,
+)
 
 User = get_user_model()
 BASE = '/api/django/installations'
@@ -527,3 +530,145 @@ class RoutesSoeursParProfilTests(TestCase):
         self.assertTrue(iv.annulee)
         self.assertIn("Annulation d'une intervention terminée", self._journal())
         self.assertIn('motif : Saisie sur le mauvais chantier', self._journal())
+
+
+def _juge(vue, action, url, api, facon):
+    """La vraie route, ses vraies gardes et sa vraie portée ; seul le corps de
+    l'action est remplacé par la lecture de l'objet (aucun effet, aucun 404
+    d'un sous-objet absent du corps)."""
+    from rest_framework.response import Response
+
+    def lire(self, request, *args, **kwargs):
+        self.get_object()
+        return Response({})
+    with mock.patch.object(vue, action, lire):
+        methode = getattr(api, facon.get('methode', 'POST').lower())
+        return methode(url, facon.get('corps') or {}, format='json').status_code
+
+
+class EcrituresOuvertesTests(TestCase):
+    """``ecritures`` servi à l'écran : faux ⇔ la route répond 403 ou 404."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='Ecritures', slug='co-ecritures')
+        self.chef = self._compte('Responsable', 'chef')
+        self.inst = Installation.objects.create(
+            company=self.company, reference='CH-ECR',
+            technicien_responsable=self.chef, created_by=self.chef)
+        designe = self._compte('Technicien', 'designe')
+        membre = self._compte('Technicien', 'membre')
+        tr_membre = self._compte('Technicien responsable', 'tr-membre')
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Écritures')
+        lecteur = self._compte('Viewer', 'lecteur')
+        equipe.membres.add(membre, tr_membre, lecteur)
+        self.iv = Intervention.objects.create(
+            company=self.company, installation=self.inst, created_by=self.chef,
+            type_intervention=Intervention.Type.POSE, technicien=designe,
+            equipe_ref=equipe, date_prevue=datetime.date.today())
+        # Lisent tous la fiche ; aucun n'y écrit comme les autres.
+        self.comptes = (self.chef, self._compte('Directeur', 'directeur'), designe,
+                        membre, tr_membre, lecteur)
+
+    def _compte(self, role, nom):
+        role, _ = Role.objects.get_or_create(
+            company=self.company, nom=role,
+            defaults={'permissions': list(dict(CANONICAL_SYSTEM_ROLES)[role])})
+        return User.objects.create_user(
+            username=f'ecr-{nom}', password='x', company=self.company, role=role)
+
+    def _comparer(self, table, vue, base, servies, api, nom):
+        chemins = {'partial_update': '', 'lever_reserve': 'reserves/1/lever/'}
+        ecarts = []
+        for cle, (action, facon) in table.items():
+            chemin = chemins.get(action)
+            if chemin is None:
+                chemin = getattr(vue, action).url_path + '/'
+            code = _juge(vue, action, base + chemin, api, facon)
+            if servies[cle] is not (code not in (403, 404)):
+                ecarts.append((nom, cle, servies[cle], code))
+        return ecarts
+
+    def test_chantier_drapeau_faux_ssi_la_route_refuse(self):
+        from apps.installations.ecritures_ouvertes import DU_CHANTIER
+        from apps.installations.views.installation import InstallationViewSet
+        base, ecarts, lus = f'{BASE}/chantiers/{self.inst.pk}/', [], {}
+        for user in self.comptes:
+            api = _api(user)
+            r = api.get(base)
+            if r.status_code != 200:   # hors de sa lecture : aucun bouton
+                continue
+            lus[user.username] = r.data['ecritures']
+            ecarts += self._comparer(
+                DU_CHANTIER, InstallationViewSet, base, r.data['ecritures'], api, user.username)
+        self.assertEqual(ecarts, [])
+        self.assertTrue(all(lus['ecr-directeur'].values()), lus['ecr-directeur'])
+        # Le membre de l'équipe lit la fiche ; toute écriture lui rendrait 404.
+        self.assertIs(lus['ecr-membre']['noter'], False)
+        self.assertIs(lus['ecr-membre']['cocher_checklist'], False)
+        self.assertIs(lus['ecr-designe']['cocher_checklist'], True)
+        self.assertIs(lus['ecr-designe']['noter'], False)
+
+    def test_joindre_un_fichier_drapeau_faux_ssi_la_route_refuse(self):
+        for user in self.comptes:
+            api = _api(user)
+            r = api.get(f'{BASE}/chantiers/{self.inst.pk}/')
+            if r.status_code != 200:
+                continue
+            # Sans fichier : 400 quand la cible est admise, 403 ou 404 sinon.
+            code = api.post('/api/django/records/attachments/', {
+                'model': 'installations.installation', 'id': self.inst.pk},
+                format='multipart').status_code
+            self.assertIs(r.data['ecritures']['joindre'], code == 400, (user.username, code))
+
+    def test_intervention_drapeau_faux_ssi_la_route_refuse(self):
+        from apps.installations.ecritures_ouvertes import DE_L_INTERVENTION
+        from apps.installations.views.intervention import InterventionViewSet
+        base, ecarts, lus = f'{BASE}/interventions/{self.iv.pk}/', [], {}
+        for user in self.comptes:
+            api = _api(user)
+            r = api.get(base)
+            self.assertEqual(r.status_code, 200, (user.username, r.data))
+            servies = lus[user.username] = r.data['ecritures']
+            ecarts += self._comparer(
+                DE_L_INTERVENTION, InterventionViewSet, base, servies, api, user.username)
+            liste = api.get(f'{BASE}/interventions/').data
+            lignes = liste['results'] if isinstance(liste, dict) else liste
+            ligne = next(x for x in lignes if x['id'] == self.iv.pk)
+            self.assertEqual(ligne['ecritures'], servies, user.username)
+        self.assertEqual(ecarts, [])
+        self.assertFalse(any(v for c, v in lus['ecr-lecteur'].items() if c != 'position'))
+        self.assertIs(lus['ecr-membre']['statut'], True)
+        self.assertIs(lus['ecr-membre']['ajouter_memo'], False)
+        self.assertIs(lus['ecr-tr-membre']['valider'], False)
+        self.assertIs(lus['ecr-designe']['chantier_noter'], False)
+        self.assertIs(lus['ecr-designe']['chantier_cocher_checklist'], True)
+
+    def test_position_suit_la_notice_gps(self):
+        api = _api(self.iv.technicien)
+        url = f'{BASE}/interventions/{self.iv.pk}/'
+        self.assertIs(api.get(url).data['ecritures']['position'], False)
+        self.assertEqual(api.post(f'{url}depart-depot/', {}, format='json').status_code, 403)
+        directeur = _api(self.comptes[1])
+        self.assertIs(directeur.get(url).data['ecritures']['position'], True)
+        self.assertNotIn(
+            directeur.post(f'{url}depart-depot/', {}, format='json').status_code, (403, 404))
+
+    def test_requetes_independantes_du_nombre_d_interventions(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.installations.ecritures_ouvertes import ecritures_des_interventions
+        tr_membre = self.comptes[4]
+
+        def compter():
+            page = list(Intervention.objects.filter(company=self.company))
+            with CaptureQueriesContext(connection) as ctx:
+                ecritures_des_interventions(page, tr_membre)
+            return len(ctx)
+        compter()
+        une = compter()
+        for _ in range(5):
+            Intervention.objects.create(
+                company=self.company, installation=self.inst, created_by=self.chef,
+                technicien=self.iv.technicien, equipe_ref=self.iv.equipe_ref)
+        self.assertEqual(compter(), une)

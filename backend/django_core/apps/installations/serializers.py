@@ -26,7 +26,7 @@ from .carte_chantier import carte_de_la_fiche, champ_de_carte
 from .champs_detail import ComplementDetail, PeutSupprimerSerie, PeutSupprimerTexteLu, SonDuMemoSerializer
 from .serializers_droits import DroitsDuDetailMixin
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
-from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
+from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve, url_photo_reserve
 from core.texte_libre import SansMontantMixin
 from .serializers_blocs import (
     MasqueBudgetProjet, MasqueCoutPrevu, MasqueCoutTransport, MasqueLandedCost, MasqueMontant, MasqueMontantApprouve,
@@ -578,7 +578,7 @@ _CLES_DETAIL_ET_LISTE = ('peut_modifier', 'date_pose', 'reserves_ouvertes', 'san
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
 _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action',
                           'peut_remplir', 'peut_lever_reserve', 'peut_ajouter_reserve',
-                          'peut_lire_confirmation', 'etat_fiche', 'etapes_offertes',
+                          'peut_lire_confirmation', 'ecritures', 'etat_fiche', 'etapes_offertes',
                           *_CLES_COMPLEMENTS_DETAIL)
 
 
@@ -1127,12 +1127,7 @@ class ReserveSerializer(SansMontantMixin, SameCompanyFKSerializerMixin, serializ
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_photo_url(self, obj):
-        if not obj.photo_id:
-            return None
-        # Portée de la fiche qui la montre (``views.fichiers_reserves``).
-        fiche = (f'interventions/{obj.intervention_id}' if obj.intervention_id
-                 else f'chantiers/{obj.installation_id}')
-        return f'/api/django/installations/{fiche}/reserves/{obj.pk}/photo/fichier/'
+        return url_photo_reserve(obj)
 
     @extend_schema_field(serializers.DictField(allow_null=True))
     def get_retrait(self, obj):

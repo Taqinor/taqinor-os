@@ -606,6 +606,209 @@ describe('Mémos — corbeille selon le droit servi, jamais sans confirmation (P
   })
 })
 
+describe('Gestes des panneaux — absents quand le serveur les refusera', () => {
+  // `false` : absent ; `true` ou clé non servie : comme avant.
+  const OUVERTS = (cle) => [[{ [cle]: true }], [{}], [undefined]]
+  const bouton = (name) => screen.queryByRole('button', { name })
+
+  describe('MemosPanel', () => {
+    const monter = async (ecritures) => {
+      api.getMemos.mockResolvedValue({ data: [{ id: 3, transcript: 'Rail coupé', transcrit: true, audio_url: '/memos/3/', peut_supprimer: true }] })
+      render(<MemosPanel intervention={{ id: 42, ecritures }} />)
+      await screen.findByText('Rail coupé')
+    }
+
+    it('tout refusé : ni micro, ni champ, ni corbeille ; le son et le texte restent', async () => {
+      await monter({ ajouter_memo: false, modifier_memo: false, supprimer_memo: false })
+      expect(screen.queryAllByRole('button')).toHaveLength(0)
+      expect(screen.queryByRole('textbox')).toBeNull()
+      expect(document.querySelector('audio')).toHaveAttribute('src', '/memos/3/')
+    })
+
+    it('chaque geste suit sa propre clé', async () => {
+      await monter({ ajouter_memo: false, modifier_memo: true, supprimer_memo: true })
+      expect(bouton('Enregistrer un mémo')).toBeNull()
+      expect(bouton('Supprimer le mémo 1')).toBeInTheDocument()
+      expect(screen.getByRole('textbox')).toHaveValue('Rail coupé')
+    })
+
+    it.each(OUVERTS('ajouter_memo'))('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(bouton('Enregistrer un mémo')).toBeInTheDocument()
+      expect(bouton('Supprimer le mémo 1')).toBeInTheDocument()
+      expect(screen.getByRole('textbox')).toBeInTheDocument()
+    })
+  })
+
+  describe('ConsommationPanel', () => {
+    const LIGNE = {
+      id: 5, produit: 34, designation: 'Panneau', quantite_prevue: '10', quantite_utilisee: '7.50',
+      variance: '-2.50', justification: 'Deux cassés', hors_nomenclature: false,
+    }
+    const monter = async (intervention) => {
+      api.getConsommation.mockResolvedValue({ data: { valide: false, lignes: [LIGNE] } })
+      api.getSerialsAttendus.mockResolvedValue({ data: CONTRAT.exemple })
+      render(<ConsommationPanel intervention={{ id: 12, ...intervention }} />)
+      await screen.findByText('2 numéros relevés')
+    }
+
+    it('quantité refusée : lue en texte avec sa justification, sans champ ni « Reprendre »', async () => {
+      await monter({ ecritures: { modifier_ligne_consommation: false, ajouter_ligne_consommation: false } })
+      expect(screen.getByText('Utilisé : 7,5')).toBeInTheDocument()
+      expect(screen.getByText('Deux cassés')).toBeInTheDocument()
+      expect(document.querySelector('input, textarea')).toBeNull()
+      expect(bouton(/Reprendre/)).toBeNull()
+      expect(screen.queryByRole('note')).toBeNull()
+      expect(bouton('Ajouter la ligne')).toBeNull()
+      expect(bouton(/Valider la consommation/)).toBeInTheDocument()
+    })
+
+    it.each([
+      ['la route refuse, peut_valider vrai', { peut_valider: true, ecritures: { valider_consommation: false } }],
+      ['peut_valider faux, la route accepte', { peut_valider: false, ecritures: { valider_consommation: true } }],
+    ])('valider, %s : absent', async (_cas, intervention) => {
+      await monter(intervention)
+      expect(bouton(/Valider la consommation/)).toBeNull()
+      expect(screen.getByText(/se fait au bureau/)).toBeInTheDocument()
+      expect(screen.getByLabelText('Utilisé : Panneau')).toHaveValue(7.5)
+    })
+
+    it.each([
+      [{ modifier_ligne_consommation: true, ajouter_ligne_consommation: true, valider_consommation: true }], [{}], [undefined],
+    ])('%o : comme avant', async (ecritures) => {
+      await monter({ ecritures })
+      expect(screen.getByLabelText('Utilisé : Panneau')).toHaveValue(7.5)
+      expect(bouton('Reprendre 2 pour Panneau')).toBeInTheDocument()
+      expect(bouton('Ajouter la ligne')).toBeInTheDocument()
+      expect(bouton(/Valider la consommation/)).toBeInTheDocument()
+    })
+  })
+
+  describe('ReservesPanel', () => {
+    const monter = async (ecritures) => {
+      api.getReserves.mockResolvedValue({ data: [
+        { id: 9, description: 'Câble manquant', statut: 'ouverte', statut_display: 'Ouverte', retrait: null },
+      ] })
+      render(<ReservesPanel intervention={{ id: 12, ecritures }} />)
+      await screen.findByText('Câble manquant')
+    }
+
+    it('ajout refusé : ni champ, ni cases, ni bouton ; la réserve se résout encore', async () => {
+      await monter({ ajouter_reserve: false, resoudre_reserve: true })
+      expect(bouton('Ajouter la réserve')).toBeNull()
+      expect(screen.queryByPlaceholderText(/Réserve à reprendre/)).toBeNull()
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+      expect(bouton('Résoudre')).toBeInTheDocument()
+    })
+
+    it('résolution refusée : bouton absent, la réserve et son état restent lus', async () => {
+      await monter({ ajouter_reserve: true, resoudre_reserve: false })
+      expect(bouton('Résoudre')).toBeNull()
+      expect(screen.getByText('Ouverte')).toBeInTheDocument()
+      expect(bouton('Ajouter la réserve')).toBeInTheDocument()
+    })
+
+    it.each([[{ ajouter_reserve: true, resoudre_reserve: true }], [{}], [undefined]])('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(bouton('Ajouter la réserve')).toBeInTheDocument()
+      expect(bouton('Résoudre')).toBeInTheDocument()
+    })
+  })
+
+  describe('ToolReturnPanel', () => {
+    const monter = async (ecritures) => {
+      api.getToolReturn.mockResolvedValue({ data: [
+        { id: 3, outil_nom: 'Perceuse', rendu: true }, { id: 4, outil_nom: 'Échelle', rendu: false },
+      ] })
+      render(<ToolReturnPanel intervention={{ id: 12, ecritures }} />)
+      await screen.findByText('Perceuse')
+    }
+
+    it('case refusée : aucune case, l’état de chaque outil se lit', async () => {
+      await monter({ cocher_tool_return: false, confirmer_tool_return: true })
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+      expect(screen.getByText('Rendu')).toBeInTheDocument()
+      expect(screen.getByText('Non rendu')).toBeInTheDocument()
+      expect(bouton('Confirmer le retour')).toBeInTheDocument()
+    })
+
+    it('confirmation refusée : bouton absent, les cases restent', async () => {
+      await monter({ cocher_tool_return: true, confirmer_tool_return: false })
+      expect(bouton('Confirmer le retour')).toBeNull()
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    })
+
+    it.each([[{ cocher_tool_return: true, confirmer_tool_return: true }], [{}], [undefined]])('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+      expect(screen.queryByText('Rendu')).toBeNull()
+      expect(bouton('Confirmer le retour')).toBeInTheDocument()
+    })
+  })
+
+  describe('SafetyPanel', () => {
+    const monter = async (ecritures) => {
+      api.getSafety.mockResolvedValue({ data: { signe: false, items: [
+        { cle: 'casque', libelle: 'Casque porté', coche: true }, { cle: 'harnais', libelle: 'Harnais attaché', coche: false },
+      ] } })
+      render(<SafetyPanel intervention={{ id: 12, ecritures }} />)
+      await screen.findByText('Casque porté')
+    }
+
+    it('cocher refusé : aucune case, l’état de chaque consigne se lit', async () => {
+      await monter({ cocher_safety: false, signer_safety: true })
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+      expect(screen.getByText('Coché')).toBeInTheDocument()
+      expect(screen.getByText('Non coché')).toBeInTheDocument()
+      expect(bouton('Signer les consignes')).toBeInTheDocument()
+    })
+
+    it('signature refusée : bouton absent, « non signées » dit, les cases restent', async () => {
+      await monter({ cocher_safety: true, signer_safety: false })
+      expect(bouton('Signer les consignes')).toBeNull()
+      expect(screen.getByText('Consignes non signées')).toBeInTheDocument()
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    })
+
+    it.each([[{ cocher_safety: true, signer_safety: true }], [{}], [undefined]])('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+      expect(bouton('Signer les consignes')).toBeInTheDocument()
+      expect(screen.queryByText(/^(Coché|Non coché|Consignes non signées)$/)).toBeNull()
+    })
+  })
+
+  describe('FichePanel', () => {
+    const monter = async (ecritures) => {
+      api.getFiche.mockResolvedValue({ data: { id: 1, valeurs: [
+        { id: 7, champ_libelle: 'Terre faite', champ_type: 'case', valeur: 'true' },
+        { id: 8, champ_libelle: 'Tension', champ_type: 'nombre', champ_unite: 'V', valeur: '231' },
+        { id: 9, champ_libelle: 'Observation', champ_type: 'texte', valeur: '' },
+        { id: 10, champ_libelle: 'Photo faite', champ_type: 'case', valeur: '' },
+      ] } })
+      render(<FichePanel intervention={{ id: 12, ecritures }} />)
+      await screen.findByText('Tension (V)')
+    }
+
+    it('saisie refusée : les valeurs se lisent, sans champ ni case', async () => {
+      await monter({ renseigner_fiche: false })
+      expect(document.querySelector('input, textarea, [role="checkbox"]')).toBeNull()
+      expect(screen.getByText('Oui')).toBeInTheDocument()
+      expect(screen.getByText('231')).toBeInTheDocument()
+      // Une case jamais renseignée n'est pas un « Non ».
+      expect(screen.queryByText('Non')).toBeNull()
+      expect(screen.getAllByText('—')).toHaveLength(2)
+    })
+
+    it.each(OUVERTS('renseigner_fiche'))('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+      expect(screen.getByLabelText('Tension (V)')).toHaveValue('231')
+      expect(screen.getByLabelText('Observation')).toBeInTheDocument()
+    })
+  })
+})
+
 // Dernier bloc du fichier : il fait tomber le réseau pour TOUTES les doublures.
 describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé', () => {
   // Ce que le téléphone garde : rempli par une saisie, vidé au retour du réseau.
@@ -759,5 +962,33 @@ describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé'
       expect(screen.queryByRole('note')).toBeNull()
       expect(screen.queryByText(/relevés/)).toBeNull()
     })
+  })
+})
+
+describe('Signature du client — droit servi par le serveur', () => {
+  const monter = async (extra) => {
+    const { SignatureClientPanel } = await import('./SignatureClientPanel')
+    render(<SignatureClientPanel intervention={{ id: 12, signe_le: null, ...extra }} />)
+  }
+  const signee = { signe_le: '2026-12-20T10:00:00Z', signataire_nom: 'M. Alami' }
+
+  it('refusé, pas encore signé : ni cadre ni bouton, l’état est dit', async () => {
+    await monter({ ecritures: { signer_client: false } })
+    expect(screen.getByText('Le client n’a pas encore signé.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Enregistrer la signature/ })).toBeNull()
+  })
+
+  it('refusé, déjà signé : la signature reste lisible, sans « Re-signer »', async () => {
+    await monter({ ...signee, ecritures: { signer_client: false } })
+    expect(screen.getByText('M. Alami')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Re-signer/ })).toBeNull()
+  })
+
+  it('permis ou clé absente : les boutons sont là', async () => {
+    await monter({ ecritures: { signer_client: true } })
+    expect(screen.getByRole('button', { name: /Enregistrer la signature/ })).toBeInTheDocument()
+    cleanup()
+    await monter(signee)
+    expect(screen.getByRole('button', { name: /Re-signer/ })).toBeInTheDocument()
   })
 })
