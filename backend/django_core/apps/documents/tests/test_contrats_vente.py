@@ -1098,6 +1098,102 @@ class ExigibleReceptionTests(SimpleTestCase):
                         acte, lecture_de(acte, vente)), set())
 
 
+class ResteApresLivraisonTests(SimpleTestCase):
+    """Le PV de livraison ne dit dû « à la réception des travaux » que ce que
+    le Client y devra (même règle que le PV de réception)."""
+
+    RECEPTION = {'fr': 'La somme de {} sera exigible à la réception des '
+                       'travaux.',
+                 'ar': 'يصبح مبلغ {} مستحق الأداء عند تسلُّم الأشغال.'}
+    ENSUITE = {'fr': 'Le reste du prix dû par le Client, {}, est payable aux '
+                     'échéances du devis DEV-202611-0042.',
+               'ar': 'أما باقي الثمن الواجب على الزبون، وقدره {}، فيُؤدّى في '
+                     'الآجال المبيَّنة في عرض الأثمان DEV-202611-0042.'}
+    #: Un échéancier ordinaire : les phrases d'avant, au caractère près.
+    TOUT = {'fr': 'Le reste du prix, soit {}, sera exigible à la réception '
+                  'des travaux.',
+            'ar': 'يصبح باقي الثمن، أي {}، مستحق الأداء عند تسلُّم الأشغال.'}
+
+    def _cas(self, vente):
+        """(variante, langue, contenu, texte de l'acte imprimé)."""
+        for variante in (T.RESTE_A_REGLER, T.TRANCHE_REGLEE):
+            for langue in T.LANGUES:
+                c = Ecran(T.LIVRAISON, variante, vente=vente).lire(langue)
+                yield variante, langue, c, sans_balises(html_de(c))
+
+    def _dit(self, cle, langue, valeur):
+        from apps.documents.contrats.rendu.libelles import libelle
+        return sans_balises(libelle(
+            cle, langue, montant=K.C.montant(valeur, langue=langue)))
+
+    def _verifier(self, vente, a_la_reception, plus_tard, part):
+        """Les phrases de l'encadré, et de l'article (tranche réglée)."""
+        total = sum(Decimal(v or 0) for v in (a_la_reception, plus_tard, part))
+        for variante, langue, c, html in self._cas(vente):
+            phrase = ('il_restera' if variante == T.TRANCHE_REGLEE
+                      else 'restera_reception')
+            with self.subTest(variante=variante, langue=langue):
+                self.assertNotIn(self._dit(phrase, langue, total), html)
+                if a_la_reception:
+                    self.assertIn(
+                        self._dit(phrase, langue, a_la_reception), html)
+                self.assertIn(self._dit(
+                    'restera_plus_tard', langue,
+                    total - Decimal(a_la_reception or 0)), html)
+                self.assertFalse([k for k in c['options'] if k[0] == '_'])
+                if variante == T.TRANCHE_REGLEE:
+                    self.assertEqual(
+                        article_de(c, 'paiement').split('\n')[-1],
+                        ' '.join(texte.format(
+                            K.C.montant(v, langue=langue)) for texte, v in (
+                                (self.RECEPTION[langue], a_la_reception),
+                                (self.ENSUITE[langue], plus_tard),
+                                (PHRASE_FINANCEUR[langue].replace(
+                                    '{montant}', '{}'), part)) if v))
+
+    def test_jalons_tardifs_dits_apres_la_reception(self):
+        """Défaut attrapé : 300 000 DH annoncés « à régler à la réception des
+        travaux » quand 100 000 y échappent."""
+        self._verifier(vente_a_jalons('1000000', (30, 40, 20, 10), '700000'),
+                       '200000', '100000', None)
+
+    def test_part_du_financeur_jamais_due_par_le_client(self):
+        self._verifier(vente_financeur('20000'), None, None, '80000')
+        self._verifier(vente_financeur('20000', retenue=10), None, '10000',
+                       '70000')
+
+    def test_echeancier_ordinaire_inchange(self):
+        for vente in (vente_pure(paiements=[('2026-12-02', '90000')]),
+                      # Des jalons tous tardifs : le dernier est dû à la
+                      # réception, comme sur son procès-verbal.
+                      vente_pure(pcts=(90, 10), cles_=JALONS[3:],
+                                 paiements=[('2026-12-02', '90000')])):
+            for variante, langue, c, html in self._cas(vente):
+                with self.subTest(variante=variante, langue=langue):
+                    self.assertFalse({'reste_a_la_reception',
+                                      'reste_plus_tard'} & set(c['paiement']))
+                    regle = variante == T.TRANCHE_REGLEE
+                    self.assertIn(self._dit(
+                        'il_restera' if regle else 'restera_reception',
+                        langue, '10000'), html)
+                    if regle:
+                        self.assertEqual(
+                            article_de(c, 'paiement').split('\n')[-1],
+                            self.TOUT[langue].format(
+                                K.C.montant('10000', langue=langue)))
+
+    def test_acte_fige_avant_garde_sa_phrase(self):
+        for variante, langue, c, _html in self._cas(
+                vente_a_jalons('1000000', (30, 40, 20, 10), '700000')):
+            for cle in ('reste_a_la_reception', 'reste_plus_tard'):
+                del c['paiement'][cle]
+            with self.subTest(variante=variante, langue=langue):
+                self.assertIn(self._dit(
+                    'il_restera' if variante == T.TRANCHE_REGLEE
+                    else 'restera_reception', langue, '300000'),
+                    sans_balises(html_de(c)))
+
+
 class ReceptionSansDevoirZeroTests(SimpleTestCase):
     """Le PV de réception ne fait jamais reconnaître « devoir 0,00 DH () »."""
 

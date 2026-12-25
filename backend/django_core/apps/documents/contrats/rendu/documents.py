@@ -154,6 +154,23 @@ def _montant_du(montant, en_lettres, langue):
     return html
 
 
+def _reste_apres_livraison(paiement, montant, phrase, langue):
+    """Ce qui reste dû après la livraison. ``phrase`` dit tout le reste dû à
+    la réception des travaux ; quand le contenu le partage (jalon tardif, part
+    de l'organisme financeur), elle ne dit que la part due à la réception, et
+    une seconde phrase ce qui reste dû ensuite."""
+    def dit(cle, valeur):
+        return '<p>' + libelle(cle, langue, montant=c.esc(
+            c.montant(valeur, langue=langue))) + '</p>'
+    ensuite = paiement.get('reste_plus_tard')
+    if ensuite in (None, ''):
+        return dit(phrase, montant)
+    a_la_reception = paiement.get('reste_a_la_reception')
+    return ((dit(phrase, a_la_reception)
+             if (c._decimal(a_la_reception) or 0) > 0 else '')
+            + dit('restera_plus_tard', ensuite))
+
+
 def _encadre_paiement_livraison(contenu):
     langue = c.langue_de(contenu)
     paiement = contenu.get('paiement') or {}
@@ -165,8 +182,8 @@ def _encadre_paiement_livraison(contenu):
         explication = f'<p>{libelle("vous_avez_regle", langue, quoi=quoi)}</p>'
         reste = paiement.get('reste_a_regler')
         if reste not in (None, '', 0, '0', '0.00'):
-            explication += (f'<p>{libelle("il_restera", langue, montant=c.esc(c.montant(reste, langue=langue)))}'
-                            f'</p>')
+            explication += _reste_apres_livraison(
+                paiement, reste, 'il_restera', langue)
         return c.encadre_montant(libelle('regle_a_ce_jour', langue),
                                  _montant_du(regle, '', langue), explication,
                                  'ok')
@@ -176,10 +193,8 @@ def _encadre_paiement_livraison(contenu):
             'deja_regle', langue,
             montant=c.esc(c.montant(regle, langue=langue))) + '</p>'
     if paiement.get('restera_ensuite') not in (None, ''):
-        explication += '<p>' + libelle(
-            'restera_reception', langue,
-            montant=c.esc(c.montant(paiement['restera_ensuite'],
-                                    langue=langue))) + '</p>'
+        explication += _reste_apres_livraison(
+            paiement, paiement['restera_ensuite'], 'restera_reception', langue)
     if paiement.get('modalites'):
         explication += (f'<p class="petit">'
                         f'{c.texte_libre(paiement["modalites"])}</p>')

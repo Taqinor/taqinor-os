@@ -48,6 +48,8 @@ def restes_de_reception(contenu, tranches):
     qui choisissent les phrases du procès-verbal de réception : le Client ne
     doit plus rien (``_prix_regle``), ou rien à la signature mais plus tard
     (``_rien_a_la_signature``). ``contenu._finaliser`` les retire."""
+    if contenu['type'] == T.LIVRAISON:
+        return _restes_apres_livraison(contenu, tranches)
     if contenu['type'] != T.RECEPTION:
         return {}
     part = sum((Decimal(str(ligne.get('reste_ttc') or 0)) for ligne, tranche
@@ -60,6 +62,38 @@ def restes_de_reception(contenu, tranches):
         _part_financeur=part > 0, _prix_regle=reste <= 0,
         _rien_a_la_signature=reste > 0 and exigible <= 0)
     return {'part_financeur': part, 'reste_client': reste}
+
+
+def _restes_apres_livraison(contenu, tranches):
+    """Le reste du prix après la livraison, partagé par la règle du
+    procès-verbal de réception : ce que le Client devra à la réception des
+    travaux, puis les jalons tardifs et la part de l'organisme financeur, qui
+    n'y sont pas dus. Un échéancier ordinaire n'a rien de tel : rien n'est
+    posé, l'acte garde sa phrase. Sinon ``paiement`` porte
+    ``reste_a_la_reception`` et ``reste_plus_tard`` (part du financeur
+    comprise), et les drapeaux internes choisissent les phrases."""
+    derniere = index_reception(tranches)
+    a_la_reception = plus_tard = part = Decimal('0')
+    for i, (ligne, tranche) in enumerate(
+            zip(contenu.get('echeancier') or [], tranches)):
+        if ligne.get('statut') != 'a_venir':
+            continue
+        reste = Decimal(str(ligne.get('reste_ttc') or 0))
+        if est_tiers(tranche):
+            part += reste
+        elif derniere is None or i > derniere:
+            plus_tard += reste
+        else:
+            a_la_reception += reste
+    if plus_tard + part <= 0:
+        return {}
+    contenu['paiement'].update(reste_a_la_reception=str(a_la_reception),
+                               reste_plus_tard=str(plus_tard + part))
+    contenu['options'].update(
+        _reste_partage=True, _du_a_la_reception=a_la_reception > 0,
+        _du_plus_tard=plus_tard > 0, _part_financeur=part > 0)
+    return {'part_financeur': part, 'reste_client': plus_tard,
+            'reste_a_la_reception': a_la_reception}
 
 
 def poser_cibles_facturees(tranches, plan):
