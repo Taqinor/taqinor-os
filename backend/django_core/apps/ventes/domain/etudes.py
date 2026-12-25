@@ -743,6 +743,8 @@ CLES_DERIVEES_NON_COPIEES = (
     # envoyé : une V+1, un clone/variante ou une gamme sœur est un brouillon
     # qui relit la pose servie, jamais la base figée de sa source.
     'base_production_envoi',
+    # APOD31 — la modification datée est celle du devis accepté, pas de sa copie.
+    'modifie_apres_acceptation',
     # ACAL2148 (D-ACAL-311) — même règle pour le bilan batterie figé à l'envoi.
     'batterie_servie_envoi',
     'bilan_sans_batterie_envoi',
