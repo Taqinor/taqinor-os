@@ -604,8 +604,8 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
         from apps.documents.tests.test_contrats_dossier import (
             LecturePure, acte_pur, chantier_pur, vente_pure)
         phrases = {  # donnée → (langue → les phrases qu'elle seule autorise)
-            'service': {'fr': ('votre installation fonctionne', 'documents et fonctionne,'),
-                        'ar': ('ومنظومتكم تشتغل', 'الوثيقتين وتشتغل،')},
+            'service': {'fr': ('votre installation fonctionne', 'conforme et fonctionne,'),
+                        'ar': ('ومنظومتكم تشتغل', 'لذلك وتشتغل،')},
             'notices': {'fr': ('sont remises au Client ce jour',),
                         'ar': ('وتُسلَّم إلى الزبون في هذا اليوم دلائل الاستعمال',)}}
         for service in (False, True):

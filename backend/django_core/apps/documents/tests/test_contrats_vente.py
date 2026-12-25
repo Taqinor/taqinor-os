@@ -24,6 +24,7 @@ from apps.documents.contrats import contenu as K
 from apps.documents.contrats import ecarts_vente as E
 from apps.documents.contrats import etapes_paiement as EP
 from apps.documents.contrats import liens as L
+from apps.documents.contrats import piece_vente as PV
 from apps.documents.contrats import selectors as Sel
 from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
@@ -1043,3 +1044,76 @@ class EtatFactureTests(TestCase):
                                  ['16560.00', '33120.00', '5520.00'])
                 self.assertEqual(c['paiement']['exigible_maintenant'],
                                  '33120.00')
+
+
+class PieceVenteTests(SimpleTestCase):
+    """D-ACTR-4 : contrat émis, sinon devis accepté."""
+
+    SOLDEE = [('2026-12-02', '100000')]
+    PIECES = {
+        'fr': ('devis DEV-202611-0042',
+               'contrat CTR-2026-11-0007 du 24 novembre 2026'),
+        'ar': ('عرض الأثمان DEV-202611-0042',
+               'العقد CTR-2026-11-0007 المؤرَّخ في 24 نونبر 2026'),
+    }
+
+    def _textes(self, langue, **lecture):
+        """Les textes de la réception, de la livraison et du quitus."""
+        def lire(type_acte, variante='', vente=None):
+            return Ecran(type_acte, variante, vente=vente,
+                         **lecture).lire(langue)
+        sortie = {
+            a['cle']: '\n'.join(a['paragraphes'])
+            for a in lire(T.LIVRAISON, T.RESTE_A_REGLER)['articles']}
+        sortie.update({a['cle']: '\n'.join(a['paragraphes'])
+                       for a in lire(T.RECEPTION)['articles']})
+        cloture = lire(T.CLOTURE, vente=vente_pure(paiements=self.SOLDEE))
+        sortie.update({'cloture_' + a['cle']: '\n'.join(a['paragraphes'])
+                       for a in cloture['articles']})
+        return {**sortie, 'quitus': '\n'.join(cloture['quitus'])}
+
+    def test_sans_contrat_emis_les_actes_citent_le_devis(self):
+        """Défaut attrapé : contrat resté brouillon, la réception renvoyait à
+        « contrat CTR-… », une pièce que le client n'a jamais reçue."""
+        for langue, (devis, _contrat) in self.PIECES.items():
+            textes = self._textes(langue)
+            for cle, texte in textes.items():
+                with self.subTest(langue=langue, cle=cle):
+                    self.assertNotIn('CTR-', texte)
+            for cle in ('propriete', 'paiement', 'portee', 'solde', 'quitus'):
+                with self.subTest(langue=langue, cite=cle):
+                    self.assertEqual(textes[cle].count(devis), 1)
+        textes = self._textes('fr')
+        self.assertIn('les travaux prévus au devis DEV-202611-0042, que '
+                      "l'installation y est conforme", textes['portee'])
+        self.assertIn('reste du prix du devis DEV-202611-0042 encore dû',
+                      textes['solde'])
+
+    def test_contrat_emis_les_actes_le_citent_date(self):
+        for langue, (devis, contrat) in self.PIECES.items():
+            textes = self._textes(langue, date_contrat=date(2026, 11, 24))
+            for cle in ('propriete', 'paiement', 'portee', 'solde', 'quitus'):
+                with self.subTest(langue=langue, cle=cle):
+                    self.assertEqual(textes[cle].count(contrat), 1)
+                    self.assertEqual(textes[cle].count(devis),
+                                     1 if cle == 'portee' else 0)
+        self.assertIn(
+            'contrat CTR-2026-11-0007 du 24 novembre 2026 et au devis '
+            'DEV-202611-0042',
+            self._textes('fr', date_contrat=date(2026, 11, 24))['portee'])
+
+    def test_sans_devis_ni_contrat_a_preciser(self):
+        self.assertEqual(PV.reperes('CTR-1', None, None),
+                         {'piece_vente': 'devis à préciser',
+                          'et_au_devis': ''})
+
+    def test_acte_deja_emis_jamais_rouvert(self):
+        """Émis hier avec l'ancienne phrase : son texte figé n'est pas un
+        écart avec la vente."""
+        for type_acte, variante in CINQ_ACTES:
+            with self.subTest(type_acte, variante=variante):
+                acte = acte_fige(type_acte, variante, T.EMIS)
+                for a in acte.contenu.get('articles') or []:
+                    a['paragraphes'] = ['Prévu au contrat CTR-2026-11-0007.']
+                self.assertEqual(E.ecarts_de_vente(
+                    acte, lecture_de(acte, vente_pure())), set())

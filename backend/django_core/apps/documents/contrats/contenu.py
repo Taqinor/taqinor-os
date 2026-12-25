@@ -26,6 +26,7 @@ from django.utils import timezone
 from . import ecarts_vente as E
 from . import etapes_paiement as EP
 from . import faits_chantier as F
+from . import piece_vente as PV
 from . import types as T
 # Les textes personnalisés (gabarits, alignement, validation) vivent dans
 # ``gabarits`` : services, sélecteurs et tests les importent de là.
@@ -1168,6 +1169,8 @@ def _contexte(contenu, vente, langue, refs, lecture=None):
     ctx['contrat_du'] = (_CONTRAT_DU[langue].format(
         date=C.date_longue(date_contrat, langue=langue)) if date_contrat
         else '')
+    ctx.update(PV.reperes(refs[T.CONTRAT], date_contrat,
+                          chantier.get('devis_reference'), langue))
     accepte = C.date_longue(chantier.get('devis_accepte_le'), langue=langue)
     if langue == 'ar':
         ctx['devis_accepte_le'] = (f'، الذي قبله الزبون بتاريخ {accepte}'
