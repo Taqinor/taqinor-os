@@ -1,8 +1,68 @@
-PAS PRÊT : MAJEUR 1 garde deux défauts jugés (lane Opus de correction en cours) ; tout le reste de la tête 1b22a70e54 peut être jugé
+PRÊT À JUGER bb18db85f2 (tête qui porte ce fichier = bb18db85f2 + ce rapport)
 
-## Tour du 25/12 — ce qui a changé depuis le tour précédent
+## Contrôle unique sur la branche assemblée (25/12, un seul script, tête 19eea455bf, base origin/main 235d6c3b2a)
 
-Tête poussée : `1b22a70e54` (+ ce rapport). Rien n'est coché.
+| Contrôle | Code de retour | Rouges |
+| --- | --- | --- |
+| `ci_guards.py backend-lint-fast` | 0 | 59 vertes |
+| `ci_guards.py stage-names` | 1 | 197 vertes ; 1 rouge : `scripts.tests.test_nightly_qa_scripts` exige PowerShell, absent du banc (non jugeable ici) |
+| `check_forme_code --base origin/main` | 0 | |
+| `check_test_placement --base origin/main` | 0 | |
+| `lint-imports` | 0 | 22 tenus, 0 cassé |
+| `garde_rendu.py` | 0 | VERSION_RENDU 10, empreinte `d2d47849…` inchangée depuis la fusion de main |
+| flake8 (120), fichiers .py touchés | 0 | |
+| eslint, fichiers d'écran touchés | 0 | |
+| Django, les 25 modules de test touchés (1 283 tests) | 1 | 2 rouges, voir dessous |
+| vitest, les 24 dossiers d'écran touchés (7 840 tests) | 1 | 2 rouges : `ToitureDesign.golden.test.jsx` (modes calepinage et devis, `data-repete="0"`), fichier d'une autre session, non touché par cloud 7 |
+| `node --test`, fichiers `.test.mjs` touchés | 0 | 108 pass |
+| apps/web vitest, 11 fichiers touchés (614 tests) | 0 | |
+| apps/web `npm run check` | 0 | |
+
+Les 2 rouges Django :
+- `ventes.tests.test_conception_lead::test_apercu_sans_ecriture` — le jeu de clés figé de l'aperçu ignorait la clé
+  `devis` ajoutée par MAJEUR1i. **Corrigé dans `bb18db85f2`**, test rejoué seul : OK.
+- `calepinage.tests.test_calx317_rapport_ombrage::test_carte_deposee_pour_cette_conception_embarquee` — 500 par
+  `EndpointConnectionError` vers `http://minio:9000` : pas de stockage de fichiers sur ce banc. Environnement.
+
+Non fait : comparaison par noms avec une exécution d'`origin/main` (les 3 rouges restants sont expliqués un à un
+ci-dessus) ; CI distante ; navigateur réel ; suite Django complète hors modules touchés.
+
+## MAJEUR 1, quatrième passe (commits `7949959a13`, `e945cd8764`, `ab270df6f9`, `19eea455bf`, `bb18db85f2`) — à juger
+
+| Fait | Commit | Cause exacte et correction |
+| --- | --- | --- |
+| 1h — « Appliquer la taille » et « Dupliquer en variante » gardaient une batterie non livrable recommandée | `7949959a13` | `offres_tailles.py::appliquer_au_devis`, `variantes_taille.py`, `taille_assistant.py::_recomposer_impose` et `_recomposer_residentiel` rangeaient l'étude sans relire la recommandation ; désormais UN point de passage, `ventes/domain/etude_schema.py::ecrire`, relit `recommander_l_option_livrable` pour tout écrivain |
+| 1i — écran « Sans », PDF « Avec » sur une pose retouchée à la main | `e945cd8764` | `recommandation_automatique` lisait la table rangée, `DevisGenerator.jsx::conseilAuto` l'aperçu ; la production réelle du devis fait foi : l'aperçu reçoit `devis` (borné à la société) et le devis sert `option_recommandee`. Sonde du juge : 0 divergence sur 29 tailles (1 avant) — rapporté par la lane |
+| 1j — acceptation sans présélection | `ab270df6f9` | `frontend/src/pages/ventes/DevisList.jsx::optionRecommandee` lit l'option servie |
+| 1k — marqueur interne dans le JSON public | `19eea455bf` | `recommended_option_auto` retiré de la charge publique de `/proposal` ; portail client : lu seulement |
+
+Exécuté par l'orchestrateur : le contrôle unique ci-dessus. Les sondes du juge (facture 1720, 8 puis 11 panneaux) ne
+sont PAS rejouées par l'orchestrateur : au juge. La sonde `ecran()` du juge doit envoyer `devis` dans l'aperçu imposé.
+
+**Questions ouvertes**
+1. « Aucune recommandation » choisi par le vendeur sur un devis à deux options : le document recommande encore
+   « Avec batterie », même non livrable (antérieur, aucune décision trouvée). (a) aucun badge « Recommandé » ;
+   (b) suivre le moteur comme « Auto » ; (c) retirer ce choix du menu. Recommandé : (a).
+2. ACAL1831 : la commande « Ajuster » de l'étape Schéma, absente de la maquette et d'aucune décision : la garder ou
+   la retirer ? Recommandé : la garder et amender la clause.
+3. ACAL2012 (plus bas) : calepinage sans lead.
+
+**Défaut antérieur vu, non corrigé :** un brouillon à deux options avec un module désigné devient un devis à une
+seule option « Sans batterie » quand il suit la version suivante de la conception (commit 1e90465da5).
+**Brouillons d'avant le lot :** option rangée sans marqueur = lue comme un choix ; proposition non construite : une
+ligne sous le menu disant que l'option a été enregistrée avec le devis et que « Auto » la rend au moteur.
+
+## ACAL1831 — complément (commits `5b63e5bbcd`, puis deux commits « ACAL1831 — » jusqu'à `6b1e13cec0`)
+
+Juge Opus sur `5b63e5bbcd` : C (un test manquant). Ajouté depuis : le test du choix `chaine_affichee` / `chaine`
+(numéros de chaîne à trous, comptes égaux ; 4 mutations rouges selon la lane) et le retrait du message « l'action a
+peut-être abouti » quand la lecture des tensions échoue (`calepinageApi.evaluerElectrique` accepte une option
+`suppressErrorToast`). Non rejugé. Reste : planche à l'écran ; en cas d'échec l'écran ne dit pas pourquoi la tension
+manque.
+
+## Tour précédent du 25/12 (historique)
+
+Tête d'alors : `1b22a70e54`. Rien n'est coché.
 
 **Jugement de MAJEUR1e / 1f / 1g (juge Opus neuf, sur 61854b1f1a) :**
 - 1g = **A** : les 8 mutations survivantes rougissent ; nouvelles mutations : écran 8/8, serveur 7/9.
