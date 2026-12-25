@@ -117,3 +117,8 @@ déploiement, aucune case cochée. Contrôles lancés dans `frontend/` après `n
   `PlanificationPage.droits.test.jsx`, « tour 7 (P45-02) · Admin Ventes : les interventions… ne sont pas demandées »
   (`expected "vi.fn()" to be called at least once`). Même échec seul et sans mon nouveau fichier.
 - Les refus 409 du test (hors `saut_motive`) sont écrits à la main : aucun exemple de contrat pour ces gardes.
+
+## Reprise du 25/12/2026 (motif facultatif) — ARRÊTÉE sur ordre, état à reprendre
+- FAIT (ba57238068, sur `dev-l5-chantiers-lot3` e6b4595e47 + `lane/l5ch4-fiche-restes` + `lane/l5ch4-reserve-conflit` fusionnées ; conflits tranchés : empreinte de `docs/CODEMAP.md` prise du lot 3 et PÉRIMÉE — `codemap_fingerprint.py --check` attend fcc8cd23… ; `ReceptionChantier.jsx` garde `peutLever`) : point 1, le motif écrit part toujours dans `motif_passe_outre` (`lib/passeOutre.js`, `api/axios.js`), repli sans la clé sur un 400 qui la nomme. Preuves : `node --test src/api/axiosRefreshRace.test.mjs` → pass 27, fail 0 ; vitest (providers, fiche, réception) → 13 fichiers, 175 passed ; eslint rien.
+- NON FAIT : point 2 (relevé des écrans du dialogue commun : sous-agent arrêté avant son rapport, rien de relevé) ; point 3 (« Modifier » d'une réserve close pour le seul Directeur : rien d'écrit ; la condition est `ReceptionChantier.jsx` l.580, `r.statut === 'ouverte'`) ; point 4 (aucune tâche APOD d'écran de ce lot ne reste : APOD11, APOD13 écran, APOD17 faites).
+- NON VÉRIFIÉ : suite complète `npm run test:unit` et `node --test "src/**/*.test.mjs"` après ce commit ; que le serveur tolère `motif_passe_outre` sur chaque route (hors chantier) ; pile réelle.
