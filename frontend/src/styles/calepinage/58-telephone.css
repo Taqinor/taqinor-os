@@ -908,11 +908,12 @@
 /* FERMETURE — le bandeau qui dit pourquoi l'atelier est fermé, avec ses sorties : titre court, motif entier, boutons à la
    suite (à la ligne s'il manque de la place), jamais coupés ni collés. */
 /* Au téléphone, la colonne d'ACAL1745 s'applique telle quelle : `flex-wrap` sur une colonne bornée jetait les boutons hors écran. */
+/* Grand écran : seul le bandeau archivé passe en rangée ; « Lecture seule » et devis figé y gardent leur mise en page d'avant. */
 @media (min-width: 640px) {
-  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; padding-block: var(--cal-fermeture-retrait, 6px); }
-  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > p:first-child { flex: none; }
-  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > :is(button, a) { margin: 0; }
-  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > div { flex-wrap: wrap; }
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture[data-testid='cal-dossier-archive'] { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; padding-block: var(--cal-fermeture-retrait, 6px); }
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture[data-testid='cal-dossier-archive'] > p:first-child { flex: none; }
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture[data-testid='cal-dossier-archive'] > :is(button, a) { margin: 0; }
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture[data-testid='cal-dossier-archive'] > div { flex-wrap: wrap; }
 }
 
 /* Le motif n'est jamais coupé, même en scène courte (ACAL1807 le mettrait sur une ligne) ; au téléphone (colonne), `flex: 1 1 0`
