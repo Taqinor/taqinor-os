@@ -467,7 +467,7 @@ const crmApi = {
   // — la réponse pose ELLE-MÊME le cookie partagé `tq_appareil` sur le
   // domaine du site (jamais `tq_equipe`, non scopé société : l'exclusion vient
   // du registre serveur, scopé société) ; rien à faire côté client.
-  enregistrerNavigateurEquipe: (data) => api.post('/crm/appareils-equipe/ce-navigateur/', data),
+  enregistrerNavigateurEquipe: (data) => api.post('/crm/appareils-equipe/ce-navigateur/', data, { suppressErrorToast: true }), // appel de fond
   deleteAppareilEquipe: (id) => api.delete(`/crm/appareils-equipe/${id}/`),
 
   // VTA13 — les 13 fonctions de la VISITE TECHNIQUE ont quitté ce client : la

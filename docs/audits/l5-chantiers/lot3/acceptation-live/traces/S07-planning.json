@@ -1,0 +1,792 @@
+{
+ "debut": "2026-12-21",
+ "jours": [
+  {
+   "date": "2026-12-21"
+  },
+  {
+   "date": "2026-12-22"
+  },
+  {
+   "date": "2026-12-23"
+  },
+  {
+   "date": "2026-12-24"
+  },
+  {
+   "date": "2026-12-25"
+  },
+  {
+   "date": "2026-12-26"
+  },
+  {
+   "date": "2026-12-27"
+  }
+ ],
+ "equipes": [
+  {
+   "equipe_id": 1,
+   "technicien_id": null,
+   "nom": "Équipe Hamza",
+   "initiale": "H",
+   "nb_membres": 3,
+   "lecture_partielle": false,
+   "jours": [
+    {
+     "date": "2026-12-21",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-22",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-23",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-24",
+     "cartes": [
+      {
+       "intervention_id": 3,
+       "installation_id": 73,
+       "reference": "CHT-202612-0006",
+       "client": "Usine Atlas Plast",
+       "ville": "Mohammedia",
+       "type": "pose",
+       "type_libelle": "Pose",
+       "puissance_kwc": 120,
+       "statut": "confirmee",
+       "jour_rang": 1,
+       "jour_total": 4,
+       "conflit": false,
+       "peut_modifier": true,
+       "latitude": 33.69,
+       "longitude": -7.38,
+       "nb_panneaux": 216,
+       "materiel_manques": 0,
+       "retard_jours": null,
+       "confirmation_client": null
+      }
+     ]
+    },
+    {
+     "date": "2026-12-25",
+     "cartes": [
+      {
+       "intervention_id": 4,
+       "installation_id": 73,
+       "reference": "CHT-202612-0006",
+       "client": "Usine Atlas Plast",
+       "ville": "Mohammedia",
+       "type": "pose",
+       "type_libelle": "Pose",
+       "puissance_kwc": 120,
+       "statut": "confirmee",
+       "jour_rang": 2,
+       "jour_total": 4,
+       "conflit": true,
+       "peut_modifier": true,
+       "latitude": 33.69,
+       "longitude": -7.38,
+       "nb_panneaux": 216,
+       "materiel_manques": 0,
+       "retard_jours": null,
+       "confirmation_client": null
+      }
+     ]
+    },
+    {
+     "date": "2026-12-26",
+     "cartes": [
+      {
+       "intervention_id": 5,
+       "installation_id": 73,
+       "reference": "CHT-202612-0006",
+       "client": "Usine Atlas Plast",
+       "ville": "Mohammedia",
+       "type": "pose",
+       "type_libelle": "Pose",
+       "puissance_kwc": 120,
+       "statut": "confirmee",
+       "jour_rang": 3,
+       "jour_total": 4,
+       "conflit": false,
+       "peut_modifier": true,
+       "latitude": 33.69,
+       "longitude": -7.38,
+       "nb_panneaux": 216,
+       "materiel_manques": 0,
+       "retard_jours": null,
+       "confirmation_client": null
+      }
+     ]
+    },
+    {
+     "date": "2026-12-27",
+     "cartes": [
+      {
+       "intervention_id": 6,
+       "installation_id": 73,
+       "reference": "CHT-202612-0006",
+       "client": "Usine Atlas Plast",
+       "ville": "Mohammedia",
+       "type": "pose",
+       "type_libelle": "Pose",
+       "puissance_kwc": 120,
+       "statut": "confirmee",
+       "jour_rang": 4,
+       "jour_total": 4,
+       "conflit": true,
+       "peut_modifier": true,
+       "latitude": 33.69,
+       "longitude": -7.38,
+       "nb_panneaux": 216,
+       "materiel_manques": 0,
+       "retard_jours": null,
+       "confirmation_client": null
+      },
+      {
+       "intervention_id": 8,
+       "installation_id": 70,
+       "reference": "CHT-202612-0003",
+       "client": "Riad Fassi",
+       "ville": "Fès",
+       "type": "pose",
+       "type_libelle": "Pose",
+       "puissance_kwc": 6.6,
+       "statut": "confirmee",
+       "jour_rang": 1,
+       "jour_total": 1,
+       "conflit": true,
+       "peut_modifier": true,
+       "latitude": 34.03,
+       "longitude": -5,
+       "nb_panneaux": 12,
+       "materiel_manques": 2,
+       "retard_jours": null,
+       "confirmation_client": {
+        "etat": "a_confirmer",
+        "date": "2026-12-27",
+        "date_proposee": null
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "equipe_id": 3,
+   "technicien_id": null,
+   "nom": "Équipe Karim",
+   "initiale": "K",
+   "nb_membres": 3,
+   "lecture_partielle": false,
+   "jours": [
+    {
+     "date": "2026-12-21",
+     "cartes": [
+      {
+       "intervention_id": 12,
+       "installation_id": 72,
+       "reference": "CHT-202612-0005",
+       "client": "Hôtel Al Kasbah",
+       "ville": "Marrakech",
+       "type": "pose",
+       "type_libelle": "Pose",
+       "puissance_kwc": 37,
+       "statut": "confirmee",
+       "jour_rang": 2,
+       "jour_total": 4,
+       "conflit": false,
+       "peut_modifier": true,
+       "latitude": null,
+       "longitude": null,
+       "nb_panneaux": 64,
+       "materiel_manques": 0,
+       "retard_jours": 2,
+       "confirmation_client": null
+      }
+     ]
+    },
+    {
+     "date": "2026-12-22",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-23",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-24",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-25",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-26",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-27",
+     "cartes": []
+    }
+   ]
+  },
+  {
+   "equipe_id": 2,
+   "technicien_id": null,
+   "nom": "Équipe Youssef",
+   "initiale": "Y",
+   "nb_membres": 2,
+   "lecture_partielle": false,
+   "jours": [
+    {
+     "date": "2026-12-21",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-22",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-23",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-24",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-25",
+     "cartes": [
+      {
+       "intervention_id": 7,
+       "installation_id": 74,
+       "reference": "CHT-202612-0007",
+       "client": "Coopérative Agdal",
+       "ville": "Meknès",
+       "type": "mise_en_service",
+       "type_libelle": "Mise en service",
+       "puissance_kwc": 8,
+       "statut": "confirmee",
+       "jour_rang": null,
+       "jour_total": null,
+       "conflit": false,
+       "peut_modifier": true,
+       "latitude": null,
+       "longitude": null,
+       "nb_panneaux": 15,
+       "materiel_manques": 0,
+       "retard_jours": null,
+       "confirmation_client": null
+      }
+     ]
+    },
+    {
+     "date": "2026-12-26",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-27",
+     "cartes": [
+      {
+       "intervention_id": 15,
+       "installation_id": 75,
+       "reference": "CHT-202612-0008",
+       "client": "Omar Chraibi",
+       "ville": "Rabat",
+       "type": "controle",
+       "type_libelle": "Contrôle",
+       "puissance_kwc": 8.1,
+       "statut": "confirmee",
+       "jour_rang": null,
+       "jour_total": null,
+       "conflit": false,
+       "peut_modifier": true,
+       "latitude": null,
+       "longitude": null,
+       "nb_panneaux": 14,
+       "materiel_manques": 0,
+       "retard_jours": null,
+       "confirmation_client": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "equipe_id": null,
+   "technicien_id": 6166,
+   "nom": "Hamza Chef",
+   "initiale": "H",
+   "nb_membres": null,
+   "lecture_partielle": false,
+   "jours": [
+    {
+     "date": "2026-12-21",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-22",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-23",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-24",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-25",
+     "cartes": [
+      {
+       "intervention_id": 2,
+       "installation_id": 68,
+       "reference": "CHT-202612-0001",
+       "client": "Omar Tazi",
+       "ville": "Casablanca",
+       "type": "pose",
+       "type_libelle": "Pose",
+       "puissance_kwc": null,
+       "statut": "confirmee",
+       "jour_rang": 1,
+       "jour_total": 1,
+       "conflit": true,
+       "peut_modifier": true,
+       "latitude": 33.5731,
+       "longitude": -7.5898,
+       "nb_panneaux": 14,
+       "materiel_manques": 0,
+       "retard_jours": null,
+       "confirmation_client": {
+        "etat": "a_confirmer",
+        "date": "2026-12-25",
+        "date_proposee": null
+       }
+      }
+     ]
+    },
+    {
+     "date": "2026-12-26",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-27",
+     "cartes": []
+    }
+   ]
+  },
+  {
+   "equipe_id": null,
+   "technicien_id": 6175,
+   "nom": "Hamza Poseur",
+   "initiale": "H",
+   "nb_membres": null,
+   "lecture_partielle": false,
+   "jours": [
+    {
+     "date": "2026-12-21",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-22",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-23",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-24",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-25",
+     "cartes": [
+      {
+       "intervention_id": 17,
+       "installation_id": 77,
+       "reference": "CHT-202612-0010",
+       "client": "École Al Manar",
+       "ville": "Kénitra",
+       "type": "controle",
+       "type_libelle": "Contrôle",
+       "puissance_kwc": 23,
+       "statut": "confirmee",
+       "jour_rang": null,
+       "jour_total": null,
+       "conflit": false,
+       "peut_modifier": true,
+       "latitude": null,
+       "longitude": null,
+       "nb_panneaux": 42,
+       "materiel_manques": 0,
+       "retard_jours": null,
+       "confirmation_client": null
+      }
+     ]
+    },
+    {
+     "date": "2026-12-26",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-27",
+     "cartes": []
+    }
+   ]
+  },
+  {
+   "equipe_id": null,
+   "technicien_id": 6176,
+   "nom": "Youssef Amrani",
+   "initiale": "Y",
+   "nb_membres": null,
+   "lecture_partielle": false,
+   "jours": [
+    {
+     "date": "2026-12-21",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-22",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-23",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-24",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-25",
+     "cartes": [
+      {
+       "intervention_id": 18,
+       "installation_id": 81,
+       "reference": "CHT-202612-0014",
+       "client": "Villa Opposée — test",
+       "ville": "Rabat",
+       "type": "controle",
+       "type_libelle": "Contrôle",
+       "puissance_kwc": null,
+       "statut": "confirmee",
+       "jour_rang": null,
+       "jour_total": null,
+       "conflit": false,
+       "peut_modifier": true,
+       "latitude": null,
+       "longitude": null,
+       "nb_panneaux": null,
+       "materiel_manques": null,
+       "retard_jours": null,
+       "confirmation_client": null
+      }
+     ]
+    },
+    {
+     "date": "2026-12-26",
+     "cartes": []
+    },
+    {
+     "date": "2026-12-27",
+     "cartes": []
+    }
+   ]
+  }
+ ],
+ "conflits": [
+  {
+   "date": "2026-12-25",
+   "equipe_id": null,
+   "equipe_nom": "Hamza Chef",
+   "genre": "personne",
+   "personnes": [
+    "Hamza Chef"
+   ],
+   "cartes": [
+    2,
+    4
+   ],
+   "remede": {
+    "installation_id": 68,
+    "reference": "CHT-202612-0001",
+    "technicien_nom": "Youssef Amrani",
+    "date": "2026-12-29",
+    "nom_personne": "Youssef Amrani",
+    "equipe_nom": null,
+    "technicien_id": 6176,
+    "equipe_id": null
+   },
+   "conflit_id": "2026-12-25:personne:2-4"
+  },
+  {
+   "date": "2026-12-27",
+   "equipe_id": 1,
+   "equipe_nom": "Équipe Hamza",
+   "genre": "equipe",
+   "personnes": [],
+   "cartes": [
+    6,
+    8
+   ],
+   "remede": {
+    "installation_id": 70,
+    "reference": "CHT-202612-0003",
+    "technicien_nom": "Hamza Ouazzani",
+    "date": "2026-12-28",
+    "nom_personne": "Hamza Ouazzani",
+    "equipe_nom": "Équipe Youssef",
+    "technicien_id": 6163,
+    "equipe_id": 2
+   },
+   "conflit_id": "2026-12-27:equipe:1"
+  }
+ ],
+ "a_placer": [
+  {
+   "installation_id": 82,
+   "reference": "CHT-202612-0015",
+   "client": "Maison Sans Nouvelle — test",
+   "ville": "Salé",
+   "puissance_kwc": null,
+   "prete": false,
+   "prete_libelle": null,
+   "avertissement_dossier": "Dossier réseau à renseigner",
+   "manques": [
+    "acompte"
+   ],
+   "peut_modifier": true
+  },
+  {
+   "installation_id": 71,
+   "reference": "CHT-202612-0004",
+   "client": "Villa Idrissi",
+   "ville": "Mohammedia",
+   "puissance_kwc": 5.8,
+   "prete": true,
+   "prete_libelle": "Prête, date de pose à fixer",
+   "avertissement_dossier": "Dossier réseau à renseigner",
+   "manques": [],
+   "peut_modifier": true
+  },
+  {
+   "installation_id": 78,
+   "reference": "CHT-202612-0011",
+   "client": "Villa El Amrani",
+   "ville": "Témara",
+   "puissance_kwc": 4.6,
+   "prete": false,
+   "prete_libelle": null,
+   "avertissement_dossier": "Dossier réseau non approuvé",
+   "manques": [
+    "acompte"
+   ],
+   "peut_modifier": true
+  },
+  {
+   "installation_id": 79,
+   "reference": "CHT-202612-0012",
+   "client": "Boulangerie Nour",
+   "ville": "Salé",
+   "puissance_kwc": 16,
+   "prete": false,
+   "prete_libelle": null,
+   "avertissement_dossier": null,
+   "manques": [
+    "acompte"
+   ],
+   "peut_modifier": true
+  },
+  {
+   "installation_id": 81,
+   "reference": "CHT-202612-0014",
+   "client": "Villa Opposée — test",
+   "ville": "Rabat",
+   "puissance_kwc": null,
+   "prete": false,
+   "prete_libelle": null,
+   "avertissement_dossier": "Dossier réseau à renseigner",
+   "manques": [
+    "acompte"
+   ],
+   "peut_modifier": true
+  }
+ ],
+ "charge": [
+  {
+   "equipe_id": 1,
+   "technicien_id": null,
+   "nom": "Équipe Hamza",
+   "nb_cartes": 5,
+   "jours_occupes": 4,
+   "nb_chantiers": 2,
+   "premier_jour": "2026-12-24",
+   "dernier_jour": "2026-12-27",
+   "jours_indisponibles": [],
+   "raisons_indisponibles": [],
+   "jours_en_double": [
+    "2026-12-25",
+    "2026-12-27"
+   ]
+  },
+  {
+   "equipe_id": 3,
+   "technicien_id": null,
+   "nom": "Équipe Karim",
+   "nb_cartes": 1,
+   "jours_occupes": 1,
+   "nb_chantiers": 1,
+   "premier_jour": "2026-12-21",
+   "dernier_jour": "2026-12-21",
+   "jours_indisponibles": [
+    "2026-12-25",
+    "2026-12-26"
+   ],
+   "raisons_indisponibles": [
+    {
+     "date": "2026-12-25",
+     "libelle": "Équipe Karim au garage",
+     "phrase": "Équipe Karim indisponible : Équipe Karim au garage",
+     "jusquau": "2026-12-26"
+    },
+    {
+     "date": "2026-12-26",
+     "libelle": "Équipe Karim au garage",
+     "phrase": "Équipe Karim indisponible : Équipe Karim au garage",
+     "jusquau": "2026-12-26"
+    }
+   ],
+   "jours_en_double": []
+  },
+  {
+   "equipe_id": 2,
+   "technicien_id": null,
+   "nom": "Équipe Youssef",
+   "nb_cartes": 2,
+   "jours_occupes": 2,
+   "nb_chantiers": 2,
+   "premier_jour": "2026-12-25",
+   "dernier_jour": "2026-12-27",
+   "jours_indisponibles": [],
+   "raisons_indisponibles": [],
+   "jours_en_double": []
+  },
+  {
+   "equipe_id": null,
+   "technicien_id": 6166,
+   "nom": "Hamza Chef",
+   "nb_cartes": 1,
+   "jours_occupes": 1,
+   "nb_chantiers": 1,
+   "premier_jour": "2026-12-25",
+   "dernier_jour": "2026-12-25",
+   "jours_indisponibles": [],
+   "raisons_indisponibles": [],
+   "jours_en_double": [
+    "2026-12-25"
+   ]
+  },
+  {
+   "equipe_id": null,
+   "technicien_id": 6175,
+   "nom": "Hamza Poseur",
+   "nb_cartes": 1,
+   "jours_occupes": 1,
+   "nb_chantiers": 1,
+   "premier_jour": "2026-12-25",
+   "dernier_jour": "2026-12-25",
+   "jours_indisponibles": [],
+   "raisons_indisponibles": [],
+   "jours_en_double": []
+  },
+  {
+   "equipe_id": null,
+   "technicien_id": 6176,
+   "nom": "Youssef Amrani",
+   "nb_cartes": 1,
+   "jours_occupes": 1,
+   "nb_chantiers": 1,
+   "premier_jour": "2026-12-25",
+   "dernier_jour": "2026-12-25",
+   "jours_indisponibles": [],
+   "raisons_indisponibles": [],
+   "jours_en_double": []
+  }
+ ],
+ "nb_prets_a_poser": 1,
+ "indisponibilites": [
+  {
+   "ids": [
+    2
+   ],
+   "equipe_id": 3,
+   "equipe_nom": "Équipe Karim",
+   "toute_l_equipe": true,
+   "personnes": [
+    "Karim Poseur",
+    "Rachid Poseur",
+    "Ilyas Poseur"
+   ],
+   "du": "2026-12-25",
+   "au": "2026-12-26",
+   "type": "conge",
+   "type_libelle": "Congé",
+   "motif": "Équipe Karim au garage",
+   "libelle": "Équipe Karim au garage",
+   "jours": [
+    "2026-12-25",
+    "2026-12-26"
+   ]
+  }
+ ],
+ "peut_saisir_indisponibilite": true,
+ "meteo": {
+  "seuil_pluie_mm": 5,
+  "seuil_vent_kmh": 40,
+  "risques": [
+   {
+    "date": "2026-12-27",
+    "installation_id": 70,
+    "intervention_id": 8,
+    "client": "Riad Fassi",
+    "ville": "Fès",
+    "nature": "pose",
+    "causes": [
+     "pluie"
+    ],
+    "texte": "Pluie annoncée dimanche 27 à Fès : pose à revoir (Riad Fassi)."
+   }
+  ]
+ },
+ "a_confirmer_par_client": null,
+ "legende": [
+  {
+   "cle": "confirmee",
+   "libelle": "Plein : confirmé"
+  },
+  {
+   "cle": "a_confirmer",
+   "libelle": "Contour pointillé : à confirmer par le client"
+  },
+  {
+   "cle": "propose",
+   "libelle": "Bleu nuit pointillé : proposé, à valider"
+  },
+  {
+   "cle": "indisponible",
+   "libelle": "Hachuré : indisponible"
+  },
+  {
+   "cle": "conflit",
+   "libelle": "Cadre rouge et ⚠ : équipe ou personne prise deux fois le même jour"
+  }
+ ]
+}

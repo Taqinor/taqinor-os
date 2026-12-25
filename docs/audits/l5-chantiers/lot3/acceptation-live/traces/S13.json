@@ -1,0 +1,68 @@
+{
+ "profil": "rev_technicien2",
+ "parcours": "S13",
+ "debut": "2026-12-25T02:29:04.260Z",
+ "connexion_ms": 2847,
+ "gestes": [
+  {
+   "nom": "ma journée, client opposé (81)",
+   "vu": {
+    "numeros": [],
+    "tel": 0,
+    "appeler": [],
+    "raison": [
+     "Contact refusé : la personne a demandé à ne plus être contactée"
+    ],
+    "oppose": "décembre | Tout est envoyé | Prochaine intervention | Villa Opposée — test | Rabat · contrôle | Check-list du jour | 0 / 8 | Itinéraire | Contact refusé : la personne a demandé à n"
+   },
+   "ms": 6724,
+   "url": "/ma-journee",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Bonjour Youssef | Vendredi 25 décembre | Tout est envoyé | Prochaine intervention | Villa Opposée — test | Rabat · contrôle | Check-list du jour | 0 / 8 | Itinéraire | Contact refusé : la personne a demandé à ne plus être contactée | À faire sur ce chantier | Photos du jour | 0 | prise | Check-list | 8 | points restants | Numéros de série | 0 | saisi | Ensuite | Aucune intervention prévue demain | Il me manque du matériel | Commencer le chantier | Ma journée | Mes chantiers | Plus",
+   "dh": [],
+   "capture": "S13-01-ma-journée-client-opposé-81-.png",
+   "reponses_api_lues": 28,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "JSON de la journée",
+   "vu": {
+    "s": 200,
+    "arret_81": 18,
+    "contact": {
+     "nom": "Villa Opposée — test",
+     "telephone": null,
+     "peut_appeler": false,
+     "motif": "Contact refusé : la personne a demandé à ne plus être contactée"
+    },
+    "ancien_champ": null,
+    "numeros": [],
+    "tel": []
+   },
+   "ms": 1123,
+   "url": "/ma-journee",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Bonjour Youssef | Vendredi 25 décembre | Tout est envoyé | Prochaine intervention | Villa Opposée — test | Rabat · contrôle | Check-list du jour | 0 / 8 | Itinéraire | Contact refusé : la personne a demandé à ne plus être contactée | À faire sur ce chantier | Photos du jour | 0 | prise | Check-list | 8 | points restants | Numéros de série | 0 | saisi | Ensuite | Aucune intervention prévue demain | Il me manque du matériel | Commencer le chantier | Ma journée | Mes chantiers | Plus",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "note sur l'intervention 4 d'autrui",
+   "vu": {
+    "s": 404,
+    "d": "No Intervention matches the given query.",
+    "attendu": "403 ou 404"
+   },
+   "ms": 976,
+   "url": "/ma-journee",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Bonjour Youssef | Vendredi 25 décembre | Tout est envoyé | Prochaine intervention | Villa Opposée — test | Rabat · contrôle | Check-list du jour | 0 / 8 | Itinéraire | Contact refusé : la personne a demandé à ne plus être contactée | À faire sur ce chantier | Photos du jour | 0 | prise | Check-list | 8 | points restants | Numéros de série | 0 | saisi | Ensuite | Aucune intervention prévue demain | Il me manque du matériel | Commencer le chantier | Ma journée | Mes chantiers | Plus",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [],
+ "fin": "2026-12-25T02:29:13.143Z"
+}

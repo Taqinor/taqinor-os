@@ -20,7 +20,7 @@ import { formatKwc, formatNumber } from '../../../../lib/format'
 import {
   corpsCiDepuisProfil, lignesDepuisCompositionCi, avertissementsCompositionCi,
 } from '../../../../features/ventes/quote/profilCi'
-import { createElement, Fragment, useEffect, useRef } from 'react'
+import { createElement, Fragment, useEffect, useRef, useState } from 'react'
 import { APERCU_INDISPONIBLE } from './useConceptionEcran'
 import { Link } from 'react-router-dom'
 
@@ -178,10 +178,15 @@ export function useCompositionEcran(ctx) {
   // T4-X6-016 / R5A-N3 — UN prédicat pour le clic et pour le message : `issueRecalculDimensionnement`. Un message de clic encore
   // affiché est réécrit, à chaque nouvelle donnée, par ce que le clic dirait MAINTENANT — jamais « n'a pas pu chiffrer » à côté
   // d'une taille retenable, et un clic arrivé avant les données dit « Dimensionnement prêt — réessayez » (jamais effacé en silence).
-  const issueRecalcul = issueRecalculDimensionnement({
+  // Aperçu PÉRIMÉ (hors délai) : les chiffres gardés ne dimensionnent rien ; l'écran dit le délai.
+  const perime = modeInstallation === 'residentiel' && !!roi?.perimee
+  const issueRecalcul = perime ? { erreur: roi.message } : issueRecalculDimensionnement({
     modeInstallation, scenario, marcheCi, etudeHoraireDonnees, etudeHoraireChargement, apercuCi,
   })
-  const messageRecalcul = issueRecalcul.retenu ? DIMENSIONNEMENT_PRET : issueRecalcul.erreur
+  const [recalcAttente, setRecalcAttente] = useState(false)  // clic retenu jusqu'à une réponse fraîche
+  const aPerime = useRef(false)  // les chiffres à l'écran restent anciens tant qu'aucune réponse n'est revenue
+  const messageRecalcul = recalcAttente ? MESSAGE_ETUDE_EN_COURS
+    : issueRecalcul.retenu ? DIMENSIONNEMENT_PRET : issueRecalcul.erreur
   useEffect(() => {
     queueMicrotask(() => setErrors(e => (e.recalcDim && e.recalcDim !== messageRecalcul ? { ...e, recalcDim: messageRecalcul } : e)))
   }, [messageRecalcul, setErrors])
@@ -312,6 +317,8 @@ export function useCompositionEcran(ctx) {
         // en résout la ville (lead de la société) et reprice la ligne
         // Transport dans l'étape composer. Sans lead : prix catalogue.
         if (selectedLead?.id) body.lead = selectedLead.id
+        // Le devis modifié : lié à un calepinage, le serveur chiffre son câble à la longueur tracée.
+        if (Number(editId) > 0) body.devis = Number(editId)
         // OFFGRID — champ additif optionnel (contrat backend) : absent quand
         // `horsReseau` est faux, le serveur dérive alors de
         // `lead.raccordement == 'aucun'` lui-même. Envoyé explicitement ici
@@ -491,7 +498,7 @@ export function useCompositionEcran(ctx) {
   // restaure DANS LA MÊME TRANSITION (invariant 3 du reducer) — la fenêtre
   // n'existe plus, et `toucheNbPanneauxPourComposition` est le seul lecteur qui
   // la voit ouverte, sur une seule transition.
-  const recalculerDimensionnement = () => {
+  const appliquerRecalcul = () => {
     // U3-MOTEUR (fondateur 29/08/2026) — en RÉSIDENTIEL, ce bouton relit la
     // recommandation du MOTEUR HORAIRE serveur (déjà interrogée par le dry-run
     // d'aperçu — aucun appel réseau supplémentaire), jamais un palier chiffré
@@ -522,6 +529,30 @@ export function useCompositionEcran(ctx) {
       ? { tailleDemandee: { kwc: demandee, panneaux: retenu.nbPanneaux, kwcRetenu: retenu.kwcOptimal } }
       : undefined)
   }
+  const recalculerDimensionnement = () => {
+    if (recalcAttente) return
+    // Périmé (ou nouvelle lecture en vol après un délai dépassé) : relire d'abord, composer ensuite.
+    if (perime || (aPerime.current && etudeHoraireChargement)) {
+      setRecalcAttente(true)
+      setErrors(e => ({ ...e, recalcDim: MESSAGE_ETUDE_EN_COURS }))
+      roi?.reessayer?.()
+      return
+    }
+    appliquerRecalcul()
+  }
+  const relanceRecalcul = useRef(null)
+  useEffect(() => { relanceRecalcul.current = appliquerRecalcul })
+  // La lecture relancée est terminée : réponse fraîche → le recalcul s'applique ; nouvel échec → dit, lignes intactes.
+  useEffect(() => {
+    if (perime) aPerime.current = true
+    else if (!etudeHoraireChargement) aPerime.current = false
+    if (!recalcAttente || etudeHoraireChargement) return
+    queueMicrotask(() => {
+      setRecalcAttente(false)
+      if (perime) setErrors(e => ({ ...e, recalcDim: roi.message }))
+      else relanceRecalcul.current?.()
+    })
+  }, [perime, etudeHoraireChargement]) // eslint-disable-line react-hooks/exhaustive-deps -- conclu à la FIN de la relecture seulement, jamais au rendu du clic
   // QJR99 — L'UNIQUE effet de composition : « Appliquer cette taille » et
   // « Recalculer le dimensionnement » avancent tous deux `compositionSeq`, et
   // relancent donc EXACTEMENT le chemin du bouton « Auto-remplir » (dry-run

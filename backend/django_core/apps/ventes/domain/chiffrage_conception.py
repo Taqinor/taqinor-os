@@ -48,6 +48,7 @@ def _bloc(marche, regles, valeurs, *, motif=MOTIF_FACTURE, etat='omis', option=N
     economie = sortie['economie_annee1_mad']
     economie['option'] = option if economie['valeur'] is not None else None
     sortie['omissions'] = omissions
+    sortie['plan_conception'] = None  # P08-1 — posé quand la production est celle de la conception
     sortie['recalcul_en_cours'] = False  # lot 58 — vrai seulement quand une file recalcule (``chiffrer_conception``)
     return sortie
 
@@ -96,7 +97,81 @@ def _depuis_conception(conception, marche_du_lead):
         # celle-ci seulement sans simulation à jour ni périmée, et pour une option sans batterie (avec batterie :
         # « — » et « simulation à lancer ») — ``vueClient.helpers.js::partDeLaConsommation``.
         valeurs['couverture_pct'] = (_pct(_valeur(table, 'couverture')), SOURCE_CONCEPTION)
-    return _bloc(marche, regles, valeurs, option='avec_batterie' if option == 'avec' else 'sans_batterie')
+    bloc = _bloc(marche, regles, valeurs, option='avec_batterie' if option == 'avec' else 'sans_batterie')
+    if source in (SOURCE_VILLE, SOURCE_PLAN_PAR_DEFAUT):  # la pose réelle se lit sur elle-même
+        bloc['plan_conception'] = _plan_de_la_conception(conception, marche, option)
+    return bloc
+
+
+def _plan(inclinaison, azimut):
+    """Un plan servi ``{inclinaison_deg, azimut_deg}`` (boussole, 180 = sud), ou ``None``."""
+    if inclinaison is None or azimut is None:
+        return None
+    return {'inclinaison_deg': inclinaison, 'azimut_deg': azimut}
+
+
+def _boussole(aspect):
+    """Azimut PVGIS (0 = sud, −90 = est) → boussole."""
+    return None if aspect is None else (float(aspect) + 180) % 360
+
+
+def _des_plans(plans):
+    """Les plans ``[{angle_deg, aspect_deg}]`` d'un calcul : le plan seul, la LISTE de plusieurs."""
+    servis = [_plan(p.get('angle_deg'), _boussole(p.get('aspect_deg'))) for p in plans or ()]
+    if not servis or None in servis:
+        return None
+    return servis[0] if len(servis) == 1 else servis
+
+
+def _plan_de_pose(plan):
+    """Le ``plan_pose`` rangé avec la base du plan par défaut (déjà à la boussole)."""
+    plan = plan or {}
+    return _plan(plan.get('inclinaison_deg'), plan.get('azimut_deg'))
+
+
+def _plan_de_la_conception(conception, marche, option):
+    """P08-1 — le plan sur lequel la production servie a été calculée, lu LÀ OÙ le calcul l'a
+    rangé (aucune seconde déduction). ``None`` quand le bloc rangé ne le dit pas. Lecture seule."""
+    blocs = conception.get('blocs') or {}
+    if marche == 'residentiel':
+        return _plan_residentiel(blocs, option)
+    return _plan_ci(blocs, option)
+
+
+def _plan_residentiel(blocs, option):
+    """La base de production de l'étude horaire de l'option (``valeurs._source_de_la_production``)
+    quand elle en porte une ; sinon la ville : l'inclinaison rangée, plein sud."""
+    from apps.parametres.pvgis_profils import PVGIS_ASPECT_DEG
+    bloc = (blocs.get('etude_horaire_sans') if option == 'sans' else None) or blocs.get('etude_horaire') or {}
+    base = bloc.get('base_production')
+    if not base:
+        return _plan(bloc.get('inclinaison_deg'), 180 + PVGIS_ASPECT_DEG)
+    if base.get('source') == 'pose_dessinee':
+        return _des_plans(base.get('plans'))
+    return _plan_de_pose(base.get('plan_pose'))
+
+
+def _plan_ci(blocs, option):
+    """Le bloc ``production`` de l'étude C&I : le plan de sa base, les pans dessinés, le plan de
+    la série 8 760 h, ou (repli en journées moyennes) l'angle des tables, plein sud."""
+    from apps.parametres.pvgis_profils import PVGIS_ANGLE_HISTORIQUE_DEG, PVGIS_ASPECT_DEG
+    from apps.ventes.moteur_ci.production import ANGLE_POSE_RASANTE_DEG, METHODE_8760
+    etude = blocs.get('etude_ci') or {}
+    production = etude.get('production') or {}
+    avec = (etude.get('option_avec') or {}) if option == 'avec' else {}
+    if (avec.get('inclinaison_retenue_deg') == ANGLE_POSE_RASANTE_DEG
+            and production.get('inclinaison_deg') != ANGLE_POSE_RASANTE_DEG):  # l'option logée à plat
+        production = blocs.get('production_figee_rasante') or etude.get('production_rasante') or {}
+    if not production:
+        return None
+    if production.get('source') == 'calepinage':
+        return _plan_de_pose(production.get('plan_pose'))
+    if production.get('plans'):
+        return _des_plans(production['plans'])
+    if production.get('methode_autoconso') == METHODE_8760:
+        return _plan(production.get('inclinaison_deg'), _boussole(production.get('azimut_deg')))
+    return _plan(production.get('inclinaison_supposee_deg', PVGIS_ANGLE_HISTORIQUE_DEG),
+                 180 + PVGIS_ASPECT_DEG)
 
 
 def chiffrer_conception(*, calepinage, company):

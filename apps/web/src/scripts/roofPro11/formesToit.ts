@@ -12,6 +12,7 @@
  */
 import type { LngLat } from '../../lib/roof';
 import { areaLabel, type AreaRecord } from '../../lib/roofAreas';
+import { EVT_POSE_RELUE } from './alignementRangees';
 import { pointeurTactile } from './etatVide';
 import { generateRoofShapePans, type RoofShapePreset } from './scene3d';
 import { CHAMPS_AILES, estFormeAiles } from './toitParCotes';
@@ -291,27 +292,30 @@ export function monterFormesToit(deps: FormesToitDeps): {
     marquer = () => tuiles.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.forme === (choisie ?? deduite))));
   }
   ancre.insertAdjacentElement('afterend', rangee);
-  return {
-    rafraichir: () => {
-      const ferme = deps.contour().length >= 3;
-      rangee.hidden = !enCoque && !ferme;
-      if (!enCoque) return;
-      if (etaitFerme && !ferme) choisie = null; // contour effacé ou nouveau pan : plus de forme appliquée
-      etaitFerme = ferme;
-      const pans = deps.pansVivants?.() ?? deps.existants();
-      const actif = pans.find((p) => p.id === deps.panActifId?.());
-      deduite = ferme ? (formeDuToit(pans) ?? (actif?.roofType === 'flat' ? 'flat' : null)) : null;
-      // T4-U2-005 — les tuiles restent choisissables avant le contour ; la bulle dit l'ordre.
-      for (const b of tuiles) {
-        if (b.dataset.forme === 'libre') continue;
-        b.removeAttribute('aria-disabled');
-        if (ferme) b.removeAttribute('title');
-        else b.title = 'Choisissez la forme, puis saisissez la longueur et la largeur et « Créer le toit ».';
-      }
-      marquer();
-      appliquerEnAttente();
-    },
-    cliquer,
-    formeEnAttente,
+  const rafraichir = (): void => {
+    const ferme = deps.contour().length >= 3;
+    rangee.hidden = !enCoque && !ferme;
+    if (!enCoque) return;
+    if (etaitFerme && !ferme) choisie = null; // contour effacé ou nouveau pan : plus de forme appliquée
+    etaitFerme = ferme;
+    const pans = deps.pansVivants?.() ?? deps.existants();
+    const actif = pans.find((p) => p.id === deps.panActifId?.());
+    deduite = ferme ? (formeDuToit(pans) ?? (actif?.roofType === 'flat' ? 'flat' : null)) : null;
+    // T4-U2-005 — les tuiles restent choisissables avant le contour ; la bulle dit l'ordre.
+    for (const b of tuiles) {
+      if (b.dataset.forme === 'libre') continue;
+      b.removeAttribute('aria-disabled');
+      if (ferme) b.removeAttribute('title');
+      else b.title = 'Choisissez la forme, puis saisissez la longueur et la largeur et « Créer le toit ».';
+    }
+    marquer();
+    appliquerEnAttente();
   };
+  // Lot 69 — Annuler / Rétablir rend une autre forme : la tuile cliquée ne fait plus foi, la géométrie relue oui.
+  if (enCoque) document.addEventListener(EVT_POSE_RELUE, () => {
+    if (deps.contour().length < 3) return;
+    choisie = null;
+    rafraichir();
+  });
+  return { rafraichir, cliquer, formeEnAttente };
 }

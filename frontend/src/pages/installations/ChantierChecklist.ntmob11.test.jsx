@@ -11,7 +11,7 @@ import userEvent from '@testing-library/user-event'
 const { installationsApiMock, recordsApiMock } = vi.hoisted(() => ({
   installationsApiMock: {
     getChecklist: vi.fn(),
-    cocherChecklist: vi.fn(),
+    cocherChecklistMuet: vi.fn(),
     ajouterChecklistPhotoMeta: vi.fn(),
   },
   recordsApiMock: { uploadAttachment: vi.fn() },

@@ -262,13 +262,39 @@ CABLE_TERRE_M_BASE = 25
 CABLE_TERRE_M_PAR_PALIER = 15
 
 
+#: Règle de départ du câble DC, dite au vendeur quand le calepinage ne porte aucune longueur.
+PHRASE_LONGUEUR_DC_SUPPOSEE = (
+    'Câble solaire DC compté à 30 m par sens et par entrée MPPT, faute de longueur au calepinage : '
+    'saisissez « Longueur de liaison DC (m) » à l’étape Électrique.')
+
+#: À partir de cette longueur par sens, le vendeur est averti (jamais bloqué) : une faute de frappe multiplie le prix.
+LONGUEUR_DC_INHABITUELLE_M = 100
+PHRASE_LONGUEUR_DC_INHABITUELLE = (
+    'Longueur de liaison DC de %s m par sens au calepinage : c’est inhabituel et le câble est chiffré sur cette '
+    'longueur. Vérifiez « Longueur de liaison DC (m) » à l’étape Électrique.')
+
+
+def en_metres(valeur):
+    """Une longueur écrite à la française, au plus deux décimales."""
+    return f'{float(valeur):.2f}'.rstrip('0').rstrip('.').replace('.', ',')
+
+
+def avertissements_de_longueur_dc(longueur_m):
+    """Ce que le vendeur doit savoir de la longueur de liaison lue au calepinage (``None`` : aucune)."""
+    if longueur_m is None:
+        return [PHRASE_LONGUEUR_DC_SUPPOSEE]
+    if longueur_m >= LONGUEUR_DC_INHABITUELLE_M:
+        return [PHRASE_LONGUEUR_DC_INHABITUELLE % en_metres(longueur_m)]
+    return []
+
+
 def metre_cable_dc(paliers):
     """Longueur (m) de câble solaire DC pour ``paliers`` blocs de 5 kWc."""
     n = max(1, int(round(float(paliers or 0))))
     return n * CABLE_DC_M_PAR_PALIER
 
 
-def metre_cable_dc_par_paires(nb_paires=1):
+def metre_cable_dc_par_paires(nb_paires=1, longueur_m=None):
     """C4/PVCBL (U3) — longueur (m) de câble solaire DC pour ``nb_paires``.
 
     Miroir EXACT de ``solar.js::metreCableDcParPaires`` : 30 m rouge + 30 m
@@ -281,8 +307,13 @@ def metre_cable_dc_par_paires(nb_paires=1):
     électrique (``solar_design.string_design``) et exige des données que la
     composition simple (kWc + nb de panneaux) n'a pas à ce stade. Sans lui,
     repli fondateur EXPLICITEMENT AUTORISÉ : 1 paire — jamais un calcul deviné.
+
+    ``longueur_m`` : la liaison DC tracée ou saisie au calepinage (aller simple) ;
+    elle remplace les 30 m par sens, arrondie au mètre supérieur, sans marge.
     """
     n = max(1, int(round(float(nb_paires or 0))) or 1)
+    if longueur_m:
+        return n * 2 * math.ceil(round(float(longueur_m), 3))
     return n * CABLE_DC_M_PAR_PALIER
 
 

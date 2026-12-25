@@ -60,6 +60,7 @@ CODES_ATTENDUS = (
     'CH_PARTITION_NON_EGALE',
     'CH_MODULES_EN_RESERVE',
     'CH_VOC_FROID_AU_DESSUS_V_MAX',
+    'CH_VOC_FROID_AU_DESSUS_ORGANES_DC',
     'CH_VMP_FROID_AU_DESSUS_MPPT',
     'CH_VMP_CHAUD_SOUS_MPPT',
     'CH_VMP_CHAUD_SOUS_DEMARRAGE',
@@ -153,6 +154,14 @@ def _cas():
                      GroupePan('Ouest', 8, 270.0, 15.0)),
             onduleur=_onduleur(n_mppt=1)),
         'partition_non_egale': _entree(23),
+        # Trois chaînes en parallèle : le fusible (1000 V) est exigé, seul le
+        # sectionneur et le parafoudre existent en 1500 V au catalogue.
+        'fusible_sous_la_tension_de_chaine': _entree(
+            78, onduleur=_onduleur(n_mppt=1, mppt_max=1200.0, v_max=1200.0,
+                                   i_max=60.0, isc_max=60.0),
+            longueur_chaine_forcee=26,
+            tensions_organes_dc=(('sectionneur', 1500.0),
+                                 ('parafoudre', 1500.0))),
         'reste_en_reserve': _entree(23, longueur_chaine_forcee=11),
     }
 

@@ -90,7 +90,9 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: le « Document as-built » s'appelle « Plan de recollement (as-built) ».
 #: 7 (24/12/2026) : le plan de pose dessine les obstacles à leur taille et à
 #: leur place (lot 69, obstacles).
-VERSION_RENDU = 7
+#: 8 (24/12/2026) : le dessin du schéma porte les sections des câbles de la
+#: nomenclature, avec ou sans cheminement tracé.
+VERSION_RENDU = 8
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -98,7 +100,8 @@ VERSION_RENDU = 7
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    7: '37a2a79a25764f69290c6eff0fd1b0631593e58c9911bbfe0843b862ae82475c',
+    8: 'e28ae3ad4d00f24186df7fda0e8be68e70644908d8e1460879e8169992db3b53',
+    7: '060cbac416bc726f9ec07c493db0b7c1bb15142d9cd7fc893b7111b74ca0af7b',
     6: '9a67901a48ef58ac68b288fc37206df71adcbfa72cf6a5834196e116afdf5ad7',
     5: 'f0271ed683853628ee679dc7cf169137ae8ca15e30538069128e8350e40ccb40',
     4: '4765d4c7207c5cf3cedfb31d0123120774d9d7777fad84d99b2cdb0905d38335',

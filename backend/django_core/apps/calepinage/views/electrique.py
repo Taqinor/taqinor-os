@@ -28,17 +28,19 @@ from drf_spectacular.utils import (
 from rest_framework import serializers as drf_serializers
 from drf_spectacular.types import OpenApiTypes
 from rest_framework.decorators import action
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from core.parseurs import PARSEURS_JSON
 
 from ..permissions import (
-    PeutApprouverCalepinage, PeutLireOuEcrireCalepinage, PeutVoirCalepinage,
+    CAL_VOIR, PeutApprouverCalepinage, PeutGererCalepinage, PeutLireOuEcrireCalepinage, PeutVoirCalepinage,
 )
 from ..champs_entree import corps_entree_resserre, refuser_caractere_interdit
 from ..serializers import forme_du_contrat, forme_reponse
 from ..services.arbitrage_devis import signaler_ecart_devis
+from ..services.archivage import est_archive
 from ..services.autoconsommation import sans_code_de_regle
 from ..services.comparaison import en_une_lecture
 from ..services.ecart_devis import avec_batterie_du_devis
@@ -47,6 +49,7 @@ from ..services.electrique import (
     entree_electrique_servie, entree_stockee, evaluation_electrique,
     resultat_calepinage, verdict_publiable, _valider_produits_designes,
 )
+from ..services.equipements import lecture_sans_relance
 from ..services.fraicheur import avec_nature
 from ..services.layout import DocumentModifie
 from ..services.lecture_liste import ranger_jugement
@@ -55,6 +58,7 @@ from ..services.protections import DecisionInvalide
 from ..services.rapport.champs_lisibles import avec_motifs_lisibles
 from ..services.suppositions import avec_consommation_a_renseigner, avec_phrases_justes
 from ..services.terre import TerreInvalide
+from ..services.verrou import est_verrouille
 
 __all__ = ['ElectriqueActionsMixin']
 
@@ -62,6 +66,13 @@ __all__ = ['ElectriqueActionsMixin']
 #: températures, décision de check-list, décision de terre. La lecture du
 #: résultat les tolère déjà ; la vue les attrape quand même, par sûreté.
 _REFUS_DE_LECTURE = (TemperaturesInvalides, DecisionInvalide, TerreInvalide)
+
+
+def lecture_seule(vue, request, calepinage):
+    """Lot 69 — vrai quand CE compte ne peut que LIRE ce dossier : archivé, figé par son devis (accepté, refusé,
+    expiré ou remplacé), ou droit de lire sans celui de modifier. Une lecture ne lance et n'écrit alors rien."""
+    return (est_archive(calepinage) or not PeutGererCalepinage().has_permission(request, vue)
+            or est_verrouille(calepinage))
 
 
 def _bornes_temperature():
@@ -110,7 +121,38 @@ def _sans_ecart_du_devis(servi, requete):
 
 
 class ElectriqueActionsMixin:
-    """Les ``@action`` électriques du viewset pivot."""
+    """Les ``@action`` électriques du viewset pivot, et SA règle de lecture (lot 69) : aucune route de lecture
+    ne met un calcul en file pour qui ne peut que lire (:func:`lecture_seule`)."""
+
+    #: Les actions en POST qui ne font que lire (le corps porte un dessin à chaud).
+    LECTURES_EN_POST = ('evaluer_electrique',)
+    #: Le dossier que la route a lu, posé par :meth:`get_object`.
+    _dossier_lu = None
+
+    def dispatch(self, request, *args, **kwargs):
+        with lecture_sans_relance(self._relance_refusee):
+            return super().dispatch(request, *args, **kwargs)
+
+    def get_object(self):
+        self._dossier_lu = super().get_object()
+        return self._dossier_lu
+
+    def _relance_refusee(self, *, lead_id=None, calepinage_id=None):
+        """Lot 69 — vrai quand la relance qui allait partir vient d'une lecture en lecture seule : du dossier de la
+        route, ou de celui du porteur (``du-lead``, dossiers comparés). Une écriture relance toujours."""
+        if self.request.method not in SAFE_METHODS and self.action not in self.LECTURES_EN_POST:
+            return False
+        lu = self._dossier_lu
+        if lu is not None and lecture_seule(self, self.request, lu):
+            return True
+        if lu is None and not PeutGererCalepinage().has_permission(self.request, self):
+            return True
+        if lu is not None and (lu.pk == calepinage_id or (lead_id and lu.lead_id == lead_id)):
+            return False
+        from ..selectors import calepinage_ouvert_du_lead
+
+        vise = calepinage_ouvert_du_lead(self.request.user.company, lead_id)
+        return vise is not None and lecture_seule(self, self.request, vise)
 
     @extend_schema(
         parameters=[OpenApiParameter(
@@ -297,6 +339,7 @@ class ElectriqueActionsMixin:
             'CalepinageControleChaine', 'calepinage_controle_chaine.json'))
     @action(detail=False, methods=['post'], url_path='controle-chaine',
             permission_classes=[PeutVoirCalepinage],
+            PERMISSIONS_ECRITURE_PAR_ACTION={'controle_chaine': CAL_VOIR},  # lot 69 : lire suffit, rien n'est écrit
             parser_classes=PARSEURS_JSON)  # api-fuzz #1523 : entiers = JSON
     def controle_chaine(self, request):
         """ACAL627 — le verdict d'UNE chaîne sans dessin ; rien n'est écrit.
@@ -349,8 +392,13 @@ class ElectriqueActionsMixin:
             'bloquants', 'alertes', 'manquantes', 'regle_mppt',
             'regle_chaine', 'temperatures', 'chaines', 'onduleurs_suggeres', 'boucles_dc',
             'modules_sous_seuil', 'publication'))
+    # Lot 69 — un calcul qui n'enregistre rien se lit comme le détail : droit de LECTURE, dossier archivé compris.
+    # Ces deux réglages ne valent que pour CETTE action (attributs posés par ``@action``). En lecture seule, le
+    # premier calcul de la conception du lead ne part pas en file (``LECTURES_EN_POST``).
     @action(detail=True, methods=['post'], url_path='evaluer-electrique',
-            permission_classes=[PeutVoirCalepinage])
+            permission_classes=[PeutVoirCalepinage],
+            PERMISSIONS_ECRITURE_PAR_ACTION={'evaluer_electrique': CAL_VOIR},
+            ACTIONS_ADMISES_SUR_ARCHIVE=frozenset({'evaluer_electrique'}))
     @en_une_lecture
     def evaluer_electrique(self, request, pk=None):
         """CAL128 — le verdict onduleur À CHAUD, pendant la conception.

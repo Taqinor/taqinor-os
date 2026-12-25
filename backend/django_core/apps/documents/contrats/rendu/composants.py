@@ -382,6 +382,11 @@ def frise(echeancier, *, avec_etats=False, langue='fr'):
             if etat == 'regle' and tr.get('regle_le'):
                 mot = libelle('regle_le', langue, mot=mot,
                               date=date_longue(tr['regle_le'], langue))
+            du = tr.get('reste_ttc')
+            if etat != 'regle' and du not in (None, '', tr.get('montant_ttc')):
+                # Tranche en partie couverte : la frise dit ce qu'il en reste.
+                mot = libelle('reste_de_tranche', langue, mot=mot,
+                              montant=montant(du, langue=langue))
             bloc_etat = f'<div class="etat">{esc(mot)}</div>'
         note = (f'<div class="note">{esc(tr["note"])}</div>'
                 if tr.get('note') else '')

@@ -54,6 +54,22 @@ def specs_for_produit(produit):
     return _lu_une_fois(cle, lambda: stock.specs_for_produit(produit))
 
 
+def tensions_organes_dc(company, onduleur_specs):
+    """:func:`apps.stock.selectors_organes_dc.tensions_organes_dc`, lu seulement quand l'onduleur admet plus que le
+    matériel DC courant (en dessous, aucune chaîne ne peut le dépasser), une fois par page et par société."""
+    from core.electrique.tensions_dc import TENSION_ORGANE_DC_V
+
+    from apps.stock import selectors_organes_dc as stock
+
+    from ..selectors import lu_pour_la_page
+    from .chaines import specs_onduleur
+
+    onduleur = specs_onduleur(onduleur_specs or {})[0]
+    if company is None or onduleur is None or float(onduleur.v_max_abs or 0) <= TENSION_ORGANE_DC_V:
+        return ()
+    return lu_pour_la_page(('organes_dc', str(company.pk)), lambda: stock.tensions_organes_dc(company))
+
+
 def conception_de_la_page(company, lead_id):
     """Lot 69 — la conception COURANTE du lead, sous la page de liste : celle que
     ``conception_ou_calcul(company, lead_id)`` rend quand une version est rangée (forme du contrat, sans

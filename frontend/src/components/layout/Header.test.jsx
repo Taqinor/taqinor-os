@@ -36,6 +36,7 @@ vi.mock('../../design/theme-context', () => ({
 
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 import Header from './Header'
+import { resetTenantTheme, setTenantTheme } from '../../design/tenantTheme'
 import { useLibelleFil } from './libelleFil'
 import { etatEntete, mesurerEntete, CHAMP_PLEIN_PX, ECART_MIN_PX } from './placeEntete'
 
@@ -67,6 +68,13 @@ describe('Header — I136 polissage en-tête', () => {
     // Ne doit JAMAIS être role=heading.
     expect(titleEl.getAttribute('role')).not.toBe('heading')
     expect(titleEl.tagName.toLowerCase()).not.toMatch(/^h[1-6]$/)
+  })
+
+  it('T6-J6 — écran sans titre déclaré : le nom de la société (marque blanche), jamais un nom écrit en dur', () => {
+    setTenantTheme({ nom_affichage: 'ACME' })
+    const { container } = renderHeader('/ecran-sans-titre')
+    expect(container.querySelector('.header-title')).toHaveTextContent(/^ACME$/)
+    act(() => resetTenantTheme())
   })
 
   // ODY5 — le repère de marque ramène désormais au MENU D'ACCUEIL (`/apps`) :

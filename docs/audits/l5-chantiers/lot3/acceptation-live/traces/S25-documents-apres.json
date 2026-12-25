@@ -1,0 +1,31 @@
+{
+ "ged": {
+  "s": 200,
+  "l": [
+   "3 Bon de livraison CHT-202612-0005 brouillon"
+  ]
+ },
+ "ged_client": {
+  "s": 200,
+  "l": []
+ },
+ "portail": {
+  "s": 200,
+  "l": []
+ },
+ "actes": {
+  "s": 200,
+  "l": [
+   "11 Contrat d'installation brouillon",
+   "12 Livraison du matériel — reste à régler brouillon",
+   "13 Livraison du matériel — 90 % réglés brouillon",
+   "14 Réception des travaux brouillon",
+   "15 Quitus et certificat de garantie brouillon"
+  ]
+ },
+ "signe": [
+  "Essai acceptation",
+  "2026-12-25T02:40:50.020145Z"
+ ],
+ "statut": "en_cours"
+}

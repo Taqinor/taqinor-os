@@ -21,7 +21,7 @@ import ChampDecimal from './ChampDecimal'
 export default function CarteParametresTechniques({
   kwcCible, onKwcCibleChange, nbPanneaux, onNbPanneauxChange, panelW, dispatchSizing, kwp,
   panneauxLignes, produits, structureProduitId, structureType, sizingInfo, modeInstallation,
-  showSans, deuxValeursDim, showAvec, sizingServeurMessage, dayUsage, errors,
+  showSans, deuxValeursDim, dimensionnementPerime, showAvec, sizingServeurMessage, dayUsage, errors,
   pompageManquants, pompageImpossibles = [], leadEnChargement = false, autoFillLoading, marcheCi, fHiver, recalculerDimensionnement,
   avecQuantitesFigees, handleAutoFill, compositionErreur, editDevis, leadValeursModifiees,
   setLeadValeursModifiees, clear, setRechargeEdit, onduleursIncomplets, pompageAutoFilled,
@@ -201,6 +201,7 @@ export default function CarteParametresTechniques({
           && ((showSans && deuxValeursDim.sans) || (showAvec && deuxValeursDim.avec)) && (
           <div className="mt-2 grid gap-0.5 text-sm text-foreground"
                data-testid="dimensionnement-deux-valeurs">
+            {dimensionnementPerime && <div className="text-xs text-warning">Pas à jour.</div>}
             {/* T4-V2-018 — « Conseillé par le moteur » : jamais « Recommandé », qui
                 nomme LA taille du devis dans la carte des tailles (définition
                 fondateur, offres_tailles.py) ; l'écart avec les lignes est dit. */}

@@ -56,6 +56,24 @@ describe('DecisionsElectriques (ACAL154)', () => {
     await waitFor(() => expect(surEnregistre).toHaveBeenCalledTimes(1))
   })
 
+  it('P06-1 — le message d’écriture non confirmée est amené dans la vue, reçoit le focus et s’annonce', async () => {
+    const enVue = vi.fn()
+    Element.prototype.scrollIntoView = enVue
+    try {
+      servir(VIDE.entree)
+      calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue(new Error('délai dépassé'))
+      rendre()
+      await userEvent.click(await screen.findByTestId('acal154-ajouter-ecarte'))
+      await userEvent.type(champ('ecarte-0-repere'), 'PAC1')
+      await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+
+      const bandeau = await screen.findByTestId('acal154-bandeau')
+      expect(bandeau).toHaveAttribute('role', 'alert')
+      await waitFor(() => expect(bandeau).toHaveFocus())
+      expect(enVue.mock.contexts).toContain(bandeau)
+    } finally { delete Element.prototype.scrollIntoView }
+  })
+
   it('écarter sans motif affiche le refus sous la ligne', async () => {
     servir(VIDE.entree)
     const message = 'Organe « PAC1 » écarté sans motif : écarter un organe exigé par une règle demande une justification écrite.'

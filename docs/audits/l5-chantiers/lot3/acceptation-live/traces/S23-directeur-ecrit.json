@@ -1,0 +1,90 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S23-directeur-ecrit",
+ "debut": "2026-12-25T02:38:00.499Z",
+ "connexion_ms": 2942,
+ "gestes": [
+  {
+   "nom": "écrire la note sur 73",
+   "vu": {
+    "voie": "écran",
+    "r": "clic",
+    "paraît": true
+   },
+   "ms": 10895,
+   "url": "/chantiers?id=73",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 3 | 61 200 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu |",
+   "dh": [
+    "200 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 12 000 DH",
+    " 294 000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S23-directeur-ecrit-01-écrire-la-note-sur-73.png",
+   "reponses_api_lues": 29,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/installations/chantiers/73/noter/ 201 {\"body\":\"Essai montant : solde de 12 000 DH à la réception du 24/12/2026, réf. DEV-2026-0042, 8 crochets, tél. 0600000173\"}"
+   ]
+  },
+  {
+   "nom": "écrire la réserve sur 75",
+   "vu": {
+    "voie": "écran",
+    "r": "clic",
+    "paraît": true
+   },
+   "ms": 10005,
+   "url": "/chantiers/reception?id=75",
+   "texte": "Réception avec le client | Réception — Omar Chraibi, Rabat | 14 panneaux · 8,1 kWc · 1 onduleur · pose le jeudi 17 déc. · Équipe Youssef | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 3 ouvertes | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | À faire avec le client | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 3 réserves notées | 2 retirées | Une réserve n'empêche pas de signer. | Ajouter une photo | Goulotte du garage à refixer | Responsable : Équipe Karim | Ouverte · à lever avant le 29 déc. | Lever | Retirer | Ajouter une photo | Étiquetage du tableau AC à compléter | Responsable : Équipe Hamza | Ouverte · à lever avant le 31 déc. | Lever | Retirer | Ajouter une photo | Essai montant : re",
+   "dh": [
+    " 4 500 DH",
+    " 4 500 DH",
+    "300 DH"
+   ],
+   "capture": "S23-directeur-ecrit-02-écrire-la-réserve-sur-75.png",
+   "reponses_api_lues": 18,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/installations/chantiers/75/reserves/ 201 {\"description\":\"Essai montant : retenue 4 500 DH tant que la goulotte est à refixer\",\"origine\":\"recette\",\"bloquante\":false,\"date_echeance\":null,\"responsable\":\"\"}"
+   ]
+  },
+  {
+   "nom": "écrire la consommation sur 4",
+   "vu": {
+    "s": 201,
+    "d": "{\"id\":8,\"produit\":null,\"produit_nom\":null,\"designation\":\"Location nacelle 900 DH\",\"quantite_prevue\":\"0.00\",\"quantite_utilisee\":\"1.00\",\"hors_nomenclature\":true,\"justificat"
+   },
+   "ms": 1472,
+   "url": "/chantiers/reception?id=75",
+   "texte": "Réception avec le client | Réception — Omar Chraibi, Rabat | 14 panneaux · 8,1 kWc · 1 onduleur · pose le jeudi 17 déc. · Équipe Youssef | Tout est enregistré | 1 Vérifier ensemble | En cours · aucun essai | 2 Réserves | 3 ouvertes | 3 Documents remis | 0 sur 5 · 5 manquent | 4 Signature | À faire avec le client | Ce que nous avons vérifié ensemble | Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons. | Ouvrir la fiche du chantier | Réserves | 3 réserves notées | 2 retirées | Une réserve n'empêche pas de signer. | Ajouter une photo | Goulotte du garage à refixer | Responsable : Équipe Karim | Ouverte · à lever avant le 29 déc. | Lever | Retirer | Ajouter une photo | Étiquetage du tableau AC à compléter | Responsable : Équipe Hamza | Ouverte · à lever avant le 31 déc. | Lever | Retirer | Ajouter une photo | Essai montant : re",
+   "dh": [
+    " 4 500 DH",
+    " 4 500 DH",
+    "300 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/",
+  "montant @ /installations/chantiers/73/argent/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/75/argent/"
+ ],
+ "fin": "2026-12-25T02:38:23.130Z"
+}

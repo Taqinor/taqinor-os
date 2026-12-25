@@ -27,6 +27,7 @@ from rest_framework.exceptions import APIException
 __all__ = [
     'VerrouilleRefuse', 'GESTE_CALEPINAGE',
     'est_verrouille', 'verifier_ecriture_autorisee', 'apres_envoi', 'devis_garde_le_resultat',
+    'passe_outre_en_cours',
 ]
 
 #: Le geste ventes que le calepinage interroge (``GESTES`` de ventes).
@@ -118,6 +119,16 @@ def verifier_ecriture_autorisee(calepinage, champ='roof_layout', *,
             devis if devis is not None else _devis_lie(calepinage))
         if raison:
             raise VerrouilleRefuse(raison, champ=champ)
+
+
+def passe_outre_en_cours(calepinage):
+    """Lot 69 — ``True`` quand la requête en cours écrit ce calepinage FIGÉ par le passe-outre du directeur (la
+    décision de :func:`verifier_ecriture_autorisee`, relue) ; faux hors requête, donc dans une tâche."""
+    if not est_verrouille(calepinage):
+        return False
+    from apps.ventes.selectors_calepinage import passe_outre_conception
+
+    return bool(passe_outre_conception(_devis_lie(calepinage)))
 
 
 def devis_garde_le_resultat(porteur):

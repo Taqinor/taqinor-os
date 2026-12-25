@@ -278,15 +278,26 @@ def _semer_modele_marque(company, user):
         company=company, kind='email', code='fuzz-modele', nom='Modèle fuzz')
 
 
+#: Le n° de série de l'équipement réservé au fuzz (aucun ticket semé ne le porte).
+SERIE_EQUIPEMENT_FUZZ = 'FUZZ-SN-0001'
+
+
+def _equipement_du_fuzz(qs, company):
+    """Le seul équipement que le fuzz ne met pas au rebut sur sa propre fiche :
+    un autre, retiré pendant le run, fait refuser le ticket qui le reçoit."""
+    return qs.filter(numero_serie=SERIE_EQUIPEMENT_FUZZ)
+
+
 def _semer_equipement(company, user):
-    existant = _premier('sav.Equipement', company)
+    existant = _premier(
+        'sav.Equipement', company, numero_serie=SERIE_EQUIPEMENT_FUZZ)
     if existant is not None:
         return existant
     produit = _premier('stock.Produit', company)
     if produit is None:
         raise ValueError('aucun produit dans la société de fuzz')
     return _modele('sav.Equipement').objects.create(
-        company=company, produit=produit, numero_serie='FUZZ-SN-0001',
+        company=company, produit=produit, numero_serie=SERIE_EQUIPEMENT_FUZZ,
         client_vente=_premier('crm.Client', company))
 
 
@@ -294,6 +305,30 @@ def _semer_equipe_maintenance(company, user):
     equipe, _ = _modele('sav.EquipeMaintenance').objects.get_or_create(
         company=company, nom='Équipe fuzz')
     return equipe
+
+
+def _semer_cause_defaillance(company, user):
+    cause, _ = _modele('sav.CauseDefaillance').objects.get_or_create(
+        company=company, nom='Cause fuzz')
+    return cause
+
+
+def _semer_remede_defaillance(company, user):
+    remede, _ = _modele('sav.RemedeDefaillance').objects.get_or_create(
+        company=company, nom='Remède fuzz')
+    return remede
+
+
+def _semer_categorie_ticket(company, user):
+    categorie, _ = _modele('sav.CategorieTicket').objects.get_or_create(
+        company=company, libelle='Catégorie fuzz')
+    return categorie
+
+
+def _semer_categorie_equipement(company, user):
+    categorie, _ = _modele('sav.CategorieEquipement').objects.get_or_create(
+        company=company, nom='Catégorie fuzz')
+    return categorie
 
 
 def _semer_contrat_maintenance(company, user):
@@ -715,6 +750,10 @@ SEMEURS = (
     ('sav.Equipement', _semer_equipement),
     ('sav.EquipeMaintenance', _semer_equipe_maintenance),
     ('sav.ContratMaintenance', _semer_contrat_maintenance),
+    ('sav.CauseDefaillance', _semer_cause_defaillance),
+    ('sav.RemedeDefaillance', _semer_remede_defaillance),
+    ('sav.CategorieTicket', _semer_categorie_ticket),
+    ('sav.CategorieEquipement', _semer_categorie_equipement),
     ('calepinage.Calepinage', _semer_calepinage),
     ('calepinage.Calepinage (modèle)', _semer_calepinage_modele),
     ('calepinage.SystemeFixation', _semer_systeme_fixation),
@@ -783,7 +822,7 @@ REGLES_PAR_CHEMIN = (
     # table par NOM mélangeait des modèles d'autres apps (« Clé primaire non
     # valide » sur ``POST warranty-claims``).
     (r'^/api/django/sav/', ('equipement', 'equipement_id'), 'sav.Equipement',
-     None, None),
+     _equipement_du_fuzz, None),
     (r'^/api/django/sav/', ('ticket', 'ticket_id'), 'sav.Ticket', None, None),
     (r'^/api/django/sav/', ('technicien', 'technicien_id'),
      'authentication.CustomUser', _utilisateurs_internes, None),
@@ -832,6 +871,12 @@ REGLES_PAR_CHEMIN = (
      'installations.DossierImport', None, None),
     (r'^/api/django/ged/', ('exigence', 'exigence_id'), 'ged.ExigenceDossier', None, None),
     (r'^/api/django/sav/', ('categorie', 'categorie_id'), 'sav.CategorieEquipement', None, None),
+    # Sur le ticket, ``categorie`` vise CategorieTicket (la règle tardive gagne).
+    (r'^/api/django/sav/(tickets|categories-ticket)/', ('categorie', 'categorie_id'),
+     'sav.CategorieTicket', None, None),
+    (r'^/api/django/sav/', ('categorie_equipement',), 'sav.CategorieEquipement', None, None),
+    (r'^/api/django/sav/', ('cause',), 'sav.CauseDefaillance', None, None),
+    (r'^/api/django/sav/', ('remede',), 'sav.RemedeDefaillance', None, None),
     (r'^/api/django/installations/bin-locations/', ('categorie',),
      'installations.CategorieStockage', None, None),
 
@@ -935,12 +980,16 @@ def main():
     table = inventorier_ids_fk(company)
     regles = inventorier_ids_par_chemin(company)
     cibles = inventorier_cibles(company)
+    equipement = _premier(
+        'sav.Equipement', company, numero_serie=SERIE_EQUIPEMENT_FUZZ)
     etat = {
         'username': USERNAME,
         'user_id': user.pk,
         'company_id': company.pk,
         # ENF1b — rôle du compte, protégé par le crochet ``before_call``.
         'role_id': user.role_id,
+        # L'équipement réservé, protégé par le même crochet.
+        'equipement_id': getattr(equipement, 'pk', None),
         'fk_ids': table,
         # ENF11 — ids par chemin (prioritaires sur ``fk_ids``).
         'fk_ids_chemin': regles,

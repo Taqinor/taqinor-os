@@ -11,7 +11,7 @@ export const CALQUES_EDITION = [
   'rp9-setback-lateral', 'rp9-setback-extremity', 'rp9-setback-parapet', 'rp9-setback-joint',
   'rp9-cotes', // ACAL1328 — cotes d'arêtes
   'rp9-superposition-fond', 'rp9-superposition-ligne', // P102-01 — pans superposés
-  'rp9-contour-choisi', 'rp9-obs-degagement', // ACAL2042 — contour or du toit choisi ; OBS-DEGAGEMENT — pointillé du dégagement
+  'rp9-contour-choisi', 'rp9-obs-degagement', 'rp9-obs', 'rp9-obs-outline', 'rp9-zones', 'rp9-zones-outline', // ACAL2042 — contour or du toit choisi ; OBS-DEGAGEMENT — pointillé du dégagement
   // ACAL1838/1839 — le « fond neutre sans photo » (calque `background` opaque) recouvrait le ciel dégradé et le soleil que la vue
   // client pose DERRIÈRE la carte : en présentation il se tait (la carte est transparente), à la sortie il revient tel quel.
   'fond-sans-imagerie',

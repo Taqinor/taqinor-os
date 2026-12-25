@@ -1,13 +1,14 @@
 // Nouveau fichier car : composant neuf
-import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { act, render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
-import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 /* ACHT1200 — la fiche v2 se rend DANS le dialogue gardé, au-dessus de « Tout le
    détail » : les 7 onglets restent rendus (mutant « fiche à la place des
@@ -35,6 +36,7 @@ vi.mock('../../../api/savApi', async () => (await import('../../../test/selectNa
 
 import InstallationDetail from '../../../pages/installations/InstallationDetail'
 import FicheChantier from './FicheChantier'
+import { EtatCarte } from '../../../pages/installations/views/KanbanView'
 import { ContexteCoque } from '../coque/contexteCoque'
 
 beforeAll(polyfillResizeObserver)
@@ -43,8 +45,10 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); Object.keys(vus).forEach((k) =>
 const detail = reponseContrat('installations', 'chantier_pret_a_poser').data
 const LIGNE = { id: 101, reference: 'CHT-202612-0101', statut: 'planifie', annule: false, client_nom: 'Villa Bennani' }
 
-function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), servi = detail, auth = { role: 'admin', permissions: ['installation_gerer'] } } = {}) {
-  api.getInstallation = vi.fn(() => Promise.resolve({ data: { ...LIGNE, ...servi } }))
+const Ou = () => { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
+
+function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), ligne = LIGNE, servi = detail, auth = { role: 'admin', permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer'] }, entree = '/', lireDetail } = {}) {
+  api.getInstallation = vi.fn(lireDetail ?? (() => Promise.resolve({ data: { ...LIGNE, ...servi } })))
   api.getChantierArgent = vi.fn(() => argent)
   api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
   const onClose = vi.fn()
@@ -53,8 +57,8 @@ function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chan
     stock: (s = { produits: [{ id: 1, nom: 'Panneau' }] }) => s,
   } })
   render(
-    <Provider store={store}><MemoryRouter><ConfirmProvider>
-      <InstallationDetail installation={LIGNE} onClose={onClose} onSaved={() => {}}
+    <Provider store={store}><MemoryRouter initialEntries={[entree]}><ConfirmProvider><Ou />
+      <InstallationDetail installation={ligne} onClose={onClose} onSaved={() => {}}
         fiche={(contexte) => <FicheChantier {...contexte} />} />
     </ConfirmProvider></MemoryRouter></Provider>,
   )
@@ -138,7 +142,10 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     )
     const dialogue = screen.getByRole('dialog')
     expect(within(dialogue).getByText('Chargement de la fiche…')).toBeInTheDocument()
-    expect(dialogue.textContent).not.toMatch(/samedi 26 décembre|À renseigner|Rien dans le fil/)
+    // La fiche seule : « Tout le détail », replié dessous, a ses propres champs « À renseigner ».
+    const fiche = dialogue.querySelector('.ch-fiche')
+    expect(fiche).toHaveTextContent('Chargement de la fiche…')
+    expect(fiche.textContent).not.toMatch(/samedi 26 décembre|À renseigner|Rien dans le fil/)
     await vi.waitFor(() => expect(rendre).toBeTypeOf('function'))
     rendre({ data: { ...LIGNE, ...detail } })
     await vi.waitFor(() => expect(within(dialogue).queryByText('Chargement de la fiche…')).toBeNull())
@@ -348,5 +355,490 @@ describe('Fiche plein écran — rail de la coque', () => {
     rerender(<Provider store={store}><MemoryRouter initialEntries={['/chantiers']}>{fiche}</MemoryRouter></Provider>)
     expect(screen.queryByRole('navigation', { name: 'Vues du module' })).toBeNull()
     await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() })
+  })
+})
+
+describe('ACHT1902 — coche du responsable « le client a confirmé »', () => {
+  const contratPose = (nom) => exempleContrat('installations', 'chantier_confirmation_date_pose', nom)
+  const A_CONFIRMER = { ...contratPose('exemple_a_confirmer'), installation: 101 }
+  const CONFIRMEE = { ...contratPose('exemple'), installation: 101 }
+
+  it('relit la question, envoie la date de pose servie, puis relit la fiche et le fil', async () => {
+    api.getConfirmationDatePose = vi.fn(() => Promise.resolve({ data: A_CONFIRMER }))
+    api.confirmerDatePose = vi.fn(() => Promise.resolve({ data: CONFIRMEE }))
+    ouvrir()
+    await vi.waitFor(() => expect(vus.pret?.confirmation).toEqual(A_CONFIRMER))
+    const lectures = api.getInstallation.mock.calls.length
+    act(() => { vus.pret.onConfirmer() })
+    const dialogue = await screen.findByText('Le client a confirmé au téléphone ?')
+    expect(api.confirmerDatePose).not.toHaveBeenCalled()
+    expect(dialogue).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Oui, il a confirmé' }))
+    await vi.waitFor(() => expect(vus.pret.confirmation).toEqual(CONFIRMEE))
+    expect(api.confirmerDatePose).toHaveBeenCalledWith(101, '2026-12-23')
+    await vi.waitFor(() => expect(api.getInstallation.mock.calls.length).toBeGreaterThan(lectures))
+  })
+
+  it('409 « la date a changé » : la phrase du serveur est dite et l’état relu', async () => {
+    const phrase = 'La date de pose a changé : elle est maintenant le 24/12/2026. Rechargez la page.'
+    api.getConfirmationDatePose = vi.fn(() => Promise.resolve({ data: A_CONFIRMER }))
+    api.confirmerDatePose = vi.fn(() => Promise.reject({ response: { status: 409, data: { detail: phrase } } }))
+    ouvrir()
+    await vi.waitFor(() => expect(vus.pret?.confirmation).toEqual(A_CONFIRMER))
+    act(() => { vus.pret.onConfirmer() })
+    await userEvent.click(await screen.findByRole('button', { name: 'Oui, il a confirmé' }))
+    await vi.waitFor(() => expect(vus.pret.refus).toBe(phrase))
+    expect(api.getConfirmationDatePose.mock.calls.length).toBeGreaterThan(1)
+  })
+})
+
+describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
+  const ACTION = { cle: 'confirmer_pose', libelle: 'Confirmer la pose avec M. Bennani', detail: 'Sa réponse manque encore.', geste: 'confirmer_pose' }
+  const POSE = { id: 9, type_intervention: 'pose', annulee: false, date_prevue: '2026-12-23' }
+
+  it('« confirmer la pose » : le rappel est montré avec la page de suivi, puis WhatsApp par le lien du serveur', async () => {
+    api.getLienClientIntervention = vi.fn(() => Promise.resolve({ data: { token: 't', url: 'https://exemple.test/intervention/t' } }))
+    api.getLienWhatsappChantier = vi.fn(() => Promise.resolve({ data: { wa_url: 'https://wa.me/212600000000?text=x' } }))
+    const ouvrirWa = vi.spyOn(window, 'open').mockImplementation(() => null)
+    ouvrir({ servi: { ...detail, prochaine_action: ACTION, interventions: [{ ...POSE, id: 8, annulee: true }, POSE] } })
+    expect(await screen.findByText('Confirmer la pose avec M. Bennani')).toBeInTheDocument()
+    expect(screen.getByText('Sa réponse manque encore.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer le rappel par WhatsApp' }))
+    const apercu = await screen.findByText(/est prévue le mercredi 23 décembre.*https:\/\/exemple\.test\/intervention\/t/)
+    expect(api.getLienClientIntervention).toHaveBeenCalledWith(9)
+    expect(api.getLienWhatsappChantier).toHaveBeenCalledWith(101, apercu.textContent)
+    expect(ouvrirWa).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
+    expect(ouvrirWa).toHaveBeenCalledWith('https://wa.me/212600000000?text=x', '_blank', 'noopener')
+    ouvrirWa.mockRestore()
+  })
+
+  it('client opposé APRÈS l’ouverture de la fiche (409 au clic) : la phrase du serveur est dite, aucun aperçu', async () => {
+    api.getLienWhatsappChantier = vi.fn(() => Promise.reject({ response: { status: 409, data: { detail: 'Ce client ne veut plus être contacté.' } } }))
+    ouvrir({ servi: { ...detail, prochaine_action: ACTION, interventions: [] } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' }))
+    expect(await screen.findByText('Ce client ne veut plus être contacté.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ouvrir WhatsApp/ })).toBeNull()
+  })
+
+  it('T1 — `peut_modifier` faux : la confirmation est lue sans coche (« N sur M » commun), jamais les photos à relire', async () => {
+    const servie = exempleContrat('installations', 'chantier_confirmation_date_pose', 'exemple_a_confirmer')
+    api.getConfirmationDatePose = vi.fn(() => Promise.resolve({ data: { ...servie, peut_confirmer: false } }))
+    api.getPhotosClientChantier = vi.fn(() => Promise.reject({ response: { status: 404 } }))
+    ouvrir({ servi: { ...detail, peut_modifier: false, prochaine_action: { ...ACTION, geste: null } } })
+    await screen.findByTestId('bloc-pret')
+    expect(screen.queryByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeNull()
+    expect(screen.getByText('À faire par le bureau : il appelle ou écrit au client.')).toBeInTheDocument()
+    await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() })
+    expect(api.getConfirmationDatePose).toHaveBeenCalled()
+    await vi.waitFor(() => expect(vus.pret.confirmation).toEqual({ ...servie, peut_confirmer: false }))
+    expect(api.getPhotosClientChantier).not.toHaveBeenCalled()
+  })
+
+  it('RF-4 — sans le droit servi (`peut_lire_confirmation`), aucun appel à la confirmation ; avec, l’appel part', async () => {
+    api.getConfirmationDatePose = vi.fn(() => Promise.reject({ response: { status: 403 } }))
+    const attendre = () => act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() })
+    ouvrir({ servi: { ...detail, peut_lire_confirmation: false } })
+    await screen.findByTestId('bloc-pret')
+    await attendre()
+    expect(api.getConfirmationDatePose).not.toHaveBeenCalled()
+    cleanup()
+    ouvrir({ servi: { ...detail, peut_lire_confirmation: true } })
+    await vi.waitFor(() => expect(api.getConfirmationDatePose).toHaveBeenCalledWith(101))
+  })
+
+  it('« Terminer la pose » : l’écran dit qui agit, jamais un bouton WhatsApp', async () => {
+    ouvrir({ servi: { ...detail, prochaine_action: { cle: 'terminer_pose', libelle: 'Terminer la pose', detail: null, geste: null } } })
+    expect(await screen.findByText('À faire sur place, par l’équipe de pose.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
+  })
+
+  it('un geste SERVI a toujours son bouton, même quand la fiche ne se modifie pas', async () => {
+    api.getLienWhatsappChantier = vi.fn(() => Promise.resolve({ data: { wa_url: 'https://wa.me/212600000000?text=' } }))
+    ouvrir({ servi: { ...detail, peut_modifier: false, prochaine_action: { ...ACTION, geste: 'envoyer_rappel_whatsapp' } } })
+    expect(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeInTheDocument()
+    expect(screen.queryByText(/À faire par le bureau/)).toBeNull()
+  })
+
+  it('G5 — une note tapée dans le fil retient Échap : « Rester » garde la fiche ouverte', async () => {
+    const { onClose } = ouvrir()
+    await screen.findByTestId('bloc-fil')
+    act(() => { vus.fil.onSaisie(true) })
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(await screen.findByRole('button', { name: 'Rester' }))
+    expect(onClose).not.toHaveBeenCalled()
+    act(() => { vus.fil.onSaisie(false) })
+    await userEvent.keyboard('{Escape}')
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  it('G5 — Échap ferme d’abord le menu « ··· », puis la fiche', async () => {
+    const { onClose } = ouvrir()
+    await screen.findByTestId('bloc-fil')
+    const menu = screen.getByRole('button', { name: /^Autres actions/ })
+    await userEvent.click(menu)
+    await userEvent.keyboard('{Escape}')
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    expect(onClose).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Escape}')
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  const DEPUIS_ACCUEIL = { pathname: '/chantiers', search: `?id=${LIGNE.id}`, state: { retour: '/chantiers/aujourdhui' } }
+
+  it('ouverte depuis « Aujourd’hui » : Échap et le retour y ramènent', async () => {
+    const { onClose } = ouvrir({ entree: DEPUIS_ACCUEIL })
+    await screen.findByTestId('bloc-fil')
+    await userEvent.keyboard('{Escape}')
+    await vi.waitFor(() => expect(screen.getByTestId('ou')).toHaveTextContent(/^\/chantiers\/aujourdhui$/))
+    cleanup()
+    ouvrir({ entree: DEPUIS_ACCUEIL })
+    await screen.findByTestId('bloc-fil')
+    const retour = screen.getByRole('link', { name: 'Retour à l’écran précédent' })
+    expect(retour).toHaveAttribute('href', '/chantiers/aujourdhui')
+    await userEvent.click(retour)
+    await vi.waitFor(() => expect(screen.getByTestId('ou')).toHaveTextContent(/^\/chantiers\/aujourdhui$/))
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['sans origine', { ...DEPUIS_ACCUEIL, state: null }],
+    ['origine d’une autre fiche', { ...DEPUIS_ACCUEIL, search: '?id=7' }],
+    ['ouverte sur le planning', { ...DEPUIS_ACCUEIL, pathname: '/planification' }],
+    ['adresse extérieure', { ...DEPUIS_ACCUEIL, state: { retour: '//ailleurs.example' } }],
+  ])('%s : la fermeture d’avant, inchangée', async (_nom, entree) => {
+    const { onClose } = ouvrir({ entree })
+    await screen.findByTestId('bloc-fil')
+    await userEvent.keyboard('{Escape}')
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  it('pose commencée : « pose depuis le 23 déc. · jour 2 sur 4 » ; « Replanifier » dans l’en-tête, sans date passée préremplie', async () => {
+    const commencee = { ...detail.equipe_pose, commencee: true, jour: { n: 2, total: 4 } }
+    ouvrir({ servi: { ...detail, statut: 'en_cours', equipe_pose: commencee }, auth: { role: 'responsable', permissions: [] } })
+    const bouton = await screen.findByRole('button', { name: 'Replanifier la pose' })
+    expect(bouton.closest('.ch-bandeau')).not.toBeNull()
+    expect(document.querySelector('.ch-frise__sous').textContent)
+      .toBe(`étape 4 sur 7 · pose depuis le 23 déc. · jour 2 sur 4, ${detail.equipe_pose.equipe_nom}`)
+    await userEvent.click(bouton)
+    expect(await screen.findByLabelText('Date de pose')).toHaveValue('')
+  })
+
+  it('pose commencée sans pose aujourd’hui : le début seul, aucun rang inventé', async () => {
+    ouvrir({ servi: { ...detail, statut: 'en_cours', equipe_pose: { ...detail.equipe_pose, commencee: true, jour: null } } })
+    await vi.waitFor(() => expect(document.querySelector('.ch-frise__sous')?.textContent).toMatch(/pose depuis le 23 déc\., /))
+  })
+
+  it('onglet Jalons : les réserves ouvertes sont annoncées, pas les retirées', async () => {
+    api.getReservesChantier = vi.fn(() => Promise.resolve({ data: [
+      { id: 1, statut: 'ouverte', retrait: null }, { id: 2, statut: 'ouverte', retrait: null },
+      { id: 3, statut: 'ouverte', retrait: { motif: 'doublon' } }, { id: 4, statut: 'levee', retrait: null },
+    ] }))
+    ouvrir()
+    await screen.findByTestId('bloc-fil')
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+    expect(await screen.findByRole('tab', { name: 'Jalons 2 réserves ouvertes' })).toBeInTheDocument()
+  })
+
+  it('« Ouvrir tout le détail » amène le détail à l’écran', async () => {
+    const vers = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = vers
+    try {
+      ouvrir()
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+      await vi.waitFor(() => expect(vers).toHaveBeenCalled())
+      expect(vers.mock.contexts[0]).toHaveAttribute('id', 'ch-tout-le-detail')
+    } finally { Element.prototype.scrollIntoView = avant }
+  })
+
+  it('n° de série tapé sans cocher : changer d’onglet ou fermer avertit', async () => {
+    for (const lecture of ['getEtapesChantier', 'getRecette', 'getPackRemise']) api[lecture] = vi.fn(() => Promise.resolve({ data: null }))
+    api.getChecklist = vi.fn(() => Promise.resolve({ data: { completion: 0, items: [
+      { id: 1, cle: 'pan', libelle: 'Panneaux posés', fait: false, capture_serie: true, photos_count: 0 }] } }))
+    const { onClose } = ouvrir()
+    await screen.findByTestId('bloc-fil')
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+    await userEvent.click(screen.getByRole('tab', { name: /^Jalons/ }))
+    expect(screen.getByText('Un numéro de série s’enregistre quand vous cochez son étape.')).toBeInTheDocument()
+    const champ = await screen.findByPlaceholderText(/^N° de série/)
+    await userEvent.type(champ, 'SN-1')
+    await userEvent.click(screen.getByRole('tab', { name: /^Interventions/ }))
+    expect(await screen.findByText(/Le numéro de série tapé n’est pas enregistré/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Rester' }))
+    expect(screen.getByPlaceholderText(/^N° de série/)).toHaveValue('SN-1')
+    await userEvent.click(screen.getByRole('button', { name: 'Fermer' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Quitter' }))
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  // ACHT1512 — l'exemple de contrat de la CARTE, servi à la fiche sous `etat_fiche`.
+  it.each(['exemple', 'exemple_equipe_a_choisir_sans_materiel', 'exemple_manque', 'exemple_en_retard'])(
+    'carte et fiche : même phrase, même niveau (%s)', async (variante) => {
+      const carte = reponseContrat('installations', 'chantiers_liste_carte', variante).data
+      const { container } = render(<EtatCarte carte inst={carte} />)
+      const attendu = container.querySelector('.cte-etat')
+      const [phrase, classe] = [attendu.textContent, attendu.className]
+      expect(classe).toBe(`cte-etat cte-etat--${carte.etat_carte.niveau}`)
+      cleanup()
+      ouvrir({ servi: { ...detail, retard: carte.retard, etat_fiche: carte.etat_carte } })
+      await screen.findByTestId('bloc-fil')
+      const lu = document.querySelector('.ch-bandeau .cte-etat')
+      expect(lu.textContent).toBe(phrase)
+      expect(lu.className).toBe(classe)
+      expect(screen.queryByText("À l'heure")).toBeNull()
+    })
+
+  it('pendant le chargement : « Chargement… », aucun verdict ; détail illisible : l’état de la ligne de liste', async () => {
+    let refuser
+    ouvrir({ lireDetail: () => new Promise((_ok, ko) => { refuser = ko }), ligne: { ...LIGNE, retard: { en_retard: false, jours: null }, etat_carte: { niveau: 'a_regler', libelle: 'Acompte attendu' } } })
+    const entete = await vi.waitFor(() => { const e = document.querySelector('.ch-bandeau'); expect(e).not.toBeNull(); return e })
+    expect(within(entete).getByText('Chargement…')).toHaveAttribute('data-ton', 'neutre')
+    expect(within(entete).queryByText("À l'heure")).toBeNull()
+    await act(async () => { refuser(new Error('panne')) })
+    expect(await within(entete).findByText('Acompte attendu')).toBeInTheDocument()
+    expect(within(entete).queryByText("À l'heure")).toBeNull()
+  })
+
+  it('F-6 — les réserves ouvertes sont nommées dans Jalons', async () => {
+    api.getReservesChantier = vi.fn(() => Promise.resolve({ data: [
+      { id: 1, description: 'Goulotte à refixer', statut: 'ouverte', retrait: null, bloquante: true, date_echeance: '2026-12-28' },
+      { id: 2, description: 'Doublon', statut: 'ouverte', retrait: { motif: 'x' } }] }))
+    for (const lecture of ['getEtapesChantier', 'getRecette', 'getPackRemise']) api[lecture] = vi.fn(() => Promise.resolve({ data: null }))
+    ouvrir()
+    await screen.findByTestId('bloc-fil')
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'Jalons 1 réserve ouverte' }))
+    const liste = screen.getByRole('region', { name: 'Réserves ouvertes' })
+    expect(liste).toHaveTextContent('Goulotte à refixer')
+    expect(liste).toHaveTextContent('bloquante · à lever pour le 28 déc.')
+    expect(liste).not.toHaveTextContent('Doublon')
+  })
+
+  describe('au téléphone', () => {
+    const mm = window.matchMedia
+    beforeEach(() => { window.matchMedia = (q) => ({ matches: /max-width/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }) })
+    afterEach(() => { window.matchMedia = mm })
+    const EN_POSE = { ...detail, statut: 'en_cours', equipe_pose: { ...detail.equipe_pose, commencee: true, jour: null },
+      interventions: [{ ...POSE, id: 7, date_prevue: '2099-01-05', statut: 'a_preparer' }, { ...POSE, id: 6, statut: 'terminee' }] }
+
+    it('F-3 — « … » garde « Replanifier la pose » : la journée à faire, même route que le bureau, refus dit', async () => {
+      api.planifierPose = vi.fn().mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Équipe Hamza est prise ce jour-là.' } } }).mockResolvedValueOnce({ data: {} })
+      ouvrir({ servi: EN_POSE, auth: { role: 'responsable', permissions: ['installation_gerer', 'intervention_gerer'] } })
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: /^Autres actions/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+      const champ = await screen.findByLabelText('Nouvelle date')
+      expect(champ).toHaveValue('2099-01-05')
+      await userEvent.clear(champ)
+      await userEvent.type(champ, '2099-01-08')
+      const lectures = api.getInstallation.mock.calls.length
+      await userEvent.click(screen.getByRole('button', { name: 'Enregistrer la date' }))
+      expect(await screen.findByText('Équipe Hamza est prise ce jour-là.')).toBeInTheDocument()
+      expect(api.planifierPose).toHaveBeenCalledWith(101, { date_pose_prevue: '2099-01-08' })
+      await userEvent.click(screen.getByRole('button', { name: 'Enregistrer la date' }))
+      await vi.waitFor(() => expect(screen.queryByLabelText('Nouvelle date')).toBeNull())
+      expect(api.getInstallation.mock.calls.length).toBeGreaterThan(lectures)
+    })
+
+    it('F-3 — chantier que la fiche ne laisse pas modifier : pas de « Replanifier »', async () => {
+      ouvrir({ servi: { ...EN_POSE, peut_modifier: false }, auth: { role: 'responsable', permissions: ['installation_gerer', 'intervention_gerer'] } })
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: /^Autres actions/ }))
+      expect(screen.queryByRole('button', { name: 'Replanifier la pose' })).toBeNull()
+    })
+
+    it('F-7 — le pied collé ne porte que « Fermer » et « Mettre à jour » ; les autres gestes restent au-dessus', async () => {
+      ouvrir()
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+      const pied = document.querySelector('.ch-fiche__actions')
+      expect([...pied.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Fermer', 'Mettre à jour'])
+      expect(within(document.querySelector('.ch-fiche__gestes')).getByRole('button', { name: 'Annuler le chantier' })).toBeInTheDocument()
+    })
+  })
+
+  it('F-10 — Replanifier une pose commencée part de la journée encore à faire', async () => {
+    ouvrir({ servi: { ...detail, statut: 'en_cours', equipe_pose: { ...detail.equipe_pose, commencee: true, jour: null },
+      interventions: [{ ...POSE, id: 7, date_prevue: '2099-01-05', statut: 'a_preparer' }] }, auth: { role: 'responsable', permissions: [] } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Replanifier la pose' }))
+    expect(await screen.findByLabelText('Date de pose')).toHaveValue('2099-01-05')
+  })
+
+  // La vraie feuille est posée dans la page : on lit le style CALCULÉ des éléments rendus.
+  // jsdom n'applique ni `@media` ni `::before` : ombres de la colonne et cible de 44 px se jugent à l'écran.
+  describe('avec la feuille de la fiche', () => {
+    let feuille
+    beforeEach(() => {
+      feuille = document.createElement('style')
+      feuille.textContent = readFileSync('src/styles/chantiers/62-fiche.css', 'utf8')
+      document.head.append(feuille)
+    })
+    afterEach(() => feuille.remove())
+
+    it('T3-F1, T3-F4 : l’adresse longue du rappel se coupe et défile dans son cadre ; la fiche passe sous le voile', async () => {
+      const longue = `https://exemple.test/intervention/${'eyJhbGciOiJIUzI1NiJ9'.repeat(10)}`
+      api.getLienClientIntervention = vi.fn(() => Promise.resolve({ data: { token: 't', url: longue } }))
+      api.getLienWhatsappChantier = vi.fn(() => Promise.resolve({ data: { wa_url: 'https://wa.me/212600000000?text=x' } }))
+      ouvrir({ servi: { ...detail, prochaine_action: ACTION, interventions: [POSE] } })
+      await userEvent.click(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' }))
+      const message = await screen.findByText((texte) => texte.includes(longue))
+      expect(getComputedStyle(message).overflowWrap).toBe('anywhere')
+      expect(getComputedStyle(message).overflowY).toBe('auto')
+      expect(screen.getByRole('button', { name: /Ouvrir WhatsApp/ })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Ne pas envoyer' })).toBeInTheDocument()
+      expect(getComputedStyle(document.querySelector('.ch-fiche-dialogue')).zIndex).toBe('var(--z-overlay)')
+    })
+
+    it('T3-F9 : la case de la liste de contrôle n’est pas étirée à la hauteur des boutons', async () => {
+      api.getChecklist = vi.fn(() => Promise.resolve({ data: { completion: 0, items: [
+        { id: 1, cle: 'pan', libelle: 'Panneaux posés', fait: false, photos_count: 0 }] } }))
+      for (const lecture of ['getEtapesChantier', 'getRecette', 'getPackRemise']) api[lecture] = vi.fn(() => Promise.resolve({ data: null }))
+      ouvrir()
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+      const onglet = screen.getByRole('tab', { name: /^Jalons/ })
+      await userEvent.click(onglet)
+      expect(getComputedStyle(onglet).minHeight).toBe('var(--ch-cible)')
+      expect(getComputedStyle((await screen.findAllByRole('checkbox'))[0]).minHeight).not.toBe('var(--ch-cible)')
+    })
+  })
+
+  it.each([[true, 1], [false, 0]])('P45-07 — « Ouvrir le planning » suit le droit d’agir sur le chantier (peut_modifier %s)', async (peut_modifier, n) => {
+    ouvrir({ servi: { ...detail, peut_modifier, prochaine_action: { cle: 'poser', libelle: 'Poser le 23 déc.', detail: null, geste: 'ouvrir_planning' } },
+      auth: { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer'] } })
+    await screen.findByTestId('bloc-fil')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Poser le 23 déc.')
+    expect(screen.queryAllByRole('button', { name: 'Ouvrir le planning' })).toHaveLength(n)
+  })
+
+  describe('tours 6 à 8 — contact du client : la réponse servie avec le chantier, jamais le numéro seul', () => {
+    const MOTIF = 'Contact refusé : la personne a demandé à ne plus être contactée'
+    const CODES = ['installation_voir', 'installation_gerer', 'intervention_gerer']
+    const { telephone } = detail.client_site
+    const servi = (site) => ({ ...detail, contact_site_telephone: telephone, client_site: { ...detail.client_site, ...site },
+      prochaine_action: { cle: 'donner_nouvelles', libelle: 'Donner des nouvelles', detail: null, geste: 'donner_nouvelles' } })
+    const OPPOSE = { peut_appeler: false, motif: MOTIF }
+    const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: CODES }
+    const contact = () => vus.client.contact
+    const liensDeContact = () => document.querySelectorAll('a[href^="tel:"], a[href*="wa.me"]')
+
+    // Chaque rôle du registre, avec ses codes réels. Le serveur garde le numéro à tous sauf au Technicien.
+    const ROLES = JSON.parse(readFileSync('../backend/django_core/apps/roles/golden/registre_permissions.json', 'utf8'))
+      .registres_roles.CANONICAL_SYSTEM_ROLES
+    it('le registre porte bien les rôles attendus', () => {
+      expect(ROLES.map(([nom]) => nom)).toEqual(expect.arrayContaining(['Directeur', 'Admin Ventes', 'Commercial', 'Technicien responsable', 'Technicien']))
+    })
+    it.each(ROLES.flatMap(([nom, codes]) => ['admin', 'responsable', 'normal'].map((palier) => [nom, palier, codes])))('client opposé, rôle %s (palier %s) : le motif servi, aucun renvoi, aucun lien tel: ni wa.me', async (nom, palier, codes) => {
+      const tel = nom === 'Technicien' ? null : telephone
+      ouvrir({ servi: { ...servi({ ...OPPOSE, telephone: tel }), contact_site_telephone: tel, peut_modifier: codes.includes('installation_gerer') && nom !== 'Technicien' },
+        auth: { role: palier, role_nom: nom, permissions: codes } })
+      await vi.waitFor(() => expect(contact()?.motif).toBe(MOTIF))
+      expect(contact()).toMatchObject({ present: Boolean(tel), appeler: null, whatsapp: null, refus: MOTIF })
+      expect(vus.fil.enTete.props.refusContact).toBe(MOTIF)
+      expect(screen.getAllByText(MOTIF).length).toBeGreaterThan(0)
+      expect(document.body).not.toHaveTextContent(/fiche commerciale/)
+      expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
+      expect(liensDeContact()).toHaveLength(0)
+    })
+
+    it.each(ROLES)('client joignable, rôle %s : les deux gestes sont ouverts, sans autre appel au serveur', async (nom, codes) => {
+      api.getLienWhatsappChantier = vi.fn()
+      ouvrir({ servi: servi({ peut_appeler: true, motif: null }), auth: { role: 'normal', role_nom: nom, permissions: codes } })
+      await vi.waitFor(() => expect(contact()?.appeler).toBe(`tel:${telephone}`))
+      expect(contact()).toMatchObject({ whatsapp: 'https://wa.me/212600000000', motif: null, refus: null })
+      expect(api.getLienWhatsappChantier).not.toHaveBeenCalled()
+    })
+
+    it('numéro sans WhatsApp possible : l’appel reste, WhatsApp est fermé avec son motif', async () => {
+      ouvrir({ servi: servi({ telephone: '1234', peut_appeler: true, motif: null }), auth: DIRECTEUR })
+      await vi.waitFor(() => expect(contact()?.appeler).toBe('tel:1234'))
+      expect(contact()).toMatchObject({ whatsapp: null, refus: null, motif: expect.stringContaining('WhatsApp') })
+    })
+
+    it.each([[undefined], [false], [null]])('garde absente ou muette (peut_appeler : %s) : gestes fermés, et c’est dit', async (peut_appeler) => {
+      ouvrir({ servi: servi({ peut_appeler, motif: undefined }), auth: DIRECTEUR })
+      await vi.waitFor(() => expect(contact()?.motif).toMatch(/^Vérification du contact impossible/))
+      expect(contact()).toMatchObject({ appeler: null, whatsapp: null, refus: null })
+      expect(liensDeContact()).toHaveLength(0)
+    })
+  })
+
+  describe('T6-2 — « Renseigner le dossier réseau » mène au champ', () => {
+    const DOSSIER = { cle: 'dossier_82_21', libelle: 'Renseigner le dossier réseau', detail: null, geste: null }
+    const CODES = ['installation_voir', 'installation_gerer', 'intervention_gerer']
+
+    it('Responsable : le bouton ouvre l’Aperçu, le statut du dossier défile à l’écran et reçoit le focus', async () => {
+      const avant = Element.prototype.scrollIntoView
+      const vers = vi.fn()
+      Element.prototype.scrollIntoView = function defiler() { vers(this.id) }
+      try {
+        const points = detail.pret_a_poser.points.map((p) => (p.cle === 'dossier_82_21' ? { ...p, ok: false, valeur: 'à renseigner' } : p))
+        ouvrir({ servi: { ...detail, dossier_statut: 'non_concerne', pret_a_poser: { ...detail.pret_a_poser, points }, prochaine_action: DOSSIER }, auth: { role: 'responsable', permissions: CODES } })
+        await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir le dossier réseau' }))
+        await vi.waitFor(() => expect(document.activeElement?.id).toBe('ch-dstatut'))
+        expect(document.activeElement).toBeEnabled()
+        // T7-4 — la valeur de départ se lit comme « Prêt à poser », jamais « Non concerné ».
+        expect(document.activeElement).toHaveTextContent('À renseigner')
+        expect(vers).toHaveBeenLastCalledWith('ch-dstatut')
+      } finally { Element.prototype.scrollIntoView = avant }
+    })
+
+    it('Technicien : la phrase et qui agit, sans bouton vers un champ fermé', async () => {
+      ouvrir({ servi: { ...detail, prochaine_action: DOSSIER, peut_modifier: false }, auth: { role: 'normal', role_nom: 'Technicien', permissions: CODES } })
+      expect(await screen.findByText('Renseigner le dossier réseau')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Ouvrir le dossier réseau' })).toBeNull()
+      expect(screen.getByText('À faire par le responsable du chantier.')).toBeInTheDocument()
+    })
+  })
+
+  describe('T10-1 — régime et statut du dossier : la réponse servie, jamais la valeur de départ', () => {
+    const avec = (point, champs) => ({ ...detail, regime_8221: 'non_concerne', dossier_statut: 'non_concerne', ...champs,
+      pret_a_poser: { ...detail.pret_a_poser, points: detail.pret_a_poser.points.map((p) => (p.cle === 'dossier_82_21' ? { ...p, ...point } : p)) } })
+    const DIT = { ok: true, valeur: 'Non concerné' }
+    const PAR_DEFAUT = { ok: false, valeur: 'à renseigner' }
+    const lus = () => ['ch-regime', 'ch-dstatut'].map((id) => document.getElementById(id)?.textContent)
+    const auth = { role: 'responsable', permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer'] }
+
+    it.each([
+      ['dit', DIT, {}, ['Non concerné', 'Non concerné']],
+      ['par défaut', PAR_DEFAUT, {}, ['À renseigner', 'À renseigner']],
+      ['déclaration sans état', PAR_DEFAUT, { regime_8221: 'declaration_bt' }, ['Déclaration', 'À renseigner']],
+    ])('%s', async (_cas, point, champs, attendu) => {
+      ouvrir({ servi: avec(point, champs), auth })
+      await vi.waitFor(() => expect(lus()).toEqual(attendu))
+    })
+
+    it('« Non concerné » choisi sur un dossier non renseigné est une vraie modification', async () => {
+      ouvrir({ servi: avec(PAR_DEFAUT), auth })
+      await vi.waitFor(() => expect(lus()).toEqual(['À renseigner', 'À renseigner']))
+      await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+      document.getElementById('ch-dstatut').focus()
+      await userEvent.keyboard('{Enter}')
+      await userEvent.click(await screen.findByRole('option', { name: 'Non concerné' }))
+      expect(lus()).toEqual(['À renseigner', 'Non concerné'])
+      expect(screen.getByRole('button', { name: 'Mettre à jour' })).toHaveAttribute('data-modifie', 'oui')
+      api.updateInstallation = vi.fn(() => Promise.resolve({ data: avec(DIT) }))
+      await userEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+      await vi.waitFor(() => expect(api.updateInstallation).toHaveBeenCalled())
+      expect(api.updateInstallation.mock.calls[0][1]).toEqual({ dossier_statut: 'non_concerne' })
+    })
+  })
+
+  it('T6-3 — « sans nouvelle » : la phrase de la carte dans l’en-tête dès que le détail sert le nombre de jours', async () => {
+    ouvrir({ servi: { ...detail, etat_fiche: { niveau: 'a_surveiller', libelle: 'Acompte reçu' }, sans_nouvelle_jours: 9 } })
+    await vi.waitFor(() => expect(document.querySelector('.ch-bandeau__etat')).toHaveTextContent(/Client sans nouvelle depuis 9\sjours/))
+  })
+
+  it('Admin Ventes (P46-05, P45-07) : aucun lien vers un planning où il ne place rien ; l’onglet Photos dit à qui les demander', async () => {
+    ouvrir({ servi: { ...detail, prochaine_action: { cle: 'fixer_date_pose', libelle: 'Fixer la date de pose', detail: null, geste: 'fixer_date_pose' } },
+      auth: { user: { portee: 'interne' }, role: 'responsable', role_nom: 'Admin Ventes', permissions: ['ventes_voir', 'ventes_creer'] } })
+    expect(await screen.findByText('Fixer la date de pose')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ouvrir le planning' })).toBeNull()
+    expect(screen.getByText('À faire par le responsable du chantier.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Photos' }))
+    expect(await screen.findByText(/réservées à l’équipe du chantier et au Directeur : demandez-les au responsable/)).toBeInTheDocument()
   })
 })

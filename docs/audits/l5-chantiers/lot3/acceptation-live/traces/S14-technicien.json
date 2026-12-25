@@ -1,0 +1,59 @@
+{
+ "profil": "rev_technicien",
+ "parcours": "S14-technicien",
+ "debut": "2026-12-25T02:29:57.488Z",
+ "connexion_ms": 2812,
+ "gestes": [
+  {
+   "nom": "gestes réservés sur SON intervention 4",
+   "vu": {
+    "drapeaux": [
+     false,
+     false,
+     false
+    ],
+    "valider": "403 Valider, annuler, supprimer ou cha…",
+    "annuler": "403 Valider, annuler, supprimer ou cha…",
+    "date": "403 Valider, annuler, supprimer ou cha…",
+    "rdv": "403 Valider, annuler, supprimer ou cha…",
+    "masse": "403 Valider, annuler, supprimer ou cha…",
+    "intact": true
+   },
+   "ms": 1782,
+   "url": "/ma-journee",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Bonjour Hamza | Vendredi 25 décembre | Tout est envoyé | Maintenant | Sur site depuis 08:12 | Usine Atlas Plast | Mohammedia · pose, jour 2 sur 4 | Check-list du jour | (6 cochés aujourd’hui) | 6 / 11 | Itinéraire | Appeler le client | À faire sur ce chantier | Suivi actif | Suivi actif. Pourquoi ? | Photos du jour | 7 | prises | Check-list | 5 | points restants | Numéros de série | 97 | sur 222 | Ensuite | Aujourd’hui · Omar Tazi | Demain sam. 26 · Usine Atlas Plast, jour 3 | À charger demain matin | Rien, tout est déjà sorti | Voir la liste | Il me manque du matériel | Continuer le chantier | Ma journée | Mes chantiers | Plus",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "boutons du technicien",
+   "vu": {
+    "interdits": {
+     "4": [],
+     "ma-journee": [],
+     "interventions?in": []
+    },
+    "ouverts": [
+     "4 Fin de journée à venir Chantier nettoyé, photo, note pour demain",
+     "Note vocale",
+     "Prendre la photo suivante [éteint]"
+    ]
+   },
+   "ms": 19107,
+   "url": "/ma-journee/sur-le-toit/4",
+   "texte": "Usine Atlas Plast | Pose · jour 2 sur 4 | Tout est envoyé | 2 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | 2 | Sécurité | En cours | EPI portés (casque, gants, chaussures, harnais si hauteur) | Consignation électrique effectuée (VAT) | Zone de travail balisée et sécurisée | Échelle / échafaudage stable et vérifié | Protections collectives ou harnais, et formation au travail en hauteur | Levage (nacelle, grue) : périmètre balisé | Toiture fragile (fibrociment, lanterneaux) : cheminements protégés | Plan de prévention et coactivité avec l'exploitant | Habilitation électrique du personnel (référentiel à confirmer) | Coupure et consignation coordonnées avec l'exploitant | Permis de feu en cas de point chaud | Extincteur à portée | Signer les consignes | 3 | Pose et photos | à venir | Photos demandées, check-list, numéros de série | 4 | Fin de journée | à venir | Ch",
+   "dh": [],
+   "capture": "S14-technicien-02-boutons-du-technicien.png",
+   "reponses_api_lues": 69,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "POST /api/django/installations/positions-techniciens/ping/ 201 {\"lat\":33.686,\"lng\":-7.383,\"accuracy_m\":0,\"captured_at\":\"2026-12-25T02:29:54.805Z\",\"intervention\":4}"
+   ]
+  }
+ ],
+ "argentServi": [],
+ "fin": "2026-12-25T02:30:23.999Z"
+}

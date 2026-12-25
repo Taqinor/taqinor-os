@@ -36,7 +36,9 @@ from django.utils import timezone
 from .models import (
     ComponentSerial, FieldOp, Installation, Intervention,
 )
+from core import texte_libre
 from . import field_capture, field_services, intervention_activity
+from .selectors_portee import interventions_de_terrain
 
 
 # Plafond de lot : borne défensive contre un terminal qui aurait accumulé des
@@ -78,6 +80,8 @@ def _lire_horodatage(brut):
 
 #: ACHT130 — au-delà, un `client_ts` est une horloge de terminal fausse.
 FENETRE_HORS_LIGNE_MAX = timedelta(days=7)
+#: « Terminer la journée » rejoué hors connexion : au plus 24 h en arrière.
+RETOUR_HORS_LIGNE_MAX = timedelta(hours=24)
 
 
 def _instant_saisie(payload, plancher=None):
@@ -108,14 +112,19 @@ def _suffixe(payload):
 # ── Résolution scopée société des cibles ─────────────────────────────────────
 #
 # ACHT27 (C-ACHT-025) — la cible est résolue par le MÊME sélecteur que le
-# viewset (`selectors.scoper_interventions` / `scoper_chantiers`, portée
-# Feature F) : une op sur une intervention ou un chantier invisible pour
-# l'utilisateur revient « inconnu » sans rien écrire.
-def _intervention(company, payload, user=None):
+# viewset (`selectors_portee.interventions_de_terrain`, équipe comprise ;
+# `scoper_chantiers`, portée Feature F) : une op sur une intervention ou un
+# chantier invisible pour l'utilisateur revient « inconnu » sans rien écrire.
+# Consommation et réserve gardent, comme en ligne, la portée du bureau.
+def _portee_du_bureau(qs, user):
+    """``selectors.scoper_interventions``, importé à l'appel (pas de cycle)."""
     from .selectors import scoper_interventions
+    return scoper_interventions(qs, user)
+
+
+def _intervention(company, payload, user=None, portee=interventions_de_terrain):
     iv_id = payload.get('intervention')
-    qs = scoper_interventions(
-        Intervention.objects.filter(company=company), user)
+    qs = portee(Intervention.objects.filter(company=company), user)
     iv = qs.filter(id=iv_id).select_related('installation').first()
     if iv is None:
         raise FieldOpError('Intervention inconnue.')
@@ -194,13 +203,28 @@ def _h_checkin(company, user, payload):
 
 def _h_retour(company, user, payload):
     iv = _intervention(company, payload, user)
-    iv.retour_depot_le = _instant_saisie(
-        payload, _plancher(iv, 'depart_depot_le', 'arrivee_site_le'))
+    # Tour 3 — l'heure du GESTE fait hors connexion, bornée : jamais dans le
+    # futur, jamais avant l'arrivée, jamais plus de 24 h en arrière (hors
+    # bornes : heure du serveur, dite dans la note).
+    plancher = max(_plancher(iv, 'depart_depot_le', 'arrivee_site_le'),
+                   timezone.now() - RETOUR_HORS_LIGNE_MAX)
+    iv.retour_depot_le = _instant_saisie(payload, plancher)
     iv.save(update_fields=['retour_depot_le'])
     intervention_activity.log_note(
         iv, user, 'Retour dépôt enregistré' + _suffixe(payload) + '.')
-    return _deriver_statut(iv, Intervention.Statut.TERMINEE, user, {  # ACSV22
-        'intervention': iv.id, 'retour_depot_le': iv.retour_depot_le.isoformat()})
+    res = {'intervention': iv.id, 'retour_depot_le': iv.retour_depot_le.isoformat()}
+    if _pose_a_encore_des_jours(iv):
+        # Fin de journée d'une pose qui continue (jour 2 sur 4) : l'intervention
+        # ne passe PAS à « Terminée », comme le geste fait en ligne.
+        res['statut'] = iv.statut
+        return res
+    return _deriver_statut(iv, Intervention.Statut.TERMINEE, user, res)  # ACSV22
+
+
+def _pose_a_encore_des_jours(iv):
+    from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
+    jour = jour_sur_total(iv, jours_de_pose_par_chantier(iv.company, {iv.installation_id}))
+    return bool(jour) and jour['n'] < jour['total']
 
 
 def _h_cocher_materiel(company, user, payload):
@@ -288,7 +312,7 @@ def _h_consommation_ligne(company, user, payload):
     """F11 — pose la quantité réellement utilisée d'une ligne de consommation
     (last-write-wins : on remplace, jamais d'incrément). Ne valide PAS la
     réconciliation (la validation reste une action en ligne explicite)."""
-    iv = _intervention(company, payload, user)
+    iv = _intervention(company, payload, user, _portee_du_bureau)
     cons = field_capture.ensure_consommation(iv)
     if not field_capture.consommation_modifiable(cons):  # ACHT30
         raise FieldOpError(field_capture.MESSAGE_CONSOMMATION_VALIDEE)
@@ -302,7 +326,7 @@ def _h_consommation_ligne(company, user, payload):
         raise FieldOpConflit(conflicts.MESSAGE, {
             'ligne': ligne.id,
             'quantite_utilisee': str(ligne.quantite_utilisee),
-            'justification': ligne.justification,
+            'justification': texte_libre.sans_montant(ligne.justification, user, ligne, 'justification'),
             'date_modification': ligne.date_modification.isoformat(),
         })
     from decimal import Decimal, InvalidOperation
@@ -314,17 +338,28 @@ def _h_consommation_ligne(company, user, payload):
         if (not ligne.quantite_utilisee.is_finite()
                 or ligne.quantite_utilisee != ligne.quantite_utilisee.to_integral_value()):
             raise FieldOpError(field_capture.MESSAGE_QTE_ENTIERE_F11)  # AAPV52
+    sortie = {}
     if 'justification' in payload:
-        ligne.justification = (payload.get('justification') or '').strip()
+        nouvelle = (payload.get('justification') or '').strip()
+        if texte_libre.ecrire(ligne, 'justification', nouvelle, user):
+            if nouvelle != ligne.justification:
+                from .auteurs_textes import noter_retouche
+                noter_retouche(ligne, 'justification', user)   # il en devient l'auteur
+            ligne.justification = nouvelle
+        else:
+            # Elle porte un montant réservé au bureau : jamais écrasée, quoi
+            # que ce profil envoie ; la quantité, elle, est posée. L'op le dit.
+            sortie = {'champs_ignores': [
+                {'champ': 'justification', 'motif': texte_libre.MOTIF_RESERVE}]}
     ligne.save(update_fields=[
         'quantite_utilisee', 'justification', 'date_modification'])
-    return {'ligne': ligne.id,
-            'quantite_utilisee': str(ligne.quantite_utilisee)}
+    return dict(sortie, ligne=ligne.id,
+                quantite_utilisee=str(ligne.quantite_utilisee))
 
 
 def _h_reserve(company, user, payload):
     """F16 — crée une réserve (punch-list). Idempotente par sa clé d'op."""
-    iv = _intervention(company, payload, user)
+    iv = _intervention(company, payload, user, _portee_du_bureau)
     if not field_capture.intervention_modifiable(iv):  # ACHT30
         raise FieldOpError(field_capture.MESSAGE_INTERVENTION_VALIDEE)
     from .models import Reserve
@@ -396,7 +431,9 @@ def _h_terminer(company, user, payload):
     le terminal peut la rejouer après avoir téléversé la photo manquante."""
     from .services import TransitionRefusee, changer_statut_intervention
 
-    iv = _intervention(company, payload, user)
+    # Valider est une écriture du bureau : l'équipe n'y ouvre rien de plus.
+    iv = _intervention(company, payload, user, *(
+        [_portee_du_bureau] if payload.get('statut') == Intervention.Statut.VALIDEE else []))
     statut = (payload.get('statut') or Intervention.Statut.TERMINEE)
     if statut not in Intervention.Statut.values:
         raise FieldOpError('Statut inconnu.')
@@ -404,6 +441,10 @@ def _h_terminer(company, user, payload):
     if statut not in (Intervention.Statut.TERMINEE,
                       Intervention.Statut.VALIDEE):
         raise FieldOpError('Statut non admis par la synchro.')
+    if statut == Intervention.Statut.VALIDEE:  # ACHT1529 — valider reste au bureau
+        from .droits_intervention import MESSAGE_RESERVE_AU_BUREAU, gere_les_interventions
+        if not gere_les_interventions(user):
+            raise FieldOpError(MESSAGE_RESERVE_AU_BUREAU)
     try:
         recu = changer_statut_intervention(iv, statut, user)
     except TransitionRefusee as exc:
@@ -554,6 +595,9 @@ def _apply_one(company, user, op):
             payload['_client_ts'] = saisie
         if op.get('base_updated_at') and not payload.get('base_updated_at'):
             payload['base_updated_at'] = op.get('base_updated_at')
+    # N° 11 — hors ligne non plus, un champ réservé au bureau n'est jamais
+    # écrasé : chaque geste en décide sur la valeur EN BASE
+    # (``texte_libre.ecrire``), l'élément est accepté, son résultat le dit.
     try:
         with transaction.atomic():
             result = handler(company, user, payload)

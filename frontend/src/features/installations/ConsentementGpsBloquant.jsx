@@ -26,7 +26,7 @@ export function consentementBloquant(consentement) {
   return ['a_accepter', 'revoque'].includes(consentement?.statut)
 }
 
-export default function ConsentementGpsBloquant({ consentement, onAccepte }) {
+export default function ConsentementGpsBloquant({ consentement, onAccepte, barre = null }) {
   const [busy, setBusy] = useState(false)
   const [erreur, setErreur] = useState(null)
   const retire = consentement?.statut === 'revoque'
@@ -43,34 +43,36 @@ export default function ConsentementGpsBloquant({ consentement, onAccepte }) {
   }
 
   return (
-    <div className="mx-auto flex min-h-[70vh] max-w-2xl flex-col justify-center p-3 sm:p-4"
-      data-testid="gps-consentement-bloquant">
-      <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4"
-        role="region" aria-labelledby="gps-cgu-titre">
-        <h1 id="gps-cgu-titre" className="flex items-center gap-2 text-base font-semibold">
-          {retire
-            ? <ShieldAlert className="size-5 text-warning" aria-hidden="true" />
-            : <ShieldCheck className="size-5 text-primary" aria-hidden="true" />}
+    // `barre` : au téléphone, « Ma journée » passe la sienne ; l'écran prend alors son cadre plein.
+    <div className={`chantiers-v2 ch-cgu${barre ? ' ch-journee' : ''}`} data-testid="gps-consentement-bloquant">
+      <section className="ch-cgu__bloc" role="region" aria-labelledby="gps-cgu-titre">
+        <h1 id="gps-cgu-titre" className="ch-cgu__titre">
           Conditions d&apos;utilisation — géolocalisation pendant vos missions
         </h1>
         {retire ? (
-          <p className="text-sm" data-testid="gps-consentement-retire">
-            Votre accord a été retiré : l&apos;accès aux missions est suspendu.
-            Adressez-vous à votre responsable.
+          <p className="ch-cgu__chapeau" data-testid="gps-consentement-retire">
+            <ShieldAlert className="size-5" aria-hidden="true" />
+            <span>Votre accord a été retiré : l&apos;accès aux missions est suspendu.
+            Adressez-vous à votre responsable.</span>
           </p>
         ) : (
-          <p className="text-sm font-medium">
-            L&apos;accès aux missions nécessite votre accord.
+          <p className="ch-cgu__chapeau">
+            <ShieldCheck className="size-5" aria-hidden="true" />
+            <span>L&apos;accès aux missions nécessite votre accord.</span>
           </p>
         )}
-        <NoticeGeoloc notice={notice} />
-        {erreur && <p className="text-[12px] text-warning" role="alert">{erreur}</p>}
+        {notice && <div className="ch-cgu__notice"><NoticeGeoloc notice={notice} /></div>}
+      </section>
+      {/* Le bouton vient APRÈS la notice, jamais collé en bas : elle se parcourt avant l'accord. */}
+      <div className="ch-cgu__pied">
+        {erreur && <p className="ch-cgu__erreur" role="alert">{erreur}</p>}
         {!retire && (
-          <Button onClick={accepter} loading={busy} disabled={busy}>
+          <Button className="ch-journee__or" onClick={accepter} loading={busy} disabled={busy}>
             J&apos;ai lu et j&apos;accepte
           </Button>
         )}
-      </section>
+      </div>
+      {barre && <div className="ch-cgu__barre">{barre}</div>}
     </div>
   )
 }

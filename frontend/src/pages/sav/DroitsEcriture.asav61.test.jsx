@@ -34,6 +34,7 @@ import SavAlarmesPage from './SavAlarmesPage'
 import KbArticlesPage from './KbArticlesPage'
 import ProblemesPage from './ProblemesPage'
 import { EquipementDetail } from './EquipementsPage'
+import { BoutonExportExcel } from './SavCommun'
 
 afterEach(cleanup)
 
@@ -44,6 +45,9 @@ const ROLES = {
   // ADRG39 — le rebut exige aussi `equipement_gerer` (Technicien responsable).
   responsable_parc: { role: 'responsable', role_nom: 'Technicien responsable',
     permissions: ['sav_voir', 'equipement_voir', 'equipement_gerer'] },
+  exportateur: { role: 'responsable', role_nom: 'Responsable', permissions: ['sav_voir', 'sav_export'] },
+  // Compte hérité sans rôle fin : le palier décide, comme côté serveur.
+  herite: { role: 'responsable', role_nom: '', permissions: [] },
 }
 const monter = (ui, profil) => render(
   <Provider store={configureStore({ reducer: { auth: (s = ROLES[profil]) => s } })}>
@@ -98,5 +102,20 @@ describe('ASAV61 — gestes d\'écriture selon le rôle', () => {
     cleanup()
     monter(<EquipementDetail equipement={equipement} onClose={() => {}} onSaved={() => {}} />, 'responsable_parc')
     expect(await screen.findByRole('button', { name: /Mettre au rebut/ })).toBeInTheDocument()
+  })
+})
+
+// P47-07 — le Technicien voyait « Exporter Excel » puis recevait « Droit « Exporter » manquant (sav_export) ».
+describe('P47-07 — « Exporter Excel » selon sav_export', () => {
+  const bouton = () => screen.queryByRole('button', { name: /Exporter Excel/ })
+
+  it.each(['tickets', 'equipements'])('%s : absent sans le droit, présent avec', (cible) => {
+    monter(<BoutonExportExcel cible={cible} ids={[1]} />, 'normal')
+    expect(bouton()).toBeNull()
+    for (const profil of ['exportateur', 'herite']) {
+      cleanup()
+      monter(<BoutonExportExcel cible={cible} ids={[1]} />, profil)
+      expect(bouton()).toBeInTheDocument()
+    }
   })
 })

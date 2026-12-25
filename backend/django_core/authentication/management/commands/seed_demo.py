@@ -44,6 +44,33 @@ class Command(BaseCommand):
                  'de cause — crée des comptes à mot de passe connu).',
         )
 
+    #: ACHT1506 — le prénom et le nom de chaque compte de démonstration : un
+    #: écran affiche une personne, jamais « demo_admin@taqinor.local ».
+    NOMS_DES_COMPTES = {
+        'demo_admin': ('Nadia', 'Berrada'),
+        'demo_resp': ('Karim', 'Tahiri'),
+        'demo_tech': ('Youssef', 'Technicien'),
+        'demo_tech2': ('Hamza', 'Ouazzani'),
+        'demo_portail': ('Client', 'Portail'),
+        # Comptes de la société complète (``seed_demo_company``).
+        'demo_admin_full': ('Salma', 'Chraibi'),
+        'demo_resp_full': ('Mehdi', 'Lahlou'),
+    }
+
+    def _identite(self, username):
+        prenom, nom = self.NOMS_DES_COMPTES[username]
+        return {'first_name': prenom, 'last_name': nom}
+
+    def _nommer_les_comptes(self, company):
+        """ACHT1506 — base déjà semée : nomme les comptes de démonstration
+        de CETTE société restés sans prénom NI nom. Un nom déjà saisi n'est
+        jamais touché ; rejouer ne change rien."""
+        from authentication.models import CustomUser
+        for username in self.NOMS_DES_COMPTES:
+            CustomUser.objects.filter(
+                company=company, username=username, first_name='', last_name='',
+            ).update(**self._identite(username))
+
     @transaction.atomic
     def handle(self, *args, **options):
         # ERR88 — refus en production. Cette commande crée demo_admin/demo_resp
@@ -81,6 +108,7 @@ class Command(BaseCommand):
         if not created and company.produits.exists():
             # QAH12 — les bases déjà semées reçoivent aussi le portail + SAV
             # (idempotent : rien n'est recréé s'ils existent).
+            self._nommer_les_comptes(company)
             self._seed_portail_et_sav(company)
             self._seed_chantier_terrain(company)
             self.stdout.write(self.style.WARNING(
@@ -100,6 +128,7 @@ class Command(BaseCommand):
             username='demo_admin',
             defaults={
                 'email': 'demo_admin@taqinor.local',
+                **self._identite('demo_admin'),
                 'role_legacy': CustomUser.ROLE_ADMIN,
                 'company': company,
                 'is_staff': True,
@@ -118,6 +147,7 @@ class Command(BaseCommand):
             username='demo_resp',
             defaults={
                 'email': 'demo_resp@taqinor.local',
+                **self._identite('demo_resp'),
                 'role_legacy': CustomUser.ROLE_RESPONSABLE,
                 'company': company,
             },
@@ -364,6 +394,7 @@ class Command(BaseCommand):
         # F4 — la base NEUVE reçoit aussi le chantier démo terrain (technicien,
         # GPS, intervention « Pose » du jour) : idempotent.
         self._seed_chantier_terrain(company)
+        self._nommer_les_comptes(company)
 
         self.stdout.write(self.style.SUCCESS(
             '\nDemo data seeded for "TAQINOR Démo".\n'
@@ -410,6 +441,7 @@ class Command(BaseCommand):
             user = CustomUser(
                 username=self.PORTAIL_USERNAME,
                 email='demo_portail@taqinor.local',
+                **self._identite(self.PORTAIL_USERNAME),
                 company=company, role=role,
                 portee=CustomUser.PORTEE_PORTAIL_CLIENT,
                 portail_client_id=client.id,
@@ -471,8 +503,7 @@ class Command(BaseCommand):
                 username=username,
                 defaults={
                     'email': f'{username}@taqinor.local',
-                    'first_name': 'Youssef',
-                    'last_name': 'Technicien',
+                    **self._identite(username),
                     'role_legacy': CustomUser.ROLE_NORMAL,
                     'company': company,
                     'role': role,

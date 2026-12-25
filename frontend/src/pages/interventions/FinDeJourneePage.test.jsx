@@ -1,0 +1,169 @@
+// La page ouverte par son adresse, avec le VRAI client HTTP et son message commun.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { AxiosError } from 'axios'
+
+const toasts = vi.hoisted(() => [])
+vi.mock('../../lib/toast', async (vrai) => {
+  const v = await vrai()
+  return { ...v, toastError: (m) => { toasts.push(m) } }
+})
+vi.mock('../../lib/monitoring', async () => (await import('../../test/mocksMaJournee')).monitoringMuet())
+
+// La vraie « Fin de journée », sauf quand un cas ne juge que la page autour.
+const doublure = vi.hoisted(() => ({ active: false, terminee: null }))
+vi.mock('../../features/installations/terrain/FinDeJournee', async (vrai) => {
+  const { default: Vraie, ...reste } = await vrai()
+  function Choisie(props) {
+    if (!doublure.active) return <Vraie {...props} />
+    doublure.terminee = props.onTerminee
+    return <p>Fin de journée de {props.stop.id}</p>
+  }
+  return { ...reste, default: Choisie }
+})
+
+import api from '../../api/axios'
+import { finDeCoupure } from '../../lib/apiError'
+import { FinDeJourneePage } from './MaJourneePage'
+import { ConfirmContext } from '../../providers/confirm-context'
+import { binaryOutbox, fieldOutbox, FIELD_OPS, queuePhoto, withOfflineFallback } from '../../features/installations/offline/fieldOutbox'
+import installationsApi from '../../api/installationsApi'
+import { readCache } from '../../features/offlinesync/readCache'
+import { todayLocalIso } from '../../lib/dateLocale'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
+
+const TOURNEE = exempleContrat('installations', 'ma_tournee_journee')
+const ARRET = { ...TOURNEE.stops[0], statut: 'sur_site', retour_depot_le: null, jour_chantier: { n: 2, total: 4 } }
+const TOURNEE_DU_JOUR = todayLocalIso()
+const adaptateur = api.defaults.adapter
+let coupe = false
+
+beforeEach(() => {
+  coupe = false
+  toasts.length = 0
+  localStorage.clear()
+  finDeCoupure()
+  api.defaults.adapter = async (config) => {
+    if (coupe) throw new AxiosError('Network Error', 'ERR_NETWORK', config)
+    const data = config.url.includes('ma-tournee') ? { ...TOURNEE, stops: [ARRET] } : config.url.includes('historique') ? [] : {}
+    return { status: 200, data, headers: {}, config, statusText: '' }
+  }
+})
+afterEach(async () => {
+  api.defaults.adapter = adaptateur
+  await Promise.all([fieldOutbox.clear(), binaryOutbox.clear(), readCache.vider()])
+})
+
+it('T4-FIN-2 — terminer sans réseau, mot compris : gardé et dit ; « Connexion perdue » ne sort jamais', async () => {
+  render(
+    <ConfirmContext.Provider value={() => Promise.resolve(true)}>
+      <MemoryRouter initialEntries={[`/ma-journee/fin-de-journee/${ARRET.id}`]}>
+        <Routes><Route path="/ma-journee/fin-de-journee/:id" element={<FinDeJourneePage />} /></Routes>
+      </MemoryRouter>
+    </ConfirmContext.Provider>)
+  await userEvent.type(await screen.findByLabelText("Note pour l'équipe de demain"), 'Quatre rails')
+  coupe = true
+  await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
+  expect(await screen.findByText(/Journée terminée à .*Gardé sur le téléphone, envoyé au retour du réseau/)).toBeInTheDocument()
+  await waitFor(async () => expect((await fieldOutbox.pending()).map((o) => o.op_type)).toEqual([FIELD_OPS.RETOUR]))
+  expect(await binaryOutbox.count()).toBe(1)
+  expect(toasts).toEqual([])
+})
+
+describe('un geste gardé dans la file ne déclenche jamais « Connexion perdue »', () => {
+  const cocher = () => withOfflineFallback(() => installationsApi.cocherChecklist(12, { cle: 'a', fait: true }),
+    FIELD_OPS.COCHER_CHECKLIST, { chantier: 12, cle: 'a', fait: true })
+  // Ce que le cadre de l'ERP lit en arrivant sur « Ma journée », sans rien demander de muet.
+  const lireLeCadre = () => Promise.allSettled([api.get('/notifications/attention-summary/'), api.get('/parametres/')])
+  let enLigne
+  beforeEach(() => { enLigne = vi.spyOn(window.navigator, 'onLine', 'get') })
+  afterEach(() => enLigne.mockRestore())
+
+  it.each([['téléphone hors ligne', false], ['réseau mort, téléphone « en ligne »', true]])('%s : coche puis écran suivant, aucun message', async (_nom, etat) => {
+    coupe = true
+    enLigne.mockReturnValue(etat)
+    expect(await cocher()).toMatchObject({ queued: true })
+    await lireLeCadre()
+    expect(toasts).toEqual([])
+  })
+  it('photo prise hors ligne puis écran suivant : aucun message', async () => {
+    coupe = true
+    enLigne.mockReturnValue(false)
+    await queuePhoto(new File(['x'], 'p.jpg', { type: 'image/jpeg' }), { intervention: 4, slot: 'rails' })
+    await lireLeCadre()
+    expect(toasts).toEqual([])
+  })
+  it('sans aucun geste, une lecture hors ligne ne dit rien ; une écriture perdue se dit', async () => {
+    coupe = true
+    enLigne.mockReturnValue(false)
+    await lireLeCadre()
+    expect(toasts).toEqual([])
+    await Promise.allSettled([api.post('/installations/essai/', {})])
+    expect(toasts).toHaveLength(1)
+  })
+  it('le réseau revenu, une nouvelle coupure sans geste est redite une fois', async () => {
+    coupe = true
+    await cocher()
+    coupe = false
+    await lireLeCadre()
+    coupe = true
+    await lireLeCadre()
+    expect(toasts).toHaveLength(1)
+    expect(toasts[0]).toMatch(/Connexion perdue/)
+  })
+})
+
+describe('Page gardée quand le réseau tombe', () => {
+  const TITRE = `Fin de journée de ${ARRET.id}`
+
+  const ouvrir = () => render(
+    <MemoryRouter initialEntries={[`/ma-journee/fin-de-journee/${ARRET.id}`]}>
+      <Routes><Route path="/ma-journee/fin-de-journee/:id" element={<FinDeJourneePage />} /></Routes>
+    </MemoryRouter>)
+
+  beforeEach(() => { doublure.active = true })
+  afterEach(() => { doublure.active = false })
+
+  describe('Fin de journée ouverte par son adresse', () => {
+    it('terminer sans réseau ne vide pas l’écran, et la rouvrir sans réseau la montre', async () => {
+      const { unmount } = ouvrir()
+      await screen.findByText(TITRE)
+      coupe = true
+      await act(() => doublure.terminee(null))
+      expect(screen.getByText(TITRE)).toBeInTheDocument()
+      unmount()
+      ouvrir()
+      expect(await screen.findByText(TITRE)).toBeInTheDocument()
+    })
+
+    it('jamais lue et sans réseau : la panne est dite, pas « pas dans votre journée »', async () => {
+      coupe = true
+      ouvrir()
+      expect(await screen.findByText(/Journée non chargée/)).toBeInTheDocument()
+      coupe = false
+      await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+      await waitFor(() => expect(screen.getByText(TITRE)).toBeInTheDocument())
+    })
+  })
+})
+
+describe('réseau muet (connecté, aucune réponse)', () => {
+  it('la journée gardée s’affiche avec son heure et le bouton retour ; la réponse tardive la remplace', async () => {
+    await readCache.put('tournee', TOURNEE_DU_JOUR, [ARRET])
+    let repondre
+    const normal = api.defaults.adapter
+    api.defaults.adapter = (config) => (config.url.includes('ma-tournee')
+      ? new Promise((ok) => { repondre = () => ok(normal(config)) }) : normal(config))
+    render(
+      <MemoryRouter initialEntries={[`/ma-journee/fin-de-journee/${ARRET.id}`]}>
+        <Routes><Route path="/ma-journee/fin-de-journee/:id" element={<FinDeJourneePage />} /></Routes>
+      </MemoryRouter>)
+    expect(await screen.findByText(/^données de \d{2}:\d{2}$/, {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retour à Ma journée' })).toBeInTheDocument()
+    await act(async () => { repondre() })
+    expect(await screen.findByText("rempli par l'appli")).toBeInTheDocument()
+    expect(toasts).toEqual([])
+  })
+})

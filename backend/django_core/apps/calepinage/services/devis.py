@@ -23,6 +23,7 @@ from __future__ import annotations
 import logging
 
 from .devis_apercu import sans_onduleur_du_devis
+from .porte_pans_superposes import refuser_pans_superposes
 
 logger = logging.getLogger(__name__)
 
@@ -263,13 +264,13 @@ def avertissements_sans_montant(avertissements):
     return sans_montant(avertissements)
 
 
-def _apercu_de_ventes(devis, layout, user, designations):
+def _apercu_de_ventes(devis, layout, user, designations, **version):
     """ACAL1320 — la resynchronisation jouée puis annulée par ventes (``apercu_de_resynchronisation``) et
     son refus de statut (``SyncLayoutError``), passés par ce module (même cliquet)."""
     from apps.ventes.services import SyncLayoutError, apercu_de_resynchronisation
 
     try:
-        return apercu_de_resynchronisation(devis, layout, user, designations=designations), None
+        return apercu_de_resynchronisation(devis, layout, user, designations=designations, **version), None
     except SyncLayoutError as refus:
         return None, refus
 
@@ -569,6 +570,7 @@ def generer_devis(calepinage, *, user=None, taux_tva=None,
 
     verifier_avant_publication(calepinage, geste=GESTE_DEVIS)
     layout = _layout_des_surfaces(_exiger_layout(calepinage), surfaces_chiffrees)
+    refuser_pans_superposes(calepinage)
     company = calepinage.company
     lead, client = _lead_et_client(calepinage)
     _refuser_lead_agricole(lead)
@@ -1324,7 +1326,8 @@ def _rattacher_au_brouillon(calepinage, layout, devis, lead, montants,
     if (resultat or {}).get('inchange'):
         rafraichir_etudes_du_devis(devis)  # ACON85 — l'ombrage lié est servi
     _garde_taille(devis, calepinage, confirmer_taille)  # R2-17
-    poser_layout_hash(devis, empreinte)
+    if not (resultat or {}).get('inchange'):  # rien d'écrit : le devis garde l'empreinte de ce qu'il porte
+        poser_layout_hash(devis, empreinte)
     _poser_affiche(calepinage, devis)
     if journal is not None:
         journal['avertissements'] = list((resultat or {}).get('avertissements') or ())
@@ -1656,6 +1659,7 @@ def _avant_resynchro(calepinage, devis_id):
     variante = variante_portant_le_devis(calepinage, devis_id)
     if variante is not None:
         layout = _exiger_layout(variante)
+    refuser_pans_superposes(variante or calepinage)
     # ACAL373 — agricole / multi-villa : la raison de l'écran, 409, rien n'est
     # écrit (le refus de STATUT reste celui de ventes, revision_possible compris).
     from apps.ventes.selectors_calepinage import raison_lecture_seule_conception
@@ -1692,11 +1696,12 @@ def _devis_a_resynchroniser(calepinage, variante, layout, surfaces_chiffrees):
     return devis, layout
 
 
-def _designations_de(porteur, *, apercu_confirme=False):
+def _designations_de(porteur, *, apercu_confirme=False, montre=False):
     """D-ACAL-148 / 159 / 164 — les désignations de l'étape Électrique que la resynchro (et son
     aperçu) transmet à ``ventes``, qui les juge. Revue du 26/11 (D-ACAL-73) — ``apercu_confirme`` :
-    la resynchro a été confirmée sur la carte d'aperçu ; sans lui, un devis ENVOYÉ ne les reçoit pas."""
-    return {'onduleur': _onduleur_designe(porteur), 'batterie': _batterie_designee(porteur),
+    la resynchro a été confirmée sur la carte d'aperçu ; sans lui, un devis ENVOYÉ ne les reçoit pas.
+    ``montre`` : l'assistant a déjà affiché l'ancien et le nouveau total."""
+    return {'onduleur': _onduleur_designe(porteur), 'batterie': _batterie_designee(porteur), 'total_montre': montre,
             'apercu_confirme': bool(apercu_confirme), 'onduleur_ecarte': _onduleur_repris_ecarte(porteur)}
 
 
@@ -1806,7 +1811,7 @@ def resynchroniser_devis(calepinage, *, user=None,
     devis, layout = _devis_a_resynchroniser(calepinage, variante, layout, surfaces_chiffrees)
     if version_si_envoye:  # critique lot 69, point 6 : la route Ventes garde son comportement d'avant le lot
         _refuser_envoye_signe(devis)
-    designations = _designations_de(variante or calepinage, apercu_confirme=apercu_confirme)
+    designations = _designations_de(variante or calepinage, apercu_confirme=apercu_confirme, montre=version_annoncee)
     _exiger_apercu_a_jour(devis, layout, designations, apercu_confirme, jeton_apercu)
 
     envoye = version_si_envoye and cree_une_version(calepinage, variante, devis)

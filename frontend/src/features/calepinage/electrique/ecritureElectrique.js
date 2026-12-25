@@ -46,7 +46,8 @@ export const PORTE_RACCORDEMENT = {
 export const sansRefus = (err) => !err?.response || err.response.status >= 500
 
 /** Chaque clé envoyée se retrouve-t-elle telle quelle dans le document relu ? */
-export const estEnregistre = (corps, lu) => Object.entries(corps).every(([cle, v]) => memeReglage(lu?.[cle], v))
+export const estEnregistre = (corps, lu) => Object.entries(corps).every(([cle, v]) => (
+  memeReglage(lu?.[cle], typeof v === 'string' ? v.trim() : v))) // le serveur range un texte sans ses espaces de bord
 
 /** La phrase d'une écriture restée sans réponse (ou jamais relue) ; `null` quand le serveur a répondu un refus. */
 export function phraseSansReponse(err) {

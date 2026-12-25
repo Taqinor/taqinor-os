@@ -15,6 +15,8 @@ Couvre :
     anti-conflit FG300) → non résolue, aucune proposition ;
   * la garde fenêtre vide/None/inversée ;
   * le scope société (aucune intervention d'une autre société) ;
+  * les absences (ACHT1900, personne ou équipe) : jamais de destinataire absent,
+    capacité réduite d'autant ;
   * l'endpoint nivellement-charge : 200, lecture pour tout rôle, 409 fenêtre
     inversée.
 
@@ -28,11 +30,14 @@ import itertools
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Client
-from apps.installations.models import Installation, Intervention
+from apps.installations.models import (
+    Equipe, IndisponibiliteRessource, Installation, Intervention,
+)
 from apps.installations.selectors import nivellement_charge
 
 User = get_user_model()
@@ -185,6 +190,92 @@ class TestNivellementProposition(TestCase):
         for prop in res['propositions']:
             if prop['vers_id'] == self.libre.id:
                 self.assertNotEqual(prop['date'], SAMEDI.isoformat())
+
+
+# ── Absences (ACHT1900) ──────────────────────────────────────────────────────
+
+class TestNivellementAbsences(TestCase):
+    """Un sur-chargé (6 interventions lun→sam, capacité 5) et un seul
+    sous-chargé « libre » (1 intervention le lundi) : sans absence, l'excédent
+    du SAMEDI part vers « libre »."""
+
+    def setUp(self):
+        self.company = make_company()
+        self.inst = make_installation(self.company)
+        self.surcharge = make_user(self.company)
+        self.libre = make_user(self.company)
+        for jour in JOURS_OUVRES + [SAMEDI]:
+            make_intervention(self.company, self.inst, jour,
+                              technicien=self.surcharge)
+        make_intervention(self.company, self.inst, LUNDI,
+                          technicien=self.libre)
+
+    def _absence(self, du, au, company=None, **cible):
+        cible = cible or {'technicien': self.libre}
+        return IndisponibiliteRessource.objects.create(
+            company=company or self.company, date_debut=du, date_fin=au,
+            **cible)
+
+    def _niveler(self):
+        return nivellement_charge(self.company, LUNDI, SEMAINE_FIN)
+
+    def _assert_samedi_non_resolu(self):
+        res = self._niveler()
+        # Le samedi ne part pas ; le vendredi, où « libre » est là, le remplace.
+        self.assertEqual([p['date'] for p in res['propositions']],
+                         [VENDREDI.isoformat()])
+        self.assertEqual(res['totaux']['nb_non_resolues'], 1)
+
+    def test_destinataire_absent_par_son_equipe_jamais_propose(self):
+        """ACHT1900 — « libre » est membre d'une équipe déclarée absente le
+        samedi. Échoue sans la correction : l'absence d'équipe était ignorée et
+        l'intervention du samedi lui était proposée."""
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe A')
+        equipe.membres.add(self.libre)
+        self._absence(SAMEDI, SAMEDI, equipe=equipe)
+        self._assert_samedi_non_resolu()
+
+    def test_destinataire_absent_en_personne_jamais_propose(self):
+        """ACHT1900 — même cas avec une absence personnelle. Échoue sans la
+        correction : le samedi lui était proposé."""
+        self._absence(SAMEDI, SAMEDI)
+        self._assert_samedi_non_resolu()
+
+    def test_absence_reduit_la_marge_du_destinataire(self):
+        """ACHT1900 — « libre » absent du mardi au vendredi : capacité 1, déjà
+        prise le lundi. Échoue sans la correction : sa marge restait de 4."""
+        self._absence(MARDI, VENDREDI)
+        res = self._niveler()
+        self.assertEqual(res['propositions'], [])
+
+    def test_absence_reduit_la_capacite_du_surcharge(self):
+        """ACHT1900 — un jour ouvré d'absence (week-end non compté) abaisse la
+        capacité à 4. Échoue sans la correction : capacité 5, sans
+        ``jours_absents``."""
+        self._absence(VENDREDI, SEMAINE_FIN, technicien=self.surcharge)
+        ligne = self._niveler()['surcharges'][0]
+        self.assertEqual(
+            (ligne['capacite'], ligne['jours_absents'], ligne['exces']),
+            (4, 1, 2))
+
+    def test_absence_hors_fenetre_ou_autre_societe_ignoree(self):
+        """ACHT1900 — ni une absence hors fenêtre ni celle saisie par une autre
+        société n'écartent « libre »."""
+        avant = LUNDI - datetime.timedelta(days=7)
+        self._absence(avant, avant)
+        self._absence(LUNDI, SEMAINE_FIN, company=make_company())
+        res = self._niveler()
+        self.assertEqual(res['propositions'][0]['date'], SAMEDI.isoformat())
+        self.assertEqual(res['propositions'][0]['vers_id'], self.libre.id)
+
+    def test_absence_retiree_ignoree(self):
+        """ACHT1900 — une ligne retirée (``retiree_le`` posé) ne compte plus."""
+        ligne = self._absence(SAMEDI, SAMEDI)
+        ligne.retiree_le = timezone.now()
+        ligne.save(update_fields=['retiree_le'])
+        res = self._niveler()
+        self.assertEqual(res['propositions'][0]['date'], SAMEDI.isoformat())
+        self.assertEqual(res['propositions'][0]['vers_id'], self.libre.id)
 
 
 # ── Fenêtrage & gardes ────────────────────────────────────────────────────────

@@ -382,6 +382,29 @@ class DepotReelTests(unittest.TestCase):
         valeurs, _ = ccd.valeurs_serveur("ged.services.PIECE_TYPES")
         self.assertEqual(valeurs, {"cin", "facture", "bl"})
 
+    OCTROI = ("roles.permissions_registre.OCTROIS_LECTURE."
+              "installations.InstallationViewSet")
+
+    def test_entree_d_octroi_absente_est_un_motif(self):
+        valeurs, motif = ccd.valeurs_serveur(
+            self.OCTROI.replace("InstallationViewSet", "VueInconnue"))
+        self.assertIsNone(valeurs)
+        self.assertIn("VueInconnue", motif)
+
+    def test_octroi_de_lecture_des_chantiers_egal_dans_les_deux_sens(self):
+        # Chantiers L5 : la page et sa route lisent le MEME droit. La garde ne
+        # refuse qu'un code invente par l'ecran ; ici un code ajoute au serveur
+        # et oublie a l'ecran rougit aussi.
+        serveur, motif = ccd.valeurs_serveur(self.OCTROI)
+        self.assertIsNotNone(serveur, motif)
+        source = (ccd.FRONT_SRC / "features/installations/gardesLecture.js"
+                  ).read_text(encoding="utf-8")
+        code, _, masque = ccd.scan_js(source)
+        marqueur = next(m for m in ccd.MARQUEUR.finditer(source)
+                        if m.group("cible") == self.OCTROI)
+        ecran, motif = ccd.valeurs_frontend(code, masque, marqueur.end())
+        self.assertEqual(ecran, serveur, motif)
+
     def test_le_depot_est_vert_et_porte_au_moins_un_marqueur(self):
         constats, verifiees = ccd.analyser()
         self.assertEqual(constats, [], "la garde de vocabulaire rougit")

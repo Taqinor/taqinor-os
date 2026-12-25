@@ -10,6 +10,7 @@ Run :
     python manage.py test apps.installations.tests_fg77_readiness -v2
 """
 import itertools
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -20,10 +21,12 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.crm.models import Client, Lead
 from apps.ventes.models import Devis, LigneDevis
 from apps.stock.models import Produit
-from apps.installations.models import Installation
+from apps.installations.date_de_pose import marquer_estampille
+from apps.installations.models import Installation, Intervention
 from apps.installations.services import (
     create_installation_from_devis, compute_chantier_readiness,
 )
+from core.dates import aujourd_hui_local
 
 User = get_user_model()
 _seq = itertools.count(1)
@@ -68,6 +71,8 @@ def make_chantier(company, user, lines):
             devis=devis, produit=produit, designation=produit.nom,
             quantite=Decimal(str(qte)), prix_unitaire=Decimal('100'))
     inst, _ = create_installation_from_devis(devis, user, company)
+    inst.dossier_statut = Installation.DossierStatut.APPROUVE
+    inst.save(update_fields=['dossier_statut'])
     return inst
 
 
@@ -84,7 +89,7 @@ class TestFG77Readiness(TestCase):
         self.api = auth(self.user)
 
     def test_ready_when_stock_dossier_planning_ok(self):
-        """Tout disponible, dossier non concerné, date planifiée → prêt."""
+        """Tout disponible, dossier approuvé, date planifiée → prêt."""
         panneau = make_produit(self.company, 'Panneau', stock=50)
         inst = make_chantier(self.company, self.user, [(panneau, 10)])
         inst.date_pose_prevue = '2026-07-01'
@@ -138,6 +143,28 @@ class TestFG77Readiness(TestCase):
         res = compute_chantier_readiness(inst)
         self.assertEqual(_check(res, 'planning')['statut'], 'avertissement')
         self.assertTrue(res['pret'])
+
+    def test_planning_dit_la_date_de_pose_pas_l_estampille(self):
+        """S8 — le contrôle « planning » dit la date de la règle commune :
+        sans la correction il servait la colonne ``date_pose_prevue`` (J+10
+        au lieu de J+2, puis « défini » sur la seule date estampillée)."""
+        panneau = make_produit(self.company, 'Panneau', stock=50)
+        inst = make_chantier(self.company, self.user, [(panneau, 10)])
+        jour = aujourd_hui_local()
+        inst.date_pose_prevue = jour + timedelta(days=10)
+        marquer_estampille(inst)
+        inst.save(update_fields=['date_pose_prevue', 'custom_data'])
+        res = compute_chantier_readiness(inst)
+        self.assertEqual(_check(res, 'planning')['statut'], 'avertissement')
+        self.assertIsNone(res['planning']['date_pose_prevue'])
+        pose = jour + timedelta(days=2)
+        Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=pose)
+        res = compute_chantier_readiness(inst)
+        self.assertEqual(_check(res, 'planning')['detail'], pose.isoformat())
+        self.assertEqual(res['planning'],
+                         {'date_pose_prevue': pose.isoformat(), 'defini': True})
 
     def test_endpoint_returns_readiness(self):
         panneau = make_produit(self.company, 'Panneau', stock=3)

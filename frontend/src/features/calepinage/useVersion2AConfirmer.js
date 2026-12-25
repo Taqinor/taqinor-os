@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import calepinageApi from '../../api/calepinageApi'
 import { ECRITURE_LENTE, relireApresEcriture } from './delaiReseau'
 import { refusServeur } from './commun/refusServeur'
@@ -41,7 +41,7 @@ const attendreRelectureVersion = () => new Promise((resolve) => {
   globalThis.setTimeout(resolve, INTERVALLE_RELECTURE_VERSION_MS)
 })
 /** La relecture d'une création de version restée sans réponse : 3 minutes au plus, une lecture toutes les 10 s. */
-export const relireCreationVersion = (lire, estFaite) => relireApresEcriture(lire, estFaite, {
+export const relireCreationVersion = (lire, estFaite, options = {}) => relireApresEcriture(lire, estFaite, { ...options,
   essais: 1 + DUREE_RELECTURE_VERSION_MS / INTERVALLE_RELECTURE_VERSION_MS, attendre: attendreRelectureVersion })
 
 /* Lot 69 (A3) — la création d'une version dont la réponse n'est pas revenue (délai dépassé, réseau) a pu aboutir : le
@@ -77,6 +77,8 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
   const [etat, setEtat] = useState(null)
   const corpsRef = useRef({})
   const enVol = useRef(false)
+  const monte = useRef(true) // écran quitté : la relecture d'une création s'arrête
+  useEffect(() => { monte.current = true; return () => { monte.current = false } }, [])
 
   // Le droit de passer outre est celui que le serveur SERT dans le détail du calepinage (`permissions.peut_deroger`), lu
   // seulement quand l'aperçu annonce un refus que la dérogation lèverait ; illisible = pas de droit (le bouton reste caché).
@@ -119,7 +121,7 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
     } catch {
       return null // la relecture échoue aussi : rien n'est affirmé, le message dit de patienter
     }
-  }, (creee) => creee != null)
+  }, (creee) => creee != null, { poursuivre: () => monte.current })
 
   const confirmer = async () => {
     const jeton = etat?.apercu?.jeton

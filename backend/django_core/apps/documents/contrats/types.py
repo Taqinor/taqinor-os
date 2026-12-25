@@ -174,6 +174,8 @@ CODE_MONTANT_FIGE = 'montant_fige'
 CODE_PAIEMENT_NON_ENREGISTRE = 'paiement_non_enregistre'
 #: Envoi par WhatsApp : la fiche du client ne porte aucun numéro utilisable (409).
 CODE_SANS_TELEPHONE = 'sans_telephone'
+#: Envoi par WhatsApp : le client a demandé à ne plus être contacté (409).
+CODE_CLIENT_OPPOSE = 'client_oppose'
 #: Signature à distance : l'acte a été refait depuis la lecture du client (409).
 CODE_DOCUMENT_MODIFIE = 'document_modifie'
 

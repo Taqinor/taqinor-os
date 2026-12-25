@@ -781,6 +781,22 @@ def etat_vente_map(rows, user=None, soldes=None) -> dict:
                 for d in rows}
 
 
+def acomptes_des_ventes(rows) -> dict:
+    """``{devis.pk: montant}`` (TEXTE) de l'ACOMPTE de chaque vente : la
+    première tranche de l'échéancier, reçue ou non, au montant du plan
+    (:func:`plan_facturation`, la source de ``solde_devis`` et du « reste à
+    payer »). Jamais le total encaissé (``paye_ttc``). ``None`` sans montant.
+    Chargé en lot : le nombre de requêtes ne grandit pas avec la liste."""
+    rows = list(rows)
+    out = {}
+    with ventes_prechargees(rows):
+        for d in rows:
+            tranches = plan_facturation(_tete_de_vente(chaine_vente(d))[0])['tranches']
+            montant = tranches[0]['montant_ttc'] if tranches else ZERO
+            out[d.pk] = _txt(montant) if montant > 0 else None
+    return out
+
+
 # ── Le lot d'une liste de devis (VNT68) ──────────────────────────────────────
 
 #: Factures chargées en lot : ce que ``_facture_etat`` et ``montant_du`` lisent.

@@ -39,6 +39,7 @@ from apps.ventes.domain.catalogue import (
     _sans_accents,
     classer_produit,
     est_article_pompage,
+    avertissements_de_longueur_dc,
     metre_cable_dc_par_paires,
     metre_cable_terre,
     paires_mppt_du_champ,
@@ -479,6 +480,17 @@ class _Recueil(list):
     def append(self, message):
         if message not in self:
             super().append(message)
+
+
+def _metre_cable_dc_dit(nb_paires, pose_cablee, avertir):
+    """Le métré de câble DC par la longueur de liaison de la pose ; une pose lue SANS longueur garde la règle
+    de départ (30 m par sens). ``avertir`` (``None`` sans câble au devis) la dit, comme une longueur
+    inhabituelle."""
+    pose = pose_cablee or {}
+    if avertir is not None:
+        for phrase in avertissements_de_longueur_dc(pose.get('longueur_dc_m', 0)):
+            avertir(phrase)
+    return metre_cable_dc_par_paires(nb_paires, pose.get('longueur_dc_m'))
 
 
 def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
@@ -1352,12 +1364,12 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     # C4/PVCBL — métrage AU MÈTRE : le DC suit les paires de MPPT, la terre
     # suit les paliers de 5 kWc (25 m de base + 15 m par palier).
     # RSIZ5 — paires DÉRIVÉES du champ et des onduleurs vendus (niveau 3).
-    ajouter('cable_dc', cable_dc, metre_cable_dc_par_paires(_paires_mppt(
+    ajouter('cable_dc', cable_dc, _metre_cable_dc_dit(_paires_mppt(
         mppt_paires, regles_2710, nb, kwp, panneau,
         [(o, quantite_onduleur(k)) for o, k in (
             ((onduleur_reseau, kw_reseau), (onduleur_hybride, kw_hybride))
             if deux_options else ((onduleur, kw_onduleur),))
-         if o is not None])))
+         if o is not None]), pose_cablee, _avertir if cable_dc is not None else None))
     ajouter('cable_terre', cable_terre, metre_cable_terre(blocs))
     # L-FORFAIT — une SEULE ligne par forfait, quantité 1, dont le prix
     # unitaire EST le total du barème (désignations inchangées). Barème absent

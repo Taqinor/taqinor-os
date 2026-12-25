@@ -1,0 +1,177 @@
+{
+ "profil": "rev_responsable",
+ "parcours": "S05",
+ "debut": "2026-12-25T02:06:24.008Z",
+ "connexion_ms": 2840,
+ "gestes": [
+  {
+   "nom": "planning charge conflit légende",
+   "vu": {
+    "charge": [
+     " En retard de 2 jours "
+    ],
+    "conflit": " Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | Pluie a…",
+    "legende": "Plein : confirmé · Contour pointillé : à confirmer par le client · Bleu nuit pointillé : proposé, à valider · …",
+    "ident": []
+   },
+   "ms": 8413,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | Météo sur les sites | Position à renseigner | Aucun risque annoncé | Pluie · Fès | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | Pluie annoncée | 2 manquent | Client à confirmer | Changer la date | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | Libre | Libre | Libre | Libre | Libre | Libre | Hôtel Al Kasbah | Marrakech · Pose | Jour 2 sur 4 |",
+   "dh": [],
+   "capture": "S05-01-planning-charge-conflit-légende.png",
+   "reponses_api_lues": 14,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "planning JSON",
+   "vu": {
+    "s": 200,
+    "debut": "2026-12-21",
+    "charge": [
+     "Équipe Hamza 4j",
+     "Équipe Karim 1j",
+     "Équipe Youssef 2j",
+     "Hamza Chef 1j",
+     "Hamza Poseur 1j",
+     "Youssef Amrani 1j"
+    ],
+    "conflits": [
+     "2026-12-25 Hamza Chef [Hamza Chef] Youssef Amrani",
+     "2026-12-27 Équipe Hamza [] Hamza Ouazzani"
+    ],
+    "legende": [
+     "confirmee",
+     "a_confirmer",
+     "propose",
+     "indisponible",
+     "conflit"
+    ]
+   },
+   "ms": 2070,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | Météo sur les sites | Position à renseigner | Aucun risque annoncé | Pluie · Fès | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | Pluie annoncée | 2 manquent | Client à confirmer | Changer la date | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | Libre | Libre | Libre | Libre | Libre | Libre | Hôtel Al Kasbah | Marrakech · Pose | Jour 2 sur 4 |",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "états affichés couverts par la légende",
+   "vu": {
+    "formes": [
+     "vide",
+     "sans",
+     "calme",
+     "risque",
+     "libre",
+     "occupe",
+     "double"
+    ],
+    "legende": [
+     "Plein : confirmé",
+     "Contour pointillé : à confirmer par le client",
+     "Bleu nuit pointillé : proposé, à valider",
+     "Hachuré : indisponible",
+     "Cadre rouge et ⚠ : équipe ou personne prise deux fois le même jour"
+    ]
+   },
+   "ms": 930,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | Météo sur les sites | Position à renseigner | Aucun risque annoncé | Pluie · Fès | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | Pluie annoncée | 2 manquent | Client à confirmer | Changer la date | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | Libre | Libre | Libre | Libre | Libre | Libre | Hôtel Al Kasbah | Marrakech · Pose | Jour 2 sur 4 |",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "semaine suivante",
+   "vu": {
+    "s": 200,
+    "debut": "2026-12-29",
+    "charge": [
+     "Équipe Hamza 2j",
+     "Équipe Karim 1j",
+     "Équipe Youssef 0j",
+     "Hamza Poseur 1j"
+    ]
+   },
+   "ms": 4345,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 28 décembre | lun. 28 au sam. 2 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipes | Lun. | 28 | Mar. | 29 | Mer. | 30 | Jeu. | 31 | Ven. | 1er | Sam. | 2 | Météo sur les sites | Météo inconnue pour 2 chantiers : renseigner la position | Pas encore disponible | Prévision pas encore disponible | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Youssef Bennani — Casablanca | Pose · 12 panneaux · 6,96 kWc · jours 1 à 2 | Client à confirmer | Riad Fassi | Fès · Raccordement | 2 manquent | K | Équipe Karim | 3 poseurs | Libre | Libre | Libre | Libre | Hôtel Al Kasbah — Marrakech | Pose · 64 panneaux · 37 kWc · jours 3 à 4 sur 4 | En retard de 2 jours | Y | Équipe Youssef | 2",
+   "dh": [],
+   "capture": "S05-04-semaine-suivante.png",
+   "reponses_api_lues": 3,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "matériel écran",
+   "vu": {
+    "chargement": " droit d’acheter. | À charger demain matin | sam. 26 | H | Équipe Hamza — Usine Atlas Plast | Pose, jour 3 sur 4 · déjà sorti du stock | Voir le matériel du chantier",
+    "atlas": "demain matin | sam. 26 | H | Équipe Hamza — Usine Atlas Plast | Pose, jour 3 sur 4 · déjà sorti du stock | Voi"
+   },
+   "ms": 8236,
+   "url": "/chantiers/materiel",
+   "texte": "Matériel | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Matériel | Poses des 7 prochains jours | 6 | jours de pose, 3 prêts et 3 avec un manque | Ven 25 | prêt | Sam 26 | prêt | Dim 27 | ! | manque | Lun 28 | ! | manque | Mar 29 | ! | manque | Mer 30 | prêt | Complets | 5 | chantiers | Omar Tazi, Youssef Bennani, Villa Idrissi, Villa El Amrani, Boulangerie Nour | En attente de livraison | 1 | chantier | Ferme Aït Lahcen, arrive le 28 | Manques à commander | 2 | articles | 2 Riad Fassi | Par chantier, dans l'ordre des poses | 9 à venir, 2 sur le chantier | Ven. | 25 | Omar Tazi — Casablanca | Hamza Chef | Complet, attend l'acompte | Dossier réseau (loi 82-21) à renseigner | 8 / 8 | articles | Complet | Dim. | 27 | Riad Fassi — Fès | Équipe Hamza · électricité lun. 28 | Manque : 1 ",
+   "dh": [],
+   "capture": "S05-05-matériel-écran.png",
+   "reponses_api_lues": 6,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "mêmes poses aux mêmes jours",
+   "vu": {
+    "s": 200,
+    "planning": {
+     "68": "25",
+     "70": "27",
+     "72": "21",
+     "73": "24,25,26,27"
+    },
+    "materiel_pose_et_prochaine": {
+     "68": "25/25",
+     "69": "29/29",
+     "70": "27/27",
+     "71": "",
+     "72": "21/28",
+     "73": "24/25",
+     "78": "",
+     "79": "",
+     "80": "29/29",
+     "81": "",
+     "82": ""
+    },
+    "charger": "2026-12-26 : Équipe Hamza 73 j3/4 0l"
+   },
+   "ms": 3975,
+   "url": "/chantiers/materiel",
+   "texte": "Matériel | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Matériel | Poses des 7 prochains jours | 6 | jours de pose, 3 prêts et 3 avec un manque | Ven 25 | prêt | Sam 26 | prêt | Dim 27 | ! | manque | Lun 28 | ! | manque | Mar 29 | ! | manque | Mer 30 | prêt | Complets | 5 | chantiers | Omar Tazi, Youssef Bennani, Villa Idrissi, Villa El Amrani, Boulangerie Nour | En attente de livraison | 1 | chantier | Ferme Aït Lahcen, arrive le 28 | Manques à commander | 2 | articles | 2 Riad Fassi | Par chantier, dans l'ordre des poses | 9 à venir, 2 sur le chantier | Ven. | 25 | Omar Tazi — Casablanca | Hamza Chef | Complet, attend l'acompte | Dossier réseau (loi 82-21) à renseigner | 8 / 8 | articles | Complet | Dim. | 27 | Riad Fassi — Fès | Équipe Hamza · électricité lun. 28 | Manque : 1 ",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "pose datée sans équipe",
+   "vu": {
+    "existante": [
+     "68 2026-12-25 Hamza Chef",
+     "77 2026-12-25 Hamza Poseur",
+     "81 2026-12-25 Youssef Amrani"
+    ]
+   },
+   "ms": 925,
+   "url": "/chantiers/materiel",
+   "texte": "Matériel | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Matériel | Poses des 7 prochains jours | 6 | jours de pose, 3 prêts et 3 avec un manque | Ven 25 | prêt | Sam 26 | prêt | Dim 27 | ! | manque | Lun 28 | ! | manque | Mar 29 | ! | manque | Mer 30 | prêt | Complets | 5 | chantiers | Omar Tazi, Youssef Bennani, Villa Idrissi, Villa El Amrani, Boulangerie Nour | En attente de livraison | 1 | chantier | Ferme Aït Lahcen, arrive le 28 | Manques à commander | 2 | articles | 2 Riad Fassi | Par chantier, dans l'ordre des poses | 9 à venir, 2 sur le chantier | Ven. | 25 | Omar Tazi — Casablanca | Hamza Chef | Complet, attend l'acompte | Dossier réseau (loi 82-21) à renseigner | 8 / 8 | articles | Complet | Dim. | 27 | Riad Fassi — Fès | Équipe Hamza · électricité lun. 28 | Manque : 1 ",
+   "dh": [],
+   "capture": "S05-07-pose-datée-sans-équipe.png",
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [],
+ "fin": "2026-12-25T02:06:53.368Z"
+}

@@ -117,10 +117,9 @@ describe('TicketDetail — AERR25 la fiche suit le ticket sélectionné', () => 
     await waitFor(() => expect(savApi.updateTicket).toHaveBeenCalled())
     const [id, data] = savApi.updateTicket.mock.calls[0]
     expect(id).toBe(2)
-    expect(data.priorite).toBe('normale')
-    // Relecture B1 — description non touchée : pas envoyée. Une fiche restée
-    // sur A l'enverrait (« Onduleur HS » ≠ celle de B) : le garde AERR25 tient.
-    expect(data).not.toHaveProperty('description')
+    // Rien n'a été touché : rien n'est envoyé. Une fiche restée sur A enverrait
+    // ses propres priorité et description (≠ celles de B) : le garde AERR25 tient.
+    expect(data).toEqual({})
   })
 
   it('AERR159 — note tapée puis autre ticket : demande d\'abord', async () => {

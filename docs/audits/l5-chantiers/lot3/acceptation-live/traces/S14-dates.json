@@ -1,0 +1,123 @@
+{
+ "profil": "rev_responsable",
+ "parcours": "S14-dates",
+ "debut": "2026-12-25T02:30:28.068Z",
+ "connexion_ms": 4027,
+ "gestes": [
+  {
+   "nom": "changer la date d'une intervention de 70 puis la remettre",
+   "vu": {
+    "id": 9,
+    "type": "raccordement",
+    "avant": "2026-12-28",
+    "lignes_editables": 3,
+    "pas": "clic / clic",
+    "voie": "écran",
+    "rep": null,
+    "change": "2026-12-29",
+    "remise": 200,
+    "final": "2026-12-28",
+    "date_chantier": "2026-12-27"
+   },
+   "ms": 15536,
+   "url": "/chantiers?id=70",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH"
+   ],
+   "capture": "S14-dates-01-changer-la-date-d-une-intervention-de-70-puis-la-r.png",
+   "reponses_api_lues": 30,
+   "http": [],
+   "console": [],
+   "ecrit": [
+    "PATCH /api/django/installations/interventions/9/ 200 {\"date_prevue\":\"2026-12-29\",\"date_realisee\":null,\"compte_rendu\":null,\"technicien\":\"6166\"}"
+   ]
+  },
+  {
+   "nom": "créer l'intervention d'essai (70)",
+   "vu": {
+    "s": 201,
+    "id": 20,
+    "dans_la_liste": true,
+    "lu": "3 | À préparer | Riad Fassi | Contrôle | Fès | 31/12/2026 | Hamza Chef | Prête | 2 | CHT-202612-0003 | Prête | Riad Fassi | Raccordement | Fès | 28/12"
+   },
+   "ms": 8867,
+   "url": "/interventions?installation=70",
+   "texte": "Chantiers | Vendredi 25 décembre | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Interventions | 3 | Plein soleil | Tous les statuts | Tous les types | Liste | Kanban | À préparer | 1 | CHT-202612-0003 | À préparer | Riad Fassi | Contrôle | Fès | 31/12/2026 | Hamza Chef | Prête | 2 | CHT-202612-0003 | Prête | Riad Fassi | Raccordement | Fès | 28/12/2026 | Anas Poseur, Hamza Chef | Hamza Chef | CHT-202612-0003 | Prête | Riad Fassi | Pose | Fès | 27/12/2026 | Anas Poseur, Mehdi Poseur, Hamza Chef | Hamza Chef | En route | 0 | Aucune intervention | Sur site | 0 | Aucune intervention | Terminée | 0 | Aucune intervention | Validée | 0 | Aucune intervention",
+   "dh": [],
+   "capture": "S14-dates-02-créer-l-intervention-d-essai-70-.png",
+   "reponses_api_lues": 6,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "valider l'intervention d'essai",
+   "vu": {
+    "r": [
+     "validee 409 Confirmez « Tout est chargé » dans la liste de préparation avant de quitter « À préparer »."
+    ],
+    "statut": "a_preparer",
+    "peut_valider": true,
+    "attendu": "jamais 403 ; un 409 peut venir des étapes à remplir"
+   },
+   "ms": 1426,
+   "url": "/interventions?installation=70",
+   "texte": "Chantiers | Vendredi 25 décembre | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Interventions | 3 | Plein soleil | Tous les statuts | Tous les types | Liste | Kanban | À préparer | 1 | CHT-202612-0003 | À préparer | Riad Fassi | Contrôle | Fès | 31/12/2026 | Hamza Chef | Prête | 2 | CHT-202612-0003 | Prête | Riad Fassi | Raccordement | Fès | 28/12/2026 | Anas Poseur, Hamza Chef | Hamza Chef | CHT-202612-0003 | Prête | Riad Fassi | Pose | Fès | 27/12/2026 | Anas Poseur, Mehdi Poseur, Hamza Chef | Hamza Chef | En route | 0 | Aucune intervention | Sur site | 0 | Aucune intervention | Terminée | 0 | Aucune intervention | Validée | 0 | Aucune intervention",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "annuler l'intervention d'essai",
+   "vu": {
+    "id": 20,
+    "voie": "api",
+    "pas": "absent",
+    "rep": {
+     "s": 200,
+     "d": "{\"id\":20,\"gps_tracking_required\":false,\"gps_consentement\":\"actif\",\"gps_suivi_interrompu_depuis_min\":null,\"type_intervention_display\":\"Contrôle\",\"statut_display\":\"À prépar"
+    },
+    "statut": "a_preparer",
+    "annulee": true,
+    "motif": "Intervention créée pour l’essai"
+   },
+   "ms": 16626,
+   "url": "/chantiers?id=70",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H | Matériel commandé | 2 | 157 500 DH à encaisser | Ferme Aït ",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH"
+   ],
+   "capture": "S14-dates-04-annuler-l-intervention-d-essai.png",
+   "reponses_api_lues": 26,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "total_ttc @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/68/argent/",
+  "montant @ /installations/chantiers/70/argent/",
+  "montant @ /installations/chantiers/80/argent/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/"
+ ],
+ "fin": "2026-12-25T02:31:17.361Z"
+}
