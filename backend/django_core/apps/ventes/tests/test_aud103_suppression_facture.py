@@ -516,3 +516,161 @@ class TestPasseOutreSuppressionFacture(TestCase):
         self.assertTrue(Facture.objects.filter(pk=facture.pk).exists())
         self.assertTrue(Paiement.objects.filter(pk=paiement.pk).exists())
         self.assertFalse(self._journal(facture.pk).exists())
+
+    def _refusee_pour_tous(self, facture, *fragments):
+        """409 au Directeur, avec ou sans l'en-tête, sans « Passer outre »."""
+        for extra in ({}, ENTETE):
+            r = self.api_dir.delete(self._url(facture), **extra)
+            self.assertEqual(r.status_code, 409, getattr(r, 'data', r))
+            for fragment in fragments:
+                self.assertIn(fragment, r.data['detail'])
+            self.assertNotIn('passe_outre', r.data)
+        self.assertTrue(Facture.objects.filter(pk=facture.pk).exists())
+        self.assertFalse(self._journal(facture.pk).exists())
+
+    def test_avoir_remis_en_stock_bloque_meme_le_directeur(self):
+        """APOD61 — la sortie de 10 rendue ET le retour de 4 déjà rentré :
+        supprimer la facture ferait 54 au lieu de 50."""
+        from apps.stock.models import MouvementStock
+        from apps.stock.services import (
+            mouvement_type_entree, mouvement_type_sortie,
+        )
+        from apps.ventes.models import Devis
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_obj,
+            reference=f'DEV-AUD103PO-{_nxt()}', statut=Devis.Statut.ACCEPTE)
+        facture = self._facture()
+        facture.devis = devis
+        facture.save(update_fields=['devis'])
+        avoir = self._avoir(facture)
+        for type_mouvement, quantite, avant, apres, reference in (
+                (mouvement_type_sortie(), 10, 50, 40, devis.reference),
+                (mouvement_type_entree(), 4, 40, 44, avoir.reference)):
+            MouvementStock.objects.create(
+                company=self.company, produit=self.produit,
+                type_mouvement=type_mouvement, quantite=quantite,
+                quantite_avant=avant, quantite_apres=apres,
+                reference=reference)
+        Produit.objects.filter(pk=self.produit.pk).update(quantite_stock=44)
+        self._refusee_pour_tous(
+            facture, avoir.reference, 'puis annulez la facture')
+        Avoir.objects.filter(pk=avoir.pk).update(statut=Avoir.Statut.ANNULEE)
+        self._refusee_pour_tous(facture, avoir.reference, 'annulez la facture')
+        self.assertTrue(Avoir.objects.filter(pk=avoir.pk).exists())
+        self.produit.refresh_from_db()
+        self.assertEqual(self.produit.quantite_stock, 44)
+        self.assertEqual(MouvementStock.objects.filter(
+            reference__in=[devis.reference, avoir.reference]).count(), 2)
+
+    def test_dgi_ou_immuable_ferme_a_tous(self):
+        """APOD65 — transmise à la DGI, ou société aux factures immuables."""
+        from apps.parametres.models import CompanyProfile
+        transmise = self._facture()
+        paiement = self._paiement(transmise, '1000')
+        for statut in (Facture.DgiStatut.TRANSMISE, Facture.DgiStatut.ACCEPTEE,
+                       Facture.DgiStatut.REJETEE):
+            Facture.objects.filter(pk=transmise.pk).update(dgi_statut=statut)
+            self._refusee_pour_tous(
+                transmise, 'Facture transmise à la DGI : elle ne peut pas être '
+                'supprimée, corrigez-la par un avoir')
+        CompanyProfile.objects.update_or_create(
+            company=self.company, defaults={'factures_immuables': True})
+        immuable = self._facture()
+        avoir = self._avoir(immuable)
+        self._refusee_pour_tous(immuable, 'Facture immuable (XFAC24)')
+        self.assertTrue(Paiement.objects.filter(pk=paiement.pk).exists())
+        self.assertTrue(Avoir.objects.filter(pk=avoir.pk).exists())
+        # Un brouillon jamais émis n'est pas immuable : le Directeur garde son
+        # « Passer outre » sur un acompte saisi trop tôt.
+        brouillon = self._facture(statut=Facture.Statut.BROUILLON,
+                                  reference=f'BROUILLON-{_nxt()}')
+        self._paiement(brouillon, '300')
+        r = self.api_dir.delete(self._url(brouillon))
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+
+    def test_paiement_en_ligne_bloque_meme_le_directeur(self):
+        """APOD62 — le document du prestataire dirait « payé » sans paiement :
+        même refus que pour la suppression du paiement seul."""
+        from apps.ventes.models import (
+            MandatPaiement, PaymentLink, TentativeDebitMandat,
+        )
+        par_lien = self._facture()
+        p_lien = self._paiement(par_lien, '1000')
+        lien = PaymentLink.objects.create(
+            company=self.company, facture=par_lien, paiement=p_lien,
+            montant=Decimal('1000'), statut=PaymentLink.Statut.PAYE)
+        self._refusee_pour_tous(
+            par_lien, 'Cette facture porte un paiement réglé par lien de '
+            'paiement en ligne : elle ne peut pas être supprimée. '
+            'Annulez-la plutôt.')
+        par_mandat = self._facture()
+        p_mandat = self._paiement(par_mandat, '1000')
+        mandat = MandatPaiement.objects.create(
+            company=self.company, client=self.client_obj)
+        tentative = TentativeDebitMandat.objects.create(
+            company=self.company, mandat=mandat, periode='2026-11',
+            statut=TentativeDebitMandat.Statut.REUSSI, paiement=p_mandat)
+        self._refusee_pour_tous(
+            par_mandat, 'Cette facture porte un paiement réglé par débit de '
+            'mandat : elle ne peut pas être supprimée. Annulez-la plutôt.')
+        for relu, paiement in ((lien, p_lien), (tentative, p_mandat)):
+            relu.refresh_from_db()
+            self.assertEqual(relu.paiement_id, paiement.pk)
+
+    def test_effet_nomme_tout_ce_qui_part(self):
+        """APOD66 — l'annonce et le journal disent tout ce qui part."""
+        from apps.ventes.models import (
+            AbandonCreance, EmailLog, PromessePaiement, RelanceLog,
+            RetenueSubie, ShareLink,
+        )
+        facture = self._facture(statut=Facture.Statut.EN_RETARD)
+        lie = {'company': self.company, 'facture': facture}
+        # Deux quittances partent ensemble : la plus basse est reprise aussi.
+        for numero in ('REC-0006', 'REC-0007'):
+            paiement = self._paiement(facture, '1000')
+            Paiement.objects.filter(pk=paiement.pk).update(numero_recu=numero)
+        RetenueSubie.objects.create(
+            taux=Decimal('24'), base=Decimal('5000'), montant=Decimal('1200'),
+            **lie)
+        AbandonCreance.objects.create(montant=Decimal('500'), **lie)
+        PromessePaiement.objects.create(
+            montant_promis=Decimal('800'), date_promise=date(2026, 12, 1),
+            **lie)
+        envoye = EmailLog.objects.create(client=self.client_obj, **lie)
+        EmailLog.objects.create(statut=EmailLog.Statut.ECHEC, **lie)
+        lien = ShareLink.objects.create(**lie)
+        relance = RelanceLog.objects.create(niveau=1, **lie)
+        pk = facture.pk
+
+        r = self.api_dir.delete(self._url(facture))
+        self.assertEqual(r.status_code, 409, r.data)
+        effet = r.data['passe_outre_effet'].replace('\u202f', ' ').replace(
+            '\xa0', ' ')
+        for fragment in (
+                '1 retenue à la source (1 200,00 MAD)',
+                '1 abandon de créance (500,00 MAD)',
+                '1 promesse de paiement', '1 e-mail envoyé',
+                '1 lien de partage (le lien du client cessera de répondre)',
+                '1 relance seront supprimés avec elle.'):
+            self.assertIn(fragment, effet)
+        for numero in ('REC-0006', 'REC-0007'):
+            self.assertIn(
+                f'Sa quittance {numero} déjà émise ne correspondra plus à '
+                'aucun paiement, et son numéro sera repris', effet)
+
+        r = self.api_dir.delete(self._url(facture), **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        ligne = self._journal(pk).get()
+        champs = {c['field']: c['old'] for c in ligne.changes}
+        for cle, ancien in {
+                'paiements': '2 (2000.00 MAD)',
+                'retenues_subies': '1 (1200.00 MAD)',
+                'abandons_creance': '1 (500.00 MAD)',
+                'promesses_paiement': '800.00 MAD (2026-12-01)',
+                'quittances': 'REC-0006, REC-0007',
+                'email_logs': f'#{envoye.pk}',
+                'share_links': f'#{lien.pk}',
+                'relances': f'#{relance.pk}'}.items():
+            self.assertEqual(champs.get(cle), ancien, cle)
+        self.assertNotIn(lien.token, str(ligne.changes))
