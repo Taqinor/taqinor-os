@@ -3719,3 +3719,31 @@ en automatique (1 panneau perdu sur 4 toits) ; gel de l'étude d'un envoyé à 1
 
 Non vérifié : CI ; suite `apps/web` complète ; e2e ; les sondes argent et les mutations du vérificateur n'ont pas été
 rejouées sur la fusion (le moteur `apps/web/src/lib` n'a pas changé dans `main`).
+
+## Lane rendue : `lot69/cloud-comparer-poses-sur-main` @ `a490927b1c` (comparer-poses fusionnée dans `main` f0d34ca399)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS. Ne pas reprendre avant le verdict.**
+Fusion `--no-ff` de `lot69/cloud-comparer-poses` (`453d92d413`, commits propres `933f831c6c`, `e02e883508`, `453d92d413`).
+
+Ce que la lane annonce (pas encore revérifié par le banc) :
+
+- Vu d'un client : en comparant les poses, la carte, le Total et le document suivent maintenant la ligne choisie.
+- Sonde de 300 clics, `main` f0d34ca399 → branche : kWh d'une autre pose écrit au document 267/300 → 0/300 ; carte fausse
+  64 → 0 ; Total production faux 178 → 0 ; Total kWc faux 165 → 0.
+- Un seul fichier en conflit, `apps/web/src/scripts/roofPro11/affichageErp.ts::rejugerChiffrage` : corps de la branche
+  (`signatureDePose(planALecran(ctx))`), type de `main` (`chiffrage?`). Mutation en `ctx.liveResult?.winner` : 1 test rougit
+  (« 8 919 kWh/an » repris à 165°).
+- Fichiers ≥ 2 000 lignes inchangés (`optimizer.ts` 2 038, `roof-tool-pro11.ts` 4 409) ; `affichageErp.ts` 480 → 502,
+  `zones.ts` 1 948 → 1 949. Aucun fichier interdit, aucun `docs/**`.
+- Tests : apps/web 26 fichiers, 1 539 cas, seuls rouges = délais sous charge (`obstaclesUi` 17, `layoutHistoryCAL100` 4,
+  `estimatorRuntimePro10Pro11` 2), verts au rejeu à délai allongé en ligne de commande. `frontend` : `node --test` 4 764
+  verts, 3 sautés. Django `test_chiffrage_conception` 24/24 ; gardes, lint-imports, makemigrations : OK.
+
+Ce que la lane avoue, donné à casser :
+
+1. La sonde des fuites d'état (58 → 0 à l'origine) n'a PAS été rejouée sur la fusion.
+2. Les défauts hérités notés par le premier vérificateur (document à jour seulement au rendu suivant ; tableau Est-Ouest) ne
+   sont pas traités.
+3. Non vérifié : navigateur réel, `allerRetourDocument`, suites hors des 26 fichiers, eslint d'apps/web.
+4. Écart : deux connexions sortantes refusées par le proxy (`workers.cloudflare.com`, `telemetry.astro.build`) pendant une
+   attente, origine non établie.
