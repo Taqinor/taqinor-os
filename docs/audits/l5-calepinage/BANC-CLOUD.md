@@ -2286,3 +2286,34 @@ Méthode commune : 27 devis fabriqués par 86 (9 cas × brouillon, envoyé, acce
 4. Optionnel : un produit mal déclaré sans `ac_kw` fait disparaître l'onduleur et le schéma de l'option sans avertissement.
 
 Tests : 429 (425 verts, 4 rouges dus aux données de sonde du vérificateur, verts une fois la base nettoyée) ; `test_quote_engine` hors pdf 21/21 ; `lint-imports` 22/22 ; flake8, migrations, CODEMAP verts ; aucun conflit avec 86. Non vérifié : navigateur, PDF WeasyPrint réel.
+
+## `cloud9-lenteurs`, `cloud11-fin-de-liste`, `cloud4b-suite`, `cloud5b-suite` — juge Opus, base `integration-86` @ `091e03c848` : **aucune ne peut entrer en l'état** ; deux sont saines sur le fond
+
+Toutes ont avancé depuis (têtes vues au 25/12 01:30 : `0260d7537d`, `7a6533b1e1`, `4ccbd3c342` inchangée, `538694596a`) et 86 aussi : les deltas restent à juger.
+
+### `lot69/cloud9-lenteurs` @ `0fb06a85ff` — **NE PEUT PAS ENTRER pour un seul garde** (fond bon ; lane du banc lancée → `lot69/cloud-lenteurs-corrige`)
+
+- Gain mesuré sur la planche (5 passes entrelacées de 20 appels, machine chargée) : médiane 23,6 → 18,4 ms (× 1,3). **1 600 planches tirées au hasard : octets identiques** entre 86 et la fusion. Pas de cache persistant (mémoire limitée à un appel). Seuil non relâché (0,03 s ; « meilleur de 20 » redevenu une moyenne de 5, plus strict). Mutation : test de parité probant (12 échecs).
+- Rouge apporté : `check_test_placement` rc 1 (`test_planche_parite_octets.py`, fichier neuf sans justification). Aucun conflit, aucun fichier interdit.
+- Réserves : seule la planche est accélérée (pas l'étape Électrique ni l'aperçu du devis) ; sous charge la moyenne (27,7 à 32,1 ms) touche la borne de 30 ms — `test_cal224_perf` peut rougir par moments ; `EMPREINTE_DU_RENDU[7]` refigée, à refaire à 8 sur la nouvelle tête de 86.
+
+### `lot69/cloud11-fin-de-liste` @ `0bcf4d3f6e` — **NE PEUT PAS ENTRER : un garde + un commit à trancher** (lane du banc lancée pour le garde → `lot69/cloud-fin-de-liste-corrige`)
+
+- Tests de la branche probants (rouges sur le code de 86 : 3 Django, 7 web, 3 frontend). Fusion : Django 36, web 31 + 155, frontend 222, tous verts. Un conflit mécanique (`optimizer.ts`).
+- Rouge apporté : `check_forme_code` rc 1 — `optimizer.test.ts` 2 731 → 2 755 lignes ; `optimizer.ts` +1.
+- **À TRANCHER par le fondateur : `287bdededa`** (`selectors_conception.py::economies_en_ecart`) fait taire l'écart d'économies quand le moteur a pris une autre batterie que celle désignée — le devis est dit « à jour » alors que deux chiffres subsistent (25 871 contre 21 997 MAD/an). Le chiffre du devis ne change pas ; l'auteur le dit lui-même « palliatif », annulable seul.
+- Lu, non testé : ACAL1641 (`useAtelierBoot.js`), l'envoi tardif de la table des chaînes ne vérifie pas que la pose a changé entre-temps. « 1 panneaux » reste dans `chiffresVariante.ts` et `zones.ts`.
+
+### `lot69/cloud4b-suite` @ `4ccbd3c342` — **NE PEUT PAS ENTRER : 0 motif levé sur 4**
+
+- (a) la correction du banc `415a20444e` (`lot69/cloud-4b-numeros-2d`) n'y est toujours pas : ses tests sur la fusion, 2 échecs / 58 et 1 / 12 — le plan 2D affiche le n° 2 au lieu du n° 4 (`numerotation.ts::etiquettesPlan` ne reçoit pas `garder`).
+- (b) **prouvé par exécution** : table d'affectation vide (4 panneaux, trou au n° 3) → le DXF numérote 1, 2, 4, 5, les autres documents 1, 2, 3, 4 (`export_dxf.py::_modules_numerotes`, `affectation or None`) : l'équipe de pose et le bureau ne nomment plus le même panneau.
+- (c) D-ACAL-341 et 361 toujours « à confirmer » ; (d) attentes de tests toujours retournées, dépend de (c).
+- Les 9 commits neufs : lus, aucun défaut ; `retraitsDuPavage` : 1 500 toits, nombre de panneaux identique. Django 191, web 64 + 56 + 72, frontend 109, gardes verts.
+
+### `lot69/cloud5b-suite` @ `930854586f` — **NE PEUT PAS ENTRER : deux gardes rouges et un conflit de sens** (cœur jugé : 7 commits ; les ~170 autres seulement triés)
+
+- Rouges apportés (86 seul : 0) : `check_calepinage_ecrivains_layout.py` (ACAL317 — `ecritureConception.js::ecrireConception` écrit le document entier hors de l'atelier) ; `check_frontend_query_params.py` (`calepinageApi.js:66`).
+- **Piège de fusion prouvé** : dans le conflit d'`ecritureConception.js`, garder la version de 86 rend la relecture des variantes inopérante (2 échecs / 48 : variante écrite, réponse perdue, dite non enregistrée) ; garder celle de la branche casse ACAL317. Remède : garder la fonction dans l'atelier et y mettre la relecture. *(C'est le conflit que `cloud-banc86` a résolu « version de 86 » pour `cloud-banc84` — à revérifier par la relecture en cours.)*
+- Fichier interdit : `composition.py` +6/−2 (le transport suit la ville du lead, venu de `cloud6b`). 31 fichiers `.zip` / `.pdf.tmp` (23,9 Mo) sous `docs/audits/acceptation`.
+- Bon : aucun échec réel dit succès trouvé à la lecture ; rien n'est renvoyé tout seul. Fenêtre étroite sur « Passer outre » : deux dérogations rangées si la première écriture aboutit après le « Réessayez » (lu, non joué).
