@@ -483,6 +483,32 @@ def apercu_en_cours(devis, request=None):
     return bool(leves) and getattr(devis, 'pk', None) in leves
 
 
+def _tracer_entree(pk, entree, request):
+    """Écrit la trace d'UN devis franchi (journal + fil), une seule fois. Lève
+    si le journal est en panne : l'appelant décide."""
+    from core import passe_outre
+    from apps.ventes import activity
+    from apps.ventes.models import Devis
+    devis = Devis.objects.filter(pk=pk).first()
+    if devis is None or entree.get('tracee'):
+        return
+    user = getattr(request, 'user', None)
+    avant, apres = entree['ttc_avant'], _ttc_ou_none(devis)
+    libelles = [LIBELLES_GESTES.get(g, g) for g in entree['gestes']]
+    geste = "%s d'un devis « %s »" % (
+        ' et '.join(libelles), entree['libelle_statut'])
+    changes = None
+    if avant is not None and apres is not None and avant != apres:
+        changes = [{'field': 'total_ttc', 'old': str(avant),
+                    'new': str(apres)}]
+        geste += f' (total TTC {avant} → {apres})'
+    passe_outre.tracer(devis, geste, request=request, changes=changes)
+    activity.log_devis_note(
+        devis, user if getattr(user, 'is_authenticated', False) else None,
+        f'{passe_outre.PREFIXE_JOURNAL} : {geste}.')
+    entree['tracee'] = True
+
+
 def tracer_passe_outre_edition(request, status_code, *, rien_ecrit=False):
     """À la réponse : UNE ligne « Passe-outre du directeur : … » au journal
     d'activité et une note au fil du devis, par devis dont un gel a été
@@ -498,29 +524,9 @@ def tracer_passe_outre_edition(request, status_code, *, rien_ecrit=False):
     setattr(http, _ATTENTE, {})
     if rien_ecrit or not (200 <= int(status_code or 0) < 300):
         return
-    from core import passe_outre
-    from apps.ventes import activity
-    from apps.ventes.models import Devis
-    user = getattr(request, 'user', None)
     for pk, entree in attente.items():
         try:
-            devis = Devis.objects.filter(pk=pk).first()
-            if devis is None:
-                continue
-            avant, apres = entree['ttc_avant'], _ttc_ou_none(devis)
-            libelles = [LIBELLES_GESTES.get(g, g) for g in entree['gestes']]
-            geste = "%s d'un devis « %s »" % (
-                ' et '.join(libelles), entree['libelle_statut'])
-            changes = None
-            if avant is not None and apres is not None and avant != apres:
-                changes = [{'field': 'total_ttc', 'old': str(avant),
-                            'new': str(apres)}]
-                geste += f' (total TTC {avant} → {apres})'
-            passe_outre.tracer(devis, geste, request=request, changes=changes)
-            activity.log_devis_note(
-                devis, user if getattr(user, 'is_authenticated', False)
-                else None,
-                f'{passe_outre.PREFIXE_JOURNAL} : {geste}.')
+            _tracer_entree(pk, entree, request)
         except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
             logger.warning('passe-outre : trace non écrite (devis %s)', pk,
                            exc_info=True)
@@ -1291,13 +1297,21 @@ def consigner_correction_apres_envoi(devis, *, user=None, objet='',
     Référence, jeton et statut inchangés (règle #4). No-op hors ENVOYÉ —
     VNT25 : ``apres_acceptation=True`` trace aussi un ACCEPTÉ (geste
     ÉCHÉANCIER) : « Corrigé après acceptation — <resume> », clauses signées
-    jamais re-gelées."""
+    jamais re-gelées.
+
+    APOD37 — la trace d'un passe-outre en attente pour ce devis s'écrit ICI,
+    dans la transaction du geste, à tout statut : journal en panne ⇒ l'erreur
+    remonte et le geste est annulé."""
     from django.utils import timezone
 
     from apps.ventes import activity
     from apps.ventes.models import Devis, DevisActivity
     from apps.ventes.domain.etude_schema import CALEPINAGE, ecrire
 
+    http = _requete_http()
+    entree_po = (getattr(http, _ATTENTE, None) or {}).get(devis.pk)
+    if entree_po:
+        _tracer_entree(devis.pk, entree_po, http)
     frais = Devis.objects.select_related('lead').filter(pk=devis.pk).first()
     statuts = ((Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE)
                if apres_acceptation else (Devis.Statut.ENVOYE,))

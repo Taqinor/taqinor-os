@@ -940,3 +940,45 @@ class ApiEcheancierVente(TestCase):
         devis.refresh_from_db()
         self.assertEqual(devis.echeancier, ECHEANCIER_30_60_10)
         self.assertFalse(lignes_passe_outre(devis.pk).exists())
+
+    def test_passe_outre_journal_en_panne_annule_le_geste(self):
+        """APOD37 — la trace vit dans la transaction du geste."""
+        from unittest import mock
+
+        from apps.ventes.models import DevisActivity
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, lignes_passe_outre, make_directeur)
+        directeur = make_directeur(self.company, 'echeancier_po_dir4')
+        avant = [
+            {'type': 'acompte', 'libelle': 'Acompte', 'unite': 'pct',
+             'pct_or_montant': 30},
+            {'type': 'solde', 'libelle': 'Solde', 'unite': 'pct',
+             'pct_or_montant': 70}]
+        tranches = [
+            {'cle': 'acompte', 'libelle': 'Acompte', 'unite': 'pct',
+             'valeur': '40.00'},
+            {'cle': 'solde', 'libelle': 'Solde', 'unite': 'pct',
+             'valeur': '60.00'}]
+        devis = self._388('DEV-PO-ECH-4', echeancier=avant, statut='expire')
+        api = self._api(directeur)
+        api.raise_request_exception = False
+        url = f'/api/django/ventes/devis/{devis.id}/echeancier/'
+        with mock.patch('core.passe_outre.tracer',
+                        side_effect=RuntimeError('journal en panne')):
+            r = api.put(url, {'tranches': tranches}, format='json',
+                        **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 500)
+        devis.refresh_from_db()
+        self.assertEqual(devis.echeancier, avant)
+        notes = DevisActivity.objects.filter(
+            devis=devis, body__startswith='Passe-outre du directeur')
+        self.assertFalse(notes.exists())
+        r = api.put(url, {'tranches': tranches}, format='json',
+                    **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        devis.refresh_from_db()
+        self.assertEqual(
+            [Decimal(str(e['pct_or_montant'])) for e in devis.echeancier],
+            [Decimal('40'), Decimal('60')])
+        self.assertEqual(lignes_passe_outre(devis.pk).count(), 1)
+        self.assertEqual(notes.count(), 1)
