@@ -49,3 +49,8 @@ formulaire de signature seul (inchangé). `.acte-public__refus` ← `styles/chan
 
 ## Fichiers partagés touchés
 `SignatureActe.test.jsx` : ajouts, plus le cas réaligné que la tâche ACTR48 nomme. `router/index.jsx` : non touché.
+
+## Reprise `acte-public-2` — ARRÊTÉE sur ordre (25/12/2026), aucune tâche construite
+- Branche `lane/l5ch4-acte-public-2`, tête du lot 3 (e6b4595e47) + fusion du lot 4 (2c4f857ed5, un conflit : l'empreinte de `docs/CODEMAP.md`, ligne du lot 3 gardée, à régénérer) + le seul commit 31f60dd6e7 de `lane/l5ch4-reponses-2412` repris par cherry-pick (cc7b829194) : la fusion entière de cette branche bute sur un vrai conflit dans `apps/installations/tests_montants_reserves.py`, non résolu, à trancher par qui reprend.
+- Reste TOUT : ACTR33, 36, 37, 39, 40, 41, 43 (aucune n'attend de décision d'après leurs étiquettes ; trois lanes lancées puis arrêtées sans aucun commit ; brief prêt dans `lot4/briefs/BRIEF-ACTE-PUBLIC-2.md`).
+- Dates : `apps/documents/**/*.py` et `apps/installations/*pdf*.py` hors tests ne contiennent plus aucun `datetime.now()` / `date.today()` (grep lancé, zéro résultat ; seuls des `timezone.now()`) ; les gabarits `templates/pdf/*.html` qui lisent `now` ne sont PAS relus, aucun test par document écrit.
