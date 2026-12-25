@@ -1328,7 +1328,7 @@ def _carte_du_devis(contexte, data, variante):
     from apps.ventes.domain import dimensionnement_devis as dd, regles_calcul as rc
     paye = dd._payback_servi(data, variante, repli=lambda: (_payback_publie(prix, economie, **(
         {'stockage': True, 'part_batterie': 0.0, 'cout_onduleur_ttc': _cout_onduleur_ttc(
-            (lv := dd.lignes_vendues(contexte.devis, 'avec')),
+            (lv := dd.lignes_vendues_de_l_option(contexte.devis, 'avec')),
             [_role_de_la_ligne(getattr(ln, 'designation', '') or '', ln, contexte.devis) for ln in lv],
             contexte.facteur_remise,
             getattr(contexte.devis, 'taux_tva', None), (contexte.entrees or {}).get('company'), contexte.devis),
