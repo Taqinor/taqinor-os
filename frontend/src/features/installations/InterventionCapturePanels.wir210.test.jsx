@@ -714,6 +714,37 @@ describe('Gestes des panneaux — absents quand le serveur les refusera', () => 
       expect(bouton('Résoudre')).toBeInTheDocument()
     })
   })
+
+  describe('ToolReturnPanel', () => {
+    const monter = async (ecritures) => {
+      api.getToolReturn.mockResolvedValue({ data: [
+        { id: 3, outil_nom: 'Perceuse', rendu: true }, { id: 4, outil_nom: 'Échelle', rendu: false },
+      ] })
+      render(<ToolReturnPanel intervention={{ id: 12, ecritures }} />)
+      await screen.findByText('Perceuse')
+    }
+
+    it('case refusée : aucune case, l’état de chaque outil se lit', async () => {
+      await monter({ cocher_tool_return: false, confirmer_tool_return: true })
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+      expect(screen.getByText('Rendu')).toBeInTheDocument()
+      expect(screen.getByText('Non rendu')).toBeInTheDocument()
+      expect(bouton('Confirmer le retour')).toBeInTheDocument()
+    })
+
+    it('confirmation refusée : bouton absent, les cases restent', async () => {
+      await monter({ cocher_tool_return: true, confirmer_tool_return: false })
+      expect(bouton('Confirmer le retour')).toBeNull()
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    })
+
+    it.each([[{ cocher_tool_return: true, confirmer_tool_return: true }], [{}], [undefined]])('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+      expect(screen.queryByText('Rendu')).toBeNull()
+      expect(bouton('Confirmer le retour')).toBeInTheDocument()
+    })
+  })
 })
 
 // Dernier bloc du fichier : il fait tomber le réseau pour TOUTES les doublures.

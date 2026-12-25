@@ -931,19 +931,23 @@ export function ToolReturnPanel({ intervention, onChanged }) {
   if (loading) return <PanelLoading label="du retour d'outillage" />
   if (echec) return <PanelUnavailable label="Retours d'outils non chargés." onRetry={load} />
   if (rows.length === 0) return <PanelUnavailable label="Aucun outil dans le kit de préparation." />
+  const peutCocher = ecritureOuverte(intervention, 'cocher_tool_return')
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
       {rows.map((tr) => (
         <label key={tr.id} className="flex items-center gap-2 rounded border border-border p-2">
-          <Checkbox checked={tr.rendu} disabled={busy}
-            onCheckedChange={(v) => toggle(tr.id, !!v)} />
+          {peutCocher && <Checkbox checked={tr.rendu} disabled={busy}
+            onCheckedChange={(v) => toggle(tr.id, !!v)} />}
           <Wrench className="size-4 text-muted-foreground" aria-hidden="true" />
           <span className="flex-1">{tr.outil_nom}</span>
           {!tr.rendu && <Badge tone="warning">Non rendu</Badge>}
+          {tr.rendu && !peutCocher && <Badge tone="success">Rendu</Badge>}
         </label>
       ))}
-      <Button size="sm" disabled={busy} onClick={confirm}>Confirmer le retour</Button>
+      {ecritureOuverte(intervention, 'confirmer_tool_return') && (
+        <Button size="sm" disabled={busy} onClick={confirm}>Confirmer le retour</Button>
+      )}
     </div>
     </ErrorBoundary>
   )
