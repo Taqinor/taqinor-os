@@ -9,7 +9,7 @@ from rest_framework import serializers
 from core.mixins import SameCompanyFKSerializerMixin
 from core.champs_stricts import (
     ChampsStrictsSansDecimalMixin, IdInconnu404Mixin, TexteLie)
-from core.texte_libre import SansMontantMixin
+from core.texte_libre import SansMontantMixin, sans_montant
 
 from .models import (
     Activity, ActivityType, Attachment, Comment, Follower, Tag, TaggedItem,
@@ -337,6 +337,15 @@ class AttachmentSerializer(serializers.ModelSerializer):
         # automatiquement. On ne renvoie plus l'URL présignée MinIO, dont
         # l'hôte interne n'est pas joignable depuis le navigateur.
         return f'/api/django/records/attachments/{obj.id}/download/'
+
+    def to_representation(self, instance):
+        # Un montant écrit dans le nom du fichier : masqué pour un compte
+        # interne sans le droit des prix, en clair pour qui l'a déposé.
+        donnees = super().to_representation(instance)
+        requete = self.context.get('request')
+        donnees['filename'] = sans_montant(
+            instance.filename, getattr(requete, 'user', None), instance, 'filename')
+        return donnees
 
 
 class CommentSerializer(SansMontantMixin, ChampsStrictsSansDecimalMixin,
