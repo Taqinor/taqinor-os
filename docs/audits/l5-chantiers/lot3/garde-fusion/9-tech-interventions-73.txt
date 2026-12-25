@@ -1,0 +1,71 @@
+http://127.0.0.1:5261/interventions?installation=73
+Chantiers
+Jeudi 24 décembre
+Aujourd'hui
+Chantiers
+Planning
+Matériel
+Parc posé
+Plus
+Interventions
+4
+Plein soleil
+Tous les statuts
+Tous les types
+Liste
+Kanban
+À préparer
+0
+Aucune intervention
+Prête
+2
+CHT-202612-0006
+Prête
+Usine Atlas Plast
+Pose
+Mohammedia
+26/12/2026
+Anas Poseur, Mehdi Poseur, Hamza Chef
+
+Technicien : Hamza Chef
+
+CHT-202612-0006
+Prête
+Usine Atlas Plast
+Pose
+Mohammedia
+25/12/2026
+Anas Poseur, Mehdi Poseur, Hamza Chef
+
+Technicien : Hamza Chef
+
+En route
+0
+Aucune intervention
+Sur site
+1
+CHT-202612-0006
+Sur site
+Usine Atlas Plast
+Pose
+Mohammedia
+24/12/2026
+Anas Poseur, Mehdi Poseur, Hamza Chef
+
+Technicien : Hamza Chef
+
+Terminée
+1
+CHT-202612-0006
+Terminée
+Usine Atlas Plast
+Pose
+Mohammedia
+23/12/2026
+Anas Poseur, Mehdi Poseur, Hamza Chef
+
+Technicien : Hamza Chef
+
+Validée
+0
+Aucune intervention
