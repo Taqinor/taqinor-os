@@ -5,14 +5,17 @@ plus par chantier. Nouveau fichier car : module neuf ``carte_chantier.py``.
 Run :
     python manage.py test apps.installations.tests_carte_chantier -v2
 """
+import ast
 import datetime
 import itertools
 import json
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -711,7 +714,6 @@ class PhraseDEtatUtileTests(TestCase):
         chaque lecteur ajoutait un point après un mois abrégé. Toutes les
         lignes d'« À régler » et la fiche passent par ``phrase_finie`` ; le
         mois est figé à décembre, abrégé avec son point."""
-        from unittest import mock
         from apps.installations import carte_chantier as cc
         self.assertEqual(cc.phrase_finie('Pose du 28 déc.'), 'Pose du 28 déc.')
         self.assertEqual(cc.phrase_finie('Pose à dater'), 'Pose à dater.')
@@ -1420,3 +1422,72 @@ class ConflitDEquipeTests(TestCase):
         for _ in range(4):
             self._paire()
         self.assertEqual(compter(5), un)
+
+
+def _lectures_directes(source):
+    """Les lignes de ``source`` qui ouvrent le modèle d'une AUTRE app :
+    ``get_model`` hors ``installations``, ou import de ``apps.<app>.models*``."""
+    fautes = []
+    for noeud in ast.walk(ast.parse(source)):
+        if isinstance(noeud, ast.Call):
+            nom = getattr(noeud.func, 'attr', getattr(noeud.func, 'id', None))
+            cible = noeud.args[0] if noeud.args else None
+            app = cible.value if isinstance(cible, ast.Constant) else None
+            if nom == 'get_model' and str(app).split('.')[0] != 'installations':
+                fautes.append((noeud.lineno, f'get_model({app!r})'))
+            continue
+        if isinstance(noeud, ast.Import):
+            modules = [a.name for a in noeud.names]
+        elif isinstance(noeud, ast.ImportFrom) and not noeud.level:
+            modules = [f'{noeud.module}.{a.name}' for a in noeud.names]
+        else:
+            continue
+        for module in modules:
+            bouts = module.split('.')
+            if (bouts[0] == 'apps' and len(bouts) > 2 and bouts[1] != 'installations'
+                    and bouts[2].startswith('models')):
+                fautes.append((noeud.lineno, module))
+    return fautes
+
+
+class FrontiereDesLecturesTests(SimpleTestCase):
+    """ACHT1983 — ces écrans lisent le stock, les achats, la vente, le SAV et
+    les visites par les sélecteurs de ces apps, jamais par leurs modèles."""
+    MODULES = ('argent_chantier', 'carte_chantier', 'planning_semaine',
+               'synthese_chantiers', 'approvisionnement_lot')
+
+    def test_aucun_modele_d_une_autre_app(self):
+        dossier = Path(__file__).resolve().parent
+        for module in self.MODULES:
+            with self.subTest(module=module):
+                source = (dossier / f'{module}.py').read_text(encoding='utf-8')
+                self.assertEqual(_lectures_directes(source), [])
+
+    def test_la_garde_voit_les_deux_facons_d_ouvrir_un_modele(self):
+        for ligne in ("apps.get_model('sav', 'Equipement')",
+                      "get_model('sav.Equipement')", 'apps.get_model(app, nom)',
+                      'from apps.sav.models import Equipement',
+                      'from apps.stock import models', 'import apps.stock.models_wms'):
+            self.assertTrue(_lectures_directes(ligne), ligne)
+        for ligne in ("apps.get_model('installations', 'Livraison')",
+                      'from .models import Installation',
+                      'from apps.sav.selectors_chantier import equipements_du_parc'):
+            self.assertEqual(_lectures_directes(ligne), [], ligne)
+
+    def test_les_series_de_la_carte_viennent_du_selecteur_du_sav(self):
+        """Hors service ou d'une autre société : jamais sur la carte."""
+        from apps.installations.carte_chantier import _series_onduleur
+
+        def equipement(numero, societe=7):
+            return SimpleNamespace(installation_id=1, company_id=societe,
+                                   numero_serie=numero, produit='onduleur')
+        with mock.patch('apps.sav.selectors_chantier.equipements_a_numero_de_serie',
+                        create=True, return_value=[
+                            (equipement('A-1'), True), (equipement('A-2'), False),
+                            (equipement('A-3', societe=8), True)]) as lecture, \
+                mock.patch('apps.installations.entete_chantier._genre', side_effect=str), \
+                mock.patch('apps.installations.recherche_serie.lit_les_series',
+                           return_value=False):
+            series = _series_onduleur([SimpleNamespace(pk=1, company_id=7)])
+        self.assertEqual(series, {1: ['A-1']})
+        lecture.assert_called_once_with({7}, {1: 7})

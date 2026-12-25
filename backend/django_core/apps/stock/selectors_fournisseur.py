@@ -395,3 +395,27 @@ def sortie_livraison_directe(company, bc, produit, quantite, reference):
     deja = sorties_de_la_vente(chantier.devis_id, company).get(produit.pk, 0)
     return (chantier, min(quantite, max(0, int(recu - deja))),
             chantier.reference or reference)
+
+
+# ── ACHT1983 — le fournisseur le moins cher : UNE règle, un produit ou un lot ─
+def tarif_proposable(prefixe=''):
+    """Le tarif fournisseur qu'on peut proposer : prix > 0, fournisseur non
+    archivé (ASUP47), en vigueur aujourd'hui (AAPV16, bornes nulles ouvertes).
+    ``prefixe`` : le chemin jusqu'au tarif quand la lecture part du produit."""
+    from django.db.models import Q
+    jour, p = timezone.localdate(), prefixe
+    return Q(
+        Q(**{p + 'date_debut__isnull': True}) | Q(**{p + 'date_debut__lte': jour}),
+        Q(**{p + 'date_fin__isnull': True}) | Q(**{p + 'date_fin__gte': jour}),
+        **{p + 'prix_achat__gt': 0, p + 'fournisseur__is_archived': False})
+
+
+def fournisseurs_les_moins_chers(catalogue):
+    """``{produit_id: nom du fournisseur}`` des produits de ``catalogue`` (un
+    queryset déjà borné à la société) : ``services.cheapest_prix_fournisseur``
+    lu EN LOT, une requête. Un produit sans tarif proposable est absent ; aucun
+    prix ne sort d'ici."""
+    p = 'prix_fournisseurs__'
+    # Du plus cher au moins cher : le moins cher, écrit en dernier, reste.
+    return dict(catalogue.filter(tarif_proposable(p))
+                .order_by('-' + p + 'prix_achat').values_list('pk', p + 'fournisseur__nom'))
