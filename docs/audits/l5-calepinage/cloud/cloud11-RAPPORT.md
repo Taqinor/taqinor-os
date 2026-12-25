@@ -33,13 +33,18 @@ EXÉCUTÉ sur main 235d6c3b2a : backend 311 + 60 tests sans base, 235 avec base 
   - ACAL2149 : commande en lecture seule verte ; reste à montrer la liste au fondateur (production : hors session cloud).
 - Textes de tâche périmés à corriger par qui coche : 2154 (le cas d'écran est dans `SchemaUnifilairePanel.test.jsx`), 2160 (le renvoi est dans `_NOM_ECRAN_SURFACE`), 2161 (test backend nommé inexistant, remplaçants verts), 2162 (« pas encore fusionné » périmé), 2170 (`fixme` périmé), 2173 (cas neufs hors de `test_api_liste.py`).
 
+### ACAL2178 (restes relevés par cloud8) — lane opus, fusionnée ici
+- Défaut 14 « Quel matériel garder ? » encore posée après la mise à jour — FAITE, 90c0d63868 (`EcartsDevis.jsx` : la carte relit à la fin du geste de l'écran hôte, un GET de plus par geste). EXÉCUTÉ : rouge puis vert dans `AtelierPanneaux.test.jsx` (lane, 657 tests verts avec les voisins) ; `AtelierPanneaux.test.jsx` rejoué vert par l'orchestrateur après fusion.
+- Défaut 13 « Resynchroniser » sans issue — FAITE MAIS À JUGER, 287bdededa (`apps/ventes/selectors_conception.py`) : l'option « avec » n'est plus comparée quand le devis porte la batterie désignée au calepinage et que la conception du lead en a calculé une autre. EXÉCUTÉ par la lane : `test_calx46_calepinage_du_devis` 1 échec sur 31 puis 31 OK ; `test_agr125_parite_devis` + `test_acal_resync_annonce` 93 OK (base créée sans migrations ; non rejoué par l'orchestrateur). AVIS DE L'ORCHESTRATEUR : c'est un palliatif. L'alerte sans issue part, mais la fiche du lead garde l'économie de l'autre batterie (21 997 contre 25 871 dans le cas de la preuve) : deux chiffres pour une même valeur. Correctif de fond, hors des fichiers de la lane et NON fait : porter la batterie désignée dans `_ROLES_DESIGNES` (`conception/porte_calepinage.py`) et `DESIGNATIONS_IMPOSEES` (`simulation_auto.py`) pour que le moteur la prenne. Le commit est seul et se retire par `git revert 287bdededa` si le vérificateur préfère garder l'alerte. QUESTION au fondateur si l'on veut le fond : « La conception d'un lead doit-elle reprendre la batterie désignée au calepinage, comme elle reprend déjà le module et l'onduleur ? » (cela change l'économie affichée sur la fiche du lead).
+- Pompe non comparée (D-ACAL-322) — NON CONSTRUITE, déjà écrite ailleurs : commit 3911d5ec37 de `lot69/cloud2-choix-article-restes` (version retenue par `CLOUD7-TRI.md` l. 317 ; `cloud7-pompe` est la rivale écartée). Absente de main et d'integration-85. À fusionner par l'orchestrateur : `git merge-tree` avec integration-85 donne 4 conflits (`calepinage_ecarts_devis.json`, `ecart_devis.py`, `empreinte_livrable.py`, `rapport/__init__.py`).
+- Gardes de la lane : backend-lint-fast 59 OK, stage-names OK, `lint-imports` 22 tenus, eslint et flake8 propres ; ses deux commits fusionnent sans conflit avec integration-85. NON rejoué : les parcours `L74.2178-*`.
+
 ## Lanes en cours (aucun résultat encore : rien ci-dessous n'est prouvé)
 | Lane | Tâches | Modèle |
 |---|---|---|
 | 1 | ADEV46 (test nommé absent sur main, sélecteur présent), ADEV116 | sonnet |
 | 2 | ADEV163 (neuf lecteurs des lignes d'une option) | sonnet |
 | 5 | ACAL2159 (champ au sol à 25° lu 20° par l'étude), ACAL2150 (vérification) | sonnet |
-| 6 | ACAL2178 (restes : « Resynchroniser » sans issue, question encore posée, pompe non comparée) | opus |
 | 8 | ACAL2146 (a) : aperçu à 83 800 MAD, version 2 créée à 82 900 ; libellé « version 2 » en dur | sonnet |
 | 7 | ACAL2167 (recul), ACAL1917, ACAL1641 (reste) | sonnet |
 
