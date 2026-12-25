@@ -683,6 +683,37 @@ describe('Gestes des panneaux — absents quand le serveur les refusera', () => 
       expect(bouton(/Valider la consommation/)).toBeInTheDocument()
     })
   })
+
+  describe('ReservesPanel', () => {
+    const monter = async (ecritures) => {
+      api.getReserves.mockResolvedValue({ data: [
+        { id: 9, description: 'Câble manquant', statut: 'ouverte', statut_display: 'Ouverte', retrait: null },
+      ] })
+      render(<ReservesPanel intervention={{ id: 12, ecritures }} />)
+      await screen.findByText('Câble manquant')
+    }
+
+    it('ajout refusé : ni champ, ni cases, ni bouton ; la réserve se résout encore', async () => {
+      await monter({ ajouter_reserve: false, resoudre_reserve: true })
+      expect(bouton('Ajouter la réserve')).toBeNull()
+      expect(screen.queryByPlaceholderText(/Réserve à reprendre/)).toBeNull()
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+      expect(bouton('Résoudre')).toBeInTheDocument()
+    })
+
+    it('résolution refusée : bouton absent, la réserve et son état restent lus', async () => {
+      await monter({ ajouter_reserve: true, resoudre_reserve: false })
+      expect(bouton('Résoudre')).toBeNull()
+      expect(screen.getByText('Ouverte')).toBeInTheDocument()
+      expect(bouton('Ajouter la réserve')).toBeInTheDocument()
+    })
+
+    it.each([[{ ajouter_reserve: true, resoudre_reserve: true }], [{}], [undefined]])('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(bouton('Ajouter la réserve')).toBeInTheDocument()
+      expect(bouton('Résoudre')).toBeInTheDocument()
+    })
+  })
 })
 
 // Dernier bloc du fichier : il fait tomber le réseau pour TOUTES les doublures.

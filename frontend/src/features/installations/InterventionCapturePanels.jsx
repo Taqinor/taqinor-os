@@ -863,19 +863,21 @@ export function ReservesPanel({ intervention, onChanged }) {
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-3 py-2 text-sm">
-      <div className="flex flex-col gap-2 rounded border border-border p-2">
-        <Textarea rows={2} placeholder="Réserve à reprendre (câble manquant, réglage onduleur…)"
-          value={desc} onChange={(e) => setDesc(e.target.value)} />
-        <label className="flex items-center gap-2 text-[12px]">
-          <Checkbox checked={creerSuivi} onCheckedChange={(v) => setCreerSuivi(!!v)} />
-          Créer une intervention de suivi
-        </label>
-        <label className="flex items-center gap-2 text-[12px]">
-          <Checkbox checked={creerTicket} onCheckedChange={(v) => setCreerTicket(!!v)} />
-          Créer un ticket SAV
-        </label>
-        <Button size="sm" disabled={busy} onClick={add}>Ajouter la réserve</Button>
-      </div>
+      {ecritureOuverte(intervention, 'ajouter_reserve') && (
+        <div className="flex flex-col gap-2 rounded border border-border p-2">
+          <Textarea rows={2} placeholder="Réserve à reprendre (câble manquant, réglage onduleur…)"
+            value={desc} onChange={(e) => setDesc(e.target.value)} />
+          <label className="flex items-center gap-2 text-[12px]">
+            <Checkbox checked={creerSuivi} onCheckedChange={(v) => setCreerSuivi(!!v)} />
+            Créer une intervention de suivi
+          </label>
+          <label className="flex items-center gap-2 text-[12px]">
+            <Checkbox checked={creerTicket} onCheckedChange={(v) => setCreerTicket(!!v)} />
+            Créer un ticket SAV
+          </label>
+          <Button size="sm" disabled={busy} onClick={add}>Ajouter la réserve</Button>
+        </div>
+      )}
       {enVigueur.length === 0 && <span className="text-[12px] text-muted-foreground">Aucune réserve.</span>}
       {[...enVigueur, ...rows.filter((r) => r.retrait)].map((r) => (
           <div key={r.id} className="flex items-start justify-between gap-2 rounded border border-border p-2">
@@ -887,7 +889,7 @@ export function ReservesPanel({ intervention, onChanged }) {
                 {r.ticket && <span className="ml-1">· Ticket #{r.ticket}</span>}
               </div>
             </div>
-            {!r.retrait && r.statut !== 'resolue' && (
+            {!r.retrait && r.statut !== 'resolue' && ecritureOuverte(intervention, 'resoudre_reserve') && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => resolve(r.id)}>Résoudre</Button>)}
           </div>
       ))}
