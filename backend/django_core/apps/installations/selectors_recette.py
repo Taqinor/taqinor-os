@@ -101,18 +101,38 @@ def _piece(piece):
             'nom': piece.filename}
 
 
-def _memo(memo):
+def _sons_hors_portee(reserves):
+    """Point 8 (lot 4) — les mémos sonores de ``reserves`` que la route du son
+    refusera à ce compte (``interventions_de_terrain``, sa règle même) : la
+    fiche se lit plus largement que les interventions. Une requête au plus."""
+    from .models import Intervention
+    from .selectors_portee import interventions_de_terrain
+    from core import texte_libre
+    user = texte_libre.lecteur()
+    memos = {r.memo_id: r.memo.intervention_id for r in reserves
+             if r.memo_id and r.memo.audio_id}
+    if not memos or not getattr(user, 'is_authenticated', False):
+        return set()
+    lisibles = set(interventions_de_terrain(
+        Intervention.objects.filter(company_id=user.company_id, pk__in=set(memos.values())),
+        user).values_list('pk', flat=True))
+    return {memo for memo, intervention in memos.items() if intervention not in lisibles}
+
+
+def _memo(memo, hors_portee=()):
     """La note dictée d'une réserve ; ``transcription`` ``None`` tant qu'il
     n'y a aucun texte (le libellé « Non transcrit… » n'en est pas un).
-    ``audio_reserve`` : un son existe, réservé au bureau (``url`` ``None``)."""
+    ``audio_reserve`` : un son existe, réservé au bureau (``url`` ``None``) ;
+    ``audio_hors_portee`` : il existe, réservé à l'équipe du chantier."""
     from .field_services import son_reserve, url_son_memo
     from .swappable import TRANSCRIPTION_NON_CONFIGUREE
     from core.texte_libre import sans_montant
     if memo is None:
         return None
     texte = (memo.transcript or '').strip()
-    return {'id': memo.pk, 'url': url_son_memo(memo),
-            'audio_reserve': son_reserve(memo),
+    bureau, equipe = son_reserve(memo), memo.pk in hors_portee
+    return {'id': memo.pk, 'url': None if equipe else url_son_memo(memo),
+            'audio_reserve': bureau, 'audio_hors_portee': equipe and not bureau,
             'transcription': (sans_montant(texte)
                               if texte != TRANSCRIPTION_NON_CONFIGUREE and texte else None)}
 
@@ -223,23 +243,26 @@ def pv_reception_signe(installation):
     return bool(installation.signe_le) or acte_de_reception_signe(installation) is not None
 
 
-def ligne_reserve(reserve):
+def ligne_reserve(reserve, hors_portee=None):
     """ACHT1509 — une réserve telle que l'écran Réception la lit : le bloc
     ``reserves`` de ``recette_ci.json`` plus l'intervention d'où elle vient
     (``None`` : posée sur le chantier), sa photo et sa note dictée."""
     from .services import reserve_contrat
+    if hors_portee is None:
+        hors_portee = _sons_hors_portee([reserve])
     return {**reserve_contrat(reserve), 'intervention': reserve.intervention_id,
             'photo': _piece(reserve.photo),
-            'memo': _memo(reserve.memo)}
+            'memo': _memo(reserve.memo, hors_portee)}
 
 
 def reserves_de_reception(installation):
     """Toutes les réserves du chantier (les siennes et celles de ses
-    interventions), pièces chargées : une seule requête."""
+    interventions), pièces chargées : une requête, plus une s'il y a des sons."""
     from .services import reserves_chantier_qs
     pieces = ['photo', 'memo'] + (['retiree_par'] if retrait_disponible() else [])
-    return [ligne_reserve(r) for r in reserves_chantier_qs(installation)
-            .select_related(*pieces)]
+    reserves = list(reserves_chantier_qs(installation).select_related(*pieces))
+    hors_portee = _sons_hors_portee(reserves)
+    return [ligne_reserve(r, hors_portee) for r in reserves]
 
 
 def reception_du_chantier(installation):

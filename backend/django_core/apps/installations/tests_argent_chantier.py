@@ -543,13 +543,36 @@ class ReceptionChantierTests(TestCase):
             'id': photo.id, 'nom': 'goulotte.jpg',
             'url': f'/api/django/records/attachments/{photo.id}/download/'})
         self.assertEqual(ligne['memo'], {
-            'id': memo.id, 'transcription': None, 'audio_reserve': False,
+            'id': memo.id, 'transcription': None, 'audio_reserve': False, 'audio_hors_portee': False,
             'url': f'/api/django/installations/interventions/{pose.id}/memos/{memo.id}/fichier/'})
         VoiceMemo.objects.filter(pk=memo.pk).update(audio=None, transcript='La goulotte se décolle.')
         ligne = self._reception()['reserves'][0]
         self.assertEqual(ligne['memo'], {
-            'id': memo.id, 'url': None, 'audio_reserve': False,
+            'id': memo.id, 'url': None, 'audio_reserve': False, 'audio_hors_portee': False,
             'transcription': 'La goulotte se décolle.'})
+
+    def test_lot4_son_d_une_intervention_hors_portee_dit_pourquoi(self):
+        """ROUGE sans la correction : le technicien du chantier recevait l'adresse
+        d'un son que sa route lui refuse (404), un lecteur muet à l'écran."""
+        import datetime
+        from .models import Reserve, VoiceMemo
+        pose = self._pose(date_prevue=datetime.date(2026, 12, 23),
+                          technicien=self._user('Technicien'))
+        memo = VoiceMemo.objects.create(
+            company=self.company, intervention=pose, cible='reserve',
+            audio=self._piece('note.webm', 'audio/webm'), transcript='La goulotte se décolle.')
+        Reserve.objects.create(company=self.company, intervention=pose,
+                               description='Goulotte à refixer', memo=memo)
+        son = f'/api/django/installations/interventions/{pose.id}/memos/{memo.id}/fichier/'
+        self.assertEqual(_auth(self.technicien).get(son).status_code, 404)
+
+        def servi(user):
+            lu = self._reception(user)['reserves'][0]['memo']
+            return lu['url'], lu['audio_hors_portee'], lu['transcription']
+        self.assertEqual(servi(self.technicien), (None, True, 'La goulotte se décolle.'))
+        self.assertEqual(servi(self.directeur), (son, False, 'La goulotte se décolle.'))
+        type(pose).objects.filter(pk=pose.pk).update(technicien=self.technicien)
+        self.assertEqual(servi(self.technicien)[:2], (son, False))
 
     def test_acht1509_joindre_une_photo_du_chantier_a_une_reserve(self):
         reserve = self._reserve()
