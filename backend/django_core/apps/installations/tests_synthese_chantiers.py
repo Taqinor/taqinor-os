@@ -400,7 +400,7 @@ class SyntheseChantiersTests(TestCase):
         from apps.installations.models import Equipe, Intervention
         equipe = Equipe.objects.create(company=self.company, nom='Équipe Omar')
         inst = self._chantier(site_ville='Fès', date_pose_prevue=self.jour)
-        arrivee = timezone.now() - timedelta(hours=2)
+        arrivee = timezone.localtime().replace(hour=8, minute=0)  # aujourd'hui, même lancé juste après minuit
         Intervention.objects.create(
             company=self.company, installation=inst, type_intervention='pose',
             date_prevue=self.jour, equipe_ref=equipe, statut='prete',
@@ -1678,6 +1678,9 @@ class ContratLot3SyntheseTests(TestCase):
             'Équipe C': ([{'statut': 'sur_site', 'depart_depot_le': h(7, 30),
                            'arrivee_site_le': h(8, 0), 'retour_depot_le': h(12, 10)}],
                          ('rentre', '12:10', 'rentrée à 12:10')),
+            'Équipe C, horloges décalées': ([{'statut': 'sur_site', 'depart_depot_le': h(7, 30),
+                                              'arrivee_site_le': h(8, 12), 'retour_depot_le': h(2, 37)}],
+                                            ('rentre', '02:37', 'rentrée à 02:37')),
             'Équipe D': ([{'statut': 'terminee', 'arrivee_site_le': h(8, 0),
                            'retour_depot_le': h(11, 45), 'fenetre_debut': time(9, 0)}],
                          ('rentre', '11:45', 'rentrée à 11:45')),

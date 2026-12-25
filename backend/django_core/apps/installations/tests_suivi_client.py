@@ -809,6 +809,18 @@ class SuiviClientTests(TestCase):
         self.assertIsNone(corps['suivi_client']['pose']['fenetre_debut'])
         self.assertIs(corps['suivi_client']['pose']['a_venir'], True)
 
+    def test_journee_finie_l_equipe_n_est_plus_dite_sur_place(self):
+        """Le retour au dépôt vaut fin de journée même noté avant l'heure
+        d'arrivée (horloges décalées), comme chez le technicien et au bureau."""
+        from django.utils import timezone
+        arrivee = timezone.localtime().replace(hour=8, minute=12)
+        for retour, sur_place in ((None, True), (arrivee.replace(hour=2), False),
+                                  (arrivee.replace(hour=17), False)):
+            Intervention.objects.filter(pk=self.interv.pk).update(
+                date_prevue=arrivee.date(), arrivee_site_le=arrivee, retour_depot_le=retour)
+            self.assertIs(self._public().json()['suivi_client']['pose']['equipe_sur_place'],
+                          sur_place, retour)
+
     def test_chronologie_des_etapes_croissante_ou_date_omise(self):
         """« Matériel commandé · 21 déc. » puis « Pose · 18 déc. » : la date
         qui remonte le temps est omise ; celle d'une étape à venir aussi."""

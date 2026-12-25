@@ -175,17 +175,17 @@ describe('InstallationDetail — ACHT1447 : lectures SAV conditionnées au droit
     const ouvrir = async () => userEvent.setup().click(await screen.findByRole('tab', { name: /Matériel/ }))
     const { unmount } = renderInstallationDetail(CHANTIER, compte(['installation_gerer']))
     await ouvrir()
-    expect(await screen.findByText('Équipements : votre compte n’a pas le droit de les voir.')).toBeInTheDocument()
-    expect(screen.queryByText('Aucun équipement enregistré sur ce chantier.')).toBeNull()
+    expect(await screen.findByText('Le parc SAV n’est pas ouvert à votre compte.')).toBeInTheDocument()
+    expect(screen.queryByText(/^Parc SAV : aucun équipement/)).toBeNull()
     unmount()
     renderInstallationDetail(CHANTIER, compte(['installation_gerer', 'equipement_voir']))
     await ouvrir()
-    expect(await screen.findByText('Aucun équipement enregistré sur ce chantier.')).toBeInTheDocument()
+    expect(await screen.findByText(/^Parc SAV : aucun équipement/)).toBeInTheDocument()
   })
 
   it.each([
     ['réservé', { nombre: 3, visibles: 0, code: 'droit_manquant', motif: '3 équipements — réservés au SAV' }, 'Équipements : 3 équipements — réservés au SAV.'],
-    ['zéro', { nombre: 0, visibles: 0, code: null, motif: null }, 'Aucun équipement enregistré sur ce chantier.'],
+    ['zéro', { nombre: 0, visibles: 0, code: null, motif: null }, /^Parc SAV : aucun équipement/],
   ])('`equipements_parc` servi, %s : il passe avant le droit lu par l’écran', async (_cas, equipements_parc, phrase) => {
     renderInstallationDetail({ ...CHANTIER, equipements_parc }, { role: 'responsable', role_nom: 'Technicien', permissions: ['installation_gerer'] })
     await userEvent.setup().click(await screen.findByRole('tab', { name: /Matériel/ }))

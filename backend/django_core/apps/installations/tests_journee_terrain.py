@@ -111,6 +111,49 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual(set(stop['series']),
                          set(exemple['stops'][0]['series']))
 
+    # ── état servi par arrêt : la journée finie, sans recalcul à l'écran ───
+    def _a(self, heure, minute=0, jours=0):
+        midi = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0)
+        return midi.replace(hour=heure, minute=minute) - timedelta(days=jours)
+
+    def _fins(self):
+        return {s['id']: (s['journee_terminee_le'], s['suivi_arrete_le']) for s in self._lire()['stops']}
+
+    def test_retour_note_avant_l_arrivee_la_journee_de_l_arret_est_finie(self):
+        """Horloges décalées : retour 02:37, arrivée 08:12 — le serveur refusait
+        déjà toute position ; l'arrêt le dit. Finir l'un ne ferme pas l'autre."""
+        fin = self._a(2, 37)
+        a = self._iv(depart_depot_le=self._a(7, 30), arrivee_site_le=self._a(8, 12), retour_depot_le=fin)
+        b = self._iv(inst=self._chantier('JT-2'))
+        self.assertEqual(self._fins(), {a.pk: (fin.isoformat(),) * 2, b.pk: (None, fin.isoformat())})
+        # Nouveau départ, sur l'arrêt pas encore revenu : son suivi repart, l'autre reste fini.
+        Intervention.objects.filter(pk=b.pk).update(depart_depot_le=self._a(9))
+        fins = self._fins()
+        self.assertEqual(fins[b.pk], (None, None))
+        self.assertEqual(fins[a.pk][0], fin.isoformat())
+
+    def test_arret_reporte_apres_un_retour_de_la_veille_est_ouvert(self):
+        iv = self._iv(depart_depot_le=self._a(7, 30, 1), arrivee_site_le=self._a(8, 12, 1),
+                      retour_depot_le=self._a(17, 0, 1))
+        self.assertEqual(self._fins(), {iv.pk: (None, None)})
+
+    def test_le_bureau_dit_le_meme_etat_que_le_telephone(self):
+        """« Aujourd'hui » lisait l'ordre des heures : « sur site depuis 08:12 »
+        après une journée terminée (retour noté 02:37)."""
+        from apps.installations.synthese_chantiers import _journee
+
+        def etat(**heures):
+            j = _journee([Intervention(date_prevue=self.jour, statut='sur_site', **heures)], timezone.localtime())
+            return j['statut'], j['etat_libelle']
+        sorties = {'depart_depot_le': self._a(7, 30), 'arrivee_site_le': self._a(8, 12)}
+        self.assertEqual(etat(**sorties), ('sur_site', 'sur site depuis 08:12'))
+        self.assertEqual(etat(**sorties, retour_depot_le=self._a(2, 37)), ('rentre', 'rentrée à 02:37'))
+        # Reportée après le retour de la veille : ouverte de nouveau, un nouveau départ la remet en route.
+        self.assertEqual(etat(**sorties, retour_depot_le=self._a(17, 0, 1)), ('sur_site', 'sur site depuis 08:12'))
+        veille = {'depart_depot_le': self._a(7, 30, 1), 'arrivee_site_le': self._a(8, 12, 1),
+                  'retour_depot_le': self._a(17, 0, 1)}
+        self.assertEqual(etat(**veille), ('dispo', None))
+
     # ── ACHT1516 — « Appeler le client », derrière la règle de contact ────
     def _avec_contact(self, **lead_kw):
         from apps.crm.models import Lead
@@ -337,6 +380,35 @@ class JourneeTerrainTests(TestCase):
                          serials_attendus_intervention(iv)['nb_attendus'])
         self.assertIsNone(stops[sans.pk]['series']['total'])
         self.assertIsNone(stops[sans.pk]['bilan_du_jour']['panneaux_poses'])
+
+    def test_series_relevees_le_compte_de_la_capture_et_de_la_fiche(self):
+        """Le parc compte, un numéro repris au parc ne compte qu'une fois, une
+        pièce sans numéro attendu (rail) ne compte pas, et un article ne
+        dépasse pas son attendu : 2 panneaux + 1 onduleur sur 3."""
+        from apps.installations.entete_chantier import series_chantier
+        from apps.installations.selectors import serials_attendus_intervention
+        from apps.sav.models import Equipement
+        iv = self._iv()
+        self._nomenclature(self.inst, [
+            ('Panneau', 'panneau', 2), ('Onduleur', 'onduleur', 1), ('Rail', 'structure', 30)])
+        panneau, onduleur, rail = [x['produit_id'] for x in self.inst.bom]
+        for produit_id, numero, nom in ((panneau, 'P1', ''), (panneau, 'P2', ''), (panneau, 'P3', ''),
+                                        (rail, 'R1', ''), (None, 'O1', 'onduleur')):
+            ComponentSerial.objects.create(
+                company=self.company, intervention=iv, produit_id=produit_id,
+                designation=nom, numero_serie=numero)
+        for produit_id, numero in ((onduleur, 'o1'), (panneau, 'P4')):
+            Equipement.objects.create(
+                company=self.company, installation=self.inst,
+                produit_id=produit_id, numero_serie=numero)
+        series = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)['series']
+        self.assertEqual((series['faits'], series['total']), (3, 3))
+        capture = serials_attendus_intervention(iv)
+        self.assertEqual((capture['nb_releves'], capture['nb_attendus']), (3, 3))
+        directeur = User.objects.create_user(
+            username=f'jt-d-{next(_seq)}', password='x', company=self.company, role_legacy='admin')
+        fiche = series_chantier(self.inst, directeur)
+        self.assertEqual((fiche['nb_releves'], fiche['nb_attendus']), (3, 3))
 
     # ── ACHT1517 — bilan du soir : panneaux posés, chantier nettoyé ───────
     def test_panneaux_poses_series_de_panneaux_de_cet_arret_seulement(self):

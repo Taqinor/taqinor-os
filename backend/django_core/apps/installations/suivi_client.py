@@ -134,17 +134,17 @@ def arrivee_a_venir(intervention, jour=None):
 
 def _equipe_sur_place(installation):
     """Vrai si une intervention de pose non annulée du chantier a son arrivée
-    sur site enregistrée AUJOURD'HUI (jour local) et pas de retour au dépôt
-    depuis : l'équipe est chez le client en ce moment."""
+    sur site enregistrée AUJOURD'HUI (jour local) et que sa journée n'est pas
+    finie (``fin_de_l_arret``, l'état servi au technicien et au bureau) :
+    l'équipe est chez le client en ce moment."""
+    from .gps_tracking_service import fin_de_l_arret
     jour = aujourd_hui_local()
-    for arrivee, retour in (Intervention.objects
-                            .filter(installation=installation, company_id=installation.company_id,
-                                    type_intervention=Intervention.Type.POSE, annulee=False,
-                                    arrivee_site_le__isnull=False)
-                            .values_list('arrivee_site_le', 'retour_depot_le')):
-        if aujourd_hui_local(arrivee) == jour and (retour is None or retour < arrivee):
-            return True
-    return False
+    return any(aujourd_hui_local(i.arrivee_site_le) == jour and fin_de_l_arret(i) is None
+               for i in Intervention.objects
+               .filter(installation=installation, company_id=installation.company_id,
+                       type_intervention=Intervention.Type.POSE, annulee=False,
+                       arrivee_site_le__isnull=False)
+               .only('arrivee_site_le', 'retour_depot_le', 'date_prevue'))
 
 
 def debut_reel_de_pose(installation):

@@ -97,6 +97,40 @@ class RejeuDroitsTour7Tests(TestCase):
             self.assertEqual(servi[nom], CONTRAT['exemple']['equipements_parc'], nom)
         self.assertNotIn('SECRET', json.dumps(servi).upper())
 
+    # ── Séries relevées : le même compte pour ceux qui les lisent ────────
+    def test_series_du_chantier_servies_a_chaque_profil(self):
+        """Le Technicien ne modifie pas la fiche mais lit le même compte que
+        le bureau, sans structure ni prestation. L'Admin Ventes n'a aucun code
+        du module (``lit_les_series``) : ``None``, jamais un zéro. Mutants :
+        servir le compte derrière le droit de modifier, ou à tous ⇒ échec."""
+        from apps.installations.models import ComponentSerial, Intervention
+        from apps.stock.models import Categorie, Produit
+        bom = []
+        for nom, genre, quantite in (('Panneau', 'panneau', 12), ('Onduleur', 'onduleur', 1),
+                                     ('Crochets', 'structure', 24), ('Mise en service', 'service', 1)):
+            produit = Produit.objects.create(
+                company=self.company, nom=nom, sku=f'T7-{genre}', prix_vente=100,
+                categorie=Categorie.objects.create(
+                    company=self.company, nom=nom, type_equipement=genre))
+            bom.append({'produit_id': produit.pk, 'designation': nom, 'quantite': quantite})
+        Installation.objects.filter(pk=self.inst.pk).update(bom=bom)
+        pose = Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            created_by=self.comptes['Directeur'])
+        for n in range(3):
+            ComponentSerial.objects.create(
+                company=self.company, intervention=pose, numero_serie=f'T7-{n}',
+                produit_id=bom[0]['produit_id'])
+        for nom in PROFILS:
+            servi = self._fiche(nom)['series_chantier']
+            if nom == 'Admin Ventes':
+                self.assertIsNone(servi)
+                continue
+            self.assertEqual((servi['nb_releves'], servi['nb_attendus']), (3, 13), nom)
+            self.assertEqual(
+                [(li['designation'], li['releve'], li['attendu']) for li in servi['lignes']],
+                [('Panneau', 3, 12), ('Onduleur', 0, 1)], nom)
+
     # ── P46-01 — l'opposition au contact, servie à tous les profils ───────
     def test_opposition_au_contact_servie_a_tous(self):
         """Mutant : lire l'opposition derrière un droit du CRM ⇒ échec."""
