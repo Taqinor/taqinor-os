@@ -1222,6 +1222,24 @@ describe('ACAL1714 — ouvrir un onglet en Expert défile jusqu’à son panneau
     expect(amenes.find((a) => a.el === screen.getByTestId('cal-onglet-panneau')).options).toMatchObject({ block: 'start' })
   })
 
+  // `scrollIntoView` fait défiler TOUS les conteneurs qui défilent, `overflow: hidden` compris : en Expert la coque
+  // glissait et sa barre du haut sortait de l'écran. jsdom ne défile pas : la VRAIE feuille 50 doit l'interdire (`clip`).
+  it('la coque n’est pas un conteneur qui défile : amener un panneau ne peut pas déplacer sa barre du haut', async () => {
+    const feuille = document.createElement('style')
+    const { readFile } = await import('node:fs/promises')
+    feuille.textContent = await readFile(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    const coque = document.createElement('div')
+    coque.className = 'rp9-host cal-coque'
+    document.head.appendChild(feuille)
+    document.body.appendChild(coque)
+    try {
+      expect(getComputedStyle(coque).overflow).toBe('clip')
+    } finally {
+      feuille.remove()
+      coque.remove()
+    }
+  })
+
   it('arrivée par `?onglet=` (navigation après « Créer les variantes ») : le panneau est amené dans la vue', async () => {
     rendreRail('?onglet=variantes&mode=expert')
     const panneau = await panneauOuvert()
