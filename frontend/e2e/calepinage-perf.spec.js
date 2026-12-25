@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
 import { cpus, loadavg } from 'node:os'
-import { API_DJANGO, assurerSessionPage, lireJson, uniq, telephoneMobileUnique, sondeCarte } from './helpers'
+import { API_DJANGO, assurerSessionPage, lireJson, uniq, telephoneMobileUnique, sondeCarte, repondreEnModifiant } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const CAL = `${API_DJANGO}/calepinage`
@@ -93,10 +93,9 @@ function documentA500(nb = NB) {
 
 async function carteRefusee(context) {
   await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
-    const reelle = await route.fetch()
-    const corps = await reelle.json()
-    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal440', mapboxToken: null }
-    await route.fulfill({ response: reelle, json: corps })
+    await repondreEnModifiant(route, (corps) => {
+      corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal440', mapboxToken: null }
+    })
   })
   await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
     status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',

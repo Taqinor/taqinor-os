@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test, expect } from '@playwright/test'
-import { uniq, API_DJANGO, lireJson, telephoneMobileUnique, poserToitParApi } from './helpers'
+import { uniq, API_DJANGO, lireJson, telephoneMobileUnique, poserToitParApi, repondreEnModifiant } from './helpers'
 
 const CAL = `${API_DJANGO}/calepinage`
 const CONTRAT_RESULTAT = join(dirname(fileURLToPath(import.meta.url)),
@@ -17,10 +17,9 @@ const CONTRAT_RESULTAT = join(dirname(fileURLToPath(import.meta.url)),
 // Fond de repli (ACAL377), comme calepinage-mesures-ecran.spec.js::carteRefusee.
 async function carteRefusee(context) {
   await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
-    const reelle = await route.fetch()
-    const corps = await reelle.json()
-    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-lot69', mapboxToken: null }
-    await route.fulfill({ response: reelle, json: corps })
+    await repondreEnModifiant(route, (corps) => {
+      corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-lot69', mapboxToken: null }
+    })
   })
   await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
     status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',

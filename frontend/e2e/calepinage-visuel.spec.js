@@ -7,7 +7,7 @@
 // Écrans : liste, atelier (rail + étape toit = page /calepinage/:id), onglets
 // production et documents (le registre atelier/onglets.js n'a pas de clé `toit`).
 import { test, expect } from '@playwright/test'
-import { AUTH_FILE, uniq, gotoLeads, createLead } from './helpers'
+import { AUTH_FILE, uniq, gotoLeads, createLead, repondreEnModifiant } from './helpers'
 
 const API = '/api/django/calepinage'
 // État figé : animations coupées, curseur de saisie caché, échelle CSS (même taille d'image quel que soit l'écran du runner).
@@ -33,10 +33,9 @@ let creeLe = null // horloge de la page figée juste après la création des don
 // repli, sans MapTiler, de façon déterministe (le runner n'a aucune clé).
 async function carteRefusee(context) {
   await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
-    const reelle = await route.fetch()
-    const corps = await reelle.json()
-    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal384', mapboxToken: null }
-    await route.fulfill({ response: reelle, json: corps })
+    await repondreEnModifiant(route, (corps) => {
+      corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal384', mapboxToken: null }
+    })
   })
   await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
     status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
