@@ -3620,3 +3620,67 @@ Base `0fa4dda96c`, tête `c8c65980cb`. Sorties : `/tmp/claude-0/s/435173082571/s
 
 **Écart de consigne du vérificateur** : un `npm run build` lancé sans la coupure réseau ; deux connexions tentées
 (`workers.cloudflare.com`, `telemetry.astro.build`), refusées par le proxy (403).
+
+## Contre-vérification Opus : `lot69/cloud-telephone-carte` @ `309a4327fd`
+
+**Verdict : NE PEUT PAS ENTRER DANS MAIN en l'état.** Une seule correction bloque, et elle est petite. Le gain de hauteur de
+carte est réel et le reste tient. Une lane corrige sur `lot69/cloud-telephone-carte-2`.
+`lot69/cloud-telephone-sur-main` (`53745bc8c8`), sa base, garde son verdict PEUT ENTRER (avec sa réserve de hauteur de carte).
+
+**Le bloquant : le motif « Lecture seule » devient illisible au téléphone**
+
+- Qui : l'utilisateur sans droit de modifier (états ls0 à ls3).
+- Ce qu'il lit à 360×640 : « LECTURE SEULE   Vou… » (paragraphe de 132 px dont 96 px de marge interne : 36 px pour un texte
+  de 753 px). À 320×568 : coupé après « Vous consultez ce calepinage : s… ».
+- C'est une régression : `main` et la base montrent le motif entier en ls0. En ls1 la tête affiche « +1 alerte » sans dire
+  que ce bouton ouvre le motif.
+- Règles écrites contredites : `BandeauxAtelier.jsx` (la bande repliée « ne le cache ni ne le coupe ») et la feuille 58
+  (« Le motif n'est jamais coupé »).
+- Cause : `59-coque-telephone.css` l. 33-34, `:not(:has(button, a), :first-child)`. La règle vise le second bandeau d'un
+  dossier archivé, mais le premier enfant de la bande est toujours le `<p class="sr-only">` : elle attrape aussi le bandeau
+  seul.
+- Correction essayée sur une copie du build (pas dans le dépôt) : `.cal-bandeau-fermeture ~
+  .cal-bandeau-fermeture:not(:has(button, a)) > p` + `white-space: normal` pour `pv20-lecture-seule` seul. Le motif revient
+  entier ; carte à 360×640 : 318 (ls0), 282 (ls1), 214 (br-ls-0) ; les autres états ne bougent pas.
+- Aucun test ne le voit : supprimer ces deux lignes laisse 110/110 verts.
+
+**Les 9 points**
+
+| Point | Réponse | Preuve |
+|---|---|---|
+| Périmètre | VRAI | 2 fichiers, +95 / −0 (feuille 59 et `BandeauxCoque.test.jsx`) ; `ToitureDesign.jsx` 0 ligne ; feuille 56 à 2 201 lignes ; 0 test neuf |
+| Hauteur de carte | VRAI | tableau ci-dessous, mesuré dans un vrai Chromium |
+| Barre des étapes | VRAI | 360×640 : 0 état fautif sur 43 (base 4). 320×568 : 6e onglet hors écran, identique sur `main`, base et tête ; la barre dépasse de 7 px en bas dans 4 états (main : 1 état, 34 px) |
+| Boutons | VRAI | 602 vrais touchers, 0 raté, bande repliée ET dépliée ; « Détail » jamais « Effacer » (94) ; confirmation 94/94 ; écart minimal 8 px |
+| Textes coupés | **FAUX** | le bloquant ci-dessus ; sinon déplier rend tout le texte, clavier et `aria-expanded` fonctionnent |
+| Conflit de feuilles | VRAI | les règles de la 59 gagnent (styles calculés) ; le commentaire l. 8 « SEULE feuille 56 » est devenu faux |
+| Grand écran | VRAI | tout l'écart du CSS compilé est dans `@media (max-width: 600px)`, JS identique ; 35 captures sur 36 identiques, la 36e à 1/255 près (artefact) |
+| Tests | VRAI | vitest 1 675 / 1 675 sur 40 fichiers ; gardes, eslint, build verts. Mutations : 3 sur 5 rougissent ; restent vertes les l. 33-34 et la marge de 96 px |
+| Fusion à blanc dans f0d34ca399 | 0 fichier en conflit | `git merge-tree` |
+
+**Carte sous 120 px (34 états)**
+
+| Taille | `main` | base | tête | minimum de la tête (`main`) |
+|---|---|---|---|---|
+| 360×640 | 0 | 15 | 0 | 162 px (176) ; 160 sur 43 états |
+| 320×568 | 7 | 26 | 10 | 80 px (80) |
+| 360×740 | 0 | 2 | 0 | 262 px (276) |
+| 390×844 | 0 | 0 | 0 | 392 px (426) |
+
+**À dire au fondateur** : à 360×640 la tête reste plus basse que `main` dans 24 états sur 34 (pire cas : 188 px contre 284).
+`main` gagne cette place en cachant les gestes derrière « N alertes » ; la branche les laisse visibles. La tête n'est jamais
+plus basse que sa base. C'est le choix « hauteur de carte au téléphone » déjà listé à trancher.
+
+**Autres corrections (non bloquantes seules), données à la lane**
+
+- Le refus de « Restaurer le dossier » (`cal-dossier-archive-refus`, `role="alert"`) est coupé à une ligne : 336 px visibles
+  sur 894 avec une réponse 409 simulée ; la base l'affiche entier.
+- Commentaire de la l. 8 de la feuille 59 à mettre à jour.
+
+**Optionnel** : après « Réduire » au clavier (ls0, di0) le focus retombe sur `BODY` ; bande dépliée, la carte retombe à
+80 px dans plusieurs états (comme sur `main` et la base) ; avec une alerte « À régler » ou « écart de module » en plus, à
+360×640 : directeur + écart 100 px (`main` 167) ; « Reprendre » aligné à gauche dans un bouton très large.
+
+**Non vérifié** : vrais touchers à 390×844 et 360×740 sur 4 états seulement par taille (les 43 contrôlés par
+`elementFromPoint`) ; Safari, vrai téléphone, vrai backend (réponses simulées). Mesures et captures :
+`/tmp/claude-0/s/435173082571/scratchpad/juges/cv39-out/` (banc seulement).
