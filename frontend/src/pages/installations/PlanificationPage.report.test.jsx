@@ -206,6 +206,23 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     expect(api.updateIntervention).not.toHaveBeenCalled()
   })
 
+  it('ACHT1935 · le raccordement qui suit une pose de deux jours part dans le même appel', async () => {
+    const chantier = deuxJours()
+    const { data } = await api.getInterventions()
+    api.getInterventions.mockResolvedValue({ data: [...data, { id: 390, type_intervention: 'raccordement', type_intervention_display: 'Raccordement', statut: 'a_preparer', date_prevue: '2026-12-26' }] })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    fireEvent.change(await screen.findByLabelText('Premier jour de la pose'), { target: { value: '2026-12-26' } })
+    await userEvent.click(await screen.findByLabelText(/^Déplacer aussi son raccordement/))
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    await waitFor(() => expect(api.deplacerPose).toHaveBeenCalledTimes(1))
+    expect(api.deplacerPose.mock.calls[0]).toEqual([chantier, {
+      jours: [{ intervention: 303, date: '2026-12-26' }, { intervention: 304, date: '2026-12-28' }],
+      jalons: [{ intervention: 390, date: expect.stringMatching(/^2026-12-(29|30|31)$/) }] }])
+    await waitFor(() => expect(document.querySelector('.pl-placee')).not.toBeNull())
+    expect(api.updateIntervention).not.toHaveBeenCalled()
+  })
+
   it('un jour refusé : rien n’a bougé, la raison est dite et aucun bandeau n’annonce la pose déplacée', async () => {
     deuxJours()
     api.deplacerPose.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Karim est en congé ce jour-là.' } } })

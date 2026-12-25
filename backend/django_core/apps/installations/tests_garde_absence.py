@@ -219,6 +219,19 @@ class JoursAEcrireSansBaseTests(SimpleTestCase):
                 poses, [(1, self.MARDI), (2, self.LUNDI)])],
             [(2, self.LUNDI), (1, self.MARDI)])
 
+    def test_les_jalons_qui_suivent_la_pose_ou_un_refus_du_tout(self):
+        from apps.installations.planification_pose import PoseRefusee, jalons_a_ecrire
+        raccordement = Intervention(pk=5, statut='prete', type_intervention='raccordement')
+        annulee = Intervention(pk=6, type_intervention='mise_en_service', annulee=True)
+        lues = [self._pose(1), raccordement, annulee]
+        self.assertEqual(jalons_a_ecrire(lues, [(5, self.MARDI)]), [(raccordement, self.MARDI)])
+        for pk, code in ((1, 'jalon_introuvable'), (6, 'jalon_introuvable'),
+                         (99, 'jalon_introuvable'), (5, 'jalon_en_double')):
+            with self.subTest(pk=pk), self.assertRaises(PoseRefusee) as levee:
+                jalons_a_ecrire(lues, [(5, self.LUNDI), (pk, self.MARDI)])
+            self.assertEqual((levee.exception.statut_http, levee.exception.champ,
+                              levee.exception.code), (409, 'jalons', code))
+
     def test_le_corps_du_contrat_est_accepte_un_jour_en_double_refuse(self):
         import json
         from pathlib import Path
@@ -515,6 +528,39 @@ class PoseSurEquipeAbsenteTests(TestCase):
         # Même jour, équipe absente : la garde juge aussi un simple changement d'équipe.
         r = self.api.post(url, dict(corps, equipe=self.equipe.pk), format='json')
         self.assertEqual(r.status_code, 409, r.data)
+
+    def test_les_jalons_bougent_avec_la_pose_ou_rien_ne_bouge(self):
+        """ACHT1935 — l'écran déplaçait le raccordement par un appel à part :
+        un refus à ce moment laissait la pose seule à sa nouvelle date."""
+        poses, corps, url = self._trois_jours()
+        raccordement = Intervention.objects.create(
+            company=self.company, installation=self.inst, created_by=self.resp,
+            type_intervention='raccordement', rdv_confirme=True,
+            date_prevue=self.LIBRE + datetime.timedelta(days=4))
+        ailleurs = Intervention.objects.create(
+            company=self.company, type_intervention='raccordement', date_prevue=self.LIBRE,
+            installation=Installation.objects.create(
+                company=self.company, reference='CH-JALON-AILLEURS'))
+        avant, vers = self._dates([*poses, raccordement, ailleurs]), self.JOUR.isoformat()
+        corps = dict(corps, equipe=self.autre.pk)
+        r = self.api.post(url, dict(corps, jalons=[
+            {'intervention': raccordement.pk, 'date': vers},
+            {'intervention': ailleurs.pk, 'date': vers}]), format='json')
+        self.assertEqual((r.status_code, r.data['field'], r.data['code']),
+                         (409, 'jalons', 'jalon_introuvable'))
+        self.assertEqual(self._dates([*poses, raccordement, ailleurs]), avant)
+        # Un jour refusé (équipe absente) : le raccordement ne bouge pas non plus.
+        jalons = [{'intervention': raccordement.pk, 'date': vers}]
+        self._refus(self.api.post(
+            url, dict(corps, equipe=self.equipe.pk, jalons=jalons), format='json'))
+        self.assertEqual(self._dates([*poses, raccordement, ailleurs]), avant)
+        r = self.api.post(url, dict(corps, jalons=jalons), format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual([d.isoformat() for d in self._dates([*poses, raccordement])],
+                         [*(j['date'] for j in corps['jours']), vers])
+        raccordement.refresh_from_db()
+        self.assertEqual((raccordement.rdv_confirme, raccordement.rdv_reschedule_count),
+                         (False, 1))
 
     def test_deplacer_pose_corps_faux_400_et_jour_d_un_autre_chantier_409(self):
         poses, corps, url = self._trois_jours()

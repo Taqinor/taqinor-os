@@ -434,7 +434,16 @@ class TrancheExigibleTests(SimpleTestCase):
         self.assertEqual(self._tranche('appro', [
             {'cle': 'livraison_materiel#2', 'type': 'intermediaire'}]), 'intermediaire')
         self.assertEqual(self._tranche('pose', [
-            {'cle': 'pose', 'type': 'intermediaire'}]), 'intermediaire')
+            {'cle': 'mise_en_service#2', 'type': 'intermediaire'}]), 'intermediaire')
+
+    def test_installe_ne_rend_due_que_la_tranche_mise_en_service(self):
+        """ACHT1533 (Reda 24/12/2026) — « la tranche mise en service quand
+        l'échéancier en a une ; sinon rien, le solde reste dû à la réception »."""
+        for cle in ('pose', 'installation', 'pose#2'):
+            with self.subTest(cle=cle):
+                self.assertIsNone(self._tranche('pose', [
+                    {'cle': cle, 'type': 'intermediaire'},
+                    {'cle': 'solde', 'type': 'solde'}]))
 
     def test_rien_si_deja_facturee_ou_acompte_ou_solde(self):
         self.assertIsNone(self._tranche('appro', []))

@@ -408,3 +408,12 @@ def kit_from_produit(produit):
     except ValueError:
         # dimensions incohérentes (ex. largeur > longueur) — jamais deviner.
         return None
+
+
+def produits_de_nomenclature(company_id, produit_ids):
+    """ACHT1983 — les produits ``produit_ids`` de la société ``company_id``,
+    avec leur catégorie et leur fiche technique, en une requête. Lus par
+    ``installations`` (matériel de l'en-tête d'un chantier)."""
+    from .models import Produit
+    return list(Produit.objects.filter(company_id=company_id, id__in=produit_ids)
+                .select_related('categorie', 'fiche_technique'))
