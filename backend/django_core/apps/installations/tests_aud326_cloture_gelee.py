@@ -51,7 +51,7 @@ def make_responsable(company):
 
 
 def make_directeur(company):
-    """Directeur : rôle système « Directeur » (porte `journal_activite_voir`,
+    """Directeur : rôle système « Directeur » (porte `passe_outre_directeur`,
     le signal le plus discriminant du palier — même règle que
     `views.stage_config.IsDirecteur`)."""
     from apps.roles.models import Role

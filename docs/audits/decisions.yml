@@ -9998,3 +9998,39 @@ decisions:
     date: "2026-12-25"
     source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
     taches: [APOD21]
+  - id: D-CHL5-67
+    question: "Quels réglages d'argent de la société le Commercial lit-il ?"
+    options:
+      - cle: remise_et_seuil
+        texte: "Garder la remise maximale et le seuil d'accord, retirer le prix cible : le prix cible va à l'administrateur et au Directeur seuls, comme la commission ; le Commercial responsable suit la même règle"
+    reponse: remise_et_seuil
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: [ACHT1920]
+  - id: D-CHL5-68
+    question: "Qui lit la liste des accords de localisation GPS des techniciens ?"
+    options:
+      - cle: responsables_et_direction
+        texte: "Les responsables, les administrateurs et le Directeur ; un technicien lit et donne le sien, jamais celui d'un autre"
+    reponse: responsables_et_direction
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: []
+  - id: D-CHL5-69
+    question: "Que lisent les profils sans les montants, et que montre la fiche d'un client opposé au contact ?"
+    options:
+      - cle: reserve_et_boutons_eteints
+        texte: "Le Technicien ne reçoit ni le pourcentage des variantes, ni le seuil d'approbation, ni l'escompte ; le Technicien responsable lit « réservé » à leur place ; client opposé : « Appeler » et « WhatsApp » désactivés, avec la raison"
+    reponse: reserve_et_boutons_eteints
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: []
+  - id: D-CHL5-70
+    question: "Précise D-APOD-1 : quand construire le droit réservé au Directeur ?"
+    options:
+      - cle: le_creer
+        texte: "Maintenant : migration de données, le rôle Directeur de chaque société le reçoit ; un Administrateur qui voit le journal ne passe plus pour le Directeur"
+    reponse: le_creer
+    date: "2026-12-25"
+    source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
+    taches: [APOD1, APOD2, APOD10, APOD17, APOD20, APOD42, APOD79]

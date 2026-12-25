@@ -3,6 +3,7 @@ import re
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 
+from core import passe_outre
 from core.champs_stricts import ChampsStrictsMixin
 from core.conflit_etat import ConflitEtat
 
@@ -124,6 +125,12 @@ class RoleSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
             raise serializers.ValidationError(
                 f"Permissions invalides : {invalid}"
             )
+        # APOD1 — avant l'anti-escalade : même un administrateur ne touche pas
+        # au droit de passe-outre s'il n'est pas Directeur.
+        if passe_outre.octroi_refuse(
+                self._request_user(),
+                self.instance.permissions if self.instance else [], value):
+            raise serializers.ValidationError(passe_outre.REFUS_OCTROI)
         # ── Anti-escalade (ERR5) ──────────────────────────────────────────
         # Seul un administrateur (porteur de ``roles_gerer``, ou superuser)
         # peut octroyer une permission ÉLEVÉE (roles_gerer / prix_achat_voir /

@@ -549,6 +549,19 @@ class LienWhatsappDitToutTests(TestCase):
         self.assertIs(self._preparer()['client_oppose'], False)
 
 
+class VenteSerialisableTests(SimpleTestCase):
+    """Le test tient la ``Vente``, qui le tient. En parallèle, Django sérialise
+    un sous-test échoué attribut par attribut et tournait en rond
+    (RecursionError) : tout le lot tombait, l'échec illisible."""
+
+    def test_un_sous_test_echoue_reste_lisible_en_parallele(self):
+        import pickle
+        self.v = Vente.__new__(Vente)
+        self.v.test, self.v.repere = self, 'vente'
+        copie = pickle.loads(pickle.dumps(self))
+        self.assertEqual((copie.v.repere, copie.v.test), ('vente', None))
+
+
 class NumeroDuClientDuChantierTests(TestCase):
     """ACTR36 — le chantier passé du client A au client B : l'acte, au nom de
     B, ne part jamais au numéro du devis de A."""
@@ -566,27 +579,45 @@ class NumeroDuClientDuChantierTests(TestCase):
             company=self.v.company, nom='SECOND', prenom='Client',
             telephone='+212662000002')
 
-    def _preparer(self, client):
+    def _passer_a(self, client):
         type(self.v.chantier).objects.filter(pk=self.v.chantier.pk).update(
             client=client)
+
+    def _preparer(self):
         return api(self.v.user).post(
             ACTE.format(self.acte.pk) + 'whatsapp/', {}, format='json')
 
+    def _reemettre(self):
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=b'%PDF-1.4 x'):
+            r = api(self.v.user).post(ACTE.format(self.acte.pk) + 'regenerer/')
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def _assert_envoi_au(self, numero):
+        r = self._preparer()
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data['phone'], f'+{numero}')
+        self.assertTrue(r.data['wa_url'].startswith(
+            f'https://wa.me/{numero}?'), r.data['wa_url'])
+
     def test_whatsapp_numero_du_client_du_chantier(self):
         # Même client que le devis : le numéro du lead d'abord, inchangé.
-        for client, numero in ((self.v.client, '212661000001'),
-                               (self.client_b, '212662000002')):
-            with self.subTest(client=client.nom):
-                r = self._preparer(client)
-                self.assertEqual(r.status_code, 200, r.data)
-                self.assertEqual(r.data['phone'], f'+{numero}')
-                self.assertTrue(r.data['wa_url'].startswith(
-                    f'https://wa.me/{numero}?'), r.data['wa_url'])
+        self._assert_envoi_au('212661000001')
+        # D-CHL5-66 : l'acte reste au nom de A, rien ne part à B...
+        self._passer_a(self.client_b)
+        r = self._preparer()
+        self.assertEqual((r.status_code, r.data['code']), (409, T.CODE_ETAT))
+        self.assertIn("ancien client : à réémettre", r.data['detail'])
+        # ... jusqu'à la réémission au nom de B : l'envoi va à SON numéro.
+        self._reemettre()
+        self._assert_envoi_au('212662000002')
 
     def test_nouveau_client_sans_numero_refuse_sans_repli_sur_l_ancien(self):
         type(self.client_b).objects.filter(pk=self.client_b.pk).update(
             telephone='')
-        r = self._preparer(self.client_b)
+        self._passer_a(self.client_b)
+        self._reemettre()  # D-CHL5-66 : avant, le refus dit « à réémettre »
+        r = self._preparer()
         self.assertEqual((r.status_code, r.data['code']),
                          (409, T.CODE_SANS_TELEPHONE))
 

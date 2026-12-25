@@ -100,7 +100,7 @@ describe('InstallationDetail — T10-3 refus d’enregistrer, dit une fois et en
 
 /* ACHT1500 — refus du serveur côté fiche ; exemples du contrat chantier_changer_statut.json. */
 describe('InstallationDetail — ACHT1500 saut d’étapes', () => {
-  const directeur = { role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }
+  const directeur = { role: 'normal', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir', 'installation_gerer'] }
   const responsable = { ...directeur, role_nom: 'Commercial responsable', permissions: ['installation_gerer'] }
   const etapes = () => [...screen.getByLabelText('Statut').options].map((o) => o.value).filter(Boolean)
 
@@ -178,7 +178,7 @@ describe('InstallationDetail — ACHT1500 saut d’étapes', () => {
    Le faux d'API rejoue ce que fait l'intercepteur de `api/axios.js` avec les vraies fonctions de
    `lib/passeOutre.js` : le dialogue cliqué ici est le dialogue commun, branché par le harnais. */
 describe('InstallationDetail — APOD12 Annuler du passe-outre', () => {
-  const directeur = { role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }
+  const directeur = { role: 'normal', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir', 'installation_gerer'] }
   const MARQUE = { detail: 'Ce chantier est clôturé.', code: 'chantier_cloture', passe_outre: 'directeur' }
   const refus = (data) => ({ config: {}, response: { status: 409, data } })
   // Le serveur : 409 marqué sans l'en-tête, chantier servi après « Passer outre ».

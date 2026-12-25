@@ -12,12 +12,16 @@ from core.texte_libre import noter_ignore, voit_montants_vente
 #: ``reporting.insights.commissions``), jamais à qui voit seulement les prix.
 CHAMPS_COMMISSION = frozenset({'commission_mode', 'commission_valeur', 'referral_reward'})
 
+#: D-CHL5-67 (fondateur, 25/12/2026) — le Commercial garde la remise maximale
+#: et le seuil d'accord ; le prix cible va à l'administrateur seul aussi.
+CHAMPS_ADMINISTRATEUR = CHAMPS_COMMISSION | {'prix_cible_kwc_defaut'}
+
 #: Champs de ``CompanyProfile`` qui disent un prix, une remise, un seuil
 #: d'approbation, une commission, une récompense ou une condition de
 #: règlement. Tout champ du modèle est classé, argent ou non, par
 #: ``tests_montants_reglages.py``.
-CHAMPS_ARGENT = CHAMPS_COMMISSION | frozenset({
-    'prix_cible_kwc_defaut', 'bande_prix_kwc_ci', 'forfaits_ci',
+CHAMPS_ARGENT = CHAMPS_ADMINISTRATEUR | frozenset({
+    'bande_prix_kwc_ci', 'forfaits_ci',
     'entretien_minimum_mad_kwc_an', 'taux_horaire_sav', 'variante_pct',
     'remise_max_pct', 'discount_approval_threshold',
     'escompte_pct_defaut', 'escompte_jours_defaut',
@@ -42,14 +46,14 @@ def montants_visibles(requete=None):
 
 def cles_reservees(requete=None, cles=CHAMPS_ARGENT):
     """Les ``cles`` que la requête (à défaut celle du fil) n'a pas à lire ni à
-    écrire : toutes sans le droit des montants, la commission sans être
-    administrateur."""
+    écrire : toutes sans le droit des montants, commission et prix cible sans
+    être administrateur."""
     if not montants_visibles(requete):
         return frozenset(cles)
     requete = requete or audit_registry.current_request()
     if requete is None or getattr(getattr(requete, 'user', None), 'is_admin_role', False):
         return frozenset()
-    return CHAMPS_COMMISSION & frozenset(cles)
+    return CHAMPS_ADMINISTRATEUR & frozenset(cles)
 
 
 def retirer(donnees, requete=None, cles=CHAMPS_ARGENT):
@@ -70,3 +74,14 @@ def ecarter(donnees, requete=None, cles=CHAMPS_ARGENT, objet=None):
         donnees.pop(cle)
         noter_ignore(cle, objet, requete)
     return donnees
+
+
+class SansClesArgentMixin:
+    """Sérialiseur d'un réglage voisin du profil (règle d'automatisation,
+    condition de paiement) : ``cles_argent`` RETIRÉES de la réponse à qui ne
+    voit pas les montants de vente (D-CHL5-69)."""
+    cles_argent = frozenset()
+
+    def to_representation(self, instance):
+        return retirer(super().to_representation(instance),
+                       self.context.get('request'), self.cles_argent)

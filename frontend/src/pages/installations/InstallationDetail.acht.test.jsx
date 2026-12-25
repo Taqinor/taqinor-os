@@ -345,7 +345,7 @@ describe('InstallationDetail — ACHT3 gestes refusés masqués', () => {
       { id: 73, type_intervention: 'controle', type_intervention_display: 'Contrôle', statut: 'prete', statut_display: 'Prête', annulee: true },
     ]
     const CODES = ['installation_voir', 'installation_gerer', 'intervention_gerer']
-    const directeur = { role: 'admin', role_nom: 'Directeur', permissions: [...CODES, 'journal_activite_voir'] }
+    const directeur = { role: 'admin', role_nom: 'Directeur', permissions: [...CODES, 'passe_outre_directeur', 'journal_activite_voir'] }
     const responsable = { role: 'responsable', role_nom: 'Technicien responsable', permissions: CODES }
     const ouvrir = async (user, auth) => {
       rendre({ id: 70, reference: 'CH-70', statut: 'en_cours', annule: false, peut_modifier: true, interventions: INTERVENTIONS }, auth)

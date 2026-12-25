@@ -30,6 +30,7 @@ from rest_framework.response import Response
 
 from authentication.permissions import HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAdminRole
 
+from core import passe_outre
 from core.champs_stricts import EntierStrict
 from core.parametres_requete import choix_ou_400
 from core.texte_libre import ignores
@@ -323,6 +324,12 @@ def _import_roles(company, rows, overwrite, user=None):
         if r.get('est_systeme'):
             continue
         existing = Role.objects.filter(company=company, nom=nom).first()
+        # APOD79 — seul un Directeur importe un rôle qui gagne ou perd le
+        # passe-outre ; rien n'est écrit (tout-ou-rien de l'import).
+        ecrit = existing is None or (overwrite and not existing.est_systeme)
+        if ecrit and passe_outre.octroi_refuse(
+                user, existing.permissions if existing else [], r.get('permissions')):
+            raise ImportInvalide({'roles': [passe_outre.REFUS_OCTROI]})
         if existing is None:
             Role.objects.create(
                 company=company, nom=nom,

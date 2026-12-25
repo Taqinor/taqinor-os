@@ -2,7 +2,8 @@
 
 Règle : ``core.texte_libre.voit_montants_vente`` (``ventes_voir`` ET
 ``prix_vente_voir``) ; la commission et la récompense de parrainage, à
-l'administrateur seul (ACHT1920). Sans ce droit les clés d'argent sont ABSENTES de
+l'administrateur seul (ACHT1920), le prix cible aussi (D-CHL5-67 : le Commercial
+garde la remise maximale et le seuil d'accord). Sans ce droit les clés d'argent sont ABSENTES de
 ``GET /parametres/``, de l'export de configuration et des réponses d'écriture ;
 envoyées quand même, elles ne sont pas écrites et la réponse le dit."""
 from decimal import Decimal
@@ -17,7 +18,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.automation.models import ActionType, AutomationRule, TriggerType
 from apps.parametres.models_company import CompanyProfile
 from apps.parametres.montants_reglages import (
-    CHAMPS_ARGENT, CHAMPS_COMMISSION, CLES_ARGENT_REGLE, ecarter,
+    CHAMPS_ADMINISTRATEUR, CHAMPS_ARGENT, CHAMPS_COMMISSION, CLES_ARGENT_REGLE, ecarter,
     montants_visibles, retirer,
 )
 from apps.parametres.serializers_company import CompanyProfileSerializer
@@ -172,6 +173,37 @@ class ClassementSansBaseTests(SimpleTestCase):
                         return_value=_requete(COMMERCIAL_PERMISSIONS)):
             self.assertEqual(retirer(dict(profil)), {'remise_max_pct': 5})
 
+    def test_prix_cible_a_l_administrateur_seul(self):
+        """D-CHL5-67 — les commerciaux gardent la remise maximale et le seuil
+        d'accord, sans le prix cible."""
+        profil = {'prix_cible_kwc_defaut': 9876, 'remise_max_pct': 5,
+                  'discount_approval_threshold': 6}
+        garde = {'remise_max_pct': 5, 'discount_approval_threshold': 6}
+        for codes in (COMMERCIAL_PERMISSIONS, COMMERCIAL_RESP_PERMISSIONS):
+            requete = _requete(codes)
+            self.assertEqual(retirer(dict(profil), requete), garde)
+            self.assertEqual(ecarter(profil, requete), garde)
+        self.assertEqual(retirer(dict(profil), _requete(DIRECTEUR_PERMISSIONS)), profil)
+
+    def test_reglages_voisins_sans_montant_pour_les_techniciens(self):
+        """D-CHL5-69 — le seuil d'une règle et l'escompte d'une condition de
+        paiement ne sont plus SERVIS sans le droit des montants."""
+        from apps.automation.serializers import AutomationRuleSerializer
+        from apps.parametres.models_payment_terms import ConditionPaiement
+        from apps.parametres.serializers_referentiels import ConditionPaiementSerializer
+        cas = (
+            (AutomationRuleSerializer, 'approval_threshold', 'requires_approval',
+             AutomationRule(nom='R', approval_threshold=8)),
+            (ConditionPaiementSerializer, 'escompte_pct', 'libelle',
+             ConditionPaiement(libelle='30 jours', escompte_pct=2)))
+        for serialiseur, cle, gardee, objet in cas:
+            for codes, vue in ((TECHNICIEN_PERMISSIONS, False), (TECHNICIEN_RESP_PERMISSIONS, False),
+                               (COMMERCIAL_PERMISSIONS, True), (DIRECTEUR_PERMISSIONS, True)):
+                with self.subTest(cle=cle, vue=vue):
+                    data = serialiseur(objet, context={'request': _requete(codes)}).data
+                    self.assertEqual(cle in data, vue)
+                    self.assertIn(gardee, data)
+
     def test_ecriture_ecartee_et_dite(self):
         requete = _requete(['parametres_modifier', 'users_voir'])
         envoi = {'nom': 'X', 'remise_max_pct': None, 'commission_mode': 'off'}
@@ -190,14 +222,15 @@ PROFILS = {
     'Technicien responsable': (TECHNICIEN_RESP_PERMISSIONS, False, 200),
     'Technicien': (TECHNICIEN_PERMISSIONS, False, 403),
 }
-#: ACHT1920 — la commission : l'administrateur (``roles_gerer``) seul.
+#: ACHT1920, D-CHL5-67 — commission et prix cible : l'administrateur
+#: (``roles_gerer``) seul.
 ADMINISTRATEURS = {'Directeur'}
 
 
 def _lisibles(nom, voit):
     if not voit:
         return set()
-    return CHAMPS_ARGENT if nom in ADMINISTRATEURS else CHAMPS_ARGENT - CHAMPS_COMMISSION
+    return CHAMPS_ARGENT if nom in ADMINISTRATEURS else CHAMPS_ARGENT - CHAMPS_ADMINISTRATEUR
 
 
 #: Rôle personnalisé : écrit les réglages, ne voit pas les montants.
@@ -259,7 +292,7 @@ class ReglagesArgentParLaRouteTests(TestCase):
                             'stock_scan_actif', 'payment_terms_effectifs',
                             'referral_enabled', 'tva_standard'):
                     self.assertIn(cle, r.data)
-                self.assertEqual('9876.00' in r.content.decode(), voit)
+                self.assertEqual('9876.00' in r.content.decode(), nom in ADMINISTRATEURS)
 
     def test_export_de_configuration(self):
         for nom, (_, voit, statut) in PROFILS.items():
@@ -277,6 +310,24 @@ class ReglagesArgentParLaRouteTests(TestCase):
                                  CLES_ARGENT_REGLE if voit else set())
                 self.assertTrue(regle['requires_approval'])
                 self.assertEqual(regle['action_config'], {'body': 'À valider'})
+
+    def test_reglages_voisins_par_la_route(self):
+        """D-CHL5-69 — variantes, seuil d'une règle, escompte : la clé est
+        absente (« réservé ») pour qui ne voit pas les montants."""
+        from apps.parametres.models_payment_terms import ConditionPaiement
+        ConditionPaiement.objects.create(
+            company=self.company, libelle='30 jours', escompte_pct=Decimal('2.00'))
+        for nom, (_, voit, _) in PROFILS.items():
+            for route, cle in (
+                    ('/api/django/ventes/devis/variante-config/', 'variante_pct'),
+                    (f'/api/django/automation/rules/{self.regle.pk}/', 'approval_threshold'),
+                    (f'{BASE}conditions-paiement/', 'escompte_pct')):
+                with self.subTest(profil=nom, cle=cle):
+                    r = self.apis[nom].get(route)
+                    if r.status_code == 403:
+                        continue  # la route entière est fermée à ce profil
+                    self.assertEqual(r.status_code, 200, r.content)
+                    self.assertEqual(f'"{cle}"' in r.content.decode(), voit)
 
     def test_ecriture_sans_le_droit_des_montants(self):
         api = self.apis['Secrétaire']

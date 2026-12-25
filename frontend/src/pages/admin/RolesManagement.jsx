@@ -146,6 +146,13 @@ const PERMISSION_GROUPS = [
     ],
   },
   {
+    // APOD1 — le serveur refuse (400) tout autre compte qu'un Directeur.
+    label: 'Direction',
+    codes: [
+      { code: 'passe_outre_directeur', label: 'Passer outre un gel (octroyé par le Directeur seul)' },
+    ],
+  },
+  {
     label: 'Visibilité des données',
     codes: [
       { code: 'records_scope_soi', label: 'Limiter à mes enregistrements (pas ceux de mes coéquipiers)' },

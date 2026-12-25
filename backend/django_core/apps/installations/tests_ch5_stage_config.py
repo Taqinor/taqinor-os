@@ -43,7 +43,7 @@ def auth(user):
 
 def make_directeur(company):
     """Compte Directeur : rôle système « Directeur » (porte le signal
-    `journal_activite_voir`)."""
+    `passe_outre_directeur`)."""
     from apps.roles.models import Role
     from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
     role = Role.objects.create(
@@ -91,6 +91,20 @@ class StageConfigRoleGateTests(TestCase):
         r2 = api.get(f'{BASE}/')
         rows2 = r2.data['results'] if isinstance(r2.data, dict) else r2.data
         self.assertEqual(len(rows2), 10)  # cycle PV international amorcé
+
+    def test_administrateur_avec_le_journal_refuse(self):
+        """APOD10 — « Voir le journal » ne fait plus le Directeur : un
+        Administrateur qui le porte ne configure pas les étapes."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import ADMIN_PERMISSIONS
+        role = Role.objects.create(
+            company=self.company, nom='Administrateur', est_systeme=True,
+            permissions=[*ADMIN_PERMISSIONS, 'journal_activite_voir'])
+        admin = User.objects.create_user(
+            username=f'ch5-adm-{next(_seq)}', password='x', company=self.company, role=role)
+        r = auth(admin).post(f'{BASE}/amorcer/', {}, format='json')
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertFalse(StageModele.objects.filter(company=self.company).exists())
 
     def test_directeur_ajoute_une_etape(self):
         api = auth(self.directeur)
