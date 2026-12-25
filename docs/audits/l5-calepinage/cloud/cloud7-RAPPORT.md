@@ -1,4 +1,70 @@
-PRÊT À JUGER la tête qui porte ce fichier (61854b1f1a + fusion de main 923a096b45 + correction d'une garde ; Django et écran NON rejoués après la fusion)
+PAS PRÊT : MAJEUR 1 garde deux défauts jugés (lane Opus de correction en cours) ; tout le reste de la tête 1b22a70e54 peut être jugé
+
+## Tour du 25/12 — ce qui a changé depuis le tour précédent
+
+Tête poussée : `1b22a70e54` (+ ce rapport). Rien n'est coché.
+
+**Jugement de MAJEUR1e / 1f / 1g (juge Opus neuf, sur 61854b1f1a) :**
+- 1g = **A** : les 8 mutations survivantes rougissent ; nouvelles mutations : écran 8/8, serveur 7/9.
+- 1e = **D, défaut ANTÉRIEUR** au lot mais bloquant pour la clause « jamais gardée sans choix » : après « Appliquer la
+  taille Recommandé au devis » ou « Dupliquer en variante », le PDF recommande une batterie que le moteur refuse.
+  Cause : `ventes/**/offres_tailles.py::appliquer_au_devis`, `variantes_taille.py`,
+  `taille_assistant.py::_recomposer_impose` refont l'étude sans appeler
+  `conception/recommandation.py::recommander_l_option_livrable`. Preuve du juge : facture 1720, 8 panneaux — écran
+  « Sans batterie », PDF « RECOMMANDÉ Option 2 Avec batterie ».
+- 1f = **D mineur, RÉGRESSION**, 1 cas sur 29 tailles : pose de 12 panneaux passée à 11 à la main, « Auto » — écran
+  « Sans batterie », PDF « Avec batterie » (`recommandation_automatique` lit la table rangée,
+  `DevisGenerator.jsx::conseilAuto` lit l'aperçu).
+- Régression confirmée, sans chiffre faux : la fenêtre d'acceptation (`DevisList.jsx::optionRecommandee`) ne
+  présélectionne plus l'option d'un devis livrable enregistré sur « Auto » (un clic de plus).
+- Le marqueur `recommended_option_auto` sort dans le JSON public de `/proposal` (ni prix ni marge), pas dans le PDF.
+- Tenu par l'exécution : la recommandation suit la facture dans les deux sens ; choix explicite gardé, verdict servi ;
+  devis envoyés, acceptés, refusés, expirés inchangés ; HTML du document identique avec `null` ou la valeur affichée
+  (résidentiel, C&I, agricole, ×4 villas), sauf un C&I à deux options né « Sans batterie » si le vendeur choisit
+  « Auto » ; VERSION_RENDU 10, empreinte inchangée.
+- En correction (lane Opus, commits « MAJEUR1h » à « MAJEUR1k ») : un seul point de passage pour tout écrivain de
+  l'étude, écran et document sur la même valeur, présélection à l'acceptation, marqueur retiré des charges clientes.
+- **Question ouverte :** quand le vendeur choisit « Aucune recommandation », le document doit-il n'en imprimer aucune ?
+  Aujourd'hui il recommande encore « Avec batterie » (antérieur). Recommandé : oui, aucune.
+- Brouillons d'avant le lot : leur option rangée est lue comme un choix du vendeur, sans que rien ne le dise ;
+  repasser sur « Auto » et enregistrer en sort. Aucune réécriture en masse.
+
+**ACAL1831 (seule tâche de la moitié DÉBUT qui restait à cloud 7) :** commit `5b63e5bbcd` — chaque bloc de chaîne du
+schéma écrit « N × Wc · NNN V par temps froid ». Cause de l'écart : `SchemaUnifilairePanel` n'affichait aucune
+tension ; `GET resultat/` ne sert pas `voc_froid_v`, l'étape appelle donc `POST evaluer-electrique/`.
+Juge Opus : **C** (code juste, un test manquant), puis B (planche à l'écran due). Exécuté par le juge : POST sans
+écriture (730 tables identiques avant/après sur 5 cas, rien en file), un seul appel par ouverture, jamais « 0 V » ni
+« NaN », 12 mutations rouges sur 16. En correction (lane Sonnet) : le test du choix `chaine_affichee` / `chaine`, et
+le message « l'action a peut-être abouti » affiché à tort quand cette lecture échoue.
+**Question :** la commande « Ajuster » de l'étape Schéma est absente de la maquette et d'aucune décision
+(« Schéma détaillé » est tranché par D-ACAL-284) : la garder ou la retirer ? Recommandé : la garder et amender la
+clause.
+
+**Tri de la moitié DÉBUT (31 tâches, lecture du code, aucun test joué) :**
+- déjà faites, preuve en direct due : ACAL464, 765, 487, 2144, ADEV46 ;
+- à construire : ADEV116, ADEV163 (cloud 11) ; partielles : ACAL1641 (cloud 11), ACAL1831 (faite ici) ;
+- bloquées (acceptation en direct, mesure, geste CI, liste à montrer au fondateur, app parquée) : ACAL351, 490,
+  1031, 1254, 1286, 1327, 1346, 1347, 1426, 1449, 1554, 1673, 1757, 1828, 1841, 1975, 2028, 2029, 2035, 2052, 2147,
+  ADEV66. Le blocage « attend le lot 80 » d'ACAL1286 et 1346 est levé : il reste à rejouer leurs specs.
+  ACAL2052 est dite prouvée par le rapport cloud 8 mais aucun enregistrement d'acceptation ne la cite.
+- **La moitié DÉBUT est donc faite ou classée**, à ACAL1831 près (correction de test en cours).
+
+**Gardes de CI (`python scripts/ci_guards.py`) :**
+- `backend-lint-fast` sur 923a096b45 : **rc=0** (59 gardes).
+- `stage-names` sur 5be734f385 : **rc=1**, 193 vertes, 5 rouges. Quatre venaient de mes commits et sont corrigées
+  dans `1b22a70e54` : `check_frontend_query_params.py` (arguments étalés vers `getLead`,
+  `useLeadDraft.js::relire`), `check_liste_page1.py` + son test (`LeadWorkspace.jsx::apresSigne` coupait le corps
+  du composant pour la garde), `test_check_choices_declares` (deux commentaires « miroir de … »). Rejouées une à
+  une après correction : rc=0 chacune. La cinquième, `scripts.tests.test_nightly_qa_scripts`, exige PowerShell,
+  absent de ce banc : non jugeable ici.
+- Le lot `stage-names` complet n'a PAS été rejoué sur 1b22a70e54.
+
+**Tests rejoués après la fusion de main :** Django 147 OK (conception du lead, textes, empreinte du rendu,
+couverture/autoconsommation, cible du lead). Écran : fiche du lead 838 OK ; étapes, production, écran de devis
+1 283 verts sur 1 284 — le rouge (`DevisGeneratorPaybackMoteur.test.jsx`, test MAJEUR1e, délai dépassé) passe seul
+à 21/21 : fragile sous charge, à durcir par la lane en cours.
+
+---
 
 # Cloud 7 — rapport de fin de tour (branche `lot69/cloud7b-suite`)
 
@@ -110,8 +176,7 @@ check_test_placement 0 · lint-imports 22 tenus, 0 cassé · garde_rendu VERSION
 ## Gardes de CI sur 923a096b45
 
 - `python scripts/ci_guards.py backend-lint-fast --jobs 4` : **rc=0** (59 gardes).
-- `python scripts/ci_guards.py stage-names` : 107 gardes OK au moment d'écrire, **2 rouges corrigées dans le commit
-  « TEXTES — … » qui suit la fusion**, le reste du lot encore en cours (résultat au prochain tour).
+- `python scripts/ci_guards.py stage-names` : voir le tour du 25/12 en tête. Premier rouge trouvé et corrigé dans le commit « TEXTES — … » :
   Rouge trouvé : `check_tests_source_regex.py` (et son propre test) refusait
   `ventes/tests/test_acal_contrats_ventes_f06.py::test_les_textes_ecrits_hors_python_suivent_la_formule`, qui lisait
   `chiffresServis.js` par motif. Remplacé par un test qui EXÉCUTE `champDeLaConsommation` dans
