@@ -393,8 +393,8 @@ def _deja_partis(company, chantiers, voulus):
 
 def _lignes_nomenclature(company, chantiers):
     """``({pk: [(designation, reste, unite, produit_id)]}, tout_sorti,
-    sans_liste)`` — ce qui reste à sortir de la nomenclature de chaque chantier (requis, au plafond, moins le déjà sorti) :
-    la liste à charger d'une pose sans préparation. Lecture EN LOT (produits en
+    sans_liste)`` — ce qui reste à sortir de la nomenclature de chaque chantier
+    (requis, au plafond, moins le déjà sorti) : la liste à charger d'une pose sans préparation. Lecture EN LOT (produits en
     une requête, sorties par ``carte_chantier._deja_sorties_en_lot``) ; seule
     exception, le repli sur le gel du devis d'une nomenclature vide
     (``quantites_nomenclature_chantier``). Chantier déjà installé : rien.
