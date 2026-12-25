@@ -1402,7 +1402,7 @@ export default function DevisGenerator({
     (clean) => { saisirFEte(clean); syncBillEstimator(fHiver, clean) })
   // COUV-HOR — gestes du VENDEUR sur la carte factures (`?edit=` / brouillon : setters bruts, jamais une saisie).
   // Une consommation TAPÉE (réelle, un mois) rouvre comme hiver/été l’attente moteur de la taille non tapée.
-  const rouvrirTaille = (v) => (v || fHiver || !editId) && dispatchSizing({ type: v || fHiver ? 'PROFIL_SITE_APPLIQUE' : 'CONSO_EFFACEE', profil: { facture_hiver: v || fHiver } })
+  const rouvrirTaille = (v) => (v || !editId) && dispatchSizing({ type: v || fHiver ? 'PROFIL_SITE_APPLIQUE' : 'CONSO_EFFACEE', profil: { facture_hiver: v || fHiver } })
   const saisirRealBillMad = (v) => { setRealBillMad(v); setRealBillSaisi(true); rouvrirTaille(v) }
   const saisirRealBillKwh = (v) => { setRealBillKwh(v); setRealBillSaisi(true); rouvrirTaille(v) }
   const choisirDistributeur = (v) => { setDistributeur(v); setDistributeurChoisi(true) }
