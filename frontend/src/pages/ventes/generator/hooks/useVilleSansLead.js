@@ -43,7 +43,7 @@ function useLieuSeul(actif, clientId, ville) {
       entrees: { type_installation: 'residentiel', ...(ville ? { ville } : {}) },
     }
     // Une panne laisse la ville enregistrée seule à l'écran.
-    Promise.resolve(ventesApi.apercuConception(corps))
+    Promise.resolve().then(() => ventesApi.apercuConception(corps))
       .then((r) => { if (vivant) setLieu(r?.data?.lieu || null) })
       .catch(() => {})
     return () => { vivant = false }
