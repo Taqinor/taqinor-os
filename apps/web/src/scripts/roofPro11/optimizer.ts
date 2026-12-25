@@ -403,8 +403,7 @@ export interface Optimizer {
   /** Plafonne le besoin (1–400, arrondi) — partagé avec l'entrée. */
   clampNeeded: (n: number) => number;
   /** ACAL470 — énergie annuelle par panneau de la carte affichée et nombre qui tient ; null sans carte. */
-  repeindreNoteBesoin: () => void; // ACAL2167 — la note du besoin redite après le besoin rendu
-  peindreCartePosee: (n: number) => void; // ACAL1900 — l'ERP : la carte au nombre de la pose TENUE rendue (renderCustomLayout)
+  peindreCartePosee: (n: number) => void; repeindreNoteBesoin: () => void; // ACAL1900 — l'ERP : la carte au nombre de la pose TENUE rendue (renderCustomLayout) ; ACAL2167 — la note du besoin redite après le besoin rendu
   etatCarte: () => { kwhParPanneau: number; tiennent: number; maxSens: MaxDuToit | null; estimation?: boolean; sens?: string } | null; // ACAL1618, ACAL1903
 }
 
@@ -1126,7 +1125,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   }
 
   /** La note et le champ du besoin, redits avec le besoin courant du pan (dernière capacité mesurée). */
-  function repeindreNoteBesoin() { if (derniereNote && ctx.closed !== false) syncNeedControl(derniereNote.fit, derniereNote.famille, derniereNote.motif, derniereNote.ecartes, derniereNote.pack); }
+  function repeindreNoteBesoin() { if (derniereNote && ctx.closed !== false) syncNeedControl(derniereNote.fit, derniereNote.famille, derniereNote.motif, derniereNote.ecartes, derniereNote.pack); if (derniereCarte?.tenue) direEcartALaPose(derniereCarte.count, ctx, wattPose(), fmt, false, suiteAuDevis(ctx)); } // ACAL1900, ACAL1951 — la note du nombre parle de la pose tenue
 
   /** ACAL994 — après « Enregistrer » : le bloc relu remplace le précédent ; la carte et le Total sont repeints à l'instant. */
   function majChiffrage(chiffrage: ChiffrageAtelier | null, panneauxDevis?: number | null) {
@@ -1138,8 +1137,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     for (const [id, el] of cibles) if (el && e.estimes[id] !== undefined) el.textContent = economieAffichee(ctx, id, e.estimes[id]); // T4-X9-003 — le kWc mémorisé de chaque case (celui que la carte et le Total ont peint)
     etiquetteEconomie();
     if (derniereCarte && ctx.closed !== false) paintCard(derniereCarte, derniereCarte.sourceLabel); // R2-16 + demande croisée — production, bande et économie relues
-    repeindreNoteBesoin(); // R2-13, ACAL1526 — « au devis » relu avec le contexte
-    if (derniereCarte?.tenue) direEcartALaPose(derniereCarte.count, ctx, wattPose(), fmt, false, suiteAuDevis(ctx)); } // ACAL1900, ACAL1951 — la note du nombre parle de la pose tenue
+    repeindreNoteBesoin(); } // R2-13, ACAL1526 — « au devis » relu avec le contexte
 
   /** ACAL1900 — l'ERP : la carte (et ce qui la lit : bande, indicateurs, Guidé) suit la pose TENUE rendue (n panneaux). */
   function peindreCartePosee(n: number) { const d = modeErp() && derniereCarte ? carteDeLaPoseTenue(derniereCarte, n, fmt) : null; if (d) { paintCard(d, derniereCarte?.sourceLabel); direEcartALaPose(n, ctx, wattPose(), fmt, false, suiteAuDevis(ctx)); } }
