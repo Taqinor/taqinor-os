@@ -96,6 +96,13 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     expect(options()).toEqual(['Garder le technicien actuel', 'Karim · Équipe Karim', 'Anas · Électricien', 'Sara · Directrice', 'Admin'])
   })
 
+  it('F-10 · « Garder le technicien actuel » dit de qui il s’agit, dès que la journée le sert', async () => {
+    api.getInterventions.mockResolvedValue({ data: [{ id: 501, type_intervention: 'pose', statut: 'a_preparer', date_prevue: '2099-01-05', technicien: 41, technicien_nom: 'Anas Idrissi' }] })
+    renderPage('responsable', droits)
+    await ouvrirRemede()
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Garder le technicien actuel : Anas Idrissi' })).toBeInTheDocument())
+  })
+
   it('tour 3 (G3) · la pose est rangée sur l’équipe annoncée, et « Remettre » rend l’ancienne', async () => {
     const dit = vi.spyOn(toast, 'success').mockImplementation(() => {})
     api.getEquipesTerrain.mockResolvedValue({ data: [KARIM] })

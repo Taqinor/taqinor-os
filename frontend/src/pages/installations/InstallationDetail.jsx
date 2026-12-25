@@ -159,6 +159,9 @@ function MiniTable({ head, children }) {
   )
 }
 
+// Longueur acceptée par le serveur (`Installation.horaires_acces`).
+const HORAIRES_MAX = 200
+
 const Hint = ({ children }) => (children ? <p className="text-sm text-muted-foreground">{children}</p> : null)
 
 // APX25 — bannière de synthèse : la plus grave est rendue en clair, les autres
@@ -638,10 +641,16 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
 
   const handleSave = async (e) => {
     e?.preventDefault?.()
-    setSaving(true)
     setSaveError(null)
     setEnregistre(false)
     setStatutBlockedReasons(null)
+    // T10-3 — trop long : dit UNE fois, dans les mots de l'écran, et rien ne part (le refus du serveur se lisait trois fois).
+    const horaires = String(fields.horaires_acces ?? '').length
+    if (horaires > HORAIRES_MAX) {
+      setSaveError(`Horaires d'accès : ${horaires} signes, ${HORAIRES_MAX} au plus. Raccourcissez-les, ou écrivez le détail dans les consignes d'accès.`)
+      return
+    }
+    setSaving(true)
     try {
       const nullable = (v) => (v === '' || v === undefined) ? null : v
       // ACHT57 — SEUL le diff des champs modifiés depuis l'ouverture part au
@@ -1578,7 +1587,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 </>
               )}
               </ChampsDeLaFiche>
-              <Hint>Joignez les pièces du dossier dans « Photos &amp; fichiers » ci-dessous.</Hint>
+              <Hint>Joignez les pièces du dossier dans l'onglet « Photos &amp; fichiers ».</Hint>
             </Section>
             </TabsContent>
 
