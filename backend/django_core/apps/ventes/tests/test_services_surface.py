@@ -301,7 +301,6 @@ SURFACE_PUBLIQUE = (
     # Décision fondateur 08/10/2026 — dés-acceptation.
     "raison_blocage_annulation_acceptation",
     # MAJEUR1d (D-ACAL-366) — la recommandation automatique d'un brouillon, relue par calepinage/services/devis.py.
-    "recommander_l_option_livrable",
     # QJR64 — le scénario et l'option recommandée passent par le REGISTRE de
     # surcharges : une déclaration humaine survit à tout recalcul aval.
     "recommended_option_effective",

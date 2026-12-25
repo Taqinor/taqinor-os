@@ -378,6 +378,7 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
     def test_majeur1d_un_devis_envoye_n_est_jamais_reecrit(self):
         """MAJEUR1d — la recommandation ne se corrige que sur un brouillon : un devis envoyé, accepté, refusé
         ou expiré garde sa version rangée au caractère près, comme un choix écrit par le vendeur."""
+        from apps.ventes.conception.recommandation import recommander_l_option_livrable
         from apps.ventes.models import Devis
 
         _atelier, devis, _rendu, _relus = self._atelier_puis_devis(scenario=None)
@@ -387,11 +388,11 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
         for statut in ('envoye', 'accepte', 'refuse', 'expire'):
             Devis.objects.filter(pk=devis.pk).update(statut=statut, etude_params=etude)
             photo = _tcl._photo_devis(devis.pk)
-            services.recommander_l_option_livrable(Devis.objects.get(pk=devis.pk))
+            recommander_l_option_livrable(Devis.objects.get(pk=devis.pk))
             self.assertEqual(_tcl._photo_devis(devis.pk), photo, statut)
         choisi = dict(etude, recommended_option='Avec batterie')
         Devis.objects.filter(pk=devis.pk).update(statut='brouillon', etude_params=choisi)
-        services.recommander_l_option_livrable(Devis.objects.get(pk=devis.pk))
+        recommander_l_option_livrable(Devis.objects.get(pk=devis.pk))
         self.assertEqual(Devis.objects.get(pk=devis.pk).etude_params, choisi)
 
 

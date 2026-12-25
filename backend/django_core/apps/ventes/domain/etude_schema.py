@@ -845,4 +845,9 @@ def ecrire(devis, *, proprietaire=None, **cles):
         # d'édition avance explicitement (verrou optimiste).
         from apps.ventes.domain.verrou_devis import toucher
         toucher(devis)
+        if 'dimensionnement' in cles:
+            # MAJEUR1h — LE point de passage : qui range la table des tailles relit la recommandation d'option.
+            from apps.ventes.conception.recommandation import recommander_l_option_livrable
+            recommander_l_option_livrable(devis)
+            return devis.etude_params
     return bloc

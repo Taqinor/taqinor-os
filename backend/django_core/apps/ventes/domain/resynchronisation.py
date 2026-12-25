@@ -1809,8 +1809,6 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
     # composition d'APRÈS la resynchro.
     from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
     rafraichir_etudes_du_devis(devis, force=forcer_etudes)
-    from apps.ventes.conception.recommandation import recommander_l_option_livrable
-    recommander_l_option_livrable(devis)  # MAJEUR1d — jamais une batterie non livrable recommandée toute seule
     return resultat
 
 

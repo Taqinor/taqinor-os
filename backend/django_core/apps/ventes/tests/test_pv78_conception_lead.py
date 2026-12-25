@@ -1339,6 +1339,10 @@ class FicheEtDevisMemeVerdictTests(*_fabriques_de_la_livrabilite(), TestCase):
         self.assertIn('pose_pas_encore_simulee', [s['code'] for s in attente['suppositions']])
 
 
+class _Annuler(Exception):
+    """Un geste joué puis défait."""
+
+
 class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
     """MAJEUR1e (D-ACAL-366) — par l'API réelle, sur un devis généré à deux options (12 panneaux) dont la batterie est
     livrable à 1 720 MAD d'hiver et ne l'est plus à 2 450 : une recommandation SUIVIE se distingue, en base, d'un
@@ -1372,8 +1376,8 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
-    def _devis_genere(self, facture, **lead):
-        """Le lead, son calepinage de 12 panneaux, puis « Générer le devis »."""
+    def _devis_genere(self, facture, *, designe=None, **lead):
+        """Le lead, son calepinage de 12 panneaux (et son matériel ``designe``), puis « Générer le devis »."""
         from apps.calepinage.models import Calepinage
         from apps.calepinage.services.devis import generer_devis
         from apps.ventes.domain.geometrie import layout_hash
@@ -1383,7 +1387,8 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
         self.lead = Lead.objects.create(company=self.company, nom='Recommandation', ville=self.modele.ville,
                                         facture_hiver=facture, **lead)
         self.calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Toit',
-                                                    roof_layout=layout, layout_hash=layout_hash(layout))
+                                                    roof_layout=layout, layout_hash=layout_hash(layout),
+                                                    resultat=designe)
         self._relancer(self.lead, self.company, _declencheur('pose_enregistree'), calepinage_id=self.calepinage.pk)
         with self.captureOnCommitCallbacks(execute=False):
             self.devis = generer_devis(self.calepinage, user=self.user, confirmer_taille=True)[0]
@@ -1413,12 +1418,14 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
             'lead_entrees_modifiees', facture_hiver=(avant, Decimal(montant))),
             calepinage_id=self.calepinage.pk).conception)
 
-    def _recommande(self):
-        """(l'option rangée, celle du document du client)."""
+    def _recommande(self, pk=None):
+        """(l'option rangée, celle du document du client) ; le marqueur du serveur n'accompagne jamais qu'une option."""
         from apps.ventes.coherence.contexte import rendu_sans_reseau
         from apps.ventes.quote_engine.builder import build_quote_data
 
-        relu = Devis.objects.get(pk=self.devis.pk)
+        relu = Devis.objects.get(pk=pk or self.devis.pk)
+        if not (relu.etude_params or {}).get('recommended_option'):
+            self.assertNotIn('recommended_option_auto', relu.etude_params or {})
         with rendu_sans_reseau():
             return (relu.etude_params or {}).get('recommended_option'), build_quote_data(relu, {})['recommended']
 
@@ -1568,3 +1575,157 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
                 dict(servi) if Calepinage.objects.filter(devis_id=pk).exists() else None)):
             self._devis_genere(self.LIVRABLE)
             self.assertEqual(self._recommande(), (self.SANS, self.SANS))
+
+    def _poster(self, chemin, corps=None, *, methode='post', url=None):
+        """Un geste de l'écran ; le nouveau total demandé (409) est confirmé, comme par le vendeur."""
+        reponse = getattr(self.api, methode)((url or self.url) + chemin, corps or {}, format='json')
+        if reponse.status_code == 409 and 'nouveau_total_ttc' in reponse.json():
+            reponse = self.api.post(self.url + chemin, dict(
+                corps or {}, total_confirme=reponse.json()['nouveau_total_ttc']), format='json')
+        self.assertLess(reponse.status_code, 300, reponse.content[:400])
+        return reponse.json()
+
+    def _appliquer_la_taille(self, panneaux):
+        """« Recommandé » réglée à la main sur l'écran des tailles, puis appliquée au devis."""
+        self._poster('offres-tailles/config/', {'cle': 'recommande', 'config': {'nb_panneaux': panneaux}},
+                     methode='patch')
+        self._poster('offres-tailles/appliquer/', {'cle': 'recommande'})
+
+    def _taille_de_l_assistant(self, panneaux):
+        apercu = self.api.get(self.url + 'assistant-taille/apercu/', {'nb_panneaux': panneaux}).json()
+        self._poster('assistant-taille/', {cle: apercu[cle] for cle in (
+            'nb_panneaux', 'ancien_total_ttc', 'nouveau_total_ttc')})
+
+    def _dit_le_moteur(self, pk=None):
+        """L'option que le moteur recommande AUJOURD'HUI sur la table rangée du devis."""
+        from apps.ventes.conception.recommandation import recommandation_automatique
+        return recommandation_automatique(Devis.objects.get(pk=pk or self.devis.pk))
+
+    def test_majeur1h_la_taille_appliquee_relit_la_recommandation(self):
+        """La sonde du juge : facture de 1 720 MAD, 8 ou 9 panneaux appliqués (batterie non livrable à cette taille) ;
+        dans l'autre sens, 16 panneaux à 2 450 MAD la rendent livrable."""
+        for facture, avant, panneaux, attendu in (
+                (self.LIVRABLE, (None, self.AVEC), 8, (self.SANS, self.SANS)),
+                (self.LIVRABLE, (None, self.AVEC), 9, (self.SANS, self.SANS)),
+                (self.NON_LIVRABLE, (self.SANS, self.SANS), 16, (None, self.AVEC))):
+            for geste in (self._appliquer_la_taille, self._taille_de_l_assistant):
+                with self.subTest(facture=facture, panneaux=panneaux, geste=geste.__name__):
+                    self._devis_genere(facture)
+                    self._enregistrer(self.AUTO)
+                    self.assertEqual(self._recommande(), avant)
+                    geste(panneaux)
+                    self.assertEqual(self._dit_le_moteur(), attendu[0])
+                    self.assertEqual(self._recommande(), attendu)
+
+    def test_majeur1h_la_variante_relit_la_sienne_et_la_source_envoyee_reste(self):
+        """« Dupliquer en variante » d'un devis envoyé : chaque copie porte la recommandation de SA taille, la source
+        garde ses chiffres, son étude et son document."""
+        from apps.ventes.tests.test_conception_lead import _photo_devis
+
+        self._devis_genere(self.LIVRABLE)
+        self._enregistrer(self.AUTO)
+        Devis.objects.filter(pk=self.devis.pk).update(statut='envoye')
+        photo, document = _photo_devis(self.devis.pk), self._recommande()
+        dites = {}
+        for copie in self._poster('dupliquer-variante/', {'scales': [0.75, 1.0]}):
+            dites[copie['version']] = self._recommande(copie['id'])
+            self.assertEqual(dites[copie['version']][0], self._dit_le_moteur(copie['id']))
+        self.assertEqual(sorted(dites.values(), key=str), [(self.SANS, self.SANS), (None, self.AVEC)])
+        self.assertEqual((_photo_devis(self.devis.pk), self._recommande()), (photo, document))
+
+    def test_majeur1h_tout_geste_qui_refait_l_etude_relit_la_recommandation(self):
+        """LA CLASSE — la facture a changé sur la fiche ; chaque geste qui refait l'étude d'un brouillon (en place ou
+        sur la copie qu'il crée) range la recommandation que le moteur lit sur CETTE étude."""
+        from django.db import transaction
+
+        from apps.calepinage.services.devis import generer_devis
+        from apps.ventes.domain.resynchronisation import resynchroniser_conception
+
+        def statut(valeur):
+            Devis.objects.filter(pk=self.devis.pk).update(statut=valeur)
+
+        def rattacher():
+            """Le même brouillon, libre, puis rattaché au calepinage par « Générer le devis »."""
+            type(self.calepinage).objects.filter(pk=self.calepinage.pk).update(devis=None)
+            Devis.objects.filter(pk=self.devis.pk).update(layout_hash='')
+            type(self.calepinage).objects.filter(pk=self.calepinage.pk).update(
+                created_at=Devis.objects.get(pk=self.devis.pk).date_creation.replace(year=2099))
+            generer_devis(type(self.calepinage).objects.get(pk=self.calepinage.pk), user=self.user,
+                          confirmer_taille=True, rattacher_devis=self.devis.pk)
+
+        gestes = {
+            'offres-tailles/appliquer': lambda: self._appliquer_la_taille(8),
+            'assistant-taille': lambda: self._taille_de_l_assistant(9),
+            'replace-lines': lambda: self._poster('replace-lines/', {
+                'lignes': self.api.get(self.url).json()['lignes']}),
+            'etude-params': lambda: self._poster('etude-params/', {'factures_mensuelles_reelles': None},
+                                                 methode='patch'),
+            'overrides': lambda: self._poster('overrides/', {'taille.nb_panneaux': {'valeur': 12}}, methode='patch'),
+            'resynchronisation': lambda: resynchroniser_conception(
+                Devis.objects.get(pk=self.devis.pk),
+                {'panelWatt': 550, 'result': {'panels': 13, 'kwc': 7.15}}, self.user, emettre=False),
+            'rattacher': rattacher,
+            'dupliquer': lambda: self._poster('dupliquer/')['id'],
+            'dupliquer-variante': lambda: self._poster('dupliquer-variante/', {'scales': [1.0]})[0]['id'],
+            'dupliquer-variante-gamme': lambda: self._poster('dupliquer-variante-gamme/')['gamme']['id'],
+            'reviser': lambda: (statut('envoye'), self._poster('reviser/')['id'])[1],
+            'renouveler': lambda: (statut('expire'), self._poster('renouveler/')['id'])[1],
+        }
+        self._devis_genere(self.LIVRABLE)
+        self._enregistrer(self.AUTO)
+        self.assertEqual(self._recommande(), (None, self.AVEC))
+        self._lead_devenu_non_livrable()
+        for nom, geste in gestes.items():
+            with self.subTest(geste=nom):
+                try:
+                    with transaction.atomic():
+                        rendu = geste()
+                        pk = rendu if isinstance(rendu, int) else None
+                        self.assertEqual(self._dit_le_moteur(pk), self.SANS)
+                        self.assertEqual(self._recommande(pk), (self.SANS, self.SANS))
+                        raise _Annuler
+                except _Annuler:
+                    pass
+
+    def test_majeur1h_ranger_une_etude_relit_la_recommandation_quel_que_soit_l_ecrivain(self):
+        """LE POINT DE PASSAGE — la table des tailles ne se range que par ``etude_schema.ecrire``, sous son seul
+        propriétaire : tout écrivain, d'aujourd'hui ou nouveau, y relit la recommandation."""
+        from apps.ventes.domain import etude_schema as es
+
+        self._devis_genere(self.LIVRABLE)
+        self._enregistrer(self.AUTO)
+        table = Devis.objects.get(pk=self.devis.pk).etude_params['dimensionnement']
+        sans = dict(table, tableau=[dict(ligne, batterie_disponible=False) for ligne in table['tableau']])
+        for bloc, attendu in ((sans, (self.SANS, self.SANS)), (table, (None, self.AVEC))):
+            es.ecrire(Devis.objects.get(pk=self.devis.pk), proprietaire=es.MOTEUR_DIMENSIONNEMENT, dimensionnement=bloc)
+            self.assertEqual(self._recommande(), attendu)
+        autres = {valeur for nom, valeur in vars(es).items() if nom.isupper() and isinstance(valeur, str)}
+        for proprietaire in {None, *autres} - {es.MOTEUR_DIMENSIONNEMENT}:
+            with self.subTest(proprietaire=proprietaire), self.assertRaises(ValueError):
+                es.fusionner({}, proprietaire=proprietaire, dimensionnement=sans)
+
+    def test_majeur1h_le_materiel_designe_ne_rend_pas_l_ancienne_etude(self):
+        """Un module désigné au calepinage (composition imposée) : le brouillon né de la conception, recommandé « Sans
+        batterie », est recomposé par une autre facture (à une seule option, celle de la composition imposée). Poser le
+        marqueur du matériel APRÈS la recomposition ne remet ni l'étude ni la recommandation d'avant."""
+        from apps.calepinage.services.electrique import CLE_ENTREE
+        from apps.stock.models import Produit
+        from apps.ventes.domain.composition_imposee import marqueur
+        from apps.ventes.services import build_devis_auto
+
+        module = Produit.objects.get(company=self.company, nom='Panneau Jinko 550W')
+        self._devis_genere(self.LIVRABLE, designe={CLE_ENTREE: {'module_produit': module.pk}})
+        with self.captureOnCommitCallbacks(execute=True):  # né de la conception : il la suit seul
+            self.devis = build_devis_auto(lead=self.lead, user=self.user, company=self.company)
+        self.url = '/api/django/ventes/devis/%d/' % self.devis.pk
+        self.assertEqual(self._recommande(), (None, self.AVEC))
+        self._lead_devenu_non_livrable()
+        self._poster('etude-params/', {'factures_mensuelles_reelles': None}, methode='patch')
+        self.assertEqual(self._recommande(), (self.SANS, self.SANS))
+        avant = Devis.objects.get(pk=self.devis.pk).etude_params['dimensionnement']
+        self._facture(1650)
+        relu = Devis.objects.get(pk=self.devis.pk)
+        self.assertEqual(relu.conception_source['version'], 2)
+        self.assertEqual(marqueur(relu)['produits']['panneau'], module.pk)
+        self.assertNotEqual(relu.etude_params['dimensionnement'], avant)
+        self.assertEqual(self._recommande(), (None, self.SANS))

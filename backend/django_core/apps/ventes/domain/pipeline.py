@@ -1062,9 +1062,6 @@ def rafraichir_etudes(verrou, *, force=False):
     verrou._prefetched_objects_cache = {}
     resultat = rafraichir_etudes_du_devis(verrou, force=force)
     consigner_ville_calcul(verrou)
-    # MAJEUR1d — sans choix du vendeur, une batterie non livrable n'est jamais l'option recommandée.
-    from apps.ventes.conception.recommandation import recommander_l_option_livrable
-    recommander_l_option_livrable(verrou)
     return resultat
 
 

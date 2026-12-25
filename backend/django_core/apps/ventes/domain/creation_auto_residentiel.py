@@ -688,9 +688,6 @@ def _build_devis_auto_residentiel(*, lead, user, company, taux_tva=None,
     # BARÈME TRANSPORT — QJR604 : appliqué par l'étape ``composer`` du
     # pipeline (ville du lead), avant le cliché de marge et le gel du prix/kWc.
     rafraichir_etudes_du_devis(devis)
-    # MAJEUR1d — les études finales décident, sauf une option rangée par l'appelant.
-    from apps.ventes.conception.recommandation import recommander_l_option_livrable
-    recommander_l_option_livrable(devis)
 
     logger.info(
         'Auto-devis %s: %d panneaux, %.2f kWc, batterie=%s, deux_options=%s, '

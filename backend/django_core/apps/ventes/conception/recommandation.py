@@ -9,6 +9,10 @@ fiche, ou l'option recommandée prise au menu du devis) n'est jamais défait.
 MAJEUR1e — ce que le serveur range lui-même porte le marqueur ``recommended_option_auto`` et suit les études, dans
 les deux sens. Toute autre écriture de ``recommended_option`` retire ce marqueur (``etude_schema.fusionner``) : une
 option sans marqueur est un choix. L'écran sur « Auto » envoie ``null``, jamais le conseil qu'il affiche.
+
+MAJEUR1h — un seul point de passage : ranger la table des tailles (``etude_schema.ecrire``, seul écrivain, seul
+propriétaire) relit la recommandation ; ``etudes.rafraichir_dimensionnement_devis`` la relit quand la table ne change
+pas. Un chemin qui refait l'étude n'a donc rien à appeler.
 """
 from copy import copy
 
