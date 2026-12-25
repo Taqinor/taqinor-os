@@ -74,9 +74,12 @@ def log_creation(inst: Installation, user, body=None):
 def log_changes(old: Installation, new: Installation, user):
     """Compare les champs suivis avant/après et écrit une ligne par changement."""
     from .date_de_pose import date_saisie
+    from .dossier_reseau import lire_statut
+    lecteurs = {'date_pose_prevue': date_saisie, 'dossier_statut': lire_statut}
     for field, label in TRACKED_FIELDS.items():
-        # L'estampille de « Planifié » n'est pas une date fixée : jamais dite.
-        lire = date_saisie if field == 'date_pose_prevue' else attrgetter(field)
+        # Ni l'estampille de « Planifié » ni la valeur de départ du dossier
+        # réseau ne sont des saisies : jamais dites.
+        lire = lecteurs.get(field) or attrgetter(field)
         old_val, new_val = lire(old), lire(new)
         if old_val == new_val:
             continue
@@ -89,10 +92,13 @@ def log_changes(old: Installation, new: Installation, user):
         )
 
 
-def log_note(inst: Installation, user, body: str) -> InstallationActivity:
+def log_note(inst: Installation, user, body: str, cite: str = '') -> InstallationActivity:
+    """``cite`` : la note RECOPIE un autre texte (``'reserve'``) — elle n'est
+    alors le texte de personne (``auteurs_textes``) : qui lève une réserve
+    n'en lit pas le montant par le fil."""
     return InstallationActivity.objects.create(
         company=inst.company, installation=inst, user=user,
-        kind=InstallationActivity.Kind.NOTE, body=body,
+        kind=InstallationActivity.Kind.NOTE, body=body, field=cite or None,
     )
 
 
@@ -104,18 +110,27 @@ def _jour_dit(valeur):
     return _jour(date.fromisoformat(valeur) if isinstance(valeur, str) else valeur)
 
 
-#: Début de la note posée à côté du changement de statut ; le fil la fond dans
-#: la ligne « Statut : … → Planifié » (un geste, une ligne).
+#: Début de la note que ce passage posait EN PLUS du changement de statut ; le
+#: fil la fond encore pour les chantiers déjà passés (``fil_chantier``).
 PASSAGE_A_PLANIFIE = 'Chantier passé à Planifié, '
 
 
 def log_passage_a_planifie(inst, user):
     """« Planifié » sans date fixée : la date de l'intervention de pose, à
-    défaut « à fixer » ; jamais le jour du clic, estampillé sur le champ."""
+    défaut « à fixer » ; jamais le jour du clic, estampillé sur le champ. Un
+    geste, UNE ligne : la précision va dans le ``body`` du changement de statut
+    que ``log_changes`` vient d'écrire ; sans lui, une note."""
     from .date_de_pose import date_de_pose
     pose = date_de_pose(inst)
     suite = f'pose prévue le {_jour_dit(pose)}' if pose else 'date de pose à fixer'
-    return log_note(inst, user, f'{PASSAGE_A_PLANIFIE}{suite}')
+    ligne = inst.activites.filter(
+        kind=InstallationActivity.Kind.MODIFICATION, field='statut',
+        new_value=str(Installation.Statut.PLANIFIE.label)).order_by('-id').first()
+    if ligne is None or ligne.body:
+        return log_note(inst, user, f'{PASSAGE_A_PLANIFIE}{suite}')
+    ligne.body = suite[:1].upper() + suite[1:]
+    ligne.save(update_fields=['body'])
+    return ligne
 
 
 def log_intervention_ajoutee(interv, user, precision=''):

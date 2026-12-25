@@ -25,6 +25,7 @@ import PlanPoseTerrain from '../../features/installations/PlanPoseTerrain'
 import { safeGet, safeRemove, safeSet } from '../../lib/safeStorage'
 import installationsApi from '../../api/installationsApi'
 import { premiereErreurDeLaCoupure } from '../../lib/apiError'
+import { deLigne, mesure } from '../../features/installations/libelleArticle'
 import {
   Skeleton, Spinner, EmptyState, Badge, StatusPill, StatusAccentCard, Button,
   Sheet, SheetContent, SheetHeader, SheetTitle,
@@ -251,8 +252,13 @@ const NOMS_MATERIEL = new Set(['panneau', 'module', 'rail', 'onduleur', 'micro-o
   'câble', 'cable', 'connecteur', 'coffret', 'crochet', 'pince', 'structure', 'profilé', 'boîtier',
   'disjoncteur', 'parafoudre', 'compteur', 'gaine', 'tube', 'support', 'fixation', 'attache',
   'rallonge', 'sectionneur', 'fusible', 'kit', 'cornière', 'lest', 'écrou', 'boulon', 'vis'])
-function quantiteMateriel(quantite, designation) {
-  const [mot, ...reste] = String(designation ?? '').split(' ')
+// Tour 8 (T8-J1) — ce qui se mesure ne se compte pas : « 20 m de câble solaire 6 mm² », jamais
+// « 20 câbles ». Le libellé est alors celui de l'écran Matériel (`deLigne`), jamais une copie.
+function quantiteMateriel(l) {
+  if (mesure(l).unite) return deLigne(l)
+  const { quantite } = l
+  const designation = String(l.designation ?? '')
+  const [mot, ...reste] = designation.split(' ')
   const nom = mot.toLowerCase()
   if (!NOMS_MATERIEL.has(nom)) return `${quantite} ${designation}`
   const accorde = Number(quantite) > 1 && !/[sxz]$/.test(nom) ? `${nom}${/(eau|au|eu)$/.test(nom) ? 'x' : 's'}` : nom
@@ -470,7 +476,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
 // deux premières lignes servies, puis « et N autres ») ; la liste entière est
 // derrière « Voir la liste ».
 function resumeCharge(charge) {
-  const tete = charge.slice(0, 2).map((l) => quantiteMateriel(l.quantite, l.designation)).join(', ')
+  const tete = charge.slice(0, 2).map(quantiteMateriel).join(', ')
   const reste = charge.length - 2
   return reste > 0 ? `${tete} et ${pluriel(reste, 'autre')}` : tete
 }
@@ -480,7 +486,7 @@ function resumeCharge(charge) {
 // est libre, un nom long y passe au lieu d'être coupé ; avec une heure, la date et
 // le rang restent entiers et le nom finit par « … ». Le texte entier (avec
 // « sur M ») reste dans l'info-bulle.
-function LigneArret({ arret, quand, court = quand, heure = false }) {
+function LigneArret({ arret, quand, court = quand, heure = false, libre = !heure }) {
   const nom = arret.client_nom || arret.installation_reference || ''
   const j = arret.jour_chantier
   const rang = libelleJour(j)
@@ -489,7 +495,7 @@ function LigneArret({ arret, quand, court = quand, heure = false }) {
   // 280 px : le jour s'abrège (« ven. 25 »), jamais le nom. Sinon la date reste entière.
   const dit = heure && `${quand} · ${nom}, jour ${j?.n}`.length > 40 ? court : quand
   return (
-    <span className="ch-journee__demain" title={entier} data-deux-lignes={!heure || undefined}>
+    <span className="ch-journee__demain" title={entier} data-deux-lignes={libre || undefined}>
       <span className="ch-journee__demain-fixe">{dit === quand ? dit
         : <>{dit.split(' ')[0]}<span className="ch-journee__demain-date">{dit.slice(dit.indexOf(' '))}</span></>}{nom || rang ? ' ·\u00a0' : ''}</span>
       {nom && <span className="ch-journee__demain-nom">{nom}</span>}
@@ -497,8 +503,9 @@ function LigneArret({ arret, quand, court = quand, heure = false }) {
     </span>
   )
 }
-const LigneDemain = ({ demain }) => (
-  <LigneArret arret={demain} heure
+// `libre` : aucune seconde ligne dessous, un nom trop long y passe au lieu d'être coupé.
+const LigneDemain = ({ demain, libre = false }) => (
+  <LigneArret arret={demain} heure libre={libre}
     quand={`Demain ${jourLong(demain.date).replace(/ \S+$/, '')}`}
     court={`Demain ${fr(`${demain.date}T12:00:00`, { weekday: 'short', day: 'numeric' })}`} />)
 
@@ -543,13 +550,14 @@ function chargeDe(sorties, prep) {
   const nomenclature = sorties.find((e) => e.source === 'nomenclature')
   const servies = sorties.filter((e) => e.source !== 'nomenclature' || e === nomenclature).flatMap((e) => e.lignes ?? [])
   const etats = new Map()
+  const unites = new Map(servies.map((l) => [l.designation, l.unite])) // la préparation ne la porte pas
   for (const l of servies) if (etats.get(l.designation) !== 'manquant') etats.set(l.designation, l.etat)
   const ecartees = sorties.some((e) => e.source === 'preparation')
   const parArticle = new Map()
   for (const l of prep ?? servies) {
     if (prep && ecartees && !etats.has(l.designation)) continue
     const deja = parArticle.get(l.designation)
-    parArticle.set(l.designation, { designation: l.designation, quantite: Number(l.quantite) + (deja?.quantite ?? 0) })
+    parArticle.set(l.designation, { designation: l.designation, unite: l.unite ?? unites.get(l.designation), quantite: Number(l.quantite) + (deja?.quantite ?? 0) })
   }
   const de = (...voulus) => [...parArticle.values()].filter((l) => voulus.includes(etats.get(l.designation)))
   if (parArticle.size) return { lignes: de('a_charger'), manquants: de('manquant'), inconnus: de(undefined) }
@@ -581,7 +589,7 @@ function chantiersDeDemain(data, demain, sansListe = NON_LUE) {
   }
 }
 
-const enEntier = (lignes) => lignes.map((l) => quantiteMateriel(l.quantite, l.designation)).join(', ')
+const enEntier = (lignes) => lignes.map(quantiteMateriel).join(', ')
 const Charge = ({ charge }) => (
   <span className="ch-journee__charge" data-vide={charge.vide || (charge.lignes && !charge.lignes.length) || undefined}
     aria-busy={charge.lit || undefined} title={charge.lignes?.length ? enEntier(charge.lignes) : undefined}>
@@ -603,16 +611,14 @@ const VoirLaListe = () => <Link to="/chantiers/materiel" className="ch-journee__
 
 // `materiel` : undefined = en cours de lecture ; null = lecture impossible. `plusieurs` : deux
 // chantiers demain ou plus, une rangée par chantier avec SON matériel dessous.
-function Ensuite({ demain, materiel, suivants, onToit }) {
+function Ensuite({ demain, illisible, materiel, suivants, onToit }) {
   const { chantiers, reste } = !demain ? { chantiers: [], reste: 0 }
     : materiel?.chantiers ? materiel : chantiersDeDemain(null, demain, materiel === undefined ? EN_LECTURE : NON_LUE)
   const plusieurs = chantiers.length + reste > 1
-  // ACHT1515 — la ligne de la maquette est toujours là : une heure que personne n'a enregistrée se
-  // dit, elle ne disparaît pas.
-  const depart = demain && (
-    <span className="ch-journee__petit">{demain.heure_depart_depot
-      ? <>Départ du dépôt à <strong>{demain.heure_depart_depot}</strong></>
-      : `Départ du dépôt : ${A_RENSEIGNER}`}</span>)
+  // ACHT1515 — la ligne n'est là que si le serveur sert une heure ; sinon elle est omise : le
+  // technicien ne peut pas la renseigner.
+  const depart = demain?.heure_depart_depot && (
+    <span className="ch-journee__petit">Départ du dépôt à <strong>{demain.heure_depart_depot}</strong></span>)
   return (
     <section className="ch-journee__bloc" aria-labelledby="mj-ensuite-titre">
       <div className="ch-journee__h2-rang">
@@ -630,7 +636,7 @@ function Ensuite({ demain, materiel, suivants, onToit }) {
               <HorsCharge charge={c.charge} />
             </span>
           </div>))}
-        {plusieurs && (
+        {plusieurs && (reste > 0 || depart) && (
           <div className="ch-journee__ligne ch-journee__ligne--depart">
             {reste > 0 && <span className="ch-journee__petit">{`Demain aussi : ${pluriel(reste, 'autre')} ${reste > 1 ? 'chantiers' : 'chantier'}`}</span>}
             {depart}
@@ -639,8 +645,8 @@ function Ensuite({ demain, materiel, suivants, onToit }) {
           <div className="ch-journee__ligne ch-journee__ligne--demain">
             <span className="ch-journee__tuile"><PictoCalendrier className="size-5.5" /></span>
             <span className="ch-journee__libelle">
-              {demain === undefined ? `Demain : ${A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
-                : <LigneDemain demain={demain} />}
+              {demain === undefined ? `Demain : ${illisible ? 'indisponible pour l’instant' : A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
+                : <LigneDemain demain={demain} libre={!depart} />}
               {depart}
             </span>
           </div>)}
@@ -759,6 +765,8 @@ export default function MaJourneePage() {
   // Tour 7 — lecture à refaire seule : pas de réponse, ou panne du serveur (jamais un refus 4xx).
   const [aRelire, setARelire] = useState(false)
   const [demain, setDemain] = useState(undefined)
+  // T8-J2 — demain n'a pas pu être lu (ni réponse, ni copie) : ce n'est pas un oubli du bureau.
+  const [demainIllisible, setDemainIllisible] = useState(false)
   // T4-J2 — ce que l'écran Matériel dit de la pose de demain (`undefined` : pas
   // encore lu, jamais « à renseigner » ; `null` : lecture impossible).
   const [materielDemain, setMaterielDemain] = useState(undefined)
@@ -813,6 +821,7 @@ export default function MaJourneePage() {
       setRows(stops)
       // ACHT1341 — `demain` (clé additive) : `null` = rien demain ; absente = inconnu.
       setDemain(r.data && 'demain' in r.data ? r.data.demain : undefined)
+      setDemainIllisible(false)
       lastFetchedAtRef.current = Date.now()
       // VX105 — restauration one-shot de la fiche/onglet persistés (au retour
       // après un backgrounding qui a rechargé la page).
@@ -867,7 +876,8 @@ export default function MaJourneePage() {
       .then(([entree, garde]) => {
         setARelire(!(e?.response?.status < 500))
         if (!e?.response) premiereErreurDeLaCoupure() // dite par l'écran
-        setDemain(garde?.data.demain) // dernière valeur connue ; sans copie : inconnu
+        setDemain(garde?.data.demain) // dernière valeur connue ; sans copie : illisible
+        setDemainIllisible(!garde)
         setMaterielDemain(garde?.data.materiel ?? null)
         if (!entree) { setRows([]); setErreur(true); return [] }
         setRows(entree.data)
@@ -1139,7 +1149,7 @@ export default function MaJourneePage() {
           (figé 14 : aucun suivi caché), à 13 px ; verdict P4 n°1 (2) — dans le
           rang « À faire sur ce chantier » (le suivi est celui du chantier, pas de
           demain), sans prendre de hauteur. */}
-      {!loading && <Ensuite demain={demain} materiel={materielDemain} suivants={suivants} onToit={versLeToit} />}
+      {!loading && <Ensuite demain={demain} illisible={demainIllisible} materiel={materielDemain} suivants={suivants} onToit={versLeToit} />}
       {!telephone && besoin}
       {/* ACHT1342 — sur téléphone, « Fin de journée » (absent de la maquette)
           passe dans « Plus » de la barre du bas : le geste reste joignable. */}

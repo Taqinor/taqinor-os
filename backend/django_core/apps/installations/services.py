@@ -2182,12 +2182,14 @@ def compute_chantier_readiness(installation, besoins=None):
     # ── Dossier réglementaire loi 82-21 ──────────────────────────────────────
     # Tour 5, N-1 — une seule règle : ``carte_chantier.verdict_du_dossier``.
     from .carte_chantier import DOSSIER_A_RENSEIGNER, verdict_du_dossier
+    from .dossier_reseau import dit_non_concerne
     regime = installation.regime_8221
     # CIQ617 — état UNIQUE : le dossier réglementaire s'il existe, sinon la
     # saisie chantier ; un dossier refusé n'est jamais « en règle ».
     dossier_statut, dossier_refuse, _resume = etat_dossier_8221(installation)
     dossier_requis = regime != Installation.Regime8221.NON_CONCERNE
-    dossier_ok, dossier_detail = verdict_du_dossier(dossier_statut, dossier_refuse)
+    dossier_ok, dossier_detail = verdict_du_dossier(
+        dossier_statut, dossier_refuse, dit_non_concerne(installation))
     a_renseigner = dossier_detail == DOSSIER_A_RENSEIGNER and not dossier_requis
     checks.append({
         'cle': 'dossier',
@@ -2857,7 +2859,8 @@ def lever_reserve_chantier(reserve, user, *, resolution=''):
         verrou.resolue_le = timezone.now()
         verrou.levee_par = user if getattr(user, 'pk', None) else None
         if resolution:
-            verrou.resolution = resolution
+            from core import texte_libre
+            verrou.resolution = texte_libre.garder(verrou, 'resolution', resolution, user)
         verrou.save(update_fields=['statut', 'resolue_le', 'levee_par',
                                    'resolution', 'date_modification'])
     reserve.refresh_from_db()
@@ -2865,7 +2868,7 @@ def lever_reserve_chantier(reserve, user, *, resolution=''):
         reserve.intervention, 'installation', None)
     if chantier is not None:
         activity.log_note(chantier, user,
-                          f"Réserve levée : {reserve.description}")
+                          f"Réserve levée : {reserve.description}", cite='reserve')
     _resoudre_ticket_de_reserve(reserve, user, chantier)
     return reserve
 
@@ -3734,40 +3737,9 @@ def assemble_handover_pieces(installation):
             'obligatoire': True,
         })
 
-    # ── Dossier réglementaire loi 82-21 (obligatoire seulement si requis) ──
-    # AGR625 — « déclaration hors réseau » (art. 3) : modalités non sourcées
-    # → pièce FACULTATIVE, référence « modalités à préciser ».
-    hors_reseau_art3 = (installation.regime_8221
-                        == Installation.Regime8221.DECLARATION_HORS_RESEAU)
-    dossier_requis = (installation.regime_8221
-                      != Installation.Regime8221.NON_CONCERNE)
-    # CIQ617 — état UNIQUE (dossier réglementaire s'il existe) ; un dossier
-    # refusé n'est jamais une pièce présente.
-    statut_8221, refuse_8221, resume_8221 = etat_dossier_8221(installation)
-    reference_8221 = resume_8221.get('reference')
-    dossier_present = not refuse_8221 and (
-        bool(reference_8221)
-        or statut_8221 in _STATUTS_CHANTIER_APPROUVES)
-    if hors_reseau_art3:
-        pieces.append({
-            'type': 'dossier_8221',
-            'libelle': 'Dossier réglementaire loi 82-21',
-            'reference': (reference_8221
-                          or REFERENCE_DECLARATION_HORS_RESEAU),
-            'present': dossier_present,
-            'obligatoire': False,
-        })
-    else:
-        pieces.append({
-            'type': 'dossier_8221',
-            'libelle': 'Dossier réglementaire loi 82-21',
-            'reference': reference_8221 or (
-                (RAISON_DOSSIER_REFUSE if refuse_8221
-                 else Installation.DossierStatut(statut_8221).label)
-                if dossier_requis else 'Non concerné'),
-            'present': (not dossier_requis) or dossier_present,
-            'obligatoire': dossier_requis,
-        })
+    # ── Dossier réglementaire loi 82-21 (T7-4 : « à renseigner » sans réponse) ──
+    from .dossier_reseau import piece_de_remise
+    pieces.append(piece_de_remise(installation))
 
     # ── Accès monitoring / application ──
     pack = getattr(installation, 'handover_pack', None)
@@ -6581,18 +6553,23 @@ def synchroniser_jalon_portail(jalon, user=None):
             'CHT11 — synchro portail du jalon %s (chantier %s) échouée',
             jalon.pk, installation.id, exc_info=True)
         return
-    _notifier_client_jalon_atteint(installation, jalon)
+    _notifier_client_jalon_atteint(installation, jalon, user)
 
 
-def _notifier_client_jalon_atteint(installation, jalon):
+def _notifier_client_jalon_atteint(installation, jalon, user=None):
     """CHT11 — avis best-effort au client d'un jalon atteint, jamais bloquant.
 
     AUCUN envoi WhatsApp automatique (le BSP n'est pas provisionné). ASOC27 —
     ``portail_jalon_chantier_atteint`` vers le compte portail ACTIF du client
     (cloche + e-mail selon sa préférence, défaut ON) via
-    ``notifier_portail_client`` : plus de ``send_mail`` direct."""
+    ``notifier_portail_client`` : plus de ``send_mail`` direct. Client opposé
+    au contact : aucun avis, une ligne au fil du chantier ; le jalon reste
+    lisible sur son espace client, qu'il ouvre lui-même."""
     client = getattr(installation, 'client', None)
     if client is None:
+        return
+    from .whatsapp_client import refuser_envoi
+    if refuser_envoi(installation, user, f'Avis « {jalon.libelle} atteint »'):
         return
     try:
         corps = (

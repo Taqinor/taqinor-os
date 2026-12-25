@@ -1,0 +1,743 @@
+"""Montants réservés au bureau, côté chantiers (né du rejeu des droits du lot 3).
+
+Règle définitive (fondateur, 24/12/2026) : seuls les PRIX sont masqués — le
+Technicien lit tous les textes, seule l'expression du montant devient la
+mention ; un champ qui porte un montant est ignoré à l'écriture (200,
+``champs_ignores``), route directe et synchro hors ligne, jamais refusé.
+P45-01 — « aucun montant visible sans le droit » : le texte libre d'une
+réserve et sa trace (fil, historiques) ne montrent aucun montant écrit à qui
+ne voit pas les montants de vente (Technicien) ; le Responsable et le
+Directeur lisent le texte entier. Un test par lecteur.
+P45-02 — la liste des équipes se lit par qui ouvre le Planning."""
+import json
+from types import SimpleNamespace
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from authentication.models import Company
+
+from apps.installations import activity, intervention_activity
+from core import texte_libre
+from apps.installations.models import Equipe, Installation, Intervention, Reserve
+from apps.roles.models import Role
+from apps.roles.permissions_registre import (
+    ADMIN_VENTES_PERMISSIONS, COMMERCIAL_PERMISSIONS, PERIMETRE_VENTES,
+    TECHNICIEN_PERMISSIONS,
+)
+
+User = get_user_model()
+BASE = '/api/django/installations'
+CHIFFRE = '98765'
+TEXTE = f'Carrelage fendu à l\'entrée.\nRetenue de {CHIFFRE} DH sur le solde.'
+
+
+def _compte(codes):
+    return SimpleNamespace(is_authenticated=True, is_superuser=False, role_id=1,
+                           role=SimpleNamespace(permissions=list(codes)))
+
+
+class RegleSansBaseTests(SimpleTestCase):
+    def test_l_expression_part_le_reste_de_la_phrase_demeure(self):
+        lu = texte_libre.sans_montant(TEXTE, _compte(TECHNICIEN_PERMISSIONS))
+        self.assertEqual(
+            lu, "Carrelage fendu à l'entrée.\n"
+                f"Retenue de {texte_libre.MENTION} sur le solde.")
+        self.assertNotIn(CHIFFRE, lu)
+
+    def test_qui_voit_les_montants_lit_tout(self):
+        for user in (_compte(['ventes_voir', 'prix_vente_voir']),
+                     SimpleNamespace(is_authenticated=True, is_superuser=False,
+                                     role_id=None)):
+            self.assertEqual(texte_libre.sans_montant(TEXTE, user), TEXTE)
+
+    def test_le_client_du_portail_lit_sa_reserve_en_entiere(self):
+        client = SimpleNamespace(is_authenticated=True, is_superuser=False,
+                                 portee='client', role_id=1,
+                                 role=SimpleNamespace(permissions=[]))
+        self.assertFalse(texte_libre.masque(client))
+        self.assertEqual(texte_libre.sans_montant(TEXTE, client), TEXTE)
+
+    def test_un_champ_reserve_est_ignore_jamais_refuse_sans_base(self):
+        tech = _compte(TECHNICIEN_PERMISSIONS)
+        reserve = SimpleNamespace(description=TEXTE, _meta=SimpleNamespace(label_lower='essai.reserve'))
+        requete = SimpleNamespace()
+        with mock.patch('core.audit_registry.record'):
+            self.assertFalse(texte_libre.ecrire(reserve, 'description', 'Fendu.', tech, requete))
+        self.assertEqual(texte_libre.ignores(requete),
+                         [{'champ': 'description', 'motif': 'montant_reserve_au_bureau'}])
+        self.assertTrue(texte_libre.ecrire(
+            reserve, 'description', 'Fendu.', _compte(['ventes_voir', 'prix_vente_voir'])))
+        # Les anciens refus (409) n'existent plus.
+        self.assertIsNone(texte_libre.refuser_reecriture({'description': texte_libre.MENTION}, tech))
+
+    def test_auteur_porte_par_le_modele_sans_retouche(self):
+        """G3 — sans retouche tracée, l'auteur est celui que le modèle porte
+        déjà ; un champ que rien ne porte reste d'auteur inconnu."""
+        from apps.installations import auteurs_textes
+
+        def objet(modele, **champs):
+            return SimpleNamespace(pk=None, _meta=SimpleNamespace(model_name=modele), **champs)
+        with mock.patch.object(auteurs_textes, '_journal_de', return_value=None):
+            reserve = objet('reserve', created_by_id=7, levee_par_id=8, retiree_par_id=9)
+            reserve.pk = 1
+            self.assertEqual(auteurs_textes._par_retouche(reserve, 'description'), 7)
+            self.assertEqual(auteurs_textes._par_retouche(reserve, 'resolution'), 8)
+            self.assertEqual(auteurs_textes._par_retouche(reserve, 'motif_retrait'), 9)
+            memo = objet('voicememo', created_by_id=7)
+            memo.pk = 2
+            self.assertEqual(auteurs_textes._par_retouche(memo, 'transcript'), 7)
+            serie = objet('componentserial', created_by_id=7)
+            serie.pk = 4
+            self.assertEqual(auteurs_textes._par_retouche(serie, 'designation'), 7)
+            ligne = objet('consommationligne')
+            ligne.pk = 3
+            self.assertIsNone(auteurs_textes._par_retouche(ligne, 'justification'))
+        # Le journal où tracer : celui de l'intervention, sinon du chantier.
+        self.assertEqual(auteurs_textes._journal_de(SimpleNamespace(intervention_id=4)),
+                         ('InterventionActivity', 'intervention_id', 4))
+        self.assertEqual(auteurs_textes._journal_de(
+            SimpleNamespace(consommation=SimpleNamespace(intervention_id=5))),
+            ('InterventionActivity', 'intervention_id', 5))
+        self.assertEqual(auteurs_textes._journal_de(SimpleNamespace(intervention_id=None, installation_id=6)),
+                         ('InstallationActivity', 'installation_id', 6))
+        self.assertIsNone(auteurs_textes._journal_de(SimpleNamespace()))
+
+    def test_hors_requete_et_sans_compte_rien_n_est_touche(self):
+        self.assertEqual(texte_libre.sans_montant(TEXTE), TEXTE)
+        anonyme = SimpleNamespace(is_authenticated=False)
+        self.assertEqual(texte_libre.sans_montant(TEXTE, anonyme), TEXTE)
+
+    def test_un_texte_sans_montant_est_inchange(self):
+        tech = _compte(TECHNICIEN_PERMISSIONS)
+        for texte in ('Joint à refaire', '', None, 'Rangée 3, panneau 12'):
+            self.assertEqual(texte_libre.sans_montant(texte, tech), texte)
+
+
+def _api(user):
+    api = APIClient()
+    api.force_authenticate(user)
+    return api
+
+
+class _Socle:
+    def setUp(self):
+        self.company = Company.objects.create(nom='P45', slug='co-p45')
+        self.resp = User.objects.create_user(
+            username='resp-p45', password='x', company=self.company,
+            role_legacy='responsable')
+        self.directeur = User.objects.create_user(
+            username='dir-p45', password='x', company=self.company,
+            role_legacy='admin')
+        self.tech = User.objects.create_user(
+            username='tech-p45', password='x', company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom='Technicien',
+                permissions=list(TECHNICIEN_PERMISSIONS)))
+        self.inst = Installation.objects.create(
+            company=self.company, reference='CH-P45',
+            technicien_responsable=self.tech, created_by=self.resp)
+        self.iv = Intervention.objects.create(
+            company=self.company, installation=self.inst, technicien=self.tech,
+            type_intervention='controle', created_by=self.resp)
+        Reserve.objects.create(
+            company=self.company, installation=self.inst, origine='reception',
+            description=TEXTE)
+        Reserve.objects.create(
+            company=self.company, intervention=self.iv, description=TEXTE,
+            resolution=f'Soldé contre {CHIFFRE} DH.', statut='resolue')
+        Reserve.objects.create(
+            company=self.company, installation=self.inst, origine='reception',
+            description='Saisie par erreur', retiree_le=timezone.now(),
+            retiree_par=self.resp, motif_retrait=f'Doublon ({CHIFFRE} DH)')
+        activity.log_note(self.inst, self.resp, f'Réserve levée : {TEXTE}')
+        intervention_activity.log_note(
+            self.iv, self.resp, f'Réserve créée : {TEXTE}')
+
+    def _lu(self, user, url):
+        r = _api(user).get(url)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+        return json.dumps(r.json(), ensure_ascii=False)
+
+    def _un_lecteur(self, url, mention=True):
+        lu = self._lu(self.tech, url)
+        self.assertNotIn(CHIFFRE, lu, url)
+        if mention:
+            self.assertIn(texte_libre.MENTION, lu, url)
+            self.assertIn('Carrelage fendu', lu, url)  # le reste demeure
+        for user in (self.resp, self.directeur):
+            self.assertIn(f'{CHIFFRE} DH', self._lu(user, url), url)
+
+
+class LecteursDesReservesTests(_Socle, TestCase):
+    def test_reserves_du_chantier(self):
+        self._un_lecteur(f'{BASE}/chantiers/{self.inst.id}/reserves/')
+
+    def test_reserves_de_l_intervention(self):
+        self._un_lecteur(f'{BASE}/interventions/{self.iv.id}/reserves/')
+
+    def test_fil_du_chantier(self):
+        self._un_lecteur(f'{BASE}/chantiers/{self.inst.id}/fil/')
+
+    def test_historique_du_chantier(self):
+        self._un_lecteur(f'{BASE}/chantiers/{self.inst.id}/historique/')
+
+    def test_historique_de_l_intervention(self):
+        self._un_lecteur(f'{BASE}/interventions/{self.iv.id}/historique/')
+
+    def test_reception_du_chantier(self):
+        lu = self._lu(self.tech, f'{BASE}/chantiers/{self.inst.id}/reception/')
+        self.assertNotIn(CHIFFRE, lu)
+
+    def test_le_texte_enregistre_n_est_jamais_modifie(self):
+        self._lu(self.tech, f'{BASE}/chantiers/{self.inst.id}/reserves/')
+        self._lu(self.tech, f'{BASE}/interventions/{self.iv.id}/reserves/')
+        self.assertEqual(
+            set(Reserve.objects.filter(statut='ouverte', retiree_le__isnull=True)
+                .values_list('description', flat=True)), {TEXTE})
+
+
+class AutresLecteursTests(_Socle, TestCase):
+    """Vérificateur adverse : les textes libres hors réserve."""
+
+    def test_note_dictee(self):
+        from apps.installations.models import VoiceMemo
+        memo = VoiceMemo.objects.create(
+            company=self.company, intervention=self.iv, transcript=TEXTE,
+            created_by=self.resp)
+        Reserve.objects.filter(installation=self.inst, retiree_le__isnull=True
+                               ).update(memo=memo)
+        self._un_lecteur(f'{BASE}/interventions/{self.iv.id}/memos/')
+        lu = self._lu(self.tech, f'{BASE}/chantiers/{self.inst.id}/reserves/')
+        self.assertNotIn(CHIFFRE, lu)
+
+    def _memo(self, texte, auteur):
+        from apps.installations.models import VoiceMemo
+        return VoiceMemo.objects.create(
+            company=self.company, intervention=self.iv, transcript=texte, created_by=auteur)
+
+    def _supprimer_memo(self, user, memo):
+        return _api(user).post(f'{BASE}/interventions/{self.iv.id}/supprimer-memo/',
+                               {'memo': memo.id}, format='json')
+
+    def _peut_supprimer(self, user, memo):
+        r = _api(user).get(f'{BASE}/interventions/{self.iv.id}/memos/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return {m['id']: m['peut_supprimer'] for m in r.data}[memo.id]
+
+    def test_p48_01_memo_du_bureau_ni_modifie_ni_supprime_par_le_technicien(self):
+        memo = self._memo(TEXTE, self.resp)
+        self.assertIs(self._peut_supprimer(self.tech, memo), False)
+        r = self._supprimer_memo(self.tech, memo)
+        self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+        self.assertEqual(r.data['code'], 'droit_manquant')
+        self.assertIn('réservé au bureau', r.data['detail'])
+        memo.refresh_from_db()   # intact
+        self.assertEqual(memo.transcript, TEXTE)
+
+    def test_p48_01_auteur_ou_bureau_supprime_le_memo_et_la_trace_reste(self):
+        from apps.installations.models import VoiceMemo
+        for user, auteur in ((self.tech, self.tech), (self.resp, self.resp), (self.directeur, self.resp)):
+            memo = self._memo(TEXTE, auteur)
+            self.assertIs(self._peut_supprimer(user, memo), True, user.username)
+            r = self._supprimer_memo(user, memo)
+            self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+            self.assertFalse(VoiceMemo.objects.filter(pk=memo.pk).exists())
+        fil = self._lu(self.directeur, f'{BASE}/interventions/{self.iv.id}/historique/')
+        self.assertEqual(fil.count('Mémo vocal supprimé'), 3)
+
+    def test_p48_01_un_memo_sans_montant_se_modifie_donc_se_supprime(self):
+        memo = self._memo('Rail coupé au bon repère.', self.resp)
+        self.assertIs(self._peut_supprimer(self.tech, memo), True)
+        self.assertEqual(self._supprimer_memo(self.tech, memo).status_code, 204)
+
+    def _piece(self, nom='son.webm', mime='audio/webm'):
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.records.models import Attachment
+        return Attachment.objects.create(
+            company=self.company, content_type=ContentType.objects.get_for_model(Intervention),
+            object_id=self.iv.id, file_key=f'test/{nom}', filename=nom, size=3, mime=mime)
+
+    def _memo_sonore(self, texte, auteur):
+        memo = self._memo(texte, auteur)
+        memo.audio = self._piece()
+        memo.save(update_fields=['audio'])
+        return memo
+
+    def _ecoutes(self, user, memo):
+        """Le même son par ses deux adresses : la sienne et celle des photos."""
+        base = f'{BASE}/interventions/{self.iv.id}'
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'son', None)):
+            return [_api(user).get(f'{base}/{chemin}/fichier/')
+                    for chemin in (f'memos/{memo.id}', f'photos/{memo.audio_id}')]
+
+    def _son_servi(self, user, memo):
+        """``(adresse, réservé)`` du mémo, dans ``memos/`` puis à la réception."""
+        lu = _api(user).get(f'{BASE}/interventions/{self.iv.id}/memos/')
+        self.assertEqual(lu.status_code, 200, lu.data)
+        ligne = {m['id']: m for m in lu.data}[memo.id]
+        Reserve.objects.filter(installation=self.inst, retiree_le__isnull=True).update(memo=memo)
+        lu = _api(user).get(f'{BASE}/chantiers/{self.inst.id}/reception/')
+        self.assertEqual(lu.status_code, 200, lu.data)
+        recu = [r['memo'] for r in lu.data['reserves'] if r['memo']][0]
+        return ((ligne['audio_url'], ligne['audio_reserve']), (recu['url'], recu['audio_reserve']))
+
+    def _pieces_de_la_galerie(self, user):
+        r = _api(user).get(f'{BASE}/interventions/{self.iv.id}/photos/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return [p['id'] for p in r.data['sans_creneau']]
+
+    def test_son_d_un_memo_a_montant_reserve_sur_tous_ses_chemins(self):
+        """Un son ne se masque pas en partie : texte réservé, son réservé."""
+        memo = self._memo_sonore(TEXTE, self.resp)
+        self.assertEqual(self._son_servi(self.tech, memo), ((None, True), (None, True)))
+        self.assertNotIn(memo.audio_id, self._pieces_de_la_galerie(self.tech))
+        for r in self._ecoutes(self.tech, memo):
+            self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+            self.assertEqual(r.data['code'], 'droit_manquant')
+            self.assertIn('Enregistrement réservé au bureau', r.data['detail'])
+        with mock.patch('apps.records.views.fetch_attachment', return_value=(b'son', None)):
+            r = _api(self.tech).get(f'/api/django/records/attachments/{memo.audio_id}/download/')
+        self.assertEqual(r.status_code, 404)
+        # Le bureau l'entend, par les deux adresses.
+        for user in (self.resp, self.directeur):
+            for url, reserve in self._son_servi(user, memo):
+                self.assertTrue(url.endswith(f'/memos/{memo.id}/fichier/'), url)
+                self.assertIs(reserve, False)
+            self.assertIn(memo.audio_id, self._pieces_de_la_galerie(user))
+            for r in self._ecoutes(user, memo):
+                self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
+
+    def test_l_auteur_entend_toujours_son_memo(self):
+        from apps.installations.auteurs_textes import noter_retouche
+        memo = self._memo_sonore(TEXTE, self.tech)
+        for retouche in (False, True):   # puis le bureau retouche le texte
+            if retouche:
+                noter_retouche(memo, 'transcript', self.resp)
+            for url, reserve in self._son_servi(self.tech, memo):
+                self.assertTrue(url)
+                self.assertIs(reserve, False)
+            self.assertEqual([r.status_code for r in self._ecoutes(self.tech, memo)], [200, 200])
+
+    def test_memo_sans_montant_ou_sans_transcription_reste_audible(self):
+        for texte in ('Goulotte à refixer.', ''):
+            memo = self._memo_sonore(texte, self.resp)
+            for url, reserve in self._son_servi(self.tech, memo):
+                self.assertTrue(url)
+                self.assertIs(reserve, False)
+            self.assertIn(memo.audio_id, self._pieces_de_la_galerie(self.tech))
+            self.assertEqual([r.status_code for r in self._ecoutes(self.tech, memo)], [200, 200])
+
+    def test_p49_01_qui_lit_le_memo_l_entend(self):
+        memo = self._memo_sonore('Goulotte à refixer.', self.resp)
+        etranger = User.objects.create_user(
+            username='tech2-p49', password='x', company=self.company, role=self.tech.role)
+        autre = Intervention.objects.create(
+            company=self.company, installation=self.inst, technicien=self.tech,
+            type_intervention='controle', created_by=self.resp)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'son', None)):
+            for user in (self.tech, self.resp, self.directeur):
+                lu = _api(user).get(f'{BASE}/interventions/{self.iv.id}/memos/')
+                url = {m['id']: m['audio_url'] for m in lu.data}[memo.id]
+                r = _api(user).get(url)
+                self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
+                self.assertEqual(r['Content-Type'], 'audio/webm')
+            self.assertEqual(_api(etranger).get(url).status_code, 404)
+            self.assertEqual(_api(self.tech).get(
+                f'{BASE}/interventions/{autre.id}/memos/{memo.id}/fichier/').status_code, 404)
+
+    def _supprimer(self, user, geste, **corps):
+        """``supprimer-photo`` / ``supprimer-serial`` ; ``[le corps du 403]``."""
+        with mock.patch('apps.records.storage.delete_attachment') as efface:
+            r = _api(user).post(f'{BASE}/interventions/{self.iv.id}/{geste}/', corps, format='json')
+        if r.status_code == 403:
+            self.assertEqual(r.data['code'], 'droit_manquant')
+            self.assertIn('réservé au bureau', r.data['detail'])
+            efface.assert_not_called()
+        return r.status_code
+
+    def test_supprimer_photo_n_efface_pas_le_son_d_un_memo_reserve(self):
+        memo = self._memo_sonore(TEXTE, self.resp)
+        son = memo.audio_id
+        self.assertEqual(self._supprimer(self.tech, 'supprimer-photo', photo=son), 403)
+        memo.refresh_from_db()   # intact
+        self.assertEqual(memo.audio_id, son)
+        self.assertEqual(self._supprimer(self.directeur, 'supprimer-photo', photo=son), 204)
+        for texte, auteur in ((TEXTE, self.tech), ('Goulotte à refixer.', self.resp)):
+            memo = self._memo_sonore(texte, auteur)
+            self.assertEqual(self._supprimer(self.tech, 'supprimer-photo', photo=memo.audio_id), 204)
+
+    def test_supprimer_photo_a_legende_reservee(self):
+        from apps.installations.models import PhotoAnnotation
+        from apps.records.models import Attachment
+
+        def photo(legende, auteur):
+            piece = self._piece('toit.jpg', 'image/jpeg')
+            PhotoAnnotation.objects.create(
+                company=self.company, attachment=piece, caption=legende, created_by=auteur)
+            return piece.pk
+        piece = photo(TEXTE, self.resp)
+        self.assertEqual(self._supprimer(self.tech, 'supprimer-photo', photo=piece), 403)
+        self.assertTrue(Attachment.objects.filter(pk=piece).exists())
+        self.assertEqual(self._supprimer(self.resp, 'supprimer-photo', photo=piece), 204)
+        for legende, auteur in ((TEXTE, self.tech), ('Tuile fendue.', self.resp)):
+            self.assertEqual(self._supprimer(
+                self.tech, 'supprimer-photo', photo=photo(legende, auteur)), 204)
+        sans_legende = self._piece('sol.jpg', 'image/jpeg').pk
+        self.assertEqual(self._supprimer(self.tech, 'supprimer-photo', photo=sans_legende), 204)
+
+    def test_supprimer_un_releve_de_serie_a_designation_reservee(self):
+        from apps.installations.models import ComponentSerial
+
+        def releve(designation, auteur, **champs):
+            return ComponentSerial.objects.create(
+                company=self.company, intervention=self.iv, designation=designation,
+                numero_serie='SN-1', created_by=auteur, **champs).pk
+        serie = releve(f'Onduleur ({CHIFFRE} DH)', self.resp)
+        self.assertEqual(self._supprimer(self.tech, 'supprimer-serial', serial=serie), 403)
+        self.assertTrue(ComponentSerial.objects.filter(pk=serie).exists())
+        self.assertEqual(self._supprimer(self.resp, 'supprimer-serial', serial=serie), 204)
+        for designation, auteur in ((f'Onduleur ({CHIFFRE} DH)', self.tech), ('Onduleur 5 kW', self.resp)):
+            self.assertEqual(self._supprimer(
+                self.tech, 'supprimer-serial', serial=releve(designation, auteur)), 204)
+        # Déjà au parc : le refus d'état, le même pour tous.
+        au_parc = releve(f'Onduleur ({CHIFFRE} DH)', self.resp, pousse_parc=True)
+        for user in (self.tech, self.resp):
+            self.assertEqual(self._supprimer(user, 'supprimer-serial', serial=au_parc), 409)
+
+    def _ligne(self, **champs):
+        from apps.installations import field_capture
+        from apps.installations.models import ConsommationLigne
+        return ConsommationLigne.objects.create(**{
+            'company': self.company, 'consommation': field_capture.ensure_consommation(self.iv),
+            'designation': 'Câble 6 mm²', 'quantite_prevue': 0, 'quantite_utilisee': 10,
+            'hors_nomenclature': True, **champs})
+
+    def _supprimer_ligne(self, user, ligne_id):
+        return _api(user).post(f'{BASE}/interventions/{self.iv.id}/supprimer-ligne-consommation/',
+                               {'ligne': ligne_id}, format='json')
+
+    def test_p49_02_ligne_du_bureau_avec_montant_non_supprimee_par_le_technicien(self):
+        from apps.installations.models import ConsommationLigne
+        for champ in ('justification', 'designation'):
+            ligne = self._ligne(**{champ: TEXTE})
+            r = self._supprimer_ligne(self.tech, ligne.id)
+            self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+            self.assertEqual(r.data['code'], 'droit_manquant')
+            self.assertIn('réservé au bureau', r.data['detail'])
+            ligne.refresh_from_db()   # intacte
+            self.assertEqual(getattr(ligne, champ), TEXTE)
+            bureau = self.resp if champ == 'justification' else self.directeur
+            self.assertEqual(self._supprimer_ligne(bureau, ligne.id).status_code, 204)
+            self.assertFalse(ConsommationLigne.objects.filter(pk=ligne.pk).exists())
+
+    def test_p49_02_auteur_ou_ligne_sans_montant_se_supprime(self):
+        r = _api(self.tech).post(
+            f'{BASE}/interventions/{self.iv.id}/ajouter-ligne-consommation/',
+            {'designation': 'Câble 6 mm²', 'quantite_utilisee': 2, 'justification': TEXTE},
+            format='json')
+        self.assertEqual(r.status_code, 201, getattr(r, 'data', r))
+        self.assertIn(CHIFFRE, r.data['justification'])   # il relit son texte
+        self.assertEqual(self._supprimer_ligne(self.tech, r.data['id']).status_code, 204)
+        sans_montant = self._ligne(justification='Rail coupé au bon repère.')
+        self.assertEqual(self._supprimer_ligne(self.tech, sans_montant.id).status_code, 204)
+
+    def test_champs_libres_du_chantier(self):
+        Installation.objects.filter(pk=self.inst.pk).update(
+            notes=TEXTE, acces_instructions=TEXTE)
+        self._un_lecteur(f'{BASE}/chantiers/{self.inst.id}/')
+
+    def test_p47_01_compte_rendu_pdf_de_l_intervention_lu_par_le_technicien(self):
+        """P47-01 — le PDF « Compte-rendu » téléchargé par le technicien : la
+        section « Accès au site » passe par le même point de masque que l'écran
+        (ni montant ni mention interne), pour tout profil — document du client."""
+        from unittest import mock
+
+        from apps.installations import intervention_pdf
+        Installation.objects.filter(pk=self.inst.pk).update(
+            acces_instructions='Gardien 900 DH, reste 4 500 à encaisser au portail vert.')
+        rendus = []
+
+        def capter(html):
+            rendus.append(html)
+            return b'%PDF-test'
+        url = f'{BASE}/interventions/{self.iv.id}/compte-rendu/'
+        with mock.patch.object(intervention_pdf, '_html_to_pdf', side_effect=capter):
+            self.assertEqual(_api(self.tech).get(url).status_code, 200)
+            self.assertEqual(_api(self.directeur).get(url).status_code, 200)
+        technicien, directeur = rendus
+        self.assertNotIn('900 DH', technicien)
+        self.assertNotIn('4 500', technicien)
+        self.assertNotIn(CHIFFRE, technicien)
+        self.assertIn('Gardien', technicien)
+        self.assertNotIn(texte_libre.MENTION, technicien)
+        # CHOIX (24/12) : document remis au client — aucun montant écrit,
+        # quel que soit le profil qui l'imprime (Directeur compris).
+        self.assertEqual(directeur.count('900 DH') + directeur.count('4 500'), 0)
+
+    def test_b1_compte_rendu_du_bureau_sans_montant_dans_les_designations(self):
+        """Garde de fusion B1 — la désignation saisie à la main s'imprime sans
+        montant, quel que soit le profil ; celle du catalogue, mot pour mot."""
+        from apps.installations import intervention_pdf
+        from apps.installations.models import ComponentSerial
+        from apps.stock.models import Produit
+        coffret = Produit.objects.create(
+            company=self.company, nom='Coffret DH 63', sku='B1-COF', prix_vente=1, quantite_stock=1)
+        self._ligne(designation='Location nacelle 900 DH')
+        self._ligne(designation='Coffret DH 63', produit=coffret)
+        self._ligne(designation='Pose de nuit 900 DH', produit=coffret)
+        ComponentSerial.objects.create(
+            company=self.company, intervention=self.iv, designation='Batterie prêtée 900 DH',
+            numero_serie='DH900123', caracteristiques={'modele': 'B51, payé 900 DH', 'puissance_wc': 710,
+                                                       'fabricant': 'Dyness, payé 900 DH'})
+        ComponentSerial.objects.create(company=self.company, intervention=self.iv, produit=coffret)
+        self.assertCountEqual(
+            [li['designation'] for li in intervention_pdf._consommation_payload(self.iv)
+             if li['hors_nomenclature']],
+            ['Location nacelle', 'Coffret DH 63', 'Pose de nuit'])
+        series = {s['designation']: (s['numero_serie'], s['details'])
+                  for s in intervention_pdf._serials_payload(self.iv)}
+        self.assertEqual(set(series), {'Batterie prêtée', 'Coffret DH 63'})
+        self.assertEqual(series['Batterie prêtée'][0], 'DH900123')
+        self.assertIn('Modèle B51 · 710 Wc · Dyness', series['Batterie prêtée'][1])
+        self.assertNotIn('900', series['Batterie prêtée'][1])
+        rendus = []
+
+        def capter(html):
+            rendus.append(html)
+            return b'%PDF-test'
+        with mock.patch.object(intervention_pdf, '_html_to_pdf', side_effect=capter):
+            for user in (self.tech, self.directeur):
+                r = _api(user).get(f'{BASE}/interventions/{self.iv.id}/compte-rendu/')
+                self.assertEqual(r.status_code, 200, user.username)
+        self.assertEqual(len(rendus), 2)
+        for html in rendus:
+            self.assertNotIn('900', html.replace('DH900123', ''))
+            for garde in ('Location nacelle', 'Coffret DH 63', 'DH900123'):
+                self.assertIn(garde, html)
+
+    def test_champs_libres_de_l_intervention(self):
+        Intervention.objects.filter(pk=self.iv.pk).update(compte_rendu=TEXTE)
+        self._un_lecteur(f'{BASE}/interventions/{self.iv.id}/')
+
+    def test_consignes_et_horaires_lus_mot_pour_mot(self):
+        """Règle définitive : seuls les prix sont masqués. Un code, une heure,
+        un téléphone, une mesure restent lus tels quels par le Technicien."""
+        consigne = 'Code portail 4582, sonner à 9 h, gardien au 06 12 34 56 78'
+        horaires = 'Ouvert de 8 h 30 à 12 h, fermé le vendredi'
+        Installation.objects.filter(pk=self.inst.pk).update(
+            acces_instructions=consigne, horaires_acces=horaires,
+            notes='Compteur total : 45872')
+        for user in (self.tech, self.resp):
+            lu = self._lu(user, f'{BASE}/chantiers/{self.inst.id}/')
+            for texte in (consigne, horaires, 'Compteur total : 45872'):
+                self.assertIn(texte, lu, user.username)
+
+    def test_l_auteur_lit_et_ecrit_son_texte(self):
+        """Dernier auteur connu par le journal du champ : il lit le montant
+        qu'il a écrit lui-même et peut le corriger."""
+        Installation.objects.filter(pk=self.inst.pk).update(notes=TEXTE)
+        from apps.installations.models import InstallationActivity
+        InstallationActivity.objects.create(
+            company=self.company, installation=self.inst, user=self.tech,
+            kind='modification', field='notes', field_label='Notes')
+        r = _api(self.tech).get(f'{BASE}/chantiers/{self.inst.id}/')
+        self.assertEqual(r.data['notes'], TEXTE)
+        self.inst.refresh_from_db()   # ``notes`` posé par ``update`` : relu de la base
+        self.assertTrue(texte_libre.ecrire(self.inst, 'notes', 'Corrigé', self.tech))
+        # Un autre technicien, non auteur : le montant seul est masqué.
+        autre = User.objects.create_user(
+            username='tech2-p45', password='x', company=self.company, role=self.tech.role)
+        self.assertFalse(texte_libre.est_auteur(self.inst, 'notes', autre))
+        self.assertTrue(texte_libre.reserve(self.inst, 'notes', autre))
+
+    def test_le_technicien_relit_la_justification_qu_il_a_ecrite(self):
+        """G3 + B1 par la route : il écrit un montant dans SA justification,
+        la relit en clair ; un autre Technicien la lit masquée et ne peut ni
+        l'écraser ni la vider (texte masqué renvoyé compris)."""
+        from apps.installations import field_capture
+        from apps.installations.models import ConsommationLigne
+        cons = field_capture.ensure_consommation(self.iv)
+        ligne = ConsommationLigne.objects.create(
+            company=self.company, consommation=cons, designation='Câble 6 mm²',
+            quantite_prevue=10, quantite_utilisee=10, hors_nomenclature=True)
+        url = f'{BASE}/interventions/{self.iv.id}/modifier-ligne-consommation/'
+        sienne = f'Câble abîmé, refacturé {CHIFFRE} DH'
+        r = _api(self.tech).post(url, {'ligne': ligne.id, 'justification': sienne}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.justification, sienne)
+        self.assertTrue(texte_libre.est_auteur(ligne, 'justification', self.tech))
+        autre = User.objects.create_user(
+            username='tech3-p45', password='x', company=self.company, role=self.tech.role)
+        Intervention.objects.filter(pk=self.iv.pk).update(technicien=autre)
+        for envoi in (f'Câble abîmé, refacturé {texte_libre.MENTION}', '', 'Chute de 2 m'):
+            r = _api(autre).post(url, {'ligne': ligne.id, 'justification': envoi}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+            ligne.refresh_from_db()
+            self.assertEqual(ligne.justification, sienne, envoi)
+
+    def test_un_champ_reserve_est_ignore_le_reste_est_enregistre(self):
+        reserve = Reserve.objects.get(intervention=self.iv)
+        url = f'{BASE}/interventions/{self.iv.id}/modifier-reserve/'
+        # Texte masqué renvoyé tel quel, mention effacée, tout autre texte,
+        # vide : jamais un refus, l'original reste, la réponse le dit.
+        envois = (f"Carrelage fendu à l'entrée.\nRetenue de {texte_libre.MENTION} sur le solde.",
+                  'Carrelage fendu.', 'Joint à refaire', '')
+        for envoi in envois:
+            r = _api(self.tech).post(
+                url, {'reserve': reserve.id, 'description': envoi, 'assignee': self.tech.id},
+                format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+            self.assertEqual(r.data['champs_ignores'],
+                             [{'champ': 'description', 'motif': 'montant_reserve_au_bureau'}])
+            reserve.refresh_from_db()
+            self.assertEqual(reserve.description, TEXTE)
+            self.assertEqual(reserve.assignee_id, self.tech.id)   # le reste est écrit
+        # Le Responsable écrit le même champ.
+        r = _api(self.resp).post(
+            url, {'reserve': reserve.id, 'description': TEXTE + ' Vu.'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertNotIn('champs_ignores', r.data)
+        # Une réserve SANS montant reste modifiable par le Technicien.
+        Reserve.objects.filter(pk=reserve.pk).update(description='Compteur total : 45872')
+        r = _api(self.tech).post(
+            url, {'reserve': reserve.id, 'description': 'Joint à refaire'},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertNotIn('champs_ignores', r.data)
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.description, 'Joint à refaire')
+
+
+class GelMenaceTests(_Socle, TestCase):
+    """N° 40 (vérité d'un document du client) et N° 11 (synchro terrain)."""
+
+    def test_n40_l_acte_part_du_texte_d_origine(self):
+        """PV demandé par un Technicien, trois réserves : jamais la mention
+        interne ; « prix » sans nombre et la réserve sans rien restent
+        entières. La version sans montant est faite par l'acte (mode ACTE)."""
+        from unittest import mock
+
+        from apps.documents.contrats import faits_chantier
+        from apps.installations.selectors_recette import reserves_pour_acte
+        from core import audit_registry
+        Reserve.objects.filter(installation=self.inst).delete()
+        textes = (f'Carrelage fendu, retenue de {CHIFFRE} DH',
+                  'Prix du câble à revoir, rangée 3 panneau 12',
+                  'Goulotte à refixer')
+        for texte in textes:
+            Reserve.objects.create(company=self.company, installation=self.inst,
+                                   origine='reception', description=texte)
+        with mock.patch.object(audit_registry, 'current_request',
+                               return_value=SimpleNamespace(user=self.tech)):
+            lignes, _ = reserves_pour_acte(self.inst)
+        self.assertEqual(len(lignes), 3)
+        for texte, ligne in zip(textes, lignes):
+            self.assertTrue(ligne.startswith(texte), ligne)
+            self.assertNotIn(texte_libre.MENTION, ligne)
+        sans = [faits_chantier.reserve_sans_montant(ligne, n) for n, ligne in enumerate(lignes, 1)]
+        # Le défaut, la date restent ; seule la proposition du montant part.
+        self.assertTrue(sans[0].startswith('Carrelage fendu (signalée le '), sans[0])
+        self.assertNotIn(CHIFFRE, sans[0])
+        self.assertEqual(sans[1:], lignes[1:])
+
+    def test_n40_compte_rendu_pdf_sans_mention_interne(self):
+        from unittest import mock
+
+        from apps.installations import intervention_pdf
+        from core import audit_registry
+        with mock.patch.object(audit_registry, 'current_request',
+                               return_value=SimpleNamespace(user=self.tech)):
+            charge = json.dumps(intervention_pdf._reserves_payload(self.iv),
+                                ensure_ascii=False)
+        self.assertNotIn(texte_libre.MENTION, charge)
+        self.assertNotIn(CHIFFRE, charge)
+        self.assertIn('Carrelage fendu', charge)
+
+    def test_n11_synchro_hors_ligne_n_ecrase_pas_la_justification(self):
+        from apps.installations import field_capture, field_sync
+        from apps.installations.models import ConsommationLigne, FieldOp
+        cons = field_capture.ensure_consommation(self.iv)
+        origine = f'Câble abîmé, refacturé {CHIFFRE} DH'
+        ligne = ConsommationLigne.objects.create(
+            company=self.company, consommation=cons, designation='Câble 6 mm²',
+            quantite_prevue=10, quantite_utilisee=10, justification=origine,
+            # hors nomenclature : ``ensure_consommation`` (rappelé par la synchro)
+            # retire toute ligne de nomenclature absente du devis du chantier.
+            hors_nomenclature=True)
+        op = {'client_op_id': 'p45-n11', 'op_type': 'intervention.consommation_ligne',
+              'payload': {'intervention': self.iv.id, 'ligne': ligne.id,
+                          'quantite_utilisee': '12',
+                          'justification': f'Câble abîmé, refacturé {texte_libre.MENTION}'}}
+        retour = field_sync._apply_one(self.company, self.tech, op)
+        self.assertEqual(retour['status'], 'applied', retour)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.justification, origine)   # jamais écrasée
+        self.assertEqual(ligne.quantite_utilisee, 12)     # le reste est accepté
+        trace = FieldOp.objects.get(client_op_id='p45-n11').result
+        self.assertEqual(trace['champs_ignores'],
+                         [{'champ': 'justification', 'motif': 'montant_reserve_au_bureau'}])
+        # Mention effacée : l'élément est ACCEPTÉ, le seul champ réservé
+        # est ignoré avec trace, l'original intact, le reste écrit.
+        op = {'client_op_id': 'p45-n11b', 'op_type': 'intervention.consommation_ligne',
+              'payload': {'intervention': self.iv.id, 'ligne': ligne.id,
+                          'quantite_utilisee': '11', 'justification': 'Chute de 2 m'}}
+        retour = field_sync._apply_one(self.company, self.tech, op)
+        self.assertEqual(retour['status'], 'applied', retour)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.justification, origine)
+        self.assertEqual(ligne.quantite_utilisee, 11)
+        trace = FieldOp.objects.get(client_op_id='p45-n11b').result
+        self.assertEqual(trace['champs_ignores'],
+                         [{'champ': 'justification', 'motif': 'montant_reserve_au_bureau'}])
+        # Une justification SANS montant s'écrit comme avant.
+        ConsommationLigne.objects.filter(pk=ligne.pk).update(justification='Câble court')
+        op = {'client_op_id': 'p45-n11c', 'op_type': 'intervention.consommation_ligne',
+              'payload': {'intervention': self.iv.id, 'ligne': ligne.id,
+                          'justification': 'Chute de 2 m'}}
+        self.assertEqual(field_sync._apply_one(self.company, self.tech, op)['status'], 'applied')
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.justification, 'Chute de 2 m')
+
+
+class ListeDesEquipesTests(TestCase):
+    def setUp(self):
+        self.company = Company.objects.create(nom='P45-2', slug='co-p45-2')
+        Equipe.objects.create(company=self.company, nom='Équipe Karim')
+
+    def _role(self, nom, codes, **champs):
+        return User.objects.create_user(
+            username=f'{nom}-p45', password='x', company=self.company,
+            role=Role.objects.create(company=self.company, nom=nom,
+                                     permissions=list(codes), **champs))
+
+    def test_admin_ventes_lit_la_liste_et_rien_d_autre(self):
+        admin = _api(self._role('Admin Ventes', ADMIN_VENTES_PERMISSIONS,
+                                perimetre=PERIMETRE_VENTES))
+        r = admin.get(f'{BASE}/equipes/?actif=true')
+        self.assertEqual(r.status_code, 200, r.data)
+        noms = [e['nom'] for e in (r.data.get('results', r.data)
+                                   if isinstance(r.data, dict) else r.data)]
+        self.assertEqual(noms, ['Équipe Karim'])
+        equipe = Equipe.objects.get()
+        self.assertEqual(admin.post(
+            f'{BASE}/equipes/', {'nom': 'X'}, format='json').status_code, 403)
+        self.assertEqual(admin.patch(
+            f'{BASE}/equipes/{equipe.id}/', {'nom': 'X'},
+            format='json').status_code, 403)
+        equipe.refresh_from_db()
+        self.assertEqual(equipe.nom, 'Équipe Karim')
+
+    def test_commercial_reduit_a_l_etat_ne_lit_pas_les_equipes(self):
+        commercial = _api(self._role('Commercial', COMMERCIAL_PERMISSIONS))
+        self.assertEqual(
+            commercial.get(f'{BASE}/equipes/').status_code, 403)
+
+    def test_technicien_lit_toujours_la_liste(self):
+        tech = _api(self._role('Technicien', TECHNICIEN_PERMISSIONS))
+        self.assertEqual(tech.get(f'{BASE}/equipes/').status_code, 200)

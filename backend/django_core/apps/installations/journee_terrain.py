@@ -161,7 +161,8 @@ def telephone_servi_au_terrain(installation, user, telephone):
     compte du bureau (``peut_modifier_la_fiche``), qui garde le numéro. Sans
     compte connu (document imprimé) : traité comme le terrain. Lecteurs : la
     fiche (``entete_chantier.client_site``), toute lecture d'une intervention
-    (``masquer_contact_refuse``), le compte rendu PDF."""
+    (``masquer_contact_refuse``), le compte rendu et le rapport de production
+    (PDF)."""
     from apps.crm.selectors import peut_contacter
 
     from .permissions import peut_modifier_la_fiche
@@ -263,9 +264,12 @@ def demain(company, technicien, jour):
     lendemain = date.fromisoformat(str(jour)) + timedelta(days=1)
     # Rejeu P4 n° 1 (défaut 4) — LA lecture de « qui sort ce jour-là » du
     # Planning et du Matériel (``selectors.interventions_actives``, celle de
-    # ``planning_semaine.qui_sort``), bornée au technicien.
-    toutes = list(interventions_actives(company, lendemain, lendemain)
-                  .prefetch_related(None).filter(technicien=technicien)
+    # ``planning_semaine.qui_sort``), bornée à la personne (désignée ou membre
+    # de l'équipe : la règle de Ma journée, ``selectors_portee``).
+    from .selectors_portee import interventions_de_la_personne
+    toutes = list(interventions_de_la_personne(
+        interventions_actives(company, lendemain, lendemain).prefetch_related(None),
+        technicien)
                   .select_related('installation', 'installation__client')
                   .prefetch_related('preparation__materiel')
                   .order_by('id'))

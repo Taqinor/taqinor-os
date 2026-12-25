@@ -22,6 +22,18 @@ export function phraseDuChangement({ libelle, avant, apres }) {
   return a === null ? `${libelle} : ${b}` : `${libelle} : ${b} (avant : ${a})`
 }
 
+/* P47-05 — ce qu'un écran dit des tickets SAV d'un chantier. `resume` est le
+   `tickets_sav` servi ({ nombre, visibles, code, motif }) : le motif passe
+   d'abord, et « aucun » ne se dit que si le serveur a compté zéro. `null` quand
+   la liste lue est complète et se suffit. */
+export function phraseTicketsSav(resume, nbLus, aucun) {
+  if (resume?.motif) return `Tickets SAV : ${resume.motif}.`
+  if (nbLus > 0) return null
+  if (!resume) return 'Tickets SAV non chargés.'
+  if (resume.nombre === 0) return aucun
+  return `${resume.nombre} ticket${resume.nombre > 1 ? 's' : ''} SAV sur ce chantier.`
+}
+
 // « Libellé : A → B » → sa phrase ; tout autre titre est rendu tel quel.
 export function phraseDuTitre(titre) {
   if (typeof titre !== 'string') return titre

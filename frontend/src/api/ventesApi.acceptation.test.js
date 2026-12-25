@@ -68,6 +68,13 @@ describe('ACAL1229 — le délai de la révision est celui du texte', () => {
     const config = api.post.mock.lastCall[2]
     expect(config.timeout).toBeGreaterThanOrEqual(120000)
   })
+
+  it('ACAL1439 — un refus de révision n’ouvre pas le toast global : `reviserEtOuvrir` le dit lui-même', async () => {
+    for (const corps of [undefined, { sur_la_conception: true }]) {
+      await ventesApi.reviserDevis(12, corps)
+      expect(api.post.mock.lastCall[2].suppressErrorToast).toBe(true)
+    }
+  })
 })
 
 // R44-7 / ACAL1236 — un 502 passager pendant le sondage du PDF levait « Erreur serveur » (intercepteur global) en plus

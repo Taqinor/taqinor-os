@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5425, operations: 8303, components: 4174}
+counts: {paths: 5427, operations: 8305, components: 4174}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2039,6 +2039,7 @@ operations:
 - get /api/django/installations/interventions/{id}/lien-client/ -> django_installations_interventions_lien_client_retrieve
 - get /api/django/installations/interventions/{id}/lien-rapport/ -> django_installations_interventions_lien_rapport_retrieve
 - get /api/django/installations/interventions/{id}/memos/ -> django_installations_interventions_memos_list
+- get /api/django/installations/interventions/{id}/memos/{memo_id}/fichier/ -> django_installations_interventions_memos_fichier_retrieve
 - post /api/django/installations/interventions/{id}/modifier-ligne-consommation/ -> django_installations_interventions_modifier_ligne_consommation_create
 - post /api/django/installations/interventions/{id}/modifier-memo/ -> django_installations_interventions_modifier_memo_create
 - post /api/django/installations/interventions/{id}/modifier-reserve/ -> django_installations_interventions_modifier_reserve_create
@@ -6236,6 +6237,7 @@ operations:
 - get /api/v1/installations/interventions/{id}/lien-client/ -> v1_installations_interventions_lien_client_retrieve
 - get /api/v1/installations/interventions/{id}/lien-rapport/ -> v1_installations_interventions_lien_rapport_retrieve
 - get /api/v1/installations/interventions/{id}/memos/ -> v1_installations_interventions_memos_list
+- get /api/v1/installations/interventions/{id}/memos/{memo_id}/fichier/ -> v1_installations_interventions_memos_fichier_retrieve
 - post /api/v1/installations/interventions/{id}/modifier-ligne-consommation/ -> v1_installations_interventions_modifier_ligne_consommation_create
 - post /api/v1/installations/interventions/{id}/modifier-memo/ -> v1_installations_interventions_modifier_memo_create
 - post /api/v1/installations/interventions/{id}/modifier-reserve/ -> v1_installations_interventions_modifier_reserve_create
@@ -8673,7 +8675,7 @@ query_params:
   get /api/django/installations/bin-affectations/: bin ordering page page_size produit search
   get /api/django/installations/bin-locations/: archived emplacement ordering page page_size search
   get /api/django/installations/categories-stockage/: ordering page page_size search
-  get /api/django/installations/chantiers/: annule art33 dossier_statut mine ordering page page_size parc regime search statut technicien type_installation
+  get /api/django/installations/chantiers/: annule art33 dossier_statut mine ordering page page_size parc regime search serie statut technicien type_installation
   get /api/django/installations/chantiers/a-facturer/: ordering search
   get /api/django/installations/chantiers/assistant/: debut lead limite q statut technicien vue
   get /api/django/installations/chantiers/gantt/: ordering search
@@ -9536,7 +9538,7 @@ query_params:
   get /api/v1/installations/bin-affectations/: bin ordering page page_size produit search
   get /api/v1/installations/bin-locations/: archived emplacement ordering page page_size search
   get /api/v1/installations/categories-stockage/: ordering page page_size search
-  get /api/v1/installations/chantiers/: annule art33 dossier_statut mine ordering page page_size parc regime search statut technicien type_installation
+  get /api/v1/installations/chantiers/: annule art33 dossier_statut mine ordering page page_size parc regime search serie statut technicien type_installation
   get /api/v1/installations/chantiers/a-facturer/: ordering search
   get /api/v1/installations/chantiers/assistant/: debut lead limite q statut technicien vue
   get /api/v1/installations/chantiers/gantt/: ordering search

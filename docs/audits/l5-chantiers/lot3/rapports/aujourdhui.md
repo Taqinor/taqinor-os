@@ -1,3 +1,8 @@
+> **NON FINI au gel du lot 3 (24/12), à inscrire au plan :**
+> - **Dialogue « Replanifier »** (`PlanificationPage.jsx`, session Planning) : il change de contenu après l'ouverture ; ne l'ouvrir qu'une fois ses lectures finies (interventions, comptes, équipes, semaines), échec compris, ou montrer un chargement de même taille. Essai à reprendre : commit 02ea45cd5e.
+> - **« Commander les manques » lent** (serveur, `GET installations/chantiers/materiel/`) : 20,5 s relevées au premier clic ; la route calcule tous les chantiers pour n'en montrer qu'un. Mesurer, puis filtrer par chantier.
+> - **Cinq mineurs du tour 9 à revoir sur la pile réelle** : testés et mesurés sur page statique seulement.
+
 # Lot 3 — rapport du lot `aujourdhui` (écran « Aujourd'hui », 1440×900)
 
 Branche `lane/l5ch3-aujourdhui`, partie de `origin/dev-l5-chantiers-lot3` (3449a0eb). Fichiers touchés : `AujourdhuiChantiers.jsx`, son test `AujourdhuiChantiers.test.jsx`, `64-aujourdhui.css`. `MeteoTerrainCard.jsx` : lu, non modifié (c'est la météo du technicien sur « Ma journée », sans rapport avec la météo à risque du bureau). Aucun fichier partagé touché. Aucun fichier Python.
@@ -274,3 +279,36 @@ Pile relue : ff56ad77f1. `verdicts-7/Aujourdhui.md` pas encore poussé : travail
 **Fichiers d'une autre lane touchés** (AU5-1) : `PlanificationPage.jsx` et `installationsApi.js`.
 
 **À juger à l'écran** : mesures sur page STATIQUE (1440 × 900). Rien n'a été rejoué sur la pile réelle.
+
+### Suite du verdict 7 (24/12 après-midi) : verdict complet lu, contrat serveur eb591079cd suivi
+
+Les corrections ci-dessus étaient poussées à 1d91bb2713 et déjà fusionnées dans `dev-l5-chantiers-lot3`. Le serveur a ensuite servi de nouvelles clés ; l'écran les suit, un commit par point :
+- **AU6-1** : ligne `acompte_attendu` avec sa phrase et « Demander l'acompte », sinon « Ouvrir la fiche ». La ligne `dossier` demandée plus haut n'existe pas : le dossier réseau ne met plus un chantier « à régler ». « + N autres » ne sort plus que si le serveur compte plus qu'il ne liste.
+- **AU7-1, AU7-3** : états `rentre` et `terminee` et mots `etat_libelle` du serveur (« attendue à 09:00, pas d'arrivée notée »).
+- **AU4-10** : « Villa Idrissi : prêt, dossier réseau non approuvé » ; ce dossier n'est plus cité parmi ce qui manque pour être prêt.
+
+**Reste au serveur, AU6-2** : `sur_le_terrain[]` et `jours[]` partent encore de `scoper_interventions`, pas de `planifiees`.
+
+CHOIX : acompte attendu sans tranche servie : le message dit « Demander », sans montant, jamais « Relancer ».
+CHOIX : pas de sous-agents, tous les points étant dans le même fichier.
+
+## Verdict 9 du relecteur neuf (24/12, PROCHE, aucun majeur) : six mineurs
+
+Pile relue : a564847dcd. `verdicts-9/Aujourdhui.md` n'est pas encore poussé : travail fait sur le résumé de l'orchestrateur.
+
+| Point | Fait |
+|---|---|
+| 1. « Donner des nouvelles » de l'Admin Ventes | Sans le droit d'écrire au client, le bouton dit « Ouvrir la fiche ». |
+| 2. « Villa Opposée » | Dans « Voir le détail », 65 px comme les autres lignes. Motif sur une ligne tronquée, entier en `title` ; entier à l'écran sur téléphone. |
+| 3. Une personne seule | `nb_poseurs` nul : « Pas encore en route », « De retour au dépôt ». Une équipe garde « Pas encore partie ». |
+| 4. « jour 1 sur 1 » | Insécable. |
+| 5. État d'« Équipe Youssef » | Une ligne, sous le chantier, dès que le texte dépasse 30 caractères. |
+| 6. Dialogue de Kasbah | **NON FERMÉ** : le code est dans `PlanificationPage.jsx`, fichier de la session Planning. Mon changement est retiré, voir en tête de ce rapport. |
+
+CHOIX (1) : aucun écran n'offre ce geste à l'Admin Ventes, le serveur le lui refuse aussi. La ligne garde donc un accès, sous un nom vrai.
+CHOIX (3) : le genre d'une personne n'est pas servi, d'où des mots neutres plutôt que « parti ». Les mots `etat_libelle` du serveur (« attendu », « rentré ») restent tels quels.
+
+**« Commander les manques », 20,5 s puis 2,4 s** : pas de cascade au clic, UN seul appel, `GET installations/chantiers/materiel/`, qui calcule le matériel de TOUS les chantiers pour n'en garder qu'un. Mais Aujourd'hui lance déjà ses lectures par bouton (`argent` et `lien-whatsapp`), une par étape une fois « Voir le détail » ouvert : le clic peut attendre derrière elles. La part de chaque cause n'est PAS mesurée ici (pas de pile). Remèdes possibles, au serveur : un filtre par chantier sur cette route ; servir le motif du contact et l'état de facturation avec la liste.
+
+
+**À juger à l'écran** : mesures sur page STATIQUE (1440 × 900), rien rejoué sur la pile réelle.

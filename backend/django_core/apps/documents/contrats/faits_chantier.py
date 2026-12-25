@@ -64,15 +64,27 @@ def lignes_ecrites(lignes, du_chantier):
     pour CHAQUE réserve ouverte du chantier, AU PLUS UNE ligne strictement
     égale à la sienne (elle s'imprime de toute façon, relue). Aucune règle de
     forme ni de ressemblance : une ligne qui n'est pas, mot pour mot, celle
-    d'une réserve ouverte reste — rien n'est jamais retiré d'un PV."""
-    reste = list(du_chantier)
-    ecrites = []
-    for ligne in lignes or []:
-        if ligne in reste:
-            reste.remove(ligne)
-        else:
-            ecrites.append(ligne)
-    return ecrites
+    d'une réserve ouverte reste — rien n'est jamais retiré d'un PV.
+
+    ``du_chantier`` : les lignes BRUTES. « La sienne » est la ligne brute (un
+    acte enregistré avant le retrait des montants) ou celle que l'acte
+    imprime, sans montant, dans une des deux langues. Les lignes brutes
+    d'abord, sur toute la liste : sinon une réserve voisine au même défaut
+    prendrait la place, et la ligne à montant passerait pour écrite."""
+    lignes = list(lignes or [])
+    reste = [{r} for r in du_chantier]
+    imprimees = [{reserve_sans_montant(r, n, langue) for langue in ('fr', 'ar')}
+                 for n, r in enumerate(du_chantier, start=1)]
+    du_systeme = set()
+    for formes in (reste, imprimees):
+        for i, ligne in enumerate(lignes):
+            if i in du_systeme:
+                continue
+            j = next((j for j, f in enumerate(formes) if ligne in f), None)
+            if j is not None:
+                du_systeme.add(i)
+                del reste[j], imprimees[j]
+    return [ligne for i, ligne in enumerate(lignes) if i not in du_systeme]
 
 
 def reserves_du_chantier(contenu, lecture):
@@ -82,11 +94,17 @@ def reserves_du_chantier(contenu, lecture):
     que quelqu'un a écrit à la main (``reserves_ecrites``) s'y AJOUTE, tel
     quel. L'enregistrement (``personnaliser``) ne garde que l'écrit : une
     réserve corrigée ou levée ensuite ne laisse pas d'ancienne ligne. Un acte
-    émis garde son contenu figé (``contenu_de``)."""
+    émis garde son contenu figé (``contenu_de``).
+
+    Le PV est remis au client : la ligne d'une réserve du chantier n'y porte
+    JAMAIS le montant écrit dans son texte, quel que soit l'émetteur
+    (Directeur compris) ; le défaut, lui, reste écrit."""
     if contenu.get('type') != T.RECEPTION:
         return
-    ouvertes, datees = lecture.reserves_ouvertes()  # jamais une lecture directe
-    ecrites = lignes_ecrites(contenu.get('reserves'), ouvertes)
+    brutes, datees = lecture.reserves_ouvertes()  # jamais une lecture directe
+    ecrites = lignes_ecrites(contenu.get('reserves'), brutes)
+    ouvertes = [reserve_sans_montant(r, n, contenu.get('langue', 'fr'))
+                for n, r in enumerate(brutes, start=1)]
     contenu['reserves_chantier'] = ouvertes
     contenu['reserves_ecrites'] = ecrites
     contenu['reserves'] = ouvertes + ecrites

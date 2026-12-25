@@ -272,6 +272,63 @@ class TestRappelRdvJ1(TestCase):
         self.assertEqual(result['wa_generes'], 0)
         self.assertEqual(result['emails_envoyes'], 0)
 
+    def _poses_opposee_et_temoin(self):
+        """Deux poses demain : un client opposé au contact, un témoin."""
+        temoin = make_chantier(self.company, self.user, client_email='temoin@example.invalid')
+        Lead.objects.filter(pk=self.inst.lead_id).update(ne_plus_contacter=True)
+        return [Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            created_by=self.user, date_prevue=self.demain, rdv_confirme=False)
+            for inst in (self.inst, temoin)]
+
+    def _traces(self, inst):
+        return inst.activites.filter(
+            body__contains='non envoyé : client opposé au contact').count()
+
+    @AVEC_CLE
+    def test_client_oppose_aucun_email_une_seule_trace(self):
+        """Client opposé au contact : pas d'e-mail de rappel, une ligne au fil,
+        pas une seconde quand la tâche est rejouée ni pour une seconde
+        intervention du même jour ; le témoin est prévenu comme avant."""
+        opposee, temoin = self._poses_opposee_et_temoin()
+        Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='controle',
+            created_by=self.user, date_prevue=self.demain, rdv_confirme=False)
+        res = rappel_rdv_j1()
+        self.assertEqual((res['cibles'], res['wa_generes'], res['emails_envoyes']), (3, 1, 1))
+        rappel_rdv_j1()
+        self.assertEqual([m.to for m in mail.outbox], [['temoin@example.invalid']])
+        self.assertEqual(self._traces(opposee.installation), 1)
+        self.assertEqual(self._traces(temoin.installation), 0)
+
+    def test_client_oppose_aucun_brouillon_whatsapp(self):
+        """Sans e-mail configuré, le brouillon « Envoyer ce WhatsApp » n'est
+        remis que pour le témoin."""
+        from apps.records.models import Activity
+        opposee, temoin = self._poses_opposee_et_temoin()
+        rappel_rdv_j1()
+        self.assertEqual(
+            list(Activity.objects.filter(summary='Envoyer ce WhatsApp')
+                 .values_list('object_id', flat=True)), [temoin.pk])
+        self.assertEqual(self._traces(opposee.installation), 1)
+
+    @AVEC_CLE
+    def test_garde_de_contact_illisible_rien_ne_part(self):
+        """Garde illisible : rien ne part, et rien n'accuse le client d'être
+        opposé ; l'intervention reste à rappeler."""
+        from apps.records.models import Activity
+        pose = Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            created_by=self.user, date_prevue=self.demain, rdv_confirme=False)
+        with mock.patch('apps.crm.selectors.peut_contacter', side_effect=RuntimeError('illisible')):
+            res = rappel_rdv_j1()
+        self.assertEqual((res['cibles'], res['wa_generes'], res['emails_envoyes']), (1, 0, 0))
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(Activity.objects.filter(summary='Envoyer ce WhatsApp').exists())
+        self.assertEqual(self._traces(self.inst), 0)
+        pose.refresh_from_db()
+        self.assertIsNone(pose.rappel_j1_traite_le)
+
     def test_ouverture_tardive_rappel_jamais_perdu(self):
         """AMSG106 — ouverture à 10:00 le jour même (> 90 min après 07:45) :
         reprise relais à `min(ouverture, now + visibility_timeout − 600 s)` qui

@@ -35,13 +35,13 @@ from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from core.parametres_requete import choix_ou_400
 from core.parseurs import PARSEURS_JSON, JsonSeulementMixin
 from core.permissions import declared_action_permissions
-from core.texte_libre import EcritureSansMentionMixin
+from core.texte_libre import EcritureSansMentionMixin, sans_montant
 from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 
 from apps.records.champs_stricts import RegexStricte
 
-from . import activity, services as sav_services, suppression_ticket
+from . import activity, services as sav_services, suppression_ticket, textes_reserves
 from .champs_corps import (
     CORPS_PIECE_RETIREE, QuantitePositive, TexteSansSubstitut, erreurs_nombres_lignes,
     refus_stock_en_conflit,
@@ -1933,7 +1933,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         if issue != 'non_joint':
             sav_services.poser_premiere_reponse(ticket)
         return Response({
-            'id': entree.pk, 'kind': entree.kind, 'body': entree.body,
+            'id': entree.pk, 'kind': entree.kind, 'body': sans_montant(entree.body, None, entree, 'body'),
             'issue': entree.outcome, 'duree_minutes': entree.duree_minutes,
             'created_at': entree.created_at,
         }, status=201)
@@ -2015,7 +2015,8 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
             'id': ligne.pk, 'direction': ligne.direction,
             'message_id': ligne.message_id, 'thread_root': ligne.thread_root,
             'expediteur': ligne.expediteur, 'destinataire': ligne.destinataire,
-            'sujet': ligne.sujet, 'corps': ligne.corps_brut,
+            'sujet': sans_montant(ligne.sujet, None, ligne, 'sujet'),
+            'corps': sans_montant(ligne.corps_brut, None, ligne, 'corps_brut'),
             'date_reception': ligne.date_reception,
         } for ligne in lignes])
 
@@ -2628,7 +2629,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
                 item.coche_par = None
                 item.date_coche = None
         if 'note' in corps:
-            item.note = corps['note'] or ''
+            textes_reserves.ecrire_note(item, corps['note'] or '', request)
         item.save()
         return Response(TicketChecklistItemSerializer(item).data)
 
@@ -2696,10 +2697,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         if worksheet is None:
             return Response({'detail': 'Aucune feuille sur ce ticket.'}, status=404)
         if 'valeurs' in request.data:
-            valeurs = dict(worksheet.valeurs or {})
-            valeurs.update(request.data['valeurs'] or {})
-            worksheet.valeurs = valeurs
-            worksheet.save(update_fields=['valeurs'])
+            textes_reserves.ecrire_valeurs(worksheet, request.data['valeurs'] or {}, request)
         if request.data.get('complete'):
             try:
                 worksheet.marquer_complete(request.user)

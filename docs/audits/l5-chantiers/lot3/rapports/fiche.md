@@ -14,6 +14,26 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Tour 10 (verdict sur `306cc47fd7`), dernière poussée
+**Clé manquante pour T10-1 : aucune.** Le point `dossier_82_21` de `pret_a_poser` suffit.
+| Point | État | Détail |
+|---|---|---|
+| T10-1 dossier « Non concerné » dit | FERMÉ | Le calcul local (`PretAPoser.aTrancher`, tiré de `regime_suggere`) est supprimé ; chaque point et le compteur sont lus tels que servis. Le second calcul local (matériel sans article, T7-5) est retiré aussi : le serveur sert maintenant ces phrases. |
+| T7-4 Régime à côté de Statut (73) | FERMÉ | Les deux champs lisent le même verdict servi : « À renseigner » tant que personne n'a répondu, « Non concerné » quand c'est dit. Avant, choisir « Non concerné » n'était pas une modification et ne partait donc jamais ; c'est maintenant une réponse envoyée. |
+| T6-3 seconde alerte du bandeau | AU PLAN, SERVEUR | Servir `sans_nouvelle_jours` et `reserves_ouvertes` au détail aussi. |
+| Fil « Date de pose à fixer » | AU PLAN, SERVEUR | Phrase écrite par `activity.log_passage_a_planifie`, mise en détail par `fil_chantier._passages_a_planifie` ; l'écran la rend telle quelle. |
+| T10-2 | AU PLAN, NON EXAMINÉ | Texte du verdict non reçu par cette lane. |
+| T10-3 | AU PLAN, NON EXAMINÉ | Texte du verdict non reçu par cette lane. |
+
+## Tour 8 (24/12, verdict sur `6fbe5d202a`)
+| Point | État | Détail |
+|---|---|---|
+| T8-1 renvoi vers la fiche commerciale | FERMÉ | La fiche lit `client_site.motif` et `client_site.peut_appeler`, servis à tous les profils : même motif pour tous, aucun renvoi. Le second appel (`lien-whatsapp` à l'ouverture) est retiré. Clé absente : boutons fermés, « Vérification du contact impossible ». Un client joignable redevient joignable pour tous les profils (Commercial, Admin Ventes compris). |
+| T6-3 seconde alerte du bandeau | ATTEND LE SERVEUR | Le bandeau utilise déjà la ligne d'état de la carte (`EtatCarte`). Ses secondes lignes viennent de `sans_nouvelle_jours` et `reserves_ouvertes`, encore dans `_CLES_LISTE_SEULEMENT` (`serializers.py`). |
+| « Planifié » écrit deux fois | FERMÉ AU SERVEUR (`b0282e4c2d`) | `fil_chantier._passages_a_planifie` fond les deux lignes. Une pile antérieure à ce commit montre encore le doublon. |
+| F-10 | PAS À CETTE LANE | `PlanificationPage.jsx`, lot planning. |
+| `check_duplicats_litteraux` | VERT (`db556461c3`) | `ChoixTechnicien.jsx`. |
+
 ## Tour 7 : liste complète (24/12, verdict sur `ff56ad77f1`)
 | Point | État | Détail |
 |---|---|---|

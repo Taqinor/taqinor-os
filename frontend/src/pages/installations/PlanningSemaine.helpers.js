@@ -40,7 +40,13 @@ export const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`
 export const EN_LETTRES = { 2: 'deux', 3: 'trois', 4: 'quatre' }
 
 export const norme = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
-export const correspond = (q, ...champs) => !q || champs.some((c) => norme(c).includes(q))
+// PLA8-F1 — chaque mot cherché l'est séparément, dans tous les champs : « kasbah marrakech » trouve
+// « Hôtel Al Kasbah » à « Marrakech ». `q` est déjà passé par `norme`.
+export const correspond = (q, ...champs) => {
+  if (!q) return true
+  const tout = champs.map(norme).join(' ')
+  return q.split(/\s+/).every((mot) => tout.includes(mot))
+}
 
 export const lundiDe = (iso) => decaler(iso, -((utc(iso).getUTCDay() + 6) % 7))
 export function lundisDuMois(mois) {
@@ -93,19 +99,18 @@ export function jalonDeplace(date, ancienneFin, fin) {
   return vers > fin ? vers : decaler(fin, utc(fin).getUTCDay() === 6 ? 2 : 1)
 }
 
-// Décision du 24/12 (à confirmer par Reda) — le dossier réseau n'empêche pas de fixer une date : une
-// carte « À placer » n'attend que le reste. Le serveur ne le refuse pas (`planifier-pose`).
+// Pour l'écran Matériel SEUL : ancienne forme (`dossier_82_21` dans `manques`), que le serveur n'émet
+// plus. Le Planning lit `prete` et `avertissement_dossier`, servis. À retirer avec son dernier lecteur.
 const DOSSIER = 'dossier_82_21'
-export const attendAvantDate = (p) => (p.manques ?? []).filter((m) => m !== DOSSIER)
+const attendAvantDate = (p) => (p.manques ?? []).filter((m) => m !== DOSSIER)
 export const posable = (p) => Boolean(p.prete) || ((p.manques ?? []).includes(DOSSIER) && attendAvantDate(p).length === 0)
-// Ce que la carte dit du dossier, lu sur le chantier : rien s'il est en règle, sinon la phrase de sa
-// fiche (`prochaine_action.py`). PLA7-F2 — « Non concerné » sans état n'est pas une réponse : la fiche
-// réclame le dossier, la carte aussi. `null` = lecture en échec, à vérifier.
+// Ce que Matériel dit du dossier, lu sur le point « Prêt à poser » du chantier : rien s'il est en
+// règle ; « Non concerné » sans état n'est pas une réponse. `null` = lecture en échec, à vérifier.
 export function direDossier(chantier) {
   if (!chantier) return 'Dossier réseau à vérifier'
   const point = (chantier.pret_a_poser?.points ?? []).find((x) => x.cle === DOSSIER)
-  const etat = /\(([^)]+)\)/.exec(point?.valeur ?? '')?.[1]
   if (point?.ok) return null
+  const etat = /\(([^)]+)\)/.exec(point?.valeur ?? '')?.[1]
   return etat ? `Faire avancer le dossier réseau : ${minuscule(etat)}` : 'Renseigner le dossier réseau'
 }
 

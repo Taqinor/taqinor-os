@@ -46,7 +46,7 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peu
     && { libelle: 'Ouvrir la vente', onClick: () => navigate(`/ventes/devis?devis=${installation.devis}`) }
   const planning = peutPlanning && { libelle: 'Ouvrir le planning', onClick: () => navigate('/planification') }
   const materiel = { libelle: 'Ouvrir le matériel', onClick: () => ouvrirOnglet?.('materiel') }
-  // Le lien SERVI derrière la garde de contact, jamais bâti depuis le numéro.
+  // Ouvert par la garde servie (`client_site.peut_appeler`), jamais par le numéro seul.
   const lienWa = contact?.whatsapp
   const whatsapp = lienWa && { libelle: 'Écrire sur WhatsApp', onClick: () => window.open(lienWa, '_blank', 'noopener') }
   // Maquette : « Confirmer la pose avec M. Bennani », bouton « Envoyer le rappel par WhatsApp ».
@@ -161,7 +161,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
   const actionServie = servie?.cle === 'dossier_82_21' && !servie.geste && bureau && gerer
     ? { ...servie, geste: 'renseigner_dossier' } : servie
   const rappel = useRappelPose({ installation, date: pose?.date_debut || installation.date_pose_prevue })
-  const confirmationPose = useConfirmationPose({ id, jourPose, actif: !chargement, onFait: () => { chargerFil(); rafraichir?.() } })
+  const confirmationPose = useConfirmationPose({ id, jourPose, actif: !chargement && installation.peut_lire_confirmation === true, onFait: () => { chargerFil(); rafraichir?.() } })
   // Pose commencée (servi) : son premier jour et « jour 2 sur 4 », jamais la prochaine journée comme date de pose.
   const commencee = Boolean(pose?.commencee && pose.date_debut)
   const journee = journeeAFaire(installation.interventions)
@@ -230,7 +230,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
               enTete={<PhotosDuClient id={id} actif={bureau} refusContact={contact?.refus ?? null} client={installation.client_site?.nom || nomClient} />}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
             <div className="ch-fiche__colonne">
-              <PretAPoser pretAPoser={installation.pret_a_poser ?? null} bom={installation.bom ?? null} regimeSuggere={installation.regime_suggere ?? null} confirmation={confirmationPose.confirmation}
+              <PretAPoser pretAPoser={installation.pret_a_poser ?? null} confirmation={confirmationPose.confirmation}
                 onConfirmer={confirmationPose.confirmer} occupe={confirmationPose.occupe} refus={confirmationPose.refus} />
               {peutLireVentes && argent.etat === 'pret' && <ArgentChantier argent={argent.data} facturer={facturer} />}
               <ClientChantier installation={installation} contact={contact} />

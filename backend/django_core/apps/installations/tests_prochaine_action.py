@@ -20,6 +20,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.crm.models import Client, Lead
 from apps.installations.entete_chantier import _jour
 from apps.installations.models import Installation
+from apps.installations.prochaine_action import LISTE_A_RENSEIGNER
 from apps.installations.services import create_installation_from_devis
 from apps.stock.models import Produit
 from apps.ventes.models import Devis, Facture, LigneDevis, Paiement
@@ -179,7 +180,17 @@ class ProchaineActionTests(TestCase):
         synthese = self.api.get(f'{BASE}synthese/').data
         dans_synthese = {c['installation_id']
                          for c in synthese['prets_a_poser']['chantiers']}
-        planning = self.api.get(f'{BASE}planning-semaine/').data['a_placer']
+        reponse = self.api.get(f'{BASE}planning-semaine/').data
+        planning = reponse['a_placer']
+        # RF-2 — un seul nombre : le Planning, la synthèse de la liste et celle
+        # d'Aujourd'hui (les prêts datés et ceux à dater, une fois chacun).
+        du_jour = self.api.get(f'{BASE}aujourdhui/').data['synthese']
+        for source in (synthese, du_jour):
+            union = {c['installation_id'] for cle in ('prets_a_poser', 'prets_a_dater')
+                     for c in source[cle]['chantiers']}
+            self.assertEqual(union, {pret.pk, a_placer_pret.pk})
+        self.assertEqual(reponse['nb_prets_a_poser'], 2)
+        self.assertEqual(len(planning), 2)
         par_id = {x['installation_id']: x for x in planning}
 
         for inst in (pret, sans_acompte, a_placer_pret, a_placer_non):
@@ -188,11 +199,32 @@ class ProchaineActionTests(TestCase):
         self.assertEqual(synthese['filtres']['prets_a_poser'], 1)
         for inst in (a_placer_pret, a_placer_non):
             manques = [p['cle'] for p in fiche[inst.pk]['points']
-                       if not p['ok'] and p['cle'] != 'date_equipe']
+                       if not p['ok'] and p['cle'] != 'date_equipe'
+                       and p['valeur'] != LISTE_A_RENSEIGNER]  # T7-5
             self.assertEqual(par_id[inst.pk]['manques'], manques, inst.pk)
             self.assertEqual(par_id[inst.pk]['prete'], not manques, inst.pk)
         self.assertEqual(par_id[a_placer_non.pk]['manques'], ['acompte'])
         self.assertTrue(par_id[a_placer_pret.pk]['prete'])
+
+        # P49-05 — le Technicien, simple MEMBRE de l'équipe de la pose (ni
+        # responsable, ni technicien désigné) : le même nombre, non nul.
+        from apps.installations.models import Equipe
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+        role = Role.objects.create(
+            company=self.company, nom='Technicien', permissions=list(TECHNICIEN_PERMISSIONS))
+        membre = User.objects.create_user(
+            username=f'acht1001-membre-{next(_seq)}', password='x',
+            company=self.company, role=role)
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe P49')
+        equipe.membres.add(membre)
+        pret.interventions.update(equipe_ref=equipe)
+        api = _auth(membre)
+        for source in (api.get(f'{BASE}synthese/').data,
+                       api.get(f'{BASE}aujourdhui/').data['synthese']):
+            self.assertEqual({c['installation_id'] for cle in ('prets_a_poser', 'prets_a_dater')
+                              for c in source[cle]['chantiers']}, {pret.pk})
+        self.assertEqual(api.get(f'{BASE}planning-semaine/').data['nb_prets_a_poser'], 1)
 
     def test_onglet_materiel_et_fiche_meme_verdict(self):
         """ACHT1425 — l'onglet Matériel (``approvisionnement_chantier``) rend
@@ -272,7 +304,7 @@ class ProchaineActionTests(TestCase):
         _acompte_paye(self.company, self.devis, self.client_)
         data = self._detail()
         pret = data['pret_a_poser']
-        self.assertEqual((pret['ok'], pret['nombre_ok']), (False, 3))
+        self.assertEqual((pret['ok'], pret['nombre_ok']), (False, 2))
         self.assertFalse(_point(pret, 'date_equipe')['ok'])
         self.assertEqual(_point(pret, 'date_equipe')['valeur'], f'{_jour(_jour_de_pose())} · équipe à choisir')
         self.assertNotIn(self.user.username, _point(pret, 'date_equipe')['valeur'])
@@ -294,7 +326,11 @@ class ProchaineActionTests(TestCase):
             self.inst, jour, canal=ReponseDatePose.Canal.TELEPHONE, par=self.user)
         data = self._detail()
         pret = data['pret_a_poser']
-        self.assertEqual((pret['ok'], pret['nombre_ok'], pret['total']), (True, 5, 5))
+        self.assertEqual((pret['ok'], pret['nombre_ok'], pret['total']), (True, 4, 5))
+        # T7-5 — ce chantier n'a aucune liste de matériel : jamais une coche.
+        self.assertEqual(_point(pret, 'materiel'), {
+            'cle': 'materiel', 'ok': False, 'libelle': 'Liste du matériel',
+            'valeur': 'à renseigner'})
         self.assertTrue(_point(pret, 'acompte')['ok'])
         self.assertEqual(_point(pret, 'acompte')['valeur'], '1000.00')
         self.assertEqual(_point(pret, 'date_equipe')['valeur'], f'{_jour(jour)} · Karim Poseur')
@@ -864,6 +900,31 @@ class CarteEtFicheMemeEtapeTests(TestCase):
             date_proposee=demain + datetime.timedelta(days=5))
         verifier('replanifier_prevenir')
 
+    def test_client_oppose_aucun_rappel_propose(self):
+        """Client opposé au contact : la fiche ne propose plus le rappel que
+        la route refuse ; s'il propose lui-même une date, le geste ouvre le
+        planning, sans le prévenir. Le témoin est joué avant l'opposition."""
+        from apps.installations import confirmation_pose
+        from apps.installations.models import ReponseDatePose
+        demain = timezone.localdate() + datetime.timedelta(days=1)
+        inst = self._avant_pose(
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=demain,
+            contact_site_telephone='0612345678')
+        _pose_avec_technicien(self.company, inst, demain)
+
+        def verifier(geste, statut):
+            _carte, fiche = self._carte_et_fiche(inst)
+            self.assertEqual((fiche['cle'], fiche['geste']), ('confirmer_pose', geste))
+            r = self.api.get(f'{BASE}{inst.pk}/lien-whatsapp/?message=Bonjour')
+            self.assertEqual(r.status_code, statut, r.content)
+        verifier('envoyer_rappel_whatsapp', 200)
+        Lead.objects.filter(pk=inst.lead_id).update(ne_plus_contacter=True)
+        verifier(None, 409)
+        confirmation_pose.enregistrer_reponse(
+            inst, demain, canal=ReponseDatePose.Canal.LIEN_CLIENT,
+            date_proposee=demain + datetime.timedelta(days=5))
+        verifier('ouvrir_planning', 409)
+
     def test_la_reponse_du_client_est_la_cinquieme_condition_pour_tous_les_roles(self):
         """« 4 sur 5 » au bureau ET au Technicien (qui lisait « 4 sur 4 »),
         avec les mêmes mots ; ``ok`` (prêt de notre côté) n'en dépend pas. La
@@ -888,7 +949,7 @@ class CarteEtFicheMemeEtapeTests(TestCase):
                 self.assertEqual(pret['points'][-1], {
                     'cle': 'confirmation_client', 'ok': ok,
                     'libelle': 'Le client a confirmé', 'valeur': valeur})
-        verifier(4, False, None)
+        verifier(3, False, None)  # sans liste de matériel (T7-5)
         contrat = _contrat('chantier_pret_a_poser')['exemple_client_a_confirmer']
         fiche = self.api.get(f'{BASE}{inst.pk}/').data
         self.assertEqual([p['cle'] for p in fiche['pret_a_poser']['points']],
@@ -903,10 +964,10 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         Canal = ReponseDatePose.Canal
         confirmation_pose.enregistrer_reponse(
             inst, demain, canal=Canal.LIEN_CLIENT, date_proposee=autre)
-        verifier(4, False, f'propose le {_jour(autre)}')
+        verifier(3, False, f'propose le {_jour(autre)}')
         confirmation_pose.enregistrer_reponse(
             inst, demain, canal=Canal.TELEPHONE, par=self.user)
-        verifier(5, True, f'au téléphone · {_jour(jour)}')
+        verifier(4, True, f'au téléphone · {_jour(jour)}')
         self.assertTrue(dans_la_synthese())
 
     def test_une_seule_equipe_en_tete_dans_le_bloc_sur_la_carte_et_a_la_reception(self):
@@ -1060,7 +1121,8 @@ class ComplementsDetailTests(TestCase):
         data = self._detail()
         pose = _jour_de_pose()
         self.assertEqual(data['equipe_pose'], {'equipe_nom': None, 'date_debut': pose.isoformat(),
-                                               'date_fin': None, 'commencee': False, 'jour': None})
+                                               'date_fin': None, 'commencee': False, 'jour': None,
+                                               'periode': None})
         equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
         Intervention.objects.create(
             company=self.company, installation=self.inst, type_intervention='pose',
@@ -1079,9 +1141,10 @@ class ComplementsDetailTests(TestCase):
         j = [jour + datetime.timedelta(days=n) for n in (-1, 0, 1, 2)]
         Installation.objects.filter(pk=self.inst.pk).update(
             statut=Installation.Statut.EN_COURS, date_pose_prevue=j[0], date_pose_fin_prevue=None)
-        # Le premier jour est réellement fait : c'est lui le début servi.
+        # L'arrivée du premier jour est pointée : c'est lui le début servi.
         poses = [Intervention.objects.create(
             company=self.company, installation=self.inst, type_intervention='pose',
+            arrivee_site_le=timezone.now() - datetime.timedelta(days=1) if d == j[0] else None,
             date_prevue=d, statut='terminee' if d == j[0] else 'a_preparer') for d in j]
 
         def lire():
@@ -1098,7 +1161,7 @@ class ComplementsDetailTests(TestCase):
                 f'{j[0].day} '))
             return data['equipe_pose'], carte
         attendu = {'equipe_nom': None, 'date_debut': j[0].isoformat(),
-                   'date_fin': j[3].isoformat(), 'commencee': True}
+                   'date_fin': j[3].isoformat(), 'commencee': True, 'periode': None}
         pose, carte = lire()
         self.assertEqual(pose, {**attendu, 'jour': {'n': 2, 'total': 4}})
         self.assertTrue(carte.startswith('Pose jour 2 sur 4'), carte)
@@ -1108,12 +1171,58 @@ class ComplementsDetailTests(TestCase):
         Intervention.objects.filter(pk=poses[1].pk).delete()
         self.assertEqual(lire()[0], {**attendu, 'jour': None})
 
+    def test_pose_finie_sur_trois_jours_une_seule_periode_partout(self):
+        """Pose faite sur trois jours, chantier installé. Échoue sans la
+        correction : l'en-tête et la carte disaient le dernier jour, la frise
+        et le client le premier. Fin prévue plus tardive : jamais dite."""
+        from apps.installations.models import Intervention
+        from apps.installations.periode_pose import phrase_de_periode
+        J = datetime.date
+        self.assertEqual(phrase_de_periode(J(2026, 12, 10), J(2026, 12, 12)), 'pose du 10 au 12 déc.')
+        self.assertEqual(phrase_de_periode(J(2026, 11, 30), J(2026, 12, 2)),
+                         'pose du 30 nov. au 2 déc.')
+        self.assertEqual(phrase_de_periode(J(2026, 12, 12), None), 'pose le 12 déc.')
+        jour = timezone.localdate()
+        jours = [jour - datetime.timedelta(days=n) for n in (12, 11, 10)]
+        premier, dernier = jours[0].isoformat(), jours[2].isoformat()
+        poses = [Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            arrivee_site_le=timezone.now() - (jour - d),
+            date_prevue=d, statut='terminee') for d in jours]
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.INSTALLE, date_pose_prevue=jours[0], duree_pose_jours=2,
+            date_pose_fin_prevue=jours[2] + datetime.timedelta(days=4), date_pose_reelle=jour)
+        phrase = phrase_de_periode(jours[0], jours[2])
+        fiche = self._detail()
+        pose = fiche['equipe_pose']
+        self.assertEqual((pose['date_debut'], pose['date_fin'], pose['periode'], pose['commencee']),
+                         (premier, dernier, phrase, False))
+        self.assertEqual(fiche['date_pose'], premier)
+        etape = next(e for e in fiche['frise'] if e['cle'] == 'en_cours')
+        self.assertEqual((etape['date'], etape['mention']),
+                         (premier, f"jusqu'au {_jour(jours[2])}"))
+        r = self.api.get(BASE)
+        rows = r.data['results'] if isinstance(r.data, dict) else r.data
+        self.assertEqual(next(x for x in rows if x['id'] == self.inst.pk)['date_pose'], premier)
+        reception = self.api.get(f'{BASE}{self.inst.pk}/reception/').data
+        self.assertEqual((reception['date_pose'], reception['date_pose_fin']), (premier, dernier))
+        jeton = poses[2].ensure_lien_client_token()
+        public = APIClient().get(f'/api/django/public/installations/intervention/{jeton}/')
+        self.assertEqual(public.status_code, 200, public.content)
+        for client in (self.api.get(f'{BASE}{self.inst.pk}/suivi-client/').json(),
+                       public.json()['suivi_client']):
+            self.assertEqual(
+                [client['pose'][c] for c in ('date_debut', 'date_fin', 'periode', 'duree_jours')],
+                [premier, dernier, phrase, 3])
+            self.assertEqual(next(e['date'] for e in client['etapes'] if e['cle'] == 'en_cours'),
+                             premier)
+
     def test_m3_etape_en_cours_au_premier_jour_de_pose_partout(self):
         """M3 — pose commencée il y a trois jours, « En cours » cliqué
         aujourd'hui. Échoue sans la correction : la frise de la fiche datait
         l'étape du clic noté au journal, l'en-tête et la page du client du
         premier jour de pose. Installé ensuite, la date reste ; sans aucune
-        pose datée, le clic est la seule source."""
+        pose datée, le clic n'est jamais une source."""
         from apps.installations.models import InstallationActivity, Intervention
         from apps.installations.suivi_client import suivi_client
         jour = timezone.localdate()
@@ -1130,6 +1239,7 @@ class ComplementsDetailTests(TestCase):
         for date, statut in ((premier, 'terminee'), (jour, 'a_preparer')):
             Intervention.objects.create(
                 company=self.company, installation=self.inst, type_intervention='pose',
+                arrivee_site_le=timezone.now() - (jour - date) if statut == 'terminee' else None,
                 date_prevue=date, statut=statut)
         InstallationActivity.objects.create(
             company=self.company, installation=self.inst,
@@ -1147,7 +1257,7 @@ class ComplementsDetailTests(TestCase):
                          [premier.isoformat()] * 2)
         Intervention.objects.filter(installation=self.inst).delete()
         poser(statut=Installation.Statut.EN_COURS, date_pose_prevue=None)
-        self.assertEqual(en_cours(self._detail()['frise']), jour.isoformat())
+        self.assertIsNone(en_cours(self._detail()['frise']))
 
     def test_signe_lit_l_acceptation_du_devis_sans_date_de_signature(self):
         Installation.objects.filter(pk=self.inst.pk).update(date_signature=None)

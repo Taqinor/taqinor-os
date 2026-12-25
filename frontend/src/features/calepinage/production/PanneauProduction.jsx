@@ -36,6 +36,7 @@ import {
 import { reprendreSimulationAuto } from './simulationAuto'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, ecouterResultat, p50Frais, relireResultatPartage, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
+import { HAUTEUR_RESERVEE } from '../atelier/onglets'
 import { messageLectureSimulation } from '../delaiReseau'
 import { useModeExpert } from '../atelier/modeExpert'
 import useExpertParUrl from './useExpertParUrl'
@@ -698,7 +699,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const relectureArretee = useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))
 
   if (loading || error) {
-    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin="720px" />
+    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin={HAUTEUR_RESERVEE} />
   }
 
   // Les valeurs lues : celles de la dernière lecture publiée (`lu`), sinon celles de l'écran.
@@ -724,7 +725,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   return (
     <>
       <RetourAtelier calepinageId={id} />
-      <Card className="flex flex-col gap-4 p-4" data-testid="cal236-panneau">
+      <Card className="flex flex-col gap-4 p-4" data-testid="cal236-panneau" style={{ minHeight: HAUTEUR_RESERVEE }}>
       {/* ACAL872 — le « ? » de la production annuelle, phrase du registre. */}
       <h2 className="flex items-center gap-1 text-base font-semibold">
         Production

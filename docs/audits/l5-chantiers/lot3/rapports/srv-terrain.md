@@ -48,6 +48,54 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+
+
+
+
+## EN TÊTE — CI rouge (tête 7cae9bc6b8) : `_telephone_imprime()` appelé à l'ancienne signature
+
+- Faute de ma correction précédente (415cbb1470) : j'ai rendu `numero` obligatoire sans relire tous les appelants. `git grep _telephone_imprime` sur tout le serveur : DEUX appelants de production, tous deux dans `intervention_pdf.py` et déjà à la nouvelle signature (aucun 500 possible sur un PDF) ; UN test resté à l'ancienne, `tests_journee_terrain.py:170`, corrigé (il passe maintenant le numéro du jeu, l'attente « rien d'imprimé pour un client opposé » est inchangée).
+- Fusion de `origin/dev-l5-chantiers-lot3` faite juste avant la poussée ; test en base, non lancé ici.
+
+## EN TÊTE — Préparation de l'acceptation en direct : ACHT1515 et ACHT1514 (aucun code changé, lu à la tête fusionnée)
+
+### (1) ACHT1515 — cas « AUCUNE donnée » ; la clé reste `null`, c'est la LIGNE DE L'ÉCRAN qui s'écarte de la tâche
+
+- **Lequel des deux cas** : aucune donnée du modèle ne porte une heure PRÉVUE de départ du dépôt. `Intervention.depart_depot_le` est le départ DÉCLARÉ (réel, posé par le geste « départ dépôt ») ; `fenetre_debut` est l'heure d'ARRIVÉE promise au client ; aucun réglage société, aucune saisie du bureau. Une heure déduite (arrivée moins trajet) serait une heure estimée : la tâche l'exclut (« Hors périmètre : une heure par défaut ou estimée »).
+- **Phrases de la tâche qui fondent le choix** : « fini quand l'heure enregistrée est servie, `null` sinon » ; « sans donnée enregistrée qui porte ce départ, la clé reste `null` et la lane le dit » ; « la seconde `null` et **l'écran omet la ligne** ».
+- **CHOIX** : je ne retire PAS la clé. La tâche écrit `null`, le contrat partagé `ma_tournee_journee.json` la porte à `null`, et une clé absente changerait un contrat que l'écran lit. Le serveur est conforme à la tâche.
+- **La ligne d'écran à envoyer à sa session** (je n'y ai pas touché) : `frontend/src/pages/interventions/MaJourneePage.jsx:610-615` — sur `heure_depart_depot` nul, l'écran affiche « Départ du dépôt : à renseigner » (commentaire sur place : « une heure que personne n'a enregistrée se dit, elle ne disparaît pas »). La tâche dit l'inverse : la ligne est OMISE. À l'acceptation, tout technicien lira donc « à renseigner » tant que cette ligne reste, puisque le serveur ne peut servir que `null`.
+
+### (2) ACHT1514 — pour une vente standard, le jalon de pose ne porte AUCUNE tranche, et c'est la règle écrite, pas un trou du semis
+
+- **D'où vient l'échéancier par défaut (code, pas semis)** : `apps/ventes/utils/echeancier.py::tranches_normalisees` — l'échéancier personnalisé du devis s'il existe, sinon celui de la société par marché (`company_settings.payment_terms_for`), sinon le repli historique. Vente standard (résidentiel) : **acompte, matériel, solde** (`TRANCHE_ORDER`). Aucune tranche de pose. Les marchés à jalons (industriel) ont : commande, livraison du matériel, **mise en service**, réception définitive.
+- **Règle appliquée** (`installations/jalon_reception.py::CLES_TRANCHE_PAR_PHASE`, ACHT1533, Reda 24/12/2026) : à « Installé », la tranche rendue exigible est « mise en service » quand l'échéancier en a une ; sinon rien, le solde reste dû à la réception. La tâche le dit aussi : « un devis sans tranche pose n'en reçoit aucune ».
+- **Donc à l'acceptation** : sur un chantier né d'un devis standard, « Matériel commandé » rend la tranche matériel exigible, « Installé » ne rend RIEN exigible (attendu), la réception rend le solde. Pour voir une tranche à « Installé », il faut un devis industriel ou un échéancier qui porte « mise en service ».
+- **Tests existants, tous sur un chantier créé depuis un devis accepté SANS échéancier personnalisé** (`tests_adoc172_jalons_statut.py`) : `test_acht1514_materiel_commande_rend_la_tranche_materiel_exigible`, `test_acht1514_installe_sans_tranche_pose_ne_rend_rien_exigible`, `test_acht1514_recul_puis_retour_une_seule_tranche_due` (standard) et `test_acht1514_installe_rend_la_tranche_de_pose_exigible_vrai_echeancier` (industriel, vrai échéancier). Ils passent par le service de changement d'étape, celui que la route appelle, pas par la route HTTP elle-même : je n'ai PAS ajouté de test par la route à l'aveugle (sans base ici, un test neuf sur une route que je ne peux pas exécuter serait un rouge de plus). Tests en base : non lancés ici.
+- Fichiers : `jalon_reception.py` et le test sont à moi ; `ventes/utils/echeancier.py` et `company_settings.py` ne sont pas de mon lot — lus, non touchés.
+
+## EN TÊTE — Critique adverse (tête af9c55eb59) : réponses point par point
+
+1. **Repli du téléphone du client sur le contact sur site** : déjà corrigé à `ad7d2fa328` (après af9c55eb59) ; DURCI ici : `_telephone_imprime(inst, numero)` n'a plus AUCUN repli, le numéro est toujours donné par l'appelant (rejoué : `None` → `''`). Même repli cherché dans `installations` et `documents` : aucun autre document du client ne lit `contact_site_*` (PV, bon de livraison, page de suivi : zéro lecture ; les autres lecteurs sont des écrans internes).
+2. **`TypeError` du test SAV** : corrigé à `ad7d2fa328` (signature `self, _dl`). Noms revérifiés par `grep` : `AccessToken`, `patch`, `User`, `Ticket`, `TicketActivity`, `Role`, `self.intervention`, `self.user`.
+3. **`PhotosClientTests` l. 1129** : test faux par construction (l'id « 12 » trouvé dans « 2026-12-24 »), corrigé — l'URL exacte est déjà affirmée par l'égalité juste au-dessus ; reste « aucun chemin par identifiant ». Les deux barres `/photo-client//` venaient du TEST (il retirait le jeton du texte avant de chercher), pas du produit.
+4. **Rapport SAV** : **CHOIX** — le « Rapport d'intervention » (remis au client) passe en mode document (`pour_document`, jamais la mention interne) ; la fiche du ticket (interne) garde le mode lecture. Rejoué sans base pour un Technicien : rapport → « Onduleur à refixer. » + ligne du montant remplacée par la mention des actes ; fiche → « [montant réservé au bureau] ». Test adapté (mention interne présente sur la fiche seulement).
+5. **Garde `peut_contacter` sur les émetteurs contractuels** : NON FAIT, voir la section suivante (décision D-ACVI-10 du fondateur).
+
+## EN TÊTE — CHOIX (redit) : émetteurs contractuels vers un client opposé — RIEN changé, la décision D-ACVI-10 du fondateur l'interdit à une session
+
+- Demande reçue une seconde fois (vérification « une seule source », tête af9c55eb59) : faire lire `peut_contacter` à `rappel_rdv_j1`, à `livraison_client_notify` et au bouton WhatsApp des actes, et à tout émetteur d'`installations` et de `documents` vers le client.
+- **CHOIX : non fait, pour la même raison qu'au tour précédent.** Ces émetteurs ne sont pas un oubli de la garde : ils sont inscrits, ligne par ligne, dans la liste blanche de `scripts/check_garde_contact.py` sous « transactionnel (D-ACVI-10) … permis même à un opposé », et D-ACVI-10 (`docs/audits/decisions.yml`, réponse `contractuel_autorise`, 05/11/2026, « Reda, question interactive ») dit en toutes lettres que les messages de chantier vers un client sous contrat PARTENT. La demande est l'option `tout_bloquer` que Reda a écartée ce jour-là.
+- « Option la plus sûre » ne tranche pas ici : elle dit à la fois « ne contacte aucun client opposé » et « ne change aucun comportement gelé ». Défaire une réponse écrite du fondateur n'est pas un choix de session, ni le mien ni celui de l'orchestrateur. La question est posée à Reda dans mes réponses ; elle n'a pas encore de réponse.
+- Prêt dès son « oui, tout bloquer » : un commit (garde lue par `apps.crm.selectors`, trace au fil du chantier, 409 lisible sur le bouton, retrait des lignes de la liste blanche, un test par émetteur).
+- Tests P47 rouges : poussés à `ad7d2fa328` (section suivante).
+
+## EN TÊTE — CI rouge (tête 9b4d877c92) : deux de mes tests du tour 7
+
+1. **`test_p47_02_pdf_public…` : « 0611223344 » trouvé — VRAI défaut du produit, corrigé.** Le numéro est celui du CONTACT SUR SITE (champ interne), imprimé dans le bloc « Client & site » à la place du téléphone du client. Cause EXÉCUTÉE ici : `_telephone_imprime(inst, numero)` retombe sur le contact sur site quand `numero` vaut `None`, et un client sans téléphone donne justement `None` (avant : `'0611223344'` ; après : `''`). Correction : `compte_rendu_pdf` passe `telephone du client or ''` — un client sans numéro n'emprunte plus jamais celui du contact sur site, par aucune des deux portes. Le test est inchangé : il avait raison. Relu contre le gabarit entier : après ce correctif, les seuls champs du chantier imprimés par la porte publique sont la référence, l'adresse et la ville du site, et le téléphone du CLIENT.
+2. **`test_p47_01_pdf_du_ticket…` : `TypeError` — faute de mon test.** La classe porte `@patch('apps.ventes.utils.pdf._download')` : chaque test reçoit le mock ; signature corrigée (`self, _dl`). Le test n'avait donc jamais tourné. Relu ligne à ligne contre la classe (`setUp`, jeton, rôle `sav_voir`, ticket confié au technicien) ; le masque lui-même est EXÉCUTÉ sans base sur le texte exact (section du tour 7). Il reste à voir tourner en CI.
+
 ## EN TÊTE — Tour 7 : P47-01 (PDF lus par le technicien) et inventaire des documents du client
 
 - **CHOIX 1** : je n'ai écrit AUCUN détecteur ; les trois PDF appellent le point de masque de l'écran, `core.texte_libre.sans_montant` (lecteur = le compte de la requête), tenu par la session « serveur règles ».

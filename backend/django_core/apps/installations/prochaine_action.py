@@ -6,7 +6,7 @@ Lecture seule. Les faits et l'étape viennent de ``carte_chantier``
 fiche, ACHT1512) ; ce module n'y ajoute que les titres et les gestes de la
 fiche. La vente se lit par la façade ``apps.ventes.selectors``. Une valeur
 sans source est ``None`` ; aucun montant sans ``ventes_voir``."""
-from core.texte_libre import voit_montants_vente
+from core.texte_libre import TexteLu, voit_montants_vente
 
 _MOIS = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
          'sept.', 'oct.', 'nov.', 'déc.')
@@ -95,6 +95,30 @@ def _point_du_client(confirmation):
     return ('confirmation_client', recue, 'Le client a confirmé', valeur)
 
 
+#: T7-5 — aucune liste de matériel : ni coche ni « complet ».
+LISTE_A_RENSEIGNER = 'à renseigner'
+
+
+def liste_a_renseigner(cle, valeur):
+    """Le point « Liste du matériel · à renseigner » : décoché, il AVERTIT sans
+    empêcher « prêt » (critique C1 : « Nomenclature vide » ne bloque pas)."""
+    return cle == 'materiel' and valeur == LISTE_A_RENSEIGNER
+
+
+def _point_du_materiel(installation, resume, etat):
+    """MAT-1 — « complet » = ni manque ni article encore en route (la même
+    règle que l'écran Matériel : ``carte_chantier.comptes_materiel``). T7-5 —
+    aucun article compté : « Aucun matériel à livrer » si toute la liste est au
+    catalogue (prestations), sinon la liste est à renseigner."""
+    if resume and resume['lignes_total']:
+        return ('materiel', etat not in ('a_commander', 'en_route'), 'Matériel complet',
+                f"{resume['lignes_ok']} / {resume['lignes_total']}")
+    bom = installation.bom or []
+    if bom and all(isinstance(li, dict) and li.get('produit_id') for li in bom):
+        return ('materiel', True, 'Aucun matériel à livrer', None)
+    return ('materiel', False, 'Liste du matériel', LISTE_A_RENSEIGNER)
+
+
 def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=False, fiche=False):
     """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
     équipe (``entete_chantier.equipes_des_chantiers``) ; sans équipe, la valeur le dit."""
@@ -104,17 +128,13 @@ def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=Fa
     points = [
         ('acompte', acompte, 'Acompte reçu',
          montant_acompte if acompte and montants else None),
-        # MAT-1 — « complet » = ni manque ni article encore en route (la même
-        # règle que l'écran Matériel : ``carte_chantier.comptes_materiel``).
-        ('materiel', faits['etat_materiel'] not in ('a_commander', 'en_route'), 'Matériel complet',
-         f"{resume['lignes_ok']} / {resume['lignes_total']}"
-         if resume and resume['lignes_total'] else None),
+        _point_du_materiel(installation, resume, faits['etat_materiel']),
         ('dossier_82_21', faits['dossier_ok'], 'Dossier réseau (loi 82-21)',
          faits['dossier_detail']),
         ('date_equipe', date is not None and equipe is not None, 'Date et équipe',
          f"{_jour(date)} · {equipe or EQUIPE_A_CHOISIR}" if date else None),
     ]
-    ok = all(p[1] for p in points if p[0] != 'dossier_82_21')
+    ok = all(p[1] for p in points if p[0] != 'dossier_82_21' and not liste_a_renseigner(p[0], p[3]))
     dossier = avertissement_dossier(faits)
     du_client = _point_du_client(faits.get('confirmation')) if fiche else None
     points += [du_client] if du_client else []
@@ -134,10 +154,13 @@ def _action_de_pose(installation, date, confirmation, montants, cle=None, ecrire
     compte peut écrire au client (``permissions.peut_ecrire_au_client``, la
     règle de la route ``lien-whatsapp``) ; sinon aucun geste. Le rappel porte
     sur la date prévue : si le client en propose une autre, le geste est de
-    replanifier, pas de lui rappeler la date qu'il refuse."""
+    replanifier, pas de lui rappeler la date qu'il refuse. Client opposé au
+    contact : aucun rappel offert (la route le refuserait) ; la date qu'il
+    propose lui-même se replanifie au planning, sans le prévenir."""
     from .carte_chantier import cle_de_pose
     if (cle or cle_de_pose(confirmation)) == 'poser':
-        return _action('poser', f'Poser le {_jour(date)}', None, 'ouvrir_planning', montants)
+        # Phrases FABRIQUÉES par le serveur : pas un texte libre, jamais jugées.
+        return _action('poser', TexteLu(f'Poser le {_jour(date)}'), None, 'ouvrir_planning', montants)
     detail = f"Pose du {_jour(date)} : le client n'a pas encore confirmé."
     geste = 'envoyer_rappel_whatsapp'
     proposee = (confirmation or {}).get('date_proposee')
@@ -146,7 +169,11 @@ def _action_de_pose(installation, date, confirmation, montants, cle=None, ecrire
         from datetime import date as _date
         detail = (f'Pose du {_jour(date)} : le client propose plutôt le '
                   f'{_jour(_date.fromisoformat(proposee))}, à confirmer avec lui.')
-    return _action('confirmer_pose', _confirmer_avec(installation), detail,
+    if ecrire:
+        from .whatsapp_client import refus_de_contact
+        if refus_de_contact(installation):
+            geste = 'ouvrir_planning' if proposee else None
+    return _action('confirmer_pose', _confirmer_avec(installation), TexteLu(detail),
                    geste if ecrire else None, montants)
 
 

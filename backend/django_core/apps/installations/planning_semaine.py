@@ -28,7 +28,7 @@ from . import selectors, weather
 from .date_de_pose import equipe_de_pose, est_estampillee, poses_retenues
 from .entete_chantier import equipes_des_chantiers
 from .indisponibilites import indisponibilites_actives
-from .models import Equipe, IndisponibiliteRessource, Intervention
+from .models import Equipe, IndisponibiliteRessource, Installation, Intervention
 from .prochaine_action import preparations_chantiers
 from .carte_chantier import initiale_equipe, position_du_site, resumes_materiel
 from .nom_client import nom_personne
@@ -37,6 +37,7 @@ from .selectors_lot import (
     jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose, statuts_avant_pose,
     verdict_de_pose,
 )
+from .selectors_portee import chantiers_du_compte, equipes_du_compte, interventions_du_compte
 
 #: Lundi à samedi ; un 7e jour (dimanche) s'ajoute quand il porte une carte.
 NB_JOURS = 6
@@ -252,7 +253,7 @@ def _dates_sans_intervention(installations, debut, fin):
                  .filter(annule=False, statut__in=statuts_avant_pose(),
                          date_pose_prevue__range=(debut, fin))
                  .exclude(est_estampillee()).exclude(Exists(_pose_datee()))
-                 .select_related('client', 'devis').order_by('date_pose_prevue', 'pk')):
+                 .select_related('client', 'devis', 'lead').order_by('date_pose_prevue', 'pk')):
         par_jour[inst.date_pose_prevue].append(inst)
     return par_jour
 
@@ -263,25 +264,19 @@ def _miennes(company, user, debut, fin):
     pas dans sa portée (la portée d'un chantier se lit au responsable et au
     créateur : le poseur affecté lisait « Libre » le jour où il pose).
 
-    « Le concernent » = ``selectors.scoper_interventions`` (la règle de la
-    liste des interventions) OU l'équipe canonique dont il est membre ou chef,
-    OU l'équipe ponctuelle de l'intervention : ``scoper_interventions`` ne
-    connaît que ``technicien`` et ``created_by``. ``None`` pour un compte qui
-    voit tout. Le lecteur « état seulement » n'est jamais élargi. Deux
+    « Le concernent » = ``selectors_portee.interventions_du_compte``, la source
+    de la liste, de l'accueil et de la fiche. ``None`` pour un compte qui voit
+    tout. Le lecteur « état seulement » n'est jamais élargi. Deux
     requêtes, quel que soit le nombre de chantiers."""
     if visible_user_ids(user) is None:
         return None
     if lit_seulement_l_etat(user):
         return set(), set()
-    equipes = set(Equipe.objects.filter(company=company)
-                  .filter(Q(membres=user) | Q(chef=user)).values_list('id', flat=True))
+    equipes = set(equipes_du_compte(user).values_list('id', flat=True))
     base = Intervention.objects.filter(
         company=company, annulee=False, date_prevue__range=(debut, fin),
         installation__company=company, installation__annule=False)
-    portee = selectors.scoper_interventions(base, user).order_by().values('pk')
-    return set(base.filter(
-        Q(pk__in=portee) | Q(equipe_ref__in=equipes)
-        | Q(equipe_ref__isnull=True, equipe=user)).values_list('pk', flat=True)), equipes
+    return set(interventions_du_compte(base, user).values_list('pk', flat=True)), equipes
 
 
 def qui_sort(company, installations, debut, fin, miennes=()):
@@ -477,7 +472,7 @@ def _a_placer(installations, user, peut=True):
               .filter(Q(date_pose_prevue__isnull=True) | est_estampillee(),
                       annule=False, statut__in=statuts_avant_pose())
               .exclude(Exists(_pose_datee()))
-              .select_related('client', 'devis', 'technicien_responsable')
+              .select_related('client', 'devis', 'lead', 'technicien_responsable')
               .order_by('date_creation', 'pk')[:MAX_A_PLACER])
     lignes = list(lignes)
     preparations = preparations_chantiers(lignes, user)
@@ -666,7 +661,7 @@ def planning_semaine(company, installations, user, debut):
             'remede': _remede(company, cartes, jour, pris)})
     conflits.sort(key=lambda c: c['date'])   # tri stable : l'équipe avant la personne
     # Identité stable, la même que sur « Aujourd'hui » : une seule fonction.
-    from .synthese_chantiers import conflit_id
+    from .synthese_chantiers import conflit_id, nombre_prets_a_poser
     for conflit in conflits:
         conflit['conflit_id'] = conflit_id(conflit)
 
@@ -681,6 +676,11 @@ def planning_semaine(company, installations, user, debut):
         lignes.append((None, 'Sans équipe', None))
     rows, charge = [], []
     visibles = visible_user_ids(user)
+    # P49-05 — la portée « mes chantiers » de la synthèse et d'« Aujourd'hui »
+    # (responsable OU sien par une intervention OU par son équipe) : la grille
+    # reçoit ``installations``, plus étroit, qui rendait 0 au Technicien.
+    prets = installations if lit_seulement_l_etat(user) else chantiers_du_compte(
+        Installation.objects.filter(company=company), user)
     for eid, nom, nb in lignes:
         par_jour = par_equipe.get(eid, {})
         datees = datees_par_ligne.get(eid, {})
@@ -724,6 +724,7 @@ def planning_semaine(company, installations, user, debut):
     return {'debut': debut.isoformat(), 'jours': [{'date': j.isoformat()} for j in jours],
             'equipes': rows, 'conflits': conflits,
             'a_placer': _a_placer(installations, user, peut), 'charge': charge,
+            'nb_prets_a_poser': nombre_prets_a_poser(prets, user),
             'indisponibilites': indisponibilites,
             'peut_saisir_indisponibilite': peut_saisir_indisponibilite(user),
             'meteo': _meteo(ivs, sans_iv, user), 'a_confirmer_par_client': None,

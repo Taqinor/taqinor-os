@@ -2,6 +2,9 @@
 // RÉELLE de l'obstacle (`anneauObstacle`), son dégagement PROPRE (`degagementObstacle`), et
 // l'allée du calepinage (sinon celle de la société). PURE : aucun DOM, aucune carte.
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { boiteObstacle, NOM_DALLE, selonLaVue } from './obstacle3d';
+import { COUCHE_DEGAGEMENT } from './obstacleDegagement';
 import { type Ctx } from './context';
 import { composerEntreeMoteur, type SceneMoteur } from './entreeMoteur';
 import { anneauObstacle, type ObstacleEtendu } from './types';
@@ -172,5 +175,44 @@ describe('ACAL1753 — table de la société → fermeture → premier pavage', 
     } finally {
       g.document = avant;
     }
+  });
+});
+
+describe('W2 — en vue inclinée, le pointillé du dégagement suit le toit, jamais la façade', () => {
+  const pente = Math.tan((25 * Math.PI) / 180);
+  const toit = (y: number) => 6 + y * pente;
+  const cheminee = { id: 'c', centerLng: -7.59993, centerLat: 33.55005, widthM: 1, lengthM: 1.2, heightM: 1, type: 'cheminee', degagementM: 0.5 };
+
+  it('il est tracé au ras du pan, et la couche posée au sol se tait pour cet obstacle', () => {
+    const racine = new THREE.Group();
+    const dalle = new THREE.Mesh(new THREE.PlaneGeometry(20, 20));
+    const pos = dalle.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, toit(pos.getY(i)));
+    dalle.name = NOM_DALLE;
+    const boite = boiteObstacle(cheminee, { x: 0, y: 0, murM: 6, teinte: 0, opacite: 0.4, ombres: true });
+    racine.add(dalle, boite);
+    const filtres = new Map<string, unknown>();
+    const map = {
+      getLayer: (id: string) => (id === COUCHE_DEGAGEMENT || id === 'rp9-obs-label' ? {} : undefined),
+      setFilter: (id: string, f: unknown) => filtres.set(id, f),
+      getLayoutProperty: () => 'visible',
+    };
+    const carte = { map, boites: new Map([['c', boite]]) };
+    const trait = () => boite.children.find((c) => c.name === 'degagement') as THREE.Line;
+    selonLaVue(racine, carte.boites.values(), 60, carte);
+    expect(trait().visible).toBe(true);
+    boite.updateMatrixWorld(true);
+    const p = trait().geometry.attributes.position as THREE.BufferAttribute;
+    let largeur = 0;
+    for (let i = 0; i < p.count; i++) {
+      const v = new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(trait().matrixWorld);
+      expect(v.z - toit(v.y)).toBeCloseTo(0.03, 5);
+      largeur = Math.max(largeur, Math.abs(v.x));
+    }
+    expect(largeur).toBeCloseTo(1, 5); // demi-largeur 0,5 + dégagement 0,5
+    expect(JSON.stringify(filtres.get(COUCHE_DEGAGEMENT))).toContain('"c"');
+    selonLaVue(racine, carte.boites.values(), 0, carte); // en Plan, la couche de la carte reprend
+    expect(trait().visible).toBe(false);
+    expect(filtres.get(COUCHE_DEGAGEMENT)).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import api from './axios'
+import { tourneeRapide } from '../features/offlinesync/lectureRapide'
 
 // Corps multipart d'une photo d'intervention (F7) ; geo = lat, lng,
 // accuracy_m, client_ts best-effort (revue chantier 26/10/2026).
@@ -386,9 +387,13 @@ const installationsApi = {
     api.get('/installations/meteo/', {
       params: { lat, lon }, suppressErrorToast: true,
     }),
-  getMaTournee: (date, config) =>
-    api.get('/installations/interventions/ma-tournee/',
-      { params: date ? { date } : undefined, ...config }),
+  // Tour 9 — réseau muet : un écran qui dit lui-même ses pannes (`suppressErrorToast`) reçoit vite la main pour montrer
+  // sa copie. `sansRepli` : une lecture de fond, sans copie à montrer, attend la réponse.
+  getMaTournee: (date, config) => {
+    const lire = () => api.get('/installations/interventions/ma-tournee/',
+      { params: date ? { date } : undefined, ...config })
+    return date && config?.suppressErrorToast && !config.sansRepli ? tourneeRapide(date, lire) : lire()
+  },
 
   // ── FG299 — Plan de charge des équipes (capacité vs affecté) ──
   getPlanDeCharge: (params) =>
@@ -924,6 +929,15 @@ const installationsApi = {
   // PLA7-F1 — « Retirer du planning » : le chantier perd sa date de pose (tracé au fil), il revient dans « À placer ».
   retirerDatePose: (id) =>
     api.patch(`/installations/chantiers/${id}/`, { date_pose_prevue: null, date_pose_fin_prevue: null }, { suppressErrorToast: true }),
+  // Tour 8 — l'écran dit lui-même le refus d'une coche, et retire son message quand le renvoi réussit.
+  cocherChecklistMuet: (id, payload) =>
+    api.post(`/installations/chantiers/${id}/cocher-checklist/`, payload, { suppressErrorToast: true }),
+  // PLA6-M1b — position d'un chantier saisie au Planning, qui dit lui-même les refus. Le résolveur
+  // (lien Google Maps, lien court compris) n'écrit rien ; l'écriture est le PATCH du chantier.
+  lirePositionSansAvis: (lien) =>
+    api.post('/crm/leads/resoudre-gps/', { lien }, { timeout: 20000, suppressErrorToast: true }),
+  enregistrerPosition: (id, { gps_lat, gps_lng }) =>
+    api.patch(`/installations/chantiers/${id}/`, { gps_lat, gps_lng }, { suppressErrorToast: true }),
 }
 
 export default installationsApi

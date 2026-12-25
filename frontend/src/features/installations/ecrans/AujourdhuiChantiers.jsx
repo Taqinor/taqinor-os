@@ -36,7 +36,7 @@ import { toast } from '../../../ui'
    message WhatsApp prêt (rien ne part seul) ; sans le droit de planifier, le
    bouton devient « Ouvrir le planning ». « Commander les manques » ouvre le MÊME
    dialogue « Préparer la commande » que la vue Matériel. « Donner des nouvelles »
-   (ACHT1904) propose le message WhatsApp prêt ; sans ce droit, il mène à la fiche. « Fixer la réception »
+   (ACHT1904) propose le message WhatsApp prêt ; sans ce droit, « Ouvrir la fiche ». « Fixer la réception »
    ouvre l'écran de réception du chantier, pas sa fiche (qui redemandait le geste). */
 
 const A_RENSEIGNER = 'à renseigner'
@@ -136,11 +136,12 @@ function EnCours({ s }) {
    opposé : son motif est dit tel quel et aucun lien de repli n'est fabriqué ici.
    Ouvrir WhatsApp note le geste au journal du chantier (`nouvelle-donnee`), puis relit la
    journée : la ligne « sans nouvelle » disparaît. Fermer l'aperçu ne note rien.
-   Mêmes droits que la route `lien-whatsapp` ; sans eux, la fiche du chantier. */
+   Mêmes droits que la route `lien-whatsapp` ; sans eux, la fiche n'offre pas ce geste non plus :
+   le bouton dit « Ouvrir la fiche ». */
 const MESSAGE_NOUVELLES = 'Bonjour, nous revenons vers vous au sujet de votre installation solaire. N’hésitez pas à nous répondre ici pour toute question.'
 function GesteNouvelles({ l, vers, className, onFait }) {
   return (
-    <GesteMessage id={l.installation_id} reference={l.reference} vers={vers} className={className} libelle={l.bouton} repli={l.bouton}
+    <GesteMessage id={l.installation_id} reference={l.reference} vers={vers} className={className} libelle={l.bouton} repli="Ouvrir la fiche"
       titre={`Donner des nouvelles à ${clientDe(l)}`} message={MESSAGE_NOUVELLES}
       conseil="Complétez le message dans WhatsApp avec l’avancement du chantier." noteAuJournal="Ouvrir WhatsApp note au journal que vous avez donné des nouvelles."
       noter={async () => { await installationsApi.noterNouvelleDonnee(l.installation_id); await onFait?.() }} />
@@ -207,7 +208,7 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
   if (motif) return (
     <div className="ch-auj__refus">
       <button type="button" className={className.replace(' ch-auj__bouton--or', '')} disabled aria-describedby={`${idMotif}-motif`}>{libelle}</button>
-      <span id={`${idMotif}-motif`} className="ch-auj__motif" role="status">{motif}</span>
+      <span id={`${idMotif}-motif`} className="ch-auj__motif" role="status" title={motif}>{motif}</span>
     </div>
   )
   return (<>
@@ -249,7 +250,7 @@ const SANS_DROIT = {
   pose_sans_equipe: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
   pose_a_deplacer: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
   pose_a_confirmer: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
-  dossier: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
+  acompte_attendu: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
 }
 const sansImpasse = (l) => (!l.bouton && SANS_DROIT[l.genre] ? { ...l, ...SANS_DROIT[l.genre], lecture: true } : l)
 
@@ -295,7 +296,8 @@ function useProchaineEcheance(id) {
 
 function GesteAcompte({ t, vers, className = 'ch-auj__bouton' }) {
   const echeance = useProchaineEcheance(t.installation_id)
-  const facture = echeance !== undefined && echeance !== ILLISIBLE && !aFacturer(echeance, t)
+  // `attendu` : aucune tranche servie, donc rien ne dit qu'il est facturé : « Demander ».
+  const facture = !t.attendu && echeance !== undefined && echeance !== ILLISIBLE && !aFacturer(echeance, t)
   const du = montant(t.montant_ttc)
   const verbe = facture ? 'Relancer' : 'Demander'
   const somme = du === null ? '' : ` (${du} DH TTC)`
@@ -417,7 +419,7 @@ function ligneAcompte(l, donnees) {
   const t = donnees.synthese?.a_encaisser?.tranches?.find((x) => x.installation_id === l.installation_id && estAcompte(x))
   return {
     ...l, genre: 'acompte', detail: finie(l.etat.libelle), bouton: 'Demander l’acompte', geste: 'demander_acompte',
-    tranche: { cle: 'acompte', libelle: 'Acompte', montant_ttc: null, ...t, installation_id: l.installation_id, reference: l.reference, titre: l.titre },
+    tranche: { cle: 'acompte', libelle: 'Acompte', montant_ttc: null, attendu: !t, ...t, installation_id: l.installation_id, reference: l.reference, titre: l.titre },
   }
 }
 
@@ -431,6 +433,8 @@ function lignesARegler(donnees, conflits, argent) {
       vus.add('argent')
       continue
     }
+    // Acompte attendu sans tranche servie : le même geste, sans montant ; sans le droit, la fiche.
+    if (l.genre === 'acompte_attendu' && l.bouton) { lignes.push(ligneAcompte(l, donnees)); continue }
     const cle = l.conflit ? cleConflit(l.conflit) : null
     if (cle && vus.has(cle)) continue
     vus.add(cle)
@@ -540,19 +544,27 @@ function heurePassee(t, lueA) {
   return Boolean(lueA && t.arrivee_prevue) && t.arrivee_prevue < `${String(lueA.getHours()).padStart(2, '0')}:${String(lueA.getMinutes()).padStart(2, '0')}`
 }
 
+// Heure passée, retour, fin : le dernier fait réel, dans les mots du serveur (`etat_libelle`).
+const faitReel = (x) => (x.etat_libelle ? x.etat_libelle[0].toUpperCase() + x.etat_libelle.slice(1) : null)
+
+// `nb_poseurs` nul : une personne seule, pas une équipe. Son genre n'est pas servi : mots neutres.
 function etatEquipe(t, lueA) {
+  const seul = t.nb_poseurs === null
   if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
   const passee = heurePassee(t, lueA)
-  if (t.statut === 'pas_parti') return passee ? `Prévue à ${t.arrivee_prevue}, pas encore partie` : 'Pas encore partie'
-  if (t.statut === 'rentre') return 'Rentrée au dépôt'
+  if (!t.arrivee_prevue && faitReel(t)) return faitReel(t)
+  if (t.statut === 'pas_parti') {
+    if (seul) return passee ? `Arrivée prévue à ${t.arrivee_prevue}, pas encore en route` : 'Pas encore en route'
+    return passee ? `Prévue à ${t.arrivee_prevue}, pas encore partie` : 'Pas encore partie'
+  }
+  if (t.statut === 'rentre') return seul ? 'De retour au dépôt' : 'Rentrée au dépôt'
   if (!t.arrivee_prevue) return 'En route'
   return passee ? `En route · attendue depuis ${t.arrivee_prevue}` : `En route · arrivée vers ${t.arrivee_prevue}`
 }
 
 function Equipe({ t, lueA }) {
-  const sousTitre = [t.chantier || A_RENSEIGNER,
-    [minuscule(t.libelle), entier(t.jour) && entier(t.jours_total) ? `jour ${t.jour} sur ${t.jours_total}` : null].filter(Boolean).join(', ')]
-    .filter(Boolean).join(' · ')
+  const rang = entier(t.jour) && entier(t.jours_total) ? `jour ${t.jour} sur ${t.jours_total}` : null
+  const quoi = [t.chantier || A_RENSEIGNER, minuscule(t.libelle)].filter(Boolean).join(' · ')
   const etat = etatEquipe(t, lueA)
   const ck = t.checklist && entier(t.checklist.faits) && entier(t.checklist.total) && t.checklist.total > 0 ? t.checklist : null
   const series = t.series && entier(t.series.releves) && entier(t.series.attendues) ? t.series : null
@@ -577,9 +589,9 @@ function Equipe({ t, lueA }) {
         <span className="ch-auj__initiale" aria-hidden="true">{t.initiale || '·'}</span>
         <div className="ch-auj__ligne-texte">
           <span className="ch-auj__fort">{t.equipe || 'Équipe à renseigner'}{entier(t.nb_poseurs) && t.nb_poseurs > 0 ? ` · ${t.nb_poseurs} ${pluriel(t.nb_poseurs, 'poseur')}` : ''}</span>
-          <Link to={fiche(t.installation_id)} state={DEPUIS_ICI} className="ch-auj__detail ch-auj__lien-discret">{sousTitre}</Link>
+          <Link to={fiche(t.installation_id)} state={DEPUIS_ICI} className="ch-auj__detail ch-auj__lien-discret">{quoi}{rang ? <>{t.libelle ? ', ' : ' · '}<span className="ch-auj__insecable">{rang}</span></> : null}</Link>
         </div>
-        <span className="ch-auj__etat" data-statut={t.statut}>{etat}</span>
+        <span className="ch-auj__etat" data-statut={t.statut} data-long={etat.length > 30 ? 'oui' : undefined}>{etat}</span>
       </div>
       {mesures && ck ? (
         <div className="ch-auj__progression" role="img" aria-label={`Check-list du jour : ${ck.faits} points sur ${ck.total}`}>
@@ -598,7 +610,7 @@ const ventSeul = (m) => Array.isArray(m.causes) && m.causes.includes('vent') && 
 
 function Terrain({ terrain, equipes, meteo, voirPlanning, lueA }) {
   const dehors = new Set(terrain.map((t) => t.equipe))
-  const restees = equipes.filter((e) => !dehors.has(e.nom) && (e.statut === 'indisponible' || e.statut === 'dispo'))
+  const restees = equipes.filter((e) => !dehors.has(e.nom) && ['indisponible', 'dispo', 'rentre', 'terminee'].includes(e.statut))
   return (
     <section className="ch-auj__panneau ch-auj__terrain" aria-label="Sur le terrain aujourd'hui">
       <h2 className="ch-auj__titre">Sur le terrain aujourd&apos;hui</h2>
@@ -615,7 +627,7 @@ function Terrain({ terrain, equipes, meteo, voirPlanning, lueA }) {
               <span className="ch-auj__detail">
                 {e.statut === 'indisponible'
                   ? `Pas de chantier : ${motifEquipe(e) ? `${motifEquipe(e)}${e.jusquau ? ' inclus' : ''}` : `indisponible, motif ${A_RENSEIGNER}`}`
-                  : 'Pas de chantier aujourd\'hui'}
+                  : e.statut === 'dispo' ? 'Pas de chantier aujourd\'hui' : faitReel(e) ?? (e.statut === 'rentre' ? 'Rentrée au dépôt' : 'Travail terminé')}
               </span>
             </div>
             {voirPlanning ? <Link to={PLANNING} className="ch-auj__lien-action">Voir le planning</Link> : null}
@@ -868,15 +880,15 @@ function phraseEquipes(eq, terrain) {
   const indispo = detail.filter((e) => e.statut === 'indisponible')
   if (indispo.length) return indispo.map((e) => `${e.nom} : ${motifEquipe(e) || `indisponible, motif ${A_RENSEIGNER}`}`).join(' · ')
   if (eq.total === 0) return 'Aucune équipe active'
-  const libres = detail.filter((e) => e.equipe_id && e.statut === 'dispo')
+  const libres = detail.filter((e) => e.equipe_id && ['dispo', 'rentre', 'terminee'].includes(e.statut))
   if (!libres.length) return eq.total > 0 && eq.sorties >= eq.total ? 'Toutes les équipes sont sorties' : null
   const de = (garde) => new Set(terrain.filter(garde).map((t) => t.equipe))
   // La tuile s'appelle « Équipes sorties » : les noms seuls, pour tenir en deux lignes.
-  const [attendues, rentrees] = [de(() => true), de((t) => t.statut === 'rentre')]
+  const [attendues, revenues] = [de(() => true), de((t) => t.statut === 'rentre')]
+  const quoi = (e) => (e.statut !== 'dispo' ? e.statut : revenues.has(e.nom) ? 'rentre' : attendues.has(e.nom) ? 'attendue' : 'libre')
   const dire = (es, suite) => (es.length ? `${enMots(es.map((e) => e.nom.replace(/^Équipe /, '')))} : ${suite(es.length > 1 ? 's' : '')}` : null)
-  return [dire(libres.filter((e) => !attendues.has(e.nom)), () => 'sans chantier'),
-    dire(libres.filter((e) => rentrees.has(e.nom)), (s) => `rentrée${s}`),
-    dire(libres.filter((e) => attendues.has(e.nom) && !rentrees.has(e.nom)), (s) => `pas encore partie${s}`)].filter(Boolean).join(' · ')
+  return [['libre', () => 'sans chantier'], ['terminee', () => 'travail terminé'], ['rentre', (s) => `rentrée${s}`], ['attendue', (s) => `pas encore partie${s}`]]
+    .map(([cle, suite]) => dire(libres.filter((e) => quoi(e) === cle), suite)).filter(Boolean).join(' · ')
 }
 
 /* AU4-10 — prêt à poser = rien ne manque, daté ou non : les deux listes servies par le même verdict
@@ -889,13 +901,15 @@ function pretsAPoser(s) {
 
 function phrasePrets(s, prets) {
   const premier = prets?.[0]
+  // Le dossier réseau n'empêche pas « prêt » : il se dit à la place du résumé, pour tenir en deux lignes.
+  if (premier?.avertissement_dossier) return `${premier.client || premier.reference} : prêt, ${minuscule(premier.avertissement_dossier)}`
   if (premier) return `${premier.client || premier.reference} : ${premier.resume ? minuscule(premier.resume) : A_RENSEIGNER}`
   if (!prets) return null
   const avantPose = (s.par_etape ?? []).filter((e) => ['signe', 'materiel_commande', 'planifie'].includes(e.cle)).reduce((n, e) => n + e.nombre, 0)
   if (!avantPose) return 'Aucun chantier à poser'
   // AU6-4 — combien de points manquent à chacun n'est pas servi : la phrase ne compte pas, et nomme
   // les points de « Prêt à poser ? », en deux lignes.
-  return `${avantPose} à compléter : acompte, matériel, dossier réseau ou accord du client`
+  return `${avantPose} à compléter : acompte, matériel, équipe ou accord du client`
 }
 
 export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = null }) {

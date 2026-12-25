@@ -200,7 +200,8 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
 describe('InterventionLiensPublicsPanel — WIR264 boutons « Partager »', () => {
   it('génère les DEUX liens de page (jetons distincts)', async () => {
     const user = userEvent.setup()
-    render(<InterventionLiensPublicsPanel intervention={{ id: 42 }} />)
+    render(<InterventionLiensPublicsPanel intervention={{ id: 42, peut_partager_rapport: true }} />)
+    expect(screen.getByRole('button', { name: 'Couper le lien' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Générer le lien de suivi/ }))
     await waitFor(() => expect(api.getLienClientIntervention).toHaveBeenCalledWith(42))
@@ -212,4 +213,14 @@ describe('InterventionLiensPublicsPanel — WIR264 boutons « Partager »', () =
     expect(await screen.findByLabelText('Partager le compte-rendu signé'))
       .toHaveValue('https://erp.example.ma/intervention-rapport/T2')
   })
+
+  // P47-07 — le Technicien voyait ces deux gestes puis recevait un refus (403).
+  it.each([['droit refusé', { peut_partager_rapport: false }], ['droit non servi', {}]])(
+    'compte-rendu, %s : ni « Générer » ni « Couper », le suivi reste offert', (_nom, droits) => {
+      render(<InterventionLiensPublicsPanel intervention={{ id: 42, ...droits }} />)
+      expect(screen.queryByText('Partager le compte-rendu signé')).toBeNull()
+      expect(screen.queryByRole('button', { name: /Générer le lien du compte-rendu/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Couper le lien' })).toBeNull()
+      expect(screen.getByRole('button', { name: /Générer le lien de suivi/ })).toBeInTheDocument()
+    })
 })

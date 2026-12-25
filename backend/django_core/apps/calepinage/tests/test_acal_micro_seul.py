@@ -10,13 +10,21 @@ Produit / FicheTechnique RÉELS en base, aucune fiche doublée.
 from __future__ import annotations
 
 from decimal import Decimal
+from unittest import mock
 
+from apps.ventes.domain import regles_calcul as RC
+
+from apps.calepinage import tasks
 from apps.calepinage.models import Calepinage, ParametresCalepinage
 from apps.calepinage.services.chaines import MOTIF_MICRO_SEUL
 from apps.calepinage.services.electrique import CLE_ENTREE
+from apps.calepinage.services.pose_pour_moteur import simuler_pose
 from apps.calepinage.services.sld import MOTIF_SCHEMA_MICRO_SEUL
+from apps.calepinage.services.variantes import creer_variante
 from apps.stock.models import FicheTechnique, Produit
 
+from .acal_livrables_helpers import _reglages_du_cas
+from .test_acal_multi_pans import _ClientParOrientation, _layout, _zone
 from .test_api_liste import BaseApiCalepinage, url_detail
 
 LAYOUT = {
@@ -132,3 +140,43 @@ class MicroSeul(BaseApiCalepinage):
         self.assertIsNone(reponse.data['svg'])
         self.assertEqual(reponse.data['bloquants'],
                          [MOTIF_SCHEMA_MICRO_SEUL])
+
+    def _au_moteur(self):
+        """Une pose réelle en niveau 15 ; PVGIS rejoué au niveau réseau."""
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            roof_layout=_layout(_zone(1, 16, 90.0)))
+        self.calepinage.refresh_from_db()
+        base = 'apps.calepinage.services.'
+        for doublure in (
+                mock.patch.object(RC, 'REGLES_COURANTES', 15),
+                mock.patch(base + 'simulation.ClientPvgis',
+                           _ClientParOrientation),
+                mock.patch(base + 'electrique.parametres_societe',
+                           side_effect=_reglages_du_cas)):
+            doublure.start()
+            self.addCleanup(doublure.stop)
+
+    def test_variante_micro_seule_simulee(self):
+        """ACAL2019 — sans onduleur de chaîne (ACAL162), rien à choisir : le
+        job de la variante finit."""
+        self._au_moteur()
+        variante = creer_variante(self.calepinage, nom='V',
+                                  roof_layout=_layout(_zone(1, 14, 180.0)))
+        with mock.patch.object(tasks.relancer_moteur_calepinage,
+                               'delay') as en_file:
+            reponse = self.api.post(
+                _url(self.calepinage.pk, 'simuler'),
+                {'variante_id': variante.pk, 'forcer': True}, format='json')
+        self.assertEqual(reponse.status_code, 202, reponse.data)
+        rendu = tasks.relancer_moteur_calepinage(**en_file.call_args.kwargs)
+        self.assertEqual(rendu['statut'], 'done', rendu)
+        variante.refresh_from_db()
+        self.assertIsNotNone(
+            variante.resultat['production']['total']['p50_kwh'])
+
+    def test_pose_micro_seule_sans_manque_d_onduleur(self):
+        """ACAL2019 — la même porte sur la pose principale."""
+        self._au_moteur()
+        rendu = simuler_pose(self.calepinage, client=_ClientParOrientation(),
+                             forcer=True)
+        self.assertTrue(rendu['complete'], rendu)

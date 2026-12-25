@@ -20,7 +20,6 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     // Relecture du 24/12 (G8) : aucune carte ne se glisse, la phrase ne le promet donc pas.
     await screen.findByText('Semaine du 21 décembre')
     expect(screen.queryByText('Glissez une carte sur un jour libre de la grille.')).toBeNull()
-    expect(screen.getByText('prêts à poser, sans date')).toBeInTheDocument()
     const attente = screen.getByText('Boulangerie Nour — Salé').closest('.pl-placer__item')
     expect(attente.querySelector('.pl-placer__cadenas')).not.toBeNull()
     expect(attente.querySelector('.pl-placer__poignee')).toBeNull()
@@ -33,6 +32,22 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(prete.querySelector('.pl-placer__cadenas')).toBeNull()
     // La poignée précède le texte, comme la maquette (icône à gauche).
     expect(prete.firstElementChild).toHaveClass('pl-placer__poignee')
+  })
+
+  it('RF-2 · le titre dit le nombre de prêts à poser SERVI, jamais la longueur de la liste « À placer »', async () => {
+    const titre = async (nb) => {
+      cleanup()
+      servir({ ...lot3(), nb_prets_a_poser: nb })
+      renderPage('responsable', droits)
+      await screen.findByText('Semaine du 21 décembre')
+      return document.querySelector('.pl-placer .pl-cote__titre').textContent
+    }
+    expect(lot3().a_placer).toHaveLength(2)
+    expect(await titre(1)).toBe('À placer 1 chantierprêt à poser, avec ou sans date')
+    expect(await titre(7)).toBe('À placer 7 chantiersprêts à poser, avec ou sans date')
+    expect(await titre(0)).toBe('À placer Aucun chantierprêt à poser, avec ou sans date')
+    // Clé absente : aucun nombre, rien n'est recompté ici.
+    expect((await titre(undefined)).trim()).toBe('À placer')
   })
 
   it('tour 2 (6) · « À placer » dit le nombre de panneaux dès qu’il est servi', async () => {
@@ -81,35 +96,53 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(screen.getByText(/^16/, { selector: '.pl-placer__detail' })).not.toHaveTextContent('panneau')
   })
 
-  // Tour 6 (M2) — le dossier réseau manque : la carte se glisse quand même.
-  const sansDossier = (fiche) => {
-    const d = lot3()
-    const p = { ...d.a_placer.find((x) => x.prete), prete: false, prete_libelle: null, manques: ['dossier_82_21'] }
-    d.a_placer = [{ ...d.a_placer.find((x) => !x.prete), manques: ['acompte', 'dossier_82_21'] }, p]
-    servir(d)
-    api.getInstallation.mockImplementation((id) => (String(id) === String(p.installation_id) ? fiche : Promise.reject(new Error('non lue'))))
-    return p
-  }
-  const point = (valeur) => ({ pret_a_poser: { points: [{ cle: 'dossier_82_21', ok: false, valeur }] } })
-
+  // Forme RÉELLE du serveur (`planning_semaine._a_placer`) : le dossier réseau n'est jamais dans
+  // `manques`, il est servi à part et avertit sans bloquer.
   it.each([
-    ['« Non concerné » : la fiche le réclame, la carte aussi (PLA7-F2)', { regime_8221: 'non_concerne', ...point('à renseigner') }, 'Renseigner le dossier réseau'],
-    ['à renseigner', { regime_8221: 'declaration', ...point('à renseigner') }, 'Renseigner le dossier réseau'],
-    ['à déposer', { regime_8221: 'non_concerne', ...point('Dossier requis non approuvé (À déposer).') }, 'Faire avancer le dossier réseau : à déposer'],
-  ])('tour 6 (M2) · dossier réseau %s : la carte « À placer » reste glissable', async (_nom, chantier, dit) => {
-    const p = sansDossier(Promise.resolve({ data: chantier }))
+    ['non approuvé (échantillon du contrat)', undefined, 'Dossier réseau non approuvé'],
+    ['à renseigner', 'Dossier réseau à renseigner', 'Dossier réseau à renseigner'],
+  ])('dossier réseau %s : la carte prête ne le dit pas en règle, montre l’avertissement servi et se glisse', async (_nom, servi, dit) => {
+    const d = lot3()
+    const p = d.a_placer.find((x) => x.prete)
+    if (servi) p.avertissement_dossier = servi
+    d.a_placer.reverse()
+    servir(d)
     renderPage('responsable', droits)
     const carte = (await screen.findByText((t) => t.startsWith(p.client), { selector: '.pl-placer__titre' })).closest('.pl-placer__item')
+    expect(carte.querySelector('.pl-placer__ok')).toHaveTextContent(/^Prête : matériel et acompte en règle$/)
+    expect(within(carte).getByRole('link', { name: `${dit} : ouvrir la fiche de ${p.client}` })).toHaveAttribute('href', `/chantiers?id=${p.installation_id}`)
     expect(carte).toHaveAttribute('draggable', 'true')
-    expect(carte).toHaveTextContent('Prête : matériel et acompte en règle')
-    // Posable d'abord : la carte qui se glisse est la première vue.
+    // Prête d'abord : la carte qui se glisse est la première vue.
     expect(document.querySelector('.pl-placer__item')).toBe(carte)
-    expect(document.querySelectorAll('.pl-placer__item')[1]).toHaveTextContent("Attend l'acompte")
-    await waitFor(() => expect(api.getInstallation).toHaveBeenCalledTimes(2))
-    expect(await within(carte).findByRole('link', { name: `${dit} : ouvrir la fiche de ${p.client}` })).toHaveAttribute('href', `/chantiers?id=${p.installation_id}`)
     fireEvent.drop(document.querySelector('.pl-case[data-jour="2026-12-26"]'), { dataTransfer: { getData: () => String(p.installation_id) } })
     expect(await screen.findByText(`Planifier la pose · ${p.client}`)).toBeInTheDocument()
     expect(screen.getByLabelText('Date de pose')).toHaveValue('2026-12-26')
+  })
+
+  it('dossier réseau : rien de servi (`null`, « non concerné » compris, ou clé absente), la carte n’en dit rien', async () => {
+    const d = lot3()
+    const p = d.a_placer.find((x) => x.prete)
+    d.a_placer = [{ ...p, avertissement_dossier: null }, { ...p, installation_id: 9102, client: 'Villa Sans Clé' }]
+    delete d.a_placer[1].avertissement_dossier
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const [nul, inconnu] = document.querySelectorAll('.pl-placer__ok')
+    expect(nul).toHaveTextContent(/^Prête : matériel et acompte en règle$/)
+    expect(inconnu).toHaveTextContent(/^Prête : matériel et acompte en règle$/)
+    expect(document.querySelector('.pl-placer__dossier')).toBeNull()
+  })
+
+  it('dossier réseau : une carte qui attend montre aussi l’avertissement servi', async () => {
+    const d = lot3()
+    const p = d.a_placer.find((x) => !x.prete)
+    p.avertissement_dossier = 'Dossier réseau non approuvé'
+    servir(d)
+    renderPage('responsable', droits)
+    const carte = (await screen.findByText((t) => t.startsWith(p.client), { selector: '.pl-placer__titre' })).closest('.pl-placer__item')
+    expect(carte).toHaveTextContent('Attend le matériel')
+    expect(within(carte).getByRole('link', { name: /^Dossier réseau non approuvé/ })).toBeInTheDocument()
+    expect(carte).not.toHaveAttribute('draggable', 'true')
   })
 
   // ── Tour 7 (PLA7-F1) : une pose se retire du planning, sans rien supprimer ──
@@ -144,12 +177,16 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(await screen.findByLabelText('Date de pose')).toHaveValue(jour)
   })
 
-  it('tour 7 (PLA7-F1) · au clavier : « Changer la date » mène au retrait ; une pose commencée ne se retire pas', async () => {
+  it('tour 7 (PLA7-F1) · une pose commencée ne se retire pas, et le retrait n’y est pas proposé (PLA8-F2)', async () => {
     servir(sansConflit())
     api.getInterventions.mockResolvedValue({ data: [{ ...pose, id: 301, statut: 'terminee', date_prevue: '2026-12-19' }, { ...pose, id: 302, date_prevue: '2026-12-21' }] })
     renderPage('responsable', droits)
     await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Riad Fassi' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Retirer du planning' }))
+    // PLA8-F2 — commencée : le retrait n'est pas proposé, la fenêtre dit pourquoi.
+    expect(await screen.findByText('Cette pose a déjà commencé : elle ne se retire plus du planning.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retirer du planning' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    versAPlacer('Riad Fassi')
     const fenetre = await screen.findByRole('dialog', { name: 'Retirer du planning · Riad Fassi' })
     expect(await within(fenetre).findByRole('alert')).toHaveTextContent('Cette pose a déjà commencé (samedi 19 décembre)')
     expect(within(fenetre).queryByRole('button', { name: 'Retirer du planning' })).toBeNull()
@@ -194,5 +231,8 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(api.updateIntervention).toHaveBeenCalledWith(612, expect.objectContaining({ date_prevue: '2026-12-25' }), { suppressErrorToast: true })
     expect(carteDe(p.client).closest('.pl-rang')).toHaveAttribute('data-au', '2026-12-25')
     expect(screen.queryByText((t) => t.startsWith(p.client), { selector: '.pl-placer__titre' })).toBeNull()
+    // Posée par erreur : le bandeau mène droit au retrait.
+    await userEvent.click(within(document.querySelector('.pl-placee')).getByRole('button', { name: 'Retirer du planning' }))
+    expect(await screen.findByRole('dialog', { name: `Retirer du planning · ${p.client}` })).toBeInTheDocument()
   })
 })

@@ -523,14 +523,17 @@ describe('ACHT1380 — Réception avec le client', () => {
     // Tour 2 (E11, G6) — la section ne défile plus : seule la zone des lignes défile, le bouton du pack reste dessous.
     expect(regle(tablette, '.chantiers-v2 .ch-reception__docs')).toMatch(/flex: 1 1 auto; min-height: auto; overflow: visible/)
     // RC7-2 — la liste garde trois lignes au moins (elle était tombée à 0 px sous un bandeau).
-    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/min-height: 144px/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/min-height: 96px/)
     // RC7-7 — lignes de 48 px exactement : la vue tombe entre deux lignes.
     expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li')).toMatch(/height: 48px; min-height: 48px/)
     expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li .ch-reception__droit')).toMatch(/flex: none/)
-    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/flex: 1 1 auto; min-height: 144px;/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/flex: 1 1 96px; min-height: 96px;/)
     // RC5-4 — la vue qui défile s'arrête sur une ligne entière (multiple de 48 px).
     expect(regle(tablette, '.chantiers-v2 .ch-reception__vue')).toMatch(/overflow-y: auto/)
-    expect(tablette).toMatch(/\.ch-reception__vue \{ max-height: round\(down, 100cqh, 48px\); \}/)
+    expect(tablette).toMatch(/\.ch-reception__vue \{ max-height: round\(down, 100%, 48px\); \}/)
+    // RC8-1 — la hauteur de la vue ne dépend PLUS d'une unité de conteneur : mesurée dans un navigateur,
+    // `100cqh` valait 0 dès que la zone était à sa hauteur minimale (liste de 0 px, carte blanche).
+    expect(feuille).not.toMatch(/cqh|container-type/)
     expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li')).toMatch(/min-height: 48px/)
     expect(tablette).toMatch(/\.ch-reception__separateur,\s*\.chantiers-v2 \.ch-reception__signature \{ flex: none; \}/)
     expect(feuille).not.toMatch(/ch-reception__autres/)
@@ -664,30 +667,60 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(document.querySelector('[data-etape="documents"] small').textContent).not.toMatch(/^En cours/)
   })
 
-  // Tour 7, RC7-5 — au téléphone la page remontait en haut : la position est rendue, l'annonce amenée à la vue.
-  it('tour 7 RC7-5 · « Lever » (même annulé) rend la position de la page et amène « Réserve levée. » à la vue', async () => {
+  /* RC7-5 — au téléphone, la page remontait en haut dès que la confirmation s'ouvrait. jsdom n'a pas de mise en
+     page : on rejoue ce que mesure un vrai navigateur. Pendant la fenêtre, le verrou de défilement pose
+     `overflow: hidden` sur <body> (haut d'un seul écran) : la page tombe à 0, SAUF si la feuille l'en empêche ;
+     et `scrollTo` sans `behavior: 'instant'` est ANIMÉ (`html { scroll-behavior: smooth }`), donc sans effet immédiat. */
+  it.each([
+    ['Lever', 'Lever la réserve', 'Réserve levée.'],
+    ['Retirer', 'Retirer la réserve', 'Réserve retirée.'],
+  ])('RC7-5 · « %s » : la position ne bouge ni à l’annulation ni après confirmation, la page n’est pas remontée', async (geste, confirmer, phrase) => {
     preparer()
+    const reception = reponseContrat('installations', 'chantier_reception').data
     const [existante] = reponseContrat('installations', 'recette_ci').data.reserves
-    installationsApi.getReservesChantier.mockResolvedValue({ data: [{ ...existante, statut: 'ouverte' }] })
-    installationsApi.leverReserveChantier.mockReturnValue(new Promise(() => {}))
+    const ouverte = { ...existante, statut: 'ouverte', retrait: null }
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...reception, peut_retirer_reserve: true, reserves: [ouverte] } })
+    installationsApi.leverReserveChantier.mockResolvedValue({ data: {} })
+    installationsApi.retirerReserveChantier.mockResolvedValue({ data: {} })
+    let y = 640
+    const verrou = regle(feuille, 'body[data-scroll-locked]:has(.chantiers-v2.ch-reception)')
+    const tenue = /overflow: clip visible !important/.test(verrou)
+    const verrouiller = new MutationObserver(() => { if (document.body.hasAttribute('data-scroll-locked') && !tenue) y = 0 })
+    verrouiller.observe(document.body, { attributes: true, attributeFilter: ['data-scroll-locked'] })
+    Object.defineProperty(window, 'scrollY', { get: () => y, configurable: true })
     const defiler = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     const versVue = vi.fn()
     Element.prototype.scrollIntoView = versVue
-    Object.defineProperty(window, 'scrollY', { value: 640, configurable: true })
-    monter()
-    fireEvent.click(await screen.findByRole('button', { name: 'Lever' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
-    await waitFor(() => expect(defiler).toHaveBeenCalledWith(0, 640))
-    defiler.mockClear()
-    fireEvent.click(screen.getByRole('button', { name: 'Lever' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Lever la réserve' }))
-    expect(await screen.findByText('Réserve levée.')).toHaveClass('ch-reception__annonce')
-    await waitFor(() => expect(defiler).toHaveBeenCalledWith(0, 640))
-    await waitFor(() => expect(versVue).toHaveBeenCalled())
-    expect(regle(feuille, '.chantiers-v2 .ch-reception__annonce')).toMatch(/position: sticky/)
-    defiler.mockRestore()
-    delete Element.prototype.scrollIntoView
-    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+    try {
+      monter()
+      const bouton = () => screen.findByRole('button', { name: geste === 'Lever' ? 'Lever' : /^Retirer la réserve :/ })
+      fireEvent.click(await bouton())
+      fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      const page = document.querySelector('main.ch-reception')
+      const liste = document.querySelector('.ch-reception__liste')
+      const lectures = installationsApi.getInstallation.mock.calls.length
+      fireEvent.click(await bouton())
+      if (geste === 'Retirer') fireEvent.change(await screen.findByLabelText(/Motif du retrait/), { target: { value: 'saisie en double' } })
+      fireEvent.click(await screen.findByRole('button', { name: confirmer }))
+      expect(await screen.findByText(phrase)).toHaveClass('ch-reception__annonce')
+      expect(screen.queryByText('Chargement de la réception…')).toBeNull()
+      await waitFor(() => expect(installationsApi.getInstallation.mock.calls.length).toBeGreaterThan(lectures))
+      // Au-delà de la fermeture de la fenêtre et de la relecture : mêmes nœuds, même position, aucun défilement demandé.
+      await new Promise((r) => setTimeout(r, 300))
+      expect(document.querySelector('main.ch-reception')).toBe(page)
+      expect(document.querySelector('.ch-reception__liste')).toBe(liste)
+      expect(window.scrollY).toBe(640)
+      expect(defiler).not.toHaveBeenCalled()
+      expect(versVue).not.toHaveBeenCalled()
+      // L'annonce se lit sans défiler : elle colle au bas de l'écran.
+      expect(regle(feuille, '.chantiers-v2 .ch-reception__annonce')).toMatch(/position: sticky; bottom: 8px/)
+    } finally {
+      verrouiller.disconnect()
+      defiler.mockRestore()
+      delete Element.prototype.scrollIntoView
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true, writable: true })
+    }
   })
 
   // Tour 7, RC7-6 — seul le profil terrain (acte servi sans montant) est invité à demander au bureau.
@@ -740,6 +773,12 @@ describe('ACHT1380 — Réception avec le client', () => {
       { type: 'commissioning', libelle: 'Certificat de recette IEC 62446-1', reference: null, present: false, obligatoire: true },
     ] } })
     monter()
+    // RC8-5 — la pièce se dit en mots du client, la norme en petit (jamais « IEC » dans le titre).
+    const certificat = (await screen.findByText("Certificat des essais de l'installation")).closest('li')
+    expect(certificat.querySelector('strong').textContent).not.toMatch(/IEC/)
+    expect(certificat.querySelector('small').textContent).toBe('norme IEC 62446-1')
+    // RC8-4 — au téléphone le compte des réserves passe à la ligne.
+    expect(feuille).toMatch(/\.ch-reception__reserves \.ch-reception__tete \{ flex-wrap: wrap; row-gap: 4px; \}/)
     fireEvent.click(await screen.findByRole('button', { name: 'Faire signer la réception' }))
     const dialogue = await screen.findByRole('alertdialog')
     const lignes = [...dialogue.querySelectorAll('li')].map((li) => li.textContent)
@@ -939,13 +978,18 @@ describe('ACHT1380 — Réception avec le client', () => {
     installationsApi.getChantierReception.mockResolvedValue({ data: { ...vide, date_pose: null, date_pose_fin: null, equipe_nom: null, reserves: [
       { ...servie, id: 801, photo: null, memo: { ...servie.memo, transcription: '' }, retrait: null },
       { ...servie, id: 802, description: 'Joint à reprendre', photo: null, memo: null, retrait: null },
+      { ...servie, id: 803, photo: null, memo: { ...servie.memo, url: null, audio_reserve: true, transcription: 'Retenue de [montant réservé au bureau]' }, retrait: null },
     ] } })
     monter()
     await screen.findByRole('button', { name: 'Faire signer la réception' })
     expect(document.querySelector('.ch-reception__entete .ch-bandeau__sous').textContent).toBe('pose : à renseigner · équipe : à renseigner')
-    const [sansTexte, nue] = document.querySelectorAll('.ch-reception__reserve')
+    const [sansTexte, nue, reservee] = document.querySelectorAll('.ch-reception__reserve')
     expect(sansTexte.querySelector('audio')).toHaveAttribute('src', servie.memo.url)
     expect(sansTexte.querySelector('.ch-reception__memo')).toBeNull()
+    // Son réservé au bureau : la phrase, jamais un lecteur mort.
+    expect(reservee.querySelector('audio')).toBeNull()
+    expect(within(reservee).getByText('Enregistrement réservé au bureau')).toBeInTheDocument()
+    expect(within(sansTexte).queryByText('Enregistrement réservé au bureau')).toBeNull()
     expect(nue.querySelector('audio')).toBeNull()
     expect(nue.querySelector('.ch-reception__memo')).toBeNull()
     expect(nue.querySelector('img')).toBeNull()
@@ -1041,5 +1085,14 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     await screen.findByText(sansPhoto.description)
     expect(screen.queryByRole('button', { name: /Photo|photo/ })).toBeNull()
+  })
+
+  it('P410-04 — « Lever » absent quand le serveur dit qu\'il le refusera à ce compte', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const ouverte = { ...recu.reserves?.[0], id: 91, description: 'Goulotte fendue', statut: 'ouverte', retrait: null }
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [ouverte], peut_lever_reserve: false } })
+    monter()
+    expect(await screen.findByText('Goulotte fendue')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Lever' })).toBeNull()
   })
 })

@@ -2589,7 +2589,7 @@ def intervention_rapport_public_payload(interv, request=None):
         'serials': intervention_pdf._serials_payload(interv),
         'consommation': intervention_pdf._consommation_payload(interv),
         'reserves': intervention_pdf._reserves_payload(interv),
-        'signataire_nom': interv.signataire_nom or None,
+        'signataire_nom': intervention_pdf._signataire_imprime(interv) or None,
         'signe_le': interv.signe_le.isoformat() if interv.signe_le else None,
         # AFAC94 — lien client ABSOLU (même constructeur que les photos).
         'pdf_url': intervention_pdf._public_url(
@@ -3154,7 +3154,9 @@ def recette_ci_portail(company, client_id, chantier_id):
     from .services import (
         LIBELLE_PR, pr_mesure_recette, reception_contrat, reserves_ouvertes,
     )
-    from core.texte_libre import sans_montant
+    # Lu par le CLIENT, comme le PV (``pv_recette_ci``) : ``sans_montant`` ne
+    # retire rien à un compte portail.
+    from core.texte_libre import reserve_pour_document
     reception = reception_contrat(chantier)
     return {
         'date': (record.date_essai.isoformat()
@@ -3163,10 +3165,10 @@ def recette_ci_portail(company, client_id, chantier_id):
         'pr': pr_mesure_recette(record),
         'pr_libelle': LIBELLE_PR,
         'reserves_ouvertes': [
-            {'description': sans_montant(r.description) or '',
+            {'description': reserve_pour_document(r.description, rang) or '',
              'date_echeance': (r.date_echeance.isoformat()
                                if r.date_echeance else None)}
-            for r in reserves_ouvertes(chantier)],
+            for rang, r in enumerate(reserves_ouvertes(chantier), start=1)],
         'date_reception_provisoire': reception['date_reception_provisoire'],
         'date_reception_definitive': reception['date_reception_definitive'],
     }
@@ -3683,22 +3685,9 @@ def scoper_chantiers_etat(qs, user):
 
 
 def scoper_chantiers_du_technicien(qs, user):
-    """Rejeu C7 — la portée de ``scoper_chantiers`` PLUS les chantiers où
-    ``user`` est le technicien d'une intervention NON annulée de SA société :
-    le technicien affecté coche la check-list de son chantier (en ligne et par
-    la synchro terrain) sans en être le responsable. Rien d'autre ne
-    s'élargit : un technicien non affecté ou d'une autre société reste dehors.
-    Portée 'all' → inchangé."""
-    from django.db.models import Exists, OuterRef, Q
-    from core.scoping import visible_user_ids
-    from .models import Intervention
-    portee = scoper_chantiers(qs, user)
-    if visible_user_ids(user) is None:
-        return portee
-    affecte = Intervention.objects.filter(
-        installation=OuterRef('pk'), technicien=user,
-        company_id=user.company_id, annulee=False)
-    return qs.filter(Q(pk__in=portee.values('pk')) | Q(Exists(affecte)))
+    """Rejeu C7 — ``selectors_portee.chantiers_du_technicien_affecte``."""
+    from .selectors_portee import chantiers_du_technicien_affecte
+    return chantiers_du_technicien_affecte(qs, user)
 
 
 def interventions_visibles(user):

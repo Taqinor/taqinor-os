@@ -29,7 +29,14 @@ def _lu(texte):
     return sans_montant(texte or '')
 
 
-def _interventions_payload(ticket):
+def _document(texte):
+    """Le même point de passage, mode DOCUMENT : sur un PDF remis au client,
+    jamais la mention interne (la ligne qui porte un vrai montant part)."""
+    from core.texte_libre import pour_document
+    return pour_document(texte or '')
+
+
+def _interventions_payload(ticket, lire=_lu):
     """Comptes rendus des interventions liées (diagnostic + travail réalisé)."""
     rows = []
     for itv in ticket.interventions.all():
@@ -39,7 +46,7 @@ def _interventions_payload(ticket):
             # ASAV34 — nom d'intervenant, jamais l'identifiant de connexion.
             'technicien': nom_intervenant(
                 itv.technicien, ticket.company) or None,
-            'compte_rendu': _lu(itv.compte_rendu),
+            'compte_rendu': lire(itv.compte_rendu),
         })
     return rows
 
@@ -72,7 +79,7 @@ def _pieces_payload(ticket):
     return rows
 
 
-def _worksheet_payload(ticket):
+def _worksheet_payload(ticket, lire=_lu):
     """ZMFG6 — Champs typés remplis (avec leur valeur) de la feuille de
     maintenance du ticket, s'il en existe une. Renvoie ``None`` (section
     omise du PDF) si aucune feuille n'est attachée — comportement inchangé
@@ -87,7 +94,7 @@ def _worksheet_payload(ticket):
         rows.append({
             'libelle': champ.get('libelle', cle),
             'type': champ.get('type', 'texte'),
-            'valeur': (_lu(valeurs.get(cle)) if isinstance(valeurs.get(cle), str)
+            'valeur': (lire(valeurs.get(cle)) if isinstance(valeurs.get(cle), str)
                        else valeurs.get(cle)),
         })
     return {
@@ -114,12 +121,13 @@ def rapport_intervention_pdf(ticket):
         'installation_reference': (ticket.installation.reference
                                    if ticket.installation else ''),
         'equipement': equipement,
-        'description': _lu(ticket.description),
+        # Rapport REMIS AU CLIENT : mode document (jamais la mention interne).
+        'description': _document(ticket.description),
         'garantie_legale_seule': garantie_legale_seule,
-        'interventions': _interventions_payload(ticket),
+        'interventions': _interventions_payload(ticket, _document),
         'pieces': _pieces_payload(ticket),
         # ZMFG6 — section conditionnelle : None quand pas de worksheet.
-        'worksheet': _worksheet_payload(ticket),
+        'worksheet': _worksheet_payload(ticket, _document),
         # APDF42 — signature : nom d'intervenant, jamais l'identifiant de
         # connexion (username / e-mail).
         'technicien_signature': nom_intervenant(
@@ -259,6 +267,8 @@ def rapport_maintenance_pdf(contrat, visite_date=None):
         'periodicite_label': periodicite_label,
         'prochaine_visite': contrat.prochaine_visite(),
         'date_renouvellement': contrat.date_renouvellement,
+        # Document du client : jamais un montant écrit par le bureau.
+        'notes_imprimees': _document(contrat.notes),
     })
     html = _render_html('maintenance.html', context)
     return _html_to_pdf(html)
