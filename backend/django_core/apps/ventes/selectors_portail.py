@@ -405,16 +405,27 @@ def _devis_signe_du_chantier(devis_id, company, client_id=None):
     return devis
 
 
+def _facturee_a_la_vente(facture, devis):
+    """Au nom du client de ``devis``, ou de l'organisme payeur (CIQ213) de la
+    version facturée quand elle est établie pour ce même client : ce qu'a réglé
+    un AUTRE client, ou l'organisme sur la version d'un autre, reste à lui."""
+    if facture.client_id == devis.client_id:
+        return True
+    version = facture.devis
+    return (version.client_id == devis.client_id
+            and facture.client_id == version.tiers_payeur_id)
+
+
 def _premier_acompte(devis):
     """Le premier paiement d'acompte COMPTÉ de la vente, ou ``None`` : réglé
-    directement sur une facture d'acompte non annulée de ce devis, au nom de son
-    client (jamais celle d'une version établie pour un autre). Un paiement
-    rejeté ou annulé, et un remboursement (montant négatif), ne comptent pas."""
+    directement sur une facture d'acompte non annulée de ce devis, facturée à
+    cette vente (:func:`_facturee_a_la_vente`). Un paiement rejeté ou annulé, et
+    un remboursement (montant négatif), ne comptent pas."""
     from .models import Facture, Paiement
     from .selectors import factures_de_la_vente
     factures = [f.pk for f in factures_de_la_vente(devis)
-                if f.devis_id and f.client_id == devis.client_id
-                and f.type_facture == Facture.TypeFacture.ACOMPTE]
+                if f.devis_id and f.type_facture == Facture.TypeFacture.ACOMPTE
+                and _facturee_a_la_vente(f, devis)]
     if not factures:
         return None
     return (Paiement.objects

@@ -430,9 +430,9 @@ class LienDeSuiviClientChangeTests(TestCase):
             company=self.company, reference=f'DEV-RCR-{next(_seq)}',
             client=client, statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20'))
 
-    def _acompte(self, devis):
+    def _acompte(self, devis, payeur=None):
         facture = Facture.objects.create(
-            company=self.company, devis=devis, client=devis.client,
+            company=self.company, devis=devis, client=payeur or devis.client,
             type_facture=Facture.TypeFacture.ACOMPTE,
             statut=Facture.Statut.PAYEE, montant_ttc=Decimal('100'),
             reference=f'FAC-RCR-{next(_seq)}')
@@ -480,6 +480,25 @@ class LienDeSuiviClientChangeTests(TestCase):
             superseded_by=devis_b, is_active=False)
         self.assertEqual(self._servi(), (['Devis accepté'], devis_b.pk, 404))
         paiement_b = self._acompte(devis_b)
+        self.assertEqual(self._servi(), (tout, devis_b.pk, paiement_b.pk))
+
+    def test_acompte_facture_au_tiers_payeur_de_la_vente(self):
+        organisme = make_client(self.company)
+        Devis.objects.filter(pk=self.devis_a.pk).update(tiers_payeur=organisme)
+        paiement_a = self._acompte(self.devis_a, payeur=organisme)
+        tout = ['Devis accepté', "Reçu de l'acompte"]
+        self.assertEqual(self._servi(), (tout, self.devis_a.pk, paiement_a.pk))
+        self._passer_a(self.b)
+        self.assertEqual(self._servi(), ([], 404, 404))
+        # Réémis au nom de B avec le même organisme : ce qu'il a réglé sur la
+        # version de A reste à A.
+        devis_b = self._devis(self.b)
+        Devis.objects.filter(pk=devis_b.pk).update(
+            version_parent=self.devis_a, tiers_payeur=organisme)
+        Devis.objects.filter(pk=self.devis_a.pk).update(
+            superseded_by=devis_b, is_active=False)
+        self.assertEqual(self._servi(), (['Devis accepté'], devis_b.pk, 404))
+        paiement_b = self._acompte(devis_b, payeur=organisme)
         self.assertEqual(self._servi(), (tout, devis_b.pk, paiement_b.pk))
 
 
