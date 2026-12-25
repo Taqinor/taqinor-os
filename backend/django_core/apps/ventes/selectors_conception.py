@@ -285,28 +285,11 @@ def _mad(valeur):
 mad = _mad
 
 
-def _autre_batterie_que_la_designee(devis, calepinage, table):
-    """ACAL2178 — le devis porte la batterie DÉSIGNÉE au calepinage, l'option ``table`` de la conception une autre : le
-    moteur ne prend que le module et l'onduleur désignés (``porte_calepinage``), aucune mise à jour du devis ne
-    rapprocherait leurs économies. Faux dès que l'une des batteries n'est pas dite. Lecture seule."""
-    from .conception.porte_calepinage import articles_designes
-    from .domain.choix_article import ligne_de_l_article
-
-    calculee = (table.get('batterie_produit') or {}).get('valeur')
-    designee = articles_designes(calepinage)['batterie'] if calculee else None
-    if designee is None or str(designee['produit_id']) == str(calculee):
-        return False
-    ligne = ligne_de_l_article(devis, 'batterie', designee['produit_id'], '')
-    return ligne is not None and str(ligne.produit_id) == str(designee['produit_id'])
-
-
 def economies_en_ecart(devis, calepinage):
     """R104-7 — ``(économie du devis, économie de la conception)`` en MAD par an quand elles diffèrent au dirham
     (la comparaison de :func:`_ecart_au_devis_range`), sinon ``None`` : rien de rangé d'un côté, conception
     incomplète, d'un autre marché que le résidentiel, ou calculée sur une AUTRE pose que celle du calepinage. L'option
     lue est une option que le devis VEND (la retenue d'abord) ; ses lignes ne sont lues que s'il y a un écart.
-    ACAL2178 — l'option « avec » n'est pas comparée quand la conception a calculé une autre batterie que celle, désignée
-    au calepinage, que le devis porte : deux matériels, un écart qu'aucune mise à jour ne lève.
     Lecture seule : une requête, ni relance ni péremption."""
     from types import SimpleNamespace
 
@@ -331,8 +314,6 @@ def economies_en_ecart(devis, calepinage):
             continue
         if round(float(rangee)) != round(float(economie)):
             trouves[option] = (float(rangee), float(economie))
-    if 'avec' in trouves and _autre_batterie_que_la_designee(devis, calepinage, version['valeurs']['avec']):
-        del trouves['avec']
     vendues = _options_du_devis(devis) if trouves else ()
     return next((trouves[option] for option in (version['option_retenue'], *trouves)
                  if option in trouves and option in vendues), None)

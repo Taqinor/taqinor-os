@@ -321,36 +321,6 @@ class CalepinageDuDevisServiTest(TestCase):
             with mock.patch('apps.ventes.domain.etudes._blocs_horaires_deja_a_jour', return_value=a_jour):
                 self.assertIs(brouillon_production_a_reprendre(devis), not a_jour)
 
-    def test_acal2178_l_economie_d_une_autre_batterie_ne_rend_pas_le_devis_a_rejouer(self):
-        """ACAL2178 — la batterie du calepinage est choisie et chiffrée ; la conception du lead garde celle du moteur
-        (une désignation n'y entre pas). Ses économies décrivent un autre matériel : « Resynchroniser » n'y peut rien,
-        le devis n'est plus dit à rejouer. Même batterie, batterie non désignée ou non dite : l'écart se dit."""
-        from apps.calepinage.services.electrique import CLE_ENTREE
-        from apps.ventes.models import ConceptionLead
-
-        choisie, du_moteur = (ProduitFactory(company=self.company, nom='Batterie essai %d kWh' % kwh, prix_vente=9000)
-                              for kwh in (16, 10))
-
-        def lu(conception, designee=choisie):
-            devis, calepinage = self._economies(9229.2, 8141.4)
-            LigneDevisFactory(devis=devis, produit=choisie, designation=choisie.nom, quantite=1, prix_unitaire=9000)
-            devis.etude_params = {'etude_horaire': {'annuel': {'economie_avec_mad': 25871, 'consommation_kwh': 9000}}}
-            devis.save(update_fields=['etude_params'])
-            calepinage.resultat = {CLE_ENTREE: {'batterie': {'produit': designee.pk}} if designee else {}}
-            calepinage.save(update_fields=['resultat'])
-            ConceptionLead.objects.filter(calepinage_id=calepinage.pk).update(option_retenue='avec', valeurs={'avec': {
-                'nb_panneaux': {'valeur': 10}, 'economies_annuelles': {'valeur': 21997.19},
-                'batterie_produit': {'valeur': conception and conception.pk}}})
-            servi = self._servi(devis)
-            return [servi['a_jour'], servi['ecart']]
-
-        phrase = ("L'économie annuelle n'est pas la même : 25\u202f871 MAD par an au devis, 21\u202f997 pour la "
-                  "conception du calepinage.")
-        self.assertEqual(lu(du_moteur), [True, None])
-        self.assertEqual(lu(choisie), [False, phrase])
-        self.assertEqual(lu(None), [False, phrase])
-        self.assertEqual(lu(du_moteur, designee=None), [False, phrase])
-
     def _onduleur_du_devis(self, pct=None, *, frais=True, meme_pose=True, panneaux=22, statut='brouillon'):
         """Lot 69 — le bloc servi d'un devis au 5 kW : ``pct`` d'écrêtage rangé pour la pose simulée de 22 panneaux
         (``frais`` : l'empreinte rangée est celle du jour), le même onduleur restant désigné."""
