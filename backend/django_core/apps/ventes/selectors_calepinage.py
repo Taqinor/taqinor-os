@@ -492,17 +492,16 @@ def lignes_produits_calepinage(devis):
     devis « Les deux ». Devis ``None`` -> liste vide.
     """
     from .domain.dimensionnement_devis import lignes_vendues_de_l_option
+    from .utils.options import copie_a_lignes_lues
+    if devis is None:
+        return []
+    vue = copie_a_lignes_lues(devis)  # lot 69 : les lignes lues UNE fois, sur une copie
     # ADEV163 — sur un devis à deux options, les lignes « sans » par la règle des paniers, pas la seule étiquette.
-    return [] if devis is None else [
-        {'produit': ligne.produit, 'designation': ligne.designation,
-         'quantite': ligne.quantite}
-        for ligne in (devis.lignes
-                      .filter(type_ligne='produit', produit_id__isnull=False, optionnelle=False,
-                              pk__in=[li.pk for li in lignes_vendues_de_l_option(devis, 'sans')])
-                      .exclude(variante='avec')
-                      .select_related('produit')
-                      .order_by('id'))
-    ]
+    retenues = {li.pk for li in lignes_vendues_de_l_option(vue, 'sans')}
+    return [{'produit': li.produit, 'designation': li.designation, 'quantite': li.quantite}
+            for li in sorted(vue.lignes.all(), key=lambda li: li.pk)
+            if li.pk in retenues and li.type_ligne == 'produit' and li.produit_id is not None
+            and not li.optionnelle and li.variante != 'avec']
 
 
 def cible_du_devis_agricole_du_lead(lead_id, company):

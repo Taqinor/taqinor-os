@@ -1097,7 +1097,7 @@
      "code": "materiel_designe",
      "libelle": "Matériel électrique désigné",
      "etat": "info",
-     "valeur_texte": "Proposé par le calcul",
+     "valeur_texte": "Proposé par le calcul (provisoire)",
      "cause": "L’onduleur vient du calcul, pas d’un choix de la commerciale. La conception se recalcule : il peut encore changer.",
      "geste": "Désignez-le à l’étape Électrique pour le fixer",
      "cible": {
@@ -2968,7 +2968,7 @@
      "code": "materiel_designe",
      "libelle": "Matériel électrique désigné",
      "etat": "info",
-     "valeur_texte": "Désigné, conception en recalcul",
+     "valeur_texte": "Désigné, conception en recalcul (provisoire)",
      "cause": "La conception se recalcule : le matériel qu’elle retient peut encore changer.",
      "geste": "",
      "cible": {
