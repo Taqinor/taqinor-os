@@ -2383,3 +2383,40 @@ Tailles (`main` | 86 | `cloud-banc86`) : `56-coque-responsive.css` 2 096 | 2 169
 - `41db1f5bf0` — `test_la_surface_publique_est_exacte` : **liste de référence en retard, produit inchangé.** `lecture_sans_relance` et `relance_permise` (`7b3e214383`) sont appelés par `calepinage` via `apps.ventes.services` → surface publique voulue, déclarés.
 - 77 tests (1 erreur, 1 échec) → 77 verts ; `test_conception_lead` 219 ; flake8, `lint-imports` 22, forme, placement, duplicats rc 0.
 - **Ce que `check_seuils_electriques` attend pour les 1 000 V** (non touché, décision du fondateur) : sur `TENSION_ORGANE_DC_V` et `_TOLERANCE`, un commentaire de source reconnu (norme NF C / UTE C / IEC / EN, URL, « décision fondateur JJ/MM/AAAA », fiche, réglage société) sur la ligne ou juste au-dessus ; ou lire la valeur d'un réglage ; ou une entrée dans `scripts/seuils_electriques_exceptions.txt`, dont la croissance est réservée au fondateur.
+
+## ALERTE SECRETS — trois branches DU BANC portent les traces à jetons ; à ne PAS fusionner telles quelles
+
+Le commit `2c50edeac3` (`cloud8-preuves`) ajoute 27 archives de traces Playwright `.zip` et `pile/env.sh`. Vérifié par `git merge-base --is-ancestor` et `git ls-tree` sur 22 branches :
+
+| Branche | contient `2c50edeac3` | `.zip` | `pile/env.sh` |
+|---|---|---|---|
+| **`lot69/cloud-restes-87-corrige`** (banc) | OUI | 27 | 1 |
+| **`lot69/cloud-restes-89-corrige`** (banc) | OUI | 27 | 1 |
+| **`lot69/cloud-banc85`** (banc) | OUI | 27 | 1 |
+| `integration-86`, `cloud-banc86`, `cloud-banc84`, `cloud-banc74`, `cloud-restes-90-corrige`, `cloud-pose-en-l-corrige`, `cloud-onduleurs-annexe-2`, `cloud-fin-de-liste-corrige`, `cloud-trace-main`, `restes-87/89/90/91`, `cloud9`, `cloud11`, `cloud7b`, `cloud6b`, `cloud4b`, `preuves-05` | non | 0 | 0 |
+
+**Cause, de mon fait** : j'ai bâti ces deux corrections sur une fusion de `integration-85`. **Mes verdicts « peut être reprise » sur `cloud-restes-87-corrige` et `cloud-restes-89-corrige` valent pour le CODE, pas pour la branche : ne pas les fusionner.** Je les refais propres par cherry-pick des seuls commits du banc → `lot69/cloud-restes-87-propre` et `lot69/cloud-restes-89-propre` (lane lancée). La lane qui remet `cloud-banc86` à jour a reçu l'ordre de cherry-picker, pas de fusionner. Je ne supprime aucune branche distante et ne réécris aucun historique : c'est à l'orchestrateur / au fondateur.
+
+## `lot69/cloud8-preuves` @ `7c0c17c4ea` — juge Opus : **NE PEUT PAS ENTRER** (jetons, preuves vides, 104,9 Mo)
+
+- **27 traces `.zip` toujours là** (`docs/audits/acceptation/ACAL/traces/2026-12-23-cloud8/playwright-b8fbad309/`, jamais retirées) : **20 jetons de session distincts, dont 10 de rafraîchissement non expirés (vers le 31/12/2026)** ; 172 occurrences de « password ». Aucune clé d'API ni clé privée.
+- **`pile/env.sh` publie une `DJANGO_SECRET_KEY`** (absente de `main`) et les mots de passe de la base et de MinIO de la pile. **À confirmer par le fondateur : cette clé n'a servi qu'à la pile jetable — sinon la changer.**
+- **Déjà dans l'historique d'un dépôt public** (aussi dans `integration-85`, `cloud5b-suite` et les trois branches du banc ci-dessus) : retirer les fichiers ne les efface pas ; purger l'historique est une décision du fondateur. `origin/main` n'a aucun zip.
+- E-mails en `taqinor.local` / `example.invalid`, noms et téléphones de démonstration.
+- 640 fichiers ajoutés, 104,9 Mo (png 77,7 ; zip 20,1). **49 images blanches sur 513**, toutes citées comme preuve. Dans `2026-12-24-b8fbad309.md` : **15 des 27 étapes « PASS » citent une image blanche (12) ou absente (3).** Image de 1298 : mode Expert alors que la tâche parle du mode Guidé. De vraies captures existent sous `ACAL/captures/` mais l'enregistrement ne les cite pas.
+- Aucune coche, aucun code produit. Pour entrer : branche neuve sans les zips ni `env.sh`, citant les vraies captures.
+
+## `lot69/cloud6b-suite` @ `ccb424ec00` — juge Opus : **NE PEUT PAS ENTRER** (3 motifs sur 3 tiennent) ; **rectification d'un motif du banc**
+
+- **Rectification** : j'avais écrit que la branche « recrée » la ligne Transport supprimée d'un devis envoyé. **Faux : c'est déjà le comportement de 86** (ligne recréée à 1 000 HT quand elle manque sans marque de retrait). La branche n'en change que le PRIX, par le barème de la ville :
+
+| Ligne Transport absente sans marque, resynchro 8 → 10 panneaux | TTC avant | 86 | avec la branche (ligne HT) |
+|---|---|---|---|
+| Fès | 47 600 | 53 800 | 55 000 (2 000) |
+| Casablanca | 47 600 | 53 800 | 53 700 (900) |
+| Dakhla | 47 600 | 53 800 | 59 800 (5 950) |
+
+  Confirmé par la vraie route `sync-layout` sur un devis ENVOYÉ (Fès, Casablanca). Identiques entre 86 et la fusion : relecture simple (27/27), ligne gardée, ligne retirée par le geste (jamais recréée), devis accepté (409). Fichier interdit `composition.py`, sans décision.
+- `plan_taille.py:3` « Règle du fondateur » sans identifiant ; 10 conflits sur `091e03c848`, 13 sur `e364843d26` (`EtapeToit.jsx` n'est pas mécanique).
+- **Le bon, confirmé** : `af18f5501f` — carte de taille = devis sur **63 cas sur 63** avec la branche, **0 sur 63 sur 86** (exemple : 86 affiche 97 500 et écrit 106 500 ; la branche 99 100 des deux côtés). **Ce défaut de 86 reste donc ouvert tant que ce correctif n'entre pas.**
+- Fusion locale : Django 512 verts, vitest 1 295, `node --test` 64, gardes rc 0 ; aucun test affaibli parmi ceux lus (7 fichiers sur 63). `useAtelierBoot.test.js` passé en fins de ligne CRLF (cache 22 lignes changées).
