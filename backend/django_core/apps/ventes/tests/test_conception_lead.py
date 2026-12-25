@@ -66,7 +66,7 @@ VALEURS_SOLAIRES = {
 }
 #: La table §2 en agricole (la pompe remplace taille / matériel / bilan).
 VALEURS_POMPAGE = {'nb_panneaux', 'puissance_kwc', 'pompe', 'variateur', 'm3_jour'}
-CLES_CORPS_APERCU = {'lead', 'calepinage', 'entrees', 'imposes', 'investissement'}
+CLES_CORPS_APERCU = {'lead', 'calepinage', 'devis', 'entrees', 'imposes', 'investissement'}
 #: ADEV137 — la forme des champs imposés de ``POST devis/auto/`` (celle du moteur).
 CLES_IMPOSES = {'nb_panneaux', 'panneau_produit_id', 'onduleur_produit_id', 'onduleur_kw',
                 'onduleur_phase', 'batterie_produit_id', 'batterie_kwh'}
