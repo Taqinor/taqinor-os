@@ -382,3 +382,75 @@ def resume_portail_client(company, client_id):
         'prochaine_echeance': (
             prochaine_echeance.isoformat() if prochaine_echeance else None),
     }
+
+
+# ── Devis signé et reçu d'acompte de la page de suivi du chantier ───────────
+#
+# Décision du fondateur (25/12/2026) : le lien de suivi suffit pour ouvrir ces
+# deux PDF, prix compris. La page elle-même reste sans aucun montant : seuls
+# ``documents_du_chantier`` (libellés et dates) y sort, jamais un chiffre.
+
+def _devis_signe_du_chantier(devis_id, company):
+    """Le devis ACCEPTÉ en vigueur de la vente (chaîne de révision), borné
+    société, ou ``None``."""
+    from .selectors import devis_de_la_societe, instantane_accepte_en_vigueur
+    signe = instantane_accepte_en_vigueur(devis_id, company)
+    return devis_de_la_societe(signe['devis_id'], company) if signe else None
+
+
+def _premier_acompte(devis):
+    """Le premier paiement d'acompte COMPTÉ de la vente, ou ``None`` : réglé
+    directement sur une facture d'acompte non annulée de ce devis. Un paiement
+    rejeté ou annulé, et un remboursement (montant négatif), ne comptent pas."""
+    from .models import Facture, Paiement
+    from .selectors import factures_de_la_vente
+    factures = [f.pk for f in factures_de_la_vente(devis)
+                if f.devis_id and f.type_facture == Facture.TypeFacture.ACOMPTE]
+    if not factures:
+        return None
+    return (Paiement.objects
+            .filter(company_id=devis.company_id, facture_id__in=factures, montant__gt=0)
+            .exclude(statut__in=Paiement.STATUTS_NON_COMPTES)
+            .order_by('date_paiement', 'id').first())
+
+
+def documents_du_chantier(devis_id, company):
+    """Ce que la page de suivi peut proposer, SANS aucun montant :
+    ``{'devis_id', 'date_acceptation', 'acompte_le'}`` ou ``None`` sans devis
+    accepté. ``acompte_le`` est ``None`` sans acompte encaissé."""
+    devis = _devis_signe_du_chantier(devis_id, company)
+    if devis is None:
+        return None
+    acompte = _premier_acompte(devis)
+    return {'devis_id': devis.pk, 'date_acceptation': devis.date_acceptation,
+            'acompte_le': acompte.date_paiement if acompte else None}
+
+
+def pdf_devis_signe(devis_id, company):
+    """``(octets, nom de fichier)`` du devis signé, ou ``None`` sans devis
+    accepté : l'exemplaire figé à la signature, à défaut le moteur
+    ``/proposal`` au format du dernier rendu. Aucun autre rendu de devis."""
+    devis = _devis_signe_du_chantier(devis_id, company)
+    if devis is None:
+        return None
+    from .public_views import _octets_pdf_signe
+    octets = _octets_pdf_signe(devis)
+    if octets is None:
+        from .domain.pdf_signe import options_du_dernier_rendu
+        from .quote_engine import clean_pdf_options, generate_premium_devis_pdf
+        from .utils.pdf import download_pdf
+        octets = download_pdf(generate_premium_devis_pdf(
+            devis.pk, clean_pdf_options(options_du_dernier_rendu(devis)), persist=False))
+    return octets, f'Devis_{devis.reference}.pdf'
+
+
+def pdf_recu_acompte(devis_id, company):
+    """``(octets, nom de fichier)`` du reçu existant (``generate_recu_pdf``)
+    du premier acompte de la vente, ou ``None`` sans acompte encaissé."""
+    devis = _devis_signe_du_chantier(devis_id, company)
+    acompte = _premier_acompte(devis) if devis is not None else None
+    if acompte is None:
+        return None
+    from .utils.pdf import generate_recu_pdf
+    octets = generate_recu_pdf(acompte)
+    return octets, f"Recu_acompte_{acompte.numero_recu or 'client'}.pdf"
