@@ -53,7 +53,9 @@ def _checklists(company, installation_ids):
 
 
 def _photos(company, interventions):
-    """``({iv: nb de photos}, {iv: {créneaux couverts}})`` — une requête."""
+    """``({iv: nb de photos}, {iv: {créneaux couverts}})`` — une requête. Une
+    photo est une IMAGE (règle de ``photos_client._images``) : le son d'un
+    mémo, joint à la même intervention, n'en est pas une (RF2-3)."""
     from django.contrib.contenttypes.models import ContentType
     from apps.records.models import Attachment
     from .field_services import _slot_of_attachment
@@ -63,8 +65,9 @@ def _photos(company, interventions):
     for att in (Attachment.objects
                 .filter(company=company, content_type=ct,
                         object_id__in=[i.pk for i in interventions])
-                .only('object_id', 'filename')):
-        nb[att.object_id] += 1
+                .only('object_id', 'filename', 'mime')):
+        if (att.mime or '').startswith('image/'):
+            nb[att.object_id] += 1
         creneaux[att.object_id].add(_slot_of_attachment(att))
     return nb, creneaux
 
