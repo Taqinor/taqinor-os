@@ -192,14 +192,19 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   // G6 — une pose se redate d'ici : glisser, ou le bouton. De plusieurs jours, elle bouge en
   // entier : la fenêtre dit chaque jour d'arrivée avant d'écrire (PLA4-M5).
   const redatable = Boolean(onRedater) && c.type === 'pose' && !sansIntervention
+  // T8-2 — rien ne manque, mais tout n'est pas arrivé : le Matériel dit ce jour « manque »,
+  // la carte dit la livraison attendue (servie).
+  const arrivee = c.materiel_en_route?.livraison_prevue
+  const livraison = c.materiel_en_route ? (arrivee ? `Livraison ${abrege(arrivee)} ${quantieme(arrivee)}` : 'Matériel en route') : null
   const lien = (
     <Link to={`/chantiers?id=${c.installation_id}`} draggable={redatable ? false : undefined} className="pl-carte" data-retard={c.retard_jours > 0 ? 'oui' : undefined} data-conflit={conflit ? 'oui' : undefined} data-attente={attente ? 'oui' : undefined} data-hors-recherche={estompe ? 'oui' : undefined}
-      title={[c.client, [c.ville, c.type_libelle, ...taille].filter(Boolean).join(' · '), quand, c.materiel_manques > 0 && `${c.materiel_manques} ${pluriel(c.materiel_manques, 'article')} à commander`].filter(Boolean).join(' — ')}>
+      title={[c.client, [c.ville, c.type_libelle, ...taille].filter(Boolean).join(' · '), quand, c.materiel_manques > 0 && `${c.materiel_manques} ${pluriel(c.materiel_manques, 'article')} à commander`, livraison].filter(Boolean).join(' — ')}>
       <span className="pl-carte__client">{etiree && c.ville ? `${c.client} — ${c.ville}` : c.client}</span>
       {detailLie && <span className="pl-carte__detail">{detailLie}</span>}
       {!etiree && rangs && <span className="pl-carte__detail">{rangs}</span>}
       {risques.map((r) => <span key={r.date} className="pl-carte__alerte" title={r.texte}>{`${causesDe([r]).join(' et ') || 'Météo à risque'} ${(r.causes ?? []).length > 1 ? 'annoncés' : (r.causes ?? [])[0] === 'vent' ? 'annoncé' : 'annoncée'}${etiree ? ` ${abrege(r.date)} ${quantieme(r.date)}` : ''}`}</span>)}
       {c.materiel_manques > 0 && <span className="pl-carte__alerte">{`${c.materiel_manques} ${c.materiel_manques > 1 ? 'manquent' : 'manque'}`}</span>}
+      {livraison && <span className="pl-carte__alerte">{livraison}</span>}
       {c.retard_jours > 0 && <span className="pl-case__alerte"><Alerte />{`En retard de ${c.retard_jours} ${pluriel(c.retard_jours, 'jour')}`}</span>}
       {attente && <span className="pl-carte__alerte">{etiree && <span className="pl-carte__rond" aria-hidden="true" />}{attente}</span>}
     </Link>

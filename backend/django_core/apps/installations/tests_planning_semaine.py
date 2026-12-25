@@ -799,6 +799,26 @@ class RelectureProduitPlanningTests(TestCase):
         self.assertEqual([cartes[a.id][1][c] for c in cles], [12, 2, 2])
         self.assertEqual([cartes[b.id][1][c] for c in cles], [None, None, None])
 
+    def test_t82_carte_dit_la_livraison_attendue(self):
+        """T8-2 — Ferme Aït Lahcen, livrée la veille de la pose : le Matériel
+        disait « manque », la carte rien. ROUGE sans la correction : pas de clé.
+        ``null`` quand un article manque vraiment ou que tout est là."""
+        from unittest import mock
+        from apps.installations import planning_semaine as module
+        ferme, sans_date, manque = (self._chantier(n) for n in ('Ferme', 'Sans date', 'Manque'))
+
+        def resume(etat, manques=0):
+            return {'manques': manques, 'etat': etat}
+        with mock.patch.object(module, 'resumes_materiel', return_value={
+                ferme.pk: resume('en_route'), sans_date.pk: resume('en_route'),
+                manque.pk: resume('a_commander', 1)}), \
+                mock.patch.object(module, '_livraisons_prevues',
+                                  return_value={ferme.pk: datetime.date(2026, 12, 27)}) as lues:
+            dits = module._complements(self.company, [ferme, sans_date, manque], self.user)
+        self.assertEqual([dits[c.pk]['materiel_en_route'] for c in (ferme, sans_date, manque)],
+                         [{'livraison_prevue': '2026-12-27'}, {'livraison_prevue': None}, None])
+        self.assertEqual({c.pk for c in lues.call_args[0][0]}, {ferme.pk, sans_date.pk})
+
     def test_raison_du_jour_hache_dans_la_charge(self):
         """« Véhicule au garage » : la charge ne donnait que des dates (échoue
         sans la correction), la raison et le dernier jour y sont."""

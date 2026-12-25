@@ -30,7 +30,7 @@ from .entete_chantier import equipes_des_chantiers
 from .indisponibilites import indisponibilites_actives
 from .models import Equipe, IndisponibiliteRessource, Installation, Intervention
 from .prochaine_action import preparations_chantiers
-from .carte_chantier import initiale_equipe, position_du_site, resumes_materiel
+from .carte_chantier import _livraisons_prevues, initiale_equipe, position_du_site, resumes_materiel
 from .nom_client import nom_personne
 from .permissions import lit_seulement_l_etat, peut_modifier_la_fiche
 from .selectors_lot import (
@@ -407,7 +407,9 @@ def _complements(company, chantiers, user):
     """``{pk: {...}}`` : ce que la carte dit de son chantier, lu EN LOT aux
     sources des autres écrans, jamais recalculé ici : ``nb_panneaux``
     (nomenclature gelée), ``materiel_manques`` (``resumes_materiel``, la liste
-    des chantiers), ``retard_jours`` (``retard_du_chantier``) et
+    des chantiers), ``materiel_en_route`` (rien ne manque mais tout n'est pas
+    arrivé : ``{livraison_prevue}``, date ``null`` si le fournisseur ne l'a pas
+    dite ; ``null`` sinon), ``retard_jours`` (``retard_du_chantier``) et
     ``confirmation`` (``confirmations_date_pose``, ACHT1902)."""
     from core.dates import aujourd_hui_local
     from .confirmation_pose import confirmations_date_pose
@@ -419,12 +421,17 @@ def _complements(company, chantiers, user):
     jour = aujourd_hui_local()
     panneaux, resumes = _panneaux(company, chantiers), resumes_materiel(chantiers)
     poses = poses_par_chantier(chantiers)
+    en_route = {pk for pk, r in resumes.items() if r and r['etat'] == 'en_route'}
+    livraisons = _livraisons_prevues([c for c in chantiers if c.pk in en_route])
     # Même garde que la route des confirmations : pas au lecteur « état seulement ».
     confirmations = {} if lit_seulement_l_etat(user) else {
         f['installation']: {cle: f[cle] for cle in ('etat', 'date', 'date_proposee')}
         for f in confirmations_date_pose(chantiers, jour=jour)}
     return {i.pk: {'nb_panneaux': panneaux.get(i.pk),
                    'materiel_manques': (resumes.get(i.pk) or {}).get('manques'),
+                   'materiel_en_route': {
+                       'livraison_prevue': livraisons[i.pk].isoformat() if i.pk in livraisons else None,
+                   } if i.pk in en_route else None,
                    'retard_jours': retard_du_chantier(i, jour, poses.get(i.pk, []))['jours'],
                    'confirmation': confirmations.get(i.pk)} for i in chantiers}
 
@@ -435,6 +442,7 @@ def _cles_du_chantier(complement, est_une_pose):
     ``null`` sur une carte qui n'est pas une pose."""
     return {'nb_panneaux': complement['nb_panneaux'],
             'materiel_manques': complement['materiel_manques'],
+            'materiel_en_route': complement['materiel_en_route'],
             'retard_jours': complement['retard_jours'],
             'confirmation_client': complement['confirmation'] if est_une_pose else None}
 
