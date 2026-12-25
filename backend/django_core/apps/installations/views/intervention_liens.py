@@ -493,6 +493,23 @@ def modifier_la_reserve(reserve, interv, request):
     return reserve
 
 
+def rouvrir_la_reserve(reserve, interv, statut, resolution, request):
+    """F16 — la réserve n'est plus levée ; une ligne au fil du chantier, comme
+    pour la levée (``services.lever_reserve_chantier``). Déjà ouverte : son
+    texte seul est écrit, sans ligne."""
+    from django.db import transaction
+    from .. import activity
+    from ..models import Reserve
+    chantier, etait_levee = interv.installation, reserve.statut == Reserve.Statut.RESOLUE
+    with transaction.atomic():
+        reserve.statut, reserve.resolue_le = statut, None
+        reserve.resolution = texte_garde(reserve, 'resolution', resolution, request)
+        reserve.save(update_fields=['statut', 'resolution', 'resolue_le'])
+        if etait_levee and chantier is not None:
+            activity.log_note(chantier, request.user,
+                              f'Réserve rouverte : {reserve.description}', cite='reserve')
+
+
 def devis_de_reserve(reserve, interv, user):
     """XFSM18/ACNC34 — devis de réparation d'une réserve, garde jugée sur la
     réserve relue SOUS VERROU (deux clics croisés : un seul devis). Renvoie

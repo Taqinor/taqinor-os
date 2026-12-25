@@ -1893,9 +1893,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if statut == Reserve.Statut.RESOLUE:  # ACSV40 — une seule porte de levée (auteur, chatter, 409)
             lever_reserve_chantier(reserve, request.user, resolution=resolution)
         else:
-            reserve.statut, reserve.resolue_le = statut, None
-            reserve.resolution = intervention_liens.texte_garde(reserve, 'resolution', resolution, request)
-            reserve.save(update_fields=['statut', 'resolution', 'resolue_le'])
+            intervention_liens.rouvrir_la_reserve(reserve, interv, statut, resolution, request)
         return Response(ReserveSerializer(
             reserve, context={'request': request}).data)
 

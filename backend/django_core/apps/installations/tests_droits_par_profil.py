@@ -251,6 +251,30 @@ class ReservesEtMemosTests(SimpleTestCase):
                 'core.passe_outre.accorde', return_value=False), self.assertRaises(ConflitEtat):
             par_l_equipe(None, reserve(statut='resolue', resolue_le=jour))
 
+    def test_rouvrir_une_reserve_laisse_une_ligne_au_fil_du_chantier(self):
+        import contextlib
+        from types import SimpleNamespace as N
+        from apps.installations.views import intervention
+        chantier = N(pk=1, reference='CH-1')
+        for avant, installation, lignes in (
+                ('resolue', chantier, 1), ('ouverte', chantier, 0), ('resolue', None, 0)):
+            reserve = mock.MagicMock(description='Rayure', pk=7, statut=avant, installation=None)
+            vue = intervention.InterventionViewSet()
+            vue.get_object = lambda chantier=installation: N(pk=3, company=None, installation=chantier)
+            requete = self._requete(reserve=7, statut='ouverte')
+            with self.subTest(avant=avant, chantier=installation is not None), mock.patch(
+                    'apps.installations.views.intervention_liens.reserve_en_vigueur', return_value=reserve), mock.patch(
+                    'django.db.transaction.atomic', contextlib.nullcontext), mock.patch(
+                    'apps.installations.views.intervention_liens.texte_garde', return_value=''), mock.patch(
+                    'apps.installations.activity.log_note') as note, mock.patch.object(
+                    intervention, 'ReserveSerializer', return_value=N(data={})):
+                self.assertEqual(vue.resoudre_reserve(requete, pk=3).status_code, 200)
+            self.assertEqual((reserve.statut, reserve.resolue_le), ('ouverte', None))
+            reserve.save.assert_called_once_with(update_fields=['statut', 'resolution', 'resolue_le'])
+            self.assertEqual(note.call_count, lignes)
+            if lignes:
+                note.assert_called_once_with(chantier, requete.user, 'Réserve rouverte : Rayure', cite='reserve')
+
 
 class RoutesSoeursParProfilTests(TestCase):
     JOUR = datetime.date.today() + datetime.timedelta(days=12)
