@@ -59,9 +59,10 @@ export function lundisDuMois(mois) {
 
 // La réponse du client, SERVIE à l'identique sur chaque jour de la pose (`confirmation_client`) :
 // une seule lecture pour les vues Semaine, Mois et Carte.
+export const ATTENTE = 'Client à confirmer'
 export function attenteClient(c) {
   const k = c.confirmation_client
-  if (k?.etat === 'a_confirmer') return 'Client à confirmer'
+  if (k?.etat === 'a_confirmer') return ATTENTE
   if (k?.etat === 'autre_date_proposee') return k.date_proposee ? `Le client propose le ${abrege(k.date_proposee)} ${quantieme(k.date_proposee)} ${moisFr(k.date_proposee)}` : 'Le client propose une autre date'
   return null
 }
@@ -114,7 +115,7 @@ export function remedesDe(semaines) {
       const pris = vus.has(cle)
       vus.add(cle)
       const carte = cartes.find((c) => c.installation_id === x.installation_id && (k.cartes ?? []).includes(c.intervention_id))
-      return { ...x, conflit: k, pris, materiel_manques: carte?.materiel_manques, replanifier: true, ancienne_date: k.date, intervention_id: carte?.intervention_id, jour_total: carte?.jour_total,
+      return { ...x, conflit: k, pris, materiel_manques: carte?.materiel_manques, materiel_en_route: carte?.materiel_en_route, replanifier: true, ancienne_date: k.date, intervention_id: carte?.intervention_id, jour_total: carte?.jour_total,
         ligne: { equipe_id: k.equipe_id }, jalon: jalonsAvant(jalons.filter((j) => j.installation_id === x.installation_id), x.date)[0],
         client: carte?.client ?? cartes.find((c) => c.installation_id === x.installation_id)?.client ?? x.reference,
         modifiable: (k.cartes ?? []).every((id) => cartes.find((c) => c.intervention_id === id)?.peut_modifier !== false) }
@@ -131,11 +132,10 @@ export const moisVoisin = (mois, n) => {
 // cartes du même chantier et du même type qui se suivent dans la ligne forment un segment.
 // Un segment étiré prend le premier rang libre sur ses jours ; ce qui tient dans UN jour
 // s'empile dessous, dans la pile de ce jour : la hauteur d'un jour ne pousse plus les autres.
-// Un jour où cette pose est en double coupe la carte étirée (L4-PLA-1) : sa part de ce jour va dans
-// le cadre rouge avec l'autre chantier, et le cadre montre les deux noms.
-export function rangerBande(eq, jours, absences, proposes, conflits = []) {
+// Un conflit ne coupe pas la carte : elle passe au-dessus, sur son rang, et le cadre rouge du jour,
+// dans la pile, nomme les deux chantiers (`nomsDuCadre`).
+export function rangerBande(eq, jours, absences, proposes) {
   const segments = []
-  const enRouge = (c, j) => conflits.some((k) => k.genre !== 'absence' && k.date === j.date && (k.cartes ?? []).includes(c.intervention_id))
   for (const x of absences) {
     jours.forEach((j, i) => {
       if (!(x.jours ?? []).includes(j.date)) return
@@ -147,7 +147,7 @@ export function rangerBande(eq, jours, absences, proposes, conflits = []) {
   jours.forEach((j, i) => {
     for (const c of (eq.jours ?? []).find((x) => x.date === j.date)?.cartes ?? []) {
       const attente = attenteClient(c)
-      const suite = c.intervention_id == null || enRouge(c, j) ? null : segments.find((g) => g.cartes && g.fin === i - 1 && !enRouge(g.cartes.at(-1), jours[i - 1]) && g.attente === attente
+      const suite = c.intervention_id == null ? null : segments.find((g) => g.cartes && g.fin === i - 1 && g.attente === attente
         && g.cartes[0].intervention_id != null && g.cartes[0].installation_id === c.installation_id && g.cartes[0].type === c.type)
       if (suite) { suite.fin = i; suite.cartes.push(c) } else segments.push({ cartes: [c], attente, debut: i, fin: i })
     }
@@ -167,6 +167,13 @@ export function rangerBande(eq, jours, absences, proposes, conflits = []) {
   }
   const piles = jours.map((_, i) => ({ sous: pris[i].size ? Math.max(...pris[i]) + 1 : 0, segments: segments.filter((g) => g.debut === i && g.fin === i) }))
   return { segments, etires, piles }
+}
+// Les chantiers d'un conflit qui n'ont pas leur propre carte dans la pile du jour : celui de la carte
+// étirée qui passe au-dessus, celui d'une autre ligne. Le cadre les écrit, il se lit donc seul.
+export function nomsDuCadre(pile, conflits, cartesServies) {
+  const ids = conflits.flatMap((k) => k.cartes ?? [])
+  const vus = new Set(pile.segments.flatMap((g) => (g.cartes ?? []).map((c) => c.installation_id)))
+  return cartesServies.filter((c) => c.intervention_id != null && ids.includes(c.intervention_id) && !vus.has(c.installation_id) && vus.add(c.installation_id))
 }
 export const place = (g) => (g.fin > g.debut ? { gridColumn: `${g.debut + 2} / ${g.fin + 3}`, gridRow: g.rang + 1, ...(g.rang ? { marginTop: 0 } : {}) } : undefined)
 
@@ -255,6 +262,12 @@ export const direSansMessage = (err) => {
   return texte ? `Aucun message au client : ${minuscule(texte)}` : undefined
 }
 
+// « À placer » ne liste que des chantiers sans date de pose : le compte est celui des prêts de CETTE liste.
+export const direPrets = (liste) => {
+  const nb = liste.filter((p) => p.prete).length
+  return nb ? `${nb} ${pluriel(nb, 'prêt')} à poser, sans date` : 'Aucun prêt à poser'
+}
+
 // Semaine peu chargée : la place ne manque pas, les cartes prennent toute leur hauteur.
 export const auLarge = (lignes, aPlacer, conflits) => (lignes.length <= 3 && (aPlacer ?? []).length <= 2 && (conflits ?? []).length <= 1 ? 'oui' : undefined)
 export const cleLigne = (eq) => `e${eq.equipe_id ?? ''}t${eq.technicien_id ?? ''}`
@@ -317,7 +330,10 @@ export function compteDuPropose(id, noms, comptes) {
 export const enPersonnes = (noms) => ((noms ?? []).length ? noms.join(' et ') : 'La personne')
 // E15 — pourquoi CE créneau : la règle du serveur (`propositions_chantier`), dite en clair. Ni la
 // charge ni la distance ne sont servies : aucun chiffre n'est écrit.
-export const raisonRemede = (x) => `Pourquoi : ${x.nom_personne?.trim() || x.technicien_nom || 'cette personne'} n’a ni chantier ni absence ce jour-là, et figure parmi les moins chargés.${x.materiel_manques === 0 ? ' Le matériel est complet.' : x.materiel_manques > 0 ? ` Attention : ${x.materiel_manques} ${pluriel(x.materiel_manques, 'article')} à commander avant.` : ''}`
+// L'état du matériel, tel que la carte du même chantier le sert ; inconnu : rien.
+export const materielRemede = (x) => (x.materiel_manques > 0 ? `${x.materiel_manques} ${pluriel(x.materiel_manques, 'article')} à commander`
+  : x.materiel_en_route ? 'matériel en route' : x.materiel_manques === 0 ? 'matériel arrivé' : null)
+export const raisonRemede = (x) => `Pourquoi : ${x.nom_personne?.trim() || x.technicien_nom || 'cette personne'} n’a ni chantier ni absence ce jour-là, et figure parmi les moins chargés.${x.materiel_manques > 0 ? ` Attention : ${materielRemede(x)} avant.` : materielRemede(x) ? ` ${majuscule(materielRemede(x))}.` : ''}`
 export const enLettres = (n) => EN_LETTRES[n] ?? n
 // Qui est en double : une équipe, ou une ou plusieurs PERSONNES (`genre: personne`), dont les
 // cartes peuvent être sur deux lignes. Le conflit se lit donc par ses cartes, pas par l'équipe.

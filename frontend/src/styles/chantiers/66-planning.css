@@ -13,15 +13,18 @@
 .chantiers-v2 .pl-autres { position: relative; }
 .chantiers-v2 .pl-autres__bouton {
   display: inline-flex; align-items: center; gap: 6px; min-height: var(--ch-cible); padding: 0 12px;
-  border-radius: var(--ch-rayon-bouton); border: 1px solid var(--ch-filet-fort); background: var(--ch-surface);
-  font-size: 13px; font-weight: 600; color: var(--ch-texte-1); cursor: pointer; list-style: none;
+  border-radius: var(--ch-rayon-bouton); background: transparent;
+  font-size: 13px; font-weight: 600; color: var(--ch-texte-2); cursor: pointer; list-style: none;
 }
 .chantiers-v2 .pl-autres__bouton::-webkit-details-marker { display: none; }
 .chantiers-v2 .pl-autres__menu {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: var(--z-dropdown);
-  display: flex; flex-direction: column; gap: 2px; min-width: 240px; margin: 0; padding: 6px; list-style: none;
+  display: flex; flex-direction: column; gap: 2px; min-width: 240px; padding: 6px;
   border-radius: 12px; background: var(--ch-surface); box-shadow: var(--ch-ombre-posee); border: 1px solid var(--ch-filet);
 }
+.chantiers-v2 .pl-autres__menu > ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.chantiers-v2 .pl-autres__geste { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-autres__geste:empty { display: none; }
 .chantiers-v2 .pl-autres__choix {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--ch-cible); padding: 0 10px;
   border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 14px; color: var(--ch-texte-1); text-align: left; cursor: pointer;
@@ -125,8 +128,8 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   margin-top: 8px; padding: 4px 4px 8px; border: solid var(--ch-refus); border-width: 2px; border-radius: var(--ch-rayon-tuile);
   background: color-mix(in srgb, var(--ch-refus) 5%, transparent);
 }
-.chantiers-v2 .pl-pile[data-conflit='oui'][data-sous='oui'] { margin-top: 0; padding-top: 0; border-top-width: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
-.chantiers-v2 .pl-cadre-haut { margin: 8px 4px 0; border: 2px solid var(--ch-refus); border-bottom: 0; border-radius: var(--ch-rayon-tuile) var(--ch-rayon-tuile) 0 0; pointer-events: none; }
+/* Un chantier du conflit dont la carte passe au-dessus, ou est sur une autre ligne : son nom entier. */
+.chantiers-v2 .pl-cadre__nom { padding: 0 2px; font-size: 13px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; pointer-events: auto; }
 /* Geste discret sous une carte ou dans un dialogue (« Changer la date », « Valider »). */
 .chantiers-v2 .pl-lien { align-self: flex-start; min-height: var(--ch-cible); padding: 0 6px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: var(--ch-texte-2); text-align: left; text-decoration: underline; cursor: pointer; }
 /* Sur UNE ligne dans une carte de 93 px : elle ne touche plus le contour pointillé. */
@@ -202,8 +205,6 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 .chantiers-v2 .pl-indispo__libelle { max-width: 100%; padding: 2px 6px; border-radius: 6px; background: var(--ch-surface); font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--ch-texte-1); overflow-wrap: anywhere; }
 .chantiers-v2 .pl-indispo__qui { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
 .chantiers-v2 .pl-indispo__retirer { min-height: var(--ch-cible); padding: 0 6px; margin: -6px 0 -8px -6px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: var(--ch-texte-2); text-decoration: underline; cursor: pointer; }
-.chantiers-v2 .pl-barre .pl-barre__geste { flex: 0 0 auto; margin-left: auto; padding: 0 12px; font-size: 13px; white-space: nowrap; }
-.chantiers-v2 .pl-barre__geste + .pl-vues { margin-left: 0; }
 .chantiers-v2 .pl-carte {
   flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; min-height: var(--ch-cible); min-width: 0; overflow: hidden; hyphens: manual; padding: 6px 7px 7px 8px;
   border-radius: var(--ch-rayon-puce); border-left: 4px solid var(--ch-navy);
@@ -332,9 +333,9 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 .chantiers-v2 .pl-charge__equipe { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 .chantiers-v2 .pl-charge__ligne { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 600; }
 /* Le nom de l'équipe se lit en entier ; une longue liste de jours passe à la ligne. */
-.chantiers-v2 .pl-charge__ligne > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.chantiers-v2 .pl-charge__ligne strong { font: 700 16px var(--ch-police-titre); }
-.chantiers-v2 .pl-charge__ligne em { flex: 0 100 auto; min-width: 84px; font-style: normal; font-weight: 400; font-size: 12px; color: var(--ch-texte-3); }
+.chantiers-v2 .pl-charge__ligne > span { flex: 0 0 auto; max-width: 60%; overflow-wrap: anywhere; }
+.chantiers-v2 .pl-charge__ligne strong { margin-left: auto; font: 700 16px var(--ch-police-titre); }
+.chantiers-v2 .pl-charge__ligne em { flex: 0 100 auto; text-align: right; font-style: normal; font-weight: 400; font-size: 12px; color: var(--ch-texte-3); }
 .chantiers-v2 .pl-charge__barre { display: flex; gap: 3px; }
 .chantiers-v2 .pl-charge__barre span { flex: 1; height: 8px; border-radius: 3px; background: var(--ch-surface-2); }
 .chantiers-v2 .pl-charge__barre [data-etat='occupe'] { background: var(--ch-navy); }
@@ -415,25 +416,33 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-placer:has(> .pl-placer__item ~ .pl-placer__item ~ .pl-placer__item) > .pl-placer__item { padding: 3px 6px 3px 10px; margin-bottom: 4px; }
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-placer:has(> .pl-placer__item ~ .pl-placer__item ~ .pl-placer__item) .pl-placer__texte { line-height: 1.2; }
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-placer:has(> .pl-placer__item ~ .pl-placer__item ~ .pl-placer__item) .pl-placer__dossier { margin: -14px 0; }
+  /* Quatre cartes entières tiennent : le mode d'emploi reste au bas du cadre, le compte des autres sur sa ligne haute. */
+  .ch-coque[data-cadre='plein'] .pl-placer__aide[data-colle='oui'] { position: sticky; bottom: calc(-1 * var(--pl-bas, 8px)); z-index: 1; margin-bottom: calc(-1 * var(--pl-bas, 8px)); padding-bottom: var(--pl-bas, 8px); background: var(--ch-surface); }
+  .ch-coque[data-cadre='plein'] .pl-placer__aide > .pl-placer__reste { position: absolute; inset: 0 0 auto; }
+  .ch-coque[data-cadre='plein'] .pl-placer__aide > .pl-placer__reste > button { height: 14px; min-height: 0; padding: 0; line-height: 14px; background: var(--ch-surface); }
+  .ch-coque[data-cadre='plein'] .pl-placer__aide > .pl-placer__reste > button::before { inset: -30px 0 0; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-placer:has(> .pl-placer__item ~ .pl-placer__item ~ .pl-placer__item) > .pl-placer__aide { padding-top: 3px; line-height: 15px; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-placer:has(> .pl-placer__item ~ .pl-placer__item ~ .pl-placer__item) > .pl-placer__aide[data-colle='oui'] { padding-bottom: 3px; }
   .ch-coque[data-cadre='plein'] .pl-conflit__texte--aussi { font-size: 12px; }
   .ch-coque[data-cadre='plein'] .pl-charge { flex: 0 0 auto; }
   .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-charge { padding: 12px 18px 6px; }
   .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-cote__titre { margin-bottom: 5px; }
   /* Quatre équipes et deux cartes au plus (`data-aise`) : la place ne manque pas, les cartes de droite
      gardent les espaces de la maquette. */
-  .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer { padding: 16px 20px 12px; }
+  .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer { --pl-bas: 12px; padding: 16px 20px 12px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer__reste { bottom: -12px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-placer__item { padding: 9px 14px 9px 10px; margin-bottom: 8px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-charge { padding: 16px 20px 8px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-aise='oui'] .pl-charge__equipe { gap: 5px; margin-bottom: 8px; }
   .ch-coque[data-cadre='plein'] .pl-cote:not([data-aise='oui']) .pl-charge__equipe { gap: 2px; margin-bottom: 6px; }
   /* Cinq équipes et plus sous un conflit : une équipe sans jour pris tient sur une ligne, sa barre vide au
-     bout, et les lignes se serrent. Tout reste écrit ; la place rendue va à « À placer ». */
+     milieu et son compte au bord droit, comme les autres, et les lignes se serrent. Tout reste écrit ; la place rendue va à « À placer ». */
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) .pl-charge__ligne { line-height: 16px; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe { margin-bottom: 4px; }
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) :is(.pl-charge__double, .pl-charge__absence) { line-height: 14px; }
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) { flex-direction: row; align-items: center; gap: 10px; }
-  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) > .pl-charge__ligne { flex: 1 1 auto; }
-  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) .pl-charge__ligne em { min-width: 0; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) > .pl-charge__ligne { display: contents; }
+  .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) .pl-charge__ligne > :is(strong, em) { order: 1; }
   .ch-coque[data-cadre='plein'] .pl-conflit ~ .pl-charge:has(> .pl-charge__equipe:nth-of-type(5)) > .pl-charge__equipe:not(:has([data-etat='occupe'], [data-etat='double'], [data-etat='absence'], .pl-charge__double, .pl-charge__absence)) > .pl-charge__barre { flex: 0 0 140px; }
   /* Des bandes plus serrées : toutes les lignes de la semaine à l'écran. Les lignes du haut (barre,
      jours, météo) et la légende gardent, elles, les hauteurs de la maquette (T12-PLA-1). */
@@ -454,7 +463,11 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-pile[data-sous='oui'] { margin-top: 0; }
   .ch-coque[data-cadre='plein'] .pl-pile > .pl-rang { margin: 0; }
   .ch-coque[data-cadre='plein'] .pl-pile[data-conflit='oui'] { padding-bottom: 4px; }
-  .ch-coque[data-cadre='plein'] .pl-cadre-haut { margin-top: 4px; }
+  /* Le cadre prend la largeur du jour : « Usine Atlas Plast » s'y lit sur une ligne. */
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-pile[data-conflit='oui'] { gap: 3px; margin-inline: 2px; padding: 3px 2px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-cadre__nom { font-size: 12px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-pile[data-conflit='oui'] .pl-case__alerte { display: block; padding: 0 2px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-pile[data-conflit='oui'] .pl-case__alerte > svg { display: inline-block; margin: 0 4px 0 0; vertical-align: -2px; }
   /* Plein cadre : « Changer la date » est un signe au coin bas droit de la carte (cible de 44 px),
      plus une ligne sous elle : toute la semaine tient au-dessus du pli. */
   .ch-coque[data-cadre='plein'] .pl-rang[data-geste='oui'] { position: relative; }
@@ -462,6 +475,8 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-carte__geste > svg { display: block; width: 16px; height: 16px; }
   .ch-coque[data-cadre='plein'] .pl-carte__geste > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ch-coque[data-cadre='plein'] .pl-rang[data-geste='oui'] > .pl-carte > :last-child::after { content: ''; flex: 0 0 auto; display: inline-block; width: 20px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-pile[data-conflit='oui'] .pl-carte { padding-left: 6px; padding-right: 4px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-pile[data-conflit='oui'] > .pl-rang[data-geste='oui'] > .pl-carte > :last-child::after { width: 16px; }
   /* Le retard se dit en toutes lettres sur une carte au bord rouge : son signe lui prenait deux lignes. */
   .ch-coque[data-cadre='plein'] .pl-carte > .pl-case__alerte > svg { display: none; }
   .ch-coque[data-cadre='plein'] .pl-case { padding-top: 10px; }
@@ -471,6 +486,17 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-grille .pl-case__alerte { margin-top: 0; line-height: 1.25; }
   .ch-coque[data-cadre='plein'] .pl-grille__coin,
   .ch-coque[data-cadre='plein'] .pl-grille__jour { position: sticky; top: 0; z-index: var(--z-dropdown); background: var(--ch-surface); }
+  /* Semaine sans conflit, plus de trois équipes : les cartes montent vers 86 px (92 pour une pose à
+     confirmer), dans la seule place que leur rang a déjà. Le pourcentage est celui de cette place : une carte
+     ne pousse jamais une équipe hors de l'écran. Sous un conflit, toutes les équipes à l'écran d'abord. */
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande { grid-template-rows: repeat(var(--pl-rangs), auto) minmax(min-content, auto); }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande:not(:has(> .pl-pile[data-sous='oui'])) { grid-template-rows: repeat(var(--pl-rangs), auto) 0; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande > :is(.pl-rang, .pl-pile) { --pl-haut: 86px; box-sizing: border-box; position: relative; top: clamp(0px, 100% - 100px, 9px); min-height: min(100% - 8px, var(--pl-haut)); }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande > .pl-rang:has(> .pl-carte) { display: flex; flex-direction: column; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande > .pl-rang:has(> .pl-carte[data-attente='oui']) { --pl-haut: 92px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande > .pl-pile > .pl-rang:has(> .pl-carte) { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande > .pl-pile > :is(.pl-indispo, .pl-propose) { flex: 1 0 auto; }
+  .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande .pl-rang > .pl-carte { flex: 1 0 auto; }
 }
 /* T12-PLA-1 — trois équipes, deux cartes « À placer », un conflit au plus (`data-large`) et une fenêtre
    assez haute : chaque carte reprend la hauteur et la place de la maquette. Ce sont des hauteurs
@@ -485,12 +511,13 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-pile { gap: 6px; margin: 14px 4px 8px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-pile[data-sous='oui'] { margin-top: 0; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-pile[data-conflit='oui']:not([data-sous='oui']) { align-self: stretch; margin-top: 8px; }
-  .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-cadre-haut { margin-top: 8px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-carte { box-sizing: border-box; min-height: 86px; padding: 8px 6px 8px 11px; gap: 3px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-rang[data-etiree='oui'] > .pl-carte { padding-right: 46px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-carte[data-attente='oui'] { padding: 7px 8px 5px 10px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-rang[data-etiree='oui'] > .pl-carte[data-attente='oui'] { min-height: 92px; padding: 9px 46px 8px 12px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-pile[data-conflit='oui'] .pl-carte { min-height: 62px; padding: 5px 2px 4px 9px; gap: 2px; }
+  /* Une carte étirée au-dessus d'un cadre rouge prend la hauteur des cartes en conflit : la semaine tient. */
+  .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-rang[data-etiree='oui'] > .pl-carte[data-conflit='oui'] { min-height: 62px; }
   /* Le conflit se dit en toutes lettres, comme sur la maquette. */
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-rang--alerte .pl-case__alerte > span[aria-hidden='true'] { display: none; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-rang--alerte .sr-only { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; white-space: normal; }
@@ -505,17 +532,13 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-charge__ligne { line-height: 17px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] :is(.pl-charge__double, .pl-charge__absence) { margin-top: -2px; line-height: 15px; }
   /* La ligne du dossier réseau, propre à l'écran, prend la place des espaces : la liste reste entière. */
-  .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-placer:not(:has(.pl-placer__dossier)) { padding: 20px 20px 12px; }
+  .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-placer:not(:has(.pl-placer__dossier)) { --pl-bas: 12px; padding: 20px 20px 12px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-placer:not(:has(.pl-placer__dossier)) .pl-cote__titre { margin-bottom: 14px; line-height: 1.2; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-placer:not(:has(.pl-placer__dossier)) .pl-placer__item { box-sizing: border-box; min-height: 91px; padding: 13px 14px 13px 10px; margin-bottom: 10px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-placer:not(:has(.pl-placer__dossier)) .pl-placer__item[data-prete='non'] { min-height: 109px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-placer:not(:has(.pl-placer__dossier)) .pl-placer__item:last-of-type { margin-bottom: 0; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-placer:not(:has(.pl-placer__dossier)) .pl-placer__texte { flex-flow: column nowrap; align-items: stretch; gap: 2px; }
   .ch-coque[data-cadre='plein'] .pl-cote[data-large='oui'] .pl-placer:not(:has(.pl-placer__dossier)) :is(.pl-placer__ok, .pl-placer__manque) { margin-top: 6px; }
-}
-/* « Autres vues » tient la place du bouton « Nouveau chantier » de la maquette (168 px). */
-@media (min-width: 1200px) {
-  .ch-coque .ch-entete .pl-autres__bouton { min-width: 168px; box-sizing: border-box; justify-content: center; }
 }
 @media (max-width: 1100px) {
   .chantiers-v2 .pl-planning { flex-direction: column; }

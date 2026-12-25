@@ -24,7 +24,7 @@ import useLitChantiers from '../../features/installations/useLitChantiers'
 import { ecritureOuverte } from '../../features/installations/ecritures'
 import {
   CalendarRange, Navigation, Users, AlertTriangle, Scale, Truck,
-  Wrench, Gauge, GripVertical, ChevronDown,
+  Wrench, Gauge, GripVertical,
 } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import fetchAllPages from '../../utils/fetchAllPages'
@@ -48,9 +48,9 @@ import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
   jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
-  refusServeur, auLarge, direArret, direRelus, direSansMessage, joursPerimes,
+  refusServeur, auLarge, direArret, direPrets, direRelus, direSansMessage, joursPerimes,
 } from './PlanningSemaine.helpers'
-import { Alerte, BandeEquipe, BandeMeteo, Coche, PiedAPlacer, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
+import { Alerte, AutresVues, BandeEquipe, BandeMeteo, Coche, GesteIndisponibilite, PiedAPlacer, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
 import RechercheAilleurs from './PlanningRecherche'
 import DialoguePosition from './PlanningPosition'
 import { dateDuJourMaroc, heureMaroc, todayLocalIso } from '../../lib/dateLocale'
@@ -1490,7 +1490,7 @@ const Fleche = ({ d }) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 )
-export function PlanningSemaine() {
+export function PlanningSemaine({ placeGeste }) {
   const [debut, setDebut] = useState(null)
   const [tour, setTour] = useState(0)
   const [data, setData] = useState(null)
@@ -1709,9 +1709,7 @@ export function PlanningSemaine() {
           <h2 className="pl-barre__titre">{mois ? titreMois(mois) : `Semaine du ${quantieme(data.debut)} ${moisFr(data.debut)}`}</h2>
           {!mois && (enMaj || enRoute) && <span className="pl-barre__sous" role="status">{enRoute ? `Lecture du ${quantieme(enRoute)} ${moisFr(enRoute)}…` : 'Mise à jour de la semaine…'}</span>}
           {!mois && !enMaj && !enRoute && <span className="pl-barre__sous">{`${abrege(premier)} ${quantieme(premier)} au ${abrege(dernier)} ${quantieme(dernier)} · ${equipesNommees.length} ${pluriel(equipesNommees.length, 'équipe')}`}</span>}
-          {!mois && !enCarte && peutSaisir && equipesNommees.length > 0 && (
-            <button type="button" className="pl-bouton pl-bouton--doux pl-barre__geste" aria-label="Équipe indisponible : saisir une indisponibilité" onClick={() => setIndispo(true)}>Indisponibilité</button>
-          )}
+          {!mois && !enCarte && peutSaisir && equipesNommees.length > 0 && <GesteIndisponibilite place={placeGeste} ouvert={!!indispo} onSaisir={() => setIndispo(true)} />}
           <SelecteurAffichage affichage={mois ? 'mois' : enCarte ? 'carte' : 'semaine'} choisir={choisirAffichage} avecCarte={avecCarte} />
         </div>
         {placee?.retiree && (
@@ -1796,7 +1794,7 @@ export function PlanningSemaine() {
           </section>
         )}
         <section className="pl-placer" aria-label="À placer" data-survol={survol === 'a_placer' ? 'oui' : undefined} {...retour}>
-          <h2 className="pl-cote__titre">À placer {Number.isInteger(data.nb_prets_a_poser) && <span><strong>{`${data.nb_prets_a_poser || 'Aucun'} ${pluriel(data.nb_prets_a_poser, 'prêt')}`}</strong>{` à poser, ${pluriel(data.nb_prets_a_poser, 'daté')} ou non`}</span>}</h2>
+          <h2 className="pl-cote__titre">À placer {(data.a_placer ?? []).length > 0 && <span>{direPrets(data.a_placer)}</span>}</h2>
           {(data.a_placer ?? []).length === 0 && <p className="pl-placer__detail">{equipes.some((e) => e.lecture_partielle) ? 'Aucun chantier sans date parmi ceux que vous suivez.' : 'Aucun chantier sans date.'}</p>}
           {(data.a_placer ?? []).length > 0 && !conflit && !peutPlanifier && !isMobile && <p className="pl-placer__detail pl-placer__lecture">Lecture seule avec votre compte : un responsable des chantiers fixe les dates.</p>}
           {[...(data.a_placer ?? [])].sort((a, b) => Boolean(b.prete) - Boolean(a.prete)).map((p) => {
@@ -1929,36 +1927,6 @@ const TABS = [
   { value: 'outils', label: 'Outils chantier', icon: Wrench },
 ]
 
-/* fin-ecrans (Planning-N1) — les vues d'avant restent joignables, mais par UN accès
-   discret de l'en-tête (« Autres vues ») et non par une bande d'onglets au-dessus de la
-   grille : la semaine tient dans l'écran. Le menu se referme au choix. */
-function AutresVues({ vue, choisir, vues }) {
-  const [ouvert, setOuvert] = useState(false)
-  const courante = TABS.find((t) => t.value === vue)
-  return (
-    <details className="pl-autres" open={ouvert} onToggle={(e) => setOuvert(e.currentTarget.open)}>
-      <summary className="pl-autres__bouton">
-        {vue === 'planning' ? 'Autres vues' : `Vue : ${courante?.label}`}
-        <ChevronDown className="size-4" aria-hidden="true" />
-      </summary>
-      <ul className="pl-autres__menu" aria-label="Vues de la planification">
-        {vues.map((tab) => {
-          const Icon = tab.icon
-          return (
-            <li key={tab.value}>
-              <button type="button" className="pl-autres__choix" aria-current={tab.value === vue ? 'true' : undefined}
-                onClick={() => { choisir(tab.value); setOuvert(false) }}>
-                <Icon className="size-4" aria-hidden="true" />
-                {tab.label}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-    </details>
-  )
-}
-
 export default function PlanificationPage() {
   // ADRG151 — calendrier, tournée et plan de charge : lecture du module (LectureDuModule), sinon 403.
   const peutLire = useDroitMetier('installation_voir')
@@ -1970,7 +1938,8 @@ export default function PlanificationPage() {
   // ACHT1331 — « Planning » de la semaine d'abord ; les vues d'aujourd'hui restent
   // joignables par « Autres vues » (fin-ecrans, Planning-N1).
   const [vue, setVue] = useState('planning')
-  const acces = <AutresVues vue={vue} choisir={setVue} vues={vues} />
+  const [placeGeste, setPlaceGeste] = useState(null)
+  const acces = <AutresVues vue={vue} choisir={setVue} vues={vues} placeDuGeste={setPlaceGeste} />
   return (
     <div className="page lp-page">
       {/* La racine reste « page lp-page », sans attribut de vue (scoping APX3) ; la mise en
@@ -1987,7 +1956,7 @@ export default function PlanificationPage() {
             {acces}
           </header>
         )}
-        {vue === 'planning' && litChantiers && <PlanningSemaine />}
+        {vue === 'planning' && litChantiers && <PlanningSemaine placeGeste={placeGeste} />}
         {vue === 'calendrier' && peutLire && <CalendrierTab />}
         {vue === 'ma-tournee' && peutLire && <MaTourneeTab />}
         {vue === 'charge' && peutLire && <ChargeTab />}
