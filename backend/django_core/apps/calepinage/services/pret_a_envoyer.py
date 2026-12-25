@@ -1006,17 +1006,19 @@ def controles_electriques(calepinage):
         saisi = nombre_saisi(entree_stockee(calepinage))[0]
         if saisi is not None:  # lot 74 : ce nombre va au devis avec l'onduleur proposé
             cause += ' Nombre d’onduleurs saisi à l’étape Électrique : %d.' % saisi
+        valeur = 'Proposé par le calcul'
         if conception_en_recalcul(calepinage):
             cause += ' La conception se recalcule : il peut encore changer.'
+            valeur += ' (provisoire)'  # ACAL2155 — la ligne elle-même le dit
         materiel = _controle('materiel_designe', 'Matériel électrique désigné',
-                             'info', 'Proposé par le calcul', cause=cause,
+                             'info', valeur, cause=cause,
                              geste='Désignez-le à l’étape Électrique pour le fixer',
                              cible=CIBLE_MATERIEL)
     elif conception_en_recalcul(calepinage):
         # Lot 69 — la MÊME lecture que le badge « en recalcul » de l'écran (``resultat/`` ›
         # ``conception.en_recalcul``) : le matériel retenu par la conception peut encore changer.
         materiel = _controle('materiel_designe', 'Matériel électrique désigné',
-                             'info', 'Désigné, conception en recalcul',
+                             'info', 'Désigné, conception en recalcul (provisoire)',
                              cause=('La conception se recalcule : le matériel '
                                     'qu’elle retient peut encore changer.'),
                              cible=CIBLE_MATERIEL)

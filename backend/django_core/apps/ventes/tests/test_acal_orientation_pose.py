@@ -443,6 +443,38 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
                          {'angle_deg': 10, 'source': 'fiche'})
         self.assertEqual(plan({'zones': [toit]}), {'angle_deg': 10, 'source': 'fiche'})
 
+    def test_acal2159_champ_au_sol_simule_l_angle_saisi_sert_avec_la_pose_reelle(self):
+        """La base de la pose réelle sert (champ au sol simulé) : l'angle de l'étude est l'angle SAISI,
+        pas les 20° supposés ; la source reste la pose réelle (aucune ligne au journal)."""
+        from unittest import mock
+
+        from apps.ventes.domain import inclinaison_residentielle as IR
+        from apps.ventes.domain.creation_auto_residentiel import alerte_inclinaison
+
+        def plan(*surfaces, pvgis=True, zones=()):
+            devis = SimpleNamespace(regles_calcul=15, date_creation=None, statut='brouillon', date_envoi=None,
+                                    mode_installation='residentiel', etude_params={},
+                                    roof_layout={'zones': list(zones), 'poseSurfaces': list(surfaces)})
+            with mock.patch.object(IR, '_lieu', return_value=(None, None, None)), \
+                    mock.patch.object(IR, '_pvgis_repond', side_effect=lambda angle, *a: pvgis or angle == 20), \
+                    mock.patch.object(IR, '_base_sert', return_value={'source': 'calepinage_enregistre'}):
+                return IR.plan_du_devis(devis)
+
+        sol = {'id': 's1', 'kind': 'sol', 'label': 'Champ au sol', 'moduleWc': 715, 'tiltDeg': 25,
+               'rowAzimuthDeg': 90, 'engine': {'modules': 420}}
+        saisi = plan(sol)
+        self.assertEqual(saisi, {'angle_deg': 25, 'source': 'supposee_pose_reelle', 'inclinaison_fiche_deg': 25})
+        # Rien n'est supposé ni à dire au journal (l'orientation est celle de la simulation, pas le plein sud).
+        self.assertIsNone(alerte_inclinaison(saisi))
+        devis = SimpleNamespace(etude_params={'etude_horaire': {'inclinaison_deg': 25}})
+        self.assertEqual(IR._libelle(devis, saisi), IR.LIBELLES_SOURCE['calepinage'])
+        # Inclinaison non saisie, PVGIS muet à l'angle saisi, ou toit portant des modules : comme avant.
+        avant = {'angle_deg': 20, 'source': 'supposee_pose_reelle'}
+        self.assertEqual(plan({k: v for k, v in sol.items() if k != 'tiltDeg'}), avant)
+        self.assertEqual(plan(sol, pvgis=False), avant)
+        self.assertEqual(plan(sol, zones=[{'id': 'z1', 'label': 'Pan sud', 'geometry': {'count': 12}}]), avant)
+        self.assertIn('supposée', IR._libelle(devis, avant))
+
     def test_ligne_calepinage_sans_champ_est_rangee_relue_suivie_sans_doublon(self):
         """Réserve 73b — la ligne d'inclinaison de source ``calepinage`` n'a pas de ``champ_lead`` : elle est
         pourtant rangée à la création (par son code), suivie quand la pose revient au sud, jamais dupliquée."""

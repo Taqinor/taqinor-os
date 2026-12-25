@@ -8,6 +8,8 @@ Couvre :
   * une activité planifiée échue notifie son assigné ;
   * la timeline mêle logs auto et notes.
 """
+import datetime
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -117,6 +119,20 @@ class PlanificationTests(XGed15Base):
         self.assertTrue(
             Notification.objects.filter(recipient=self.admin_a).exists())
 
+    def test_echeance_du_jour_local(self):
+        """Échéance le 15 juillet : rien à 23 h 30 au Maroc le 14, rappel dès
+        00 h 30 le 15. Rouge avant : le jour UTC était encore le 14."""
+        from datetime import date, datetime, timezone as fuseau
+        from unittest import mock
+        services.planifier_document(
+            self.doc, libelle='Relance', echeance=date(2026, 7, 15),
+            assigne_a=self.admin_a, created_by=self.admin_a)
+        for heure_utc, attendu in ((22, 0), (23, 1)):
+            instant = datetime(2026, 7, 14, heure_utc, 30, tzinfo=fuseau.utc)
+            with mock.patch('django.utils.timezone.now', return_value=instant):
+                self.assertEqual(
+                    len(services.notifier_planifications_echues(self.co_a)), attendu)
+
     def test_notifier_ignores_non_echues(self):
         from datetime import date
         services.planifier_document(
@@ -142,3 +158,18 @@ class TimelineTests(XGed15Base):
         resp = api.get(f'/api/django/ged/documents/{self.doc.pk}/timeline/')
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(len(resp.data) >= 1)
+
+
+class FiligraneJourLocalTests(TestCase):
+    """Le filigrane porte le jour du Maroc (test placé ici : test_ged.py est plafonné)."""
+
+    def test_watermark_label_porte_le_jour_local(self):
+        """23 h 30 puis 00 h 30 au Maroc (juillet 2026, UTC+1) : le filigrane
+        porte le jour LOCAL. Rouge avant : à 00 h 30, la veille (jour UTC)."""
+        from unittest import mock
+        utc = datetime.timezone.utc
+        for heure_utc, attendu in ((22, '2026-07-14'), (23, '2026-07-15')):
+            instant = datetime.datetime(2026, 7, 14, heure_utc, 30, tzinfo=utc)
+            with self.subTest(attendu=attendu), \
+                    mock.patch('django.utils.timezone.now', return_value=instant):
+                self.assertTrue(services.watermark_label().endswith(attendu))

@@ -1,0 +1,112 @@
+{
+ "etape": "c18",
+ "taches": [
+  "ACHT1924",
+  "ACHT1961",
+  "ACHT1978",
+  "ACHT1981"
+ ],
+ "sha_servi": "ac6e6096bd",
+ "date": "2026-12-25T18:05:54.494Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "passage planifié : le bloc des liens dit pourquoi",
+   "attendu": "/Disponible quand l'intervention est terminée\\./",
+   "lu": "eton distinct du suivi. | Générer le lien du compte-rendu | Disponible quand l'intervention est terminée. | Couper le lien",
+   "ok": true
+  },
+  {
+   "quoi": "passage terminé : le lien se crée ou se copie, sans envoi",
+   "attendu": "un bouton « Générer », « Créer » ou « Copier » qui répond",
+   "lu": "{\"boutons\":[\"Générer le lien de suivi\",\"Générer le lien du compte-rendu\",\"Couper le lien\"],\"geste\":\"clic\",\"avis\":[]}",
+   "ok": true
+  },
+  {
+   "quoi": "le lien s’ouvre sans compte",
+   "attendu": "/Compte rendu d'intervention/",
+   "lu": "TAQINOR DÉMO | Compte rendu d'intervention | CHT-202612-0006 · Mohammedia | Pose | Réalisée le 24/12/2026 | Télécharger le compte rendu (PDF) | Équipe | Hamza, Anas, Mehdi | TAQINOR Démo | votre installateur | Whats",
+   "ok": true
+  },
+  {
+   "quoi": "jamais une page morte",
+   "attendu": "jamais /introuvable|expiré|erreur/i",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "« Dernières nouvelles » avec des faits datés",
+   "attendu": "le titre, puis au moins une ligne datée",
+   "lu": "{\"h2\":[\"Les étapes\",\"Dernières nouvelles\",\"Vos documents\"],\"news\":\"Dernières nouvelles | 24 déc. | La pose a commencé. | Vos documents | Devis accepté | Télécharger | Reçu de l'acompte | · | 11 déc. | Télécharger | Compte rendu d'intervention | · | 24 déc. | Ouvrir\"}",
+   "ok": true
+  },
+  {
+   "quoi": "pied du compte rendu : la société et comment la joindre",
+   "attendu": "/TAQINOR[^|]*\\|[^|]*votre installateur|TAQINOR.*(WhatsApp|Appeler|\\+212|@)/i",
+   "lu": "TAQINOR DÉMO | Compte rendu d'intervention | CHT-202612-0006 · Mohammedia | Pose | Réalisée le 24/12/2026 | Télécharger le compte rendu (PDF) | Équipe | Hamza, Anas, Mehdi | TAQINOR Démo | votre insta",
+   "ok": true
+  },
+  {
+   "quoi": "PDF : la société et un contact",
+   "attendu": "/TAQINOR.*(\\+?212|0[5-7]\\d|@)|(\\+?212|0[5-7]\\d|@).*TAQINOR/i",
+   "lu": "COMPTE-RENDU | D'INTERVENTION | Chantier CHT-202612-0006 | TAQINOR Démo | 12 Boulevard Zerktouni, | Casablanca | Tél : +212 5 22 00 00 00 | demo@taqinor.local | PRESTATAIRE | TAQINOR Démo | 12 Boulevard Zerktouni, Casablanca | CLIENT & SITE | Usine Atlas Plas",
+   "ok": true
+  },
+  {
+   "quoi": "« ZC Retard — test » : le passage va au bout",
+   "attendu": "aucune exception",
+   "lu": "préparation refusée : mise en service terminée (HTTP 409)",
+   "ok": false
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c18-….png",
+  "c18-….png",
+  "c18-….png",
+  "c18-….png",
+  "c18-….png",
+  "c18-….png"
+ ],
+ "notes": [
+  "préparation : mise en service datée du 21/12/2026, saisie aujourd’hui → HTTP 200",
+  "préparation : mise en service terminée → HTTP 409 {\"detail\":\"Photos obligatoires manquantes avant « Terminée » : Toiture avant pose, Tableau électrique (avant), Toiture après pose, Onduleur installé et raccordé"
+ ],
+ "verdict": "FAIL",
+ "interventions": [
+  [
+   6,
+   "prete",
+   "2026-12-27"
+  ],
+  [
+   5,
+   "prete",
+   "2026-12-26"
+  ],
+  [
+   4,
+   "sur_site",
+   "2026-12-25"
+  ],
+  [
+   3,
+   "terminee",
+   "2026-12-24"
+  ]
+ ],
+ "bloc_fini": "Partager le suivi « en route » | Lien public à envoyer au client — statut, technicien et heure d'arrivée estimée. Aucun prix, aucune note interne. | Générer le lien de suivi | Partager le compte-rendu signé | Lien public du compte-rendu (photos, matériel posé, réserves, signature) avec son PDF. Jeto",
+ "suivi73": {
+  "t": "TAQINOR DÉMO | Votre installation solaire | Bonjour | Votre pose est en cours | Votre équipe est sur place aujourd'hui. | Aujourd'hui, jour 2 sur 4. | Pose commencée jeudi 24 décembre. | Votre équipe revient samedi 26 décembre. | Fin de la pose prévue dimanche 27 décembre. | L'équipe de Hamza s'occupe de votre pose. | Trois personnes, pendant quatre jours. | Les étapes | étape 4 sur 7 | Devis signé | Matériel commandé | Pose planifiée | Pose | Vous êtes ici | Mise en service | Réception avec vous | Dossier complet et garanties | Dernières nouvelles | 24 déc. | La pose a commencé. | Vos documents | Devis accepté | Télécharger | Reçu de l'acompte | · | 11 déc. | Télécharger | Compte rendu d'intervention | · | 24 déc. | Ouvrir | TAQINOR Démo | votre installateur | WhatsApp | Appeler",
+  "marque": "TAQINOR DÉMO",
+  "h2": [
+   "Les étapes",
+   "Dernières nouvelles",
+   "Vos documents"
+  ],
+  "news": "Dernières nouvelles | 24 déc. | La pose a commencé. | Vos documents | Devis accepté | Télécharger | Reçu de l'acompte | · | 11 déc. | Télécharger | Compte rendu d'intervention | · | 24 déc. | Ouvrir"
+ }
+}

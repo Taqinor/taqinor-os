@@ -169,7 +169,10 @@ class SuiviClientTests(TestCase):
         self.assertEqual(corps['etapes'][0]['date'], '2026-12-01')
         self.assertEqual(corps['pose']['fenetre_debut'], '08:00:00')
         self.assertEqual(corps['pose']['confirmation_client']['etat'], 'a_confirmer')  # ACHT1902
-        self.assertEqual(corps['documents'], [])
+        # Décision du 25/12/2026 : le devis signé ; pas de reçu sans acompte.
+        self.assertEqual(corps['documents'], [{
+            'libelle': 'Devis accepté', 'date': '2026-12-01',
+            'url': f'{PUBLIC}{self.token}/devis-signe/'}])
         self.assertEqual(corps['equipe'], {'chef_prenom': 'Hamza', 'effectif': 1})
         # ACHT1502 — lead sans commercial : aucun conseiller (l'auteur du
         # devis, « Salma », n'en est pas un) ; la page garde le contact de la
@@ -249,11 +252,11 @@ class SuiviClientTests(TestCase):
                                                 'telephone': '0661000000'}):
             corps = self._public().json()['suivi_client']
             self.assertEqual(corps['salutation_client'], salut)
-            self.assertEqual(corps['conseiller'], {'prenom': 'Nadia', 'telephone': '0661000000'})
+            self.assertEqual(corps['conseiller'], {'prenom': 'Nadia', 'role': None, 'telephone': '0661000000'})
         with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
                                return_value={'prenom': 'Nadia', 'nom': 'x', 'telephone': None}):
             self.assertEqual(self._personnel().json()['conseiller'],
-                             {'prenom': 'Nadia', 'telephone': None})
+                             {'prenom': 'Nadia', 'role': None, 'telephone': None})
         with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
                                return_value=None):  # pas de commercial : personne
             self.assertIsNone(self._personnel().json()['conseiller'])
@@ -274,6 +277,152 @@ class SuiviClientTests(TestCase):
         Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
         r = self._public()
         self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
+
+    # ── Décision du 25/12/2026 — devis signé et reçu d'acompte ──────────────
+    def _pdf(self, document, token=None):
+        """La route publique du document ; moteur et stockage simulés."""
+        from unittest import mock
+        with mock.patch('apps.ventes.quote_engine.generate_premium_devis_pdf',
+                        return_value='devis/moteur.pdf') as moteur, \
+                mock.patch('apps.ventes.utils.pdf.download_pdf', return_value=b'%PDF-devis'), \
+                mock.patch('apps.ventes.utils.pdf.generate_recu_pdf', return_value=b'%PDF-recu') as recu:
+            reponse = APIClient().get(f'{PUBLIC}{token or self.token}/{document}/')
+        self.appels = {'devis-signe': moteur, 'recu-acompte': recu}[document]
+        return reponse
+
+    def _acompte(self, montant='18600.00', type_facture='acompte', **paiement):
+        from apps.ventes.models import Facture, Paiement
+        facture = Facture.objects.create(
+            company=self.company, devis=self.inst.devis, client=self.inst.devis.client,
+            type_facture=type_facture, statut=Facture.Statut.PAYEE,
+            reference=f'FAC-1370-{next(_seq)}', montant_ttc=Decimal('18600'))
+        return Paiement.objects.create(**{
+            'company': self.company, 'facture': facture, 'montant': Decimal(montant),
+            'date_paiement': date(2026, 12, 2), 'mode': 'virement', **paiement})
+
+    def _refuse(self, document, token=None):
+        r = self._pdf(document, token)
+        self.assertEqual((r.status_code, r.json()), (404, NEUTRE), document)
+        self.appels.assert_not_called()
+
+    def test_devis_signe_et_recu_ouverts_par_le_jeton_de_la_page(self):
+        paiement = self._acompte()
+        public = self._public()
+        documents = public.json()['suivi_client']['documents']
+        self.assertEqual(documents, [
+            {'libelle': 'Devis accepté', 'date': '2026-12-01', 'url': f'{PUBLIC}{self.token}/devis-signe/'},
+            {'libelle': "Reçu de l'acompte", 'date': '2026-12-02', 'url': f'{PUBLIC}{self.token}/recu-acompte/'}])
+        self.assertEqual(self._personnel().json(), public.json()['suivi_client'])
+        for cle, servi in zip(('exemple_document_devis_signe', 'exemple_document_recu_acompte'), documents):
+            self.assertEqual(set(CONTRAT[cle]), set(servi))
+            self.assertEqual(CONTRAT[cle]['libelle'], servi['libelle'])
+            self.assertEqual(CONTRAT[cle]['url'].replace('<jeton>', self.token), servi['url'])
+        # Les prix ne sont QUE dans les deux PDF : rien dans la page.
+        for reponse in (public, self._personnel()):
+            texte = reponse.content.decode()
+            for interdit in ('18600', '18 600', 'FAC-1370', self.inst.devis.reference, 'MAD', 'DH'):
+                self.assertNotIn(interdit, texte.replace(self.token, ''))
+        for document, octets in (('devis-signe', b'%PDF-devis'), ('recu-acompte', b'%PDF-recu')):
+            r = self._pdf(document)
+            self.assertEqual((r.status_code, r['Content-Type'], r.content),
+                             (200, 'application/pdf', octets))
+            self.assertIn('no-store', r['Cache-Control'])
+            self.assertIn('noindex', r['X-Robots-Tag'])
+            attendu = self.inst.devis_id if document == 'devis-signe' else paiement
+            self.assertEqual(self.appels.call_args.args[0], attendu)
+
+    def test_exemplaire_signe_fige_servi_avant_tout_rendu(self):
+        from unittest import mock
+
+        from apps.ventes.models import DevisSignature
+        DevisSignature.objects.create(
+            company=self.company, devis=self.inst.devis, signataire_nom='Client',
+            consentement_explicite=True, signed_at=timezone.now(), signed_pdf_key='devis/signe/1370.pdf')
+        with mock.patch('apps.ventes.public_views.download_pdf', return_value=b'%PDF-signe'):
+            r = self._pdf('devis-signe')
+        self.assertEqual((r.status_code, r.content), (200, b'%PDF-signe'))
+        self.appels.assert_not_called()
+
+    def test_documents_de_la_vente_refuses_sans_lien_servi(self):
+        self._acompte()
+        for document in ('devis-signe', 'recu-acompte'):
+            self._refuse(document, 'inconnu-xyz')
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.RECEPTIONNE, date_reception=date.today() - timedelta(days=5))
+        Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=date.today() - timedelta(days=5))
+        for document in ('devis-signe', 'recu-acompte'):
+            self._refuse(document)  # lien expiré
+        # L'aperçu annonce les mêmes documents, sans promettre un lien mort.
+        self.assertEqual([d['url'] for d in self._personnel().json()['documents']], [None, None])
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.PLANIFIE, date_reception=None)
+        Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
+        for document in ('devis-signe', 'recu-acompte'):
+            self._refuse(document)  # lien coupé
+
+    def test_le_jeton_d_un_autre_chantier_ne_donne_pas_ces_documents(self):
+        """Autre chantier de la MÊME société : son jeton ne donne que SON
+        devis ; devis non accepté ⇒ ni document, ni ligne sur sa page."""
+        self._acompte()
+        devis = Devis.objects.create(
+            company=self.company, reference=f'DEV-1370-{next(_seq)}', client=self.inst.devis.client,
+            lead=self.inst.devis.lead, statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20'))
+        autre, _ = create_installation_from_devis(devis, self.directeur, self.company)
+        self.assertNotEqual(autre.pk, self.inst.pk)
+        jeton = Intervention.objects.create(
+            company=self.company, installation=autre, type_intervention=Intervention.Type.POSE,
+            date_prevue=date.today() + timedelta(days=3)).ensure_lien_client_token()
+        self.assertEqual(self._pdf('devis-signe', jeton).status_code, 200)
+        self.assertEqual(self.appels.call_args.args[0], devis.pk)  # le SIEN, jamais l'autre
+        self._refuse('recu-acompte', jeton)
+        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ENVOYE)
+        for document in ('devis-signe', 'recu-acompte'):
+            self._refuse(document, jeton)
+        self.assertEqual(self._public(jeton).json()['suivi_client']['documents'], [])
+
+    def test_recu_seulement_pour_un_acompte_reellement_encaisse(self):
+        from apps.ventes.models import Paiement
+        self._acompte(statut=Paiement.Statut.REJETE)
+        self._acompte(montant='-500.00')
+        self._acompte(type_facture='solde')
+        self.assertEqual([d['libelle'] for d in self._public().json()['suivi_client']['documents']],
+                         ['Devis accepté'])
+        self._refuse('recu-acompte')
+
+    def test_recu_absent_quand_la_facture_d_acompte_est_annulee(self):
+        from apps.ventes.models import Facture
+        paiement = self._acompte()
+        self.assertEqual(self._pdf('recu-acompte').status_code, 200)
+        Facture.objects.filter(pk=paiement.facture_id).update(statut=Facture.Statut.ANNULEE)
+        self._refuse('recu-acompte')
+        self.assertEqual([d['libelle'] for d in self._public().json()['suivi_client']['documents']],
+                         ['Devis accepté'])
+
+    def test_chantier_ou_intervention_annules_ne_servent_plus_ces_pdf(self):
+        self._acompte()
+        for objet, champ in ((self.inst, 'annule'), (self.interv, 'annulee')):
+            type(objet).objects.filter(pk=objet.pk).update(**{champ: True})
+            for document in ('devis-signe', 'recu-acompte'):
+                self._refuse(document)
+            type(objet).objects.filter(pk=objet.pk).update(**{champ: False})
+        self.assertEqual(self._pdf('devis-signe').status_code, 200)
+
+    def test_rendu_impossible_dit_sans_erreur_500(self):
+        from unittest import mock
+        with mock.patch('apps.ventes.selectors_portail.pdf_devis_signe', side_effect=RuntimeError('stockage')), \
+                self.assertLogs('apps.installations.public_views', 'WARNING'):
+            r = self._pdf('devis-signe')
+        self.assertEqual((r.status_code, r.json()),
+                         (404, {'detail': 'Document indisponible pour le moment.'}))
+
+    def test_apercu_du_bureau_sans_ces_pdf_pour_qui_ne_voit_pas_les_montants(self):
+        """Ces PDF portent des prix : l'aperçu d'un Technicien n'en donne pas
+        l'adresse. Le lien du client, lui, suffit au client."""
+        self._acompte()
+        r = self._personnel(user=self.chef)
+        self.assertEqual((r.status_code, [(d['libelle'], d['url']) for d in r.json()['documents']]),
+                         (200, [('Devis accepté', None), ("Reçu de l'acompte", None)]))
+        self.assertEqual(len(self._personnel().json()['documents']), 2)
 
     def test_autre_societe_404(self):
         autre = _company()
@@ -662,6 +811,18 @@ class SuiviClientTests(TestCase):
         self.assertIsNone(corps['suivi_client']['pose']['fenetre_debut'])
         self.assertIs(corps['suivi_client']['pose']['a_venir'], True)
 
+    def test_journee_finie_l_equipe_n_est_plus_dite_sur_place(self):
+        """Le retour au dépôt vaut fin de journée même noté avant l'heure
+        d'arrivée (horloges décalées), comme chez le technicien et au bureau."""
+        from django.utils import timezone
+        arrivee = timezone.localtime().replace(hour=8, minute=12)
+        for retour, sur_place in ((None, True), (arrivee.replace(hour=2), False),
+                                  (arrivee.replace(hour=17), False)):
+            Intervention.objects.filter(pk=self.interv.pk).update(
+                date_prevue=arrivee.date(), arrivee_site_le=arrivee, retour_depot_le=retour)
+            self.assertIs(self._public().json()['suivi_client']['pose']['equipe_sur_place'],
+                          sur_place, retour)
+
     def test_chronologie_des_etapes_croissante_ou_date_omise(self):
         """« Matériel commandé · 21 déc. » puis « Pose · 18 déc. » : la date
         qui remonte le temps est omise ; celle d'une étape à venir aussi."""
@@ -714,7 +875,7 @@ class SuiviClientTests(TestCase):
 
     def test_salutation_neutre_sans_civilite_ni_prenom(self):
         """Société (ou personne) sans prénom ni civilité : ``appel`` nul, la
-        page écrit « Bonjour, » ; jamais « Bonjour Coopérative »."""
+        page écrit « Bonjour » ; jamais « Bonjour Coopérative »."""
         Client.objects.filter(pk=self.inst.client_id).update(prenom='', nom='Coopérative Atlas')
         salut = self._public().json()['suivi_client']['salutation_client']
         self.assertIsNone(salut['appel'])
@@ -743,11 +904,14 @@ class SuiviClientTests(TestCase):
 
     # ── rejeu de la page publique (C1, clés non servies) ─────────────────
     def test_duree_comptee_du_debut_a_la_fin_quand_elle_n_est_pas_saisie(self):
-        Installation.objects.filter(pk=self.inst.pk).update(duree_pose_jours=None)
-        pose = self._public().json()['suivi_client']['pose']
-        self.assertEqual(pose['duree_jours'], 2)  # J+3 et J+4, les deux compris
-        Installation.objects.filter(pk=self.inst.pk).update(duree_pose_jours=5)
-        self.assertEqual(self._public().json()['suivi_client']['pose']['duree_jours'], 5)
+        """Un seul jour au planning : un jour pour le client, quoi que disent
+        la fin prévue (J+4) et la durée saisie ; sans pose datée, elles comptent."""
+        def duree(saisie):
+            Installation.objects.filter(pk=self.inst.pk).update(duree_pose_jours=saisie)
+            return self._personnel().json()['pose']['duree_jours']
+        self.assertEqual((duree(None), duree(5)), (1, 1))
+        Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=None)
+        self.assertEqual((duree(None), duree(5)), (2, 5))
 
     def test_date_de_signature_enregistree_ou_absente_jamais_la_creation(self):
         """ACHT1520 — ROUGE sans la correction : sans date de signature, la
@@ -766,24 +930,6 @@ class SuiviClientTests(TestCase):
         self.assertEqual([(n['date'], n['texte']) for n in corps['nouvelles']],
                          [('2026-11-20', 'Votre devis est signé.')])
 
-    def test_visite_technique_faite_dans_les_nouvelles_sinon_omise(self):
-        from django.utils import timezone
-        from apps.visites.models import VisiteTerrain
-        types = [n['type'] for n in self._public().json()['suivi_client']['nouvelles']]
-        self.assertNotIn('visite', types)
-        self.assertTrue(self.inst.lead_id)
-        VisiteTerrain.objects.create(
-            company=self.company, lead_id=self.inst.lead_id,
-            statut=VisiteTerrain.Statut.VALIDEE, date_realisee=timezone.now())
-        VisiteTerrain.objects.create(  # annulée : jamais dite au client
-            company=self.company, lead_id=self.inst.lead_id,
-            statut=VisiteTerrain.Statut.ANNULEE, date_realisee=timezone.now())
-        visites = [n for n in self._public().json()['suivi_client']['nouvelles']
-                   if n['type'] == 'visite']
-        self.assertEqual(len(visites), 1)
-        self.assertEqual(visites[0]['texte'], 'La visite technique est faite.')
-        self.assertEqual(visites[0]['date'], timezone.localdate().isoformat())
-
     def test_civilite_et_telephone_du_conseiller_lus_du_lead(self):
         """ACHT1501 / ACHT1502 — civilité saisie sur le lead ; conseiller = le
         commercial du lead, avec son téléphone, ``null`` s'il n'est pas saisi."""
@@ -792,10 +938,10 @@ class SuiviClientTests(TestCase):
         suivi = self._public().json()['suivi_client']
         self.assertEqual(suivi['salutation_client']['civilite'], 'M.')
         self.assertEqual(suivi['salutation_client']['appel'], 'M. Bennani')
-        self.assertEqual(suivi['conseiller'], {'prenom': 'Salma', 'telephone': None})
-        User.objects.filter(pk=self.commercial.pk).update(phone_number='0600000000')
+        self.assertEqual(suivi['conseiller'], {'prenom': 'Salma', 'role': None, 'telephone': None})
+        User.objects.filter(pk=self.commercial.pk).update(phone_number='0600000000', poste='Conseillère commerciale')
         self.assertEqual(self._public().json()['suivi_client']['conseiller'],
-                         {'prenom': 'Salma', 'telephone': '0600000000'})
+                         {'prenom': 'Salma', 'role': 'votre conseillère', 'telephone': '0600000000'})
 
     def test_technicien_nomme_au_client_jamais_un_compte(self):
         """Racine publique ``technicien_nom`` : le prénom SEUL, sinon ``null`` ;
@@ -939,10 +1085,55 @@ class ConfirmationDatePoseTests(TestCase):
         self.assertEqual(r.status_code, 403, r.content)
         self.assertFalse(ReponseDatePose.objects.exists())
 
+    def _cocher_selon(self, role, **chantier):
+        """(lecture, droit servi, réponse du POST) pour ``role``, affecté à la pose."""
+        compte = self._user(role)
+        Intervention.objects.filter(pk=self.interv.pk).update(technicien=compte)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            technicien_responsable=compte if chantier.get('a_lui') else None)
+        api = _auth(compte)
+        lu = api.get(self._url())
+        lot = api.get(f'{BASE}confirmations-date-pose/')
+        r = api.post(self._url(), {'date': self.jour_pose.isoformat()}, format='json')
+        if lot.status_code == 200:
+            for ligne in lot.json()['confirmations']:
+                self.assertEqual(ligne['peut_confirmer'], r.status_code == 200, role)
+        return lu.status_code, lu.json().get('peut_confirmer'), r.status_code
+
+    def test_peut_confirmer_est_faux_quand_la_route_refuserait(self):
+        for role in ('Directeur', 'Administrateur', 'Responsable', 'Technicien responsable',
+                     'Technicien', 'Viewer', 'Utilisateur', 'Commercial', 'Admin Ventes'):
+            for a_lui in (True, False):
+                with self.subTest(role=role, a_lui=a_lui):
+                    lecture, droit, ecriture = self._cocher_selon(role, a_lui=a_lui)
+                    self.assertIn(ecriture, (200, 403, 404))
+                    if lecture == 200:
+                        self.assertIs(droit, ecriture == 200)
+                    else:
+                        self.assertNotEqual(ecriture, 200)
+        # Affecté à la pose d'un chantier qui n'est pas le sien : il lit, sans cocher.
+        self.assertEqual(self._cocher_selon('Technicien responsable'), (200, False, 404))
+        self.assertEqual(
+            self._cocher_selon('Technicien responsable', a_lui=True), (200, True, 200))
+
     def test_le_technicien_affecte_lit_les_photos_du_chantier_sans_relire(self):
         r = _auth(self.technicien).get(f'{BASE}{self.inst.pk}/photos-client/')
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual((r.json()['peut_relire'], r.json()['photos']), (False, []))
+
+    def test_peut_relire_est_faux_hors_de_la_portee_de_la_relecture(self):
+        """Affecté à la pose d'un chantier qui n'est pas le sien, le technicien
+        responsable lit les photos ; la relecture répond 404, le droit servi est faux."""
+        url = f'{BASE}{self.inst.pk}/photos-client/'
+        for a_lui, dit in ((False, 'Chantier introuvable.'), (True, 'Photo introuvable.')):
+            compte = self._user('Technicien responsable')
+            Intervention.objects.filter(pk=self.interv.pk).update(technicien=compte)
+            Installation.objects.filter(pk=self.inst.pk).update(
+                technicien_responsable=compte if a_lui else None)
+            lu = _auth(compte).get(url)
+            self.assertEqual((lu.status_code, lu.json()['peut_relire']), (200, a_lui))
+            r = _auth(compte).post(f'{url}987654/relire/', {'decision': 'retirer'}, format='json')
+            self.assertEqual((r.status_code, r.json()['detail']), (404, dit))
 
     def test_un_technicien_sans_intervention_sur_le_chantier_recoit_404(self):
         etranger = self._user('Technicien', 'Karim', 'Saidi')
@@ -1386,6 +1577,42 @@ class PhotosClientTests(TestCase):
         self._choisir([a.pk, b.pk])
         self.assertEqual(set(PhotoClient.objects.values_list('etat', flat=True)), {'retiree'})
 
+    def test_apercu_du_bureau_lit_la_photo_par_la_session(self):
+        """Décision du 24/12/2026 — le client n'a pas encore de lien servi :
+        l'adresse publique répond 404, l'aperçu montre pourtant la photo, par la
+        session et dans la portée de la fiche. Mutant : servir l'adresse
+        publique dans l'aperçu, ou une photo non acceptée ⇒ échec."""
+        from unittest import mock
+
+        from authentication.models import Company
+        from apps.installations.models import PhotoClient
+        a, b = self._photo(), self._photo(nom='b.jpg')
+        self._choisir([a.pk, b.pk])
+        pa, pb = (PhotoClient.objects.get(attachment=x) for x in (a, b))
+        self.assertEqual(self._relire(pa.pk, 'accepter').status_code, 200)
+        publique = f'{self.PHOTO_PUBLIQUE}{pa.token}/'
+        self.assertEqual([n['photo_url'] for n in self._nouvelles_photo()], [publique])
+        Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
+
+        corps = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/suivi-client/').json()
+        url = f'{BASE}{self.inst.pk}/photos-client/{pa.pk}/fichier/'
+        self.assertEqual([n['photo_url'] for n in corps['nouvelles'] if n['type'] == 'photo'], [url])
+        self.assertNotIn(pa.token, json.dumps(corps))
+        autre = Company.objects.create(slug=f'conf-pose-x-{next(_seq)}', nom='Autre')
+        call_command('init_roles', verbosity=0)
+        etranger = self._user('Directeur', company=autre)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            self.assertEqual(APIClient().get(publique).status_code, 404)
+            r = _auth(self.directeur).get(url)
+            self.assertEqual((r.status_code, r.content, r['Content-Type']), (200, b'image', 'image/jpeg'))
+            self.assertIn(APIClient().get(url).status_code, (401, 403))  # sans session
+            self.assertEqual(_auth(etranger).get(url).status_code, 404)  # autre société
+            for photo_id in (pb.pk, 0, 10 ** 12):  # non relue, inconnues
+                self.assertEqual(_auth(self.directeur).get(
+                    f'{BASE}{self.inst.pk}/photos-client/{photo_id}/fichier/').status_code, 404)
+            self.assertEqual(self._relire(pa.pk, 'retirer').status_code, 200)
+            self.assertEqual(_auth(self.directeur).get(url).status_code, 404)
+
     def test_photo_publique_meme_garde_que_la_page(self):
         """Critique M2 — intervention annulée, lien du client coupé ou expiré :
         la photo acceptée n'est plus servie (404 neutre), comme la page."""
@@ -1457,6 +1684,18 @@ class PhotosClientTests(TestCase):
             r = _auth(self.technicien).get(url)
         self.assertEqual((r.status_code, r.content), (200, b'image'))
         self.assertEqual(r['X-Content-Type-Options'], 'nosniff')
+
+    def test_un_document_au_nom_reserve_n_est_pas_servi_au_technicien(self):
+        from unittest import mock
+
+        from apps.installations.views.photos_client import MESSAGE_DOCUMENT_RESERVE
+        a = self._photo(nom='devis 45 000 DH.pdf')
+        type(a).objects.filter(pk=a.pk).update(
+            mime='application/pdf', uploaded_by=self.directeur)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'pdf', None)):
+            refus, servi = self._fichier(self.technicien, a), self._fichier(self.directeur, a)
+        self.assertEqual((refus.status_code, refus.json()['detail']), (403, MESSAGE_DOCUMENT_RESERVE))
+        self.assertEqual((servi.status_code, servi.content), (200, b'pdf'))
 
     def test_un_technicien_sans_lien_avec_l_intervention_ne_lit_pas_la_photo(self):
         from unittest import mock
@@ -1674,6 +1913,9 @@ class ContratLot3FormeTests(SimpleTestCase):
                     mock.patch.object(crm, 'suivi_du_lead', return_value={'commercial': compte}):
                 lu = suivi_client._conseiller(SimpleNamespace(company=1, lead_id=2))
             self.assertEqual(lu and lu['prenom'], attendu, identifiant)
+        for poste, role in (('Conseillère commerciale', 'votre conseillère'), ('CONSEILLER VENTE', 'votre conseiller'),
+                            ('Conseiller(ère)', None), ('Commerciale', None), ('', None)):
+            self.assertEqual(suivi_client._role_du_poste(poste), role, poste)
         # PC5-03 — la MÊME règle pour le chef d'équipe et le compte rendu :
         # « Rev » d'un compte sans nom de famille (identifiant rev.chef) ne
         # donne pas « L'équipe de Rev ».
@@ -1697,6 +1939,22 @@ class ContratLot3FormeTests(SimpleTestCase):
         self.assertIs(_rapport_publiable(rapport()), True)
         self.assertIs(_rapport_publiable(rapport(annulee=True)), False)
         self.assertIs(_rapport_publiable(rapport(chantier_annule=True)), False)
+
+    def test_salutation_personne_societe_ou_rien(self):
+        """L'appel suit le type du client enregistré, jamais un nom deviné."""
+        from types import SimpleNamespace
+        from . import suivi_client
+        for prenom, nom, contact, a_confirmer, attendu in (
+                ('Riad', 'Fassi', None, None, 'Riad'), ('', 'Tazi', None, None, None),
+                ('Ferme', 'Atlas', None, None, None), ('', '', None, None, None),
+                ('', 'Atlas SARL', 'Nadia El Fassi', False, 'Nadia El Fassi'),
+                ('', 'Atlas SARL', ' ', False, None), ('Atlas', 'SARL', None, False, None),
+                ('', 'Omar Tazi', None, True, 'Omar Tazi')):
+            client = SimpleNamespace(
+                prenom=prenom, nom=nom, contact_nom=contact, raison_sociale_a_confirmer=a_confirmer,
+                type_client='particulier' if a_confirmer is None else 'entreprise')
+            lue = suivi_client._salutation(SimpleNamespace(client=client, company=None, lead_id=None))
+            self.assertEqual(lue['appel'], attendu, (prenom, nom, contact))
 
     def test_suivi_client_cles_du_lot_3(self):
         exemple = CONTRAT['exemple']

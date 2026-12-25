@@ -206,12 +206,21 @@ def attend_son_premier_calcul(calepinage):
 _MEMOIRE_WATT = '_lot22_watt_du_module_de_la_conception'
 
 
-def option_retenue(conception):
+def option_retenue(conception, calepinage=None):
     """Lot 69 — LA lecture de l'option retenue d'une conception (ou d'une version rangée, même forme) :
     ``(option, valeurs de cette option)``, ``(None, {})`` sans conception. Les autres lectures l'appellent
-    (taille des factures, cible, bloc ``conception``, batterie du schéma unifilaire)."""
+    (taille des factures, cible, bloc ``conception``, batterie du schéma unifilaire).
+
+    MAJEUR1d — avec ``calepinage`` (ce qu'un écran montre), l'option est celle du verdict de livrabilité, comme sur la
+    fiche du lead et au Total : ``(None, valeurs de la batterie)`` quand la batterie non livrable est seule. Le schéma
+    unifilaire n'en passe pas : il dessine le matériel du devis, dont un devis déjà envoyé."""
     option = (conception or {}).get('option_retenue')
-    return option, ((conception or {}).get('valeurs') or {}).get(option) or {}
+    montree = option
+    if calepinage is not None and (conception or {}).get('livrabilite'):
+        from .equipements import option_montree
+
+        montree = option_montree(calepinage, conception)
+    return montree, ((conception or {}).get('valeurs') or {}).get(montree or option) or {}
 
 
 def _watt_du_module_de_la_conception(calepinage, valeurs):
@@ -281,7 +290,7 @@ def taille_des_factures(calepinage, conception, watt=None):
     Lot 59 (lane n) — d'abord la taille que les factures disaient AVANT la pose, mêmes entrées
     (:func:`_taille_avant_la_pose`) : le dimensionnement rangé dans la conception posée est refait sur la production
     de la pose et l'option qu'elle fait retenir, il ne sert que sans version d'avant la pose à mêmes entrées."""
-    option, valeurs = option_retenue(conception)
+    option, valeurs = option_retenue(conception, calepinage)
     panneaux = (valeurs.get('nb_panneaux') or {}).get('valeur')
     kwc = (valeurs.get('puissance_kwc') or {}).get('valeur')
     if not _pose_imposee(conception, valeurs) or _source_de_la_taille(calepinage) != 'factures':
@@ -292,7 +301,7 @@ def taille_des_factures(calepinage, conception, watt=None):
                                                                        watt_cible=avant[2])
     bloc = (conception.get('blocs') or {}).get('dimensionnement') or {}
     # L'option avec batterie sans optimum propre garde la taille de base (``decider_taille_residentielle``).
-    ligne = (option == 'avec' and bloc.get('recommandation_avec')) or bloc.get('recommandation')
+    ligne = (option != 'sans' and bloc.get('recommandation_avec')) or bloc.get('recommandation')
     try:
         kwc_factures = round(float(ligne['kwc']), 2)
         panneaux_factures = int(ligne['panneaux'])
@@ -343,7 +352,7 @@ def _taille_avant_la_pose(calepinage, conception):
             continue  # une autre pose enregistrée : sa conception suit la pose, comme la courante
         if _entrees_hors_pose(entrees) != courantes:
             return None
-        _option, valeurs = option_retenue(version)
+        _option, valeurs = option_retenue(version, calepinage)
         try:
             panneaux = int((valeurs.get('nb_panneaux') or {})['valeur'])
             kwc = round(float((valeurs.get('puissance_kwc') or {})['valeur']), 2)
@@ -415,7 +424,7 @@ def cible_de_la_conception(calepinage):
         if refus.get('objet'):  # Lot 73 (P87-4) — où cela se corrige, en mots (``selectors_conception``)
             servi['refus_champ'], servi['refus_objet'] = refus.get('champ'), refus['objet']
         return servi
-    option, valeurs = option_retenue(conception)
+    option, valeurs = option_retenue(conception, calepinage)
     watt = _watt_du_module_de_la_conception(calepinage, valeurs)
     panneaux, kwc = taille_des_factures(calepinage, conception, watt)
     # Lane E9 — la version et la raison (mots de l'utilisateur) de CETTE conception : l'atelier dit pourquoi
@@ -535,7 +544,7 @@ def bloc_conception(calepinage):
     conception = conception_du_calepinage(calepinage)
     if not conception or conception.get('etat') != 'complet':
         return None
-    option, table = option_retenue(conception)
+    option, table = option_retenue(conception, calepinage)
     production = table.get('production_annuelle') or {}
     from .equipements import conception_en_recalcul, devis_lie_et_pose
 

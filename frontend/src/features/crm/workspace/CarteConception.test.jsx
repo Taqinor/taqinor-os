@@ -38,6 +38,22 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
+  it('R11-31 — refus périmé : l’ancien refus reste, marqué « Recalcul en cours », puis la carte se met à jour seule', async () => {
+    vi.useFakeTimers()
+    const refus = { ...clone(CONCEPTION), etat: 'refus', perimee: true, refus: { champ: 'ville', message: 'Ville non reconnue.' } }
+    ventesApi.getConceptionLead.mockResolvedValue({ data: refus })
+    render(<CarteConception leadId={1} />) // délais de l'écran : le calcul mesuré a dépassé 60 s
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(texte()).toContain('Ville non reconnue.')
+    expect(texte()).toContain('Recalcul en cours')
+    for (let i = 0; i < 16; i += 1) await act(async () => { await vi.advanceTimersByTimeAsync(4000) })
+    expect(texte()).toContain('Recalcul en cours')
+    ventesApi.getConceptionLead.mockResolvedValue({ data: clone(CONCEPTION) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000) })
+    expect(texte()).not.toContain('Ville non reconnue.')
+    expect(texte()).not.toContain('Recalcul en cours')
+  })
+
   it('m1 — version périmée après la dernière relecture : « Le recalcul n’est pas terminé. » + « Relire » (une lecture de plus, bornée)', async () => {
     vi.useFakeTimers()
     ventesApi.getConceptionLead.mockResolvedValue({ data: { ...clone(CONCEPTION), perimee: true } })
@@ -72,6 +88,25 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     await screen.findByTestId('carte-conception')
     expect(screen.queryByTestId('carte-conception-retenue-sans')).toBeNull()
     expect(screen.queryByTestId('carte-conception-retenue-avec')).toBeNull()
+  })
+
+  it('MAJEUR1 — option avec batterie non livrable : jamais « retenue », ni économies ni retour, la raison du devis', async () => {
+    const corps = clone(CONCEPTION)
+    corps.option_retenue = 'avec'
+    corps.livrabilite = { option: 'sans', avec: { livrable: false, verdicts_bloquants_avec: [],
+      stockage_refuse: { capacite_kwh: 4.6, remplissage: { pire_mois: { mois: 12, ratio: 0.08 } } } } }
+    ventesApi.getConceptionLead.mockResolvedValue({ data: corps })
+    rendre()
+    await screen.findByTestId('carte-conception')
+    expect(screen.queryByTestId('carte-conception-retenue-avec')).toBeNull()
+    expect(screen.getByTestId('carte-conception-retenue-sans')).toHaveTextContent('retenue')
+    expect(screen.getByTestId('carte-conception-non-livrable-avec').textContent).toBe(
+      'Option batterie non livrable pour cette taille : Batterie de ce devis : en décembre, le surplus solaire '
+      + 'd’une journée ne remplirait la batterie de 4,6 kWh qu’à 8 %.')
+    const avec = screen.getByTestId('carte-conception-option-avec').textContent
+    expect(avec).toContain('panneaux')
+    expect(avec).not.toMatch(/Économies|Retour|MAD/)
+    expect(screen.getByTestId('carte-conception-option-sans').textContent).toContain('Économies')
   })
 
   it('lit les valeurs de la route : taille, production, économies, retour, source du prix', async () => {

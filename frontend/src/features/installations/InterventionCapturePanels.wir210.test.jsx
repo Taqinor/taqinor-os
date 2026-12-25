@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, fireEvent, render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import InterventionLecteurSon from './InterventionLecteurSon'
 import CONTRAT from '../../../../backend/django_core/apps/installations/contract_samples/intervention_serials_attendus.json'
 
 /* WIR210 — hors-ligne terrain : la consommation matériel (F11) et les n° de
@@ -148,6 +149,16 @@ describe('ConsommationPanel — WIR210 hors-ligne (F11)', () => {
     ))
   })
 
+  it('refus rangé sous un champ : la phrase seule, jamais le nom du champ', async () => {
+    api.modifierLigneConsommation.mockRejectedValue({ response: { status: 400, data: { quantite_utilisee: ['Quantité trop grande.'] } } })
+    render(<ConsommationPanel intervention={INTERVENTION} />)
+    const champ = await screen.findByDisplayValue('10')
+    await userEvent.clear(champ)
+    await userEvent.type(champ, '12')
+    await userEvent.tab()
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith('Quantité trop grande.'))
+  })
+
   it('erreur applicative 4xx → JAMAIS enfilée, elle reste visible', async () => {
     const user = userEvent.setup()
     api.modifierLigneConsommation.mockRejectedValue(erreur400())
@@ -158,10 +169,63 @@ describe('ConsommationPanel — WIR210 hors-ligne (F11)', () => {
     await user.type(champ, '12')
     await user.tab()
 
-    // AERR86 — le toast global (intercepteur) dit la cause : aucun toast local en double.
-    await waitFor(() => expect(api.modifierLigneConsommation).toHaveBeenCalled())
-    expect(toasts.error).not.toHaveBeenCalled()
+    // L'appel est muet (`installationsApi`) : l'écran dit le refus une seule fois.
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledTimes(1))
     expect(outbox.enqueue).not.toHaveBeenCalled()
+  })
+})
+
+describe('ConsommationPanel — chaque quantité tapée est gardée', () => {
+  const DEUX = { ...CONSOMMATION, lignes: [CONSOMMATION.lignes[0], { ...CONSOMMATION.lignes[0], id: 6, designation: 'Kit fixation toiture', quantite_prevue: 6, quantite_utilisee: 6 }] }
+  const taper = (champ, valeur) => { fireEvent.focus(champ); fireEvent.change(champ, { target: { value: valeur } }); fireEvent.blur(champ) }
+
+  // Le serveur garde ce qu'il a reçu ; sa réponse ne part que quand le test la libère.
+  const serveurLent = () => {
+    const lignes = new Map(DEUX.lignes.map((l) => [l.id, l]))
+    const attente = []
+    api.getConsommation.mockImplementation(() => Promise.resolve({ data: { ...DEUX, lignes: [...lignes.values()] } }))
+    api.modifierLigneConsommation.mockImplementation((_, { ligne, ...patch }) => new Promise((rendre) => {
+      attente.push(() => { lignes.set(ligne, { ...lignes.get(ligne), ...patch }); rendre({ data: lignes.get(ligne) }) })
+    }))
+    return attente
+  }
+  const envoyees = () => api.modifierLigneConsommation.mock.calls.map(([, p]) => [p.ligne, p.quantite_utilisee])
+
+  it('deux lignes à 300 ms d’écart, réponse lente : les deux partent, dans l’ordre, et restent affichées', async () => {
+    const attente = serveurLent()
+    render(<ConsommationPanel intervention={INTERVENTION} />)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const premier = await screen.findByDisplayValue('10')
+      const second = screen.getByDisplayValue('6')
+      taper(premier, '60')
+      await act(() => vi.advanceTimersByTimeAsync(300))
+      expect(second).toBeEnabled()
+      fireEvent.focus(second)
+      fireEvent.change(second, { target: { value: '5' } })
+      await act(async () => { attente[0]() }) // la réponse de 60 arrive pendant la frappe du 5
+      expect(second).toHaveValue(5)
+      fireEvent.blur(second)
+      await waitFor(() => expect(envoyees()).toEqual([[5, '60'], [6, '5']]))
+      await act(async () => { attente[1]() })
+      await waitFor(() => expect(screen.getByDisplayValue('60')).toBeInTheDocument())
+      expect(screen.getByDisplayValue('5')).toBeInTheDocument()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('un échec se dit sur sa ligne, « Réessayer » le rejoue, et la validation attend', async () => {
+    api.getConsommation.mockResolvedValue({ data: DEUX })
+    api.modifierLigneConsommation.mockRejectedValueOnce(erreur400())
+    render(<ConsommationPanel intervention={INTERVENTION} />)
+    taper(await screen.findByDisplayValue('10'), '60')
+    const dit = await screen.findByRole('alert')
+    expect(dit).toHaveTextContent('Quantité invalide.')
+    fireEvent.click(screen.getByRole('button', { name: /^Valider/ }))
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith(expect.stringMatching(/^Pas encore enregistré/)))
+    expect(api.validerConsommation).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Réessayer/ }))
+    await waitFor(() => expect(envoyees()).toEqual([[5, '60'], [5, '60']]))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 })
 
@@ -233,7 +297,7 @@ describe('FichePanel', () => {
     await user.type(await screen.findByLabelText(/Tension DC/), '235,4')
     await user.tab()
     await waitFor(() => expect(api.renseignerFiche).toHaveBeenCalledWith(42, 12, '235,4'))
-    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toBe('« Tension DC » attend un nombre.')
   })
 
   // Comportement voulu changé (tour 2) : l'onglet vide dit désormais pourquoi.
@@ -301,6 +365,26 @@ describe('ConsommationPanel — AERR77 confirmation de validation', () => {
     await user.click(screen.getByRole('button', { name: 'Valider' }))
     await waitFor(() => expect(api.validerConsommation).toHaveBeenCalledTimes(1))
     expect(api.validerConsommation).toHaveBeenCalledWith(42)
+  })
+})
+
+// La confirmation n'annonce que ce qui sort vraiment du stock (`sorties_prevues`).
+describe('ConsommationPanel — la confirmation dit les vraies sorties de stock', () => {
+  it.each([
+    [[{ ligne: 5, quantite: '4.00' }], 'Sortiront du stock : 4 × Panneau 450W.'],
+    [[], 'Sortiront du stock : aucun article.'],
+  ])('prestation et article déjà sorti tus : %j', async (sorties, phrase) => {
+    const { ConfirmProvider } = await import('../../providers/ConfirmProvider')
+    api.getConsommation.mockResolvedValue({ data: { valide: false, sorties_prevues: sorties, lignes: [
+      { ...CONSOMMATION.lignes[0], id: 5, designation: 'Panneau 450W', quantite_utilisee: '12' },
+      { ...CONSOMMATION.lignes[0], id: 6, designation: 'Transport', quantite_utilisee: '1' },
+    ] } })
+    const user = userEvent.setup()
+    render(<ConfirmProvider><ConsommationPanel intervention={{ id: 42, reference: 'INT-0042' }} /></ConfirmProvider>)
+    await user.click(await screen.findByRole('button', { name: /Valider la consommation/ }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent(phrase)
+    expect(boite).not.toHaveTextContent('Transport')
   })
 })
 
@@ -606,6 +690,209 @@ describe('Mémos — corbeille selon le droit servi, jamais sans confirmation (P
   })
 })
 
+describe('Gestes des panneaux — absents quand le serveur les refusera', () => {
+  // `false` : absent ; `true` ou clé non servie : comme avant.
+  const OUVERTS = (cle) => [[{ [cle]: true }], [{}], [undefined]]
+  const bouton = (name) => screen.queryByRole('button', { name })
+
+  describe('MemosPanel', () => {
+    const monter = async (ecritures) => {
+      api.getMemos.mockResolvedValue({ data: [{ id: 3, transcript: 'Rail coupé', transcrit: true, audio_url: '/memos/3/', peut_supprimer: true }] })
+      render(<MemosPanel intervention={{ id: 42, ecritures }} />)
+      await screen.findByText('Rail coupé')
+    }
+
+    it('tout refusé : ni micro, ni champ, ni corbeille ; le son et le texte restent', async () => {
+      await monter({ ajouter_memo: false, modifier_memo: false, supprimer_memo: false })
+      expect(screen.queryAllByRole('button')).toHaveLength(0)
+      expect(screen.queryByRole('textbox')).toBeNull()
+      expect(document.querySelector('audio')).toHaveAttribute('src', '/memos/3/')
+    })
+
+    it('chaque geste suit sa propre clé', async () => {
+      await monter({ ajouter_memo: false, modifier_memo: true, supprimer_memo: true })
+      expect(bouton('Enregistrer un mémo')).toBeNull()
+      expect(bouton('Supprimer le mémo 1')).toBeInTheDocument()
+      expect(screen.getByRole('textbox')).toHaveValue('Rail coupé')
+    })
+
+    it.each(OUVERTS('ajouter_memo'))('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(bouton('Enregistrer un mémo')).toBeInTheDocument()
+      expect(bouton('Supprimer le mémo 1')).toBeInTheDocument()
+      expect(screen.getByRole('textbox')).toBeInTheDocument()
+    })
+  })
+
+  describe('ConsommationPanel', () => {
+    const LIGNE = {
+      id: 5, produit: 34, designation: 'Panneau', quantite_prevue: '10', quantite_utilisee: '7.50',
+      variance: '-2.50', justification: 'Deux cassés', hors_nomenclature: false,
+    }
+    const monter = async (intervention) => {
+      api.getConsommation.mockResolvedValue({ data: { valide: false, lignes: [LIGNE] } })
+      api.getSerialsAttendus.mockResolvedValue({ data: CONTRAT.exemple })
+      render(<ConsommationPanel intervention={{ id: 12, ...intervention }} />)
+      await screen.findByText('2 numéros relevés')
+    }
+
+    it('quantité refusée : lue en texte avec sa justification, sans champ ni « Reprendre »', async () => {
+      await monter({ ecritures: { modifier_ligne_consommation: false, ajouter_ligne_consommation: false } })
+      expect(screen.getByText('Utilisé : 7,5')).toBeInTheDocument()
+      expect(screen.getByText('Deux cassés')).toBeInTheDocument()
+      expect(document.querySelector('input, textarea')).toBeNull()
+      expect(bouton(/Reprendre/)).toBeNull()
+      expect(screen.queryByRole('note')).toBeNull()
+      expect(bouton('Ajouter la ligne')).toBeNull()
+      expect(bouton(/Valider la consommation/)).toBeInTheDocument()
+    })
+
+    it.each([
+      ['la route refuse, peut_valider vrai', { peut_valider: true, ecritures: { valider_consommation: false } }],
+      ['peut_valider faux, la route accepte', { peut_valider: false, ecritures: { valider_consommation: true } }],
+    ])('valider, %s : absent', async (_cas, intervention) => {
+      await monter(intervention)
+      expect(bouton(/Valider la consommation/)).toBeNull()
+      expect(screen.getByText(/se fait au bureau/)).toBeInTheDocument()
+      expect(screen.getByLabelText('Utilisé : Panneau')).toHaveValue(7.5)
+    })
+
+    it.each([
+      [{ modifier_ligne_consommation: true, ajouter_ligne_consommation: true, valider_consommation: true }], [{}], [undefined],
+    ])('%o : comme avant', async (ecritures) => {
+      await monter({ ecritures })
+      expect(screen.getByLabelText('Utilisé : Panneau')).toHaveValue(7.5)
+      expect(bouton('Reprendre 2 pour Panneau')).toBeInTheDocument()
+      expect(bouton('Ajouter la ligne')).toBeInTheDocument()
+      expect(bouton(/Valider la consommation/)).toBeInTheDocument()
+    })
+  })
+
+  describe('ReservesPanel', () => {
+    const monter = async (ecritures) => {
+      api.getReserves.mockResolvedValue({ data: [
+        { id: 9, description: 'Câble manquant', statut: 'ouverte', statut_display: 'Ouverte', retrait: null },
+      ] })
+      render(<ReservesPanel intervention={{ id: 12, ecritures }} />)
+      await screen.findByText('Câble manquant')
+    }
+
+    it('ajout refusé : ni champ, ni cases, ni bouton ; la réserve se résout encore', async () => {
+      await monter({ ajouter_reserve: false, resoudre_reserve: true })
+      expect(bouton('Ajouter la réserve')).toBeNull()
+      expect(screen.queryByPlaceholderText(/Réserve à reprendre/)).toBeNull()
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+      expect(bouton('Résoudre')).toBeInTheDocument()
+    })
+
+    it('résolution refusée : bouton absent, la réserve et son état restent lus', async () => {
+      await monter({ ajouter_reserve: true, resoudre_reserve: false })
+      expect(bouton('Résoudre')).toBeNull()
+      expect(screen.getByText('Ouverte')).toBeInTheDocument()
+      expect(bouton('Ajouter la réserve')).toBeInTheDocument()
+    })
+
+    it.each([[{ ajouter_reserve: true, resoudre_reserve: true }], [{}], [undefined]])('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(bouton('Ajouter la réserve')).toBeInTheDocument()
+      expect(bouton('Résoudre')).toBeInTheDocument()
+    })
+  })
+
+  describe('ToolReturnPanel', () => {
+    const monter = async (ecritures) => {
+      api.getToolReturn.mockResolvedValue({ data: [
+        { id: 3, outil_nom: 'Perceuse', rendu: true }, { id: 4, outil_nom: 'Échelle', rendu: false },
+      ] })
+      render(<ToolReturnPanel intervention={{ id: 12, ecritures }} />)
+      await screen.findByText('Perceuse')
+    }
+
+    it('case refusée : aucune case, l’état de chaque outil se lit', async () => {
+      await monter({ cocher_tool_return: false, confirmer_tool_return: true })
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+      expect(screen.getByText('Rendu')).toBeInTheDocument()
+      expect(screen.getByText('Non rendu')).toBeInTheDocument()
+      expect(bouton('Confirmer le retour')).toBeInTheDocument()
+    })
+
+    it('confirmation refusée : bouton absent, les cases restent', async () => {
+      await monter({ cocher_tool_return: true, confirmer_tool_return: false })
+      expect(bouton('Confirmer le retour')).toBeNull()
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    })
+
+    it.each([[{ cocher_tool_return: true, confirmer_tool_return: true }], [{}], [undefined]])('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+      expect(screen.queryByText('Rendu')).toBeNull()
+      expect(bouton('Confirmer le retour')).toBeInTheDocument()
+    })
+  })
+
+  describe('SafetyPanel', () => {
+    const monter = async (ecritures) => {
+      api.getSafety.mockResolvedValue({ data: { signe: false, items: [
+        { cle: 'casque', libelle: 'Casque porté', coche: true }, { cle: 'harnais', libelle: 'Harnais attaché', coche: false },
+      ] } })
+      render(<SafetyPanel intervention={{ id: 12, ecritures }} />)
+      await screen.findByText('Casque porté')
+    }
+
+    it('cocher refusé : aucune case, l’état de chaque consigne se lit', async () => {
+      await monter({ cocher_safety: false, signer_safety: true })
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+      expect(screen.getByText('Coché')).toBeInTheDocument()
+      expect(screen.getByText('Non coché')).toBeInTheDocument()
+      expect(bouton('Signer les consignes')).toBeInTheDocument()
+    })
+
+    it('signature refusée : bouton absent, « non signées » dit, les cases restent', async () => {
+      await monter({ cocher_safety: true, signer_safety: false })
+      expect(bouton('Signer les consignes')).toBeNull()
+      expect(screen.getByText('Consignes non signées')).toBeInTheDocument()
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    })
+
+    it.each([[{ cocher_safety: true, signer_safety: true }], [{}], [undefined]])('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+      expect(bouton('Signer les consignes')).toBeInTheDocument()
+      expect(screen.queryByText(/^(Coché|Non coché|Consignes non signées)$/)).toBeNull()
+    })
+  })
+
+  describe('FichePanel', () => {
+    const monter = async (ecritures) => {
+      api.getFiche.mockResolvedValue({ data: { id: 1, valeurs: [
+        { id: 7, champ_libelle: 'Terre faite', champ_type: 'case', valeur: 'true' },
+        { id: 8, champ_libelle: 'Tension', champ_type: 'nombre', champ_unite: 'V', valeur: '231' },
+        { id: 9, champ_libelle: 'Observation', champ_type: 'texte', valeur: '' },
+        { id: 10, champ_libelle: 'Photo faite', champ_type: 'case', valeur: '' },
+      ] } })
+      render(<FichePanel intervention={{ id: 12, ecritures }} />)
+      await screen.findByText('Tension (V)')
+    }
+
+    it('saisie refusée : les valeurs se lisent, sans champ ni case', async () => {
+      await monter({ renseigner_fiche: false })
+      expect(document.querySelector('input, textarea, [role="checkbox"]')).toBeNull()
+      expect(screen.getByText('Oui')).toBeInTheDocument()
+      expect(screen.getByText('231')).toBeInTheDocument()
+      // Une case jamais renseignée n'est pas un « Non ».
+      expect(screen.queryByText('Non')).toBeNull()
+      expect(screen.getAllByText('—')).toHaveLength(2)
+    })
+
+    it.each(OUVERTS('renseigner_fiche'))('%o : comme avant', async (ecritures) => {
+      await monter(ecritures)
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+      expect(screen.getByLabelText('Tension (V)')).toHaveValue('231')
+      expect(screen.getByLabelText('Observation')).toBeInTheDocument()
+    })
+  })
+})
+
 // Dernier bloc du fichier : il fait tomber le réseau pour TOUTES les doublures.
 describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé', () => {
   // Ce que le téléphone garde : rempli par une saisie, vidé au retour du réseau.
@@ -734,8 +1021,8 @@ describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé'
       variance: 0, justification: '', justification_requise: false, hors_nomenclature: false, ...extra,
     })
     // Le contrat : 2 numéros du produit 34 relevés sur l'intervention 12.
-    const monter = (valide = false) => {
-      api.getConsommation.mockResolvedValue({ data: { valide, lignes: [ligne()] } })
+    const monter = (valide = false, references_sorties = null) => {
+      api.getConsommation.mockResolvedValue({ data: { valide, references_sorties, lignes: [ligne()] } })
       api.getSerialsAttendus.mockResolvedValue({ data: CONTRAT.exemple })
       api.modifierLigneConsommation.mockResolvedValue({ data: {} })
       render(<ConsommationPanel intervention={INTERVENTION} />)
@@ -743,7 +1030,9 @@ describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé'
 
     it('le dit, propose le nombre relevé, et n’envoie rien sans le geste', async () => {
       monter()
-      expect(await screen.findByRole('note')).toHaveTextContent('pré-remplies avec le prévu')
+      const aide = await screen.findByRole('note')
+      expect(aide).toHaveTextContent('Comptez les panneaux et les onduleurs réellement posés')
+      expect(aide).toHaveTextContent('Les autres articles sont pré-remplis avec le prévu')
       expect(await screen.findByText('2 numéros relevés')).toBeInTheDocument()
       expect(api.modifierLigneConsommation).not.toHaveBeenCalled()
       await userEvent.setup().click(screen.getByRole('button', { name: 'Reprendre 2 pour Panneau' }))
@@ -753,11 +1042,65 @@ describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé'
       expect(screen.queryByText('2 numéros relevés')).toBeNull()
     })
 
+    it('panneau servi à zéro : l’écran montre zéro, jamais le prévu du chantier', async () => {
+      api.getConsommation.mockResolvedValue({ data: { valide: false, lignes: [ligne({ quantite_utilisee: '0', variance: -10 })] } })
+      api.getSerialsAttendus.mockResolvedValue({ data: { produits: [] } })
+      render(<ConsommationPanel intervention={INTERVENTION} />)
+      expect(await screen.findByLabelText('Utilisé : Panneau')).toHaveValue(0)
+      expect(screen.getByText('Prévu : 10')).toBeInTheDocument()
+      expect(api.modifierLigneConsommation).not.toHaveBeenCalled()
+    })
+
     it('consommation validée : ni avertissement ni proposition', async () => {
-      monter(true)
+      monter(true, 2)
       expect(await screen.findByText('Validée — stock mis à jour')).toBeInTheDocument()
       expect(screen.queryByRole('note')).toBeNull()
       expect(screen.queryByText(/relevés/)).toBeNull()
     })
+
+    it('rejeu final — le message suit ce qui est vraiment sorti : zéro article, le stock n’a pas bougé', async () => {
+      monter(true, 0)
+      expect(await screen.findByText('Validée — aucune sortie de stock')).toBeInTheDocument()
+      expect(screen.queryByText(/stock mis à jour/)).toBeNull()
+    })
+  })
+})
+
+describe('Signature du client — droit servi par le serveur', () => {
+  const monter = async (extra) => {
+    const { SignatureClientPanel } = await import('./SignatureClientPanel')
+    render(<SignatureClientPanel intervention={{ id: 12, signe_le: null, ...extra }} />)
+  }
+  const signee = { signe_le: '2026-12-20T10:00:00Z', signataire_nom: 'M. Alami' }
+
+  it('refusé, pas encore signé : ni cadre ni bouton, l’état est dit', async () => {
+    await monter({ ecritures: { signer_client: false } })
+    expect(screen.getByText('Le client n’a pas encore signé.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Enregistrer la signature/ })).toBeNull()
+  })
+
+  it('refusé, déjà signé : la signature reste lisible, sans « Re-signer »', async () => {
+    await monter({ ...signee, ecritures: { signer_client: false } })
+    expect(screen.getByText('M. Alami')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Re-signer/ })).toBeNull()
+  })
+
+  it('permis ou clé absente : les boutons sont là', async () => {
+    await monter({ ecritures: { signer_client: true } })
+    expect(screen.getByRole('button', { name: /Enregistrer la signature/ })).toBeInTheDocument()
+    cleanup()
+    await monter(signee)
+    expect(screen.getByRole('button', { name: /Re-signer/ })).toBeInTheDocument()
+  })
+})
+
+describe('P410-01 — jamais de lecteur muet', () => {
+  it('le son refusé est remplacé par une phrase ; un autre son redonne un lecteur', () => {
+    const { container, rerender } = render(<InterventionLecteurSon src="/a.webm" />)
+    fireEvent.error(container.querySelector('audio'))
+    expect(screen.getByText('Enregistrement impossible à lire ici.')).toBeInTheDocument()
+    expect(container.querySelector('audio')).toBeNull()
+    rerender(<InterventionLecteurSon src="/b.webm" />)
+    expect(container.querySelector('audio')).not.toBeNull()
   })
 })

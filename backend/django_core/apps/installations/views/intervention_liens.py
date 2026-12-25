@@ -11,8 +11,10 @@ from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 
 from ..droits_intervention import (
-    MESSAGE_RESERVE_AU_BUREAU, droits_intervention, refus_de_role,
+    droits_intervention, message_du_refus, refus_de_role,
 )
+from ..ecritures_ouvertes import ecritures_des_interventions
+from ..partage_rapport import rapport_partageable
 from ..permissions import la_route_accepte, peut_modifier_la_fiche
 from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
@@ -75,16 +77,22 @@ class InterventionReserveeAuBureauMixin(RequeteLisibleMixin):
         return (set(corps.keys()) != {'statut'}
                 or corps.get('statut') not in STATUTS_DU_TERRAIN)
 
+    def _refuser_au_terrain(self, request):
+        # P48-04, ACHT1979 — la phrase nomme le geste essayé (action ou champs).
+        corps = request.data if hasattr(request.data, 'keys') else {}
+        self.permission_denied(request, message=refus_de_role(
+            message_du_refus(corps, getattr(self, 'action', None))))
+
     def check_permissions(self, request):
         refuse = (not peut_modifier_la_fiche(request.user)
                   and self._geste_du_bureau(request))
         # À la création, la grille des rôles parle d'abord : son refus nomme
         # le droit manquant (``technicien_assign``, ASEC50).
         if refuse and getattr(self, 'action', None) != 'create':
-            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
+            self._refuser_au_terrain(request)
         super().check_permissions(request)
         if refuse:
-            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
+            self._refuser_au_terrain(request)
 
 
 class CreationAtomiqueMixin:
@@ -100,9 +108,6 @@ class CreationAtomiqueMixin:
 
 EFFET_SUPPRESSION = ("L'intervention et son compte-rendu seront supprimés "
                      "définitivement ; ce passe-outre sera inscrit au journal.")
-RAISON_MOTIF_SUPPRESSION = (
-    "Suppression refusée : écrivez le motif de ce passe-outre. Il sera "
-    "inscrit à l'historique du chantier avec votre nom.")
 
 
 MESSAGE_SUPPRESSION_AU_DIRECTEUR = (
@@ -113,12 +118,10 @@ MESSAGE_SUPPRESSION_AU_DIRECTEUR = (
 def garder_suppression(interv, message, request):
     """Critique tour 4 — une intervention signée ou validée ne se supprime
     pas (409, phrase de l'équipe inchangée) ; le Directeur passe outre avec
-    l'en-tête ET un motif (``motif_passe_outre``, corps), inscrits au journal
-    du chantier. Sans ``message`` : rien."""
+    l'en-tête, inscrit au journal du chantier avec son motif s'il en écrit un
+    (``motif_passe_outre``, corps, facultatif). Sans ``message`` : rien."""
     from core import passe_outre
-    from core.conflit_etat import ConflitEtat
-
-    from ..regles_etape import CHAMP_MOTIF_SAUT, CLE_MOTIF_REQUIS, motif_du_saut
+    from ..regles_etape import motif_du_saut
     # Règle du 03/12, au SERVEUR (l'écran seul la tenait) : supprimer une
     # intervention est le geste du Directeur ; tout autre profil lit 403.
     if not passe_outre.est_directeur(request.user):
@@ -127,11 +130,7 @@ def garder_suppression(interv, message, request):
         return
     if not passe_outre.accorde(request):
         raise passe_outre.refus({'detail': message}, request, effet=EFFET_SUPPRESSION)
-    motif = motif_du_saut(request)
-    if not motif:
-        raise ConflitEtat(dict(passe_outre.marquer(
-            {'detail': RAISON_MOTIF_SUPPRESSION}, request, effet=EFFET_SUPPRESSION),
-            **{CLE_MOTIF_REQUIS: CHAMP_MOTIF_SAUT}))
+    motif = motif_du_saut(request)   # facultatif (25/12) : tracé s'il est écrit
     passe_outre.tracer(
         interv.installation or interv,
         f"Suppression d'une intervention signée ou validée "
@@ -187,20 +186,37 @@ class JourChantierMixin:
         data['jour_chantier'] = jour_sur_total(interv, jours_de_pose_par_chantier(
             interv.company, {interv.installation_id}))
         data.update(droits_intervention(request.user))  # ACHT1529
+        data['rapport_partageable'] = rapport_partageable(interv)  # P48-02
+        data['ecritures'] = ecritures_des_interventions([interv], request.user)[interv.pk]
         return Response(data)
+
+    _page_servie = ()
+
+    def get_serializer(self, *args, **kwargs):
+        serializer = super().get_serializer(*args, **kwargs)
+        if kwargs.get('many') and getattr(self, 'action', None) == 'list':
+            # Les lignes déjà chargées (chantier joint) : ``list`` juge sur elles
+            # ``rapport_partageable`` (P48-02) et ``ecritures``.
+            self._page_servie = serializer.instance
+        return serializer
 
     def list(self, request, *args, **kwargs):
         """ACHT1529 — chaque ligne de la liste porte ``peut_valider``,
         ``peut_annuler``, ``peut_redater``, ``peut_partager_rapport`` (une
-        valeur par compte, aucune requête) : l'écran retire les boutons sans deviner."""
+        valeur par compte, aucune requête) : l'écran retire les boutons sans
+        deviner ; et ``rapport_partageable`` (P48-02, une valeur par ligne)."""
         reponse = super().list(request, *args, **kwargs)
         corps = getattr(reponse, 'data', None)
         lignes = corps.get('results') if isinstance(corps, dict) else corps
         if isinstance(lignes, list):
             droits = droits_intervention(request.user)
+            partageables = {i.pk: rapport_partageable(i) for i in self._page_servie}
+            ecritures = ecritures_des_interventions(self._page_servie, request.user)
             for ligne in lignes:
                 if isinstance(ligne, dict):
-                    ligne.update(droits)
+                    ligne.update(droits, rapport_partageable=partageables.get(ligne.get('id'), False))
+                    if ligne.get('id') in ecritures:
+                        ligne['ecritures'] = ecritures[ligne['id']]
         return reponse
 
 
@@ -231,14 +247,31 @@ def texte_garde(objet, champ, nouveau, request):
     from core import texte_libre
     from ..auteurs_textes import noter_retouche
     garde = texte_libre.garder(objet, champ, nouveau, request.user, request)
-    if garde != getattr(objet, champ, None):
-        noter_retouche(objet, champ, request.user)   # qui écrit devient l'auteur
+    ancien = getattr(objet, champ, None)
+    if garde != ancien:   # qui écrit devient l'auteur
+        noter_retouche(objet, champ, request.user, textes=(ancien, garde))
     return garde
 
 
 MESSAGE_MEMO_RESERVE = (
     "Ce mémo contient un montant réservé au bureau : vous ne pouvez ni le "
     "modifier ni le supprimer. Demandez au bureau de le supprimer.")
+# Qui voit les montants (``core.texte_libre.masque``) ET écrit l'intervention :
+# le Responsable et le Directeur.
+MESSAGE_MEMO_RETOUCHE = (
+    "Le bureau a écrit dans votre mémo un montant réservé au bureau : vous ne "
+    "pouvez plus le supprimer. Demandez au Responsable ou au Directeur de le supprimer.")
+
+
+def refus_memo(memo, user):
+    """Le refus de supprimer ``memo`` : l'exception à lever, ou ``None``. La
+    règle est celle de ``core.texte_libre.reserve`` ; qui l'a enregistré et
+    l'entend encore apprend pourquoi il ne peut plus, et qui le peut."""
+    from core import texte_libre
+    if not texte_libre.reserve(memo, 'transcript', user):
+        return None
+    sien = memo.created_by_id is not None and memo.created_by_id == user.pk
+    return PermissionDenied(refus_de_role(MESSAGE_MEMO_RETOUCHE if sien else MESSAGE_MEMO_RESERVE))
 
 
 def memo_a_supprimer(interv, request):
@@ -246,16 +279,34 @@ def memo_a_supprimer(interv, request):
     modifier un texte peut le supprimer, et personne d'autre : un mémo réservé
     pour ce compte (``core.texte_libre.reserve``, la règle de ``modifier-memo``)
     → 403 en clair, rien n'est touché."""
-    from core import texte_libre
     memo = interv.voice_memos.filter(id=oa.id_ou_none(request.data.get('memo'))).first()
-    if memo is not None and texte_libre.reserve(memo, 'transcript', request.user):
-        raise PermissionDenied(refus_de_role(MESSAGE_MEMO_RESERVE))
+    refus = refus_memo(memo, request.user) if memo is not None else None
+    if refus is not None:
+        raise refus
     return memo
 
 
 MESSAGE_LIGNE_RESERVEE = (
     "Cette ligne contient un montant réservé au bureau : vous ne pouvez pas la "
     "supprimer. Demandez au bureau de la supprimer.")
+
+
+MESSAGE_LIGNE_D_UN_AUTRE = (
+    "Vous n'avez pas saisi cette ligne : seuls son auteur et le bureau peuvent "
+    "la supprimer. Demandez au bureau de la supprimer.")
+
+
+def _refus_ligne(ligne, user):
+    """ACHT1966 — la phrase du refus de supprimer une ligne ajoutée, ou
+    ``None``. Le rôle Technicien ne supprime que la ligne qu'il a saisie ; sans
+    auteur au journal (ligne d'avant), le bureau s'en charge."""
+    from ..auteurs_textes import auteur_note
+    from ..permissions import peut_modifier_la_fiche
+    if _champs_reserves(ligne, user):
+        return MESSAGE_LIGNE_RESERVEE
+    if not peut_modifier_la_fiche(user) and auteur_note(ligne, 'designation') != user.pk:
+        return MESSAGE_LIGNE_D_UN_AUTRE
+    return None
 
 
 def _champs_reserves(ligne, user):
@@ -265,10 +316,12 @@ def _champs_reserves(ligne, user):
 
 
 def ligne_ajoutee(ligne, user):
-    """P49-02 — la ligne n'a pas de créateur en base : qui vient d'y écrire un
-    montant qu'il n'a pas le droit de lire en est noté l'auteur (sinon il ne
-    pourrait ni relire ni supprimer sa propre ligne). Renvoie la ligne."""
+    """P49-02, ACHT1966 — la ligne n'a pas de créateur en base : le journal
+    dit qui l'a ajoutée (c'est ce qui l'autorise à la supprimer), et le note
+    auteur d'un montant qu'il n'a pas le droit de lire (sinon il ne pourrait
+    pas relire sa propre ligne). Renvoie la ligne."""
     from ..auteurs_textes import noter_retouche
+    noter_retouche(ligne, 'designation', user, corps=f'Ligne de consommation {ligne.designation} ajoutée.')
     for champ in _champs_reserves(ligne, user):
         noter_retouche(ligne, champ, user)
     return ligne
@@ -277,11 +330,13 @@ def ligne_ajoutee(ligne, user):
 def ligne_a_supprimer(cons, request):
     """P49-02 — la ligne de consommation désignée par le corps (``None`` :
     inconnue). Même règle que ``memo_a_supprimer`` : un texte réservé pour ce
-    compte → 403 en clair, rien n'est touché. Une ligne de la nomenclature
+    compte, ou une ligne qu'il n'a pas saisie (``_refus_ligne``) → 403 en
+    clair, rien n'est touché. Une ligne de la nomenclature
     n'est supprimable par personne : son refus d'état (409) reste le sien."""
     ligne = cons.lignes.filter(id=oa.id_ou_none(request.data.get('ligne'))).first()
-    if ligne is not None and ligne.hors_nomenclature and _champs_reserves(ligne, request.user):
-        raise PermissionDenied(refus_de_role(MESSAGE_LIGNE_RESERVEE))
+    refus = _refus_ligne(ligne, request.user) if ligne is not None and ligne.hors_nomenclature else None
+    if refus is not None:
+        raise PermissionDenied(refus_de_role(refus))
     return ligne
 
 
@@ -293,65 +348,137 @@ MESSAGE_SERIE_RESERVEE = (
     "pouvez pas le supprimer. Demandez au bureau de le supprimer.")
 
 
-def refus_de_suppression_photo(piece, memos, user):
-    """P411-01 — LA règle unique (refus de ``supprimer-photo`` ET drapeau servi
-    ``peut_supprimer`` de la galerie) : la phrase du refus quand un texte
-    attaché à ``piece`` est réservé pour ``user``, sinon ``None``. ``memos`` :
-    les mémos vocaux de l'intervention."""
+def refus_photo(piece, memos, user):
+    """LE verdict de la corbeille d'une photo : l'exception à lever, ou
+    ``None``. Même règle que ``memo_a_supprimer``, sur les textes attachés à la
+    pièce : le son d'un mémo réservé (``memos`` : ceux dont elle est le son) ne
+    s'efface pas par ce chemin, ni une photo dont la légende est réservée. Lu
+    par la route (``photo_a_supprimer``) ET par la réponse
+    (``photos_supprimables``)."""
     from core import texte_libre
-    if any(texte_libre.reserve(memo, 'transcript', user)
-           for memo in memos if memo.audio_id == piece.pk):
-        return MESSAGE_MEMO_RESERVE
+    for memo in memos:
+        refus = refus_memo(memo, user)
+        if refus is not None:
+            return refus
     if texte_libre.reserve(getattr(piece, 'annotation', None), 'caption', user):
-        return MESSAGE_PHOTO_RESERVEE
+        return PermissionDenied(refus_de_role(MESSAGE_PHOTO_RESERVEE))
     return None
 
 
+MESSAGE_PHOTO_RESERVEE_A_JOINDRE = (
+    "La légende de cette photo contient un montant réservé au bureau : vous ne "
+    "pouvez pas la joindre à une réserve. Demandez au bureau de la joindre.")
+
+
+def photo_a_joindre(photos, pk, user):
+    """La photo ``pk`` à joindre à une réserve, prise dans ``photos`` (celles
+    que le chantier porte) : ailleurs, 409 en clair ; légende réservée pour ce
+    compte, 403. Lu par l'intervention (``ajouter-reserve``) ET par la fiche du
+    chantier (``reserves/<id>/photo/``)."""
+    from core import texte_libre
+    from core.conflit_etat import ConflitEtat
+    piece = photos.filter(pk=pk).first()
+    if piece is None:
+        raise ConflitEtat({'detail': 'Photo introuvable sur ce chantier.'})
+    if texte_libre.reserve(getattr(piece, 'annotation', None), 'caption', user):
+        raise PermissionDenied(refus_de_role(MESSAGE_PHOTO_RESERVEE_A_JOINDRE))
+    return piece
+
+
+def photo_de_la_reserve(interv, pk, user):
+    """La photo donnée à la création d'une réserve de l'intervention (``None`` :
+    aucune) : une image de son chantier, ou d'elle seule sans chantier."""
+    from .. import field_services
+    if pk is None:
+        return None
+    photos = (field_services.images_du_chantier(interv.installation)
+              if interv.installation is not None else
+              field_services.intervention_photos(interv).filter(mime__startswith='image/'))
+    return photo_a_joindre(photos, pk, user)
+
+
+def refus_serie(serie, user):
+    """LE verdict de la corbeille d'un relevé de n° de série : l'exception à
+    lever, ou ``None``. Déjà au parc : supprimable par personne (409, ACHT37) ;
+    désignation réservée pour ce compte : 403. Lu par la route
+    (``serie_a_supprimer``) ET par la réponse (``serie_supprimable``)."""
+    from core import texte_libre
+    from core.conflit_etat import ConflitEtat
+    from ..field_capture import MESSAGE_SERIE_AU_PARC
+    if serie.pousse_parc:
+        return ConflitEtat({'detail': MESSAGE_SERIE_AU_PARC})
+    if texte_libre.reserve(serie, 'designation', user):
+        return PermissionDenied(refus_de_role(MESSAGE_SERIE_RESERVEE))
+    return None
+
+
+def photo_a_supprimer(interv, request):
+    """La pièce de l'intervention désignée par le corps (``None`` : inconnue) ;
+    refusée par ``refus_photo``, rien n'est touché."""
+    from ..field_services import intervention_photos
+    piece = intervention_photos(interv).filter(id=oa.id_ou_none(request.data.get('photo'))).first()
+    if piece is not None:
+        refus = refus_photo(piece, interv.voice_memos.filter(audio_id=piece.pk), request.user)
+        if refus is not None:
+            raise refus
+    return piece
+
+
+def serie_a_supprimer(interv, request):
+    """Le relevé de n° de série désigné par le corps (``None`` : inconnu) ;
+    refusé par ``refus_serie``, rien n'est touché."""
+    serie = interv.serials.filter(id=oa.id_ou_none(request.data.get('serial'))).first()
+    refus = refus_serie(serie, request.user) if serie is not None else None
+    if refus is not None:
+        raise refus
+    return serie
+
+
 def photos_supprimables(vue, interv, pieces):
-    """P411-01 — les ``pk`` des ``pieces`` que la route ``supprimer-photo``
-    acceptera de CE compte : ses gardes, puis ``refus_de_suppression_photo``.
-    Deux requêtes au plus, quel que soit le nombre de photos ; aucune pour le
-    bureau, à qui aucun texte n'est réservé."""
+    """Les identifiants des ``pieces`` de l'intervention dont ``supprimer-photo``
+    acceptera la suppression (``peut_supprimer``) : les gardes de la route
+    (``permissions.la_route_accepte``), puis ``refus_photo``. Mémos et légendes
+    lus en une requête chacun ; aucune pour qui voit les montants."""
     from django.db.models import prefetch_related_objects
 
     from core import texte_libre
     user = vue.request.user
     if not la_route_accepte(vue, 'supprimer_photo', user):
-        return set()
-    if not texte_libre.masque(user):
-        return {piece.pk for piece in pieces}
+        return frozenset()
+    pieces = list(pieces)
+    if not texte_libre.masque(user):   # rien n'est réservé au bureau : aucune requête
+        return frozenset(piece.pk for piece in pieces)
     prefetch_related_objects(pieces, 'annotation')
-    memos = list(interv.voice_memos.all())
-    return {piece.pk for piece in pieces
-            if refus_de_suppression_photo(piece, memos, user) is None}
+    memos = {}
+    for memo in interv.voice_memos.filter(audio__isnull=False):
+        memos.setdefault(memo.audio_id, []).append(memo)
+    return frozenset(
+        piece.pk for piece in pieces
+        if refus_photo(piece, memos.get(piece.pk, ()), user) is None)
 
 
-def photo_a_supprimer(interv, request):
-    """La pièce de l'intervention désignée par le corps (``None`` : inconnue).
-    Même règle que ``memo_a_supprimer``, sur les textes attachés à la pièce :
-    le son d'un mémo réservé ne s'efface pas par ce chemin, ni une photo dont
-    la légende est réservée → 403 en clair, rien n'est touché."""
-    from ..field_services import intervention_photos
-    piece = intervention_photos(interv).filter(id=oa.id_ou_none(request.data.get('photo'))).first()
-    if piece is None:
-        return None
-    refus = refus_de_suppression_photo(
-        piece, interv.voice_memos.filter(audio_id=piece.pk), request.user)
-    if refus is not None:
-        raise PermissionDenied(refus_de_role(refus))
-    return piece
+def _supprimable(objet, contexte, action, refus):
+    """``peut_supprimer`` d'une ligne : l'entrée de la route ``action`` (jugée
+    une fois par réponse, gardée dans le ``contexte`` du sérialiseur), puis son
+    ``refus``. Hors requête : personne à qui montrer la corbeille."""
+    vue = (getattr(contexte.get('request'), 'parser_context', None) or {}).get('view')
+    if vue is None:
+        return False
+    cle = f'role_{action}'
+    if cle not in contexte:
+        contexte[cle] = la_route_accepte(vue, action, vue.request.user)
+    return contexte[cle] and refus(objet, vue.request.user) is None
 
 
-def serie_a_supprimer(interv, request):
-    """Le relevé de n° de série désigné par le corps (``None`` : inconnu).
-    Même règle : une désignation réservée pour ce compte → 403. Un relevé déjà
-    au parc n'est supprimable par personne : son 409 reste le sien."""
-    from core import texte_libre
-    serie = interv.serials.filter(id=oa.id_ou_none(request.data.get('serial'))).first()
-    if (serie is not None and not serie.pousse_parc
-            and texte_libre.reserve(serie, 'designation', request.user)):
-        raise PermissionDenied(refus_de_role(MESSAGE_SERIE_RESERVEE))
-    return serie
+def serie_supprimable(serie, contexte):
+    """``peut_supprimer`` d'un relevé : ce que fera ``supprimer-serial``."""
+    return _supprimable(serie, contexte, 'supprimer_serial', refus_serie)
+
+
+def memo_supprimable(memo, contexte):
+    """``peut_supprimer`` d'un mémo : ce que fera ``supprimer-memo`` (l'état de
+    l'intervention, 409, reste dit par la route, comme pour les photos)."""
+    return _supprimable(memo, contexte, 'supprimer_memo', refus_memo)
 
 
 def reserve_en_vigueur(interv, pk, geste):
@@ -360,6 +487,49 @@ def reserve_en_vigueur(interv, pk, geste):
     from ..selectors_recette import refuser_reserve_retiree
     return refuser_reserve_retiree(
         interv.reserves.filter(id=oa.id_ou_none(pk)).first(), geste)
+
+
+def modifier_la_reserve(reserve, interv, request):
+    """F16 — écrit la description et l'``assignee`` envoyés, sur la réserve
+    relue SOUS VERROU. Réserve levée ou retirée, chantier annulé, PV de
+    réception signé : les règles de la fiche du chantier
+    (``refuser_reserve_close``, ``refuser_modification_pv_signe``), que le
+    Directeur passe outre. Renvoie la réserve relue."""
+    from django.db import transaction
+    from authentication.models import CustomUser
+    from .commissioning import refuser_modification_pv_signe, refuser_reserve_close
+    champs = [c for c in ('description', 'assignee') if c in request.data]
+    if not champs:
+        return reserve
+    with transaction.atomic():
+        reserve = type(reserve).objects.select_for_update().get(pk=reserve.pk, intervention=interv)
+        refuser_reserve_close(reserve, request, interv.installation)
+        if interv.installation is not None:
+            refuser_modification_pv_signe(reserve, request, interv.installation)
+        if 'description' in champs:
+            reserve.description = description_ecrite(reserve, request)
+        if 'assignee' in champs:
+            reserve.assignee = CustomUser.objects.filter(
+                id=oa.id_ou_none(request.data.get('assignee')), company=interv.company).first()
+        reserve.save(update_fields=champs)
+    return reserve
+
+
+def rouvrir_la_reserve(reserve, interv, statut, resolution, request):
+    """F16 — la réserve n'est plus levée ; une ligne au fil du chantier, comme
+    pour la levée (``services.lever_reserve_chantier``). Déjà ouverte : son
+    texte seul est écrit, sans ligne."""
+    from django.db import transaction
+    from .. import activity
+    from ..models import Reserve
+    chantier, etait_levee = interv.installation, reserve.statut == Reserve.Statut.RESOLUE
+    with transaction.atomic():
+        reserve.statut, reserve.resolue_le = statut, None
+        reserve.resolution = texte_garde(reserve, 'resolution', resolution, request)
+        reserve.save(update_fields=['statut', 'resolution', 'resolue_le'])
+        if etait_levee and chantier is not None:
+            activity.log_note(chantier, request.user,
+                              f'Réserve rouverte : {reserve.description}', cite='reserve')
 
 
 def devis_de_reserve(reserve, interv, user):

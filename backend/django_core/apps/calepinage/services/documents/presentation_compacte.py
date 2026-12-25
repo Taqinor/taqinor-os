@@ -31,6 +31,7 @@ from __future__ import annotations
 from html import escape
 
 from ..rapport import energie_kwh_fr, nombre_tel_que_servi, puissance_kwc_fr, verifier_etancheite
+from ..rapport.autoconsommation import taux_du_rapport
 from ..rapport.production import mention_borne_haute, texte_non_publie
 from ..rapport.synthese import phrase_production_comptee
 
@@ -337,7 +338,8 @@ def _page2_html(resultat, motif_perime='', production_devis=None, totaux=None):
     elif total.get('performance_ratio') is not None:
         blocs.append('<p>Ratio de performance (PR) : %s</p>'
                      % nombre_tel_que_servi(total.get('performance_ratio')))
-    taux = (resultat.get('autoconsommation') or {}).get(
+    # ACAL2024 — la garde du rapport d'étude : les taux de la conception restent à l'écran de l'atelier.
+    taux = (taux_du_rapport(resultat).get('autoconsommation') or {}).get(
         'taux_autoconsommation')
     if taux is not None:
         blocs.append("<p>Taux d'autoconsommation : %s</p>"

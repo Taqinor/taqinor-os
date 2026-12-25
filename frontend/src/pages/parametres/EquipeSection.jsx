@@ -16,6 +16,8 @@ import { Skeleton, EmptyState, CarteContenu, Badge, Button } from '../../ui'
 import { ResponsiveDialog, useIsMobile } from '../../ui/ResponsiveDialog'
 import toutesLesPages from './toutesLesPages'
 import { SectionTitle } from './peComponents'
+import useEstDirecteurSansStore from '../../features/calepinage/useEstDirecteurSansStore'
+import { roleReserve, SUFFIXE_RESERVE } from '../admin/roleReserveDirecteur'
 
 const selectCls =
   'h-[var(--control-h)] w-full rounded-md border border-input '
@@ -311,6 +313,17 @@ function ACompleter({ liste, h }) {
   )
 }
 
+/** Les rôles d'un sélecteur ; celui du Directeur grisé pour les autres (D-CHL5-71). */
+function OptionsRoles({ roles, actuel }) {
+  const estDirecteur = useEstDirecteurSansStore()
+  return roles.map((r) => {
+    const reserve = roleReserve(r, estDirecteur, actuel)
+    return (
+      <option key={r.id} value={r.id} disabled={reserve}>{r.nom}{reserve && SUFFIXE_RESERVE}</option>
+    )
+  })
+}
+
 // ── Dialogues ──────────────────────────────────────────────────────────────
 function PersonneDialog({ personne, postes, roles, onClose, onSaved }) {
   const posteInit = postes.find((p) => p.intitule === personne.fonction)
@@ -364,7 +377,7 @@ function PersonneDialog({ personne, postes, roles, onClose, onSaved }) {
           <select id="org-p-role" className={selectCls} value={role}
                   onChange={(e) => setRole(e.target.value)}>
             <option value="">— Aucun —</option>
-            {roles.map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}
+            <OptionsRoles roles={roles} actuel={roleInit?.id} />
           </select>
         </Champ>
         <ErreurForm message={erreur} />
@@ -585,7 +598,7 @@ function PosteDialog({ poste, departements, roles, onClose, onSaved }) {
         <Champ label="Rôle par défaut" htmlFor="org-f-role">
           <select id="org-f-role" className={selectCls} value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="">— Aucun —</option>
-            {roles.map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}
+            <OptionsRoles roles={roles} actuel={poste.role} />
           </select>
         </Champ>
         <label className="flex items-center gap-2 text-sm">

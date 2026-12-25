@@ -10,7 +10,7 @@
 // J43 — portée sur le système de design (Progress, Checkbox, Input, Spinner).
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { Camera } from 'lucide-react'
+import { Camera, CheckCircle2, Circle } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import recordsApi from '../../api/recordsApi'
 import ProduitPicker from '../../components/ProduitPicker'
@@ -18,6 +18,7 @@ import ProduitPicker from '../../components/ProduitPicker'
 // par le composant partagé `ChecklistProgress` (le même que le panneau SAV).
 import { ChecklistProgress, Checkbox, Input, Spinner, Button, toast } from '../../ui'
 import { cn } from '../../lib/cn'
+import { ecritureOuverte } from '../../features/installations/ecritures'
 import { formatDate } from '../../lib/format'
 import { heureMaroc } from '../../lib/dateLocale'
 import { readCache } from '../../features/offlinesync/readCache'
@@ -56,8 +57,13 @@ async function lireChecklist(id) {
 }
 
 export default function ChantierChecklist({
-  installationId, produits, series = [], interventionSeries = [], onChanged,
+  installationId, installation, produits, series = [], interventionSeries = [], onChanged,
 }) {
+  // Droit servi par le serveur : sans lui, l'étape et son état se lisent, sans case ni saisie de série.
+  const peutCocher = ecritureOuverte(installation, 'cocher_checklist')
+  const Ligne = peutCocher ? 'label' : 'div'
+  // La photo est déposée PUIS rattachée à l'étape : il faut les deux droits, sinon un fichier resterait orphelin.
+  const peutPhotographier = ecritureOuverte(installation, 'checklist_photo') && ecritureOuverte(installation, 'joindre')
   const [items, setItems] = useState([])
   const [completion, setCompletion] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -195,7 +201,7 @@ export default function ChantierChecklist({
       )}
       {copieDe != null && !loadError && (
         <p role="status" className="text-sm text-muted-foreground">
-          Copie gardée sur ce téléphone à {heureMaroc(copieDe)}. Vos coches partiront au retour du réseau.
+          Copie gardée sur ce téléphone à {heureMaroc(copieDe)}.{peutCocher && ' Vos coches partiront au retour du réseau.'}
         </p>
       )}
       {loading ? (
@@ -227,20 +233,26 @@ export default function ChantierChecklist({
             <div key={item.id} className="border-b border-border py-2.5 last:border-0">
               <div className="flex min-h-11 items-center gap-3">
                 {/* N12 — zones tactiles agrandies pour usage terrain/gants. */}
-                <label
+                <Ligne
                   className={cn('flex min-h-11 flex-1 items-center gap-3',
-                    photoRequise ? 'cursor-not-allowed' : 'cursor-pointer')}
-                  title={photoRequise
+                    peutCocher && (photoRequise ? 'cursor-not-allowed' : 'cursor-pointer'))}
+                  title={peutCocher && photoRequise
                     ? 'Photo requise : ajoutez une photo de cette étape avant de la cocher.'
                     : undefined}
                 >
-                  <Checkbox
-                    className="size-6"
-                    checked={!!item.fait}
-                    disabled={photoRequise}
-                    aria-label={item.libelle}
-                    onCheckedChange={(c) => toggle(item, c === true)}
-                  />
+                  {peutCocher ? (
+                    <Checkbox
+                      className="size-6"
+                      checked={!!item.fait}
+                      disabled={photoRequise}
+                      aria-label={item.libelle}
+                      onCheckedChange={(c) => toggle(item, c === true)}
+                    />
+                  ) : item.fait ? (
+                    <CheckCircle2 className="size-5 shrink-0 text-success" role="img" aria-label="Étape faite" />
+                  ) : (
+                    <Circle className="size-5 shrink-0 text-muted-foreground" role="img" aria-label="Étape à faire" />
+                  )}
                   <span className={cn(
                     'text-sm',
                     item.fait ? 'text-muted-foreground line-through' : 'text-foreground',
@@ -258,18 +270,24 @@ export default function ChantierChecklist({
                       {item.fait_le ? ` le ${formatDate(item.fait_le)}` : ''}
                     </span>
                   )}
-                </label>
+                </Ligne>
                 {/* NTMOB11 — capture multi-photos horodatées géotaguées pour
                     cette étape précise (indépendant du cochage). */}
-                <Button
-                  type="button" size="sm" variant="ghost"
-                  className="min-w-12 shrink-0 gap-1"
-                  aria-label={`Photos — ${item.libelle}`}
-                  onClick={() => setPhotoCle((prev) => prev === item.cle ? null : item.cle)}
-                >
-                  <Camera className="size-4" aria-hidden="true" />
-                  {item.photos_count > 0 ? item.photos_count : ''}
-                </Button>
+                {peutPhotographier ? (
+                  <Button
+                    type="button" size="sm" variant="ghost"
+                    className="min-w-12 shrink-0 gap-1"
+                    aria-label={`Photos — ${item.libelle}`}
+                    onClick={() => setPhotoCle((prev) => prev === item.cle ? null : item.cle)}
+                  >
+                    <Camera className="size-4" aria-hidden="true" />
+                    {item.photos_count > 0 ? item.photos_count : ''}
+                  </Button>
+                ) : item.photos_count > 0 && (
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {item.photos_count} photo{item.photos_count > 1 ? 's' : ''}
+                  </span>
+                )}
               </div>
               {erreurs[item.cle] && (
                 <p role="alert" className="ml-9 text-xs text-destructive">
@@ -278,7 +296,7 @@ export default function ChantierChecklist({
               )}
               {/* N9 — saisie optionnelle de série sur les étapes concernées.
                   N12 — empilé pleine largeur sur mobile, deux colonnes en sm+. */}
-              {item.capture_serie && !item.fait && (
+              {peutCocher && item.capture_serie && !item.fait && (
                 <div className="ml-7 mt-1.5 flex flex-col gap-2 sm:grid sm:grid-cols-2">
                   <ProduitPicker produits={produits ?? []}
                                  value={serie[item.cle]?.produit ?? ''}
@@ -294,7 +312,7 @@ export default function ChantierChecklist({
                 </div>
               )}
               {/* NTMOB11 — panneau de capture multi-photos, fermé par défaut. */}
-              {photoCle === item.cle && (
+              {peutPhotographier && photoCle === item.cle && (
                 <div className="ml-7 mt-1.5">
                   <CameraCapture
                     multiple

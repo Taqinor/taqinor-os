@@ -1,0 +1,61 @@
+{
+ "sha": "ac6e6096bd8a47c91bf061c026f24509314bbc7f",
+ "date": "2026-12-25",
+ "groupe": "ACHT",
+ "verdict": "PASS",
+ "couvre": [
+  "ACHT1931",
+  "ACHT1935",
+  "ACHT1976"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "c15",
+   "taches": [
+    "ACHT1931",
+    "ACHT1935"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot4/acceptation-live/traces/c15-rev_directeur-2.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Script joué par l’orchestrateur sur la pile de revue, tous les points attendus lus."
+  },
+  {
+   "id": "c19",
+   "taches": [
+    "ACHT1976"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot4/acceptation-live/traces/c19-rev_directeur-compare.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Script joué par l’orchestrateur sur la pile de revue, tous les points attendus lus."
+  }
+ ]
+}

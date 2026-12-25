@@ -13,9 +13,10 @@ Run :
         -Modules "apps.installations.tests_acht_sync_portee"
 """
 import uuid
+from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -227,6 +228,17 @@ class LectureChantierTechnicienInterventionTests(TestCase):
         # la fiche ouvre, une seule fois malgré ses deux interventions.
         self.assertEqual([c['id'] for c in lignes], [self.inst.id])
 
+    def test_mes_chantiers_ceux_ou_je_pose_aussi(self):
+        """ACHT1916 (C10-1) — « Mes chantiers » d'un technicien : où il pose,
+        une fois, et jamais ceux d'un collègue."""
+        def miens(user):
+            data = self._api(user).get('/api/django/installations/chantiers/?mine=only').data
+            return [c['id'] for c in (data['results'] if isinstance(data, dict) else data)]
+        self.assertEqual(miens(self.b), [self.inst.id])
+        self.assertEqual(miens(self.c), [])
+        Intervention.objects.filter(installation=self.inst).update(annulee=True)
+        self.assertEqual(miens(self.b), [])
+
     def test_technicien_non_assigne_meme_societe_404(self):
         r = self._api(self.c).get(self.URL.format(self.inst.id))
         self.assertEqual(r.status_code, 404)
@@ -362,3 +374,21 @@ class CheckListDuTechnicienAffecteTests(TestCase):
         self.assertEqual(r.status_code, 404)
         self.inst.refresh_from_db()
         self.assertFalse(self.inst.annule)
+
+
+class MesChantiersSansBaseTests(SimpleTestCase):
+    """ACHT1916 (C10-1) — la requête de « Mes chantiers », sans base."""
+
+    def test_responsable_ou_poseur_sans_jointure_et_dans_la_portee(self):
+        from apps.installations.selectors_portee import mes_chantiers
+        moi = User(pk=77, company_id=5)
+        portee = Installation.objects.filter(company_id=5, reference='PORTEE')
+        with mock.patch('apps.installations.permissions.lit_seulement_l_etat',
+                        return_value=False):
+            sql = str(mes_chantiers(portee, moi).query)
+        self.assertIn("PORTEE", sql)   # la portée du compte reste posée
+        self.assertIn('"technicien_responsable_id" = 77 OR EXISTS', sql)
+        self.assertIn('NOT V0."annulee"', sql)
+        self.assertIn('V0."technicien_id" = 77', sql)
+        # Aucune jointure au premier niveau : pas de chantier en double.
+        self.assertNotIn('JOIN', sql.split('EXISTS')[0])

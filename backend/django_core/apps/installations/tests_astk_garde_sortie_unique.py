@@ -34,7 +34,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db.models import Sum
+from django.db.models import F, Sum
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -328,8 +328,9 @@ class GardeSortieUnique(TestCase):
         lignes = list(cons.lignes.filter(produit=panneau))
         self.assertEqual(
             [ligne.quantite_utilisee for ligne in lignes],
-            [Decimal(QUANTITE_VENDUE)],
-            'F11 : la réconciliation ne reprend pas la nomenclature vendue')
+            [Decimal('0')], 'F11 : un panneau se compte, il ne se recopie pas')
+        cons.lignes.filter(produit=panneau).update(
+            quantite_utilisee=F('quantite_prevue'))
         field_capture.validate_consommation(cons, self.user)
 
     # ── La garde ──────────────────────────────────────────────────────────
@@ -421,9 +422,9 @@ class GardeSortieUnique(TestCase):
         itv = Intervention.objects.create(
             company=self.company, installation=inst)
         cons = field_capture.ensure_consommation(itv)
-        if qte is not None:
-            cons.lignes.filter(produit=panneau).update(
-                quantite_utilisee=Decimal(qte), justification='partiel')
+        cons.lignes.filter(produit=panneau).update(
+            quantite_utilisee=F('quantite_prevue') if qte is None else Decimal(qte),
+            justification='' if qte is None else 'partiel')
         rep = self.api.post(
             f'/api/django/installations/interventions/{itv.id}/'
             'valider-consommation/', {}, format='json')

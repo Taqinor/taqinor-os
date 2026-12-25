@@ -39,7 +39,12 @@ function prochainRepli(el, n, repliables, largeurs) {
   if (window.getComputedStyle(el).flexWrap === 'wrap') return 0
   // La place du nom : la sienne et l'espace libre qui le suit ; il n'en demande pas plus que son texte entier.
   const largeur = (sel) => el.querySelector(sel)?.getBoundingClientRect().width ?? 0
+  // CALX387 — un motif au repos (devis refusé, bloqué ou figé) qui a un plancher (`min-width` de `.cal-barre-motif`, au bureau)
+  // cède jusqu'à lui avant tout repli : ce qu'il peut encore céder compte comme place du nom, les boutons restent.
+  const motif = el.querySelector(':scope > .cal-barre-motif')
+  const plancher = motif ? parseFloat(window.getComputedStyle(motif).minWidth) || 0 : 0
   const place = largeur(':scope > .cal-projet') + largeur(':scope > .cal-barre-espace')
+    + (plancher && Math.max(0, motif.getBoundingClientRect().width - plancher))
   // ACAL2139 — le nom passe à la ligne (deux lignes au plus, jamais coupé) : il réclame la moitié de sa largeur sur une ligne
   // (lue en `nowrap` le temps de la mesure), plus une marge pour la coupure, et au moins TITRE_MIN_PX.
   const t = el.querySelector('.cal-projet-titre')
@@ -48,7 +53,7 @@ function prochainRepli(el, n, repliables, largeurs) {
   const naturel = t?.scrollWidth ?? 0
   if (t) t.style.whiteSpace = avant
   const besoin = Math.min(naturel, Math.max(TITRE_MIN_PX, Math.ceil(naturel / 2) + 16))
-  const attente = el.querySelector(':scope > .cal-barre-attente')
+  const attente = el.querySelector(`:scope > .cal-barre-attente${plancher ? ':not(.cal-barre-motif)' : ''}`)
   const attenteSerree = attente != null && attente.getBoundingClientRect().width < ATTENTE_MIN_PX
   const deborde = el.scrollWidth > el.clientWidth + 1
   if ((deborde || place < besoin || attenteSerree) && n < repliables.length) {
@@ -234,7 +239,7 @@ export default function BarreProjet({
           de CE bouton (le bas se tait alors). R41-12 — posée JUSTE AVANT le bouton cliqué (elle était à ~486 px, contre
           l'espace libre) ; c'est elle qui rétrécit la première (CSS `.cal-barre-attente`), jamais le titre du projet. */}
       {/* ACAL351 S-H — devis lié figé : DIT ici, en clair, à la place du bouton principal (aucun contrôle de plus). */}
-      {devisFige && <p className="cal-barre-attente" title={devisFige}>{devisFige}</p>}
+      {devisFige && <p className="cal-barre-attente cal-barre-motif" title={devisFige}>{devisFige}</p>}
       {onDevis && peutDevis && attenteSimulation && attenteDiteEnHaut && (
         <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-simulation-haut" title={PHRASE_ATTENTE_SIMULATION}>
           {PHRASE_ATTENTE_SIMULATION}
@@ -244,10 +249,10 @@ export default function BarreProjet({
         <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-lecture-haut">{MOTIF_ATTENTE_LECTURE}</p>
       )}
       {onDevis && peutDevis && refusDevis && !occupe && !devisAJour && (
-        <p className="cal-barre-attente" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut">{refusDevis}</p>
+        <p className="cal-barre-attente cal-barre-motif" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut">{refusDevis}</p>
       )}
       {onDevis && peutDevis && motifBloque && !refusDevis && !occupe && !devisAJour && (
-        <p className="cal-barre-attente" role="status" title={motifBloque} data-testid="cal-devis-bloque-avant-haut">{motifBloque}</p>
+        <p className="cal-barre-attente cal-barre-motif" role="status" title={motifBloque} data-testid="cal-devis-bloque-avant-haut">{motifBloque}</p>
       )}
       {/* R41-8 — le devis lié porte déjà la pose enregistrée : l'ÉTAT se dit (référence, « Ouvrir le devis ») ; « Resynchroniser
           le devis » reste à portée, en lien discret (jamais le bouton marine qui invite à agir). Pendant le geste : le bouton d'avant. */}

@@ -5,6 +5,7 @@ import crmApi from '../api/crmApi'
 import { useCanListAssignableUsers, useEstTechnicien } from '../hooks/useHasPermission'
 import MonthGrid from '../components/MonthGrid'
 import { apiErrorMessage } from '../lib/apiError'
+import { estRefusFranchissable } from '../lib/passeOutre'
 import { useConfirmDialog } from '../ui/confirm'
 import {
   Button, Spinner, Input, EmptyState,
@@ -196,6 +197,8 @@ export default function CalendarPage() {
         { type: ev.type, id: ev.obj_id, date: target })
       load()
     } catch (e) {
+      // « Annuler » du dialogue « Passer outre » : le refus y a été lu, rien à redire.
+      if (estRefusFranchissable(e)) return
       // Le serveur dit pourquoi (chantier clôturé, déjà posé, annulé…) : sa phrase, telle quelle.
       setErr(apiErrorMessage(e, 'Replanification impossible.'))
     }

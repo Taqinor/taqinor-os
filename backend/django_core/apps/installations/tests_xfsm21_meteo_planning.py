@@ -314,6 +314,20 @@ class TestAlimentationDuCache(TestCase):
         self.assertEqual(fake_requests.get.call_count, 1)
         self.assertEqual(result['sites_prevus'], 1)
 
+    def test_sans_position_la_ville_est_balayee_une_fois(self):
+        for ville in ('Fès', 'fes', 'Zzz'):   # inconnue : aucun appel
+            self._make_interv(self._make_inst(lat=None, lng=None, site_ville=ville),
+                              Intervention.Type.POSE)
+        point = weather.point_meteo(None, None, 'Fès')
+        for jour in self.jours:
+            self.addCleanup(self.cache.delete,
+                            weather.cle_prevision(point['lat'], point['lng'], jour))
+        fake_requests = self._reponse_plage()
+        self.assertEqual(self._balayer(fake_requests)['sites_prevus'], 1)
+        self.assertEqual(fake_requests.get.call_count, 1)
+        params = fake_requests.get.call_args.kwargs['params']
+        self.assertEqual((params['latitude'], params['longitude']), (point['lat'], point['lng']))
+
     def test_acht1901_non_expose_annule_ou_sans_position_aucun_appel(self):
         self._make_interv(self._make_inst(), Intervention.Type.CONTROLE)
         self._make_interv(self._make_inst(), Intervention.Type.POSE, annulee=True)

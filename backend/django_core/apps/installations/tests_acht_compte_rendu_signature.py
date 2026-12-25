@@ -11,7 +11,8 @@ Run :
         -Modules "apps.installations.tests_acht_compte_rendu_signature"
 """
 import base64
-from datetime import datetime
+from datetime import datetime, timezone as fuseau
+from unittest import mock
 
 import fitz
 from django.contrib.auth import get_user_model
@@ -21,6 +22,7 @@ from django.utils import timezone
 from authentication.models import Company
 
 from apps.crm.models import Client
+from apps.installations import intervention_pdf
 from apps.installations.intervention_pdf import compte_rendu_pdf
 from apps.installations.models import Installation, Intervention
 
@@ -81,3 +83,16 @@ class CompteRenduSignatureTests(TestCase):
         texte, _images = _pdf(compte_rendu_pdf(iv))
         self.assertIn('Karim Benali', texte)
         self.assertNotIn('Signé le', texte)
+
+    def test_arrivee_et_retour_a_l_heure_du_maroc(self):
+        """Arrivée à 23 h 30, retour à 00 h 30 au Maroc (juillet 2026, UTC+1).
+        Rouge avant : 22:30 et 23:30, le retour restant daté de la VEILLE."""
+        iv = self._intervention(
+            arrivee_site_le=datetime(2026, 7, 14, 22, 30, tzinfo=fuseau.utc),
+            retour_depot_le=datetime(2026, 7, 14, 23, 30, tzinfo=fuseau.utc))
+        with mock.patch.object(intervention_pdf, '_html_to_pdf',
+                               return_value=b'%PDF') as rendu:
+            compte_rendu_pdf(iv)
+        html = rendu.call_args[0][0]
+        self.assertIn('<strong>Arrivée</strong><span>14/07/2026 23:30</span>', html)
+        self.assertIn('<strong>Retour</strong><span>15/07/2026 00:30</span>', html)

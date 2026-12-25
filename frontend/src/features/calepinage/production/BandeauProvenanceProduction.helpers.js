@@ -150,3 +150,19 @@ export function devisRecuServi(data, conception = data?.conception) {
   const recu = conception?.devis_envoye ?? data?.production_devis ?? null
   return recu && typeof recu.reference === 'string' && recu.reference ? recu : null
 }
+
+/** ACAL2015 / D-ACAL-275 — ce que lit « Le devis annonce » : le devis ENVOYÉ, jamais un brouillon. Quand le devis LIÉ n'est
+    pas envoyé (une révision plus récente s'est rattachée au calepinage), la ligne lit le devis envoyé servi (`devis_envoye`
+    de la conception, sinon `production_devis`) : son chiffre, sa référence, aucun écart (aucun n'est servi pour lui). Sinon
+    le devis lié tel que servi (`ecart_devis`). Rien à dire : `null`.
+    ACAL2015b — UNE seule lecture pour l'étape Résultats et pour la ligne « Devis » de la colonne « Avancé ». */
+export function devisQuiAnnonce(data) {
+  const ecart = data?.ecart_devis
+  const envoye = data?.conception?.devis_envoye ?? data?.production_devis
+  if (ecart?.recu === false || data?.conception?.devis_lie?.statut === 'brouillon') {
+    return typeof envoye?.production_annuelle_kwh === 'number' && envoye.devis !== ecart?.devis
+      ? { reference: envoye.reference, kwh: envoye.production_annuelle_kwh, pct: null, autreQueLie: true } : null
+  }
+  return typeof ecart?.production_devis_kwh === 'number'
+    ? { reference: ecart.reference, kwh: ecart.production_devis_kwh, pct: ecart.ecart_pct, autreQueLie: false } : null
+}

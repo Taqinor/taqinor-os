@@ -14,7 +14,7 @@ from django.utils import timezone
 from apps.achats.selectors import bcf_du_chantier
 from apps.ventes.selectors import factures_de_la_vente, paiements_des_factures
 
-from .carte_chantier import comptes_materiel
+from .carte_chantier import comptes_materiel, prestations_parmi
 from .nom_client import nom_personne as _nom_personne
 from .photos_client import nombre_de_photos
 from .prochaine_action import voit_montants_vente
@@ -57,18 +57,33 @@ def _auteur_hors_corps(corps, user):
     return None if ' par ' in f' {corps or ""}' else _nom(user)
 
 
+def _produit_solde(ligne):
+    """L'id du produit d'une ligne « <produit_id>:<quantité soldée> »."""
+    produit_id = (ligne.new_value or '').partition(':')[0]
+    return int(produit_id) if produit_id.isdigit() else None
+
+
+def _sorties_du_materiel(installation, lignes):
+    """``lignes`` sans les prestations (transport, installation…) : elles ne
+    sortent pas du stock et l'écran Matériel ne les compte pas."""
+    prestations = prestations_parmi(
+        installation, {_produit_solde(a) for a in lignes} - {None})
+    return [a for a in lignes if _produit_solde(a) not in prestations]
+
+
 def _sorties_par_la_vente(lignes):
     """ACHT1505 — le journal garde une ligne par article (« Réservation
     INST-STD soldée par DEV-… (1 déjà sorti(s) par la vente). ») ; le fil en
     sert UNE par jour et par cause (vente, sens), en mots de tous les jours.
-    ``lignes`` du plus récent au plus ancien : la tête date l'entrée."""
+    ``lignes`` du plus récent au plus ancien : la tête date l'entrée.
+    ACHT1982 — ``n`` compte des ARTICLES, comme l'écran Matériel."""
     groupes = {}
     for a in lignes:
         rendu = (a.new_value or '').partition(':')[2].startswith('-')
         cle = (timezone.localdate(a.created_at), a.old_value or '', rendu)
         groupes.setdefault(cle, []).append(a)
     for (_, vente, rendu), lot in groupes.items():
-        n = len(lot)
+        n = len({_produit_solde(a) for a in lot})
         pluriel = 's' if n > 1 else ''
         par = f' par la vente {vente}' if vente else ' par la vente'
         if rendu:
@@ -109,21 +124,40 @@ def _passages_a_planifie(activites):
     return precisions, fondues
 
 
+#: Ce que le passage à « Planifié » écrivait sans date (l'ancien mot, puis le nouveau).
+_DATE_A_FIXER = ('date de pose à fixer', 'date à fixer')
+
+
+def _precision_perimee(installation, activites, precisions):
+    """``{ids}`` des passages à « Planifié » notés « Date à fixer » alors que la
+    pose A une date aujourd'hui : le fil tait cette précision, elle contredirait
+    la fiche au-dessus. Le journal n'est pas réécrit. Sans une telle ligne, rien
+    n'est lu."""
+    dites = {a.id for a in activites if a.field == 'statut'
+             and (precisions.get(a.id) or a.body or '').casefold() in _DATE_A_FIXER}
+    if not dites:
+        return dites
+    from .date_de_pose import date_de_pose
+    return dites if date_de_pose(installation) else set()
+
+
 def _journal(installation, user=None):
+    from .activity import corps_lu
     from .services import _MARQUEUR_SOLDE_VENTE
     from core.texte_libre import sans_montant
 
     def lu(texte):  # P45-01 : aucun montant écrit sans le droit
         return sans_montant(texte, user)
     activites = list(installation.activites.select_related('user').order_by('-created_at', '-id'))
-    yield from _sorties_par_la_vente(
-        [a for a in activites if a.field == _MARQUEUR_SOLDE_VENTE])
+    yield from _sorties_par_la_vente(_sorties_du_materiel(
+        installation, [a for a in activites if a.field == _MARQUEUR_SOLDE_VENTE]))
     precisions, fondues = _passages_a_planifie(activites)
+    tue = _precision_perimee(installation, activites, precisions)
     for a in activites:
         if a.field == _MARQUEUR_SOLDE_VENTE or a.id in fondues:
             continue
         if a.kind == 'note':
-            yield _entree(f'note-{a.id}', 'note', a.created_at, lu(a.body) or 'Note',
+            yield _entree(f'note-{a.id}', 'note', a.created_at, lu(corps_lu(a, user)) or 'Note',
                           auteur=_nom(a.user))
         elif a.kind == 'creation':
             yield _entree(f'creation-{a.id}', 'creation', a.created_at,
@@ -131,7 +165,8 @@ def _journal(installation, user=None):
         else:
             titre = f"{a.field_label or a.field} : {lu(a.old_value) or '—'} → {lu(a.new_value) or '—'}"
             yield _entree(f'stat-{a.id}', 'statut', a.created_at, titre,
-                          precisions.get(a.id) or lu(a.body) or None, auteur=_nom(a.user))
+                          None if a.id in tue else precisions.get(a.id) or lu(a.body) or None,
+                          auteur=_nom(a.user))
 
 
 def _photos(photos):
@@ -139,6 +174,7 @@ def _photos(photos):
     ``MAX_VIGNETTES`` vignettes (ACHT1413). L'URL est celle que sert
     ``records`` (``AttachmentSerializer``, même origine, lisible par tout rôle
     qui lit la fiche), jamais une adresse fabriquée ici ; le compte reste ``n``."""
+    from apps.records.selectors import nom_lu
     from apps.records.serializers import AttachmentSerializer
     url_de = AttachmentSerializer().get_url
     groupes = {}
@@ -151,7 +187,7 @@ def _photos(photos):
                       f"{n} photo{'s' if n > 1 else ''} ajoutée{'s' if n > 1 else ''}",
                       auteur=_nom(lot[0].uploaded_by),
                       vignettes=[{'id': p.id, 'url': url_de(p),
-                                  'nom': p.filename}
+                                  'nom': nom_lu(p)}
                                  for p in lot[:MAX_VIGNETTES]])
 
 
@@ -190,14 +226,18 @@ def _compteur_materiel(installation):
 
 
 def _nombre_documents(installation):
-    """Pièces jointes non-image du chantier (les images sont les photos)."""
+    """Pièces jointes non-image du chantier (les images sont les photos), plus
+    les documents que la page du client propose déjà (devis signé, reçu,
+    comptes rendus partagés)."""
     from django.contrib.contenttypes.models import ContentType
 
     from apps.records.models import Attachment
-    return (Attachment.objects
-            .filter(company_id=installation.company_id, object_id=installation.id,
-                    content_type=ContentType.objects.get_for_model(installation))
-            .exclude(mime__startswith='image/').count())
+    from .suivi_client import nombre_de_documents_du_client
+    pieces = (Attachment.objects
+              .filter(company_id=installation.company_id, object_id=installation.id,
+                      content_type=ContentType.objects.get_for_model(installation))
+              .exclude(mime__startswith='image/').count())
+    return pieces + nombre_de_documents_du_client(installation)
 
 
 def fil_du_chantier(installation, user, page=1, taille=TAILLE_PAGE):

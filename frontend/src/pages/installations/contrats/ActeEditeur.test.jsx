@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { exempleContrat, documentContrat } from '../../../test/fixtures/contractSamples'
 
 const { documentsApiMock, toastMock } = vi.hoisted(() => ({
-  toastMock: { success: vi.fn(), error: vi.fn() },
+  toastMock: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
   documentsApiMock: {
     acte: vi.fn(),
     modifierActe: vi.fn(),
@@ -215,7 +215,7 @@ describe('Éditeur d’un acte', () => {
     },
   )
 
-  it.each([['emis', /réémis en version suivante/], ['signe', /à faire signer de nouveau/]])(
+  it.each([['emis', /réémis en version suivante/], ['signe', /à faire signer de nouveau ; ses PDF signés sont retirés du portail du client jusqu’à sa nouvelle signature ; sa version signée et sa preuve restent conservées/]])(
     'passe-outre du directeur — clôture, contrat %s : la durée se tape quand même et part au serveur',
     async (origine, effet) => {
       const detail = cloture(origine)
@@ -247,6 +247,13 @@ describe('Éditeur d’un acte', () => {
     expect(screen.queryByText(/n’est plus modifiable/)).toBeNull()
     await salir(user)
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled()
+  })
+
+  it('passe-outre du directeur — un acte signé : la note dit que ses PDF signés quittent le portail du client', async () => {
+    documentsApiMock.acte.mockResolvedValue({ data: { ...acte(), statut: 'signe', peut_modifier: false } })
+    monter({ estDirecteur: true })
+    expect(await screen.findByText(/^Cet acte est signé/)).toHaveTextContent(
+      'il redevient un brouillon à faire signer de nouveau ; ses PDF signés sont retirés du portail du client jusqu’à sa nouvelle signature ; la version signée et sa preuve restent conservées.')
   })
 
   it('demande confirmation avant de changer de langue avec des modifications en cours', async () => {
@@ -327,6 +334,76 @@ describe('Éditeur d’un acte', () => {
     expect(modele).toBeEnabled()
     await salir(user)
     expect(modele).toBeDisabled()
+  })
+
+  // ACTR76 — l'aperçu montre le texte du SERVEUR : jamais offert sur des frappes non enregistrées.
+  it('l’aperçu est désactivé tant que des modifications ne sont pas enregistrées', async () => {
+    const user = userEvent.setup()
+    const onApercu = vi.fn()
+    monter({ onApercu })
+    const apercu = await screen.findByRole('button', { name: 'Aperçu (PDF)' })
+    expect(apercu).toBeEnabled()
+    expect(apercu).not.toHaveAttribute('title')
+    await salir(user)
+    expect(apercu).toBeDisabled()
+    expect(apercu).toHaveAttribute('title', 'Enregistrez d’abord vos modifications.')
+    // Un bouton désactivé ignore la souris par défaut : sa raison ne paraîtrait jamais au survol.
+    expect(apercu.className).toContain('disabled:pointer-events-auto')
+    expect(apercu.className).not.toContain('disabled:pointer-events-none')
+    await user.click(apercu)
+    expect(onApercu).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(apercu).toBeEnabled())
+    await user.click(apercu)
+    expect(onApercu).toHaveBeenCalledWith('fr')
+  })
+
+  // ACTR71 — le résumé permanent d'un brouillon n'est pas un raté de l'enregistrement.
+  it('enregistrer : les avertissements du résumé laissent « Enregistré. »', async () => {
+    const livraison = structuredClone(exempleContrat('documents', 'acte_contractuel', 'exemple_pv_livraison_reste_a_regler'))
+    expect(livraison.avertissements.length).toBeGreaterThan(0)
+    expect(livraison.avertissements_geste).toEqual([])
+    documentsApiMock.modifierActe.mockResolvedValue({ data: livraison })
+    const user = userEvent.setup()
+    monter()
+    await salir(user)
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalled())
+    expect(toastMock.success.mock.calls[0][0]).toBe('Enregistré.')
+    expect(toastMock.warning).not.toHaveBeenCalled()
+  })
+
+  it('enregistrer : un raté du geste reste affiché, sans « Enregistré. »', async () => {
+    const rate = 'Le PDF n’a pas pu être rangé dans les documents du chantier.'
+    documentsApiMock.modifierActe.mockResolvedValue({ data: { ...acte(), avertissements_geste: [rate] } })
+    const user = userEvent.setup()
+    const { onSaved } = monter()
+    await salir(user)
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(toastMock.warning).toHaveBeenCalled())
+    expect(toastMock.warning.mock.calls[0][0]).toBe(rate)
+    expect(toastMock.warning.mock.calls[0][1]).toMatchObject({ position: 'top-center', duration: Infinity })
+    expect(toastMock.success).not.toHaveBeenCalled()
+    expect(onSaved).toHaveBeenCalled()
+  })
+
+  // APOD12 — le Directeur enregistre un acte figé puis répond « Annuler » au dialogue commun.
+  it('Annuler du passe-outre : aucun message, la saisie est gardée', async () => {
+    const fige = exempleContrat('documents', 'acte_contractuel', 'exemple_409_acte_fige')
+    documentsApiMock.modifierActe.mockRejectedValueOnce({
+      config: {}, response: { status: 409, data: { ...fige, passe_outre: 'directeur' } },
+    })
+    const user = userEvent.setup()
+    const { onSaved } = monter({ estDirecteur: true })
+    await salir(user)
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(documentsApiMock.modifierActe).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled())
+    expect(screen.queryByText(fige.detail)).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(within(section('Conditions particulières')).getByLabelText('Conditions particulières').value).toMatch(/ x$/)
+    expect(onSaved).not.toHaveBeenCalled()
+    expect(toastMock.success).not.toHaveBeenCalled()
   })
 
   it('F6 — si l’arabe ne se charge pas, le brouillon français ne reste pas sous l’étiquette arabe', async () => {

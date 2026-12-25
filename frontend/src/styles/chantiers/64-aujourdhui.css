@@ -72,6 +72,12 @@
       linear-gradient(var(--auj-ombre), transparent) top / 100% 12px no-repeat scroll,
       linear-gradient(transparent, var(--auj-ombre)) bottom / 100% 12px no-repeat scroll;
   }
+  /* La liste s'arrête au bas d'une ligne entière (`useLignesEntieres`) : jamais collée au pied,
+     et le défilement se pose en haut d'une ligne. */
+  .ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste { margin-bottom: 12px; scroll-snap-type: y proximity; }
+  .ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste > li { scroll-snap-align: start; }
+  /* La place d'une ligne qui n'aurait été vue qu'à moitié se partage entre les lignes entières. */
+  .ch-coque[data-cadre='plein'] .ch-auj__liste[style*='--auj-aere'] > .ch-auj__ligne { padding-block: calc(var(--auj-ligne, 14px) + var(--auj-aere) / 2); }
   .ch-coque[data-cadre='plein'] :is(.ch-auj__tete, .ch-auj__note, .ch-auj__titre, .ch-auj__bouton--plein) { flex: none; }
   .ch-coque[data-cadre='plein'] .ch-auj__meteo-zone { flex: 0 1 auto; min-height: 44px; max-height: 40%; overflow-y: auto; }
 }
@@ -160,6 +166,10 @@
 .chantiers-v2 .ch-auj__ligne--argent > .ch-auj__ligne-texte { flex: 1 1 0; }
 .chantiers-v2 .ch-auj__tranches { flex: 1 1 100%; list-style: none; margin: 0; padding: 0 0 0 24px; }
 .chantiers-v2 .ch-auj__tranche { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-auj__liste[data-serre='oui'] { --auj-ligne: 6px; }
+.chantiers-v2 .ch-auj__liste[data-serre='oui'] .ch-auj__ligne { padding: 6px 0; }
+/* Un chantier, une ligne : le geste du conflit, puis les autres à un clic, côte à côte. */
+.chantiers-v2 .ch-auj__gestes[data-joints='oui'] { flex: 0 1 auto; flex-flow: row wrap; justify-content: flex-end; max-width: 60%; }
 .chantiers-v2 .ch-auj__point { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--auj-ambre); }
 .chantiers-v2 .ch-auj__point[data-genre='pose_sans_equipe'],
 .chantiers-v2 .ch-auj__point[data-genre='pose_a_deplacer'],
@@ -206,6 +216,8 @@
 .chantiers-v2 .ch-auj__bouton--attente,
 .chantiers-v2 .ch-auj__refus > .ch-auj__bouton:disabled { opacity: .55; cursor: not-allowed; }
 .chantiers-v2 .ch-auj__motif { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; line-height: 16px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-auj__tranche .ch-auj__refus { height: auto; gap: 4px; } /* tour 12 (4) : le détail déplié dit le motif en entier */
+.chantiers-v2 .ch-auj__tranche .ch-auj__motif { white-space: normal; }
 .chantiers-v2 .ch-auj__bouton--or {
   min-height: 52px;
   padding: 0 18px;
@@ -217,11 +229,17 @@
 }
 .chantiers-v2 .ch-auj__bouton--plein { margin-top: auto; width: 100%; }
 .chantiers-v2 .ch-auj__autres { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; border-top: 1px solid var(--ch-filet); font-weight: 600; color: var(--ch-refus); }
-.chantiers-v2 .ch-auj__note { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); font-size: 13px; color: var(--ch-texte-3); }
+.chantiers-v2 .ch-auj__note { display: flex; align-items: center; gap: 12px; margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); font-size: 13px; color: var(--ch-texte-3); }
+.chantiers-v2 .ch-auj__note > p { flex: 1 1 auto; min-width: 0; margin: 0; }
+/* Combien de lignes suivent : 44 px à viser, sans hauteur de plus dans le pied. */
+.chantiers-v2 .ch-auj__suite {
+  flex: none; min-width: 124px; min-height: var(--ch-cible); margin-block: -12px; padding: 0; border: 0; background: transparent;
+  font: inherit; font-weight: 600; text-align: right; white-space: nowrap; color: var(--ch-lien); cursor: pointer;
+}
 
 /* Sur le terrain. */
 .chantiers-v2 .ch-auj__equipe { padding: 16px; border-radius: 16px; background: var(--ch-fond); }
-.chantiers-v2 .ch-auj__equipe--libre { background: transparent; border: 1px dashed var(--ch-filet-fort); }
+.chantiers-v2 .ch-auj__equipe--libre { background: transparent; border: 1px dashed color-mix(in srgb, var(--ch-texte-1) 20%, transparent); } /* maquette : rgba(12, 19, 53, .2) */
 .chantiers-v2 .ch-auj__equipe-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .chantiers-v2 .ch-auj__equipe-tete > .ch-auj__ligne-texte { flex: 1 1 160px; }
 .chantiers-v2 .ch-auj__initiale {
@@ -321,6 +339,7 @@ body:has(.ch-auj) [role='dialog'].safe-top { padding-top: max(20px, env(safe-are
   .chantiers-v2 .ch-auj__date { font-size: 13px; }
   .chantiers-v2 .ch-auj__ligne { flex-wrap: wrap; }
   .chantiers-v2 .ch-auj__gestes,
+  .chantiers-v2 .ch-auj__gestes[data-joints='oui'],
   .chantiers-v2 .ch-auj__refus { flex: 1 1 100%; max-width: none; }
   /* Au doigt, pas d'infobulle : le motif se lit en entier. */
   .chantiers-v2 .ch-auj__refus { height: auto; gap: 4px; }

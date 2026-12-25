@@ -1,0 +1,164 @@
+{
+ "sha": "5a71bb799a",
+ "sha_source": "code-courant de la pile",
+ "date": "2026-12-25",
+ "groupe": "ACHT",
+ "etapes": [
+  {
+   "id": "P1",
+   "verdict": "FAIL",
+   "trace": "AP-textes.json",
+   "raison": "Gestes tous réussis, mais l'aperçu « Ce que voit le client » du 70 omet « Passage prévu lundi 28 décembre. », lu par le client."
+  },
+  {
+   "id": "P2",
+   "verdict": "PASS",
+   "trace": "P2-technicien.json",
+   "raison": "Cinq profils conformes."
+  },
+  {
+   "id": "P2-responsable",
+   "verdict": "PASS",
+   "trace": "P2-responsable.json",
+   "raison": "Tous les écrans, aucun 4xx inattendu."
+  },
+  {
+   "id": "P2-technicien",
+   "verdict": "PASS",
+   "trace": "P2-technicien.json",
+   "raison": "Aucun montant, actes à montants fermés."
+  },
+  {
+   "id": "P2-commercial",
+   "verdict": "PASS",
+   "trace": "P2-commercial.json",
+   "raison": "Aucun montant à l'écran, refus en clair ; pas de chantier à lui dans le semis."
+  },
+  {
+   "id": "P2-adminventes",
+   "verdict": "PASS",
+   "trace": "P2-adminventes.json",
+   "raison": "Tous les écrans, aucun bouton refusé ensuite."
+  },
+  {
+   "id": "P2-directeur",
+   "verdict": "PASS",
+   "trace": "P2-directeur.json",
+   "raison": "Aucun 4xx ; lit seul un coût prévu, à trancher."
+  },
+  {
+   "id": "P3",
+   "verdict": "FAIL",
+   "trace": "P4-bureau.json",
+   "raison": "Matériel dit « 96 / 222 posés » et « À charger demain : 216 panneaux » ; après clôture du 82, À encaisser (1 375 420) ne concorde plus avec les colonnes (1 343 920)."
+  },
+  {
+   "id": "P4",
+   "verdict": "FAIL",
+   "trace": "P4.json",
+   "raison": "Gestes tous réussis, mais Ma journée demande de charger 216 panneaux quand 96 sont déjà posés. Sur le toit au-delà de Sécurité non joué (signature)."
+  },
+  {
+   "id": "P5",
+   "verdict": "PASS",
+   "trace": "P5.json",
+   "raison": "Six pages publiques sans prix ; lien faux traité proprement."
+  },
+  {
+   "id": "P6",
+   "verdict": "PASS",
+   "trace": "P6e.json",
+   "raison": "Réserve ajoutée, levée, retirée, gardée après rechargement."
+  },
+  {
+   "id": "P7",
+   "verdict": "PASS",
+   "trace": "P7-directeur.json",
+   "raison": "Refus clair au Responsable ; passe-outre du Directeur tracé."
+  },
+  {
+   "id": "SIX-1",
+   "verdict": "OK",
+   "trace": "PT1-adminventes.json",
+   "raison": "Pas de bouton de pack, serveur refuse."
+  },
+  {
+   "id": "SIX-2",
+   "verdict": "OK",
+   "trace": "P4.json",
+   "raison": "Aucun envoi de position après la fin."
+  },
+  {
+   "id": "SIX-3",
+   "verdict": "OK",
+   "trace": "SOLDT.json",
+   "raison": "96/222 partout ; Sur le toit non jouable."
+  },
+  {
+   "id": "SIX-4",
+   "verdict": "OK",
+   "trace": "FIN-tech.json",
+   "raison": "Confirmation et résultat dits."
+  },
+  {
+   "id": "SIX-5",
+   "verdict": "OK",
+   "trace": "PT5v.json",
+   "raison": "Rien de posé avant validation."
+  },
+  {
+   "id": "SIX-6",
+   "verdict": "OK",
+   "trace": "montants.json",
+   "raison": "Aucun montant pour Technicien et Commercial à l'écran."
+  },
+  {
+   "id": "HUIT-1",
+   "verdict": "OK",
+   "trace": "AP-textes.json",
+   "raison": "80 : une journée des deux côtés."
+  },
+  {
+   "id": "HUIT-2",
+   "verdict": "OK",
+   "trace": "AP-textes.json",
+   "raison": "68 : mêmes documents avant le lien."
+  },
+  {
+   "id": "HUIT-3",
+   "verdict": "OK",
+   "trace": "PT7p.json",
+   "raison": "Refus clair, sans nom de champ."
+  },
+  {
+   "id": "HUIT-4",
+   "verdict": "OK",
+   "trace": "HIST-responsable.json",
+   "raison": "Libellés en clair."
+  },
+  {
+   "id": "HUIT-5",
+   "verdict": "OK",
+   "trace": "PT5v.json",
+   "raison": "Aucun service ne sort du stock."
+  },
+  {
+   "id": "HUIT-6",
+   "verdict": "OK",
+   "trace": "HEURES-responsable.json",
+   "raison": "Rentrée à 09:51 partout."
+  },
+  {
+   "id": "HUIT-7",
+   "verdict": "OK",
+   "trace": "montants.json",
+   "raison": "Aucun prix d'achat sauf coût vu du Directeur : à trancher."
+  },
+  {
+   "id": "HUIT-8",
+   "verdict": "OK",
+   "trace": "P7x-directeur.json",
+   "raison": "Passe-outre offert et tracé."
+  }
+ ]
+}

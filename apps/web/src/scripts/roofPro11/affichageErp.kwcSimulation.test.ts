@@ -7,7 +7,7 @@ import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
 import type { Ctx } from './context';
-import { createOptimizer } from './optimizer';
+import { createOptimizer, economieAffichee } from './optimizer';
 import { createConsumption, type ConsumptionDom } from './consumption';
 import { CONS_WINDOW_HTML } from './consumptionMarkup';
 import { phraseVerdictOmbrage } from './verdictOmbrage';
@@ -157,6 +157,26 @@ describe('ACAL2029 — hors ligne après un changement de pose : les valeurs du 
       g.document = avant;
       vi.unstubAllGlobals();
     }
+  });
+  // MAJEUR1d — la batterie que le vendeur a choisie reste nommée, avec son verdict et sa raison à côté.
+  it('batterie choisie mais non livrable : la carte dit l’option ET pourquoi elle n’est pas livrable', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
+    try {
+      const bloc = (kwc: number, livrable: boolean) => ({ ...calcul(kwc, 7300, 9900), livrabilite: { option: 'sans', avec: { livrable } },
+        economie_annee1_mad: { valeur: 7300, etat: 'servi', option: 'avec_batterie' } });
+      const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: bloc(2, true), rendementPvgis: null,
+        phraseNonLivrable: (c: { livrabilite?: { avec?: { livrable?: boolean } } }) => (c.livrabilite?.avec?.livrable ? null : 'batterie non livrable : raison du calcul') }, 8);
+      const opt = createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never);
+      opt.liveResolveFlat();
+      const kwcPose = Number((doc.getElementById('rp9-reco-kwc')?.textContent ?? '').replace(' kWc', '').replace(',', '.'));
+      const dit = () => doc.querySelector('[data-economie-etat]')?.textContent;
+      opt.majChiffrage(bloc(kwcPose, false) as never);
+      expect(dit()).toBe('au dernier enregistrement · avec batterie · batterie non livrable : raison du calcul');
+      opt.majChiffrage(bloc(kwcPose, true) as never);
+      expect(dit()).toBe('au dernier enregistrement · avec batterie');
+    } finally { g.document = avant; }
   });
   it('aucune valeur jamais calculée : hors ligne, la phrase d’avant, jamais « valeurs du dernier calcul »', () => {
     const g = globalThis as unknown as { document?: Document };
@@ -382,6 +402,7 @@ describe('P08-1 — « Affiner ma consommation » : ni kWh, ni MAD, ni taux pour
         prodScaled: { annualKwh: 8919, monthlyKwh: new Array(12).fill(743), dailyKwhByMonth: new Array(12).fill(24), typicalDayByMonth: new Array(12).fill(jour) },
       } as unknown as Ctx;
       ctx.opts.chiffrage = chiffrageDeLaPose({ brut: conception, horsLigne: '' }, null, true, (c) => productionHorsPose({ chiffrage: c, plans: plansPoses(ctx) }));
+      economieAffichee(ctx, 'total', '', 5.76); // MAJEUR1b — dans l'ERP la synthèse lit l'économie SERVIE, au kWc du Total
       const $ = (id: string) => doc.getElementById(id) as never;
       createConsumption(ctx, { consWindowEl: $('rp9-cons-window'), consSelfEl: $('rp9-cons-self'), consSavingsEl: $('rp9-cons-savings'),
         consBattEl: $('rp9-cons-batt'), consPaybackEl: $('rp9-cons-payback'), consMonthlyChartEl: $('rp9-cons-month-chart'), consGraphEl: $('rp9-cons-graph') } as unknown as ConsumptionDom,

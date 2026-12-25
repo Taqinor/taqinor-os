@@ -7,6 +7,7 @@ import { Plus, Trash2, Send, Check, X } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import stockApi from '../../api/stockApi'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
+import { ecritureOuverte } from '../../features/installations/ecritures'
 import { erreurLigne } from './demandeAchatLigne'
 import CatalogueAchatPicker from '../../components/CatalogueAchatPicker'
 import { formatMAD, formatDate } from '../../lib/format'
@@ -70,6 +71,64 @@ const emptyForm = () => ({
   lignes: [newLigne()],
 })
 
+// La liste dit aussi si ce compte peut créer une demande (`peut_creer`, sur l'enveloppe) :
+// seul `false` retire le bouton, une clé absente laisse l'écran comme avant.
+async function lireDemandes() {
+  let peutCreer = true
+  const rows = await lireToutesLesPages((p) => installationsApi.getDemandesAchat(p)
+    .then((r) => { if (r.data?.peut_creer === false) peutCreer = false; return r }))
+  return { rows, peutCreer }
+}
+
+// Actions du détail. `droits` : la ligne de la liste, qui porte `ecritures` (la réponse
+// d'une action ne les porte pas) ; chaque bouton se retire quand sa route le refuserait.
+function PiedDemande({
+  demande, droits, acting, refusing, peutApprouver, peutCommander,
+  soumettre, approuver, genererBcf, ouvrirRefus, confirmerRefus, annulerRefus, fermer,
+}) {
+  const soumise = demande.statut === 'soumise' && peutApprouver
+  const peutSoumettre = demande.statut === 'brouillon' && ecritureOuverte(droits, 'soumettre')
+  const peutValider = soumise && ecritureOuverte(droits, 'approuver')
+  const peutRefuser = soumise && ecritureOuverte(droits, 'refuser')
+  const peutGenerer = demande.statut === 'approuvee' && peutCommander
+    && !demande.bon_commande && ecritureOuverte(droits, 'generer_bcf')
+  return (
+    <DialogFooter>
+      {peutSoumettre && (
+        <Button onClick={soumettre} loading={acting}>
+          <Send /> Soumettre pour approbation
+        </Button>
+      )}
+      {peutRefuser && !refusing && (
+        <Button variant="outline" onClick={ouvrirRefus} disabled={acting}>
+          <X /> Refuser
+        </Button>
+      )}
+      {peutValider && !refusing && (
+        <Button onClick={approuver} loading={acting}>
+          <Check /> Approuver
+        </Button>
+      )}
+      {peutRefuser && refusing && (
+        <>
+          <Button variant="ghost" onClick={annulerRefus} disabled={acting}>
+            Annuler
+          </Button>
+          <Button variant="outline" onClick={confirmerRefus} loading={acting}>
+            Confirmer le refus
+          </Button>
+        </>
+      )}
+      {peutGenerer && (
+        <Button onClick={genererBcf} loading={acting}>Générer le BCF</Button>
+      )}
+      {!(peutSoumettre || peutValider || peutRefuser) && (
+        <Button variant="ghost" onClick={fermer}>Fermer</Button>
+      )}
+    </DialogFooter>
+  )
+}
+
 export default function DemandesAchatList() {
   const isManager = useIsAdminOrResponsable()
   // F3 — « Générer le BCF » crée un bon de commande : réservé à `achats_commander`.
@@ -84,7 +143,7 @@ export default function DemandesAchatList() {
   // renseignés dans l'objet, pour ne pas ressaisir le contexte terrain.
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const [items, setItems] = useState([])
+  const [{ rows: items, peutCreer }, setListe] = useState({ rows: [], peutCreer: true })
   const [loading, setLoading] = useState(true)
   // Rejeu lot 2 R4 — un 403 n'est jamais une liste vide qui invite à créer : l'écran dit le refus.
   const [refus, setRefus] = useState(false)
@@ -123,7 +182,7 @@ export default function DemandesAchatList() {
   const load = async () => {
     setLoading(true)
     try {
-      setItems(await lireToutesLesPages((p) => installationsApi.getDemandesAchat(p)))
+      setListe(await lireDemandes())
     } catch (e) {
       if (estRefusDeDroit(e)) setRefus(true)
     } finally {
@@ -138,8 +197,8 @@ export default function DemandesAchatList() {
     if (refusConnu) return undefined
     let alive = true
     // ACHT62 — toutes les pages (liste + choix du chantier), jamais les 50 premières.
-    lireToutesLesPages((p) => installationsApi.getDemandesAchat(p)).then(
-      (rows) => { if (alive) { setItems(rows); setLoading(false) } },
+    lireDemandes().then(
+      (liste) => { if (alive) { setListe(liste); setLoading(false) } },
       (e) => { if (alive) { setRefus(estRefusDeDroit(e)); setLoading(false) } },
     )
     // NTP2P3 — le picker de la demande d'achat lit le CATALOGUE D'ACHAT
@@ -173,7 +232,8 @@ export default function DemandesAchatList() {
   // puis les params sont retirés de l'URL pour ne pas re-déclencher au retour.
   useEffect(() => {
     const chantierParam = searchParams.get('chantier')
-    if (!chantierParam) return
+    // Attend la liste : elle dit si ce compte peut créer (sinon aucun formulaire à remplir).
+    if (!chantierParam || loading) return
     const interventionParam = searchParams.get('intervention')
     // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-remplissage depuis l'URL au montage (D-ENF22)
     setForm({
@@ -184,11 +244,11 @@ export default function DemandesAchatList() {
         : '',
     })
     setFormError('')
-    setCreating(true)
+    setCreating(peutCreer)
     // Nettoie l'URL pour que le formulaire ne se rouvre pas sur un simple
     // remontage (retour arrière, refresh) — le pré-remplissage est ponctuel.
     setSearchParams({}, { replace: true })
-  }, [searchParams, setSearchParams])
+  }, [searchParams, setSearchParams, loading, peutCreer])
 
   // F1 — `?da=<id>` (lien d'une référence DA depuis l'onglet « Matériel & BC » du
   // chantier) ouvre le DÉTAIL de cette demande, jamais le formulaire de création.
@@ -208,6 +268,7 @@ export default function DemandesAchatList() {
     setSearchParams({}, { replace: true })
   }, [searchParams, setSearchParams, items, loading])
 
+  const droits = items.find((d) => d.id === detail?.id)
   const openCreate = () => {
     reprise.current = { id: null, faites: 0 }
     setForm(emptyForm())
@@ -464,11 +525,14 @@ export default function DemandesAchatList() {
           <h1 className="text-xl font-semibold text-foreground">Demandes d'achat</h1>
           <p className="text-sm text-muted-foreground">
             Réquisitions de matériel chantier soumises à approbation.
+            {!peutCreer && ' Lecture seule : votre compte ne peut pas créer de demande.'}
           </p>
         </div>
-        <Button onClick={openCreate}>
-          <Plus /> Nouvelle demande
-        </Button>
+        {peutCreer && (
+          <Button onClick={openCreate}>
+            <Plus /> Nouvelle demande
+          </Button>
+        )}
       </div>
 
       <DataTable codeExport="installation_export"
@@ -480,8 +544,8 @@ export default function DemandesAchatList() {
         globalColumns={['reference', 'objet']}
         onRowClick={(d) => { setDetail(d); setRefusing(false); setMotifRefus(''); setEtapes(null); setBcfCree(null) }}
         emptyTitle="Aucune demande d'achat"
-        emptyDescription="Créez une réquisition avec « Nouvelle demande »."
-        emptyAction={<Button size="sm" onClick={openCreate}><Plus className="size-4" /> Nouvelle demande</Button>}
+        emptyDescription={peutCreer ? 'Créez une réquisition avec « Nouvelle demande ».' : undefined}
+        emptyAction={peutCreer && <Button size="sm" onClick={openCreate}><Plus className="size-4" /> Nouvelle demande</Button>}
         aria-label="Demandes d'achat"
       />
 
@@ -742,10 +806,12 @@ export default function DemandesAchatList() {
                         </span>
                         {e.statut === 'en_attente' && peutApprouver && ( // ADRG133 — approuver_etape/rejeter_etape : PeutApprouverDemandeAchat
                           <span className="flex gap-1">
-                            <Button size="sm" variant="outline" disabled={acting}
-                                    onClick={() => decideEtape(e, false)}>Rejeter</Button>
-                            <Button size="sm" disabled={acting}
-                                    onClick={() => decideEtape(e, true)}>Approuver l&apos;étape</Button>
+                            {ecritureOuverte(droits, 'rejeter_etape') && (
+                              <Button size="sm" variant="outline" disabled={acting}
+                                      onClick={() => decideEtape(e, false)}>Rejeter</Button>)}
+                            {ecritureOuverte(droits, 'approuver_etape') && (
+                              <Button size="sm" disabled={acting}
+                                      onClick={() => decideEtape(e, true)}>Approuver l&apos;étape</Button>)}
                           </span>
                         )}
                       </div>
@@ -775,39 +841,14 @@ export default function DemandesAchatList() {
                 )}
               </div>
 
-              <DialogFooter>
-                {detail.statut === 'brouillon' && (
-                  <Button onClick={soumettre} loading={acting}>
-                    <Send /> Soumettre pour approbation
-                  </Button>
-                )}
-                {detail.statut === 'soumise' && peutApprouver && !refusing && (
-                  <>
-                    <Button variant="outline" onClick={() => setRefusing(true)} disabled={acting}>
-                      <X /> Refuser
-                    </Button>
-                    <Button onClick={approuver} loading={acting}>
-                      <Check /> Approuver
-                    </Button>
-                  </>
-                )}
-                {detail.statut === 'soumise' && peutApprouver && refusing && (
-                  <>
-                    <Button variant="ghost" onClick={() => { setRefusing(false); setMotifRefus('') }} disabled={acting}>
-                      Annuler
-                    </Button>
-                    <Button variant="outline" onClick={confirmRefus} loading={acting}>
-                      Confirmer le refus
-                    </Button>
-                  </>
-                )}
-                {detail.statut === 'approuvee' && isManager && peutCommander && !detail.bon_commande && (
-                  <Button onClick={genererBcf} loading={acting}>Générer le BCF</Button>
-                )}
-                {!(detail.statut === 'brouillon' || (detail.statut === 'soumise' && peutApprouver)) && (
-                  <Button variant="ghost" onClick={() => setDetail(null)}>Fermer</Button>
-                )}
-              </DialogFooter>
+              <PiedDemande
+                demande={detail} droits={droits} acting={acting} refusing={refusing}
+                peutApprouver={peutApprouver} peutCommander={isManager && peutCommander}
+                soumettre={soumettre} approuver={approuver} genererBcf={genererBcf}
+                ouvrirRefus={() => setRefusing(true)} confirmerRefus={confirmRefus}
+                annulerRefus={() => { setRefusing(false); setMotifRefus('') }}
+                fermer={() => setDetail(null)}
+              />
             </>
           )}
         </DialogContent>

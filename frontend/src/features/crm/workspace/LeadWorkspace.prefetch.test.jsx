@@ -235,3 +235,58 @@ describe('R5A-N5b — une fiche ouverte sans rien taper n’est jamais « sale �
     expect(conception404).toHaveBeenCalledTimes(2) // une relecture simple : un 404 reste calme, pas de file
   }, 15000)
 })
+
+/* MAJEUR2 — la page entière (rails et sections réels) : la fiche ouverte finit toujours sur son détail, ou dit qu'elle n'a
+   pas pu être relue. */
+describe('MAJEUR2 — la fiche ouverte montre son détail complet, ou dit qu’elle n’a pas pu être relue', () => {
+  const COMPLET = {
+    1: { ...LEAD_SERVI },
+    2: { ...LEAD_SERVI, id: 2, nom: 'Karim', prenom: 'Fadel', tags: 'villa' },
+  }
+  const AVIS = /n’a pas pu être relue/
+
+  it('A→B pendant l’enregistrement de A : B finit sur son détail, pas sur la ligne partielle', async () => {
+    let finPatch
+    const lectures = []
+    crmApi.getLead.mockImplementation((id) => new Promise((ok) => { lectures.push({ id, fin: () => ok({ data: { ...COMPLET[id] } }) }) }))
+    crmApi.updateLead.mockImplementation((id, corps) => new Promise((ok) => { finPatch = () => ok({ data: { ...COMPLET[id], ...corps } }) }))
+    const { rerenderWith } = renderEdit({ lead: { ...LEAD_SERVI } })
+    await act(async () => { lectures[0].fin() })
+    fireEvent.change(document.querySelector('#lf-tags'), { target: { value: 'chaud' } })
+    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(1, { tags: 'chaud' }), { timeout: 4000 })
+    await act(async () => { rerenderWith({ lead: LEAD_B_ROW }) })
+    await act(async () => { finPatch() })
+    for (let i = lectures.length - 1; i > 0; i -= 1) await act(async () => { lectures[i].fin() })
+    await waitFor(() => expect(screen.getAllByText(/Karim Fadel/).length).toBeGreaterThan(0))
+    expect(screen.queryByText(AVIS)).toBeNull()
+  }, 15000)
+
+  it('lecture d’ouverture impossible : l’écran le dit, « Réessayer » relit la fiche et retire l’avis', async () => {
+    crmApi.getLead.mockImplementation(() => Promise.reject(new Error('réseau')))
+    const { rerenderWith } = renderEdit({ lead: LEAD_B_ROW })
+    const avis = await screen.findByText(AVIS)
+    crmApi.getLead.mockImplementation((id) => Promise.resolve({ data: { ...COMPLET[id] } }))
+    fireEvent.click(avis.closest('[role="alert"]').querySelector('button'))
+    await waitFor(() => expect(screen.getAllByText(/Karim Fadel/).length).toBeGreaterThan(0))
+    expect(screen.queryByText(AVIS)).toBeNull()
+    rerenderWith({ lead: { ...LEAD_SERVI } })
+    await screen.findByDisplayValue('chaud, villa')
+    expect(screen.queryByText(AVIS)).toBeNull()
+  }, 15000)
+
+  it('appel journalisé depuis la fiche avec une relance : la date posée s’affiche dans la fiche', async () => {
+    let relance = null
+    crmApi.getLead.mockImplementation((id) => Promise.resolve({ data: { ...COMPLET[id], relance_date: relance } }))
+    crmApi.updateLead.mockImplementation((id, corps) => { relance = corps.relance_date; return Promise.resolve({ data: { id, ...corps } }) })
+    ouvrir()
+    await screen.findByDisplayValue('chaud, villa')
+    const avant = crmApi.getLead.mock.calls.length
+    fireEvent.click(screen.getByTitle('Journaliser un appel'))
+    fireEvent.click(await screen.findByText('À rappeler'))
+    fireEvent.click(screen.getByText('Dans 3 j'))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(1, { relance_date: expect.any(String) }))
+    await waitFor(() => expect(crmApi.getLead.mock.calls.length).toBe(avant + 1))
+    await waitFor(() => expect(document.querySelector('#lf-relance-date')).toHaveValue(relance))
+  }, 15000)
+})

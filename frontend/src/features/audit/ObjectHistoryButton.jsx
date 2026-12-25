@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { History } from 'lucide-react'
 import auditApi from '../../api/auditApi'
-import { formatDateTime } from '../../lib/format'
+import { dateHeureMaroc } from '../../lib/format'
 import {
   Button, Spinner, EmptyState,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -111,5 +111,5 @@ export default function ObjectHistoryButton({
 }
 
 function formatQuand(iso) {
-  return iso ? formatDateTime(iso) : ''
+  return iso ? dateHeureMaroc(iso) : ''
 }

@@ -1,12 +1,17 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
-from .views.commissioning import PhotoReserveView, RecettePompageViewSet, RetirerReserveView
+from .views.commissioning import (
+    ModifierReserveView, PhotoReserveView, RecettePompageViewSet,
+    RemiseClientView, RetirerReserveView)
 from .views.confirmation_pose import ConfirmationDatePoseView, ConfirmationsDatePoseView  # ACHT1902
 from .views.chantier_synthese import NouvelleDonneeView  # ACHT1904 (S7)
+from .views.fichiers_reserves import (
+    PhotoReserveChantierView, PhotoReserveInterventionView, PlaqueSerieView, SonReserveChantierView,
+)
 from .views.gps_tracking import InterventionPresenceView
 from .views.photos_client import (  # ACHT1903
-    PhotoInterventionView, PhotosClientChantierView, PhotosClientInterventionView,
+    PhotoApercuClientView, PhotoInterventionView, PhotosClientChantierView, PhotosClientInterventionView,
     RelirePhotoClientView, SonMemoInterventionView,
 )
 from .views.recurrence_intervention import RecurrenceInterventionViewSet  # ACEL46
@@ -180,9 +185,26 @@ urlpatterns = [
     # effacée ; contrat chantier_reserve_retirer.json). Avant le routeur.
     path('chantiers/<int:pk>/reserves/<int:rid>/retirer/', RetirerReserveView.as_view(),
          name='installations-reserve-retirer'),
+    # RC7-3 — corriger le texte et la gravité d'une réserve ouverte (contrat
+    # chantier_reserve_modifier.json).
+    path('chantiers/<int:pk>/reserves/<int:rid>/modifier/', ModifierReserveView.as_view(),
+         name='installations-reserve-modifier'),
     # ACHT1509 — joindre une photo du chantier à une réserve.
     path('chantiers/<int:pk>/reserves/<int:rid>/photo/', PhotoReserveView.as_view(),
          name='installations-reserve-photo'),
+    # Lot 4 — cocher une pièce remise au client (contrat chantier_remise_client.json).
+    path('chantiers/<int:pk>/remise-client/', RemiseClientView.as_view(),
+         name='installations-remise-client'),
+    # Les fichiers d'une réserve et d'un relevé, dans la portée de leur fiche.
+    path('chantiers/<int:pk>/reserves/<int:rid>/photo/fichier/',
+         PhotoReserveChantierView.as_view(), name='installations-reserve-photo-fichier'),
+    path('chantiers/<int:pk>/reserves/<int:rid>/memos/<int:memo_id>/fichier/',
+         SonReserveChantierView.as_view(), name='installations-reserve-memo-fichier'),
+    path('interventions/<int:pk>/reserves/<int:rid>/photo/fichier/',
+         PhotoReserveInterventionView.as_view(),
+         name='installations-intervention-reserve-photo-fichier'),
+    path('interventions/<int:pk>/serials/<int:sid>/plaque/fichier/',
+         PlaqueSerieView.as_view(), name='installations-intervention-plaque-fichier'),
     # ACHT1902 — confirmation de la date de pose par le client (contrat
     # contract_samples/chantier_confirmation_date_pose.json). Avant le routeur.
     path('chantiers/confirmations-date-pose/', ConfirmationsDatePoseView.as_view(),
@@ -199,6 +221,8 @@ urlpatterns = [
          SonMemoInterventionView.as_view(), name='installations-intervention-memo-fichier'),
     path('chantiers/<int:pk>/photos-client/', PhotosClientChantierView.as_view(),
          name='installations-chantier-photos-client'),
+    path('chantiers/<int:pk>/photos-client/<int:photo_id>/fichier/',  # aperçu du bureau
+         PhotoApercuClientView.as_view(), name='installations-chantier-photo-client-fichier'),
     path('chantiers/<int:pk>/photos-client/<int:photo_id>/relire/',
          RelirePhotoClientView.as_view(), name='installations-chantier-photo-client-relire'),
     # ACHT1904 (S7) — « Donner des nouvelles » enregistre le geste : la ligne

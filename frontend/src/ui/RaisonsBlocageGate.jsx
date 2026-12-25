@@ -8,7 +8,7 @@ export default function RaisonsBlocageGate({ raisons, children }) {
       className="flex flex-col gap-1 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive"
       data-testid="ch6-blocked-reasons"
     >
-      <strong>Étape bloquée par un gate&nbsp;:</strong>
+      <strong>Cette étape est bloquée&nbsp;:</strong>
       <ul className="flex flex-col gap-0.5">
         {raisons.map((r) => <li key={r}>• {r}</li>)}
       </ul>

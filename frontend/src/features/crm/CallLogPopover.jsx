@@ -77,6 +77,8 @@ const formatFr = (s) => (s ? dateFromYmd(s).toLocaleDateString('fr-FR') : '')
  * @param {boolean} [open]  Contrôlé (nudge post-appel) — sinon non contrôlé.
  * @param {(open: boolean) => void} [onOpenChange]
  * @param {() => void} [onLogged]  Notifié après journalisation réussie (rafraîchir le chatter).
+ * @param {() => void} [onPartiel]  MAJEUR2 — l'appel est écrit mais une étape suivante a échoué : le popover
+ *   reste ouvert pour réessayer, l'écran qui montre la fiche se relit.
  * @param {string|null} [relanceActuelle]  EZ1 — relance DÉJÀ posée sur le lead
  *   (`lead.relance_date`). Fournie, elle est AFFICHÉE et l'utilisateur doit
  *   choisir « Remplacer » ou « Garder » — fin de l'écrasement silencieux.
@@ -85,7 +87,7 @@ const formatFr = (s) => (s ? dateFromYmd(s).toLocaleDateString('fr-FR') : '')
  *   exigé pour enregistrer.
  */
 export default function CallLogPopover({
-  leadId, kind = 'appel', trigger, open, onOpenChange, onLogged,
+  leadId, kind = 'appel', trigger, open, onOpenChange, onLogged, onPartiel,
   relanceActuelle = null, mode = 'journal',
 }) {
   const planificationSeule = mode === 'planification'
@@ -179,6 +181,7 @@ export default function CallLogPopover({
       setOpen(false)
       onLogged?.()
     } catch (err) {
+      if (etape !== 'journal') onPartiel?.()
       // CAD156 — règle « le champ fautif, le message exact » : un refus
       // sur l'heure s'affiche SOUS le champ Heure, jamais un toast générique.
       const refusHeure = err?.response?.status === 400

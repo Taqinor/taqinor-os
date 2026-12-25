@@ -237,7 +237,7 @@ def migrer_pieces_jointes_task():
         import_attachments,
     )
 
-    total = {'documents': 0, 'liens': 0, 'skipped': 0}
+    total = {'documents': 0, 'liens': 0, 'skipped': 0, 'reserves': 0}
     for company in active_companies():  # SCA19 — exclut les tenants suspendus
         try:
             res = import_attachments(company=company, dry_run=False)
@@ -250,6 +250,7 @@ def migrer_pieces_jointes_task():
                 exc_info=True)
     logger.info(
         'ged.migrer_pieces_jointes: %d document(s), %d lien(s), '
-        '%d ignoré(s)',
-        total['documents'], total['liens'], total['skipped'])
+        '%d ignoré(s), %d son(s) réservé(s) au bureau non importé(s)',
+        total['documents'], total['liens'], total['skipped'],
+        total['reserves'])
     return total

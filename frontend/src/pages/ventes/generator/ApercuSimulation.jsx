@@ -13,10 +13,11 @@ import { Link } from 'react-router-dom'
 import { BarChart3 } from 'lucide-react'
 import { Button, Card, CardContent, BarreDefilementCollante } from '../../../ui'
 import { formatNumber, formatMAD } from '../../../lib/format'
+import { heureMaroc } from '../../../lib/dateLocale'
 import {
   balayageStockageAffichable, LIBELLES_MOIS,
 } from '../../../features/ventes/etudeHorairePreview'
-import { facturesRecaleesAffichables, motivationAffichable } from '../../../features/ventes/etudeHorairePreviewPur'
+import { facturesRecaleesAffichables, motivationAffichable, phraseNonLivrable } from '../../../features/ventes/etudeHorairePreviewPur'
 import { moteur } from '../../../features/ventes/quote/valeur'
 import { SAISON_LABELS, fmtNum } from '../../../features/ventes/quote/ecranDefauts.js'
 import CarteMetrique, { GenCardHeader } from './CarteMetrique'
@@ -24,7 +25,6 @@ import CarteMetrique, { GenCardHeader } from './CarteMetrique'
 //: Revue de l'écran (25/11) — UNE règle pour tout retour en années de l'aperçu (cartes,
 //: tableau, falaise) : au dixième, virgule française (celle des cellules C&I voisines).
 const ansFr = (v) => formatNumber(v, { decimals: 1 })
-const heureFr = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 import { APERCU_INDISPONIBLE } from './hooks/useConceptionEcran'
 
 export default function ApercuSimulation({
@@ -427,7 +427,7 @@ export default function ApercuSimulation({
                    data-testid="apercu-pas-a-jour">
                 Pas à jour. {roi.message}{' '}
                 {roi.perimee.heure
-                  ? `Chiffres du dernier calcul réussi à ${heureFr(roi.perimee.heure)}.`
+                  ? `Chiffres du dernier calcul réussi à ${heureMaroc(roi.perimee.heure)}.`
                   : 'Chiffres de la dernière conception calculée pour ce lead.'}{' '}
                 <Button type="button" size="sm" variant="outline" className="min-h-11 min-w-11"
                         onClick={roi.reessayer}>Réessayer</Button>
@@ -438,6 +438,8 @@ export default function ApercuSimulation({
               Conception du moteur unique{roi.chargement ? ' — calcul en cours…' : ''} :{' '}
               {roi.surPose
                 ? 'chiffres de la pose simulée du calepinage, ceux du devis enregistré.'
+                : roi.surPoseDuLead
+                  ? 'chiffres de la pose simulée du calepinage de ce lead (aperçu, rien n’est enregistré).'
                 : roi.estimation
                   ? 'Estimation sur les lignes de l’écran, qui ne sont plus celles de la pose simulée du calepinage '
                     + '(le devis enregistré garde ses chiffres).'
@@ -547,8 +549,7 @@ export default function ApercuSimulation({
                   {batterieInvendableServeur ? (
                     <p className="text-xs text-muted-foreground"
                        data-testid="etude-horaire-batterie-invendable">
-                      Option batterie non livrable pour cette taille :{' '}
-                      {verdictBatterieServeur.raison}
+                      {phraseNonLivrable(verdictBatterieServeur)}
                     </p>
                   ) : (
                     <>

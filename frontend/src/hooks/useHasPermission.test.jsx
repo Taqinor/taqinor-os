@@ -14,6 +14,7 @@ import authReducer from '../features/auth/store/authSlice'
 import {
   useHasPermission,
   useHasRole,
+  useEstDirecteur,
   useIsAdmin,
   useIsAdminOrResponsable,
   useCanCreateProduit,
@@ -288,5 +289,20 @@ describe('useCanLireTableauDeBord (ADRG120)', () => {
     expect(lire({ role: 'admin', role_nom: 'Directeur', permissions: [] })).toBe(true)
     expect(lire({ role: 'responsable' })).toBe(true)
     expect(lire({ role: 'normal' })).toBe(false)
+  })
+})
+
+describe('useEstDirecteur (APOD2)', () => {
+  const lire = (etat) => renderHook(() => useEstDirecteur(), { wrapper: renderWithAuth(etat) }).result.current
+
+  it('Directeur : son rôle porte le droit dédié', () => {
+    expect(lire({ role: 'admin', role_nom: 'Directeur', permissions: ['roles_gerer', 'passe_outre_directeur'] })).toBe(true)
+  })
+  it('Administrateur qui lit le journal : non', () => {
+    expect(lire({ role: 'admin', role_nom: 'Administrateur', permissions: ['roles_gerer', 'journal_activite_voir'] })).toBe(false)
+  })
+  it('propriétaire hérité sans rôle fin : oui ; responsable hérité : non', () => {
+    expect(lire({ role: 'admin', role_nom: null })).toBe(true)
+    expect(lire({ role: 'responsable', role_nom: null })).toBe(false)
   })
 })

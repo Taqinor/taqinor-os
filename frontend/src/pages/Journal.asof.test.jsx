@@ -47,6 +47,23 @@ describe('Journal — YHARD3 historique à cette date', () => {
     expect(screen.getByLabelText('Historique à cette date')).toBeInTheDocument()
   })
 
+  it('base de fuseaux du navigateur en retard (UTC+1) : l’heure reste celle du Maroc', async () => {
+    getEntries.mockResolvedValueOnce({ data: { count: 1, results: [{
+      id: 2, timestamp_local: '2026-12-24T13:58:00+00:00', utilisateur: 'sami',
+      action_label: 'Modification', object_repr: 'Chantier Bennani', detail: '',
+    }] } })
+    const Vrai = Intl.DateTimeFormat
+    Intl.DateTimeFormat = function DateTimeFormat(langue, options) {
+      const zone = options?.timeZone ?? 'Africa/Casablanca'
+      return new Vrai(langue, { ...options, timeZone: zone === 'Africa/Casablanca' ? 'Etc/GMT-1' : zone })
+    }
+    try {
+      renderJournal()
+      const ligne = (await screen.findByText('Chantier Bennani')).closest('tr')
+      expect(ligne).toHaveTextContent('24/12/2026 13:58')
+    } finally { Intl.DateTimeFormat = Vrai }
+  })
+
   it('ouvre la reconstruction as-of et affiche les champs', async () => {
     const user = userEvent.setup()
     renderJournal()

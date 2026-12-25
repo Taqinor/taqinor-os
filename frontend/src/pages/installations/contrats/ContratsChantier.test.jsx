@@ -6,7 +6,8 @@ import { render, screen, cleanup, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
+import { espionnerToasts } from './aidesDeTest'
 
 const { documentsApiMock } = vi.hoisted(() => ({
   documentsApiMock: {
@@ -36,8 +37,9 @@ const refus = (variante) => ({
 })
 
 const RESPONSABLE = { role: 'responsable', role_nom: 'Commercial responsable', permissions: [] }
-// Le Directeur : rôle fin portant `journal_activite_voir` (useEstDirecteur).
-const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }
+// Le Directeur : rôle fin portant le droit dédié `passe_outre_directeur` (APOD17), que
+// `useEstDirecteur` lira (APOD2), et « Voir le journal », lu d'ici là.
+const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir'] }
 
 function monter(props = {}, auth = RESPONSABLE) {
   const store = configureStore({
@@ -292,6 +294,19 @@ describe('Onglet Contrats', () => {
     expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(2)
   })
 
+  // ACTR72 — le serveur refuse le dossier d'un chantier annulé (409) : le bandeau, sans « Réessayer ».
+  it('409 chantier_annule : bandeau, sans Réessayer', async () => {
+    documentsApiMock.dossierContrats.mockRejectedValueOnce({
+      response: { status: 409, data: exempleContrat('documents', 'acte_contractuel', 'exemple_409_chantier_annule') },
+    })
+    monter()
+    expect(await screen.findByText(/Ce chantier est annulé : les actes non signés sont annulés/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/Chargement du dossier contractuel/)).toBeNull()
+    expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(1)
+  })
+
   it.each([[403], [404]])('C7 — dossier refusé au profil (%s) : « non accessible avec votre profil », pas de chargement ni de Réessayer', async (status) => {
     documentsApiMock.dossierContrats.mockRejectedValueOnce({
       response: { status, data: { detail: 'Not found.' } },
@@ -314,6 +329,149 @@ describe('Onglet Contrats', () => {
       for (const b of boutons) expect(b).toHaveAccessibleDescription(titre)
       expect(entete.id).toBeTruthy()
     }
+  })
+
+  // ACTR73 — après un refus d'état, les gestes affichés sont ceux d'un état périmé.
+  it('refus 409 d’un geste : le dossier est relu, le refus reste', async () => {
+    const detail = exempleContrat('documents', 'acte_contractuel', 'exemple_409_acte_fige').detail
+    documentsApiMock.emettreActe.mockRejectedValue({
+      response: { status: 409, data: exempleContrat('documents', 'acte_contractuel', 'exemple_409_acte_fige') },
+    })
+    const user = userEvent.setup()
+    monter()
+    await screen.findByText('Réception des travaux')
+    expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(1)
+    await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Émettre' }))
+    await user.click(await screen.findByRole('button', { name: 'Émettre l’acte' }))
+    await waitFor(() => expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(2))
+    expect(await within(carte('Réception des travaux')).findByRole('alert')).toHaveTextContent(detail)
+  })
+
+  it('acte régénéré ailleurs pendant la signature : le refus reste dans la fenêtre, le dossier est relu derrière', async () => {
+    documentsApiMock.acte.mockResolvedValue({ data: exempleContrat('documents', 'acte_contractuel') })
+    const detail = 'Cet acte a été modifié depuis son ouverture.'
+    documentsApiMock.marquerActeSigne.mockRejectedValue({ response: { status: 409, data: { code: 'document_modifie', detail } } })
+    const d = dossier()
+    const acte = d.actes.find((a) => a.titre === 'Réception des travaux')
+    Object.assign(acte, { statut: 'emis', peut_signer: true, version: 3 })
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+    const user = userEvent.setup()
+    monter()
+    await screen.findByText('Réception des travaux')
+    const relu = structuredClone(d)
+    relu.actes.find((a) => a.id === acte.id).version = 4
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: relu })
+    const signer = async () => {
+      await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Signé sur papier' }))
+      const nom = await screen.findByLabelText('Nom du signataire')
+      await user.clear(nom)
+      await user.type(nom, 'Client')
+      await user.click(screen.getByRole('button', { name: 'Marquer signé' }))
+    }
+    await signer()
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+    await waitFor(() => expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(2))
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    await signer()
+    expect(documentsApiMock.marquerActeSigne.mock.calls.map((c) => c[1].version)).toEqual([3, 4])
+  })
+
+  it('refus sans réponse (réseau) d’un geste : le message s’affiche, le dossier n’est pas relu', async () => {
+    documentsApiMock.emettreActe.mockRejectedValue(new Error('Network Error'))
+    const user = userEvent.setup()
+    monter()
+    await screen.findByText('Réception des travaux')
+    await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Émettre' }))
+    await user.click(await screen.findByRole('button', { name: 'Émettre l’acte' }))
+    expect(await within(carte('Réception des travaux')).findByRole('alert')).toBeInTheDocument()
+    expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(1)
+  })
+
+  // ACTR74 — la fiche garde l'onglet monté quand on passe d'un chantier à l'autre.
+  it('changer de chantier remet l’onglet à zéro', async () => {
+    const deA = dossier()
+    deA.actes[1] = { ...deA.actes[1], statut: 'emis', emis_le: '2026-12-15T09:00:00Z', peut_emettre: false, peut_signer: true }
+    const deB = dossier()
+    deB.client = 'Mme Client DU CHANTIER HUIT'
+    let servirB
+    documentsApiMock.dossierContrats.mockImplementation((id) => (id === 7
+      ? Promise.resolve({ data: deA })
+      : new Promise((resolve) => { servirB = () => resolve({ data: deB }) })))
+    documentsApiMock.acte.mockResolvedValue({ data: exempleContrat('documents', 'acte_contractuel') })
+    documentsApiMock.emettreActe.mockRejectedValue(refus('exemple_409_solde_non_regle'))
+    const store = configureStore({ reducer: { auth: () => RESPONSABLE } })
+    const arbre = (id) => <Provider store={store}><ContratsChantier installation={{ id }} /></Provider>
+    const user = userEvent.setup()
+    const { rerender } = render(arbre(7))
+    await screen.findByText('Réception des travaux')
+    // Une erreur sur un acte de A…
+    await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Émettre' }))
+    await user.click(await screen.findByRole('button', { name: 'Émettre l’acte' }))
+    await within(carte('Réception des travaux')).findByRole('alert')
+    // … et « Faire signer » ouvert sur A.
+    await user.click(within(carte(deA.actes[1].titre)).getByRole('button', { name: 'Faire signer sur place' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Faire signer «')
+
+    rerender(arbre(8))
+    expect(screen.getByText(/Chargement du dossier contractuel/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(deA.client)).toBeNull()
+    expect(documentsApiMock.dossierContrats).toHaveBeenLastCalledWith(8)
+    servirB()
+    expect(await screen.findByText('Mme Client DU CHANTIER HUIT')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  // ACTR71 — ce qu'un geste a raté s'affiche et RESTE ; le résumé permanent ne passe pas pour un raté.
+  describe('avertissements d’un geste', () => {
+    const RATE = 'Le PDF n’a pas pu être rangé dans les documents du chantier : l’acte reste émis.'
+    const detailActe = (surcharges) => ({
+      data: { ...structuredClone(exempleContrat('documents', 'acte_contractuel')), ...surcharges },
+    })
+    const toasts = espionnerToasts()
+
+    const emettre = async (user) => {
+      monter()
+      await screen.findByText('Réception des travaux')
+      await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Émettre' }))
+      await user.click(await screen.findByRole('button', { name: 'Émettre l’acte' }))
+      await waitFor(() => expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(2))
+    }
+
+    it('émettre : un avertissement du geste reste affiché, sans toast de succès', async () => {
+      expect(detailActe().data.avertissements_geste).toEqual([])
+      documentsApiMock.emettreActe.mockResolvedValue(detailActe({ avertissements_geste: [RATE, 'Seconde phrase.'] }))
+      await emettre(userEvent.setup())
+      expect(toasts.avertir).toHaveBeenCalledTimes(2)
+      expect(toasts.avertir).toHaveBeenNthCalledWith(1, RATE, expect.objectContaining({ duration: Infinity }))
+      expect(toasts.avertir).toHaveBeenNthCalledWith(2, 'Seconde phrase.', expect.objectContaining({ duration: Infinity }))
+      expect(toasts.succes).not.toHaveBeenCalled()
+    })
+
+    it('émettre : sans raté du geste, le toast de succès — même si le résumé porte des avertissements', async () => {
+      documentsApiMock.emettreActe.mockResolvedValue(detailActe({
+        avertissements: ['La traduction arabe ne suit pas vos changements.'], avertissements_geste: [],
+      }))
+      await emettre(userEvent.setup())
+      expect(toasts.succes).toHaveBeenCalledWith('Acte émis.', undefined)
+      expect(toasts.avertir).not.toHaveBeenCalled()
+    })
+
+    it('rouvrir et régénérer (Directeur, acte signé) : le raté du geste remplace le succès', async () => {
+      documentsApiMock.rouvrirActe.mockResolvedValue(detailActe({ avertissements_geste: [RATE] }))
+      documentsApiMock.regenererActe.mockResolvedValue(detailActe({ avertissements_geste: [RATE] }))
+      const user = userEvent.setup()
+      monter({}, DIRECTEUR)
+      await screen.findByText("Contrat d'installation")
+      await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Rouvrir' }))
+      await waitFor(() => expect(toasts.avertir).toHaveBeenCalledTimes(1))
+      await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Régénérer' }))
+      await waitFor(() => expect(toasts.avertir).toHaveBeenCalledTimes(2))
+      expect(toasts.avertir).toHaveBeenLastCalledWith(RATE, expect.objectContaining({ duration: Infinity }))
+      expect(toasts.succes).not.toHaveBeenCalled()
+    })
   })
 
   it('F11 — la confirmation d’émission montre les avertissements de l’acte', async () => {
@@ -396,6 +554,40 @@ describe('Onglet Contrats', () => {
     expect(documentsApiMock.rouvrirActe).toHaveBeenCalledWith(dossier().actes[0].id)
   })
 
+  // APOD12 — le Directeur répond « Annuler » au dialogue commun : le 409 marqué revient tel quel.
+  const refusMarque = () => ({
+    config: {},
+    response: {
+      status: 409,
+      data: { ...exempleContrat('documents', 'acte_contractuel', 'exemple_409_deja_signe'), passe_outre: 'directeur' },
+    },
+  })
+
+  it('Annuler du passe-outre : aucun message sur l’acte ; un refus non marqué s’affiche comme avant', async () => {
+    documentsApiMock.rouvrirActe.mockRejectedValueOnce(refusMarque())
+    const user = userEvent.setup()
+    monter({}, DIRECTEUR)
+    await screen.findByText("Contrat d'installation")
+    const contrat = () => carte("Contrat d'installation")
+    await user.click(within(contrat()).getByRole('button', { name: 'Rouvrir' }))
+    await waitFor(() => expect(documentsApiMock.rouvrirActe).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(within(contrat()).getByRole('button', { name: 'Rouvrir' })).toBeEnabled())
+    expect(screen.queryByRole('alert')).toBeNull()
+    // Dossier inchangé : rien n'est relu, l'acte reste signé.
+    expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(1)
+    // Le même 409 SANS la marque (ou déjà rejoué) reste un vrai refus, affiché.
+    const sansMarque = refusMarque()
+    delete sansMarque.response.data.passe_outre
+    documentsApiMock.rouvrirActe.mockRejectedValueOnce(sansMarque)
+    await user.click(within(contrat()).getByRole('button', { name: 'Rouvrir' }))
+    expect(await within(contrat()).findByRole('alert')).toHaveTextContent(sansMarque.response.data.detail)
+    const rejoue = { ...refusMarque(), config: { _passeOutre: true } }
+    documentsApiMock.regenererActe.mockRejectedValueOnce(rejoue)
+    await user.click(within(contrat()).getByRole('button', { name: 'Régénérer' }))
+    await waitFor(() => expect(documentsApiMock.regenererActe).toHaveBeenCalled())
+    expect(await within(contrat()).findByRole('alert')).toHaveTextContent(rejoue.response.data.detail)
+  })
+
   it('F16 — l’aperçu s’intitule avec la référence de l’ACTE', async () => {
     const ouvrirApercu = vi.fn()
     const user = userEvent.setup()
@@ -404,6 +596,30 @@ describe('Onglet Contrats', () => {
     const acte = dossier().actes.find((a) => a.titre === 'Réception des travaux')
     await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Aperçu (PDF)' }))
     expect(ouvrirApercu.mock.calls[0][0]).toBe(`${acte.titre} — ${acte.reference} (brouillon — mention PROJET)`)
+  })
+
+  // ACTR77 — le Directeur enregistre un acte figé : il redevient brouillon, l'aperçu le dit.
+  it('l’aperçu de l’éditeur suit le statut rendu par l’enregistrement', async () => {
+    const detail = structuredClone(exempleContrat('documents', 'acte_contractuel'))
+    const ligne = dossier().actes[0]
+    expect(ligne.statut).toBe('signe')
+    expect(detail.statut).toBe('brouillon')
+    documentsApiMock.acte.mockResolvedValue({ data: { ...detail, statut: ligne.statut } })
+    documentsApiMock.modifierActe.mockResolvedValue({ data: detail })
+    const ouvrirApercu = vi.fn()
+    const user = userEvent.setup()
+    monter({ ouvrirApercu }, DIRECTEUR)
+    await screen.findByText("Contrat d'installation")
+    await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Modifier' }))
+    const zone = await within(await screen.findByRole('group', { name: 'Conditions particulières' }))
+      .findByLabelText('Conditions particulières')
+    await user.type(zone, ' x')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(documentsApiMock.modifierActe).toHaveBeenCalled())
+    const apercu = within(screen.getByRole('dialog')).getByRole('button', { name: 'Aperçu (PDF)' })
+    await waitFor(() => expect(apercu).toBeEnabled())
+    await user.click(apercu)
+    expect(ouvrirApercu.mock.calls[0][0]).toBe(`${ligne.titre} — ${ligne.reference} (brouillon — mention PROJET)`)
   })
 
   describe('Envoyer par WhatsApp', () => {
@@ -423,6 +639,24 @@ describe('Onglet Contrats', () => {
       expect(within(carte('Réception des travaux')).queryByRole('button', { name: 'Envoyer par WhatsApp' })).toBeNull()
     })
 
+    // D-CHL5-66 — les phrases viennent du contrat partagé, que le serveur affirme aussi (test_contrats_client_oppose.py).
+    it.each([['emis', /^Établi au nom de l'ancien client : à réémettre/], ['signe', /^Établi et signé au nom de l'ancien client/]])(
+      'acte %s au nom de l’ancien client : envoi éteint avec la raison, aucune requête', async (statut, attendu) => {
+        const raison = documentContrat('documents', 'dossier_contractuel').phrases_autre_client[statut]
+        expect(raison).toMatch(attendu)
+        const d = dossier()
+        d.actes = [{ ...d.actes[0], statut, avertissements: [raison], peut_envoyer: false, peut_signer: false }]
+        documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+        monter()
+        await screen.findByText(d.actes[0].titre)
+        const bouton = within(carte(d.actes[0].titre)).getByRole('button', { name: 'Envoyer par WhatsApp' })
+        expect(bouton).toBeDisabled()
+        expect(bouton).toHaveAttribute('title', raison)
+        expect(within(carte(d.actes[0].titre)).getByText(raison)).toBeInTheDocument()
+        await userEvent.setup().click(bouton)
+        expect(documentsApiMock.whatsappActe).not.toHaveBeenCalled()
+      })
+
     it('montre le message du serveur, puis n’ouvre WhatsApp qu’au clic « Ouvrir WhatsApp »', async () => {
       const user = userEvent.setup()
       monter()
@@ -440,6 +674,67 @@ describe('Onglet Contrats', () => {
       await user.click(within(boite).getByRole('button', { name: 'Ouvrir WhatsApp' }))
       expect(ouvrir).toHaveBeenCalledWith(envoi().wa_url, '_blank', 'noopener')
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    })
+
+    // ACTR46 — numéro et durée lus AVANT d'ouvrir WhatsApp, tels que le serveur les sert.
+    it.each([[30, 'pendant 30 jours'], [7, 'pendant 7 jours'], [1, 'pendant 1 jour :']])(
+      'le dialogue dit le numéro et la durée servis (%s)', async (duree, attendu) => {
+        expect(envoi().duree_jours).toBe(30)
+        documentsApiMock.whatsappActe.mockResolvedValue({ data: { ...envoi(), duree_jours: duree } })
+        const user = userEvent.setup()
+        monter()
+        await screen.findByText("Contrat d'installation")
+        await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Envoyer par WhatsApp' }))
+        const boite = await screen.findByRole('dialog')
+        const texte = within(boite).getByText(/Rien n’est encore envoyé/)
+        expect(texte).toHaveTextContent(`À : ${envoi().phone}.`)
+        expect(texte).toHaveTextContent(attendu)
+        if (duree !== 30) expect(texte).not.toHaveTextContent('30 jours')
+        expect(within(boite).getByRole('button', { name: 'Ouvrir WhatsApp' })).toBeEnabled()
+        expect(ouvrir).not.toHaveBeenCalled()
+      },
+    )
+
+    it('durée ou numéro non servis : le dialogue les tait, sans rien inventer', async () => {
+      const { duree_jours: _d, phone: _p, ...sans } = envoi()
+      documentsApiMock.whatsappActe.mockResolvedValue({ data: sans })
+      const user = userEvent.setup()
+      monter()
+      await screen.findByText("Contrat d'installation")
+      await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Envoyer par WhatsApp' }))
+      const texte = within(await screen.findByRole('dialog')).getByText(/Rien n’est encore envoyé/)
+      expect(texte).not.toHaveTextContent(/jours?\b/)
+      expect(texte).not.toHaveTextContent('À :')
+      expect(texte).toHaveTextContent('Le lien ouvre l’acte sans compte :')
+    })
+
+    // ACTR47 (D-ACTR-12) — un client « ne plus contacter » : l'agent le lit, l'envoi reste possible.
+    it('client opposé : avertissement, envoi possible', async () => {
+      expect(envoi().client_oppose).toBe(false)
+      documentsApiMock.whatsappActe.mockResolvedValue({ data: { ...envoi(), client_oppose: true } })
+      const user = userEvent.setup()
+      monter()
+      await screen.findByText("Contrat d'installation")
+      await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Envoyer par WhatsApp' }))
+      const boite = await screen.findByRole('dialog')
+      expect(within(boite).getByRole('alert')).toHaveTextContent(
+        'Ce client a demandé à ne plus être contacté : n’envoyez que ce document contractuel.',
+      )
+      const bouton = within(boite).getByRole('button', { name: 'Ouvrir WhatsApp' })
+      expect(bouton).toBeEnabled()
+      expect(ouvrir).not.toHaveBeenCalled()
+      await user.click(bouton)
+      expect(ouvrir).toHaveBeenCalledWith(envoi().wa_url, '_blank', 'noopener')
+    })
+
+    it('client non opposé : aucun avertissement dans le dialogue', async () => {
+      const user = userEvent.setup()
+      monter()
+      await screen.findByText("Contrat d'installation")
+      await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Envoyer par WhatsApp' }))
+      const boite = await screen.findByRole('dialog')
+      expect(within(boite).queryByRole('alert')).toBeNull()
+      expect(within(boite).queryByText(/ne plus être contacté/)).toBeNull()
     })
 
     it('acte non signable depuis le lien (signé, quitus) : le dialogue remet le document', async () => {
@@ -520,5 +815,33 @@ describe('Onglet Contrats', () => {
     expect(await screen.findByText('Le contrat est suivi par le bureau.')).toBeInTheDocument()
     // ACHT1446 (rejeu lot 2 R7) — une seule carte de livraison (deux variantes servies sous le même titre) + la réception.
     expect(screen.getAllByText('Version sans montant')).toHaveLength(2)
+  })
+
+  it('quitus émis puis rouvert : la carte dit qu’il est redevenu brouillon, avec la raison servie, et n’offre pas « Émettre »', async () => {
+    const d = dossier()
+    const quitus = d.actes.find((a) => a.type === 'cloture_garanties')
+    Object.assign(quitus, { statut: 'brouillon', version: 2, peut_emettre: false, peut_signer: false, ecarte: false,
+      avertissements: ["Le prix n'est pas réglé en totalité : 11 040,00 DH restent dus. Le quitus ne peut pas être émis."] })
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+    monter()
+    await screen.findByText("Contrat d'installation")
+    const c = within(carte(quitus.titre))
+    expect(c.getByText('La version 1 avait été émise ; elle ne vaut plus : ce document est redevenu un brouillon.')).toBeInTheDocument()
+    expect(c.getByText(/11 040,00 DH restent dus\. Le quitus ne peut pas être émis\./)).toBeInTheDocument()
+    expect(c.queryByRole('button', { name: 'Émettre' })).toBeNull()
+    expect(screen.getAllByText(/redevenu un brouillon/)).toHaveLength(1)
+  })
+
+  it('contrat signé que la vente dément : l’avenant est la prochaine action, sa raison sur la carte, aucun faux geste', async () => {
+    const d = dossier()
+    const contrat = d.actes[0]
+    Object.assign(contrat, { statut: 'signe', version: 1, peut_emettre: false, peut_signer: false,
+      avertissements: ['Le prix a changé depuis la signature de cet acte : faites signer un avenant.'] })
+    d.prochaine_action = { acte_id: contrat.id, type: contrat.type, libelle: 'Faire signer un avenant au contrat' }
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+    monter()
+    expect(await screen.findByText(/Faire signer un avenant au contrat/)).toBeInTheDocument()
+    expect(within(carte(contrat.titre)).getByText(/faites signer un avenant\./)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Émettre cet acte|Faire signer sur place/ })).toBeNull()
   })
 })

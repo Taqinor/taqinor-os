@@ -659,7 +659,9 @@
   ],
   "calepinages.evaluerElectrique": [
     {
-      "config": null,
+      "config": {
+        "k": 1
+      },
       "data": 3,
       "url": "/calepinage/calepinages/7/evaluer-electrique/",
       "verbe": "post"

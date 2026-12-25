@@ -623,12 +623,13 @@ class LaListeDesPanneauxDitPourquoiLeDepartNEstPasLeDefaut(SimpleTestCase):
     des panneaux du calepinage affiche quand un pan neuf part du module de la conception (710 W) et non du panneau
     par défaut (715 W). La raison est celle du devis automatique (même sonde, même composition)."""
 
-    def _motif(self, isc, resume=None, nom_depart='Panneau Canadien Solar 710W'):
+    def _motif(self, isc, resume=None, nom_depart='Panneau Canadien Solar 710W', **lien):
         from apps.ventes.services import motif_depart_hors_panneau_par_defaut
         with mock.patch(_RESUME, return_value=resume or _resume_715()), \
                 mock.patch(_REGLAGES, return_value=_reglages(isc)), \
                 mock.patch('apps.ventes.domain.panneau_ecarte._phase_du_lead', return_value=None):
-            return motif_depart_hors_panneau_par_defaut(SimpleNamespace(pk=1), 5, 710.0, nom_depart=nom_depart)
+            return motif_depart_hors_panneau_par_defaut(SimpleNamespace(pk=1), 5, 710.0, nom_depart=nom_depart,
+                                                        **lien)
 
     def test_incompatible_la_raison_electrique_du_devis_automatique(self):
         # Rejeu 3 — UNE phrase simple, celle de l'alerte du devis automatique, mot pour mot.
@@ -638,6 +639,16 @@ class LaListeDesPanneauxDitPourquoiLeDepartNEstPasLeDefaut(SimpleTestCase):
         from apps.ventes.domain.panneau_ecarte import RAISON_CONCEPTION
         self.assertEqual(self._motif('18.00'), "Module du devis : Panneau Canadien Solar 710W. Le panneau par défaut "
                                                "(%s) n'est pas retenu : %s." % (NOM_715, RAISON_CONCEPTION))
+
+    def test_module_sans_devis_lie_la_phrase_nomme_la_conception(self):
+        """MODULE — sans aucun devis lié, rien n'est « le module du devis » : « Module de la conception : … »."""
+        from apps.ventes.domain.panneau_ecarte import RAISON_CONCEPTION
+        suite = (" : Panneau Canadien Solar 710W. Le panneau par défaut (%s) n'est pas retenu : %s."
+                 % (NOM_715, RAISON_CONCEPTION))
+        self.assertEqual(self._motif('18.00', devis_lie=False), 'Module de la conception' + suite)
+        self.assertEqual(self._motif('18.00', devis_lie=True), 'Module du devis' + suite)
+        self.assertEqual(self._motif('22.30', devis_lie=False),
+                         PHRASE_715_HUAWEI.replace('Module du devis', 'Module de la conception'))
 
     def test_sans_panneau_designe_aucune_phrase(self):
         aucun = {'produit_id': None, 'nom': None, 'pmax_wc': None, 'source': 'aucun', 'motif': None}

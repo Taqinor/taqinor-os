@@ -22,6 +22,7 @@ Sans prévision en cache : aucune entrée, jamais un risque supposé.
 """
 import logging
 from datetime import date, timedelta
+from functools import lru_cache
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,25 @@ CACHE_PREVISION_TTL_S = 4 * 24 * 3600
 #: ~1 km : assez pour « pluie sur le chantier », une clé par site et par jour.
 COORD_PRECISION = 2
 _JOURS = ('lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche')
+
+
+@lru_cache(maxsize=1024)
+def _ville_situee(texte):
+    from apps.parametres.villes_resolution import resoudre_ville
+    lu = resoudre_ville(texte)
+    return (lu['ville'], *lu['coords']) if lu['statut'] in ('exacte', 'corrigee') else None
+
+
+def point_meteo(lat, lng, ville):
+    """Décision du 24/12/2026 — où lire la météo d'un chantier : son site, à
+    défaut sa VILLE (table des villes du dépôt, aucun appel). ``source`` dit
+    ``'site'`` ou ``'ville'`` ; ville inconnue ou ambiguë : aucun point."""
+    if lat is not None and lng is not None:
+        return {'lat': lat, 'lng': lng, 'ville': ville or None, 'source': 'site'}
+    situee = _ville_situee(ville) if ville else None
+    if situee is None:
+        return {'lat': None, 'lng': None, 'ville': ville or None, 'source': None}
+    return {'lat': situee[1], 'lng': situee[2], 'ville': situee[0], 'source': 'ville'}
 
 
 def cle_prevision(lat, lng, jour):
@@ -169,16 +189,16 @@ def nature_exposee(type_intervention):
     return NATURE_ELECTRICITE if type_intervention in TYPES_ELECTRIQUES else None
 
 
-def _texte_risque(causes, jour, ville, nature, client):
+def _texte_risque(causes, jour, ville, nature, client, source=None):
     annonce = {('pluie',): 'Pluie annoncée', ('vent',): 'Vent fort annoncé'}.get(
         tuple(causes), 'Pluie et vent fort annoncés')
     quoi = 'pose' if nature == NATURE_POSE else 'électricité'
-    ou = f' à {ville}' if ville else ''
+    ou = (f' à {ville}' if ville else '') + (' (météo de la ville)' if source == 'ville' else '')
     qui = f' ({client})' if client else ''
     return f'{annonce} {_JOURS[jour.weekday()]} {jour.day}{ou} : {quoi} à revoir{qui}.'
 
 
-def risques_meteo(travaux):
+def risques_meteo(travaux, lus=None):
     """ACHT1901 — risques des travaux datés, lus dans le SEUL cache.
 
     ``travaux`` : ``[{jour, type, lat, lng, ...}]`` (les autres clés sont
@@ -186,8 +206,9 @@ def risques_meteo(travaux):
     les travaux exposés (pose ou électricité) dont la prévision en cache
     dépasse un seuil, enrichis de ``nature``, ``causes`` et ``texte`` (clés
     ``ville`` et ``client`` lues si présentes) ; ``connues`` = nombre de
-    travaux exposés dont une prévision est en cache. UN aller-retour au cache,
-    aucun appel réseau ; cache en panne = rien de connu."""
+    travaux exposés dont une prévision est en cache (ajoutés à la liste
+    ``lus`` si elle est donnée). UN aller-retour au cache, aucun appel réseau ;
+    cache en panne = rien de connu."""
     exposes = []
     for t in travaux:
         nature = nature_exposee(t.get('type'))
@@ -207,10 +228,12 @@ def risques_meteo(travaux):
         if causes is None:
             continue
         connues += 1
+        if lus is not None:
+            lus.append(t)
         if causes:
             risques.append({**t, 'nature': nature, 'causes': causes,
                             'texte': _texte_risque(causes, t['jour'], t.get('ville'),
-                                                   nature, t.get('client'))})
+                                                   nature, t.get('client'), t.get('source'))})
     return risques, connues
 
 

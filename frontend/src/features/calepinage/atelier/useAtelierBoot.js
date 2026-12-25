@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import api from '../../../api/axios'
 import ventesApi from '../../../api/ventesApi'
 import crmApi from '../../../api/crmApi'
@@ -12,7 +12,9 @@ import { fallbackPerKwc } from '@rooflib/productionEngine'
 import { choisirPaletteAcces } from '@rooflib/shadingEngine'
 import { lireModulesDisponibles, moduleDeDepart } from '@roofpro/moduleSelect'
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422 — le plafond de la carte, source unique du cadrage
+import { phraseNonLivrable, verdictOptionAvec } from '../../ventes/etudeHorairePreviewPur'
 import { cibleAuModule } from './cibleAuModule'
+import { ecouterResultat } from './resultatPartage'
 import { cadrerDansZoneLibre } from './coque/cadrageZoneLibre' // ACAL1422 — LE cadrage du toit dans la zone libre (le même que la coque)
 import { horodatagesSuivis, mettreEnAttente } from '../brouillonGarde.js'
 import { aProposerAvecServeur, ouvrirBrouillons } from '../brouillonPerime.js'
@@ -72,17 +74,20 @@ export function productionAtelierDepuisChiffrage(chiffrage) {
  * résultat illisible ou absent éteint la teinte (comportement d'avant), jamais une erreur
  * d'écran. Aucune écriture : la teinte est dérivée du résultat serveur.
  */
+// L66R-G1-02 (lot 67) — conception en recalcul : les chaînes servies vont changer seules, aucune teinte n'en est tirée.
+const tableServie = (resultat) => (resultat?.conception?.en_recalcul === true ? null : resultat?.electrique?.affectation ?? null)
+
 export async function pousserAffectationAtelier(builder, calepinageId) {
   if (!builder || typeof builder.setAffectationChaines !== 'function' || !calepinageId) return
   let lignes = null
   try {
     const res = await calepinageApi.calepinages.resultat(calepinageId)
-    // L66R-G1-02 (lot 67) — conception en recalcul : les chaînes servies vont changer seules, aucune teinte n'en est tirée.
-    lignes = res?.data?.conception?.en_recalcul === true ? null : res?.data?.electrique?.affectation ?? null
+    lignes = tableServie(res?.data)
   } catch {
     lignes = null
   }
   builder.setAffectationChaines(Array.isArray(lignes) ? lignes : null, 'chaine')
+  return Array.isArray(lignes) // ACAL1641 — `false` : la table reste attendue
 }
 
 // F6 (maquettes 22/11) — l'atelier ERP relève le plafond de cadrage (19 sur le site public) :
@@ -214,6 +219,7 @@ export function useAtelierBoot(ctx) {
     : null
   // ENF22 — le corps du boot lit `ctx` (setters/refs du parent) a l'instant de
   // l'effet : un evenement d'effet, relance seulement par la liste ci-dessous.
+  const tableAttendue = useRef(false) // ACAL1641
   const demarrerBoot = useEffectEvent(() => {
     let cancelled = false
     // Sans identifiant, l'état initial affiche déjà l'erreur — rien à booter.
@@ -595,6 +601,8 @@ export function useAtelierBoot(ctx) {
           devisLie: ctx?.calepinage?.devis_lie != null,
           // ACAL994 — l'économie SERVIE (ou `null` : non servie ⇒ la carte dit « estimation »), relue ensuite par majChiffrage.
           chiffrage: ctx?.chiffrage ?? null,
+          // MAJEUR1 — la phrase « batterie non livrable » de la fiche du lead et de l'écran de devis, une seule fois écrite.
+          phraseNonLivrable: (chiffrage) => phraseNonLivrable(verdictOptionAvec(chiffrage)),
           jugerLaPose: productionHorsPose,
           // PV75 / ACAL37 — l'étude bancable du devis synchronisé (absente hors flux devis).
           ...(devisId ? { bankable } : {}),
@@ -612,6 +620,7 @@ export function useAtelierBoot(ctx) {
             poserFondDuDocument(builderApi.current)
             // ACAL286 — la teinte par chaîne vient de la table servie (best-effort).
             pousserAffectationAtelier(builderApi.current, calepinageId)
+              .then((posee) => { tableAttendue.current = posee === false })
             // F6 — le toit remplit la carte, une fois par boot. ACAL1422 (reprise 2) — dans la zone LIBRE (marges mesurées de la
             // coque) : `onHydrationTerminee` part au `load` de la carte, APRÈS `onApiReady` donc après le premier cadrage de la coque ;
             // un cadrage sans marges était le dernier posé, sous le panneau de droite, et effaçait les marges retenues par la caméra.
@@ -693,6 +702,17 @@ export function useAtelierBoot(ctx) {
     else boot()
     return () => { cancelled = true }
   })
+  // ACAL1641 — rien eu à teinter à l'hydratation (conception en recalcul) : la première table relue ensuite (publiée par la
+  // coque) est poussée à l'outil, une fois — sans quoi le survol d'un module ne dit jamais sa chaîne.
+  useEffect(() => {
+    const arreter = ecouterResultat(calepinageId, (resultat) => {
+      const lignes = tableServie(resultat)
+      if (!tableAttendue.current || !Array.isArray(lignes)) return
+      tableAttendue.current = false
+      builderApi.current?.setAffectationChaines?.(lignes, 'chaine')
+    })
+    return () => { tableAttendue.current = false; arreter() }
+  }, [calepinageId, builderApi])
   useEffect(() => demarrerBoot(), [cibleId, devisId, leadId, calepinageId,
     estCalepinage, reducedMotion, utilisateurCourantId])
   // ACAL1957 — après le 201 de « Générer le devis », la MÊME lecture du contexte : la cible lit le devis créé.

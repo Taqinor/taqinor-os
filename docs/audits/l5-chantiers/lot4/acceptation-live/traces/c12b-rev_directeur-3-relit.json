@@ -1,0 +1,26 @@
+{
+ "etape": "c12b",
+ "taches": [
+  "ACHT1956"
+ ],
+ "sha_servi": "6e13a39126",
+ "date": "2026-12-25T13:29:54.312Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "ce que le bureau lit",
+   "attendu": "le montant intact",
+   "lu": "budget 80 000 DH, prévoir 12 panneaux le 30/12/2026",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [],
+ "notes": [
+  "« Retour terrain » remis au texte du premier passage → HTTP 200"
+ ],
+ "verdict": "PASS"
+}

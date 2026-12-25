@@ -1,0 +1,55 @@
+{
+ "etape": "c20",
+ "taches": [
+  "APOD11",
+  "APOD12",
+  "APOD16"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:35:59.450Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "5. chantier clôturé",
+   "attendu": "cloture",
+   "lu": "cloture",
+   "ok": true
+  },
+  {
+   "quoi": "5. Responsable : client en lecture seule",
+   "attendu": "champ en lecture, aucun « Enregistrer le client »",
+   "lu": "{\"n\":1,\"balise\":\"INPUT\",\"lecture\":true}",
+   "ok": true
+  },
+  {
+   "quoi": "5. réouverture refusée au Responsable, sans « Passer outre »",
+   "attendu": "refus (4xx) et aucun bouton « Passer outre »",
+   "lu": "{\"ecran\":\"étape non offerte ; offertes : Clôturé\",\"http\":409,\"passer_outre\":0}",
+   "ok": true
+  },
+  {
+   "quoi": "5. toujours clôturé",
+   "attendu": "cloture",
+   "lu": "cloture",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c20-….png",
+  "c20-….png"
+ ],
+ "notes": [],
+ "verdict": "PASS",
+ "reouverture": {
+  "ecran": "étape non offerte ; offertes : Clôturé",
+  "avis": [],
+  "route": [
+   409,
+   "{\"detail\":\"Ce chantier est CLÔTURÉ : sa réouverture exige un motif explicite (`motif_reouverture`), journalisé à l'historique.\",\"statut\":[\"Ce chantier est CLÔTURÉ : sa réouverture exige un motif explicite (`motif_reouverture`), journalisé à l'histori"
+  ]
+ }
+}

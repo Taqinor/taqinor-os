@@ -44,6 +44,7 @@ vi.mock('../../ui/confirm', async (importOriginal) => {
 })
 
 import AutomatisationsSection from './AutomatisationsSection'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -138,5 +139,29 @@ describe('AutomatisationsSection — AMSG94 refus du serveur sous « Config acti
     // L'erreur s'efface à la frappe dans ce champ.
     fireEvent.change(config, { target: { value: '{"subject": "Relance", "body": "x"}' } })
     expect(screen.queryByText(/corps obligatoire/)).toBeNull()
+  })
+})
+
+describe('AutomatisationsSection — seuil d’approbation selon le profil (D-CHL5-69)', () => {
+  const ajouter = async (auth) => {
+    const user = userEvent.setup({ delay: null })
+    renderAvecAuth(<AutomatisationsSection />, auth)
+    await user.click(await screen.findByRole('checkbox', { name: 'Exiger une approbation' }))
+    return user
+  }
+  it('Technicien responsable : « réservé » à la place du seuil, jamais envoyé', async () => {
+    const user = await ajouter({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['parametres_voir'] })
+    expect(screen.getByText('Seuil : réservé')).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Seuil (ex. remise %)')).toBeNull()
+    fireEvent.change(screen.getByPlaceholderText(/Nom de la règle/), { target: { value: 'Relance' } })
+    await user.click(screen.getByRole('button', { name: /Ajouter la règle/ }))
+    await waitFor(() => expect(saveRule).toHaveBeenCalled())
+    expect(saveRule.mock.calls[0][1]).toHaveProperty('requires_approval', true)
+    expect(saveRule.mock.calls[0][1]).not.toHaveProperty('approval_threshold')
+  })
+  it('Technicien : aucune mention du seuil', async () => {
+    await ajouter({ role: 'normal', role_nom: 'Technicien', permissions: ['parametres_voir'] })
+    expect(screen.queryByText(/Seuil/)).toBeNull()
+    expect(screen.queryByPlaceholderText('Seuil (ex. remise %)')).toBeNull()
   })
 })

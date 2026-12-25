@@ -100,7 +100,7 @@
       {% for ligne in lignes %}
       <tr>
         <td>{{ ligne.designation }}</td>
-        <td class="text-right">{{ ligne.quantite }}</td>
+        <td class="text-right">{{ ligne.quantite|nombre_compact }}</td>
       </tr>
       {% endfor %}
     </tbody>

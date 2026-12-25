@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { couleurAccesActive } from '@rooflib/shadingEngine'
+import { plageDesAcces } from '@roofpro/legendeAcces'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp' // R26-5 — LE prédicat des deux tailles
 import calepinageApi from '../../../../../api/calepinageApi'
@@ -1042,29 +1043,23 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   )
 }
 
-/** Le dégradé de la légende : les couleurs MÊMES que la carte d'accès solaire (palette active de `shadingEngine`),
-    aux arrêts de la rampe de la maquette, rééchelonné de l'accès `bas` à l'accès `haut` (0–1) : la couleur sous chaque
-    bout est celle que porte sur la carte le panneau de cet accès. */
-const degrade = (bas = 0, haut = 1) => `linear-gradient(90deg, ${[bas, ...[0.3, 0.5, 0.72].filter((a) => a > bas && a < haut), haut].map((a, i, arrets) => {
-  const c = couleurAccesActive(a)
-  const position = haut > bas ? (a - bas) / (haut - bas) : i / (arrets.length - 1)
-  return `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}) ${Math.round(position * 100)}%`
-}).join(', ')})`
+const rgbAcces = (a) => { const c = couleurAccesActive(a); return `rgb(${[c.r, c.g, c.b].map((v) => Math.round(v * 255)).join(',')})` }
 
-/** ACAL1829 — l'accès solaire le plus faible et le plus fort des panneaux POSÉS (0–1), lus sur l'accès par module déjà
-    calculé et enregistré (`zones[].geometry.solarAccess.values`, aligné sur `geometry.panels`, sur l'année) ; une liste
-    non alignée sur la pose est ignorée. */
-function accesServisPose(builderApi) {
+/** Le dégradé de la légende : les couleurs MÊMES que la carte d'accès solaire (palette active de `shadingEngine`), aux
+    arrêts de la rampe de la maquette, rampe entière (les bornes chiffrées disent ce que ses deux bouts représentent). */
+const degrade = () => `linear-gradient(90deg, ${[0, 0.3, 0.5, 0.72, 1].map((a) => `${rgbAcces(a)} ${Math.round(a * 100)}%`).join(', ')})`
+
+/** ACAL1829 — la plage servie par la pose enregistrée (`zones[].geometry.solarAccess.values`, 0–1, alignée sur
+    `geometry.panels`, sur l'année) ; une liste non alignée sur la pose est ignorée. */
+function plageServie(builderApi) {
   let layout = null
   try { layout = builderApi?.serializeLayout?.() ?? null } catch { layout = null }
-  const valeurs = (Array.isArray(layout?.zones) ? layout.zones : []).flatMap(({ geometry } = {}) => {
+  return plageDesAcces((Array.isArray(layout?.zones) ? layout.zones : []).flatMap(({ geometry } = {}) => {
     const acces = geometry?.solarAccess?.values
-    return Array.isArray(geometry?.panels) && Array.isArray(acces) && acces.length === geometry.panels.length ? acces : []
-  }).filter((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1)
-  return valeurs.length ? { min: Math.min(...valeurs), max: Math.max(...valeurs) } : null
+    return Array.isArray(geometry?.panels) && Array.isArray(acces) && acces.length === geometry.panels.length
+      ? acces.filter((v) => v >= 0 && v <= 1) : []
+  }))
 }
-
-const ETENDUE_MIN_RAMPE = 0.3 // premier arrêt de la rampe : en dessous, les couleurs ne se distinguent plus
 
 /** La borne chiffrée : l'accès solaire (0,6 = 60 % du soleil reçu), le mot de la carte d'accès solaire. */
 const borneAcces = (a) => <>{Math.round(a * 100) >= 100 ? 'plein soleil ' : 'accès solaire '}<b>{`${Math.min(100, Math.round(a * 100))} %`}</b></>
@@ -1073,11 +1068,10 @@ const borneAcces = (a) => <>{Math.round(a * 100) >= 100 ? 'plein soleil ' : 'acc
     dégradé ni bornes : ils ne décrivent que des panneaux teintés), pour la rallumer sans connaître « Avancé ». */
 function LegendeSoleil({ carte, g, builderApi = null }) {
   const active = !!carte?.active
-  // Bornes chiffrées seulement quand l'accès par module est servi et qu'un panneau n'est pas en plein soleil ; sinon les mots
-  // et la rampe entière.
-  const servis = active ? accesServisPose(builderApi) : null
-  // Une étendue étroite (98 % → 100 %) rééchelonnée en une barre unie orange : la rampe entière de la maquette (bleu → or) reste alors, les mots seuls.
-  const chiffree = servis != null && servis.min < 1 && servis.max - servis.min >= ETENDUE_MIN_RAMPE
+  // ACAL2088 — `carte.plage` : le min et le max que le script a teintés ; sinon (ACAL1829) ceux que la pose enregistrée
+  // sert ; sans l'un ni l'autre, les mots seuls.
+  const plage = active ? carte.plage ?? plageServie(builderApi) : null
+  const egaux = plage != null && Math.round(plage.min * 100) >= Math.round(plage.max * 100)
   return (
     <CarteFlottante className="cal-pan-legende" data-active={active ? 'oui' : 'non'}>
       <button type="button" className="cal-pan-legende-titre" aria-pressed={active}
@@ -1085,11 +1079,15 @@ function LegendeSoleil({ carte, g, builderApi = null }) {
         disabled={!carte} onClick={g.carteSoleil}>
         Ensoleillement de chaque panneau
       </button>
-      {active && <div className="cal-pan-degrade" style={{ background: chiffree ? degrade(servis.min, servis.max) : degrade() }} />}
+      {active && <div className="cal-pan-degrade" style={{ background: egaux ? rgbAcces(plage.min) : degrade() }} />}
       {active && (
         <div className="cal-pan-legende-bornes">
-          <span>{chiffree ? borneAcces(servis.min) : 'Ombragé'}</span>
-          <span>{chiffree ? borneAcces(servis.max) : 'Plein soleil'}</span>
+          {egaux ? <span>tous les panneaux : {borneAcces(plage.min)}</span> : (
+            <>
+              <span>{plage ? borneAcces(plage.min) : 'Ombragé'}</span>
+              <span>{plage ? borneAcces(plage.max) : 'Plein soleil'}</span>
+            </>
+          )}
         </div>
       )}
     </CarteFlottante>

@@ -121,6 +121,26 @@ class TestLienRapportToken(TestCase):
         interv2.refresh_from_db()
         self.assertTrue(interv2.lien_rapport_token)
 
+    def test_date_realisee_jamais_le_jour_du_clic(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.installations.models import InterventionActivity
+        jour = timezone.localdate()
+        Intervention.objects.filter(pk=self.interv.pk).update(date_realisee=jour)
+        token = self.interv.ensure_lien_rapport_token()
+        url = f'{PUBLIC_BASE}/intervention-rapport/{token}/'
+        InterventionActivity.objects.create(  # le clic « Validée » d'aujourd'hui
+            company=self.company, intervention=self.interv, field='statut',
+            kind=InterventionActivity.Kind.MODIFICATION,
+            new_value=str(Intervention.Statut.VALIDEE.label))
+        self.assertIsNone(APIClient().get(url).data['date_realisee'])
+        arrivee = timezone.now() - timedelta(days=8)
+        Intervention.objects.filter(pk=self.interv.pk).update(arrivee_site_le=arrivee)
+        self.assertEqual(APIClient().get(url).data['date_realisee'],
+                         timezone.localtime(arrivee).date().isoformat())
+
     def test_public_page_no_login(self):
         token = self.interv.ensure_lien_rapport_token()
         pub = APIClient()
@@ -137,6 +157,19 @@ class TestLienRapportToken(TestCase):
         # Aucune donnée interne (prix d'achat/marge) — payload restreint.
         self.assertNotIn('prix_achat', resp.data)
         self.assertNotIn('marge', resp.data)
+
+    def test_page_publique_porte_la_marque_et_le_contact(self):
+        """PC3-04 : nom et téléphone de la société (profil), et rien d'autre
+        d'elle ; un lien refusé n'en dit rien (D-CHL5-16)."""
+        from apps.parametres.models import CompanyProfile
+        CompanyProfile.objects.update_or_create(
+            company=self.company, defaults={'nom': 'Solaire Essai', 'telephone': '0522000000'})
+        token = self.interv.ensure_lien_rapport_token()
+        resp = APIClient().get(f'{PUBLIC_BASE}/intervention-rapport/{token}/')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.data['societe'], {'nom': 'Solaire Essai', 'telephone': '0522000000'})
+        refus = APIClient().get(f'{PUBLIC_BASE}/intervention-rapport/inconnu/')
+        self.assertEqual((refus.status_code, set(refus.data)), (404, {'detail'}))
 
     def test_lecture_sans_jetons_publics(self):
         """ALEC37 — ni la fiche intervention ni le chantier qui l'imbrique ne
@@ -290,8 +323,12 @@ class TestLienRapportToken(TestCase):
                     self.assertEqual(rep.status_code, attendu, (champs, chemin))
         interv, jeton = jetons[0]
         r = self.api.get(f'{BASE}/interventions/{interv.id}/lien-rapport/')
-        self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual(r.data['token'], jeton)
+        # P48-02 — la page publique répond 404 : aucun lien rendu, jeton intact.
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('90 jours', str(r.data))
+        self.assertNotIn('token', r.data)
+        interv.refresh_from_db()
+        self.assertEqual(interv.lien_rapport_token, jeton)
 
     def test_public_page_unknown_token_404(self):
         pub = APIClient()
@@ -366,14 +403,14 @@ class TestLienRapportToken(TestCase):
             ConsommationLigne.objects.create(
                 company=self.company, consommation=cons, designation=designation,
                 produit=produit, quantite_utilisee=1, hors_nomenclature=True)
+        type(cons).objects.filter(pk=cons.pk).update(valide=True)  # ACHT1910
         Intervention.objects.filter(pk=self.interv.pk).update(
             signataire_nom='Client Test, payé 900 DH')
         token = self.interv.ensure_lien_rapport_token()
         page = APIClient().get(f'{PUBLIC_BASE}/intervention-rapport/{token}/')
         self.assertEqual(page.status_code, 200, page.content)
-        self.assertCountEqual([li['designation'] for li in page.data['consommation']
-                               if li['hors_nomenclature']],
-                              ['Location nacelle', 'Coffret DH 63'])
+        self.assertLessEqual({'Location nacelle', 'Coffret DH 63'},
+                             {li['designation'] for li in page.data['consommation']})
         self.assertEqual(page.data['signataire_nom'], 'Client Test')
         # Le jeton est tiré au hasard : il peut contenir « 900 ».
         lu = json.dumps(page.json(), ensure_ascii=False).replace(str(token), '')

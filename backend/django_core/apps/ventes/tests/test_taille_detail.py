@@ -32,6 +32,7 @@ from apps.crm.models import Client, Lead
 from apps.stock.models import Produit
 from apps.ventes import taille_detail as td
 from apps.ventes.models import Devis, LigneDevis, ShareLink
+from apps.ventes.tests.test_offres_tailles import _Base as _BaseDeuxOptions
 
 User = get_user_model()
 
@@ -743,3 +744,120 @@ class T4X4004OptionSansDuDevisOfficiel(_Base):
         self.assertNotIn('batterie', roles)
         self.assertNotIn('onduleur_hybride', roles)
         self.assertIn('onduleur_reseau', roles)
+
+
+class ADEV163LecteursSansEtiquetteTests(_BaseDeuxOptions):
+    """ADEV163 — chaque lecteur sur un devis « Les deux » dont AUCUNE ligne n'est
+    étiquetée (``_BaseDeuxOptions.LIGNES``), côté « sans » puis « avec » : il rend
+    ce que la règle des paniers donne à l'option. Un cas par lecteur."""
+
+    PANNEAU, RESEAU, HYBRIDE, BATTERIE = (nom for nom, _q, _p in _BaseDeuxOptions.LIGNES)
+
+    def setUp(self):
+        self.devis = self._devis('adev163')
+
+    def _lignes(self, option):
+        from apps.ventes.utils.options import (
+            AVEC_BATTERIE, SANS_BATTERIE, filter_lines_for_option)
+        return filter_lines_for_option(
+            list(self.devis.lignes.all()),
+            SANS_BATTERIE if option == 'sans' else AVEC_BATTERIE, devis=self.devis)
+
+    def test_fixture_deux_options_non_etiquetees(self):
+        from apps.ventes.utils.options import has_two_options
+        self.assertTrue(has_two_options(self.devis))
+        self.assertEqual({li.variante for li in self.devis.lignes.all()}, {''})
+        self.assertEqual({li.designation for li in self._lignes('sans')},
+                         {self.PANNEAU, self.RESEAU})
+        self.assertEqual({li.designation for li in self._lignes('avec')},
+                         {self.PANNEAU, self.HYBRIDE, self.BATTERIE})
+
+    def test_comptes_panneaux_valides(self):
+        from apps.ventes.domain.dimensionnement_devis import comptes_panneaux_valides
+        for option in ('sans', 'avec'):
+            self.assertEqual(comptes_panneaux_valides(self.devis, option), {14})
+
+    def test_compter_panneaux_du_devis(self):
+        from apps.ventes import offres_tailles as ot
+        self.assertEqual(ot._compter_panneaux_du_devis(self.devis), 14)
+
+    def test_compter_modules_du_devis(self):
+        from apps.ventes.domain.dimensionnement_devis import _compter_modules_du_devis
+        self.assertEqual(_compter_modules_du_devis(self.devis), 2)
+
+    def test_porter_modules_batterie(self):
+        from apps.ventes import offres_tailles as ot
+        self.assertEqual(ot._porter_modules_batterie(self.devis, 3), 3)
+        self.assertEqual(
+            {li.designation: int(li.quantite) for li in self.devis.lignes.all()},
+            {self.PANNEAU: 14, self.RESEAU: 1, self.HYBRIDE: 1, self.BATTERIE: 3})
+
+    def test_carte_du_devis_provision_onduleur_du_repli(self):
+        from apps.ventes import offres_tailles as ot
+        contexte = SimpleNamespace(
+            devis=self.devis, entrees={'company': self.devis.company}, facteur_remise=1.0,
+            corrige=True, toit_max=None, capacite_toit=None, module_batterie_kwh=None)
+        data = {cle % s: v for s in ('sans', 'avec') for cle, v in (
+            ('totaux_%s', {'ttc': 90000.0}), ('nb_panneaux_%s', 14), ('puissance_kwc_%s', 9.94))}
+        data.update(eco_s_ann=12000.0, eco_a_ann=15000.0)
+        roles = {'sans': 'onduleur_reseau', 'avec': 'onduleur_hybride'}
+        attendu = {
+            option: ot._cout_onduleur_ttc(
+                self._lignes(option),
+                [roles[option] if 'Onduleur' in li.designation else None
+                 for li in self._lignes(option)],
+                1.0, self.devis.taux_tva, self.devis.company, self.devis)
+            for option in ('sans', 'avec')}
+        with mock.patch.object(ot, '_annuel_frais', return_value={}), \
+                mock.patch.object(ot, '_banque_du_devis', return_value=None), \
+                mock.patch.object(ot, '_payback_publie', return_value=5.0) as paye:
+            ot._carte_du_devis(contexte, data, 'sans')
+            self.assertNotIn('cout_onduleur_ttc', paye.call_args.kwargs)
+            ot._carte_du_devis(contexte, data, 'avec')
+        self.assertEqual(paye.call_args.kwargs['cout_onduleur_ttc'], attendu['avec'])
+
+    def test_batterie_lignes(self):
+        from apps.ventes.horaire.batterie_lignes import (
+            banque_batterie_du_devis, capacite_batterie_du_devis)
+        self.assertIsNone(capacite_batterie_du_devis(self.devis, 'sans'))
+        self.assertIsNone(banque_batterie_du_devis(self.devis, 'sans'))
+        self.assertEqual(banque_batterie_du_devis(self.devis, 'avec')['nb_packs'], 2)
+        self.assertGreater(capacite_batterie_du_devis(self.devis, 'avec'), 0)
+
+    def test_etude_ci_batterie_option_avec(self):
+        from apps.ventes.domain.etude_ci_batterie import option_imposee_des_lignes
+        par_nom = {li.designation: li.produit_id for li in self.devis.lignes.all()}
+        catalogue = {'batterie': {
+            'hybrides': [{'produit': par_nom[self.HYBRIDE]}],
+            'batteries': [{'produit': par_nom[self.BATTERIE], 'kwh_utile': 4.6}]}}
+        lu = option_imposee_des_lignes(list(self.devis.lignes.all()), catalogue, 9.94, devis=self.devis)
+        panier = option_imposee_des_lignes(self._lignes('avec'), catalogue, 9.94, devis=self.devis)
+        for cle in ('onduleurs', 'banque', 'empreinte'):
+            self.assertEqual(lu[cle], panier[cle])
+
+    def test_overrides(self):
+        from apps.ventes.domain import overrides as ov
+        for option in ('sans', 'avec'):
+            panier = ov._autos_pv(self._lignes(option))
+            self.assertEqual(ov._autos_taille_panneaux(self.devis), panier)
+        # Aucune ligne étiquetée : le champ PV est le même dans les deux options.
+        self.assertIsNone(ov.option_decrite_par_taille(list(self.devis.lignes.all())))
+        self.assertEqual(ov.taille_par_option(self.devis), {})
+        self.assertEqual(ov._autos_banque_batterie(self.devis)['taille.batterie_nb_modules'], 2)
+
+    def test_selectors_calepinage_equipement_option_sans(self):
+        from apps.ventes.selectors_calepinage import lignes_produits_calepinage
+        self.assertEqual(
+            [li['designation'] for li in lignes_produits_calepinage(self.devis)],
+            [self.PANNEAU, self.RESEAU])
+
+    def test_selectors_calepinage_conception(self):
+        from apps.ventes.selectors_calepinage import conception_retenue_du_devis
+        for option, reco, onduleur in (('sans', 'Sans batterie', self.RESEAU),
+                                       ('avec', 'Avec batterie', self.HYBRIDE)):
+            Devis.objects.filter(pk=self.devis.pk).update(etude_params={
+                'scenario': 'Les deux (Sans + Avec)', 'recommended_option': reco})
+            self.devis.refresh_from_db()
+            lu = conception_retenue_du_devis(self.devis)
+            self.assertEqual(lu['option'], option)
+            self.assertEqual([o['designation'] for o in lu['onduleurs']], [onduleur])

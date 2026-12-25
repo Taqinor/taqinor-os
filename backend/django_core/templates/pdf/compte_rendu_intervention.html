@@ -81,7 +81,7 @@
       <div class="partie-detail">
         {% if client_telephone %}{{ client_telephone }}<br />{% endif %}
         {% if site_adresse %}{{ site_adresse }}<br />{% endif %}
-        {% if site_ville %}{{ site_ville }}{% endif %}
+        {{ site_ville|ville_manquante(site_adresse) }}
       </div>
     </div>
   </div>
@@ -127,7 +127,7 @@
         </div>
         {% endif %}
       {% endfor %}
-    {% else %}
+    {% elif not photos_non_reproduites %}
     <div class="section-body muted">Aucune photo enregistrée.</div>
     {% endif %}
     {% if photos_non_reproduites %}
@@ -151,26 +151,26 @@
     {% endif %}
   </div>
 
+  {# ACHT1910 — sans quantité validée, la section n'existe pas (comme sur la page du client). #}
+  {# Porte du client : ce qui est posé seulement ; le prévu et la justification restent au bureau. #}
+  {% if consommation %}
   <div class="section">
-    <div class="section-title">Matériel réellement consommé</div>
-    {% if consommation %}
+    <div class="section-title">{{ 'Matériel réellement consommé' if consommation_du_bureau else 'Matériel posé' }}</div>
     <table>
-      <thead><tr><th>Désignation</th><th class="text-right">Prévu</th><th class="text-right">Utilisé</th><th>Justification de l'écart</th></tr></thead>
+      <thead><tr><th>Désignation</th>{% if consommation_du_bureau %}<th class="text-right">Prévu</th>{% endif %}<th class="text-right">{{ 'Utilisé' if consommation_du_bureau else 'Posé' }}</th>{% if consommation_du_bureau %}<th>Justification de l'écart</th>{% endif %}</tr></thead>
       <tbody>
         {% for c in consommation %}
         <tr>
-          <td>{{ c.designation }}{% if c.hors_nomenclature %} <span class="muted">(hors devis)</span>{% endif %}</td>
-          <td class="text-right">{{ c.quantite_prevue }}</td>
-          <td class="text-right">{{ c.quantite_utilisee }}</td>
-          <td>{% if c.variance != 0 %}{{ c.justification or '—' }}{% else %}—{% endif %}</td>
+          <td>{{ c.designation }}{% if consommation_du_bureau and c.hors_nomenclature %} <span class="muted">(hors devis)</span>{% endif %}</td>
+          {% if consommation_du_bureau %}<td class="text-right">{{ c.quantite_prevue|nombre_compact }}</td>{% endif %}
+          <td class="text-right">{{ c.quantite_utilisee|nombre_compact }}</td>
+          {% if consommation_du_bureau %}<td>{% if c.variance != 0 %}{{ c.justification or '—' }}{% else %}—{% endif %}</td>{% endif %}
         </tr>
         {% endfor %}
       </tbody>
     </table>
-    {% else %}
-    <div class="section-body muted">Aucun matériel consommé enregistré.</div>
-    {% endif %}
   </div>
+  {% endif %}
 
   <div class="section">
     <div class="section-title">Réserves</div>
@@ -209,7 +209,12 @@
     </div>
   </div>
 
-  <div class="footer">{{ entreprise_nom }}{% if entreprise_telephone %} — {{ entreprise_telephone }}{% endif %}</div>
+  <div class="footer">
+    <strong>{{ entreprise_nom }}</strong>
+    {% if entreprise_adresse %} — {{ entreprise_adresse }}{% endif %}
+    {% if entreprise_telephone %} — {{ entreprise_telephone }}{% endif %}<br />
+    {% include "_mentions_societe.html" %}
+  </div>
 
 </div>
 </body>

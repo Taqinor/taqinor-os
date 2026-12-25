@@ -24,7 +24,8 @@ logger = logging.getLogger(__name__)
 #: D-ACAL-109 / D-ACAL-110 : une conception désignée garde ses deux options et dit l'arrondi
 #: (forme rangée changée : toute conception rangée est périmée et refaite par le filet).
 #: D-ACAL-324 : sans batterie, le bilan de la simulation à jour remplace la journée moyenne (idem).
-VERSION_MOTEUR = 'moteur-unique-4'
+#: Lot 69 (AGEN12) : la batterie d'une taille imposée change (conceptions rangées à recalculer).
+VERSION_MOTEUR = 'moteur-unique-5'
 CODE_LOCALISATION = 'localisation_inconnue'
 MESSAGE_LOCALISATION = 'Ville inconnue du moteur : renseigner la ville ou le point GPS du lead.'
 #: Lot 69 (ville-inconnue) — une ville tapée qu'aucune table ne situe.
@@ -33,6 +34,9 @@ MESSAGE_VILLE_INTROUVABLE = ('Ville du lead « %s » non reconnue : corrigez la 
 #: T4-X9-013 — le même refus pour un calepinage SANS lead : son entrée ne porte aucun lieu.
 MESSAGE_LOCALISATION_SANS_LEAD = ("Sans lead, l'atelier ne calcule pas de conception : la production "
                                   'vient de la simulation de la pose.')
+#: R11-20 — devis sans lead ni calepinage : le refus nomme le champ de CET écran.
+MESSAGE_LOCALISATION_DEVIS_SANS_LEAD = ('Ville inconnue du moteur : choisissez la ville dans le champ « Ville » '
+                                        'du devis.')
 CODE_REFUS_MOTEUR = 'refus_moteur'
 #: Relecture E6 — conception électrique non dessinée hors fiche incomplète (portails C&I).
 MOTIF_NON_DESSINABLE = ('Conception électrique non calculée : aucun panneau à répartir en chaînes '
@@ -95,6 +99,8 @@ class ResultatConception:
     #: défaut sert de BASE aux études (même chemin que la pose), puis ce que le plan suppose
     #: (pente, pose, production du toit supposé), ajouté aux suppositions. Jamais servis.
     plan_a_produire: object = None
+    #: MAJEUR1i — le devis enregistré que l'aperçu rejuge à une autre taille : sa production. Jamais servi.
+    devis_ouvert: object = None
     suppositions_plan: list = field(default_factory=list)
     #: Reste d'ACAL2020 — résidentiel : la forme 24 h (somme = 1) de la consommation que le
     #: moteur horaire a utilisée (occupation + équipements), servie par ``valeurs``.
@@ -111,7 +117,7 @@ class ResultatConception:
 
 
 def calculer_conception(lead, company, *, entrees=None, toit=None, imposes=None, investissement=None,
-                        calepinage_id=None, souple=False):
+                        calepinage_id=None, souple=False, devis_ouvert=None):
     """La conception du ``lead`` (de ``company`` seulement), SANS ÉCRITURE.
 
     ``entrees`` : ``EntreesConception`` déjà lues (sinon ``entrees_pour``) ;
@@ -145,7 +151,8 @@ def calculer_conception(lead, company, *, entrees=None, toit=None, imposes=None,
     if porte is not lead:  # une consommation imposée : les entrées se relisent sur la copie
         lead, entrees = porte, None
     with carnet_du_calcul(), reglages_lus_sans_creer(company):
-        return _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_id, souple)
+        return _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_id, souple,
+                         devis_ouvert)
 
 
 def separer_consommation(imposes):
@@ -191,7 +198,8 @@ def reglages_lus_sans_creer(company):
         yield
 
 
-def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_id=None, souple=False):
+def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_id=None, souple=False,
+              devis_ouvert=None):
     from apps.ventes.conception.entrees import entrees_pour
     from apps.ventes.domain.regles_calcul import REGLES_COURANTES
 
@@ -216,6 +224,8 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
         resultat.designations_ecartees = designations_ecartees(company, calepinage_id)
     if pose is not None and pose['complete']:
         resultat.pose_a_produire = (calepinage_id, pose)
+    elif devis_ouvert is not None:
+        resultat.devis_ouvert = devis_ouvert
     elif plan_par_defaut_ouvert(calepinage_id, entrees.marche):
         resultat.plan_a_produire = lead
     refus = refus_localisation(lead, entrees.marche, situe_par_la_pose=bool(pose and pose['complete']))
@@ -480,6 +490,7 @@ def _base_de_la_pose(resultat, devis, company):
     production, autoconsommation, couverture, économies et blocs copiés au devis en
     viennent TOUS. Une lecture qui échoue autrement est DITE absente (production de la ville)."""
     if resultat.pose_a_produire is None:
+        devis.devis_ouvert = resultat.devis_ouvert  # MAJEUR1i : lu par ``horaire/productible_pose.py``
         if resultat.plan_a_produire is not None:  # ADEV155, niveau 15 seulement
             _base_du_plan(resultat, devis, company)
         return
@@ -565,11 +576,15 @@ def refus_localisation(lead, marche=None, *, situe_par_la_pose=False):
                                  and getattr(lead, 'gps_lng', None) is not None):
         marche = marche or (getattr(lead, 'type_installation', None) or '').strip().lower()
         ville = '' if marche == 'agricole' or situe_par_la_pose else ville_introuvable(lead)
+        if ville and getattr(lead, 'devis_sans_lead', False):
+            return {'code': CODE_LOCALISATION, 'champ': 'ville', 'message': MESSAGE_LOCALISATION_DEVIS_SANS_LEAD}
         return ville and {'code': CODE_LOCALISATION, 'champ': 'ville',
                           'message': MESSAGE_VILLE_INTROUVABLE % ville} or None
     sans_lead = getattr(lead, 'porteur_calepinage', False)  # T4-X9-013 : jamais « du lead » sans lead
-    return {'code': CODE_LOCALISATION, 'champ': 'ville',
-            'message': MESSAGE_LOCALISATION_SANS_LEAD if sans_lead else MESSAGE_LOCALISATION}
+    message = MESSAGE_LOCALISATION_SANS_LEAD if sans_lead else MESSAGE_LOCALISATION
+    if getattr(lead, 'devis_sans_lead', False):
+        message = MESSAGE_LOCALISATION_DEVIS_SANS_LEAD
+    return {'code': CODE_LOCALISATION, 'champ': 'ville', 'message': message}
 
 
 def blocs_du_moteur(etude_params):

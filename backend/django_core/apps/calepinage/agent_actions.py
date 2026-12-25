@@ -238,7 +238,7 @@ MONTANT = {'type': 'string', 'pattern': r'^\d+\.\d{2}$'}
 PUBLIER_DEVIS = AgentAction(
     key='calepinage.publier_devis',
     label=('Mettre le devis à jour depuis la conception — sur un devis déjà envoyé au '
-           'client, une version 2 est créée (ancien → nouveau total TTC)'),
+           'client, une nouvelle version est créée (ancien → nouveau total TTC)'),
     description=(
         "Sert à : publier la conception du calepinage au devis — générer le "
         "devis BROUILLON s'il n'y en a pas, sinon resynchroniser le devis lié, "
@@ -277,8 +277,9 @@ PUBLIER_DEVIS = AgentAction(
     risk=RISK_OUTWARD,
     confirm_summary=(
         "Mettre le devis à jour depuis la conception de ce calepinage, aux "
-        "totaux affichés (un devis envoyé est corrigé en place). Aucun PDF, "
-        "aucun envoi au client."),
+        "totaux affichés (un devis déjà envoyé reste intact : une nouvelle "
+        "version en brouillon porte la mise à jour). Aucun PDF, aucun envoi "
+        "au client."),
     lot=LOT_COPILOTE,
     objets={'id': 'calepinage', 'devis': 'devis', 'rattacher_devis': 'devis'},
 )

@@ -1,0 +1,39 @@
+{
+ "etape": "c18",
+ "taches": [
+  "ACHT1924",
+  "ACHT1961",
+  "ACHT1978",
+  "ACHT1981"
+ ],
+ "sha_servi": "ac6e6096bd",
+ "date": "2026-12-25T18:07:01.484Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_technicien2",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "« ZC Pose Du Jour — test » : le passage va au bout",
+   "attendu": "aucune exception",
+   "lu": "préparation refusée : pose terminée (HTTP 409)",
+   "ok": false
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 PATCH /api/django/installations/interventions/25/ :: Photos obligatoires manquantes avant « Terminée » : Toiture avant pose, Tableau électrique (avant), Toiture après pose, Onduleur installé et raccordé, Tableau é"
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "c18-….png",
+  "c18-….png",
+  "c18-….png"
+ ],
+ "notes": [
+  "journée close par l’écran, pose encore « prete » : passage à Terminée par la route",
+  "préparation : pose terminée → HTTP 409 {\"detail\":\"Photos obligatoires manquantes avant « Terminée » : Toiture avant pose, Tableau électrique (avant), Toiture après pose, Onduleur installé et raccordé"
+ ],
+ "verdict": "FAIL",
+ "iv": 25
+}

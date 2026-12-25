@@ -35,7 +35,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  construireCorpsPreview, verdictBatteriePourTaille, lignesAffichables,
+  construireCorpsPreview, verdictOptionAvec, lignesAffichables,
   etiquetteSource,
 } from '../../features/ventes/etudeHorairePreviewPur.js'
 import {
@@ -272,14 +272,13 @@ test('batterie non livrable pour la taille chiffrée : le verdict porte la RAISO
   assert.equal(lignes[1].raisonBatterie, '')
 })
 
-test('le verdict appliqué aux cartes est celui de la taille RÉELLEMENT chiffrée par le vendeur', () => {
-  const lignes = lignesAffichables(DIMENSIONNEMENT)
-  const petit = verdictBatteriePourTaille(lignes, 8.52)
-  assert.equal(petit.vendable, false)
-  assert.equal(petit.raison, 'Aucune batterie compatible tarifée.')
-  const grand = verdictBatteriePourTaille(lignes, 12.78)
-  assert.equal(grand.vendable, true)
-  assert.equal(verdictBatteriePourTaille(lignes, 999), null,
+test('le verdict appliqué aux cartes est celui que le moteur sert pour l’option du devis', () => {
+  const refuse = verdictOptionAvec({ livrabilite: { option: 'sans', avec: { livrable: false,
+    verdicts_bloquants_avec: ['Aucune batterie compatible tarifée.'], stockage_refuse: null } } })
+  assert.equal(refuse.vendable, false)
+  assert.equal(refuse.raison, 'Aucune batterie compatible tarifée.')
+  assert.equal(verdictOptionAvec({ livrabilite: { option: 'avec', avec: { livrable: true } } }).vendable, true)
+  assert.equal(verdictOptionAvec({ livrabilite: null }), null,
     'le moteur n’a rien dit sur cette taille : on ne suppose pas')
 })
 

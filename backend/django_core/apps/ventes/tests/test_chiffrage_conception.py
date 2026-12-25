@@ -9,17 +9,26 @@ version rangée est une doublure à la forme du contrat ``conception_lead.json``
 les noyaux sont surveillés (compteur à 0).
 """
 import json
+import os
+import re
+from collections import Counter
 from contextlib import ExitStack
 from pathlib import Path
 from types import SimpleNamespace as N
 from unittest import mock
 
+from django.db import connection
 from django.test import SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
+from rest_framework.test import APIClient
 
+from apps.stock.models import Produit
 from apps.ventes import services
 from apps.ventes.domain import chiffrage_conception as cc
+from apps.ventes.domain import etape_composer, memo_calcul
 # Module (jamais ses classes) : le chargeur ne rejoue pas ses tests ici.
 from apps.ventes.tests import test_conception_lead as _tcl
+from apps.ventes.tests._conception_fixtures import _reglages_de_la_societe
 
 CONTRAT = json.loads((Path(__file__).resolve().parents[1] / 'contract_samples'
                       / 'chiffrage_conception.json').read_text(encoding='utf-8'))
@@ -90,6 +99,40 @@ class ChiffrerConceptionTest(SimpleTestCase):
         bloc, _ = self._chiffrer(_conception(option='avec', sur_la_pose=False))
         self.assertEqual(bloc['economie_annee1_mad']['option'], 'avec_batterie')
         self.assertEqual(bloc['production_annuelle_kwh']['source'], cc.SOURCE_VILLE)
+
+    REFUS = {'livrable': False, 'stockage_refuse': None, 'verdicts_bloquants_avec': ['chargée qu’à 28,6 %']}
+
+    def _non_livrable(self, **valeurs):
+        """Une conception à deux options, la batterie retenue par le moteur et non livrable à sa taille."""
+        avec = _conception(option='avec', economie=7300.0, autoconso=0.81, couverture=0.74)
+        sans = _conception(option='sans')
+        return dict(avec, valeurs=dict(avec['valeurs'], **sans['valeurs']),
+                    livrabilite={'option': 'sans', 'avec': dict(self.REFUS)}, **valeurs)
+
+    def test_majeur1b_batterie_non_livrable_l_economie_est_celle_de_l_option_livrable(self):
+        """MAJEUR1b — l'atelier lit le verdict de la fiche du lead : batterie non livrable ⇒ les économies (et la
+        part) de l'option livrable, et le verdict servi à côté. Mutant « option du moteur telle quelle » : rouge."""
+        bloc, _ = self._chiffrer(self._non_livrable())
+        self.assertEqual((bloc['economie_annee1_mad']['valeur'], bloc['economie_annee1_mad']['option']),
+                         (5100.0, 'sans_batterie'))
+        self.assertEqual((bloc['autoconsommation_pct']['valeur'], bloc['couverture_pct']['valeur']), (62.0, 55.0))
+        self.assertEqual(bloc['livrabilite']['avec'], self.REFUS)
+        self.assertEqual(set(bloc), set(CONTRAT['exemple_batterie_non_livrable']))
+
+    def test_majeur1d_la_batterie_choisie_par_le_vendeur_est_gardee_avec_son_verdict(self):
+        """MAJEUR1d — la batterie CHOISIE dans la pose, ou écrite sur la fiche du lead, n'est jamais retirée : ses
+        chiffres restent et le verdict est servi à côté. Seule, sans choix : aucune option n'est dite retenue."""
+        pose = _calepinage()
+        pose.roof_layout = dict(LAYOUT, scenario='batterie')
+        bloc, _ = self._chiffrer(self._non_livrable(), calepinage=pose)
+        self.assertEqual((bloc['economie_annee1_mad']['valeur'], bloc['economie_annee1_mad']['option']),
+                         (7300.0, 'avec_batterie'))
+        self.assertIs(bloc['livrabilite']['avec']['livrable'], False)
+        seule = dict(_conception(option='avec', economie=7300.0),
+                     livrabilite={'option': None, 'avec': dict(self.REFUS)})
+        bloc, _ = self._chiffrer(seule)
+        self.assertEqual((bloc['economie_annee1_mad']['valeur'], bloc['economie_annee1_mad']['option']),
+                         (7300.0, None))
 
     def test_p08_1_le_plan_de_la_conception_ville_est_servi(self):
         """P08-1 — une production « ville » résidentielle dit sur quel plan l'étude l'a calculée
@@ -302,7 +345,7 @@ class ChiffrerConceptionTest(SimpleTestCase):
 
 
 class ACAL1239AtelierPuisDevisEnBaseTest(
-        _tcl._emprunt(_tcl.RelanceConceptionTests, '_relancer'),
+        _tcl._emprunt(_tcl.RelanceConceptionTests, '_relancer'), _tcl._emprunt(_tcl.ServirConceptionTests, '_api'),
         _tcl._emprunt(_tcl.FigeageDevisAutoTests, *_tcl._FABRIQUES), TestCase):
     """ACAL1239 — en base : lead résidentiel avec factures, calepinage de 8 panneaux SANS devis ⇒
     l'économie année 1 de ``chiffrer_conception`` ; puis « Générer le devis »
@@ -312,9 +355,10 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
 
     KWH_KWC = [110.0, 120.0, 150.0, 165.0, 180.0, 185.0, 190.0, 180.0, 155.0, 135.0, 115.0, 105.0]
 
-    def _atelier_puis_devis(self, relire=False):
+    def _atelier_puis_devis(self, relire=False, scenario='batterie'):
         """Le parcours : (chiffrage de l'atelier sans devis, devis généré, données de son PDF) ;
-        ``relire`` ajoute les secondes lectures (atelier avec devis lié deux fois, PDF une seconde fois)."""
+        ``relire`` ajoute les secondes lectures (atelier avec devis lié deux fois, PDF une seconde fois).
+        ``scenario`` : l'option que le vendeur a écrite dans la pose, ``None`` s'il n'a rien choisi."""
         from apps.calepinage.models import Calepinage
         from apps.calepinage.services.devis import generer_devis
         from apps.ventes.coherence.contexte import rendu_sans_reseau
@@ -326,7 +370,7 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
         company, lead = self._cas('res_facture_dirhams')
         _reglages_de_la_societe(company)
         user = self._utilisateur(company)
-        layout = {'scenario': 'batterie', 'panelWatt': 550, 'result': {'panels': 8, 'kwc': 4.4}}
+        layout = {'panelWatt': 550, 'result': {'panels': 8, 'kwc': 4.4}, **({'scenario': scenario} if scenario else {})}
         calepinage = Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Toit ACAL1239',
                                                roof_layout=layout, layout_hash=layout_hash(layout))
         servi = {'perime': False, 'motif': '', 'source': 'calepinage_enregistre', 'kwc_simule': None,
@@ -340,8 +384,10 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
                 pile.enter_context(mock.patch('apps.calepinage.selectors_devis.' + nom, return_value=servi))
             self._relancer(lead, company, _tcl._declencheur('pose_enregistree'), calepinage_id=calepinage.pk)
             atelier = services.chiffrer_conception(calepinage=calepinage, company=company)
+            self.ecrans = [self._les_deux_ecrans(user, lead, calepinage)]
             with self.captureOnCommitCallbacks(execute=True):
                 devis, cree = generer_devis(calepinage, user=user, confirmer_taille=True)
+            self.ecrans.append(self._les_deux_ecrans(user, lead, calepinage))
             with rendu_sans_reseau():
                 rendu = build_quote_data(devis, {})
                 relus = []
@@ -359,7 +405,8 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
         atelier, devis, rendu, (relu_1, relu_2, pdf_relu) = self._atelier_puis_devis(relire=True)
         self.assertEqual(relu_1, relu_2)
         self.assertEqual(relu_1['economie_annee1_mad']['etat'], 'servi', relu_1)
-        self.assertEqual(relu_1['economie_annee1_mad']['option'], 'avec_batterie', relu_1)  # D-ACAL-109
+        self.assertEqual(relu_1['economie_annee1_mad']['option'], 'avec_batterie', relu_1)  # choix du vendeur
+        self._la_batterie_choisie_dit_son_verdict(relu_1)
         self.assertEqual(round(relu_1['economie_annee1_mad']['valeur']), rendu['eco_a_ann'])
         self.assertEqual(round(relu_1['economie_annee1_mad']['valeur']),
                          round(atelier['economie_annee1_mad']['valeur']))
@@ -374,9 +421,81 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
         self.assertEqual(devis.lignes.get(designation='Panneau Jinko 550W').quantite, 8)
         self.assertEqual(atelier['production_annuelle_kwh']['source'], 'calepinage_enregistre', atelier)
         self.assertEqual(economie['etat'], 'servi', atelier)
-        self.assertEqual(economie['option'], 'avec_batterie', atelier)  # même option des deux côtés
+        self.assertEqual(economie['option'], 'avec_batterie', atelier)  # choix écrit du vendeur, gardé
+        self._la_batterie_choisie_dit_son_verdict(atelier)
         self.assertEqual(round(economie['valeur']), quote['eco_a_ann'])
         self.assertEqual(round(atelier['production_annuelle_kwh']['valeur']), quote['prod_kwh'])
+        self.assertNotEqual((devis.etude_params or {}).get('recommended_option'), 'Sans batterie')
+
+    def _la_batterie_choisie_dit_son_verdict(self, chiffrage):
+        """MAJEUR1d — le vendeur a écrit « batterie » : son choix reste, le verdict du moteur et sa raison
+        sont servis à côté (jamais une batterie muette, jamais retirée sans le dire)."""
+        verdict = chiffrage['livrabilite']
+        self.assertIs(verdict['avec']['livrable'], False, verdict)
+        self.assertTrue(verdict['avec']['verdicts_bloquants_avec'] or verdict['avec']['stockage_refuse'], verdict)
+
+    def test_majeur1d_batterie_non_livrable_ni_l_atelier_ni_le_devis_ne_la_retiennent(self):
+        """MAJEUR1d — le vendeur n'a RIEN choisi et la batterie n'est pas livrable à cette taille : l'atelier
+        montre « sans batterie », et le devis généré garde ses deux options en recommandant la même, avec la
+        même économie. Relire ne change rien."""
+        from apps.ventes.utils.options import deux_options_declarees
+
+        atelier, devis, rendu, (relu, _relu_2, pdf_relu) = self._atelier_puis_devis(relire=True, scenario=None)
+        devis.refresh_from_db()
+        self._la_batterie_choisie_dit_son_verdict(atelier)
+        self.assertTrue(deux_options_declarees(devis))
+        self.assertEqual(devis.etude_params.get('recommended_option'), 'Sans batterie')
+        self.assertEqual((rendu['recommended'], pdf_relu['recommended']), ('Sans batterie',) * 2)
+        for lu in (atelier, relu):
+            self.assertEqual(lu['economie_annee1_mad']['option'], 'sans_batterie', lu)
+            self.assertEqual(round(lu['economie_annee1_mad']['valeur']), rendu['eco_s_ann'])
+
+    def _les_deux_ecrans(self, user, lead, calepinage):
+        """Les réponses que lisent la fiche du lead et l'atelier, sur le MÊME dossier."""
+        lues = [self._api(user).get('/api/django/' + url) for url in (
+            'ventes/conception/%d/' % lead.pk, 'calepinage/calepinages/%d/design-context/' % calepinage.pk)]
+        self.assertEqual([lu.status_code for lu in lues], [200, 200])
+        return [lu.json() for lu in lues]
+
+    def _meme_dossier_meme_verdict(self, scenario, option, libelle):
+        """D-ACAL-366 — même lead, même calepinage, avant puis après « Générer le devis » : la fiche du lead et
+        l'atelier disent la même option retenue, le même verdict et les mêmes économies ; le devis recommande la
+        même."""
+        _atelier, _devis, rendu, _relus = self._atelier_puis_devis(scenario=scenario)
+        for moment, (fiche, atelier) in zip(('avant', 'après'), self.ecrans):
+            with self.subTest(moment=moment):
+                economie, verdict = atelier['chiffrage']['economie_annee1_mad'], fiche['livrabilite']
+                self.assertIs(verdict['avec']['livrable'], False, verdict)
+                self.assertEqual(atelier['chiffrage']['livrabilite'], verdict)
+                self.assertEqual((verdict['option'], economie['option']), (option, option + '_batterie'))
+                self.assertEqual(economie['valeur'], fiche['valeurs'][option]['economies_annuelles']['valeur'])
+        self.assertEqual(rendu['recommended'], libelle)
+
+    def test_majeur1d_fiche_et_atelier_du_meme_dossier_batterie_jamais_retenue_seule(self):
+        self._meme_dossier_meme_verdict(None, 'sans', 'Sans batterie')
+
+    def test_majeur1d_fiche_et_atelier_du_meme_dossier_batterie_choisie_par_le_vendeur(self):
+        self._meme_dossier_meme_verdict('batterie', 'avec', 'Avec batterie')
+
+    def test_majeur1d_un_devis_envoye_n_est_jamais_reecrit(self):
+        """MAJEUR1d — la recommandation ne se corrige que sur un brouillon : un devis envoyé, accepté, refusé
+        ou expiré garde sa version rangée au caractère près, comme un choix écrit par le vendeur."""
+        from apps.ventes.conception.recommandation import recommander_l_option_livrable
+        from apps.ventes.models import Devis
+
+        _atelier, devis, _rendu, _relus = self._atelier_puis_devis(scenario=None)
+        etude = dict(Devis.objects.get(pk=devis.pk).etude_params)
+        for cle in ('recommended_option', 'recommended_option_auto'):  # un devis d'avant : aucune recommandation
+            etude.pop(cle, None)
+        for statut in ('envoye', 'accepte', 'refuse', 'expire'):
+            Devis.objects.filter(pk=devis.pk).update(statut=statut, etude_params=etude)
+            photo = _tcl._photo_devis(devis.pk)
+            recommander_l_option_livrable(Devis.objects.get(pk=devis.pk))
+            self.assertEqual(_tcl._photo_devis(devis.pk), photo, statut)
+        choisi = dict(etude, recommended_option='Avec batterie')
+        Devis.objects.filter(pk=devis.pk).update(statut='brouillon', etude_params=choisi)
+        recommander_l_option_livrable(Devis.objects.get(pk=devis.pk))
+        self.assertEqual(Devis.objects.get(pk=devis.pk).etude_params, choisi)
 
 
 class R27FactureCorrigeeApresLaSimulationTest(
@@ -526,3 +645,215 @@ class R27FactureCorrigeeApresLaSimulationTest(
         for o in options:
             self.assertIn('%s MAD par an, contre %s' % (_mad(apres[o]), _mad(avant[o])), notes[0])
         self.assertIn('lignes, onduleur et total du devis inchangés', notes[0])
+
+
+class VilleSansLeadTests(_tcl._emprunt(_tcl.FigeageDevisAutoTests, 'setUp', '_patcher', '_utilisateur',
+                                       '_residentiel', '_ci', '_agricole', '_fiches_residentielles',
+                                       '_site_isole', '_structures', '_fiches_ci', '_cas'),
+                         _tcl._emprunt(_tcl.ServirConceptionTests, '_api', '_autre_societe'), TestCase):
+    """R11-20 — l'aperçu d'un devis sans lead."""
+
+    def test_apercu_sans_lead_la_ville_vient_du_client_ou_du_champ_ville(self):
+        """R11-20 — sans lead, la ville est celle du client choisi (adresse) ; sans
+        elle, le refus nomme le champ « Ville » du devis et sert la liste des
+        villes du moteur ; la ville saisie chiffre. Jamais le client d'une autre
+        société."""
+        from apps.crm.models import Client
+        from apps.parametres.pvgis_profils import ancre_de_reference
+
+        company, _lead = self._cas('res_facture_dirhams')
+        _tcl._reglages_de_la_societe(company)
+        api = self._api(self._utilisateur(company))
+        base = {'type_installation': 'residentiel', 'facture_hiver': 1800}
+
+        situe = Client.objects.create(company=company, nom='Client situe', adresse='12 rue X, Casablanca')
+        reponse = api.post(_tcl.URL_APERCU, {'client': situe.pk, 'entrees': base}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        self.assertEqual(reponse.json()['etat'], 'complet')
+
+        muet = Client.objects.create(company=company, nom='Client sans ville')
+        refus = api.post(_tcl.URL_APERCU, {'client': muet.pk, 'entrees': base}, format='json')
+        self.assertEqual(refus.status_code, 200, refus.content[:300])
+        dit = refus.json()['refus']
+        self.assertEqual(dit['champ'], 'ville')
+        self.assertIn('champ « Ville » du devis', dit['message'])
+        self.assertNotIn('du lead', dit['message'])
+        villes = dit['villes']
+        self.assertIn('Casablanca', villes)
+        self.assertEqual([v for v in villes if ancre_de_reference(v) is None], [])
+
+        saisie = api.post(_tcl.URL_APERCU, {'client': muet.pk, 'entrees': dict(base, ville='Casablanca')},
+                          format='json')
+        self.assertEqual(saisie.status_code, 200, saisie.content[:300])
+        self.assertEqual(saisie.json()['valeurs'], reponse.json()['valeurs'])
+
+        _autre, lead_b = self._autre_societe()
+        etranger = Client.objects.create(company=lead_b.company, nom='Ailleurs', adresse='Casablanca')
+        self.assertEqual(api.post(_tcl.URL_APERCU, {'client': etranger.pk, 'entrees': base},
+                                  format='json').status_code, 404)
+
+
+# ─── Lot 69 — aperçu du générateur : mêmes chiffres, moins de requêtes ───
+# Lot 69 (lenteurs) — l'aperçu de la conception va plus vite SANS changer un chiffre.
+#
+# * :class:`ApercuIdentiqueTests` : la réponse COMPLÈTE de ``POST conception/apercu/``
+#   est comparée champ par champ à un golden capturé AVANT les gains.
+# * :class:`ApercuRequetesTests` : bornes de requêtes, et aucune taille composée deux fois
+#   pour les mêmes arguments dans UN aperçu.
+#
+# Un golden ne se met à jour que sur demande (``UPDATE_GOLDEN=1``), jamais pour faire
+# passer un gain. Fabriques : celles de ``test_conception_lead`` (module, jamais la
+# classe : le chargeur la rejouerait).
+
+DOSSIER = Path(__file__).resolve().parent / 'golden' / 'lot69_apercu'
+#: L'empreinte du calcul porte celle du catalogue, donc des identifiants de base ;
+#: ``*_produit*`` porte l'identifiant du produit choisi (instable d'une base à l'autre).
+CLES_SUR_IDS = re.compile(r'produit(_id)?$')
+
+EMPREINTE = re.compile(r'^[0-9a-f]{64}$')
+
+FABRIQUES = ('setUp', '_patcher', '_utilisateur', '_residentiel', '_ci', '_agricole', '_fiches_residentielles',
+             '_site_isole', '_structures', '_fiches_ci', '_cas')
+
+
+def _masquer(noeud):
+    """Masque les seuls identifiants de base ; toute autre valeur reste figée."""
+    if isinstance(noeud, dict):
+        sortie = {}
+        for cle, valeur in noeud.items():
+            if CLES_SUR_IDS.search(cle) and isinstance(valeur, dict) and isinstance(valeur.get('valeur'), int):
+                sortie[cle] = dict(_masquer(valeur), valeur='<id>')
+            elif cle in ('empreinte', '_empreinte') and valeur:
+                sortie[cle] = '<empreinte>'
+            elif CLES_SUR_IDS.search(cle) and isinstance(valeur, int) and not isinstance(valeur, bool):
+                sortie[cle] = '<id>'
+            elif cle == 'produits' and isinstance(valeur, dict):  # ``composition_imposee.produits`` : {rôle: id}
+                sortie[cle] = {role: '<id>' if isinstance(v, int) else _masquer(v) for role, v in valeur.items()}
+            else:
+                sortie[cle] = _masquer(valeur)
+        return sortie
+    if isinstance(noeud, str) and EMPREINTE.match(noeud):
+        return '<empreinte>'
+    return [_masquer(v) for v in noeud] if isinstance(noeud, list) else noeud
+
+
+class _Apercu(_tcl._emprunt(_tcl.FigeageDevisAutoTests, *FABRIQUES)):
+    def _preparer(self, cas):
+        company, lead = self._cas(cas)
+        _reglages_de_la_societe(company)
+        api = APIClient()
+        api.force_authenticate(self._utilisateur(company))
+        return api, company, lead
+
+    def _apercu(self, api, lead, **corps):
+        reponse = api.post(_tcl.URL_APERCU, dict({'lead': lead.pk, 'calepinage': None}, **corps), format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        return reponse.json()
+
+
+class ApercuIdentiqueTests(_Apercu, TestCase):
+    """La sortie servie est celle d'avant les gains, champ par champ."""
+
+    def _figer(self, nom, cas, **corps):
+        api, company, lead = self._preparer(cas)
+        if corps['imposes']:  # l'écran envoie le compte AVEC l'identifiant du panneau de la société
+            corps['imposes'] = dict(corps['imposes'], panneau_produit_id=Produit.objects.get(
+                company=company, nom='Panneau Jinko 550W').pk)
+        photo = _masquer(_tcl._normaliser_figeage(self._apercu(api, lead, **corps)))
+        fichier = DOSSIER / f'{nom}.json'
+        if os.environ.get('UPDATE_GOLDEN') == '1':
+            DOSSIER.mkdir(parents=True, exist_ok=True)
+            fichier.write_text(json.dumps(photo, indent=1, sort_keys=True, ensure_ascii=False) + '\n',
+                               encoding='utf-8')
+        self.assertTrue(fichier.is_file(), f'golden {nom} absent : capturer avec UPDATE_GOLDEN=1')
+        ecarts = _tcl._ecarts_figeage(json.loads(fichier.read_text(encoding='utf-8')), photo)
+        self.assertEqual(ecarts, [], f'{nom} : la réponse de l\'aperçu a changé :\n' + '\n'.join(ecarts[:40]))
+        self.assertEqual(photo['etat'], 'complet', photo.get('refus'))
+        self.assertTrue(photo['valeurs'] and photo['blocs'])  # le golden n'est pas vide
+
+    def test_residentiel_libre(self):
+        self._figer('res_libre', 'res_facture_dirhams', entrees={}, imposes={})
+
+    def test_residentiel_saisies_de_l_ecran(self):
+        self._figer('res_saisies', 'res_conception_electrique', imposes={},
+                    entrees={'facture_hiver': '2400', 'facture_ete': '3100', 'ete_differente': True})
+
+    def test_residentiel_composition_imposee(self):
+        self._figer('res_imposee', 'res_conception_electrique', entrees={}, imposes={'nb_panneaux': 9})
+
+    def test_commercial_deux_options(self):
+        self._figer('ci_deux_options', 'ci_commercial_deux_options', entrees={}, imposes={})
+
+    def test_agricole(self):
+        self._figer('agr_libre', 'agr_pompe_courbe', entrees={}, imposes={})
+
+
+class ApercuRequetesTests(_Apercu, TestCase):
+    """Un aperçu lit et compose chaque chose une fois."""
+
+    def _requetes(self, cas, borne):
+        api, _company, lead = self._preparer(cas)
+        with CaptureQueriesContext(connection) as lues:
+            self.assertEqual(self._apercu(api, lead, entrees={}, imposes={})['etat'], 'complet')
+        sql = [q['sql'] for q in lues.captured_queries]
+        gammes = sum('FROM "ventes_parametresgammes"' in q for q in sql)
+        tables = Counter(re.findall(r'FROM "(\w+)"', ' '.join(sql))).most_common(12)
+        self.assertLessEqual(len(sql), borne, tables)
+        self.assertLessEqual(gammes, 1, tables)
+
+    def test_requetes_residentiel(self):
+        self._requetes('res_facture_dirhams', 40)
+
+    def test_requetes_commercial(self):
+        self._requetes('ci_commercial_deux_options', 80)
+
+    def test_aucune_taille_composee_deux_fois(self):
+        api, _company, lead = self._preparer('res_facture_dirhams')
+        vues, vrai = Counter(), etape_composer.composer
+
+        def compte(intention):
+            vues[repr([(cle, valeur) for cle, valeur in sorted(vars(intention).items())
+                       if cle not in ('company', 'reglages', 'avertissements')])] += 1
+            return vrai(intention)
+
+        with mock.patch.object(etape_composer, 'composer', compte):
+            self._apercu(api, lead, entrees={}, imposes={})
+        self.assertGreater(len(vues), 20)
+        self.assertEqual(sum(vues.values()) - len(vues), 0,
+                         f'{sum(vues.values())} compositions, {len(vues)} distinctes')
+
+
+class CarnetDuCalculTests(SimpleTestCase):
+    """Le carnet ne vit que le temps d'UN calcul."""
+
+    def test_hors_carnet_rien_n_est_garde(self):
+        appels = []
+        memo_calcul.une_fois('c', lambda: appels.append(1))
+        memo_calcul.une_fois('c', lambda: appels.append(1))
+        self.assertEqual(len(appels), 2)
+
+    def test_un_carnet_par_calcul(self):
+        valeurs = iter(range(9))
+        lire = lambda: memo_calcul.une_fois('c', lambda: next(valeurs))  # noqa: E731
+        with memo_calcul.carnet_du_calcul():
+            premier = lire()
+            with memo_calcul.carnet_du_calcul():  # l'aperçu englobe la conception
+                self.assertEqual(lire(), premier)
+            self.assertEqual(lire(), premier)
+        with memo_calcul.carnet_du_calcul():
+            self.assertNotEqual(lire(), premier)
+        self.assertFalse(memo_calcul.carnet_ouvert())
+
+    def test_un_bareme_ne_se_confond_pas_avec_un_autre_de_memes_paliers(self):
+        """Un barème est une liste qui porte son seuil hors de son ``repr`` : la clé du carnet le lit quand même."""
+        from apps.ventes.quote_engine.pricing import TrancheTable
+
+        paliers = [(100, 1.0), (None, 2.0)]
+        premier = TrancheTable(paliers, selective_threshold=150, boundary_tolerance=10)
+        second = TrancheTable(paliers, selective_threshold=250, boundary_tolerance=0)
+        self.assertEqual(repr(premier), repr(second))
+        self.assertNotEqual(memo_calcul.empreinte(premier), memo_calcul.empreinte(second))
+        with memo_calcul.carnet_du_calcul():
+            lus = [memo_calcul.copie_une_fois(lambda tranches: tranches.selective_threshold, tranches=table)
+                   for table in (premier, second, premier)]
+        self.assertEqual(lus, [150, 250, 150])

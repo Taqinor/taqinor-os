@@ -13,7 +13,9 @@ from .documents import html_de
 #: (``services.document_a_jour``) — sans toucher au contenu figé ni à sa
 #: preuve. 2 (04/12/2026) : le cadre de la société se remplit seul, plus de
 #: « Signature et cachet » à poser à la main, plus de cases de paraphe.
-NIVEAU_RENDU = 2
+#: 3 : un acte signé électroniquement n'imprime plus de ligne à remplir au
+#: stylo (CIN, « Représentée par », « Date à porter »).
+NIVEAU_RENDU = 3
 
 
 def pdf_de(contenu):

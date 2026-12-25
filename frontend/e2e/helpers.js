@@ -1089,3 +1089,17 @@ export function sondeCarte() {
   })
   window.__carte440 = () => window.__cartes440.filter((m) => m.getContainer()?.isConnected && m.getContainer().id === 'rp9-map').pop()
 }
+
+// Lit la VRAIE réponse, la laisse modifier (mutation de `corps`, ou valeur rendue) puis la sert. Une lecture encore en vol
+// quand le test finit ou que la page s'en va (réponse libérée, cible fermée) est abandonnée en silence : sans cela le
+// gestionnaire lève et rougit un test dont les assertions sont passées. Toute autre erreur remonte.
+export async function repondreEnModifiant(route, modifier) {
+  try {
+    const reelle = await route.fetch()
+    const corps = await reelle.json()
+    await route.fulfill({ response: reelle, json: modifier(corps) ?? corps })
+  } catch (erreur) {
+    if (!/has been (disposed|closed)|Test ended/i.test(String(erreur?.message))) throw erreur
+    await route.abort().catch(() => {})
+  }
+}

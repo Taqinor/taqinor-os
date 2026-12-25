@@ -217,3 +217,33 @@ class TestScopeAndRole(TestCase):
         r = self.api.get(f'{BASE}/demandes-achat/')
         results = r.data['results'] if 'results' in r.data else r.data
         self.assertEqual(len(results), 1)
+
+    def test_drapeaux_de_la_liste_faux_ssi_la_route_repond_403(self):
+        """Chaque écriture offerte par l'écran, profil par profil, est jouée sur
+        la vraie route : faux ⇔ 403. ROUGE sans les drapeaux (clé absente)."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        droits = dict(CANONICAL_SYSTEM_ROLES)
+
+        def compte(nom):
+            role, _ = Role.objects.get_or_create(
+                company=self.company, nom=nom, defaults={'permissions': list(droits[nom])})
+            return User.objects.create_user(
+                username=f'fg310-{next(_seq)}', password='x', company=self.company, role=role)
+
+        # État qu'aucune action n'accepte (409) : la garde répond seule.
+        da = DemandeAchat.objects.create(
+            company=self.company, reference='DA-M-2', objet='Mien', statut='commandee')
+        url = f'{BASE}/demandes-achat/'
+        for nom, creer in (('Directeur', True), ('Technicien responsable', True),
+                           ('Viewer', False), ('Utilisateur', False)):
+            api = auth(compte(nom))
+            r = api.get(url)
+            self.assertEqual(r.status_code, 200, r.data)
+            self.assertIs(r.data['peut_creer'], creer, nom)
+            self.assertEqual(api.post(url, {}).status_code == 403, not creer, nom)
+            ligne = next(x for x in r.data['results'] if x['id'] == da.pk)
+            self.assertEqual(ligne['ecritures']['soumettre'], creer, nom)
+            for cle, ouverte in ligne['ecritures'].items():
+                code = api.post(f"{url}{da.pk}/{cle.replace('_', '-')}/").status_code
+                self.assertEqual(code, 409 if ouverte else 403, (nom, cle))

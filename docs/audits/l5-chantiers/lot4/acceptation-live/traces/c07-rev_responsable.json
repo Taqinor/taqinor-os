@@ -1,0 +1,46 @@
+{
+ "etape": "c07",
+ "taches": [
+  "ACHT1926"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:19:32.042Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "raccordement daté demain, sans pose ce jour-là",
+   "attendu": "2026-12-26",
+   "lu": "{\"date\":\"2026-12-26\",\"statut\":\"prete\"}",
+   "ok": true
+  },
+  {
+   "quoi": "bande des 7 jours : demain y est, avec son état",
+   "attendu": "le 26, « prêt » ou « manque »",
+   "lu": "Sam 26 | ! | manque",
+   "ok": true
+  },
+  {
+   "quoi": "ce jour compte le raccordement, qui n’est pas une pose",
+   "attendu": "nb_interventions > nb_poses",
+   "lu": "{\"date\":\"2026-12-26\",\"etat\":\"manque\",\"manques\":1,\"nb_poses\":1,\"nb_interventions\":2}",
+   "ok": true
+  },
+  {
+   "quoi": "Matériel : « 30 m » avec l’unité",
+   "attendu": "« 30 m » sur la ligne du chantier",
+   "lu": " | Y | Youssef Amrani — ZC Raccordement — test | Manquant : 30 m de câble solaire 6 mm² | Imprimer la liste de chargement",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c07-….png"
+ ],
+ "notes": [
+  "titre de la bande : écran « 6 | jours d'intervention, 1 prêt et 5 avec un manque » ; servi « 6 jours d'intervention » ; par jour [[\"25\",3,5],[\"26\",1,2],[\"27\",2,3],[\"28\",3,4],[\"29\",3,3],[\"30\",1,1]]"
+ ],
+ "verdict": "PASS"
+}

@@ -753,7 +753,7 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
   })
 
   it('Lot 69 — « Désigné, conception en recalcul » : ligne `info` visible, ni verte ni à régler, hors du compte des points', async () => {
-    const recalcul = { ...ligne(modeleInfo, 'materiel_designe'), valeur_texte: 'Désigné, conception en recalcul' }
+    const recalcul = { ...ligne(modeleInfo, 'materiel_designe'), valeur_texte: 'Désigné, conception en recalcul (provisoire)' }
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
       ...quinze().filter((c) => c.code !== 'materiel_designe'), recalcul]))
     monter({ calepinageId: 311, groupes: true })
@@ -763,7 +763,7 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     const li = groupe.querySelector('[data-testid="cal-pret-ligne-materiel_designe"]')
     expect(li).not.toBeNull()
     expect(li).toHaveAttribute('data-etat', 'info')
-    expect(li.textContent).toContain('Désigné, conception en recalcul')
+    expect(li.textContent).toContain('Désigné, conception en recalcul (provisoire)')
     expect(groupe.querySelector('[data-testid="cal-pret-regler-materiel_designe"]')).toBeNull()
   })
 
@@ -1549,6 +1549,28 @@ describe('« Régler » du ratio panneaux / onduleur', () => {
 
 // La liste « Contrôles » est souvent déjà dépliée sous le pli : « et N autres » doit l'amener à l'écran, pas seulement la « déplier ».
 describe('« et N autres »', () => {
+  it('ACAL1830 — carte à un seul point : « et 2 autres » sur sa ligne de détail, « Régler » 72 px, légende en bas à gauche', async () => {
+    const point = (code) => ({ ...ligne(modeleARegler, code), valeur_texte: 'à confirmer', cible: { etape: 'electrique', onglet: 'cheminement-cables', champ: '' } })
+    const { readFileSync } = await import('node:fs')
+    const lire = (f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')
+    const style = document.createElement('style')
+    style.textContent = lire('53-etape-electrique.css')
+    document.head.appendChild(style)
+    try {
+      calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([point('chutes_tension'), point('ratio_dc_ac'), point('tension_froid')]))
+      monter({ calepinageId: 1830, filtre: 'electrique', court: true, unSeulPoint: true })
+      const lien = await screen.findByTestId('cal-pret-autres')
+      expect(lien).toHaveTextContent('et 2 autres')
+      expect(lien.closest('.cel-pret-detail')).toBeTruthy()
+      const carte = lien.closest('.cel-pret-carte')
+      expect(getComputedStyle(carte).paddingTop).toBe('12px')
+      expect(getComputedStyle(within(carte).getByRole('button', { name: 'Régler' })).minWidth).toBe('72px')
+      expect(lire('56-coque-responsive.css')).toMatch(/@media \(min-width: 1440px\) \{\s*\.cal-coque \.cel-legende \{ bottom: 28px;/)
+    } finally {
+      style.remove()
+    }
+  })
+
   it('amène la liste à l’écran', async () => {
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
       ligne(modeleBloquant, 'terre_protections'), ligne(modeleARegler, 'chutes_tension'), ligne(modeleARegler, 'ratio_dc_ac'),

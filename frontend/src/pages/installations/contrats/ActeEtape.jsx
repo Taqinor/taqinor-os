@@ -2,7 +2,7 @@
 // MOTS, avertissements du serveur et les gestes que le serveur autorise.
 import { Badge, Button } from '../../../ui'
 import {
-  actionPrincipale, idTitreActe, libelleAction, libelleStatut, tonStatut,
+  actionPrincipale, idTitreActe, libelleAction, libelleStatut, raisonAncienClient, tonStatut,
 } from './outils'
 
 export default function ActeEtape({
@@ -24,6 +24,7 @@ export default function ActeEtape({
   // de vente (le serveur sert `lisible: false` et refuse aperçu, PDF, éditeur
   // et lien) — sa carte ne dit que son état, sans aucun geste.
   const lisible = acte.lisible !== false
+  const ancienClient = raisonAncienClient(acte)
   const gestes = !lisible ? [] : [
     ['apercu', true, 'outline'],
     ['modifier', !ecarte && (acte.peut_modifier || directeurFige), 'outline'],
@@ -35,7 +36,8 @@ export default function ActeEtape({
     ['rouvrir', !ecarte && (acte.peut_rouvrir || directeurSigne), 'outline'],
     // Remettre l'acte au client sans l'imprimer (acte émis ou signé) ; émis,
     // le client le signe depuis le lien (« Faire signer par WhatsApp »).
-    ['whatsapp', !ecarte && acte.peut_envoyer, 'outline'],
+    // Établi au nom de l'ancien client : le bouton reste, éteint, avec la raison du serveur.
+    ['whatsapp', !ecarte && (acte.peut_envoyer || ancienClient), 'outline'],
     ['telecharger', !ecarte, 'ghost'],
   ].filter(([, visible]) => visible)
 
@@ -61,6 +63,13 @@ export default function ActeEtape({
         {acte.version > 1 && <span className="contrats-acte__version">Version {acte.version}</span>}
       </div>
 
+      {/* Émis puis rouvert (vente changée, prix plus soldé, ou geste du bureau) : la carte le dit, et
+          les phrases du serveur dessous disent ce qui empêche de l'émettre à nouveau. */}
+      {!ecarte && acte.statut === 'brouillon' && acte.version > 1 && (
+        <p className="contrats-acte__rouvert">
+          {`La version ${acte.version - 1} avait été émise ; elle ne vaut plus : ce document est redevenu un brouillon.`}
+        </p>
+      )}
       {!ecarte && acte.avertissements?.length > 0 && (
         <ul className="contrats-acte__avertissements">
           {acte.avertissements.map((a) => (
@@ -86,8 +95,9 @@ export default function ActeEtape({
               key={nom}
               size="sm"
               variant={variante}
-              className="contrats-acte__bouton"
-              disabled={occupe}
+              className="contrats-acte__bouton disabled:pointer-events-auto"
+              disabled={occupe || (nom === 'whatsapp' && !!ancienClient)}
+              title={(nom === 'whatsapp' && ancienClient) || undefined}
               aria-describedby={idTitreActe(acte)}
               onClick={() => onAction(nom, acte)}
             >

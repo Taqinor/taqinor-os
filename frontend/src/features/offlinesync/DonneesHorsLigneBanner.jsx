@@ -4,15 +4,9 @@
 // vous lisez date de HH:MM » — la donnée périmée ne se fait jamais passer pour
 // fraîche. Rend null si l'écran n'est pas servi du cache.
 import { CloudOff } from 'lucide-react'
+import { heureMaroc } from '../../lib/dateLocale'
 
-function heure(ts) {
-  try {
-    return new Date(ts).toLocaleTimeString('fr-FR',
-      { hour: '2-digit', minute: '2-digit' })
-  } catch {
-    return '—'
-  }
-}
+const heure = (ts) => heureMaroc(ts) || '—'
 
 export default function DonneesHorsLigneBanner({ cachedAt }) {
   if (!cachedAt) return null

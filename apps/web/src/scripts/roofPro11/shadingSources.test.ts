@@ -6,9 +6,10 @@
 // renseignée, rien ne change (non-régression stricte).
 import { describe, expect, it } from 'vitest';
 import { createShadingUi, heatmapAccessValues } from './shadingUi'; // ACAL1984
-import { TEINTE_OMBRAGE_NON_CALCULE } from './legendeAcces'; // ACAL1984
-import { couleurAccesActive } from '../../lib/shadingEngine'; // ACAL1984
+import { TEINTE_OMBRAGE_NON_CALCULE, couleurSurPlage, htmlLegendeAcces } from './legendeAcces'; // ACAL1984, ACAL2088
+import { choisirPaletteAcces, couleurAccesActive } from '../../lib/shadingEngine'; // ACAL1984, ACAL2088
 import type { Ctx } from './context'; // ACAL1984
+import { ctxChemineeAuSud } from './harnaisAtelier'; // ACAL2088
 import { unifiedShadeEntries } from './shadingUi';
 import { newEnvironmentObject, withEnvHeight, withCrownDiameter } from './environment';
 import { roofObstacleShadeEntries, withHeight, defaultObstacle, resizedObstacle, type Obstacle } from '../../lib/obstacles';
@@ -142,5 +143,91 @@ describe('ACAL1984 — buildHeatmapColorFn().pan : le pan voisin reçoit la coul
     expect(voisin(0)).toEqual(couleurAccesActive(acces[0]));
     expect(voisin(1)).toEqual(couleurAccesActive(acces[1]));
     expect(voisin(2)).toEqual(TEINTE_OMBRAGE_NON_CALCULE);
+  });
+});
+
+// ACAL2088 — la teinte d'ensoleillement s'étale sur la plage RÉELLE des panneaux du toit (atelier) : un panneau ombré se
+// voit. Écart exigé : au moins 60 niveaux de luminance (Rec. 709, sur 255), soit plus d'un quart de l'échelle ; sur la
+// rampe absolue, 97 % et 100 % ne différaient que de quelques niveaux. Mutant : teinte sur la valeur brute ⇒ échec.
+describe('ACAL2088 — teinte étalée sur la plage réelle des panneaux', () => {
+  const luma = (c: { r: number; g: number; b: number }) => 255 * (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b);
+  const monter = (palette: 'atelier' | 'site', panels: { cx: number; cy: number }[]) => {
+    choisirPaletteAcces(palette);
+    document.body.innerHTML = '<div><button id="rp9-heatmap-toggle"></button><p id="rp9-heatmap-note"></p></div>';
+    const ctx = ctxChemineeAuSud(panels);
+    const teintes: unknown[] = [];
+    createShadingUi(ctx, { map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: (f) => teintes.push(f) });
+    document.getElementById('rp9-heatmap-toggle')!.click();
+    return teintes.at(-1) as (i: number) => { r: number; g: number; b: number };
+  };
+
+  it('100 % et 97 % : deux teintes nettement distinctes, l’ombré plus sombre', () => {
+    const plage = { min: 0.97, max: 1 };
+    try {
+      choisirPaletteAcces('atelier');
+      expect(luma(couleurSurPlage(1, plage)) - luma(couleurSurPlage(0.97, plage))).toBeGreaterThanOrEqual(60);
+      choisirPaletteAcces('site'); // page publique et rapport d'ombrage : couleurs d'avant
+      expect(couleurSurPlage(0.97, plage)).toEqual(couleurAccesActive(0.97));
+    } finally { choisirPaletteAcces('site'); }
+  });
+
+  it('la carte d’accès étale les panneaux posés et publie min et max réels', () => {
+    try {
+      const fn = monter('atelier', [{ cx: 0, cy: 0 }, { cx: 40, cy: 0 }]);
+      const [ombre, soleil] = [fn(0), fn(1)];
+      expect(ombre).toEqual(couleurAccesActive(0));
+      expect(soleil).toEqual(couleurAccesActive(1));
+      const bouton = document.getElementById('rp9-heatmap-toggle')!;
+      const [min, max] = [Number(bouton.dataset.accesMin), Number(bouton.dataset.accesMax)];
+      expect(min).toBeGreaterThan(0);
+      expect(min).toBeLessThan(max);
+      expect(max).toBeLessThanOrEqual(1);
+    } finally { choisirPaletteAcces('site'); }
+  });
+
+  it('changer de mois : la légende porte le min et le max des panneaux DE CE MOIS', () => {
+    const panels = [{ cx: 0, cy: 0 }, { cx: 40, cy: 0 }];
+    try {
+      choisirPaletteAcces('atelier');
+      document.body.innerHTML = '<div><button id="rp9-heatmap-toggle"></button><p id="rp9-heatmap-note"></p></div>';
+      const ctx = ctxChemineeAuSud(panels);
+      // Comme la scène : la teinte est demandée pour chaque module dès qu'elle est appliquée.
+      const applyHeatmap = (f: ((i: number) => unknown) | null) => { panels.forEach((_, i) => f?.(i)); };
+      createShadingUi(ctx, { map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap });
+      document.getElementById('rp9-heatmap-toggle')!.click();
+      const enu = unifiedShadeEntries([], ctx.obstacles, [], ORIGIN, 0);
+      const borne = (v: number) => `${Math.round(v * 100) >= 100 ? 'plein soleil' : 'accès solaire'} ${Math.round(v * 100)} %`;
+      const vues = new Set<string>();
+      for (const mois of [11, 2, null]) {
+        const select = document.getElementById('rp9-heatmap-month') as HTMLSelectElement;
+        select.value = mois == null ? '' : String(mois);
+        select.dispatchEvent(new Event('change'));
+        const acces = heatmapAccessValues(LAT, enu, fallbackPerKwc(), panels, mois);
+        const attendu = `<span>${borne(Math.min(...acces))}</span><span>${borne(Math.max(...acces))}</span>`;
+        expect(document.getElementById('rp9-heatmap-legend')!.innerHTML).toContain(attendu);
+        vues.add(attendu);
+      }
+      expect(vues.size).toBe(3); // trois périodes, trois paires de bornes : une légende en retard se voit
+    } finally { choisirPaletteAcces('site'); }
+  });
+
+  it('bornes égales, ou écrites pareil : la teinte de la valeur brute, jamais une division par zéro', () => {
+    try {
+      choisirPaletteAcces('atelier');
+      expect(couleurSurPlage(0.93, { min: 0.93, max: 0.93 })).toEqual(couleurAccesActive(0.93));
+      expect(couleurSurPlage(0.931, { min: 0.93, max: 0.931 })).toEqual(couleurAccesActive(0.931));
+    } finally { choisirPaletteAcces('site'); }
+  });
+
+  it('tous les panneaux égaux : une seule teinte, sans division par zéro, et une légende à une seule valeur', () => {
+    try {
+      const fn = monter('atelier', [{ cx: 40, cy: 0 }, { cx: 40, cy: 0 }]);
+      expect(fn(0)).toEqual(fn(1));
+      for (const v of Object.values(fn(0))) expect(Number.isFinite(v)).toBe(true);
+      const html = htmlLegendeAcces('année entière', false, { min: 0.93, max: 0.93 });
+      expect(html).toContain('tous les panneaux : accès solaire 93 %');
+      expect(html).not.toContain('(0 %)');
+      expect(htmlLegendeAcces('année entière', false, { min: 0.97, max: 1 })).toContain('<span>accès solaire 97 %</span><span>plein soleil 100 %</span>');
+    } finally { choisirPaletteAcces('site'); }
   });
 });

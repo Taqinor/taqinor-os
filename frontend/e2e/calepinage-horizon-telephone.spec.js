@@ -4,7 +4,7 @@
 // `webkitCompassHeading`, téléphone debout : beta 90, gamma 0 → hauteur 0°). La boussole réelle
 // d'un appareil reste à essayer sur un vrai iPhone (hors CI). Aucune attente à durée fixe.
 import { test, expect, devices } from '@playwright/test'
-import { gotoLeads, createLead, uniq } from './helpers'
+import { gotoLeads, createLead, uniq, repondreEnModifiant } from './helpers'
 
 // Appareil WebKit (iPhone 13) pour TOUT le fichier : lance WebKit même sous le projet `chromium`
 // (même mécanisme que `calepinage-atelier-telephone.spec.js`, ACAL482).
@@ -34,10 +34,9 @@ async function ouvrirHorizon(page) {
   // ACAL1815. La carte est rendue disponible avec une clé factice, tuiles refusées (fond neutre), comme
   // `calepinage-mesures-ecran.spec.js::carteRefusee`.
   await page.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
-    const reelle = await route.fetch()
-    const corps = await reelle.json()
-    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal521', mapboxToken: null }
-    await route.fulfill({ response: reelle, json: corps })
+    await repondreEnModifiant(route, (corps) => {
+      corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal521', mapboxToken: null }
+    })
   })
   await page.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
     status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',

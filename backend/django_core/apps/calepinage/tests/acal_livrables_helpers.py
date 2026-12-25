@@ -14,6 +14,8 @@ Le matériel (fiches module/onduleur) est le seam documenté des tests
 ``patch_materiel()``.
 """
 import copy
+import html
+import re
 import unittest
 from unittest import mock
 
@@ -180,7 +182,72 @@ def texte_des_lignes_svg(svg):
     """T4-V1-006 — le texte LU d'une planche : le contenu de chaque ``<text>``,
     joint par un espace (une ligne du bandeau coupée à sa largeur se relit
     entière), entités décodées."""
-    import html
-    import re
-
     return ' '.join(html.unescape(t) for t in re.findall(r'<text[^>]*>([^<]*)</text>', svg))
+
+
+def texte_de_svg(svg):
+    """Le texte lu d'une feuille : balises retirees, lignes recollees."""
+    return ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', svg)).split())
+
+
+def modules_dessines(svg):
+    """Les polygones de MODULE (trait fin 0,15) d'une feuille de pan."""
+    return re.findall(r'<polygon [^>]*stroke-width="0.15"[^>]*>', svg)
+
+
+def fleches(svg):
+    """Les polylignes des fleches de chaine d'une feuille, dans l'ordre."""
+    return re.findall(r'<g class="fleche-chaine"[^>]*><polyline points="'
+                      r'([^"]+)"', svg)
+
+
+def pan_de_10_sur_6(pose='portrait'):
+    """ACAL591 - un pan rectangulaire de 10 x 6 m (repere local, metres),
+    plein sud, a plat, module 1,7 x 1,1 m dont la pose est ``pose``."""
+    return {'repere': 'z1', 'libelle': 'Pan Sud',
+            'points': [(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)],
+            'module_m': (1.7, 1.1), 'azimut_deg': 180.0, 'pente_deg': 0.0,
+            'orientation_modules': pose, 'orientations_par_module': {},
+            'modules': []}
+
+
+def modules_aux_marges(pan, centres):
+    from apps.calepinage.services.planche import coins_du_module
+
+    pan['modules'] = list(centres)
+    return [{'centre': c, 'coins': coins_du_module(pan, c)}
+            for c in centres]
+
+
+#: Marges voulues N 0,50 / S 0,60 / E 0,40 / O 0,30 pour un module PORTRAIT
+#: (1,1 le long de la rangee, 1,7 dans la pente) : 4 modules aux quatre coins.
+CENTRES_AUX_MARGES = [(0.85, 1.45), (9.05, 1.45), (0.85, 4.65), (9.05, 4.65)]
+
+
+def boites_de_textes(svg):
+    """ACAL1935 — la boîte (x0, y0, x1, y1, texte) de chaque ``<text>`` du SVG : largeur ≈ 0,6 × le corps
+    par caractère (DejaVu Sans, comme les autres gardes de ce module), hauteur = le corps ; un texte
+    tourné de −90° (cote verticale) échange les deux dimensions."""
+    boites = []
+    for m in re.finditer(r'<text ([^>]*)>([^<]*)</text>', svg):
+        attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', m.group(1)))
+        corps = float(attrs.get('font-size', 3.2))
+        x, y = float(attrs['x']), float(attrs['y'])
+        texte = html.unescape(m.group(2))
+        largeur, hauteur = 0.6 * corps * len(texte), corps
+        ancre = attrs.get('text-anchor', 'start')
+        debut = {'start': 0.0, 'middle': -largeur / 2.0, 'end': -largeur}[ancre]
+        if 'rotate(-90' in attrs.get('transform', ''):
+            boites.append((x - hauteur, y - debut - largeur, x, y - debut, texte))
+        else:
+            boites.append((x + debut, y - hauteur, x + debut + largeur, y, texte))
+    return boites
+
+
+def le_trait_croise_la_boite(a, b, boite, marge):
+    """Vrai si le segment ``a``-``b``, epaissi de ``marge``, entre dans ``boite`` (x0, y0, x1, y1)."""
+    for i in range(401):
+        x, y = a[0] + (b[0] - a[0]) * i / 400.0, a[1] + (b[1] - a[1]) * i / 400.0
+        if boite[0] - marge < x < boite[2] + marge and boite[1] - marge < y < boite[3] + marge:
+            return True
+    return False

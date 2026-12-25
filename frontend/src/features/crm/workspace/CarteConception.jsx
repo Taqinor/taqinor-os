@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '../../../ui'
 import useConceptionLead, { relireConceptionLead } from './useConceptionLead'
 import { formatKwc, formatMAD, formatNumber } from '../../../lib/format'
-import { facturesRecaleesAffichables } from '../../ventes/etudeHorairePreviewPur'
+import { facturesRecaleesAffichables, phraseNonLivrable, verdictOptionAvec } from '../../ventes/etudeHorairePreviewPur'
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle } from '../../calepinage/production/productionNulle'
 
 const OPTIONS = [['sans', 'Sans batterie'], ['avec', 'Avec batterie']]
@@ -32,7 +32,9 @@ function Ligne({ libelle, children, testId }) {
   )
 }
 
-function Colonne({ option, titre, table, payback, retenue = false }) {
+// `nonLivrable` (MAJEUR1) : la phrase de l'écran de devis quand cette option n'est pas livrable à sa taille ; ni
+// économies ni retour alors.
+function Colonne({ option, titre, table, payback, retenue = false, nonLivrable = null }) {
   const panneaux = lire(table, 'nb_panneaux')
   const kwc = lire(table, 'puissance_kwc')
   const production = lire(table, 'production_annuelle')
@@ -73,14 +75,14 @@ function Colonne({ option, titre, table, payback, retenue = false }) {
         {m3 != null && <Ligne libelle="Eau pompée">{formatNumber(m3, { maxDecimals: 1 })} m³/jour</Ligne>}
         {/* R5F-N1 — en C&I, le retour lit l'économie du DEVIS (ses kWh, sa base) : quand elle diffère de
             celle de la conception, chacune est nommée pour ce qu'elle est (aucun chiffre changé). */}
-        {economies != null && (
+        {economies != null && !nonLivrable && (
           <Ligne libelle={payback?.devis_ref && table?.payback?.economie_annuelle != null
             && Math.round(table.payback.economie_annuelle) !== Math.round(economies)
             ? 'Économies (conception du lead)' : 'Économies'}>
             {formatMAD(economies, { decimals: 0 })}/an
           </Ligne>
         )}
-        {table?.payback !== undefined && !motifSeul && (
+        {table?.payback !== undefined && !motifSeul && !nonLivrable && (
           <Ligne libelle="Retour">
             {retour != null
               ? <>
@@ -111,7 +113,10 @@ function Colonne({ option, titre, table, payback, retenue = false }) {
           </Ligne>
         )}
       </dl>
-      {motifSeul && (
+      {nonLivrable && (
+        <p className="m-0 mt-1 text-xs text-warning" data-testid={`carte-conception-non-livrable-${option}`}>{nonLivrable}</p>
+      )}
+      {motifSeul && !nonLivrable && (
         <p className="m-0 mt-1 text-xs text-muted-foreground first-letter:uppercase"
           data-testid={`carte-conception-retour-motif-${option}`}>{motif}</p>
       )}
@@ -161,8 +166,26 @@ function LigneFiche({ ligne }) {
   )
 }
 
+/** Version périmée : le contenu gardé est marqué « Recalcul en cours », puis « Relire » une fois les relectures épuisées. */
+function EtatRecalcul({ perimee, epuisee, leadId }) {
+  if (!perimee) return null
+  if (!epuisee) {
+    return (
+      <span className="text-xs text-warning" role="status" data-testid="carte-conception-recalcul">
+        Recalcul en cours
+      </span>
+    )
+  }
+  return (
+    <span className="flex items-center gap-2 text-xs text-warning" role="status" data-testid="carte-conception-recalcul-long">
+      Le recalcul n'est pas terminé.
+      <Button type="button" size="sm" variant="outline" onClick={() => relireConceptionLead(leadId)}>Relire</Button>
+    </span>
+  )
+}
+
 // `calepinage` : `{id, statut, reference}` SERVI par la fiche (`conception.calepinage`), jamais relu ici.
-export default function CarteConception({ leadId, creeLe = null, calepinage = null, delaiRelectureMs = 4000, maxRelectures = 6 }) {
+export default function CarteConception({ leadId, creeLe = null, calepinage = null, delaiRelectureMs = 4000, maxRelectures = 30 }) {
   // R5A-N6 — la conception est lue UNE fois par fiche (useConceptionLead, partagée avec l'onglet Devis) ; un 404 est l'état
   // calme « pas encore de conception », jamais rejoué. Seule une version PÉRIMÉE (réponse 200 « recalcul en cours ») est
   // relue, bornée ; « Relire » est une lecture de plus, jamais une chaîne.
@@ -189,7 +212,6 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
   if (lu.statut === 'erreur') statut = 'erreur'
   else if (lu.statut === 'attente') statut = 'absente'
   else if (lu.statut !== 'charge') statut = conception ? 'ok' : 'vide'
-  const etat = { epuisee }
   if (!leadId || statut === 'charge') return null
   const boite = 'mb-3 rounded-lg border border-border bg-card p-3 text-sm'
   const titre = <h3 className="mb-2 text-sm font-semibold text-foreground">Conception</h3>
@@ -233,6 +255,8 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
     return (
       <section className={boite} data-testid="carte-conception">
         {titre}
+        {/* R11-31 — après une correction, l'ancien refus reste lisible mais marqué « recalcul en cours ». */}
+        <EtatRecalcul perimee={perimee} epuisee={epuisee} leadId={leadId} />
         <p className="m-0 text-warning" data-testid="carte-conception-refus">
           {refus.message}{refus.objet ? ` (à corriger : ${refus.objet})` : ''}
         </p>
@@ -243,6 +267,9 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
   const valeurs = conception.valeurs || {}
   const colonnes = OPTIONS.filter(([cle]) => valeurs[cle])
   const deux = colonnes.length > 1
+  // MAJEUR1 — l'option retenue et la livrabilité sont celles que lit l'écran de devis (`livrabilite` servi).
+  const retenue = conception.livrabilite?.option ?? conception.option_retenue
+  const nonLivrable = phraseNonLivrable(verdictOptionAvec(conception))
   const nonCalcules = phrasesNonCalcule(valeurs)
   const raison = conception.declencheur?.raison
   // Décision du fondateur du 18/12/2026 (un seul chiffre partout) — la provenance SERVIE de la taille :
@@ -254,22 +281,13 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
     <section className={boite} data-testid="carte-conception">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="m-0 text-sm font-semibold text-foreground">Conception</h3>
-        {conception.perimee && !etat.epuisee && (
-          <span className="text-xs text-warning" role="status" data-testid="carte-conception-recalcul">
-            Recalcul en cours
-          </span>
-        )}
-        {conception.perimee && etat.epuisee && (
-          <span className="flex items-center gap-2 text-xs text-warning" role="status" data-testid="carte-conception-recalcul-long">
-            Le recalcul n'est pas terminé.
-            <Button type="button" size="sm" variant="outline" onClick={() => relireConceptionLead(leadId)}>Relire</Button>
-          </span>
-        )}
+        <EtatRecalcul perimee={perimee} epuisee={epuisee} leadId={leadId} />
       </div>
       <div className="flex flex-wrap gap-3">
         {colonnes.map(([cle, libelle]) => (
           <Colonne key={cle} option={cle} titre={deux ? libelle : ''} table={valeurs[cle]}
-            payback={conception.payback_devis} retenue={deux && conception.option_retenue === cle} />
+            payback={conception.payback_devis} retenue={deux && retenue === cle}
+            nonLivrable={cle === 'avec' ? nonLivrable : null} />
         ))}
       </div>
       {panneauxPose != null && (

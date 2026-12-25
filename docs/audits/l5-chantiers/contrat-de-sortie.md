@@ -102,3 +102,8 @@ En-tête
 - 24/12/2026 (lot 3) — comportement gelé n° 8 (« un pas à la fois ») changé par décision : D-CHL5-21 (le Directeur saute des étapes par
   « Passer outre ») ; ajoutés en cours de lot, par choix de l'orchestrateur à confirmer par Reda : le RECUL de plusieurs étapes du Directeur
   par la même voie, et le MOTIF écrit obligatoire, journalisé (`regles_etape.py`). Tout autre profil garde le refus.
+- 25/12/2026 (lot 4) — gel K10, seule attente recalée par l'orchestrateur sur la branche du lot 4 (commit `7ae8de194a`) : les deux essais
+  de réouverture d'un chantier clôturé envoient l'en-tête `X-Taqinor-Passe-Outre: directeur`, par la décision D-CHL5-30 (APOD16, dialogue
+  commun du passe-outre). Le message de ce commit cite par erreur D-CHL5-22 : la décision est D-CHL5-30. `test_regime.py` inchangé.
+- 25/12/2026 (lot 4) — le motif du passe-outre du Directeur est FACULTATIF et tracé (D-CHL5-72, réponse de Reda du 24/12) : la ligne du
+  24/12 ci-dessus (« MOTIF écrit obligatoire ») est remplacée par cette décision.

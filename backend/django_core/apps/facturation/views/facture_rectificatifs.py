@@ -477,6 +477,10 @@ class FactureRectificatifsActionsMixin:
         from apps.ventes.domain.encaissements import recalculer_statut_paiement
         recalculer_statut_paiement(
             facture, user=request.user, source='note_debit')
+        from core.events import reste_du_facture_augmente
+        reste_du_facture_augmente.send(
+            sender=NoteDebit, facture=facture, company=facture.company,
+            source='note_debit')
         try:
             from apps.ventes.utils.pdf import generate_note_debit_pdf
             generate_note_debit_pdf(note_debit.id)

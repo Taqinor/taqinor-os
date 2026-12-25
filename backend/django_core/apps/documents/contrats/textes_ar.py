@@ -97,6 +97,10 @@ FORMES_CTX = {
     # « في العقد CTR-… وفي عرض الأثمان … »). Pas de virgule : le français
     # n'en met pas.
     'contrat_du': ' المؤرَّخ في 24 نونبر 2026',
+    # La pièce de la vente : le contrat émis et sa date, sinon « عرض الأثمان
+    # DEV-… » ; le second fragment (une espace en tête) est alors vide.
+    'piece_vente': 'العقد CTR-2026-11-0007 المؤرَّخ في 24 نونبر 2026',
+    'et_au_devis': ' وفي عرض الأثمان DEV-202611-0042',
     # Montant en lettres du total réglé : toujours vide en arabe.
     'total_regle_lettres': '',
     # Phrase complète précédée d'une espace (avoir, retenue à la source,
@@ -113,6 +117,12 @@ FORMES_CTX = {
     # Prix − total réglé (la valeur de l'encadré), montant arabe.
     'reste_a_regler': '9 850,00 درهم',
     'exigible_maintenant': '59 100,00 درهم',
+    # Ce que l'organisme financeur doit encore, jamais dû par le Client.
+    'part_financeur': '80 000,00 درهم',
+    # Ce que le Client doit encore, sans la part de l'organisme financeur.
+    'reste_client': '9 850,00 درهم',
+    # Ce que le Client devra à la réception, sans les échéances suivantes.
+    'reste_a_la_reception': '9 850,00 درهم',
 }
 
 
@@ -339,6 +349,34 @@ def _contrat_installation(ctx, options):
 
 # ── Acte 2 — Procès-verbal de livraison ─────────────────────────────────────
 
+#: La part que l'organisme financeur règle (livraison et réception).
+_PART_DU_FINANCEUR = (
+    "يُؤدّى مبلغ {part_financeur} من طرف الجهة المموِّلة عند التسلُّم "
+    "الموقَّع، كما ينصّ على ذلك {piece_vente}.")
+
+
+def _reste_apres_livraison(options):
+    """Jumeau arabe de ``textes._reste_apres_livraison`` (mêmes cas, même
+    ordre)."""
+    if options.get('_prix_regle'):
+        return ("لم يعد الزبون مدينًا بأي مبلغ لفائدة {societe} برسم ثمن "
+                "{piece_vente}.")
+    if not options.get('_reste_partage'):
+        return ("يصبح باقي الثمن، أي {reste_a_regler}، مستحق الأداء عند "
+                "تسلُّم الأشغال.")
+    phrases = []
+    if options.get('_du_a_la_reception'):
+        phrases.append("يصبح مبلغ {reste_a_la_reception} مستحق الأداء عند "
+                       "تسلُّم الأشغال.")
+    if options.get('_du_plus_tard'):
+        phrases.append("أما باقي الثمن الواجب على الزبون، وقدره "
+                       "{reste_client}، فيُؤدّى في الآجال المبيَّنة في "
+                       "{piece_vente}.")
+    if options.get('_part_financeur'):
+        phrases.append(_PART_DU_FINANCEUR)
+    return ' '.join(phrases)
+
+
 def _pv_livraison(ctx, options, variante):
     arts = [
         ('constat', 'ما يثبته هذا المحضر', [
@@ -355,18 +393,23 @@ def _pv_livraison(ctx, options, variante):
     if options.get('reserve_propriete', True):
         arts.append(('propriete', 'الملكية', [
             "تبقى المعدات في ملكية {societe} إلى حين الأداء الكامل للثمن، "
-            "كما ينص على ذلك العقد {contrat_reference}.",
+            "كما ينص على ذلك {piece_vente}.",
         ]))
-    if variante == 'tranche_reglee':
+    if options.get('_rien_a_la_livraison'):
+        arts.append(('paiement', 'الأداء', [
+            "يقرّ الزبون بأنه توصّل بالمعدات المبيَّنة أعلاه. ولا شيء "
+            "يُؤدّى عند التسليم.",
+            _reste_apres_livraison(options),
+        ]))
+    elif variante == 'tranche_reglee':
         arts.append(('paiement', 'الأداء', [
             "تؤكد {societe} أنها حصّلت إلى غاية اليوم {total_regle}، أي "
             "{pourcentage_regle} من الثمن. ولا شيء يُؤدّى عند التسليم.",
-            "يصبح باقي الثمن، أي {reste_a_regler}، مستحق الأداء عند تسلُّم "
-            "الأشغال.",
+            _reste_apres_livraison(options),
         ]))
     else:
         arts.append(('paiement', 'أداء هذه المرحلة', [
-            "وفقًا لجدول الدفعات في العقد {contrat_reference}، تبلغ المبالغ "
+            "وفقًا لجدول الدفعات في {piece_vente}، تبلغ المبالغ "
             "المستحقة في تاريخ هذا المحضر {exigible_maintenant}. ويقرّ "
             "الزبون بأنه توصّل بالمعدات المبيَّنة أعلاه وبأن هذا المبلغ دين "
             "عليه لفائدة {societe}.",
@@ -379,12 +422,43 @@ def _pv_livraison(ctx, options, variante):
 
 # ── Acte 3 — Procès-verbal de réception ─────────────────────────────────────
 
+def _solde_du_prix(options):
+    """Jumeau arabe de ``textes._solde_du_prix`` (mêmes cas, même ordre)."""
+    if options.get('_prix_regle'):
+        du = ("لم يعد الزبون مدينًا بأي مبلغ لفائدة {societe} برسم ثمن "
+              "{piece_vente}.")
+    elif options.get('_rien_a_la_signature'):
+        du = ("لا يُستحق أي مبلغ عند توقيع هذا المحضر؛ أما باقي الثمن "
+              "الواجب على الزبون، وقدره {reste_client}، فيُؤدّى في الآجال "
+              "المبيَّنة في {piece_vente}.")
+    else:
+        du = ("يقرّ الزبون بأن في ذمته لفائدة {societe} مبلغ "
+              "{exigible_maintenant}، وهو باقي ثمن {piece_vente} "
+              "الذي لا يزال مستحقًا إلى غاية اليوم، يُؤدّى عند توقيع هذا "
+              "المحضر.")
+    if options.get('_part_financeur'):
+        du += ' ' + _PART_DU_FINANCEUR
+    paragraphes = [du]
+    if not (options.get('_prix_regle') or options.get('_rien_a_la_signature')):
+        # Une part ne se retient que sur une somme due à la signature.
+        paragraphes.append(
+            "إذا دُوِّنت تحفظات، يحدّد الطرفان أعلاه، باتفاق بينهما، مبلغ "
+            "الجزء من باقي الثمن المحتجز إلى حين رفعها؛ ولا يجوز أن يتجاوز "
+            "هذا الجزء قيمة الأشغال المتبقية. ويُؤدّى ما سوى هذا الجزء عند "
+            "التوقيع؛ ويُؤدّى الجزء المحتجز داخل أجل الثمانية أيام الموالية "
+            "للمعاينة الكتابية لرفع التحفظات. وإذا لم يُحدَّد أي مبلغ، فلا "
+            "يُحتجز أي جزء.")
+    if options.get('reserve_propriete', True):
+        paragraphes.append(
+            "إلى حين الأداء الكامل، تبقى المعدات في ملكية {societe}.")
+    return paragraphes
+
+
 def _pv_reception(ctx, options):
     arts = [
         ('portee', 'ما يعنيه التسلُّم', [
             "بتوقيعه، يقرّ الزبون بأن {societe} أتمّت الأشغال المنصوص عليها "
-            "في العقد {contrat_reference}{contrat_du} وفي عرض الأثمان "
-            "{devis_reference}، وبأن المنظومة مطابقة لهاتين الوثيقتين"
+            "في {piece_vente}{et_au_devis}، وبأن المنظومة مطابقة لذلك"
             # RC6-1 — « تشتغل » seulement si la mise en service est datée.
             + (" وتشتغل" if options.get('mise_en_service_datee', True) else "")
             + "، وبأنه لم يلاحظ أي عيب ظاهر خارج التحفظات المكتوبة "
@@ -399,19 +473,7 @@ def _pv_reception(ctx, options):
                if options.get('notices_remises', True)
                else "وتُسلَّم إلى الزبون شهادة الضمان الجامعة مع وثيقة الاختتام."),
         ]),
-        ('solde', 'باقي الثمن', [
-            "يقرّ الزبون بأن في ذمته لفائدة {societe} مبلغ "
-            "{exigible_maintenant}، وهو باقي ثمن العقد {contrat_reference} "
-            "الذي لا يزال مستحقًا إلى غاية اليوم، يُؤدّى عند توقيع هذا "
-            "المحضر.",
-            "إذا دُوِّنت تحفظات، يحدّد الطرفان أعلاه، باتفاق بينهما، مبلغ "
-            "الجزء من باقي الثمن المحتجز إلى حين رفعها؛ ولا يجوز أن يتجاوز "
-            "هذا الجزء قيمة الأشغال المتبقية. ويُؤدّى ما سوى هذا الجزء عند "
-            "التوقيع؛ ويُؤدّى الجزء المحتجز داخل أجل الثمانية أيام الموالية "
-            "للمعاينة الكتابية لرفع التحفظات. وإذا لم يُحدَّد أي مبلغ، فلا "
-            "يُحتجز أي جزء.",
-        ] + (["إلى حين الأداء الكامل، تبقى المعدات في ملكية {societe}."]
-             if options.get('reserve_propriete', True) else [])),
+        ('solde', 'باقي الثمن', _solde_du_prix(options)),
         ('retard', 'التأخر في الأداء', [
             "إذا لم يُؤدَّ باقي الثمن، توجّه {societe} إلى الزبون إنذارًا "
             "كتابيًا. وإذا انقضى أجل {delai_mise_en_demeure} دون أن يُحدث "
@@ -422,7 +484,8 @@ def _pv_reception(ctx, options):
               "{penalite_retard} من المبالغ غير المؤداة، مرة واحدة فقط."]
              if options.get('penalite_retard_pct') else [])),
     ]
-    return [_article(cle, titre, par, ctx) for cle, titre, par in arts]
+    return [_article(cle, titre, par, ctx) for cle, titre, par in arts
+            if cle != 'retard' or not options.get('_prix_regle')]
 
 
 # ── Acte 4 — Quitus, certificat de garantie, conseils ───────────────────────
@@ -477,9 +540,9 @@ def quitus_par_defaut(ctx, options=None):
         # Sans montant en lettres ; {ecart_regle} : phrase précédée d'une
         # espace, ou vide (revue 1, S2).
         "تشهد {societe} بأنها توصّلت من {client} بمبلغ إجمالي قدره "
-        "**{total_regle}**، تسديدًا كاملًا لثمن المنظومة موضوع العقد "
-        "{contrat_reference}.{ecart_regle}",
-        "تبرأ ذمة الزبون تجاه {societe} من ثمن هذا العقد."
+        "**{total_regle}**، تسديدًا كاملًا لثمن المنظومة موضوع "
+        "{piece_vente}.{ecart_regle}",
+        "تبرأ ذمة الزبون تجاه {societe} من هذا الثمن."
         + (" وتؤول إليه ملكية جميع المعدات بصفة نهائية." if reserve else ""),
     )]
 

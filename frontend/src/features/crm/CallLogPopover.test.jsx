@@ -124,6 +124,22 @@ describe('CallLogPopover (VX87)', () => {
     expect(toastSuccess).toHaveBeenCalledWith('Relance planifiée.')
   })
 
+  it('MAJEUR2 — écrit à moitié : onPartiel est appelé (la fiche se relit), pas onLogged ; rien d’écrit : aucun des deux', async () => {
+    const onLogged = vi.fn()
+    const onPartiel = vi.fn()
+    crmApi.logInteraction.mockRejectedValueOnce({ response: { status: 500 } })
+    crmApi.updateLead.mockRejectedValueOnce({ response: { status: 500 } })
+    render(<CallLogPopover leadId={42} open onOpenChange={() => {}} onLogged={onLogged} onPartiel={onPartiel} />)
+    fireEvent.click(screen.getByText('À rappeler'))
+    fireEvent.click(screen.getByText('Dans 3 j'))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1))
+    expect(onPartiel).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(onPartiel).toHaveBeenCalledTimes(1))
+    expect(onLogged).not.toHaveBeenCalled()
+  })
+
   it('appelle onLogged après journalisation réussie', async () => {
     const onLogged = vi.fn()
     render(<CallLogPopover leadId={42} open onOpenChange={() => {}} onLogged={onLogged} />)

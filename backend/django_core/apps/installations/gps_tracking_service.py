@@ -191,25 +191,60 @@ MESSAGE_JOURNEE_TERMINEE = (
     "Elle le sera de nouveau au prochain départ du dépôt.")
 
 
+def fin_de_l_arret(intervention):
+    """Instant où la journée de CETTE intervention est finie, ou ``None`` : le
+    retour au dépôt noté, quelle que soit l'heure du départ ou de l'arrivée
+    (horloges décalées, heures corrigées après coup). Un retour d'avant la date
+    prévue ne compte pas : l'intervention a été reportée, elle reprend."""
+    retour, prevue = intervention.retour_depot_le, intervention.date_prevue
+    if retour is None or (prevue and timezone.localtime(retour).date() < prevue):
+        return None
+    return retour
+
+
+def fins_du_suivi(company, user, interventions=(), jour=None):
+    """``{pk: instant}`` : l'instant après lequel une position de ``user`` sur
+    chaque intervention est refusée, ``None`` si le suivi est ouvert ; la clé
+    ``None`` = sa journée, sans regarder d'autre intervention que les siennes.
+    UNE requête, quel que soit le nombre d'interventions.
+
+    La fin est le dernier retour au dépôt du jour sur ses interventions,
+    technicien désigné OU membre de l'équipe (les arrêts mêmes de « Ma
+    journée »), et sur l'intervention demandée. Seul un NOUVEAU départ rouvre
+    le suivi : un départ postérieur sur une intervention PAS ENCORE revenue. Une intervention déjà
+    revenue ne rouvre rien, même si son heure de départ est postérieure au
+    retour (heures saisies dans le désordre, tour 3 : le suivi restait ouvert).
+    Décision du lot 3 : le suivi s'arrête là."""
+    from django.db.models import BooleanField, Case, Q, Value, When
+    jour = jour or timezone.localdate()
+    from .selectors_portee import interventions_de_la_personne
+    pks = [i.pk for i in interventions]
+    siennes = interventions_de_la_personne(
+        Intervention.objects.filter(company=company), user).order_by().values('pk')
+    lignes = list(
+        Intervention.objects.filter(company=company)
+        .annotate(sienne=Case(
+            When(pk__in=siennes, then=Value(True)), default=Value(False), output_field=BooleanField()))
+        .filter(Q(sienne=True) | Q(pk__in=pks))
+        .filter(Q(retour_depot_le__date=jour)
+                | Q(retour_depot_le__isnull=True, depart_depot_le__date__gte=jour))
+        .values_list('pk', 'sienne', 'depart_depot_le', 'retour_depot_le'))
+
+    def fin(pk):
+        heures = [(d, r) for ident, sienne, d, r in lignes if sienne or ident == pk]
+        derniere = max((r for _d, r in heures if r), default=None)
+        if derniere is None or any(r is None and d > derniere for d, r in heures):
+            return None
+        return derniere
+    return {pk: fin(pk) for pk in (None, *pks)}
+
+
 def journee_terminee_le(company, user, intervention=None, jour=None):
     """Instant où ``user`` a terminé sa journée (« Terminer la journée » =
-    retour au dépôt), ou ``None`` : le dernier retour au dépôt du jour sur ses
-    interventions (et sur ``intervention``). Seul un NOUVEAU départ rouvre le
-    suivi : un départ postérieur sur une intervention PAS ENCORE revenue. Une
-    intervention déjà revenue ne rouvre rien, même si son heure de départ est
-    postérieure au retour (heures saisies dans le désordre, tour 3 : le suivi
-    restait ouvert). Décision du lot 3 : le suivi s'arrête là."""
-    from django.db.models import Q
-    jour = jour or timezone.localdate()
-    siennes = Q(technicien=user)
-    if intervention is not None:
-        siennes |= Q(pk=intervention.pk)
-    base = Intervention.objects.filter(siennes, company=company)
-    fin = (base.filter(retour_depot_le__date=jour)
-           .order_by('-retour_depot_le').values_list('retour_depot_le', flat=True).first())
-    if fin is None or base.filter(depart_depot_le__gt=fin, retour_depot_le__isnull=True).exists():
-        return None
-    return fin
+    retour au dépôt), ou ``None`` : la règle est ``fins_du_suivi``."""
+    demandees = () if intervention is None else (intervention,)
+    fins = fins_du_suivi(company, user, demandees, jour)
+    return fins[None if intervention is None else intervention.pk]
 
 
 def _sortie_deja_ouverte(intervention):

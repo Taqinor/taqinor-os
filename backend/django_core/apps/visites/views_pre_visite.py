@@ -20,6 +20,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.permissions import ScopedPermission
+from core.texte_libre import EcritureSansMentionMixin
 
 from . import pre_visite, selectors
 
@@ -53,7 +54,7 @@ _ETAT = inline_serializer('VisitePreVisite', {
 _ERREURS = inline_serializer('PreVisiteErreur', {'erreurs': serializers.DictField()})
 
 
-class _PreVisiteBase(APIView):
+class _PreVisiteBase(EcritureSansMentionMixin, APIView):
     permission_classes = [ScopedPermission]
     read_permission = 'visites_voir'
     write_permission = 'visites_modifier'

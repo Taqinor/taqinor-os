@@ -56,8 +56,7 @@ from .feuille_surface_terrain import (
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
 from .planche_mentions import (
-    _contour_d_obstacle, _date_du_pied, _dessin_d_obstacle, _emprise_du_pan, _modules_sur_la_feuille,
-    _noms_des_obstacles,
+    _contour_d_obstacle, _date_du_pied, _dessin_d_obstacle, _modules_sur_la_feuille, _noms_des_obstacles,
     annoter_degagements, legende_au_centre, place_de_la_fleche, puissance_du_pan,
     _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation, _versants_est_ouest)
 from .repere_tables import (
@@ -670,7 +669,7 @@ def _modules_du_pan(geometrie, local, reperes=None, orients=None):
         centres.append(centre)
         if orients is not None and panneau.get('orient') in ORIENTATIONS:
             orients[centre] = panneau['orient']
-        if reperes is not None and ('n' in panneau or 'rangee' in panneau):
+        if reperes is not None:
             numero, rangee = _repere_du_panneau(panneau)
             if numero is not None or rangee is not None:
                 reperes[centre] = (numero, rangee)
@@ -726,8 +725,9 @@ def _etendue(geometrie):
     xs, ys = [], []
 
     def ajouter(points):
-        xs.extend([x for x, _ in points])
-        ys.extend([y for _, y in points])
+        for x, y in points:
+            xs.append(x)
+            ys.append(y)
 
     ajouter(geometrie['contour'])
     for pan in geometrie['pans']:
@@ -818,22 +818,13 @@ def _polygone(points, vers_feuille, *, contour, remplissage='none',
               trait=TRAIT_PAN, tirets=''):
     if len(points) < 2:
         return ''
-    return _polygone_sur_la_feuille(
-        [vers_feuille(p) for p in points],
-        _style_de_polygone(contour=contour, remplissage=remplissage, trait=trait, tirets=tirets))
-
-
-def _style_de_polygone(*, contour, remplissage='none', trait=TRAIT_PAN, tirets=''):
+    chaine = ' '.join('%s,%s' % tuple(_n(c) for c in vers_feuille(p))
+                      for p in points)
     style = ('fill="%s" stroke="%s" stroke-width="%s"'
              % (remplissage, contour, _n(trait)))
     if tirets:
         style += ' stroke-dasharray="%s"' % tirets
-    return style
-
-
-def _polygone_sur_la_feuille(points, style):
-    """Le ``<polygon>`` de points DÉJÀ en millimètres de feuille."""
-    return '<polygon points="%s" %s />' % (' '.join(['%s,%s' % (_n(x), _n(y)) for x, y in points]), style)
+    return '<polygon points="%s" %s />' % (chaine, style)
 
 
 def texte_de_longueur(metres):
@@ -889,35 +880,50 @@ def coins_du_module(pan, centre):
     ``rangees._axes`` : f = (sin az, cos az) (vers l'aval), u = (-cos az,
     sin az) (le long de la rangée). Sans cotes de module, azimut, pente ou
     pose lisible (``mixed`` lit la pose du module), rien n'est rendu."""
-    return _emprise_du_pan(pan)(centre)
+    cotes = pan.get('module_m')
+    azimut, pente = pan.get('azimut_deg'), pan.get('pente_deg')
+    pose = pan.get('orientation_modules')
+    if pose == 'mixed':
+        pose = (pan.get('orientations_par_module') or {}).get(centre)
+    if cotes is None or azimut is None or pente is None \
+            or pose not in ORIENTATIONS:
+        return None
+    grand, petit = max(cotes), min(cotes)
+    rangee, autre = (petit, grand) if pose == 'portrait' else (grand, petit)
+    demi_r = rangee / 2.0
+    demi_p = autre * math.cos(math.radians(pente)) / 2.0
+    angle = math.radians(azimut)
+    u = (-math.cos(angle), math.sin(angle))
+    f = (math.sin(angle), math.cos(angle))
+    return tuple((centre[0] + sr * demi_r * u[0] + sp * demi_p * f[0],
+                  centre[1] + sr * demi_r * u[1] + sp * demi_p * f[1])
+                 for sr, sp in ((-1, -1), (1, -1), (1, 1), (-1, 1)))
 
 
-def _dessin_des_modules(pan, sur_la_feuille):
+def _dessin_des_modules(pan, vers_feuille, module_m=None):
     """Les modules POSÉS : rectangle quand l'emprise est SOURCÉE, sinon croix.
 
-    ``sur_la_feuille`` : la ligne de ce pan dans ``_modules_sur_la_feuille``
-    (ACAL263 emprise du pan, ACAL601 rectangle de :func:`coins_du_module`).
-    Sans emprise, ses 4 points sont le MÊME objet : le centre."""
-    existant = pan.get('existant') is True
-    # ACAL1726 — un pan teinté par chaîne (plan de pose avec câblage) ; sinon
-    # le style est le même pour tous ses modules, composé une seule fois.
-    teinte = bool(pan.get('chaines_modules')) and not existant
-    style = None
+    ACAL263 — l'emprise est celle du PAN (``pan['module_m']``) ; le paramètre
+    n'est qu'un repli pour un pan sans cote propre. ACAL601 — le rectangle
+    est celui de :func:`coins_du_module` (pose et azimut du pan)."""
+    if 'module_m' not in pan:
+        pan = dict(pan, module_m=module_m)
     morceaux = []
-    for rang, points in enumerate(sur_la_feuille):
-        if points[0] is points[1]:
+    for rang, centre in enumerate(pan['modules']):
+        coins = coins_du_module(pan, centre)
+        if coins is None:
             # Emprise inconnue -> le module est figuré par son CENTRE. On ne
             # dessine pas un rectangle de taille plausible : il se lirait comme
             # une emprise mesurée.
-            x, y = points[0]
+            x, y = vers_feuille(centre)
             morceaux.append(
                 '<circle cx="%s" cy="%s" r="0.7" fill="%s" />'
-                % (_n(x), _n(y), GRIS_MODULE if existant else VERT_MODULE))
-            continue
-        if teinte or style is None:
-            style = _style_de_polygone(trait=TRAIT_MODULE, **teinte_du_module(
-                pan, rang, (GRIS_MODULE, GRIS_MODULE_FOND, '1 0.6'), (VERT_MODULE, VERT_MODULE_FOND, '')))
-        morceaux.append(_polygone_sur_la_feuille(points, style))
+                % (_n(x), _n(y), GRIS_MODULE if pan.get('existant') is True else VERT_MODULE))
+        else:
+            # ACAL1726 — un pan teinté par chaîne (plan de pose avec câblage) ; sinon le dessin d'avant.
+            morceaux.append(_polygone(
+                coins, vers_feuille, trait=TRAIT_MODULE, **teinte_du_module(
+                    pan, rang, (GRIS_MODULE, GRIS_MODULE_FOND, '1 0.6'), (VERT_MODULE, VERT_MODULE_FOND, ''))))
     return morceaux
 
 
@@ -1420,7 +1426,6 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
         etendue = _etendue_avec_parcelle(geometrie, etendue)
     vers_feuille, echelle = _transformation(etendue)
     largeur, hauteur = FORMAT_A3_MM
-    modules = []  # les modules sur la feuille (remplis hors plan de masse)
     morceaux = [
         '<title>%s</title>' % escape(titre or 'Planche de calepinage'),
         '<rect x="0" y="0" width="%s" height="%s" fill="#ffffff" />'
@@ -1446,13 +1451,10 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
                                       contour=NOIR, remplissage=GRIS_PAN))
         morceaux.append(_polygone(geometrie['contour'], vers_feuille,
                                   contour=NOIR, trait=TRAIT_CONTOUR))
-        # Projetés UNE fois pour cette feuille : dessin, noms et flèche les relisent.
-        par_pan = _modules_sur_la_feuille(geometrie, vers_feuille, _emprise_du_pan) \
-            if contenu in CONTENUS_AVEC_MODULES or len(geometrie['pans']) > 1 else []
-        modules = [module for ligne in par_pan for module in ligne]
         if contenu in CONTENUS_AVEC_MODULES:
-            for pan, ligne in zip(geometrie['pans'], par_pan):
-                morceaux.extend(_dessin_des_modules(pan, ligne))
+            for pan in geometrie['pans']:
+                morceaux.extend(_dessin_des_modules(
+                    pan, vers_feuille, geometrie.get('module_m')))
         if contenu == CONTENU_POSE:
             # CAL211 — les repères de RANGÉE et le SENS DE POSE, déduits des
             # centres relevés : l'équipe doit pouvoir se repérer sur le toit.
@@ -1460,7 +1462,8 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
                 morceaux.extend(_reperes_de_pose(pan, vers_feuille))
                 morceaux.extend(_motif_de_pan_vide(pan, vers_feuille))
         noms, _boites = _noms_des_obstacles(
-            geometrie['obstacles'], vers_feuille, modules if contenu in CONTENUS_AVEC_MODULES else ())
+            geometrie['obstacles'], vers_feuille, _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module)
+            if contenu in CONTENUS_AVEC_MODULES and geometrie['obstacles'] else ())  # rien à nommer : rien à lire
         for obstacle, nom in zip(geometrie['obstacles'], noms):
             # Un obstacle dont la provenance N'EST PAS un relevé est tireté :
             # il ne se présente pas avec l'aplomb d'un obstacle mesuré.
@@ -1468,7 +1471,7 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
             morceaux.append(_dessin_d_obstacle(
                 obstacle, vers_feuille, contour=NOIR if releve else ORANGE,
                 remplissage='#ffffff', tirets='' if releve else '1.2 0.8') + nom)
-        morceaux.append(_noms_des_pans(geometrie, vers_feuille, modules))
+        morceaux.append(_noms_des_pans(geometrie, vers_feuille, coins_du_module))
 
     # Les cotes d'ENCOMBREMENT, mesurées sur la géométrie projetée. ACAL603 —
     # elles mesurent le TOIT seul (contour et pans), jamais la boîte qui
@@ -1484,7 +1487,7 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
     # CAL172 — le nord (haut de la zone de dessin) et l'échelle métrique (bas).
     cadre = _cadre_de_dessin()
     morceaux.append(_fleche_nord_svg(*place_de_la_fleche(  # G3
-        cadre, modules if contenu == CONTENU_POSE else ())))
+        cadre, _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module) if contenu == CONTENU_POSE else ())))
     morceaux.append(_barre_echelle_svg(cadre[0] + 2.0,
                                        cadre[1] + cadre[3] - 8.0, echelle))
     # CAL194 — l'échelle NOMMÉE, avec sa condition de validité. Elle ne

@@ -19,9 +19,8 @@ version rangée). Ré-exportés par ``selectors.py``.
 actuelles du porteur (jamais le calcul) comparée à celle de la version ; un
 écart (écriture hors du chemin normal, événement perdu) sert la version telle
 quelle avec ``perimee: true`` et met UNE relance en file (origine ``filet``) —
-la lecture n'écrit rien. ``brouillons_a_mettre_a_jour`` (ADEV148) : les
-brouillons RETOUCHÉS nés d'une version plus ancienne (un brouillon intact suit
-seul, ADEV147 ; ``conception/brouillons.py``).
+la lecture n'écrit rien. ``brouillons_a_mettre_a_jour`` (ADEV148) et l'écart
+servi de chaque brouillon (lot 69) : :func:`_suivi_des_devis`.
 """
 import logging
 
@@ -82,12 +81,37 @@ def conception_de_la_version(version, *, suivi_des_devis=True, peremption=True, 
 
 def versions_completes_anciennes(company, lead_id=None, *, calepinage_id=None, sauf_version=None):
     """Lot 59 — les versions COMPLÈTES du porteur, la plus récente d'abord, ``sauf_version`` exclue :
-    ``option_retenue``, ``valeurs``, ``entrees_utilisees`` (lecture seule, itérée par paquets de 20)."""
+    ``option_retenue``, ``valeurs``, ``entrees_utilisees`` et, MAJEUR1d, le verdict ``livrabilite`` de chaque
+    version (du seul tableau des tailles de ses ``blocs``) ; lecture seule, itérée par paquets de 20."""
+    from .conception.livrabilite import livrabilite
+
     versions = _versions(company, lead_id, calepinage_id).filter(etat='complet')
     if sauf_version is not None:
         versions = versions.exclude(version=sauf_version)
-    return (versions.order_by('-version').values('option_retenue', 'valeurs', 'entrees_utilisees')
-            .iterator(chunk_size=20))
+    for lue in (versions.order_by('-version').values(
+            'marche', 'option_retenue', 'valeurs', 'entrees_utilisees', 'blocs__dimensionnement__tableau')
+            .iterator(chunk_size=20)):
+        blocs = {'dimensionnement': {'tableau': lue.pop('blocs__dimensionnement__tableau')}}
+        yield dict(lue, livrabilite=livrabilite(
+            'complet', lue['marche'], lue['option_retenue'], lue['valeurs'], blocs))
+
+
+def option_montree(calepinage, conception):
+    """MAJEUR1d — l'option que les écrans du ``calepinage`` disent retenue pour ``conception`` (forme servie) : LA
+    règle de la fiche et du Total de l'atelier (``livrabilite.option_a_montrer``), le choix écrit du vendeur gardé
+    (pose, sinon fiche du lead, lue seulement quand la batterie n'est pas livrable). ``None`` : batterie non
+    livrable, seule option, que personne n'a choisie."""
+    from .conception.livrabilite import option_a_montrer
+    from .domain.geometrie import batterie_choisie
+
+    montree = option_a_montrer(conception)
+    if montree == (conception.get('option_retenue') or None):
+        return montree
+    from apps.crm.selectors import get_company_lead
+    lead_id = getattr(calepinage, 'lead_id', None)
+    lead = get_company_lead(calepinage.company, lead_id) if lead_id else None
+    return option_a_montrer(conception, batterie_choisie=batterie_choisie(
+        getattr(calepinage, 'roof_layout', None), lead))
 
 
 def kwc_de_la_conception_courante(company, lead_id):
@@ -150,7 +174,19 @@ def _production_nulle(lu):
     return production_nulle_lue(lu)
 
 
+def _batterie_choisie(version, lu):
+    """D-ACAL-366 — le choix du vendeur que la fiche et l'atelier disent tous deux : écrit dans la pose du calepinage
+    de la version (``lu``), sinon du calepinage ouvert du lead, sinon sur la fiche. Une LISTE ne le demande pas."""
+    from .conception.porte_calepinage import calepinage_et_toit_du_lead
+    from .domain.geometrie import batterie_choisie
+    lead = version.lead if version.lead_id else None
+    if not version.calepinage_id and lead is not None:
+        lu = calepinage_et_toit_du_lead(version.company, lead)[2]
+    return batterie_choisie(getattr(lu, 'roof_layout', None), lead)
+
+
 def _forme(version, suivi_des_devis=True, peremption=True, payback=True):
+    from .conception.livrabilite import livrabilite
     from .conception.moteur import CLES_SORTIE
     forme = {cle: getattr(version, cle) for cle in CLES_SORTIE}
     suivi = suivi_des_devis and version.lead_id
@@ -166,8 +202,9 @@ def _forme(version, suivi_des_devis=True, peremption=True, payback=True):
         calcule_le=version.calcule_le.isoformat(), perimee=_perimee(version, lu) if peremption else False,
         production_comptee=_phrase_production_comptee(lu) if pose else None,
         production_nulle=_production_nulle(lu),
-        brouillons_a_mettre_a_jour=_brouillons_a_mettre_a_jour(version) if suivi else [],
-        ecart_devis=ecart_devis(_devis_envoye_du_lead(version)) if suivi else [])
+        livrabilite=livrabilite(version.etat, version.marche, version.option_retenue, version.valeurs, version.blocs,
+                                choisie=(lambda: _batterie_choisie(version, lu)) if peremption else None),
+        **(_suivi_des_devis(version) if suivi else {'brouillons_a_mettre_a_jour': [], 'ecart_devis': []}))
     forme['valeurs'], forme['payback_devis'] = (_payback_servi(version, forme['valeurs']) if payback
                                                 else (forme['valeurs'], None))
     from core.electrique.en_mots import redire  # lot 42 (S3-2, S3-3) : les phrases se disent à la lecture
@@ -205,6 +242,31 @@ def _devis_de_reference(version):
             .order_by(brouillon_apres, '-pk').first())
 
 
+def _lignes_par_option(devis, options, lignes):
+    """``{option: (ses lignes, ses lignes produit)}`` pour chaque option de la conception, découpées comme le PDF
+    (une option seule : ses lignes). T4-X7-001 — le DEVIS dit s'il porte deux options, pas la conception : une
+    conception à une option lue sur un devis à deux options sommait les lignes des deux (97 400 MAD pour
+    7 987 MAD/an). Budget de requêtes : ``lignes`` déjà lues, jamais relues pour ce prédicat."""
+    from .utils.options import AVEC_BATTERIE, SANS_BATTERIE, deux_options_declarees, filter_lines_for_option
+
+    deux_au_devis, decoupees = len(options) > 1 or deux_options_declarees(devis, lignes=lignes), {}
+    for option in options:
+        panier = AVEC_BATTERIE if option == 'avec' else SANS_BATTERIE
+        de_l_option = filter_lines_for_option(lignes, panier, devis=devis) if deux_au_devis else lignes
+        decoupees[option] = (de_l_option, [li for li in de_l_option if li.type_ligne == 'produit'])
+    return decoupees
+
+
+def _autre_taille(produits, table):
+    """Lot 69 — ``(panneaux du devis, panneaux de la conception)`` d'une option quand ils diffèrent, sinon
+    ``None``. LA comparaison : la phrase du retour sur investissement et la liste ``ecart_devis`` la lisent."""
+    from .quote_engine.lignes_classement import panneaux_et_watt_lu
+
+    au_devis, a_la_conception = panneaux_et_watt_lu(produits)[0], (table.get('nb_panneaux') or {}).get('valeur')
+    differe = au_devis and a_la_conception and au_devis != int(a_la_conception)
+    return (au_devis, int(a_la_conception)) if differe else None
+
+
 def _payback_servi(version, valeurs):
     """Relecture E6 — le payback SERVI À LA LECTURE (jamais rangé périmé) : par option, LA
     fonction du PDF (``quote_engine/pricing.payback_publiable``, appelée telle quelle) sur
@@ -222,10 +284,8 @@ def _payback_servi(version, valeurs):
     from .domain.catalogue import classer_produit
     from .conception.valeurs import entrees_du_payback
     from .domain.classe_ligne import role_de_ligne
-    from .quote_engine.lignes_classement import panneaux_et_watt_lu
     from .quote_engine.pricing import payback_publiable
-    from .utils.options import (AVEC_BATTERIE, SANS_BATTERIE, deux_options_declarees, filter_lines_for_option,
-                                lignes_avec_produit, option_totaux)
+    from .utils.options import lignes_avec_produit, option_totaux
 
     servies, lignes = copy.deepcopy(valeurs), list(lignes_avec_produit(devis))
     if version.marche in ('commercial', 'industriel'):
@@ -234,23 +294,17 @@ def _payback_servi(version, valeurs):
             if 'payback' in table:
                 table['payback'] = _payback_ci(devis, option, len(servies) > 1)
         return servies, {'devis_ref': devis.reference, 'motif': None}
-    # T4-X7-001 — le DEVIS dit s'il porte deux options, pas la conception : une conception à une
-    # option lue sur un devis à deux options sommait les lignes des deux (97 400 MAD pour 7 987 MAD/an).
-    # Budget de requêtes : les lignes DÉJÀ lues ci-dessus, jamais relues pour ce prédicat.
-    deux_au_devis = len(servies) > 1 or deux_options_declarees(devis, lignes=lignes)
+    decoupees = _lignes_par_option(devis, list(servies), lignes)
     motif, motifs = None, {}  # rejeu 22 : un motif PAR option (sa colonne), jamais celui de l'autre
     for option, table in servies.items():
         if 'payback' not in table:
             continue
-        # Les lignes de l'option, découpées comme le PDF (une option seule : ses lignes).
-        panier = AVEC_BATTERIE if option == 'avec' else SANS_BATTERIE
-        de_l_option = filter_lines_for_option(lignes, panier, devis=devis) if deux_au_devis else lignes
-        portees = [li for li in de_l_option if li.type_ligne == 'produit']
+        de_l_option, portees = decoupees[option]
         # ACAL2029 — un devis d'une AUTRE taille que l'option (pose non souveraine, brouillon retouché) :
         # son prix sur l'économie de la conception mêlerait deux installations ; le retour est tu et dit.
-        nb_devis, nb_option = panneaux_et_watt_lu(portees)[0], (table.get('nb_panneaux') or {}).get('valeur')
-        if nb_devis and nb_option and nb_devis != int(nb_option):
-            motif = motifs[option] = MOTIF_PAYBACK_AUTRE_TAILLE % (devis.reference, nb_devis, nb_option, option)
+        tailles = _autre_taille(portees, table)
+        if tailles:
+            motif = motifs[option] = MOTIF_PAYBACK_AUTRE_TAILLE % (devis.reference, *tailles, option)
             continue
         # Lane E6d — LA provision d'onduleur des cartes (``offres_tailles._cout_onduleur_ttc``),
         # rôles du classifieur catalogue, remise du devis : un seul calcul. Lecteurs en aval
@@ -465,13 +519,57 @@ def _entrees_flux_ci(bloc, retour):
             'cout_onduleur_ttc': None, 'calcul': calcul}
 
 
-def _brouillons_a_mettre_a_jour(version):
-    """ADEV148 — les brouillons RETOUCHÉS du lead nés d'une version plus
-    ancienne (``conception/brouillons.py``) ; ``[]`` sans lead."""
+def _suivi_des_devis(version):
+    """Les deux clés du contrat qui comparent les devis du lead à SA conception :
+
+    * ``ecart_devis`` — l'écart du devis envoyé ou accepté (:func:`ecart_devis`, l'option qu'il retient), puis,
+      lot 69 (AGEN12), les panneaux de CHAQUE brouillon actif qui diffèrent de la version servie, option par
+      option, quel que soit le chemin qui l'a créé (:func:`_autre_taille`, la comparaison de la phrase du
+      retour sur investissement) ; ``option`` nomme l'option comparée ;
+    * ``brouillons_a_mettre_a_jour`` — ADEV148, les brouillons RETOUCHÉS nés d'une version plus ancienne, et
+      ceux qu'aucune conception n'a fait naître (générateur) quand une option qu'ils VENDENT est en écart."""
     from .conception.brouillons import brouillons_a_mettre_a_jour
-    if not version.lead_id:
+    from .domain.ecretage_onduleur import _options_du_devis
+    from .selectors_calepinage import conception_retenue_du_devis
+
+    envoye, servis = _devis_envoye_du_lead(version), []
+    if envoye is not None:
+        retenue = conception_retenue_du_devis(envoye) or {}
+        servis = [dict(ecart, option=retenue.get('option')) for ecart in ecart_devis(envoye, retenue=retenue)]
+    en_ecart = [(devis, tailles, _options_du_devis(devis))
+                for devis, tailles in _brouillons_d_une_autre_taille(version)]
+    a_jour = brouillons_a_mettre_a_jour(
+        version.company_id, version.lead_id, version.version,
+        en_ecart=[devis.pk for devis, tailles, vendues in en_ecart if set(vendues) & set(tailles)])
+    proposes = {brouillon['devis'] for brouillon in a_jour}
+    for devis, tailles, vendues in en_ecart:
+        servis += [{'valeur': 'nb_panneaux', 'devis': au_devis, 'conception': a_la_conception,
+                    'devis_ref': devis.reference, 'reviser_possible': False,
+                    'mise_a_jour_proposee': devis.pk in proposes and option in vendues,
+                    'courante_refusee': False, 'option': option}
+                   for option, (au_devis, a_la_conception) in tailles.items()]
+    return {'brouillons_a_mettre_a_jour': a_jour, 'ecart_devis': servis}
+
+
+def _brouillons_d_une_autre_taille(version):
+    """``[(brouillon, {option: (panneaux du devis, panneaux de la conception)})]`` : les brouillons actifs du
+    lead dont une option au moins porte un autre nombre de panneaux que ``version``. Lignes lues en lot."""
+    from .models import Devis
+    from .utils.options import lignes_avec_produit
+
+    valeurs = version.valeurs or {}
+    if version.etat != 'complet' or not valeurs:
         return []
-    return brouillons_a_mettre_a_jour(version.company_id, version.lead_id, version.version)
+    trouves = []
+    for devis in (Devis.objects.filter(company_id=version.company_id, lead_id=version.lead_id, is_active=True,
+                                       statut=Devis.Statut.BROUILLON)
+                  .select_related('company').prefetch_related('lignes__produit').order_by('pk')):
+        lignes = _lignes_par_option(devis, sorted(valeurs, reverse=True), list(lignes_avec_produit(devis)))
+        tailles = {option: _autre_taille(produits, valeurs[option]) for option, (_toutes, produits) in lignes.items()}
+        tailles = {option: ecart for option, ecart in tailles.items() if ecart}
+        if tailles:
+            trouves.append((devis, tailles))
+    return trouves
 
 
 def _empreinte_des_entrees(version, lu=_NON_LU):

@@ -19,6 +19,7 @@ import { useState, useRef, memo } from 'react'
 import { Zap, MapPin, Pentagon, FileText, MoreHorizontal, Lock } from 'lucide-react'
 import BadgeParcage from '../../../../features/crm/workspace/BadgeParcage'
 import { catalogueCiBloque, raisonCatalogueCi } from '../../../../features/crm/workspace/devisTabLogique'
+import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
 import {
   CANAL_LABELS,
   CONTACTED_STAGE,
@@ -41,6 +42,7 @@ import AssigneePicker from '../../../../components/AssigneePicker'
 import { telHref, waHref } from '../../../../lib/contactLinks'
 // VX122 — finesse française : espace fine insécable devant « : » du tooltip.
 import { nbsp } from '../../../../lib/format'
+import { fuseauMaroc } from '../../../../lib/dateLocale'
 import ExternalLink from '../../../../ui/ExternalLink'
 // VX24 — score de qualité visible sur la carte (ex Liste seule).
 // VX221 — tooltip top-3 facteurs.
@@ -82,7 +84,7 @@ const formatDateFr = (iso) =>
 const estAujourdhuiCasa = (iso) => {
   const t = new Date(iso)
   if (Number.isNaN(t.getTime())) return false
-  const jour = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(d)
+  const jour = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: fuseauMaroc(d) }).format(d)
   return jour(t) === jour(new Date())
 }
 
@@ -99,11 +101,11 @@ const heureToucheFr = (iso) => {
   const t = new Date(iso).getTime()
   if (Number.isNaN(t)) return null
   const heure = new Intl.DateTimeFormat('fr-FR', {
-    hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca',
+    hour: '2-digit', minute: '2-digit', timeZone: fuseauMaroc(t),
   }).format(t)
   if (estAujourdhuiCasa(iso)) return heure
   const jourCourt = new Intl.DateTimeFormat('fr-FR', {
-    weekday: 'short', timeZone: 'Africa/Casablanca',
+    weekday: 'short', timeZone: fuseauMaroc(t),
   }).format(t)
   return `${jourCourt} ${heure}`
 }
@@ -276,7 +278,8 @@ function LeadCard({
     && lead.roof_outline.length >= 3
   const roofReady = roofOutlineReady || !!lead.roof_point
   const factureReady = lead.facture_hiver != null && lead.facture_hiver !== ''
-  const devisReady = !!lead.devis_auto?.pret
+  const releveEau = releveEauRequis(lead.devis_auto) // R11-30 — le moteur refuserait : pas « prêt »
+  const devisReady = !!lead.devis_auto?.pret && !releveEau
   // ALEA63 — « Devis auto » : prêt ET catalogue C&I prêt (motif nommé sinon).
   const devisAutoOk = devisReady && !catalogueCiBloque(lead.devis_auto)
 
@@ -579,7 +582,7 @@ function LeadCard({
               title={devisAutoOk
                 ? (roofReady ? 'Devis auto — repère toit disponible' : 'Devis auto')
                 : (devisReady ? raisonCatalogueCi(lead.devis_auto)
-                  : (lead.devis_auto?.message ?? 'Devis auto indisponible'))}
+                  : (lead.devis_auto?.message ?? releveEau?.message ?? 'Devis auto indisponible'))}
               aria-label="Devis auto"
               onPointerDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}

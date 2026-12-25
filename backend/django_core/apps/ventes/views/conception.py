@@ -16,6 +16,7 @@ répond 404 AVANT toute lecture du reste du corps (relecture B1 : la conception
 porte factures, consommation et lieu du client). Le DÉTAIL des clés reste décrit par le contrat (PACT10) : aucun
 sérialiseur imbriqué n'en fait une seconde définition.
 """
+from django.core.exceptions import ObjectDoesNotExist
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.decorators import api_view, parser_classes, permission_classes
@@ -23,6 +24,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
 from apps.ventes.conception.champs import CHAMPS_ENTREES
+from apps.ventes.conception.ville_sans_lead import completer_la_ville, villes_du_moteur
 from apps.ventes.domain.composition_imposee import CHAMPS_IMPOSES
 from authentication.permissions import HasPermissionOrLegacy, IsAnyRole
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
@@ -42,6 +44,8 @@ _APERCU_RESSERRE = {EXTENSION_CORPS_RESSERRE: {
     'properties': {
         'lead': {'maximum': _ID_MAX},
         'calepinage': {'maximum': _ID_MAX},
+        'client': {'maximum': _ID_MAX},
+        'devis': {'maximum': _ID_MAX},
         'imposes': {'type': 'object', 'additionalProperties': False,
                     'properties': {champ: {} for champ in CHAMPS_IMPOSES}},
         'entrees': {'type': 'object', 'additionalProperties': False,
@@ -99,8 +103,13 @@ def conception_du_lead(request, lead_id):
             required=False, allow_null=True, help_text='Porteur sans lead (scopé société).'),
         'entrees': serializers.DictField(
             required=False, help_text='{colonne du lead : valeur tapée}, colonnes de CHAMPS_ENTREES du marché.'),
+        'client': serializers.IntegerField(
+            required=False, allow_null=True, help_text='Devis sans lead : sa ville sert de lieu (scopé société).'),
         'imposes': serializers.DictField(
             required=False, help_text='Champs imposés de POST devis/auto/ (composition_imposee.CHAMPS_IMPOSES).'),
+        'devis': serializers.IntegerField(
+            required=False, allow_null=True,
+            help_text='Devis ouvert à l’écran (scopé société) : sa production juge une taille autre que la pose.'),
     }),
     extensions=_APERCU_RESSERRE,
     responses={200: OpenApiResponse(description=_FORME), 400: _ERREUR, 404: _ERREUR, 409: _ERREUR},
@@ -122,6 +131,9 @@ def apercu_conception(request):
     lead, calepinage, introuvable = _porteur_du_corps(request.user, company, corps)
     if introuvable is not None:
         return introuvable
+    devis, introuvable = _devis_du_corps(company, corps, lead)
+    if introuvable is not None:
+        return introuvable
     entrees, imposes = corps.get('entrees') or {}, corps.get('imposes') or {}
     if not isinstance(entrees, dict) or not isinstance(imposes, dict):
         return Response({'detail': 'Corps de requête invalide : « entrees » et « imposes » sont des objets.'},
@@ -131,15 +143,22 @@ def apercu_conception(request):
     if inconnus:
         return Response({'detail': 'Champ imposé inconnu : %s.' % ', '.join(inconnus), 'champ': inconnus[0]},
                         status=400)
+    sans_porteur = lead is None and calepinage is None
+    if sans_porteur:  # R11-20 — la ville du client choisi, borné à la société de l'appelant
+        entrees, trouve = completer_la_ville(company, _entier(corps.get('client')) or None, entrees)
+        if not trouve:
+            return Response({'detail': 'Client introuvable.', 'champ': 'client'}, status=404)
     try:
         sortie, refus = apercu(lead, company, calepinage=calepinage, saisies=entrees, imposes=imposes,
-                               investissement=corps.get('investissement'))  # E7d (M1)
+                               investissement=corps.get('investissement'), devis=devis)  # E7d (M1)
     except SaisieRefusee as exc:
         return Response({'detail': str(exc), 'champ': exc.champ}, status=400)
     except SimulationEnCours as exc:  # Rejeu 25 — la pose pas encore simulée : sa phrase, jamais un 500
         return Response({'detail': exc.message, 'champ': exc.field or 'calepinage'}, status=409)
     if refus is not None:
         return Response({'detail': refus['message'], 'code': refus['code'], 'champ': refus['champ']}, status=409)
+    if sans_porteur and (sortie.get('refus') or {}).get('champ') == 'ville':  # R11-20 — la liste du champ « Ville »
+        sortie['refus'] = dict(sortie['refus'], villes=villes_du_moteur())
     return Response(sortie)
 
 
@@ -180,6 +199,23 @@ def _porteur_du_corps(user, company, corps):
     if calepinage is None or (calepinage.lead_id and _lead_visible(user, company, calepinage.lead_id) is None):
         return None, None, Response({'detail': 'Calepinage introuvable.'}, status=404)
     return None, calepinage, None
+
+
+def _devis_du_corps(company, corps, lead):
+    """MAJEUR1i — ``(devis ouvert à l'écran | None, réponse 4xx)``, de la société de l'appelant. Un devis d'un autre
+    lead que celui de l'écran (le vendeur vient d'en changer) ne juge rien."""
+    from ..selectors import devis_de_la_societe
+
+    devis_id = _entier(corps.get('devis'))
+    if devis_id is False:
+        return None, Response({'detail': '« devis » est un identifiant.', 'champ': 'devis'}, status=400)
+    if not devis_id:
+        return None, None
+    try:
+        devis = devis_de_la_societe(devis_id, company)
+    except (ObjectDoesNotExist, OverflowError):
+        return None, Response({'detail': 'Devis introuvable.'}, status=404)
+    return (devis if lead is not None and devis.lead_id == lead.pk else None), None
 
 
 def _entier(valeur):

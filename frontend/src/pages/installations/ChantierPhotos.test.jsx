@@ -37,13 +37,13 @@ function authReducer(role) {
   return (state = { role }) => state
 }
 
-function renderPage(role = 'admin') {
+function renderPage(role = 'admin', installation = undefined) {
   const store = configureStore({ reducer: { auth: authReducer(role) } })
   return render(
     <Provider store={store}>
       <MemoryRouter>
         <ThemeProvider>
-          <ChantierPhotos installationId={42} />
+          <ChantierPhotos installationId={42} installation={installation} />
         </ThemeProvider>
       </MemoryRouter>
     </Provider>,
@@ -89,6 +89,46 @@ describe('ChantierPhotos — galerie unifiée (APX27)', () => {
     // Seule la photo CHANTIER a un bouton Supprimer (rôle admin) — la photo
     // d'intervention reste EN LECTURE (elle appartient à sa propre fiche).
     expect(screen.getAllByRole('button', { name: 'Supprimer' })).toHaveLength(1)
+  })
+
+  it('RF2-3 — le compteur ne compte que les images : un PDF ou un son n’est pas une photo', async () => {
+    recordsApiMock.getAttachments.mockResolvedValueOnce({
+      data: [
+        { id: 1, filename: 'toit.jpg', mime: 'image/jpeg', phase: 'avant', url: '/a/1' },
+        { id: 2, filename: 'plan.pdf', mime: 'application/pdf', phase: 'avant', url: '/a/2' },
+        { id: 3, filename: 'memo.webm', mime: 'audio/webm', phase: 'pendant', url: '/a/3' },
+      ],
+    })
+    renderPage()
+    await screen.findByAltText('toit.jpg')
+    expect(screen.getByText(/phases? couvertes?/)).toHaveTextContent(/^1 photo · 2\/3 phases couvertes$/)
+  })
+
+  it('ACHT1982 — les photos d’intervention sans phase se voient et se comptent, comme la pastille « Photos »', async () => {
+    installationsApiMock.getInterventions.mockResolvedValueOnce({
+      data: [{ id: 9, type_intervention_display: 'Pose', date_realisee: '2026-07-12' }],
+    })
+    installationsApiMock.getPhotos.mockResolvedValueOnce({ data: {
+      groupes: { avant: [], pendant: [], apres: [] },
+      autres: [{ cle: 'retire', libelle: 'retire', phase: '', photos: [
+        { id: 101, filename: 'ancien-creneau.jpg', mime: 'image/jpeg', url: '/a/101' }] }],
+      sans_creneau: [
+        { id: 102, filename: 'libre-1.jpg', mime: 'image/jpeg', url: '/a/102' },
+        { id: 103, filename: 'libre-2.jpg', mime: 'image/jpeg', url: '/a/103' },
+        { id: 104, filename: 'memo.webm', mime: 'audio/webm', url: '/a/104' }],
+    } })
+    renderPage()
+    for (const nom of ['ancien-creneau.jpg', 'libre-1.jpg', 'libre-2.jpg']) {
+      expect(await screen.findByAltText(nom)).toBeInTheDocument()
+    }
+    expect(screen.queryByTitle('memo.webm')).toBeNull()
+    expect(screen.getByText('Autres photos des interventions (3)')).toBeInTheDocument()
+    expect(screen.getByText(/phases? couvertes?/)).toHaveTextContent(
+      /^0 photo du chantier · 3 photos des interventions · 0\/3 phase couverte$/)
+    // En lecture : rien à y déposer, rien à y supprimer, aucune obligation de plus.
+    expect(screen.getAllByRole('button', { name: 'Ajouter' })).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: 'Supprimer' })).toBeNull()
+    expect(screen.getAllByText('À compléter')).toHaveLength(3)
   })
 
   it('le compteur VX44 « À compléter » reste scopé au chantier — une photo d’intervention ne l’éteint pas', async () => {
@@ -179,5 +219,33 @@ describe('ChantierPhotos — vue Comparer (APX27)', () => {
 
     expect(await screen.findByText(/Ajoutez au moins une photo/)).toBeInTheDocument()
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+  })
+})
+
+describe('ChantierPhotos — droit de déposer servi par le serveur', () => {
+  const afficher = async (installation) => {
+    recordsApiMock.getAttachments.mockResolvedValueOnce({
+      data: [{ id: 1, filename: 'avant.jpg', mime: 'image/jpeg', phase: 'avant', url: '/a/1' }],
+    })
+    const { container } = renderPage('admin', installation)
+    await screen.findByAltText('avant.jpg')
+    return container
+  }
+
+  it('droit fermé : ni ajout, ni champ de fichier, ni changement de phase ; la photo reste lisible', async () => {
+    const container = await afficher({ id: 42, ecritures: { joindre: false } })
+    expect(screen.queryByRole('button', { name: 'Ajouter' })).toBeNull()
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    expect(screen.queryByLabelText('Déplacer vers une autre phase')).toBeNull()
+    expect(screen.getByAltText('avant.jpg')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['ouvert', { id: 42, ecritures: { joindre: true } }],
+    ['non servi', { id: 42 }],
+  ])('droit %s : ajout et changement de phase présents', async (_cas, installation) => {
+    await afficher(installation)
+    expect(screen.getAllByRole('button', { name: 'Ajouter' })).toHaveLength(3)
+    expect(screen.getByLabelText('Déplacer vers une autre phase')).toBeInTheDocument()
   })
 })
