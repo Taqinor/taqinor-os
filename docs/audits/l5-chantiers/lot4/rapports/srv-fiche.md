@@ -126,3 +126,25 @@ Fusions simulées à nouveau (`git merge-tree`). Lot 3 (`def50bce00`) : inclus. 
 (`2c4f857ed5`), un conflit dans `docs/CODEMAP.md`. Avec `l5ch4-reponses-2412` (`c16a206b17`), un conflit dans
 `tests_montants_reserves.py`, déjà présent entre le lot 3 et cette lane. Cette branche ne touche aucun des deux
 fichiers.
+
+## Passation : arrêt de cette session (la suite se fait en local)
+
+Tout est commité et poussé sur `claude/focused-ritchie-d22ac9`. Dernier commit de code : `712365584f` ; viennent ensuite
+`16e73a66f4` (contrats régénérés), `a44730d9f8` (fusion du lot 3) et les commits de ce rapport. Le SHA de chaque point
+est dans les deux tableaux ci-dessus. Aucun sous-agent lancé, aucun point entamé et laissé à moitié.
+
+Reste à faire :
+
+1. Plier cette branche dans le lot 4 (conflit simulé : `docs/CODEMAP.md`).
+2. Régénérer `docs/openapi-schema.yml`.
+3. Lancer les tests serveur qui demandent une base. Écrits ou modifiés par cette branche, **jamais lancés** :
+   `tests_fiche_lot4`, `tests_argent_chantier`, `tests_carte_chantier`, `tests_rejeu_droits_tour7`,
+   `tests_prochaine_action`, `tests_fil_chantier`, et les autres fichiers du point 5 (commit `c61e2029ed`).
+4. Rejouer sur la pile : Réception des chantiers 73 et 75 à 1180 × 820, un chantier au PV signé sans coche, l'écran à
+   360 px, la photo coupée par le réseau, le fil de 69, 72 et 74.
+5. Trancher « À vérifier » du verdict 12 (dates de pose réelles), non jugé ici.
+
+Questions fermées pour Reda : les cinq de la section « Questions pour Reda », toujours sans réponse, plus une :
+
+6. **Chantier réceptionné sans PV signé : que compter dans « Remis au client » ?** a) Les cases cochées, donc
+   « 0 sur N » au départ (en place). b) Les pièces au dossier, comme pour un PV signé.
