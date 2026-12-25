@@ -674,8 +674,10 @@ class ReceptionChantierTests(TestCase):
             with self.subTest(role=user.role.nom):
                 self.assertEqual(self._retirer(user, reserve).status_code, 403)
         self.assertIs(self._reception(self.technicien)['peut_retirer_reserve'], False)
-        # P410-04 — le droit servi pour « Lever » est celui que la route applique.
-        self.assertIs(self._reception(self.technicien)['peut_lever_reserve'], False)
+        # P410-04 — le droit servi pour « Lever » est celui que la route
+        # applique : le Technicien du chantier porte ``installation_gerer``,
+        # la route l'accepte, l'écran le lui offre.
+        self.assertIs(self._reception(self.technicien)['peut_lever_reserve'], True)
 
     def test_acht1528_apres_signature_le_directeur_seul_en_passe_outre(self):
         """ROUGE sans les champs du lot srv-terrain (voir plus haut)."""
